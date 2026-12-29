@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion, ReadFailure } from '@/features/approval';
 import { useReadFailureText } from '@/features/list-filter';
-import { useFocusAfterSend, useHoldEscape } from '@/lib';
+import { useFocusAfterSend, useHoldEscape, useIsMounted } from '@/lib';
 import {
   Button,
   cn,
@@ -21,6 +21,7 @@ import {
 
 import { usePartnerGroupRow } from '../use-partner-group-row';
 import { usePartnerGroupsQuery } from '../use-partner-groups';
+import { usePartnerListParams } from '../use-partner-list';
 import { DeletePartnerGroupDialog } from './delete-partner-group-dialog';
 import styles from './partner-group-dialog.module.css';
 import { PartnerGroupForm } from './partner-group-form';
@@ -82,6 +83,8 @@ export const PartnerGroupDialog = ({ onClose }: { onClose: () => void }) => {
   const groupRow = usePartnerGroupRow(addButton);
   const { row, isSaving, leave } = groupRow;
   const [deleting, setDeleting] = useState<IPartnerGroup | null>(null);
+  const [{ group: filteredGroupId }, setListParams] = usePartnerListParams();
+  const isMounted = useIsMounted();
   useHoldEscape(isSaving);
   useFocusAfterSend(isSaving);
 
@@ -90,10 +93,14 @@ export const PartnerGroupDialog = ({ onClose }: { onClose: () => void }) => {
     if (row) groupRow.cancel();
     else onClose();
   };
-  // The question holds the focus until it is closed.
   const handleDeleted = (group: IPartnerGroup): void => {
+    // The question holds the focus until it is closed.
     flushSync(() => setDeleting(null));
     groupRow.settleDeleted(group);
+    // The list must not go on filtering by a group that is gone. Once the page was left, the address
+    // is the one of another page.
+    if (group.id === filteredGroupId && isMounted())
+      void setListParams({ group: null, page: null });
   };
 
   return (

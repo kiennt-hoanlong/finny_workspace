@@ -161,29 +161,22 @@ describe('PartnerList', () => {
     renderList();
 
     expect(await screen.findByText('No partner in use yet')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    expect(screen.queryByText('No matching results')).not.toBeInTheDocument();
     expect(screen.queryByText(/rows per page/)).not.toBeInTheDocument();
   });
 
-  it('offers to clear the search and filters when nothing matches', async () => {
-    const requests = answerPartners(emptyPage);
-    renderList('?q=zzz&role=supplier&status=all');
+  it.each(['?q=zzz', '?role=supplier', '?status=all&source=EXCEL', '?group=pg-1'])(
+    'says that nothing matches when %s hides every partner (3a)',
+    async (searchParams) => {
+      answerPartners(emptyPage);
+      renderList(searchParams);
 
-    expect(await screen.findByText('No matching partner')).toBeInTheDocument();
-    expect(
-      screen.getByText('Try other keywords, or ask an accountant to add the partner'),
-    ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+      expect(await screen.findByText('No matching results')).toBeInTheDocument();
+      expect(screen.queryByText('No partner in use yet')).not.toBeInTheDocument();
+    },
+  );
 
-    await waitFor(() => expect(requests).toHaveLength(2));
-    expect(requests[0]?.get('isSupplier')).toBe('true');
-    expect(requests[0]?.has('status')).toBe(false);
-    expect(requests[1]?.has('q')).toBe(false);
-    expect(requests[1]?.has('isSupplier')).toBe(false);
-    expect(requests[1]?.get('status')).toBe(EPartnerStatus.Active);
-  });
-
-  it('offers whoever may create partners to add one when the search finds none (3a)', async () => {
+  it('offers whoever may create partners to add one when nothing matches (3a)', async () => {
     signInWith(fin03Cells(EPermissionAction.Create));
     answerPartners(emptyPage);
     renderList('?q=sao+mai', 'vi');
@@ -192,47 +185,38 @@ describe('PartnerList', () => {
       'href',
       '/catalogs/partners/new',
     );
-    // "Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác", on two lines as in design 4.1.
-    expect(screen.getByText('Không tìm thấy đối tác phù hợp')).toBeInTheDocument();
-    expect(screen.getByText('Hãy thử từ khóa khác')).toBeInTheDocument();
-    expect(screen.queryByText(/nhờ kế toán/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Xoá bộ lọc' })).toBeInTheDocument();
+    expect(screen.getByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
   });
 
-  it('tells anyone else to ask an accountant when the search finds none (3a)', async () => {
+  it('tells anyone else the same, and offers nothing (3a)', async () => {
     signInWith(fin03Cells());
     answerPartners(emptyPage);
     const { queryClient } = renderList('?q=sao+mai', 'vi');
 
-    expect(await screen.findByText('Không tìm thấy đối tác phù hợp')).toBeInTheDocument();
+    const sentence = await screen.findByText('Không tìm thấy kết quả phù hợp');
     await waitFor(() =>
       expect(queryClient.getQueryState(authKeys.session)?.status).toBe('success'),
     );
-    expect(
-      screen.getByText('Hãy thử từ khóa khác, hoặc nhờ kế toán thêm đối tác mới'),
-    ).toBeInTheDocument();
+    expect(sentence.parentElement).toHaveTextContent(/^Không tìm thấy kết quả phù hợp$/);
     expect(screen.queryByRole('link', { name: 'Thêm đối tác' })).not.toBeInTheDocument();
   });
 
-  it('keeps its words when only the filters hide every partner', async () => {
-    answerPartners(emptyPage);
-    renderList('?role=supplier');
+  it('leads from a page past the last one to the last page, and says nothing of an empty list', async () => {
+    const requests: (string | null)[] = [];
+    server.use(
+      http.get('*/partners', ({ request }) => {
+        const page = new URL(request.url).searchParams.get('page');
+        requests.push(page);
+        const meta = { page: Number(page), limit: 50, total: 52, totalPages: 2 };
+        return HttpResponse.json({ items: page === '2' ? partnerPageFixture.items : [], meta });
+      }),
+    );
+    renderList('?q=minh+an&page=4');
+    await waitFor(() => expect(requests).toEqual(['4', '2']));
+    expect(screen.queryByText('No matching results')).not.toBeInTheDocument();
 
-    expect(
-      await screen.findByText('No partner matches the search and filters'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
-    expect(screen.queryByText('No matching partner')).not.toBeInTheDocument();
-  });
-
-  it('does not say nothing was found on a page past the last one of a search', async () => {
-    answerPartners({ items: [], meta: { page: 3, limit: 50, total: 2, totalPages: 1 } });
-    renderList('?q=minh+an&page=3');
-
-    expect(
-      await screen.findByText('No partner matches the search and filters'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('No matching partner')).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: partnerFixture.code })).toBeInTheDocument();
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
   });
 
   it('moves between pages when there is more than one', async () => {

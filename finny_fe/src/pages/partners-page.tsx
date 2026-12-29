@@ -30,7 +30,7 @@ const LOADING_ROWS = 5;
 /** FIN-03 design 4.1 "Xem danh sách và tìm đối tác" (Figma 191:780). */
 export const PartnersPage = () => {
   const { t } = useTranslation('partner');
-  // One export for the title row's button and the phone's "…" item, and one place for its error.
+  // One export for the title row's button and the item of the "…" menu, and one place for its error.
   const partnerExport = usePartnerExport();
   const [isGroupsOpen, setIsGroupsOpen] = useState(false);
 
@@ -86,7 +86,7 @@ export const PartnersPage = () => {
         </CanWrite>
         <p className={cn(styles.subtitle, 'mindra-text-sm-regular')}>{t('list.subtitle')}</p>
       </header>
-      {/* The waiting sign of a phone, whose "…" menu closes once "Xuất ra Excel" is chosen. */}
+      {/* The waiting sign of a phone or a tablet, whose "…" menu closes once "Xuất ra Excel" is chosen. */}
       {partnerExport.isExporting ? (
         <Callout className={styles.exporting} title={t('list.exporting')} tone="info" />
       ) : null}

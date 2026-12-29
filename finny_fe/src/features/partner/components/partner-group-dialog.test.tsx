@@ -573,4 +573,54 @@ describe('PartnerGroupDialog, "Xóa" (QT-35 b)', () => {
     expect(codeBox()).toHaveValue('DV');
     expect(codeBox()).toHaveFocus();
   });
+
+  it.each([
+    ['?group=pg-2&page=2', ''],
+    ['?group=pg-1&page=2', '?group=pg-1&page=2'],
+  ])('leaves the list at %s filtered by no group that is gone', async (searchParams, left) => {
+    serveGroups();
+    const urls: string[] = [];
+    renderWithProviders(<PartnerGroupDialog onClose={vi.fn()} />, {
+      locale: 'vi',
+      searchParams,
+      hasUrlMemory: true,
+      onUrlUpdate: ({ queryString }) => urls.push(queryString),
+    });
+    await press('Xóa nhóm VT');
+    await answer(DELETE_VT, 'Xóa');
+
+    expect(await screen.findByText('Đã xóa nhóm VT')).toBeInTheDocument();
+    await waitFor(() => expect(urls.at(-1) ?? searchParams).toBe(left));
+  });
+
+  it('leaves the address alone once the page was left: it is the one of another page', async () => {
+    serveGroups();
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    server.use(http.delete('*/partner-groups/:id', () => promise));
+    const onUrlUpdate = vi.fn();
+    const LeavablePage = () => {
+      const [isLeft, setIsLeft] = useState(false);
+      return (
+        <>
+          <button onClick={() => setIsLeft(true)} type="button">
+            Danh mục
+          </button>
+          {isLeft ? null : <PartnerGroupDialog onClose={vi.fn()} />}
+        </>
+      );
+    };
+    renderWithProviders(<LeavablePage />, {
+      locale: 'vi',
+      searchParams: '?group=pg-2&page=2',
+      hasUrlMemory: true,
+      onUrlUpdate,
+    });
+    await press('Xóa nhóm VT');
+    await answer(DELETE_VT, 'Xóa');
+    await press('Danh mục');
+    resolve(undefined);
+
+    expect(await screen.findByText('Đã xóa nhóm VT')).toBeInTheDocument();
+    expect(onUrlUpdate).not.toHaveBeenCalled();
+  });
 });

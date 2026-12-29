@@ -19,7 +19,7 @@ interface IPartnerListMoreMenuProps {
 }
 
 /**
- * "…" button of the title row on a phone (Figma 191:1093). It holds what the row has no room for:
+ * "…" button of the title row below a desktop (Figma 191:1093). It holds what the row has no room for:
  * the same buttons in the order of UC 4.1: "Danh sách đề xuất gộp (N)" for a user who may view the
  * partners, the count sharing its query with the title row's button; "Nhóm đối tác" for a user who
  * may update them (QT-35 b); "Xuất ra Excel" for a user who may export (QT-36); "Nhập từ Excel"

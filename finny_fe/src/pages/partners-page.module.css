@@ -4,9 +4,9 @@
   gap: var(--mindra-space-3);
 }
 
-/* Breadcrumb, title row and subtitle. A phone (Figma 191:1090) swaps "Danh sách đề xuất gộp (N)",
-   "Nhóm đối tác", "Xuất ra Excel" and "Nhập từ Excel" for a "…" menu and gives "Thêm đối tác" a
-   row of its own under the subtitle. */
+/* Breadcrumb, title row and subtitle. Below the width of a desktop, a "…" menu holds "Danh sách đề
+   xuất gộp (N)", "Nhóm đối tác", "Xuất ra Excel" and "Nhập từ Excel", which leave the title no room.
+   A phone (Figma 191:1090) gives "Thêm đối tác" a row of its own under the subtitle. */
 .header {
   display: grid;
   grid-template-areas:
@@ -86,12 +86,6 @@
     content: '‹' / '';
   }
 
-  .merge,
-  .groups,
-  .import {
-    display: none;
-  }
-
   /* Figma 191:1098: the large button size, on a row of its own under the subtitle. The grid adds
      that row only for the button: an empty row would still take its gap. */
   .header .create {
@@ -102,9 +96,13 @@
     font-size: var(--mindra-font-size-base);
     line-height: var(--mindra-font-line-height-base);
   }
+}
 
-  /* On a phone "Xuất ra Excel" is an item of the "…" menu, between the others. */
-  .export {
+@media (width < 80rem) {
+  .merge,
+  .groups,
+  .export,
+  .import {
     display: none;
   }
 }
@@ -114,6 +112,17 @@
     gap: var(--mindra-space-4);
   }
 
+  .header {
+    grid-template-areas:
+      'crumbs crumbs crumbs'
+      'title more create'
+      'subtitle subtitle subtitle';
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--mindra-space-4) var(--mindra-space-2);
+  }
+}
+
+@media (width >= 80rem) {
   /* The order of the design of UC 4.1 (Figma 738:9643): "Danh sách đề xuất gộp (N)", "Nhóm đối
      tác", "Xuất ra Excel", "Nhập từ Excel", "Thêm đối tác". A button the user may not use leaves
      its column empty, so the space before each button is its own margin: a column gap would stay

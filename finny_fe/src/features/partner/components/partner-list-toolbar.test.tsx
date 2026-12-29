@@ -1,9 +1,15 @@
-import { EPartnerStatus } from '@finny/shared';
+import { EApiErrorCode, EPartnerSource, EPartnerStatus } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { partnerFixture, partnerPageFixture, renderWithProviders, server } from '@/test-utils';
+import {
+  partnerFixture,
+  partnerGroupFixture,
+  partnerPageFixture,
+  renderWithProviders,
+  server,
+} from '@/test-utils';
 
 import { PartnerList } from './partner-list';
 import { PartnerListToolbar } from './partner-list-toolbar';
@@ -27,16 +33,36 @@ const renderDirectory = (searchParams = '') => {
   return requests;
 };
 
+const filter = (name: string): HTMLElement => screen.getByRole('combobox', { name });
+
 const chooseOption = async (field: string, option: string): Promise<void> => {
-  await userEvent.click(screen.getByRole('combobox', { name: field }));
-  await userEvent.click(screen.getByRole('option', { name: option }));
+  await userEvent.click(filter(field));
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+};
+
+const clearFilters = (): Promise<void> =>
+  userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+/** Every filter as the list opens on it (UC 4.1 step 4). */
+const expectDefaultFilters = (): void => {
+  expect(filter('Role')).toHaveTextContent('All');
+  expect(filter('Status')).toHaveTextContent('In use');
+  expect(filter('Source')).toHaveTextContent('All');
+  expect(filter('Group company')).toHaveTextContent('All');
+  expect(filter('Partner group')).toHaveTextContent('All');
+  expect(screen.getByRole('button', { name: 'Created All' })).toBeInTheDocument();
 };
 
 describe('PartnerListToolbar', () => {
-  it('opens on every role and the partners in use', async () => {
+  it('shows every filter at its default, with no button to open them', async () => {
     renderDirectory();
-    expect(await screen.findByRole('combobox', { name: 'Role' })).toHaveTextContent('Role: All');
-    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Status: In use');
+    await screen.findByText(partnerFixture.code);
+
+    expectDefaultFilters();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Clear filters',
+      'All',
+    ]);
   });
 
   it('searches once typing pauses, from the first page', async () => {
@@ -63,7 +89,7 @@ describe('PartnerListToolbar', () => {
     const requests = renderDirectory('?page=2');
     await screen.findByText(partnerFixture.code);
 
-    await chooseOption('Role', 'Role: Supplier');
+    await chooseOption('Role', 'Supplier');
 
     await waitFor(() => expect(requests.at(-1)?.get('isSupplier')).toBe('true'));
     expect(requests.at(-1)?.has('isCustomer')).toBe(false);
@@ -74,11 +100,106 @@ describe('PartnerListToolbar', () => {
     const requests = renderDirectory();
     await screen.findByText(partnerFixture.code);
 
-    await chooseOption('Status', 'Status: All');
+    await chooseOption('Status', 'All');
     await waitFor(() => expect(requests.at(-1)?.has('status')).toBe(false));
 
-    await chooseOption('Status', 'Status: Inactive');
+    await chooseOption('Status', 'Inactive');
     await waitFor(() => expect(requests.at(-1)?.get('status')).toBe(EPartnerStatus.Inactive));
+  });
+
+  it.each([
+    ['Source', 'Excel import', 'source', EPartnerSource.Excel],
+    ['Group company', 'Yes', 'isInternal', 'true'],
+    ['Group company', 'No', 'isInternal', 'false'],
+    ['Partner group', 'VPP Office supplies', 'groupId', partnerGroupFixture.id],
+  ])(
+    'filters by "%s": "%s", from the first page, and lets go of it',
+    async (field, option, parameter, value) => {
+      const requests = renderDirectory('?page=2');
+      await screen.findByText(partnerFixture.code);
+      expect(requests[0]?.has(parameter)).toBe(false);
+
+      await chooseOption(field, option);
+      await waitFor(() => expect(requests.at(-1)?.get(parameter)).toBe(value));
+      expect(requests.at(-1)?.get('page')).toBe('1');
+      expect(filter(field)).toHaveTextContent(option);
+
+      await chooseOption(field, 'All');
+      await waitFor(() => expect(requests.at(-1)?.has(parameter)).toBe(false));
+    },
+  );
+
+  it('shows that the address narrows the list to a group which is no more', async () => {
+    const requests = renderDirectory('?group=pg-gone');
+    await screen.findByText(partnerFixture.code);
+
+    await waitFor(() => expect(filter('Partner group')).toHaveTextContent('—'));
+    expect(requests[0]?.get('groupId')).toBe('pg-gone');
+  });
+
+  it('says why the groups could not be read, and reads them again; the list stays in use', async () => {
+    server.use(
+      http.get(
+        '*/partner-groups',
+        () => HttpResponse.json({ code: EApiErrorCode.Internal }, { status: 500 }),
+        { once: true },
+      ),
+    );
+    renderDirectory();
+    await screen.findByText(partnerFixture.code);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
+    expect(filter('Partner group')).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => expect(filter('Partner group')).toBeEnabled());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('PartnerListToolbar, "Xóa bộ lọc" (UC 4.1 step 4)', () => {
+  it('case 4: puts every filter back to its default, from the first page, and keeps the search', async () => {
+    const requests = renderDirectory(
+      '?q=minh+an&role=supplier&status=INACTIVE&internal=yes&group=pg-1&source=EXCEL' +
+        '&createdFrom=2026-12-01&createdTo=2026-12-15&page=2',
+    );
+    await screen.findByText(partnerFixture.code);
+    expect(Object.fromEntries(requests[0] ?? [])).toEqual({
+      page: '2',
+      limit: '50',
+      q: 'minh an',
+      isSupplier: 'true',
+      status: 'INACTIVE',
+      isInternal: 'true',
+      groupId: 'pg-1',
+      source: 'EXCEL',
+      createdFrom: '2026-12-01',
+      createdTo: '2026-12-15',
+    });
+
+    await clearFilters();
+
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(Object.fromEntries(requests[1] ?? [])).toEqual({
+      page: '1',
+      limit: '50',
+      q: 'minh an',
+      status: 'ACTIVE',
+    });
+    expectDefaultFilters();
+    expect(screen.getByRole('searchbox', { name: 'Search partners' })).toHaveValue('minh an');
+  });
+
+  it('empties a day that could not be read too', async () => {
+    renderDirectory();
+    await userEvent.click(await screen.findByRole('button', { name: 'Created All' }));
+    await userEvent.type(screen.getByLabelText('From'), '31/06/2027');
+
+    await clearFilters();
+    await userEvent.click(screen.getByRole('button', { name: 'Created All' }));
+
+    expect(screen.getByLabelText('From')).toHaveValue('');
+    expect(screen.getByLabelText('From')).not.toHaveAttribute('aria-invalid', 'true');
   });
 });
 
@@ -99,7 +220,7 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
     const requests = renderDirectory('?page=3');
     await screen.findByText(partnerFixture.code);
 
-    const panel = await openCreated('Created: All');
+    const panel = await openCreated('Created All');
     await userEvent.type(panel.getByLabelText('From'), '01012027');
     await userEvent.type(panel.getByLabelText('To'), '31012027');
 
@@ -107,13 +228,13 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
     expect(requests.at(-1)?.get('createdFrom')).toBe('2027-01-01');
     expect(requests.at(-1)?.get('page')).toBe('1');
     expect(
-      screen.getByRole('button', { name: 'Created: 01/01/2027 – 31/01/2027' }),
+      screen.getByRole('button', { name: 'Created 01/01/2027 – 31/01/2027' }),
     ).toBeInTheDocument();
   });
 
   it('picks a day in a calendar, the first day never after the last', async () => {
     const requests = renderDirectory('?createdFrom=2027-01-15&createdTo=2027-01-20');
-    const panel = await openCreated('Created: 15/01/2027 – 20/01/2027');
+    const panel = await openCreated('Created 15/01/2027 – 20/01/2027');
 
     await userEvent.click(panel.getByRole('button', { name: 'Pick the last day' }));
     const last = screen.getByRole('dialog', { name: 'Pick the last day' });
@@ -131,7 +252,7 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
 
   it('closes only the calendar on Escape, then the panel on the next Escape', async () => {
     renderDirectory();
-    const panel = await openCreated('Created: All');
+    const panel = await openCreated('Created All');
 
     await userEvent.click(panel.getByRole('button', { name: 'Pick the first day' }));
     const calendar = screen.getByRole('dialog', { name: 'Pick the first day' });
@@ -145,13 +266,48 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
     await userEvent.keyboard('{Escape}');
 
     expect(screen.queryByRole('dialog', { name: 'Created' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Created: All' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Created All' })).toHaveFocus();
+  });
+
+  describe('a range that runs backwards (MSG-CHUNG-16)', () => {
+    const ORDER = 'The start date must be before or equal to the end date. Choose again';
+    const BACKWARDS = 'Created 31/01/2027 – 01/01/2027';
+
+    it('says so in the panel as it is typed, and filters by neither day', async () => {
+      const requests = renderDirectory('?createdFrom=2027-01-31&page=2');
+      const panel = await openCreated('Created from 31/01/2027');
+      await userEvent.type(panel.getByLabelText('To'), '01012027');
+
+      expect(await panel.findByRole('alert')).toHaveTextContent(ORDER);
+      await waitFor(() => expect(requests.at(-1)?.has('createdFrom')).toBe(false));
+      expect(requests.at(-1)?.has('createdTo')).toBe(false);
+      expect(requests.at(-1)?.get('page')).toBe('1');
+      expect(requests.some((query) => query.has('createdTo'))).toBe(false);
+    });
+
+    it('says so under the field once the panel is closed, a reload included, until it is right', async () => {
+      const requests = renderDirectory('?createdFrom=2027-01-31&createdTo=2027-01-01');
+
+      const trigger = await screen.findByRole('button', { name: BACKWARDS });
+      expect(trigger).toHaveAccessibleDescription(ORDER);
+      expect(screen.getByText(ORDER)).toBeVisible();
+      await waitFor(() => expect(requests).toHaveLength(1));
+      expect(requests[0]?.has('createdFrom')).toBe(false);
+
+      const panel = await openCreated(BACKWARDS);
+      await userEvent.clear(panel.getByLabelText('From'));
+      await userEvent.type(panel.getByLabelText('From'), '01/01/2027');
+
+      await waitFor(() => expect(requests.at(-1)?.get('createdFrom')).toBe('2027-01-01'));
+      expect(requests.at(-1)?.get('createdTo')).toBe('2027-01-01');
+      expect(screen.queryByText(ORDER)).not.toBeInTheDocument();
+    });
   });
 
   it('keeps the days of the URL, and clears them', async () => {
     const requests = renderDirectory('?createdFrom=2027-01-01&createdTo=2027-01-31&page=2');
 
-    const panel = await openCreated('Created: 01/01/2027 – 31/01/2027');
+    const panel = await openCreated('Created 01/01/2027 – 31/01/2027');
     expect(panel.getByLabelText('From')).toHaveValue('01/01/2027');
     expect(panel.getByLabelText('To')).toHaveValue('31/01/2027');
     expect(requests[0]?.get('createdFrom')).toBe('2027-01-01');
@@ -161,14 +317,14 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
     await waitFor(() => expect(requests.at(-1)?.has('createdFrom')).toBe(false));
     expect(requests.at(-1)?.has('createdTo')).toBe(false);
     expect(requests.at(-1)?.get('page')).toBe('1');
-    expect(screen.getByRole('button', { name: 'Created: All' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Created All' })).toBeInTheDocument();
   });
 
   it.each([
-    ['?createdFrom=2027-01-01', 'Created: from 01/01/2027', ['2027-01-01', null]],
-    ['?createdTo=2027-01-31', 'Created: until 31/01/2027', [null, '2027-01-31']],
+    ['?createdFrom=2027-01-01', 'Created from 01/01/2027', ['2027-01-01', null]],
+    ['?createdTo=2027-01-31', 'Created until 31/01/2027', [null, '2027-01-31']],
     // A day that does not exist, as in an address edited by hand, filters nothing.
-    ['?createdFrom=2027-02-30', 'Created: All', [null, null]],
+    ['?createdFrom=2027-02-30', 'Created All', [null, null]],
   ])('reads %s as "%s"', async (searchParams, name, days) => {
     const requests = renderDirectory(searchParams);
 
@@ -182,7 +338,7 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
 
     it('opens the end it narrowed, says so under the box, and filters again once right', async () => {
       const requests = renderDirectory('?createdFrom=2027-01-15');
-      const panel = await openCreated('Created: from 15/01/2027');
+      const panel = await openCreated('Created from 15/01/2027');
       const from = panel.getByLabelText('From');
       await userEvent.clear(from);
       await userEvent.type(from, '31/06/2027');
@@ -203,12 +359,12 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
 
     it('says it again when the panel is closed on it and opened again (C3)', async () => {
       renderDirectory();
-      const panel = await openCreated('Created: All');
+      const panel = await openCreated('Created All');
       await userEvent.type(panel.getByLabelText('From'), '31/06/2027');
       await userEvent.click(document.body);
       expect(screen.queryByRole('dialog', { name: 'Created' })).not.toBeInTheDocument();
 
-      const again = await openCreated('Created: All');
+      const again = await openCreated('Created All');
       expect(again.getByLabelText('From')).toHaveValue('31/06/2027');
       expect(again.getByLabelText('From')).toHaveAttribute('aria-invalid', 'true');
       expect(again.getByText(SENTENCE)).toBeInTheDocument();
@@ -216,7 +372,7 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
 
     it('goes with "Clear dates" when it is all the boxes hold, and disables it again', async () => {
       renderDirectory();
-      const panel = await openCreated('Created: All');
+      const panel = await openCreated('Created All');
       const clear = panel.getByRole('button', { name: 'Clear dates' });
       expect(clear).toBeDisabled();
       await userEvent.type(panel.getByLabelText('From'), '31/06/2027');
@@ -230,7 +386,7 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
 
     it('goes with "Clear dates"', async () => {
       renderDirectory('?createdTo=2027-01-31');
-      const panel = await openCreated('Created: until 31/01/2027');
+      const panel = await openCreated('Created until 31/01/2027');
       await userEvent.type(panel.getByLabelText('From'), '31/06/2027');
       await userEvent.click(panel.getByRole('button', { name: 'Clear dates' }));
 

@@ -1,9 +1,11 @@
-import { EPartnerStatus } from '@finny/shared';
+import { EPartnerSource, EPartnerStatus } from '@finny/shared';
 
 import {
   isPartnerListFiltered,
   PARTNER_FILTER_ALL,
+  PARTNER_FILTERS_CLEARED,
   PARTNER_LIST_PAGE_SIZE,
+  PARTNER_SOURCE_FILTERS,
   partnerListSearchParams,
   toPartnerDay,
   toPartnerListFilter,
@@ -17,6 +19,9 @@ const defaults: TPartnerListParams = {
   page: 1,
   role: PARTNER_FILTER_ALL,
   status: EPartnerStatus.Active,
+  source: PARTNER_FILTER_ALL,
+  internal: PARTNER_FILTER_ALL,
+  group: null,
   createdFrom: null,
   createdTo: null,
 };
@@ -37,6 +42,9 @@ describe('toPartnerListQuery', () => {
       isCustomer: undefined,
       isSupplier: undefined,
       status: EPartnerStatus.Active,
+      source: undefined,
+      isInternal: undefined,
+      groupId: undefined,
       createdFrom: undefined,
       createdTo: undefined,
     });
@@ -60,6 +68,15 @@ describe('toPartnerListQuery', () => {
     );
   });
 
+  it('narrows to a source, to the companies of the group or the others, and to a group', () => {
+    expect(toPartnerListQuery({ ...defaults, source: EPartnerSource.QuickCreate }).source).toBe(
+      EPartnerSource.QuickCreate,
+    );
+    expect(toPartnerListQuery({ ...defaults, internal: 'yes' }).isInternal).toBe(true);
+    expect(toPartnerListQuery({ ...defaults, internal: 'no' }).isInternal).toBe(false);
+    expect(toPartnerListQuery({ ...defaults, group: 'pg-1' }).groupId).toBe('pg-1');
+  });
+
   it('asks for the partners created between the two days of "Ngày tạo", on the page', () => {
     expect(toPartnerListQuery(january)).toMatchObject({
       page: 3,
@@ -81,6 +98,9 @@ describe('toPartnerListFilter', () => {
       isCustomer: undefined,
       isSupplier: true,
       status: EPartnerStatus.Active,
+      source: undefined,
+      isInternal: undefined,
+      groupId: undefined,
       createdFrom: '2027-01-01',
       createdTo: '2027-01-31',
     });
@@ -91,6 +111,32 @@ describe('toPartnerListFilter', () => {
       createdFrom: undefined,
       createdTo: '2027-01-31',
     });
+  });
+
+  it('leaves out both days of a range that runs backwards, and keeps one of a single day', () => {
+    const backwards = { ...defaults, createdFrom: '2027-01-31', createdTo: '2027-01-01' };
+    expect(toPartnerListFilter(backwards)).toEqual(toPartnerListFilter(defaults));
+    const oneDay = { ...defaults, createdFrom: '2027-01-15', createdTo: '2027-01-15' };
+    expect(toPartnerListFilter(oneDay)).toMatchObject({
+      createdFrom: '2027-01-15',
+      createdTo: '2027-01-15',
+    });
+  });
+});
+
+describe('the choices of "Nguồn tạo"', () => {
+  it('offers every source a partner can have', () => {
+    expect([...PARTNER_SOURCE_FILTERS].sort()).toEqual(
+      [PARTNER_FILTER_ALL, ...Object.values(EPartnerSource)].sort(),
+    );
+  });
+});
+
+describe('PARTNER_FILTERS_CLEARED', () => {
+  it('drops every parameter of the list but the words searched for', () => {
+    const { q, ...others } = partnerListSearchParams;
+    expect(q.parse('minh an')).toBe('minh an');
+    expect(Object.keys(PARTNER_FILTERS_CLEARED).sort()).toEqual(Object.keys(others).sort());
   });
 });
 
@@ -120,10 +166,15 @@ describe('isPartnerListFiltered', () => {
     expect(isPartnerListFiltered({ ...defaults, q: '  ' })).toBe(false);
   });
 
-  it('is true once the search, the role or the status narrows the list', () => {
-    expect(isPartnerListFiltered({ ...defaults, q: 'minh an' })).toBe(true);
-    expect(isPartnerListFiltered({ ...defaults, role: 'supplier' })).toBe(true);
-    expect(isPartnerListFiltered({ ...defaults, status: PARTNER_FILTER_ALL })).toBe(true);
+  it.each<Partial<TPartnerListParams>>([
+    { q: 'minh an' },
+    { role: 'supplier' },
+    { status: PARTNER_FILTER_ALL },
+    { source: EPartnerSource.Excel },
+    { internal: 'no' },
+    { group: 'pg-1' },
+  ])('is true once %o narrows the list', (narrowed) => {
+    expect(isPartnerListFiltered({ ...defaults, ...narrowed })).toBe(true);
   });
 
   it('is true once either day of "Ngày tạo" is set', () => {

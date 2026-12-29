@@ -4,6 +4,7 @@ import { isApiError } from '@/lib';
 import { Card, cn, formatVnNumber } from '@mindra-ui';
 
 import { isPartnerListFiltered, toPartnerListQuery } from '../search-params';
+import { isPastLastPage, usePageWithinRange } from '../use-page-within-range';
 import { usePartnerListParams, usePartnersQuery } from '../use-partner-list';
 import { PartnerCardList } from './partner-card-list';
 import { PartnerListEmpty } from './partner-list-empty';
@@ -16,7 +17,7 @@ import type { IPartnerListSlots } from '../types';
 
 /**
  * Result card of design 4.1 (Figma 191:853) and the line under it. `loading` stands in while the
- * first page loads, `renderError` in place of the card.
+ * first page loads, or the last page in place of one past it; `renderError` in place of the card.
  */
 export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
   const { t } = useTranslation('partner');
@@ -26,14 +27,12 @@ export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
   const handleRetry = (): void => {
     void query.refetch();
   };
-  const handleClearFilters = (): void => {
-    void setParams(null);
-  };
   const handleChangePage = (page: number): void => {
     void setParams({ page });
   };
+  usePageWithinRange(query, handleChangePage);
 
-  if (query.isPending) return loading;
+  if (query.isPending || isPastLastPage(query.data?.meta)) return loading;
   if (query.isError) {
     const requestId = isApiError(query.error) ? query.error.requestId : undefined;
     return renderError({ onRetry: handleRetry, requestId });
@@ -46,20 +45,11 @@ export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
     ? t('list.matchCount', { count: meta.total, total, q })
     : t('list.count', { count: meta.total, total });
   const hasRows = items.length > 0;
-  // A page past the last one also comes back empty: the way out is the same.
-  const isNarrowed = isPartnerListFiltered(params) || meta.total > 0;
-  const emptyText = isNarrowed ? t('list.noMatch') : t('list.empty');
-  // 3a: no partner matches the search. Past the last page of a search, partners do match.
-  const isNotFound = q !== '' && meta.total === 0;
-  const renderEmpty = () =>
-    isNotFound ? (
-      <PartnerListNotFound onClearFilters={handleClearFilters} />
-    ) : (
-      <PartnerListEmpty
-        message={emptyText}
-        onClearFilters={isNarrowed ? handleClearFilters : undefined}
-      />
-    );
+  const empty = isPartnerListFiltered(params) ? (
+    <PartnerListNotFound />
+  ) : (
+    <PartnerListEmpty message={t('list.empty')} />
+  );
 
   return (
     <>
@@ -74,7 +64,7 @@ export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
             <PartnerCardList className={styles.cards} partners={items} />
           </>
         ) : (
-          renderEmpty()
+          empty
         )}
       </Card>
       {hasRows ? <PartnerListFooter meta={meta} onPageChange={handleChangePage} /> : null}

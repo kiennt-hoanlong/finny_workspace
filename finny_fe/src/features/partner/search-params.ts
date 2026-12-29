@@ -1,7 +1,7 @@
-import { EPartnerStatus } from '@finny/shared';
+import { EPartnerSource, EPartnerStatus } from '@finny/shared';
 import { parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
 
-import { parseAsIsoDay } from '@/lib';
+import { isRangeBackwards, parseAsIsoDay } from '@/lib';
 import { readIsoDate } from '@mindra-ui';
 
 import type { IPartnerListQuery, TPartnerExportQuery } from '@finny/shared';
@@ -18,14 +18,21 @@ export const PARTNER_FILTER_ALL = 'all';
 
 export const PARTNER_ROLE_FILTERS = [PARTNER_FILTER_ALL, 'customer', 'supplier'] as const;
 
-export type TPartnerRoleFilter = (typeof PARTNER_ROLE_FILTERS)[number];
-
 export const PARTNER_STATUS_FILTERS = [
   PARTNER_FILTER_ALL,
   ...Object.values(EPartnerStatus),
 ] as const;
 
-export type TPartnerStatusFilter = (typeof PARTNER_STATUS_FILTERS)[number];
+/** "Nguồn tạo", in the order of UC 4.1 step 4. */
+export const PARTNER_SOURCE_FILTERS = [
+  PARTNER_FILTER_ALL,
+  EPartnerSource.Manual,
+  EPartnerSource.QuickCreate,
+  EPartnerSource.Excel,
+] as const;
+
+/** "Công ty trong nhóm" (QT-06): the partners that are one of our own companies, or the others. */
+export const PARTNER_INTERNAL_FILTERS = [PARTNER_FILTER_ALL, 'yes', 'no'] as const;
 
 /**
  * A day of the "Ngày tạo" filter as the API takes it: `yyyy-mm-dd`, a day that exists. Anything
@@ -42,44 +49,79 @@ export const partnerListSearchParams = {
   page: parseAsInteger.withDefault(1),
   role: parseAsStringLiteral(PARTNER_ROLE_FILTERS).withDefault(PARTNER_FILTER_ALL),
   status: parseAsStringLiteral(PARTNER_STATUS_FILTERS).withDefault(EPartnerStatus.Active),
+  source: parseAsStringLiteral(PARTNER_SOURCE_FILTERS).withDefault(PARTNER_FILTER_ALL),
+  internal: parseAsStringLiteral(PARTNER_INTERNAL_FILTERS).withDefault(PARTNER_FILTER_ALL),
+  /** The id of a partner group. */
+  group: parseAsString,
   createdFrom: parseAsIsoDay,
   createdTo: parseAsIsoDay,
 };
 
 export type TPartnerListParams = inferParserType<typeof partnerListSearchParams>;
 
+/**
+ * "Xóa bộ lọc": every filter goes back to its default, on the first page; the words searched for
+ * stay (UC 4.1 step 4).
+ */
+export const PARTNER_FILTERS_CLEARED = {
+  page: null,
+  role: null,
+  status: null,
+  source: null,
+  internal: null,
+  group: null,
+  createdFrom: null,
+  createdTo: null,
+} as const satisfies Record<Exclude<keyof TPartnerListParams, 'q'>, null>;
+
 /** Whether the list shows something narrower than its default view. */
 export const isPartnerListFiltered = ({
   q,
   role,
   status,
+  source,
+  internal,
+  group,
   createdFrom,
   createdTo,
 }: TPartnerListParams): boolean =>
   q.trim() !== '' ||
   role !== PARTNER_FILTER_ALL ||
   status !== EPartnerStatus.Active ||
+  source !== PARTNER_FILTER_ALL ||
+  internal !== PARTNER_FILTER_ALL ||
+  group !== null ||
   createdFrom !== null ||
   createdTo !== null;
 
 /**
  * The partners the URL's search and filters describe, without the page: "Xuất ra Excel" takes
- * exactly this (QT-36 a), and `POST /partners/export` refuses a page or a page size.
+ * exactly this (QT-36 a), and `POST /partners/export` refuses a page or a page size. A range of
+ * days that runs backwards filters nothing (UC 4.1 step 4).
  */
 export const toPartnerListFilter = ({
   q,
   role,
   status,
+  source,
+  internal,
+  group,
   createdFrom,
   createdTo,
-}: TPartnerListParams): TPartnerExportQuery => ({
-  q,
-  isCustomer: role === 'customer' ? true : undefined,
-  isSupplier: role === 'supplier' ? true : undefined,
-  status: status === PARTNER_FILTER_ALL ? undefined : status,
-  createdFrom: createdFrom ?? undefined,
-  createdTo: createdTo ?? undefined,
-});
+}: TPartnerListParams): TPartnerExportQuery => {
+  const hasDays = !isRangeBackwards({ from: createdFrom, to: createdTo });
+  return {
+    q,
+    isCustomer: role === 'customer' ? true : undefined,
+    isSupplier: role === 'supplier' ? true : undefined,
+    status: status === PARTNER_FILTER_ALL ? undefined : status,
+    source: source === PARTNER_FILTER_ALL ? undefined : source,
+    isInternal: internal === PARTNER_FILTER_ALL ? undefined : internal === 'yes',
+    groupId: group ?? undefined,
+    createdFrom: hasDays ? (createdFrom ?? undefined) : undefined,
+    createdTo: hasDays ? (createdTo ?? undefined) : undefined,
+  };
+};
 
 /**
  * What `GET /partners` is asked for the list the URL describes. `getPartners` keeps a page or a
