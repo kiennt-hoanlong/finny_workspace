@@ -1,10 +1,10 @@
+import { toMailMessage } from './channels/email-message';
 import { ENotificationKind } from './notification-kinds';
 import {
   composeStoredMail,
   composeTemporaryPasswordMail,
   findStoredAddress,
   formatDateTime,
-  toMailMessage,
 } from './notification-templates';
 
 // 02:15 UTC is 09:15 in Vietnam, on the same day.

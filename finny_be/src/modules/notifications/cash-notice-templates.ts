@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { formatDay } from '../../common/rules/calendar';
-import { IMailMessage } from '../../mail/mail-transport';
+import { INoticeContent } from './notice-content';
 import {
   ENotificationKind,
   IApprovalDecidedNotice,
@@ -15,7 +15,7 @@ import {
   ICustodianRoleRemovedNotice,
 } from './notification-kinds';
 
-type TMailContent = Pick<IMailMessage, 'subject' | 'text'>;
+type TMailContent = Pick<INoticeContent, 'subject' | 'text'>;
 
 const CONTROL_SUBJECT = 'Finny: thông báo kiểm soát';
 const TASK_SUBJECT = 'Finny: việc cần xử lý';

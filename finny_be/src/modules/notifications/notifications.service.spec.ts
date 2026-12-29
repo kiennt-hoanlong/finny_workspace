@@ -5,6 +5,9 @@ import { PrismaService } from '../../database/prisma.service';
 import { MailSendError } from '../../mail/mail-transport';
 import { MailService } from '../../mail/mail.service';
 import { UsersService } from '../users/users.service';
+import { EmailNoticeChannel } from './channels/email-notice.channel';
+import { LarkNoticeChannel } from './channels/lark-notice.channel';
+import { NoticeChannels } from './channels/notice-channels';
 import { ENotificationKind } from './notification-kinds';
 import { NotificationsService } from './notifications.service';
 
@@ -36,17 +39,18 @@ describe('NotificationsService', () => {
   };
   const users = { findEmail: jest.fn() };
   const mail = { send: jest.fn() };
+  const lark = { name: 'lark', send: jest.fn() };
+  // The real mail channel, so that what reaches the mail service is checked end to end.
+  const channels = new NoticeChannels(
+    new EmailNoticeChannel(mail as unknown as MailService, users as unknown as UsersService),
+    lark as unknown as LarkNoticeChannel,
+  );
   const configWith = (webAppUrl: string) =>
     ({
       get: (key: keyof TEnv) => (key === 'WEB_APP_URL' ? webAppUrl : RETRY_MS / 1000),
     }) as unknown as ConfigService<TEnv, true>;
   const serviceWith = (webAppUrl: string) =>
-    new NotificationsService(
-      prisma as unknown as PrismaService,
-      mail as unknown as MailService,
-      users as unknown as UsersService,
-      configWith(webAppUrl),
-    );
+    new NotificationsService(prisma as unknown as PrismaService, channels, configWith(webAppUrl));
   let service: NotificationsService;
   let attempts: number;
 
@@ -207,6 +211,13 @@ describe('NotificationsService', () => {
       );
     });
 
+    it('goes by mail and not through Lark, as every kind does until the routing says otherwise', async () => {
+      await service.deliver(NOTICE_ID);
+
+      expect(mail.send).toHaveBeenCalledTimes(1);
+      expect(lark.send).not.toHaveBeenCalled();
+    });
+
     it('never fails the caller, whatever goes wrong', async () => {
       prisma.notificationOutbox.findUnique.mockRejectedValue(new Error('database down'));
 
@@ -230,17 +241,17 @@ describe('NotificationsService', () => {
   describe('a temporary password', () => {
     const input = {
       userId: 'user-1',
-      email: 'qc@mindra.vn',
       password: 'Xk7m2Qp9abcd',
       validUntil: new Date('2027-01-06T02:15:00.000Z'),
     };
 
-    it('goes into the mail and nowhere else', async () => {
+    it('goes into the mail and nowhere else, to the address found for the account', async () => {
       await expect(service.sendTemporaryPassword(input)).resolves.toBe(true);
 
+      expect(users.findEmail).toHaveBeenCalledWith('user-1');
       expect(mail.send).toHaveBeenCalledWith(
         expect.objectContaining({
-          to: input.email,
+          to: 'qc@mindra.vn',
           text: expect.stringContaining(input.password) as string,
         }),
         // Sent once and never again: no idempotency key is needed.

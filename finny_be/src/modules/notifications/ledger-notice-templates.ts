@@ -1,6 +1,6 @@
 import { ELedgerCheckType } from '@finny/shared';
 import { z } from 'zod';
-import { IMailMessage } from '../../mail/mail-transport';
+import { INoticeContent } from './notice-content';
 import {
   ELedgerCheckWork,
   ENotificationKind,
@@ -14,7 +14,7 @@ import {
   TLedgerCheckWork,
 } from './notification-kinds';
 
-type TMailContent = Pick<IMailMessage, 'subject' | 'text'>;
+type TMailContent = Pick<INoticeContent, 'subject' | 'text'>;
 
 /** What the ledger mails share with every other mail. */
 interface ILedgerMailContext {

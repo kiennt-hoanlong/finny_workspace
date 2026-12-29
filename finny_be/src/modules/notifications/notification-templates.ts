@@ -2,10 +2,10 @@ import { EManualControlLevel } from '@finny/shared';
 import { z } from 'zod';
 import { EAdminCommandJob, TAdminCommandJob } from '../../common/rules/admin-command-job';
 import { formatDay } from '../../common/rules/calendar';
-import { IMailMessage } from '../../mail/mail-transport';
 import { composeCashMail } from './cash-notice-templates';
 import { composeEmployeeMail, findEmployeeMailAddress } from './employee-notice-templates';
 import { composeLedgerMail } from './ledger-notice-templates';
+import { INoticeContent } from './notice-content';
 import {
   ECompanyOfficer,
   ENotificationKind,
@@ -47,11 +47,7 @@ import {
 import { composePeriodMail } from './period-notice-templates';
 import { composePolicyMail } from './policy-notice-templates';
 
-/**
- * What a notice says. `alert`, when set, is a line put first and marked apart: red in the HTML of
- * the mail (FIN-03 QT-13.7 b).
- */
-type TMailContent = Pick<IMailMessage, 'subject' | 'text'> & { alert?: string };
+type TMailContent = INoticeContent;
 
 const TIME_ZONE = 'Asia/Ho_Chi_Minh';
 
@@ -81,13 +77,6 @@ export const formatDateTime = (moment: Date): string => {
   const { day, month, year } = partsOf(moment);
   return `${formatTime(moment)} ${day}/${month}/${year}`;
 };
-
-const escapeHtml = (text: string): string =>
-  text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
 
 /**
  * The texts are those of FIN-01 Bảng 3.3a and 3.3d, word for word. `loginUrl` is `null` when the
@@ -776,18 +765,3 @@ export const findStoredAddress = (kind: string, payload: unknown): string | null
   kind === ENotificationKind.EmailChanged
     ? emailChangedSchema.parse(payload).sendTo
     : findEmployeeMailAddress(kind, payload);
-
-/** Each line of the text a line of the HTML too; the alert first, in red. */
-const toHtml = (text: string): string => escapeHtml(text).replaceAll('\n', '<br>');
-
-export const toMailMessage = (
-  to: string,
-  { subject, text, alert }: TMailContent,
-): IMailMessage => ({
-  to,
-  subject,
-  text: alert === undefined ? text : `${alert}\n${text}`,
-  html:
-    (alert === undefined ? '' : `<p style="color:red;font-weight:bold">${toHtml(alert)}</p>`) +
-    `<p>${toHtml(text)}</p>`,
-});

@@ -208,7 +208,6 @@ export class UserLocksService {
     await this.failureWindow.forget([saved.email]);
     const isMailed = await this.passwordMail.send({
       userId: id,
-      email: saved.email,
       password: password.password,
       validUntil: password.validUntil,
     });

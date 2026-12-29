@@ -24,7 +24,7 @@ const sharedEnums = {
 };
 
 const FOUNDATION_MESSAGE =
-  'common/, config/, database/, redis/ and mail/ are used by the feature modules and must not import from modules/.';
+  'common/, config/, database/, redis/, mail/ and lark/ are used by the feature modules and must not import from modules/.';
 
 export default tseslint.config(
   { ignores: ['dist', 'coverage', 'node_modules', 'eslint.config.mjs', '.claude'] },
@@ -67,6 +67,7 @@ export default tseslint.config(
       'src/database/**/*.ts',
       'src/redis/**/*.ts',
       'src/mail/**/*.ts',
+      'src/lark/**/*.ts',
     ],
     ignores: ['**/*.spec.ts'],
     rules: {

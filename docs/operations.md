@@ -195,6 +195,12 @@ Finny gửi email bảo mật và thông báo kiểm soát ngay sau khi thay đ�
 - Mọi lần gửi của một tin mang cùng khóa chống trùng `notice/<id>`: một lần gửi đã tới Resend nhưng lỗi trên đường về không sinh thêm email khi gửi lại.
 - Các lần gửi lại được hẹn giờ trong bộ nhớ: backend khởi động lại thì tin đang chờ gửi lại ở nguyên trạng thái `FAILED`, và tin vừa lưu mà chưa kịp gửi ở lại `PENDING`. Sau một lần backend dừng đột ngột, kiểm hai trạng thái này.
 
+### Kênh gửi
+
+Mỗi loại tin đi qua một kênh, khai ở `finny_be/src/modules/notifications/channels/notice-routing.ts`. Hiện mọi loại tin và email mật khẩu tạm đều đi kênh email. Kênh Lark đã có sẵn nhưng chưa loại tin nào dùng.
+
+Kênh Lark cần `LARK_APP_ID` và `LARK_APP_SECRET` của ứng dụng Finny trên Lark (khai cả hai hoặc bỏ trống cả hai), `LARK_BASE_URL` mặc định `https://open.larksuite.com`. Bỏ trống thì backend vẫn chạy; tin được chuyển sang Lark sẽ `FAILED` với lý do "Lark is not set up". Kênh Lark tìm người nhận theo email đăng nhập Finny, chờ Lark tối đa 10 giây, và lấy token mới mỗi 30 phút.
+
 ### Chọn dịch vụ gửi thư
 
 `MAIL_PROVIDER` chọn dịch vụ; mọi dịch vụ dùng chung `MAIL_FROM`.

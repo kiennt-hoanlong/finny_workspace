@@ -103,7 +103,6 @@ export class UnlockJobService implements IAdminCommandJob {
     await this.failureWindow.forget([account.email]);
     const isMailed = await this.passwordMail.send({
       userId: account.id,
-      email: account.email,
       password,
       validUntil,
     });

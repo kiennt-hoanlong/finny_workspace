@@ -63,7 +63,7 @@ Không có tầng repository: Prisma đã là lớp truy cập dữ liệu. Ch�
 - **Phân quyền.** Mặc định mọi route cần JWT. `@Public()` mở route. `@RequirePermission(module, action)` giới hạn theo một ô của ma trận quyền, tính từ vai trò của người gọi tại pháp nhân đang làm việc; request ghi phải gửi kèm pháp nhân đó trong header `x-company-id`. Hai quy tắc theo người dùng decorator riêng: `@RequireGroupAdministrator(action)` cho việc sửa dữ liệu dùng chung cả nhóm (QT-32: ô Xem FIN-01 tại pháp nhân đang làm việc, vai trò Quản trị tại pháp nhân gốc và ô `action` của FIN-01 qua vai trò giữ ở đó), `@RequireHrWrite(action)` cho việc ghi ở hàng FIN-01-HR (QT-31.6: ô của hàng đó và không giữ vai trò Quản trị ở pháp nhân nào). Bị từ chối thì `AccessGuard` ghi dòng nhật ký Bị từ chối. Việc nhạy cảm gắn thêm `@ConfirmPassword()`.
 - **Người đã nghỉ việc** mà tài khoản còn mở (FIN-01 QT-43.4 e) chỉ gọi được route có `@AllowResigned()` ở chính hàm xử lý: `GET /auth/me`, `GET /me/profile`, `POST /auth/logout`, và `POST /access/screen-checks` vốn luôn từ chối người này. `ResignedGuard` chặn mọi route còn lại với mã `RESIGNED_PROFILE_ONLY`, nên route mới không phải làm gì; đừng gắn thêm nếu BA chưa đồng ý **(test)**. Route cần ô quyền mà service tự xét thì khai ô bằng `@PermissionReadByService()`, để lần từ chối được ghi nhật ký. Trong code, đọc `user.hasResigned` của người gọi, không tự truy vấn lại hồ sơ.
 - **Biến môi trường** khai trong `config/env.schema.ts` và `.env.example`, đọc qua `ConfigService<TEnv, true>`. Không đọc `process.env` trong code nghiệp vụ.
-- **Ranh giới thư mục (lint).** `common/`, `config/`, `database/`, `redis/`, `mail/` không import từ `modules/`. File test được miễn.
+- **Ranh giới thư mục (lint).** `common/`, `config/`, `database/`, `redis/`, `mail/`, `lark/` không import từ `modules/`. File test được miễn.
 - **Thứ tự import (lint).** Thư viện của Node, rồi package ngoài, rồi file trong repo từ xa đến gần (`../..` trước `./`), mỗi nhóm xếp theo bảng chữ cái.
 
 ### Ghi dữ liệu khi nhiều request đến cùng lúc
@@ -119,6 +119,8 @@ Với `LedgerWriteService.run`:
 - Hết thời gian chờ không có nghĩa là bên kia chưa làm. Không tự gửi lại một lệnh ghi, trừ khi lệnh đó có khoá idempotency.
 
 - Mỗi dịch vụ ngoài có một service riêng trong thư mục của nó, như `mail/MailService`. Module nghiệp vụ gọi service đó và không import SDK của dịch vụ. Nhờ vậy test thay được cả dịch vụ bằng `overrideProvider` (test e2e đang thay `MailService`), và đổi nhà cung cấp chỉ sửa một chỗ. Chỉ tách interface khi có bản cài thứ hai thật sự, ví dụ lưu file trên đĩa và trên cloud.
+
+- **Thông báo không gọi thẳng dịch vụ nào.** Module nghiệp vụ chỉ gọi `NotificationsService.record` rồi `dispatch`. Tin đi qua một kênh (`modules/notifications/channels`): mỗi kênh cài `NoticeChannel`, tự tra nơi nhận của người dùng ở dịch vụ của mình và trả về một trong ba kết quả `accepted`, `retryable`, `permanent`. Loại tin nào đi kênh nào chỉ khai ở `channels/notice-routing.ts`. Thêm một dịch vụ nhận mới gồm: một thư mục dịch vụ ở `src/` (như `mail/`, `lark/`), một tệp `*-notice.channel.ts`, một tham số ở `NoticeChannels`, và biến môi trường của dịch vụ đó.
 
 ### Khi một module lớn lên
 

@@ -4,15 +4,15 @@ import { ConfigService } from '@nestjs/config';
 import { OutboxStatus, Prisma } from '@prisma/client';
 import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
-import { ISendOptions, MailSendError } from '../../mail/mail-transport';
-import { MailService } from '../../mail/mail.service';
-import { UsersService } from '../users/users.service';
+import { IOutgoingNotice, messageOf, TNoticeChannel } from './channels/notice-channel';
+import { NoticeChannels } from './channels/notice-channels';
+import { findChannelOf, TEMPORARY_PASSWORD_CHANNEL } from './channels/notice-routing';
+import { INoticeContent } from './notice-content';
 import { ENotificationKind, INotificationPayloads, TNotificationKind } from './notification-kinds';
 import {
   composeStoredMail,
   composeTemporaryPasswordMail,
   findStoredAddress,
-  toMailMessage,
 } from './notification-templates';
 
 // FIN-04 QT-28.1: a notice that failed is sent again three times.
@@ -30,7 +30,6 @@ export interface INewNotice<K extends TStoredKind> {
 
 export interface ITemporaryPasswordMail {
   userId: string;
-  email: string;
   password: string;
   validUntil: Date;
 }
@@ -45,17 +44,9 @@ interface ISendFailure {
   canRetry: boolean;
 }
 
-/** A refused connection comes without a message, only with a code. */
-const messageOf = (error: unknown): string => {
-  if (!(error instanceof Error)) {
-    return String(error);
-  }
-  const { code } = error as { code?: unknown };
-  return error.message || (typeof code === 'string' ? code : error.name);
-};
-
 /**
- * Sends notices by email as soon as the change they report is saved. There is no background
+ * Sends notices as soon as the change they report is saved, each through the channel
+ * `notice-routing.ts` gives its kind: this service names no mail or chat service. There is no background
  * worker: `notification_outbox` is the record of each notice (waiting, sent or failed, how often
  * it was tried, the last error), not a queue something polls. A process that dies between the
  * save and the send leaves the notice waiting, where an operator can see it.
@@ -73,8 +64,7 @@ export class NotificationsService implements OnModuleDestroy {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly mail: MailService,
-    private readonly users: UsersService,
+    private readonly channels: NoticeChannels,
     config: ConfigService<TEnv, true>,
   ) {
     this.retryMs = config.get('NOTIFICATION_RETRY_SECONDS', { infer: true }) * 1000;
@@ -124,7 +114,7 @@ export class NotificationsService implements OnModuleDestroy {
 
   /**
    * Sends a recorded notice without making the caller wait: what a user did must neither slow
-   * down nor fail because the mail server does.
+   * down nor fail because the service that carries the notice does.
    */
   dispatch(noticeId: string): void {
     void this.deliver(noticeId);
@@ -167,20 +157,21 @@ export class NotificationsService implements OnModuleDestroy {
   }
 
   /**
-   * A temporary password exists only in the mail (FIN-04 QT-41): it is sent here, once, and the
-   * record keeps a fixed note in its place. A failure is not retried, because nothing holds the
-   * password any more; the remedy is to issue a new one.
+   * A temporary password exists only in the message (FIN-04 QT-41): it is sent here, once, and
+   * the record keeps a fixed note in its place. A failure is not retried, because nothing holds
+   * the password any more; the remedy is to issue a new one. Where the owner of the account
+   * receives it is the channel's to find.
    */
   async sendTemporaryPassword({
     userId,
-    email,
     password,
     validUntil,
   }: ITemporaryPasswordMail): Promise<boolean> {
-    const outcome = await this.send(
-      email,
-      composeTemporaryPasswordMail(password, validUntil, this.loginUrl),
-    );
+    const outcome = await this.send(TEMPORARY_PASSWORD_CHANNEL, {
+      recipientUserId: userId,
+      fixedAddress: null,
+      content: composeTemporaryPasswordMail(password, validUntil, this.loginUrl),
+    });
     await this.prisma.notificationOutbox.create({
       data: {
         kind: ENotificationKind.TemporaryPassword,
@@ -235,37 +226,33 @@ export class NotificationsService implements OnModuleDestroy {
     payload: unknown;
     recipientUserIds: string[];
   }): Promise<ISendFailure | null> {
-    let content: Parameters<typeof toMailMessage>[1];
-    let address: string | null;
+    let content: INoticeContent;
+    let fixedAddress: string | null;
     try {
       content = composeStoredMail(kind, payload);
-      address = findStoredAddress(kind, payload);
+      fixedAddress = findStoredAddress(kind, payload);
     } catch (error) {
       return { reason: messageOf(error), canRetry: false };
     }
-    const email = address ?? (recipientId ? await this.users.findEmail(recipientId) : null);
-    if (!email) {
-      return { reason: 'The notice has no recipient', canRetry: false };
-    }
-    // Every try of one notice carries the same key: a try that reached the mail service before
-    // failing on the way back does not lead to a second mail.
-    return this.send(email, content, { idempotencyKey: `notice/${id}` });
+    // Every try of one notice carries the same key: a try that reached the service before
+    // failing on the way back does not lead to a second message.
+    return this.send(findChannelOf(kind), {
+      recipientUserId: recipientId ?? null,
+      fixedAddress,
+      content,
+      idempotencyKey: `notice/${id}`,
+    });
   }
 
-  /** `null` when the mail service took the message, the failure otherwise. */
+  /** `null` when the channel took the message, the failure otherwise. */
   private async send(
-    to: string,
-    content: Parameters<typeof toMailMessage>[1],
-    options?: ISendOptions,
+    channel: TNoticeChannel,
+    notice: IOutgoingNotice,
   ): Promise<ISendFailure | null> {
-    try {
-      await this.mail.send(toMailMessage(to, content), options);
-      return null;
-    } catch (error) {
-      // Only the mail service knows a lasting refusal; anything else may pass.
-      const canRetry = error instanceof MailSendError ? error.isRetryable : true;
-      return { reason: messageOf(error), canRetry };
-    }
+    const result = await this.channels.get(channel).send(notice);
+    return result.outcome === 'accepted'
+      ? null
+      : { reason: result.reason, canRetry: result.outcome === 'retryable' };
   }
 
   private retryLater(noticeId: string): void {

@@ -42,6 +42,11 @@ const envShape = z.object({
   MAIL_PASS: z.string().optional(),
   MAIL_FROM: z.string().default('Finny <no-reply@finny.local>'),
   RESEND_API_KEY: z.string().optional(),
+  // The Finny app on Lark, for the notices `notice-routing.ts` sends through Lark. Both or
+  // neither: without them the application runs and those notices fail with a reason.
+  LARK_BASE_URL: z.url().default('https://open.larksuite.com'),
+  LARK_APP_ID: z.string().optional(),
+  LARK_APP_SECRET: z.string().optional(),
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_SECRET: z.string().min(32),
@@ -135,6 +140,9 @@ const hasDistinctJwtSecrets = (env: z.infer<typeof envShape>): boolean =>
 const hasMailProviderKey = (env: z.infer<typeof envShape>): boolean =>
   env.MAIL_PROVIDER !== EMailProvider.Resend || Boolean(env.RESEND_API_KEY);
 
+const hasWholeLarkApp = (env: z.infer<typeof envShape>): boolean =>
+  Boolean(env.LARK_APP_ID) === Boolean(env.LARK_APP_SECRET);
+
 export const envSchema = envShape
   .refine(hasDistinctJwtSecrets, {
     path: ['JWT_REFRESH_SECRET'],
@@ -143,6 +151,10 @@ export const envSchema = envShape
   .refine(hasMailProviderKey, {
     path: ['RESEND_API_KEY'],
     error: 'required when MAIL_PROVIDER is resend',
+  })
+  .refine(hasWholeLarkApp, {
+    path: ['LARK_APP_SECRET'],
+    error: 'LARK_APP_ID and LARK_APP_SECRET go together',
   });
 
 export type TEnv = z.infer<typeof envSchema>;
