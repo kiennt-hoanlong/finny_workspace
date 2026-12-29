@@ -14,6 +14,7 @@ import {
   IJournalEntry,
   IJournalEntryLineInput,
   IPartnerRoleHold,
+  ISavedPartnerBankAccount,
   PARTNER_UPDATE_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { Account, CompanyRole, Partner } from '@prisma/client';
@@ -45,13 +46,13 @@ import {
   createPartnerMergeSuggestionResultSchema,
   fieldsRejectedSchema,
   mentionsSchema,
-  partnerBankAccountSchema,
   partnerCompanyBalanceSchema,
   partnerHistoryPageSchema,
   partnerMergeSuggestionSchema,
   partnerRoleInUseSchema,
   partnerSchema,
   partnerUsageSchema,
+  savedPartnerBankAccountSchema,
   savedPartnerSchema,
 } from './support/schemas';
 
@@ -981,33 +982,50 @@ describe('Partners and the entries that name them (e2e)', () => {
   });
 
   describe('the bank accounts of a partner in the books (QT-27.3)', () => {
-    it('tells every CEO of an account added and of another default one', async () => {
+    it('tells every CEO of an account added and of another default one, and says so in its answer', async () => {
       const { minhAn, songHong } = books.partners;
       await save(consultingLines(books), true);
       const director = await addHolder(app, await createCompany(app), CompanyRole.CEO);
-      const add = async (partnerId: string, accountNo: string): Promise<string> => {
+      const add = async (
+        partnerId: string,
+        accountNo: string,
+      ): Promise<ISavedPartnerBankAccount> => {
         const reply = await app.api.post(`/partners/${partnerId}/bank-accounts`, {
           ...as(),
           body: { bankId: catalogues.bankId, accountNo, accountHolder: 'SONG HONG' },
         });
         expect(reply.status).toBe(201);
-        return (reply.data as { id: string }).id;
+        return savedPartnerBankAccountSchema.parse(reply.data);
+      };
+      const change = async (id: string, body: object): Promise<ISavedPartnerBankAccount> => {
+        const path = `/partners/${songHong.id}/bank-accounts/${id}`;
+        const reply = await app.api.patch(path, { ...as(), body });
+        expect(reply.status).toBe(200);
+        return savedPartnerBankAccountSchema.parse(reply.data);
       };
 
       // No entry in the books names this one.
-      await add(minhAn.id, '0011009990001');
-      await add(songHong.id, '0011004567890');
+      const elsewhere = await add(minhAn.id, '0011009990001');
+      const first = await add(songHong.id, '0011004567890');
       const second = await add(songHong.id, '0011004564999');
-      const defaulted = await app.api.patch(`/partners/${songHong.id}/bank-accounts/${second}`, {
-        ...as(),
-        body: { isDefault: true },
-      });
-      const described = await app.api.patch(`/partners/${songHong.id}/bank-accounts/${second}`, {
-        ...as(),
-        body: { accountHolder: 'CONG TY SONG HONG' },
-      });
+      const answers = [
+        elsewhere,
+        first,
+        second,
+        await change(second.id, { isDefault: true }),
+        // The same press sent again: the same answer, and nobody is told twice.
+        await change(second.id, { isDefault: true }),
+        await change(second.id, { accountHolder: 'CONG TY SONG HONG' }),
+      ];
 
-      expect([defaulted.status, described.status]).toEqual([200, 200]);
+      expect(answers.map(({ hasPostedEntry }) => hasPostedEntry)).toEqual([
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+      ]);
       const texts = (await readNotices(app, director)).map((text) =>
         text.replace(/ ?Người thực hiện: .*$/, ''),
       );
@@ -1032,7 +1050,7 @@ describe('Partners and the entries that name them (e2e)', () => {
           ...as(),
           body: { bankId: catalogues.bankId, accountNo, accountHolder: 'SONG HONG' },
         });
-        ids.push(partnerBankAccountSchema.parse(reply.data).id);
+        ids.push(savedPartnerBankAccountSchema.parse(reply.data).id);
       }
       const [first, second] = ids;
       if (first === undefined || second === undefined) {

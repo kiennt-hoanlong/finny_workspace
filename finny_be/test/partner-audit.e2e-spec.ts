@@ -25,11 +25,11 @@ import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   bankSchema,
   createPartnerMergeSuggestionResultSchema,
-  partnerBankAccountSchema,
   partnerCodeChangeSchema,
   partnerGroupSchema,
   partnerImportSchema,
   partnerSchema,
+  savedPartnerBankAccountSchema,
 } from './support/schemas';
 
 const { Partner, PartnerAlias, PartnerBankAccount, PartnerCodeChange, PartnerGroup } =
@@ -129,7 +129,7 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
       .array()
       .parse((await app.api.get('/banks', { token: accountant.accessToken })).data);
     const addAccount = async (accountNo: string, isDefault: boolean) =>
-      partnerBankAccountSchema.parse(
+      savedPartnerBankAccountSchema.parse(
         (
           await post(`${path}/bank-accounts`, {
             bankId: bank?.id,
@@ -193,7 +193,7 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
         branch,
       });
       expect(reply.status).toBe(201);
-      return partnerBankAccountSchema.parse(reply.data);
+      return savedPartnerBankAccountSchema.parse(reply.data);
     };
     const vietcombank = await addAccount('VCB', '0011004567890', 'Hà Nội');
     const techcombank = await addAccount('TCB', '19034567890123', null);
@@ -254,7 +254,7 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
     });
 
     expect(reply.status).toBe(201);
-    const account = partnerBankAccountSchema.parse(reply.data);
+    const account = savedPartnerBankAccountSchema.parse(reply.data);
     expect(await lines({ objectType: PartnerBankAccount })).toMatchObject([
       {
         action: Create,
@@ -380,7 +380,7 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
     const [bank] = bankSchema
       .array()
       .parse((await app.api.get('/banks', { token: accountant.accessToken })).data);
-    const account = partnerBankAccountSchema.parse(
+    const account = savedPartnerBankAccountSchema.parse(
       (
         await post(`/partners/${merged.id}/bank-accounts`, {
           bankId: bank?.id,

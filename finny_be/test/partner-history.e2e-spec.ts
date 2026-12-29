@@ -31,12 +31,12 @@ import { mergeThroughSuggestion } from './support/merge';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   bankSchema,
-  partnerBankAccountSchema,
   partnerCodeChangeSchema,
   partnerGroupSchema,
   partnerHistoryPageSchema,
   partnerImportSchema,
   partnerSchema,
+  savedPartnerBankAccountSchema,
 } from './support/schemas';
 
 const { Create, Update, Delete, Merge } = EPartnerHistoryAct;
@@ -100,7 +100,7 @@ describe('FIN-03 UC 4.3 step 3: "Lịch sử thay đổi" of a partner', () => {
       accountHolder: 'NGUYEN VAN AN',
     });
     expect(reply.status).toBe(201);
-    return partnerBankAccountSchema.parse(reply.data);
+    return savedPartnerBankAccountSchema.parse(reply.data);
   };
 
   const putSetting = async (

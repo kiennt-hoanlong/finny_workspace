@@ -172,24 +172,52 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
   });
 
   it.each([
-    ['tells the default account under the one used again that became it', 'reactivated', 1],
+    ['an account added', 'added', {}, 'Đã thêm', ''],
+    [
+      'one added to a partner in the books',
+      'added',
+      { hasPostedEntry: true },
+      'Đã thêm',
+      'Đã báo Tổng giám đốc',
+    ],
+    [
+      'one used again that became the default',
+      'reactivated',
+      {},
+      'Đã dùng lại',
+      'Tài khoản mặc định là Vietcombank, số cuối 7890',
+    ],
+    [
+      'such a one of a partner in the books',
+      'reactivated',
+      { hasPostedEntry: true },
+      'Đã dùng lại',
+      'Tài khoản mặc định là Vietcombank, số cuối 7890. Đã báo Tổng giám đốc',
+    ],
+    [
+      'one used again beside the default',
+      'reactivated',
+      { hasPostedEntry: true, isDefault: false },
+      'Đã dùng lại',
+      '',
+    ],
     // It was the default before the save.
-    ['says nothing of the default after another change', 'saved', 0],
-  ] as const)('%s (UC 4.5 step 5, QT-07 e)', async (_case, action, sentences) => {
-    renderWithProviders(
-      <Say say={(toast) => toast.showBankAccountDone(action, partnerBankAccountFixture)} />,
-      { locale: 'vi' },
-    );
+    ['one saved', 'saved', { hasPostedEntry: true }, 'Đã lưu', ''],
+  ] as const)(
+    'tells under %s what came with it (UC 4.5 steps 3 and 5, QT-07 e)',
+    async (_case, action, change, done, more) => {
+      const account = { ...partnerBankAccountFixture, ...change };
+      renderWithProviders(<Say say={(toast) => toast.showBankAccountDone(action, account)} />, {
+        locale: 'vi',
+      });
 
-    await userEvent.click(screen.getByRole('button', { name: 'say' }));
+      await userEvent.click(screen.getByRole('button', { name: 'say' }));
 
-    expect(
-      screen.getByText(/^Đã (dùng lại|lưu) tài khoản Vietcombank, số cuối 7890$/),
-    ).toBeVisible();
-    expect(screen.queryAllByText('Tài khoản mặc định là Vietcombank, số cuối 7890')).toHaveLength(
-      sentences,
-    );
-  });
+      expect(screen.getByRole('status').textContent).toBe(
+        `${done} tài khoản Vietcombank, số cuối 7890${more}`,
+      );
+    },
+  );
 
   it('tells a merge, and what to do in MISA under it (UC 4.9 step 7)', async () => {
     const { decision } = partnerMergeSuggestionMergedFixture;

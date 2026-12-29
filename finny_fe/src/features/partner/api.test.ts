@@ -468,7 +468,8 @@ describe('partner api', () => {
       }),
       http.patch('*/partners/:id/bank-accounts/:accountId', async ({ params, request }) => {
         sent.push(['PATCH', params.id, params.accountId, await request.json()]);
-        return HttpResponse.json({ ...partnerBankAccountFixture, isDefault: false });
+        const changed = { ...partnerBankAccountFixture, isDefault: false, hasPostedEntry: true };
+        return HttpResponse.json(changed);
       }),
       http.delete('*/partners/:id/bank-accounts/:accountId', ({ params }) => {
         sent.push(['DELETE', params.id, params.accountId]);
@@ -478,11 +479,13 @@ describe('partner api', () => {
     const input = { bankId: bankFixture.id, accountNo: '0011004567890', accountHolder: 'An Phat' };
     const account = { partnerId: partnerFixture.id, accountId: partnerBankAccountFixture.id };
 
-    await createPartnerBankAccount({ partnerId: partnerFixture.id, input });
+    const added = await createPartnerBankAccount({ partnerId: partnerFixture.id, input });
     const changed = await updatePartnerBankAccount({ ...account, input: { isDefault: false } });
     await expect(deletePartnerBankAccount(account)).resolves.toBeUndefined();
 
-    expect(changed.isDefault).toBe(false);
+    // The backend of the release before says nothing of the books.
+    expect(added.hasPostedEntry).toBe(false);
+    expect(changed).toMatchObject({ isDefault: false, hasPostedEntry: true });
     expect(sent).toEqual([
       ['POST', partnerFixture.id, input],
       ['PATCH', partnerFixture.id, partnerBankAccountFixture.id, { isDefault: false }],

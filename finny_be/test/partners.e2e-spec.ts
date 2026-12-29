@@ -28,11 +28,11 @@ import { addManyPartners, allowPartnerDirectory, partnerBody } from './support/p
 import {
   bankSchema,
   pageMetaSchema,
-  partnerBankAccountSchema,
   partnerGroupSchema,
   partnerListItemSchema,
   partnerSchema,
   partnerWithSavedAliasSchema,
+  savedPartnerBankAccountSchema,
   savedPartnerSchema,
 } from './support/schemas';
 
@@ -547,11 +547,11 @@ describe('partner directory', () => {
         accountNo: '0011004567890',
         accountHolder: 'CONG TY TNHH VAT TU MINH AN',
       });
-      const { id: accountId } = partnerBankAccountSchema.parse(added.data);
+      const { id: accountId } = savedPartnerBankAccountSchema.parse(added.data);
       const stopped = await patch(`/partners/${minhAn.id}/bank-accounts/${accountId}`, {
         isActive: false,
       });
-      expect(partnerBankAccountSchema.parse(stopped.data).isActive).toBe(false);
+      expect(savedPartnerBankAccountSchema.parse(stopped.data).isActive).toBe(false);
       const manager = await registerAt(app, home, [CompanyRole.MANAGER]);
       const found = async (token: string) => {
         const reply = await app.api.get('/partners?q=0011004567890', { token });

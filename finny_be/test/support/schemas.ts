@@ -106,6 +106,7 @@ import {
   IRecordHistoryEntry,
   IResolvedPartnerImportRow,
   ISavedPartner,
+  ISavedPartnerBankAccount,
   ISessionReviewFilters,
   ITemporaryPasswordIssue,
   ITokenPair,
@@ -278,6 +279,11 @@ export const partnerBankAccountSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IPartnerBankAccount>;
+
+/** What `POST` and `PATCH /partners/:id/bank-accounts` answer. */
+export const savedPartnerBankAccountSchema = partnerBankAccountSchema.extend({
+  hasPostedEntry: z.boolean(),
+}) satisfies z.ZodType<ISavedPartnerBankAccount>;
 
 const userRefSchema = z.strictObject({
   id: z.uuid(),

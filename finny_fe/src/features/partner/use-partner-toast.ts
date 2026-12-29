@@ -14,6 +14,7 @@ import type {
   IPartnerCodeChange,
   IPartnerGroup,
   IPartnerMergeDecision,
+  IPartnerUsage,
   IPartnerWithSavedAlias,
   ISavedPartner,
   TPartnerCodeChangeStepRole,
@@ -55,19 +56,21 @@ export const usePartnerToast = () => {
     showDeleted: ({ code }: TPartnerCode): void => showDone('deleted', { code }),
     /**
      * `action`: a key of `toast.bank`. An account used again that comes back as the default has
-     * just become it (UC 4.5 step 5, QT-07 e): none out of use is.
+     * just become it (UC 4.5 step 5, QT-07 e): none out of use is. The CEOs are told of that, and
+     * of an account added, once the partner is in the books (step 3, QT-27.3 a).
      */
     showBankAccountDone: (
       action: 'added' | 'saved' | 'deactivated' | 'reactivated' | 'deleted',
-      account: IPartnerBankAccount,
+      account: IPartnerBankAccount & Partial<IPartnerUsage>,
     ): void => {
       const ending = getBankAccountEnding(account);
       const becameDefault = action === 'reactivated' && account.isDefault;
-      showDone(
-        `bank.${action}`,
-        ending,
-        becameDefault ? t('toast.bank.nowDefault', ending) : undefined,
-      );
+      const isCeoTold = account.hasPostedEntry === true && (action === 'added' || becameDefault);
+      const more = [
+        ...(becameDefault ? [t('toast.bank.nowDefault', ending)] : []),
+        ...(isCeoTold ? [t('toast.bank.ceoTold')] : []),
+      ];
+      showDone(`bank.${action}`, ending, more.join('. '));
     },
     showSettingSaved: ({ code }: TPartnerCode, company: Pick<ICodedRef, 'name'>): void =>
       showDone('settingSaved', { code, company: company.name }),

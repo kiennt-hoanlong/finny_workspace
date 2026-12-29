@@ -2,7 +2,7 @@
  * What the page of a partner shows besides the partner itself (FIN-03 UC 4.3 step 1): its aliases,
  * where it and its old codes come from, and the requests to change its code. Each is read by itself.
  */
-import type { EPartnerCodeChangeStatus, ICodedRef } from './partner';
+import type { EPartnerCodeChangeStatus, ICodedRef, IPartnerBankAccount } from './partner';
 import type { IUserRef } from './user';
 
 /** "Nguồn sinh" (step 5): how the partner came by an alias. */
@@ -66,6 +66,12 @@ export interface IPartnerUsage {
    */
   hasPostedEntry: boolean;
 }
+
+/**
+ * What adding and changing a bank account answer. The CEOs are told at once of an account added to
+ * a partner in the books, and of another default one (QT-27.3 a): "Đã báo Tổng giám đốc".
+ */
+export interface ISavedPartnerBankAccount extends IPartnerBankAccount, IPartnerUsage {}
 
 /** A row of "Yêu cầu đổi mã", newest first. Its request is read by `id` (UC 4.10). */
 export interface IPartnerCodeChangeSummary {

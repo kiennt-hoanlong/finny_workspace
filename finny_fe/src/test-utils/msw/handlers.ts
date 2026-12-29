@@ -310,10 +310,10 @@ export const handlers = [
   ),
   http.get('*/partners/:id/bank-accounts', () => HttpResponse.json([partnerBankAccountFixture])),
   http.post('*/partners/:id/bank-accounts', () =>
-    HttpResponse.json(partnerBankAccountFixture, { status: 201 }),
+    HttpResponse.json({ ...partnerBankAccountFixture, hasPostedEntry: false }, { status: 201 }),
   ),
   http.patch('*/partners/:id/bank-accounts/:accountId', () =>
-    HttpResponse.json(partnerBankAccountFixture),
+    HttpResponse.json({ ...partnerBankAccountFixture, hasPostedEntry: false }),
   ),
   http.delete(
     '*/partners/:id/bank-accounts/:accountId',

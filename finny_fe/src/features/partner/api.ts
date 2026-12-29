@@ -8,7 +8,6 @@ import {
   internalCompanyListSchema,
   partnerAliasListSchema,
   partnerBankAccountListSchema,
-  partnerBankAccountSchema,
   partnerCodeChangeListSchema,
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
@@ -37,6 +36,7 @@ import {
   partnerWithSavedAliasSchema,
   pendingPartnerCodeChangeSchema,
   resolvedPartnerImportRowSchema,
+  savedPartnerBankAccountSchema,
   savedPartnerSchema,
 } from './schemas';
 
@@ -90,6 +90,7 @@ import type {
   IRemovePartnerOldCodeInput,
   IResolvedPartnerImportRow,
   ISavedPartner,
+  ISavedPartnerBankAccount,
   IUpdatePartnerGroupInput,
   IUpdatePartnerInput,
   TPartnerExportQuery,
@@ -331,8 +332,8 @@ export const getPartnerBankAccounts = async (partnerId: string): Promise<IPartne
 export const createPartnerBankAccount = async ({
   partnerId,
   input,
-}: ICreatePartnerBankAccountVariables): Promise<IPartnerBankAccount> =>
-  apiClient(bankAccountsPath(partnerId), partnerBankAccountSchema, {
+}: ICreatePartnerBankAccountVariables): Promise<ISavedPartnerBankAccount> =>
+  apiClient(bankAccountsPath(partnerId), savedPartnerBankAccountSchema, {
     method: 'POST',
     body: JSON.stringify(input),
   });
@@ -340,8 +341,8 @@ export const createPartnerBankAccount = async ({
 export const updatePartnerBankAccount = async ({
   input,
   ...account
-}: IUpdatePartnerBankAccountVariables): Promise<IPartnerBankAccount> =>
-  apiClient(bankAccountPath(account), partnerBankAccountSchema, {
+}: IUpdatePartnerBankAccountVariables): Promise<ISavedPartnerBankAccount> =>
+  apiClient(bankAccountPath(account), savedPartnerBankAccountSchema, {
     method: 'PATCH',
     body: JSON.stringify(input),
   });

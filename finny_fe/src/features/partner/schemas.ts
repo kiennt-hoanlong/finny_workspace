@@ -106,6 +106,7 @@ import type {
   IRejectPartnerMergeSuggestionInput,
   IResolvedPartnerImportRow,
   ISavedPartner,
+  ISavedPartnerBankAccount,
   IUpdatePartnerBankAccountInput,
   TPartnerImportCells,
   TUpdatePartnerCompanySettingInput,
@@ -208,6 +209,12 @@ export const partnerBankAccountSchema = z.object({
 }) satisfies z.ZodType<IPartnerBankAccount>;
 
 export const partnerBankAccountListSchema = z.array(partnerBankAccountSchema);
+
+/** What adding and changing an account answer. */
+export const savedPartnerBankAccountSchema = partnerBankAccountSchema.extend({
+  // The backend of the release before answers without it.
+  hasPostedEntry: z.boolean().default(false),
+}) satisfies z.ZodType<ISavedPartnerBankAccount>;
 
 /** QT-36 b: a partner as the MISA template of customers and suppliers takes it. */
 export const partnerExportRowSchema = z.object({

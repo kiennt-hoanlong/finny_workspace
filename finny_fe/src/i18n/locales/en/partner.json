@@ -210,6 +210,7 @@
       "deactivated": "The {{bank}} account ending in {{digits}} is no longer in use",
       "reactivated": "The {{bank}} account ending in {{digits}} is in use again",
       "nowDefault": "The default is the {{bank}} account ending in {{digits}}",
+      "ceoTold": "The CEO was told",
       "deleted": "The {{bank}} account ending in {{digits}} was deleted"
     },
     "settingSaved": "The settings of {{code}} at {{company}} were saved",

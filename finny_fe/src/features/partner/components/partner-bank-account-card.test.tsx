@@ -37,6 +37,7 @@ import type {
   ICreatePartnerBankAccountInput,
   IPartner,
   IPartnerBankAccount,
+  IPartnerUsage,
   IUpdatePartnerBankAccountInput,
 } from '@finny/shared';
 
@@ -163,9 +164,13 @@ const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { sta
  * deleted or taken out of use hands the flag to the active account added first, or to none. A
  * change that names a version of the account other than the one stored is a 409 RECORD_CHANGED,
  * which names who saved it and when, and saves nothing. The rows a write changes take its time as
- * their `updatedAt`: `writeTime(n)` for the nth write. Every write is kept, with its body.
+ * their `updatedAt`: `writeTime(n)` for the nth write. Every write is kept, with its body, and
+ * answered with whether an entry in the books names the partner.
  */
-const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
+const serveAccounts = (
+  initial: IPartnerBankAccount[],
+  { hasPostedEntry = false }: Partial<IPartnerUsage> = {},
+): IWrite[] => {
   let accounts = initial;
   let writeCount = 0;
   const writes: IWrite[] = [];
@@ -213,7 +218,7 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
       const isDefault = body.isDefault === true || !hasDefault();
       const next = [...accounts, created];
       commit(isDefault ? withDefault(next, created.id) : next, created.id);
-      return HttpResponse.json(findAccount(created.id), { status: 201 });
+      return HttpResponse.json({ ...findAccount(created.id), hasPostedEntry }, { status: 201 });
     }),
     http.patch('*/partners/:id/bank-accounts/:accountId', async ({ request, params }) => {
       const body = (await request.json()) as IUpdatePartnerBankAccountInput;
@@ -244,7 +249,7 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
         account.id === accountId ? { ...account, ...fields, isActive, isDefault } : account,
       );
       commit(stored.isDefault && !isActive ? handDefaultOn(next) : next, accountId);
-      return HttpResponse.json(findAccount(accountId));
+      return HttpResponse.json({ ...findAccount(accountId), hasPostedEntry });
     }),
     http.delete('*/partners/:id/bank-accounts/:accountId', ({ params }) => {
       const accountId = String(params.accountId);
@@ -837,6 +842,29 @@ describe('PartnerBankAccountCard', () => {
     ).toBeVisible();
     expect(screen.queryByText('Tài khoản mặc định là Techcombank, số cuối 0123')).toBeNull();
     expect(cellTexts(await findRow('Techcombank')).slice(4, 6)).toEqual(['', 'Đang dùng']);
+  });
+
+  it('says that the CEO was told, once the partner is in the books (UC 4.5 steps 3 and 5)', async () => {
+    serveAccounts([{ ...secondAccount, isActive: false }], { hasPostedEntry: true });
+    stubViewportWidth(1440);
+    renderCard();
+
+    await chooseFromMenu(`Edit ${TCB}`, 'Use again');
+
+    expect(
+      await screen.findByText(
+        'The default is the Techcombank account ending in 0123. The CEO was told',
+      ),
+    ).toBeVisible();
+
+    const dialog = await openAddDialog();
+    await fillAccount(dialog);
+    await save(dialog);
+
+    expect(
+      await screen.findByText('The Vietcombank account ending in 7890 was added'),
+    ).toBeVisible();
+    expect(screen.getByText('The CEO was told')).toBeVisible();
   });
 
   it.each([
