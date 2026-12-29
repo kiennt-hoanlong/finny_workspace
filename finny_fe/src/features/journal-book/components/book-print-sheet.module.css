@@ -1,0 +1,136 @@
+/* A print of a book: never on screen, and alone on paper while it is there. */
+.sheet {
+  display: none;
+}
+
+@page book-portrait {
+  margin: 13mm;
+  size: A4 portrait;
+}
+
+@page book-landscape {
+  margin: 13mm;
+  size: A4 landscape;
+}
+
+@media print {
+  /* The paper itself takes its colour from the root, which may be in the dark theme. */
+  :root:has(> body > .sheet) {
+    color-scheme: light;
+  }
+
+  body:has(> .sheet) {
+    min-height: 0;
+    background: none;
+  }
+
+  body:has(> .sheet) > *:not(.sheet) {
+    display: none;
+  }
+
+  .sheet {
+    display: block;
+    color: var(--mindra-foreground);
+  }
+
+  .portrait {
+    page: book-portrait;
+  }
+
+  .landscape {
+    page: book-landscape;
+  }
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mindra-space-4);
+}
+
+.issuer {
+  color: var(--mindra-muted-foreground);
+  text-align: end;
+}
+
+.title {
+  margin-top: var(--mindra-space-4);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.scope {
+  margin-top: var(--mindra-space-1);
+  color: var(--mindra-muted-foreground);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  margin-top: var(--mindra-space-3);
+  color: var(--mindra-muted-foreground);
+}
+
+/* Its head comes back on every page; a row stays whole. A text breaks rather than overflows; a
+   number, a day or an amount never does. */
+.table {
+  width: 100%;
+  margin-top: var(--mindra-space-4);
+  border: 1px solid var(--mindra-border);
+  border-collapse: collapse;
+}
+
+.table tr {
+  break-inside: avoid;
+}
+
+.table th,
+.table td {
+  padding: var(--mindra-space-1) var(--mindra-space-1-5);
+  border-bottom: 1px solid var(--mindra-border);
+  font-weight: inherit;
+  text-align: start;
+  vertical-align: top;
+}
+
+.table .figure {
+  text-align: end;
+}
+
+.table .whole,
+.table .figure {
+  white-space: nowrap;
+}
+
+.table .text,
+.table .short {
+  overflow-wrap: anywhere;
+}
+
+/* A long text of one column leaves the other ones room to be read. */
+.table .text {
+  min-width: 6rem;
+}
+
+/* A name or the number of a paper: room for the usual ones on one line. */
+.table .short {
+  width: 7.5rem;
+}
+
+/* The places to sign, side by side with room for a signature, and never cut by the end of a page. */
+.signatures {
+  display: flex;
+  min-height: 6.5rem;
+  margin-top: var(--mindra-space-4);
+  break-inside: avoid;
+}
+
+.signer {
+  flex: 1;
+  text-align: center;
+}
+
+.signHint {
+  margin-top: var(--mindra-space-1);
+  color: var(--mindra-muted-foreground);
+}

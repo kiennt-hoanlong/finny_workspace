@@ -18,6 +18,14 @@ import { JournalPage } from './journal-page';
 
 const VIEW = [composePermissionCode(EAuditModule.Fin13, EPermissionAction.View)];
 
+/** Whoever may export to MISA as well. */
+const VIEW_AND_EXPORT = [
+  ...VIEW,
+  ...[EPermissionAction.View, EPermissionAction.Export].map((action) =>
+    composePermissionCode(EAuditModule.Fin02, action),
+  ),
+];
+
 const renderPage = () =>
   renderWithProviders(<JournalPage />, { locale: 'vi', route: '/ledger/journal' });
 
@@ -65,11 +73,22 @@ describe('JournalPage', () => {
     expect(await screen.findByRole('table')).toBeInTheDocument();
   });
 
+  it('offers "In" to everybody who may read the journal, before "Xuất sang MISA" (Figma 1827:348282)', async () => {
+    signInWith(VIEW_AND_EXPORT, mindraFixture);
+    const { unmount } = renderPage();
+    const print = await screen.findByRole('button', { name: 'In' });
+    expect(
+      print.compareDocumentPosition(await screen.findByRole('button', { name: 'Xuất sang MISA' })),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    unmount();
+
+    signInWith(VIEW, mindraFixture);
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'In' })).toBeEnabled();
+  });
+
   it('closes and exports the MISA version from its head, and lists the exports under the journal (Figma 1680:304637, 1665:224098)', async () => {
-    const ofMisa = [EPermissionAction.View, EPermissionAction.Export].map((action) =>
-      composePermissionCode(EAuditModule.Fin02, action),
-    );
-    signInWith([...VIEW, ...ofMisa], mindraFixture);
+    signInWith(VIEW_AND_EXPORT, mindraFixture);
     renderWithProviders(<JournalPage />, {
       locale: 'vi',
       route: '/ledger/journal',

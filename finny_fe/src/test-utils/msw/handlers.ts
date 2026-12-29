@@ -72,7 +72,9 @@ import {
   updatedContractAttachmentFixture,
 } from './journal-amend-fixtures';
 import {
+  cancelledEntriesPrintFixture,
   generalJournalPageFixture,
+  generalJournalPrintFixture,
   journalEntryListPageFixture,
   journalHistoryFixture,
   ledgerIntegrityFixture,
@@ -585,7 +587,11 @@ export const handlers = [
     const isMisa = new URL(request.url).searchParams.get('version') === EBooksVersion.Misa;
     return HttpResponse.json(isMisa ? misaGeneralJournalPageFixture : generalJournalPageFixture);
   }),
+  http.post('*/general-journal/prints', () => HttpResponse.json(generalJournalPrintFixture)),
   http.get('*/journal-entries', () => HttpResponse.json(journalEntryListPageFixture)),
+  http.post('*/journal-entries/cancelled-prints', () =>
+    HttpResponse.json(cancelledEntriesPrintFixture),
+  ),
   http.get('*/journal-entries/:id/history', () => HttpResponse.json(journalHistoryFixture)),
   http.get('*/misa-exports/new-partners', () => HttpResponse.json(misaNewPartnersFixture)),
   http.post('*/misa-exports/check', () => HttpResponse.json(misaExportCheckFixture)),

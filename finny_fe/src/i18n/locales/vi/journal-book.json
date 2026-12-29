@@ -102,6 +102,38 @@
     "status": "Trạng thái",
     "all": "Tất cả"
   },
+  "print": {
+    "open": "In",
+    "pending": "Đang in…",
+    "tooLong": "Bản in có hơn {{max}} dòng. Hãy thu hẹp điều kiện lọc rồi in lại",
+    "printedBy": "Người in: {{name}}",
+    "printedAt": "In lúc {{at}}",
+    "sign": "(Ký, ghi rõ họ tên)",
+    "signer": {
+      "bookkeeper": "Người lập sổ",
+      "chiefAccountant": "Kế toán trưởng",
+      "legalRepresentative": "Người đại diện theo pháp luật"
+    },
+    "journal": {
+      "empty": "Không có dòng nào để in. Hãy đổi điều kiện lọc",
+      "scope": "Từ {{from}} đến {{to}} · Bộ lọc: {{filters}}",
+      "openPeriod": "Kỳ chưa khóa, số liệu còn thay đổi",
+      "postingDate": "Ngày ghi sổ",
+      "filter": {
+        "allAccounts": "tất cả tài khoản",
+        "search": "tìm \"{{text}}\"",
+        "missingAttachment": "thiếu tệp",
+        "state": "trạng thái {{state}}",
+        "label": "nhãn {{label}}"
+      }
+    },
+    "cancelled": {
+      "title": "Bảng kê bút toán đã hủy",
+      "empty": "Không có bút toán đã hủy nào để in. Hãy chọn năm khác",
+      "scope": "Năm tài chính {{year}} · {{total}} bút toán đã hủy · không thể hiện trên sổ",
+      "total": "Tổng phát sinh"
+    }
+  },
   "entry": {
     "breadcrumb": "Bút toán",
     "heading": "{{number}} · {{description}}",

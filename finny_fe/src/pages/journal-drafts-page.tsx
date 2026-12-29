@@ -6,6 +6,7 @@ import { PermissionGate } from '@/features/access';
 import { AccountingRefusal, useBooksRefusalTitle } from '@/features/journal';
 import {
   BookTabs,
+  CancelledEntriesPrintButton,
   DraftEntries,
   DraftEntriesToolbar,
   GeneralJournalHeader,
@@ -34,7 +35,7 @@ export const JournalDraftsPage = () => {
         module={EAuditModule.Fin13}
         refusalTitle={refusalTitle}
       >
-        <GeneralJournalHeader />
+        <GeneralJournalHeader actions={<CancelledEntriesPrintButton />} />
         <LedgerIncidentBanner />
         <BookTabs />
         <DraftEntriesToolbar />

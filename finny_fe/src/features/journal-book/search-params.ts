@@ -14,7 +14,11 @@ import {
 
 import { JOURNAL_DRAFTS_PATH, JOURNAL_PATH, toVersionAsk } from '@/features/journal';
 
-import type { IGeneralJournalQuery, IJournalEntryListQuery } from '@finny/shared';
+import type {
+  IGeneralJournalQuery,
+  IJournalEntryListQuery,
+  TGeneralJournalPrintInput,
+} from '@finny/shared';
 import type { inferParserType } from 'nuqs';
 
 /** How long a search box of the books waits after the last keystroke before it searches. */
@@ -74,6 +78,14 @@ export const toGeneralJournalQuery = (params: TGeneralJournalParams): IGeneralJo
     ...(misaState ? { misaState } : {}),
     ...(misaLabel ? { misaLabel } : {}),
   };
+};
+
+/** What a print of the journal the URL describes is asked for: its filters, whatever the page. */
+export const toGeneralJournalPrintInput = (
+  params: TGeneralJournalParams,
+): TGeneralJournalPrintInput => {
+  const { page: _page, ...filters } = toGeneralJournalQuery(params);
+  return filters;
 };
 
 const withJournalParams = createSerializer(generalJournalSearchParams);
