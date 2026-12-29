@@ -1,7 +1,7 @@
 import {
   ECashFlowIndicatorSource,
   EDocumentNumberSource,
-  EEntrySide,
+  EExchangeRateType,
   EJournalEntryInputMode,
   JOURNAL_LINES_MIN,
 } from '@finny/shared';
@@ -30,7 +30,6 @@ type TEntrySource = Pick<
   | 'documentType'
   | 'description'
   | 'currencyCode'
-  | 'exchangeRate'
   | 'template'
   | 'inputMode'
 > & { lines: TSourceLine[] };
@@ -50,19 +49,15 @@ const toSide = (line: TSourceLine | undefined): TEntrySideFormValues =>
 /** An empty cell, not 0, on the side a line is not of. */
 const orEmpty = (amount: number): number | null => (amount === 0 ? null : amount);
 
-const orNumber = (value: string | null): number | null => (value === null ? null : Number(value));
-
-/** QT-15: a line in a foreign currency keeps its foreign amount, its rate and its side. */
-const toForeignPart = ({ rateType, foreignAmount, lineExchangeRate, credit }: TSourceLine) => {
-  if (rateType === null)
-    return { rateType, foreignAmount: null, lineExchangeRate: null, side: null };
-  return {
-    rateType,
-    foreignAmount: orNumber(foreignAmount),
-    lineExchangeRate: orNumber(lineExchangeRate),
-    side: credit > 0 ? EEntrySide.Credit : EEntrySide.Debit,
-  };
-};
+/** Only a line of an account that tracks the currency has a foreign amount, 0 when left blank. */
+const toForeignPart = ({ rateType, foreignAmount }: TSourceLine) =>
+  foreignAmount === null
+    ? { rateType: null, isRateTypeChosen: false, foreignAmount: null }
+    : {
+        rateType: rateType ?? EExchangeRateType.Actual,
+        isRateTypeChosen: rateType !== null,
+        foreignAmount: Number(foreignAmount),
+      };
 
 const toLineRow = (line: TSourceLine): TEntryLineFormValues => ({
   ...(line.id ? { id: line.id } : {}),
@@ -115,7 +110,6 @@ export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
     documentNumber: '',
     description: source.description,
     currencyCode: source.currencyCode,
-    exchangeRate: Number(source.exchangeRate),
     template: source.template,
     inputMode: source.inputMode,
     lines: fill(isPair ? [] : lines.map(toLineRow), JOURNAL_LINES_MIN, EMPTY_ENTRY_LINE),

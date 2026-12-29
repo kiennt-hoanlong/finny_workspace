@@ -142,7 +142,6 @@ describe('Ledger books (e2e)', () => {
           documentDate: entry.documentDate,
           description: entry.description,
           currencyCode: entry.currencyCode,
-          exchangeRate: entry.exchangeRate,
           templateId: null,
           inputMode: entry.inputMode,
           lines: lines.map((line, index) => ({ ...line, id: entry.lines[index]?.id })),
@@ -815,7 +814,6 @@ describe('Ledger books (e2e)', () => {
       });
       const inForeign = {
         foreignAmount: '2000.50',
-        lineExchangeRate: '25400',
         rateType: EExchangeRateType.Actual,
       };
       await post(
@@ -823,7 +821,7 @@ describe('Ledger books (e2e)', () => {
           lineOf(receivable, { debit: 50_812_700 }, { partnerId: songHong.id, ...inForeign }),
           lineOf(books.accounts.vat, { credit: 50_812_700 }, inForeign),
         ],
-        { currencyCode: FOREIGN, exchangeRate: '25400' },
+        { currencyCode: FOREIGN },
       );
 
       const ledger = await readLedger(group.id);

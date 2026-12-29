@@ -119,7 +119,8 @@ export interface ILedgerLineEntry {
 export interface ILedgerLineForeign {
   currencyCode: string;
   amount: string;
-  exchangeRate: string;
+  /** `null` on a line of dong alone, such as a revaluation: its foreign amount is 0. */
+  exchangeRate: string | null;
 }
 
 export interface ILedgerLine {

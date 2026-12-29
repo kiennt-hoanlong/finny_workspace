@@ -29,6 +29,7 @@ import {
   IPrepareOptions,
   JournalEntryCheckService,
 } from './journal-entry-check.service';
+import { NO_ENTRY_RATE } from './journal-entry-draft.rules';
 import { composeEntrySnapshot } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { LedgerCatalogService } from './ledger-catalog.service';
@@ -151,7 +152,7 @@ export class JournalDraftSaveService {
       expectedDocumentNumber: header.expectedDocumentNumber,
       description: header.description,
       currencyCode: header.currencyCode,
-      exchangeRate: header.exchangeRate,
+      exchangeRate: NO_ENTRY_RATE,
       templateId: header.templateId,
       inputMode: header.inputMode,
       totalAmount: prepared.totalAmount,

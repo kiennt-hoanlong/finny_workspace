@@ -1,13 +1,10 @@
-import { useId, useState } from 'react';
+import { Fragment, useState } from 'react';
 
-import { JOURNAL_LINE_DESCRIPTION_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import {
   cn,
   DataGrid,
-  Field,
-  FieldLabel,
   formatVnNumber,
   GridBody,
   GridCell,
@@ -15,13 +12,13 @@ import {
   GridHead,
   GridHeaderCell,
   GridRow,
-  Input,
   sumBy,
 } from '@mindra-ui';
 
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
-import { DetailPanel } from './detail-panel';
 import styles from './entry-lines.module.css';
+import { isForeignLine } from './foreign-line';
+import { ForeignLineDetail } from './foreign-line-detail';
 import { ForeignLineRow } from './foreign-line-row';
 import { getLineUsage } from './line-usage';
 
@@ -52,32 +49,32 @@ const HEADERS = [
   ['entryForm.lines.contraAccount', 'text'],
 ] as const;
 
-/** What the account of a row asks that the row has no column for (D10). */
-const DETAIL_BOXES = ['partner', 'department', 'expenseItem'] as const;
-
 interface IForeignLineGridProps {
   lines: TEntryLinesApi;
   foreign: TForeignLinesApi;
   catalogs: ILineCatalogs;
+  /** For the lines in dong alone: their fund sources hold dong. */
+  dongCatalogs: ILineCatalogs;
   foreignDigits: number;
   preview: IEntryPreviewView;
   invalidRows: number[];
 }
 
 /**
- * The table of "Từng dòng" in a foreign currency (Figma 739:58340): foreign amount, rate type and
- * rate of each line, its dong worked out; partner, department and expense item in the detail.
+ * The table of "Từng dòng" in a foreign currency (Figma 1665:212172): foreign amount, rate type and
+ * rate of each line beside its dong; partner, department and expense item in the detail. Under a
+ * line, what to check of it when it pays more than its fund source holds (UC 4.2, 5e).
  */
 export const ForeignLineGrid = ({
   lines,
   foreign,
   catalogs,
+  dongCatalogs,
   foreignDigits,
   preview,
   invalidRows,
 }: IForeignLineGridProps) => {
   const { t } = useTranslation('journal');
-  const detailId = useId();
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const [openKey, setOpenKey] = useState<string | null>(null);
 
@@ -108,58 +105,48 @@ export const ForeignLineGrid = ({
         </GridRow>
       </GridHead>
       <GridBody>
-        {lines.values.flatMap((line, index) => {
+        {lines.values.map((line, index) => {
           const key = lines.keys[index] ?? String(index);
           const isDetailOpen = openKey === key;
           const account = findAccount(line.account?.id ?? null);
-          const usage = getLineUsage(account);
-          const row = (
-            <ForeignLineRow
-              key={key}
-              account={account}
-              cashFlowText={getCashFlowText(index)}
-              catalogs={catalogs}
-              contraAccountText={preview.contraTexts[index] ?? ''}
-              foreign={foreign}
-              foreignDigits={foreignDigits}
-              index={index}
-              isDetailOpen={isDetailOpen}
-              isInvalid={invalidRows.includes(index)}
-              isUnclassified={isUnclassified(index)}
-              line={line}
-              lines={lines}
-              onToggleDetail={() => setOpenKey(isDetailOpen ? null : key)}
-            />
+          const rowCatalogs = isForeignLine(line, account) ? catalogs : dongCatalogs;
+          const reminder = foreign.reminders[index];
+          return (
+            <Fragment key={key}>
+              <ForeignLineRow
+                account={account}
+                cashFlowText={getCashFlowText(index)}
+                catalogs={rowCatalogs}
+                contraAccountText={preview.contraTexts[index] ?? ''}
+                foreign={foreign}
+                foreignDigits={foreignDigits}
+                index={index}
+                isDetailOpen={isDetailOpen}
+                isInvalid={invalidRows.includes(index)}
+                isUnclassified={isUnclassified(index)}
+                line={line}
+                lines={lines}
+                onToggleDetail={() => setOpenKey(isDetailOpen ? null : key)}
+              />
+              {reminder ? (
+                <GridRow>
+                  <GridCell className={styles.reminder} colSpan={COLUMN_COUNT}>
+                    <span role="status">{reminder}</span>
+                  </GridCell>
+                </GridRow>
+              ) : null}
+              {isDetailOpen ? (
+                <ForeignLineDetail
+                  catalogs={rowCatalogs}
+                  index={index}
+                  line={line}
+                  lines={lines}
+                  span={COLUMN_COUNT}
+                  usage={getLineUsage(account)}
+                />
+              ) : null}
+            </Fragment>
           );
-          if (!isDetailOpen) return [row];
-          return [
-            row,
-            <GridRow key={`${key}-detail`}>
-              <GridCell colSpan={COLUMN_COUNT}>
-                <div className={styles.sides}>
-                  <DetailPanel
-                    boxes={DETAIL_BOXES.filter((box) => usage[box])}
-                    catalogs={catalogs}
-                    onChange={(patch) => lines.change(index, patch)}
-                    onPartnerChange={(partner) => lines.changePartner(index, partner)}
-                    title={t('entryForm.foreign.detailTitle', { lineNo: index + 1 })}
-                    values={line}
-                  />
-                  <Field>
-                    <FieldLabel htmlFor={detailId}>
-                      {t('entryForm.lines.lineDescription')}
-                    </FieldLabel>
-                    <Input
-                      id={detailId}
-                      maxLength={JOURNAL_LINE_DESCRIPTION_MAX_LENGTH}
-                      onChange={(event) => lines.change(index, { description: event.target.value })}
-                      value={line.description}
-                    />
-                  </Field>
-                </div>
-              </GridCell>
-            </GridRow>,
-          ];
         })}
       </GridBody>
       <GridFoot>

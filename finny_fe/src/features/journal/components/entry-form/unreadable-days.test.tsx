@@ -12,6 +12,7 @@ import { http, HttpResponse } from 'msw';
 import {
   dayInvalidText,
   expectDayRefused,
+  foreignCashAccountFixture,
   journalEntryDetailFixture,
   journalEntryPreviewFixture,
   makeAccount,
@@ -45,6 +46,7 @@ const PAYABLE = makeAccount({
 const ACCOUNTS = [
   makeAccount({ id: 'acc-6427', code: '6427', name: 'Chi phí', requiresDepartment: false }),
   PAYABLE,
+  foreignCashAccountFixture,
 ];
 
 /** A draft whose line 2 owes a partner, with its due date. */
@@ -265,23 +267,27 @@ describe('a journal entry with a day that does not exist (FIN-02 US-02, MSG-CHUN
   });
 
   it('E35 asks no "Ghi sổ" rate for a posting date that does not exist', async () => {
-    const fundSource = { id: 'fs-vcb', code: 'VCB01', name: 'Vietcombank' };
+    const { id, code, name } = foreignCashAccountFixture;
+    const paidInDollars = {
+      account: { id, code, name },
+      fundSource: { id: 'fs-vcb-usd', code: 'VCB02', name: 'Vietcombank USD' },
+      foreignAmount: '100',
+      rateType: EExchangeRateType.Book,
+    };
     const { asked } = await renderDraft({
       ...draft,
       currencyCode: 'USD',
-      lines: draft.lines.map((line) => ({
-        ...line,
-        fundSource,
-        foreignAmount: '100',
-        lineExchangeRate: '25000',
-        rateType: EExchangeRateType.Book,
-      })),
+      lines: draft.lines.map((line) => (line.credit > 0 ? { ...line, ...paidInDollars } : line)),
     });
+    const getRateDays = () =>
+      asked
+        .filter((url) => url.includes('book-rate'))
+        .map((url) => new URL(url).searchParams.get('postingDate'));
+    await waitFor(() => expect(getRateDays()).toEqual([draft.postingDate]));
+
     await retypeDay(box(POSTING), WRONG);
-    expect(asked.filter((url) => url.includes('book-rate'))).toEqual([]);
+    expect(getRateDays()).toEqual([draft.postingDate]);
     await retypeDay(box(POSTING), '20/01/2027');
-    await waitFor(() =>
-      expect(asked.some((url) => url.includes('postingDate=2027-01-20'))).toBe(true),
-    );
+    await waitFor(() => expect(getRateDays()).toEqual([draft.postingDate, '2027-01-20']));
   });
 });

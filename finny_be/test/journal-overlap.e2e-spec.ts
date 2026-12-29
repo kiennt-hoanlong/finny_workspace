@@ -325,7 +325,6 @@ describe('Journal entries: writes that overlap (e2e)', () => {
         documentDate: sent.documentDate,
         description: sent.description,
         currencyCode: sent.currencyCode,
-        exchangeRate: sent.exchangeRate,
         templateId: sampleId,
         inputMode: sent.inputMode,
         lines: sent.lines,

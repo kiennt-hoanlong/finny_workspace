@@ -13,7 +13,8 @@ import { calendarDateOf } from '../../common/rules/calendar';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
-import { clearUnusableReferences, isCopyAllowed } from './journal-entry-copy.rules';
+import { JournalBookRateService } from './journal-book-rate.service';
+import { clearUnusableReferences, isCopyAllowed, refillCurrency } from './journal-entry-copy.rules';
 import { journalEntryErrors } from './journal-entry.errors';
 import { ENTRY_VIEW_SELECT, toJournalEntryView } from './journal-entry.view';
 import { LedgerCatalogService } from './ledger-catalog.service';
@@ -25,7 +26,7 @@ const idsOf = (
 
 /**
  * A line of the entry as the form of a new one takes it, field by field: what saving gives a line
- * (its id, the contra accounts, the suggested book rate, the rounding) is left out.
+ * (its id, the contra accounts, the suggested book rate) is left out.
  */
 const toCopyLine = (line: IJournalEntryLine): TJournalEntryCopyLine => ({
   lineNo: line.lineNo,
@@ -55,8 +56,8 @@ const toCopyLine = (line: IJournalEntryLine): TJournalEntryCopyLine => ({
  *
  * Copied: the description, the document type, the currency, the sample transaction, the way of
  * typing and the lines with their dimensions, as the caller may read them (QT-59 d). Not copied:
- * the numbers and the files (QT-77 b). Both dates are today (QT-77 c). FIN-02 keeps no table of
- * rates (ruling of 18/12), so the rates are those of the entry copied, for the user to check.
+ * the numbers and the files (QT-77 b). Both dates are today (QT-77 c), and money paid out of a
+ * foreign-currency source at "Ghi sổ" is filled in at the book rate of today.
  */
 @Injectable()
 export class JournalEntryCopyService {
@@ -64,6 +65,7 @@ export class JournalEntryCopyService {
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
     private readonly catalog: LedgerCatalogService,
+    private readonly bookRates: JournalBookRateService,
   ) {}
 
   async readCopy(
@@ -85,7 +87,7 @@ export class JournalEntryCopyService {
     }
     const entry = toJournalEntryView(row, { canSeePayroll: seesPayroll(access) });
     const lines = entry.lines.map(toCopyLine);
-    const [references, documentTypeInUse, templateInUse] = await Promise.all([
+    const [references, accounts, documentTypeInUse, templateInUse] = await Promise.all([
       this.catalog.readLineReferences(this.prisma, companyId, {
         partnerIds: idsOf(lines, ({ partner }) => partner),
         employeeIds: idsOf(lines, ({ employee }) => employee),
@@ -95,6 +97,12 @@ export class JournalEntryCopyService {
         projectSubItemIds: idsOf(lines, ({ projectItem }) => projectItem),
         cashSourceIds: idsOf(lines, ({ fundSource }) => fundSource),
       }),
+      this.catalog.readAccounts(
+        this.prisma,
+        companyId,
+        idsOf(lines, ({ account }) => account),
+        { lock: false },
+      ),
       this.isDocumentTypeInUse(companyId, entry.documentType),
       this.isTemplateInUse(entry.template),
     ]);
@@ -102,12 +110,23 @@ export class JournalEntryCopyService {
       ...(documentTypeInUse ? [] : [{ lineNo: null, field: 'documentTypeId' }]),
       ...(templateInUse ? [] : [{ lineNo: null, field: 'templateId' }]),
     ];
-    const copiedLines = lines.map((line) => {
+    const usableLines = lines.map((line) => {
       const { line: kept, cleared } = clearUnusableReferences(line, references);
       clearedFields.push(...cleared.map((field) => ({ lineNo: line.lineNo, field })));
       return kept;
     });
     const today = calendarDateOf(now);
+    const bookRates = await this.bookRates.suggest(
+      this.prisma,
+      companyId,
+      { postingDate: today },
+      usableLines.map((line) => ({
+        ...line,
+        accountId: line.account.id,
+        fundSourceId: line.fundSource?.id ?? null,
+      })),
+      { accounts },
+    );
     return {
       copiedFromEntryId: entry.id,
       copyKind,
@@ -119,7 +138,13 @@ export class JournalEntryCopyService {
       exchangeRate: entry.exchangeRate,
       template: templateInUse ? entry.template : null,
       inputMode: entry.inputMode,
-      lines: copiedLines,
+      lines: usableLines.map((line, index) =>
+        refillCurrency(line, {
+          entryCurrency: entry.currencyCode,
+          account: accounts.get(line.account.id),
+          bookRate: bookRates[index] ?? null,
+        }),
+      ),
       clearedFields,
     };
   }

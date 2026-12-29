@@ -32,6 +32,7 @@ import {
   composeEntrySnapshot,
   SAVED_ENTRY_SELECT,
   toEntryInput,
+  toSavedBookRates,
   toSavedReferences,
   TSavedEntry,
 } from './journal-entry-saved';
@@ -287,6 +288,7 @@ export class JournalDraftService {
       entryId: id,
       origin: saved.origin,
       savedLines: toSavedReferences(saved),
+      savedBookRates: toSavedBookRates(saved),
       lockPeriodIds: [saved.periodId],
       attachedFileCount: input.attachments.length,
     });

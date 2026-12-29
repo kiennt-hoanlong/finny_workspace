@@ -17,8 +17,8 @@ import { isCashAccount } from '../cash-flow-mappings/cash-flow-mapping.rules';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
-import { findEntryRateIssues, mergeDocumentInfoIssues } from './journal-entry-draft.rules';
-import { SAVED_ENTRY_SELECT, toIssueLine, TSavedEntry } from './journal-entry-saved';
+import { mergeDocumentInfoIssues } from './journal-entry-draft.rules';
+import { SAVED_ENTRY_SELECT, toLineInput, TSavedEntry } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { findPostingIssues, sortJournalIssues } from './journal-issue.rules';
 import { composeCycle, INumberingCycle, INumberingLookup } from './journal-numbering.rules';
@@ -357,7 +357,6 @@ export class PayrollImportPostingService {
         documentNumberSource: draft.documentNumberSource,
         documentNumber,
         currencyCode: draft.currencyCode,
-        exchangeRate: draft.exchangeRate.toFixed(6),
         inputMode: draft.inputMode,
       };
       const period = facts.periods.get(draft.periodId);
@@ -367,7 +366,7 @@ export class PayrollImportPostingService {
       const found = sortJournalIssues(
         mergeDocumentInfoIssues([
           ...findPostingIssues({
-            entry: { ...header, lines: draft.lines.map(toIssueLine) },
+            entry: { ...header, lines: draft.lines.map(toLineInput) },
             origin: draft.origin,
             isReversal: false,
             period: { period, issue: null },
@@ -376,7 +375,6 @@ export class PayrollImportPostingService {
             references: facts.references,
             voucherType: facts.voucherTypes.get(draft.documentTypeId ?? '') ?? null,
           }),
-          ...findEntryRateIssues(header),
           ...(await this.findNumberIssues(tx, companyId, draft, facts)),
         ]),
       );

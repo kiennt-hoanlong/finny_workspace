@@ -1,5 +1,4 @@
 import {
-  ACCOUNTING_CURRENCY,
   EDocumentNumberSource,
   EJournalIssueCode,
   EJournalIssueSeverity,
@@ -7,14 +6,19 @@ import {
   IJournalIssue,
   TJournalIssueParam,
 } from '@finny/shared';
-import { Prisma } from '@prisma/client';
 import { composeContraAccountText, IContraLine } from './journal-pairs.rules';
 
 const blankToNull = (text: string | null): string | null => (text?.trim() ? text.trim() : null);
 
 /**
+ * What `journal_entries.exchangeRate` holds since each line works out its own rate. The column stays
+ * for the entries saved while one rate was typed for all their lines.
+ */
+export const NO_ENTRY_RATE = '1';
+
+/**
  * The general part of an entry as it is saved (Bảng 4.2a): a number the system gives is never
- * typed, a number typed is never "expected", and an entry in dong converts at 1.
+ * typed, and a number typed is never "expected".
  */
 export const normalizeEntryHeader = <TInput extends IJournalEntryInput>(input: TInput): TInput => {
   const isSystem = input.documentNumberSource === EDocumentNumberSource.System;
@@ -23,87 +27,7 @@ export const normalizeEntryHeader = <TInput extends IJournalEntryInput>(input: T
     documentNumber: isSystem ? null : blankToNull(input.documentNumber),
     expectedDocumentNumber: isSystem ? blankToNull(input.expectedDocumentNumber) : null,
     description: input.description.trim(),
-    exchangeRate: input.currencyCode === ACCOUNTING_CURRENCY ? '1' : input.exchangeRate,
   };
-};
-
-/**
- * M-06: an entry in a foreign currency is not saved without the rate typed from its voucher. The
- * table refuses a rate of 0 too.
- */
-export const findEntryRateIssues = ({
-  currencyCode,
-  exchangeRate,
-}: Pick<IJournalEntryInput, 'currencyCode' | 'exchangeRate'>): IJournalIssue[] =>
-  currencyCode !== ACCOUNTING_CURRENCY && new Prisma.Decimal(exchangeRate).lte(0)
-    ? [
-        {
-          code: EJournalIssueCode.ExchangeRateMissing,
-          severity: EJournalIssueSeverity.Error,
-          field: 'exchangeRate',
-        },
-      ]
-    : [];
-
-export interface IRoundableLine {
-  debit: number;
-  credit: number;
-  foreignAmount: string | null;
-  lineExchangeRate: string | null;
-}
-
-const isOneSided = ({ debit, credit }: IRoundableLine): boolean =>
-  (debit > 0 && credit === 0) || (debit === 0 && credit > 0);
-
-const sumForeign = (lines: readonly IRoundableLine[]): Prisma.Decimal =>
-  lines.reduce((total, { foreignAmount }) => total.add(foreignAmount ?? 0), new Prisma.Decimal(0));
-
-const sumDong = (amounts: readonly number[]): number =>
-  amounts.reduce((total, amount) => total + amount, 0);
-
-/**
- * QT-03 e: the dong of each line come from its foreign amount, rounded half up, so two sides equal
- * in the currency can miss each other by a dong or two. The odd dong go to the largest line of the
- * smaller side, the first of them on a tie, which then says "Đã cộng phần làm tròn". Only when
- * every line has a foreign amount at one and the same rate (data-design 5.1 step 1): otherwise the
- * sides do not differ by rounding alone, and the entry is refused as unbalanced.
- */
-export const applyRounding = <TLine extends IRoundableLine>(
-  lines: readonly TLine[],
-): (TLine & { roundingAdjusted: boolean })[] => {
-  const unchanged = lines.map((line) => ({ ...line, roundingAdjusted: false }));
-  const [first] = lines;
-  const rate = first?.lineExchangeRate ?? null;
-  const isEligible =
-    rate !== null &&
-    lines.every(
-      (line) =>
-        isOneSided(line) &&
-        line.lineExchangeRate !== null &&
-        new Prisma.Decimal(line.lineExchangeRate).equals(rate) &&
-        line.foreignAmount !== null &&
-        new Prisma.Decimal(line.foreignAmount).gt(0),
-    );
-  if (!isEligible) return unchanged;
-  const debits = lines.filter(({ debit }) => debit > 0);
-  const credits = lines.filter(({ credit }) => credit > 0);
-  if (!sumForeign(debits).equals(sumForeign(credits))) return unchanged;
-  const difference =
-    sumDong(debits.map(({ debit }) => debit)) - sumDong(credits.map(({ credit }) => credit));
-  if (difference === 0) return unchanged;
-  const side: 'debit' | 'credit' = difference > 0 ? 'credit' : 'debit';
-  const target = unchanged.reduce<number>(
-    (best, line, index) =>
-      line[side] > 0 && (best < 0 || line[side] > (unchanged[best]?.[side] ?? 0)) ? index : best,
-    -1,
-  );
-  const odd = Math.abs(difference);
-  return unchanged.map((line, index) => {
-    if (index !== target) return line;
-    return side === 'debit'
-      ? { ...line, debit: line.debit + odd, roundingAdjusted: true }
-      : { ...line, credit: line.credit + odd, roundingAdjusted: true };
-  });
 };
 
 /** The contra accounts of every line (QT-16), saved with the line. */
@@ -112,7 +36,7 @@ export const composeContraTexts = (lines: readonly IContraLine[]): string[] =>
 
 /** Bảng 4.2b: an entry in dong adds up its debits. */
 export const totalOf = (lines: readonly { debit: number }[]): number =>
-  sumDong(lines.map(({ debit }) => debit));
+  lines.reduce((total, { debit }) => total + debit, 0);
 
 /** D-14: what a save of a draft does to its saved lines. */
 export interface ILinePlan<TLine> {

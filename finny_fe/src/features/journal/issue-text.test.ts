@@ -128,17 +128,28 @@ describe('formatJournalIssue', () => {
     ).toBe('Dòng 3: đối tác đã ngừng sử dụng. Hãy chọn đối tác khác');
   });
 
-  it('says which sides take the "Ghi sổ" rate (QT-15 j, câu 9i)', () => {
+  it('says a line in a foreign currency has no dong to work its rate out of (UC 4.2, 5a)', () => {
     expect(
       tell(
-        issue(EJournalIssueCode.LineRateTypeWrongSide, { lineNo: 2, params: { rateType: 'BOOK' } }),
+        issue(EJournalIssueCode.LineDongMissing, {
+          lineNo: 1,
+          params: { accountCode: '1122', foreignAmount: '1000', currencyCode: 'USD' },
+        }),
       ),
     ).toBe(
-      'Dòng 2: loại tỷ giá Ghi sổ chỉ dùng cho bên Có tài khoản tiền, Có phải thu, Nợ phải trả. Hãy chọn loại Thực tế',
+      'Dòng 1: tài khoản 6427 có 1.000,00 USD mà chưa có số tiền Việt, chưa tính được tỷ giá. Hãy nhập số tiền Việt',
     );
   });
 
-  it('says the foreign boxes a line lacks, a rate type on the wrong side and a broken pair', () => {
+  it('sends a line of a foreign cash account to an entry in its currency (UC 4.2, 5d)', () => {
+    expect(
+      tell(issue(EJournalIssueCode.LineForeignCashInDong, { lineNo: 2, field: 'accountId' })),
+    ).toBe(
+      'Dòng 2: tài khoản 112 chỉ dùng với loại tiền ngoại tệ mà bút toán đang có loại tiền VND. Hãy đổi loại tiền của bút toán sang ngoại tệ',
+    );
+  });
+
+  it('says the foreign amount a line lacks and a broken pair', () => {
     expect(
       tell(
         issue(EJournalIssueCode.LineDimensionRequired, {
@@ -146,26 +157,15 @@ describe('formatJournalIssue', () => {
           params: { dimension: EJournalLineDimension.ForeignAmount },
         }),
       ),
-    ).toBe('Dòng 2: tài khoản 112 theo dõi nguyên tệ. Hãy nhập số nguyên tệ');
-    expect(
-      tell(
-        issue(EJournalIssueCode.LineRateTypeWrongSide, {
-          lineNo: 1,
-          params: { rateType: 'ADVANCE' },
-        }),
-      ),
-    ).toContain('Dòng 1: loại tỷ giá Ứng trước chỉ dùng cho dòng doanh thu, chi phí, tài sản');
+    ).toBe('Dòng 2: tài khoản 112 bắt buộc có số nguyên tệ lớn hơn 0. Hãy nhập số nguyên tệ');
     expect(tell(issue(EJournalIssueCode.PairInvalid, { lineNo: 2 }))).toBe(
       'Dòng 2: mỗi cặp cần một tài khoản Nợ, một tài khoản Có và một số tiền lớn hơn 0',
     );
   });
 
   it('has a sentence for every code of G2 mục 6 the server sends', () => {
-    // RATE_BANK_DEFAULT_MISSING and BOOK_RATE_REASON_REQUIRED went with the bank rate (chốt 18/12).
-    const dropped: string[] = [
-      EJournalIssueCode.RateBankDefaultMissing,
-      EJournalIssueCode.BookRateReasonRequired,
-    ];
+    // It went with the bank rate (chốt 18/12).
+    const dropped: string[] = [EJournalIssueCode.RateBankDefaultMissing];
     const params = {
       period: '2027-01',
       date: '2027-01-12',
@@ -173,7 +173,8 @@ describe('formatJournalIssue', () => {
       missing: ['documentTypeId'],
       reason: 'NOT_LEAF',
       dimension: EJournalLineDimension.Department,
-      rateType: 'BOOK',
+      foreignAmount: '1000.00',
+      currencyCode: 'USD',
       originalEntryNumber: 'BT-2027-00001',
     };
     const silent = Object.values(EJournalIssueCode).filter(

@@ -4,6 +4,7 @@ import {
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
+  EExchangeRateType,
   EPartnerStatus,
   TJournalEntryCopyLine,
 } from '@finny/shared';
@@ -14,7 +15,8 @@ import {
   ExpenseItemStatus,
   ProjectStatus,
 } from '@prisma/client';
-import { clearUnusableReferences, isCopyAllowed } from './journal-entry-copy.rules';
+import { account } from '../../testing/journal-issue.fixtures';
+import { clearUnusableReferences, isCopyAllowed, refillCurrency } from './journal-entry-copy.rules';
 import type { ILineReferences } from './ledger-catalog.service';
 
 const { Duplicate, Redo } = EJournalEntryCopyKind;
@@ -145,5 +147,70 @@ describe('clearUnusableReferences (QT-77 a)', () => {
 
     expect(cleared).toEqual(['projectId', 'projectItemId']);
     expect(line).toEqual({ ...LINE, project: null, projectItem: null });
+  });
+});
+
+describe('refillCurrency ("Nhân bản", "Lập lại")', () => {
+  const bank = account('1122', {
+    requiresCashSource: true,
+    tracksForeignCurrency: true,
+    isForeignMonetaryItem: true,
+  });
+  const paid: TJournalEntryCopyLine = {
+    ...LINE,
+    debit: 0,
+    credit: 12_700_000,
+    foreignAmount: '500.00',
+    lineExchangeRate: '25400.000000',
+    rateType: EExchangeRateType.Book,
+    rateOverrideReason: 'Theo sổ phụ ngân hàng',
+  };
+  const today = { entryCurrency: 'USD', account: bank, bookRate: '25500.000000' };
+
+  it('fills the dong paid out at "Ghi sổ" in again, at the book rate of today', () => {
+    expect(refillCurrency(paid, today)).toEqual({
+      ...paid,
+      credit: 12_750_000,
+      lineExchangeRate: '25500.000000',
+      rateOverrideReason: null,
+    });
+  });
+
+  it('leaves them empty without a rate: the source is out of use, or holds too little', () => {
+    expect(refillCurrency(paid, { ...today, bookRate: null })).toMatchObject({
+      debit: 0,
+      credit: 0,
+      foreignAmount: '500.00',
+      lineExchangeRate: null,
+      rateType: EExchangeRateType.Book,
+    });
+  });
+
+  it('keeps the two amounts of any other foreign line, its rate worked out of them', () => {
+    const received = {
+      ...paid,
+      debit: 12_700_250,
+      credit: 0,
+      lineExchangeRate: '25400.000000',
+      rateType: EExchangeRateType.Actual,
+    };
+
+    expect(refillCurrency(received, { ...today, bookRate: null })).toMatchObject({
+      debit: 12_700_250,
+      credit: 0,
+      foreignAmount: '500.00',
+      lineExchangeRate: '25400.500000',
+    });
+  });
+
+  it('empties the rate an old line of an account in dong was saved with', () => {
+    const expense = { ...paid, foreignAmount: null, debit: 1_000_000, credit: 0 };
+
+    expect(refillCurrency(expense, { ...today, account: account('6427') })).toMatchObject({
+      debit: 1_000_000,
+      foreignAmount: null,
+      lineExchangeRate: null,
+      rateType: null,
+    });
   });
 });

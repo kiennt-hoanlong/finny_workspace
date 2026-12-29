@@ -69,7 +69,7 @@ export const EDocumentNumberSource = {
 export type EDocumentNumberSource =
   (typeof EDocumentNumberSource)[keyof typeof EDocumentNumberSource];
 
-/** QT-15 d: the kind of rate a foreign-currency line is converted at. */
+/** The kind of rate a foreign-currency line is at. Any line takes any of them (UC 4.2 row 12). */
 export const EExchangeRateType = {
   Actual: 'ACTUAL',
   Book: 'BOOK',
@@ -131,7 +131,6 @@ export const EJournalLineDimension = {
   ExpenseItem: 'EXPENSE_ITEM',
   Employee: 'EMPLOYEE',
   ForeignAmount: 'FOREIGN_AMOUNT',
-  LineRate: 'LINE_RATE',
   RateType: 'RATE_TYPE',
 } as const;
 
@@ -163,6 +162,13 @@ export const EJournalIssueCode = {
   EntryTooFewLines: 'ENTRY_TOO_FEW_LINES',
   /** Both sides, no side, zero or a negative amount. */
   LineAmountInvalid: 'LINE_AMOUNT_INVALID',
+  /**
+   * UC 4.2, 5a, in place of the one above: a foreign amount without its dong, so without a rate.
+   * `params.accountCode`, `params.foreignAmount`, `params.currencyCode`.
+   */
+  LineDongMissing: 'LINE_DONG_MISSING',
+  /** UC 4.2, 5d. `params.accountCode`: a foreign-currency cash account in an entry in dong. */
+  LineForeignCashInDong: 'LINE_FOREIGN_CASH_IN_DONG',
   /** A pair that is not one debit and one credit of the same amount. */
   PairInvalid: 'PAIR_INVALID',
   /** `params.missing`: the fields, out of `documentTypeId`, `documentNumber`, `documentDate`. */
@@ -190,13 +196,8 @@ export const EJournalIssueCode = {
   /** FIN-02 4.15 3d (QT-40 b): `field` is `projectId`, an internal project. `params.reference`: its code. */
   ProjectWithoutCustomer: 'PROJECT_WITHOUT_CUSTOMER',
   LineDueDateBeforeDocumentDate: 'LINE_DUE_DATE_BEFORE_DOCUMENT_DATE',
-  /** QT-15 j. `params.rateType`. */
-  LineRateTypeWrongSide: 'LINE_RATE_TYPE_WRONG_SIDE',
-  ExchangeRateMissing: 'EXCHANGE_RATE_MISSING',
   /** FIN-02 QT-37: no foreign-currency entry until the company has its default rate bank. */
   RateBankDefaultMissing: 'RATE_BANK_DEFAULT_MISSING',
-  /** The book rate differs from the one computed, and no reason says why. */
-  BookRateReasonRequired: 'BOOK_RATE_REASON_REQUIRED',
 } as const;
 
 export type EJournalIssueCode = (typeof EJournalIssueCode)[keyof typeof EJournalIssueCode];
@@ -313,7 +314,6 @@ export const JOURNAL_CANCEL_REASON_MAX_LENGTH = 500;
 export const JOURNAL_REVERSAL_BASIS_MAX_LENGTH = 1000;
 /** Ours: the spec sets no limit to why a file is attached to a posted entry, or taken off it. */
 export const JOURNAL_ATTACHMENT_REASON_MAX_LENGTH = 500;
-export const RATE_OVERRIDE_REASON_MAX_LENGTH = 255;
 export const JOURNAL_ATTACHMENT_NOTE_MAX_LENGTH = 500;
 
 /** QT-04: an entry has at least two lines. */
@@ -330,8 +330,6 @@ export const JOURNAL_AMOUNT_MAX = 9_999_999_999_999;
 
 /** An amount in a foreign currency: a decimal string with at most two decimals (QT-15). */
 export const FOREIGN_AMOUNT_PATTERN = /^\d{1,12}(\.\d{1,2})?$/;
-/** A rate to dong: a decimal string with at most six decimals (Bảng 4.2a row 8). */
-export const EXCHANGE_RATE_PATTERN = /^\d{1,9}(\.\d{1,6})?$/;
 
 /** The currency the books are kept in. */
 export const ACCOUNTING_CURRENCY = 'VND';

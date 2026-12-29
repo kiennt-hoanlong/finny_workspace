@@ -193,7 +193,6 @@ export const amendJournalEntryInputFixture: IAmendJournalEntryInput = {
     documentDate: orbisJournalEntryFixture.documentDate,
     description: 'Doanh thu tư vấn Orbis theo HĐ 12/2026/ORB',
     currencyCode: orbisJournalEntryFixture.currencyCode,
-    exchangeRate: orbisJournalEntryFixture.exchangeRate,
     templateId: null,
     inputMode: orbisJournalEntryFixture.inputMode,
     // Each line keeps its id: changed in place, not deleted and made again (D-14).
@@ -213,9 +212,7 @@ export const amendJournalEntryInputFixture: IAmendJournalEntryInput = {
       fundSourceId: null,
       dueDate: line.dueDate,
       foreignAmount: null,
-      lineExchangeRate: null,
       rateType: null,
-      rateOverrideReason: null,
     })),
     attachments: [],
     cashFlowOverrides: [],

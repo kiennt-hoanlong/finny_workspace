@@ -51,7 +51,7 @@ export class LedgerAccountResponseDto extends CodedRefResponseDto implements ILe
   @ApiProperty({ description: 'The balances by party answer for it' })
   tracksParty!: boolean;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Its lines carry an amount in a foreign currency' })
   tracksForeignCurrency!: boolean;
 }
 
@@ -86,8 +86,13 @@ export class LedgerLineForeignResponseDto implements ILedgerLineForeign {
   @ApiProperty({ example: '2000.00' })
   amount!: string;
 
-  @ApiProperty({ example: '25400.000000' })
-  exchangeRate!: string;
+  @ApiProperty({
+    type: String,
+    example: '25400.000000',
+    nullable: true,
+    description: 'The dong over the amount; null at an amount of 0',
+  })
+  exchangeRate!: string | null;
 }
 
 export class LedgerLineResponseDto implements ILedgerLine {

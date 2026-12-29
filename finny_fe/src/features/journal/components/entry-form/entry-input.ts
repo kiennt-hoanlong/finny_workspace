@@ -13,6 +13,7 @@ import {
   isBlankEntryLine,
   isBlankEntryPair,
 } from '../../form-schemas';
+import { toForeignText } from './foreign-line';
 
 import type { IJournalEntryInput, IJournalEntryLineInput } from '@finny/shared';
 
@@ -105,9 +106,7 @@ const NO_FOREIGN_AMOUNT = {
   projectId: null,
   projectItemId: null,
   foreignAmount: null,
-  lineExchangeRate: null,
   rateType: null,
-  rateOverrideReason: null,
 } as const;
 
 const toSideInput = (side: TEntrySideFormValues) => ({
@@ -119,15 +118,11 @@ const toSideInput = (side: TEntrySideFormValues) => ({
   dueDate: side.dueDate,
 });
 
-/** QT-15: the server works the dong out again from what the user typed (chốt 18/12, mục 2). */
-const toForeignInput = ({ rateType, foreignAmount, lineExchangeRate }: TEntryLineFormValues) =>
-  rateType === null
-    ? {}
-    : {
-        rateType,
-        foreignAmount: String(foreignAmount ?? 0),
-        lineExchangeRate: String(lineExchangeRate ?? 0),
-      };
+/** The two amounts are sent as typed: the server works the rate out of them, as the form does. */
+const toForeignInput = ({ rateType, foreignAmount }: TEntryLineFormValues) => ({
+  rateType,
+  foreignAmount: foreignAmount === null ? null : toForeignText(foreignAmount),
+});
 
 const toLineInput = (line: TEntryLineFormValues): IJournalEntryLineInput => ({
   ...(line.id ? { id: line.id } : {}),
@@ -187,7 +182,6 @@ export const toJournalEntryInput = (
     expectedDocumentNumber: isTyped ? null : expectedDocumentNumber,
     description: values.description.trim(),
     currencyCode: values.currencyCode,
-    exchangeRate: String(values.exchangeRate ?? 1),
     templateId: values.template?.id ?? null,
     inputMode: values.inputMode,
     lines: toLineInputs(values),
@@ -230,7 +224,6 @@ export const canPreviewEntry = (values: TEntryFormValues): boolean => {
   const slots = getEntryLineSlots(values);
   return (
     readIsoDate(values.postingDate) !== null &&
-    values.exchangeRate !== null &&
     slots.length >= JOURNAL_LINES_MIN &&
     slots.every((slot) => slot.account !== null)
   );

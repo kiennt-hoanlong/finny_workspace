@@ -14,6 +14,7 @@ import { journalEntryAmendPath, journalEntryPath } from '@/features/journal';
 import {
   accountingLookupsFixture,
   amendedJournalEntryFixture,
+  foreignCashAccountFixture,
   journalAmendCheckFixture,
   journalAmendRefusalFixtures,
   journalEntryDetailFixture,
@@ -120,6 +121,7 @@ describe('AmendEntryForm', () => {
   it('asks for the "Ghi sổ" rate without the entry being amended (QT-15)', async () => {
     const asked: string[] = [];
     server.use(
+      http.get('*/accounts', () => HttpResponse.json([foreignCashAccountFixture])),
       http.get('*/journal-entries/book-rate', ({ request }) => {
         asked.push(new URL(request.url).search);
         return HttpResponse.json({
@@ -129,28 +131,33 @@ describe('AmendEntryForm', () => {
         });
       }),
     );
+    const { id, code, name } = foreignCashAccountFixture;
     const paidInDollars = {
+      account: { id, code, name },
       credit: 2_500_000,
       foreignAmount: '100.00',
-      lineExchangeRate: '25000.000000',
       rateType: EExchangeRateType.Book,
       fundSource: { id: 'cs-vcb02', code: 'VCB02', name: 'Vietcombank USD' },
     };
     renderForm({
       ...entry,
       currencyCode: 'USD',
-      exchangeRate: '25000.000000',
       lines: entry.lines.map((line) => (line.credit > 0 ? { ...line, ...paidInDollars } : line)),
     });
 
-    const postingDate = await screen.findByRole('textbox', { name: 'Ngày hạch toán' });
+    expect(
+      await screen.findByText('Nguồn tiền Vietcombank USD còn 2.000,00 USD và 50.800.000 đ'),
+    ).toBeInTheDocument();
+    const postingDate = screen.getByRole('textbox', { name: 'Ngày hạch toán' });
     await userEvent.clear(postingDate);
     await userEvent.type(postingDate, '20/01/2027');
 
     await waitFor(() =>
-      expect(asked).toEqual([
-        `?fundSourceId=cs-vcb02&postingDate=2027-01-20&excludeEntryId=${entry.id}`,
-      ]),
+      expect(asked).toEqual(
+        [entry.postingDate, '2027-01-20'].map(
+          (day) => `?fundSourceId=cs-vcb02&postingDate=${day}&excludeEntryId=${entry.id}`,
+        ),
+      ),
     );
   });
 

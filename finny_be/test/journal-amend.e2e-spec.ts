@@ -187,7 +187,6 @@ describe('Journal entries: corrections after posting (e2e)', () => {
     documentDate: entry.documentDate,
     description: entry.description,
     currencyCode: entry.currencyCode,
-    exchangeRate: entry.exchangeRate,
     templateId: null,
     inputMode: entry.inputMode,
     lines: lines.map((line, index) => ({ ...line, id: entry.lines[index]?.id })),

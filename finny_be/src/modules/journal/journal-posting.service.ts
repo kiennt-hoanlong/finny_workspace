@@ -25,9 +25,9 @@ import { EmployeePostingNameService } from './employee-posting-name.service';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
-import { findEntryRateIssues, mergeDocumentInfoIssues } from './journal-entry-draft.rules';
+import { mergeDocumentInfoIssues } from './journal-entry-draft.rules';
 import { JournalEntryReadService } from './journal-entry-read.service';
-import { SAVED_ENTRY_SELECT, toIssueLine, TSavedEntry } from './journal-entry-saved';
+import { SAVED_ENTRY_SELECT, toLineInput, TSavedEntry } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { findPostingIssues, sortJournalIssues } from './journal-issue.rules';
 import { composeCycle } from './journal-numbering.rules';
@@ -417,11 +417,10 @@ export class JournalPostingService {
       documentNumberSource: entry.documentNumberSource,
       documentNumber: entry.documentNumber,
       currencyCode: entry.currencyCode,
-      exchangeRate: entry.exchangeRate.toFixed(6),
       inputMode: entry.inputMode,
     };
     const entryIssues = findPostingIssues({
-      entry: { ...header, lines: entry.lines.map(toIssueLine) },
+      entry: { ...header, lines: entry.lines.map(toLineInput) },
       origin: entry.origin,
       isReversal,
       period: { period: facts.period, issue: null },
@@ -445,9 +444,7 @@ export class JournalPostingService {
             lookup: document,
             posting: true,
           });
-    return sortJournalIssues(
-      mergeDocumentInfoIssues([...entryIssues, ...findEntryRateIssues(header), ...numberIssues]),
-    );
+    return sortJournalIssues(mergeDocumentInfoIssues([...entryIssues, ...numberIssues]));
   }
 
   /** Steps 5 and 6: the document number (QT-10), then the entry number (D-04). */

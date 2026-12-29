@@ -74,7 +74,8 @@ export class JournalEntryPreviewService {
         credit: line.credit,
         contraAccountText: line.contraAccountText,
         suggestedBookRate: line.suggestedBookRate,
-        roundingAdjusted: line.roundingAdjusted,
+        // Always so since the dong are typed; a form opened before that still reads it.
+        roundingAdjusted: false,
       })),
       cashFlowLines,
       missingAttachmentReasons: prepared.missingAttachmentReasons,

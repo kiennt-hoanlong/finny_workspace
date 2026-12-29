@@ -1,13 +1,17 @@
 import {
+  computeBookDong,
   EJournalEntryCopyKind,
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
   ICodedRef,
+  takesForeignAmount,
   TJournalEntryCopyLine,
 } from '@finny/shared';
+import { isPaidAtBookRate } from './journal-book-rate.rules';
 import { findReferenceIssues, TLineReferenceField } from './journal-issue.reference.rules';
-import type { ILineReferences } from './ledger-catalog.service';
+import { normalizeCurrency } from './journal-line.rules';
+import type { ILineReferences, IPostingAccount } from './ledger-catalog.service';
 
 /** What decides whether an entry may be copied. */
 export interface ICopySource {
@@ -86,5 +90,36 @@ export const clearUnusableReferences = (
   return {
     line: cleared.reduce((copy, [, ref]) => ({ ...copy, [ref]: null }), line),
     cleared: cleared.map(([field]) => field),
+  };
+};
+
+interface ICopyCurrencyContext {
+  entryCurrency: string;
+  account: IPostingAccount | undefined;
+  /** The book rate of its fund source today; `null` when there is none to fill it in at. */
+  bookRate: string | null;
+}
+
+/**
+ * "Nhân bản" and "Lập lại" keep the two amounts of a line, except where it pays foreign currency
+ * out at "Ghi sổ": its dong are filled in again at the book rate of today, or left empty without
+ * one. Every rate follows the amounts.
+ */
+export const refillCurrency = (
+  line: TJournalEntryCopyLine,
+  { entryCurrency, account, bookRate }: ICopyCurrencyContext,
+): TJournalEntryCopyLine => {
+  const { foreignAmount } = line;
+  const isRefilled = foreignAmount !== null && isPaidAtBookRate(line, account);
+  const refilled = isRefilled
+    ? { ...line, credit: bookRate === null ? 0 : computeBookDong(foreignAmount, bookRate) }
+    : line;
+  return {
+    ...refilled,
+    ...normalizeCurrency(refilled, {
+      entryCurrency,
+      tracksForeignCurrency: account !== undefined && takesForeignAmount(account),
+    }),
+    rateOverrideReason: null,
   };
 };

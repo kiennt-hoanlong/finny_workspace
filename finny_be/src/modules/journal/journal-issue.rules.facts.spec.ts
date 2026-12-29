@@ -141,6 +141,30 @@ describe('a reversal: the lines of its original, turned around (UC 4.5, reversal
   });
 });
 
+describe('a line of a foreign cash account in an entry in dong (UC 4.2, 5d)', () => {
+  const inDong = withLines(
+    line({ accountId: 'acc-1122', debit: 500_000, fundSourceId: 'fund-usd' }),
+    CASH_LINE,
+  );
+
+  it('refuses the draft, and the posting of one saved before', () => {
+    const refused: IJournalIssue = {
+      lineNo: 1,
+      code: C.LineForeignCashInDong,
+      severity: ERROR,
+      field: 'accountId',
+      params: { accountCode: '1122' },
+    };
+
+    expect(findDraftIssues(issueCheck(inDong))).toEqual([refused]);
+    expect(findPostingIssues(issueCheck(inDong))).toEqual([refused]);
+  });
+
+  it('lets a reversal of one already in the books through', () => {
+    expect(findPostingIssues(issueCheck({ ...inDong, isReversal: true }))).toEqual([]);
+  });
+});
+
 describe('a year-end revaluation (QT-15 h, UC 4.2 acceptance 3)', () => {
   const revaluation = (contraAccountId: string): Partial<IJournalIssueCheck> => ({
     entry: {
@@ -158,7 +182,7 @@ describe('a year-end revaluation (QT-15 h, UC 4.2 acceptance 3)', () => {
     },
   });
 
-  it('posts Nợ 1122 / Có 4131 with a foreign amount of 0 and no rate', () => {
+  it('posts Nợ 1122 / Có 4131 with a foreign amount of 0 and no kind of rate', () => {
     expect(findPostingIssues(issueCheck(revaluation('acc-4131')))).toEqual([]);
   });
 
@@ -167,9 +191,7 @@ describe('a year-end revaluation (QT-15 h, UC 4.2 acceptance 3)', () => {
 
     expect(issues.map(({ lineNo, params }) => [lineNo, params?.dimension])).toEqual([
       [1, EJournalLineDimension.ForeignAmount],
-      [1, EJournalLineDimension.LineRate],
       [1, EJournalLineDimension.RateType],
-      [2, EJournalLineDimension.RateType],
     ]);
   });
 });

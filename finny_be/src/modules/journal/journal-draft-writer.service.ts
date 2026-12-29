@@ -57,11 +57,12 @@ const toLineColumns = (line: IPreparedLine) => ({
   lineExchangeRate: line.lineExchangeRate,
   rateType: line.rateType,
   suggestedBookRate: line.suggestedBookRate,
-  rateOverrideReason: line.rateOverrideReason,
   description: line.description,
   contraAccountText: line.contraAccountText,
   dueDate: line.dueDate === null ? null : toDateColumn(line.dueDate),
-  roundingAdjusted: line.roundingAdjusted,
+  // Only lines saved while the rate was typed have these two: saved again, a line has neither.
+  rateOverrideReason: null,
+  roundingAdjusted: false,
 });
 
 /**

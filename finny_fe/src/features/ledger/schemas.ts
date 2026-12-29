@@ -65,7 +65,11 @@ const ledgerLineSchema = z.object({
   partner: codedRefSchema.extend({ postedCode: z.string() }).nullable(),
   employee: codedRefSchema.nullable(),
   foreign: z
-    .object({ currencyCode: z.string(), amount: decimalSchema, exchangeRate: decimalSchema })
+    .object({
+      currencyCode: z.string(),
+      amount: decimalSchema,
+      exchangeRate: decimalSchema.nullable(),
+    })
     .nullable(),
   payrollMasked: z.boolean(),
 }) satisfies z.ZodType<ILedgerLine>;

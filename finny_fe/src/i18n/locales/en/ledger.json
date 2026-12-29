@@ -87,6 +87,9 @@
       "entry": "Entry number, document number",
       "description": "Description",
       "contraAccount": "Contra account",
+      "currency": "Currency",
+      "foreignAmount": "Foreign amount",
+      "rate": "Rate",
       "debit": "Debit",
       "credit": "Credit",
       "balance": "Balance"

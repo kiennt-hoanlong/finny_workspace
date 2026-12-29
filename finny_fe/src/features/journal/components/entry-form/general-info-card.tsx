@@ -17,7 +17,7 @@ import {
   SelectOption,
 } from '@mindra-ui';
 
-import { CurrencyFields } from './currency-fields';
+import { CurrencyField } from './currency-field';
 import { EntryCard } from './entry-card';
 import styles from './entry-form.module.css';
 import { useOpenPeriodHint } from './use-open-period-hint';
@@ -38,8 +38,8 @@ interface IGeneralInfoCardProps {
   numbering: TDocumentNumberApi;
   /** The sentence under a box the last save refused. */
   fieldTexts: IEntryFormReport['fieldTexts'];
-  /** The currency or the rate of the entry changed: the lines in a foreign currency follow. */
-  onEntryRateChange: () => void;
+  /** The currency of the entry changed: the lines follow. */
+  onCurrencyChange: () => void;
   /** The posting date changed: the lines at "Ghi sổ" follow. */
   onPostingDateChange: () => void;
   lockedFields: readonly TEntryLockedField[];
@@ -49,14 +49,14 @@ interface IGeneralInfoCardProps {
 
 /**
  * Card "Thông tin chung" of design 4.2 (Bảng 4.2a). The company is the working one and cannot be
- * changed. The rate is 1 in dong.
+ * changed.
  */
 export const GeneralInfoCard = ({
   form,
   lookups,
   numbering,
   fieldTexts,
-  onEntryRateChange,
+  onCurrencyChange,
   onPostingDateChange,
   lockedFields,
   extra,
@@ -181,11 +181,10 @@ export const GeneralInfoCard = ({
           </FieldLabel>
           <Input id={`${id}-description`} {...register('description')} />
         </Field>
-        <CurrencyFields
+        <CurrencyField
           currencies={lookups.currencies}
           form={form}
-          onEntryRateChange={onEntryRateChange}
-          rateText={fieldTexts.exchangeRate}
+          onCurrencyChange={onCurrencyChange}
         />
         {extra}
       </div>

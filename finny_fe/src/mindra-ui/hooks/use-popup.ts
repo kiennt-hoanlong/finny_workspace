@@ -7,13 +7,15 @@ import type { RefObject } from 'react';
 
 import type { TPopupAlign, TPopupSide } from '../utils';
 
-interface IPopupOptions {
+interface IPopupOptions<TOpenState> {
   side: TPopupSide;
   align: TPopupAlign;
   /** Element the popup lines up with, the trigger by default. */
   anchorRef?: RefObject<HTMLElement | null>;
   /** Element that gets the focus back on close, the trigger by default (Date Input: the field). */
   returnFocusRef?: RefObject<HTMLElement | null>;
+  /** Open from the start, remembering this. Left out: closed until `open`. */
+  initialOpenState?: TOpenState;
 }
 
 /**
@@ -21,10 +23,16 @@ interface IPopupOptions {
  * next to the anchor, closing on Escape (focus back to the trigger) or on a press outside.
  * `TOpenState` is what an open popup remembers, e.g. which menu item gets the focus.
  */
-export const usePopup = <TOpenState>({ side, align, anchorRef, returnFocusRef }: IPopupOptions) => {
+export const usePopup = <TOpenState>({
+  side,
+  align,
+  anchorRef,
+  returnFocusRef,
+  initialOpenState,
+}: IPopupOptions<TOpenState>) => {
   const triggerRef = useRef<HTMLElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
-  const [openState, setOpenState] = useState<TOpenState | null>(null);
+  const [openState, setOpenState] = useState<TOpenState | null>(initialOpenState ?? null);
   const isOpen = openState !== null;
 
   const close = (shouldFocusTrigger: boolean) => {

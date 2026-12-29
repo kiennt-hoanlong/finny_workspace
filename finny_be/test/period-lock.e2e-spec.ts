@@ -482,7 +482,6 @@ describe('Locking a period (e2e)', () => {
             documentDate: entry.documentDate,
             description: entry.description,
             currencyCode: entry.currencyCode,
-            exchangeRate: entry.exchangeRate,
             templateId: null,
             inputMode: entry.inputMode,
             lines: consultingLines(books).map((line, index) => ({

@@ -52,9 +52,7 @@ const LINE: IJournalEntryLineInput = {
   fundSourceId: null,
   dueDate: null,
   foreignAmount: null,
-  lineExchangeRate: null,
   rateType: null,
-  rateOverrideReason: null,
 };
 
 /** The line points to nothing: what it points to is the business of `findReferenceIssues`. */
