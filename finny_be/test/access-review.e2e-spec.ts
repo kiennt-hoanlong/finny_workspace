@@ -25,6 +25,7 @@ import {
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { addPriorLeaver } from './support/prior-leavers';
+import { createEmployed, rehire, resign } from './support/resigned';
 import {
   accessReviewRowSchema,
   pageMetaSchema,
@@ -193,6 +194,29 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       expect(reply.status).toBe(204);
       const after = await app.api.get('/me/profile', { token: qc.token });
       expect(after.status).toBe(401);
+    });
+
+    it('names no company for the open session of someone who resigned everywhere, and keeps that of the sessions already over (US-08 E96, E97)', async () => {
+      const leaver = await createEmployed(app, group.mindra, CompanyRole.REQUESTER);
+      const ended = await openSession(app, leaver.email);
+      expect((await app.api.post('/auth/logout', { token: ended.token })).status).toBe(204);
+      await openSession(app, leaver.email);
+      const viewer = await openSession(app, group.people.administrator.email);
+      const companiesOf = async (): Promise<Record<string, string | null>> => {
+        const reply = await app.api.get(`/access-review/sessions?userId=${leaver.id}`, {
+          token: viewer.token,
+        });
+        const { data } = sessionPageSchema.parse(reply.body);
+        return Object.fromEntries(data.map((row) => [row.state, row.workingCompanyName]));
+      };
+      const whileWorking = { [ESessionState.Open]: 'Mindra', [ESessionState.Ended]: 'Mindra' };
+      expect(await companiesOf()).toEqual(whileWorking);
+
+      await resign(app, leaver.id);
+      expect(await companiesOf()).toEqual({ ...whileWorking, [ESessionState.Open]: null });
+
+      await rehire(app, leaver.id, group.mindra);
+      expect(await companiesOf()).toEqual(whileWorking);
     });
 
     it('ends every session of a user and tells the other director for a director (H29, H30)', async () => {

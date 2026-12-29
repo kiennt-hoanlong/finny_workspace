@@ -5,6 +5,11 @@ export const RESIGNED_USER_WHERE = {
   employees: { some: {}, every: { status: EmployeeStatus.RESIGNED } },
 } as const satisfies Prisma.UserWhereInput;
 
+/** The same rule for the statuses of the records, already read. */
+export const isResignedEverywhere = (employeeStatuses: readonly EmployeeStatus[]): boolean =>
+  employeeStatuses.length > 0 &&
+  employeeStatuses.every((status) => status === EmployeeStatus.RESIGNED);
+
 /**
  * The same rule for a raw statement, as one value about the row `u` of "users". Someone without any
  * record gives no row to aggregate, hence the `COALESCE` (QT-43.4 c).
