@@ -1,5 +1,5 @@
 import { uploadFile } from '@/features/stored-file';
-import { apiClient, emptyResponseSchema } from '@/lib';
+import { apiClient, emptyResponseSchema, withExpectedVersion } from '@/lib';
 
 import {
   cashSourceCheckSchema,
@@ -105,9 +105,7 @@ export const reactivateCashSource = async ({
 export const deleteCashSource = async ({
   id,
   expectedUpdatedAt,
-}: IDeleteCashSourceVariables): Promise<void> => {
-  const search = new URLSearchParams({ expectedUpdatedAt });
-  return apiClient(`${sourcePath(id)}?${search.toString()}`, emptyResponseSchema, {
+}: IDeleteCashSourceVariables): Promise<void> =>
+  apiClient(withExpectedVersion(sourcePath(id), expectedUpdatedAt), emptyResponseSchema, {
     method: 'DELETE',
   });
-};

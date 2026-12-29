@@ -1,5 +1,5 @@
 import { uploadFile } from '@/features/stored-file';
-import { apiClient, BACKEND_PROXY_PATH, emptyResponseSchema } from '@/lib';
+import { apiClient, BACKEND_PROXY_PATH, emptyResponseSchema, withExpectedVersion } from '@/lib';
 
 import {
   controlSettingsSchema,
@@ -87,14 +87,12 @@ export const deleteRegulation = async ({
 }: {
   id: string;
   expectedUpdatedAt: string;
-}): Promise<void> => {
-  const search = new URLSearchParams({ expectedUpdatedAt });
-  return apiClient(
-    `${regulationPath(id)}?${search.toString()}`,
+}): Promise<void> =>
+  apiClient(
+    withExpectedVersion(regulationPath(id), expectedUpdatedAt),
     emptyResponseSchema,
     write('DELETE'),
   );
-};
 
 export const getPolicyYear = async (
   fiscalYearId: string,

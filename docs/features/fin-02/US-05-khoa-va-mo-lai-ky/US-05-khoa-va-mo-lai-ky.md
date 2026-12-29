@@ -66,7 +66,7 @@ user_story:
 6. **(chờ BA, rà soát 28/12/2026) Câu đỏ "Sổ kế toán kỳ … đã bị sửa ngoài Finny" có mất khi thao tác ở kỳ khác thành công không?**
    Đang làm: không; câu chỉ mất khi kiểm lại chính kỳ đó thấy khớp, hoặc khi rời trang.
 
-7. **(chờ BA, rà soát 28/12/2026) Câu pháp nhân ngừng hoạt động viết lệch:** FIN-01 (MSG-CHUNG-08) "Hãy chờ pháp nhân hoạt động lại", FIN-02 uc-4-01 "Hãy chờ công ty hoạt động lại".
-   Đang làm: theo FIN-01, giống các màn khác.
+7. **(đã rõ, 29/12/2026) Câu pháp nhân ngừng hoạt động viết lệch giữa FIN-01 và FIN-02.**
+   Bản finny-tai-lieu-ba@d195d9e chỉ còn một câu, MSG-CHUNG-08 "Hãy chờ pháp nhân hoạt động lại", đúng như đang làm.
 
 Last synced: 2026-12-24

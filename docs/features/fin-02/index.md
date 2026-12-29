@@ -35,7 +35,7 @@ Lúc làm US-01 chưa có bút toán nên các luật dưới đây của hệ t
 | US-01 | Sửa tài khoản đã có bút toán: khóa số hiệu, loại, tính chất số dư, cấp trên, phạm vi, pháp nhân; không tắt chiều theo dõi đang bật | UC 4.2 luồng sửa, QT-09 |
 | US-01 | Không xóa tài khoản đã có bút toán, hiện câu báo hãy ngừng dùng | UC 4.2 luồng xóa |
 | US-01 | Liên kết Xem sổ trong chi tiết tài khoản (câu báo còn số dư đã có ở US-12) | UC 4.1 bước 5 |
-| US-02 | Công ty đã có bút toán ghi sổ ở năm khác: khóa ô Kỳ đầu tiên dùng Finny của năm đầu tiên còn trống (năm có bút toán của chính nó đã khóa từ 28/12/2026); câu mô tả hộp Sửa cho ca này (issue #16 dòng 5): "Công ty đã có bút toán ghi sổ: kỳ đầu tiên dùng Finny không sửa được." | UC 4.3 luồng sửa 2, QT-14.1 e |
+| US-02 | Công ty đã có bút toán ghi sổ ở năm khác: khóa ô Kỳ đầu tiên dùng Finny của năm đầu tiên còn trống (năm có bút toán của chính nó đã khóa từ 28/12/2026); câu mô tả hộp Sửa cho ca này (issue #16 dòng 5): "Pháp nhân đã có bút toán ghi sổ: kỳ đầu tiên dùng Finny không sửa được." | UC 4.3 luồng sửa 2, QT-14.1 e |
 | US-02 | Không xóa năm đã có chứng từ (Release 0 chưa có phiếu; năm đã có bút toán làm ngày 28/12/2026); công ty đã có bút toán ghi sổ ở năm khác thì không xóa năm chứa kỳ đầu tiên (câu báo ở issue #15) | UC 4.3 nhánh 4a, QT-16 |
 | US-05 | Kỳ vừa bị xóa trong lúc mở hộp Khóa kỳ: API trả 404 nhưng màn hình còn hiện câu lỗi chung | UC 4.4 khóa |
 | US-01 | Bút toán không chọn được tài khoản Khóa ghi sổ, tài khoản không được hạch toán, tài khoản Ngừng dùng; áp mức kiểm soát lập tay | QT-07, QT-84 |

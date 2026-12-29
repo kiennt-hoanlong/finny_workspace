@@ -1,4 +1,4 @@
-import { apiClient, emptyResponseSchema } from '@/lib';
+import { apiClient, emptyResponseSchema, withExpectedVersion } from '@/lib';
 
 import { currencyListSchema, currencySchema } from './schemas';
 
@@ -44,9 +44,7 @@ export const reactivateCurrency = async ({
 export const deleteCurrency = async ({
   code,
   expectedUpdatedAt,
-}: ICurrencyActionVariables): Promise<void> => {
-  const search = new URLSearchParams({ expectedUpdatedAt });
-  return apiClient(`${currencyPath(code)}?${search.toString()}`, emptyResponseSchema, {
+}: ICurrencyActionVariables): Promise<void> =>
+  apiClient(withExpectedVersion(currencyPath(code), expectedUpdatedAt), emptyResponseSchema, {
     method: 'DELETE',
   });
-};
