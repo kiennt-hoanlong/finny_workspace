@@ -63,6 +63,8 @@ import { LedgerIntegrityController } from './ledger-integrity.controller';
 import { LedgerNightlyCheckService } from './ledger-nightly-check.service';
 import { LedgerScopeService } from './ledger-scope.service';
 import { LedgerWriteService } from './ledger-write.service';
+import { MisaClosingService } from './misa-closing.service';
+import { MisaClosingsController } from './misa-closings.controller';
 import { MisaExportReaderService } from './misa-export-reader.service';
 import { MisaExportWriterService } from './misa-export-writer.service';
 import { MisaExportsController } from './misa-exports.controller';
@@ -112,6 +114,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     LedgerBooksController,
     MisaExportsController,
     MisaVersionController,
+    MisaClosingsController,
     PayrollImportsController,
   ],
   providers: [
@@ -174,6 +177,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     MisaVersionEditService,
     MisaVersionWriteService,
     MisaVersionFilesService,
+    MisaClosingService,
     PayrollImportStateService,
     PayrollImportReadsService,
     PayrollImportCheckService,

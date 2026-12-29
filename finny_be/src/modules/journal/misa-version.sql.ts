@@ -19,7 +19,7 @@ export interface IBooksSql {
 }
 
 /** `originalChangesOf`, of the original `o`. */
-const ORIGINAL_CHANGES = Prisma.sql`(o."revisionCount"
+export const ORIGINAL_CHANGES = Prisma.sql`(o."revisionCount"
   + CASE WHEN o."status" = ${EJournalEntryStatus.Cancelled}::"JournalEntryStatus" THEN 1 ELSE 0 END)`;
 
 const ORIGINAL_BOOKS: IBooksSql = {
@@ -67,6 +67,27 @@ const MISA_BOOKS: IBooksSql = {
     },
     { name: Prisma.sql`"misa_version_attachments"`, counts: Prisma.sql`e."isEdited"` },
   ],
+};
+
+/** The period of the books an entry of the MISA version is in, by its posting date there. */
+export interface IMisaPeriodAsk {
+  companyId: string;
+  startDate: Date;
+  endDate: Date;
+  isClosed: boolean;
+}
+
+/** The entries of a period in the MISA version, those closed or the others, in the order of the books. */
+export const findMisaPeriodIds = async (
+  tx: Prisma.TransactionClient,
+  { companyId, startDate, endDate, isClosed }: IMisaPeriodAsk,
+): Promise<string[]> => {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT e."id" FROM ${MISA_BOOKS.entries} e
+    WHERE e."companyId" = ${companyId} AND e."postingDate" BETWEEN ${startDate} AND ${endDate}
+      AND e."isClosed" = ${isClosed}
+    ORDER BY e."postingDate", e."entryNumberSeq", e."id"`;
+  return rows.map(({ id }) => id);
 };
 
 export const booksSqlOf = (version: EBooksVersion | undefined): IBooksSql =>

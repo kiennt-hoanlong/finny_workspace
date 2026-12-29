@@ -17,8 +17,23 @@ const MARKS_SELECT = {
   version: true,
 } satisfies Prisma.MisaVersionEntrySelect;
 
+/** What tells where an entry stands in the MISA version, and whether a page is behind. */
+export const MISA_STANDING_SELECT = {
+  id: true,
+  companyId: true,
+  status: true,
+  revisionCount: true,
+  needsMisaReexport: true,
+  updatedAt: true,
+  misaVersion: { select: MARKS_SELECT },
+} satisfies Prisma.JournalEntrySelect;
+
+export type TMisaStandingRow = Prisma.JournalEntryGetPayload<{
+  select: typeof MISA_STANDING_SELECT;
+}>;
+
 /** What stands for the header of the original once the entry is edited. */
-const HEADER_SELECT = {
+export const MISA_HEADER_SELECT = {
   editedBy: USER_REF,
   editedAt: true,
   postingDate: true,
@@ -54,7 +69,7 @@ export const MISA_DETAIL_SELECT = {
   misaVersion: {
     select: {
       ...MARKS_SELECT,
-      ...HEADER_SELECT,
+      ...MISA_HEADER_SELECT,
       lines: { orderBy: { lineNo: 'asc' }, select: LINE_VIEW_SELECT },
       attachments: FILES,
     },
@@ -79,7 +94,7 @@ export const MISA_SAVED_SELECT = {
   misaVersion: {
     select: {
       ...MARKS_SELECT,
-      ...HEADER_SELECT,
+      ...MISA_HEADER_SELECT,
       lines: SAVED_LINES,
       attachments: FILES,
     },
@@ -97,10 +112,10 @@ export interface IMisaTarget {
 /** Whatever changes the content takes the entry out of those closed, until the next closing. */
 export const REOPENED = { isClosed: false, closedById: null, closedAt: null } as const;
 
-type THeaderRow = Prisma.MisaVersionEntryGetPayload<{ select: typeof HEADER_SELECT }>;
+type THeaderRow = Prisma.MisaVersionEntryGetPayload<{ select: typeof MISA_HEADER_SELECT }>;
 
 /** The header of an edited entry, whose parts are all there (CHECK of the table). */
-const readHeader = (row: THeaderRow) => {
+export const readMisaHeader = (row: THeaderRow) => {
   const { editedBy, editedAt, postingDate, periodId, period, documentDate } = row;
   const { documentTypeId, documentType, documentNumber, description } = row;
   const { currencyCode, inputMode, totalAmount } = row;
@@ -147,7 +162,7 @@ export const toMisaDetailRow = ({ misaVersion, ...original }: TMisaDetailRow): T
   if (misaVersion?.isEdited !== true) {
     return row;
   }
-  const { editedBy, editedAt, ...header } = readHeader(misaVersion);
+  const { editedBy, editedAt, ...header } = readMisaHeader(misaVersion);
   return {
     ...row,
     ...header,
@@ -165,7 +180,7 @@ export const toMisaSavedEntry = ({ misaVersion, ...original }: TMisaSavedRow) =>
     return original;
   }
   const { lines, attachments } = misaVersion;
-  return { ...original, ...readHeader(misaVersion), lines, attachments };
+  return { ...original, ...readMisaHeader(misaVersion), lines, attachments };
 };
 
 export type TMisaSavedEntry = ReturnType<typeof toMisaSavedEntry>;

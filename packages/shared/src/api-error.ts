@@ -554,7 +554,9 @@ export const EApiErrorCode = {
   PayrollImportCancelBlocked: 'PAYROLL_IMPORT_CANCEL_BLOCKED',
   /** `details`: the `IMisaExportBlocker`s of `POST /misa-exports/check`, one per account. */
   MisaExportBlocked: 'MISA_EXPORT_BLOCKED',
+  /** 4.7 11a: no entry of the period is closed in the MISA version. */
   MisaExportNothingToExport: 'MISA_EXPORT_NOTHING_TO_EXPORT',
+  /** 4.7 11d: `onlyNew`, and every closed entry of the period is in an export already. */
   MisaExportNothingNew: 'MISA_EXPORT_NOTHING_NEW',
   /** An entry changed while the file was made: ask for the export again. */
   MisaExportStale: 'MISA_EXPORT_STALE',
@@ -565,17 +567,22 @@ export const EApiErrorCode = {
    */
   MisaEntryNotFound: 'MISA_ENTRY_NOT_FOUND',
   /**
-   * 4.18 4d, 4.20 3b (MSG-CHUNG-02): someone else changed the entry in that version, or changed its
-   * original, since it was read. `mentions`: its number, who, their role at the working company
-   * (empty when several or none), when (ISO date-time).
+   * 4.18 4d, 4.19 4a, 4.20 3b (MSG-CHUNG-02): someone else changed the entry in that version, or
+   * changed its original, since it was read. `mentions`: its number, who, their role at the working
+   * company (empty when several or none), when (ISO date-time).
    */
   MisaEntryChanged: 'MISA_ENTRY_CHANGED',
   /** MSG-CHUNG-03: the caller made that change. `mentions`: the number, when (ISO date-time). */
   MisaEntryChangedByYou: 'MISA_ENTRY_CHANGED_BY_YOU',
-  /** 4.20 3c (MSG-CHUNG-04): someone else has chosen between the two contents already. */
+  /**
+   * MSG-CHUNG-04: someone else has chosen between the two contents already (4.20 3c), or has closed
+   * the entry since the list was read (4.19).
+   */
   MisaEntryHandled: 'MISA_ENTRY_HANDLED',
   /** The original changed after the entry was edited: UC 4.20 goes first. `mentions`: its number. */
   MisaEntryNeedsReview: 'MISA_ENTRY_NEEDS_REVIEW',
+  /** 4.19 3a: every entry of the list was left open, or there was none. */
+  MisaClosingNothingToClose: 'MISA_CLOSING_NOTHING_TO_CLOSE',
   /** FIN-02 UC 4.3 5a: the company has this year. `mentions`: the company, the year. */
   FiscalYearTaken: 'FISCAL_YEAR_TAKEN',
   /** 5b: the start is not the day after the last year ends. `mentions`: that day, the last year. */
