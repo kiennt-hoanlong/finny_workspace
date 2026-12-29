@@ -28,10 +28,10 @@ interface IAmounts {
   cents: number;
 }
 
-/** A line with the dollars typed on it, or those it stands for. */
+/** A line with the dollars typed on it, or those it stands for, and the dong that go with them. */
 interface ILeg extends IAmounts {
   line: IMisaPairableLine;
-  /** Of its dong, what no row has yet. */
+  /** Of all its dong, what no row has yet. */
   left: number;
 }
 
@@ -41,19 +41,16 @@ interface IRow extends IAmounts {
 }
 
 interface IDollarRow extends IRow {
-  /** Its dollars at the higher rate of its two lines. A line in dong has none of its own. */
+  /** The dong of its dollars at the higher rate of its two lines. */
   worth: number;
 }
 
 const CENTS_PER_UNIT = 10 ** FOREIGN_AMOUNT_DECIMALS;
 /** An exchange difference is booked there, and so is the interest of a loan or a deposit. */
 const EXCHANGE_ACCOUNTS = ['515', '635'];
-/**
- * A part of the missing dollars too large to come from a difference between two rates, which is a
- * few per cent. Interest that is less than this beside a larger fee is not told apart from it.
- */
-const INTEREST_SHARE = 1 / 4;
-/** Of more lines of 515 and 635 than this, all are taken: there are too many choices to weigh. */
+/** How far apart the rates of one entry can be. The dollars of a line in dong are known no better. */
+const RATE_SPREAD = 0.05;
+/** Of more lines of 515 and 635 than this it is all or none: there are too many choices to weigh. */
 const MAX_WEIGHED_LINES = 10;
 /**
  * How far the dollars of a line in dong can be from its dong: a cent, and up to half of one more
@@ -72,77 +69,35 @@ const toUnits = ({ cents }: IAmounts): Prisma.Decimal =>
   new Prisma.Decimal(cents).dividedBy(CENTS_PER_UNIT);
 
 const isDebit = ({ line }: ILeg): boolean => line.debit > 0;
+const isCredit = (leg: ILeg): boolean => !isDebit(leg);
+const isInDong = ({ line }: ILeg): boolean => line.foreignAmount === null;
+/** An exchange difference, or interest. */
+const isExchange = (leg: ILeg): boolean =>
+  isInDong(leg) && EXCHANGE_ACCOUNTS.some((code) => leg.line.accountCode.startsWith(code));
+/** Any other line in dong: a cost, revenue, a tax, a fund in dong. */
+const isPlain = (leg: ILeg): boolean => isInDong(leg) && !isExchange(leg);
 
-const isExchangeAccount = ({ line }: ILeg): boolean =>
-  EXCHANGE_ACCOUNTS.some((code) => line.accountCode.startsWith(code));
-
-const totalOf = (legs: readonly ILeg[], key: keyof IAmounts): number =>
+const totalOf = (legs: readonly ILeg[], key: 'dong' | 'cents' | 'left'): number =>
   Number(sumDong(legs.map((leg) => leg[key])));
 
-/** `cents` over the lines by their dong. Cut at the running totals, each part is right to the cent. */
-const shareCents = (cents: number, legs: readonly ILeg[]): [ILeg, number][] => {
-  const whole = BigInt(totalOf(legs, 'dong'));
-  let [dong, given] = [0, 0];
+/** `cents` in dong, at the rate of `total`. */
+const dongOf = (cents: number, total: IAmounts): number =>
+  shareOf(total.dong, cents, BigInt(total.cents));
+
+/** `amount` over the lines by their `key`. Cut at the running totals, the parts add up to it. */
+const shareOut = (
+  amount: number,
+  legs: readonly ILeg[],
+  key: 'dong' | 'left',
+): [ILeg, number][] => {
+  const whole = BigInt(totalOf(legs, key));
+  let [part, given] = [0, 0];
   return legs.map((leg) => {
-    dong += leg.dong;
-    const share = shareOf(cents, dong, whole) - given;
+    part += leg[key];
+    const share = (whole > 0n ? shareOf(amount, part, whole) : amount) - given;
     given += share;
     return [leg, share];
   });
-};
-
-/** Every choice of one or more of the lines. */
-const listChoices = (legs: readonly ILeg[]): (readonly ILeg[])[] =>
-  legs.length > MAX_WEIGHED_LINES
-    ? [legs]
-    : legs.reduce<ILeg[][]>(
-        (choices, leg) => [...choices, [leg], ...choices.map((choice) => [...choice, leg])],
-        [],
-      );
-
-/**
- * What the lines in dong of `side` stand for when it has `missing` cents fewer than the other side:
- * the fee of the bank, the revenue and the tax of an invoice. An exchange difference is no dollars
- * at all, so 515 and 635 come in only when the other lines are worth far too little: the rest is
- * interest then, of those among them that together are worth the nearest to it.
- */
-const findMissingCents = (
-  side: readonly ILeg[],
-  missing: number,
-  worthOf: (dong: number) => number,
-): [ILeg, number][] => {
-  const inDong = side.filter(({ cents }) => cents === 0);
-  const others = inDong.filter((leg) => !isExchangeAccount(leg));
-  const rest = missing - worthOf(totalOf(others, 'dong'));
-  const errorOf = (choice: readonly ILeg[]): number =>
-    Math.abs(worthOf(totalOf(choice, 'dong')) - rest);
-  const [interest] = listChoices(inDong.filter(isExchangeAccount)).sort(
-    (a, b) => errorOf(a) - errorOf(b),
-  );
-  if (interest && rest > missing * INTEREST_SHARE) {
-    return [...shareCents(missing - rest, others), ...shareCents(rest, interest)];
-  }
-  // With dollars on every line, the rows show those of the side that has more.
-  return shareCents(missing, others.length > 0 ? others : side);
-};
-
-/**
- * The lines with as many dollars on one side as on the other. A line in dong has no rate of its
- * own, so what it stands for is counted at the average rate of the other side.
- */
-const evenOutCents = (legs: readonly ILeg[]): readonly ILeg[] => {
-  const [debits, credits] = [legs.filter(isDebit), legs.filter((leg) => !isDebit(leg))];
-  const surplus = totalOf(debits, 'cents') - totalOf(credits, 'cents');
-  if (surplus === 0) {
-    return legs;
-  }
-  const [more, fewer] = surplus > 0 ? [debits, credits] : [credits, debits];
-  const inDollars = more.filter(({ cents }) => cents > 0);
-  const [cents, dong] = [totalOf(inDollars, 'cents'), BigInt(totalOf(inDollars, 'dong'))];
-  const missing = new Map(
-    findMissingCents(fewer, Math.abs(surplus), (worth) => shareOf(cents, worth, dong)),
-  );
-  return legs.map((leg) => ({ ...leg, cents: leg.cents + (missing.get(leg) ?? 0) }));
 };
 
 /** The split of the books, over the part of each line that `amountOf` reads. */
@@ -170,15 +125,137 @@ const addDong = (row: IRow, dong: number): void => {
   row.credit.left -= dong;
 };
 
+/** Rows in dong alone, split like the books do. */
+const takeDong = (legs: readonly ILeg[], amountOf: (leg: ILeg) => number): IRow[] =>
+  matchLegs(legs, amountOf).map(({ debit, credit, amount }) => {
+    const row: IRow = { debit, credit, dong: 0, cents: 0 };
+    addDong(row, amount);
+    return row;
+  });
+
+const leftOf = ({ left }: ILeg): number => left;
+
+/**
+ * Rows in dong alone between lines of the two sides, as far as both have dong left. Two lines with
+ * the same left answer each other, as the two sides of the VAT on an import do.
+ */
+const crossDong = (own: readonly ILeg[], others: readonly ILeg[]): IRow[] => {
+  const equals = own.flatMap((leg) => {
+    const other = others.find(({ left }) => left > 0 && left === leg.left);
+    return other ? takeDong([leg, other], leftOf) : [];
+  });
+  const both = Math.min(totalOf(own, 'left'), totalOf(others, 'left'));
+  const parts = new Map([own, others].flatMap((legs) => shareOut(both, legs, 'left')));
+  return [...equals, ...takeDong([...own, ...others], (leg) => parts.get(leg) ?? 0)];
+};
+
+/** Every choice of the lines, that of none of them first. */
+const listChoices = (legs: readonly ILeg[]): (readonly ILeg[])[] =>
+  legs.length > MAX_WEIGHED_LINES
+    ? [[], legs]
+    : legs.reduce<ILeg[][]>(
+        (choices, leg) => [...choices, ...choices.map((choice) => [...choice, leg])],
+        [[]],
+      );
+
+/**
+ * The lines of 515 and 635 that are interest, and so dollars, on the side that has too few. The
+ * others are exchange differences, no dollars at all. It is the fewest that bring what the lines in
+ * dong are worth near to the missing dollars. The nearest choice would take the differences too:
+ * when the other side has one rate, all its lines together are always worth just what is missing.
+ * Interest that is less than the tolerance is not told apart from a difference.
+ */
+const findInterest = (
+  side: readonly ILeg[],
+  errorOf: (interest: readonly ILeg[]) => number,
+  tolerance: number,
+): readonly ILeg[] => {
+  // Without another line in dong, one of 515 or 635 must stand for the dollars.
+  const choices = listChoices(side.filter(isExchange)).slice(side.some(isPlain) ? 0 : 1);
+  const near = choices.filter((choice) => errorOf(choice) <= tolerance);
+  const [interest = []] =
+    near.length > 0
+      ? near.sort((a, b) => a.length - b.length || errorOf(a) - errorOf(b))
+      : choices.sort((a, b) => errorOf(a) - errorOf(b));
+  return interest;
+};
+
+/** The missing cents over the lines that stand for them, by the dong that go with dollars. */
+const giveCents = (
+  missing: number,
+  plain: readonly ILeg[],
+  interest: readonly ILeg[],
+  dongOfInterest: number,
+): void => {
+  plain.forEach((leg) => {
+    leg.dong = leg.left;
+  });
+  shareOut(dongOfInterest, interest, 'left').forEach(([leg, share]) => {
+    leg.dong = share;
+  });
+  shareOut(missing, [...plain, ...interest], 'dong').forEach(([leg, share]) => {
+    leg.cents = share;
+  });
+};
+
+/**
+ * Gives the lines in dong the dollars they stand for, so that both sides have as many: the fee of
+ * the bank, the revenue and the tax of an invoice, interest. A line in dong has no rate of its own,
+ * so what it is worth is counted at the average rate of the side with more dollars. What that side
+ * has in dong comes off first, on the rows returned: a tax held back, a fee paid from 1121.
+ */
+const evenOutCents = (legs: readonly ILeg[]): IRow[] => {
+  const [debits, credits] = [legs.filter(isDebit), legs.filter(isCredit)];
+  const surplus = totalOf(debits, 'cents') - totalOf(credits, 'cents');
+  const [more, fewer] = surplus > 0 ? [debits, credits] : [credits, debits];
+  const [plain, inDong] = [fewer.filter(isPlain), more.filter(isPlain)];
+  if (surplus === 0) {
+    return crossDong(plain, inDong);
+  }
+
+  const missing = Math.abs(surplus);
+  const inDollars = more.filter(({ cents }) => cents > 0);
+  const average = { dong: totalOf(inDollars, 'dong'), cents: totalOf(inDollars, 'cents') };
+  const dongOfOthers = totalOf(plain, 'dong') - totalOf(inDong, 'dong');
+  const errorOf = (interest: readonly ILeg[]): number => {
+    const dong = dongOfOthers + totalOf(interest, 'dong');
+    return Math.abs(shareOf(average.cents, dong, BigInt(average.dong)) - missing);
+  };
+  const tolerance = missing * RATE_SPREAD;
+  const interest = findInterest(fewer, errorOf, tolerance);
+  const standing = [...plain, ...interest];
+  if (standing.length === 0) {
+    // With dollars on every line, the rows show those of the side that has more.
+    shareOut(missing, fewer, 'dong').forEach(([leg, share]) => {
+      leg.cents += share;
+    });
+    return [];
+  }
+
+  const isNear = errorOf(interest) <= tolerance;
+  // What the other side has in dong pays the fees, unless it is more than they are: it is a tax
+  // held back then, which is of the interest.
+  const sources =
+    totalOf(plain, 'left') < totalOf(inDong, 'left') ? [interest, plain] : [plain, interest];
+  const rows =
+    totalOf(standing, 'left') > totalOf(inDong, 'left')
+      ? sources.flatMap((own) => crossDong(own, inDong))
+      : [];
+  // Not near, the lines of interest have an exchange difference in them, which is no dollars.
+  const spare = totalOf(interest, 'left');
+  const worth = Math.max(0, dongOf(missing, average) - totalOf(plain, 'left'));
+  giveCents(missing, plain, interest, isNear ? spare : Math.min(spare, worth));
+  return rows;
+};
+
 /** How far rounding can take the dong of a row from its dollars. Each line adds a dong to it. */
 const roundingOf = ({ dong, cents }: IAmounts, legs: readonly ILeg[]): number =>
   (CENTS_OFF * dong) / cents + legs.length;
 
 const toDollarRow = (debit: ILeg, credit: ILeg, cents: number): IDollarRow => {
-  const worthOn = ({ dong, cents: whole }: ILeg): number => shareOf(dong, cents, BigInt(whole));
-  const rated = [debit, credit].filter(({ line }) => line.lineExchangeRate !== null);
-  const row = { debit, credit, cents, dong: 0, worth: Math.max(0, ...rated.map(worthOn)) };
-  addDong(row, Math.min(worthOn(debit), worthOn(credit)));
+  const [atDebit, atCredit] = [dongOf(cents, debit), dongOf(cents, credit)];
+  const row = { debit, credit, cents, dong: 0, worth: Math.max(atDebit, atCredit) };
+  addDong(row, Math.min(atDebit, atCredit));
   return row;
 };
 
@@ -191,12 +268,12 @@ const matchDollars = (legs: readonly ILeg[]): IRow[] => {
   const rows = matchLegs(legs, ({ cents }) => cents).map(({ debit, credit, amount }) =>
     toDollarRow(debit, credit, amount),
   );
-  // Then at the higher one where both lines still have the dong for it: that of the line across
-  // from one in dong, or of a debt with a loss that the gain on another debt covers.
+  const lackOf = (row: IDollarRow): number => Math.max(0, row.worth - row.dong);
+  const raise = (row: IDollarRow): void => addDong(row, Math.min(lackOf(row), bothLeftOf(row)));
+  // Then at the higher one where both lines still have the dong for it.
   rows.forEach((row) => {
-    const more = Math.max(0, row.worth - row.dong);
-    if (bothLeftOf(row) >= more - roundingOf(row, legs)) {
-      addDong(row, Math.min(more, bothLeftOf(row)));
+    if (bothLeftOf(row) >= lackOf(row) - roundingOf(row, legs)) {
+      raise(row);
     }
   });
   // What rounding left goes on the rows too, first where neither line has an exchange difference.
@@ -206,6 +283,8 @@ const matchDollars = (legs: readonly ILeg[]): IRow[] => {
       const odd = bothLeftOf(row);
       addDong(row, odd <= roundingOf(row, legs) ? odd : 0);
     });
+  // A line in dong has no rate to keep: what it has left goes with its dollars, as far as it can.
+  rows.filter(({ debit, credit }) => isInDong(debit) || isInDong(credit)).forEach(raise);
   return rows;
 };
 
@@ -235,13 +314,20 @@ const findRate = (row: IRow, legs: readonly ILeg[]): Prisma.Decimal | null => {
   return workedOut === null ? null : new Prisma.Decimal(workedOut);
 };
 
-const splitGroup = (lines: readonly IMisaPairableLine[]): IMisaPair[] => {
-  const legs = evenOutCents(lines.map(toLeg));
+const splitDollars = (legs: readonly ILeg[]): IRow[] => {
+  const inDong = evenOutCents(legs);
   const inDollars = matchDollars(legs);
-  const inDong = matchLegs(legs, ({ left }) => left).map(
-    ({ debit, credit, amount: dong }): IRow => ({ debit, credit, cents: 0, dong }),
-  );
-  return [...inDollars, ...inDong].sort(compareRows).map((row) => ({
+  // Then the exchange differences, with what the dollars left of the other lines.
+  const [exchange, others] = [legs.filter(isExchange), legs.filter((leg) => !isExchange(leg))];
+  const losses = crossDong(exchange.filter(isDebit), others.filter(isCredit));
+  const gains = crossDong(others.filter(isDebit), exchange.filter(isCredit));
+  return [...inDong, ...inDollars, ...losses, ...gains];
+};
+
+const splitGroup = (lines: readonly IMisaPairableLine[]): IMisaPair[] => {
+  const legs = lines.map(toLeg);
+  const rows = legs.some(({ cents }) => cents > 0) ? splitDollars(legs) : [];
+  return [...rows, ...takeDong(legs, leftOf)].sort(compareRows).map((row) => ({
     debitLineNo: row.debit.line.lineNo,
     creditLineNo: row.credit.line.lineNo,
     amount: row.dong,
@@ -253,11 +339,10 @@ const splitGroup = (lines: readonly IMisaPairableLine[]): IMisaPair[] => {
  * An entry as the rows MISA takes (FIN-02 QT-89 c): one debit against one credit, with one amount
  * in the currency of the entry. An entry in dong is split like in the rest of the books.
  *
- * With dollars, the dollars of the two sides are matched first, each row at the rate of one of its
- * two lines. What the lines then have left is the exchange difference, on rows in dong alone. So a
- * debt of 1.000 USD, paid at a higher rate than it was booked at, is a row of 1.000 USD at the rate
- * of the debt and one of 635 in dong. The rows of a line add up to the line, in dong as in dollars,
- * and the dong of a row with dollars are, to a cent, its dollars at its rate.
+ * With dollars, the dollars of the two sides are matched first, and the exchange difference is on
+ * rows in dong alone. So a debt of 1.000 USD, paid at a higher rate than it was booked at, is a row
+ * of 1.000 USD at the rate of the debt and one of 635 in dong. The rows of a line add up to the
+ * line, in dong as in the dollars typed on it.
  */
 export const splitIntoMisaPairs = (lines: readonly IMisaPairableLine[]): IMisaPair[] => {
   // A pair typed as "Cặp Nợ Có" stands by itself; lines typed one by one have no number.
