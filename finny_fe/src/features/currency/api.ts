@@ -4,7 +4,7 @@ import { currencyListSchema, currencySchema } from './schemas';
 
 import type { ICreateCurrencyInput, ICurrency } from '@finny/shared';
 
-import type { IUpdateCurrencyVariables } from './types';
+import type { ICurrencyActionVariables, IUpdateCurrencyVariables } from './types';
 
 const CURRENCIES = '/currencies';
 
@@ -23,11 +23,30 @@ export const updateCurrency = async ({
 }: IUpdateCurrencyVariables): Promise<ICurrency> =>
   apiClient(currencyPath(code), currencySchema, { method: 'PATCH', body: JSON.stringify(input) });
 
-export const deactivateCurrency = async (code: string): Promise<ICurrency> =>
-  apiClient(`${currencyPath(code)}/deactivate`, currencySchema, { method: 'POST' });
+export const deactivateCurrency = async ({
+  code,
+  expectedUpdatedAt,
+}: ICurrencyActionVariables): Promise<ICurrency> =>
+  apiClient(`${currencyPath(code)}/deactivate`, currencySchema, {
+    method: 'POST',
+    body: JSON.stringify({ expectedUpdatedAt }),
+  });
 
-export const reactivateCurrency = async (code: string): Promise<ICurrency> =>
-  apiClient(`${currencyPath(code)}/reactivate`, currencySchema, { method: 'POST' });
+export const reactivateCurrency = async ({
+  code,
+  expectedUpdatedAt,
+}: ICurrencyActionVariables): Promise<ICurrency> =>
+  apiClient(`${currencyPath(code)}/reactivate`, currencySchema, {
+    method: 'POST',
+    body: JSON.stringify({ expectedUpdatedAt }),
+  });
 
-export const deleteCurrency = async (code: string): Promise<void> =>
-  apiClient(currencyPath(code), emptyResponseSchema, { method: 'DELETE' });
+export const deleteCurrency = async ({
+  code,
+  expectedUpdatedAt,
+}: ICurrencyActionVariables): Promise<void> => {
+  const search = new URLSearchParams({ expectedUpdatedAt });
+  return apiClient(`${currencyPath(code)}?${search.toString()}`, emptyResponseSchema, {
+    method: 'DELETE',
+  });
+};

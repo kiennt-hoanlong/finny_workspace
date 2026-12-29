@@ -1039,6 +1039,7 @@ export const currencySchema = z.strictObject({
   isBase: z.boolean(),
   status: z.enum(['ACTIVE', 'INACTIVE']),
   isUsed: z.boolean(),
+  updatedAt: z.iso.datetime(),
 });
 
 const storedFileRefSchema = z.strictObject({

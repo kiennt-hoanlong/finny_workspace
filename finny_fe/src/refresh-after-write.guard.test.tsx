@@ -82,7 +82,7 @@ const WRITES = [
   ),
   write('cash flow mapping', () => useDeleteMappingMutation(done), ref),
   write('cash source', () => useDeleteCashSourceMutation(done), 'x'),
-  write('currency', () => useDeleteCurrencyMutation(done), 'x'),
+  write('currency', () => useDeleteCurrencyMutation(done), { ...ref, code: 'x' }),
   write(
     'default account',
     () => useDeactivateDefaultAccountMutation(done),

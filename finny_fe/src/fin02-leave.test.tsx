@@ -77,6 +77,7 @@ const saveCurrencySlowly = async () => {
     decimals: 2,
     isBase: false,
     isUsed: false,
+    updatedAt: '2027-01-12T03:05:00.000Z',
     status: ECatalogStatus.Active,
   };
   server.use(
