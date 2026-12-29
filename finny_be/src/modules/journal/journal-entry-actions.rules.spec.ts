@@ -91,6 +91,12 @@ describe('composeAllowedActions (UC 4.7)', () => {
     ).toEqual([Print, Reverse]);
   });
 
+  it('only deletes the draft of a reversal, left from before they were posted at once', () => {
+    expect(composeAllowedActions(check({ kind: EJournalEntryKind.Reversal }))).toEqual([
+      DeleteDraft,
+    ]);
+  });
+
   it('neither amends, cancels nor reverses a reversal', () => {
     expect(
       composeAllowedActions(

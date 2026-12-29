@@ -9,7 +9,7 @@ import {
   IJournalIssue,
 } from '@finny/shared';
 import { findCurrencyIssues } from './journal-issue.currency.rules';
-import { findEntryIssues, IReversalOriginal } from './journal-issue.entry.rules';
+import { findEntryIssues } from './journal-issue.entry.rules';
 import { findLineIssues, sideOfLine } from './journal-issue.line.rules';
 import { TLineReferenceValues } from './journal-issue.reference.rules';
 import { composeContraAccountText, IContraLine } from './journal-pairs.rules';
@@ -54,8 +54,8 @@ export interface IJournalIssueCheck {
    */
   entry: TIssueEntry;
   origin: EJournalEntryOrigin;
-  /** The original of a reversal; `null` for any other entry. */
-  reversalOf: IReversalOriginal | null;
+  /** A reversal whose lines are the ones the system copied: they are not checked. */
+  isReversal: boolean;
   period: TPeriodLookup;
   /** `companies.firstPeriodStart`, quoted by `PERIOD_BEFORE_FIRST`. */
   firstPeriodStart: string | null;
@@ -132,7 +132,7 @@ const findIssuesOfLine = (
   lineNo: number,
   contraLines: readonly IContraLine[],
 ): IJournalIssue[] => {
-  const { entry, origin, reversalOf, accounts, references, savedLines } = check;
+  const { entry, origin, accounts, references, savedLines } = check;
   const account = accounts.get(line.accountId);
   const side = sideOfLine(line);
   // Typed as a pair, the form finds the half to point at by the pair and the side.
@@ -145,8 +145,8 @@ const findIssuesOfLine = (
     account,
     references,
     documentDate: entry.documentDate,
-    // QT-68: a reversal still turns an old entry around, and a payroll import is not made by hand.
-    isManualBlockApplied: origin === EJournalEntryOrigin.Manual && reversalOf === null,
+    // QT-68: a payroll import is not made by hand.
+    isManualBlockApplied: origin === EJournalEntryOrigin.Manual,
     savedLine: line.id === undefined ? undefined : savedLines?.get(line.id),
   });
   // Without its account nothing says what the line owes the currency; the account is refused.
@@ -164,7 +164,12 @@ const findIssuesOfLine = (
 };
 
 const collectIssues = (check: IJournalIssueCheck): IJournalIssue[] => {
-  const { entry, accounts } = check;
+  const { entry, accounts, isReversal } = check;
+  if (isReversal) {
+    // The lines of the original turned around, whatever went out of use or was blocked since: the
+    // catalogues are not asked again (UC 4.5, reversal step 2).
+    return findEntryIssues(check);
+  }
   const contraLines = entry.lines.map((line, index) => toContraLine(accounts, line, index + 1));
   return [
     ...findEntryIssues(check),

@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import { JOURNAL_CANCEL_REASON_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -67,7 +67,7 @@ export const CancelEntryDialog = ({ entry, onClose, onBlocked }: ICancelEntryDia
               autoComplete="off"
               disabled={form.isPending}
               id={reasonId}
-              maxLength={JOURNAL_REASON_MAX_LENGTH}
+              maxLength={JOURNAL_CANCEL_REASON_MAX_LENGTH}
               {...form.reasonInput}
             />
             <FieldError id={errorId}>{form.reasonText}</FieldError>

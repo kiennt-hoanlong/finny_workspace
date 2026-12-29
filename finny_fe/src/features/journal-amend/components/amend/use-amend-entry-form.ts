@@ -1,4 +1,4 @@
-import { EApiErrorCode, JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import { EApiErrorCode, JOURNAL_AMEND_REASON_MAX_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,7 @@ import { useToast } from '@mindra-ui';
 
 import { amendReasonSchema } from '../../form-schemas';
 import { useAmendJournalEntryMutation } from '../../hooks';
+import { useCorrectionErrorText } from '../use-correction-error-text';
 
 import type {
   IAmendedJournalEntry,
@@ -47,18 +48,11 @@ const toAmendedEntry = ({
   cashFlowOverrides,
 });
 
-/** What is said above the cards: nothing changed (3b), or someone else changed the entry (4b). */
-const getNoticeKey = (error: Error | null) => {
-  if (hasErrorCode(error, EApiErrorCode.JournalEntryNoChange)) return 'amend.noChange';
-  if (hasErrorCode(error, EApiErrorCode.JournalEntryStale)) return 'amend.stale';
-  return null;
-};
-
 /**
  * "Lưu" of "Sửa bút toán" (UC 4.5 bước 3 to 6, QT-19): the entry keeps its numbers and stays posted.
  * Done, its page opens again with a toast, and with what the change did to its cash flow lines. A
- * period locked meanwhile is said in the lock box; nothing changed or a change by someone else, above
- * the cards; anything else, by the form (`saveError`).
+ * period locked meanwhile is said in the lock box; what is wrong with the entry, by the form
+ * (`saveError`); any other refusal (3b, 4b, 5a), above the cards.
  *
  * `entry` is the entry the form was filled from, not the one read again since: its version is what
  * keeps this save from undoing a change the user has not seen.
@@ -67,6 +61,7 @@ export const useAmendEntryForm = (entry: IJournalEntryDetail) => {
   const { t } = useTranslation('journalAmend');
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const sayError = useCorrectionErrorText('amend');
   const mutation = useAmendJournalEntryMutation();
   const reasonForm = useForm<TAmendReasonValues>({
     resolver: zodResolver(amendReasonSchema),
@@ -90,11 +85,19 @@ export const useAmendEntryForm = (entry: IJournalEntryDetail) => {
 
   const { error } = mutation;
   const isBlocked = hasErrorCode(error, EApiErrorCode.JournalEntryAmendBlocked);
-  const noticeKey = getNoticeKey(error);
+  const issues = readJournalIssues(error);
+  const getNoticeText = (): string | null => {
+    if (isBlocked || issues.length > 0) return null;
+    return hasErrorCode(error, EApiErrorCode.JournalEntryNoChange)
+      ? t('amend.noChange')
+      : sayError(error);
+  };
   const reasonMessage = reasonForm.formState.errors.reason?.message;
   return {
     reasonInput: reasonForm.register('reason'),
-    reasonText: reasonMessage ? t(reasonMessage, { max: JOURNAL_REASON_MAX_LENGTH }) : undefined,
+    reasonText: reasonMessage
+      ? t(reasonMessage, { max: JOURNAL_AMEND_REASON_MAX_LENGTH })
+      : undefined,
     /** "Lưu" says a missing reason with what the form finds, not after it. */
     checkReason: (): void => {
       void reasonForm.trigger();
@@ -102,9 +105,9 @@ export const useAmendEntryForm = (entry: IJournalEntryDetail) => {
     save,
     isPending: mutation.isPending,
     isSent: !mutation.isIdle,
-    saveError: isBlocked || noticeKey ? null : error,
-    noticeText: noticeKey ? t(noticeKey) : null,
-    blockers: isBlocked ? readJournalIssues(error) : null,
+    saveError: isBlocked || issues.length === 0 ? null : error,
+    noticeText: getNoticeText(),
+    blockers: isBlocked ? issues : null,
     closeBlocked: mutation.reset,
   };
 };

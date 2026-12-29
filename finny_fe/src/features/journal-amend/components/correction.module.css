@@ -20,6 +20,10 @@
   content: '*' / '';
 }
 
+.select {
+  width: 100%;
+}
+
 .lock {
   flex: none;
   color: var(--mindra-foreground);

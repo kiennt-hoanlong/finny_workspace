@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ApprovalSendDialog, useSendSummary } from '@/features/approval';
 import { ConfirmPasswordDialog, useSessionQuery } from '@/features/auth';
-import { getStandingRefusal } from '@/lib';
+import { getStandingRefusal, isFailedMidway } from '@/lib';
 import {
   Button,
   Callout,
@@ -20,7 +20,7 @@ import {
 
 import { getPeriodLabel } from '../fiscal-year-view';
 import { useRefreshFiscalYears } from '../hooks';
-import { isFailedMidway, isReopenBlocked } from '../period-error-text';
+import { isReopenBlocked } from '../period-error-text';
 import { periodReopenFormSchema } from '../schemas';
 import {
   usePeriodErrorText,

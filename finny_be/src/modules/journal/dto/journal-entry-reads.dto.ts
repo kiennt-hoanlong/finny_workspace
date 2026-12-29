@@ -6,9 +6,9 @@ import {
   IGeneralJournalQuery,
   IJournalEntryListQuery,
   IPostingSuggestionQuery,
-  JOURNAL_DESCRIPTION_MAX_LENGTH,
   OFF_BOOK_ENTRY_STATUSES,
   ON_BOOK_ENTRY_STATUSES,
+  POSTING_SUGGESTION_TEXT_MAX_LENGTH,
   TOffBookEntryStatus,
   TOnBookEntryStatus,
 } from '@finny/shared';
@@ -87,11 +87,11 @@ export class JournalEntryCopyQueryDto {
 
 /** Route 1.7: at least one of the three, checked by the service. */
 export class PostingSuggestionQueryDto implements IPostingSuggestionQuery {
-  @ApiPropertyOptional({ maxLength: JOURNAL_DESCRIPTION_MAX_LENGTH })
+  @ApiPropertyOptional({ maxLength: POSTING_SUGGESTION_TEXT_MAX_LENGTH })
   @IsOptional()
   @Transform(trimText)
   @IsString()
-  @MaxLength(JOURNAL_DESCRIPTION_MAX_LENGTH)
+  @MaxLength(POSTING_SUGGESTION_TEXT_MAX_LENGTH)
   description?: string;
 
   @OptionalIdField('A partner the entry names')

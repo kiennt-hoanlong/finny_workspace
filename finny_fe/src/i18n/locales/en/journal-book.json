@@ -102,8 +102,10 @@
       "cancelledBy": "Cancelled by {{name}} at {{at}}.",
       "numbersKept": "Numbers {{entryNumber}} and {{documentNumber}} are not given to another entry.",
       "numberKept": "Number {{number}} is not given to another entry.",
-      "reversedTitle": "{{number}} was reversed by {{reversal}}",
-      "redo": "Redo the right entry: copies the document type, description, currency and lines; posting and document dates are today; a new expected document number; files are not copied."
+      "reversedTitle": "This entry was reversed by {{reversal}}",
+      "openReversal": "Open the reversal",
+      "redo": "Redo the right entry: copies the document type, description, currency and lines; posting and document dates are today; a new expected document number; files are not copied.",
+      "reversalOf": "Reversal of {{original}}. Reason: Reversal required by regulation"
     },
     "info": {
       "title": "General information",

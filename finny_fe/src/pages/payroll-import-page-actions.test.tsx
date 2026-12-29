@@ -290,7 +290,7 @@ describe('PayrollImportPage actions', () => {
       status: 409,
       body: {
         code: EApiErrorCode.PayrollImportCancelBlocked,
-        details: [first, { ...second, code: EJournalBlockerCode.PendingReversalDraft }],
+        details: [first, { ...second, code: EJournalBlockerCode.HasSourceDocument }],
       },
     });
     await renderImport('pi-2026-12', [View, AmendPosted]);

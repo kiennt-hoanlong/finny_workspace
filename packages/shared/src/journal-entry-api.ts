@@ -112,11 +112,10 @@ export interface ICreateJournalEntryInput extends IJournalEntryInput {
 
 /**
  * `PUT /journal-entries/:id`. The whole entry is sent: a saved line that is not in the list is
- * deleted. Of a reversal, only the posting date, the basis and the files change.
+ * deleted.
  */
 export interface IUpdateJournalEntryInput extends IJournalEntryInput {
   version: number;
-  reversalBasis?: string;
   post?: boolean;
 }
 
@@ -329,8 +328,12 @@ export interface INextDocumentNumber {
   lastIssuedNumber: string | null;
 }
 
+/** Not the limit of "Diễn giải": once that one is lowered, an older entry may still hold more. */
+export const POSTING_SUGGESTION_TEXT_MAX_LENGTH = 500;
+
 /** At least one of the three. */
 export interface IPostingSuggestionQuery {
+  /** At most `POSTING_SUGGESTION_TEXT_MAX_LENGTH`. */
   description?: string;
   partnerId?: string;
   expenseItemId?: string;

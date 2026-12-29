@@ -15,7 +15,6 @@ import {
   IPayrollImport,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
-import { z } from 'zod';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
 import { toDateColumn } from '../src/database/date-column';
 import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
@@ -56,10 +55,6 @@ import { mentionsSchema } from './support/schemas';
 
 const { View, Create, Post, AmendPosted } = EPermissionAction;
 const { Fin13 } = EAuditModule;
-
-const reversedSchema = z.looseObject({
-  entry: z.looseObject({ id: z.uuid(), version: z.number().int() }),
-});
 
 const JULY: readonly IPayrollRow[] = [NV012, NV015, NV020];
 
@@ -831,16 +826,12 @@ describe('Payroll imports (e2e)', () => {
       expect((await entriesOf(next.id))[0]?.employee?.name).toBe('Tên về sau');
     });
 
-    it('cancels none while one waits to be reversed, then passes over the one reversed', async () => {
+    it('passes over an entry reversed meanwhile', async () => {
       const draft = await importRows();
       await postImport(draft);
       const entryId = await firstEntryId(draft.id);
       const { version } = await entryDetail(entryId);
       const basis = await storeEvidence(app, books.company.id, books.accountant.userId);
-      const setChief = (chiefAccountantId: string | null) =>
-        app.prisma.company.update({ where: { id: books.company.id }, data: { chiefAccountantId } });
-      // Without a chief accountant the reversal is made and cannot be posted: it waits as a draft.
-      await setChief(null);
       const reversed = await app.api.post(`/journal-entries/${entryId}/reversal`, {
         token: books.accountant.token,
         companyId: books.company.id,
@@ -854,24 +845,7 @@ describe('Payroll imports (e2e)', () => {
         headers: { 'Idempotency-Key': randomUUID() },
       });
       expect(reversed.status).toBe(201);
-      const { entry: reversal } = reversedSchema.parse(reversed.data);
-      await setChief(books.chiefAccountantId);
 
-      const blocked = await api.cancel(draft.id, { version: 1, reason });
-      expect([blocked.status, blocked.code]).toEqual([
-        409,
-        EApiErrorCode.PayrollImportCancelBlocked,
-      ]);
-      expect(issuesRefusalSchema.parse(blocked.body).details).toEqual([
-        expect.objectContaining({
-          code: EJournalBlockerCode.PendingReversalDraft,
-          entryId,
-          params: { reversalEntryId: reversal.id, entryNumber: 'BT-2025-00001' },
-        }),
-      ]);
-      expect(await app.prisma.journalEntry.count({ where: { status: 'CANCELLED' } })).toBe(0);
-
-      expect((await journal.post(reversal.id, reversal.version)).status).toBe(200);
       expect((await api.cancel(draft.id, { version: 1, reason })).status).toBe(200);
       expect((await entriesOf(draft.id)).map(({ status }) => status)).toEqual([
         EJournalEntryStatus.Reversed,

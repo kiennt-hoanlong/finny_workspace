@@ -7,7 +7,6 @@ import {
   journalEntrySchema,
   journalIssueSchema,
   journalNoticeSchema,
-  journalPostResultSchema,
   missingAttachmentReasonsSchema,
 } from '@/features/journal';
 import { userRefSchema } from '@/lib';
@@ -44,7 +43,6 @@ export const journalAmendCheckSchema = z.object({
   reverse: amendCheckItemSchema,
   amendPostingDateRange: dayRangeSchema.nullable(),
   reversalPostingDateRange: dayRangeSchema.nullable(),
-  reversalDescription: z.string(),
 }) satisfies z.ZodType<IJournalAmendCheck>;
 
 /** Route 3.2: the entry as amended, as its page reads it. */
@@ -54,10 +52,9 @@ export const amendedJournalEntrySchema = z.object({
   notices: z.array(journalNoticeSchema),
 }) satisfies z.ZodType<IAmendedJournalEntry>;
 
-/** Route 3.4: the reversal, posted or left a draft. */
+/** Route 3.4: the reversal, posted. */
 export const reversedJournalEntrySchema = z.object({
   entry: journalEntrySchema,
-  postResult: journalPostResultSchema,
 }) satisfies z.ZodType<IReversedJournalEntry>;
 
 const journalRevisionSchema = z.object({

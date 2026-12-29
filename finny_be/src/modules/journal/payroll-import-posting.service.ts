@@ -369,7 +369,7 @@ export class PayrollImportPostingService {
           ...findPostingIssues({
             entry: { ...header, lines: draft.lines.map(toIssueLine) },
             origin: draft.origin,
-            reversalOf: null,
+            isReversal: false,
             period: { period, issue: null },
             firstPeriodStart: facts.firstPeriodStart,
             accounts: facts.accounts,

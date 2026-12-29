@@ -3,7 +3,7 @@ import {
   IPayrollImportEntryListQuery,
   IPayrollImportListQuery,
   IPayrollImportVersionInput,
-  JOURNAL_REASON_MAX_LENGTH,
+  PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH,
   SALARY_MONTH_PATTERN,
 } from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -29,7 +29,7 @@ export class CancelPayrollImportDto implements ICancelPayrollImportInput {
   version!: number;
 
   /** Blank passes here: the service answers it as `FIELD_REQUIRED`. */
-  @RequiredTextField(JOURNAL_REASON_MAX_LENGTH)
+  @RequiredTextField(PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH)
   reason!: string;
 }
 

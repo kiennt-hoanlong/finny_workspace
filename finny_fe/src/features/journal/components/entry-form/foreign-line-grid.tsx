@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 
-import { JOURNAL_DESCRIPTION_MAX_LENGTH } from '@finny/shared';
+import { JOURNAL_LINE_DESCRIPTION_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -151,7 +151,7 @@ export const ForeignLineGrid = ({
                     </FieldLabel>
                     <Input
                       id={detailId}
-                      maxLength={JOURNAL_DESCRIPTION_MAX_LENGTH}
+                      maxLength={JOURNAL_LINE_DESCRIPTION_MAX_LENGTH}
                       onChange={(event) => lines.change(index, { description: event.target.value })}
                       value={line.description}
                     />

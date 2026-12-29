@@ -168,7 +168,7 @@ describe('JournalEntryDetail', () => {
     expect(screen.queryByRole('heading', { name: 'Lưu chuyển tiền' })).not.toBeInTheDocument();
   });
 
-  it('names the reversal of a reversed entry, and what "Lập lại" copies (Figma 1475:219270)', () => {
+  it('leads to the reversal of a reversed entry, and says what "Lập lại" copies (UC 4.7, 9a)', () => {
     renderDetail({
       ...postedJournalEntryDetailFixture,
       status: EJournalEntryStatus.Reversed,
@@ -186,7 +186,11 @@ describe('JournalEntryDetail', () => {
       allowedActions: [EJournalEntryAction.Duplicate, EJournalEntryAction.Redo],
     });
 
-    expect(screen.getByText('BT-2027-00001 đã bị đảo bởi BT-2027-00002')).toBeInTheDocument();
+    expect(screen.getByText('Bút toán này đã bị đảo bởi BT-2027-00002')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mở bút toán đảo' })).toHaveAttribute(
+      'href',
+      '/ledger/entries/je-2',
+    );
     expect(screen.getByText(/^Lập lại bút toán đúng: chép loại chứng từ/)).toBeInTheDocument();
     expect(screen.getByText('Nội dung giữ nguyên')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'BT-2027-00002' })).toHaveAttribute(
@@ -194,6 +198,28 @@ describe('JournalEntryDetail', () => {
       '/ledger/entries/je-2',
     );
     expect(screen.getByText('Đảo')).toBeInTheDocument();
+  });
+
+  it('names the entry a reversal turns around, and why (UC 4.7, 9b)', () => {
+    renderDetail({
+      ...postedJournalEntryDetailFixture,
+      kind: EJournalEntryKind.Reversal,
+      related: [
+        {
+          relation: EJournalEntryRelation.Original,
+          id: 'je-10',
+          entryNumber: 'BT-2027-00010',
+          status: EJournalEntryStatus.Reversed,
+          kind: EJournalEntryKind.Normal,
+          postingDate: '2027-01-12',
+          reason: null,
+        },
+      ],
+    });
+
+    expect(
+      screen.getByText('Bút toán đảo của BT-2027-00010. Lý do: Quy định bắt buộc phải đảo'),
+    ).toBeInTheDocument();
   });
 
   it('shows what the other flows plug in, each in its place', () => {

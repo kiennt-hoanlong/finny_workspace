@@ -102,8 +102,10 @@
       "cancelledBy": "Hủy bởi {{name}} lúc {{at}}.",
       "numbersKept": "Số {{entryNumber}} và {{documentNumber}} không cấp lại cho bút toán khác.",
       "numberKept": "Số {{number}} không cấp lại cho bút toán khác.",
-      "reversedTitle": "{{number}} đã bị đảo bởi {{reversal}}",
-      "redo": "Lập lại bút toán đúng: chép loại chứng từ, diễn giải, loại tiền và các dòng; ngày hạch toán, ngày chứng từ là hôm nay; số chứng từ dự kiến mới; không chép tệp."
+      "reversedTitle": "Bút toán này đã bị đảo bởi {{reversal}}",
+      "openReversal": "Mở bút toán đảo",
+      "redo": "Lập lại bút toán đúng: chép loại chứng từ, diễn giải, loại tiền và các dòng; ngày hạch toán, ngày chứng từ là hôm nay; số chứng từ dự kiến mới; không chép tệp.",
+      "reversalOf": "Bút toán đảo của {{original}}. Lý do: Quy định bắt buộc phải đảo"
     },
     "info": {
       "title": "Thông tin chung",

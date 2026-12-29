@@ -22,7 +22,7 @@ export interface ILineIssueCheck extends IReferenceIssueCheck {
   /** `undefined`: the company sees no such account. */
   account: IPostingAccount | undefined;
   documentDate: string | null;
-  /** Made by hand and not a reversal: the level "Chặn" of an account holds (QT-68). */
+  /** Made by hand: the level "Chặn" of an account holds (QT-68). */
   isManualBlockApplied: boolean;
 }
 
