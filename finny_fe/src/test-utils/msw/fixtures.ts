@@ -679,6 +679,7 @@ export const userDetailFixture: IUserDetail = {
     canEmergencyLock: false,
     canEndSessions: false,
   },
+  isReportViewerWithoutEmployee: false,
   lockBlockers: [],
   lastAdministratorOf: [],
 };

@@ -88,6 +88,8 @@ export const userDetailSchema = z.object({
     canEmergencyLock: z.boolean(),
     canEndSessions: z.boolean(),
   }),
+  // The backend release before this one does not send it.
+  isReportViewerWithoutEmployee: z.boolean().default(false),
   lockBlockers: z.array(
     z.object({ kind: z.enum(ELastHolderKind), companyNames: z.array(z.string()) }),
   ),

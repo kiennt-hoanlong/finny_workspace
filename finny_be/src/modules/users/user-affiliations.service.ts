@@ -50,6 +50,11 @@ export class UserAffiliationsService {
     };
   }
 
+  /** Whether an employee record of any company, ended or not, is linked to the user. */
+  async hasEmployeeRecord(userId: string): Promise<boolean> {
+    return (await this.prisma.employee.count({ where: { userId } })) > 0;
+  }
+
   /** The employee records of the user that have ended, by company code. */
   async findResignations(userId: string): Promise<IUserResignation[]> {
     const ended = await this.prisma.employee.findMany({

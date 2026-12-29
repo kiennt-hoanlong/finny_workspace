@@ -117,6 +117,9 @@ const actionNames = (): (string | null)[] => {
   return [...group.querySelectorAll('a, button')].map((control) => control.textContent);
 };
 
+const REPORT_VIEWER_REMINDER =
+  'Tài khoản này còn vai trò Xem báo cáo. Hãy gỡ ở màn hình Gán vai trò nếu người này đã xong việc';
+
 describe('UserDetail', () => {
   it('shows the account as the design does, and the line that stands for delete (1b)', async () => {
     await renderAccount(userDetailFixture, undefined, [VIEW_USERS]);
@@ -479,6 +482,24 @@ describe('UserDetail', () => {
       // No password for a manual lock.
       expect(passwords).toEqual([null]);
       await waitFor(() => expect(actionNames()).toEqual(['Mở khóa']));
+    });
+
+    it('reminds to remove the report viewer role of someone without an employee record (H59)', async () => {
+      await renderAccount({ ...userDetailFixture, isReportViewerWithoutEmployee: true });
+      await press('Khóa tài khoản');
+
+      const dialog = screen.getByRole('dialog', { name: 'Khóa tài khoản' });
+      expect(within(dialog).getByText(REPORT_VIEWER_REMINDER)).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Khóa' })).toBeEnabled();
+    });
+
+    it('shows no reminder when the answer carries no mark, as from the backend before (H60)', async () => {
+      const { isReportViewerWithoutEmployee: _mark, ...unmarked } = userDetailFixture;
+      await renderAccount(unmarked as IUserDetail);
+      await press('Khóa tài khoản');
+
+      const dialog = screen.getByRole('dialog', { name: 'Khóa tài khoản' });
+      expect(within(dialog).queryByText(REPORT_VIEWER_REMINDER)).not.toBeInTheDocument();
     });
 
     it('does nothing when the question is cancelled', async () => {
