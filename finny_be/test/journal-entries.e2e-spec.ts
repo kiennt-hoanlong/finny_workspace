@@ -260,7 +260,7 @@ describe('Journal entries: drafts (e2e)', () => {
         where: { id: saved.id },
         select: { totalAmount: true },
       });
-      // Past what a number holds: added up as one, it would end in 90.
+      // Past what a number holds: added up as one, it would end in 88.
       expect(totalAmount.toFixed()).toBe('10999999999999989');
     });
 
@@ -290,6 +290,24 @@ describe('Journal entries: drafts (e2e)', () => {
         [EJournalIssueCode.LineAmountTooLong, 2, 'credit', { maxDigits: 15 }],
       ]);
       expect(await countEntries()).toBe(0);
+    });
+
+    it('answers a number that is no amount at all as malformed, not with an error of its own', async () => {
+      const body = entryOf(
+        books,
+        [
+          lineOf(books.accounts.expense, { debit: 1e308, credit: 1e308 }, { foreignAmount: '1' }),
+          lineOf(books.accounts.vat, { credit: 1e308 }),
+        ],
+        { currencyCode: 'USD' },
+      );
+
+      const replies = [await api.create(body), await api.validate(body)];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        [400, EApiErrorCode.ValidationFailed],
+        [400, EApiErrorCode.ValidationFailed],
+      ]);
     });
 
     it('refuses a draft with every error at once, and saves nothing (UC 4.2 step 9)', async () => {

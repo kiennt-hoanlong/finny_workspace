@@ -1,4 +1,4 @@
-import { EApiErrorCode, IApiFieldError } from '@finny/shared';
+import { countCharacters, EApiErrorCode, IApiFieldError } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from './app.exception';
 
@@ -24,8 +24,7 @@ export const findRequiredTextErrors = (
   text: string | undefined,
   maxLength: number,
 ): IApiFieldError[] => {
-  // By character, as the column counts them: a letter outside the basic plane is one, not two.
-  const { length } = [...(text?.trim() ?? '')];
+  const length = countCharacters(text?.trim() ?? '');
   if (length === 0) {
     return [fieldError(field, EApiErrorCode.FieldRequired)];
   }

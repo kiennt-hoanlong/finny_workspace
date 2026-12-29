@@ -35,6 +35,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  Max,
   Min,
   ValidateIf,
   ValidateNested,
@@ -48,8 +49,10 @@ import { trimText } from '../../../common/dto/transforms';
 
 /** `journal_entry_attachments.fileCategory` is a varchar(40). */
 const FILE_CATEGORY_MAX_LENGTH = 40;
-/** What reads as an amount in a foreign currency, however many digits it has. */
+/** What reads as an amount in a foreign currency, past the limit of its box or not. */
 const FOREIGN_AMOUNT_SHAPE = /^\d{1,30}(\.\d{1,2})?$/;
+/** As many digits in dong. Without an end two amounts could add up to Infinity, which is no answer. */
+const AMOUNT_SHAPE_MAX = 1e30;
 export const CURRENCY_CODE_PATTERN = /^[A-Z]{3}$/;
 export const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -97,6 +100,7 @@ const AmountField = (): PropertyDecorator =>
     ApiProperty({ type: Number, minimum: 0, maximum: JOURNAL_AMOUNT_MAX }),
     IsInt(),
     Min(0),
+    Max(AMOUNT_SHAPE_MAX),
   );
 
 /** Bảng 4.2b: one line. What breaks a business rule is answered as an issue, all at once. */

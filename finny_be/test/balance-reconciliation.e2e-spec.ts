@@ -577,6 +577,16 @@ describe('Balance reconciliation (e2e)', () => {
       expect(await app.prisma.balanceDiscrepancyAttachment.count()).toBe(0);
     });
 
+    it('keeps a note as long as its box takes (BA-Q-089)', async () => {
+      const longest = 'ữ'.repeat(DISCREPANCY_NOTE_MAX_LENGTH);
+      const { discrepancyId, lastRun } = await onlyOpen();
+
+      expect((await api.resolve(discrepancyId, resolveBody({ note: longest }))).status).toBe(200);
+
+      const [line] = (await readRun(lastRun.id)).discrepancies.items;
+      expect(line?.note).toBe(longest);
+    });
+
     it('is one of the two when the night closes the line at the same moment (pair 9)', async () => {
       for (const day of [26, 28, 30]) {
         const { discrepancyId } = await onlyOpen();
@@ -770,6 +780,16 @@ describe('Balance reconciliation (e2e)', () => {
       expect((await readNotices(app, chief.userId)).at(-1)).toContain(
         'Lượt tính lại số dư từ sổ lúc',
       );
+    });
+
+    it('keeps a note as long as its box takes (BA-Q-089)', async () => {
+      const longest = 'ữ'.repeat(DISCREPANCY_NOTE_MAX_LENGTH);
+
+      const reply = await api.recalculate({ note: longest });
+
+      expect(reply.status).toBe(201);
+      const ended = await waitForEnd(runSchema.parse(reply.data).id);
+      expect(ended).toMatchObject({ status: Done, note: longest });
     });
 
     it('asks for a note, and for a company still active', async () => {

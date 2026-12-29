@@ -1,4 +1,5 @@
 import {
+  countCharacters,
   EJournalIssueCode,
   EJournalIssueSeverity,
   IJournalEntryInput,
@@ -10,9 +11,8 @@ import {
 
 const PLACE = { severity: EJournalIssueSeverity.Error, field: 'description' };
 
-/** By character: a letter outside the basic plane is one, not two. */
 const isLongerThan = (text: string | null, maxLength: number): boolean =>
-  [...(text ?? '')].length > maxLength;
+  countCharacters(text ?? '') > maxLength;
 
 const findLineTextIssues = (line: IJournalEntryLineInput, lineNo: number): IJournalIssue[] =>
   isLongerThan(line.description, JOURNAL_LINE_DESCRIPTION_MAX_LENGTH)

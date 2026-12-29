@@ -104,6 +104,28 @@ describe('splitIntoPairs (QT-16, QT-78 b)', () => {
     expect(pairs.every(({ amount }) => amount > 0)).toBe(true);
   });
 
+  it('loses no dong of the largest amounts, whose total no number holds (BA-Q-090)', () => {
+    const side = (count: number, amount: number, last: number) => [
+      ...Array.from({ length: count }, () => amount),
+      last,
+    ];
+    const debitLines = side(47, 999_999_999_999_959, 1_646).map((amount, index) =>
+      debit(index + 1, amount),
+    );
+    const creditLines = side(47, 999_999_999_999_994, 1).map((amount, index) =>
+      credit(index + 101, amount),
+    );
+
+    const pairs = splitIntoPairs([...debitLines, ...creditLines]);
+
+    expect(debitLines.map(({ lineNo }) => totalOf(pairs, 'debitLineNo', lineNo))).toEqual(
+      debitLines.map((line) => line.debit),
+    );
+    expect(creditLines.map(({ lineNo }) => totalOf(pairs, 'creditLineNo', lineNo))).toEqual(
+      creditLines.map((line) => line.credit),
+    );
+  });
+
   it('reads the lines in the order of their numbers', () => {
     const lines = [debit(1, 100), debit(2, 50), credit(3, 50), credit(4, 100)];
 
