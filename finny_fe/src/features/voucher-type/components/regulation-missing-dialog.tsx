@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { useHoldEscape } from '@/lib';
+import { useFocusAfterSend, useHoldEscape } from '@/lib';
 import {
   Button,
   Dialog,
@@ -45,6 +45,7 @@ export const RegulationMissingDialog = ({
     companyNames.length > 0
       ? t('dialog.regulationNamed', { companies })
       : t('dialog.regulationGeneral');
+  useFocusAfterSend(isPending);
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={stayOpen}>

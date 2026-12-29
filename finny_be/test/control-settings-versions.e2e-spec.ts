@@ -271,7 +271,7 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
       );
     });
 
-    it('E64 names no role for someone who holds two', async () => {
+    it('E64 names the role that has the right, of the two someone holds', async () => {
       const { chiefAccountant } = group.people;
       const session = await open(chiefAccountant.email);
       expect(
@@ -281,7 +281,11 @@ describe('Control parameters and CEO options changed since they were read (e2e)'
 
       const { mentions } = await refused(() => saveParameter(ktt2, 10, null));
 
-      expect(mentions.slice(0, 3)).toEqual([PeriodLockDeadlineDay, chiefAccountant.name, '']);
+      expect(mentions.slice(0, 3)).toEqual([
+        PeriodLockDeadlineDay,
+        chiefAccountant.name,
+        CHIEF_ACCOUNTANT,
+      ]);
     });
 
     it('E65 names nobody when the log does not know who', async () => {

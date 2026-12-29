@@ -288,7 +288,7 @@ describe('Currencies, default accounts and regulations changed since they were r
         }
         expect((await edit(holdsTwo, subject, subject.two, between)).status).toBe(200);
         expect(refusalOf(await edit(ktt1, subject, subject.one, read))).toEqual(
-          changedBy(record, subject, holdsTwo, { role: '' }),
+          changedBy(record, subject, holdsTwo, { role: ACCOUNTANT }),
         );
         expect(await linesOf(subject.id)).toBe(2);
       },

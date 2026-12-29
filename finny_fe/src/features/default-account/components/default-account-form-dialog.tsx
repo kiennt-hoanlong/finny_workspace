@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
-import { getStandingRefusal, useFormLeave, useKeptRead } from '@/lib';
+import { getStandingRefusal, useFocusAfterSend, useFormLeave, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -70,6 +70,7 @@ export const DefaultAccountFormDialog = ({
     save.error && errorField === field ? errorText(save.error) : null;
   const refusal = errorField === null ? getStandingRefusal(form.formState, save.error) : null;
   const leaving = useFormLeave({ isDirty, onClose });
+  useFocusAfterSend(save.isPending);
 
   const handleSave = (input: IDefaultAccountInput): void => {
     if (row) {
