@@ -33,6 +33,8 @@ interface ILeg extends IAmounts {
   line: IMisaPairableLine;
   /** Of all its dong, what no row has yet. */
   left: number;
+  /** That of the line, read once: every row is held against the rates of all the lines. */
+  rate: number | null;
 }
 
 interface IRow extends IAmounts {
@@ -69,6 +71,7 @@ const toLeg = (line: IMisaPairableLine): ILeg => ({
   dong: line.debit + line.credit,
   cents: line.foreignAmount?.times(CENTS_PER_UNIT).toNumber() ?? 0,
   left: line.debit + line.credit,
+  rate: line.lineExchangeRate?.toNumber() ?? null,
 });
 
 const toUnits = ({ cents }: IAmounts): Prisma.Decimal =>
@@ -344,22 +347,24 @@ const compareRows = (a: IRow, b: IRow): number =>
 /**
  * The rate that turns the dollars of the row into its dong: that of one of its two lines, else of
  * another line of the entry. When there is none, as for a fee booked at a rate of its own, it is
- * worked out like the rate of any line.
+ * worked out like the rate of any line. The odd dong beside a debt typed with too few dollars is
+ * too little to work one out: the row keeps the rate of the line its dollars are typed on.
  */
 const findRate = (row: IRow, legs: readonly ILeg[]): Prisma.Decimal | null => {
-  const errorOf = (rate: Prisma.Decimal): number =>
-    Math.abs((rate.toNumber() * row.cents) / CENTS_PER_UNIT - row.dong);
-  const [rate] = [[row.debit, row.credit], legs].flatMap((candidates) =>
-    candidates
-      .flatMap(({ line }) => line.lineExchangeRate ?? [])
-      .filter((candidate) => errorOf(candidate) <= roundingOf(row, legs))
-      .sort((a, b) => errorOf(a) - errorOf(b)),
-  );
-  if (rate) {
-    return rate;
+  const { debit, credit } = row;
+  const rounding = roundingOf(row, legs);
+  const errorOf = ({ rate }: ILeg): number =>
+    rate === null ? Infinity : Math.abs((rate * row.cents) / CENTS_PER_UNIT - row.dong);
+  const findNearest = (candidates: readonly ILeg[]): ILeg | undefined =>
+    candidates.filter((leg) => errorOf(leg) <= rounding).sort((a, b) => errorOf(a) - errorOf(b))[0];
+  const nearest = findNearest([debit, credit]) ?? findNearest(legs);
+  if (nearest) {
+    return nearest.line.lineExchangeRate;
   }
   const workedOut = computeLineRate(toUnits(row).toFixed(), row.dong);
-  return workedOut === null ? null : new Prisma.Decimal(workedOut);
+  return workedOut !== null && Number(workedOut) > 0
+    ? new Prisma.Decimal(workedOut)
+    : (debit.line.lineExchangeRate ?? credit.line.lineExchangeRate);
 };
 
 const splitDollars = (legs: readonly ILeg[]): IRow[] => {
