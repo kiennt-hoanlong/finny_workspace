@@ -138,7 +138,8 @@ export class JournalDraftRepeatService {
 
   /**
    * What the posting of a draft told the caller, when they have posted it as the page read it and
-   * nothing changed it since: "Ghi sổ" sent again. `null` for any other entry.
+   * nothing changed it since: "Ghi sổ" sent again. `null` for any other entry, as for one in the
+   * books already when the page read it, which its last change has only amended.
    */
   async findPosted(
     tx: TTx,
@@ -146,7 +147,14 @@ export class JournalDraftRepeatService {
     { id, version }: IReadDraft,
   ): Promise<IJournalNotice[] | null> {
     const posted = await tx.journalEntry.findFirst({
-      where: { id, companyId, kind: EJournalEntryKind.Normal, payrollImportId: null },
+      where: {
+        id,
+        companyId,
+        kind: EJournalEntryKind.Normal,
+        payrollImportId: null,
+        postedById: actorId,
+        revisionCount: 0,
+      },
       select: { ...SAVED_DRAFT_SELECT, updatedById: true },
     });
     const sent = { version, leaves: EJournalEntryStatus.Posted };

@@ -31,8 +31,17 @@ import {
   storeEvidence,
 } from './support/journal-books';
 import { readChangeByCaller, readChangeByOther } from './support/journal-changes';
-import { correctionsApi, reversalOf, reversedSchema } from './support/journal-corrections';
-import { postedJournalEntrySchema, savedJournalEntrySchema } from './support/journal-schemas';
+import {
+  correctionsApi,
+  reversalOf,
+  reversedSchema,
+  sentBack,
+} from './support/journal-corrections';
+import {
+  journalEntryDetailSchema,
+  postedJournalEntrySchema,
+  savedJournalEntrySchema,
+} from './support/journal-schemas';
 import { runInOrder, waitForBlocked } from './support/overlap';
 import { holdBooks } from './support/reconciliation';
 import { mentionsSchema } from './support/schemas';
@@ -389,6 +398,20 @@ describe('Journal entries: a save sent again (e2e)', () => {
       return postedJournalEntrySchema.parse(data);
     };
 
+    /** A draft posted by someone who may correct it on the books too. */
+    const postOwn = async () => {
+      const clerk = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        Create,
+        Post,
+        AmendPosted,
+      ]);
+      const own = journalApi(app.api, clerk);
+      const { entry: draft } = readSaved(await own.create(payment()), 201);
+      const { entry } = readPosted(await own.post(draft.id, draft.version));
+      return { own, corrections: correctionsApi(app.api, clerk), draft, entry };
+    };
+
     it('answers the second press as the first, with what the posting told', async () => {
       const { entry: draft } = await create(payment({ expectedDocumentNumber: 'PKT-2027-00001' }));
       // Another entry takes that number before it.
@@ -427,22 +450,11 @@ describe('Journal entries: a save sent again (e2e)', () => {
       expect(await readActions(draft.id)).toEqual([EAuditAction.Create, EAuditAction.Post]);
     });
 
-    it('is another press once the entry was corrected on the books (UC 4.4 8b)', async () => {
-      const clerk = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
-        View,
-        Create,
-        Post,
-        AmendPosted,
-      ]);
-      const own = journalApi(app.api, clerk);
-      const { entry: draft } = readSaved(await own.create(payment()), 201);
-      const { entry } = readPosted(await own.post(draft.id, draft.version));
+    it('is another press once the entry was cancelled on the books (UC 4.4 8b)', async () => {
+      const { own, corrections, draft, entry } = await postOwn();
       const { version } = entry;
-      const cancelling = correctionsApi(app.api, clerk).cancel(entry.id, {
-        version,
-        reason: 'Trùng chứng từ',
-      });
-      expect((await cancelling).status).toBe(200);
+      const cancelling = await corrections.cancel(entry.id, { version, reason: 'Trùng chứng từ' });
+      expect(cancelling.status).toBe(200);
 
       const { status, body } = await own.post(draft.id, draft.version);
 
@@ -451,6 +463,30 @@ describe('Journal entries: a save sent again (e2e)', () => {
         code: EApiErrorCode.JournalEntryNotDraft,
         mentions: [EJournalEntryStatus.Cancelled, 'BT-2027-00001'],
       });
+    });
+
+    it('is another press once the entry was amended, whichever of the two the page read', async () => {
+      const { own, corrections, draft, entry } = await postOwn();
+      const read = journalEntryDetailSchema.parse((await own.read(entry.id)).data);
+      const amending = await corrections.amend(entry.id, {
+        version: entry.version,
+        reason: 'Sửa diễn giải',
+        entry: sentBack(read, { description: 'Trả tiền Minh An đợt 1' }),
+      });
+      expect(amending.status).toBe(200);
+
+      const replies = [
+        await own.post(entry.id, draft.version),
+        await own.post(entry.id, entry.version),
+      ];
+
+      for (const { status, body } of replies) {
+        expect(status).toBe(409);
+        expect(mentionsSchema.parse(body)).toMatchObject({
+          code: EApiErrorCode.JournalEntryNotDraft,
+          mentions: [EJournalEntryStatus.Posted, 'BT-2027-00001'],
+        });
+      }
     });
 
     it('posts nothing over what someone changed since, and says who (MSG-CHUNG-02, 03)', async () => {

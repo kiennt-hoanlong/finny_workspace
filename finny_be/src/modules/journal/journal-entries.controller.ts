@@ -175,7 +175,10 @@ export class JournalEntriesController {
     await this.drafts.remove({ user, audit, path }, id, dto.version);
   }
 
-  /** 2.1: a saved draft posted (UC 4.4). */
+  /**
+   * 2.1: a saved draft posted (UC 4.4). Sent again by whoever posted it, while nothing has changed the
+   * entry since, it is answered as the first time (FIN-01 mục 6 dòng 7 and 12).
+   */
   @ApiEnvelope(PostedJournalEntryResponseDto)
   @HttpCode(HttpStatus.OK)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT, HttpStatus.UNPROCESSABLE_ENTITY)
