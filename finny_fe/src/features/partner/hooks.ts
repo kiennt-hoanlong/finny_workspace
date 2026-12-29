@@ -1,67 +1,24 @@
 import { EApiErrorCode } from '@finny/shared';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useQueryStates } from 'nuqs';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { hasErrorCode } from '@/lib';
 
 import {
-  addPartnerAlias,
-  checkPartnerCode,
-  createPartner,
-  createPartnerGroup,
   deletePartner,
-  exportPartners,
-  findPartnerDuplicates,
   partnerOfSave,
   removePartnerAlias,
   revealPartnerNumbers,
   updatePartner,
-  updatePartnerGroup,
 } from './api';
 import {
-  internalCompanyListOptions,
   partnerCodeChangeKeys,
   partnerDetailOptions,
   partnerGroupKeys,
-  partnerGroupListOptions,
   partnerKeys,
-  partnerListOptions,
   partnerMergeSuggestionKeys,
 } from './queries';
-import { partnerListSearchParams } from './search-params';
-
-import type { IPartnerGroupListQuery, IPartnerListQuery } from '@finny/shared';
-
-/** Search text, filters and page of the partner list, kept in the URL. */
-export const usePartnerListParams = () => useQueryStates(partnerListSearchParams);
-
-/** The previous page stays on screen while the next one loads, so a table does not flash empty. */
-export const usePartnersQuery = (filter: IPartnerListQuery) =>
-  useQuery({ ...partnerListOptions(filter), placeholderData: keepPreviousData });
 
 export const usePartnerQuery = (id: string) => useQuery(partnerDetailOptions(id));
-
-/** The choices of "Pháp nhân tương ứng" on the partner form (QT-06). */
-export const useInternalCompaniesQuery = () => useQuery(internalCompanyListOptions);
-
-/** A form that offers groups asks for `{ isActive: true }`. */
-export const usePartnerGroupsQuery = (filter: IPartnerGroupListQuery) =>
-  useQuery({ ...partnerGroupListOptions(filter), placeholderData: keepPreviousData });
-
-export const useCreatePartnerMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: createPartner,
-    // The partner lists change, and so does the member count of its groups. A partner created
-    // beside a likely duplicate may add merge suggestions (QT-22 f).
-    onSuccess: async () =>
-      Promise.all(
-        [partnerKeys.lists(), partnerGroupKeys.lists(), partnerMergeSuggestionKeys.all].map(
-          async (queryKey) => queryClient.invalidateQueries({ queryKey }),
-        ),
-      ),
-  });
-};
 
 export const useUpdatePartnerMutation = () => {
   const queryClient = useQueryClient();
@@ -88,19 +45,6 @@ export const useUpdatePartnerMutation = () => {
       if (hasErrorCode(error, EApiErrorCode.ChangedSinceRead)) {
         void queryClient.invalidateQueries({ queryKey: partnerKeys.detail(id) });
       }
-    },
-  });
-};
-
-/** "Dùng đối tác này": the name typed on the form becomes another name of the partner chosen. */
-export const useAddPartnerAliasMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: addPartnerAlias,
-    // A search now finds the partner by that name too.
-    onSuccess: async (partner) => {
-      queryClient.setQueryData(partnerKeys.detail(partner.id), partner);
-      await queryClient.invalidateQueries({ queryKey: partnerKeys.lists() });
     },
   });
 };
@@ -151,38 +95,3 @@ export const useDeletePartnerMutation = () => {
  */
 export const useRevealPartnerNumbersMutation = () =>
   useMutation({ mutationFn: revealPartnerNumbers, gcTime: 0 });
-
-/** "Xuất ra Excel": the rows go to the file, never to the cache, the mutation's included. */
-export const useExportPartnersMutation = () =>
-  useMutation({ mutationFn: exportPartners, gcTime: 0 });
-
-/**
- * "Có phải là …?" (QT-21): the partners the form looks like. A mutation, not a query: the body
- * holds ID numbers in full (QT-34 c), which no query key may keep.
- */
-export const useFindPartnerDuplicatesMutation = () =>
-  useMutation({ mutationFn: findPartnerDuplicates, gcTime: 0 });
-
-/** Whether a code is taken (QT-01). A mutation: asked on a button, anew each time, never shown. */
-export const useCheckPartnerCodeMutation = () => useMutation({ mutationFn: checkPartnerCode });
-
-export const useCreatePartnerGroupMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: createPartnerGroup,
-    onSuccess: async () => queryClient.invalidateQueries({ queryKey: partnerGroupKeys.lists() }),
-  });
-};
-
-export const useUpdatePartnerGroupMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: updatePartnerGroup,
-    // A partner shows the code and the name of each of its groups.
-    onSuccess: async () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: partnerGroupKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: partnerKeys.all }),
-      ]),
-  });
-};

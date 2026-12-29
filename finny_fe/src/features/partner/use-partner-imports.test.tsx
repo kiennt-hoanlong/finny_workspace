@@ -24,7 +24,6 @@ import {
   server,
 } from '@/test-utils';
 
-import { usePartnersQuery } from './hooks';
 import { PARTNER_IMPORT_POLL_MS, partnerImportPendingRowListOptions } from './queries';
 import {
   useCreatePartnerImportMutation,
@@ -36,6 +35,7 @@ import {
   usePartnerImportsQuery,
   useResolvePartnerImportRowMutation,
 } from './use-partner-imports';
+import { usePartnersQuery } from './use-partner-list';
 
 import type {
   IPartnerImport,

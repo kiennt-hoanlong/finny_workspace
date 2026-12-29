@@ -1,9 +1,12 @@
 import { useState } from 'react';
 
 import { toFindPartnerDuplicatesInput } from './format';
-import { useCreatePartnerMutation, useFindPartnerDuplicatesMutation } from './hooks';
 import { useDuplicatePartnerChoice } from './use-duplicate-partner-choice';
 import { isPartnerFieldError } from './use-partner-form';
+import {
+  useCreatePartnerMutation,
+  useFindPartnerDuplicatesMutation,
+} from './use-partner-form-requests';
 import { usePartnerSupplement } from './use-partner-supplement';
 
 import type { ICreatePartnerInput, IPartner } from '@finny/shared';

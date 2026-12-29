@@ -1,8 +1,8 @@
 import { useRef } from 'react';
 
-import { useCheckPartnerCodeMutation } from './hooks';
 import { getCodeToCheck } from './partner-form-errors';
 import { submitPartnerForm, usePartnerForm } from './use-partner-form';
+import { useCheckPartnerCodeMutation } from './use-partner-form-requests';
 
 import type { IPartnerCodeCheck } from '@finny/shared';
 

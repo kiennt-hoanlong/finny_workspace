@@ -2,13 +2,13 @@ import { useTranslation } from 'react-i18next';
 
 import { Select, SelectOption } from '@mindra-ui';
 
-import { usePartnerListParams } from '../hooks';
 import {
   PARTNER_FILTER_ALL,
   PARTNER_ROLE_FILTERS,
   PARTNER_STATUS_FILTERS,
   partnerListSearchParams,
 } from '../search-params';
+import { usePartnerListParams } from '../use-partner-list';
 import { PartnerCreatedFilter } from './partner-created-filter';
 import styles from './partner-list-toolbar.module.css';
 import { PartnerSearchInput } from './partner-search-input';

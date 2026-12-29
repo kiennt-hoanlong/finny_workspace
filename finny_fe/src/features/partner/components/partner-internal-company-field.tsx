@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { getErrorTextKey } from '@/lib';
 import { Field, FieldError, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
-import { useInternalCompaniesQuery } from '../hooks';
+import { useInternalCompaniesQuery } from '../use-partner-form-requests';
 import styles from './partner-form.module.css';
 
 import type { ICodedRef } from '@finny/shared';

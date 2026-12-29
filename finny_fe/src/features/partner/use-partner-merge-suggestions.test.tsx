@@ -17,8 +17,9 @@ import {
   toMergeSuggestionSummary,
 } from '@/test-utils';
 
-import { usePartnerQuery, usePartnersQuery } from './hooks';
+import { usePartnerQuery } from './hooks';
 import { usePendingPartnerCodeChangeQuery } from './use-partner-code-changes';
+import { usePartnersQuery } from './use-partner-list';
 import {
   useConfirmPartnerMergeMutation,
   useCreatePartnerMergeSuggestionMutation,

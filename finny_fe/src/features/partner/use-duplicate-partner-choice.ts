@@ -12,7 +12,8 @@ import { useTranslation } from 'react-i18next';
 import { useWritePermission } from '@/features/access';
 import { getErrorTextKey, hasErrorCode } from '@/lib';
 
-import { useAddPartnerAliasMutation, useUpdatePartnerMutation } from './hooks';
+import { useUpdatePartnerMutation } from './hooks';
+import { useAddPartnerAliasMutation } from './use-partner-form-requests';
 
 import type {
   IPartner,
