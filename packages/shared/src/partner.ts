@@ -311,9 +311,9 @@ export interface ISavedPartner extends IPartner {
 }
 
 /**
- * What `GET /partners/code-check?code=` answers, asked before a partner is added: by the form, so
- * that a taken code is told before the checks that come after it (FIN-03 UC 4.2 5c), and for a row
- * waiting for a choice (UC 4.6 6c). Nothing is kept for whoever asks: the save checks again.
+ * What `GET /partners/code-check?code=` answers. The "Thêm đối tác" form asks it first, so that a
+ * taken code is told before what is checked after it (FIN-03 UC 4.2 5c). Nothing is kept for
+ * whoever asks: the save checks again.
  */
 export interface IPartnerCodeCheck {
   /** The code asked about, in its stored form. */

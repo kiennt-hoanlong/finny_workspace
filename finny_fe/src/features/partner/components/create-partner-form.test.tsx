@@ -83,13 +83,17 @@ const answerPartners = (suggestions: IPartnerDuplicateSuggestion[] = []) => {
   return requests;
 };
 
-/** Answers whether a code is taken (5c): one of `taken` is. Keeps every code asked about. */
-const answerCodeChecks = (taken: string[]) => {
+/**
+ * Answers whether a code is taken (5c): one of `taken` is. Every answer waits for `hold`. Keeps
+ * every code asked about.
+ */
+const answerCodeChecks = (taken: string[], hold?: Promise<void>) => {
   const asked: (string | null)[] = [];
   server.use(
-    http.get('*/partners/code-check', ({ request }) => {
+    http.get('*/partners/code-check', async ({ request }) => {
       const code = new URL(request.url).searchParams.get('code');
       asked.push(code);
+      await hold;
       return HttpResponse.json({ code, isTaken: code !== null && taken.includes(code) });
     }),
   );
@@ -284,6 +288,7 @@ describe('CreatePartnerForm', () => {
     expect(screen.getByRole('combobox', { name: 'Matching company' })).toBeInvalid();
     // The role is the next check (5b): the boxes left empty are told of alone.
     expect(screen.getByLabelText('Is a customer')).toBeValid();
+    expect(screen.getByLabelText('Is a supplier')).toBeValid();
     // The code may stay empty: the backend gives the next DT code when it saves (QT-02).
     expect(screen.getByLabelText('Partner code')).toBeValid();
     expect(requests).toEqual({ searches: [], bodies: [] });
@@ -340,10 +345,17 @@ describe('CreatePartnerForm', () => {
 
     await save();
     await waitFor(() => expect(listMessages()).toEqual([ROLE_REQUIRED]));
+    const roles = [screen.getByLabelText('Is a customer'), screen.getByLabelText('Is a supplier')];
+    roles.forEach((role) => {
+      expect(role).toBeInvalid();
+    });
     expect(asked).toEqual([]);
 
     await userEvent.click(screen.getByLabelText('Is a supplier'));
     expect(listMessages()).toEqual([]);
+    roles.forEach((role) => {
+      expect(role).toBeValid();
+    });
     await save();
     await waitFor(() => expect(listMessages()).toEqual([CODE_TAKEN]));
     expect(code).toBeInvalid();
@@ -387,6 +399,60 @@ describe('CreatePartnerForm', () => {
     expect(listMessages()).toEqual([IDENTITY_NO_FORMAT]);
   });
 
+  it('keeps the roles marked while a box of an earlier step says why', async () => {
+    answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+    const name = screen.getByLabelText('Partner name');
+    await userEvent.type(name, 'An Phat Paper Co., Ltd');
+    await userEvent.type(screen.getByLabelText('Tax code'), '0101234567');
+    await save();
+    await waitFor(() => expect(listMessages()).toEqual([ROLE_REQUIRED]));
+
+    await userEvent.clear(name);
+
+    expect(listMessages()).toEqual([NAME_REQUIRED]);
+    expect(screen.getByLabelText('Is a customer')).toBeInvalid();
+    expect(screen.getByLabelText('Is a supplier')).toBeInvalid();
+  });
+
+  it('forgets the matching company left out once "Công ty trong nhóm" is unticked', async () => {
+    answerPartners();
+    renderWithProviders(<CreatePartnerForm />);
+    const internal = screen.getByLabelText('The partner is another company of the group');
+    await fillSupplier();
+    await userEvent.click(internal);
+    await save();
+    await waitFor(() => expect(listMessages()).toEqual([COMPANY_REQUIRED]));
+
+    await userEvent.click(internal);
+    expect(listMessages()).toEqual([]);
+    await userEvent.type(screen.getByLabelText('Email'), 'ketoan.congty');
+
+    // The box that is gone would keep the message to itself: 5a comes before 5d.
+    expect(listMessages()).toEqual([EMAIL_FORMAT]);
+  });
+
+  it('sends nothing typed while the code is asked about: it waits for the next "Lưu"', async () => {
+    const requests = answerPartners();
+    const answer = Promise.withResolvers<undefined>();
+    const asked = answerCodeChecks([], answer.promise);
+    renderWithProviders(<CreatePartnerForm />);
+    await fillSupplier();
+
+    await save();
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Partner code'), '{Backspace}{Backspace}');
+    answer.resolve(undefined);
+
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(requests).toEqual({ searches: [], bodies: [] });
+    expect(listMessages()).toEqual([]);
+
+    await save();
+    await waitFor(() => expect(requests.bodies).toMatchObject([{ code: 'NCC00' }]));
+    expect(asked).toEqual(['NCC0001', 'NCC00']);
+  });
+
   it('goes on when it cannot ask about the code: the backend checks it again on the save', async () => {
     const requests = answerPartners();
     server.use(http.get('*/partners/code-check', () => HttpResponse.json({}, { status: 503 })));
@@ -411,6 +477,24 @@ describe('CreatePartnerForm', () => {
     await save();
 
     await waitFor(() => expect(listMessages()).toEqual([NAME_REQUIRED]));
+  });
+
+  it('drops what the save before failed on as soon as "Lưu" asks about the code', async () => {
+    answerPartners();
+    server.use(http.post('*/partners', () => HttpResponse.json({}, { status: 500 })));
+    renderWithProviders(<CreatePartnerForm />);
+    await fillSupplier();
+    await save();
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
+
+    const answer = Promise.withResolvers<undefined>();
+    answerCodeChecks([], answer.promise);
+    await save();
+
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(listMessages()).toEqual([]);
+    answer.resolve(undefined);
+    expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
   });
 
   it('lets an individual go without a tax code, and one role is enough', async () => {

@@ -5,7 +5,6 @@ import {
   EPartnerSource,
   FOREIGN_BANK_CODE,
   IPartnerImportRowReasonDetail,
-  normalizePartnerCode,
   TPartnerImportCells,
 } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
@@ -19,6 +18,7 @@ import {
   IImportEntry,
   splitGroupCodes,
 } from './partner-import-row.rules';
+import { getImportCode } from './partner-import.view';
 import { toPartnerMatchName } from './partner-match.rules';
 import { insertPartner } from './partners.service';
 
@@ -123,7 +123,7 @@ export const assertRowCodeFree = async (
   tx: Prisma.TransactionClient,
   cells: TPartnerImportCells,
 ): Promise<void> => {
-  const code = normalizePartnerCode(cells[EPartnerImportColumn.Code] ?? '');
+  const code = getImportCode(cells);
   if (code !== '' && (await isPartnerCodeTaken(tx, code))) {
     throw importRowCodeTakenError(code);
   }

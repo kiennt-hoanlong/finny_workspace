@@ -259,6 +259,11 @@ export type TPartnerImportRef = Pick<
 /** A row of the "Dòng chờ chọn" tab, which gathers the rows of every import. */
 export interface IPartnerImportPendingRow extends IPartnerImportRow {
   import: TPartnerImportRef;
+  /**
+   * The code the row came with, in its stored form, once it is taken (QT-01): "Không phải, tạo
+   * mới" then adds no partner (UC 4.6 6c). `null` while it is free, and for a row without a code.
+   */
+  takenCode: string | null;
 }
 
 /** Query of `GET /partner-import-rows/pending`: newest import first, then by row number. */
@@ -303,7 +308,10 @@ export type TResolvePartnerImportRowInput =
  * này" kept of it for the partner, for the message after it (QT-22 b).
  */
 export interface IResolvedPartnerImportRow extends IPartnerImportRow {
-  /** The name of the row, added as an alias; `null` when the partner carries that name already. */
+  /**
+   * The name of the row, added as an alias. `null` for the other two buttons, and when no name was
+   * added: the partner carries it already, or it is only a word such as "Công ty TNHH".
+   */
   savedAlias: string | null;
 }
 

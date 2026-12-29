@@ -792,6 +792,7 @@ export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
     externalSystem: true,
     createdAt: true,
   }),
+  takenCode: z.string().nullable(),
 }) satisfies z.ZodType<IPartnerImportPendingRow>;
 
 export const accountSchema = z.strictObject({

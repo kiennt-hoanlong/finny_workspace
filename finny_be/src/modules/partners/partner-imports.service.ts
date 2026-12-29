@@ -51,12 +51,12 @@ import {
   countImportRows,
   IPartnerImportPendingRowView,
   IPartnerImportView,
+  loadPartnerImportPendingRowViews,
   PARTNER_IMPORT_PENDING_ROW_SELECT,
   PARTNER_IMPORT_ROW_SELECT,
   PARTNER_IMPORT_SELECT,
   SuggestionReader,
   toImportCells,
-  toPartnerImportPendingRowView,
   toPartnerImportRowView,
   toPartnerImportView,
 } from './partner-import.view';
@@ -275,12 +275,10 @@ export class PartnerImportsService {
       }),
       this.prisma.partnerImportRow.count({ where }),
     ]);
-    const suggestions = await SuggestionReader.load(this.prisma, rows);
-    return new PaginatedResult(
-      rows.map((row) => toPartnerImportPendingRowView(row, suggestions)),
-      total,
-      { page, limit },
-    );
+    return new PaginatedResult(await loadPartnerImportPendingRowViews(this.prisma, rows), total, {
+      page,
+      limit,
+    });
   }
 
   /** UC 4.6 step 6: one of the three buttons of a row waiting. Answers with the row decided. */
@@ -446,7 +444,10 @@ export class PartnerImportsService {
     return { savedAlias: isSaved ? name : null };
   }
 
-  /** Whether the name was added: `false` when the partner got the same one at the same moment. */
+  /**
+   * Whether the name was added. Of two people adding one name at once, the second is tried again
+   * from the start and finds the name carried; the unique index would leave it out here too.
+   */
   private async saveAlias(
     tx: Prisma.TransactionClient,
     partnerId: string,

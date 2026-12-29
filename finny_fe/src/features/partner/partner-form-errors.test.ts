@@ -96,16 +96,42 @@ describe('keepFirstStep', () => {
   });
 });
 
+/** The boxes from the first row of table 4.2 to the last. */
+const TABLE_ORDER: TPartnerFormField[] = [
+  'code',
+  'name',
+  'shortName',
+  'kind',
+  'isForeign',
+  'taxCode',
+  'isCustomer',
+  'isSupplier',
+  'isInternal',
+  'internalCompanyId',
+  'address',
+  'email',
+  'phone',
+  'contactName',
+  'receivableCreditDays',
+  'payableCreditDays',
+  'identityNo',
+];
+
 describe('findMessageField', () => {
   it('names the first wrong box of table 4.2, whatever the order of the errors', () => {
     const wrong = { type: 'custom', message: 'common:validation.tooLong' };
-
-    expect(findMessageField({ identityNo: wrong, phone: wrong, email: wrong })).toBe('email');
-    expect(findMessageField({ identityNo: wrong, phone: wrong })).toBe('phone');
-    expect(findMessageField({ payableCreditDays: wrong, receivableCreditDays: wrong })).toBe(
-      'receivableCreditDays',
+    // Every box wrong, then all but the first, down to the last box alone.
+    const named = TABLE_ORDER.map((_, first) =>
+      findMessageField(
+        Object.fromEntries(
+          TABLE_ORDER.slice(first)
+            .toReversed()
+            .map((field) => [field, wrong]),
+        ),
+      ),
     );
-    expect(findMessageField({ taxCode: wrong, shortName: wrong, name: wrong })).toBe('name');
+
+    expect(named).toEqual(TABLE_ORDER);
   });
 
   it('names a box of an earlier step first, though it comes later in table 4.2', () => {

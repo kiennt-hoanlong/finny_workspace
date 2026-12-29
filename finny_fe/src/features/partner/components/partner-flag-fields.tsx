@@ -38,11 +38,13 @@ export const PartnerFlagFields = ({ form, id, roles }: IPartnerFlagFieldsProps) 
         </span>
         {/* One role is enough: either box clears the error the schema puts on the first. */}
         <PartnerCheckField
+          aria-invalid={roles.isInvalid}
           id={`${id}-customer`}
           label={t('form.isCustomer')}
           {...register('isCustomer')}
         />
         <PartnerCheckField
+          aria-invalid={roles.isInvalid}
           id={`${id}-supplier`}
           label={t('form.isSupplier')}
           {...register('isSupplier', { deps: ['isCustomer'] })}
@@ -68,11 +70,16 @@ export const PartnerFlagFields = ({ form, id, roles }: IPartnerFlagFieldsProps) 
         <span className={cn(styles.groupTitle, 'mindra-text-sm-medium')} id={`${id}-internal`}>
           {t('field.internalCompany')}
         </span>
-        {/* Ticked, the company the partner stands for is picked under the row (QT-06). */}
+        {/* Ticked, the company the partner stands for is picked under the row (QT-06). The error of
+            that box goes with the box: left behind, it would keep the message of another one. */}
         <PartnerCheckField
           id={`${id}-is-internal`}
           label={t('form.internal')}
-          {...register('isInternal')}
+          {...register('isInternal', {
+            onChange: () => {
+              form.clearErrors('internalCompanyId');
+            },
+          })}
         />
       </Field>
     </div>

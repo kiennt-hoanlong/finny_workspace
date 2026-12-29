@@ -287,6 +287,8 @@ export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
     externalSystem: true,
     createdAt: true,
   }),
+  // A backend of the release before does not say it; "Không phải, tạo mới" still finds out.
+  takenCode: z.string().nullable().default(null),
 }) satisfies z.ZodType<IPartnerImportPendingRow>;
 
 export const partnerImportPendingRowPageSchema = paginatedSchema(partnerImportPendingRowSchema);
