@@ -372,6 +372,8 @@
     "confirmNo": "No",
     "deactivateTitle": "Stop using partner {{code}}?",
     "deactivateDescription": "It can no longer be picked on new vouchers",
+    "deactivateAdvice": "A partner not in use can no longer be picked on new vouchers. Check before you stop using it",
+    "deactivateAnyway": "Stop using anyway",
     "statusFailed": "The status was not changed",
     "inactiveTitle": "This partner is not in use",
     "inactiveBody": "It cannot be picked on new vouchers. Existing vouchers keep it; press Use again to make it available",
@@ -394,6 +396,14 @@
     "noCreditTerm": "none",
     "mergedTitle": "This partner was merged into {{code}} {{name}}",
     "mergedLink": "Open {{code}} {{name}}"
+  },
+  "openBalance": {
+    "receivable": "The partner has an open balance at {{company}}: receivable {{receivable}}",
+    "payable": "The partner has an open balance at {{company}}: payable {{payable}}",
+    "both": "The partner has an open balance at {{company}}: receivable {{receivable}}, payable {{payable}}",
+    "hidden": "The partner has an open balance at {{company}}",
+    "drafts": "The partner has unposted vouchers at {{company}}",
+    "elsewhere": "The partner has balances or unposted vouchers at other companies of the group"
   },
   "bank": {
     "title": "Bank accounts",
@@ -530,8 +540,6 @@
       "payable": "Payable {{amount}}",
       "unpostedVouchers_one": "{{total}} unposted voucher",
       "unpostedVouchers_other": "{{total}} unposted vouchers",
-      "balanceHidden": "The partner has an open balance at {{company}}",
-      "balanceElsewhere": "The partner has balances or unposted vouchers at other companies of the group",
       "nothing": "None"
     },
     "impact": {

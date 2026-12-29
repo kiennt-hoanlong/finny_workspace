@@ -78,17 +78,19 @@ export interface IPartnerMergeSuggestionSummary {
 }
 
 /**
- * What a partner has open at one of our companies: a line of "Công nợ hiện tại" (QT-11.1 b, c).
- * The amounts show only where the caller holds the accountant or chief accountant role; elsewhere
- * the line names the company alone. The companies where the caller holds no role come as a single
- * line without a company: "Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở công ty khác trong
- * nhóm".
+ * What a partner has open at one of our companies: a line of "Công nợ hiện tại", and of the warning
+ * of "Ngừng dùng" (QT-11.1 b, c). The amounts show only where the caller holds the accountant or
+ * chief accountant role; with another role the line names the company, and whether a balance or only
+ * drafts are open there. The companies where the caller holds no role come as a single line without
+ * a company: "Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở pháp nhân khác trong nhóm".
  */
 export interface IPartnerCompanyBalance {
   company: ICodedRef | null;
-  /** VND the partner owes the company (account 131); `null` where hidden. */
+  /** A balance is open there, not only drafts; `null` without a company. */
+  hasBalance: boolean | null;
+  /** VND, the accounts where the partner stands on the debit side, together; `null` where hidden. */
   receivable: number | null;
-  /** VND the company owes the partner (account 331); `null` where hidden. */
+  /** VND, the accounts where it stands on the credit side, never set off; `null` where hidden. */
   payable: number | null;
   /** Vouchers with the partner not posted yet; `null` where hidden. */
   unpostedVoucherCount: number | null;

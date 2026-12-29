@@ -19,8 +19,6 @@ import {
 
 import {
   formatCompanyNames,
-  formatPartnerBalanceLabel,
-  formatPartnerBalanceValue,
   formatPartnerDuplicateSignals,
   formatPartnerDuplicateSummary,
   formatPartnerLabel,
@@ -91,75 +89,6 @@ describe('formatPartnerMergeBasis', () => {
         tEn,
       ),
     ).toBe(tEn('merge.origin.CREATED_DESPITE_HINT'));
-  });
-});
-
-describe('formatPartnerBalanceLabel', () => {
-  it('names the company the balance is at', () => {
-    expect(formatPartnerBalanceLabel('Hoàn Long', t)).toBe('Công nợ hiện tại tại Hoàn Long');
-  });
-
-  it('names no company for the line of the companies the API does not name', () => {
-    expect(formatPartnerBalanceLabel(null, t)).toBe('Công nợ hiện tại');
-  });
-});
-
-describe('formatPartnerBalanceValue', () => {
-  it('gives the amounts open, as design 4.9 writes them', () => {
-    expect(
-      formatPartnerBalanceValue(
-        { company: hoanLong, receivable: 0, payable: 44_000_000, unpostedVoucherCount: 0 },
-        t,
-      ),
-    ).toBe('Phải trả 44.000.000 đ');
-    expect(
-      formatPartnerBalanceValue(
-        { company: hoanLong, receivable: 15_000_000, payable: 0, unpostedVoucherCount: 2 },
-        t,
-      ),
-    ).toBe('Phải thu 15.000.000 đ · 2 chứng từ chưa ghi sổ');
-    expect(
-      formatPartnerBalanceValue(
-        { company: hoanLong, receivable: 0, payable: 0, unpostedVoucherCount: 1 },
-        tEn,
-      ),
-    ).toBe('1 unposted voucher');
-  });
-
-  it('writes a count of vouchers as the other figures of the page, with thousands dots', () => {
-    expect(
-      formatPartnerBalanceValue(
-        { company: hoanLong, receivable: 0, payable: 0, unpostedVoucherCount: 1200 },
-        t,
-      ),
-    ).toBe('1.200 chứng từ chưa ghi sổ');
-  });
-
-  it('says there is nothing open when every figure is 0', () => {
-    expect(
-      formatPartnerBalanceValue(
-        { company: hoanLong, receivable: 0, payable: 0, unpostedVoucherCount: 0 },
-        t,
-      ),
-    ).toBe('Không có');
-  });
-
-  it('only says something is open where the user may not see the figures (QT-11.1 c)', () => {
-    expect(
-      formatPartnerBalanceValue(
-        { company: hoanLong, receivable: null, payable: null, unpostedVoucherCount: null },
-        t,
-      ),
-    ).toBe('Đối tác còn số dư công nợ tại Hoàn Long');
-  });
-
-  it('says something is open at the other companies of the group (QT-11.1 b)', () => {
-    expect(
-      formatPartnerBalanceValue(
-        { company: null, receivable: null, payable: null, unpostedVoucherCount: null },
-        t,
-      ),
-    ).toBe('Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở pháp nhân khác trong nhóm');
   });
 });
 

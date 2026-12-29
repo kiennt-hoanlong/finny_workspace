@@ -12,6 +12,7 @@ import {
 } from './api';
 import { isPartnerRemoved } from './partner-error-text';
 import {
+  partnerBalanceListOptions,
   partnerCodeChangeKeys,
   partnerDetailOptions,
   partnerGroupKeys,
@@ -31,6 +32,9 @@ const CHANGED_CODES = [
 ] as const;
 
 export const usePartnerQuery = (id: string) => useQuery(partnerDetailOptions(id));
+
+/** What "Ngừng dùng" warns of (UC 4.8 1a). */
+export const usePartnerBalancesQuery = (id: string) => useQuery(partnerBalanceListOptions(id));
 
 /**
  * `onDone` runs once the partner is saved and what changed with it is read again. Like the `onDone`

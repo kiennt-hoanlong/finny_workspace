@@ -4,8 +4,6 @@ import {
   EAuditObjectType,
   EJournalEntryStatus,
   ON_BOOK_ENTRY_STATUSES,
-  PARTNER_DEFAULT_PAYABLE_ACCOUNT,
-  PARTNER_DEFAULT_RECEIVABLE_ACCOUNT,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -13,13 +11,17 @@ import { IAuditEntry } from '../audit-log/audit-log.service';
 
 type TTx = Prisma.TransactionClient;
 
-/** What a partner has open at one company. */
+/**
+ * What a partner has open at one company, in dong ("Số dư công nợ", FIN-03 mục 1). Every account
+ * kept by partner counts, on the side its balance is on: an advance of a customer, held by the
+ * credit side of 131, is payable. The two sides are never set off against each other.
+ */
 export interface IPartnerExposure {
   partnerId: string;
   companyId: string;
-  /** In dong: what 131 and the accounts under it hold on the debit side, less the credit side. */
+  /** The accounts where the partner stands on the debit side, together. */
   receivable: number;
-  /** In dong: what 331 and the accounts under it hold on the credit side, less the debit side. */
+  /** The accounts where the partner stands on the credit side, together. */
   payable: number;
   draftCount: number;
 }
@@ -85,22 +87,25 @@ export class PartnerEntriesService {
   }
 
   /**
-   * FIN-03 QT-11.1: every company where one of these partners still has a balance or a draft. What
-   * the partners merged into one of them left is its own (QT-13.4).
+   * FIN-03 QT-11.1: every company where one of these partners still has a balance or a draft, over
+   * the accounts with "Theo dõi đối tượng công nợ" on. What the partners merged into one of them
+   * left is its own (QT-13.4).
    */
   async findExposures(tx: TTx, partnerIds: readonly string[]): Promise<IPartnerExposure[]> {
     const balances = await tx.$queryRaw<
       Pick<IPartnerExposure, 'partnerId' | 'companyId' | 'receivable' | 'payable'>[]
     >`
-      SELECT o."partnerId", b."companyId",
-        SUM(CASE WHEN starts_with(a."code", ${PARTNER_DEFAULT_RECEIVABLE_ACCOUNT})
-          THEN b."debit" - b."credit" ELSE 0 END)::double precision AS "receivable",
-        SUM(CASE WHEN starts_with(a."code", ${PARTNER_DEFAULT_PAYABLE_ACCOUNT})
-          THEN b."credit" - b."debit" ELSE 0 END)::double precision AS "payable"
-      FROM (${this.ownersOf(partnerIds)}) o
-      JOIN "account_party_balances" b ON b."partnerId" = o."id"
-      JOIN "accounts" a ON a."id" = b."accountId"
-      GROUP BY o."partnerId", b."companyId"`;
+      SELECT "partnerId", "companyId",
+        SUM(GREATEST("net", 0))::double precision AS "receivable",
+        SUM(GREATEST(-"net", 0))::double precision AS "payable"
+      FROM (
+        SELECT o."partnerId", b."companyId", SUM(b."debit" - b."credit") AS "net"
+        FROM (${this.ownersOf(partnerIds)}) o
+        JOIN "account_party_balances" b ON b."partnerId" = o."id"
+        JOIN "accounts" a ON a."id" = b."accountId" AND a."tracksPartner"
+        GROUP BY o."partnerId", b."companyId", b."accountId"
+      ) AS "byAccount"
+      GROUP BY "partnerId", "companyId"`;
     const exposures = new Map<string, IPartnerExposure>();
     const exposureAt = (partnerId: string, companyId: string): IPartnerExposure => {
       const key = `${partnerId}:${companyId}`;

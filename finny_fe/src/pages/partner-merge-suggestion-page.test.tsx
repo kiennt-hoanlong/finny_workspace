@@ -631,11 +631,18 @@ describe('PartnerMergeSuggestionPage', () => {
         balances: [
           {
             company: { id: hoanLongFixture.id, code: hoanLongFixture.code, name: 'Hoàn Long' },
+            hasBalance: true,
             receivable: 15_000_000,
             payable: 0,
             unpostedVoucherCount: 2,
           },
-          { company: null, receivable: null, payable: null, unpostedVoucherCount: null },
+          {
+            company: null,
+            hasBalance: null,
+            receivable: null,
+            payable: null,
+            unpostedVoucherCount: null,
+          },
         ],
       },
       second: {

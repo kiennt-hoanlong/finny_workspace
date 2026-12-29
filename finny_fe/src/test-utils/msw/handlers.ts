@@ -277,6 +277,8 @@ export const handlers = [
   http.post('*/partners/:id/aliases/remove', () => HttpResponse.json(partnerFixture)),
   http.delete('*/partners/:id', () => new HttpResponse(null, { status: 204 })),
   http.post('*/partners/:id/reveal', () => HttpResponse.json(partnerRevealedNumbersFixture)),
+  // QT-11.1: nothing is open anywhere unless a test says so.
+  http.get('*/partners/:id/balances', () => HttpResponse.json([])),
   http.get('*/partners/:id/company-settings', () =>
     HttpResponse.json([partnerCompanySettingFixture]),
   ),
