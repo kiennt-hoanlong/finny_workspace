@@ -125,6 +125,8 @@ BA trả lời issue #129 ở finny-tai-lieu-ba (25/12/2026): cả năm màn L�
 
 Không migration. TEST đang có cả mã "HL" và "hl", nên so trùng mã pháp nhân kiểm trong giao dịch serializable, không thêm ràng buộc vào cơ sở dữ liệu. Route mới: `POST /departments/:id/deactivate/checks`. `POST /companies/:id/reactivate` chạy được khi pháp nhân đang làm việc ngừng hoạt động (QT-16.2 a, QT-32 b); mọi việc ghi khác vẫn bị chặn.
 
+Deploy: backend và frontend lên trong cùng một lượt. Giao diện mới gặp backend cũ thì bấm Ngừng dùng phòng ban báo lỗi chung và không đổi gì, cho tới khi backend mới chạy; các màn khác dùng được bình thường.
+
 ### Bảng ảnh hưởng
 
 | Phần bị chạm | Vì sao | Case hoặc bộ đã chạy lại |

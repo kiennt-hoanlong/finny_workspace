@@ -100,6 +100,7 @@
       "codeTaken": "Legal entity code {{name}} already exists. Enter another legal entity code",
       "codeInvalid": "A legal entity code takes only letters without accents, digits and - _ . Enter it again",
       "taxCodeInvalid": "The tax code is not in the right format. Enter 10 digits, or 13 digits such as 0123456789-001",
+      "addressTooLong": "The address takes at most 500 characters. Shorten it",
       "chiefAccountantRoleMissing": "{{name}} does not hold the Chief accountant role at this legal entity. Assign the role before choosing them",
       "taxCodeTaken": "This tax code is already declared for legal entity {{name}}. Check it again",
       "parentRequired": "No parent company is chosen. Choose an active legal entity",

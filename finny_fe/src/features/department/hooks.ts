@@ -51,7 +51,10 @@ export const useSelectedDepartment = (rows: readonly IDepartmentTreeRow[]) => {
   return { selected: rows.find(({ id }) => id === selectedId), select };
 };
 
-/** Every write changes the tree, and the lists a form chooses from. */
+/**
+ * Every write changes the tree, and the lists a form chooses from. A refusal may come from what
+ * someone else changed meanwhile: they are read again too, and the buttons follow.
+ */
 const useDepartmentWrite = <TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
 ) => {
@@ -59,6 +62,9 @@ const useDepartmentWrite = <TVariables, TResult>(
   return useMutation({
     mutationFn,
     onSuccess: async () => queryClient.invalidateQueries({ queryKey: departmentKeys.all }),
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: departmentKeys.all });
+    },
   });
 };
 
@@ -66,9 +72,16 @@ export const useCreateDepartmentMutation = () => useDepartmentWrite(createDepart
 
 export const useUpdateDepartmentMutation = () => useDepartmentWrite(updateDepartment);
 
-/** The check changes nothing: no list is read again. */
-export const useCheckDeactivationMutation = () =>
-  useMutation({ mutationFn: checkDepartmentDeactivation });
+/** The check changes nothing: the tree is read again only when it refuses. */
+export const useCheckDeactivationMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: checkDepartmentDeactivation,
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: departmentKeys.all });
+    },
+  });
+};
 
 export const useDeactivateDepartmentMutation = () => useDepartmentWrite(deactivateDepartment);
 

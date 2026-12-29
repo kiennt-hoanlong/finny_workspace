@@ -14,7 +14,7 @@ Coverage của phần rà soát 28/12/2026:
 | Rà soát 28/12/2026 | Ô lọc Đến ngày của lịch sử thay đổi gõ ngày không có thật; phần chung ở FIN-02 US-02 | 2/2 màn | E31 |
 | Đồng thời | Hai người cùng sửa một pháp nhân, một phòng ban | 2/2 biểu mẫu | E32, E33 |
 
-Coverage của 19 bug QC ngày 29/12/2026 (TASK-1436 đến TASK-1454: H40 đến H42, H60 đến H69, E40 đến E44, E60 đến E76, R50 đến R54, R60 đến R71). Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0, UC 4.6, UC 4.7, Bảng 3.8.
+Coverage của 19 bug QC ngày 29/12/2026 (TASK-1436 đến TASK-1454: H40 đến H42, H60 đến H69, E40 đến E46, E60 đến E80, R50 đến R54, R60 đến R71). Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0, UC 4.6, UC 4.7, Bảng 3.8.
 
 Đối chiếu từng câu, phần Pháp nhân (UC 4.6):
 
@@ -24,8 +24,8 @@ Coverage của 19 bug QC ngày 29/12/2026 (TASK-1436 đến TASK-1454: H40 đế
 | 4b | dán thì ô đánh dấu đỏ, "Mã pháp nhân chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại", không lưu | R51 |
 | QT-12 a | "So trùng không phân biệt chữ hoa, chữ thường: đã có HL thì không thêm được hl" | R52, E41, E42 |
 | 4b | "Mã pháp nhân MDR đã có. Hãy nhập mã pháp nhân khác" | R04, R52 |
-| 4c | Tỷ lệ sai, kể cả quá hai chữ số thập phân | R08 |
-| 4c | Tỷ lệ từ 50 trở xuống | R50, E40 |
+| 4c | "Tỷ lệ sai, kể cả nhập quá hai chữ số thập phân: hiện "Tỷ lệ sở hữu không hợp lệ. Hãy nhập số lớn hơn 50 và không quá 100, tối đa hai chữ số thập phân. Chỉ nhập khi đã chọn công ty mẹ"" | R08 |
+| 4c | "Tỷ lệ từ 50 trở xuống: hiện "Tỷ lệ sở hữu chưa đủ để là công ty mẹ. Hãy nhập trên 50"" | R50, E40 |
 | 4c | chỉ nhận chữ số và một dấu phẩy khi gõ; dán có dấu chấm hoặc chữ thì như tỷ lệ sai | R08 |
 | Mục 6 dòng 8 | chỉ ô vừa đổi giá trị được kiểm lại | E40, E43 |
 | S1d | chỉ liệt kê người đang hoạt động và đang giữ vai trò Kế toán trưởng tại pháp nhân này | H40 |
@@ -57,14 +57,14 @@ Coverage 30 nhóm, phần Pháp nhân:
 | 10. Nhánh của biểu đồ | Không thêm nhánh | — | — |
 | 11. Câu chữ | Bảng trên | đủ | — |
 | 12. Điều hướng | Không đổi | — | H04 (có sẵn) |
-| 13. Bàn phím và tiêu điểm | Không đổi thành phần hộp thoại; rời biểu mẫu thuộc nhánh fix/fin-01-giu-du-lieu-dang-nhap | — | — |
+| 13. Bàn phím và tiêu điểm | Hai hộp hỏi: Enter, Esc, tiêu điểm mở ở "Không". Rời biểu mẫu thuộc nhánh fix/fin-01-giu-du-lieu-dang-nhap | 6/6 | E46 |
 | 14. Đổi khi trang đang mở | Người giữ vai trò bị khóa giữa hai lần mở biểu mẫu; pháp nhân đang làm việc hoạt động lại thì phiên đọc lại | 2/2 | H40, H42 |
 | 15. Tương tác với phần khác | Bảng ảnh hưởng ở `plan.md` | — | — |
 | 16. Trạng thái của giao diện | Ô Kế toán trưởng khi không có ai | 1/1 | H40 |
 | 17. Dữ liệu đang nhập dở | Ngoài phạm vi: nhánh fix/fin-01-giu-du-lieu-dang-nhap | — | — |
 | 18. Hiển thị và định dạng | Câu dài dưới ô; nhiều kỳ; tên khi không có tên viết tắt | 3/3 | E44, H41, H40 |
 | 19. Nhật ký | Bị từ chối vì quyền: có dòng; các lần từ chối của biểu mẫu: không đổi | — | R54, R23 |
-| 20. Kích thước màn hình | 1440 (và 1050), 375 | 2/3 | Ứng dụng thật; 768 chưa xem |
+| 20. Kích thước màn hình | 1440, 768, 375 | 3/3 | Ứng dụng thật |
 | 21. Ngôn ngữ | Mọi câu mới có bản tiếng Anh | — | `i18n:check` |
 | 22. Thư và thông báo | Không đổi | — | H17 (có sẵn) |
 | 23. Việc chạy theo giờ | Không có | — | — |
@@ -125,14 +125,14 @@ Coverage 30 nhóm, phần Phòng ban:
 | 10. Nhánh của biểu đồ | Bước 5: 5a, 5c, đạt rồi đồng ý, đạt rồi không | 4/4 | R64, H61, H62 |
 | 11. Câu chữ | Bảng đối chiếu ở trên | đủ | |
 | 12. Điều hướng | Mở thẳng địa chỉ có tìm và lọc; tải lại; Back về trang đang lọc | 3/3 | E65; tải lại và Back xem trên ứng dụng thật |
-| 13. Bàn phím và tiêu điểm | Hộp hỏi Ngừng dùng: Esc, tiêu điểm vào hộp khi mở | 2/3 | E75; tiêu điểm xem trên ứng dụng thật. Đóng hộp thì tiêu điểm về đầu trang, không về nút Ngừng dùng: chưa sửa |
-| 14. Đổi khi trang đang mở | Thêm nhân viên, ngừng dùng bởi người khác trước khi xác nhận; đổi dòng chọn khi đang chờ | 3/3 | E63, R64, E64 |
+| 13. Bàn phím và tiêu điểm | Hộp hỏi Ngừng dùng: Esc, Enter, tiêu điểm mở ở "Không" và về lại nút Ngừng dùng khi đóng | 4/4 | E75, E77, E78 |
+| 14. Đổi khi trang đang mở | Thêm nhân viên, ngừng dùng bởi người khác trước khi xác nhận; đổi dòng chọn khi đang chờ; dòng rời bộ lọc khi biểu mẫu đang mở | 4/4 | E63, R64, E79, E64, E80 |
 | 15. Tương tác với phần khác | Bảng ảnh hưởng bên dưới | | R63, H64 |
 | 16. Trạng thái của giao diện | Trống, không khớp, đang gửi | 3/3 | H66, E66, E64. Lỗi tải cây: không đổi, có sẵn |
 | 17. Dữ liệu đang nhập dở | Ngoài phạm vi | | Nhánh fix/fin-01-giu-du-lieu-dang-nhap |
 | 18. Hiển thị và định dạng | Dòng mờ, nhãn trạng thái, ô chỉ xem | 3/3 | H69, H64 |
 | 19. Nhật ký | Kiểm tra trước, bị từ chối vì 5c: không có dòng; ngừng dùng: một dòng | 3/3 | H61, R60, H26 |
-| 20. Kích thước màn hình | 1440, 375 | 2/3 | Ứng dụng thật, `artifacts/H69-kich-thuoc-375.png`; 768 chưa xem |
+| 20. Kích thước màn hình | 1440, 768 (nút nằm trong menu "…"), 375 | 3/3 | Ứng dụng thật, `artifacts/H69-kich-thuoc-375.png`, `artifacts/H61-kich-thuoc-768.png` |
 | 21. Ngôn ngữ | Các câu mới ở tiếng Anh | hộp hỏi, 5c một người, cây trống, 3a, ký tự mã | H61, R60, H66, R68, R71 |
 | 22. Thư và thông báo | Không có thay đổi: ngừng dùng không gửi thư | | |
 | 23. Việc chạy theo giờ | Không sửa; việc 00:00 cho làm việc lại vào phòng ban Ngừng dùng | | xem "Điểm mở" |
@@ -270,6 +270,8 @@ Coverage 30 nhóm, phần Phòng ban:
 | E42 | TASK-1444, dữ liệu cũ | Đã có sẵn hai pháp nhân mã "TW" và "tw"; sửa từng pháp nhân; thêm pháp nhân mã "Tw". Kiểm: e2e | Hai lần sửa lưu được; lần thêm bị từ chối. Không có migration nên dữ liệu trùng không làm hỏng lần deploy | PASS |
 | E43 | TASK-1440. Bảng 4.6 dòng 5; mục 6 dòng 8 | Địa chỉ 500 ký tự; pháp nhân đã lưu địa chỉ 501 ký tự từ trước, đổi tên. Kiểm: e2e | Cả hai lưu được | PASS |
 | E44 | TASK-1440, TASK-1441. MSG-CHUNG-20 | Dán quá một ký tự vào Mã pháp nhân (20), Tên (255), Tên viết tắt (100), Địa chỉ (500), rồi gõ thêm. Kiểm: test frontend | Ô giữ đúng số ký tự tối đa; dưới ô có câu "<Tên ô> tối đa <N> ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại"; ký tự gõ thêm không vào | PASS |
+| E45 | Mục 6 dòng 8. TASK-1437, TASK-1442 | Thêm pháp nhân: dán mã "HL 01", bỏ trống Tên và Công ty mẹ, mã số thuế "123", tỷ lệ 50, Lưu. Sửa pháp nhân: xóa Tên, mã số thuế "123", tỷ lệ 49, Lưu. Sửa ô khác của pháp nhân có mã số thuế cũ sai dạng. Kiểm: test frontend | Mỗi ô sai một câu, hiện cùng một lần Lưu, không gửi; lần cuối lưu được | PASS |
+| E46 | TASK-1445 đến TASK-1447 | Mở hộp Ngừng hoạt động, hộp Hoạt động lại; bấm Enter; mở lại, bấm Esc. Kiểm: test frontend | Tiêu điểm mở ở "Không"; cả hai phím đều đóng hộp, không gửi lệnh | PASS |
 | R50 | TASK-1437, TASK-1438. 4c | Thêm pháp nhân với tỷ lệ 0; 0,01; 50; rồi 50,01. Kiểm: e2e, test frontend | Ba lần đầu: "Tỷ lệ sở hữu chưa đủ để là công ty mẹ. Hãy nhập trên 50", không lưu; 50,01 lưu được | PASS |
 | R51 | TASK-1442. 4b | Gõ "HL 0Đ1,-_." vào Mã pháp nhân; dán "HL 01", "HĐ01", "HL,01" rồi Lưu; gửi thẳng các mã đó và mã "H-L_0.1". Kiểm: e2e, test frontend | Gõ: ô chỉ nhận "HL01-_."; dán: ô đánh dấu đỏ, câu "Mã pháp nhân chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại", không lưu; máy chủ từ chối ba mã, nhận mã cuối | PASS |
 | R52 | TASK-1444. QT-12 a, 4b | Thêm pháp nhân mã "mdr", rồi mã "M_R". Kiểm: e2e | Lần đầu: "Mã pháp nhân MDR đã có. Hãy nhập mã pháp nhân khác", không lưu; lần sau lưu được | PASS |
@@ -302,6 +304,10 @@ Coverage 30 nhóm, phần Phòng ban:
 | E74 | Mã phòng ban, dữ liệu cũ | Phòng ban cũ mã "KẾ TOÁN"; sửa tên, Lưu. Kiểm: e2e (`departments.e2e-spec.ts`), test frontend (`departments-page.test.tsx`) | Lưu được, mã không đổi | PASS |
 | E75 | TASK-1450 | Mở hộp hỏi Ngừng dùng rồi bấm Esc. Kiểm: test frontend, ứng dụng thật | Hộp đóng, phòng ban không đổi | PASS |
 | E76 | TASK-1450 | Bấm Ngừng dùng lúc mất mạng. Kiểm: test frontend | Không hiện hộp hỏi; báo không kết nối được tới máy chủ | PASS |
+| E77 | TASK-1450 | Mở hộp hỏi Ngừng dùng rồi bấm Enter. Kiểm: test frontend | Tiêu điểm mở ở "Không" nên Enter chỉ đóng hộp; nút "Ngừng dùng" dùng màu chính, không đỏ | PASS |
+| E78 | TASK-1450 | Bấm Ngừng dùng, đóng hộp hỏi. Kiểm: test frontend, ứng dụng thật | Tiêu điểm về lại nút Ngừng dùng; bấm hai lần khi đang kiểm tra chỉ gửi một yêu cầu (E64) | PASS |
+| E79 | TASK-1450 | Người khác vừa ngừng dùng phòng ban; bấm Ngừng dùng, hoặc bấm xác nhận. Kiểm: test frontend | Báo dữ liệu đã đổi; cây đọc lại, nút thành Dùng lại | PASS |
+| E80 | TASK-1448 | Lọc Đang dùng, mở Sửa và gõ; phòng ban đó rời bộ lọc trong lúc ấy. Kiểm: test frontend | Biểu mẫu còn mở, chữ đang gõ còn nguyên | PASS |
 | R60 | 5c, QT-20 e | TASK-1451. Phòng ban còn 3 hồ sơ Đang làm việc, 1 hồ sơ Đã nghỉ việc; phòng khác có 1 nhân viên. Kiểm: e2e (`department-stop.e2e-spec.ts`), `staff-refusal.test.ts` | "Phòng ban Bộ phận QC còn 3 nhân viên đang làm việc. Hãy vào màn hình Nhân viên, chuyển họ sang phòng ban khác trước khi ngừng dùng"; không đổi, không có dòng nhật ký | PASS |
 | R61 | 5c, QT-20 e | TASK-1451. Phòng ban chỉ còn trưởng phòng. Kiểm: e2e (`department-stop.e2e-spec.ts`), `staff-refusal.test.ts` | "Phòng ban Bộ phận QC còn trưởng phòng. Hãy bỏ trưởng phòng trước khi ngừng dùng"; không đổi | PASS |
 | R62 | 5c | TASK-1451. Còn cả nhân viên và trưởng phòng. Kiểm: e2e, test frontend (`departments-page.test.tsx`) | Hai câu của R60 và R61, mỗi câu một dòng, câu nhân viên trước | PASS |
@@ -328,7 +334,7 @@ TASK-1358, chạy 2026-12-25:
 
 TASK-1436 đến TASK-1454, chạy 2026-12-29: mọi case mới PASS. Kiểm bằng unit test, e2e với cơ sở dữ liệu thật, test frontend; các màn chính đã xem trên ứng dụng thật. TASK-1436 và TASK-1443: ứng dụng đã đúng đặc tả, không sửa. TASK-1453 và TASK-1454: đã được PR #223 và #240 sửa, chỉ thêm test. Ảnh: `artifacts/H40-buoc-1-chua-ai-giu-vai-tro.png`, `artifacts/H41-buoc-1-con-ky-chua-khoa.png`, `artifacts/H42-buoc-1-chi-con-nut-hoat-dong-lai.png`, `artifacts/E44-buoc-1-dan-qua-dai.png`, `artifacts/H61-buoc-1-hop-hoi.png`, `artifacts/H64-buoc-1-phong-ngung-dung.png`, `artifacts/H69-buoc-1-loc-ngung-dung.png`, `artifacts/H69-kich-thuoc-375.png`, `artifacts/R62-buoc-1-con-nguoi-va-truong-phong.png`.
 
-Phần Phòng ban, TASK-1448 đến TASK-1454, chạy 2026-12-29: các case mã từ H60, E60, R60, đều PASS bằng e2e với cơ sở dữ liệu thật và test frontend; chưa chạy trên trình duyệt thật nên chưa có ảnh. R68 đến R70 (TASK-1453, TASK-1454) đã đúng từ trước khi sửa, chỉ thêm test.
+Phần Phòng ban, TASK-1448 đến TASK-1454, chạy 2026-12-29: các case mã từ H60, E60, R60, đều PASS bằng e2e với cơ sở dữ liệu thật và test frontend; các luồng chính đã xem trên ứng dụng thật. R68 đến R70 (TASK-1453, TASK-1454) đã đúng từ trước khi sửa, chỉ thêm test.
 
 TASK-1432, chạy 2026-12-29: H38, H39, R42, 3 PASS. Kiểm bằng e2e với cơ sở dữ liệu thật và test frontend; H38, H39 đã xem trên ứng dụng thật ở cửa sổ rộng 1280 và 390. Ảnh: `artifacts/H38-buoc-1-tim-theo-ten.png`, `artifacts/H39-buoc-1-khong-khop.png`, `artifacts/H39-kich-thuoc-dien-thoai.png`. Câu khi không khớp dùng câu chung hiện có; TASK-1361 sẽ đổi câu này ở mọi danh sách.
 

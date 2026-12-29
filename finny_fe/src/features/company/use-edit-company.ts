@@ -33,7 +33,7 @@ export const useEditCompany = (company: ICompanyDetail, onSaved: () => void) => 
   // company has been saved since.
   const [opened] = useState(company);
   const form = useForm<TEditCompanyFormValues, unknown, TEditCompanyFormInput>({
-    resolver: zodResolver(composeEditCompanyFormSchema(opened.ownershipRatio)),
+    resolver: zodResolver(composeEditCompanyFormSchema(opened)),
     defaultValues: toEditCompanyFormValues(opened),
   });
   const { mutate, isPending, error, variables } = useUpdateCompanyMutation();

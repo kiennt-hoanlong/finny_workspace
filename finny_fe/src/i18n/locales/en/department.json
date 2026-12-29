@@ -64,8 +64,7 @@
   },
   "deactivate": {
     "title": "Stop using department {{name}}?",
-    "description": "It will no longer be offered on new records and vouchers",
-    "cancel": "No"
+    "description": "It will no longer be offered on new records and vouchers"
   },
   "delete": {
     "title": "Delete department",

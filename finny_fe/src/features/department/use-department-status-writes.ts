@@ -22,20 +22,26 @@ export const useDepartmentStatusWrites = () => {
   const { showDone, showRefusal } = useDepartmentToast();
   const close = (): void => setAsked(null);
 
-  const stop = (department: IDepartment): void =>
-    deactivate.mutate(department.id, {
-      onSuccess: () => showDone('toast.deactivated', department),
+  const stop = (): void => {
+    if (!asked) return;
+    deactivate.mutate(asked.id, {
+      onSuccess: () => showDone('toast.deactivated', asked),
       onError: showRefusal,
       onSettled: close,
     });
+  };
 
   return {
-    isPending: check.isPending || deactivate.isPending || reactivate.isPending,
-    askDeactivate: (department: IDepartment): void =>
+    isPending: deactivate.isPending || reactivate.isPending,
+    // The button stays enabled while the check runs: a disabled one loses the focus the question
+    // gives back to it when it closes.
+    askDeactivate: (department: IDepartment): void => {
+      if (check.isPending) return;
       check.mutate(department.id, {
         onSuccess: () => setAsked(department),
         onError: showRefusal,
-      }),
+      });
+    },
     question: {
       department: asked,
       isPending: deactivate.isPending,

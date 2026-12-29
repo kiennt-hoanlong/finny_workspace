@@ -108,6 +108,7 @@ export const companyDeactivationPreviewSchema = z.object({
 const REQUIRED = 'form.error.required';
 const CODE_INVALID = 'form.error.codeInvalid';
 const TAX_CODE_INVALID = 'form.error.taxCodeInvalid';
+const PARENT_REQUIRED = 'form.error.parentRequired';
 const RATIO_INVALID = 'form.error.ratioInvalid';
 const RATIO_TOO_LOW = 'form.error.ratioTooLow';
 
@@ -122,6 +123,9 @@ const optionalId = z.string().transform((value) => value || null);
 
 /** The new evidence file: not required, a company without one shows "Thiếu tệp" (S1f). */
 const evidenceFile = z.instanceof(File).nullable();
+
+/** 4c: every company but the root has a parent. */
+const requiredParentId = optionalId.refine((value) => value !== null, { error: PARENT_REQUIRED });
 
 /** What is wrong with a ratio as typed (4c); `stored`, kept as it is, is not checked again. */
 const getRatioError = (typed: string, stored: string | null): string | undefined => {
@@ -160,26 +164,32 @@ export const createCompanyFormSchema = z.object({
     error: TAX_CODE_INVALID,
   }),
   address: optionalText,
-  parentId: optionalId,
+  parentId: requiredParentId,
   ownershipRatio: composeOwnershipRatio(null),
   legalRepresentativeId: optionalId,
   isDualRoleAllowed: z.boolean(),
   evidenceFile,
 }) satisfies z.ZodType<ICreateCompanyInput>;
 
+/** The fields of the company in the edit form whose value, kept as it is, is not checked again. */
+export type TStoredCompanyFields = Pick<ICompanyDetail, 'isRoot' | 'ownershipRatio' | 'taxCode'>;
+
 /**
- * "Sửa pháp nhân" (Figma 736:265657). The dialog draws no sentence for a box left empty or
- * written wrong, the ratio aside: the backend answers those, and the dialog stays as it is (plan
- * B1). `storedRatio`: the ratio the form was opened with, as the API writes it.
+ * "Sửa pháp nhân" (Figma 736:265657), over the company as it was `stored` when the form opened.
+ * One "Lưu" names every wrong box at once, so whatever needs no database is checked here (4a, 4c,
+ * 4d).
  */
-export const composeEditCompanyFormSchema = (storedRatio: string | null) =>
+export const composeEditCompanyFormSchema = (stored: TStoredCompanyFields) =>
   z.object({
-    name: z.string().trim(),
+    name: z.string().trim().min(1, { error: REQUIRED }),
     shortName: optionalText,
-    taxCode: optionalText,
+    taxCode: optionalText.refine(
+      (value) => value === null || value === stored.taxCode || COMPANY_TAX_CODE_PATTERN.test(value),
+      { error: TAX_CODE_INVALID },
+    ),
     address: optionalText,
-    parentId: optionalId,
-    ownershipRatio: composeOwnershipRatio(storedRatio),
+    parentId: stored.isRoot ? optionalId : requiredParentId,
+    ownershipRatio: composeOwnershipRatio(stored.ownershipRatio),
     chiefAccountantId: optionalId,
     legalRepresentativeId: optionalId,
     isDualRoleAllowed: z.boolean(),

@@ -63,12 +63,13 @@ export const EditCompanyFields = ({ company, options, edit }: IEditCompanyFields
         label={t('form.name')}
       />
       <CompanyTextField
-        error={errorText('taxCode')}
+        error={errorText('taxCode', t('form.taxCode'))}
         id="company-tax-code"
         inputProps={form.register('taxCode')}
         label={t('form.taxCode')}
       />
       <CompanyTextField
+        error={errorText('address')}
         id="company-address"
         inputProps={{ maxLength: COMPANY_ADDRESS_MAX_LENGTH, ...form.register('address') }}
         label={t('form.address')}

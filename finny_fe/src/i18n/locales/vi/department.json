@@ -64,8 +64,7 @@
   },
   "deactivate": {
     "title": "Ngừng dùng phòng ban {{name}}?",
-    "description": "Phòng ban này sẽ không chọn được trên hồ sơ, chứng từ mới",
-    "cancel": "Không"
+    "description": "Phòng ban này sẽ không chọn được trên hồ sơ, chứng từ mới"
   },
   "delete": {
     "title": "Xóa phòng ban",

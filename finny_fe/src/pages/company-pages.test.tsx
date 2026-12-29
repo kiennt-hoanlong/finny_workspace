@@ -21,6 +21,7 @@ import {
   composeHistoryEntry,
   composeHistoryPage,
   expectDayRefused,
+  focusAsOpened,
   hoanLongFixture,
   mindraFixture,
   retypeDay,
@@ -492,6 +493,7 @@ describe('company pages', () => {
         'Chưa nhập Mã pháp nhân. Hãy nhập Mã pháp nhân',
         'Chưa nhập Tên. Hãy nhập Tên',
         'Mã số thuế không đúng định dạng. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0123456789-001',
+        'Chưa chọn công ty mẹ. Hãy chọn một pháp nhân đang hoạt động',
       ]);
       expect(screen.getByLabelText('Tên')).toHaveAttribute('aria-invalid', 'true');
       expect(bodies).toEqual([]);
@@ -506,6 +508,7 @@ describe('company pages', () => {
       await openDialog();
       await userEvent.type(screen.getByLabelText('Mã pháp nhân'), 'MDR');
       await userEvent.type(screen.getByLabelText('Tên'), 'Công ty Mindra');
+      await choose('Công ty mẹ', 'HL · Hoàn Long');
       await press('Lưu');
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -526,6 +529,7 @@ describe('company pages', () => {
       await openDialog();
       await userEvent.type(screen.getByLabelText('Mã pháp nhân'), 'MDB');
       await userEvent.type(screen.getByLabelText('Tên'), 'Công ty Mindra Bắc');
+      await choose('Công ty mẹ', 'HL · Hoàn Long');
       await press('Lưu');
 
       const alerts = (await screen.findAllByRole('alert')).map((alert) => alert.textContent);
@@ -544,6 +548,7 @@ describe('company pages', () => {
       await openDialog();
       await userEvent.type(screen.getByLabelText('Mã pháp nhân'), 'MDB');
       await userEvent.type(screen.getByLabelText('Tên'), 'Công ty Mindra Bắc');
+      await choose('Công ty mẹ', 'HL · Hoàn Long');
       await press('Lưu');
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -828,6 +833,29 @@ describe('company pages', () => {
 
       await waitFor(() => expect(reads).toBe(1));
     });
+
+    it.each([
+      ['Hoạt động lại', '{Enter}', INACTIVE],
+      ['Hoạt động lại', '{Escape}', INACTIVE],
+      ['Ngừng hoạt động', '{Enter}', companyDetailFixture],
+      ['Ngừng hoạt động', '{Escape}', companyDetailFixture],
+    ])(
+      'opens the question of "%s" on "Không": %s changes nothing (E46)',
+      async (action, key, company) => {
+        answerDetail(company);
+        const reactivations = recordWrites('post', '*/api/backend/companies/:id/reactivate');
+        const deactivations = recordWrites('post', '*/api/backend/companies/:id/deactivate');
+        renderApp(MDR_PATH);
+        await press(action);
+        const dialog = screen.getByRole('dialog');
+        expect(focusAsOpened(dialog)).toBe(within(dialog).getByRole('button', { name: 'Không' }));
+
+        await userEvent.keyboard(key);
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect([...reactivations, ...deactivations]).toEqual([]);
+      },
+    );
 
     it('names the inactive parent that stops a reactivation (N3a)', async () => {
       answerDetail(INACTIVE);

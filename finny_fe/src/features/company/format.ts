@@ -76,6 +76,7 @@ const COMPANY_FIELD_ERRORS = {
     [EApiErrorCode.CompanyTaxCodeInvalid]: 'form.error.taxCodeInvalid',
     [EApiErrorCode.CompanyTaxCodeTaken]: 'form.error.taxCodeTaken',
   },
+  address: { [EApiErrorCode.CompanyAddressTooLong]: 'form.error.addressTooLong' },
   parentId: {
     [EApiErrorCode.CompanyParentRequired]: 'form.error.parentRequired',
     [EApiErrorCode.CompanyParentCycle]: 'form.error.parentCycle',

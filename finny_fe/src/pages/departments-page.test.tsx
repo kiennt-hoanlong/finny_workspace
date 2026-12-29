@@ -9,13 +9,14 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
 import { I18nProvider } from '@/i18n';
 import {
   departmentTreeFixture,
+  focusAsOpened,
   mindraFixture,
   server,
   sessionUserFixture,
@@ -193,8 +194,10 @@ describe('department page, UC 4.7 as specified', () => {
     it('US-07 E64 asks about the department pressed, whichever row is selected since', async () => {
       const calls = recordCalls();
       let letGo = (): void => undefined;
+      let checks = 0;
       server.use(
         http.post('*/api/backend/departments/:id/deactivate/checks', async () => {
+          checks += 1;
           await new Promise<void>((resolve) => {
             letGo = resolve;
           });
@@ -204,7 +207,9 @@ describe('department page, UC 4.7 as specified', () => {
       renderPage('?department=d-qc');
       await findRows();
       await press('Ngừng dùng');
-      expect(screen.getByRole('button', { name: 'Ngừng dùng' })).toBeDisabled();
+      // Pressed twice, it is checked once.
+      await press('Ngừng dùng');
+      expect(checks).toBe(1);
       await userEvent.click(screen.getByRole('row', { name: /^BGD / }));
       letGo();
 
@@ -224,6 +229,64 @@ describe('department page, UC 4.7 as specified', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(calls).toEqual(['d-qc/deactivate/checks']);
     });
+
+    it('US-07 E77 opens on "Không": Enter changes nothing, and the button is not a red one', async () => {
+      const calls = recordCalls();
+      renderPage('?department=d-qc');
+      await findRows();
+      await press('Ngừng dùng');
+      const dialog = await screen.findByRole('dialog');
+      const { className } = within(dialog).getByRole('button', { name: 'Ngừng dùng' });
+      expect(className).not.toMatch(/destructive/);
+      expect(focusAsOpened(dialog)).toBe(within(dialog).getByRole('button', { name: 'Không' }));
+
+      await userEvent.keyboard('{Enter}');
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(calls).toEqual(['d-qc/deactivate/checks']);
+    });
+
+    it('US-07 E78 keeps the focus on the button during the check, to get it back from the question', async () => {
+      server.use(
+        http.post('*/api/backend/departments/:id/deactivate/checks', async () => delay('infinite')),
+      );
+      renderPage('?department=d-qc');
+      await findRows();
+      await press('Ngừng dùng');
+
+      const button = screen.getByRole('button', { name: 'Ngừng dùng' });
+      expect(button).toBeEnabled();
+      expect(button).toHaveFocus();
+    });
+
+    it.each(['deactivate/checks', 'deactivate'])(
+      'US-07 E79 reads the tree again when %s is refused because someone else stopped it',
+      async (path) => {
+        recordCalls();
+        renderPage('?department=d-qc');
+        await findRows();
+        const stopped = departmentTreeFixture.rows.map((row) =>
+          row.id === 'd-qc'
+            ? {
+                ...row,
+                status: EDepartmentStatus.Inactive,
+                actions: { ...row.actions, canDeactivate: false, canReactivate: true },
+              }
+            : row,
+        );
+        refuse(path, { code: EApiErrorCode.DepartmentChanged });
+        server.use(
+          http.get('*/api/backend/departments', () =>
+            HttpResponse.json({ canCreate: true, rows: stopped }),
+          ),
+        );
+        await press('Ngừng dùng');
+        if (path === 'deactivate') await answer('Ngừng dùng');
+
+        expect(await screen.findByRole('button', { name: 'Dùng lại' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Ngừng dùng' })).not.toBeInTheDocument();
+      },
+    );
 
     it('US-07 E76 asks nothing when the check loses the connection, and says so', async () => {
       server.use(
@@ -493,6 +556,32 @@ describe('department page, UC 4.7 as specified', () => {
       expect(await screen.findByText('Đã ngừng dùng phòng ban QC')).toBeInTheDocument();
       await waitFor(async () => expect(await findRows()).not.toContain(QC));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('US-07 E80 keeps the open form when its row leaves the filter meanwhile', async () => {
+      renderPage('?department=d-qc&status=ACTIVE');
+      await findRows();
+      await press('Sửa');
+      const name = await screen.findByLabelText('Tên phòng ban');
+      await userEvent.type(name, ' mới');
+      server.use(
+        http.get('*/api/backend/departments', () =>
+          HttpResponse.json({
+            canCreate: true,
+            rows: departmentTreeFixture.rows.filter(({ id }) => id !== 'd-qc'),
+          }),
+        ),
+        http.patch('*/api/backend/departments/:id', () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.DepartmentChanged, message: 'changed', mentions: [] },
+            { status: 409 },
+          ),
+        ),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+      await waitFor(async () => expect(await findRows()).not.toContain(QC));
+      expect(screen.getByLabelText('Tên phòng ban')).toHaveValue('Bộ phận QC mới');
     });
 
     it('US-07 E70 still tells of a save whose row leaves the search', async () => {

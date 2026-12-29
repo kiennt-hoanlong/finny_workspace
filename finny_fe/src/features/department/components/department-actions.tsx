@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
+import { ConfirmQuestionDialog } from '@/features/approval';
 import {
   BREAKPOINT_QUERIES,
   Button,
@@ -13,7 +14,6 @@ import {
 } from '@mindra-ui';
 
 import { useDepartmentStatusWrites } from '../use-department-status-writes';
-import { DeactivateDepartmentDialog } from './deactivate-department-dialog';
 import { DeleteDepartmentDialog } from './delete-department-dialog';
 import { DepartmentHistoryDialog } from './department-history-dialog';
 import styles from './department.module.css';
@@ -45,7 +45,12 @@ interface IDepartmentAction {
   run: () => void;
 }
 
-type TOpenDialog = 'history' | 'edit' | 'delete' | null;
+type TDialog = 'history' | 'edit' | 'delete';
+
+interface IOpenedDialog {
+  dialog: TDialog;
+  department: IDepartmentTreeRow;
+}
 
 /**
  * The buttons over the tree (FIN-01 UC 4.7; Figma 736:295173, 824:13910). A button shows exactly
@@ -62,11 +67,14 @@ export const DepartmentActions = ({
 }: IDepartmentActionsProps) => {
   const { t } = useTranslation('department');
   const isDesktop = useMediaQuery(BREAKPOINT_QUERIES.desktop);
-  const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
+  // With the row it was opened on: a dialog outlives its row leaving the search or the filter.
+  const [opened, setOpened] = useState<IOpenedDialog | null>(null);
   const status = useDepartmentStatusWrites();
   const can = selected?.actions;
-  const close = (): void => setOpenDialog(null);
-  const open = (dialog: TOpenDialog) => () => setOpenDialog(dialog);
+  const close = (): void => setOpened(null);
+  const open = (dialog: TDialog) => () => {
+    if (selected) setOpened({ dialog, department: selected });
+  };
 
   const offered: (IDepartmentAction | false | undefined)[] = [
     selected && {
@@ -148,22 +156,22 @@ export const DepartmentActions = ({
           {action.label}
         </Button>
       ))}
-      {selected ? (
+      {opened ? (
         <>
           <DepartmentHistoryDialog
-            department={selected}
-            isOpen={openDialog === 'history'}
+            department={opened.department}
+            isOpen={opened.dialog === 'history'}
             onClose={close}
           />
           <EditDepartmentDialog
-            department={selected}
-            isOpen={openDialog === 'edit'}
+            department={opened.department}
+            isOpen={opened.dialog === 'edit'}
             onClose={close}
             onSaved={onEdited}
           />
           <DeleteDepartmentDialog
-            department={selected}
-            isOpen={openDialog === 'delete'}
+            department={opened.department}
+            isOpen={opened.dialog === 'delete'}
             onClose={close}
             onDeleted={() => {
               close();
@@ -172,7 +180,15 @@ export const DepartmentActions = ({
           />
         </>
       ) : null}
-      <DeactivateDepartmentDialog {...status.question} />
+      <ConfirmQuestionDialog
+        confirmLabel={t('action.deactivate')}
+        consequence={t('deactivate.description')}
+        isOpen={status.question.department !== null}
+        isPending={status.question.isPending}
+        onCancel={status.question.onClose}
+        onConfirm={status.question.onConfirm}
+        question={t('deactivate.title', { name: status.question.department?.name })}
+      />
     </div>
   );
 };

@@ -277,6 +277,13 @@ describe('company rules', () => {
       expect(computeCompanyActions({ ...input, isWorkingCompanyActive: false })).toEqual(none);
     });
 
+    it('leaves only the reactivation from an inactive working company (QT-16.2 a, QT-32 b)', () => {
+      const inside = { ...input, isWorkingCompanyActive: false, status: ECompanyStatus.Inactive };
+
+      expect(computeCompanyActions(inside)).toEqual({ ...none, canReactivate: true });
+      expect(computeCompanyActions({ ...inside, groupCells: [] })).toEqual(none);
+    });
+
     it('follows the Update and Delete cells of FIN-01 (UC 4.6 actors, QT-40 b)', () => {
       const withoutDelete = ['FIN-01.view', 'FIN-01.create', 'FIN-01.update'];
       const withoutUpdate = ['FIN-01.view', 'FIN-01.create', 'FIN-01.delete'];

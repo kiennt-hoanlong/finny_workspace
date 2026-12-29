@@ -19,6 +19,9 @@ const RATIO = 'Tỷ lệ sở hữu của công ty mẹ (%)';
 const RATIO_INVALID =
   'Tỷ lệ sở hữu không hợp lệ. Hãy nhập số lớn hơn 50 và không quá 100, tối đa hai chữ số thập phân. Chỉ nhập khi đã chọn công ty mẹ';
 const RATIO_TOO_LOW = 'Tỷ lệ sở hữu chưa đủ để là công ty mẹ. Hãy nhập trên 50';
+const TAX_CODE_INVALID =
+  'Mã số thuế không đúng định dạng. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0123456789-001';
+const PARENT_REQUIRED = 'Chưa chọn công ty mẹ. Hãy chọn một pháp nhân đang hoạt động';
 const CODE_INVALID = 'Mã pháp nhân chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại';
 
 const recordSaves = (method: 'post' | 'patch', path: string): unknown[] => {
@@ -52,6 +55,8 @@ describe('the form of a company', () => {
     const fill = async (): Promise<void> => {
       await userEvent.type(screen.getByLabelText('Mã pháp nhân'), 'MDB');
       await userEvent.type(screen.getByLabelText('Tên'), 'Công ty Mindra Bắc');
+      await userEvent.click(screen.getByRole('combobox', { name: 'Công ty mẹ' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'HL · Hoàn Long' }));
     };
 
     it('takes only the characters of a code as they are typed (R51)', async () => {
@@ -93,6 +98,24 @@ describe('the form of a company', () => {
       await save();
 
       expect(await screen.findByRole('alert')).toHaveTextContent(sentence);
+      expect(bodies).toEqual([]);
+    });
+
+    it('names every wrong box in one save (E45)', async () => {
+      const bodies = open();
+      await paste('Mã pháp nhân', 'HL 01');
+      await userEvent.type(screen.getByLabelText('Mã số thuế'), '123');
+      await paste(RATIO, '50');
+      await save();
+
+      await screen.findAllByRole('alert');
+      expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+        CODE_INVALID,
+        'Chưa nhập Tên. Hãy nhập Tên',
+        TAX_CODE_INVALID,
+        PARENT_REQUIRED,
+        RATIO_TOO_LOW,
+      ]);
       expect(bodies).toEqual([]);
     });
 
@@ -148,6 +171,30 @@ describe('the form of a company', () => {
       );
       return bodies;
     };
+
+    it('names every wrong box in one save (E45)', async () => {
+      const bodies = open();
+      await userEvent.clear(await screen.findByLabelText('Tên'));
+      await paste('Mã số thuế', '123');
+      await paste(RATIO, '49');
+      await save();
+
+      await screen.findAllByRole('alert');
+      expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+        'Chưa nhập Tên. Hãy nhập Tên',
+        TAX_CODE_INVALID,
+        RATIO_TOO_LOW,
+      ]);
+      expect(bodies).toEqual([]);
+    });
+
+    it('saves another field of a company stored with a wrong tax code (E45)', async () => {
+      const bodies = open({ taxCode: 'MST cũ' });
+      await userEvent.type(await screen.findByLabelText('Địa chỉ'), ' tầng 2');
+      await save();
+
+      await waitFor(() => expect(bodies).toHaveLength(1));
+    });
 
     it('saves another field of a company stored with a ratio of 50, and refuses a new one (E40)', async () => {
       const bodies = open({ ownershipRatio: '50.00' });
