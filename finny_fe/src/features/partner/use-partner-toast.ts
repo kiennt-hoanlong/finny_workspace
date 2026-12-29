@@ -64,13 +64,20 @@ export const usePartnerToast = () => {
     /** UC 4.9 3a: the pair is remembered. */
     showMergeRejected: (first: TPartnerCode, second: TPartnerCode): void =>
       showDone('mergeRejected', { first: first.code, second: second.code }),
-    /** UC 4.10 steps 4 and 5: who decides next, or the code now in force. */
+    /**
+     * UC 4.10 steps 4 and 5: who decides next, or the code now in force. Told from the steps, not
+     * from what the request waits for: the same press again says the same, whatever was decided
+     * since.
+     */
     showCodeChangeApproved: (
       { steps, newCode }: IPartnerCodeChange,
       role: TPartnerCodeChangeStepRole,
     ): void => {
       const step = t(`toast.codeChange.step.${role}`);
-      const next = steps.find(({ status }) => status === EPartnerCodeChangeStepStatus.Waiting);
+      const own = steps.findIndex((each) => each.role === role);
+      const next = steps
+        .slice(own + 1)
+        .find(({ status }) => status !== EPartnerCodeChangeStepStatus.Skipped);
       if (next) showDone('codeChange.passedOn', { step, next: formatCodeChangeStepActor(next, t) });
       else showDone('codeChange.approved', { step, newCode });
     },

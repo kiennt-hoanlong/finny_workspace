@@ -44,15 +44,18 @@ const usedPartner = (savedAlias: string | null): IPartnerWithSavedAlias => ({
 const DT00125 = { code: 'DT00125' };
 const DT00131 = { code: 'DT00131' };
 
-/** The request once Tổng giám đốc approved it: nobody is waited for. */
-const approvedCodeChange: IPartnerCodeChange = {
+/** The request with the step of the chief accountant, then the one of Tổng giám đốc, as given. */
+const codeChangeWith = (
+  chiefAccountant: EPartnerCodeChangeStepStatus,
+  ceo: EPartnerCodeChangeStepStatus,
+): IPartnerCodeChange => ({
   ...partnerCodeChangeFixture,
-  steps: partnerCodeChangeFixture.steps.map((step) =>
-    step.role === ECompanyRole.Ceo
-      ? { ...step, status: EPartnerCodeChangeStepStatus.Approved }
-      : step,
-  ),
-};
+  steps: partnerCodeChangeFixture.steps.map((step) => ({
+    ...step,
+    status: step.role === ECompanyRole.Ceo ? ceo : chiefAccountant,
+  })),
+});
+const { Approved, Rejected, Skipped, Undecided, Waiting } = EPartnerCodeChangeStepStatus;
 
 describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
   it.each<[string, TSay]>([
@@ -117,13 +120,16 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
       (toast) => toast.showMergeRejected(DT00131, DT00125),
     ],
     [
-      'Đã duyệt bước kế toán trưởng. Yêu cầu chuyển sang Tổng giám đốc Hoàn Long',
-      (toast) =>
-        toast.showCodeChangeApproved(partnerCodeChangeFixture, ECompanyRole.ChiefAccountant),
+      'Đã duyệt bước Tổng giám đốc. Mã đổi thành DT00200',
+      (toast) => toast.showCodeChangeApproved(codeChangeWith(Approved, Approved), ECompanyRole.Ceo),
     ],
     [
-      'Đã duyệt bước Tổng giám đốc. Mã đổi thành DT00200',
-      (toast) => toast.showCodeChangeApproved(approvedCodeChange, ECompanyRole.Ceo),
+      'Đã duyệt bước kế toán trưởng. Mã đổi thành DT00200',
+      (toast) =>
+        toast.showCodeChangeApproved(
+          codeChangeWith(Approved, Skipped),
+          ECompanyRole.ChiefAccountant,
+        ),
     ],
     [
       'Đã từ chối yêu cầu đổi mã DT00126 thành DT00200. Người gửi đã được báo',
@@ -135,5 +141,25 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
     await userEvent.click(screen.getByRole('button', { name: 'say' }));
 
     expect(screen.getByText(sentence)).toBeVisible();
+  });
+
+  // The same press again is answered with the request as it is now (FIN-01 mục 6 dòng 12).
+  it.each([
+    ['waits for the next step', Waiting],
+    ['was approved at the next step', Approved],
+    ['was rejected at the next step', Rejected],
+    ['was withdrawn', Undecided],
+  ])('says where an approval sent a request that %s since', async (_case, ceo) => {
+    const change = codeChangeWith(Approved, ceo);
+    renderWithProviders(
+      <Say say={(toast) => toast.showCodeChangeApproved(change, ECompanyRole.ChiefAccountant)} />,
+      { locale: 'vi' },
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'say' }));
+
+    expect(
+      screen.getByText('Đã duyệt bước kế toán trưởng. Yêu cầu chuyển sang Tổng giám đốc Hoàn Long'),
+    ).toBeVisible();
   });
 });
