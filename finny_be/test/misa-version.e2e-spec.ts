@@ -580,6 +580,48 @@ describe('MISA version of the entries (e2e)', () => {
       expect((await read(entry.id)).entry.description).toBe('Người thứ nhất');
     });
 
+    it('is saved once when whoever saved it sends it again, as when its answer was lost', async () => {
+      const contract = await storeEvidence(app, books.company.id, chief.userId);
+      const sample = await app.prisma.sampleEntry.create({
+        data: { code: 'NV060', name: 'Tư vấn pháp lý' },
+      });
+      const fromSample = await post(consultingLines(books), { templateId: sample.id });
+      const reversal = await reverse((await post(paymentLines(books))).id);
+      const inDollars = asTheFormSends(await read(fromSample.id), {
+        currencyCode: 'USD',
+        lines: await linesInDollars(),
+        attachments: [
+          {
+            storedFileId: contract.id,
+            purpose: EJournalAttachmentPurpose.Evidence,
+            fileCategory: null,
+            note: null,
+          },
+        ],
+      });
+      const sent: [string, IEditMisaEntryInput][] = [
+        [fromSample.id, inDollars],
+        // Its file is the basis of the reversal, and stays so.
+        [reversal.entry.id, asTheFormSends(reversal, { description: 'Đảo theo biên bản số 12' })],
+      ];
+      for (const [id, input] of sent) {
+        const first = await misa().edit(id, input);
+        expect(first.status).toBe(200);
+        const lines = await app.prisma.auditLog.count();
+
+        const again = await misa().edit(id, input);
+
+        expect([again.status, again.data]).toEqual([200, first.data]);
+        expect(await app.prisma.auditLog.count()).toBe(lines);
+      }
+
+      // The same content is another save once it comes from someone else, or after someone else's.
+      const other = await misa(deputy).edit(fromSample.id, inDollars);
+      expect([other.status, other.code]).toEqual([409, EApiErrorCode.MisaEntryChanged]);
+      await edit(await read(fromSample.id), { description: 'Theo hóa đơn' }, deputy);
+      expectChangedByDeputy(await misa().edit(fromSample.id, inDollars), fromSample);
+    });
+
     it('waits for an account or a fund source someone is changing, then checks what is left', async () => {
       const entry = await post(consultingLines(books));
       const detail = await read(entry.id);

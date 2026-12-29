@@ -200,6 +200,16 @@ describe('EditMisaEntryForm (UC 4.18 bước 3)', () => {
     ]);
   });
 
+  it('is saved by Enter in a box too (FIN-01 mục 6 dòng 19 f)', async () => {
+    const sent = answerSave(editedMisaEntryDetailFixture);
+    await renderForm();
+
+    await userEvent.type(box('Diễn giải'), ' quý 1{Enter}');
+
+    await findToast('Đã sửa bút toán BT-2027-00001 ở version MISA');
+    expect(sent).toHaveLength(1);
+  });
+
   it('leads back to the entry, and to the list it was opened from', async () => {
     const { router } = await renderForm();
 
@@ -311,6 +321,32 @@ describe('"Lưu" refused in the MISA version (UC 4.18, 4a to 5a)', () => {
     expect(screen.queryByText('Chưa lưu được bút toán')).not.toBeInTheDocument();
     expect(box('Diễn giải')).toHaveValue('Thuê văn phòng quý 1');
     expect(router.state.location.pathname).toBe(misaEntryEditPath('je-1'));
+  });
+
+  it('sends the same again after an answer that never came, and is told of the first save', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.put(MISA_URL, async ({ request }) => {
+        sent.push(await request.json());
+        return sent.length === 1
+          ? HttpResponse.error()
+          : HttpResponse.json(editedMisaEntryDetailFixture);
+      }),
+    );
+    const { router } = await renderForm(misaEntryDetailFixture, editedMisaEntryDetailFixture);
+    await typeOver('Diễn giải', 'Thuê văn phòng quý 1');
+
+    await save();
+    await screen.findByText(
+      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'read again' }));
+    await save();
+
+    await findToast('Đã sửa bút toán BT-2027-00001 ở version MISA');
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+    await waitFor(() => expect(router.state.location.pathname).toBe(misaEntryPath('je-1')));
   });
 
   it('saves over what it was filled from, not what was read again since (4d)', async () => {

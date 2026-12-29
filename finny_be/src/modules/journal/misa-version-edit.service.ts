@@ -6,6 +6,7 @@ import { EmployeePostingNameService } from './employee-posting-name.service';
 import { JournalDraftWriterService, toLineColumns } from './journal-draft-writer.service';
 import { IPreparedEntry, JournalEntryCheckService } from './journal-entry-check.service';
 import { planLineChanges } from './journal-entry-draft.rules';
+import { isSameDraft } from './journal-entry-repeat.rules';
 import { toEntryInput, toSavedBookRates, toSavedReferences } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { LedgerCatalogService } from './ledger-catalog.service';
@@ -15,6 +16,14 @@ import { originalChangesOf } from './misa-version.rules';
 import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
+
+/** What an entry of the MISA version is beside what its form sends: its number is typed there. */
+const OF_THE_FORM = {
+  documentNumberSource: EDocumentNumberSource.Manual,
+  expectedDocumentNumber: null,
+  templateId: null,
+  cashFlowOverrides: [],
+};
 
 /** What "Sửa" puts in place of the content an entry has in the MISA version (UC 4.18). */
 @Injectable()
@@ -33,6 +42,19 @@ export class MisaVersionEditService {
     const prepared = await this.prepare(tx, before, entry);
     await this.writeContent(tx, target, before, prepared);
     await this.writeFiles(tx, target, before, entry.attachments);
+  }
+
+  /**
+   * Whether the entry says already what is sent, as when the answer of the first time was lost
+   * (FIN-01 mục 6 dòng 7). The lines sent have the ids they had before it: those are not compared.
+   */
+  async isSaved(tx: TTx, { row }: IMisaTarget, entry: TMisaEntryInput): Promise<boolean> {
+    const saved = toMisaSavedEntry(row);
+    const { header, lines } = await this.compose(tx, saved, entry);
+    return isSameDraft(
+      { ...toEntryInput(saved), ...OF_THE_FORM, attachments: saved.attachments },
+      { ...header, lines, attachments: toAttachedFiles(saved, entry.attachments) },
+    );
   }
 
   /**
@@ -58,22 +80,16 @@ export class MisaVersionEditService {
     );
   }
 
-  /** Everything wrong at once. */
-  private async prepare(
+  /** The entry in the form it would be saved in, whatever is wrong with it. */
+  private compose(
     tx: TTx,
     before: TMisaSavedEntry,
     entry: TMisaEntryInput,
   ): Promise<IPreparedEntry> {
-    const prepared = await this.check.prepare(
+    return this.check.prepare(
       tx,
       before.companyId,
-      {
-        ...entry,
-        documentNumberSource: EDocumentNumberSource.Manual,
-        expectedDocumentNumber: null,
-        templateId: null,
-        cashFlowOverrides: [],
-      },
+      { ...entry, ...OF_THE_FORM },
       {
         entryId: before.id,
         origin: before.origin,
@@ -83,6 +99,15 @@ export class MisaVersionEditService {
         attachedFileCount: entry.attachments.length,
       },
     );
+  }
+
+  /** Everything wrong at once. */
+  private async prepare(
+    tx: TTx,
+    before: TMisaSavedEntry,
+    entry: TMisaEntryInput,
+  ): Promise<IPreparedEntry> {
+    const prepared = await this.compose(tx, before, entry);
     const { unknownIds } = planLineChanges(
       before.lines.map(({ id }) => id),
       prepared.lines,
@@ -176,10 +201,7 @@ export class MisaVersionEditService {
     });
   }
 
-  /**
-   * The files sent. One the entry already has stays as it was attached: the form sends them all as
-   * evidence, the basis of a reversal too. A new one is a file of the caller.
-   */
+  /** The files sent. A new one is a file of the caller. */
   private async writeFiles(
     tx: TTx,
     { row: { id, companyId }, actor }: IMisaTarget,
@@ -198,9 +220,8 @@ export class MisaVersionEditService {
     );
     await tx.misaVersionAttachment.deleteMany({ where: { journalEntryId: id } });
     await tx.misaVersionAttachment.createMany({
-      data: inputs.map((input) => {
-        const kept = old.get(input.storedFileId);
-        const { storedFileId, purpose, fileCategory, note } = kept ?? input;
+      data: toAttachedFiles(before, inputs).map(({ storedFileId, purpose, fileCategory, note }) => {
+        const kept = old.get(storedFileId);
         return {
           journalEntryId: id,
           storedFileId,
@@ -214,3 +235,15 @@ export class MisaVersionEditService {
     });
   }
 }
+
+/**
+ * The files sent, each the entry already has as it was attached: the form sends them all as
+ * evidence, the basis of a reversal too.
+ */
+const toAttachedFiles = (
+  { attachments }: Pick<TMisaSavedEntry, 'attachments'>,
+  inputs: readonly IJournalAttachmentInput[],
+): (IJournalAttachmentInput | TMisaSavedEntry['attachments'][number])[] => {
+  const attached = new Map(attachments.map((file) => [file.storedFileId, file]));
+  return inputs.map((input) => attached.get(input.storedFileId) ?? input);
+};

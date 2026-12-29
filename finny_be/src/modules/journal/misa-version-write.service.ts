@@ -32,6 +32,17 @@ import { originalChangesOf } from './misa-version.rules';
 
 type TTx = Prisma.TransactionClient;
 
+/** One write to one entry. */
+interface IMisaWrite {
+  action: EMisaEntryAction;
+  /** The entry as the page it comes from read it. */
+  read: IMisaEntryRead;
+  /** What is done to the entry, once it is held and is as read. */
+  change: (tx: TTx, target: IMisaTarget) => Promise<void>;
+  /** `IMisaAsk.isDone`. A choice of UC 4.20 is no more than itself: made last, it is done. */
+  isDone?: (tx: TTx, target: IMisaTarget) => Promise<boolean>;
+}
+
 /** An entry that follows its original has no content of its own (CHECK of the table). */
 const NO_CONTENT = {
   isEdited: false,
@@ -70,9 +81,12 @@ export class MisaVersionWriteService {
     audit: IAuditContext,
   ): Promise<IMisaEntryDetail> {
     await this.reads.assertSeesEveryLine(user, id);
-    await this.write(user, id, EMisaEntryAction.Edit, input, audit, (tx, target) =>
-      this.edits.replaceContent(tx, target, input.entry),
-    );
+    await this.write(user, id, audit, {
+      action: EMisaEntryAction.Edit,
+      read: input,
+      change: (tx, target) => this.edits.replaceContent(tx, target, input.entry),
+      isDone: (tx, target) => this.edits.isSaved(tx, target, input.entry),
+    });
     return this.reads.readDetail(user, id);
   }
 
@@ -83,15 +97,19 @@ export class MisaVersionWriteService {
     read: IMisaEntryRead,
     audit: IAuditContext,
   ): Promise<IMisaEntryDetail> {
-    await this.write(user, id, EMisaEntryAction.Keep, read, audit, async (tx, { row }) => {
-      await tx.misaVersionEntry.update({
-        where: { journalEntryId: id },
-        data: {
-          ...REOPENED,
-          originalChanges: originalChangesOf(row),
-          version: { increment: 1 },
-        },
-      });
+    await this.write(user, id, audit, {
+      action: EMisaEntryAction.Keep,
+      read,
+      change: async (tx, { row }) => {
+        await tx.misaVersionEntry.update({
+          where: { journalEntryId: id },
+          data: {
+            ...REOPENED,
+            originalChanges: originalChangesOf(row),
+            version: { increment: 1 },
+          },
+        });
+      },
     });
     return this.reads.readDetail(user, id);
   }
@@ -103,31 +121,33 @@ export class MisaVersionWriteService {
     read: IMisaEntryRead,
     audit: IAuditContext,
   ): Promise<IMisaEntryTaken> {
-    await this.write(user, id, EMisaEntryAction.TakeOriginal, read, audit, async (tx, { row }) => {
-      await tx.misaVersionLine.deleteMany({ where: { journalEntryId: id } });
-      await tx.misaVersionAttachment.deleteMany({ where: { journalEntryId: id } });
-      await tx.misaVersionEntry.update({
-        where: { journalEntryId: id },
-        data: {
-          ...REOPENED,
-          ...NO_CONTENT,
-          originalChanges: originalChangesOf(row),
-          version: { increment: 1 },
-        },
-      });
+    await this.write(user, id, audit, {
+      action: EMisaEntryAction.TakeOriginal,
+      read,
+      change: async (tx, { row }) => {
+        await tx.misaVersionLine.deleteMany({ where: { journalEntryId: id } });
+        await tx.misaVersionAttachment.deleteMany({ where: { journalEntryId: id } });
+        await tx.misaVersionEntry.update({
+          where: { journalEntryId: id },
+          data: {
+            ...REOPENED,
+            ...NO_CONTENT,
+            originalChanges: originalChangesOf(row),
+            version: { increment: 1 },
+          },
+        });
+      },
     });
     const { detail } = await this.reads.findDetail(user, id);
     return { detail };
   }
 
-  /** One write to one entry: held, checked against the page it comes from, then logged. */
+  /** The entry is held, checked against the page the write comes from, then written and logged. */
   private async write(
     user: IAuthUser,
     id: string,
-    action: EMisaEntryAction,
-    { version, originalChanges }: IMisaEntryRead,
     audit: IAuditContext,
-    change: (tx: TTx, target: IMisaTarget) => Promise<void>,
+    { action, read: { version, originalChanges }, change, isDone }: IMisaWrite,
   ): Promise<void> {
     const companyId = workingCompanyOf(user);
     // Not the books: no amount of theirs moves, and no number is given.
@@ -137,16 +157,17 @@ export class MisaVersionWriteService {
       if (row === null || row.entryNumber === null) {
         throw journalEntryErrors.notFound();
       }
-      const actor = { companyId, actorId: user.id, at: new Date() };
+      const target = { row, actor: { companyId, actorId: user.id, at: new Date() } };
       const isRepeated = await this.changes.assertCurrent(tx, row, row.entryNumber, {
         action,
         read: { version, originalChanges },
-        actorId: actor.actorId,
+        actorId: user.id,
+        isDone: async () => isDone === undefined || isDone(tx, target),
       });
       if (isRepeated) {
         return { result: null, auditEntries: [] };
       }
-      await change(tx, { row, actor });
+      await change(tx, target);
       return { result: null, auditEntries: [await this.finish(tx, action, row)] };
     });
   }

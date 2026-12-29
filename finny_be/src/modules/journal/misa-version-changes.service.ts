@@ -27,6 +27,8 @@ export interface IMisaAsk {
   action: EMisaEntryAction;
   read: IMisaEntryRead;
   actorId: string;
+  /** Whether the entry is what is asked for, once the caller made the last change of that kind. */
+  isDone: () => Promise<boolean>;
 }
 
 /** Of an entry the page did not show. */
@@ -42,8 +44,8 @@ export class MisaVersionChangesService {
 
   /**
    * The entry is as the page read it, and what is asked for is on that page: else a refusal. `true`
-   * for a choice of UC 4.20 sent again by whoever made it, as when its answer was lost: it is done,
-   * and nothing is written twice (FIN-01 mục 6 dòng 7).
+   * for what is sent again by whoever did it last, as when its answer was lost: it is done, and
+   * nothing is written twice (FIN-01 mục 6 dòng 7).
    */
   async assertCurrent(
     tx: TTx,
@@ -75,7 +77,7 @@ export class MisaVersionChangesService {
       change?.objectType === EAuditObjectType.MisaVersionEntry ? readMisaStep(change.after) : null;
     const isOwn = change?.actorId === ask.actorId;
     const isNext = seen.isOriginalSame && row?.version === ask.read.version + 1;
-    if (isOwn && isNext && !isEdit && step === ask.action) {
+    if (isOwn && isNext && step === ask.action && (await ask.isDone())) {
       return true;
     }
     if (!isOwn && isMisaChoiceMade(ask.action, marks, step)) {

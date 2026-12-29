@@ -72,13 +72,13 @@ export const EditMisaEntryForm = ({ detail, lookups }: IEditMisaEntryFormProps) 
             </Callout>
           ) : null
         }
-        renderActions={({ save, isBusy }) => (
+        renderActions={({ isBusy, savingAs }) => (
           <>
             <Link className={buttonVariants({ variant: 'outline' })} state={state} to={backTo}>
               {t('edit.cancel')}
             </Link>
-            <Button disabled={isBusy} onClick={save('edit')}>
-              {isBusy ? t('edit.pending') : t('edit.submit')}
+            <Button disabled={isBusy} type="submit">
+              {t(savingAs ? 'edit.pending' : 'edit.submit')}
             </Button>
           </>
         )}
