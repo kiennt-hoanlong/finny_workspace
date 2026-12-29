@@ -1,7 +1,6 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
+import { useOpenDialog } from '@/lib';
 import {
   BREAKPOINT_QUERIES,
   Button,
@@ -44,7 +43,7 @@ interface IDepartmentAction {
   run: () => void;
 }
 
-type TOpenDialog = 'history' | 'edit' | 'delete' | null;
+type TOpenDialog = 'history' | 'edit' | 'delete';
 
 /**
  * The buttons over the tree (FIN-01 UC 4.7; Figma 736:295173, 824:13910). A button shows exactly
@@ -61,11 +60,9 @@ export const DepartmentActions = ({
 }: IDepartmentActionsProps) => {
   const { t } = useTranslation('department');
   const isDesktop = useMediaQuery(BREAKPOINT_QUERIES.desktop);
-  const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
+  const { dialog, open, close, finish } = useOpenDialog<TOpenDialog>();
   const status = useDepartmentStatusWrites();
   const can = selected?.actions;
-  const close = (): void => setOpenDialog(null);
-  const open = (dialog: TOpenDialog) => () => setOpenDialog(dialog);
 
   const offered: (IDepartmentAction | false | undefined)[] = [
     selected && {
@@ -73,14 +70,14 @@ export const DepartmentActions = ({
       label: t('action.history'),
       variant: 'outline',
       isKept: false,
-      run: open('history'),
+      run: () => open('history'),
     },
     can?.canEdit && {
       id: 'edit',
       label: t('action.edit'),
       variant: 'outline',
       isKept: false,
-      run: open('edit'),
+      run: () => open('edit'),
     },
     can?.canDeactivate &&
       selected && {
@@ -105,7 +102,7 @@ export const DepartmentActions = ({
       label: t('action.delete'),
       variant: 'destructive',
       isKept: true,
-      run: open('delete'),
+      run: () => open('delete'),
     },
     canCreate && {
       id: 'create',
@@ -151,22 +148,23 @@ export const DepartmentActions = ({
         <>
           <DepartmentHistoryDialog
             department={selected}
-            isOpen={openDialog === 'history'}
+            isOpen={dialog === 'history'}
             onClose={close}
           />
           <EditDepartmentDialog
             department={selected}
-            isOpen={openDialog === 'edit'}
+            isOpen={dialog === 'edit'}
             onClose={close}
             onSaved={onEdited}
           />
           <DeleteDepartmentDialog
             department={selected}
-            isOpen={openDialog === 'delete'}
+            isOpen={dialog === 'delete'}
             onClose={close}
+            onRefused={finish}
+            // With another dialog open by now, the row it is about stays selected.
             onDeleted={() => {
-              close();
-              onDeleted();
+              if (finish()) onDeleted();
             }}
           />
         </>

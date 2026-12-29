@@ -378,8 +378,9 @@ describe('EmployeeFormDialog', () => {
         refuse('userId', EApiErrorCode.EmployeeLinkResignedUnlinked),
       ]);
       renderDialog({ employee: priorLeaverFixture });
-      const dialog = await screen.findByRole('dialog');
-      await within(dialog).findByLabelText('Mã nhân viên');
+      // Another dialog stands there until the form is ready.
+      await screen.findByLabelText('Mã nhân viên');
+      const dialog = screen.getByRole('dialog');
       expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
       await save();
 
