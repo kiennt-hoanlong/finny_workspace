@@ -528,6 +528,21 @@ export class LedgerCatalogService {
     };
   }
 
+  /**
+   * The partner each of a list is by now: itself, or the one it was merged into since, whose is all
+   * that names it (FIN-03).
+   */
+  async readKeptPartnerIds(tx: TTx, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (ids.length === 0) {
+      return new Map();
+    }
+    const partners = await tx.partner.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, mergedIntoId: true },
+    });
+    return new Map(partners.map(({ id, mergedIntoId }) => [id, mergedIntoId ?? id]));
+  }
+
   /** A voucher type with the attachment rule the company follows, or null when there is none. */
   async findVoucherType(
     tx: TTx,

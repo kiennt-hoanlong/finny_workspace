@@ -12,7 +12,7 @@ import {
   IJournalEntryLineInput,
   IJournalNotice,
 } from '@finny/shared';
-import { CompanyRole, Partner } from '@prisma/client';
+import { CompanyRole, Partner, Prisma } from '@prisma/client';
 import { toDateColumn } from '../src/database/date-column';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -159,6 +159,13 @@ describe('Journal entries: a document number typed twice (e2e)', () => {
     });
   };
 
+  /**
+   * The books of the company, which every write in them waits for. The first posting of a company
+   * adds their row: there is nothing to hold before it.
+   */
+  const takeBooks = (tx: Prisma.TransactionClient) =>
+    tx.$queryRaw`SELECT 1 FROM "ledger_states" WHERE "companyId" = ${books.company.id} FOR UPDATE`;
+
   const merge = (merged: Partner, kept: Partner) =>
     app.prisma.partner.update({
       where: { id: merged.id },
@@ -299,16 +306,9 @@ describe('Journal entries: a document number typed twice (e2e)', () => {
 
   it('is posted once when two entries of one partner are sent at the same time', async () => {
     const press = () => send(typedOn([anBinh]));
-    // The first posting of a company adds the row of its books, which is held here.
     await post([books.partners.minhAn], bySystem);
 
-    const [first, second] = await runInOrder(
-      app,
-      (tx) =>
-        tx.$queryRaw`SELECT 1 FROM "ledger_states" WHERE "companyId" = ${books.company.id} FOR UPDATE`,
-      press,
-      press,
-    );
+    const [first, second] = await runInOrder(app, takeBooks, press, press);
 
     expect(first.postResult).toEqual({ posted: true, code: null, issues: [] });
     expect(second).toMatchObject(blocked);
@@ -336,6 +336,25 @@ describe('Journal entries: a document number typed twice (e2e)', () => {
       }
       expect((await amend(second, anBinh)).status).toBe(200);
       expect((await amend(second, null)).status).toBe(200);
+    });
+
+    it('leaves the partner it is moved to one entry, when that one is posted meanwhile', async () => {
+      const held = await post([books.partners.minhAn]);
+      const move = () => amend(held, anBinh);
+      const press = () => send(typedOn([anBinh]));
+
+      const [moved, late] = await runInOrder(app, takeBooks, move, press);
+
+      expect(moved.status).toBe(200);
+      expect(late).toMatchObject(blocked);
+
+      expect((await amend(held, books.partners.minhAn)).status).toBe(200);
+      const [posted, refused] = await runInOrder(app, takeBooks, press, move);
+
+      expect(posted.postResult).toEqual({ posted: true, code: null, issues: [] });
+      expect(toldOf(posted.notices)).toEqual([noticeOf(held)]);
+      expect(refused.status).toBe(422);
+      expect(issuesRefusalSchema.parse(refused.body).details).toEqual([refusal]);
     });
 
     it('lets both be amended after their partners are merged into one', async () => {
@@ -378,6 +397,7 @@ describe('Journal entries: a document number typed twice (e2e)', () => {
     });
     await post([books.partners.minhAn], { documentNumber: 'PC-2027-00001' });
     await post([books.partners.songHong], { documentNumber: 'PC-2027-00002' });
+    await post([books.partners.songHong], { documentNumber: 'PC-2027-00004' });
     const february = { postingDate: '2027-02-10', documentDate: '2027-02-10', ...bySystem };
 
     const { entry, notices } = await send(
@@ -389,6 +409,6 @@ describe('Journal entries: a document number typed twice (e2e)', () => {
       code: DocumentNumberReassigned,
       params: { expectedNumber: 'PC-2027-00001', assignedNumber: 'PC-2027-00003' },
     });
-    expect(await post([anBinh], february)).toMatchObject({ documentNumber: 'PC-2027-00004' });
+    expect(await post([anBinh], february)).toMatchObject({ documentNumber: 'PC-2027-00005' });
   });
 });

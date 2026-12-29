@@ -777,6 +777,32 @@ describe('LedgerBalanceService and JournalNumberingService (e2e)', () => {
       });
     });
 
+    it('passes over a long run of typed numbers, and over one standing apart (UC 4.4 5c)', async () => {
+      const typedSeqs = [...Array.from({ length: 205 }, (_seq, index) => index + 1), 207];
+      await app.prisma.journalEntry.createMany({
+        data: typedSeqs.map((seq) =>
+          draft({
+            status: EJournalEntryStatus.Posted,
+            entryNumber: `TAY-${seq}`,
+            entryNumberSeq: 1_000 + seq,
+            postedById: user.id,
+            postedAt: new Date(),
+            checksum: 'a'.repeat(64),
+            checksumVersion: 1,
+            documentNumberSource: EDocumentNumberSource.Manual,
+            documentNumber: `PKT-2027-${String(seq).padStart(5, '0')}`,
+            documentCycleKey: '2027',
+          }),
+        ),
+      });
+
+      const first = await post(await saveExpense());
+      const second = await post(await saveExpense());
+
+      expect(first.documentNumber).toBe('PKT-2027-00206');
+      expect(second.documentNumber).toBe('PKT-2027-00208');
+    });
+
     it('reports a typed number an entry in the books carries, and one beyond the sequence', async () => {
       await post(await saveExpense());
 

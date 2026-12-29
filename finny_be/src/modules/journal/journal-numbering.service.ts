@@ -121,12 +121,30 @@ interface ISequenceState {
   closedByPeriodId: string | null;
 }
 
-/** A partner on a line, with the one it was merged into: what it has is of that one now. */
-const PARTNER_SELECT = { id: true, mergedIntoId: true } satisfies Prisma.PartnerSelect;
+/** A number just taken from a sequence, and its place there. */
+interface ITakenNumber extends IIssuedDocumentNumber {
+  seq: number;
+}
 
-type TNamedPartner = Prisma.PartnerGetPayload<{ select: typeof PARTNER_SELECT }>;
+/** How many numbers typed by hand one question passes over, when they follow each other. */
+const HELD_NUMBERS_BATCH = 200;
 
-const keptIdOf = ({ id, mergedIntoId }: TNamedPartner): string => mergedIntoId ?? id;
+/**
+ * The entries that hold a document number: those in the books, and the reversed or cancelled ones
+ * whose number the system gave. A number typed is free again once its entry is reversed or
+ * cancelled: the one made again has it. Only entries made by hand: a payroll import or a source
+ * voucher numbers its own documents (M-01).
+ */
+const HOLDS_NUMBER = {
+  origin: JournalEntryOrigin.MANUAL,
+  OR: [
+    { status: JournalEntryStatus.POSTED },
+    {
+      status: { in: [JournalEntryStatus.REVERSED, JournalEntryStatus.CANCELLED] },
+      documentNumberSource: DocumentNumberSource.SYSTEM,
+    },
+  ],
+} satisfies Prisma.JournalEntryWhereInput;
 
 const issueOf = (
   code: EJournalIssueCode,
@@ -266,11 +284,20 @@ export class JournalNumberingService {
         ${composeOpeningLastIssued(rule, cycle)})
       ON CONFLICT ("companyId", "documentTypeId", "cycleKey") DO NOTHING`;
     const sequence = { documentTypeId, lookup, rule, cycle, at };
-    let issued = await this.takeNextNumber(tx, companyId, sequence);
-    while (await this.isNumberHeld(tx, companyId, documentTypeId, issued)) {
-      issued = await this.takeNextNumber(tx, companyId, sequence);
+    let taken = await this.takeNumber(tx, companyId, sequence, 1);
+    while ((await this.countHeldFrom(tx, companyId, sequence, taken.seq, 1)) > 0) {
+      // A year of them may follow each other: those right after it are passed over in one step.
+      const held = await this.countHeldFrom(
+        tx,
+        companyId,
+        sequence,
+        taken.seq + 1,
+        HELD_NUMBERS_BATCH,
+      );
+      taken = await this.takeNumber(tx, companyId, sequence, held + 1);
     }
-    return issued;
+    const { sequenceId, cycleKey, number } = taken;
+    return { sequenceId, cycleKey, number };
   }
 
   /**
@@ -390,17 +417,18 @@ export class JournalNumberingService {
     return count;
   }
 
-  /** Moves the sequence on by one. */
-  private async takeNextNumber(
+  /** Moves the sequence on by `step`, to the number it answers. */
+  private async takeNumber(
     tx: TTx,
     companyId: string,
     { documentTypeId, lookup, rule, cycle, at }: ISequenceToMove,
-  ): Promise<IIssuedDocumentNumber> {
+    step: number,
+  ): Promise<ITakenNumber> {
     // A NEVER rule that follows a NEVER rule goes on in the same row: the rule is the one that
     // gives the number, the count goes on (data-design 3.8).
     const [issued] = await tx.$queryRaw<{ id: string; lastIssued: number }[]>`
       UPDATE "document_number_sequences"
-      SET "lastIssued" = "lastIssued" + 1, "numberingRuleId" = ${rule.id},
+      SET "lastIssued" = "lastIssued" + ${step}, "numberingRuleId" = ${rule.id},
         "firstIssuedAt" = COALESCE("firstIssuedAt", ${at})
       WHERE "companyId" = ${companyId} AND "documentTypeId" = ${documentTypeId}
         AND "cycleKey" = ${cycle.key} AND "closedAt" IS NULL
@@ -418,22 +446,34 @@ export class JournalNumberingService {
       sequenceId: issued.id,
       cycleKey: cycle.key,
       number: formatSequenceNumber(rule, cycle, issued.lastIssued),
+      seq: issued.lastIssued,
     };
   }
 
-  private async isNumberHeld(
+  /** Of `limit` numbers from the one at `seq` on, how many are held before the first free one. */
+  private async countHeldFrom(
     tx: TTx,
     companyId: string,
-    documentTypeId: string,
-    { cycleKey, number }: IIssuedDocumentNumber,
-  ): Promise<boolean> {
-    const holders = await this.findNumberHolders(tx, companyId, {
-      entryId: null,
-      documentTypeId,
-      cycleKey,
-      documentNumber: number,
+    { documentTypeId, rule, cycle }: ISequenceToMove,
+    seq: number,
+    limit: number,
+  ): Promise<number> {
+    const numbers = Array.from({ length: limit }, (_number, index) =>
+      formatSequenceNumber(rule, cycle, seq + index),
+    );
+    const holders = await tx.journalEntry.findMany({
+      where: {
+        companyId,
+        documentTypeId,
+        documentCycleKey: cycle.key,
+        documentNumber: { in: numbers },
+        ...HOLDS_NUMBER,
+      },
+      select: { documentNumber: true },
     });
-    return holders.length > 0;
+    const held = new Set(holders.map(({ documentNumber }) => documentNumber));
+    const freeAt = numbers.findIndex((number) => !held.has(number));
+    return freeAt === -1 ? limit : freeAt;
   }
 
   private async findSystemNumberIssues(
@@ -470,19 +510,20 @@ export class JournalNumberingService {
     if (holders.length === 0) {
       return { takenBy: null, repeats: null };
     }
-    return composeNumberUse(holders, {
-      partnerIds: await this.findKeptIds(tx, partnerIds),
-      ...(postedPartnerIds === undefined
-        ? {}
-        : { postedPartnerIds: await this.findKeptIds(tx, postedPartnerIds) }),
-    });
+    const named = [partnerIds, postedPartnerIds ?? [], ...holders.map((held) => held.partnerIds)];
+    const keptIds = await this.catalog.readKeptPartnerIds(tx, uniqueIds(named.flat()));
+    const keep = (ids: readonly string[]): string[] =>
+      uniqueIds(ids.map((id) => keptIds.get(id) ?? id));
+    return composeNumberUse(
+      holders.map((holder) => ({ ...holder, partnerIds: keep(holder.partnerIds) })),
+      {
+        partnerIds: keep(partnerIds),
+        postedPartnerIds: postedPartnerIds && keep(postedPartnerIds),
+      },
+    );
   }
 
-  /**
-   * The other entries made by hand that have the number, the last posted first: those in the books,
-   * and the reversed or cancelled ones whose number the system gave. A number typed is free again
-   * once its entry is reversed or cancelled: the one made again has it.
-   */
+  /** The other entries that hold the number, the last posted first, with the partners they name. */
   private async findNumberHolders(
     tx: TTx,
     companyId: string,
@@ -494,14 +535,7 @@ export class JournalNumberingService {
         documentTypeId,
         documentCycleKey: cycleKey,
         documentNumber,
-        origin: JournalEntryOrigin.MANUAL,
-        OR: [
-          { status: JournalEntryStatus.POSTED },
-          {
-            status: { in: [JournalEntryStatus.REVERSED, JournalEntryStatus.CANCELLED] },
-            documentNumberSource: DocumentNumberSource.SYSTEM,
-          },
-        ],
+        ...HOLDS_NUMBER,
         ...(entryId === null ? {} : { id: { not: entryId } }),
         ...(postedBefore === undefined ? {} : { postedAt: { lt: postedBefore } }),
       },
@@ -512,24 +546,15 @@ export class JournalNumberingService {
         lines: {
           where: { partnerId: { not: null } },
           distinct: ['partnerId'],
-          select: { partner: { select: PARTNER_SELECT } },
+          select: { partnerId: true },
         },
       },
     });
     return holders.map(({ entryNumber, documentNumberSource, lines }) => ({
       entryNumber,
       isGivenBySystem: documentNumberSource === DocumentNumberSource.SYSTEM,
-      partnerIds: uniqueIds(lines.map(({ partner }) => partner && keptIdOf(partner))),
+      partnerIds: uniqueIds(lines.map(({ partnerId }) => partnerId)),
     }));
-  }
-
-  /** The partners of a list of lines, one merged since as the partner kept. */
-  private async findKeptIds(tx: TTx, partnerIds: readonly string[]): Promise<string[]> {
-    const partners = await tx.partner.findMany({
-      where: { id: { in: [...partnerIds] } },
-      select: PARTNER_SELECT,
-    });
-    return uniqueIds(partners.map(keptIdOf));
   }
 
   /**

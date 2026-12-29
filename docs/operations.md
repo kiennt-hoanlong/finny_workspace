@@ -175,6 +175,25 @@ WHERE l."id" = "renamed"."id"
   );
 ```
 
+### Sau khi quay về bản backend trước `20261230100000_fin13_typed_document_numbers` rồi lên lại
+
+Từ migration này, bút toán của hai đối tác khác nhau được mang cùng một số chứng từ gõ tay (FIN-13 QT-09 c), nên ràng buộc cũ của database trên số chứng từ không còn. Bản backend trước đó vẫn tự chặn số gõ tay bị trùng, nhưng lúc hệ thống cấp số thì bản đó dựa vào ràng buộc cũ: trong lúc nó chạy, hệ thống có thể cấp lại một số đã có người gõ tay. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây trong `psql` (cách mở ở mục trên) để tìm các cặp trùng đó. Câu lệnh chỉ đọc; không ra dòng nào nghĩa là không có gì phải sửa.
+
+```sql
+SELECT s."companyId", s."documentNumber", s."entryNumber" AS "systemEntry", t."entryNumber" AS "typedEntry"
+FROM "journal_entries" AS s
+JOIN "journal_entries" AS t
+  ON t."companyId" = s."companyId"
+ AND t."documentTypeId" = s."documentTypeId"
+ AND t."documentCycleKey" = s."documentCycleKey"
+ AND t."documentNumber" = s."documentNumber"
+WHERE s."origin" = 'MANUAL' AND s."documentNumberSource" = 'SYSTEM' AND s."status" = 'POSTED'
+  AND t."origin" = 'MANUAL' AND t."documentNumberSource" = 'MANUAL' AND t."status" = 'POSTED'
+ORDER BY s."companyId", s."documentNumber";
+```
+
+Có dòng nào thì báo kế toán hủy bút toán ở cột `systemEntry` rồi lập lại: bản mới cấp số kế tiếp chưa ai dùng.
+
 ### Migration nạp sẵn của FIN-02
 
 Migration nạp sẵn của FIN-02 (chỉ tiêu báo cáo, dòng gắn, dòng nối: `20261223090100`, `20261223090200`) nối dữ liệu với tài khoản dùng chung theo số hiệu. Database không còn tài khoản đó thì dòng bị bỏ qua, migration vẫn chạy xong. `prisma migrate deploy` không in dòng nào bị bỏ qua; Postgres ghi mức `WARNING` vào log máy chủ. Sau lần deploy có hai migration này, xem log rồi thêm tay các dòng thiếu ở màn Chỉ tiêu báo cáo và Nối lưu chuyển tiền:
