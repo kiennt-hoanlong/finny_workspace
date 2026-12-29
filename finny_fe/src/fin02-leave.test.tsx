@@ -26,6 +26,7 @@ import {
 } from '@/features/journal';
 import { PARTNERS_PATH } from '@/features/partner';
 import {
+  FIN01_LEADS_AWAY,
   FIN02_FORMS,
   FIN02_UNAPPLIED_YEAR,
   FIN02_VOUCHER_TYPE,
@@ -39,6 +40,7 @@ import {
   server,
   settleHistory,
   stubModalDialogs,
+  stubViewportWidth,
 } from '@/test-utils';
 
 import { LeaveGuard } from './pages';
@@ -114,10 +116,12 @@ refuseConsoleErrors();
 
 beforeEach(() => {
   stubModalDialogs();
+  stubViewportWidth(1440);
   Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
 });
 
@@ -537,7 +541,7 @@ describe('one question at a time (US-04 E59)', () => {
   });
 });
 
-describe('what keeps its own way (US-04 E58, US-08 E61)', () => {
+describe('what keeps its own way (US-04 E58)', () => {
   it('US-04 E58 a policy value changed and not applied: Back asks once, "Ở lại" keeps it', async () => {
     const { form, router } = await openForm('Sửa lựa chọn chính sách', () => {
       server.use(
@@ -619,4 +623,26 @@ describe('every page of the app (US-08 E61, E75)', () => {
     expect(outside.toSorted()).toEqual(named.toSorted());
     expect(pages.filter(({ guards }) => guards > 1)).toEqual([]);
   });
+});
+
+describe('a save that opens another page (US-08 E75)', () => {
+  it.each(FIN01_LEADS_AWAY)(
+    '$name: goes there, never held back',
+    async ({ route, permissions, user, serve, fill, save, lands, focuses }) => {
+      serve?.();
+      const { router } = renderFin02App({ routes, route, history: [CATALOGS], permissions, user });
+      await fill();
+      const states: string[] = [];
+      router.subscribe(({ blockers }) => blockers.forEach(({ state }) => states.push(state)));
+
+      await save();
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(lands));
+      await settleHistory();
+      expect(states).not.toContain('blocked');
+      expect(screen.queryByRole('dialog', { name: LEAVE })).not.toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(lands);
+      if (focuses) expect(await screen.findByRole('heading', { name: focuses })).toHaveFocus();
+    },
+  );
 });

@@ -5,28 +5,50 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  answerReads,
   failFin02,
+  failReads,
+  FIN01_OPENERS,
   FIN02_OPENERS,
   holdFin02,
+  holdReads,
   renderFin02App,
   serveFin02,
   server,
   stubModalDialogs,
+  stubViewportWidth,
 } from '@/test-utils';
 
 import { routes } from './router';
+
+import type { IAppOpener, TFin02Read } from '@/test-utils';
 
 const { View, Create, Update, Delete, ChangePolicy } = EPermissionAction;
 const LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
 const SESSION_OVER = 'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại';
 const WAITING = 'Đang tải…';
 
-type TOpener = (typeof FIN02_OPENERS)[number];
+const OPENERS: IAppOpener[] = [...FIN02_OPENERS, ...FIN01_OPENERS];
 
-const openPage = ({ route }: TOpener) =>
-  renderFin02App({ routes, route, actions: [View, Create, Update, Delete, ChangePolicy] });
+const openPage = ({ route, permissions }: IAppOpener) =>
+  renderFin02App({
+    routes,
+    route,
+    permissions,
+    actions: [View, Create, Update, Delete, ChangePolicy],
+  });
 
-const findGate = async ({ title }: TOpener): Promise<HTMLElement> => {
+const hold = ({ reads, answers }: IAppOpener): ((status?: number) => void) =>
+  answers ? holdReads(answers) : holdFin02(reads as TFin02Read[]);
+
+/** The page and the dialog read what they need. */
+const serve = (row: IAppOpener): void => {
+  serveFin02();
+  row.serve?.();
+  if (row.answers) answerReads(row.answers);
+};
+
+const findGate = async ({ title }: IAppOpener): Promise<HTMLElement> => {
   const status = await screen.findByRole('status', { name: WAITING });
   const dialog = screen.getByRole('dialog', { name: title });
   expect(dialog).toContainElement(status);
@@ -34,7 +56,7 @@ const findGate = async ({ title }: TOpener): Promise<HTMLElement> => {
 };
 
 /** The form, once everything is read. */
-const findForm = async ({ title, submit = 'Lưu' }: TOpener): Promise<void> => {
+const findForm = async ({ title, submit = 'Lưu' }: IAppOpener): Promise<void> => {
   const save = await screen.findByRole('button', { name: submit });
   expect(screen.getByRole('dialog', { name: title })).toContainElement(save);
 };
@@ -42,7 +64,7 @@ const findForm = async ({ title, submit = 'Lưu' }: TOpener): Promise<void> => {
 const pressReload = async (): Promise<void> =>
   userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Tải lại' }));
 
-const getOpener = (name: string): TOpener => {
+const getOpener = (name: string): IAppOpener => {
   const row = FIN02_OPENERS.find((opener) => opener.name === name);
   if (!row) throw new Error(`No opener ${name}`);
   return row;
@@ -60,18 +82,21 @@ const watchDialog = () => {
 
 beforeEach(() => {
   stubModalDialogs();
+  stubViewportWidth(1440);
   Element.prototype.scrollIntoView = vi.fn();
   serveFin02();
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   onlineManager.setOnline(true);
   window.history.replaceState(null, '', '/');
 });
 
-describe('every dialog of FIN-02 that reads before it opens (V2; FIN-01 mục 6 dòng 17)', () => {
-  it.each(FIN02_OPENERS)('US-09 H27 $name: waits on screen, then is the form', async (row) => {
-    const release = holdFin02(row.reads);
+describe('every dialog that reads before it opens (V2; FIN-01 mục 6 dòng 17)', () => {
+  it.each(OPENERS)('US-09 H27 $name: waits on screen, then is the form', async (row) => {
+    serve(row);
+    const release = hold(row);
     openPage(row);
     await row.open();
 
@@ -82,29 +107,31 @@ describe('every dialog of FIN-02 that reads before it opens (V2; FIN-01 mục 6 
     expect(screen.queryByRole('status', { name: WAITING })).not.toBeInTheDocument();
   });
 
-  it.each(FIN02_OPENERS)('US-02 H35, E39 $name: "Tải lại" never takes it away', async (row) => {
-    failFin02(row.reads);
+  it.each(OPENERS)('US-02 H35, E39 $name: "Tải lại" never takes it away', async (row) => {
+    serve(row);
+    failReads(row.reads);
     openPage(row);
     await row.open();
     await within(await screen.findByRole('dialog', { name: row.title })).findByRole('alert');
     const watch = watchDialog();
 
-    const release = holdFin02(row.reads);
+    const release = hold(row);
     await pressReload();
     await findGate(row);
     release(500);
     await screen.findByRole('alert');
     expect(watch.gaps.count).toBe(0);
 
-    serveFin02();
+    serve(row);
     await pressReload();
     await findForm(row);
     watch.stop();
   });
 
-  it.each(FIN02_OPENERS)(
+  it.each(OPENERS.filter(({ isReadByPage }) => !isReadByPage))(
     'US-03 H122, E129 $name: offline it says so, and opens once back',
     async (row) => {
+      serve(row);
       const { queryClient } = openPage(row);
       // The page is read before the network goes.
       await screen.findByRole('main');
@@ -131,7 +158,7 @@ describe('the dialog that waits', () => {
     'US-03 E127 closes at once with %s, and the late answer opens nothing',
     async (_how, close) => {
       const row = getOpener('Thêm nguồn tiền');
-      const release = holdFin02(row.reads);
+      const release = hold(row);
       const { queryClient } = openPage(row);
       await row.open();
       await findGate(row);
@@ -152,7 +179,7 @@ describe('the dialog that waits', () => {
     await findForm(row);
     await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
 
-    holdFin02(row.reads);
+    hold(row);
     await row.open();
     await findForm(row);
   });
@@ -178,7 +205,7 @@ describe('the dialog that waits', () => {
 
   it('US-03 R132 says the right is missing, and can be closed', async () => {
     const row = getOpener('Thêm nguồn tiền');
-    failFin02(row.reads, 403);
+    failReads(row.reads, 403);
     openPage(row);
     await row.open();
     const alert = await screen.findByRole('alert');
@@ -205,7 +232,7 @@ describe('the dialog that waits', () => {
 
   it('US-03 R134 says it when the server took too long', async () => {
     const row = getOpener('Thêm nguồn tiền');
-    failFin02(row.reads, 504);
+    failReads(row.reads, 504);
     openPage(row);
     await row.open();
     const alert = await screen.findByRole('alert');
