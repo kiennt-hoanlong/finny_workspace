@@ -11,6 +11,12 @@
     "count_one": "{{count}} phòng ban",
     "count_other": "{{count}} phòng ban"
   },
+  "filter": {
+    "search": "Tìm theo mã, tên",
+    "searchField": "Ô tìm",
+    "allStatuses": "Tất cả",
+    "noMatch": "Không có dòng nào khớp điều kiện tìm, lọc"
+  },
   "column": {
     "code": "Mã",
     "name": "Tên",

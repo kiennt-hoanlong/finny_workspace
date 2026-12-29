@@ -15,6 +15,8 @@ export type EDepartmentStatus = (typeof EDepartmentStatus)[keyof typeof EDepartm
 // FIN-01 Bảng 4.7.
 export const DEPARTMENT_CODE_MAX_LENGTH = 30;
 export const DEPARTMENT_NAME_MAX_LENGTH = 200;
+/** The search of the tree: no field it looks in is longer than a name. */
+export const DEPARTMENT_SEARCH_MAX_LENGTH = DEPARTMENT_NAME_MAX_LENGTH;
 
 /** The head is chosen by employee record; the department stores the account linked to it. */
 export interface IDepartmentHead {

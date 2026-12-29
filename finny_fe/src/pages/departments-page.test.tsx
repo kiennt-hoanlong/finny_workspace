@@ -3,10 +3,11 @@ import {
   EApiErrorCode,
   EAuditModule,
   EDepartmentStaffIssue,
+  EDepartmentStatus,
   EPermissionAction,
 } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter } from 'react-router';
@@ -345,6 +346,157 @@ describe('department page, UC 4.7 as specified', () => {
       renderPage('', 'en');
 
       expect(await screen.findByText('Mindra has no departments yet')).toBeInTheDocument();
+    });
+  });
+
+  describe('the search and the filter of the tree (Bảng 3.8)', () => {
+    const ALL = [
+      'BGDBan Giám đốcLê Quốc Bảo2Đang dùng',
+      'CLBộ phận Chiến lược1Đang dùng',
+      'KDBộ phận Kinh doanh0Ngừng dùng',
+      'QCBộ phận QCĐặng Thu Trang2Đang dùng',
+    ];
+    const [BGD = '', , KD = '', QC = ''] = ALL;
+    const findSearchBox = async () => screen.findByRole('searchbox', { name: 'Tìm theo mã, tên' });
+    const chooseStatus = async (name: string): Promise<void> => {
+      await userEvent.click(await screen.findByRole('combobox', { name: 'Trạng thái' }));
+      await userEvent.click(await screen.findByRole('option', { name }));
+    };
+    const rowOf = (code: string) => screen.getByRole('row', { name: new RegExp(`^${code} `) });
+
+    it('US-07 H67 shows all by default, a stopped one with its label', async () => {
+      renderPage();
+
+      expect(await findRows()).toEqual(ALL);
+      expect(await findSearchBox()).toHaveValue('');
+      expect(screen.getByRole('combobox', { name: 'Trạng thái' })).toHaveTextContent('Tất cả');
+      await userEvent.click(screen.getByRole('combobox', { name: 'Trạng thái' }));
+      expect(screen.getAllByRole('option').map(({ textContent }) => textContent)).toEqual([
+        'Tất cả',
+        'Đang dùng',
+        'Ngừng dùng',
+      ]);
+    });
+
+    it('US-07 H68 finds a department by name without marks, under its parents', async () => {
+      renderPage();
+      await userEvent.type(await findSearchBox(), 'kinh DOANH');
+
+      await waitFor(async () => expect(await findRows()).toEqual([BGD, KD]));
+      expect(new URLSearchParams(window.location.search).get('q')).toBe('kinh DOANH');
+      expect(screen.getByText('1 phòng ban')).toBeInTheDocument();
+      expect(rowOf('BGD')).not.toHaveClass(/dimmed/);
+    });
+
+    it('US-07 H69 shows a stopped department under its parent in use, which is dimmed', async () => {
+      renderPage();
+      await findRows();
+      await chooseStatus('Ngừng dùng');
+
+      await waitFor(async () => expect(await findRows()).toEqual([BGD, KD]));
+      expect(rowOf('BGD')).toHaveClass(/dimmed/);
+      expect(rowOf('KD')).not.toHaveClass(/dimmed/);
+      // The label is the one of the filter: a dimmed parent has its status in plain words.
+      expect(within(rowOf('BGD')).getByText('Đang dùng').tagName).toBe('TD');
+      expect(within(rowOf('KD')).getByText('Ngừng dùng').tagName).not.toBe('TD');
+      expect(new URLSearchParams(window.location.search).get('status')).toBe('INACTIVE');
+      await chooseStatus('Tất cả');
+      await waitFor(async () => expect(await findRows()).toEqual(ALL));
+    });
+
+    it('US-07 E65 opens the address of a search with a filter', async () => {
+      renderPage('?q=qc&status=ACTIVE');
+
+      expect(await findRows()).toEqual([BGD, QC]);
+      expect(await findSearchBox()).toHaveValue('qc');
+    });
+
+    it('US-07 E66 says when nothing matches, and keeps the search at hand', async () => {
+      renderPage('?q=qc&status=INACTIVE');
+
+      expect(
+        await screen.findByText('Không có dòng nào khớp điều kiện tìm, lọc'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(await findSearchBox()).toHaveValue('qc');
+    });
+
+    it('US-07 E67 shows what a search finds under a branch closed before', async () => {
+      renderPage();
+      await findRows();
+      await press('BGD');
+      expect(await findRows()).toEqual([BGD]);
+
+      await userEvent.type(await findSearchBox(), 'qc');
+
+      await waitFor(async () => expect(await findRows()).toEqual([BGD, QC]));
+      await press('BGD');
+      expect(await findRows()).toEqual([BGD]);
+    });
+
+    it('US-07 E68 offers no button for a selected row the search hides, and gives it back', async () => {
+      renderPage('?department=d-qc');
+      await findRows();
+      expect(screen.getByRole('button', { name: 'Sửa' })).toBeInTheDocument();
+
+      await chooseStatus('Ngừng dùng');
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Sửa' })).not.toBeInTheDocument(),
+      );
+      await chooseStatus('Tất cả');
+
+      expect(await screen.findByRole('button', { name: 'Sửa' })).toBeInTheDocument();
+    });
+
+    it('US-07 E69 still tells of a stop whose row leaves the filter', async () => {
+      const stopped = departmentTreeFixture.rows.map((row) =>
+        row.id === 'd-qc' ? { ...row, status: EDepartmentStatus.Inactive } : row,
+      );
+      server.use(
+        http.post('*/api/backend/departments/:id/deactivate', () => {
+          server.use(
+            http.get('*/api/backend/departments', () =>
+              HttpResponse.json({ canCreate: true, rows: stopped }),
+            ),
+          );
+          return HttpResponse.json(stopped[3]);
+        }),
+      );
+      renderPage('?department=d-qc&status=ACTIVE');
+      await findRows();
+      await press('Ngừng dùng');
+      await answer('Ngừng dùng');
+
+      expect(await screen.findByText('Đã ngừng dùng phòng ban QC')).toBeInTheDocument();
+      await waitFor(async () => expect(await findRows()).not.toContain(QC));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('US-07 E70 still tells of a save whose row leaves the search', async () => {
+      const renamed = departmentTreeFixture.rows.map((row) =>
+        row.id === 'd-kd' ? { ...row, name: 'Khối mới' } : row,
+      );
+      server.use(
+        http.patch('*/api/backend/departments/:id', () => {
+          server.use(
+            http.get('*/api/backend/departments', () =>
+              HttpResponse.json({ canCreate: true, rows: renamed }),
+            ),
+          );
+          return HttpResponse.json(renamed[2]);
+        }),
+      );
+      renderPage('?department=d-kd&q=kinh');
+      await findRows();
+      await press('Sửa');
+      await screen.findByLabelText('Tên phòng ban');
+      await press('Lưu');
+
+      expect(await screen.findByText('Đã lưu phòng ban KD')).toBeInTheDocument();
+      expect(
+        await screen.findByText('Không có dòng nào khớp điều kiện tìm, lọc'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });
 });

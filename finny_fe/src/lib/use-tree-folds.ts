@@ -11,6 +11,7 @@ interface IFolds {
   closedIds: ReadonlySet<string>;
   /** The row a save asked to show, until a branch is opened or closed by hand. */
   revealedId: string | null;
+  openedFor: string;
 }
 
 /**
@@ -35,13 +36,19 @@ export const getTreeAncestorIds = (rows: readonly ITreeRow[], id: string): strin
 /**
  * The closed branches of a tree table. `reveal` opens the ones that hold a row just saved, also
  * when the row, or its new place, comes only with a later read. They stay open when the row leaves
- * the tree; the user may close them again.
+ * the tree; the user may close them again. Every branch opens again when `filterKey` changes: a
+ * closed one would hide what a search finds.
  */
-export const useTreeFolds = (rows: readonly ITreeRow[]) => {
-  const [{ closedIds, revealedId }, setFolds] = useState<IFolds>({
+export const useTreeFolds = (rows: readonly ITreeRow[], filterKey = '') => {
+  const [{ closedIds, revealedId, openedFor }, setFolds] = useState<IFolds>({
     closedIds: new Set(),
     revealedId: null,
+    openedFor: filterKey,
   });
+
+  if (openedFor !== filterKey) {
+    setFolds({ closedIds: new Set(), revealedId, openedFor: filterKey });
+  }
 
   const hiding =
     revealedId === null
@@ -50,14 +57,17 @@ export const useTreeFolds = (rows: readonly ITreeRow[]) => {
   // Set while rendering, as soon as the row is there: a search may take it away again.
   if (hiding.length > 0) {
     const open = new Set(hiding);
-    setFolds({ closedIds: new Set([...closedIds].filter((id) => !open.has(id))), revealedId });
+    setFolds((previous) => ({
+      ...previous,
+      closedIds: new Set([...previous.closedIds].filter((id) => !open.has(id))),
+    }));
   }
 
   const toggle = (id: string): void =>
     setFolds((previous) => {
       const next = new Set(previous.closedIds);
       if (!next.delete(id)) next.add(id);
-      return { closedIds: next, revealedId: null };
+      return { ...previous, closedIds: next, revealedId: null };
     });
   const reveal = (id: string | null): void =>
     setFolds((previous) => ({ ...previous, revealedId: id }));

@@ -11,6 +11,12 @@
     "count_one": "{{count}} department",
     "count_other": "{{count}} departments"
   },
+  "filter": {
+    "search": "Search by code or name",
+    "searchField": "The search box",
+    "allStatuses": "All",
+    "noMatch": "No rows match the search and filters"
+  },
   "column": {
     "code": "Code",
     "name": "Name",
