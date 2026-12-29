@@ -454,6 +454,10 @@ export const handlers = [
   ),
   http.patch('*/api/backend/departments/:id', department),
   http.post('*/api/backend/departments/:id/deactivate', department),
+  http.post(
+    '*/api/backend/departments/:id/deactivate/checks',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
   http.delete('*/api/backend/departments/:id', () => new HttpResponse(null, { status: 204 })),
   http.get('*/payroll-imports', () => HttpResponse.json(payrollImportPageFixture)),
   // Before `*/payroll-imports/:id`, which would take `template` for an id.

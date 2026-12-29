@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from '@mindra-ui';
 
 import {
+  checkDepartmentDeactivation,
   createDepartment,
   deactivateDepartment,
   deleteDepartment,
@@ -65,6 +66,10 @@ export const useCreateDepartmentMutation = () => useDepartmentWrite(createDepart
 
 export const useUpdateDepartmentMutation = () => useDepartmentWrite(updateDepartment);
 
+/** The check changes nothing: no list is read again. */
+export const useCheckDeactivationMutation = () =>
+  useMutation({ mutationFn: checkDepartmentDeactivation });
+
 export const useDeactivateDepartmentMutation = () => useDepartmentWrite(deactivateDepartment);
 
 export const useReactivateDepartmentMutation = () => useDepartmentWrite(reactivateDepartment);
@@ -89,25 +94,5 @@ export const useDepartmentToast = () => {
       const { key, ns, parent } = getDepartmentRefusalText(error);
       showToast(t(key, { ns, parent }), 'destructive');
     },
-  };
-};
-
-/** "Ngừng dùng" and "Dùng lại" act at once on the selected row (UC 4.7, step 5). */
-export const useDepartmentStatusWrites = () => {
-  const deactivate = useDeactivateDepartmentMutation();
-  const reactivate = useReactivateDepartmentMutation();
-  const { showDone, showRefusal } = useDepartmentToast();
-  return {
-    isPending: deactivate.isPending || reactivate.isPending,
-    deactivate: (department: IDepartment): void =>
-      deactivate.mutate(department.id, {
-        onSuccess: () => showDone('toast.deactivated', department),
-        onError: showRefusal,
-      }),
-    reactivate: (department: IDepartment): void =>
-      reactivate.mutate(department.id, {
-        onSuccess: () => showDone('toast.reactivated', department),
-        onError: showRefusal,
-      }),
   };
 };

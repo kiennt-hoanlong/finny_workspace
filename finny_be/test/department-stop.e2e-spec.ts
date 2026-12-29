@@ -44,6 +44,8 @@ describe('FIN-01 UC 4.7: stopping a department (e2e)', () => {
   };
   const stop = (id = departmentId): Promise<IReply> =>
     app.api.post(`/departments/${id}/deactivate`, { ...ns });
+  const check = (id = departmentId, session = ns): Promise<IReply> =>
+    app.api.post(`/departments/${id}/deactivate/checks`, { ...session });
   const stored = (id = departmentId) => app.prisma.department.findUniqueOrThrow({ where: { id } });
   /** An employee record written straight to the database. */
   const addEmployee = (status: EmployeeStatus = EmployeeStatus.ACTIVE, id = departmentId) => {
@@ -123,6 +125,50 @@ describe('FIN-01 UC 4.7: stopping a department (e2e)', () => {
 
       expect((await stop()).status).toBe(200);
       expect((await stored()).status).toBe(EDepartmentStatus.Inactive);
+    });
+  });
+
+  describe('the check before the question (step 5)', () => {
+    it('US-07 H61 lets the question be asked, and changes nothing', async () => {
+      const before = await stored();
+      const lines = await app.prisma.auditLog.count();
+
+      expect((await check()).status).toBe(204);
+
+      expect(await stored()).toEqual(before);
+      expect(await app.prisma.auditLog.count()).toBe(lines);
+    });
+
+    it('US-07 R64 answers 5a, 5c and a department already stopped, before any question', async () => {
+      await addEmployee();
+      expect(refusalOf(await check())).toEqual(
+        refusedWith({ code: EDepartmentStaffIssue.ActiveEmployees, count: 1 }),
+      );
+      const parent = await created({ code: 'KT2' });
+      const child = await created({ code: 'KT3', parentId: parent });
+      expect((await check(parent)).code).toBe(EApiErrorCode.DepartmentHasActiveChildren);
+      await stop(child);
+      expect((await check(child)).code).toBe(EApiErrorCode.DepartmentChanged);
+    });
+
+    it('US-07 E63 checks again when the answer comes: someone was hired meanwhile', async () => {
+      expect((await check()).status).toBe(204);
+      await addEmployee();
+
+      expect((await stop()).code).toBe(EApiErrorCode.DepartmentHasStaff);
+      expect((await stored()).status).toBe(EDepartmentStatus.Active);
+    });
+
+    it('US-07 R65 is closed to someone who may not stop it, and to another company', async () => {
+      const viewer = await openSession(app, group.people.chiefAccountant.email, {
+        companyId: group.mindra.id,
+      });
+      const elsewhere = await app.prisma.department.findFirstOrThrow({
+        where: { companyId: group.hoanLong.id },
+      });
+
+      expect((await check(departmentId, viewer)).code).toBe(EApiErrorCode.PermissionDenied);
+      expect((await check(elsewhere.id)).status).toBe(404);
     });
   });
 

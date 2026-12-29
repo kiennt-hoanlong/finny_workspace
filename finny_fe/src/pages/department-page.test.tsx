@@ -338,7 +338,7 @@ describe('department page', () => {
     ]);
   });
 
-  it('stops using the selected department at once (H26)', async () => {
+  it('stops using the selected department once confirmed (H26)', async () => {
     const ids: unknown[] = [];
     server.use(
       http.post('*/api/backend/departments/:id/deactivate', ({ params }) => {
@@ -349,13 +349,15 @@ describe('department page', () => {
     renderApp('/system/departments?department=d-qc');
     await findRow('QC');
     await press('Ngừng dùng');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ngừng dùng' }));
 
     expect(await findToast('status', 'Đã ngừng dùng phòng ban QC')).toBeInTheDocument();
     expect(ids).toEqual(['d-qc']);
   });
 
   it('says why a department with active children cannot stop (5a, Figma 824:13663)', async () => {
-    refuse('post', ':id/deactivate', EApiErrorCode.DepartmentHasActiveChildren);
+    refuse('post', ':id/deactivate/checks', EApiErrorCode.DepartmentHasActiveChildren);
     renderApp('/system/departments?department=d-bgd');
     await findRow('BGD');
     await press('Ngừng dùng');

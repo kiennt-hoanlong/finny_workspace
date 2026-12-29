@@ -12,7 +12,8 @@ import {
   useMediaQuery,
 } from '@mindra-ui';
 
-import { useDepartmentStatusWrites } from '../hooks';
+import { useDepartmentStatusWrites } from '../use-department-status-writes';
+import { DeactivateDepartmentDialog } from './deactivate-department-dialog';
 import { DeleteDepartmentDialog } from './delete-department-dialog';
 import { DepartmentHistoryDialog } from './department-history-dialog';
 import styles from './department.module.css';
@@ -50,7 +51,7 @@ type TOpenDialog = 'history' | 'edit' | 'delete' | null;
  * The buttons over the tree (FIN-01 UC 4.7; Figma 736:295173, 824:13910). A button shows exactly
  * when the backend says the viewer may use it now: the tree's `canCreate`, the selected row's
  * `actions`; "Lịch sử thay đổi" for any selected row. "Dùng lại" takes the place of "Ngừng dùng"
- * on an inactive row. A stop or a reuse acts at once and answers with a toast.
+ * on an inactive row. A stop is checked, then asked about; a reuse acts at once (step 5).
  */
 export const DepartmentActions = ({
   selected,
@@ -89,7 +90,7 @@ export const DepartmentActions = ({
         variant: 'outline',
         isKept: false,
         disabled: status.isPending,
-        run: () => status.deactivate(selected),
+        run: () => status.askDeactivate(selected),
       },
     can?.canReactivate &&
       selected && {
@@ -171,6 +172,7 @@ export const DepartmentActions = ({
           />
         </>
       ) : null}
+      <DeactivateDepartmentDialog {...status.question} />
     </div>
   );
 };

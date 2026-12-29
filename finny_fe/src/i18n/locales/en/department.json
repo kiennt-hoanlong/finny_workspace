@@ -55,6 +55,11 @@
       "hrFlagTaken": "{{company}} already has a department marked as the HR department: {{code}}. Remove the mark from that department first"
     }
   },
+  "deactivate": {
+    "title": "Stop using department {{name}}?",
+    "description": "It will no longer be offered on new records and vouchers",
+    "cancel": "No"
+  },
   "delete": {
     "title": "Delete department",
     "confirm": "Delete department {{name}}? This cannot be undone"

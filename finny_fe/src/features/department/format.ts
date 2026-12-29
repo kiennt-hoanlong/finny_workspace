@@ -96,6 +96,9 @@ export interface IDepartmentRefusalText {
 /** The sentence of a refused stop, reuse or delete. */
 export const getDepartmentRefusalText = (error: unknown): IDepartmentRefusalText => {
   const parent = isApiError(error) ? (error.mentions[0] ?? '') : '';
+  if (hasErrorCode(error, EApiErrorCode.DepartmentChanged)) {
+    return { key: 'error.changedSinceRead', ns: 'common', parent };
+  }
   const refusal = REFUSAL_KEYS.find(([code]) => hasErrorCode(error, code));
   return refusal
     ? { key: refusal[1], ns: 'department', parent }

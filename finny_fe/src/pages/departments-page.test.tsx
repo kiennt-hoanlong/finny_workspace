@@ -14,6 +14,7 @@ import { RouterProvider } from 'react-router/dom';
 
 import { I18nProvider } from '@/i18n';
 import {
+  departmentTreeFixture,
   mindraFixture,
   server,
   sessionUserFixture,
@@ -72,6 +73,30 @@ const refuse = (path: string, body: object, status = 409): void => {
   );
 };
 
+/** Every change of status asked of the backend, all answered: `<id>/<path>`. */
+const recordCalls = (): string[] => {
+  const calls: string[] = [];
+  const row = (id: unknown) => departmentTreeFixture.rows.find((candidate) => candidate.id === id);
+  const answerRow = (path: string) =>
+    http.post(`*/api/backend/departments/:id/${path}`, ({ params }) => {
+      calls.push(`${String(params.id)}/${path}`);
+      return HttpResponse.json(row(params.id));
+    });
+  server.use(
+    http.post('*/api/backend/departments/:id/deactivate/checks', ({ params }) => {
+      calls.push(`${String(params.id)}/deactivate/checks`);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    answerRow('deactivate'),
+    answerRow('reactivate'),
+  );
+  return calls;
+};
+
+/** Presses a button of the question. */
+const answer = async (name: string): Promise<void> =>
+  userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
+
 const STAFF_LEFT = {
   code: EApiErrorCode.DepartmentHasStaff,
   mentions: ['Bộ phận QC'],
@@ -99,11 +124,116 @@ describe('department page, UC 4.7 as specified', () => {
       await findRows();
 
       await press('Ngừng dùng');
+      await answer('Ngừng dùng');
 
       const employees = await screen.findByText(EMPLOYEES_LEFT);
       const head = screen.getByText(HEAD_LEFT);
       expect(employees.compareDocumentPosition(head)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       expect(employees).not.toContainElement(head);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('US-07 H61 asks once the check passes, and stops on "Ngừng dùng"', async () => {
+      const calls = recordCalls();
+      renderPage('?department=d-qc');
+      await findRows();
+
+      await press('Ngừng dùng');
+      const dialog = await screen.findByRole('dialog');
+
+      expect(dialog).toHaveTextContent(
+        /^Ngừng dùng phòng ban Bộ phận QC\? ?Phòng ban này sẽ không chọn được trên hồ sơ, chứng từ mớiKhôngNgừng dùng$/,
+      );
+      expect(calls).toEqual(['d-qc/deactivate/checks']);
+      await answer('Ngừng dùng');
+      expect(await screen.findByText('Đã ngừng dùng phòng ban QC')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(calls).toEqual(['d-qc/deactivate/checks', 'd-qc/deactivate']);
+    });
+
+    it('US-07 H62 changes nothing on "Không"', async () => {
+      const calls = recordCalls();
+      renderPage('?department=d-qc');
+      await findRows();
+
+      await press('Ngừng dùng');
+      await screen.findByRole('dialog');
+      await answer('Không');
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(calls).toEqual(['d-qc/deactivate/checks']);
+    });
+
+    it.each([
+      [
+        '5a',
+        { code: EApiErrorCode.DepartmentHasActiveChildren },
+        'Phòng ban còn phòng ban con đang dùng. Hãy ngừng dùng các phòng ban con trước',
+      ],
+      ['5c', STAFF_LEFT, EMPLOYEES_LEFT],
+      [
+        'a stop by someone else',
+        { code: EApiErrorCode.DepartmentChanged },
+        'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
+      ],
+    ])('US-07 R64 says %s at once, without asking', async (_case, body, sentence) => {
+      const calls = recordCalls();
+      refuse('deactivate/checks', body);
+      renderPage('?department=d-qc');
+      await findRows();
+
+      await press('Ngừng dùng');
+
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(calls).toEqual([]);
+    });
+
+    it('US-07 E64 asks about the department pressed, whichever row is selected since', async () => {
+      const calls = recordCalls();
+      let letGo = (): void => undefined;
+      server.use(
+        http.post('*/api/backend/departments/:id/deactivate/checks', async () => {
+          await new Promise<void>((resolve) => {
+            letGo = resolve;
+          });
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderPage('?department=d-qc');
+      await findRows();
+      await press('Ngừng dùng');
+      expect(screen.getByRole('button', { name: 'Ngừng dùng' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('row', { name: /^BGD / }));
+      letGo();
+
+      expect(await screen.findByRole('dialog')).toHaveTextContent('Bộ phận QC');
+      await answer('Ngừng dùng');
+      await screen.findByText('Đã ngừng dùng phòng ban QC');
+      expect(calls).toEqual(['d-qc/deactivate']);
+    });
+
+    it('US-07 H63 uses a department again without asking', async () => {
+      const calls = recordCalls();
+      renderPage('?department=d-kd');
+      await findRows();
+
+      await press('Dùng lại');
+
+      await screen.findByText('Đã dùng lại phòng ban KD');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(calls).toEqual(['d-kd/reactivate']);
+    });
+
+    it('US-07 H61 asks in English', async () => {
+      renderPage('?department=d-qc', 'en');
+      await findRows();
+
+      await press('Stop using');
+
+      expect(await screen.findByRole('dialog')).toHaveTextContent(
+        /^Stop using department Bộ phận QC\? ?It will no longer be offered on new records and vouchersNoStop using$/,
+      );
     });
   });
 });

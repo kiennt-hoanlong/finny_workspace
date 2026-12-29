@@ -12,6 +12,7 @@ import {
   findCurrentDepartment,
   IWriter,
 } from './department-store';
+import { workingCompanyOf } from './department-tree.service';
 import { departmentRefusal, isDepartmentReferenceBroken } from './department.errors';
 import { findStaffLeft } from './department.rules';
 import { DEPARTMENT_SELECT, TDepartmentRow, toDepartment } from './department.view';
@@ -28,6 +29,19 @@ export class DepartmentStatusService {
     private readonly users: UsersService,
     private readonly auditLog: AuditLogService,
   ) {}
+
+  /**
+   * Step 5, the moment "Ngừng dùng" is pressed: 5a and 5c are answered before the question is asked.
+   * Changes nothing.
+   */
+  async checkDeactivation(user: IAuthUser, id: string): Promise<void> {
+    const companyId = workingCompanyOf(user);
+    await this.assertMayStop(
+      this.prisma,
+      companyId,
+      await findCurrentDepartment(this.prisma, companyId, id),
+    );
+  }
 
   /** Step 5, "Ngừng dùng": 5a and 5c are read where the change is written. */
   async deactivate(user: IAuthUser, id: string, audit: IAuditContext): Promise<IDepartment> {

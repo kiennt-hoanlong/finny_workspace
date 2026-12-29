@@ -55,6 +55,11 @@
       "hrFlagTaken": "{{company}} đã có phòng mang dấu Bộ phận Nhân sự là {{code}}. Hãy bỏ dấu ở phòng đó trước"
     }
   },
+  "deactivate": {
+    "title": "Ngừng dùng phòng ban {{name}}?",
+    "description": "Phòng ban này sẽ không chọn được trên hồ sơ, chứng từ mới",
+    "cancel": "Không"
+  },
   "delete": {
     "title": "Xóa phòng ban",
     "confirm": "Xóa phòng ban {{name}}? Việc này không hoàn tác được"
