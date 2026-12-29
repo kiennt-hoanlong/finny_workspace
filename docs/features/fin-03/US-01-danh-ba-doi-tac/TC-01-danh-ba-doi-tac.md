@@ -1,5 +1,5 @@
-Last run: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E13, E14). Trước đó: 2026-12-11
-Last synced: 2026-12-28. Trước đó: 2026-12-11 (thêm test máy chủ cho H03 b, E04, H10; lệnh thêm, lệnh sửa trả đề xuất gộp vừa tạo)
+Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E13, E14). Trước đó: 2026-12-11
+Last synced: 2026-12-29. Trước đó: 2026-12-28. Trước đó: 2026-12-11 (thêm test máy chủ cho H03 b, E04, H10; lệnh thêm, lệnh sửa trả đề xuất gộp vừa tạo)
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-03/uc-4-01-xem-danh-sach-va-tim-doi-tac.md, docs/product/release-0/fin-03/uc-4-02-them-va-sua-doi-tac.md, docs/product/release-0/fin-03/uc-4-03-xem-chi-tiet-doi-tac.md, docs/product/release-0/fin-03/rules.md, docs/product/release-0/fin-03/examples-and-nfr.md -->
@@ -11,6 +11,13 @@ Coverage của phần rà soát 28/12/2026:
 | Kỹ thuật | Đối tượng | Đã phủ | Case |
 | --- | --- | --- | --- |
 | Rà soát 28/12/2026 | Bộ lọc Ngày tạo gõ ngày không có thật: không lọc, câu báo dưới ô, Back và Forward; phần chung ở FIN-02 US-02 | 2/2 | E13, E14 |
+
+Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 5/5 | H14, H15, E15, E17, E18 |
+| Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 1/1 | E16 |
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -27,6 +34,8 @@ Coverage của phần rà soát 28/12/2026:
 | H11 | UC 4.3, bước 1, 4 | Kế toán bấm mã DT00125 ở danh sách | Trang chi tiết có tiêu đề là mã và tên, có nhãn trạng thái. Thẻ Thông tin chung theo thứ tự của design: mã, tên, tên viết tắt, loại, mã số thuế, tư cách, công ty trong nhóm, địa chỉ, email, điện thoại, người liên hệ, số ngày được nợ phải thu và phải trả, tên gọi khác. Đầu thẻ ghi "Nguồn tạo: Nhập tay"; ô không có dữ liệu ghi "Chưa có". Kế toán thấy nút "Sửa" | PASS |
 | H12 | UC 4.3, bước 1, 3, 5 | Mở trang chi tiết của một đối tác có nhóm, ghi chú, mã cũ và tên gọi khác do "Dùng đối tác này" sinh ra | Thông tin chung có thêm Nước ngoài, Số giấy tờ, Nhóm đối tác, Ghi chú, mã cũ kèm liên kết, số giấy tờ khác. Phần Tên gọi khác có cột tên, nguồn sinh, người, thời điểm; người có ô Sửa thấy nút "Xóa" ở dòng nguồn "Dùng đối tác này", bấm thì hỏi "Xóa tên gọi khác Cty Minh An? Từ nay gõ tên này sẽ không ra đối tác này nữa". Phần Lịch sử thay đổi lấy từ nhật ký, mới nhất ở trên | CHƯA CHẠY |
 | H13 | UC 4.1, bước 8; QT-35; Q6 | Kế toán bấm "Nhóm đối tác" ở danh sách, thêm nhóm VPP Văn phòng phẩm, đổi tên, ngừng dùng một nhóm khác; mở biểu mẫu đối tác | Nhóm vừa thêm chọn được ngay ở ô Nhóm đối tác của biểu mẫu, chọn được nhiều nhóm một lúc; nhóm ngừng dùng không còn để chọn | CHƯA CHẠY |
+| H14 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Thêm đối tác, gõ Tên; lần lượt Hủy, đường dẫn, menu, Back; Ở lại, rồi Vẫn rời đi. Kiểm: test frontend, app thật (`fin03-page-forms.test.tsx`) | Mỗi lần hỏi MSG-CHUNG-37 đúng một lần; Ở lại giữ chữ và địa chỉ; Vẫn rời đi sang đúng trang, không lưu | PENDING: chưa chạy trên Chrome; phần test đã PASS |
+| H15 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Lưu: tạo mới; "Dùng đối tác này"; "Bổ sung"; "Bỏ qua"; sửa đối tác. Kiểm: test frontend, app thật (`fin02-leave.test.tsx`) | Mở trang đối tác, không hỏi, không lần nào bị chặn | PENDING: chưa chạy trên Chrome; phần test đã PASS |
 | E01 | Ngoại lệ 3a (UC 4.1) | Gõ "zzz", không đối tác nào khớp: (a) kế toán, có ô Thêm; (b) Quản lý, chỉ có ô Xem | (a) "Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác" và nút "Thêm đối tác". (b) "Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác, hoặc nhờ kế toán thêm đối tác mới", không có nút | CHƯA CHẠY |
 | E02 | Ngoại lệ 3b, 3c, 4a (UC 4.1); QT-14 b, c; QT-25 b | DT00131 đã gộp vào DT00125; DT00126 đã đổi mã thành DT00200. Gõ "DT00131", rồi "DT00126"; sau đó lọc trạng thái "Đã gộp" | "DT00131" ra DT00125 kèm dòng "DT00131 đã gộp vào đối tác này". "DT00126" ra DT00200 kèm dòng "DT00126 là mã cũ của đối tác này". Lọc Đã gộp: hiện chính DT00131, dòng có thêm đối tác giữ lại DT00125 | CHƯA CHẠY |
 | E03 | Ngoại lệ 4b (UC 4.1); kiểm thêm 1 | Người có ô Xem ở Hoàn Long, không có quyền nào ở Mindra, đang ở danh sách đối tác thì chuyển sang Mindra, rồi chuyển lại Hoàn Long | Ở Mindra: menu Danh mục (chứa danh bạ) ẩn, trang về trang chủ, không đọc thêm gì của danh bạ nên không có dòng Bị từ chối giả. Về Hoàn Long: menu hiện lại | PASS |
@@ -41,6 +50,10 @@ Coverage của phần rà soát 28/12/2026:
 | E12 | Yêu cầu phi chức năng Hai người sửa cùng lúc | A và B cùng mở trang sửa DT00125. A lưu trước, B lưu sau | B không lưu được, thấy "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang"; thay đổi của A còn nguyên | CHƯA CHẠY |
 | E13 | MSG-CHUNG-16, ô lọc (rà soát 28/12/2026) | FIN-03 danh sách đối tác, bộ lọc Ngày tạo: gõ Từ ngày 31/06/2027, rời ô; rồi sửa thành 30/06/2027 | Lúc sai: danh sách không lọc theo Từ ngày, địa chỉ trang không có createdFrom, không có lời gọi mang ngày sai, viền đỏ và câu dưới ô. Sửa xong: lọc từ 30/06/2027, câu mất | PASS |
 | E14 | MSG-CHUNG-16, ô lọc (rà soát 28/12/2026) | Ở E13: ô lọc còn chữ sai, bấm nút Back rồi Forward của trình duyệt | Ô lọc theo địa chỉ trang; không còn chữ sai treo lại | PASS |
+| E15 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Chưa gõ gì, hoặc gõ rồi xóa lại; bấm Hủy, Back. Kiểm: test frontend (`fin03-page-forms.test.tsx`) | Rời ngay | PASS |
+| E16 | FIN-01 mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Bấm Lưu, máy chủ chậm; Back; lưu xong khi đang hỏi. Kiểm: test frontend (`fin03-page-forms.test.tsx`) | Hộp hỏi tự đóng, tới trang của Back, không nhảy sang trang đối tác | PASS |
+| E17 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Từ sửa đối tác B nhảy lịch sử thẳng về sửa đối tác A. Kiểm: test frontend (`fin03-page-forms.test.tsx`) | Form là của A; Lưu gửi đúng A | PASS |
+| E18 | FIN-01 mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Đang sửa thì đối tác bị gộp, trang đọc lại. Kiểm: test frontend (`fin03-page-forms.test.tsx`) | Sang trang chi tiết, không hỏi | PASS |
 | R01 | QT-01, QT-02 a; bảng 4.2; Q13 | Gửi lệnh tạo với mã " ncc0001 " khi đã có NCC0001; mã DT00019 của đối tác đã xóa; mã KH0007 khi KH0007 đã đổi thành KH-ANPHAT; hai lệnh cùng mã gửi cùng lúc (5 lượt). Gửi mã có khoảng trắng ở giữa, có dấu, dài 31 ký tự; mã dài 30 ký tự; tên trống; tên viết tắt 101 ký tự; người liên hệ 201 ký tự; số ngày được nợ âm hoặc 7,5; số giấy tờ có dấu "-" hoặc dài quá 20 ký tự | Mã trùng: 409 `PARTNER_CODE_TAKEN`; trong hai lệnh cùng lúc đúng một lệnh qua. Mã 30 ký tự lưu được. Lệnh sai dạng hay quá độ dài: 400 `VALIDATION_FAILED`, không lưu. Biểu mẫu báo tại ô số ngày được nợ không nguyên trước khi gửi | PASS |
 | R02 | QT-02 b, c | Đã có DT00125, NCC001, DT0019, và DT00140 đã đổi mã thành NB-140. Lưu ba đối tác không mã: ô trống, không gửi mã, mã `null`. Gửi ba lệnh không mã cùng lúc (5 lượt). Lần khác xóa DT00019 (mã DT lớn nhất) rồi lưu một đối tác không mã | Ba đối tác nhận DT00141, DT00142, DT00143: mã cũ DT00140 vẫn được tính, DT0019 không đúng dạng nên không tính. Các lệnh cùng lúc nhận mã khác nhau. Sau khi xóa DT00019, đối tác mới nhận DT00020 | PASS |
 | R03 | QT-03, QT-04 | Tổ chức trong nước: không mã số thuế, 9 chữ số, 12 chữ số, 0101234567-001. Cá nhân: không mã số thuế, 10 chữ số, 12 chữ số, 0101234567-001. Nước ngoài: không mã số thuế, "gb 123/456". Không tích tư cách nào. Khi sửa: xóa mã số thuế của tổ chức trong nước; bỏ tư cách cuối cùng; đổi tên một đối tác cũ có mã số thuế sai dạng | Thiếu mã số thuế: 400 `PARTNER_TAX_CODE_REQUIRED`. Sai dạng (9 hay 12 chữ số với tổ chức, dạng chi nhánh với cá nhân): 400 `PARTNER_TAX_CODE_INVALID`. Không tư cách: 400 `PARTNER_ROLE_REQUIRED`. Trường hợp đúng thì lưu. Khi sửa chỉ kiểm luật của trường vừa đổi: đổi tên đối tác cũ vẫn lưu được | PASS |

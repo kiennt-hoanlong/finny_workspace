@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { getErrorTextKey } from '@/lib';
+import { getErrorTextKey, useUnsavedChanges } from '@/lib';
 
 import { getPartnerPath, PARTNERS_PATH } from '../config';
 import { useCreatePartnerFlow } from '../use-create-partner-flow';
@@ -21,8 +21,10 @@ export const CreatePartnerForm = () => {
   const { t } = useTranslation(['partner', 'common']);
   const navigate = useNavigate();
   const form = usePartnerForm();
+  const release = useUnsavedChanges(form.formState.isDirty);
 
   const openPartner = ({ id }: Pick<IPartner, 'id'>): void => {
+    release();
     void navigate(getPartnerPath(id));
   };
   const flow = useCreatePartnerFlow({

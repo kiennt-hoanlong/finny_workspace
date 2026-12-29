@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { useUnsavedChanges } from '@/lib';
 import { Button, buttonVariants, Callout } from '@mindra-ui';
 
 import { PartnerFormFields } from './partner-form-fields';
@@ -24,7 +23,11 @@ interface IPartnerFormProps {
   onSubmit: (input: TPartnerFormInput) => void;
 }
 
-/** Card "Thông tin đối tác" of design 4.2, for a new partner and for one being edited. */
+/**
+ * Card "Thông tin đối tác" of design 4.2, for a new partner and for one being edited. "Hủy" is a
+ * link: `LeaveGuard` asks about it as about any other, once the form around this has called
+ * `useUnsavedChanges`.
+ */
 export const PartnerForm = ({
   form,
   isCodeLocked = false,
@@ -34,7 +37,6 @@ export const PartnerForm = ({
   onSubmit,
 }: IPartnerFormProps) => {
   const { t } = useTranslation('partner');
-  useUnsavedChanges(form.formState.isDirty);
 
   return (
     <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
