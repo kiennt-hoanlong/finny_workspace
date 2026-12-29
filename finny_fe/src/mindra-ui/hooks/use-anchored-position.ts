@@ -59,8 +59,9 @@ const realignPopup = (anchor: HTMLElement, popup: HTMLElement, align: TPopupAlig
 /**
  * Keeps an open `position: fixed` popup next to its anchor, so no scrolling or clipping
  * container (grid, sidebar, dialog body) can cut it. Writes the position straight to the
- * popup's style before paint and again on every scroll and resize, and lines it up again along
- * the row when its own size changes; nothing re-renders.
+ * popup's style before paint and again on every scroll and resize and when the anchor changes
+ * size (a MultiSelect naming its choices on one more line), and lines it up again along the row
+ * when its own size changes; nothing re-renders.
  */
 export const useAnchoredPosition = ({
   isOpen,
@@ -80,9 +81,13 @@ export const useAnchoredPosition = ({
     // Without a ResizeObserver (jsdom, old browsers) the popup keeps the place it opened at.
     const resizeObserver =
       typeof ResizeObserver === 'function'
-        ? new ResizeObserver(() => realignPopup(anchor, popup, align))
+        ? new ResizeObserver((entries) => {
+            if (entries.some((entry) => entry.target === anchor)) update();
+            else realignPopup(anchor, popup, align);
+          })
         : undefined;
     resizeObserver?.observe(popup);
+    resizeObserver?.observe(anchor);
     return () => {
       window.removeEventListener('scroll', update, true);
       window.removeEventListener('resize', update);
