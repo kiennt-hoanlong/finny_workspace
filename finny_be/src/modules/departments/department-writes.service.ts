@@ -10,6 +10,7 @@ import { Prisma } from '@prisma/client';
 import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { calendarDateOfColumn } from '../../common/rules/calendar';
 import { displayCompanyName } from '../../common/rules/company-name';
 import { isAtOrBelow } from '../../common/rules/tree';
 import { PrismaService } from '../../database/prisma.service';
@@ -336,7 +337,13 @@ export class DepartmentWritesService {
     }
     const record = await tx.employee.findFirst({
       where: { id: employeeId, companyId },
-      select: { status: true, userId: true, user: { select: { name: true } } },
+      select: {
+        status: true,
+        userId: true,
+        resignationDate: true,
+        user: { select: { name: true } },
+        company: { select: { name: true, shortName: true } },
+      },
     });
     const userId = record?.userId ?? null;
     const isUserActive =
@@ -347,6 +354,9 @@ export class DepartmentWritesService {
         userId,
         userName: record.user?.name ?? null,
         isUserActive,
+        resignationDate:
+          record.resignationDate === null ? null : calendarDateOfColumn(record.resignationDate),
+        companyName: displayCompanyName(record.company),
       },
       user.id,
     );

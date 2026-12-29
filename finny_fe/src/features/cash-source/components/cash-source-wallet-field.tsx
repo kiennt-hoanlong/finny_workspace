@@ -56,6 +56,7 @@ export const CashSourceWalletField = ({
         onBlur={provider.onBlur}
         onPaste={handlePaste}
         onValueChange={(next) => onBankChange(next ?? '')}
+        placeholder={t('field.walletProviderPlaceholder')}
         typedText={provider.value}
         value={bankId === '' ? null : bankId}
         onTypedTextChange={(text) => {

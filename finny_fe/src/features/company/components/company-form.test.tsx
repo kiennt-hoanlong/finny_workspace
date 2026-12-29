@@ -220,6 +220,7 @@ describe('the form of a company', () => {
 
         const box = await screen.findByRole('combobox', { name: 'Kế toán trưởng' });
         expect(box).toBeDisabled();
+        expect(box).toHaveTextContent('Chọn kế toán trưởng');
         expect(box).toHaveAccessibleDescription(
           `Chưa ai giữ vai trò Kế toán trưởng tại ${named}. Hãy gán vai trò ở trang chi tiết người dùng trước`,
         );

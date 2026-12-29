@@ -992,6 +992,79 @@ describe('FIN-01 UC 4.6: companies', () => {
       expect(await chiefsOf(x)).toEqual([]);
     });
 
+    describe('someone with a last working day at the company (QT-43.7 b)', () => {
+      const leaveOn = (companyId: string, userId: string, date: string | null) =>
+        app.prisma.employee.update({
+          where: { companyId_userId: { companyId, userId } },
+          data: { resignationDate: date === null ? null : new Date(date) },
+        });
+      const optionsOf = async (id: string) => {
+        const options = companyEditOptionsSchema.parse(
+          (await app.api.get(`/companies/${id}/form-options`, { token: qt.token })).data,
+        );
+        return {
+          chiefs: options.chiefAccountants.map((person) => person.id),
+          representatives: options.legalRepresentatives.map((person) => person.id),
+        };
+      };
+
+      it('H121 R121 is offered neither as chief accountant nor as legal representative, and is refused by name', async () => {
+        await grantRole(app, qc.id, group.mindra.id, CompanyRole.CHIEF_ACCOUNTANT);
+        const before = await optionsOf(group.mindra.id);
+        expect(before.chiefs).toContain(qc.id);
+        expect(before.representatives).toContain(qc.id);
+
+        await leaveOn(group.mindra.id, qc.id, '2027-01-20');
+
+        const after = await optionsOf(group.mindra.id);
+        expect(after.chiefs).not.toContain(qc.id);
+        expect(after.representatives).not.toContain(qc.id);
+        const reply = await edit(
+          qt,
+          group.mindra.id,
+          await formOf(group.mindra.id, { chiefAccountantId: qc.id, legalRepresentativeId: qc.id }),
+        );
+        const mentions = ['Trưởng bộ phận QC', '2027-01-20', 'Mindra'];
+        expect(fieldErrorsOf(reply)).toEqual([
+          { field: 'chiefAccountantId', code: EApiErrorCode.PersonHasResignation, mentions },
+          { field: 'legalRepresentativeId', code: EApiErrorCode.PersonHasResignation, mentions },
+        ]);
+        expect((await detailOf(qt, group.mindra.id)).chiefAccountant?.id).toBe(chief.id);
+
+        await leaveOn(group.mindra.id, qc.id, null);
+        expect((await optionsOf(group.mindra.id)).chiefs).toContain(qc.id);
+      });
+
+      it('E121 stays offered and saved while named, until replaced', async () => {
+        await leaveOn(group.hoanLong.id, chief.id, '2027-01-20');
+        await app.prisma.company.update({
+          where: { id: group.hoanLong.id },
+          data: { chiefAccountantId: chief.id, legalRepId: chief.id },
+        });
+
+        const options = await optionsOf(group.hoanLong.id);
+        const reply = await edit(
+          qt,
+          group.hoanLong.id,
+          await formOf(group.hoanLong.id, { address: 'Hà Nội' }),
+        );
+
+        expect(options.chiefs).toContain(chief.id);
+        expect(options.representatives).toContain(chief.id);
+        expect(reply.status).toBe(200);
+      });
+
+      it('E122 is still offered at a company where the record has no last working day', async () => {
+        await grantRole(app, qc.id, group.hoanLong.id, CompanyRole.CHIEF_ACCOUNTANT);
+        await leaveOn(group.mindra.id, qc.id, '2027-01-20');
+
+        const options = await optionsOf(group.hoanLong.id);
+
+        expect(options.chiefs).toContain(qc.id);
+        expect(options.representatives).toContain(qc.id);
+      });
+    });
+
     it('E16 still offers someone under a temporary lock', async () => {
       await grantRole(app, qc.id, group.mindra.id, CompanyRole.CHIEF_ACCOUNTANT);
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {

@@ -24,6 +24,31 @@ describe('readFieldMessages', () => {
     ]);
   });
 
+  it('gives the day a sentence names as dd/mm/yyyy, and leaves other mentions (R124)', () => {
+    const error = apiError(400, {
+      code: EApiErrorCode.FieldsRejected,
+      fieldErrors: [
+        {
+          field: 'userId',
+          code: EApiErrorCode.EmployeeLinkHasResignation,
+          mentions: ['2027-01-07'],
+        },
+        {
+          field: 'date',
+          code: EApiErrorCode.RehireNotAfterResignation,
+          mentions: ['2027-01-20'],
+        },
+        { field: 'code', code: EApiErrorCode.EmployeeCodeTaken, mentions: ['2027-01-20', 'HL'] },
+      ],
+    });
+
+    expect(readFieldMessages(error).map(({ mentions }) => mentions)).toEqual([
+      ['07/01/2027'],
+      ['20/01/2027'],
+      ['2027-01-20', 'HL'],
+    ]);
+  });
+
   it('has nothing for another failure', () => {
     expect(readFieldMessages(new Error('offline'))).toEqual([]);
   });
@@ -39,6 +64,7 @@ describe('readWarning', () => {
     expect(readWarning(error)).toEqual({
       code: EEmployeeWarning.ResignationDateFar,
       mentions: ['2027-01-20'],
+      details: [],
     });
   });
 

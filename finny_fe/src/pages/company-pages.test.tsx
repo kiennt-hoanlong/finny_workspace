@@ -618,6 +618,18 @@ describe('company pages', () => {
       expect(screen.getByRole('status')).toHaveTextContent('Đã lưu pháp nhân MDR');
     });
 
+    it('takes the names out by their first choice, and saves nobody (H122)', async () => {
+      const bodies = recordWrites('patch', '*/api/backend/companies/:id');
+      await openDialog();
+      await screen.findByLabelText('Địa chỉ');
+      await choose('Kế toán trưởng', 'Chọn kế toán trưởng');
+      await choose('Người đại diện theo pháp luật', 'Chọn người đại diện theo pháp luật');
+      await press('Lưu');
+
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).toMatchObject({ chiefAccountantId: null, legalRepresentativeId: null });
+    });
+
     it('says who lacks the chief accountant role under the field (S1b, R10)', async () => {
       recordWrites(
         'patch',
@@ -638,6 +650,27 @@ describe('company pages', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Phạm Thị Lan chưa giữ vai trò Kế toán trưởng tại pháp nhân này. Hãy gán vai trò trước khi chọn',
       );
+    });
+
+    it('names someone with a last working day under both fields (R121, QT-43.7 b)', async () => {
+      const mentions = ['Phạm Thị Lan', '2027-01-20', 'Mindra'];
+      recordWrites(
+        'patch',
+        '*/api/backend/companies/:id',
+        refuseFields([
+          { field: 'chiefAccountantId', code: EApiErrorCode.PersonHasResignation, mentions },
+          { field: 'legalRepresentativeId', code: EApiErrorCode.PersonHasResignation, mentions },
+        ]),
+      );
+      await openDialog();
+      await screen.findByLabelText('Địa chỉ');
+      await choose('Kế toán trưởng', 'Phạm Thị Lan');
+      await press('Lưu');
+
+      const sentence =
+        'Phạm Thị Lan đã có ngày nghỉ việc 20/01/2027 tại Mindra. Hãy chọn người khác';
+      const alerts = await screen.findAllByRole('alert');
+      expect(alerts.map((alert) => alert.textContent)).toEqual([sentence, sentence]);
     });
 
     it('locks the parent and the ratio of the root company (4c, B7)', async () => {

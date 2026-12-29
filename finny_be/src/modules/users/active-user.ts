@@ -28,3 +28,13 @@ export const ACTIVE_USER_WHERE = {
   status: UserStatus.ACTIVE,
   NOT: RESIGNED_USER_WHERE,
 } as const satisfies Prisma.UserWhereInput;
+
+/**
+ * FIN-01 QT-43.7 b: nobody with a last working day on their record at the company is newly chosen as
+ * its chief accountant or legal representative. The day stays on a resigned record until the person
+ * works again.
+ */
+export const notLeavingWhere = (companyId: string) =>
+  ({
+    employees: { none: { companyId, resignationDate: { not: null } } },
+  }) satisfies Prisma.UserWhereInput;
