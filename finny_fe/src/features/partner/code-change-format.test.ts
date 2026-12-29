@@ -8,6 +8,8 @@ import {
 import { createI18n } from '@/i18n';
 import { ApiContractError, ApiError, NetworkError } from '@/lib';
 import {
+  hoanLongFixture,
+  mindraFixture,
   partnerCodeChangeAtChiefAccountantFixture,
   partnerCodeChangeFixture,
   partnerCodeChangeFullPreviewFixture,
@@ -17,6 +19,7 @@ import {
 
 import {
   formatCodeChangeApprovers,
+  formatCodeChangeMisaReminder,
   formatCodeChangeStepSummary,
   formatCodeChangeSubmitter,
   getCodeChangeCommandErrorText,
@@ -213,7 +216,7 @@ describe('isLastCodeChangeStep', () => {
     ['the CEO step after the other one was skipped', Skipped, Waiting, Ceo, true],
     // UC 4.10 5b: the sender is the CEO.
     ['the only step of a request the CEO sent', Waiting, Skipped, ChiefAccountant, true],
-    ['the step already approved, read again after', Approved, Approved, Ceo, true],
+    ['a step already approved, the code changed', Approved, Approved, Ceo, false],
     ['the first of two steps', Waiting, Upcoming, ChiefAccountant, false],
     ['a step after a rejection', Rejected, Undecided, Ceo, false],
   ] as const)('knows %s', (_case, chiefAccountant, ceo, role, isLast) => {
@@ -223,6 +226,20 @@ describe('isLastCodeChangeStep', () => {
     ];
 
     expect(isLastCodeChangeStep(steps, role)).toBe(isLast);
+  });
+});
+
+describe('formatCodeChangeMisaReminder', () => {
+  it('names every company whose MISA needs the new code (UC 4.10 8, QT-25 d)', () => {
+    const misaCompanies = [hoanLongFixture, mindraFixture];
+
+    expect(formatCodeChangeMisaReminder({ ...partnerCodeChangeFixture, misaCompanies }, t)).toBe(
+      'Nhớ đổi mã này bên MISA của Hoàn Long, Mindra: DT00126 thành DT00200',
+    );
+  });
+
+  it('says nothing while the code has not changed', () => {
+    expect(formatCodeChangeMisaReminder(partnerCodeChangeFixture, t)).toBeUndefined();
   });
 });
 
@@ -251,6 +268,8 @@ describe('getCodeChangeCommandErrorText', () => {
 
   it.each([
     ['a gateway that gave up', new ApiError(504, 'Gateway Timeout'), 'error.timeout'],
+    ['a gateway with a bad answer', new ApiError(502, 'Bad Gateway'), 'error.unavailable'],
+    ['a server that is down', new ApiError(503, 'Service Unavailable'), 'error.unavailable'],
     [
       'a request that took too long',
       new DOMException('The request took too long', 'TimeoutError'),

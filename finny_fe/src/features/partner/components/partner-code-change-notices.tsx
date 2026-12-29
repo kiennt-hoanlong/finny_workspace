@@ -9,10 +9,11 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { usePermission } from '@/features/access';
-import { hasErrorCode } from '@/lib';
+import { focusOnMount, hasErrorCode } from '@/lib';
 import { Callout } from '@mindra-ui';
 
 import {
+  formatCodeChangeMisaReminder,
   formatCodeChangeStepActor,
   formatCompanyInactive,
   getCodeChangeCommandErrorText,
@@ -52,36 +53,44 @@ const PartnerCodeChangeCommandError = ({
   );
 };
 
-/** UC 4.10 step 8 (QT-25 d): the new code is in force here, and MISA still has the old one. */
+/**
+ * UC 4.10 step 8 (QT-25 d): the new code is in force here, and MISA still has the old one. It takes
+ * the focus, "Duyệt" being gone: it shows once.
+ */
 const PartnerCodeChangeMisaReminder = ({ change }: IPartnerCodeChangeNoticeProps) => {
   const { t } = useTranslation('partner');
-  const companies = change.misaCompanies.map(({ name }) => name).join(', ');
+  const reminder = formatCodeChangeMisaReminder(change, t);
 
-  return (
-    <Callout
-      ref={showOnScreen}
-      tone="warning"
-      title={t('codeChange.notice.misa', {
-        companies,
-        oldCode: change.oldCode,
-        newCode: change.newCode,
-      })}
-    />
-  );
+  return reminder ? (
+    <Callout ref={focusOnMount} tabIndex={-1} title={reminder} tone="warning" />
+  ) : null;
 };
 
 /**
- * Why a request was rejected. A request whose partner was merged (UC 4.10 6a) or deleted (6b)
- * meanwhile is rejected by nobody; otherwise the step that was rejected carries the reason. A
- * tablet has no "Ghi chú" column, so the reason is told here on every screen. The page of a
- * deleted partner no longer opens, so nothing links to it; nor does the partner a merge kept
- * link for a viewer without the View cell of FIN-03, whom its page would turn away.
+ * Why a request was rejected: the step that somebody rejected carries the reason. A tablet has no
+ * "Ghi chú" column, so the reason is told here on every screen. One rejected by nobody still waited
+ * when its partner was merged (UC 4.10 6a) or deleted (6b). The page of a deleted partner no longer
+ * opens, so nothing links to it; nor does the partner a merge kept link for a viewer without the
+ * View cell of FIN-03, whom its page would turn away.
  */
 const PartnerCodeChangeRejection = ({ change }: IPartnerCodeChangeNoticeProps) => {
   const { t } = useTranslation('partner');
   const canViewPartners = usePermission(EAuditModule.Fin03, EPermissionAction.View);
   const { mergedInto, partner } = change;
+  const rejected = change.steps.find(
+    ({ status }) => status === EPartnerCodeChangeStepStatus.Rejected,
+  );
 
+  if (rejected) {
+    return (
+      <Callout
+        title={t('codeChange.notice.rejected', { actor: formatCodeChangeStepActor(rejected, t) })}
+        tone="warning"
+      >
+        {rejected.rejectReason}
+      </Callout>
+    );
+  }
   if (mergedInto) {
     return (
       <Callout title={t('codeChange.notice.merged', { code: mergedInto.code })} tone="info">
@@ -93,22 +102,9 @@ const PartnerCodeChangeRejection = ({ change }: IPartnerCodeChangeNoticeProps) =
       </Callout>
     );
   }
-  if (change.isPartnerDeleted) {
-    return (
-      <Callout title={t('codeChange.notice.partnerDeleted', { code: partner.code })} tone="info" />
-    );
-  }
-  const rejected = change.steps.find(
-    ({ status }) => status === EPartnerCodeChangeStepStatus.Rejected,
-  );
-  if (!rejected) return null;
+  if (!change.isPartnerDeleted) return null;
   return (
-    <Callout
-      title={t('codeChange.notice.rejected', { actor: formatCodeChangeStepActor(rejected, t) })}
-      tone="warning"
-    >
-      {rejected.rejectReason}
-    </Callout>
+    <Callout title={t('codeChange.notice.partnerDeleted', { code: partner.code })} tone="info" />
   );
 };
 
@@ -121,7 +117,10 @@ interface IPartnerCodeChangeNoticesProps extends IPartnerCodeChangeNoticeProps {
   approved: IPartnerCodeChange | null;
   /** Why the viewer's last command failed, if it did. */
   error: unknown;
-  /** The step whose approval `error` is about, else `null`. */
+  /**
+   * The step whose approval `error` is about, once the request was read again; else `null`. Until
+   * then nobody knows whether the code changed.
+   */
   failedApproval: TPartnerCodeChangeStepRole | null;
 }
 
@@ -150,9 +149,7 @@ export const PartnerCodeChangeNotices = ({
           failedApproval={failedApproval}
         />
       ) : null}
-      {approved && approved.misaCompanies.length > 0 ? (
-        <PartnerCodeChangeMisaReminder change={approved} />
-      ) : null}
+      {approved ? <PartnerCodeChangeMisaReminder change={approved} /> : null}
       {isFrozen ? <Callout title={formatCompanyInactive(companyName, t)} tone="warning" /> : null}
       {change.viewer.isKeptOffCeoStep ? (
         <Callout title={t('codeChange.notice.keptOffCeoStep')} tone="info" />

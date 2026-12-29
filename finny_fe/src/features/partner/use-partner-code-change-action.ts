@@ -21,19 +21,24 @@ import type { TPartnerDetailAction } from './types';
  * why. A request just sent opens on its own page.
  *
  * `isAsked`: the address of the page is the one of "Đổi mã". The dialog opens by itself wherever
- * the button would open it; a merged partner gets the `refusal` of UC 4.10 3e instead.
+ * the button would open it; a merged partner gets the `refusal` of UC 4.10 3e instead. The page
+ * waits while `isSettling`, so that the dialog never opens over something the user has begun.
  */
 export const usePartnerCodeChangeAction = (partner: IPartner, isAsked: boolean) => {
   const { t } = useTranslation('partner');
   const navigate = useNavigate();
   const canSend = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
-  const { data: pendingChange, isPending } = usePendingPartnerCodeChangeQuery(partner.id);
+  const { data: pendingChange, isFetchedAfterMount } = usePendingPartnerCodeChangeQuery(
+    partner.id,
+    { isReadAgain: isAsked },
+  );
   /** `null` while the address asks for the dialog and it is not known yet whether a request waits. */
   const [isDialogOpen, setIsDialogOpen] = useState<boolean | null>(isAsked ? null : false);
   const { code, mergedInto } = partner;
+  const canChange = canSend && !mergedInto;
   // Settled once: a request that someone else sends later does not close what the user fills in.
-  if (isDialogOpen === null && !isPending) {
-    setIsDialogOpen(canSend && !pendingChange && !mergedInto);
+  if (isDialogOpen === null && (!canChange || isFetchedAfterMount)) {
+    setIsDialogOpen(canChange && !pendingChange);
   }
 
   const action: TPartnerDetailAction = {
@@ -53,11 +58,13 @@ export const usePartnerCodeChangeAction = (partner: IPartner, isAsked: boolean) 
   };
 
   const openSentChange = (change: IPartnerCodeChange): void => {
-    void navigate(getPartnerCodeChangePath(change.id));
+    // Back from the request must not land on the address that opens the dialog again.
+    void navigate(getPartnerCodeChangePath(change.id), { replace: isAsked });
   };
 
   return {
     actions: canSend ? [action] : [],
+    isSettling: isDialogOpen === null,
     isDialogOpen: isDialogOpen === true,
     closeDialog,
     openSentChange,

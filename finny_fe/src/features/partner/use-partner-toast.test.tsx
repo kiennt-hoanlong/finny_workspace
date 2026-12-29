@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 import {
   partnerBankAccountFixture,
+  partnerCodeChangeApprovedFixture,
   partnerCodeChangeFixture,
   partnerFixture,
   partnerMergeSuggestionMergedFixture,
@@ -57,6 +58,11 @@ const codeChangeWith = (
   })),
 });
 const { Approved, Rejected, Skipped, Undecided, Waiting } = EPartnerCodeChangeStepStatus;
+
+/** The approver is still on the page of the request, which says the rest itself. */
+const ON_PAGE = { isPageLeft: false };
+const PAGE_LEFT = { isPageLeft: true };
+const MISA_REMINDER = 'Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200';
 
 describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
   it.each<[string, TSay]>([
@@ -126,7 +132,8 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
     ],
     [
       'Đã duyệt bước Tổng giám đốc. Mã đổi thành DT00200',
-      (toast) => toast.showCodeChangeApproved(codeChangeWith(Approved, Approved), ECompanyRole.Ceo),
+      (toast) =>
+        toast.showCodeChangeApproved(codeChangeWith(Approved, Approved), ECompanyRole.Ceo, ON_PAGE),
     ],
     [
       'Đã duyệt bước kế toán trưởng. Mã đổi thành DT00200',
@@ -134,6 +141,7 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
         toast.showCodeChangeApproved(
           codeChangeWith(Approved, Skipped),
           ECompanyRole.ChiefAccountant,
+          ON_PAGE,
         ),
     ],
     [
@@ -170,7 +178,11 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
   ])('says where an approval sent a request that %s since', async (_case, ceo) => {
     const change = codeChangeWith(Approved, ceo);
     renderWithProviders(
-      <Say say={(toast) => toast.showCodeChangeApproved(change, ECompanyRole.ChiefAccountant)} />,
+      <Say
+        say={(toast) =>
+          toast.showCodeChangeApproved(change, ECompanyRole.ChiefAccountant, PAGE_LEFT)
+        }
+      />,
       { locale: 'vi' },
     );
 
@@ -179,5 +191,24 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
     expect(
       screen.getByText('Đã duyệt bước kế toán trưởng. Yêu cầu chuyển sang Tổng giám đốc Hoàn Long'),
     ).toBeVisible();
+  });
+
+  it.each([
+    ['reminds of MISA once the page that would is left', PAGE_LEFT, 1],
+    ['leaves the reminder of MISA to the page while it is there', ON_PAGE, 0],
+  ])('%s (UC 4.10 8)', async (_case, where, reminders) => {
+    renderWithProviders(
+      <Say
+        say={(toast) =>
+          toast.showCodeChangeApproved(partnerCodeChangeApprovedFixture, ECompanyRole.Ceo, where)
+        }
+      />,
+      { locale: 'vi' },
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'say' }));
+
+    expect(screen.getByText('Đã duyệt bước Tổng giám đốc. Mã đổi thành DT00200')).toBeVisible();
+    expect(screen.queryAllByText(MISA_REMINDER)).toHaveLength(reminders);
   });
 });

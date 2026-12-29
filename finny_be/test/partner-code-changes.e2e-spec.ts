@@ -18,6 +18,7 @@ import {
 import { CompanyRole, EmployeeStatus, UserStatus } from '@prisma/client';
 import { z } from 'zod';
 import { ENotificationKind } from '../src/modules/notifications/notification-kinds';
+import { PartnerMisaRemindersService } from '../src/modules/partners/partner-misa-reminders.service';
 import { createCompany, createEmployee, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
@@ -838,6 +839,49 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     await expect(send(partner, 'DT00201', chiefAccountant)).resolves.toMatchObject({
       status: Pending,
     });
+  });
+
+  it('changes nothing when the last approval fails halfway, and the same approval sent again goes through (UC 4.10 6c)', async () => {
+    const partner = await createPartner('DT00126');
+    const sent = await send(partner, 'DT00200', accountant);
+    decided(await approve(sent, ChiefAccountant, chiefAccountant));
+    const { prisma } = app;
+    const state = async () => ({
+      partner: await prisma.partner.findUniqueOrThrow({ where: { id: partner.id } }),
+      request: await prisma.partnerCodeChange.findUniqueOrThrow({
+        where: { id: sent.id },
+        select: { status: true, closedAt: true, misaCompanyIds: true },
+      }),
+      decisions: await prisma.partnerCodeChangeApproval.findMany({
+        where: { changeId: sent.id },
+        select: { approverRole: true, decidedById: true },
+      }),
+      notices: await prisma.notificationOutbox.count(),
+      auditLines: await prisma.auditLog.count(),
+    });
+    const before = await state();
+    // The last step of the approval, once every other row of its transaction is written.
+    const failure = jest
+      .spyOn(app.get(PartnerMisaRemindersService), 'recordCodeChange')
+      .mockRejectedValueOnce(new Error('The connection to the database was lost'));
+
+    const reply = await approve(sent, Ceo, ceo).finally(() => failure.mockRestore());
+
+    expect(statusAndCode(reply)).toEqual([500, EApiErrorCode.Internal]);
+    await expect(state()).resolves.toEqual(before);
+    expect(before).toMatchObject({
+      partner: { code: 'DT00126' },
+      request: { status: Pending, closedAt: null },
+      decisions: [{ approverRole: ChiefAccountant, decidedById: chiefAccountant.id }],
+    });
+    await expect(read(sent, ceo)).resolves.toMatchObject({
+      status: Pending,
+      viewer: { decidableRole: Ceo },
+    });
+
+    // "Hãy thử lại": the same approval then changes the code.
+    expect(decided(await approve(sent, Ceo, ceo)).status).toBe(Approved);
+    await expect(codeOf(partner)).resolves.toBe('DT00200');
   });
 
   it('gives the new code to one partner when another is added with it while the change is approved (UC 4.10 6c)', async () => {

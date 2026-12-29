@@ -5,7 +5,7 @@ import {
   partnerTaxCodeProblem,
 } from '@finny/shared';
 
-import { getErrorTextKey, getErrorTextWithCode, isApiError } from '@/lib';
+import { getErrorTextKey, getErrorTextWithCode, hasErrorCode, isApiError } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
 import type {
@@ -147,6 +147,10 @@ const CHANGED_BY_OTHERS: TPartnerMergeErrorKeyByCode = {
   [EApiErrorCode.NotFound]: 'common:error.changedSinceRead',
 };
 
+/** Whether a merge command failed because of what someone else did first (`CHANGED_BY_OTHERS`). */
+export const isMergeChangedByOthers = (error: unknown): boolean =>
+  isApiError(error) && error.code in CHANGED_BY_OTHERS;
+
 /**
  * The rules of UC 4.9 the server checks a command against, in the words of exceptions 1a and 2c
  * to 3c. A pair a user puts together may be one partner twice (1a).
@@ -165,20 +169,31 @@ const MERGE_ERROR_BY_COMMAND: Record<TPartnerMergeCommand, TPartnerMergeErrorKey
   reject: CHANGED_BY_OTHERS,
 };
 
+/** What the card "Xác nhận" checks too, by the suggestion as the page last read it. */
+const CARD_CODES = [
+  EApiErrorCode.PartnerMergeCodeMismatch,
+  EApiErrorCode.PartnerMergeVerificationRequired,
+] as const;
+
 /**
  * Why a merge command failed: the merge rules in the words of UC 4.9, the rest in the words the
  * whole app uses (`common:error.*`). `codeMismatch` comes without its `code`, the partner code to
- * type, which the page knows.
+ * type, which the page knows. `isReadAgain`: the suggestion was read after a merge failed, and waits.
  */
 export const getPartnerMergeErrorText = (
   error: unknown,
   command: TPartnerMergeCommand,
+  isReadAgain = false,
 ): IPartnerMergeErrorText => {
   const own = isApiError(error) ? MERGE_ERROR_BY_COMMAND[command][error.code] : undefined;
-  if (own) return { key: own };
-  // A merge runs in one transaction, so a refusal with no words of its own changed nothing (4a).
-  // Not so after a timeout, or an answer that breaks the contract: the merge may have gone through.
-  if (command === 'confirm' && isApiError(error) && getErrorTextKey(error) === 'error.unexpected') {
+  // The card checks both before it sends: the pair changed since it was read, and the code to type
+  // or the box of the note shows once it is read again.
+  const isCardOutdated = own !== undefined && !isReadAgain && hasErrorCode(error, ...CARD_CODES);
+  if (own) return { key: isCardOutdated ? 'common:error.changedSinceRead' : own };
+  // A merge runs in one transaction, which the server undid whole (4a). Not said after a timeout, or
+  // an answer that breaks the contract: the merge may still go through.
+  const isUnexplained = isApiError(error) && getErrorTextKey(error) === 'error.unexpected';
+  if (command === 'confirm' && isReadAgain && isUnexplained) {
     return { key: 'partner:merge.confirm.failed' };
   }
   const { key, code } = getErrorTextWithCode(error);

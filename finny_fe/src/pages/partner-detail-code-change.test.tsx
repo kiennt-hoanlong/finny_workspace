@@ -1,6 +1,9 @@
 import {
   composePermissionCode,
+  EApiErrorCode,
   EAuditModule,
+  EAuditObjectType,
+  ECompanyRole,
   EPartnerStatus,
   EPermissionAction,
 } from '@finny/shared';
@@ -9,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
+import { partnerKeys } from '@/features/partner';
 import {
   hoanLongFixture,
   partnerCodeChangeFixture,
@@ -24,7 +28,7 @@ import { ChangePartnerCodePage } from './change-partner-code-page';
 import { PartnerCodeChangePage } from './partner-code-change-page';
 import { PartnerDetailPage } from './partner-detail-page';
 
-import type { IPartner } from '@finny/shared';
+import type { IPartner, IPartnerCodeChange } from '@finny/shared';
 
 const VIEW = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
 const UPDATE = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Update);
@@ -58,13 +62,17 @@ const renderPartnerPage = (
   );
 };
 
-/** A request for the partner waits for approval, whoever sent it. */
-const letRequestWait = (): void => {
-  server.use(
-    http.get('*/partners/:id/code-changes/pending', () =>
-      HttpResponse.json(partnerCodeChangeFixture),
-    ),
-  );
+/** The request of the partner that waits for approval, whoever sent it: `null` for none. */
+const answerPending = (change: IPartnerCodeChange | null): void => {
+  server.use(http.get('*/partners/:id/code-changes/pending', () => HttpResponse.json(change)));
+};
+const letRequestWait = (): void => answerPending(partnerCodeChangeFixture);
+
+/** Fills in the send dialog, then sends. */
+const sendFrom = async (dialog: HTMLElement): Promise<void> => {
+  await userEvent.type(within(dialog).getByLabelText('Mã mới'), 'DT00200');
+  await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Khớp mã trên hợp đồng');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Gửi duyệt' }));
 };
 
 /** Keeps the body of every request sent for the partner's code. */
@@ -114,6 +122,37 @@ describe('"Đổi mã" on the partner page', () => {
       'Chờ duyệt',
     );
     expect(screen.getByRole('button', { name: 'Rút đề nghị' })).toBeInTheDocument();
+  });
+
+  it('keeps the dialog, which says who deleted the partner meanwhile (MSG-CHUNG-10)', async () => {
+    stubViewportWidth(1440);
+    renderPartnerPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Đổi mã' }));
+    server.use(
+      http.post('*/partners/:id/code-changes', () => {
+        const mentions = [
+          EAuditObjectType.Partner,
+          'DT00126',
+          '',
+          'Trần Thị Bình',
+          ECompanyRole.Accountant,
+          '2027-01-12T03:05:00.000Z',
+        ];
+        return HttpResponse.json({ code: EApiErrorCode.RecordRemoved, mentions }, { status: 409 });
+      }),
+      http.get('*/partners/:id', () =>
+        HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 }),
+      ),
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Đổi mã đối tác' });
+    await sendFrom(dialog);
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Đối tác DT00126 đã được Trần Thị Bình, Kế toán, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
+    );
+    expect(within(dialog).getByLabelText('Lý do')).toHaveValue('Khớp mã trên hợp đồng');
+    expect(screen.queryByText('Không tìm thấy trang')).not.toBeInTheDocument();
   });
 
   it('opens the dialog from "…" on a tablet, and "Hủy" closes it', async () => {
@@ -199,16 +238,63 @@ describe('the address of "Đổi mã" (UC 4.10)', () => {
   it('sends the request, then opens it', async () => {
     const bodies = watchSentRequests();
     const { router } = openAddress();
-    const dialog = await screen.findByRole('dialog', { name: 'Đổi mã đối tác' });
 
-    await userEvent.type(within(dialog).getByLabelText('Mã mới'), 'DT00200');
-    await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Khớp mã trên hợp đồng');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Gửi duyệt' }));
+    await sendFrom(await screen.findByRole('dialog', { name: 'Đổi mã đối tác' }));
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/catalogs/partners/code-changes/pcc-1'),
     );
+    // Back from the request does not open the dialog again.
+    expect(router.state.historyAction).toBe('REPLACE');
     expect(bodies).toEqual([{ newCode: 'DT00200', reason: 'Khớp mã trên hợp đồng' }]);
+  });
+
+  it('shows the page once it knows whether a request waits, so nothing is begun under it', async () => {
+    const pending = Promise.withResolvers<undefined>();
+    server.use(
+      http.get('*/partners/:id/code-changes/pending', async () => {
+        await pending.promise;
+        return HttpResponse.json(null);
+      }),
+    );
+    const { container, queryClient } = openAddress();
+    await waitFor(() =>
+      expect(queryClient.getQueryData(partnerKeys.detail(partner.id))).toBeDefined(),
+    );
+
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+
+    pending.resolve(undefined);
+    expect(await screen.findByRole('dialog', { name: 'Đổi mã đối tác' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['opens nothing over a request sent since the page last read', null, partnerCodeChangeFixture],
+    ['opens the dialog once the request last read is decided', partnerCodeChangeFixture, null],
+  ])('%s', async (_case, before, now) => {
+    answerPending(before);
+    const { router, queryClient } = renderPartnerPage();
+    // As in the app, where what was read a moment ago passes for fresh.
+    queryClient.setQueryDefaults(partnerKeys.all, { staleTime: Infinity });
+    await screen.findByRole('button', { name: 'Đổi mã' });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    answerPending(now);
+    await act(async () => router.navigate(`${PARTNER}/change-code`));
+
+    expect(await screen.findByRole('button', { name: 'Đổi mã' })).toBeInTheDocument();
+    expect(screen.queryAllByRole('dialog', { name: 'Đổi mã đối tác' })).toHaveLength(now ? 0 : 1);
+    expect(screen.queryAllByText(WAITING)).toHaveLength(now ? 1 : 0);
+  });
+
+  it('opens the dialog though the waiting request cannot be read: the server checks again', async () => {
+    server.use(
+      http.get('*/partners/:id/code-changes/pending', () => HttpResponse.json({}, { status: 500 })),
+    );
+    openAddress();
+
+    expect(await screen.findByRole('dialog', { name: 'Đổi mã đối tác' })).toBeInTheDocument();
   });
 
   it('opens nothing while a request waits, which the page tells (3c)', async () => {

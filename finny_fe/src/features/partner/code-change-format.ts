@@ -6,6 +6,7 @@ import {
 
 import { formatVnDateTime, getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
 
+import { formatCompanyNames } from './format';
 import { getPartnerErrorText } from './partner-error-text';
 
 import type {
@@ -147,6 +148,26 @@ export const formatCodeChangeApprovers = (
 export const formatCompanyInactive = (company: string, t: TTranslate): string =>
   t('company.inactiveNotice', { ns: 'common', company });
 
+/**
+ * "Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200" (UC 4.10 8, QT-25 d); `undefined`
+ * while the code has not changed, which leaves no company to remind of.
+ */
+export const formatCodeChangeMisaReminder = (
+  {
+    misaCompanies,
+    oldCode,
+    newCode,
+  }: Pick<IPartnerCodeChange, 'misaCompanies' | 'oldCode' | 'newCode'>,
+  t: TTranslate,
+): string | undefined =>
+  misaCompanies.length > 0
+    ? t('codeChange.notice.misa', {
+        companies: formatCompanyNames(misaCompanies),
+        oldCode,
+        newCode,
+      })
+    : undefined;
+
 /** What the sentences of a failed "Gửi duyệt" name. */
 interface ICodeChangeSendNames {
   /** The working company, which the request would belong to. */
@@ -173,16 +194,16 @@ export const getCodeChangeSendErrorText = (
   return getPartnerErrorText(error, 'changeCode', t, tCommon);
 };
 
-/** Whether approving the step of `role` changes the code: no other step is left to decide. */
+/** Whether approving the step of `role` changes the code: it waits, and is the last one to. */
 export const isLastCodeChangeStep = (
   steps: Pick<IPartnerCodeChangeStep, 'role' | 'status'>[],
   role: TPartnerCodeChangeStepRole,
 ): boolean =>
-  steps.every(
-    (step) =>
-      step.role === role ||
-      step.status === EPartnerCodeChangeStepStatus.Approved ||
-      step.status === EPartnerCodeChangeStepStatus.Skipped,
+  steps.every((step) =>
+    step.role === role
+      ? step.status === EPartnerCodeChangeStepStatus.Waiting
+      : step.status === EPartnerCodeChangeStepStatus.Approved ||
+        step.status === EPartnerCodeChangeStepStatus.Skipped,
   );
 
 /** What the sentences of a failed command name, and what decides which one fits. */
@@ -191,7 +212,7 @@ interface ICodeChangeCommandFacts {
   company: string;
   /** The code the request asks for. */
   newCode: string;
-  /** The approval that would have changed the code. */
+  /** The approval that would have changed the code: the request, read since, still waits for it. */
   isLastApproval?: boolean;
 }
 
@@ -215,8 +236,8 @@ export const getCodeChangeCommandErrorText = (
   if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) {
     return formatCompanyInactive(company, t);
   }
-  // The code changes in one transaction, so a refusal with no words of its own changed nothing (6c).
-  // Not said after a timeout, or an answer that breaks the contract: the code may have changed.
+  // The code changes in one transaction, which the server undid whole (6c). Not said after a timeout,
+  // or an answer that breaks the contract: the code may still change.
   if (isLastApproval && isApiError(error) && getErrorTextKey(error) === 'error.unexpected') {
     return t('codeChange.notice.rolledBack');
   }

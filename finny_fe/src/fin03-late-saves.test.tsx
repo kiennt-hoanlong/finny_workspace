@@ -1,4 +1,4 @@
-import { EPartnerStatus, EPermissionAction } from '@finny/shared';
+import { ECompanyRole, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -8,6 +8,7 @@ import {
   fillNewPartner,
   FIN03_LEADS_AWAY,
   fin03Cells,
+  partnerCodeChangeFixture,
   partnerDuplicateSuggestionFixtures,
   partnerFixture,
   partnerMergeSuggestionFixture,
@@ -33,6 +34,8 @@ interface ILateSave extends IAppRow {
   send: () => Promise<void>;
   /** What the corner of the screen says once it went through. */
   said: string;
+  /** What it reminds of under that, for the page that no longer can. */
+  reminder?: string;
 }
 
 const SAID_BY_FORM: Record<string, string> = {
@@ -44,13 +47,46 @@ const SAID_BY_FORM: Record<string, string> = {
 };
 
 const { first, second } = partnerMergeSuggestionFixture;
+const MERGE = `${PARTNERS}/merge-suggestions/${partnerMergeSuggestionFixture.id}`;
+/** The box of the card that confirms a merge. */
+const CODE_TO_CONFIRM = 'Gõ mã đối tác bị gộp để xác nhận';
 /** The request that waits for the chief accountant, whom the test user is. */
 const CODE_CHANGE = `${PARTNERS}/code-changes/pcc-2`;
 const PARTNER = `${PARTNERS}/${partnerFixture.id}`;
 
-/** Agrees in the question `title` asks. */
-const agree = async (title: string, answer: string): Promise<void> =>
-  press(answer, await screen.findByRole('dialog', { name: title }));
+/** Types the code of the partner merged away, then confirms. */
+const confirmMerge = async (): Promise<void> => {
+  await userEvent.type(await screen.findByLabelText(CODE_TO_CONFIRM), 'DT00131');
+  await press('Xác nhận gộp');
+};
+const MERGED = {
+  said: 'Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ',
+  reminder: 'Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125',
+};
+
+/** The other request, `pcc-1`, waits for the test user too: at its last step. */
+const LAST_STEP = `${PARTNERS}/code-changes/${partnerCodeChangeFixture.id}`;
+const offerLastStep = (): void =>
+  server.use(
+    http.get(`*/api/backend/partner-code-changes/${partnerCodeChangeFixture.id}`, () =>
+      HttpResponse.json({
+        ...partnerCodeChangeFixture,
+        viewer: { canWithdraw: false, decidableRole: ECompanyRole.Ceo, isKeptOffCeoStep: false },
+      }),
+    ),
+  );
+const CODE_CHANGED = {
+  said: 'Đã duyệt bước Tổng giám đốc. Mã đổi thành DT00200',
+  reminder: 'Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200',
+};
+
+/** Agrees in the question `title` asks. One that reads first is another dialog while it does. */
+const agree = async (title: string, answer: string): Promise<void> => {
+  const button = await waitFor(() =>
+    within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: answer }),
+  );
+  await userEvent.click(button);
+};
 
 const SAVES: ILateSave[] = [
   ...FIN03_LEADS_AWAY.map(({ fill, save, ...row }) => ({
@@ -104,19 +140,15 @@ const SAVES: ILateSave[] = [
   {
     name: 'Xác nhận gộp',
     files: ['partner/use-partner-merge-decision.ts'],
-    route: `${PARTNERS}/merge-suggestions/${partnerMergeSuggestionFixture.id}`,
+    route: MERGE,
     permissions: fin03Cells(),
-    send: async () => {
-      const code = await screen.findByLabelText('Gõ mã đối tác bị gộp để xác nhận');
-      await userEvent.type(code, 'DT00131');
-      await press('Xác nhận gộp');
-    },
-    said: 'Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ',
+    send: confirmMerge,
+    ...MERGED,
   },
   {
     name: 'Rút đề nghị đổi mã',
     files: ['partner/use-partner-code-change-commands.ts'],
-    route: `${PARTNERS}/code-changes/pcc-1`,
+    route: LAST_STEP,
     send: async () => {
       await press('Rút đề nghị');
       await agree('Rút đề nghị đổi mã DT00126 thành DT00200?', 'Rút đề nghị');
@@ -129,6 +161,14 @@ const SAVES: ILateSave[] = [
     route: CODE_CHANGE,
     send: async () => press('Duyệt'),
     said: 'Đã duyệt bước kế toán trưởng. Yêu cầu chuyển sang Tổng giám đốc Hoàn Long',
+  },
+  {
+    name: 'Duyệt đổi mã, bước cuối',
+    files: ['partner/use-partner-code-change-commands.ts'],
+    route: LAST_STEP,
+    serve: offerLastStep,
+    send: async () => press('Duyệt'),
+    ...CODE_CHANGED,
   },
   {
     name: 'Từ chối đổi mã',
@@ -258,6 +298,11 @@ const leave = async (goBack: () => Promise<void>): Promise<void> => {
   }
 };
 
+const expectTold = async ({ said, reminder }: Pick<ILateSave, 'said' | 'reminder'>) => {
+  const toast = (await screen.findByText(said)).closest('[role="status"]');
+  expect(toast).toHaveTextContent(reminder ? `${said}${reminder}` : said);
+};
+
 refuseConsoleErrors();
 
 beforeEach(() => {
@@ -291,9 +336,60 @@ describe('a write of FIN-03 answered once its page was left (FIN-01 mục 6 dòn
     expect(router.state.location.pathname).toBe(CATALOGS);
     answer();
 
-    expect(await screen.findByText(row.said)).toBeInTheDocument();
+    await expectTold(row);
     expect(router.state.location.pathname).toBe(CATALOGS);
     expect(held).toHaveLength(1);
+  });
+
+  // The card goes once it decided, and the question with it: the user leaves without a word.
+  it.each<Pick<ILateSave, 'name' | 'route' | 'serve' | 'send' | 'said' | 'reminder'>>([
+    { name: 'Xác nhận gộp', route: MERGE, send: confirmMerge, ...MERGED },
+    {
+      name: 'Từ chối đề xuất gộp',
+      route: MERGE,
+      send: async () => {
+        await userEvent.type(await screen.findByLabelText(CODE_TO_CONFIRM), 'DT00131');
+        await press('Không phải một đối tượng');
+        await userEvent.type(screen.getByLabelText('Lý do'), 'Hai công ty khác nhau');
+        await press('Từ chối đề xuất');
+      },
+      said: SAID_BY_FORM['Từ chối đề xuất gộp'] ?? '',
+    },
+    {
+      name: 'Duyệt đổi mã, bước cuối',
+      route: LAST_STEP,
+      serve: offerLastStep,
+      send: async () => {
+        await userEvent.type(await screen.findByLabelText('Lý do'), 'Khớp hợp đồng');
+        await press('Duyệt');
+      },
+      ...CODE_CHANGED,
+    },
+  ])('$name: tells it while the user is asked about leaving, then lets them go', async (row) => {
+    // The frame of an accountant has no list of requests to read again before the page is told.
+    server.use(
+      http.get('*/api/backend/me/approver-status', () =>
+        HttpResponse.json({ showsPendingApprovals: false }),
+      ),
+    );
+    const { held, answer } = holdWrites();
+    row.serve?.();
+    const { router } = renderFin02App({
+      routes,
+      route: row.route,
+      history: [CATALOGS],
+      permissions: fin03Cells(),
+    });
+    await row.send();
+    await waitFor(() => expect(held).toHaveLength(1));
+
+    await act(async () => router.navigate(-1));
+    expect(await screen.findByRole('dialog', { name: LEAVE })).toBeInTheDocument();
+    answer();
+
+    await expectTold(row);
+    await waitFor(() => expect(router.state.location.pathname).toBe(CATALOGS));
+    expect(screen.queryByRole('dialog', { name: LEAVE })).not.toBeInTheDocument();
   });
 });
 
@@ -301,8 +397,8 @@ describe('a card that decides, left with something typed in it (MSG-CHUNG-37)', 
   it.each([
     {
       name: 'the code that confirms a merge',
-      route: `${PARTNERS}/merge-suggestions/${partnerMergeSuggestionFixture.id}`,
-      box: 'Gõ mã đối tác bị gộp để xác nhận',
+      route: MERGE,
+      box: CODE_TO_CONFIRM,
     },
     { name: 'the reason to reject a change of code', route: CODE_CHANGE, box: 'Lý do' },
   ])('asks about $name, which "Ở lại" keeps', async ({ route, box }) => {

@@ -153,6 +153,21 @@ describe('leaving a form of the partner directory with typed data (FIN-03 mục 
     await answer('Vẫn rời đi');
 
     await waitFor(() => expect(path()).toBe(PARTNER));
+    // The page of the partner is drawn anew: only then would a dialog open by itself.
+    expect(await screen.findByRole('button', { name: 'Đổi mã' })).toBeEnabled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('asks nothing of "Gửi duyệt" at the address of "Đổi mã", which Back does not reach', async () => {
+    const { path, goBack } = await openFromList(`${PARTNER}/change-code`);
+    await userEvent.type(await screen.findByLabelText('Mã mới'), 'DT00200');
+    await userEvent.type(screen.getByLabelText('Lý do'), 'Khớp mã trên hợp đồng');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi duyệt' }));
+
+    expect(await screen.findByRole('heading', { name: 'Yêu cầu đổi mã' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await goBack();
+    await waitFor(() => expect(path()).toBe(LIST));
   });
 });

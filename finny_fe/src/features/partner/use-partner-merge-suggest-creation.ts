@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { useSessionQuery } from '@/features/auth';
-import { isApiError, isConnectionLost, useIsMounted } from '@/lib';
+import { isApiError, useIsMounted } from '@/lib';
 
 import { getPartnerMergeSuggestionPath } from './config';
 import { getPartnerMergeErrorText } from './format';
@@ -32,6 +32,12 @@ interface IPartnerMergeSuggestCreation {
 /** The compare page opens on the suggestion already waiting for the pair (1d), and says so. */
 const EXISTING_SUGGESTION: TPartnerMergeLandingState = { mergeSuggestionNotice: 'existing' };
 
+/** The clock of the computer may be ahead of the server's, which dates a suggestion. */
+const CLOCK_GAP_MS = 60_000;
+
+/** The request may have been carried out: no answer came, or the server broke down on its own. */
+const mayBeDone = (error: Error): boolean => !isApiError(error) || error.status >= 500;
+
 /**
  * "Thêm đề xuất" in the dialog of design 4.9 Bước 2 (UC 4.9 step 1). One request at a time, never
  * sent again on its own: a click or Enter while one is on its way does nothing. The suggestion
@@ -46,12 +52,16 @@ export const usePartnerMergeSuggestCreation = (pickedId: string): IPartnerMergeS
   const toast = usePartnerToast();
   const isMounted = useIsMounted();
   const userId = useSessionQuery().data?.id;
-  /** The second partner of a request that ended without an answer: it may have gone through. */
-  const unansweredId = useRef<string | null>(null);
+  /** By its second partner, when a request that may have been carried out unseen was first sent. */
+  const unseenSince = useRef(new Map<string, number>());
   const creation = useCreatePartnerMergeSuggestionMutation(({ suggestion, isExisting }) => {
-    const { first, second, createdBy } = suggestion;
-    const isMadeBefore = second.partner.id === unansweredId.current && createdBy?.id === userId;
-    const isNew = !isExisting || isMadeBefore;
+    const { first, second, createdBy, createdAt } = suggestion;
+    const sentAt = unseenSince.current.get(second.partner.id);
+    const isMadeUnseen =
+      sentAt !== undefined &&
+      createdBy?.id === userId &&
+      Date.parse(createdAt) >= sentAt - CLOCK_GAP_MS;
+    const isNew = !isExisting || isMadeUnseen;
     if (isNew) toast.showMergeSuggested(first.partner, second.partner);
     if (!isMounted()) return;
     void navigate(getPartnerMergeSuggestionPath(suggestion.id), {
@@ -77,11 +87,12 @@ export const usePartnerMergeSuggestCreation = (pickedId: string): IPartnerMergeS
     create: (input) => {
       if (isSending.current) return;
       isSending.current = true;
+      const { secondPartnerId } = input;
+      const sentAt = Date.now();
       creation.mutate(input, {
         onError: (error) => {
-          if (!isApiError(error) || isConnectionLost(error)) {
-            unansweredId.current = input.secondPartnerId;
-          }
+          if (!mayBeDone(error) || unseenSince.current.has(secondPartnerId)) return;
+          unseenSince.current.set(secondPartnerId, sentAt);
         },
         onSettled: () => {
           isSending.current = false;

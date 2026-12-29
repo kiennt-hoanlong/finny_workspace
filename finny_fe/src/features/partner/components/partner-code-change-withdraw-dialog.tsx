@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { useFocusAfterSend } from '@/lib';
+import { useFocusAfterSend, useHoldEscape } from '@/lib';
 import {
   Button,
   Callout,
@@ -32,7 +32,8 @@ interface IPartnerCodeChangeWithdrawDialogProps {
 
 /**
  * Asks the sender before a pending request to change a partner's code is withdrawn (design 4.10,
- * step 2, exception 3d).
+ * step 2, exception 3d). A withdrawal on its way cannot be called back: until it is answered,
+ * neither "Không" nor Escape closes the dialog.
  */
 export const PartnerCodeChangeWithdrawDialog = ({
   oldCode,
@@ -45,10 +46,14 @@ export const PartnerCodeChangeWithdrawDialog = ({
 }: IPartnerCodeChangeWithdrawDialogProps) => {
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
+  useHoldEscape(isPending);
   useFocusAfterSend(isPending);
+  const handleOpenChange = (): void => {
+    if (!isPending) onDismiss();
+  };
 
   return (
-    <Dialog open onOpenChange={onDismiss}>
+    <Dialog open onOpenChange={handleOpenChange}>
       <DialogHeader>
         <DialogTitle>{t('codeChange.withdraw.title', { oldCode, newCode })}</DialogTitle>
         <DialogDescription>{t('codeChange.withdraw.description', { oldCode })}</DialogDescription>
@@ -65,7 +70,7 @@ export const PartnerCodeChangeWithdrawDialog = ({
         />
       ) : null}
       <DialogFooter>
-        <Button onClick={onDismiss} variant="outline">
+        <Button disabled={isPending} onClick={onDismiss} variant="outline">
           {t('codeChange.withdraw.cancel')}
         </Button>
         <Button disabled={isPending} onClick={onConfirm}>

@@ -219,7 +219,8 @@ describe('PartnerCodeChangeDialog', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Chưa gửi được yêu cầu');
-    expect(alert).toHaveTextContent(message);
+    // The session names the company: here nothing waits for it to be read, as the app does.
+    await waitFor(() => expect(alert).toHaveTextContent(message));
     expect(screen.getByRole('button', { name: 'Gửi duyệt' })).toBeEnabled();
   });
 

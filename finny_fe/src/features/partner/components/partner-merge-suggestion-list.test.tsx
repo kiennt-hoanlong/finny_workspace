@@ -412,6 +412,30 @@ describe('PartnerMergeSuggestionList', () => {
     expect(card).toHaveAttribute('aria-busy', 'false');
   });
 
+  it('does not tell of the next status in the words for the last one, which was empty', async () => {
+    // The suggestions waiting wait until the test gives them.
+    const waiting = Promise.withResolvers<TSuggestionPage>();
+    server.use(
+      http.get('*/partner-merge-suggestions', async ({ request }) => {
+        const status = new URL(request.url).searchParams.get('status');
+        const isWaiting = status === EPartnerMergeSuggestionStatus.Pending;
+        return HttpResponse.json(isWaiting ? await waiting.promise : emptyPage);
+      }),
+    );
+    renderSuggestions({ searchParams: '?status=MERGED' });
+    expect(await screen.findByText('No matching results')).toBeInTheDocument();
+
+    await chooseStatus('Pending');
+
+    expect(await screen.findByText('loading suggestions')).toBeInTheDocument();
+    expect(
+      screen.queryByText('No merge suggestion is waiting for confirmation'),
+    ).not.toBeInTheDocument();
+
+    waiting.resolve(waitingPage);
+    expect(await screen.findByRole('heading', { name: '3 suggestions' })).toBeInTheDocument();
+  });
+
   it('opens the compare page from anywhere on a row', async () => {
     answerSuggestions(waitingPage);
     const { router } = renderSuggestions();

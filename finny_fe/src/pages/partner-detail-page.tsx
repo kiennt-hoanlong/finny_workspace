@@ -18,6 +18,7 @@ import {
   usePartnerMergeSuggestAction,
   usePartnerStatusAction,
 } from '@/features/partner';
+import { Skeleton } from '@mindra-ui';
 
 import { PartnerLoader } from './partner-loader';
 import styles from './partner-page.module.css';
@@ -43,6 +44,7 @@ const PartnerDetail = ({ partner, isChangingCode }: IPartnerDetailProps) => {
   const status = usePartnerStatusAction(partner);
   const deletion = usePartnerDeleteAction(partner);
 
+  if (changeCode.isSettling) return <Skeleton aria-busy="true" className={styles.skeleton} />;
   return (
     <article className={styles.page}>
       <PageTitle title={`${partner.code} ${partner.name}`} />
