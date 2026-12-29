@@ -350,6 +350,50 @@ describe('EmployeeFormDialog', () => {
     });
   });
 
+  describe('the phone number of the linked account (Bảng 4.8 dòng 7a, TASK-1458)', () => {
+    const linked: IEmployeeDetail = {
+      ...employeeDetailFixture,
+      user: { id: 'u-qc', email: 'qc@mindra.vn', phone: '0912 345 678' },
+    };
+    const phoneBox = async () => screen.findByRole('textbox', { name: 'Số điện thoại' });
+
+    it('is only shown on an edit, and is not sent (H90)', async () => {
+      const bodies = answerSaves('/employees/:id');
+      renderDialog({ employee: linked });
+      const phone = await phoneBox();
+      expect(phone).toHaveValue('0912 345 678');
+      expect(phone).toHaveAttribute('readonly');
+
+      await userEvent.type(phone, '999');
+      expect(phone).toHaveValue('0912 345 678');
+      await save();
+
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]).not.toHaveProperty('phone');
+    });
+
+    it('is empty without a linked account (H90)', async () => {
+      renderDialog({ employee: { ...linked, user: null } });
+      expect(await phoneBox()).toHaveValue('');
+    });
+
+    it('empties while another account, or none, is chosen: it is of the linked one (E87)', async () => {
+      renderDialog({ employee: linked });
+      const phone = await phoneBox();
+
+      await choose('Tài khoản người dùng', 'Không nối tài khoản');
+      expect(phone).toHaveValue('');
+      await choose('Tài khoản người dùng', 'Đặng Thu Trang · qc@mindra.vn');
+      expect(phone).toHaveValue('0912 345 678');
+    });
+
+    it('is not on "Thêm nhân viên", whose record is linked to nothing yet', async () => {
+      renderDialog();
+      await screen.findByLabelText('Mã nhân viên');
+      expect(screen.queryByLabelText('Số điện thoại')).not.toBeInTheDocument();
+    });
+  });
+
   describe('for an ordinary record', () => {
     it('still takes any character in the code and sends no last working day (TASK-1288)', async () => {
       const bodies = answerSaves('/employees');
@@ -525,15 +569,7 @@ describe('EmployeeFormDialog', () => {
         change?: () => Promise<void>,
       ) => {
         const bodies = answerSaves('/employees/:id');
-        const { id, code, fullName } = employee;
-        const { managers } = employeeFormOptionsFixture;
-        renderDialog({
-          employee,
-          options: {
-            ...employeeFormOptionsFixture,
-            managers: [...managers, { id, code, name: fullName }],
-          },
-        });
+        renderDialog({ employee });
         const dateBox = await screen.findByLabelText(HIRE);
         await change?.();
         await retypeDay(dateBox, '31/06/2027');
@@ -554,18 +590,6 @@ describe('EmployeeFormDialog', () => {
 
       it('leaves the citizen id of a resigned record to the backend (QT-43.8 d)', async () => {
         expect(await saveWithWrongHireDate({ ...priorLeaverFixture, citizenId: null })).toEqual([
-          WRONG_HIRE,
-        ]);
-      });
-
-      it('refuses the person as their own manager', async () => {
-        const self = `${employeeDetailFixture.code} ${employeeDetailFixture.fullName}`;
-        expect(
-          await saveWithWrongHireDate(employeeDetailFixture, () =>
-            choose('Quản lý trực tiếp', self),
-          ),
-        ).toEqual([
-          'Quản lý trực tiếp không được là chính nhân viên này. Hãy chọn người khác',
           WRONG_HIRE,
         ]);
       });

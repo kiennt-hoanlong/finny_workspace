@@ -44,6 +44,8 @@
     "changeRehire": "Sửa ngày làm việc lại",
     "cancelRehire": "Hủy làm việc lại",
     "reveal": "Hiện",
+    "hide": "Ẩn",
+    "retype": "Nhập lại",
     "cancel": "Hủy",
     "close": "Đóng",
     "save": "Lưu",
@@ -57,6 +59,7 @@
     "no": "Không"
   },
   "viewOnly": "Chỉ người giữ vai trò Nhân sự thêm, sửa được",
+  "noDepartment": "{{company}} chưa có phòng ban nào đang dùng. Hãy thêm phòng ban ở màn hình Phòng ban trước",
   "tab": {
     "general": "Thông tin chung",
     "history": "Lịch sử thay đổi"
@@ -65,6 +68,7 @@
     "title": "Thông tin nhân viên",
     "company": "Pháp nhân",
     "user": "Tài khoản người dùng",
+    "phone": "Số điện thoại",
     "department": "Phòng ban",
     "jobTitle": "Chức danh",
     "manager": "Quản lý trực tiếp",
@@ -119,6 +123,7 @@
     "fullNamePlaceholder": "Nhập họ và tên",
     "fullNameFromUser": "Lấy từ tài khoản người dùng",
     "user": "Tài khoản người dùng",
+    "phone": "Số điện thoại",
     "userNone": "Không nối tài khoản",
     "department": "Phòng ban",
     "jobTitle": "Chức danh",
@@ -130,7 +135,8 @@
     "hireDate": "Ngày vào làm",
     "resignationDate": "Ngày nghỉ việc",
     "isPriorLeaver": "Đã nghỉ trước {{date}}",
-    "keepNumber": "Để trống thì giữ số đang lưu"
+    "keepNumber": "Để trống thì giữ số đang lưu",
+    "departmentNote": "Đổi phòng ban có hiệu lực từ lúc lưu. Hãy lưu đúng ngày nhân viên chuyển"
   },
   "resignation": {
     "title": "Ghi nhận nghỉ việc",
@@ -167,6 +173,7 @@
       "REHIRED": "Về Đang làm việc"
     },
     "field": {
+      "CODE": "Mã nhân viên",
       "NAME": "Họ và tên",
       "ACCOUNT": "Tài khoản người dùng",
       "DEPARTMENT": "Phòng ban",
@@ -240,6 +247,7 @@
     "EMPLOYEE_LINK_HAS_PAYROLL": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã nghỉ việc và đã có tài khoản nhận lương. Hãy giữ nguyên tài khoản đăng nhập",
     "EMPLOYEE_LINK_HAS_PENDING_REQUEST": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đang có đề nghị đổi tài khoản nhận lương chờ xác nhận. Hãy giữ nguyên tài khoản đăng nhập",
     "EMPLOYEE_LINK_HR_HEAD": "Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đang nối với tài khoản của Trưởng bộ phận nhân sự. Hãy giữ nguyên tài khoản đăng nhập",
+    "HIRE_AFTER_RESIGNATION": "Ngày vào làm sau ngày nghỉ việc {{mention}}. Hãy nhập lại ngày vào làm",
     "RESIGNATION_BEFORE_HIRE": "Ngày nghỉ việc trước ngày vào làm. Hãy nhập lại ngày nghỉ việc",
     "REHIRE_NOT_AFTER_RESIGNATION": "Ngày làm việc lại không sau ngày nghỉ việc {{mention}}. Hãy nhập ngày sau ngày đó",
     "EMPLOYEE_HAS_PAYROLL_ACCOUNT": "Hồ sơ đã có tài khoản nhận lương nên không xóa được. Hãy ghi nhận nghỉ việc",

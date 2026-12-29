@@ -223,6 +223,11 @@
   gap: var(--mindra-space-3);
 }
 
+/* A stored number and its two buttons: half a row would cut the last four digits (QT-21a). */
+.wholeRow {
+  grid-column: 1 / -1;
+}
+
 .dialogFooter {
   display: flex;
   justify-content: flex-end;

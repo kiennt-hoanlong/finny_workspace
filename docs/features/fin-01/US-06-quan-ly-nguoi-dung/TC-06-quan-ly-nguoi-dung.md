@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E62, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (E35; H41 đến H46, E41 đến E48, R34 đến R40 của TASK-1360); 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
+Last run: 2026-12-29 (R29, E89, E90 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E62, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (E35; H41 đến H46, E41 đến E48, R34 đến R40 của TASK-1360); 2026-12-27 (H27; H28, E10 đến E12, R18 chạy ngày 2026-12-26; các case của TASK-1360 và H33 đến H40, E23 đến E40, R23 đến R33 của TASK-1358 chạy ngày 2026-12-25, riêng E28 chạy lại 2026-12-27; các case cũ giữ kết quả ngày 2026-12-10)
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -99,7 +99,7 @@ Coverage của phần bổ sung TASK-1358 (H33 đến H40, E23 đến E40, R23 �
 | Bảng quyết định | Ai xem được: có ô Xem FIN-01 tại pháp nhân đang làm việc hay không × người dùng trong phạm vi quản lý, có vai trò ở pháp nhân khác người xem có quyền Xem, chỉ mở được theo QT-10a f, ngoài phạm vi | 5/5 cột | H33, E27, E28, R23, R24, R25 |
 | Phân quyền | Lần gán, gỡ vai trò theo pháp nhân người xem có quyền Xem; xét lại ở mỗi yêu cầu (L-001) | 2/2 | E27, E28, R26 |
 | Phân vùng | Tham số: id (hợp lệ, lạ, sai dạng), from và to (hợp lệ, sai dạng, ngày không có thật), limit (50, 51), page (1, 0) | mọi vùng sai | R27, R28 |
-| Mốc thời gian | Nửa đêm giờ Việt Nam so với UTC; Từ ngày bằng Đến ngày; khoảng ngược; ngày không có thật | 4/4 | E30, R29, R30 |
+| Mốc thời gian | Nửa đêm giờ Việt Nam so với UTC; Từ ngày bằng Đến ngày; khoảng ngược, nhập ô nào trước cũng vậy; ngày không có thật khi chưa lọc và khi đang lọc | 6/6 | E30, R29, R30, E89, E90 |
 | Dữ liệu nhạy cảm | Mật khẩu, mật khẩu tạm và hạn của nó, địa chỉ IP, thiết bị, mã truy vết không có trong trả lời | 1/1 | R31, E25 |
 | Tên hiện ra | Vai trò theo tên hiển thị (kèm tên gốc trong ngoặc khi khác), pháp nhân, pháp nhân mặc định: tên lúc xem | 2/2 | E29, E37, H34 |
 | Làm mới (L-004) | Sau khi sửa, khóa, gán vai trò; bấm Back; phiên bị kết thúc | 3/3 | H40, R32 |
@@ -261,7 +261,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E62 (rời tra
 | R26 | QT-33 d, L-001 | TASK-1358. Vai trò Kế toán đang có ô Xem FIN-01; một người giữ Kế toán đang mở thẻ lịch sử; quản trị viên tại HL tắt ô đó; người kia đổi khoảng ngày bằng phiên đang mở, rồi gọi API bằng một phiên mới. Kiểm: e2e | Cả hai yêu cầu bị từ chối 403, không cần đăng nhập lại; màn hình báo không có quyền, không còn dòng cũ | PASS |
 | R27 | Phân vùng id | TASK-1358. Gọi `GET /users/<uuid không có>/history` và `/users/abc/history`. Kiểm: e2e | 404 và 400 | PASS |
 | R28 | Phân vùng tham số | TASK-1358. Gọi API với `from=05/01/2027`; `to=2027-02-30`; `limit=51`; `page=0`, mỗi lần sai một tham số. Kiểm: e2e | Mỗi lần 400, không trả dữ liệu | PASS |
-| R29 | Bảng 3.8 khoảng ngày ngược | TASK-1358. Đang có Đến ngày 05/01/2027, gõ Từ ngày 10/01/2027. Kiểm: test frontend, app thật | Hiện "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; không lọc, danh sách giữ như trước, không gọi API | PASS |
+| R29 | Bảng 3.8, FIN-21 UC-03 bước 2, khoảng ngày ngược | TASK-1358, sửa ở TASK-1459. Lịch sử có đủ mốc; nhập Đến ngày 23/12/2026 (danh sách lọc theo một ô, không còn mốc nào), rồi Từ ngày 28/12/2026; sau đó sửa Từ ngày bằng Đến ngày. Kiểm: test frontend, app thật | Hiện "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; bỏ lọc theo ngày, hiện đủ mọi mốc, hai ô giữ ngày đã nhập; khoảng đúng lại thì câu báo mất và lọc theo khoảng đó | PASS |
 | R30 | FIN-21 UC-03 bước 2, MSG-CHUNG-16 | TASK-1358. Gõ 31/31/2027 vào ô Từ ngày rồi bấm Enter. Kiểm: test frontend | Hiện câu MSG-CHUNG-16 cho ô đó; không lọc, danh sách giữ như trước | PASS |
 | R31 | QT-34 f, FIN-21 UC-03 quy tắc luôn đúng | TASK-1358. Một tài khoản đã qua: thêm, cấp mật khẩu tạm, mở khóa, đổi mật khẩu, khóa tạm, gỡ khóa tạm; đọc toàn bộ trả lời của API lịch sử. Kiểm: e2e | Không trường nào chứa mật khẩu, mã băm, hạn mật khẩu tạm, địa chỉ IP, thiết bị, mã truy vết; mỗi dòng chỉ có các trường của dòng lịch sử | PASS |
 | R32 | 4.1 bước 6a, L-004 | TASK-1358. Phiên của người xem bị kết thúc ở máy chủ khi đang ở thẻ thông tin; bấm thẻ "Lịch sử thay đổi"; đăng nhập lại rồi bấm Back. Kiểm: test frontend, app thật | Về màn hình đăng nhập với câu 6a; Back không hiện lại dòng lịch sử cũ | PASS |
@@ -295,6 +295,8 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E62 (rời tra
 | E59 | TASK-1419 | Bút toán ghi trước khi nâng cấp, lần sửa sau đổi sang nhân viên khác, người đó đổi tên nhiều lần. Kiểm: e2e, chạy câu lệnh của migration | Hiện họ tên lúc người đó được đặt vào bút toán; giá trị còn sót của nhân viên cũ được sửa; chạy lại không đổi dòng nào | PASS |
 | E60 | TASK-1419. FIN-01 QT-21 l | Nhân sự mở biểu mẫu sửa hồ sơ, QT đổi họ tên tài khoản, Nhân sự bấm Lưu. Kiểm: e2e | Bị từ chối vì hồ sơ đã đổi (409); hồ sơ giữ họ tên mới, không ô nào bị ghi đè | PASS |
 | E61 | TASK-1419 | Đổi thành họ tên 200 ký tự có mã HTML, dấu nháy, `%`, `_`; ghi bút toán; đổi tên lần nữa. Kiểm: e2e | Hồ sơ và bút toán giữ nguyên từng ký tự đã gõ | PASS |
+| E89 | Bảng 3.8 | TASK-1459. Như R29 theo thứ tự ngược lại: nhập Từ ngày trước, Đến ngày sau. Kiểm: test frontend | Như R29 | PASS |
+| E90 | FIN-21 UC-03 bước 2, MSG-CHUNG-16 | TASK-1459. Danh sách đang lọc theo Từ ngày 05/01/2027; sửa ô đó thành 31/06/2027 rồi bấm Enter. Kiểm: test frontend | Câu MSG-CHUNG-16 dưới ô; danh sách giữ kết quả đang có, không gọi lại API | PASS |
 | E41 | TASK-1360. Ô Xem đổi giữa phiên (L-001) | TGĐ-M đang mở danh sách hẹp; quản trị viên tại Hoàn Long bật ô Xem FIN-01 cho vai trò Người lập phiếu; TGĐ-M đọc lại danh sách bằng phiên đang mở; ô đó bị tắt lại; TGĐ-M đọc lại lần nữa. Kiểm: e2e | Lần đọc sau khi bật trả danh sách đầy đủ của Mindra (có QC, N); lần đọc sau khi tắt trả lại danh sách hẹp, không 403; không lần nào có dòng Bị từ chối | PASS |
 | E42 | TASK-1360. QT-10a f "từ bất kỳ pháp nhân đang làm việc nào" | Tổng giám đốc Hoàn Long giữ thêm Người lập phiếu ở công ty X đang ngừng hoạt động và đang làm việc ở X; mở danh sách, mở trang của A1. Kiểm: e2e | Danh sách hẹp hiện như H41; trang chi tiết của A1 mở được và có nút Khóa khẩn | PASS |
 | E43 | TASK-1360. Bảng 3.8 chia trang 50 dòng | Có đúng 50 tài khoản quản trị, rồi 51; ngoài ra có hơn 50 người dùng thường. TGĐ-M mở danh sách, sang trang 2. Kiểm: e2e | 50: một trang, tổng 50; 51: trang đầu 50 dòng, tổng 51, trang 2 có 1 dòng; tổng số và số trang không tính người dùng thường | PASS |
@@ -358,7 +360,7 @@ TASK-1358, chạy 2026-12-25:
 - artifacts/E36-kich-thuoc-768.png, artifacts/E36-kich-thuoc-390.png: E36, bảng cuộn trong khung.
 - artifacts/E39-buoc-1-xem-them.png, artifacts/E39-buoc-2-sau-xem-them.png: E39, 20 mốc và nút Xem thêm, rồi đủ mốc và nút ẩn.
 - artifacts/R24-buoc-1-khong-co-the-lich-su.png: R24, Tổng giám đốc chỉ có Khóa khẩn, không có thẻ.
-- artifacts/R29-buoc-2-khoang-nguoc.png, artifacts/R30-buoc-2-ngay-khong-hop-le.png: R29, R30, câu báo dưới ô ngày, danh sách giữ nguyên.
+- artifacts/R29-buoc-2-khoang-nguoc.png, artifacts/R30-buoc-2-ngay-khong-hop-le.png: R29 (chụp lại 2026-12-29, TASK-1459), câu báo dưới ô ngày, hiện đủ ba mốc; R30, danh sách giữ nguyên.
 - artifacts/R32-buoc-1-phien-da-ket-thuc.png: R32, về màn hình đăng nhập với câu 6a.
 - artifacts/R33-buoc-1-khung-loi.png: R33, khung lỗi có nút Tải lại.
 

@@ -158,6 +158,144 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     await waitFor(() => expect(field).toHaveValue('001190012345'));
   });
 
+  it('masks a number again on "Ẩn", and one saved over since (H109, E109, QT-21a h j)', async () => {
+    const reveals: unknown[] = [];
+    const saved = { ...employeeDetailFixture, citizenId: '********7890' };
+    renderApp(RECORD);
+    server.use(
+      http.post('*/api/backend/employees/:id/reveal', async ({ request }) => {
+        const { field } = (await request.json()) as { field: string };
+        reveals.push(field);
+        return HttpResponse.json({
+          field,
+          value: field === 'bankAccountNo' ? '1903456786543' : '001190012345',
+        });
+      }),
+      http.patch('*/api/backend/employees/:id', () => HttpResponse.json(saved)),
+    );
+    const citizenId = await screen.findByLabelText('Số CCCD');
+    const [first] = screen.getAllByRole('button', { name: 'Hiện' });
+    const last = screen.getAllByRole('button', { name: 'Hiện' }).at(-1);
+    if (!first || !last) throw new Error('No reveal button');
+    await userEvent.click(first);
+    await waitFor(() => expect(citizenId).toHaveValue('001190012345'));
+    await userEvent.click(last);
+    expect(await screen.findByText('1903456786543')).toBeInTheDocument();
+
+    const [hide] = screen.getAllByRole('button', { name: 'Ẩn' });
+    if (!hide) throw new Error('No hide button');
+    await userEvent.click(hide);
+    expect(citizenId).toHaveValue('********2345');
+    expect(screen.getByText('1903456786543')).toBeInTheDocument();
+    await press('Ẩn');
+    expect(screen.getByText('*********6543')).toBeInTheDocument();
+
+    await userEvent.click(first);
+    await waitFor(() => expect(citizenId).toHaveValue('001190012345'));
+    expect(reveals).toEqual(['citizenId', 'bankAccountNo', 'citizenId']);
+    await press('Sửa');
+    // The label of the form names the box of the form, not the one of the page behind it.
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByLabelText('Số CCCD')).toHaveValue('********2345');
+    server.use(http.get('*/api/backend/employees/:id', () => HttpResponse.json(saved)));
+    await press('Lưu');
+    await screen.findByText('Đã lưu hồ sơ nhân viên NV012');
+    await waitFor(() => expect(screen.getByLabelText('Số CCCD')).toHaveValue('********7890'));
+  });
+
+  it('drops a number asked for before a save that comes after it (E109)', async () => {
+    renderApp(RECORD);
+    let answer = (): void => undefined;
+    server.use(
+      http.post('*/api/backend/employees/:id/reveal', async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json({ field: 'citizenId', value: '001190012345' });
+      }),
+      http.patch('*/api/backend/employees/:id', () => HttpResponse.json(employeeDetailFixture)),
+    );
+    await screen.findByLabelText('Số CCCD');
+    const [reveal] = screen.getAllByRole('button', { name: 'Hiện' });
+    if (!reveal) throw new Error('No reveal button');
+    await userEvent.click(reveal);
+    await press('Sửa');
+    await press('Lưu');
+    await screen.findByText('Đã lưu hồ sơ nhân viên NV012');
+
+    answer();
+
+    await waitFor(() => expect(reveal).toBeEnabled());
+    expect(screen.getByLabelText('Số CCCD')).toHaveValue('********2345');
+  });
+
+  describe('"Thêm nhân viên" at a company without a department in use (TASK-1460, 2d)', () => {
+    const REFUSAL =
+      'Mindra chưa có phòng ban nào đang dùng. Hãy thêm phòng ban ở màn hình Phòng ban trước';
+    const answerDepartments = (departments: typeof employeeFormOptionsFixture.departments) =>
+      http.get('*/api/backend/employees/form-options', () =>
+        HttpResponse.json({ ...employeeFormOptionsFixture, departments }),
+      );
+
+    it('says so and opens no form (R100)', async () => {
+      renderApp('/system/employees', { handlers: [answerDepartments([])] });
+      await press('Thêm nhân viên');
+
+      expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('opens the form once a department was added meanwhile, without a reload (E110)', async () => {
+      renderApp('/system/employees', { handlers: [answerDepartments([])] });
+      await press('Thêm nhân viên');
+      await screen.findByText(REFUSAL);
+      server.use(answerDepartments(employeeFormOptionsFixture.departments));
+
+      await press('Thêm nhân viên');
+
+      expect(await screen.findByLabelText('Mã nhân viên')).toBeInTheDocument();
+      expect(screen.queryByText(REFUSAL)).not.toBeInTheDocument();
+    });
+
+    it('answers the click at once while the list is slow, and can be left (E115)', async () => {
+      renderApp('/system/employees');
+      await screen.findByRole('table');
+      const answers: (() => void)[] = [];
+      server.use(
+        http.get('*/api/backend/employees/form-options', async () => {
+          await new Promise<void>((resolve) => {
+            answers.push(resolve);
+          });
+          return HttpResponse.json(employeeFormOptionsFixture);
+        }),
+      );
+      await press('Thêm nhân viên');
+      expect(await screen.findByRole('status', { name: 'Đang tải…' })).toBeInTheDocument();
+
+      await press('Hủy');
+      answers.forEach((answer) => answer());
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('says the list could not be read instead, and lets it be read again (R109)', async () => {
+      renderApp('/system/employees');
+      await screen.findByRole('table');
+      server.use(
+        http.get('*/api/backend/employees/form-options', () =>
+          HttpResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+        ),
+      );
+      await press('Thêm nhân viên');
+
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      expect(screen.queryByText(REFUSAL)).not.toBeInTheDocument();
+    });
+  });
+
   describe('from one record straight to another one read before (US-09 E81)', () => {
     const other = {
       ...employeeDetailFixture,
@@ -247,6 +385,27 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
       expect(screen.queryByText('1903456786543')).not.toBeInTheDocument();
       expect(screen.getByText('*********1122')).toBeInTheDocument();
     });
+  });
+
+  it.each([
+    [
+      'of the linked account',
+      { id: 'u-qc', email: 'qc@mindra.vn', phone: '0912 345 678' },
+      '0912 345 678',
+    ],
+    ['empty when that account has none', { id: 'u-qc', email: 'qc@mindra.vn', phone: null }, ''],
+    ['empty when no account is linked', null, ''],
+  ])('shows the phone number, %s (H89, Bảng 4.8 dòng 7a)', async (_case, user, phone) => {
+    renderApp(RECORD, {
+      handlers: [
+        http.get('*/api/backend/employees/:id', () =>
+          HttpResponse.json({ ...employeeDetailFixture, user }),
+        ),
+      ],
+    });
+
+    const label = await screen.findByText('Số điện thoại');
+    expect(label.nextElementSibling).toHaveTextContent(new RegExp(`^${phone}$`));
   });
 
   it('asks before a resignation date far from today, then saves it acknowledged (E08)', async () => {
@@ -401,6 +560,27 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     await waitFor(() => {
       expect(asked.some((search) => search.includes('from=2027-01-05'))).toBe(true);
     });
+  });
+
+  it('shows every change again when the days run backwards (US-09 E88, TASK-1459)', async () => {
+    renderApp(RECORD);
+    const asked: string[] = [];
+    server.use(
+      http.get('*/api/backend/employees/:id/history', ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(composeHistoryPage([]));
+      }),
+    );
+    await userEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thay đổi' }));
+    await userEvent.type(await screen.findByLabelText('Từ ngày'), '28/12/2026{Enter}');
+    await waitFor(() => expect(asked.at(-1)).toContain('from=2026-12-28'));
+
+    await userEvent.type(screen.getByLabelText('Đến ngày'), '23/12/2026{Enter}');
+
+    expect(
+      screen.getByText('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(asked.at(-1)).toBe('?page=1&limit=20'));
   });
 
   it('names every column of the history', async () => {

@@ -29,7 +29,7 @@ export type EEmployeePersonalField =
 
 // FIN-01 Bảng 4.8.
 export const EMPLOYEE_CODE_MAX_LENGTH = 30;
-/** The rule of every code box (FIN-01 mục 6 dòng 22 c): the record of a prior leaver keeps to it. */
+/** The rule of every code box (FIN-01 mục 6 dòng 22 c): an edit and a prior leaver keep to it. */
 export const EMPLOYEE_CODE_PATTERN = CASH_SOURCE_CODE_PATTERN;
 export const EMPLOYEE_NAME_MAX_LENGTH = 200;
 export const EMPLOYEE_JOB_TITLE_MAX_LENGTH = 100;
@@ -140,7 +140,8 @@ export interface IEmployeeDetail {
   companyName: string;
   code: string;
   fullName: string;
-  user: { id: string; email: string } | null;
+  /** The linked account. Its phone number is changed there, never on the record (Bảng 3.0). */
+  user: { id: string; email: string; phone: string | null } | null;
   department: ICodedRef;
   jobTitle: string | null;
   manager: IEmployeeRef | null;
@@ -209,10 +210,12 @@ export interface ICreatePriorLeaverInput extends Omit<
 }
 
 /**
- * Body of `PATCH /employees/:id`. The code never changes; the payroll account changes only through
- * a request. Only a field whose value changed is checked (QT-22).
+ * Body of `PATCH /employees/:id`. The payroll account changes only through a request. Only a field
+ * whose value changed is checked (QT-22).
  */
 export interface IUpdateEmployeeInput {
+  /** Free in the company (QT-21 a); `undefined` keeps it. */
+  code?: string;
   fullName: string;
   userId: string | null;
   departmentId: string;
@@ -265,7 +268,10 @@ export interface IEmployeeFormOptions {
   departments: ICodedRef[];
   /** Working records of the working company. */
   managers: IEmployeeRef[];
-  /** Active accounts of the whole group, name and email only (QT-21k). */
+  /**
+   * Active accounts of the whole group, name and email only (QT-21k), without those linked to a
+   * record of the working company (5c).
+   */
   users: { id: string; name: string; email: string }[];
   banks: ICodedRef[];
 }
