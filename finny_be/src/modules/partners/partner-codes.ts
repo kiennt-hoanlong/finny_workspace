@@ -2,29 +2,49 @@ import { EPartnerCodeChangeStatus, formatPartnerAutoCode } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 
 /**
- * QT-01: a code is taken when another partner carries it, a merged one included, or carried it
- * before a code change. The partner's own old codes stay its own (UC 4.10 3a).
+ * QT-01: of `codes`, those taken. A code is taken when another partner carries it, a merged or a
+ * deleted one included, or carried it before a code change. The own old codes of `partnerId` stay
+ * its own (UC 4.10 3a).
  *
- * Read in the transaction that writes the code. Approving a code change moves a code from carried
- * to carried before in one transaction, so a read in between finds it in one place or the other.
- * Two partners taking one new code at once are settled by the unique index on `partners.code`.
+ * The codes carried are read first, then those carried before: approving a code change moves a
+ * code from the first to the second in one transaction, so a change approved in between is found
+ * either way. The other order would miss it.
  */
-export const isPartnerCodeTaken = async (
-  tx: Prisma.TransactionClient,
-  code: string,
+export const findTakenPartnerCodes = async (
+  db: Prisma.TransactionClient,
+  codes: string[],
   partnerId: string | null = null,
-): Promise<boolean> => {
+): Promise<Set<string>> => {
   // Prisma leaves out a condition whose value is `undefined`.
   const anotherPartner = partnerId === null ? undefined : { not: partnerId };
-  const carried = await tx.partner.count({ where: { code, id: anotherPartner } });
-  if (carried > 0) {
-    return true;
-  }
-  const carriedBefore = await tx.partnerCodeChange.count({
-    where: { oldCode: code, status: EPartnerCodeChangeStatus.Approved, partnerId: anotherPartner },
+  const carried = await db.partner.findMany({
+    where: { code: { in: codes }, id: anotherPartner },
+    select: { code: true },
   });
-  return carriedBefore > 0;
+  const carriedBefore = await db.partnerCodeChange.findMany({
+    where: {
+      oldCode: { in: codes },
+      status: EPartnerCodeChangeStatus.Approved,
+      partnerId: anotherPartner,
+    },
+    select: { oldCode: true },
+  });
+  return new Set([
+    ...carried.map(({ code }) => code),
+    ...carriedBefore.map(({ oldCode }) => oldCode),
+  ]);
 };
+
+/**
+ * Whether one code is taken, as `findTakenPartnerCodes` finds it. What writes a code reads this in
+ * its own transaction; two partners taking one new code at once are settled by the unique index on
+ * `partners.code`.
+ */
+export const isPartnerCodeTaken = async (
+  db: Prisma.TransactionClient,
+  code: string,
+  partnerId: string | null = null,
+): Promise<boolean> => (await findTakenPartnerCodes(db, [code], partnerId)).has(code);
 
 /**
  * QT-02 c: the code a partner saved without one is given: one more than the largest `DT` code of

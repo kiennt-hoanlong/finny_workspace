@@ -81,6 +81,15 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
     );
   });
 
+  it('FIN-03 mục 6 tells a deletion the caller made from one somebody else did', async () => {
+    lastChange('me', { code: '331' });
+    const own = await service.describeRemoval(tx, record, context as never);
+    lastChange('me', { code: '331' });
+    const ofNobody = await service.describeRemoval(tx, record, { companyId: null } as never);
+
+    expect([own?.isOwn, ofNobody?.isOwn]).toEqual([true, false]);
+  });
+
   it('R24 knows nothing of a record the log never saw deleted', async () => {
     auditLog.findLastChange.mockResolvedValue(null);
 

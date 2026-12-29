@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
 import {
-  EApiErrorCode,
   EAuditModule,
   EPartnerDuplicateSignal,
   EPartnerStatus,
@@ -10,9 +9,10 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { getErrorTextKey, hasErrorCode } from '@/lib';
 
-import { useAddPartnerAliasMutation, useUpdatePartnerMutation } from './hooks';
+import { useUpdatePartnerMutation } from './hooks';
+import { getPartnerErrorText } from './partner-error-text';
+import { useAddPartnerAliasMutation } from './use-partner-form-requests';
 
 import type {
   IPartner,
@@ -31,7 +31,7 @@ export interface IPartnerDuplicates {
 
 /**
  * A question asked over the "Có phải là …?" dialog before it goes on: QT-22 d before "Không phải,
- * tạo mới", QT-22 g before "Dùng đối tác này". Its texts are `duplicate.<kind>.*`.
+ * thêm đối tác mới", QT-22 g before "Dùng đối tác này". Its texts are `duplicate.<kind>.*`.
  */
 export interface IDuplicatePartnerPrompt {
   kind: 'internal' | 'reactivate';
@@ -54,8 +54,8 @@ interface IDuplicatePartnerChoiceOptions {
    */
   onUsedExisting: (partner: IPartner) => void;
   /**
-   * "Không phải, tạo mới", once QT-22 d is answered where it asks. `change` holds what that answer
-   * takes off the form: the mark of a company of the group.
+   * "Không phải, thêm đối tác mới", once QT-22 d is answered where it asks. `change` holds what
+   * that answer takes off the form: the mark of a company of the group.
    */
   onCreateNew: (change?: Pick<TPartnerFormInput, 'internalCompanyId'>) => void;
 }
@@ -69,8 +69,8 @@ const isInternalTaxCodeMatch = ({ partner, signals }: IPartnerDuplicateSuggestio
  * "Dùng đối tác này" saves the name typed as another name of the partner picked (b), which the
  * Create cell allows, as it allows the form. A partner not in use is used again first, which only
  * the Delete cell may do (g). What the partner lacks is asked after, of the Update cell (c): see
- * `usePartnerSupplement`. "Không phải, tạo mới" asks first when a company of the group has the tax
- * code (d).
+ * `usePartnerSupplement`. "Không phải, thêm đối tác mới" asks first when a company of the group has
+ * the tax code (d).
  */
 export const useDuplicatePartnerChoice = ({
   duplicates,
@@ -120,7 +120,7 @@ export const useDuplicatePartnerChoice = ({
     }
   };
 
-  /** "Không phải, tạo mới". */
+  /** "Không phải, thêm đối tác mới". */
   const createNew = (): void => {
     const internal = duplicates?.suggestions.find(isInternalTaxCodeMatch);
     if (!internal) {
@@ -132,7 +132,7 @@ export const useDuplicatePartnerChoice = ({
   };
 
   /**
-   * "Tạo mới" of QT-22 d: the new partner is created, not marked as a company of the group, as the
+   * "Vẫn thêm" of QT-22 d: the new partner is added, not marked as a company of the group, as the
    * question said. Or "Dùng lại" of QT-22 g: the partner is used again, then used.
    */
   const confirmPrompt = (): void => {
@@ -150,10 +150,11 @@ export const useDuplicatePartnerChoice = ({
     );
   };
 
-  const describeError = (error: Error): string =>
-    hasErrorCode(error, EApiErrorCode.PartnerMerged)
-      ? t('duplicate.merged')
-      : t(getErrorTextKey(error), { ns: 'common' });
+  const describeError = (error: Error, partnerId?: string): string => {
+    const offered = duplicates?.suggestions.find(({ partner }) => partner.id === partnerId);
+    const record = t('record.partner', { code: offered?.partner.code ?? '' });
+    return getPartnerErrorText(error, { record, command: 'use' }, t);
+  };
 
   // The question over the dialog holds what its "Dùng lại" sent; the dialog, what it sent itself.
   const promptFailure =
@@ -167,10 +168,13 @@ export const useDuplicatePartnerChoice = ({
     }
     const { error, variables } = aliasAddition;
     if (prompt || !error || !variables) return null;
-    return { partnerId: variables.id, text: describeError(error) };
+    return { partnerId: variables.id, text: describeError(error, variables.id) };
   };
   const promptError: IPartnerConfirmDialogError | null = promptFailure
-    ? { title: t('duplicate.useFailed'), text: describeError(promptFailure) }
+    ? {
+        title: t('duplicate.useFailed'),
+        text: describeError(promptFailure, prompt?.partner.id),
+      }
     : null;
 
   return {
@@ -184,7 +188,7 @@ export const useDuplicatePartnerChoice = ({
     isPromptPending: prompt !== null && (reactivation.isPending || aliasAddition.isPending),
     promptError,
     confirmPrompt,
-    /** "Hủy" or Escape: back to the dialog, nothing sent. */
+    /** The cancel button or Escape: back to the dialog, nothing sent. */
     cancelPrompt: reset,
   };
 };

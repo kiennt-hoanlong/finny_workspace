@@ -29,7 +29,8 @@ export interface IRecordRemoval {
 /** A record as the log names it: one shared by the group, unless `companyId` says whose it is. */
 export interface ISharedRecord {
   objectType: EAuditObjectType;
-  objectId: string;
+  /** Left out when `match` alone tells the record. */
+  objectId?: string;
   companyId?: string;
   /** Reads its lines whichever company they name: its scope can change. */
   isAnyCompany?: boolean;

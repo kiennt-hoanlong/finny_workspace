@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/lib';
 import { Card, cn, formatVnNumber } from '@mindra-ui';
 
-import { usePartnerListParams, usePartnersQuery } from '../hooks';
 import { isPartnerListFiltered, toPartnerListQuery } from '../search-params';
+import { usePartnerListParams, usePartnersQuery } from '../use-partner-list';
 import { PartnerCardList } from './partner-card-list';
 import { PartnerListEmpty } from './partner-list-empty';
 import { PartnerListFooter } from './partner-list-footer';

@@ -4,12 +4,19 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { getStandingRefusal, hasErrorCode, useFormLeave } from '@/lib';
 
 import { getPartnerPath } from '../config';
 import { toUpdatePartnerInput } from '../format';
 import { useUpdatePartnerMutation } from '../hooks';
-import { isPartnerFieldError, setPartnerServerError, usePartnerForm } from '../use-partner-form';
+import { getPartnerErrorText } from '../partner-error-text';
+import {
+  isPartnerFieldError,
+  setPartnerServerError,
+  submitPartnerForm,
+  usePartnerForm,
+} from '../use-partner-form';
+import { usePartnerToast } from '../use-partner-toast';
 import { PartnerForm } from './partner-form';
 
 import type { IPartner } from '@finny/shared';
@@ -26,22 +33,30 @@ interface IEditPartnerFormProps {
  * else's newer one is refused (409), and the form stays as it was typed.
  */
 export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
-  const { t } = useTranslation(['partner', 'common']);
+  const { t } = useTranslation('partner');
   const navigate = useNavigate();
+  const toast = usePartnerToast();
   // The form edits the partner as it was when the form was filled, not the copy the page holds:
   // a read in the background (the tab coming back into focus) must move neither the version the
   // save is checked against nor the masks the number boxes are compared with.
   const [filledFrom] = useState(partner);
   const form = usePartnerForm(filledFrom);
   const { mutate, isPending, error } = useUpdatePartnerMutation();
-  const partnerPath = getPartnerPath(partner.id);
+  // One "Lưu" tells one thing: what an earlier one failed on goes once the form refuses a later one.
+  const refusal = getStandingRefusal(form.formState, error);
+  const openPartner = (): void => {
+    void navigate(getPartnerPath(partner.id));
+  };
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose: openPartner });
 
   const handleSave = (input: TPartnerFormInput): void => {
     mutate(
       { id: partner.id, input: toUpdatePartnerInput(input, filledFrom) },
       {
-        onSuccess: () => {
-          void navigate(partnerPath);
+        onSuccess: (saved) => {
+          toast.showSaved(saved);
+          leaving.release();
+          openPartner();
         },
         onError: (saveError) => {
           setPartnerServerError(form, saveError);
@@ -52,23 +67,25 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
 
   const getSaveErrorText = (): string | undefined => {
     // A refusal of one box is shown at the box.
-    if (!error || isPartnerFieldError(error)) return undefined;
-    if (hasErrorCode(error, EApiErrorCode.PartnerMerged)) return t('form.error.merged');
+    if (!refusal || isPartnerFieldError(refusal)) return undefined;
     // UC 4.2 S3a: about three boxes at once, so said once, by the buttons.
-    if (hasErrorCode(error, EApiErrorCode.PartnerIdentityLocked)) {
+    if (hasErrorCode(refusal, EApiErrorCode.PartnerIdentityLocked)) {
       return t('form.error.identityLocked');
     }
-    return t(getErrorTextKey(error), { ns: 'common' });
+    const record = t('record.partner', { code: filledFrom.code });
+    return getPartnerErrorText(refusal, { record, command: 'save' }, t);
   };
 
   return (
     <PartnerForm
       isCodeLocked
-      cancelTo={partnerPath}
       errorText={getSaveErrorText()}
       form={form}
       isSaving={isPending}
-      onSubmit={handleSave}
+      leaving={leaving}
+      onSubmit={() => {
+        submitPartnerForm(form, handleSave);
+      }}
     />
   );
 };

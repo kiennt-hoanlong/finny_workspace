@@ -142,7 +142,9 @@ export const routes: RouteObject[] = [
                   // FIN-02: the catalogue screens.
                   ...catalogRoutes,
                   {
+                    // One question for every way out of a form of the directory (MSG-CHUNG-37).
                     path: PARTNERS_PATH,
+                    element: <LeaveGuard />,
                     children: [
                       {
                         // Every page of the directory needs View on FIN-03 (QT-19 a).

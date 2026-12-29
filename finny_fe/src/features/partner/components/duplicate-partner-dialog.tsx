@@ -32,9 +32,9 @@ interface IDuplicatePartnerDialogProps {
   error: IDuplicatePartnerChoiceError | null;
   /** "Dùng đối tác này": nothing is created, the user goes on with the partner picked. */
   onUseExisting: (suggestion: IPartnerDuplicateSuggestion) => void;
-  /** "Không phải, tạo mới". */
+  /** "Không phải, thêm đối tác mới". */
   onCreateNew: () => void;
-  /** "Quay lại sửa" or Escape: back to the form, nothing created. */
+  /** "Sửa lại" or Escape: back to the form, nothing created. */
   onDismiss: () => void;
 }
 

@@ -3,7 +3,9 @@ import {
   EApiErrorCode,
   EAuditModule,
   ECompanyRole,
+  EPartnerCodeChangeStepStatus,
   EPermissionAction,
+  PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -243,7 +245,10 @@ describe('PartnerCodeChangePage', () => {
     const dialog = screen.getByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Rút yêu cầu' }));
 
-    expect(await screen.findByText('Yêu cầu vừa được xử lý')).toBeInTheDocument();
+    // MSG-CHUNG-04.
+    expect(
+      await screen.findByText('Việc này vừa được người khác làm. Hãy tải lại trang'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(getStatus()).toHaveTextContent('Đã duyệt'));
     expect(screen.queryByText(/Nhớ đổi mã này bên MISA/)).not.toBeInTheDocument();
@@ -256,7 +261,7 @@ describe('PartnerCodeChangePage', () => {
     expect(
       within(decision).getByText('Bạn duyệt với vai trò Kế toán trưởng Hoàn Long'),
     ).toBeInTheDocument();
-    expect(within(decision).getByLabelText('Lý do từ chối')).toHaveAttribute(
+    expect(within(decision).getByLabelText('Lý do')).toHaveAttribute(
       'placeholder',
       'Bắt buộc khi từ chối',
     );
@@ -269,25 +274,43 @@ describe('PartnerCodeChangePage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Từ chối' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Chưa nhập lý do từ chối. Hãy nhập lý do',
-    );
-    expect(screen.getByLabelText('Lý do từ chối')).toBeInvalid();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa nhập Lý do. Hãy nhập Lý do');
+    expect(screen.getByLabelText('Lý do')).toBeInvalid();
     expect(rejections).toEqual([]);
+  });
+
+  it('cuts a reason pasted longer than the box allows, and says so (MSG-CHUNG-20)', async () => {
+    const rejections = watchCommand('/partner-code-changes/pcc-2/reject');
+    renderAt('pcc-2');
+    const longest = 'x'.repeat(PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH);
+
+    await userEvent.click(await screen.findByLabelText('Lý do'));
+    await userEvent.paste(`${longest}x`);
+
+    expect(
+      screen.getByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Từ chối' }));
+    await waitFor(() =>
+      expect(rejections).toEqual([{ role: ECompanyRole.ChiefAccountant, reason: longest }]),
+    );
   });
 
   it('rejects with the reason, and tells it above the cards', async () => {
     const rejections = watchCommand('/partner-code-changes/pcc-2/reject');
     renderAt('pcc-2');
 
-    await userEvent.type(await screen.findByLabelText('Lý do từ chối'), `  ${REJECT_REASON} `);
+    await userEvent.type(await screen.findByLabelText('Lý do'), `  ${REJECT_REASON} `);
     await userEvent.click(screen.getByRole('button', { name: 'Từ chối' }));
 
-    await waitFor(() => expect(getStatus()).toHaveTextContent('Bị từ chối'));
+    await waitFor(() => expect(getStatus()).toHaveTextContent('Từ chối'));
     expect(rejections).toEqual([{ role: ECompanyRole.ChiefAccountant, reason: REJECT_REASON }]);
-    const notice = screen.getByRole('status');
-    expect(notice).toHaveTextContent('Kế toán trưởng Hoàn Long đã từ chối yêu cầu');
-    expect(notice).toHaveTextContent(REJECT_REASON);
+    expect(
+      screen.getByText('Kế toán trưởng Hoàn Long đã từ chối yêu cầu').closest('[role="status"]'),
+    ).toHaveTextContent(REJECT_REASON);
+    expect(
+      screen.getByText('Đã từ chối yêu cầu đổi mã DT00127 thành DT00210. Người gửi đã được báo'),
+    ).toBeVisible();
     expect(
       screen.queryByRole('region', { name: 'Duyệt bước kế toán trưởng' }),
     ).not.toBeInTheDocument();
@@ -298,9 +321,9 @@ describe('PartnerCodeChangePage', () => {
     const rejections = watchCommand('/partner-code-changes/pcc-2/reject');
     renderAt('pcc-2');
 
-    await userEvent.type(await screen.findByLabelText('Lý do từ chối'), 'Sai mã{Enter}');
+    await userEvent.type(await screen.findByLabelText('Lý do'), 'Sai mã{Enter}');
 
-    await waitFor(() => expect(getStatus()).toHaveTextContent('Bị từ chối'));
+    await waitFor(() => expect(getStatus()).toHaveTextContent('Từ chối'));
     expect(rejections).toEqual([{ role: ECompanyRole.ChiefAccountant, reason: 'Sai mã' }]);
     expect(approvals).toEqual([]);
   });
@@ -313,9 +336,10 @@ describe('PartnerCodeChangePage', () => {
 
     await waitFor(() => expect(getStatus()).toHaveTextContent('Đã duyệt'));
     expect(approvals).toEqual([{ role: ECompanyRole.ChiefAccountant }]);
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200',
-    );
+    expect(
+      screen.getByText('Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Đã duyệt bước kế toán trưởng. Mã đổi thành DT00200')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument();
   });
 
@@ -325,6 +349,13 @@ describe('PartnerCodeChangePage', () => {
       http.post('*/partner-code-changes/:id/approve', () =>
         HttpResponse.json({
           ...partnerCodeChangeAtChiefAccountantFixture,
+          steps: partnerCodeChangeAtChiefAccountantFixture.steps.map((step) => ({
+            ...step,
+            status:
+              step.role === ECompanyRole.Ceo
+                ? EPartnerCodeChangeStepStatus.Waiting
+                : EPartnerCodeChangeStepStatus.Approved,
+          })),
           viewer: { canWithdraw: false, decidableRole: null },
         }),
       ),
@@ -339,6 +370,12 @@ describe('PartnerCodeChangePage', () => {
       expect(screen.queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument(),
     );
     expect(getStatus()).toHaveTextContent('Chờ duyệt');
+    // Who decides next, as the toast tells the approver (UC 4.10 4).
+    expect(
+      await screen.findByText(
+        'Đã duyệt bước kế toán trưởng. Yêu cầu chuyển sang Tổng giám đốc Hoàn Long',
+      ),
+    ).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByText(/Nhớ đổi mã này bên MISA/)).not.toBeInTheDocument();
   });
@@ -389,7 +426,7 @@ describe('PartnerCodeChangePage', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       `Kế toán trưởng Hoàn Long đã từ chối yêu cầu${REJECT_REASON}`,
     );
-    expect(getStatus()).toHaveTextContent('Bị từ chối');
+    expect(getStatus()).toHaveTextContent('Từ chối');
     expect(getStepCells('Bước kế toán trưởng')).toEqual([
       'Bước kế toán trưởng',
       'Kế toán trưởng Hoàn Long',
@@ -409,7 +446,7 @@ describe('PartnerCodeChangePage', () => {
     expect(
       screen.getByRole('link', { name: 'Mở DT00125 Công ty TNHH Vật tư Minh An' }),
     ).toHaveAttribute('href', '/catalogs/partners/pt-125');
-    expect(getStatus()).toHaveTextContent('Bị từ chối');
+    expect(getStatus()).toHaveTextContent('Từ chối');
   });
 
   it('says that the partner was deleted when its deletion rejected the request (QT-12)', async () => {
@@ -421,7 +458,7 @@ describe('PartnerCodeChangePage', () => {
     renderAt(partnerCodeChangeMergedFixture.id);
 
     expect(await screen.findByRole('status')).toHaveTextContent('Đối tác đã bị xóa');
-    expect(getStatus()).toHaveTextContent('Bị từ chối');
+    expect(getStatus()).toHaveTextContent('Từ chối');
     expect(screen.queryByRole('link', { name: /DT00126/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });

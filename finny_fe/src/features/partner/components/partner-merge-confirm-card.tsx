@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo } from 'react';
 
+import { PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -88,6 +89,7 @@ export const PartnerMergeConfirmCard = ({
             error={getErrorText(errors.verificationNote?.message)}
             id={verificationId}
             label={t('merge.confirm.verification')}
+            maxLength={PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH}
             placeholder={t('merge.confirm.verificationPlaceholder')}
             {...register('verificationNote')}
           />

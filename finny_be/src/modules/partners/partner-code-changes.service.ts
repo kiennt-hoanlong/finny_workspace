@@ -56,9 +56,10 @@ import {
 } from './partner-code-change.view';
 import { isPartnerCodeTaken } from './partner-codes';
 import { PartnerControlNoticesService } from './partner-control-notices.service';
-import { partnerCodeTakenError, partnerMergedError } from './partner-errors';
+import { partnerCodeTakenError } from './partner-errors';
 import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
 import { LIVE_PARTNER } from './partner-scope';
+import { PartnerStaleService } from './partner-stale.service';
 
 const { Pending, Approved, Rejected, Withdrawn } = EPartnerCodeChangeStatus;
 
@@ -152,6 +153,7 @@ export class PartnerCodeChangesService {
     private readonly misaReminders: PartnerMisaRemindersService,
     private readonly audit: PartnerAuditService,
     private readonly entries: PartnerEntriesService,
+    private readonly stale: PartnerStaleService,
   ) {}
 
   async findOne(id: string, viewer: IAuthUser): Promise<IPartnerCodeChangeView> {
@@ -252,17 +254,17 @@ export class PartnerCodeChangesService {
           select: { code: true, status: true },
         });
         if (!partner) {
-          throw new NotFoundException('Partner not found');
+          throw (await this.stale.describeMissingPartner(tx, partnerId, context)).error;
         }
         if (partner.status === EPartnerStatus.Merged) {
-          throw partnerMergedError();
+          throw await this.stale.mergedPartnerError(tx, partnerId);
         }
         const waiting = await tx.partnerCodeChange.count({ where: { partnerId, status: Pending } });
         if (waiting > 0) {
           throw pendingError();
         }
         if (newCode === partner.code || (await isPartnerCodeTaken(tx, newCode, partnerId))) {
-          throw partnerCodeTakenError();
+          throw partnerCodeTakenError(newCode);
         }
         const change = await tx.partnerCodeChange.create({
           data: {
@@ -511,7 +513,7 @@ export class PartnerCodeChangesService {
   ): Promise<string[]> {
     // Another partner may have taken the code since the request was sent.
     if (await isPartnerCodeTaken(tx, row.newCode, row.partner.id)) {
-      throw partnerCodeTakenError();
+      throw partnerCodeTakenError(row.newCode);
     }
     const before = await this.audit.readPartner(tx, row.partner.id);
     await tx.partner.update({

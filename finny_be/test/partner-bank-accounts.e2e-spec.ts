@@ -426,8 +426,8 @@ describe('partner bank accounts', () => {
     const reply = await remove(accountPath(partner, gone));
     const again = await remove(accountPath(partner, gone));
 
-    expect(reply.status).toBe(204);
-    expect([again.status, again.code]).toEqual([404, EApiErrorCode.NotFound]);
+    // The same person deleting it again finds it done (FIN-03 mục 6).
+    expect([reply.status, again.status]).toEqual([204, 204]);
     expect(await numbersOf(partner)).toEqual(['1000000003*', '1000000002']);
   });
 
@@ -445,7 +445,7 @@ describe('partner bank accounts', () => {
     });
 
     expect(first.status).toBe(200);
-    expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceRead]);
+    expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceReadByYou]);
     await expect(listAccounts(partner)).resolves.toMatchObject([{ branch: 'Hà Nội' }]);
     const saved = partnerBankAccountSchema.parse(first.data);
     const third = await patch(accountPath(partner, read), {

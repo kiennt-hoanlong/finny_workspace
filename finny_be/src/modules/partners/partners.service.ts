@@ -11,6 +11,7 @@ import {
   EPartnerStatus,
   EPartnerTaxCodeProblem,
   ICodedRef,
+  IPartnerCodeCheck,
   IPartnerExportRow,
   IPartnerRevealedNumbers,
   IPartnerSaveMergeSuggestion,
@@ -51,16 +52,16 @@ import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import {
-  assertUnchangedSince,
+  isAlreadySaved,
   partnerCodeTakenError,
   partnerHasEntriesError,
   partnerIdentityLockedError,
   partnerInConfirmedMergeError,
-  partnerMergedError,
 } from './partner-errors';
 import { carriesName } from './partner-match.rules';
 import { LIVE_PARTNER } from './partner-scope';
 import { IPartnerSearch, PartnerSearchService } from './partner-search.service';
+import { PARTNER_VERSION_SELECT, PartnerStaleService } from './partner-stale.service';
 import {
   IPartnerListItemView,
   IPartnerView,
@@ -142,6 +143,29 @@ const PARTNER_EXPORT_SELECT = {
 /** QT-12 c: why the code change requests of a deleted partner were rejected. */
 const PARTNER_DELETED_REASON = 'Đối tác đã bị xóa';
 
+/** What an edit reads: the rules it keeps, whether it changes anything, and who saved last. */
+const EDIT_SELECT = {
+  name: true,
+  shortName: true,
+  kind: true,
+  isCustomer: true,
+  isSupplier: true,
+  isForeign: true,
+  taxCode: true,
+  identityNo: true,
+  address: true,
+  phone: true,
+  email: true,
+  contactName: true,
+  receivableCreditDays: true,
+  payableCreditDays: true,
+  note: true,
+  status: true,
+  internalCompanyId: true,
+  groups: { select: { groupId: true } },
+  ...PARTNER_VERSION_SELECT,
+} as const satisfies Prisma.PartnerSelect;
+
 /** What a deletion reads: what it checks, and the partner as it was for the audit log. */
 const DELETION_SELECT = {
   code: true,
@@ -184,15 +208,19 @@ const companyUnavailableError = (): AppException =>
   );
 
 /** The rules the database holds for a partner write, as the errors a client reads. */
-const toWriteError = (error: unknown): unknown => {
+const toWriteError = (error: unknown, code?: string | null): unknown => {
   if (uniqueViolationFields(error).includes('code')) {
-    return partnerCodeTakenError();
+    return partnerCodeTakenError(code);
   }
   if (isForeignKeyViolation(error, 'internalCompanyId')) {
     return companyUnavailableError();
   }
   return error;
 };
+
+/** Whether an edit leaves the partner in the groups it is in; without `groupIds` it does. */
+const keepsGroups = (memberOf: ReadonlySet<string>, groupIds?: readonly string[]): boolean =>
+  !groupIds || (groupIds.length === memberOf.size && groupIds.every((id) => memberOf.has(id)));
 
 /** What the fields of a partner must keep together. */
 interface IPartnerRuleFields {
@@ -327,6 +355,7 @@ export class PartnersService {
     private readonly access: PartnerAccessService,
     private readonly search: PartnerSearchService,
     private readonly entries: PartnerEntriesService,
+    private readonly stale: PartnerStaleService,
   ) {}
 
   async findAll(
@@ -454,7 +483,7 @@ export class PartnersService {
       try {
         return await this.prisma.serializable(async (tx) => {
           if (code && (await isPartnerCodeTaken(tx, code))) {
-            throw partnerCodeTakenError();
+            throw partnerCodeTakenError(code);
           }
           const partner = await insertPartner(
             tx,
@@ -478,10 +507,18 @@ export class PartnersService {
       } catch (error) {
         const codeGivenWasTaken = !code && uniqueViolationFields(error).includes('code');
         if (!codeGivenWasTaken || attempt === AUTO_CODE_ATTEMPTS) {
-          throw toWriteError(error);
+          throw toWriteError(error, code);
         }
       }
     }
+  }
+
+  /**
+   * Whether `code` is taken (QT-01), to tell a user early. It holds the code for nobody: `create`
+   * and the choice for an import row check it again in the transaction that writes the partner.
+   */
+  async checkCode(code: string): Promise<IPartnerCodeCheck> {
+    return { code, isTaken: await isPartnerCodeTaken(this.prisma, code) };
   }
 
   /**
@@ -525,25 +562,25 @@ export class PartnersService {
       return await this.prisma.serializable(async (tx) => {
         const current = await tx.partner.findUnique({
           where: { id, ...LIVE_PARTNER },
-          select: {
-            status: true,
-            kind: true,
-            isForeign: true,
-            taxCode: true,
-            isCustomer: true,
-            isSupplier: true,
-            internalCompanyId: true,
-            groups: { select: { groupId: true } },
-            updatedAt: true,
-          },
+          select: EDIT_SELECT,
         });
         if (!current) {
-          throw new NotFoundException('Partner not found');
+          throw (await this.stale.describeMissingPartner(tx, id, context)).error;
         }
         if (current.status === EPartnerStatus.Merged) {
-          throw partnerMergedError();
+          throw await this.stale.mergedPartnerError(tx, id);
         }
-        assertUnchangedSince(current.updatedAt, expectedUpdatedAt);
+        const memberOf = new Set(current.groups.map(({ groupId }) => groupId));
+        // Checked first, so that the same save sent again is not told its first copy got there.
+        if (isAlreadySaved(current, fields) && keepsGroups(memberOf, groupIds)) {
+          if (fields.status !== undefined) {
+            this.stale.assertStatusNotSetByOthers(current, expectedUpdatedAt, context);
+          }
+          return toPartnerView(
+            await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_VIEW_SELECT }),
+          );
+        }
+        await this.stale.assertPartnerUnchanged(tx, current, expectedUpdatedAt, context);
         const before = await this.audit.readPartner(tx, id);
         // A rule is checked when the request changes a field it reads: a partner saved before the
         // rule keeps its other fields editable.
@@ -573,7 +610,6 @@ export class PartnersService {
           await assertCompanyTakesPartners(tx, internalCompanyId);
         }
         // Only the groups the partner joins now must be active: it may stay in an inactive one.
-        const memberOf = new Set(current.groups.map(({ groupId }) => groupId));
         const joined = groupIds?.filter((groupId) => !memberOf.has(groupId)) ?? [];
         await assertGroupsTakeMembers(tx, joined);
         const partner = await tx.partner.update({
@@ -617,10 +653,10 @@ export class PartnersService {
         select: { name: true, status: true, aliases: { select: { name: true } } },
       });
       if (!partner) {
-        throw new NotFoundException('Partner not found');
+        throw (await this.stale.describeMissingPartner(tx, id, context)).error;
       }
       if (partner.status === EPartnerStatus.Merged) {
-        throw partnerMergedError();
+        throw await this.stale.mergedPartnerError(tx, id);
       }
       if (!carriesName([partner.name, ...partner.aliases.map((alias) => alias.name)], name)) {
         const { count } = await tx.partnerAlias.createMany({
@@ -663,10 +699,10 @@ export class PartnersService {
         select: { status: true },
       });
       if (!partner) {
-        throw new NotFoundException('Partner not found');
+        throw (await this.stale.describeMissingPartner(tx, id, context)).error;
       }
       if (partner.status === EPartnerStatus.Merged) {
-        throw partnerMergedError();
+        throw await this.stale.mergedPartnerError(tx, id);
       }
       const alias = await tx.partnerAlias.findFirst({
         where: { partnerId: id, nameKey: normalizePartnerNameKey(name) },
@@ -710,10 +746,14 @@ export class PartnersService {
         select: DELETION_SELECT,
       });
       if (!partner) {
-        throw new NotFoundException('Partner not found');
+        const missing = await this.stale.describeMissingPartner(tx, id, context);
+        if (missing.isOwn) {
+          return [];
+        }
+        throw missing.error;
       }
       if (partner.status === EPartnerStatus.Merged) {
-        throw partnerMergedError();
+        throw await this.stale.mergedPartnerError(tx, id);
       }
       // A draft saved while this runs may still name the partner: posting refuses a deleted one.
       const entryCount = await this.entries.countEntries(tx, id);

@@ -7,8 +7,8 @@ import { getErrorTextKey, useDebouncedValue } from '@/lib';
 import { Badge, cn, Field, FieldError, FieldLabel, Lookup } from '@mindra-ui';
 
 import { formatPartnerMergeCandidate } from '../format';
-import { usePartnersQuery } from '../hooks';
 import { PARTNER_SEARCH_DEBOUNCE_MS } from '../search-params';
+import { usePartnersQuery } from '../use-partner-list';
 import formStyles from './partner-form.module.css';
 import styles from './partner-merge-picker.module.css';
 

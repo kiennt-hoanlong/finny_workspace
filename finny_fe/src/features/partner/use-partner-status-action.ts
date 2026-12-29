@@ -5,20 +5,23 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { hasErrorCode } from '@/lib';
 
 import { useUpdatePartnerMutation } from './hooks';
+import { getPartnerErrorText } from './partner-error-text';
 import { partnerKeys } from './queries';
+import { usePartnerToast } from './use-partner-toast';
 
 import type { IPartner, TPartnerEditableStatus } from '@finny/shared';
 
 import type { IPartnerConfirmDialogError } from './components/partner-confirm-dialog';
+import type { TPartnerCommand } from './partner-error-text';
 import type { TPartnerDetailAction } from './types';
 
 export interface IPartnerStatusAction {
   /** "Ngừng dùng", or "Dùng lại" for a partner not in use. None for a user who may not. */
   actions: TPartnerDetailAction[];
-  /** "Ngừng dùng {{code}}?" shows. "Dùng lại" asks nothing (UC 4.8, step 2). */
+  /** "Ngừng dùng đối tác {{code}}?" shows. "Dùng lại" asks nothing (UC 4.8, step 2). */
   isDialogOpen: boolean;
   closeDialog: () => void;
   /** "Ngừng dùng" of the dialog. */
@@ -37,9 +40,10 @@ export interface IPartnerStatusAction {
  * `actions` is empty for anyone else, and for a merged partner, which no longer changes.
  */
 export const usePartnerStatusAction = (
-  partner: Pick<IPartner, 'id' | 'status' | 'updatedAt'>,
+  partner: Pick<IPartner, 'id' | 'code' | 'status' | 'updatedAt'>,
 ): IPartnerStatusAction => {
   const { t } = useTranslation('partner');
+  const toast = usePartnerToast();
   const queryClient = useQueryClient();
   const canChange = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
   const deactivation = useUpdatePartnerMutation();
@@ -57,8 +61,12 @@ export const usePartnerStatusAction = (
     mutation.mutate(
       { id: partner.id, input: { status, expectedUpdatedAt: partner.updatedAt } },
       {
-        onSuccess: closeDialog,
-        // Merged or deleted meanwhile: the page reads the partner again and shows what it is now.
+        onSuccess: (saved) => {
+          closeDialog();
+          if (status === EPartnerStatus.Active) toast.showReactivated(saved);
+          else toast.showDeactivated(saved);
+        },
+        // Merged meanwhile, or not there: the page reads the partner again, to show what it is now.
         onError: (error) => {
           if (hasErrorCode(error, EApiErrorCode.PartnerMerged, EApiErrorCode.NotFound)) {
             void queryClient.invalidateQueries({ queryKey: partnerKeys.detail(partner.id) });
@@ -68,12 +76,16 @@ export const usePartnerStatusAction = (
     );
   };
 
-  const describeError = (error: Error | null): IPartnerConfirmDialogError | null => {
+  const describeError = (
+    error: Error | null,
+    command: TPartnerCommand,
+  ): IPartnerConfirmDialogError | null => {
     if (!error) return null;
-    const text = hasErrorCode(error, EApiErrorCode.PartnerMerged)
-      ? t('form.error.merged')
-      : t(getErrorTextKey(error), { ns: 'common' });
-    return { title: t('detail.statusFailed'), text };
+    const record = t('record.partner', { code: partner.code });
+    return {
+      title: t('detail.statusFailed'),
+      text: getPartnerErrorText(error, { record, command }, t),
+    };
   };
 
   const action: TPartnerDetailAction =
@@ -107,7 +119,7 @@ export const usePartnerStatusAction = (
       send(deactivation, EPartnerStatus.Inactive);
     },
     isDeactivating: deactivation.isPending,
-    deactivateError: describeError(deactivation.error),
-    activateError: describeError(activation.error),
+    deactivateError: describeError(deactivation.error, 'deactivate'),
+    activateError: describeError(activation.error, 'activate'),
   };
 };

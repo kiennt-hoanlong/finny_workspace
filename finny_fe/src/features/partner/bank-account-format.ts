@@ -1,9 +1,13 @@
 import { EApiErrorCode, EPartnerStatus } from '@finny/shared';
 
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { hasErrorCode } from '@/lib';
+
+import { getPartnerErrorText } from './partner-error-text';
 
 import type { IPartnerBankAccount } from '@finny/shared';
 import type { TFunction } from 'i18next';
+
+import type { IPartnerErrorContext } from './partner-error-text';
 
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
@@ -48,16 +52,18 @@ export const formatBankAccountDetails = (account: IPartnerBankAccount, t: TTrans
     .filter(Boolean)
     .join(' · ');
 
-/** Why a change to an account failed: the partner's own rules first, then the common words. */
-export const getBankAccountErrorText = (error: unknown, t: TTranslate): string => {
-  if (hasErrorCode(error, EApiErrorCode.PartnerMerged)) return t('bank.error.merged');
-  if (hasErrorCode(error, EApiErrorCode.PartnerBankAccountInactive)) {
-    return t('bank.error.inactive');
-  }
-  // Deleted elsewhere: trying again cannot help, so the common "try again" does not fit.
-  if (hasErrorCode(error, EApiErrorCode.NotFound)) return t('bank.error.notFound');
-  return t(getErrorTextKey(error), { ns: 'common' });
-};
+/**
+ * Why a change to an account failed: the rule of the account itself first, then what became of the
+ * account or of its partner meanwhile.
+ */
+export const getBankAccountErrorText = (
+  error: unknown,
+  context: IPartnerErrorContext,
+  t: TTranslate,
+): string =>
+  hasErrorCode(error, EApiErrorCode.PartnerBankAccountInactive)
+    ? t('bank.error.inactive')
+    : getPartnerErrorText(error, context, t);
 
 /**
  * The digits of its number that name an account in a question, as a control notice names it:
@@ -75,3 +81,7 @@ export const getBankAccountEnding = (account: IPartnerBankAccount) => ({
   bank: getBankAccountBankName(account),
   digits: account.accountNo.slice(-BANK_ACCOUNT_ENDING_DIGITS),
 });
+
+/** An account as a refusal names it: "Tài khoản Vietcombank, số cuối 7890". */
+export const nameBankAccount = (account: IPartnerBankAccount, t: TTranslate): string =>
+  t('record.bankAccount', getBankAccountEnding(account));

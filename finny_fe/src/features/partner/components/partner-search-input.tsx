@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 
 import { Input } from '@mindra-ui';
 
-import { usePartnerListParams } from '../hooks';
 import { PARTNER_SEARCH_DEBOUNCE_MS } from '../search-params';
+import { usePartnerListParams } from '../use-partner-list';
 
 /**
  * Search box of the partner list. The text shows at once; the URL, and with it the request, follows

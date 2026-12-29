@@ -25,8 +25,8 @@ export const PARTNER_IMPORT_MAX_BODY_BYTES = 32 * 1024 * 1024;
 export const PARTNER_IMPORT_FILE_NAME_MAX_LENGTH = 255;
 /** Excel's own limit for a cell, so a file Excel wrote never goes over it. */
 export const PARTNER_IMPORT_CELL_MAX_LENGTH = 32_767;
-/** Ours: the spec asks for a reason to skip a row and sets no limit to it. */
-export const PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH = 500;
+/** QT-38. */
+export const PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH = 1000;
 
 /** Where the rows of an import come from: a file, or a sync run of FIN-04. */
 export const EPartnerImportSource = {
@@ -259,6 +259,12 @@ export type TPartnerImportRef = Pick<
 /** A row of the "Dòng chờ chọn" tab, which gathers the rows of every import. */
 export interface IPartnerImportPendingRow extends IPartnerImportRow {
   import: TPartnerImportRef;
+  /**
+   * The code the row came with, in its stored form, once it is taken (QT-01): "Không phải, thêm
+   * đối tác mới" then adds no partner (UC 4.6 6c). `null` while it is free, and for a row without
+   * a code.
+   */
+  takenCode: string | null;
 }
 
 /** Query of `GET /partner-import-rows/pending`: newest import first, then by row number. */
@@ -273,7 +279,7 @@ export interface IPartnerImportPendingRowQuery {
 export const EPartnerImportRowAction = {
   /** "Dùng đối tác này": nothing is created; the name in the file becomes an alias. */
   UseExisting: 'USE_EXISTING',
-  /** "Không phải, tạo mới" */
+  /** "Không phải, thêm đối tác mới" */
   CreateNew: 'CREATE_NEW',
   /** "Bỏ qua dòng này" */
   Skip: 'SKIP',
@@ -297,6 +303,18 @@ export type TResolvePartnerImportRowInput =
       /** Required, at most `PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH`. */
       reason: string;
     };
+
+/**
+ * What `POST /partner-import-rows/:id/resolve` answers: the row decided, and what "Dùng đối tác
+ * này" kept of it for the partner, for the message after it (QT-22 b).
+ */
+export interface IResolvedPartnerImportRow extends IPartnerImportRow {
+  /**
+   * The name of the row, added as an alias. `null` for the other two buttons, and when no name was
+   * added: the partner carries it already, or it is only a word such as "Công ty TNHH".
+   */
+  savedAlias: string | null;
+}
 
 /** The form in which a word of a cell is compared: "Tổ  chức" and "to chuc" are the same word. */
 export const foldPartnerImportWord = foldSearchText;

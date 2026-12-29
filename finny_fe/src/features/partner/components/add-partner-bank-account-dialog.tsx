@@ -10,6 +10,7 @@ import { Callout, Field, FieldError, FieldLabel } from '@mindra-ui';
 import { getBankAccountErrorText } from '../bank-account-format';
 import { useAddPartnerBankAccountForm } from '../use-partner-bank-account-form';
 import { useBanksQuery, useCreatePartnerBankAccountMutation } from '../use-partner-bank-accounts';
+import { usePartnerToast } from '../use-partner-toast';
 import { BankLookup } from './bank-lookup';
 import { PartnerBankAccountDetailFields } from './partner-bank-account-detail-fields';
 import { PartnerBankAccountDialogFrame } from './partner-bank-account-dialog-frame';
@@ -17,8 +18,10 @@ import styles from './partner-bank-account-dialog.module.css';
 import formStyles from './partner-form.module.css';
 import { PartnerTextField } from './partner-text-field';
 
+import type { IPartner } from '@finny/shared';
+
 interface IAddPartnerBankAccountDialogProps {
-  partnerId: string;
+  partner: Pick<IPartner, 'id' | 'code'>;
   /** The partner had no account, active or not, when the dialog opened (QT-07 b). */
   isFirstAccount: boolean;
   onClose: () => void;
@@ -30,10 +33,12 @@ const TAKEN = 'taken';
 interface ISaveNoticeProps {
   isTaken: boolean;
   error: Error | null;
+  /** The code of the partner the account would be added to. */
+  code: string;
 }
 
 /** Callout above the fields: the account the partner already has, or why the save failed. */
-const SaveNotice = ({ isTaken, error }: ISaveNoticeProps) => {
+const SaveNotice = ({ isTaken, error, code }: ISaveNoticeProps) => {
   const { t } = useTranslation('partner');
 
   if (isTaken) {
@@ -45,20 +50,22 @@ const SaveNotice = ({ isTaken, error }: ISaveNoticeProps) => {
   }
   // Once the bank or the number changes, the 409 has nothing more to say.
   if (!error || hasErrorCode(error, EApiErrorCode.PartnerBankAccountTaken)) return null;
+  const record = t('record.partner', { code });
   return (
     <Callout title={t('bank.saveFailed')} tone="destructive">
-      {getBankAccountErrorText(error, t)}
+      {getBankAccountErrorText(error, { record, command: 'save' }, t)}
     </Callout>
   );
 };
 
 /** Dialog "Thêm tài khoản" of design 4.5 (P0-T17-S1, P0-T17-S2). */
 export const AddPartnerBankAccountDialog = ({
-  partnerId,
+  partner,
   isFirstAccount,
   onClose,
 }: IAddPartnerBankAccountDialogProps) => {
   const { t } = useTranslation('partner');
+  const toast = usePartnerToast();
   const id = useId();
   const banks = useBanksQuery();
   const create = useCreatePartnerBankAccountMutation();
@@ -67,7 +74,7 @@ export const AddPartnerBankAccountDialog = ({
     register,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useAddPartnerBankAccountForm(isFirstAccount);
   // The pair is what is taken: a change to either one checks the other again.
   const {
@@ -89,9 +96,12 @@ export const AddPartnerBankAccountDialog = ({
       // For a first account the box only shows what the backend does anyway (QT-07 b), from its
       // own data. Asking for the flag would take it from an account added meanwhile elsewhere,
       // which the list behind the dialog may not show yet.
-      { partnerId, input: isFirstAccount ? { ...input, isDefault: false } : input },
+      { partnerId: partner.id, input: isFirstAccount ? { ...input, isDefault: false } : input },
       {
-        onSuccess: onClose,
+        onSuccess: (account) => {
+          onClose();
+          toast.showBankAccountDone('added', account);
+        },
         onError: (error) => {
           if (!hasErrorCode(error, EApiErrorCode.PartnerBankAccountTaken)) return;
           setError('bankId', { type: TAKEN });
@@ -112,8 +122,9 @@ export const AddPartnerBankAccountDialog = ({
   return (
     <PartnerBankAccountDialogFrame
       description={t('bank.addDescription')}
+      isDirty={isDirty}
       isSaving={create.isPending}
-      notice={<SaveNotice error={create.error} isTaken={isTaken} />}
+      notice={<SaveNotice code={partner.code} error={create.error} isTaken={isTaken} />}
       onClose={onClose}
       onSubmit={handleSave}
       title={t('bank.addTitle')}

@@ -49,6 +49,7 @@ const ACCOUNT = `Tài khoản ${sessionUserFixture.name}`;
 const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
 const VIEW_LEDGER = composePermissionCode(EAuditModule.Fin13, EPermissionAction.View);
 const CREATE_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Create);
+const UPDATE_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Update);
 const unauthenticated = () => HttpResponse.json({}, { status: 401 });
 
 /** By default on Desktop: the side menu is on the page, not in the drawer. */
@@ -276,7 +277,7 @@ describe('the frames', () => {
   });
 
   it('opens a partner inside the frame, with its links under the catalogs', async () => {
-    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS, UPDATE_PARTNERS] });
     renderApp('/catalogs/partners/pt-1');
 
     expect(

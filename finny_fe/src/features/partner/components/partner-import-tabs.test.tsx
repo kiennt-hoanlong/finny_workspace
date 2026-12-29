@@ -544,7 +544,7 @@ describe('PartnerImportTabs', () => {
       );
       const view = renderTabs('?tab=pending');
       const card = within(await screen.findByRole('region', { name: CARD_ROW_5 }));
-      await userEvent.click(await card.findByRole('button', { name: 'No, create a new one' }));
+      await userEvent.click(await card.findByRole('button', { name: 'No, add a new partner' }));
       const next = within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('button', {
         name: 'Next page',
       });
@@ -580,7 +580,7 @@ describe('PartnerImportTabs', () => {
       );
       const view = renderTabs('?tab=pending');
       const card = within(await screen.findByRole('region', { name: CARD_ROW_5 }));
-      await userEvent.click(await card.findByRole('button', { name: 'No, create a new one' }));
+      await userEvent.click(await card.findByRole('button', { name: 'No, add a new partner' }));
       await userEvent.click(screen.getByRole('combobox', { name: 'Source' }));
       await userEvent.click(screen.getByRole('option', { name: 'Source: Sync' }));
       expect(await screen.findByText('No rows awaiting a choice')).toBeVisible();

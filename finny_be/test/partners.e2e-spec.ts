@@ -206,6 +206,46 @@ describe('partner directory', () => {
       expect(reply.code).toBe(EApiErrorCode.ValidationFailed);
     });
 
+    it('tells whether a partner carries a code, or has carried it (QT-01)', async () => {
+      const kept = await createPartner({ code: 'NCC0001', name: 'An Phát' });
+      const merged = await createPartner({ code: 'NCC0002', name: 'Giấy An Phát' });
+      const deleted = await createPartner({ code: 'NCC0003', name: 'Sông Đà' });
+      await app.prisma.partner.update({
+        where: { id: merged.id },
+        data: { status: EPartnerStatus.Merged, mergedIntoId: kept.id },
+      });
+      await app.prisma.partner.update({
+        where: { id: deleted.id },
+        data: { deletedAt: new Date() },
+      });
+      await app.prisma.partnerCodeChange.createMany({
+        data: [
+          { oldCode: 'NCC0004', newCode: 'NCC0001', status: EPartnerCodeChangeStatus.Approved },
+          { oldCode: 'NCC0001', newCode: 'NCC0005', status: EPartnerCodeChangeStatus.Rejected },
+        ].map((change) => ({
+          ...change,
+          partnerId: kept.id,
+          reason: 'Khớp mã MISA',
+          approverCompanyId: home.id,
+          submittedById: actor.user.id,
+        })),
+      });
+      const check = (code: string): Promise<IReply> =>
+        get(`/partners/code-check?${new URLSearchParams({ code }).toString()}`);
+      const answers = async (codes: string[]): Promise<unknown[]> =>
+        (await Promise.all(codes.map(check))).map(({ data }) => data);
+
+      const taken = await answers([' ncc0001 ', 'NCC0002', 'NCC0003', 'NCC0004']);
+      const free = await answers(['NCC0005', 'NCC0006']);
+      const refused = await Promise.all(['', 'NCC 01', 'N'.repeat(31)].map(check));
+
+      expect(taken).toEqual(
+        ['NCC0001', 'NCC0002', 'NCC0003', 'NCC0004'].map((code) => ({ code, isTaken: true })),
+      );
+      expect(free).toEqual(['NCC0005', 'NCC0006'].map((code) => ({ code, isTaken: false })));
+      expect(refused.map(({ status }) => status)).toEqual([400, 400, 400]);
+    });
+
     it('lets one of two creates with the same code through, never both', async () => {
       const partners = app.get(PartnersService);
       const caller: IAuthUser = {
@@ -484,7 +524,7 @@ describe('partner directory', () => {
       const second = await patch(path, { name: 'An Phát 2', expectedUpdatedAt: read.updatedAt });
 
       expect(first.status).toBe(200);
-      expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceRead]);
+      expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceReadByYou]);
       expect(partnerSchema.parse((await get(path)).data).name).toBe('An Phát 1');
       // Two saves of what one page read, at once: one is saved, the other refused.
       for (let round = 1; round <= ROUNDS; round += 1) {

@@ -1,0 +1,72 @@
+import { EPartnerCodeChangeStepStatus } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
+
+import { useToast } from '@mindra-ui';
+
+import { getBankAccountEnding } from './bank-account-format';
+import { formatCodeChangeStepActor } from './code-change-format';
+
+import type {
+  ICodedRef,
+  IPartner,
+  IPartnerBankAccount,
+  IPartnerCodeChange,
+  ISavedPartner,
+  TPartnerCodeChangeStepRole,
+} from '@finny/shared';
+
+type TPartnerCode = Pick<IPartner, 'code'>;
+
+/**
+ * What a write that went through says in the corner of the screen for 5 seconds (FIN-03 mục 6,
+ * FIN-01 mục 6 dòng 19): the box closed, the page stays and shows the new state.
+ */
+export const usePartnerToast = () => {
+  const { t } = useTranslation('partner');
+  const { showToast } = useToast();
+  const showDone = (key: string, values: Record<string, string>): void =>
+    showToast(t(`toast.${key}`, values));
+
+  return {
+    /** UC 4.2 step 6; QT-22 f tells of the merge suggestions the save opened. */
+    showCreated: ({ code, createdMergeSuggestions }: ISavedPartner): void =>
+      showDone(createdMergeSuggestions.length > 0 ? 'createdWithMerge' : 'created', { code }),
+    /** UC 4.2, steps 3 and 4 of the edit: the partners it now looks like. */
+    showSaved: ({ code, createdMergeSuggestions }: ISavedPartner): void => {
+      const others = createdMergeSuggestions.map(({ other }) => other.code).join(', ');
+      showDone(others ? 'savedWithMerge' : 'saved', { code, others });
+    },
+    /** QT-22 c. `filled`: a key of `toast.supplemented`. */
+    showSupplemented: ({ code }: TPartnerCode, filled: 'taxCode' | 'address' | 'both'): void =>
+      showDone(`supplemented.${filled}`, { code }),
+    showDeactivated: ({ code }: TPartnerCode): void => showDone('deactivated', { code }),
+    showReactivated: ({ code }: TPartnerCode): void => showDone('reactivated', { code }),
+    showDeleted: ({ code }: TPartnerCode): void => showDone('deleted', { code }),
+    /** `action`: a key of `toast.bank`. */
+    showBankAccountDone: (
+      action: 'added' | 'saved' | 'deactivated' | 'reactivated' | 'deleted',
+      account: IPartnerBankAccount,
+    ): void => showDone(`bank.${action}`, getBankAccountEnding(account)),
+    showSettingSaved: ({ code }: TPartnerCode, company: Pick<ICodedRef, 'name'>): void =>
+      showDone('settingSaved', { code, company: company.name }),
+    /** UC 4.9 step 1: the pair now waits for an accountant. */
+    showMergeSuggested: (first: TPartnerCode, second: TPartnerCode): void =>
+      showDone('mergeSuggested', { first: first.code, second: second.code }),
+    /** UC 4.9 3a: the pair is remembered. */
+    showMergeRejected: (first: TPartnerCode, second: TPartnerCode): void =>
+      showDone('mergeRejected', { first: first.code, second: second.code }),
+    /** UC 4.10 steps 4 and 5: who decides next, or the code now in force. */
+    showCodeChangeApproved: (
+      { steps, newCode }: IPartnerCodeChange,
+      role: TPartnerCodeChangeStepRole,
+    ): void => {
+      const step = t(`toast.codeChange.step.${role}`);
+      const next = steps.find(({ status }) => status === EPartnerCodeChangeStepStatus.Waiting);
+      if (next) showDone('codeChange.passedOn', { step, next: formatCodeChangeStepActor(next, t) });
+      else showDone('codeChange.approved', { step, newCode });
+    },
+    /** UC 4.10 4a, 5a. */
+    showCodeChangeRejected: ({ oldCode, newCode }: IPartnerCodeChange): void =>
+      showDone('codeChange.rejected', { oldCode, newCode }),
+  };
+};

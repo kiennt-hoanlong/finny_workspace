@@ -3,42 +3,39 @@ import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 
 /**
- * "Hai người sửa cùng lúc" (FIN-03 mục 6): the record is no longer as the page read it, by the
- * `updatedAt` the page sent back. `undefined`: the page sent none, so nothing is checked. `null`:
- * the page read no record, as a company that had saved no setting. Called inside the serializable
- * transaction that writes, so a save in between makes one of the two fail and retry.
+ * Whether saving `changes` over `current` would change nothing: a save sent again finds it done and
+ * writes nothing twice (FIN-03 mục 6). A field left out keeps its value.
  */
-export const assertUnchangedSince = (
-  updatedAt: Date | null,
-  expectedUpdatedAt: string | null | undefined,
-): void => {
-  if (expectedUpdatedAt === undefined) {
-    return;
-  }
-  const expected = expectedUpdatedAt === null ? null : new Date(expectedUpdatedAt).getTime();
-  if ((updatedAt?.getTime() ?? null) !== expected) {
-    throw new AppException(
-      HttpStatus.CONFLICT,
-      EApiErrorCode.ChangedSinceRead,
-      'Someone saved the record after the page read it',
-    );
-  }
-};
+export const isAlreadySaved = <T extends object>(current: T, changes: Partial<T>): boolean =>
+  (Object.keys(changes) as (keyof T)[]).every(
+    (field) => changes[field] === undefined || changes[field] === current[field],
+  );
 
-/** A merged partner is read-only: what it had now belongs to the partner kept. */
-export const partnerMergedError = (): AppException =>
+/**
+ * A merged partner is read-only: what it had now belongs to the partner kept. `merged` names both,
+ * for the page of the partner merged (MSG-CHUNG-05).
+ */
+export const partnerMergedError = (merged?: {
+  code: string;
+  mergedInto: { code: string } | null;
+}): AppException =>
   new AppException(
     HttpStatus.CONFLICT,
     EApiErrorCode.PartnerMerged,
     'A merged partner cannot change',
+    merged?.mergedInto ? { mentions: [merged.code, merged.mergedInto.code] } : {},
   );
 
-/** QT-01: another partner carries the code, or carried it before its code changed. */
-export const partnerCodeTakenError = (): AppException =>
+/**
+ * QT-01: another partner carries the code, or carried it before its code changed. Without `code`,
+ * it is one Finny picked and lost to a partner saved at the same moment.
+ */
+export const partnerCodeTakenError = (code?: string | null): AppException =>
   new AppException(
     HttpStatus.CONFLICT,
     EApiErrorCode.PartnerCodeTaken,
     'Partner code already in use',
+    code ? { mentions: [code] } : {},
   );
 
 /** UC 4.8 3a: a partner that entries name is only stopped. */

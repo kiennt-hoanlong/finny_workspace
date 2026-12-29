@@ -1,10 +1,14 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, ECompanyRole } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError } from '@/lib';
 import { partnerBankAccountFixture } from '@/test-utils';
 
-import { getBankAccountEnding, getBankAccountErrorText } from './bank-account-format';
+import {
+  getBankAccountEnding,
+  getBankAccountErrorText,
+  nameBankAccount,
+} from './bank-account-format';
 
 const t = createI18n('vi').getFixedT('vi', 'partner');
 
@@ -40,11 +44,36 @@ describe('getBankAccountEnding', () => {
 });
 
 describe('getBankAccountErrorText', () => {
-  it('leaves a save someone else made first to the common words (examples-and-nfr, row 6)', () => {
-    const refusal = new ApiError(409, '', { code: EApiErrorCode.ChangedSinceRead });
+  const context = {
+    record: nameBankAccount(partnerBankAccountFixture, t),
+    command: 'change',
+  } as const;
 
-    expect(getBankAccountErrorText(refusal, t)).toBe(
-      'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
+  it('says who saved the account meanwhile, in what role and when (MSG-CHUNG-02)', () => {
+    const refusal = new ApiError(409, '', {
+      code: EApiErrorCode.ChangedSinceRead,
+      mentions: ['Trần Thị Bình', ECompanyRole.Accountant, '2027-01-12T03:05:00.000Z'],
+    });
+
+    expect(getBankAccountErrorText(refusal, context, t)).toBe(
+      'Tài khoản Vietcombank, số cuối 7890 đã được Trần Thị Bình, Kế toán, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
     );
+  });
+
+  it('says who deleted the account meanwhile (MSG-CHUNG-10)', () => {
+    const refusal = new ApiError(409, '', {
+      code: EApiErrorCode.PartnerBankAccountRemoved,
+      mentions: ['Trần Thị Bình', '', '2027-01-12T03:05:00.000Z'],
+    });
+
+    expect(getBankAccountErrorText(refusal, context, t)).toBe(
+      'Tài khoản Vietcombank, số cuối 7890 đã được Trần Thị Bình xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
+    );
+  });
+
+  it('keeps the words of the rule that an inactive account is never the default', () => {
+    const refusal = new ApiError(409, '', { code: EApiErrorCode.PartnerBankAccountInactive });
+
+    expect(getBankAccountErrorText(refusal, context, t)).toBe(t('bank.error.inactive'));
   });
 });

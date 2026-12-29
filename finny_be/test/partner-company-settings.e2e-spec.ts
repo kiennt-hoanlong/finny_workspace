@@ -238,7 +238,7 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     });
 
     expect(first.status).toBe(200);
-    expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceRead]);
+    expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceReadByYou]);
     const saved = settingSchema.parse(first.data);
     expect(saved.saved?.creditLimit).toBe('1000');
     const emptied = await put(accountant, hoanLong, { expectedUpdatedAt: saved.updatedAt });
@@ -248,7 +248,7 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
       creditLimit: '3000',
       expectedUpdatedAt: saved.updatedAt,
     });
-    expect([again.status, again.code]).toEqual([409, EApiErrorCode.ChangedSinceRead]);
+    expect([again.status, again.code]).toEqual([409, EApiErrorCode.ChangedSinceReadByYou]);
     // Left out, nothing is checked.
     expect((await put(accountant, hoanLong, { creditLimit: '4000' })).status).toBe(200);
     await expect(settingsOf(accountant)).resolves.toMatchObject([

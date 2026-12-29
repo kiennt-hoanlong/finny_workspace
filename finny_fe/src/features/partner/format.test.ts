@@ -90,7 +90,7 @@ describe('formatPartnerMergeBasis', () => {
         { signals: [], origin: EPartnerMergeSuggestionOrigin.CreatedDespiteHint },
         tEn,
       ),
-    ).toBe('Created despite a duplicate hint');
+    ).toBe(tEn('merge.origin.CREATED_DESPITE_HINT'));
   });
 });
 
@@ -159,7 +159,7 @@ describe('formatPartnerBalanceValue', () => {
         { company: null, receivable: null, payable: null, unpostedVoucherCount: null },
         t,
       ),
-    ).toBe('Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở công ty khác trong nhóm');
+    ).toBe('Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở pháp nhân khác trong nhóm');
   });
 });
 
@@ -407,19 +407,20 @@ describe('getPartnerMergeErrorKey', () => {
     [EApiErrorCode.PartnerMergeCodeMismatch, 'partner:merge.confirm.codeMismatch'],
     [EApiErrorCode.PartnerMergeVerificationRequired, 'partner:merge.confirm.verificationRequired'],
     [EApiErrorCode.PartnerMergeBlocked, 'partner:merge.confirm.blocked'],
-    [EApiErrorCode.PartnerMergeSuggestionDecided, 'partner:merge.changedByOthers'],
-    [EApiErrorCode.PartnerMerged, 'partner:merge.changedByOthers'],
-    [EApiErrorCode.NotFound, 'partner:merge.changedByOthers'],
+    [EApiErrorCode.PartnerMergeSuggestionDecided, 'common:error.doneBySomeoneElse'],
+    [EApiErrorCode.PartnerMerged, 'common:error.changedSinceRead'],
+    [EApiErrorCode.NotFound, 'common:error.changedSinceRead'],
   ])('words %s in the terms of UC 4.9 when a merge is refused', (code, key) => {
     expect(getPartnerMergeErrorKey(refusal(code), 'confirm')).toBe(key);
   });
 
   it.each([
-    EApiErrorCode.PartnerMergeSuggestionDecided,
-    EApiErrorCode.PartnerMerged,
-    EApiErrorCode.NotFound,
-  ])('says the data changed when a rejection meets %s', (code) => {
-    expect(getPartnerMergeErrorKey(refusal(code), 'reject')).toBe('partner:merge.changedByOthers');
+    // MSG-CHUNG-04: the second of two people who decide the same pair.
+    [EApiErrorCode.PartnerMergeSuggestionDecided, 'common:error.doneBySomeoneElse'],
+    [EApiErrorCode.PartnerMerged, 'common:error.changedSinceRead'],
+    [EApiErrorCode.NotFound, 'common:error.changedSinceRead'],
+  ])('says what someone else did when a rejection meets %s', (code, key) => {
+    expect(getPartnerMergeErrorKey(refusal(code), 'reject')).toBe(key);
   });
 
   it('says nothing changed only when the API refused a merge with no words of its own (4a)', () => {
@@ -462,9 +463,9 @@ describe('getPartnerMergeErrorKey', () => {
 
   it.each([
     [EApiErrorCode.PartnerMergeSamePartner, 'partner:merge.suggest.samePartner'],
-    [EApiErrorCode.PartnerMergeSuggestionDecided, 'partner:merge.changedByOthers'],
-    [EApiErrorCode.PartnerMerged, 'partner:merge.changedByOthers'],
-    [EApiErrorCode.NotFound, 'partner:merge.changedByOthers'],
+    [EApiErrorCode.PartnerMergeSuggestionDecided, 'common:error.doneBySomeoneElse'],
+    [EApiErrorCode.PartnerMerged, 'common:error.changedSinceRead'],
+    [EApiErrorCode.NotFound, 'common:error.changedSinceRead'],
   ])('words %s in the terms of UC 4.9 when a suggestion is refused', (code, key) => {
     expect(getPartnerMergeErrorKey(refusal(code), 'create')).toBe(key);
   });

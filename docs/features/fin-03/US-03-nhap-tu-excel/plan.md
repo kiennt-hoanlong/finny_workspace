@@ -29,7 +29,9 @@
 - **Dòng "Ngân hàng nước ngoài" không dùng được khi nhập**: tệp mẫu không có cột tên ngân hàng và mã SWIFT (QT-27.1 d), nên phần tra ngân hàng bỏ dòng này (`e350884`).
 - **"Dùng đối tác này" kiểm đối tác đã gộp, đã xóa trước khi kiểm gợi ý**, trả `PARTNER_MERGED` hoặc `NOT_FOUND`; trang chọn theo đối tác giữ lại hoặc bỏ chọn (F5, `1537631`).
 - **Kết quả lượt nhập che số cá nhân với mọi người trừ người tải tệp; thẻ "Dòng chờ chọn" che với mọi người** (Q31, `1537631`).
-- **"Không phải, tạo mới": kế toán chọn thì cặp thành đề xuất Từ chối không có lý do; người khác chọn thì mỗi gợi ý đang hiện thành một đề xuất chờ** (Q20, `b1647f9`).
+- **"Không phải, thêm đối tác mới": kế toán chọn thì cặp thành đề xuất Từ chối không có lý do; người khác chọn thì mỗi gợi ý đang hiện thành một đề xuất chờ** (Q20, `b1647f9`).
+- **"Không phải, thêm đối tác mới" kiểm mã của dòng trước tiên** (6c, BA-Q-091, TASK-1351): mã đã có thì 409 `PARTNER_CODE_TAKEN` kèm mã, dòng vẫn Chờ chọn; trước đó dòng thành Bỏ qua. Danh sách dòng chờ trả sẵn mã đã có của từng dòng (`takenCode`), nên gợi ý là Công ty trong nhóm thì thẻ hiện ngay câu 6c thay cho câu hỏi của QT-22 d; các dòng khác để máy chủ trả lời.
+- **Lệnh `resolve` trả tên vừa lưu làm tên gọi khác** (`savedAlias`, TASK-1351), để câu sau "Dùng đối tác này" nói đúng phần đối tác giữ của dòng.
 - **"Bỏ qua dòng này" ghi một dòng nhật ký Sửa trên lượt nhập, trong cùng giao dịch với lựa chọn**: trước là số dòng và Chờ chọn, sau là Bỏ qua kèm lý do (UC 4.6 bước 6, `f3f809c`).
 - **Thẻ "Dòng chờ chọn" và form thêm đối tác dùng chung danh sách gợi ý, chữ cột "Khớp theo" và hai câu hỏi QT-22 d, g** (`08e13f8`). Trong lúc lựa chọn đang gửi, ô chọn bị khoá, để câu hỏi nêu đúng đối tác đã gửi (`0617cb4`).
 - **Nhật ký của lượt nhập**: lượt nhập ghi một dòng Tạo của người tải; đối tác do lượt nhập tạo ghi dưới tên người tải, mã lần thao tác là mã lượt nhập (Q25, `b48b174`).
@@ -40,7 +42,7 @@
 - Lưu tệp gốc làm tệp đính kèm và nút tải lại tệp gốc (H12): chờ kho tệp đính kèm, câu hỏi mở 2.
 - Câu hướng dẫn cột Nhóm của tệp mẫu vẫn dặn gõ đúng hoa thường, trái với Q13 (khoá `import.guide.column.groupCodes` ở locale `vi` và `en`).
 - Câu hướng dẫn cột Ngân hàng chưa nói dòng "Ngân hàng nước ngoài" không dùng được khi nhập (khoá `import.guide.column.bankShortName`, E11).
-- Test thêm ngày 2026-12-11 (`364d919`): mã cũ và mã của đối tác đã xóa đi qua đường nhập (E02), "Không phải, tạo mới" với hai gợi ý (E09), "Dùng đối tác này" với dòng có cột ngân hàng (E10), dòng ghi "Ngân hàng nước ngoài" (E11), lỗi hệ thống thật và lần khởi động lại giữa lượt (R05), nhập lại dòng không mã sau lượt Thất bại (R06).
+- Test thêm ngày 2026-12-11 (`364d919`): mã cũ và mã của đối tác đã xóa đi qua đường nhập (E02), "Không phải, thêm đối tác mới" với hai gợi ý (E09), "Dùng đối tác này" với dòng có cột ngân hàng (E10), dòng ghi "Ngân hàng nước ngoài" (E11), lỗi hệ thống thật và lần khởi động lại giữa lượt (R05), nhập lại dòng không mã sau lượt Thất bại (R06).
 - Nghiệm thu P0-T19 (TASK-1129): chạy tay P0-S1 đến P0-S6 trên dev, soát từng chữ các câu báo mà UC 4.6 đòi, đổi id trong dữ liệu giả của MSW sang UUID.
 - Lượt nhập nguồn Đồng bộ và nhánh 5a: khi có FIN-04.
 - Giữ focus trên nút đang gửi (Q18): nếu sửa thì sửa cho nút của cả app.

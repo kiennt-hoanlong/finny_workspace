@@ -8,10 +8,10 @@ import type { EPartnerStatus, ICodedRef, IPartner, IPartnerBankAccount } from '.
 import type { EPartnerDuplicateSignal } from './partner-duplicate';
 import type { IUserRef } from './user';
 
-/** Ours: the spec makes the reason required and sets no limit. */
-export const PARTNER_MERGE_REJECT_REASON_MAX_LENGTH = 500;
-/** Ours, as the reason. */
-export const PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH = 500;
+/** QT-38. */
+export const PARTNER_MERGE_REJECT_REASON_MAX_LENGTH = 1000;
+/** QT-38. */
+export const PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH = 1000;
 
 export const EPartnerMergeSuggestionStatus = {
   /** "Chờ xác nhận". */
@@ -32,9 +32,9 @@ export const EPartnerMergeSuggestionOrigin = {
   /** "Đề xuất gộp" on a partner's page. */
   UserSuggested: 'USER_SUGGESTED',
   /**
-   * Someone chose "Không phải, tạo mới" beside a duplicate hint. Someone not an accountant leaves
-   * it waiting (QT-22 f); an accountant's choice remembers the pair at once (e): the suggestion is
-   * then REJECTED by them, without a reason.
+   * Someone chose "Không phải, thêm đối tác mới" beside a duplicate hint. Someone not an accountant
+   * leaves it waiting (QT-22 f); an accountant's choice remembers the pair at once (e): the
+   * suggestion is then REJECTED by them, without a reason.
    */
   CreatedDespiteHint: 'CREATED_DESPITE_HINT',
 } as const;
@@ -130,7 +130,7 @@ export interface IPartnerMergeDecision {
   decidedAt: string;
   /**
    * Rejected by a person: the reason (QT-23 d). `null` also when an accountant chose "Không phải,
-   * tạo mới", origin CREATED_DESPITE_HINT: the pair was remembered without one (QT-22 e).
+   * thêm đối tác mới", origin CREATED_DESPITE_HINT: the pair was remembered without one (QT-22 e).
    */
   rejectReason: string | null;
   /** Rejected by the system: the partner kept by that other merge, "Đối tác đã gộp vào DT00125". */

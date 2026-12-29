@@ -6,6 +6,8 @@ import {
 
 import { formatVnDateTime, getErrorTextKey, hasErrorCode } from '@/lib';
 
+import { getPartnerErrorText } from './partner-error-text';
+
 import type {
   ECompanyRole,
   IPartnerCodeChange,
@@ -146,22 +148,22 @@ export const formatCompanyInactive = (company: string, t: TTranslate): string =>
   t('company.inactiveNotice', { ns: 'common', company });
 
 /**
- * Why "Gửi duyệt" failed, when no box of the send dialog explains it (UC 4.10 3c). `company` is the
- * name of the working company, which the request would belong to.
+ * Why "Gửi duyệt" failed, when no box of the send dialog explains it (UC 4.10 3c). `code` is the
+ * partner's; `company` is the name of the working company, which the request would belong to.
  */
 export const getCodeChangeSendErrorText = (
   error: unknown,
-  company: string,
+  { code, company }: { code: string; company: string },
   t: TTranslate,
 ): string => {
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeChangePending)) {
     return t('codeChange.dialog.error.pending');
   }
-  if (hasErrorCode(error, EApiErrorCode.PartnerMerged)) return t('codeChange.dialog.error.merged');
   if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) {
     return formatCompanyInactive(company, t);
   }
-  return t(getErrorTextKey(error), { ns: 'common' });
+  const record = t('record.partner', { code });
+  return getPartnerErrorText(error, { record, command: 'changeCode' }, t);
 };
 
 /**
@@ -175,7 +177,7 @@ export const getCodeChangeCommandErrorText = (
   t: TTranslate,
 ): string => {
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeChangeDecided)) {
-    return t('codeChange.notice.decided');
+    return t('error.doneBySomeoneElse', { ns: 'common' });
   }
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeTaken)) {
     return t('codeChange.notice.codeTaken');

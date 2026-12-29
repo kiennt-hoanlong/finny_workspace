@@ -192,10 +192,16 @@ export const EApiErrorCode = {
   RoleDetailsChangedByYou: 'ROLE_DETAILS_CHANGED_BY_YOU',
 
   /**
-   * Someone saved the record after the page read it ("Hai người sửa cùng lúc", FIN-03 mục 6):
-   * the request named the `updatedAt` it read in `expectedUpdatedAt`, and nothing was saved.
+   * Someone else saved the record after the page read it ("Hai người sửa cùng lúc", FIN-03 mục 6,
+   * MSG-CHUNG-02): the request named the `updatedAt` it read in `expectedUpdatedAt`, and nothing was
+   * saved. The page names the record, the one it sent. `mentions`: who, the code of their role ('' of
+   * several or none), when.
    */
   ChangedSinceRead: 'CHANGED_SINCE_READ',
+  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: when. */
+  ChangedSinceReadByYou: 'CHANGED_SINCE_READ_BY_YOU',
+  /** What a button asks was just done by someone else, as a partner already stopped (MSG-CHUNG-04). */
+  DoneBySomeoneElse: 'DONE_BY_SOMEONE_ELSE',
   /**
    * The same, for a catalogue of FIN-02, naming the record and who (FIN-01 mục 6 dòng 7,
    * MSG-CHUNG-02). `mentions`: the kind of record (`EAuditObjectType`), what tells it from the
@@ -305,7 +311,7 @@ export const EApiErrorCode = {
   PayrollOwnerLocked: 'PAYROLL_OWNER_LOCKED',
 
   // FIN-03 partner directory.
-  /** Another partner already has this code. */
+  /** Another partner already has this code. `mentions`: the code, unless Finny picked it. */
   PartnerCodeTaken: 'PARTNER_CODE_TAKEN',
   /** `internalCompanyId` names a company that does not exist or is inactive (QT-06). */
   PartnerCompanyUnavailable: 'PARTNER_COMPANY_UNAVAILABLE',
@@ -319,8 +325,16 @@ export const EApiErrorCode = {
   PartnerGroupCodeTaken: 'PARTNER_GROUP_CODE_TAKEN',
   /** A group sent in `groupIds` does not exist or is inactive. */
   PartnerGroupUnavailable: 'PARTNER_GROUP_UNAVAILABLE',
-  /** The partner was merged into another one: it can no longer change, nor take part in a merge. */
+  /**
+   * The partner was merged into another one: it can no longer change, nor take part in a merge.
+   * `mentions`, when the partner is the one asked about: its code, the code of the partner kept.
+   */
   PartnerMerged: 'PARTNER_MERGED',
+  /**
+   * The partner was deleted since the page read it (MSG-CHUNG-10). `mentions`: its code, who, the
+   * code of their role ('' of several or none), when.
+   */
+  PartnerRemoved: 'PARTNER_REMOVED',
   /**
    * The partner took part in a confirmed merge, kept or merged: it is not deleted, only stopped
    * (UC 4.8 3b, QT-12 a).
@@ -366,6 +380,11 @@ export const EApiErrorCode = {
   PartnerBankAccountTaken: 'PARTNER_BANK_ACCOUNT_TAKEN',
   /** An inactive bank account cannot be the partner's default one. */
   PartnerBankAccountInactive: 'PARTNER_BANK_ACCOUNT_INACTIVE',
+  /**
+   * The bank account was deleted since the page read it (MSG-CHUNG-10). The page names the account.
+   * `mentions`: who, the code of their role ('' of several or none), when.
+   */
+  PartnerBankAccountRemoved: 'PARTNER_BANK_ACCOUNT_REMOVED',
   /** "Ngân hàng nước ngoài" is for a partner marked foreign only (QT-27.1 d). */
   PartnerBankForeignOnly: 'PARTNER_BANK_FOREIGN_ONLY',
   /** More partners match the filters than one export holds: narrow them, by "Ngày tạo" say. */

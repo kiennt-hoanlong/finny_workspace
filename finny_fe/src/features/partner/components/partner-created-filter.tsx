@@ -11,7 +11,7 @@ import {
   useDayFilter,
 } from '@mindra-ui';
 
-import { usePartnerListParams } from '../hooks';
+import { usePartnerListParams } from '../use-partner-list';
 import styles from './partner-created-filter.module.css';
 
 import type { TFunction } from 'i18next';

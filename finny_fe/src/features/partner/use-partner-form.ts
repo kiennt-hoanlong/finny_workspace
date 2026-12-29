@@ -1,14 +1,15 @@
-import { EApiErrorCode, EPartnerKind } from '@finny/shared';
+import { EApiErrorCode, EPartnerKind, normalizePartnerCode } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 
 import { hasErrorCode } from '@/lib';
 
 import { toPartnerFormValues } from './format';
+import { CODE_TAKEN, findMessageField, keepFirstStep } from './partner-form-errors';
 import { editPartnerFormSchema, partnerFormSchema } from './schemas';
 
 import type { IPartner } from '@finny/shared';
-import type { FieldPath } from 'react-hook-form';
+import type { FieldPath, Resolver } from 'react-hook-form';
 
 import type { TPartnerFormInput, TPartnerFormValues } from './schemas';
 
@@ -37,17 +38,55 @@ const EMPTY_PARTNER_FORM: TPartnerFormValues = {
   payableCreditDays: '',
 };
 
+type TPartnerFormResolver = Resolver<TPartnerFormValues, unknown, TPartnerFormInput>;
+
+/** Whether the backend said that a code, in its stored form, is taken. */
+type TIsCodeTaken = (code: string) => boolean;
+
+/** Checks the form step by step (UC 4.2 step 5): only the errors of the first step that fails. */
+const stopAtFirstStep =
+  (check: TPartnerFormResolver, isCodeTaken: TIsCodeTaken): TPartnerFormResolver =>
+  async (values, context, options) => {
+    const checked = await check(values, context, options);
+    const errors = isCodeTaken(normalizePartnerCode(values.code))
+      ? { code: { type: 'server', message: CODE_TAKEN }, ...checked.errors }
+      : checked.errors;
+    return Object.keys(errors).length === 0
+      ? checked
+      : { values: {}, errors: keepFirstStep(errors) };
+  };
+
+const NO_CODE_TAKEN: TIsCodeTaken = () => false;
+
 /**
  * The partner form of design 4.2: empty for a new partner, or filled with the one to edit. An
- * individual's tax code and "Số giấy tờ" then come masked (QT-34 a), and may stay so.
+ * individual's tax code and "Số giấy tờ" then come masked (QT-34 a), and may stay so. The code of
+ * a partner being edited is locked: only a new one is asked about.
  */
-export const usePartnerForm = (partner?: IPartner) =>
+export const usePartnerForm = (partner?: IPartner, isCodeTaken: TIsCodeTaken = NO_CODE_TAKEN) =>
   useForm<TPartnerFormValues, unknown, TPartnerFormInput>({
-    resolver: zodResolver(partner ? editPartnerFormSchema(partner) : partnerFormSchema),
+    resolver: stopAtFirstStep(
+      zodResolver(partner ? editPartnerFormSchema(partner) : partnerFormSchema),
+      isCodeTaken,
+    ),
     defaultValues: partner ? toPartnerFormValues(partner) : EMPTY_PARTNER_FORM,
+    // `submitPartnerForm` moves the focus: the first box registered need not be the one that says why.
+    shouldFocusError: false,
   });
 
 export type TPartnerFormApi = ReturnType<typeof usePartnerForm>;
+
+/** "Lưu": hands over a valid form. Of a refused one, the box that says why takes the focus. */
+export const submitPartnerForm = (
+  form: TPartnerFormApi,
+  onValid: (input: TPartnerFormInput) => void,
+): void => {
+  const submit = form.handleSubmit(onValid, (errors) => {
+    const field = findMessageField(errors);
+    if (field) form.setFocus(field);
+  });
+  void submit();
+};
 
 interface IPartnerFieldError {
   code: EApiErrorCode;
@@ -58,7 +97,7 @@ interface IPartnerFieldError {
 
 /** Refusals of the backend about one box of the form (UC 4.2 5a, 5c, 5d; QT-06), and its text. */
 const PARTNER_FIELD_ERRORS: IPartnerFieldError[] = [
-  { code: EApiErrorCode.PartnerCodeTaken, field: 'code', message: 'partner:form.error.codeTaken' },
+  { code: EApiErrorCode.PartnerCodeTaken, field: 'code', message: CODE_TAKEN },
   {
     code: EApiErrorCode.PartnerTaxCodeRequired,
     field: 'taxCode',

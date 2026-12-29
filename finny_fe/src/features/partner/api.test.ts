@@ -17,6 +17,7 @@ import {
 
 import {
   addPartnerAlias,
+  checkPartnerCode,
   createPartner,
   createPartnerBankAccount,
   deletePartner,
@@ -151,6 +152,14 @@ describe('partner api', () => {
       kind: EPartnerKind.Organization,
       taxCode: '0101234567',
     });
+  });
+
+  it('asks whether a code is taken, with the code in the query string', async () => {
+    const answer = { code: 'NCC-01', isTaken: true };
+    const sent = captureQuery('*/partners/code-check', answer);
+
+    expect(await checkPartnerCode('NCC-01')).toEqual(answer);
+    expect(sent()).toEqual({ code: 'NCC-01' });
   });
 
   it('passes on the code of a refused write', async () => {

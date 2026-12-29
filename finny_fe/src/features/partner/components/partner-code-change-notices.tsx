@@ -37,9 +37,11 @@ const PartnerCodeChangeCommandError = ({
   // Someone else decided the request first: it was read again and shows as it stands.
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeChangeDecided)) {
     return (
-      <Callout ref={showOnScreen} title={t('codeChange.notice.decided')} tone="warning">
-        {t('codeChange.notice.decidedDescription')}
-      </Callout>
+      <Callout
+        ref={showOnScreen}
+        title={getCodeChangeCommandErrorText(error, companyName, t)}
+        tone="warning"
+      />
     );
   }
   return (

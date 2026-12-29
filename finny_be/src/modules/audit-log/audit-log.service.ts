@@ -58,7 +58,8 @@ export interface IAuditRejection {
  */
 export interface ILastChangeQuery {
   objectType: EAuditObjectType;
-  objectId: string;
+  /** Left out when `match` alone tells the record: one deleted, whose id its readers never had. */
+  objectId?: string;
   companyId: string | null | undefined;
   actions: readonly EAuditAction[];
   /** What else the line must hold, when the lines of `objectId` tell of several records. */

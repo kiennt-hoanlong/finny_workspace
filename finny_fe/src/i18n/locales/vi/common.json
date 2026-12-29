@@ -161,7 +161,7 @@
   },
   "validation": {
     "required": "Trường này là bắt buộc",
-    "email": "Email không hợp lệ",
+    "email": "Email không đúng định dạng. Hãy nhập dạng ketoan@congty.vn",
     "min": "Tối thiểu {{count}} ký tự",
     "positive": "Giá trị phải lớn hơn 0",
     "dateInvalid": "{{field}} không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"

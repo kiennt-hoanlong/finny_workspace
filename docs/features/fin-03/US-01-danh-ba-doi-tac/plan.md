@@ -16,11 +16,14 @@
 | 12 | Hộp thoại quản lý nhóm và ô Nhóm trên biểu mẫu (TASK-1117): chưa làm, design chưa có màn (Q6) | H13 | — |
 | 13 | Tìm kiếm và sửa an toàn (PR #39 `f52ca65`): `q` bỏ dấu và hoa thường qua hàm SQL `fold_search_text`; tìm theo mã đã gộp và mã cũ đã duyệt. Người có ô Sửa, trừ Quản trị, tìm theo số giấy tờ, số tài khoản, điện thoại, email; mỗi dòng có `searchMatches`, số cá nhân che. Tên gọi khác cần ô Thêm, so theo tên chuẩn hóa. Lệnh sửa nhận `expectedUpdatedAt` | R07, R11 đến R14; máy chủ của H03, E02, E08 b, E12 | `finny_be/prisma/migrations/20261210190000_fin03_partner_search_fold`, `finny_be/src/modules/partners/partner-search.service.ts`, `partner-match.rules.ts`, `partners.service.ts`, `partners.controller.ts`; `finny_be/test/partners.e2e-spec.ts`, `partner-permissions.e2e-spec.ts` |
 | 14 | Phiên cho biết người dùng giữ vai trò Quản trị: `isAdministrator` lúc đăng nhập và ở `/auth/me` (PR #40 `53a494d`) | R10 | `finny_be/src/modules/auth/auth.service.ts`, `working-company.service.ts`, `finny_fe/src/features/auth/schemas.ts` |
+| 15 | Quy ước chung của FIN-03 (TASK-1296): câu báo sau khi lưu ở góc màn hình, câu báo nêu ai đổi hay xóa trước, gửi lại đúng lần lưu trước thì không ghi thêm, hỏi trước khi rời biểu mẫu có dữ liệu, tên nút và chữ theo đặc tả v1.78 | H06, H09, H10, E05 đến E10, E12, E17 đến E21, R01, R08, R13, R15 | `finny_be/src/modules/partners/partner-stale.service.ts`, `finny_fe/src/features/partner/use-partner-toast.ts`, `partner-error-text.ts`, `finny_fe/src/pages/leave-guard.tsx`, `finny_fe/src/router.tsx`; `finny_be/test/partner-stale.e2e-spec.ts` |
 
 ## Quyết định kỹ thuật
 
 - **Mã không phân biệt hoa thường** (Q13): máy chủ và biểu mẫu bỏ khoảng trắng hai đầu và đổi chữ hoa trước khi lưu, cả mã đối tác lẫn mã nhóm.
 - **Trùng mã do unique index quyết định.** Lệnh thêm chạy trong `prisma.serializable`; mã đã dùng tính cả đối tác đã xóa và mã cũ đã duyệt (`isPartnerCodeTaken`). Hai lệnh cùng mã chạy cùng lúc thì một lệnh nhận 409 `PARTNER_CODE_TAKEN`; test e2e chạy nhiều lượt.
+- **Mỗi lần Lưu một câu** (BA-Q-085, TASK-1351): biểu mẫu kiểm theo nhóm 5a đến 5d của UC 4.2 và dừng ở nhóm đầu tiên có lỗi. Mọi ô sai của nhóm đó đỏ, câu chỉ hiện ở ô đứng trước trong bảng 4.2; sửa xong ô ấy thì câu chuyển sang ô đỏ kế tiếp. Nhóm và thứ tự khai ở `partner-form-errors.ts`; biểu mẫu thêm ô mới thì khai dòng của ô ở đó.
+- **Mã đã có được hỏi trước khi kiểm định dạng** (5c trước 5d, 5e; TASK-1351): `GET /partners/code-check`, cần ô Thêm, chỉ hỏi khi bấm Lưu. Câu trả lời không giữ chỗ cho mã; không hỏi được thì kiểm tiếp, lệnh thêm vẫn kiểm lại mã. Sửa ô nào trong lúc đang hỏi thì biểu mẫu không gửi gì và chờ lần bấm Lưu sau, để không lưu mã gõ dở.
 - **Mã DT tự cấp không giữ chỗ** (QT-02, `bf79428`): lấy mã DT và 5 chữ số lớn nhất từng có, kể cả mã cũ, cộng một; lệnh đụng unique index thì thử lại, tối đa 5 lần.
 - **Luật chỉ kiểm khi trường nó đọc thay đổi** (`bf79428`): đối tác lưu trước khi có luật, ví dụ dữ liệu cũ từ MISA, vẫn sửa được các trường khác.
 - **Nhiều đối tác trỏ cùng một pháp nhân** (QT-06 b, `bf79428`): bỏ unique index trên `internalCompanyId`. Máy chủ chỉ kiểm pháp nhân còn hoạt động khi trường này đổi, nên pháp nhân ngừng sau đó không khóa việc sửa đối tác.
@@ -29,11 +32,11 @@
 - **Đối tác đã gộp chỉ đọc** (QT-14 a): sửa và thêm tên gọi khác trả 409 `PARTNER_MERGED`; trang sửa quay về trang chi tiết.
 - **Người giữ vai trò Quản trị chỉ xem** (UC 4.2 1a): máy chủ từ chối mọi lệnh ghi FIN-03 của người giữ vai trò Quản trị ở bất kỳ công ty nào, ghi lý do `ADMINISTRATOR_ROLE`. Phiên của người này không có ô ghi FIN-03 (`withoutAdministratorRefusals`, PR #30), nên `CanWrite` tự ẩn nút. Phiên có thêm `isAdministrator` (PR #40) để màn hình chọn câu 1a.
 - **Ô quyền của lệnh sửa** (QT-19 d, e): route `PATCH /partners/:id` cần ô Xem; đổi `status` cần thêm ô Xóa, đổi trường khác cần ô Sửa.
-- **Gợi ý trùng là route riêng** `POST /partners/duplicate-suggestions` (QT-21, QT-22): tối đa 20 gợi ý (`PARTNER_DUPLICATE_SUGGESTIONS_MAX`), cần ô Thêm; "Không phải, tạo mới" gửi `notDuplicateOfIds`; rà trùng sau khi sửa chạy trong cùng lệnh sửa.
+- **Gợi ý trùng là route riêng** `POST /partners/duplicate-suggestions` (QT-21, QT-22): tối đa 20 gợi ý (`PARTNER_DUPLICATE_SUGGESTIONS_MAX`), cần ô Thêm; "Không phải, thêm đối tác mới" gửi `notDuplicateOfIds`; rà trùng sau khi sửa chạy trong cùng lệnh sửa.
 - **Tìm không dấu ở database** (PR #39): hàm SQL `fold_search_text` gấp dấu và hoa thường ở cả từ khóa lẫn cột. Migration chỉ thêm hàm, bản backend trước vẫn chạy.
 - **Tìm theo trường riêng nói rõ vì sao khớp** (PR #39): mỗi dòng của danh sách có `searchMatches` (trường, giá trị, tên ngân hàng) khi khớp mã đã gộp, mã cũ, số giấy tờ, số tài khoản, điện thoại, email. Số của cá nhân trong đó đã che (QT-34 a).
-- **Lệnh thêm, lệnh sửa trả đề xuất gộp vừa tạo** (QT-22 f, QT-23 b, `8d3fc44`): phản hồi mang `createdMergeSuggestions`, mỗi đề xuất kèm đối tác còn lại của cặp, cho câu báo của UC 4.2 bước 6 và luồng sửa bước 4. Kế toán chọn "Không phải, tạo mới" thì cặp được ghi nhớ, danh sách rỗng; lần rà sau khi sửa lỗi thì vẫn lưu và trả rỗng. Frontend đọc thiếu trường là rỗng, nên bản backend trước vẫn chạy.
-- **Hai người sửa cùng lúc** (examples-and-nfr.md mục 6, PR #39): lệnh sửa nhận `expectedUpdatedAt` tùy chọn; bản ghi đã lưu sau lúc đọc thì 409 `CHANGED_SINCE_READ`, không lưu gì. Không gửi thì không kiểm.
+- **Lệnh thêm, lệnh sửa trả đề xuất gộp vừa tạo** (QT-22 f, QT-23 b, `8d3fc44`): phản hồi mang `createdMergeSuggestions`, mỗi đề xuất kèm đối tác còn lại của cặp, cho câu báo của UC 4.2 bước 6 và luồng sửa bước 4. Kế toán chọn "Không phải, thêm đối tác mới" thì cặp được ghi nhớ, danh sách rỗng; lần rà sau khi sửa lỗi thì vẫn lưu và trả rỗng. Frontend đọc thiếu trường là rỗng, nên bản backend trước vẫn chạy.
+- **Hai người sửa cùng lúc** (examples-and-nfr.md mục 6, PR #39): lệnh sửa nhận `expectedUpdatedAt` tùy chọn; bản ghi đã lưu sau lúc đọc thì 409 `CHANGED_SINCE_READ`, không lưu gì. Không gửi thì không kiểm. Từ TASK-1296, `partner-stale.service.ts` đọc ai lưu trước: đối tác lấy từ `updatedById` của dòng (lệnh ghi nào vào đối tác cũng đặt cột này), tài khoản ngân hàng và thiết lập theo pháp nhân lấy từ nhật ký. Thứ tự kiểm: không còn bản ghi, đối tác đã gộp, nội dung gửi lên giống bản đang có (trả bản đang có, không ghi), rồi mới tới lúc đọc.
 - **Trạng thái của danh sách nằm trên đường dẫn** (`nuqs`): từ khóa, bộ lọc, trang; tìm sau khi ngừng gõ 300 ms; 50 dòng một trang; máy chủ xếp theo mã. Danh sách ghi "Vai trò" thay cho "Tư cách" theo design 4.1.
 - **Danh bạ nằm dưới Danh mục** (`/catalogs/partners`, PR #16): menu Danh mục hiện khi có ô Xem FIN-03 ở pháp nhân đang làm việc.
 - **Thẻ thông tin chung theo design 4.3**: 13 trường, ô trống ghi "Chưa có". Phần chưa có trong design hay chưa có API thì chưa hiện, không dựng dữ liệu giả.
@@ -44,10 +47,8 @@
 ## Để lại cho story sau
 
 - Danh sách (P0-T25 phần 2): hiện `searchMatches` thành dòng giải thích, hiện đối tác giữ lại khi lọc Đã gộp (H03, E02); câu 3a đúng chữ, hiện là "Không có đối tác khớp từ khoá và bộ lọc" (E01). Thêm lọc nhóm, công ty trong nhóm, nguồn tạo, cột Nguồn tạo, chữ gợi ý của ô tìm nêu đủ các trường (H05). API đã có và đã có test.
-- Biểu mẫu: chữ mờ ô mã đúng chữ UC 4.2 bước 2 và ô Ghi chú (H07); câu báo sau khi thêm, sau khi sửa có dấu hiệu trùng (H07, H10, E09). Máy chủ đã trả `createdMergeSuggestions` (`8d3fc44`).
-- Biểu mẫu sửa gửi `expectedUpdatedAt` và hiện "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang" khi máy chủ trả `CHANGED_SINCE_READ` (E12).
-- Hỏi "Bổ sung thông tin còn thiếu?" khi chọn "Dùng đối tác này" (E08 a); chưa có ở máy chủ lẫn màn hình.
-- Trang chi tiết: ẩn "Sửa" khi không có ô Sửa (E04 d); câu 1a đúng chữ, hiện là "Đối tác này đã gộp vào đối tác khác" kèm liên kết riêng (E10). Thêm Nước ngoài, Số giấy tờ, Nhóm, Ghi chú, mã cũ, số giấy tờ khác, nút Xóa tên gọi khác (H12).
+- Biểu mẫu: chữ mờ ô mã đúng chữ UC 4.2 bước 2 và ô Ghi chú (H07).
+- Trang chi tiết: thêm Nước ngoài, Số giấy tờ, Nhóm, Ghi chú, mã cũ, số giấy tờ khác, nút Xóa tên gọi khác (H12).
 - Câu riêng cho người giữ vai trò Quản trị ở trang Thêm, Sửa (E04 c): máy chủ đã có `isAdministrator`, màn hình chưa dùng.
 - TASK-1117 chờ design và câu trả lời Q6 (H13).
 - Nguồn, người, thời điểm của tên gọi khác, và phần Lịch sử thay đổi chờ cách đọc nhật ký của FIN-21 (H12).

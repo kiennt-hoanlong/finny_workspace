@@ -7,6 +7,7 @@ import {
   EPartnerImportRowReason,
   EPartnerStatus,
   IPartnerImportRow,
+  IResolvedPartnerImportRow,
   normalizePartnerNameKey,
   PARTNER_IMPORT_REVIEW_RESULTS,
 } from '@finny/shared';
@@ -34,6 +35,7 @@ import { PartnerAuditService, partnerAuditEntry } from './partner-audit.service'
 import { saveCreatedDespiteHint } from './partner-duplicates';
 import { partnerMergedError } from './partner-errors';
 import {
+  assertRowCodeFree,
   checkRowAgainstDirectory,
   createImportedPartner,
   importedOutcome,
@@ -49,12 +51,12 @@ import {
   countImportRows,
   IPartnerImportPendingRowView,
   IPartnerImportView,
+  loadPartnerImportPendingRowViews,
   PARTNER_IMPORT_PENDING_ROW_SELECT,
   PARTNER_IMPORT_ROW_SELECT,
   PARTNER_IMPORT_SELECT,
   SuggestionReader,
   toImportCells,
-  toPartnerImportPendingRowView,
   toPartnerImportRowView,
   toPartnerImportView,
 } from './partner-import.view';
@@ -89,6 +91,12 @@ interface IDecision {
   decidedById: string;
   decidedAt: Date;
 }
+
+/** What a choice kept of the row for the partner, told in the message after it (QT-22 b). */
+type TKeptOfRow = Omit<IResolvedPartnerImportRow, keyof IPartnerImportRow>;
+
+/** Only "Dùng đối tác này" keeps something. */
+const NOTHING_KEPT: TKeptOfRow = { savedAlias: null };
 
 /**
  * UC 4.6: imports of partners from Excel; the controllers check who may (QT-19 c). The rows are
@@ -267,27 +275,37 @@ export class PartnerImportsService {
       }),
       this.prisma.partnerImportRow.count({ where }),
     ]);
-    const suggestions = await SuggestionReader.load(this.prisma, rows);
-    return new PaginatedResult(
-      rows.map((row) => toPartnerImportPendingRowView(row, suggestions)),
-      total,
-      { page, limit },
-    );
+    return new PaginatedResult(await loadPartnerImportPendingRowViews(this.prisma, rows), total, {
+      page,
+      limit,
+    });
   }
 
-  /**
-   * UC 4.6 step 6: one of the three buttons of a row waiting. SERIALIZABLE, and the row is written
-   * only while it waits, so two people choosing at once decide it once: the second gets 409.
-   */
+  /** UC 4.6 step 6: one of the three buttons of a row waiting. Answers with the row decided. */
   async resolve(
     id: string,
     input: ResolvePartnerImportRowDto,
     actor: IAuthUser,
     context: IAuditContext,
-  ): Promise<IPartnerImportRow> {
+  ): Promise<IResolvedPartnerImportRow> {
+    const kept = await this.decide(id, input, actor, context);
+    return { ...(await this.findRow(id, actor.id)), ...kept };
+  }
+
+  /**
+   * SERIALIZABLE, and the row is written only while it waits, so two people choosing at once decide
+   * it once: the second gets 409. Tried again when a partner saved at the same moment took the code
+   * of the row's partner: a code given is given anew, a code of the file is then found taken (6c).
+   */
+  private async decide(
+    id: string,
+    input: ResolvePartnerImportRowDto,
+    actor: IAuthUser,
+    context: IAuditContext,
+  ): Promise<TKeptOfRow> {
     for (let attempt = 1; ; attempt += 1) {
       try {
-        await this.prisma.serializable(async (tx) => {
+        return await this.prisma.serializable(async (tx) => {
           const row = await tx.partnerImportRow.findUnique({
             where: { id },
             select: {
@@ -306,17 +324,15 @@ export class PartnerImportsService {
             throw importRowDecidedError();
           }
           const decision = { decidedById: actor.id, decidedAt: new Date() };
-          await this.decideRow(tx, row, input, actor, decision, context);
+          return this.decideRow(tx, row, input, actor, decision, context);
         });
-        break;
       } catch (error) {
-        const isCodeGivenTaken = uniqueViolationFields(error).includes('code');
-        if (!isCodeGivenTaken || attempt === AUTO_CODE_ATTEMPTS) {
+        const isCodeTaken = uniqueViolationFields(error).includes('code');
+        if (!isCodeTaken || attempt === AUTO_CODE_ATTEMPTS) {
           throw error;
         }
       }
     }
-    return this.findRow(id, actor.id);
   }
 
   private async decideRow(
@@ -326,14 +342,16 @@ export class PartnerImportsService {
     actor: IAuthUser,
     decision: IDecision,
     context: IAuditContext,
-  ): Promise<void> {
+  ): Promise<TKeptOfRow> {
     switch (input.action) {
       case EPartnerImportRowAction.UseExisting:
         return this.useExisting(tx, row, input, decision, context);
       case EPartnerImportRowAction.CreateNew:
-        return this.createNew(tx, row, actor, decision, context);
+        await this.createNew(tx, row, actor, decision, context);
+        return NOTHING_KEPT;
       case EPartnerImportRowAction.Skip:
-        return this.skip(tx, row, input.reason ?? null, decision, context);
+        await this.skip(tx, row, input.reason ?? null, decision, context);
+        return NOTHING_KEPT;
     }
   }
 
@@ -370,7 +388,7 @@ export class PartnerImportsService {
     { partnerId, reactivate }: ResolvePartnerImportRowDto,
     decision: IDecision,
     context: IAuditContext,
-  ): Promise<void> {
+  ): Promise<TKeptOfRow> {
     if (partnerId === undefined) {
       throw new BadRequestException('The partner is not one the row suggests');
     }
@@ -408,26 +426,12 @@ export class PartnerImportsService {
       await this.audit.partnerChanged(tx, context, partner.id, before);
     }
     const name = toImportCells(row.cells)[EPartnerImportColumn.Name]?.trim() ?? '';
-    if (!carriesName([partner.name, ...partner.aliases.map((alias) => alias.name)], name)) {
-      const nameKey = normalizePartnerNameKey(name);
-      const { count } = await tx.partnerAlias.createMany({
-        data: [{ partnerId: partner.id, name, nameKey, createdById: decision.decidedById }],
-        skipDuplicates: true,
-      });
-      if (count > 0) {
-        const alias = await tx.partnerAlias.findFirstOrThrow({
-          where: { partnerId: partner.id, nameKey },
-          select: { id: true },
-        });
-        await this.audit.record(
-          tx,
-          context,
-          partnerAuditEntry(EAuditAction.Create, EAuditObjectType.PartnerAlias, alias.id, {
-            after: { partnerId: partner.id, name },
-          }),
-        );
-      }
-    }
+    const isCarried = carriesName(
+      [partner.name, ...partner.aliases.map((alias) => alias.name)],
+      name,
+    );
+    const isSaved =
+      !isCarried && (await this.saveAlias(tx, partner.id, name, decision.decidedById, context));
     await this.writeDecision(
       tx,
       row.id,
@@ -437,12 +441,47 @@ export class PartnerImportsService {
       },
       decision,
     );
+    return { savedAlias: isSaved ? name : null };
+  }
+
+  /**
+   * Whether the name was added. Of two people adding one name at once, the second is tried again
+   * from the start and finds the name carried; the unique index would leave it out here too.
+   */
+  private async saveAlias(
+    tx: Prisma.TransactionClient,
+    partnerId: string,
+    name: string,
+    createdById: string,
+    context: IAuditContext,
+  ): Promise<boolean> {
+    const nameKey = normalizePartnerNameKey(name);
+    const { count } = await tx.partnerAlias.createMany({
+      data: [{ partnerId, name, nameKey, createdById }],
+      skipDuplicates: true,
+    });
+    if (count === 0) {
+      return false;
+    }
+    const alias = await tx.partnerAlias.findFirstOrThrow({
+      where: { partnerId, nameKey },
+      select: { id: true },
+    });
+    await this.audit.record(
+      tx,
+      context,
+      partnerAuditEntry(EAuditAction.Create, EAuditObjectType.PartnerAlias, alias.id, {
+        after: { partnerId, name },
+      }),
+    );
+    return true;
   }
 
   /**
    * QT-22 d to f: the row's partner is created as the run would have. An accountant's choice
    * remembers each pair with a suggestion at once; anybody else's leaves a merge suggestion
    * waiting for each. The row is checked again first: the directory may have changed meanwhile.
+   * A code taken since leaves the row waiting (6c); any other fault ends it, as the run would.
    */
   private async createNew(
     tx: Prisma.TransactionClient,
@@ -451,7 +490,9 @@ export class PartnerImportsService {
     decision: IDecision,
     context: IAuditContext,
   ): Promise<void> {
-    const entry = await checkRowAgainstDirectory(tx, toImportCells(row.cells));
+    const cells = toImportCells(row.cells);
+    await assertRowCodeFree(tx, cells);
+    const entry = await checkRowAgainstDirectory(tx, cells);
     if (isRowOutcome(entry)) {
       return this.writeDecision(tx, row.id, entry, decision);
     }

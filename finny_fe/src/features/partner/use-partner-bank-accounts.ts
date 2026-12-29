@@ -21,11 +21,13 @@ export const usePartnerBankAccountsQuery = (partnerId: string) =>
  * A write can move the default flag from one account to another, so the partner's whole list is
  * read again rather than patched in the cache. A failed write reads it again too: a 404, a 409 or
  * a timeout means the list on screen is out of date. A partner merged meanwhile
- * (`PARTNER_MERGED`) is read again as well, so that its page shows it merged.
+ * (`PARTNER_MERGED`) is read again as well, so that its page shows it merged. One deleted
+ * meanwhile has no list left to read: its page keeps what it shows, with who deleted it.
  */
 const useRefreshBankAccounts = () => {
   const queryClient = useQueryClient();
   return async (error: Error | null, { partnerId }: { partnerId: string }) => {
+    if (hasErrorCode(error, EApiErrorCode.PartnerRemoved)) return;
     const accounts = partnerKeys.bankAccounts(partnerId);
     const stale = hasErrorCode(error, EApiErrorCode.PartnerMerged)
       ? [accounts, partnerKeys.detail(partnerId), partnerKeys.lists()]

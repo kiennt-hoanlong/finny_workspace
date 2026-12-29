@@ -1,5 +1,5 @@
-Last run: 2026-12-11
-Last synced: 2026-12-11 (thêm test máy chủ: H14, R11, R13 sang PASS)
+Last run: 2026-12-29 (TASK-1296: hộp từ chối, câu báo và căn cứ của đề xuất gộp; H05, H09, E07, E10, E11, R03, R08, R12, R13). Trước đó: 2026-12-11
+Last synced: 2026-12-29 (TASK-1296: quy ước chung của FIN-03). Trước đó: 2026-12-11 (thêm test máy chủ: H14, R11, R13 sang PASS)
 
 <!-- Mode: Mixed -->
 <!-- Nguồn: docs/product/release-0/fin-03/uc-4-09-gop-doi-tac-trung.md, docs/product/release-0/fin-03/rules.md (QT-13, QT-14, QT-21 đến QT-23, QT-32), docs/product/release-0/fin-03/system-jobs.md -->
@@ -12,11 +12,11 @@ Dữ liệu chung: Hoàn Long và Mindra đang hoạt động. DT00125 "Công ty
 | H02 | Bước 2, 3 | Đề xuất của DT00125 (tạo trước) và DT00131; kế toán đổi sang giữ DT00131 | DT00125 được chọn sẵn; gộp theo lựa chọn của kế toán: DT00125 Đã gộp vào DT00131, tên của DT00125 thành tên gọi khác của DT00131 | PASS |
 | H03 | Bước 4, QT-13.3 a, f | Hai cá nhân NCC-05 (CCCD 001090012345) và DT00026 (hộ chiếu B1234567). Hoàn Long có thiết lập cho cả hai, Mindra chỉ có cho DT00026. Kế toán gộp DT00026 vào NCC-05 kèm nội dung xác minh | Thiết lập ở Hoàn Long giữ của NCC-05, ở Mindra chép từ DT00026; NCC-05 có số giấy tờ khác B1234567 (hiện bản che); gõ B1234567 ở form thêm đối tác thì gợi ý trùng ra NCC-05 | PASS |
 | H04 | Bước 6, QT-13.5 | DT00141 đã gộp vào DT00131 từ trước; nay gộp DT00131 vào DT00125 | DT00141 trỏ thẳng tới DT00125; DT00125 có thêm tên gọi khác của cả DT00131 lẫn DT00141 | PASS |
-| H05 | Bước 6, QT-13.6 | DT00131 có đề xuất chờ với DT00150 và một yêu cầu đổi mã Chờ duyệt; DT00125 cũng có đề xuất chờ với DT00150. Gộp DT00131 vào DT00125 | Đề xuất DT00131 với DT00150 chuyển Từ chối, không có người từ chối, ghi đã gộp vào DT00125; đề xuất DT00125 với DT00150 vẫn chờ; yêu cầu đổi mã Bị từ chối, ghi đối tác giữ lại | PASS |
+| H05 | Bước 6, QT-13.6 | DT00131 có đề xuất chờ với DT00150 và một yêu cầu đổi mã Chờ duyệt; DT00125 cũng có đề xuất chờ với DT00150. Gộp DT00131 vào DT00125 | Đề xuất DT00131 với DT00150 chuyển Từ chối, không có người từ chối, ghi đã gộp vào DT00125; đề xuất DT00125 với DT00150 vẫn chờ; yêu cầu đổi mã chuyển Từ chối, ghi đối tác giữ lại | PASS |
 | H06 | Bước 8, QT-32 b, c, d | DT00131 có hai tài khoản, một tài khoản trùng với tài khoản của DT00125; kế toán gộp | Tài khoản trùng giữ nguyên, tài khoản kia chuyển sang và không làm mặc định. Mỗi Tổng giám đốc đang hoạt động nhận một tin (người giữ vai trò ở hai công ty nhận một, tài khoản bị khóa không nhận): người xác nhận, lúc nào, hai đối tác, tài khoản chuyển sang ghi ngân hàng và 4 số cuối, không có số tài khoản đầy đủ | PASS |
 | H07 | QT-18 | Một lần gộp có tài khoản và tên gọi khác chuyển sang | Nhật ký có các dòng cùng một mã lần thao tác: trường đổi của đối tác giữ lại, đối tác bị gộp chuyển Đã gộp, tài khoản và tên gọi khác thêm vào đối tác giữ lại, đề xuất chuyển Đã gộp | PASS |
 | H08 | Kích hoạt, QT-23 b, d, f | Việc rà lúc 01:00 chạy trên danh bạ có cặp mới chung dấu hiệu, cặp đã ghi nhớ, cặp đang có đề xuất chờ và đối tác Đã gộp; chạy lại; sửa một đối tác cho trùng mã số thuế với đối tác khác; hệ thống tắt qua một đêm | Mỗi cặp mới có một đề xuất Chờ xác nhận do hệ thống rà; ba loại còn lại không được đề xuất; chạy lại không tạo thêm; lưu lệnh sửa xong thì có đề xuất cho cặp vừa trùng; đêm bị lỡ được chạy bù | PASS |
-| H09 | Kích hoạt, QT-22 f | Người lập phiếu thêm đối tác, hệ thống gợi ý trùng, chọn "Không phải, tạo mới" | Đối tác mới được lưu; cặp có một đề xuất Chờ xác nhận với căn cứ "tạo mới dù có gợi ý trùng" | PASS |
+| H09 | Kích hoạt, QT-22 f | Người lập phiếu thêm đối tác, hệ thống gợi ý trùng, chọn "Không phải, thêm đối tác mới" | Đối tác mới được lưu; cặp có một đề xuất Chờ xác nhận với căn cứ "thêm đối tác mới dù có gợi ý trùng" | PASS |
 | H10 | Bước 1 | Kế toán mở danh sách đề xuất, lọc theo trạng thái, sang trang sau | Đề xuất cũ nhất đứng đầu; chỉ có đề xuất của trạng thái đã chọn; phân trang đúng | PASS |
 | H11 | Chính, màn hình | Trên giao diện: kế toán bấm "Đề xuất gộp" ở màn hình danh bạ, chọn đề xuất DT00131 với DT00125, gõ DT00131, bấm "Xác nhận gộp" | Hai đối tác cạnh nhau với các trường ở bước 2; chữ đỏ "Gộp không hoàn tác được" và dòng nhắc bút toán điều chỉnh; xong thì hiện "Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ" và "Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125" | PASS |
 | H12 | Bước 7, QT-13.7 c | Sau H01 | Kế toán trưởng Hoàn Long nhận đúng một tin "Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125", kèm đường dẫn tới đề xuất | PASS |
@@ -29,11 +29,11 @@ Dữ liệu chung: Hoàn Long và Mindra đang hoạt động. DT00125 "Công ty
 | E04 | 2a, 3b, QT-13.2 | DT00126 và DT00136 khác mã số thuế; kế toán xác nhận với nội dung xác minh chỉ có dấu cách, rồi với "Gọi điện xác nhận" | Đề xuất được đánh dấu lệch mã số thuế; lần đầu không gộp; lần sau gộp, nội dung xác minh lưu trong lịch sử gộp, mã số thuế của DT00126 giữ nguyên | PASS |
 | E05 | 2b, QT-13.2 a | Hai cá nhân khác số giấy tờ; kế toán xác nhận không có nội dung xác minh, rồi có | Lần đầu không gộp; lần sau gộp được | PASS |
 | E06 | 1d, 2a, 2b, màn hình | Trên giao diện: Kế toán, rồi Người lập phiếu, đề xuất lại cặp đang chờ; mở đề xuất lệch mã số thuế và đề xuất lệch số giấy tờ | Kế toán thấy "Cặp này đã có đề xuất gộp đang chờ xác nhận. Hãy xử lý đề xuất đó", Người lập phiếu thấy "Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận"; cảnh báo đỏ đúng câu 2a, 2b; ô "Nội dung xác minh" bắt buộc, có chữ mờ "Không ghi số giấy tờ, số tài khoản" | PASS |
-| E07 | QT-14 a, 1b | Sau H01: sửa DT00131; gửi đổi mã cho DT00131; mở ô chọn đối tác thứ hai | Sửa và gửi đổi mã đều bị từ chối vì đối tác đã gộp (`PARTNER_MERGED`); ô chọn không có DT00131 | PASS |
+| E07 | QT-14 a, 1b | Sau H01: sửa DT00131; gửi đổi mã cho DT00131; mở ô chọn đối tác thứ hai | Sửa và gửi đổi mã đều bị từ chối vì đối tác đã gộp (`PARTNER_MERGED`); màn hình nêu đối tác giữ lại: "Đối tác DT00131 đang ở trạng thái Đã gộp nên không sửa được. Hãy làm việc này ở đối tác giữ lại DT00125" (MSG-CHUNG-05); ô chọn không có DT00131 | PASS |
 | E08 | QT-14 b | Sau H01, gõ DT00131 vào ô tìm kiếm của danh bạ | Kết quả hiện DT00125, kèm dòng "DT00131 đã gộp vào đối tác này" | CHƯA CHẠY |
 | E09 | QT-14 c | Lọc danh bạ theo trạng thái Đã gộp | Danh sách chỉ có các đối tác bị gộp | PASS |
-| E10 | QT-22 e, QT-23 d | Kế toán thêm đối tác, hệ thống gợi ý trùng, chọn "Không phải, tạo mới"; sau đó việc rà chạy | Cặp được ghi nhớ (Từ chối, người quyết là kế toán); lần rà không đề xuất cặp này | PASS |
-| E11 | 3a, QT-23 d | Kế toán bấm "Không phải một đối tượng" với lý do "  Hai đơn vị khác nhau  " | Đề xuất Từ chối, lý do đã bỏ khoảng trắng hai đầu, ghi người quyết; hai đối tác giữ nguyên; cặp được ghi nhớ | PASS |
+| E10 | QT-22 e, QT-23 d | Kế toán thêm đối tác, hệ thống gợi ý trùng, chọn "Không phải, thêm đối tác mới"; sau đó việc rà chạy | Cặp được ghi nhớ (Từ chối, người quyết là kế toán); lần rà không đề xuất cặp này | PASS |
+| E11 | 3a, QT-23 d | Kế toán bấm "Không phải một đối tượng"; hộp "Từ chối đề xuất gộp" mở ra, gõ Lý do "  Hai đơn vị khác nhau  ", bấm "Từ chối đề xuất" | Đề xuất Từ chối, lý do đã bỏ khoảng trắng hai đầu, ghi người quyết; hai đối tác giữ nguyên; cặp được ghi nhớ. Màn hình về danh sách đề xuất, hiện "Đã ghi DT00131 và DT00125 không phải một đối tượng. Hệ thống sẽ không tự đề xuất cặp này nữa" | PASS |
 | E12 | QT-18, Q25 | Kế toán từ chối một đề xuất | Nhật ký có một dòng: đề xuất từ Chờ xác nhận thành Từ chối, kèm lý do | PASS |
 | E13 | Bước 6, QT-13.6 a | Như H05, yêu cầu đổi mã do kế toán gửi | Người gửi nhận tin "Yêu cầu đổi mã ... của Công ty Hoàn Long bị từ chối, mã giữ nguyên. Lý do: Đối tác đã gộp vào DT00125" | PASS |
 | E14 | Bước 8, QT-13.7 b | Gộp đề xuất lệch mã số thuế như E04 | Tiêu đề thông báo kiểm soát có "[LỆCH DANH TÍNH]"; dòng đầu ghi "LỆCH DANH TÍNH. Có nội dung xác minh:" kèm đường dẫn tới đề xuất, chữ đỏ; không có nội dung xác minh, không có mã số thuế | PASS |
@@ -41,17 +41,17 @@ Dữ liệu chung: Hoàn Long và Mindra đang hoạt động. DT00125 "Công ty
 | E16 | Bước 6, QT-13.6 a, QT-24.1 e | Như H05, người gửi yêu cầu đổi mã đã bị khóa tài khoản | Lần gộp vẫn qua; người gửi đã bị khóa không nhận tin yêu cầu bị từ chối | PASS |
 | R01 | 1a, 1b | Đề xuất DT00125 với chính nó; với một đối tác không tồn tại; với một đối tác Đã gộp; gửi mã thay cho định danh đối tác | Không tạo đề xuất: lần lượt `PARTNER_MERGE_SAME_PARTNER`, `NOT_FOUND`, `PARTNER_MERGED`, `VALIDATION_FAILED` | PASS |
 | R02 | 2c, QT-13.1 b | DT00141 gắn Công ty trong nhóm Mindra, DT00142 không gắn; kế toán xác nhận gộp | Đề xuất cho biết bị chặn; không gộp (`PARTNER_MERGE_BLOCKED`), không gì thay đổi; vẫn từ chối được (E11) | PASS |
-| R03 | 3a | Kế toán từ chối với lý do chỉ có dấu cách | Không lưu (`VALIDATION_FAILED`); đề xuất vẫn chờ | PASS |
+| R03 | 3a | Kế toán từ chối với lý do chỉ có dấu cách | Không lưu (`VALIDATION_FAILED`); hộp hiện "Chưa nhập Lý do. Hãy nhập Lý do"; đề xuất vẫn chờ | PASS |
 | R04 | 3c | Kế toán gõ DT00125 (mã đối tác giữ lại) thay cho DT00131 | Không gộp (`PARTNER_MERGE_CODE_MISMATCH`) | PASS |
 | R05 | 1c, QT-19 f | Người lập phiếu xác nhận và từ chối; một người là Kế toán ở Hoàn Long nhưng đang làm việc ở Mindra xác nhận | Cả ba bị từ chối (`PERMISSION_DENIED`), đề xuất vẫn chờ; Người lập phiếu không được quyết, Kế toán trưởng thì được | PASS |
 | R06 | Điều kiện trước | Hoàn Long ngừng hoạt động; Kế toán trưởng xác nhận | Bị từ chối (`COMPANY_INACTIVE`); đề xuất vẫn chờ, không ai được quyết | PASS |
 | R07 | QT-19 a, c | Người chỉ có ô Xem đề xuất gộp; người không có ô Xem mở danh sách đề xuất | Đề xuất bị từ chối, có một dòng nhật ký Bị từ chối; mở danh sách bị từ chối | PASS |
-| R08 | Phi chức năng | Kế toán xác nhận lại đề xuất đã gộp; từ chối lại đề xuất đã từ chối | Bị từ chối (`PARTNER_MERGE_SUGGESTION_DECIDED`), không gì thay đổi | PASS |
+| R08 | Phi chức năng | Kế toán xác nhận lại đề xuất đã gộp; từ chối lại đề xuất đã từ chối | Bị từ chối (`PARTNER_MERGE_SUGGESTION_DECIDED`), không gì thay đổi; màn hình hiện "Việc này vừa được người khác làm. Hãy tải lại trang" (MSG-CHUNG-04) và đọc lại đề xuất | PASS |
 | R09 | Phi chức năng | Hai kế toán xác nhận cùng một đề xuất cùng lúc; hai đề xuất có chung DT00131 được xác nhận cùng lúc | Mỗi lần chỉ một lệnh qua, lệnh kia bị từ chối; đề xuất thua chuyển Từ chối vì đối tác đã gộp nơi khác | PASS |
 | R10 | QT-23 f | Hai người đề xuất cùng một cặp cùng lúc | Chỉ có một đề xuất chờ; một người nhận đề xuất mới, người kia nhận chính đề xuất đó | PASS |
 | R11 | 4a | Lỗi xảy ra giữa lúc gộp | Không có gì bị chuyển; đề xuất vẫn chờ; màn hình hiện "Gộp không thành công, dữ liệu chưa thay đổi. Hãy thử lại" | PASS |
 | R12 | 1a, 2c, 3a, 3b, 3c, màn hình | Trên giao diện: chọn chính đối tác đang xem; mở đề xuất DT00141 với DT00142; từ chối để trống lý do; xác nhận đề xuất lệch mã số thuế mà để trống nội dung xác minh; gõ sai mã | Đúng từng chữ câu 1a, 2c (nút "Xác nhận gộp" bị khóa), 3a, 3b, 3c; không lưu gì | PASS |
-| R13 | QT-14 a, QT-01 | Sau H01, thêm đối tác mới với mã DT00131 | Không lưu; báo mã đã được dùng | PASS |
+| R13 | QT-14 a, QT-01 | Sau H01, thêm đối tác mới với mã DT00131 | Không lưu; báo "Mã đối tác DT00131 đã có. Hãy nhập mã đối tác khác" | PASS |
 
 Cách chạy ngày 2026-12-11: chưa chạy tay case nào. PASS là case có test tự động chạy đúng tình huống đó, trên `8d3fc44` của nhánh `feature/fin03/partner-api` (gồm `develop` ở `c46f5d9`). Mọi bộ đều qua trên commit này: frontend lint, prettier, type-check, i18n, vitest 145 tệp, 1522 test; backend lint, type-check, unit 41 suite, 490 test, e2e 22 suite, 328 test. Test thêm ngày 2026-12-11: H14 trong `finny_be/test/partner-control-notices.e2e-spec.ts`; R11, R13 trong `partner-merge-suggestions.e2e-spec.ts`. E08 còn CHƯA CHẠY: máy chủ đã trả DT00125 khi gõ DT00131, kèm `searchMatches` (cùng tệp), nhưng danh sách chưa hiện dòng giải thích.
 
@@ -66,3 +66,5 @@ Các case CHƯA CHẠY, sẽ kiểm tay trên dev ở TASK-1129:
 - H14: thông báo kiểm soát đã lấy tên ngân hàng gõ tay, nhưng chưa có test kiểm.
 - R11: câu 4a có test màn hình. Máy chủ chạy cả lần gộp trong một giao dịch, nhưng chưa có test gây lỗi giữa chừng.
 - R13: unique index của mã đối tác giữ, nhưng chưa có test chạy đúng case.
+
+TASK-1296, 29/12/2026: E11, R03, R08, R12 ở `finny_fe/src/pages/partner-merge-suggestion-page.test.tsx`, `finny_fe/src/features/partner/components/partner-merge-reject-dialog.test.tsx`; câu của E07 ở `finny_fe/src/features/partner/partner-error-text.test.ts`, `mentions` ở `finny_be/test/partner-stale.e2e-spec.ts`.

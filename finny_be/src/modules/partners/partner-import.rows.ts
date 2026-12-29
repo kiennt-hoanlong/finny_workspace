@@ -12,12 +12,14 @@ import { PartnerImportRowResult, Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
 import { IDuplicateProbe, IStoredSuggestion } from './partner-duplicates';
+import { partnerCodeTakenError } from './partner-errors';
 import {
   checkImportRow,
   IImportCatalogues,
   IImportEntry,
   splitGroupCodes,
 } from './partner-import-row.rules';
+import { getImportCode } from './partner-import.view';
 import { toPartnerMatchName } from './partner-match.rules';
 import { insertPartner } from './partners.service';
 
@@ -104,6 +106,20 @@ export const importRowDecidedError = (): AppException =>
     EApiErrorCode.PartnerImportRowDecided,
     'The row no longer waits for a choice',
   );
+
+/**
+ * UC 4.6 6c, before "Không phải, thêm đối tác mới" adds the partner of a row: the code the row came
+ * with must still be free (QT-01). No other code is given in its place. A row without a code passes.
+ */
+export const assertRowCodeFree = async (
+  tx: Prisma.TransactionClient,
+  cells: TPartnerImportCells,
+): Promise<void> => {
+  const code = getImportCode(cells);
+  if (code !== '' && (await isPartnerCodeTaken(tx, code))) {
+    throw partnerCodeTakenError(code);
+  }
+};
 
 /** The banks and groups a row names, read in the transaction that checks it. */
 export const loadCatalogues = async (

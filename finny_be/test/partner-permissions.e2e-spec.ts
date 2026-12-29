@@ -119,6 +119,8 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
     const writes: TCall[] = [
       ['post', '/partners', partnerBody({ code: null, name: 'Mới' })],
       ['post', '/partners/duplicate-suggestions', { name: 'Minh An' }],
+      // A read only the "Thêm đối tác" form needs.
+      ['get', '/partners/code-check?code=NCC-01'],
       ['patch', `/partners/${partner.id}`, { name: 'Tên mới' }],
       ['post', `/partners/${partner.id}/aliases`, { name: 'Minh An' }],
       ['post', '/partner-groups', { code: 'IN', name: 'In ấn' }],

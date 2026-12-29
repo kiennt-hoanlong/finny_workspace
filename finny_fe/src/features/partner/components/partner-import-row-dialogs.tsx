@@ -13,15 +13,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Field,
-  FieldError,
-  FieldLabel,
-  formatVnNumber,
-  Input,
 } from '@mindra-ui';
 
 import { partnerImportSkipSchema } from '../schemas';
 import styles from './partner-import-row-dialogs.module.css';
+import { PartnerTextField } from './partner-text-field';
 
 import type { TPartnerImportSkipValues } from '../schemas';
 
@@ -35,7 +31,7 @@ interface IPartnerImportSkipDialogProps {
   errorText?: string;
 }
 
-/** "Bỏ qua dòng này" (UC 4.6 step 6): no partner is created, the reason goes into the log. */
+/** "Bỏ qua dòng này" (UC 4.6 step 6): no partner is added, the reason goes into the log. */
 export const PartnerImportSkipDialog = ({
   rowNumber,
   onCancel,
@@ -50,9 +46,6 @@ export const PartnerImportSkipDialog = ({
     defaultValues: { reason: '' },
   });
   const problem = form.formState.errors.reason?.message;
-  const errorText = problem
-    ? t(problem, { max: formatVnNumber(PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH, 0) })
-    : undefined;
 
   return (
     <Dialog open onOpenChange={onCancel}>
@@ -69,18 +62,16 @@ export const PartnerImportSkipDialog = ({
           <DialogTitle>{t('import.pending.skipDialog.title', { row: rowNumber })}</DialogTitle>
           <DialogDescription>{t('import.pending.skipDialog.description')}</DialogDescription>
         </DialogHeader>
-        <Field>
-          <FieldLabel htmlFor={`${id}-reason`}>{t('import.pending.skipDialog.reason')}</FieldLabel>
-          <Input
-            aria-describedby={errorText ? `${id}-error` : undefined}
-            aria-invalid={Boolean(errorText)}
-            autoComplete="off"
-            id={`${id}-reason`}
-            placeholder={t('import.pending.skipDialog.placeholder')}
-            {...form.register('reason')}
-          />
-          <FieldError id={`${id}-error`}>{errorText}</FieldError>
-        </Field>
+        <PartnerTextField
+          isRequired
+          autoComplete="off"
+          error={problem ? t(problem) : undefined}
+          id={`${id}-reason`}
+          label={t('reason.label')}
+          maxLength={PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH}
+          placeholder={t('import.pending.skipDialog.placeholder')}
+          {...form.register('reason')}
+        />
         {failureText ? (
           <p className={cn(styles.failure, 'mindra-text-sm-regular')} role="alert">
             {failureText}
@@ -88,7 +79,7 @@ export const PartnerImportSkipDialog = ({
         ) : null}
         <DialogFooter>
           <Button onClick={onCancel} type="button" variant="outline">
-            {t('form.cancel')}
+            {t('detail.confirmNo')}
           </Button>
           <Button disabled={isSubmitting} type="submit">
             {t('import.pending.skipDialog.confirm')}

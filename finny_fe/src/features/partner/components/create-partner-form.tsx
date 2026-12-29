@@ -1,11 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { getErrorTextKey } from '@/lib';
+import { getErrorTextKey, getStandingRefusal, isSaveLost, useFormLeave } from '@/lib';
 
 import { getPartnerPath, PARTNERS_PATH } from '../config';
 import { useCreatePartnerFlow } from '../use-create-partner-flow';
-import { setPartnerServerError, usePartnerForm } from '../use-partner-form';
+import { useCreatePartnerForm } from '../use-create-partner-form';
+import { setPartnerServerError } from '../use-partner-form';
+import { usePartnerToast } from '../use-partner-toast';
 import { DuplicatePartnerDialog } from './duplicate-partner-dialog';
 import { PartnerConfirmDialog } from './partner-confirm-dialog';
 import { PartnerForm } from './partner-form';
@@ -20,28 +22,44 @@ import type { IPartner } from '@finny/shared';
 export const CreatePartnerForm = () => {
   const { t } = useTranslation(['partner', 'common']);
   const navigate = useNavigate();
-  const form = usePartnerForm();
+  const toast = usePartnerToast();
+  const { form, submit, isCheckingCode } = useCreatePartnerForm();
+  const leaving = useFormLeave({
+    isDirty: form.formState.isDirty,
+    onClose: () => {
+      void navigate(PARTNERS_PATH);
+    },
+  });
 
   const openPartner = ({ id }: Pick<IPartner, 'id'>): void => {
+    leaving.release();
     void navigate(getPartnerPath(id));
   };
   const flow = useCreatePartnerFlow({
-    onCreated: openPartner,
+    onCreated: (saved) => {
+      toast.showCreated(saved);
+      openPartner(saved);
+    },
     onUsedExisting: openPartner,
     onFieldError: (error) => {
       setPartnerServerError(form, error);
     },
   });
   const { choice, supplement } = flow;
+  // One "Lưu" tells one thing: what an earlier one failed on goes once "Lưu" is pressed again.
+  const saveError = isCheckingCode ? null : getStandingRefusal(form.formState, flow.error);
+  const saveErrorKey = isSaveLost(saveError) ? 'error.notSaved' : getErrorTextKey(saveError);
 
   return (
     <>
       <PartnerForm
-        cancelTo={PARTNERS_PATH}
-        errorText={flow.error ? t(getErrorTextKey(flow.error), { ns: 'common' }) : undefined}
+        errorText={saveError ? t(saveErrorKey, { ns: 'common' }) : undefined}
         form={form}
-        isSaving={flow.isSaving}
-        onSubmit={flow.save}
+        isSaving={isCheckingCode || flow.isSaving}
+        leaving={leaving}
+        onSubmit={() => {
+          submit(flow.save);
+        }}
       />
       {flow.duplicates ? (
         <DuplicatePartnerDialog
@@ -57,7 +75,7 @@ export const CreatePartnerForm = () => {
       {/* QT-22 d and g, asked over the dialog, which stays under them. */}
       {choice.prompt ? (
         <PartnerConfirmDialog
-          cancelLabel={t('form.cancel')}
+          cancelLabel={t(`duplicate.${choice.prompt.kind}.cancel`)}
           confirmLabel={t(`duplicate.${choice.prompt.kind}.confirm`)}
           error={choice.promptError}
           isPending={choice.isPromptPending}

@@ -85,9 +85,7 @@ describe('"Đổi mã" on the partner page', () => {
     await userEvent.type(within(dialog).getByLabelText('Mã mới'), 'dt00200');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Gửi duyệt' }));
 
-    expect(
-      await within(dialog).findByText('Chưa nhập lý do đổi mã. Hãy nhập lý do'),
-    ).toBeInTheDocument();
+    expect(await within(dialog).findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeInTheDocument();
     expect(bodies).toEqual([]);
 
     await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Khớp mã trên hợp đồng');

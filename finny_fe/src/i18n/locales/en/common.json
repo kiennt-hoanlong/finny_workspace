@@ -161,7 +161,7 @@
   },
   "validation": {
     "required": "This field is required",
-    "email": "Invalid email address",
+    "email": "The email is not in the right format. Enter it like ketoan@congty.vn",
     "min": "At least {{count}} characters",
     "positive": "Must be greater than 0",
     "dateInvalid": "{{field}} is not valid. Enter the date as dd/mm/yyyy"

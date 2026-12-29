@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import {
   EPartnerKind,
+  normalizePartnerCode,
   PARTNER_ADDRESS_MAX_LENGTH,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
@@ -15,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
+import { findMessageField } from '../partner-form-errors';
 import { PartnerCodeField } from './partner-code-field';
 import { PartnerCreditDaysField } from './partner-credit-days-field';
 import { PartnerFlagFields } from './partner-flag-fields';
@@ -23,6 +25,7 @@ import { PartnerInternalCompanyField } from './partner-internal-company-field';
 import { PartnerTaxFields } from './partner-tax-fields';
 import { PartnerTextField } from './partner-text-field';
 
+import type { IPartnerFieldState, TPartnerFormField } from '../partner-form-errors';
 import type { TPartnerFormApi } from '../use-partner-form';
 
 interface IPartnerFormFieldsProps {
@@ -44,18 +47,26 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
     formState: { errors },
   } = form;
   const isInternal = useWatch({ control, name: 'isInternal' });
+  const messageField = findMessageField(errors);
 
-  /** Messages of the schema are i18n keys; `max` fills the limit a message names. */
-  const getErrorText = (message?: string, max?: number): string | undefined =>
-    message ? t(message, { max }) : undefined;
+  /** Messages of the schema are i18n keys, some of which name a limit (`max`) or the code taken. */
+  const getFieldState = (name: TPartnerFormField, max?: number): IPartnerFieldState => {
+    const message = name === messageField ? errors[name]?.message : undefined;
+    return {
+      isInvalid: Boolean(errors[name]),
+      error: message
+        ? t(message, { max, code: normalizePartnerCode(form.getValues('code')) })
+        : undefined,
+    };
+  };
 
   return (
     <div className={styles.fields}>
       <PartnerCodeField
-        error={getErrorText(errors.code?.message, PARTNER_CODE_MAX_LENGTH)}
         form={form}
         id={`${id}-code`}
         isLocked={isCodeLocked}
+        {...getFieldState('code', PARTNER_CODE_MAX_LENGTH)}
       />
       <Field>
         <FieldLabel className={styles.required} htmlFor={`${id}-kind`}>
@@ -77,87 +88,81 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
       <PartnerTextField
         isRequired
         autoComplete="off"
-        error={getErrorText(errors.name?.message)}
         fieldClassName={styles.wide}
         id={`${id}-name`}
         label={t('field.name')}
         maxLength={PARTNER_NAME_MAX_LENGTH}
+        {...getFieldState('name')}
         {...register('name')}
       />
       <PartnerTextField
         autoComplete="off"
-        error={getErrorText(errors.shortName?.message)}
         id={`${id}-short-name`}
         label={t('field.shortName')}
         maxLength={PARTNER_SHORT_NAME_MAX_LENGTH}
         placeholder={t('form.shortNamePlaceholder')}
+        {...getFieldState('shortName')}
         {...register('shortName')}
       />
       <PartnerTaxFields
         form={form}
         id={id}
-        identityNoError={getErrorText(errors.identityNo?.message)}
-        taxCodeError={getErrorText(errors.taxCode?.message)}
+        identityNo={getFieldState('identityNo')}
+        taxCode={getFieldState('taxCode')}
       />
-      <PartnerFlagFields
-        form={form}
-        id={id}
-        rolesError={getErrorText(errors.isCustomer?.message)}
-      />
+      <PartnerFlagFields form={form} id={id} roles={getFieldState('isCustomer')} />
       {isInternal ? (
         <PartnerInternalCompanyField
-          error={getErrorText(errors.internalCompanyId?.message)}
           form={form}
           id={`${id}-internal-company`}
+          {...getFieldState('internalCompanyId')}
         />
       ) : null}
       <PartnerTextField
         autoComplete="off"
-        error={getErrorText(errors.address?.message)}
         fieldClassName={styles.wide}
         id={`${id}-address`}
         label={t('field.address')}
         maxLength={PARTNER_ADDRESS_MAX_LENGTH}
         placeholder={t('form.addressPlaceholder')}
+        {...getFieldState('address')}
         {...register('address')}
       />
       <PartnerTextField
         autoComplete="off"
-        error={getErrorText(errors.email?.message)}
         id={`${id}-email`}
         inputMode="email"
         label={t('field.email')}
         placeholder={t('form.emailPlaceholder')}
         type="email"
+        {...getFieldState('email')}
         {...register('email')}
       />
       <PartnerTextField
         autoComplete="off"
-        error={getErrorText(errors.phone?.message)}
         id={`${id}-phone`}
         inputMode="tel"
         label={t('field.phone')}
         maxLength={PARTNER_PHONE_MAX_LENGTH}
         placeholder={t('form.phonePlaceholder')}
         type="tel"
+        {...getFieldState('phone')}
         {...register('phone')}
       />
       <PartnerTextField
         autoComplete="off"
-        error={getErrorText(errors.contactName?.message)}
         id={`${id}-contact-name`}
         label={t('field.contactName')}
         maxLength={PARTNER_CONTACT_NAME_MAX_LENGTH}
         placeholder={t('form.contactNamePlaceholder')}
+        {...getFieldState('contactName')}
         {...register('contactName')}
       />
       <PartnerCreditDaysField
         control={control}
         id={`${id}-credit-days`}
-        error={getErrorText(
-          errors.receivableCreditDays?.message ?? errors.payableCreditDays?.message,
-          PARTNER_CREDIT_DAYS_MAX,
-        )}
+        payable={getFieldState('payableCreditDays', PARTNER_CREDIT_DAYS_MAX)}
+        receivable={getFieldState('receivableCreditDays', PARTNER_CREDIT_DAYS_MAX)}
       />
     </div>
   );

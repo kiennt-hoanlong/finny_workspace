@@ -1,7 +1,9 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { hasErrorCode } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
+
+import { getPartnerErrorText } from './partner-error-text';
 
 import type {
   IPartnerAppliedSetting,
@@ -97,17 +99,18 @@ export const toPartnerCompanySettingFormValues = (
 });
 
 /**
- * Why "Lưu" of the dialog failed. A 409 COMPANY_INACTIVE names the row's company, which stopped
- * meanwhile; as a 403 it is the working company, which the common words cover.
+ * Why "Lưu" of the dialog failed, for the partner's `code` and the row's `company`. A 409
+ * COMPANY_INACTIVE names the row's company, which stopped meanwhile; as a 403 it is the working
+ * company, which the common words cover.
  */
 export const getCompanySettingErrorText = (
   error: unknown,
-  company: string,
+  { code, company }: { code: string; company: string },
   t: TTranslate,
 ): string => {
   if (hasErrorCode(error, EApiErrorCode.CompanyInactive) && error.status === CONFLICT) {
     return t('company.inactiveNotice', { ns: 'common', company });
   }
-  if (hasErrorCode(error, EApiErrorCode.PartnerMerged)) return t('form.error.merged');
-  return t(getErrorTextKey(error), { ns: 'common' });
+  const record = t('record.companySetting', { code, company });
+  return getPartnerErrorText(error, { record, command: 'save' }, t);
 };
