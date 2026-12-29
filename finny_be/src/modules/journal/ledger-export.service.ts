@@ -17,6 +17,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { AccountLedgerService, ILedgerBook, TAccountLedgerAsk } from './account-ledger.service';
+import { readBookIssuer } from './book-issuer';
 import { IExcelFile } from './excel-response';
 import { LedgerBalanceTablesService } from './ledger-balance-tables.service';
 import { ledgerErrors } from './ledger-books.errors';
@@ -132,16 +133,12 @@ export class LedgerExportService {
     if (file.record.rowCount === 0) {
       throw ledgerErrors.exportEmpty();
     }
-    const companyId = workingCompanyOf(user);
-    const [company, exporter] = await Promise.all([
-      this.prisma.company.findUniqueOrThrow({ where: { id: companyId }, select: { name: true } }),
-      this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { name: true } }),
-    ]);
+    const { companyId, companyName, userName } = await readBookIssuer(this.prisma, user);
     const sheet = file.toSheet({
-      companyName: company.name,
+      companyName,
       version: file.version ?? EBooksVersion.Original,
       filters: file.filters,
-      exportedBy: exporter.name,
+      exportedBy: userName,
       exportedAt: new Date(),
     });
     const bytes = await writeXlsxFile([sheet]).toBuffer();

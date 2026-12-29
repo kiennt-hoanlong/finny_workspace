@@ -1,6 +1,8 @@
 import {
   EJournalEntryOrigin,
+  EJournalEntryStatus,
   GENERAL_JOURNAL_PAGE_SIZE,
+  ICancelledEntryPrintRow,
   IJournalEntryListItem,
   IJournalEntryListQuery,
   OFF_BOOK_ENTRY_STATUSES,
@@ -98,6 +100,43 @@ export class JournalEntryListService {
       rows.flatMap((row) => toListItem(row, canSeePayroll)),
       total,
       { page: query.page, limit: GENERAL_JOURNAL_PAGE_SIZE },
+    );
+  }
+
+  /**
+   * The cancelled entries of a fiscal year in the order of the tab, for their print (bước 10), or
+   * the first `limit` of them.
+   */
+  async readCancelled(
+    user: IAuthUser,
+    fiscalYear: number,
+    limit: number,
+  ): Promise<ICancelledEntryPrintRow[]> {
+    const companyId = workingCompanyOf(user);
+    const canSeePayroll = seesPayroll(await this.access.read(user.id, companyId));
+    const rows = await this.prisma.journalEntry.findMany({
+      where: {
+        companyId,
+        status: EJournalEntryStatus.Cancelled,
+        fiscalYear: { is: { year: fiscalYear } },
+      },
+      orderBy: LIST_ORDER,
+      take: limit,
+      select: { ...LIST_ITEM_SELECT, documentType: { select: { name: true } } },
+    });
+    return rows.flatMap(({ documentType, ...row }) =>
+      toListItem(row, canSeePayroll).map((entry) => ({
+        id: entry.id,
+        entryNumber: entry.entryNumber,
+        postingDate: entry.postingDate,
+        documentTypeName: documentType?.name ?? null,
+        documentNumber: entry.documentNumber,
+        description: entry.description,
+        totalAmount: entry.totalAmount,
+        cancelledBy: entry.cancelledBy,
+        cancelledAt: entry.cancelledAt,
+        cancelReason: entry.cancelReason,
+      })),
     );
   }
 

@@ -9,6 +9,7 @@ import {
   IGeneralJournalMeta,
   IGeneralJournalQuery,
   ON_BOOK_ENTRY_STATUSES,
+  TGeneralJournalPrintInput,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { LockStatus, Prisma } from '@prisma/client';
@@ -21,7 +22,12 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { visibleAt } from '../accounts/account.view';
 import { pickCurrentPeriodId } from './accounting-overview.rules';
 import { IDayRange, mergeContraAccountTexts, monthOf, readRangeAsk } from './general-journal.rules';
-import { canExportMisa, JournalAccessService, seesPayroll } from './journal-access.service';
+import {
+  canExportMisa,
+  IJournalAccess,
+  JournalAccessService,
+  seesPayroll,
+} from './journal-access.service';
 import { journalEntryErrors } from './journal-entry.errors';
 import { PAYABLE_TO_EMPLOYEES } from './journal-payroll.rules';
 import { entrySearchSql } from './journal-search.sql';
@@ -41,6 +47,16 @@ export class GeneralJournalPage extends PaginatedResult<IGeneralJournalLine> {
   }
 }
 
+/** The journal without its pages. */
+export interface IWholeJournal {
+  range: IDayRange;
+  /** A period of these days is not locked. */
+  hasOpenPeriod: boolean;
+  lines: IGeneralJournalLine[];
+  totalDebit: number;
+  totalCredit: number;
+}
+
 /**
  * What the query of the journal needs from the catalogues of FIN-02, read through Prisma before it
  * runs: no SQL of FIN-13 reads the tables of another module (data-design 1).
@@ -58,7 +74,7 @@ interface ICatalogFacts {
 interface IJournalScope extends ICatalogFacts {
   companyId: string;
   range: IDayRange;
-  query: IGeneralJournalQuery;
+  query: TGeneralJournalPrintInput;
   canSeePayroll: boolean;
 }
 
@@ -88,6 +104,12 @@ interface ITotalsRow {
 }
 
 const { PayrollImport, Manual } = EJournalEntryOrigin;
+
+/** The lines, their totals and what else a reading says are of the same moment. */
+const ONE_SNAPSHOT = { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead };
+
+const isOfMisaVersion = ({ version }: TGeneralJournalPrintInput): boolean =>
+  version === EBooksVersion.Misa;
 
 /**
  * The rows of the journal as one SQL text: the entries of the version asked for, kept by the
@@ -191,41 +213,14 @@ export class GeneralJournalService {
     query: IGeneralJournalQuery & { page: number },
     now = new Date(),
   ): Promise<GeneralJournalPage> {
-    const companyId = workingCompanyOf(user);
-    const isMisa = query.version === EBooksVersion.Misa;
-    if (!isMisa && (query.misaState !== undefined || query.misaLabel !== undefined)) {
-      throw journalEntryErrors.rejected('misaState, misaLabel: only with version=MISA');
-    }
-    const [access, range, facts] = await Promise.all([
-      this.access.read(user.id, companyId),
-      this.resolveRange(companyId, query, calendarDateOf(now)),
-      this.readCatalogFacts(companyId),
-    ]);
-    const scope: IJournalScope = {
-      companyId,
-      range,
-      query,
-      canSeePayroll: seesPayroll(access),
-      ...facts,
-    };
-    const rows = rowsSql(scope);
+    const { access, scope } = await this.resolveScope(user, query, now);
+    const { companyId, range } = scope;
+    const isMisa = isOfMisaVersion(query);
     const offset = (query.page - 1) * GENERAL_JOURNAL_PAGE_SIZE;
-    // One snapshot: the page, its totals and the counts of the company agree.
-    const [pageRows, totals, needsMisaReexportCount, onBookEntry] = await this.prisma.$transaction(
+    const [rows, totals, needsMisaReexportCount, onBookEntry] = await this.prisma.$transaction(
       [
-        this.prisma.$queryRaw<IJournalRow[]>`${rows}
-          SELECT r."entryId", r."lineNo", r."accountId", r."debit", r."credit", r."lineDescription",
-            r."contraTexts", r."payrollMasked", e."entryNumber", e."postingDate", e."documentNumber",
-            e."documentDate", e."description" AS "entryDescription", e."postedAt",
-            e."needsMisaReexport", e."missingAttachment", e."isClosed", e."isLeftOpen",
-            e."isEdited", e."isOriginalChanged"
-          FROM "rows" r JOIN "entries" e ON e."id" = r."entryId"
-          ORDER BY e."postingDate", e."entryNumberSeq", r."lineNo"
-          LIMIT ${GENERAL_JOURNAL_PAGE_SIZE} OFFSET ${offset}`,
-        this.prisma.$queryRaw<ITotalsRow[]>`${rows}
-          SELECT COUNT(*)::int AS "total", COALESCE(SUM("debit"), 0) AS "totalDebit",
-            COALESCE(SUM("credit"), 0) AS "totalCredit"
-          FROM "rows"`,
+        this.selectRows(scope, { limit: GENERAL_JOURNAL_PAGE_SIZE, offset }),
+        this.selectTotals(scope),
         // FIN-02 QT-89 m: of the whole company, the cancelled entries too.
         this.prisma.journalEntry.count({ where: { companyId, needsMisaReexport: true } }),
         this.prisma.journalEntry.findFirst({
@@ -239,20 +234,11 @@ export class GeneralJournalService {
           select: { id: true },
         }),
       ],
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      ONE_SNAPSHOT,
     );
-    const accounts = await this.prisma.account.findMany({
-      where: { id: { in: [...new Set(pageRows.map(({ accountId }) => accountId))] } },
-      select: { id: true, code: true, name: true },
-    });
-    const accountOf = new Map(accounts.map((account) => [account.id, account]));
-    const items = pageRows.flatMap((row) => {
-      const account = accountOf.get(row.accountId);
-      return account === undefined ? [] : [toJournalLine(row, account, isMisa)];
-    });
     const total = totals[0];
     return new GeneralJournalPage(
-      new PaginatedResult(items, total?.total ?? 0, {
+      new PaginatedResult(await this.toLines(rows, isMisa), total?.total ?? 0, {
         page: query.page,
         limit: GENERAL_JOURNAL_PAGE_SIZE,
       }),
@@ -267,9 +253,104 @@ export class GeneralJournalService {
     );
   }
 
+  /** Every line the filters keep, for a print (bước 7), or the first `limit` of them. */
+  async readWhole(
+    user: IAuthUser,
+    query: TGeneralJournalPrintInput,
+    limit: number,
+    now = new Date(),
+  ): Promise<IWholeJournal> {
+    const { scope } = await this.resolveScope(user, query, now);
+    const { companyId, range } = scope;
+    const [rows, totals, openPeriod] = await this.prisma.$transaction(
+      [
+        this.selectRows(scope, { limit, offset: 0 }),
+        this.selectTotals(scope),
+        // Read apart, a period locked since would pass lines that have changed since for final.
+        this.prisma.accountingPeriod.findFirst({
+          where: {
+            companyId,
+            status: LockStatus.OPEN,
+            startDate: { lte: toDateColumn(range.to) },
+            endDate: { gte: toDateColumn(range.from) },
+          },
+          select: { id: true },
+        }),
+      ],
+      ONE_SNAPSHOT,
+    );
+    const total = totals[0];
+    return {
+      range,
+      hasOpenPeriod: openPeriod !== null,
+      lines: await this.toLines(rows, isOfMisaVersion(query)),
+      totalDebit: total?.totalDebit.toNumber() ?? 0,
+      totalCredit: total?.totalCredit.toNumber() ?? 0,
+    };
+  }
+
+  private async resolveScope(
+    user: IAuthUser,
+    query: TGeneralJournalPrintInput,
+    now: Date,
+  ): Promise<{ access: IJournalAccess; scope: IJournalScope }> {
+    const companyId = workingCompanyOf(user);
+    const hasMisaFilter = query.misaState !== undefined || query.misaLabel !== undefined;
+    if (hasMisaFilter && !isOfMisaVersion(query)) {
+      throw journalEntryErrors.rejected('misaState, misaLabel: only with version=MISA');
+    }
+    const [access, range, facts] = await Promise.all([
+      this.access.read(user.id, companyId),
+      this.resolveRange(companyId, query, calendarDateOf(now)),
+      this.readCatalogFacts(companyId),
+    ]);
+    return {
+      access,
+      scope: { companyId, range, query, canSeePayroll: seesPayroll(access), ...facts },
+    };
+  }
+
+  /** The rows in the order of QT-38. */
+  private selectRows(
+    scope: IJournalScope,
+    { limit, offset }: { limit: number; offset: number },
+  ): Prisma.PrismaPromise<IJournalRow[]> {
+    return this.prisma.$queryRaw<IJournalRow[]>`${rowsSql(scope)}
+      SELECT r."entryId", r."lineNo", r."accountId", r."debit", r."credit", r."lineDescription",
+        r."contraTexts", r."payrollMasked", e."entryNumber", e."postingDate", e."documentNumber",
+        e."documentDate", e."description" AS "entryDescription", e."postedAt",
+        e."needsMisaReexport", e."missingAttachment", e."isClosed", e."isLeftOpen",
+        e."isEdited", e."isOriginalChanged"
+      FROM "rows" r JOIN "entries" e ON e."id" = r."entryId"
+      ORDER BY e."postingDate", e."entryNumberSeq", r."lineNo"
+      LIMIT ${limit} OFFSET ${offset}`;
+  }
+
+  private selectTotals(scope: IJournalScope): Prisma.PrismaPromise<ITotalsRow[]> {
+    return this.prisma.$queryRaw<ITotalsRow[]>`${rowsSql(scope)}
+      SELECT COUNT(*)::int AS "total", COALESCE(SUM("debit"), 0) AS "totalDebit",
+        COALESCE(SUM("credit"), 0) AS "totalCredit"
+      FROM "rows"`;
+  }
+
+  private async toLines(
+    rows: readonly IJournalRow[],
+    isMisa: boolean,
+  ): Promise<IGeneralJournalLine[]> {
+    const accounts = await this.prisma.account.findMany({
+      where: { id: { in: [...new Set(rows.map(({ accountId }) => accountId))] } },
+      select: { id: true, code: true, name: true },
+    });
+    const accountOf = new Map(accounts.map((account) => [account.id, account]));
+    return rows.flatMap((row) => {
+      const account = accountOf.get(row.accountId);
+      return account === undefined ? [] : [toJournalLine(row, account, isMisa)];
+    });
+  }
+
   private async resolveRange(
     companyId: string,
-    query: IGeneralJournalQuery,
+    query: TGeneralJournalPrintInput,
     today: string,
   ): Promise<IDayRange> {
     const ask = readRangeAsk(query);

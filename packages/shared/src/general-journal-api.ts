@@ -139,8 +139,8 @@ export interface IJournalEntryListQuery {
 }
 
 /**
- * A row of that tab. The server orders them: the entries that have a number by that number, then
- * the drafts by posting date.
+ * A row of that tab. The server orders them: the drafts, the newest posting date on top, then the
+ * cancelled entries by number.
  */
 export interface IJournalEntryListItem {
   id: string;

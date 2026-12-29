@@ -547,6 +547,10 @@ export const EApiErrorCode = {
   AccountNotPartyTracked: 'ACCOUNT_NOT_PARTY_TRACKED',
   /** The filters leave no line to export from a ledger or a balance table. */
   LedgerExportEmpty: 'LEDGER_EXPORT_EMPTY',
+  /** A print of the journal, or of the cancelled entries of a year, would hold no row (4.7, 10b). */
+  BookPrintEmpty: 'BOOK_PRINT_EMPTY',
+  /** A print would hold more than `BOOK_PRINT_ROWS_MAX` rows. */
+  BookPrintTooLong: 'BOOK_PRINT_TOO_LONG',
   /** The ledger of the days asked for holds more than `LEDGER_LINES_MAX` lines: narrow the days. */
   LedgerRangeTooWide: 'LEDGER_RANGE_TOO_WIDE',
   /** The cash line is gone: an amendment of its entry rebuilt the lines. */

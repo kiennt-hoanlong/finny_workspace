@@ -11,6 +11,7 @@ export * from './api-response';
 export * from './audit-log';
 export * from './auth';
 export * from './bank';
+export * from './book-print-api';
 export * from './cash-source';
 export * from './default-account';
 export * from './cash-flow';

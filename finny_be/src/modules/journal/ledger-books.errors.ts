@@ -1,4 +1,4 @@
-import { EApiErrorCode, LEDGER_LINES_MAX } from '@finny/shared';
+import { BOOK_PRINT_ROWS_MAX, EApiErrorCode, LEDGER_LINES_MAX } from '@finny/shared';
 import { HttpStatus, NotFoundException } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 
@@ -27,4 +27,14 @@ export const ledgerErrors = {
 
   exportEmpty: (): AppException =>
     unprocessable(EApiErrorCode.LedgerExportEmpty, 'There is no line to export'),
+
+  /** UC 4.7, 10b. */
+  printEmpty: (): AppException =>
+    unprocessable(EApiErrorCode.BookPrintEmpty, 'There is no row to print'),
+
+  printTooLong: (): AppException =>
+    unprocessable(
+      EApiErrorCode.BookPrintTooLong,
+      `There are more than ${BOOK_PRINT_ROWS_MAX} rows to print`,
+    ),
 };
