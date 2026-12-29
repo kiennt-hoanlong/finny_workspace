@@ -109,9 +109,11 @@ import {
 } from './ledger-fixtures';
 import {
   editedMisaEntryDetailFixture,
+  misaClosingResultFixture,
   misaEntryDetailFixture,
   misaEntryTakenFixture,
   misaGeneralJournalPageFixture,
+  misaOpenEntriesFixture,
 } from './misa-version-fixtures';
 import {
   partnerMergeSuggestionFixture,
@@ -620,6 +622,9 @@ export const handlers = [
       headers: { 'content-type': 'application/pdf' },
     }),
   ),
+  // FIN-13 UC 4.19: closing the MISA version of January 2027.
+  http.get('*/misa-closings/open-entries', () => HttpResponse.json(misaOpenEntriesFixture)),
+  http.post('*/misa-closings', () => HttpResponse.json(misaClosingResultFixture)),
   // FIN-13 UC 4.14: "Dòng tiền" of January 2027 at Hoàn Long.
   http.get('*/cash-flow-lines', () => HttpResponse.json(cashFlowLinePageFixture)),
   http.post('*/cash-flow-lines/bulk-assign', () =>

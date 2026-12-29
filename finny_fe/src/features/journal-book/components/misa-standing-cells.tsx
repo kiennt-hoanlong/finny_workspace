@@ -19,9 +19,25 @@ export const MisaStandingHeaderCells = () => {
   );
 };
 
+/** "Nhãn" of an entry: a badge for each, "—" for one without any. */
+export const MisaLabelsCell = ({ labels }: Pick<IMisaEntryStanding, 'labels'>) => {
+  const { t } = useTranslation('journalBook');
+
+  return (
+    <GridCell>
+      {labels.length > 0 ? (
+        <div className={styles.labels}>
+          <MisaLabelBadges labels={labels} />
+        </div>
+      ) : (
+        t('standing.none')
+      )}
+    </GridCell>
+  );
+};
+
 /** "Trạng thái" and "Nhãn" of the entry a row is of; `null` on a row that is of none. */
 export const MisaStandingCells = ({ standing }: { standing: IMisaEntryStanding | null }) => {
-  const { t } = useTranslation('journalBook');
   if (!standing) {
     return (
       <>
@@ -30,22 +46,13 @@ export const MisaStandingCells = ({ standing }: { standing: IMisaEntryStanding |
       </>
     );
   }
-  const { state, labels } = standing;
 
   return (
     <>
       <GridCell>
-        <MisaStateBadge state={state} />
+        <MisaStateBadge state={standing.state} />
       </GridCell>
-      <GridCell>
-        {labels.length > 0 ? (
-          <div className={styles.labels}>
-            <MisaLabelBadges labels={labels} />
-          </div>
-        ) : (
-          t('standing.none')
-        )}
-      </GridCell>
+      <MisaLabelsCell labels={standing.labels} />
     </>
   );
 };

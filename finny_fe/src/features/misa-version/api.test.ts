@@ -6,18 +6,22 @@ import { ApiContractError } from '@/lib';
 import {
   editedMisaEntryDetailFixture,
   journalEntryInputFixture,
+  misaClosingResultFixture,
   misaEntryDetailFixture,
   misaEntryHistoryFixture,
   misaEntryTakenFixture,
+  misaOpenEntriesFixture,
   orphanMisaEntryDetailFixture,
   outdatedMisaEntryDetailFixture,
   server,
 } from '@/test-utils';
 
 import {
+  closeMisaPeriod,
   editMisaEntry,
   getMisaEntry,
   getMisaEntryHistory,
+  getOpenMisaEntries,
   keepMisaEntry,
   takeOriginalEntry,
 } from './api';
@@ -119,5 +123,39 @@ describe('the API of an entry in the MISA version', () => {
     expect(requests.map(({ path }) => path)).toEqual([
       '/journal-entries/je-1/misa-version/attachments/ma%201/file',
     ]);
+  });
+});
+
+describe('the API of closing the MISA version (UC 4.19)', () => {
+  it('reads the open entries of a period, by its id as it is', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get('*/misa-closings/open-entries', ({ request }) => {
+        asked.push(new URL(request.url).search);
+        // Falls through to the default handler, which answers.
+      }),
+    );
+
+    expect(await getOpenMisaEntries('ap 1&2')).toEqual(misaOpenEntriesFixture);
+    expect(asked).toEqual(['?periodId=ap+1%262']);
+  });
+
+  it('sends the whole list as it was read, and reads what was closed', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post('*/misa-closings', async ({ request }) => {
+        sent.push(await request.clone().json());
+      }),
+    );
+    const input = {
+      periodId: 'ap-2027-01',
+      entries: [
+        { id: 'mo-1', version: 1, originalChanges: 0, isLeftOpen: true },
+        { id: 'mo-4', version: 0, originalChanges: 0, isLeftOpen: false },
+      ],
+    };
+
+    expect(await closeMisaPeriod(input)).toEqual(misaClosingResultFixture);
+    expect(sent).toEqual([input]);
   });
 });

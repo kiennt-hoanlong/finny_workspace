@@ -16,8 +16,8 @@ import {
 
 import type { TFunction } from 'i18next';
 
-/** What was pressed: "Lưu" of the form, or a choice of UC 4.20. */
-export type TMisaEntryWork = 'edit' | 'choose';
+/** What was pressed: "Lưu" of the form, a choice of UC 4.20, or "Chốt version MISA". */
+export type TMisaEntryWork = 'edit' | 'choose' | 'close';
 
 /**
  * 4.18 4d, 4.20 3b and 3c: the entry is no longer what the page read. The record is named "bút
@@ -49,7 +49,7 @@ const findChangeText = (
   });
 };
 
-/** Why an entry of the MISA version could not be written, word for word as UC 4.18 and 4.20 say. */
+/** Why the MISA version could not be written, word for word as UC 4.18 to 4.20 say. */
 export const useMisaErrorText = () => {
   const { t } = useTranslation('misaVersion');
   const { t: tJournal } = useTranslation('journal');
@@ -57,7 +57,7 @@ export const useMisaErrorText = () => {
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
 
   /** The sentence of a refusal; `null` for a failure that is none. */
-  const describeRefusal = (error: unknown): string | null => {
+  const describeRefusal = (error: unknown, work: TMisaEntryWork): string | null => {
     if (hasErrorCode(error, EApiErrorCode.MisaEntryNotFound)) {
       return t('error.notFound', { entryNumber: error.mentions[0] });
     }
@@ -67,7 +67,7 @@ export const useMisaErrorText = () => {
       return tCommon('company.inactiveNotice', { company });
     }
     if (hasErrorCode(error, EApiErrorCode.PermissionDenied, EApiErrorCode.Forbidden)) {
-      return t('error.forbidden', { company });
+      return t(work === 'close' ? 'error.forbiddenToClose' : 'error.forbidden', { company });
     }
     return (
       findChangeText(error, t, tCommon) ??
@@ -77,7 +77,7 @@ export const useMisaErrorText = () => {
 
   return (error: unknown, work: TMisaEntryWork): string => {
     const describe = (failure: unknown): string => {
-      const refusal = describeRefusal(failure);
+      const refusal = describeRefusal(failure, work);
       if (refusal) return refusal;
       // Finny out of reach is told as such, and what was typed stays (MSG-CHUNG-34).
       return isFailedMidway(failure) && !isConnectionLost(failure)

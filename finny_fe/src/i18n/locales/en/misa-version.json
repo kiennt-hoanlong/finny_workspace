@@ -44,6 +44,33 @@
       "projectItem": "Sub item"
     }
   },
+  "closing": {
+    "open": "Close the MISA version",
+    "description": "Entries that are not left open become Closed, ready to be exported to MISA. A locked period can still be closed.",
+    "period": "Period",
+    "empty": "Period {{period}} has no entry to close. Choose another period",
+    "column": {
+      "leaveOpen": "Leave open",
+      "entryNumber": "Entry number",
+      "postingDate": "Posting date",
+      "description": "Description",
+      "totalAmount": "Total amount",
+      "label": "Labels"
+    },
+    "leaveOpen": "Leave {{entryNumber}} open",
+    "shown": "Showing {{shown}} of {{total}} entries not closed in period {{period}}",
+    "more": "Show more",
+    "summary": "To close: {{closed}}, left open: {{leftOpen}}",
+    "cancel": "Cancel",
+    "submit": "Close the MISA version",
+    "pending": "Closing…",
+    "done": "MISA version of period {{period}} closed. Entries closed: {{closed}}, left open: {{leftOpen}}",
+    "notDone": "The MISA version of period {{period}} was not closed",
+    "nothingTitle": "There is no entry to close",
+    "nothing": "Clear Leave open on at least one entry, or check the entries whose original version has changed",
+    "needsReviewTitle": "The original version of this entry has changed",
+    "needsReview": "Check the entry before closing"
+  },
   "history": {
     "EDIT": "edited the MISA version",
     "KEEP": "kept the edited copy in the MISA version",
@@ -56,9 +83,11 @@
     "needsReview": "The original version of this entry has changed. Choose Keep the edited copy or Take the original version before editing",
     "noChange": "Nothing has changed in the entry. Change something, then press Save",
     "forbidden": "You may not edit entries in the MISA version at {{company}}. Contact the administrator",
+    "forbiddenToClose": "You may not close the MISA version at {{company}}. Contact the administrator",
     "failed": {
       "edit": "The entry was not changed and nothing was saved. Try again",
-      "choose": "The entry could not be processed and nothing has changed. Try again"
+      "choose": "The entry could not be processed and nothing has changed. Try again",
+      "close": "The MISA version was not closed and nothing has changed. Try again"
     }
   }
 }

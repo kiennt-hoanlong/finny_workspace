@@ -1,0 +1,54 @@
+/* The dialog "Chốt version MISA", 800px wide in Figma 1680:304637. Only its list scrolls: the
+   period, the summary and the buttons stay in sight. */
+.dialog {
+  max-width: 50rem;
+  max-height: calc(100dvh - 2 * var(--mindra-space-8));
+  overflow-y: auto;
+}
+
+.dialog > * {
+  flex-shrink: 0;
+}
+
+.required::after {
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+/* The design draws the period across the dialog. */
+.period {
+  width: 100%;
+}
+
+/* On a low screen a header and a row stay, and the dialog itself scrolls. */
+.dialog > .list {
+  flex-shrink: 1;
+  min-height: 5rem;
+  overflow: auto;
+  border-top: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.grid {
+  min-width: 44rem;
+}
+
+/* The one column whose text may take two lines, as drawn; the others keep to one. */
+.grid .description {
+  width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.shown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+}
+
+.note {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}

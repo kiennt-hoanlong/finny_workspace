@@ -5,6 +5,7 @@ import { journalEntryKeys } from '@/features/journal';
 import { hasErrorCode, refreshAfterWrite } from '@/lib';
 
 import { editMisaEntry, getMisaEntry, keepMisaEntry, takeOriginalEntry } from './api';
+import { isMisaEntryOutdated } from './outdated';
 import { misaEntryHistoryOptions, misaEntryKeys, misaEntryOptions } from './queries';
 
 import type { IMisaEntryDetail, IMisaEntryTaken } from '@finny/shared';
@@ -13,17 +14,6 @@ import type { IMisaEntryDetail, IMisaEntryTaken } from '@finny/shared';
 export const useMisaEntryQuery = (id: string) => useQuery(misaEntryOptions(id));
 
 export const useMisaEntryHistoryQuery = (id: string) => useQuery(misaEntryHistoryOptions(id));
-
-/** The entry is no longer what the page read. */
-const isOutdated = (error: Error): boolean =>
-  hasErrorCode(
-    error,
-    EApiErrorCode.MisaEntryChanged,
-    EApiErrorCode.MisaEntryChangedByYou,
-    EApiErrorCode.MisaEntryHandled,
-    EApiErrorCode.MisaEntryNeedsReview,
-    EApiErrorCode.MisaEntryNotFound,
-  );
 
 /** Whether the MISA version has the entry no more. A read that fails otherwise says nothing of it. */
 const isOutOfVersion = async (id: string): Promise<boolean> => {
@@ -87,7 +77,7 @@ const useMisaEntryWrite = <TVariables extends { id: string }, TData>({
     },
     onError: (error, { id }) => {
       onFailed?.(error);
-      if (isOutdated(error)) void readAfterRefusal(id);
+      if (isMisaEntryOutdated(error)) void readAfterRefusal(id);
     },
   });
 };

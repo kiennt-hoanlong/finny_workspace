@@ -83,6 +83,18 @@ describe('useMisaErrorText', () => {
     expectSentence(error, 'choose', sentence),
   );
 
+  it.each(COMMON.filter(([, error]) => error.status !== 403))(
+    'says of a closing: %s',
+    async (_, error, sentence) => expectSentence(error, 'close', sentence),
+  );
+
+  it('says that the user may not close the MISA version (4.19 1a)', async () =>
+    expectSentence(
+      refusal(403, EApiErrorCode.PermissionDenied),
+      'close',
+      'Bạn không có quyền chốt version MISA tại Mindra. Hãy liên hệ quản trị viên',
+    ));
+
   it('says that an edit changed nothing', async () =>
     expectSentence(
       refusal(400, EApiErrorCode.JournalEntryNoChange, [NUMBER]),
@@ -100,11 +112,13 @@ describe('useMisaErrorText', () => {
   it.each<[work: TMisaEntryWork, sentence: string]>([
     ['edit', 'Sửa bút toán không thành công, dữ liệu chưa thay đổi. Hãy thử lại'],
     ['choose', 'Xử lý bút toán không thành công, dữ liệu chưa thay đổi. Hãy thử lại'],
-  ])('says that nothing changed when it failed midway (4.18 5a, 4.20 4a): %s', async (work, text) =>
-    expectSentence(refusal(500, EApiErrorCode.Internal), work, text),
+    ['close', 'Chốt version MISA không thành công, dữ liệu chưa thay đổi. Hãy thử lại'],
+  ])(
+    'says that nothing changed when it failed midway (4.18 5a, 4.19 4b, 4.20 4a): %s',
+    async (work, text) => expectSentence(refusal(500, EApiErrorCode.Internal), work, text),
   );
 
-  it.each<TMisaEntryWork>(['edit', 'choose'])(
+  it.each<TMisaEntryWork>(['edit', 'choose', 'close'])(
     'does not say that nothing changed when the answer came too late: %s',
     async (work) =>
       expectSentence(

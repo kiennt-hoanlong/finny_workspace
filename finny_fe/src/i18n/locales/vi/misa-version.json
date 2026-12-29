@@ -44,6 +44,33 @@
       "projectItem": "Hạng mục con"
     }
   },
+  "closing": {
+    "open": "Chốt version MISA",
+    "description": "Bút toán không để lại sẽ thành Đã chốt, sẵn sàng xuất sang MISA. Kỳ đã khóa vẫn chốt được.",
+    "period": "Kỳ",
+    "empty": "Kỳ {{period}} không có bút toán chưa chốt. Hãy chọn kỳ khác",
+    "column": {
+      "leaveOpen": "Để lại",
+      "entryNumber": "Số bút toán",
+      "postingDate": "Ngày hạch toán",
+      "description": "Diễn giải",
+      "totalAmount": "Tổng phát sinh",
+      "label": "Nhãn"
+    },
+    "leaveOpen": "Để lại {{entryNumber}}",
+    "shown": "Đang hiện {{shown}} trong {{total}} bút toán chưa chốt của kỳ {{period}}",
+    "more": "Xem thêm",
+    "summary": "Chốt {{closed}} bút toán, để lại {{leftOpen}} bút toán",
+    "cancel": "Hủy",
+    "submit": "Chốt version MISA",
+    "pending": "Đang chốt…",
+    "done": "Đã chốt version MISA kỳ {{period}}: {{closed}} bút toán, để lại {{leftOpen}} bút toán",
+    "notDone": "Chưa chốt được version MISA kỳ {{period}}",
+    "nothingTitle": "Chưa có bút toán nào để chốt",
+    "nothing": "Hãy bỏ đánh dấu Để lại ở ít nhất một bút toán hoặc kiểm lại bút toán có version gốc đã đổi",
+    "needsReviewTitle": "Version gốc của bút toán này đã đổi",
+    "needsReview": "Hãy kiểm lại bút toán trước khi chốt"
+  },
   "history": {
     "EDIT": "sửa ở version MISA",
     "KEEP": "giữ bản đã sửa ở version MISA",
@@ -56,9 +83,11 @@
     "needsReview": "Version gốc của bút toán này đã đổi. Hãy chọn Giữ bản đã sửa hoặc Lấy theo version gốc trước khi sửa",
     "noChange": "Bút toán chưa có thay đổi nào. Hãy sửa nội dung rồi bấm Lưu",
     "forbidden": "Bạn không có quyền sửa bút toán ở version MISA tại {{company}}. Hãy liên hệ quản trị viên",
+    "forbiddenToClose": "Bạn không có quyền chốt version MISA tại {{company}}. Hãy liên hệ quản trị viên",
     "failed": {
       "edit": "Sửa bút toán không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
-      "choose": "Xử lý bút toán không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
+      "choose": "Xử lý bút toán không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "close": "Chốt version MISA không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
     }
   }
 }

@@ -12,10 +12,12 @@ import type {
   IJournalEntry,
   IJournalEntryDetail,
   IJournalEntryLine,
+  IMisaClosingResult,
   IMisaEntryDetail,
   IMisaEntryHistoryLine,
   IMisaEntryStanding,
   IMisaEntryTaken,
+  IMisaOpenEntry,
 } from '@finny/shared';
 
 import type { IGeneralJournalPage } from '@/features/journal-book';
@@ -134,4 +136,77 @@ export const misaGeneralJournalPageFixture: IGeneralJournalPage = {
     ...line,
     misa: STANDINGS[line.entryId] ?? { state: EMisaEntryState.Closed, labels: [] },
   })),
+};
+
+/** An entry "Chốt version MISA" lists: open, the same as its original, unless `over` says otherwise. */
+export const makeMisaOpenEntry = (over: Partial<IMisaOpenEntry> = {}): IMisaOpenEntry => ({
+  id: 'mo-4',
+  entryNumber: 'BT-2027-00004',
+  postingDate: '2027-01-20',
+  description: 'Mua máy chủ theo hợp đồng Orbis',
+  totalAmount: 25_500_000,
+  standing: { state: EMisaEntryState.Open, labels: [] },
+  version: 0,
+  originalChanges: 0,
+  ...over,
+});
+
+const originalChanged: IMisaEntryStanding = {
+  state: EMisaEntryState.Open,
+  labels: [EMisaEntryLabel.OriginalChanged],
+};
+
+/** Figma 1680:304637: the six entries of 01/2027 still open. Two wait for the choice of UC 4.20. */
+export const misaOpenEntriesFixture: IMisaOpenEntry[] = [
+  makeMisaOpenEntry({
+    id: 'mo-1',
+    entryNumber: 'BT-2027-00001',
+    postingDate: '2027-01-12',
+    description: 'Thuê văn phòng tháng 1',
+    totalAmount: 35_200_000,
+    standing: { state: EMisaEntryState.Open, labels: [EMisaEntryLabel.Edited] },
+    version: 1,
+  }),
+  makeMisaOpenEntry({
+    id: 'mo-2',
+    entryNumber: 'BT-2027-00002',
+    postingDate: '2027-01-15',
+    description: 'Trả nợ Minh An',
+    totalAmount: 25_000_000,
+    standing: originalChanged,
+    version: 1,
+    originalChanges: 1,
+  }),
+  makeMisaOpenEntry(),
+  makeMisaOpenEntry({
+    id: 'mo-3',
+    entryNumber: 'BT-2027-00003',
+    postingDate: '2027-01-22',
+    description: 'Mua văn phòng phẩm',
+    totalAmount: 4_000_000,
+    standing: originalChanged,
+    version: 2,
+    originalChanges: 1,
+  }),
+  makeMisaOpenEntry({
+    id: 'mo-10',
+    entryNumber: 'BT-2027-00010',
+    postingDate: '2027-01-24',
+    description: 'Mua mực in tháng 1',
+    totalAmount: 4_000_000,
+  }),
+  makeMisaOpenEntry({
+    id: 'mo-11',
+    entryNumber: 'BT-2027-00011',
+    postingDate: '2027-01-25',
+    description: 'Đảo BT-2027-00010',
+    totalAmount: 4_000_000,
+  }),
+];
+
+/** BT-2027-00001 left open, with the two that wait for a choice. */
+export const misaClosingResultFixture: IMisaClosingResult = {
+  periodId: 'ap-2027-01',
+  closedCount: 3,
+  leftOpenCount: 3,
 };

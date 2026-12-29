@@ -65,6 +65,22 @@ describe('JournalPage', () => {
     expect(await screen.findByRole('table')).toBeInTheDocument();
   });
 
+  it('closes and exports the MISA version from its head (Figma 1680:304637)', async () => {
+    const ofMisa = [EPermissionAction.View, EPermissionAction.Export].map((action) =>
+      composePermissionCode(EAuditModule.Fin02, action),
+    );
+    signInWith([...VIEW, ...ofMisa], mindraFixture);
+    renderWithProviders(<JournalPage />, {
+      locale: 'vi',
+      route: '/ledger/journal',
+      searchParams: '?version=MISA',
+    });
+
+    const close = await screen.findByRole('button', { name: 'Chốt version MISA' });
+    const exportButton = screen.getByRole('button', { name: 'Xuất sang MISA' });
+    expect(exportButton.compareDocumentPosition(close)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('warns above the tabs while an incident is open on the books (UC 4.7, 2b)', async () => {
     signInWith(VIEW, mindraFixture);
     server.use(
