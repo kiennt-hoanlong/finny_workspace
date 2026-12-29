@@ -247,7 +247,8 @@
     }
   },
   "input": {
-    "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại"
+    "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "tooLong": "{{field}} tối đa {{max}} ký tự. Hãy rút gọn"
   },
   "money": {
     "vnd": "{{amount}} đ"

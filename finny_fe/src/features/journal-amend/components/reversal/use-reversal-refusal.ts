@@ -1,66 +1,70 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, JOURNAL_REVERSAL_BASIS_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { readJournalIssues, useJournalIssueText } from '@/features/journal';
-import { getFieldErrors, hasErrorCode } from '@/lib';
+import { hasErrorCode, pickDrawnFieldErrors } from '@/lib';
+import { formatVnNumber } from '@mindra-ui';
 
-import { readExistingReversalId } from '../../issues';
+import { formatCorrectionBlocker } from '../correction-blocker-text';
 import { useCorrectionErrorText } from '../use-correction-error-text';
 
-/** The boxes of the page the server may name in a refusal (route 3.4). */
+import type { TDrawnFieldErrors } from '@/lib';
+
+/** The boxes of the dialog the server may name in a refusal (route 3.4). */
 const REVERSAL_FIELDS = ['postingDate', 'reversalBasis', 'basisFileIds', 'documentNumber'] as const;
 
 export type TReversalField = (typeof REVERSAL_FIELDS)[number];
 
 export type TReversalFieldTexts = Partial<Record<TReversalField, string>>;
 
-const isReversalField = (field: string): field is TReversalField =>
+const isReversalField = (field: string | undefined): field is TReversalField =>
   REVERSAL_FIELDS.some((known) => known === field);
 
-/** A box left empty, said as the page says it before sending. */
-const EMPTY_FIELD_KEYS = {
-  postingDate: 'reverse.postingDateRequired',
-  reversalBasis: 'reverse.basisRequired',
-  basisFileIds: 'reverse.filesRequired',
-  documentNumber: 'reverse.documentNumberRequired',
-} as const;
+/** What the dialog checks before it sends, said the same way when the server finds it. */
+const DRAWN_FIELD_ERRORS: TDrawnFieldErrors<TReversalField> = {
+  reversalBasis: {
+    [EApiErrorCode.FieldRequired]: 'journalAmend:reverse.basisRequired',
+    [EApiErrorCode.FieldTooLong]: 'common:input.tooLong',
+  },
+  basisFileIds: { [EApiErrorCode.FieldRequired]: 'journalAmend:reverse.filesRequired' },
+  documentNumber: { [EApiErrorCode.FieldRequired]: 'journalAmend:reverse.documentNumberRequired' },
+};
+
+interface IReversalContext {
+  /** Of the original. */
+  entryNumber: string;
+  /** The one that was sent, for the sentences that quote it (M-19). */
+  documentNumber: string;
+}
 
 /**
- * What a refused "Ghi sổ bút toán đảo" says, and where: a sentence under each box the server named
- * (`FIELDS_REJECTED`, `JOURNAL_ENTRY_INVALID`), the reasons of the lock box
- * (`JOURNAL_ENTRY_AMEND_BLOCKED`), the reversal made already (`JOURNAL_ENTRY_REVERSAL_EXISTS`), or
- * one sentence above the cards for anything else.
+ * What a refused "Ghi đảo" says, and where: a sentence under each box the server named, or one above
+ * them for anything else. The reasons of the lock box are said there, not here.
  */
-export const useReversalRefusal = (error: Error | null) => {
+export const useReversalRefusal = (
+  error: Error | null,
+  { entryNumber, documentNumber }: IReversalContext,
+) => {
   const { t } = useTranslation('journalAmend');
   const describe = useJournalIssueText();
-  const sayError = useCorrectionErrorText();
-
+  const sayError = useCorrectionErrorText('reverse');
   const fieldTexts: TReversalFieldTexts = {};
-  getFieldErrors(error).forEach(({ field }) => {
-    if (isReversalField(field)) fieldTexts[field] = t(EMPTY_FIELD_KEYS[field]);
-  });
-  // An issue of no box of the page is said above the cards.
   const looseTexts: string[] = [];
-  if (hasErrorCode(error, EApiErrorCode.JournalEntryInvalid)) {
-    readJournalIssues(error).forEach((issue) => {
-      const text = describe(issue) ?? t('reverse.fieldRefused');
-      if (issue.field && isReversalField(issue.field)) fieldTexts[issue.field] = text;
-      else looseTexts.push(text);
-    });
-  }
+  if (hasErrorCode(error, EApiErrorCode.JournalEntryAmendBlocked))
+    return { fieldTexts, problem: null };
 
-  const blockers = hasErrorCode(error, EApiErrorCode.JournalEntryAmendBlocked)
-    ? readJournalIssues(error)
-    : null;
-  const existingReversalId = readExistingReversalId(error);
-  const isPlaced =
-    looseTexts.length === 0 &&
-    (Object.keys(fieldTexts).length > 0 || blockers !== null || existingReversalId !== null);
-  return {
-    fieldTexts,
-    blockers,
-    existingReversalId,
-    problem: isPlaced ? null : looseTexts.join(' ') || sayError(error),
-  };
+  pickDrawnFieldErrors(error, DRAWN_FIELD_ERRORS).forEach(({ field, key }) => {
+    const max = formatVnNumber(JOURNAL_REVERSAL_BASIS_MAX_LENGTH, 0);
+    fieldTexts[field] = t(key, { field: t('reverse.basis'), max });
+  });
+  readJournalIssues(error).forEach((issue) => {
+    const text =
+      formatCorrectionBlocker(t, issue, { correction: 'reverse', entryNumber }) ??
+      describe(issue, { documentNumber }) ??
+      t('reverse.fieldRefused');
+    if (isReversalField(issue.field)) fieldTexts[issue.field] ??= text;
+    else looseTexts.push(text);
+  });
+  const isPlaced = looseTexts.length === 0 && Object.keys(fieldTexts).length > 0;
+  return { fieldTexts, problem: isPlaced ? null : looseTexts.join(' ') || sayError(error) };
 };

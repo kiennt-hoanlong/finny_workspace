@@ -207,10 +207,11 @@ export class MisaExportWriterService {
     await tx.misaExportRule.createMany({
       data: plan.ruleIds.map((ruleId) => ({ misaExportId: made.id, ruleId })),
     });
-    await tx.journalEntry.updateMany({
-      where: { companyId, id: { in: settledIds }, needsMisaReexport: true },
-      data: { needsMisaReexport: false },
-    });
+    // Raw, to leave `updatedAt` alone: it says when someone last changed the entry (UC 4.5 4b).
+    await tx.$executeRaw`
+      UPDATE "journal_entries" SET "needsMisaReexport" = false
+      WHERE "companyId" = ${companyId} AND "id" = ANY(${settledIds}::text[])
+        AND "needsMisaReexport"`;
     return toMisaExport(made);
   }
 

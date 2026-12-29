@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 
-import { JOURNAL_DESCRIPTION_MAX_LENGTH } from '@finny/shared';
+import { JOURNAL_LINE_DESCRIPTION_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -110,7 +110,7 @@ export const LineModeGrid = ({ lines, catalogs, contraTexts, invalidRows }: ILin
                   <FieldLabel htmlFor={detailId}>{t('entryForm.lines.lineDescription')}</FieldLabel>
                   <Input
                     id={detailId}
-                    maxLength={JOURNAL_DESCRIPTION_MAX_LENGTH}
+                    maxLength={JOURNAL_LINE_DESCRIPTION_MAX_LENGTH}
                     onChange={(event) => lines.change(index, { description: event.target.value })}
                     value={line.description}
                   />

@@ -42,12 +42,18 @@ const attachmentPath = ({ entryId, attachmentId }: IJournalAttachmentRef): strin
 
 const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
 
-/** Route 3.1: asked each time a button is pressed, since a period may have been locked meanwhile. */
+/**
+ * Route 3.1: asked each time a button is pressed, since a period may have been locked meanwhile.
+ * With the `version` of the entry on screen, one changed since is refused as such (UC 4.5 4b).
+ */
 export const getJournalAmendCheck = async (
   id: string,
+  version?: number,
   signal?: AbortSignal,
-): Promise<IJournalAmendCheck> =>
-  apiClient(`${entryPath(id)}/amend-check`, journalAmendCheckSchema, { signal });
+): Promise<IJournalAmendCheck> => {
+  const query = version === undefined ? '' : `?version=${version}`;
+  return apiClient(`${entryPath(id)}/amend-check${query}`, journalAmendCheckSchema, { signal });
+};
 
 /** Route 3.2, "Sửa" of a posted entry: it keeps its numbers and stays posted (QT-19). */
 export const amendJournalEntry = async ({
@@ -63,10 +69,7 @@ export const cancelJournalEntry = async ({
 }: ICancelJournalEntryVariables): Promise<IJournalEntryDetail> =>
   apiClient(`${entryPath(id)}/cancel`, journalEntryDetailSchema, post(input));
 
-/**
- * Route 3.4, "Ghi sổ bút toán đảo": makes the reversal, then posts it. A reversal that could be made
- * but not posted is a success: `postResult` says why.
- */
+/** Route 3.4, "Ghi đảo" (QT-21): the reversal made and posted at once, or nothing at all. */
 export const reverseJournalEntry = async ({
   id,
   idempotencyKey,

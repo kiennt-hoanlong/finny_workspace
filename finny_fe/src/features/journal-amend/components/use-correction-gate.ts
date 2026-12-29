@@ -2,11 +2,16 @@ import { useState } from 'react';
 
 import { useNavigate } from 'react-router';
 
-import { journalEntryAmendPath, journalEntryReversePath } from '@/features/journal';
+import { journalEntryAmendPath } from '@/features/journal';
 
 import { useAmendCheckQuery } from '../hooks';
 
-import type { IJournalIssue } from '@finny/shared';
+import type {
+  IJournalAmendCheck,
+  IJournalEntryDetail,
+  IJournalIssue,
+  ILedgerDayRange,
+} from '@finny/shared';
 
 import type { TCorrection } from './correction-blocker-text';
 
@@ -18,22 +23,33 @@ export interface ICorrectionRefusal {
 }
 
 /**
- * "Ghi đảo", "Hủy bút toán", "Sửa" of a posted entry. The buttons show by `allowedActions`; whether
- * the period is locked, or a reversal waits as a draft, is asked again when one is pressed (lệ 9,
- * chốt 6a A3). Allowed, "Sửa" and "Ghi đảo" open their pages and "Hủy bút toán" its dialog;
- * refused, the lock box says why (Figma 1475:219531).
+ * The dialog of a correction, on the entry as it was when the button was pressed. The page reads the
+ * entry again after a refusal; the dialog keeps the version its user has seen, so that pressing
+ * again never writes over a change they have not (UC 4.5 4b).
  */
-export const useCorrectionGate = (entryId: string) => {
+interface IOpenedCorrection {
+  correction: Exclude<TCorrection, 'amend'>;
+  entry: IJournalEntryDetail;
+  /** The days "Ghi đảo" may take (QT-24.1). */
+  postingDateRange: ILedgerDayRange | null;
+}
+
+/**
+ * "Ghi đảo", "Hủy bút toán", "Sửa" of a posted entry. The buttons show by `allowedActions`; whether
+ * the period is locked, or someone changed the entry, is asked again when one is pressed (lệ 9, chốt
+ * 6a A3). Allowed, "Sửa" opens its page and the other two their dialog; refused, the lock box says
+ * why (Figma 1475:219531).
+ */
+export const useCorrectionGate = (entry: IJournalEntryDetail) => {
   const navigate = useNavigate();
-  const check = useAmendCheckQuery(entryId, { enabled: false });
+  const check = useAmendCheckQuery(entry.id, { enabled: false, version: entry.version });
   const [pressed, setPressed] = useState<TCorrection | null>(null);
   const [refusal, setRefusal] = useState<ICorrectionRefusal | null>(null);
-  const [isCancelOpen, setCancelOpen] = useState(false);
+  const [opened, setOpened] = useState<IOpenedCorrection | null>(null);
 
-  const proceed = (correction: TCorrection): void => {
-    if (correction === 'amend') void navigate(journalEntryAmendPath(entryId));
-    else if (correction === 'reverse') void navigate(journalEntryReversePath(entryId));
-    else setCancelOpen(true);
+  const proceed = (correction: TCorrection, allowed: IJournalAmendCheck): void => {
+    if (correction === 'amend') void navigate(journalEntryAmendPath(entry.id));
+    else setOpened({ correction, entry, postingDateRange: allowed.reversalPostingDateRange });
   };
 
   const press = async (correction: TCorrection): Promise<void> => {
@@ -46,7 +62,7 @@ export const useCorrectionGate = (entryId: string) => {
       return;
     }
     const { allowed, blockers } = data[correction];
-    if (allowed) proceed(correction);
+    if (allowed) proceed(correction, data);
     else setRefusal({ correction, blockers, error: null });
   };
 
@@ -58,15 +74,15 @@ export const useCorrectionGate = (entryId: string) => {
     refusal,
     /** A write refused for a reason that came after the check: the lock box says it too. */
     refuse: (correction: TCorrection, blockers: IJournalIssue[]): void => {
-      setCancelOpen(false);
+      setOpened(null);
       setRefusal({ correction, blockers, error: null });
     },
     closeRefusal: (): void => {
       setRefusal(null);
     },
-    isCancelOpen,
-    closeCancel: (): void => {
-      setCancelOpen(false);
+    opened,
+    close: (): void => {
+      setOpened(null);
     },
   };
 };

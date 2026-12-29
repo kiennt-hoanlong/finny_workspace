@@ -352,6 +352,16 @@ export class LedgerCatalogService {
     return rows.map(toPostingPeriod);
   }
 
+  /** Every period of the company, oldest first, read as `readYearPeriods` reads those of a year. */
+  async readCompanyPeriods(tx: TTx, companyId: string): Promise<IPostingPeriod[]> {
+    const rows = await tx.accountingPeriod.findMany({
+      where: { companyId },
+      orderBy: { startDate: 'asc' },
+      select: PERIOD_SELECT,
+    });
+    return rows.map(toPostingPeriod);
+  }
+
   /**
    * The accounts asked for that the company sees, by id; one it does not see is missing from the
    * map. With `lock`, nobody changes them until the transaction ends.

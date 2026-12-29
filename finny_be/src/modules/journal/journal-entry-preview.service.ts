@@ -53,7 +53,6 @@ export class JournalEntryPreviewService {
     const prepared = await this.check.prepare(this.prisma, companyId, input, {
       entryId: null,
       origin: EJournalEntryOrigin.Manual,
-      reversalOf: null,
       lockPeriodIds: null,
       attachedFileCount: input.attachments.length,
     });

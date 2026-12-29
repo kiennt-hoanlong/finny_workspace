@@ -1,7 +1,6 @@
 import {
   EDocumentNumberSource,
   EJournalEntryInputMode,
-  EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
   IJournalEntryInput,
@@ -15,13 +14,6 @@ import type { IPostingVoucherType, TPeriodLookup } from './ledger-catalog.servic
 const { Error: ERROR, Warning: WARNING } = EJournalIssueSeverity;
 
 type TEntryLine = Pick<IJournalEntryLineInput, 'pairNo' | 'debit' | 'credit'>;
-
-/** The entry a reversal turns around (QT-21). */
-export interface IReversalOriginal {
-  status: EJournalEntryStatus;
-  /** Quoted by the sentence of UC 4.4 exception 6h. */
-  entryNumber: string | null;
-}
 
 export interface IEntryIssueCheck {
   entry: Pick<
@@ -41,8 +33,8 @@ export interface IEntryIssueCheck {
   firstPeriodStart: string | null;
   /** The type `documentTypeId` names; `null` when the entry names none, or one that is not found. */
   voucherType: IPostingVoucherType | null;
-  /** `null` unless the entry is a reversal. */
-  reversalOf: IReversalOriginal | null;
+  /** Made by the system from its original (QT-21). */
+  isReversal: boolean;
 }
 
 /** A period as the sentences name it, `YYYY-MM`: FIN-02 makes one a month. */
@@ -149,11 +141,17 @@ const DOCUMENT_FIELDS = ['documentTypeId', 'documentNumber', 'documentDate'] as 
 /**
  * QT-09 (UC 4.4 exception 5a): the type, the number and the date of the document. A draft may lack
  * them (UC 4.2 step 9). A number the system gives is given at posting, so only one left to the user
- * can be missing. A type that is out of use is no type to post with.
+ * can be missing. A type that is out of use is no type to post with, but for a reversal, which takes
+ * the one of its original (UC 4.5, reversal step 2).
  */
-const findDocumentIssues = ({ entry, voucherType }: IEntryIssueCheck): IJournalIssue[] => {
+const findDocumentIssues = ({
+  entry,
+  voucherType,
+  isReversal,
+}: IEntryIssueCheck): IJournalIssue[] => {
+  const isTypeUsable = voucherType !== null && (voucherType.isActive || isReversal);
   const isMissing: Record<(typeof DOCUMENT_FIELDS)[number], boolean> = {
-    documentTypeId: entry.documentTypeId === null || voucherType?.isActive !== true,
+    documentTypeId: !isTypeUsable,
     documentNumber:
       entry.documentNumberSource === EDocumentNumberSource.Manual &&
       (entry.documentNumber === null || entry.documentNumber.trim() === ''),
@@ -174,21 +172,6 @@ const findDocumentIssues = ({ entry, voucherType }: IEntryIssueCheck): IJournalI
   ];
 };
 
-/**
- * QT-21 g (UC 4.4 exception 6h): the draft of a reversal is of no use once its original is no longer
- * posted. Saving it again changes nothing in the books, so only posting is refused.
- */
-const findReversalIssues = ({ reversalOf }: IEntryIssueCheck): IJournalIssue[] =>
-  reversalOf === null || reversalOf.status === EJournalEntryStatus.Posted
-    ? []
-    : [
-        {
-          code: EJournalIssueCode.ReversalOriginalNotPosted,
-          severity: WARNING,
-          params: { originalEntryNumber: reversalOf.entryNumber },
-        },
-      ];
-
 /** What is wrong with the entry as a whole, and with its pairs. */
 export const findEntryIssues = (check: IEntryIssueCheck): IJournalIssue[] => {
   const lines = check.entry.lines.map((line, index) => ({ ...line, lineNo: index + 1 }));
@@ -198,6 +181,5 @@ export const findEntryIssues = (check: IEntryIssueCheck): IJournalIssue[] => {
     ...findLineCountIssues(lines),
     ...findPairIssues(check.entry.inputMode, lines),
     ...findDocumentIssues(check),
-    ...findReversalIssues(check),
   ];
 };

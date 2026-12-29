@@ -44,7 +44,6 @@ const find = ({ line, ...check }: ICase = {}): TLineIssue[] =>
     entryCurrency: 'USD',
     account: CASH,
     contraAccountCodes: ['6427'],
-    isReversal: false,
     ...check,
     line: { ...LINE, ...line },
   });
@@ -128,10 +127,6 @@ describe('an entry in dong', () => {
     ['an expense', EXPENSE],
   ])('takes %s', (_case, account) => {
     expect(find({ ...inDong, account })).toEqual([]);
-  });
-
-  it('is still reversed when it was saved before the rule', () => {
-    expect(find({ ...inDong, isReversal: true })).toEqual([]);
   });
 });
 

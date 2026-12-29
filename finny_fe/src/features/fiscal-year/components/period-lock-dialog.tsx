@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { ReadGateDialog } from '@/features/approval';
-import { hasErrorCode, useKeptRead } from '@/lib';
+import { hasErrorCode, isFailedMidway, useKeptRead } from '@/lib';
 import {
   Button,
   Callout,
@@ -17,7 +17,6 @@ import {
 
 import { formatPeriodMention, getPeriodLabel } from '../fiscal-year-view';
 import { usePeriodLockPreviewQuery } from '../hooks';
-import { isFailedMidway } from '../period-error-text';
 import { periodLockFormSchema } from '../schemas';
 import { usePeriodErrorText, usePeriodLockMutation } from '../use-period-actions';
 import styles from './fiscal-year.module.css';

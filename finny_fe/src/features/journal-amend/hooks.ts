@@ -27,14 +27,14 @@ import type {
 } from './types';
 
 /**
- * "Sửa", "Hủy", "Đảo": whether each may be done now, and why not. The buttons show by
- * `allowedActions` of the entry; a lock or a pending reversal comes from here, so a button reads it
- * again when pressed: `{ enabled: false }`, then `refetch()` (chốt 6a A3).
+ * "Sửa", "Hủy", "Ghi đảo": whether each may be done now, and why not. The buttons show by
+ * `allowedActions` of the entry; a lock or a change by someone else comes from here, so a button
+ * reads it again when pressed: `{ enabled: false }`, then `refetch()` (chốt 6a A3).
  */
 export const useAmendCheckQuery = (
   id: string | null,
-  { enabled = true }: IAmendCheckOptions = {},
-) => useQuery({ ...journalAmendCheckOptions(id), enabled });
+  { enabled = true, version }: IAmendCheckOptions = {},
+) => useQuery({ ...journalAmendCheckOptions(id, version), enabled });
 
 /** "Lịch sử sửa" of an entry, newest first. */
 export const useJournalRevisionsQuery = (id: string | null) =>
@@ -56,10 +56,11 @@ const useAmendRefresh = () => {
   const refreshWhenOutdated = (error: Error): void => {
     const isOutdated = hasErrorCode(
       error,
+      EApiErrorCode.JournalEntryChanged,
+      EApiErrorCode.JournalEntryChangedByYou,
       EApiErrorCode.JournalEntryStale,
       EApiErrorCode.JournalEntryNotFound,
       EApiErrorCode.JournalEntryAmendBlocked,
-      EApiErrorCode.JournalEntryReversalExists,
       EApiErrorCode.AttachmentPeriodLocked,
     );
     if (isOutdated) void refresh();
@@ -97,10 +98,7 @@ const useReversalKey = () => {
   return { keyOf, release };
 };
 
-/**
- * "Ghi sổ bút toán đảo". It resolves with the reversal even when it could not be posted:
- * `postResult.posted` is then `false`, and the reversal waits as a draft (QT-21 g).
- */
+/** "Ghi đảo": it resolves with the reversal, posted. Refused, nothing was made (UC 4.5 5a). */
 export const useReverseJournalEntryMutation = () => {
   const { keyOf, release } = useReversalKey();
   const { onSuccess, onError } = useAmendRefresh();

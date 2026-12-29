@@ -178,10 +178,6 @@ export const formatJournalIssue = (
       return t('entryForm.issue.LINE_FOREIGN_CASH_IN_DONG', quoted);
     case EJournalIssueCode.PairInvalid:
       return t('entryForm.issue.PAIR_INVALID', { lineNo: rowNo });
-    case EJournalIssueCode.ReversalOriginalNotPosted:
-      return t('entryForm.issue.REVERSAL_ORIGINAL_NOT_POSTED', {
-        entryNumber: asText(params.originalEntryNumber),
-      });
     default:
       return null;
   }

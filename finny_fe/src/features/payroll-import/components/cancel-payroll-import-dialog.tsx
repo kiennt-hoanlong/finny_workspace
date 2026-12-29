@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { JOURNAL_REASON_MAX_LENGTH } from '@finny/shared';
+import { PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { Field, FieldError, FieldLabel, Input } from '@mindra-ui';
@@ -61,7 +61,7 @@ export const CancelPayrollImportDialog = ({
           autoComplete="off"
           disabled={form.isPending}
           id={reasonId}
-          maxLength={JOURNAL_REASON_MAX_LENGTH}
+          maxLength={PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH}
           {...form.reasonInput}
         />
         <FieldError id={errorId}>{form.reasonText}</FieldError>

@@ -130,7 +130,7 @@ describe('accounting policy rules (FIN-02 UC 4.7, QT-35)', () => {
     });
 
     it.each([
-      ['13 digits, the most an amount of the books has', '9999999999999', []],
+      ['13 digits, the most it may have', '9999999999999', []],
       ['zeros before it', '00000000000000020000000', []],
       ['14 digits', '10000000000000', [field('value', EApiErrorCode.PolicyValueTooLong)]],
       ['400 digits', '9'.repeat(400), [field('value', EApiErrorCode.PolicyValueTooLong)]],

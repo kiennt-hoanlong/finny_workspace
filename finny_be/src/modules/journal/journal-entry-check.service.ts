@@ -22,7 +22,6 @@ import {
   totalOf,
 } from './journal-entry-draft.rules';
 import { journalEntryErrors } from './journal-entry.errors';
-import { IReversalOriginal } from './journal-issue.entry.rules';
 import { TLineReferenceValues } from './journal-issue.reference.rules';
 import { findDraftIssues, sortJournalIssues } from './journal-issue.rules';
 import { IJournalLineContext, ILineRate, normalizeLine } from './journal-line.rules';
@@ -66,7 +65,6 @@ export interface IPrepareOptions {
   /** The saved entry, left out of the duplicate check of the document number. */
   entryId: string | null;
   origin: EJournalEntryOrigin;
-  reversalOf: IReversalOriginal | null;
   /** By line id: what each saved line pointed to (data-design 5.1 step 2). */
   savedLines?: ReadonlyMap<string, TLineReferenceValues>;
   /** What the saved entry had its dong filled in at. */
@@ -282,7 +280,7 @@ export class JournalEntryCheckService {
     const draftIssues = findDraftIssues({
       entry: { ...header, lines },
       origin: options.origin,
-      reversalOf: options.reversalOf,
+      isReversal: false,
       period: facts.period,
       firstPeriodStart,
       accounts: facts.accounts,

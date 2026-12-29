@@ -17,8 +17,8 @@ import {
   JOURNAL_AMOUNT_MAX,
   JOURNAL_ATTACHMENT_NOTE_MAX_LENGTH,
   JOURNAL_DESCRIPTION_MAX_LENGTH,
+  JOURNAL_LINE_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINES_MAX,
-  JOURNAL_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { applyDecorators } from '@nestjs/common';
 import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
@@ -142,7 +142,7 @@ export class JournalEntryLineDto implements IJournalEntryLineInput {
   @IsIn(Object.values(EExchangeRateType))
   rateType!: EExchangeRateType | null;
 
-  @NullableTextField(JOURNAL_DESCRIPTION_MAX_LENGTH)
+  @NullableTextField(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH)
   description!: string | null;
 
   @IgnoredField()
@@ -276,13 +276,6 @@ export class UpdateJournalEntryDto
   @IsInt()
   @Min(0)
   version!: number;
-
-  @ApiProperty({ type: String, required: false, maxLength: JOURNAL_REASON_MAX_LENGTH })
-  @IsOptional()
-  @Transform(trimText)
-  @IsString()
-  @MaxLength(JOURNAL_REASON_MAX_LENGTH)
-  reversalBasis?: string;
 
   @ApiProperty({ type: Boolean, required: false, description: '"Lưu và ghi sổ"' })
   @IsOptional()

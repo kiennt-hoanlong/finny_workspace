@@ -856,7 +856,6 @@ describe('a page that needs another cell than View', () => {
     [APP_PATHS.journalEntryNew, Fin13, Create],
     [`${entry}/edit`, Fin13, Update],
     [`${entry}/amend`, Fin13, AmendPosted],
-    [`${entry}/reverse`, Fin13, Post],
   ])(
     'closes %s to who may only view, in the common words (H04, H06, E15)',
     async (path, module, action) => {

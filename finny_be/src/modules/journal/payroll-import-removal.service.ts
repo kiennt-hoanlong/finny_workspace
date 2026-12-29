@@ -260,15 +260,6 @@ export class PayrollImportRemovalService {
       uniqueIds(entries.map(({ periodId }) => periodId)),
     );
     const periods = new Map(locked.map((period) => [period.id, period]));
-    const reversals = await tx.journalEntry.findMany({
-      where: {
-        companyId,
-        reversesEntryId: { in: entries.map(({ id }) => id) },
-        status: EJournalEntryStatus.Draft,
-      },
-      select: { id: true, reversesEntryId: true },
-    });
-    const reversalIds = new Map(reversals.map(({ id, reversesEntryId }) => [reversesEntryId, id]));
     const blockers = entries.flatMap((entry) => {
       const period = periods.get(entry.periodId);
       if (period === undefined) {
@@ -279,7 +270,6 @@ export class PayrollImportRemovalService {
         kind: entry.kind,
         hasSourceDocument: entry.sourceDocumentId !== null,
         period,
-        pendingReversalId: reversalIds.get(entry.id) ?? null,
       }).map((blocker): IJournalIssue => ({
         ...blocker,
         entryId: entry.id,

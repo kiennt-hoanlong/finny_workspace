@@ -43,6 +43,9 @@
   "errors": {
     "LEDGER_BUSY": "The books are busy with another operation. Try again in a few minutes.",
     "JOURNAL_ENTRY_STALE": "Someone else has just changed this entry. The page shows the latest version: check it, then try again.",
+    "JOURNAL_ENTRY_CHANGED": "Entry {{number}} was changed by {{name}}, {{role}}, at {{time}}. Reload the page to see the latest version",
+    "JOURNAL_ENTRY_CHANGED_NO_ROLE": "Entry {{number}} was changed by {{name}} at {{time}}. Reload the page to see the latest version",
+    "JOURNAL_ENTRY_CHANGED_BY_YOU": "You just changed entry {{number}} in another browser tab at {{time}}. Reload the page to see the latest version",
     "JOURNAL_ENTRY_NOT_FOUND": "This entry was not found at {{company}}.",
     "COMPANY_INACTIVE": "{{company}} no longer operates, so nothing can be written to its books.",
     "PERIOD_BEFORE_FIRST": "{{date}} is before the first period of the company on Finny ({{firstPeriod}}).",
@@ -202,7 +205,6 @@
       "DOCUMENT_NUMBER_DUPLICATE_ANY": "Document number {{number}} is already used. Use another number",
       "cycleYear": "of {{year}}",
       "cycleMonth": "of {{month}}",
-      "REVERSAL_ORIGINAL_NOT_POSTED": "The original entry {{entryNumber}} is no longer posted. Delete this adjusting entry",
       "LINE_DONG_MISSING": "Line {{lineNo}}: account {{accountCode}} has {{amount}} {{currency}} but no amount in dong, so there is no rate yet. Enter the amount in dong",
       "LINE_FOREIGN_CASH_IN_DONG": "Line {{lineNo}}: account {{accountCode}} is only used in a foreign currency while the entry is in VND. Change the currency of the entry to a foreign one",
       "PAIR_INVALID": "Line {{lineNo}}: each pair needs a debit account, a credit account and an amount above 0"
@@ -236,10 +238,6 @@
       "applyOne": "Use suggestion {{index}}: {{source}}"
     },
     "editTitle": "Edit draft entry",
-    "reversal": {
-      "basisRequired": "The regulatory basis is missing. Enter it",
-      "filesRequired": "No basis file is attached. Choose one, then save again"
-    },
     "notEditable": {
       "title": "This entry cannot be edited",
       "body": "The entry is no longer a draft, or you may not edit this draft.",

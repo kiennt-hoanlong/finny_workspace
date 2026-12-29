@@ -5,8 +5,8 @@ import {
   EExchangeRateType,
   EJournalEntryInputMode,
   JOURNAL_DESCRIPTION_MAX_LENGTH,
+  JOURNAL_LINE_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINES_MIN,
-  JOURNAL_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -35,7 +35,7 @@ export const entryLineFormSchema = z.object({
   fundSource: codedRefSchema.nullable(),
   /** A text that is no real day is refused for the way chosen only, in `entryFormSchema`. */
   dueDate: z.string().nullable(),
-  description: z.string().max(JOURNAL_DESCRIPTION_MAX_LENGTH),
+  description: z.string().max(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH),
   /**
    * UC 4.2 bước 5: the three are set only on a line of an account that tracks the foreign currency of
    * the entry. The user types the foreign amount beside the dong; the rate is worked out of the two.
@@ -102,7 +102,7 @@ export const entryPairFormSchema = z.object({
   debitAccount: codedRefSchema.nullable(),
   creditAccount: codedRefSchema.nullable(),
   amount: z.number().nullable(),
-  description: z.string().max(JOURNAL_DESCRIPTION_MAX_LENGTH),
+  description: z.string().max(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH),
   debit: entrySideFormSchema,
   credit: entrySideFormSchema,
 });
@@ -193,21 +193,6 @@ export const entryFormSchema = z
   });
 
 export type TEntryFormValues = z.infer<typeof entryFormSchema>;
-
-/**
- * What may be changed of a draft reversal (G3): its posting date and "Căn cứ quy định", both
- * required as on the page "Đảo bút toán" (QT-21). Its files are kept outside the form.
- */
-export const reversalDraftFormSchema = z.object({
-  postingDate: postingDateSchema,
-  reversalBasis: z
-    .string()
-    .trim()
-    .min(1, 'entryForm.reversal.basisRequired')
-    .max(JOURNAL_REASON_MAX_LENGTH),
-});
-
-export type TReversalDraftFormValues = z.input<typeof reversalDraftFormSchema>;
 
 /** UC 4.2 bước 2: dated today, in dong, with two empty rows. */
 export const getNewEntryFormValues = (today = getVnTodayIso()): TEntryFormValues => ({

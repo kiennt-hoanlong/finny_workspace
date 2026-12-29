@@ -1,6 +1,5 @@
 import {
   composePermissionCode,
-  EApiErrorCode,
   EAuditModule,
   EJournalEntryAction,
   EJournalNoticeCode,
@@ -17,12 +16,14 @@ import {
   cancelledJournalEntryDetailFixture,
   contractAttachmentFixture,
   journalAmendCheckFixture,
+  journalAmendRefusalFixtures,
   journalEntryAttachmentsFixture,
   journalHistoryFixture,
   lockedJournalAmendCheckFixture,
   mindraFixture,
   orbisJournalEntryDetailFixture,
   renderWithProviders,
+  retypeDay,
   reversedJournalEntryFixture,
   reversedOrbisJournalEntryDetailFixture,
   server,
@@ -32,7 +33,6 @@ import {
 
 import { AmendJournalEntryPage } from './amend-journal-entry-page';
 import { JournalEntryPage } from './journal-entry-page';
-import { ReverseJournalEntryPage } from './reverse-journal-entry-page';
 
 import type { IJournalAmendCheck, IJournalEntryDetail } from '@finny/shared';
 
@@ -83,10 +83,24 @@ const renderAt = (route: string) => {
     <Routes>
       <Route element={<JournalEntryPage />} path="ledger/entries/:entryId" />
       <Route element={<AmendJournalEntryPage />} path="ledger/entries/:entryId/amend" />
-      <Route element={<ReverseJournalEntryPage />} path="ledger/entries/:entryId/reverse" />
     </Routes>,
     { locale: 'vi', route },
   );
+};
+
+/** Opens "Ghi đảo" on the page of the entry, fills it in and sends it; the dialog. */
+const sendReversal = async (): Promise<HTMLElement> => {
+  await userEvent.click(await screen.findByRole('button', { name: 'Ghi đảo (quy định bắt buộc)' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Ghi đảo bút toán BT-2027-00005' });
+  await retypeDay(within(dialog).getByLabelText('Ngày hạch toán'), '25/01/2027');
+  await userEvent.type(within(dialog).getByLabelText('Căn cứ quy định'), 'Chuẩn mực số 14');
+  await userEvent.upload(
+    within(dialog).getByLabelText<HTMLInputElement>('Chọn tệp', { selector: 'input' }),
+    new File(['%PDF'], 'bien-ban-thanh-ly-orbis.pdf'),
+  );
+  await within(dialog).findByRole('button', { name: /^Bỏ tệp/ });
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Ghi đảo' }));
+  return dialog;
 };
 
 describe('UF-2 once the entry read again has changed', () => {
@@ -162,6 +176,7 @@ describe('UF-2 once the entry read again has changed', () => {
 
   it('sends the version the form was filled from, though the entry was read again since', async () => {
     const { version } = orbisJournalEntryDetailFixture;
+    const { changed } = journalAmendRefusalFixtures;
     const changedElsewhere = serveEntry(() => ({
       entry: { ...orbisJournalEntryDetailFixture, version: version + 1 },
       check: journalAmendCheckFixture,
@@ -170,7 +185,7 @@ describe('UF-2 once the entry read again has changed', () => {
     server.use(
       http.post('*/journal-entries/:id/amend', async ({ request }) => {
         body = await request.json();
-        return HttpResponse.json({ code: EApiErrorCode.JournalEntryStale }, { status: 409 });
+        return HttpResponse.json(changed.body, { status: changed.status });
       }),
     );
     const { queryClient } = renderAt(`${ENTRY_PATH}/amend`);
@@ -180,13 +195,11 @@ describe('UF-2 once the entry read again has changed', () => {
     await queryClient.refetchQueries({ queryKey: journalEntryKeys.detail(id) });
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
-    expect(
-      await screen.findByText('Bút toán vừa được người khác sửa. Hãy tải lại rồi sửa'),
-    ).toBeVisible();
+    expect(await screen.findByText(/^Bút toán BT-2027-00005 đã được Lê Minh Châu/)).toBeVisible();
     expect(body).toMatchObject({ version });
   });
 
-  it('opens the original, now reversed, after the reversal', async () => {
+  it('shows the original, now reversed, after "Ghi đảo" (UC 4.5, bước 3)', async () => {
     const written = serveEntry(() => ({
       entry: reversedOrbisJournalEntryDetailFixture,
       check: lockedJournalAmendCheckFixture,
@@ -197,21 +210,52 @@ describe('UF-2 once the entry read again has changed', () => {
         return HttpResponse.json(reversedJournalEntryFixture);
       }),
     );
-    const { router } = renderAt(`${ENTRY_PATH}/reverse`);
+    const { router } = renderAt(ENTRY_PATH);
 
-    await userEvent.type(await screen.findByLabelText('Căn cứ quy định'), 'Chuẩn mực số 14');
-    await userEvent.upload(
-      screen.getByLabelText<HTMLInputElement>('Chọn tệp', { selector: 'input' }),
-      new File(['%PDF'], 'bien-ban-thanh-ly-orbis.pdf'),
-    );
-    await screen.findByRole('button', { name: /^Bỏ tệp/ });
-    await userEvent.click(screen.getByRole('button', { name: 'Ghi sổ bút toán đảo' }));
+    await sendReversal();
 
     expect(
       await screen.findByText('Đã đảo bút toán BT-2027-00005 bằng bút toán BT-2027-00006'),
     ).toBeVisible();
-    await waitFor(() => expect(router.state.location.pathname).toBe(ENTRY_PATH));
+    expect(await screen.findByText('Bút toán này đã bị đảo bởi BT-2027-00006')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Mở bút toán đảo' })).toHaveAttribute(
+      'href',
+      '/ledger/entries/je-2027-00006',
+    );
+    expect(screen.getByRole('link', { name: 'Lập lại bút toán đúng' })).toBeVisible();
+    expect(router.state.location.pathname).toBe(ENTRY_PATH);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps "Ghi đảo" open on what was typed when someone reversed the entry first (4b)', async () => {
+    const { version } = orbisJournalEntryDetailFixture;
+    const { changed } = journalAmendRefusalFixtures;
+    const reversedElsewhere = serveEntry(() => ({
+      entry: reversedOrbisJournalEntryDetailFixture,
+      check: lockedJournalAmendCheckFixture,
+    }));
+    const versions: number[] = [];
+    server.use(
+      http.post<never, { version: number }>(
+        '*/journal-entries/:id/reversal',
+        async ({ request }) => {
+          versions.push((await request.json()).version);
+          reversedElsewhere();
+          return HttpResponse.json(changed.body, { status: changed.status });
+        },
+      ),
+    );
+    renderAt(ENTRY_PATH);
+
+    const dialog = await sendReversal();
+    const refused = /^Bút toán BT-2027-00005 đã được Lê Minh Châu, Kế toán trưởng, đổi lúc/;
+    expect(await within(dialog).findByText(refused)).toBeVisible();
+    // The page behind shows what the other user did; the dialog does not take its version for its own.
+    expect(await screen.findByText('Bút toán này đã bị đảo bởi BT-2027-00006')).toBeVisible();
+    expect(within(dialog).getByLabelText('Căn cứ quy định')).toHaveValue('Chuẩn mực số 14');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ghi đảo' }));
+    await waitFor(() => expect(versions).toEqual([version, version]));
   });
 
   it('says the files are attached, though the entry read again no longer allows it', async () => {

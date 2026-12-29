@@ -124,7 +124,7 @@ export const CLEAN_ENTRY: TIssueEntry = {
 export const issueCheck = (overrides: Partial<IJournalIssueCheck> = {}): IJournalIssueCheck => ({
   entry: CLEAN_ENTRY,
   origin: EJournalEntryOrigin.Manual,
-  reversalOf: null,
+  isReversal: false,
   period: {
     period: {
       id: 'period-7',

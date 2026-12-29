@@ -118,7 +118,6 @@ const renderDraft = async (entry: IJournalEntryDetail = draft) => {
       entryId={entry.id}
       loading={<p>loading form</p>}
       renderError={() => <p>failed</p>}
-      renderLines={() => null}
     />,
     { locale: 'vi', route: `/ledger/entries/${entry.id}/edit` },
   );
