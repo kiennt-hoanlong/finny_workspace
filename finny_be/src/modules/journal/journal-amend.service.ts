@@ -25,7 +25,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { toDateColumn } from '../../database/date-column';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
-import { CashFlowMirrorService } from './cash-flow-mirror.service';
+import { CashFlowMirrorService, TCashFlowMirrors } from './cash-flow-mirror.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import {
   IChosenCashFlowGroup,
@@ -54,7 +54,7 @@ import {
 } from './journal-entry-checksum.rules';
 import { NO_ENTRY_RATE } from './journal-entry-draft.rules';
 import { JournalEntryReadService } from './journal-entry-read.service';
-import { isSameCancellation } from './journal-entry-repeat.rules';
+import { findSplitResets, isSameCancellation } from './journal-entry-repeat.rules';
 import {
   SAVED_ENTRY_SELECT,
   toEntryInput,
@@ -92,6 +92,13 @@ interface IAmendActor {
   companyId: string;
   actorId: string;
   at: Date;
+}
+
+/** The cash lines of an entry as they were before its amendment, which builds them again. */
+interface ICashLinesBefore {
+  chosen: readonly IChosenCashFlowGroup[];
+  /** Of a reversal: which of its groups turns which one of its original around. */
+  mirrors: TCashFlowMirrors;
 }
 
 /**
@@ -232,6 +239,10 @@ export class JournalAmendService {
     // Step 6: what is shown and what an accountant chose, before anything changes.
     const before = await this.readSnapshot(tx, companyId, id);
     const chosen = await this.amendCashFlow.readChosenGroups(tx, id);
+    const mirrors = await this.mirrors.findMirrors(
+      tx,
+      entry.reversesEntryId === null ? [] : [{ originalId: entry.reversesEntryId, reversalId: id }],
+    );
     // Step 7: the old lines out of the balances.
     await this.balances.applyEntries(tx, {
       companyId,
@@ -263,7 +274,7 @@ export class JournalAmendService {
     });
     await this.suggestionStats.apply(tx, { companyId, entryId: id, sign: 1, at: actor.at });
     // Step 10.
-    const notices = await this.remakeCashLines(tx, actor, { entry, amended }, chosen);
+    await this.remakeCashLines(tx, actor, { entry, amended }, { chosen, mirrors });
     // Step 11.
     const after = await this.readSnapshot(tx, companyId, id);
     const revisionNo = await this.revisions.record(tx, entry, {
@@ -327,7 +338,7 @@ export class JournalAmendService {
       },
     };
     return {
-      result: { revisionNo, notices },
+      result: { revisionNo, notices: findSplitResets(before, after) },
       auditEntries: [...files.auditEntries, auditEntry],
     };
   }
@@ -607,14 +618,14 @@ export class JournalAmendService {
     tx: TTx,
     { companyId, actorId, at }: IAmendActor,
     { entry, amended }: { entry: TAmendEntry; amended: TAmendEntry },
-    chosen: readonly IChosenCashFlowGroup[],
-  ): Promise<IJournalNotice[]> {
+    { chosen, mirrors }: ICashLinesBefore,
+  ): Promise<void> {
     const isReversal = amended.kind === EJournalEntryKind.Reversal;
     if (isReversal && movesSameMoney(inFormOrder(entry), inFormOrder(amended))) {
-      return [];
+      return;
     }
     const { id, currencyCode, templateId } = amended;
-    const { resetGroups, untouchedGroups, notices } = await this.amendCashFlow.plan(
+    const plan = await this.amendCashFlow.plan(
       tx,
       companyId,
       { id, currencyCode, templateId, isReversal },
@@ -628,13 +639,12 @@ export class JournalAmendService {
       keepSavedChoices: true,
       actorId,
       at,
-      resetGroups,
-      untouchedGroups,
+      ...plan,
     });
-    if (amended.reversesEntryId !== null) {
-      await this.mirrors.restore(tx, { originalId: amended.reversesEntryId, reversalId: id });
+    const { reversesEntryId: originalId } = amended;
+    if (originalId !== null) {
+      await this.mirrors.restore(tx, { originalId, reversalId: id }, mirrors);
     }
-    return notices;
   }
 
   /** The entry as a revision keeps it: every pay line shown (QT-59 d is applied when read). */

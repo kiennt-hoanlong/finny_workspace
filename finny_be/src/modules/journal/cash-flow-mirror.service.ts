@@ -7,7 +7,8 @@ import {
   ICashFlowLineGroup,
   toCashFlowGroups,
 } from './cash-flow-line-group';
-import { findMirrorGroup, ICashFlowSides, oppositeDirection } from './cash-flow-line.rules';
+import { oppositeDirection } from './cash-flow-line.rules';
+import { pairMirrorGroups, TKnownMirrors } from './cash-flow-mirror.rules';
 
 type TTx = Prisma.TransactionClient;
 
@@ -19,16 +20,25 @@ interface ICashFlowOwner {
   reversesEntryId: string | null;
 }
 
+/** A reversed entry with its reversal. */
 interface IReversedPair {
   originalId: string;
   reversalId: string;
 }
 
-/** A group of a reversal made again as the one of the original it turns around. */
+/** The groups of both, each in the order of the lines. */
+interface IMirrorSides {
+  original: ICashFlowLineGroup[];
+  reversal: ICashFlowLineGroup[];
+}
+
+/** By the key of a group of an original: the group of its reversal that turns it around. */
+export type TCashFlowMirrors = ReadonlyMap<string, ICashFlowLineGroup>;
+
+/** A group of the original with the ids of the parts of the reversal made again as it is. */
 interface IFollowedGroup {
-  before: ICashFlowLineGroup;
   original: ICashFlowLineGroup;
-  /** Of its parts now, by number. */
+  /** By number. */
   ids: string[];
 }
 
@@ -45,85 +55,96 @@ export class CashFlowMirrorService {
    * has none, so nothing is read for it.
    */
   async findOwnLines(db: TTx, entries: readonly ICashFlowOwner[]): Promise<ReadonlySet<string>> {
-    const amended = new Map(
-      entries.flatMap(({ id, kind, revisionCount, reversesEntryId }): [string, string][] =>
-        kind === EJournalEntryKind.Reversal && revisionCount > 0 && reversesEntryId !== null
-          ? [[id, reversesEntryId]]
-          : [],
-      ),
+    const amended = entries.flatMap(({ id, kind, revisionCount, reversesEntryId }) =>
+      kind === EJournalEntryKind.Reversal && revisionCount > 0 && reversesEntryId !== null
+        ? [{ originalId: reversesEntryId, reversalId: id }]
+        : [],
     );
-    if (amended.size === 0) {
-      return new Set();
-    }
-    const groups = await this.readGroups(db, [...amended].flat());
-    const groupsOf = (entryId: string) =>
-      groups.filter(({ journalEntryId }) => journalEntryId === entryId);
-    const own = [...amended].flatMap(([reversalId, originalId]) => {
-      const sides = { siblings: groupsOf(reversalId), others: groupsOf(originalId) };
-      return sides.siblings.filter((group) => findMirrorGroup(group, sides) === null);
+    const sides = await this.readSides(db, amended);
+    const own = sides.flatMap(({ original, reversal }) => {
+      const pairs = pairMirrorGroups(reversal, original);
+      return reversal.filter((group) => !pairs.has(group));
     });
     return new Set(own.flatMap(({ parts }) => parts.map(({ id }) => id)));
   }
 
   /**
-   * The group of the reversal that turns one of the original around, made again as that one is now;
-   * `null` when an amendment left none. Under the locks of both entries.
+   * Which group of each reversal turns which one of its original around. Read under the locks of both
+   * and before anything changes, while the two of them report the same: that tells apart the ones
+   * that move the same money.
    */
+  async findMirrors(tx: TTx, entries: readonly IReversedPair[]): Promise<TCashFlowMirrors> {
+    const sides = await this.readSides(tx, entries);
+    return new Map(
+      sides.flatMap(({ original, reversal }) =>
+        [...pairMirrorGroups(reversal, original)].map(
+          ([group, turned]): [string, ICashFlowLineGroup] => [turned.key, group],
+        ),
+      ),
+    );
+  }
+
+  /** The group of the reversal made again as the one of the original it turns around is now. */
   async follow(
     tx: TTx,
-    { originalId, reversalId }: IReversedPair,
+    mirror: ICashFlowLineGroup,
     { journalLineId, groupNo }: Pick<ICashFlowLineGroup, 'journalLineId' | 'groupNo'>,
-  ): Promise<IFollowedGroup | null> {
-    const sides = await this.readSides(tx, { originalId, reversalId });
-    const original = sides.siblings.find(
-      (group) => group.journalLineId === journalLineId && group.groupNo === groupNo,
-    );
+  ): Promise<IFollowedGroup> {
+    const [original] = await this.readGroups(tx, { journalLineId, groupNo });
     if (original === undefined) {
       throw new Error(`The group just changed on ${journalLineId} was not read`);
     }
-    return this.turnAround(tx, original, sides);
+    return { original, ids: await this.turnAround(tx, mirror, original) };
   }
 
   /**
    * An amendment of a reversal built its cash lines again by the mapping: what still turns a group
-   * of the original around reports what that one does, whatever the mapping says by now.
+   * of the original around reports what that one does, whatever the mapping says by now. `known`:
+   * which went with which before it.
    */
-  async restore(tx: TTx, pair: IReversedPair): Promise<void> {
-    const sides = await this.readSides(tx, pair);
-    for (const original of sides.siblings) {
-      await this.turnAround(tx, original, sides);
+  async restore(tx: TTx, entries: IReversedPair, known: TKnownMirrors): Promise<void> {
+    for (const { original, reversal } of await this.readSides(tx, [entries])) {
+      for (const [group, turned] of pairMirrorGroups(reversal, original, known)) {
+        await this.turnAround(tx, group, turned);
+      }
     }
   }
 
-  private async readSides(
-    tx: TTx,
-    { originalId, reversalId }: IReversedPair,
-  ): Promise<ICashFlowSides<ICashFlowLineGroup>> {
-    const groups = await this.readGroups(tx, [originalId, reversalId]);
-    return {
-      siblings: groups.filter(({ journalEntryId }) => journalEntryId === originalId),
-      others: groups.filter(({ journalEntryId }) => journalEntryId === reversalId),
-    };
+  private async readSides(db: TTx, entries: readonly IReversedPair[]): Promise<IMirrorSides[]> {
+    if (entries.length === 0) {
+      return [];
+    }
+    const groups = await this.readGroups(db, {
+      journalEntryId: {
+        in: entries.flatMap(({ originalId, reversalId }) => [originalId, reversalId]),
+      },
+    });
+    const groupsOf = (entryId: string) =>
+      groups.filter(({ journalEntryId }) => journalEntryId === entryId);
+    return entries.map(({ originalId, reversalId }) => ({
+      original: groupsOf(originalId),
+      reversal: groupsOf(reversalId),
+    }));
   }
 
-  private async readGroups(db: TTx, entryIds: readonly string[]): Promise<ICashFlowLineGroup[]> {
+  private async readGroups(
+    db: TTx,
+    where: Prisma.CashFlowLineWhereInput,
+  ): Promise<ICashFlowLineGroup[]> {
     const lines = await db.cashFlowLine.findMany({
-      where: { journalEntryId: { in: [...entryIds] } },
+      where,
       orderBy: [{ journalLine: { lineNo: 'asc' } }, { groupNo: 'asc' }, { partNo: 'asc' }],
       select: CASH_FLOW_GROUP_LINE_SELECT,
     });
     return toCashFlowGroups(lines);
   }
 
+  /** Answers the ids of the parts of `before` now, by number. */
   private async turnAround(
     tx: TTx,
+    before: ICashFlowLineGroup,
     original: ICashFlowLineGroup,
-    sides: ICashFlowSides<ICashFlowLineGroup>,
-  ): Promise<IFollowedGroup | null> {
-    const before = findMirrorGroup(original, sides);
-    if (before === null) {
-      return null;
-    }
+  ): Promise<string[]> {
     const extra = before.parts.filter(
       ({ partNo }) => !original.parts.some((part) => part.partNo === partNo),
     );
@@ -154,6 +175,6 @@ export class CashFlowMirrorService {
             });
       ids.push(id);
     }
-    return { before, original, ids };
+    return ids;
   }
 }

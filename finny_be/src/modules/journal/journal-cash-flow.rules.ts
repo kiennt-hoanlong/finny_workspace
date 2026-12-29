@@ -112,6 +112,13 @@ export interface IClassifiedCashFlowPart extends ICashFlowPart, ICashFlowClass {
   isByCurrencyRule: boolean;
 }
 
+/** What tells a group from the others of its line: its number changes with the lines of the entry. */
+interface IContraSide {
+  /** By account code. */
+  contraAccountIds: readonly string[];
+  contraPartnerId: string | null;
+}
+
 /** One cash line of `cash_flow_lines`, before it is saved. */
 export interface ICashFlowGroup {
   cashLineNo: number;
@@ -131,6 +138,12 @@ export interface ICashFlowGroup {
   source: ECashFlowIndicatorSource;
   parts: IClassifiedCashFlowPart[];
 }
+
+/** Whether two groups of one cash line stand against the same accounts, of the same partner. */
+export const isSameContraSide = (a: IContraSide, b: IContraSide): boolean =>
+  a.contraPartnerId === b.contraPartnerId &&
+  a.contraAccountIds.length === b.contraAccountIds.length &&
+  a.contraAccountIds.every((id, index) => id === b.contraAccountIds[index]);
 
 const groupKeyOf = (part: IClassifiedCashFlowPart): string =>
   [part.cashLineNo, part.classification, part.indicatorId ?? '', part.contraPartnerId ?? ''].join(

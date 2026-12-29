@@ -28,6 +28,7 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import {
   CASH_FLOW_GROUP_LINE_SELECT,
+  cashFlowGroupKey,
   copyOfGroup,
   TCashFlowGroupLine,
 } from './cash-flow-line-group';
@@ -41,7 +42,7 @@ import {
   sumAmounts,
   TCashFlowEditRefusal,
 } from './cash-flow-line.rules';
-import { CashFlowMirrorService } from './cash-flow-mirror.service';
+import { CashFlowMirrorService, TCashFlowMirrors } from './cash-flow-mirror.service';
 import { journalEntryErrors } from './journal-entry.errors';
 import { IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
@@ -65,6 +66,8 @@ interface ILockedLines {
   entries: Map<string, ILockedEntry>;
   /** `CashFlowMirrorService.findOwnLines` of the entries. */
   ownLines: ReadonlySet<string>;
+  /** The groups of the reversals of the entries, which follow a change on them (M-18). */
+  mirrors: TCashFlowMirrors;
 }
 
 /** A choice checked against B03, with the code of the indicator, which the log names it by. */
@@ -146,7 +149,7 @@ export class CashFlowLineWriteService {
       const entry = this.entryOf(locked, line);
       const auditEntries = [
         this.composeLineAudit(entry, line, choice, edit),
-        ...(await this.followOnReversal(tx, this.groupOf(entry, line))),
+        ...(await this.followOnReversal(tx, locked, this.groupOf(entry, line))),
       ];
       return { result: undefined, auditEntries };
     });
@@ -186,7 +189,7 @@ export class CashFlowLineWriteService {
       const changed = this.groupOf(this.entryOf(locked, line), line);
       const auditEntries = [
         await this.composeGroupAudit(tx, changed, group, line.id, edit.reason),
-        ...(await this.followOnReversal(tx, changed)),
+        ...(await this.followOnReversal(tx, locked, changed)),
       ];
       return { result: ids, auditEntries };
     });
@@ -252,10 +255,10 @@ export class CashFlowLineWriteService {
         updated.push({ id: item.id, version: line.version + 1 });
         auditEntries.push(this.composeLineAudit(entry, line, choice, edit));
         const group = this.groupOf(entry, line);
-        changed.set(`${group.journalLineId}:${group.groupNo}`, group);
+        changed.set(cashFlowGroupKey(group.journalLineId, group.groupNo), group);
       }
       for (const group of changed.values()) {
-        auditEntries.push(...(await this.followOnReversal(tx, group)));
+        auditEntries.push(...(await this.followOnReversal(tx, locked, group)));
       }
       return { result: { updated, skipped }, auditEntries };
     });
@@ -391,6 +394,12 @@ export class CashFlowLineWriteService {
       lines: new Map(lines.map((line) => [line.id, line])),
       entries,
       ownLines: await this.mirrors.findOwnLines(tx, entryRows),
+      mirrors: await this.mirrors.findMirrors(
+        tx,
+        [...entries.values()].flatMap(({ id, reversal }) =>
+          reversal === null ? [] : [{ originalId: id, reversalId: reversal.id }],
+        ),
+      ),
     };
   }
 
@@ -544,20 +553,17 @@ export class CashFlowLineWriteService {
    * M-18, data-design 5.7: the reversal, locked with its original, follows the group just changed. One
    * amended to move other money has none that does, and is left as it is. One log line.
    */
-  private async followOnReversal(tx: TTx, changed: IChangedGroup): Promise<IAuditEntry[]> {
+  private async followOnReversal(
+    tx: TTx,
+    { mirrors }: ILockedLines,
+    changed: IChangedGroup,
+  ): Promise<IAuditEntry[]> {
     const { id: originalId, reversal } = changed.entry;
-    if (reversal === null) {
+    const before = mirrors.get(cashFlowGroupKey(changed.journalLineId, changed.groupNo));
+    if (reversal === null || before === undefined) {
       return [];
     }
-    const followed = await this.mirrors.follow(
-      tx,
-      { originalId, reversalId: reversal.id },
-      changed,
-    );
-    if (followed === null) {
-      return [];
-    }
-    const { before, original, ids } = followed;
+    const { original, ids } = await this.mirrors.follow(tx, before, changed);
     const where = {
       journalEntryId: reversal.id,
       entryNumber: reversal.entryNumber,

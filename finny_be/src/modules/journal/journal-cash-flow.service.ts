@@ -5,6 +5,7 @@ import {
   EReportTemplate,
   EXCHANGE_EFFECT_LINE_CODE,
   ICashFlowLinePreview,
+  JOURNAL_LINES_MAX,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -14,6 +15,7 @@ import {
 } from '../cash-flow-mappings/cash-flow-mapping.rules';
 import { ReportLineLookupService } from '../report-lines/report-line-lookup.service';
 import { hasExchangeDifference, placeExchangeDifferences } from './cash-flow-exchange.rules';
+import { cashFlowGroupKey } from './cash-flow-line-group';
 import { oppositeDirection, TCashFlowSource } from './cash-flow-line.rules';
 import { CASH_FLOW_SOURCE_LINE_SELECT, toCashFlowSourceLine } from './cash-flow-source-line';
 import {
@@ -23,6 +25,7 @@ import {
   ICashFlowGroup,
   ICashFlowSourceLine,
   IClassifiedCashFlowPart,
+  isSameContraSide,
   splitCashFlowParts,
 } from './journal-cash-flow.rules';
 import { LedgerCatalogService } from './ledger-catalog.service';
@@ -60,6 +63,19 @@ interface ICashFlowRow {
   data: ICashFlowRowData;
 }
 
+/** A cash line as it is saved, by the place it has. */
+interface ISavedPart {
+  id: string;
+  journalLineId: string;
+  groupNo: number;
+  partNo: number;
+}
+
+/** One of a split left as it is, with the number its group has now. */
+interface IKeptPart extends ISavedPart {
+  newGroupNo: number;
+}
+
 /** How the mapping of FIN-02 is read for an entry. */
 export interface ICashFlowMapping {
   /** Of the entry: one in a foreign currency may hold exchange differences. */
@@ -95,10 +111,6 @@ export interface ICashFlowRebuild extends ICashFlowMapping {
    */
   untouchedGroups?: ReadonlySet<string>;
 }
-
-/** How a rebuild names one group of one line: the line by its id, which an amendment keeps. */
-export const cashFlowGroupKey = (journalLineId: string, groupNo: number): string =>
-  `${journalLineId}:${groupNo}`;
 
 /**
  * The cash lines of an entry (QT-78, data-design 3.6): each line of 111, 112, 113 cut by its contra
@@ -190,6 +202,8 @@ export class JournalCashFlowService {
           journalLineId: true,
           groupNo: true,
           partNo: true,
+          contraAccountIds: true,
+          contraPartnerId: true,
           source: true,
           indicatorId: true,
           editedById: true,
@@ -199,24 +213,29 @@ export class JournalCashFlowService {
       }),
     ]);
     const lineIdByNo = new Map(lines.map(({ id, lineNo }) => [lineNo, id]));
-    const lineNoById = new Map(lines.map(({ id, lineNo }) => [id, lineNo]));
     const keyOf = (lineNo: number, groupNo: number): string => `${lineNo}:${groupNo}`;
     const editors = new Map<string, IEditor>();
     const kept: ICashFlowChoice[] = [];
-    const isLeftOut = (row: { journalLineId: string; groupNo: number }): boolean => {
-      const key = cashFlowGroupKey(row.journalLineId, row.groupNo);
-      return options.resetGroups?.has(key) === true || options.untouchedGroups?.has(key) === true;
-    };
+    const isIn = (keys: ReadonlySet<string> | undefined, row: ISavedPart): boolean =>
+      keys?.has(cashFlowGroupKey(row.journalLineId, row.groupNo)) === true;
+    const mapped = await this.compose(tx, companyId, lines.map(toCashFlowSourceLine), options, []);
+    /** The group a saved cash line is of now: a line put elsewhere numbers the groups again. */
+    const groupOf = (row: (typeof saved)[number]): ICashFlowGroup | undefined =>
+      mapped.find(
+        (group) =>
+          lineIdByNo.get(group.cashLineNo) === row.journalLineId && isSameContraSide(group, row),
+      );
     if (options.keepSavedChoices) {
       saved.forEach((row) => {
-        if (isLeftOut(row)) return;
-        const lineNo = lineNoById.get(row.journalLineId);
+        if (isIn(options.resetGroups, row) || isIn(options.untouchedGroups, row)) return;
+        const group = groupOf(row);
         const isChosen = row.source === ECashFlowIndicatorSource.Accountant && row.partNo === 1;
-        if (lineNo === undefined || !isChosen) return;
+        if (group === undefined || !isChosen) return;
         // "Không tính" chosen on route 6.2 is kept as well: `indicatorId` is then `null`.
-        kept.push({ lineNo, groupNo: row.groupNo, indicatorId: row.indicatorId });
+        const { cashLineNo: lineNo, groupNo } = group;
+        kept.push({ lineNo, groupNo, indicatorId: row.indicatorId });
         if (row.editedById !== null && row.editedAt !== null) {
-          editors.set(keyOf(lineNo, row.groupNo), {
+          editors.set(keyOf(lineNo, groupNo), {
             editedById: row.editedById,
             editedAt: row.editedAt,
             editReason: row.editReason,
@@ -224,10 +243,7 @@ export class JournalCashFlowService {
         }
       });
     }
-    const groups = await this.compose(tx, companyId, lines.map(toCashFlowSourceLine), options, [
-      ...kept,
-      ...options.choices,
-    ]);
+    const groups = applyCashFlowChoices(mapped, [...kept, ...options.choices]);
     const fallback: IEditor = {
       editedById: options.actorId,
       editedAt: options.at,
@@ -265,7 +281,10 @@ export class JournalCashFlowService {
       };
       return [{ journalLineId, groupNo: group.groupNo, data }];
     });
-    await this.write(tx, companyId, entryId, saved, rows, options.untouchedGroups);
+    const splits = saved
+      .filter((row) => isIn(options.untouchedGroups, row))
+      .map((row) => ({ ...row, newGroupNo: groupOf(row)?.groupNo ?? row.groupNo }));
+    await this.write(tx, { companyId, journalEntryId: entryId }, { saved, splits, rows });
   }
 
   /**
@@ -349,45 +368,73 @@ export class JournalCashFlowService {
     });
   }
 
+  /** The lines of the entry made `rows`, all but the splits left as they are. */
   private async write(
     tx: TTx,
-    companyId: string,
-    entryId: string,
-    saved: readonly { id: string; journalLineId: string; groupNo: number; partNo: number }[],
-    rows: readonly ICashFlowRow[],
-    untouchedGroups: ReadonlySet<string> = new Set(),
+    entry: { companyId: string; journalEntryId: string },
+    {
+      saved,
+      splits,
+      rows,
+    }: {
+      saved: readonly ISavedPart[];
+      splits: readonly IKeptPart[];
+      rows: readonly ICashFlowRow[];
+    },
   ): Promise<void> {
-    const savedByKey = new Map(
-      saved
-        .filter(({ partNo }) => partNo === 1)
-        .map((row) => [cashFlowGroupKey(row.journalLineId, row.groupNo), row.id]),
+    const splitIds = new Set(splits.map(({ id }) => id));
+    const splitKeys = new Set(
+      splits.map((part) => cashFlowGroupKey(part.journalLineId, part.newGroupNo)),
     );
-    // A split left as it is keeps every one of its rows, untouched.
-    const keptIds = new Set<string>(
-      saved
-        .filter((row) => untouchedGroups.has(cashFlowGroupKey(row.journalLineId, row.groupNo)))
-        .map(({ id }) => id),
+    const replaced = saved.filter(({ id }) => !splitIds.has(id));
+    const idByKey = new Map(
+      replaced
+        .filter(({ partNo }) => partNo === 1)
+        .map((part) => [cashFlowGroupKey(part.journalLineId, part.groupNo), part.id]),
+    );
+    const written = rows.flatMap((row) => {
+      const key = cashFlowGroupKey(row.journalLineId, row.groupNo);
+      return splitKeys.has(key) ? [] : [{ ...row, id: idByKey.get(key) }];
+    });
+    const writtenIds = new Set(written.map(({ id }) => id));
+    const goneIds = replaced.map(({ id }) => id).filter((id) => !writtenIds.has(id));
+    if (goneIds.length > 0) {
+      await tx.cashFlowLine.deleteMany({ where: { id: { in: goneIds } } });
+    }
+    await this.renumber(
+      tx,
+      splits.filter(({ groupNo, newGroupNo }) => groupNo !== newGroupNo),
     );
     const created: Prisma.CashFlowLineCreateManyInput[] = [];
-    for (const { journalLineId, groupNo, data } of rows) {
-      if (untouchedGroups.has(cashFlowGroupKey(journalLineId, groupNo))) continue;
-      const id = savedByKey.get(cashFlowGroupKey(journalLineId, groupNo));
+    for (const { id, journalLineId, groupNo, data } of written) {
       if (id === undefined) {
-        created.push({ ...data, companyId, journalEntryId: entryId, journalLineId, groupNo });
+        created.push({ ...data, ...entry, journalLineId, groupNo });
         continue;
       }
-      keptIds.add(id);
       await tx.cashFlowLine.update({
         where: { id },
         data: { ...data, version: { increment: 1 } },
       });
     }
-    const goneIds = saved.map(({ id }) => id).filter((id) => !keptIds.has(id));
-    if (goneIds.length > 0) {
-      await tx.cashFlowLine.deleteMany({ where: { id: { in: goneIds } } });
-    }
     if (created.length > 0) {
       await tx.cashFlowLine.createMany({ data: created });
+    }
+  }
+
+  /**
+   * Splits whose group has another number on its line now. Two may trade theirs, and no two parts
+   * share one, so they first go past every number a line of the entry can have.
+   */
+  private async renumber(tx: TTx, moved: readonly IKeptPart[]): Promise<void> {
+    if (moved.length === 0) {
+      return;
+    }
+    await tx.cashFlowLine.updateMany({
+      where: { id: { in: moved.map(({ id }) => id) } },
+      data: { groupNo: { increment: JOURNAL_LINES_MAX } },
+    });
+    for (const { id, newGroupNo } of moved) {
+      await tx.cashFlowLine.update({ where: { id }, data: { groupNo: newGroupNo } });
     }
   }
 }

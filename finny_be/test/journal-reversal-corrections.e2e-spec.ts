@@ -16,6 +16,7 @@ import {
   EJournalHistoryAction,
   EJournalIssueCode,
   EPermissionAction,
+  ICashFlowLine,
   IJournalEntry,
   IJournalEntryInput,
   IJournalEntryLineInput,
@@ -64,13 +65,15 @@ const { Line, Pair } = EJournalEntryInputMode;
 
 const dong = (amount: number): Prisma.Decimal => new Prisma.Decimal(amount);
 
+const withAmount = (line: IJournalEntryLineInput, amount: number): IJournalEntryLineInput => ({
+  ...line,
+  debit: line.debit === 0 ? 0 : amount,
+  credit: line.credit === 0 ? 0 : amount,
+});
+
 /** The lines the form sends, each amount of money made `amount`. */
 const linesOver = (entry: IJournalEntry, amount: number): IJournalEntryLineInput[] =>
-  entry.lines.map(sentLineOf).map((line) => ({
-    ...line,
-    debit: line.debit === 0 ? 0 : amount,
-    credit: line.credit === 0 ? 0 : amount,
-  }));
+  entry.lines.map((line) => withAmount(sentLineOf(line), amount));
 
 /**
  * FIN-13 UC 4.5, 1d and 4e: a reversal is amended and cancelled as any posted entry. Cancelled, it
@@ -123,6 +126,37 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
     expect([reply.status, reply.code]).toEqual([422, EApiErrorCode.JournalEntryPostBlocked]);
     return issuesRefusalSchema.parse(reply.body).details;
   };
+
+  /** "Sửa chỉ tiêu" on one cash line: an indicator, or "Không tính" (route 6.2). */
+  const choose = (line: ICashFlowLine | undefined, indicatorId: string | null) =>
+    app.api.patch(`/cash-flow-lines/${line?.id ?? ''}`, {
+      token: corrector.token,
+      companyId: corrector.companyId,
+      body: {
+        classification:
+          indicatorId === null
+            ? ECashFlowClassification.Excluded
+            : ECashFlowClassification.Classified,
+        indicatorId,
+        version: line?.version,
+        reason: null,
+      },
+    });
+
+  const cashLineOf = (entry: IJournalEntry, amount: number): ICashFlowLine => {
+    const found = entry.cashFlowLines.find((line) => line.amount === amount);
+    if (found === undefined) {
+      throw new Error(`No cash line of ${amount}`);
+    }
+    return found;
+  };
+
+  /** Two payments of 20.000.000 to the same supplier, a pair each. */
+  const twoPayments = (): IJournalEntryLineInput[] =>
+    [...paymentLines(books), ...paymentLines(books)].map((line, index) => ({
+      ...line,
+      pairNo: Math.floor(index / 2) + 1,
+    }));
 
   const cancel = (entry: Pick<IJournalEntry, 'id' | 'version'>, reason = 'Đảo nhầm bút toán') =>
     g3.cancel(entry.id, { version: entry.version, reason });
@@ -290,40 +324,18 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
     });
 
     it('keeps those of the pairs that still turn one of its original around, and changes only its own by hand (M-18)', async () => {
-      const lines = [...paymentLines(books), ...paymentLines(books)].map((line, index) => ({
-        ...line,
-        pairNo: Math.floor(index / 2) + 1,
-      }));
-      const original = await postEntry(lines, { inputMode: Pair });
+      const original = await postEntry(twoPayments(), { inputMode: Pair });
       const reversal = await reverse(original);
       await app.prisma.cashFlowMapping.updateMany({
         where: { contraAccountId: books.accounts.payable.id },
         data: { reportLineId: catalogues.otherPayments.id },
       });
-      const lineOf = (entry: IJournalEntry, amount: number) => {
-        const found = entry.cashFlowLines.find((line) => line.amount === amount);
-        if (found === undefined) {
-          throw new Error(`No cash line of ${amount}`);
-        }
-        return found;
-      };
-      const choose = ({ id, version }: { id: string; version: number }, indicatorId: string) =>
-        app.api.patch(`/cash-flow-lines/${id}`, {
-          token: corrector.token,
-          companyId: corrector.companyId,
-          body: {
-            classification: ECashFlowClassification.Classified,
-            indicatorId,
-            version,
-            reason: null,
-          },
-        });
 
       // The description alone: the cash lines stay those of the original.
       const described = await amendAs(reversal, { description: 'Đảo ủy nhiệm chi' });
       expect(described.entry.allowedActions).not.toContain(EJournalEntryAction.EditCashFlow);
       const ofOriginal = await choose(
-        lineOf(described.entry, 20_000_000),
+        cashLineOf(described.entry, 20_000_000),
         catalogues.otherPayments.id,
       );
       expect([ofOriginal.status, ofOriginal.code]).toEqual([
@@ -333,36 +345,81 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
 
       // Other money in the second pair: only its line is looked up again.
       const { entry } = await amendAs(described.entry, {
-        lines: described.entry.lines.map(sentLineOf).map((line) =>
-          line.pairNo === 2
-            ? {
-                ...line,
-                debit: line.debit === 0 ? 0 : 15_000_000,
-                credit: line.credit === 0 ? 0 : 15_000_000,
-              }
-            : line,
-        ),
+        lines: described.entry.lines
+          .map(sentLineOf)
+          .map((line) => (line.pairNo === 2 ? withAmount(line, 15_000_000) : line)),
       });
-      expect(lineOf(entry, 20_000_000).indicator?.id).toBe(catalogues.supplierPayments.id);
-      expect(lineOf(entry, 15_000_000).indicator?.id).toBe(catalogues.otherPayments.id);
+      expect(cashLineOf(entry, 20_000_000).indicator?.id).toBe(catalogues.supplierPayments.id);
+      expect(cashLineOf(entry, 15_000_000).indicator?.id).toBe(catalogues.otherPayments.id);
       expect(entry.allowedActions).toContain(EJournalEntryAction.EditCashFlow);
-      const kept = await choose(lineOf(entry, 20_000_000), catalogues.otherPayments.id);
+      const kept = await choose(cashLineOf(entry, 20_000_000), catalogues.otherPayments.id);
       expect(kept.code).toBe(EApiErrorCode.CashFlowEntryIsReversal);
-      const own = await choose(lineOf(entry, 15_000_000), catalogues.supplierPayments.id);
+      const own = await choose(cashLineOf(entry, 15_000_000), catalogues.supplierPayments.id);
       expect(own.status).toBe(200);
 
       // The one kept still follows its original; the one of its own does not.
       const [first] = original.cashFlowLines;
-      if (first === undefined) {
-        throw new Error('The payment has no cash line');
-      }
       expect((await choose(first, catalogues.otherPayments.id)).status).toBe(200);
       const followed = await read(reversal.id);
-      expect(lineOf(followed, 20_000_000)).toMatchObject({
+      expect(cashLineOf(followed, 20_000_000)).toMatchObject({
         indicator: { id: catalogues.otherPayments.id },
         source: ECashFlowIndicatorSource.Accountant,
       });
-      expect(lineOf(followed, 15_000_000).indicator?.id).toBe(catalogues.supplierPayments.id);
+      expect(cashLineOf(followed, 15_000_000).indicator?.id).toBe(catalogues.supplierPayments.id);
+    });
+
+    it.each<[string, (lines: IJournalEntryLineInput[]) => IJournalEntryLineInput[]]>([
+      [
+        'takes back other money',
+        (lines) => lines.map((line) => (line.pairNo === 1 ? withAmount(line, 15_000_000) : line)),
+      ],
+      [
+        'is taken away',
+        (lines) =>
+          lines.filter(({ pairNo }) => pairNo === 2).map((line) => ({ ...line, pairNo: 1 })),
+      ],
+    ])(
+      'keeps the indicator of a pair, and its own alone, when the other one, alike, %s (M-18)',
+      async (_change, change) => {
+        const original = await postEntry(twoPayments(), { inputMode: Pair });
+        const [first, second] = original.cashFlowLines;
+        expect((await choose(second, catalogues.otherPayments.id)).status).toBe(200);
+        const reversal = await reverse(original);
+
+        // As the form sends them, the debit of a pair first: the lines change their numbers.
+        const { entry } = await amendAs(reversal, { lines: change(sentBack(reversal).lines) });
+
+        const left = cashLineOf(entry, 20_000_000);
+        expect(left.indicator?.id).toBe(catalogues.otherPayments.id);
+        // It takes back the second payment: a change on the first is none of its own.
+        expect((await choose(first, null)).status).toBe(200);
+        expect(cashLineOf(await read(reversal.id), 20_000_000)).toEqual(left);
+        expect(
+          (await choose((await read(original.id)).cashFlowLines[1], catalogues.supplierPayments.id))
+            .status,
+        ).toBe(200);
+        expect(cashLineOf(await read(reversal.id), 20_000_000).indicator?.id).toBe(
+          catalogues.supplierPayments.id,
+        );
+      },
+    );
+
+    it('follows the pair at its place while two alike report the same (M-18)', async () => {
+      const original = await postEntry(twoPayments(), { inputMode: Pair });
+      const reversal = await reverse(original);
+      await amendAs(reversal, {
+        lines: sentBack(reversal).lines.map((line) =>
+          line.pairNo === 1 ? withAmount(line, 15_000_000) : line,
+        ),
+      });
+
+      expect((await choose(original.cashFlowLines[1], catalogues.otherPayments.id)).status).toBe(
+        200,
+      );
+
+      expect(cashLineOf(await read(reversal.id), 20_000_000).indicator?.id).toBe(
+        catalogues.otherPayments.id,
+      );
     });
 
     it('moves no earlier than its original, and its document date with it (4e)', async () => {

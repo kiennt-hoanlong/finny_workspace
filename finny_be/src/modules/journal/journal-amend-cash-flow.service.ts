@@ -1,12 +1,10 @@
-import { ECashFlowIndicatorSource, EJournalNoticeCode, IJournalNotice } from '@finny/shared';
+import { ECashFlowIndicatorSource } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { cashFlowGroupKey } from './cash-flow-line-group';
 import { CASH_FLOW_SOURCE_LINE_SELECT, toCashFlowSourceLine } from './cash-flow-source-line';
-import {
-  cashFlowGroupKey,
-  ICashFlowMapping,
-  JournalCashFlowService,
-} from './journal-cash-flow.service';
+import { isSameContraSide } from './journal-cash-flow.rules';
+import { ICashFlowMapping, JournalCashFlowService } from './journal-cash-flow.service';
 
 type TTx = Prisma.TransactionClient;
 
@@ -28,16 +26,12 @@ export interface IChosenCashFlowGroup {
 export interface IAmendedCashFlowPlan {
   resetGroups: Set<string>;
   untouchedGroups: Set<string>;
-  notices: IJournalNotice[];
 }
-
-const isSameList = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((id, index) => id === b[index]);
 
 /**
  * QT-78 g and M-10 for an amendment: a cash line keeps the indicator an accountant chose while its
  * cash account and its contra accounts stay the same; a split stays as it is while its amount does
- * too, and goes back to the mapping otherwise, with `CASH_FLOW_SPLIT_RESET`.
+ * too, and goes back to the mapping otherwise (`findSplitResets` tells it).
  */
 @Injectable()
 export class JournalAmendCashFlowService {
@@ -93,11 +87,7 @@ export class JournalAmendCashFlowService {
     entry: ICashFlowMapping & { id: string },
     chosen: readonly IChosenCashFlowGroup[],
   ): Promise<IAmendedCashFlowPlan> {
-    const plan: IAmendedCashFlowPlan = {
-      resetGroups: new Set(),
-      untouchedGroups: new Set(),
-      notices: [],
-    };
+    const plan: IAmendedCashFlowPlan = { resetGroups: new Set(), untouchedGroups: new Set() };
     if (chosen.length === 0) {
       return plan;
     }
@@ -119,21 +109,16 @@ export class JournalAmendCashFlowService {
       // A deleted line took its cash lines with it.
       if (line === undefined) return;
       const after = groups.find(
-        ({ cashLineNo, groupNo }) => cashLineNo === line.lineNo && groupNo === before.groupNo,
+        (group) => group.cashLineNo === line.lineNo && isSameContraSide(group, before),
       );
-      const hasSameAccounts =
+      const isKept =
         after !== undefined &&
         line.accountId === before.cashAccountId &&
-        isSameList(after.contraAccountIds, before.contraAccountIds) &&
-        after.contraPartnerId === before.contraPartnerId;
-      if (before.isSplit && hasSameAccounts && after.amount === before.amount) {
+        (!before.isSplit || after.amount === before.amount);
+      if (!isKept) {
+        plan.resetGroups.add(before.key);
+      } else if (before.isSplit) {
         plan.untouchedGroups.add(before.key);
-        return;
-      }
-      if (hasSameAccounts && !before.isSplit) return;
-      plan.resetGroups.add(before.key);
-      if (before.isSplit) {
-        plan.notices.push({ code: EJournalNoticeCode.CashFlowSplitReset, lineNo: line.lineNo });
       }
     });
     return plan;

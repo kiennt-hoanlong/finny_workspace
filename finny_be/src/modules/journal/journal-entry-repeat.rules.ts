@@ -4,8 +4,10 @@ import {
   EJournalNoticeCode,
   FOREIGN_AMOUNT_DECIMALS,
   ICancelJournalEntryInput,
+  ICashFlowLine,
   IJournalAttachmentInput,
   IJournalEntryInput,
+  IJournalEntryLine,
   IJournalNotice,
   IReverseJournalEntryInput,
 } from '@finny/shared';
@@ -130,26 +132,44 @@ export const isSameReversal = (made: IMadeReversal, asked: IReverseJournalEntryI
 
 /** The cash lines of an entry, as a revision keeps them. */
 interface ICashLines {
-  lines: readonly { id: string; lineNo: number }[];
-  cashFlowLines: readonly { lineNo: number; groupNo: number; partNo: number }[];
+  lines: readonly Pick<IJournalEntryLine, 'id' | 'lineNo'>[];
+  cashFlowLines: readonly Pick<
+    ICashFlowLine,
+    'lineNo' | 'groupNo' | 'partNo' | 'amount' | 'contraAccountText'
+  >[];
 }
 
-/** One row for each group of cash lines someone split: only a split has a second part. */
-const splitGroupsOf = ({ cashFlowLines }: ICashLines) =>
-  cashFlowLines.filter(({ partNo }) => partNo === 2);
+/** Each group of cash lines someone split: the line it is on, and into what. */
+const splitGroupsOf = ({ lines, cashFlowLines }: ICashLines) => {
+  const idByNo = new Map(lines.map(({ id, lineNo }) => [lineNo, id]));
+  // Only a split has a second part.
+  return cashFlowLines
+    .filter(({ partNo }) => partNo === 2)
+    .map(({ lineNo, groupNo, contraAccountText }) => ({
+      lineId: idByNo.get(lineNo) ?? '',
+      split: JSON.stringify([
+        contraAccountText,
+        ...cashFlowLines
+          .filter((part) => part.lineNo === lineNo && part.groupNo === groupNo)
+          .map(({ amount }) => amount),
+      ]),
+    }));
+};
 
 /**
- * What an amendment said of the cash lines it put back together (QT-79), told from what it changed:
- * a split no longer there on a line that is.
+ * What an amendment says of the cash lines it put back together (QT-79): a split no longer there on
+ * a line that is. The number of a group does not tell it, since it changes with the contra lines.
  */
 export const findSplitResets = (before: ICashLines, after: ICashLines): IJournalNotice[] => {
-  const idByNo = new Map(before.lines.map(({ id, lineNo }) => [lineNo, id]));
   const noById = new Map(after.lines.map(({ id, lineNo }) => [id, lineNo]));
-  const kept = new Set(splitGroupsOf(after).map(({ lineNo, groupNo }) => `${lineNo}|${groupNo}`));
-  return splitGroupsOf(before).flatMap(({ lineNo: oldNo, groupNo }) => {
-    const lineNo = noById.get(idByNo.get(oldNo) ?? '');
-    return lineNo === undefined || kept.has(`${lineNo}|${groupNo}`)
-      ? []
-      : [{ code: EJournalNoticeCode.CashFlowSplitReset, lineNo }];
+  const left = splitGroupsOf(after);
+  return splitGroupsOf(before).flatMap(({ lineId, split }) => {
+    const lineNo = noById.get(lineId);
+    const index = left.findIndex((group) => group.lineId === lineId && group.split === split);
+    if (index >= 0) {
+      left.splice(index, 1);
+      return [];
+    }
+    return lineNo === undefined ? [] : [{ code: EJournalNoticeCode.CashFlowSplitReset, lineNo }];
   });
 };
