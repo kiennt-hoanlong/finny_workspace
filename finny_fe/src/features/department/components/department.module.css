@@ -146,11 +146,6 @@
   overflow-wrap: anywhere;
 }
 
-.skeleton {
-  width: 100%;
-  height: var(--mindra-space-24);
-}
-
 @media (width < 48rem) {
   /* A phone stacks the buttons of a form dialog at full width, "Lưu" first. */
   .dialogFooter {

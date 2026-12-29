@@ -34,6 +34,7 @@ interface IEditPartnerFormProps {
  */
 export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
   const navigate = useNavigate();
   const toast = usePartnerToast();
   // The form edits the partner as it was when the form was filled, not the copy the page holds:
@@ -72,8 +73,7 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
     if (hasErrorCode(refusal, EApiErrorCode.PartnerIdentityLocked)) {
       return t('form.error.identityLocked');
     }
-    const record = t('record.partner', { code: filledFrom.code });
-    return getPartnerErrorText(refusal, { record, command: 'save' }, t);
+    return getPartnerErrorText(refusal, 'save', t, tCommon);
   };
 
   return (

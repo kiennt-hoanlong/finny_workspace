@@ -78,6 +78,7 @@ export const useDuplicatePartnerChoice = ({
   onCreateNew,
 }: IDuplicatePartnerChoiceOptions) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
   const canReactivate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
   const aliasAddition = useAddPartnerAliasMutation();
   const reactivation = useUpdatePartnerMutation();
@@ -150,12 +151,6 @@ export const useDuplicatePartnerChoice = ({
     );
   };
 
-  const describeError = (error: Error, partnerId?: string): string => {
-    const offered = duplicates?.suggestions.find(({ partner }) => partner.id === partnerId);
-    const record = t('record.partner', { code: offered?.partner.code ?? '' });
-    return getPartnerErrorText(error, { record, command: 'use' }, t);
-  };
-
   // The question over the dialog holds what its "Dùng lại" sent; the dialog, what it sent itself.
   const promptFailure =
     prompt?.kind === 'reactivate' ? (reactivation.error ?? aliasAddition.error) : null;
@@ -168,12 +163,12 @@ export const useDuplicatePartnerChoice = ({
     }
     const { error, variables } = aliasAddition;
     if (prompt || !error || !variables) return null;
-    return { partnerId: variables.id, text: describeError(error, variables.id) };
+    return { partnerId: variables.id, text: getPartnerErrorText(error, 'use', t, tCommon) };
   };
   const promptError: IPartnerConfirmDialogError | null = promptFailure
     ? {
         title: t('duplicate.useFailed'),
-        text: describeError(promptFailure, prompt?.partner.id),
+        text: getPartnerErrorText(promptFailure, 'use', t, tCommon),
       }
     : null;
 

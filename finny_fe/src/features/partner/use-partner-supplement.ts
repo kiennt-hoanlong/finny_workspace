@@ -69,6 +69,7 @@ const getFilledFields = ({
  */
 export const usePartnerSupplement = ({ onDone }: IPartnerSupplementOptions) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
   const toast = usePartnerToast();
   const queryClient = useQueryClient();
   const canUpdate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
@@ -132,14 +133,13 @@ export const usePartnerSupplement = ({ onDone }: IPartnerSupplementOptions) => {
   };
 
   const describeError = (error: Error | null): IPartnerConfirmDialogError | null => {
-    if (!error || !question) return null;
-    const record = t('record.partner', { code: question.partner.code });
+    if (!error) return null;
     return {
       title: t('supplement.failed'),
       // Not expected: `toPartnerSupplementInput` leaves out a tax code the partner would refuse.
       text: hasErrorCode(error, EApiErrorCode.PartnerTaxCodeInvalid)
         ? t('form.error.taxCodeFormat')
-        : getPartnerErrorText(error, { record, command: 'save' }, t),
+        : getPartnerErrorText(error, 'save', t, tCommon),
     };
   };
 

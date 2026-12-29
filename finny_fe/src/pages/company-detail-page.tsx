@@ -4,25 +4,28 @@ import { useParams } from 'react-router';
 import { ForbiddenState, NotFoundState, PageTitle } from '@/components/common';
 import { AdminTabs, PermissionGate } from '@/features/access';
 import { CompanyDetail, useCompanyQuery } from '@/features/company';
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, useKeptRead } from '@/lib';
 import { Skeleton } from '@mindra-ui';
 
 import styles from './admin-page.module.css';
 
 /** The company named by the `:id` of the route, once it is here. */
 const CompanyDetailContent = ({ id }: { id: string }) => {
-  const { data: company, error, isPending } = useCompanyQuery(id);
+  // A company on screen stays, with a word above it, while reading it again fails.
+  const { data: company, failure } = useKeptRead(useCompanyQuery(id));
 
-  if (isPending) return <Skeleton aria-busy="true" className={styles.skeleton} />;
-  // BAD_REQUEST: the id in the URL is not a UUID, so no such company can exist.
-  if (hasErrorCode(error, EApiErrorCode.NotFound, EApiErrorCode.BadRequest)) {
-    return <NotFoundState />;
+  if (failure) {
+    const { error } = failure;
+    // BAD_REQUEST: the id in the URL is not a UUID, so no such company can exist.
+    if (hasErrorCode(error, EApiErrorCode.NotFound, EApiErrorCode.BadRequest)) {
+      return <NotFoundState />;
+    }
+    if (hasErrorCode(error, EApiErrorCode.PermissionDenied, EApiErrorCode.Forbidden)) {
+      return <ForbiddenState />;
+    }
+    throw error;
   }
-  if (hasErrorCode(error, EApiErrorCode.PermissionDenied, EApiErrorCode.Forbidden)) {
-    return <ForbiddenState />;
-  }
-  // A failed background refetch keeps showing the company already on screen.
-  if (!company) throw error;
+  if (!company) return <Skeleton aria-busy="true" className={styles.skeleton} />;
 
   return (
     <>

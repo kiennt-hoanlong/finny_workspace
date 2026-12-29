@@ -43,6 +43,7 @@ export const PartnerCodeChangeWithdrawDialog = ({
   onDismiss,
 }: IPartnerCodeChangeWithdrawDialogProps) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
 
   return (
     <Dialog open onOpenChange={onDismiss}>
@@ -51,7 +52,10 @@ export const PartnerCodeChangeWithdrawDialog = ({
         <DialogDescription>{t('codeChange.withdraw.description', { oldCode })}</DialogDescription>
       </DialogHeader>
       {error ? (
-        <Callout title={getCodeChangeCommandErrorText(error, companyName, t)} tone="destructive" />
+        <Callout
+          title={getCodeChangeCommandErrorText(error, companyName, t, tCommon)}
+          tone="destructive"
+        />
       ) : null}
       <DialogFooter>
         <Button onClick={onDismiss} variant="outline">

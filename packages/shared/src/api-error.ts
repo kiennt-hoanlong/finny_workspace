@@ -194,27 +194,20 @@ export const EApiErrorCode = {
   RoleDetailsChangedByYou: 'ROLE_DETAILS_CHANGED_BY_YOU',
 
   /**
-   * Someone else saved the record after the page read it ("Hai người sửa cùng lúc", FIN-03 mục 6,
-   * MSG-CHUNG-02): the request named the `updatedAt` it read in `expectedUpdatedAt`, and nothing was
-   * saved. The page names the record, the one it sent. `mentions`: who, the code of their role ('' of
-   * several or none), when.
-   */
-  ChangedSinceRead: 'CHANGED_SINCE_READ',
-  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: when. */
-  ChangedSinceReadByYou: 'CHANGED_SINCE_READ_BY_YOU',
-  /** What a button asks was just done by someone else, as a partner already stopped (MSG-CHUNG-04). */
-  DoneBySomeoneElse: 'DONE_BY_SOMEONE_ELSE',
-  /**
-   * The same, for a catalogue of FIN-02, naming the record and who (FIN-01 mục 6 dòng 7,
-   * MSG-CHUNG-02). `mentions`: the kind of record (`EAuditObjectType`), what tells it from the
-   * others of its kind in two parts (the second may be ''), then who, the role they did it by
-   * ('' when it is not known), when.
+   * Someone else saved the record, of a catalogue of FIN-02 or of a partner, after the page read it
+   * (FIN-01 mục 6 dòng 7, FIN-03 mục 6, MSG-CHUNG-02): the request named the `updatedAt` it read in
+   * `expectedUpdatedAt`, and nothing was saved. `mentions`: the kind of record
+   * (`EAuditObjectType`), what tells it from the others of its kind in two parts (the second may be
+   * ''), then who, the role they did it by ('' when it is not known), when.
    */
   RecordChanged: 'RECORD_CHANGED',
   /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the record, when. */
   RecordChangedByYou: 'RECORD_CHANGED_BY_YOU',
   /** It was deleted since it was read (MSG-CHUNG-10). `mentions`: as `RecordChanged`. */
   RecordRemoved: 'RECORD_REMOVED',
+  /** What a button asks was just done by someone else, as a partner already stopped (MSG-CHUNG-04). */
+  DoneBySomeoneElse: 'DONE_BY_SOMEONE_ELSE',
+
   // FIN-01 employee records and payroll account requests (UC 4.8). The codes down to
   // `EmployeeIsDepartmentHead` are answered inside `fieldErrors`.
   /** 5b. `mentions`: the code, the company. */
@@ -335,11 +328,6 @@ export const EApiErrorCode = {
    */
   PartnerMerged: 'PARTNER_MERGED',
   /**
-   * The partner was deleted since the page read it (MSG-CHUNG-10). `mentions`: its code, who, the
-   * code of their role ('' of several or none), when.
-   */
-  PartnerRemoved: 'PARTNER_REMOVED',
-  /**
    * The partner took part in a confirmed merge, kept or merged: it is not deleted, only stopped
    * (UC 4.8 3b, QT-12 a).
    */
@@ -384,11 +372,6 @@ export const EApiErrorCode = {
   PartnerBankAccountTaken: 'PARTNER_BANK_ACCOUNT_TAKEN',
   /** An inactive bank account cannot be the partner's default one. */
   PartnerBankAccountInactive: 'PARTNER_BANK_ACCOUNT_INACTIVE',
-  /**
-   * The bank account was deleted since the page read it (MSG-CHUNG-10). The page names the account.
-   * `mentions`: who, the code of their role ('' of several or none), when.
-   */
-  PartnerBankAccountRemoved: 'PARTNER_BANK_ACCOUNT_REMOVED',
   /** "Ngân hàng nước ngoài" is for a partner marked foreign only (QT-27.1 d). */
   PartnerBankForeignOnly: 'PARTNER_BANK_FOREIGN_ONLY',
   /** More partners match the filters than one export holds: narrow them, by "Ngày tạo" say. */

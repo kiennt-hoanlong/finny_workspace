@@ -52,16 +52,16 @@ import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import {
-  isAlreadySaved,
   partnerCodeTakenError,
   partnerHasEntriesError,
   partnerIdentityLockedError,
   partnerInConfirmedMergeError,
 } from './partner-errors';
 import { carriesName } from './partner-match.rules';
+import { isAlreadySaved, isLeftOut } from './partner-repeats';
 import { LIVE_PARTNER } from './partner-scope';
 import { IPartnerSearch, PartnerSearchService } from './partner-search.service';
-import { PARTNER_VERSION_SELECT, PartnerStaleService } from './partner-stale.service';
+import { PARTNER_VERSION_SELECT, PartnerVersionsService } from './partner-versions.service';
 import {
   IPartnerListItemView,
   IPartnerView,
@@ -143,7 +143,7 @@ const PARTNER_EXPORT_SELECT = {
 /** QT-12 c: why the code change requests of a deleted partner were rejected. */
 const PARTNER_DELETED_REASON = 'Đối tác đã bị xóa';
 
-/** What an edit reads: the rules it keeps, whether it changes anything, and who saved last. */
+/** What an edit reads: the rules it keeps, whether it changes anything, and its version. */
 const EDIT_SELECT = {
   name: true,
   shortName: true,
@@ -160,7 +160,6 @@ const EDIT_SELECT = {
   receivableCreditDays: true,
   payableCreditDays: true,
   note: true,
-  status: true,
   internalCompanyId: true,
   groups: { select: { groupId: true } },
   ...PARTNER_VERSION_SELECT,
@@ -355,7 +354,7 @@ export class PartnersService {
     private readonly access: PartnerAccessService,
     private readonly search: PartnerSearchService,
     private readonly entries: PartnerEntriesService,
-    private readonly stale: PartnerStaleService,
+    private readonly versions: PartnerVersionsService,
   ) {}
 
   async findAll(
@@ -558,6 +557,7 @@ export class PartnersService {
     actorId: string,
     context: IAuditContext,
   ): Promise<IPartnerView> {
+    const sentFrom = { expectedUpdatedAt, context };
     try {
       return await this.prisma.serializable(async (tx) => {
         const current = await tx.partner.findUnique({
@@ -565,22 +565,25 @@ export class PartnersService {
           select: EDIT_SELECT,
         });
         if (!current) {
-          throw (await this.stale.describeMissingPartner(tx, id, context)).error;
+          return this.versions.refuseMissingPartner(tx, id, context);
         }
         if (current.status === EPartnerStatus.Merged) {
-          throw await this.stale.mergedPartnerError(tx, id);
+          throw await this.versions.mergedPartnerError(tx, id);
         }
         const memberOf = new Set(current.groups.map(({ groupId }) => groupId));
-        // Checked first, so that the same save sent again is not told its first copy got there.
-        if (isAlreadySaved(current, fields) && keepsGroups(memberOf, groupIds)) {
-          if (fields.status !== undefined) {
-            this.stale.assertStatusNotSetByOthers(current, expectedUpdatedAt, context);
-          }
+        const isSaved = isAlreadySaved(current, fields) && keepsGroups(memberOf, groupIds);
+        const { status, ...formFields } = fields;
+        // "Ngừng dùng" and "Dùng lại" send the status alone.
+        if (status !== undefined && isLeftOut({ ...formFields, groupIds })) {
+          await this.versions.assertPartnerMove(tx, current, status, sentFrom);
+        } else {
+          await this.versions.assertPartnerFresh(tx, current, sentFrom, isSaved);
+        }
+        if (isSaved) {
           return toPartnerView(
             await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_VIEW_SELECT }),
           );
         }
-        await this.stale.assertPartnerUnchanged(tx, current, expectedUpdatedAt, context);
         const before = await this.audit.readPartner(tx, id);
         // A rule is checked when the request changes a field it reads: a partner saved before the
         // rule keeps its other fields editable.
@@ -653,10 +656,10 @@ export class PartnersService {
         select: { name: true, status: true, aliases: { select: { name: true } } },
       });
       if (!partner) {
-        throw (await this.stale.describeMissingPartner(tx, id, context)).error;
+        return this.versions.refuseMissingPartner(tx, id, context);
       }
       if (partner.status === EPartnerStatus.Merged) {
-        throw await this.stale.mergedPartnerError(tx, id);
+        throw await this.versions.mergedPartnerError(tx, id);
       }
       if (!carriesName([partner.name, ...partner.aliases.map((alias) => alias.name)], name)) {
         const { count } = await tx.partnerAlias.createMany({
@@ -699,10 +702,10 @@ export class PartnersService {
         select: { status: true },
       });
       if (!partner) {
-        throw (await this.stale.describeMissingPartner(tx, id, context)).error;
+        return this.versions.refuseMissingPartner(tx, id, context);
       }
       if (partner.status === EPartnerStatus.Merged) {
-        throw await this.stale.mergedPartnerError(tx, id);
+        throw await this.versions.mergedPartnerError(tx, id);
       }
       const alias = await tx.partnerAlias.findFirst({
         where: { partnerId: id, nameKey: normalizePartnerNameKey(name) },
@@ -746,14 +749,11 @@ export class PartnersService {
         select: DELETION_SELECT,
       });
       if (!partner) {
-        const missing = await this.stale.describeMissingPartner(tx, id, context);
-        if (missing.isOwn) {
-          return [];
-        }
-        throw missing.error;
+        await this.versions.assertPartnerDeletedByCaller(tx, id, context);
+        return [];
       }
       if (partner.status === EPartnerStatus.Merged) {
-        throw await this.stale.mergedPartnerError(tx, id);
+        throw await this.versions.mergedPartnerError(tx, id);
       }
       // A draft saved while this runs may still name the partner: posting refuses a deleted one.
       const entryCount = await this.entries.countEntries(tx, id);

@@ -7,6 +7,7 @@ import { hasErrorCode } from '@/lib';
 
 import { updatePartnerCompanySetting } from './api';
 import { toPartnerCompanySettingFormValues } from './company-setting-format';
+import { isPartnerRemoved } from './partner-error-text';
 import { partnerCompanySettingListOptions, partnerKeys } from './queries';
 import { partnerCompanySettingFormSchema } from './schemas';
 
@@ -34,7 +35,7 @@ export const useUpdatePartnerCompanySettingMutation = () => {
       }
     },
     onSettled: async (_setting, error, { partnerId }) => {
-      if (hasErrorCode(error, EApiErrorCode.PartnerRemoved)) return;
+      if (isPartnerRemoved(error)) return;
       await queryClient.invalidateQueries({ queryKey: partnerKeys.companySettings(partnerId) });
     },
   });

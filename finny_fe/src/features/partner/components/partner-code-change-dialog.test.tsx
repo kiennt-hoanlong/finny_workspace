@@ -1,4 +1,9 @@
-import { EApiErrorCode, ECompanyRole, PARTNER_CODE_MAX_LENGTH } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EAuditObjectType,
+  ECompanyRole,
+  PARTNER_CODE_MAX_LENGTH,
+} from '@finny/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -186,8 +191,15 @@ describe('PartnerCodeChangeDialog', () => {
     ],
     [
       'someone deleted the partner meanwhile',
-      EApiErrorCode.PartnerRemoved,
-      ['DT00126', 'Trần Thị Bình', ECompanyRole.Accountant, '2027-01-12T03:05:00.000Z'],
+      EApiErrorCode.RecordRemoved,
+      [
+        EAuditObjectType.Partner,
+        'DT00126',
+        '',
+        'Trần Thị Bình',
+        ECompanyRole.Accountant,
+        '2027-01-12T03:05:00.000Z',
+      ],
       'Đối tác DT00126 đã được Trần Thị Bình, Kế toán, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
     ],
     [

@@ -759,6 +759,61 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     }
   });
 
+  it('answers the same choice sent again as made, once, and only to who made it (FIN-03 mục 6)', async () => {
+    const choices = [
+      { action: EPartnerImportRowAction.UseExisting, partnerId: minhAn.id },
+      { action: EPartnerImportRowAction.CreateNew },
+      { action: EPartnerImportRowAction.Skip, reason: 'Trùng dòng khác' },
+    ];
+    const names = ['Cty Minh An', 'Minh An Hà Nội', 'Vật tư Minh An'];
+    const done = await runImport(
+      names.map((name, index) => minhAnRow(index + 1, { [Name]: name })),
+    );
+    const waiting = await pendingRowsOf(done.id);
+    const savedAliases = ['Cty Minh An', null, null];
+
+    for (const [index, choice] of choices.entries()) {
+      const row = waiting[index];
+      if (!row) {
+        throw new Error(`Row ${index + 1} does not wait`);
+      }
+      const first = await resolve(row, choice, accountant);
+      const partners = await partnerCount();
+      const again = await resolve(row, choice, accountant);
+
+      expect([first.status, again.status]).toEqual([200, 200]);
+      expect(again.data).toEqual(first.data);
+      expect(resolvedPartnerImportRowSchema.parse(again.data).savedAlias).toBe(savedAliases[index]);
+      expect(await partnerCount()).toBe(partners);
+      const others = [
+        await resolve(row, choice, clerk),
+        await resolve(row, { action: EPartnerImportRowAction.Skip, reason: 'Khác' }, accountant),
+      ];
+      expect(others.map(({ status, code }) => [status, code])).toEqual(
+        others.map(() => [409, EApiErrorCode.PartnerImportRowDecided]),
+      );
+    }
+    expect(partnerSchema.parse((await get(`/partners/${minhAn.id}`)).data).aliases).toEqual([
+      'Cty Minh An',
+    ]);
+  });
+
+  it('makes one choice pressed twice at once a single time (FIN-03 mục 6)', async () => {
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      const waiting = await pendingRowOf(
+        (await runImport([minhAnRow(1, { [Name]: `Minh An ${round}`, [Code]: `MA-${round}` })])).id,
+      );
+      const before = await partnerCount();
+      const choice = { action: EPartnerImportRowAction.CreateNew };
+
+      const replies = await Promise.all([resolve(waiting, choice), resolve(waiting, choice)]);
+
+      expect(replies.map(({ status }) => status)).toEqual([200, 200]);
+      expect(replies[1]?.data).toEqual(replies[0]?.data);
+      expect(await partnerCount()).toBe(before + 1);
+    }
+  });
+
   it('adds no partner for a row whose code is taken, and the row still waits (UC 4.6 6c, BA-Q-091)', async () => {
     const codes = ['MA-1', 'MA-2', 'MA-3', 'MA-4'];
     const done = await runImport([

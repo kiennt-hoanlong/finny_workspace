@@ -7,7 +7,7 @@ import { getPartnerErrorText } from './partner-error-text';
 import type { IPartnerBankAccount } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
-import type { IPartnerErrorContext } from './partner-error-text';
+import type { TPartnerCommand } from './partner-error-text';
 
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
@@ -58,12 +58,13 @@ export const formatBankAccountDetails = (account: IPartnerBankAccount, t: TTrans
  */
 export const getBankAccountErrorText = (
   error: unknown,
-  context: IPartnerErrorContext,
+  command: TPartnerCommand,
   t: TTranslate,
+  tCommon: TFunction<'common'>,
 ): string =>
   hasErrorCode(error, EApiErrorCode.PartnerBankAccountInactive)
     ? t('bank.error.inactive')
-    : getPartnerErrorText(error, context, t);
+    : getPartnerErrorText(error, command, t, tCommon);
 
 /**
  * The digits of its number that name an account in a question, as a control notice names it:
@@ -81,7 +82,3 @@ export const getBankAccountEnding = (account: IPartnerBankAccount) => ({
   bank: getBankAccountBankName(account),
   digits: account.accountNo.slice(-BANK_ACCOUNT_ENDING_DIGITS),
 });
-
-/** An account as a refusal names it: "Tài khoản Vietcombank, số cuối 7890". */
-export const nameBankAccount = (account: IPartnerBankAccount, t: TTranslate): string =>
-  t('record.bankAccount', getBankAccountEnding(account));

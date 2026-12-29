@@ -1,6 +1,7 @@
 import {
   EApiErrorCode,
   EAuditModule,
+  EAuditObjectType,
   ECompanyRole,
   EPartnerStatus,
   EPermissionAction,
@@ -92,7 +93,7 @@ const ActionsOf = ({ partner }: { partner: IPartner }) => {
 /**
  * The partner as the server keeps it: a PATCH changes what it was sent and gives the partner a new
  * version, and the bodies are kept. As the backend, it refuses a PATCH that names another version
- * than the partner's (409 CHANGED_SINCE_READ, with who saved it and when). `refusal` answers every
+ * than the partner's (409 RECORD_CHANGED, with who saved it and when). `refusal` answers every
  * PATCH instead, until it is cleared.
  */
 const servePartner = (initial: IPartner) => {
@@ -112,11 +113,10 @@ const servePartner = (initial: IPartner) => {
       }
       const { expectedUpdatedAt, ...fields } = input;
       if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== state.partner.updatedAt) {
-        const mentions = ['Trần Thị Bình', ECompanyRole.Accountant, state.partner.updatedAt];
-        return HttpResponse.json(
-          { code: EApiErrorCode.ChangedSinceRead, mentions },
-          { status: 409 },
-        );
+        const named = [EAuditObjectType.Partner, state.partner.code, ''];
+        const who = ['Trần Thị Bình', ECompanyRole.Accountant, state.partner.updatedAt];
+        const mentions = [...named, ...who];
+        return HttpResponse.json({ code: EApiErrorCode.RecordChanged, mentions }, { status: 409 });
       }
       const updatedAt = new Date(Date.parse(state.partner.updatedAt) + 60_000).toISOString();
       state.partner = { ...state.partner, ...fields, updatedAt };

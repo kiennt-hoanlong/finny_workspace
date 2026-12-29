@@ -15,7 +15,6 @@ import { partnerKeys } from './queries';
 import { usePartnerToast } from './use-partner-toast';
 
 import type { IPartner } from '@finny/shared';
-import type { TFunction } from 'i18next';
 
 import type { IPartnerConfirmDialogError } from './components/partner-confirm-dialog';
 import type { TPartnerDetailAction } from './types';
@@ -54,18 +53,6 @@ const BLOCK_BY_CODE: Partial<Record<EApiErrorCode, TPartnerDeleteBlock>> = {
 const readBlock = (error: Error): TPartnerDeleteBlock | null =>
   (isApiError(error) ? BLOCK_BY_CODE[error.code] : undefined) ?? null;
 
-const describeError = (
-  error: Error,
-  code: string,
-  t: TFunction<'partner'>,
-): IPartnerConfirmDialogError => {
-  const record = t('record.partner', { code });
-  return {
-    title: t('detail.deleteFailed'),
-    text: getPartnerErrorText(error, { record, command: 'delete' }, t),
-  };
-};
-
 /**
  * "Xóa" on the partner page (UC 4.8, design 4.8 step 5): the action of the title row, the question
  * it asks, and what follows. Only a user who holds the Delete cell of FIN-03 at an active working
@@ -76,6 +63,7 @@ export const usePartnerDeleteAction = (
   partner: Pick<IPartner, 'id' | 'code' | 'status'>,
 ): IPartnerDeleteAction => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
   const toast = usePartnerToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -140,7 +128,12 @@ export const usePartnerDeleteAction = (
     },
     remove,
     isDeleting: deletion.isPending,
-    error: deletion.error ? describeError(deletion.error, partner.code, t) : null,
+    error: deletion.error
+      ? {
+          title: t('detail.deleteFailed'),
+          text: getPartnerErrorText(deletion.error, 'delete', t, tCommon),
+        }
+      : null,
     block: blocked?.at === partner.status ? blocked.by : null,
   };
 };

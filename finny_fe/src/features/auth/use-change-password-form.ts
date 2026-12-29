@@ -1,8 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { useBeforeUnload } from 'react-router';
-
-import { useUnsavedChanges } from '@/lib';
 
 import { getPasswordFieldRefusal } from './format';
 import { useChangePasswordMutation } from './hooks';
@@ -13,7 +10,7 @@ import type { TChangePasswordFormInput } from './schemas';
 /**
  * The form of FIN-01 UC 4.2, the change-password flow, for `ChangePasswordFields` and the buttons
  * around them. Everything but the current password is judged here first; the server has the last
- * word, and on success every session has ended.
+ * word, and on success every session has ended. Whoever shows it says how it is left, by `isDirty`.
  */
 export const useChangePasswordForm = () => {
   const { submit, isPending, error, attemptedAt } = useChangePasswordMutation();
@@ -25,10 +22,6 @@ export const useChangePasswordForm = () => {
   } = useForm<TChangePasswordFormInput>({
     resolver: zodResolver(changePasswordFormSchema),
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
-  });
-  useUnsavedChanges(isDirty);
-  useBeforeUnload((event) => {
-    if (isDirty) event.preventDefault();
   });
 
   // Kept with the errors of the form, so that it goes once its box changes, as they do (NFR 8).

@@ -99,18 +99,15 @@ export const toPartnerCompanySettingFormValues = (
 });
 
 /**
- * Why "Lưu" of the dialog failed, for the partner's `code` and the row's `company`. A 409
- * COMPANY_INACTIVE names the row's company, which stopped meanwhile; as a 403 it is the working
- * company, which the common words cover.
+ * Why "Lưu" of the dialog failed. A 409 COMPANY_INACTIVE is about `company`, the row's own, which
+ * stopped meanwhile; as a 403 it is the working company, which the common words cover.
  */
 export const getCompanySettingErrorText = (
   error: unknown,
-  { code, company }: { code: string; company: string },
+  company: string,
   t: TTranslate,
-): string => {
-  if (hasErrorCode(error, EApiErrorCode.CompanyInactive) && error.status === CONFLICT) {
-    return t('company.inactiveNotice', { ns: 'common', company });
-  }
-  const record = t('record.companySetting', { code, company });
-  return getPartnerErrorText(error, { record, command: 'save' }, t);
-};
+  tCommon: TFunction<'common'>,
+): string =>
+  hasErrorCode(error, EApiErrorCode.CompanyInactive) && error.status === CONFLICT
+    ? tCommon('company.inactiveNotice', { company })
+    : getPartnerErrorText(error, 'save', t, tCommon);

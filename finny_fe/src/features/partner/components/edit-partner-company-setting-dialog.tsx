@@ -43,6 +43,7 @@ export const EditPartnerCompanySettingDialog = ({
   onClose,
 }: IEditPartnerCompanySettingDialogProps) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
   const update = useUpdatePartnerCompanySettingMutation();
   const toast = usePartnerToast();
   const form = usePartnerCompanySettingForm(setting.saved);
@@ -73,11 +74,7 @@ export const EditPartnerCompanySettingDialog = ({
   };
 
   const errorText = update.isError
-    ? getCompanySettingErrorText(
-        update.error,
-        { code: partner.code, company: setting.company.name },
-        t,
-      )
+    ? getCompanySettingErrorText(update.error, setting.company.name, t, tCommon)
     : undefined;
 
   return (

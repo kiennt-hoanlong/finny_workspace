@@ -22,8 +22,9 @@ const toInSentence = (record: string): string =>
   record.charAt(0).toLocaleLowerCase('vi') + record.slice(1);
 
 /**
- * MSG-CHUNG-02, 03 and 10 (FIN-01 mục 6 dòng 7) for a catalogue of FIN-02: which record, who changed
- * or deleted it, their role only when they hold just one, and when. `null` for any other failure.
+ * MSG-CHUNG-02, 03 and 10 (FIN-01 mục 6 dòng 7) for a catalogue of FIN-02 and a partner: which
+ * record, who changed or deleted it, the role they did it by when it is known, and when. `null` for
+ * any other failure.
  * `describeDetail`: the words of a feature for a second part the backend sends as a value.
  */
 export const findStaleRecordText = (

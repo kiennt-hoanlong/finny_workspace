@@ -12,6 +12,17 @@ export const fin03Cells = (...actions: EPermissionAction[]): TPermissionCode[] =
     composePermissionCode(EAuditModule.Fin03, action),
   );
 
+/** Every cell of FIN-01 a screen of the app asks about. */
+export const FIN01_CELLS: TPermissionCode[] = [
+  EPermissionAction.View,
+  EPermissionAction.Create,
+  EPermissionAction.Update,
+  EPermissionAction.Delete,
+].flatMap((action) => [
+  composePermissionCode(EAuditModule.Fin01, action),
+  composePermissionCode(EAuditModule.Fin01Hr, action),
+]);
+
 /**
  * Signs the test user in with `permissions` at `activeCompany`. The default session holds no
  * cell, so a control hidden by cell shows only after this, once the session has loaded: look it

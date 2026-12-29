@@ -2,7 +2,9 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
+import { ChoiceReadNotice } from '@/features/approval';
 import { PayrollRequestsTable, PayrollRequestStatusFilter } from '@/features/payroll-request';
+import { getErrorTextKey, useKeptRead } from '@/lib';
 import { Card, CardHeader, CardTitle, cn } from '@mindra-ui';
 
 import { usePayrollRequestsQuery } from '../use-payroll-requests';
@@ -16,9 +18,23 @@ import type { EPayrollRequestStatus } from '@finny/shared';
  * whoever holds the HR role at the record's company (QT-44.2 g).
  */
 export const PayrollRequestsCard = ({ employeeId }: { employeeId: string }) => {
-  const { t } = useTranslation('employee');
+  const { t } = useTranslation(['employee', 'common']);
   const [status, setStatus] = useState<EPayrollRequestStatus | ''>('');
-  const { data: rows } = usePayrollRequestsQuery(employeeId, status);
+  const read = useKeptRead(usePayrollRequestsQuery(employeeId, status));
+  const rows = read.data;
+
+  const renderRows = () => {
+    if (!rows) {
+      return (
+        <ChoiceReadNotice
+          describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
+          reads={[read]}
+        />
+      );
+    }
+    if (rows.length > 0) return <PayrollRequestsTable rows={rows} />;
+    return <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('requests.empty')}</p>;
+  };
 
   return (
     <Card className={cn(styles.card, styles.wide)}>
@@ -26,11 +42,7 @@ export const PayrollRequestsCard = ({ employeeId }: { employeeId: string }) => {
         <CardTitle>{t('requests.title')}</CardTitle>
         <PayrollRequestStatusFilter onChange={setStatus} value={status} />
       </CardHeader>
-      {rows && rows.length > 0 ? (
-        <PayrollRequestsTable rows={rows} />
-      ) : (
-        <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('requests.empty')}</p>
-      )}
+      {renderRows()}
     </Card>
   );
 };

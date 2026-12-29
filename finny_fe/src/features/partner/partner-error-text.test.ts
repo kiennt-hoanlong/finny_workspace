@@ -1,60 +1,52 @@
-import { EApiErrorCode, ECompanyRole } from '@finny/shared';
+import { EApiErrorCode, EAuditObjectType, ECompanyRole } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError, NetworkError } from '@/lib';
 
-import { getPartnerErrorText, isPartnerOutOfDate } from './partner-error-text';
+import { getPartnerErrorText, isPartnerOutOfDate, isPartnerRemoved } from './partner-error-text';
 
 import type { TPartnerCommand } from './partner-error-text';
 
-const t = createI18n('vi').getFixedT('vi', 'partner');
+const i18n = createI18n('vi');
+const t = i18n.getFixedT('vi', 'partner');
+const tCommon = i18n.getFixedT('vi', 'common');
 /** 10:05 on 12/01/2027 in Vietnam. */
 const AT = '2027-01-12T03:05:00.000Z';
-const RECORD = t('record.partner', { code: 'DT00125' });
+const WHO = ['Trần Thị Bình', ECompanyRole.Accountant, AT];
+const PARTNER = [EAuditObjectType.Partner, 'DT00125', ''];
 
 const refusal = (code: EApiErrorCode, mentions?: string[]): ApiError =>
   new ApiError(409, 'English text for logs', { code, mentions });
 
-const describeSave = (error: unknown): string =>
-  getPartnerErrorText(error, { record: RECORD, command: 'save' }, t);
+const textOf = (error: unknown, command: TPartnerCommand = 'save'): string =>
+  getPartnerErrorText(error, command, t, tCommon);
 
 describe('getPartnerErrorText', () => {
-  it('says who saved the record meanwhile, in what role and when (MSG-CHUNG-02)', () => {
-    const error = refusal(EApiErrorCode.ChangedSinceRead, [
-      'Trần Thị Bình',
-      ECompanyRole.Accountant,
-      AT,
-    ]);
-
-    expect(describeSave(error)).toBe(
-      'Đối tác DT00125 đã được Trần Thị Bình, Kế toán, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
-    );
-  });
-
-  it('leaves the role out for someone with several roles, or none', () => {
-    const error = refusal(EApiErrorCode.ChangedSinceRead, ['Trần Thị Bình', '', AT]);
-
-    expect(describeSave(error)).toBe(
-      'Đối tác DT00125 đã được Trần Thị Bình đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+  it.each([
+    [PARTNER, 'Đối tác DT00125'],
+    [
+      [EAuditObjectType.PartnerBankAccount, 'Vietcombank', '7890'],
+      'Tài khoản Vietcombank, số cuối 7890',
+    ],
+    [
+      [EAuditObjectType.PartnerCompanySetting, 'DT00125', 'Mindra'],
+      'Thiết lập của DT00125 tại Mindra',
+    ],
+  ])('names %j, and who saved it meanwhile (MSG-CHUNG-02)', (record, name) => {
+    expect(textOf(refusal(EApiErrorCode.RecordChanged, [...record, ...WHO]))).toBe(
+      `${name} đã được Trần Thị Bình, Kế toán, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất`,
     );
   });
 
   it('says it was the user, in another tab (MSG-CHUNG-03)', () => {
-    expect(describeSave(refusal(EApiErrorCode.ChangedSinceReadByYou, [AT]))).toBe(
+    expect(textOf(refusal(EApiErrorCode.RecordChangedByYou, [...PARTNER, AT]))).toBe(
       'Bạn vừa đổi đối tác DT00125 ở thẻ trình duyệt khác lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
     );
   });
 
   it('says who deleted the partner, by the code it had (MSG-CHUNG-10)', () => {
-    const error = refusal(EApiErrorCode.PartnerRemoved, [
-      'DT00019',
-      'Trần Thị Bình',
-      ECompanyRole.Accountant,
-      AT,
-    ]);
-
-    expect(describeSave(error)).toBe(
-      'Đối tác DT00019 đã được Trần Thị Bình, Kế toán, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
+    expect(textOf(refusal(EApiErrorCode.RecordRemoved, [...PARTNER, ...WHO]))).toBe(
+      'Đối tác DT00125 đã được Trần Thị Bình, Kế toán, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
     );
   });
 
@@ -70,64 +62,82 @@ describe('getPartnerErrorText', () => {
   ])('says what a merged partner cannot do any more: %s (MSG-CHUNG-05)', (command, end) => {
     const error = refusal(EApiErrorCode.PartnerMerged, ['DT00131', 'DT00125']);
 
-    expect(getPartnerErrorText(error, { record: RECORD, command }, t)).toBe(
-      `Đối tác DT00131 đang ở trạng thái Đã gộp nên ${end}`,
-    );
+    expect(textOf(error, command)).toBe(`Đối tác DT00131 đang ở trạng thái Đã gộp nên ${end}`);
   });
 
-  // The backend before this release names nobody.
-  it.each([
-    ['CHANGED_SINCE_READ', refusal(EApiErrorCode.ChangedSinceRead)],
-    ['PARTNER_MERGED', refusal(EApiErrorCode.PartnerMerged)],
-    ['PARTNER_REMOVED', refusal(EApiErrorCode.PartnerRemoved)],
-  ])('says someone else changed the record when %s names nobody', (_code, error) => {
-    expect(describeSave(error)).toBe('Dữ liệu đã được người khác thay đổi. Hãy tải lại trang');
+  // The pair of a merge suggestion is refused without saying which of the two was merged.
+  it('says someone else changed the data when nothing names the partner kept', () => {
+    expect(textOf(refusal(EApiErrorCode.PartnerMerged))).toBe(
+      'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
+    );
   });
 
   it.each([
     ['the same change made first', refusal(EApiErrorCode.DoneBySomeoneElse)],
     ['a record that is gone', new ApiError(404, '', { code: EApiErrorCode.NotFound })],
   ])('says that someone else did it: %s (MSG-CHUNG-04)', (_case, error) => {
-    expect(describeSave(error)).toBe('Việc này vừa được người khác làm. Hãy tải lại trang');
+    expect(textOf(error)).toBe('Việc này vừa được người khác làm. Hãy tải lại trang');
   });
 
   it('says that nothing was saved when "Lưu" got no answer (MSG-CHUNG-34)', () => {
-    expect(describeSave(new NetworkError())).toBe(
+    expect(textOf(new NetworkError())).toBe(
       'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
     );
   });
 
   it('does not speak of data or of "Lưu" to someone who pressed another button', () => {
-    expect(
-      getPartnerErrorText(new NetworkError(), { record: RECORD, command: 'deactivate' }, t),
-    ).toBe('Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.');
+    expect(textOf(new NetworkError(), 'deactivate')).toBe(
+      'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.',
+    );
+  });
+
+  it('gives the code to look an unexpected failure up by (MSG-CHUNG-33)', () => {
+    const error = new ApiError(500, '', { code: EApiErrorCode.Internal, requestId: '7f3a9c2e' });
+
+    expect(textOf(error)).toBe(
+      'Hệ thống gặp lỗi, mã tra cứu 7f3a9c2e. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    );
   });
 
   describe('a deletion that failed (UC 4.8 4a)', () => {
-    const describeDeletion = (error: unknown): string =>
-      getPartnerErrorText(error, { record: RECORD, command: 'delete' }, t);
+    it.each([undefined, '7f3a9c2e'])(
+      'says that nothing changed, the server having undone it whole (request %s)',
+      (requestId) => {
+        const error = new ApiError(500, '', { code: EApiErrorCode.Internal, requestId });
 
-    it('says that nothing changed, the server having undone it whole', () => {
-      expect(describeDeletion(new ApiError(500, '', { code: EApiErrorCode.Internal }))).toBe(
-        'Xóa không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
-      );
-    });
+        expect(textOf(error, 'delete')).toBe(
+          'Xóa không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
+        );
+      },
+    );
 
     it('does not say so after a timeout: the partner may be gone', () => {
-      expect(describeDeletion(new ApiError(504, '', null))).toMatch(
+      expect(textOf(new ApiError(504, '', null), 'delete')).toMatch(
         /^Máy chủ phản hồi quá lâu\. Thao tác có thể đã được thực hiện/,
       );
     });
   });
 });
 
+describe('isPartnerRemoved', () => {
+  it('tells the deletion of the partner from that of one of its accounts', () => {
+    const account = [EAuditObjectType.PartnerBankAccount, 'Vietcombank', '7890'];
+    const { RecordChanged, RecordRemoved } = EApiErrorCode;
+
+    expect(isPartnerRemoved(refusal(RecordRemoved, [...PARTNER, ...WHO]))).toBe(true);
+    expect(isPartnerRemoved(refusal(RecordRemoved, [...account, ...WHO]))).toBe(false);
+    expect(isPartnerRemoved(refusal(RecordChanged, [...PARTNER, ...WHO]))).toBe(false);
+  });
+});
+
 describe('isPartnerOutOfDate', () => {
   it.each([
-    [EApiErrorCode.ChangedSinceRead, true],
-    [EApiErrorCode.ChangedSinceReadByYou, true],
+    [EApiErrorCode.RecordChanged, true],
+    [EApiErrorCode.RecordChangedByYou, true],
+    [EApiErrorCode.RecordRemoved, true],
     [EApiErrorCode.DoneBySomeoneElse, true],
     [EApiErrorCode.PartnerMerged, true],
-    [EApiErrorCode.PartnerRemoved, true],
+    [EApiErrorCode.NotFound, true],
     [EApiErrorCode.PartnerCodeTaken, false],
     [EApiErrorCode.Internal, false],
   ])('%s: %s', (code, isOutOfDate) => {

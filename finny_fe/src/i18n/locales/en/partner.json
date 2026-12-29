@@ -120,14 +120,6 @@
     "required": "Reason is missing. Enter Reason"
   },
   "record": {
-    "partner": "Partner {{code}}",
-    "bankAccount": "The {{bank}} account ending in {{digits}}",
-    "companySetting": "The setup of {{code}} at {{company}}",
-    "changed": "{{record}} was changed by {{name}}, {{role}}, at {{time}}. Reload the page to see the latest version",
-    "changedNoRole": "{{record}} was changed by {{name}} at {{time}}. Reload the page to see the latest version",
-    "changedByYou": "You changed {{record}} in another browser tab at {{time}}. Reload the page to see the latest version",
-    "removed": "{{record}} was deleted by {{name}}, {{role}}, at {{time}}. Reload the page",
-    "removedNoRole": "{{record}} was deleted by {{name}} at {{time}}. Reload the page",
     "merged": {
       "save": "Partner {{code}} is Merged, so it cannot be edited. Do this on the partner kept, {{kept}}",
       "activate": "Partner {{code}} is Merged, so it cannot be used again. Do this on the partner kept, {{kept}}",

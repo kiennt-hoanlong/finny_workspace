@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { useRereadLostFilters } from '@/features/list-filter';
-import { isApiError } from '@/lib';
+import { useKeptRead } from '@/lib';
 import { Card, cn, FileCheckIcon } from '@mindra-ui';
 
 import { useAccessReviewParams, useAccessReviewQuery } from '../hooks';
@@ -22,27 +22,27 @@ import type { IReviewListProps } from '../types';
 export const AccessReviewList = ({ loading, renderError }: IReviewListProps) => {
   const { t } = useTranslation('accessReview');
   const [params, setParams] = useAccessReviewParams();
-  const query = useAccessReviewQuery(toAccessReviewQuery(params));
+  const { data, failure, isReading } = useKeptRead(
+    useAccessReviewQuery(toAccessReviewQuery(params)),
+  );
   const rereadLostFilters = useRereadLostFilters(accessReviewKeys.filters());
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
+  if (failure) {
     return renderError({
+      ...failure,
       onRetry: () => {
-        void query.refetch();
+        failure.onRetry();
         rereadLostFilters();
       },
-      requestId,
-      error: query.error,
     });
   }
+  if (!data) return loading;
 
-  const { items, meta } = query.data;
+  const { items, meta } = data;
   const isAttentionEmpty = params.onlyAttention && items.length === 0;
 
   return (
-    <Card aria-busy={query.isFetching} className={styles.listCard}>
+    <Card aria-busy={isReading} className={styles.listCard}>
       {params.onlyAttention ? (
         <header className={styles.cardHeader}>
           <h2 className={cn(styles.cardHeading, 'mindra-text-base-semibold')}>

@@ -70,7 +70,10 @@
     "DEFAULT_ACCOUNT_ANY": "Tài khoản ngầm định dòng {{detail}}",
     "CURRENCY": "Loại tiền {{name}}",
     "CASH_SOURCE": "Nguồn tiền {{name}}",
-    "ACCOUNTING_REGULATION": "Quy chế {{name}}"
+    "ACCOUNTING_REGULATION": "Quy chế {{name}}",
+    "PARTNER": "Đối tác {{name}}",
+    "PARTNER_BANK_ACCOUNT": "Tài khoản {{name}}, số cuối {{detail}}",
+    "PARTNER_COMPANY_SETTING": "Thiết lập của {{name}} tại {{detail}}"
   },
   "notFound": {
     "title": "Không tìm thấy trang",
@@ -143,7 +146,7 @@
       "description": "Hãy nhập mật khẩu đang dùng của bạn để tiếp tục.",
       "password": "Mật khẩu hiện tại",
       "wrong": "Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn",
-      "cancel": "Hủy",
+      "cancel": "Không",
       "close": "Đóng",
       "submit": "Xác nhận",
       "submitting": "Đang kiểm tra…",

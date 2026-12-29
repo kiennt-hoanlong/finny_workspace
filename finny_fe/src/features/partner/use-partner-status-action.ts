@@ -43,6 +43,7 @@ export const usePartnerStatusAction = (
   partner: Pick<IPartner, 'id' | 'code' | 'status' | 'updatedAt'>,
 ): IPartnerStatusAction => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
   const toast = usePartnerToast();
   const queryClient = useQueryClient();
   const canChange = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
@@ -79,14 +80,11 @@ export const usePartnerStatusAction = (
   const describeError = (
     error: Error | null,
     command: TPartnerCommand,
-  ): IPartnerConfirmDialogError | null => {
-    if (!error) return null;
-    const record = t('record.partner', { code: partner.code });
-    return {
+  ): IPartnerConfirmDialogError | null =>
+    error && {
       title: t('detail.statusFailed'),
-      text: getPartnerErrorText(error, { record, command }, t),
+      text: getPartnerErrorText(error, command, t, tCommon),
     };
-  };
 
   const action: TPartnerDetailAction =
     partner.status === EPartnerStatus.Inactive

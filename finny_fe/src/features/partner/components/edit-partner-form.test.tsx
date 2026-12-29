@@ -1,4 +1,4 @@
-import { EApiErrorCode, ECompanyRole, EPartnerKind } from '@finny/shared';
+import { EApiErrorCode, EAuditObjectType, ECompanyRole, EPartnerKind } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -19,6 +19,9 @@ import type { IPartner } from '@finny/shared';
 
 /** A company of the group that has stopped since: `GET /internal-companies` no longer lists it. */
 const stoppedCompany = { id: 'co-old', code: 'OLD', name: 'Old Trading Co., Ltd' };
+
+/** How a refusal names the partner of the form. */
+const NAMED = [EAuditObjectType.Partner, partnerFixture.code, ''];
 
 /** Keeps the body of every `PATCH /partners/:id` and answers with the saved partner. */
 const answerUpdates = () => {
@@ -425,7 +428,8 @@ describe('EditPartnerForm', () => {
   });
 
   it('says who saved the partner since it was read (MSG-CHUNG-02) and keeps what was typed', async () => {
-    const updates = refuseUpdates(EApiErrorCode.ChangedSinceRead, 409, [
+    const updates = refuseUpdates(EApiErrorCode.RecordChanged, 409, [
+      ...NAMED,
       'Trần Thị Bình',
       ECompanyRole.Accountant,
       '2027-01-12T03:05:00.000Z',
@@ -454,8 +458,8 @@ describe('EditPartnerForm', () => {
     expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled();
   });
 
-  it('reads the partner again after a 409 CHANGED_SINCE_READ', async () => {
-    refuseUpdates(EApiErrorCode.ChangedSinceRead, 409);
+  it('reads the partner again after a 409 RECORD_CHANGED', async () => {
+    refuseUpdates(EApiErrorCode.RecordChanged, 409);
     const { queryClient } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
     queryClient.setQueryData(partnerKeys.detail('pt-1'), partnerFixture);
 
@@ -466,7 +470,7 @@ describe('EditPartnerForm', () => {
   });
 
   it('says the user saved it in another tab, not someone else (MSG-CHUNG-03)', async () => {
-    refuseUpdates(EApiErrorCode.ChangedSinceReadByYou, 409, ['2027-01-12T03:05:00.000Z']);
+    refuseUpdates(EApiErrorCode.RecordChangedByYou, 409, [...NAMED, '2027-01-12T03:05:00.000Z']);
     renderWithProviders(<EditPartnerForm partner={partnerFixture} />, { locale: 'vi' });
 
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
@@ -477,8 +481,8 @@ describe('EditPartnerForm', () => {
   });
 
   it('says the partner was deleted meanwhile, by whom and when (MSG-CHUNG-10)', async () => {
-    refuseUpdates(EApiErrorCode.PartnerRemoved, 409, [
-      'NCC0001',
+    refuseUpdates(EApiErrorCode.RecordRemoved, 409, [
+      ...NAMED,
       'Trần Thị Bình',
       ECompanyRole.Accountant,
       '2027-01-12T03:05:00.000Z',

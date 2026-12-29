@@ -233,7 +233,7 @@ describe('EditPartnerPage', () => {
     server.use(
       http.patch('*/partners/:id', async ({ request }) => {
         bodies.push(await request.json());
-        return HttpResponse.json({ code: EApiErrorCode.ChangedSinceRead }, { status: 409 });
+        return HttpResponse.json({ code: EApiErrorCode.RecordChanged }, { status: 409 });
       }),
     );
     answerPartner(individualPartnerFixture);

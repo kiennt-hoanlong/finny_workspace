@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Callout, Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
-import { getBankAccountErrorText, nameBankAccount } from '../bank-account-format';
+import { getBankAccountErrorText } from '../bank-account-format';
 import { useEditPartnerBankAccountForm } from '../use-partner-bank-account-form';
 import { useUpdatePartnerBankAccountMutation } from '../use-partner-bank-accounts';
 import { usePartnerToast } from '../use-partner-toast';
@@ -27,7 +27,7 @@ interface IEditPartnerBankAccountDialogProps {
  * What a save sends. "Mặc định" goes only when the user changed it, so that saving the holder
  * does not take the default from an account that was given it in the meantime. The save names
  * the version of the account the form was filled from: once someone else has saved the account,
- * it is refused (409 `CHANGED_SINCE_READ`) rather than written over theirs.
+ * it is refused (409 `RECORD_CHANGED`) rather than written over theirs.
  */
 const toUpdateInput = (
   { isDefault, ...fields }: TPartnerBankAccountEditFormInput,
@@ -47,6 +47,7 @@ export const EditPartnerBankAccountDialog = ({
   onClose,
 }: IEditPartnerBankAccountDialogProps) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
   const toast = usePartnerToast();
   const id = useId();
   const numberId = `${id}-account-no`;
@@ -74,11 +75,7 @@ export const EditPartnerBankAccountDialog = ({
   const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
   const notice = update.isError ? (
     <Callout title={t('bank.saveFailed')} tone="destructive">
-      {getBankAccountErrorText(
-        update.error,
-        { record: nameBankAccount(account, t), command: 'save' },
-        t,
-      )}
+      {getBankAccountErrorText(update.error, 'save', t, tCommon)}
     </Callout>
   ) : null;
 
