@@ -377,25 +377,27 @@ Kết quả in ra có dạng:
 ```
 CHẠY THỬ: chỉ xem, không ghi gì vào database.
 
-Bước 1/7: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
+Bước 1/9: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
   Sẽ đổi: Loại chứng từ PCT, ô Mẫu tự thiết kế: Không -> Có
 
-Bước 2/7: account-attributes. Kỳ hạn, Lấy số từng tài khoản chi tiết, Nguồn ngày đến hạn của tài khoản
+Bước 2/9: account-attributes. Kỳ hạn, Lấy số từng tài khoản chi tiết, Nguồn ngày đến hạn của tài khoản
   Sẽ đổi: Tài khoản 1281, Kỳ hạn: Không tách -> Tách, có Tương đương tiền; Nguồn ngày đến hạn: trống -> Danh sách tiền gửi có kỳ hạn
   ... (32 dòng nữa)
 
-Bước 3/7: account-chart-23-12. Tính chất số dư của 1381, 1383, 3381, 3387; thêm 5112, 5118, 215121, 215122
+Bước 3/9: account-chart-23-12. Tính chất số dư của 1381, 1383, 3381, 3387; thêm 5112, 5118, 215121, 215122
   Sẽ đổi: Tài khoản 1381, Tính chất số dư: Lưỡng tính -> Dư Nợ
   ... (7 dòng nữa)
   Lưu ý: Kiểm trùng số hiệu: 5112, 5118, 215121, 215122 chưa trùng tài khoản nào
 
 ... (bước 4 đến 6)
 
-Bước 7/7: misa-lookup-23-12. Tài khoản Finny của bảng tra tài khoản MISA cũ
+Bước 7/9: misa-lookup-23-12. Tài khoản Finny của bảng tra tài khoản MISA cũ
   Sẽ đổi: Tài khoản MISA cũ 334, Tài khoản Finny: trống -> 3341
   ... (4 dòng nữa)
   Không tìm thấy: Tài khoản 5112, đích của dòng tra tài khoản MISA cũ 5112 (bước account-chart-23-12 thêm tài khoản này)
   Không tìm thấy: Tài khoản 5118, đích của dòng tra tài khoản MISA cũ 5118 (bước account-chart-23-12 thêm tài khoản này)
+
+... (bước 8 và 9)
 
 TỔNG KẾT: sẽ đổi 109 dòng, giữ nguyên 0 dòng người dùng đã sửa, 0 dòng đã đúng, 2 dòng không tìm thấy, 0 dòng chưa đổi được. Chưa ghi gì. Muốn ghi: chạy lại lệnh này, thêm --apply --run-by "<họ tên người chạy>".
 ```
@@ -432,10 +434,10 @@ Các dòng `Sẽ đổi` nay ghi là `Đã đổi`. Mỗi dòng được đổi 
 Chạy thử lần nữa (bước 1). Tổng kết phải ghi `không còn gì để đổi`:
 
 ```
-Bước 1/7: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
+Bước 1/9: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
   Đã đúng: Loại chứng từ PCT, ô Mẫu tự thiết kế đã là Có
 
-... (bước 2 đến 7, mỗi dòng Đã đúng)
+... (bước 2 đến 9, mỗi dòng Đã đúng)
 
 TỔNG KẾT: không còn gì để đổi. Giữ nguyên 0 dòng người dùng đã sửa, 111 dòng đã đúng, 0 dòng không tìm thấy, 0 dòng chưa đổi được.
 ```

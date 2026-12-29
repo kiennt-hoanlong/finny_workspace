@@ -1,7 +1,7 @@
 import { EAuditAction } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { IAuditEntry } from '../audit-log/audit-log.service';
-import { composeEmployeeEntry } from '../employees/employee-store';
+import { composeEmployeeEntry } from './employee-store';
 
 /**
  * Gives the new name of an account to every employee record linked to it, at whatever company and

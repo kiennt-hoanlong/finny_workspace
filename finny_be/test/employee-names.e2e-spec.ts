@@ -5,14 +5,26 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EAuditSource,
   EPermissionAction,
   IJournalEntry,
   IJournalEntryLineInput,
 } from '@finny/shared';
 import { CompanyRole, EmployeeStatus, User } from '@prisma/client';
 import { z } from 'zod';
+import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
+import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
+import { renameLinkedEmployees } from '../src/modules/employees/linked-employee-names';
+import { ResignationJobService } from '../src/modules/scheduler/resignation-job.service';
 import { linkedEmployeeNamesStep } from '../src/modules/seed-update/steps/linked-employee-names.step';
-import { allow, createCompany, createEmployee, createUser, registerAt } from './support/actors';
+import {
+  allow,
+  createCompany,
+  createEmployee,
+  createUser,
+  grantRole,
+  registerAt,
+} from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -31,7 +43,7 @@ import {
 } from './support/journal-books';
 import { journalEntryDetailSchema, savedJournalEntrySchema } from './support/journal-schemas';
 import { accountLedgerSchema } from './support/ledger-schemas';
-import { runInOrder } from './support/overlap';
+import { runInOrder, waitForBlocked } from './support/overlap';
 import { userDetailSchema } from './support/schemas';
 import { findSetupLines, ISeedUpdateCommand, startSeedUpdate } from './support/seed-update';
 
@@ -306,6 +318,60 @@ describe('The name of an employee after their account is renamed (e2e)', () => {
     expect(await nameOn(between.id)).toBe(SECOND);
     expect(await nameOn(draft.id)).toBe(THIRD);
     expect(await app.prisma.$executeRawUnsafe(backfill)).toBe(0);
+  });
+
+  it('E57 lets the log go at the end of its retention, and leaves the entries and their marks untouched', async () => {
+    const before = await save(true);
+    await renamed(SECOND);
+    const after = await save(true);
+    const booksNow = () =>
+      Promise.all([
+        app.prisma.journalEntry.findMany({ orderBy: { id: 'asc' } }),
+        app.prisma.journalEntryLine.findMany({ orderBy: { id: 'asc' } }),
+      ]);
+    const kept = await booksNow();
+    expect(kept[1].filter((line) => line.employeeNameLogSeq !== null)).toHaveLength(1);
+
+    const removed = await app.prisma.$transaction((tx) =>
+      app
+        .get(AuditLogService)
+        .purgeBefore(
+          tx,
+          composeSystemAuditContext(EAuditSource.Setup),
+          new Date(Date.now() + 1000),
+        ),
+    );
+
+    expect(removed).toBeGreaterThan(0);
+    expect(await booksNow()).toEqual(kept);
+    expect(await nameOn(after.id)).toBe(SECOND);
+    // What the retention costs: the old name went with the line that held it.
+    expect(await nameOn(before.id)).toBe(SECOND);
+  });
+
+  it('E58 keeps the 00:00 job behind a rename, without the log the rename still has to write', async () => {
+    // Resigned at one company, still working at the other: only the role goes, not the account.
+    const other = await createCompany(app);
+    await createEmployee(app, person.id, other.id, EmployeeStatus.RESIGNED);
+    await grantRole(app, person.id, other.id, CompanyRole.ACCOUNTANT);
+    let job: Promise<void> | undefined;
+
+    await app.prisma.$transaction(
+      async (tx) => {
+        await tx.user.update({ where: { id: person.id }, data: { name: SECOND } });
+        await renameLinkedEmployees(tx, person.id, SECOND);
+        job = app.get(ResignationJobService).run();
+        await waitForBlocked(app, 1);
+        // Held by the job, this would be a deadlock: the rename writes its lines last.
+        await tx.$queryRaw`SELECT 1 FROM "audit_log_head" FOR UPDATE NOWAIT`;
+      },
+      { timeout: 20_000 },
+    );
+    await job;
+
+    expect((await recordOf(person.id, other.id)).fullName).toBe(SECOND);
+    expect((await recordOf(person.id, other.id)).resignationProcessedAt).not.toBeNull();
+    expect(await app.prisma.userCompanyRole.count({ where: { userId: person.id } })).toBe(0);
   });
 
   it('H65 brings the records left behind before the release up to their accounts, once, and keeps the entries as they were', async () => {
