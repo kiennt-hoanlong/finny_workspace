@@ -4,6 +4,7 @@ import { EMPTY_ENTRY_PAIR } from '../../form-schemas';
 import { getDueDateBasis, noteTypedDueDate } from './due-date';
 import { compactEntryPairs, JOURNAL_PAIRS_MIN } from './entry-input';
 import { ACCOUNT_OF_SIDE, dropStrayProject, getLineUsage, keepUsedBoxes } from './line-usage';
+import { settleStoppedRefs } from './stopped-refs';
 
 import type { IAccountView, ICodedRef, IPartnerListItem } from '@finny/shared';
 
@@ -37,7 +38,7 @@ export const useEntryPairs = (form: TEntryFormApi, values: TEntryPairFormValues[
     patch: Partial<TEntrySideFormValues>,
   ): void => {
     const pair = getValues(`pairs.${index}`);
-    const changed = dropStrayProject({ ...pair[side], ...patch });
+    const changed = settleStoppedRefs(pair[side], dropStrayProject({ ...pair[side], ...patch }));
     const account = pair[ACCOUNT_OF_SIDE[side]];
     const basis = getDueDateBasis(changed, account, getValues('documentDate'));
     change(index, { [side]: noteTypedDueDate(changed, patch, basis) });
@@ -52,7 +53,11 @@ export const useEntryPairs = (form: TEntryFormApi, values: TEntryPairFormValues[
     /** The boxes of the side the new account does not use are emptied. */
     changeAccount: (index: number, side: TPairSide, account: IAccountView): void => {
       const kept = keepUsedBoxes(getValues(`pairs.${index}.${side}`), getLineUsage(account));
-      change(index, { [ACCOUNT_OF_SIDE[side]]: toRef(account), [side]: kept });
+      const stoppedRefs = kept.stoppedRefs.filter((ref) => ref !== 'account');
+      change(index, {
+        [ACCOUNT_OF_SIDE[side]]: toRef(account),
+        [side]: { ...kept, stoppedRefs },
+      });
     },
     changePartner: (index: number, side: TPairSide, partner: IPartnerListItem | null): void =>
       changeSide(index, side, { partner: partner ? toRef(partner) : null }),

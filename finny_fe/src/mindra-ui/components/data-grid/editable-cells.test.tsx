@@ -245,6 +245,24 @@ describe('editable grid cells', () => {
     ]);
   });
 
+  it('says what is wrong with a cell in its name and its tooltip', () => {
+    render(
+      <InTable>
+        <GridCustomEditCell display="" label="Nguồn tiền" problem="Đã ngừng dùng">
+          {() => <input aria-label="Nguồn tiền" />}
+        </GridCustomEditCell>
+        <GridCustomEditCell display="TM01" label="Quỹ" problem="Đã khóa">
+          {() => <input aria-label="Quỹ" />}
+        </GridCustomEditCell>
+      </InTable>,
+    );
+    expect(screen.getByRole('button', { name: 'Nguồn tiền: Đã ngừng dùng' })).toHaveAttribute(
+      'title',
+      'Đã ngừng dùng',
+    );
+    expect(screen.getByRole('button', { name: 'Quỹ: TM01. Đã khóa' })).toHaveTextContent('TM01');
+  });
+
   it('closes the editor when the focus leaves the cell, and on Escape', async () => {
     render(
       <>

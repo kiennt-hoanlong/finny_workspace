@@ -9,6 +9,7 @@ import { OffCell, RateCell, RateTypeCell } from './foreign-line-cells';
 import { AccountCell } from './line-cells';
 import { LineActionsCell, LineTailCells } from './line-row-parts';
 import { getLineUsage } from './line-usage';
+import { useRefProblems } from './use-ref-problems';
 
 import type { IAccountView } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -82,6 +83,8 @@ export const ForeignLineRow = ({
   const name = (column: string): string => t('entryForm.lines.cellOfLine', { column, lineNo });
   const isForeign = isForeignLine(line, account);
   const summary = getLineSummary(t, line);
+  const usage = getLineUsage(account);
+  const getProblem = useRefProblems(line, usage);
 
   return (
     <GridRow className={cn(isInvalid && styles.invalid)}>
@@ -89,6 +92,7 @@ export const ForeignLineRow = ({
       <AccountCell
         label={name(t('entryForm.lines.account'))}
         onChange={(chosen) => foreign.changeAccount(index, chosen)}
+        problem={getProblem('account')}
         value={line.account}
       />
       <GridCell className={styles.summary} title={summary}>
@@ -139,7 +143,7 @@ export const ForeignLineRow = ({
         line={line}
         lines={lines}
         onFundSourceChange={(fundSource) => foreign.changeFundSource(index, fundSource)}
-        usage={getLineUsage(account)}
+        usage={usage}
       />
       <GridCell>{contraAccountText}</GridCell>
       <LineActionsCell

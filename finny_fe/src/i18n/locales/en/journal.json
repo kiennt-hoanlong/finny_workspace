@@ -163,6 +163,13 @@
       "title": "The entry could not be saved",
       "marked": "Fix the fields and lines marked in red, then save again."
     },
+    "copy": {
+      "stopped_one": "{{count}} line uses something no longer in use ({{items}}). Choose again",
+      "stopped_other": "{{count}} lines use something no longer in use ({{items}}). Choose again",
+      "stoppedRows": "{{column}}: line {{lineNos}}",
+      "chooseAgain": "No longer in use. Choose again",
+      "documentTypeStopped": "The document type of the original entry is no longer in use. Choose again"
+    },
     "error": {
       "postingDateRequired": "The posting date is missing. Enter it",
       "accountRequired": "Line {{lineNo}}: the account is missing. Pick it",
@@ -210,7 +217,9 @@
         "expenseItemId": "expense item",
         "projectId": "project",
         "projectItemId": "sub item",
-        "fundSourceId": "fund source"
+        "fundSourceId": "fund source",
+        "accountId": "account",
+        "employeeId": "employee"
       },
       "DOCUMENT_NUMBER_DUPLICATE_ANY": "Document number {{number}} is already used. Use another number",
       "cycleYear": "of {{year}}",

@@ -25,6 +25,8 @@ interface IEditableCellFrameProps {
   /** Said under the cell, while editing or not. */
   note?: ReactNode;
   noteId?: string;
+  /** What is wrong with the cell: it turns red, and its name and its tooltip say why. */
+  problem?: string;
   /** The editor, shown while editing. */
   children: ReactNode;
 }
@@ -40,19 +42,29 @@ const EditableCellFrame = ({
   onDisplayKeyDown,
   note = null,
   noteId,
+  problem,
   children,
 }: IEditableCellFrameProps) => (
-  <td className={cn(styles.cell, styles[type], styles.editable, isEditing && styles.editing)}>
+  <td
+    className={cn(
+      styles.cell,
+      styles[type],
+      styles.editable,
+      problem && styles.problem,
+      isEditing && styles.editing,
+    )}
+  >
     {isEditing ? (
       children
     ) : (
       <button
         ref={displayRef}
         aria-describedby={note ? noteId : undefined}
-        aria-label={`${label}: ${display}`}
+        aria-label={`${label}: ${[display, problem].filter(Boolean).join('. ')}`}
         className={styles.display}
         onClick={onStart}
         onKeyDown={onDisplayKeyDown}
+        title={problem}
         type="button"
       >
         {display}
@@ -302,6 +314,8 @@ interface IGridCustomEditCellProps {
   /** Text shown while not editing. */
   display: string;
   type?: TGridCellType;
+  /** What is wrong with the cell: it turns red, and its name and its tooltip say why. */
+  problem?: string;
   /** The editor: a date field, a lookup that searches the server… It saves by itself. */
   children: (editor: IGridCellEditor) => ReactNode;
 }
@@ -322,6 +336,7 @@ export const GridCustomEditCell = ({
   label,
   display,
   type = 'text',
+  problem,
   children,
 }: IGridCustomEditCellProps) => {
   const { isEditing, displayRef, start, finish, handleDisplayKeyDown } = useCellEditing<null>(
@@ -336,6 +351,7 @@ export const GridCustomEditCell = ({
       label={label}
       onDisplayKeyDown={handleDisplayKeyDown}
       onStart={start}
+      problem={problem}
       type={type}
     >
       <div

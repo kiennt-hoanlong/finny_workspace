@@ -223,13 +223,15 @@ export const journalEntryCopySchema = journalEntrySchema
     copiedFromEntryId: z.string(),
     copyKind: z.enum(EJournalEntryCopyKind),
     lines: z.array(
-      journalEntryLineSchema.omit({
-        id: true,
-        suggestedBookRate: true,
-        contraAccountText: true,
-        roundingAdjusted: true,
-        payrollMasked: true,
-      }),
+      journalEntryLineSchema
+        .omit({
+          id: true,
+          suggestedBookRate: true,
+          contraAccountText: true,
+          roundingAdjusted: true,
+          payrollMasked: true,
+        })
+        .extend({ account: codedRefSchema.nullable() }),
     ),
     clearedFields: z.array(z.object({ lineNo: z.number().nullable(), field: z.string() })),
   }) satisfies z.ZodType<IJournalEntryCopy>;

@@ -14,7 +14,6 @@ import {
 import { Button, buttonVariants, Callout } from '@mindra-ui';
 
 import { CorrectionBlockedDialog } from '../correction-blocked-dialog';
-import { areFormBlockers } from '../correction-blocker-text';
 import { ReasonField } from '../reason-field';
 import { showOnScreen } from '../show-on-screen';
 import styles from './amend.module.css';
@@ -36,7 +35,8 @@ const LOCKED_FIELDS = ['documentTypeId', 'documentNumber'] as const;
 /**
  * "Sửa bút toán BT-…" (Figma 1475:208508): the form of the entry filled as it was posted, "Lý do sửa
  * *" at the end of "Thông tin chung", "Hủy" and "Lưu". Opened for an entry that may not be amended
- * (an old link, a period locked meanwhile), it says why in the lock box, then goes back.
+ * (an old link, a period locked meanwhile), it says why in the lock box, then goes back. Once "Lưu"
+ * was pressed the box closes on the form: what was typed is kept.
  *
  * `entry` is read again while the form is open. The form stays with the entry it was filled from:
  * after a change by someone else, "Lưu" is refused and the user reloads (UC 4.5, 4b).
@@ -76,7 +76,7 @@ export const AmendEntryForm = ({ entry, check, lookups }: IAmendEntryFormProps) 
         isSaving={amend.isPending}
         lockedFields={LOCKED_FIELDS}
         lookups={lookups}
-        onSave={amend.save}
+        onSave={(input, _intent, release) => amend.save(input, release)}
         saveError={amend.saveError}
         submitIntent="amend"
         generalInfoExtra={
@@ -115,7 +115,7 @@ export const AmendEntryForm = ({ entry, check, lookups }: IAmendEntryFormProps) 
       {amend.blockers ? (
         <CorrectionBlockedDialog
           entryNumber={entryNumber}
-          onClose={areFormBlockers(amend.blockers) ? amend.closeBlocked : leave}
+          onClose={amend.closeBlocked}
           refusal={{ correction: 'amend', blockers: amend.blockers, error: null }}
         />
       ) : null}

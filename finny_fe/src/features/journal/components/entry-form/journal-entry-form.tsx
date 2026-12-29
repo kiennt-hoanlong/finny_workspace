@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { useUnsavedChanges } from '@/lib';
+import { useIsMounted, useUnsavedChanges } from '@/lib';
 import { Callout } from '@mindra-ui';
 
 import { entryFormSchema } from '../../form-schemas';
@@ -17,6 +17,7 @@ import { haveFilesChanged } from './files-changed';
 import { GeneralInfoCard } from './general-info-card';
 import { PostingSuggestionsCard } from './posting-suggestions-card';
 import { showOnScreen } from './show-on-screen';
+import { StoppedRefsNotice } from './stopped-refs-notice';
 import { useDocumentNumber } from './use-document-number';
 import { useDueDates } from './use-due-dates';
 import { useEntryFormReport } from './use-entry-form-report';
@@ -62,9 +63,10 @@ interface IJournalEntryFormProps<TIntent extends string> {
   submitIntent: TIntent;
   /**
    * Sends the entry. The form does not call the API: the place using it does, and hands back what
-   * it is doing in `isSaving` and why it was refused in `saveError`.
+   * it is doing in `isSaving` and why it was refused in `saveError`. `release`: to call once the
+   * entry is saved and before another page opens, or the form would ask about what was typed.
    */
-  onSave: (input: IJournalEntryInput, intent: TIntent) => void;
+  onSave: (input: IJournalEntryInput, intent: TIntent, release: () => void) => void;
   isSaving: boolean;
   /** Why the last save was refused: its boxes and lines are marked, the red frame says it all. */
   saveError: unknown;
@@ -93,6 +95,7 @@ export const JournalEntryForm = <TIntent extends string>({
   renderActions,
 }: IJournalEntryFormProps<TIntent>) => {
   const { t } = useTranslation('journal');
+  const isMounted = useIsMounted();
   const form = useForm<TEntryFormValues>({
     resolver: zodResolver(entryFormSchema),
     defaultValues,
@@ -116,14 +119,14 @@ export const JournalEntryForm = <TIntent extends string>({
     documentNumber: numbering.shown,
     isAmendment: amendedEntryId !== undefined,
   });
-  useUnsavedChanges(isDirty || haveFilesChanged(uploads.files, initialFiles));
+  const release = useUnsavedChanges(isDirty || haveFilesChanged(uploads.files, initialFiles));
 
   const save = (intent: TIntent) =>
     form.handleSubmit(async () => {
       await foreign.settle();
       const terms = await dueDates.settle();
-      // The form can still be typed in while the save waits.
-      if (!(await form.trigger())) return;
+      // While the save waits the form can still be typed in, or left without saving.
+      if (!isMounted() || !(await form.trigger())) return;
       const typed = form.getValues();
       // Only the rows of the way chosen are sent, so only those are moved up.
       const rows =
@@ -131,12 +134,13 @@ export const JournalEntryForm = <TIntent extends string>({
           ? { pairs: pairs.compact() }
           : { lines: lines.compact() };
       const filled = fillInDueDates({ ...typed, ...rows }, terms);
-      onSave(toJournalEntryInput(filled, extras), intent);
+      onSave(toJournalEntryInput(filled, extras), intent, release);
     });
 
   return (
     <form noValidate className={styles.form} onSubmit={save(submitIntent)}>
       {notice}
+      <StoppedRefsNotice values={values} />
       <GeneralInfoCard
         extra={generalInfoExtra}
         fieldTexts={report.fieldTexts}

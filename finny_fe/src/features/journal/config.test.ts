@@ -5,12 +5,15 @@ import {
   copyJournalEntryPath,
   generalLedgerPath,
   isTraced,
+  JOURNAL_DRAFTS_PATH,
   JOURNAL_ENTRY_AMEND_ROUTE,
   journalEntryAmendPath,
   journalEntryEditPath,
   journalEntryPath,
+  keepDraftList,
   partyBalancesPath,
   payrollImportPath,
+  readDraftList,
   reconciliationRunPath,
   subLedgerPath,
   TRACE_STATE,
@@ -60,6 +63,23 @@ describe('the paths of the "Kế toán" group', () => {
     expect(reconciliationRunPath('run-9')).toBe('/ledger/reconciliation?run=run-9');
     expect(payrollImportPath('pi-3')).toBe('/ledger/payroll-imports/pi-3');
   });
+});
+
+describe('the list of drafts a draft was opened from', () => {
+  const LIST = `${JOURNAL_DRAFTS_PATH}?year=2027&q=thu%C3%AA`;
+
+  it('is handed on, and nothing else of the state with it', () => {
+    expect(keepDraftList({ draftList: LIST, trace: true })).toEqual({ draftList: LIST });
+    expect(readDraftList({ draftList: LIST })).toBe(LIST);
+  });
+
+  it.each([null, undefined, 'draftList', { trace: true }, { draftList: 1 }])(
+    'is the list as it first opens when the state %j names none',
+    (state) => {
+      expect(keepDraftList(state)).toBeNull();
+      expect(readDraftList(state)).toBe(JOURNAL_DRAFTS_PATH);
+    },
+  );
 });
 
 describe('isTraced', () => {

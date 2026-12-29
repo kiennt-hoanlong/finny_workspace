@@ -6,6 +6,7 @@ import { getDueDateBasis, noteTypedDueDate } from './due-date';
 import { compactEntryLines } from './entry-input';
 import { isTypeKeptOnAccount, patchLine } from './foreign-line';
 import { dropStrayProject, getLineUsage, keepUsedBoxes } from './line-usage';
+import { settleStoppedRefs } from './stopped-refs';
 
 import type { IAccountView, IPartnerListItem } from '@finny/shared';
 import type { UseFormReturn } from 'react-hook-form';
@@ -26,7 +27,8 @@ export const useEntryLines = (form: TEntryFormApi, values: TEntryLineFormValues[
   const rows = useFieldArray({ control, name: 'lines', keyName: 'rowKey' });
 
   const change = (index: number, patch: Partial<TEntryLineFormValues>): void => {
-    const line = dropStrayProject({ ...getValues(`lines.${index}`), ...patch });
+    const before = getValues(`lines.${index}`);
+    const line = settleStoppedRefs(before, dropStrayProject({ ...before, ...patch }));
     const basis = getDueDateBasis(line, line.account, getValues('documentDate'));
     setValue(`lines.${index}`, noteTypedDueDate(line, patch, basis), {
       shouldDirty: true,

@@ -2,14 +2,15 @@ import { Fragment, useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { cn, DateInput, Field, FieldLabel } from '@mindra-ui';
+import { cn, DateInput, Field, FieldError, FieldLabel } from '@mindra-ui';
 
 import { PartnerPicker } from '../pickers';
 import { CatalogLookup, EmployeeLookup } from './catalog-lookups';
 import formStyles from './entry-form.module.css';
 import styles from './entry-lines.module.css';
-import { isAskedFor, isProjectCost } from './line-usage';
+import { getLineUsage, isAskedFor, isProjectCost } from './line-usage';
 import { ProjectFields } from './project-fields';
+import { useRefProblems } from './use-ref-problems';
 
 import type { IAccountView, IPartnerListItem } from '@finny/shared';
 
@@ -48,6 +49,9 @@ export const DetailPanel = ({
 }: IDetailPanelProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
+  const getRefProblem = useRefProblems(values, getLineUsage(account));
+  const getProblem = (box: TLineUsageKey): string | undefined =>
+    box === 'dueDate' ? undefined : getRefProblem(box);
 
   const getOptions = (box: 'department' | 'expenseItem' | 'fundSource'): ILookupOption[] => {
     if (box === 'fundSource') return catalogs.getFundSources(account?.code ?? '');
@@ -57,12 +61,14 @@ export const DetailPanel = ({
   const renderBox = (box: TLineUsageKey) => {
     const boxId = `${id}-${box}`;
     const label = t(`entryForm.lines.${box}`);
+    const isInvalid = getProblem(box) !== undefined;
     switch (box) {
       case 'partner':
         return (
           <PartnerPicker
             isActiveOnly
             isClearable
+            aria-invalid={isInvalid || undefined}
             id={boxId}
             onValueChange={(_id, partner) => onPartnerChange(partner ?? null)}
             selected={values.partner}
@@ -73,6 +79,7 @@ export const DetailPanel = ({
         return (
           <EmployeeLookup
             id={boxId}
+            isInvalid={isInvalid}
             label={label}
             onChange={(employee) => change({ employee })}
             value={values.employee}
@@ -91,6 +98,7 @@ export const DetailPanel = ({
         return (
           <CatalogLookup
             id={boxId}
+            isInvalid={isInvalid}
             label={label}
             onChange={(ref) => change({ [box]: ref })}
             options={getOptions(box)}
@@ -120,6 +128,7 @@ export const DetailPanel = ({
               {t(`entryForm.lines.${box}`)}
             </FieldLabel>
             {renderBox(box)}
+            <FieldError>{getProblem(box)}</FieldError>
           </Field>
           {box === 'expenseItem' && isProjectCost(values.expenseItem) ? (
             <ProjectFields onChange={change} projects={catalogs.projects} values={values} />

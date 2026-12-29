@@ -14,11 +14,13 @@ interface ICellProps<TValue> {
   label: string;
   value: ICodedRef | null;
   onChange: (value: TValue) => void;
+  /** Why the cell is to be filled in again: `useRefProblems`. */
+  problem?: string;
 }
 
 /** "Tài khoản": the accounts that take a line (UC 4.2 4a). The cell shows the number. */
-export const AccountCell = ({ label, value, onChange }: ICellProps<IAccountView>) => (
-  <GridCustomEditCell display={value?.code ?? ''} label={label}>
+export const AccountCell = ({ label, value, onChange, problem }: ICellProps<IAccountView>) => (
+  <GridCustomEditCell display={value?.code ?? ''} label={label} problem={problem}>
     {({ className, close }) => (
       <AccountPicker
         aria-label={label}
@@ -35,8 +37,13 @@ export const AccountCell = ({ label, value, onChange }: ICellProps<IAccountView>
 );
 
 /** "Đối tác": partners in use (UC 4.2 4b). The cell shows the code. */
-export const PartnerCell = ({ label, value, onChange }: ICellProps<IPartnerListItem | null>) => (
-  <GridCustomEditCell display={value?.code ?? ''} label={label}>
+export const PartnerCell = ({
+  label,
+  value,
+  onChange,
+  problem,
+}: ICellProps<IPartnerListItem | null>) => (
+  <GridCustomEditCell display={value?.code ?? ''} label={label} problem={problem}>
     {({ className, close }) => (
       <PartnerPicker
         isActiveOnly
@@ -59,8 +66,8 @@ interface ICatalogCellProps extends ICellProps<ICodedRef | null> {
 }
 
 /** A cell that chooses a row of a short catalogue by code or name. The cell shows the name. */
-export const CatalogCell = ({ label, value, onChange, options }: ICatalogCellProps) => (
-  <GridCustomEditCell display={value?.name ?? ''} label={label}>
+export const CatalogCell = ({ label, value, onChange, options, problem }: ICatalogCellProps) => (
+  <GridCustomEditCell display={value?.name ?? ''} label={label} problem={problem}>
     {({ className, close }) => (
       <CatalogLookup
         className={className}
@@ -75,8 +82,8 @@ export const CatalogCell = ({ label, value, onChange, options }: ICatalogCellPro
 );
 
 /** "Nhân viên": the employees of the company. The cell shows the name. */
-export const EmployeeCell = ({ label, value, onChange }: ICellProps<ICodedRef | null>) => (
-  <GridCustomEditCell display={value?.name ?? ''} label={label}>
+export const EmployeeCell = ({ label, value, onChange, problem }: ICellProps<ICodedRef | null>) => (
+  <GridCustomEditCell display={value?.name ?? ''} label={label} problem={problem}>
     {({ className, close }) => (
       <EmployeeLookup
         className={className}

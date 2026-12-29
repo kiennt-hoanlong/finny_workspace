@@ -283,7 +283,7 @@ describe('AmendEntryForm', () => {
     expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveValue(REASON);
   });
 
-  it('says in the lock box that the period was locked meanwhile, then goes back', async () => {
+  it('says in the lock box that the period was locked meanwhile, and keeps the form', async () => {
     const { status, body } = journalAmendRefusalFixtures.amendBlocked;
     answerAmend(status, body);
     const { router } = renderForm();
@@ -293,7 +293,9 @@ describe('AmendEntryForm', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' });
     expect(dialog).toHaveTextContent('Kỳ 01/2027 đã khóa nên không sửa được bút toán.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(journalEntryPath(entry.id)));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(router.state.location.pathname).toBe(journalEntryAmendPath(entry.id));
+    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveValue(REASON);
   });
 
   it('says why in the lock box when the entry may not be amended, then goes back', async () => {

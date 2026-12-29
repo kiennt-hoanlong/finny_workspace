@@ -7,6 +7,7 @@ import styles from './entry-lines.module.css';
 import { AccountCell, CatalogCell, PartnerCell } from './line-cells';
 import { LineActionsCell, LineTailCells } from './line-row-parts';
 import { isProjectCost } from './line-usage';
+import { useRefProblems } from './use-ref-problems';
 
 import type { ICodedRef } from '@finny/shared';
 
@@ -45,6 +46,7 @@ export const EntryLineRow = ({
   onProjectCost,
 }: IEntryLineRowProps) => {
   const { t } = useTranslation('journal');
+  const getProblem = useRefProblems(line, usage);
   const lineNo = index + 1;
   const changeExpenseItem = (expenseItem: ICodedRef | null): void => {
     lines.change(index, { expenseItem });
@@ -58,6 +60,7 @@ export const EntryLineRow = ({
       <AccountCell
         label={name(t('entryForm.lines.account'))}
         onChange={(account) => lines.changeAccount(index, account)}
+        problem={getProblem('account')}
         value={line.account}
       />
       <GridNumberEditCell
@@ -76,6 +79,7 @@ export const EntryLineRow = ({
         <PartnerCell
           label={name(t('entryForm.lines.partner'))}
           onChange={(partner) => lines.changePartner(index, partner)}
+          problem={getProblem('partner')}
           value={line.partner}
         />
       ) : (
@@ -86,6 +90,7 @@ export const EntryLineRow = ({
           label={name(t('entryForm.lines.department'))}
           onChange={(department) => lines.change(index, { department })}
           options={catalogs.departments}
+          problem={getProblem('department')}
           value={line.department}
         />
       ) : (
@@ -96,6 +101,7 @@ export const EntryLineRow = ({
           label={name(t('entryForm.lines.expenseItem'))}
           onChange={changeExpenseItem}
           options={catalogs.expenseItems}
+          problem={getProblem('expenseItem')}
           value={line.expenseItem}
         />
       ) : (

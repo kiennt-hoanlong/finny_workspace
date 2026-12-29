@@ -2,6 +2,7 @@ import { EJournalEntryStatus } from '@finny/shared';
 
 import {
   isGeneralJournalFiltered,
+  toDraftEntriesPath,
   toGeneralJournalQuery,
   toJournalEntryListQuery,
 } from './search-params';
@@ -84,6 +85,33 @@ describe('toJournalEntryListQuery', () => {
       periodId: 'ap-2026-12',
       status: EJournalEntryStatus.Draft,
       q: '',
+    });
+  });
+});
+
+describe('toDraftEntriesPath', () => {
+  const tab = { year: null, q: '', page: 1, period: null, status: null };
+
+  it('is the bare tab while nothing is filtered', () => {
+    expect(toDraftEntriesPath(tab)).toBe('/ledger/journal/drafts');
+  });
+
+  it('keeps every filter, from the first page on', () => {
+    const path = toDraftEntriesPath({
+      year: 2026,
+      q: 'thuê',
+      page: 3,
+      period: 'ap-2026-12',
+      status: EJournalEntryStatus.Draft,
+    });
+
+    const { pathname, searchParams } = new URL(path, 'http://finny.test');
+    expect(pathname).toBe('/ledger/journal/drafts');
+    expect(Object.fromEntries(searchParams)).toEqual({
+      year: '2026',
+      q: 'thuê',
+      period: 'ap-2026-12',
+      status: 'DRAFT',
     });
   });
 });
