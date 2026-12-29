@@ -232,6 +232,14 @@ export const serveFin02 = (): void => {
   );
 };
 
+/** The answers of these reads, by path after `/api/backend`, until the test says otherwise. */
+export const answerReads = (answers: Record<string, object>): void =>
+  server.use(
+    ...Object.entries(answers).map(([path, answer]) =>
+      http.get(`*/api/backend${path}`, () => HttpResponse.json(answer)),
+    ),
+  );
+
 /** From now on these reads fail: with `status`, or with no answer at all. */
 export const failReads = (paths: string[], status: number | 'offline' = 500): void =>
   server.use(

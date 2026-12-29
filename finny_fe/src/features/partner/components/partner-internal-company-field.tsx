@@ -1,7 +1,7 @@
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey } from '@/lib';
+import { getErrorTextKey, useKeptRead } from '@/lib';
 import { Field, FieldError, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
 import { useInternalCompaniesQuery } from '../hooks';
@@ -35,12 +35,13 @@ export const PartnerInternalCompanyField = ({
   error,
 }: IPartnerInternalCompanyFieldProps) => {
   const { t } = useTranslation(['partner', 'common']);
-  const companies = useInternalCompaniesQuery();
+  // What was read stays to pick from: only a list never read has something to say here.
+  const { data: companies, failure } = useKeptRead(useInternalCompaniesQuery(), {
+    isKeptWhenRefused: true,
+  });
   const savedCompany = useWatch({ control: form.control, name: 'savedInternalCompany' });
-  const options = withSavedCompany(companies.data ?? [], savedCompany);
-  const errorText = companies.isError
-    ? t(getErrorTextKey(companies.error), { ns: 'common' })
-    : error;
+  const options = withSavedCompany(companies ?? [], savedCompany);
+  const errorText = failure ? t(getErrorTextKey(failure.error), { ns: 'common' }) : error;
 
   return (
     <Field data-invalid={Boolean(errorText)}>

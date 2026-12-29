@@ -12,6 +12,18 @@ export interface IAppRow {
   serve?: () => void;
 }
 
+/** What a screen shows of a read, and what becomes of it when reading it again fails. */
+export interface IAppScreen extends IAppRow {
+  /** The read the screen shows, by its path after `/api/backend`; two for a page made of two. */
+  reads: string[];
+  /** A text of what was read, which must stay when reading again fails. */
+  shows: string | RegExp;
+  /** A failed first read has a place of its own, not the common screen of a failed load. */
+  ownFailure?: boolean;
+  /** What was read stays on screen even when the server refuses to show it again. */
+  isKeptWhenRefused?: boolean;
+}
+
 /** A form in a dialog, opened from its page. */
 export interface IAppForm extends IAppRow {
   open: () => Promise<void>;

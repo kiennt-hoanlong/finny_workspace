@@ -7,6 +7,7 @@ import writeXlsxFile from 'write-excel-file/browser';
 import { partnerImportFixture, renderWithProviders, server } from '@/test-utils';
 
 import { usePartnerImportCreation } from '../use-partner-import-creation';
+import { usePartnerImportUpload } from '../use-partner-import-upload';
 import { PartnerImportUploadCard } from './partner-import-upload-card';
 
 import type { IPartnerImportCreation } from '../use-partner-import-creation';
@@ -17,14 +18,21 @@ const toXlsx = async (rows: string[][], name: string) =>
   new File([await writeXlsxFile(rows).toBlob()], name, { type: XLSX_TYPE });
 
 /** The card as the page holds it: reading and sending the file for real, against the MSW API. */
-const CardWithCreation = () => <PartnerImportUploadCard creation={usePartnerImportCreation()} />;
+const CardWithCreation = () => (
+  <PartnerImportUploadCard upload={usePartnerImportUpload(usePartnerImportCreation())} />
+);
+
+/** The card over a `creation` stood in for. */
+const CardOver = ({ creation }: { creation: IPartnerImportCreation }) => (
+  <PartnerImportUploadCard upload={usePartnerImportUpload(creation)} />
+);
 
 /** The card with `creation` stood in for, to show a state the API would take time to reach. */
 const renderCard = (creation: Partial<IPartnerImportCreation> = {}) => {
   const upload = vi.fn<IPartnerImportCreation['upload']>();
   const clearProblem = vi.fn();
   renderWithProviders(
-    <PartnerImportUploadCard
+    <CardOver
       creation={{ upload, isBusy: false, isFileProblem: false, clearProblem, ...creation }}
     />,
   );
