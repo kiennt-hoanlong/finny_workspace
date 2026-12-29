@@ -7,9 +7,11 @@ import { Field, FieldLabel, GridCell, GridRow, Input } from '@mindra-ui';
 
 import { DetailPanel } from './detail-panel';
 import styles from './entry-lines.module.css';
+import { getLineUsage } from './line-usage';
+
+import type { IAccountView } from '@finny/shared';
 
 import type { TEntryLineFormValues } from '../../form-schemas';
-import type { ILineUsage } from './line-usage';
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { ILineCatalogs } from './use-line-catalogs';
 
@@ -19,7 +21,7 @@ const DETAIL_BOXES = ['partner', 'department', 'expenseItem'] as const;
 interface IForeignLineDetailProps {
   index: number;
   line: TEntryLineFormValues;
-  usage: ILineUsage;
+  account: IAccountView | undefined;
   catalogs: ILineCatalogs;
   lines: TEntryLinesApi;
   /** Columns of the table. */
@@ -30,18 +32,20 @@ interface IForeignLineDetailProps {
 export const ForeignLineDetail = ({
   index,
   line,
-  usage,
+  account,
   catalogs,
   lines,
   span,
 }: IForeignLineDetailProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
+  const usage = getLineUsage(account);
   return (
     <GridRow>
       <GridCell colSpan={span}>
         <div className={styles.sides}>
           <DetailPanel
+            account={account}
             boxes={DETAIL_BOXES.filter((box) => usage[box])}
             catalogs={catalogs}
             onChange={(patch) => lines.change(index, patch)}

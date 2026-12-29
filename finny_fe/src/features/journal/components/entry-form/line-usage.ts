@@ -1,6 +1,8 @@
+import { PROJECT_COST_ITEM_CODE } from '@finny/shared';
+
 import { readIsoDate } from '@mindra-ui';
 
-import type { IAccountView } from '@finny/shared';
+import type { IAccountView, ICodedRef } from '@finny/shared';
 
 import type { TEntrySideFormValues } from '../../form-schemas';
 
@@ -26,6 +28,20 @@ const NO_USAGE: ILineUsage = {
 };
 
 /**
+ * The accounts the cost of a project is gathered on. A line names its project through its expense
+ * item, so they take one whether or not FIN-02 makes them ask for it (quy-tac, "Hạng mục chi phí và
+ * dự án trên dòng").
+ */
+const PROJECT_COST_PREFIXES = ['154', '621', '622', '632'];
+
+const asksForExpenseItem = (account: IAccountView): boolean =>
+  account.requiresExpenseItem || account.requiresProject;
+
+const takesExpenseItem = (account: IAccountView): boolean =>
+  asksForExpenseItem(account) ||
+  PROJECT_COST_PREFIXES.some((prefix) => account.code.startsWith(prefix));
+
+/**
  * QT-12 to QT-14a: who the amount is of is a partner or an employee, so an account that tracks
  * partners takes both; the due date goes with them. A row without an account uses nothing yet.
  */
@@ -35,11 +51,25 @@ export const getLineUsage = (account: IAccountView | undefined): ILineUsage =>
         partner: account.tracksPartner,
         employee: account.tracksPartner || account.requiresEmployee,
         department: account.requiresDepartment,
-        expenseItem: account.requiresExpenseItem,
+        expenseItem: takesExpenseItem(account),
         fundSource: account.requiresCashSource,
         dueDate: account.tracksPartner,
       }
     : NO_USAGE;
+
+/** Whether a box the account uses has to be filled before the entry is posted. */
+export const isAskedFor = (box: TLineUsageKey, account: IAccountView | undefined): boolean => {
+  if (box === 'expenseItem') return account !== undefined && asksForExpenseItem(account);
+  return box !== 'dueDate';
+};
+
+/** "Chi phí cho dự án": the one expense item whose lines name a project (field 7). */
+export const isProjectCost = (expenseItem: Pick<ICodedRef, 'code'> | null): boolean =>
+  expenseItem?.code === PROJECT_COST_ITEM_CODE;
+
+/** A line lets go of its project with the expense item that asked for one. */
+export const dropStrayProject = <TLine extends TEntrySideFormValues>(line: TLine): TLine =>
+  isProjectCost(line.expenseItem) ? line : { ...line, project: null, projectItem: null };
 
 /**
  * UC 4.2 bước 5: a new account empties the boxes it does not use and keeps the others. The same
@@ -48,15 +78,16 @@ export const getLineUsage = (account: IAccountView | undefined): ILineUsage =>
 export const keepUsedBoxes = <TLine extends TEntrySideFormValues>(
   line: TLine,
   usage: ILineUsage,
-): TLine => ({
-  ...line,
-  partner: usage.partner ? line.partner : null,
-  employee: usage.employee ? line.employee : null,
-  department: usage.department ? line.department : null,
-  expenseItem: usage.expenseItem ? line.expenseItem : null,
-  fundSource: usage.fundSource ? line.fundSource : null,
-  dueDate: usage.dueDate ? line.dueDate : null,
-});
+): TLine =>
+  dropStrayProject({
+    ...line,
+    partner: usage.partner ? line.partner : null,
+    employee: usage.employee ? line.employee : null,
+    department: usage.department ? line.department : null,
+    expenseItem: usage.expenseItem ? line.expenseItem : null,
+    fundSource: usage.fundSource ? line.fundSource : null,
+    dueDate: usage.dueDate ? line.dueDate : null,
+  });
 
 /** Accounts whose due date is filled from the days of credit of the partner (Bảng 4.2b row 16). */
 export const RECEIVABLE_PREFIX = '131';
@@ -96,6 +127,9 @@ export const getDueDateOfPartner = (
 
 /** The side of a pair: its debit line or its credit line. */
 export type TPairSide = 'debit' | 'credit';
+
+/** Where a pair keeps the account of each side. */
+export const ACCOUNT_OF_SIDE = { debit: 'debitAccount', credit: 'creditAccount' } as const;
 
 /** Boxes of a pair edited in its row, as drawn (Figma 739:93758); the others are in its details. */
 export const PAIR_ROW_BOXES = ['employee', 'fundSource', 'dueDate'] as const;

@@ -195,6 +195,44 @@ describe('Journal entries: reads around the form (e2e)', () => {
       expect(otherWords).toEqual({ suggestions: [], lastExpenseItem: null });
     });
 
+    it('never offers "Chi phí cho dự án", which a person chooses line by line', async () => {
+      const projectCost = await app.prisma.expenseItem.create({
+        data: {
+          code: 'CP-DUAN',
+          name: 'Chi phí cho dự án',
+          nameFold: 'chi phi cho du an',
+          level: 1,
+          nature: 'DIRECT_SERVICE',
+          isSystem: true,
+          status: 'ACTIVE',
+        },
+      });
+      const project = await app.prisma.project.create({
+        data: {
+          companyId: books.company.id,
+          code: 'DA001',
+          name: 'Ocean Park',
+          customerPartnerId: books.partners.minhAn.id,
+        },
+      });
+      const ofProject = entryOf(
+        books,
+        consultingLines(books).map((line, index) =>
+          index === 0 ? { ...line, expenseItemId: projectCost.id, projectId: project.id } : line,
+        ),
+      );
+      const ofPartner = `partnerId=${books.partners.songHong.id}`;
+
+      await save(ofProject, true);
+      const afterProject = await suggest(ofPartner);
+      await save(consultingWithItem(), true);
+      await save(ofProject, true);
+      const afterBoth = await suggest(ofPartner);
+
+      expect(afterProject.lastExpenseItem).toBeNull();
+      expect(afterBoth.lastExpenseItem).toMatchObject({ id: item.id });
+    });
+
     it('adds the sample entries of FIN-02 whose keywords are in the description, after the history', async () => {
       const sample = (code: string, keywords: string, status: 'ACTIVE' | 'INACTIVE' = 'ACTIVE') =>
         app.prisma.sampleEntry.create({

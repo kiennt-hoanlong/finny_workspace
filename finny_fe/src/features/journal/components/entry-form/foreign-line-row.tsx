@@ -30,6 +30,9 @@ const getLineSummary = (t: TFunction<'journal'>, line: TEntryLineFormValues): st
     line.department && t('entryForm.foreign.summary.department', { value: line.department.name }),
     line.expenseItem &&
       t('entryForm.foreign.summary.expenseItem', { value: line.expenseItem.name }),
+    line.project && t('entryForm.foreign.summary.project', { value: line.project.name }),
+    line.projectItem &&
+      t('entryForm.foreign.summary.projectItem', { value: line.projectItem.name }),
     line.fundSource && t('entryForm.foreign.summary.fundSource', { value: line.fundSource.name }),
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : line.description;

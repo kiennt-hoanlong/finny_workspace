@@ -2,15 +2,19 @@ import { useFieldArray, useWatch } from 'react-hook-form';
 
 import { EMPTY_ENTRY_PAIR } from '../../form-schemas';
 import { compactEntryPairs, JOURNAL_PAIRS_MIN } from './entry-input';
-import { getDueDateOfPartner, getLineUsage, keepUsedBoxes } from './line-usage';
+import {
+  ACCOUNT_OF_SIDE,
+  dropStrayProject,
+  getDueDateOfPartner,
+  getLineUsage,
+  keepUsedBoxes,
+} from './line-usage';
 
 import type { IAccountView, ICodedRef, IPartnerListItem } from '@finny/shared';
 
 import type { TEntryPairFormValues, TEntrySideFormValues } from '../../form-schemas';
 import type { TPairSide } from './line-usage';
 import type { TEntryFormApi } from './use-entry-lines';
-
-const ACCOUNT_OF_SIDE = { debit: 'debitAccount', credit: 'creditAccount' } as const;
 
 const toRef = ({ id, code, name }: ICodedRef): ICodedRef => ({ id, code, name });
 
@@ -38,7 +42,8 @@ export const useEntryPairs = (form: TEntryFormApi) => {
     side: TPairSide,
     patch: Partial<TEntrySideFormValues>,
   ): void => {
-    change(index, { [side]: { ...getValues(`pairs.${index}.${side}`), ...patch } });
+    const changed = { ...getValues(`pairs.${index}.${side}`), ...patch };
+    change(index, { [side]: dropStrayProject(changed) });
   };
 
   return {

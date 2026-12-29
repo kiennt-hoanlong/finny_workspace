@@ -116,6 +116,8 @@
       "partner": "Partner",
       "department": "Department",
       "expenseItem": "Expense item",
+      "project": "Project",
+      "projectItem": "Sub item",
       "employee": "Employee",
       "fundSource": "Fund source",
       "dueDate": "Due date",
@@ -274,6 +276,8 @@
         "partner": "Partner: {{value}}",
         "department": "Department: {{value}}",
         "expenseItem": "Expense item: {{value}}",
+        "project": "Project: {{value}}",
+        "projectItem": "Sub item: {{value}}",
         "fundSource": "Fund source: {{value}}"
       },
       "cashFlowNote": "Cash flow items are filled from the mapping once a line has its account and contra account. Unmatched lines show Unclassified in yellow and still post."

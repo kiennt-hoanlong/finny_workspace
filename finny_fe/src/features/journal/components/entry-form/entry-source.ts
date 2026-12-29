@@ -41,6 +41,8 @@ const toSide = (line: TSourceLine | undefined): TEntrySideFormValues =>
         employee: line.employee,
         department: line.department,
         expenseItem: line.expenseItem,
+        project: line.project,
+        projectItem: line.projectItem,
         fundSource: line.fundSource,
         dueDate: line.dueDate,
       }

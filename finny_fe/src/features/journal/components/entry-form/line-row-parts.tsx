@@ -50,7 +50,7 @@ export const LineTailCells = ({
         <CatalogCell
           label={name(t('entryForm.lines.fundSource'))}
           onChange={onFundSourceChange}
-          options={catalogs.fundSources}
+          options={catalogs.getFundSources(line.account?.code ?? '')}
           value={line.fundSource}
         />
       ) : (

@@ -34,6 +34,18 @@ describe('toEntryFormValues', () => {
     expect(values.pairs).toHaveLength(1);
   });
 
+  it('keeps the project and the sub-item of a line', () => {
+    if (!firstLine) throw new Error('the fixture has two lines');
+    const project = { id: 'pj-ocean', code: 'DA001', name: 'Ocean Park' };
+    const projectItem = { id: 'pji-1', code: 'HM01', name: 'Thiết kế' };
+    const values = toEntryFormValues({
+      ...journalEntryCopyFixture,
+      lines: [{ ...firstLine, project, projectItem }],
+    });
+
+    expect(values.lines[0]).toMatchObject({ project, projectItem });
+  });
+
   it('keeps the two amounts and the rate type of a line in a foreign currency', () => {
     if (!firstLine || !secondLine) throw new Error('the fixture has two lines');
     const values = toEntryFormValues({
