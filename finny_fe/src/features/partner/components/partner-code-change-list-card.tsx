@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { BREAKPOINT_QUERIES, useMediaQuery } from '@mindra-ui';
 
 import { usePartnerCodeChangesQuery } from '../use-partner-details';
+import { usePointedCodeChange } from '../use-pointed-code-change';
 import { PartnerCodeChangeListItems } from './partner-code-change-list-items';
 import { PartnerCodeChangeListTable } from './partner-code-change-list-table';
 import { PartnerSectionCard } from './partner-section-card';
@@ -21,6 +22,7 @@ export const PartnerCodeChangeListCard = ({ partnerId }: IPartnerCodeChangeListC
   const { t } = useTranslation('partner');
   const isTablet = useMediaQuery(BREAKPOINT_QUERIES.tablet);
   const query = usePartnerCodeChangesQuery(partnerId);
+  const pointed = usePointedCodeChange(query.data);
   const hasChanges = query.data !== undefined && query.data.length > 0;
   const PartnerCodeChangeList = isTablet ? PartnerCodeChangeListTable : PartnerCodeChangeListItems;
 
@@ -28,7 +30,7 @@ export const PartnerCodeChangeListCard = ({ partnerId }: IPartnerCodeChangeListC
   return (
     <PartnerSectionCard isFlush title={t('codeChange.title')}>
       <PartnerSectionRows query={query}>
-        {(changes) => <PartnerCodeChangeList changes={changes} />}
+        {(changes) => <PartnerCodeChangeList changes={changes} pointed={pointed} />}
       </PartnerSectionRows>
     </PartnerSectionCard>
   );

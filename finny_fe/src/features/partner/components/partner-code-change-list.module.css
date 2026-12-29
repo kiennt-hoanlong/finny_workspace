@@ -1,19 +1,7 @@
-/* Card "Yêu cầu đổi mã" of design 4.3 (Figma 739:82822). Fixed layout: the header cells give the
-   columns their width; the longest code allowed breaks into lines. */
-.grid table {
-  table-layout: fixed;
-}
-
-.grid td {
-  padding-block: var(--mindra-space-1-5);
-  white-space: normal;
-  overflow-wrap: anywhere;
-  vertical-align: top;
-}
-
-/* The card draws the bottom edge. */
-.grid tbody tr:last-child > td {
-  border-bottom: 0;
+/* Card "Yêu cầu đổi mã" of design 4.3 (Figma 739:82822): the status takes what the other columns
+   leave. */
+.grid {
+  composes: grid from './partner-card-rows.module.css';
 }
 
 /* The whole row opens the request. */
@@ -49,22 +37,16 @@
 
 /* Phone (not drawn): an item per request, the two codes over its status, who sent it and when. */
 .list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  composes: list from './partner-card-rows.module.css';
 }
 
 .item {
+  composes: item from './partner-card-rows.module.css';
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--mindra-space-0-5);
   padding: var(--mindra-space-3) var(--mindra-space-4);
-  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
-}
-
-.item:last-child {
-  border-bottom: 0;
 }
 
 .title {

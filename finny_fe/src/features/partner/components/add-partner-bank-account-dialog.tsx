@@ -25,6 +25,8 @@ interface IAddPartnerBankAccountDialogProps {
   /** The partner had no account, active or not, when the dialog opened (QT-07 b). */
   isFirstAccount: boolean;
   onClose: () => void;
+  /** Once the account is among those of the partner. */
+  onAdded: () => void;
 }
 
 /** Error of the bank and the number when the partner has that account already: red, no text. */
@@ -61,6 +63,7 @@ export const AddPartnerBankAccountDialog = ({
   partner,
   isFirstAccount,
   onClose,
+  onAdded,
 }: IAddPartnerBankAccountDialogProps) => {
   const { t } = useTranslation('partner');
   const toast = usePartnerToast();
@@ -68,6 +71,7 @@ export const AddPartnerBankAccountDialog = ({
   const banks = useBanksQuery();
   const create = useCreatePartnerBankAccountMutation((account) => {
     onClose();
+    onAdded();
     toast.showBankAccountDone('added', account);
   });
   const { control, register, handleSubmit, setError, formState } =

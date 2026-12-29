@@ -110,6 +110,8 @@ export const PartnerBankAccountCard = ({ partner, reveal }: IPartnerBankAccountC
       {adding ? (
         <AddPartnerBankAccountDialog
           isFirstAccount={adding.isFirstAccount}
+          // Its row comes masked, under an "Ẩn" that would say otherwise.
+          onAdded={reveal.hide}
           onClose={() => setAdding(null)}
           partner={partner}
         />

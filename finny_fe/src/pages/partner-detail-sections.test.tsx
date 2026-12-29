@@ -133,14 +133,15 @@ describe('"Hiện" of the numbers of a person (QT-34 b)', () => {
     const asked = countReveals();
     await openPage(individualPartnerFixture);
     const row = within(getCard('Tài khoản ngân hàng')).getByRole('row', { name: /Vietcombank/ });
-    expect(row).toHaveTextContent(MASKED_ACCOUNT_NO);
+    // The column may be too narrow for a long number: its cell says it whole, masked or not.
+    expect(within(row).getByTitle(MASKED_ACCOUNT_NO)).toHaveTextContent(MASKED_ACCOUNT_NO);
 
     const [show] = getToggles('Tài khoản ngân hàng', 'Hiện');
     if (!show) throw new Error('No "Hiện" by the accounts');
     expect(show).toHaveAccessibleName('Hiện Số tài khoản');
     await userEvent.click(show);
 
-    await waitFor(() => expect(row).toHaveTextContent(ACCOUNT_NO));
+    expect(await within(row).findByTitle(ACCOUNT_NO)).toHaveTextContent(ACCOUNT_NO);
     expect(getCard('Thông tin chung')).toHaveTextContent(ID_NO);
     expect(getToggles('Thông tin chung', 'Hiện')).toHaveLength(0);
     expect(getToggles('Thông tin chung', 'Ẩn')).toHaveLength(3);
@@ -166,6 +167,39 @@ describe('"Hiện" of the numbers of a person (QT-34 b)', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Sửa tài khoản' });
     expect(within(dialog).getByLabelText('Số tài khoản')).toHaveValue(MASKED_ACCOUNT_NO);
+  });
+
+  it('masks them all again once an account was added, its number too (QT-34 c)', async () => {
+    const asked = countReveals();
+    await openPage(individualPartnerFixture);
+    await userEvent.click(screen.getByRole('button', { name: 'Hiện Số tài khoản' }));
+    await waitFor(() => expect(getCard('Tài khoản ngân hàng')).toHaveTextContent(ACCOUNT_NO));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm tài khoản' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm tài khoản' });
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Ngân hàng' }));
+    await userEvent.click(await screen.findByRole('option', { name: /^Vietcombank/ }));
+    await userEvent.type(within(dialog).getByLabelText('Số tài khoản'), '19012345674999');
+    await userEvent.type(within(dialog).getByLabelText('Chủ tài khoản'), 'NGUYEN VAN AN');
+    const added: IPartnerBankAccount = {
+      ...individualBankAccountFixture,
+      id: 'pba-131',
+      accountNo: maskPartnerNumber('19012345674999'),
+      isDefault: false,
+    };
+    server.use(
+      http.post('*/partners/:id/bank-accounts', () => HttpResponse.json(added, { status: 201 })),
+    );
+    serve(individualPartnerFixture, [individualBankAccountFixture, added]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    const accounts = getCard('Tài khoản ngân hàng');
+    expect(within(accounts).getByTitle(MASKED_ACCOUNT_NO)).toBeInTheDocument();
+    expect(within(accounts).getByTitle(added.accountNo)).toBeInTheDocument();
+    expect(getToggles('Tài khoản ngân hàng', 'Hiện')).toHaveLength(1);
+    expect(getCard('Thông tin chung')).toHaveTextContent(MASKED_ID_NO);
+    expect(asked).toHaveLength(1);
   });
 
   it('masks the numbers again once the page was left', async () => {

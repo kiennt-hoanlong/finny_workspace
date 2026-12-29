@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ReadFailure } from '@/features/approval';
 import { useReadFailureText } from '@/features/list-filter';
+import { getReadError } from '@/lib';
 import { cn, Field, FieldError, FieldLabel, MultiSelect, SelectOption } from '@mindra-ui';
 
 import { formatPartnerLabel } from '../format';
@@ -34,7 +35,8 @@ const listChoices = (...sources: ICodedRef[][]): ICodedRef[] => {
 /**
  * "Nhóm đối tác" (table 4.2, field 18): the groups the partner is in, any number up to the limit of
  * the schema. A new one has to be in use, while the partner keeps a group that has stopped (QT-35).
- * A catalog that could not be read says so in the form, with "Tải lại": what was typed stays.
+ * With no group at all the box says who adds one, and where. A catalog that could not be read says so
+ * in the form, with "Tải lại": what was typed stays.
  */
 export const PartnerGroupsField = ({ form, id, isInvalid, error }: IPartnerGroupsFieldProps) => {
   const { t } = useTranslation('partner');
@@ -45,6 +47,9 @@ export const PartnerGroupsField = ({ form, id, isInvalid, error }: IPartnerGroup
   } = useController({ control: form.control, name: 'groups' });
   const [cameWith] = useState(picked);
   const choices = listChoices(picked, cameWith, catalog.data ?? []);
+  const failure = catalog.data ? null : getReadError(catalog);
+  // Said by the box itself: there is nothing to pick, so nothing to say of picking either.
+  const isEmpty = catalog.data !== undefined && choices.length === 0;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
 
@@ -61,13 +66,13 @@ export const PartnerGroupsField = ({ form, id, isInvalid, error }: IPartnerGroup
       <FieldLabel htmlFor={id}>{t('field.groups')}</FieldLabel>
       <MultiSelect
         ref={ref}
-        aria-describedby={cn(hintId, error && errorId)}
+        aria-describedby={cn(!isEmpty && hintId, error && errorId) || undefined}
         aria-invalid={isInvalid}
         disabled={choices.length === 0}
         id={id}
         onBlur={onBlur}
         onValueChange={(ids) => onChange(choices.filter((group) => ids.includes(group.id)))}
-        placeholder={t('form.groupsPlaceholder')}
+        placeholder={t(isEmpty ? 'form.groupsEmpty' : 'form.groupsPlaceholder')}
         value={picked.map((group) => group.id)}
       >
         {choices.map((group) => (
@@ -78,12 +83,14 @@ export const PartnerGroupsField = ({ form, id, isInvalid, error }: IPartnerGroup
           </SelectOption>
         ))}
       </MultiSelect>
-      <p className={cn(styles.hint, 'mindra-text-xs-regular')} id={hintId}>
-        {t(catalog.data?.length === 0 ? 'form.groupsEmpty' : 'form.groupsHint')}
-      </p>
+      {isEmpty ? null : (
+        <p className={cn(styles.hint, 'mindra-text-xs-regular')} id={hintId}>
+          {t('form.groupsHint')}
+        </p>
+      )}
       <FieldError id={errorId}>{error}</FieldError>
-      {catalog.isLoadingError ? (
-        <ReadFailure describeError={getFailureText} error={catalog.error} onRetry={handleRetry} />
+      {failure ? (
+        <ReadFailure describeError={getFailureText} error={failure} onRetry={handleRetry} />
       ) : null}
     </Field>
   );

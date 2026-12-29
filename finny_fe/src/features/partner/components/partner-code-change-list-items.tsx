@@ -5,16 +5,15 @@ import { formatVnDateTime } from '@/lib';
 import { cn } from '@mindra-ui';
 
 import { getPartnerCodeChangePath } from '../config';
-import { usePointedCodeChange } from '../use-pointed-code-change';
 import styles from './partner-code-change-list.module.css';
 
-import type { IPartnerCodeChangeSummary } from '@finny/shared';
+import type {
+  IPartnerCodeChangeListProps,
+  IPartnerCodeChangeProps,
+} from './partner-code-change-list-table';
 
-import type { IPartnerCodeChangeListProps } from './partner-code-change-list-table';
-
-const PartnerCodeChangeItem = ({ change }: { change: IPartnerCodeChangeSummary }) => {
+const PartnerCodeChangeItem = ({ change, isPointedAt, linkRef }: IPartnerCodeChangeProps) => {
   const { t } = useTranslation('partner');
-  const { isPointedAt, linkRef } = usePointedCodeChange(change.id);
   const details = [
     t(`codeChange.status.${change.status}`),
     change.submittedBy.name,
@@ -27,7 +26,7 @@ const PartnerCodeChangeItem = ({ change }: { change: IPartnerCodeChangeSummary }
       className={cn(styles.item, isPointedAt && styles.pointed)}
     >
       <Link
-        ref={linkRef}
+        ref={isPointedAt ? linkRef : null}
         className={cn(styles.title, 'mindra-text-sm-medium')}
         to={getPartnerCodeChangePath(change.id)}
       >
@@ -39,10 +38,15 @@ const PartnerCodeChangeItem = ({ change }: { change: IPartnerCodeChangeSummary }
 };
 
 /** The requests on a phone (not drawn), after the other rows of the page: an item each. */
-export const PartnerCodeChangeListItems = ({ changes }: IPartnerCodeChangeListProps) => (
+export const PartnerCodeChangeListItems = ({ changes, pointed }: IPartnerCodeChangeListProps) => (
   <ul className={styles.list}>
     {changes.map((change) => (
-      <PartnerCodeChangeItem key={change.id} change={change} />
+      <PartnerCodeChangeItem
+        key={change.id}
+        change={change}
+        isPointedAt={change.id === pointed.id}
+        linkRef={pointed.linkRef}
+      />
     ))}
   </ul>
 );

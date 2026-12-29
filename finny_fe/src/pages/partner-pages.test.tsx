@@ -1,4 +1,5 @@
 import { EApiErrorCode, EPartnerStatus, EPermissionAction, maskPartnerNumber } from '@finny/shared';
+import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -46,6 +47,7 @@ const mergedPartner: IPartner = {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  onlineManager.setOnline(true);
 });
 
 describe('NewPartnerPage', () => {
@@ -145,6 +147,19 @@ describe('PartnerDetailPage', () => {
       '/catalogs/partners',
     );
     expect(document.title).toBe('Finny');
+  });
+
+  it('says that the connection was lost when opened offline, and shows the partner after', async () => {
+    onlineManager.setOnline(false);
+    renderAt('/catalogs/partners/pt-1');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not connect to Finny. Check the network, then press Reload',
+    );
+
+    act(() => onlineManager.setOnline(true));
+
+    expect(await screen.findByRole('heading', { level: 1, name: /^NCC0001/ })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   describe('when the server fails', () => {

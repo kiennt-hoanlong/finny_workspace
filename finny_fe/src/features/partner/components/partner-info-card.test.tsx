@@ -364,7 +364,7 @@ describe('PartnerInfoCard: the numbers of a person (QT-34)', () => {
     await userEvent.click(show);
     await userEvent.click(screen.getByRole('button', { name: 'Hiện Mã số thuế' }));
 
-    expect(revealed).toHaveLength(1);
+    await waitFor(() => expect(revealed).toHaveLength(1));
   });
 
   it.each([

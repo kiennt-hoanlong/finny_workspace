@@ -5,14 +5,24 @@ import { formatVnDateTime } from '@/lib';
 import { cn, DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
 
 import { getPartnerCodeChangePath } from '../config';
-import { usePointedCodeChange } from '../use-pointed-code-change';
 import styles from './partner-code-change-list.module.css';
 
 import type { IPartnerCodeChangeSummary } from '@finny/shared';
 import type { MouseEvent } from 'react';
 
+import type { IPointedCodeChange } from '../use-pointed-code-change';
+
 export interface IPartnerCodeChangeListProps {
   changes: IPartnerCodeChangeSummary[];
+  /** The request the address points at. */
+  pointed: IPointedCodeChange;
+}
+
+export interface IPartnerCodeChangeProps {
+  change: IPartnerCodeChangeSummary;
+  /** The address points at it: it is marked, and `linkRef` is for its link. */
+  isPointedAt: boolean;
+  linkRef: IPointedCodeChange['linkRef'];
 }
 
 /** The link opens the page itself: the row under it must not open it a second time. */
@@ -24,10 +34,9 @@ const keepClickInLink = (event: MouseEvent<HTMLAnchorElement>): void => {
  * One request. The whole row opens its page; the link of the first cell is the way in for the
  * keyboard, screen readers and a new tab.
  */
-const PartnerCodeChangeRow = ({ change }: { change: IPartnerCodeChangeSummary }) => {
+const PartnerCodeChangeRow = ({ change, isPointedAt, linkRef }: IPartnerCodeChangeProps) => {
   const { t } = useTranslation('partner');
   const navigate = useNavigate();
-  const { isPointedAt, linkRef } = usePointedCodeChange(change.id);
   const path = getPartnerCodeChangePath(change.id);
 
   const handleOpen = (): void => {
@@ -41,7 +50,7 @@ const PartnerCodeChangeRow = ({ change }: { change: IPartnerCodeChangeSummary })
       onClick={handleOpen}
     >
       <GridCell type="link">
-        <Link ref={linkRef} onClick={keepClickInLink} to={path}>
+        <Link ref={isPointedAt ? linkRef : null} onClick={keepClickInLink} to={path}>
           {change.oldCode}
         </Link>
       </GridCell>
@@ -54,7 +63,7 @@ const PartnerCodeChangeRow = ({ change }: { change: IPartnerCodeChangeSummary })
 };
 
 /** The requests from a tablet up (Figma 739:82822). */
-export const PartnerCodeChangeListTable = ({ changes }: IPartnerCodeChangeListProps) => {
+export const PartnerCodeChangeListTable = ({ changes, pointed }: IPartnerCodeChangeListProps) => {
   const { t } = useTranslation('partner');
 
   return (
@@ -78,7 +87,12 @@ export const PartnerCodeChangeListTable = ({ changes }: IPartnerCodeChangeListPr
       </GridHead>
       <GridBody>
         {changes.map((change) => (
-          <PartnerCodeChangeRow key={change.id} change={change} />
+          <PartnerCodeChangeRow
+            key={change.id}
+            change={change}
+            isPointedAt={change.id === pointed.id}
+            linkRef={pointed.linkRef}
+          />
         ))}
       </GridBody>
     </DataGrid>

@@ -1,5 +1,6 @@
 import { ReadFailure } from '@/features/approval';
 import { useReadFailureText } from '@/features/list-filter';
+import { getReadError } from '@/lib';
 import { cn, Skeleton } from '@mindra-ui';
 
 import styles from './partner-section-rows.module.css';
@@ -25,25 +26,27 @@ export const PartnerSectionRows = <TRow,>({
   children,
 }: IPartnerSectionRowsProps<TRow>) => {
   const getFailureText = useReadFailureText();
+  const error = getReadError(query);
 
   const handleRetry = (): void => {
     void query.refetch();
   };
 
-  if (query.isPending) {
-    return (
-      <div aria-busy="true" className={styles.loading}>
-        <Skeleton className={styles.skeleton} />
-        <Skeleton className={styles.skeleton} />
-      </div>
-    );
-  }
-  const notice = query.isError ? (
+  const notice = error ? (
     <div className={styles.notice}>
-      <ReadFailure describeError={getFailureText} error={query.error} onRetry={handleRetry} />
+      <ReadFailure describeError={getFailureText} error={error} onRetry={handleRetry} />
     </div>
   ) : null;
-  if (query.isLoadingError) return notice;
+  if (!query.data) {
+    return (
+      notice ?? (
+        <div aria-busy="true" className={styles.loading}>
+          <Skeleton className={styles.skeleton} />
+          <Skeleton className={styles.skeleton} />
+        </div>
+      )
+    );
+  }
   const empty = emptyText ? (
     <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{emptyText}</p>
   ) : null;

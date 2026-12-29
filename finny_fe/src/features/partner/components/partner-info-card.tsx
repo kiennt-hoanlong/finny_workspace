@@ -5,6 +5,7 @@ import { formatVnDateTime } from '@/lib';
 
 import { formatPartnerLabel } from '../format';
 import { PartnerFieldList } from './partner-field-list';
+import styles from './partner-info-card.module.css';
 import { PartnerOldCodes } from './partner-old-codes';
 import { PartnerPersonNumber } from './partner-person-number';
 import { PartnerSectionCard } from './partner-section-card';
@@ -70,7 +71,10 @@ export const PartnerInfoCard = ({ partner, reveal }: IPartnerInfoCardProps) => {
       label: t('field.groups'),
       value: partner.groups.length > 0 ? partner.groups.map(formatPartnerLabel).join(', ') : null,
     },
-    { label: t('field.note'), value: partner.note },
+    {
+      label: t('field.note'),
+      value: partner.note && <span className={styles.note}>{partner.note}</span>,
+    },
     { label: t('field.source'), value: <PartnerSource partner={partner} /> },
     { label: t('field.createdAt'), value: formatVnDateTime(new Date(partner.createdAt)) },
     { label: t('field.oldCodes'), value: <PartnerOldCodes partnerId={partner.id} /> },

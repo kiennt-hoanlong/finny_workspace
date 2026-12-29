@@ -97,12 +97,13 @@ describe('PartnerGroupsField', () => {
     const box = screen.getByRole('combobox', { name: 'Nhóm đối tác' });
     expect(box).toHaveAccessibleDescription('Chọn một hoặc nhiều nhóm');
     await waitFor(() =>
-      expect(box).toHaveAccessibleDescription(
+      expect(box).toHaveTextContent(
         'Chưa có nhóm đối tác. Người có quyền Sửa thêm nhóm ở nút Nhóm đối tác của màn danh bạ',
       ),
     );
     expect(box).toBeDisabled();
-    expect(box).toHaveTextContent('Chọn nhóm');
+    expect(box).not.toHaveAccessibleDescription();
+    expect(screen.queryByText('Chọn một hoặc nhiều nhóm')).not.toBeInTheDocument();
   });
 
   it('says why the groups could not be read, and reads them again: what was typed stays', async () => {

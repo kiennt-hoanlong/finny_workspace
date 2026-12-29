@@ -186,6 +186,24 @@ describe('an old code that leads to its request (UC 4.3 step 1)', () => {
     expect(screen.getByRole('link', { name: 'DT00126' })).toHaveFocus();
   });
 
+  it('leaves the reader where they are when the grid turns into items', async () => {
+    serveChanges();
+    const { queryClient } = renderCard();
+    await screen.findByRole('table');
+    const oldCode = screen.getByRole('link', { name: 'Mã cũ DT00126' });
+    await userEvent.click(oldCode);
+    act(() => oldCode.focus());
+
+    // The window has narrowed by the time the card shows what was read again.
+    stubViewportWidth(375);
+    serveChanges(partnerCodeChangeSummaryFixtures.slice(-1));
+    await act(async () => queryClient.invalidateQueries());
+
+    expect(await screen.findByRole('listitem')).toHaveAttribute('aria-current', 'true');
+    expect(oldCode).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
   it('is found once the requests are read, on the page opened by such an address', async () => {
     serveChanges();
     renderCard('#code-change-pcc-20');

@@ -106,7 +106,7 @@ describe('the history of the partner page', () => {
     });
 
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
-    expect(reads).toBe(2);
+    await waitFor(() => expect(reads).toBe(2));
     expect(result.current.history.isRefetching).toBe(true);
   });
 });

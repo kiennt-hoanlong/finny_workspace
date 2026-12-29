@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { ReadFailure } from '@/features/approval';
 import { useReadFailureText } from '@/features/list-filter';
+import { getReadError } from '@/lib';
 import { Skeleton } from '@mindra-ui';
 
 import { getPartnerCodeChangeHash, getPartnerPath } from '../config';
@@ -41,18 +42,19 @@ const PartnerOldCode = ({ code, codeChangeId, mergedPartner }: IPartnerOldCode) 
 export const PartnerOldCodes = ({ partnerId }: { partnerId: string }) => {
   const { t } = useTranslation('partner');
   const getFailureText = useReadFailureText();
-  const { data, error, isPending, refetch } = usePartnerProvenanceQuery(partnerId);
+  const query = usePartnerProvenanceQuery(partnerId);
+  const { data } = query;
+  const error = getReadError(query);
 
   const handleRetry = (): void => {
-    void refetch();
+    void query.refetch();
   };
 
-  if (isPending) return <Skeleton aria-busy="true" className={styles.reading} />;
   const notice = error ? (
     <ReadFailure describeError={getFailureText} error={error} onRetry={handleRetry} />
   ) : null;
   // What was read before stays under the notice, as in the other cards.
-  if (!data) return notice;
+  if (!data) return notice ?? <Skeleton aria-busy="true" className={styles.reading} />;
   return (
     <>
       {notice}

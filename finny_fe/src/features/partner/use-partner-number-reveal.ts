@@ -18,6 +18,8 @@ export interface IPartnerNumberReveal {
   shown: IPartnerRevealedNumbers | null;
   isPending: boolean;
   toggle: () => void;
+  /** Masks them again, as saving a form of the page does (QT-34 c). */
+  hide: () => void;
 }
 
 /**
@@ -36,7 +38,9 @@ export const usePartnerNumberReveal = ({
   const { showToast } = useToast();
   const canUpdate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
   const { data, variables, mutate, reset, isPending } = useRevealPartnerNumbersMutation();
-  const shown = data !== undefined && variables.updatedAt === updatedAt ? data : null;
+  const canReveal = kind === EPartnerKind.Individual && canUpdate;
+  const isAskedNow = data !== undefined && variables.updatedAt === updatedAt;
+  const shown = canReveal && isAskedNow ? data : null;
 
   const describeError = (error: unknown): string =>
     getPartnerErrorText(error, 'change', t, tCommon);
@@ -50,9 +54,10 @@ export const usePartnerNumberReveal = ({
     );
 
   return {
-    canReveal: kind === EPartnerKind.Individual && canUpdate,
+    canReveal,
     shown,
     isPending,
     toggle: shown ? reset : show,
+    hide: reset,
   };
 };

@@ -2,15 +2,15 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
-import { ForbiddenState, NotFoundState, PageTitle } from '@/components/common';
+import { ForbiddenState, ListSkeleton, NotFoundState, PageTitle } from '@/components/common';
 import { PARTNERS_PATH, usePartnerQuery } from '@/features/partner';
 import { hasErrorCode } from '@/lib';
-import { Skeleton } from '@mindra-ui';
-
-import styles from './partner-page.module.css';
 
 import type { IPartner } from '@finny/shared';
 import type { ReactNode } from 'react';
+
+/** Placeholders while the partner loads. */
+const LOADING_ROWS = 4;
 
 interface IPartnerLoaderProps {
   /** The page, once the partner named by the `:id` of the route is here. */
@@ -40,7 +40,8 @@ export const PartnerLoader = ({ children }: IPartnerLoaderProps) => {
   const { id = '' } = useParams();
   const { data: partner, error, isPending } = usePartnerQuery(id);
 
-  if (isPending) return <Skeleton aria-busy="true" className={styles.skeleton} />;
+  // Offline, it says that the connection was lost.
+  if (isPending) return <ListSkeleton rows={LOADING_ROWS} />;
   // BAD_REQUEST: the id in the URL is not a UUID, so no such partner can exist.
   if (hasErrorCode(error, EApiErrorCode.NotFound, EApiErrorCode.BadRequest)) {
     return <PartnerNotFound code={error.mentions[0]} />;

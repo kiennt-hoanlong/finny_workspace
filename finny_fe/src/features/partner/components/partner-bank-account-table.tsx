@@ -71,11 +71,12 @@ const PartnerBankAccountRow = ({
   revealed,
 }: IPartnerBankAccountRowProps) => {
   const { t } = useTranslation('partner');
+  const { accountNo } = revealBankAccount(account, revealed);
 
   return (
     <GridRow>
       <GridCell title={account.bank.shortName}>{account.bank.shortName}</GridCell>
-      <GridCell>{revealBankAccount(account, revealed).accountNo}</GridCell>
+      <GridCell title={accountNo}>{accountNo}</GridCell>
       {isWide ? (
         <>
           <GridCell title={account.accountHolder ?? undefined}>{account.accountHolder}</GridCell>

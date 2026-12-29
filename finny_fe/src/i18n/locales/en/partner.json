@@ -816,7 +816,7 @@
       "mergedPartner": "Merged partner",
       "foreignBankName": "Bank name"
     },
-    "open": "See the change at {{time}}",
+    "open": "See the change, {{time}}",
     "compareTitle": "Change at {{time}}",
     "close": "Close"
   },

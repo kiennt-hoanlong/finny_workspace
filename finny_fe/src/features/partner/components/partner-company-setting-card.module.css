@@ -76,21 +76,15 @@
 
 /* Phone (not drawn): an item per company, its name and "Sửa", then each value under its title. */
 .list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  composes: list from './partner-card-rows.module.css';
 }
 
 .item {
+  composes: item from './partner-card-rows.module.css';
   display: flex;
   flex-direction: column;
   gap: var(--mindra-space-2);
   padding: var(--mindra-space-3) var(--mindra-space-4);
-  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
-}
-
-.item:last-child {
-  border-bottom: 0;
 }
 
 .itemHeader {

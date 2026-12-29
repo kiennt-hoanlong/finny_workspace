@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { formatVnDateTime } from '@/lib';
+import { formatVnMomentText } from '@/lib';
 import {
   Button,
   DataGrid,
@@ -61,7 +61,6 @@ interface IPartnerHistoryDialogProps {
 export const PartnerHistoryDialog = ({ entry, onClose }: IPartnerHistoryDialogProps) => {
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
-  const time = formatVnDateTime(new Date(entry.occurredAt));
   const subject = formatHistorySubject(entry, t);
   const details = [
     entry.actorName ?? tCommon('history.system'),
@@ -72,7 +71,9 @@ export const PartnerHistoryDialog = ({ entry, onClose }: IPartnerHistoryDialogPr
   return (
     <Dialog open className={styles.dialog} onOpenChange={onClose}>
       <DialogHeader className={styles.header}>
-        <DialogTitle>{t('history.compareTitle', { time })}</DialogTitle>
+        <DialogTitle>
+          {t('history.compareTitle', { time: formatVnMomentText(entry.occurredAt) })}
+        </DialogTitle>
         <DialogDescription className={styles.details}>{details.join(' · ')}</DialogDescription>
       </DialogHeader>
       <div className={styles.body}>

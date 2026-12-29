@@ -816,7 +816,7 @@
       "mergedPartner": "Đối tác bị gộp",
       "foreignBankName": "Tên ngân hàng"
     },
-    "open": "Xem thay đổi lúc {{time}}",
+    "open": "Xem thay đổi, {{time}}",
     "compareTitle": "Thay đổi lúc {{time}}",
     "close": "Đóng"
   },

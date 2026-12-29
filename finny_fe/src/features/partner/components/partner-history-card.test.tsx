@@ -98,11 +98,11 @@ describe('PartnerHistoryCard (UC 4.3 step 3, design 4.3)', () => {
   it('opens a row to compare its fields before and after, and gives the focus back', async () => {
     serveHistory(partnerHistoryFixtures);
     renderCard();
-    const open = await screen.findByRole('button', { name: 'Xem thay đổi lúc 06/01/2027 08:05' });
+    const open = await screen.findByRole('button', { name: 'Xem thay đổi, 06/01/2027 08:05' });
 
     await userEvent.click(open);
 
-    const dialog = await screen.findByRole('dialog', { name: 'Thay đổi lúc 06/01/2027 08:05' });
+    const dialog = await screen.findByRole('dialog', { name: 'Thay đổi lúc 08:05 06/01/2027' });
     expect(within(dialog).getByText('Kế toán trưởng · Sửa')).toBeInTheDocument();
     const [head, ...lines] = within(dialog).getAllByRole('row');
     expect(head).toHaveTextContent('TrườngTrướcSau');
@@ -120,7 +120,7 @@ describe('PartnerHistoryCard (UC 4.3 step 3, design 4.3)', () => {
 
     await userEvent.click(await screen.findByText('Tên gọi khác Cty Thiết bị An Phú'));
 
-    const dialog = await screen.findByRole('dialog', { name: 'Thay đổi lúc 08/01/2027 14:15' });
+    const dialog = await screen.findByRole('dialog', { name: 'Thay đổi lúc 14:15 08/01/2027' });
     // The record is named: "Thêm" alone would not say what was added.
     expect(
       within(dialog).getByText('Kế toán viên · Thêm · Tên gọi khác Cty Thiết bị An Phú'),
@@ -134,7 +134,7 @@ describe('PartnerHistoryCard (UC 4.3 step 3, design 4.3)', () => {
     renderCard();
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Xem thay đổi lúc 07/01/2027 09:30' }),
+      await screen.findByRole('button', { name: 'Xem thay đổi, 07/01/2027 09:30' }),
     );
 
     const dialog = await screen.findByRole('dialog');
@@ -153,7 +153,7 @@ describe('PartnerHistoryCard (UC 4.3 step 3, design 4.3)', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     await userEvent.click(item);
 
-    const dialog = await screen.findByRole('dialog', { name: 'Thay đổi lúc 12/01/2027 10:00' });
+    const dialog = await screen.findByRole('dialog', { name: 'Thay đổi lúc 10:00 12/01/2027' });
     expect(within(dialog).getByText('Nội dung xác minh')).toBeInTheDocument();
   });
 
