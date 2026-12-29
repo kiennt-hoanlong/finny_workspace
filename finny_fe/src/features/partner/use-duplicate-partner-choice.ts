@@ -9,15 +9,18 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
+import { useIsMounted } from '@/lib';
 
 import { useUpdatePartnerMutation } from './hooks';
 import { getPartnerErrorText } from './partner-error-text';
 import { useAddPartnerAliasMutation } from './use-partner-form-requests';
+import { usePartnerToast } from './use-partner-toast';
 
 import type {
   IPartner,
   IPartnerDuplicateCandidate,
   IPartnerDuplicateSuggestion,
+  IPartnerWithSavedAlias,
 } from '@finny/shared';
 
 import type { IPartnerConfirmDialogError } from './components/partner-confirm-dialog';
@@ -49,10 +52,11 @@ interface IDuplicatePartnerChoiceOptions {
   /** What the dialog offers; `null` while it is closed. */
   duplicates: IPartnerDuplicates | null;
   /**
-   * "Dùng đối tác này" went through: nothing was created, the name typed is kept. The partner is
-   * the one the server answered the name with, so it holds the version the server saved last.
+   * "Dùng đối tác này" went through: nothing was created, the name typed is kept, and the user was
+   * told so. The partner is the one the server answered the name with, so it holds the version the
+   * server saved last. Not called once the form was left.
    */
-  onUsedExisting: (partner: IPartner) => void;
+  onUsedExisting: (partner: IPartnerWithSavedAlias) => void;
   /**
    * "Không phải, thêm đối tác mới", once QT-22 d is answered where it asks. `change` holds what
    * that answer takes off the form: the mark of a company of the group.
@@ -79,25 +83,20 @@ export const useDuplicatePartnerChoice = ({
 }: IDuplicatePartnerChoiceOptions) => {
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
+  const toast = usePartnerToast();
+  const isMounted = useIsMounted();
   const canReactivate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
-  const aliasAddition = useAddPartnerAliasMutation();
-  const reactivation = useUpdatePartnerMutation();
   const [prompt, setPrompt] = useState<IDuplicatePartnerPrompt | null>(null);
   // QT-22 g for a user without the Delete cell: the partner is not used, and nothing is sent.
   const [blocked, setBlocked] = useState<IPartnerDuplicateCandidate | null>(null);
 
-  const reset = (): void => {
+  const aliasAddition = useAddPartnerAliasMutation((used) => {
+    toast.showUsedExisting(used);
+    if (!isMounted()) return;
+    // The question of "Dùng lại" goes too: nothing stays open under what comes next.
     setPrompt(null);
-    setBlocked(null);
-    aliasAddition.reset();
-    reactivation.reset();
-  };
-
-  // The question of "Dùng lại" goes too: nothing stays open under what comes next.
-  const finish = (partner: IPartner): void => {
-    setPrompt(null);
-    onUsedExisting(partner);
-  };
+    onUsedExisting(used);
+  });
 
   /**
    * QT-22 b: the name typed becomes another name of the partner. Sent even for a name the partner
@@ -106,7 +105,17 @@ export const useDuplicatePartnerChoice = ({
    */
   const goOnWith = ({ id }: Pick<IPartner, 'id'>): void => {
     if (!duplicates) return;
-    aliasAddition.mutate({ id, input: { name: duplicates.input.name } }, { onSuccess: finish });
+    aliasAddition.mutate({ id, input: { name: duplicates.input.name } });
+  };
+  // "Dùng lại" is one press that takes two requests: the second goes once the first is done, even
+  // when the form was left between them.
+  const reactivation = useUpdatePartnerMutation(goOnWith);
+
+  const reset = (): void => {
+    setPrompt(null);
+    setBlocked(null);
+    aliasAddition.reset();
+    reactivation.reset();
   };
 
   /** "Dùng đối tác này" on the partner picked. */
@@ -145,10 +154,7 @@ export const useDuplicatePartnerChoice = ({
     if (!prompt) return;
     aliasAddition.reset();
     // The body holds the status alone: with any other field the server asks for Update too.
-    reactivation.mutate(
-      { id: prompt.partner.id, input: { status: EPartnerStatus.Active } },
-      { onSuccess: goOnWith },
-    );
+    reactivation.mutate({ id: prompt.partner.id, input: { status: EPartnerStatus.Active } });
   };
 
   // The question over the dialog holds what its "Dùng lại" sent; the dialog, what it sent itself.

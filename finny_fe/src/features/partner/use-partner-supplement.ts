@@ -6,12 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { useWritePermission } from '@/features/access';
 import { hasErrorCode, useIsMounted } from '@/lib';
 
-import { isNewPartnerName, toPartnerSupplementInput } from './format';
+import { toPartnerSupplementInput } from './format';
 import { useUpdatePartnerMutation } from './hooks';
 import { getPartnerErrorText, isPartnerOutOfDate } from './partner-error-text';
 import { usePartnerToast } from './use-partner-toast';
 
-import type { IPartner } from '@finny/shared';
+import type { IPartner, IPartnerWithSavedAlias } from '@finny/shared';
 
 import type { IPartnerConfirmDialogError } from './components/partner-confirm-dialog';
 import type { TPartnerSupplementInput } from './format';
@@ -20,9 +20,7 @@ import type { TPartnerFormInput } from './schemas';
 /** "Bổ sung thông tin còn thiếu?" (QT-22 c), asked once the name typed is kept for the partner. */
 export interface IPartnerSupplementQuestion {
   /** The partner used, as the server answered the name with it: "Bổ sung" sends its version. */
-  partner: IPartner;
-  /** The name typed on the form. */
-  typedName: string;
+  partner: IPartnerWithSavedAlias;
   /** What "Bổ sung" fills in, worked out when the question opens: never empty. */
   input: TPartnerSupplementInput;
 }
@@ -33,8 +31,8 @@ interface IPartnerSupplementOptions {
 }
 
 /**
- * The description, by what the question fills in and by whether the name typed is the partner's
- * own name, which is not kept again as another name.
+ * The description, by what the question fills in and by whether the name typed was kept as another
+ * name: one the partner carries already was not.
  */
 const DESCRIPTION_KEYS = {
   newName: {
@@ -58,12 +56,12 @@ const getFilledFields = ({
 };
 
 /**
- * QT-22 c where a partner is added (the form, later "Tạo nhanh" of UC 4.4): once "Dùng đối tác
- * này" kept the name typed, a user who holds the Update cell is asked to fill in the tax code or
- * the address typed that the partner lacks. Anyone else is asked nothing: keeping the name needed
- * only Create (b). The body holds the fields asked and the version the partner came with, nothing
- * else, so the Update cell is all it needs, and a partner saved by someone since is refused
- * ("Hai người sửa cùng lúc").
+ * QT-22 c where a partner is added (the form, "Tạo nhanh" of UC 4.4): once "Dùng đối tác này" kept
+ * the name typed, a user who holds the Update cell is asked to fill in the tax code or the address
+ * typed that the partner lacks. Anyone else is asked nothing: keeping the name needed only Create
+ * (b). The body holds the fields asked and the version the partner came with, nothing else, so the
+ * Update cell is all it needs, and a partner saved by someone since is refused ("Hai người sửa
+ * cùng lúc").
  */
 export const usePartnerSupplement = ({ onDone }: IPartnerSupplementOptions) => {
   const { t } = useTranslation('partner');
@@ -83,11 +81,11 @@ export const usePartnerSupplement = ({ onDone }: IPartnerSupplementOptions) => {
   });
 
   /** Opens the question when the user may fill something in; says whether it did. */
-  const ask = (partner: IPartner, typed: TPartnerFormInput): boolean => {
+  const ask = (partner: IPartnerWithSavedAlias, typed: TPartnerFormInput): boolean => {
     const input = toPartnerSupplementInput(partner, typed);
     if (!canUpdate || Object.keys(input).length === 0) return false;
     supplement.reset();
-    setQuestion({ partner, typedName: typed.name, input });
+    setQuestion({ partner, input });
     return true;
   };
 
@@ -112,16 +110,14 @@ export const usePartnerSupplement = ({ onDone }: IPartnerSupplementOptions) => {
     if (question) finish(question.partner);
   };
 
-  const describeQuestion = ({ partner, typedName, input }: IPartnerSupplementQuestion): string => {
-    const nameKey = isNewPartnerName({ name: partner.name, aliases: [] }, typedName)
-      ? 'newName'
-      : 'knownName';
+  const describeQuestion = ({ partner, input }: IPartnerSupplementQuestion): string => {
+    const nameKey = partner.savedAlias === null ? 'knownName' : 'newName';
     return t(DESCRIPTION_KEYS[nameKey][getFilledFields(input)], {
       code: partner.code,
       name: partner.name,
       taxCode: input.taxCode,
       address: input.address,
-      typedName,
+      typedName: partner.savedAlias,
     });
   };
 

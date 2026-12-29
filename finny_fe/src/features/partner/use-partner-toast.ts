@@ -5,15 +5,19 @@ import { useToast } from '@mindra-ui';
 
 import { getBankAccountEnding } from './bank-account-format';
 import { formatCodeChangeStepActor } from './code-change-format';
+import { formatUsedPartner } from './format';
 
 import type {
   ICodedRef,
   IPartner,
   IPartnerBankAccount,
   IPartnerCodeChange,
+  IPartnerWithSavedAlias,
   ISavedPartner,
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
+
+import type { TPartnerRole } from './types';
 
 type TPartnerCode = Pick<IPartner, 'code'>;
 
@@ -36,6 +40,11 @@ export const usePartnerToast = () => {
       const others = createdMergeSuggestions.map(({ other }) => other.code).join(', ');
       showDone(others ? 'savedWithMerge' : 'saved', { code, others });
     },
+    /** QT-22 b: used in place of a new one. */
+    showUsedExisting: (used: IPartnerWithSavedAlias): void => showToast(formatUsedPartner(used, t)),
+    /** QT-33 d: the role the account of the journal line asks for. */
+    showRoleAdded: ({ code }: TPartnerCode, role: TPartnerRole): void =>
+      showDone('roleAdded', { code, role: t(`role.${role}`) }),
     /** QT-22 c. `filled`: a key of `toast.supplemented`. */
     showSupplemented: ({ code }: TPartnerCode, filled: 'taxCode' | 'address' | 'both'): void =>
       showDone(`supplemented.${filled}`, { code }),

@@ -1,4 +1,5 @@
 import type {
+  IAccountView,
   ICreatePartnerBankAccountInput,
   IPartnerBankAccount,
   IUpdatePartnerBankAccountInput,
@@ -95,3 +96,12 @@ export interface IUpdatePartnerCompanySettingVariables {
   companyId: string;
   input: TUpdatePartnerCompanySettingInput;
 }
+
+/** A "tư cách" of a partner (QT-05): a key of `role`. */
+export type TPartnerRole = 'customer' | 'supplier';
+
+/**
+ * The account of the journal line a partner is put on: its "Nguồn ngày đến hạn" tells which role
+ * the partner is expected to have (QT-33 a), and its code is named to the user.
+ */
+export type TPartnerLineAccount = Pick<IAccountView, 'code' | 'dueDateSource'>;

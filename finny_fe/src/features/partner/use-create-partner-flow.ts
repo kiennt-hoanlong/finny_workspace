@@ -9,14 +9,27 @@ import {
 } from './use-partner-form-requests';
 import { usePartnerSupplement } from './use-partner-supplement';
 
-import type { ICreatePartnerInput, IPartner, ISavedPartner } from '@finny/shared';
+import type {
+  ICreatePartnerInput,
+  IPartner,
+  IPartnerWithSavedAlias,
+  ISavedPartner,
+  TPartnerFormSource,
+} from '@finny/shared';
 
 import type { TPartnerFormInput } from './schemas';
 import type { IPartnerDuplicates } from './use-duplicate-partner-choice';
 
 interface ICreatePartnerFlowOptions {
+  /** Where the partner is added (QT-28). Left out: on the form of the directory. */
+  source?: TPartnerFormSource;
   /** The partner is added. Runs even once the form was left: it opens a page only while it shows. */
   onCreated: (partner: ISavedPartner) => void;
+  /**
+   * "Dùng đối tác này" went through: for who puts the partner somewhere at once, before the
+   * question of QT-22 c (UC 4.4 4a).
+   */
+  onUse?: (partner: IPartner) => void;
   /**
    * "Dùng đối tác này" went through, and so did the question of QT-22 c where it was asked:
    * nothing was created, the user goes on with this partner.
@@ -32,7 +45,9 @@ interface ICreatePartnerFlowOptions {
  * another partner (QT-22).
  */
 export const useCreatePartnerFlow = ({
+  source,
   onCreated,
+  onUse,
   onUsedExisting,
   onFieldError,
 }: ICreatePartnerFlowOptions) => {
@@ -42,11 +57,14 @@ export const useCreatePartnerFlow = ({
   const [checkedInput, setCheckedInput] = useState<TPartnerFormInput | null>(null);
 
   const create = (input: ICreatePartnerInput): void => {
-    creation.mutate(input, {
-      onError: (error) => {
-        if (isPartnerFieldError(error)) onFieldError(error);
+    creation.mutate(
+      { ...input, source },
+      {
+        onError: (error) => {
+          if (isPartnerFieldError(error)) onFieldError(error);
+        },
       },
-    });
+    );
   };
 
   const duplicates: IPartnerDuplicates | null =
@@ -73,16 +91,15 @@ export const useCreatePartnerFlow = ({
   const supplement = usePartnerSupplement({ onDone: onUsedExisting });
 
   /**
-   * The name typed is kept for the partner used (QT-22 b). What the form typed that the partner
-   * lacks is asked about first (c): the dialog closes under the question. The question keeps what
-   * it needs of the form.
+   * The name typed is kept for the partner used (QT-22 b), and the dialog closes. What the form
+   * typed that the partner lacks is asked about first (c): the question keeps what it needs of the
+   * form.
    */
-  const goOnWithExisting = (partner: IPartner): void => {
-    if (duplicates && supplement.ask(partner, duplicates.input)) {
-      search.reset();
-      return;
-    }
-    onUsedExisting(partner);
+  const goOnWithExisting = (partner: IPartnerWithSavedAlias): void => {
+    search.reset();
+    onUse?.(partner);
+    const isAsked = duplicates !== null && supplement.ask(partner, duplicates.input);
+    if (!isAsked) onUsedExisting(partner);
   };
 
   const choice = useDuplicatePartnerChoice({

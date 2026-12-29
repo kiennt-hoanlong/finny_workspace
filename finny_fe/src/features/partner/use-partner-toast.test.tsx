@@ -11,7 +11,7 @@ import {
 
 import { usePartnerToast } from './use-partner-toast';
 
-import type { IPartnerCodeChange, ISavedPartner } from '@finny/shared';
+import type { IPartnerCodeChange, IPartnerWithSavedAlias, ISavedPartner } from '@finny/shared';
 
 type TSay = (toast: ReturnType<typeof usePartnerToast>) => void;
 
@@ -32,6 +32,13 @@ const savePartner = (others: string[] = []): ISavedPartner => ({
     id: `pms-${code}`,
     other: { id: `pt-${code}`, code, name: code },
   })),
+});
+
+/** The partner DT00125 as "Dùng đối tác này" answers with it. */
+const usedPartner = (savedAlias: string | null): IPartnerWithSavedAlias => ({
+  ...partnerFixture,
+  code: 'DT00125',
+  savedAlias,
 });
 
 const DT00125 = { code: 'DT00125' };
@@ -59,6 +66,16 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
       'Đã lưu. Đối tác này có dấu hiệu trùng với NCC-07, đã tạo đề xuất gộp để kế toán xem lại',
       (toast) => toast.showSaved(savePartner(['NCC-07'])),
     ],
+    [
+      'Đã dùng DT00125. Tên Cty Minh An được lưu làm tên gọi khác',
+      (toast) => toast.showUsedExisting(usedPartner('Cty Minh An')),
+    ],
+    ['Đã dùng DT00125', (toast) => toast.showUsedExisting(usedPartner(null))],
+    [
+      'Đã thêm tư cách Nhà cung cấp cho KH-03',
+      (toast) => toast.showRoleAdded({ code: 'KH-03' }, 'supplier'),
+    ],
+    ['Đã thêm tư cách Khách hàng cho DT00125', (toast) => toast.showRoleAdded(DT00125, 'customer')],
     [
       'Đã bổ sung Mã số thuế cho DT00125',
       (toast) => toast.showSupplemented(savePartner(), 'taxCode'),

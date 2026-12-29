@@ -1,9 +1,14 @@
+import { EPermissionAction } from '@finny/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 
 import {
+  fillNewPartner,
   FIN03_LEADS_AWAY,
+  fin03Cells,
+  partnerDuplicateSuggestionFixtures,
+  press,
   refuseConsoleErrors,
   renderFin02App,
   server,
@@ -30,14 +35,34 @@ const SAID_BY_FORM: Record<string, string> = {
   'Sửa đối tác': 'Đã lưu đối tác NCC0001',
 };
 
-const SAVES: ILateSave[] = FIN03_LEADS_AWAY.map(({ fill, save, ...row }) => ({
-  ...row,
-  send: async () => {
-    await fill();
-    await save();
+const SAVES: ILateSave[] = [
+  ...FIN03_LEADS_AWAY.map(({ fill, save, ...row }) => ({
+    ...row,
+    send: async () => {
+      await fill();
+      await save();
+    },
+    said: SAID_BY_FORM[row.name] ?? '',
+  })),
+  {
+    name: 'Dùng đối tác này',
+    files: ['partner/use-duplicate-partner-choice.ts'],
+    route: '/catalogs/partners/new',
+    permissions: fin03Cells(EPermissionAction.Create),
+    serve: () =>
+      server.use(
+        http.post('*/api/backend/partners/duplicate-suggestions', () =>
+          HttpResponse.json(partnerDuplicateSuggestionFixtures),
+        ),
+      ),
+    send: async () => {
+      await fillNewPartner();
+      await press('Lưu');
+      await press('Dùng đối tác này');
+    },
+    said: 'Đã dùng NCC0001. Tên Minh An được lưu làm tên gọi khác',
   },
-  said: SAID_BY_FORM[row.name] ?? '',
-}));
+];
 
 /** Every write waits for the call of the function given; the common handlers answer it then. */
 const holdWrites = () => {
