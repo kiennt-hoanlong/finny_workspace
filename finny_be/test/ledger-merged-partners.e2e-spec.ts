@@ -364,6 +364,39 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
     expect(await readBalances(hoanLong, january)).toEqual(ofJanuary);
   });
 
+  it('counts for the partner kept in a period opened after the merge, locked later or not', async () => {
+    const { december, january } = hoanLong;
+    const { dt00125, dt00131 } = customers;
+    await sell(hoanLong, '2026-12-10', dt00125, 30);
+    await collect(hoanLong, '2026-12-15', dt00131, 12.5);
+    await lock(hoanLong, december);
+    await mergeThroughSuggestion(app, dt00125, dt00131);
+
+    const march = await addPeriod(books.company.id, 2027, 3, ['2027-03-01', '2027-03-31']);
+    await sell(hoanLong, '2027-03-10', dt00125, 2);
+
+    const ofMarch = {
+      parties: { DT00125: [17.5, 0, 2, 0, 19.5, 0] },
+      trialBalance: [17.5, 0, 2, 0, 19.5, 0],
+    };
+    expect(await readBalances(hoanLong, march)).toEqual(ofMarch);
+    expect(await readSubLedger(hoanLong, dt00131, periodsOf(march))).toEqual({
+      party: partyOf(dt00125),
+      opening: 17.5,
+      lines: [['DT00125', 'DT00125', 2]],
+      closing: 19.5,
+    });
+
+    for (const period of [january, books.february, march]) {
+      await lock(hoanLong, period);
+    }
+    expect(await readBalances(hoanLong, march)).toEqual(ofMarch);
+    expect((await readBalances(hoanLong, december)).parties).toEqual({
+      DT00125: [0, 0, 30, 0, 30, 0],
+      DT00131: [0, 0, 0, 12.5, 0, 12.5],
+    });
+  });
+
   it('goes by the periods that the days of a sub-ledger touch', async () => {
     const { december } = hoanLong;
     const { dt00125, dt00131 } = customers;
