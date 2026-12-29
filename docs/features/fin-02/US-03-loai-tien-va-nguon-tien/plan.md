@@ -237,7 +237,7 @@ Trong các bảng, "mới" là case thêm ở lần rà soát case ngày 29/12/2
 | 25 | Nhiều tab, nhiều thiết bị | MSG-CHUNG-03; đổi pháp nhân ở tab khác | TC-03 R141, R147; TC-04 R115; TC-07 R66, R72, R46; TC-08 R62, R68, E67, E68; TC-09 R74 | không |
 | 26 | Bảo mật ở đầu vào | `expectedUpdatedAt` sai dạng; mã của pháp nhân khác không lộ ai đã xóa | TC-07 R73, R69; TC-09 E39; TC-03 R148 | TC-07 R78 |
 | 27 | Tải lớn và tốc độ | không có: thêm một lần đọc nhật ký chỉ ở nhánh từ chối; không có thao tác hàng loạt | | |
-| 28 | Khả năng tiếp cận | Câu từ chối trong hộp (Callout `role="alert"`) | chưa có | TC-03 E148 (FAIL một phần) |
+| 28 | Khả năng tiếp cận | Câu từ chối trong hộp (Callout `role="alert"`) | chưa có | TC-03 E148 |
 | 29 | Trình duyệt và thiết bị | không có: không dùng API trình duyệt mới; chỉ cam kết Chrome, trình duyệt khác Ngoài phạm vi | | |
 | 30 | Mạng chậm, mất mạng | Mất trả lời rồi bấm lại: không ghi đôi, không tải tệp đôi | TC-03 H129, H130 (trang); mọi case "gửi lại" e2e ở dòng 19 | X1 |
 
@@ -332,7 +332,7 @@ Biểu mẫu và hộp có lệnh gửi bị đổi: hộp Sửa của loại ti
 | Esc sau khi bị từ chối, biểu mẫu đã nhập | TC-03 R121 (từ chối do mất mạng) | TC-03 E147 (d) |
 | Esc sau khi bị từ chối, hộp hỏi | TC-09 E30 (trước khi gửi) | TC-03 E147 (e) |
 | Esc lúc đang gửi | TC-03 E113: đủ | không |
-| Tiêu điểm sau khi bị từ chối | chưa có | TC-03 E148 (FAIL khi gửi bằng cách bấm nút) |
+| Tiêu điểm sau khi bị từ chối | chưa có | TC-03 E148 (sửa bằng `useFocusAfterSend`) |
 | Tab, Shift+Tab, Space, mũi tên | không có: nhánh không thêm ô hay nút nào | không |
 | Ô Lý do nhiều dòng ở hộp gửi | TC-04 H98: đủ | không |
 
