@@ -1,10 +1,12 @@
 import {
   EAuditModule,
   EPermissionAction,
+  EStoredFilePurpose,
   IOpenDiscrepancyGroup,
   IReconciliationRun,
   IReconciliationRunDetail,
   IResolvedDiscrepancies,
+  IUploadedStoredFile,
 } from '@finny/shared';
 import {
   Body,
@@ -17,15 +19,20 @@ import {
   Post,
   Query,
   StreamableFile,
+  UploadedFile,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequestPath } from '../../common/decorators/request-path.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { IUploadedFile } from '../../storage/uploaded-files.service';
+import { FileUploadsService } from '../files/file-uploads.service';
+import { UploadRoute } from '../files/upload-route.decorator';
 import { BalanceDiscrepancyResolveService } from './balance-discrepancy-resolve.service';
 import { BalanceRecalculationService } from './balance-recalculation.service';
 import { BalanceReconciliationReadService } from './balance-reconciliation-read.service';
@@ -66,6 +73,7 @@ export class BalanceReconciliationController {
     private readonly reads: BalanceReconciliationReadService,
     private readonly marking: BalanceDiscrepancyResolveService,
     private readonly recalculation: BalanceRecalculationService,
+    private readonly uploads: FileUploadsService,
   ) {}
 
   /** 7.1: the runs of the working company, newest first. */
@@ -101,6 +109,31 @@ export class BalanceReconciliationController {
     @Query() query: OpenDiscrepancyListQueryDto,
   ): Promise<PaginatedResult<IOpenDiscrepancyGroup>> {
     return this.reads.listOpenGroups(user, query);
+  }
+
+  /**
+   * A file of evidence, kept until 7.4 takes it: a PDF, a photo or a workbook of Excel that can be
+   * opened (UC 4.13, "Tệp đính kèm").
+   */
+  @RequireAccountingPermission(Fin13, ConfirmDifference)
+  @UploadRoute()
+  upload(
+    @UploadedFile() file: IUploadedFile | undefined,
+    @CurrentUser() user: IAuthUser,
+    @AuditContext() context: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IUploadedStoredFile> {
+    return this.uploads.upload(
+      user,
+      file,
+      {
+        purpose: EStoredFilePurpose.ReconciliationEvidence,
+        module: null,
+        isDocument: true,
+        takesWorkbooks: true,
+      },
+      { context, path },
+    );
   }
 
   /** 7.4: "Đánh dấu đã xử lý", with a note and up to five files. */

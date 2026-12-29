@@ -2,6 +2,8 @@ import { crc32 } from 'node:zlib';
 import { EApiErrorCode } from '@finny/shared';
 import {
   BLANK_PDF,
+  composeCompoundFile,
+  composeXlsx,
   HEIC_HEAD,
   OPEN_PASSWORD_PDF,
   OWNER_PASSWORD_PDF,
@@ -90,5 +92,98 @@ describe('findDocumentRefusal (FIN-02 mục 2.3 dòng 17)', () => {
     ['R54 a PDF that asks for a password', 'a.pdf', OPEN_PASSWORD_PDF],
   ])('refuses %s', async (_case, name, bytes) => {
     expect(await findDocumentRefusal(name, bytes)).toBe(UploadFileInvalid);
+  });
+
+  it('names the type of a workbook where only documents are taken', async () => {
+    expect(await findDocumentRefusal('sao-ke.xlsx', await composeXlsx())).toBe(
+      UploadFileTypeNotAllowed,
+    );
+  });
+});
+
+describe('findDocumentRefusal where a workbook is taken too (FIN-13 UC 4.13, "Tệp đính kèm")', () => {
+  const xls = composeCompoundFile('Workbook');
+  let xlsx: Buffer;
+
+  beforeAll(async () => {
+    xlsx = await composeXlsx();
+  });
+
+  const refusalOf = (name: string, bytes: Buffer) =>
+    findDocumentRefusal(name, bytes, { takesWorkbooks: true });
+
+  /** An XLSX whose table has `name` where the part of the workbook was. */
+  const withPart = (name: string): Buffer => {
+    const part = 'xl/workbook.xml';
+    const at = xlsx.lastIndexOf(part);
+    const bytes = Buffer.concat([
+      xlsx.subarray(0, at),
+      Buffer.from(name),
+      xlsx.subarray(at + part.length),
+    ]);
+    bytes.writeUInt16LE(name.length, at - 18);
+    return bytes;
+  };
+
+  const withComment = (): Buffer => {
+    const bytes = Buffer.concat([xlsx, Buffer.from('MDR')]);
+    bytes.writeUInt16LE(3, xlsx.length - 2);
+    return bytes;
+  };
+
+  /** The records an XLS starts with: BOF, then `type`. */
+  const recordsOf = (type: number): Buffer =>
+    Buffer.concat([
+      Buffer.from([0x09, 0x08, 16, 0]),
+      Buffer.alloc(16),
+      Buffer.from([type, 0, 2, 0]),
+    ]);
+
+  it.each<[string, name: string, bytes: () => Buffer]>([
+    ['a PDF', 'bien-ban.pdf', () => BLANK_PDF],
+    ['a photo', 'anh.jpg', () => PIXEL_JPEG],
+    ['an XLSX', 'SAO-KE.XLSX', () => xlsx],
+    ['an XLSX with a comment after it', 'sao-ke.xlsx', withComment],
+    ['an XLSX of Excel on the web', 'sao-ke.xlsx', () => withPart('xl/workbook22.xml')],
+    ['an XLS', 'sao-ke.xls', () => composeCompoundFile('Workbook', recordsOf(0xe1))],
+    ['an XLS of Excel 5.0', 'sao-ke.xls', () => composeCompoundFile('Book')],
+  ])('takes %s', async (_case, name, bytes) => {
+    expect(await refusalOf(name, bytes())).toBeNull();
+  });
+
+  it.each(['bien-ban.docx', 'sao-ke.csv', 'sao-ke.xlsm', 'sao-ke.xlsx.exe', 'sao-ke', 'xls'])(
+    'MSG-CHUNG-28: names the type of %s, whatever is in it',
+    async (name) => {
+      expect(await refusalOf(name, xlsx)).toBe(UploadFileTypeNotAllowed);
+    },
+  );
+
+  it.each<[string, name: string, bytes: () => Buffer]>([
+    ['a program named PDF', 'a.pdf', () => Buffer.from('MZ\x90\x00')],
+    ['a program named XLSX', 'a.xlsx', () => Buffer.from('MZ\x90\x00')],
+    ['a program named XLS', 'a.xls', () => Buffer.concat([Buffer.from('MZ'), Buffer.alloc(9_999)])],
+    ['a file of no bytes', 'a.xlsx', () => Buffer.alloc(0)],
+    ['a table of a web page named XLS', 'a.xls', () => Buffer.from('<table>'.repeat(99))],
+    ['a Word file named XLSX', 'a.xlsx', () => withPart('word/document.xml')],
+    ['an XLSX cut short', 'a.xlsx', () => xlsx.subarray(0, -30)],
+    ['an XLSX without its start', 'a.xlsx', () => xlsx.subarray(99)],
+    [
+      'an XLSX without its middle',
+      'a.xlsx',
+      () => Buffer.concat([xlsx.subarray(0, 99), xlsx.subarray(199)]),
+    ],
+    ['an XLSX named XLS', 'a.xls', () => xlsx],
+    ['an XLS named XLSX', 'a.xlsx', () => xls],
+    ['an XLSX that a password opens', 'a.xlsx', () => composeCompoundFile('EncryptedPackage')],
+    [
+      'an XLS that a password opens',
+      'a.xls',
+      () => composeCompoundFile('Workbook', recordsOf(0x2f)),
+    ],
+    ['a Word file named XLS', 'a.xls', () => composeCompoundFile('WordDocument')],
+    ['an XLS cut short', 'a.xls', () => xls.subarray(0, 1_000)],
+    ['the first bytes of an XLS', 'a.xls', () => xls.subarray(0, 8)],
+  ])('MSG-CHUNG-27: refuses %s', async (_case, name, bytes) => {
+    expect(await refusalOf(name, bytes())).toBe(UploadFileInvalid);
   });
 });

@@ -18,6 +18,7 @@ import {
   Prisma,
   ReportLine,
   StoredFile,
+  StoredFilePurpose,
   VoucherType,
 } from '@prisma/client';
 import { toDateColumn } from '../../src/database/date-column';
@@ -352,11 +353,12 @@ export const journalApi = (api: IApi, clerk: IClerk) => {
   };
 };
 
-/** A voucher file `uploadedById` put in the store of the company. */
+/** A voucher file `uploadedById` put in the store of the company, or a file for another purpose. */
 export const storeEvidence = (
   app: ITestApp,
   companyId: string,
   uploadedById: string,
+  purpose: StoredFilePurpose = StoredFilePurpose.JOURNAL_EVIDENCE,
 ): Promise<StoredFile> =>
   app.prisma.storedFile.create({
     data: {
@@ -366,6 +368,6 @@ export const storeEvidence = (
       sizeBytes: 1024,
       uploadedById,
       companyId,
-      purpose: 'JOURNAL_EVIDENCE',
+      purpose,
     },
   });

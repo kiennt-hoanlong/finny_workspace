@@ -3,6 +3,7 @@ import { StorageModule } from '../../storage/storage.module';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { CashFlowMappingLookupModule } from '../cash-flow-mappings/cash-flow-mapping-lookup.module';
+import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ReportLineLookupModule } from '../report-lines/report-line-lookup.module';
 import { JobFailureModule } from '../scheduler/job-failure.module';
@@ -101,6 +102,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     AccessControlModule,
     AuditLogModule,
     CashFlowMappingLookupModule,
+    FilesModule,
     JobFailureModule,
     NotificationsModule,
     ReportLineLookupModule,

@@ -259,8 +259,9 @@ const lockUser = () => HttpResponse.json(userLockResultFixture);
 export const handlers = [
   // FIN-21 UC 4.9 bước 4: nobody takes part in a request to the CEO unless a test says so.
   http.get('*/approvals/access', () => HttpResponse.json({ isVisible: false })),
-  // The upload routes of FIN-02 and FIN-21 (FIN-13 model): the file kept, as the store names it.
-  ...['cash-sources', 'fiscal-years', 'approvals'].map((module) =>
+  // The upload routes of FIN-02, FIN-21 and the reconciliation (FIN-13 model): the file kept, as
+  // the store names it.
+  ...['cash-sources', 'fiscal-years', 'approvals', 'balance-reconciliation'].map((module) =>
     http.post(`*/api/backend/${module}/attachments/upload`, () =>
       HttpResponse.json(
         { storedFileId: 'f-up', fileName: 'tep.pdf', byteSize: 3, duplicateOf: null },

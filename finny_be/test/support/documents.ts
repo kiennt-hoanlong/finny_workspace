@@ -1,8 +1,9 @@
 import { deflateSync } from 'node:zlib';
+import writeXlsxFile from 'write-excel-file/node';
 
 /**
- * Small documents for the uploads of FIN-02 (mục 2.3 dòng 17). The passwords are made up for the
- * tests. `BLANK_PDF` in a file, the two others come from qpdf 11:
+ * Small documents for the uploads of FIN-02 (mục 2.3 dòng 17) and of FIN-13 UC 4.13. The passwords
+ * are made up for the tests. `BLANK_PDF` in a file, the two others come from qpdf 11:
  *   qpdf --encrypt mat-khau-mo-thu mat-khau-chu-thu 256 -- blank.pdf open-password.pdf
  *   qpdf --encrypt "" mat-khau-chu-thu 256 --modify=none --print=none -- blank.pdf owner-only.pdf
  */
@@ -103,6 +104,67 @@ export const PIXEL_WEBP = Buffer.from(
 
 /** The first bytes of a photo of a phone. */
 export const HEIC_HEAD = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypheic')]);
+
+/** One sheet of one cell, as Excel has written it since 2007. */
+export const composeXlsx = (): Promise<Buffer> =>
+  writeXlsxFile([{ sheet: 'Sao kê', data: [[{ value: '331' }]] }]).toBuffer();
+
+const COMPOUND_SECTOR_BYTES = 512;
+const COMPOUND_ENTRY_BYTES = 128;
+/** What ends a chain of sectors, and what no sector is. */
+const END_OF_CHAIN = 0xfffffffe;
+const NO_SECTOR = 0xffffffff;
+
+/**
+ * A document of Office before 2007 (MS-CFB): the head, one sector with the table of the others, one
+ * with the directory, then the 4 KB of `stream`, which starts with `content`.
+ */
+export const composeCompoundFile = (stream: string, content: Buffer = Buffer.alloc(0)): Buffer => {
+  const streamSectors = 8;
+  const head = Buffer.alloc(COMPOUND_SECTOR_BYTES);
+  Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]).copy(head);
+  head.writeUInt16LE(0x3e, 24);
+  head.writeUInt16LE(3, 26);
+  head.writeUInt16LE(0xfffe, 28);
+  head.writeUInt16LE(Math.log2(COMPOUND_SECTOR_BYTES), 30);
+  head.writeUInt16LE(6, 32);
+  head.writeUInt32LE(1, 44);
+  head.writeUInt32LE(1, 48);
+  head.writeUInt32LE(4_096, 56);
+  head.writeUInt32LE(END_OF_CHAIN, 60);
+  head.writeUInt32LE(END_OF_CHAIN, 68);
+  head.fill(0xff, 76);
+  head.writeUInt32LE(0, 76);
+
+  const table = Buffer.alloc(COMPOUND_SECTOR_BYTES, 0xff);
+  table.writeUInt32LE(0xfffffffd, 0);
+  table.writeUInt32LE(END_OF_CHAIN, 4);
+  Array.from({ length: streamSectors }, (_sector, index) =>
+    table.writeUInt32LE(index === streamSectors - 1 ? END_OF_CHAIN : index + 3, 4 * (index + 2)),
+  );
+
+  const entryOf = (name: string, type: number, child: number, start: number, size: number) => {
+    const entry = Buffer.alloc(COMPOUND_ENTRY_BYTES);
+    entry.write(name, 'utf16le');
+    entry.writeUInt16LE((name.length + 1) * 2, 64);
+    entry.writeUInt8(type, 66);
+    entry.writeUInt8(1, 67);
+    entry.writeUInt32LE(NO_SECTOR, 68);
+    entry.writeUInt32LE(NO_SECTOR, 72);
+    entry.writeUInt32LE(child, 76);
+    entry.writeUInt32LE(start, 116);
+    entry.writeUInt32LE(size, 120);
+    return entry;
+  };
+  const directory = Buffer.concat([
+    entryOf('Root Entry', 5, 1, END_OF_CHAIN, 0),
+    entryOf(stream, 2, NO_SECTOR, 2, streamSectors * COMPOUND_SECTOR_BYTES),
+    Buffer.alloc(2 * COMPOUND_ENTRY_BYTES),
+  ]);
+  const streamed = Buffer.alloc(streamSectors * COMPOUND_SECTOR_BYTES);
+  content.copy(streamed);
+  return Buffer.concat([head, table, directory, streamed]);
+};
 
 /** A PDF whose page tree is in an object stream that inflates to `megabytes` of spaces. */
 export const composeInflatingPdf = (megabytes: number): Buffer => {

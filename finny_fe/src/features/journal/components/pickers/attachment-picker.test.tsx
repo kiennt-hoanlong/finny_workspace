@@ -83,6 +83,16 @@ describe('AttachmentPicker', () => {
     expect(screen.getByText('Tệp bằng chứng, tối đa 5 tệp, mỗi tệp 20 MB')).toBeInTheDocument();
   });
 
+  it('takes a file of any kind for an entry (FIN-21 UC 4.5, Bảng 4.5)', async () => {
+    const getSent = serveUploads({ fileName: 'thu-yeu-cau.docx' }, { fileName: 'du-lieu.zip' });
+    renderWithProviders(<Harness />, { locale: 'vi' });
+
+    await userEvent.upload(getInput(), [makeFile('thu-yeu-cau.docx'), makeFile('du-lieu.zip')]);
+
+    await waitFor(() => expect(getSaved()).toBe('sf-1 sf-2'));
+    expect([getSent(), screen.queryByRole('alert')]).toEqual([2, null]);
+  });
+
   it('keeps the save off while a file is on its way', async () => {
     let release = (): void => {};
     const held = new Promise<void>((resolve) => {

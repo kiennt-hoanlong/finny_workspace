@@ -98,13 +98,17 @@
     "noteRequired": "No resolution note yet. Enter the cause and how it was handled",
     "mark": "Mark as resolved",
     "recalculate": "Recalculate balances from the books",
-    "hint": "Cause found and fixed with an entry: press Mark as resolved. Entries are right but the stored balance is wrong: press Recalculate balances from the books",
+    "hint": "The balances agreed by themselves in a later run, or the cause is known: press Mark as resolved. The stored balance is wrong: press Recalculate balances from the books. Do not post an entry to make up for the difference",
     "viewOnly": "You can only view",
     "marked": "Marked {{count}} discrepancy line(s) as resolved",
     "outdated": "This discrepancy line has just been resolved. The lists were loaded again",
     "failed": "The discrepancy line was not marked",
     "filesHint": "Evidence files, at most {{count}} files, {{size}} MB each",
-    "fileLimit": "A line takes at most {{count}} files. Remove one with Remove file, then choose again"
+    "fileLimit": "A line takes at most {{count}} files. Remove one with Remove file, then choose again",
+    "fileRefused": {
+      "UPLOAD_FILE_TYPE_NOT_ALLOWED": "File {{name}} is of the wrong type. Choose a PDF, an image or an Excel file",
+      "UPLOAD_FILE_INVALID": "The file is not valid or holds malware. Choose another file"
+    }
   },
   "result": {
     "label": "Resolution",
