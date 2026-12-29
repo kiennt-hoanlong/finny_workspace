@@ -18,6 +18,8 @@ interface IAttachmentPickerProps {
   hint?: ReactNode;
   /** `end`: the hint first and the button at the far edge, as the card of the entry form. */
   buttonSide?: 'start' | 'end';
+  /** The id of what the screen says is wrong with the files, read out with the button. */
+  errorId?: string;
   isDisabled?: boolean;
   className?: string;
 }
@@ -32,6 +34,7 @@ export const AttachmentPicker = ({
   uploads,
   hint,
   buttonSide = 'start',
+  errorId,
   isDisabled = false,
   className,
 }: IAttachmentPickerProps) => {
@@ -69,6 +72,7 @@ export const AttachmentPicker = ({
         />
         <Button
           ref={chooseRef}
+          aria-describedby={errorId}
           disabled={isDisabled}
           onClick={() => inputRef.current?.click()}
           variant="outline"

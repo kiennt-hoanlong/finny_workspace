@@ -149,6 +149,17 @@ export const journalAmendBlockerFixtures = {
     fiscalYear: 2026,
     lastPeriod: '2026-12',
   }),
+  /** Of BT-2027-00006: cancelled, it would give its original back with a number since used. */
+  originalNumberTaken: blocker(EJournalBlockerCode.OriginalNumberTaken, {
+    entryNumber: 'BT-2027-00005',
+    documentNumber: 'PKT-2027-00005',
+    holderNumber: 'BT-2027-00009',
+  }),
+  /** Of a reversal: cancelled, it would put a salary back that its import took off the books. */
+  originalImportCancelled: blocker(EJournalBlockerCode.OriginalImportCancelled, {
+    entryNumber: 'BT-2025-00001',
+    salaryMonth: '2025-07',
+  }),
 } satisfies Record<string, IJournalIssue>;
 
 const allowed = { allowed: true, blockers: [] };
@@ -315,6 +326,31 @@ export const reversedOrbisJournalEntryDetailFixture: IJournalEntryDetail = {
     EJournalEntryAction.Print,
     EJournalEntryAction.Duplicate,
     EJournalEntryAction.Redo,
+    EJournalEntryAction.Attach,
+  ],
+};
+
+/** The reversal on its own page: amended and cancelled as any posted entry (UC 4.5, 1d). */
+export const orbisReversalDetailFixture: IJournalEntryDetail = {
+  ...reversedJournalEntryFixture.entry,
+  period: january,
+  needsMisaReexport: false,
+  related: [
+    {
+      relation: EJournalEntryRelation.Original,
+      id: orbisJournalEntryFixture.id,
+      entryNumber: 'BT-2027-00005',
+      status: EJournalEntryStatus.Reversed,
+      kind: EJournalEntryKind.Normal,
+      postingDate: '2027-01-15',
+      reason: null,
+    },
+  ],
+  payrollImport: null,
+  allowedActions: [
+    EJournalEntryAction.Print,
+    EJournalEntryAction.Amend,
+    EJournalEntryAction.Cancel,
     EJournalEntryAction.Attach,
   ],
 };

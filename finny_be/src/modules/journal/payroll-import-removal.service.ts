@@ -268,7 +268,6 @@ export class PayrollImportRemovalService {
       }
       return findAmendBlockers({
         status: entry.status,
-        kind: entry.kind,
         hasSourceDocument: entry.sourceDocumentId !== null,
         period,
       }).map((blocker): IJournalIssue => ({

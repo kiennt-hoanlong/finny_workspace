@@ -32,6 +32,8 @@ export const JOURNAL_ENTRY_ROUTE = `${APP_PATHS.journalEntries}/:entryId`;
 export const JOURNAL_ENTRY_EDIT_ROUTE = `${JOURNAL_ENTRY_ROUTE}/edit`;
 /** "Sửa" of a posted entry (UC 4.5): not the form of a draft, whose fields and route differ. */
 export const JOURNAL_ENTRY_AMEND_ROUTE = `${JOURNAL_ENTRY_ROUTE}/amend`;
+/** Where "Ghi đảo" had a page until v0.4.0: a link kept from then opens the entry. */
+export const JOURNAL_ENTRY_REVERSE_ROUTE = `${JOURNAL_ENTRY_ROUTE}/reverse`;
 /** The entry in the MISA version of the books (UC 4.18, 4.20), and the form that edits it there. */
 export const MISA_ENTRY_ROUTE = `${JOURNAL_ENTRY_ROUTE}/misa`;
 export const MISA_ENTRY_EDIT_ROUTE = `${MISA_ENTRY_ROUTE}/edit`;

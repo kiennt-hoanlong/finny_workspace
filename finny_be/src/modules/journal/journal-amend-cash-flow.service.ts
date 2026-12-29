@@ -1,7 +1,11 @@
 import { ECashFlowIndicatorSource, EJournalNoticeCode, IJournalNotice } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { cashFlowGroupKey, JournalCashFlowService } from './journal-cash-flow.service';
+import {
+  cashFlowGroupKey,
+  ICashFlowMapping,
+  JournalCashFlowService,
+} from './journal-cash-flow.service';
 
 type TTx = Prisma.TransactionClient;
 
@@ -85,7 +89,7 @@ export class JournalAmendCashFlowService {
   async plan(
     tx: TTx,
     companyId: string,
-    entry: { id: string; templateId: string | null },
+    entry: ICashFlowMapping & { id: string },
     chosen: readonly IChosenCashFlowGroup[],
   ): Promise<IAmendedCashFlowPlan> {
     const plan: IAmendedCashFlowPlan = {
@@ -123,7 +127,7 @@ export class JournalAmendCashFlowService {
         credit: line.credit.toNumber(),
         partnerId: line.partnerId,
       })),
-      entry.templateId,
+      entry,
       [],
     );
     chosen.forEach((before) => {

@@ -3,10 +3,12 @@ import {
   ECashFlowDirection,
   ECashFlowIndicatorSource,
 } from '@finny/shared';
+import { Prisma } from '@prisma/client';
 import {
   applyCashFlowChoices,
   groupCashFlowParts,
   ICashFlowSourceLine,
+  movesSameMoney,
   splitCashFlowParts,
 } from './journal-cash-flow.rules';
 
@@ -23,6 +25,59 @@ const line = (
   debit: side.debit ?? 0,
   credit: side.credit ?? 0,
   partnerId,
+});
+
+describe('movesSameMoney', () => {
+  const zero = new Prisma.Decimal(0);
+  const amount = new Prisma.Decimal(20_000_000);
+  const debit = {
+    id: 'line-1',
+    pairNo: 1,
+    accountId: 'acc-1121',
+    debit: amount,
+    credit: zero,
+    partnerId: null,
+  };
+  const credit = {
+    ...debit,
+    id: 'line-2',
+    accountId: 'acc-331',
+    debit: zero,
+    credit: amount,
+    partnerId: 'minh-an',
+  };
+  const entry = { templateId: null, lines: [debit, credit] };
+
+  it('sees no change in what the cash lines are not made of', () => {
+    const described = {
+      templateId: null,
+      lines: [
+        { ...debit, debit: new Prisma.Decimal('20000000.00'), description: 'Hoàn tiền' },
+        credit,
+      ],
+    };
+    expect(movesSameMoney(entry, described)).toBe(true);
+  });
+
+  it.each([
+    ['the amount', { debit: new Prisma.Decimal(25_000_000) }],
+    ['the side', { debit: zero, credit: amount }],
+    ['the account', { accountId: 'acc-1111' }],
+    ['the partner', { partnerId: 'minh-an' }],
+    ['the pair', { pairNo: 2 }],
+    ['the line itself', { id: 'line-9' }],
+  ])('sees a change of %s', (_case, change) => {
+    expect(movesSameMoney(entry, { ...entry, lines: [{ ...debit, ...change }, credit] })).toBe(
+      false,
+    );
+  });
+
+  it('sees another template, a line more or less, another order', () => {
+    expect(movesSameMoney(entry, { ...entry, templateId: 'nv-052' })).toBe(false);
+    expect(movesSameMoney(entry, { ...entry, lines: [debit] })).toBe(false);
+    expect(movesSameMoney({ ...entry, lines: [debit] }, entry)).toBe(false);
+    expect(movesSameMoney(entry, { ...entry, lines: [credit, debit] })).toBe(false);
+  });
 });
 
 describe('splitCashFlowParts (data-design 3.6 step 1)', () => {

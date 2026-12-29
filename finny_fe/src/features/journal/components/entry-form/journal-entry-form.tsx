@@ -6,12 +6,12 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { useFocusAfterSend, useIsMounted, useUnsavedChanges } from '@/lib';
-import { Callout } from '@mindra-ui';
+import { Callout, readIsoDate } from '@mindra-ui';
 
 import { entryFormSchema } from '../../form-schemas';
-import { AttachmentPicker, useAttachmentUploads } from '../pickers';
+import { useAttachmentUploads } from '../pickers';
+import { AttachmentsCard } from './attachments-card';
 import { fillInDueDates } from './due-date';
-import { EntryCard } from './entry-card';
 import styles from './entry-form.module.css';
 import { toJournalEntryInput } from './entry-input';
 import { EntryLinesCard } from './entry-lines-card';
@@ -64,6 +64,11 @@ interface IJournalEntryFormProps<TIntent extends string> {
    * locked, and what the posting would suggest or do to the cash flow is not told.
    */
   isMisaVersion?: boolean;
+  /**
+   * The entry turns another one around (UC 4.5): its document has the date it is posted on, and it
+   * keeps one file at least, the ground it was made on (1i).
+   */
+  isReversal?: boolean;
   /** Boxes kept as the entry has them. */
   lockedFields?: readonly TEntryLockedField[];
   /** Above the cards: what the user may not do here, say. */
@@ -99,6 +104,7 @@ export const JournalEntryForm = <TIntent extends string>({
   initialFiles,
   amendedEntryId,
   isMisaVersion = false,
+  isReversal = false,
   lockedFields = [],
   notice,
   generalInfoExtra,
@@ -115,7 +121,7 @@ export const JournalEntryForm = <TIntent extends string>({
     resolver: zodResolver(entryFormSchema),
     defaultValues,
   });
-  const { errors, isDirty, isSubmitting } = form.formState;
+  const { errors, isDirty, isSubmitted, isSubmitting } = form.formState;
   const [pressed, setPressed] = useState(submitIntent);
   // While it submits, a save waits for what is being filled in.
   const isSending = isSubmitting || isSaving;
@@ -132,6 +138,8 @@ export const JournalEntryForm = <TIntent extends string>({
     isAlwaysTyped: isMisaVersion,
   });
   const uploads = useAttachmentUploads({ initialFiles });
+  const lacksBasis = isReversal && uploads.files.length === 0;
+  const isBasisMissing = isSubmitted && lacksBasis && !uploads.isUploading;
   const extras = { expectedDocumentNumber: numbering.expected, files: uploads.files };
   const preview = useEntryPreview(values, extras);
   const report = useEntryFormReport({
@@ -152,7 +160,7 @@ export const JournalEntryForm = <TIntent extends string>({
     setPressed(intent);
     const isExtraRight = checkExtra ? await checkExtra() : true;
     await form.handleSubmit(async () => {
-      if (!isExtraRight) return;
+      if (!isExtraRight || lacksBasis) return;
       await foreign.settle();
       const terms = await dueDates.settle();
       // The form can be left while the save waits; what was filled in meanwhile is checked too.
@@ -168,6 +176,12 @@ export const JournalEntryForm = <TIntent extends string>({
     })();
   };
 
+  const followPostingDate = (): void => {
+    const day = readIsoDate(form.getValues('postingDate'));
+    if (isReversal && day) form.setValue('documentDate', day, { shouldDirty: true });
+    foreign.followPostingDate();
+  };
+
   return (
     <>
       <form noValidate className={styles.form} onSubmit={save(submitIntent)}>
@@ -180,11 +194,11 @@ export const JournalEntryForm = <TIntent extends string>({
             fieldTexts={report.fieldTexts}
             form={form}
             hasPeriodHint={!isMisaVersion}
-            lockedFields={lockedFields}
+            lockedFields={isReversal ? [...lockedFields, 'documentDate'] : lockedFields}
             lookups={lookups}
             numbering={numbering}
             onCurrencyChange={foreign.followCurrency}
-            onPostingDateChange={foreign.followPostingDate}
+            onPostingDateChange={followPostingDate}
           />
           {report.notice ? (
             <Callout ref={showOnScreen} title={t('entryForm.saveFailed.title')} tone="destructive">
@@ -204,17 +218,14 @@ export const JournalEntryForm = <TIntent extends string>({
             onModeChange={(mode) => form.setValue('inputMode', mode, { shouldDirty: true })}
             pairs={pairs}
             partners={partners}
-            preview={isMisaVersion ? { ...preview, cashFlowNotes: null } : preview}
+            preview={isMisaVersion || isReversal ? { ...preview, cashFlowNotes: null } : preview}
             report={report}
           />
-          <EntryCard title={t('entryForm.attachments.title')}>
-            <AttachmentPicker
-              buttonSide="end"
-              className={styles.attachments}
-              hint={t('entryForm.attachments.hint')}
-              uploads={uploads}
-            />
-          </EntryCard>
+          <AttachmentsCard
+            isBasisMissing={isBasisMissing}
+            isReversal={isReversal}
+            uploads={uploads}
+          />
         </div>
         <div className={styles.actions}>
           {renderActions({

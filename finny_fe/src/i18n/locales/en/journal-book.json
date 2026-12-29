@@ -251,7 +251,8 @@
         "POST": "posted",
         "AMEND_POSTED": "amended",
         "CANCEL": "cancelled",
-        "REVERSE": "reversed"
+        "REVERSE": "reversed",
+        "CANCEL_REVERSAL": "cancelled the reversal"
       }
     }
   },

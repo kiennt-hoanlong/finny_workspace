@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { copyJournalEntryPath } from '@/features/journal';
 import { Button, buttonVariants } from '@mindra-ui';
 
+import { AmendReversalDialog } from './amend/amend-reversal-dialog';
 import { CancelEntryDialog } from './cancel-entry-dialog';
 import { CorrectionBlockedDialog } from './correction-blocked-dialog';
 import styles from './correction.module.css';
@@ -60,6 +61,13 @@ export const EntryCorrectionActions = ({ entry }: { entry: IJournalEntryDetail }
         >
           {t('actions.redo')}
         </Link>
+      ) : null}
+      {opened?.correction === 'amend' ? (
+        <AmendReversalDialog
+          entry={opened.entry}
+          onClose={gate.close}
+          onConfirm={gate.amendReversal}
+        />
       ) : null}
       {opened?.correction === 'cancel' ? (
         <CancelEntryDialog entry={opened.entry} onClose={gate.close} />

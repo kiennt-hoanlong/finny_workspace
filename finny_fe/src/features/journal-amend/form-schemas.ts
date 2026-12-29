@@ -34,7 +34,7 @@ export const createReverseEntrySchema = (originalDate: string) =>
     postingDate: dayTextSchema
       .min(1, { error: 'journalAmend:reverse.postingDateRequired', abort: true })
       .refine((day) => readIsoDate(day) === null || day >= originalDate, {
-        error: 'journalAmend:blocker.REVERSAL_DATE_BEFORE_ORIGINAL',
+        error: 'journal:entryForm.issue.REVERSAL_DATE_BEFORE_ORIGINAL',
       }),
     reversalBasis: z
       .string()

@@ -65,8 +65,9 @@ const PARTNER_EDITS: Partial<Record<string, readonly string[]>> = {
 /**
  * What a line "Sửa" needed. "Ngừng dùng", "Dùng lại", "Đóng", "Mở lại" are logged as "Sửa" and need
  * the cell "Xóa"; the first use of an expense item ("Kích hoạt") needs "Sửa". A fiscal year only
- * changes status with a period that is locked or reopened (FIN-02 QT-23). A posted entry is changed
- * in its MISA version by the cell that amends it (FIN-13 UC 4.18).
+ * changes status with a period that is locked or reopened (FIN-02 QT-23), an entry by "Sửa" only
+ * when its reversal is cancelled (FIN-13 UC 4.5): its other moves are logged under their own name.
+ * A posted entry is changed in its MISA version by the cell that amends it (FIN-13 UC 4.18).
  */
 const findUpdateAction = ({ objectType, before, after }: ILastChange): EPermissionAction => {
   // A bank account of a partner is stopped by a flag, and its line holds what changed alone.
@@ -82,6 +83,9 @@ const findUpdateAction = ({ objectType, before, after }: ILastChange): EPermissi
   }
   if (objectType === EAuditObjectType.FiscalYear) {
     return to === ELockStatus.Locked ? EPermissionAction.LockPeriod : EPermissionAction.Reopen;
+  }
+  if (objectType === EAuditObjectType.JournalEntry) {
+    return EPermissionAction.AmendPosted;
   }
   return from === EExpenseItemStatus.NotActivated
     ? EPermissionAction.Update

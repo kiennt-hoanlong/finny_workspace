@@ -21,6 +21,7 @@ import { BookPrintService } from './book-print.service';
 import { CashFlowLineReadService } from './cash-flow-line-read.service';
 import { CashFlowLineWriteService } from './cash-flow-line-write.service';
 import { CashFlowLinesController } from './cash-flow-lines.controller';
+import { CashFlowMirrorService } from './cash-flow-mirror.service';
 import { CatalogueUsageService } from './catalogue-usage.service';
 import { DocumentSequenceLockService } from './document-sequence-lock.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
@@ -35,6 +36,7 @@ import { JournalAttachmentUploadService } from './journal-attachment-upload.serv
 import { JournalAttachmentsService } from './journal-attachments.service';
 import { JournalBookRateService } from './journal-book-rate.service';
 import { JournalCashFlowService } from './journal-cash-flow.service';
+import { JournalCorrectionRepeatService } from './journal-correction-repeat.service';
 import { JournalDraftRepeatService } from './journal-draft-repeat.service';
 import { JournalDraftSaveService } from './journal-draft-save.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
@@ -144,6 +146,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalAmendCashFlowService,
     JournalRevisionsService,
     JournalAttachmentsService,
+    JournalCorrectionRepeatService,
     JournalAmendService,
     JournalReversalNoticeService,
     JournalReversalService,
@@ -159,6 +162,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalHistoryService,
     GeneralJournalService,
     BookPrintService,
+    CashFlowMirrorService,
     CashFlowLineReadService,
     CashFlowLineWriteService,
     BalanceComparisonService,

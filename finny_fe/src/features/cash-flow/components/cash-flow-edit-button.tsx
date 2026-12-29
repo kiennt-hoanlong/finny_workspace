@@ -14,7 +14,8 @@ import type { IEntrySlotProps } from '@/features/journal-book';
 /**
  * "Sửa chỉ tiêu" at the head of the card "Lưu chuyển tiền" of an entry (FIN-13 UC 4.14 bước 8,
  * Figma 1475:263004): the same box as a row of "Dòng tiền". The server offers it
- * (`EDIT_CASH_FLOW`) to who may post, on a posted entry of an open period that is not a reversal.
+ * (`EDIT_CASH_FLOW`) to who may post, on a posted entry of an open period; on a reversal, only once
+ * it has a cash line of its own: the others follow the entry it turns around.
  */
 export const CashFlowEditButton = ({ entry }: IEntrySlotProps) => {
   const { t } = useTranslation('cashFlow');

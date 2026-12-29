@@ -32,7 +32,8 @@ export interface IEntryPreviewView {
   contraTexts: string[];
   /**
    * Nothing of a line whose cash flow someone split or chose: the mapping does not fill it. `null`
-   * of an entry the cash flow does not read, in the MISA version.
+   * where it fills none: in the MISA version, which the cash flow does not read, and of a reversal,
+   * whose lines keep the indicators of the entry it turns around.
    */
   cashFlowNotes: ICashFlowNote[] | null;
 }

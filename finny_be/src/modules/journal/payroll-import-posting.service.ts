@@ -578,6 +578,7 @@ export class PayrollImportPostingService {
     for (const { id, templateId } of withCash) {
       await this.cashFlow.rebuild(tx, companyId, id, {
         templateId,
+        isReversal: false,
         choices: [],
         keepSavedChoices: true,
         actorId,

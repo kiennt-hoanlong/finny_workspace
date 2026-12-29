@@ -18,3 +18,10 @@
 .day {
   width: 8.75rem;
 }
+
+/* What the entry is, then that it was cancelled. */
+.tie {
+  display: inline-flex;
+  gap: var(--mindra-space-2);
+  align-items: center;
+}

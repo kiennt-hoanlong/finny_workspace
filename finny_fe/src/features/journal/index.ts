@@ -7,6 +7,7 @@ export * from './hooks';
 export * from './issue-text';
 export * from './issues';
 export * from './queries';
+export * from './related-entries';
 export * from './schemas';
 export * from './use-balance-format';
 export * from './use-books-refusal-title';
