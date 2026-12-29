@@ -141,7 +141,7 @@ describe('getExpenseItemErrorText (4.8, 4.9 luồng ngoại lệ)', () => {
 
   it('R44, R46, R60 2c names the group Finny loads', () => {
     expect(textOf(EApiErrorCode.ExpenseItemSystemGroupLocked, ['Chi phí nhân sự'])).toBe(
-      'Hạng mục Chi phí nhân sự do Finny quản lý nên không đổi mã, không xóa được. Hãy chọn hạng mục khác',
+      'Hạng mục Chi phí nhân sự do hệ thống quản lý nên không đổi mã, không xóa được. Hãy chọn hạng mục khác',
     );
   });
 
@@ -170,9 +170,15 @@ describe('getExpenseItemErrorText (4.8, 4.9 luồng ngoại lệ)', () => {
     ).toBe(sentence);
   });
 
-  it('R45 2c', () => {
+  it('R45, R73 2c', () => {
     expect(textOf(EApiErrorCode.ExpenseItemProjectCostLocked)).toBe(
-      'Hạng mục Chi phí cho dự án do Finny quản lý nên không sửa, không xóa được. Hãy chọn hạng mục khác',
+      'Hạng mục Chi phí cho dự án do hệ thống quản lý nên không sửa, không xóa được. Hãy chọn hạng mục khác',
+    );
+  });
+
+  it('R74 1c the project cost item is not put out of use', () => {
+    expect(textOf(EApiErrorCode.ExpenseItemProjectCostCannotDeactivate)).toBe(
+      'Hạng mục Chi phí cho dự án do hệ thống quản lý nên không ngừng dùng được. Hãy chọn hạng mục khác',
     );
   });
 

@@ -2,19 +2,10 @@ import { EEmployeePersonalField } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { getErrorTextKey } from '@/lib';
-import {
-  Button,
-  Callout,
-  Card,
-  CardHeader,
-  CardTitle,
-  cn,
-  Field,
-  FieldLabel,
-  Input,
-} from '@mindra-ui';
+import { Callout, Card, CardHeader, CardTitle, cn, Field, FieldLabel, Input } from '@mindra-ui';
 
 import styles from './employee.module.css';
+import { RevealButton } from './reveal-button';
 
 import type { IEmployeeDetail } from '@finny/shared';
 
@@ -31,7 +22,7 @@ interface IPersonalDataCardProps {
   revealed: ReturnType<typeof useRevealedNumbers>;
 }
 
-/** "Dữ liệu cá nhân" (Figma 736:295904): masked, "Hiện" for HR and the chief accountant. */
+/** "Dữ liệu cá nhân" (Figma 736:295904): masked, "Hiện" and "Ẩn" for HR and the chief accountant. */
 export const PersonalDataCard = ({ employee, revealed }: IPersonalDataCardProps) => {
   const { t } = useTranslation('employee');
   const { t: tCommon } = useTranslation('common');
@@ -43,7 +34,7 @@ export const PersonalDataCard = ({ employee, revealed }: IPersonalDataCardProps)
       </CardHeader>
       <div className={styles.cardBody}>
         {FIELDS.map((field) => {
-          const id = `employee-${field}`;
+          const id = `employee-record-${field}`;
           const stored = employee[field];
           return (
             <Field key={field}>
@@ -51,14 +42,7 @@ export const PersonalDataCard = ({ employee, revealed }: IPersonalDataCardProps)
               <div className={styles.revealRow}>
                 <Input readOnly id={id} value={revealed.shown[field] ?? stored ?? ''} />
                 {employee.actions.canReveal && stored ? (
-                  <Button
-                    disabled={revealed.isPending}
-                    onClick={() => revealed.reveal(field)}
-                    type="button"
-                    variant="outline"
-                  >
-                    {t('action.reveal')}
-                  </Button>
+                  <RevealButton field={field} revealed={revealed} />
                 ) : null}
               </div>
             </Field>

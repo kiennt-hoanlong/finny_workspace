@@ -1,4 +1,5 @@
 import {
+  EMPLOYEE_CODE_MAX_LENGTH,
   EMPLOYEE_JOB_TITLE_MAX_LENGTH,
   EMPLOYEE_NAME_MAX_LENGTH,
   IUpdateEmployeeInput,
@@ -8,15 +9,20 @@ import { IsISO8601 } from 'class-validator';
 import {
   NullableIdField,
   NullableTextField,
+  OptionalTextField,
   RequiredTextField,
 } from '../../../common/dto/form-fields';
 import { NullableDayField, PersonalNumberField } from './employee-form-fields';
 
 /**
- * Body of an edit. The code and the company never change, the payroll account only through a
- * request (QT-44.2). Only a field whose value changed is checked (QT-22).
+ * Body of an edit. The company never changes, the payroll account only through a request (QT-44.2).
+ * Only a field whose value changed is checked (QT-22).
  */
 export class UpdateEmployeeDto implements IUpdateEmployeeInput {
+  /** Left out, the code stays: a form opened before the release that edits it sends none. */
+  @OptionalTextField(EMPLOYEE_CODE_MAX_LENGTH)
+  code?: string;
+
   @RequiredTextField(EMPLOYEE_NAME_MAX_LENGTH)
   fullName!: string;
 
