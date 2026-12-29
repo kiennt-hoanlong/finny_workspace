@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import {
+  FIN01_DIALOG_SCREENS,
   FIN01_FORMS,
   FIN01_LEADS_AWAY,
   FIN02_CHOICES,
@@ -35,7 +36,16 @@ const FIN02_FEATURES = [
 ];
 
 /** The features of FIN-01 and FIN-03 that keep what is typed by the same rules. */
-const OTHER_FEATURES = ['access-review', 'partner', 'profile', 'record-history', 'user'];
+const OTHER_FEATURES = [
+  'access-review',
+  'partner',
+  'payroll-request',
+  'pending-approval',
+  'profile',
+  'record-history',
+  'role',
+  'user',
+];
 
 /** Confirmations with a reason: Esc is their "Không", and nothing is asked (mục 2.3 dòng 8). */
 const CONFIRMATIONS = [
@@ -45,6 +55,9 @@ const CONFIRMATIONS = [
   'partner/components/partner-import-row-dialogs.tsx',
   'partner/components/partner-merge-reject-dialog.tsx',
 ];
+
+/** Left as it was until the change of the account page in progress is merged (TASK-1421). */
+const NOT_YET_LEFT_THROUGH_THE_HOOK = ['role/components/assign-roles-dialog.tsx'];
 
 /** Forms the tables do not open, and the test that leaves them. */
 const FORMS_APART: Record<string, string> = {
@@ -124,6 +137,10 @@ const READS_APART: Record<string, string> = {
     'a sentence over the rows of the card, which stay',
   'partner/components/partner-import-query-state.tsx': 'only while there is no list to show',
   'partner/components/partner-merge-picker.tsx': 'a sentence in the list of partners found',
+  'payroll-request/components/my-payroll-requests.tsx': 'a sentence over the rows, which stay',
+  'pending-approval/use-pending-approvals.ts':
+    'fails only while neither of its two lists was ever read',
+  'role/components/company-roles-section.tsx': 'a sentence over the roles, which stay',
   'sample-entry/use-sample-entry-cash-flow.ts': 'a sentence in the field it is about',
 };
 
@@ -308,7 +325,10 @@ const files = [...fin02Files, ...OTHER_FEATURES.flatMap(readFeature)];
 
 describe('the source of the screens (US-01 R48)', () => {
   it('leaves every form of a dialog through useFormLeave, confirmations apart', () => {
-    expect(findUnguardedForms(files).toSorted()).toEqual(CONFIRMATIONS);
+    expect(findUnguardedForms(files).toSorted()).toEqual([
+      ...CONFIRMATIONS,
+      ...NOT_YET_LEFT_THROUGH_THE_HOOK,
+    ]);
   });
 
   it('has every form in the table of FIN02_FORMS, whose test leaves it', () => {
@@ -356,7 +376,11 @@ describe('the source of the screens (US-01 R48)', () => {
     // "Thử tra" is a panel of the page: `cash-flow-mappings-page.test.tsx`.
     const panel = 'cash-flow-mapping/components/cash-flow-lookup-panel.tsx';
     const own = 'approval/components/read-failure.tsx';
-    expect(lists.filter((name) => ![panel, own].includes(name) && !tested.has(name))).toEqual([]);
+    // TC-05 R20 in `fin02-reads.test.tsx`.
+    const payroll = 'payroll-request/components/payroll-request-fields.tsx';
+    expect(
+      lists.filter((name) => ![panel, own, payroll].includes(name) && !tested.has(name)),
+    ).toEqual([]);
   });
 
   it('US-01 R94 checks a field by refining it, so that every sentence comes at once', () => {
@@ -373,11 +397,17 @@ describe('the source of the screens (US-01 R48)', () => {
 
   it('US-01 R94 has every such screen in the table of FIN02_DIALOG_SCREENS', () => {
     // Its dialogs are questions, with no form: tests of their own in `fin02-late-saves.test.tsx`.
-    const questions = [
+    const apart = [
       'fiscal-year/components/accounting-period-screen.tsx',
       'voucher-type/use-voucher-type-list-actions.ts',
+      // Theirs end in a password, not in "Lưu": `fin01-late-saves.test.tsx`.
+      'payroll-request/components/my-payroll-account.tsx',
+      'pending-approval/components/pending-approvals.tsx',
     ];
-    const tested = new Set([...questions, ...FIN02_DIALOG_SCREENS.flatMap((row) => row.files)]);
+    const tested = new Set([
+      ...apart,
+      ...[...FIN01_DIALOG_SCREENS, ...FIN02_DIALOG_SCREENS].flatMap((row) => row.files),
+    ]);
     const screens = files.filter(({ source }) => /\buseOpenDialog</.test(source));
     expect(screens.map(({ name }) => name).filter((name) => !tested.has(name))).toEqual([]);
   });

@@ -79,6 +79,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | --- | --- | --- | --- |
 | Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 2/2 | R47, R48 |
 | Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 2/2 | H53, E100 |
+| Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 2/2 | E98, E99 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | --- | --- | --- | --- |
@@ -264,6 +265,8 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | E95 | MSG-CHUNG-16, ô lọc (rà soát 28/12/2026) | Rà soát phiên, thẻ lượt đăng nhập; lịch sử hồ sơ nhân viên; đối soát số dư: gõ Từ ngày 31/06/2027, rời ô | Như FIN-03 US-01 E13 ở cả ba màn: không lọc, địa chỉ trang không mang ngày sai, câu dưới ô | PASS |
 | E96 | TASK-1430. 4.1 bước 5c, 4.12 phiên 1 | Người còn vai trò, có phiên mở từ trước, nghỉ việc ở mọi pháp nhân mà tài khoản còn mở; sau đó làm việc lại. Kiểm: unit test, e2e | Phiên vẫn hiện; cột Pháp nhân đang làm việc là "Chưa chọn", như phiên mở sau khi nghỉ; làm việc lại thì hiện lại pháp nhân của phiên. Người còn làm ở một pháp nhân khác, hoặc chưa có hồ sơ nào, thì hiện pháp nhân như thường | PASS |
 | E97 | TASK-1430. 4.12 phiên 1 | Phiên Đã kết thúc hoặc Hết hạn của người ở E96. Kiểm: unit test, e2e | Giữ pháp nhân lúc phiên còn mở, vì là lịch sử | PASS |
+| E98 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Lưu ma trận chậm, đóng hộp mật khẩu, bật thêm ô, câu trả lời về; Lưu lần nữa. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Ô bật thêm còn "chưa lưu"; lần sau lưu được, không báo xung đột | PASS |
+| E99 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Sửa vai trò chậm, Vẫn rời đi, mở lại và gõ, hoặc mở lịch sử. Kiểm: test frontend (`fin02-late-saves.test.tsx`, `fin01-late-saves.test.tsx`) | Hộp mở sau còn nguyên; trang báo đã lưu | PASS |
 | E100 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Ma trận có ô chưa lưu, bấm "Hủy"; Ở lại; Hủy, Vẫn rời đi. Kiểm: test frontend (`fin01-leave.test.tsx`) | Hỏi MSG-CHUNG-37; Ở lại giữ ô; sau đó bỏ hết ô, vẫn ở trang | PASS |
 | R33 | S1a, MSG-CHUNG-14 | TASK-1358. Trong hộp Sửa, xóa trống ô Tên vai trò rồi bấm Lưu; gõ toàn khoảng trắng rồi bấm Lưu. Kiểm: test frontend | Câu S1a hiện dưới ô, ô tô đỏ, hộp vẫn mở; không lưu, không có dòng nhật ký | PASS |
 | R34 | S1b, trùng vai trò | TASK-1358. Đổi tên vai trò Thủ quỹ thành "kế toán" (khác hoa thường với vai trò Kế toán). Kiểm: test frontend, e2e | Câu S1b thứ nhất nêu tên hiển thị của vai trò đang dùng tên đó, hiện dưới ô; không lưu, không tin, không dòng nhật ký; hộp giữ chữ đã gõ | PASS |

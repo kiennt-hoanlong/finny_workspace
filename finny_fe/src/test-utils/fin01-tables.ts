@@ -31,7 +31,7 @@ import { FIN01_CELLS } from './session';
 
 import type { IAccessReviewRow, IReviewLoginAttempt, IReviewSession } from '@finny/shared';
 
-import type { IAppForm, IAppHistory, IAppScreen, ILeadsAway } from './app-tables';
+import type { IAppDialogScreen, IAppForm, IAppHistory, IAppScreen, ILeadsAway } from './app-tables';
 
 const pageOf = <T>(items: T[]) => ({
   items,
@@ -195,6 +195,20 @@ export const FIN01_HISTORIES: IAppHistory[] = [
 export const serveEditableRoles = (): void =>
   answerReads({ '/roles': { ...roleMatrixPageFixture, canEdit: true } });
 
+/** Every screen of FIN-01 that opens forms with "Lưu" (TC-08 E99). */
+export const FIN01_DIALOG_SCREENS: IAppDialogScreen[] = [
+  {
+    name: 'Vai trò và quyền',
+    files: ['role/components/role-actions.tsx'],
+    route: '/system/roles',
+    serve: serveEditableRoles,
+    openFirst: async () => press('Sửa'),
+    change: typeIn('Tên vai trò'),
+    saved: null,
+    said: /^Đã lưu vai trò/,
+  },
+].map((row) => ({ ...row, permissions: FIN01_CELLS }));
+
 /** Every dialog of FIN-01 with a form. */
 export const FIN01_FORMS: IAppForm[] = [
   {
@@ -225,6 +239,13 @@ export const FIN01_FORMS: IAppForm[] = [
     serve: serveEditableRoles,
     open: async () => press('Sửa'),
     change: typeIn('Tên vai trò'),
+  },
+  {
+    name: 'Đề nghị đổi tài khoản nhận lương',
+    files: ['payroll-request/components/payroll-request-dialog.tsx'],
+    route: '/profile',
+    open: async () => press('Đề nghị đổi'),
+    change: typeIn('Số tài khoản'),
   },
   {
     name: 'Đổi mật khẩu',

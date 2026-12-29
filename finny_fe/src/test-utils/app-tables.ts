@@ -42,6 +42,19 @@ export interface IAppForm extends IAppRow {
   change: (form: HTMLElement) => Promise<void>;
 }
 
+/** A screen that opens forms, one of them saved with the server slow to answer. */
+export interface IAppDialogScreen extends IAppRow {
+  /** Opens a form of the screen that "Lưu" sends as it is once `change` is done. */
+  openFirst: () => Promise<void>;
+  change: (form: HTMLElement) => Promise<void>;
+  /** What the server answers to that save; `null` for nothing. */
+  saved: object | null;
+  /** What the screen says of it. Left out where a form that was left is saved without a word. */
+  said?: RegExp;
+  /** The form of the tables of forms opened meanwhile, on the same screen; without one, the first again. */
+  second?: string;
+}
+
 /** A form whose save opens another page. */
 export interface ILeadsAway extends IAppRow {
   /** Fills the form in, up to the press that saves it. */

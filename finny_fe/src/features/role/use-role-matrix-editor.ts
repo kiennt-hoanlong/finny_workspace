@@ -7,7 +7,7 @@ import { usePasswordConfirmation } from '@/features/auth';
 import { useUnsavedChanges } from '@/lib';
 
 import { saveRoleMatrix } from './api';
-import { composeCellKey, hasErrorText, toggleCell } from './format';
+import { composeCellKey, dropSentCells, hasErrorText, toggleCell } from './format';
 import { usePreviewRoleMatrixMutation, useRoleMatrixQuery } from './hooks';
 import { roleKeys } from './queries';
 
@@ -72,11 +72,14 @@ export const useRoleMatrixEditor = (role: ECompanyRole, roleName: string) => {
   const previewMutation = usePreviewRoleMatrixMutation();
   const save = usePasswordConfirmation({
     mutationFn: saveRoleMatrix,
-    onSuccess: (result) => {
+    onSuccess: (result, { input: sent }) => {
       setSaved(result);
       // A save moves the version by one: cells switched before the matrix is read again start
       // from this save, which is not one of someone else.
-      setDraft((draft) => ({ changes: NO_CHANGES, version: draft.version + 1 }));
+      setDraft((draft) => ({
+        changes: dropSentCells(draft.changes, sent.changes),
+        version: draft.version + 1,
+      }));
       void queryClient.invalidateQueries({ queryKey: roleKeys.all });
     },
     // The design has no sentence yet for a refusal of the save itself: the dialog stays.

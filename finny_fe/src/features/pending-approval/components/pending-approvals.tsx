@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ApprovalDialog } from '@/features/employee';
+import { useOpenDialog } from '@/lib';
 import { Badge, Callout, Card, CardHeader, CardTitle, cn, Skeleton } from '@mindra-ui';
 
 import { filterPendingApprovals, getApprovalCompanies } from '../pending-approval-view';
@@ -22,7 +23,8 @@ export const PendingApprovals = () => {
   const { t } = useTranslation('pendingApproval');
   const { rows, failedSources } = usePendingApprovals();
   const [{ kind, companyId }] = usePendingApprovalParams();
-  const [openId, setOpenId] = useState<string | null>(null);
+  /** The request on screen, by its id. */
+  const { dialog: openId, open, close, finish } = useOpenDialog<string>();
   const [notice, setNotice] = useState<string | null>(null);
 
   if (!rows) return <Skeleton aria-busy="true" className={styles.skeleton} />;
@@ -55,7 +57,7 @@ export const PendingApprovals = () => {
             <span className={cn(styles.muted, 'mindra-text-xs-regular')}>{t('oldestFirst')}</span>
           </CardHeader>
           {shown.length > 0 ? (
-            <PendingApprovalsTable onOpenPayroll={setOpenId} rows={shown} />
+            <PendingApprovalsTable onOpenPayroll={open} rows={shown} />
           ) : (
             <p className={cn(styles.empty, 'mindra-text-sm-regular')}>
               {isFiltered ? t('noMatch') : t('empty')}
@@ -66,10 +68,11 @@ export const PendingApprovals = () => {
       <p className={cn(styles.note, 'mindra-text-xs-regular')}>{t('hint')}</p>
       {openId ? (
         <ApprovalDialog
-          onClose={() => setOpenId(null)}
+          onClose={close}
           requestId={openId}
           onDecided={(text) => {
-            setOpenId(null);
+            // Decided once its dialog was left, it is told all the same.
+            finish();
             setNotice(text);
           }}
         />
