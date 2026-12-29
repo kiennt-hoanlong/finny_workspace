@@ -1,7 +1,12 @@
 import { EApiErrorCode, EAuditObjectType, ECompanyRole } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
-import { ApiError, NetworkError } from '@/lib';
+import {
+  ApiError,
+  learnWorkingCompanyMove,
+  NetworkError,
+  setWorkingCompanyMoveReader,
+} from '@/lib';
 
 import {
   getCommonErrorText,
@@ -88,6 +93,20 @@ describe('getPartnerErrorText', () => {
   it('says that the data changed when an alias is one to keep by now', () => {
     expect(textOf(refusal(EApiErrorCode.PartnerAliasKept), 'change')).toBe(
       'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
+    );
+  });
+
+  it('names the company another tab moved to, and the one to choose again (FIN-01 4.3, 3b)', async () => {
+    const removeReader = setWorkingCompanyMoveReader(async () =>
+      Promise.resolve({ movedCompany: 'Mindra', tabCompany: 'Hoàn Long' }),
+    );
+    await learnWorkingCompanyMove();
+    removeReader();
+    const error = refusal(EApiErrorCode.WorkingCompanyChanged);
+    error.noteKnownMove();
+
+    expect(textOf(error)).toBe(
+      'Pháp nhân đang làm việc đã đổi sang Mindra ở tab khác. Hãy chọn lại Hoàn Long trên thanh trên cùng rồi bấm Lưu lại',
     );
   });
 
