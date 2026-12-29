@@ -48,8 +48,18 @@ const CREDITOR = { ...partnerFixture, payableCreditDays: 30 };
 const CREDITOR_REF = { id: CREDITOR.id, code: CREDITOR.code, name: CREDITOR.name };
 const OTHER = { ...partnerFixture, id: 'pt-9', code: 'NCC0009', name: 'Minh An Office Supply' };
 const TERMS: IPartnerTerms[] = [
-  { partnerId: CREDITOR.id, receivableCreditDays: 15, payableCreditDays: 45 },
-  { partnerId: OTHER.id, receivableCreditDays: null, payableCreditDays: 10 },
+  {
+    partnerId: CREDITOR.id,
+    receivableCreditDays: 15,
+    payableCreditDays: 45,
+    defaultAccountId: null,
+  },
+  {
+    partnerId: OTHER.id,
+    receivableCreditDays: null,
+    payableCreditDays: 10,
+    defaultAccountId: null,
+  },
 ];
 const FAILED_NOTE =
   'Chưa lấy được số ngày được nợ của đối tác. Hãy nhập hạn thanh toán hoặc bấm Thử lại';
