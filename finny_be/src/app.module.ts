@@ -32,6 +32,7 @@ import { FiscalYearsModule } from './modules/fiscal-years/fiscal-years.module';
 import { HealthModule } from './modules/health/health.module';
 import { JournalModule } from './modules/journal/journal.module';
 import { MisaAccountsModule } from './modules/misa-accounts/misa-accounts.module';
+import { NoticeWorkerModule } from './modules/notifications/notice-worker.module';
 import { NumberingRulesModule } from './modules/numbering-rules/numbering-rules.module';
 import { PartnersModule } from './modules/partners/partners.module';
 import { PeriodLocksModule } from './modules/period-locks/period-locks.module';
@@ -118,6 +119,7 @@ import { RedisModule } from './redis/redis.module';
     ControlSettingsModule,
     EmployeesModule,
     SchedulerModule,
+    NoticeWorkerModule,
     PartnersModule,
     JournalModule,
     RolesModule,

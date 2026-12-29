@@ -1,205 +1,249 @@
 import { ConfigService } from '@nestjs/config';
 import { TEnv } from '../config/env.schema';
-import { LarkError } from './lark-error';
+import { composeNoticeCard } from './lark-card';
+import { LarkClient } from './lark-client';
+import { ELarkFailure, LarkError } from './lark-error';
 import { LarkService } from './lark.service';
 
-const BASE_URL = 'https://open.larksuite.com';
-const TOKEN_URL = `${BASE_URL}/open-apis/auth/v3/tenant_access_token/internal`;
-const MESSAGES_URL = `${BASE_URL}/open-apis/im/v1/messages?receive_id_type=email`;
-const NOW = new Date('2027-01-05T02:15:00.000Z');
-const message = {
-  receiveIdType: 'email' as const,
-  receiveId: 'qc@mindra.vn',
-  text: 'Finny: thông báo kiểm soát',
-  uuid: 'notice/1',
-};
-
-const answer = (status: number, body: unknown): Response =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const tokenAnswer = (token = 't-first'): Response =>
-  answer(200, { code: 0, msg: 'ok', tenant_access_token: token, expire: 7200 });
-const sentAnswer = (): Response =>
-  answer(200, { code: 0, msg: 'success', data: { message_id: 'om_8f2c41d7' } });
-
-const serviceWith = (env: Partial<TEnv>): LarkService =>
-  new LarkService({
-    get: (key: keyof TEnv) => ({ LARK_BASE_URL: BASE_URL, ...env })[key],
-  } as unknown as ConfigService<TEnv, true>);
-
-const failureOf = (promise: Promise<unknown>): Promise<LarkError> =>
-  promise.then(
-    () => {
-      throw new Error('expected the send to fail');
-    },
-    (error: LarkError) => error,
-  );
+const refusal = (kind: LarkError['kind'], code: number): LarkError =>
+  new LarkError(`Lark ${code}`, kind, code);
 
 describe('LarkService', () => {
-  const fetchMock = jest.spyOn(global, 'fetch');
-  let service: LarkService;
-
-  beforeEach(() => {
-    fetchMock.mockReset();
-    jest.useFakeTimers({ now: NOW });
-    service = serviceWith({ LARK_APP_ID: 'cli_a61f0c', LARK_APP_SECRET: 'app-secret' });
-  });
-
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
-  afterAll(() => {
-    fetchMock.mockRestore();
-  });
-
-  it('takes a token with the app id and secret, then posts the text with it', async () => {
-    fetchMock.mockResolvedValueOnce(tokenAnswer()).mockResolvedValueOnce(sentAnswer());
-
-    await expect(service.sendText(message)).resolves.toEqual({ messageId: 'om_8f2c41d7' });
-
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      1,
-      TOKEN_URL,
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ app_id: 'cli_a61f0c', app_secret: 'app-secret' }),
-        signal: expect.any(AbortSignal) as AbortSignal,
-      }),
-    );
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      MESSAGES_URL,
-      expect.objectContaining({
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          Authorization: 'Bearer t-first',
-        },
-        body: JSON.stringify({
-          receive_id: 'qc@mindra.vn',
-          msg_type: 'text',
-          content: JSON.stringify({ text: 'Finny: thông báo kiểm soát' }),
-          uuid: 'notice/1',
-        }),
-      }),
-    );
-  });
-
-  it('uses one token for the sends of half an hour, then takes a new one', async () => {
-    fetchMock.mockImplementation((url) =>
-      Promise.resolve(url === TOKEN_URL ? tokenAnswer() : sentAnswer()),
-    );
-    const tokenRequests = (): number =>
-      fetchMock.mock.calls.filter(([url]) => url === TOKEN_URL).length;
-
-    await service.sendText(message);
-    await service.sendText(message);
-    expect(tokenRequests()).toBe(1);
-
-    jest.setSystemTime(NOW.getTime() + 30 * 60_000);
-    await service.sendText(message);
-    expect(tokenRequests()).toBe(2);
-  });
-
-  it('asks for one token when several sends start at once', async () => {
-    fetchMock.mockImplementation((url) =>
-      Promise.resolve(url === TOKEN_URL ? tokenAnswer() : sentAnswer()),
-    );
-
-    await Promise.all([service.sendText(message), service.sendText(message)]);
-
-    expect(fetchMock.mock.calls.filter(([url]) => url === TOKEN_URL)).toHaveLength(1);
-  });
-
-  it('sends nothing, and says why, when the app is not set up', async () => {
-    const error = await failureOf(serviceWith({}).sendText(message));
-
-    expect(error).toBeInstanceOf(LarkError);
-    expect(error.isRetryable).toBe(false);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [230013, 'Bot has NO availability to this user', false],
-    [230025, 'The message is too long', false],
-    [230020, 'chat rate limited', true],
-    [230049, 'The message is being sent', true],
-    [5000, 'internal error', true],
-  ])(
-    'reads the refusal %i of a send and whether another try may pass',
-    async (code, msg, retry) => {
-      fetchMock
-        .mockResolvedValueOnce(tokenAnswer())
-        .mockResolvedValueOnce(answer(400, { code, msg }));
-
-      const error = await failureOf(service.sendText(message));
-
-      expect(error).toMatchObject({ message: `Lark ${code}: ${msg}`, code, isRetryable: retry });
-    },
+  const client = {
+    isConfigured: true,
+    appId: 'cli_a61f0c',
+    credentials: { client_id: 'cli_a61f0c', client_secret: 'app-secret' },
+    call: jest.fn<Promise<unknown>, [{ path: string; body?: unknown; as?: unknown }]>(),
+  };
+  const service = new LarkService(
+    client as unknown as LarkClient,
+    { get: () => 'https://accounts.larksuite.com' } as unknown as ConfigService<TEnv, true>,
   );
 
-  it('takes a new token after Lark refused the one it had', async () => {
-    fetchMock
-      .mockResolvedValueOnce(tokenAnswer('t-first'))
-      .mockResolvedValueOnce(answer(400, { code: 99991663, msg: 'Invalid access token' }))
-      .mockResolvedValueOnce(tokenAnswer('t-second'))
-      .mockResolvedValueOnce(sentAnswer());
-
-    const error = await failureOf(service.sendText(message));
-    expect(error.isRetryable).toBe(true);
-    await service.sendText(message);
-
-    expect(fetchMock.mock.calls[3]?.[1]?.headers).toMatchObject({
-      Authorization: 'Bearer t-second',
-    });
+  beforeEach(() => {
+    client.call.mockReset();
   });
 
-  it('fails for good when Lark refuses the app secret', async () => {
-    fetchMock.mockResolvedValueOnce(answer(200, { code: 10014, msg: 'app secret invalid' }));
+  describe('a message', () => {
+    const sent = { code: 0, msg: 'success', data: { message_id: 'om_8f2c41d7' } };
 
-    const error = await failureOf(service.sendText(message));
+    it('goes as a card to a union id, under the key that makes Lark post it once', async () => {
+      client.call.mockResolvedValue(sent);
+      const card = composeNoticeCard({
+        tag: { text: 'Việc cần xử lý', color: 'orange' },
+        title: 'Finny: nhớ đổi mã bên MISA',
+        body: 'Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200',
+        button: null,
+      });
 
-    expect(error).toMatchObject({ code: 10014, isRetryable: false });
-  });
+      await expect(
+        service.sendCard({ receiveIdType: 'union_id', receiveId: 'on_1001', card, uuid: 'key-1' }),
+      ).resolves.toEqual({ messageId: 'om_8f2c41d7' });
 
-  it('may pass later when Lark is busy, cannot be reached or answers a page', async () => {
-    fetchMock
-      .mockResolvedValueOnce(tokenAnswer())
-      .mockResolvedValueOnce(
-        answer(429, { code: 99991400, msg: 'request trigger frequency limit' }),
-      )
-      .mockRejectedValueOnce(new Error('fetch failed'))
-      .mockResolvedValueOnce(new Response('<html>Bad gateway</html>', { status: 502 }));
-
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const error = await failureOf(service.sendText(message));
-      expect(error.isRetryable).toBe(true);
-    }
-  });
-
-  it('gives up after ten seconds without an answer', async () => {
-    fetchMock.mockImplementation(
-      (_url, init) =>
-        new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () => {
-            reject(new Error('This operation was aborted'));
-          });
+      expect(client.call).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          path: '/open-apis/im/v1/messages?receive_id_type=union_id',
+          body: {
+            receive_id: 'on_1001',
+            msg_type: 'interactive',
+            content: JSON.stringify(card),
+            uuid: 'key-1',
+          },
         }),
-    );
+      );
+    });
 
-    const failure = failureOf(service.sendText(message));
-    await jest.advanceTimersByTimeAsync(10_000);
+    it('goes as text too', async () => {
+      client.call.mockResolvedValue(sent);
 
-    await expect(failure).resolves.toMatchObject({
-      message: 'Lark did not answer within 10000 ms',
-      isRetryable: true,
+      await service.sendText({ receiveIdType: 'email', receiveId: 'qc@mindra.vn', text: 'Chào' });
+
+      expect(client.call.mock.calls[0]?.[0].body).toEqual({
+        receive_id: 'qc@mindra.vn',
+        msg_type: 'text',
+        content: JSON.stringify({ text: 'Chào' }),
+      });
+    });
+
+    it('is refused before anything is asked when its key is longer than Lark takes', async () => {
+      await expect(
+        service.sendText({
+          receiveIdType: 'email',
+          receiveId: 'qc@mindra.vn',
+          text: 'Chào',
+          uuid: 'x'.repeat(51),
+        }),
+      ).rejects.toMatchObject({ kind: ELarkFailure.Refused });
+      expect(client.call).not.toHaveBeenCalled();
+    });
+
+    it('may be there when Lark says yes without naming it', async () => {
+      client.call.mockResolvedValue({ code: 0, msg: 'success' });
+
+      await expect(
+        service.sendText({ receiveIdType: 'email', receiveId: 'qc@mindra.vn', text: 'Chào' }),
+      ).rejects.toMatchObject({ kind: ELarkFailure.Silent });
     });
   });
 
-  it('refuses a uuid longer than Lark takes, before calling Lark', async () => {
-    const error = await failureOf(service.sendText({ ...message, uuid: 'x'.repeat(51) }));
+  describe('an account looked up by email', () => {
+    const ids = (userId?: string) => ({
+      code: 0,
+      msg: '',
+      data: { user_list: [{ user_id: userId }] },
+    });
 
-    expect(error.isRetryable).toBe(false);
-    expect(fetchMock).not.toHaveBeenCalled();
+    it('comes with both ids, the name and the email', async () => {
+      client.call
+        .mockResolvedValueOnce(ids('ou_3b7e92a1'))
+        .mockResolvedValueOnce(ids('on_3b7e92a1'))
+        .mockResolvedValueOnce({
+          code: 0,
+          msg: '',
+          data: {
+            user: { name: 'Kế toán trưởng', email: '', enterprise_email: 'ktt@hoanlong.vn' },
+          },
+        });
+
+      await expect(service.findAccountByEmail('ktt@hoanlong.vn')).resolves.toEqual({
+        openId: 'ou_3b7e92a1',
+        unionId: 'on_3b7e92a1',
+        name: 'Kế toán trưởng',
+        email: 'ktt@hoanlong.vn',
+      });
+      expect(client.call.mock.calls[0]?.[0]).toMatchObject({
+        path: '/open-apis/contact/v3/users/batch_get_id?user_id_type=open_id',
+        body: { emails: ['ktt@hoanlong.vn'], include_resigned: false },
+      });
+    });
+
+    it('is nobody when Lark shows the app no account for the email', async () => {
+      client.call.mockResolvedValueOnce(ids());
+
+      await expect(service.findAccountByEmail('ai@hoanlong.vn')).resolves.toBeNull();
+      expect(client.call).toHaveBeenCalledTimes(1);
+    });
+
+    it('comes without a name when the app may not read profiles', async () => {
+      client.call
+        .mockResolvedValueOnce(ids('ou_1'))
+        .mockResolvedValueOnce(ids('on_1'))
+        .mockRejectedValueOnce(refusal(ELarkFailure.Permission, 99991672));
+
+      await expect(service.findAccountByEmail('ktt@hoanlong.vn')).resolves.toEqual({
+        openId: 'ou_1',
+        unionId: 'on_1',
+        name: null,
+        email: null,
+      });
+    });
+  });
+
+  describe('signing in', () => {
+    it('sends the person to the sign-in page of Lark with the state and the PKCE challenge', () => {
+      const url = new URL(
+        service.composeAuthorizeUrl({
+          redirectUri: 'https://finny.test/lark-link/return',
+          state: 'state-1',
+          codeChallenge: 'challenge-1',
+        }),
+      );
+
+      expect(`${url.origin}${url.pathname}`).toBe(
+        'https://accounts.larksuite.com/open-apis/authen/v1/authorize',
+      );
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        client_id: 'cli_a61f0c',
+        redirect_uri: 'https://finny.test/lark-link/return',
+        scope: 'contact:user.base:readonly contact:user.email:readonly',
+        state: 'state-1',
+        code_challenge: 'challenge-1',
+        code_challenge_method: 'S256',
+      });
+    });
+
+    it('exchanges a code for who signed in, as that user', async () => {
+      client.call
+        .mockResolvedValueOnce({ code: 0, msg: '', access_token: 'u-token' })
+        .mockResolvedValueOnce({
+          code: 0,
+          msg: '',
+          data: {
+            open_id: 'ou_1009',
+            union_id: 'on_1009',
+            tenant_key: 'tenant-1',
+            name: 'Trưởng bộ phận QC',
+            email: 'qc.lark@mindra.vn',
+          },
+        });
+
+      await expect(
+        service.exchangeCode({
+          code: 'code-1',
+          redirectUri: 'https://finny.test/lark-link/return',
+          codeVerifier: 'verifier-1',
+        }),
+      ).resolves.toEqual({
+        openId: 'ou_1009',
+        unionId: 'on_1009',
+        tenantKey: 'tenant-1',
+        name: 'Trưởng bộ phận QC',
+        email: 'qc.lark@mindra.vn',
+      });
+      expect(client.call.mock.calls[0]?.[0]).toMatchObject({
+        path: '/open-apis/authen/v2/oauth/token',
+        as: 'nobody',
+        body: {
+          grant_type: 'authorization_code',
+          client_id: 'cli_a61f0c',
+          client_secret: 'app-secret',
+          code: 'code-1',
+          redirect_uri: 'https://finny.test/lark-link/return',
+          code_verifier: 'verifier-1',
+        },
+      });
+      expect(client.call.mock.calls[1]?.[0]).toMatchObject({
+        path: '/open-apis/authen/v1/user_info',
+        as: { userToken: 'u-token' },
+      });
+    });
+
+    it('takes an account without an email as it is', async () => {
+      client.call
+        .mockResolvedValueOnce({ code: 0, msg: '', access_token: 'u-token' })
+        .mockResolvedValueOnce({
+          code: 0,
+          msg: '',
+          data: { open_id: 'ou_1', union_id: 'on_1', tenant_key: 't', name: 'A', email: '' },
+        });
+
+      await expect(service.exchangeCode({ code: 'code-1' })).resolves.toMatchObject({
+        email: null,
+      });
+    });
+  });
+
+  it('asks which organisation the app belongs to once', async () => {
+    client.call.mockResolvedValue({
+      code: 0,
+      msg: '',
+      data: { tenant: { tenant_key: 'tenant-1' } },
+    });
+
+    await expect(service.findTenantKey()).resolves.toBe('tenant-1');
+    await expect(service.findTenantKey()).resolves.toBe('tenant-1');
+    expect(client.call).toHaveBeenCalledTimes(1);
+  });
+
+  it('signs an account out of its phones only', async () => {
+    client.call.mockResolvedValue({ code: 0, msg: '' });
+
+    await service.logoutPhones('ou_1009');
+
+    expect(client.call.mock.calls[0]?.[0]).toMatchObject({
+      path: '/open-apis/passport/v1/sessions/logout?user_id_type=open_id',
+      body: { user_id: 'ou_1009', terminal_type: [3, 4] },
+    });
   });
 });

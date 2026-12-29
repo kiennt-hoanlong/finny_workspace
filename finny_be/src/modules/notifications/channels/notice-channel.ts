@@ -1,4 +1,6 @@
+import { ENoticeGroup } from '@finny/shared';
 import { INoticeContent } from '../notice-content';
+import { TDelivery, TDeliveryFailure } from '../queue/notice-send.rules';
 
 /** The services a notice can go through. Which kind goes where is in `notice-routing.ts`. */
 export const ENoticeChannel = {
@@ -47,4 +49,37 @@ export abstract class NoticeChannel {
   abstract readonly name: TNoticeChannel;
 
   abstract send(notice: IOutgoingNotice): Promise<TSendResult>;
+}
+
+/** A notice of the queue, as a channel needs it to send. */
+export interface IQueuedNotice {
+  id: string;
+  recipientUserId: string;
+  group: ENoticeGroup;
+  title: string;
+  body: string;
+  /** There is something to open: the message carries a way back into Finny. */
+  hasRecord: boolean;
+  /** Where the notice says it must go, in place of wherever its recipient is found. */
+  fixedAccount: string | null;
+}
+
+/** Where a notice goes on the service, in the service's own terms: the queue only compares it. */
+export type TLocated = { outcome: 'located'; address: string } | TDeliveryFailure;
+
+/**
+ * A way to reach a person that takes notices from the queue (`queue/`): the queue decides when a
+ * notice is sent, sent again or given up, and asks the channel two things. Where the recipient
+ * is: asked first, so that a notice sent again to the same place carries the same key and the
+ * service posts it once. And to send it there. Neither throws.
+ */
+export abstract class QueuedNoticeChannel {
+  abstract readonly name: TNoticeChannel;
+
+  /** Whether the service is set up at all; when not, nothing is tried. */
+  abstract readonly isReady: boolean;
+
+  abstract locate(notice: IQueuedNotice): Promise<TLocated>;
+
+  abstract deliver(notice: IQueuedNotice, address: string, sendKey: string): Promise<TDelivery>;
 }

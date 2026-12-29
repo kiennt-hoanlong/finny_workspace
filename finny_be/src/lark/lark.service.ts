@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import { TEnv } from '../config/env.schema';
-import { LarkError } from './lark-error';
+import { LarkClient, larkAnswerSchema } from './lark-client';
+import { ELarkFailure, LarkError } from './lark-error';
 
 /** How a message names who it is for (the `receive_id_type` of the Lark API). */
 export const ELarkReceiveIdType = {
@@ -13,10 +14,9 @@ export const ELarkReceiveIdType = {
 
 export type TLarkReceiveIdType = (typeof ELarkReceiveIdType)[keyof typeof ELarkReceiveIdType];
 
-export interface ILarkTextMessage {
+interface ILarkMessageTarget {
   receiveIdType: TLarkReceiveIdType;
   receiveId: string;
-  text: string;
   /**
    * The same value on two sends means one message: within an hour Lark answers the second send
    * as the first instead of posting again. At most 50 characters.
@@ -24,215 +24,312 @@ export interface ILarkTextMessage {
   uuid?: string;
 }
 
-// FIN-04 "Các số cài đặt sẵn": Finny waits ten seconds for Lark.
-const LARK_TIMEOUT_MS = 10_000;
-// A key reset on Lark leaves the tokens already issued valid for up to two hours: a token is
-// replaced well before that, so a wrong key shows within half an hour.
-const TOKEN_MAX_AGE_MS = 30 * 60_000;
-const TOKEN_EXPIRY_MARGIN_MS = 60_000;
-const UUID_MAX_LENGTH = 50;
-const HTTP_TOO_MANY_REQUESTS = 429;
-const HTTP_SERVER_ERROR = 500;
-
-const TOKEN_PATH = '/open-apis/auth/v3/tenant_access_token/internal';
-const MESSAGES_PATH = '/open-apis/im/v1/messages';
-
-/**
- * Codes with which Lark says "not now": its general server errors, the frequency limits, and a
- * send whose `uuid` is still being handled by another request. Any other code answers the same
- * way next time.
- */
-const RETRYABLE_CODES: ReadonlySet<number> = new Set([
-  1500, 1503, 2200, 5000, 10500, 230020, 230049,
-]);
-
-/** The token is missing or no longer accepted: the next request takes a new one. */
-const REJECTED_TOKEN_CODES: ReadonlySet<number> = new Set([99991661, 99991663]);
-
-const answerSchema = z.object({ code: z.number(), msg: z.string().default('') });
-const tokenSchema = answerSchema.extend({
-  tenant_access_token: z.string().optional(),
-  expire: z.number().optional(),
-});
-const messageSchema = answerSchema.extend({
-  data: z.object({ message_id: z.string() }).optional(),
-});
-
-interface IToken {
-  value: string;
-  takenAt: number;
-  expiresAt: number;
+export interface ILarkTextMessage extends ILarkMessageTarget {
+  text: string;
 }
 
-/** Too many requests and server errors pass, whatever the code in the body. */
-const isRetryableStatus = (status: number): boolean =>
-  status === HTTP_TOO_MANY_REQUESTS || status >= HTTP_SERVER_ERROR;
+export interface ILarkCardMessage extends ILarkMessageTarget {
+  /** As `composeNoticeCard` makes it. */
+  card: Record<string, unknown>;
+}
 
-const reasonOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+/** A person of the Lark organisation, as Lark names them to the Finny app. */
+export interface ILarkAccount {
+  openId: string;
+  /** The id every app of the same developer shares. */
+  unionId: string;
+  /** `null` when the app may not read the profile. */
+  name: string | null;
+  email: string | null;
+}
+
+/** The person who signed in to Lark, or has Finny open inside it. */
+export interface ILarkSignedInUser extends ILarkAccount {
+  /** The organisation the account belongs to. */
+  tenantKey: string;
+}
+
+export interface ILarkAuthorizeRequest {
+  redirectUri: string;
+  /** Comes back unchanged with the answer: ties it to the request that started it. */
+  state: string;
+  /** PKCE, method S256. */
+  codeChallenge: string;
+}
+
+export interface ILarkCodeExchange {
+  code: string;
+  /** Both only for a code of the sign-in page; a code Lark gave a page it has open needs none. */
+  redirectUri?: string;
+  codeVerifier?: string;
+}
+
+const UUID_MAX_LENGTH = 50;
+
+const MESSAGES_PATH = '/open-apis/im/v1/messages';
+const USER_IDS_PATH = '/open-apis/contact/v3/users/batch_get_id';
+const USERS_PATH = '/open-apis/contact/v3/users';
+const TENANT_PATH = '/open-apis/tenant/v2/tenant/query';
+const AUTHORIZE_PATH = '/open-apis/authen/v1/authorize';
+const OAUTH_TOKEN_PATH = '/open-apis/authen/v2/oauth/token';
+const USER_INFO_PATH = '/open-apis/authen/v1/user_info';
+const LOGOUT_PATH = '/open-apis/passport/v1/sessions/logout';
+
+/** What the sign-in page asks the person to share: who they are, and their email. */
+const SIGN_IN_SCOPE = 'contact:user.base:readonly contact:user.email:readonly';
+
+// The values of `terminal_type` and `logout_type` of the Lark API: Android and iOS, by user id.
+const PHONE_TERMINALS = [3, 4];
+const LOGOUT_BY_USER_ID = 1;
+// `logout_reason`: the administrator of the app ends the sessions.
+const LOGOUT_REASON = 34;
+
+const messageSchema = larkAnswerSchema.extend({
+  data: z.object({ message_id: z.string() }).optional(),
+});
+const userIdsSchema = larkAnswerSchema.extend({
+  data: z
+    .object({ user_list: z.array(z.object({ user_id: z.string().optional() })).default([]) })
+    .optional(),
+});
+const profileSchema = larkAnswerSchema.extend({
+  data: z
+    .object({
+      user: z
+        .object({
+          name: z.string().optional(),
+          email: z.string().optional(),
+          enterprise_email: z.string().optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+});
+const tenantSchema = larkAnswerSchema.extend({
+  data: z.object({ tenant: z.object({ tenant_key: z.string() }).optional() }).optional(),
+});
+// The OAuth endpoint answers in the shape of the standard, without `msg`.
+const oauthTokenSchema = z
+  .object({
+    code: z.number().default(0),
+    msg: z.string().optional(),
+    error: z.string().optional(),
+    error_description: z.string().optional(),
+    access_token: z.string().optional(),
+  })
+  .transform(({ msg, error, error_description: description, ...rest }) => ({
+    ...rest,
+    msg: msg ?? description ?? error ?? '',
+  }));
+const userInfoSchema = larkAnswerSchema.extend({
+  data: z
+    .object({
+      open_id: z.string(),
+      union_id: z.string(),
+      tenant_key: z.string(),
+      name: z.string().optional(),
+      email: z.string().optional(),
+      enterprise_email: z.string().optional(),
+    })
+    .optional(),
+});
+
+/** Lark gives an empty string for an email the person has not set. */
+const emailOf = (source: { email?: string; enterprise_email?: string }): string | null =>
+  source.email || source.enterprise_email || null;
 
 /**
- * Talks to the Lark Open Platform as the Finny app: a tenant access token, and messages of the
- * app to one person. It knows nothing of Finny's notices; every call waits a bounded time and
- * fails with a `LarkError`.
+ * What Finny asks of the Lark Open Platform as the Finny app: messages to one person, who a
+ * person is, the sign-in round trip, and signing a person out of their phones. It knows nothing
+ * of Finny's notices or users; every call waits a bounded time and fails with a `LarkError`.
  */
 @Injectable()
 export class LarkService {
-  private readonly baseUrl: string;
+  private readonly accountsUrl: string;
 
-  private readonly appId: string;
+  private tenantKey: string | null = null;
 
-  private readonly appSecret: string;
-
-  private token: IToken | null = null;
-
-  private pendingToken: Promise<IToken> | null = null;
-
-  constructor(config: ConfigService<TEnv, true>) {
-    this.baseUrl = config.get('LARK_BASE_URL', { infer: true });
-    this.appId = config.get('LARK_APP_ID', { infer: true }) ?? '';
-    this.appSecret = config.get('LARK_APP_SECRET', { infer: true }) ?? '';
+  constructor(
+    private readonly client: LarkClient,
+    config: ConfigService<TEnv, true>,
+  ) {
+    this.accountsUrl = config.get('LARK_ACCOUNTS_URL', { infer: true });
   }
 
   /** Whether the app id and its secret are set: without them nothing can be sent. */
   get isConfigured(): boolean {
-    return this.appId !== '' && this.appSecret !== '';
+    return this.client.isConfigured;
+  }
+
+  get appId(): string {
+    return this.client.appId;
   }
 
   /** Posts a text message of the app to one person. Answers the id Lark gave the message. */
-  async sendText({
-    receiveIdType,
-    receiveId,
-    text,
-    uuid,
-  }: ILarkTextMessage): Promise<{ messageId: string }> {
-    if (uuid !== undefined && uuid.length > UUID_MAX_LENGTH) {
-      throw new LarkError(`A uuid has at most ${UUID_MAX_LENGTH} characters`, false);
+  sendText({ text, ...target }: ILarkTextMessage): Promise<{ messageId: string }> {
+    return this.send(target, 'text', { text });
+  }
+
+  /** Posts a card of the app to one person. Answers the id Lark gave the message. */
+  sendCard({ card, ...target }: ILarkCardMessage): Promise<{ messageId: string }> {
+    return this.send(target, 'interactive', card);
+  }
+
+  /**
+   * The account of the organisation with this email, `null` when Lark shows the app none: there
+   * is no such account, or it is outside the people the app is available to.
+   */
+  async findAccountByEmail(email: string): Promise<ILarkAccount | null> {
+    const openId = await this.findUserId(email, ELarkReceiveIdType.OpenId);
+    if (openId === null) {
+      return null;
     }
-    const { value } = await this.findToken();
-    const answer = await this.post(
-      `${MESSAGES_PATH}?receive_id_type=${receiveIdType}`,
-      {
+    const unionId = await this.findUserId(email, ELarkReceiveIdType.UnionId);
+    if (unionId === null) {
+      return null;
+    }
+    return { openId, unionId, ...(await this.findProfile(openId)) };
+  }
+
+  /** The organisation the Finny app belongs to. Asked once: it never changes for an app. */
+  async findTenantKey(): Promise<string> {
+    if (this.tenantKey === null) {
+      const answer = await this.client.call({
+        method: 'GET',
+        path: TENANT_PATH,
+        schema: tenantSchema,
+      });
+      const key = answer.data?.tenant?.tenant_key;
+      if (!key) {
+        throw new LarkError('Lark did not name the organisation of the app', ELarkFailure.Refused);
+      }
+      this.tenantKey = key;
+    }
+    return this.tenantKey;
+  }
+
+  /** The address of Lark's sign-in page for the Finny app. */
+  composeAuthorizeUrl({ redirectUri, state, codeChallenge }: ILarkAuthorizeRequest): string {
+    const query = new URLSearchParams({
+      client_id: this.client.credentials.client_id,
+      redirect_uri: redirectUri,
+      scope: SIGN_IN_SCOPE,
+      state,
+      code_challenge: codeChallenge,
+      code_challenge_method: 'S256',
+    });
+    return `${this.accountsUrl}${AUTHORIZE_PATH}?${query.toString()}`;
+  }
+
+  /** Who a one-time code of Lark stands for. A code works once. */
+  async exchangeCode({
+    code,
+    redirectUri,
+    codeVerifier,
+  }: ILarkCodeExchange): Promise<ILarkSignedInUser> {
+    const token = await this.client.call({
+      method: 'POST',
+      path: OAUTH_TOKEN_PATH,
+      body: {
+        grant_type: 'authorization_code',
+        ...this.client.credentials,
+        code,
+        ...(redirectUri === undefined ? {} : { redirect_uri: redirectUri }),
+        ...(codeVerifier === undefined ? {} : { code_verifier: codeVerifier }),
+      },
+      schema: oauthTokenSchema,
+      as: 'nobody',
+    });
+    if (!token.access_token) {
+      throw new LarkError('Lark gave no access token for the code', ELarkFailure.Refused);
+    }
+    const info = await this.client.call({
+      method: 'GET',
+      path: USER_INFO_PATH,
+      schema: userInfoSchema,
+      as: { userToken: token.access_token },
+    });
+    if (!info.data) {
+      throw new LarkError('Lark did not say who signed in', ELarkFailure.Refused);
+    }
+    return {
+      openId: info.data.open_id,
+      unionId: info.data.union_id,
+      tenantKey: info.data.tenant_key,
+      name: info.data.name || null,
+      email: emailOf(info.data),
+    };
+  }
+
+  /** Signs the account out of Lark on every phone; computers and browsers stay signed in. */
+  async logoutPhones(openId: string): Promise<void> {
+    await this.client.call({
+      method: 'POST',
+      path: `${LOGOUT_PATH}?user_id_type=${ELarkReceiveIdType.OpenId}`,
+      body: {
+        logout_type: LOGOUT_BY_USER_ID,
+        user_id: openId,
+        terminal_type: PHONE_TERMINALS,
+        logout_reason: LOGOUT_REASON,
+      },
+      schema: larkAnswerSchema,
+    });
+  }
+
+  private async send(
+    { receiveIdType, receiveId, uuid }: ILarkMessageTarget,
+    type: 'text' | 'interactive',
+    content: Record<string, unknown>,
+  ): Promise<{ messageId: string }> {
+    if (uuid !== undefined && uuid.length > UUID_MAX_LENGTH) {
+      throw new LarkError(`A uuid has at most ${UUID_MAX_LENGTH} characters`, ELarkFailure.Refused);
+    }
+    const answer = await this.client.call({
+      method: 'POST',
+      path: `${MESSAGES_PATH}?receive_id_type=${receiveIdType}`,
+      body: {
         receive_id: receiveId,
-        msg_type: 'text',
-        content: JSON.stringify({ text }),
+        msg_type: type,
+        content: JSON.stringify(content),
         ...(uuid === undefined ? {} : { uuid }),
       },
-      messageSchema,
-      value,
-    );
-    if (answer.code !== 0 || !answer.data) {
-      if (REJECTED_TOKEN_CODES.has(answer.code)) {
-        this.token = null;
-      }
-      throw this.refusal(answer.code, answer.msg, REJECTED_TOKEN_CODES.has(answer.code));
+      schema: messageSchema,
+    });
+    if (!answer.data) {
+      // Lark said yes without naming the message: it may be there.
+      throw new LarkError('Lark gave no id for the message', ELarkFailure.Silent);
     }
     return { messageId: answer.data.message_id };
   }
 
-  /** One request for a token at a time: the sends that wait for it share the answer. */
-  private async findToken(): Promise<IToken> {
-    if (!this.isConfigured) {
-      throw new LarkError('Lark is not set up: LARK_APP_ID and LARK_APP_SECRET are missing', false);
-    }
-    const now = Date.now();
-    if (
-      this.token &&
-      now - this.token.takenAt < TOKEN_MAX_AGE_MS &&
-      now < this.token.expiresAt - TOKEN_EXPIRY_MARGIN_MS
-    ) {
-      return this.token;
-    }
-    this.pendingToken ??= this.requestToken().finally(() => {
-      this.pendingToken = null;
+  private async findUserId(
+    email: string,
+    idType: typeof ELarkReceiveIdType.OpenId | typeof ELarkReceiveIdType.UnionId,
+  ): Promise<string | null> {
+    const answer = await this.client.call({
+      method: 'POST',
+      path: `${USER_IDS_PATH}?user_id_type=${idType}`,
+      body: { emails: [email], include_resigned: false },
+      schema: userIdsSchema,
     });
-    this.token = await this.pendingToken;
-    return this.token;
+    return answer.data?.user_list[0]?.user_id ?? null;
   }
 
-  private async requestToken(): Promise<IToken> {
-    const takenAt = Date.now();
-    const answer = await this.post(
-      TOKEN_PATH,
-      { app_id: this.appId, app_secret: this.appSecret },
-      tokenSchema,
-    );
-    if (answer.code !== 0 || !answer.tenant_access_token) {
-      throw this.refusal(answer.code, answer.msg, false);
-    }
-    return {
-      value: answer.tenant_access_token,
-      takenAt,
-      expiresAt: takenAt + (answer.expire ?? 0) * 1000,
-    };
-  }
-
-  private refusal(code: number, message: string, isRejectedToken: boolean): LarkError {
-    return new LarkError(
-      `Lark ${code}: ${message}`,
-      isRejectedToken || RETRYABLE_CODES.has(code),
-      code,
-    );
-  }
-
-  /** The answer of Lark, read whatever the HTTP status: Lark puts its code in the body. */
-  private async post<TSchema extends z.ZodType<{ code: number; msg: string }>>(
-    path: string,
-    body: Record<string, unknown>,
-    schema: TSchema,
-    token?: string,
-  ): Promise<z.output<TSchema>> {
-    const controller = new AbortController();
-    // Bounds the whole exchange, reading the answer included.
-    const timer = setTimeout(() => {
-      controller.abort();
-    }, LARK_TIMEOUT_MS);
+  /** The name and email are for display only: an app that may not read them still sends. */
+  private async findProfile(openId: string): Promise<Pick<ILarkAccount, 'name' | 'email'>> {
     try {
-      const response = await fetch(`${this.baseUrl}${path}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
+      const answer = await this.client.call({
+        method: 'GET',
+        path: `${USERS_PATH}/${encodeURIComponent(openId)}?user_id_type=${ELarkReceiveIdType.OpenId}`,
+        schema: profileSchema,
       });
-      return await this.read(response, schema);
+      const user = answer.data?.user ?? {};
+      return { name: user.name || null, email: emailOf(user) };
     } catch (error) {
-      if (error instanceof LarkError) {
-        throw error;
+      if (error instanceof LarkError && error.kind === ELarkFailure.Permission) {
+        return { name: null, email: null };
       }
-      // Whether Lark got the request is unknown; a `uuid` makes another try safe.
-      const reason = controller.signal.aborted
-        ? `Lark did not answer within ${LARK_TIMEOUT_MS} ms`
-        : reasonOf(error);
-      throw new LarkError(reason, true);
-    } finally {
-      clearTimeout(timer);
+      throw error;
     }
-  }
-
-  private async read<TSchema extends z.ZodType<{ code: number; msg: string }>>(
-    response: Response,
-    schema: TSchema,
-  ): Promise<z.output<TSchema>> {
-    const text = await response.text();
-    let parsed: ReturnType<TSchema['safeParse']> | null = null;
-    try {
-      parsed = schema.safeParse(JSON.parse(text)) as ReturnType<TSchema['safeParse']>;
-    } catch {
-      // A proxy in front of Lark may answer with a page: the status says enough.
-    }
-    if (!parsed?.success) {
-      throw new LarkError(
-        `Lark answered ${response.status} with nothing to read`,
-        isRetryableStatus(response.status),
-      );
-    }
-    const answer = parsed.data as z.output<TSchema>;
-    if (answer.code !== 0 && isRetryableStatus(response.status)) {
-      throw new LarkError(`Lark ${answer.code}: ${answer.msg}`, true, answer.code);
-    }
-    return answer;
   }
 }

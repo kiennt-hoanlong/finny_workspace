@@ -4,9 +4,19 @@ import { ConfigService } from '@nestjs/config';
 import { OutboxStatus, Prisma } from '@prisma/client';
 import { TEnv } from '../../config/env.schema';
 import { PrismaService } from '../../database/prisma.service';
-import { IOutgoingNotice, messageOf, TNoticeChannel } from './channels/notice-channel';
+import {
+  ENoticeChannel,
+  IOutgoingNotice,
+  messageOf,
+  TNoticeChannel,
+} from './channels/notice-channel';
 import { NoticeChannels } from './channels/notice-channels';
-import { findChannelOf, TEMPORARY_PASSWORD_CHANNEL } from './channels/notice-routing';
+import {
+  findChannelsOf,
+  findLarkGroupOf,
+  OUTBOX_CHANNEL,
+  TEMPORARY_PASSWORD_CHANNEL,
+} from './channels/notice-routing';
 import { INoticeContent } from './notice-content';
 import { ENotificationKind, INotificationPayloads, TNotificationKind } from './notification-kinds';
 import {
@@ -14,6 +24,8 @@ import {
   composeTemporaryPasswordMail,
   findStoredAddress,
 } from './notification-templates';
+import { NoticeQueueService } from './queue/notice-queue.service';
+import { INoticeEvent, NoticeRecorderService } from './queue/notice-recorder.service';
 
 // FIN-04 QT-28.1: a notice that failed is sent again three times.
 const MAX_RETRIES = 3;
@@ -26,6 +38,11 @@ export interface INewNotice<K extends TStoredKind> {
   kind: K;
   recipientUserId: string;
   payload: INotificationPayloads[K];
+  /**
+   * The event behind the notice, for a kind the queue sends (FIN-04): its key, company, record.
+   * A kind sent at once has no use for it.
+   */
+  event?: INoticeEvent;
 }
 
 export interface ITemporaryPasswordMail {
@@ -45,11 +62,15 @@ interface ISendFailure {
 }
 
 /**
- * Sends notices as soon as the change they report is saved, each through the channel
- * `notice-routing.ts` gives its kind: this service names no mail or chat service. There is no background
- * worker: `notification_outbox` is the record of each notice (waiting, sent or failed, how often
- * it was tried, the last error), not a queue something polls. A process that dies between the
- * save and the send leaves the notice waiting, where an operator can see it.
+ * Where every module hands in its notices: `record` in the transaction of the change, `dispatch`
+ * once that is saved. Which services carry a kind is in `notice-routing.ts`; this service names
+ * no mail or chat service. A kind may go through several, and is then written once for each.
+ *
+ * What goes through Lark is written to `notices` and sent by the queue (`queue/`), which also
+ * sends it again and survives a restart. What goes by email is written to `notification_outbox`
+ * and sent from here at once: that table is a record of each notice (waiting, sent or failed, how
+ * often it was tried, the last error), not a queue something polls, and a process that dies
+ * between the save and the send leaves the notice waiting, where an operator can see it.
  */
 @Injectable()
 export class NotificationsService implements OnModuleDestroy {
@@ -65,6 +86,8 @@ export class NotificationsService implements OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly channels: NoticeChannels,
+    private readonly recorder: NoticeRecorderService,
+    private readonly queue: NoticeQueueService,
     config: ConfigService<TEnv, true>,
   ) {
     this.retryMs = config.get('NOTIFICATION_RETRY_SECONDS', { infer: true }) * 1000;
@@ -79,16 +102,37 @@ export class NotificationsService implements OnModuleDestroy {
     this.retries.clear();
   }
 
-  /** Writes a notice in the transaction of the change it reports; `dispatch` it once that is saved. */
+  /**
+   * Writes a notice in the transaction of the change it reports, once for each service its kind
+   * goes through; `dispatch` it once that is saved. Answers an empty id when nothing was written
+   * for the outbox and the queue wrote nothing either (the event already has this notice, or its
+   * recipient is no longer active): `dispatch` takes that id like any other.
+   */
   async record<K extends TStoredKind>(
     tx: Prisma.TransactionClient,
-    { kind, recipientUserId, payload }: INewNotice<K>,
+    { kind, recipientUserId, payload, event }: INewNotice<K>,
   ): Promise<string> {
-    const notice = await tx.notificationOutbox.create({
-      data: { kind, recipientUserIds: [recipientUserId], payload: { ...payload } },
-      select: { id: true },
-    });
-    return notice.id;
+    const channels = findChannelsOf(kind);
+    let noticeId = '';
+    if (channels.includes(OUTBOX_CHANNEL)) {
+      const notice = await tx.notificationOutbox.create({
+        data: { kind, recipientUserIds: [recipientUserId], payload: { ...payload } },
+        select: { id: true },
+      });
+      noticeId = notice.id;
+    }
+    const group = findLarkGroupOf(kind);
+    if (group !== null && channels.includes(ENoticeChannel.Lark)) {
+      const queued = await this.recorder.record(tx, {
+        kind,
+        group,
+        recipientUserId,
+        payload,
+        event,
+      });
+      noticeId ||= queued ?? '';
+    }
+    return noticeId;
   }
 
   /** The same notice for several people: one row each, so each is sent and retried on its own. */
@@ -118,6 +162,8 @@ export class NotificationsService implements OnModuleDestroy {
    */
   dispatch(noticeId: string): void {
     void this.deliver(noticeId);
+    // Whatever the queue holds of the same change leaves now too.
+    this.queue.nudge();
   }
 
   /**
@@ -236,7 +282,7 @@ export class NotificationsService implements OnModuleDestroy {
     }
     // Every try of one notice carries the same key: a try that reached the service before
     // failing on the way back does not lead to a second message.
-    return this.send(findChannelOf(kind), {
+    return this.send(OUTBOX_CHANNEL, {
       recipientUserId: recipientId ?? null,
       fixedAddress,
       content,

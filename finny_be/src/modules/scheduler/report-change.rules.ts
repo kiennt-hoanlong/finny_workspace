@@ -17,6 +17,8 @@ export interface IChange {
 }
 
 const OBJECTS: Readonly<Record<string, string>> = {
+  [EAuditObjectType.Notice]: 'thông báo',
+  [EAuditObjectType.LarkLink]: 'liên kết tài khoản Lark',
   [EAuditObjectType.User]: 'tài khoản người dùng',
   [EAuditObjectType.Session]: 'phiên đăng nhập',
   [EAuditObjectType.Company]: 'pháp nhân',
@@ -31,6 +33,7 @@ const OBJECTS: Readonly<Record<string, string>> = {
 };
 
 const ACTIONS: Readonly<Record<string, string>> = {
+  [EAuditAction.NoticeFailed]: 'không gửi được',
   [EAuditAction.Create]: 'tạo',
   [EAuditAction.Update]: 'sửa',
   [EAuditAction.Delete]: 'xóa',

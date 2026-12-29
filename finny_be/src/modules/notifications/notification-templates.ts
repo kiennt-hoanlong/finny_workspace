@@ -4,6 +4,7 @@ import { EAdminCommandJob, TAdminCommandJob } from '../../common/rules/admin-com
 import { formatDay } from '../../common/rules/calendar';
 import { composeCashMail } from './cash-notice-templates';
 import { composeEmployeeMail, findEmployeeMailAddress } from './employee-notice-templates';
+import { composeLarkMail } from './lark-notice-templates';
 import { composeLedgerMail } from './ledger-notice-templates';
 import { INoticeContent } from './notice-content';
 import {
@@ -750,7 +751,8 @@ export const composeStoredMail = (kind: string, payload: unknown): TMailContent 
     composeCashMail(kind, payload, formatDateTime) ??
     composeLedgerMail(kind, payload, { formatDateTime, controlSubject: CONTROL_SUBJECT }) ??
     composePolicyMail(kind, payload, formatDateTime) ??
-    composePeriodMail(kind, payload, formatDateTime);
+    composePeriodMail(kind, payload, formatDateTime) ??
+    composeLarkMail(kind, payload, formatDateTime);
   if (!content) {
     throw new Error(`A notice of kind "${kind}" cannot be sent from what is stored`);
   }

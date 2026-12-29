@@ -1,3 +1,4 @@
+import { ENoticeGroup } from '@finny/shared';
 import { ConfigService } from '@nestjs/config';
 import { OutboxStatus, Prisma } from '@prisma/client';
 import { TEnv } from '../../config/env.schema';
@@ -10,6 +11,8 @@ import { LarkNoticeChannel } from './channels/lark-notice.channel';
 import { NoticeChannels } from './channels/notice-channels';
 import { ENotificationKind } from './notification-kinds';
 import { NotificationsService } from './notifications.service';
+import { NoticeQueueService } from './queue/notice-queue.service';
+import { NoticeRecorderService } from './queue/notice-recorder.service';
 
 const NOW = new Date('2027-01-05T02:15:00.000Z');
 const RETRY_MS = 300_000;
@@ -39,7 +42,9 @@ describe('NotificationsService', () => {
   };
   const users = { findEmail: jest.fn() };
   const mail = { send: jest.fn() };
-  const lark = { name: 'lark', send: jest.fn() };
+  const lark = { name: 'lark' };
+  const recorder = { record: jest.fn() };
+  const queue = { nudge: jest.fn() };
   // The real mail channel, so that what reaches the mail service is checked end to end.
   const channels = new NoticeChannels(
     new EmailNoticeChannel(mail as unknown as MailService, users as unknown as UsersService),
@@ -50,7 +55,13 @@ describe('NotificationsService', () => {
       get: (key: keyof TEnv) => (key === 'WEB_APP_URL' ? webAppUrl : RETRY_MS / 1000),
     }) as unknown as ConfigService<TEnv, true>;
   const serviceWith = (webAppUrl: string) =>
-    new NotificationsService(prisma as unknown as PrismaService, channels, configWith(webAppUrl));
+    new NotificationsService(
+      prisma as unknown as PrismaService,
+      channels,
+      recorder as unknown as NoticeRecorderService,
+      queue as unknown as NoticeQueueService,
+      configWith(webAppUrl),
+    );
   let service: NotificationsService;
   let attempts: number;
 
@@ -211,11 +222,10 @@ describe('NotificationsService', () => {
       );
     });
 
-    it('goes by mail and not through Lark, as every kind does until the routing says otherwise', async () => {
-      await service.deliver(NOTICE_ID);
+    it('asks the queue for a pass as it is dispatched: what Lark carries of the change leaves too', () => {
+      service.dispatch(NOTICE_ID);
 
-      expect(mail.send).toHaveBeenCalledTimes(1);
-      expect(lark.send).not.toHaveBeenCalled();
+      expect(queue.nudge).toHaveBeenCalledTimes(1);
     });
 
     it('never fails the caller, whatever goes wrong', async () => {
@@ -335,6 +345,57 @@ describe('NotificationsService', () => {
         recipientUserIds: { has: 'user-1' },
         createdAt: { gt: NOW },
       },
+    });
+  });
+
+  describe('recording', () => {
+    const tx = prisma as unknown as Prisma.TransactionClient;
+
+    it('writes a kind that goes by mail to the outbox only', async () => {
+      prisma.notificationOutbox.create.mockResolvedValue({ id: NOTICE_ID });
+
+      const id = await service.record(tx, {
+        kind: ENotificationKind.TemporaryLock,
+        recipientUserId: 'user-1',
+        payload: lockNotice.payload,
+      });
+
+      expect(id).toBe(NOTICE_ID);
+      expect(recorder.record).not.toHaveBeenCalled();
+    });
+
+    it('hands a kind that goes through Lark only to the queue, with its group and its event', async () => {
+      recorder.record.mockResolvedValue('queued-1');
+      const event = { key: 'SK-LK-U0012-20270315091530' };
+
+      const id = await service.record(tx, {
+        kind: ENotificationKind.LarkLinkConfirmed,
+        recipientUserId: 'user-1',
+        payload: { accountName: 'Trưởng bộ phận QC' },
+        event,
+      });
+
+      expect(id).toBe('queued-1');
+      expect(prisma.notificationOutbox.create).not.toHaveBeenCalled();
+      expect(recorder.record).toHaveBeenCalledWith(tx, {
+        kind: ENotificationKind.LarkLinkConfirmed,
+        group: ENoticeGroup.Info,
+        recipientUserId: 'user-1',
+        payload: { accountName: 'Trưởng bộ phận QC' },
+        event,
+      });
+    });
+
+    it('answers an empty id when the queue wrote nothing', async () => {
+      recorder.record.mockResolvedValue(null);
+
+      const id = await service.record(tx, {
+        kind: ENotificationKind.LarkLinkConfirmed,
+        recipientUserId: 'user-1',
+        payload: { accountName: 'Trưởng bộ phận QC' },
+      });
+
+      expect(id).toBe('');
     });
   });
 });
