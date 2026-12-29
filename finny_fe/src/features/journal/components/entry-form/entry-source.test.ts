@@ -87,6 +87,29 @@ describe('toEntryFormValues', () => {
     });
   });
 
+  it('marks the boxes a copy leaves empty as out of use, by line', () => {
+    if (!firstLine || !secondLine) throw new Error('the fixture has two lines');
+    const values = toEntryFormValues({
+      ...journalEntryCopyFixture,
+      documentType: null,
+      lines: [{ ...secondLine, account: null }, firstLine],
+      clearedFields: [
+        { lineNo: null, field: 'documentTypeId' },
+        { lineNo: 1, field: 'projectId' },
+        { lineNo: 1, field: 'projectItemId' },
+        { lineNo: 2, field: 'fundSourceId' },
+        { lineNo: 2, field: 'accountId' },
+      ],
+    });
+
+    expect(values.isTypeStopped).toBe(true);
+    // The sub-item is of the project to choose first.
+    expect(values.lines.map(({ stoppedRefs }) => stoppedRefs)).toEqual([
+      ['project'],
+      ['account', 'fundSource'],
+    ]);
+  });
+
   it('makes one row of "Cặp Nợ Có" of the two lines of each pairNo, with their ids', () => {
     if (!firstLine || !secondLine) throw new Error('the fixture has two lines');
     const values = toEntryFormValues({

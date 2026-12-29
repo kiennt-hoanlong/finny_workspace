@@ -6,22 +6,33 @@ import {
   JOURNAL_LINES_MIN,
 } from '@finny/shared';
 
-import { EMPTY_ENTRY_LINE, EMPTY_ENTRY_PAIR, EMPTY_ENTRY_SIDE } from '../../form-schemas';
+import {
+  EMPTY_ENTRY_LINE,
+  EMPTY_ENTRY_PAIR,
+  EMPTY_ENTRY_SIDE,
+  LINE_REFS,
+} from '../../form-schemas';
 import { getDueDateBasis } from './due-date';
 import { JOURNAL_PAIRS_MIN } from './entry-input';
 
-import type { IJournalEntry, IJournalEntryCopy, TJournalEntryCopyLine } from '@finny/shared';
+import type {
+  IClearedJournalField,
+  IJournalEntry,
+  IJournalEntryCopy,
+  TJournalEntryCopyLine,
+} from '@finny/shared';
 
 import type {
   TEntryFormValues,
   TEntryLineFormValues,
   TEntryPairFormValues,
   TEntrySideFormValues,
+  TLineRef,
 } from '../../form-schemas';
 import type { IAttachmentFile } from '../pickers';
 
 /** A line as the form is filled from: of a copy, or of a saved draft with its `id`. */
-type TSourceLine = TJournalEntryCopyLine & { id?: string };
+type TSourceLine = TJournalEntryCopyLine & { id?: string; stoppedRefs: TLineRef[] };
 
 /** What the form is filled from: a copy, or a saved draft. */
 type TEntrySource = Pick<
@@ -33,7 +44,18 @@ type TEntrySource = Pick<
   | 'currencyCode'
   | 'template'
   | 'inputMode'
-> & { lines: TSourceLine[] };
+> & {
+  lines: Omit<TSourceLine, 'stoppedRefs'>[];
+  /** Of a copy: a saved draft keeps what it names. */
+  clearedFields?: IClearedJournalField[];
+};
+
+/** A sub-item went with its project: another project has others, so only the project is asked for. */
+const toStoppedRefs = (cleared: IClearedJournalField[], lineNo: number): TLineRef[] => {
+  const fields = cleared.filter((item) => item.lineNo === lineNo).map(({ field }) => field);
+  const refs = LINE_REFS.filter((ref) => fields.includes(`${ref}Id`));
+  return refs.includes('project') ? refs.filter((ref) => ref !== 'projectItem') : refs;
+};
 
 /** A copy takes the due dates of a new entry (quy-tac, "Nhân bản bút toán"): it brings none. */
 const toDueDate = (line: TSourceLine, documentDate: string | null) =>
@@ -54,6 +76,7 @@ const toSide = (
         project: line.project,
         projectItem: line.projectItem,
         fundSource: line.fundSource,
+        stoppedRefs: line.stoppedRefs,
         ...toDueDate(line, documentDate),
       }
     : EMPTY_ENTRY_SIDE;
@@ -112,7 +135,10 @@ const fill = <TRow>(rows: TRow[], fewest: number, empty: TRow): TRow[] => [
  * number is the system's again: a copy takes a number of its own.
  */
 export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
-  const lines = [...source.lines].sort((one, other) => one.lineNo - other.lineNo);
+  const { clearedFields = [] } = source;
+  const lines = source.lines
+    .map((line) => ({ ...line, stoppedRefs: toStoppedRefs(clearedFields, line.lineNo) }))
+    .sort((one, other) => one.lineNo - other.lineNo);
   const isPair = source.inputMode === EJournalEntryInputMode.Pair;
   const { documentDate } = source;
   const lineRows = isPair ? [] : lines.map((line) => toLineRow(line, documentDate));
@@ -121,6 +147,9 @@ export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
     documentDate,
     documentTypeId: source.documentType?.id ?? '',
     savedType: source.documentType,
+    isTypeStopped: clearedFields.some(
+      ({ lineNo, field }) => lineNo === null && field === 'documentTypeId',
+    ),
     documentNumberSource: EDocumentNumberSource.System,
     documentNumber: '',
     description: source.description,

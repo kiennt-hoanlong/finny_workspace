@@ -2,7 +2,7 @@ import { useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { Field, FieldLabel } from '@mindra-ui';
+import { Field, FieldError, FieldLabel } from '@mindra-ui';
 
 import { CatalogLookup } from './catalog-lookups';
 import formStyles from './entry-form.module.css';
@@ -15,7 +15,7 @@ import type { IProjectOption } from './use-line-catalogs';
 type TProjectValues = Pick<TEntrySideFormValues, 'project' | 'projectItem'>;
 
 interface IProjectFieldsProps {
-  values: TProjectValues;
+  values: TProjectValues & Pick<TEntrySideFormValues, 'stoppedRefs'>;
   projects: IProjectOption[];
   onChange: (patch: Partial<TProjectValues>) => void;
 }
@@ -27,8 +27,10 @@ interface IProjectFieldsProps {
 export const ProjectFields = ({ values, projects, onChange }: IProjectFieldsProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
-  const { project, projectItem } = values;
+  const { project, projectItem, stoppedRefs } = values;
   const subItems = projects.find(({ value }) => value === project?.id)?.subItems ?? [];
+  const isProjectStopped = stoppedRefs.includes('project');
+  const isItemStopped = stoppedRefs.includes('projectItem');
 
   const changeProject = (next: ICodedRef | null): void => {
     if (next?.id !== project?.id) onChange({ project: next, projectItem: null });
@@ -42,22 +44,26 @@ export const ProjectFields = ({ values, projects, onChange }: IProjectFieldsProp
         </FieldLabel>
         <CatalogLookup
           id={`${id}-project`}
+          isInvalid={isProjectStopped}
           label={t('entryForm.lines.project')}
           onChange={changeProject}
           options={projects}
           value={project}
         />
+        <FieldError>{isProjectStopped ? t('entryForm.copy.chooseAgain') : null}</FieldError>
       </Field>
       {project ? (
         <Field>
           <FieldLabel htmlFor={`${id}-item`}>{t('entryForm.lines.projectItem')}</FieldLabel>
           <CatalogLookup
             id={`${id}-item`}
+            isInvalid={isItemStopped}
             label={t('entryForm.lines.projectItem')}
             onChange={(next) => onChange({ projectItem: next })}
             options={subItems}
             value={projectItem}
           />
+          <FieldError>{isItemStopped ? t('entryForm.copy.chooseAgain') : null}</FieldError>
         </Field>
       ) : null}
     </>

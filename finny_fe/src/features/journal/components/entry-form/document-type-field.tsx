@@ -15,7 +15,7 @@ interface IDocumentTypeFieldProps {
   form: TEntryFormApi;
   documentTypes: IAccountingLookups['documentTypes'];
   /** What the last save found wrong with the type. */
-  error?: string;
+  error: string | undefined;
   /** "Sửa bút toán" keeps the type the entry was posted with. */
   isLocked: boolean;
 }
@@ -24,13 +24,18 @@ interface IDocumentTypeFieldProps {
 export const DocumentTypeField = ({
   form,
   documentTypes,
-  error,
+  error: refusal,
   isLocked,
 }: IDocumentTypeFieldProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
   const { control, register } = form;
-  const [chosenId, savedType] = useWatch({ control, name: ['documentTypeId', 'savedType'] });
+  const [chosenId, savedType, isTypeStopped] = useWatch({
+    control,
+    name: ['documentTypeId', 'savedType', 'isTypeStopped'],
+  });
+  const stopped = isTypeStopped && !chosenId ? t('entryForm.copy.documentTypeStopped') : undefined;
+  const error = refusal ?? stopped;
   const isOffered = documentTypes.some((type) => type.id === chosenId);
   // A type stopped since the entry was saved is named until another one takes its place.
   const stoppedType = !isOffered && savedType?.id === chosenId ? savedType : null;

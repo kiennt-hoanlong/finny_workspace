@@ -37,6 +37,23 @@ const dueDateFields = {
   dueDateBasis: dueDateBasisSchema.nullable(),
 };
 
+/** The boxes of a line that choose from a catalogue, in the order of its columns. */
+export const LINE_REFS = [
+  'account',
+  'partner',
+  'employee',
+  'department',
+  'expenseItem',
+  'project',
+  'projectItem',
+  'fundSource',
+] as const;
+
+export type TLineRef = (typeof LINE_REFS)[number];
+
+/** Of a copied line: the boxes to choose again, left empty as what they named is out of use. */
+const stoppedRefsSchema = z.array(z.enum(LINE_REFS));
+
 /**
  * One row of "Các dòng Nợ Có". What a row points at is kept with its code and name, so that a cell
  * shows it without asking the server again. Messages are i18n keys of the `journal` namespace.
@@ -55,6 +72,7 @@ export const entryLineFormSchema = z.object({
   project: codedRefSchema.nullable(),
   projectItem: codedRefSchema.nullable(),
   fundSource: codedRefSchema.nullable(),
+  stoppedRefs: stoppedRefsSchema,
   ...dueDateFields,
   description: z.string().max(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH),
   /**
@@ -80,6 +98,7 @@ export const EMPTY_ENTRY_LINE: TEntryLineFormValues = {
   project: null,
   projectItem: null,
   fundSource: null,
+  stoppedRefs: [],
   dueDate: null,
   dueDateBasis: null,
   description: '',
@@ -88,8 +107,8 @@ export const EMPTY_ENTRY_LINE: TEntryLineFormValues = {
   foreignAmount: null,
 };
 
-/** Kept beside what a row holds: neither makes it a filled one. */
-const UNTYPED_KEYS = ['id', 'dueDateBasis'];
+/** Kept beside what a row holds: none of them makes it a filled one. */
+const UNTYPED_KEYS = ['id', 'dueDateBasis', 'stoppedRefs'];
 
 const holdsNothing = (row: object): boolean =>
   Object.entries(row).every(
@@ -109,6 +128,8 @@ export const entrySideFormSchema = z.object({
   project: codedRefSchema.nullable(),
   projectItem: codedRefSchema.nullable(),
   fundSource: codedRefSchema.nullable(),
+  /** The account of the side among them, though the pair holds it. */
+  stoppedRefs: stoppedRefsSchema,
   ...dueDateFields,
 });
 
@@ -122,6 +143,7 @@ export const EMPTY_ENTRY_SIDE: TEntrySideFormValues = {
   project: null,
   projectItem: null,
   fundSource: null,
+  stoppedRefs: [],
   dueDate: null,
   dueDateBasis: null,
 };
@@ -181,6 +203,8 @@ export const entryFormSchema = z
     documentTypeId: z.string(),
     /** The type of the entry the form was filled from: named even once it is out of use. */
     savedType: codedRefSchema.nullable(),
+    /** The type of the entry copied is out of use: its box is empty, to choose again. */
+    isTypeStopped: z.boolean(),
     documentNumberSource: z.enum(EDocumentNumberSource),
     /** What the user typed; the number the system expects is not kept here. */
     documentNumber: z.string().max(DOCUMENT_NUMBER_MAX_LENGTH),
@@ -234,6 +258,7 @@ export const getNewEntryFormValues = (today = getVnTodayIso()): TEntryFormValues
   documentDate: today,
   documentTypeId: '',
   savedType: null,
+  isTypeStopped: false,
   documentNumberSource: EDocumentNumberSource.System,
   documentNumber: '',
   description: '',

@@ -7,6 +7,7 @@ import styles from './entry-lines.module.css';
 import { AccountCell, CatalogCell, DueDateCell, EmployeeCell } from './line-cells';
 import { ACCOUNT_OF_SIDE, getRowSideOf } from './line-usage';
 import { DetailToggle, RemoveRowAction } from './row-actions';
+import { useRefProblems } from './use-ref-problems';
 
 import type { TEntryPairFormValues } from '../../form-schemas';
 import type { ILineUsage } from './line-usage';
@@ -47,6 +48,10 @@ export const EntryPairRow = ({
   const employeeSide = getRowSideOf('employee', debitUsage, creditUsage);
   const fundSourceSide = getRowSideOf('fundSource', debitUsage, creditUsage);
   const dueDateSide = getRowSideOf('dueDate', debitUsage, creditUsage);
+  const getProblem = {
+    debit: useRefProblems(pair.debit, debitUsage),
+    credit: useRefProblems(pair.credit, creditUsage),
+  };
 
   return (
     <GridRow className={cn(isInvalid && styles.invalid)}>
@@ -54,11 +59,13 @@ export const EntryPairRow = ({
       <AccountCell
         label={name(t('entryForm.pairs.debitAccount'))}
         onChange={(account) => pairs.changeAccount(index, 'debit', account)}
+        problem={getProblem.debit('account')}
         value={pair.debitAccount}
       />
       <AccountCell
         label={name(t('entryForm.pairs.creditAccount'))}
         onChange={(account) => pairs.changeAccount(index, 'credit', account)}
+        problem={getProblem.credit('account')}
         value={pair.creditAccount}
       />
       <GridNumberEditCell
@@ -79,6 +86,7 @@ export const EntryPairRow = ({
         <EmployeeCell
           label={name(t('entryForm.lines.employee'))}
           onChange={(employee) => pairs.changeSide(index, employeeSide, { employee })}
+          problem={getProblem[employeeSide]('employee')}
           value={pair[employeeSide].employee}
         />
       ) : (
@@ -89,6 +97,7 @@ export const EntryPairRow = ({
           label={name(t('entryForm.lines.fundSource'))}
           onChange={(fundSource) => pairs.changeSide(index, fundSourceSide, { fundSource })}
           options={catalogs.getFundSources(pair[ACCOUNT_OF_SIDE[fundSourceSide]]?.code ?? '')}
+          problem={getProblem[fundSourceSide]('fundSource')}
           value={pair[fundSourceSide].fundSource}
         />
       ) : (

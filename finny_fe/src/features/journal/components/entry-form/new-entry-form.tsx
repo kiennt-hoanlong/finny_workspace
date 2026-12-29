@@ -19,8 +19,10 @@ import type { ReactNode } from 'react';
 /** The code of "Phiếu kế toán", the document type a new entry opens with (Bảng 4.2a row 4). */
 const DEFAULT_DOCUMENT_TYPE_CODE = 'PKT';
 
-/** The crumbs and the title of the form (Figma 736:290155): "Kế toán › Bút toán". */
-/** The breadcrumb and title of the form; `crumb` names the page when it is not "Thêm bút toán". */
+/**
+ * The breadcrumb and title of the form (Figma 736:290155): "Kế toán › Bút toán"; `crumb` names the
+ * page when it is not "Thêm bút toán".
+ */
 export const EntryFormHeader = ({ title, crumb }: { title: string; crumb?: string }) => {
   const { t } = useTranslation('journal');
   return (

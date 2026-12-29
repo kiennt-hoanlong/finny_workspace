@@ -17,6 +17,7 @@ import { haveFilesChanged } from './files-changed';
 import { GeneralInfoCard } from './general-info-card';
 import { PostingSuggestionsCard } from './posting-suggestions-card';
 import { showOnScreen } from './show-on-screen';
+import { StoppedRefsNotice } from './stopped-refs-notice';
 import { useDocumentNumber } from './use-document-number';
 import { useDueDates } from './use-due-dates';
 import { useEntryFormReport } from './use-entry-form-report';
@@ -137,6 +138,7 @@ export const JournalEntryForm = <TIntent extends string>({
   return (
     <form noValidate className={styles.form} onSubmit={save(submitIntent)}>
       {notice}
+      <StoppedRefsNotice values={values} />
       <GeneralInfoCard
         extra={generalInfoExtra}
         fieldTexts={report.fieldTexts}

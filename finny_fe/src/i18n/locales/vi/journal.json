@@ -163,6 +163,13 @@
       "title": "Chưa lưu được bút toán",
       "marked": "Sửa các ô và dòng được đánh dấu đỏ rồi lưu lại."
     },
+    "copy": {
+      "stopped_one": "Có {{count}} dòng dùng {{items}} đã ngừng dùng. Hãy chọn lại",
+      "stopped_other": "Có {{count}} dòng dùng {{items}} đã ngừng dùng. Hãy chọn lại",
+      "stoppedRows": "{{column}}: dòng {{lineNos}}",
+      "chooseAgain": "Đã ngừng dùng. Hãy chọn lại",
+      "documentTypeStopped": "Loại chứng từ của bút toán gốc đã ngừng dùng. Hãy chọn lại"
+    },
     "error": {
       "postingDateRequired": "Chưa nhập Ngày hạch toán. Hãy nhập Ngày hạch toán",
       "accountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản. Hãy chọn Tài khoản",
@@ -210,7 +217,9 @@
         "expenseItemId": "hạng mục chi phí",
         "projectId": "dự án",
         "projectItemId": "hạng mục con",
-        "fundSourceId": "nguồn tiền"
+        "fundSourceId": "nguồn tiền",
+        "accountId": "tài khoản",
+        "employeeId": "nhân viên"
       },
       "DOCUMENT_NUMBER_DUPLICATE_ANY": "Số chứng từ {{number}} đã được dùng. Hãy dùng số khác",
       "cycleYear": "năm {{year}}",
