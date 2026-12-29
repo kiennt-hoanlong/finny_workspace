@@ -3,6 +3,7 @@ import {
   ECompanyRole,
   EEmployeeStatus,
   EEmployeeWarning,
+  EResignationReminder,
   EPayrollRequestHint,
 } from '@finny/shared';
 import {
@@ -20,6 +21,7 @@ import {
   IEmployeeState,
   ILinkState,
   isLifecycleActionAllowed,
+  listResignationReminders,
   TLifecycleAction,
 } from './employee.rules';
 
@@ -282,7 +284,18 @@ describe('checkDeletion (X1b to X1e, QT-23.2)', () => {
 });
 
 describe('checkResignation (N1a, N1c, step 3, 5k)', () => {
-  const record = { code: 'NV012', hireDate: '2027-01-05', linkedUserName: 'Trưởng bộ phận QC' };
+  const record = {
+    code: 'NV012',
+    hireDate: '2027-01-05',
+    linkedUserName: 'Trưởng bộ phận QC',
+    reminders: [],
+  };
+  const reminders = listResignationReminders({
+    companyName: 'Mindra',
+    headedDepartments: ['Bộ phận QC'],
+    isLastAdministrator: true,
+    isLastCeo: true,
+  });
 
   it('saves a future last working day without asking anything (H24)', () => {
     expect(
@@ -368,6 +381,76 @@ describe('checkResignation (N1a, N1c, step 3, 5k)', () => {
       acknowledged: [EEmployeeWarning.ResignationDateFar],
     });
     expect(next.warning?.code).toBe(EEmployeeWarning.ResignationTakesEffect);
+  });
+
+  it('lists every reminder of step 2 at once, in its order (H141)', () => {
+    expect(reminders).toEqual([
+      { code: EResignationReminder.DepartmentHead, mentions: ['Bộ phận QC'] },
+      { code: EResignationReminder.LastAdministrator, mentions: ['Mindra'] },
+      { code: EResignationReminder.LastCeo, mentions: ['Mindra'] },
+    ]);
+    expect(
+      listResignationReminders({
+        companyName: 'Mindra',
+        headedDepartments: [],
+        isLastAdministrator: false,
+        isLastCeo: false,
+      }),
+    ).toEqual([]);
+  });
+
+  it('asks the far date, then the reminders, then the one about today, one at a time (H142)', () => {
+    const accepted: EEmployeeWarning[] = [];
+    const asked: (EEmployeeWarning | undefined)[] = [];
+    for (let step = 0; step < 4; step += 1) {
+      const { warning } = checkResignation({
+        ...record,
+        hireDate: '2026-01-01',
+        reminders,
+        date: '2026-09-01',
+        today: TODAY,
+        acknowledged: accepted,
+      });
+      asked.push(warning?.code);
+      if (warning) {
+        accepted.push(warning.code);
+      }
+    }
+
+    expect(asked).toEqual([
+      EEmployeeWarning.ResignationDateFar,
+      EEmployeeWarning.ResignationReminders,
+      EEmployeeWarning.ResignationTakesEffect,
+      undefined,
+    ]);
+  });
+
+  it('reminds before a future day too (H140)', () => {
+    expect(
+      checkResignation({
+        ...record,
+        reminders,
+        date: '2027-01-20',
+        today: TODAY,
+        acknowledged: [],
+      }).warning,
+    ).toEqual({ code: EEmployeeWarning.ResignationReminders, mentions: [], details: reminders });
+  });
+
+  it.each([
+    ['5k', '1999-12-31', EApiErrorCode.EmployeeDateYearInvalid],
+    ['N1a', '2027-01-04', EApiErrorCode.ResignationBeforeHire],
+  ])('refuses a date by %s before it asks anything (R140)', (_step, date, code) => {
+    const check = checkResignation({
+      ...record,
+      reminders,
+      date,
+      today: TODAY,
+      acknowledged: [],
+    });
+
+    expect(codesOf(check.errors)).toEqual([`date:${code}`]);
+    expect(check.warning).toBeNull();
   });
 });
 

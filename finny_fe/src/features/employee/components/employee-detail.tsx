@@ -34,12 +34,6 @@ interface IEmployeeDetailProps {
   initialNotice?: string;
 }
 
-/** A sentence of Bảng 3.6 once a step is saved, and the reminder of step 2. */
-interface INotice {
-  text: string;
-  headOf: string[];
-}
-
 /**
  * The record page (FIN-01 UC 4.8, Figma 736:295904): its buttons by state, the cards, the requests
  * and the history. A refused delete shows its reasons above the page (Figma 739:102867).
@@ -48,9 +42,8 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
   const { t } = useTranslation('employee');
   const refusal = useRefusalText();
   const { dialog, open, close, finish, isClear } = useOpenDialog<TEmployeeDialog>();
-  const [notice, setNotice] = useState<INotice | null>(
-    initialNotice ? { text: initialNotice, headOf: [] } : null,
-  );
+  /** A sentence of Bảng 3.6 once a step is saved. */
+  const [notice, setNotice] = useState<string | null>(initialNotice ?? null);
   const [tab, setTab] = useState(GENERAL_TAB);
   const revealed = useRevealedNumbers(employee.id);
   const deletion = useEmployeeDelete(employee.id, () => onDeleted(employee.code), isClear);
@@ -88,13 +81,7 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
       {deleteRefusal && isRefusedAtOnce ? (
         <Callout title={deleteRefusal} tone="destructive" />
       ) : null}
-      {notice ? (
-        <Callout title={notice.text} tone="success">
-          {notice.headOf.length > 0
-            ? t('resignation.headReminder', { departments: notice.headOf.join(', ') })
-            : null}
-        </Callout>
-      ) : null}
+      {notice ? <Callout title={notice} tone="success" /> : null}
       <Tabs className={styles.column} defaultValue={GENERAL_TAB} onValueChange={setTab} value={tab}>
         <TabsList variant="line">
           <TabsTrigger value={GENERAL_TAB}>{t('tab.general')}</TabsTrigger>
@@ -120,11 +107,11 @@ export const EmployeeDetail = ({ employee, onDeleted, initialNotice }: IEmployee
         dialog={dialog}
         employee={employee}
         onClose={close}
-        onDone={(text, headOf = []) => {
+        onDone={(text) => {
           // Saved once its dialog was left, it is told all the same, and closes no other.
           finish();
           revealed.hideAll();
-          setNotice({ text, headOf });
+          setNotice(text);
         }}
       />
       <ConfirmDialog

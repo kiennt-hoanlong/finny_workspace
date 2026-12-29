@@ -64,6 +64,7 @@ describe('readWarning', () => {
     expect(readWarning(error)).toEqual({
       code: EEmployeeWarning.ResignationDateFar,
       mentions: ['2027-01-20'],
+      details: [],
     });
   });
 

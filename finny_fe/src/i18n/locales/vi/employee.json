@@ -144,8 +144,7 @@
     "description": "{{code}} {{name}} · ngày nghỉ việc là ngày làm việc cuối cùng",
     "date": "Ngày nghỉ việc",
     "cancelTitle": "Hủy nghỉ việc",
-    "cancelConfirm": "Hủy ngày nghỉ việc {{date}} của {{code}}? Hồ sơ giữ Đang làm việc và chủ tài khoản nhận email báo",
-    "headReminder": "Người này đang là trưởng phòng {{departments}}. Hãy chọn trưởng phòng mới"
+    "cancelConfirm": "Hủy ngày nghỉ việc {{date}} của {{code}}? Hồ sơ giữ Đang làm việc và chủ tài khoản nhận email báo"
   },
   "rehire": {
     "title": "Ghi nhận làm việc lại",
@@ -224,6 +223,11 @@
     "RESIGNATION_TAKES_EFFECT": "Hồ sơ {{code}} sẽ chuyển Đã nghỉ việc lúc 00:00 ngày {{day}}. Tài khoản {{name}} chỉ bị khóa khi người này không còn hồ sơ Đang làm việc nào khác. Cần khóa ngay thì báo quản trị viên",
     "RESIGNATION_TAKES_EFFECT_UNLINKED": "Hồ sơ {{code}} sẽ chuyển Đã nghỉ việc lúc 00:00 ngày {{day}}. Cần khóa ngay thì báo quản trị viên",
     "EMPLOYEE_DELETE_IRREVERSIBLE": "Xóa hồ sơ {{code}} {{name}} tại {{company}}? Việc này không hoàn tác được"
+  },
+  "reminder": {
+    "DEPARTMENT_HEAD": "Người này đang là trưởng phòng {{mention}}. Hãy chọn trưởng phòng mới",
+    "LAST_ADMINISTRATOR": "{{mention}} sẽ không còn quản trị viên đang hoạt động. Hãy báo Tổng giám đốc",
+    "LAST_CEO": "{{mention}} sẽ không còn Tổng giám đốc đang hoạt động. Hãy báo quản trị viên"
   },
   "error": {
     "FIELD_REQUIRED": "Chưa nhập {{label}}. Hãy nhập {{label}}",

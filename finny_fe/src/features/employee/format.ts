@@ -1,7 +1,14 @@
 import { EApiErrorCode, EEmployeeWarning } from '@finny/shared';
+import { z } from 'zod';
 
 import { ApiError, getFieldErrors } from '@/lib';
 import { formatIsoAsVnDate } from '@mindra-ui';
+
+import { resignationReminderSchema } from './schemas';
+
+import type { IResignationReminder } from '@finny/shared';
+
+import type { IWarningAsked } from './types';
 
 /** A sentence to show under a field: its key in the `employee` namespace and what it names. */
 export interface IFieldMessage {
@@ -30,10 +37,12 @@ export const readFieldMessages = (error: unknown): IFieldMessage[] =>
 
 const WARNINGS: ReadonlySet<string> = new Set(Object.values(EEmployeeWarning));
 
-/** A warning to accept before sending again (5j, Đ2f, Đ2g, N1c, step 3, X1); `null` otherwise. */
-export const readWarning = (
-  error: unknown,
-): { code: EEmployeeWarning; mentions: string[] } | null =>
+/** A warning to accept before sending again (5j, Đ2f, Đ2g, N1c, steps 2 and 3, X1); `null` otherwise. */
+export const readWarning = (error: unknown): IWarningAsked | null =>
   error instanceof ApiError && WARNINGS.has(error.code)
-    ? { code: error.code as EEmployeeWarning, mentions: error.mentions }
+    ? { code: error.code as EEmployeeWarning, mentions: error.mentions, details: error.details }
     : null;
+
+/** The reminders `RESIGNATION_REMINDERS` lists (step 2), in the order to show them. */
+export const readResignationReminders = ({ details }: IWarningAsked): IResignationReminder[] =>
+  z.array(resignationReminderSchema).safeParse(details).data ?? [];

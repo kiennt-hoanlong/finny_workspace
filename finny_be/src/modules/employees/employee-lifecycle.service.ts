@@ -3,6 +3,7 @@ import {
   EAuditAction,
   EEmployeeStatus,
   EEmployeeWarning,
+  IApiFieldError,
   IEmployeeDetail,
   IMMEDIATE_NOTICE_ROLES,
   IResignationRecorded,
@@ -32,12 +33,15 @@ import {
   checkDeletion,
   checkRehire,
   checkResignation,
+  IEmployeeWarningAsked,
   isLifecycleActionAllowed,
+  listResignationReminders,
   TLifecycleAction,
 } from './employee.rules';
 import { toCalendarDate } from './employee.view';
 import { findOwnerIds } from './payroll/payroll-request-store';
 import { composeClearedMark } from './prior-leaver.rules';
+import { findResignationImpact } from './resignation-impact';
 
 /** The columns pointing at a record that a concurrent write may fill while it is deleted. */
 const REFERENCES = ['employeeId', 'managerId'] as const;
@@ -84,9 +88,9 @@ export class EmployeeLifecycleService {
   ) {}
 
   /**
-   * Steps 1 to 4 of the resignation flow: N1a and 5k refuse, N1c and step 3 ask first. The record
-   * keeps working until 00:00 after the day. The linked user always hears of it; the director
-   * hears when the record is of a key role or of the caller (QT-23.1a).
+   * Steps 1 to 4 of the resignation flow: N1a and 5k refuse; N1c, step 2 and step 3 ask first.
+   * The record keeps working until 00:00 after the day. The linked user always hears of it; the
+   * director hears when the record is of a key role or of the caller (QT-23.1a).
    */
   async recordResignation(
     user: IAuthUser,
@@ -101,20 +105,17 @@ export class EmployeeLifecycleService {
     const { noticeIds, headOf } = await this.prisma.serializable(async (tx) => {
       const record = await this.findRecord(tx, companyId, id, audit);
       this.assertAllowed(action, record);
+      const impact = await findResignationImpact(tx, record);
       const check = checkResignation({
         code: record.code,
         hireDate: toCalendarDate(record.hireDate),
         linkedUserName: record.user?.name ?? null,
         date: dto.date,
         today,
+        reminders: listResignationReminders(impact),
         acknowledged: dto.acknowledged,
       });
-      if (check.errors.length > 0) {
-        throw fieldsRejected(check.errors);
-      }
-      if (check.warning) {
-        throw employeeRefusal.warning(check.warning.code, check.warning.mentions);
-      }
+      this.assertAccepted(check);
       const before = toCalendarDate(record.resignationDate);
       if (before === dto.date) {
         return { noticeIds: [], headOf: [] };
@@ -127,13 +128,6 @@ export class EmployeeLifecycleService {
         ...(await this.recordResignationMail(tx, record, dto.date, false)),
         ...(await this.recordResignationControl(tx, user, record, dto.date)),
       ];
-      const headOf = record.userId
-        ? await tx.department.findMany({
-            where: { companyId, headUserId: record.userId },
-            orderBy: { code: 'asc' },
-            select: { name: true },
-          })
-        : [];
       await this.auditLog.record(
         tx,
         audit,
@@ -142,7 +136,7 @@ export class EmployeeLifecycleService {
           after: { resignationDate: dto.date },
         }),
       );
-      return { noticeIds, headOf: headOf.map(({ name }) => name) };
+      return { noticeIds, headOf: impact.headedDepartments };
     });
     this.notifications.dispatchAll(noticeIds);
     return { employee: await this.reads.findOne(user, id), headOf };
@@ -354,6 +348,22 @@ export class EmployeeLifecycleService {
         }),
       );
     });
+  }
+
+  /** Every rule broken is told at once; then a question not accepted yet stops the save. */
+  private assertAccepted({
+    errors,
+    warning,
+  }: {
+    errors: IApiFieldError[];
+    warning: IEmployeeWarningAsked | null;
+  }): void {
+    if (errors.length > 0) {
+      throw fieldsRejected(errors);
+    }
+    if (warning) {
+      throw employeeRefusal.warning(warning.code, warning.mentions, warning.details);
+    }
   }
 
   /** R29 to R32: the step fits the record's state now, or nothing changes. */

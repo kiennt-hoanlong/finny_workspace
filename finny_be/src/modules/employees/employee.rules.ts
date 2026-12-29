@@ -5,6 +5,7 @@ import {
   ECompanyRole,
   EEmployeeStatus,
   EEmployeeWarning,
+  EResignationReminder,
   EMPLOYEE_CODE_PATTERN,
   EMPLOYEE_DATE_MIN_YEAR,
   EPayrollRequestHint,
@@ -12,6 +13,7 @@ import {
   hasPermission,
   IApiFieldError,
   IEmployeeActions,
+  IResignationReminder,
   PERSONAL_TAX_CODE_PATTERN,
   RESIGNATION_WARNING_DAYS,
   SOCIAL_INSURANCE_NO_PATTERN,
@@ -206,7 +208,35 @@ export const checkDeletion = (facts: IDeletionFacts): IApiFieldError[] => [
 export interface IEmployeeWarningAsked {
   code: EEmployeeWarning;
   mentions: string[];
+  /** For `RESIGNATION_REMINDERS`: every reminder, told at once. */
+  details?: IResignationReminder[];
 }
+
+/** What losing the person means to the company (step 2). */
+export interface IResignationImpact {
+  companyName: string;
+  /** Names of the departments they head there. */
+  headedDepartments: string[];
+  /** They hold the role there and no other active account does (QT-43.2c). */
+  isLastAdministrator: boolean;
+  isLastCeo: boolean;
+}
+
+/** Step 2: every reminder that applies, in the order of the specification. None blocks. */
+export const listResignationReminders = ({
+  companyName,
+  headedDepartments,
+  isLastAdministrator,
+  isLastCeo,
+}: IResignationImpact): IResignationReminder[] => [
+  ...(headedDepartments.length > 0
+    ? [{ code: EResignationReminder.DepartmentHead, mentions: headedDepartments }]
+    : []),
+  ...(isLastAdministrator
+    ? [{ code: EResignationReminder.LastAdministrator, mentions: [companyName] }]
+    : []),
+  ...(isLastCeo ? [{ code: EResignationReminder.LastCeo, mentions: [companyName] }] : []),
+];
 
 export interface IResignationCheck {
   code: string;
@@ -215,12 +245,14 @@ export interface IResignationCheck {
   linkedUserName: string | null;
   date: string;
   today: string;
+  /** Of step 2, all in one question. */
+  reminders: IResignationReminder[];
   acknowledged: readonly string[];
 }
 
 /**
- * Recording or changing a last working day: N1a and 5k refuse it; N1c and step 3 ask first, one
- * question at a time, the far date before the one about today.
+ * Recording or changing a last working day: 5k and N1a refuse it; then it asks, one question at a
+ * time: the far date (N1c), the reminders of step 2, and last the one about today (step 3).
  */
 export const checkResignation = ({
   code,
@@ -228,6 +260,7 @@ export const checkResignation = ({
   linkedUserName,
   date,
   today,
+  reminders,
   acknowledged,
 }: IResignationCheck): { errors: IApiFieldError[]; warning: IEmployeeWarningAsked | null } => {
   if (!isYearInRange(date, today)) {
@@ -239,6 +272,12 @@ export const checkResignation = ({
   const isFar = Math.abs(daysBetween(today, date)) > RESIGNATION_WARNING_DAYS;
   if (isFar && !acknowledged.includes(EEmployeeWarning.ResignationDateFar)) {
     return { errors: [], warning: { code: EEmployeeWarning.ResignationDateFar, mentions: [date] } };
+  }
+  if (reminders.length > 0 && !acknowledged.includes(EEmployeeWarning.ResignationReminders)) {
+    return {
+      errors: [],
+      warning: { code: EEmployeeWarning.ResignationReminders, mentions: [], details: reminders },
+    };
   }
   if (date <= today && !acknowledged.includes(EEmployeeWarning.ResignationTakesEffect)) {
     const mentions = [

@@ -308,6 +308,8 @@ export const EApiErrorCode = {
   PayrollAccountPending: 'PAYROLL_ACCOUNT_PENDING',
   /** N1c. `mentions`: the date. */
   ResignationDateFar: 'RESIGNATION_DATE_FAR',
+  /** Step 2. `details`: every reminder at once (`IResignationReminder`), a sentence each. */
+  ResignationReminders: 'RESIGNATION_REMINDERS',
   /** Step 3. `mentions`: the code, the day it takes effect, the name of the linked account. */
   ResignationTakesEffect: 'RESIGNATION_TAKES_EFFECT',
   /** X1. `mentions`: the code, the name, the company. */

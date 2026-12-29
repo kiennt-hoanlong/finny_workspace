@@ -6,6 +6,7 @@ import {
   EPermissionAction,
   ERecordHistoryChange,
   ERecordHistoryField,
+  EResignationReminder,
 } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
@@ -434,11 +435,110 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     ).toBeInTheDocument();
     await press('Vẫn lưu');
 
-    expect(
-      await screen.findByText(/Người này đang là trưởng phòng Bộ phận QC/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Đã lưu ngày nghỉ việc 20\/06\/2027/)).toBeInTheDocument();
+    // Step 2 reminds before the save, not after it.
+    expect(screen.queryByText(/đang là trưởng phòng/)).not.toBeInTheDocument();
     expect(bodies).toHaveLength(2);
     expect(bodies[1]).toMatchObject({ acknowledged: [EApiErrorCode.ResignationDateFar] });
+  });
+
+  describe('the questions before a resignation is saved (US-09 H140 to H142)', () => {
+    const REMINDERS = [
+      'Người này đang là trưởng phòng Bộ phận Phát triển. Hãy chọn trưởng phòng mới',
+      'Mindra sẽ không còn quản trị viên đang hoạt động. Hãy báo Tổng giám đốc',
+      'Mindra sẽ không còn Tổng giám đốc đang hoạt động. Hãy báo quản trị viên',
+    ];
+    const FAR = /^Ngày nghỉ việc 15\/09\/2026 cách hôm nay hơn 90 ngày/;
+    const LAST = /^Hồ sơ NV012 sẽ chuyển Đã nghỉ việc lúc 00:00 ngày 30\/12\/2026/;
+
+    /** Asks N1c, step 2 and step 3 in turn, as the backend does, until each is accepted. */
+    const answerQuestions = () => {
+      const sent: string[][] = [];
+      const questions = [
+        { code: EApiErrorCode.ResignationDateFar, mentions: ['2026-09-15'] },
+        {
+          code: EApiErrorCode.ResignationReminders,
+          details: [
+            { code: EResignationReminder.DepartmentHead, mentions: ['Bộ phận Phát triển'] },
+            { code: EResignationReminder.LastAdministrator, mentions: ['Mindra'] },
+            { code: EResignationReminder.LastCeo, mentions: ['Mindra'] },
+          ],
+        },
+        { code: EApiErrorCode.ResignationTakesEffect, mentions: ['NV012', '2026-12-30'] },
+      ];
+      server.use(
+        http.post('*/api/backend/employees/:id/resignation', async ({ request }) => {
+          const { acknowledged } = (await request.json()) as { acknowledged: string[] };
+          sent.push(acknowledged);
+          const next = questions.find(({ code }) => !acknowledged.includes(code));
+          return next
+            ? HttpResponse.json(next, { status: 409 })
+            : HttpResponse.json({ employee: employeeDetailFixture, headOf: [] });
+        }),
+      );
+      return sent;
+    };
+    const askUntilReminded = async () => {
+      await press('Ghi nhận nghỉ việc');
+      await userEvent.type(await screen.findByLabelText('Ngày nghỉ việc'), '15/09/2026');
+      await press('Lưu');
+      expect(await screen.findByText(FAR)).toBeInTheDocument();
+      expect(screen.queryByText(LAST)).not.toBeInTheDocument();
+      await press('Vẫn lưu');
+      await screen.findByRole('button', { name: 'Vẫn ghi nhận' });
+    };
+
+    it('shows every reminder a line each, after the far date and before the last question', async () => {
+      const sent = answerQuestions();
+      renderApp(RECORD);
+
+      await askUntilReminded();
+      const lines = REMINDERS.map((line) => screen.getByText(line));
+      expect(lines.map((line) => line.parentElement)).toEqual(
+        lines.map(() => lines[0]?.parentElement),
+      );
+      expect(screen.queryByText(FAR)).not.toBeInTheDocument();
+      await press('Vẫn ghi nhận');
+      expect(await screen.findByText(LAST)).toBeInTheDocument();
+      expect(screen.queryByText(REMINDERS[0] ?? '')).not.toBeInTheDocument();
+      await press('Vẫn lưu');
+
+      expect(await screen.findByText(/^Đã lưu ngày nghỉ việc 15\/09\/2026/)).toBeInTheDocument();
+      expect(sent.at(-1)).toEqual([
+        EApiErrorCode.ResignationDateFar,
+        EApiErrorCode.ResignationReminders,
+        EApiErrorCode.ResignationTakesEffect,
+      ]);
+    });
+
+    it.each([
+      ['"Không"', () => press('Không')],
+      ['Esc', () => userEvent.keyboard('{Escape}')],
+    ])('goes back to the date by %s and sends nothing more', async (_name, goBack) => {
+      const sent = answerQuestions();
+      renderApp(RECORD);
+      await askUntilReminded();
+
+      await goBack();
+
+      await waitFor(() => expect(screen.queryByText(REMINDERS[0] ?? '')).not.toBeInTheDocument());
+      expect(screen.getByLabelText('Ngày nghỉ việc')).toHaveValue('15/09/2026');
+      expect(screen.getByRole('button', { name: 'Hủy' })).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(sent).toHaveLength(2);
+    });
+
+    it('asks from the start about a date typed over the one a warning was about', async () => {
+      const sent = answerQuestions();
+      renderApp(RECORD);
+      await askUntilReminded();
+
+      await retypeDay(screen.getByLabelText('Ngày nghỉ việc'), '15/09/2025');
+      await press('Vẫn ghi nhận');
+
+      expect(await screen.findByText(FAR)).toBeInTheDocument();
+      expect(sent.at(-1)).toEqual([]);
+    });
   });
 
   it('shows every reason a record cannot be deleted above the page (R27, X1b)', async () => {

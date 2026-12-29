@@ -4,6 +4,7 @@
  * administrator role anywhere (QT-31.6).
  */
 import { EApiErrorCode } from './api-error';
+import type { IApiErrorDetail } from './api-response';
 import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
 import type { ICodedRef } from './partner';
 import type { EPayrollRequestHint, IPayrollRequestSummary } from './payroll-account-request';
@@ -231,18 +232,37 @@ export interface IUpdateEmployeeInput {
 
 /**
  * The warnings that do not block: the request is sent again with the code in `acknowledged`
- * (Đ2f, Đ2g, N1c, step 3 of the resignation flow, the confirmation of a delete). Each is
+ * (Đ2f, Đ2g, N1c, steps 2 and 3 of the resignation flow, the confirmation of a delete). Each is
  * also the error code the first answer carries.
  */
 export const EEmployeeWarning = {
   PayrollAccountInUse: EApiErrorCode.PayrollAccountInUse,
   PayrollAccountPending: EApiErrorCode.PayrollAccountPending,
   ResignationDateFar: EApiErrorCode.ResignationDateFar,
+  ResignationReminders: EApiErrorCode.ResignationReminders,
   ResignationTakesEffect: EApiErrorCode.ResignationTakesEffect,
   DeleteIrreversible: EApiErrorCode.EmployeeDeleteIrreversible,
 } as const;
 
 export type EEmployeeWarning = (typeof EEmployeeWarning)[keyof typeof EEmployeeWarning];
+
+/** What HR is reminded of before a resignation is saved (step 2), in the order shown. */
+export const EResignationReminder = {
+  /** `mentions`: the names of the departments the person heads. */
+  DepartmentHead: 'DEPARTMENT_HEAD',
+  /** The person is the last active administrator of the company (QT-43.2c). `mentions`: its name. */
+  LastAdministrator: 'LAST_ADMINISTRATOR',
+  /** The same for the director. `mentions`: the name of the company. */
+  LastCeo: 'LAST_CEO',
+} as const;
+
+export type EResignationReminder = (typeof EResignationReminder)[keyof typeof EResignationReminder];
+
+/** One of the `details` of `RESIGNATION_REMINDERS`. None blocks the save. */
+export interface IResignationReminder extends IApiErrorDetail {
+  code: EResignationReminder;
+  mentions: string[];
+}
 
 /** Body of `PUT /employees/:id/resignation`: record or change the last working day. */
 export interface IRecordResignationInput {
@@ -277,8 +297,9 @@ export interface IEmployeeFormOptions {
 }
 
 /**
- * The answer of `PUT /employees/:id/resignation`. `headOf` lists the departments the person heads:
- * HR is reminded to choose new heads, nothing is blocked (step 2).
+ * The answer of `PUT /employees/:id/resignation`. `headOf` lists the departments the person heads.
+ * HR is reminded of them before the save (`RESIGNATION_REMINDERS`): only a page loaded from an
+ * earlier release still reads them here.
  */
 export interface IResignationRecorded {
   employee: IEmployeeDetail;

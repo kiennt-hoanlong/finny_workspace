@@ -8,6 +8,7 @@ import {
   EPayrollRequestHint,
   EPayrollRequestKind,
   EPayrollRequestStatus,
+  EResignationReminder,
   FINNY_ADOPTION_DATE,
   normalizePersonalNumber,
   PERSONAL_TAX_CODE_PATTERN,
@@ -33,6 +34,7 @@ import type {
   IPayrollApproval,
   IPendingApprovalRow,
   IResignationRecorded,
+  IResignationReminder,
   IRevealedEmployeeField,
 } from '@finny/shared';
 import type { UseFormReturn } from 'react-hook-form';
@@ -107,6 +109,12 @@ export const resignationRecordedSchema = z.object({
   employee: employeeDetailSchema,
   headOf: z.array(z.string()),
 }) satisfies z.ZodType<IResignationRecorded>;
+
+/** One of the `details` of `RESIGNATION_REMINDERS`. */
+export const resignationReminderSchema = z.object({
+  code: z.enum(EResignationReminder),
+  mentions: z.array(z.string()),
+}) satisfies z.ZodType<IResignationReminder>;
 
 export const revealedFieldSchema = z.object({
   field: z.enum(EEmployeePersonalField),

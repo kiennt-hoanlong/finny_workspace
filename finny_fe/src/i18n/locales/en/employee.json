@@ -144,8 +144,7 @@
     "description": "{{code}} {{name}} · the resignation date is the last working day",
     "date": "Resignation date",
     "cancelTitle": "Cancel resignation",
-    "cancelConfirm": "Cancel the resignation date {{date}} of {{code}}? The record keeps working and the account owner is emailed",
-    "headReminder": "This person heads {{departments}}. Choose a new head"
+    "cancelConfirm": "Cancel the resignation date {{date}} of {{code}}? The record keeps working and the account owner is emailed"
   },
   "rehire": {
     "title": "Record rehire",
@@ -224,6 +223,11 @@
     "RESIGNATION_TAKES_EFFECT": "Record {{code}} turns resigned at 00:00 on {{day}}. The account {{name}} is only locked when the person has no other working record. Ask an administrator to lock it now if needed",
     "RESIGNATION_TAKES_EFFECT_UNLINKED": "Record {{code}} turns resigned at 00:00 on {{day}}. Ask an administrator to lock it now if needed",
     "EMPLOYEE_DELETE_IRREVERSIBLE": "Delete record {{code}} {{name}} at {{company}}? This cannot be undone"
+  },
+  "reminder": {
+    "DEPARTMENT_HEAD": "This person heads {{mention}}. Choose a new head",
+    "LAST_ADMINISTRATOR": "{{mention}} will have no active administrator left. Tell the CEO",
+    "LAST_CEO": "{{mention}} will have no active CEO left. Tell the administrator"
   },
   "error": {
     "FIELD_REQUIRED": "{{label}} is missing. Enter {{label}}",
