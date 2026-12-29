@@ -87,8 +87,9 @@ export class PartnerEntriesService {
   }
 
   /**
-   * FIN-03 QT-11.1: every company where one of these partners still has a balance or a draft. What
-   * the partners merged into one of them left is its own (QT-13.4).
+   * FIN-03 QT-11.1: every company where one of these partners still has a balance or a draft, over
+   * the accounts with "Theo dõi đối tượng công nợ" on. What the partners merged into one of them
+   * left is its own (QT-13.4).
    */
   async findExposures(tx: TTx, partnerIds: readonly string[]): Promise<IPartnerExposure[]> {
     const balances = await tx.$queryRaw<
@@ -101,8 +102,9 @@ export class PartnerEntriesService {
         SELECT o."partnerId", b."companyId", SUM(b."debit" - b."credit") AS "net"
         FROM (${this.ownersOf(partnerIds)}) o
         JOIN "account_party_balances" b ON b."partnerId" = o."id"
+        JOIN "accounts" a ON a."id" = b."accountId" AND a."tracksPartner"
         GROUP BY o."partnerId", b."companyId", b."accountId"
-      ) AS "accounts"
+      ) AS "byAccount"
       GROUP BY "partnerId", "companyId"`;
     const exposures = new Map<string, IPartnerExposure>();
     const exposureAt = (partnerId: string, companyId: string): IPartnerExposure => {

@@ -63,8 +63,13 @@ describe('Partners and the entries that name them (e2e)', () => {
 
   const as = () => ({ token: clerk.token, companyId: clerk.companyId });
 
-  const save = async (lines: IJournalEntryLineInput[], post: boolean): Promise<IJournalEntry> => {
-    const reply = await api.create({ ...entryOf(books, lines), post });
+  const save = async (
+    lines: IJournalEntryLineInput[],
+    post: boolean,
+    postingDate?: string,
+  ): Promise<IJournalEntry> => {
+    const over = postingDate === undefined ? {} : { postingDate };
+    const reply = await api.create({ ...entryOf(books, lines, over), post });
     expect(reply.status).toBe(201);
     const saved = savedJournalEntrySchema.parse(reply.data);
     expect(saved.postResult?.posted ?? false).toBe(post);
@@ -454,10 +459,56 @@ describe('Partners and the entries that name them (e2e)', () => {
       ]);
     });
 
+    it('adds up the periods: what a later one settles is not open any more', async () => {
+      const { minhAn: customer } = books.partners;
+      const receivable = await addPartnerAccount('131');
+      const ofCustomer = { partnerId: customer.id };
+      await save(
+        [
+          lineOf(receivable, { debit: 42_000_000 }, ofCustomer),
+          lineOf(books.accounts.expense, { credit: 42_000_000 }),
+        ],
+        true,
+      );
+      await expect(balancesOf(customer.id)).resolves.toMatchObject([{ receivable: 42_000_000 }]);
+
+      await save(
+        [
+          lineOf(books.accounts.expense, { debit: 42_000_000 }),
+          lineOf(receivable, { credit: 42_000_000 }, ofCustomer),
+        ],
+        true,
+        '2027-02-05',
+      );
+
+      await expect(balancesOf(customer.id)).resolves.toEqual([]);
+    });
+
+    it('leaves out an account that is not kept by partner any more', async () => {
+      const { minhAn: customer } = books.partners;
+      const receivable = await addPartnerAccount('131');
+      await save(
+        [
+          lineOf(receivable, { debit: 42_000_000 }, { partnerId: customer.id }),
+          lineOf(books.accounts.expense, { credit: 42_000_000 }),
+        ],
+        true,
+      );
+      await expect(balancesOf(customer.id)).resolves.toMatchObject([{ receivable: 42_000_000 }]);
+
+      await app.prisma.account.update({
+        where: { id: receivable.id },
+        data: { tracksPartner: false },
+      });
+
+      await expect(balancesOf(customer.id)).resolves.toEqual([]);
+    });
+
     it('tells drafts alone from a balance to a role without the figures (UC 4.8 1a)', async () => {
       const { minhAn } = books.partners;
       await save(paymentLines(books), false);
       const manager = await registerAt(app, books.company, [CompanyRole.MANAGER]);
+      const stranger = await registerAt(app, await createCompany(app), [CompanyRole.ACCOUNTANT]);
       const { id, code, name } = books.company;
 
       await expect(balancesOf(minhAn.id)).resolves.toEqual([
@@ -471,6 +522,9 @@ describe('Partners and the entries that name them (e2e)', () => {
       ]);
       await expect(balancesOf(minhAn.id, asActor(manager))).resolves.toEqual([
         { company: { id, code, name }, hasBalance: false, ...HIDDEN },
+      ]);
+      await expect(balancesOf(minhAn.id, asActor(stranger))).resolves.toEqual([
+        { company: null, hasBalance: null, ...HIDDEN },
       ]);
     });
   });
