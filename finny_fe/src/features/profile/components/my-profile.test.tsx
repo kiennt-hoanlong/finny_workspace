@@ -558,7 +558,7 @@ describe('MyProfile', () => {
         name: 'Kết thúc phiên trên Điện thoại, IP 113.190.25.14?',
       });
       expect(ended).toEqual([]);
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc phiên' }));
 
       expect(await screen.findByText(ENDED)).toBeInTheDocument();
       expect(ended).toEqual(['s-2']);
@@ -570,7 +570,7 @@ describe('MyProfile', () => {
       const ended = answerEnd(() => new HttpResponse(null, { status: 204 }));
       await renderProfile();
       await askToEnd();
-      await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Không' }));
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(ended).toEqual([]);
@@ -582,7 +582,7 @@ describe('MyProfile', () => {
       const { counter } = await renderProfile();
       await askToEnd();
       await userEvent.click(
-        within(screen.getByRole('dialog')).getByRole('button', { name: 'Kết thúc' }),
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Kết thúc phiên' }),
       );
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Phiên này đã kết thúc từ trước');
@@ -597,7 +597,7 @@ describe('MyProfile', () => {
       await renderProfile();
       await askToEnd();
       await userEvent.click(
-        within(screen.getByRole('dialog')).getByRole('button', { name: 'Kết thúc' }),
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Kết thúc phiên' }),
       );
 
       expect(await screen.findByRole('alert')).toHaveTextContent(

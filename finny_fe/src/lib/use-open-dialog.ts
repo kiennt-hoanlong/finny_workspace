@@ -12,6 +12,9 @@ let lastTurn = 0;
 /** The dialog on screen, of whichever part of the page: a page has one at a time. */
 let currentTurn: number | null = null;
 
+/** Whether any part of the page has a dialog open. Read it when an answer comes late. */
+export const hasOpenDialog = (): boolean => currentTurn !== null;
+
 const leaveTurn = (turn: number | null): void => {
   if (currentTurn === turn) currentTurn = null;
 };

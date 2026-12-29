@@ -2,6 +2,8 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
+import { LeaveFormQuestion } from '@/features/approval';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -27,7 +29,10 @@ interface IUploadEvidenceDialogProps {
   onClose: () => void;
 }
 
-/** Lives only while the dialog is open, and the file chosen with it. */
+/**
+ * Lives only while the dialog is open, and the file chosen with it: "Hủy", Esc and another page ask
+ * before it is lost (mục 6 dòng 19 g).
+ */
 const UploadEvidenceContent = ({
   company,
   onClose,
@@ -35,6 +40,7 @@ const UploadEvidenceContent = ({
   const { t } = useTranslation(['company', 'common']);
   const { showToast } = useToast();
   const [file, setFile] = useState<File | null>(null);
+  const leaving = useFormLeave({ isDirty: file !== null, onClose });
   const { mutate, isPending, error, variables } = useAddEvidenceMutation();
   const saveErrorKey = getCompanySaveErrorKey(error);
 
@@ -52,7 +58,7 @@ const UploadEvidenceContent = ({
   };
 
   return (
-    <>
+    <Dialog open onOpenChange={leaving.requestClose}>
       <DialogHeader>
         <DialogTitle>{t('evidence.uploadTitle')}</DialogTitle>
         <DialogDescription className={styles.wrapText}>
@@ -71,20 +77,18 @@ const UploadEvidenceContent = ({
         onChange={setFile}
       />
       <DialogFooter>
-        <Button onClick={onClose} variant="outline">
+        <Button onClick={leaving.requestClose} variant="outline">
           {t('form.cancel')}
         </Button>
         <Button disabled={!file || isPending} onClick={handleSave}>
-          {t('form.save')}
+          {isPending ? t('form.saving') : t('form.save')}
         </Button>
       </DialogFooter>
-    </>
+      <LeaveFormQuestion {...leaving.question} />
+    </Dialog>
   );
 };
 
 /** "Tải tệp căn cứ" (FIN-01 UC 4.6, edit flow, step 3; Figma 822:12967), over the company page. */
-export const UploadEvidenceDialog = ({ isOpen, ...props }: IUploadEvidenceDialogProps) => (
-  <Dialog onOpenChange={props.onClose} open={isOpen}>
-    <UploadEvidenceContent {...props} />
-  </Dialog>
-);
+export const UploadEvidenceDialog = ({ isOpen, ...props }: IUploadEvidenceDialogProps) =>
+  isOpen ? <UploadEvidenceContent {...props} /> : null;

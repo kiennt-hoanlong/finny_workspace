@@ -108,8 +108,8 @@
     "endOwn": {
       "title": "End the session in use",
       "question": "You will be logged out. Continue?",
-      "cancel": "Cancel",
-      "confirm": "Continue"
+      "cancel": "No",
+      "confirm": "End session"
     }
   },
   "attempts": {

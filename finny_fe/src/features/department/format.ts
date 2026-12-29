@@ -1,6 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { getErrorTextKey, hasErrorCode, isApiError, pickDrawnFieldErrors } from '@/lib';
+import { getErrorTextKey, hasErrorCode, isApiError, isSaveLost, pickDrawnFieldErrors } from '@/lib';
 
 import type { IDepartment, IDepartmentFormOptions, IUpdateDepartmentInput } from '@finny/shared';
 
@@ -79,7 +79,7 @@ export const getDepartmentSaveErrorKey = (error: unknown): string | undefined =>
       : 'common:error.unexpected';
   }
   if (hasErrorCode(error, EApiErrorCode.DepartmentChanged)) return 'common:error.changedSinceRead';
-  return `common:${getErrorTextKey(error)}`;
+  return isSaveLost(error) ? 'common:error.notSaved' : `common:${getErrorTextKey(error)}`;
 };
 
 /** The refusals the design draws as a red toast: 5a (824:13663), 5b (824:13399), 6a (824:14633). */

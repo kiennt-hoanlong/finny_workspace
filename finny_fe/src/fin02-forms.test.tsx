@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 import { hasUnsavedChanges } from '@/lib';
 import {
+  FIN01_FORMS,
   FIN02_FORMS,
   pressBackTwiceFast,
   pressHistory,
@@ -13,13 +14,17 @@ import {
   settleHistory,
   slowHistory,
   stubModalDialogs,
+  stubViewportWidth,
 } from '@/test-utils';
 
 import { routes } from './router';
 
+import type { IAppForm } from '@/test-utils';
+
 const { View, Create, Update, Delete, ChangePolicy } = EPermissionAction;
 const LEAVE = 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?';
 const CATALOGS = '/catalogs';
+const FORMS: IAppForm[] = [...FIN02_FORMS, ...FIN01_FORMS];
 
 let writes: string[];
 /** Of the browser history: it listens to the window until it is disposed. */
@@ -28,13 +33,15 @@ const recordWrite = ({ request }: { request: Request }): void => {
   if (request.method !== 'GET') writes.push(`${request.method} ${request.url}`);
 };
 
-const openForm = async ({ route, open }: (typeof FIN02_FORMS)[number]) => {
+const openForm = async ({ route, permissions, serve, open }: IAppForm) => {
   serveFin02();
+  serve?.();
   const app = renderFin02App({
     routes,
     route,
     history: [CATALOGS],
     actions: [View, Create, Update, Delete, ChangePolicy],
+    permissions,
   });
   await open();
   return { ...app, form: await screen.findByRole('dialog') };
@@ -43,7 +50,8 @@ const openForm = async ({ route, open }: (typeof FIN02_FORMS)[number]) => {
 /** What every field of the form holds. */
 const readFields = (form: HTMLElement): string[] =>
   [...form.querySelectorAll<HTMLInputElement>('input, textarea, select, [role="combobox"]')].map(
-    (field) => `${field.id}=${field.value}|${field.textContent}`,
+    (field) =>
+      `${field.id}=${field.value}|${field.textContent}|${field instanceof HTMLInputElement && field.checked}`,
   );
 
 const pressCancel = async (form: HTMLElement): Promise<void> =>
@@ -57,6 +65,7 @@ const answer = async (name: 'Ở lại' | 'Vẫn rời đi'): Promise<void> => {
 
 beforeEach(() => {
   stubModalDialogs();
+  stubViewportWidth(1440);
   Element.prototype.scrollIntoView = vi.fn();
   writes = [];
   server.events.on('request:start', recordWrite);
@@ -65,15 +74,16 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   router?.dispose();
   router = undefined;
   server.events.removeListener('request:start', recordWrite);
   window.history.replaceState(null, '', '/');
 });
 
-describe('every form of FIN-02, when it is left (mục 2.3 dòng 8; FIN-01 mục 6 dòng 19 g)', () => {
-  it.each(FIN02_FORMS)(
-    'US-01 H47 $name: Esc closes it at once while nothing was typed',
+describe('every form in a dialog, when it is left (mục 2.3 dòng 8; FIN-01 mục 6 dòng 19 g)', () => {
+  it.each(FORMS)(
+    'US-01 H47 $name: Esc and "Hủy" close it at once while nothing was typed',
     async (row) => {
       const { form } = await openForm(row);
 
@@ -81,42 +91,43 @@ describe('every form of FIN-02, when it is left (mục 2.3 dòng 8; FIN-01 mục
 
       await waitFor(() => expect(form).not.toBeInTheDocument());
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      await row.open();
+      await pressCancel(await screen.findByRole('dialog'));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     },
   );
 
-  it.each(FIN02_FORMS)(
-    'US-01 H47 $name: "Hủy" and Esc ask once something was typed',
-    async (row) => {
-      const { form } = await openForm(row);
-      await row.change(form);
-      const typed = readFields(form);
-      expect(hasUnsavedChanges()).toBe(true);
+  it.each(FORMS)('US-01 H47 $name: "Hủy" and Esc ask once something was typed', async (row) => {
+    const { form } = await openForm(row);
+    await row.change(form);
+    const typed = readFields(form);
+    expect(hasUnsavedChanges()).toBe(true);
 
-      await pressCancel(form);
-      await answer('Ở lại');
-      expect(form).toBeInTheDocument();
-      expect(readFields(form)).toEqual(typed);
+    await pressCancel(form);
+    await answer('Ở lại');
+    expect(form).toBeInTheDocument();
+    expect(readFields(form)).toEqual(typed);
 
-      await userEvent.keyboard('{Escape}');
-      await answer('Vẫn rời đi');
-      await waitFor(() => expect(form).not.toBeInTheDocument());
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(writes).toEqual([]);
-    },
-  );
+    await userEvent.keyboard('{Escape}');
+    await answer('Vẫn rời đi');
+    await waitFor(() => expect(form).not.toBeInTheDocument());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(writes).toEqual([]);
+  });
 
   /** `/system`, then "Danh mục", then the form, in the history of the browser. */
-  const openInBrowser = async (
-    row: (typeof FIN02_FORMS)[number],
-    history = ['/system', CATALOGS],
-  ) => {
+  const openInBrowser = async (row: IAppForm, history = ['/system', CATALOGS]) => {
     serveFin02();
+    row.serve?.();
     const app = renderFin02App({
       routes,
       route: row.route,
       history,
       hasBrowserHistory: true,
       actions: [View, Create, Update, Delete, ChangePolicy],
+      permissions: row.permissions,
     });
     await app.opened;
     router = app.router;
@@ -128,7 +139,7 @@ describe('every form of FIN-02, when it is left (mục 2.3 dòng 8; FIN-01 mục
     return { ...app, form, typed: readFields(form), address: window.location.href };
   };
 
-  it.each(FIN02_FORMS)(
+  it.each(FORMS)(
     'US-01 H48, E42 $name: Back asks, and leaves only on "Vẫn rời đi"',
     async (row) => {
       const { form, typed, address } = await openInBrowser(row);
@@ -150,8 +161,9 @@ describe('every form of FIN-02, when it is left (mục 2.3 dòng 8; FIN-01 mục
     },
   );
 
-  const IN_ADDRESS = FIN02_FORMS.filter(({ name }) =>
-    ['Sửa tài khoản', 'Sửa tham số', 'Gắn tài khoản vào chỉ tiêu'].includes(name),
+  // The last is TC-07 E38 of FIN-01.
+  const IN_ADDRESS = FORMS.filter(({ name }) =>
+    ['Sửa tài khoản', 'Sửa tham số', 'Gắn tài khoản vào chỉ tiêu', 'Sửa phòng ban'].includes(name),
   );
 
   it.each(IN_ADDRESS)('US-01 E43 $name: Forward asks, and "Ở lại" keeps it', async (row) => {

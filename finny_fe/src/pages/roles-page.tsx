@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +10,6 @@ import { useSessionQuery } from '@/features/auth';
 import {
   hasErrorText,
   isAccessRefused,
-  LeaveMatrixDialog,
   RoleActions,
   RoleList,
   RoleMatrixGrid,
@@ -18,7 +17,7 @@ import {
   useRoleMatrixEditor,
   useRoleMatrixPageQuery,
 } from '@/features/role';
-import { getErrorTextKey, useRoleNames } from '@/lib';
+import { getErrorTextKey, useCloseQuestion, useRoleNames } from '@/lib';
 import { Badge, Button, Callout, cn } from '@mindra-ui';
 
 import styles from './roles-page.module.css';
@@ -36,6 +35,9 @@ interface IRoleMatrixScreenProps {
   onRetry: (() => void) | null;
 }
 
+/** What would drop the cells not saved without leaving the page: another role, or "Hủy". */
+type TAskedAbout = { kind: 'role'; role: ECompanyRole } | { kind: 'cancel' };
+
 /** The screen while one role is shown; another role is another screen, its changes dropped. */
 const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScreenProps) => {
   const { t } = useTranslation('role');
@@ -45,24 +47,31 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
   const editor = useRoleMatrixEditor(summary.role);
   /** The name the role was just saved under, until its matrix is saved. */
   const [renamedTo, setRenamedTo] = useState<string | null>(null);
-  const [askedRole, setAskedRole] = useState<ECompanyRole | null>(null);
-  const isLeaving = editor.blocker.state === 'blocked' || askedRole !== null;
-  // Cells not saved are counted in the question; without any, it is the form of the role that asks.
-  const isLeavingCells = isLeaving && editor.isDirty;
-  const isLeavingForm = isLeaving && !editor.isDirty;
+  // Another page is asked about by `LeaveGuard`, in the same words as another role.
+  const [askedAbout, setAskedAbout] = useState<TAskedAbout | null>(null);
+  /** "Hủy" goes with the cells it drops: the keyboard goes on from the title. */
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [dropCount, setDropCount] = useState(0);
+  useEffect(() => {
+    if (dropCount > 0) titleRef.current?.focus();
+  }, [dropCount]);
+  const stay = (): void => setAskedAbout(null);
+  useCloseQuestion(stay);
+  // Saved while it asked: there is nothing left to ask about.
+  if (askedAbout && !editor.isDirty) setAskedAbout(null);
 
   const select = (role: ECompanyRole): void => {
     if (role === summary.role) return;
-    if (editor.isDirty) setAskedRole(role);
+    if (editor.isDirty) setAskedAbout({ kind: 'role', role });
     else onSelect(role);
   };
-  const stay = (): void => {
-    setAskedRole(null);
-    if (editor.blocker.state === 'blocked') editor.blocker.reset();
-  };
   const leave = (): void => {
-    if (askedRole !== null) onSelect(askedRole);
-    if (editor.blocker.state === 'blocked') editor.blocker.proceed();
+    stay();
+    if (askedAbout?.kind === 'role') onSelect(askedAbout.role);
+    else {
+      editor.reset();
+      setDropCount((count) => count + 1);
+    }
   };
 
   const askToSave = (): void => {
@@ -80,7 +89,7 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
     page.canEdit ? (
       <div className={styles.actions}>
         {editor.isDirty ? (
-          <Button onClick={editor.reset} variant="outline">
+          <Button onClick={() => setAskedAbout({ kind: 'cancel' })} variant="outline">
             {t('matrix.cancel')}
           </Button>
         ) : null}
@@ -120,7 +129,9 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
       <PageTitle title={t('matrix.title')} />
       <AdminTabs />
       <header className={styles.header}>
-        <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('matrix.title')}</h1>
+        <h1 ref={titleRef} className={cn(styles.title, 'mindra-text-xl-semibold')} tabIndex={-1}>
+          {t('matrix.title')}
+        </h1>
         {editor.isDirty ? (
           <Badge variant="warning">{t('matrix.unsaved', { count: editor.changes.size })}</Badge>
         ) : null}
@@ -163,14 +174,7 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
         roleName={roleName}
         shouldShowError={editor.save.shouldShowError}
       />
-      <LeaveMatrixDialog
-        count={editor.changes.size}
-        isOpen={isLeavingCells}
-        onLeave={leave}
-        onStay={stay}
-        roleName={roleName}
-      />
-      <LeaveFormQuestion isOpen={isLeavingForm} onLeave={leave} onStay={stay} />
+      <LeaveFormQuestion isOpen={askedAbout !== null} onLeave={leave} onStay={stay} />
     </section>
   );
 };

@@ -3,14 +3,7 @@ import userEvent from '@testing-library/user-event';
 
 import { FIN02_EXPENSE_ITEM, FIN02_PROJECT, FIN02_VOUCHER_TYPE } from './fin02-backend';
 
-interface IFin02Form {
-  name: string;
-  /** The files of `src/features` that hold the dialog and its fields' form. */
-  files: string[];
-  route: string;
-  open: () => Promise<void>;
-  change: (form: HTMLElement) => Promise<void>;
-}
+import type { IAppForm } from './app-tables';
 
 export const press = async (
   name: string | RegExp,
@@ -63,7 +56,7 @@ export const openAccount = async (button: string): Promise<void> => {
  * Every form of FIN-02 (US-01 H47). A new one goes here:
  * the test over this table checks how it is left.
  */
-export const FIN02_FORMS: IFin02Form[] = [
+export const FIN02_FORMS: IAppForm[] = [
   {
     name: 'Thêm tài khoản con',
     files: ['account/components/account-form-dialog.tsx'],

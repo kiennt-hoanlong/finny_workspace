@@ -3,6 +3,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { LeaveFormQuestion } from '@/features/approval';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -41,7 +43,7 @@ interface IResignationDialogProps {
 /**
  * "Ghi nhận nghỉ việc" (Figma 739:102431) and "Sửa ngày nghỉ việc" in the same dialog. The questions
  * of N1c and step 3 show in the dialog, in the warning box Figma draws for the advance (N2), with
- * "Vẫn lưu" and "Sửa lại".
+ * "Vẫn lưu" and "Sửa lại", which goes back to the date and leaves nothing.
  */
 export const ResignationDialog = ({
   employee,
@@ -50,13 +52,14 @@ export const ResignationDialog = ({
   onSaved,
 }: IResignationDialogProps) => {
   const { t } = useTranslation('employee');
-  const refusal = useRefusalText();
+  const refusal = useRefusalText({ isForm: true });
   const warned = useWarnedSave();
   const save = useSaveResignationMutation();
   const form = useForm<TResignationFormValues>({
     resolver: zodResolver(resignationFormSchema),
     defaultValues: { date: employee.resignationDate ?? '' },
   });
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
   const refusedDate = readFieldMessages(save.error).find(({ field }) => field === 'date');
   const ownError = form.formState.errors.date?.message;
   const label = t('resignation.date');
@@ -104,10 +107,12 @@ export const ResignationDialog = ({
       ? t('warning.RESIGNATION_TAKES_EFFECT', { code: first, day, name: third })
       : t('warning.RESIGNATION_TAKES_EFFECT_UNLINKED', { code: first, day });
   })();
+  // The warning is a choice of its own: its way back, Esc included, is "Sửa lại" (dòng 19 f).
+  const goBack = warned.warning ? warned.reset : leaving.requestClose;
   const refusalText = warned.warning || dateError ? null : refusal(save.error);
 
   return (
-    <Dialog open className={styles.dialog} onOpenChange={onClose}>
+    <Dialog open className={styles.dialog} onOpenChange={goBack}>
       <form noValidate className={styles.dialogForm} onSubmit={sendFirst}>
         <DialogHeader>
           <DialogTitle>{t(isChange ? 'resignation.changeTitle' : 'resignation.title')}</DialogTitle>
@@ -137,20 +142,21 @@ export const ResignationDialog = ({
           {refusalText ? <Callout title={refusalText} tone="destructive" /> : null}
         </div>
         <DialogFooter className={styles.dialogFooter}>
-          <Button onClick={warned.warning ? warned.reset : onClose} type="button" variant="outline">
+          <Button onClick={goBack} type="button" variant="outline">
             {warned.warning ? t('action.fixAgain') : t('action.cancel')}
           </Button>
           {warned.warning ? (
             <Button disabled={save.isPending} onClick={submit(warned.accept)} type="button">
-              {t('action.saveAnyway')}
+              {save.isPending ? t('action.saving') : t('action.saveAnyway')}
             </Button>
           ) : (
             <Button disabled={save.isPending} type="submit">
-              {t('action.save')}
+              {save.isPending ? t('action.saving') : t('action.save')}
             </Button>
           )}
         </DialogFooter>
       </form>
+      <LeaveFormQuestion {...leaving.question} />
     </Dialog>
   );
 };

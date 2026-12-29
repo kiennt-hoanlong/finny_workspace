@@ -11,7 +11,6 @@ import {
   EXPENSE_CATALOG_ROUTES,
   FiscalYearPeriodsPage,
   FiscalYearsPage,
-  LeaveGuard,
   MisaAccountsPage,
   NumberingRulesPage,
   ReportLinesPage,
@@ -22,7 +21,8 @@ import {
 
 import type { RouteObject } from 'react-router';
 
-const catalogPages: RouteObject[] = [
+/** The catalogue screens of FIN-02, inside the frame of the app and its `LeaveGuard` (`router.tsx`). */
+export const catalogPages: RouteObject[] = [
   // FIN-02 UC 4.1, 4.2.
   { path: ACCOUNTS_PATH, element: <AccountsPage /> },
   // FIN-02 UC 4.6.
@@ -53,9 +53,3 @@ const catalogPages: RouteObject[] = [
     ],
   },
 ];
-
-/**
- * The catalogue screens of FIN-02, inside the frame of the app (`router.tsx`), all under the one
- * question about unsaved input.
- */
-export const catalogRoutes: RouteObject[] = [{ element: <LeaveGuard />, children: catalogPages }];

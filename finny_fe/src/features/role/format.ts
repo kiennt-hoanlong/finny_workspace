@@ -155,6 +155,18 @@ const setCell = (
 };
 
 /**
+ * The draft once `sent` is saved: what was switched while the server was answering is not saved, and
+ * stays in it.
+ */
+export const dropSentCells = (
+  changes: TCellChanges,
+  sent: readonly IRoleCellChange[],
+): TCellChanges => {
+  const sentKeys = new Set(sent.map(({ module, action }) => composeCellKey(module, action)));
+  return new Map([...changes].filter(([key]) => !sentKeys.has(key)));
+};
+
+/**
  * The draft after a click on a cell (QT-30 b): another action switched on also switches View
  * on; View stays on while another action of the row is on (4a).
  */
