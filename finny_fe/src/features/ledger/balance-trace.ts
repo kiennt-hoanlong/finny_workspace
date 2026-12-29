@@ -20,8 +20,9 @@ const OPENING_COLUMNS: ReadonlySet<TBalanceColumn> = new Set(['openingDebit', 'o
 
 /**
  * The days of the ledger a figure leads to (UC 4.9 bước 1): the periods of the table, or for an
- * opening balance the days before them, whose closing balance it is (1b). `null`: an opening
- * balance of the first period on Finny, which no line makes up (1a).
+ * opening balance the days before them, whose closing balance it is (1b). Not so for a partner
+ * merged once those days were locked: their ledger keeps each partner apart (QT-37). `null`: an
+ * opening balance of the first period on Finny, which no line makes up (1a).
  */
 export const getTraceDays = (
   range: ILedgerRange,

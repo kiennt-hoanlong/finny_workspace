@@ -77,7 +77,10 @@ const unitsOf = (
     kept = {},
   }: { currencyCode?: string | null; kept?: Record<string, string> } = {},
 ) =>
-  composeBalanceUnits({ opening, period }, { currencyCode, keptPartnerOf: (id) => kept[id] ?? id });
+  composeBalanceUnits(
+    { opening, period },
+    { currencyCode, countedPartnerOf: (id) => kept[id] ?? id },
+  );
 
 const DONG_ONLY = { showsForeign: false, includeZero: false };
 

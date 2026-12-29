@@ -55,7 +55,7 @@ export interface IUnitOptions {
   /** The foreign currency of the figures `foreign`; `null`: they stay at 0. */
   currencyCode: string | null;
   /** The partner whose row the postings of a partner stand in (QT-37). */
-  keptPartnerOf: (partnerId: string) => string;
+  countedPartnerOf: (partnerId: string) => string;
 }
 
 const noMovements = (): IMovements => ({
@@ -70,14 +70,14 @@ const plus = (a: IMovement, debit: Prisma.Decimal, credit: Prisma.Decimal): IMov
 
 const partyOf = (
   { partnerId, employeeId }: IPartyLine,
-  keptPartnerOf: IUnitOptions['keptPartnerOf'],
+  countedPartnerOf: IUnitOptions['countedPartnerOf'],
 ): IPartyKey | null => {
   if (employeeId !== null) {
     return { kind: ELedgerPartyKind.Employee, id: employeeId };
   }
   return partnerId === null
     ? null
-    : { kind: ELedgerPartyKind.Partner, id: keptPartnerOf(partnerId) };
+    : { kind: ELedgerPartyKind.Partner, id: countedPartnerOf(partnerId) };
 };
 
 /**
@@ -86,7 +86,7 @@ const partyOf = (
  */
 export const composeBalanceUnits = (
   sums: { opening: IBalanceSums; period: IBalanceSums },
-  { currencyCode, keptPartnerOf }: IUnitOptions,
+  { currencyCode, countedPartnerOf }: IUnitOptions,
 ): IBalanceUnit[] => {
   const units = new Map<string, IBalanceUnit>();
   const add = (
@@ -115,7 +115,7 @@ export const composeBalanceUnits = (
   (['opening', 'period'] as const).forEach((when) => {
     sums[when].accounts.forEach((sum) => add(when, sum, null, 1));
     sums[when].parties.forEach((sum) => {
-      const party = partyOf(sum, keptPartnerOf);
+      const party = partyOf(sum, countedPartnerOf);
       if (party !== null) {
         add(when, sum, party, 1);
         add(when, sum, null, -1);

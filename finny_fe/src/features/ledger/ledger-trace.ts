@@ -46,7 +46,8 @@ export const getLedgerLinePath = (line: ILedgerLine, context: ILedgerTraceContex
 
 /**
  * The ledger whose closing balance is the opening balance on screen (UC 4.9, 1b): the same
- * account, partner and cash source, read the same way, over the days before.
+ * account, partner and cash source, read the same way, over the days before. Its balance is
+ * another one for a partner merged once those days were locked (QT-37).
  */
 export const getLedgerOpeningPath = (
   { kind, accountId, partnerId, partnerScope, cashSourceId }: ILedgerTraceContext,

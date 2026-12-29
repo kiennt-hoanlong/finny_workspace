@@ -169,7 +169,7 @@ export class LedgerBalanceTablesService {
     return {
       units: composeBalanceUnits(
         { opening, period },
-        { currencyCode, keptPartnerOf: (id) => countedOf(id)?.id ?? id },
+        { currencyCode, countedPartnerOf: (id) => countedOf(id)?.id ?? id },
       ),
       parties: [
         ...partnerIds

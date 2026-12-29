@@ -22,7 +22,11 @@ import { ledgerErrors } from './ledger-books.errors';
 import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
 import { TLedgerRangeAsk } from './ledger-range.rules';
 import { LedgerScopeService } from './ledger-scope.service';
-import { IPartnerMergeView, PartnerMergeScopeService } from './partner-merge-scope.service';
+import {
+  ICountedPartners,
+  IPartnerMergeView,
+  PartnerMergeScopeService,
+} from './partner-merge-scope.service';
 
 type TTx = Prisma.TransactionClient;
 type TLineWhere = Prisma.JournalEntryLineWhereInput;
@@ -59,7 +63,7 @@ const withoutPersonalFilters = (filter: IAccountLedgerFilter): IAccountLedgerFil
 });
 
 /** The partner a ledger is narrowed to, and every partner whose lines it then holds (QT-37). */
-interface IChosenPartner {
+interface IChosenPartner extends Pick<ICountedPartners, 'countedOf'> {
   party: ILedgerParty;
   memberIds: string[];
 }
@@ -145,11 +149,13 @@ export class AccountLedgerService {
               where,
             })
           : null;
-        const { countedOf } = await this.partners.read(
-          tx,
-          view,
-          rows.flatMap(({ partner }) => partner?.id ?? []),
-        );
+        const { countedOf } =
+          chosen ??
+          (await this.partners.read(
+            tx,
+            view,
+            rows.flatMap(({ partner }) => partner?.id ?? []),
+          ));
         const ledger = {
           account,
           party: chosen?.party ?? employee,
@@ -185,6 +191,7 @@ export class AccountLedgerService {
     return {
       party: { kind: ELedgerPartyKind.Partner, ...counted },
       memberIds: partners.membersOf(counted.id),
+      countedOf: partners.countedOf,
     };
   }
 

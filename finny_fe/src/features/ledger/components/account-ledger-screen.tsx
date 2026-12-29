@@ -49,8 +49,9 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
   const exporter = useAccountLedgerExport();
   useExportErrorToast(exporter);
   const party = ledger.data?.party?.kind === ELedgerPartyKind.Partner ? ledger.data.party : null;
-  // The ledger of a merged partner is that of the partner kept, unless "Theo mã gốc": the field names
-  // the partner the ledger is of, whatever the address says.
+  // The ledger of a merged partner is that of the partner kept, unless "Theo mã gốc" or days that
+  // were all locked at the merge (QT-37): the field names the partner the ledger is of, whatever
+  // the address says.
   const shownPartnerId = ledger.isPlaceholderData ? partner : (party?.id ?? partner);
   // The rows of the filter before stay while the next load: they may be of another source.
   const fundSource = ledger.data?.fundSource ?? null;
