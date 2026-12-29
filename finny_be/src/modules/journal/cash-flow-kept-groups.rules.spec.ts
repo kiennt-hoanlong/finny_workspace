@@ -85,6 +85,38 @@ describe('findKeptGroups (QT-78 g)', () => {
     expect(keptIn(parts, savedSplit([12_000_000, 8_000_000]))).toEqual(kept);
   });
 
+  it('keeps a split for the line that has all of its money, the other gone to a new partner', () => {
+    const before = [
+      cashFlowPart({ amount: 12_000_000 }),
+      cashFlowPart({ contraLineNo: 2, amount: 8_000_000 }),
+    ];
+    const parts = [
+      cashFlowPart(),
+      cashFlowPart({ contraLineNo: 2, contraPartnerId: 'an-phat', amount: 8_000_000 }),
+    ];
+
+    expect(keptIn(parts, savedSplit([15_000_000, 5_000_000]), { before })).toEqual([1, null]);
+  });
+
+  it('puts the split of a payment on two accounts back together once they have two partners', () => {
+    const debt = cashFlowPart({ amount: 15_000_000 });
+    const expense = cashFlowPart({
+      contraLineNo: 2,
+      contraAccountId: 'acc-6427',
+      contraAccountCode: '6427',
+      amount: 5_000_000,
+    });
+    const saved = savedSplit([12_000_000, 8_000_000], {
+      contraAccountIds: ['acc-331', 'acc-6427'],
+    });
+    const before = [debt, expense];
+
+    expect(keptIn(before, saved, { before })).toEqual([1, 1]);
+    expect(keptIn([debt, { ...expense, contraPartnerId: 'song-hong' }], saved, { before })).toEqual(
+      [null, null],
+    );
+  });
+
   it('keeps every group of a reversal while its money is the same, chosen or not (QT-78 f)', () => {
     const isReversal = true;
     const less = cashFlowPart({ amount: 15_000_000 });
@@ -173,10 +205,47 @@ describe('findKeptGroups with several suppliers on a cash line: a choice reaches
       { 1: 'song-hong', 2: 'song-hong', 4: 'an-phat' },
       [null, null, null],
     ],
+    [
+      'the partner chosen for, now on a new line, and not another partner on the line of before',
+      { 1: '*minh-an' },
+      { 1: 'song-hong', 4: 'minh-an' },
+      [null, 1],
+    ],
+    [
+      'two suppliers of a draft merged into one since: with the choice made for one of them',
+      { 1: 'minh-an', 2: '*minh-an' },
+      { 1: 'minh-an', 2: 'minh-an' },
+      [2, 2],
+    ],
   ])('%s', (_case, before, after, kept) => {
     expect(keptIn(paymentsOf(after), groupsOf(before), { before: paymentsOf(before) })).toEqual(
       kept,
     );
+  });
+
+  it.each<[string, after: TSuppliers, kept: (number | null)[]]>([
+    ['both corrected', { 1: 'an-phat', 2: 'thang-long' }, [1, 1]],
+    ['one of them corrected', { 1: 'minh-an', 2: 'an-phat' }, [1, 1]],
+    [
+      'one of them corrected, above a new line',
+      { 1: 'minh-an', 2: 'an-phat', 4: 'thang-long' },
+      [1, 1, null],
+    ],
+  ])('but every line of its own keeps it, whatever their partners: %s', (_case, after, kept) => {
+    const before = paymentsOf({ 1: 'minh-an', 2: 'minh-an' });
+    const saved = groupsOf({ 1: '*minh-an' });
+
+    expect(keptIn(paymentsOf(after), saved, { before })).toEqual(kept);
+    expect(keptIn(paymentsOf(after), saved, { before, isReversal: true })).toEqual(kept);
+  });
+
+  it('goes before the split of another payment, once both are to one partner', () => {
+    const before = paymentsOf({ 1: 'minh-an', 2: 'song-hong' });
+    const [, chosen] = groupsOf({ 1: 'minh-an', 2: '*song-hong' });
+    if (chosen === undefined) throw new Error('No groups');
+    const saved = [...savedSplit([12_000_000, 8_000_000]), chosen];
+
+    expect(keptIn(paymentsOf({ 1: 'an-phat', 2: 'an-phat' }), saved, { before })).toEqual([2, 2]);
   });
 
   it('stays with its cash line when the suppliers trade places between two of them', () => {

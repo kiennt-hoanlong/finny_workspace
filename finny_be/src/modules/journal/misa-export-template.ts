@@ -1,19 +1,34 @@
 import { Cell } from 'write-excel-file/node';
-import { dayCell, DONG_FORMAT, numberCell, textCell, typedTextCell } from './workbook-cells';
+import { IForeignShare } from './misa-export-pairs.rules';
+import {
+  dayCell,
+  DONG_FORMAT,
+  FOREIGN_FORMAT,
+  numberCell,
+  rateCell,
+  textCell,
+  typedTextCell,
+} from './workbook-cells';
 
 /** One debit against one credit, as MISA takes it: a row of the first sheet. */
 export interface IMisaVoucherRow {
   postingDate: string;
   documentDate: string;
-  entryNumber: string;
+  /** The number on the paper, letter for letter: the accountant looks for it on MISA. */
+  documentNumber: string;
   /** Of the voucher, then of the row. */
   entryDescription: string;
   description: string;
   debitAccountCode: string;
   creditAccountCode: string;
+  /** In dong. */
   amount: number;
-  debitPartnerCode: string | null;
-  creditPartnerCode: string | null;
+  /** Of the entry; the dong of one in dong. */
+  currencyCode: string;
+  foreign: IForeignShare | null;
+  /** The partner or the employee of the line. */
+  debitPartyCode: string | null;
+  creditPartyCode: string | null;
 }
 
 export interface IMisaVoucherColumn {
@@ -37,12 +52,24 @@ export const MISA_VOUCHER_SHEET_NAME = 'Chứng từ nghiệp vụ khác';
 export const MISA_VOUCHER_COLUMNS: readonly IMisaVoucherColumn[] = [
   { header: 'Ngày hạch toán (*)', width: 18, toCell: (row) => dayCell(row.postingDate) },
   { header: 'Ngày chứng từ (*)', width: 18, toCell: (row) => dayCell(row.documentDate) },
-  { header: 'Số chứng từ (*)', width: 20, toCell: (row) => textCell(row.entryNumber) },
+  { header: 'Số chứng từ (*)', width: 24, toCell: (row) => textCell(row.documentNumber) },
   { header: 'Diễn giải', width: 44, toCell: (row) => typedTextCell(row.entryDescription) },
   { header: 'Diễn giải (Hạch toán)', width: 44, toCell: (row) => typedTextCell(row.description) },
   { header: 'TK Nợ (*)', width: 12, toCell: (row) => textCell(row.debitAccountCode) },
   { header: 'TK Có (*)', width: 12, toCell: (row) => textCell(row.creditAccountCode) },
   { header: 'Số tiền', width: 20, toCell: (row) => numberCell(row.amount, DONG_FORMAT) },
-  { header: 'Đối tượng Nợ', width: 16, toCell: (row) => codeCell(row.debitPartnerCode) },
-  { header: 'Đối tượng Có', width: 16, toCell: (row) => codeCell(row.creditPartnerCode) },
+  { header: 'Loại tiền', width: 10, toCell: (row) => textCell(row.currencyCode) },
+  {
+    header: 'Số tiền nguyên tệ',
+    width: 20,
+    toCell: ({ foreign }) => foreign && numberCell(foreign.amount.toNumber(), FOREIGN_FORMAT),
+  },
+  {
+    header: 'Tỷ giá',
+    width: 14,
+    toCell: ({ foreign }) =>
+      foreign?.exchangeRate ? rateCell(foreign.exchangeRate.toNumber()) : null,
+  },
+  { header: 'Đối tượng Nợ', width: 16, toCell: (row) => codeCell(row.debitPartyCode) },
+  { header: 'Đối tượng Có', width: 16, toCell: (row) => codeCell(row.creditPartyCode) },
 ];

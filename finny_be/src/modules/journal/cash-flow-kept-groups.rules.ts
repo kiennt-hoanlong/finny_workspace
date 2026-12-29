@@ -63,6 +63,9 @@ export const isSplitGroup = ({ parts }: Pick<ICashFlowLineGroup, 'parts'>): bool
 const isChosen = ({ parts }: IEarlierGroup): boolean =>
   parts.some(({ source }) => source === ECashFlowIndicatorSource.Accountant);
 
+/** Whether an accountant chose one indicator for the whole group. */
+const hasChoice = (group: IEarlierGroup): boolean => isChosen(group) && !isSplitGroup(group);
+
 const toPayments = <TPart extends ICashFlowPart>(parts: readonly TPart[]): IPayment<TPart>[] => {
   const payments = new Map<string, IPayment<TPart>>();
   parts.forEach((part) => {
@@ -82,11 +85,15 @@ const hasLineOf = (payment: TPayment, group: IEarlierGroup): boolean =>
   isAgainst(group, payment) &&
   payment.parts.some(({ contraLineNo }) => group.contraLineNos.includes(contraLineNo));
 
+const isToSamePartner = (payment: TPayment, group: IEarlierGroup): boolean =>
+  payment.contraPartnerId === group.contraPartnerId;
+
 /**
  * What tells that a payment goes on with a group of before, the surest first. A choice was made for
  * the payment of a partner, so the same partner comes first. With another one now, the payment goes
- * on with the group its own lines were in; when they were in several, with one an accountant chose
- * for. New to its cash line, it stands for a payment that cash line has no more.
+ * on with the group its own lines were in. Either may find several, two partners of a draft being
+ * one since they were merged: then the one an indicator was chosen for. New to its cash line, the
+ * payment stands for one that cash line has no more.
  */
 const composeClues = (
   payments: readonly TPayment[],
@@ -98,8 +105,9 @@ const composeClues = (
       (payment) => payment.contraAccountId === contraAccountId && hasLineOf(payment, group),
     );
   return [
-    (payment, group) => payment.contraPartnerId === group.contraPartnerId,
-    (payment, group) => isChosen(group) && hasLineOf(payment, group),
+    (payment, group) => hasChoice(group) && isToSamePartner(payment, group),
+    isToSamePartner,
+    (payment, group) => hasChoice(group) && hasLineOf(payment, group),
     hasLineOf,
     (payment, group) => isNew(payment) && isGone(group, payment.contraAccountId),
   ];
@@ -107,7 +115,8 @@ const composeClues = (
 
 /**
  * Which group of before each part goes on with, by the surest of the clues. Against one account a
- * group goes on as one payment: what was chosen for it reaches no other.
+ * group goes on as one payment, so that what was chosen for it reaches no other. Its own lines may
+ * go to several partners, though: an indicator chosen for all of them stays with each.
  */
 const traceParts = <TPart extends ICashFlowPart, TGroup extends IEarlierGroup>(
   parts: readonly TPart[],
@@ -115,18 +124,23 @@ const traceParts = <TPart extends ICashFlowPart, TGroup extends IEarlierGroup>(
 ): Map<TPart, TGroup> => {
   const payments = toPayments(parts);
   const traced = new Map<TPart, TGroup>();
-  const taken = new Set<string>();
+  const takers = new Map<string, TPayment>();
   composeClues(payments, earlier).forEach((isLikely) => {
     payments.forEach((payment) => {
       const takenKeyOf = ({ key }: TGroup): string => `${key} ${payment.contraAccountId}`;
+      const isFree = (group: TGroup): boolean => {
+        const taker = takers.get(takenKeyOf(group));
+        const isShared = hasChoice(group) && hasLineOf(payment, group);
+        return taker === undefined || (isShared && hasLineOf(taker, group));
+      };
       if (payment.parts.some((part) => traced.has(part))) return;
+      // The clue last: it reads the whole entry, for each of what may be 500 payments.
       const found = earlier.find(
-        (group) =>
-          isAgainst(group, payment) && !taken.has(takenKeyOf(group)) && isLikely(payment, group),
+        (group) => isAgainst(group, payment) && isFree(group) && isLikely(payment, group),
       );
       if (found === undefined) return;
       payment.parts.forEach((part) => traced.set(part, found));
-      taken.add(takenKeyOf(found));
+      takers.set(takenKeyOf(found), takers.get(takenKeyOf(found)) ?? payment);
     });
   });
   return traced;
@@ -157,7 +171,7 @@ const isKept = (
   if (!hasItsAccounts(group, own)) {
     return false;
   }
-  if (isChosen(group) && !isSplitGroup(group)) {
+  if (hasChoice(group)) {
     return true;
   }
   return (isChosen(group) || isReversal) && movesItsMoney(group, own);

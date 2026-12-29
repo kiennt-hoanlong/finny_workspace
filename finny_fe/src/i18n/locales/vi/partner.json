@@ -499,6 +499,7 @@
     "deleteRolledBack": "Xóa không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
     "deleteBlocked": {
       "used": "Đối tác đã được dùng nên không xóa được",
+      "projectCustomer": "Đối tác đang là khách hàng của dự án nên không xóa được",
       "inMerge": "Đối tác đã tham gia một lần gộp đã xác nhận nên không xóa được",
       "hint": "Hãy ngừng dùng đối tác này"
     },
