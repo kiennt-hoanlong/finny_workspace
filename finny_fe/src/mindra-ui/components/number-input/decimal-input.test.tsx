@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { render, screen } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { DecimalInput } from './decimal-input';
@@ -28,6 +28,10 @@ const Box = ({ value: first, onValueChange, ...options }: TBoxProps) => {
     />
   );
 };
+
+/** What the browser reports once `text` is in the field, however it came there. */
+const putIn = (text: string, init: InputEventInit) =>
+  fireEvent(getAmount(), createEvent.input(getAmount(), { target: { value: text }, ...init }));
 
 describe('DecimalInput', () => {
   it('keeps every digit of a number too long for JavaScript', async () => {
@@ -76,6 +80,20 @@ describe('DecimalInput', () => {
       render(<Box maxDigits={3} value="123" />);
       await userEvent.type(getAmount(), '9', { initialSelectionStart: 0, initialSelectionEnd: 3 });
       expect(getAmount()).toHaveValue('9');
+    });
+
+    it('does not take one digit more from an input method, which sends all it has composed', () => {
+      render(<Box maxDigits={3} value="123" />);
+      putIn('1234', { inputType: 'insertCompositionText', data: '1234' });
+      expect(getAmount()).toHaveValue('123');
+    });
+
+    it('keeps a longer number put in whole, not key by key, for the form to refuse', () => {
+      const onValueChange = vi.fn();
+      render(<Box maxDigits={3} onValueChange={onValueChange} value="123" />);
+      putIn('45678', { inputType: 'insertText', data: '45678' });
+      expect(getAmount()).toHaveValue('45678');
+      expect(onValueChange).toHaveBeenLastCalledWith('45678');
     });
 
     it('keeps a longer paste for the form to refuse, and only lets it shrink', async () => {

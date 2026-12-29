@@ -17,7 +17,7 @@ export type TDecimalInputProps = Omit<
   fractionDigits?: number;
   /**
    * The most digits before the decimal comma: the field does not take one more as it is typed. A
-   * longer number that is pasted stays, for the rules of the form to refuse.
+   * longer number put in whole stays, for the rules of the form to refuse.
    */
   maxDigits?: number;
   allowNegative?: boolean;
@@ -29,10 +29,18 @@ const countWholeDigits = (text: string): number => {
   return whole.replace(/\D/g, '').replace(/^0+/, '').length;
 };
 
-/** One character after the other on a keyboard: no paste, no drop, no deletion. */
-const isTyped = ({ nativeEvent }: ChangeEvent<HTMLInputElement>): boolean =>
-  nativeEvent instanceof InputEvent &&
-  ['insertText', 'insertCompositionText'].includes(nativeEvent.inputType);
+/**
+ * One character from a key. A paste, a drop, and text put in whole (dictation, a text expander) are
+ * not: a number that is refused stays to be seen.
+ */
+const isTyped = ({ nativeEvent, target }: ChangeEvent<HTMLInputElement>, text: string): boolean => {
+  if (!(nativeEvent instanceof InputEvent)) return false;
+  // An input method sends all it is composing, so the field tells what it added.
+  if (nativeEvent.inputType === 'insertCompositionText') {
+    return target.value.length === text.length + 1;
+  }
+  return nativeEvent.inputType === 'insertText' && nativeEvent.data?.length === 1;
+};
 
 /** Puts back the text the field held before the character just typed, the caret where it was. */
 const takeBack = (event: ChangeEvent<HTMLInputElement>, text: string): void => {
@@ -74,7 +82,7 @@ export const DecimalInput = ({
       onChange={(event) => {
         const next = sanitizeNumberText(event.target.value, options);
         const isTooLong = countWholeDigits(next) > Math.max(maxDigits, countWholeDigits(text));
-        if (isTooLong && isTyped(event)) {
+        if (isTooLong && isTyped(event, text)) {
           takeBack(event, text);
           return;
         }
