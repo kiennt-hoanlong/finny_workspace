@@ -9,6 +9,7 @@ import {
   getJournalEntry,
   getJournalEntryCopy,
   getNextDocumentNumber,
+  getPartnerTerms,
   getPostingSuggestions,
   previewJournalEntry,
   searchLookupEmployees,
@@ -50,6 +51,8 @@ export const accountingLookupKeys = {
   all: ['accounting-lookups'] as const,
   lists: () => [...accountingLookupKeys.all, 'lists'] as const,
   employees: (q: string) => [...accountingLookupKeys.all, 'employees', q] as const,
+  partnerTerms: (partnerIds: string[]) =>
+    [...accountingLookupKeys.all, 'partner-terms', partnerIds] as const,
 };
 
 /** A catalogue changes a few times a year: a form does not read it again each time it opens. */
@@ -119,6 +122,14 @@ export const accountingLookupsOptions = () =>
     queryKey: accountingLookupKeys.lists(),
     queryFn: getAccountingLookups,
     staleTime: LOOKUPS_STALE_MS,
+  });
+
+/** Pass the ids in one order. `always`: a save waits for the answer, as it does for a book rate. */
+export const partnerTermsOptions = (partnerIds: string[]) =>
+  queryOptions({
+    queryKey: accountingLookupKeys.partnerTerms(partnerIds),
+    queryFn: partnerIds.length > 0 ? async () => getPartnerTerms(partnerIds) : skipToken,
+    networkMode: 'always',
   });
 
 /** Nothing is asked until something is typed. */

@@ -13,6 +13,7 @@ import {
   EPostingSuggestionKind,
   JOURNAL_ATTACHMENT_FILE_FIELD,
   JOURNAL_ATTACHMENT_MAX_BYTES,
+  PARTNER_TERMS_MAX,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
 import { Account, CompanyRole, ExpenseItem, Prisma } from '@prisma/client';
@@ -42,6 +43,7 @@ import {
   journalEntryCopySchema,
   journalEntryListItemSchema,
   journalHistorySchema,
+  partnerTermsSchema,
   postingSuggestionsSchema,
   uploadedJournalFileSchema,
 } from './support/journal-read-schemas';
@@ -493,6 +495,56 @@ describe('Journal entries: reads around the form (e2e)', () => {
       expect([badDay.status, badDay.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
       expect([missing.status, missing.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
       expect(refused.status).toBe(403);
+    });
+  });
+
+  describe('days of credit of the partners of a form (UC 4.2, field 16)', () => {
+    const ask = (partnerIds: unknown, clerk: IClerk = books.accountant) =>
+      app.api.post('/journal-entries/partner-terms', {
+        token: clerk.token,
+        companyId: clerk.companyId,
+        body: { partnerIds },
+      });
+
+    it('answers what the working company set, else the days of the partner (FIN-03 QT-09 b)', async () => {
+      const { songHong, minhAn } = books.partners;
+      const elsewhere = await createCompany(app);
+      await app.prisma.partner.update({
+        where: { id: songHong.id },
+        data: {
+          receivableCreditDays: 15,
+          payableCreditDays: 30,
+          companySettings: {
+            create: [
+              { companyId: books.company.id, payableCreditDays: 45 },
+              { companyId: elsewhere.id, receivableCreditDays: 7, payableCreditDays: 7 },
+            ],
+          },
+        },
+      });
+
+      const reply = await ask([songHong.id, minhAn.id, songHong.id, randomUUID()]);
+
+      expect(reply.status).toBe(200);
+      const terms = partnerTermsSchema.parse(reply.data);
+      expect(terms).toHaveLength(2);
+      expect(terms).toEqual(
+        expect.arrayContaining([
+          { partnerId: songHong.id, receivableCreditDays: 15, payableCreditDays: 45 },
+          { partnerId: minhAn.id, receivableCreditDays: null, payableCreditDays: null },
+        ]),
+      );
+    });
+
+    it('refuses what is not a list of partners, and whoever may not write an entry', async () => {
+      const viewer = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View]);
+
+      expect((await ask('all')).status).toBe(400);
+      expect((await ask(['1'])).status).toBe(400);
+      expect((await ask(Array.from({ length: PARTNER_TERMS_MAX + 1 }, randomUUID))).status).toBe(
+        400,
+      );
+      expect((await ask([], viewer)).status).toBe(403);
     });
   });
 

@@ -18,6 +18,25 @@ import {
   isUnreadableDay,
 } from '@/lib';
 
+/** What the due date of a row is worked out of. */
+const dueDateBasisSchema = z.object({
+  accountCode: z.string(),
+  documentDate: z.string().nullable(),
+  partnerId: z.string().nullable(),
+});
+
+export type TDueDateBasis = z.infer<typeof dueDateBasisSchema>;
+
+const dueDateFields = {
+  /**
+   * As typed, or as the entry was saved with. Not what the form shows: `fillInDueDates` tells that.
+   * A text that is no real day is refused for the way chosen only, in `entryFormSchema`.
+   */
+  dueDate: z.string().nullable(),
+  /** What the row held when its due date was typed or saved; `null` where it never was. */
+  dueDateBasis: dueDateBasisSchema.nullable(),
+};
+
 /**
  * One row of "Các dòng Nợ Có". What a row points at is kept with its code and name, so that a cell
  * shows it without asking the server again. Messages are i18n keys of the `journal` namespace.
@@ -36,8 +55,7 @@ export const entryLineFormSchema = z.object({
   project: codedRefSchema.nullable(),
   projectItem: codedRefSchema.nullable(),
   fundSource: codedRefSchema.nullable(),
-  /** A text that is no real day is refused for the way chosen only, in `entryFormSchema`. */
-  dueDate: z.string().nullable(),
+  ...dueDateFields,
   description: z.string().max(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH),
   /**
    * UC 4.2 bước 5: the three are set only on a line of an account that tracks the foreign currency of
@@ -63,17 +81,24 @@ export const EMPTY_ENTRY_LINE: TEntryLineFormValues = {
   projectItem: null,
   fundSource: null,
   dueDate: null,
+  dueDateBasis: null,
   description: '',
   rateType: null,
   isRateTypeChosen: false,
   foreignAmount: null,
 };
 
-/** A row nothing was typed in: it is not sent, and takes no line number. */
-export const isBlankEntryLine = (line: TEntryLineFormValues): boolean =>
-  Object.entries(line).every(
-    ([key, value]) => key === 'id' || value === null || value === '' || value === false,
+/** Kept beside what a row holds: neither makes it a filled one. */
+const UNTYPED_KEYS = ['id', 'dueDateBasis'];
+
+const holdsNothing = (row: object): boolean =>
+  Object.entries(row).every(
+    ([key, value]) =>
+      UNTYPED_KEYS.includes(key) || value === null || value === '' || value === false,
   );
+
+/** A row nothing was typed in: it is not sent, and takes no line number. */
+export const isBlankEntryLine = (line: TEntryLineFormValues): boolean => holdsNothing(line);
 
 /** What one side of a pair holds besides its account: "Chi tiết bên Nợ", "Chi tiết bên Có". */
 export const entrySideFormSchema = z.object({
@@ -84,7 +109,7 @@ export const entrySideFormSchema = z.object({
   project: codedRefSchema.nullable(),
   projectItem: codedRefSchema.nullable(),
   fundSource: codedRefSchema.nullable(),
-  dueDate: z.string().nullable(),
+  ...dueDateFields,
 });
 
 export type TEntrySideFormValues = z.infer<typeof entrySideFormSchema>;
@@ -98,6 +123,7 @@ export const EMPTY_ENTRY_SIDE: TEntrySideFormValues = {
   projectItem: null,
   fundSource: null,
   dueDate: null,
+  dueDateBasis: null,
 };
 
 /**
@@ -130,16 +156,13 @@ export const EMPTY_ENTRY_PAIR: TEntryPairFormValues = {
 /** Rows of "Cặp Nợ Có" a new form opens with, as drawn (Figma 739:93758). */
 const NEW_PAIR_ROWS = 2;
 
-const isBlankSide = (side: TEntrySideFormValues): boolean =>
-  Object.values(side).every((value) => value === null);
-
 export const isBlankEntryPair = (pair: TEntryPairFormValues): boolean =>
   pair.debitAccount === null &&
   pair.creditAccount === null &&
   pair.amount === null &&
   pair.description === '' &&
-  isBlankSide(pair.debit) &&
-  isBlankSide(pair.credit);
+  holdsNothing(pair.debit) &&
+  holdsNothing(pair.credit);
 
 const postingDateSchema = dayBoxSchema.refine(
   (day) => Boolean(day),

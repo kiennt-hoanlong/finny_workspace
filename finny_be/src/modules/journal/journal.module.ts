@@ -71,6 +71,7 @@ import { MisaExportsService } from './misa-exports.service';
 import { MisaRuleCatalogService } from './misa-rule-catalog.service';
 import { PartnerEntriesService } from './partner-entries.service';
 import { PartnerMergeScopeService } from './partner-merge-scope.service';
+import { PartnerTermsService } from './partner-terms.service';
 import { PayrollImportCheckService } from './payroll-import-check.service';
 import { PayrollImportCreateService } from './payroll-import-create.service';
 import { PayrollImportPostingService } from './payroll-import-posting.service';
@@ -137,6 +138,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     PostingSuggestionStatsService,
     PostingSuggestionsService,
     JournalBookRateService,
+    PartnerTermsService,
     JournalAttachmentUploadService,
     JournalEntryCopyService,
     JournalEntryListService,

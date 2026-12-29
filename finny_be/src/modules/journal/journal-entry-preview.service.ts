@@ -17,14 +17,14 @@ import { JournalEntryCheckService } from './journal-entry-check.service';
 import { JournalNumberingService } from './journal-numbering.service';
 
 /** Whoever may fill the form: to make an entry, to change a draft, or to amend a posted one. */
-const FORM_CELLS = [
+export const ENTRY_FORM_CELLS = [
   EPermissionAction.Create,
   EPermissionAction.Update,
   EPermissionAction.AmendPosted,
 ] as const;
 
 /** And whoever may reverse one, whose dialog asks for the number of the reversal (route 3.4). */
-const NUMBER_CELLS = [...FORM_CELLS, EPermissionAction.Post] as const;
+const NUMBER_CELLS = [...ENTRY_FORM_CELLS, EPermissionAction.Post] as const;
 
 /** Who asks, and the route, for the log of a refusal. */
 export interface IPreviewRequest {
@@ -52,7 +52,7 @@ export class JournalEntryPreviewService {
     request: IPreviewRequest,
     input: IJournalEntryInput,
   ): Promise<IJournalEntryPreview> {
-    const companyId = await this.assertAnyCell(request, FORM_CELLS);
+    const companyId = await this.assertAnyCell(request, ENTRY_FORM_CELLS);
     const prepared = await this.check.prepare(this.prisma, companyId, input, {
       entryId: null,
       origin: EJournalEntryOrigin.Manual,
@@ -93,7 +93,7 @@ export class JournalEntryPreviewService {
 
   private async assertAnyCell(
     request: IPreviewRequest,
-    cells: typeof FORM_CELLS | typeof NUMBER_CELLS,
+    cells: typeof ENTRY_FORM_CELLS | typeof NUMBER_CELLS,
   ): Promise<string> {
     const companyId = workingCompanyOf(request.user);
     const access = await this.access.read(request.user.id, companyId);

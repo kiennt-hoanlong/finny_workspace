@@ -11,6 +11,7 @@ import {
   IJournalEntryCopy,
   IJournalEntryListItem,
   IJournalHistoryEntry,
+  IPartnerTerms,
   IPostingSuggestions,
   ITemplatePostingSuggestion,
   IUploadedJournalFile,
@@ -153,6 +154,17 @@ export class BookRateResponseDto implements IBookRate {
 
   @ApiProperty({ example: 50_800_000, description: 'In dong' })
   balance!: number;
+}
+
+export class PartnerTermsResponseDto implements IPartnerTerms {
+  @ApiProperty({ format: 'uuid' })
+  partnerId!: string;
+
+  @ApiProperty({ type: Number, nullable: true, example: 30 })
+  receivableCreditDays!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, example: 45 })
+  payableCreditDays!: number | null;
 }
 
 export class DuplicateJournalFileResponseDto {

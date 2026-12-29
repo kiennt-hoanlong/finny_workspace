@@ -8,6 +8,7 @@ import { Callout } from '@mindra-ui';
 
 import { entryFormSchema } from '../../form-schemas';
 import { AttachmentPicker, useAttachmentUploads } from '../pickers';
+import { fillInDueDates } from './due-date';
 import { EntryCard } from './entry-card';
 import styles from './entry-form.module.css';
 import { toJournalEntryInput } from './entry-input';
@@ -17,6 +18,7 @@ import { GeneralInfoCard } from './general-info-card';
 import { PostingSuggestionsCard } from './posting-suggestions-card';
 import { showOnScreen } from './show-on-screen';
 import { useDocumentNumber } from './use-document-number';
+import { useDueDates } from './use-due-dates';
 import { useEntryFormReport } from './use-entry-form-report';
 import { useEntryLines } from './use-entry-lines';
 import { useEntryPairs } from './use-entry-pairs';
@@ -95,11 +97,12 @@ export const JournalEntryForm = <TIntent extends string>({
     resolver: zodResolver(entryFormSchema),
     defaultValues,
   });
-  // While it submits, a save waits for the dong being filled in: it is not to be pressed again.
+  // While it submits, a save waits for what is being filled in: it is not to be pressed again.
   const { errors, isDirty, isSubmitting } = form.formState;
-  const values = useEntryValues(form.control);
-  const lines = useEntryLines(form);
-  const pairs = useEntryPairs(form);
+  const dueDates = useDueDates(form);
+  const lines = useEntryLines(form, dueDates.lines);
+  const pairs = useEntryPairs(form, dueDates.pairs);
+  const values = { ...useEntryValues(form.control), lines: lines.values, pairs: pairs.values };
   const { cashSources } = lookups;
   const foreign = useForeignLines(form, lines, { cashSources, amendedEntryId });
   const numbering = useDocumentNumber(form, lockedFields.includes('documentNumber'));
@@ -117,15 +120,18 @@ export const JournalEntryForm = <TIntent extends string>({
 
   const save = (intent: TIntent) =>
     form.handleSubmit(async () => {
+      await foreign.settle();
+      const terms = await dueDates.settle();
       // The form can still be typed in while the save waits.
-      if ((await foreign.settle()) && !(await form.trigger())) return;
+      if (!(await form.trigger())) return;
       const typed = form.getValues();
       // Only the rows of the way chosen are sent, so only those are moved up.
       const rows =
         typed.inputMode === EJournalEntryInputMode.Pair
           ? { pairs: pairs.compact() }
           : { lines: lines.compact() };
-      onSave(toJournalEntryInput({ ...typed, ...rows }, extras), intent);
+      const filled = fillInDueDates({ ...typed, ...rows }, terms);
+      onSave(toJournalEntryInput(filled, extras), intent);
     });
 
   return (
@@ -149,6 +155,7 @@ export const JournalEntryForm = <TIntent extends string>({
       <PostingSuggestionsCard form={form} lines={lines} pairs={pairs} values={values} />
       <EntryLinesCard
         currencyCode={values.currencyCode}
+        dueDates={dueDates}
         foreign={foreign}
         lines={lines}
         lookups={lookups}

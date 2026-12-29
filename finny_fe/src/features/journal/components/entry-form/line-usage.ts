@@ -87,6 +87,7 @@ export const keepUsedBoxes = <TLine extends TEntrySideFormValues>(
     expenseItem: usage.expenseItem ? line.expenseItem : null,
     fundSource: usage.fundSource ? line.fundSource : null,
     dueDate: usage.dueDate ? line.dueDate : null,
+    dueDateBasis: usage.dueDate ? line.dueDateBasis : null,
   });
 
 /** Accounts whose due date is filled from the days of credit of the partner (Bảng 4.2b row 16). */

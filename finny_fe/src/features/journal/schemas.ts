@@ -46,6 +46,7 @@ import type {
   IJournalNotice,
   IJournalPostResult,
   INextDocumentNumber,
+  IPartnerTerms,
   IPostedJournalEntry,
   IPostingSuggestions,
   ISavedJournalEntry,
@@ -262,6 +263,14 @@ export const postingSuggestionsSchema = z.object({
   ),
   lastExpenseItem: codedRefSchema.nullable(),
 }) satisfies z.ZodType<IPostingSuggestions>;
+
+export const partnerTermsSchema = z.array(
+  z.object({
+    partnerId: z.string(),
+    receivableCreditDays: z.number().nullable(),
+    payableCreditDays: z.number().nullable(),
+  }),
+) satisfies z.ZodType<IPartnerTerms[]>;
 
 export const bookRateSchema = z.object({
   rate: z.string().nullable(),
