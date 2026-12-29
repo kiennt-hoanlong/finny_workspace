@@ -317,4 +317,83 @@ describe('LoginAttemptList', () => {
       );
     },
   );
+
+  describe('the date range (Bảng 3.8)', () => {
+    const DAYS_ORDER = 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại';
+    const box = (name: string) => screen.getByRole('textbox', { name });
+    const daysOf = (query: URLSearchParams | undefined) => [query?.get('from'), query?.get('to')];
+
+    it.each([
+      ['Từ ngày', '28/12/2026', 'Đến ngày', '23/12/2026'],
+      ['Đến ngày', '23/12/2026', 'Từ ngày', '28/12/2026'],
+    ])(
+      'US-08 E106 filters by no day when it runs backwards, "%s" given first; the other filters stay',
+      async (first, firstDay, second, secondDay) => {
+        const requests = renderAttempts(undefined, {
+          searchParams: '?tab=attempts&method=PASSWORD',
+        });
+        await screen.findByRole('table');
+        await retypeDay(box(first), firstDay);
+        await waitFor(() => expect(daysOf(requests.at(-1))).not.toEqual([null, null]));
+        expect(screen.queryByText(DAYS_ORDER)).not.toBeInTheDocument();
+        // Its answer is waited for, so the list below is not the one before it.
+        await screen.findByRole('table');
+
+        await retypeDay(box(second), secondDay);
+
+        expect(await screen.findByText(DAYS_ORDER)).toBeInTheDocument();
+        expect(box(first)).toHaveValue(firstDay);
+        expect(box(second)).toHaveValue(secondDay);
+        expect(requests.every((query) => !(query.has('from') && query.has('to')))).toBe(true);
+        await userEvent.click(screen.getByRole('combobox', { name: 'Kết quả' }));
+        await userEvent.click(screen.getByRole('option', { name: 'Kết quả: Thất bại' }));
+        await waitFor(() =>
+          expect(requests.at(-1)?.get('result')).toBe(ELoginAttemptResult.Failed),
+        );
+        expect(daysOf(requests.at(-1))).toEqual([null, null]);
+        expect(requests.at(-1)?.get('method')).toBe(ELoginMethod.Password);
+
+        await retypeDay(box(second), firstDay);
+        await waitFor(() => expect(daysOf(requests.at(-1))).not.toContain(null));
+        expect(screen.queryByText(DAYS_ORDER)).not.toBeInTheDocument();
+      },
+    );
+
+    it('US-08 E106 filters by no day when opened from an address that runs backwards', async () => {
+      const requests = renderAttempts(undefined, {
+        searchParams: '?tab=attempts&from=2026-12-28&to=2026-12-23',
+      });
+
+      await screen.findByRole('table');
+      expect(screen.getByText(DAYS_ORDER)).toBeInTheDocument();
+      expect(requests.map(daysOf)).toEqual([[null, null]]);
+    });
+
+    it('US-08 E107 keeps the list as it was while a box holds a day that does not exist', async () => {
+      const requests = renderAttempts(undefined, {
+        searchParams: '?tab=attempts&from=2027-01-12',
+      });
+      await screen.findByRole('table');
+      const kept = ['2027-01-12T00:00:00.000+07:00', null];
+      const from = box('Từ ngày');
+
+      await userEvent.type(from, '31/06/2027', {
+        initialSelectionStart: 0,
+        initialSelectionEnd: 10,
+      });
+      await userEvent.tab();
+
+      await expectDayRefused(from, 'Từ ngày', '31/06/2027');
+      expect(requests).toHaveLength(1);
+
+      // The other end alone does not filter while this one is wrong, then both do.
+      await retypeDay(box('Đến ngày'), '20/01/2027');
+      expect(box('Đến ngày')).toHaveValue('20/01/2027');
+      expect(requests).toHaveLength(1);
+      await retypeDay(from, '12/01/2027');
+      await waitFor(() =>
+        expect(daysOf(requests.at(-1))).toEqual([kept[0], '2027-01-20T23:59:59.999+07:00']),
+      );
+    });
+  });
 });
