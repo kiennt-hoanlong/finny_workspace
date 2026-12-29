@@ -27,6 +27,7 @@ import {
   getPartnerMergeSuggestions,
   getPartnerProvenance,
   getPartners,
+  getPartnerUsage,
   getPendingPartnerCodeChange,
 } from './api';
 
@@ -58,6 +59,7 @@ export const partnerKeys = {
   codeChanges: (id: string) => [...partnerKeys.all, 'code-changes', id] as const,
   aliases: (id: string) => [...partnerKeys.all, 'aliases', id] as const,
   provenance: (id: string) => [...partnerKeys.all, 'provenance', id] as const,
+  usage: (id: string) => [...partnerKeys.all, 'usage', id] as const,
   histories: (id: string) => [...partnerKeys.all, 'history', id] as const,
   history: (id: string, range: IHistoryRange) => [...partnerKeys.histories(id), range] as const,
 };
@@ -104,6 +106,14 @@ export const partnerProvenanceOptions = (id: string) =>
   queryOptions({
     queryKey: partnerKeys.provenance(id),
     queryFn: async () => getPartnerProvenance(id),
+    staleTime: 0,
+  });
+
+/** Posting and reversing entries move it, on other pages. */
+export const partnerUsageOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.usage(id),
+    queryFn: async () => getPartnerUsage(id),
     staleTime: 0,
   });
 

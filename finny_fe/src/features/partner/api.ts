@@ -33,6 +33,7 @@ import {
   partnerProvenanceSchema,
   partnerRevealedNumbersSchema,
   partnerSchema,
+  partnerUsageSchema,
   partnerWithSavedAliasSchema,
   pendingPartnerCodeChangeSchema,
   resolvedPartnerImportRowSchema,
@@ -80,6 +81,7 @@ import type {
   IPartnerMergeSuggestionSummary,
   IPartnerProvenance,
   IPartnerRevealedNumbers,
+  IPartnerUsage,
   IPartnerWithSavedAlias,
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
@@ -246,6 +248,10 @@ export const getPartnerAliases = async (id: string): Promise<IPartnerAlias[]> =>
 /** UC 4.3 step 1: the import that added the partner, and the codes it is still found by. */
 export const getPartnerProvenance = async (id: string): Promise<IPartnerProvenance> =>
   apiClient(`/partners/${encodeURIComponent(id)}/provenance`, partnerProvenanceSchema);
+
+/** Whether "Sửa đối tác" takes a reason for some changes (UC 4.2 S3a). */
+export const getPartnerUsage = async (id: string): Promise<IPartnerUsage> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/usage`, partnerUsageSchema);
 
 /** "Yêu cầu đổi mã" (UC 4.3 step 1): every request to change the partner's code, newest first. */
 export const getPartnerCodeChanges = async (id: string): Promise<IPartnerCodeChangeSummary[]> =>

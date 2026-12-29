@@ -164,8 +164,10 @@ export class PartnersController {
     @AuditContext() context: IAuditContext,
   ): Promise<ISavedPartnerView> {
     const { status, ...fields } = dto;
-    // `expectedUpdatedAt` only guards the write: it needs no cell of its own.
-    const edited = Object.keys(fields).filter((field) => field !== 'expectedUpdatedAt');
+    // These two change nothing by themselves: they need no cell of their own.
+    const edited = Object.keys(fields).filter(
+      (field) => field !== 'expectedUpdatedAt' && field !== 'reason',
+    );
     if (status !== undefined) {
       await this.access.assert(request, actor, EPermissionAction.Delete);
     }

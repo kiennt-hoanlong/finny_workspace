@@ -25,18 +25,23 @@ import { PartnerFlagFields } from './partner-flag-fields';
 import styles from './partner-form.module.css';
 import { PartnerGroupsField } from './partner-groups-field';
 import { PartnerInternalCompanyField } from './partner-internal-company-field';
+import { PartnerReasonField } from './partner-reason-field';
 import { PartnerTaxFields } from './partner-tax-fields';
 import { PartnerTextField } from './partner-text-field';
+
+import type { IPartner } from '@finny/shared';
 
 import type { TPartnerFormApi } from '../use-partner-form';
 import type { IPartnerNumberReveal } from '../use-partner-number-reveal';
 
 /** What the form of a saved partner has that the form of a new one has not. */
 export interface IPartnerFormEditing {
-  /** "Hiện" of the partner the form was filled from (QT-34 c). */
+  /** The partner the form was filled from. */
+  saved: IPartner;
+  /** Its "Hiện" (QT-34 c). */
   reveal: IPartnerNumberReveal;
-  /** The partner had no tax code: it is not asked for one (QT-04 a). */
-  mayLackTaxCode: boolean;
+  /** An entry in the books names it: some changes take a reason (QT-26 a). */
+  isInBooks: boolean;
 }
 
 interface IPartnerFormFieldsProps {
@@ -107,7 +112,7 @@ export const PartnerFormFields = ({ form, editing }: IPartnerFormFieldsProps) =>
         form={form}
         id={id}
         identityNo={getFieldState('identityNo')}
-        mayLackTaxCode={editing?.mayLackTaxCode}
+        mayLackTaxCode={editing?.saved.taxCode === null}
         reveal={editing?.reveal}
         taxCode={getFieldState('taxCode')}
         taxCodeHint={t('form.taxCodeHint')}
@@ -118,6 +123,14 @@ export const PartnerFormFields = ({ form, editing }: IPartnerFormFieldsProps) =>
           form={form}
           id={`${id}-internal-company`}
           {...getFieldState('internalCompanyId')}
+        />
+      ) : null}
+      {editing?.isInBooks ? (
+        <PartnerReasonField
+          form={form}
+          id={`${id}-reason`}
+          saved={editing.saved}
+          {...getFieldState('reason')}
         />
       ) : null}
       <PartnerTextField

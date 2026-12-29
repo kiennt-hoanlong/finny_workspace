@@ -58,6 +58,15 @@ export interface IPartnerProvenance {
   oldCodes: IPartnerOldCode[];
 }
 
+/** What "Sửa đối tác" asks about the partner besides its fields. */
+export interface IPartnerUsage {
+  /**
+   * An entry in the books names it, or one merged into it ("Đối tác đã có chứng từ ghi sổ"): some
+   * edits need a reason then (QT-26 a).
+   */
+  hasPostedEntry: boolean;
+}
+
 /** A row of "Yêu cầu đổi mã", newest first. Its request is read by `id` (UC 4.10). */
 export interface IPartnerCodeChangeSummary {
   id: string;

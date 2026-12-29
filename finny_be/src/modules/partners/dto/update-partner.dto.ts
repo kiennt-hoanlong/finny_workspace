@@ -1,11 +1,14 @@
 import {
   IUpdatePartnerInput,
   PARTNER_EDITABLE_STATUSES,
+  PARTNER_UPDATE_REASON_MAX_LENGTH,
   TPartnerEditableStatus,
 } from '@finny/shared';
 import { ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
-import { IsIn, IsISO8601 } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsIn, IsISO8601, IsOptional, IsString } from 'class-validator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
+import { trimText } from '../../../common/dto/transforms';
 import { CreatePartnerDto } from './create-partner.dto';
 
 /**
@@ -30,6 +33,20 @@ export class UpdatePartnerDto
   @OptionalNotNull()
   @IsIn(PARTNER_EDITABLE_STATUSES)
   status?: TPartnerEditableStatus;
+
+  // Only the service knows whether it is needed: it words a missing or too long one at the field.
+  @ApiPropertyOptional({
+    maxLength: PARTNER_UPDATE_REASON_MAX_LENGTH,
+    example: 'Sửa mã số thuế nhập sai',
+    description:
+      'QT-26 a: required to change the kind, isForeign or the tax code of a partner that an entry ' +
+      'in the books names (GET /partners/:id/usage), except to add a tax code still missing. ' +
+      'Logged with the change. Missing or too long: 400 FIELDS_REJECTED.',
+  })
+  @Transform(trimText)
+  @IsOptional()
+  @IsString()
+  reason?: string;
 
   @ApiPropertyOptional({
     format: 'date-time',

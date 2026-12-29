@@ -80,6 +80,8 @@ export const PARTNER_CONTACT_NAME_MAX_LENGTH = 200;
 /** Longest default credit term, in days. Table 4.2 asks only for a whole number from 0: a guard of ours. */
 export const PARTNER_CREDIT_DAYS_MAX = 999;
 export const PARTNER_NOTE_MAX_LENGTH = 1000;
+/** "Lý do" of an edit (table 4.2, field 17; QT-38). */
+export const PARTNER_UPDATE_REASON_MAX_LENGTH = 1000;
 /** Longest search text (`q`) the list endpoints accept. */
 export const PARTNER_SEARCH_MAX_LENGTH = 100;
 /** A day in Vietnam, as the "Ngày tạo" filter takes it. */
@@ -238,6 +240,18 @@ export const partnerTaxCodeProblem = ({
       : PARTNER_INDIVIDUAL_TAX_CODE_PATTERN;
   return pattern.test(taxCode) ? null : EPartnerTaxCodeProblem.Invalid;
 };
+
+/** What the books name a partner by besides its name and its code (QT-26 a). */
+type TPartnerIdentity = Pick<IPartner, 'kind' | 'isForeign' | 'taxCode'>;
+
+/**
+ * QT-26 a: whether an edit changes the kind, "Nước ngoài" or the tax code of a partner. One in the
+ * books needs a reason for it. Adding a tax code still missing changes nothing the books hold.
+ */
+export const changesPartnerIdentity = (saved: TPartnerIdentity, next: TPartnerIdentity): boolean =>
+  next.kind !== saved.kind ||
+  next.isForeign !== saved.isForeign ||
+  (saved.taxCode !== null && next.taxCode !== saved.taxCode);
 
 /** Số giấy tờ in its stored form: letters and digits, spaces left out, upper case. */
 export const PARTNER_IDENTITY_NO_PATTERN = /^[0-9A-Z]+$/;
@@ -443,6 +457,12 @@ export interface IUpdatePartnerInput extends Partial<
   Omit<ICreatePartnerInput, 'code' | 'notDuplicateOfIds' | 'source'>
 > {
   status?: TPartnerEditableStatus;
+  /**
+   * "Lý do" (QT-26 a): required when an entry in the books names the partner
+   * (`IPartnerUsage.hasPostedEntry`) and the edit `changesPartnerIdentity`; read for nothing else.
+   * Missing, blank or over `PARTNER_UPDATE_REASON_MAX_LENGTH`: `FIELDS_REJECTED`.
+   */
+  reason?: string;
   /**
    * The `updatedAt` of the partner the page read. Saved since, nothing is saved ("Hai người sửa
    * cùng lúc"): `409 RECORD_CHANGED`, or `RECORD_CHANGED_BY_YOU` when the caller did it; the

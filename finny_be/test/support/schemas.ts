@@ -97,6 +97,7 @@ import {
   IPartnerProvenance,
   IPartnerSaveMergeSuggestion,
   IPartnerSearchMatch,
+  IPartnerUsage,
   IPartnerWithSavedAlias,
   IRecordHistoryEntry,
   IResolvedPartnerImportRow,
@@ -660,6 +661,10 @@ export const partnerProvenanceSchema = z.strictObject({
     }),
   ),
 }) satisfies z.ZodType<IPartnerProvenance>;
+
+export const partnerUsageSchema = z.strictObject({
+  hasPostedEntry: z.boolean(),
+}) satisfies z.ZodType<IPartnerUsage>;
 
 /** A row of `GET /partners/:id/code-changes`. */
 export const partnerCodeChangeSummarySchema = z.strictObject({

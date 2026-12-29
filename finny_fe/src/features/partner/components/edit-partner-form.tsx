@@ -1,17 +1,19 @@
 import { useState } from 'react';
 
-import { EApiErrorCode } from '@finny/shared';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { getStandingRefusal, hasErrorCode, useFormLeave, useIsMounted } from '@/lib';
+import { getStandingRefusal, useFormLeave, useIsMounted } from '@/lib';
 
 import { getPartnerPath } from '../config';
 import { toUpdatePartnerInput } from '../format';
 import { useUpdatePartnerMutation } from '../hooks';
 import { getPartnerErrorText } from '../partner-error-text';
+import { usePartnerUsageQuery } from '../use-partner-details';
 import {
   isPartnerFieldError,
+  isPartnerReasonAsked,
   setPartnerServerError,
   submitPartnerForm,
   usePartnerForm,
@@ -43,7 +45,11 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
   // a read in the background (the tab coming back into focus) must move neither the version the
   // save is checked against nor the masks the number boxes are compared with.
   const [filledFrom] = useState(partner);
-  const form = usePartnerForm({ partner: filledFrom });
+  const { data: usage } = usePartnerUsageQuery(partner.id);
+  // Asked by the backend instead, when that read failed or an entry was posted since.
+  const [isReasonAsked, setIsReasonAsked] = useState(false);
+  const isInBooks = isReasonAsked || usage?.hasPostedEntry === true;
+  const form = usePartnerForm({ partner: filledFrom, isInBooks });
   const reveal = usePartnerNumberReveal(filledFrom);
   const openPartner = (): void => {
     void navigate(getPartnerPath(partner.id));
@@ -63,6 +69,12 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
       { id: partner.id, input: toUpdatePartnerInput(input, filledFrom) },
       {
         onError: (saveError) => {
+          if (isPartnerReasonAsked(saveError)) {
+            // The box has to stand in the form to take the refusal and the focus.
+            flushSync(() => {
+              setIsReasonAsked(true);
+            });
+          }
           setPartnerServerError(form, saveError);
         },
       },
@@ -72,16 +84,12 @@ export const EditPartnerForm = ({ partner }: IEditPartnerFormProps) => {
   const getSaveErrorText = (): string | undefined => {
     // A refusal of one box is shown at the box.
     if (!refusal || isPartnerFieldError(refusal)) return undefined;
-    // UC 4.2 S3a: about three boxes at once, so said once, by the buttons.
-    if (hasErrorCode(refusal, EApiErrorCode.PartnerIdentityLocked)) {
-      return t('form.error.identityLocked');
-    }
     return getPartnerErrorText(refusal, 'save', t, tCommon);
   };
 
   return (
     <PartnerForm
-      editing={{ reveal, mayLackTaxCode: filledFrom.taxCode === null }}
+      editing={{ saved: filledFrom, reveal, isInBooks }}
       errorText={getSaveErrorText()}
       form={form}
       isSaving={isPending}

@@ -331,6 +331,7 @@ export const toPartnerFormValues = (partner: IPartner): TPartnerFormValues => ({
   payableCreditDays: partner.payableCreditDays?.toString() ?? '',
   groups: partner.groups,
   note: toBoxText(partner.note),
+  reason: '',
 });
 
 /** A partner "Dùng đối tác này" was chosen for, and what it keeps of the one it stands in for. */

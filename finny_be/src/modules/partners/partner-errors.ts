@@ -100,14 +100,6 @@ export const partnerHasEntriesError = (entryCount: number): AppException =>
     { mentions: [String(entryCount)] },
   );
 
-/** UC 4.2 S3a (QT-26 a): the books name the partner under what these fields say. */
-export const partnerIdentityLockedError = (): AppException =>
-  new AppException(
-    HttpStatus.CONFLICT,
-    EApiErrorCode.PartnerIdentityLocked,
-    'The tax code, the kind and the foreign flag of a partner with posted entries cannot change',
-  );
-
 /** UC 4.8 3b: a partner of a confirmed merge, kept or merged, is only stopped. */
 export const partnerInConfirmedMergeError = (): AppException =>
   new AppException(

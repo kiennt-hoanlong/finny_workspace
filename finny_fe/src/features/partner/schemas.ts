@@ -1,4 +1,5 @@
 import {
+  changesPartnerIdentity,
   ECompanyRole,
   EPartnerAliasSource,
   EPartnerCodeChangeSkipReason,
@@ -54,6 +55,7 @@ import {
   PARTNER_RECEIVABLE_ACCOUNT_PATTERN,
   PARTNER_SHORT_NAME_MAX_LENGTH,
   PARTNER_TAX_CODE_MAX_LENGTH,
+  PARTNER_UPDATE_REASON_MAX_LENGTH,
   partnerTaxCodeProblem,
 } from '@finny/shared';
 import { z } from 'zod';
@@ -94,6 +96,7 @@ import type {
   IPartnerProvenance,
   IPartnerRevealedNumbers,
   IPartnerSearchMatch,
+  IPartnerUsage,
   IPartnerWithSavedAlias,
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
@@ -399,6 +402,10 @@ export const partnerProvenanceSchema = z.object({
   ),
 }) satisfies z.ZodType<IPartnerProvenance>;
 
+export const partnerUsageSchema = z.object({
+  hasPostedEntry: z.boolean(),
+}) satisfies z.ZodType<IPartnerUsage>;
+
 const partnerHistoryValueSchema = z.union([z.string(), z.boolean()]).nullable();
 
 /** "Lịch sử thay đổi" of the partner page, one page of it. */
@@ -580,33 +587,49 @@ interface IPartnerFormMasks {
 }
 
 /** What "edit" checks otherwise than "add": it reads the partner the form was filled from. */
+/** The boxes the books know a partner by, as the form holds them. */
+interface IIdentityOfForm {
+  kind: EPartnerKind;
+  isForeign: boolean;
+  taxCode: string;
+}
+
+type TSavedIdentity = Pick<IPartner, 'kind' | 'isForeign' | 'taxCode'>;
+
+/**
+ * Whether the form changes what the books know the saved partner by (QT-26 a). A masked tax code
+ * left as it came is the saved one.
+ */
+export const changesSavedIdentity = (
+  saved: TSavedIdentity,
+  { kind, isForeign, taxCode }: IIdentityOfForm,
+): boolean =>
+  changesPartnerIdentity(saved, { kind, isForeign, taxCode: normalizeTaxCode(taxCode) || null });
+
 interface IPartnerFormRules {
   masks: IPartnerFormMasks;
   /** The partner had no tax code: an organization in Vietnam goes on without one (QT-04 a). */
   mayLackTaxCode: boolean;
+  /** Whether the edit takes a reason ("Lý do", QT-26 a). */
+  needsReason: (form: IIdentityOfForm) => boolean;
 }
 
 const NEW_PARTNER_RULES: IPartnerFormRules = {
   masks: { taxCode: null, identityNo: null },
   mayLackTaxCode: false,
+  needsReason: () => false,
 };
 
 /** The mask a saved number came with, `null` when it came in full or not at all. */
 const toMask = (saved: string | null): string | null =>
   saved !== null && isMaskedPartnerNumber(saved) ? saved : null;
 
-interface ITaxCodeOfForm {
-  kind: EPartnerKind;
-  isForeign: boolean;
-  taxCode: string;
-}
-
 /**
  * What is wrong with the tax code, `undefined` when nothing is. A mask left as it came is not
  * sent, so the backend checks the number it holds against the kind and "Nước ngoài" sent.
  */
 const getTaxCodeMessage = (
-  { kind, isForeign, taxCode }: ITaxCodeOfForm,
+  { kind, isForeign, taxCode }: IIdentityOfForm,
   { masks, mayLackTaxCode }: IPartnerFormRules,
 ): string | undefined => {
   if (taxCode === masks.taxCode) return undefined;
@@ -687,6 +710,8 @@ const composePartnerFormSchema = (rules: IPartnerFormRules) =>
         .array(codedRefSchema)
         .max(PARTNER_GROUPS_MAX, { error: 'partner:form.error.tooManyGroups' }),
       note: optionalText(PARTNER_NOTE_MAX_LENGTH),
+      /** "Lý do" of an edit (table 4.2, field 17): shown and required by the rules below. */
+      reason: z.string().trim().max(PARTNER_UPDATE_REASON_MAX_LENGTH, { error: TOO_LONG }),
     })
     .superRefine((form, ctx) => {
       const addIssue = (path: keyof typeof form, message: string | undefined): void => {
@@ -705,6 +730,9 @@ const composePartnerFormSchema = (rules: IPartnerFormRules) =>
       if (form.isInternal && !form.internalCompanyId) {
         addIssue('internalCompanyId', 'partner:form.error.internalCompanyRequired');
       }
+      if (!form.reason && rules.needsReason(form)) {
+        addIssue('reason', 'partner:reason.required');
+      }
     })
     .transform(
       ({
@@ -714,6 +742,7 @@ const composePartnerFormSchema = (rules: IPartnerFormRules) =>
         internalCompanyId,
         savedInternalCompany,
         groups,
+        reason,
         ...fields
       }) => ({
         ...fields,
@@ -722,6 +751,8 @@ const composePartnerFormSchema = (rules: IPartnerFormRules) =>
         // Table 4.2, field 16: an organization keeps no ID number.
         identityNo: fields.kind === EPartnerKind.Individual ? identityNo || null : null,
         internalCompanyId: isInternal ? internalCompanyId : null,
+        // Typed for a change taken back since, it is not sent.
+        ...(rules.needsReason({ ...fields, taxCode }) ? { reason } : {}),
       }),
     ) satisfies z.ZodType<ICreatePartnerInput>;
 
@@ -731,15 +762,17 @@ export const partnerFormSchema = composePartnerFormSchema(NEW_PARTNER_RULES);
  * The form of "edit": an individual's tax code and "Số giấy tờ" come masked (QT-34 a). Left as
  * they came they are valid, and `toUpdatePartnerInput` leaves them out of the body, so the saved
  * numbers stay; typed over, they must be whole numbers again. A tax code box that came empty may
- * stay empty (QT-04 a).
+ * stay empty (QT-04 a). `isInBooks`: an entry in the books names the partner, so some changes take
+ * a reason (QT-26 a).
  */
-export const editPartnerFormSchema = ({
-  taxCode,
-  identityNo,
-}: Pick<IPartner, 'taxCode' | 'identityNo'>) =>
+export const editPartnerFormSchema = (
+  saved: TSavedIdentity & Pick<IPartner, 'identityNo'>,
+  isInBooks: boolean,
+) =>
   composePartnerFormSchema({
-    masks: { taxCode: toMask(taxCode), identityNo: toMask(identityNo) },
-    mayLackTaxCode: taxCode === null,
+    masks: { taxCode: toMask(saved.taxCode), identityNo: toMask(saved.identityNo) },
+    mayLackTaxCode: saved.taxCode === null,
+    needsReason: (form) => isInBooks && changesSavedIdentity(saved, form),
   });
 
 /**

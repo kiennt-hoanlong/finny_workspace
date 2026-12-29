@@ -298,6 +298,8 @@ export const handlers = [
   http.get('*/partners/:id/provenance', () =>
     HttpResponse.json({ importedFrom: null, oldCodes: [] }),
   ),
+  // UC 4.2 S3a: no entry in the books names the partner unless a test says so.
+  http.get('*/partners/:id/usage', () => HttpResponse.json({ hasPostedEntry: false })),
   http.get('*/partners/:id/code-changes', () => HttpResponse.json([])),
   http.get('*/partners/:id/history', () => HttpResponse.json(composeHistoryPage([]))),
   http.get('*/partners/:id/company-settings', () =>

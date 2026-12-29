@@ -374,11 +374,6 @@ export const EApiErrorCode = {
    * many entries.
    */
   PartnerHasEntries: 'PARTNER_HAS_ENTRIES',
-  /**
-   * An entry in the books names the partner: its tax code, its kind and "Nước ngoài" no longer
-   * change (UC 4.2 S3a, QT-26 a).
-   */
-  PartnerIdentityLocked: 'PARTNER_IDENTITY_LOCKED',
   /** A merge suggestion pairs a partner with itself (UC 4.9 1a). */
   PartnerMergeSamePartner: 'PARTNER_MERGE_SAME_PARTNER',
   /** The two partners differ in "Công ty trong nhóm": they cannot be merged (QT-13.1 b). */

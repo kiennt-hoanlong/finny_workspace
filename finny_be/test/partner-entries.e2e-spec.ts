@@ -6,11 +6,12 @@ import {
   EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
-  EPartnerStatus,
+  EPartnerHistoryField,
+  EPartnerKind,
   EPermissionAction,
   IJournalEntry,
   IJournalEntryLineInput,
-  IPartner,
+  PARTNER_UPDATE_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { Account, CompanyRole } from '@prisma/client';
 import { createCompany, ICompanyActor, registerAt } from './support/actors';
@@ -37,19 +38,20 @@ import { allowPartnerDirectory } from './support/partners';
 import { addHolder, readNotices } from './support/reconciliation';
 import {
   createPartnerMergeSuggestionResultSchema,
+  fieldsRejectedSchema,
   mentionsSchema,
   partnerCompanyBalanceSchema,
+  partnerHistoryPageSchema,
   partnerMergeSuggestionSchema,
   partnerSchema,
+  partnerUsageSchema,
+  savedPartnerSchema,
 } from './support/schemas';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 
 /** The figures of a company where the viewer is no accountant (QT-11.1 b). */
 const HIDDEN = { receivable: null, payable: null, unpostedVoucherCount: null };
-
-const mentionsCode = (body: unknown): unknown =>
-  typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
 
 /**
  * The rules of FIN-03 that ask FIN-13 which entries name a partner: deleting (QT-12 a), merging
@@ -562,43 +564,143 @@ describe('Partners and the entries that name them (e2e)', () => {
   });
 
   describe('the identity of a partner in the books (QT-26 a)', () => {
-    const TAX_CODE = '0101234567';
-    const OTHER_TAX_CODE = '0101234568';
+    const WRONG_TAX_CODE = '0102468136';
+    const TAX_CODE = '0102468135';
+    const REASON = 'Sửa mã số thuế nhập sai';
+    const REASON_MISSING = [{ field: 'reason', code: EApiErrorCode.FieldRequired, mentions: [] }];
 
-    it('locks the tax code, the kind and the foreign flag; a missing tax code can be added', async () => {
+    const reasonErrors = (reply: IReply) => {
+      expect(reply.status).toBe(400);
+      return fieldsRejectedSchema.parse(reply.body).fieldErrors;
+    };
+
+    const isInBooks = async (partner: { id: string }): Promise<boolean> => {
+      const reply = await app.api.get(`/partners/${partner.id}/usage`, as());
+      expect(reply.status).toBe(200);
+      return partnerUsageSchema.parse(reply.data).hasPostedEntry;
+    };
+
+    /** What the log says of the edits of a partner, in order. */
+    const editsOf = ({ id }: { id: string }) =>
+      app.prisma.auditLog.findMany({
+        where: {
+          objectType: EAuditObjectType.Partner,
+          objectId: id,
+          action: EAuditAction.Update,
+        },
+        orderBy: { seq: 'asc' },
+        select: { before: true, after: true },
+      });
+
+    it('asks why the tax code, the kind or the foreign flag changes, and logs it (nghiệm thu 4.2 dòng 7)', async () => {
       const { songHong } = books.partners;
-      await save(consultingLines(books), false);
-      // A draft is not in the books.
-      expect((await patchPartner(songHong.id, { isForeign: true })).status).toBe(200);
+      expect((await patchPartner(songHong.id, { taxCode: WRONG_TAX_CODE })).status).toBe(200);
+      const posted = await save(consultingLines(books), true);
+      const entry = (await api.read(posted.id)).data;
+
+      const refused = [
+        await patchPartner(songHong.id, { taxCode: TAX_CODE }),
+        await patchPartner(songHong.id, { taxCode: TAX_CODE, reason: '   ' }),
+        await patchPartner(songHong.id, { taxCode: TAX_CODE, reason: null }),
+        await patchPartner(songHong.id, { kind: EPartnerKind.Individual }),
+        await patchPartner(songHong.id, { isForeign: true }),
+        await patchPartner(songHong.id, { isForeign: true, taxCode: null }),
+      ];
+
+      expect(refused.map(reasonErrors)).toEqual(refused.map(() => REASON_MISSING));
+      const read = await app.api.get(`/partners/${songHong.id}`, as());
+      expect(partnerSchema.parse(read.data)).toMatchObject({
+        taxCode: WRONG_TAX_CODE,
+        kind: EPartnerKind.Organization,
+        isForeign: false,
+      });
+
+      const saved = await patchPartner(songHong.id, { taxCode: TAX_CODE, reason: ` ${REASON} ` });
+
+      expect(saved.status).toBe(200);
+      expect(savedPartnerSchema.parse(saved.data).taxCode).toBe(TAX_CODE);
+      const [, ...edits] = await editsOf(songHong);
+      expect(edits).toEqual([
+        { before: { taxCode: WRONG_TAX_CODE }, after: { taxCode: TAX_CODE, reason: REASON } },
+      ]);
+      // "Mã số thuế: 0102468136 thành 0102468135": the history shows the values, not the reason.
+      const history = await app.api.get(`/partners/${songHong.id}/history`, as());
+      expect(partnerHistoryPageSchema.parse(history.body).data[0]?.changes).toEqual([
+        { field: EPartnerHistoryField.TaxCode, before: WRONG_TAX_CODE, after: TAX_CODE },
+      ]);
+      // The entry made before stays as it was.
+      expect((await api.read(posted.id)).data).toEqual(entry);
+    });
+
+    it('asks nothing to add a missing tax code, to change another field, or of a save sent again', async () => {
+      const { songHong } = books.partners;
       await save(consultingLines(books), true);
 
-      expect((await patchPartner(songHong.id, { taxCode: TAX_CODE })).status).toBe(200);
-      const refused = await Promise.all([
-        patchPartner(songHong.id, { taxCode: OTHER_TAX_CODE }),
-        patchPartner(songHong.id, { taxCode: null }),
-        patchPartner(songHong.id, { isForeign: false }),
-      ]);
-      const renamed = await patchPartner(songHong.id, {
-        name: 'Công ty CP Sông Hồng',
-        taxCode: TAX_CODE,
-        isForeign: true,
+      const added = await patchPartner(songHong.id, { taxCode: WRONG_TAX_CODE });
+      const moved = await patchPartner(songHong.id, {
+        address: '12 Tràng Tiền, Hà Nội',
+        taxCode: WRONG_TAX_CODE,
+        kind: EPartnerKind.Organization,
+        isForeign: false,
+        reason: 'Không cần lý do',
       });
+      const corrected = await patchPartner(songHong.id, { taxCode: TAX_CODE, reason: REASON });
+      const sentAgain = await patchPartner(songHong.id, { taxCode: TAX_CODE });
 
-      expect(refused.map(({ status, body }) => [status, mentionsCode(body)])).toEqual([
-        [409, EApiErrorCode.PartnerIdentityLocked],
-        [409, EApiErrorCode.PartnerIdentityLocked],
-        [409, EApiErrorCode.PartnerIdentityLocked],
-      ]);
-      expect(renamed.status).toBe(200);
-      const partner: IPartner = partnerSchema.parse(
-        (await app.api.get(`/partners/${songHong.id}`, as())).data,
+      expect([added, moved, corrected, sentAgain].map(({ status }) => status)).toEqual(
+        Array(4).fill(200),
       );
-      expect(partner).toMatchObject({
-        name: 'Công ty CP Sông Hồng',
-        taxCode: TAX_CODE,
-        isForeign: true,
-        status: EPartnerStatus.Active,
-      });
+      // A reason nothing asked for is not kept.
+      await expect(editsOf(songHong)).resolves.toEqual([
+        { before: { taxCode: null }, after: { taxCode: WRONG_TAX_CODE } },
+        { before: { address: null }, after: { address: '12 Tràng Tiền, Hà Nội' } },
+        { before: { taxCode: WRONG_TAX_CODE }, after: { taxCode: TAX_CODE, reason: REASON } },
+      ]);
+    });
+
+    it('counts what is posted only, and what a partner merged into it left in the books', async () => {
+      const { minhAn, songHong } = books.partners;
+      await expect(isInBooks(songHong)).resolves.toBe(false);
+      await save(consultingLines(books), false);
+      await expect(isInBooks(songHong)).resolves.toBe(false);
+      expect((await patchPartner(songHong.id, { isForeign: true })).status).toBe(200);
+      await save(paymentLines(books), true);
+
+      await merge(songHong, minhAn);
+
+      await expect(isInBooks(songHong)).resolves.toBe(true);
+      expect(reasonErrors(await patchPartner(songHong.id, { isForeign: false }))).toEqual(
+        REASON_MISSING,
+      );
+    });
+
+    it('takes a reason of 1.000 characters, not of 1.001 (QT-38)', async () => {
+      const { songHong } = books.partners;
+      await save(consultingLines(books), true);
+      // Three bytes each: the limit counts characters.
+      const longest = 'ệ'.repeat(PARTNER_UPDATE_REASON_MAX_LENGTH);
+
+      const refused = await patchPartner(songHong.id, { isForeign: true, reason: `${longest}ệ` });
+      const saved = await patchPartner(songHong.id, { isForeign: true, reason: longest });
+
+      expect(reasonErrors(refused)).toEqual([
+        { field: 'reason', code: EApiErrorCode.FieldTooLong, mentions: ['1000'] },
+      ]);
+      expect(saved.status).toBe(200);
+      await expect(editsOf(songHong)).resolves.toEqual([
+        { before: { isForeign: false }, after: { isForeign: true, reason: longest } },
+      ]);
+    });
+
+    it('answers whether the books name it to who may edit, of a partner that is there', async () => {
+      const viewer = await registerAt(app, books.company, [CompanyRole.MANAGER]);
+      const usageAs = (id: string, by = as()) => app.api.get(`/partners/${id}/usage`, by);
+
+      const refused = await usageAs(books.partners.songHong.id, asActor(viewer));
+      const unknown = await usageAs(randomUUID());
+
+      expect([refused.status, refused.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
+      expect([unknown.status, unknown.code]).toEqual([404, EApiErrorCode.NotFound]);
     });
   });
 

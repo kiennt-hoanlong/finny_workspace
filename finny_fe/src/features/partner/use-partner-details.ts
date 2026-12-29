@@ -11,6 +11,7 @@ import {
   partnerHistoryOptions,
   partnerKeys,
   partnerProvenanceOptions,
+  partnerUsageOptions,
 } from './queries';
 
 import type { IPartner } from '@finny/shared';
@@ -27,6 +28,9 @@ export const usePartnerAliasesQuery = (partnerId: string) =>
 /** Where the partner and its old codes come from (UC 4.3 step 1). */
 export const usePartnerProvenanceQuery = (partnerId: string) =>
   useQuery(partnerProvenanceOptions(partnerId));
+
+/** What the edit form asks about the partner besides its fields (UC 4.2 S3a). */
+export const usePartnerUsageQuery = (partnerId: string) => useQuery(partnerUsageOptions(partnerId));
 
 /** "Yêu cầu đổi mã" of the partner page (UC 4.3 step 1), newest first. */
 export const usePartnerCodeChangesQuery = (partnerId: string) =>

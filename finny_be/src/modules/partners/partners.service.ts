@@ -1,4 +1,5 @@
 import {
+  changesPartnerIdentity,
   ECompanyStatus,
   EApiErrorCode,
   EAuditAction,
@@ -20,6 +21,7 @@ import {
   IPartnerSaveMergeSuggestion,
   normalizePartnerNameKey,
   PARTNER_EXPORT_MAX_ROWS,
+  PARTNER_UPDATE_REASON_MAX_LENGTH,
   partnerTaxCodeProblem,
   TPartnerExportQuery,
 } from '@finny/shared';
@@ -27,6 +29,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { AppException } from '../../common/exceptions/app.exception';
+import { requireText } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { vietnamDayEnd, vietnamDayStart } from '../../common/jobs/daily-time';
@@ -61,7 +64,6 @@ import {
   partnerAliasKeptError,
   partnerCodeTakenError,
   partnerHasEntriesError,
-  partnerIdentityLockedError,
   partnerInactiveError,
   partnerInConfirmedMergeError,
   partnerOldCodeKeptError,
@@ -623,7 +625,7 @@ export class PartnersService {
 
   private async write(
     id: string,
-    { groupIds, expectedUpdatedAt, ...fields }: UpdatePartnerDto,
+    { groupIds, expectedUpdatedAt, reason, ...fields }: UpdatePartnerDto,
     actorId: string,
     context: IAuditContext,
   ): Promise<IPartnerView> {
@@ -670,14 +672,11 @@ export class PartnersService {
         if ([fields.kind, fields.isForeign, fields.taxCode].some((value) => value !== undefined)) {
           assertTaxCode(next, current.taxCode === null);
         }
-        // QT-26 a: a tax code still missing can be added.
-        const changesIdentity =
-          next.kind !== current.kind ||
-          next.isForeign !== current.isForeign ||
-          (current.taxCode !== null && next.taxCode !== current.taxCode);
-        if (changesIdentity && (await this.entries.hasPostedEntry(tx, id))) {
-          throw partnerIdentityLockedError();
-        }
+        // UC 4.2 S3a: the books know the partner by these, so the log keeps why they change (QT-26 a).
+        const reasonLogged =
+          changesPartnerIdentity(current, next) && (await this.entries.hasPostedEntry(tx, id))
+            ? requireText('reason', reason, PARTNER_UPDATE_REASON_MAX_LENGTH)
+            : undefined;
         const { internalCompanyId } = fields;
         if (internalCompanyId && internalCompanyId !== current.internalCompanyId) {
           await assertCompanyTakesPartners(tx, internalCompanyId);
@@ -699,7 +698,7 @@ export class PartnersService {
           },
           select: PARTNER_VIEW_SELECT,
         });
-        await this.audit.partnerChanged(tx, context, id, before);
+        await this.audit.partnerChanged(tx, context, id, before, reasonLogged);
         return toPartnerView(partner);
       });
     } catch (error) {
