@@ -14,6 +14,7 @@ import {
   employeeListPageSchema,
   payrollApprovalSchema,
   pendingApprovalsSchema,
+  rehireRecordedSchema,
   resignationRecordedSchema,
   revealedFieldSchema,
 } from './schemas';
@@ -32,6 +33,7 @@ import type {
   IPayrollRequestRow,
   IPendingApprovalRow,
   IRecordHistoryEntry,
+  IRehireRecorded,
   IResignationRecorded,
   IRevealedEmployeeField,
 } from '@finny/shared';
@@ -125,8 +127,8 @@ export const saveRehire = async ({
   id,
   input,
   isChange,
-}: IRehireVariables): Promise<IEmployeeDetail> =>
-  apiClient(`${employeePath(id)}/rehire`, employeeDetailSchema, {
+}: IRehireVariables): Promise<IRehireRecorded> =>
+  apiClient(`${employeePath(id)}/rehire`, rehireRecordedSchema, {
     method: isChange ? 'PATCH' : 'POST',
     ...asJson(input),
   });

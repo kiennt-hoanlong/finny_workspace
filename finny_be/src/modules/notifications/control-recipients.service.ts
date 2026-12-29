@@ -202,6 +202,15 @@ export class ControlRecipientsService {
     });
   }
 
+  /** FIN-01 QT-23.4a d: the administrators, about someone back at work; else the directors. */
+  async findUnlockers(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    subjectId: string,
+  ): Promise<{ recipientIds: string[]; isInPlace: boolean }> {
+    return this.findOthersOrDirectors(tx, companyId, [CompanyRole.COMPANY_ADMIN], subjectId);
+  }
+
   /** Every active director: a change to what the whole group shares (QT-40 d, QT-24). */
   async findEveryDirector(tx: Prisma.TransactionClient): Promise<string[]> {
     return [...new Set([...(await this.findDirectors(tx)).values()].flat())];
@@ -218,6 +227,28 @@ export class ControlRecipientsService {
       directorsByCompany: await this.findDirectors(tx),
       rootCompanyId: await this.findRootCompanyId(tx),
     });
+  }
+
+  /** QT-46.7 a b: `isInPlace` when a director hears instead of the roles. */
+  private async findOthersOrDirectors(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    roles: readonly CompanyRole[],
+    subjectId: string | null,
+  ): Promise<{ recipientIds: string[]; isInPlace: boolean }> {
+    const holders = new Set<string>();
+    for (const role of roles) {
+      (await this.findActiveHolders(tx, companyId, role)).forEach((id) => holders.add(id));
+    }
+    const others = [...holders].filter((id) => id !== subjectId);
+    if (others.length > 0) {
+      return { recipientIds: others, isInPlace: false };
+    }
+    const subjects = subjectId === null ? [] : [subjectId];
+    return {
+      recipientIds: await this.findForCompanyChange(tx, companyId, subjects),
+      isInPlace: true,
+    };
   }
 
   private async findActiveHolders(

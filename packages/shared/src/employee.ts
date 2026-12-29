@@ -142,7 +142,7 @@ export interface IEmployeeDetail {
   code: string;
   fullName: string;
   /** The linked account. Its phone number is changed there, never on the record (Bảng 3.0). */
-  user: { id: string; email: string; phone: string | null } | null;
+  user: { id: string; email: string; phone: string | null; isLocked: boolean } | null;
   department: ICodedRef;
   jobTitle: string | null;
   manager: IEmployeeRef | null;
@@ -242,6 +242,7 @@ export const EEmployeeWarning = {
   ResignationReminders: EApiErrorCode.ResignationReminders,
   ResignationTakesEffect: EApiErrorCode.ResignationTakesEffect,
   RehireTakesEffect: EApiErrorCode.RehireTakesEffect,
+  ResignationMistaken: EApiErrorCode.ResignationMistaken,
   DeleteIrreversible: EApiErrorCode.EmployeeDeleteIrreversible,
 } as const;
 
@@ -283,6 +284,12 @@ export interface IRehireInput {
   citizenId: string | null;
   /** Left out: nothing accepted yet. */
   acknowledged?: EEmployeeWarning[];
+}
+
+/** The answer of `POST` and `PATCH /employees/:id/rehire`: the record as it is now. */
+export interface IRehireRecorded extends IEmployeeDetail {
+  /** An administrator of the company was sent the notice of a mistaken date (QT-23.4a d). */
+  isAdministratorTold: boolean;
 }
 
 /** `GET /employees/form-options`: what the add form chooses from. */

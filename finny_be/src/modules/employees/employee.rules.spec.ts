@@ -555,7 +555,10 @@ describe('checkRehire (L1a, QT-23.4a, QT-21b f)', () => {
       }),
     ).toEqual({
       errors: [],
-      warning: null,
+      warning: {
+        code: EEmployeeWarning.ResignationMistaken,
+        mentions: ['NV012', '2027-01-20'],
+      },
       isImmediate: true,
     });
   });

@@ -40,6 +40,7 @@
     "changeResignation": "Change resignation date",
     "cancelResignation": "Cancel resignation",
     "rehire": "Rehire",
+    "bringBack": "Bring back",
     "markMistaken": "Correct a mistaken resignation",
     "changeRehire": "Change rehire date",
     "cancelRehire": "Cancel rehire",
@@ -215,7 +216,9 @@
     "resignationCancelled": "Resignation of {{code}} cancelled",
     "rehireSaved": "Rehire date {{date}} of {{code}} saved",
     "rehireCancelled": "Rehire of {{code}} cancelled",
-    "backToWork": "{{code}} is working again",
+    "backToWork": "{{code}} is working again. If this person is still leaving, record the right resignation date",
+    "backToWorkLocked": "{{code}} is working again. If this person is still leaving, record the right resignation date. The account is still locked",
+    "backToWorkTold": "{{code}} is working again. If this person is still leaving, record the right resignation date. The account is still locked, the administrators have been told",
     "deleted": "Employee record {{code}} deleted",
     "approved": "Confirmed the request to {{kind}} the payroll account of {{code}}",
     "rejected": "Rejected the request to {{kind}} the payroll account of {{code}}"
@@ -225,7 +228,8 @@
     "RESIGNATION_TAKES_EFFECT": "Record {{code}} turns resigned at 00:00 on {{day}}. The account {{name}} is only locked when the person has no other working record. Ask an administrator to lock it now if needed",
     "RESIGNATION_TAKES_EFFECT_UNLINKED": "Record {{code}} turns resigned at 00:00 on {{day}}. Ask an administrator to lock it now if needed",
     "EMPLOYEE_DELETE_IRREVERSIBLE": "Delete record {{code}} {{name}} at {{company}}? This cannot be undone",
-    "REHIRE_TAKES_EFFECT": "Let {{code}} work again from today? The record turns to working at once"
+    "REHIRE_TAKES_EFFECT": "Let {{code}} work again from today? The record turns to working at once",
+    "RESIGNATION_MISTAKEN": "Bring record {{code}} back to work? The resignation date {{date}} will be removed"
   },
   "reminder": {
     "DEPARTMENT_HEAD": "This person heads {{mention}}. Choose a new head",

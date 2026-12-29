@@ -16,7 +16,7 @@ export const employeeDetailFixture: IEmployeeDetail = {
   companyName: 'Mindra',
   code: 'NV012',
   fullName: 'Đặng Thu Trang',
-  user: { id: 'u-qc', email: 'qc@mindra.vn', phone: null },
+  user: { id: 'u-qc', email: 'qc@mindra.vn', phone: null, isLocked: false },
   department: { id: 'dep-qc', code: 'QC', name: 'Bộ phận QC' },
   jobTitle: 'Trưởng bộ phận QC',
   manager: { id: 'emp-1', code: 'NV001', name: 'Lê Quốc Bảo' },

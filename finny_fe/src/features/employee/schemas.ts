@@ -33,6 +33,7 @@ import type {
   IEmployeeListRow,
   IPayrollApproval,
   IPendingApprovalRow,
+  IRehireRecorded,
   IResignationRecorded,
   IResignationReminder,
   IRevealedEmployeeField,
@@ -73,6 +74,7 @@ export const employeeDetailSchema = z.object({
       email: z.string(),
       // The backend release before this one does not send it.
       phone: z.string().nullable().default(null),
+      isLocked: z.boolean().default(false),
     })
     .nullable(),
   department: codedRef,
@@ -104,6 +106,11 @@ export const employeeDetailSchema = z.object({
     canOpenDocuments: z.boolean(),
   }),
 }) satisfies z.ZodType<IEmployeeDetail>;
+
+export const rehireRecordedSchema = employeeDetailSchema.extend({
+  // The backend release before this one sends no such notice.
+  isAdministratorTold: z.boolean().default(false),
+}) satisfies z.ZodType<IRehireRecorded>;
 
 export const resignationRecordedSchema = z.object({
   employee: employeeDetailSchema,

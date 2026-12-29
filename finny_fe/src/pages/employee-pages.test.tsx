@@ -597,6 +597,56 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
       ]);
     });
 
+    const BACK =
+      'Đã đưa NV012 về Đang làm việc. Nếu người này vẫn nghỉ, hãy ghi nhận lại ngày nghỉ đúng';
+
+    it.each([
+      [
+        'locked, the administrator told',
+        true,
+        true,
+        `${BACK}. Tài khoản vẫn khóa, đã báo quản trị viên`,
+      ],
+      ['locked, no administrator told', true, false, `${BACK}. Tài khoản vẫn khóa`],
+      ['not locked', false, true, BACK],
+    ])(
+      'of a mistaken date asks, then says what happened: %s (H146, H147)',
+      async (_name, isLocked, isAdministratorTold, sentence) => {
+        const sent: (string[] | undefined)[] = [];
+        renderApp(RECORD, {
+          handlers: [
+            resigned,
+            http.post('*/api/backend/employees/:id/rehire', async ({ request }) => {
+              const { acknowledged } = (await request.json()) as { acknowledged?: string[] };
+              sent.push(acknowledged);
+              return acknowledged
+                ? HttpResponse.json({
+                    ...employeeDetailFixture,
+                    user: { id: 'u-qc', email: 'qc@mindra.vn', phone: null, isLocked },
+                    isAdministratorTold,
+                  })
+                : HttpResponse.json(
+                    { code: EApiErrorCode.ResignationMistaken, mentions: ['NV012', '2026-12-22'] },
+                    { status: 409 },
+                  );
+            }),
+          ],
+        });
+        await press('Sửa ngày nghỉ ghi nhầm');
+        await press('Lưu');
+        const question = 'Đưa hồ sơ NV012 về Đang làm việc? Ngày nghỉ việc 22/12/2026 sẽ bị xóa';
+        expect(await screen.findByText(question)).toBeInTheDocument();
+        await press('Không');
+        await waitFor(() => expect(screen.queryByText(question)).not.toBeInTheDocument());
+        expect(sent).toHaveLength(1);
+        await press('Lưu');
+        await press('Đưa về');
+
+        expect(await screen.findByText(sentence)).toBeInTheDocument();
+        expect(sent).toEqual([undefined, undefined, [EApiErrorCode.ResignationMistaken]]);
+      },
+    );
+
     it.each([
       ['Sửa ngày nghỉ ghi nhầm', 'Sửa ngày nghỉ ghi nhầm', true],
       ['Làm việc lại', 'Ghi nhận làm việc lại', false],

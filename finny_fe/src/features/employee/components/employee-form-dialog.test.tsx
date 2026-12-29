@@ -353,7 +353,7 @@ describe('EmployeeFormDialog', () => {
   describe('the phone number of the linked account (Bảng 4.8 dòng 7a, TASK-1458)', () => {
     const linked: IEmployeeDetail = {
       ...employeeDetailFixture,
-      user: { id: 'u-qc', email: 'qc@mindra.vn', phone: '0912 345 678' },
+      user: { id: 'u-qc', email: 'qc@mindra.vn', phone: '0912 345 678', isLocked: false },
     };
     const phoneBox = async () => screen.findByRole('textbox', { name: 'Số điện thoại' });
 

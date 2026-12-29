@@ -318,6 +318,8 @@ export const EApiErrorCode = {
   ResignationTakesEffect: 'RESIGNATION_TAKES_EFFECT',
   /** A return date that is today or past: the record works again at once. `mentions`: its code. */
   RehireTakesEffect: 'REHIRE_TAKES_EFFECT',
+  /** A resignation date marked as a mistake. `mentions`: the code, the date that goes. */
+  ResignationMistaken: 'RESIGNATION_MISTAKEN',
   /** X1. `mentions`: the code, the name, the company. */
   EmployeeDeleteIrreversible: 'EMPLOYEE_DELETE_IRREVERSIBLE',
   /** Đ1a, Đ2e: the record already has a request waiting for approval. */
