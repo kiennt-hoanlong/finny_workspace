@@ -210,7 +210,8 @@ export class MisaExportWriterService {
     // Raw, to leave `updatedAt` alone: it says when someone last changed the entry (UC 4.5 4b).
     await tx.$executeRaw`
       UPDATE "journal_entries" SET "needsMisaReexport" = false
-      WHERE "companyId" = ${companyId} AND "id" = ANY(${settledIds}::text[])`;
+      WHERE "companyId" = ${companyId} AND "id" = ANY(${settledIds}::text[])
+        AND "needsMisaReexport"`;
     return toMisaExport(made);
   }
 
