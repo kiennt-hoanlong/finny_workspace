@@ -1,3 +1,7 @@
+.description {
+  white-space: pre-line;
+}
+
 /* A phone stacks the buttons, the one that goes on at the top. */
 @media (width < 48rem) {
   .footer {

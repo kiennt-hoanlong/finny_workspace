@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { useFocusAfterSend, useUnsavedChanges } from '@/lib';
 import { Button } from '@mindra-ui';
 
 import { formatCodeChangeStepActor } from '../code-change-format';
@@ -26,6 +27,8 @@ interface IPartnerCodeChangeDecisionCardProps {
   onApprove: (role: TPartnerCodeChangeStepRole) => void;
   /** "Từ chối", with the reason. */
   onReject: (role: TPartnerCodeChangeStepRole, reason: string) => void;
+  /** "Từ chối" with no reason: the card says so, and nothing is sent. */
+  onReasonMissing: () => void;
 }
 
 /**
@@ -39,6 +42,7 @@ export const PartnerCodeChangeDecisionCard = ({
   isRejecting,
   onApprove,
   onReject,
+  onReasonMissing,
 }: IPartnerCodeChangeDecisionCardProps) => {
   const { t } = useTranslation('partner');
   const id = useId();
@@ -46,18 +50,20 @@ export const PartnerCodeChangeDecisionCard = ({
     register,
     handleSubmit,
     clearErrors,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<TPartnerCodeChangeRejectFormValues>({
     resolver: zodResolver(partnerCodeChangeRejectFormSchema),
     defaultValues: { reason: '' },
   });
   const isDeciding = isApproving || isRejecting;
+  useUnsavedChanges(isDirty);
+  useFocusAfterSend(isDeciding);
   // Messages of the schema are i18n keys.
   const reasonError = errors.reason?.message;
 
   const handleReject = handleSubmit(({ reason }) => {
     onReject(step.role, reason);
-  });
+  }, onReasonMissing);
   const handleApprove = (): void => {
     // The reason an earlier "Từ chối" asked for is not needed to approve.
     clearErrors();
@@ -74,7 +80,7 @@ export const PartnerCodeChangeDecisionCard = ({
           autoComplete="off"
           error={reasonError ? t(reasonError) : undefined}
           id={`${id}-reason`}
-          label={t('codeChange.decision.reason')}
+          label={t('reason.label')}
           maxLength={PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH}
           placeholder={t('codeChange.decision.reasonPlaceholder')}
           {...register('reason')}

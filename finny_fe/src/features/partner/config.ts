@@ -5,10 +5,10 @@ export const PARTNERS_PATH = APP_PATHS.partners;
 
 export const NEW_PARTNER_PATH = `${PARTNERS_PATH}/new`;
 
-export const IMPORT_PARTNERS_PATH = `${PARTNERS_PATH}/import`;
+export const IMPORT_PARTNERS_PATH = APP_PATHS.partnerImport;
 
 /** The merge suggestions waiting for an accountant (design 4.9). */
-export const PARTNER_MERGE_SUGGESTIONS_PATH = `${PARTNERS_PATH}/merge-suggestions`;
+export const PARTNER_MERGE_SUGGESTIONS_PATH = APP_PATHS.partnerMergeSuggestions;
 
 /** The compare page of one merge suggestion, where it is confirmed or rejected (design 4.9). */
 export const getPartnerMergeSuggestionPath = (id: string): string =>

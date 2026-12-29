@@ -70,9 +70,9 @@ describe('getErrorTextKey', () => {
       'error.auditLogWriteFailed',
     ],
     [
-      'a record someone saved after the page read it',
-      apiError(409, EApiErrorCode.ChangedSinceRead),
-      'error.changedSinceRead',
+      'the same change, made by someone else first (MSG-CHUNG-04)',
+      apiError(409, EApiErrorCode.DoneBySomeoneElse),
+      'error.doneBySomeoneElse',
     ],
     [
       'a journal entry someone saved after the page read it',
@@ -118,7 +118,7 @@ describe('isAnswerLost', () => {
     ['a request this app gave up on', new DOMException('too long', 'TimeoutError'), true],
     ["a 504 from this app's server", apiError(504), true],
     ['a server error, which undid the write', apiError(500), false],
-    ['a refusal', apiError(409, EApiErrorCode.ChangedSinceRead), false],
+    ['a refusal', apiError(409, EApiErrorCode.DoneBySomeoneElse), false],
   ])('%s', (_case, error, isLost) => {
     expect(isAnswerLost(error)).toBe(isLost);
   });

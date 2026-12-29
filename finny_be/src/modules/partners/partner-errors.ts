@@ -3,42 +3,56 @@ import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 
 /**
- * "Hai người sửa cùng lúc" (FIN-03 mục 6): the record is no longer as the page read it, by the
- * `updatedAt` the page sent back. `undefined`: the page sent none, so nothing is checked. `null`:
- * the page read no record, as a company that had saved no setting. Called inside the serializable
- * transaction that writes, so a save in between makes one of the two fail and retry.
+ * A merged partner is read-only: what it had now belongs to the partner kept. `merged` names both,
+ * for the page of the partner merged (MSG-CHUNG-05).
  */
-export const assertUnchangedSince = (
-  updatedAt: Date | null,
-  expectedUpdatedAt: string | null | undefined,
-): void => {
-  if (expectedUpdatedAt === undefined) {
-    return;
-  }
-  const expected = expectedUpdatedAt === null ? null : new Date(expectedUpdatedAt).getTime();
-  if ((updatedAt?.getTime() ?? null) !== expected) {
-    throw new AppException(
-      HttpStatus.CONFLICT,
-      EApiErrorCode.ChangedSinceRead,
-      'Someone saved the record after the page read it',
-    );
-  }
-};
-
-/** A merged partner is read-only: what it had now belongs to the partner kept. */
-export const partnerMergedError = (): AppException =>
+export const partnerMergedError = (merged?: {
+  code: string;
+  mergedInto: { code: string } | null;
+}): AppException =>
   new AppException(
     HttpStatus.CONFLICT,
     EApiErrorCode.PartnerMerged,
     'A merged partner cannot change',
+    merged?.mergedInto ? { mentions: [merged.code, merged.mergedInto.code] } : {},
   );
 
-/** QT-01: another partner carries the code, or carried it before its code changed. */
-export const partnerCodeTakenError = (): AppException =>
+/** QT-22 g: "Dùng đối tác này" on a partner not in use, which has to be used again first. */
+export const partnerInactiveError = (code: string): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerInactive,
+    `Partner ${code} is inactive: choose to use it again (QT-22 g)`,
+  );
+
+/**
+ * QT-01: another partner carries the code, or carried it before its code changed. Without `code`,
+ * it is one Finny picked and lost to a partner saved at the same moment.
+ */
+export const partnerCodeTakenError = (code?: string | null): AppException =>
   new AppException(
     HttpStatus.CONFLICT,
     EApiErrorCode.PartnerCodeTaken,
     'Partner code already in use',
+    code ? { mentions: [code] } : {},
+  );
+
+/** QT-35 b: the codes of groups are compared as they are stored, in upper case. */
+export const partnerGroupCodeTakenError = (code: string): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerGroupCodeTaken,
+    'Partner group code already in use',
+    { mentions: [code] },
+  );
+
+/** UC 4.1 8d: only a group no partner is in is deleted. */
+export const partnerGroupHasPartnersError = (partnerCount: number): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerGroupHasPartners,
+    `${partnerCount} partners are in the group, so it cannot be deleted`,
+    { mentions: [String(partnerCount)] },
   );
 
 /** UC 4.8 3a: a partner that entries name is only stopped. */

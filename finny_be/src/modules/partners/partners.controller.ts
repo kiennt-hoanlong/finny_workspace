@@ -1,5 +1,6 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import {
+  IPartnerCodeCheck,
   IPartnerCompanyBalance,
   IPartnerDuplicateSuggestion,
   IPartnerExportRow,
@@ -31,6 +32,8 @@ import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decora
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
 import { FindPartnerDuplicatesDto } from './dto/find-partner-duplicates.dto';
+import { PartnerCodeCheckQueryDto } from './dto/partner-code-check-query.dto';
+import { PartnerCodeCheckResponseDto } from './dto/partner-code-check-response.dto';
 import { PartnerExportRowResponseDto } from './dto/partner-export-row-response.dto';
 import { PartnerDuplicateSuggestionResponseDto } from './dto/partner-import-response.dto';
 import { PartnerCompanyBalanceResponseDto } from './dto/partner-merge-suggestion-response.dto';
@@ -38,6 +41,7 @@ import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto'
 import {
   PartnerListItemResponseDto,
   PartnerResponseDto,
+  PartnerWithSavedAliasResponseDto,
   SavedPartnerResponseDto,
 } from './dto/partner-response.dto';
 import { PartnerRevealedNumbersResponseDto } from './dto/partner-revealed-numbers-response.dto';
@@ -50,7 +54,12 @@ import {
 } from './partner-access.service';
 import { PartnerBalancesService } from './partner-balances.service';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
-import { IPartnerListItemView, IPartnerView, ISavedPartnerView } from './partner.view';
+import {
+  IPartnerListItemView,
+  IPartnerView,
+  IPartnerWithSavedAliasView,
+  ISavedPartnerView,
+} from './partner.view';
 import { PartnersService } from './partners.service';
 
 /** QT-19: each route names the cell of FIN-03 it needs at the working company. */
@@ -80,6 +89,17 @@ export class PartnersController {
     @CurrentUser() user: IAuthUser,
   ): Promise<PaginatedResult<IPartnerListItemView>> {
     return this.partnersService.findAll(query, user);
+  }
+
+  /**
+   * Whether a code is taken, which the "Thêm đối tác" form asks before it checks the rest
+   * (UC 4.2 5c). Above `:id`, which would read the path as an id.
+   */
+  @ApiEnvelope(PartnerCodeCheckResponseDto)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
+  @Get('code-check')
+  checkCode(@Query() { code }: PartnerCodeCheckQueryDto): Promise<IPartnerCodeCheck> {
+    return this.partnersService.checkCode(code);
   }
 
   @ApiEnvelope(PartnerResponseDto)
@@ -157,9 +177,10 @@ export class PartnersController {
   /**
    * "Dùng đối tác này" wherever a partner is typed: the Create cell, since keeping the name typed
    * as an alias needs no Update (QT-22 b). Answers with the partner, whether the name was new to it
-   * or not.
+   * or not, and with the name when it was. `409 PARTNER_INACTIVE` for a partner stopped since it
+   * was offered: it is used again first (QT-22 g).
    */
-  @ApiEnvelope(PartnerResponseDto)
+  @ApiEnvelope(PartnerWithSavedAliasResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @HttpCode(HttpStatus.OK)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
@@ -169,7 +190,7 @@ export class PartnersController {
     @Body() dto: AddPartnerAliasDto,
     @CurrentUser() actor: IAuthUser,
     @AuditContext() context: IAuditContext,
-  ): Promise<IPartnerView> {
+  ): Promise<IPartnerWithSavedAliasView> {
     return this.partnersService.addAlias(id, dto, actor.id, context);
   }
 

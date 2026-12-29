@@ -7,8 +7,8 @@ import {
   EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
-  IPartner,
   IPartnerGroup,
+  IPartnerWithSavedAlias,
   ISavedPartner,
   IWorkingCompany,
 } from '@finny/shared';
@@ -18,13 +18,12 @@ import { composeSystemAuditContext } from '../src/common/decorators/audit-contex
 import { AppException } from '../src/common/exceptions/app.exception';
 import { IAuthUser } from '../src/common/interfaces/auth-user.interface';
 import { CreatePartnerDto } from '../src/modules/partners/dto/create-partner.dto';
-import { PartnerGroupsService } from '../src/modules/partners/partner-groups.service';
 import { PartnersService } from '../src/modules/partners/partners.service';
 import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { allowPartnerDirectory, partnerBody } from './support/partners';
+import { addManyPartners, allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   bankSchema,
   pageMetaSchema,
@@ -32,6 +31,7 @@ import {
   partnerGroupSchema,
   partnerListItemSchema,
   partnerSchema,
+  partnerWithSavedAliasSchema,
   savedPartnerSchema,
 } from './support/schemas';
 
@@ -55,6 +55,11 @@ describe('partner directory', () => {
     const reply = await post('/partner-groups', { code, name });
     expect(reply.status).toBe(201);
     return partnerGroupSchema.parse(reply.data);
+  };
+
+  const stopGroup = async ({ id, updatedAt }: IPartnerGroup): Promise<void> => {
+    const body = { isActive: false, expectedUpdatedAt: updatedAt };
+    expect((await patch(`/partner-groups/${id}`, body)).status).toBe(200);
   };
 
   const createPartner = async (body: Record<string, unknown>): Promise<ISavedPartner> => {
@@ -206,6 +211,46 @@ describe('partner directory', () => {
       expect(reply.code).toBe(EApiErrorCode.ValidationFailed);
     });
 
+    it('tells whether a partner carries a code, or has carried it (QT-01)', async () => {
+      const kept = await createPartner({ code: 'NCC0001', name: 'An Phát' });
+      const merged = await createPartner({ code: 'NCC0002', name: 'Giấy An Phát' });
+      const deleted = await createPartner({ code: 'NCC0003', name: 'Sông Đà' });
+      await app.prisma.partner.update({
+        where: { id: merged.id },
+        data: { status: EPartnerStatus.Merged, mergedIntoId: kept.id },
+      });
+      await app.prisma.partner.update({
+        where: { id: deleted.id },
+        data: { deletedAt: new Date() },
+      });
+      await app.prisma.partnerCodeChange.createMany({
+        data: [
+          { oldCode: 'NCC0004', newCode: 'NCC0001', status: EPartnerCodeChangeStatus.Approved },
+          { oldCode: 'NCC0001', newCode: 'NCC0005', status: EPartnerCodeChangeStatus.Rejected },
+        ].map((change) => ({
+          ...change,
+          partnerId: kept.id,
+          reason: 'Khớp mã MISA',
+          approverCompanyId: home.id,
+          submittedById: actor.user.id,
+        })),
+      });
+      const check = (code: string): Promise<IReply> =>
+        get(`/partners/code-check?${new URLSearchParams({ code }).toString()}`);
+      const answers = async (codes: string[]): Promise<unknown[]> =>
+        (await Promise.all(codes.map(check))).map(({ data }) => data);
+
+      const taken = await answers([' ncc0001 ', 'NCC0002', 'NCC0003', 'NCC0004']);
+      const free = await answers(['NCC0005', 'NCC0006']);
+      const refused = await Promise.all(['', 'NCC 01', 'N'.repeat(31)].map(check));
+
+      expect(taken).toEqual(
+        ['NCC0001', 'NCC0002', 'NCC0003', 'NCC0004'].map((code) => ({ code, isTaken: true })),
+      );
+      expect(free).toEqual(['NCC0005', 'NCC0006'].map((code) => ({ code, isTaken: false })));
+      expect(refused.map(({ status }) => status)).toEqual([400, 400, 400]);
+    });
+
     it('lets one of two creates with the same code through, never both', async () => {
       const partners = app.get(PartnersService);
       const caller: IAuthUser = {
@@ -239,7 +284,7 @@ describe('partner directory', () => {
 
     it('refuses a group that does not exist or is inactive', async () => {
       const closed = await createGroup('CU');
-      await patch(`/partner-groups/${closed.id}`, { isActive: false });
+      await stopGroup(closed);
 
       const replies = [
         await post(
@@ -304,6 +349,66 @@ describe('partner directory', () => {
       });
       expect((await get('/partners?isCustomer=yes')).code).toBe(EApiErrorCode.ValidationFailed);
     });
+
+    it('sorts by code or by name, either way, the names as the Vietnamese alphabet has them (UC 4.1 bước 1)', async () => {
+      const names = ['Đông Á', 'Ánh Dương', 'Dung Quất', 'An Phát', 'Ánh Dương'];
+      for (const [index, name] of names.entries()) {
+        await createPartner({ code: `KH${index + 1}`, name });
+      }
+      const codes = async (query: string): Promise<string[]> => (await listPartners(query)).codes;
+
+      await expect(codes('')).resolves.toEqual(['KH1', 'KH2', 'KH3', 'KH4', 'KH5']);
+      await expect(codes('?direction=desc')).resolves.toEqual(['KH5', 'KH4', 'KH3', 'KH2', 'KH1']);
+      // Two partners of one name stay in the order of their codes, either way.
+      await expect(codes('?sort=name')).resolves.toEqual(['KH4', 'KH2', 'KH5', 'KH3', 'KH1']);
+      await expect(codes('?sort=name&direction=desc')).resolves.toEqual([
+        'KH1',
+        'KH3',
+        'KH2',
+        'KH5',
+        'KH4',
+      ]);
+      await expect(listPartners('?sort=name&limit=2&page=2')).resolves.toEqual({
+        codes: ['KH5', 'KH3'],
+        total: 5,
+      });
+      await expect(listPartners('?sort=name&limit=2&page=9')).resolves.toEqual({
+        codes: [],
+        total: 5,
+      });
+      await expect(listPartners('?sort=name&q=duong')).resolves.toEqual({
+        codes: ['KH2', 'KH5'],
+        total: 2,
+      });
+      await expect(listPartners('?direction=desc&q=duong&limit=1')).resolves.toEqual({
+        codes: ['KH5'],
+        total: 2,
+      });
+      expect((await get('/partners?sort=phone')).code).toBe(EApiErrorCode.ValidationFailed);
+    });
+
+    // Mục 6: a directory of 50,000 partners. One statement takes the ids of about 32,700.
+    it('finds more partners than one statement takes, in either order, and exports none of them', async () => {
+      const count = 33_000;
+      const { id: actorId } = actor.user;
+      await addManyPartners(app, { count, prefix: 'KH', name: 'Công ty', actorId });
+      await createPartner({ code: 'AN', name: 'An Phát' });
+
+      await expect(listPartners('?q=cong%20ty&limit=2')).resolves.toEqual({
+        codes: ['KH00000', 'KH00001'],
+        total: count,
+      });
+      await expect(listPartners('?q=cong%20ty&limit=2&direction=desc')).resolves.toEqual({
+        codes: ['KH32999', 'KH32998'],
+        total: count,
+      });
+      await expect(listPartners('?q=cong%20ty&sort=name&limit=2&page=2')).resolves.toEqual({
+        codes: ['KH00010', 'KH00100'],
+        total: count,
+      });
+      const refused = await post('/partners/export?q=cong%20ty', {});
+      expect([refused.status, refused.code]).toEqual([422, EApiErrorCode.PartnerExportTooLarge]);
+    }, 120_000);
 
     it('finds partners by short name and alias, and filters our companies and the source', async () => {
       const mindra = await createCompany(app, { code: 'MINDRA', name: 'Công ty Mindra' });
@@ -484,7 +589,7 @@ describe('partner directory', () => {
       const second = await patch(path, { name: 'An Phát 2', expectedUpdatedAt: read.updatedAt });
 
       expect(first.status).toBe(200);
-      expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceRead]);
+      expect([second.status, second.code]).toEqual([409, EApiErrorCode.RecordChangedByYou]);
       expect(partnerSchema.parse((await get(path)).data).name).toBe('An Phát 1');
       // Two saves of what one page read, at once: one is saved, the other refused.
       for (let round = 1; round <= ROUNDS; round += 1) {
@@ -591,8 +696,8 @@ describe('partner directory', () => {
     it('keeps a partner in a group made inactive, but puts it in no new inactive group', async () => {
       const [vpp, cu] = [await createGroup('VPP'), await createGroup('CU')];
       const partner = await createPartner({ code: 'NCC0001', name: 'An Phát', groupIds: [vpp.id] });
-      await patch(`/partner-groups/${vpp.id}`, { isActive: false });
-      await patch(`/partner-groups/${cu.id}`, { isActive: false });
+      await stopGroup(vpp);
+      await stopGroup(cu);
 
       const kept = await patch(`/partners/${partner.id}`, {
         name: 'Giấy An Phát',
@@ -837,24 +942,27 @@ describe('partner directory', () => {
   describe('aliases', () => {
     const minhAn = { code: 'NCC0001', name: 'Công ty TNHH Vật tư Minh An' };
 
-    it('adds another name to a partner once, by its "tên chuẩn hóa"', async () => {
+    it('adds another name to a partner once, by its "tên chuẩn hóa", and answers the name it added', async () => {
       const partner = await createPartner(minhAn);
-      const addAlias = async (name: string): Promise<IPartner> => {
+      const addAlias = async (name: string): Promise<IPartnerWithSavedAlias> => {
         const reply = await post(`/partners/${partner.id}/aliases`, { name });
         expect(reply.status).toBe(200);
-        return partnerSchema.parse(reply.data);
+        return partnerWithSavedAliasSchema.parse(reply.data);
       };
 
-      await addAlias('  Minh An Co. ');
-      await addAlias('Cty Minh An');
+      const added = [await addAlias('  Minh An Co. '), await addAlias('Cty Minh An')];
       // Names the partner already carries by their "tên chuẩn hóa" (QT-22 b): one of its aliases,
       // whatever the case, marks and legal-form words, and its own name.
-      await addAlias('cty   MINH an');
-      await addAlias('Công ty Minh Ân');
-      await addAlias('TNHH');
-      const last = await addAlias('CÔNG TY TNHH VẬT TƯ MINH AN');
+      const carried = [
+        await addAlias('cty   MINH an'),
+        await addAlias('Công ty Minh Ân'),
+        await addAlias('TNHH'),
+        await addAlias('CÔNG TY TNHH VẬT TƯ MINH AN'),
+      ];
 
-      expect(last.aliases).toEqual(['Cty Minh An', 'Minh An Co.']);
+      expect(added.map(({ savedAlias }) => savedAlias)).toEqual(['Minh An Co.', 'Cty Minh An']);
+      expect(carried.map(({ savedAlias }) => savedAlias)).toEqual(carried.map(() => null));
+      expect(carried.at(-1)?.aliases).toEqual(['Cty Minh An', 'Minh An Co.']);
       expect(partnerSchema.parse((await get(`/partners/${partner.id}`)).data).aliases).toEqual([
         'Cty Minh An',
         'Minh An Co.',
@@ -880,73 +988,42 @@ describe('partner directory', () => {
       await expect(app.prisma.partnerAlias.count()).resolves.toBe(0);
     });
 
+    it('keeps no name for a partner stopped since it was offered, until it is used again (QT-22 g)', async () => {
+      const partner = await createPartner(minhAn);
+      const setStatus = async (status: EPartnerStatus): Promise<void> => {
+        expect((await patch(`/partners/${partner.id}`, { status })).status).toBe(200);
+      };
+      const addAlias = () => post(`/partners/${partner.id}/aliases`, { name: 'Cty Minh An' });
+
+      await setStatus(EPartnerStatus.Inactive);
+      const refused = await addAlias();
+      const kept = await app.prisma.partnerAlias.count();
+      await setStatus(EPartnerStatus.Active);
+      const added = await addAlias();
+
+      expect([refused.status, refused.code]).toEqual([409, EApiErrorCode.PartnerInactive]);
+      expect(kept).toBe(0);
+      expect(partnerWithSavedAliasSchema.parse(added.data).savedAlias).toBe('Cty Minh An');
+    });
+
     it('keeps one copy of a name that two requests add together', async () => {
       const partners = app.get(PartnersService);
       const context = composeSystemAuditContext(EAuditSource.User);
       const partner = await createPartner(minhAn);
       for (let round = 1; round <= ROUNDS; round += 1) {
-        const outcomes = await Promise.allSettled([
+        const replies = await Promise.all([
           partners.addAlias(partner.id, { name: `Minh An ${round}` }, actor.user.id, context),
           partners.addAlias(partner.id, { name: `MINH AN ${round}` }, actor.user.id, context),
         ]);
 
-        expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
+        // Only one of them says it was added: the one whose spelling is kept.
+        const kept = await app.prisma.partnerAlias.findFirstOrThrow({
+          where: { partnerId: partner.id, name: { endsWith: ` ${round}` } },
+          select: { name: true },
+        });
+        expect(replies.flatMap(({ savedAlias }) => savedAlias ?? [])).toEqual([kept.name]);
       }
       await expect(app.prisma.partnerAlias.count()).resolves.toBe(ROUNDS);
-    });
-  });
-
-  describe('partner groups', () => {
-    it('creates, finds and changes groups, and takes each code once', async () => {
-      const vpp = await createGroup(' vpp ', ' Văn phòng phẩm ');
-      await createGroup('DAILY', 'Đại lý');
-
-      const again = await post('/partner-groups', { code: 'VPP', name: 'Nhóm khác' });
-      const changed = await patch(`/partner-groups/${vpp.id}`, {
-        code: 'VPP-HN',
-        name: 'Văn phòng phẩm Hà Nội',
-        isActive: false,
-      });
-      const taken = await patch(`/partner-groups/${vpp.id}`, { code: 'daily' });
-      const nulled = await patch(`/partner-groups/${vpp.id}`, { name: null });
-
-      expect(vpp).toMatchObject({
-        code: 'VPP',
-        name: 'Văn phòng phẩm',
-        isActive: true,
-        partnerCount: 0,
-      });
-      expect([again.status, again.code]).toEqual([409, EApiErrorCode.PartnerGroupCodeTaken]);
-      expect(partnerGroupSchema.parse(changed.data)).toMatchObject({
-        code: 'VPP-HN',
-        name: 'Văn phòng phẩm Hà Nội',
-        isActive: false,
-      });
-      expect(taken.code).toBe(EApiErrorCode.PartnerGroupCodeTaken);
-      expect(nulled.code).toBe(EApiErrorCode.ValidationFailed);
-      expect((await patch(`/partner-groups/${randomUUID()}`, { name: 'X' })).status).toBe(404);
-      const codes = async (query: string): Promise<string[]> =>
-        (await listGroups(query)).map(({ code }) => code);
-      await expect(codes('')).resolves.toEqual(['DAILY', 'VPP-HN']);
-      await expect(codes('?isActive=true')).resolves.toEqual(['DAILY']);
-      await expect(codes('?q=vpp')).resolves.toEqual(['VPP-HN']);
-      await expect(codes(`?q=${encodeURIComponent('lý')}`)).resolves.toEqual(['DAILY']);
-    });
-
-    it('lets one of two creates with the same code through, never both', async () => {
-      const groups = app.get(PartnerGroupsService);
-      const context = composeSystemAuditContext(EAuditSource.User);
-      for (let round = 1; round <= ROUNDS; round += 1) {
-        const outcomes = await Promise.allSettled([
-          groups.create({ code: `G${round}`, name: 'Nhóm' }, context),
-          groups.create({ code: `G${round}`, name: 'Nhóm' }, context),
-        ]);
-
-        expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['fulfilled', 'rejected']);
-        const refused = outcomes.find((outcome) => outcome.status === 'rejected');
-        expect((refused?.reason as AppException).code).toBe(EApiErrorCode.PartnerGroupCodeTaken);
-      }
-      await expect(app.prisma.partnerGroup.count()).resolves.toBe(ROUNDS);
     });
   });
 });

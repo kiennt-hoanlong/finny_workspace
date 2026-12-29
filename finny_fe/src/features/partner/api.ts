@@ -1,6 +1,6 @@
 import { PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 
-import { apiClient, emptyResponseSchema } from '@/lib';
+import { apiClient, emptyResponseSchema, withExpectedVersion } from '@/lib';
 
 import {
   bankListSchema,
@@ -11,6 +11,8 @@ import {
   partnerCodeChangeListSchema,
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
+  partnerCodeCheckSchema,
+  partnerCompanyBalanceListSchema,
   partnerCompanySettingListSchema,
   partnerCompanySettingSchema,
   partnerDuplicateSuggestionListSchema,
@@ -21,14 +23,15 @@ import {
   partnerImportPendingRowPageSchema,
   partnerImportRowListSchema,
   partnerImportRowPageSchema,
-  partnerImportRowSchema,
   partnerImportSchema,
   partnerMergeSuggestionPageSchema,
   partnerMergeSuggestionSchema,
   partnerPageSchema,
   partnerRevealedNumbersSchema,
   partnerSchema,
+  partnerWithSavedAliasSchema,
   pendingPartnerCodeChangeSchema,
+  resolvedPartnerImportRowSchema,
   savedPartnerSchema,
 } from './schemas';
 
@@ -49,6 +52,8 @@ import type {
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
+  IPartnerCodeCheck,
+  IPartnerCompanyBalance,
   IPartnerCompanySetting,
   IPartnerDuplicateSuggestion,
   IPartnerExportRow,
@@ -67,9 +72,11 @@ import type {
   IPartnerMergeSuggestionListQuery,
   IPartnerMergeSuggestionSummary,
   IPartnerRevealedNumbers,
+  IPartnerWithSavedAlias,
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
   IRemovePartnerAliasInput,
+  IResolvedPartnerImportRow,
   ISavedPartner,
   IUpdatePartnerGroupInput,
   IUpdatePartnerInput,
@@ -85,7 +92,12 @@ import type {
   IUpdatePartnerBankAccountVariables,
   IUpdatePartnerCompanySettingVariables,
   IUpdateVariables,
+  TPartnerGroupFilter,
+  TPartnerGroupVersion,
 } from './types';
+
+/** The most groups the backend gives on one page. */
+const PARTNER_GROUPS_PER_READ = 100;
 
 type TQueryValue = string | number | boolean | undefined;
 
@@ -127,9 +139,13 @@ export const exportPartners = async (filter: TPartnerExportQuery): Promise<IPart
 export const getPartnerById = async (id: string): Promise<IPartner> =>
   apiClient(`/partners/${encodeURIComponent(id)}`, partnerSchema);
 
+/** QT-11.1: what the partner has open at each company, as the user may see it. */
+export const getPartnerBalances = async (id: string): Promise<IPartnerCompanyBalance[]> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/balances`, partnerCompanyBalanceListSchema);
+
 /**
  * "Lưu" on the "Thêm đối tác" form: `notDuplicateOfIds` names the suggestions the user answered
- * "Không phải, tạo mới" to (QT-22 e, f).
+ * "Không phải, thêm đối tác mới" to (QT-22 e, f).
  */
 /** The partner, and the merge suggestions its save made, for the message after it (QT-22 f). */
 export const createPartner = async (input: ICreatePartnerInput): Promise<ISavedPartner> =>
@@ -147,6 +163,10 @@ export const findPartnerDuplicates = async (
     body: JSON.stringify(input),
   });
 
+/** Whether a partner carries `code`, or carried it before a code change (QT-01). */
+export const checkPartnerCode = async (code: string): Promise<IPartnerCodeCheck> =>
+  apiClient(`/partners/code-check${toQueryString({ code })}`, partnerCodeCheckSchema);
+
 /** A field left out keeps its value; `groupIds` replaces the groups. The code never changes here. */
 export const updatePartner = async ({
   id,
@@ -158,17 +178,18 @@ export const updatePartner = async ({
   });
 
 /** The partner a save answered, without what the save made: what the detail page keeps. */
-export const partnerOfSave = (saved: ISavedPartner): IPartner => partnerSchema.parse(saved);
+export const partnerOfSave = (saved: ISavedPartner | IPartnerWithSavedAlias): IPartner =>
+  partnerSchema.parse(saved);
 
 /**
- * Adds a name the partner is known by, and answers with the partner. A name it already carries,
- * as its name or an alias, changes nothing.
+ * Adds a name the partner is known by, and answers with the partner and the name. A name it already
+ * carries, as its name or an alias, changes nothing: `savedAlias` is then `null`.
  */
 export const addPartnerAlias = async ({
   id,
   input,
-}: IUpdateVariables<IAddPartnerAliasInput>): Promise<IPartner> =>
-  apiClient(`/partners/${encodeURIComponent(id)}/aliases`, partnerSchema, {
+}: IUpdateVariables<IAddPartnerAliasInput>): Promise<IPartnerWithSavedAlias> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/aliases`, partnerWithSavedAliasSchema, {
     method: 'POST',
     body: JSON.stringify(input),
   });
@@ -199,10 +220,23 @@ export const revealPartnerNumbers = async (id: string): Promise<IPartnerRevealed
     method: 'POST',
   });
 
-export const getPartnerGroups = async (
-  filter: IPartnerGroupListQuery,
-): Promise<IPaginatedResponse<IPartnerGroup>> =>
-  apiClient(`/partner-groups${toQueryString({ ...filter })}`, partnerGroupPageSchema);
+/**
+ * Every group, by code: "Nhóm đối tác" lists them all and a select offers them all, while the
+ * backend answers by pages.
+ */
+export const getPartnerGroups = async (filter: TPartnerGroupFilter): Promise<IPartnerGroup[]> => {
+  const readPage = async (page: number): Promise<IPaginatedResponse<IPartnerGroup>> => {
+    const query: IPartnerGroupListQuery = { ...filter, page, limit: PARTNER_GROUPS_PER_READ };
+    return apiClient(`/partner-groups${toQueryString({ ...query })}`, partnerGroupPageSchema);
+  };
+  const first = await readPage(1);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, async (_, index) =>
+      readPage(index + 2),
+    ),
+  );
+  return [first, ...rest].flatMap(({ items }) => items);
+};
 
 export const createPartnerGroup = async (input: ICreatePartnerGroupInput): Promise<IPartnerGroup> =>
   apiClient('/partner-groups', partnerGroupSchema, {
@@ -218,6 +252,14 @@ export const updatePartnerGroup = async ({
     method: 'PATCH',
     body: JSON.stringify(input),
   });
+
+/** Goes for good, and only without partners (QT-35 b). */
+export const deletePartnerGroup = async ({ id, updatedAt }: TPartnerGroupVersion): Promise<void> =>
+  apiClient(
+    withExpectedVersion(`/partner-groups/${encodeURIComponent(id)}`, updatedAt),
+    emptyResponseSchema,
+    { method: 'DELETE' },
+  );
 
 /** The bank catalogue, in the order of the short names. */
 /** The companies a partner can be marked as ("Pháp nhân tương ứng"): the active ones, by code. */
@@ -338,11 +380,12 @@ export const getPartnerImportPendingRows = async (
 export const resolvePartnerImportRow = async ({
   id,
   input,
-}: IUpdateVariables<TResolvePartnerImportRowInput>): Promise<IPartnerImportRow> =>
-  apiClient(`/partner-import-rows/${encodeURIComponent(id)}/resolve`, partnerImportRowSchema, {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
+}: IUpdateVariables<TResolvePartnerImportRowInput>): Promise<IResolvedPartnerImportRow> =>
+  apiClient(
+    `/partner-import-rows/${encodeURIComponent(id)}/resolve`,
+    resolvedPartnerImportRowSchema,
+    { method: 'POST', body: JSON.stringify(input) },
+  );
 
 const codeChangePath = (id: string): string => `/partner-code-changes/${encodeURIComponent(id)}`;
 

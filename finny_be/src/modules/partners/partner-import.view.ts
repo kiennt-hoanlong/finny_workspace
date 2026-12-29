@@ -9,11 +9,13 @@ import {
   IPartnerImportPendingRow,
   IPartnerImportRow,
   maskPartnerNumber,
+  normalizePartnerCode,
   parsePartnerImportKind,
   TPartnerImportCells,
   TPartnerImportRef,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
+import { findTakenPartnerCodes } from './partner-codes';
 import { IStoredSuggestion } from './partner-duplicates';
 import { LIVE_PARTNER } from './partner-scope';
 
@@ -115,6 +117,10 @@ export const toImportCells = (value: Prisma.JsonValue): TPartnerImportCells => {
   }
   return cells;
 };
+
+/** The code a row came with, in its stored form; empty when the file gives none. */
+export const getImportCode = (cells: TPartnerImportCells): string =>
+  normalizePartnerCode(cells[EPartnerImportColumn.Code] ?? '');
 
 export const toStoredSuggestions = (value: Prisma.JsonValue): IStoredSuggestion[] => {
   const suggestions: IStoredSuggestion[] = [];
@@ -284,12 +290,25 @@ export const toPartnerImportRowView = (
   };
 };
 
-/** A row of the "Dòng chờ chọn" tab: an individual's numbers come masked (QT-34 a). */
-export const toPartnerImportPendingRowView = (
-  row: TPartnerImportRowRecord & { import: IPartnerImportRefView },
-  suggestions: SuggestionReader,
-): IPartnerImportPendingRowView => {
-  return { ...toPartnerImportRowView(row, suggestions, true), import: row.import };
+/**
+ * The rows of the "Dòng chờ chọn" tab, with the partners they may duplicate and the codes taken
+ * as the directory is now. An individual's numbers come masked (QT-34 a).
+ */
+export const loadPartnerImportPendingRowViews = async (
+  db: Prisma.TransactionClient,
+  rows: (TPartnerImportRowRecord & { import: IPartnerImportRefView })[],
+): Promise<IPartnerImportPendingRowView[]> => {
+  const suggestions = await SuggestionReader.load(db, rows);
+  const codes = new Map(rows.map(({ id, cells }) => [id, getImportCode(toImportCells(cells))]));
+  const takenCodes = await findTakenPartnerCodes(db, [...codes.values()]);
+  return rows.map((row) => {
+    const code = codes.get(row.id) ?? '';
+    return {
+      ...toPartnerImportRowView(row, suggestions, true),
+      import: row.import,
+      takenCode: takenCodes.has(code) ? code : null,
+    };
+  });
 };
 
 /** The counts of the imports' rows by result, read in one query. */

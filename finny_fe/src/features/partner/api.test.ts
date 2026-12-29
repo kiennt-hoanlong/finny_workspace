@@ -10,6 +10,7 @@ import {
   partnerDuplicateSuggestionFixtures,
   partnerExportRowFixture,
   partnerFixture,
+  partnerGroupFixture,
   partnerGroupPageFixture,
   partnerPageFixture,
   server,
@@ -17,10 +18,12 @@ import {
 
 import {
   addPartnerAlias,
+  checkPartnerCode,
   createPartner,
   createPartnerBankAccount,
   deletePartner,
   deletePartnerBankAccount,
+  deletePartnerGroup,
   exportPartners,
   findPartnerDuplicates,
   getBanks,
@@ -78,11 +81,47 @@ describe('partner api', () => {
     });
   });
 
-  it('sends no query string for an empty filter', async () => {
+  it('sends only the page for an empty filter', async () => {
     const sent = captureQuery('*/partner-groups', partnerGroupPageFixture);
 
-    await expect(getPartnerGroups({})).resolves.toEqual(partnerGroupPageFixture);
-    expect(sent()).toEqual({});
+    await expect(getPartnerGroups({})).resolves.toEqual(partnerGroupPageFixture.items);
+    expect(sent()).toEqual({ page: '1', limit: '100' });
+  });
+
+  it('reads every page of the groups, in their order', async () => {
+    const asked: Record<string, string>[] = [];
+    server.use(
+      http.get('*/partner-groups', ({ request }) => {
+        const query = Object.fromEntries(new URL(request.url).searchParams);
+        asked.push(query);
+        return HttpResponse.json({
+          items: [{ ...partnerGroupFixture, id: `pg-${query.page}`, code: `N${query.page}` }],
+          meta: { page: Number(query.page), limit: 100, total: 201, totalPages: 3 },
+        });
+      }),
+    );
+
+    const groups = await getPartnerGroups({ isActive: true });
+
+    expect(groups.map(({ code }) => code)).toEqual(['N1', 'N2', 'N3']);
+    expect(asked).toEqual(
+      ['1', '2', '3'].map((page) => ({ page, limit: '100', isActive: 'true' })),
+    );
+  });
+
+  it('deletes a group as it was read: the backend refuses once it changed since', async () => {
+    let address: URL | undefined;
+    server.use(
+      http.delete('*/partner-groups/:id', ({ request }) => {
+        address = new URL(request.url);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await deletePartnerGroup(partnerGroupFixture);
+
+    expect(address?.pathname).toBe(`/api/backend/partner-groups/${partnerGroupFixture.id}`);
+    expect(address?.searchParams.get('expectedUpdatedAt')).toBe(partnerGroupFixture.updatedAt);
   });
 
   it('reads a partner against the contract, and refuses one of another shape', async () => {
@@ -153,6 +192,14 @@ describe('partner api', () => {
     });
   });
 
+  it('asks whether a code is taken, with the code in the query string', async () => {
+    const answer = { code: 'NCC-01', isTaken: true };
+    const sent = captureQuery('*/partners/code-check', answer);
+
+    expect(await checkPartnerCode('NCC-01')).toEqual(answer);
+    expect(sent()).toEqual({ code: 'NCC-01' });
+  });
+
   it('passes on the code of a refused write', async () => {
     server.use(
       http.post('*/partners', () =>
@@ -167,12 +214,13 @@ describe('partner api', () => {
     expect(hasErrorCode(error, EApiErrorCode.PartnerCodeTaken)).toBe(true);
   });
 
-  it('adds a name to the partner it names, and answers with the partner', async () => {
+  it('adds a name to the partner it names, and answers with the partner and the name added', async () => {
+    const named = { ...partnerFixture, aliases: ['Cty An Phat'] };
     let sent: { id: unknown; body: unknown } | undefined;
     server.use(
       http.post('*/partners/:id/aliases', async ({ params, request }) => {
         sent = { id: params.id, body: await request.json() };
-        return HttpResponse.json({ ...partnerFixture, aliases: ['Cty An Phat'] });
+        return HttpResponse.json({ ...named, savedAlias: 'Cty An Phat' });
       }),
     );
 
@@ -181,8 +229,18 @@ describe('partner api', () => {
       input: { name: 'Cty An Phat' },
     });
 
-    expect(partner.aliases).toEqual(['Cty An Phat']);
+    expect(partner).toEqual({ ...named, savedAlias: 'Cty An Phat' });
+    // The page of the partner keeps the partner alone.
+    expect(partnerOfSave(partner)).toEqual(named);
     expect(sent).toEqual({ id: partnerFixture.id, body: { name: 'Cty An Phat' } });
+  });
+
+  it('claims no name added when the backend of the release before does not say', async () => {
+    server.use(http.post('*/partners/:id/aliases', () => HttpResponse.json(partnerFixture)));
+
+    await expect(
+      addPartnerAlias({ id: partnerFixture.id, input: { name: 'Cty An Phat' } }),
+    ).resolves.toMatchObject({ savedAlias: null });
   });
 
   it('removes an alias by its name, and deletes a partner at its own path', async () => {

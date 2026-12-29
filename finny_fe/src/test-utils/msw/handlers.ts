@@ -268,6 +268,13 @@ export const handlers = [
     ),
   ),
   http.get('*/partners', () => HttpResponse.json(partnerPageFixture)),
+  // Before `*/partners/:id`, which would take `code-check` for an id. Every code is free.
+  http.get('*/partners/code-check', ({ request }) =>
+    HttpResponse.json({
+      code: new URL(request.url).searchParams.get('code'),
+      isTaken: false,
+    }),
+  ),
   http.get('*/partners/:id', () => HttpResponse.json(partnerFixture)),
   http.post('*/partners', () => HttpResponse.json(partnerFixture, { status: 201 })),
   http.patch('*/partners/:id', () => HttpResponse.json(partnerFixture)),
@@ -275,10 +282,15 @@ export const handlers = [
   http.post('*/partners/duplicate-suggestions', () =>
     HttpResponse.json(partnerDuplicateSuggestionFixtures),
   ),
-  http.post('*/partners/:id/aliases', () => HttpResponse.json(partnerFixture)),
+  http.post('*/partners/:id/aliases', async ({ request }) => {
+    const { name } = (await request.json()) as { name: string };
+    return HttpResponse.json({ ...partnerFixture, aliases: [name], savedAlias: name });
+  }),
   http.post('*/partners/:id/aliases/remove', () => HttpResponse.json(partnerFixture)),
   http.delete('*/partners/:id', () => new HttpResponse(null, { status: 204 })),
   http.post('*/partners/:id/reveal', () => HttpResponse.json(partnerRevealedNumbersFixture)),
+  // QT-11.1: nothing is open anywhere unless a test says so.
+  http.get('*/partners/:id/balances', () => HttpResponse.json([])),
   http.get('*/partners/:id/company-settings', () =>
     HttpResponse.json([partnerCompanySettingFixture]),
   ),
@@ -301,6 +313,7 @@ export const handlers = [
   http.get('*/partner-groups', () => HttpResponse.json(partnerGroupPageFixture)),
   http.post('*/partner-groups', () => HttpResponse.json(partnerGroupFixture, { status: 201 })),
   http.patch('*/partner-groups/:id', () => HttpResponse.json(partnerGroupFixture)),
+  http.delete('*/partner-groups/:id', () => new HttpResponse(null, { status: 204 })),
   http.get('*/partner-imports', () => HttpResponse.json(partnerImportPageFixture)),
   // The rows are saved and wait for their turn: the counts are still 0.
   http.post('*/partner-imports', () =>
@@ -327,13 +340,14 @@ export const handlers = [
   http.get('*/partner-import-rows/pending', () =>
     HttpResponse.json(partnerImportPendingRowPageFixture),
   ),
-  // "Không phải, tạo mới" on row 5 of the example: the row creates DT00131.
+  // "Không phải, thêm đối tác mới" on row 5 of the example: the row creates DT00131.
   http.post('*/partner-import-rows/:id/resolve', () =>
     HttpResponse.json({
       ...partnerImportPendingRowFixture,
       result: EPartnerImportRowResult.Imported,
       reason: null,
       partner: { id: 'pt-131', code: 'DT00131', name: 'Cty Minh An' },
+      savedAlias: null,
     }),
   ),
   http.post('*/partners/:id/code-changes', () =>

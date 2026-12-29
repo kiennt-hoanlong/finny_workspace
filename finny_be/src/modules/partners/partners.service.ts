@@ -7,10 +7,13 @@ import {
   EPartnerCodeChangeStatus,
   EPartnerKind,
   EPartnerMergeSuggestionStatus,
+  EPartnerSort,
   EPartnerSource,
   EPartnerStatus,
   EPartnerTaxCodeProblem,
+  ESortDirection,
   ICodedRef,
+  IPartnerCodeCheck,
   IPartnerExportRow,
   IPartnerRevealedNumbers,
   IPartnerSaveMergeSuggestion,
@@ -51,19 +54,21 @@ import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import {
-  assertUnchangedSince,
   partnerCodeTakenError,
   partnerHasEntriesError,
   partnerIdentityLockedError,
+  partnerInactiveError,
   partnerInConfirmedMergeError,
-  partnerMergedError,
 } from './partner-errors';
 import { carriesName } from './partner-match.rules';
+import { isAlreadySaved, isLeftOut } from './partner-repeats';
 import { LIVE_PARTNER } from './partner-scope';
 import { IPartnerSearch, PartnerSearchService } from './partner-search.service';
+import { PARTNER_VERSION_SELECT, PartnerVersionsService } from './partner-versions.service';
 import {
   IPartnerListItemView,
   IPartnerView,
+  IPartnerWithSavedAliasView,
   ISavedPartnerView,
   maskPersonNumber,
   PARTNER_VIEW_SELECT,
@@ -81,6 +86,13 @@ const toInternalFilter = (isInternal: boolean): Prisma.PartnerWhereInput =>
 const toMergedFilter = (isMerged: boolean): Prisma.PartnerWhereInput => ({
   status: isMerged ? EPartnerStatus.Merged : { not: EPartnerStatus.Merged },
 });
+
+/**
+ * An id of a condition is one value of its statement, which takes 32,767 of them. The words of a
+ * search may find more partners than that in a directory of 50,000 (mục 6): above this many the ids
+ * are not sent, and the rows read are compared with them here.
+ */
+const MAX_IDS_IN_A_QUERY = 20_000;
 
 const toWhere = (
   {
@@ -101,7 +113,7 @@ const toWhere = (
   // Prisma leaves out a condition whose value is `undefined`.
   return {
     ...LIVE_PARTNER,
-    ...(search ? { id: { in: search.ids } } : {}),
+    ...(search && search.ids.length <= MAX_IDS_IN_A_QUERY ? { id: { in: search.ids } } : {}),
     ...(taxCode ? { taxCode } : {}),
     kind,
     status,
@@ -122,6 +134,9 @@ const toWhere = (
   };
 };
 
+/** The order of the Vietnamese alphabet, for the names. */
+const VIETNAMESE_ORDER = new Intl.Collator('vi');
+
 /** QT-36 b: the columns of the MISA template, and nothing else. */
 const PARTNER_EXPORT_SELECT = {
   code: true,
@@ -141,6 +156,28 @@ const PARTNER_EXPORT_SELECT = {
 
 /** QT-12 c: why the code change requests of a deleted partner were rejected. */
 const PARTNER_DELETED_REASON = 'Đối tác đã bị xóa';
+
+/** What an edit reads: the rules it keeps, whether it changes anything, and its version. */
+const EDIT_SELECT = {
+  name: true,
+  shortName: true,
+  kind: true,
+  isCustomer: true,
+  isSupplier: true,
+  isForeign: true,
+  taxCode: true,
+  identityNo: true,
+  address: true,
+  phone: true,
+  email: true,
+  contactName: true,
+  receivableCreditDays: true,
+  payableCreditDays: true,
+  note: true,
+  internalCompanyId: true,
+  groups: { select: { groupId: true } },
+  ...PARTNER_VERSION_SELECT,
+} as const satisfies Prisma.PartnerSelect;
 
 /** What a deletion reads: what it checks, and the partner as it was for the audit log. */
 const DELETION_SELECT = {
@@ -184,15 +221,19 @@ const companyUnavailableError = (): AppException =>
   );
 
 /** The rules the database holds for a partner write, as the errors a client reads. */
-const toWriteError = (error: unknown): unknown => {
+const toWriteError = (error: unknown, code?: string | null): unknown => {
   if (uniqueViolationFields(error).includes('code')) {
-    return partnerCodeTakenError();
+    return partnerCodeTakenError(code);
   }
   if (isForeignKeyViolation(error, 'internalCompanyId')) {
     return companyUnavailableError();
   }
   return error;
 };
+
+/** Whether an edit leaves the partner in the groups it is in; without `groupIds` it does. */
+const keepsGroups = (memberOf: ReadonlySet<string>, groupIds?: readonly string[]): boolean =>
+  !groupIds || (groupIds.length === memberOf.size && groupIds.every((id) => memberOf.has(id)));
 
 /** What the fields of a partner must keep together. */
 interface IPartnerRuleFields {
@@ -327,6 +368,7 @@ export class PartnersService {
     private readonly access: PartnerAccessService,
     private readonly search: PartnerSearchService,
     private readonly entries: PartnerEntriesService,
+    private readonly versions: PartnerVersionsService,
   ) {}
 
   async findAll(
@@ -334,17 +376,9 @@ export class PartnersService {
     user: IAuthUser,
   ): Promise<PaginatedResult<IPartnerListItemView>> {
     const search = await this.searchFor(query, user);
-    const where = toWhere(query, search);
-    const [partners, total] = await this.prisma.$transaction([
-      this.prisma.partner.findMany({
-        where,
-        select: PARTNER_VIEW_SELECT,
-        skip: query.skip,
-        take: query.limit,
-        orderBy: { code: 'asc' },
-      }),
-      this.prisma.partner.count({ where }),
-    ]);
+    const [partners, total] = await (search || query.sort === EPartnerSort.Name
+      ? this.readPageOfAll(query, search)
+      : this.readPageByCode(query));
     return new PaginatedResult(
       partners.map((partner) => ({
         ...toPartnerView(partner),
@@ -353,6 +387,64 @@ export class PartnersService {
       total,
       query,
     );
+  }
+
+  /** A page the database orders and cuts by itself: without words, by code. */
+  private readPageByCode(query: PartnerQueryDto) {
+    const { skip, limit, direction = ESortDirection.Asc } = query;
+    const where = toWhere(query, null);
+    return this.prisma.$transaction([
+      this.prisma.partner.findMany({
+        where,
+        select: PARTNER_VIEW_SELECT,
+        skip,
+        take: limit,
+        orderBy: { code: direction },
+      }),
+      this.prisma.partner.count({ where }),
+    ]);
+  }
+
+  /**
+   * A page cut here, out of every partner asked for: the words may find more partners than one
+   * statement takes, and the names are put in order here, because the collation of the database
+   * puts Đ and the accented letters after Z.
+   */
+  private async readPageOfAll(query: PartnerQueryDto, search: IPartnerSearch | null) {
+    const { skip, limit, sort, direction } = query;
+    const partners = await this.readAll(this.prisma, query, search);
+    if (sort === EPartnerSort.Name) {
+      const sign = direction === ESortDirection.Desc ? -1 : 1;
+      // The sort is stable: partners of one name stay in the order of their codes, either way.
+      partners.sort((a, b) => sign * VIETNAMESE_ORDER.compare(a.name, b.name));
+    } else if (direction === ESortDirection.Desc) {
+      partners.reverse();
+    }
+    const ids = partners.slice(skip, skip + limit).map(({ id }) => id);
+    const page = await this.prisma.partner.findMany({
+      where: { id: { in: ids }, ...LIVE_PARTNER },
+      select: PARTNER_VIEW_SELECT,
+    });
+    page.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    return [page, partners.length] as const;
+  }
+
+  /** Every partner of the filters and the search, in the order of the codes. */
+  private async readAll(
+    db: Prisma.TransactionClient,
+    query: TPartnerExportQuery,
+    search: IPartnerSearch | null,
+  ): Promise<{ id: string; name: string }[]> {
+    const partners = await db.partner.findMany({
+      where: toWhere(query, search),
+      select: { id: true, name: true },
+      orderBy: { code: 'asc' },
+    });
+    if (!search) {
+      return partners;
+    }
+    const found = new Set(search.ids);
+    return partners.filter(({ id }) => found.has(id));
   }
 
   /**
@@ -383,19 +475,19 @@ export class PartnersService {
     const masksPersons = await this.access.isAdministrator(actor.id);
     const search = await this.searchFor(query, actor);
     return this.prisma.$transaction(async (tx) => {
-      const partners = await tx.partner.findMany({
-        where: toWhere(query, search),
-        select: PARTNER_EXPORT_SELECT,
-        orderBy: { code: 'asc' },
-        take: PARTNER_EXPORT_MAX_ROWS + 1,
-      });
-      if (partners.length > PARTNER_EXPORT_MAX_ROWS) {
+      const asked = await this.readAll(tx, query, search);
+      if (asked.length > PARTNER_EXPORT_MAX_ROWS) {
         throw new AppException(
           HttpStatus.UNPROCESSABLE_ENTITY,
           EApiErrorCode.PartnerExportTooLarge,
           `More than ${PARTNER_EXPORT_MAX_ROWS} partners match the filters`,
         );
       }
+      const partners = await tx.partner.findMany({
+        where: { id: { in: asked.map(({ id }) => id) }, ...LIVE_PARTNER },
+        select: PARTNER_EXPORT_SELECT,
+        orderBy: { code: 'asc' },
+      });
       await this.audit.record(
         tx,
         context,
@@ -454,7 +546,7 @@ export class PartnersService {
       try {
         return await this.prisma.serializable(async (tx) => {
           if (code && (await isPartnerCodeTaken(tx, code))) {
-            throw partnerCodeTakenError();
+            throw partnerCodeTakenError(code);
           }
           const partner = await insertPartner(
             tx,
@@ -478,10 +570,18 @@ export class PartnersService {
       } catch (error) {
         const codeGivenWasTaken = !code && uniqueViolationFields(error).includes('code');
         if (!codeGivenWasTaken || attempt === AUTO_CODE_ATTEMPTS) {
-          throw toWriteError(error);
+          throw toWriteError(error, code);
         }
       }
     }
+  }
+
+  /**
+   * Whether `code` is taken (QT-01), to tell a user early. It holds the code for nobody: `create`
+   * and the choice for an import row check it again in the transaction that writes the partner.
+   */
+  async checkCode(code: string): Promise<IPartnerCodeCheck> {
+    return { code, isTaken: await isPartnerCodeTaken(this.prisma, code) };
   }
 
   /**
@@ -521,29 +621,33 @@ export class PartnersService {
     actorId: string,
     context: IAuditContext,
   ): Promise<IPartnerView> {
+    const sentFrom = { expectedUpdatedAt, context };
     try {
       return await this.prisma.serializable(async (tx) => {
         const current = await tx.partner.findUnique({
           where: { id, ...LIVE_PARTNER },
-          select: {
-            status: true,
-            kind: true,
-            isForeign: true,
-            taxCode: true,
-            isCustomer: true,
-            isSupplier: true,
-            internalCompanyId: true,
-            groups: { select: { groupId: true } },
-            updatedAt: true,
-          },
+          select: EDIT_SELECT,
         });
         if (!current) {
-          throw new NotFoundException('Partner not found');
+          return this.versions.refuseMissingPartner(tx, id, context);
         }
         if (current.status === EPartnerStatus.Merged) {
-          throw partnerMergedError();
+          throw await this.versions.mergedPartnerError(tx, id);
         }
-        assertUnchangedSince(current.updatedAt, expectedUpdatedAt);
+        const memberOf = new Set(current.groups.map(({ groupId }) => groupId));
+        const isSaved = isAlreadySaved(current, fields) && keepsGroups(memberOf, groupIds);
+        const { status, ...formFields } = fields;
+        // "Ngừng dùng" and "Dùng lại" send the status alone.
+        if (status !== undefined && isLeftOut({ ...formFields, groupIds })) {
+          await this.versions.assertPartnerMove(tx, current, status, sentFrom);
+        } else {
+          await this.versions.assertPartnerFresh(tx, current, sentFrom, isSaved);
+        }
+        if (isSaved) {
+          return toPartnerView(
+            await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_VIEW_SELECT }),
+          );
+        }
         const before = await this.audit.readPartner(tx, id);
         // A rule is checked when the request changes a field it reads: a partner saved before the
         // rule keeps its other fields editable.
@@ -573,7 +677,6 @@ export class PartnersService {
           await assertCompanyTakesPartners(tx, internalCompanyId);
         }
         // Only the groups the partner joins now must be active: it may stay in an inactive one.
-        const memberOf = new Set(current.groups.map(({ groupId }) => groupId));
         const joined = groupIds?.filter((groupId) => !memberOf.has(groupId)) ?? [];
         await assertGroupsTakeMembers(tx, joined);
         const partner = await tx.partner.update({
@@ -601,27 +704,32 @@ export class PartnersService {
   /**
    * QT-22 b: "Dùng đối tác này" keeps the name typed as an alias, unless the partner already
    * carries it by its "tên chuẩn hóa" (the import card does the same). The unique index on the
-   * partner and the name key keeps a name once when two requests add it together. Serializable
-   * because the status and the names are read first.
+   * partner and the name key keeps a name once when two requests add it together. A partner stopped
+   * since it was offered keeps nothing: it is used again first (QT-22 g). Serializable because the
+   * status and the names are read first. Answers what it kept, for the message.
    */
   async addAlias(
     id: string,
     { name }: AddPartnerAliasDto,
     actorId: string,
     context: IAuditContext,
-  ): Promise<IPartnerView> {
+  ): Promise<IPartnerWithSavedAliasView> {
     const nameKey = normalizePartnerNameKey(name);
     return this.prisma.serializable(async (tx) => {
       const partner = await tx.partner.findUnique({
         where: { id, ...LIVE_PARTNER },
-        select: { name: true, status: true, aliases: { select: { name: true } } },
+        select: { code: true, name: true, status: true, aliases: { select: { name: true } } },
       });
       if (!partner) {
-        throw new NotFoundException('Partner not found');
+        return this.versions.refuseMissingPartner(tx, id, context);
       }
       if (partner.status === EPartnerStatus.Merged) {
-        throw partnerMergedError();
+        throw await this.versions.mergedPartnerError(tx, id);
       }
+      if (partner.status === EPartnerStatus.Inactive) {
+        throw partnerInactiveError(partner.code);
+      }
+      let savedAlias: string | null = null;
       if (!carriesName([partner.name, ...partner.aliases.map((alias) => alias.name)], name)) {
         const { count } = await tx.partnerAlias.createMany({
           data: [{ partnerId: id, name, nameKey, createdById: actorId }],
@@ -639,11 +747,14 @@ export class PartnersService {
               after: { partnerId: id, name },
             }),
           );
+          savedAlias = name;
         }
       }
-      return toPartnerView(
-        await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_VIEW_SELECT }),
-      );
+      const saved = await tx.partner.findUniqueOrThrow({
+        where: { id },
+        select: PARTNER_VIEW_SELECT,
+      });
+      return { ...toPartnerView(saved), savedAlias };
     });
   }
 
@@ -663,10 +774,10 @@ export class PartnersService {
         select: { status: true },
       });
       if (!partner) {
-        throw new NotFoundException('Partner not found');
+        return this.versions.refuseMissingPartner(tx, id, context);
       }
       if (partner.status === EPartnerStatus.Merged) {
-        throw partnerMergedError();
+        throw await this.versions.mergedPartnerError(tx, id);
       }
       const alias = await tx.partnerAlias.findFirst({
         where: { partnerId: id, nameKey: normalizePartnerNameKey(name) },
@@ -710,10 +821,11 @@ export class PartnersService {
         select: DELETION_SELECT,
       });
       if (!partner) {
-        throw new NotFoundException('Partner not found');
+        await this.versions.assertPartnerDeletedByCaller(tx, id, context);
+        return [];
       }
       if (partner.status === EPartnerStatus.Merged) {
-        throw partnerMergedError();
+        throw await this.versions.mergedPartnerError(tx, id);
       }
       // A draft saved while this runs may still name the partner: posting refuses a deleted one.
       const entryCount = await this.entries.countEntries(tx, id);

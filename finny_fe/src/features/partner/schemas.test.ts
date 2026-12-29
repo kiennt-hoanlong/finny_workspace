@@ -322,7 +322,7 @@ describe('createPartnerMergeSuggestSchema', () => {
   });
 
   it('asks for a partner, and refuses the partner of the page itself (1a)', () => {
-    expect(getPickMessages('')).toEqual(['common:validation.required']);
+    expect(getPickMessages('')).toEqual(['partner:merge.suggest.partnerRequired']);
     expect(getPickMessages('pt-131')).toEqual(['partner:merge.suggest.samePartner']);
   });
 });

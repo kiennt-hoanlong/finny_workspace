@@ -50,9 +50,11 @@ export const PartnerImportPendingCard = ({
     prompt === 'blocked' && selected
       ? t('duplicate.reactivate.blocked', { code: selected.partner.code })
       : '';
+  const takenText =
+    prompt === 'codeTaken' ? t('import.pending.error.codeTaken', { code: row.takenCode }) : '';
   const lostText = choice.isPickLost ? t('import.pending.error.notFound') : '';
   // While the skip dialog is open, it tells why the row was not skipped.
-  const notice = prompt === 'skip' ? '' : blockedText || errorText || lostText;
+  const notice = prompt === 'skip' ? '' : blockedText || takenText || errorText || lostText;
   const isWide = useMediaQuery(BREAKPOINT_QUERIES.tablet);
   // Wider screens end the row with "Use this partner"; a phone stacks it on top. The page order
   // follows what is shown, so Tab and a screen reader meet the buttons in the order they are seen.
@@ -68,10 +70,10 @@ export const PartnerImportPendingCard = ({
     </Button>,
   ];
   const shownActions = isWide ? actions : actions.toReversed();
-  // QT-22 g and d, asked as the add form asks them: "Hủy" sends nothing.
+  // QT-22 g and d, asked as the add form asks them: the cancel button sends nothing.
   const renderQuestion = (kind: 'reactivate' | 'internal', code: string, onConfirm: () => void) => (
     <PartnerConfirmDialog
-      cancelLabel={t('form.cancel')}
+      cancelLabel={t(`duplicate.${kind}.cancel`)}
       confirmLabel={t(`duplicate.${kind}.confirm`)}
       isPending={isResolving}
       onCancel={choice.closePrompt}

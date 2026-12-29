@@ -77,10 +77,25 @@ export class PartnerCompanyBalanceResponseDto implements IPartnerCompanyBalance 
   })
   company!: CodedRefResponseDto | null;
 
-  @ApiProperty({ type: Number, nullable: true })
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description: 'A balance is open there, not only drafts. Empty without a company.',
+  })
+  hasBalance!: boolean | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'The accounts where the partner stands on the debit side, in dong. Empty: hidden.',
+  })
   receivable!: number | null;
 
-  @ApiProperty({ type: Number, nullable: true })
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'The accounts where it stands on the credit side, never set off. Empty: hidden.',
+  })
   payable!: number | null;
 
   @ApiProperty({ type: Number, nullable: true })

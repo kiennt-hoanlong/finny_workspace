@@ -1,6 +1,7 @@
 export * from './access-review-page';
 export * from './accounting-page';
 export * from './app-layout';
+export * from './change-partner-code-page';
 export * from './change-password-page';
 export * from './companies-page';
 export * from './company-detail-page';

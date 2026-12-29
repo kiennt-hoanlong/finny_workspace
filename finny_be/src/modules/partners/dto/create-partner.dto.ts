@@ -201,8 +201,9 @@ export class CreatePartnerDto implements ICreatePartnerInput {
     format: 'uuid',
     maxItems: PARTNER_DUPLICATE_SUGGESTIONS_MAX,
     description:
-      '"Không phải, tạo mới" (QT-22 e, f): the partners POST /partners/duplicate-suggestions ' +
-      'offered that this one is not. An accountant of the working company remembers each pair; ' +
+      '"Không phải, thêm đối tác mới" (QT-22 e, f): the partners that ' +
+      'POST /partners/duplicate-suggestions offered and that this one is not. ' +
+      'An accountant of the working company remembers each pair; ' +
       'anyone else leaves a merge suggestion waiting for each.',
   })
   @OptionalNotNull()

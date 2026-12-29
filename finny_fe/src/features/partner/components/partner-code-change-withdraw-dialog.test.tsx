@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { NetworkError } from '@/lib';
@@ -37,7 +37,7 @@ describe('PartnerCodeChangeWithdrawDialog', () => {
     renderDialog();
 
     const dialog = screen.getByRole('dialog', {
-      name: 'Rút yêu cầu đổi mã DT00126 thành DT00200?',
+      name: 'Rút đề nghị đổi mã DT00126 thành DT00200?',
     });
     expect(dialog).toHaveAccessibleDescription(
       'Mã đối tác giữ nguyên DT00126. Muốn đổi mã thì gửi yêu cầu mới.',
@@ -55,20 +55,24 @@ describe('PartnerCodeChangeWithdrawDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it('withdraws on "Rút yêu cầu"', async () => {
+  it('withdraws on "Rút đề nghị"', async () => {
     const { onConfirm, onDismiss } = renderDialog();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Rút yêu cầu' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Rút đề nghị' }));
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
-  it('takes no second click while the withdrawal is on its way', () => {
-    renderDialog({ isPending: true });
+  it('waits for the withdrawal it sent: no button, no Escape', () => {
+    const { onDismiss } = renderDialog({ isPending: true });
 
     expect(screen.getByRole('button', { name: 'Đang rút…' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Không' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Không' })).toBeDisabled();
+    // The key never reaches the browser, which would close the dialog.
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    expect(onDismiss).not.toHaveBeenCalled();
   });
 
   it('says why the withdrawal failed and lets the user try again', () => {
@@ -77,6 +81,6 @@ describe('PartnerCodeChangeWithdrawDialog', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.',
     );
-    expect(screen.getByRole('button', { name: 'Rút yêu cầu' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Rút đề nghị' })).toBeEnabled();
   });
 });

@@ -35,7 +35,8 @@ export class PartnerCodeChangeStepResponseDto implements IPartnerCodeChangeStepV
     type: CodedRefResponseDto,
     description:
       "The company whose holders of `role` decide: the request's company, or for the CEO step " +
-      'the one it passed to when the request company had no CEO left (QT-24.2 b).',
+      'the one it passed to when nobody of the request company could decide it, except the ' +
+      'submitter or whoever approved the step before (QT-24.2 b, d, QT-24.3 e).',
   })
   company!: CodedRefResponseDto;
 
@@ -77,10 +78,18 @@ export class PartnerCodeChangeViewerResponseDto implements IPartnerCodeChangeVie
     enum: STEP_ROLES,
     nullable: true,
     description:
-      'The step the caller may approve or reject now. Never a step of their own request, never ' +
-      'both steps of one (QT-24.2 d, QT-24.3).',
+      'The step the caller may approve or reject now. The CEO step of their own request, or of ' +
+      'one whose chief accountant step they approved, only when nobody else can decide it ' +
+      '(QT-24.2 d, QT-24.3 e).',
   })
   decidableRole!: TPartnerCodeChangeStepRole | null;
+
+  @ApiProperty({
+    description:
+      'The CEO step waits for another CEO: the caller would decide it, had they not approved the ' +
+      'chief accountant step (UC 4.10 4d).',
+  })
+  isKeptOffCeoStep!: boolean;
 }
 
 export class PartnerCodeChangeResponseDto implements IPartnerCodeChangeView {

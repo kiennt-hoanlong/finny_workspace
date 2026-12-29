@@ -1,4 +1,11 @@
-import { EApiErrorCode, EAuditModule, EPartnerStatus, EPermissionAction } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EAuditModule,
+  EAuditObjectType,
+  ECompanyRole,
+  EPartnerStatus,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -43,13 +50,12 @@ const DeleteOnPage = ({ partner }: { partner: IPartner }) => {
   return (
     <>
       <PartnerDetailHeader actions={deletion.actions} partner={partner} />
-      {deletion.block ? (
-        <PartnerDeleteBlockedNotice entryCount={deletion.block.entryCount} />
-      ) : null}
+      {deletion.block ? <PartnerDeleteBlockedNotice block={deletion.block} /> : null}
       {deletion.isDialogOpen ? (
         <DeletePartnerDialog
           code={partner.code}
           error={deletion.error}
+          isConfirmDisabled={deletion.isConfirmDisabled}
           isPending={deletion.isDeleting}
           onCancel={deletion.closeDialog}
           onConfirm={deletion.remove}
@@ -137,9 +143,10 @@ describe('usePartnerDeleteAction', () => {
     const { router } = renderPage('vi');
 
     await user.click(await screen.findByRole('button', { name: 'Xóa' }));
-    const dialog = screen.getByRole('dialog', { name: 'Xóa NCC0001?' });
+    const dialog = screen.getByRole('dialog', { name: 'Xóa đối tác NCC0001?' });
     expect(dialog).toHaveAccessibleDescription(
-      'Tài khoản ngân hàng, thiết lập và tên gọi khác của đối tác bị xóa theo, không lấy lại được',
+      'Tài khoản ngân hàng, thiết lập và tên gọi khác của đối tác bị xóa theo. ' +
+        'Việc này không hoàn tác được',
     );
     expect(within(dialog).getByRole('button', { name: 'Không' })).toBeEnabled();
     expect(sent).toEqual([]);
@@ -151,6 +158,7 @@ describe('usePartnerDeleteAction', () => {
     // "Back" does not lead to a page that no longer opens.
     expect(router.state.historyAction).toBe('REPLACE');
     expect(sent).toEqual(['pt-1']);
+    expect(screen.getByText('Đã xóa đối tác NCC0001')).toBeVisible();
   });
 
   it('sends nothing when the answer is "Không"', async () => {
@@ -293,7 +301,7 @@ describe('usePartnerDeleteAction', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('says how many entries keep the partner (UC 4.8, 3a)', async () => {
+    it('says that a partner in use cannot be deleted (UC 4.8, 3a)', async () => {
       const user = userEvent.setup();
       signInWith(fin03Cells(EPermissionAction.Delete));
       failDeletion(409, EApiErrorCode.PartnerHasEntries, ['1206']);
@@ -303,29 +311,56 @@ describe('usePartnerDeleteAction', () => {
       await confirmDeletion(user, 'Xóa');
 
       const notice = await screen.findByRole('alert');
-      expect(notice).toHaveTextContent('Đối tác đã phát sinh 1.206 chứng từ nên không xóa được');
+      expect(notice).toHaveTextContent('Đối tác đã được dùng nên không xóa được');
       expect(notice).toHaveTextContent('Hãy ngừng dùng đối tác này');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    it('reads a partner merged meanwhile again, which then offers nothing', async () => {
+    it('says a partner merged meanwhile is not deleted (3e), and reads it again', async () => {
       const user = userEvent.setup();
       signInWith(fin03Cells(EPermissionAction.Delete));
-      failDeletion(409, EApiErrorCode.PartnerMerged);
+      failDeletion(409, EApiErrorCode.PartnerMerged, ['NCC0001', 'DT00125']);
       let partner = partnerFixture;
       countReads(() => partner);
-      renderPage();
+      renderPage('vi');
 
-      await user.click(await screen.findByRole('button', { name: 'Delete' }));
+      await user.click(await screen.findByRole('button', { name: 'Xóa' }));
       partner = partnerMergedFixture;
-      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+      const dialog = within(screen.getByRole('dialog'));
+      await user.click(dialog.getByRole('button', { name: 'Xóa' }));
 
-      await waitFor(() => {
-        expect(screen.getByText('Merged')).toBeInTheDocument();
-      });
+      expect(await dialog.findByRole('alert')).toHaveTextContent(
+        'Đối tác NCC0001 đang ở trạng thái Đã gộp nên không xóa được. ' +
+          'Hãy làm việc này ở đối tác giữ lại DT00125',
+      );
+      await user.click(dialog.getByRole('button', { name: 'Không' }));
+      // The page has read it again: nothing is offered any more.
+      expect(await screen.findByText('Đã gộp')).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Xóa' })).not.toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('says who deleted the partner first (MSG-CHUNG-10)', async () => {
+      const user = userEvent.setup();
+      signInWith(fin03Cells(EPermissionAction.Delete));
+      failDeletion(409, EApiErrorCode.RecordRemoved, [
+        EAuditObjectType.Partner,
+        'NCC0001',
+        '',
+        'Trần Thị Bình',
+        ECompanyRole.Accountant,
+        '2027-01-12T03:05:00.000Z',
+      ]);
+      const { router } = renderPage('vi');
+
+      await confirmDeletion(user, 'Xóa');
+
+      expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+        'Đối tác NCC0001 đã được Trần Thị Bình, Kế toán, xóa lúc 10:05 12/01/2027. ' +
+          'Hãy tải lại trang',
+      );
+      expect(router.state.location.pathname).toBe(PARTNER_ROUTE);
     });
 
     it('takes a partner already gone as deleted, and leaves for the list', async () => {
@@ -351,7 +386,7 @@ describe('usePartnerDeleteAction', () => {
 
       await confirmDeletion(user);
 
-      const dialog = screen.getByRole('dialog', { name: 'Delete NCC0001?' });
+      const dialog = screen.getByRole('dialog', { name: 'Delete partner NCC0001?' });
       const callout = await within(dialog).findByRole('alert');
       expect(callout).toHaveTextContent('The partner was not deleted');
       expect(callout).toHaveTextContent(

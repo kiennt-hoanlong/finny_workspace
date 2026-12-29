@@ -63,17 +63,22 @@ export const getVisibleAdminTabs = (
 
 /**
  * The "Danh mục" page for a user holding `permissions` at the working company: an entry shows
- * when the user may View its module; a group left without an entry is dropped.
+ * when the user may View its module; one whose screen only writes, when they may write there too,
+ * which nobody may at an inactive company (QT-16.2). A group left without an entry is dropped.
  */
 export const getVisibleCatalogGroups = (
   groups: readonly ICatalogGroup[],
   permissions: readonly string[],
+  isCompanyActive: boolean,
 ): ICatalogGroup[] =>
   groups
     .map((group) => ({
       ...group,
-      entries: group.entries.filter(({ viewModule }) =>
-        hasPermission(permissions, viewModule, EPermissionAction.View),
+      entries: group.entries.filter(
+        ({ viewModule, writeAction }) =>
+          hasPermission(permissions, viewModule, EPermissionAction.View) &&
+          (writeAction === undefined ||
+            (isCompanyActive && hasPermission(permissions, viewModule, writeAction))),
       ),
     }))
     .filter(({ entries }) => entries.length > 0);

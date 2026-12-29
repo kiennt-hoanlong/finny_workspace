@@ -109,6 +109,13 @@ describe('partner merge rules (QT-13)', () => {
       expect(refusal?.code).toBe(code);
     });
 
+    it.each([' dt00131 ', 'Dt00131', 'DT00131 '])(
+      'takes the code typed as %j, whatever its case and the spaces around it (QT-01)',
+      (typedCode) => {
+        expect(findMergeRefusal(kept, merged, confirmation(typedCode))).toBeNull();
+      },
+    );
+
     it('lets different tax codes merge with a verification note', () => {
       const first = candidate('DT00126', { taxCode: '0101234567' });
       const second = candidate('DT00136', { taxCode: '0109999999' });

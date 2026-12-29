@@ -14,6 +14,7 @@ import {
   stubViewportWidth,
 } from '@/test-utils';
 
+import { ChangePartnerCodePage } from './change-partner-code-page';
 import { PartnerDetailPage } from './partner-detail-page';
 import { RouteError } from './route-error';
 
@@ -32,10 +33,11 @@ const ACTIONS = [
 ];
 
 /**
- * The page of `partner` once the partner, its bank accounts and the session are read, for a user
- * who may do everything to partners in Hoàn Long, which is active: what it offers is settled.
+ * The page of `partner`, or what `action` adds to its address, once the partner, its bank accounts
+ * and the session are read, for a user who may do everything to partners in Hoàn Long, which is
+ * active: what it offers is settled.
  */
-const openPage = async (partner: IPartner) => {
+const openPage = async (partner: IPartner, action = '') => {
   signInWith(
     fin03Cells(EPermissionAction.Create, EPermissionAction.Update, EPermissionAction.Delete),
   );
@@ -43,8 +45,13 @@ const openPage = async (partner: IPartner) => {
   const result = renderWithProviders(
     <Routes>
       <Route element={<PartnerDetailPage />} path="catalogs/partners/:id" />
+      <Route element={<ChangePartnerCodePage />} path="catalogs/partners/:id/change-code" />
     </Routes>,
-    { route: `/catalogs/partners/${partner.id}`, locale: 'vi', errorElement: <RouteError /> },
+    {
+      route: `/catalogs/partners/${partner.id}${action}`,
+      locale: 'vi',
+      errorElement: <RouteError />,
+    },
   );
   await screen.findByRole('heading', { level: 1, name: `${partner.code} ${partner.name}` });
   await result.queryClient.query(sessionOptions);
@@ -77,6 +84,23 @@ describe('The page of a merged partner (UC 4.3, 1a)', () => {
       expect(queryAction(name), name).toBeNull();
     });
     expect(screen.queryAllByRole('button', { name: /^Thao tác với/ })).toHaveLength(0);
+  });
+
+  it('refuses what the address of "Đổi mã" asks for, and leads to the partner kept (UC 4.10 3e)', async () => {
+    stubViewportWidth(1440);
+    await openPage({ ...partnerMergedFixture, code: 'DT00131' }, '/change-code');
+
+    expect(
+      screen.getByText(
+        'Đối tác DT00131 đang ở trạng thái Đã gộp nên không đổi mã được. ' +
+          'Hãy làm việc này ở đối tác giữ lại DT00125',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Mở DT00125 Công ty TNHH Vật tư Minh An' }),
+    ).toHaveAttribute('href', '/catalogs/partners/pt-125');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(queryAction('Đổi mã')).toBeNull();
   });
 
   it('offers the actions to the same user on a partner in use', async () => {

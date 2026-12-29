@@ -5,14 +5,19 @@ import { useTranslation } from 'react-i18next';
 import styles from './partner-form.module.css';
 import { PartnerTextField } from './partner-text-field';
 
+import type { IPartnerFieldState } from '../partner-form-errors';
 import type { TPartnerFormApi } from '../use-partner-form';
 
 interface IPartnerTaxFieldsProps {
   form: TPartnerFormApi;
   /** Prefix of the ids of the boxes. */
   id: string;
-  taxCodeError?: string;
-  identityNoError?: string;
+  taxCode: IPartnerFieldState;
+  identityNo: IPartnerFieldState;
+  /** The words beside the boxes: designs 4.2 and 4.4 each have their own. */
+  taxCodeHint?: string;
+  identityNoHint?: string;
+  identityNoPlaceholder?: string;
 }
 
 /**
@@ -22,8 +27,11 @@ interface IPartnerTaxFieldsProps {
 export const PartnerTaxFields = ({
   form,
   id,
-  taxCodeError,
-  identityNoError,
+  taxCode,
+  identityNo,
+  taxCodeHint,
+  identityNoHint,
+  identityNoPlaceholder,
 }: IPartnerTaxFieldsProps) => {
   const { t } = useTranslation('partner');
   const [kind, isForeign] = useWatch({ control: form.control, name: ['kind', 'isForeign'] });
@@ -32,22 +40,24 @@ export const PartnerTaxFields = ({
     <>
       <PartnerTextField
         autoComplete="off"
-        error={taxCodeError}
-        hint={t('form.taxCodeHint')}
+        hint={taxCodeHint}
         id={`${id}-tax-code`}
         isRequired={kind === EPartnerKind.Organization && !isForeign}
         label={t('field.taxCode')}
         maxLength={PARTNER_TAX_CODE_MAX_LENGTH}
+        {...taxCode}
         {...form.register('taxCode')}
       />
       {/* Spaces are left out of the number, so the box takes more than its 20 characters. */}
       {kind === EPartnerKind.Individual ? (
         <PartnerTextField
           autoComplete="off"
-          error={identityNoError}
           fieldClassName={styles.underTaxCode}
+          hint={identityNoHint}
           id={`${id}-identity-no`}
           label={t('field.identityNo')}
+          placeholder={identityNoPlaceholder}
+          {...identityNo}
           {...form.register('identityNo')}
         />
       ) : null}

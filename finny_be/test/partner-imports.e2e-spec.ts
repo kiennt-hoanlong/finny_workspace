@@ -18,8 +18,10 @@ import {
   EPermissionAction,
   IPartner,
   IPartnerImport,
+  IPartnerImportPendingRow,
   IPartnerImportRow,
   IPartnerImportRowInput,
+  IResolvedPartnerImportRow,
   IWorkingCompany,
   PARTNER_IMPORT_CELL_MAX_LENGTH,
   PARTNER_IMPORT_MAX_BODY_BYTES,
@@ -35,15 +37,18 @@ import { resetDatabase } from './support/database';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   loginResultSchema,
+  mentionsSchema,
   pageMetaSchema,
   partnerBankAccountSchema,
   partnerCodeChangeSchema,
   partnerImportPendingRowSchema,
   partnerImportRowSchema,
   partnerImportSchema,
+  partnerListItemSchema,
   partnerMergeSuggestionSchema,
   partnerMergeSuggestionSummarySchema,
   partnerSchema,
+  resolvedPartnerImportRowSchema,
 } from './support/schemas';
 
 /** Several rounds of a race: one lucky ordering must not be what makes a test pass. */
@@ -97,9 +102,9 @@ const minhAnRow = (rowNumber = 1, change: TPartnerImportCells = {}): IPartnerImp
 describe('FIN-03 UC 4.6: importing partners from Excel', () => {
   let app: ITestApp;
   let hoanLong: IWorkingCompany;
-  /** An accountant of Hoàn Long: "Không phải, tạo mới" remembers the pair (QT-22 e). */
+  /** An accountant of Hoàn Long: "Không phải, thêm đối tác mới" remembers the pair (QT-22 e). */
   let accountant: ISignedIn;
-  /** Not an accountant: "Không phải, tạo mới" leaves a merge suggestion waiting (QT-22 f). */
+  /** Not an accountant: "Không phải, thêm đối tác mới" leaves a suggestion waiting (QT-22 f). */
   let clerk: ISignedIn;
   /** "Công ty TNHH Vật tư Minh An", the partner of the examples. */
   let minhAn: IPartner;
@@ -166,8 +171,11 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     return z.array(partnerImportRowSchema).parse(reply.data);
   };
 
+  const pendingRowsOf = (id: string): Promise<IPartnerImportRow[]> =>
+    rowsOf(id, `?result=${Pending}`);
+
   const pendingRowOf = async (id: string): Promise<IPartnerImportRow> => {
-    const [row, ...others] = await rowsOf(id, `?result=${Pending}`);
+    const [row, ...others] = await pendingRowsOf(id);
     expect(others).toEqual([]);
     if (!row) {
       throw new Error(`Import ${id} has no row waiting`);
@@ -178,7 +186,44 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
   const resolve = (row: IPartnerImportRow, body: object, as: ISignedIn = clerk): Promise<IReply> =>
     post(`/partner-import-rows/${row.id}/resolve`, body, as);
 
+  /** The rows of an import as the "Dòng chờ chọn" tab lists them. */
+  const tabRowsOf = async (id: string): Promise<IPartnerImportPendingRow[]> => {
+    const reply = await get(`/partner-import-rows/pending?importId=${id}`);
+    expect(reply.status).toBe(200);
+    return z.array(partnerImportPendingRowSchema).parse(reply.data);
+  };
+
   const partnerCount = (): Promise<number> => app.prisma.partner.count();
+
+  /** Gives the partner another code, approved (UC 4.10): nobody else may take the old one (QT-01). */
+  const changeCode = async (partner: IPartner, newCode: string): Promise<void> => {
+    const chiefAccountant = await signInAt(hoanLong, CompanyRole.CHIEF_ACCOUNTANT);
+    const ceo = await signInAt(hoanLong, CompanyRole.CEO);
+    const sent = await post(
+      `/partners/${partner.id}/code-changes`,
+      { newCode, reason: 'Khớp mã bên MISA' },
+      accountant,
+    );
+    const change = partnerCodeChangeSchema.parse(sent.data);
+    const approvals = [
+      await post(
+        `/partner-code-changes/${change.id}/approve`,
+        { role: ECompanyRole.ChiefAccountant },
+        chiefAccountant,
+      ),
+      await post(`/partner-code-changes/${change.id}/approve`, { role: ECompanyRole.Ceo }, ceo),
+    ];
+    expect(approvals.map(({ status }) => status)).toEqual([200, 200]);
+    expect(partnerSchema.parse((await get(`/partners/${partner.id}`)).data).code).toBe(newCode);
+  };
+
+  const deletePartner = async (partner: IPartner): Promise<void> => {
+    const removed = await app.api.delete(`/partners/${partner.id}`, {
+      token: accountant.token,
+      companyId: accountant.companyId,
+    });
+    expect(removed.status).toBe(204);
+  };
 
   /** The codes of the partners imports created, in order. */
   const importedCodes = async (): Promise<string[]> =>
@@ -313,10 +358,11 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     });
 
     expect(chosen.status).toBe(200);
-    expect(partnerImportRowSchema.parse(chosen.data)).toMatchObject({
+    expect(resolvedPartnerImportRowSchema.parse(chosen.data)).toMatchObject({
       result: Skipped,
       reason: { code: EPartnerImportRowReason.UsedExisting, column: null, value: 'DT00125' },
       partner: { id: minhAn.id, code: 'DT00125' },
+      savedAlias: 'Cty Minh An',
     });
     const kept = partnerSchema.parse((await get(`/partners/${minhAn.id}`)).data);
     expect(kept.aliases).toEqual(['Cty Minh An']);
@@ -502,31 +548,11 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
   });
 
   it('skips a row with the old code of a partner, or the code of a deleted one (UC 4.6 step 4b, QT-01)', async () => {
-    const chiefAccountant = await signInAt(hoanLong, CompanyRole.CHIEF_ACCOUNTANT);
-    const ceo = await signInAt(hoanLong, CompanyRole.CEO);
-    const renamed = await createPartner('NK001', 'Công ty Hồng Hà', { taxCode: '0109000001' });
-    const sent = await post(
-      `/partners/${renamed.id}/code-changes`,
-      { newCode: 'NCC-01', reason: 'Khớp mã bên MISA' },
-      accountant,
+    await changeCode(
+      await createPartner('NK001', 'Công ty Hồng Hà', { taxCode: '0109000001' }),
+      'NCC-01',
     );
-    const change = partnerCodeChangeSchema.parse(sent.data);
-    const approvals = [
-      await post(
-        `/partner-code-changes/${change.id}/approve`,
-        { role: ECompanyRole.ChiefAccountant },
-        chiefAccountant,
-      ),
-      await post(`/partner-code-changes/${change.id}/approve`, { role: ECompanyRole.Ceo }, ceo),
-    ];
-    const deleted = await createPartner('NK002', 'Công ty Sông Đà', { taxCode: '0109000002' });
-    const removed = await app.api.delete(`/partners/${deleted.id}`, {
-      token: accountant.token,
-      companyId: accountant.companyId,
-    });
-    expect(approvals.map(({ status }) => status)).toEqual([200, 200]);
-    expect(partnerSchema.parse((await get(`/partners/${renamed.id}`)).data).code).toBe('NCC-01');
-    expect(removed.status).toBe(204);
+    await deletePartner(await createPartner('NK002', 'Công ty Sông Đà', { taxCode: '0109000002' }));
     const before = await partnerCount();
 
     const done = await runImport([organizationRow(1), organizationRow(2)]);
@@ -553,12 +579,13 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     const created = await resolve(byClerk, { action: EPartnerImportRowAction.CreateNew });
 
     expect(created.status).toBe(200);
-    const row = partnerImportRowSchema.parse(created.data);
+    const row = resolvedPartnerImportRowSchema.parse(created.data);
     expect(row).toMatchObject({
       result: Imported,
       reason: null,
       partner: { code: 'DT00126', name: 'Cty Minh An' },
       isCodeAssigned: true,
+      savedAlias: null,
     });
     const waitingSuggestion = await app.prisma.partnerMergeSuggestion.findFirstOrThrow({
       where: { firstPartnerId: row.partner?.id },
@@ -587,7 +614,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
 
     expect(remembered.status).toBe(200);
     const pair = await app.prisma.partnerMergeSuggestion.findFirstOrThrow({
-      where: { firstPartnerId: partnerImportRowSchema.parse(remembered.data).partner?.id },
+      where: { firstPartnerId: resolvedPartnerImportRowSchema.parse(remembered.data).partner?.id },
     });
     expect(pair).toMatchObject({
       status: EPartnerMergeSuggestionStatus.Rejected,
@@ -616,7 +643,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     const created = await resolve(waiting, { action: EPartnerImportRowAction.CreateNew });
 
     expect(created.status).toBe(200);
-    const row = partnerImportRowSchema.parse(created.data);
+    const row = resolvedPartnerImportRowSchema.parse(created.data);
     expect(row).toMatchObject({
       result: Imported,
       partner: { code: 'DT00127', name: 'Cty Minh An' },
@@ -703,7 +730,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     });
 
     expect(used.status).toBe(200);
-    expect(partnerImportRowSchema.parse(used.data)).toMatchObject({
+    expect(resolvedPartnerImportRowSchema.parse(used.data)).toMatchObject({
       result: Skipped,
       partner: { id: minhAn.id },
     });
@@ -732,6 +759,208 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     }
   });
 
+  it('answers the same choice sent again as made, once, and only to who made it (FIN-03 mục 6)', async () => {
+    const choices = [
+      { action: EPartnerImportRowAction.UseExisting, partnerId: minhAn.id },
+      { action: EPartnerImportRowAction.CreateNew },
+      { action: EPartnerImportRowAction.Skip, reason: 'Trùng dòng khác' },
+    ];
+    const names = ['Cty Minh An', 'Minh An Hà Nội', 'Vật tư Minh An'];
+    const done = await runImport(
+      names.map((name, index) => minhAnRow(index + 1, { [Name]: name })),
+    );
+    const waiting = await pendingRowsOf(done.id);
+    const savedAliases = ['Cty Minh An', null, null];
+
+    for (const [index, choice] of choices.entries()) {
+      const row = waiting[index];
+      if (!row) {
+        throw new Error(`Row ${index + 1} does not wait`);
+      }
+      const first = await resolve(row, choice, accountant);
+      const partners = await partnerCount();
+      const again = await resolve(row, choice, accountant);
+
+      expect([first.status, again.status]).toEqual([200, 200]);
+      expect(again.data).toEqual(first.data);
+      expect(resolvedPartnerImportRowSchema.parse(again.data).savedAlias).toBe(savedAliases[index]);
+      expect(await partnerCount()).toBe(partners);
+      const others = [
+        await resolve(row, choice, clerk),
+        await resolve(row, { action: EPartnerImportRowAction.Skip, reason: 'Khác' }, accountant),
+      ];
+      expect(others.map(({ status, code }) => [status, code])).toEqual(
+        others.map(() => [409, EApiErrorCode.PartnerImportRowDecided]),
+      );
+    }
+    expect(partnerSchema.parse((await get(`/partners/${minhAn.id}`)).data).aliases).toEqual([
+      'Cty Minh An',
+    ]);
+  });
+
+  it('makes one choice pressed twice at once a single time (FIN-03 mục 6)', async () => {
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      const waiting = await pendingRowOf(
+        (await runImport([minhAnRow(1, { [Name]: `Minh An ${round}`, [Code]: `MA-${round}` })])).id,
+      );
+      const before = await partnerCount();
+      const choice = { action: EPartnerImportRowAction.CreateNew };
+
+      const replies = await Promise.all([resolve(waiting, choice), resolve(waiting, choice)]);
+
+      expect(replies.map(({ status }) => status)).toEqual([200, 200]);
+      expect(replies[1]?.data).toEqual(replies[0]?.data);
+      expect(await partnerCount()).toBe(before + 1);
+    }
+  });
+
+  it('adds no partner for a row whose code is taken, and the row still waits (UC 4.6 6c, BA-Q-091)', async () => {
+    const codes = ['MA-1', 'MA-2', 'MA-3', 'MA-4'];
+    const done = await runImport([
+      minhAnRow(1, { [Code]: ' ma-1 ' }),
+      ...codes.slice(1).map((code, index) => minhAnRow(index + 2, { [Code]: code })),
+    ]);
+    const waiting = await pendingRowsOf(done.id);
+    expect((await tabRowsOf(done.id)).map(({ takenCode }) => takenCode)).toEqual(
+      codes.map(() => null),
+    );
+    // Taken since the import: by a partner added by hand, by one deleted, by one whose code has
+    // changed, and by one merged (QT-01).
+    await createPartner('MA-1', 'Công ty Hồng Hà');
+    await deletePartner(await createPartner('MA-2', 'Công ty Sông Đà'));
+    await changeCode(await createPartner('MA-3', 'Công ty Hải Âu'), 'NCC-03');
+    await app.prisma.partner.update({
+      where: { id: (await createPartner('MA-4', 'Công ty Biển Xanh')).id },
+      data: { status: EPartnerStatus.Merged, mergedIntoId: minhAn.id },
+    });
+    const before = await partnerCount();
+
+    // The tab knows before the button is pressed.
+    expect((await tabRowsOf(done.id)).map(({ takenCode }) => takenCode)).toEqual(codes);
+    const replies: IReply[] = [];
+    for (const row of waiting) {
+      replies.push(await resolve(row, { action: EPartnerImportRowAction.CreateNew }, accountant));
+    }
+
+    expect(replies.map(({ status }) => status)).toEqual([409, 409, 409, 409]);
+    expect(replies.map(({ body }) => mentionsSchema.parse(body))).toMatchObject(
+      codes.map((code) => ({ code: EApiErrorCode.PartnerCodeTaken, mentions: [code] })),
+    );
+    expect(await partnerCount()).toBe(before);
+    expect(await pendingRowsOf(done.id)).toEqual(waiting);
+    expect(await waitFor(done.id)).toMatchObject({ pendingCount: 4, importedCount: 0 });
+
+    // What the message points to: the other two buttons still decide such a row.
+    const [first, second] = waiting;
+    if (!first || !second) {
+      throw new Error('The rows no longer wait');
+    }
+    const decided = [
+      await resolve(first, { action: EPartnerImportRowAction.UseExisting, partnerId: minhAn.id }),
+      await resolve(second, { action: EPartnerImportRowAction.Skip, reason: 'Trùng mã' }),
+    ];
+    expect(decided.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await waitFor(done.id)).toMatchObject({ pendingCount: 2, skippedCount: 2 });
+  });
+
+  it('says of no row without a code, or with a free one, that its code is taken', async () => {
+    const done = await runImport([minhAnRow(1), minhAnRow(2, { [Code]: 'MA-2' })]);
+
+    expect((await tabRowsOf(done.id)).map(({ takenCode }) => takenCode)).toEqual([null, null]);
+  });
+
+  it('keeps the name of a row used for a partner, never a code another partner has (QT-22 b, BA-Q-091)', async () => {
+    const names = ['Cty Minh An', 'Cty Minh An', 'CTY VẬT TƯ MINH AN', 'Công ty TNHH'];
+    const done = await runImport(
+      names.map((name, index) => minhAnRow(index + 1, { [Code]: 'MA-1', [Name]: name })),
+    );
+    const waiting = await pendingRowsOf(done.id);
+    await createPartner('MA-1', 'Công ty Hồng Hà');
+
+    const answers: IResolvedPartnerImportRow[] = [];
+    for (const row of waiting) {
+      const reply = await resolve(row, {
+        action: EPartnerImportRowAction.UseExisting,
+        partnerId: minhAn.id,
+      });
+      answers.push(resolvedPartnerImportRowSchema.parse(reply.data));
+    }
+
+    // Then a name the partner has carried since the first row, its own name, and no name at all.
+    expect(answers).toMatchObject(
+      ['Cty Minh An', null, null, null].map((savedAlias) => ({
+        result: Skipped,
+        partner: { code: 'DT00125' },
+        savedAlias,
+      })),
+    );
+    const kept = partnerSchema.parse((await get(`/partners/${minhAn.id}`)).data);
+    expect(kept).toMatchObject({ code: 'DT00125', aliases: ['Cty Minh An'] });
+    // A partner is found by its old codes too (QT-25 b): MA-1 finds only the one that carries it.
+    const found = await get('/partners?q=MA-1');
+    expect(
+      z
+        .array(partnerListItemSchema)
+        .parse(found.data)
+        .map(({ code }) => code),
+    ).toEqual(['MA-1']);
+  });
+
+  it('keeps one alias when two rows with one name are used for a partner at the same moment (QT-22 b)', async () => {
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      const name = `Vật tư Minh An ${round}`;
+      const done = await runImport([1, 2].map((number) => minhAnRow(number, { [Name]: name })));
+      const waiting = await pendingRowsOf(done.id);
+      expect(waiting).toHaveLength(2);
+
+      const replies = await Promise.all(
+        waiting.map((row) =>
+          resolve(row, { action: EPartnerImportRowAction.UseExisting, partnerId: minhAn.id }),
+        ),
+      );
+
+      expect(replies.map(({ status }) => status)).toEqual([200, 200]);
+      const saved = replies.map(
+        ({ data }) => resolvedPartnerImportRowSchema.parse(data).savedAlias,
+      );
+      // One of the two says it kept the name, whichever came first.
+      expect(new Set(saved)).toEqual(new Set([name, null]));
+      const { aliases } = partnerSchema.parse((await get(`/partners/${minhAn.id}`)).data);
+      expect(aliases.filter((alias) => alias === name)).toEqual([name]);
+    }
+  });
+
+  it('adds one partner when two rows waiting with one code are chosen at the same moment (UC 4.6 6c)', async () => {
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      // The names look like DT00125; nothing else is alike, so neither row waits for the other (4c).
+      const rowOfBranch = async (branch: string, suffix: string): Promise<IPartnerImportRow> => {
+        const row = minhAnRow(1, {
+          [Code]: `MA-${round}`,
+          [Name]: `Vật tư Minh An ${round} ${branch}`,
+          [TaxCode]: `0101234567-${round}${suffix}`,
+        });
+        return pendingRowOf((await runImport([row])).id);
+      };
+      const waiting = [await rowOfBranch('Hà Nội', '01'), await rowOfBranch('Đà Nẵng', '02')];
+      const before = await partnerCount();
+
+      const replies = await Promise.all(
+        waiting.map((row) => resolve(row, { action: EPartnerImportRowAction.CreateNew })),
+      );
+
+      expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
+      expect(replies.find(({ status }) => status === 409)?.code).toBe(
+        EApiErrorCode.PartnerCodeTaken,
+      );
+      expect(await partnerCount()).toBe(before + 1);
+      const results = await app.prisma.partnerImportRow.findMany({
+        where: { id: { in: waiting.map(({ id }) => id) } },
+        select: { result: true },
+      });
+      expect(results.map(({ result }) => result).sort()).toEqual([Imported, Pending].sort());
+    }
+  });
+
   it("masks an individual's numbers on the tab of rows waiting (QT-34 a)", async () => {
     await createPartner('KH001', 'Nguyễn Văn An', {
       kind: EPartnerKind.Individual,
@@ -750,8 +979,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
       },
     ]);
 
-    const reply = await get(`/partner-import-rows/pending?importId=${done.id}`);
-    const [row] = z.array(partnerImportPendingRowSchema).parse(reply.data);
+    const [row] = await tabRowsOf(done.id);
 
     expect(row?.cells).toMatchObject({ [TaxCode]: '********2345', [IdentityNo]: '********2345' });
     expect(row?.import).toMatchObject({ id: done.id, source: EPartnerImportSource.Excel });
