@@ -220,7 +220,7 @@ Trong các bảng, "mới" là case thêm ở lần rà soát case ngày 29/12/2
 | 8 | Danh sách | không có: diff chỉ thêm cột `updatedAt` vào view, không đổi lọc, sắp xếp, phân trang | | |
 | 9 | Phân quyền và phạm vi | Câu từ chối nêu tên người; bản ghi của pháp nhân khác; vai trò của người đổi | TC-07 R69, TC-09 E39, TC-03 R148 | TC-03 R153, TC-07 R78 |
 | 10 | Nhánh của biểu đồ | không có: các biểu đồ của 10, 13, 15, 16 không có nhánh nào cho sửa cùng lúc; nhánh nằm ở bảng FIN-01 mục 6 | (xem bảng 1) | |
-| 11 | Câu chữ và chi tiết | MSG-CHUNG-02, 03, 04, 10 cho tám loại bản ghi | Bảng 1 | TC-03 R153 đến R156, E151 đến E157, E146 (chờ BA) |
+| 11 | Câu chữ và chi tiết | MSG-CHUNG-02, 03, 04, 10 cho tám loại bản ghi | Bảng 1 | TC-03 R153 đến R156, E151 đến E158, E146 (chờ BA) |
 | 12 | Điều hướng | Không thêm route, không thêm chỗ tự chuyển; đổi kết quả "bị từ chối" trên hai trang chi tiết và sáu danh sách | TC-07 E36, R50; TC-08 H06, R52 | TC-07 E42, TC-08 E79, TC-03 E149 |
 | 13 | Bàn phím và tiêu điểm | Lệnh gửi của 7 hộp Sửa, 12 hộp hỏi, 3 hộp gửi, trang chi tiết loại chứng từ | TC-03 H117, E113, R121; TC-09 E30; TC-07 E14 | TC-03 E147, E148 |
 | 14 | Trạng thái đổi khi trang đang mở | Bản ghi bị sửa, xóa khi hộp đang mở | TC-07 R65; TC-08 E77; `catalogue-versions-currency-regulation.test.tsx` (đọc lại sau hộp) | TC-03 E149, TC-07 R78 |
@@ -394,7 +394,7 @@ Cách làm (`finny_be/src/modules/access-control/role-at-save.ts`, `role-at-save
 
 - Nhật ký không có cột vai trò. Lấy vai trò và ô quyền đang có, rồi bỏ đi mọi thay đổi có số thứ tự lớn hơn dòng lưu (dòng gán, gỡ vai trò; dòng bật, tắt ô ma trận).
 - Quyền của việc: Thêm, Sửa, Xóa, Đổi chính sách theo thao tác của dòng; dòng Sửa có đổi trạng thái cần ô Xóa, trừ Kích hoạt hạng mục cần ô Sửa và năm tài chính cần ô Khóa kỳ hoặc Mở lại; lựa chọn của Tổng giám đốc, và việc Tổng giám đốc xác nhận hoặc từ chối, lấy vai trò Tổng giám đốc.
-- Bản ghi của một pháp nhân xét vai trò ở pháp nhân đó. Xét mọi pháp nhân khi dòng nhật ký không cho biết người lưu làm ở đâu: bản ghi dùng chung, việc xác nhận, quy định đính kèm (sửa được từ pháp nhân khác), tài khoản riêng đổi theo cấp trên dùng chung. Nhiều vai trò cùng có quyền thì lấy theo thứ tự QT-24 a.
+- Bản ghi của một pháp nhân xét vai trò ở pháp nhân đó. Xét mọi pháp nhân khi dòng nhật ký không cho biết người lưu làm ở đâu: bản ghi dùng chung, việc xác nhận, quy định đính kèm (sửa được từ pháp nhân khác), tài khoản riêng đổi theo cấp trên dùng chung. Riêng đổi mức kiểm soát và bỏ Khóa ghi sổ của tài khoản dùng chung thì chỉ xét Hoàn Long (FIN-02 QT-63 f). Nhiều vai trò cùng có quyền thì lấy theo thứ tự QT-24 a.
 - Không tìm ra thì câu không nêu vai trò.
 - Chỉ đọc khi lần lưu bị từ chối. Lần lưu thành công không thêm truy vấn.
 

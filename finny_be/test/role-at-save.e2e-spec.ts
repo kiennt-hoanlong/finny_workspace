@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
 import { addDays, calendarDateOf } from '../src/common/rules/calendar';
 import { PermissionsService } from '../src/modules/access-control/permissions.service';
+import { composeAccountEntry } from '../src/modules/accounts/account-audit';
 import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
 import { composeYearStatusEntry } from '../src/modules/period-locks/period-lock.view';
 import { ResignationJobService } from '../src/modules/scheduler/resignation-job.service';
@@ -191,6 +192,39 @@ describe('The role named in a "changed since read" refusal (e2e)', () => {
       KTT2,
       CHIEF_ACCOUNTANT,
     ]);
+  });
+
+  it('E158 names the role at Hoàn Long for the lock of a shared account it lifted', async () => {
+    const ktt2 = await newcomer([CHIEF_ACCOUNTANT]);
+    await grantRole(app, ktt2.user.id, group.mindra.id, ACCOUNTANT);
+    const account = await app.prisma.account.create({
+      data: { code: '1111', name: 'Tiền mặt', level: 1, type: 'ASSET' },
+    });
+    const roleOf = async (before: object, after: object) =>
+      app.prisma.$transaction(async (tx) => {
+        const log = app.get(AuditLogService);
+        const audit = {
+          ...composeSystemAuditContext(EAuditSource.User),
+          actorId: ktt2.user.id,
+          companyId: ktt2.companyId,
+        };
+        await log.record(
+          tx,
+          audit,
+          composeAccountEntry(EAuditAction.Update, account, before, after),
+        );
+        const line = await log.findLastChange(tx, {
+          objectType: EAuditObjectType.Account,
+          objectId: account.id,
+          companyId: null,
+          actions: [EAuditAction.Update],
+        });
+        return line && app.get(PermissionsService).findRoleOfChange(tx, line);
+      });
+
+    expect(await roleOf({ postingLocked: true }, { postingLocked: false })).toBe(CHIEF_ACCOUNTANT);
+    // A name is changed from either company: the first in the order of QT-24 a.
+    expect(await roleOf({ name: 'Tiền mặt' }, { name: 'Tiền' })).toBe(ACCOUNTANT);
   });
 
   it('E157 names the role at the company worked in for a rule about another one', async () => {

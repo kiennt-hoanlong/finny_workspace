@@ -83,6 +83,15 @@ export const findSaveRight = (line: ILastChange): TSaveRight | null => {
 };
 
 /**
+ * A shared account takes a new control level, or has its "Khóa ghi sổ" lifted, by a right held at
+ * Hoàn Long, whatever company its author works in (FIN-02 QT-63 f).
+ */
+export const needsRightAtRoot = ({ objectType, action, before, after }: ILastChange): boolean =>
+  objectType === EAuditObjectType.Account &&
+  (action === EAuditAction.ChangePolicy ||
+    (toValues(before).postingLocked === true && toValues(after).postingLocked === false));
+
+/**
  * The roles the person held at the company just before the line; `null` when it does not tell. A
  * removal keeps them in `before`. An assignment keeps no `before`: they are the roles after it
  * without the ones it gave. The setup and the creation of a company log one role that was not

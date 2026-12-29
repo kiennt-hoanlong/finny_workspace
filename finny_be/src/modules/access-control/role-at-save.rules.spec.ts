@@ -9,6 +9,7 @@ import {
 import { ILastChange } from '../audit-log/audit-log.service';
 import {
   findSaveRight,
+  needsRightAtRoot,
   readCellBefore,
   readRolesBefore,
   ROLES_IN_ORDER,
@@ -93,6 +94,21 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
     expect(change(EControlSettingKey.PeriodLockDeadlineDay)).toBe(
       cell(EPermissionAction.ChangePolicy),
     );
+  });
+
+  it('a new level, or the lock lifted, of a shared account needed the right at Hoàn Long', () => {
+    const account = (over: Partial<ILastChange>) =>
+      needsRightAtRoot(lineOf({ objectType: EAuditObjectType.Account, ...over }));
+
+    expect(account({ action: EAuditAction.ChangePolicy })).toBe(true);
+    expect(account({ before: { postingLocked: true }, after: { postingLocked: false } })).toBe(
+      true,
+    );
+    expect(account({ before: { postingLocked: false }, after: { postingLocked: true } })).toBe(
+      false,
+    );
+    expect(account({})).toBe(false);
+    expect(needsRightAtRoot(lineOf({ action: EAuditAction.ChangePolicy }))).toBe(false);
   });
 
   it('a line of no module, or of an action no cell names, does not tell', () => {
