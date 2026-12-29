@@ -1,4 +1,4 @@
-import { EJournalEntryStatus } from '@finny/shared';
+import { EBooksVersion, EJournalEntryStatus } from '@finny/shared';
 
 import { APP_PATHS } from '@/constants';
 
@@ -34,6 +34,9 @@ export const JOURNAL_ENTRY_EDIT_ROUTE = `${JOURNAL_ENTRY_ROUTE}/edit`;
 export const JOURNAL_ENTRY_AMEND_ROUTE = `${JOURNAL_ENTRY_ROUTE}/amend`;
 /** "Đảo bút toán", a page of its own (chốt 6a A1, D14). */
 export const JOURNAL_ENTRY_REVERSE_ROUTE = `${JOURNAL_ENTRY_ROUTE}/reverse`;
+/** The entry in the MISA version of the books (UC 4.18, 4.20), and the form that edits it there. */
+export const MISA_ENTRY_ROUTE = `${JOURNAL_ENTRY_ROUTE}/misa`;
+export const MISA_ENTRY_EDIT_ROUTE = `${MISA_ENTRY_ROUTE}/edit`;
 export const PAYROLL_IMPORT_ROUTE = `${PAYROLL_IMPORTS_PATH}/:importId`;
 
 /** A value left out, or empty, is not written. */
@@ -48,6 +51,9 @@ const withQuery = (path: string, query: Record<string, string | undefined>): str
 export const DRAFT_ENTRIES_ONLY_PATH = withQuery(JOURNAL_DRAFTS_PATH, {
   status: EJournalEntryStatus.Draft,
 });
+
+/** "Sổ Nhật ký chung" with "Version MISA" chosen (UC 4.18 bước 1). */
+export const MISA_JOURNAL_PATH = withQuery(JOURNAL_PATH, { version: EBooksVersion.Misa });
 
 /** The page of one entry, whatever its status. `lineId`: the line to bring out. */
 export const journalEntryPath = (id: string, lineId?: string): string =>
@@ -71,6 +77,29 @@ export const journalEntryAmendPath = (id: string): string => `${journalEntryPath
 
 /** The page that reverses a posted entry. */
 export const journalEntryReversePath = (id: string): string => `${journalEntryPath(id)}/reverse`;
+
+/** The page of an entry in the MISA version of the books. */
+export const misaEntryPath = (id: string): string => `${journalEntryPath(id)}/misa`;
+
+/** The form that edits an entry in the MISA version. */
+export const misaEntryEditPath = (id: string): string => `${misaEntryPath(id)}/edit`;
+
+/** What a row of the journal in the MISA version carries in `location.state`: the list it is on. */
+export interface IMisaListState {
+  misaList: string;
+}
+
+/**
+ * Where an entry that left the MISA version leads back to (UC 4.18 2a, UC 4.20 bước 4): the list it
+ * was opened from, with its period and filters, or the one of the current period.
+ */
+export const readMisaList = (state: unknown): string =>
+  typeof state === 'object' &&
+  state !== null &&
+  'misaList' in state &&
+  typeof state.misaList === 'string'
+    ? state.misaList
+    : MISA_JOURNAL_PATH;
 
 /** The form filled from another entry: "Nhân bản", "Lập lại bút toán đúng". */
 export const copyJournalEntryPath = (copyFrom: string, copyKind: EJournalEntryCopyKind): string =>

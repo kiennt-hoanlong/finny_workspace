@@ -1,0 +1,63 @@
+{
+  "action": {
+    "edit": "Edit",
+    "keep": "Keep the edited copy",
+    "takeOriginal": "Take the original version"
+  },
+  "detail": {
+    "subtitle": "Company: {{company}} · MISA version"
+  },
+  "done": {
+    "edited": "Entry {{entryNumber}} changed in the MISA version",
+    "kept": "The edited copy of entry {{entryNumber}} was kept in the MISA version",
+    "taken": "Entry {{entryNumber}} now follows the original version in the MISA version",
+    "left": "Entry {{entryNumber}} was taken out of the MISA version"
+  },
+  "edit": {
+    "title": "Edit entry {{entryNumber}} in the MISA version",
+    "cancel": "Cancel",
+    "submit": "Save",
+    "pending": "Saving…",
+    "failed": "The entry was not changed"
+  },
+  "compare": {
+    "misaTitle": "MISA version (edited copy)",
+    "marked": "differs from the other version",
+    "none": "none",
+    "ofOriginal": "Original version: {{value}}",
+    "ofMisa": "MISA version: {{value}}",
+    "cancelledBy": "Cancelled by: {{name}}",
+    "cancelledAt": "Cancelled at: {{at}}",
+    "cancelReason": "Reason: {{reason}}",
+    "field": {
+      "postingDate": "Posting date",
+      "documentDate": "Document date",
+      "documentType": "Document type",
+      "documentNumber": "Document number",
+      "description": "Description",
+      "currency": "Currency",
+      "attachments": "Attachments"
+    },
+    "column": {
+      "project": "Project",
+      "projectItem": "Project item"
+    }
+  },
+  "history": {
+    "EDIT": "edited the MISA version",
+    "KEEP": "kept the edited copy in the MISA version",
+    "TAKE_ORIGINAL": "took the original into the MISA version"
+  },
+  "error": {
+    "notFound": "Entry {{entryNumber}} was not found. Go back to the list and choose again",
+    "record": "Entry {{entryNumber}}",
+    "recordInSentence": "entry {{entryNumber}}",
+    "needsReview": "The original version of this entry has changed. Choose Keep the edited copy or Take the original version before editing",
+    "noChange": "Nothing has changed in the entry. Change something, then press Save",
+    "forbidden": "You may not edit entries in the MISA version at {{company}}. Contact the administrator",
+    "failed": {
+      "edit": "The entry was not changed and nothing was saved. Try again",
+      "choose": "The entry could not be processed and nothing has changed. Try again"
+    }
+  }
+}

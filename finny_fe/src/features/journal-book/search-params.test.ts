@@ -1,14 +1,28 @@
-import { EJournalEntryStatus } from '@finny/shared';
+import {
+  EBooksVersion,
+  EJournalEntryStatus,
+  EMisaEntryLabel,
+  EMisaEntryState,
+} from '@finny/shared';
 
 import {
   isGeneralJournalFiltered,
+  toGeneralJournalPath,
   toGeneralJournalQuery,
   toJournalEntryListQuery,
 } from './search-params';
 
 import type { TGeneralJournalParams } from './search-params';
 
-const opened: TGeneralJournalParams = { period: null, q: '', page: 1, missingAttachment: false };
+const opened: TGeneralJournalParams = {
+  version: EBooksVersion.Original,
+  period: null,
+  q: '',
+  page: 1,
+  missingAttachment: false,
+  misaState: null,
+  misaLabel: null,
+};
 
 describe('toGeneralJournalQuery', () => {
   it('names no period when the address holds none: the journal is of the current one', () => {
@@ -23,6 +37,7 @@ describe('toGeneralJournalQuery', () => {
   it('passes on the period, the search without the spaces around it, the mark and the page', () => {
     expect(
       toGeneralJournalQuery({
+        ...opened,
         period: 'ap-2026-12',
         q: ' thuê ',
         page: 3,
@@ -33,6 +48,42 @@ describe('toGeneralJournalQuery', () => {
 
   it('asks for the first page when the address holds a page before it', () => {
     expect(toGeneralJournalQuery({ ...opened, page: -2 }).page).toBe(1);
+  });
+
+  it('asks for the MISA version, its state and its label (UC 4.18 bước 1)', () => {
+    expect(
+      toGeneralJournalQuery({
+        ...opened,
+        version: EBooksVersion.Misa,
+        misaState: EMisaEntryState.Open,
+        misaLabel: EMisaEntryLabel.OriginalChanged,
+      }),
+    ).toMatchObject({ version: 'MISA', misaState: 'OPEN', misaLabel: 'ORIGINAL_CHANGED' });
+  });
+
+  it('leaves out what only the MISA version has, though the address of the original names it', () => {
+    expect(
+      toGeneralJournalQuery({
+        ...opened,
+        misaState: EMisaEntryState.Open,
+        misaLabel: EMisaEntryLabel.Edited,
+      }),
+    ).toEqual({ page: 1, periodId: undefined, q: '', missingAttachment: false });
+  });
+});
+
+describe('toGeneralJournalPath', () => {
+  it('is the address of the journal as it opens, and as it stands on screen', () => {
+    expect(toGeneralJournalPath(opened)).toBe('/ledger/journal');
+    expect(
+      toGeneralJournalPath({
+        ...opened,
+        version: EBooksVersion.Misa,
+        period: 'ap-2027-01',
+        misaState: EMisaEntryState.Open,
+        page: 2,
+      }),
+    ).toBe('/ledger/journal?version=MISA&period=ap-2027-01&page=2&misaState=OPEN');
   });
 });
 
@@ -45,6 +96,17 @@ describe('isGeneralJournalFiltered', () => {
       isGeneralJournalFiltered({ ...opened, q: 'thuê' }),
       isGeneralJournalFiltered({ ...opened, missingAttachment: true }),
     ]).toEqual([false, false, false, true, true]);
+  });
+
+  it('counts the state and the label in the MISA version alone, and not the version', () => {
+    const misa = { ...opened, version: EBooksVersion.Misa };
+    const marks = { misaState: EMisaEntryState.Closed, misaLabel: EMisaEntryLabel.Edited };
+    expect([
+      isGeneralJournalFiltered(misa),
+      isGeneralJournalFiltered({ ...misa, misaState: marks.misaState }),
+      isGeneralJournalFiltered({ ...misa, misaLabel: marks.misaLabel }),
+      isGeneralJournalFiltered({ ...opened, ...marks }),
+    ]).toEqual([false, true, true, false]);
   });
 });
 

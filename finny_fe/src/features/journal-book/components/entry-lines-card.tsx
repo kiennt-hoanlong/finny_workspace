@@ -10,23 +10,28 @@ import type { TFunction } from 'i18next';
 
 import type { IEntrySlotProps } from './entry-detail-slots';
 
+interface IEntryLinesCardProps extends IEntrySlotProps {
+  markedLineId?: string | null;
+  /** `entry` is the one of the MISA version, which a reversed entry may be edited in. */
+  isMisaVersion?: boolean;
+}
+
 /** The note at the right of the header, as each frame of the design words it. */
-const linesNote = (entry: IEntrySlotProps['entry'], t: TFunction<'journalBook'>): string | null => {
+const linesNote = (
+  { entry, isMisaVersion = false }: Pick<IEntryLinesCardProps, 'entry' | 'isMisaVersion'>,
+  t: TFunction<'journalBook'>,
+): string | null => {
   if (entry.status === EJournalEntryStatus.Cancelled) return t('entry.lines.readOnly');
-  if (entry.status === EJournalEntryStatus.Reversed) return t('entry.lines.kept');
+  if (entry.status === EJournalEntryStatus.Reversed && !isMisaVersion) return t('entry.lines.kept');
   const debit = entry.lines.reduce((sum, line) => sum + line.debit, 0);
   const credit = entry.lines.reduce((sum, line) => sum + line.credit, 0);
   return debit === credit ? t('entry.lines.balanced') : null;
 };
 
-interface IEntryLinesCardProps extends IEntrySlotProps {
-  markedLineId?: string | null;
-}
-
 /** "Các dòng Nợ Có" of the page of an entry (Figma 1475:262667). */
-export const EntryLinesCard = ({ entry, markedLineId }: IEntryLinesCardProps) => {
+export const EntryLinesCard = ({ entry, markedLineId, isMisaVersion }: IEntryLinesCardProps) => {
   const { t } = useTranslation('journalBook');
-  const note = linesNote(entry, t);
+  const note = linesNote({ entry, isMisaVersion }, t);
 
   return (
     <Card className={styles.card}>

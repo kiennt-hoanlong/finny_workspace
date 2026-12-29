@@ -4,7 +4,7 @@ import {
   EAuditModule,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -14,6 +14,7 @@ import {
   generalJournalNoMatchPageFixture,
   generalJournalPageFixture,
   mindraFixture,
+  misaGeneralJournalPageFixture,
   renderWithProviders,
   server,
   signInWith,
@@ -34,7 +35,7 @@ const answerWith = (page: IGeneralJournalPage): void => {
 
 const renderJournal = (searchParams = '') => {
   const onUrlUpdate = vi.fn<(update: { queryString: string }) => void>();
-  renderWithProviders(
+  const app = renderWithProviders(
     <GeneralJournal
       forbidden={<p>no access</p>}
       loading={<p>loading rows</p>}
@@ -45,7 +46,7 @@ const renderJournal = (searchParams = '') => {
     { locale: 'vi', searchParams, hasUrlMemory: true, onUrlUpdate },
   );
   const lastUrl = (): string | undefined => onUrlUpdate.mock.lastCall?.[0].queryString;
-  return { lastUrl };
+  return { ...app, lastUrl };
 };
 
 const cellsOf = (row: HTMLElement): (string | null)[] =>
@@ -278,6 +279,84 @@ describe('GeneralJournal', () => {
       await user.click(await screen.findByRole('button', { name: 'Bỏ lọc' }));
 
       expect(lastUrl()).toBe('');
+    });
+  });
+
+  describe('in the MISA version (UC 4.18 bước 1; Figma 1680:304636)', () => {
+    const MISA = '?version=MISA&period=ap-2027-01';
+    const rowOf = async (entryNumber: string): Promise<HTMLElement> => {
+      const [link] = await screen.findAllByRole('link', { name: entryNumber });
+      const row = link?.closest('tr');
+      if (!row) throw new Error(`No row of ${entryNumber}`);
+      return row;
+    };
+
+    it('has the columns of the original, then the state and the labels of the entry', async () => {
+      renderJournal(MISA);
+
+      const table = await screen.findByRole('table');
+      const headers = within(table).getAllByRole('columnheader');
+      expect(headers.map((header) => header.textContent).slice(9)).toEqual([
+        'Ngày ghi sổ',
+        'Trạng thái',
+        'Nhãn',
+      ]);
+      expect(cellsOf(await rowOf('BT-2027-00002')).slice(9)).toEqual([
+        '14/01/2027',
+        'Chưa chốt',
+        'Đã sửa khác version gốcVersion gốc đã đổi, kiểm lại',
+      ]);
+      expect(cellsOf(await rowOf('BT-2027-00004')).slice(10)).toEqual([
+        'Chưa chốt',
+        'Để lại, chưa chốt',
+      ]);
+      expect(cellsOf(await rowOf('BT-2027-00005')).slice(10)).toEqual(['Đã chốt', 'Cần xuất lại']);
+      expect(cellsOf(await rowOf('BT-2027-00003')).slice(10)).toEqual(['Đã chốt', '—']);
+      const total = within(table).getAllByRole('row').at(-1) as HTMLElement;
+      expect(cellsOf(total)).toHaveLength(headers.length);
+    });
+
+    it('opens the entry of that version, which knows the list it was opened from', async () => {
+      const { router } = renderJournal(`${MISA}&misaState=OPEN&page=2`);
+
+      const [link] = await screen.findAllByRole('link', { name: 'BT-2027-00002' });
+      expect(link).toHaveAttribute('href', '/ledger/entries/je-2/misa');
+      await userEvent.click(link as HTMLElement);
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/entries/je-2/misa'));
+      expect(router.state.location.state).toEqual({
+        misaList: '/ledger/journal?version=MISA&period=ap-2027-01&page=2&misaState=OPEN',
+      });
+    });
+
+    it('asks for the version with its filters, and for neither of them in the original', async () => {
+      const asked: Record<string, string>[] = [];
+      server.use(
+        http.get(JOURNAL_URL, ({ request }) => {
+          asked.push(Object.fromEntries(new URL(request.url).searchParams));
+          return HttpResponse.json(misaGeneralJournalPageFixture);
+        }),
+      );
+      const { unmount } = renderJournal('?version=MISA&misaState=CLOSED&misaLabel=EDITED');
+      await screen.findByRole('table');
+      unmount();
+      renderJournal('?misaState=CLOSED&misaLabel=EDITED');
+      await screen.findByRole('table');
+
+      expect(asked).toEqual([
+        expect.objectContaining({ version: 'MISA', misaState: 'CLOSED', misaLabel: 'EDITED' }),
+        expect.not.objectContaining({ misaState: 'CLOSED' }),
+      ]);
+      expect(asked[1]).not.toHaveProperty('misaLabel');
+    });
+
+    it('takes off the state and the label with "Bỏ lọc", and stays in the version', async () => {
+      answerWith(generalJournalNoMatchPageFixture);
+      const { lastUrl } = renderJournal(`${MISA}&misaState=OPEN&misaLabel=EDITED`);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Bỏ lọc' }));
+
+      expect(lastUrl()).toBe('?version=MISA&period=ap-2027-01');
     });
   });
 

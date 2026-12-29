@@ -50,6 +50,31 @@
       "clearFilters": "Clear filters"
     }
   },
+  "version": {
+    "label": "Version",
+    "value": {
+      "ORIGINAL": "Original version",
+      "MISA": "MISA version"
+    }
+  },
+  "standing": {
+    "state": "Status",
+    "label": "Labels",
+    "none": "—",
+    "all": "All",
+    "moreFilters": "More filters",
+    "moreFiltersOn": "More filters ({{total}})",
+    "stateValue": {
+      "OPEN": "Not closed",
+      "CLOSED": "Closed"
+    },
+    "labelValue": {
+      "EDITED": "Edited, differs from the original",
+      "LEFT_OPEN": "Left open",
+      "ORIGINAL_CHANGED": "Original changed, check again",
+      "NEEDS_REEXPORT": "Export again"
+    }
+  },
   "status": {
     "DRAFT": "Draft",
     "POSTED": "Posted",

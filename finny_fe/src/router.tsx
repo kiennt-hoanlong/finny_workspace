@@ -19,6 +19,8 @@ import {
   JOURNAL_ENTRY_REVERSE_ROUTE,
   JOURNAL_ENTRY_ROUTE,
   JOURNAL_PATH,
+  MISA_ENTRY_EDIT_ROUTE,
+  MISA_ENTRY_ROUTE,
   NEW_JOURNAL_ENTRY_PATH,
   PARTY_BALANCES_PATH,
   PAYROLL_IMPORT_ROUTE,
@@ -38,6 +40,7 @@ import {
   CeoApprovalsPage,
   ChangePasswordPage,
   EditJournalEntryPage,
+  EditMisaEntryPage,
   EditPartnerPage,
   GeneralLedgerPage,
   HomePage,
@@ -47,6 +50,7 @@ import {
   JournalPage,
   LeaveGuard,
   LoginPage,
+  MisaEntryPage,
   NewJournalEntryPage,
   NewPartnerPage,
   NotFoundPage,
@@ -140,6 +144,9 @@ export const routes: RouteObject[] = [
                       ...systemPages,
                       // FIN-21 UC 4.9: open to a CEO and to whoever sent a request.
                       { path: APP_PATHS.ceoApprovals, element: <CeoApprovalsPage /> },
+                      // An entry in the MISA version of the books (FIN-13 UC 4.18, UC 4.20).
+                      { path: MISA_ENTRY_ROUTE, element: <MisaEntryPage /> },
+                      { path: MISA_ENTRY_EDIT_ROUTE, element: <EditMisaEntryPage /> },
                       // Needs no permission: every signed-in user has a profile (FIN-01 QT-33).
                       { path: PROFILE_PATH, element: <ProfilePage /> },
                       { path: '*', element: <NotFoundPage /> },

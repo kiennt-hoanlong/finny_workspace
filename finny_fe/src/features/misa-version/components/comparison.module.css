@@ -1,0 +1,105 @@
+/* The page that compares the two versions of an entry (Figma 1680:304638). The header rule of a
+   card runs edge to edge, so the card gives up its own padding. */
+.card {
+  gap: 0;
+  padding: 0;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.title,
+.note {
+  margin: 0;
+}
+
+.note {
+  color: var(--mindra-muted-foreground);
+}
+
+/* Side by side as drawn; one over the other where a table would not fit beside another. */
+.versions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--mindra-space-4);
+}
+
+@media (width >= 80rem) {
+  .versions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.lineNo {
+  width: 3.5rem;
+}
+
+.account {
+  width: 6.875rem;
+}
+
+.amount {
+  width: 9.375rem;
+}
+
+/* A long description is cut, and whole in its tooltip. */
+.detail {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The tint of the design, kept under the pointer: the hover colour of the grid is lighter. */
+.scroll .marked > td,
+.scroll .marked:hover > td {
+  background: var(--mindra-selection);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A field the versions differ in: what each says, on the tint of the lines. */
+.values {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  padding: var(--mindra-space-1) var(--mindra-space-2);
+  border-radius: var(--mindra-radius-sm);
+  background: var(--mindra-selection);
+}
+
+.cancelled {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-4);
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  margin: 0;
+  padding: 0;
+  color: var(--mindra-muted-foreground);
+  list-style: none;
+}

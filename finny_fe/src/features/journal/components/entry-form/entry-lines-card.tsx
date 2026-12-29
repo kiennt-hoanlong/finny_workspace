@@ -57,6 +57,7 @@ export const EntryLinesCard = ({
   const dongCatalogs = useLineCatalogs(lookups, ACCOUNTING_CURRENCY);
   const isPairMode = mode === EJournalEntryInputMode.Pair;
   const isForeign = currencyCode !== ACCOUNTING_CURRENCY;
+  const { cashFlowNotes } = preview;
   const hasRows = isPairMode
     ? pairs.values.some((pair) => !isBlankEntryPair(pair))
     : lines.values.some((line) => !isBlankEntryLine(line));
@@ -117,7 +118,9 @@ export const EntryLinesCard = ({
               {t('entryForm.pairs.note')}
             </p>
           ) : null}
-          {isForeign && !isPairMode ? <ForeignNotes foreign={foreign} /> : null}
+          {isForeign && !isPairMode ? (
+            <ForeignNotes foreign={foreign} hasCashFlow={cashFlowNotes !== null} />
+          ) : null}
           {report.lineTexts.length > 0 ? (
             <ul className={cn(styles.problems, 'mindra-text-xs-regular')} role="alert">
               {report.lineTexts.map((text) => (
@@ -125,9 +128,9 @@ export const EntryLinesCard = ({
               ))}
             </ul>
           ) : null}
-          {preview.cashFlowNotes.length > 0 ? (
+          {cashFlowNotes && cashFlowNotes.length > 0 ? (
             <ul className={cn(styles.notes, 'mindra-text-xs-regular')}>
-              {preview.cashFlowNotes.map(({ row, accountCode, indicator }) => (
+              {cashFlowNotes.map(({ row, accountCode, indicator }) => (
                 <li key={`${row}-${accountCode}`}>
                   {indicator
                     ? t('entryForm.lines.cashFlow', {

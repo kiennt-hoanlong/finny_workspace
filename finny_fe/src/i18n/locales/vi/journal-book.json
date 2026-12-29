@@ -50,6 +50,31 @@
       "clearFilters": "Bỏ lọc"
     }
   },
+  "version": {
+    "label": "Version",
+    "value": {
+      "ORIGINAL": "Version gốc",
+      "MISA": "Version MISA"
+    }
+  },
+  "standing": {
+    "state": "Trạng thái",
+    "label": "Nhãn",
+    "none": "—",
+    "all": "Tất cả",
+    "moreFilters": "Bộ lọc khác",
+    "moreFiltersOn": "Bộ lọc khác ({{total}})",
+    "stateValue": {
+      "OPEN": "Chưa chốt",
+      "CLOSED": "Đã chốt"
+    },
+    "labelValue": {
+      "EDITED": "Đã sửa khác version gốc",
+      "LEFT_OPEN": "Để lại, chưa chốt",
+      "ORIGINAL_CHANGED": "Version gốc đã đổi, kiểm lại",
+      "NEEDS_REEXPORT": "Cần xuất lại"
+    }
+  },
   "status": {
     "DRAFT": "Nháp",
     "POSTED": "Đã ghi sổ",

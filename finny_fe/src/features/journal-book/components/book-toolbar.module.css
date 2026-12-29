@@ -37,6 +37,11 @@
     width: auto;
   }
 
+  /* 160px (Figma 1680:304636). */
+  .toolbar .version {
+    flex-basis: 10rem;
+  }
+
   .mark {
     align-self: center;
   }

@@ -1,0 +1,63 @@
+{
+  "action": {
+    "edit": "Sửa",
+    "keep": "Giữ bản đã sửa",
+    "takeOriginal": "Lấy theo version gốc"
+  },
+  "detail": {
+    "subtitle": "Công ty: {{company}} · Version MISA"
+  },
+  "done": {
+    "edited": "Đã sửa bút toán {{entryNumber}} ở version MISA",
+    "kept": "Đã giữ bản đã sửa của bút toán {{entryNumber}} ở version MISA",
+    "taken": "Đã lấy bút toán {{entryNumber}} ở version MISA theo version gốc",
+    "left": "Đã đưa bút toán {{entryNumber}} ra khỏi version MISA"
+  },
+  "edit": {
+    "title": "Sửa bút toán {{entryNumber}} ở version MISA",
+    "cancel": "Hủy",
+    "submit": "Lưu",
+    "pending": "Đang lưu…",
+    "failed": "Chưa sửa được bút toán"
+  },
+  "compare": {
+    "misaTitle": "Version MISA (bản đã sửa)",
+    "marked": "khác version kia",
+    "none": "không có",
+    "ofOriginal": "Version gốc: {{value}}",
+    "ofMisa": "Version MISA: {{value}}",
+    "cancelledBy": "Người hủy: {{name}}",
+    "cancelledAt": "Thời điểm hủy: {{at}}",
+    "cancelReason": "Lý do: {{reason}}",
+    "field": {
+      "postingDate": "Ngày hạch toán",
+      "documentDate": "Ngày chứng từ",
+      "documentType": "Loại chứng từ",
+      "documentNumber": "Số chứng từ",
+      "description": "Diễn giải",
+      "currency": "Loại tiền",
+      "attachments": "Tệp đính kèm"
+    },
+    "column": {
+      "project": "Dự án",
+      "projectItem": "Hạng mục dự án"
+    }
+  },
+  "history": {
+    "EDIT": "sửa ở version MISA",
+    "KEEP": "giữ bản đã sửa ở version MISA",
+    "TAKE_ORIGINAL": "lấy version MISA theo version gốc"
+  },
+  "error": {
+    "notFound": "Không tìm thấy bút toán {{entryNumber}}. Hãy quay về danh sách rồi chọn lại",
+    "record": "Bút toán {{entryNumber}}",
+    "recordInSentence": "bút toán {{entryNumber}}",
+    "needsReview": "Version gốc của bút toán này đã đổi. Hãy chọn Giữ bản đã sửa hoặc Lấy theo version gốc trước khi sửa",
+    "noChange": "Bút toán chưa có thay đổi nào. Hãy sửa nội dung rồi bấm Lưu",
+    "forbidden": "Bạn không có quyền sửa bút toán ở version MISA tại {{company}}. Hãy liên hệ quản trị viên",
+    "failed": {
+      "edit": "Sửa bút toán không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "choose": "Xử lý bút toán không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
+    }
+  }
+}

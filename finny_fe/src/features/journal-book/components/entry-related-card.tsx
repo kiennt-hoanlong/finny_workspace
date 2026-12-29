@@ -1,8 +1,8 @@
-import { EJournalEntryRelation } from '@finny/shared';
+import { EJournalEntryRelation, EJournalEntryStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { journalEntryPath } from '@/features/journal';
+import { journalEntryPath, misaEntryPath } from '@/features/journal';
 import {
   Card,
   cn,
@@ -19,6 +19,8 @@ import bookStyles from './book-card.module.css';
 import tableStyles from './book-table.module.css';
 import styles from './entry-related-card.module.css';
 
+import type { IRelatedJournalEntry } from '@finny/shared';
+
 import type { IEntrySlotProps } from './entry-detail-slots';
 
 /** The ties the design draws: the original and its reversal. Copies wait for theirs (V5). */
@@ -27,10 +29,23 @@ const DRAWN_RELATIONS: readonly EJournalEntryRelation[] = [
   EJournalEntryRelation.Reversal,
 ];
 
+/** On the books, so in their MISA version too: a draft reversal opens on its own page. */
+const ON_BOOKS: readonly EJournalEntryStatus[] = [
+  EJournalEntryStatus.Posted,
+  EJournalEntryStatus.Reversed,
+];
+
+interface IEntryRelatedCardProps extends IEntrySlotProps {
+  /** The links stay in the MISA version. */
+  isMisaVersion?: boolean;
+}
+
 /** "Bút toán liên quan" (Figma 1475:219326): shown only when the entry has a drawn tie. */
-export const EntryRelatedCard = ({ entry }: IEntrySlotProps) => {
+export const EntryRelatedCard = ({ entry, isMisaVersion = false }: IEntryRelatedCardProps) => {
   const { t } = useTranslation('journalBook');
   const related = entry.related.filter((item) => DRAWN_RELATIONS.includes(item.relation));
+  const toEntry = ({ id, status }: IRelatedJournalEntry): string =>
+    isMisaVersion && ON_BOOKS.includes(status) ? misaEntryPath(id) : journalEntryPath(id);
 
   if (related.length === 0) return null;
 
@@ -61,9 +76,7 @@ export const EntryRelatedCard = ({ entry }: IEntrySlotProps) => {
             {related.map((item) => (
               <GridRow key={item.id}>
                 <GridCell type="link">
-                  <Link to={journalEntryPath(item.id)}>
-                    {item.entryNumber ?? t('entry.noEntryNumber')}
-                  </Link>
+                  <Link to={toEntry(item)}>{item.entryNumber ?? t('entry.noEntryNumber')}</Link>
                 </GridCell>
                 <GridCell>{t(`entry.kind.${item.kind}`)}</GridCell>
                 <GridCell>{formatIsoAsVnDate(item.postingDate)}</GridCell>

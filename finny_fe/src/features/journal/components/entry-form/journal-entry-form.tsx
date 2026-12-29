@@ -50,6 +50,11 @@ interface IJournalEntryFormProps<TIntent extends string> {
   initialFiles?: IAttachmentFile[];
   /** The posted entry being amended (UF-2): the "Ghi sổ" rate leaves its own lines out. */
   amendedEntryId?: string;
+  /**
+   * The entry is edited in the MISA version (UC 4.18): its number is typed, its period may be
+   * locked, and what the posting would suggest or do to the cash flow is not told.
+   */
+  isMisaVersion?: boolean;
   /** Boxes kept as the entry has them. */
   lockedFields?: readonly TEntryLockedField[];
   /** Above the cards: what the user may not do here, say. */
@@ -60,9 +65,10 @@ interface IJournalEntryFormProps<TIntent extends string> {
   submitIntent: TIntent;
   /**
    * Sends the entry. The form does not call the API: the place using it does, and hands back what
-   * it is doing in `isSaving` and why it was refused in `saveError`.
+   * it is doing in `isSaving` and why it was refused in `saveError`. `release`: to call once the
+   * entry is saved and before another page opens, or the form would ask about what was typed.
    */
-  onSave: (input: IJournalEntryInput, intent: TIntent) => void;
+  onSave: (input: IJournalEntryInput, intent: TIntent, release: () => void) => void;
   isSaving: boolean;
   /** Why the last save was refused: its boxes and lines are marked, the red frame says it all. */
   saveError: unknown;
@@ -74,13 +80,14 @@ interface IJournalEntryFormProps<TIntent extends string> {
  * The form of a journal entry of design 4.2 (Figma 736:290155): "Thông tin chung", the posting
  * suggestions, "Các dòng Nợ Có", "Tệp đính kèm", then the buttons the place using it gives. A
  * refused save marks what is wrong and says it all at once. Used by "Thêm bút toán", "Sửa bút toán
- * nháp" (UF-1) and "Sửa bút toán" (UF-2).
+ * nháp" (UF-1), "Sửa bút toán" (UF-2) and the edit of an entry in the MISA version (UC 4.18).
  */
 export const JournalEntryForm = <TIntent extends string>({
   lookups,
   defaultValues,
   initialFiles,
   amendedEntryId,
+  isMisaVersion = false,
   lockedFields = [],
   notice,
   generalInfoExtra,
@@ -102,7 +109,10 @@ export const JournalEntryForm = <TIntent extends string>({
   const pairs = useEntryPairs(form);
   const { cashSources } = lookups;
   const foreign = useForeignLines(form, lines, { cashSources, amendedEntryId });
-  const numbering = useDocumentNumber(form, lockedFields.includes('documentNumber'));
+  const numbering = useDocumentNumber(form, {
+    isLocked: lockedFields.includes('documentNumber'),
+    isAlwaysTyped: isMisaVersion,
+  });
   const uploads = useAttachmentUploads({ initialFiles });
   const extras = { expectedDocumentNumber: numbering.expected, files: uploads.files };
   const preview = useEntryPreview(values, extras);
@@ -112,7 +122,7 @@ export const JournalEntryForm = <TIntent extends string>({
     values,
     documentNumber: numbering.shown,
   });
-  useUnsavedChanges(isDirty || haveFilesChanged(uploads.files, initialFiles));
+  const release = useUnsavedChanges(isDirty || haveFilesChanged(uploads.files, initialFiles));
 
   const save = (intent: TIntent) =>
     form.handleSubmit(async () => {
@@ -124,7 +134,7 @@ export const JournalEntryForm = <TIntent extends string>({
         typed.inputMode === EJournalEntryInputMode.Pair
           ? { pairs: pairs.compact() }
           : { lines: lines.compact() };
-      onSave(toJournalEntryInput({ ...typed, ...rows }, extras), intent);
+      onSave(toJournalEntryInput({ ...typed, ...rows }, extras), intent, release);
     });
 
   return (
@@ -134,6 +144,7 @@ export const JournalEntryForm = <TIntent extends string>({
         extra={generalInfoExtra}
         fieldTexts={report.fieldTexts}
         form={form}
+        hasPeriodHint={!isMisaVersion}
         lockedFields={lockedFields}
         lookups={lookups}
         numbering={numbering}
@@ -145,7 +156,9 @@ export const JournalEntryForm = <TIntent extends string>({
           {report.notice}
         </Callout>
       ) : null}
-      <PostingSuggestionsCard form={form} lines={lines} pairs={pairs} values={values} />
+      {isMisaVersion ? null : (
+        <PostingSuggestionsCard form={form} lines={lines} pairs={pairs} values={values} />
+      )}
       <EntryLinesCard
         currencyCode={values.currencyCode}
         foreign={foreign}
@@ -154,7 +167,7 @@ export const JournalEntryForm = <TIntent extends string>({
         mode={values.inputMode}
         onModeChange={(mode) => form.setValue('inputMode', mode, { shouldDirty: true })}
         pairs={pairs}
-        preview={preview}
+        preview={isMisaVersion ? { ...preview, cashFlowNotes: null } : preview}
         report={report}
       />
       <EntryCard title={t('entryForm.attachments.title')}>
