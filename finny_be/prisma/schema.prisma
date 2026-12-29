@@ -2576,14 +2576,14 @@ model JournalEntry {
   /// The entry this reversal undoes, always of the same company. One reversal per entry at most.
   reversesEntryId        String?                 @unique
   reversesEntry          JournalEntry?           @relation("JournalEntryReversal", fields: [reversesEntryId, companyId], references: [id, companyId], onDelete: Restrict)
-  reversalBasis          String?                 @db.VarChar(500)
+  reversalBasis          String?                 @db.VarChar(1000)
   /// The entry this one was filled from (QT-77). No foreign key: that draft may be deleted.
   copiedFromEntryId      String?
   copyKind               JournalEntryCopyKind?
   cancelledById          String?
   cancelledBy            User?                   @relation("JournalEntryCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
   cancelledAt            DateTime?
-  cancelReason           String?                 @db.VarChar(500)
+  cancelReason           String?                 @db.VarChar(1000)
   /// "Cần xuất lại": amended or cancelled after an export to MISA held it.
   needsMisaReexport      Boolean                 @default(false)
   payrollImportId        String?
@@ -2708,11 +2708,11 @@ model JournalEntryAttachment {
   attachedBy     User                     @relation("JournalAttachmentAttachedBy", fields: [attachedById], references: [id], onDelete: Restrict)
   attachedAt     DateTime
   /// Required by the service once the entry is posted.
-  attachReason   String?                  @db.VarChar(500)
+  attachReason   String?                  @db.VarChar(1000)
   detachedById   String?
   detachedBy     User?                    @relation("JournalAttachmentDetachedBy", fields: [detachedById], references: [id], onDelete: Restrict)
   detachedAt     DateTime?
-  detachReason   String?                  @db.VarChar(500)
+  detachReason   String?                  @db.VarChar(1000)
   /// Optimistic lock of the category and the note.
   version        Int                      @default(0)
 
@@ -2744,7 +2744,7 @@ model JournalEntryRevision {
   editedById          String
   editedBy            User                @relation("JournalRevisionEditedBy", fields: [editedById], references: [id], onDelete: Restrict)
   editedAt            DateTime
-  reason              String              @db.VarChar(500)
+  reason              String              @db.VarChar(1000)
 
   @@unique([journalEntryId, revisionNo])
   @@map("journal_entry_revisions")
@@ -2926,7 +2926,7 @@ model BalanceReconciliationRun {
   triggeredById    String?
   triggeredBy      User?                   @relation("ReconciliationRunTriggeredBy", fields: [triggeredById], references: [id], onDelete: Restrict)
   /// "Ghi chú nguyên nhân" of a recalculation (QT-76 a).
-  note             String?                 @db.VarChar(500)
+  note             String?                 @db.VarChar(1000)
   errorMessage     String?
 
   discrepancies       BalanceDiscrepancy[] @relation("BalanceDiscrepancyRun")
@@ -2967,7 +2967,7 @@ model BalanceDiscrepancy {
   /// Set, with `resolvedAt`, exactly when the status is RESOLVED (CHECK).
   resolution        DiscrepancyResolution?
   /// What the person who marked it wrote. A line closed by a run has none.
-  note              String?                   @db.VarChar(500)
+  note              String?                   @db.VarChar(1000)
   resolvedById      String?
   resolvedBy        User?                     @relation("BalanceDiscrepancyResolvedBy", fields: [resolvedById], references: [id], onDelete: Restrict)
   resolvedAt        DateTime?
@@ -3105,7 +3105,7 @@ model PayrollImport {
   cancelledById  String?
   cancelledBy    User?               @relation("PayrollImportCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
   cancelledAt    DateTime?
-  cancelReason   String?             @db.VarChar(500)
+  cancelReason   String?             @db.VarChar(1000)
   /// The `Idempotency-Key` header: the same request sent again answers with this import.
   idempotencyKey String?             @db.VarChar(100)
   version        Int                 @default(0)
