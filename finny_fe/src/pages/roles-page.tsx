@@ -44,7 +44,7 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
   const { nameOf } = useRoleNames();
   const roleName = nameOf(summary.role, summary.name);
   const company = useSessionQuery().data?.activeCompany;
-  const editor = useRoleMatrixEditor(summary.role, roleName);
+  const editor = useRoleMatrixEditor(summary.role);
   /** The name the role was just saved under, until its matrix is saved. */
   const [renamedTo, setRenamedTo] = useState<string | null>(null);
   // Another page is asked about by `LeaveGuard`, in the same words as another role.
@@ -161,12 +161,7 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
         roleName={roleName}
         shouldShowError={editor.save.shouldShowError}
       />
-      <LeaveFormQuestion
-        isOpen={askedAbout !== null}
-        onLeave={leave}
-        onStay={stay}
-        words={askedAbout?.kind === 'role' ? editor.leaveWords : null}
-      />
+      <LeaveFormQuestion isOpen={askedAbout !== null} onLeave={leave} onStay={stay} />
     </section>
   );
 };

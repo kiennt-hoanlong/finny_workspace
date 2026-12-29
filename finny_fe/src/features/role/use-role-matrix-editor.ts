@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 
 import { usePasswordConfirmation } from '@/features/auth';
 import { useUnsavedChanges } from '@/lib';
@@ -18,8 +17,6 @@ import type {
   IRoleMatrixPreview,
   IRoleMatrixSaved,
 } from '@finny/shared';
-
-import type { ILeaveWords } from '@/lib';
 
 import type { TCellChanges } from './types';
 
@@ -39,26 +36,17 @@ const NO_DRAFT: IMatrixDraft = { changes: NO_CHANGES, version: 0 };
 
 /**
  * The matrix of one role while it is edited (FIN-01 UC 4.11, steps 2 to 6): the cells switched
- * and not saved, the summary shown before the password, the save, and the words of 5a, which count
- * the cells, for whoever asks when the user leaves with cells not saved: `LeaveGuard`, or the page
- * when another role is chosen.
+ * and not saved, the summary shown before the password, and the save. Cells not saved are asked
+ * about when they are left (5a): by `LeaveGuard`, or by the page for another role and "Hủy".
  */
-export const useRoleMatrixEditor = (role: ECompanyRole, roleName: string) => {
-  const { t } = useTranslation('role');
+export const useRoleMatrixEditor = (role: ECompanyRole) => {
   const queryClient = useQueryClient();
   const matrixQuery = useRoleMatrixQuery(role);
   const [{ changes, version }, setDraft] = useState(NO_DRAFT);
   const [preview, setPreview] = useState<IRoleMatrixPreview | null>(null);
   const [saved, setSaved] = useState<IRoleMatrixSaved | null>(null);
   const isDirty = changes.size > 0;
-  const leaveWords: ILeaveWords = {
-    question: t('matrix.leave.title'),
-    consequence: t('matrix.leave.description', { count: changes.size, role: roleName }),
-    stayLabel: t('matrix.leave.stay'),
-    leaveLabel: t('matrix.leave.confirm'),
-    isDestructive: true,
-  };
-  useUnsavedChanges(isDirty, leaveWords);
+  useUnsavedChanges(isDirty);
   const cells = useMemo(
     () =>
       new Map(
@@ -98,7 +86,6 @@ export const useRoleMatrixEditor = (role: ECompanyRole, roleName: string) => {
     previewError: previewMutation.error,
     isPreviewing: previewMutation.isPending,
     save: { ...save, shouldShowError: hasErrorText(save.dialog.error) },
-    leaveWords,
     toggle: (module: EAuditModule, action: EPermissionAction) => {
       setSaved(null);
       setDraft((draft) => ({

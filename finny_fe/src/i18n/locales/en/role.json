@@ -126,12 +126,6 @@
       "notice": "Switching on a cell of {{modules}} sends a control notice to the CEO of every company at once",
       "noticeDetail": "This change goes into the month-end report."
     },
-    "leave": {
-      "title": "Unsaved changes will be lost. Leave anyway?",
-      "description": "{{count}} permission cells of the role {{role}} are not saved.",
-      "stay": "Stay",
-      "confirm": "Leave page"
-    },
     "holdersOnly": "{{count}} holders"
   },
   "edit": {

@@ -6,12 +6,9 @@ import {
   releaseUnsavedChanges,
   useCloseQuestion,
   useHasUnsavedChanges,
-  useLeaveWords,
   useReleaseOfUnsavedChanges,
   useUnsavedChanges,
 } from './use-unsaved-changes';
-
-import type { ILeaveWords } from './use-unsaved-changes';
 
 const SampleForm = ({ isDirty }: { isDirty: boolean }) => {
   useUnsavedChanges(isDirty);
@@ -49,51 +46,6 @@ describe('useUnsavedChanges', () => {
 
     other.unmount();
     expect(hasUnsavedChanges()).toBe(false);
-  });
-});
-
-describe('useLeaveWords (TC-08 H53)', () => {
-  const composeWords = (count: number): ILeaveWords => ({
-    question: 'Leave?',
-    consequence: `${count} cells`,
-    stayLabel: 'Stay',
-    leaveLabel: 'Leave',
-    isDestructive: true,
-  });
-
-  it('answers with the words of the form that has its own, beside forms without', () => {
-    const { result } = renderHook(() => useLeaveWords());
-    const plain = render(<SampleForm isDirty />);
-    expect(result.current).toBeNull();
-
-    const worded = renderHook(() => useUnsavedChanges(true, composeWords(1)));
-    expect(result.current).toEqual(composeWords(1));
-
-    act(() => worded.result.current());
-    expect(result.current).toBeNull();
-    plain.unmount();
-    worded.unmount();
-  });
-
-  it('follows the words while the form stays known as unsaved', () => {
-    const { result } = renderHook(() => useLeaveWords());
-    const seen: boolean[] = [];
-    const follower = renderHook(() => {
-      seen.push(useHasUnsavedChanges());
-    });
-    const form = renderHook(({ count }) => useUnsavedChanges(count > 0, composeWords(count)), {
-      initialProps: { count: 1 },
-    });
-    seen.length = 0;
-
-    form.rerender({ count: 2 });
-    expect(result.current?.consequence).toBe('2 cells');
-    expect(seen).not.toContain(false);
-
-    form.rerender({ count: 0 });
-    expect(result.current).toBeNull();
-    follower.unmount();
-    form.unmount();
   });
 });
 

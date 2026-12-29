@@ -21,7 +21,6 @@ import {
 import { routes } from './router';
 
 const LEAVE = 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?';
-const LEAVE_CELLS = 'Thay đổi chưa lưu sẽ mất. Vẫn rời đi?';
 const PROFILE = '/profile';
 const ROLES = '/system/roles';
 const CATALOGS = '/catalogs';
@@ -44,9 +43,9 @@ const clickMenu = async (name: string): Promise<void> => {
   await userEvent.click(within(menu).getByRole('link', { name }));
 };
 
-/** The only dialog on screen but the form it is over, which must be `question`. */
-const answer = async (name: string, question = LEAVE): Promise<void> => {
-  const dialog = await screen.findByRole('dialog', { name: question });
+/** The only dialog on screen but the form it is over. */
+const answer = async (name: string): Promise<void> => {
+  const dialog = await screen.findByRole('dialog', { name: LEAVE });
   expect(screen.getAllByRole('button', { name: 'Ở lại' })).toHaveLength(1);
   await userEvent.click(within(dialog).getByRole('button', { name }));
   await waitFor(() => expect(dialog).not.toBeInTheDocument());
@@ -157,7 +156,6 @@ describe('the change of a temporary password (TC-05 E16)', () => {
 });
 
 describe('the matrix of a role with cells not saved (TC-08)', () => {
-  const COUNT = 'Có 1 ô quyền của vai trò Kế toán chưa lưu.';
   const list = () => within(screen.getByRole('navigation', { name: 'Vai trò' }));
   const switchCell = async (): Promise<HTMLElement> => {
     await screen.findByRole('navigation', { name: 'Vai trò' });
@@ -168,22 +166,20 @@ describe('the matrix of a role with cells not saved (TC-08)', () => {
     return box;
   };
 
-  it('H53 the menu, Back and F5 ask in the words of 5a, with the number of cells', async () => {
+  it('H53 the menu, Back and F5 ask as any form does (5a)', async () => {
     const { goBack, path } = openPage(ROLES);
     const box = await switchCell();
     expect(isUnloadHeld()).toBe(true);
 
     await clickMenu('Tổng quan');
-    expect(await screen.findByText(COUNT)).toBeInTheDocument();
-    await answer('Ở lại', LEAVE_CELLS);
+    await answer('Ở lại');
     await goBack();
-    expect(await screen.findByText(COUNT)).toBeInTheDocument();
-    await answer('Ở lại', LEAVE_CELLS);
+    await answer('Ở lại');
     expect(path()).toBe(ROLES);
     expect(box).toBeChecked();
 
     await goBack();
-    await answer('Rời trang', LEAVE_CELLS);
+    await answer('Vẫn rời đi');
     await waitFor(() => expect(path()).toBe(CATALOGS));
     expect(writes).toEqual([]);
   });
@@ -192,12 +188,12 @@ describe('the matrix of a role with cells not saved (TC-08)', () => {
     const { goBack, path } = openPage(ROLES);
     const box = await switchCell();
     await userEvent.click(list().getByRole('button', { name: 'Quản lý' }));
-    expect(await screen.findByText(COUNT)).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: LEAVE })).toBeInTheDocument();
 
     await goBack();
 
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    await answer('Ở lại', LEAVE_CELLS);
+    await answer('Ở lại');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(path()).toBe(ROLES);
     expect(box).toBeChecked();
