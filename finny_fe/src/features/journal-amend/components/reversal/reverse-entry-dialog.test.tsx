@@ -214,6 +214,26 @@ describe('ReverseEntryDialog', () => {
     ).toBeVisible();
   });
 
+  it('no longer asks for a file while the one just chosen is on its way (1i)', async () => {
+    server.use(
+      http.post('*/journal-entries/attachments/upload', async () => {
+        await delay('infinite');
+      }),
+    );
+    openDialog();
+    await press();
+    expect(await screen.findByText(FILES_MISSING)).toBeVisible();
+
+    await userEvent.upload(
+      screen.getByLabelText<HTMLInputElement>('Chọn tệp', { selector: 'input' }),
+      new File(['%PDF'], 'bien-ban-thanh-ly-orbis.pdf'),
+    );
+
+    expect(await screen.findByText('Đang tải lên…')).toBeVisible();
+    expect(screen.queryByText(FILES_MISSING)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ghi đảo' })).toBeDisabled();
+  });
+
   it('cuts a basis of more than 1.000 characters, and says so (MSG-CHUNG-20)', async () => {
     openDialog();
 
