@@ -131,10 +131,8 @@ const READS_APART: Record<string, string> = {
   'pages/company-detail-page.tsx': 'throws only while there is no company to show',
   'pages/roles-page.tsx': 'a sentence over the matrix, which stays with the cells not saved',
   'pages/user-loader.tsx': 'throws only while there is no user to show',
-  'payroll-request/components/my-payroll-requests.tsx': 'a sentence over the rows, which stay',
   'pending-approval/use-pending-approvals.ts':
     'fails only while neither of its two lists was ever read',
-  'role/components/company-roles-section.tsx': 'a sentence over the roles, which stay',
   'sample-entry/use-sample-entry-cash-flow.ts': 'a sentence in the field it is about',
 };
 
@@ -364,8 +362,10 @@ describe('the source of the screens (US-01 R48)', () => {
     const own = 'approval/components/read-failure.tsx';
     // TC-05 R20 in `fin02-reads.test.tsx`.
     const payroll = 'payroll-request/components/payroll-request-fields.tsx';
+    // No form: TC-07 R47 in `fin01-coverage.test.tsx`.
+    const sessions = 'company/components/deactivate-company-dialog.tsx';
     expect(
-      lists.filter((name) => ![panel, own, payroll].includes(name) && !tested.has(name)),
+      lists.filter((name) => ![panel, own, payroll, sessions].includes(name) && !tested.has(name)),
     ).toEqual([]);
   });
 

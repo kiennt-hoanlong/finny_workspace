@@ -3,8 +3,9 @@ import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 
-import { getErrorTextKey, useOpenDialog } from '@/lib';
-import { Callout, cn } from '@mindra-ui';
+import { ReadFailure } from '@/features/approval';
+import { getErrorTextKey, useKeptRead, useOpenDialog } from '@/lib';
+import { cn } from '@mindra-ui';
 
 import { COMPANY_ROLES_HASH } from '../config';
 import { useCompanyRolesQuery } from '../hooks';
@@ -33,11 +34,13 @@ type TDialog =
  * brings the block into view once its cards are in (UC 4.4, step 6 of "add").
  */
 export const CompanyRolesSection = ({ user, onNotice }: ICompanyRolesSectionProps) => {
-  const { t } = useTranslation('role');
+  const { t } = useTranslation(['role', 'common']);
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const isPointedAt = useLocation().hash === COMPANY_ROLES_HASH;
-  const { data: blocks, error } = useCompanyRolesQuery(user.id);
+  const { data: blocks, failure } = useKeptRead(useCompanyRolesQuery(user.id), {
+    isKeptWhenRefused: true,
+  });
   const { dialog, open, close, finish } = useOpenDialog<TDialog>();
   const isLoaded = blocks !== undefined;
 
@@ -63,8 +66,12 @@ export const CompanyRolesSection = ({ user, onNotice }: ICompanyRolesSectionProp
       >
         {t('companyRoles.title')}
       </h2>
-      {error ? (
-        <Callout title={t(getErrorTextKey(error), { ns: 'common' })} tone="destructive" />
+      {failure ? (
+        <ReadFailure
+          describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
+          error={failure.error}
+          onRetry={failure.onRetry}
+        />
       ) : null}
       {blocks?.length === 0 ? (
         <p className={cn(styles.muted, 'mindra-text-sm-regular')}>{t('companyRoles.empty')}</p>
