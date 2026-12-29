@@ -570,7 +570,7 @@ describe('MyProfile', () => {
       const ended = answerEnd(() => new HttpResponse(null, { status: 204 }));
       await renderProfile();
       await askToEnd();
-      await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Không' }));
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(ended).toEqual([]);

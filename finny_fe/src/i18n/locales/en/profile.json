@@ -44,7 +44,7 @@
     "current": "This session",
     "end": "End",
     "ending": "Ending…",
-    "cancel": "Cancel",
+    "cancel": "No",
     "confirm": "End the session on {{device}}, IP {{ip}}?",
     "confirmWithoutIp": "End the session on {{device}}?",
     "ended": "The session on that device has ended. If you suspect your password has leaked, change it to end every session. If you have lost a device with Lark open, ask an administrator to lock your Finny account",

@@ -44,7 +44,7 @@
     "current": "Phiên hiện tại",
     "end": "Kết thúc",
     "ending": "Đang kết thúc…",
-    "cancel": "Hủy",
+    "cancel": "Không",
     "confirm": "Kết thúc phiên trên {{device}}, IP {{ip}}?",
     "confirmWithoutIp": "Kết thúc phiên trên {{device}}?",
     "ended": "Đã kết thúc phiên trên thiết bị đó. Nếu nghi lộ mật khẩu, hãy đổi mật khẩu để kết thúc mọi phiên. Nếu mất thiết bị đang mở Lark, hãy báo quản trị viên khóa tài khoản Finny của bạn",

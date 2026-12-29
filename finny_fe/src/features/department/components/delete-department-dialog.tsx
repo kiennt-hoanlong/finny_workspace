@@ -60,7 +60,7 @@ export const DeleteDepartmentDialog = ({
       </DialogHeader>
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
-          {t('form.cancel')}
+          {t('delete.no')}
         </Button>
         <Button disabled={isPending} onClick={handleConfirm} variant="destructive">
           {t('action.delete')}
