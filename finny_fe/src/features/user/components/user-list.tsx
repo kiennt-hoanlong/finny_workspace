@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
 import { useRereadLostFilters } from '@/features/list-filter';
-import { isApiError } from '@/lib';
+import { useKeptRead } from '@/lib';
 import { Card, cn, formatVnNumber, getPageRange, Pagination } from '@mindra-ui';
 
 import { useUserListParams, useUsersQuery } from '../hooks';
@@ -20,33 +20,34 @@ const PAGE_SIZES = [USER_LIST_PAGE_SIZE];
 /** The list always has 50 rows a page (FIN-01 Bảng 3.8): the size select offers nothing else. */
 const keepPageSize = (): void => {};
 
-/** The users of the working company (FIN-01 UC 4.4, main flow), a page at a time. */
+/** The users of the working company (FIN-01 UC 4.4, main flow), a page at a time: the page read stays while reading it again fails. */
 export const UserList = ({ loading, renderError }: IUserListProps) => {
   const { t } = useTranslation('user');
   const [params, setParams] = useUserListParams();
-  const query = useUsersQuery(toUserListQuery(params));
+  const { data, failure, isReading } = useKeptRead(useUsersQuery(toUserListQuery(params)));
   const rereadLostFilters = useRereadLostFilters(userKeys.filters());
   const companyName = useSessionQuery().data?.activeCompany?.name;
 
-  const handleRetry = (): void => {
-    void query.refetch();
-    rereadLostFilters();
-  };
   const handleChangePage = (page: number): void => {
     void setParams({ page });
   };
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    return renderError({ onRetry: handleRetry, requestId, error: query.error });
+  if (failure) {
+    return renderError({
+      ...failure,
+      onRetry: () => {
+        failure.onRetry();
+        rereadLostFilters();
+      },
+    });
   }
+  if (!data) return loading;
 
-  const { items, meta } = query.data;
+  const { items, meta } = data;
   const { from, to } = getPageRange(meta.page, USER_LIST_PAGE_SIZE, meta.total);
 
   return (
-    <Card aria-busy={query.isFetching} className={styles.listCard}>
+    <Card aria-busy={isReading} className={styles.listCard}>
       {items.length > 0 ? (
         <>
           <UserTable companyName={companyName} users={items} />
