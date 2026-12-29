@@ -12,9 +12,15 @@ export interface IAccountLeft {
   currencyCode: string | null;
 }
 
-/** The books keep amounts to the hundredth: added as whole hundredths, 0,1 + 0,2 - 0,3 is 0. */
-const sum = (amounts: readonly number[]): number =>
-  amounts.reduce((total, amount) => total + Math.round(amount * 100), 0) / 100;
+/**
+ * The books keep amounts to the hundredth: added as whole hundredths, 0,1 + 0,2 - 0,3 is 0. Apart
+ * from the whole dong: 15 digits of them and two decimals are more than a number holds.
+ */
+const sum = (amounts: readonly number[]): number => {
+  const dong = amounts.reduce((total, amount) => total + Math.trunc(amount), 0);
+  const hundredths = amounts.reduce((total, amount) => total + Math.round((amount % 1) * 100), 0);
+  return dong + hundredths / 100;
+};
 
 const groupBy = (
   rows: readonly IAccountRemainder[],

@@ -1,4 +1,9 @@
-import { EApiErrorCode, ELedgerPartnerScope, ELedgerPartyKind } from '@finny/shared';
+import {
+  EApiErrorCode,
+  ELedgerPartnerScope,
+  ELedgerPartyKind,
+  JOURNAL_AMOUNT_MAX,
+} from '@finny/shared';
 import { http, HttpResponse } from 'msw';
 
 import { ApiContractError } from '@/lib';
@@ -160,6 +165,16 @@ describe('ledger API', () => {
       const ledger = await getAccountLedger(requestOf(accountLedgerFixture));
 
       expect(ledger.lines[0]?.foreign).toEqual(foreign);
+    });
+
+    it('takes a total past the largest amount of a line, whatever its size (BA-Q-090)', async () => {
+      const totalDebit = 10 * JOURNAL_AMOUNT_MAX;
+      answerLedgerWith({ ...accountLedgerFixture, totalDebit });
+
+      const ledger = await getAccountLedger(requestOf(accountLedgerFixture));
+
+      expect(totalDebit).toBeGreaterThan(Number.MAX_SAFE_INTEGER);
+      expect(ledger.totalDebit).toBe(totalDebit);
     });
 
     it.each([

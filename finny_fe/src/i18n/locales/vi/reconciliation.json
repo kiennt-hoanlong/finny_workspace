@@ -96,7 +96,6 @@
     "note": "Ghi chú xử lý",
     "notePlaceholder": "Nhập nguyên nhân và cách xử lý",
     "noteRequired": "Chưa có ghi chú xử lý. Hãy nhập nguyên nhân và cách xử lý",
-    "noteTooLong": "Ghi chú xử lý tối đa {{max}} ký tự",
     "mark": "Đánh dấu đã xử lý",
     "recalculate": "Tính lại số dư từ sổ",
     "hint": "Đã tìm ra và sửa nguyên nhân bằng bút toán: bấm Đánh dấu đã xử lý. Bút toán đúng mà số dư lưu sai: bấm Tính lại số dư từ sổ",

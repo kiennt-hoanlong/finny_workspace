@@ -1,13 +1,18 @@
-import { EJournalEntryInputMode, EJournalIssueCode } from '@finny/shared';
+import {
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  JOURNAL_DESCRIPTION_MAX_LENGTH,
+} from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { DATE_INVALID_KEY, getWriteErrorText, isApiError } from '@/lib';
+import { getWriteErrorText, isApiError } from '@/lib';
 
 import { formatEntryChange } from '../../entry-change-text';
 import { formatJournalErrorCode, useJournalIssueText } from '../../issue-text';
 import { readJournalIssues } from '../../issues';
 import { useRefusedEntry } from './use-refused-entry';
+import { useRefusedRows } from './use-refused-rows';
 
 import type { IJournalIssue } from '@finny/shared';
 import type { FieldErrors } from 'react-hook-form';
@@ -20,6 +25,7 @@ const FIELD_NAMES = [
   'documentDate',
   'documentTypeId',
   'documentNumber',
+  'description',
   'currencyCode',
 ] as const;
 
@@ -51,28 +57,12 @@ const getFieldOf = ({ code, field }: IJournalIssue): TEntryFieldName | null => {
   return FIELD_NAMES.find((name) => name === field) ?? null;
 };
 
-/** The rows the form itself refused to send, each with its sentence. */
-const getUnfilledRows = (
-  errors: FieldErrors<TEntryFormValues>,
-  values: TEntryFormValues,
-): { row: number; key: string }[] => {
-  if (values.inputMode === EJournalEntryInputMode.Pair) {
-    return values.pairs.flatMap((_pair, row) => {
-      const pairErrors = errors.pairs?.[row];
-      const keys = [
-        pairErrors?.debitAccount?.message,
-        pairErrors?.creditAccount?.message,
-        // Said once for the row, whichever side it is on.
-        pairErrors?.debit?.dueDate?.message ?? pairErrors?.credit?.dueDate?.message,
-      ];
-      return keys.flatMap((key) => (key ? [{ row, key }] : []));
-    });
-  }
-  return values.lines.flatMap((_line, row) => {
-    const lineErrors = errors.lines?.[row];
-    const keys = [lineErrors?.account?.message, lineErrors?.dueDate?.message];
-    return keys.flatMap((key) => (key ? [{ row, key }] : []));
-  });
+/** The form refuses a longer description itself, as the server would. */
+const DESCRIPTION_TOO_LONG: IJournalIssue = {
+  code: EJournalIssueCode.EntryTextTooLong,
+  severity: EJournalIssueSeverity.Error,
+  field: 'description',
+  params: { maxLength: JOURNAL_DESCRIPTION_MAX_LENGTH },
 };
 
 interface IEntryFormReportInput {
@@ -107,6 +97,7 @@ export const useEntryFormReport = ({
   const { t } = useTranslation('journal');
   const { t: tCommon } = useTranslation('common');
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
+  const refusedRows = useRefusedRows(errors, values);
   const refused = useRefusedEntry(error, { values, documentNumber, rowKeys });
   const { slots } = refused;
   const describe = useJournalIssueText();
@@ -136,19 +127,16 @@ export const useEntryFormReport = ({
     const field = t('entryForm.general.documentDate');
     fieldTexts.documentDate = t(errors.documentDate.message, { field });
   }
-  const unfilled = [
-    ...getUnfilledRows(errors, values),
-    ...unsureRows.map((row) => ({ row, key: 'entryForm.error.dueDateUnsure' })),
+  if (errors.description) fieldTexts.description = tell(DESCRIPTION_TOO_LONG) ?? undefined;
+  const stoppedRows = [
+    ...refusedRows,
+    ...unsureRows.map((row) => ({
+      row,
+      text: t('entryForm.error.dueDateUnsure', { lineNo: row + 1 }),
+    })),
   ];
-  const tellRow = (key: string, lineNo: number): string =>
-    key === DATE_INVALID_KEY
-      ? t('entryForm.error.ofLine', {
-          lineNo,
-          sentence: t(DATE_INVALID_KEY, { field: t('entryForm.lines.dueDate') }),
-        })
-      : t(key, { lineNo });
-  const lineTexts = unfilled.map(({ row, key }) => tellRow(key, row + 1));
-  const invalidRows = unfilled.map(({ row }) => row);
+  const lineTexts = stoppedRows.flatMap(({ text }) => text ?? []);
+  const invalidRows = stoppedRows.map(({ row }) => row);
   const general: string[] = [];
 
   issues.forEach((issue) => {
@@ -176,11 +164,13 @@ export const useEntryFormReport = ({
   };
   const notice = getNotice();
   const isGeneralInNotice = !isMarked && general.length === 1;
+  const said = isGeneralInNotice ? lineTexts : [...lineTexts, ...general];
 
   return {
     fieldTexts,
     invalidRows,
-    lineTexts: isGeneralInNotice ? lineTexts : [...lineTexts, ...general],
+    // The two lines of a pair are one row: what is wrong with both is said once.
+    lineTexts: [...new Set(said)],
     notice,
   };
 };

@@ -241,7 +241,12 @@ describe('UF-2 once the entry read again has changed', () => {
       'href',
       '/ledger/entries/je-2027-00006',
     );
+    // BA-Q-100: what is left to do with it, and none of the three corrections.
+    expect(screen.getByRole('link', { name: 'Nhân bản' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Lập lại bút toán đúng' })).toBeVisible();
+    ['Sửa', 'Hủy bút toán', 'Ghi đảo (quy định bắt buộc)'].forEach((name) => {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    });
     expect(router.state.location.pathname).toBe(ENTRY_PATH);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

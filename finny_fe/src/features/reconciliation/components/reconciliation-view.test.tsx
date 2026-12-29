@@ -5,7 +5,7 @@ import {
   EReconciliationRunKind,
   ERunDiscrepancyList,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -202,6 +202,42 @@ describe('ReconciliationView', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(writes).toBe(0);
   });
+
+  // Both buttons need the note: a longer one is refused by either (UC 4.13, bước 8, 9).
+  it.each(['Đánh dấu đã xử lý', 'Tính lại số dư từ sổ'])(
+    'cuts a note pasted past 1.000 characters, and "%s" sends none longer (MSG-CHUNG-20, 21)',
+    async (action) => {
+      signInWith(CONFIRM, mindraFixture);
+      let writes = 0;
+      const answer = () => {
+        writes += 1;
+        return HttpResponse.json({ closedCount: 1 });
+      };
+      server.use(http.post(RESOLVE_URL, answer), http.post(RECALCULATE_URL, answer));
+      renderView();
+      const note = await screen.findByRole('textbox', { name: 'Ghi chú xử lý' });
+
+      await userEvent.click(note);
+      await userEvent.paste('a'.repeat(1200));
+
+      expect(
+        await screen.findByText(
+          'Ghi chú xử lý tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+        ),
+      ).toBeVisible();
+      expect(note).toHaveValue('a'.repeat(1000));
+
+      // Past what the box takes, as a script would put it there.
+      fireEvent.change(note, { target: { value: 'a'.repeat(1001) } });
+      await userEvent.click(screen.getByRole('button', { name: action }));
+
+      const refusal = 'Ghi chú xử lý tối đa 1.000 ký tự. Hãy rút gọn';
+      expect(await screen.findByText(refusal)).toBeVisible();
+      expect(note).toHaveAccessibleDescription(refusal);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(writes).toBe(0);
+    },
+  );
 
   it('marks the line with its note and says how many lines it closed (bước 8)', async () => {
     signInWith(CONFIRM, mindraFixture);

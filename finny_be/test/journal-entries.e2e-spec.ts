@@ -15,6 +15,8 @@ import {
   EJournalIssueSeverity,
   EMissingAttachmentReason,
   EPermissionAction,
+  JOURNAL_AMOUNT_MAX,
+  JOURNAL_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINE_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINES_MAX,
 } from '@finny/shared';
@@ -239,6 +241,73 @@ describe('Journal entries: drafts (e2e)', () => {
       expect(saved.lines).toHaveLength(JOURNAL_LINES_MAX);
       const changed = await api.update(saved.id, { ...body, version: saved.version });
       expect(changed.status).toBe(200);
+    });
+
+    it('keeps the longest texts, and every dong of the largest amounts (BA-Q-089, BA-Q-090)', async () => {
+      const description = 'ữ'.repeat(JOURNAL_DESCRIPTION_MAX_LENGTH);
+      const lines = Array.from({ length: 11 }, () => [
+        lineOf(books.accounts.expense, { debit: JOURNAL_AMOUNT_MAX }),
+        lineOf(books.accounts.vat, { credit: JOURNAL_AMOUNT_MAX }),
+      ]).flat();
+
+      const saved = await createDraft(entryOf(books, lines, { description }));
+
+      expect(saved.description).toBe(description);
+      expect(new Set(saved.lines.map(({ debit, credit }) => debit + credit))).toEqual(
+        new Set([999_999_999_999_999]),
+      );
+      const { totalAmount } = await app.prisma.journalEntry.findUniqueOrThrow({
+        where: { id: saved.id },
+        select: { totalAmount: true },
+      });
+      // Past what a number holds: added up as one, it would end in 88.
+      expect(totalAmount.toFixed()).toBe('10999999999999989');
+    });
+
+    it('refuses longer ones at their fields, all at once, and saves nothing (MSG-CHUNG-21)', async () => {
+      const amount = JOURNAL_AMOUNT_MAX + 1;
+
+      const reply = await api.create(
+        entryOf(
+          books,
+          [
+            lineOf(books.accounts.expense, { debit: amount }, { description: 'a'.repeat(256) }),
+            lineOf(books.accounts.vat, { credit: amount }),
+          ],
+          { description: 'a'.repeat(300) },
+        ),
+      );
+
+      expect(reply.status).toBe(422);
+      const refusal = issuesRefusalSchema.parse(reply.body);
+      expect(refusal.code).toBe(EApiErrorCode.JournalEntryInvalid);
+      expect(
+        refusal.details.map(({ code, lineNo, field, params }) => [code, lineNo, field, params]),
+      ).toEqual([
+        [EJournalIssueCode.EntryTextTooLong, undefined, 'description', { maxLength: 255 }],
+        [EJournalIssueCode.LineAmountTooLong, 1, 'debit', { maxDigits: 15 }],
+        [EJournalIssueCode.LineTextTooLong, 1, 'description', { maxLength: 255 }],
+        [EJournalIssueCode.LineAmountTooLong, 2, 'credit', { maxDigits: 15 }],
+      ]);
+      expect(await countEntries()).toBe(0);
+    });
+
+    it('answers a number that is no amount at all as malformed, not with an error of its own', async () => {
+      const body = entryOf(
+        books,
+        [
+          lineOf(books.accounts.expense, { debit: 1e308, credit: 1e308 }, { foreignAmount: '1' }),
+          lineOf(books.accounts.vat, { credit: 1e308 }),
+        ],
+        { currencyCode: 'USD' },
+      );
+
+      const replies = [await api.create(body), await api.validate(body)];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        [400, EApiErrorCode.ValidationFailed],
+        [400, EApiErrorCode.ValidationFailed],
+      ]);
     });
 
     it('refuses a draft with every error at once, and saves nothing (UC 4.2 step 9)', async () => {

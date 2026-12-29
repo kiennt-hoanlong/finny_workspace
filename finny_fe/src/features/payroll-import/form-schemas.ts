@@ -67,9 +67,7 @@ export const cancelPayrollImportSchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'payrollImport:action.cancel.reason.required', abort: true })
-    .max(PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH, {
-      error: 'payrollImport:action.cancel.reason.tooLong',
-    }),
+    .max(PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH, { error: 'common:input.tooLong' }),
 });
 
 export type TCancelPayrollImportValues = z.input<typeof cancelPayrollImportSchema>;

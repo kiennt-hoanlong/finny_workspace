@@ -4,8 +4,10 @@ import {
   EJournalIssueSeverity,
   IJournalEntryInput,
   IJournalIssue,
+  sumDong,
   TJournalIssueParam,
 } from '@finny/shared';
+import { Prisma } from '@prisma/client';
 import { composeContraAccountText, IContraLine } from './journal-pairs.rules';
 
 const blankToNull = (text: string | null): string | null => (text?.trim() ? text.trim() : null);
@@ -34,9 +36,9 @@ export const normalizeEntryHeader = <TInput extends IJournalEntryInput>(input: T
 export const composeContraTexts = (lines: readonly IContraLine[]): string[] =>
   lines.map((line) => composeContraAccountText(line, lines));
 
-/** Bảng 4.2b: an entry in dong adds up its debits. */
-export const totalOf = (lines: readonly { debit: number }[]): number =>
-  lines.reduce((total, { debit }) => total + debit, 0);
+/** Bảng 4.2b: an entry in dong adds up its debits, to the dong whatever their size. */
+export const totalOf = (lines: readonly { debit: number }[]): Prisma.Decimal =>
+  new Prisma.Decimal(String(sumDong(lines.map(({ debit }) => debit))));
 
 /** D-14: what a save of a draft does to its saved lines. */
 export interface ILinePlan<TLine> {

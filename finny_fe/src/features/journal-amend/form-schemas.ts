@@ -18,7 +18,7 @@ export const cancelEntrySchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'journalAmend:cancel.reasonRequired', abort: true })
-    .max(JOURNAL_CANCEL_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
+    .max(JOURNAL_CANCEL_REASON_MAX_LENGTH, { error: 'common:input.tooLong' }),
 });
 
 export type TCancelEntryValues = z.input<typeof cancelEntrySchema>;
@@ -55,7 +55,7 @@ export const amendReasonSchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'journalAmend:amend.reasonRequired', abort: true })
-    .max(JOURNAL_AMEND_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
+    .max(JOURNAL_AMEND_REASON_MAX_LENGTH, { error: 'common:input.tooLong' }),
 });
 
 export type TAmendReasonValues = z.input<typeof amendReasonSchema>;
@@ -69,7 +69,7 @@ export const attachFilesSchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'journalAmend:attach.reasonRequired', abort: true })
-    .max(JOURNAL_ATTACHMENT_REASON_MAX_LENGTH, { error: 'journalAmend:reasonTooLong' }),
+    .max(JOURNAL_ATTACHMENT_REASON_MAX_LENGTH, { error: 'common:input.tooLong' }),
 });
 
 export type TAttachFilesValues = z.input<typeof attachFilesSchema>;

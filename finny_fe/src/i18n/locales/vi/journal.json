@@ -204,7 +204,7 @@
       "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "Dòng {{lineNo}}: hạn thanh toán phải từ ngày chứng từ trở đi. Hãy sửa hạn thanh toán",
       "DOCUMENT_INFO_MISSING": "Bút toán chưa có đủ loại chứng từ, số chứng từ và ngày chứng từ. Hãy nhập đủ rồi ghi sổ",
       "DOCUMENT_INFO_MISSING_AMENDED": "Bút toán chưa có đủ loại chứng từ, số chứng từ và ngày chứng từ. Hãy nhập đủ rồi bấm Lưu",
-      "DOCUMENT_SEQUENCE_CLOSED": "Dãy số tự động của {{documentType}} đã đóng vì kỳ {{period}} đã khóa. Hãy tự nhập số chứng từ",
+      "DOCUMENT_SEQUENCE_CLOSED": "Dãy số {{documentType}} {{cycle}} đã đóng vì kỳ {{period}} đã khóa. Hãy sửa ngày chứng từ, gõ số của chứng từ hoặc mở lại kỳ {{period}}",
       "LINE_ACCOUNT_NOT_POSTABLE": "Dòng {{lineNo}}: tài khoản {{accountCode}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng",
       "LINE_ACCOUNT_NOT_POSTABLE_SUBSTITUTE": "Dòng {{lineNo}}: tài khoản {{accountCode}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng, như {{substitute}}",
       "LINE_REFERENCE_INACTIVE": "Dòng {{lineNo}}: {{item}} {{reference}} không dùng được. Hãy chọn {{item}} đang dùng",
@@ -228,7 +228,9 @@
       "cycleMonth": "tháng {{month}}",
       "LINE_DONG_MISSING": "Dòng {{lineNo}}: tài khoản {{accountCode}} có {{amount}} {{currency}} mà chưa có số tiền Việt, chưa tính được tỷ giá. Hãy nhập số tiền Việt",
       "LINE_FOREIGN_CASH_IN_DONG": "Dòng {{lineNo}}: tài khoản {{accountCode}} chỉ dùng với loại tiền ngoại tệ mà bút toán đang có loại tiền VND. Hãy đổi loại tiền của bút toán sang ngoại tệ",
-      "PAIR_INVALID": "Dòng {{lineNo}}: mỗi cặp cần một tài khoản Nợ, một tài khoản Có và một số tiền lớn hơn 0"
+      "PAIR_INVALID": "Dòng {{lineNo}}: mỗi cặp cần một tài khoản Nợ, một tài khoản Có và một số tiền lớn hơn 0",
+      "LINE_AMOUNT_TOO_LONG": "{{field}} là số nguyên đồng, tối đa {{max}} chữ số. Hãy nhập lại",
+      "LINE_FOREIGN_AMOUNT_TOO_LONG": "Số tiền nguyên tệ tối đa {{max}} chữ số phần nguyên. Hãy nhập lại"
     },
     "mode": {
       "label": "Kiểu nhập",

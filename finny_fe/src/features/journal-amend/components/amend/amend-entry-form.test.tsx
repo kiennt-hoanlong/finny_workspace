@@ -6,7 +6,7 @@ import {
   EJournalEntryStatus,
   EJournalIssueSeverity,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -111,6 +111,43 @@ describe('AmendEntryForm', () => {
     await userEvent.type(reason, '{Enter}');
 
     await waitFor(() => expect(sent).toBe(1));
+  });
+
+  it('cuts a reason pasted past 1.000 characters, and sends none longer (MSG-CHUNG-20, 21)', async () => {
+    let sent = 0;
+    server.use(
+      http.post(AMEND_URL, () => {
+        sent += 1;
+        return HttpResponse.json(amendedJournalEntryFixture);
+      }),
+    );
+    renderForm();
+    const reason = await screen.findByRole('textbox', { name: 'Lý do' });
+
+    await userEvent.click(reason);
+    await userEvent.paste('a'.repeat(1200));
+
+    expect(
+      await screen.findByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+    ).toBeVisible();
+    expect(reason).toHaveValue('a'.repeat(1000));
+
+    fireEvent.change(reason, { target: { value: 'a'.repeat(1001) } });
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText('Lý do tối đa 1.000 ký tự. Hãy rút gọn')).toBeVisible();
+    expect(sent).toBe(0);
+  });
+
+  it('says a missing reason with what is wrong with the entry, not after it', async () => {
+    renderForm();
+    const description = await screen.findByRole('textbox', { name: 'Diễn giải' });
+
+    fireEvent.change(description, { target: { value: 'a'.repeat(256) } });
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText('Diễn giải tối đa 255 ký tự. Hãy rút gọn')).toBeVisible();
+    expect(await screen.findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeVisible();
   });
 
   it('sends the entry without its type and number, with the reason, then opens it again', async () => {

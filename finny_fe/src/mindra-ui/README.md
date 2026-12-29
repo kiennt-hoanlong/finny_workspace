@@ -15,7 +15,7 @@ mindra-ui/
 ├── styles/         index.css (entry), tokens/*.css and typography.css (generated), base.css
 ├── icons/          icon.tsx (base) + one generated file per Figma icon
 ├── components/     Button (+ buttonVariants), IconButton (+ tooltip), SplitButton (+ menu), Input,
-│                   NumberInput, DateInput (+ Calendar), Calendar, Lookup (align start / end), Select,
+│                   NumberInput, DecimalInput, DateInput (+ Calendar), Calendar, Lookup (align start / end), Select,
 │                   Field (vertical / horizontal), Checkbox, Switch, Badge, Card, Tabs (block / line),
 │                   Tooltip, Dialog, Callout, Skeleton, Menu (+ MenuItem, MenuGroup, MenuSeparator,
 │                   MenuHeader), Popover (+ PopoverPanel), PageSizeSelect,

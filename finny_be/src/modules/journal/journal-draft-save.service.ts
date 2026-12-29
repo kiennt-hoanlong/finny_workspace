@@ -203,7 +203,7 @@ export class JournalDraftSaveService {
   snapshotOf(prepared: IPreparedEntry): Record<string, unknown> {
     return composeEntrySnapshot(
       { ...prepared.header, lines: prepared.lines },
-      prepared.totalAmount,
+      prepared.totalAmount.toNumber(),
     );
   }
 

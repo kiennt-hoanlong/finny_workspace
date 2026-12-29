@@ -36,16 +36,23 @@ import {
   IsUUID,
   Matches,
   Max,
-  MaxLength,
   Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { NullableIdField, NullableTextField } from '../../../common/dto/form-fields';
+import {
+  NullableIdField,
+  NullableTextField,
+  ServiceCheckedNullableTextField,
+} from '../../../common/dto/form-fields';
 import { trimText } from '../../../common/dto/transforms';
 
 /** `journal_entry_attachments.fileCategory` is a varchar(40). */
 const FILE_CATEGORY_MAX_LENGTH = 40;
+/** What reads as an amount in a foreign currency, past the limit of its box or not. */
+const FOREIGN_AMOUNT_SHAPE = /^\d{1,30}(\.\d{1,2})?$/;
+/** As many digits in dong. Without an end two amounts could add up to Infinity, which is no answer. */
+const AMOUNT_SHAPE_MAX = 1e30;
 export const CURRENCY_CODE_PATTERN = /^[A-Z]{3}$/;
 export const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -64,12 +71,18 @@ const NullableDayField = (description: string): PropertyDecorator =>
     IsISO8601({ strict: true }),
   );
 
-const NullablePatternField = (pattern: RegExp, description: string): PropertyDecorator =>
+/** Too many digits pass here: the service answers them with the issues of the line. */
+const ForeignAmountField = (): PropertyDecorator =>
   applyDecorators(
-    ApiProperty({ type: String, nullable: true, pattern: pattern.source, description }),
+    ApiProperty({
+      type: String,
+      nullable: true,
+      pattern: FOREIGN_AMOUNT_PATTERN.source,
+      description: 'The amount in the currency of the entry',
+    }),
     ValidateIf((_object: object, value: unknown) => value !== null),
     IsString(),
-    Matches(pattern),
+    Matches(FOREIGN_AMOUNT_SHAPE),
   );
 
 /**
@@ -78,13 +91,16 @@ const NullablePatternField = (pattern: RegExp, description: string): PropertyDec
  */
 const IgnoredField = (): PropertyDecorator => applyDecorators(ApiHideProperty(), Allow());
 
-/** An amount in dong: a whole number, one of the two sides 0 (checked with the issues). */
+/**
+ * An amount in dong: a whole number, one of the two sides 0. Which side, and how many digits it
+ * has, is checked with the issues.
+ */
 const AmountField = (): PropertyDecorator =>
   applyDecorators(
     ApiProperty({ type: Number, minimum: 0, maximum: JOURNAL_AMOUNT_MAX }),
     IsInt(),
     Min(0),
-    Max(JOURNAL_AMOUNT_MAX),
+    Max(AMOUNT_SHAPE_MAX),
   );
 
 /** Bảng 4.2b: one line. What breaks a business rule is answered as an issue, all at once. */
@@ -134,7 +150,7 @@ export class JournalEntryLineDto implements IJournalEntryLineInput {
   @NullableDayField('The due date')
   dueDate!: string | null;
 
-  @NullablePatternField(FOREIGN_AMOUNT_PATTERN, 'The amount in the currency of the entry')
+  @ForeignAmountField()
   foreignAmount!: string | null;
 
   @ApiProperty({ enum: Object.values(EExchangeRateType), nullable: true })
@@ -142,7 +158,7 @@ export class JournalEntryLineDto implements IJournalEntryLineInput {
   @IsIn(Object.values(EExchangeRateType))
   rateType!: EExchangeRateType | null;
 
-  @NullableTextField(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH)
+  @ServiceCheckedNullableTextField(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH)
   description!: string | null;
 
   @IgnoredField()
@@ -205,10 +221,10 @@ export class JournalEntryInputDto implements IJournalEntryInput {
   @NullableTextField(DOCUMENT_NUMBER_MAX_LENGTH)
   expectedDocumentNumber!: string | null;
 
+  /** Too long, it passes here: the service answers it with the issues of the entry. */
   @ApiProperty({ type: String, maxLength: JOURNAL_DESCRIPTION_MAX_LENGTH })
   @Transform(trimText)
   @IsString()
-  @MaxLength(JOURNAL_DESCRIPTION_MAX_LENGTH)
   description!: string;
 
   @ApiProperty({ type: String, pattern: CURRENCY_CODE_PATTERN.source })

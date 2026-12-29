@@ -10,7 +10,7 @@ export const resolveFormSchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'reconciliation:resolve.noteRequired' })
-    .max(DISCREPANCY_NOTE_MAX_LENGTH, { error: 'reconciliation:resolve.noteTooLong' }),
+    .max(DISCREPANCY_NOTE_MAX_LENGTH, { error: 'common:input.tooLong' }),
 });
 
 export type TResolveFormValues = z.infer<typeof resolveFormSchema>;

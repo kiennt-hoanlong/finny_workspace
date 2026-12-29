@@ -1,6 +1,8 @@
 import { INumberingFormat, TPayrollColumnTotals } from '@finny/shared';
+import { Prisma } from '@prisma/client';
 import { composeContraTexts, totalOf } from './journal-entry-draft.rules';
 import { formatSequenceNumber, INumberingCycle } from './journal-numbering.rules';
+import { IBalanceAccount, partyDimensionOf } from './ledger-balance.rules';
 import { IPayrollTakenRow } from './payroll-import-file.rules';
 
 /**
@@ -21,12 +23,19 @@ const ACCOUNT = {
 
 export const PAYROLL_ACCOUNT_CODES: readonly string[] = Object.values(ACCOUNT);
 
-/** The lines that say whom they are about: what is owed to the employee, or by them. */
-const EMPLOYEE_ACCOUNT_CODES: readonly string[] = [
-  ACCOUNT.Payable,
-  ACCOUNT.Advance,
-  ACCOUNT.OtherReceivable,
-];
+/** What an employee owes, held back from their pay. */
+const DEDUCTION_ACCOUNT_CODES: readonly string[] = [ACCOUNT.Advance, ACCOUNT.OtherReceivable];
+
+/** An account of Bảng 4.16b, with what tells whether its lines are kept by person. */
+export type TPayrollAccount = Pick<IBalanceAccount, 'id' | 'requiresEmployee' | 'tracksPartner'>;
+
+/**
+ * QT-82 e: a line of 3341 always says whose pay it is. One of a deduction does when the lines of its
+ * account are kept by person; on any other account it names nobody (BA-Q-093).
+ */
+const namesEmployee = (code: string, account: TPayrollAccount): boolean =>
+  code === ACCOUNT.Payable ||
+  (DEDUCTION_ACCOUNT_CODES.includes(code) && partyDimensionOf(account) !== null);
 
 /** "Phiếu kế toán", the document type of every payroll entry. */
 export const PAYROLL_DOCUMENT_TYPE_CODE = 'PKT';
@@ -54,13 +63,13 @@ export interface IPayrollEntryLine {
 
 export interface IPayrollEntryDraft {
   lines: IPayrollEntryLine[];
-  totalAmount: number;
+  totalAmount: Prisma.Decimal;
 }
 
 /** What the lines point to besides the row itself. */
 export interface IPayrollEntryTargets {
   /** By code: each of `PAYROLL_ACCOUNT_CODES`. */
-  accountIds: ReadonlyMap<string, string>;
+  accounts: ReadonlyMap<string, TPayrollAccount>;
   /** "Lương và các khoản trích theo lương"; `null` when the catalogue has none. */
   expenseItemId: string | null;
 }
@@ -105,7 +114,7 @@ const composePostings = (expenseCode: string, amounts: TPayrollColumnTotals): IP
  */
 export const composePayrollEntry = (
   { employee, expenseAccount, departmentId, amounts }: IPayrollTakenRow,
-  { accountIds, expenseItemId }: IPayrollEntryTargets,
+  { accounts, expenseItemId }: IPayrollEntryTargets,
 ): IPayrollEntryDraft => {
   const sides = composePostings(expenseAccount.code, amounts).flatMap(({ debitCode, credits }) => {
     const kept = credits.filter(([, amount]) => amount > 0);
@@ -120,20 +129,26 @@ export const composePayrollEntry = (
   const placed = sides.map((side, index) => ({ ...side, lineNo: index + 1, pairNo: null }));
   const contraTexts = composeContraTexts(placed);
   const lines = placed.map(({ accountCode, lineNo, debit, credit }, index): IPayrollEntryLine => {
-    const isExpense = accountCode === expenseAccount.code;
-    const accountId = isExpense ? expenseAccount.id : accountIds.get(accountCode);
-    if (accountId === undefined) {
+    const line = { lineNo, debit, credit, contraAccountText: contraTexts[index] ?? '' };
+    if (accountCode === expenseAccount.code) {
+      return {
+        ...line,
+        accountId: expenseAccount.id,
+        employeeId: null,
+        departmentId,
+        expenseItemId,
+      };
+    }
+    const account = accounts.get(accountCode);
+    if (account === undefined) {
       throw new Error(`Payroll account ${accountCode} was not looked up`);
     }
     return {
-      lineNo,
-      accountId,
-      debit,
-      credit,
-      employeeId: EMPLOYEE_ACCOUNT_CODES.includes(accountCode) ? employee.id : null,
-      departmentId: isExpense ? departmentId : null,
-      expenseItemId: isExpense ? expenseItemId : null,
-      contraAccountText: contraTexts[index] ?? '',
+      ...line,
+      accountId: account.id,
+      employeeId: namesEmployee(accountCode, account) ? employee.id : null,
+      departmentId: null,
+      expenseItemId: null,
     };
   });
   return { lines, totalAmount: totalOf(lines) };

@@ -51,7 +51,7 @@
     "failed": "The entry was not cancelled",
     "done": "Entry {{entryNumber}} cancelled"
   },
-  "reasonTooLong": "The reason takes at most {{max}} characters. Make it shorter",
+  "reason": "Reason",
   "reverse": {
     "title": "Reverse entry {{entryNumber}}",
     "description": "Finny makes a reversal with debit and credit swapped, gives it new numbers and posts it at once. Entry {{entryNumber}} becomes Reversed.",

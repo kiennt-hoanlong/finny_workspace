@@ -204,7 +204,7 @@
       "LINE_DUE_DATE_BEFORE_DOCUMENT_DATE": "Line {{lineNo}}: the due date must be on or after the document date. Change the due date",
       "DOCUMENT_INFO_MISSING": "The entry lacks its document type, document number or document date. Fill them in, then post",
       "DOCUMENT_INFO_MISSING_AMENDED": "The entry lacks its document type, document number or document date. Fill them in, then press Save",
-      "DOCUMENT_SEQUENCE_CLOSED": "The automatic numbering of {{documentType}} is closed because period {{period}} is locked. Type the document number yourself",
+      "DOCUMENT_SEQUENCE_CLOSED": "The {{documentType}} sequence {{cycle}} is closed because period {{period}} is locked. Change the document date, type the number of the document or reopen period {{period}}",
       "LINE_ACCOUNT_NOT_POSTABLE": "Line {{lineNo}}: account {{accountCode}} cannot be used. Choose an account in use without child accounts",
       "LINE_ACCOUNT_NOT_POSTABLE_SUBSTITUTE": "Line {{lineNo}}: account {{accountCode}} cannot be used. Choose an account in use without child accounts, such as {{substitute}}",
       "LINE_REFERENCE_INACTIVE": "Line {{lineNo}}: {{item}} {{reference}} cannot be used. Choose a different {{item}} in use",
@@ -228,7 +228,9 @@
       "cycleMonth": "of {{month}}",
       "LINE_DONG_MISSING": "Line {{lineNo}}: account {{accountCode}} has {{amount}} {{currency}} but no amount in dong, so there is no rate yet. Enter the amount in dong",
       "LINE_FOREIGN_CASH_IN_DONG": "Line {{lineNo}}: account {{accountCode}} is only used in a foreign currency while the entry is in VND. Change the currency of the entry to a foreign one",
-      "PAIR_INVALID": "Line {{lineNo}}: each pair needs a debit account, a credit account and an amount above 0"
+      "PAIR_INVALID": "Line {{lineNo}}: each pair needs a debit account, a credit account and an amount above 0",
+      "LINE_AMOUNT_TOO_LONG": "{{field}} is a whole number of dong with at most {{max}} digits. Enter it again",
+      "LINE_FOREIGN_AMOUNT_TOO_LONG": "The foreign amount has at most {{max}} digits before its decimals. Enter it again"
     },
     "mode": {
       "label": "Entry mode",

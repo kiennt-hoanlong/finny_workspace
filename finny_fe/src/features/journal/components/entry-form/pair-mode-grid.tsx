@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { sumDong } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -11,7 +12,6 @@ import {
   GridHead,
   GridHeaderCell,
   GridRow,
-  sumBy,
 } from '@mindra-ui';
 
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
@@ -51,7 +51,7 @@ export const PairModeGrid = ({ pairs, catalogs, invalidRows }: IPairModeGridProp
   const { t } = useTranslation('journal');
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const total = sumBy(pairs.values, (pair) => pair.amount ?? 0);
+  const total = sumDong(pairs.values.map((pair) => pair.amount ?? 0));
   const totalText = formatVnNumber(total, 0);
 
   return (

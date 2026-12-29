@@ -1,4 +1,4 @@
-import { ACCOUNTING_CURRENCY } from '@finny/shared';
+import { ACCOUNTING_CURRENCY, sumDong } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { formatForeignAmount, formatRate } from '@/features/journal';
@@ -92,8 +92,8 @@ interface IEntryLinesTableProps {
 export const EntryLinesTable = ({ lines, currencyCode, markedLineId }: IEntryLinesTableProps) => {
   const { t } = useTranslation(['journalBook', 'journal']);
   const isForeign = currencyCode !== ACCOUNTING_CURRENCY;
-  const totalDebit = lines.reduce((sum, line) => sum + line.debit, 0);
-  const totalCredit = lines.reduce((sum, line) => sum + line.credit, 0);
+  const totalDebit = sumDong(lines.map(({ debit }) => debit));
+  const totalCredit = sumDong(lines.map(({ credit }) => credit));
 
   return (
     <div className={styles.scroll}>

@@ -368,7 +368,14 @@ describe('Locking a period (e2e)', () => {
       const { entry } = savedJournalEntrySchema.parse(late.data);
       const refused = await api.post(entry.id, entry.version);
       expect(issuesRefusalSchema.parse(refused.body).details).toEqual([
-        expect.objectContaining({ code: EJournalIssueCode.DocumentSequenceClosed }),
+        expect.objectContaining({
+          code: EJournalIssueCode.DocumentSequenceClosed,
+          params: {
+            documentTypeName: 'Phiếu thu',
+            cycleKey: '2027-01',
+            lockedPeriod: '2027-01',
+          },
+        }),
       ]);
     });
 

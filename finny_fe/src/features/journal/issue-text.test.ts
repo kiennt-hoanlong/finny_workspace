@@ -131,6 +131,22 @@ describe('formatJournalIssue', () => {
     ).toBe('Số chứng từ PKT-2027-00020 đã được dùng. Hãy dùng số khác');
   });
 
+  it('names the cycle of a closed sequence and the period that closed it (UC 4.4 8c)', () => {
+    const closed = (cycleKey: string, lockedPeriod: string) =>
+      tell(
+        issue(EJournalIssueCode.DocumentSequenceClosed, {
+          params: { documentTypeName: 'Phiếu kế toán', cycleKey, lockedPeriod },
+        }),
+      );
+
+    expect(closed('2027', '2027-12')).toBe(
+      'Dãy số Phiếu kế toán năm 2027 đã đóng vì kỳ 12/2027 đã khóa. Hãy sửa ngày chứng từ, gõ số của chứng từ hoặc mở lại kỳ 12/2027',
+    );
+    expect(closed('2027-03', '2027-03')).toBe(
+      'Dãy số Phiếu kế toán tháng 03/2027 đã đóng vì kỳ 03/2027 đã khóa. Hãy sửa ngày chứng từ, gõ số của chứng từ hoặc mở lại kỳ 03/2027',
+    );
+  });
+
   it('refuses a due date before the document (UC 4.2, 9j)', () => {
     expect(tell(issue(EJournalIssueCode.LineDueDateBeforeDocumentDate, { lineNo: 3 }))).toBe(
       'Dòng 3: hạn thanh toán phải từ ngày chứng từ trở đi. Hãy sửa hạn thanh toán',
@@ -228,6 +244,57 @@ describe('formatJournalIssue', () => {
     expect(tell(issue(EJournalIssueCode.PairInvalid, { lineNo: 2 }))).toBe(
       'Dòng 2: mỗi cặp cần một tài khoản Nợ, một tài khoản Có và một số tiền lớn hơn 0',
     );
+  });
+
+  it.each([
+    ['debit', undefined, 'Số tiền Nợ'],
+    ['credit', undefined, 'Số tiền Có'],
+    // A pair has one amount for its two lines, whichever the server names.
+    ['debit', 1, 'Số tiền'],
+    ['credit', 1, 'Số tiền'],
+  ])(
+    'names the box of %s too long as its column does, pair %s (BA-Q-090)',
+    (field, pairNo, box) => {
+      const tooLong = issue(EJournalIssueCode.LineAmountTooLong, {
+        lineNo: 1,
+        pairNo,
+        field,
+        params: { maxDigits: 15 },
+      });
+
+      expect(tell(tooLong)).toBe(
+        `Dòng 1: ${box} là số nguyên đồng, tối đa 15 chữ số. Hãy nhập lại`,
+      );
+    },
+  );
+
+  it('says how long a foreign amount and the descriptions may be (BA-Q-089, BA-Q-090)', () => {
+    expect(
+      tell(
+        issue(EJournalIssueCode.LineForeignAmountTooLong, {
+          lineNo: 2,
+          field: 'foreignAmount',
+          params: { maxDigits: 15 },
+        }),
+      ),
+    ).toBe('Dòng 2: Số tiền nguyên tệ tối đa 15 chữ số phần nguyên. Hãy nhập lại');
+    expect(
+      tell(
+        issue(EJournalIssueCode.EntryTextTooLong, {
+          field: 'description',
+          params: { maxLength: 255 },
+        }),
+      ),
+    ).toBe('Diễn giải tối đa 255 ký tự. Hãy rút gọn');
+    expect(
+      tell(
+        issue(EJournalIssueCode.LineTextTooLong, {
+          lineNo: 2,
+          field: 'description',
+          params: { maxLength: 255 },
+        }),
+      ),
+    ).toBe('Dòng 2: Diễn giải dòng tối đa 255 ký tự. Hãy rút gọn');
   });
 
   it('has a sentence for every code of G2 mục 6 the server sends', () => {

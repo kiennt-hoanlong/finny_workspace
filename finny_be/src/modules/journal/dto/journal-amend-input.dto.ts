@@ -31,11 +31,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import {
-  NullableTextField,
-  RequiredTextField,
-  ServiceCheckedTextField,
-} from '../../../common/dto/form-fields';
+import { NullableTextField, ServiceCheckedTextField } from '../../../common/dto/form-fields';
 import { trimText, trimTextOrNull } from '../../../common/dto/transforms';
 import {
   DayField,
@@ -73,8 +69,7 @@ export class AmendJournalEntryDto implements IAmendJournalEntryInput {
   @VersionField()
   version!: number;
 
-  /** Blank passes here: the service answers it as `FIELD_REQUIRED`. */
-  @RequiredTextField(JOURNAL_AMEND_REASON_MAX_LENGTH)
+  @ServiceCheckedTextField(JOURNAL_AMEND_REASON_MAX_LENGTH)
   reason!: string;
 
   @ApiProperty({ type: AmendedJournalEntryDto })
@@ -88,7 +83,7 @@ export class CancelJournalEntryDto implements ICancelJournalEntryInput {
   @VersionField()
   version!: number;
 
-  @RequiredTextField(JOURNAL_CANCEL_REASON_MAX_LENGTH)
+  @ServiceCheckedTextField(JOURNAL_CANCEL_REASON_MAX_LENGTH)
   reason!: string;
 }
 

@@ -13,7 +13,6 @@ import {
   isBlankEntryLine,
   isBlankEntryPair,
 } from '../../form-schemas';
-import { toForeignText } from './foreign-line';
 
 import type { IJournalEntryInput, IJournalEntryLineInput } from '@finny/shared';
 
@@ -94,11 +93,6 @@ const toSideInput = (side: TEntrySideFormValues) => ({
 });
 
 /** The two amounts are sent as typed: the server works the rate out of them, as the form does. */
-const toForeignInput = ({ rateType, foreignAmount }: TEntryLineFormValues) => ({
-  rateType,
-  foreignAmount: foreignAmount === null ? null : toForeignText(foreignAmount),
-});
-
 const toLineInput = (line: TEntryLineFormValues): IJournalEntryLineInput => ({
   ...(line.id ? { id: line.id } : {}),
   pairNo: null,
@@ -107,8 +101,8 @@ const toLineInput = (line: TEntryLineFormValues): IJournalEntryLineInput => ({
   credit: line.credit ?? 0,
   description: line.description.trim() || null,
   ...toSideInput(line),
-  ...NO_FOREIGN_AMOUNT,
-  ...toForeignInput(line),
+  foreignAmount: line.foreignAmount,
+  rateType: line.rateType,
 });
 
 /** UC 4.2 bước 4: a pair goes as its debit line and its credit line, the same `pairNo`. */

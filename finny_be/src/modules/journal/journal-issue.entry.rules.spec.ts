@@ -4,6 +4,7 @@ import {
   EJournalIssueCode,
   EJournalIssueSeverity,
   IJournalIssue,
+  JOURNAL_AMOUNT_MAX,
 } from '@finny/shared';
 import { findEntryIssues, IEntryIssueCheck } from './journal-issue.entry.rules';
 import type { IPostingPeriod, IPostingVoucherType } from './ledger-catalog.service';
@@ -125,6 +126,16 @@ describe('the two sides of an entry (QT-03, UC 4.2 exception 9d)', () => {
 
   it('adds up several lines a side', () => {
     expect(find({ lines: [debit(300), debit(200), credit(450), credit(50)] })).toEqual([]);
+  });
+
+  it('still sees one dong in a total past what a number holds', () => {
+    const debits = Array.from({ length: 10 }, () => debit(JOURNAL_AMOUNT_MAX));
+    const credits = Array.from({ length: 9 }, () => credit(JOURNAL_AMOUNT_MAX));
+
+    expect(find({ lines: [...debits, ...credits, credit(JOURNAL_AMOUNT_MAX)] })).toEqual([]);
+    expect(find({ lines: [...debits, ...credits, credit(JOURNAL_AMOUNT_MAX - 1)] })).toEqual([
+      { code: EJournalIssueCode.EntryUnbalanced, severity: ERROR, params: { difference: 1 } },
+    ]);
   });
 });
 
