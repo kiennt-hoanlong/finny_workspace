@@ -26,7 +26,7 @@ user_story:
     - "Đối tác cá nhân: số giấy tờ, số giấy tờ khác, mã số thuế, số tài khoản hiện dạng che, chỉ 4 số cuối, ở danh sách, trang chi tiết, hộp thoại gợi ý trùng, trang so sánh gộp và trả lời của lệnh ghi; số tài khoản của tổ chức hiện đủ; so trùng dùng số đủ (QT-34 a, c, d; Q26 của plan)"
     - "Người có ô Sửa bấm 'Hiện' trên trang chi tiết để xem số đủ, mỗi lần bấm ghi một dòng nhật ký; người giữ vai trò Quản trị chỉ thấy bản che (QT-34 b; máy chủ xong, nút chưa có)"
     - "Ô đang nhập trên biểu mẫu hiện đủ; biểu mẫu sửa không gửi lại số đã che, và máy chủ không lưu số có dấu che (QT-34 a, c)"
-    - "Người có ô Xuất dữ liệu thấy nút 'Xuất ra Excel' ở màn danh bạ; tệp có đúng các dòng đang lọc, kể cả bộ lọc 'Ngày tạo', theo mẫu MISA: mã, tên, loại, mã số thuế, địa chỉ, điện thoại, email, tư cách, nhóm; không có số tài khoản và số giấy tờ; mỗi lần xuất ghi một dòng nhật ký Xuất dữ liệu; quá 20.000 dòng thì báo thu hẹp bộ lọc, không ghi nhật ký (UC 4.1 bước 4, 6, QT-36 a, b, c; Q27 của plan; máy chủ và màn hình xong từ PR #34)"
+    - "Người có ô Xuất dữ liệu thấy nút 'Xuất ra Excel' ở màn danh bạ; tệp có đúng các dòng đang lọc, kể cả bộ lọc 'Ngày tạo', theo mẫu MISA: mã, tên, loại, mã số thuế, địa chỉ, điện thoại, email, tư cách, nhóm; không có số tài khoản và số giấy tờ; mỗi lần xuất ghi một dòng nhật ký Xuất dữ liệu; quá 20.000 dòng thì báo thu hẹp bộ lọc, không ghi nhật ký; không có dòng nào thì nút mờ và nói vì sao, xuất xong báo số đối tác, xuất lỗi thì báo 'Xuất không thành công. Hãy thử lại' (UC 4.1 bước 4, 6, 6a, 6b, QT-36 a, b, c; Q27 của plan; máy chủ và màn hình xong từ PR #34, ba câu báo từ TASK-1296)"
 ```
 
 ## Open questions for PO
