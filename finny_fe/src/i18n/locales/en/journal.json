@@ -179,6 +179,7 @@
       "debitAccountRequired": "Line {{lineNo}}: the debit account is missing. Pick it",
       "creditAccountRequired": "Line {{lineNo}}: the credit account is missing. Pick it",
       "dueDateUnsure": "Line {{lineNo}}: could not read the days of credit of the partner to work the due date out again. Enter the due date or press Try again",
+      "dueDatePartnerGone": "Line {{lineNo}}: the partner it had was deleted, so the due date cannot be worked out again. Enter the due date",
       "ofLine": "Line {{lineNo}}: {{sentence}}"
     },
     "issue": {

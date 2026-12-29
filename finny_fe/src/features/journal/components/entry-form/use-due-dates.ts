@@ -23,7 +23,7 @@ export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
     name: ['documentDate', 'inputMode', 'lines', 'pairs'],
   });
   const partnerIds = listTermPartners({ documentDate, lines, pairs });
-  const { data = [], isError, isFetching, refetch } = usePartnerTermsQuery(partnerIds);
+  const { data = [], isError, isFetching, isSuccess, refetch } = usePartnerTermsQuery(partnerIds);
 
   /**
    * Each partner added asks for all of them again: what was read before stands until the answer
@@ -70,6 +70,8 @@ export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
     unsureRows: isSaveStopped
       ? listUnsureRows({ documentDate, inputMode, lines, pairs }, terms)
       : [],
+    /** Those rows wait for a partner the answer leaves out, deleted since: asking again won't help. */
+    isPartnerGone: isSuccess,
     askAgain: (): void => {
       void refetch();
     },

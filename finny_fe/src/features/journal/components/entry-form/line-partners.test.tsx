@@ -67,9 +67,7 @@ const serve = () => {
       return HttpResponse.json({ ...partnerPageFixture, items });
     }),
     http.post('*/journal-entries/partner-terms', () =>
-      HttpResponse.json([
-        { partnerId: ADDED.id, receivableCreditDays: null, payableCreditDays: 45 },
-      ]),
+      HttpResponse.json([{ partnerId: ADDED.id, receivableCreditDays: 30, payableCreditDays: 45 }]),
     ),
     http.post('*/journal-entries', async ({ request }) => {
       sent.push((await request.json()) as ICreateJournalEntryInput);
@@ -110,6 +108,9 @@ const pickCell = async (name: string, text: string) => {
   await openCell(name);
   await pick(screen.getByRole('combobox', { name }), text);
 };
+
+const typeDocumentDate = () =>
+  retypeDay(screen.getByRole('textbox', { name: 'Ngày chứng từ' }), '12/01/2027');
 
 const typeCredit = async (lineNo: number, amount: string) => {
   const name = `Số tiền Có dòng ${lineNo}`;
@@ -162,7 +163,7 @@ describe('"+ Thêm đối tác" of a line (FIN-03 UC 4.4)', () => {
   it('puts the partner added on the line, and leaves what is typed on the entry', async () => {
     const requests = answerPartners([], ADDED);
     const sent = await renderForm(EPermissionAction.Create);
-    await retypeDay(screen.getByRole('textbox', { name: 'Ngày chứng từ' }), '12/01/2027');
+    await typeDocumentDate();
     await pickCell('Tài khoản dòng 2', '331');
     await typeCredit(2, '33000000');
 
@@ -192,6 +193,36 @@ describe('"+ Thêm đối tác" of a line (FIN-03 UC 4.4)', () => {
     expect(sent[0]?.lines[1]).toMatchObject({ accountId: PAYABLE.id, partnerId: ADDED.id });
   });
 
+  it('is not offered for the partner just added while the directory is asked again', async () => {
+    answerPartners([], ADDED);
+    await renderForm(EPermissionAction.Create);
+    await pickCell('Tài khoản dòng 1', '331');
+    await openCell('Đối tác dòng 1');
+    await add(await askToAdd(screen.getByRole('combobox', { name: 'Đối tác dòng 1' })));
+    const { promise: answered, resolve: answer } = Promise.withResolvers<undefined>();
+    const searches: (string | null)[] = [];
+    server.use(
+      http.get('*/partners', async ({ request }) => {
+        searches.push(new URL(request.url).searchParams.get('q'));
+        await answered;
+        return HttpResponse.json({
+          ...partnerPageFixture,
+          items: [{ ...ADDED, searchMatches: [] }],
+        });
+      }),
+    );
+
+    await pickCell('Tài khoản dòng 2', '331');
+    await openCell('Đối tác dòng 2');
+    await userEvent.type(screen.getByRole('combobox', { name: 'Đối tác dòng 2' }), TYPED_NAME);
+    await waitFor(() => expect(searches).toContain(TYPED_NAME));
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    answer(undefined);
+    await userEvent.click(await screen.findByRole('option', { name: /^DT00132/ }));
+
+    expect(screen.getByRole('button', { name: 'Đối tác dòng 2: DT00132' })).toBeInTheDocument();
+  });
+
   it('gives the focus back to the cell once the dialog closes, the line as it was', async () => {
     const openers = noteOpeners();
     await renderForm(EPermissionAction.Create);
@@ -212,6 +243,7 @@ describe('"+ Thêm đối tác" of a line (FIN-03 UC 4.4)', () => {
     await renderForm(EPermissionAction.Create);
     await userEvent.click(screen.getByRole('combobox', { name: 'Loại tiền' }));
     await userEvent.click(await screen.findByRole('option', { name: /USD/ }));
+    await typeDocumentDate();
     await pickCell('Tài khoản dòng 1', '131');
     await userEvent.click(screen.getByRole('button', { name: 'Chi tiết dòng 1' }));
     const detail = within(screen.getByRole('region', { name: 'Chi tiết dòng 1' }));
@@ -220,12 +252,16 @@ describe('"+ Thêm đối tác" of a line (FIN-03 UC 4.4)', () => {
 
     expect(requests.bodies).toEqual([expect.objectContaining(CUSTOMER)]);
     expect(detail.getByRole('combobox', { name: 'Đối tác' })).toHaveValue('DT00132 · Cty Minh An');
+    expect(
+      await screen.findByRole('button', { name: 'Hạn thanh toán dòng 1: 11/02/2027' }),
+    ).toBeInTheDocument();
   });
 
   it('is in the detail of each side of a pair, and fills in that side alone', async () => {
     const requests = answerPartners([], ADDED);
     await renderForm(EPermissionAction.Create);
     await userEvent.click(screen.getByRole('radio', { name: 'Cặp Nợ Có' }));
+    await typeDocumentDate();
     await pickCell('Tài khoản Nợ dòng 1', '331');
     await pickCell('Tài khoản Có dòng 1', '131');
     await userEvent.click(screen.getByRole('button', { name: 'Chi tiết dòng 1' }));
@@ -237,6 +273,12 @@ describe('"+ Thêm đối tác" of a line (FIN-03 UC 4.4)', () => {
     expect(requests.bodies).toEqual([expect.objectContaining(CUSTOMER)]);
     expect(getBox('Chi tiết bên Có')).toHaveValue('DT00132 · Cty Minh An');
     expect(getBox('Chi tiết bên Nợ')).toHaveValue('');
+    const credit = within(screen.getByRole('region', { name: 'Chi tiết bên Có' }));
+    await waitFor(() =>
+      expect(credit.getByRole('textbox', { name: 'Hạn thanh toán' })).toHaveValue('11/02/2027'),
+    );
+    // The row holds that of the other side.
+    expect(screen.getByRole('button', { name: 'Hạn thanh toán dòng 1:' })).toBeInTheDocument();
   });
 
   it('is not offered to a user who may not add partners: the list says nothing matches', async () => {

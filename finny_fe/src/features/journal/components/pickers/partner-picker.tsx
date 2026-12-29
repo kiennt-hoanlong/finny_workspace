@@ -1,4 +1,4 @@
-import { PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
+import { PARTNER_NAME_MAX_LENGTH, PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { getErrorTextKey } from '@/lib';
@@ -151,7 +151,8 @@ export const PartnerPicker = ({
       formatSelected={formatCodeAndName}
       isLoading={partners.isLoading}
       loadingText={t('common:loading')}
-      maxLength={PARTNER_SEARCH_MAX_LENGTH}
+      // What is typed may become the name of a partner; the search sends as much as it takes.
+      maxLength={onAdd ? PARTNER_NAME_MAX_LENGTH : PARTNER_SEARCH_MAX_LENGTH}
       nameLabel={t('pickers.partner.name')}
       onKeyDown={handleKeyDown}
       onOpenChange={handleOpenChange}

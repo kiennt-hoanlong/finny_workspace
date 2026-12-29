@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { EPartnerSearchMatchField, EPartnerStatus } from '@finny/shared';
+import { EPartnerSearchMatchField, EPartnerStatus, PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -15,13 +15,17 @@ const [PAPER, TRADING] = partnerPageFixture.items;
 const ORIGINAL_CODE = 'Theo mã gốc (không quy về đối tác giữ lại)';
 const SONG_HONG: ICodedRef = { id: 'pt-150', code: 'DT00150', name: 'Công ty Sông Hồng' };
 
-/** The directory answering a search on a name; `searches` keeps the query of each read. */
-const servePartners = () => {
+/**
+ * The directory answering a search on a name, held back until `wait` is over; `searches` keeps the
+ * query of each read.
+ */
+const servePartners = (wait: Promise<void> = Promise.resolve()) => {
   const searches: URLSearchParams[] = [];
   server.use(
-    http.get('*/partners', ({ request }) => {
+    http.get('*/partners', async ({ request }) => {
       const query = new URL(request.url).searchParams;
       searches.push(query);
+      await wait;
       const q = query.get('q')?.toLowerCase() ?? '';
       const items = partnerPageFixture.items.filter((item) => item.name.toLowerCase().includes(q));
       return HttpResponse.json({ ...partnerPageFixture, items });
@@ -226,7 +230,8 @@ describe('PartnerPicker', () => {
     const EMPTY_TEXT = 'Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác';
 
     it('offers to add what is typed once the search found nothing, and gives it over', async () => {
-      servePartners();
+      const { promise: answered, resolve: answer } = Promise.withResolvers<undefined>();
+      const searches = servePartners(answered);
       const onAdd = vi.fn();
       const onPick = vi.fn();
       renderWithProviders(
@@ -236,8 +241,10 @@ describe('PartnerPicker', () => {
       await userEvent.clear(getField());
 
       await userEvent.type(getField(), '  Cty Minh An ');
+      await waitFor(() => expect(searches.at(-1)?.get('q')).toBe('Cty Minh An'));
       // Nothing to add before the server has answered.
       expect(screen.queryByRole('option')).not.toBeInTheDocument();
+      answer(undefined);
       expect(await screen.findByRole('option')).toHaveAccessibleName(ADD_ROW);
       expect(screen.queryByText(EMPTY_TEXT)).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole('option'));
@@ -259,6 +266,20 @@ describe('PartnerPicker', () => {
 
       expect(onAdd.mock.calls).toEqual([['Cty Minh An']]);
       expect(getField()).toHaveValue('');
+    });
+
+    it('gives over a name longer than a search whole', async () => {
+      const searches = servePartners();
+      const onAdd = vi.fn();
+      renderWithProviders(<Harness onAdd={onAdd} />, { locale: 'vi' });
+      const name = `Công ty ${'x'.repeat(PARTNER_SEARCH_MAX_LENGTH)}`;
+
+      await userEvent.click(getField());
+      await userEvent.paste(name);
+      await userEvent.click(await screen.findByRole('option', { name: /^\+ Thêm đối tác/ }));
+
+      expect(searches.at(-1)?.get('q')).toBe(name.slice(0, PARTNER_SEARCH_MAX_LENGTH));
+      expect(onAdd.mock.calls).toEqual([[name]]);
     });
 
     it('offers the partners a search found alone', async () => {

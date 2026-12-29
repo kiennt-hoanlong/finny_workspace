@@ -125,11 +125,15 @@ export const accountingLookupsOptions = () =>
     staleTime: LOOKUPS_STALE_MS,
   });
 
-/** Pass the ids in one order. `always`: a save waits for the answer, as it does for a book rate. */
+/**
+ * Pass the ids in one order. Someone may change the days of credit while the form is open: they are
+ * asked for again before each save. `always`: a save waits for them, as it does for a book rate.
+ */
 export const partnerTermsOptions = (partnerIds: string[]) =>
   queryOptions({
     queryKey: accountingLookupKeys.partnerTermsOf(partnerIds),
     queryFn: partnerIds.length > 0 ? async () => getPartnerTerms(partnerIds) : skipToken,
+    staleTime: 0,
     networkMode: 'always',
   });
 

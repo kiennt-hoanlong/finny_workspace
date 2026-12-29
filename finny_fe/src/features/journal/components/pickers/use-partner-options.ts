@@ -80,9 +80,14 @@ export const usePartnerOptions = ({
     limit: PARTNER_PICKER_LIMIT,
   });
   const results = search.data?.items ?? [];
-  // Rows of an earlier search do not answer what is typed now.
-  const isLoading = search.isPending || search.isPlaceholderData || query !== debounced;
   const hasNoResult = query !== '' && results.length === 0;
+  // Rows of an earlier search do not answer what is typed now. Nor does "nothing matches" while the
+  // directory is asked again: the partner may have been added since.
+  const isLoading =
+    search.isPending ||
+    search.isPlaceholderData ||
+    query !== debounced ||
+    (hasNoResult && search.isFetching);
 
   const candidates: (ICodedRef | null)[] = [taken, selected, ...results];
   const known = candidates.find((partner) => partner?.id === value) ?? null;

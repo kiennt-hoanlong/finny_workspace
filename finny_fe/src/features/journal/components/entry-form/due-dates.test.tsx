@@ -1,8 +1,10 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { makeQueryClient } from '@/lib';
 import {
   journalEntryCopyFixture,
   journalEntryDetailFixture,
@@ -173,6 +175,33 @@ beforeAll(() => {
 });
 
 describe('"Hạn thanh toán" of a line (UC 4.2, field 16)', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  it('follows the days of credit changed meanwhile, once the user is back on the form', async () => {
+    serve();
+    serveTerms();
+    const { queryClient } = await renderNewEntry();
+    queryClient.setDefaultOptions(makeQueryClient().getDefaultOptions());
+    await oweCreditor();
+    expect(await expectDueDate(1, '26/02/2027')).toBeInTheDocument();
+
+    server.use(
+      http.post('*/journal-entries/partner-terms', () =>
+        HttpResponse.json([
+          { partnerId: CREDITOR.id, receivableCreditDays: 15, payableCreditDays: 60 },
+        ]),
+      ),
+    );
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    expect(await expectDueDate(1, '13/03/2027')).toBeInTheDocument();
+  });
+
   it('is the document date plus the days of the working company, and follows what it is made of', async () => {
     const sent = serve();
     const asked = serveTerms();
@@ -377,7 +406,11 @@ describe('"Hạn thanh toán" of a saved line', () => {
     await pickCell('Đối tác dòng 2', OTHER.name);
     await pressSave();
 
-    expect(await screen.findByText(UNSURE)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'Dòng 2: đối tác trước đó đã bị xóa nên không tính lại được hạn thanh toán. Hãy nhập hạn thanh toán',
+      ),
+    ).toBeInTheDocument();
     expect(sent).toHaveLength(0);
 
     await typeDueDate(2, '22/01/2027');

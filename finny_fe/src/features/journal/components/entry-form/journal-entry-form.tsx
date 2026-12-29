@@ -140,7 +140,7 @@ export const JournalEntryForm = <TIntent extends string>({
     values,
     documentNumber: numbering.shown,
     rowKeys: values.inputMode === EJournalEntryInputMode.Pair ? pairs.keys : lines.keys,
-    unsureRows: dueDates.unsureRows,
+    dueDates,
     isAmendment: amendedEntryId !== undefined,
   });
   const release = useUnsavedChanges(

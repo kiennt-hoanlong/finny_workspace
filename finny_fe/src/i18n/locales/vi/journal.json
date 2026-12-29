@@ -179,6 +179,7 @@
       "debitAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Nợ. Hãy chọn Tài khoản Nợ",
       "creditAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Có. Hãy chọn Tài khoản Có",
       "dueDateUnsure": "Dòng {{lineNo}}: chưa lấy được số ngày được nợ của đối tác để tính lại hạn thanh toán. Hãy nhập hạn thanh toán hoặc bấm Thử lại",
+      "dueDatePartnerGone": "Dòng {{lineNo}}: đối tác trước đó đã bị xóa nên không tính lại được hạn thanh toán. Hãy nhập hạn thanh toán",
       "ofLine": "Dòng {{lineNo}}: {{sentence}}"
     },
     "issue": {
