@@ -37,6 +37,8 @@ export const composeEmployeeRecord = ({
   objectType: EAuditObjectType.Employee,
   objectId: id,
   companyId,
+  // The erasing of its numbers ten years on (QT-21b) changes it too.
+  actions: [EAuditAction.Update, EAuditAction.Create, EAuditAction.RetentionPurge],
   names: [code],
   updatedAt,
 });

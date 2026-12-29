@@ -35,6 +35,7 @@ import {
   composeAssignmentRecord,
   IHeldRole,
   isSameReading,
+  matchRoleGiven,
 } from './role-reading';
 
 const COMPANY_SELECT = {
@@ -227,9 +228,17 @@ export class RoleAssignmentsService {
       { id: companyId, name: displayCompanyName(company) },
       held,
     );
-    return roles.every((role) => held.some((row) => row.role === role))
-      ? this.versions.settleDone(tx, record, request.audit, { alreadyDone: roleAlreadyAssigned })
-      : this.versions.settleStale(tx, record, request.audit, false);
+    if (!roles.every((role) => held.some((row) => row.role === role))) {
+      return this.versions.settleStale(tx, record, request.audit, false);
+    }
+    // Each by whoever gave that very role: other roles may have been given or taken since.
+    for (const role of roles) {
+      await this.versions.settleDone(tx, record, request.audit, {
+        match: matchRoleGiven(role),
+        alreadyDone: roleAlreadyAssigned,
+      });
+    }
+    return 'repeat';
   }
 
   /** Uses only `tx`: it runs inside a serializable transaction. Answers the notices to send. */

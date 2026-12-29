@@ -12,8 +12,8 @@ type TClient = Prisma.TransactionClient;
 export interface IRecordChange {
   /** The caller did, in another tab (MSG-CHUNG-03); someone else otherwise (MSG-CHUNG-02). */
   isOwn: boolean;
-  /** The log holds a line of that change. */
-  isLogged: boolean;
+  /** What the line of that change logged; `null` when the log holds none. */
+  after: TLoggedValues | null;
   /** When, after who and their role unless `isOwn`. */
   mentions: string[];
 }
@@ -46,8 +46,8 @@ const SAVE_ACTIONS: readonly EAuditAction[] = [EAuditAction.Update, EAuditAction
 /** The values a line of the log kept, by field name. */
 export type TLoggedValues = Readonly<Record<string, Prisma.JsonValue | undefined>>;
 
-const toValues = (before: Prisma.JsonValue | null): TLoggedValues =>
-  before !== null && typeof before === 'object' && !Array.isArray(before) ? before : {};
+const toValues = (logged: Prisma.JsonValue | null): TLoggedValues =>
+  logged !== null && typeof logged === 'object' && !Array.isArray(logged) ? logged : {};
 
 /**
  * What happened to a record since a form read it, from the audit log (FIN-02 2.3 dòng
@@ -69,11 +69,15 @@ export class StaleRecordService {
   ): Promise<IRecordChange> {
     const line = await this.findLastChange(tx, record, record.actions ?? SAVE_ACTIONS);
     if (line?.actorId && line.actorId === context.actorId) {
-      return { isOwn: true, isLogged: true, mentions: [line.occurredAt.toISOString()] };
+      return {
+        isOwn: true,
+        after: toValues(line.after),
+        mentions: [line.occurredAt.toISOString()],
+      };
     }
     return {
       isOwn: false,
-      isLogged: line !== null,
+      after: line && toValues(line.after),
       mentions: await this.describeActor(tx, line, updatedAt),
     };
   }

@@ -37,6 +37,7 @@ type TLockAction = typeof EAuditAction.Update | typeof EAuditAction.EmergencyLoc
 interface ILockedAccount {
   email: string;
   updatedAt: Date;
+  isEmergencyLocked: boolean;
 }
 
 interface ILockOutcome extends IUserLockResult {
@@ -287,6 +288,9 @@ export class UserLocksService {
     { id, audit, account }: { id: string; audit: IAuditContext; account: ILockedAccount },
     action: TLockAction,
   ): Promise<ILockOutcome> {
+    if (account.isEmergencyLocked !== (action === EAuditAction.EmergencyLock)) {
+      throw userRefusal.locked();
+    }
     await this.versions.settleDone(
       tx,
       {
@@ -297,9 +301,8 @@ export class UserLocksService {
       },
       audit,
       {
-        match: {
-          AND: [{ action }, { after: { path: ['status'], equals: UserStatus.LOCKED } }],
-        },
+        // The lock that holds now, whoever made it and however.
+        match: { after: { path: ['status'], equals: UserStatus.LOCKED } },
         alreadyDone: userRefusal.locked,
       },
     );
@@ -337,7 +340,7 @@ export class UserLocksService {
     });
     const account = await tx.user.findUniqueOrThrow({
       where: { id },
-      select: { email: true, name: true, updatedAt: true },
+      select: { email: true, name: true, updatedAt: true, isEmergencyLocked: true },
     });
     if (count === 0) {
       return this.settleLocked(tx, { id, audit, account }, action);

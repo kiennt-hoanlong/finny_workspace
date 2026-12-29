@@ -1087,6 +1087,23 @@ describe('FIN-01 UC 4.6: companies', () => {
       ]);
     });
 
+    it('S1f takes an evidence file sent twice by one person as done, once (mục 6 dòng 12)', async () => {
+      const x = await companyX();
+      expect((await edit(qt, x.id, await formOf(x.id, { isDualRoleAllowed: true }))).status).toBe(
+        200,
+      );
+      const [alone, withForm] = [await uploaded(), await uploaded()];
+      const form = await formOf(x.id, { evidenceFileId: withForm });
+      const twice = async (send: () => Promise<IReply>): Promise<number[]> =>
+        [...(await Promise.all([send(), send()])), await send()].map(({ status }) => status);
+
+      const added = await twice(() => add(qt, x.id, alone));
+      expect(new Set(added).size).toBe(1);
+      expect(added[0]).toBeLessThan(300);
+      expect(await twice(() => edit(qt, x.id, form))).toEqual([200, 200, 200]);
+      expect((await detailOf(qt, x.id)).evidences).toHaveLength(2);
+    });
+
     it('S1f adds a company with the mark, with and without a file, and tells the director once', async () => {
       const bare = await createdByQt({ isDualRoleAllowed: true });
       const full = await createdByQt({
@@ -1192,7 +1209,7 @@ describe('FIN-01 UC 4.6: companies', () => {
 
       const replies = await Promise.all([add(qt, x.id, fileId), add(qt, x.id, fileId)]);
 
-      expect(replies.map(({ status }) => status).sort()).toEqual([201, 400]);
+      expect(replies.map(({ status }) => status).sort()).toEqual([201, 201]);
       expect(await app.prisma.companyDualRoleEvidence.count({ where: { companyId: x.id } })).toBe(
         1,
       );

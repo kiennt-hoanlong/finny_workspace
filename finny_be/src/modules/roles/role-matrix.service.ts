@@ -169,6 +169,10 @@ export class RoleMatrixService {
         return { saved: await this.findLastSave(tx, role), noticeIds: [] };
       }
       const plan = await this.plan(tx, user, role, input);
+      if (plan.switchedOn.length + plan.switchedOff.length === 0) {
+        // Nothing to log, so nothing that would refuse a page opened before.
+        return { saved: { switchedOnCount: 0, switchedOffCount: 0 }, noticeIds: [] };
+      }
       const { count } = await tx.companyRoleDefinition.updateMany({
         where: { code: role, version: input.version },
         data: { version: { increment: 1 }, updatedById: user.id },

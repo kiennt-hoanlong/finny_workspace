@@ -47,10 +47,10 @@ const employeeEntry = (
  * Marks the records settled (QT-43.6 c). In SQL, so `updatedAt` stays: the mark is not on any page,
  * and a form opened before it is not out of date.
  */
-const markSettled = async (tx: Prisma.TransactionClient, ids: readonly string[]): Promise<void> => {
-  await tx.$executeRaw`
+const markSettled = async (db: Prisma.TransactionClient, condition: Prisma.Sql): Promise<void> => {
+  await db.$executeRaw`
     UPDATE "employees" SET "resignationProcessedAt" = ${new Date()}::timestamptz AT TIME ZONE 'UTC'
-    WHERE "id" = ANY(${ids}) AND "status" = 'RESIGNED' AND "resignationProcessedAt" IS NULL`;
+    WHERE ${condition} AND "status" = 'RESIGNED' AND "resignationProcessedAt" IS NULL`;
 };
 
 /**
@@ -211,16 +211,7 @@ export class ResignationJobService {
 
   /** A record linked to no account has nobody to settle: it is only marked done. */
   private async markUnlinkedRecordsSettled(): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const records = await tx.employee.findMany({
-        where: { status: EEmployeeStatus.Resigned, resignationProcessedAt: null, userId: null },
-        select: { id: true },
-      });
-      await markSettled(
-        tx,
-        records.map(({ id }) => id),
-      );
-    });
+    await markSettled(this.prisma, Prisma.sql`"userId" IS NULL`);
   }
 
   /** QT-43.2 to QT-43.2c for one person, then the records are marked settled (QT-43.6 c). */
@@ -291,10 +282,7 @@ export class ResignationJobService {
           outcome.lock ? undefined : [...new Set(settling.map(({ companyId }) => companyId))],
         )),
       ];
-      await markSettled(
-        tx,
-        settling.map(({ id }) => id),
-      );
+      await markSettled(tx, Prisma.sql`"id" = ANY(${settling.map(({ id }) => id)})`);
       return noticeIds;
     });
     this.notifications.dispatchAll(noticeIds);

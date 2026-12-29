@@ -3,7 +3,12 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
-import { IRecordRemoval, ISharedRecord, StaleRecordService } from './stale-record.service';
+import {
+  IRecordRemoval,
+  ISharedRecord,
+  StaleRecordService,
+  TLoggedValues,
+} from './stale-record.service';
 
 type TClient = Prisma.TransactionClient;
 
@@ -25,8 +30,11 @@ export interface IDoneAction {
   match?: Prisma.AuditLogWhereInput;
   /** Someone else did the same first (MSG-CHUNG-04, FIN-01 mục 6 dòng 12). */
   alreadyDone: () => AppException;
-  /** The answer when no line tells of that action: the record came to look so by another way. */
-  otherwise?: () => Promise<'repeat'>;
+  /**
+   * For a record that may come to look so by another way: `isIt` tells whether the last line found
+   * logged that very action, `otherwise` answers when it did not.
+   */
+  unless?: { isIt: (after: TLoggedValues) => boolean; otherwise: () => Promise<'repeat'> };
 }
 
 /** An action that moves the status of a record: "Ngừng dùng", "Dùng lại", "Đóng", "Mở lại". */
@@ -130,19 +138,19 @@ export class RecordVersionsService {
     tx: TClient,
     record: ISharedRecord & Pick<IVersionedRecord, 'updatedAt'>,
     context: IAuditContext,
-    { match, alreadyDone, otherwise }: IDoneAction,
+    { match, alreadyDone, unless }: IDoneAction,
   ): Promise<'repeat'> {
-    const { isOwn, isLogged } = await this.staleRecords.describeChange(
+    const { isOwn, after } = await this.staleRecords.describeChange(
       tx,
       { ...record, ...(match && { match }) },
       record.updatedAt,
       context,
     );
+    if (unless && !(after && unless.isIt(after))) {
+      return unless.otherwise();
+    }
     if (isOwn) {
       return 'repeat';
-    }
-    if (otherwise && !isLogged) {
-      return otherwise();
     }
     throw alreadyDone();
   }

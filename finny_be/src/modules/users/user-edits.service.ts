@@ -148,6 +148,9 @@ export class UserEditsService {
     const todo = await orEmailTaken(() =>
       this.prisma.$transaction((tx) => this.save(tx, edit, editor)),
     );
+    if (todo === null) {
+      return this.directory.findAfterChange(user, id);
+    }
     if (changesEmail) {
       await this.failureWindow.forget([current.email, after.email]);
     }
@@ -202,11 +205,15 @@ export class UserEditsService {
     return found > 0;
   }
 
+  /**
+   * Answers the notices to send; `null` when the caller had made this very save already, so that the
+   * password made for it, never stored, is not mailed.
+   */
   private async save(
     tx: Prisma.TransactionClient,
     edit: IEdit,
     editor: IEditor,
-  ): Promise<string[]> {
+  ): Promise<string[] | null> {
     const { id, dto, current, after, password } = edit;
     const changesEmail = after.email !== current.email;
     const { count } = await tx.user.updateMany({
@@ -346,13 +353,13 @@ export class UserEditsService {
     tx: Prisma.TransactionClient,
     { id, dto, current }: IEdit,
     audit: IAuditContext,
-  ): Promise<string[]> {
+  ): Promise<null> {
     const row = await tx.user.findUnique({ where: { id }, select: CURRENT_SELECT });
     if (!row) {
       throw new NotFoundException('User not found');
     }
     if ((await this.checkVersion(tx, id, dto, row, audit)) === 'repeat') {
-      return [];
+      return null;
     }
     const isProtected =
       dto.email !== current.email &&

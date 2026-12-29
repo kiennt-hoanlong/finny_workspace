@@ -28,7 +28,12 @@ import { UserScopeService } from '../users/user-scope.service';
 import { roleNotAssigned, roleRefusal } from './role-admin.errors';
 import { IRoleChangeRequest, RoleCompanyAccessService } from './role-company-access.service';
 import { composeNoticeRoleNames, findRoleNames } from './role-names';
-import { composeAssignmentKey, composeAssignmentRecord, isSameReading } from './role-reading';
+import {
+  composeAssignmentKey,
+  composeAssignmentRecord,
+  isSameReading,
+  matchRoleTaken,
+} from './role-reading';
 
 /** The roles a company may not lose its last active holder of (QT-11 a, b). */
 const GUARDED_ROLES: readonly ECompanyRole[] = [ECompanyRole.CompanyAdmin, ECompanyRole.Ceo];
@@ -128,7 +133,10 @@ export class RoleRemovalsService {
     );
     return isHeld
       ? this.versions.settleStale(tx, record, request.audit, false)
-      : this.versions.settleDone(tx, record, request.audit, { alreadyDone: roleNotAssigned });
+      : this.versions.settleDone(tx, record, request.audit, {
+          match: matchRoleTaken(role),
+          alreadyDone: roleNotAssigned,
+        });
   }
 
   /** The active company the role goes from; `repeat` when the caller has taken it away already. */

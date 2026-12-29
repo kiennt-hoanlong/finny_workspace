@@ -184,15 +184,19 @@ export class CompanyEditsService {
     audit: IAuditContext,
   ): Promise<TWriteVerdict> {
     const { evidenceFileId } = dto;
-    const hasNewFile =
-      typeof evidenceFileId === 'string' &&
-      (await tx.storedFile.count({ where: { id: evidenceFileId } })) > 0;
+    const isUnchanged = findChangedCompanyFields(current, dto).size === 0;
+    const isAttached =
+      !!evidenceFileId && (await this.evidences.isAttachedByCaller(tx, id, evidenceFileId, audit));
+    // A file alone does not touch the company, so its version cannot tell.
+    if (isUnchanged && isAttached) {
+      return 'repeat';
+    }
     return this.versions.assertFresh(
       tx,
       composeCompanyRecord({ ...current, id }),
       dto.updatedAt,
       audit,
-      findChangedCompanyFields(current, dto).size === 0 && !hasNewFile,
+      isUnchanged && !evidenceFileId,
     );
   }
 

@@ -121,6 +121,9 @@ export class CompanyEvidenceUploadsService {
       if (!company) {
         throw new NotFoundException('Company not found');
       }
+      if (await this.isAttachedByCaller(tx, companyId, evidenceFileId, audit)) {
+        return [];
+      }
       if (company.status === ECompanyStatus.Inactive) {
         throw companyRefusal.inactive();
       }
@@ -138,6 +141,28 @@ export class CompanyEvidenceUploadsService {
     });
     this.notifications.dispatchAll(noticeIds);
     return this.directory.findOne(user, companyId);
+  }
+
+  /**
+   * The caller has given this very upload to the company already: the same button pressed twice
+   * (FIN-01 mục 6 dòng 12). The upload is gone by then, so the log tells.
+   */
+  async isAttachedByCaller(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    evidenceFileId: string,
+    { actorId }: IAuditContext,
+  ): Promise<boolean> {
+    const lines = await tx.auditLog.count({
+      where: {
+        objectType: EAuditObjectType.CompanyDualRoleEvidence,
+        action: EAuditAction.Create,
+        companyId,
+        actorId,
+        after: { path: ['storedFileId'], equals: evidenceFileId },
+      },
+    });
+    return actorId !== null && lines > 0;
   }
 
   /**
@@ -176,7 +201,7 @@ export class CompanyEvidenceUploadsService {
       module: EAuditModule.Fin01,
       objectId: evidence.id,
       companyId,
-      after: { fileName, sizeBytes },
+      after: { fileName, sizeBytes, storedFileId: evidenceFileId },
     });
     return { fileName };
   }

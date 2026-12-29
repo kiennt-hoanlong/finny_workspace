@@ -87,13 +87,16 @@ interface IStep {
   result: TStepValues;
   /** What the line of that step logged, which tells it from the other lines of the record. */
   logged: TStepValues & { resignationMistaken?: 'true' };
+  /** The number a record whose numbers were erased gets back on its return. */
+  citizenId?: string | null;
 }
 
-const matchLogged = (logged: IStep['logged']): Prisma.AuditLogWhereInput => ({
-  AND: Object.entries(logged).map(([field, value]) => ({
-    after: { path: [field], equals: value ?? Prisma.JsonNull },
+/** The lines of the steps, and of the 00:00 job: an edit of the record logs none of these. */
+const STEP_LINES = {
+  OR: ['status', 'resignationDate', 'rehireDate'].map((field) => ({
+    after: { path: [field], not: Prisma.DbNull },
   })),
-});
+} satisfies Prisma.AuditLogWhereInput;
 
 /** What "Làm việc lại" leaves: working from today or a past day on, or a return date to come. */
 const composeReturn = (
@@ -256,6 +259,7 @@ export class EmployeeLifecycleService {
       const verdict = await this.assertStep(tx, record, dto.updatedAt, audit, {
         action,
         ...composeReturn(dto, today),
+        citizenId: dto.citizenId,
       });
       if (verdict === 'repeat') {
         return;
@@ -467,19 +471,24 @@ export class EmployeeLifecycleService {
       return 'write';
     }
     const now = readSteps(record);
-    const isDone = Object.entries(step.result).every(
-      ([field, value]) => now[field as TStepField] === value,
-    );
     const versioned = composeEmployeeRecord(record);
     const settleStale = (): Promise<'repeat'> =>
       this.versions.settleStale(tx, versioned, audit, false);
-    return isDone
-      ? this.versions.settleDone(tx, { ...versioned, actions: [EAuditAction.Update] }, audit, {
-          match: matchLogged(step.logged),
-          alreadyDone: employeeRefusal.stateChanged,
-          otherwise: settleStale,
-        })
-      : settleStale();
+    const isDone =
+      Object.entries(step.result).every(([field, value]) => now[field as TStepField] === value) &&
+      (!step.citizenId || this.hasher.hashOrNull(step.citizenId) === record.citizenIdHash);
+    if (!isDone) {
+      return settleStale();
+    }
+    return this.versions.settleDone(tx, { ...versioned, actions: [EAuditAction.Update] }, audit, {
+      match: STEP_LINES,
+      alreadyDone: employeeRefusal.stateChanged,
+      unless: {
+        isIt: (after) =>
+          Object.entries(step.logged).every(([field, value]) => after[field] === value),
+        otherwise: settleStale,
+      },
+    });
   }
 
   /** R29 to R32: the step fits the record's state now, or nothing changes. */

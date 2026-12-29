@@ -117,6 +117,14 @@ describe('Records of FIN-01 changed since they were read (e2e)', () => {
       expect(await readVersion()).toBe(version + 1);
     });
 
+    it('is not changed by a save that switches nothing', async () => {
+      const version = await readVersion();
+      expect((await save(qtv1, version, EPermissionAction.View)).status).toBe(200);
+
+      expect(await readVersion()).toBe(version);
+      expect((await save(qtv2, version, EPermissionAction.Delete)).status).toBe(200);
+    });
+
     it('answers the same save sent again as the first time, and writes it once', async () => {
       const version = await readVersion();
       const first = await save(qtv1, version, EPermissionAction.Delete);
@@ -217,6 +225,21 @@ describe('Records of FIN-01 changed since they were read (e2e)', () => {
       expect(await lines()).toBe(2);
     });
 
+    it('tells who gave, or took away, that very role, whatever else changed since', async () => {
+      const { ReportViewer } = ECompanyRole;
+      expect((await assign(qtv1, Manager, READ)).status).toBe(204);
+      expect((await assign(qtv2, Requester, [Manager, ReportViewer])).status).toBe(204);
+      expect((await assign(qtv1, Manager, READ)).status).toBe(204);
+      expect((await assign(qtv2, Manager, READ)).code).toBe(EApiErrorCode.RoleAlreadyAssigned);
+
+      const three = [Manager, Requester, ReportViewer];
+      expect((await remove(qtv1, Manager, three)).status).toBe(204);
+      expect((await remove(qtv2, Requester, [Requester, ReportViewer])).status).toBe(204);
+      expect((await remove(qtv1, Manager, three)).status).toBe(204);
+      expect((await remove(qtv2, Manager, three)).code).toBe(EApiErrorCode.RoleNotAssigned);
+      expect(await lines()).toBe(4);
+    });
+
     it('keeps one of two different roles given at once from one reading', async () => {
       const replies = await Promise.all([
         assign(qtv1, Manager, READ),
@@ -291,6 +314,27 @@ describe('Records of FIN-01 changed since they were read (e2e)', () => {
       expect(refusalOf(await edit(qtv1, { ...form, name: 'Tên Khác' }))).toEqual(
         changedByYou(user('Tên Mới')),
       );
+    });
+
+    it('mails one temporary password, the one that works, for a new email sent twice at once', async () => {
+      await app.prisma.user.update({
+        where: { id },
+        data: { mustChangePassword: true, tempPasswordUntil: new Date(Date.now() + 3_600_000) },
+      });
+      const body = { ...(await readForm()), email: 'moi@example.vn' };
+      app.outbox.length = 0;
+
+      const twice = await Promise.all([edit(qtv1, body, PASSWORD), edit(qtv1, body, PASSWORD)]);
+
+      expect(twice.map(({ status }) => status)).toEqual([200, 200]);
+      const mails = app.outbox.filter(({ subject }) => subject === 'Finny: mật khẩu tạm');
+      expect(mails).toHaveLength(1);
+      const password = /Mật khẩu tạm của bạn là (\S+), dùng/.exec(mails[0]?.text ?? '')?.[1];
+      const login = await app.api.post('/auth/login', {
+        body: { email: 'moi@example.vn', password },
+        ip: IP,
+      });
+      expect(login.status).toBe(200);
     });
 
     it('names its owner, by no role, for a change they made themselves', async () => {
@@ -410,6 +454,31 @@ describe('Records of FIN-01 changed since they were read (e2e)', () => {
       expect((await press(qtv1, 'reactivate')).code).toBe(EApiErrorCode.CompanyStatusChanged);
       expect((await lines()) - before).toBe(2);
     });
+  });
+
+  it('a lock is taken as done only by whoever made the one that holds, the same way', async () => {
+    const target = await registerAt(app, group.hoanLong, [COMPANY_ADMIN], { name: 'QTV Bị Khóa' });
+    const ceo = await openSession(app, group.people.ceoHoanLong.email, {
+      ip: IP,
+      companyId: group.hoanLong.id,
+    });
+    const press = (who: ISession, action: 'lock' | 'unlock' | 'emergency-lock') =>
+      app.api.post(`/users/${target.user.id}/${action}`, { ...by(who), confirmPassword: PASSWORD });
+    const { UserLocked } = EApiErrorCode;
+    expect((await press(qtv1, 'lock')).status).toBe(200);
+    expect((await press(qtv1, 'unlock')).status).toBe(200);
+    expect((await press(ceo, 'emergency-lock')).status).toBe(200);
+    expect((await press(ceo, 'emergency-lock')).status).toBe(200);
+    expect((await press(qtv1, 'lock')).code).toBe(UserLocked);
+
+    // Opened on paper by the administration command, then locked the ordinary way.
+    await app.prisma.user.update({
+      where: { id: target.user.id },
+      data: { status: 'ACTIVE', isEmergencyLocked: false },
+    });
+    expect((await press(qtv2, 'lock')).status).toBe(200);
+    expect((await press(ceo, 'emergency-lock')).code).toBe(UserLocked);
+    expect((await press(qtv1, 'lock')).code).toBe(UserLocked);
   });
 
   it('an emergency lock is named by the CEO role, whatever else its author holds', async () => {

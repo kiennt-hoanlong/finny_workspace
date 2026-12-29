@@ -11,6 +11,7 @@ import {
 import { CompanyRole } from '@prisma/client';
 import { addDays, calendarDateOf } from '../src/common/rules/calendar';
 import { ResignationJobService } from '../src/modules/scheduler/resignation-job.service';
+import { RetentionJobService } from '../src/modules/scheduler/retention-job.service';
 import {
   grantRole,
   IGroup,
@@ -345,6 +346,53 @@ describe('Departments and employee records changed since they were read (e2e)', 
 
       expect(refusalOf(await rehire(hr1, updatedAt, null))).toEqual(changedBy(record, HR2, Hr));
       expect(refusalOf(await rehire(hr2, updatedAt, null))).toEqual(changedByYou(record));
+    });
+
+    it('is not taken as marked a mistake from an older mark of the same person', async () => {
+      const left = { status: EEmployeeStatus.Resigned, resignationDate: day(addDays(today, -9)) };
+      await store(left);
+      expect((await rehire(hr1, await version(), null)).status).toBe(200);
+      expect((await resign(hr2, addDays(today, -5), await version())).status).toBe(200);
+      await runMidnight();
+      const opened = await version();
+      expect((await rehire(hr2, opened, today)).status).toBe(200);
+
+      expect(refusalOf(await rehire(hr1, opened, null))).toEqual(changedBy(record, HR2, Hr));
+    });
+
+    it('refuses the same return with another citizen id, once its numbers were erased', async () => {
+      await store({
+        status: EEmployeeStatus.Resigned,
+        resignationDate: day(addDays(today, -9)),
+        personalDataErasedAt: new Date(),
+        citizenId: null,
+        citizenIdHash: null,
+      });
+      const updatedAt = await version();
+      const back = (citizenId: string) =>
+        app.api.post(`/employees/${id}/rehire`, {
+          ...by(hr1),
+          body: { date: today, isResignationMistaken: false, citizenId, updatedAt },
+        });
+      expect((await back('079200001234')).status).toBe(200);
+
+      expect((await back('079200001234')).status).toBe(200);
+      expect(refusalOf(await back('079200009999'))).toEqual(changedByYou(record));
+    });
+
+    it('is named as changed by Finny once its numbers were erased (QT-21b)', async () => {
+      await store({
+        status: EEmployeeStatus.Resigned,
+        resignationDate: day(addDays(today, -4100)),
+        resignationProcessedAt: new Date(),
+      });
+      const form = await readForm();
+      await app.get(RetentionJobService).run(new Date());
+      expect((await storedOf()).personalDataErasedAt).not.toBeNull();
+
+      expect(refusalOf(await edit(hr1, { ...form, jobTitle: 'Một' }))).toEqual(
+        changedBy(record, '', ''),
+      );
     });
 
     it('is deleted once by one person; someone else hears it was HR, whatever cell another role has', async () => {

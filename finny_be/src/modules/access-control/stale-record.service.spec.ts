@@ -31,7 +31,7 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
 
     expect(await service.describeChange(tx, record, AT, context as never)).toEqual({
       isOwn: false,
-      isLogged: true,
+      after: expect.any(Object) as unknown,
       mentions: ['Trần Thị B', 'CHIEF_ACCOUNTANT', AT.toISOString()],
     });
   });
@@ -41,7 +41,7 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
 
     expect(await service.describeChange(tx, record, AT, context as never)).toEqual({
       isOwn: true,
-      isLogged: true,
+      after: expect.any(Object) as unknown,
       mentions: [AT.toISOString()],
     });
   });

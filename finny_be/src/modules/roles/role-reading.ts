@@ -1,4 +1,5 @@
 import { EAuditAction, EAuditObjectType, ECompanyRole } from '@finny/shared';
+import { Prisma } from '@prisma/client';
 import { IVersionedRecord } from '../access-control/record-versions.service';
 import { composeAssignmentKeys } from '../audit-log/user-history.rules';
 
@@ -17,6 +18,21 @@ export const isSameReading = (
   expected: readonly ECompanyRole[],
 ): boolean =>
   held.length === new Set(expected).size && held.every(({ role }) => expected.includes(role));
+
+/** The lines that gave the role: in a save, or alone by the setup or a new company. */
+export const matchRoleGiven = (role: ECompanyRole): Prisma.AuditLogWhereInput => ({
+  action: EAuditAction.Create,
+  OR: [
+    { after: { path: ['assignedRoles'], array_contains: [role] } },
+    { after: { path: ['role'], equals: role } },
+  ],
+});
+
+/** The lines that took the role away. */
+export const matchRoleTaken = (role: ECompanyRole): Prisma.AuditLogWhereInput => ({
+  action: EAuditAction.Delete,
+  before: { path: ['removedRoles'], array_contains: [role] },
+});
 
 /**
  * "Các vai trò của một người tại một pháp nhân", one record of FIN-01 mục 6 dòng 7. The setup and
