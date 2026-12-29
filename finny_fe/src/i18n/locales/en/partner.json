@@ -160,7 +160,8 @@
       },
       "passedOn": "The {{step}} is approved. The request goes to {{next}}",
       "approved": "The {{step}} is approved. The code is now {{newCode}}",
-      "rejected": "The request to change the code {{oldCode}} to {{newCode}} was rejected. The sender has been told"
+      "rejected": "The request to change the code {{oldCode}} to {{newCode}} was rejected. The sender has been told",
+      "withdrawn": "Withdrew the request to change code {{oldCode}} to {{newCode}}"
     }
   },
   "form": {
@@ -260,10 +261,12 @@
       "pending": "A request to change code {{oldCode}} to {{newCode}} is pending approval",
       "view": "View request",
       "merged": "The partner was merged into {{code}}",
-      "partnerDeleted": "The partner was deleted",
+      "partnerDeleted": "Partner {{code}} was deleted. This request was rejected automatically",
       "rejected": "{{actor}} rejected the request",
       "misa": "Remember to change this code in the MISA of {{companies}}: {{oldCode}} to {{newCode}}",
-      "codeTaken": "Another partner now uses the new code. Reject the request so that the sender can choose another one",
+      "codeTaken": "Another partner now uses the code {{code}}. Reject the request so that the sender can enter another one",
+      "rolledBack": "The code change failed and nothing changed. Try again",
+      "keptOffCeoStep": "You approved the chief accountant step of this request, so you do not decide the CEO step. The request waits for another CEO",
       "failed": "The action could not be completed"
     },
     "request": {
@@ -339,7 +342,7 @@
         "codeTooLong": "Partner code can hold up to {{max}} characters. Shorten it",
         "codeTaken": "Partner code {{code}} already exists. Enter another partner code",
         "sameCode": "The new code must differ from the current one",
-        "pending": "The partner already has a code change request pending approval"
+        "pending": "Partner {{code}} already has a code change request pending approval, so a new one cannot be sent. Wait for the outcome or withdraw that request"
       }
     },
     "withdraw": {
@@ -347,8 +350,7 @@
       "title": "Withdraw the request to change code {{oldCode}} to {{newCode}}?",
       "description": "The partner keeps the code {{oldCode}}. To change it, send a new request.",
       "cancel": "No",
-      "submitting": "Withdrawing…",
-      "done": "Withdrew the request to change code {{oldCode}} to {{newCode}}"
+      "submitting": "Withdrawing…"
     }
   },
   "supplement": {
@@ -531,8 +533,8 @@
       "deciderHint": "Only accountants and chief accountants see the confirm button",
       "originNote": "Origin is one of three: system scan, a user clicked Suggest merge, added despite a duplicate hint.",
       "createdBySystem": "System",
-      "empty": "No merge suggestion is waiting for a decision",
-      "noMatch": "No merge suggestion matches the filter",
+      "empty": "No merge suggestion is waiting for confirmation",
+      "noMatch": "No matching results",
       "column": {
         "basis": "Basis",
         "origin": "Origin",
@@ -572,7 +574,7 @@
       "noVoucherType": "No voucher type yet",
       "postedKept": "Posted vouchers left as they are",
       "aliasesAdded": "Other names added to {{code}}",
-      "advice": "Record adjusting or cancelling entries for the posted vouchers of the partner being merged before merging; entries recorded afterwards carry the partner kept"
+      "advice": "Posted entries of the partner being merged keep the old code until you change the partner on them. Edit or cancel the entries that need it before merging; when you edit one afterwards, choose the partner kept"
     },
     "outcome": {
       "merged_one": "Merged {{merged}} into {{kept}}, moved {{total}} unposted voucher",
@@ -615,7 +617,7 @@
     },
     "existing": {
       "canDecide": "This pair already has a merge suggestion waiting for confirmation. Please handle that suggestion",
-      "waiting": "This pair already has a merge suggestion waiting for an accountant to confirm"
+      "waiting": "This pair already has a merge suggestion waiting for an accountant to confirm. Please wait for them to handle it"
     }
   },
   "companySetting": {

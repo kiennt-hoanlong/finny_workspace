@@ -6,6 +6,7 @@ import {
   partnerBankAccountFixture,
   partnerCodeChangeFixture,
   partnerFixture,
+  partnerMergeSuggestionMergedFixture,
   renderWithProviders,
 } from '@/test-utils';
 
@@ -120,6 +121,10 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
       (toast) => toast.showMergeRejected(DT00131, DT00125),
     ],
     [
+      'Đã rút đề nghị đổi mã DT00126 thành DT00200',
+      (toast) => toast.showCodeChangeWithdrawn(partnerCodeChangeFixture),
+    ],
+    [
       'Đã duyệt bước Tổng giám đốc. Mã đổi thành DT00200',
       (toast) => toast.showCodeChangeApproved(codeChangeWith(Approved, Approved), ECompanyRole.Ceo),
     ],
@@ -141,6 +146,19 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
     await userEvent.click(screen.getByRole('button', { name: 'say' }));
 
     expect(screen.getByText(sentence)).toBeVisible();
+  });
+
+  it('tells a merge, and what to do in MISA under it (UC 4.9 step 7)', async () => {
+    const { decision } = partnerMergeSuggestionMergedFixture;
+    if (!decision) throw new Error('The fixture is a pair already merged');
+    renderWithProviders(<Say say={(toast) => toast.showMerged(decision)} />, { locale: 'vi' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'say' }));
+
+    expect(
+      screen.getByText('Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ'),
+    ).toBeVisible();
+    expect(screen.getByText('Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125')).toBeVisible();
   });
 
   // The same press again is answered with the request as it is now (FIN-01 mục 6 dòng 12).

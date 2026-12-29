@@ -5,13 +5,14 @@ import { useToast } from '@mindra-ui';
 
 import { getBankAccountEnding } from './bank-account-format';
 import { formatCodeChangeStepActor } from './code-change-format';
-import { formatUsedPartner } from './format';
+import { formatPartnerMergeOutcome, formatUsedPartner } from './format';
 
 import type {
   ICodedRef,
   IPartner,
   IPartnerBankAccount,
   IPartnerCodeChange,
+  IPartnerMergeDecision,
   IPartnerWithSavedAlias,
   ISavedPartner,
   TPartnerCodeChangeStepRole,
@@ -61,6 +62,11 @@ export const usePartnerToast = () => {
     /** UC 4.9 step 1: the pair now waits for an accountant. */
     showMergeSuggested: (first: TPartnerCode, second: TPartnerCode): void =>
       showDone('mergeSuggested', { first: first.code, second: second.code }),
+    /** UC 4.9 step 7, with the reminder about MISA (QT-13.7 c): for whoever left the page. */
+    showMerged: (decision: IPartnerMergeDecision): void => {
+      const outcome = formatPartnerMergeOutcome(decision, decision.misaCompanies, t);
+      if (outcome) showToast(outcome.merged, 'success', outcome.misaReminder);
+    },
     /** UC 4.9 3a: the pair is remembered. */
     showMergeRejected: (first: TPartnerCode, second: TPartnerCode): void =>
       showDone('mergeRejected', { first: first.code, second: second.code }),
@@ -84,5 +90,8 @@ export const usePartnerToast = () => {
     /** UC 4.10 4a, 5a. */
     showCodeChangeRejected: ({ oldCode, newCode }: IPartnerCodeChange): void =>
       showDone('codeChange.rejected', { oldCode, newCode }),
+    /** UC 4.10 3d (MSG-CHUNG-45). */
+    showCodeChangeWithdrawn: ({ oldCode, newCode }: IPartnerCodeChange): void =>
+      showDone('codeChange.withdrawn', { oldCode, newCode }),
   };
 };

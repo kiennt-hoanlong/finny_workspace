@@ -68,8 +68,9 @@ interface IPartnerMergeDecisionState {
 /**
  * Confirming and rejecting a merge suggestion on its compare page (UC 4.9 steps 5 to 7, design 4.9
  * steps 4 to 7). One command at a time, none sent again on its own: a click on a command on its
- * way does nothing. After a merge the page stays: the answer turns it into the suggestion decided.
- * A rejection goes back to the list (3a), or only says that it is done once the page was left.
+ * way does nothing. After a merge the page stays: the answer turns it into the suggestion decided,
+ * which says what the merge did. A rejection goes back to the list (3a). Once the page was left,
+ * either only says in the corner of the screen that it is done.
  */
 export const usePartnerMergeDecision = ({
   suggestion,
@@ -79,7 +80,9 @@ export const usePartnerMergeDecision = ({
   const navigate = useNavigate();
   const toast = usePartnerToast();
   const isMounted = useIsMounted();
-  const confirmation = useConfirmPartnerMergeMutation();
+  const confirmation = useConfirmPartnerMergeMutation(({ decision }) => {
+    if (!isMounted() && decision) toast.showMerged(decision);
+  });
   const rejection = useRejectPartnerMergeSuggestionMutation((rejected) => {
     toast.showMergeRejected(rejected.first.partner, rejected.second.partner);
     if (!isMounted()) return;

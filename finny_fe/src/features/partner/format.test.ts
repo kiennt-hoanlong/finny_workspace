@@ -25,6 +25,7 @@ import {
   formatPartnerMergeAliases,
   formatPartnerMergeBasis,
   formatPartnerMergeCandidate,
+  formatPartnerMergeOutcome,
   formatPartnerRoles,
   formatPartnerSearchMatch,
   formatPartnerSummary,
@@ -51,6 +52,33 @@ describe('formatPartnerLabel', () => {
       'DT00131 Cty Minh An',
     );
   });
+});
+
+describe('formatPartnerMergeOutcome', () => {
+  const merge = {
+    kept: { id: 'pt-125', code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' },
+    merged: { id: 'pt-131', code: 'DT00131', name: 'Cty Minh An' },
+    movedVoucherCount: 2,
+  };
+  const mindra: ICodedRef = { id: 'c-2', code: 'MDR', name: 'Mindra' };
+
+  it('tells the merge and reminds of MISA, in the words of UC 4.9 step 7', () => {
+    expect(formatPartnerMergeOutcome(merge, [hoanLong, mindra], t)).toEqual({
+      merged: 'Đã gộp DT00131 vào DT00125, chuyển 2 chứng từ chưa ghi sổ',
+      misaReminder: 'Nhớ gộp bên MISA của Hoàn Long, Mindra: DT00131 vào DT00125',
+    });
+  });
+
+  it('reminds of nothing when no company is given', () => {
+    expect(formatPartnerMergeOutcome(merge, [], t)?.misaReminder).toBeUndefined();
+  });
+
+  it.each(['kept', 'merged', 'movedVoucherCount'] as const)(
+    'says nothing when the API left out %s',
+    (field) => {
+      expect(formatPartnerMergeOutcome({ ...merge, [field]: null }, [hoanLong], t)).toBeNull();
+    },
+  );
 });
 
 describe('formatPartnerMergeBasis', () => {

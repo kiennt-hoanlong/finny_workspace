@@ -1,10 +1,8 @@
 import { useState } from 'react';
 
 import { EApiErrorCode, EPartnerCodeChangeStatus } from '@finny/shared';
-import { useTranslation } from 'react-i18next';
 
 import { hasErrorCode } from '@/lib';
-import { useToast } from '@mindra-ui';
 
 import {
   useApprovePartnerCodeChangeMutation,
@@ -23,14 +21,16 @@ import type { TPartnerCodeChangeStepRole } from '@finny/shared';
  */
 export const usePartnerCodeChangeCommands = (changeId: string, readAt: number | null) => {
   const toast = usePartnerToast();
-  const { t } = useTranslation('partner');
-  const { showToast } = useToast();
-  const withdrawal = useWithdrawPartnerCodeChangeMutation();
+  const [isWithdrawalOpen, setIsWithdrawalOpen] = useState(false);
+  // UC 4.10 3d: the page stays, and the corner of the screen says it is done.
+  const withdrawal = useWithdrawPartnerCodeChangeMutation((change) => {
+    setIsWithdrawalOpen(false);
+    toast.showCodeChangeWithdrawn(change);
+  });
   const approval = useApprovePartnerCodeChangeMutation((change, { input }) => {
     toast.showCodeChangeApproved(change, input.role);
   });
   const rejection = useRejectPartnerCodeChangeMutation(toast.showCodeChangeRejected);
-  const [isWithdrawalOpen, setIsWithdrawalOpen] = useState(false);
 
   const openWithdrawal = (): void => {
     setIsWithdrawalOpen(true);
@@ -42,11 +42,6 @@ export const usePartnerCodeChangeCommands = (changeId: string, readAt: number | 
   };
   const confirmWithdrawal = (): void => {
     withdrawal.mutate(changeId, {
-      // UC 4.10 3d: the page stays, and the corner of the screen says it is done (MSG-CHUNG-45).
-      onSuccess: ({ oldCode, newCode }) => {
-        setIsWithdrawalOpen(false);
-        showToast(t('codeChange.withdraw.done', { oldCode, newCode }));
-      },
       // Someone decided the request meanwhile: the page says so, over the request as it stands.
       onError: (error) => {
         if (hasErrorCode(error, EApiErrorCode.PartnerCodeChangeDecided)) setIsWithdrawalOpen(false);
@@ -99,6 +94,8 @@ export const usePartnerCodeChangeCommands = (changeId: string, readAt: number | 
      * request itself then says whether its company is inactive.
      */
     error: failed && !isAnsweredByRead ? failed.error : null,
+    /** The step whose approval `error` is about; `null` when another command failed. */
+    failedApproval: failed === approval ? (approval.variables?.input.role ?? null) : null,
     /**
      * The request once the caller approved its last step: it names the companies whose MISA
      * needs the new code too. Gone when the page is left, so the reminder shows once (QT-25 d).

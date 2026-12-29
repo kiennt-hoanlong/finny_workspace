@@ -3,7 +3,8 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { useIsMounted } from '@/lib';
+import { useSessionQuery } from '@/features/auth';
+import { isApiError, isConnectionLost, useIsMounted } from '@/lib';
 
 import { getPartnerMergeSuggestionPath } from './config';
 import { getPartnerMergeErrorText } from './format';
@@ -35,19 +36,26 @@ const EXISTING_SUGGESTION: TPartnerMergeLandingState = { mergeSuggestionNotice: 
  * "Thêm đề xuất" in the dialog of design 4.9 Bước 2 (UC 4.9 step 1). One request at a time, never
  * sent again on its own: a click or Enter while one is on its way does nothing. The suggestion
  * made opens on its compare page; so does the one that was already waiting for the pair (1d). A
- * dialog closed meanwhile opens nothing, but the user still hears that the suggestion was made.
- * `pickedId` is the second partner the form holds now.
+ * press whose answer was lost, pressed again, tells of the suggestion it made, not of one already
+ * there (FIN-01 mục 6 dòng 7). A dialog closed meanwhile opens nothing, but the user still hears
+ * that the suggestion was made. `pickedId` is the second partner the form holds now.
  */
 export const usePartnerMergeSuggestCreation = (pickedId: string): IPartnerMergeSuggestCreation => {
   const { t } = useTranslation('partner');
   const navigate = useNavigate();
   const toast = usePartnerToast();
   const isMounted = useIsMounted();
+  const userId = useSessionQuery().data?.id;
+  /** The second partner of a request that ended without an answer: it may have gone through. */
+  const unansweredId = useRef<string | null>(null);
   const creation = useCreatePartnerMergeSuggestionMutation(({ suggestion, isExisting }) => {
-    if (!isExisting) toast.showMergeSuggested(suggestion.first.partner, suggestion.second.partner);
+    const { first, second, createdBy } = suggestion;
+    const isMadeBefore = second.partner.id === unansweredId.current && createdBy?.id === userId;
+    const isNew = !isExisting || isMadeBefore;
+    if (isNew) toast.showMergeSuggested(first.partner, second.partner);
     if (!isMounted()) return;
     void navigate(getPartnerMergeSuggestionPath(suggestion.id), {
-      state: isExisting ? EXISTING_SUGGESTION : null,
+      state: isNew ? null : EXISTING_SUGGESTION,
     });
   });
   // Up from the moment the request is sent to the moment it ends. The dialog learns of a request
@@ -70,6 +78,11 @@ export const usePartnerMergeSuggestCreation = (pickedId: string): IPartnerMergeS
       if (isSending.current) return;
       isSending.current = true;
       creation.mutate(input, {
+        onError: (error) => {
+          if (!isApiError(error) || isConnectionLost(error)) {
+            unansweredId.current = input.secondPartnerId;
+          }
+        },
         onSettled: () => {
           isSending.current = false;
         },

@@ -55,8 +55,13 @@ export const PartnerCodeChangeWithdrawDialog = ({
       </DialogHeader>
       {error ? (
         <Callout
-          title={getCodeChangeCommandErrorText(error, companyName, t, tCommon)}
           tone="destructive"
+          title={getCodeChangeCommandErrorText(
+            error,
+            { company: companyName, newCode },
+            t,
+            tCommon,
+          )}
         />
       ) : null}
       <DialogFooter>

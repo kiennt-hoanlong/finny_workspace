@@ -181,7 +181,8 @@ describe('PartnerCodeChangeDialog', () => {
       'the partner already has a request waiting',
       EApiErrorCode.PartnerCodeChangePending,
       [],
-      'Đối tác đang có một yêu cầu đổi mã chờ duyệt',
+      'Đối tác DT00126 đang có yêu cầu đổi mã chờ duyệt nên chưa gửi yêu cầu mới được. ' +
+        'Hãy chờ kết quả hoặc rút yêu cầu đó',
     ],
     [
       'the partner was merged meanwhile',

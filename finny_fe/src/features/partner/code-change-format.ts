@@ -4,7 +4,7 @@ import {
   EPartnerCodeChangeStepStatus,
 } from '@finny/shared';
 
-import { formatVnDateTime, hasErrorCode } from '@/lib';
+import { formatVnDateTime, getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
 
 import { getPartnerErrorText } from './partner-error-text';
 
@@ -147,18 +147,25 @@ export const formatCodeChangeApprovers = (
 export const formatCompanyInactive = (company: string, t: TTranslate): string =>
   t('company.inactiveNotice', { ns: 'common', company });
 
+/** What the sentences of a failed "Gửi duyệt" name. */
+interface ICodeChangeSendNames {
+  /** The working company, which the request would belong to. */
+  company: string;
+  /** The code of the partner. */
+  code: string;
+}
+
 /**
- * Why "Gửi duyệt" failed, when no box of the send dialog explains it (UC 4.10 3c). `company` is the
- * name of the working company, which the request would belong to.
+ * Why "Gửi duyệt" failed, when no box of the send dialog explains it (UC 4.10 3c, MSG-CHUNG-09).
  */
 export const getCodeChangeSendErrorText = (
   error: unknown,
-  company: string,
+  { company, code }: ICodeChangeSendNames,
   t: TTranslate,
   tCommon: TFunction<'common'>,
 ): string => {
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeChangePending)) {
-    return t('codeChange.dialog.error.pending');
+    return t('codeChange.dialog.error.pending', { code });
   }
   if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) {
     return formatCompanyInactive(company, t);
@@ -166,14 +173,36 @@ export const getCodeChangeSendErrorText = (
   return getPartnerErrorText(error, 'changeCode', t, tCommon);
 };
 
+/** Whether approving the step of `role` changes the code: no other step is left to decide. */
+export const isLastCodeChangeStep = (
+  steps: Pick<IPartnerCodeChangeStep, 'role' | 'status'>[],
+  role: TPartnerCodeChangeStepRole,
+): boolean =>
+  steps.every(
+    (step) =>
+      step.role === role ||
+      step.status === EPartnerCodeChangeStepStatus.Approved ||
+      step.status === EPartnerCodeChangeStepStatus.Skipped,
+  );
+
+/** What the sentences of a failed command name, and what decides which one fits. */
+interface ICodeChangeCommandFacts {
+  /** The company of the request. */
+  company: string;
+  /** The code the request asks for. */
+  newCode: string;
+  /** The approval that would have changed the code. */
+  isLastApproval?: boolean;
+}
+
 /**
- * Why a withdrawal, an approval or a rejection failed. `company` is the name of the request's. The
- * last approval fails with `PARTNER_CODE_TAKEN` when another partner took the new code while the
- * request waited; the request still waits, and only a rejection closes it.
+ * Why a withdrawal, an approval or a rejection failed. The last approval fails with
+ * `PARTNER_CODE_TAKEN` when another partner took the new code while the request waited; the request
+ * still waits, and only a rejection closes it (UC 4.10 6c).
  */
 export const getCodeChangeCommandErrorText = (
   error: unknown,
-  company: string,
+  { company, newCode, isLastApproval = false }: ICodeChangeCommandFacts,
   t: TTranslate,
   tCommon: TFunction<'common'>,
 ): string => {
@@ -181,10 +210,15 @@ export const getCodeChangeCommandErrorText = (
     return tCommon('error.doneBySomeoneElse');
   }
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeTaken)) {
-    return t('codeChange.notice.codeTaken');
+    return t('codeChange.notice.codeTaken', { code: newCode });
   }
   if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) {
     return formatCompanyInactive(company, t);
+  }
+  // The code changes in one transaction, so a refusal with no words of its own changed nothing (6c).
+  // Not said after a timeout, or an answer that breaks the contract: the code may have changed.
+  if (isLastApproval && isApiError(error) && getErrorTextKey(error) === 'error.unexpected') {
+    return t('codeChange.notice.rolledBack');
   }
   return getPartnerErrorText(error, 'changeCode', t, tCommon);
 };

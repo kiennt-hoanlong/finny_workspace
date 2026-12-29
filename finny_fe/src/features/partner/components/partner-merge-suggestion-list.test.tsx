@@ -322,17 +322,27 @@ describe('PartnerMergeSuggestionList', () => {
     renderSuggestions();
 
     expect(await screen.findByRole('heading', { name: '0 suggestions' })).toBeInTheDocument();
-    expect(screen.getByText('No merge suggestion is waiting for a decision')).toBeInTheDocument();
+    expect(screen.getByText('No merge suggestion is waiting for confirmation')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Origin is one of three/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['', 'Không có đề xuất gộp nào đang chờ xác nhận'],
+    ['?status=REJECTED', 'Không tìm thấy kết quả phù hợp'],
+  ])('is empty at "%s" in the words of the spec: %s', async (searchParams, sentence) => {
+    answerSuggestions(emptyPage);
+    renderSuggestions({ searchParams, locale: 'vi' });
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
   });
 
   it('offers to clear the filter when nothing matches it', async () => {
     const requests = answerSuggestions(emptyPage);
     const { urls } = renderSuggestions({ searchParams: '?status=REJECTED' });
 
-    expect(await screen.findByText('No merge suggestion matches the filter')).toBeInTheDocument();
+    expect(await screen.findByText('No matching results')).toBeInTheDocument();
     expect(requests[0]?.get('status')).toBe(EPartnerMergeSuggestionStatus.Rejected);
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
@@ -347,7 +357,7 @@ describe('PartnerMergeSuggestionList', () => {
     const requests = answerSuggestions(pageOf([], { page: 4, total: 120, totalPages: 3 }));
     renderSuggestions({ searchParams: '?page=4' });
 
-    expect(await screen.findByText('No merge suggestion matches the filter')).toBeInTheDocument();
+    expect(await screen.findByText('No matching results')).toBeInTheDocument();
     // The pages show only with rows: the button is the one way back.
     expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));

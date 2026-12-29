@@ -123,8 +123,9 @@ const useDecision = <TVariables>(
  * its code change waiting (QT-13.3 to QT-13.6). `data.decision` gives the message and the MISA
  * reminder.
  */
-export const useConfirmPartnerMergeMutation = () =>
-  useDecision(confirmPartnerMerge, [partnerKeys.all, partnerCodeChangeKeys.all]);
+export const useConfirmPartnerMergeMutation = (
+  onDone?: (decided: IPartnerMergeSuggestion) => void,
+) => useDecision(confirmPartnerMerge, [partnerKeys.all, partnerCodeChangeKeys.all], onDone);
 
 /** "Không phải một đối tượng", with the reason. */
 export const useRejectPartnerMergeSuggestionMutation = (

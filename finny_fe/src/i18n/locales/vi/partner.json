@@ -160,7 +160,8 @@
       },
       "passedOn": "Đã duyệt {{step}}. Yêu cầu chuyển sang {{next}}",
       "approved": "Đã duyệt {{step}}. Mã đổi thành {{newCode}}",
-      "rejected": "Đã từ chối yêu cầu đổi mã {{oldCode}} thành {{newCode}}. Người gửi đã được báo"
+      "rejected": "Đã từ chối yêu cầu đổi mã {{oldCode}} thành {{newCode}}. Người gửi đã được báo",
+      "withdrawn": "Đã rút đề nghị đổi mã {{oldCode}} thành {{newCode}}"
     }
   },
   "form": {
@@ -260,10 +261,12 @@
       "pending": "Có yêu cầu đổi mã {{oldCode}} thành {{newCode}} đang chờ duyệt",
       "view": "Xem yêu cầu",
       "merged": "Đối tác đã gộp vào {{code}}",
-      "partnerDeleted": "Đối tác đã bị xóa",
+      "partnerDeleted": "Đối tác {{code}} đã bị xóa. Yêu cầu này đã tự bị từ chối",
       "rejected": "{{actor}} đã từ chối yêu cầu",
       "misa": "Nhớ đổi mã này bên MISA của {{companies}}: {{oldCode}} thành {{newCode}}",
-      "codeTaken": "Mã mới đã được đối tác khác dùng. Hãy từ chối yêu cầu để người gửi chọn mã khác",
+      "codeTaken": "Mã {{code}} đã được đối tác khác dùng. Hãy từ chối yêu cầu để người gửi nhập mã khác",
+      "rolledBack": "Đổi mã không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "keptOffCeoStep": "Bạn đã duyệt bước kế toán trưởng của yêu cầu này nên không duyệt bước Tổng giám đốc. Yêu cầu chờ Tổng giám đốc khác",
       "failed": "Chưa thực hiện được thao tác"
     },
     "request": {
@@ -339,7 +342,7 @@
         "codeTooLong": "Mã đối tác tối đa {{max}} ký tự. Hãy rút gọn",
         "codeTaken": "Mã đối tác {{code}} đã có. Hãy nhập mã đối tác khác",
         "sameCode": "Mã mới phải khác mã hiện tại",
-        "pending": "Đối tác đang có một yêu cầu đổi mã chờ duyệt"
+        "pending": "Đối tác {{code}} đang có yêu cầu đổi mã chờ duyệt nên chưa gửi yêu cầu mới được. Hãy chờ kết quả hoặc rút yêu cầu đó"
       }
     },
     "withdraw": {
@@ -347,8 +350,7 @@
       "title": "Rút đề nghị đổi mã {{oldCode}} thành {{newCode}}?",
       "description": "Mã đối tác giữ nguyên {{oldCode}}. Muốn đổi mã thì gửi yêu cầu mới.",
       "cancel": "Không",
-      "submitting": "Đang rút…",
-      "done": "Đã rút đề nghị đổi mã {{oldCode}} thành {{newCode}}"
+      "submitting": "Đang rút…"
     }
   },
   "supplement": {
@@ -531,8 +533,8 @@
       "deciderHint": "Chỉ Kế toán, Kế toán trưởng thấy nút xác nhận",
       "originNote": "Cách sinh là một trong ba: hệ thống tự rà, người dùng bấm Đề xuất gộp, thêm đối tác mới dù có gợi ý trùng.",
       "createdBySystem": "Hệ thống",
-      "empty": "Không có đề xuất gộp nào chờ xác nhận",
-      "noMatch": "Không có đề xuất nào khớp bộ lọc",
+      "empty": "Không có đề xuất gộp nào đang chờ xác nhận",
+      "noMatch": "Không tìm thấy kết quả phù hợp",
       "column": {
         "basis": "Căn cứ",
         "origin": "Cách sinh",
@@ -572,7 +574,7 @@
       "noVoucherType": "Chưa chọn loại chứng từ",
       "postedKept": "Chứng từ đã ghi sổ sẽ giữ nguyên",
       "aliasesAdded": "Tên gọi khác thêm vào {{code}}",
-      "advice": "Bút toán điều chỉnh, hủy cho chứng từ đã ghi sổ của đối tác bị gộp nên ghi trước khi gộp; ghi sau khi gộp sẽ mang đối tác giữ lại"
+      "advice": "Bút toán đã ghi sổ của đối tác bị gộp vẫn mang mã cũ cho tới khi bạn sửa ô đối tác. Hãy sửa, hủy bút toán cần sửa trước khi gộp; sửa sau khi gộp thì chọn đối tác giữ lại ở ô đối tác"
     },
     "outcome": {
       "merged_one": "Đã gộp {{merged}} vào {{kept}}, chuyển {{total}} chứng từ chưa ghi sổ",
@@ -615,7 +617,7 @@
     },
     "existing": {
       "canDecide": "Cặp này đã có đề xuất gộp đang chờ xác nhận. Hãy xử lý đề xuất đó",
-      "waiting": "Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận"
+      "waiting": "Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận. Hãy chờ kế toán xử lý"
     }
   },
   "companySetting": {

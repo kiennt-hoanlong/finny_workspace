@@ -236,7 +236,10 @@ describe('PartnerMergeSuggestionPage', () => {
       within(impact).getByText('Dòng công nợ chỉ hiện với Kế toán, Kế toán trưởng'),
     ).toBeInTheDocument();
     expect(
-      within(impact).getByText(/^Bút toán điều chỉnh, hủy cho chứng từ đã ghi sổ/),
+      within(impact).getByText(
+        'Bút toán đã ghi sổ của đối tác bị gộp vẫn mang mã cũ cho tới khi bạn sửa ô đối tác. ' +
+          'Hãy sửa, hủy bút toán cần sửa trước khi gộp; sửa sau khi gộp thì chọn đối tác giữ lại ở ô đối tác',
+      ),
     ).toBeInTheDocument();
 
     expect(getCard('Xác nhận')).toBeInTheDocument();
@@ -1435,7 +1438,8 @@ describe('PartnerMergeSuggestionPage', () => {
   describe('opened by "Thêm đề xuất" for a pair already waiting (S2-T8, UC 4.9 1d)', () => {
     const EXISTING = { mergeSuggestionNotice: 'existing' };
     const EXISTING_TO_DECIDE = 'Cặp này đã có đề xuất gộp đang chờ xác nhận. Hãy xử lý đề xuất đó';
-    const EXISTING_TO_WAIT = 'Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận';
+    const EXISTING_TO_WAIT =
+      'Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận. Hãy chờ kế toán xử lý';
 
     /**
      * The compare page as the dialog "Đề xuất gộp" opens it, from the page of DT00131: the

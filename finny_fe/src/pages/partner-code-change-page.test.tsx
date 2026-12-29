@@ -35,13 +35,32 @@ const STOPPED_MINDRA = { id: mindraFixture.id, code: 'MDR', name: 'Mindra', isAc
 /** MSG-CHUNG-08. */
 const MINDRA_INACTIVE =
   'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại';
+/** MSG-CHUNG-36 (UC 4.10 6c). */
+const ROLLED_BACK = 'Đổi mã không thành công, dữ liệu chưa thay đổi. Hãy thử lại';
+/** UC 4.10 4d. */
+const KEPT_OFF_CEO_STEP =
+  'Bạn đã duyệt bước kế toán trưởng của yêu cầu này nên không duyệt bước Tổng giám đốc. ' +
+  'Yêu cầu chờ Tổng giám đốc khác';
 /** UC 4.10 3d (BA-Q-103), in the corner of the screen. */
 const WITHDRAWN = 'Đã rút đề nghị đổi mã DT00126 thành DT00200';
 const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
 /** The last step waits, for the one who opens it. */
 const waitingForCeo: IPartnerCodeChange = {
   ...partnerCodeChangeFixture,
-  viewer: { canWithdraw: false, decidableRole: ECompanyRole.Ceo },
+  viewer: { canWithdraw: false, decidableRole: ECompanyRole.Ceo, isKeptOffCeoStep: false },
+};
+
+/** The viewer approved the chief accountant's step, and would decide the last one but for that. */
+const waitingForAnotherCeo: IPartnerCodeChange = {
+  ...partnerCodeChangeAtChiefAccountantFixture,
+  steps: partnerCodeChangeAtChiefAccountantFixture.steps.map((step) => ({
+    ...step,
+    status:
+      step.role === ECompanyRole.Ceo
+        ? EPartnerCodeChangeStepStatus.Waiting
+        : EPartnerCodeChangeStepStatus.Approved,
+  })),
+  viewer: { canWithdraw: false, decidableRole: null, isKeptOffCeoStep: true },
 };
 
 /**
@@ -64,6 +83,18 @@ const renderAt = (id: string, locale: 'vi' | 'en' = 'vi') =>
     </Routes>,
     { locale, route: `/catalogs/partners/code-changes/${id}` },
   );
+
+/** Every command fails in the server, which undoes it whole. */
+const failCommands = (): void => {
+  server.use(
+    http.post('*/partner-code-changes/:id/*', () =>
+      HttpResponse.json(
+        { code: EApiErrorCode.Internal, message: 'Boom', requestId: 'req-4f2a' },
+        { status: 500 },
+      ),
+    ),
+  );
+};
 
 const answerChange = (change: IPartnerCodeChange): void => {
   server.use(http.get('*/partner-code-changes/:id', () => HttpResponse.json(change)));
@@ -224,7 +255,7 @@ describe('PartnerCodeChangePage', () => {
     const approvals = watchCommand('/partner-code-changes/pcc-1/approve');
     answerChange({
       ...partnerCodeChangeFixture,
-      viewer: { canWithdraw: true, decidableRole: ECompanyRole.Ceo },
+      viewer: { ...partnerCodeChangeFixture.viewer, decidableRole: ECompanyRole.Ceo },
     });
     renderAt('pcc-1');
 
@@ -360,19 +391,10 @@ describe('PartnerCodeChangePage', () => {
 
   it('approves without the reason an earlier "Từ chối" asked for', async () => {
     // The next step waits after this one, so MISA is not due yet.
+    const viewer = { canWithdraw: false, decidableRole: null };
     server.use(
       http.post('*/partner-code-changes/:id/approve', () =>
-        HttpResponse.json({
-          ...partnerCodeChangeAtChiefAccountantFixture,
-          steps: partnerCodeChangeAtChiefAccountantFixture.steps.map((step) => ({
-            ...step,
-            status:
-              step.role === ECompanyRole.Ceo
-                ? EPartnerCodeChangeStepStatus.Waiting
-                : EPartnerCodeChangeStepStatus.Approved,
-          })),
-          viewer: { canWithdraw: false, decidableRole: null },
-        }),
+        HttpResponse.json({ ...waitingForAnotherCeo, viewer }),
       ),
     );
     renderAt('pcc-2');
@@ -425,10 +447,50 @@ describe('PartnerCodeChangePage', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Chưa thực hiện được thao tác');
     expect(alert).toHaveTextContent(
-      'Mã mới đã được đối tác khác dùng. Hãy từ chối yêu cầu để người gửi chọn mã khác',
+      'Mã DT00200 đã được đối tác khác dùng. Hãy từ chối yêu cầu để người gửi nhập mã khác',
     );
     expect(getStatus()).toHaveTextContent('Chờ duyệt');
     expect(screen.getByRole('button', { name: 'Từ chối' })).toBeEnabled();
+  });
+
+  it('says that nothing changed when the last approval broke down halfway (UC 4.10 6c)', async () => {
+    answerChange(waitingForCeo);
+    failCommands();
+    renderAt('pcc-1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Duyệt' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(ROLLED_BACK);
+    expect(getStatus()).toHaveTextContent('Chờ duyệt');
+    expect(screen.queryByText(/Mã đổi thành/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Duyệt' })).toBeEnabled();
+  });
+
+  it.each([
+    ['approval of the first step', partnerCodeChangeAtChiefAccountantFixture, 'Duyệt'],
+    ['rejection at the last step', waitingForCeo, 'Từ chối'],
+  ])('does not speak of the code when it was the %s that failed', async (_what, change, name) => {
+    answerChange(change);
+    failCommands();
+    renderAt(change.id);
+
+    await userEvent.type(await screen.findByLabelText('Lý do'), 'Sai mã');
+    await userEvent.click(screen.getByRole('button', { name }));
+
+    // MSG-CHUNG-33.
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Hệ thống gặp lỗi, mã tra cứu req-4f2a. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    );
+    expect(screen.queryByText(ROLLED_BACK)).not.toBeInTheDocument();
+  });
+
+  it('tells whoever approved the step before why the last one is not theirs (UC 4.10 4d)', async () => {
+    answerChange(waitingForAnotherCeo);
+    renderAt('pcc-2');
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(KEPT_OFF_CEO_STEP));
+    expect(getStatus()).toHaveTextContent('Chờ duyệt');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('drops why a decision failed once the card asks for the reason itself', async () => {
@@ -458,12 +520,12 @@ describe('PartnerCodeChangePage', () => {
     await waitFor(() => expect(screen.getByRole('button', { name })).toHaveFocus());
   });
 
-  it('gives the focus back to "Rút yêu cầu" in the dialog once refused', async () => {
+  it('gives the focus back to "Rút đề nghị" in the dialog once refused', async () => {
     server.use(http.post('*/partner-code-changes/:id/withdraw', refuseLate));
     renderAt('pcc-1');
-    await userEvent.click(await screen.findByRole('button', { name: 'Rút yêu cầu' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Rút đề nghị' }));
     const dialog = screen.getByRole('dialog');
-    const withdraw = within(dialog).getByRole('button', { name: 'Rút yêu cầu' });
+    const withdraw = within(dialog).getByRole('button', { name: 'Rút đề nghị' });
 
     await userEvent.click(withdraw);
 
@@ -501,7 +563,8 @@ describe('PartnerCodeChangePage', () => {
     expect(getStatus()).toHaveTextContent('Từ chối');
   });
 
-  it('says that the partner was deleted when its deletion rejected the request (QT-12)', async () => {
+  it('says that the partner was deleted when its deletion rejected the request (UC 4.10 6b)', async () => {
+    allowViewingPartners();
     answerChange({
       ...partnerCodeChangeMergedFixture,
       mergedInto: null,
@@ -509,9 +572,16 @@ describe('PartnerCodeChangePage', () => {
     });
     renderAt(partnerCodeChangeMergedFixture.id);
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Đối tác đã bị xóa');
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Đối tác DT00127 đã bị xóa. Yêu cầu này đã tự bị từ chối',
+    );
     expect(getStatus()).toHaveTextContent('Từ chối');
-    expect(screen.queryByRole('link', { name: /DT00126/ })).not.toBeInTheDocument();
+    // Its page no longer opens: the breadcrumb leads to the directory, nothing to the partner.
+    const page = within(screen.getByRole('article'));
+    expect(await page.findByRole('navigation', { name: 'Đường dẫn' })).toBeInTheDocument();
+    page.getAllByRole('link').forEach((link) => {
+      expect(link).not.toHaveAttribute('href', expect.stringContaining('pt-127'));
+    });
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
@@ -640,7 +710,7 @@ describe('PartnerCodeChangePage', () => {
 
       await readOnceMore();
 
-      expect(screen.getByRole('alert')).toHaveTextContent('Mã mới đã được đối tác khác dùng');
+      expect(screen.getByRole('alert')).toHaveTextContent('Mã DT00210 đã được đối tác khác dùng');
     });
   });
 

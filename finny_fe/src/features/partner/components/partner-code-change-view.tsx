@@ -28,7 +28,10 @@ interface IPartnerCodeChangeViewProps {
  * it (UC 4.10 4f).
  */
 export const PartnerCodeChangeView = ({ change, readAt }: IPartnerCodeChangeViewProps) => {
-  const { withdrawal, decision, error, approved } = usePartnerCodeChangeCommands(change.id, readAt);
+  const { withdrawal, decision, error, failedApproval, approved } = usePartnerCodeChangeCommands(
+    change.id,
+    readAt,
+  );
   const companyName = useRequestCompanyName(change.company);
   const isFrozen = change.status === EPartnerCodeChangeStatus.Pending && !change.company.isActive;
   const canWithdraw = change.viewer.canWithdraw && !isFrozen;
@@ -47,6 +50,7 @@ export const PartnerCodeChangeView = ({ change, readAt }: IPartnerCodeChangeView
         change={change}
         companyName={companyName}
         error={error}
+        failedApproval={failedApproval}
         isFrozen={isFrozen}
       />
       <PartnerCodeChangeRequestCard change={change} />

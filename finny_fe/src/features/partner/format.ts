@@ -14,6 +14,7 @@ import type {
   IFindPartnerDuplicatesInput,
   IPartner,
   IPartnerDuplicateSuggestion,
+  IPartnerMergeDecision,
   IPartnerMergeSuggestionSummary,
   IPartnerSearchMatch,
   IPartnerVoucherCount,
@@ -72,6 +73,46 @@ export const formatPartnerMergeAliases = (aliases: string[], t: TTranslate): str
 /** Our companies by name, as a MISA reminder lists them: "Hoàn Long, Mindra" (QT-25 d). */
 export const formatCompanyNames = (companies: Pick<ICodedRef, 'name'>[]): string =>
   companies.map(({ name }) => name).join(', ');
+
+/** What a merge did, in the words of UC 4.9 step 7. */
+interface IPartnerMergeOutcomeText {
+  /** "Đã gộp DT00131 vào DT00125, chuyển 2 chứng từ chưa ghi sổ". */
+  merged: string;
+  /** "Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125" (QT-13.7 c). */
+  misaReminder?: string;
+}
+
+/**
+ * What a merge did. `misaCompanies`: those to remind of, none for a merge read afterwards. `null`
+ * when the API left out what the sentence needs: "chuyển 0 chứng từ" for a missing count could be
+ * wrong.
+ */
+export const formatPartnerMergeOutcome = (
+  {
+    kept,
+    merged,
+    movedVoucherCount,
+  }: Pick<IPartnerMergeDecision, 'kept' | 'merged' | 'movedVoucherCount'>,
+  misaCompanies: ICodedRef[],
+  t: TTranslate,
+): IPartnerMergeOutcomeText | null => {
+  if (kept === null || merged === null || movedVoucherCount === null) return null;
+  const codes = { merged: merged.code, kept: kept.code };
+  return {
+    merged: t('merge.outcome.merged', {
+      ...codes,
+      count: movedVoucherCount,
+      total: formatVnNumber(movedVoucherCount, 0),
+    }),
+    misaReminder:
+      misaCompanies.length > 0
+        ? t('merge.outcome.misaReminder', {
+            ...codes,
+            companies: formatCompanyNames(misaCompanies),
+          })
+        : undefined,
+  };
+};
 
 /**
  * A merge command: "Thêm đề xuất" of design 4.9, then "Xác nhận gộp" or "Không phải một đối

@@ -102,6 +102,28 @@ const SAVES: ILateSave[] = [
     said: 'Đã thêm đề xuất gộp DT00131 với DT00125. Kế toán sẽ xem và quyết',
   },
   {
+    name: 'Xác nhận gộp',
+    files: ['partner/use-partner-merge-decision.ts'],
+    route: `${PARTNERS}/merge-suggestions/${partnerMergeSuggestionFixture.id}`,
+    permissions: fin03Cells(),
+    send: async () => {
+      const code = await screen.findByLabelText('Gõ mã đối tác bị gộp để xác nhận');
+      await userEvent.type(code, 'DT00131');
+      await press('Xác nhận gộp');
+    },
+    said: 'Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ',
+  },
+  {
+    name: 'Rút đề nghị đổi mã',
+    files: ['partner/use-partner-code-change-commands.ts'],
+    route: `${PARTNERS}/code-changes/pcc-1`,
+    send: async () => {
+      await press('Rút đề nghị');
+      await agree('Rút đề nghị đổi mã DT00126 thành DT00200?', 'Rút đề nghị');
+    },
+    said: 'Đã rút đề nghị đổi mã DT00126 thành DT00200',
+  },
+  {
     name: 'Duyệt đổi mã',
     files: ['partner/use-partner-code-change-commands.ts'],
     route: CODE_CHANGE,

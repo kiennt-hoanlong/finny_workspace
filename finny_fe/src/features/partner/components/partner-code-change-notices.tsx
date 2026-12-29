@@ -16,12 +16,13 @@ import {
   formatCodeChangeStepActor,
   formatCompanyInactive,
   getCodeChangeCommandErrorText,
+  isLastCodeChangeStep,
 } from '../code-change-format';
 import { getPartnerPath } from '../config';
 import styles from './partner-merged-notice.module.css';
 import { showOnScreen } from './show-on-screen';
 
-import type { IPartnerCodeChange } from '@finny/shared';
+import type { IPartnerCodeChange, TPartnerCodeChangeStepRole } from '@finny/shared';
 
 interface IPartnerCodeChangeNoticeProps {
   change: IPartnerCodeChange;
@@ -29,12 +30,16 @@ interface IPartnerCodeChangeNoticeProps {
 
 /** Why the viewer's withdrawal, approval or rejection was not carried out. */
 const PartnerCodeChangeCommandError = ({
-  error,
+  change: { newCode, steps },
   companyName,
-}: Pick<IPartnerCodeChangeNoticesProps, 'error' | 'companyName'>) => {
+  error,
+  failedApproval,
+}: Pick<IPartnerCodeChangeNoticesProps, 'change' | 'companyName' | 'error' | 'failedApproval'>) => {
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
-  const errorText = getCodeChangeCommandErrorText(error, companyName, t, tCommon);
+  const isLastApproval = failedApproval !== null && isLastCodeChangeStep(steps, failedApproval);
+  const facts = { company: companyName, newCode, isLastApproval };
+  const errorText = getCodeChangeCommandErrorText(error, facts, t, tCommon);
 
   // Someone else decided the request first: it was read again and shows as it stands.
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeChangeDecided)) {
@@ -66,7 +71,7 @@ const PartnerCodeChangeMisaReminder = ({ change }: IPartnerCodeChangeNoticeProps
 };
 
 /**
- * Why a request was rejected. A request whose partner was merged (UC 4.10 6a) or deleted (QT-12)
+ * Why a request was rejected. A request whose partner was merged (UC 4.10 6a) or deleted (6b)
  * meanwhile is rejected by nobody; otherwise the step that was rejected carries the reason. A
  * tablet has no "Ghi chú" column, so the reason is told here on every screen. The page of a
  * deleted partner no longer opens, so nothing links to it; nor does the partner a merge kept
@@ -75,7 +80,7 @@ const PartnerCodeChangeMisaReminder = ({ change }: IPartnerCodeChangeNoticeProps
 const PartnerCodeChangeRejection = ({ change }: IPartnerCodeChangeNoticeProps) => {
   const { t } = useTranslation('partner');
   const canViewPartners = usePermission(EAuditModule.Fin03, EPermissionAction.View);
-  const { mergedInto } = change;
+  const { mergedInto, partner } = change;
 
   if (mergedInto) {
     return (
@@ -89,7 +94,9 @@ const PartnerCodeChangeRejection = ({ change }: IPartnerCodeChangeNoticeProps) =
     );
   }
   if (change.isPartnerDeleted) {
-    return <Callout title={t('codeChange.notice.partnerDeleted')} tone="info" />;
+    return (
+      <Callout title={t('codeChange.notice.partnerDeleted', { code: partner.code })} tone="info" />
+    );
   }
   const rejected = change.steps.find(
     ({ status }) => status === EPartnerCodeChangeStepStatus.Rejected,
@@ -114,12 +121,14 @@ interface IPartnerCodeChangeNoticesProps extends IPartnerCodeChangeNoticeProps {
   approved: IPartnerCodeChange | null;
   /** Why the viewer's last command failed, if it did. */
   error: unknown;
+  /** The step whose approval `error` is about, else `null`. */
+  failedApproval: TPartnerCodeChangeStepRole | null;
 }
 
 /**
  * What the request page of design 4.10 tells above its cards. The design draws none of these
- * notices: the words of the reminder are those of UC 4.10, those of an inactive company
- * MSG-CHUNG-08 (issue #119).
+ * notices: their words are those of UC 4.10, those of an inactive company MSG-CHUNG-08 (issue
+ * #119).
  */
 export const PartnerCodeChangeNotices = ({
   change,
@@ -127,16 +136,27 @@ export const PartnerCodeChangeNotices = ({
   isFrozen,
   approved,
   error,
+  failedApproval,
 }: IPartnerCodeChangeNoticesProps) => {
   const { t } = useTranslation('partner');
 
   return (
     <>
-      {error ? <PartnerCodeChangeCommandError companyName={companyName} error={error} /> : null}
+      {error ? (
+        <PartnerCodeChangeCommandError
+          change={change}
+          companyName={companyName}
+          error={error}
+          failedApproval={failedApproval}
+        />
+      ) : null}
       {approved && approved.misaCompanies.length > 0 ? (
         <PartnerCodeChangeMisaReminder change={approved} />
       ) : null}
       {isFrozen ? <Callout title={formatCompanyInactive(companyName, t)} tone="warning" /> : null}
+      {change.viewer.isKeptOffCeoStep ? (
+        <Callout title={t('codeChange.notice.keptOffCeoStep')} tone="info" />
+      ) : null}
       {change.status === EPartnerCodeChangeStatus.Rejected ? (
         <PartnerCodeChangeRejection change={change} />
       ) : null}

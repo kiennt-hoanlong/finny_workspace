@@ -12,6 +12,7 @@ import {
   partnerMergeSuggestionFixture,
   renderWithProviders,
   server,
+  sessionUserFixture,
   stubModalDialogs,
 } from '@/test-utils';
 
@@ -19,7 +20,7 @@ import { partnerKeys, partnerMergeSuggestionKeys } from '../queries';
 import pickerStyles from './partner-merge-picker.module.css';
 import { PartnerMergeSuggestDialog } from './partner-merge-suggest-dialog';
 
-import type { IPartner } from '@finny/shared';
+import type { IPartner, IPartnerMergeSuggestion } from '@finny/shared';
 
 import type { TLocale } from '@/i18n';
 import type { IPaginatedResponse } from '@/lib';
@@ -296,6 +297,63 @@ describe('PartnerMergeSuggestDialog', () => {
     expect(router.state.location.state).toEqual({ mergeSuggestionNotice: 'existing' });
     // Nothing was added: the page it opens says that the pair was waiting already.
     expect(screen.queryByText(ADDED)).not.toBeInTheDocument();
+  });
+
+  describe('pressed again after a failure, for a pair that waits by now', () => {
+    /** The suggestion of the pair, made by the user of the session. */
+    const mine: IPartnerMergeSuggestion = {
+      ...partnerMergeSuggestionFixture,
+      createdBy: { id: sessionUserFixture.id, name: sessionUserFixture.name },
+    };
+
+    /** The first request ends with `answer`; the next one finds `suggestion` waiting. */
+    const failThenFind = async (
+      answer: () => Response,
+      suggestion: IPartnerMergeSuggestion,
+      nextCode = 'DT00125',
+    ) => {
+      const bodies: unknown[] = handleCreate(() =>
+        bodies.length === 1 ? answer() : HttpResponse.json({ suggestion, isExisting: true }),
+      );
+      answerSearch(() => [second, third]);
+      const { router } = renderDialog();
+      await pick('DT00125');
+      await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+      await screen.findByRole('alert');
+      if (nextCode !== 'DT00125') await pick(nextCode);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
+      return router.state.location.state as unknown;
+    };
+
+    it.each([
+      ['the connection was lost', () => HttpResponse.error()],
+      ['the gateway gave up', () => new HttpResponse(null, { status: 504 })],
+    ])(
+      'tells of the suggestion the first press made when %s (FIN-01 mục 6 dòng 7)',
+      async (_case, answer) => {
+        expect(await failThenFind(answer, mine)).toBeNull();
+        expect(screen.getByText(ADDED)).toBeVisible();
+      },
+    );
+
+    it.each<[string, () => Response, IPartnerMergeSuggestion, string?]>([
+      ['someone else made it', () => HttpResponse.error(), partnerMergeSuggestionFixture],
+      ['the first press was undone', refusal(EApiErrorCode.Internal, 500), mine],
+      [
+        'the first press was for another pair',
+        () => HttpResponse.error(),
+        { ...mine, second: { ...mine.second, partner: third } },
+        'DT00128',
+      ],
+    ])('says that it was waiting already when %s (1d)', async (_case, answer, found, nextCode) => {
+      expect(await failThenFind(answer, found, nextCode)).toEqual({
+        mergeSuggestionNotice: 'existing',
+      });
+      expect(screen.queryByText(/^Merge suggestion added/)).not.toBeInTheDocument();
+    });
   });
 
   it('says why a request failed, keeps the pick, and reads the partners again (S2-T9)', async () => {

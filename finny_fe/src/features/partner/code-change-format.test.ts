@@ -1,6 +1,12 @@
-import { ECompanyRole, EPartnerCodeChangeSkipReason } from '@finny/shared';
+import {
+  EApiErrorCode,
+  ECompanyRole,
+  EPartnerCodeChangeSkipReason,
+  EPartnerCodeChangeStepStatus,
+} from '@finny/shared';
 
 import { createI18n } from '@/i18n';
+import { ApiContractError, ApiError, NetworkError } from '@/lib';
 import {
   partnerCodeChangeAtChiefAccountantFixture,
   partnerCodeChangeFixture,
@@ -13,16 +19,33 @@ import {
   formatCodeChangeApprovers,
   formatCodeChangeStepSummary,
   formatCodeChangeSubmitter,
+  getCodeChangeCommandErrorText,
+  getCodeChangeSendErrorText,
+  isLastCodeChangeStep,
   toCodeChangeStepRow,
 } from './code-change-format';
 
 import type { IPartnerCodeChangePreview } from '@finny/shared';
 
-const t = createI18n('vi').getFixedT('vi', 'partner');
+const i18n = createI18n('vi');
+const t = i18n.getFixedT('vi', 'partner');
+const tCommon = i18n.getFixedT('vi', 'common');
 
 /** `submittedAt` of the fixture is 02:00 UTC: 09:00 in Vietnam time, as design 4.10 writes it. */
 const SENT_AT = '15/01/2027 09:00';
 const [chiefAccountantPreview, ceoPreview] = partnerCodeChangeFullPreviewFixture.steps;
+
+const { Approved, Rejected, Skipped, Undecided, Upcoming, Waiting } = EPartnerCodeChangeStepStatus;
+
+const refusal = (code: EApiErrorCode, status = 409): ApiError =>
+  new ApiError(status, 'English', { code, message: 'English' });
+
+/** The server broke down, and undid what it had written. */
+const breakdown = new ApiError(500, 'Boom', {
+  code: EApiErrorCode.Internal,
+  message: 'Boom',
+  requestId: 'req-4f2a',
+});
 
 describe('formatCodeChangeSubmitter', () => {
   it('names the sender by the roles held when sending, then when', () => {
@@ -179,5 +202,92 @@ describe('formatCodeChangeApprovers', () => {
     }));
 
     expect(formatCodeChangeApprovers(previewOf(steps), t)).toBeNull();
+  });
+});
+
+describe('isLastCodeChangeStep', () => {
+  const { Ceo, ChiefAccountant } = ECompanyRole;
+
+  it.each([
+    ['the CEO step after the chief accountant approved', Approved, Waiting, Ceo, true],
+    ['the CEO step after the other one was skipped', Skipped, Waiting, Ceo, true],
+    // UC 4.10 5b: the sender is the CEO.
+    ['the only step of a request the CEO sent', Waiting, Skipped, ChiefAccountant, true],
+    ['the step already approved, read again after', Approved, Approved, Ceo, true],
+    ['the first of two steps', Waiting, Upcoming, ChiefAccountant, false],
+    ['a step after a rejection', Rejected, Undecided, Ceo, false],
+  ] as const)('knows %s', (_case, chiefAccountant, ceo, role, isLast) => {
+    const steps = [
+      { role: ChiefAccountant, status: chiefAccountant },
+      { role: Ceo, status: ceo },
+    ];
+
+    expect(isLastCodeChangeStep(steps, role)).toBe(isLast);
+  });
+});
+
+describe('getCodeChangeCommandErrorText', () => {
+  const facts = { company: 'Mindra', newCode: 'DT00200' };
+  const getText = (error: unknown, isLastApproval = false): string =>
+    getCodeChangeCommandErrorText(error, { ...facts, isLastApproval }, t, tCommon);
+
+  it('names the code another partner took meanwhile (UC 4.10 6c)', () => {
+    expect(getText(refusal(EApiErrorCode.PartnerCodeTaken), true)).toBe(
+      'Mã DT00200 đã được đối tác khác dùng. Hãy từ chối yêu cầu để người gửi nhập mã khác',
+    );
+  });
+
+  it('says that nothing changed when the approval that changes the code broke down (6c)', () => {
+    expect(getText(breakdown, true)).toBe(
+      'Đổi mã không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
+    );
+  });
+
+  it('gives any other command the code to look the failure up by (MSG-CHUNG-33)', () => {
+    expect(getText(breakdown)).toBe(
+      'Hệ thống gặp lỗi, mã tra cứu req-4f2a. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    );
+  });
+
+  it.each([
+    ['a gateway that gave up', new ApiError(504, 'Gateway Timeout'), 'error.timeout'],
+    [
+      'a request that took too long',
+      new DOMException('The request took too long', 'TimeoutError'),
+      'error.timeout',
+    ],
+    ['a lost connection', new NetworkError(), 'error.network'],
+    // The answer came, 2xx, in a shape the page does not know.
+    ['an answer nobody can read', new ApiContractError(new Error('Bad shape')), 'error.unexpected'],
+  ] as const)('does not say that nothing changed after %s', (_case, error, key) => {
+    expect(getText(error, true)).toBe(tCommon(key));
+  });
+
+  it('keeps the words a refusal has of its own', () => {
+    expect(getText(refusal(EApiErrorCode.PartnerCodeChangeDecided), true)).toBe(
+      'Việc này vừa được người khác làm. Hãy tải lại trang',
+    );
+    expect(getText(refusal(EApiErrorCode.CompanyInactive, 403), true)).toBe(
+      'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
+    );
+    expect(getText(refusal(EApiErrorCode.Forbidden, 403), true)).toBe(
+      'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+    );
+  });
+});
+
+describe('getCodeChangeSendErrorText', () => {
+  it('names the partner whose request still waits (MSG-CHUNG-09)', () => {
+    expect(
+      getCodeChangeSendErrorText(
+        refusal(EApiErrorCode.PartnerCodeChangePending),
+        { company: 'Mindra', code: 'DT00126' },
+        t,
+        tCommon,
+      ),
+    ).toBe(
+      'Đối tác DT00126 đang có yêu cầu đổi mã chờ duyệt nên chưa gửi yêu cầu mới được. ' +
+        'Hãy chờ kết quả hoặc rút yêu cầu đó',
+    );
   });
 });
