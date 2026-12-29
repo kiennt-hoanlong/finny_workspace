@@ -11,6 +11,7 @@ export * from './partner-company-setting-card';
 export * from './partner-delete-blocked-notice';
 export * from './partner-detail-header';
 export * from './partner-export-button';
+export * from './partner-group-dialog';
 export * from './partner-import-label';
 export * from './partner-import-tabs';
 export * from './partner-import-template-button';

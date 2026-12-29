@@ -1,0 +1,137 @@
+/* Dialog "Nhóm đối tác" (Figma 738:10656): 720px wide. The rule under the title runs edge to edge,
+   so the header, the content and the footer carry the padding instead of the dialog. */
+dialog.dialog {
+  max-width: 45rem;
+  padding: 0;
+}
+
+/* `[open]` outranks the library's rule that sets the gap. */
+dialog.dialog[open] {
+  gap: 0;
+}
+
+.header {
+  gap: var(--mindra-space-1);
+  padding: var(--mindra-dialog-padding);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+/* Many groups scroll here: the title and "Đóng" stay in sight. */
+.body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+  min-height: 0;
+  padding: var(--mindra-dialog-padding);
+  overflow-y: auto;
+}
+
+.add {
+  align-self: flex-start;
+}
+
+/* 16px above and below the button, 20px at the sides. */
+.footer {
+  padding: var(--mindra-space-4) var(--mindra-dialog-padding);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+}
+
+/* The boxes and the buttons: stacked on a phone, on one line from a tablet up. */
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--mindra-space-2);
+}
+
+.hint,
+.empty {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.skeleton {
+  height: calc(3 * var(--mindra-grid-row-height));
+}
+
+/* A phone narrower than the grid scrolls it sideways. */
+.table {
+  flex: none;
+  overflow-x: auto;
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+}
+
+/* The frame draws the bottom edge. */
+.table tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* The name takes the room the other columns leave, and breaks rather than widening the grid. */
+.groupName {
+  width: 100%;
+  min-width: 10rem;
+  padding-block: var(--mindra-space-1);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rowActions {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Two classes, to win over the colour of the button's variant. */
+.rowActions .delete,
+.rowActions .dimmed {
+  color: var(--mindra-destructive);
+}
+
+/* 8d: the button of a group with partners stays readable, dimmed as a disabled one. */
+.dimmed {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Named for screen readers only: the design leaves the header of the last column empty. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (width >= 48rem) {
+  .fields {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .code {
+    flex: none;
+    width: 10rem;
+  }
+
+  .name {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* In line with the boxes, whatever is said under them: past the label and its gap. */
+  .formActions {
+    padding-top: calc(var(--mindra-font-line-height-sm) + var(--mindra-space-1-5));
+  }
+}

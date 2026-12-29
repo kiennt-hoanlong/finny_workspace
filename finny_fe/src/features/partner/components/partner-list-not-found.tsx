@@ -3,21 +3,19 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { useWritePermission } from '@/features/access';
-import { buttonVariants } from '@mindra-ui';
+import { buttonVariants, SearchIcon } from '@mindra-ui';
 
 import { NEW_PARTNER_PATH } from '../config';
 import { PartnerListEmpty } from './partner-list-empty';
 
-interface IPartnerListNotFoundProps {
-  /** "Xoá bộ lọc": the search, and any filter with it, may be what hides the partners. */
-  onClearFilters: () => void;
-}
+/** Pixel size of the icon over the sentence (Figma 738:9969). */
+const ICON_SIZE = 24;
 
 /**
- * UC 4.1 3a, design 4.1 steps 3 and 4: no partner matches the search. Whoever may create
- * partners is offered "Thêm đối tác"; anyone else is told to ask an accountant.
+ * UC 4.1 3a: no partner matches the search and the filters. Everyone reads the same sentence; whoever
+ * may create partners is offered "Thêm đối tác" with it.
  */
-export const PartnerListNotFound = ({ onClearFilters }: IPartnerListNotFoundProps) => {
+export const PartnerListNotFound = () => {
   const { t } = useTranslation('partner');
   const canCreate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Create);
   const addPartner = canCreate ? (
@@ -29,8 +27,7 @@ export const PartnerListNotFound = ({ onClearFilters }: IPartnerListNotFoundProp
   return (
     <PartnerListEmpty
       action={addPartner}
-      message={canCreate ? t('list.notFoundTryOther') : t('list.notFoundAskAccountant')}
-      onClearFilters={onClearFilters}
+      icon={<SearchIcon size={ICON_SIZE} />}
       title={t('list.notFound')}
     />
   );

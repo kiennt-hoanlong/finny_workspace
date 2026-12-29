@@ -14,6 +14,8 @@
     "taxCodeValue": "Tax code {{value}}",
     "search": "Search partners",
     "searchHint": "Searches code, old code, name, short name, other names and tax code",
+    "mergedHint": "Merged partners cannot be picked on vouchers",
+    "keptPartner": "Partner kept: {{code}} {{name}}",
     "count_one": "{{total}} partner",
     "count_other": "{{total}} partners",
     "matchCount_one": "{{total}} partner matches \"{{q}}\"",
@@ -27,16 +29,30 @@
       "EMAIL": "Matches email {{value}}"
     },
     "matchAccountNoBank": "Matches account number {{value}}",
-    "footer": "{{from}}–{{to}} of {{total}} · {{pageSize}} rows per page · sorted by code",
+    "footer": "{{from}}–{{to}} of {{total}} · {{pageSize}} rows per page · {{order}}",
+    "order": {
+      "code": {
+        "asc": "sorted by code",
+        "desc": "sorted by code, descending"
+      },
+      "name": {
+        "asc": "sorted by name",
+        "desc": "sorted by name, descending"
+      }
+    },
     "pagination": "Pages",
     "page": "Page {{page}} of {{total}}",
     "previous": "Previous page",
     "next": "Next page",
+    "pager": {
+      "previous": "Previous",
+      "next": "Next",
+      "number": "Page number",
+      "total_one": "/ {{total}} page",
+      "total_other": "/ {{total}} pages"
+    },
     "empty": "No partner in use yet",
-    "noMatch": "No partner matches the search and filters",
-    "notFound": "No matching partner",
-    "notFoundTryOther": "Try other keywords",
-    "notFoundAskAccountant": "Try other keywords, or ask an accountant to add the partner",
+    "notFound": "No matching results",
     "clearFilters": "Clear filters",
     "column": {
       "code": "Code",
@@ -44,15 +60,21 @@
       "taxCode": "Tax code",
       "role": "Role",
       "phone": "Phone",
+      "source": "Source",
+      "mergedInto": "Partner kept",
       "status": "Status"
     },
     "filter": {
       "role": "Role",
-      "roleValue": "Role: {{value}}",
       "status": "Status",
-      "statusValue": "Status: {{value}}",
+      "source": "Source",
+      "internal": "Group company",
+      "internalChoice": {
+        "yes": "Yes",
+        "no": "No"
+      },
+      "group": "Partner group",
       "created": "Created",
-      "createdValue": "Created: {{value}}",
       "createdRange": "{{from}} – {{to}}",
       "createdSince": "from {{from}}",
       "createdUntil": "until {{to}}",
@@ -62,6 +84,36 @@
       "pickTo": "Pick the last day",
       "clearCreated": "Clear dates",
       "all": "All"
+    }
+  },
+  "group": {
+    "title": "Partner groups",
+    "description": "Groups have one level: no group holds another",
+    "add": "Add",
+    "code": "Group code",
+    "name": "Group name",
+    "codeHint": "A group code has up to {{max}} characters and is used once",
+    "partnerCount": "Partners",
+    "actions": "Actions",
+    "edit": "Edit",
+    "editOf": "Edit group {{code}}",
+    "delete": "Delete",
+    "deleteOf": "Delete group {{code}}",
+    "hasPartners_one": "This group has {{total}} partner, so it cannot be deleted. Take the partner out of the group first",
+    "hasPartners_other": "This group has {{total}} partners, so it cannot be deleted. Take the partners out of the group first",
+    "empty": "No partner group yet",
+    "close": "Close",
+    "saveFailed": "The partner group was not saved",
+    "deleteQuestion": "Delete group {{code}}? This cannot be undone",
+    "deleting": "Deleting…",
+    "deleteFailed": "The partner group was not deleted",
+    "error": {
+      "codeRequired": "The group code is missing. Enter it",
+      "codeTooLong": "Group code can hold up to {{max}} characters. Shorten it",
+      "codeFormat": "Group code holds only unaccented letters, digits and - _ . Enter it again",
+      "codeTaken": "Group code {{code}} already exists. Enter another group code",
+      "nameRequired": "The group name is missing. Enter it",
+      "nameTooLong": "Group name can hold up to {{max}} characters. Shorten it"
     }
   },
   "export": {
@@ -79,7 +131,9 @@
       "isSupplier": "Is a supplier",
       "groups": "Groups"
     },
-    "tooLarge": "More than {{max}} partners match the filters. Narrow them, for example by Created, then export again"
+    "tooLarge": "More than {{max}} partners match the filters. Narrow them, for example by Created, then export again",
+    "empty": "No partner to export",
+    "failed": "The export failed. Try again"
   },
   "workbook": {
     "fileFailed": "The file could not be created. Try again"
@@ -151,6 +205,11 @@
       "deleted": "The {{bank}} account ending in {{digits}} was deleted"
     },
     "settingSaved": "The settings of {{code}} at {{company}} were saved",
+    "group": {
+      "added": "Group {{code}} {{name}} added",
+      "saved": "Group {{code}} saved",
+      "deleted": "Group {{code}} deleted"
+    },
     "mergeSuggested": "Merge suggestion added for {{first}} and {{second}}. An accountant will review and decide",
     "mergeRejected": "{{first}} and {{second}} are recorded as two partners. The system will not suggest this pair again by itself",
     "codeChange": {
@@ -162,7 +221,9 @@
       "approved": "The {{step}} is approved. The code is now {{newCode}}",
       "rejected": "The request to change the code {{oldCode}} to {{newCode}} was rejected. The sender has been told",
       "withdrawn": "Withdrew the request to change code {{oldCode}} to {{newCode}}"
-    }
+    },
+    "exported_one": "Exported {{total}} partner to Excel",
+    "exported_other": "Exported {{total}} partners to Excel"
   },
   "form": {
     "createTitle": "Add partner",
@@ -497,6 +558,7 @@
   },
   "merge": {
     "listTitle": "Merge suggestions",
+    "entry": "Merge suggestions",
     "entryCount": "Merge suggestions ({{total}})",
     "oldestFirst": "Oldest first",
     "firstPartner": "First partner",

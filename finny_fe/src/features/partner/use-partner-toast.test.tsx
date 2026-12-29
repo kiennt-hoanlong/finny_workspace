@@ -66,6 +66,8 @@ const MISA_REMINDER = 'Nhớ đổi mã này bên MISA của Hoàn Long: DT00126
 
 describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
   it.each<[string, TSay]>([
+    ['Đã xuất 6 đối tác ra Excel', (toast) => toast.showExported(6)],
+    ['Đã xuất 1.234 đối tác ra Excel', (toast) => toast.showExported(1234)],
     ['Đã thêm đối tác DT00125', (toast) => toast.showCreated(savePartner())],
     [
       'Đã thêm đối tác DT00125. Đã tạo đề xuất gộp để kế toán xem lại',
@@ -117,6 +119,12 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
       'Đã lưu thiết lập của DT00125 tại Mindra',
       (toast) => toast.showSettingSaved(DT00125, { name: 'Mindra' }),
     ],
+    [
+      'Đã thêm nhóm VT Vật tư xây dựng',
+      (toast) => toast.showGroupAdded({ code: 'VT', name: 'Vật tư xây dựng' }),
+    ],
+    ['Đã sửa nhóm VT', (toast) => toast.showGroupSaved({ code: 'VT' })],
+    ['Đã xóa nhóm VT', (toast) => toast.showGroupDeleted({ code: 'VT' })],
     [
       'Đã thêm đề xuất gộp DT00131 với DT00125. Kế toán sẽ xem và quyết',
       (toast) => toast.showMergeSuggested(DT00131, DT00125),

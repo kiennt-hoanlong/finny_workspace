@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  composePermissionCode,
   EApiErrorCode,
   EAuditAction,
   EAuditModule,
@@ -32,7 +33,7 @@ import {
   sessionUserSchema,
 } from './support/schemas';
 
-const { Create, Update, View } = EPermissionAction;
+const { Create, Delete, Update, View } = EPermissionAction;
 
 type TCall = [method: 'get' | 'post' | 'patch' | 'delete', path: string, body?: object];
 
@@ -117,25 +118,25 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
 
   it('lets a role with View only read, and refuses each write with the cell it needs (QT-19 c to e)', async () => {
     const manager = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);
-    const writes: TCall[] = [
-      ['post', '/partners', partnerBody({ code: null, name: 'Mới' })],
-      ['post', '/partners/duplicate-suggestions', { name: 'Minh An' }],
+    const accountPath = `/partners/${partner.id}/bank-accounts`;
+    const codeChange = { newCode: 'NCC-01', reason: 'Khớp MISA' };
+    const pair = { firstPartnerId: partner.id, secondPartnerId: randomUUID() };
+    const writes: [cell: EPermissionAction, call: TCall][] = [
+      [Create, ['post', '/partners', partnerBody({ code: null, name: 'Mới' })]],
+      [Create, ['post', '/partners/duplicate-suggestions', { name: 'Minh An' }]],
       // A read only the "Thêm đối tác" form needs.
-      ['get', '/partners/code-check?code=NCC-01'],
-      ['patch', `/partners/${partner.id}`, { name: 'Tên mới' }],
-      ['post', `/partners/${partner.id}/aliases`, { name: 'Minh An' }],
-      ['post', '/partner-groups', { code: 'IN', name: 'In ấn' }],
-      ['patch', `/partner-groups/${group.id}`, { name: 'Văn phòng' }],
-      ['post', `/partners/${partner.id}/bank-accounts`, { accountNo: '1', accountHolder: 'A' }],
-      ['delete', `/partners/${partner.id}/bank-accounts/${account.id}`],
-      ['post', `/partners/${partner.id}/code-changes`, { newCode: 'NCC-01', reason: 'Khớp MISA' }],
-      ['post', '/partner-imports', { fileName: 'DanhBa.xlsx', rows: [] }],
-      ['post', `/partner-import-rows/${randomUUID()}/resolve`, { action: 'SKIP' }],
-      [
-        'post',
-        '/partner-merge-suggestions',
-        { firstPartnerId: partner.id, secondPartnerId: randomUUID() },
-      ],
+      [Create, ['get', '/partners/code-check?code=NCC-01']],
+      [Update, ['patch', `/partners/${partner.id}`, { name: 'Tên mới' }]],
+      [Create, ['post', `/partners/${partner.id}/aliases`, { name: 'Minh An' }]],
+      [Update, ['post', '/partner-groups', { code: 'IN', name: 'In ấn' }]],
+      [Update, ['patch', `/partner-groups/${group.id}`, { name: 'Văn phòng' }]],
+      [Update, ['delete', `/partner-groups/${group.id}`]],
+      [Update, ['post', accountPath, { accountNo: '1', accountHolder: 'A' }]],
+      [Delete, ['delete', `${accountPath}/${account.id}`]],
+      [Update, ['post', `/partners/${partner.id}/code-changes`, codeChange]],
+      [Create, ['post', '/partner-imports', { fileName: 'DanhBa.xlsx', rows: [] }]],
+      [Create, ['post', `/partner-import-rows/${randomUUID()}/resolve`, { action: 'SKIP' }]],
+      [Create, ['post', '/partner-merge-suggestions', pair]],
     ];
 
     const reads = await statusesOf(manager, [
@@ -148,12 +149,17 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
       ['get', '/partner-imports'],
       ['get', '/partner-import-rows/pending'],
     ]);
-    const refused = await statusesOf(manager, writes);
+    const refused = await statusesOf(
+      manager,
+      writes.map(([, write]) => write),
+    );
 
     expect(reads).toEqual(Array(8).fill(200));
     expect(refused).toEqual(Array(writes.length).fill(403));
     const logged = await rejections();
-    expect(logged).toHaveLength(writes.length);
+    expect(logged.map(({ after }) => after)).toMatchObject(
+      writes.map(([cell]) => ({ attempted: composePermissionCode(EAuditModule.Fin03, cell) })),
+    );
     expect(logged[0]).toEqual({
       actorId: manager.user.id,
       companyId: hoanLong.id,

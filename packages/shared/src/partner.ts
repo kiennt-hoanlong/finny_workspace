@@ -6,6 +6,7 @@
  */
 
 import { EAccountDueDateSource } from './account';
+import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
 import { EPermissionAction } from './permission';
 
 import type { IBank } from './bank';
@@ -123,7 +124,7 @@ export const WALK_IN_PARTNER_CODE = 'KHACH-LE';
 /** Groups one partner can be in. */
 export const PARTNER_GROUPS_MAX = 20;
 export const PARTNER_GROUP_CODE_MAX_LENGTH = 20;
-export const PARTNER_GROUP_NAME_MAX_LENGTH = 100;
+export const PARTNER_GROUP_NAME_MAX_LENGTH = 255;
 export const PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH = 255;
 export const PARTNER_BANK_BRANCH_MAX_LENGTH = 255;
 
@@ -157,6 +158,9 @@ export const normalizeSwiftCode = (value: string): string => value.replace(/\s/g
  * underscore, starting with a letter or a digit.
  */
 export const PARTNER_CODE_PATTERN = /^[A-Z0-9][A-Z0-9._-]*$/;
+
+/** What the box of such a code takes as it is typed: the same characters, in either case. */
+export const PARTNER_TYPED_CODE_PATTERN = CASH_SOURCE_CODE_PATTERN;
 
 /**
  * The stored form of a partner or group code: trimmed and in upper case, so `ncc0001` and
@@ -440,10 +444,30 @@ export interface IUpdatePartnerInput extends Partial<
   expectedUpdatedAt?: string;
 }
 
-/** Query of `GET /partners`. Results are in the order of their codes. */
+/** A column the partner list is sorted by (UC 4.1 step 1). */
+export const EPartnerSort = {
+  Code: 'code',
+  Name: 'name',
+} as const;
+
+export type EPartnerSort = (typeof EPartnerSort)[keyof typeof EPartnerSort];
+
+/** Which way a list is sorted: up, from A to Z, or down. */
+export const ESortDirection = {
+  Asc: 'asc',
+  Desc: 'desc',
+} as const;
+
+export type ESortDirection = (typeof ESortDirection)[keyof typeof ESortDirection];
+
+/** Query of `GET /partners`. */
 export interface IPartnerListQuery {
   page?: number;
   limit?: number;
+  /** By code when left out. */
+  sort?: EPartnerSort;
+  /** Up when left out. */
+  direction?: ESortDirection;
   /** Part of the code, the name, the short name, an alias or the tax code, case ignored. */
   q?: string;
   /** A whole tax code, normalised: how a form finds partners that already carry it. */
@@ -465,8 +489,8 @@ export interface IPartnerListQuery {
   createdTo?: string;
 }
 
-/** QT-36: `POST /partners/export` takes the filters of the list, without its pages. */
-export type TPartnerExportQuery = Omit<IPartnerListQuery, 'page' | 'limit'>;
+/** QT-36: `POST /partners/export` takes the filters of the list, without its pages and its order. */
+export type TPartnerExportQuery = Omit<IPartnerListQuery, 'page' | 'limit' | 'sort' | 'direction'>;
 
 /**
  * QT-36 b: a partner as the MISA template of customers and suppliers takes it, in the order of
@@ -592,7 +616,10 @@ export interface IPartnerGroup {
   code: string;
   name: string;
   isActive: boolean;
-  /** Partners in the group, whatever their status. */
+  /**
+   * Partners in the group, active or not. The merged ones are left out: the partner kept took their
+   * groups over (QT-13.3 e), and nobody can take them out of one.
+   */
   partnerCount: number;
   createdAt: string;
   updatedAt: string;
@@ -604,11 +631,15 @@ export interface ICreatePartnerGroupInput {
   name: string;
 }
 
-/** Body of `PATCH /partner-groups/:id`. An inactive group keeps its partners but takes no new one. */
+/**
+ * Body of `PATCH /partner-groups/:id`. The code of a group never changes (QT-35 b). An inactive
+ * group keeps its partners but takes no new one.
+ */
 export interface IUpdatePartnerGroupInput {
-  code?: string;
   name?: string;
   isActive?: boolean;
+  /** The `updatedAt` of the group as it was read: a newer one is refused. */
+  expectedUpdatedAt: string;
 }
 
 /** Query of `GET /partner-groups`. Results are in the order of their codes. */

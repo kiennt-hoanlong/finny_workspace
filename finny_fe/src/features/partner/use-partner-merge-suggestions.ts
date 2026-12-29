@@ -33,7 +33,7 @@ import type { QueryKey } from '@tanstack/react-query';
 export const usePartnerMergeSuggestionsQuery = (filter: IPartnerMergeSuggestionListQuery) =>
   useQuery({ ...partnerMergeSuggestionListOptions(filter), placeholderData: keepPreviousData });
 
-/** The N of "Đề xuất gộp (N)": the suggestions waiting. */
+/** The N of "Danh sách đề xuất gộp (N)": the suggestions waiting. */
 export const usePartnerMergeSuggestionPendingCountQuery = () =>
   useQuery({
     ...partnerMergeSuggestionListOptions({

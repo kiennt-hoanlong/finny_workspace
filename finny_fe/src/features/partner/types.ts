@@ -2,6 +2,8 @@ import type {
   IAccountView,
   ICreatePartnerBankAccountInput,
   IPartnerBankAccount,
+  IPartnerGroup,
+  IPartnerGroupListQuery,
   IUpdatePartnerBankAccountInput,
   TUpdatePartnerCompanySettingInput,
 } from '@finny/shared';
@@ -31,6 +33,12 @@ export interface IUpdateVariables<TInput> {
   id: string;
   input: TInput;
 }
+
+/** Which groups are read: a form offers only the active ones. */
+export type TPartnerGroupFilter = Pick<IPartnerGroupListQuery, 'isActive'>;
+
+/** A group as it was read: a delete is refused once the group has changed since. */
+export type TPartnerGroupVersion = Pick<IPartnerGroup, 'id' | 'updatedAt'>;
 
 /** One bank account of a partner: both ids are in its path. */
 export interface IPartnerBankAccountRef {

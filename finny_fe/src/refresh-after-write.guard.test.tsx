@@ -25,6 +25,7 @@ import {
 import { useDetachJournalFileMutation } from '@/features/journal-amend';
 import { useUpdateMisaAccountMutation } from '@/features/misa-account';
 import { useDeleteNumberingMutation } from '@/features/numbering-rule';
+import { useDeletePartnerGroupMutation } from '@/features/partner';
 import {
   useDeletePayrollImportMutation,
   usePostPayrollImportMutation,
@@ -112,6 +113,7 @@ const WRITES = [
     { id: 'x', version: 1 },
     postedPayrollImportFixture,
   ),
+  write('partner group', () => useDeletePartnerGroupMutation(done), { id: 'x', updatedAt: '' }),
   write('payroll import deleted', () => useDeletePayrollImportMutation(), { id: 'x', version: 1 }),
   write('project', () => useDeleteProjectMutation(done), ref),
   write('report line', () => useDeleteReportLineAccountMutation(done), { ...ref, lineId: 'l' }),

@@ -44,7 +44,7 @@ const mergeSuggestionsKey = partnerMergeSuggestionKeys.list({
 /** The lists a deleted partner was in, as pages opened before left them in the cache. */
 const lists: [QueryKey, unknown][] = [
   [partnerKeys.list({ page: 1 }), partnerPageFixture],
-  [partnerGroupKeys.list({ isActive: true }), partnerGroupPageFixture],
+  [partnerGroupKeys.list({ isActive: true }), partnerGroupPageFixture.items],
   [mergeSuggestionsKey, partnerMergeSuggestionPageFixture],
   [partnerCodeChangeKeys.waitingForMe(), [partnerCodeChangeFixture]],
 ];

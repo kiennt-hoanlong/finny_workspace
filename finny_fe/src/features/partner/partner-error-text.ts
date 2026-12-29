@@ -1,6 +1,7 @@
 import { EApiErrorCode, EAuditObjectType } from '@finny/shared';
 
 import { findStaleRecordText, getErrorTextWithCode, hasErrorCode, isSaveLost } from '@/lib';
+import { formatVnNumber } from '@mindra-ui';
 
 import type { TFunction } from 'i18next';
 
@@ -74,3 +75,18 @@ export const isPartnerOutOfDate = (error: unknown): boolean =>
     EApiErrorCode.PartnerMerged,
     EApiErrorCode.NotFound,
   );
+
+/** UC 4.1 8d: a group goes only once no partner is in it. */
+export const getGroupHasPartnersText = (partnerCount: number, t: TFunction<'partner'>): string =>
+  t('group.hasPartners', { count: partnerCount, total: formatVnNumber(partnerCount, 0) });
+
+/** Why a partner group was not saved or deleted: a partner may have joined it meanwhile. */
+export const getPartnerGroupErrorText = (
+  error: unknown,
+  command: 'save' | 'delete',
+  t: TFunction<'partner'>,
+  tCommon: TFunction<'common'>,
+): string =>
+  hasErrorCode(error, EApiErrorCode.PartnerGroupHasPartners)
+    ? getGroupHasPartnersText(Number(error.mentions[0]), t)
+    : getPartnerErrorText(error, command, t, tCommon);

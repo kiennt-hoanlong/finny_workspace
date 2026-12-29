@@ -37,6 +37,24 @@ export const partnerCodeTakenError = (code?: string | null): AppException =>
     code ? { mentions: [code] } : {},
   );
 
+/** QT-35 b: the codes of groups are compared as they are stored, in upper case. */
+export const partnerGroupCodeTakenError = (code: string): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerGroupCodeTaken,
+    'Partner group code already in use',
+    { mentions: [code] },
+  );
+
+/** UC 4.1 8d: only a group no partner is in is deleted. */
+export const partnerGroupHasPartnersError = (partnerCount: number): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerGroupHasPartners,
+    `${partnerCount} partners are in the group, so it cannot be deleted`,
+    { mentions: [String(partnerCount)] },
+  );
+
 /** UC 4.8 3a: a partner that entries name is only stopped. */
 export const partnerHasEntriesError = (entryCount: number): AppException =>
   new AppException(

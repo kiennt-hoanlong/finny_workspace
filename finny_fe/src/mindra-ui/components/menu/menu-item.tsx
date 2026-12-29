@@ -21,6 +21,8 @@ type TMenuItemProps = TMenuItemChoice & {
   icon?: ReactNode;
   variant?: TMenuItemVariant;
   disabled?: boolean;
+  /** Dimmed and doing nothing, as when disabled, but within reach of the keys: it says why. */
+  isHeld?: boolean;
   /** Runs after the menu has closed, so a dialog it opens keeps the focus. */
   onSelect?: () => void;
 };
@@ -31,6 +33,7 @@ export const MenuItem = ({
   icon,
   variant = 'default',
   disabled,
+  isHeld,
   onSelect,
   type,
   checked,
@@ -39,6 +42,7 @@ export const MenuItem = ({
   return (
     <button
       aria-checked={type ? checked : undefined}
+      aria-disabled={isHeld}
       className={cn(styles.item, styles[variant])}
       disabled={disabled}
       onPointerMove={(event) => event.currentTarget.focus()}
@@ -46,6 +50,7 @@ export const MenuItem = ({
       tabIndex={-1}
       type="button"
       onClick={() => {
+        if (isHeld) return;
         menu?.close();
         onSelect?.();
       }}

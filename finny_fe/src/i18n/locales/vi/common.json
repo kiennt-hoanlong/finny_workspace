@@ -73,7 +73,8 @@
     "ACCOUNTING_REGULATION": "Quy chế {{name}}",
     "PARTNER": "Đối tác {{name}}",
     "PARTNER_BANK_ACCOUNT": "Tài khoản {{name}}, số cuối {{detail}}",
-    "PARTNER_COMPANY_SETTING": "Thiết lập của {{name}} tại {{detail}}"
+    "PARTNER_COMPANY_SETTING": "Thiết lập của {{name}} tại {{detail}}",
+    "PARTNER_GROUP": "Nhóm đối tác {{name}}"
   },
   "notFound": {
     "title": "Không tìm thấy trang",
@@ -296,6 +297,8 @@
       "voucherTypes": "Loại chứng từ",
       "numberingRules": "Đánh số chứng từ",
       "partners": "Danh bạ đối tác",
+      "partnerImport": "Nhập danh bạ từ Excel",
+      "partnerMergeSuggestions": "Đề xuất gộp đối tác",
       "sampleEntries": "Nghiệp vụ mẫu",
       "defaultAccounts": "Tài khoản ngầm định",
       "reportLines": "Chỉ tiêu báo cáo",

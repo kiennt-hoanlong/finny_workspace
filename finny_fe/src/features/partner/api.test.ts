@@ -10,6 +10,7 @@ import {
   partnerDuplicateSuggestionFixtures,
   partnerExportRowFixture,
   partnerFixture,
+  partnerGroupFixture,
   partnerGroupPageFixture,
   partnerPageFixture,
   server,
@@ -22,6 +23,7 @@ import {
   createPartnerBankAccount,
   deletePartner,
   deletePartnerBankAccount,
+  deletePartnerGroup,
   exportPartners,
   findPartnerDuplicates,
   getBanks,
@@ -79,11 +81,47 @@ describe('partner api', () => {
     });
   });
 
-  it('sends no query string for an empty filter', async () => {
+  it('sends only the page for an empty filter', async () => {
     const sent = captureQuery('*/partner-groups', partnerGroupPageFixture);
 
-    await expect(getPartnerGroups({})).resolves.toEqual(partnerGroupPageFixture);
-    expect(sent()).toEqual({});
+    await expect(getPartnerGroups({})).resolves.toEqual(partnerGroupPageFixture.items);
+    expect(sent()).toEqual({ page: '1', limit: '100' });
+  });
+
+  it('reads every page of the groups, in their order', async () => {
+    const asked: Record<string, string>[] = [];
+    server.use(
+      http.get('*/partner-groups', ({ request }) => {
+        const query = Object.fromEntries(new URL(request.url).searchParams);
+        asked.push(query);
+        return HttpResponse.json({
+          items: [{ ...partnerGroupFixture, id: `pg-${query.page}`, code: `N${query.page}` }],
+          meta: { page: Number(query.page), limit: 100, total: 201, totalPages: 3 },
+        });
+      }),
+    );
+
+    const groups = await getPartnerGroups({ isActive: true });
+
+    expect(groups.map(({ code }) => code)).toEqual(['N1', 'N2', 'N3']);
+    expect(asked).toEqual(
+      ['1', '2', '3'].map((page) => ({ page, limit: '100', isActive: 'true' })),
+    );
+  });
+
+  it('deletes a group as it was read: the backend refuses once it changed since', async () => {
+    let address: URL | undefined;
+    server.use(
+      http.delete('*/partner-groups/:id', ({ request }) => {
+        address = new URL(request.url);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await deletePartnerGroup(partnerGroupFixture);
+
+    expect(address?.pathname).toBe(`/api/backend/partner-groups/${partnerGroupFixture.id}`);
+    expect(address?.searchParams.get('expectedUpdatedAt')).toBe(partnerGroupFixture.updatedAt);
   });
 
   it('reads a partner against the contract, and refuses one of another shape', async () => {

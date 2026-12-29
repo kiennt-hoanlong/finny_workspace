@@ -304,6 +304,7 @@ export const handlers = [
   http.get('*/partner-groups', () => HttpResponse.json(partnerGroupPageFixture)),
   http.post('*/partner-groups', () => HttpResponse.json(partnerGroupFixture, { status: 201 })),
   http.patch('*/partner-groups/:id', () => HttpResponse.json(partnerGroupFixture)),
+  http.delete('*/partner-groups/:id', () => new HttpResponse(null, { status: 204 })),
   http.get('*/partner-imports', () => HttpResponse.json(partnerImportPageFixture)),
   // The rows are saved and wait for their turn: the counts are still 0.
   http.post('*/partner-imports', () =>

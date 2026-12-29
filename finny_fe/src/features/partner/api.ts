@@ -1,6 +1,6 @@
 import { PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 
-import { apiClient, emptyResponseSchema } from '@/lib';
+import { apiClient, emptyResponseSchema, withExpectedVersion } from '@/lib';
 
 import {
   bankListSchema,
@@ -92,7 +92,12 @@ import type {
   IUpdatePartnerBankAccountVariables,
   IUpdatePartnerCompanySettingVariables,
   IUpdateVariables,
+  TPartnerGroupFilter,
+  TPartnerGroupVersion,
 } from './types';
+
+/** The most groups the backend gives on one page. */
+const PARTNER_GROUPS_PER_READ = 100;
 
 type TQueryValue = string | number | boolean | undefined;
 
@@ -215,10 +220,23 @@ export const revealPartnerNumbers = async (id: string): Promise<IPartnerRevealed
     method: 'POST',
   });
 
-export const getPartnerGroups = async (
-  filter: IPartnerGroupListQuery,
-): Promise<IPaginatedResponse<IPartnerGroup>> =>
-  apiClient(`/partner-groups${toQueryString({ ...filter })}`, partnerGroupPageSchema);
+/**
+ * Every group, by code: "Nhóm đối tác" lists them all and a select offers them all, while the
+ * backend answers by pages.
+ */
+export const getPartnerGroups = async (filter: TPartnerGroupFilter): Promise<IPartnerGroup[]> => {
+  const readPage = async (page: number): Promise<IPaginatedResponse<IPartnerGroup>> => {
+    const query: IPartnerGroupListQuery = { ...filter, page, limit: PARTNER_GROUPS_PER_READ };
+    return apiClient(`/partner-groups${toQueryString({ ...query })}`, partnerGroupPageSchema);
+  };
+  const first = await readPage(1);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, async (_, index) =>
+      readPage(index + 2),
+    ),
+  );
+  return [first, ...rest].flatMap(({ items }) => items);
+};
 
 export const createPartnerGroup = async (input: ICreatePartnerGroupInput): Promise<IPartnerGroup> =>
   apiClient('/partner-groups', partnerGroupSchema, {
@@ -234,6 +252,14 @@ export const updatePartnerGroup = async ({
     method: 'PATCH',
     body: JSON.stringify(input),
   });
+
+/** Goes for good, and only without partners (QT-35 b). */
+export const deletePartnerGroup = async ({ id, updatedAt }: TPartnerGroupVersion): Promise<void> =>
+  apiClient(
+    withExpectedVersion(`/partner-groups/${encodeURIComponent(id)}`, updatedAt),
+    emptyResponseSchema,
+    { method: 'DELETE' },
+  );
 
 /** The bank catalogue, in the order of the short names. */
 /** The companies a partner can be marked as ("Pháp nhân tương ứng"): the active ones, by code. */

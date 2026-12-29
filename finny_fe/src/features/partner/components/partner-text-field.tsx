@@ -33,13 +33,14 @@ export const PartnerTextField = ({
   isInvalid = Boolean(error),
   fieldClassName,
   maxLength,
+  'aria-describedby': describedBy,
   ...inputProps
 }: TPartnerTextFieldProps) => {
   const { t } = useTranslation('common');
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const boxProps = {
-    'aria-describedby': cn(hint && hintId, error && errorId) || undefined,
+    'aria-describedby': cn(describedBy, hint && hintId, error && errorId) || undefined,
     'aria-invalid': isInvalid,
     'aria-required': isRequired,
     id,

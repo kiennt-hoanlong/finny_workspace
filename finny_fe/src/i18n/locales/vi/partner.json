@@ -14,6 +14,8 @@
     "taxCodeValue": "MST {{value}}",
     "search": "Tìm đối tác",
     "searchHint": "Tìm trong mã, mã cũ, tên, tên viết tắt, tên gọi khác, mã số thuế",
+    "mergedHint": "Đối tác Đã gộp không chọn được trên chứng từ",
+    "keptPartner": "Đối tác giữ lại: {{code}} {{name}}",
     "count_one": "{{total}} đối tác",
     "count_other": "{{total}} đối tác",
     "matchCount_one": "{{total}} đối tác khớp \"{{q}}\"",
@@ -27,32 +29,52 @@
       "EMAIL": "Khớp email {{value}}"
     },
     "matchAccountNoBank": "Khớp số tài khoản {{value}}",
-    "footer": "{{from}}–{{to}} / {{total}} · {{pageSize}} dòng mỗi trang · sắp theo mã tăng dần",
+    "footer": "{{from}}–{{to}} / {{total}} · {{pageSize}} dòng mỗi trang · {{order}}",
+    "order": {
+      "code": {
+        "asc": "sắp theo mã tăng dần",
+        "desc": "sắp theo mã giảm dần"
+      },
+      "name": {
+        "asc": "sắp theo tên tăng dần",
+        "desc": "sắp theo tên giảm dần"
+      }
+    },
     "pagination": "Chuyển trang",
     "page": "Trang {{page}} / {{total}}",
     "previous": "Trang trước",
     "next": "Trang sau",
+    "pager": {
+      "previous": "Trước",
+      "next": "Sau",
+      "number": "Số trang",
+      "total_one": "/ {{total}} trang",
+      "total_other": "/ {{total}} trang"
+    },
     "empty": "Chưa có đối tác nào đang dùng",
-    "noMatch": "Không có đối tác khớp từ khoá và bộ lọc",
-    "notFound": "Không tìm thấy đối tác phù hợp",
-    "notFoundTryOther": "Hãy thử từ khóa khác",
-    "notFoundAskAccountant": "Hãy thử từ khóa khác, hoặc nhờ kế toán thêm đối tác mới",
-    "clearFilters": "Xoá bộ lọc",
+    "notFound": "Không tìm thấy kết quả phù hợp",
+    "clearFilters": "Xóa bộ lọc",
     "column": {
       "code": "Mã",
       "name": "Tên",
       "taxCode": "Mã số thuế",
-      "role": "Vai trò",
+      "role": "Tư cách",
       "phone": "Điện thoại",
+      "source": "Nguồn tạo",
+      "mergedInto": "Đối tác giữ lại",
       "status": "Trạng thái"
     },
     "filter": {
-      "role": "Vai trò",
-      "roleValue": "Vai trò: {{value}}",
+      "role": "Tư cách",
       "status": "Trạng thái",
-      "statusValue": "Trạng thái: {{value}}",
+      "source": "Nguồn tạo",
+      "internal": "Công ty trong nhóm",
+      "internalChoice": {
+        "yes": "Có",
+        "no": "Không"
+      },
+      "group": "Nhóm đối tác",
       "created": "Ngày tạo",
-      "createdValue": "Ngày tạo: {{value}}",
       "createdRange": "{{from}} – {{to}}",
       "createdSince": "từ {{from}}",
       "createdUntil": "đến {{to}}",
@@ -62,6 +84,36 @@
       "pickTo": "Chọn ngày kết thúc",
       "clearCreated": "Bỏ lọc ngày",
       "all": "Tất cả"
+    }
+  },
+  "group": {
+    "title": "Nhóm đối tác",
+    "description": "Nhóm một tầng, không có nhóm cha",
+    "add": "Thêm",
+    "code": "Mã nhóm",
+    "name": "Tên nhóm",
+    "codeHint": "Mã nhóm tối đa {{max}} ký tự, không trùng nhau",
+    "partnerCount": "Số đối tác",
+    "actions": "Thao tác",
+    "edit": "Sửa",
+    "editOf": "Sửa nhóm {{code}}",
+    "delete": "Xóa",
+    "deleteOf": "Xóa nhóm {{code}}",
+    "hasPartners_one": "Nhóm đang có {{total}} đối tác nên không xóa được. Hãy bỏ nhóm khỏi các đối tác trước",
+    "hasPartners_other": "Nhóm đang có {{total}} đối tác nên không xóa được. Hãy bỏ nhóm khỏi các đối tác trước",
+    "empty": "Chưa có nhóm đối tác",
+    "close": "Đóng",
+    "saveFailed": "Chưa lưu được nhóm đối tác",
+    "deleteQuestion": "Xóa nhóm {{code}}? Việc này không hoàn tác được",
+    "deleting": "Đang xóa…",
+    "deleteFailed": "Chưa xóa được nhóm đối tác",
+    "error": {
+      "codeRequired": "Chưa nhập Mã nhóm. Hãy nhập Mã nhóm",
+      "codeTooLong": "Mã nhóm tối đa {{max}} ký tự. Hãy rút gọn",
+      "codeFormat": "Mã nhóm chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
+      "codeTaken": "Mã nhóm {{code}} đã có. Hãy nhập mã nhóm khác",
+      "nameRequired": "Chưa nhập Tên nhóm. Hãy nhập Tên nhóm",
+      "nameTooLong": "Tên nhóm tối đa {{max}} ký tự. Hãy rút gọn"
     }
   },
   "export": {
@@ -79,7 +131,9 @@
       "isSupplier": "Là nhà cung cấp",
       "groups": "Nhóm"
     },
-    "tooLarge": "Có hơn {{max}} đối tác khớp bộ lọc. Hãy thu hẹp bộ lọc, ví dụ theo Ngày tạo, rồi xuất lại"
+    "tooLarge": "Có hơn {{max}} đối tác khớp bộ lọc. Hãy thu hẹp bộ lọc, ví dụ theo Ngày tạo, rồi xuất lại",
+    "empty": "Không có đối tác nào để xuất",
+    "failed": "Xuất không thành công. Hãy thử lại"
   },
   "workbook": {
     "fileFailed": "Không tạo được tệp. Hãy thử lại"
@@ -151,6 +205,11 @@
       "deleted": "Đã xóa tài khoản {{bank}}, số cuối {{digits}}"
     },
     "settingSaved": "Đã lưu thiết lập của {{code}} tại {{company}}",
+    "group": {
+      "added": "Đã thêm nhóm {{code}} {{name}}",
+      "saved": "Đã sửa nhóm {{code}}",
+      "deleted": "Đã xóa nhóm {{code}}"
+    },
     "mergeSuggested": "Đã thêm đề xuất gộp {{first}} với {{second}}. Kế toán sẽ xem và quyết",
     "mergeRejected": "Đã ghi {{first}} và {{second}} không phải một đối tượng. Hệ thống sẽ không tự đề xuất cặp này nữa",
     "codeChange": {
@@ -162,7 +221,9 @@
       "approved": "Đã duyệt {{step}}. Mã đổi thành {{newCode}}",
       "rejected": "Đã từ chối yêu cầu đổi mã {{oldCode}} thành {{newCode}}. Người gửi đã được báo",
       "withdrawn": "Đã rút đề nghị đổi mã {{oldCode}} thành {{newCode}}"
-    }
+    },
+    "exported_one": "Đã xuất {{total}} đối tác ra Excel",
+    "exported_other": "Đã xuất {{total}} đối tác ra Excel"
   },
   "form": {
     "createTitle": "Thêm đối tác",
@@ -497,7 +558,8 @@
   },
   "merge": {
     "listTitle": "Đề xuất gộp",
-    "entryCount": "Đề xuất gộp ({{total}})",
+    "entry": "Danh sách đề xuất gộp",
+    "entryCount": "Danh sách đề xuất gộp ({{total}})",
     "oldestFirst": "Cũ nhất ở trên",
     "firstPartner": "Đối tác thứ nhất",
     "secondPartner": "Đối tác thứ hai",

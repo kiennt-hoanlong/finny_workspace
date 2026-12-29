@@ -7,9 +7,11 @@ import {
   EPartnerCodeChangeStatus,
   EPartnerKind,
   EPartnerMergeSuggestionStatus,
+  EPartnerSort,
   EPartnerSource,
   EPartnerStatus,
   EPartnerTaxCodeProblem,
+  ESortDirection,
   ICodedRef,
   IPartnerCodeCheck,
   IPartnerExportRow,
@@ -85,6 +87,13 @@ const toMergedFilter = (isMerged: boolean): Prisma.PartnerWhereInput => ({
   status: isMerged ? EPartnerStatus.Merged : { not: EPartnerStatus.Merged },
 });
 
+/**
+ * An id of a condition is one value of its statement, which takes 32,767 of them. The words of a
+ * search may find more partners than that in a directory of 50,000 (mục 6): above this many the ids
+ * are not sent, and the rows read are compared with them here.
+ */
+const MAX_IDS_IN_A_QUERY = 20_000;
+
 const toWhere = (
   {
     taxCode,
@@ -104,7 +113,7 @@ const toWhere = (
   // Prisma leaves out a condition whose value is `undefined`.
   return {
     ...LIVE_PARTNER,
-    ...(search ? { id: { in: search.ids } } : {}),
+    ...(search && search.ids.length <= MAX_IDS_IN_A_QUERY ? { id: { in: search.ids } } : {}),
     ...(taxCode ? { taxCode } : {}),
     kind,
     status,
@@ -124,6 +133,9 @@ const toWhere = (
       : {}),
   };
 };
+
+/** The order of the Vietnamese alphabet, for the names. */
+const VIETNAMESE_ORDER = new Intl.Collator('vi');
 
 /** QT-36 b: the columns of the MISA template, and nothing else. */
 const PARTNER_EXPORT_SELECT = {
@@ -364,17 +376,9 @@ export class PartnersService {
     user: IAuthUser,
   ): Promise<PaginatedResult<IPartnerListItemView>> {
     const search = await this.searchFor(query, user);
-    const where = toWhere(query, search);
-    const [partners, total] = await this.prisma.$transaction([
-      this.prisma.partner.findMany({
-        where,
-        select: PARTNER_VIEW_SELECT,
-        skip: query.skip,
-        take: query.limit,
-        orderBy: { code: 'asc' },
-      }),
-      this.prisma.partner.count({ where }),
-    ]);
+    const [partners, total] = await (search || query.sort === EPartnerSort.Name
+      ? this.readPageOfAll(query, search)
+      : this.readPageByCode(query));
     return new PaginatedResult(
       partners.map((partner) => ({
         ...toPartnerView(partner),
@@ -383,6 +387,64 @@ export class PartnersService {
       total,
       query,
     );
+  }
+
+  /** A page the database orders and cuts by itself: without words, by code. */
+  private readPageByCode(query: PartnerQueryDto) {
+    const { skip, limit, direction = ESortDirection.Asc } = query;
+    const where = toWhere(query, null);
+    return this.prisma.$transaction([
+      this.prisma.partner.findMany({
+        where,
+        select: PARTNER_VIEW_SELECT,
+        skip,
+        take: limit,
+        orderBy: { code: direction },
+      }),
+      this.prisma.partner.count({ where }),
+    ]);
+  }
+
+  /**
+   * A page cut here, out of every partner asked for: the words may find more partners than one
+   * statement takes, and the names are put in order here, because the collation of the database
+   * puts Đ and the accented letters after Z.
+   */
+  private async readPageOfAll(query: PartnerQueryDto, search: IPartnerSearch | null) {
+    const { skip, limit, sort, direction } = query;
+    const partners = await this.readAll(this.prisma, query, search);
+    if (sort === EPartnerSort.Name) {
+      const sign = direction === ESortDirection.Desc ? -1 : 1;
+      // The sort is stable: partners of one name stay in the order of their codes, either way.
+      partners.sort((a, b) => sign * VIETNAMESE_ORDER.compare(a.name, b.name));
+    } else if (direction === ESortDirection.Desc) {
+      partners.reverse();
+    }
+    const ids = partners.slice(skip, skip + limit).map(({ id }) => id);
+    const page = await this.prisma.partner.findMany({
+      where: { id: { in: ids }, ...LIVE_PARTNER },
+      select: PARTNER_VIEW_SELECT,
+    });
+    page.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    return [page, partners.length] as const;
+  }
+
+  /** Every partner of the filters and the search, in the order of the codes. */
+  private async readAll(
+    db: Prisma.TransactionClient,
+    query: TPartnerExportQuery,
+    search: IPartnerSearch | null,
+  ): Promise<{ id: string; name: string }[]> {
+    const partners = await db.partner.findMany({
+      where: toWhere(query, search),
+      select: { id: true, name: true },
+      orderBy: { code: 'asc' },
+    });
+    if (!search) {
+      return partners;
+    }
+    const found = new Set(search.ids);
+    return partners.filter(({ id }) => found.has(id));
   }
 
   /**
@@ -413,19 +475,19 @@ export class PartnersService {
     const masksPersons = await this.access.isAdministrator(actor.id);
     const search = await this.searchFor(query, actor);
     return this.prisma.$transaction(async (tx) => {
-      const partners = await tx.partner.findMany({
-        where: toWhere(query, search),
-        select: PARTNER_EXPORT_SELECT,
-        orderBy: { code: 'asc' },
-        take: PARTNER_EXPORT_MAX_ROWS + 1,
-      });
-      if (partners.length > PARTNER_EXPORT_MAX_ROWS) {
+      const asked = await this.readAll(tx, query, search);
+      if (asked.length > PARTNER_EXPORT_MAX_ROWS) {
         throw new AppException(
           HttpStatus.UNPROCESSABLE_ENTITY,
           EApiErrorCode.PartnerExportTooLarge,
           `More than ${PARTNER_EXPORT_MAX_ROWS} partners match the filters`,
         );
       }
+      const partners = await tx.partner.findMany({
+        where: { id: { in: asked.map(({ id }) => id) }, ...LIVE_PARTNER },
+        select: PARTNER_EXPORT_SELECT,
+        orderBy: { code: 'asc' },
+      });
       await this.audit.record(
         tx,
         context,
