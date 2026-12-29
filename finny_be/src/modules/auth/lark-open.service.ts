@@ -57,6 +57,11 @@ export class LarkOpenService {
 
   private readonly timeoutMs: number;
 
+  /** The app a page opened inside Lark names to Lark; `null` while Lark is not connected. */
+  get appId(): string | null {
+    return this.lark.isConfigured ? this.lark.appId : null;
+  }
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly lark: LarkService,

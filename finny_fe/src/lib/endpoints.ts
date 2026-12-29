@@ -19,6 +19,8 @@ export const AUTH_ENDPOINTS = {
   session: '/auth/session',
   /** FIN-04: a page opened inside Lark; see `BFF_AUTH_ENDPOINTS.larkOpen`. */
   larkOpen: '/auth/lark/open',
+  /** FIN-04: the app of Finny on Lark, which such a page names to Lark. Open to anyone. */
+  larkApp: '/auth/lark/app',
 } as const;
 
 export const PROFILE_ENDPOINTS = {

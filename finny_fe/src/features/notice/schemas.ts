@@ -1,5 +1,6 @@
 import {
   ENoticeGroup,
+  ENoticeOpening,
   ENoticeReason,
   ENoticeResendResult,
   ENoticeStatus,
@@ -14,6 +15,7 @@ import type {
   INoticeDetail,
   INoticeFilters,
   INoticeListItem,
+  INoticeOpening,
   INoticeResendBatch,
   INoticeResendOutcome,
 } from '@finny/shared';
@@ -76,6 +78,13 @@ export const noticeResendBatchSchema = z.object({
   locked: z.number(),
   skipped: z.number(),
 }) satisfies z.ZodType<INoticeResendBatch>;
+
+export const noticeOpeningSchema = z.object({
+  result: z.enum(ENoticeOpening),
+  path: z.string().nullable(),
+  switchTo: z.object({ id: z.string(), name: z.string() }).nullable(),
+  recordLabel: z.string().nullable(),
+}) satisfies z.ZodType<INoticeOpening>;
 
 export const larkPauseWarningSchema = z
   .object({

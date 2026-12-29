@@ -1,4 +1,4 @@
-import { ITokenPair, IWorkingCompany } from '@finny/shared';
+import { ILarkApp, ITokenPair, IWorkingCompany } from '@finny/shared';
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -13,6 +13,7 @@ import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decora
 import { AUTH_THROTTLE } from './auth-throttle';
 import { AuthService, ILoginView, TSessionUserView } from './auth.service';
 import {
+  LarkAppResponseDto,
   LarkOpenResponseDto,
   LoginResultResponseDto,
   SessionUserResponseDto,
@@ -44,6 +45,14 @@ export class AuthController {
   @Post('login')
   login(@Body() dto: LoginDto, @AuditContext() audit: IAuditContext): Promise<ILoginView> {
     return this.authService.login(dto, audit);
+  }
+
+  /** FIN-04 UC-04: which app of Lark a page opened inside Lark asks about its user. No secret. */
+  @Public()
+  @ApiEnvelope(LarkAppResponseDto)
+  @Get('lark/app')
+  findLarkApp(): ILarkApp {
+    return { appId: this.larkOpen.appId };
   }
 
   /**

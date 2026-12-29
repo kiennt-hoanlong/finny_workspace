@@ -132,7 +132,12 @@
     "logoutUnsaved": {
       "title": "Unsaved data will be lost. Log out anyway?",
       "confirm": "Log out anyway"
-    }
+    },
+    "larkHint": {
+      "NOT_LINKED": "Once signed in, open the account menu › Link Lark account to receive Finny's messages on Lark",
+      "LINK_UNCONFIRMED": "Once signed in, open the account menu › Link Lark account to confirm your Lark account"
+    },
+    "openingInLark": "Opening Finny inside Lark…"
   },
   "forbidden": {
     "title": "You do not have permission to do this. Contact your administrator",

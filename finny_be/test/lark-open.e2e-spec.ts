@@ -97,6 +97,16 @@ describe('FIN-04 opening Finny inside Lark', () => {
     await app.close();
   });
 
+  describe('the app a page asks Lark about', () => {
+    it('names the app of Finny on Lark to anyone, and nothing while Lark is not connected', async () => {
+      const connected = await app.api.get('/auth/lark/app');
+      expect([connected.status, connected.data]).toEqual([200, { appId: 'cli_e2e' }]);
+
+      app.lark.isConfigured = false;
+      expect((await app.api.get('/auth/lark/app')).data).toEqual({ appId: null });
+    });
+  });
+
   describe('"Cách đăng nhập theo vai trò"', () => {
     it.each([
       [[CompanyRole.REQUESTER]],

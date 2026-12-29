@@ -155,5 +155,14 @@
   "warning": {
     "title": "{{count}} notices could not be sent through Lark since {{since}}",
     "action": "Deal with the cause, then send again"
+  },
+  "opening": {
+    "crumb": "Open in Finny",
+    "forbidden": "You may not do this",
+    "forbiddenAction": "Contact an administrator. You opened this from a Lark message",
+    "gone": "{{record}} was not found",
+    "goneAction": "Go back to the list and choose again. You opened this from a Lark message",
+    "home": "Back to the home page",
+    "switched": "Switched to {{company}} to open this"
   }
 }

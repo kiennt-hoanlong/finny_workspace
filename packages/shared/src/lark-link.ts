@@ -127,6 +127,14 @@ export const ELarkLoginHint = {
 
 export type ELarkLoginHint = (typeof ELarkLoginHint)[keyof typeof ELarkLoginHint];
 
+/**
+ * `GET /auth/lark/app`: the app of Finny on Lark, which a page opened inside Lark names when it
+ * asks Lark who has it open. `null`: Lark is not connected.
+ */
+export interface ILarkApp {
+  appId: string | null;
+}
+
 /** What the page sends when it opens inside Lark. */
 export interface ILarkOpenRequest {
   /** The one-time code Lark gave the page; left out when Lark gave none. */

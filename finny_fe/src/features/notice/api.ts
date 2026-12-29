@@ -6,6 +6,7 @@ import {
   larkPauseWarningSchema,
   noticeDetailSchema,
   noticeFiltersSchema,
+  noticeOpeningSchema,
   noticePageSchema,
   noticeResendBatchSchema,
   noticeResendOutcomeSchema,
@@ -17,6 +18,7 @@ import type {
   INoticeFilters,
   INoticeListItem,
   INoticeListQuery,
+  INoticeOpening,
   INoticeResendBatch,
   INoticeResendOutcome,
 } from '@finny/shared';
@@ -67,6 +69,13 @@ export const startResendBatch = async (noticeIds: string[]): Promise<INoticeRese
 
 export const getResendBatch = async (id: string): Promise<INoticeResendBatch> =>
   apiClient(`/notices/resend-batches/${encodeURIComponent(id)}`, noticeResendBatchSchema);
+
+/**
+ * "Mở trong Finny" of a notice (FIN-04 "Mở bản ghi từ thông báo"): the server finds the record,
+ * chooses the company to see it in, and notes that the recipient read the notice.
+ */
+export const openNotice = async (id: string): Promise<INoticeOpening> =>
+  apiClient(`${noticePath(id)}/opening`, noticeOpeningSchema, { method: 'POST', body: '{}' });
 
 /** The pause of every send through Lark, for the home page of an administrator; `null` for none. */
 export const getLarkPauseWarning = async (): Promise<ILarkPauseWarning | null> =>

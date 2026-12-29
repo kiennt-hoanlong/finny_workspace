@@ -1,7 +1,12 @@
+import { LARK_OPEN_PATH } from '@finny/shared';
+
 import { APP_PATHS } from '@/constants';
 
 /** "Quản trị › Kết nối › Thông báo đã gửi" (FIN-04 UC-02): under the system module. */
 export const NOTICES_PATH = APP_PATHS.notices;
+
+/** The page a button "Mở trong Finny" opens: it leads on to the record of the notice. */
+export const NOTICE_OPEN_ROUTE = `${LARK_OPEN_PATH}/:id`;
 
 /** How long the search box waits after the last keystroke before it searches. */
 export const NOTICE_SEARCH_DEBOUNCE_MS = 300;

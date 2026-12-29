@@ -840,6 +840,25 @@ describe('/api/backend/*', () => {
     expect([list.status, change.status]).toEqual([200, 200]);
   });
 
+  it('lets a guest read which app of Lark a page opened inside Lark asks about (FIN-04 UC-04)', async () => {
+    let authorization: string | null = 'unset';
+    server.use(
+      http.get(`${API}/auth/lark/app`, ({ request }) => {
+        authorization = request.headers.get('authorization');
+        return HttpResponse.json({ success: true, data: { appId: 'cli_app' } });
+      }),
+    );
+
+    const response = await app.request('/api/backend/auth/lark/app');
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, data: { appId: 'cli_app' } });
+    expect(authorization).toBeNull();
+    // Only the read is let through: nothing else of the backend under /auth/lark.
+    expect((await post('/api/backend/auth/lark/app', { body: {} })).status).toBe(404);
+    expect((await post('/api/backend/auth/lark/open', { body: {} })).status).toBe(404);
+  });
+
   it('forwards the profile routes: a PATCH with its body and a DELETE without one (US-05)', async () => {
     let patched: unknown = null;
     let ended = '';

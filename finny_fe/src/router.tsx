@@ -28,6 +28,7 @@ import {
   TRIAL_BALANCE_PATH,
 } from '@/features/journal';
 import { LARK_LINK_PATH, LARK_LINK_RETURN_PATH } from '@/features/lark-link';
+import { NOTICE_OPEN_ROUTE } from '@/features/notice';
 import { PARTNERS_PATH } from '@/features/partner';
 import { isApiError } from '@/lib';
 import {
@@ -47,6 +48,7 @@ import {
   JournalPage,
   LarkLinkPage,
   LarkLinkReturnPage,
+  LarkOpenPage,
   LoginPage,
   NewJournalEntryPage,
   NewPartnerPage,
@@ -185,6 +187,8 @@ export const routes: RouteObject[] = [
                   // FIN-04 UC-03: one's own Lark account, and where Lark sends the person back.
                   { path: LARK_LINK_PATH, element: <LarkLinkPage /> },
                   { path: LARK_LINK_RETURN_PATH, element: <LarkLinkReturnPage /> },
+                  // FIN-04 UC-04: where a button of a Lark message leads, on to its record.
+                  { path: NOTICE_OPEN_ROUTE, element: <LarkOpenPage /> },
                   { path: '*', element: <NotFoundPage /> },
                 ],
               },

@@ -3,8 +3,15 @@ import { queryOptions, skipToken } from '@tanstack/react-query';
 
 import { hasErrorCode, isApiError, KEPT_AFTER_WRITE } from '@/lib';
 
-import { checkSession, getSessionUser, getWorkingCompanies } from './api';
+import {
+  checkSession,
+  getLarkApp,
+  getSessionUser,
+  getWorkingCompanies,
+  openInsideLark,
+} from './api';
 import { SESSION_CHECK_TIMEOUT_MS } from './config';
+import { requestLarkCode } from './lark-client';
 import { ESessionCheck } from './types';
 
 import type { ILostVisit, ISessionEndNote, TSessionCheck } from './types';
@@ -25,6 +32,8 @@ export const authKeys = {
   /** The checks of a page already on screen, which stays there meanwhile. */
   quietChecks: ['auth', 'session-check', 'quiet'] as const,
   quietCheck: (visit: string) => [...authKeys.quietChecks, visit] as const,
+  /** What Lark and the server said each time the page was opened inside Lark. */
+  larkOpening: (round: number) => ['auth', 'lark-opening', round] as const,
 };
 
 /**
@@ -144,3 +153,26 @@ export const lostVisitOptions = queryOptions<ILostVisit | null>({
   gcTime: Infinity,
   meta: KEPT_AFTER_WRITE,
 });
+
+/**
+ * One opening of the page inside Lark (FIN-04 UC-04, steps 2 and 3): Lark is asked who has it
+ * open, and the server answers with what follows. `null` while Lark is not connected: the page
+ * then behaves as in a browser. Each opening is asked once, whatever remounts the page: the code
+ * of Lark works a single time, and the answer may have opened or ended a session.
+ */
+export const larkOpeningOptions = (round: number) =>
+  queryOptions({
+    queryKey: authKeys.larkOpening(round),
+    queryFn: async () => {
+      const { appId } = await getLarkApp();
+      if (appId === null) return null;
+      return openInsideLark(await requestLarkCode(appId));
+    },
+    staleTime: Infinity,
+    meta: KEPT_AFTER_WRITE,
+    gcTime: Infinity,
+    retry: false,
+    refetchOnMount: false,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+  });

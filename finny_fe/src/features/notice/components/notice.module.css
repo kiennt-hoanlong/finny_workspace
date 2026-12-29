@@ -254,3 +254,34 @@
     grid-column: 1 / -1;
   }
 }
+
+/* The screen in place of a record a Lark message led to (Figma 1657:11404, 1657:11419). */
+.blocked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-8);
+}
+
+.blockedCrumb,
+.blockedText {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.blockedBody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mindra-space-3);
+  text-align: center;
+}
+
+.blockedIcon {
+  width: var(--mindra-space-5);
+  height: var(--mindra-space-5);
+  color: var(--mindra-destructive);
+}
+
+.blockedTitle {
+  margin: 0;
+}

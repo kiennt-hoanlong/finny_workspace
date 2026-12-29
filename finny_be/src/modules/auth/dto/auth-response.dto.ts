@@ -5,6 +5,7 @@ import {
   ILoginNotice,
   ITokenPair,
   IWorkingCompany,
+  ILarkApp,
 } from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserResponseDto } from '../../users/dto/user-response.dto';
@@ -95,6 +96,11 @@ export class LoginResultResponseDto extends TokenPairResponseDto implements ILog
 
   @ApiProperty({ type: LoginNoticeResponseDto, nullable: true })
   notice!: LoginNoticeResponseDto | null;
+}
+
+export class LarkAppResponseDto implements ILarkApp {
+  @ApiProperty({ type: String, nullable: true, description: 'Empty: Lark is not connected' })
+  appId!: string | null;
 }
 
 /**

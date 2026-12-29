@@ -1,6 +1,7 @@
 export * from './change-password-fields';
 export * from './change-password-form';
 export * from './guest-only';
+export * from './lark-opening';
 export * from './login-form';
 export * from './login-notice';
 export * from './password-change-gate';

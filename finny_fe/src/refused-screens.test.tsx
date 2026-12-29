@@ -90,6 +90,7 @@ const OPEN_PAGES = [
   '/change-password',
   '/lark-link',
   '/lark-link/return',
+  `/lark/open/${ID}`,
   APP_PATHS.payrollApprovals,
   APP_PATHS.ceoApprovals,
   `${APP_PATHS.partners}/code-changes/${ID}`,

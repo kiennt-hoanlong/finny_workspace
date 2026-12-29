@@ -1,4 +1,4 @@
-import { EMAIL_MAX_LENGTH, LOGIN_PASSWORD_MAX_LENGTH } from '@finny/shared';
+import { ELarkLoginHint, EMAIL_MAX_LENGTH, LOGIN_PASSWORD_MAX_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { Button, Field, FieldError, FieldGroup, FieldLabel, LimitedInput } from 
 
 import { AFTER_LOGIN_PATH } from '../config';
 import { useLoginMutation } from '../hooks';
+import { useLarkOpeningNote } from '../lark-opening-context';
 import { loginReturnStateSchema, loginSchema } from '../schemas';
 import { useIsLoginLocked } from '../use-login-lock';
 import { LoginFormAlert } from './login-form-alert';
@@ -23,6 +24,9 @@ export const LoginForm = () => {
   const redirectTo = searchParams.get('next') ?? AFTER_LOGIN_PATH;
   const returning = loginReturnStateSchema.safeParse(useLocation().state);
   const { mutate, isPending, error, submittedAt, variables } = useLoginMutation(redirectTo);
+  // Inside Lark: the line under the button, the ticket of the opening, and the lock Lark met (E1).
+  const lark = useLarkOpeningNote();
+  const refusal = error ? { error, at: submittedAt } : lark.refusal;
   const {
     register,
     handleSubmit,
@@ -41,12 +45,13 @@ export const LoginForm = () => {
     email,
   });
 
-  const handleLogin = (values: TLoginInput): void => mutate(values);
+  const handleLogin = (values: TLoginInput): void =>
+    mutate(lark.ticket === null ? values : { ...values, larkTicket: lark.ticket });
 
   return (
     <form noValidate onSubmit={handleSubmit(handleLogin)}>
       <FieldGroup>
-        <LoginFormAlert attemptedAt={submittedAt} error={error} />
+        <LoginFormAlert attemptedAt={refusal?.at ?? submittedAt} error={refusal?.error} />
         <Field data-invalid={Boolean(errors.email)}>
           <FieldLabel className={styles.required} htmlFor="login-email">
             {t('auth.email')}
@@ -81,6 +86,9 @@ export const LoginForm = () => {
         <Button disabled={isPending || isLocked} type="submit">
           {isPending ? t('auth.submitting') : t('auth.submit')}
         </Button>
+        {lark.hint === ELarkLoginHint.None ? null : (
+          <p className={styles.hint}>{t(`auth.larkHint.${lark.hint}`)}</p>
+        )}
         <p className={styles.hint}>{t('auth.forgotPassword')}</p>
       </FieldGroup>
     </form>

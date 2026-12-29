@@ -12,6 +12,7 @@ import { z } from 'zod';
 
 import type {
   IChangePasswordInput,
+  ILarkApp,
   ILarkOpenRequest,
   ILoginNotice,
   IWorkingCompany,
@@ -129,6 +130,10 @@ export const loginResponseSchema = z.object({
   user: authUserSchema,
   notice: loginNoticeSchema.nullable(),
 }) satisfies z.ZodType<ILoginResponse>;
+
+export const larkAppSchema = z.object({
+  appId: z.string().nullable(),
+}) satisfies z.ZodType<ILarkApp>;
 
 /** What a page opened inside Lark sends: the one-time code Lark gave it, when it gave one. */
 export const larkOpenInputSchema = z.object({

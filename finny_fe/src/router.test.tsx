@@ -1210,6 +1210,7 @@ describe('someone who resigned everywhere (FIN-01 QT-43.4 e, UC 4.1 5c)', () => 
         '/change-password',
         '/lark-link',
         '/lark-link/return',
+        '/lark/open/:id',
         '/catalogs/partners/code-changes/:changeId',
         APP_PATHS.payrollApprovals,
         APP_PATHS.ceoApprovals,
