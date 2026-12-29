@@ -21,6 +21,7 @@ export type TErrorTextKey =
   | 'error.ledgerBusy'
   | 'error.unexpected';
 
+const SERVER_ERROR = 500;
 const GATEWAY_TIMEOUT = 504;
 
 const TEXT_BY_CODE: Partial<Record<EApiErrorCode, TErrorTextKey>> = {
@@ -72,6 +73,13 @@ export const isConnectionLost = (error: unknown): boolean =>
 /** MSG-CHUNG-34: a "Lưu" got no answer. One that ran out of time may have been carried out. */
 export const isSaveLost = (error: unknown): boolean =>
   isConnectionLost(error) && getErrorTextKey(error) !== 'error.timeout';
+
+/**
+ * MSG-CHUNG-36: the backend failed half-way through a write and undid all of it. One that ran out of
+ * time may have been carried out: `error.timeout` says so instead.
+ */
+export const isFailedMidway = (error: unknown): boolean =>
+  isApiError(error) && error.status >= SERVER_ERROR && error.status !== GATEWAY_TIMEOUT;
 
 export interface IErrorText {
   key: TErrorTextKey | 'error.unexpectedWithCode';
