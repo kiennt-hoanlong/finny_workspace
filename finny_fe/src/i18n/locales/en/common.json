@@ -52,6 +52,25 @@
     "doneBySomeoneElse": "Someone else has just done this. Reload the page",
     "formCompanyChanged": "You switched to another company. Open the form again at the company to save in"
   },
+  "stale": {
+    "changed": "{{record}} was changed by {{who}}, {{role}}, at {{time}}. Reload the page to see the latest version",
+    "changedNoRole": "{{record}} was changed by {{who}} at {{time}}. Reload the page to see the latest version",
+    "changedByYou": "You just changed {{record}} in another browser tab at {{time}}. Reload the page to see the latest version",
+    "removed": "{{record}} was deleted by {{who}}, {{role}}, at {{time}}. Reload the page",
+    "removedNoRole": "{{record}} was deleted by {{who}} at {{time}}. Reload the page"
+  },
+  "recordName": {
+    "PROJECT": "Project {{name}}",
+    "PROJECT_SUB_ITEM": "Sub item {{name}}",
+    "VOUCHER_TYPE": "Voucher type {{name}}",
+    "VOUCHER_ATTACHMENT_RULE": "The attachment rule of voucher type {{name}} at {{detail}}",
+    "VOUCHER_ATTACHMENT_RULE_SHARED": "The shared attachment rule of voucher type {{name}}",
+    "DEFAULT_ACCOUNT": "The default account of {{name}}, line {{detail}}",
+    "DEFAULT_ACCOUNT_ANY": "The default account of line {{detail}}",
+    "CURRENCY": "Currency {{name}}",
+    "CASH_SOURCE": "Cash source {{name}}",
+    "ACCOUNTING_REGULATION": "Regulation {{name}}"
+  },
   "notFound": {
     "title": "Page not found",
     "back": "Back to home"

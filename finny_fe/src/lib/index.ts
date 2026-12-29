@@ -18,6 +18,7 @@ export * from './schemas';
 export * from './role-name';
 export * from './session-refresh';
 export * from './session-user';
+export * from './stale-record-text';
 export * from './typed-code';
 export * from './use-debounced-value';
 export * from './use-form-leave';
