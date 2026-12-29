@@ -16,10 +16,9 @@ interface IDeactivatePartnerDialogProps {
 }
 
 /**
- * "Ngừng dùng DT00131?" (UC 4.8, step 1), with "Không" and "Ngừng dùng". The design draws only
- * the question asked when a balance remains (1a), which Release 0 has no balances for, so this
- * one follows the spec: its button keeps the primary colour, as the red ones are listed in
- * examples-and-nfr. `usePartnerStatusAction` sends the change.
+ * "Ngừng dùng đối tác DT00131?" (UC 4.8, step 1), with "Không" and "Ngừng dùng", whose button keeps
+ * the primary colour: it is none of the red ones of FIN-03. `usePartnerStatusAction` sends the
+ * change.
  */
 export const DeactivatePartnerDialog = ({
   code,

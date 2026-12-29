@@ -16,8 +16,8 @@ interface IDeletePartnerDialogProps {
 }
 
 /**
- * "Xóa DT00131?" of design 4.8 step 5 (UC 4.8, step 3): what goes with the partner and cannot be
- * brought back, then "Không" and a red "Xóa". `usePartnerDeleteAction` sends the deletion.
+ * "Xóa đối tác DT00131?" (UC 4.8, step 3; design 4.8 step 5): what goes with the partner and cannot
+ * be undone, then "Không" and a red "Xóa". `usePartnerDeleteAction` sends the deletion.
  */
 export const DeletePartnerDialog = ({
   code,

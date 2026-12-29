@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
-import { useHoldEscape } from '@/lib';
+import { LeaveFormQuestion } from '@/features/approval';
+import { useFormLeave, useHoldEscape } from '@/lib';
 import {
   Button,
   Callout,
@@ -16,6 +17,7 @@ import {
   usePartnerCompanySettingForm,
   useUpdatePartnerCompanySettingMutation,
 } from '../use-partner-company-settings';
+import { usePartnerToast } from '../use-partner-toast';
 import styles from './edit-partner-company-setting-dialog.module.css';
 import { PartnerCompanySettingFields } from './partner-company-setting-fields';
 
@@ -32,7 +34,8 @@ interface IEditPartnerCompanySettingDialogProps {
  * Dialog "Sửa thiết lập theo pháp nhân" (UC 4.7, design 4.7): what one company sets for the
  * partner. "Lưu" sends the five values together, as the PUT replaces the whole row. When it
  * fails, the dialog stays open with what was typed and says why; while it runs, neither "Hủy"
- * nor Escape closes it, as the request cannot be called back.
+ * nor Escape closes it, as the request cannot be called back. Closing it once something was typed
+ * asks first (MSG-CHUNG-37).
  */
 export const EditPartnerCompanySettingDialog = ({
   partner,
@@ -41,7 +44,9 @@ export const EditPartnerCompanySettingDialog = ({
 }: IEditPartnerCompanySettingDialogProps) => {
   const { t } = useTranslation('partner');
   const update = useUpdatePartnerCompanySettingMutation();
+  const toast = usePartnerToast();
   const form = usePartnerCompanySettingForm(setting.saved);
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
   const isSaving = update.isPending;
   useHoldEscape(isSaving);
 
@@ -55,41 +60,62 @@ export const EditPartnerCompanySettingDialog = ({
         companyId: setting.company.id,
         input: { ...input, expectedUpdatedAt: setting.updatedAt },
       },
-      { onSuccess: onClose },
+      {
+        onSuccess: ({ company }) => {
+          onClose();
+          toast.showSettingSaved(partner, company);
+        },
+      },
     );
   });
   const handleOpenChange = (): void => {
-    if (!isSaving) onClose();
+    if (!isSaving) leaving.requestClose();
   };
 
+  const errorText = update.isError
+    ? getCompanySettingErrorText(
+        update.error,
+        { code: partner.code, company: setting.company.name },
+        t,
+      )
+    : undefined;
+
   return (
-    <Dialog open className={styles.dialog} onOpenChange={handleOpenChange}>
-      <DialogHeader className={styles.header}>
-        <DialogTitle>{t('companySetting.dialogTitle')}</DialogTitle>
-        <DialogDescription>{t('companySetting.dialogDescription')}</DialogDescription>
-      </DialogHeader>
-      <form noValidate onSubmit={handleSave}>
-        <div className={styles.body}>
-          {update.isError ? (
-            <Callout title={t('companySetting.saveFailed')} tone="destructive">
-              {getCompanySettingErrorText(update.error, setting.company.name, t)}
-            </Callout>
-          ) : null}
-          <PartnerCompanySettingFields
-            company={setting.company.name}
-            defaults={partner}
-            form={form}
-          />
-        </div>
-        <DialogFooter className={styles.footer}>
-          <Button disabled={isSaving} onClick={onClose} variant="outline">
-            {t('form.cancel')}
-          </Button>
-          <Button disabled={isSaving} type="submit">
-            {isSaving ? t('form.saving') : t('form.save')}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
+    <>
+      <Dialog open className={styles.dialog} onOpenChange={handleOpenChange}>
+        <DialogHeader className={styles.header}>
+          <DialogTitle>{t('companySetting.dialogTitle')}</DialogTitle>
+          <DialogDescription>{t('companySetting.dialogDescription')}</DialogDescription>
+        </DialogHeader>
+        <form noValidate onSubmit={handleSave}>
+          <div className={styles.body}>
+            {errorText ? (
+              <Callout title={t('companySetting.saveFailed')} tone="destructive">
+                {errorText}
+              </Callout>
+            ) : null}
+            <PartnerCompanySettingFields
+              company={setting.company.name}
+              defaults={partner}
+              form={form}
+            />
+          </div>
+          <DialogFooter className={styles.footer}>
+            <Button
+              disabled={isSaving}
+              onClick={leaving.requestClose}
+              type="button"
+              variant="outline"
+            >
+              {t('form.cancel')}
+            </Button>
+            <Button disabled={isSaving} type="submit">
+              {isSaving ? t('form.saving') : t('form.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+      <LeaveFormQuestion {...leaving.question} />
+    </>
   );
 };

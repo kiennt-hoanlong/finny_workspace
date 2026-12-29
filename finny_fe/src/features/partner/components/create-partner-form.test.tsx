@@ -1,5 +1,6 @@
 import {
   EApiErrorCode,
+  ECompanyRole,
   EPartnerDuplicateSignal,
   EPartnerKind,
   EPartnerStatus,
@@ -196,9 +197,11 @@ const answerSupplement = ({ failure, hold }: Omit<IAliasAnswers, 'partner'> = {}
   return bodies;
 };
 
-/** A refusal of the backend with `code`. */
-const refusal = (code: EApiErrorCode, status: number) => () =>
-  HttpResponse.json({ code }, { status });
+/** A refusal of the backend with `code`; `mentions`: what its sentence names. */
+const refusal =
+  (code: EApiErrorCode, status: number, mentions: string[] = []) =>
+  () =>
+    HttpResponse.json({ code, mentions }, { status });
 
 /**
  * Picks a partner in the dialog by its radio button: in the table of a wide screen, where the row
@@ -251,14 +254,20 @@ const TAX_CODE_FORMAT =
   'organization, 10 or 12 digits for an individual';
 const ROLE_REQUIRED = 'No role is picked. Pick Is a customer, Is a supplier or both';
 const COMPANY_REQUIRED = 'The matching company is missing. Pick it';
-const CODE_TAKEN = 'The partner code is already in use. Type another code';
+const CODE_TAKEN = 'Partner code NCC0001 already exists. Enter another partner code';
+const CODE_FORMAT = 'Partner code holds only unaccented letters, digits and - _ . Enter it again';
 const EMAIL_FORMAT = 'The email is not in the right format. Enter it like ketoan@congty.vn';
 const IDENTITY_NO_FORMAT = 'An ID number has only digits and unaccented letters';
 const INTERNAL_PROMPT =
   'This tax code belongs to DT00141, a group company. The new partner will not be marked as a ' +
-  'group company. Create it anyway?';
+  'group company. Add it anyway?';
 const REACTIVATE_PROMPT = 'Partner DT00140 is inactive. Use it again?';
 const SUPPLEMENT_TITLE = 'Fill in the missing details?';
+/** "Không phải, thêm đối tác mới" of the "Có phải là …?" dialog. */
+const ADD_NEW = 'No, add a new partner';
+/** "Sửa lại" of the same dialog. */
+const EDIT_AGAIN = 'Edit again';
+const LEAVE_QUESTION = 'Unsaved data will be lost. Leave anyway?';
 /** An address typed on the form, which the partner used may lack (QT-22 c). */
 const TYPED_ADDRESS = '8 Trang Tien, Hoan Kiem, Ha Noi';
 
@@ -517,14 +526,16 @@ describe('CreatePartnerForm', () => {
     await waitFor(() => expect(requests.bodies).toHaveLength(1));
   });
 
-  it('looks for likely duplicates, then creates the partner and opens it (P0-T06-S1)', async () => {
+  it('looks for likely duplicates, then creates the partner, says so and opens it (P0-T06-S1)', async () => {
     const requests = answerPartners();
     const { router } = renderWithProviders(<CreatePartnerForm />);
 
     await fillSupplier();
     await save();
 
+    // Nothing asks about the form it leaves: it is saved.
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
+    expect(screen.getByText(`Partner ${partnerFixture.code} added`)).toBeInTheDocument();
     // QT-21 a: what the search compares, and nothing else, which the backend would refuse.
     expect(requests.searches).toStrictEqual([
       {
@@ -597,19 +608,39 @@ describe('CreatePartnerForm', () => {
     expect(requests.bodies[0]).toMatchObject({ code: null });
   });
 
-  it('says a code longer than 30 characters is too long, and sends nothing (5c)', async () => {
+  it('takes a code of 30 characters, and says that a longer one pasted was cut (5c)', async () => {
+    const requests = answerPartners();
+    renderWithProviders(<CreatePartnerForm />, { locale: 'vi' });
+    const code = screen.getByLabelText('Mã đối tác');
+
+    await userEvent.click(code);
+    await userEvent.paste(`NCC${'0'.repeat(28)}`);
+
+    const cut = `NCC${'0'.repeat(27)}`;
+    expect(code).toHaveValue(cut);
+    expect(
+      screen.getByText('Mã đối tác tối đa 30 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+    ).toBeInTheDocument();
+    expect(code).toBeValid();
+
+    await userEvent.type(screen.getByLabelText('Tên đối tác'), 'Cty Minh An');
+    await userEvent.type(screen.getByLabelText('Mã số thuế'), '0101234567');
+    await userEvent.click(screen.getByLabelText('Là nhà cung cấp'));
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(requests.bodies).toHaveLength(1));
+    expect(requests.bodies[0]).toMatchObject({ code: cut });
+  });
+
+  it('refuses a code with a character no code may have (5d)', async () => {
     const requests = answerPartners();
     renderWithProviders(<CreatePartnerForm />);
 
-    await fillSupplier({ code: `ncc${'0'.repeat(28)}` });
+    await fillSupplier({ code: 'NCC 01' });
     await save();
 
-    expect(
-      await screen.findByText('The partner code is longer than 30 characters. Use a shorter code'),
-    ).toBeInTheDocument();
-    const code = screen.getByLabelText('Partner code');
-    expect(code).toBeInvalid();
-    expect(code).toHaveFocus();
+    expect(await screen.findByText(CODE_FORMAT)).toBeInTheDocument();
+    expect(screen.getByLabelText('Partner code')).toHaveFocus();
     expect(requests).toEqual({ searches: [], bodies: [] });
   });
 
@@ -919,7 +950,7 @@ describe('CreatePartnerForm', () => {
     });
     expect(dialog).toHaveAccessibleDescription(
       'The partner you typed looks like an existing one. Use that partner and no new one is ' +
-        'created; the name "An Phat Paper Co., Ltd" is kept as another name for it.',
+        'added; the name "An Phat Paper Co., Ltd" is kept as another name for it.',
     );
     const table = within(dialog).getByRole('table');
     expect(within(table).getByRole('columnheader', { name: 'Matched on' })).toBeInTheDocument();
@@ -938,7 +969,7 @@ describe('CreatePartnerForm', () => {
       within(dialog)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Back to editing', 'No, create a new one', 'Use this partner']);
+    ).toEqual([EDIT_AGAIN, ADD_NEW, 'Use this partner']);
     expect(requests.bodies).toEqual([]);
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
@@ -956,7 +987,7 @@ describe('CreatePartnerForm', () => {
     const dialog = await saveIntoDialog();
     expect(dialog).toHaveAccessibleDescription(
       'The partner you typed looks like an existing one. Use that partner and no new one is ' +
-        'created.',
+        'added.',
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
 
@@ -969,7 +1000,7 @@ describe('CreatePartnerForm', () => {
   it('stays in the dialog and says why the partner could not be used', async () => {
     answerPartners([existingSuggestion]);
     answerAliases({
-      failure: () => HttpResponse.json({ code: EApiErrorCode.PartnerMerged }, { status: 409 }),
+      failure: refusal(EApiErrorCode.PartnerMerged, 409, ['DT00125', 'DT00020']),
     });
     const { router } = renderWithProviders(<CreatePartnerForm />);
 
@@ -979,7 +1010,7 @@ describe('CreatePartnerForm', () => {
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('This partner could not be used');
     expect(alert).toHaveTextContent(
-      'This partner was merged into another one and can no longer be used',
+      'Partner DT00125 is Merged, so it cannot be used. Use the partner kept, DT00020',
     );
     expect(router.state.location.pathname).toBe('/');
     expect(within(dialog).getByRole('button', { name: 'Use this partner' })).toBeEnabled();
@@ -1046,8 +1077,8 @@ describe('CreatePartnerForm', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
 
     expect(await within(dialog).findByRole('button', { name: 'Saving…' })).toBeDisabled();
-    expect(within(dialog).getByRole('button', { name: 'No, create a new one' })).toBeDisabled();
-    expect(within(dialog).getByRole('button', { name: 'Back to editing' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: ADD_NEW })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: EDIT_AGAIN })).toBeDisabled();
     const table = within(dialog).getByRole('table');
     expect(within(table).getByLabelText('Select DT00126')).toBeDisabled();
     await userEvent.click(within(table).getByRole('row', { name: /DT00126/ }));
@@ -1073,7 +1104,7 @@ describe('CreatePartnerForm', () => {
     const dialog = await saveIntoDialog();
     expect(dialog).toHaveAccessibleName('Is it DT00125 Minh An Materials Co., Ltd?');
     expect(dialog).toHaveAccessibleDescription(
-      'Pick the partner to use. Using an existing partner creates no new one; the name ' +
+      'Pick the partner to use. Using an existing partner adds no new one; the name ' +
         '"An Phat Paper Co., Ltd" is kept as another name for the partner you pick.',
     );
     // The cards of a phone: no row takes the click, the radio alone makes the pick.
@@ -1093,13 +1124,13 @@ describe('CreatePartnerForm', () => {
 
     const dialog = await saveIntoDialog();
     expect(dialog).toHaveAccessibleDescription(
-      'Pick the partner to use. Using an existing partner creates no new one; the name ' +
+      'Pick the partner to use. Using an existing partner adds no new one; the name ' +
         '"An Phat Paper Co., Ltd" is kept as another name for the partner you pick.',
     );
     await pick(dialog, 'DT00126');
 
     expect(dialog).toHaveAccessibleDescription(
-      'Pick the partner to use. Using an existing partner creates no new one.',
+      'Pick the partner to use. Using an existing partner adds no new one.',
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
 
@@ -1120,12 +1151,12 @@ describe('CreatePartnerForm', () => {
     expect(aliases).toEqual([{ id: 'pt-125', body: { name: 'An Phat Paper Co., Ltd' } }]);
   });
 
-  it('creates the partner on "No, create a new one", apart from each one offered (QT-22 f)', async () => {
+  it('creates the partner on "No, add a new partner", apart from each one offered (QT-22 f)', async () => {
     const requests = answerPartners([existingSuggestion, otherSuggestion]);
     const { router } = renderWithProviders(<CreatePartnerForm />);
 
     const dialog = await saveIntoDialog();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'No, create a new one' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: ADD_NEW }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -1137,13 +1168,13 @@ describe('CreatePartnerForm', () => {
     });
   });
 
-  it('goes back to the form as it was typed on "Back to editing" (QT-22 a)', async () => {
+  it('goes back to the form as it was typed on "Edit again" (QT-22 a)', async () => {
     const requests = answerPartners([existingSuggestion]);
     const aliases = answerAliases();
     renderWithProviders(<CreatePartnerForm />);
 
     const dialog = await saveIntoDialog();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Back to editing' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: EDIT_AGAIN }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Partner name')).toHaveValue('An Phat Paper Co., Ltd');
@@ -1199,24 +1230,26 @@ describe('CreatePartnerForm', () => {
     const { router } = renderWithProviders(<CreatePartnerForm />);
 
     const dialog = await saveIntoDialog();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'No, create a new one' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: ADD_NEW }));
 
-    // "Hủy": back to the dialog, nothing sent.
+    // "Xem lại đối tác trùng": back to the dialog, nothing sent.
     const prompt = await screen.findByRole('dialog', { name: INTERNAL_PROMPT });
-    await userEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(
+      within(prompt).getByRole('button', { name: 'Back to the duplicate partners' }),
+    );
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(requests.bodies).toEqual([]);
 
-    await userEvent.click(within(dialog).getByRole('button', { name: 'No, create a new one' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: ADD_NEW }));
     const again = await screen.findByRole('dialog', { name: INTERNAL_PROMPT });
-    await userEvent.click(within(again).getByRole('button', { name: 'Create' }));
+    await userEvent.click(within(again).getByRole('button', { name: 'Add anyway' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(requests.bodies).toEqual([expect.objectContaining({ notDuplicateOfIds: ['pt-141'] })]);
   });
 
-  it('creates the partner unmarked on "Create" of QT-22 d, though the form marked it', async () => {
+  it('creates the partner unmarked on "Add anyway" of QT-22 d, though the form marked it', async () => {
     const requests = answerPartners([internalDuplicateSuggestionFixture]);
     const { router } = renderWithProviders(<CreatePartnerForm />);
 
@@ -1224,9 +1257,9 @@ describe('CreatePartnerForm', () => {
     await pickInternalCompany('Mindra Co., Ltd');
     await save();
     const dialog = await screen.findByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'No, create a new one' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: ADD_NEW }));
     const prompt = await screen.findByRole('dialog', { name: INTERNAL_PROMPT });
-    await userEvent.click(within(prompt).getByRole('button', { name: 'Create' }));
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Add anyway' }));
 
     // As the question said: the new partner is not a company of the group.
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
@@ -1245,7 +1278,7 @@ describe('CreatePartnerForm', () => {
     await pickInternalCompany('Mindra Co., Ltd');
     await save();
     const dialog = await screen.findByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'No, create a new one' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: ADD_NEW }));
 
     // No question was asked: the company the form picked stays.
     await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
@@ -1263,9 +1296,9 @@ describe('CreatePartnerForm', () => {
     const dialog = await saveIntoDialog();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Use this partner' }));
 
-    // "Hủy": back to the dialog, nothing sent.
+    // "Không": back to the dialog, nothing sent.
     const prompt = await screen.findByRole('dialog', { name: REACTIVATE_PROMPT });
-    await userEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(prompt).getByRole('button', { name: 'No' }));
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(sent).toEqual([]);
 
@@ -1502,13 +1535,28 @@ describe('CreatePartnerForm', () => {
     });
   });
 
-  it('says someone else changed the partner since (409 CHANGED_SINCE_READ): nothing saved, "Fill in" stays off, "Skip" opens the partner, read anew', async () => {
+  it.each([
+    {
+      since: 'someone else changed the partner since (CHANGED_SINCE_READ)',
+      failure: refusal(EApiErrorCode.ChangedSinceRead, 409, [
+        'Trần Thị Bình',
+        ECompanyRole.Accountant,
+        '2027-01-12T03:05:00.000Z',
+      ]),
+      text:
+        'Partner DT00125 was changed by Trần Thị Bình, Accountant, at 10:05 12/01/2027. ' +
+        'Reload the page to see the latest version',
+    },
+    {
+      since: 'the partner was merged since (PARTNER_MERGED)',
+      failure: refusal(EApiErrorCode.PartnerMerged, 409, ['DT00125', 'DT00020']),
+      text: 'Partner DT00125 is Merged, so it cannot be edited. Do this on the partner kept, DT00020',
+    },
+  ])('says $since: "Fill in" stays off, "Skip" opens the partner, read anew', async (since) => {
     signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
     answerPartners([existingSuggestion]);
     answerAliases({ partner: partnerWithoutTaxCode });
-    const supplements = answerSupplement({
-      failure: refusal(EApiErrorCode.ChangedSinceRead, 409),
-    });
+    const supplements = answerSupplement({ failure: since.failure });
     const { router, queryClient } = renderWithProviders(<CreatePartnerForm />);
 
     const question = await saveIntoSupplementQuestion();
@@ -1516,7 +1564,7 @@ describe('CreatePartnerForm', () => {
 
     const alert = await within(question).findByRole('alert');
     expect(alert).toHaveTextContent('The details were not filled in');
-    expect(alert).toHaveTextContent('Someone else changed this data. Reload the page');
+    expect(alert).toHaveTextContent(since.text);
     // The same version would be refused again.
     expect(within(question).getByRole('button', { name: 'Fill in' })).toBeDisabled();
     expect(router.state.location.pathname).toBe('/');
@@ -1533,11 +1581,6 @@ describe('CreatePartnerForm', () => {
       refused: 'a refused Update cell (403)',
       failure: refusal(EApiErrorCode.PermissionDenied, 403),
       text: 'You do not have permission to do this. Contact your administrator',
-    },
-    {
-      refused: 'a merged partner (PARTNER_MERGED)',
-      failure: refusal(EApiErrorCode.PartnerMerged, 409),
-      text: 'This partner was merged into another one and can no longer change',
     },
     {
       // "Fill in" stays on: sent again with the same version, it cannot fill in twice (409).
@@ -1653,11 +1696,35 @@ describe('CreatePartnerForm', () => {
     ).toBeInTheDocument();
   });
 
-  it('leads back to the list on "Cancel"', () => {
-    renderWithProviders(<CreatePartnerForm />);
-    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
-      'href',
-      '/catalogs/partners',
+  it('leads back to the list on "Cancel" at once while nothing was typed', async () => {
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('asks before it drops what was typed (MSG-CHUNG-37)', async () => {
+    const requests = answerPartners();
+    const { router } = renderWithProviders(<CreatePartnerForm />);
+    await fillSupplier();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const question = await screen.findByRole('dialog', { name: LEAVE_QUESTION });
+    await userEvent.click(within(question).getByRole('button', { name: 'Stay' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Partner name')).toHaveValue('An Phat Paper Co., Ltd');
+    expect(router.state.location.pathname).toBe('/');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: LEAVE_QUESTION })).getByRole('button', {
+        name: 'Leave anyway',
+      }),
     );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners'));
+    expect(requests).toEqual({ searches: [], bodies: [] });
   });
 });

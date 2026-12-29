@@ -122,7 +122,7 @@ describe('PartnerMergeSuggestionList', () => {
       'DT00131 Cty Minh An',
       'DT00125 Công ty TNHH Vật tư Minh An',
       'Same tax code, Similar name',
-      'Created despite a duplicate hint',
+      'Added despite a duplicate hint',
       'Lê Minh Châu',
       '05/01/2027',
       'Pending',
@@ -136,7 +136,7 @@ describe('PartnerMergeSuggestionList', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Origin is one of three: system scan, a user clicked Suggest merge, created despite a duplicate hint.',
+        'Origin is one of three: system scan, a user clicked Suggest merge, added despite a duplicate hint.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
@@ -196,7 +196,7 @@ describe('PartnerMergeSuggestionList', () => {
     expect(screen.getByText('Chỉ Kế toán, Kế toán trưởng thấy nút xác nhận')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Cách sinh là một trong ba: hệ thống tự rà, người dùng bấm Đề xuất gộp, tạo mới dù có gợi ý trùng.',
+        'Cách sinh là một trong ba: hệ thống tự rà, người dùng bấm Đề xuất gộp, thêm đối tác mới dù có gợi ý trùng.',
       ),
     ).toBeInTheDocument();
   });

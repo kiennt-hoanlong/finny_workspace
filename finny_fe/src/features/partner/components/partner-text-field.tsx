@@ -1,4 +1,6 @@
-import { cn, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
+import { useTranslation } from 'react-i18next';
+
+import { cn, Field, FieldError, FieldLabel, formatVnNumber, Input, LimitedInput } from '@mindra-ui';
 
 import styles from './partner-form.module.css';
 
@@ -18,7 +20,10 @@ type TPartnerTextFieldProps = Omit<ComponentProps<typeof Input>, 'id'> & {
   fieldClassName?: string;
 };
 
-/** One text box of the partner form (design 4.2): label, box, hint, then the error. */
+/**
+ * One text box of the partner form (design 4.2) and of the dialogs of FIN-03: label, box, hint,
+ * then the error. A box with a `maxLength` says when a paste was cut (MSG-CHUNG-20).
+ */
 export const PartnerTextField = ({
   id,
   label,
@@ -27,22 +32,33 @@ export const PartnerTextField = ({
   error,
   isInvalid = Boolean(error),
   fieldClassName,
+  maxLength,
   ...inputProps
 }: TPartnerTextFieldProps) => {
+  const { t } = useTranslation('common');
   const hintId = `${id}-hint`;
+  const boxProps = {
+    'aria-describedby': hint ? hintId : undefined,
+    'aria-invalid': isInvalid,
+    'aria-required': isRequired,
+    id,
+    ...inputProps,
+  };
 
   return (
     <Field className={fieldClassName} data-invalid={isInvalid}>
       <FieldLabel className={cn(isRequired && styles.required)} htmlFor={id}>
         {label}
       </FieldLabel>
-      <Input
-        aria-describedby={hint ? hintId : undefined}
-        aria-invalid={isInvalid}
-        aria-required={isRequired}
-        id={id}
-        {...inputProps}
-      />
+      {maxLength === undefined ? (
+        <Input {...boxProps} />
+      ) : (
+        <LimitedInput
+          cutNote={t('input.cut', { field: label, max: formatVnNumber(maxLength, 0) })}
+          maxLength={maxLength}
+          {...boxProps}
+        />
+      )}
       {hint ? (
         <p className={cn(styles.hint, 'mindra-text-xs-regular')} id={hintId}>
           {hint}

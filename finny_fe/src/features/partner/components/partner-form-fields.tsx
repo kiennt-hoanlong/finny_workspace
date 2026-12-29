@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import {
   EPartnerKind,
+  normalizePartnerCode,
   PARTNER_ADDRESS_MAX_LENGTH,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
@@ -48,12 +49,14 @@ export const PartnerFormFields = ({ form, isCodeLocked }: IPartnerFormFieldsProp
   const isInternal = useWatch({ control, name: 'isInternal' });
   const messageField = findMessageField(errors);
 
-  /** Messages of the schema are i18n keys; `max` fills the limit a message names. */
+  /** Messages of the schema are i18n keys, some of which name a limit (`max`) or the code taken. */
   const getFieldState = (name: TPartnerFormField, max?: number): IPartnerFieldState => {
     const message = name === messageField ? errors[name]?.message : undefined;
     return {
       isInvalid: Boolean(errors[name]),
-      error: message ? t(message, { max }) : undefined,
+      error: message
+        ? t(message, { max, code: normalizePartnerCode(form.getValues('code')) })
+        : undefined,
     };
   };
 

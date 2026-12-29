@@ -41,7 +41,7 @@ const TAX_CODE_WARNING =
   'Hai đối tác có mã số thuế khác nhau. Hãy xác minh và ghi nội dung xác minh trước khi gộp';
 const BLOCKED_TITLE =
   'Hai đối tác khác nhau ở ô Công ty trong nhóm hoặc Pháp nhân tương ứng nên không gộp được';
-const SUGGESTED_KEEP = 'Hệ thống chọn sẵn vì được tạo trước';
+const SUGGESTED_KEEP = 'Hệ thống chọn sẵn vì được thêm trước';
 const CHOOSE_KEEP = 'Chọn làm đối tác giữ lại';
 const SELECTED = 'Đang chọn';
 const FORBIDDEN = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
@@ -71,12 +71,13 @@ const expectNoDecision = (): void => {
 };
 
 /**
- * The compare page on the path the router gives it, under the error boundary of the app. In
- * Vietnamese by default: the tests quote design 4.9.
+ * The compare page on the path the router gives it, under the error boundary of the app, beside the
+ * list it goes back to. In Vietnamese by default: the tests quote design 4.9.
  */
 const renderAt = (route: string, locale: TLocale = 'vi') =>
   renderWithProviders(
     <Routes>
+      <Route element={null} path="catalogs/partners/merge-suggestions" />
       <Route
         element={<PartnerMergeSuggestionPage />}
         path="catalogs/partners/merge-suggestions/:suggestionId"
@@ -178,14 +179,21 @@ const confirmWith = async (code: string): Promise<void> => {
   await userEvent.click(screen.getByRole('button', { name: 'Confirm merge' }));
 };
 
-/** Opens the dialog "Not the same party", types `reason`, then clicks "Save". */
+const REJECT = 'Reject the suggestion';
+const REJECT_DIALOG = 'Reject the merge suggestion';
+
+/** Opens the dialog of "Not the same party", types `reason`, then rejects. */
 const rejectWith = async (reason: string): Promise<void> => {
   await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
   await userEvent.type(screen.getByLabelText('Reason'), reason);
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await userEvent.click(screen.getByRole('button', { name: REJECT }));
 };
 
+/** What the corner of the screen says of pms-1 rejected (UC 4.9 3a). */
+const REJECTED =
+  'DT00131 and DT00125 are recorded as two partners. The system will not suggest this pair again by itself';
 const CHANGED_BY_OTHERS = 'Someone else changed this data. Reload the page';
+const DECIDED_BY_OTHERS = 'Someone else has just done this. Reload the page';
 const UNEXPECTED = 'Something went wrong. Please try again.';
 
 /** pms-1 as read once someone else merged it first. */
@@ -645,7 +653,7 @@ describe('PartnerMergeSuggestionPage', () => {
       'Phải thu 15.000.000 đ · 2 chứng từ chưa ghi sổ',
     );
     expect(getValueOf(minhAn, 'Công nợ hiện tại')).toBe(
-      'Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở công ty khác trong nhóm',
+      'Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở pháp nhân khác trong nhóm',
     );
     const vatTu = getCard('DT00125 Công ty TNHH Vật tư Minh An');
     expect(within(vatTu).getByText('Vietcombank · 0011004567890')).toBeInTheDocument();
@@ -970,7 +978,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
 
       expect(confirm).toBeDisabled();
-      expect(screen.getByRole('dialog', { name: 'Not the same party' })).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: REJECT_DIALOG })).toBeInTheDocument();
       expect(bodies).toHaveLength(0);
     });
 
@@ -1018,7 +1026,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await confirmWith('DT00131');
 
       const failure = await screen.findByRole('alert');
-      expect(failure).toHaveTextContent(CHANGED_BY_OTHERS);
+      expect(failure).toHaveTextContent(DECIDED_BY_OTHERS);
       expectFocusAround(failure);
       expect(screen.getByText('Merged')).toBeInTheDocument();
       expect(screen.getByRole('status')).toHaveTextContent(
@@ -1178,14 +1186,14 @@ describe('PartnerMergeSuggestionPage', () => {
       handleCommand('reject', { answer: refusal(EApiErrorCode.Internal, 500), gate: gate.promise });
       await openSuggestion('pms-1', 'en');
       await rejectWith('Two companies, one trading name');
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'No' }));
       gate.open();
       expect(await within(getCard('Confirm')).findByRole('alert')).toHaveTextContent(UNEXPECTED);
     };
 
-    it('rejects with a reason and shows it, focused (P0-T10-S2)', async () => {
+    it('rejects with a reason, says so and goes back to the list (UC 4.9 3a, P0-T10-S2)', async () => {
       const bodies = handleCommand('reject');
-      await openSuggestion('pms-1', 'en');
+      const { router } = await openSuggestion('pms-1', 'en');
 
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
       expect(isDialogOpen()).toBe(true);
@@ -1193,15 +1201,11 @@ describe('PartnerMergeSuggestionPage', () => {
         screen.getByLabelText('Reason'),
         'Hai công ty khác nhau, trùng tên giao dịch',
       );
-      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await userEvent.click(screen.getByRole('button', { name: REJECT }));
 
-      const outcome = await screen.findByRole('status');
-      expect(outcome).toHaveTextContent('Reason for rejecting');
-      expect(outcome).toHaveTextContent('Hai công ty khác nhau, trùng tên giao dịch');
-      await waitFor(() => expect(outcome).toHaveFocus());
+      expect(await screen.findByText(REJECTED)).toBeVisible();
+      await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTIONS_PATH));
       expect(isDialogOpen()).toBe(false);
-      expect(screen.getByText('Rejected')).toBeInTheDocument();
-      expect(screen.queryByRole('region', { name: 'Confirm' })).not.toBeInTheDocument();
       expect(bodies).toStrictEqual([{ reason: 'Hai công ty khác nhau, trùng tên giao dịch' }]);
     });
 
@@ -1210,13 +1214,13 @@ describe('PartnerMergeSuggestionPage', () => {
       await openSuggestion('pms-1', 'en');
 
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Enter the reason for rejecting')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: REJECT }));
+      expect(await screen.findByText('Reason is missing. Enter Reason')).toBeInTheDocument();
       // Again from an empty dialog: the error of the first try is gone with it.
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'No' }));
       await rejectWith('   ');
 
-      expect(await screen.findByText('Enter the reason for rejecting')).toBeInTheDocument();
+      expect(await screen.findByText('Reason is missing. Enter Reason')).toBeInTheDocument();
       expect(isDialogOpen()).toBe(true);
       expect(bodies).toHaveLength(0);
     });
@@ -1227,17 +1231,17 @@ describe('PartnerMergeSuggestionPage', () => {
 
       await rejectWith('Two companies, one trading name');
 
-      const dialog = screen.getByRole('dialog', { name: 'Not the same party' });
+      const dialog = screen.getByRole('dialog', { name: REJECT_DIALOG });
       const failure = await within(dialog).findByRole('alert');
       expect(failure).toHaveTextContent(UNEXPECTED);
       expectFocusAround(failure);
       // Told once, where it happened: the card behind the dialog does not say it too.
       expect(within(getCard('Confirm')).queryByRole('alert')).not.toBeInTheDocument();
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
       expect(screen.queryByText(UNEXPECTED)).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
       expect(
-        within(screen.getByRole('dialog', { name: 'Not the same party' })).queryByRole('alert'),
+        within(screen.getByRole('dialog', { name: REJECT_DIALOG })).queryByRole('alert'),
       ).not.toBeInTheDocument();
     });
 
@@ -1247,7 +1251,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await openSuggestion('pms-1', 'en');
 
       await rejectWith('Two companies, one trading name');
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'No' }));
 
       const card = getCard('Confirm');
       expect(within(card).getByRole('button', { name: 'Confirm merge' })).toBeDisabled();
@@ -1266,7 +1270,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
 
       // The card told the failure: the new try starts without it, in the dialog or anywhere else.
-      const dialog = screen.getByRole('dialog', { name: 'Not the same party' });
+      const dialog = screen.getByRole('dialog', { name: REJECT_DIALOG });
       expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.queryByText(UNEXPECTED)).not.toBeInTheDocument();
     });
@@ -1282,25 +1286,24 @@ describe('PartnerMergeSuggestionPage', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('shows a rejection that went through after the dialog closed, focused', async () => {
+    it('goes back to the list too when the dialog closed before the rejection went through', async () => {
       const gate = createGate();
       handleCommand('reject', { gate: gate.promise });
-      await openSuggestion('pms-1', 'en');
+      const { router } = await openSuggestion('pms-1', 'en');
 
       await rejectWith('Two companies, one trading name');
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'No' }));
+      expect(router.state.location.pathname).toBe(`${SUGGESTIONS_PATH}/pms-1`);
       gate.open();
 
-      const outcome = await screen.findByRole('status');
-      expect(outcome).toHaveTextContent('Two companies, one trading name');
-      await waitFor(() => expect(outcome).toHaveFocus());
-      expect(screen.getByText('Rejected')).toBeInTheDocument();
-      expect(screen.queryByRole('region', { name: 'Confirm' })).not.toBeInTheDocument();
+      expect(await screen.findByText(REJECTED)).toBeVisible();
+      await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTIONS_PATH));
     });
 
     it('drops a merge that failed once the suggestion is rejected', async () => {
+      const gate = createGate();
       handleCommand('confirm', { answer: refusal(EApiErrorCode.Internal, 500) });
-      handleCommand('reject');
+      handleCommand('reject', { gate: gate.promise });
       await openSuggestion('pms-1', 'en');
       await confirmWith('DT00131');
       expect(await within(getCard('Confirm')).findByRole('alert')).toHaveTextContent(
@@ -1309,10 +1312,11 @@ describe('PartnerMergeSuggestionPage', () => {
 
       await rejectWith('Two companies, one trading name');
 
-      const outcome = await screen.findByRole('status');
-      expect(outcome).toHaveTextContent('Two companies, one trading name');
-      await waitFor(() => expect(outcome).toHaveFocus());
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      // Gone as the rejection is sent, not only with the page.
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+      expect(getCard('Confirm')).toBeInTheDocument();
+      gate.open();
+      expect(await screen.findByText(REJECTED)).toBeVisible();
     });
 
     it('closes the dialog and moves a 409 to the page, focused', async () => {
@@ -1325,7 +1329,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await rejectWith('Two companies, one trading name');
 
       const failure = await screen.findByRole('alert');
-      expect(failure).toHaveTextContent(CHANGED_BY_OTHERS);
+      expect(failure).toHaveTextContent(DECIDED_BY_OTHERS);
       expectFocusAround(failure);
       expect(isDialogOpen()).toBe(false);
       expect(screen.getByText('Merged')).toBeInTheDocument();
@@ -1360,11 +1364,11 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
       await userEvent.type(screen.getByLabelText('Reason'), 'Two companies, one trading name');
 
-      await userEvent.setup().dblClick(screen.getByRole('button', { name: 'Save' }));
+      await userEvent.setup().dblClick(screen.getByRole('button', { name: REJECT }));
 
       expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
       gate.open();
-      expect(await screen.findByText('Rejected')).toBeInTheDocument();
+      expect(await screen.findByText(REJECTED)).toBeInTheDocument();
       expect(bodies).toHaveLength(1);
     });
 
@@ -1389,7 +1393,7 @@ describe('PartnerMergeSuggestionPage', () => {
     });
   });
 
-  describe('opened by "Tạo đề xuất" for a pair already waiting (S2-T8, UC 4.9 1d)', () => {
+  describe('opened by "Thêm đề xuất" for a pair already waiting (S2-T8, UC 4.9 1d)', () => {
     const EXISTING = { mergeSuggestionNotice: 'existing' };
     const EXISTING_TO_DECIDE = 'Cặp này đã có đề xuất gộp đang chờ xác nhận. Hãy xử lý đề xuất đó';
     const EXISTING_TO_WAIT = 'Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận';

@@ -28,6 +28,7 @@ import type { TAuthUser } from '@/features/auth';
 
 const VIEW = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
 const CREATE = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Create);
+const UPDATE = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Update);
 
 /** DT00131 "Cty Minh An", the first partner of design 4.9 Bước 2. */
 const minhAn = partnerMergeSuggestionFixture.first.partner;
@@ -42,10 +43,10 @@ interface IPageSetup {
 
 /**
  * The page of DT00131 once the partner and the session are read: what it offers is settled. By
- * default the user may view and create partners in Hoàn Long, which is active.
+ * default the user may view, create and update partners in Hoàn Long, which is active.
  */
 const openPage = async ({
-  permissions = [VIEW, CREATE],
+  permissions = [VIEW, CREATE, UPDATE],
   activeCompany = hoanLongFixture,
   partner = minhAn,
 }: IPageSetup = {}) => {
@@ -95,7 +96,8 @@ describe('"Đề xuất gộp" on the partner page (design 4.9 Bước 2)', () =
 
     expect(screen.queryByRole('button', { name: SUGGEST })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Thao tác khác' }));
-    expect(getMenuItemNames()).toEqual(['Sửa', SUGGEST]);
+    // In the order of design 4.3.
+    expect(getMenuItemNames()).toEqual(['Sửa', 'Đổi mã', SUGGEST]);
     await userEvent.click(screen.getByRole('menuitem', { name: SUGGEST }));
 
     expect(await screen.findByRole('dialog', { name: DIALOG })).toBeInTheDocument();
@@ -121,30 +123,35 @@ describe('"Đề xuất gộp" on the partner page (design 4.9 Bước 2)', () =
   });
 
   describe('is not offered (S2-T15 to S2-T17)', () => {
-    it('to a user who may only view partners, on a desktop', async () => {
+    it('to a user who may update partners and not create them, on a desktop', async () => {
       stubViewportWidth(1440);
-      await openPage({ permissions: [VIEW] });
+      await openPage({ permissions: [VIEW, UPDATE] });
 
       expect(screen.getByRole('link', { name: 'Sửa' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: SUGGEST })).not.toBeInTheDocument();
     });
 
-    it('to a user who may only view partners, in "Thao tác khác"', async () => {
+    it('to a user who may update partners and not create them, in "Thao tác khác"', async () => {
       stubViewportWidth(768);
-      await openPage({ permissions: [VIEW] });
+      await openPage({ permissions: [VIEW, UPDATE] });
 
       await userEvent.click(screen.getByRole('button', { name: 'Thao tác khác' }));
 
-      expect(getMenuItemNames()).toEqual(['Sửa']);
+      expect(getMenuItemNames()).not.toContain(SUGGEST);
     });
 
-    it('while the working company is inactive', async () => {
+    it.each([
+      { who: 'to a user who may only view partners', setup: { permissions: [VIEW] } },
+      {
+        who: 'while the working company is inactive',
+        setup: { activeCompany: { ...hoanLongFixture, isActive: false } },
+      },
+    ])('$who, who is offered nothing at all', async ({ setup }) => {
       stubViewportWidth(768);
-      await openPage({ activeCompany: { ...hoanLongFixture, isActive: false } });
+      await openPage(setup);
 
-      await userEvent.click(screen.getByRole('button', { name: 'Thao tác khác' }));
-
-      expect(getMenuItemNames()).toEqual(['Sửa']);
+      expect(screen.queryByRole('link', { name: 'Sửa' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Thao tác khác' })).not.toBeInTheDocument();
     });
 
     it.each([1440, 768])('for a merged partner, at %ipx', async (width) => {

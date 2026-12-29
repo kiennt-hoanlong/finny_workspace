@@ -1,5 +1,9 @@
-import { EPartnerImportRowAction, EPermissionAction } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import {
+  EPartnerImportRowAction,
+  EPermissionAction,
+  PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
+} from '@finny/shared';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
@@ -27,10 +31,10 @@ const rowOfGroupCompany = (takenCode: string | null): IPartnerImportPendingRow =
   };
 };
 
-const CREATE_NEW = 'Không phải, tạo mới';
+const CREATE_NEW = 'Không phải, thêm đối tác mới';
 const GROUP_COMPANY_QUESTION =
   'Mã số thuế này là của DT00141, công ty trong nhóm. Đối tác mới sẽ không được đánh dấu Công ty ' +
-  'trong nhóm. Vẫn tạo mới?';
+  'trong nhóm. Vẫn thêm?';
 const CODE_TAKEN = 'Mã đối tác DT00131 đã có. Hãy chọn "Dùng đối tác này" hoặc "Bỏ qua dòng này"';
 
 /** Shows the card to a user who may choose, and gives the choices it sends. */
@@ -88,7 +92,7 @@ describe('PartnerImportPendingCard', () => {
     expect(otherLine).toHaveAttribute('aria-selected', 'false');
   });
 
-  describe('"Không phải, tạo mới" beside a company of the group (UC 4.6 6c, then QT-22 d)', () => {
+  describe('"Không phải, thêm đối tác mới" beside a company of the group (UC 4.6 6c, then QT-22 d)', () => {
     it('says the code of the row is taken and asks nothing, in place of an earlier failure', async () => {
       const resolve = await renderCard(rowOfGroupCompany('DT00131'), 'Có lỗi khi lưu lần trước');
       expect(screen.getByRole('alert')).toHaveTextContent('Có lỗi khi lưu lần trước');
@@ -109,7 +113,7 @@ describe('PartnerImportPendingCard', () => {
       await press('Bỏ qua dòng này');
       expect(screen.getByRole('dialog')).toBeInTheDocument();
       expect(screen.queryByText(CODE_TAKEN)).not.toBeInTheDocument();
-      await press('Hủy');
+      await press('Không');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
       await press(CREATE_NEW);
@@ -136,10 +140,39 @@ describe('PartnerImportPendingCard', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       // A browser gives the focus back to the button that opened the dialog, unless it is disabled.
       expect(screen.getByRole('button', { name: CREATE_NEW })).toBeEnabled();
-      await press('Hủy');
+      await press('Xem lại đối tác trùng');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(resolve).not.toHaveBeenCalled();
+
+      await press(CREATE_NEW);
+      await press('Vẫn thêm');
+      expect(resolve).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('asks why a row is skipped, in the words of MSG-CHUNG-14 and 20', async () => {
+    const row = rowOfGroupCompany(null);
+    const resolve = await renderCard(row);
+    await press('Bỏ qua dòng này');
+
+    await press('Bỏ qua dòng');
+    expect(await screen.findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeInTheDocument();
+    expect(resolve).not.toHaveBeenCalled();
+
+    const longest = 'x'.repeat(PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH);
+    await userEvent.click(screen.getByLabelText('Lý do'));
+    await userEvent.paste(`${longest}x`);
+    expect(
+      screen.getByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+    ).toBeInTheDocument();
+    await press('Bỏ qua dòng');
+    await waitFor(() => {
+      expect(resolve).toHaveBeenCalledTimes(1);
+    });
+    expect(resolve.mock.lastCall?.slice(0, 2)).toEqual([
+      row,
+      { action: EPartnerImportRowAction.Skip, reason: longest },
+    ]);
   });
 
   it('sends the choice at once beside no company of the group: the backend answers for the code', async () => {

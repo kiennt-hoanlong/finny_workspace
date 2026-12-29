@@ -70,10 +70,10 @@ export const PartnerImportPendingCard = ({
     </Button>,
   ];
   const shownActions = isWide ? actions : actions.toReversed();
-  // QT-22 g and d, asked as the add form asks them: "Hủy" sends nothing.
+  // QT-22 g and d, asked as the add form asks them: the cancel button sends nothing.
   const renderQuestion = (kind: 'reactivate' | 'internal', code: string, onConfirm: () => void) => (
     <PartnerConfirmDialog
-      cancelLabel={t('form.cancel')}
+      cancelLabel={t(`duplicate.${kind}.cancel`)}
       confirmLabel={t(`duplicate.${kind}.confirm`)}
       isPending={isResolving}
       onCancel={choice.closePrompt}

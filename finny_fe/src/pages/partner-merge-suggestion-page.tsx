@@ -72,7 +72,7 @@ const PartnerMergeSuggestionView = ({ suggestion }: IPartnerMergeSuggestionViewP
   // asks for it (3b) finds its box.
   const showsIdentityMismatch = showsImpact && identityMismatches.length > 0;
   const decide = usePartnerMergeDecision({ suggestion, keepPartnerId: keepId });
-  // "Tạo đề xuất" found the pair already waiting (1d): this is that suggestion, not a new one.
+  // "Thêm đề xuất" found the pair already waiting (1d): this is that suggestion, not a new one.
   const isLandingOnExisting = usePartnerMergeLandingNotice();
   const showsExisting = isPending && isLandingOnExisting;
 

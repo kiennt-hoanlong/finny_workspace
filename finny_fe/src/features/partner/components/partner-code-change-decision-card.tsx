@@ -74,7 +74,7 @@ export const PartnerCodeChangeDecisionCard = ({
           autoComplete="off"
           error={reasonError ? t(reasonError) : undefined}
           id={`${id}-reason`}
-          label={t('codeChange.decision.reason')}
+          label={t('reason.label')}
           maxLength={PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH}
           placeholder={t('codeChange.decision.reasonPlaceholder')}
           {...register('reason')}

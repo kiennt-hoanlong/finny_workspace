@@ -81,6 +81,10 @@ const handleCreate = (answer: () => Response | Promise<Response> = created): unk
   return bodies;
 };
 
+/** What the corner of the screen says once the suggestion is made (UC 4.9 1a). */
+const ADDED =
+  'Merge suggestion added for DT00131 and DT00125. An accountant will review and decide';
+
 /** The API refuses with `code`, as its error body says it. */
 const refusal = (code: EApiErrorCode, status: number) => () =>
   HttpResponse.json({ code, message: 'Refused' }, { status });
@@ -123,7 +127,7 @@ describe('PartnerMergeSuggestDialog', () => {
     );
     expect(field).toHaveAttribute('aria-required', 'true');
     expect(screen.getByRole('button', { name: 'Hủy' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Tạo đề xuất' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Thêm đề xuất' })).toBeEnabled();
     expect(screen.queryByText('Đang chọn')).not.toBeInTheDocument();
   });
 
@@ -232,7 +236,7 @@ describe('PartnerMergeSuggestDialog', () => {
     expect(getField()).toHaveValue('DT00131');
     expect(getField()).toHaveAttribute('aria-invalid', 'true');
     expect(screen.queryByText('Đang chọn')).not.toBeInTheDocument();
-    const submit = screen.getByRole('button', { name: 'Tạo đề xuất' });
+    const submit = screen.getByRole('button', { name: 'Thêm đề xuất' });
     await userEvent.click(submit);
     await waitFor(() => expect(submit).toBeEnabled());
     expect(bodies).toHaveLength(0);
@@ -242,9 +246,11 @@ describe('PartnerMergeSuggestDialog', () => {
     const bodies = handleCreate();
     renderDialog('vi');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm đề xuất' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Trường này là bắt buộc');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa chọn Đối tác thứ hai. Hãy chọn Đối tác thứ hai',
+    );
     expect(getField()).toHaveAttribute('aria-invalid', 'true');
     expect(getField()).toHaveFocus();
     expect(bodies).toHaveLength(0);
@@ -256,11 +262,12 @@ describe('PartnerMergeSuggestDialog', () => {
     const { router, queryClient } = renderDialog();
     await pick('DT00125');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
     expect(bodies).toEqual([{ firstPartnerId: 'pt-131', secondPartnerId: 'pt-125' }]);
     expect(router.state.location.state).toBeNull();
+    expect(screen.getByText(ADDED)).toBeVisible();
     expect(queryClient.getQueryData(partnerMergeSuggestionKeys.detail('pms-1'))).toEqual(
       partnerMergeSuggestionFixture,
     );
@@ -274,10 +281,12 @@ describe('PartnerMergeSuggestDialog', () => {
     const { router } = renderDialog();
     await pick('DT00125');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
     expect(router.state.location.state).toEqual({ mergeSuggestionNotice: 'existing' });
+    // Nothing was added: the page it opens says that the pair was waiting already.
+    expect(screen.queryByText(ADDED)).not.toBeInTheDocument();
   });
 
   it('says why a request failed, keeps the pick, and reads the partners again (S2-T9)', async () => {
@@ -297,7 +306,7 @@ describe('PartnerMergeSuggestDialog', () => {
     await pick('DT00125');
     /** Sends the pair again, and waits for the failure to say `text`. */
     const sendAndRead = async (text: string): Promise<void> => {
-      await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(text));
     };
 
@@ -326,7 +335,7 @@ describe('PartnerMergeSuggestDialog', () => {
     answerSearch();
     renderDialog();
     await pick('DT00125');
-    const submit = screen.getByRole('button', { name: 'Create suggestion' });
+    const submit = screen.getByRole('button', { name: 'Add suggestion' });
 
     await userEvent.click(submit);
 
@@ -341,7 +350,7 @@ describe('PartnerMergeSuggestDialog', () => {
     answerSearch(() => [second, first, third]);
     renderDialog();
     await pick('DT00125');
-    await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'You do not have permission to do this. Contact your administrator',
     );
@@ -357,7 +366,7 @@ describe('PartnerMergeSuggestDialog', () => {
     answerSearch(() => [second, first, third]);
     renderDialog();
     await pick('DT00125');
-    await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'You do not have permission to do this. Contact your administrator',
     );
@@ -376,7 +385,7 @@ describe('PartnerMergeSuggestDialog', () => {
     answerSearch();
     renderDialog();
     await pick('DT00125');
-    await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'You do not have permission to do this. Contact your administrator',
     );
@@ -398,10 +407,10 @@ describe('PartnerMergeSuggestDialog', () => {
     answerSearch(() => [second, first, third]);
     renderDialog();
     await pick('DT00125');
-    await userEvent.click(screen.getByRole('button', { name: 'Create suggestion' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
     await pick('DT00128');
     gate.resolve(undefined);
-    const submit = await screen.findByRole('button', { name: 'Create suggestion' });
+    const submit = await screen.findByRole('button', { name: 'Add suggestion' });
     // The pair with DT00125 failed: that tells nothing of the pair with DT00128.
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText('DT00128 · Minh An Hà Nội')).toBeInTheDocument();
@@ -426,7 +435,7 @@ describe('PartnerMergeSuggestDialog', () => {
     await pick('DT00125');
     const user = userEvent.setup();
 
-    await user.dblClick(screen.getByRole('button', { name: 'Create suggestion' }));
+    await user.dblClick(screen.getByRole('button', { name: 'Add suggestion' }));
     expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
     // Enter in the field sends the form itself, past the held button.
     act(() => {
@@ -440,12 +449,12 @@ describe('PartnerMergeSuggestDialog', () => {
     expect(bodies).toHaveLength(1);
   });
 
-  it('holds "Create suggestion" from the click itself, while the pick is still checked', async () => {
+  it('holds "Add suggestion" from the click itself, while the pick is still checked', async () => {
     const bodies = handleCreate();
     answerSearch();
     const { router } = renderDialog();
     await pick('DT00125');
-    const submit = screen.getByRole('button', { name: 'Create suggestion' });
+    const submit = screen.getByRole('button', { name: 'Add suggestion' });
 
     // Nothing is awaited after the click: the form is still checking the pick, and no request is
     // on its way yet.

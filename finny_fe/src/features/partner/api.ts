@@ -132,7 +132,7 @@ export const getPartnerById = async (id: string): Promise<IPartner> =>
 
 /**
  * "Lưu" on the "Thêm đối tác" form: `notDuplicateOfIds` names the suggestions the user answered
- * "Không phải, tạo mới" to (QT-22 e, f).
+ * "Không phải, thêm đối tác mới" to (QT-22 e, f).
  */
 /** The partner, and the merge suggestions its save made, for the message after it (QT-22 f). */
 export const createPartner = async (input: ICreatePartnerInput): Promise<ISavedPartner> =>

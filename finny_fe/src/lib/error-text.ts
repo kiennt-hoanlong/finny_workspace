@@ -15,6 +15,7 @@ export type TErrorTextKey =
   | 'error.workingCompanyChanged'
   | 'error.workingCompanyMoved'
   | 'error.changedSinceRead'
+  | 'error.doneBySomeoneElse'
   | 'error.unavailable'
   | 'error.auditLogWriteFailed'
   | 'error.ledgerBusy'
@@ -33,8 +34,10 @@ const TEXT_BY_CODE: Partial<Record<EApiErrorCode, TErrorTextKey>> = {
   [EApiErrorCode.WorkingCompanyChanged]: 'error.workingCompanyChanged',
   // The record was saved by someone else since the page read it: trying again cannot help.
   [EApiErrorCode.ChangedSinceRead]: 'error.changedSinceRead',
+  [EApiErrorCode.ChangedSinceReadByYou]: 'error.changedSinceRead',
   [EApiErrorCode.JournalEntryStale]: 'error.changedSinceRead',
   [EApiErrorCode.RoleDetailsChanged]: 'error.changedSinceRead',
+  [EApiErrorCode.DoneBySomeoneElse]: 'error.doneBySomeoneElse',
   [EApiErrorCode.UpstreamUnavailable]: 'error.unavailable',
   [EApiErrorCode.AuditLogWriteFailed]: 'error.auditLogWriteFailed',
   [EApiErrorCode.LedgerBusy]: 'error.ledgerBusy',

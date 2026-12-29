@@ -7,11 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { useWritePermission } from '@/features/access';
 import { Button, Callout, cn } from '@mindra-ui';
 
-import { getBankAccountErrorText } from '../bank-account-format';
-import {
-  usePartnerBankAccountsQuery,
-  useUpdatePartnerBankAccountMutation,
-} from '../use-partner-bank-accounts';
+import { usePartnerBankAccountChange } from '../use-partner-bank-account-change';
+import { usePartnerBankAccountsQuery } from '../use-partner-bank-accounts';
 import { AddPartnerBankAccountDialog } from './add-partner-bank-account-dialog';
 import { DeletePartnerBankAccountDialog } from './delete-partner-bank-account-dialog';
 import { EditPartnerBankAccountDialog } from './edit-partner-bank-account-dialog';
@@ -19,7 +16,7 @@ import styles from './partner-bank-account-card.module.css';
 import { PartnerBankAccountContent } from './partner-bank-account-content';
 import { PartnerSectionCard } from './partner-section-card';
 
-import type { IPartner, IPartnerBankAccount, IUpdatePartnerBankAccountInput } from '@finny/shared';
+import type { IPartner, IPartnerBankAccount } from '@finny/shared';
 
 import type { IPartnerBankAccountRowActions } from '../types';
 
@@ -39,7 +36,7 @@ interface IPartnerBankAccountCardProps {
 export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps) => {
   const { t } = useTranslation('partner');
   const accounts = usePartnerBankAccountsQuery(partner.id);
-  const update = useUpdatePartnerBankAccountMutation();
+  const { change, isChanging, errorText, clearError } = usePartnerBankAccountChange(partner.id);
   const canUpdate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
   const canDelete = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
   const addButtonRef = useRef<HTMLButtonElement>(null);
@@ -51,25 +48,8 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
   const canAdd = !isReadOnly && canUpdate;
   const hasRowActions = !isReadOnly && (canUpdate || canDelete);
 
-  // "Đặt làm mặc định", "Ngừng dùng" and "Dùng lại" name the version of the row they were chosen
-  // on: once someone else has saved the account, the change is refused (409 CHANGED_SINCE_READ)
-  // and the list is read again, rather than the later click winning unseen.
-  const handleUpdate = (
-    account: IPartnerBankAccount,
-    input: IUpdatePartnerBankAccountInput,
-  ): void => {
-    update.mutate({
-      partnerId: partner.id,
-      accountId: account.id,
-      input: { ...input, expectedUpdatedAt: account.updatedAt },
-    });
-  };
-  // A dialog starts another task: the failure of an earlier menu choice is old news by then.
-  const clearUpdateError = (): void => {
-    if (update.isError) update.reset();
-  };
   const handleAdd = (): void => {
-    clearUpdateError();
+    clearError();
     // An inactive account counts too (QT-07 b). A list still on its way, or one that failed to
     // be read again, is not taken as empty.
     setAdding({ isFirstAccount: accounts.isSuccess && accounts.data.length === 0 });
@@ -83,14 +63,14 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
   const rowActions: IPartnerBankAccountRowActions = {
     canUpdate,
     canDelete,
-    isBusy: update.isPending,
+    isBusy: isChanging,
     onEdit: (account) => {
-      clearUpdateError();
+      clearError();
       setEditing(account);
     },
-    onUpdate: handleUpdate,
+    onUpdate: change,
     onDelete: (account) => {
-      clearUpdateError();
+      clearError();
       setDeleting(account);
     },
   };
@@ -107,9 +87,9 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
       note={t('bank.note')}
       title={t('bank.title')}
     >
-      {update.isError ? (
+      {errorText ? (
         <Callout className={styles.notice} title={t('bank.updateFailed')} tone="destructive">
-          {getBankAccountErrorText(update.error, t)}
+          {errorText}
         </Callout>
       ) : null}
       <PartnerBankAccountContent
@@ -122,7 +102,7 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
         <AddPartnerBankAccountDialog
           isFirstAccount={adding.isFirstAccount}
           onClose={() => setAdding(null)}
-          partnerId={partner.id}
+          partner={partner}
         />
       ) : null}
       {editing ? (

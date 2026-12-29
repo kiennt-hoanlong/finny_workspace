@@ -325,7 +325,7 @@ export const handlers = [
   http.get('*/partner-import-rows/pending', () =>
     HttpResponse.json(partnerImportPendingRowPageFixture),
   ),
-  // "Không phải, tạo mới" on row 5 of the example: the row creates DT00131.
+  // "Không phải, thêm đối tác mới" on row 5 of the example: the row creates DT00131.
   http.post('*/partner-import-rows/:id/resolve', () =>
     HttpResponse.json({
       ...partnerImportPendingRowFixture,

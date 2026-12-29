@@ -137,16 +137,25 @@ describe('PartnerMergeConfirmCard', () => {
     );
   });
 
-  it('does not merge with a verification note longer than the box allows', async () => {
-    const { onConfirm } = renderCard({ mergedCode: 'DT00136', needsVerification: true });
+  it('cuts a verification note pasted longer than the box allows, and says so (QT-38)', async () => {
+    const { onConfirm } = renderCard({ mergedCode: 'DT00136', needsVerification: true }, 'vi');
 
-    await userEvent.click(screen.getByLabelText('Verification note'));
+    await userEvent.click(screen.getByLabelText('Nội dung xác minh'));
     await userEvent.paste('x'.repeat(PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH + 1));
-    await userEvent.type(screen.getByLabelText(CODE_LABEL), 'DT00136');
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm merge' }));
 
-    expect(await screen.findByText('This is longer than the box allows')).toBeInTheDocument();
-    expect(onConfirm).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(
+        'Nội dung xác minh tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Gõ mã đối tác bị gộp để xác nhận'), 'DT00136');
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận gộp' }));
+    await waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledWith({
+        typedCode: 'DT00136',
+        verificationNote: 'x'.repeat(PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH),
+      });
+    });
   });
 
   it('clears the code typed but keeps the note when the partner kept is switched', async () => {

@@ -18,6 +18,13 @@ import {
   partnerMergeSuggestionKeys,
 } from './queries';
 
+/** Someone, or the user in another tab, saved the partner first. */
+const CHANGED_CODES = [
+  EApiErrorCode.ChangedSinceRead,
+  EApiErrorCode.ChangedSinceReadByYou,
+  EApiErrorCode.DoneBySomeoneElse,
+] as const;
+
 export const usePartnerQuery = (id: string) => useQuery(partnerDetailOptions(id));
 
 export const useUpdatePartnerMutation = () => {
@@ -38,11 +45,12 @@ export const useUpdatePartnerMutation = () => {
         ].map(async (queryKey) => queryClient.invalidateQueries({ queryKey })),
       );
     },
-    // Someone saved the partner since the page read it, and nothing was saved: the partner is read
-    // again, so the pages show their save. The edit form keeps the version it was filled from, so
-    // its save is refused until the page is reloaded, as the message asks.
+    // The partner was saved since the page read it, and nothing was saved now: it is read again, so
+    // the pages show that save. The edit form keeps the version it was filled from, so its save is
+    // refused until the page is reloaded, as the message asks. A partner merged or deleted since is
+    // for the page to read again: its new state would take the place of the form and its message.
     onError: (error, { id }) => {
-      if (hasErrorCode(error, EApiErrorCode.ChangedSinceRead)) {
+      if (hasErrorCode(error, ...CHANGED_CODES)) {
         void queryClient.invalidateQueries({ queryKey: partnerKeys.detail(id) });
       }
     },
@@ -65,18 +73,18 @@ export const useRemovePartnerAliasMutation = () => {
  * "Xóa" (UC 4.8): the partner's page no longer opens, so its detail is dropped rather than read
  * again. The lists, the merge suggestions and the code changes it took part in are read again
  * without waiting: the page that asked leaves at once, and the queries of the partner it shows
- * (accounts, settings) are left to go, never read again into a 404. A 404 is a partner gone
- * already, deleted elsewhere or by a try that ran out of time: the page leaves all the same, so
- * the cache is cleared the same way before it does.
+ * (accounts, settings) are left to go, never read again into a 404. A 404 is a partner that is not
+ * there at all: the page leaves all the same, so the cache is cleared the same way before it does.
+ * A partner someone else deleted first leaves the lists too, but its page stays: it says who did.
  */
 export const useDeletePartnerMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deletePartner,
     onSettled: (_data, error, id) => {
-      const isGone = error === null || hasErrorCode(error, EApiErrorCode.NotFound);
-      if (!isGone) return;
-      queryClient.removeQueries({ queryKey: partnerKeys.detail(id) });
+      const isLeft = error === null || hasErrorCode(error, EApiErrorCode.NotFound);
+      if (!isLeft && !hasErrorCode(error, EApiErrorCode.PartnerRemoved)) return;
+      if (isLeft) queryClient.removeQueries({ queryKey: partnerKeys.detail(id) });
       [
         partnerKeys.lists(),
         partnerGroupKeys.lists(),

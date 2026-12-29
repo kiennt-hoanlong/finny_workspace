@@ -9,13 +9,13 @@ import {
 } from './use-partner-form-requests';
 import { usePartnerSupplement } from './use-partner-supplement';
 
-import type { ICreatePartnerInput, IPartner } from '@finny/shared';
+import type { ICreatePartnerInput, IPartner, ISavedPartner } from '@finny/shared';
 
 import type { TPartnerFormInput } from './schemas';
 import type { IPartnerDuplicates } from './use-duplicate-partner-choice';
 
 interface ICreatePartnerFlowOptions {
-  onCreated: (partner: IPartner) => void;
+  onCreated: (partner: ISavedPartner) => void;
   /**
    * "Dùng đối tác này" went through, and so did the question of QT-22 c where it was asked:
    * nothing was created, the user goes on with this partner.
@@ -37,7 +37,7 @@ export const useCreatePartnerFlow = ({
 }: ICreatePartnerFlowOptions) => {
   const creation = useCreatePartnerMutation();
   const search = useFindPartnerDuplicatesMutation();
-  // The form as it was when "Lưu" was pressed: what "Không phải, tạo mới" creates.
+  // The form as it was when "Lưu" was pressed: what "Không phải, thêm đối tác mới" adds.
   const [checkedInput, setCheckedInput] = useState<TPartnerFormInput | null>(null);
 
   const create = (input: ICreatePartnerInput): void => {
@@ -55,9 +55,10 @@ export const useCreatePartnerFlow = ({
       : null;
 
   /**
-   * "Không phải, tạo mới": the new partner is none of those offered (QT-22 e, f). Each pair is
-   * remembered for an accountant, or waits as a merge suggestion for one. `change` overrides the
-   * form: "Tạo mới" of QT-22 d creates the partner without the mark of a company of the group.
+   * "Không phải, thêm đối tác mới": the new partner is none of those offered (QT-22 e, f). Each
+   * pair is remembered for an accountant, or waits as a merge suggestion for one. `change`
+   * overrides the form: "Vẫn thêm" of QT-22 d adds the partner without the mark of a company of the
+   * group.
    */
   const createAnyway = (change?: Pick<TPartnerFormInput, 'internalCompanyId'>): void => {
     if (!duplicates) return;
@@ -102,7 +103,7 @@ export const useCreatePartnerFlow = ({
     });
   };
 
-  /** "Quay lại sửa" or Escape: back to the form as it was typed, nothing created (QT-22 a). */
+  /** "Sửa lại" or Escape: back to the form as it was typed, nothing created (QT-22 a). */
   const dismissDuplicates = (): void => {
     // A question asked over the dialog answers the key itself: the dialog stays under it.
     if (choice.prompt) return;

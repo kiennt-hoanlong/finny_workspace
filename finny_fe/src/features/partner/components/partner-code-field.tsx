@@ -15,8 +15,8 @@ interface IPartnerCodeFieldProps extends IPartnerFieldState {
 
 /**
  * "Mã đối tác" (table 4.2, field 1). Left empty, the backend gives the next DT code when it saves
- * (QT-02); a code typed, e.g. the one used in MISA, is checked for its length and for being
- * taken. The box takes more than the limit, so 5c can say the code is too long.
+ * (QT-02); a code typed, e.g. the one used in MISA, is checked for its characters and for being
+ * taken.
  */
 export const PartnerCodeField = ({
   form,
@@ -35,6 +35,7 @@ export const PartnerCodeField = ({
       id={id}
       isInvalid={isInvalid}
       label={t('field.code')}
+      maxLength={PARTNER_CODE_MAX_LENGTH}
       placeholder={isLocked ? undefined : t('form.codePlaceholder')}
       hint={
         isLocked ? t('form.codeLockedHint') : t('form.codeHint', { max: PARTNER_CODE_MAX_LENGTH })

@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next';
 
 import { Callout, Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
-import { getBankAccountErrorText } from '../bank-account-format';
+import { getBankAccountErrorText, nameBankAccount } from '../bank-account-format';
 import { useEditPartnerBankAccountForm } from '../use-partner-bank-account-form';
 import { useUpdatePartnerBankAccountMutation } from '../use-partner-bank-accounts';
+import { usePartnerToast } from '../use-partner-toast';
 import { PartnerBankAccountDetailFields } from './partner-bank-account-detail-fields';
 import { PartnerBankAccountDialogFrame } from './partner-bank-account-dialog-frame';
 import styles from './partner-bank-account-dialog.module.css';
@@ -46,6 +47,7 @@ export const EditPartnerBankAccountDialog = ({
   onClose,
 }: IEditPartnerBankAccountDialogProps) => {
   const { t } = useTranslation('partner');
+  const toast = usePartnerToast();
   const id = useId();
   const numberId = `${id}-account-no`;
   // The id `PartnerTextField` gives the hint under the number, which the bank points to too.
@@ -54,25 +56,35 @@ export const EditPartnerBankAccountDialog = ({
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useEditPartnerBankAccountForm(account);
 
   const handleSave = handleSubmit((values) => {
     update.mutate(
       { partnerId, accountId: account.id, input: toUpdateInput(values, account) },
-      { onSuccess: onClose },
+      {
+        onSuccess: (saved) => {
+          onClose();
+          toast.showBankAccountDone('saved', saved);
+        },
+      },
     );
   });
 
   const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
   const notice = update.isError ? (
     <Callout title={t('bank.saveFailed')} tone="destructive">
-      {getBankAccountErrorText(update.error, t)}
+      {getBankAccountErrorText(
+        update.error,
+        { record: nameBankAccount(account, t), command: 'save' },
+        t,
+      )}
     </Callout>
   ) : null;
 
   return (
     <PartnerBankAccountDialogFrame
+      isDirty={isDirty}
       isSaving={update.isPending}
       notice={notice}
       onClose={onClose}

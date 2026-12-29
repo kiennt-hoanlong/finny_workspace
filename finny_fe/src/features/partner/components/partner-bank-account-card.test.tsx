@@ -1,4 +1,4 @@
-import { EApiErrorCode, EPartnerStatus, EPermissionAction } from '@finny/shared';
+import { EApiErrorCode, ECompanyRole, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -107,7 +107,10 @@ const CHANGE_NUMBER_HINT =
   'To change an account number: Add account, tick Default, then Stop using the old account';
 const NUMBER_LOCKED = 'A saved account number cannot change. Add a new account';
 const ACCOUNT_NO_FORMAT = 'An account number has digits only, 6 to 20 of them. Type it again';
-const CHANGED_SINCE_READ = 'Someone else changed this data. Reload the page';
+/** MSG-CHUNG-02 for Techcombank, as `serveAccounts` refuses a version that is out of date. */
+const CHANGED_SINCE_READ =
+  'The Techcombank account ending in 0123 was changed by Trần Thị Bình, Accountant, at ' +
+  '07:00 01/06/2026. Reload the page to see the latest version';
 
 /** The `updatedAt` that `serveAccounts` gives the rows its `count`th write changes. */
 const writeTime = (count: number): string =>
@@ -136,7 +139,8 @@ const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { sta
  * twice is a 409, and an account that is gone is a 404. One default at most, and an active one
  * (QT-07): the first account is the default, ticked or not; a default deleted or taken out of use
  * hands the flag to the active account added first, or to none. A change that names a version
- * of the account other than the one stored is a 409 CHANGED_SINCE_READ and saves nothing. The
+ * of the account other than the one stored is a 409 CHANGED_SINCE_READ, which names who saved it
+ * and when, and saves nothing. The
  * rows a write changes take its time as their `updatedAt`: `writeTime(n)` for the nth write.
  * Every write is kept, with its body.
  */
@@ -198,7 +202,11 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
       // The version the page read is checked, never stored.
       const { expectedUpdatedAt, ...fields } = body;
       if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== stored.updatedAt) {
-        return HttpResponse.json({ code: EApiErrorCode.ChangedSinceRead }, { status: 409 });
+        const mentions = ['Trần Thị Bình', ECompanyRole.Accountant, stored.updatedAt];
+        return HttpResponse.json(
+          { code: EApiErrorCode.ChangedSinceRead, mentions },
+          { status: 409 },
+        );
       }
       const isActive = fields.isActive ?? stored.isActive;
       if (fields.isDefault === true && !isActive) {
@@ -446,6 +454,7 @@ describe('PartnerBankAccountCard', () => {
     await waitForDialogToClose();
     const row = await findRow('Vietcombank');
     expect(cellTexts(row).slice(4, 6)).toEqual(['Yes', 'In use']);
+    expect(screen.getByText('The Vietcombank account ending in 7890 was added')).toBeVisible();
     expect(writes).toEqual([
       {
         method: 'POST',
@@ -643,6 +652,7 @@ describe('PartnerBankAccountCard', () => {
     await waitFor(() => expect(cellTexts(techcombankRow)[4]).toBe('Yes'));
     expect(cellTexts(await findRow('Vietcombank'))[4]).toBe('');
     expect(bankColumn()).toEqual(['Techcombank', 'Vietcombank']);
+    expect(screen.getByText('The Techcombank account ending in 0123 was saved')).toBeVisible();
     // The change names the version of the row it was chosen on (examples-and-nfr, row 6).
     expect(writes).toEqual([
       {
@@ -662,6 +672,9 @@ describe('PartnerBankAccountCard', () => {
 
     const row = await findRow('Vietcombank');
     await waitFor(() => expect(cellTexts(row)[5]).toBe('Inactive'));
+    expect(
+      await screen.findByText('The Vietcombank account ending in 7890 is no longer in use'),
+    ).toBeVisible();
     // The default does not stay on an account out of use: the active one added first takes it
     // (QT-07 c).
     expect(cellTexts(row)[4]).toBe('');
@@ -671,6 +684,9 @@ describe('PartnerBankAccountCard', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Use again' }));
 
     await waitFor(() => expect(cellTexts(row)[5]).toBe('In use'));
+    expect(
+      await screen.findByText('The Vietcombank account ending in 7890 is in use again'),
+    ).toBeVisible();
     // Back in use, it does not take the flag back.
     expect(cellTexts(row)[4]).toBe('');
     // The list was read again after the first change: the second names the version it made.
@@ -791,6 +807,7 @@ describe('PartnerBankAccountCard', () => {
 
     // Opened again, the dialog starts from their save, and saving it goes through.
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave anyway' }));
     await waitForDialogToClose();
     await chooseFromMenu(`Edit ${TCB}`, 'Edit');
     dialog = await screen.findByRole('dialog', { name: 'Edit account' });
@@ -802,6 +819,51 @@ describe('PartnerBankAccountCard', () => {
       branch: 'Hoan Kiem',
       expectedUpdatedAt: theirs.updatedAt,
     });
+  });
+
+  it('asks before a dialog drops what was typed, and closes at once otherwise (MSG-CHUNG-37)', async () => {
+    const writes = serveAccounts([partnerBankAccountFixture, secondAccount]);
+    stubViewportWidth(1440);
+    renderCard();
+
+    let dialog = await openAddDialog();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitForDialogToClose();
+
+    dialog = await openAddDialog();
+    await userEvent.type(within(dialog).getByLabelText('Account holder'), 'An Phat');
+    // Escape is "Hủy" of a form.
+    await userEvent.keyboard('{Escape}');
+    const question = await screen.findByRole('dialog', {
+      name: 'Unsaved data will be lost. Leave anyway?',
+    });
+    await userEvent.click(within(question).getByRole('button', { name: 'Stay' }));
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(within(dialog).getByLabelText('Account holder')).toHaveValue('An Phat');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave anyway' }));
+    await waitForDialogToClose();
+    expect(writes).toEqual([]);
+  });
+
+  it('keeps the dialog while it saves: the request cannot be called back', async () => {
+    serveAccounts([partnerBankAccountFixture, secondAccount]);
+    const answer = Promise.withResolvers<undefined>();
+    server.use(http.patch('*/partners/:id/bank-accounts/:accountId', async () => answer.promise));
+    stubViewportWidth(1440);
+    renderCard();
+    await chooseFromMenu(`Edit ${VCB}`, 'Edit');
+    const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
+    await save(dialog);
+
+    expect(await within(dialog).findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+    expect(screen.getByRole('dialog')).toBe(dialog);
+
+    answer.resolve(undefined);
+    await waitForDialogToClose();
   });
 
   it('locks "Default" for an inactive account and says why', async () => {
@@ -829,7 +891,7 @@ describe('PartnerBankAccountCard', () => {
     let dialog = await screen.findByRole('dialog', {
       name: 'Delete the Techcombank account ending in 0123?',
     });
-    expect(dialog).toHaveAccessibleDescription('It cannot be brought back');
+    expect(dialog).toHaveAccessibleDescription('This cannot be undone');
     // "Không" and a red "Xóa".
     expect(within(dialog).getByRole('button', { name: 'Delete' })).toHaveClass(
       buttonVariants({ variant: 'destructive' }),
@@ -844,7 +906,7 @@ describe('PartnerBankAccountCard', () => {
       name: 'Delete the Vietcombank account ending in 7890?',
     });
     expect(dialog).toHaveAccessibleDescription(
-      'It cannot be brought back. The default moves to the Techcombank account ending in 0123',
+      'This cannot be undone. The default moves to the Techcombank account ending in 0123',
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
@@ -856,6 +918,7 @@ describe('PartnerBankAccountCard', () => {
     expect(writes).toEqual([{ method: 'DELETE', accountId: 'pba-1' }]);
     // The row took its button with it: the focus goes to "Add account", not to the page.
     expect(screen.getByRole('button', { name: 'Add account' })).toHaveFocus();
+    expect(screen.getByText('The Vietcombank account ending in 7890 was deleted')).toBeVisible();
   });
 
   it('names the account the default goes to, or says none is left (QT-07 c, d)', async () => {
@@ -868,7 +931,7 @@ describe('PartnerBankAccountCard', () => {
     let dialog = await screen.findByRole('dialog', { name: vietcombankQuestion });
     // Techcombank was added before Agribank, but it is out of use.
     expect(dialog).toHaveAccessibleDescription(
-      'It cannot be brought back. The default moves to the Agribank account ending in 4567',
+      'This cannot be undone. The default moves to the Agribank account ending in 4567',
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
     await waitForDialogToClose();
@@ -879,7 +942,7 @@ describe('PartnerBankAccountCard', () => {
     await chooseFromMenu(`Edit ${VCB}`, 'Delete');
     dialog = await screen.findByRole('dialog', { name: vietcombankQuestion });
     expect(dialog).toHaveAccessibleDescription(
-      'It cannot be brought back. The partner will have no default account left',
+      'This cannot be undone. The partner will have no default account left',
     );
   });
 
@@ -923,7 +986,33 @@ describe('PartnerBankAccountCard', () => {
     expect(writes).toEqual([{ method: 'DELETE', accountId: 'pba-2' }]);
   });
 
-  it('takes an account deleted elsewhere as deleted', async () => {
+  it('says who deleted the account first, in the question (MSG-CHUNG-10)', async () => {
+    serveAccounts([partnerBankAccountFixture, secondAccount]);
+    const mentions = ['Trần Thị Bình', ECompanyRole.Accountant, '2027-01-12T03:05:00.000Z'];
+    server.use(
+      http.delete('*/partners/:id/bank-accounts/:accountId', () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.PartnerBankAccountRemoved, mentions },
+          { status: 409 },
+        ),
+      ),
+    );
+    stubViewportWidth(1440);
+    renderCard();
+
+    await chooseFromMenu(`Edit ${TCB}`, 'Delete');
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete the Techcombank account ending in 0123?',
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'The Techcombank account ending in 0123 was deleted by Trần Thị Bình, Accountant, at ' +
+        '10:05 12/01/2027. Reload the page',
+    );
+  });
+
+  it('takes an account that is not there as deleted', async () => {
     serveAccounts([partnerBankAccountFixture, secondAccount]);
     server.use(http.delete('*/partners/:id/bank-accounts/:accountId', notFound));
     stubViewportWidth(1440);
@@ -940,19 +1029,47 @@ describe('PartnerBankAccountCard', () => {
   });
 
   it.each([
-    [
-      EApiErrorCode.PartnerMerged,
-      409,
-      'This partner was merged into another one, so its accounts cannot change',
-    ],
-    [EApiErrorCode.PartnerBankAccountInactive, 409, 'An inactive account cannot be the default'],
-    [EApiErrorCode.NotFound, 404, "This account is no longer on the partner's list"],
-    [EApiErrorCode.ChangedSinceRead, 409, CHANGED_SINCE_READ],
-  ])('says why a change from the menu failed: %s', async (code, status, reason) => {
+    {
+      code: EApiErrorCode.PartnerMerged,
+      mentions: ['NCC0001', 'DT00125'],
+      reason:
+        'Partner NCC0001 is Merged, so it cannot be edited. Do this on the partner kept, DT00125',
+    },
+    {
+      code: EApiErrorCode.PartnerBankAccountInactive,
+      mentions: [],
+      reason: 'An inactive account cannot be the default',
+    },
+    // MSG-CHUNG-04: someone else made it the default first.
+    {
+      code: EApiErrorCode.DoneBySomeoneElse,
+      mentions: [],
+      reason: 'Someone else has just done this. Reload the page',
+    },
+    {
+      code: EApiErrorCode.PartnerBankAccountRemoved,
+      mentions: ['Trần Thị Bình', '', '2027-01-12T03:05:00.000Z'],
+      reason:
+        'The Techcombank account ending in 0123 was deleted by Trần Thị Bình at 10:05 12/01/2027. ' +
+        'Reload the page',
+    },
+    {
+      code: EApiErrorCode.PartnerRemoved,
+      mentions: ['NCC0001', 'Trần Thị Bình', '', '2027-01-12T03:05:00.000Z'],
+      reason: 'Partner NCC0001 was deleted by Trần Thị Bình at 10:05 12/01/2027. Reload the page',
+    },
+    {
+      code: EApiErrorCode.ChangedSinceReadByYou,
+      mentions: ['2027-01-12T03:05:00.000Z'],
+      reason:
+        'You changed the Techcombank account ending in 0123 in another browser tab at ' +
+        '10:05 12/01/2027. Reload the page to see the latest version',
+    },
+  ])('says why a change from the menu failed: $code', async ({ code, mentions, reason }) => {
     serveAccounts([partnerBankAccountFixture, secondAccount]);
     server.use(
       http.patch('*/partners/:id/bank-accounts/:accountId', () =>
-        HttpResponse.json({ code }, { status }),
+        HttpResponse.json({ code, mentions }, { status: 409 }),
       ),
     );
     stubViewportWidth(1440);
@@ -978,7 +1095,7 @@ describe('PartnerBankAccountCard', () => {
 
     await chooseFromMenu(`Edit ${TCB}`, 'Stop using');
 
-    // The later click gets the words of examples-and-nfr, row 6, and the list shows their change.
+    // The later click learns who was first (MSG-CHUNG-02), and the list shows their change.
     const callout = await screen.findByRole('alert');
     expect(callout).toHaveTextContent('The account was not updated');
     expect(callout).toHaveTextContent(CHANGED_SINCE_READ);
@@ -1055,6 +1172,8 @@ describe('PartnerBankAccountCard', () => {
     renderCard(partnerFixture, 'vi');
     const closeDialog = async (dialog: HTMLElement) => {
       await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+      const leave = screen.queryByRole('button', { name: 'Vẫn rời đi' });
+      if (leave) await userEvent.click(leave);
       await waitForDialogToClose();
     };
 
@@ -1103,7 +1222,7 @@ describe('PartnerBankAccountCard', () => {
     dialog = await screen.findByRole('dialog', {
       name: 'Xóa tài khoản Vietcombank, số cuối 7890?',
     });
-    expect(dialog).toHaveAccessibleDescription('Không lấy lại được');
+    expect(dialog).toHaveAccessibleDescription('Việc này không hoàn tác được');
     expect(within(dialog).getByRole('button', { name: 'Không' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Xóa' })).toBeInTheDocument();
   });

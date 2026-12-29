@@ -20,8 +20,9 @@ export const usePartnerCompanySettingsQuery = (partnerId: string) =>
 
 /**
  * UC 4.7 "Lưu". The rows are read again whether it worked or not: a 409 (the partner merged, the
- * company stopped) or a timeout means the rows on screen are out of date. A partner merged or
- * deleted meanwhile is read again too, so the page shows what it has become.
+ * company stopped) or a timeout means the rows on screen are out of date. A partner merged
+ * meanwhile is read again too, so the page shows what it has become. One deleted meanwhile has no
+ * rows left to read: its page keeps what it shows, with who deleted it.
  */
 export const useUpdatePartnerCompanySettingMutation = () => {
   const queryClient = useQueryClient();
@@ -32,8 +33,10 @@ export const useUpdatePartnerCompanySettingMutation = () => {
         void queryClient.invalidateQueries({ queryKey: partnerKeys.detail(partnerId) });
       }
     },
-    onSettled: async (_setting, _error, { partnerId }) =>
-      queryClient.invalidateQueries({ queryKey: partnerKeys.companySettings(partnerId) }),
+    onSettled: async (_setting, error, { partnerId }) => {
+      if (hasErrorCode(error, EApiErrorCode.PartnerRemoved)) return;
+      await queryClient.invalidateQueries({ queryKey: partnerKeys.companySettings(partnerId) });
+    },
   });
 };
 

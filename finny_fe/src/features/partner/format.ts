@@ -114,7 +114,7 @@ export const formatCompanyNames = (companies: Pick<ICodedRef, 'name'>[]): string
   companies.map(({ name }) => name).join(', ');
 
 /**
- * A merge command: "Tạo đề xuất" of design 4.9, then "Xác nhận gộp" or "Không phải một đối
+ * A merge command: "Thêm đề xuất" of design 4.9, then "Xác nhận gộp" or "Không phải một đối
  * tượng" of the compare page.
  */
 export type TPartnerMergeCommand = 'create' | 'confirm' | 'reject';
@@ -126,19 +126,18 @@ export type TPartnerMergeErrorKey =
   | 'partner:merge.confirm.verificationRequired'
   | 'partner:merge.confirm.blocked'
   | 'partner:merge.confirm.failed'
-  | 'partner:merge.changedByOthers'
   | `common:${TErrorTextKey}`;
 
 type TPartnerMergeErrorKeyByCode = Partial<Record<EApiErrorCode, TPartnerMergeErrorKey>>;
 
 /**
- * The page is out of date: someone decided first, a partner of the pair was merged elsewhere, or
- * the suggestion went with a partner that was deleted (QT-12 c).
+ * The page is out of date: someone decided first (MSG-CHUNG-04), a partner of the pair was merged
+ * elsewhere, or the suggestion went with a partner that was deleted (QT-12 c).
  */
 const CHANGED_BY_OTHERS: TPartnerMergeErrorKeyByCode = {
-  [EApiErrorCode.PartnerMergeSuggestionDecided]: 'partner:merge.changedByOthers',
-  [EApiErrorCode.PartnerMerged]: 'partner:merge.changedByOthers',
-  [EApiErrorCode.NotFound]: 'partner:merge.changedByOthers',
+  [EApiErrorCode.PartnerMergeSuggestionDecided]: 'common:error.doneBySomeoneElse',
+  [EApiErrorCode.PartnerMerged]: 'common:error.changedSinceRead',
+  [EApiErrorCode.NotFound]: 'common:error.changedSinceRead',
 };
 
 /**

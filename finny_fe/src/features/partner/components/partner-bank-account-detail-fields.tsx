@@ -1,3 +1,7 @@
+import {
+  PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH,
+  PARTNER_BANK_BRANCH_MAX_LENGTH,
+} from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@mindra-ui';
@@ -56,12 +60,14 @@ export const PartnerBankAccountDetailFields = ({
         error={holderError}
         id={`${id}-holder`}
         label={t('bank.column.accountHolder')}
+        maxLength={PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH}
         {...holder}
       />
       <PartnerTextField
         error={branchError}
         id={`${id}-branch`}
         label={t('bank.column.branch')}
+        maxLength={PARTNER_BANK_BRANCH_MAX_LENGTH}
         {...branch}
       />
       <div className={styles.check}>

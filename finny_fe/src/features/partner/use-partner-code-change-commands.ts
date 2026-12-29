@@ -9,6 +9,7 @@ import {
   useRejectPartnerCodeChangeMutation,
   useWithdrawPartnerCodeChangeMutation,
 } from './use-partner-code-changes';
+import { usePartnerToast } from './use-partner-toast';
 
 import type { TPartnerCodeChangeStepRole } from '@finny/shared';
 
@@ -22,6 +23,7 @@ export const usePartnerCodeChangeCommands = (changeId: string, readAt: number | 
   const withdrawal = useWithdrawPartnerCodeChangeMutation();
   const approval = useApprovePartnerCodeChangeMutation();
   const rejection = useRejectPartnerCodeChangeMutation();
+  const toast = usePartnerToast();
   const [isWithdrawalOpen, setIsWithdrawalOpen] = useState(false);
 
   const openWithdrawal = (): void => {
@@ -46,11 +48,21 @@ export const usePartnerCodeChangeCommands = (changeId: string, readAt: number | 
 
   const approve = (role: TPartnerCodeChangeStepRole): void => {
     rejection.reset();
-    approval.mutate({ id: changeId, input: { role } });
+    approval.mutate(
+      { id: changeId, input: { role } },
+      {
+        onSuccess: (change) => {
+          toast.showCodeChangeApproved(change, role);
+        },
+      },
+    );
   };
   const reject = (role: TPartnerCodeChangeStepRole, reason: string): void => {
     approval.reset();
-    rejection.mutate({ id: changeId, input: { role, reason } });
+    rejection.mutate(
+      { id: changeId, input: { role, reason } },
+      { onSuccess: toast.showCodeChangeRejected },
+    );
   };
 
   /** The failure for the page to explain. The dialog explains a failed withdrawal while open. */

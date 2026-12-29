@@ -1,5 +1,5 @@
-import { EApiErrorCode, PARTNER_CODE_MAX_LENGTH } from '@finny/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { EApiErrorCode, ECompanyRole, PARTNER_CODE_MAX_LENGTH } from '@finny/shared';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -38,9 +38,11 @@ const renderDialog = () => {
   return { onSent, onDismiss, bodies };
 };
 
-const answerSendWith = (code: EApiErrorCode, status = 409): void => {
+const answerSendWith = (code: EApiErrorCode, mentions: string[] = []): void => {
   server.use(
-    http.post('*/partners/:id/code-changes', () => HttpResponse.json({ code }, { status })),
+    http.post('*/partners/:id/code-changes', () =>
+      HttpResponse.json({ code, mentions }, { status: 409 }),
+    ),
   );
 };
 
@@ -105,16 +107,17 @@ describe('PartnerCodeChangeDialog', () => {
     ]);
   });
 
-  it('asks for the reason, in the words of UC 4.10 3b', async () => {
+  it.each([
+    ['the reason', 'Lý do', 'DT00200', '', 'Chưa nhập Lý do. Hãy nhập Lý do'],
+    ['the new code', 'Mã mới', '', 'Thống nhất mã', 'Chưa nhập Mã mới. Hãy nhập Mã mới'],
+  ])('asks for %s, in the words of UC 4.10 3b', async (_case, label, newCode, reason, message) => {
     const { onSent, bodies } = renderDialog();
 
-    await fill('DT00200', '');
+    await fill(newCode, reason);
     await send();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Chưa nhập lý do đổi mã. Hãy nhập lý do',
-    );
-    expect(screen.getByLabelText('Lý do')).toBeInvalid();
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByLabelText(label)).toBeInvalid();
     expect(bodies).toEqual([]);
     expect(onSent).not.toHaveBeenCalled();
   });
@@ -122,14 +125,9 @@ describe('PartnerCodeChangeDialog', () => {
   it.each([
     ['is the current one', 'dt00126', 'Mã mới phải khác mã hiện tại'],
     [
-      'is longer than a code may be',
-      `DT${'0'.repeat(PARTNER_CODE_MAX_LENGTH - 1)}`,
-      `Mã đối tác dài quá ${PARTNER_CODE_MAX_LENGTH} ký tự. Hãy nhập mã ngắn hơn`,
-    ],
-    [
       'has a character no code may have',
       'DT 200',
-      'Mã chỉ gồm chữ không dấu, chữ số và các dấu . _ -, bắt đầu bằng chữ hoặc số',
+      'Mã đối tác chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại',
     ],
   ])('does not send a new code that %s', async (_case, newCode, message) => {
     const { bodies } = renderDialog();
@@ -142,15 +140,28 @@ describe('PartnerCodeChangeDialog', () => {
     expect(bodies).toEqual([]);
   });
 
+  it('cuts a new code pasted too long, and says so (UC 4.10 3a)', async () => {
+    renderDialog();
+    const longest = `DT${'0'.repeat(PARTNER_CODE_MAX_LENGTH - 2)}`;
+
+    await userEvent.click(screen.getByLabelText('Mã mới'));
+    await userEvent.paste(`${longest}7`);
+
+    expect(screen.getByLabelText('Mã mới')).toHaveValue(longest);
+    expect(
+      screen.getByText('Mã mới tối đa 30 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+    ).toBeInTheDocument();
+  });
+
   it('tells at the code box that the code is taken (UC 4.10 3a), and keeps what was typed', async () => {
-    answerSendWith(EApiErrorCode.PartnerCodeTaken);
+    answerSendWith(EApiErrorCode.PartnerCodeTaken, ['DT00125']);
     const { onSent } = renderDialog();
 
     await fill('DT00125', 'Thống nhất mã');
     await send();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Mã đối tác đã được dùng. Hãy nhập mã khác',
+      'Mã đối tác DT00125 đã có. Hãy nhập mã đối tác khác',
     );
     expect(screen.getByLabelText('Mã mới')).toBeInvalid();
     expect(screen.getByLabelText('Mã mới')).toHaveFocus();
@@ -163,20 +174,30 @@ describe('PartnerCodeChangeDialog', () => {
     [
       'the partner already has a request waiting',
       EApiErrorCode.PartnerCodeChangePending,
+      [],
       'Đối tác đang có một yêu cầu đổi mã chờ duyệt',
     ],
     [
       'the partner was merged meanwhile',
       EApiErrorCode.PartnerMerged,
-      'Đối tác này đã gộp vào đối tác khác nên không đổi mã được',
+      ['DT00126', 'DT00125'],
+      'Đối tác DT00126 đang ở trạng thái Đã gộp nên không đổi mã được. ' +
+        'Hãy làm việc này ở đối tác giữ lại DT00125',
+    ],
+    [
+      'someone deleted the partner meanwhile',
+      EApiErrorCode.PartnerRemoved,
+      ['DT00126', 'Trần Thị Bình', ECompanyRole.Accountant, '2027-01-12T03:05:00.000Z'],
+      'Đối tác DT00126 đã được Trần Thị Bình, Kế toán, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
     ],
     [
       'the working company is inactive',
       EApiErrorCode.CompanyInactive,
+      [],
       'Hoàn Long đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
     ],
-  ])('says why nothing was sent when %s', async (_case, code, message) => {
-    answerSendWith(code);
+  ])('says why nothing was sent when %s', async (_case, code, mentions, message) => {
+    answerSendWith(code, mentions);
     renderDialog();
 
     await fill('DT00200', 'Thống nhất mã');
@@ -196,5 +217,44 @@ describe('PartnerCodeChangeDialog', () => {
 
     expect(onDismiss).toHaveBeenCalledTimes(2);
     expect(bodies).toEqual([]);
+  });
+
+  it('asks before it drops what was typed (MSG-CHUNG-37)', async () => {
+    const { onDismiss, bodies } = renderDialog();
+    await fill('DT00200', '');
+
+    await userEvent.keyboard('{Escape}');
+    const question = await screen.findByRole('dialog', {
+      name: 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?',
+    });
+    await userEvent.click(within(question).getByRole('button', { name: 'Ở lại' }));
+    expect(screen.getByLabelText('Mã mới')).toHaveValue('DT00200');
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời đi' }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(bodies).toEqual([]);
+  });
+
+  it('waits for a request on its way: it cannot be called back', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    server.use(
+      http.post('*/partners/:id/code-changes', async () => {
+        await answer.promise;
+        return HttpResponse.json(partnerCodeChangeFixture, { status: 201 });
+      }),
+    );
+    const { onSent, onDismiss } = renderDialog();
+    await fill('DT00200', 'Thống nhất mã');
+    await send();
+
+    expect(await screen.findByRole('button', { name: 'Đang gửi…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Hủy' })).toBeDisabled();
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+
+    answer.resolve(undefined);
+    await waitFor(() => expect(onSent).toHaveBeenCalledTimes(1));
+    expect(onDismiss).not.toHaveBeenCalled();
   });
 });

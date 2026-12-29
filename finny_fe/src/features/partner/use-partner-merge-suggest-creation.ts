@@ -6,20 +6,21 @@ import { useNavigate } from 'react-router';
 import { getPartnerMergeSuggestionPath } from './config';
 import { getPartnerMergeErrorKey } from './format';
 import { useCreatePartnerMergeSuggestionMutation } from './use-partner-merge-suggestions';
+import { usePartnerToast } from './use-partner-toast';
 
 import type { ICreatePartnerMergeSuggestionInput } from '@finny/shared';
 
 import type { TPartnerMergeLandingState } from './schemas';
 
 interface IPartnerMergeSuggestCreation {
-  /** The request is on its way: "Tạo đề xuất" waits for it. */
+  /** The request is on its way: "Thêm đề xuất" waits for it. */
   isCreating: boolean;
   /**
    * Why the last request failed, translated, while its pair is the one picked. A request sent
    * before another partner was picked fails unseen: it tells nothing of the pair shown.
    */
   error?: string;
-  /** "Tạo đề xuất", with the pair the form checked. */
+  /** "Thêm đề xuất", with the pair the form checked. */
   create: (input: ICreatePartnerMergeSuggestionInput) => void;
   /** Another partner was picked: why the last pair failed no longer holds. */
   clearError: () => void;
@@ -29,7 +30,7 @@ interface IPartnerMergeSuggestCreation {
 const EXISTING_SUGGESTION: TPartnerMergeLandingState = { mergeSuggestionNotice: 'existing' };
 
 /**
- * "Tạo đề xuất" in the dialog of design 4.9 Bước 2 (UC 4.9 step 1). One request at a time, never
+ * "Thêm đề xuất" in the dialog of design 4.9 Bước 2 (UC 4.9 step 1). One request at a time, never
  * sent again on its own: a click or Enter while one is on its way does nothing. The suggestion
  * made opens on its compare page; so does the one that was already waiting for the pair (1d). A
  * dialog closed meanwhile opens nothing. `pickedId` is the second partner the form holds now.
@@ -37,6 +38,7 @@ const EXISTING_SUGGESTION: TPartnerMergeLandingState = { mergeSuggestionNotice: 
 export const usePartnerMergeSuggestCreation = (pickedId: string): IPartnerMergeSuggestCreation => {
   const { t } = useTranslation('partner');
   const navigate = useNavigate();
+  const toast = usePartnerToast();
   const creation = useCreatePartnerMergeSuggestionMutation();
   // Up from the moment the request is sent to the moment it ends. The dialog learns of a request
   // on its way a moment after it is sent: a second click within that moment finds the button free
@@ -58,6 +60,9 @@ export const usePartnerMergeSuggestCreation = (pickedId: string): IPartnerMergeS
       isSending.current = true;
       creation.mutate(input, {
         onSuccess: ({ suggestion, isExisting }) => {
+          if (!isExisting) {
+            toast.showMergeSuggested(suggestion.first.partner, suggestion.second.partner);
+          }
           void navigate(getPartnerMergeSuggestionPath(suggestion.id), {
             state: isExisting ? EXISTING_SUGGESTION : null,
           });

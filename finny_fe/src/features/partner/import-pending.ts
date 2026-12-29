@@ -2,7 +2,11 @@ import { EApiErrorCode, EPartnerImportRowAction, EPartnerImportRowResult } from 
 
 import { getErrorTextKey, hasErrorCode, pickMentionValues } from '@/lib';
 
-import { formatPartnerImportPendingTitle, formatPartnerImportReason } from './import-format';
+import {
+  formatPartnerImportPendingTitle,
+  formatPartnerImportReason,
+  getPartnerImportName,
+} from './import-format';
 
 import type { IPartnerImport, IResolvedPartnerImportRow, TPartnerImportRef } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -20,42 +24,52 @@ export interface IPartnerImportDecision {
   /** The row decided: the next decision is told anew, even in the same words. */
   rowId: string;
   text: string;
-  /** `warning`: "Không phải, tạo mới" created no partner. */
+  /** `warning`: "Không phải, thêm đối tác mới" added no partner. */
   tone: 'success' | 'warning';
 }
 
-/**
- * The outcome of a choice saved (UC 4.6 step 6), naming the row as its card did; "Dùng đối tác này"
- * names what the partner keeps of it instead (QT-22 b). "Không phải, tạo mới" checks the row again
- * first, as the directory may have changed since the import: the row can then end in Error with its
- * reason, such as a group stopped meanwhile, and no partner created.
- */
-export const getPartnerImportDecision = (
+/** What a choice saved did, in the words of UC 4.6 step 6. */
+const describeDone = (
   { row, run, action }: IPartnerImportDecided,
   t: TFunction<'partner'>,
+): string => {
+  const code = row.partner?.code ?? '';
+  if (action !== EPartnerImportRowAction.UseExisting) {
+    return t(`import.pending.done.${action}.${run.source}`, {
+      code,
+      row: row.rowNumber,
+      name: getPartnerImportName(run),
+    });
+  }
+  return row.savedAlias === null
+    ? t('import.pending.done.USE_EXISTING', { code })
+    : t('import.pending.done.aliasSaved', { code, name: row.savedAlias });
+};
+
+/**
+ * The outcome of a choice saved (UC 4.6 step 6): the partner and the row, or what the partner used
+ * keeps of the row (QT-22 b). "Không phải, thêm đối tác mới" checks the row again first, as the
+ * directory may have changed since the import: the row can then end in Error with its reason, such
+ * as a group stopped meanwhile, and no partner added.
+ */
+export const getPartnerImportDecision = (
+  decided: IPartnerImportDecided,
+  t: TFunction<'partner'>,
 ): IPartnerImportDecision => {
-  const title = formatPartnerImportPendingTitle(row.rowNumber, run, t);
+  const { row, run, action } = decided;
   const result = row.result ?? EPartnerImportRowResult.Error;
   if (action === EPartnerImportRowAction.CreateNew && result !== EPartnerImportRowResult.Imported) {
     return {
       rowId: row.id,
       tone: 'warning',
       text: t('import.pending.done.notCreated', {
-        title,
+        title: formatPartnerImportPendingTitle(row.rowNumber, run, t),
         result: t(`import.rows.result.${result}`),
         reason: formatPartnerImportReason(row, t),
       }),
     };
   }
-  const code = row.partner?.code ?? '';
-  return {
-    rowId: row.id,
-    tone: 'success',
-    text:
-      row.savedAlias === null
-        ? t(`import.pending.done.${action}`, { title, code })
-        : t('import.pending.done.aliasSaved', { code, name: row.savedAlias }),
-  };
+  return { rowId: row.id, tone: 'success', text: describeDone(decided, t) };
 };
 
 /**
@@ -72,7 +86,7 @@ export const getPartnerImportResolveErrorText = (
 ): string => {
   if (hasErrorCode(error, EApiErrorCode.PartnerInactive)) return '';
   if (hasErrorCode(error, EApiErrorCode.PartnerImportRowDecided)) {
-    return t('import.pending.error.decided');
+    return t('error.doneBySomeoneElse', { ns: 'common' });
   }
   if (hasErrorCode(error, EApiErrorCode.PartnerCodeTaken)) {
     return t('import.pending.error.codeTaken', pickMentionValues(error, ['code']));
