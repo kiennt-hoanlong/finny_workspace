@@ -1,4 +1,10 @@
-import { EApiErrorCode, ECompanyRole, EPartnerStatus, EPermissionAction } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EAuditObjectType,
+  ECompanyRole,
+  EPartnerStatus,
+  EPermissionAction,
+} from '@finny/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -83,8 +89,8 @@ const toSavedRow = (
 
 /**
  * Serves the rows as the backend keeps them, and keeps every PUT with its body. As the backend, it
- * refuses a PUT that names another version than the row's (409 CHANGED_SINCE_READ, with who saved
- * it and when), and saves nothing then; a PUT that names none is not checked. Each save gives the
+ * refuses a PUT that names another version than the row's (409 RECORD_CHANGED, with who saved it
+ * and when), and saves nothing then; a PUT that names none is not checked. Each save gives the
  * row a new version.
  */
 const serveSettings = (initial: IPartnerCompanySetting[]): IPut[] => {
@@ -100,11 +106,14 @@ const serveSettings = (initial: IPartnerCompanySetting[]): IPut[] => {
       const { expectedUpdatedAt, ...values } = body;
       const current = rows.find((row) => row.company.id === companyId);
       if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== current?.updatedAt) {
-        const mentions = ['Trần Thị Bình', ECompanyRole.Accountant, current?.updatedAt];
-        return HttpResponse.json(
-          { code: EApiErrorCode.ChangedSinceRead, mentions },
-          { status: 409 },
-        );
+        const named = [
+          EAuditObjectType.PartnerCompanySetting,
+          supplier.code,
+          current?.company.name,
+        ];
+        const who = ['Trần Thị Bình', ECompanyRole.Accountant, current?.updatedAt];
+        const mentions = [...named, ...who];
+        return HttpResponse.json({ code: EApiErrorCode.RecordChanged, mentions }, { status: 409 });
       }
       saves += 1;
       const updatedAt = new Date(Date.UTC(2027, 1, 1, 0, 0, saves)).toISOString();
@@ -461,7 +470,7 @@ describe('PartnerCompanySettingCard', () => {
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
-  it('says someone else changed the settings (409 CHANGED_SINCE_READ), keeps the dialog and what was typed, and reads the rows again', async () => {
+  it('says someone else changed the settings (409 RECORD_CHANGED), keeps the dialog and what was typed, and reads the rows again', async () => {
     serveSettings([hoanLongRow, mindraRow]);
     signInWith(fin03Cells(EPermissionAction.Update));
     stubViewportWidth(1440);
@@ -488,7 +497,7 @@ describe('PartnerCompanySettingCard', () => {
     const callout = await within(dialog).findByRole('alert');
     expect(callout).toHaveTextContent('The settings were not saved');
     expect(callout).toHaveTextContent(
-      'The setup of NCC0001 at Mindra was changed by Trần Thị Bình, Accountant, at ' +
+      'The settings row of NCC0001 at Mindra was changed by Trần Thị Bình, Accountant, at ' +
         '10:00 16/01/2027. Reload the page to see the latest version',
     );
     expect(screen.getByRole('dialog')).toBe(dialog);

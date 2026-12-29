@@ -524,7 +524,7 @@ describe('partner directory', () => {
       const second = await patch(path, { name: 'An Phát 2', expectedUpdatedAt: read.updatedAt });
 
       expect(first.status).toBe(200);
-      expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceReadByYou]);
+      expect([second.status, second.code]).toEqual([409, EApiErrorCode.RecordChangedByYou]);
       expect(partnerSchema.parse((await get(path)).data).name).toBe('An Phát 1');
       // Two saves of what one page read, at once: one is saved, the other refused.
       for (let round = 1; round <= ROUNDS; round += 1) {

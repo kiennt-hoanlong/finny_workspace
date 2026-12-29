@@ -148,6 +148,16 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
 
   const statusAndCode = ({ status, code }: IReply): [number, string | undefined] => [status, code];
 
+  /** The merges and rejections of a suggestion the log holds. */
+  const decisionsLoggedOf = ({ id }: IPartnerMergeSuggestion): Promise<number> =>
+    app.prisma.auditLog.count({
+      where: {
+        objectType: EAuditObjectType.PartnerMergeSuggestion,
+        objectId: id,
+        action: { in: [EAuditAction.Approve, EAuditAction.Update] },
+      },
+    });
+
   beforeAll(async () => {
     app = await startApp();
   });
@@ -270,10 +280,64 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
       updatedAt: merged.updatedAt,
       bankAccounts: [{ accountNo: '0011004567890' }],
     });
+  });
 
-    const again = await confirm(suggestion, { keepPartnerId: kept.id, typedCode: 'DT00131' });
+  it('answers the same decision sent again as made, once, and only to who made it (FIN-03 mục 6)', async () => {
+    const colleague = await signInAt(hoanLong, CompanyRole.CHIEF_ACCOUNTANT);
+    const kept = await createPartner('DT00126', 'In Hoa Sen', { taxCode: '0101234567' });
+    const merged = await createPartner('DT00136', 'Công ty In Hoa Sen', { taxCode: '0109999999' });
+    const other = await createPartner('DT00150', 'In Hoa Sen Hà Nội');
+    const { suggestion } = await suggest(merged, kept);
+    const merge = {
+      keepPartnerId: kept.id,
+      typedCode: 'DT00136',
+      verificationNote: 'Gọi điện xác nhận',
+    };
 
-    expect(statusAndCode(again)).toEqual([409, EApiErrorCode.PartnerMergeSuggestionDecided]);
+    const first = await confirm(suggestion, merge);
+    const again = await confirm(suggestion, merge);
+
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(again.data).toEqual(first.data);
+    await expect(decisionsLoggedOf(suggestion)).resolves.toBe(1);
+    const others = [
+      await confirm(suggestion, merge, colleague),
+      await confirm(suggestion, { ...merge, verificationNote: 'Đã gặp đối tác' }),
+      await confirm(suggestion, { ...merge, keepPartnerId: merged.id, typedCode: 'DT00126' }),
+      await reject(suggestion, 'Hai đơn vị khác nhau'),
+    ];
+    expect(others.map(statusAndCode)).toEqual(
+      others.map(() => [409, EApiErrorCode.PartnerMergeSuggestionDecided]),
+    );
+
+    const pair = (await suggest(kept, other)).suggestion;
+    const rejections = [
+      await reject(pair, 'Hai đơn vị khác nhau'),
+      await reject(pair, '  Hai đơn vị khác nhau  '),
+    ];
+
+    expect(rejections.map(({ status }) => status)).toEqual([200, 200]);
+    expect(rejections[1]?.data).toEqual(rejections[0]?.data);
+    await expect(decisionsLoggedOf(pair)).resolves.toBe(1);
+    expect(statusAndCode(await reject(pair, 'Hai đơn vị khác nhau', colleague))).toEqual([
+      409,
+      EApiErrorCode.PartnerMergeSuggestionDecided,
+    ]);
+  });
+
+  it('makes one merge pressed twice at once a single time (FIN-03 mục 6)', async () => {
+    const kept = await createPartner('DT00125', 'Công ty TNHH Vật tư Minh An');
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      const code = `DT0013${round}`;
+      const merged = await createPartner(code, `Cty Minh An ${round}`);
+      const { suggestion } = await suggest(merged, kept);
+      const merge = { keepPartnerId: kept.id, typedCode: code };
+
+      const replies = await Promise.all([confirm(suggestion, merge), confirm(suggestion, merge)]);
+
+      expect(replies.map(({ status }) => status)).toEqual([200, 200]);
+      await expect(decisionsLoggedOf(suggestion)).resolves.toBe(1);
+    }
   });
 
   it('finds the kept partner by the code of the one merged into it, and never gives that code to a new partner (QT-14 a, b)', async () => {

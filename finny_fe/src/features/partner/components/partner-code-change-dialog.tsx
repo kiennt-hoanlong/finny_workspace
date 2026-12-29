@@ -49,6 +49,7 @@ export const PartnerCodeChangeDialog = ({
   onDismiss,
 }: IPartnerCodeChangeDialogProps) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
   const id = useId();
   const { form, leaving, submit, isSending, error } = usePartnerCodeChangeForm({
     partner,
@@ -89,11 +90,9 @@ export const PartnerCodeChangeDialog = ({
             <Callout title={t('codeChange.dialog.failed')} tone="destructive">
               {getCodeChangeSendErrorText(
                 error,
-                {
-                  code: partner.code,
-                  company: activeCompany ? getCompanyShortName(activeCompany) : '',
-                },
+                activeCompany ? getCompanyShortName(activeCompany) : '',
                 t,
+                tCommon,
               )}
             </Callout>
           ) : null}

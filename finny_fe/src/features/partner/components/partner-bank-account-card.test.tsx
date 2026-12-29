@@ -1,4 +1,10 @@
-import { EApiErrorCode, ECompanyRole, EPartnerStatus, EPermissionAction } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EAuditObjectType,
+  ECompanyRole,
+  EPartnerStatus,
+  EPermissionAction,
+} from '@finny/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -108,9 +114,16 @@ const CHANGE_NUMBER_HINT =
 const NUMBER_LOCKED = 'A saved account number cannot change. Add a new account';
 const ACCOUNT_NO_FORMAT = 'An account number has digits only, 6 to 20 of them. Type it again';
 /** MSG-CHUNG-02 for Techcombank, as `serveAccounts` refuses a version that is out of date. */
-const CHANGED_SINCE_READ =
+const CHANGED_BY_OTHER =
   'The Techcombank account ending in 0123 was changed by Trần Thị Bình, Accountant, at ' +
   '07:00 01/06/2026. Reload the page to see the latest version';
+
+/** How the backend names an account in a refusal. */
+const nameInRefusal = ({ bank, accountNo }: IPartnerBankAccount): string[] => [
+  EAuditObjectType.PartnerBankAccount,
+  bank.shortName,
+  accountNo.slice(-4),
+];
 
 /** The `updatedAt` that `serveAccounts` gives the rows its `count`th write changes. */
 const writeTime = (count: number): string =>
@@ -139,10 +152,9 @@ const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { sta
  * twice is a 409, and an account that is gone is a 404. One default at most, and an active one
  * (QT-07): the first account is the default, ticked or not; a default deleted or taken out of use
  * hands the flag to the active account added first, or to none. A change that names a version
- * of the account other than the one stored is a 409 CHANGED_SINCE_READ, which names who saved it
- * and when, and saves nothing. The
- * rows a write changes take its time as their `updatedAt`: `writeTime(n)` for the nth write.
- * Every write is kept, with its body.
+ * of the account other than the one stored is a 409 RECORD_CHANGED, which names who saved it and
+ * when, and saves nothing. The rows a write changes take its time as their `updatedAt`:
+ * `writeTime(n)` for the nth write. Every write is kept, with its body.
  */
 const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
   let accounts = initial;
@@ -202,11 +214,9 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
       // The version the page read is checked, never stored.
       const { expectedUpdatedAt, ...fields } = body;
       if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== stored.updatedAt) {
-        const mentions = ['Trần Thị Bình', ECompanyRole.Accountant, stored.updatedAt];
-        return HttpResponse.json(
-          { code: EApiErrorCode.ChangedSinceRead, mentions },
-          { status: 409 },
-        );
+        const who = ['Trần Thị Bình', ECompanyRole.Accountant, stored.updatedAt];
+        const mentions = [...nameInRefusal(stored), ...who];
+        return HttpResponse.json({ code: EApiErrorCode.RecordChanged, mentions }, { status: 409 });
       }
       const isActive = fields.isActive ?? stored.isActive;
       if (fields.isDefault === true && !isActive) {
@@ -788,7 +798,7 @@ describe('PartnerBankAccountCard', () => {
     // was typed, and the list behind it is read again.
     const callout = await within(dialog).findByRole('alert');
     expect(callout).toHaveTextContent('The account was not saved');
-    expect(callout).toHaveTextContent(CHANGED_SINCE_READ);
+    expect(callout).toHaveTextContent(CHANGED_BY_OTHER);
     expect(within(dialog).getByLabelText('Account holder')).toHaveValue('Ky Thuat Co');
     await waitFor(() =>
       expect(cellTexts(screen.getByRole('row', { name: /Techcombank/ }))[2]).toBe('Techcom Co'),
@@ -988,13 +998,11 @@ describe('PartnerBankAccountCard', () => {
 
   it('says who deleted the account first, in the question (MSG-CHUNG-10)', async () => {
     serveAccounts([partnerBankAccountFixture, secondAccount]);
-    const mentions = ['Trần Thị Bình', ECompanyRole.Accountant, '2027-01-12T03:05:00.000Z'];
+    const who = ['Trần Thị Bình', ECompanyRole.Accountant, '2027-01-12T03:05:00.000Z'];
+    const mentions = [...nameInRefusal(secondAccount), ...who];
     server.use(
       http.delete('*/partners/:id/bank-accounts/:accountId', () =>
-        HttpResponse.json(
-          { code: EApiErrorCode.PartnerBankAccountRemoved, mentions },
-          { status: 409 },
-        ),
+        HttpResponse.json({ code: EApiErrorCode.RecordRemoved, mentions }, { status: 409 }),
       ),
     );
     stubViewportWidth(1440);
@@ -1047,22 +1055,29 @@ describe('PartnerBankAccountCard', () => {
       reason: 'Someone else has just done this. Reload the page',
     },
     {
-      code: EApiErrorCode.PartnerBankAccountRemoved,
-      mentions: ['Trần Thị Bình', '', '2027-01-12T03:05:00.000Z'],
+      code: EApiErrorCode.RecordRemoved,
+      mentions: [...nameInRefusal(secondAccount), 'Trần Thị Bình', '', '2027-01-12T03:05:00.000Z'],
       reason:
         'The Techcombank account ending in 0123 was deleted by Trần Thị Bình at 10:05 12/01/2027. ' +
         'Reload the page',
     },
     {
-      code: EApiErrorCode.PartnerRemoved,
-      mentions: ['NCC0001', 'Trần Thị Bình', '', '2027-01-12T03:05:00.000Z'],
+      code: EApiErrorCode.RecordRemoved,
+      mentions: [
+        EAuditObjectType.Partner,
+        'NCC0001',
+        '',
+        'Trần Thị Bình',
+        '',
+        '2027-01-12T03:05:00.000Z',
+      ],
       reason: 'Partner NCC0001 was deleted by Trần Thị Bình at 10:05 12/01/2027. Reload the page',
     },
     {
-      code: EApiErrorCode.ChangedSinceReadByYou,
-      mentions: ['2027-01-12T03:05:00.000Z'],
+      code: EApiErrorCode.RecordChangedByYou,
+      mentions: [...nameInRefusal(secondAccount), '2027-01-12T03:05:00.000Z'],
       reason:
-        'You changed the Techcombank account ending in 0123 in another browser tab at ' +
+        'You just changed the Techcombank account ending in 0123 in another browser tab at ' +
         '10:05 12/01/2027. Reload the page to see the latest version',
     },
   ])('says why a change from the menu failed: $code', async ({ code, mentions, reason }) => {
@@ -1098,7 +1113,7 @@ describe('PartnerBankAccountCard', () => {
     // The later click learns who was first (MSG-CHUNG-02), and the list shows their change.
     const callout = await screen.findByRole('alert');
     expect(callout).toHaveTextContent('The account was not updated');
-    expect(callout).toHaveTextContent(CHANGED_SINCE_READ);
+    expect(callout).toHaveTextContent(CHANGED_BY_OTHER);
     await waitFor(() =>
       expect(cellTexts(screen.getByRole('row', { name: /Techcombank/ }))[5]).toBe('Inactive'),
     );

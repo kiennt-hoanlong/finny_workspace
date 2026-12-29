@@ -1,5 +1,6 @@
 import {
   EApiErrorCode,
+  EAuditObjectType,
   ECompanyRole,
   EPartnerDuplicateSignal,
   EPartnerKind,
@@ -1537,8 +1538,11 @@ describe('CreatePartnerForm', () => {
 
   it.each([
     {
-      since: 'someone else changed the partner since (CHANGED_SINCE_READ)',
-      failure: refusal(EApiErrorCode.ChangedSinceRead, 409, [
+      since: 'someone else changed the partner since (RECORD_CHANGED)',
+      failure: refusal(EApiErrorCode.RecordChanged, 409, [
+        EAuditObjectType.Partner,
+        'DT00125',
+        '',
         'Trần Thị Bình',
         ECompanyRole.Accountant,
         '2027-01-12T03:05:00.000Z',

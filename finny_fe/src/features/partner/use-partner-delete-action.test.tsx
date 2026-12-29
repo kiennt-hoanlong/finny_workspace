@@ -1,6 +1,7 @@
 import {
   EApiErrorCode,
   EAuditModule,
+  EAuditObjectType,
   ECompanyRole,
   EPartnerStatus,
   EPermissionAction,
@@ -342,8 +343,10 @@ describe('usePartnerDeleteAction', () => {
     it('says who deleted the partner first (MSG-CHUNG-10)', async () => {
       const user = userEvent.setup();
       signInWith(fin03Cells(EPermissionAction.Delete));
-      failDeletion(409, EApiErrorCode.PartnerRemoved, [
+      failDeletion(409, EApiErrorCode.RecordRemoved, [
+        EAuditObjectType.Partner,
         'NCC0001',
+        '',
         'Trần Thị Bình',
         ECompanyRole.Accountant,
         '2027-01-12T03:05:00.000Z',

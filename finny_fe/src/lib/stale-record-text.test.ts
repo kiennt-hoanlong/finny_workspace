@@ -52,6 +52,9 @@ describe('findStaleRecordText (FIN-01 mục 6 dòng 7)', () => {
     [['DEFAULT_ACCOUNT', '', 'CASH'], 'Tài khoản ngầm định dòng Tiền'],
     [['CASH_SOURCE', 'VCB', ''], 'Nguồn tiền VCB'],
     [['ACCOUNTING_REGULATION', '01/QC', ''], 'Quy chế 01/QC'],
+    [['PARTNER', 'DT00125', ''], 'Đối tác DT00125'],
+    [['PARTNER_BANK_ACCOUNT', 'Vietcombank', '7890'], 'Tài khoản Vietcombank, số cuối 7890'],
+    [['PARTNER_COMPANY_SETTING', 'DT00125', 'Mindra'], 'Thiết lập của DT00125 tại Mindra'],
   ])('names %j', (record, name) => {
     const text = findStaleRecordText(
       refusal(RecordChanged, [...record, ...WHO]),

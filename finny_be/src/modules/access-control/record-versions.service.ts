@@ -13,7 +13,8 @@ export type TRecordNames = readonly [string, string?];
 /** The record a write is about, as the transaction of that write reads it. */
 export interface IVersionedRecord extends ISharedRecord {
   names: TRecordNames;
-  updatedAt: Date;
+  /** `null`: nothing is saved, as what a company sets for a partner once it is emptied. */
+  updatedAt: Date | null;
 }
 
 /** `repeat`: the caller has done it already, so nothing is written and the answer is the success. */
@@ -21,9 +22,11 @@ export type TWriteVerdict = 'write' | 'repeat';
 
 /** An action that moves the status of a record: "Ngừng dùng", "Dùng lại", "Đóng", "Mở lại". */
 export interface IStatusMove {
-  current: string;
-  from: string;
-  to: string;
+  /** The field that holds it: `status` when left out. */
+  field?: string;
+  current: string | boolean;
+  from: string | boolean;
+  to: string | boolean;
   /** Someone else did the same first (MSG-CHUNG-04, FIN-01 mục 6 dòng 12). */
   alreadyDone: () => AppException;
 }
@@ -46,9 +49,14 @@ const refusal = (
     mentions: [objectType, name, detail, ...change],
   });
 
+/** Whether the record was saved, or emptied, since the page read it; `null`: it read none. */
+const isStale = (updatedAt: Date | null, expectedUpdatedAt: string | null): boolean =>
+  (updatedAt?.getTime() ?? null) !== (expectedUpdatedAt && Date.parse(expectedUpdatedAt));
+
 /**
  * "Hai người sửa cùng lúc" (FIN-01 mục 6 dòng 7) and "Bấm một nút hai lần" (dòng 12) for the
- * catalogues of FIN-02. Asked in the transaction that writes, before anything is written.
+ * catalogues of FIN-02 and the partners of FIN-03. Asked in the transaction that writes, before
+ * anything is written.
  */
 @Injectable()
 export class RecordVersionsService {
@@ -61,17 +69,17 @@ export class RecordVersionsService {
   async assertFresh(
     tx: TClient,
     record: IVersionedRecord,
-    expectedUpdatedAt: string,
+    expectedUpdatedAt: string | null,
     context: IAuditContext,
     isSameAsSent: boolean,
   ): Promise<TWriteVerdict> {
-    if (record.updatedAt.getTime() === Date.parse(expectedUpdatedAt)) {
+    if (!isStale(record.updatedAt, expectedUpdatedAt)) {
       return 'write';
     }
     const { isOwn, mentions } = await this.staleRecords.describeChange(
       tx,
       record,
-      record.updatedAt,
+      record.updatedAt ?? new Date(),
       context,
     );
     if (isOwn && isSameAsSent) {
@@ -85,27 +93,28 @@ export class RecordVersionsService {
   async assertMove(
     tx: TClient,
     record: IVersionedRecord,
-    expectedUpdatedAt: string,
+    expectedUpdatedAt: string | null,
     context: IAuditContext,
-    { current, from, to, alreadyDone }: IStatusMove,
+    { field = 'status', current, from, to, alreadyDone }: IStatusMove,
   ): Promise<TWriteVerdict> {
     if (current !== to) {
       return this.assertFresh(tx, record, expectedUpdatedAt, context, false);
     }
     const lastMove: ISharedRecord = {
       ...record,
+      alsoSavedBy: [],
       actions: [EAuditAction.Update],
       match: {
         AND: [
-          { before: { path: ['status'], equals: from } },
-          { after: { path: ['status'], equals: to } },
+          { before: { path: [field], equals: from } },
+          { after: { path: [field], equals: to } },
         ],
       },
     };
     const { isOwn } = await this.staleRecords.describeChange(
       tx,
       lastMove,
-      record.updatedAt,
+      record.updatedAt ?? new Date(),
       context,
     );
     if (isOwn) {

@@ -70,7 +70,10 @@
     "DEFAULT_ACCOUNT_ANY": "The default account of line {{detail}}",
     "CURRENCY": "Currency {{name}}",
     "CASH_SOURCE": "Cash source {{name}}",
-    "ACCOUNTING_REGULATION": "Regulation {{name}}"
+    "ACCOUNTING_REGULATION": "Regulation {{name}}",
+    "PARTNER": "Partner {{name}}",
+    "PARTNER_BANK_ACCOUNT": "The {{name}} account ending in {{detail}}",
+    "PARTNER_COMPANY_SETTING": "The settings row of {{name}} at {{detail}}"
   },
   "notFound": {
     "title": "Page not found",

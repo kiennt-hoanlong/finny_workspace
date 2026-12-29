@@ -23,6 +23,7 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { mergeThroughSuggestion } from './support/merge';
+import { holdRows, waitForBlocked } from './support/overlap';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   loginResultSchema,
@@ -289,10 +290,6 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
       rejectReason: null,
     });
     await expect(codeOf(partner)).resolves.toBe('KH0007');
-    expect(statusAndCode(await approve(sent, ChiefAccountant, chiefAccountant))).toEqual([
-      409,
-      EApiErrorCode.PartnerCodeChangeDecided,
-    ]);
     await expect(read(sent, ceo)).resolves.toMatchObject({ viewer: { decidableRole: Ceo } });
 
     const approved = decided(await approve(sent, Ceo, ceo));
@@ -587,7 +584,6 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
 
     const byOther = await withdraw(sent, chiefAccountant);
     const withdrawn = decided(await withdraw(sent, accountant));
-    const again = await withdraw(sent, accountant);
 
     expect(statusAndCode(byOther)).toEqual([403, EApiErrorCode.PermissionDenied]);
     expect(withdrawn).toMatchObject({
@@ -600,12 +596,97 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
       stepRow(ChiefAccountant, Undecided),
       stepRow(Ceo, Undecided),
     ]);
-    expect(statusAndCode(again)).toEqual([409, EApiErrorCode.PartnerCodeChangeDecided]);
     expect(statusAndCode(await approve(sent, ChiefAccountant, chiefAccountant))).toEqual([
       409,
       EApiErrorCode.PartnerCodeChangeDecided,
     ]);
     await expect(pendingOf(partner, accountant)).resolves.toBeNull();
+  });
+
+  it('answers what the same person sends again as done, and writes it once (FIN-03 mục 6)', async () => {
+    const second = await signInAt(
+      hoanLong,
+      [CompanyRole.CHIEF_ACCOUNTANT],
+      'Kế toán trưởng thứ hai',
+    );
+    const countLines = (action: EAuditAction): Promise<number> =>
+      app.prisma.auditLog.count({
+        where: { objectType: EAuditObjectType.PartnerCodeChange, action },
+      });
+    const partner = await createPartner('KH0007');
+
+    const sent = await send(partner, 'KH-ANPHAT', accountant);
+    const sentAgain = await send(partner, 'KH-ANPHAT', accountant);
+    const refused = [
+      await sendReply(partner, 'KH-AP', accountant),
+      await sendReply(partner, 'KH-ANPHAT', chiefAccountant),
+    ];
+
+    expect(sentAgain).toEqual(sent);
+    expect(refused.map(statusAndCode)).toEqual(
+      refused.map(() => [409, EApiErrorCode.PartnerCodeChangePending]),
+    );
+    expect(await countLines(EAuditAction.Create)).toBe(1);
+
+    const approved = decided(await approve(sent, ChiefAccountant, chiefAccountant));
+    const approvedAgain = decided(await approve(sent, ChiefAccountant, chiefAccountant));
+
+    expect(approvedAgain).toEqual(approved);
+    expect(statusAndCode(await approve(sent, ChiefAccountant, second))).toEqual([
+      409,
+      EApiErrorCode.PartnerCodeChangeDecided,
+    ]);
+
+    const rejected = decided(await reject(sent, Ceo, 'Không cần đổi', ceo));
+    const rejectedAgain = decided(await reject(sent, Ceo, ' Không cần đổi ', ceo));
+
+    expect(rejectedAgain).toEqual(rejected);
+    // One approval, one rejection.
+    expect(await countLines(EAuditAction.Approve)).toBe(1);
+    expect(await countLines(EAuditAction.Update)).toBe(1);
+    await expect(rejectionNotices()).resolves.toHaveLength(1);
+    // Another reason, or an approval, is another decision.
+    const others = [
+      await reject(sent, Ceo, 'Mã đã dành cho đối tác khác', ceo),
+      await approve(sent, Ceo, ceo),
+    ];
+    expect(others.map(statusAndCode)).toEqual(
+      others.map(() => [409, EApiErrorCode.PartnerCodeChangeDecided]),
+    );
+    // Their approval of the first step stays made whatever became of the request since.
+    expect(decided(await approve(sent, ChiefAccountant, chiefAccountant))).toMatchObject({
+      status: Rejected,
+    });
+
+    const withdrawable = await send(partner, 'KH-ANPHAT', accountant);
+    const withdrawn = decided(await withdraw(withdrawable, accountant));
+    expect(decided(await withdraw(withdrawable, accountant))).toEqual(withdrawn);
+    expect(statusAndCode(await withdraw(sent, accountant))).toEqual([
+      409,
+      EApiErrorCode.PartnerCodeChangeDecided,
+    ]);
+  });
+
+  it('takes one request and one decision pressed twice at once a single time (FIN-03 mục 6)', async () => {
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const partner = await createPartner(`KH000${round}`);
+
+      const requests = await Promise.all(
+        [1, 2].map(() => send(partner, `KH-MOI-${round}`, chiefAccountant)),
+      );
+      const [sent, sentAgain] = requests;
+      if (!sent) {
+        throw new Error('Nothing was sent');
+      }
+      expect(sentAgain?.id).toBe(sent.id);
+      const replies = await Promise.all([approve(sent, Ceo, ceo), approve(sent, Ceo, ceo)]);
+
+      expect(replies.map((reply) => decided(reply).status)).toEqual([Approved, Approved]);
+      await expect(codeOf(partner)).resolves.toBe(`KH-MOI-${round}`);
+      await expect(
+        app.prisma.partnerCodeChange.count({ where: { partnerId: partner.id } }),
+      ).resolves.toBe(1);
+    }
   });
 
   it('keeps an old code to its partner: nobody else takes it, the partner may take it back (QT-01, UC 4.10 3a)', async () => {
@@ -691,6 +772,25 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
       viewer: { decidableRole: Ceo },
     });
     await expect(codeOf(partner)).resolves.toBe('KH0007');
+  });
+
+  it('names the code a partner saved at the very moment of the last approval took', async () => {
+    const partner = await createPartner('KH0007');
+    const other = await createPartner('KH0008');
+    const sent = await send(partner, 'KH-ANPHAT', chiefAccountant);
+    // Saved, and not committed yet, when the approval asks whether the code is free.
+    const letGo = await holdRows(app, (tx) =>
+      tx.partner.update({ where: { id: other.id }, data: { code: 'KH-ANPHAT' } }),
+    );
+
+    const approval = approve(sent, Ceo, ceo);
+    await waitForBlocked(app, 1);
+    await letGo();
+
+    const reply = await approval;
+    expect(statusAndCode(reply)).toEqual([409, EApiErrorCode.PartnerCodeTaken]);
+    expect(reply.body).toMatchObject({ mentions: ['KH-ANPHAT'] });
+    await expect(read(sent, ceo)).resolves.toMatchObject({ status: Pending });
   });
 
   it('never gives the old code to a partner created while the change is approved (QT-01)', async () => {

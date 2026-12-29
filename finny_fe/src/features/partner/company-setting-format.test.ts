@@ -1,4 +1,4 @@
-import { EApiErrorCode, ECompanyRole } from '@finny/shared';
+import { EApiErrorCode } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError, NetworkError } from '@/lib';
@@ -11,7 +11,8 @@ import {
   toPartnerCompanySettingFormValues,
 } from './company-setting-format';
 
-const t = createI18n('vi').getFixedT('vi', 'partner');
+const i18n = createI18n('vi');
+const t = i18n.getFixedT('vi', 'partner');
 
 const refusal = (status: number, code: EApiErrorCode, mentions?: string[]) =>
   new ApiError(status, '', { code, mentions });
@@ -81,48 +82,37 @@ describe('toPartnerCompanySettingFormValues', () => {
 });
 
 describe('getCompanySettingErrorText', () => {
-  const setting = { code: 'DT00125', company: 'Mindra' };
+  const tCommon = i18n.getFixedT('vi', 'common');
+  const textOf = (error: unknown) => getCompanySettingErrorText(error, 'Mindra', t, tCommon);
 
   it('names the company of the row when it has stopped (409)', () => {
-    expect(
-      getCompanySettingErrorText(refusal(409, EApiErrorCode.CompanyInactive), setting, t),
-    ).toBe('Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại');
+    expect(textOf(refusal(409, EApiErrorCode.CompanyInactive))).toBe(
+      'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
+    );
   });
 
   it('leaves an inactive working company (403) to the common words', () => {
-    expect(
-      getCompanySettingErrorText(refusal(403, EApiErrorCode.CompanyInactive), setting, t),
-    ).toBe('Công ty đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.');
-  });
-
-  it('names the setting someone else saved meanwhile (MSG-CHUNG-02)', () => {
-    const error = refusal(409, EApiErrorCode.ChangedSinceRead, [
-      'Trần Thị Bình',
-      ECompanyRole.Accountant,
-      '2027-01-12T03:05:00.000Z',
-    ]);
-
-    expect(getCompanySettingErrorText(error, setting, t)).toBe(
-      'Thiết lập của DT00125 tại Mindra đã được Trần Thị Bình, Kế toán, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    expect(textOf(refusal(403, EApiErrorCode.CompanyInactive))).toBe(
+      'Công ty đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.',
     );
   });
 
   it('sends the user to the partner kept once theirs is merged (MSG-CHUNG-05)', () => {
     const error = refusal(409, EApiErrorCode.PartnerMerged, ['DT00131', 'DT00125']);
 
-    expect(getCompanySettingErrorText(error, setting, t)).toBe(
+    expect(textOf(error)).toBe(
       'Đối tác DT00131 đang ở trạng thái Đã gộp nên không sửa được. Hãy làm việc này ở đối tác giữ lại DT00125',
     );
   });
 
   it('gives the common words to any other failure', () => {
-    expect(
-      getCompanySettingErrorText(refusal(403, EApiErrorCode.PermissionDenied), setting, t),
-    ).toBe('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên');
+    expect(textOf(refusal(403, EApiErrorCode.PermissionDenied))).toBe(
+      'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+    );
   });
 
   it('says nothing was saved when the connection drops on "Lưu" (MSG-CHUNG-34)', () => {
-    expect(getCompanySettingErrorText(new NetworkError(), setting, t)).toBe(
+    expect(textOf(new NetworkError())).toBe(
       'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
     );
   });

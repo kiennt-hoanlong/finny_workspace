@@ -1,8 +1,6 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
-import { getBankAccountErrorText, nameBankAccount } from './bank-account-format';
+import { getBankAccountErrorText } from './bank-account-format';
 import { useUpdatePartnerBankAccountMutation } from './use-partner-bank-accounts';
 import { usePartnerToast } from './use-partner-toast';
 
@@ -24,13 +22,11 @@ const getDoneAction = ({
  */
 export const usePartnerBankAccountChange = (partnerId: string) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
   const toast = usePartnerToast();
   const { mutate, reset, isPending, error } = useUpdatePartnerBankAccountMutation();
-  /** The account changed last: its refusal names it even once the list no longer holds it. */
-  const [changed, setChanged] = useState<IPartnerBankAccount | null>(null);
 
   const change = (account: IPartnerBankAccount, input: IUpdatePartnerBankAccountInput): void => {
-    setChanged(account);
     mutate(
       {
         partnerId,
@@ -49,14 +45,7 @@ export const usePartnerBankAccountChange = (partnerId: string) => {
     change,
     isChanging: isPending,
     /** Why the last change failed. */
-    errorText:
-      error && changed
-        ? getBankAccountErrorText(
-            error,
-            { record: nameBankAccount(changed, t), command: 'change' },
-            t,
-          )
-        : undefined,
+    errorText: error ? getBankAccountErrorText(error, 'change', t, tCommon) : undefined,
     /** A dialog starts another task: the failure of an earlier menu choice is old news by then. */
     clearError: (): void => {
       if (error) reset();

@@ -6,6 +6,7 @@ import {
   IPartnerMergedControlNotice,
 } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
+import { getLastDigits } from './partner-bank-account.view';
 import { PartnerLinksService } from './partner-links.service';
 
 type TControlKind =
@@ -53,9 +54,6 @@ export interface IBankAccountControlFacts {
   defaultAfterId: string | null;
 }
 
-/** QT-32 c: an account is named by its last 4 digits, never in full. */
-const lastDigits = (accountNo: string): string => accountNo.slice(-4);
-
 /**
  * FIN-03 QT-32: the control notices of what is sensitive about partners, by email until Lark is
  * connected. Every active holder of the CEO role, at any company, gets one each: today the CEO of
@@ -87,7 +85,7 @@ export class PartnerControlNoticesService {
       kept: facts.kept,
       movedAccounts: facts.movedAccounts.map(({ bankId, foreignBankName, accountNo }) => ({
         bank: foreignBankName ?? bankNames.get(bankId) ?? '',
-        lastDigits: lastDigits(accountNo),
+        lastDigits: getLastDigits(accountNo),
       })),
       identityMismatch: facts.isIdentityMismatch
         ? { link: this.links.mergeSuggestion(facts.suggestionId) }
@@ -142,7 +140,7 @@ export class PartnerControlNoticesService {
         ? null
         : {
             bank: account.foreignBankName ?? account.bank.shortName,
-            lastDigits: lastDigits(account.accountNo),
+            lastDigits: getLastDigits(account.accountNo),
           };
     };
     return this.recordForDirectors(tx, ENotificationKind.PartnerBankAccountControl, {

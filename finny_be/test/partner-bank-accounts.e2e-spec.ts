@@ -445,7 +445,7 @@ describe('partner bank accounts', () => {
     });
 
     expect(first.status).toBe(200);
-    expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceReadByYou]);
+    expect([second.status, second.code]).toEqual([409, EApiErrorCode.RecordChangedByYou]);
     await expect(listAccounts(partner)).resolves.toMatchObject([{ branch: 'Hà Nội' }]);
     const saved = partnerBankAccountSchema.parse(first.data);
     const third = await patch(accountPath(partner, read), {
