@@ -800,6 +800,23 @@ describe('Payroll imports (e2e)', () => {
 
       expect(await nameInList()).toBe('Tên lúc ghi');
       const entryId = await firstEntryId(draft.id);
+      const lines = await app.prisma.journalEntryLine.findMany({
+        where: { journalEntryId: entryId, employeeId: record.id },
+        select: { id: true, employeeNameLogSeq: true },
+      });
+      const latest = await app.prisma.auditLog.findFirstOrThrow({
+        where: { objectId: record.id },
+        orderBy: { seq: 'desc' },
+      });
+      // Each line in turn as one an amendment adds after the new name: the list keeps the first.
+      expect(lines.length).toBeGreaterThan(1);
+      for (const { id, employeeNameLogSeq } of lines) {
+        const mark = (seq: number | null) =>
+          app.prisma.journalEntryLine.update({ where: { id }, data: { employeeNameLogSeq: seq } });
+        await mark(latest.seq);
+        expect(await nameInList()).toBe('Tên lúc ghi');
+        await mark(employeeNameLogSeq);
+      }
       const named = (await entryDetail(entryId)).lines.flatMap(({ employee }) => employee ?? []);
       expect(new Set(named.map(({ name }) => name))).toEqual(new Set(['Tên lúc ghi']));
       expect((await api.cancel(draft.id, { version: 1, reason })).status).toBe(200);

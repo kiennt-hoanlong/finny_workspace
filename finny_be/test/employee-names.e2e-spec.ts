@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  EApiErrorCode,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
@@ -54,7 +55,7 @@ const SECOND = 'Nguyễn Văn An';
 const THIRD = 'Nguyễn Văn Ân';
 const MIGRATION = path.join(
   __dirname,
-  '../prisma/migrations/20261229040000_fin13_line_employee_name_log/migration.sql',
+  '../prisma/migrations/20261229040100_fin13_line_employee_name_backfill/migration.sql',
 );
 
 /** TASK-1419, FIN-01 QT-21 l and Bảng 4.4 row 2: where a new name shows, and where the old one stays. */
@@ -410,6 +411,65 @@ describe('The name of an employee after their account is renamed (e2e)', () => {
     expect((await recordOf(person.id, other.id)).fullName).toBe(SECOND);
     expect((await recordOf(person.id, other.id)).resignationProcessedAt).not.toBeNull();
     expect(await app.prisma.userCompanyRole.count({ where: { userId: person.id } })).toBe(0);
+  });
+
+  it('E60 refuses a record form opened before the rename, which would bring the old name back', async () => {
+    await allow(app, CompanyRole.HR, [
+      [Fin01Hr, View],
+      [Fin01Hr, Update],
+    ]);
+    const hr = await registerAt(app, books.company, [CompanyRole.HR]);
+    const opened = await recordOf(person.id, books.company.id);
+    await renamed(SECOND);
+
+    const reply = await app.api.patch(`/employees/${recordId}`, {
+      token: hr.accessToken,
+      companyId: books.company.id,
+      body: {
+        fullName: opened.fullName,
+        userId: person.id,
+        departmentId: opened.departmentId,
+        jobTitle: 'Kế toán',
+        managerId: null,
+        citizenId: '079200001234',
+        hireDate: null,
+        updatedAt: opened.updatedAt.toISOString(),
+      },
+    });
+
+    expect(reply.status).toBe(409);
+    expect(reply.code).toBe(EApiErrorCode.EmployeeChanged);
+    expect(await recordOf(person.id, books.company.id)).toMatchObject({
+      fullName: SECOND,
+      jobTitle: opened.jobTitle,
+    });
+  });
+
+  it('X1 shows the new name on the employee pages, the departments and a new entry, and the old one on what is posted', async () => {
+    await allow(app, CompanyRole.HR, [[Fin01Hr, View]]);
+    const hr = await registerAt(app, books.company, [CompanyRole.HR]);
+    const posted = await save(true);
+    await app.prisma.department.update({
+      where: { id: (await recordOf(person.id, books.company.id)).departmentId },
+      data: { headUserId: person.id },
+    });
+
+    await renamed(SECOND);
+
+    const pages: [string, string][] = [
+      [hr.accessToken, '/employees'],
+      [hr.accessToken, `/employees/${recordId}`],
+      [admin.token, '/departments'],
+      [chief.token, `/accounting/lookups/employees?q=${encodeURIComponent(SECOND)}`],
+    ];
+    for (const [token, path] of pages) {
+      const reply = await app.api.get(path, { token, companyId: books.company.id });
+      expect({ path, status: reply.status }).toEqual({ path, status: 200 });
+      expect(JSON.stringify(reply.data)).toContain(`"${SECOND}"`);
+      expect(JSON.stringify(reply.data)).not.toContain(`"${FIRST}"`);
+    }
+    expect(await nameOn(posted.id)).toBe(FIRST);
+    expect(await namesInLedger()).toEqual([FIRST]);
   });
 
   it('H65 brings the records left behind before the release up to their accounts, once, and keeps the entries as they were', async () => {

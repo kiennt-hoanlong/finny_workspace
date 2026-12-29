@@ -124,7 +124,7 @@ Mở `psql` trên máy chủ bằng `docker compose -p finny-infra-<env> -f infr
 
 ### Sau khi quay về bản backend trước `20261229040000_fin13_line_employee_name_log` rồi lên lại
 
-Cột `journal_entry_lines.employeeNameLogSeq` cho biết nhân viên trên dòng bút toán mang họ tên nào lúc ghi sổ (FIN-01 QT-21 l). Bản backend trước migration này không ghi cột đó: bút toán ghi sổ trong lúc nó chạy, của người đã từng đổi tên trước đó, sẽ hiện họ tên đầu tiên của người ấy; dòng bút toán được sửa sang nhân viên khác trong lúc đó cũng hiện sai họ tên. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Đây là câu của chính migration: chỉ sửa dòng còn trống hoặc còn giữ giá trị của nhân viên cũ, chạy nhiều lần cũng không sao. Đo trên 540.000 dòng, 5.000 nhân viên, 18.000 lần sửa bút toán: khoảng 6 giây.
+Cột `journal_entry_lines.employeeNameLogSeq` cho biết nhân viên trên dòng bút toán mang họ tên nào lúc ghi sổ (FIN-01 QT-21 l). Bản backend trước migration này không ghi cột đó: bút toán ghi sổ trong lúc nó chạy, của người đã từng đổi tên trước đó, sẽ hiện họ tên đầu tiên của người ấy; dòng bút toán được sửa sang nhân viên khác trong lúc đó cũng hiện sai họ tên. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Đây là câu của chính migration `20261229040100_fin13_line_employee_name_backfill`: chỉ sửa dòng còn trống hoặc còn giữ giá trị của nhân viên cũ, chạy nhiều lần cũng không sao. Đo trên 540.000 dòng, 5.000 nhân viên, 18.000 lần sửa bút toán: khoảng 6 giây. Một trường hợp câu lệnh không sửa được: trong lúc bản cũ chạy, bút toán được sửa sang người khác rồi sửa về đúng người ban đầu; dòng đó giữ họ tên lúc ghi lần đầu.
 
 ```sql
 WITH "found" AS (
