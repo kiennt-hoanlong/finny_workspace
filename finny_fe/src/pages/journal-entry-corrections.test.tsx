@@ -4,6 +4,7 @@ import {
   EJournalEntryAction,
   EJournalNoticeCode,
   EPermissionAction,
+  IDEMPOTENCY_KEY_HEADER,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -36,6 +37,7 @@ import { AmendJournalEntryPage } from './amend-journal-entry-page';
 import { JournalEntryPage } from './journal-entry-page';
 
 import type { IJournalAmendCheck, IJournalEntryDetail } from '@finny/shared';
+import type { JsonBodyType } from 'msw';
 
 stubModalDialogs();
 
@@ -332,5 +334,94 @@ describe('UF-2 once the entry read again has changed', () => {
     expect(await screen.findByRole('textbox', { name: 'Lý do' })).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`${reversalPath}/amend`);
+  });
+});
+
+/**
+ * The write goes through but its answer is lost on the way, so the page reads the entry again as the
+ * write left it. The server answers the same request the second time as it did the first.
+ */
+describe('UF-2 pressed again once its answer was lost (FIN-01 mục 6 dòng 7)', () => {
+  const LOST =
+    'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại';
+
+  const loseFirstAnswer = (action: string, written: () => void, answer: JsonBodyType) => {
+    const sent: { body: unknown; key: string | null }[] = [];
+    server.use(
+      http.post(`*/journal-entries/:id/${action}`, async ({ request }) => {
+        const key = request.headers.get(IDEMPOTENCY_KEY_HEADER);
+        sent.push({ body: await request.json(), key });
+        if (sent.length > 1) return HttpResponse.json(answer);
+        written();
+        return HttpResponse.error();
+      }),
+    );
+    return sent;
+  };
+
+  const expectSentTwice = (sent: unknown[]): void => {
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+  };
+
+  it('sends the same amendment, and says that it is done', async () => {
+    const { version } = amendedJournalEntryFixture.entry;
+    const written = serveEntry(() => ({
+      entry: amendedJournalEntryFixture.entry,
+      check: journalAmendCheckFixture,
+    }));
+    const sent = loseFirstAnswer('amend', written, amendedJournalEntryFixture);
+    const { router, queryClient } = renderAt(`${ENTRY_PATH}/amend`);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do' }), 'Sai diễn giải');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText(LOST)).toBeVisible();
+    await waitFor(() =>
+      expect(queryClient.getQueryData(journalEntryKeys.detail(id))).toMatchObject({ version }),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText(/^Đã sửa bút toán BT-2027-00005/)).toBeVisible();
+    await waitFor(() => expect(router.state.location.pathname).toBe(ENTRY_PATH));
+    expectSentTwice(sent);
+  });
+
+  it('sends the same cancellation, though the page shows the entry cancelled', async () => {
+    const written = serveEntry(() => ({
+      entry: cancelledJournalEntryDetailFixture,
+      check: lockedJournalAmendCheckFixture,
+    }));
+    const sent = loseFirstAnswer('cancel', written, cancelledJournalEntryDetailFixture);
+    renderAt(ENTRY_PATH);
+    const dialog = await sendCancellation();
+    expect(await within(dialog).findByText(LOST)).toBeVisible();
+    expect(await screen.findByText('Bút toán đã hủy, không thể hiện trên sổ')).toBeVisible();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy bút toán' }));
+
+    expect(await screen.findByText('Đã hủy bút toán BT-2027-00005')).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expectSentTwice(sent);
+  });
+
+  it('sends the same reversal under its key, though the page shows the entry reversed', async () => {
+    const written = serveEntry(() => ({
+      entry: reversedOrbisJournalEntryDetailFixture,
+      check: lockedJournalAmendCheckFixture,
+    }));
+    const sent = loseFirstAnswer('reversal', written, reversedJournalEntryFixture);
+    renderAt(ENTRY_PATH);
+    const dialog = await sendReversal();
+    expect(await within(dialog).findByText(LOST)).toBeVisible();
+    expect(await screen.findByText('Bút toán này đã bị đảo bởi BT-2027-00006')).toBeVisible();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ghi đảo' }));
+
+    expect(
+      await screen.findByText('Đã đảo bút toán BT-2027-00005 bằng bút toán BT-2027-00006'),
+    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expectSentTwice(sent);
+    expect(sent[0]?.key).not.toBeNull();
   });
 });
