@@ -28,6 +28,8 @@ export const ADMIN_LIST_PAGE_SIZE = 50;
 // FIN-01 Bảng 4.6. The address has no limit in the spec.
 export const COMPANY_CODE_MAX_LENGTH = 20;
 export const COMPANY_NAME_MAX_LENGTH = 255;
+/** The search of the list: no field it looks in is longer than a name. */
+export const COMPANY_SEARCH_MAX_LENGTH = COMPANY_NAME_MAX_LENGTH;
 export const COMPANY_SHORT_NAME_MAX_LENGTH = 100;
 
 /** FIN-01 Bảng 4.6 row 4: ten digits, or ten digits, a dash and three digits (UC 4.6, 4d). */
@@ -76,6 +78,8 @@ export interface ICompanyListItem {
 export interface ICompanyListQuery {
   page?: number;
   limit?: number;
+  /** Part of a code, a name or a tax code, whatever its case and accents. */
+  q?: string;
   status?: ECompanyStatus;
   /** `true`: only the companies whose `isEvidenceMissing` is true (Bảng 3.8). */
   evidenceMissing?: boolean;
