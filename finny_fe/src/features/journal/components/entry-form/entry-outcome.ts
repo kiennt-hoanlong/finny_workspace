@@ -14,6 +14,8 @@ export interface IEntryOutcome {
   notices: IJournalNotice[];
   /** Only after "Lưu và ghi sổ". */
   postResult: IJournalPostResult | null;
+  /** Why "Ghi sổ" on the page of a draft failed, when the code of `postResult` does not tell. */
+  failure?: string | null;
 }
 
 /** The `location.state` of the page of an entry opened right after the form saved it. */

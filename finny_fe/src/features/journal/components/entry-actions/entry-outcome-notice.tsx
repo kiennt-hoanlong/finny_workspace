@@ -14,10 +14,15 @@ interface IEntryNoticeProps {
   entry: IJournalEntryDetail;
 }
 
+interface IRefusedNoticeProps extends IEntryNoticeProps {
+  result: IJournalPostResult;
+  failure: string | null;
+}
+
 /** Figma 739:94500 to 1475:233209: why "Ghi sổ" was refused, all of it at once. */
-const RefusedNotice = ({ entry, result }: IEntryNoticeProps & { result: IJournalPostResult }) => {
+const RefusedNotice = ({ entry, result, failure }: IRefusedNoticeProps) => {
   const { t } = useTranslation('journal');
-  const texts = useRefusedTexts(entry, result);
+  const texts = useRefusedTexts(entry, result, failure);
 
   if (result.code === EApiErrorCode.JournalEntryNotDraft) {
     return (
@@ -54,9 +59,11 @@ export const EntryOutcomeNotice = ({ entry }: IEntryNoticeProps) => {
   const { t } = useTranslation('journal');
   const { state } = useLocation();
   if (!isEntryOutcomeState(state)) return null;
-  const { postResult, notices } = state.entryOutcome;
+  const { postResult, notices, failure = null } = state.entryOutcome;
   if (postResult === null) return null;
-  if (!postResult.posted) return <RefusedNotice entry={entry} result={postResult} />;
+  if (!postResult.posted) {
+    return <RefusedNotice entry={entry} failure={failure} result={postResult} />;
+  }
   // Until the page reads the entry again it is still the draft, which has no number to say.
   if (!isToldOnPage(notices) || entry.entryNumber === null) return null;
 

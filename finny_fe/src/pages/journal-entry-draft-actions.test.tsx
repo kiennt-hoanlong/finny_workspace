@@ -59,10 +59,8 @@ const postWith = (notices: IJournalNotice[]) => {
   );
 };
 
-const refusePost = (body: object) =>
-  server.use(
-    http.post('*/journal-entries/:id/post', () => HttpResponse.json(body, { status: 422 })),
-  );
+const refusePost = (body: object, status = 422) =>
+  server.use(http.post('*/journal-entries/:id/post', () => HttpResponse.json(body, { status })));
 
 const pressPost = async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Ghi sổ' }));
@@ -225,6 +223,87 @@ describe('JournalEntryPage of a draft', () => {
         'Mindra chưa khai báo kế toán trưởng. Hãy nhờ quản trị viên tại Hoàn Long khai báo ở màn hình Khai báo pháp nhân rồi ghi sổ',
       ),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'stopped half-way (UC 4.4 8d)',
+      500,
+      { code: EApiErrorCode.Internal },
+      'Ghi sổ không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
+    ],
+    [
+      'never had the books to itself (#50)',
+      409,
+      { code: EApiErrorCode.LedgerBusy },
+      'Ghi sổ không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
+    ],
+    [
+      'found the period locked since (UC 4.4 3a)',
+      409,
+      { code: EApiErrorCode.PeriodLocked, mentions: ['2027-01'] },
+      'Kỳ 01/2027 đã khóa. Hãy chọn ngày hạch toán thuộc kỳ đang mở',
+    ],
+    [
+      'found the draft changed by someone else (MSG-CHUNG-02)',
+      409,
+      { code: EApiErrorCode.JournalEntryChanged, mentions: ['', ...CHAU] },
+      'Bút toán đã được Lê Minh Châu, Kế toán trưởng, đổi lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    ],
+    [
+      'found it changed in another tab (MSG-CHUNG-03)',
+      409,
+      { code: EApiErrorCode.JournalEntryChangedByYou, mentions: ['', CHAU[2]] },
+      'Bạn vừa đổi bút toán ở thẻ trình duyệt khác lúc 10:05 12/01/2027. Hãy tải lại trang để xem bản mới nhất',
+    ],
+    [
+      'found it deleted (MSG-CHUNG-10)',
+      409,
+      { code: EApiErrorCode.JournalEntryRemoved, mentions: CHAU },
+      'Bút toán đã được Lê Minh Châu, Kế toán trưởng, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
+    ],
+    [
+      'may have been carried out',
+      504,
+      {},
+      'Máy chủ phản hồi quá lâu. Thao tác có thể đã được thực hiện: hãy kiểm tra lại trước khi thử lần nữa.',
+    ],
+  ])('says so when the posting %s', async (_what, status, body, text) => {
+    refusePost(body, status);
+    renderDraft();
+    await pressPost();
+
+    expect(await screen.findByText('Chưa ghi sổ được bút toán')).toBeInTheDocument();
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('says that someone else has posted the entry already (UC 4.4 8b)', async () => {
+    refusePost(
+      { code: EApiErrorCode.JournalEntryNotDraft, mentions: ['POSTED', 'BT-2027-00001'] },
+      409,
+    );
+    renderDraft();
+    await pressPost();
+
+    expect(await screen.findByText('Không ghi sổ lại được')).toBeInTheDocument();
+    expect(
+      screen.getByText('Bút toán đã được ghi sổ. Hãy tải lại trang để xem'),
+    ).toBeInTheDocument();
+  });
+
+  it('is posted by the press after the one whose answer never came', async () => {
+    server.use(http.post('*/journal-entries/:id/post', () => HttpResponse.error()));
+    renderDraft();
+    await pressPost();
+    expect(
+      await screen.findByText('Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.'),
+    ).toBeInTheDocument();
+
+    postWith([]);
+    await pressPost();
+
+    expect(await screen.findByText('Đã ghi sổ bút toán BT-2027-00001')).toBeInTheDocument();
+    expect(screen.queryByText('Chưa ghi sổ được bút toán')).not.toBeInTheDocument();
   });
 
   it('says in green why a posted entry lacks its file, with no toast', async () => {

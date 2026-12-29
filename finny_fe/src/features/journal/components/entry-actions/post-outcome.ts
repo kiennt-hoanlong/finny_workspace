@@ -15,8 +15,11 @@ export const toPostedState = ({ notices }: IPostedJournalEntry): IEntryOutcomeSt
   entryOutcome: { issues: [], notices, postResult: { posted: true, code: null, issues: [] } },
 });
 
-/** Why "Ghi sổ" was refused: the list of UC 4.4 step 3, or the code of the error alone. */
-export const toRefusedState = (error: Error): IEntryOutcomeState => ({
+/**
+ * Why "Ghi sổ" was refused: the list of UC 4.4 step 3, or the code of the error alone. `failure`: the
+ * sentence of an error its code does not tell by itself.
+ */
+export const toRefusedState = (error: Error, failure: string | null): IEntryOutcomeState => ({
   entryOutcome: {
     issues: [],
     notices: [],
@@ -25,6 +28,7 @@ export const toRefusedState = (error: Error): IEntryOutcomeState => ({
       code: isApiError(error) ? error.code : null,
       issues: readJournalIssues(error),
     },
+    failure,
   },
 });
 

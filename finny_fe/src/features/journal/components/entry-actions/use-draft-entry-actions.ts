@@ -3,7 +3,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 
-import { getNoSaveErrorText, getWriteErrorText, useIsMounted } from '@/lib';
+import {
+  getErrorTextKey,
+  getNoSaveErrorText,
+  getWriteErrorText,
+  isApiError,
+  useIsMounted,
+} from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { journalEntryPath, keepDraftList, readDraftList } from '../../config';
@@ -43,6 +49,17 @@ export const useDraftEntryActions = ({
     if (askedVersion !== null) removal.mutate({ id, version: askedVersion });
   };
 
+  /** The sentence of a failure that needs more than the code of its error. */
+  const describeFailure = (error: Error): string =>
+    formatEntryChange(t, tCommon, error) ??
+    getNoSaveErrorText(error, tCommon, (other) => getWriteErrorText(other, tCommon));
+
+  /** `null` for a refusal that says nothing but that it is one: the note has the words for it. */
+  const describePostFailure = (error: Error): string | null => {
+    const isUnexplained = isApiError(error) && getErrorTextKey(error) === 'error.unexpected';
+    return isUnexplained ? formatEntryChange(t, tCommon, error) : describeFailure(error);
+  };
+
   const post = (): void => {
     posting.mutate(
       { id, version },
@@ -58,19 +75,10 @@ export const useDraftEntryActions = ({
         onError: (error) => {
           void navigate(entryPath, {
             replace: true,
-            state: { ...toRefusedState(error), ...draftList },
+            state: { ...toRefusedState(error, describePostFailure(error)), ...draftList },
           });
         },
       },
-    );
-  };
-
-  const getDeleteError = (): string | null => {
-    const { error } = removal;
-    if (!error) return null;
-    return (
-      formatEntryChange(t, tCommon, error) ??
-      getNoSaveErrorText(error, tCommon, (other) => getWriteErrorText(other, tCommon))
     );
   };
 
@@ -87,7 +95,7 @@ export const useDraftEntryActions = ({
     },
     remove,
     isDeleting: removal.isPending,
-    deleteError: getDeleteError(),
+    deleteError: removal.error ? describeFailure(removal.error) : null,
     post,
     isPosting: posting.isPending,
   };
