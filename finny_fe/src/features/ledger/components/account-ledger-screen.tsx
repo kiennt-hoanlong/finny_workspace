@@ -11,6 +11,7 @@ import {
 import { Button, Card } from '@mindra-ui';
 
 import { useAccountLedgerExport } from '../hooks';
+import { toAccountLedgerPath } from '../ledger-trace';
 import { useAccountLedger } from '../use-account-ledger';
 import { useExportErrorToast } from '../use-export-error-toast';
 import { AccountLedgerCard } from './account-ledger-card';
@@ -90,6 +91,7 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
           partnerId={partner ? shownPartnerId : null}
           partnerScope={params.partnerScope}
           q={params.q}
+          version={params.version}
           onChange={(patch) => {
             void setParams(patch);
           }}
@@ -113,6 +115,8 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
           renderError={renderError}
           context={{
             kind,
+            path: toAccountLedgerPath(kind, params),
+            version: params.version,
             accountId: request.accountId,
             partnerId: partner,
             partnerScope: params.partnerScope,

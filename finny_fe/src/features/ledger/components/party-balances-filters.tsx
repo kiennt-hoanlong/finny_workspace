@@ -7,12 +7,14 @@ import { cn, Field, FieldError, FieldLabel } from '@mindra-ui';
 
 import { CurrencySelect, PeriodRangeSelects } from './balance-filter-fields';
 import styles from './balances.module.css';
+import { BooksVersionField } from './books-version-field';
 
-import type { IAccountingOverviewPeriod } from '@finny/shared';
+import type { EBooksVersion, IAccountingOverviewPeriod } from '@finny/shared';
 
 import type { IPeriodRange } from '../search-params';
 
 export interface IPartyBalancesPatch {
+  version?: EBooksVersion;
   account?: string | null;
   fromPeriod?: string;
   toPeriod?: string;
@@ -21,6 +23,7 @@ export interface IPartyBalancesPatch {
 interface IPartyBalancesFiltersProps {
   periods: readonly IAccountingOverviewPeriod[];
   range: IPeriodRange;
+  version: EBooksVersion;
   accountId: string | null;
   /** UC 4.8, 5b: why the chosen account has no table. */
   accountError?: string;
@@ -28,12 +31,14 @@ interface IPartyBalancesFiltersProps {
 }
 
 /**
- * The filter row of "Số dư theo đối tượng" (Figma 745:26368): the account, the two periods and
- * the currency, each under its label. Emptying the account takes the table away.
+ * The filter row of "Số dư theo đối tượng" (Figma 745:26368): the version of the books, the
+ * account, the two periods and the currency, each under its label. Emptying the account takes the
+ * table away.
  */
 export const PartyBalancesFilters = ({
   periods,
   range,
+  version,
   accountId,
   accountError,
   onChange,
@@ -44,6 +49,11 @@ export const PartyBalancesFilters = ({
 
   return (
     <div className={cn(styles.filters, styles.labelledFilters)}>
+      <BooksVersionField
+        className={cn(styles.field, styles.versionField)}
+        onVersionChange={(chosen) => onChange({ version: chosen })}
+        version={version}
+      />
       <Field className={cn(styles.field, styles.accountField)}>
         <FieldLabel htmlFor={accountFieldId}>{t('filter.account')}</FieldLabel>
         <AccountPicker

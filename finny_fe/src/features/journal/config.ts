@@ -2,7 +2,7 @@ import { EBooksVersion, EJournalEntryStatus } from '@finny/shared';
 
 import { APP_PATHS } from '@/constants';
 
-import type { EJournalEntryCopyKind } from '@finny/shared';
+import type { EJournalEntryCopyKind, ILedgerVersionAsk } from '@finny/shared';
 
 /** The backend refuses the books to the user. */
 export const FORBIDDEN_STATUS = 403;
@@ -96,8 +96,9 @@ export const journalEntryEditPath = (id: string): string => `${journalEntryPath(
 /** The form that amends a posted entry. */
 export const journalEntryAmendPath = (id: string): string => `${journalEntryPath(id)}/amend`;
 
-/** The page of an entry in the MISA version of the books. */
-export const misaEntryPath = (id: string): string => `${journalEntryPath(id)}/misa`;
+/** The page of an entry in the MISA version of the books. `lineId`: the line to bring out there. */
+export const misaEntryPath = (id: string, lineId?: string): string =>
+  withQuery(`${journalEntryPath(id)}/misa`, { line: lineId });
 
 /** The form that edits an entry in the MISA version. */
 export const misaEntryEditPath = (id: string): string => `${misaEntryPath(id)}/edit`;
@@ -107,24 +108,40 @@ export interface IMisaListState {
   misaList: string;
 }
 
+/** The list an entry was opened from, for the next page about it or about an entry tied to it. */
+export const keepMisaList = (state: unknown): IMisaListState | null =>
+  typeof state === 'object' &&
+  state !== null &&
+  'misaList' in state &&
+  typeof state.misaList === 'string'
+    ? { misaList: state.misaList }
+    : null;
+
 /**
  * Where an entry that left the MISA version leads back to (UC 4.18 2a, UC 4.20 bước 4): the list it
  * was opened from, with its period and filters, or the one of the current period.
  */
 export const readMisaList = (state: unknown): string =>
-  typeof state === 'object' &&
-  state !== null &&
-  'misaList' in state &&
-  typeof state.misaList === 'string'
-    ? state.misaList
-    : MISA_JOURNAL_PATH;
+  keepMisaList(state)?.misaList ?? MISA_JOURNAL_PATH;
 
 /** The form filled from another entry: "Nhân bản", "Lập lại bút toán đúng". */
 export const copyJournalEntryPath = (copyFrom: string, copyKind: EJournalEntryCopyKind): string =>
   withQuery(NEW_JOURNAL_ENTRY_PATH, { copyFrom, copyKind });
 
+/**
+ * The version of the books an address or a request asks for. It names the MISA version only: the
+ * original is what a book opens on, and what the server answers.
+ */
+export const toVersionAsk = (version: EBooksVersion | undefined): ILedgerVersionAsk =>
+  version === EBooksVersion.Misa ? { version } : {};
+
+const withBooksQuery = (
+  path: string,
+  { version, ...query }: ILedgerVersionAsk & Record<string, string | undefined>,
+): string => withQuery(path, { ...query, ...toVersionAsk(version) });
+
 /** Days are `YYYY-MM-DD`. Without them the page opens on the current period. */
-export interface ILedgerPathQuery {
+export interface ILedgerPathQuery extends ILedgerVersionAsk {
   /** The id of the account. */
   account: string;
   from?: string;
@@ -134,7 +151,7 @@ export interface ILedgerPathQuery {
 
 /** "Sổ cái" of one account. */
 export const generalLedgerPath = (query: ILedgerPathQuery): string =>
-  withQuery(GENERAL_LEDGER_PATH, { ...query });
+  withBooksQuery(GENERAL_LEDGER_PATH, { ...query });
 
 export interface ISubLedgerPathQuery extends ILedgerPathQuery {
   /** The id of the partner. */
@@ -147,9 +164,9 @@ export interface ISubLedgerPathQuery extends ILedgerPathQuery {
 
 /** "Sổ chi tiết" of one account, of one partner or one cash source when given. */
 export const subLedgerPath = (query: ISubLedgerPathQuery): string =>
-  withQuery(SUB_LEDGER_PATH, { ...query });
+  withBooksQuery(SUB_LEDGER_PATH, { ...query });
 
-export interface IPartyBalancesPathQuery {
+export interface IPartyBalancesPathQuery extends ILedgerVersionAsk {
   /** The id of the account. */
   account: string;
   /** Ids of periods. */
@@ -159,7 +176,7 @@ export interface IPartyBalancesPathQuery {
 
 /** "Số dư theo đối tượng" of one account. */
 export const partyBalancesPath = (query: IPartyBalancesPathQuery): string =>
-  withQuery(PARTY_BALANCES_PATH, { ...query });
+  withBooksQuery(PARTY_BALANCES_PATH, { ...query });
 
 /** "Đối soát số dư", open on one run. */
 export const reconciliationRunPath = (runId: string): string =>

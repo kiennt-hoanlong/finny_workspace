@@ -20,6 +20,7 @@ import {
 import { ApiProperty } from '@nestjs/swagger';
 import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.dto';
 import { DayRangeResponseDto } from './journal-entry-reads-response.dto';
+import { MisaEntryStandingResponseDto } from './misa-version-response.dto';
 
 export class SidedAmountResponseDto implements ISidedAmount {
   @ApiProperty({ enum: Object.values(EEntrySide), description: 'At 0 it says nothing' })
@@ -131,6 +132,13 @@ export class LedgerLineResponseDto implements ILedgerLine {
 
   @ApiProperty({ description: 'The pay lines of an entry, added up for who may not see pay' })
   payrollMasked!: boolean;
+
+  @ApiProperty({
+    type: MisaEntryStandingResponseDto,
+    nullable: true,
+    description: '`null` unless the query asks for the MISA version',
+  })
+  misa!: MisaEntryStandingResponseDto | null;
 }
 
 /** 5.1. */

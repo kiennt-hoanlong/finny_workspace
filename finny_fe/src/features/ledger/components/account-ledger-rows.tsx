@@ -1,21 +1,16 @@
+import { EBooksVersion } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import {
-  formatForeignAmount,
-  formatRate,
-  journalEntryPath,
-  TRACE_STATE,
-  useBalanceFormat,
-} from '@/features/journal';
-import { formatBookAmount } from '@/features/journal-book';
+import { formatForeignAmount, formatRate, useBalanceFormat } from '@/features/journal';
+import { formatBookAmount, MisaStandingCells } from '@/features/journal-book';
 import { cn, formatIsoAsVnDate, formatVnNumber, GridCell, GridRow } from '@mindra-ui';
 
-import { getLedgerLinePath } from '../ledger-trace';
+import { getLedgerEntryPath, getLedgerLinePath, getLedgerRowState } from '../ledger-trace';
 import styles from './account-ledger.module.css';
 import balanceStyles from './balances.module.css';
 
-import type { IAccountLedger, ILedgerLine } from '@finny/shared';
+import type { IAccountLedger, ILedgerLine, IMisaEntryStanding } from '@finny/shared';
 
 import type { ILedgerTraceContext } from '../ledger-trace';
 import type { TPartnerCodeMode } from '../search-params';
@@ -31,6 +26,16 @@ export const hasForeignColumns = ({ account }: IAccountLedger): boolean =>
 export const LedgerBlankCells = ({ ledger }: { ledger: IAccountLedger }) => (
   <GridCell colSpan={hasForeignColumns(ledger) ? 1 + FOREIGN_COLUMN_COUNT : 1} />
 );
+
+interface ILedgerStandingCellsProps {
+  version: EBooksVersion;
+  /** Of the entry the row is a line of; left out on a row that is no line. */
+  standing?: IMisaEntryStanding | null;
+}
+
+/** "Trạng thái" and "Nhãn", the last two columns of the MISA version (UC 4.7 bước 14). */
+export const LedgerStandingCells = ({ version, standing = null }: ILedgerStandingCellsProps) =>
+  version === EBooksVersion.Misa ? <MisaStandingCells standing={standing} /> : null;
 
 /** Blank on a line in dong, and its rate on a line the currency only revalues. */
 const LedgerForeignCells = ({ foreign }: Pick<ILedgerLine, 'foreign'>) => (
@@ -67,8 +72,9 @@ export const LedgerLineRow = ({
   const { t } = useTranslation('ledger');
   const formatBalance = useBalanceFormat();
   const { entry, partner } = line;
-  const entryPath = journalEntryPath(entry.id, line.id);
+  const entryPath = getLedgerEntryPath(line);
   const rowPath = getLedgerLinePath(line, context);
+  const state = getLedgerRowState(line, context);
   const description = line.payrollMasked ? t('payrollMasked') : (line.description ?? '');
   // "Mã lúc ghi sổ" (design 4.9-03): a line posted under another code says so before its text.
   const postedCode =
@@ -84,7 +90,7 @@ export const LedgerLineRow = ({
     >
       <GridCell>{formatIsoAsVnDate(line.postingDate)}</GridCell>
       <GridCell className={balanceStyles.wrap}>
-        <Link className={styles.entryLink} state={TRACE_STATE} to={entryPath}>
+        <Link className={styles.entryLink} state={state} to={entryPath}>
           {entry.documentNumber
             ? t('ledger.entry', { entry: entry.entryNumber, document: entry.documentNumber })
             : entry.entryNumber}
@@ -93,7 +99,7 @@ export const LedgerLineRow = ({
       <GridCell title={text}>
         <Link
           className={styles.rowTarget}
-          state={TRACE_STATE}
+          state={state}
           to={rowPath}
           // The entry link above already leads there: one link to read, not two.
           {...(rowPath === entryPath ? { 'aria-hidden': true, tabIndex: -1 } : {})}
@@ -106,12 +112,18 @@ export const LedgerLineRow = ({
       <GridCell type="number">{formatBookAmount(line.debit)}</GridCell>
       <GridCell type="number">{formatBookAmount(line.credit)}</GridCell>
       <GridCell type="number">{line.balance ? formatBalance(line.balance) : null}</GridCell>
+      <LedgerStandingCells standing={line.misa} version={context.version} />
     </GridRow>
   );
 };
 
+interface ILedgerPlainRowProps {
+  ledger: IAccountLedger;
+  version: EBooksVersion;
+}
+
 /** In place of the lines: none in the days (UC 4.7, 3a), or none the search keeps. */
-export const LedgerNoLinesRow = ({ ledger }: { ledger: IAccountLedger }) => {
+export const LedgerNoLinesRow = ({ ledger, version }: ILedgerPlainRowProps) => {
   const { t } = useTranslation('ledger');
   return (
     <GridRow>
@@ -124,6 +136,7 @@ export const LedgerNoLinesRow = ({ ledger }: { ledger: IAccountLedger }) => {
       <GridCell />
       <GridCell />
       <GridCell />
+      <LedgerStandingCells version={version} />
     </GridRow>
   );
 };
@@ -132,7 +145,7 @@ export const LedgerNoLinesRow = ({ ledger }: { ledger: IAccountLedger }) => {
  * "Cộng phát sinh", then the closing balance (design 4.9-02). Both are of the whole ledger,
  * whatever the search hides; a total of 0 still reads 0.
  */
-export const LedgerSummaryRows = ({ ledger }: { ledger: IAccountLedger }) => {
+export const LedgerSummaryRows = ({ ledger, version }: ILedgerPlainRowProps) => {
   const { t } = useTranslation('ledger');
   const formatBalance = useBalanceFormat();
   const { range, closingBalance } = ledger;
@@ -147,6 +160,7 @@ export const LedgerSummaryRows = ({ ledger }: { ledger: IAccountLedger }) => {
         <GridCell type="total">{formatVnNumber(ledger.totalDebit, 0)}</GridCell>
         <GridCell type="total">{formatVnNumber(ledger.totalCredit, 0)}</GridCell>
         <GridCell type="total" />
+        <LedgerStandingCells version={version} />
       </GridRow>
       <GridRow>
         <GridCell />
@@ -160,6 +174,7 @@ export const LedgerSummaryRows = ({ ledger }: { ledger: IAccountLedger }) => {
         <GridCell type="total" />
         <GridCell type="total" />
         <GridCell type="total">{closingBalance ? formatBalance(closingBalance) : null}</GridCell>
+        <LedgerStandingCells version={version} />
       </GridRow>
     </>
   );

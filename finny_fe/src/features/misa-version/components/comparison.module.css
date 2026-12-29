@@ -67,6 +67,12 @@
   background: var(--mindra-selection);
 }
 
+/* The line a trace came for (UC 4.9 bước 3). */
+.scroll .traced {
+  outline: var(--mindra-border-width-2) solid var(--mindra-primary);
+  outline-offset: calc(var(--mindra-border-width-2) * -1);
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

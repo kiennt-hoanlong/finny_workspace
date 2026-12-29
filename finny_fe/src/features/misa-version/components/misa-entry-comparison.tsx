@@ -38,13 +38,19 @@ interface IMisaEntryComparisonProps {
   original: IJournalEntry;
   /** The entry as the MISA version has it. */
   misa: IJournalEntry;
+  /** The id of the line of the MISA version a trace came for. */
+  tracedLineId: string | null;
 }
 
 /**
  * The two versions of an entry side by side, the lines that differ marked on both (UC 4.20 bước 2;
  * Figma 1680:304638): the original as it is now, and the copy edited before it changed.
  */
-export const MisaEntryComparison = ({ original, misa }: IMisaEntryComparisonProps) => {
+export const MisaEntryComparison = ({
+  original,
+  misa,
+  tracedLineId,
+}: IMisaEntryComparisonProps) => {
   const { t } = useTranslation(['misaVersion', 'journalBook']);
   const isCancelled = original.status === EJournalEntryStatus.Cancelled;
   const differences = compareEntryLines(isCancelled ? [] : original.lines, misa.lines);
@@ -66,7 +72,7 @@ export const MisaEntryComparison = ({ original, misa }: IMisaEntryComparisonProp
           )}
         </VersionCard>
         <VersionCard note={noteOf(misa)} title={t('compare.misaTitle')}>
-          <ComparedLinesTable {...differences} lines={misa.lines} />
+          <ComparedLinesTable {...differences} lines={misa.lines} tracedLineId={tracedLineId} />
         </VersionCard>
       </div>
     </>

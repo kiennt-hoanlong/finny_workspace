@@ -1,4 +1,4 @@
-import { EEntrySide, EJournalEntryOrigin } from '@finny/shared';
+import { EEntrySide, EJournalEntryOrigin, EMisaEntryLabel, EMisaEntryState } from '@finny/shared';
 import { composeLedgerRows, ILedgerSourceLine, toSidedAmount } from './account-ledger.rules';
 
 const { Manual, PayrollImport } = EJournalEntryOrigin;
@@ -24,6 +24,7 @@ const lineOf = (over: Partial<ILedgerSourceLine> = {}): ILedgerSourceLine => {
     employeeId: null,
     employee: null,
     foreign: null,
+    misa: null,
     ...over,
   };
 };
@@ -93,6 +94,22 @@ describe('composeLedgerRows', () => {
     );
   });
 
+  it('says how the entry of each row stands in the MISA version, a row of hidden pay too', () => {
+    const edited = { state: EMisaEntryState.Open, labels: [EMisaEntryLabel.Edited] };
+    const closed = { state: EMisaEntryState.Closed, labels: [] };
+
+    const ledger = composeLedgerRows({
+      lines: [payLine({ credit: 9, misa: edited }), lineOf({ entryId: 'e2', misa: closed })],
+      canSeePayroll: false,
+      openingNet: 0,
+    });
+
+    expect(ledger.lines.map(({ payrollMasked, misa }) => [payrollMasked, misa])).toEqual([
+      [true, edited],
+      [false, closed],
+    ]);
+  });
+
   describe('for a reader who may not see pay (QT-59 d)', () => {
     const pay = [
       payLine({ lineNo: 1, credit: 100, contraAccountText: '6421' }),
@@ -120,6 +137,7 @@ describe('composeLedgerRows', () => {
         employee: null,
         foreign: null,
         payrollMasked: true,
+        misa: null,
       });
       expect(JSON.stringify(ledger)).not.toMatch(/Nam|NV001|nv1/);
     });

@@ -12,7 +12,7 @@ import {
   parseAsStringLiteral,
 } from 'nuqs';
 
-import { JOURNAL_DRAFTS_PATH, JOURNAL_PATH } from '@/features/journal';
+import { JOURNAL_DRAFTS_PATH, JOURNAL_PATH, toVersionAsk } from '@/features/journal';
 
 import type { IGeneralJournalQuery, IJournalEntryListQuery } from '@finny/shared';
 import type { inferParserType } from 'nuqs';
@@ -70,7 +70,7 @@ export const toGeneralJournalQuery = (params: TGeneralJournalParams): IGeneralJo
     periodId: period ?? undefined,
     q: q.trim(),
     missingAttachment,
-    ...(version === EBooksVersion.Misa ? { version } : {}),
+    ...toVersionAsk(version),
     ...(misaState ? { misaState } : {}),
     ...(misaLabel ? { misaLabel } : {}),
   };

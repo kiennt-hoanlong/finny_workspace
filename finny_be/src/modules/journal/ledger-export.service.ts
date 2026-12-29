@@ -2,6 +2,7 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EBooksVersion,
   ELedgerPartnerScope,
   ELedgerPartyKind,
   ILedgerParty,
@@ -76,6 +77,7 @@ export class LedgerExportService {
     );
     return this.write(user, audit, {
       fileName: ledgerFileNames.ledger(ledger, isNarrowed),
+      version: ask.version,
       filters: labels,
       toSheet: (head) => composeLedgerSheet(ledger, isNarrowed, head),
       record: {
@@ -94,6 +96,7 @@ export class LedgerExportService {
     const table = await this.tables.readTrialBalance(user, query);
     return this.write(user, audit, {
       fileName: ledgerFileNames.trialBalance(table),
+      version: query.version,
       filters: labelsOfTable(query),
       toSheet: (head) => composeTrialBalanceSheet(table, query.currencyCode, head),
       record: { screen: 'TRIAL_BALANCE', filter: { ...query }, rowCount: table.rows.length },
@@ -108,6 +111,7 @@ export class LedgerExportService {
     const table = await this.tables.readPartyBalances(user, query);
     return this.write(user, audit, {
       fileName: ledgerFileNames.partyBalances(table),
+      version: query.version,
       filters: labelsOfTable(query),
       toSheet: (head) => composePartyBalancesSheet(table, query.currencyCode, head),
       record: { screen: 'PARTY_BALANCES', filter: { ...query }, rowCount: table.rows.length },
@@ -119,6 +123,7 @@ export class LedgerExportService {
     audit: IAuditContext,
     file: {
       fileName: string;
+      version: EBooksVersion | undefined;
       filters: readonly IFilterLabel[];
       toSheet: (head: ILedgerFileHead) => TLedgerSheet;
       record: IExportRecord;
@@ -134,6 +139,7 @@ export class LedgerExportService {
     ]);
     const sheet = file.toSheet({
       companyName: company.name,
+      version: file.version ?? EBooksVersion.Original,
       filters: file.filters,
       exportedBy: exporter.name,
       exportedAt: new Date(),
