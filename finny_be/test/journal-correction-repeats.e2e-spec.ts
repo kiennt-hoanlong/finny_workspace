@@ -167,8 +167,6 @@ describe('Journal entries: a correction sent again (e2e)', () => {
       (entry) => ({ entry: sentBack(entry, { description: 'Phí tư vấn' }) }),
     ],
     ['cancel', 'another reason', () => ({ reason: 'Lập nhầm' })],
-    ['reverse', 'another date', () => ({ postingDate: '2027-02-06' })],
-    ['reverse', 'another basis', () => ({ reversalBasis: 'Biên bản số 13' })],
   ])('tells "%s" with %s that the entry changed (MSG-CHUNG-03)', async (route, _what, typed) => {
     const entry = await postEntry();
     const body = await fillIn(route, entry);
@@ -184,16 +182,52 @@ describe('Journal entries: a correction sent again (e2e)', () => {
     expect(await readWritten()).toEqual(written);
   });
 
-  it('takes a reversal on another file for another one (MSG-CHUNG-03)', async () => {
+  it.each<[string, (fileId: string) => TOver]>([
+    ['date', () => ({ postingDate: '2027-02-06' })],
+    ['basis', () => ({ reversalBasis: 'Biên bản số 13' })],
+    ['file', (fileId) => ({ basisFileIds: [fileId] })],
+  ])(
+    'does not take a reversal with another %s for the one made, under its key or not (MSG-CHUNG-03)',
+    async (_what, typed) => {
+      const entry = await postEntry();
+      const { reverse } = correctionsApi(app.api, corrector);
+      const key = randomUUID();
+      const body = reversalOf(entry, await storeFile());
+      expect((await reverse(entry.id, body, key)).status).toBe(201);
+      const written = await readWritten();
+      const changed = { ...body, ...typed(await storeFile()) };
+
+      const [sameKey, newKey] = [
+        await reverse(entry.id, changed, key),
+        await reverse(entry.id, changed),
+      ];
+
+      const told = await readChangeByCaller(app, entry.id);
+      expect([sameKey.status, newKey.status]).toEqual([409, 409]);
+      expect(mentionsSchema.parse(sameKey.body)).toMatchObject(told);
+      expect(mentionsSchema.parse(newKey.body)).toMatchObject(told);
+      expect(await readWritten()).toEqual(written);
+    },
+  );
+
+  it('answers the key of a reversal again, whatever was done to its original since', async () => {
     const entry = await postEntry();
-    const { reverse } = correctionsApi(app.api, corrector);
-    expect((await reverse(entry.id, reversalOf(entry, await storeFile()))).status).toBe(201);
+    const api = correctionsApi(app.api, corrector);
+    const key = randomUUID();
+    const body = reversalOf(entry, await storeFile());
+    const first = await api.reverse(entry.id, body, key);
+    const attached = await api.attach(entry.id, {
+      version: entry.version + 1,
+      reason: 'Bổ sung hợp đồng',
+      files: [evidenceOf(await storeFile())],
+    });
+    expect(attached.status).toBe(200);
+    const written = await readWritten();
 
-    const other = await reverse(entry.id, reversalOf(entry, await storeFile()));
+    const second = await api.reverse(entry.id, body, key);
 
-    expect(other.status).toBe(409);
-    expect(mentionsSchema.parse(other.body)).toMatchObject(await readChangeByCaller(app, entry.id));
-    expect(await app.prisma.journalEntry.count()).toBe(2);
+    expect([second.status, second.data]).toEqual([first.status, first.data]);
+    expect(await readWritten()).toEqual(written);
   });
 
   it.each<TCorrection>(['amend', 'cancel', 'reverse'])(

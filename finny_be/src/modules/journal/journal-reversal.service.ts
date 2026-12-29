@@ -31,7 +31,10 @@ import {
   findReverseBlockers,
   findReversalDateIssues,
 } from './journal-amend.rules';
-import { JournalCorrectionRepeatService } from './journal-correction-repeat.service';
+import {
+  IReversalRequest,
+  JournalCorrectionRepeatService,
+} from './journal-correction-repeat.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
 import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
@@ -91,12 +94,6 @@ type TOriginal = Prisma.JournalEntryGetPayload<{ select: typeof ORIGINAL_SELECT 
 interface IReversalNumber {
   source: EDocumentNumberSource;
   documentNumber: string | null;
-}
-
-/** What route 3.4 asks. */
-interface IReversalRequest {
-  input: IReverseJournalEntryInput;
-  idempotencyKey: string | null;
 }
 
 /** A reversal just cancelled, and why. */
@@ -228,9 +225,7 @@ export class JournalReversalService {
     if (original === null) {
       throw journalEntryErrors.notFound();
     }
-    const madeId =
-      (await this.findReplay(tx, actor, originalId, request.idempotencyKey)) ??
-      (await this.repeats.findReversal(tx, actor.actorId, original, input));
+    const madeId = await this.repeats.findReversal(tx, actor.actorId, original, request);
     if (madeId !== null) {
       return { result: madeId, auditEntries: [] };
     }
@@ -241,6 +236,7 @@ export class JournalReversalService {
     if (blockers.length > 0) {
       throw journalEntryErrors.amendBlocked(blockers);
     }
+    await this.assertKeyIsFree(tx, actor, request.idempotencyKey);
     const number = await this.pickNumber(tx, companyId, original, input);
     assertFields(input, number);
     const period = await this.lockTargetPeriod(tx, companyId, input.postingDate, facts);
@@ -424,27 +420,20 @@ export class JournalReversalService {
     };
   }
 
-  /**
-   * The same key sent again, at once or later: the reversal the first request made, unless it was
-   * cancelled since; the entry is then told as changed. A key the caller used for another request
-   * is refused.
-   */
-  private async findReplay(
+  /** A key the caller made another entry under is refused before the unique index does it. */
+  private async assertKeyIsFree(
     tx: TTx,
     { companyId, actorId }: IPostingActor,
-    originalId: string,
     idempotencyKey: string | null,
-  ): Promise<string | null> {
+  ): Promise<void> {
     if (idempotencyKey === null) {
-      return null;
+      return;
     }
-    const row = await tx.journalEntry.findFirst({
+    const used = await tx.journalEntry.count({
       where: { companyId, createdById: actorId, idempotencyKey },
-      select: { id: true, reversesEntryId: true, status: true },
     });
-    if (row !== null && row.reversesEntryId !== originalId) {
+    if (used > 0) {
       throw journalEntryErrors.rejected('Idempotency-Key: already used for another request');
     }
-    return row === null || row.status === EJournalEntryStatus.Cancelled ? null : row.id;
   }
 }

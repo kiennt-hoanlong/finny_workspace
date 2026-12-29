@@ -35,6 +35,12 @@ interface IAmendmentAnswer {
   notices: IJournalNotice[];
 }
 
+/** What route 3.4 asks. */
+export interface IReversalRequest {
+  input: IReverseJournalEntryInput;
+  idempotencyKey: string | null;
+}
+
 /**
  * A correction sent again by whoever made it, as after an answer that never came or a button
  * pressed twice (FIN-01 mục 6 dòng 7): it is in the books already, so nothing is written and the
@@ -73,17 +79,17 @@ export class JournalCorrectionRepeatService {
     };
   }
 
-  /** "Ghi đảo": the id of the reversal in force. */
+  /**
+   * "Ghi đảo": the id of the reversal in force, known by the key it was made under, whatever became
+   * of the original since, or as the last change of the original. Either way it answers only what it
+   * was made from: with a box changed before it is sent again, the request is another one.
+   */
   async findReversal(
     tx: TTx,
     actorId: string,
     original: Pick<TCorrectedEntry, 'id' | 'status' | 'version' | 'updatedById'>,
-    input: IReverseJournalEntryInput,
+    { input, idempotencyKey }: IReversalRequest,
   ): Promise<string | null> {
-    const sent = { version: input.version, leaves: EJournalEntryStatus.Reversed };
-    if (!isLastChangedBy(original, actorId, sent)) {
-      return null;
-    }
     const made = await tx.journalEntry.findFirst({
       where: {
         reversesEntryId: original.id,
@@ -92,6 +98,7 @@ export class JournalCorrectionRepeatService {
       },
       select: {
         id: true,
+        idempotencyKey: true,
         postingDate: true,
         reversalBasis: true,
         documentNumberSource: true,
@@ -103,6 +110,11 @@ export class JournalCorrectionRepeatService {
       },
     });
     if (made === null) {
+      return null;
+    }
+    const hasItsKey = idempotencyKey !== null && made.idempotencyKey === idempotencyKey;
+    const sent = { version: input.version, leaves: EJournalEntryStatus.Reversed };
+    if (!hasItsKey && !isLastChangedBy(original, actorId, sent)) {
       return null;
     }
     const isSame = isSameReversal(
