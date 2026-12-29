@@ -3,6 +3,8 @@ import {
   EApiErrorCode,
   EAuditModule,
   ECompanyRole,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
   EPermissionAction,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -192,6 +194,46 @@ describe('EditEntryForm', () => {
     await waitFor(() => expect(reads).toHaveBeenCalled());
     expect(screen.queryByText('Không sửa được bút toán này')).not.toBeInTheDocument();
     expect(description).toHaveValue(`${journalEntryDetailFixture.description} và 2`);
+  });
+
+  it('names a document type stopped since, and asks for another one under the box (4e)', async () => {
+    const stopped = { id: 'dt-old', code: 'PCU', name: 'Phiếu chi cũ' };
+    renderDraft({ ...journalEntryDetailFixture, documentType: stopped });
+    server.use(
+      http.put('*/journal-entries/:id', () =>
+        HttpResponse.json(
+          {
+            code: EApiErrorCode.JournalEntryInvalid,
+            details: [
+              {
+                code: EJournalIssueCode.EntryReferenceInactive,
+                severity: EJournalIssueSeverity.Error,
+                field: 'documentTypeId',
+                params: { reference: stopped.code },
+              },
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+
+    const box = await screen.findByRole('combobox', { name: 'Loại chứng từ' });
+    expect(box).toHaveTextContent('Phiếu chi cũ');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    expect(
+      await screen.findByText(
+        'Loại chứng từ PCU không dùng được. Hãy chọn loại chứng từ đang dùng',
+      ),
+    ).toBeInTheDocument();
+    expect(box).toBeInvalid();
+    expect(screen.getByText('Sửa các ô và dòng được đánh dấu đỏ rồi lưu lại.')).toBeInTheDocument();
+
+    await userEvent.click(box);
+    await userEvent.click(screen.getByRole('option', { name: 'Phiếu kế toán' }));
+    await userEvent.click(box);
+    expect(screen.queryByRole('option', { name: 'Phiếu chi cũ' })).not.toBeInTheDocument();
   });
 
   it('says that nothing was saved when Finny is out of reach (MSG-CHUNG-34)', async () => {

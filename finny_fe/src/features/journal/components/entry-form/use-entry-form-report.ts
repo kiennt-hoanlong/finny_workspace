@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
 import { DATE_INVALID_KEY, getWriteErrorText, isApiError } from '@/lib';
-import { readIsoDate } from '@mindra-ui';
 
 import { formatEntryChange } from '../../entry-change-text';
 import { formatJournalErrorCode, useJournalIssueText } from '../../issue-text';
@@ -16,7 +15,13 @@ import type { FieldErrors } from 'react-hook-form';
 import type { TEntryFormValues } from '../../form-schemas';
 
 /** The boxes of "Thông tin chung" a sentence can go under. */
-const FIELD_NAMES = ['postingDate', 'documentDate', 'documentNumber'] as const;
+const FIELD_NAMES = [
+  'postingDate',
+  'documentDate',
+  'documentTypeId',
+  'documentNumber',
+  'currencyCode',
+] as const;
 
 export type TEntryFieldName = (typeof FIELD_NAMES)[number];
 
@@ -77,6 +82,8 @@ interface IEntryFormReportInput {
   values: TEntryFormValues;
   /** The document number on screen. */
   documentNumber: string;
+  /** The entry is in the books: what it lacks is said for "Lưu", not for posting it. */
+  isAmendment: boolean;
 }
 
 /**
@@ -89,6 +96,7 @@ export const useEntryFormReport = ({
   error,
   values,
   documentNumber,
+  isAmendment,
 }: IEntryFormReportInput): IEntryFormReport => {
   const { t } = useTranslation('journal');
   const { t: tCommon } = useTranslation('common');
@@ -97,7 +105,7 @@ export const useEntryFormReport = ({
   const slots = getEntryLineSlots(values);
   const describe = useJournalIssueText();
   const tell = (issue: IJournalIssue): string | null =>
-    describe(issue, { documentDate: readIsoDate(values.documentDate), slots, documentNumber });
+    describe(issue, { slots, documentNumber, isAmendment });
 
   const fieldTexts: IEntryFormReport['fieldTexts'] = {};
   // MSG-CHUNG-16 names the box of a date that is no real day.

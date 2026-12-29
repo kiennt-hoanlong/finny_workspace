@@ -190,7 +190,7 @@ describe('JournalEntryPage of a draft', () => {
     expect(await screen.findByText('Chưa ghi sổ được bút toán')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Công ty chưa khai kế toán trưởng. Hãy nhờ quản trị viên khai kế toán trưởng ở phần Công ty.',
+        'Mindra chưa khai báo kế toán trưởng. Hãy nhờ quản trị viên tại Hoàn Long khai báo ở màn hình Khai báo pháp nhân rồi ghi sổ',
       ),
     ).toBeInTheDocument();
   });

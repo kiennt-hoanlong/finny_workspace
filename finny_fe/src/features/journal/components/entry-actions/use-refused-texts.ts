@@ -10,11 +10,10 @@ import type { IJournalIssueContext } from '../../issue-text';
 
 /** The page shows each line as a row of its own, so a line is said by its own number. */
 const toIssueContext = (entry: IJournalEntryDetail): IJournalIssueContext => ({
-  documentDate: entry.documentDate,
   documentNumber: entry.documentNumber ?? entry.expectedDocumentNumber ?? '',
   slots: [...entry.lines]
     .sort((a, b) => a.lineNo - b.lineNo)
-    .map(({ lineNo, account, dueDate }) => ({ row: lineNo - 1, account, dueDate })),
+    .map(({ lineNo, account }) => ({ row: lineNo - 1, account })),
 });
 
 /**

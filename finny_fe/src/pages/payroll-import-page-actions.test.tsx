@@ -177,7 +177,7 @@ describe('PayrollImportPage actions', () => {
     [
       'the company names no chief accountant',
       { code: EApiErrorCode.ChiefAccountantMissing },
-      'Công ty chưa khai kế toán trưởng',
+      'Mindra chưa khai báo kế toán trưởng. Hãy nhờ quản trị viên tại Hoàn Long khai báo ở màn hình Khai báo pháp nhân rồi ghi sổ',
     ],
   ])('says why posting is refused when %s', async (_case, body, text) => {
     refuse('post', '*/payroll-imports/:id/post', { status: 409, body });

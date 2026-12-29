@@ -83,8 +83,8 @@ describe('getEntryLineSlots', () => {
     };
 
     expect(getEntryLineSlots(values)).toEqual([
-      { row: 1, side: 'debit', account: RENT, dueDate: null },
-      { row: 1, side: 'credit', account: PAYABLE, dueDate: '2027-02-28' },
+      { row: 1, side: 'debit', account: RENT },
+      { row: 1, side: 'credit', account: PAYABLE },
     ]);
   });
 });

@@ -18,6 +18,7 @@ import {
 } from '@mindra-ui';
 
 import { CurrencyField } from './currency-field';
+import { DocumentTypeField } from './document-type-field';
 import { EntryCard } from './entry-card';
 import styles from './entry-form.module.css';
 import { useOpenPeriodHint } from './use-open-period-hint';
@@ -130,22 +131,12 @@ export const GeneralInfoCard = ({
           />
           <FieldError>{fieldTexts.documentDate}</FieldError>
         </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-type`}>{t('entryForm.general.documentType')}</FieldLabel>
-          <Select
-            className={styles.select}
-            disabled={lockedFields.includes('documentTypeId')}
-            id={`${id}-type`}
-            {...register('documentTypeId')}
-          >
-            <SelectOption value="">{t('entryForm.general.none')}</SelectOption>
-            {lookups.documentTypes.map((type) => (
-              <SelectOption key={type.id} value={type.id}>
-                {type.name}
-              </SelectOption>
-            ))}
-          </Select>
-        </Field>
+        <DocumentTypeField
+          documentTypes={lookups.documentTypes}
+          error={fieldTexts.documentTypeId}
+          form={form}
+          isLocked={lockedFields.includes('documentTypeId')}
+        />
         <Field>
           <FieldLabel htmlFor={`${id}-number`}>{t('entryForm.general.documentNumber')}</FieldLabel>
           <Input
@@ -183,6 +174,7 @@ export const GeneralInfoCard = ({
         </Field>
         <CurrencyField
           currencies={lookups.currencies}
+          error={fieldTexts.currencyCode}
           form={form}
           onCurrencyChange={onCurrencyChange}
         />

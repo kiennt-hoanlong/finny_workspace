@@ -4,7 +4,7 @@ import { EJournalEntryInputMode } from '@finny/shared';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
+import { Field, FieldError, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
 import styles from './entry-form.module.css';
 
@@ -15,6 +15,8 @@ import type { TEntryFormApi } from './use-entry-lines';
 interface ICurrencyFieldProps {
   form: TEntryFormApi;
   currencies: IAccountingLookups['currencies'];
+  /** What the last save found wrong with the currency. */
+  error?: string;
   /** The currency of the entry changed: the lines follow. */
   onCurrencyChange: () => void;
 }
@@ -23,7 +25,12 @@ interface ICurrencyFieldProps {
  * "Loại tiền" of "Thông tin chung" (Bảng 4.2a). An entry has one currency and no rate of its own:
  * each line has the rate its two amounts give. "Cặp Nợ Có" is in dong only.
  */
-export const CurrencyField = ({ form, currencies, onCurrencyChange }: ICurrencyFieldProps) => {
+export const CurrencyField = ({
+  form,
+  currencies,
+  error,
+  onCurrencyChange,
+}: ICurrencyFieldProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
   const { control, register } = form;
@@ -38,6 +45,8 @@ export const CurrencyField = ({ form, currencies, onCurrencyChange }: ICurrencyF
     <Field className={styles.wide}>
       <FieldLabel htmlFor={id}>{t('entryForm.general.currency')}</FieldLabel>
       <Select
+        aria-describedby={error ? `${id}-error` : undefined}
+        aria-invalid={error ? true : undefined}
         className={styles.select}
         id={id}
         {...register('currencyCode', { onChange: onCurrencyChange })}
@@ -49,6 +58,7 @@ export const CurrencyField = ({ form, currencies, onCurrencyChange }: ICurrencyF
           </SelectOption>
         ))}
       </Select>
+      <FieldError id={`${id}-error`}>{error}</FieldError>
     </Field>
   );
 };
