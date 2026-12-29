@@ -363,6 +363,12 @@ export const EApiErrorCode = {
    */
   PartnerHasEntries: 'PARTNER_HAS_ENTRIES',
   /**
+   * The partner is the customer of a project, of any company and in any status: it is not deleted,
+   * only stopped (UC 4.8 3f, QT-12 a). No project is named: whoever deletes may have no role at its
+   * company.
+   */
+  PartnerIsProjectCustomer: 'PARTNER_IS_PROJECT_CUSTOMER',
+  /**
    * An entry in the books names the partner: its tax code, its kind and "Nước ngoài" no longer
    * change (UC 4.2 S3a, QT-26 a).
    */

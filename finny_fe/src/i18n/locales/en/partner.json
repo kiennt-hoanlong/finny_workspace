@@ -471,6 +471,7 @@
     "deleteRolledBack": "The deletion failed and nothing changed. Try again",
     "deleteBlocked": {
       "used": "This partner has been used, so it cannot be deleted",
+      "projectCustomer": "This partner is the customer of a project, so it cannot be deleted",
       "inMerge": "This partner took part in a confirmed merge, so it cannot be deleted",
       "hint": "Stop using it instead"
     },

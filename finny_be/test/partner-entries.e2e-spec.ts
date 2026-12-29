@@ -174,6 +174,36 @@ describe('Partners and the entries that name them (e2e)', () => {
       expect((await removePartner(minhAn.id)).status).toBe(204);
     });
 
+    it('refuses a partner that only a cancelled entry names', async () => {
+      const { minhAn } = books.partners;
+      const { id, version } = await save(paymentLines(books), true);
+      const cancelled = await app.api.post(`/journal-entries/${id}/cancel`, {
+        ...as(),
+        body: { version, reason: 'Lập nhầm' },
+      });
+      expect(cancelled.status).toBe(200);
+
+      expect((await removePartner(minhAn.id)).code).toBe(EApiErrorCode.PartnerHasEntries);
+    });
+
+    it('tells of the entries before the project the partner is the customer of (3a, then 3f)', async () => {
+      const { minhAn } = books.partners;
+      const draft = await save(paymentLines(books), false);
+      await app.prisma.project.create({
+        data: {
+          companyId: books.company.id,
+          code: 'DA-2027-03',
+          name: 'Cổng thanh toán',
+          customerPartnerId: minhAn.id,
+        },
+      });
+
+      expect((await removePartner(minhAn.id)).code).toBe(EApiErrorCode.PartnerHasEntries);
+
+      expect((await api.remove(draft.id, draft.version)).status).toBe(204);
+      expect((await removePartner(minhAn.id)).code).toBe(EApiErrorCode.PartnerIsProjectCustomer);
+    });
+
     it('lets no entry be posted with a partner deleted since the draft was saved', async () => {
       const { minhAn } = books.partners;
       const draft = await save(paymentLines(books), false);
