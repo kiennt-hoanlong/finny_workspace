@@ -219,7 +219,7 @@ describe('SessionsService', () => {
     const row = {
       id: SESSION_ID,
       userId: 'user-1',
-      user: { name: 'Trưởng bộ phận QC' },
+      user: { name: 'Trưởng bộ phận QC', employees: [{ status: 'ACTIVE' }] },
       ip: '203.0.113.10',
       userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0 Safari/537.36',
       activeCompany: { name: 'Mindra', shortName: null },
@@ -258,6 +258,23 @@ describe('SessionsService', () => {
     });
 
     it.each([
+      ['resigned everywhere', ['RESIGNED', 'RESIGNED'], null],
+      ['still working at one company', ['RESIGNED', 'ACTIVE'], 'Mindra'],
+      ['without any record', [], 'Mindra'],
+    ] as const)(
+      'names the company of the open session of someone %s as the server works it out (E96)',
+      async (_who, statuses, expected) => {
+        const employees = statuses.map((status) => ({ status }));
+        prisma.session.findMany.mockResolvedValue([{ ...row, user: { ...row.user, employees } }]);
+        prisma.session.count.mockResolvedValue(1);
+
+        const page = await service.findPageOf(['user-1'], undefined, { skip: 0, take: 50 });
+
+        expect(page.sessions[0]?.workingCompanyName).toBe(expected);
+      },
+    );
+
+    it.each([
       [ESessionState.Expired, { endedAt: null, expiresAt: { lte: NOW } }],
       [ESessionState.Ended, { endedAt: { not: null } }],
     ])('filters %s sessions', async (state, where) => {
@@ -271,10 +288,11 @@ describe('SessionsService', () => {
       );
     });
 
-    it('tells an expired and an ended session apart', async () => {
+    it('tells an expired and an ended session apart, each with the company it worked in (E97)', async () => {
+      const leaver = { ...row.user, employees: [{ status: 'RESIGNED' }] };
       prisma.session.findMany.mockResolvedValue([
-        { ...row, expiresAt: new Date('2026-06-01T11:00:00.000Z') },
-        { ...row, endedAt: NOW, expiresAt: NOW },
+        { ...row, user: leaver, expiresAt: new Date('2026-06-01T11:00:00.000Z') },
+        { ...row, user: leaver, endedAt: NOW, expiresAt: NOW },
       ]);
       prisma.session.count.mockResolvedValue(2);
 
@@ -283,6 +301,10 @@ describe('SessionsService', () => {
       expect(sessions.map(({ state }) => state)).toEqual([
         ESessionState.Expired,
         ESessionState.Ended,
+      ]);
+      expect(sessions.map(({ workingCompanyName }) => workingCompanyName)).toEqual([
+        'Mindra',
+        'Mindra',
       ]);
     });
 

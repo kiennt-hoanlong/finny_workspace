@@ -71,6 +71,7 @@ Coverage của phần bổ sung TASK-1358 (H46 đến H52, E69 đến E89, R33 �
 | Ngoài phạm vi | Bảng lịch sử dùng chung: kiểm ở TC-06 (E17, E20, E26, E27, R24, R33, R36). Các chỗ khác của UC 4.11 lệch đặc tả 25/12/2026. Dòng thời gian của FIN-21 UC-03 | — | Story, out_of_scope |
 | Câu hỏi mở | Không còn. Ô nạp sẵn và chữ cột Việc (câu 9), hai người sửa cùng lúc (câu 10), danh sách mục menu và tên gốc (câu 11): chủ dự án chốt 2026-12-25, theo đề xuất | — | E79, E75, R36, E85; story câu 12 đến 14 |
 | Rà soát 28/12/2026 | Ô lọc Từ ngày gõ ngày không có thật ở lượt đăng nhập, lịch sử hồ sơ nhân viên, đối soát số dư; phần chung ở FIN-02 US-02 | 3/3 | E95 |
+| Trạng thái (TASK-1430) | Phiên Đang mở của người đã nghỉ mọi nơi, còn làm một nơi, chưa có hồ sơ, làm việc lại; phiên Hết hạn, Đã kết thúc của người đã nghỉ | 6/6 | E96, E97 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | --- | --- | --- | --- |
@@ -253,6 +254,8 @@ Coverage của phần bổ sung TASK-1358 (H46 đến H52, E69 đến E89, R33 �
 | E93 | Mục 6 dòng 14, 17 (MSG-CHUNG-33, MSG-CHUNG-35) | TASK-1360. QTV mở Rà soát quyền, rồi mở tab Phiên đăng nhập, ở mỗi nơi: danh sách mất kết nối đúng lúc lần đọc tùy chọn bộ lọc trả 500. Kiểm: test frontend, app thật | Hai câu, mỗi câu đúng lý do của phần mình: thanh lọc hiện câu lỗi máy chủ kèm "Thử lại"; danh sách hiện "Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại" kèm "Tải lại", không hiện câu lỗi chung | PASS |
 | E94 | 4.12 luồng xem phiên 1; mục 6 dòng 14, 17; L-012, L-014, L-029 | TASK-1360. QTV mở tab Phiên đăng nhập, lần đọc danh sách người để chọn (`GET /access-review/sessions/filters`) lần lượt: trả 500; mất kết nối; mất kết nối cùng danh sách phiên; mở trang lúc ngoại tuyến; đọc lại bị lỗi khi đã chọn một người; trả 500 khi URL có `userId`. Sau mỗi lỗi bấm nút đọc lại. Kiểm: test frontend, app thật | Câu báo và nút "Thử lại" hoặc "Tải lại" hiện ngay trên danh sách, không cần mở ô Người dùng; danh sách phiên vẫn hiện. Đọc được thì câu báo mất. Danh sách cũng mất kết nối: chỉ một câu, một nút, bấm thì đọc lại cả hai. Đã chọn một người: giữ người đó và vẫn báo. URL có `userId` mà chưa đọc được: chỉ một khung lỗi của danh sách như R32 | PASS |
 | E95 | MSG-CHUNG-16, ô lọc (rà soát 28/12/2026) | Rà soát phiên, thẻ lượt đăng nhập; lịch sử hồ sơ nhân viên; đối soát số dư: gõ Từ ngày 31/06/2027, rời ô | Như FIN-03 US-01 E13 ở cả ba màn: không lọc, địa chỉ trang không mang ngày sai, câu dưới ô | PASS |
+| E96 | TASK-1430. 4.1 bước 5c, 4.12 phiên 1 | Người còn vai trò, có phiên mở từ trước, nghỉ việc ở mọi pháp nhân mà tài khoản còn mở; sau đó làm việc lại. Kiểm: unit test, e2e | Phiên vẫn hiện; cột Pháp nhân đang làm việc là "Chưa chọn", như phiên mở sau khi nghỉ; làm việc lại thì hiện lại pháp nhân của phiên. Người còn làm ở một pháp nhân khác, hoặc chưa có hồ sơ nào, thì hiện pháp nhân như thường | PASS |
+| E97 | TASK-1430. 4.12 phiên 1 | Phiên Đã kết thúc hoặc Hết hạn của người ở E96. Kiểm: unit test, e2e | Giữ pháp nhân lúc phiên còn mở, vì là lịch sử | PASS |
 | R33 | S1a, MSG-CHUNG-14 | TASK-1358. Trong hộp Sửa, xóa trống ô Tên vai trò rồi bấm Lưu; gõ toàn khoảng trắng rồi bấm Lưu. Kiểm: test frontend | Câu S1a hiện dưới ô, ô tô đỏ, hộp vẫn mở; không lưu, không có dòng nhật ký | PASS |
 | R34 | S1b, trùng vai trò | TASK-1358. Đổi tên vai trò Thủ quỹ thành "kế toán" (khác hoa thường với vai trò Kế toán). Kiểm: test frontend, e2e | Câu S1b thứ nhất nêu tên hiển thị của vai trò đang dùng tên đó, hiện dưới ô; không lưu, không tin, không dòng nhật ký; hộp giữ chữ đã gõ | PASS |
 | R35 | S1b, trùng mục menu | TASK-1358. Đổi tên một vai trò thành "nhân viên". Kiểm: test frontend, e2e | Câu S1b thứ hai nêu tên màn hình "Nhân viên"; không lưu | PASS |
@@ -338,6 +341,8 @@ TASK-1358, chạy 2026-12-25:
 - artifacts/R46-buoc-1-phien-da-ket-thuc.png: R46, về màn hình đăng nhập với câu 6a.
 
 ## Ghi chú kết quả
+
+TASK-1430, chạy 2026-12-29: E96, E97, 2 PASS, bằng unit test và e2e với cơ sở dữ liệu thật. Phiên của tài khoản không giữ vai trò ở pháp nhân nào không hiện ở tab Phiên đăng nhập là đúng, theo trả lời của BA ở issue #105 của finny-tai-lieu-ba.
 
 Lần chạy 2026-12-25 (TASK-1358), trên app thật với dữ liệu của lệnh cài đặt, trình duyệt và API: 42 PASS, 0 FAIL. H17, E21, R18 (sửa vai trò qua API) chạy lại cùng H46, R33 đến R36, vẫn PASS.
 
