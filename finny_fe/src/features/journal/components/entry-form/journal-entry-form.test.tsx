@@ -5,6 +5,7 @@ import {
   ECashFlowIndicatorSource,
   EDocumentNumberSource,
   EExchangeRateType,
+  EJournalEntryKind,
   EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
@@ -63,6 +64,7 @@ const renderAmendForm = (saveError: unknown = null, entry: IJournalEntry = poste
       amendedEntryId={entry.id}
       defaultValues={toSavedEntryFormValues(entry)}
       generalInfoExtra={<input aria-label="Lý do" />}
+      isReversal={entry.kind === EJournalEntryKind.Reversal}
       isSaving={false}
       lockedFields={['documentTypeId', 'documentNumber']}
       lookups={accountingLookupsFixture}
@@ -150,9 +152,11 @@ describe('JournalEntryForm', () => {
   );
 
   it.each([
-    ['says so of a line the system fills', posted.cashFlowLines, 1],
-    ['says nothing of a line an accountant split', splitCashLines, 0],
-  ])('the indicator of a cash line: %s', async (_case, cashFlowLines, count) => {
+    ['says so of a line the system fills', {}, 1],
+    ['says nothing of a line an accountant split', { cashFlowLines: splitCashLines }, 0],
+    // It keeps the indicator of the entry it turns around, whatever the accounts would give it.
+    ['says nothing of a reversal', { kind: EJournalEntryKind.Reversal }, 0],
+  ])('the indicator of a cash line: %s', async (_case, change, count) => {
     server.use(
       http.post('*/journal-entries/validate', () =>
         HttpResponse.json({
@@ -164,7 +168,7 @@ describe('JournalEntryForm', () => {
         }),
       ),
     );
-    renderAmendForm(null, { ...posted, cashFlowLines });
+    renderAmendForm(null, { ...posted, ...change });
 
     // The preview has answered: what it says of the cash lines is on screen too.
     expect(await screen.findByText('đối ứng 2')).toBeInTheDocument();

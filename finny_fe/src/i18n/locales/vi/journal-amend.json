@@ -24,15 +24,12 @@
     "FINANCIAL_STATEMENTS_ISSUED": "Năm {{year}} đã phát hành báo cáo tài chính. Hãy lập bút toán sửa sai sót ghi vào năm đang mở",
     "PENDING_REVERSAL_DRAFT": "{{entryNumber}} còn một bút toán đảo Nháp lập từ trước. Hãy xóa bút toán đảo Nháp đó rồi ghi đảo lại",
     "REVERSAL_YEAR_HAS_NO_OPEN_PERIOD": "Năm {{year}} không còn kỳ đang mở. Hãy nhờ Kế toán trưởng mở lại kỳ {{period}}",
-    "REVERSAL_DATE_BEFORE_ORIGINAL": "Ngày hạch toán của bút toán đảo không được trước ngày hạch toán của bút toán gốc {{date}}. Hãy chọn lại ngày",
     "REVERSAL_DATE_OTHER_FISCAL_YEAR": "Ngày hạch toán của bút toán đảo phải thuộc năm {{year}} vì năm này chưa phát hành báo cáo tài chính. Hãy chọn lại ngày",
     "STATUS_NOT_POSTED": "Bút toán không còn ở trạng thái Đã ghi sổ nên không {{verb}} được. Hãy tải lại trang để xem trạng thái mới",
     "KIND_NOT_NORMAL": "Bút toán đảo, bút toán kết chuyển và bút toán hệ thống tự sinh không {{verb}} được",
     "HAS_SOURCE_DOCUMENT": "Bút toán sinh từ chứng từ nguồn. Hãy sửa trên chứng từ nguồn",
     "LINE_REFERENCED": "Có phân hệ khác đang dùng dòng của bút toán này nên không {{verb}} được",
-    "POSTING_DATE_OTHER_FISCAL_YEAR": "Ngày hạch toán phải nằm trong năm {{year}}. Muốn chuyển sang năm khác, hãy hủy bút toán này rồi lập bút toán mới",
-    "DOCUMENT_DATE_OTHER_YEAR": "Ngày chứng từ phải nằm trong năm {{year}} vì số chứng từ đã cấp cho năm đó. Muốn chuyển sang năm khác, hãy hủy bút toán này rồi lập bút toán mới",
-    "DOCUMENT_DATE_OTHER_MONTH": "Ngày chứng từ phải nằm trong tháng {{month}} vì số chứng từ đã cấp cho tháng đó. Muốn chuyển sang tháng khác, hãy hủy bút toán này rồi lập bút toán mới",
+    "ORIGINAL_NUMBER_TAKEN": "Số chứng từ {{documentNumber}} của bút toán gốc {{entryNumber}} đã được dùng ở bút toán {{holderNumber}} nên không hủy được bút toán đảo. Hãy hủy bút toán {{holderNumber}} rồi hủy lại bút toán đảo",
     "unknown": "Bút toán chưa {{verb}} được lúc này. Hãy tải lại trang rồi thử lại"
   },
   "undone": {
@@ -51,6 +48,14 @@
     "failed": "Chưa hủy được bút toán",
     "done": "Đã hủy bút toán {{entryNumber}}"
   },
+  "reversal": {
+    "title": "Bút toán đảo",
+    "amend": "{{entryNumber}} là bút toán đảo của {{originalNumber}}. Bạn vẫn muốn sửa?",
+    "cancel": "{{entryNumber}} là bút toán đảo của {{originalNumber}}. Hủy thì {{originalNumber}} trở về Đã ghi sổ. Bạn vẫn muốn hủy?",
+    "keep": "Không",
+    "confirmAmend": "Vẫn sửa",
+    "confirmCancel": "Vẫn hủy"
+  },
   "reason": "Lý do",
   "reverse": {
     "title": "Ghi đảo bút toán {{entryNumber}}",
@@ -66,7 +71,6 @@
     "basisPlaceholder": "Ví dụ: văn bản, điều khoản bắt buộc phải đảo",
     "basisRequired": "Chưa nhập Căn cứ quy định. Hãy nhập Căn cứ quy định",
     "files": "Tệp căn cứ",
-    "filesRequired": "Chưa đính kèm Tệp căn cứ. Hãy đính kèm tệp căn cứ",
     "fileLimit": "Mỗi lần ghi đảo chỉ gắn tối đa {{count}} tệp căn cứ. Hãy bỏ bớt một tệp bằng nút Bỏ tệp rồi chọn lại",
     "fieldRefused": "Giá trị này chưa đúng. Hãy sửa rồi bấm Ghi đảo",
     "keep": "Không",

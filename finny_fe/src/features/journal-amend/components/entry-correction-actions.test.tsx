@@ -15,6 +15,7 @@ import {
   journalAmendRefusalFixtures,
   lockedJournalAmendCheckFixture,
   orbisJournalEntryDetailFixture,
+  orbisReversalDetailFixture,
   pendingReversalAmendCheckFixture,
   renderWithProviders,
   server,
@@ -202,6 +203,79 @@ describe('EntryCorrectionActions', () => {
     expect(screen.getByRole('link', { name: 'Lập lại bút toán đúng' })).toHaveAttribute(
       'href',
       copyJournalEntryPath(entry.id, EJournalEntryCopyKind.Redo),
+    );
+  });
+});
+
+describe('EntryCorrectionActions of a reversal (UC 4.5, 1d)', () => {
+  const reversal = orbisReversalDetailFixture;
+
+  it('asks before "Sửa" opens its page (Figma 1665:219445)', async () => {
+    answerCheck(journalAmendCheckFixture);
+    const { router } = renderActions(reversal);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Bút toán đảo' });
+    expect(dialog).toHaveTextContent(
+      'BT-2027-00006 là bút toán đảo của BT-2027-00005. Bạn vẫn muốn sửa?',
+    );
+    expect(router.state.location.pathname).toBe(journalEntryPath(reversal.id));
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn sửa' }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(journalEntryAmendPath(reversal.id)),
+    );
+  });
+
+  it('leaves it as it is on "Không"', async () => {
+    answerCheck(journalAmendCheckFixture);
+    const { router } = renderActions(reversal);
+    await userEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Bút toán đảo' });
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Không' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.state.location.pathname).toBe(journalEntryPath(reversal.id));
+  });
+
+  it('says which entry "Hủy bút toán" gives back, then cancels on "Vẫn hủy" (Figma 1818:448024)', async () => {
+    const sent: unknown[] = [];
+    answerCheck(journalAmendCheckFixture);
+    server.use(
+      http.post('*/journal-entries/:id/cancel', async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(reversal);
+      }),
+    );
+    renderActions(reversal);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy bút toán' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Bút toán đảo' });
+    expect(dialog).toHaveTextContent(
+      'BT-2027-00006 là bút toán đảo của BT-2027-00005. Hủy thì BT-2027-00005 trở về Đã ghi sổ. Bạn vẫn muốn hủy?',
+    );
+    await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Đảo nhầm bút toán');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn hủy' }));
+
+    expect(await screen.findByText('Đã hủy bút toán BT-2027-00006')).toBeVisible();
+    expect(sent).toEqual([{ version: reversal.version, reason: 'Đảo nhầm bút toán' }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says that the number of the original went to another entry since', async () => {
+    const { originalNumberTaken } = journalAmendBlockerFixtures;
+    answerCheck({
+      ...journalAmendCheckFixture,
+      cancel: { allowed: false, blockers: [originalNumberTaken] },
+    });
+    renderActions(reversal);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy bút toán' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Chưa hủy được bút toán' })).toHaveTextContent(
+      'Hãy hủy bút toán BT-2027-00009 rồi hủy lại bút toán đảo',
     );
   });
 });

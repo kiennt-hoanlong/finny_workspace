@@ -8,6 +8,7 @@ import {
   EJournalEntryKind,
   EJournalEntryRelation,
   EJournalEntryStatus,
+  EJournalHistoryAction,
   EPermissionAction,
 } from '@finny/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -26,7 +27,7 @@ import {
 
 import { JournalEntryDetail } from './journal-entry-detail';
 
-import type { IJournalEntryDetail } from '@finny/shared';
+import type { IJournalEntryDetail, IRelatedJournalEntry } from '@finny/shared';
 
 import type { IEntryDetailSlots, IEntrySlotProps } from './entry-detail-slots';
 
@@ -260,6 +261,63 @@ describe('JournalEntryDetail', () => {
       '/ledger/entries/je-2',
     );
     expect(screen.getByText('Đảo')).toBeInTheDocument();
+  });
+
+  /** Cancelled, it turns nothing around any more, and the entry still tells of it. */
+  const cancelledReversal: IRelatedJournalEntry = {
+    relation: EJournalEntryRelation.Reversal,
+    id: 'je-2',
+    entryNumber: 'BT-2027-00002',
+    status: EJournalEntryStatus.Cancelled,
+    kind: EJournalEntryKind.Reversal,
+    postingDate: '2027-01-25',
+    reason: 'Ghi trùng hóa đơn đã có ở phiếu chi',
+  };
+
+  /** What the row of an entry of "Bút toán liên quan" says that entry is. */
+  const kindOf = (entryNumber: string) =>
+    within(screen.getByRole('row', { name: new RegExp(entryNumber) })).getAllByRole('cell')[1]
+      ?.textContent;
+
+  it('names the reversal in force, not the one cancelled before it (UC 4.5, 1d)', () => {
+    renderDetail({
+      ...postedJournalEntryDetailFixture,
+      status: EJournalEntryStatus.Reversed,
+      related: [
+        cancelledReversal,
+        {
+          ...cancelledReversal,
+          id: 'je-3',
+          entryNumber: 'BT-2027-00003',
+          status: EJournalEntryStatus.Posted,
+        },
+      ],
+    });
+
+    expect(screen.getByText('Bút toán này đã bị đảo bởi BT-2027-00003')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mở bút toán đảo' })).toHaveAttribute(
+      'href',
+      '/ledger/entries/je-3',
+    );
+    expect(kindOf('BT-2027-00002')).toBe('ĐảoĐã hủy');
+    expect(kindOf('BT-2027-00003')).toBe('Đảo');
+  });
+
+  it('shows an entry back on the books once its reversal is cancelled (UC 4.5, 1d)', async () => {
+    const event = {
+      id: 'al-3',
+      action: EJournalHistoryAction.CancelReversal,
+      actor: chiefAccountant,
+      at: '2027-01-26T02:00:00.000Z',
+    };
+    server.use(http.get('*/journal-entries/:id/history', () => HttpResponse.json([event])));
+    renderDetail({ ...postedJournalEntryDetailFixture, related: [cancelledReversal] });
+
+    expect(screen.queryByText(/^Bút toán này đã bị đảo/)).not.toBeInTheDocument();
+    expect(kindOf('BT-2027-00002')).toBe('ĐảoĐã hủy');
+    expect(
+      await screen.findByText(/Nguyễn Minh Khoa hủy bút toán đảo lúc 26\/01\/2027 09:00/),
+    ).toBeInTheDocument();
   });
 
   it('names the entry a reversal turns around, and why (UC 4.7, 9b)', () => {

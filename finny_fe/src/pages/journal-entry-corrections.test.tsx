@@ -22,6 +22,7 @@ import {
   lockedJournalAmendCheckFixture,
   mindraFixture,
   orbisJournalEntryDetailFixture,
+  orbisReversalDetailFixture,
   renderWithProviders,
   retypeDay,
   reversedJournalEntryFixture,
@@ -103,6 +104,15 @@ const sendReversal = async (): Promise<HTMLElement> => {
   return dialog;
 };
 
+/** Types the reason of "Hủy bút toán" on the page of the entry and sends it; the dialog. */
+const sendCancellation = async (): Promise<HTMLElement> => {
+  await userEvent.click(await screen.findByRole('button', { name: 'Hủy bút toán' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Hủy bút toán' });
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Lý do' }), 'Hợp đồng hủy');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy bút toán' }));
+  return dialog;
+};
+
 describe('UF-2 once the entry read again has changed', () => {
   it('says the entry is cancelled, though it now allows nothing of the dialog', async () => {
     const written = serveEntry(() => ({
@@ -117,10 +127,7 @@ describe('UF-2 once the entry read again has changed', () => {
     );
     renderAt(ENTRY_PATH);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Hủy bút toán' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Hủy bút toán' });
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Lý do' }), 'Hợp đồng hủy');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy bút toán' }));
+    await sendCancellation();
 
     expect(await screen.findByText('Đã hủy bút toán BT-2027-00005')).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -310,5 +317,20 @@ describe('UF-2 once the entry read again has changed', () => {
     expect(await screen.findByText('Đã đính kèm tệp vào bút toán BT-2027-00005')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Đính kèm tệp' })).not.toBeInTheDocument();
+  });
+
+  it('opens the form of a reversal on "Vẫn sửa", which is not asked again (UC 4.5, 1d)', async () => {
+    const reversal = orbisReversalDetailFixture;
+    const reversalPath = `/ledger/entries/${reversal.id}`;
+    server.use(http.get(`*/journal-entries/${reversal.id}`, () => HttpResponse.json(reversal)));
+    const { router } = renderAt(reversalPath);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Bút toán đảo' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn sửa' }));
+
+    expect(await screen.findByRole('textbox', { name: 'Lý do' })).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`${reversalPath}/amend`);
   });
 });

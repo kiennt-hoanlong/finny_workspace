@@ -294,6 +294,18 @@ describe('the frames', () => {
     );
   });
 
+  it('leads the address "Ghi đảo" had of its own to the entry it was about (UC 4.5)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_LEDGER] });
+    const { router } = renderApp('/ledger/entries/je-1/reverse');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /^Chi tiết bút toán/ }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/ledger/entries/je-1');
+    // Not a step of the history: "Back" would only lead here again.
+    expect(router.state.historyAction).toBe('REPLACE');
+  });
+
   it('opens a code-change request to a user without any cell of FIN-03 (Q21)', async () => {
     // The CEO who approves it may not see the partner directory.
     beSignedIn({ ...sessionUserFixture, permissions: [] });

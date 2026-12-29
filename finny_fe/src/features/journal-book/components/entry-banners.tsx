@@ -1,12 +1,8 @@
-import {
-  EJournalEntryAction,
-  EJournalEntryKind,
-  EJournalEntryRelation,
-  EJournalEntryStatus,
-} from '@finny/shared';
+import { EJournalEntryAction, EJournalEntryKind, EJournalEntryStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { findOriginalEntry, findReversalInForce } from '@/features/journal';
 import { formatVnDateTime } from '@/lib';
 import { Callout } from '@mindra-ui';
 
@@ -50,7 +46,7 @@ const CancelledBanner = ({ entry }: IEntrySlotProps) => {
 const ReversedBanner = ({ entry, isMisaVersion = false }: IEntryBannersProps) => {
   const { t } = useTranslation('journalBook');
   const getLink = useRelatedEntryLink(isMisaVersion);
-  const reversal = entry.related.find((item) => item.relation === EJournalEntryRelation.Reversal);
+  const reversal = findReversalInForce(entry);
   const title = t('entry.banner.reversedTitle', {
     reversal: reversal?.entryNumber ?? t('entry.noEntryNumber'),
   });
@@ -68,8 +64,7 @@ const ReversedBanner = ({ entry, isMisaVersion = false }: IEntryBannersProps) =>
 /** UC 4.7 9b: a reversal names the entry it turns around, and why. */
 const ReversalBanner = ({ entry }: IEntrySlotProps) => {
   const { t } = useTranslation('journalBook');
-  const original = entry.related.find((item) => item.relation === EJournalEntryRelation.Original);
-  const number = original?.entryNumber ?? t('entry.noEntryNumber');
+  const number = findOriginalEntry(entry)?.entryNumber ?? t('entry.noEntryNumber');
   return <Callout title={t('entry.banner.reversalOf', { original: number })} tone="info" />;
 };
 
