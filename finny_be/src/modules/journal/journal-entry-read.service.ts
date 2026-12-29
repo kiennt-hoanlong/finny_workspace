@@ -11,10 +11,16 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
+import { EmployeePostingNameService } from './employee-posting-name.service';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
 import { composeAllowedActions } from './journal-entry-actions.rules';
 import { journalEntryErrors } from './journal-entry.errors';
-import { ENTRY_VIEW_SELECT, IEntryViewOptions, toJournalEntryView } from './journal-entry.view';
+import {
+  ENTRY_VIEW_SELECT,
+  IEntryViewOptions,
+  TEntryViewRow,
+  toJournalEntryView,
+} from './journal-entry.view';
 
 type TTx = Prisma.TransactionClient;
 
@@ -44,6 +50,7 @@ export class JournalEntryReadService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
+    private readonly postingNames: EmployeePostingNameService,
   ) {}
 
   /** `null` when the company has no such entry. Reads with `db`, a transaction's own included. */
@@ -57,7 +64,14 @@ export class JournalEntryReadService {
       where: { id, companyId },
       select: ENTRY_VIEW_SELECT,
     });
-    return row === null ? null : toJournalEntryView(row, options);
+    return row === null ? null : toJournalEntryView(await this.withPostedNames(db, row), options);
+  }
+
+  /** A posted entry shows its employees under the names of that day; a draft, under today's. */
+  private async withPostedNames<T extends TEntryViewRow>(db: TTx, row: T): Promise<T> {
+    return row.postedAt === null
+      ? row
+      : { ...row, lines: await this.postingNames.asPosted(db, row.lines) };
   }
 
   /** The entry a write just made or changed, as its author reads it. */
@@ -83,10 +97,13 @@ export class JournalEntryReadService {
     if (row === null) {
       throw journalEntryErrors.notFound();
     }
-    const related = await this.findRelated(companyId, row);
+    const [related, named] = await Promise.all([
+      this.findRelated(companyId, row),
+      this.withPostedNames(this.prisma, row),
+    ]);
     const periodIsLocked = row.period.status === LockStatus.LOCKED;
     return {
-      ...toJournalEntryView(row, { canSeePayroll: seesPayroll(access) }),
+      ...toJournalEntryView(named, { canSeePayroll: seesPayroll(access) }),
       period: {
         id: row.period.id,
         fiscalYear: row.period.fiscalYear.year,

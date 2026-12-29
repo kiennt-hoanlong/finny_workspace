@@ -12,5 +12,6 @@ export const makeDefaultAccount = (overrides: Partial<IDefaultAccount> = {}): ID
   side: EEntrySide.Credit,
   account: { id: 'acc-1111', code: '1111', name: 'Tiền Việt Nam' },
   status: ECatalogStatus.Active,
+  updatedAt: '2027-01-12T03:05:00.000Z',
   ...overrides,
 });

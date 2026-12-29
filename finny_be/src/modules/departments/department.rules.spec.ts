@@ -1,10 +1,12 @@
-import { EApiErrorCode, EDepartmentStatus } from '@finny/shared';
+import { EApiErrorCode, EDepartmentStaffIssue, EDepartmentStatus } from '@finny/shared';
 import { EmployeeStatus } from '@prisma/client';
 import {
   checkDepartmentFields,
   checkHeadCandidate,
+  checkInactiveLocks,
   computeDepartmentActions,
   computeHrWriteRights,
+  findStaffLeft,
   IHeadCandidate,
 } from './department.rules';
 
@@ -26,6 +28,41 @@ describe('department rules', () => {
       { field: 'name', code: EApiErrorCode.FieldRequired, mentions: [] },
     ]);
     expect(checkDepartmentFields({ code: 'QC', name: 'Bộ phận QC' }, () => true)).toEqual([]);
+  });
+
+  it.each([
+    ['KT-1_a.B', []],
+    ['KẾ', [EApiErrorCode.DepartmentCodeInvalid]],
+    ['K T', [EApiErrorCode.DepartmentCodeInvalid]],
+    ['K/T', [EApiErrorCode.DepartmentCodeInvalid]],
+    ['', [EApiErrorCode.FieldRequired]],
+  ])('takes letters without marks, digits and - _ . in a new code: %j', (code, codes) => {
+    const errors = checkDepartmentFields({ code, name: 'Nhóm' }, () => true);
+
+    expect(errors.map((error) => error.code)).toEqual(codes);
+  });
+
+  it('locks every field but the mark of an inactive department (step 4)', () => {
+    const all = { name: true, parentId: true, head: true };
+    const none = { name: false, parentId: false, head: false };
+
+    expect(checkInactiveLocks(EDepartmentStatus.Active, all)).toEqual([]);
+    expect(checkInactiveLocks(EDepartmentStatus.Inactive, none)).toEqual([]);
+    expect(checkInactiveLocks(EDepartmentStatus.Inactive, all).map(({ field }) => field)).toEqual([
+      'name',
+      'parentId',
+      'headEmployeeId',
+    ]);
+  });
+
+  it('names who is left in a department that is to stop, the employees first (5c)', () => {
+    const employees = { code: EDepartmentStaffIssue.ActiveEmployees, count: 3 };
+    const head = { code: EDepartmentStaffIssue.Head };
+
+    expect(findStaffLeft({ activeEmployees: 0, headUserId: null })).toEqual([]);
+    expect(findStaffLeft({ activeEmployees: 3, headUserId: null })).toEqual([employees]);
+    expect(findStaffLeft({ activeEmployees: 0, headUserId: 'user-qc' })).toEqual([head]);
+    expect(findStaffLeft({ activeEmployees: 3, headUserId: 'user-qc' })).toEqual([employees, head]);
   });
 
   describe('checkHeadCandidate (3d, QT-17 d, g)', () => {

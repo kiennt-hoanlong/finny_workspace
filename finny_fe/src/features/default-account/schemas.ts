@@ -20,6 +20,7 @@ export const defaultAccountSchema = z.object({
   side: z.enum(EEntrySide),
   account: codedRefSchema,
   status: z.enum(ECatalogStatus),
+  updatedAt: z.string(),
 }) satisfies z.ZodType<IDefaultAccount>;
 
 export const defaultAccountListSchema = z.array(defaultAccountSchema);

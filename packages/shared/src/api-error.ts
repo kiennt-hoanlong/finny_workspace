@@ -75,8 +75,11 @@ export const EApiErrorCode = {
   // From here down to `DepartmentHrFlagTaken`, the codes are answered inside `fieldErrors`, as
   // `UserLocked` (S1d, 3d) and `CannotActOnSelf` (QT-17 g) also are on a company or department form.
   FieldRequired: 'FIELD_REQUIRED',
-  /** `mentions`: the code already taken. */
+  /** Another company has this code, whatever the case (QT-12 a). `mentions`: its code. */
   CompanyCodeTaken: 'COMPANY_CODE_TAKEN',
+  /** A character other than letters without marks, digits and - _ . (UC 4.6, 4b). */
+  CompanyCodeInvalid: 'COMPANY_CODE_INVALID',
+  CompanyAddressTooLong: 'COMPANY_ADDRESS_TOO_LONG',
   /** `mentions`: the code of the company that holds it. */
   CompanyTaxCodeTaken: 'COMPANY_TAX_CODE_TAKEN',
   CompanyTaxCodeInvalid: 'COMPANY_TAX_CODE_INVALID',
@@ -88,6 +91,8 @@ export const EApiErrorCode = {
   CompanyRootHasNoParent: 'COMPANY_ROOT_HAS_NO_PARENT',
   /** Out of range, more than two decimals, not a number, or sent without a parent. */
   OwnershipRatioInvalid: 'OWNERSHIP_RATIO_INVALID',
+  /** Well written, but 50 or less: too little to be the parent (UC 4.6, 4c). */
+  OwnershipRatioTooLow: 'OWNERSHIP_RATIO_TOO_LOW',
   /** `mentions`: the person, who does not hold the chief accountant role at this company. */
   ChiefAccountantRoleMissing: 'CHIEF_ACCOUNTANT_ROLE_MISSING',
   /** Dual roles cannot be turned off: `mentions` lists everyone holding such a pair here (S1c). */
@@ -96,6 +101,8 @@ export const EApiErrorCode = {
   DualRoleEvidenceInvalid: 'DUAL_ROLE_EVIDENCE_INVALID',
   /** QT-80 d: an active cash source is kept by someone who is no cashier. `mentions`: its name. */
   DualRoleCustodianNotCashier: 'DUAL_ROLE_CUSTODIAN_NOT_CASHIER',
+  /** A new code has a character outside `DEPARTMENT_CODE_PATTERN`. */
+  DepartmentCodeInvalid: 'DEPARTMENT_CODE_INVALID',
   /** `mentions`: the name of the company, the code already taken. */
   DepartmentCodeTaken: 'DEPARTMENT_CODE_TAKEN',
   /** Another company's, inactive, missing, the department itself or one below it (3c). */
@@ -109,6 +116,8 @@ export const EApiErrorCode = {
    * sự". `mentions`: the name of the company, the code of that department.
    */
   DepartmentHrFlagTaken: 'DEPARTMENT_HR_FLAG_TAKEN',
+  /** UC 4.7 step 4, in `fieldErrors`: of an inactive department only that mark changes. */
+  DepartmentInactiveFieldLocked: 'DEPARTMENT_INACTIVE_FIELD_LOCKED',
 
   /** Someone else changed the company after the page was loaded, its status included. */
   CompanyChanged: 'COMPANY_CHANGED',
@@ -126,6 +135,11 @@ export const EApiErrorCode = {
   DepartmentChanged: 'DEPARTMENT_CHANGED',
   /** It still has an active child department (5a). */
   DepartmentHasActiveChildren: 'DEPARTMENT_HAS_ACTIVE_CHILDREN',
+  /**
+   * Someone works there, or it has a head (5c). `mentions`: its name. `details`: a
+   * `TDepartmentStaffIssue` each, the employees first.
+   */
+  DepartmentHasStaff: 'DEPARTMENT_HAS_STAFF',
   /** `mentions`: the code of the inactive parent (5b). */
   DepartmentParentInactive: 'DEPARTMENT_PARENT_INACTIVE',
   /** An employee record, working or not, or a child department names it (6a). */
@@ -188,6 +202,17 @@ export const EApiErrorCode = {
   ChangedSinceReadByYou: 'CHANGED_SINCE_READ_BY_YOU',
   /** What a button asks was just done by someone else, as a partner already stopped (MSG-CHUNG-04). */
   DoneBySomeoneElse: 'DONE_BY_SOMEONE_ELSE',
+  /**
+   * The same, for a catalogue of FIN-02, naming the record and who (FIN-01 mục 6 dòng 7,
+   * MSG-CHUNG-02). `mentions`: the kind of record (`EAuditObjectType`), what tells it from the
+   * others of its kind in two parts (the second may be ''), then who, their role when they hold
+   * just one, when.
+   */
+  RecordChanged: 'RECORD_CHANGED',
+  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the record, when. */
+  RecordChangedByYou: 'RECORD_CHANGED_BY_YOU',
+  /** It was deleted since it was read (MSG-CHUNG-10). `mentions`: as `RecordChanged`. */
+  RecordRemoved: 'RECORD_REMOVED',
   // FIN-01 employee records and payroll account requests (UC 4.8). The codes down to
   // `EmployeeIsDepartmentHead` are answered inside `fieldErrors`.
   /** 5b. `mentions`: the code, the company. */
@@ -1025,7 +1050,7 @@ export const EApiErrorCode = {
   DefaultAccountAccountNotAllowed: 'DEFAULT_ACCOUNT_ACCOUNT_NOT_ALLOWED',
   /** QT-02 b: an inactive voucher type. `mentions`: its code. */
   DefaultAccountVoucherTypeNotActive: 'DEFAULT_ACCOUNT_VOUCHER_TYPE_NOT_ACTIVE',
-  /** QT-93 e. `mentions`: the status the row has now. */
+  /** FIN-01 mục 6 dòng 12: someone else stopped it, or used it again, first. */
   DefaultAccountStatusChanged: 'DEFAULT_ACCOUNT_STATUS_CHANGED',
   /**
    * UC 4.2 nhánh 1c: an active sample entry uses the account. `mentions`: the account code, then

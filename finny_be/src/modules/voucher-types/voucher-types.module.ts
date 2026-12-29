@@ -6,6 +6,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { NumberingRulesModule } from '../numbering-rules/numbering-rules.module';
 import { VoucherAttachmentRulesService } from './voucher-attachment-rules.service';
 import { VoucherTypeReadsService } from './voucher-type-reads.service';
+import { VoucherTypeVersionsService } from './voucher-type-versions.service';
 import { VoucherTypeWritesService } from './voucher-type-writes.service';
 import { VoucherTypesController } from './voucher-types.controller';
 
@@ -19,7 +20,12 @@ import { VoucherTypesController } from './voucher-types.controller';
     NumberingRulesModule,
   ],
   controllers: [VoucherTypesController],
-  providers: [VoucherTypeReadsService, VoucherTypeWritesService, VoucherAttachmentRulesService],
+  providers: [
+    VoucherTypeReadsService,
+    VoucherTypeVersionsService,
+    VoucherTypeWritesService,
+    VoucherAttachmentRulesService,
+  ],
   exports: [VoucherTypeReadsService],
 })
 export class VoucherTypesModule {}

@@ -114,10 +114,6 @@
     "DEFAULT_ACCOUNT_TAKEN": "Đã có tài khoản ngầm định cho tổ hợp này. Hãy sửa dòng đã có",
     "DEFAULT_ACCOUNT_ACCOUNT_NOT_ALLOWED": "Tài khoản {{code}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng",
     "DEFAULT_ACCOUNT_VOUCHER_TYPE_NOT_ACTIVE": "Loại chứng từ {{code}} đã ngừng dùng. Hãy chọn loại chứng từ khác",
-    "statusChanged": {
-      "ACTIVE": "Dòng tài khoản ngầm định này đang dùng. Hãy tải lại trang để xem trạng thái mới",
-      "INACTIVE": "Dòng tài khoản ngầm định này đã ngừng dùng. Hãy tải lại trang để xem trạng thái mới"
-    },
-    "statusChangedAny": "Việc này vừa được người khác làm. Hãy tải lại trang để xem trạng thái mới"
+    "DEFAULT_ACCOUNT_STATUS_CHANGED": "Việc này vừa được người khác làm. Hãy tải lại trang"
   }
 }

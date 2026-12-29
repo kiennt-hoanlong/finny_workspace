@@ -48,6 +48,7 @@ export const cashSourceSchema = z.object({
   isConfirmed: z.boolean(),
   isAccountUsable: z.boolean(),
   isCurrencyActive: z.boolean(),
+  updatedAt: z.string(),
 }) satisfies z.ZodType<ICashSource>;
 
 export const cashSourceListSchema = z.array(cashSourceSchema);

@@ -60,6 +60,7 @@ export interface IVoucherAttachmentRule {
   note: string | null;
   /** QT-46 e: the day it was last turned on; documents dated before it need no file. */
   requiredSince: string | null;
+  updatedAt: string;
 }
 
 /** A row of the list (4.10 bước 1). */
@@ -85,6 +86,7 @@ export interface IVoucherType {
   isUsed: boolean;
   /** 3h: an entry uses it; its retention never shortens. */
   hasDocuments: boolean;
+  updatedAt: string;
 }
 
 export interface IVoucherTypeDetail extends IVoucherType {
@@ -112,9 +114,19 @@ export interface IVoucherTypeInput {
   isDeclaringRegulation?: boolean;
 }
 
+export interface IUpdateVoucherTypeInput extends IVoucherTypeInput {
+  /** The `updatedAt` the edit began on: another save in between refuses this one. */
+  expectedUpdatedAt: string;
+}
+
 export interface IVoucherAttachmentRuleInput {
   attachmentRequired: boolean;
   note: string | null;
+}
+
+export interface IUpdateVoucherAttachmentRuleInput extends IVoucherAttachmentRuleInput {
+  /** The `updatedAt` the form read: another save in between refuses this one. */
+  expectedUpdatedAt: string;
 }
 
 /** 4.10 bước 5: a company's own rule. */

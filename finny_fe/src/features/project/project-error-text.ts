@@ -1,4 +1,4 @@
-import { EApiErrorCode, ECatalogStatus, EExpenseItemStatus, EProjectStatus } from '@finny/shared';
+import { EApiErrorCode, EExpenseItemStatus } from '@finny/shared';
 
 import { getWriteErrorText, isApiError } from '@/lib';
 
@@ -39,26 +39,20 @@ const LOCKED_CODES: ReadonlySet<string> = new Set([
   EApiErrorCode.ProjectClosedNameOnly,
 ]);
 
-const PROJECT_STATUSES: ReadonlySet<string> = new Set(Object.values(EProjectStatus));
-const SUB_ITEM_STATUSES: ReadonlySet<string> = new Set(Object.values(ECatalogStatus));
+/** MSG-CHUNG-04: someone else has just done the same (FIN-01 mục 6 dòng 12). */
+const DONE_CODES: ReadonlySet<string> = new Set([
+  EApiErrorCode.ProjectStatusChanged,
+  EApiErrorCode.ProjectSubItemStatusChanged,
+]);
+
 const COST_TYPE_STATUSES: ReadonlySet<string> = new Set(Object.values(EExpenseItemStatus));
 
-/** QT-93 e and 1f: the sentences that name a status. */
+/** 1f: the sentence that names a status. */
 const describeStatus = (
   code: EApiErrorCode,
   mentions: readonly string[],
   t: TFunction<'project'>,
 ): string | null => {
-  if (code === EApiErrorCode.ProjectStatusChanged) {
-    const [project = '', status = ''] = mentions;
-    const label = PROJECT_STATUSES.has(status) ? t(`status.${status}`) : status;
-    return t(`error.${code}`, { code: project, status: label });
-  }
-  if (code === EApiErrorCode.ProjectSubItemStatusChanged) {
-    const [name = '', status = ''] = mentions;
-    const label = SUB_ITEM_STATUSES.has(status) ? t(`subItemStatus.${status}`) : status;
-    return t(`error.${code}`, { name, status: label });
-  }
   if (code === EApiErrorCode.ProjectSubItemCostTypeNotActive) {
     const [costCode = '', name = '', status = ''] = mentions;
     const label = COST_TYPE_STATUSES.has(status) ? t(`costTypeStatus.${status}`) : status;
@@ -98,6 +92,7 @@ export const getProjectErrorText = (error: unknown, context: IProjectErrorTextCo
   const textField = describeTextField(code, mentions, t);
   if (textField !== null) return textField;
   if (LOCKED_CODES.has(code)) return t('error.locked');
+  if (DONE_CODES.has(code)) return tCommon('error.doneBySomeoneElse');
   const names = MENTIONS[code];
   if (names) {
     const quoted = Object.fromEntries(names.map((name, i) => [name, mentions[i]]));

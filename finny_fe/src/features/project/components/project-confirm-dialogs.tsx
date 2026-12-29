@@ -43,8 +43,10 @@ export const ProjectCloseDialog = ({ project, onClose, onDone }: IProjectQuestio
       errorText={close.error ? errorText(close.error) : null}
       isPending={close.isPending}
       onCancel={onClose}
-      onConfirm={() => close.mutate({ id: project.id, action: 'close' })}
       question={t('dialog.closeQuestion', { code: project.code })}
+      onConfirm={() =>
+        close.mutate({ id: project.id, action: 'close', expectedUpdatedAt: project.updatedAt })
+      }
     />
   );
 };
@@ -76,11 +78,14 @@ export const ProjectDeleteDialog = ({
       onCancel={onClose}
       question={t('dialog.deleteQuestion', { code: project.code })}
       onConfirm={() =>
-        remove.mutate(project.id, {
-          onError: (error) => {
-            if (hasErrorCode(error, EApiErrorCode.ProjectInUse)) onBlocked();
+        remove.mutate(
+          { id: project.id, expectedUpdatedAt: project.updatedAt },
+          {
+            onError: (error) => {
+              if (hasErrorCode(error, EApiErrorCode.ProjectInUse)) onBlocked();
+            },
           },
-        })
+        )
       }
     />
   );

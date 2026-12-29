@@ -1,6 +1,6 @@
 import { EAuditAction, EDepartmentStatus, IDepartment } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { EmployeeStatus, Prisma } from '@prisma/client';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
@@ -12,8 +12,10 @@ import {
   findCurrentDepartment,
   IWriter,
 } from './department-store';
+import { workingCompanyOf } from './department-tree.service';
 import { departmentRefusal, isDepartmentReferenceBroken } from './department.errors';
-import { DEPARTMENT_SELECT, toDepartment } from './department.view';
+import { findStaffLeft } from './department.rules';
+import { DEPARTMENT_SELECT, TDepartmentRow, toDepartment } from './department.view';
 
 /**
  * "Ngừng dùng", "Dùng lại" and "Xóa" of a department of the working company (FIN-01 UC 4.7,
@@ -28,20 +30,25 @@ export class DepartmentStatusService {
     private readonly auditLog: AuditLogService,
   ) {}
 
-  /** Step 5, "Ngừng dùng": refused while a child is active (5a, QT-20 b). */
+  /**
+   * Step 5, the moment "Ngừng dùng" is pressed: 5a and 5c are answered before the question is asked.
+   * Changes nothing.
+   */
+  async checkDeactivation(user: IAuthUser, id: string): Promise<void> {
+    const companyId = workingCompanyOf(user);
+    await this.assertMayStop(
+      this.prisma,
+      companyId,
+      await findCurrentDepartment(this.prisma, companyId, id),
+    );
+  }
+
+  /** Step 5, "Ngừng dùng": 5a and 5c are read where the change is written. */
   async deactivate(user: IAuthUser, id: string, audit: IAuditContext): Promise<IDepartment> {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
     return this.prisma.serializable(async (tx) => {
       const current = await findCurrentDepartment(tx, writer.companyId, id);
-      if (current.status !== EDepartmentStatus.Active) {
-        throw departmentRefusal.changed();
-      }
-      const activeChildren = await tx.department.count({
-        where: { companyId: writer.companyId, parentId: id, status: EDepartmentStatus.Active },
-      });
-      if (activeChildren > 0) {
-        throw departmentRefusal.hasActiveChildren();
-      }
+      await this.assertMayStop(tx, writer.companyId, current);
       return this.changeStatus(tx, writer, current, EDepartmentStatus.Inactive);
     });
   }
@@ -113,6 +120,33 @@ export class DepartmentStatusService {
         }),
       );
     });
+  }
+
+  /**
+   * A department stops while it is active, with no active child (5a, QT-20 b), nobody working in it
+   * and no head (5c, QT-20 e). A record of someone who left does not hold it.
+   */
+  private async assertMayStop(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    { id, name, status, headUserId }: TDepartmentRow & { headUserId: string | null },
+  ): Promise<void> {
+    if (status !== EDepartmentStatus.Active) {
+      throw departmentRefusal.changed();
+    }
+    const activeChildren = await tx.department.count({
+      where: { companyId, parentId: id, status: EDepartmentStatus.Active },
+    });
+    if (activeChildren > 0) {
+      throw departmentRefusal.hasActiveChildren();
+    }
+    const activeEmployees = await tx.employee.count({
+      where: { companyId, departmentId: id, status: EmployeeStatus.ACTIVE },
+    });
+    const left = findStaffLeft({ activeEmployees, headUserId });
+    if (left.length > 0) {
+      throw departmentRefusal.hasStaff(name, left);
+    }
   }
 
   private async changeStatus(

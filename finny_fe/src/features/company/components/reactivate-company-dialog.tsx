@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
 
-import { getCompanyShortName } from '@/features/auth';
 import {
   Button,
   Dialog,
@@ -36,7 +35,6 @@ export const ReactivateCompanyDialog = ({
   const { showToast } = useToast();
   const showRefusal = useCompanyRefusalToast();
   const { mutate, isPending } = useReactivateCompanyMutation();
-  const name = getCompanyShortName(company);
 
   const handleConfirm = (): void =>
     mutate(company.id, {
@@ -50,12 +48,12 @@ export const ReactivateCompanyDialog = ({
       <DialogHeader>
         <DialogTitle>{t('reactivate.title', { code: company.code })}</DialogTitle>
         <DialogDescription className={styles.wrapText}>
-          {t('reactivate.description', { name })}
+          {t('reactivate.description', { code: company.code })}
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
-          {t('form.cancel')}
+          {t('no')}
         </Button>
         <Button disabled={isPending} onClick={handleConfirm}>
           {t('action.reactivate')}

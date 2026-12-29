@@ -14,8 +14,10 @@ import {
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { diffFields } from '../../common/rules/diff-fields';
 import { isForeignKeyViolation, isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { IVersionedRecord, RecordVersionsService } from '../access-control/record-versions.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { currencyConflictError } from './currency-errors';
 import {
@@ -46,7 +48,26 @@ const CURRENCY_SELECT = {
   decimals: true,
   isBase: true,
   status: true,
+  updatedAt: true,
 } satisfies Prisma.CurrencySelect;
+
+type TCurrencyRow = Prisma.CurrencyGetPayload<{ select: typeof CURRENCY_SELECT }>;
+
+const toView = (row: TCurrencyRow, isUsed: boolean): ICurrency => ({
+  ...row,
+  isUsed,
+  updatedAt: row.updatedAt.toISOString(),
+});
+
+/** As the log names it: by its code, for the whole group. */
+const versionOf = ({ code, updatedAt }: TCurrencyRow): IVersionedRecord => ({
+  objectType: EAuditObjectType.Currency,
+  objectId: code,
+  names: [code],
+  updatedAt,
+});
+
+const notFound = (): NotFoundException => new NotFoundException('Currency not found');
 
 /** Currencies are shared by the group: a line of the log belongs to no company. */
 const composeEntry = (
@@ -73,6 +94,7 @@ export class CurrenciesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditLog: AuditLogService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   async findAll(): Promise<ICurrency[]> {
@@ -81,11 +103,15 @@ export class CurrenciesService {
       orderBy: { code: 'asc' },
     });
     const used = await this.findUsedCodes(this.prisma);
-    return rows.map((row) => ({ ...row, isUsed: used.has(row.code) }));
+    return rows.map((row) => toView(row, used.has(row.code)));
   }
 
   async findOne(code: string): Promise<ICurrency> {
-    return this.findCurrency(this.prisma, code);
+    const row = await this.findRow(this.prisma, code);
+    if (!row) {
+      throw notFound();
+    }
+    return toView(row, await this.isUsed(this.prisma, code));
   }
 
   /** 2a is the primary key: two people adding the same code get one row and one 2a (E05). */
@@ -115,66 +141,81 @@ export class CurrenciesService {
     return this.findOne(input.code);
   }
 
+  /** Bước 3. An edit that changes nothing writes nothing, but not over a newer version. */
   async update(
     code: string,
-    { code: sentCode, ...input }: IUpdateCurrencyInput & { code?: string },
+    { code: sentCode, expectedUpdatedAt, ...input }: IUpdateCurrencyInput & { code?: string },
     context: IAuditContext,
   ): Promise<ICurrency> {
     await this.prisma.serializable(async (tx) => {
-      const current = await this.findCurrency(tx, code);
-      const refusal = findUpdateConflict(current, current.isUsed, { ...input, code: sentCode });
+      const row = await this.findForWrite(tx, code, context);
+      const { before, after } = diffFields(row, input);
+      const isUnchanged = Object.keys(after).length === 0;
+      await this.versions.assertFresh(
+        tx,
+        versionOf(row),
+        expectedUpdatedAt,
+        context,
+        isUnchanged && (sentCode === undefined || sentCode === code),
+      );
+      const refusal = findUpdateConflict(row, await this.isUsed(tx, code), {
+        ...input,
+        code: sentCode,
+      });
       if (refusal) {
         throw currencyConflictError(refusal);
       }
-      const before = { name: current.name, decimals: current.decimals, isBase: current.isBase };
-      const changed = Object.keys(input).filter(
-        (key) => before[key as keyof typeof before] !== input[key as keyof IUpdateCurrencyInput],
-      );
-      if (changed.length === 0) {
+      // Sent again, or saved as it was read.
+      if (isUnchanged) {
         return;
       }
       await tx.currency.update({ where: { code }, data: input });
       await this.auditLog.record(
         tx,
         context,
-        composeEntry(
-          EAuditAction.Update,
-          code,
-          Object.fromEntries(changed.map((key) => [key, before[key as keyof typeof before]])),
-          Object.fromEntries(changed.map((key) => [key, input[key as keyof IUpdateCurrencyInput]])),
-        ),
+        composeEntry(EAuditAction.Update, code, before, after),
       );
     });
     return this.findOne(code);
   }
 
   /** 2c, 2g and issue #19, checked in the transaction that changes the status. */
-  async deactivate(code: string, context: IAuditContext): Promise<ICurrency> {
-    await this.prisma.serializable(async (tx) => {
-      const currency = await this.findRow(tx, code);
-      const refusal = findDeactivateConflict(currency, await this.findSources(tx, code));
+  async deactivate(
+    code: string,
+    expectedUpdatedAt: string,
+    context: IAuditContext,
+  ): Promise<ICurrency> {
+    const { Active, Inactive } = ECatalogStatus;
+    return this.moveStatus(code, [Active, Inactive], expectedUpdatedAt, context, async (tx) => {
+      const refusal = findDeactivateConflict({ code }, await this.findSources(tx, code));
       if (refusal) {
         throw currencyConflictError(refusal);
       }
-      await this.moveStatus(tx, code, ECatalogStatus.Active, ECatalogStatus.Inactive, context);
     });
-    return this.findOne(code);
   }
 
-  async reactivate(code: string, context: IAuditContext): Promise<ICurrency> {
-    await this.prisma.serializable(async (tx) => {
-      await this.findRow(tx, code);
-      await this.moveStatus(tx, code, ECatalogStatus.Inactive, ECatalogStatus.Active, context);
-    });
-    return this.findOne(code);
+  async reactivate(
+    code: string,
+    expectedUpdatedAt: string,
+    context: IAuditContext,
+  ): Promise<ICurrency> {
+    const { Active, Inactive } = ECatalogStatus;
+    return this.moveStatus(code, [Inactive, Active], expectedUpdatedAt, context);
   }
 
   /** 2d: any row pointing to it (the foreign keys) means it is used. */
-  async remove(code: string, context: IAuditContext): Promise<void> {
+  async remove(code: string, expectedUpdatedAt: string, context: IAuditContext): Promise<void> {
     try {
       await this.prisma.serializable(async (tx) => {
-        const currency = await this.findCurrency(tx, code);
-        const refusal = findDeleteConflict(currency, currency.isUsed);
+        const row = await this.findRow(tx, code);
+        if (!row) {
+          if (await this.settleMissing(tx, code, context, true)) {
+            return;
+          }
+          throw notFound();
+        }
+        await this.versions.assertFresh(tx, versionOf(row), expectedUpdatedAt, context, false);
+        const refusal = findDeleteConflict(row, await this.isUsed(tx, code));
         if (refusal) {
           throw currencyConflictError(refusal);
         }
@@ -182,7 +223,7 @@ export class CurrenciesService {
         await this.auditLog.record(
           tx,
           context,
-          composeEntry(EAuditAction.Delete, code, { name: currency.name }, null),
+          composeEntry(EAuditAction.Delete, code, { name: row.name }, null),
         );
       });
     } catch (error) {
@@ -193,20 +234,40 @@ export class CurrenciesService {
     }
   }
 
-  private async findCurrency(client: Prisma.TransactionClient, code: string): Promise<ICurrency> {
-    const row = await this.findRow(client, code);
-    return { ...row, isUsed: (await this.findUsedCodes(client, code)).has(code) };
+  private findRow(client: Prisma.TransactionClient, code: string): Promise<TCurrencyRow | null> {
+    return client.currency.findUnique({ where: { code }, select: CURRENCY_SELECT });
   }
 
-  private async findRow(
-    client: Prisma.TransactionClient,
+  /** The currency an edit or a status is about; one deleted names who deleted it. */
+  private async findForWrite(
+    tx: Prisma.TransactionClient,
     code: string,
-  ): Promise<Omit<ICurrency, 'isUsed'>> {
-    const row = await client.currency.findUnique({ where: { code }, select: CURRENCY_SELECT });
+    context: IAuditContext,
+  ): Promise<TCurrencyRow> {
+    const row = await this.findRow(tx, code);
     if (!row) {
-      throw new NotFoundException('Currency not found');
+      await this.settleMissing(tx, code, context, false);
+      throw notFound();
     }
     return row;
+  }
+
+  private settleMissing(
+    tx: Prisma.TransactionClient,
+    code: string,
+    context: IAuditContext,
+    isDelete: boolean,
+  ): Promise<'repeat' | null> {
+    return this.versions.settleMissing(
+      tx,
+      { objectType: EAuditObjectType.Currency, objectId: code },
+      context,
+      { isDelete, namesOf: () => [code] },
+    );
+  }
+
+  private async isUsed(client: Prisma.TransactionClient, code: string): Promise<boolean> {
+    return (await this.findUsedCodes(client, code)).has(code);
   }
 
   /** The currencies in use, or only `code` if it is. */
@@ -245,25 +306,43 @@ export class CurrenciesService {
     }));
   }
 
-  /** FIN-01 mục 6 dòng 12: a currency not in `from` is refused and nothing is logged. */
+  /**
+   * FIN-01 mục 6 dòng 12: a status the currency already has is refused, or a success for whoever
+   * gave it; nothing is logged. `check`: what else keeps it from moving.
+   */
   private async moveStatus(
-    tx: Prisma.TransactionClient,
     code: string,
-    from: ECatalogStatus,
-    to: ECatalogStatus,
+    [from, to]: [ECatalogStatus, ECatalogStatus],
+    expectedUpdatedAt: string,
     context: IAuditContext,
-  ): Promise<void> {
-    const { count } = await tx.currency.updateMany({
-      where: { code, status: from },
-      data: { status: to },
+    check: (tx: Prisma.TransactionClient) => Promise<void> = () => Promise.resolve(),
+  ): Promise<ICurrency> {
+    await this.prisma.serializable(async (tx) => {
+      const row = await this.findForWrite(tx, code, context);
+      const verdict = await this.versions.assertMove(
+        tx,
+        versionOf(row),
+        expectedUpdatedAt,
+        context,
+        {
+          current: row.status,
+          from,
+          to,
+          alreadyDone: () =>
+            currencyConflictError({ code: EApiErrorCode.CurrencyStatusChanged, mentions: [] }),
+        },
+      );
+      if (verdict === 'repeat') {
+        return;
+      }
+      await check(tx);
+      await tx.currency.update({ where: { code }, data: { status: to } });
+      await this.auditLog.record(
+        tx,
+        context,
+        composeEntry(EAuditAction.Update, code, { status: from }, { status: to }),
+      );
     });
-    if (count === 0) {
-      throw currencyConflictError({ code: EApiErrorCode.CurrencyStatusChanged, mentions: [] });
-    }
-    await this.auditLog.record(
-      tx,
-      context,
-      composeEntry(EAuditAction.Update, code, { status: from }, { status: to }),
-    );
+    return this.findOne(code);
   }
 }

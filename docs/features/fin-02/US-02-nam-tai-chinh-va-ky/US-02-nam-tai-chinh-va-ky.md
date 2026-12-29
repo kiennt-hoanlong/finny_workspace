@@ -84,7 +84,7 @@ user_story:
    Lượt đối soát: xóa năm thì xóa luôn, trừ lượt còn dính dòng lệch của năm khác; sửa năm thì giữ làm lịch sử, không còn gắn kỳ.
    Hỏi BA: lượt được giữ vẫn hiện số dòng lệch lúc chạy dù các dòng đó đã xóa. Có cần ghi chú trên lượt là dòng lệch đã xóa theo năm không?
 
-12. **(chờ BA, rà soát 28/12/2026) Năm đầu tiên chỉ có bút toán nháp hoặc đã hủy có khóa ô Kỳ đầu tiên dùng Finny không?** QT-14.1 e chỉ nói bút toán đã ghi sổ.
+12. **(chờ BA, rà soát 28/12/2026) Năm đầu tiên chỉ có bút toán nháp hoặc đã hủy có khóa ô Kỳ đầu tiên dùng Finny không?** Đặc tả chỉ khóa ô này khi pháp nhân đã có bút toán ghi sổ (finny-tai-lieu-ba/docs/r0-fin-02/03-mo-nam-tai-chinh.md@d195d9e, phần Sửa và xóa năm, bước 2 và dòng 2 của bảng Dòng mô tả hộp Sửa năm).
    Đang làm: khóa, vì đổi kỳ đầu tiên phải sinh lại kỳ mà bút toán đang nằm trong đó.
 
 Last synced: 2026-12-23

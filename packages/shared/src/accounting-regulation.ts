@@ -41,6 +41,8 @@ export interface IAccountingRegulation {
   isReferencedByPolicy: boolean;
   /** Issue #27: the accounts whose posting lock was lifted on it. */
   unlockedAccountCodes: string[];
+  /** The version an edit or a deletion of it is made on (`expectedUpdatedAt`). */
+  updatedAt: string;
 }
 
 /** A signed file replaced by a newer one, kept as "Đã thay" (Quy chế bước 3). */
@@ -69,6 +71,11 @@ export interface IRegulationInput {
   content: string;
   /** A file uploaded by `POST /files`; `null` keeps none. */
   signedFileId: string | null;
+}
+
+export interface IUpdateRegulationInput extends IRegulationInput {
+  /** `updatedAt` as the form read it: a newer one is refused (FIN-01 mục 6 dòng 7). */
+  expectedUpdatedAt: string;
 }
 
 /** What a regulation picker offers (policy choices, lifting a posting lock). */

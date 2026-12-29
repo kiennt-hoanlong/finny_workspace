@@ -26,7 +26,7 @@
 - Trùng mã (4a) và trùng tổ hợp (3a) dựa vào unique index, bắt lỗi P2002; không đọc trước rồi ghi.
 - Xóa nghiệp vụ mẫu dựa vào khóa ngoại Restrict của bút toán và dòng nối, đổi lỗi khóa ngoại thành câu 2b; cờ nạp sẵn kiểm bằng `deleteMany` có điều kiện.
 - E25: lệnh thêm, sửa nghiệp vụ mẫu và lệnh ngừng dùng tài khoản cùng chạy ở mức serializable để một trong hai bị từ chối.
-- Tài khoản ngầm định không có `expectedUpdatedAt`: mục 2.3 dòng 6 không liệt kê 4.12.
+- Tài khoản ngầm định có `expectedUpdatedAt` ở lệnh sửa, ngừng dùng, dùng lại, theo finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e, mục 6 dòng 7, dòng 12, áp cho mọi phân hệ (đổi 29/12/2026; trước đó bỏ vì mục 2.3 dòng 6 không liệt kê 4.12). Case H28, H29, E38, E39, R73 đến R77.
 - Giới hạn nội bộ đặc tả không nêu: từ khóa, diễn giải, diễn giải dòng 1.000 ký tự; tối đa 100 dòng định khoản một nghiệp vụ.
 - Hai quy tắc 1c của nguồn tiền và hạng mục chi phí đang ở hai file riêng; hai nguồn mới gom vào một file `account-catalog-use.rules.ts`, không sửa hai file cũ.
 - Không có đường xóa tài khoản ngầm định và không có bước 4 của 4.12 (điền sẵn khi lập chứng từ): khác biểu đồ #21 ở nhánh "phân hệ lập chứng từ hỏi tài khoản", theo `out_of_scope` của story.

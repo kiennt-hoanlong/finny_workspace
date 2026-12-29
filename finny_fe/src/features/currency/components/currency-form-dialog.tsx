@@ -67,8 +67,14 @@ export const CurrencyFormDialog = ({ currency, onClose, onSaved }: ICurrencyForm
 
   const handleSave = ({ code, ...input }: ICreateCurrencyInput): void => {
     setSentCode(form.getValues('code'));
-    if (currency) update.mutate({ code: currency.code, input });
-    else create.mutate({ code, ...input });
+    if (!currency) {
+      create.mutate({ code, ...input });
+      return;
+    }
+    update.mutate({
+      code: currency.code,
+      input: { ...input, expectedUpdatedAt: currency.updatedAt },
+    });
   };
 
   return (

@@ -2,6 +2,7 @@ import { EApiErrorCode } from '@finny/shared';
 
 import { isApiError } from './api-error';
 import { NetworkError } from './network-error';
+import { findStaleRecordText } from './stale-record-text';
 
 import type { TFunction } from 'i18next';
 
@@ -109,7 +110,7 @@ export const getWriteErrorText = (error: unknown, tCommon: TFunction<'common'>):
   const { key, code } = getErrorTextWithCode(error);
   if (isSaveLost(error)) return tCommon('error.notSaved');
   if (isApiError(error) && hasWriteText(error.code)) return tCommon(WRITE_TEXT_BY_CODE[error.code]);
-  return tCommon(key, { code });
+  return findStaleRecordText(error, tCommon) ?? tCommon(key, { code });
 };
 
 /**

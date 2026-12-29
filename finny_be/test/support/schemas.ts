@@ -10,6 +10,7 @@ import {
   ECatalogStatus,
   ECompanyRole,
   ECompanyStatus,
+  EDepartmentStaffIssue,
   EDepartmentStatus,
   ELastHolderKind,
   ELockStatus,
@@ -510,6 +511,19 @@ export const fieldsRejectedSchema = z.looseObject({
 /** The body of a refusal that names what its message quotes. */
 export const mentionsSchema = z.looseObject({ code: z.string(), mentions: z.array(z.string()) });
 
+/** A stop refused because of the people left in the department (UC 4.7, 5c). */
+export const departmentStaffRefusalSchema = mentionsSchema.extend({
+  details: z.array(
+    z.discriminatedUnion('code', [
+      z.strictObject({
+        code: z.literal(EDepartmentStaffIssue.ActiveEmployees),
+        count: z.number().int().positive(),
+      }),
+      z.strictObject({ code: z.literal(EDepartmentStaffIssue.Head) }),
+    ]),
+  ),
+});
+
 /** An error answer read only for its code: errors with nothing to name carry no `mentions`. */
 export const errorCodeSchema = z.looseObject({ code: z.string() });
 
@@ -585,6 +599,7 @@ export const companyEditOptionsSchema = z.strictObject({
 
 export const companyDeactivationPreviewSchema = z.strictObject({
   openSessionCount: z.number().int().nonnegative(),
+  openPeriods: z.array(z.string().regex(/^\d{4}-\d{2}$/)),
 }) satisfies z.ZodType<ICompanyDeactivationPreview>;
 
 export const recordHistoryEntrySchema = z.strictObject({
@@ -1046,6 +1061,7 @@ export const currencySchema = z.strictObject({
   isBase: z.boolean(),
   status: z.enum(['ACTIVE', 'INACTIVE']),
   isUsed: z.boolean(),
+  updatedAt: z.iso.datetime(),
 });
 
 const storedFileRefSchema = z.strictObject({
@@ -1067,6 +1083,7 @@ export const regulationSchema = z.strictObject({
   isReferenced: z.boolean(),
   isReferencedByPolicy: z.boolean(),
   unlockedAccountCodes: z.array(z.string()),
+  updatedAt: z.iso.datetime(),
 });
 
 export const regulationDetailSchema = regulationSchema.extend({

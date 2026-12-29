@@ -126,6 +126,22 @@ export class DepartmentsController {
     return this.writes.update(user, id, dto, audit);
   }
 
+  /**
+   * Step 5, the moment "Ngừng dùng" is pressed: 5a and 5c are answered before the question is asked.
+   * Changes nothing.
+   */
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'The department may stop: ask for the confirmation' })
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @RequireHrWrite(Remove)
+  @Post(':id/deactivate/checks')
+  checkDeactivation(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    return this.statuses.checkDeactivation(user, id);
+  }
+
   @HttpCode(HttpStatus.OK)
   @ApiEnvelope(DepartmentResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)

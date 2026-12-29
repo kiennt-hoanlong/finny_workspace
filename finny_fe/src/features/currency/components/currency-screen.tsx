@@ -49,9 +49,10 @@ const CurrencyListView = ({ rows }: { rows: ICurrency[] }) => {
   });
   // "Dùng lại" asks nothing (bước 5): a refusal shows in the corner, in red.
   const handleReactivate = (currency: ICurrency): void =>
-    reactivate.mutate(currency.code, {
-      onError: (error) => showToast(errorText(error), 'destructive'),
-    });
+    reactivate.mutate(
+      { code: currency.code, expectedUpdatedAt: currency.updatedAt },
+      { onError: (error) => showToast(errorText(error), 'destructive') },
+    );
   const codes = rows.map(({ code }) => code);
 
   return (

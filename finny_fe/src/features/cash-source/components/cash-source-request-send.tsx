@@ -25,16 +25,19 @@ interface ICashSourceRequestSendProps {
 
 const sendOf = (
   kind: TCashSourceRequestKind,
-  id: string,
+  { id, updatedAt: expectedUpdatedAt }: ICashSource,
   custodianUserId: string,
 ): ((input: IApprovalSendInput) => Promise<ICashSourceSaved>) => {
   if (kind === EApprovalRequestKind.CashSourceCustodianChange) {
-    return async (input) => cashSourceSends.custodian({ id, input: { ...input, custodianUserId } });
+    return async (input) =>
+      cashSourceSends.custodian({ id, input: { ...input, custodianUserId, expectedUpdatedAt } });
   }
   if (kind === EApprovalRequestKind.CashSourceDeactivate) {
-    return async (input) => cashSourceSends.deactivate({ id, input });
+    return async (input) =>
+      cashSourceSends.deactivate({ id, input: { ...input, expectedUpdatedAt } });
   }
-  return async (input) => cashSourceSends.reactivate({ id, input });
+  return async (input) =>
+    cashSourceSends.reactivate({ id, input: { ...input, expectedUpdatedAt } });
 };
 
 /**
@@ -58,7 +61,7 @@ export const CashSourceRequestSend = ({
       describeError={errorText}
       note={t(`send.note.${kind}`)}
       onCancel={onCancel}
-      send={sendOf(kind, source.id, custodianUserId)}
+      send={sendOf(kind, source, custodianUserId)}
       summary={summary(kind, source.code)}
       onSent={(saved) => {
         void refresh().then(() => onSent(saved));

@@ -19,6 +19,8 @@ const CHANGES = {
   'sample-entries-23-12': 29,
   'cash-flow-mappings-23-12': 11,
   'misa-lookup-23-12': 7,
+  // Its employees go by the names of their accounts.
+  'linked-employee-names': 0,
   // The group of the suite is set up with the mark already on its HR department.
   'hr-department-flag': 0,
 };
@@ -197,7 +199,7 @@ describe('The whole seed update (e2e)', () => {
 
     expect(Object.values(statusesOf(outcome))).toEqual([
       ...['DONE', 'DONE', 'DONE', 'DONE'],
-      ...['FAILED', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN'],
+      ...['FAILED', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN'],
     ]);
     expect(outcome.steps[4]?.error).toBe(
       'Thiếu tệp nạp sẵn prisma/seed-data/2026-12-23/nap-san-nghiep-vu-mau-khong-co.csv',

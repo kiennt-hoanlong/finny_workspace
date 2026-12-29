@@ -12,6 +12,7 @@ import {
   useToast,
 } from '@mindra-ui';
 
+import { formatPeriods } from '../format';
 import { useCompanyDeactivationPreviewQuery, useDeactivateCompanyMutation } from '../hooks';
 import { useCompanyRefusalToast } from '../use-company-refusal-toast';
 import styles from './company.module.css';
@@ -48,17 +49,25 @@ const DeactivateCompanyQuestion = ({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{t('deactivate.title', { code: company.code })}</DialogTitle>
+        <DialogTitle>{t('deactivate.title', { name })}</DialogTitle>
         <DialogDescription className={styles.wrapText}>
           {preview
             ? t('deactivate.description', { sessions: preview.openSessionCount, name })
             : null}
         </DialogDescription>
       </DialogHeader>
-      <p className={cn(styles.cardNote, 'mindra-text-xs-regular')}>{t('deactivate.reactivate')}</p>
+      {preview && preview.openPeriods.length > 0 ? (
+        <p className={cn(styles.wrapText, 'mindra-text-sm-regular')}>
+          {t('deactivate.openPeriods', {
+            name,
+            total: preview.openPeriods.length,
+            periods: formatPeriods(preview.openPeriods),
+          })}
+        </p>
+      ) : null}
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
-          {t('form.cancel')}
+          {t('no')}
         </Button>
         <Button disabled={!preview || isPending} onClick={handleConfirm} variant="destructive">
           {t('action.deactivate')}
@@ -69,8 +78,8 @@ const DeactivateCompanyQuestion = ({
 };
 
 /**
- * FIN-01 UC 4.6, step 1 of "deactivate" (Figma 739:96756): how many sessions end and what is
- * blocked. The block on open accounting periods needs FIN-02 and is not shown.
+ * FIN-01 UC 4.6, step 1 of "deactivate" (Figma 739:96756): how many sessions end, what is left to
+ * do there, and the periods that ended and are not locked.
  */
 export const DeactivateCompanyDialog = ({ isOpen, ...props }: IDeactivateCompanyDialogProps) => (
   <Dialog onOpenChange={props.onClose} open={isOpen}>

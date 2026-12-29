@@ -44,7 +44,12 @@ export const PAYROLL_IMPORT_ENTRY_SELECT = {
   status: true,
   description: true,
   totalAmount: true,
+  postedAt: true,
   payrollEmployee: { select: { id: true, code: true, fullName: true } },
+  lines: {
+    where: { employeeId: { not: null } },
+    select: { employeeId: true, employeeNameLogSeq: true },
+  },
 } satisfies Prisma.JournalEntrySelect;
 
 type TImportRow = Prisma.PayrollImportGetPayload<{ select: typeof PAYROLL_IMPORT_SELECT }>;

@@ -35,7 +35,7 @@ export const DefaultAccountDeactivateDialog = ({
       errorText={deactivate.error ? errorText(deactivate.error) : null}
       isPending={deactivate.isPending}
       onCancel={onClose}
-      onConfirm={() => deactivate.mutate(row.id)}
+      onConfirm={() => deactivate.mutate({ id: row.id, expectedUpdatedAt: row.updatedAt })}
       question={t('dialog.deactivateQuestion', rowNameOf(row))}
     />
   );

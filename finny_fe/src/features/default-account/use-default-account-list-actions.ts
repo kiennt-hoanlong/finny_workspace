@@ -47,9 +47,10 @@ export const useDefaultAccountListActions = () => {
   const handleAction = (action: TDefaultAccountRowAction, row: IDefaultAccount): void => {
     if (action === 'reactivate') {
       // "Dùng lại" asks nothing; a refusal shows in the corner, in red.
-      reactivate.mutate(row.id, {
-        onError: (error) => showToast(errorText(error), 'destructive'),
-      });
+      reactivate.mutate(
+        { id: row.id, expectedUpdatedAt: row.updatedAt },
+        { onError: (error) => showToast(errorText(error), 'destructive') },
+      );
       return;
     }
     opened.open({ kind: action === 'edit' ? 'form' : 'deactivate', row });

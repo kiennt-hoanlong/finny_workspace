@@ -12,14 +12,15 @@ import {
   EStoredFilePurpose,
   IApiFieldError,
   IApprovalChange,
-  IApprovalSendInput,
   ICashSourceCheck,
   ICashSourceInput,
   ICashSourceSaved,
   IChangeCustodianInput,
   ICreateCashSourceInput,
+  ISendCashSourceChangeInput,
   ISendCashSourceInput,
   isForeignBank,
+  IUpdateCashSourceInput,
 } from '@finny/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { CashSourceStatus, Prisma } from '@prisma/client';
@@ -42,6 +43,7 @@ import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CashSourceBalanceService } from './cash-source-balance.service';
 import { CashSourceReadsService } from './cash-source-reads.service';
+import { CashSourceVersionsService } from './cash-source-versions.service';
 import {
   composeActionRefusalMentions,
   composeCodeTakenError,
@@ -56,10 +58,22 @@ import { TCashSourceRow } from './cash-source.view';
 
 type TClient = Prisma.TransactionClient;
 
+const { ACTIVE, INACTIVE } = CashSourceStatus;
+
 /** How a change is run: with the books read in the transaction, or behind the lock of the source. */
 type TTransact = <T>(work: (tx: TClient, readBooks: TReadBooks) => Promise<T>) => Promise<T>;
 
 const FIN02_VIEW = composePermissionCode(EAuditModule.Fin02, EPermissionAction.View);
+
+/** A change of a source for the CEO to confirm. */
+interface ISourceChange {
+  kind: EApprovalRequestKind;
+  data: Record<string, unknown>;
+  /** Refuses a source changed since it was read, or a change done already. */
+  assertVersion: (tx: TClient, row: TCashSourceRow) => Promise<unknown>;
+  /** Refuses what cannot be sent, then answers what the CEO reads. */
+  describe: (tx: TClient, row: TCashSourceRow, readBooks: TReadBooks) => Promise<IApprovalChange[]>;
+}
 
 const conflict = (code: EApiErrorCode, message: string, mentions: string[] = []): AppException =>
   new AppException(HttpStatus.CONFLICT, code, message, { mentions });
@@ -79,6 +93,15 @@ export const composeCashSourceEntry = (
   before: before && { ...before },
   after: after && { ...after },
 });
+
+/** 3f, 3k: what a save lets through but points out. */
+const composeWarnings = (
+  input: ICashSourceInput,
+  isNumberElsewhere: boolean,
+): ECashSourceWarning[] => [
+  ...(input.kind === 'BANK' && !input.confirmationFileId ? [ECashSourceWarning.MissingFile] : []),
+  ...(isNumberElsewhere ? [ECashSourceWarning.AccountNumberElsewhere] : []),
+];
 
 /** The fields an edit writes, as stored. */
 const toStored = (input: ICashSourceInput) => ({
@@ -126,6 +149,7 @@ export class CashSourceWritesService {
     private readonly auditLog: AuditLogService,
     private readonly notifications: NotificationsService,
     private readonly recipients: ControlRecipientsService,
+    private readonly versions: CashSourceVersionsService,
   ) {}
 
   /** "Lưu" of the add form: everything 3a to 3k checks, before the send dialog opens. */
@@ -207,25 +231,39 @@ export class CashSourceWritesService {
 
   /**
    * Luồng sửa bước 1: saved at once, told to the CEO. Sửa 1a locks five fields once confirmed;
-   * the code never changes (issue #23); an inactive source keeps to its name (issue #20).
+   * the code never changes (issue #23); an inactive source keeps to its name (issue #20). Sent
+   * again, it answers the same warnings and tells nobody twice.
    */
   async update(
     user: IAuthUser,
     id: string,
-    input: ICashSourceInput & { code?: string },
+    { expectedUpdatedAt, ...input }: IUpdateCashSourceInput & { code?: string },
     context: IAuditContext,
   ): Promise<ICashSourceSaved> {
     const companyId = workingCompanyOf(user);
     const { warnings, noticeIds } = await this.prisma.serializable(async (tx) => {
-      const row = await this.reads.findRow(tx, companyId, id);
-      await this.assertMay(tx, row, ECashSourceAction.Edit);
+      const row = await this.versions.findForWrite(tx, companyId, id, context);
       const next = toStored(input);
       const before = rowValues(row);
+      const diff = diffFields(before, next);
+      const changed = Object.keys(diff.after);
+      const isSame =
+        changed.length === 0 && (input.code === undefined || input.code.trim() === row.code);
+      if (
+        (await this.versions.assertFresh(tx, row, expectedUpdatedAt, context, isSame)) === 'repeat'
+      ) {
+        const isInactive = row.status === CashSourceStatus.INACTIVE;
+        return {
+          warnings: isInactive ? [] : await this.findWarnings(tx, input, id),
+          noticeIds: [],
+        };
+      }
+      await this.assertMay(tx, row, ECashSourceAction.Edit);
       if (input.code !== undefined && input.code.trim() !== row.code) {
         throw conflict(EApiErrorCode.CashSourceCodeLocked, 'The code of a cash source is fixed');
       }
       if (row.status === CashSourceStatus.INACTIVE) {
-        const others = Object.keys(diffFields(before, next).after).filter((key) => key !== 'name');
+        const others = changed.filter((key) => key !== 'name');
         if (others.length > 0) {
           throw conflict(
             EApiErrorCode.CashSourceInactiveLocked,
@@ -258,8 +296,7 @@ export class CashSourceWritesService {
       if (next.confirmationFileId !== row.confirmationFileId) {
         await this.attachConfirmation(tx, next.confirmationFileId, user);
       }
-      const diff = diffFields(before, next);
-      if (Object.keys(diff.after).length === 0) {
+      if (changed.length === 0) {
         return { warnings: checked.warnings, noticeIds: [] };
       }
       await tx.cashSource.update({ where: { id }, data: next });
@@ -270,7 +307,7 @@ export class CashSourceWritesService {
       );
       return {
         warnings: checked.warnings,
-        noticeIds: await this.recordEdited(tx, row, user, Object.keys(diff.after)),
+        noticeIds: await this.recordEdited(tx, row, user, changed),
       };
     });
     this.notifications.dispatchAll(noticeIds);
@@ -285,33 +322,39 @@ export class CashSourceWritesService {
     context: IAuditContext,
   ): Promise<ICashSourceSaved> {
     const companyId = workingCompanyOf(user);
-    await this.send(user, id, input, context, async (tx, row) => {
-      await this.assertMay(tx, row, ECashSourceAction.ChangeCustodian);
-      if (input.custodianUserId === row.custodianUserId) {
-        throw conflict(EApiErrorCode.CashSourceSameCustodian, 'Already the custodian', [
-          row.custodian.name,
-          row.code,
-        ]);
-      }
-      await this.assertEligible(tx, companyId, input.custodianUserId, 'custodianUserId');
-      const next = await tx.user.findUniqueOrThrow({
-        where: { id: input.custodianUserId },
-        select: { name: true },
-      });
-      return {
-        kind: EApprovalRequestKind.CashSourceCustodianChange,
-        changes: [{ field: 'custodian', before: row.custodian.name, after: next.name }],
-        data: { custodianUserId: input.custodianUserId },
-      };
+    const { custodianUserId, expectedUpdatedAt } = input;
+    await this.send(user, id, input, context, {
+      kind: EApprovalRequestKind.CashSourceCustodianChange,
+      data: { custodianUserId },
+      // Already in place, they are named below: that says more than who changed the source.
+      assertVersion: (tx, row) =>
+        custodianUserId === row.custodianUserId
+          ? Promise.resolve()
+          : this.versions.assertFresh(tx, row, expectedUpdatedAt, context),
+      describe: async (tx, row) => {
+        await this.assertMay(tx, row, ECashSourceAction.ChangeCustodian);
+        if (custodianUserId === row.custodianUserId) {
+          throw conflict(EApiErrorCode.CashSourceSameCustodian, 'Already the custodian', [
+            row.custodian.name,
+            row.code,
+          ]);
+        }
+        await this.assertEligible(tx, companyId, custodianUserId, 'custodianUserId');
+        const next = await tx.user.findUniqueOrThrow({
+          where: { id: custodianUserId },
+          select: { name: true },
+        });
+        return [{ field: 'custodian', before: row.custodian.name, after: next.name }];
+      },
     });
     return { source: await this.reads.findOne(user, id), warnings: [] };
   }
 
   /** "Ngừng dùng" pressed: 3a and what waits, before the send dialog opens; nothing is written. */
-  async checkDeactivation(user: IAuthUser, id: string): Promise<void> {
+  async checkDeactivation(user: IAuthUser, id: string, context: IAuditContext): Promise<void> {
     const companyId = workingCompanyOf(user);
     await this.prisma.serializable(async (tx) => {
-      const row = await this.reads.findRow(tx, companyId, id);
+      const row = await this.versions.findForWrite(tx, companyId, id, context);
       await this.assertMay(tx, row, ECashSourceAction.Deactivate);
       await this.assertSettled(tx, (read) => read(tx), row);
     });
@@ -324,7 +367,7 @@ export class CashSourceWritesService {
   async deactivate(
     user: IAuthUser,
     id: string,
-    input: IApprovalSendInput,
+    input: ISendCashSourceChangeInput,
     context: IAuditContext,
   ): Promise<ICashSourceSaved> {
     await this.send(
@@ -332,15 +375,17 @@ export class CashSourceWritesService {
       id,
       input,
       context,
-      async (tx, row, readBooks) => {
-        await this.assertMay(tx, row, ECashSourceAction.Deactivate);
-        await lockRow(tx, 'cash_sources', row.id);
-        await this.assertSettled(tx, readBooks, row);
-        return {
-          kind: EApprovalRequestKind.CashSourceDeactivate,
-          changes: [{ field: 'status', before: row.status, after: CashSourceStatus.INACTIVE }],
-          data: {},
-        };
+      {
+        kind: EApprovalRequestKind.CashSourceDeactivate,
+        data: {},
+        assertVersion: (tx, row) =>
+          this.versions.assertMovable(tx, row, INACTIVE, input.expectedUpdatedAt, context),
+        describe: async (tx, row, readBooks) => {
+          await this.assertMay(tx, row, ECashSourceAction.Deactivate);
+          await lockRow(tx, 'cash_sources', row.id);
+          await this.assertSettled(tx, readBooks, row);
+          return [{ field: 'status', before: row.status, after: INACTIVE }];
+        },
       },
       (work) => writeBehindRowLock(this.prisma, work),
     );
@@ -351,39 +396,50 @@ export class CashSourceWritesService {
   async reactivate(
     user: IAuthUser,
     id: string,
-    input: IApprovalSendInput,
+    input: ISendCashSourceChangeInput,
     context: IAuditContext,
   ): Promise<ICashSourceSaved> {
     const companyId = workingCompanyOf(user);
-    await this.send(user, id, input, context, async (tx, row) => {
-      await this.assertMay(tx, row, ECashSourceAction.Reactivate);
-      if (!(await this.isCurrencyActive(tx, row.currencyCode))) {
-        throw conflict(EApiErrorCode.CashSourceReactivateCurrencyInactive, 'Inactive currency', [
-          row.code,
-          row.currencyCode,
-        ]);
-      }
-      if (!(await this.isAccountUsable(tx, companyId, row.accountId))) {
-        throw conflict(EApiErrorCode.CashSourceReactivateAccountUnusable, 'Unusable account', [
-          row.code,
-          row.account.code,
-        ]);
-      }
-      return {
-        kind: EApprovalRequestKind.CashSourceReactivate,
-        changes: [{ field: 'status', before: row.status, after: CashSourceStatus.ACTIVE }],
-        data: {},
-      };
+    await this.send(user, id, input, context, {
+      kind: EApprovalRequestKind.CashSourceReactivate,
+      data: {},
+      assertVersion: (tx, row) =>
+        this.versions.assertMovable(tx, row, ACTIVE, input.expectedUpdatedAt, context),
+      describe: async (tx, row) => {
+        await this.assertMay(tx, row, ECashSourceAction.Reactivate);
+        if (!(await this.isCurrencyActive(tx, row.currencyCode))) {
+          throw conflict(EApiErrorCode.CashSourceReactivateCurrencyInactive, 'Inactive currency', [
+            row.code,
+            row.currencyCode,
+          ]);
+        }
+        if (!(await this.isAccountUsable(tx, companyId, row.accountId))) {
+          throw conflict(EApiErrorCode.CashSourceReactivateAccountUnusable, 'Unusable account', [
+            row.code,
+            row.account.code,
+          ]);
+        }
+        return [{ field: 'status', before: row.status, after: ACTIVE }];
+      },
     });
     return { source: await this.reads.findOne(user, id), warnings: [] };
   }
 
   /** Luồng sửa bước 4: a source no entry uses yet (4a waits for FIN-13 to keep the books). */
-  async remove(user: IAuthUser, id: string, context: IAuditContext): Promise<void> {
+  async remove(
+    user: IAuthUser,
+    id: string,
+    expectedUpdatedAt: string,
+    context: IAuditContext,
+  ): Promise<void> {
     const companyId = workingCompanyOf(user);
     try {
       await this.prisma.serializable(async (tx) => {
-        const row = await this.reads.findRow(tx, companyId, id);
+        const row = await this.versions.findForDelete(tx, companyId, id, context);
+        if (!row) {
+          return;
+        }
+        await this.versions.assertFresh(tx, row, expectedUpdatedAt, context);
         await this.assertMay(tx, row, ECashSourceAction.Delete);
         await tx.cashSource.delete({ where: { id } });
         await this.auditLog.record(
@@ -405,31 +461,31 @@ export class CashSourceWritesService {
     }
   }
 
-  /** A change of a source sent to the CEO with the reason and files of the send dialog. */
+  /**
+   * A change of a source sent to the CEO with the reason and files of the send dialog. The request
+   * the caller already sent stays the only one: sent again, it is a success told to nobody.
+   */
   private async send(
     user: IAuthUser,
     id: string,
-    input: IApprovalSendInput,
+    input: ISendCashSourceChangeInput,
     context: IAuditContext,
-    prepare: (
-      tx: TClient,
-      row: TCashSourceRow,
-      readBooks: TReadBooks,
-    ) => Promise<{
-      kind: EApprovalRequestKind;
-      changes: IApprovalChange[];
-      data: Record<string, unknown>;
-    }>,
+    { kind, data, assertVersion, describe }: ISourceChange,
     transact: TTransact = (work) => this.prisma.serializable((tx) => work(tx, (read) => read(tx))),
   ): Promise<void> {
     const companyId = workingCompanyOf(user);
     let noticeIds: string[];
     let code = '';
-    try {
-      noticeIds = await transact(async (tx, readBooks) => {
-        const row = await this.reads.findRow(tx, companyId, id);
+    const submit = () =>
+      transact(async (tx, readBooks) => {
+        const row = await this.versions.findForWrite(tx, companyId, id, context);
         code = row.code;
-        const { kind, changes, data } = await prepare(tx, row, readBooks);
+        const request = { ...input, kind, data, requesterId: user.id };
+        if (await this.versions.isSentAgain(tx, id, request)) {
+          return [];
+        }
+        await assertVersion(tx, row);
+        const changes = await describe(tx, row, readBooks);
         return this.approvals.submit(
           tx,
           {
@@ -446,6 +502,14 @@ export class CashSourceWritesService {
           },
           context,
         );
+      });
+    try {
+      noticeIds = await submit().catch((error: unknown) => {
+        if (!isUniqueViolation(error)) {
+          throw error;
+        }
+        // Another request of the kind was saved meanwhile: asked again, it is this one or not.
+        return submit();
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -548,13 +612,7 @@ export class CashSourceWritesService {
         );
       }
     }
-    const accountNumber = input.accountNumber?.trim() || null;
-    const sameNumber = accountNumber
-      ? await tx.cashSource.findMany({
-          where: { accountNumber, id: current ? { not: current.id } : undefined },
-          select: { code: true, companyId: true },
-        })
-      : [];
+    const sameNumber = await this.findSameNumber(tx, input, current?.id);
     const sameCompany = sameNumber.find((source) => source.companyId === companyId);
     if (sameCompany) {
       errors.push(
@@ -564,14 +622,31 @@ export class CashSourceWritesService {
     if (errors.length > 0) {
       throw fieldsRejected(errors);
     }
-    const warnings: ECashSourceWarning[] = [];
-    if (input.kind === 'BANK' && !input.confirmationFileId) {
-      warnings.push(ECashSourceWarning.MissingFile);
-    }
-    if (sameNumber.length > 0) {
-      warnings.push(ECashSourceWarning.AccountNumberElsewhere);
-    }
-    return { warnings };
+    return { warnings: composeWarnings(input, sameNumber.length > 0) };
+  }
+
+  /** The other sources with the account number, of any company. */
+  private async findSameNumber(
+    tx: TClient,
+    input: ICashSourceInput,
+    exceptId?: string,
+  ): Promise<{ code: string; companyId: string }[]> {
+    const accountNumber = input.accountNumber?.trim() || null;
+    return accountNumber
+      ? tx.cashSource.findMany({
+          where: { accountNumber, id: exceptId ? { not: exceptId } : undefined },
+          select: { code: true, companyId: true },
+        })
+      : [];
+  }
+
+  /** What a save already made pointed out, for whoever sends it again. */
+  private async findWarnings(
+    tx: TClient,
+    input: ICashSourceInput,
+    id: string,
+  ): Promise<ECashSourceWarning[]> {
+    return composeWarnings(input, (await this.findSameNumber(tx, input, id)).length > 0);
   }
 
   private ineligibleError(
