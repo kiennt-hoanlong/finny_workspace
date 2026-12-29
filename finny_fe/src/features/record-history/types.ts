@@ -8,7 +8,6 @@ export type THistoryQuery = Pick<
   UseInfiniteQueryResult<InfiniteData<IPaginatedResponse<IRecordHistoryEntry>>>,
   | 'data'
   | 'error'
-  | 'status'
   | 'fetchStatus'
   | 'refetch'
   | 'hasNextPage'

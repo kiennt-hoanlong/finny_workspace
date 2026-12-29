@@ -11,35 +11,31 @@ import {
   useArrivalNotice,
   useEmployeeQuery,
 } from '@/features/employee';
-import { isApiError } from '@/lib';
+import { isApiError, useKeptRead } from '@/lib';
 
 import styles from './user-page.module.css';
 
-/** The record page (FIN-01 UC 4.8, Figma 736:295904); a record of another company is not found. */
+/**
+ * The record page (FIN-01 UC 4.8, Figma 736:295904); a record of another company is not found. The
+ * record read stays, with a dialog over it, while reading it again fails.
+ */
 const EmployeeRecord = ({ id }: { id: string }) => {
   const { t } = useTranslation('employee');
   const navigate = useNavigate();
-  const query = useEmployeeQuery(id);
+  const { data: employee, failure } = useKeptRead(useEmployeeQuery(id));
   // "Đã thêm hồ sơ nhân viên NV020" (Bảng 3.6), handed over by the list after an add.
   const notice = useArrivalNotice();
 
-  if (query.isPending) return <ListSkeleton rows={4} />;
-  if (query.isError) {
-    if (isApiError(query.error, 404)) return <NotFoundState />;
-    return (
-      <ErrorState
-        requestId={isApiError(query.error) ? query.error.requestId : undefined}
-        onRetry={() => {
-          void query.refetch();
-        }}
-      />
-    );
+  if (failure) {
+    if (isApiError(failure.error, 404)) return <NotFoundState />;
+    return <ErrorState onRetry={failure.onRetry} requestId={failure.requestId} />;
   }
+  if (!employee) return <ListSkeleton rows={4} />;
   return (
     <>
-      <PageTitle title={`${query.data.code} ${query.data.fullName}`} />
+      <PageTitle title={`${employee.code} ${employee.fullName}`} />
       <EmployeeDetail
-        employee={query.data}
+        employee={employee}
         initialNotice={notice}
         onDeleted={(code) => {
           void navigate(EMPLOYEES_PATH, { state: { notice: t('done.deleted', { code }) } });
