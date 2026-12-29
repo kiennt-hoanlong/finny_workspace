@@ -16,13 +16,13 @@ import {
   PARTNER_TERMS_MAX,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
-import { Account, CompanyRole, ExpenseItem, Prisma } from '@prisma/client';
+import { Account, CompanyRole, EmployeeStatus, ExpenseItem, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { calendarDateOf } from '../src/common/rules/calendar';
 import { toDateColumn } from '../src/database/date-column';
 import { PostingSuggestionStatsService } from '../src/modules/journal/posting-suggestion-stats.service';
 import { FileStorageService } from '../src/storage/file-storage.service';
-import { createCompany } from './support/actors';
+import { createCompany, createEmployee, createUser } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
@@ -721,6 +721,36 @@ describe('Journal entries: reads around the form (e2e)', () => {
         { lineNo: 1, field: 'accountId' },
         { lineNo: 3, field: 'partnerId' },
       ]);
+    });
+
+    it('leaves out an employee who has resigned since, and names the box (QT-77 a)', async () => {
+      const { expense, vat } = books.accounts;
+      await app.prisma.account.update({
+        where: { id: expense.id },
+        data: { requiresEmployee: true },
+      });
+      const { id: userId } = await createUser(app, { name: 'Test Leaver' });
+      await createEmployee(app, userId, books.company.id);
+      const employee = await app.prisma.employee.findFirstOrThrow({ where: { userId } });
+      const source = await save(
+        entryOf(books, [
+          lineOf(expense, { debit: 1_000_000 }, { employeeId: employee.id }),
+          lineOf(vat, { credit: 1_000_000 }),
+        ]),
+      );
+      const readCopy = async () =>
+        journalEntryCopySchema.parse((await copy(source.id, EJournalEntryCopyKind.Duplicate)).data);
+      const whileActive = await readCopy();
+      await app.prisma.employee.update({
+        where: { id: employee.id },
+        data: { status: EmployeeStatus.RESIGNED },
+      });
+      const afterwards = await readCopy();
+
+      expect(whileActive.lines[0]?.employee?.id).toBe(employee.id);
+      expect(whileActive.clearedFields).toEqual([]);
+      expect(afterwards.lines[0]?.employee).toBeNull();
+      expect(afterwards.clearedFields).toEqual([{ lineNo: 1, field: 'employeeId' }]);
     });
 
     it('makes again only an entry cancelled or reversed, and refuses a bad question', async () => {
