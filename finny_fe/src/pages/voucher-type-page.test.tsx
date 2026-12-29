@@ -351,6 +351,94 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
       expect(screen.getByLabelText('Tên loại chứng từ')).toBeDisabled();
     });
 
+    describe('the version a save names (FIN-01 mục 6 dòng 7)', () => {
+      const V1 = '2027-01-05T03:05:00.000Z';
+      const V2 = '2027-01-06T03:05:00.000Z';
+      const NAME = 'Tên loại chứng từ';
+      const versionsOf = (bodies: unknown[]) =>
+        bodies.map((body) => (body as { expectedUpdatedAt: unknown }).expectedUpdatedAt);
+      const answerSaves = (db: { bodies: unknown[] }, answer: () => Response) =>
+        server.use(
+          http.patch('*/api/backend/voucher-types/vt-tu', async ({ request }) => {
+            db.bodies.push(await request.json());
+            return answer();
+          }),
+        );
+      const changed = () =>
+        refuse(EApiErrorCode.RecordChanged, ['VOUCHER_TYPE', 'TU', '', 'Trần Thị B', '', V1]);
+      const rename = async (text: string) => {
+        await userEvent.clear(screen.getByLabelText(NAME));
+        await userEvent.type(screen.getByLabelText(NAME), text);
+      };
+      const readAgain = async (page: ReturnType<typeof renderType>, type: IVoucherTypeDetail) => {
+        Object.assign(page.db, { type });
+        await act(async () => page.queryClient.invalidateQueries());
+        await screen.findByRole('heading', { level: 1, name: type.name });
+      };
+
+      it('R61, E77 is the one the edit began on, though the page was read again behind it', async () => {
+        const page = renderType(TU);
+        answerSaves(page.db, changed);
+        await pressEdit();
+        await rename('Của tôi');
+        await readAgain(page, { ...TU, name: 'Của người khác', updatedAt: V1 });
+        await press('Lưu');
+
+        expect(
+          await screen.findByText(
+            'Loại chứng từ TU đã được Trần Thị B đổi lúc 10:05 05/01/2027. Hãy tải lại trang để xem bản mới nhất',
+          ),
+        ).toBeInTheDocument();
+        expect(screen.getByLabelText(NAME)).toHaveValue('Của tôi');
+        expect(versionsOf(page.db.bodies)).toEqual([TU.updatedAt]);
+      });
+
+      it('E77 "Sửa" after the page was read again starts from the newer values and version', async () => {
+        const page = renderType(TU);
+        answerSaves(page.db, changed);
+        await screen.findByLabelText(NAME);
+        await readAgain(page, { ...TU, name: 'Của người khác', updatedAt: V1 });
+        await pressEdit();
+
+        expect(screen.getByLabelText(NAME)).toHaveValue('Của người khác');
+        await press('Lưu');
+        await waitFor(() => expect(versionsOf(page.db.bodies)).toEqual([V1]));
+      });
+
+      it('H56 moves with a save, though the page could not be read again after it', async () => {
+        const page = renderType(TU);
+        answerSaves(page.db, () => HttpResponse.json({ ...TU, name: 'Lần một', updatedAt: V2 }));
+        await pressEdit();
+        await rename('Lần một');
+        await press('Lưu');
+        await waitFor(() => expect(screen.getByLabelText(NAME)).toBeDisabled());
+        await pressEdit();
+
+        expect(screen.getByLabelText(NAME)).toHaveValue('Lần một');
+        await rename('Lần hai');
+        await press('Lưu');
+        await waitFor(() => expect(versionsOf(page.db.bodies)).toEqual([TU.updatedAt, V2]));
+      });
+
+      it('H54 is the same when 3b sends the save again', async () => {
+        const page = renderType(TU);
+        const answers = [
+          refuse(EApiErrorCode.VoucherTypeRegulationMissing, ['0', 'Hoàn Long']),
+          changed(),
+        ];
+        answerSaves(page.db, () => answers.shift() ?? HttpResponse.error());
+        await pressEdit();
+        await choose('Mẫu tự thiết kế', 'Có');
+        await press('Lưu');
+        const dialog = await screen.findByRole('dialog', { name: HELD });
+        await readAgain(page, { ...TU, name: 'Của người khác', updatedAt: V1 });
+        await press('Vẫn lưu', dialog);
+
+        expect(await screen.findByText(/^Loại chứng từ TU đã được Trần Thị B/)).toBeInTheDocument();
+        expect(versionsOf(page.db.bodies)).toEqual([TU.updatedAt, TU.updatedAt]);
+      });
+    });
+
     it('"Hủy" with nothing changed goes back to reading the detail', async () => {
       const { router } = renderType(TU);
       await pressEdit();
@@ -573,7 +661,13 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
       await press('Lưu', dialog);
 
       expect(await screen.findByText('Đã lưu quy định của Phiếu chi')).toBeInTheDocument();
-      expect(db.bodies).toEqual([{ attachmentRequired: false, note: 'Lưu bản giấy' }]);
+      expect(db.bodies).toEqual([
+        {
+          attachmentRequired: false,
+          note: 'Lưu bản giấy',
+          expectedUpdatedAt: makeAttachmentRule().updatedAt,
+        },
+      ]);
     });
 
     it('QT-46 e reads the entries again once a rule changes, for "Thiếu tệp"', async () => {
@@ -644,6 +738,65 @@ describe('Loại chứng từ, the detail (FIN-02 UC 4.10 bước 2 to 6)', () =
         ),
       ).toBeInTheDocument();
     });
+
+    it.each([
+      ['R67', 'Sửa', 'Lưu', 'patch'],
+      ['R69', 'Xóa', 'Xóa', 'delete'],
+    ] as const)(
+      '%s "%s" sends the version its dialog was opened on, though the page was read again',
+      async (_id, action, confirm, method) => {
+        const newer = '2027-01-06T03:05:00.000Z';
+        const own = makeAttachmentRule({
+          id: 'rule-mdr',
+          company: { id: mindraFixture.id, name: 'Mindra' },
+        });
+        const { db, queryClient } = renderType({
+          ...PC,
+          attachmentRules: [makeAttachmentRule(), own],
+        });
+        server.use(
+          http[method](
+            '*/api/backend/voucher-types/vt-pc/attachment-rules/rule-mdr',
+            async ({ request }) => {
+              db.bodies.push(
+                method === 'delete'
+                  ? {
+                      expectedUpdatedAt: new URL(request.url).searchParams.get('expectedUpdatedAt'),
+                    }
+                  : await request.json(),
+              );
+              return refuse(EApiErrorCode.RecordChanged, [
+                'VOUCHER_ATTACHMENT_RULE',
+                'PC',
+                'Mindra',
+                'Trần Thị B',
+                '',
+                newer,
+              ]);
+            },
+          ),
+        );
+        await press(action, await screen.findByRole('row', { name: /^Mindra/ }));
+        const dialog = await screen.findByRole('dialog');
+        db.type = {
+          ...PC,
+          attachmentRules: [
+            makeAttachmentRule(),
+            { ...own, note: 'Của người khác', updatedAt: newer },
+          ],
+        };
+        await act(async () => queryClient.invalidateQueries());
+        await screen.findByText('Của người khác');
+        await press(confirm, dialog);
+
+        expect(
+          await within(dialog).findByText(
+            'Quy định đính kèm của loại chứng từ PC ở Mindra đã được Trần Thị B đổi lúc 10:05 06/01/2027. Hãy tải lại trang để xem bản mới nhất',
+          ),
+        ).toBeInTheDocument();
+        expect(db.bodies).toEqual([expect.objectContaining({ expectedUpdatedAt: own.updatedAt })]);
+      },
+    );
 
     it('H15 asks before deleting an own rule and says so', async () => {
       const ownMindra = makeAttachmentRule({

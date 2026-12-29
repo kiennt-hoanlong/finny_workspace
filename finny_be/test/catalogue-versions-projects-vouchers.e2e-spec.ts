@@ -1,6 +1,9 @@
-import { EApiErrorCode, EAuditAction, EAuditObjectType } from '@finny/shared';
+import { EApiErrorCode, EAuditAction, EAuditObjectType, EAuditSource } from '@finny/shared';
 import { CompanyRole, OutboxStatus } from '@prisma/client';
 import { z } from 'zod';
+import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
+import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
+import { composeVoucherTypeEntry } from '../src/modules/voucher-types/voucher-type.errors';
 import { createCompany, IGroup, registerAt, setUpGroup, waitFor } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
@@ -10,7 +13,7 @@ import { mentionsSchema } from './support/schemas';
 import { versionOf } from './support/versions';
 
 const IP = '203.0.113.125';
-/** Expense items survive the reset of the database: this file's start with it. */
+/** Voucher types survive the reset of the database: this file's start with it. */
 const OWN = 'E2EVP';
 const RACE_ROUNDS = 4;
 const { RecordChanged, RecordChangedByYou, RecordRemoved } = EApiErrorCode;
@@ -47,6 +50,7 @@ interface ISubject {
 const actionsOf = ({ moves }: ISubject): string[] => (moves ? [moves.there, moves.back] : []);
 
 const idSchema = z.looseObject({ id: z.uuid(), updatedAt: z.iso.datetime() });
+const detailSchema = idSchema.extend({ attachmentRules: z.array(idSchema) });
 
 describe('Projects and voucher types changed since they were read (e2e, FIN-01 mục 6 dòng 7, 12)', () => {
   let app: ITestApp;
@@ -197,12 +201,60 @@ describe('Projects and voucher types changed since they were read (e2e, FIN-01 m
       project,
     };
   };
+  const TYPE_BODY = {
+    code: `${OWN}1`,
+    name: 'Phiếu',
+    defaultPrefix: 'PV',
+    moduleCode: null,
+    tt99FormNo: null,
+    isCustomForm: false,
+    retention: 'TEN_YEARS',
+    isDirectPosting: false,
+    defaultResetCycle: 'YEARLY',
+    suggestedPattern: null,
+    suggestedSeqLength: null,
+  };
+  const addType = async (): Promise<ISubject> => {
+    const id = await add('/voucher-types', TYPE_BODY);
+    return {
+      kind: EAuditObjectType.VoucherType,
+      table: 'voucherType',
+      id,
+      names: [TYPE_BODY.code, ''],
+      path: `/voucher-types/${id}`,
+      bodyOf: (name) => ({ ...TYPE_BODY, name }),
+      moves: { there: 'deactivate', back: 'reactivate' },
+      alreadyDone: EApiErrorCode.VoucherTypeStatusChanged,
+    };
+  };
+  const ruleOf = (type: ISubject, id: string, company: string): ISubject => ({
+    kind: EAuditObjectType.VoucherAttachmentRule,
+    table: 'voucherAttachmentRule',
+    id,
+    names: [TYPE_BODY.code, company],
+    path: `${type.path}/attachment-rules/${id}`,
+    bodyOf: (note) => ({ attachmentRequired: true, note }),
+  });
+  const addRule = async (): Promise<ISubject & { type: ISubject }> => {
+    const type = await addType();
+    const id = await add(`${type.path}/attachment-rules`, {
+      companyId: group.hoanLong.id,
+      attachmentRequired: true,
+      note: null,
+    });
+    return { ...ruleOf(type, id, group.hoanLong.name), type };
+  };
+
+  const dropOwnTypes = () =>
+    app.prisma.voucherType.deleteMany({ where: { code: { startsWith: OWN } } });
+
   beforeAll(async () => {
     app = await startApp();
   });
 
   beforeEach(async () => {
     await resetDatabase(app.prisma);
+    await dropOwnTypes();
     await app.prisma.expenseItem.deleteMany({ where: { code: `${OWN}CON` } });
     await app.prisma.expenseItem.deleteMany({ where: { code: `${OWN}CHA` } });
     group = await setUpGroup(app);
@@ -220,6 +272,7 @@ describe('Projects and voucher types changed since they were read (e2e, FIN-01 m
 
   afterAll(async () => {
     await resetDatabase(app.prisma);
+    await dropOwnTypes();
     await app.prisma.expenseItem.deleteMany({ where: { code: `${OWN}CON` } });
     await app.prisma.expenseItem.deleteMany({ where: { code: `${OWN}CHA` } });
     await app.close();
@@ -228,6 +281,8 @@ describe('Projects and voucher types changed since they were read (e2e, FIN-01 m
   const everyRecord: [string, () => Promise<ISubject>][] = [
     ['project (TC-07 H31 to H33, R65 to R69, E37, E38)', () => addProject()],
     ['sub item (TC-07 H34 to H36, R71 to R76, E40)', addSubItem],
+    ['voucher type (TC-08 H54 to H56, R61 to R65, E75)', addType],
+    ['attachment rule (TC-08 H57, H58, R67 to R70, E78)', addRule],
   ];
 
   describe.each(everyRecord)('%s', (_name, build) => {
@@ -365,7 +420,7 @@ describe('Projects and voucher types changed since they were read (e2e, FIN-01 m
     });
   });
 
-  describe.each(everyRecord)('the status of a %s', (_name, build) => {
+  describe.each(everyRecord.slice(0, 3))('the status of a %s', (_name, build) => {
     let subject: ISubject;
     let there: string;
     let back: string;
@@ -535,6 +590,109 @@ describe('Projects and voucher types changed since they were read (e2e, FIN-01 m
       await done(move(ktt2, subject.project, 'close', await read(subject.project)));
 
       expect((await quietly(() => save(ktt1, subject, body, v0))).status).toBe(200);
+    });
+  });
+
+  describe('voucher types', () => {
+    it('TC-08 H54 3b: the save sent again after the warning keeps the version of the form', async () => {
+      const subject = await addType();
+      const v0 = await read(subject);
+      const custom = { ...subject.bodyOf('Tự thiết kế'), isCustomForm: true };
+      const anyway = { ...custom, acknowledgeMissingRegulation: true };
+
+      const warned = await refused(() => save(ktt1, subject, custom, v0));
+      expect(warned.code).toBe(EApiErrorCode.VoucherTypeRegulationMissing);
+      await done(save(ktt1, subject, anyway, v0));
+
+      expect((await quietly(() => save(ktt1, subject, anyway, v0))).status).toBe(200);
+      expect(await linesOf(subject, EAuditAction.Update)).toHaveLength(1);
+    });
+
+    it('TC-08 E76 3b: a save made while the warning was open is not written over', async () => {
+      const subject = await addType();
+      const v0 = await read(subject);
+      const custom = { ...subject.bodyOf('Tự thiết kế'), isCustomForm: true };
+      await refused(() => save(ktt1, subject, custom, v0));
+      await done(save(ktt2, subject, subject.bodyOf('Hai'), v0));
+
+      expect(
+        await refused(() =>
+          save(ktt1, subject, { ...custom, acknowledgeMissingRegulation: true }, v0),
+        ),
+      ).toEqual(await changedBy(subject, ktt2.name));
+    });
+
+    it('TC-08 H54 a new retention sent again is told to the CEOs once', async () => {
+      const subject = await addType();
+      const v0 = await read(subject);
+      const body = { ...subject.bodyOf('Phiếu'), retention: 'PERMANENT' };
+      await done(save(ktt1, subject, body, v0));
+
+      expect((await quietly(() => save(ktt1, subject, body, v0))).status).toBe(200);
+    });
+
+    it('a change Finny made itself is told without a name', async () => {
+      const subject = await addType();
+      const v0 = await read(subject);
+      await app.prisma.voucherType.update({ where: { id: subject.id }, data: { tt99FormNo: 'X' } });
+      await app.prisma.$transaction((tx) =>
+        app
+          .get(AuditLogService)
+          .record(
+            tx,
+            composeSystemAuditContext(EAuditSource.Setup),
+            composeVoucherTypeEntry(
+              EAuditAction.Update,
+              subject.id,
+              { tt99FormNo: null },
+              { tt99FormNo: 'X' },
+            ),
+          ),
+      );
+
+      const reply = await refused(() => save(ktt2, subject, subject.bodyOf('Hai'), v0));
+
+      expect([reply.code, reply.mentions]).toEqual([
+        RecordChanged,
+        [subject.kind, ...subject.names, '', '', await lastLineAt(subject)],
+      ]);
+    });
+
+    it('an edit of a rule leaves the version of its type alone', async () => {
+      const { type, ...rule } = await addRule();
+      const version = await read(type);
+      await done(save(ktt1, rule, rule.bodyOf('Một'), await read(rule)));
+
+      expect((await save(ktt2, type, type.bodyOf('Hai'), version)).status).toBe(200);
+    });
+
+    it('TC-08 R67, R69 names the shared rule without a company', async () => {
+      const type = await addType();
+      const reply = await app.api.get(type.path, by(ktt1));
+      const [shared] = detailSchema.parse(reply.data).attachmentRules;
+      const rule = ruleOf(type, shared?.id ?? '', '');
+      const v0 = await read(rule);
+      expect(shared?.updatedAt).toBe(v0);
+      await done(save(ktt1, rule, rule.bodyOf('Một'), v0));
+
+      expect(await refused(() => save(ktt2, rule, rule.bodyOf('Hai'), v0))).toEqual(
+        await changedBy(rule, ktt1.name),
+      );
+      expect(await refused(() => remove(ktt2, rule, v0))).toEqual(await changedBy(rule, ktt1.name));
+      const v1 = await read(rule);
+      const kept = await refused(() => remove(ktt2, rule, v1));
+      expect(kept.code).toBe(EApiErrorCode.VoucherAttachmentRuleShared);
+    });
+
+    it('TC-08 R70 a rule gone with its type still names the type and the company', async () => {
+      const { type, ...rule } = await addRule();
+      const v0 = await read(rule);
+      await done(remove(ktt1, type, await read(type)));
+
+      expect(await refused(() => save(ktt2, rule, rule.bodyOf('Hai'), v0))).toEqual(
+        await removedBy(rule, ktt1.name),
+      );
+      expect((await quietly(() => remove(ktt1, rule, v0))).status).toBe(204);
     });
   });
 });

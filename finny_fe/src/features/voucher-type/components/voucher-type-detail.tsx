@@ -14,7 +14,6 @@ import { useVoucherTypeErrorText } from '../use-voucher-type-error-text';
 import { useVoucherTypeFieldError, useVoucherTypeForm } from '../use-voucher-type-form';
 import { useVoucherTypeSave } from '../use-voucher-type-save';
 import { getVoucherTypeErrorField } from '../voucher-type-error-text';
-import { toVoucherTypeFormValues } from '../voucher-type-view';
 import { AttachmentRulesCard } from './attachment-rules-card';
 import { RegulationMissingDialog } from './regulation-missing-dialog';
 import { VoucherTypeBreadcrumb } from './voucher-type-breadcrumb';
@@ -87,7 +86,7 @@ export const VoucherTypeDetail = ({ type }: { type: IVoucherTypeDetail | null })
   const formId = useId();
   const navigate = useNavigate();
   const errorText = useVoucherTypeErrorText();
-  const form = useVoucherTypeForm(type);
+  const { form, fillFrom, beginEdit, getVersion } = useVoucherTypeForm(type);
   const [isEditing, setIsEditing] = useState(type === null);
   const saving = useVoucherTypeSave(type);
   /** "Thêm loại chứng từ" goes back to the list; a saved type back to reading. */
@@ -106,19 +105,18 @@ export const VoucherTypeDetail = ({ type }: { type: IVoucherTypeDetail | null })
   const [sentValues, setSentValues] = useState<IVoucherTypeFormValues | null>(null);
   const errorOf = useVoucherTypeFieldError(form, saving.error, saveErrorText, sentValues);
   const handleSaved = (saved: IVoucherTypeDetail, isLeft: boolean): void => {
-    const values = toVoucherTypeFormValues(saved);
     if (isLeft) {
       // Another edit may have begun: what was typed in it stays.
-      form.reset(values, { keepDirtyValues: true });
+      fillFrom(saved, { keepDirtyValues: true });
       return;
     }
     leaving.release();
-    form.reset(values);
+    fillFrom(saved);
     setIsEditing(false);
   };
   const handleSave = (input: IVoucherTypeInput): void => {
     setSentValues(form.getValues());
-    saving.save(input, handleSaved);
+    saving.save(input, getVersion(), handleSaved);
   };
   const canWrite = useWritePermission(
     Fin02,
@@ -140,7 +138,10 @@ export const VoucherTypeDetail = ({ type }: { type: IVoucherTypeDetail | null })
             isEditing={isEditing}
             isPending={saving.isPending}
             onCancel={leaving.requestClose}
-            onEdit={() => setIsEditing(true)}
+            onEdit={() => {
+              beginEdit();
+              setIsEditing(true);
+            }}
           />
         ) : null}
       </header>

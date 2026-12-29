@@ -80,12 +80,6 @@ const describeNumberingIssue = (error: ApiError, t: TFunction<'voucherType'>): s
   return issue ? t(getNumberingIssueKey({ issue, part })) : null;
 };
 
-/** QT-93 e: an earlier command changed the status; the sentence of the new status. */
-const describeStatusChanged = (error: ApiError, t: TFunction<'voucherType'>): string => {
-  const [code = '', status = ''] = error.mentions;
-  return t(`error.statusChanged.${status}`, { code, defaultValue: t('error.statusChangedAny') });
-};
-
 const describeVoucherTypeRefusal = (
   error: ApiError,
   t: TFunction<'voucherType'>,
@@ -95,8 +89,6 @@ const describeVoucherTypeRefusal = (
       return describeRetentionReduced(error, t);
     case EApiErrorCode.VoucherTypeNumberingInvalid:
       return describeNumberingIssue(error, t);
-    case EApiErrorCode.VoucherTypeStatusChanged:
-      return describeStatusChanged(error, t);
     default: {
       const mentions = VOUCHER_TYPE_MENTIONS[error.code];
       return mentions ? t(`error.${error.code}`, pickMentionValues(error, mentions)) : null;
@@ -112,6 +104,10 @@ export const getVoucherTypeErrorText = (
   if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const own = describeVoucherTypeRefusal(error, t);
   if (own !== null) return own;
+  // MSG-CHUNG-04: someone else has just done the same (FIN-01 mục 6 dòng 12).
+  if (error.code === EApiErrorCode.VoucherTypeStatusChanged) {
+    return tCommon('error.doneBySomeoneElse');
+  }
   if (error.code === EApiErrorCode.CompanyInactive) {
     return tAccount('error.companyInactive', { company: companyName });
   }

@@ -1,4 +1,4 @@
-import { apiClient, emptyResponseSchema } from '@/lib';
+import { apiClient, emptyResponseSchema, withExpectedVersion } from '@/lib';
 
 import {
   voucherAttachmentRuleSchema,
@@ -20,6 +20,7 @@ import type {
   IDeleteAttachmentRuleVariables,
   IUpdateAttachmentRuleVariables,
   IUpdateVoucherTypeVariables,
+  IVoucherTypeActionVariables,
 } from './types';
 
 const VOUCHER_TYPES = '/voucher-types';
@@ -63,14 +64,27 @@ export const updateVoucherType = async ({
 }: IUpdateVoucherTypeVariables): Promise<IVoucherTypeDetail> =>
   apiClient(typePath(id), voucherTypeDetailSchema, send('PATCH', input));
 
-export const deactivateVoucherType = async (id: string): Promise<IVoucherType> =>
-  apiClient(`${typePath(id)}/deactivate`, voucherTypeSchema, send('POST'));
+export const deactivateVoucherType = async ({
+  id,
+  expectedUpdatedAt,
+}: IVoucherTypeActionVariables): Promise<IVoucherType> =>
+  apiClient(`${typePath(id)}/deactivate`, voucherTypeSchema, send('POST', { expectedUpdatedAt }));
 
-export const reactivateVoucherType = async (id: string): Promise<IVoucherType> =>
-  apiClient(`${typePath(id)}/reactivate`, voucherTypeSchema, send('POST'));
+export const reactivateVoucherType = async ({
+  id,
+  expectedUpdatedAt,
+}: IVoucherTypeActionVariables): Promise<IVoucherType> =>
+  apiClient(`${typePath(id)}/reactivate`, voucherTypeSchema, send('POST', { expectedUpdatedAt }));
 
-export const deleteVoucherType = async (id: string): Promise<void> =>
-  apiClient(typePath(id), emptyResponseSchema, send('DELETE'));
+export const deleteVoucherType = async ({
+  id,
+  expectedUpdatedAt,
+}: IVoucherTypeActionVariables): Promise<void> =>
+  apiClient(
+    withExpectedVersion(typePath(id), expectedUpdatedAt),
+    emptyResponseSchema,
+    send('DELETE'),
+  );
 
 /** 4.10 bước 5: a company's own rule. */
 export const createAttachmentRule = async ({
@@ -90,5 +104,10 @@ export const updateAttachmentRule = async ({
 export const deleteAttachmentRule = async ({
   typeId,
   ruleId,
+  expectedUpdatedAt,
 }: IDeleteAttachmentRuleVariables): Promise<void> =>
-  apiClient(rulePath(typeId, ruleId), emptyResponseSchema, send('DELETE'));
+  apiClient(
+    withExpectedVersion(rulePath(typeId, ruleId), expectedUpdatedAt),
+    emptyResponseSchema,
+    send('DELETE'),
+  );

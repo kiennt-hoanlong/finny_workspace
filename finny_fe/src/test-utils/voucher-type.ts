@@ -21,6 +21,7 @@ export const makeVoucherType = (overrides: Partial<IVoucherType> = {}): IVoucher
   attachmentRequired: true,
   isUsed: true,
   hasDocuments: true,
+  updatedAt: '2027-01-04T02:00:00.000Z',
   ...overrides,
 });
 
@@ -33,6 +34,7 @@ export const makeAttachmentRule = (
   attachmentRequired: true,
   note: null,
   requiredSince: '2026-12-01',
+  updatedAt: '2027-01-05T02:00:00.000Z',
   ...overrides,
 });
 

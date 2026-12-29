@@ -116,7 +116,7 @@ const WRITES = [
   write('project', () => useDeleteProjectMutation(done), ref),
   write('report line', () => useDeleteReportLineAccountMutation(done), { ...ref, lineId: 'l' }),
   write('sample entry', () => useDeleteSampleEntryMutation(done), 'x'),
-  write('voucher type', () => useDeleteVoucherTypeMutation(done), 'x'),
+  write('voucher type', () => useDeleteVoucherTypeMutation(done), ref),
 ];
 
 /** Runs `useSend` and gives the cache it writes on, with the data of another feature in it. */

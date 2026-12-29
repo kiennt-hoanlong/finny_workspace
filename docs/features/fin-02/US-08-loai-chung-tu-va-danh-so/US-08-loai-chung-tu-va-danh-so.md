@@ -42,4 +42,10 @@ user_story:
 
 None — ready for /plan
 
-Last synced: 2026-12-24
+Hỏi BA (không chờ trả lời):
+
+1. **(non-blocking) Tên bản ghi trong câu MSG-CHUNG-02, 03, 10 của FIN-01 mục 7: loại chứng từ và quy định đính kèm gọi thế nào?**
+   Why it matters: đặc tả chỉ có mẫu chung; quy định đính kèm không có mã riêng nên phải nêu loại chứng từ và pháp nhân.
+   Best guess: "Loại chứng từ PC", "Quy định đính kèm của loại chứng từ PC ở Hoàn Long", "Quy định đính kèm dùng chung của loại chứng từ PC"; giữa câu thì viết thường. Đổi ở nhóm `recordName` của `common.json`.
+
+Last synced: 2026-12-29

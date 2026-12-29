@@ -26,6 +26,8 @@ interface ISaveAttempt {
   onSaved: TOnSaved;
   choice: TRegulationChoice | null;
   isLeft: boolean;
+  /** The version the edit was made on; the second sending of 3b keeps it. */
+  expectedUpdatedAt: string;
 }
 
 /** 3b: the save the warning holds back, and who lacks a regulation. */
@@ -82,16 +84,25 @@ export const useVoucherTypeSave = (type: IVoucherTypeDetail | null) => {
         dropHeldSave();
       }
     };
+    const attempt = current.current;
+    if (attempt === null) return;
     const remember = <T extends object>(sent: T): T => {
-      if (current.current) attempts.current.set(sent, current.current);
+      attempts.current.set(sent, attempt);
       return sent;
     };
-    if (type) update.mutate(remember({ id: type.id, input }), { onError });
+    const { expectedUpdatedAt } = attempt;
+    if (type)
+      update.mutate(remember({ id: type.id, input: { ...input, expectedUpdatedAt } }), { onError });
     else create.mutate(remember(input), { onError });
   };
 
-  const save = (input: IVoucherTypeInput, handleDone: TOnSaved): void => {
-    current.current = { onSaved: handleDone, choice: null, isLeft: false };
+  /** `expectedUpdatedAt`: the version the form was filled from; a new type has none. */
+  const save = (
+    input: IVoucherTypeInput,
+    expectedUpdatedAt: string,
+    handleDone: TOnSaved,
+  ): void => {
+    current.current = { onSaved: handleDone, choice: null, isLeft: false, expectedUpdatedAt };
     send(input);
   };
 
