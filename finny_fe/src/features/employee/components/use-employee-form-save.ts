@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import {
   useCreateEmployeeMutation,
   useCreatePriorLeaverMutation,
@@ -19,6 +21,9 @@ export const useEmployeeFormSave = (
   employee: IEmployeeDetail | undefined,
   onSaved: (saved: IEmployeeDetail) => void,
 ) => {
+  // What the form opened on, whatever the page reads again behind it: a save is refused when the
+  // record has been saved since.
+  const [opened] = useState(employee);
   const create = useCreateEmployeeMutation();
   const createPriorLeaver = useCreatePriorLeaverMutation();
   const update = useUpdateEmployeeMutation();
@@ -30,17 +35,17 @@ export const useEmployeeFormSave = (
     code,
     ...input
   }: TEmployeeFormInput): void => {
-    if (employee) {
+    if (opened) {
       update.mutate(
         {
-          id: employee.id,
+          id: opened.id,
           input: {
             ...input,
             userId,
             citizenId: keep(input.citizenId),
             personalTaxCode: keep(input.personalTaxCode),
             socialInsuranceNo: keep(input.socialInsuranceNo),
-            updatedAt: employee.updatedAt,
+            updatedAt: opened.updatedAt,
           },
         },
         { onSuccess: onSaved },

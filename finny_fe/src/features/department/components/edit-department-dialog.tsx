@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -51,7 +53,10 @@ const EditDepartmentForm = ({
   const { t } = useTranslation(['department', 'common']);
   const activeCompany = useSessionQuery().data?.activeCompany;
   const company = activeCompany ? getCompanyShortName(activeCompany) : '';
-  const form = useDepartmentForm(department);
+  // What the form opened on, whatever the page reads again behind it: a save is refused when the
+  // department has been saved since.
+  const [opened] = useState(department);
+  const form = useDepartmentForm(opened);
   const { mutate, isPending, error } = useUpdateDepartmentMutation();
   const { showDone } = useDepartmentToast();
   const head = useWatch({ control: form.control, name: 'headEmployeeId' });
@@ -60,7 +65,7 @@ const EditDepartmentForm = ({
   // Saved: a toast names the department (Figma 824:14157). Refused: the sentences of UC 4.7.
   const handleSave = (input: TDepartmentFormInput): void =>
     mutate(
-      { id: department.id, input: toUpdateDepartmentInput(input, department) },
+      { id: opened.id, input: toUpdateDepartmentInput(input, opened) },
       {
         onSuccess: (saved) => {
           onClose();
