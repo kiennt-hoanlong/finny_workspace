@@ -433,10 +433,19 @@ describe('MisaExportButton', () => {
     },
   );
 
-  it('checks again when something else is asked for after that', async () => {
+  it('checks again when something else is asked for after that, and exports it under another key', async () => {
     const user = userEvent.setup();
-    const { checked, made } = recordRequests();
-    server.use(http.post('*/misa-exports', () => refusal(504), { once: true }));
+    const { checked, made, keys } = recordRequests();
+    server.use(
+      http.post(
+        '*/misa-exports',
+        ({ request }) => {
+          keys.push(request.headers.get(IDEMPOTENCY_KEY_HEADER));
+          return refusal(504);
+        },
+        { once: true },
+      ),
+    );
     recordSavedFiles();
     renderButton();
 
@@ -448,6 +457,11 @@ describe('MisaExportButton', () => {
     expect(await screen.findByText(DONE)).toBeInTheDocument();
     expect(checked.map(({ onlyNew }) => onlyNew)).toEqual([true, false]);
     expect(made).toEqual([{ periodId: 'ap-2027-01', onlyNew: false }]);
+    // Under the first key the server would answer with the export made the first time.
+    const [first, second] = keys;
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(second).not.toBe(first);
   });
 
   it('checks again when the export finds an account that is not settled (11c)', async () => {
