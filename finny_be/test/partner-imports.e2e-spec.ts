@@ -102,9 +102,9 @@ const minhAnRow = (rowNumber = 1, change: TPartnerImportCells = {}): IPartnerImp
 describe('FIN-03 UC 4.6: importing partners from Excel', () => {
   let app: ITestApp;
   let hoanLong: IWorkingCompany;
-  /** An accountant of Hoàn Long: "Không phải, tạo mới" remembers the pair (QT-22 e). */
+  /** An accountant of Hoàn Long: "Không phải, thêm đối tác mới" remembers the pair (QT-22 e). */
   let accountant: ISignedIn;
-  /** Not an accountant: "Không phải, tạo mới" leaves a merge suggestion waiting (QT-22 f). */
+  /** Not an accountant: "Không phải, thêm đối tác mới" leaves a suggestion waiting (QT-22 f). */
   let clerk: ISignedIn;
   /** "Công ty TNHH Vật tư Minh An", the partner of the examples. */
   let minhAn: IPartner;

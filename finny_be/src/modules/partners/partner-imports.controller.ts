@@ -152,7 +152,7 @@ export class PartnerImportRowsController {
 
   /**
    * Answers with the row decided. 409 when it no longer waits, or its partner is inactive. Also
-   * when "Không phải, tạo mới" finds the code of the row taken: the row then still waits (6c).
+   * when "Không phải, thêm đối tác mới" finds the code of the row taken: the row still waits (6c).
    * `reactivate` also needs the Delete cell: only that cell makes a partner active again (QT-22 g).
    */
   @ApiEnvelope(ResolvedPartnerImportRowResponseDto)

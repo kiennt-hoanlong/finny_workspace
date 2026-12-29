@@ -303,8 +303,8 @@ export interface IPartnerSaveMergeSuggestion {
 /**
  * What `POST /partners` and `PATCH /partners/:id` answer: the partner saved, and the merge
  * suggestions its save made, for the message after it. A create makes them when someone not an
- * accountant answers "Không phải, tạo mới" (QT-22 f, UC 4.2 bước 6); an edit, when the scan that
- * follows it finds a pair (QT-23 b, UC 4.2 luồng sửa bước 4). Empty otherwise.
+ * accountant answers "Không phải, thêm đối tác mới" (QT-22 f, UC 4.2 bước 6); an edit, when the scan
+ * that follows it finds a pair (QT-23 b, UC 4.2 luồng sửa bước 4). Empty otherwise.
  */
 export interface ISavedPartner extends IPartner {
   createdMergeSuggestions: IPartnerSaveMergeSuggestion[];
@@ -403,9 +403,10 @@ export interface ICreatePartnerInput {
   /** One of our companies, an active one; several partners may stand for one (QT-06 b). */
   internalCompanyId?: string | null;
   /**
-   * "Không phải, tạo mới" (QT-22 e, f): the partners `POST /partners/duplicate-suggestions` offered
-   * that the user said this one is not. Each pair is remembered when an accountant of the working
-   * company creates the partner; otherwise each is left as a merge suggestion waiting.
+   * "Không phải, thêm đối tác mới" (QT-22 e, f): the partners
+   * `POST /partners/duplicate-suggestions` offered that the user said this one is not. Each pair is
+   * remembered when an accountant of the working company creates the partner; otherwise each is left
+   * as a merge suggestion waiting.
    */
   notDuplicateOfIds?: string[];
 }
@@ -420,8 +421,9 @@ export interface IUpdatePartnerInput extends Partial<
 > {
   status?: TPartnerEditableStatus;
   /**
-   * The `updatedAt` of the partner the page read. Someone saved it since: `409 CHANGED_SINCE_READ`
-   * and nothing is saved ("Hai người sửa cùng lúc"). Left out, nothing is checked.
+   * The `updatedAt` of the partner the page read. Saved since, nothing is saved ("Hai người sửa
+   * cùng lúc"): `409 CHANGED_SINCE_READ`, or `CHANGED_SINCE_READ_BY_YOU` when the caller did it,
+   * unless the partner holds what is asked already. Left out, nothing is checked.
    */
   expectedUpdatedAt?: string;
 }

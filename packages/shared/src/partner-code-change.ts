@@ -9,10 +9,10 @@ import { ECompanyRole } from './permission';
 import type { EPartnerCodeChangeStatus, ICodedRef } from './partner';
 import type { IUserRef } from './user';
 
-/** Ours: the spec makes the reason required and sets no limit. */
-export const PARTNER_CODE_CHANGE_REASON_MAX_LENGTH = 500;
-/** Ours, as the reason. */
-export const PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH = 500;
+/** QT-38. */
+export const PARTNER_CODE_CHANGE_REASON_MAX_LENGTH = 1000;
+/** QT-38. */
+export const PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH = 1000;
 
 /** The roles of the two steps, in their order (QT-24.2 b). */
 export const PARTNER_CODE_CHANGE_STEP_ROLES = [

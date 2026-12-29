@@ -25,8 +25,8 @@ export const PARTNER_IMPORT_MAX_BODY_BYTES = 32 * 1024 * 1024;
 export const PARTNER_IMPORT_FILE_NAME_MAX_LENGTH = 255;
 /** Excel's own limit for a cell, so a file Excel wrote never goes over it. */
 export const PARTNER_IMPORT_CELL_MAX_LENGTH = 32_767;
-/** Ours: the spec asks for a reason to skip a row and sets no limit to it. */
-export const PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH = 500;
+/** QT-38. */
+export const PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH = 1000;
 
 /** Where the rows of an import come from: a file, or a sync run of FIN-04. */
 export const EPartnerImportSource = {
@@ -260,8 +260,9 @@ export type TPartnerImportRef = Pick<
 export interface IPartnerImportPendingRow extends IPartnerImportRow {
   import: TPartnerImportRef;
   /**
-   * The code the row came with, in its stored form, once it is taken (QT-01): "Không phải, tạo
-   * mới" then adds no partner (UC 4.6 6c). `null` while it is free, and for a row without a code.
+   * The code the row came with, in its stored form, once it is taken (QT-01): "Không phải, thêm
+   * đối tác mới" then adds no partner (UC 4.6 6c). `null` while it is free, and for a row without
+   * a code.
    */
   takenCode: string | null;
 }
@@ -278,7 +279,7 @@ export interface IPartnerImportPendingRowQuery {
 export const EPartnerImportRowAction = {
   /** "Dùng đối tác này": nothing is created; the name in the file becomes an alias. */
   UseExisting: 'USE_EXISTING',
-  /** "Không phải, tạo mới" */
+  /** "Không phải, thêm đối tác mới" */
   CreateNew: 'CREATE_NEW',
   /** "Bỏ qua dòng này" */
   Skip: 'SKIP',

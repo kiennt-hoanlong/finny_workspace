@@ -108,8 +108,8 @@ export const importRowDecidedError = (): AppException =>
   );
 
 /**
- * UC 4.6 6c, before "Không phải, tạo mới" adds the partner of a row: the code the row came with
- * must still be free (QT-01). No other code is given in its place. A row without a code passes.
+ * UC 4.6 6c, before "Không phải, thêm đối tác mới" adds the partner of a row: the code the row came
+ * with must still be free (QT-01). No other code is given in its place. A row without a code passes.
  */
 export const assertRowCodeFree = async (
   tx: Prisma.TransactionClient,

@@ -4,7 +4,8 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 
 /**
  * "Kế toán" of FIN-03: an accountant or a chief accountant. They decide a merge (QT-19 f), and
- * their "Không phải, tạo mới" remembers the pair instead of suggesting a merge (QT-22 e, f).
+ * their "Không phải, thêm đối tác mới" remembers the pair instead of suggesting a merge (QT-22 e,
+ * f).
  */
 export const ACCOUNTANT_ROLES = [ECompanyRole.Accountant, ECompanyRole.ChiefAccountant];
 
