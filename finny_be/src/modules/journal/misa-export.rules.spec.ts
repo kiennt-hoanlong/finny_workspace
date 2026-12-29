@@ -166,6 +166,40 @@ describe('what an export to MISA holds (FIN-02 QT-89)', () => {
     ]);
   });
 
+  it('gives an entry of 500 lines within seconds, each row in dollars with a rate', () => {
+    /** 249 lines, no two of the same amount; the two sides come to as many dollars. */
+    const sideOf = (from: number, code: string, side: 'debit' | 'credit', rate: number) =>
+      Array.from({ length: 249 }, (_, index) => {
+        const dollars = 1_000 + 10 * index + (side === 'credit' ? (index % 3) - 1 : 0);
+        return lineOf(
+          from + index,
+          code,
+          { [side]: dollars * rate },
+          {
+            foreignAmount: new Prisma.Decimal(dollars),
+            lineExchangeRate: new Prisma.Decimal(rate),
+          },
+        );
+      });
+    const debts = sideOf(1, '331', 'debit', 25_000);
+    const funds = sideOf(250, '1122', 'credit', 25_480);
+    const loss = [...funds, ...debts].reduce((sum, { debit, credit }) => sum + credit - debit, 0);
+    const lines = [...debts, ...funds, lineOf(499, '635', { debit: loss })];
+
+    const startedAt = Date.now();
+    const rows = plan([entryOf(1, lines, { currencyCode: 'USD' })]).entries[0]?.rows ?? [];
+    // Under half a second; over half a minute when every row is held against all the others.
+    expect(Date.now() - startedAt).toBeLessThan(5_000);
+
+    expect(rows.length).toBeGreaterThan(50_000);
+    expect(rows.reduce((sum, { amount }) => sum + amount, 0)).toBe(
+      funds.reduce((sum, { credit }) => sum + credit, 0),
+    );
+    const inDollars = rows.flatMap(({ foreign }) => foreign ?? []);
+    expect(inDollars.length).toBeGreaterThan(50_000);
+    expect(inDollars.filter(({ exchangeRate }) => exchangeRate === null)).toEqual([]);
+  });
+
   it('gives an entry on an account MISA does not have as any other', () => {
     const { entries, blockers, lineCount } = plan([consulting(1), deferredTax(2)]);
     expect(blockers).toEqual([]);
