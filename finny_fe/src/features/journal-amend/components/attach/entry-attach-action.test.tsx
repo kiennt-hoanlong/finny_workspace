@@ -68,12 +68,8 @@ describe('EntryAttachAction', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đính kèm' }));
 
-    expect(
-      await within(dialog).findByText('Bạn chưa chọn tệp. Hãy chọn tệp rồi bấm Đính kèm'),
-    ).toBeVisible();
-    expect(
-      within(dialog).getByText('Bạn chưa nhập lý do. Hãy nhập lý do rồi bấm Đính kèm'),
-    ).toBeVisible();
+    expect(await within(dialog).findByText('Chưa chọn Tệp. Hãy chọn Tệp')).toBeVisible();
+    expect(within(dialog).getByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeVisible();
     expect(sent).toBe(0);
   });
 
@@ -118,6 +114,10 @@ describe('EntryAttachAction', () => {
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Lý do' }), REASON);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đính kèm' }));
 
-    expect(await within(dialog).findByText(/^Kỳ 01\/2027 đã khóa/)).toBeVisible();
+    expect(
+      await within(dialog).findByText(
+        'Kỳ 01/2027 đã khóa nên không đính kèm được tệp. Hãy nhờ Kế toán trưởng mở lại kỳ rồi đính kèm',
+      ),
+    ).toBeVisible();
   });
 });

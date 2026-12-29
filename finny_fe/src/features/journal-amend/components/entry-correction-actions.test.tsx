@@ -233,9 +233,7 @@ describe('EntryCorrectionActions, "Hủy bút toán"', () => {
     await userEvent.type(within(dialog).getByLabelText('Lý do'), '   ');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy bút toán' }));
 
-    expect(
-      await within(dialog).findByText('Bạn chưa nhập lý do hủy. Hãy nhập lý do rồi xác nhận hủy'),
-    ).toBeVisible();
+    expect(await within(dialog).findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeVisible();
     expect(within(dialog).getByLabelText('Lý do')).toHaveAttribute('aria-invalid', 'true');
     expect(sent).toBe(0);
   });

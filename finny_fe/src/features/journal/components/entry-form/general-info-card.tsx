@@ -44,7 +44,7 @@ interface IGeneralInfoCardProps {
   /** The posting date changed: the lines at "Ghi sổ" follow. */
   onPostingDateChange: () => void;
   lockedFields: readonly TEntryLockedField[];
-  /** Boxes another flow adds at the end of the card: "Lý do sửa *" of UF-2. */
+  /** Boxes another flow adds at the end of the card: "Lý do *" of UF-2. */
   extra?: ReactNode;
 }
 

@@ -58,7 +58,7 @@ const renderAmendForm = (saveError: unknown = null, entry: IJournalEntry = poste
     <JournalEntryForm<'amend'>
       amendedEntryId={entry.id}
       defaultValues={toSavedEntryFormValues(entry)}
-      generalInfoExtra={<input aria-label="Lý do sửa" />}
+      generalInfoExtra={<input aria-label="Lý do" />}
       isSaving={false}
       lockedFields={['documentTypeId', 'documentNumber']}
       lookups={accountingLookupsFixture}
@@ -85,7 +85,7 @@ describe('JournalEntryForm', () => {
     expect(number).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Loại chứng từ' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Dùng số hệ thống' })).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lưu nháp' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));

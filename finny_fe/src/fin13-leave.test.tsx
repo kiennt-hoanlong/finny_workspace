@@ -98,7 +98,7 @@ const findDescription = async (): Promise<HTMLElement> =>
 const type = async (text: string): Promise<void> => userEvent.type(await findDescription(), text);
 
 const typeReason = async (): Promise<void> =>
-  userEvent.type(await screen.findByRole('textbox', { name: 'Lý do sửa' }), 'Sai diễn giải');
+  userEvent.type(await screen.findByRole('textbox', { name: 'Lý do' }), 'Sai diễn giải');
 
 const follow = async (name: string): Promise<void> =>
   userEvent.click(await screen.findByRole('link', { name }));

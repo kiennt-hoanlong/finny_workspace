@@ -32,10 +32,10 @@ interface IAmendEntryFormProps {
 const LOCKED_FIELDS = ['documentTypeId', 'documentNumber'] as const;
 
 /**
- * "Sửa bút toán BT-…" (Figma 1475:208508): the form of the entry filled as it was posted, "Lý do sửa
- * *" at the end of "Thông tin chung", "Hủy" and "Lưu". Opened for an entry that may not be amended
- * (an old link, a period locked meanwhile), it says why in the lock box, then goes back. Once "Lưu"
- * was pressed the box closes on the form: what was typed is kept.
+ * "Sửa bút toán BT-…" (Figma 1475:208508): the form of the entry filled as it was posted, "Lý do *"
+ * at the end of "Thông tin chung", "Hủy" and "Lưu". Opened for an entry that may not be amended (an
+ * old link, a period locked meanwhile), it says why in the lock box, then goes back. Once "Lưu" was
+ * pressed the box closes on the form: what was typed is kept.
  *
  * `entry` is read again while the form is open. The form stays with the entry it was filled from:
  * after a change by someone else, "Lưu" is refused and the user reloads (UC 4.5, 4b).

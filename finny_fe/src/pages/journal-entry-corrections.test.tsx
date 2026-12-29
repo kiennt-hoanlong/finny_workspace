@@ -141,7 +141,7 @@ describe('UF-2 once the entry read again has changed', () => {
     const { router } = renderAt(`${ENTRY_PATH}/amend`);
 
     await userEvent.type(
-      await screen.findByRole('textbox', { name: 'Lý do sửa' }),
+      await screen.findByRole('textbox', { name: 'Lý do' }),
       'Ghi sai diễn giải',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
@@ -165,7 +165,7 @@ describe('UF-2 once the entry read again has changed', () => {
     );
     renderAt(`${ENTRY_PATH}/amend`);
 
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do sửa' }), 'Sai số tiền');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do' }), 'Sai số tiền');
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     expect(await screen.findByText('Hãy xem lại chỉ tiêu lưu chuyển tiền')).toBeVisible();
@@ -189,7 +189,7 @@ describe('UF-2 once the entry read again has changed', () => {
       }),
     );
     const { queryClient } = renderAt(`${ENTRY_PATH}/amend`);
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do sửa' }), 'Sai số tiền');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do' }), 'Sai số tiền');
 
     changedElsewhere();
     await queryClient.refetchQueries({ queryKey: journalEntryKeys.detail(id) });

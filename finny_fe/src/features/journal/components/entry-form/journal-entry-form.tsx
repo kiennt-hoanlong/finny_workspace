@@ -57,7 +57,7 @@ interface IJournalEntryFormProps<TIntent extends string> {
   lockedFields?: readonly TEntryLockedField[];
   /** Above the cards: what the user may not do here, say. */
   notice?: ReactNode;
-  /** At the end of "Thông tin chung": "Lý do sửa *" of UF-2. */
+  /** At the end of "Thông tin chung": "Lý do *" of UF-2. */
   generalInfoExtra?: ReactNode;
   /** What pressing Enter in a box does. */
   submitIntent: TIntent;

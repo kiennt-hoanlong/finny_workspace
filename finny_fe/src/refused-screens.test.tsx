@@ -627,7 +627,7 @@ describe('a page the server refuses to read, open by a session read before (QT-3
 
   it.each([
     [APP_PATHS.journalEntryNew, /Diễn giải/],
-    [`${APP_PATHS.journalEntries}/${ID}/amend`, 'Lý do sửa'],
+    [`${APP_PATHS.journalEntries}/${ID}/amend`, 'Lý do'],
   ])(
     'keeps what was typed at %s when the page is read again elsewhere (E18)',
     async (path, label) => {

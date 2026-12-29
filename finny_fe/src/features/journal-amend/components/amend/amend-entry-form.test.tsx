@@ -57,7 +57,7 @@ const answerAmend = (status: number, body: JsonBodyType) => {
 };
 
 const saveWithReason = async () => {
-  await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do sửa' }), REASON);
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Lý do' }), REASON);
   await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 };
 
@@ -86,13 +86,8 @@ describe('AmendEntryForm', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Lưu' }));
 
-    expect(
-      await screen.findByText('Bạn chưa nhập lý do sửa. Hãy nhập lý do rồi bấm Lưu'),
-    ).toBeVisible();
-    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
+    expect(await screen.findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveAttribute('aria-invalid', 'true');
     expect(sent).toBe(0);
   });
 
@@ -222,7 +217,7 @@ describe('AmendEntryForm', () => {
 
     expect(await screen.findAllByText(text)).toHaveLength(1);
     expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveValue(REASON);
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveValue(REASON);
   });
 
   it('marks what is wrong with the entry on the form, and says nothing above it', async () => {
@@ -236,7 +231,7 @@ describe('AmendEntryForm', () => {
       await screen.findByText('Dòng 2: tài khoản 1121 bắt buộc có nguồn tiền. Hãy chọn nguồn tiền'),
     ).toBeVisible();
     expect(screen.queryByText(/dữ liệu chưa thay đổi/)).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveValue(REASON);
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveValue(REASON);
   });
 
   it.each([
@@ -262,7 +257,7 @@ describe('AmendEntryForm', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' });
     expect(dialog).toHaveTextContent(text);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
-    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveValue(REASON);
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveValue(REASON);
   });
 
   it('says in the lock box that the period was locked meanwhile, and keeps the form', async () => {
@@ -277,7 +272,7 @@ describe('AmendEntryForm', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(router.state.location.pathname).toBe(journalEntryAmendPath(entry.id));
-    expect(screen.getByRole('textbox', { name: 'Lý do sửa' })).toHaveValue(REASON);
+    expect(screen.getByRole('textbox', { name: 'Lý do' })).toHaveValue(REASON);
   });
 
   it('says why in the lock box when the entry may not be amended, then goes back', async () => {
