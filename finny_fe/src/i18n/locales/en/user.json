@@ -66,8 +66,8 @@
     "emailChangeText": "The system sends a security email to both the old and the new address.",
     "saved": "Saved the details of {{name}}",
     "savedWithEmail": "Saved the details of {{name}}. This person has been signed out of every device and notified by email at both the old and the new address",
-    "created": "Created the account of {{name}}. The temporary password was sent to {{email}}, valid until {{validUntil}}",
-    "createdNotMailed": "Created the account of {{name}}. The temporary password email could not be sent to {{email}}. Use Issue temporary password",
+    "created": "Added the account of {{name}}. The temporary password was sent to {{email}}, valid until {{validUntil}}",
+    "createdNotMailed": "Added the account of {{name}}. The temporary password email could not be sent to {{email}}. Use Issue temporary password on their page",
     "error": {
       "required": "{{field}} is missing. Enter it",
       "emailInvalid": "The email is not in the right format. Enter it like ketoan@congty.vn",
@@ -78,7 +78,9 @@
       "changed": "Someone else has changed this data. Reload the page",
       "defaultCompanyNotAllowed": "The default company must be an active company where this person holds a role. Choose another company"
     },
-    "createdTitle": "Account created"
+    "createdTitle": "Account added",
+    "createdAssignRoles": "Assign roles",
+    "createdClose": "Close"
   },
   "detail": {
     "infoTitle": "Details",

@@ -37,7 +37,7 @@ const POSTED_ENTRY_SELECT = {
   totalAmount: true,
   postedById: true,
   postedAt: true,
-  lines: { select: { accountId: true } },
+  lines: { select: { accountId: true, fundSourceId: true } },
 } satisfies Prisma.JournalEntrySelect;
 
 type TPostedEntry = Prisma.JournalEntryGetPayload<{ select: typeof POSTED_ENTRY_SELECT }>;
@@ -169,11 +169,18 @@ export class PayrollImportRemovalService {
       where: { companyId, id: { in: ids } },
       select: ENTRY_VIEW_SELECT,
     });
+    const lines = entries.flatMap((entry) => entry.lines);
     const accounts = await this.catalog.readAccounts(
       tx,
       companyId,
-      uniqueIds(entries.flatMap(({ lines }) => lines.map(({ accountId }) => accountId))),
+      uniqueIds(lines.map(({ accountId }) => accountId)),
       { lock: true },
+    );
+    // Taken out of the books, the lines change what their fund sources hold (FIN-02 QT-59 g).
+    await this.catalog.lockCashSources(
+      tx,
+      companyId,
+      uniqueIds(lines.map(({ fundSourceId }) => fundSourceId)),
     );
     await this.balances.applyEntries(tx, { companyId, entryIds: ids, accounts, sign: -1, at });
     const viewById = new Map(

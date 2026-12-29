@@ -52,13 +52,17 @@ export const getPolicyFieldErrorText = (
   max: number = POLICY_TEXT_MAX_LENGTH,
 ): string => t(`error.${code}`, { name, max });
 
+/** The topic of a regulation is chosen from a list, its other fields are typed (MSG-CHUNG-14, 15). */
+export const getRequiredKey = (field: string): 'error.required' | 'error.notPicked' =>
+  field === 'topic' ? 'error.notPicked' : 'error.required';
+
 /** What the backend says under a field of the regulation form (Quy chế 3a, 3c, 3d, 3e). */
 export const getRegulationFieldErrorText = (
-  { code, mentions }: IApiFieldError,
+  { field, code, mentions }: IApiFieldError,
   label: string,
   t: TFunction<'accountingPolicy'>,
 ): string => {
-  if (code === EApiErrorCode.FieldRequired) return t('error.required', { field: label });
+  if (code === EApiErrorCode.FieldRequired) return t(getRequiredKey(field), { field: label });
   const [documentNo, company] = mentions;
   return t(`error.${code}`, { field: label, documentNo, company });
 };

@@ -9,6 +9,7 @@ import { isApiError } from '@/lib';
 
 import { DRAFT_ENTRIES_ONLY_PATH, FORBIDDEN_STATUS } from '../config';
 import { useAccountingOverviewQuery } from '../hooks';
+import { useCanCatchUp } from './use-can-catch-up';
 import { getWaitingWorkTiles } from './waiting-work-tiles';
 
 import type { IHomeTile } from '@/constants';
@@ -29,9 +30,9 @@ interface IAccountingHomeTiles {
 }
 
 /**
- * "Bút toán nháp" and "Đối soát" of the home page, for `roles` held at the working company. The
- * figures are asked for only when the user may see them. A refusal means View of FIN-13 was just
- * taken away: the tiles go, and that is no error.
+ * "Bút toán nháp", "Đối soát" and "Lương nhập bù" of the home page, for `roles` held at the working
+ * company. The figures are asked for only when the user may see them. A refusal means View of
+ * FIN-13 was just taken away: the tiles go, and that is no error.
  *
  * The home page stays on screen while the working company changes, and the header names the new
  * company a moment before the figures of the one left are dropped. So no figure shows from before
@@ -40,6 +41,7 @@ interface IAccountingHomeTiles {
 export const useAccountingHomeTiles = (roles: readonly ECompanyRole[]): IAccountingHomeTiles => {
   const { t } = useTranslation('journal');
   const canView = usePermission(EAuditModule.Fin13, EPermissionAction.View);
+  const canCatchUp = useCanCatchUp();
   // The books are closed to whoever holds Quản trị at any company (FIN-13 QT-59 b).
   const isAdministrator = useSessionQuery().data?.isAdministrator === true;
   const isForUser =
@@ -57,11 +59,12 @@ export const useAccountingHomeTiles = (roles: readonly ECompanyRole[]): IAccount
     return { tiles: [], isLoading: false, error: null, retry };
   // As on the "Kế toán" page, figures read before do not stand in for those that failed.
   if (error || !data) return { tiles: [], isLoading: isPending, error, retry };
-  const { drafts, reconciliation } = getWaitingWorkTiles(t, data);
+  const { drafts, reconciliation, payrollImports } = getWaitingWorkTiles(t, data, canCatchUp);
   return {
     tiles: [
       { ...drafts, id: EHomeTileId.Drafts, to: DRAFT_ENTRIES_ONLY_PATH },
       { ...reconciliation, id: EHomeTileId.Reconciliation },
+      ...(payrollImports ? [{ ...payrollImports, id: EHomeTileId.PayrollImports }] : []),
     ],
     isLoading: false,
     error: null,

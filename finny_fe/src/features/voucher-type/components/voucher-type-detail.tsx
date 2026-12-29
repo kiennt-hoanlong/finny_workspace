@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router';
 
 import { useWritePermission } from '@/features/access';
 import { LeaveFormQuestion } from '@/features/approval';
-import { useFormLeave } from '@/lib';
+import { getStandingRefusal, useFormLeave } from '@/lib';
 import { Badge, Button, Callout, Card, cn } from '@mindra-ui';
 
 import { composeVoucherTypeListPath } from '../config';
@@ -124,7 +124,9 @@ export const VoucherTypeDetail = ({ type }: { type: IVoucherTypeDetail | null })
     Fin02,
     type ? EPermissionAction.Update : EPermissionAction.Create,
   );
-  const isFormError = saving.error !== null && getVoucherTypeErrorField(saving.error) === null;
+  const isFormError =
+    getStandingRefusal(form.formState, saving.error) !== null &&
+    getVoucherTypeErrorField(saving.error) === null;
   const isOpen = canWrite && isEditing;
 
   return (

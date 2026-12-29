@@ -494,7 +494,11 @@ describe('department page', () => {
             {
               code: EApiErrorCode.FieldsRejected,
               fieldErrors: [
-                { field: 'code', code: EApiErrorCode.DepartmentCodeTaken, mentions: [] },
+                {
+                  field: 'code',
+                  code: EApiErrorCode.DepartmentCodeTaken,
+                  mentions: ['Mindra', 'QC'],
+                },
                 { field: 'headEmployeeId', code: EApiErrorCode.UserLocked, mentions: ['A'] },
               ],
             },
@@ -510,7 +514,7 @@ describe('department page', () => {
 
       const alerts = await screen.findAllByRole('alert');
       expect(alerts.map((alert) => alert.textContent)).toEqual([
-        'Mã phòng ban đã được dùng trong pháp nhân này. Hãy chọn mã khác',
+        'Mã phòng ban QC đã có ở Mindra. Hãy nhập mã phòng ban khác',
         'Tài khoản A đã bị khóa. Hãy chọn người khác',
       ]);
     });

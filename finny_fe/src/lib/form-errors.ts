@@ -29,3 +29,13 @@ export const pickDrawnFieldErrors = <TField extends string>(
     return isDrawnField(field) && key ? [{ field, key, mentions }] : [];
   });
 };
+
+/**
+ * The refusal of the backend that still stands: none once the form itself refused a later "Lưu",
+ * which sent nothing (FIN-01 mục 6 dòng 8, 17). A form reset since (a save answered late) was not
+ * refused: `isSubmitted` is off as well then.
+ */
+export const getStandingRefusal = <TError>(
+  { isSubmitted, isSubmitSuccessful }: { isSubmitted: boolean; isSubmitSuccessful: boolean },
+  error: TError,
+): TError | null => (isSubmitted && !isSubmitSuccessful ? null : error);

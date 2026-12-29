@@ -9,7 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { hasErrorCode } from '@/lib';
+import { getStandingRefusal, hasErrorCode } from '@/lib';
 
 import { getReportLineErrorFields } from './report-line-error-text';
 import { toFormValues } from './report-line-view';
@@ -74,7 +74,7 @@ export const useReportLineFieldErrors = (
   return {
     isInvalid: (field: TReportLineField): boolean => marked.includes(field),
     errorOf: (field: TReportLineField): string | null => (field === first ? sentence : null),
-    refusal: refusedFields.length === 0 ? refusal : null,
+    refusal: refusedFields.length === 0 ? getStandingRefusal(form.formState, refusal) : null,
   };
 };
 

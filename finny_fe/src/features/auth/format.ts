@@ -112,6 +112,18 @@ export const getCompanyShortName = ({
   name,
 }: Pick<IWorkingCompany, 'shortName' | 'name'>): string => shortName ?? name;
 
+/**
+ * One name for a company the APIs name differently, by its short name or in full: the one of the
+ * companies the user works at, else the name the API gives.
+ */
+export const findCompanyName = (
+  { id, name }: Pick<IWorkingCompany, 'id' | 'name'>,
+  companies: IWorkingCompany[],
+): string => {
+  const known = companies.find((company) => company.id === id);
+  return known ? getCompanyShortName(known) : name;
+};
+
 /** A company in the header switcher (Figma 736:361822): `HL · Hoàn Long`. */
 export const formatCompanyShortLabel = (company: IWorkingCompany): string =>
   `${company.code} · ${getCompanyShortName(company)}`;

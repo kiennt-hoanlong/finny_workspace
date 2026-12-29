@@ -893,6 +893,119 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
     });
   });
 
+  describe('waiting at a company that stopped (QT-24.2 g, issue #119)', () => {
+    let mindra: IWorkingCompany;
+    let mindraAccountant: ISignedIn;
+    let mindraChief: ISignedIn;
+    let sent: IPartnerCodeChange;
+
+    const setMindra = (status: ECompanyStatus) =>
+      app.prisma.company.update({ where: { id: mindra.id }, data: { status } });
+
+    const waitingFor = async (as: Pick<ISignedIn, 'token'>): Promise<IPartnerCodeChange[]> => {
+      const reply = await get('/partner-code-changes/waiting-for-me', as);
+      expect(reply.status).toBe(200);
+      return z.array(partnerCodeChangeSchema).parse(reply.data);
+    };
+
+    beforeEach(async () => {
+      mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+      mindraAccountant = await signInAt(mindra, [CompanyRole.ACCOUNTANT], 'Kế toán Mindra');
+      mindraChief = await signInAt(mindra, [CompanyRole.CHIEF_ACCOUNTANT], 'Kế toán trưởng Mindra');
+      await grantRole(app, mindraChief.id, hoanLong.id, CompanyRole.CHIEF_ACCOUNTANT);
+      sent = await send(await createPartner('KH0007'), 'KH-ANPHAT', mindraAccountant);
+    });
+
+    it('stays in the list of whose turn it is, among those of the other companies (TASK-1334 H11)', async () => {
+      await send(await createPartner('KH0008'), 'KH-MINHAN', accountant);
+      await send(await createPartner('KH0009'), 'KH-SAOMAI', accountant);
+      await setMindra(ECompanyStatus.Inactive);
+
+      const listed = await waitingFor(mindraChief);
+
+      expect(
+        listed.map(({ newCode, company }) => [newCode, company.code, company.isActive]),
+      ).toEqual([
+        ['KH-ANPHAT', 'MDR', false],
+        ['KH-MINHAN', 'HL', true],
+        ['KH-SAOMAI', 'HL', true],
+      ]);
+    });
+
+    it('says the same rights in the list as on its page, stopped then active again (TASK-1334 E25)', async () => {
+      await setMindra(ECompanyStatus.Inactive);
+      const stopped = await waitingFor(mindraChief);
+      const stoppedPage = await read(sent, mindraChief);
+      await setMindra(ECompanyStatus.Active);
+      const active = await waitingFor(mindraChief);
+      const activePage = await read(sent, mindraChief);
+
+      expect(stopped).toEqual([stoppedPage]);
+      expect(stoppedPage).toMatchObject({
+        company: { isActive: false },
+        viewer: { canWithdraw: false, decidableRole: null },
+      });
+      expect(active).toEqual([activePage]);
+      expect(activePage).toMatchObject({
+        company: { isActive: true },
+        viewer: { canWithdraw: false, decidableRole: ChiefAccountant },
+      });
+    });
+
+    it('is not listed for those whose turn it is not, nor for its sender (TASK-1334 E21, E22)', async () => {
+      const director = await signInAt(mindra, [CompanyRole.CEO], 'Giám đốc Mindra');
+      await setMindra(ECompanyStatus.Inactive);
+
+      const lists = await Promise.all(
+        [mindraChief, director, ceo, chiefAccountant, mindraAccountant].map(waitingFor),
+      );
+
+      expect(lists.map((list) => list.map(({ id }) => id))).toEqual([[sent.id], [], [], [], []]);
+    });
+
+    it('is listed for someone whose only role is there, once signed in again (TASK-1334 E23)', async () => {
+      await app.prisma.userCompanyRole.deleteMany({
+        where: { userId: mindraChief.id, companyId: hoanLong.id },
+      });
+      await setMindra(ECompanyStatus.Inactive);
+      const { email } = await app.prisma.user.findUniqueOrThrow({
+        where: { id: mindraChief.id },
+        select: { email: true },
+      });
+
+      const session = loginResultSchema.parse((await signIn(app, email)).data);
+      const as = { token: session.accessToken };
+
+      expect(session.user.activeCompany).toMatchObject({ id: mindra.id, isActive: false });
+      expect((await get('/me/approver-status', as)).data).toEqual({ showsPendingApprovals: true });
+      expect((await waitingFor(as)).map(({ id }) => id)).toEqual([sent.id]);
+    });
+
+    it('is neither decided nor withdrawn, and keeps waiting in the list (TASK-1334 R13)', async () => {
+      await setMindra(ECompanyStatus.Inactive);
+      const atHoanLong = { ...mindraChief, companyId: hoanLong.id };
+      const moved = await app.api.post('/auth/active-company', {
+        token: mindraChief.token,
+        body: { companyId: hoanLong.id },
+      });
+      expect(moved.status).toBeLessThan(300);
+
+      const replies = [
+        await approve(sent, ChiefAccountant, atHoanLong),
+        await reject(sent, ChiefAccountant, 'Không cần đổi', atHoanLong),
+        await withdraw(sent, mindraAccountant),
+      ];
+
+      expect(replies.map(statusAndCode)).toEqual([
+        [403, EApiErrorCode.CompanyInactive],
+        [403, EApiErrorCode.CompanyInactive],
+        [403, EApiErrorCode.CompanyInactive],
+      ]);
+      expect(await app.prisma.partnerCodeChangeApproval.count()).toBe(0);
+      expect(await waitingFor(mindraChief)).toMatchObject([{ id: sent.id, status: Pending }]);
+    });
+  });
+
   it('rejects the waiting request of a partner merged, naming the partner kept (QT-13.6 a)', async () => {
     const kept = await createPartner('KH0001');
     const merged = await createPartner('KH0007');

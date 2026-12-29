@@ -75,6 +75,7 @@ export const EApiErrorCode = {
   // From here down to `DepartmentHrFlagTaken`, the codes are answered inside `fieldErrors`, as
   // `UserLocked` (S1d, 3d) and `CannotActOnSelf` (QT-17 g) also are on a company or department form.
   FieldRequired: 'FIELD_REQUIRED',
+  /** `mentions`: the code already taken. */
   CompanyCodeTaken: 'COMPANY_CODE_TAKEN',
   /** `mentions`: the code of the company that holds it. */
   CompanyTaxCodeTaken: 'COMPANY_TAX_CODE_TAKEN',
@@ -95,6 +96,7 @@ export const EApiErrorCode = {
   DualRoleEvidenceInvalid: 'DUAL_ROLE_EVIDENCE_INVALID',
   /** QT-80 d: an active cash source is kept by someone who is no cashier. `mentions`: its name. */
   DualRoleCustodianNotCashier: 'DUAL_ROLE_CUSTODIAN_NOT_CASHIER',
+  /** `mentions`: the name of the company, the code already taken. */
   DepartmentCodeTaken: 'DEPARTMENT_CODE_TAKEN',
   /** Another company's, inactive, missing, the department itself or one below it (3c). */
   DepartmentParentInvalid: 'DEPARTMENT_PARENT_INVALID',

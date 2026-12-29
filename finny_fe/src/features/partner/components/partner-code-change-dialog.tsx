@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { PARTNER_CODE_CHANGE_REASON_MAX_LENGTH, PARTNER_CODE_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { getCompanyShortName, useSessionQuery } from '@/features/auth';
 import {
   Button,
   Callout,
@@ -43,6 +44,7 @@ export const PartnerCodeChangeDialog = ({
   const { t } = useTranslation('partner');
   const id = useId();
   const { form, submit, isSending, error } = usePartnerCodeChangeForm({ partner, onSent });
+  const activeCompany = useSessionQuery().data?.activeCompany;
   const { data: preview } = usePartnerCodeChangePreviewQuery({ enabled: true });
   const {
     register,
@@ -64,7 +66,11 @@ export const PartnerCodeChangeDialog = ({
       <form noValidate className={styles.form} onSubmit={submit}>
         {error ? (
           <Callout title={t('codeChange.dialog.failed')} tone="destructive">
-            {getCodeChangeSendErrorText(error, t)}
+            {getCodeChangeSendErrorText(
+              error,
+              activeCompany ? getCompanyShortName(activeCompany) : '',
+              t,
+            )}
           </Callout>
         ) : null}
         <div className={styles.codes}>

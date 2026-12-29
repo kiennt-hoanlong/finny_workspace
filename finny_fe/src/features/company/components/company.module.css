@@ -256,7 +256,18 @@
 .filters {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--mindra-space-4);
+}
+
+.search {
+  width: 100%;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
 }
 
 .dualRoleCell {
@@ -280,6 +291,10 @@
 }
 
 @media (width >= 48rem) {
+  .search {
+    width: 20rem;
+  }
+
   .statusFilter {
     width: 13.75rem;
   }

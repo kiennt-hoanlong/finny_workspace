@@ -12,6 +12,7 @@ import { CashSourceStatus, Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { vietnamDayString } from '../../common/jobs/daily-time';
+import { lockRowForDecision } from '../../database/row-lock';
 import { PermissionsService } from '../access-control/permissions.service';
 import {
   ApprovalHandlerRegistry,
@@ -86,9 +87,13 @@ export class CashSourceApprovalsService implements OnModuleInit {
     this.registry.register(
       this.handler(CashSourceCustodianChange, EPermissionAction.Update, {
         // Issue #20: an inactive source keeps its custodian, a stop confirmed first included.
-        recheck: async (tx, row, request) =>
-          this.statusRefusal(row, CashSourceStatus.ACTIVE) ??
-          (await this.custodianRefusal(tx, row, this.newCustodianOf(request))),
+        recheck: async (tx, row, request) => {
+          await lockRowForDecision(tx, 'cash_sources', row.id);
+          return (
+            this.statusRefusal(row, CashSourceStatus.ACTIVE) ??
+            (await this.custodianRefusal(tx, row, this.newCustodianOf(request)))
+          );
+        },
         apply: async (tx, row, context, request) => {
           const custodianUserId = this.newCustodianOf(request);
           await tx.cashSource.update({ where: { id: row.id }, data: { custodianUserId } });
@@ -130,9 +135,13 @@ export class CashSourceApprovalsService implements OnModuleInit {
     );
     this.registry.register(
       this.handler(CashSourceReactivate, EPermissionAction.Delete, {
-        recheck: async (tx, row) =>
-          this.statusRefusal(row, CashSourceStatus.INACTIVE) ??
-          (await this.accountAndCurrencyRefusal(tx, row)),
+        recheck: async (tx, row) => {
+          await lockRowForDecision(tx, 'cash_sources', row.id);
+          return (
+            this.statusRefusal(row, CashSourceStatus.INACTIVE) ??
+            (await this.accountAndCurrencyRefusal(tx, row))
+          );
+        },
         apply: async (tx, row, context) => {
           await this.moveStatus(tx, row, CashSourceStatus.ACTIVE, context);
           return [];

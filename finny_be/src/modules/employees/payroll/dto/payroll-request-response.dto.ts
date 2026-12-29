@@ -7,6 +7,7 @@ import {
   IPayrollApproval,
   IPayrollConfirmer,
   IPayrollRequestRow,
+  IPendingApprovalCompany,
   IPendingApprovalRow,
   ISubmittedPayrollRequest,
 } from '@finny/shared';
@@ -85,6 +86,16 @@ export class ApproverStatusResponseDto implements IApproverStatus {
   showsPendingApprovals!: boolean;
 }
 
+export class PendingApprovalCompanyResponseDto
+  extends CodedRefResponseDto
+  implements IPendingApprovalCompany
+{
+  @ApiProperty({
+    description: 'While false, nobody decides or withdraws the request (QT-16.2 b).',
+  })
+  isActive!: boolean;
+}
+
 export class PendingApprovalRowResponseDto implements IPendingApprovalRow {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -92,8 +103,8 @@ export class PendingApprovalRowResponseDto implements IPendingApprovalRow {
   @ApiProperty({ enum: EPayrollRequestKind })
   kind!: EPayrollRequestKind;
 
-  @ApiProperty({ type: CodedRefResponseDto })
-  company!: CodedRefResponseDto;
+  @ApiProperty({ type: PendingApprovalCompanyResponseDto })
+  company!: PendingApprovalCompanyResponseDto;
 
   @ApiProperty({ type: EmployeeRefResponseDto })
   employee!: EmployeeRefResponseDto;

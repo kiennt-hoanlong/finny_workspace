@@ -19,6 +19,7 @@ const facts = (overrides: Partial<IConfirmerFacts> = {}): IConfirmerFacts => ({
   senderId: 'qc',
   ownerIds: ['qc'],
   companies: [HL, MDR],
+  parentIds: { [HL.id]: null, [MDR.id]: HL.id, [ABC.id]: HL.id },
   hrHeads: { [HL.id]: 'ns' },
   ceos: { [HL.id]: ['tgd-hl'], [MDR.id]: ['gd-mdr'] },
   ...overrides,
@@ -114,6 +115,49 @@ describe('chooseConfirmer (Bảng 3.2, QT-44.4, QT-44.5 a to f, h)', () => {
   });
 });
 
+describe('chooseConfirmer for a record at an inactive company (QT-44.5 d, TASK-1334 E30)', () => {
+  /** Mindra stopped: the group's active companies leave it out, its people still hold their roles. */
+  const stopped = (overrides: Partial<IConfirmerFacts> = {}): IConfirmerFacts =>
+    facts({ companies: [HL], ...overrides });
+
+  it('goes to the HR head of the parent company, as while the company was active', () => {
+    expect(chooseConfirmer(stopped())).toEqual(chooseConfirmer(facts()));
+    expect(chooseConfirmer(stopped())).toEqual({
+      role: HrHead,
+      companyId: HL.id,
+      userIds: ['ns'],
+    });
+  });
+
+  it('goes to the director of the company when the parent has no valid HR head', () => {
+    expect(chooseConfirmer(stopped({ hrHeads: {} }))).toEqual({
+      role: Ceo,
+      companyId: MDR.id,
+      userIds: ['gd-mdr'],
+    });
+  });
+
+  it('never goes to the HR head of a parent that is inactive too', () => {
+    expect(chooseConfirmer(stopped({ companies: [] }))).toEqual({
+      role: Ceo,
+      companyId: MDR.id,
+      userIds: ['gd-mdr'],
+    });
+  });
+
+  it('makes no candidate of the inactive company for the records of the others', () => {
+    const ofDirector = {
+      recordCompanyId: HL.id,
+      senderId: 'tgd-hl',
+      ownerIds: ['tgd-hl'],
+      hrHeads: { [MDR.id]: 'ns-mdr' },
+    };
+
+    expect(chooseConfirmer(stopped(ofDirector)).userIds).toEqual([]);
+    expect(chooseConfirmer(facts(ofDirector)).userIds).toEqual(['gd-mdr']);
+  });
+});
+
 describe('isUsualConfirmer (Bảng 3.2, Bảng 3.3b)', () => {
   it('reads the HR head of the company, or its director for that HR head, as usual', () => {
     const atHl = facts({ recordCompanyId: HL.id });
@@ -169,6 +213,23 @@ describe('resolveConfirmers (D1a, QT-44.5 e, QT-44.9 a to c)', () => {
     expect(resolveConfirmers({ role: null, companyId: MDR.id }, facts({ senderId: 'ns' }))).toEqual(
       { role: Ceo, companyId: MDR.id, userIds: ['gd-mdr'] },
     );
+  });
+
+  it('gives one sent under the old rule to the same substitute at an active company and an inactive one (E45, TASK-1334)', () => {
+    const oldRule = { role: null, companyId: MDR.id };
+    const parentHead = { role: HrHead, companyId: HL.id, userIds: ['ns'] };
+
+    expect(resolveConfirmers(oldRule, facts())).toEqual(parentHead);
+    expect(resolveConfirmers(oldRule, facts({ companies: [HL] }))).toEqual(parentHead);
+  });
+
+  it('leaves the fixed role to whoever holds it at an inactive company (QT-44.5 e, TASK-1334)', () => {
+    const hrHeads = { [HL.id]: 'ns', [MDR.id]: 'ns-mdr' };
+
+    expect(
+      resolveConfirmers({ role: HrHead, companyId: MDR.id }, facts({ companies: [HL], hrHeads }))
+        .userIds,
+    ).toEqual(['ns-mdr']);
   });
 
   it('leaves nobody when the order runs out, and the HR head again once valid (QT-44.5 h, E42)', () => {

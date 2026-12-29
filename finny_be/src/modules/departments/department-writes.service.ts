@@ -59,7 +59,7 @@ export class DepartmentWritesService {
     audit: IAuditContext,
   ): Promise<IDepartment> {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
-    return this.save(writer.companyId, () =>
+    return this.save(writer.companyId, dto.code, () =>
       this.prisma.serializable(async (tx) => {
         const errors = checkDepartmentFields(dto, () => true);
         if (errors.every(({ field }) => field !== 'code')) {
@@ -131,7 +131,7 @@ export class DepartmentWritesService {
     audit: IAuditContext,
   ): Promise<IDepartment> {
     const writer = composeWriter(user, (await this.users.findOne(user.id)).name, audit);
-    return this.save(writer.companyId, () =>
+    return this.save(writer.companyId, null, () =>
       this.prisma.serializable(async (tx) => {
         const current = await findCurrentDepartment(tx, writer.companyId, id);
         if (current.updatedAt.getTime() !== new Date(dto.updatedAt).getTime()) {
@@ -214,9 +214,10 @@ export class DepartmentWritesService {
     );
   }
 
-  /** Sends the notices of a save once it is committed. */
+  /** Sends the notices of a save once it is committed. `code` is the new one, `null` on an edit. */
   private async save(
     companyId: string,
+    code: string | null,
     work: () => Promise<{ department: IDepartment; noticeIds: string[] }>,
   ): Promise<IDepartment> {
     try {
@@ -231,8 +232,9 @@ export class DepartmentWritesService {
         throw errors.length > 0 ? fieldsRejected(errors) : departmentRefusal.changed();
       }
       // QT-17 b, E07: the unique index decides between two saves of one code.
-      if (isDepartmentCodeTaken(error)) {
-        throw fieldsRejected([fieldError('code', EApiErrorCode.DepartmentCodeTaken)]);
+      if (code !== null && isDepartmentCodeTaken(error)) {
+        const errors = await this.checkCodeFree(this.prisma, companyId, code);
+        throw errors.length > 0 ? fieldsRejected(errors) : departmentRefusal.changed();
       }
       // E09: the parent was deleted by a save that committed first.
       if (isDepartmentReferenceBroken(error)) {
@@ -265,14 +267,24 @@ export class DepartmentWritesService {
       : [];
   }
 
-  /** QT-17 b: the code is free in the working company (3b). */
+  /** QT-17 b: the code is free in the working company; the sentence of 3b names both. */
   private async checkCodeFree(
     tx: Prisma.TransactionClient,
     companyId: string,
     code: string,
   ): Promise<IApiFieldError[]> {
-    const taken = await tx.department.count({ where: { companyId, code } });
-    return taken > 0 ? [fieldError('code', EApiErrorCode.DepartmentCodeTaken)] : [];
+    const taken = await tx.department.findUnique({
+      where: { companyId_code: { companyId, code } },
+      select: { code: true, company: { select: { name: true, shortName: true } } },
+    });
+    return taken
+      ? [
+          fieldError('code', EApiErrorCode.DepartmentCodeTaken, [
+            displayCompanyName(taken.company),
+            taken.code,
+          ]),
+        ]
+      : [];
   }
 
   /**

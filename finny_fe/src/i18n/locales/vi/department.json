@@ -45,7 +45,7 @@
     "save": "Lưu",
     "cancel": "Hủy",
     "error": {
-      "codeTaken": "Mã phòng ban đã được dùng trong pháp nhân này. Hãy chọn mã khác",
+      "codeTaken": "Mã phòng ban {{code}} đã có ở {{company}}. Hãy nhập mã phòng ban khác",
       "required": "Chưa nhập {{field}}. Hãy nhập {{field}}",
       "parentInvalid": "Phòng ban cha không hợp lệ vì tạo vòng lặp trong cây phòng ban hoặc đang ngừng dùng. Hãy chọn phòng ban khác",
       "headNotEmployed": "Người này không có hồ sơ nhân viên đang làm việc tại pháp nhân này. Hãy chọn trưởng phòng khác",

@@ -79,12 +79,12 @@ Coverage của phần rà soát 28/12/2026:
 | R01 | 2a, QT-32 | Người chỉ giữ vai trò Quản trị ở Mindra, và TGĐ, mở danh sách, chi tiết; gọi thẳng máy chủ thêm, sửa, tải tệp, ngừng, hoạt động lại | Không có nút Thêm pháp nhân, Sửa, Tải tệp căn cứ, Ngừng hoạt động (nút Hoạt động lại: chờ design); mọi lời gọi, kể cả hoạt động lại, bị từ chối và có dòng nhật ký Bị từ chối | PASS |
 | R02 | QT-33 | Người không có quyền Xem FIN-01 mở Pháp nhân, gọi danh sách, gọi tải một tệp căn cứ; người không có ô Xem FIN-01-HR mở Phòng ban | Không có ô và tab tương ứng; máy chủ từ chối cả ba | PASS |
 | R03 | 4a | Thêm pháp nhân, để trống mã và tên | Hai ô tô đỏ, dưới mỗi ô một câu "Chưa nhập Mã pháp nhân. Hãy nhập Mã pháp nhân", "Chưa nhập Tên. Hãy nhập Tên" (MSG-CHUNG-14; TASK-1417); không tạo | PASS |
-| R04 | 4b mã | Thêm pháp nhân với mã MDR | Câu báo 4b về mã dưới ô Mã pháp nhân; không tạo | PASS |
+| R04 | 4b mã | Thêm pháp nhân với mã MDR | Câu báo 4b về mã dưới ô Mã pháp nhân; không tạo. Câu báo: "Mã pháp nhân MDR đã có. Hãy nhập mã pháp nhân khác" (TASK-1434; kiểm lại 29/12/2026: test frontend, e2e) | PASS |
 | R05 | 4b mã số thuế | Thêm pháp nhân, và sửa pháp nhân X, với mã số thuế của MDR | Máy chủ từ chối với mã lỗi của 4b về mã số thuế, kèm pháp nhân đang giữ số đó; không lưu (câu báo trên màn hình: B1) | PASS |
 | R06 | 4c công ty mẹ | Gửi yêu cầu thêm pháp nhân không có công ty mẹ; với công ty mẹ đang ngừng hoạt động | Máy chủ từ chối với mã lỗi của 4c "chưa chọn công ty mẹ"; không tạo (câu báo trên màn hình: B1) | PASS |
 | R07 | 4c vòng | C có công ty mẹ P; gửi yêu cầu sửa P với công ty mẹ là C; rồi là chính P | Máy chủ từ chối với mã lỗi của 4c "vòng lặp" cả hai lần; không lưu (B1) | PASS |
 | R08 | 4c tỷ lệ, QT-15 e, f | Gửi tỷ lệ 0; 100,01; 92,005; chữ; gửi tỷ lệ cho Hoàn Long | Máy chủ từ chối với mã lỗi của 4c về tỷ lệ ở mọi trường hợp; không làm tròn; không lưu (B1) | PASS |
-| R09 | 4d | Ở hộp Thêm nhập mã số thuế 9 chữ số; 13 chữ số không có gạch ngang; có chữ | Câu báo 4d dưới ô Mã số thuế như Figma; không lưu | PASS |
+| R09 | 4d | Ở hộp Thêm nhập mã số thuế 9 chữ số; 13 chữ số không có gạch ngang; có chữ | Câu báo 4d dưới ô Mã số thuế, vị trí như Figma; không lưu. Câu báo: "Mã số thuế không đúng định dạng. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0123456789-001" (TASK-1435; kiểm lại 29/12/2026: test frontend, e2e) | PASS |
 | R10 | S1b | QT chọn kế toán trưởng của MDR là người chưa giữ vai trò Kế toán trưởng ở MDR | Câu báo S1b nêu tên người đó dưới ô Kế toán trưởng; không lưu | PASS |
 | R11 | S1c | MDR có QT giữ Quản trị cùng Quản lý, và một người giữ Kế toán cùng Thủ quỹ; QT bỏ đánh dấu Được kiêm nhiệm của MDR | Máy chủ từ chối với mã lỗi của S1c kèm danh sách đủ mọi người đang giữ cặp vai trò; không lưu; có dòng nhật ký Bị từ chối (B1) | PASS |
 | R12 | S1d | Gửi thẳng yêu cầu chọn kế toán trưởng, rồi người đại diện theo pháp luật, là một người đã bị khóa | Máy chủ từ chối với mã lỗi của S1d kèm tên người đó; không lưu | PASS |
@@ -100,7 +100,7 @@ Coverage của phần rà soát 28/12/2026:
 | R22 | N3a | P và C (con của P) đều đang ngừng; QT gọi API cho C hoạt động lại | Mã lỗi của N3a kèm mã P; C vẫn ngừng | PASS |
 | R23 | N3b | X đang ngừng, mọi người giữ vai trò Quản trị ở X đều đã bị khóa; một quản trị viên tại Hoàn Long không có vai trò ở X gọi API hoạt động lại | Mã lỗi của N3b; X vẫn ngừng; có dòng nhật ký Bị từ chối | PASS |
 | R24 | 3a | Gửi yêu cầu thêm phòng ban thiếu cả mã và tên | Máy chủ trả mã lỗi của 3a cho cả hai trường trong một lần; không tạo (B1) | PASS |
-| R25 | 3b | Thêm phòng ban ở Mindra với mã QC | Câu báo 3b dưới ô Mã phòng ban như Figma; không tạo | PASS |
+| R25 | 3b | Thêm phòng ban ở Mindra với mã QC | Câu báo 3b dưới ô Mã phòng ban, vị trí như Figma; không tạo. Câu báo: "Mã phòng ban QC đã có ở Mindra. Hãy nhập mã phòng ban khác" (TASK-1434; kiểm lại 29/12/2026: test frontend, e2e) | PASS |
 | R26 | 3c | Gửi thẳng phòng ban cha đang Ngừng dùng; sửa phòng ban, chọn cha là chính nó, rồi là phòng ban con của nó; gửi cha thuộc pháp nhân khác | Máy chủ từ chối với mã lỗi của 3c ở mọi trường hợp; không lưu (B1) | PASS |
 | R27 | 3d hồ sơ | Gửi thẳng trưởng phòng là người không có hồ sơ Đang làm việc ở Mindra; là người có hồ sơ chưa nối tài khoản | Hai mã lỗi của 3d theo đúng nguyên nhân; không lưu; trên màn hình hai người này không có trong danh sách chọn | PASS |
 | R28 | 3d tài khoản, QT-17 g | Gửi thẳng trưởng phòng là người đã bị khóa; NS gửi yêu cầu chọn chính mình làm trưởng phòng | Mã lỗi của 3d "đã bị khóa" và của 3d "không tự đặt mình"; không lưu (B1) | PASS |
@@ -127,6 +127,9 @@ Coverage của phần rà soát 28/12/2026:
 | E33 | Đồng thời, mất dữ liệu | Hai người cùng sửa một phòng ban: A mở "Sửa phòng ban" và gõ vào ô Tên phòng ban, B lưu một thay đổi khác, màn của A đọc lại dữ liệu khi biểu mẫu còn mở, A bấm Lưu. Kiểm: test frontend, e2e | Yêu cầu của A mang phiên bản lúc A mở biểu mẫu, không mang phiên bản vừa đọc lại, nên máy chủ từ chối và thay đổi của B không bị ghi đè | PASS |
 | R40 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của pháp nhân và của phòng ban: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; danh sách giữ nguyên, không gọi API | PASS |
 | R41 | MSG-CHUNG-35 | TASK-1358. API lịch sử của pháp nhân và của phòng ban trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
+| H38 | TASK-1432. Bảng 3.8, dòng Pháp nhân (đặc tả v0.5.0) | Danh sách Pháp nhân: gõ vào ô tìm một phần của mã, tên, mã số thuế; gõ không dấu, khác chữ hoa thường, có dấu cách hai đầu; tìm cùng lúc với lọc Trạng thái, lọc Thiếu tệp. Kiểm: e2e, test frontend | Hiện đúng các pháp nhân khớp một trong ba trường và khớp bộ lọc; số lượng đếm theo kết quả; xóa ô tìm thì hiện lại đủ | PASS |
+| H39 | TASK-1432. Bảng 3.8 | Gõ chữ không khớp pháp nhân nào; gõ `%`, `_`. Kiểm: e2e, test frontend | Thay bảng bằng câu "Không có dòng nào khớp điều kiện tìm, lọc", như danh sách Người dùng và Nhân viên; `%`, `_` được hiểu là chữ thường | PASS |
+| R42 | TASK-1432 | Tìm 255 ký tự; gọi API với 256 ký tự; mở địa chỉ có `q` dài 300 ký tự. Kiểm: e2e, test frontend | 255: chạy. 256: 400. Địa chỉ quá dài: màn hình cắt còn 255 rồi tìm, không báo lỗi | PASS |
 
 ## Ảnh chụp
 
@@ -138,6 +141,8 @@ TASK-1358, chạy 2026-12-25:
 - artifacts/R40-buoc-1-khoang-nguoc.png, artifacts/R40-phong-ban-buoc-1-khoang-nguoc.png: R40, câu báo khoảng ngày ngược ở hai màn.
 
 ## Ghi chú kết quả
+
+TASK-1432, chạy 2026-12-29: H38, H39, R42, 3 PASS. Kiểm bằng e2e với cơ sở dữ liệu thật và test frontend; H38, H39 đã xem trên ứng dụng thật ở cửa sổ rộng 1280 và 390. Ảnh: `artifacts/H38-buoc-1-tim-theo-ten.png`, `artifacts/H39-buoc-1-khong-khop.png`, `artifacts/H39-kich-thuoc-dien-thoai.png`. Câu khi không khớp dùng câu chung hiện có; TASK-1361 sẽ đổi câu này ở mọi danh sách.
 
 Lần chạy 2026-12-25 (TASK-1358): 9 PASS, 0 FAIL. H33, H34, H35, R40 làm trên app thật; H33 dùng tài khoản quản trị viên, H34 dùng tài khoản Nhân sự và 46 mốc, H35 dùng một phòng ban thử. Người chỉ có quyền Xem, E25 đến E28 và R41 lấy từ test e2e và test frontend; các nhánh của bảng dùng chung (21 mốc, lỗi ở lần bấm Xem thêm) có test ở `features/record-history`.
 

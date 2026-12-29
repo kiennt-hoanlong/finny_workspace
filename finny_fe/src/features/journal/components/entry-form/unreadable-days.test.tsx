@@ -149,7 +149,7 @@ describe('a journal entry with a day that does not exist (FIN-02 US-02, MSG-CHUN
     await save();
 
     await expectDayRefused(box(label), label, WRONG);
-    expect(screen.queryByText(/Chưa nhập ngày hạch toán/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Chưa nhập Ngày hạch toán/)).not.toBeInTheDocument();
     expect(sent).toEqual([]);
   });
 

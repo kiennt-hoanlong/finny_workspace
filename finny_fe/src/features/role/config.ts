@@ -1,5 +1,8 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 
+/** On the address of the account page: opens it at "Vai trò theo pháp nhân" (FIN-01 UC 4.4 step 6). */
+export const COMPANY_ROLES_HASH = '#company-roles';
+
 /** Rows of the matrix, in the order of Bảng 4.11d. */
 export const MATRIX_MODULES: readonly EAuditModule[] = [
   EAuditModule.Fin01,

@@ -1,10 +1,13 @@
 import {
   EApiErrorCode,
   EAuditAction,
+  ECompanyStatus,
   EPayrollConfirmerRole,
   EPayrollRequestKind,
+  EPayrollRequestStatus,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
+import { z } from 'zod';
 import {
   grantRole,
   IGroup,
@@ -16,7 +19,8 @@ import {
 } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { PDF, recordIdOf, submitOwnRequest } from './support/payroll-requests';
+import { PDF, recordIdOf, sendRequestAs, submitOwnRequest } from './support/payroll-requests';
+import { pendingApprovalRowSchema } from './support/schemas';
 
 /**
  * FIN-01 UC 4.8, sequence diagram 9 over HTTP: one decision when two meet (D3b, E37), who may
@@ -212,5 +216,76 @@ describe('Payroll account requests (e2e)', () => {
     });
 
     expect(reply.code).toBe(EApiErrorCode.PayrollRequestClosed);
+  });
+
+  describe('waiting at a company that stopped (QT-16.2 b, issue #119)', () => {
+    const { chiefAccountant } = SETUP_SAMPLE.people;
+    const setMindra = (status: ECompanyStatus) =>
+      app.prisma.company.update({ where: { id: group.mindra.id }, data: { status } });
+    const waitingForHead = async () => {
+      const { token } = await confirmer();
+      const reply = await app.api.get('/payroll-requests/pending-for-me', { token });
+      expect(reply.status).toBe(200);
+      return z.array(pendingApprovalRowSchema).parse(reply.data);
+    };
+
+    it('says in the list whether the company of each record is active (TASK-1334 H14, E26)', async () => {
+      const atMindra = requestIdOf(await submit());
+      const atHoanLong = await sendRequestAs(
+        app,
+        chiefAccountant.email,
+        await recordIdOf(app, group.hoanLong.id, chiefAccountant.employeeCode),
+        { accountNo: '1903-4567-89013' },
+      );
+      const { mindra, hoanLong } = group;
+      const companyOf = ({ id, code }: typeof mindra, name: string, isActive: boolean) => ({
+        id,
+        code,
+        name,
+        isActive,
+      });
+
+      await setMindra(ECompanyStatus.Inactive);
+      const stopped = await waitingForHead();
+      await setMindra(ECompanyStatus.Active);
+      const active = await waitingForHead();
+
+      expect(stopped.map(({ id, company }) => ({ id, company }))).toEqual([
+        { id: atMindra, company: companyOf(mindra, 'Mindra', false) },
+        { id: atHoanLong, company: companyOf(hoanLong, 'Hoàn Long', true) },
+      ]);
+      expect(active.map(({ id, company }) => ({ id, company }))).toEqual([
+        { id: atMindra, company: companyOf(mindra, 'Mindra', true) },
+        { id: atHoanLong, company: companyOf(hoanLong, 'Hoàn Long', true) },
+      ]);
+    });
+
+    it('is not decided nor withdrawn: it waits in the list and the account stays (TASK-1334 R14)', async () => {
+      const id = requestIdOf(await submit());
+      const { token } = await confirmer();
+      const sender = await owner();
+      await setMindra(ECompanyStatus.Inactive);
+
+      const replies = [
+        await app.api.post(`/payroll-requests/${id}/approve/checks`, { token }),
+        await app.api.post(`/payroll-requests/${id}/approve`, { token, confirmPassword: PASSWORD }),
+        await app.api.post(`/payroll-requests/${id}/reject`, {
+          token,
+          body: { reason: 'Sai tên' },
+        }),
+        await app.api.post(`/me/payroll-requests/${id}/withdraw`, { token: sender.token }),
+      ];
+
+      expect(replies.map(({ code }) => code)).toEqual(
+        Array.from({ length: 4 }, () => EApiErrorCode.CompanyInactive),
+      );
+      expect((await waitingForHead()).map((row) => row.id)).toEqual([id]);
+      expect(
+        await app.prisma.payrollAccountRequest.findUniqueOrThrow({
+          where: { id },
+          select: { status: true, employee: { select: { bankAccountNo: true } } },
+        }),
+      ).toEqual({ status: EPayrollRequestStatus.Pending, employee: { bankAccountNo: null } });
+    });
   });
 });

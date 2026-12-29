@@ -12,8 +12,8 @@ import styles from './pages.module.css';
 /** Placeholder rows while the roles of the user load. */
 const LOADING_ROWS = 2;
 
-/** One for each tile with a figure of the books. */
-const ACCOUNTING_LOADING_ROWS = 2;
+/** One for each tile the books can give. */
+const ACCOUNTING_LOADING_ROWS = 3;
 
 const getRequestId = (error: Error): string | undefined =>
   isApiError(error) ? error.requestId : undefined;

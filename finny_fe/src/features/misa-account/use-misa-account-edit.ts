@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useController, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { useKeptRead } from '@/lib';
+import { getStandingRefusal, useKeptRead } from '@/lib';
 
 import { useFinnyAccountChoicesQuery, useUpdateMisaAccountMutation } from './hooks';
 import { getFinnyAccountErrorText } from './misa-account-error-text';
@@ -47,7 +47,8 @@ export const useMisaAccountEdit = (row: IMisaAccount, onSaved: TMisaAccountSaved
   const isAsSent = update.variables?.input.finnyAccountId === field.value;
   const refusedNow = isAsSent ? (refused ?? undefined) : undefined;
 
-  const saveError = update.error && refused === null ? errorText(update.error) : null;
+  const standing = refused === null ? getStandingRefusal(formState, update.error) : null;
+  const saveError = standing ? errorText(standing) : null;
 
   return {
     field,

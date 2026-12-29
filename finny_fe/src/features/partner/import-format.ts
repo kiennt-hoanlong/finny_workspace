@@ -1,4 +1,5 @@
 import {
+  EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportSource,
   EPartnerImportStatus,
@@ -85,6 +86,10 @@ export const formatPartnerImportFileProblem = (
   return t(`import.upload.problem.${failure.problem}`, getPartnerImportLimits());
 };
 
+/** The columns that take a value of a list: one is chosen, not typed (MSG-CHUNG-15). */
+const isPickedColumn = (column: EPartnerImportColumn | null): boolean =>
+  column === EPartnerImportColumn.Kind || column === EPartnerImportColumn.BankShortName;
+
 /**
  * Why a row was not imported, as the sentence the use case gives (UC 4.6 step 4). A row a failed
  * import never reached has no reason of its own and says so.
@@ -99,6 +104,8 @@ export const formatPartnerImportReason = (
   // "Tên viết tắt dài quá 100 ký tự": the limit tells what to cut the cell to.
   if (reason.code === EPartnerImportRowReason.TooLong && maxLength)
     return t('import.rows.tooLong', { column, max: formatVnNumber(maxLength, 0) });
+  if (reason.code === EPartnerImportRowReason.Required && isPickedColumn(reason.column))
+    return t('import.rows.notPicked', { column });
   return t(`import.rows.reason.${reason.code}`, {
     column,
     value: reason.value ?? '',

@@ -1,6 +1,7 @@
+import { useState } from 'react';
+
 import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
 
 import { LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
@@ -15,12 +16,14 @@ import {
   DialogTitle,
 } from '@mindra-ui';
 
-import { getUserPath } from '../config';
-import { composeCreatedNotice, getUserSaveErrorTextKey, toCreateUserInput } from '../format';
+import { getUserSaveErrorTextKey, toCreateUserInput } from '../format';
 import { useCreateUserMutation } from '../hooks';
 import { useUserForm } from '../use-user-form';
+import { UserCreatedDialog } from './user-created-dialog';
 import { UserFormFields } from './user-form-fields';
 import styles from './user.module.css';
+
+import type { ICreatedUser } from '@finny/shared';
 
 import type { TUserFormInput } from '../schemas';
 
@@ -29,13 +32,17 @@ interface ICreateUserDialogProps {
   onClose: () => void;
 }
 
+interface ICreateUserFormProps {
+  onClose: () => void;
+  onCreated: (created: ICreatedUser) => void;
+}
+
 /**
  * Lives only while the dialog is open, and what was typed with it. "Hủy", Esc and another page ask
  * before it is lost (mục 6 dòng 19 g).
  */
-const CreateUserForm = ({ onClose }: Pick<ICreateUserDialogProps, 'onClose'>) => {
+const CreateUserForm = ({ onClose, onCreated }: ICreateUserFormProps) => {
   const { t } = useTranslation('user');
-  const navigate = useNavigate();
   const form = useUserForm();
   const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
   const { mutate, isPending, error, variables } = useCreateUserMutation();
@@ -46,8 +53,7 @@ const CreateUserForm = ({ onClose }: Pick<ICreateUserDialogProps, 'onClose'>) =>
     mutate(toCreateUserInput(input), {
       onSuccess: (created) => {
         leaving.release();
-        const state = { userNotices: [composeCreatedNotice(created, t)] };
-        void navigate(getUserPath(created.id), { state });
+        onCreated(created);
       },
     });
 
@@ -83,10 +89,19 @@ const CreateUserForm = ({ onClose }: Pick<ICreateUserDialogProps, 'onClose'>) =>
   );
 };
 
+/** The form, then what the save did. Mounted while the dialog is open, so each opening starts over. */
+const CreateUserSteps = ({ onClose }: Pick<ICreateUserDialogProps, 'onClose'>) => {
+  const [created, setCreated] = useState<ICreatedUser | null>(null);
+  return created ? (
+    <UserCreatedDialog created={created} onClose={onClose} />
+  ) : (
+    <CreateUserForm onClose={onClose} onCreated={setCreated} />
+  );
+};
+
 /**
  * "Thêm người dùng" (FIN-01 UC 4.4, "add"; Figma 736:328448), over the user list. The default
- * company is shown but not chosen yet (QT-08). A save opens the new account, which shows the
- * sentence of step 5.
+ * company is shown but not chosen yet (QT-08). A save is answered by the result of step 5.
  */
 export const CreateUserDialog = ({ isOpen, onClose }: ICreateUserDialogProps) =>
-  isOpen ? <CreateUserForm onClose={onClose} /> : null;
+  isOpen ? <CreateUserSteps onClose={onClose} /> : null;

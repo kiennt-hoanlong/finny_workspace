@@ -64,8 +64,8 @@ interface IAmendActor {
 
 /**
  * "Sửa" and "Hủy" of a posted entry (UC 4.5, data-design 5.4 and 5.5), each inside
- * `LedgerWriteService.run`: the lock of the books, the entry row, its periods, its accounts, then
- * the balances taken away and, for an amendment, added again with the new lines, the revision
+ * `LedgerWriteService.run`: the lock of the books, the entry row, its periods, its accounts and
+ * fund sources, then the balances taken away and, for an amendment, added again with the new lines, the revision
  * kept and the log written last.
  */
 @Injectable()
@@ -147,23 +147,18 @@ export class JournalAmendService {
       throw journalEntryErrors.amendBlocked(blockers);
     }
     await this.posting.assertCompanyCanPost(tx, companyId);
+    // The accounts and the fund sources of the old lines and of the new ones, held before the check
+    // reads whether they are in use: both change what a source holds (FIN-02 QT-59 g).
+    const accounts = await this.lockLineCatalogues(tx, companyId, [
+      ...entry.lines,
+      ...input.entry.lines,
+    ]);
     // Step 4: the amended entry checked as a posting checks it.
     const prepared = await this.prepare(tx, entry, input);
     // Step 6: what is shown and what an accountant chose, before anything changes.
     const before = await this.readSnapshot(tx, companyId, id);
     const chosen = await this.amendCashFlow.readChosenGroups(tx, id);
     // Step 7: the old lines out of the balances.
-    const accounts = await this.catalog.readAccounts(
-      tx,
-      companyId,
-      uniqueIds([...entry.lines, ...prepared.lines].map(({ accountId }) => accountId)),
-      { lock: true },
-    );
-    await this.catalog.lockCashSources(
-      tx,
-      companyId,
-      uniqueIds(prepared.lines.map(({ fundSourceId }) => fundSourceId)),
-    );
     await this.balances.applyEntries(tx, {
       companyId,
       entryIds: [id],
@@ -297,12 +292,7 @@ export class JournalAmendService {
       throw journalEntryErrors.amendBlocked(blockers);
     }
     const before = await this.readSnapshot(tx, companyId, id);
-    const accounts = await this.catalog.readAccounts(
-      tx,
-      companyId,
-      uniqueIds(entry.lines.map(({ accountId }) => accountId)),
-      { lock: true },
-    );
+    const accounts = await this.lockLineCatalogues(tx, companyId, entry.lines);
     await this.balances.applyEntries(tx, {
       companyId,
       entryIds: [id],
@@ -377,6 +367,26 @@ export class JournalAmendService {
       throw journalEntryErrors.stale();
     }
     return entry;
+  }
+
+  /** The accounts, then the fund sources the lines name, FOR SHARE: the order of every module. */
+  private async lockLineCatalogues(
+    tx: TTx,
+    companyId: string,
+    lines: readonly { accountId: string; fundSourceId: string | null }[],
+  ): Promise<Map<string, IPostingAccount>> {
+    const accounts = await this.catalog.readAccounts(
+      tx,
+      companyId,
+      uniqueIds(lines.map(({ accountId }) => accountId)),
+      { lock: true },
+    );
+    await this.catalog.lockCashSources(
+      tx,
+      companyId,
+      uniqueIds(lines.map(({ fundSourceId }) => fundSourceId)),
+    );
+    return accounts;
   }
 
   private async readEntry(tx: TTx, companyId: string, id: string): Promise<TAmendEntry> {

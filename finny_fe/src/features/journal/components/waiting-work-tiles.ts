@@ -1,6 +1,7 @@
 import { formatVnDateTime } from '@/lib';
 
-import { JOURNAL_DRAFTS_PATH, RECONCILIATION_PATH } from '../config';
+import { JOURNAL_DRAFTS_PATH, PAYROLL_IMPORTS_PATH, RECONCILIATION_PATH } from '../config';
+import { formatMonth } from '../format';
 
 import type { IAccountingOverview } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -12,15 +13,28 @@ interface IWaitingWorkTile {
   to: string;
 }
 
+interface IWaitingWorkTiles {
+  drafts: IWaitingWorkTile;
+  reconciliation: IWaitingWorkTile;
+  payrollImports: IWaitingWorkTile | null;
+}
+
 /**
- * What waits for the accountants, in words: "Bút toán nháp" and "Đối soát". The "Kế toán" page
+ * What waits for the accountants, in words: "Bút toán nháp", "Đối soát" and "Lương nhập bù", the
+ * last only for `canCatchUp` (`useCanCatchUp`), `null` for the others. The "Kế toán" page
  * and the home page both show them, each in its own layout (FIN-13 UC 4.7 bước 12, FIN-01 UC 4.1
  * bước 6).
  */
 export const getWaitingWorkTiles = (
   t: TFunction<'journal'>,
-  { draftCount, reconciliation: { lastRun, openDiscrepancyCount } }: IAccountingOverview,
-): Record<'drafts' | 'reconciliation', IWaitingWorkTile> => ({
+  {
+    draftCount,
+    reconciliation: { lastRun, openDiscrepancyCount },
+    catchUp,
+    payrollImportCount,
+  }: IAccountingOverview,
+  canCatchUp: boolean,
+): IWaitingWorkTiles => ({
   drafts: {
     title: t('overview.drafts.title'),
     description: t('overview.drafts.description'),
@@ -38,4 +52,17 @@ export const getWaitingWorkTiles = (
     figure: t('overview.reconciliation.count', { count: openDiscrepancyCount }),
     to: RECONCILIATION_PATH,
   },
+  payrollImports: canCatchUp
+    ? {
+        title: t('overview.payrollImports.title'),
+        description: catchUp
+          ? t('overview.payrollImports.description', {
+              from: formatMonth(catchUp.from),
+              to: formatMonth(catchUp.to),
+            })
+          : t('overview.payrollImports.descriptionNoRange'),
+        figure: t('overview.payrollImports.count', { count: payrollImportCount }),
+        to: PAYROLL_IMPORTS_PATH,
+      }
+    : null,
 });

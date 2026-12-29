@@ -578,6 +578,27 @@ describe('FIN-03 QT-24.4: the notices and reminders of a code change request', (
     ]);
   });
 
+  it('neither reminds nor moves a request listed while its company is inactive, then reminds once (TASK-1334 E27)', async () => {
+    const sent = await send(await createPartner('KH0007'), 'KH-ANPHAT', accountant);
+    const setStatus = (status: ECompanyStatus) =>
+      app.prisma.company.update({ where: { id: hoanLong.id }, data: { status } });
+    await app.prisma.notificationOutbox.deleteMany();
+    await setStatus(ECompanyStatus.Inactive);
+
+    expect(await waitingFor(chiefAccountant)).toEqual(['KH-ANPHAT']);
+    expect(await reminders.remindAll(await daysAfterSending(sent, 5))).toEqual(ran(0, 0));
+    expect(await reminders.tellMoves(await daysAfterSending(sent, 5))).toEqual(ran(0, 0));
+    expect(await notices()).toEqual([]);
+    expect(await app.prisma.partnerCodeChangeReminder.count()).toBe(0);
+    expect(await moves()).toEqual([]);
+    expect(await waitingFor(chiefAccountant)).toEqual(['KH-ANPHAT']);
+
+    await setStatus(ECompanyStatus.Active);
+    expect(await reminders.remindAll(await daysAfterSending(sent, 6))).toEqual(ran(1, 0));
+    expect(await reminders.remindAll(await daysAfterSending(sent, 6))).toEqual(ran(0, 0));
+    expect(await app.prisma.partnerCodeChangeReminder.count()).toBe(1);
+  });
+
   it('lists the requests whose waiting step the caller decides, oldest first', async () => {
     const first = await send(await createPartner('KH0007'), 'KH-ANPHAT', accountant);
     await send(await createPartner('KH0008'), 'KH-MINHAN', accountant);
@@ -596,6 +617,9 @@ describe('FIN-03 QT-24.4: the notices and reminders of a code change request', (
       where: { id: hoanLong.id },
       data: { status: ECompanyStatus.Inactive },
     });
-    expect(await waitingFor(chiefAccountant)).toEqual([]);
+    // Issue #119: a request of a company that stopped stays with whose turn it is.
+    expect(await waitingFor(chiefAccountant)).toEqual(['KH-MINHAN']);
+    expect(await waitingFor(ceo)).toEqual(['KH-ANPHAT']);
+    expect(await waitingFor(accountant)).toEqual([]);
   });
 });

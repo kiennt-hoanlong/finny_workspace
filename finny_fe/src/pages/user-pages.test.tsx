@@ -22,6 +22,7 @@ import {
   userDetailFixture,
   userListItemFixture,
   userLockResultFixture,
+  userPageFixture,
 } from '@/test-utils';
 
 import { routes } from '../router';
@@ -152,7 +153,7 @@ describe('user pages', () => {
     expect(screen.queryByRole('button', { name: 'Thêm người dùng' })).not.toBeInTheDocument();
   });
 
-  it('adds a user in a dialog over the list, then opens the new account (H04)', async () => {
+  it('adds a user in a dialog over the list, then opens the roles of the new account (H04, H61)', async () => {
     const router = renderApp('/system/users', [VIEW, CREATE]);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Thêm người dùng' }));
@@ -163,13 +164,43 @@ describe('user pages', () => {
     await userEvent.type(screen.getByLabelText('Họ và tên'), 'Trưởng bộ phận QC');
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
+    const result = await screen.findByRole('dialog', { name: 'Đã thêm tài khoản' });
+    expect(router.state.location.pathname).toBe('/system/users');
+    await userEvent.click(within(result).getByRole('button', { name: 'Gán vai trò' }));
+
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/system/users/${userDetailFixture.id}`),
     );
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      /^Đã tạo tài khoảnĐã tạo tài khoản Trưởng bộ phận QC\. Mật khẩu tạm đã gửi tới qc@mindra\.vn, hạn dùng đến \d{2}:00 0\d\/01\/2027$/,
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Vai trò theo pháp nhân' })).toHaveFocus(),
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('goes back to the list, read again, on Esc after adding, and starts the next form empty (H62)', async () => {
+    renderApp('/system/users', [VIEW, CREATE]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Thêm người dùng' }));
+    await userEvent.type(screen.getByLabelText('Email'), 'moi@mindra.vn');
+    await userEvent.type(screen.getByLabelText('Họ và tên'), 'Người mới');
+    server.use(
+      http.get('*/api/backend/users', () =>
+        HttpResponse.json({
+          ...userPageFixture,
+          items: [{ ...userListItemFixture, id: 'u-moi', name: 'Người mới' }],
+        }),
+      ),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    fireEvent(
+      await screen.findByRole('dialog', { name: 'Đã thêm tài khoản' }),
+      new Event('cancel', { cancelable: true }),
+    );
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const table = await screen.findByRole('table');
+    expect(await within(table).findByRole('link', { name: 'Người mới' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm người dùng' }));
+    expect(screen.getByLabelText('Email')).toHaveValue('');
   });
 
   it('closes the add dialog on "Hủy" and stays on the list', async () => {

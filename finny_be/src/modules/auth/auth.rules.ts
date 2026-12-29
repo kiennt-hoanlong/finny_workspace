@@ -8,6 +8,7 @@ import {
 import { EmployeeStatus } from '@prisma/client';
 import { isEmail } from 'class-validator';
 import { ENotificationKind } from '../notifications/notification-kinds';
+import { isResignedEverywhere } from '../users/active-user';
 
 /** What a login attempt stores in place of an input that is not an email (FIN-01 QT-06 b). */
 export const INVALID_EMAIL_MARK = 'không hợp lệ';
@@ -61,10 +62,7 @@ export const chooseWorkingCompany = ({
   companies,
   defaultCompany,
 }: IWorkingCompanyInput): IWorkingCompanyChoice => {
-  const hasResigned =
-    employeeStatuses.length > 0 &&
-    employeeStatuses.every((status) => status === EmployeeStatus.RESIGNED);
-  if (hasResigned) {
+  if (isResignedEverywhere(employeeStatuses)) {
     return withoutCompany(ELoginNotice.Resigned);
   }
   const activeCompanies = companies.filter((company) => company.isActive);

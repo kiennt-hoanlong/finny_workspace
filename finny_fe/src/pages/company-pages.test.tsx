@@ -66,6 +66,13 @@ const renderApp = (route: string, permissions = [VIEW]) => {
   return router;
 };
 
+/** The search and the filters live in the address of the window, which the router here is not. */
+const openListAt = (query: string): void => {
+  window.history.replaceState(null, '', `/system/companies${query}`);
+  onTestFinished(() => window.history.replaceState(null, '', '/'));
+  renderApp('/system/companies');
+};
+
 const answerDetail = (company: ICompanyDetail): void => {
   server.use(http.get('*/api/backend/companies/:id', () => HttpResponse.json(company)));
 };
@@ -147,6 +154,55 @@ describe('company pages', () => {
       await choose('Trạng thái', 'Ngừng hoạt động');
 
       await waitFor(() => expect(statuses).toEqual([null, ECompanyStatus.Inactive]));
+    });
+
+    it('asks the backend for what is typed, together with the status, and keeps it in the address (H38)', async () => {
+      const searches: (string | null)[][] = [];
+      server.use(
+        http.get('*/api/backend/companies', ({ request }) => {
+          const { searchParams } = new URL(request.url);
+          searches.push([searchParams.get('q'), searchParams.get('status')]);
+          return HttpResponse.json(companyPageFixture);
+        }),
+      );
+      openListAt('?status=ACTIVE');
+      await screen.findByRole('table');
+      const box = screen.getByRole('searchbox', { name: 'Tìm theo mã, tên, mã số thuế' });
+      await userEvent.type(box, ' mindra ');
+
+      await waitFor(() => expect(searches.at(-1)).toEqual(['mindra', ECompanyStatus.Active]));
+      expect(window.location.search).toContain('mindra');
+      await userEvent.clear(box);
+      await waitFor(() => expect(searches.at(-1)).toEqual([null, ECompanyStatus.Active]));
+    });
+
+    it('says so in place of the table when no company matches (H39)', async () => {
+      server.use(
+        http.get('*/api/backend/companies', () =>
+          HttpResponse.json({ items: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } }),
+        ),
+      );
+      openListAt('?q=zzz');
+
+      expect(
+        await screen.findByText('Không có dòng nào khớp điều kiện tìm, lọc'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(screen.getByRole('searchbox')).toHaveValue('zzz');
+    });
+
+    it('cuts a search longer than the box takes, typed in the address (R42)', async () => {
+      const lengths: (number | undefined)[] = [];
+      server.use(
+        http.get('*/api/backend/companies', ({ request }) => {
+          lengths.push(new URL(request.url).searchParams.get('q')?.length);
+          return HttpResponse.json(companyPageFixture);
+        }),
+      );
+      openListAt(`?q=${'x'.repeat(300)}`);
+      await screen.findByRole('table');
+
+      expect(lengths).toEqual([255]);
     });
 
     it('offers "Thêm pháp nhân" only when the backend says so (2a, R01)', async () => {
@@ -434,7 +490,7 @@ describe('company pages', () => {
       expect(alerts).toEqual([
         'Chưa nhập Mã pháp nhân. Hãy nhập Mã pháp nhân',
         'Chưa nhập Tên. Hãy nhập Tên',
-        'Mã số thuế không hợp lệ. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0109876543-001',
+        'Mã số thuế không đúng định dạng. Hãy nhập 10 chữ số, hoặc 13 chữ số dạng 0123456789-001',
       ]);
       expect(screen.getByLabelText('Tên')).toHaveAttribute('aria-invalid', 'true');
       expect(bodies).toEqual([]);
@@ -444,7 +500,7 @@ describe('company pages', () => {
       recordWrites(
         'post',
         '*/api/backend/companies',
-        refuseFields([{ field: 'code', code: EApiErrorCode.CompanyCodeTaken, mentions: [] }]),
+        refuseFields([{ field: 'code', code: EApiErrorCode.CompanyCodeTaken, mentions: ['MDR'] }]),
       );
       await openDialog();
       await userEvent.type(screen.getByLabelText('Mã pháp nhân'), 'MDR');
@@ -452,7 +508,7 @@ describe('company pages', () => {
       await press('Lưu');
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Mã pháp nhân đã được dùng. Hãy chọn mã khác',
+        'Mã pháp nhân MDR đã có. Hãy nhập mã pháp nhân khác',
       );
       expect(screen.getByRole('dialog', { name: 'Thêm pháp nhân' })).toBeInTheDocument();
     });
