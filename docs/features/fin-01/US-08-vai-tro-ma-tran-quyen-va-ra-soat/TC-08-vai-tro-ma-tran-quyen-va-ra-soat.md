@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E95). Trước đó: 2026-12-28 (E83, E90, E91; E92 đến E94 của TASK-1360); 2026-12-25 (H40 đến H45, E51 đến E68, R25 đến R32 của TASK-1318; H46 đến H52, E69 đến E89, R33 đến R46 của TASK-1358; H37 đến H39, E43 đến E50, R22 đến R24 của TASK-1311 chạy 2026-12-24; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
+Last run: 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E103, E104, E105, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E95). Trước đó: 2026-12-28 (E83, E90, E91; E92 đến E94 của TASK-1360); 2026-12-25 (H40 đến H45, E51 đến E68, R25 đến R32 của TASK-1318; H46 đến H52, E69 đến E89, R33 đến R46 của TASK-1358; H37 đến H39, E43 đến E50, R22 đến R24 của TASK-1311 chạy 2026-12-24; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -80,6 +80,8 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 2/2 | R47, R48 |
 | Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 2/2 | H53, H54, E102 |
 | Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 2/2 | E98, E99, E100, E101 |
+
+Coverage của phần rà soát đủ trường hợp 29/12/2026: E103, E104, E105 (rời trang và trả lời muộn, đọc lỗi, chọn phương án). Case đi qua nhiều story ở `docs/features/fin-01/TC-lien-story.md`.
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | --- | --- | --- | --- |
@@ -271,6 +273,9 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | E100 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Lưu ma trận chậm, đóng hộp mật khẩu, bật thêm ô, câu trả lời về; Lưu lần nữa. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Ô bật thêm còn "chưa lưu"; lần sau lưu được, không báo xung đột | PASS |
 | E101 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Sửa vai trò chậm, Vẫn rời đi, mở lại và gõ, hoặc mở lịch sử. Kiểm: test frontend (`fin02-late-saves.test.tsx`, `fin01-late-saves.test.tsx`) | Hộp mở sau còn nguyên; trang báo đã lưu | PASS |
 | E102 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Ma trận có ô chưa lưu, bấm "Hủy"; Ở lại; Hủy, Vẫn rời đi. Kiểm: test frontend (`fin01-leave.test.tsx`) | Hỏi MSG-CHUNG-37; Ở lại giữ ô; sau đó bỏ hết ô, vẫn ở trang | PASS |
+| E103 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Ma trận: Lưu, bước tóm tắt chậm; "Hủy", "Vẫn rời đi"; tóm tắt về. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Không mở hộp mật khẩu, không ô nào chưa lưu, không lưu gì | PASS |
+| E104 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Gán vai trò, câu hỏi kiêm nhiệm về khi đang hỏi rời đi; "Ở lại". Kiểm: test frontend (`fin01-coverage.test.tsx`) | Chỉ một hộp hỏi tại một thời điểm; trả lời xong mới hỏi kiêm nhiệm | PASS |
+| E105 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Lưu ma trận chậm, đóng hộp mật khẩu, bấm "Hủy" hoặc vai trò khác, lệnh lưu xong. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Hộp hỏi tự đóng, vẫn ở vai trò đang xem | PASS |
 | R33 | S1a, MSG-CHUNG-14 | TASK-1358. Trong hộp Sửa, xóa trống ô Tên vai trò rồi bấm Lưu; gõ toàn khoảng trắng rồi bấm Lưu. Kiểm: test frontend | Câu S1a hiện dưới ô, ô tô đỏ, hộp vẫn mở; không lưu, không có dòng nhật ký | PASS |
 | R34 | S1b, trùng vai trò | TASK-1358. Đổi tên vai trò Thủ quỹ thành "kế toán" (khác hoa thường với vai trò Kế toán). Kiểm: test frontend, e2e | Câu S1b thứ nhất nêu tên hiển thị của vai trò đang dùng tên đó, hiện dưới ô; không lưu, không tin, không dòng nhật ký; hộp giữ chữ đã gõ | PASS |
 | R35 | S1b, trùng mục menu | TASK-1358. Đổi tên một vai trò thành "nhân viên". Kiểm: test frontend, e2e | Câu S1b thứ hai nêu tên màn hình "Nhân viên"; không lưu | PASS |
