@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { useState } from 'react';
+
 import { EApiErrorCode } from '@finny/shared';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -43,6 +45,13 @@ const renderDialog = (locale: TLocale = 'en') => {
     { locale },
   );
   return Object.assign(result, { onDismiss });
+};
+
+/** The partner page, which closes the dialog on "Cancel". */
+const DismissedDialog = () => {
+  const [isOpen, setIsOpen] = useState(true);
+  if (!isOpen) return null;
+  return <PartnerMergeSuggestDialog onDismiss={() => setIsOpen(false)} partner={first} />;
 };
 
 /**
@@ -424,7 +433,7 @@ describe('PartnerMergeSuggestDialog', () => {
     );
   });
 
-  it('sends one request at a time, and still lets the user leave (S2-T10)', async () => {
+  it('sends one request at a time (S2-T10)', async () => {
     const gate = Promise.withResolvers<undefined>();
     const bodies = handleCreate(async () => {
       await gate.promise;
@@ -443,10 +452,43 @@ describe('PartnerMergeSuggestDialog', () => {
     });
     await user.keyboard('{Enter}');
 
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
     gate.resolve(undefined);
     await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTION_PATH));
     expect(bodies).toHaveLength(1);
+  });
+
+  it('lets the user leave while it is sending: told when it is made, and led nowhere (S2-T10)', async () => {
+    const gate = Promise.withResolvers<undefined>();
+    handleCreate(async () => {
+      await gate.promise;
+      return created();
+    });
+    answerSearch();
+    const { router } = renderWithProviders(<DismissedDialog />);
+    await pick('DT00125');
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggestion' }));
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    gate.resolve(undefined);
+
+    expect(await screen.findByText(ADDED)).toBeVisible();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('gives the code to look a failure up by (MSG-CHUNG-33)', async () => {
+    const boom = { code: EApiErrorCode.Internal, message: 'Boom', requestId: 'req-4f2a' };
+    handleCreate(() => HttpResponse.json(boom, { status: 500 }));
+    answerSearch();
+    renderDialog('vi');
+    await pick('DT00125');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm đề xuất' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Hệ thống gặp lỗi, mã tra cứu req-4f2a. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    );
   });
 
   it('holds "Add suggestion" from the click itself, while the pick is still checked', async () => {
@@ -507,6 +549,20 @@ describe('PartnerMergeSuggestDialog', () => {
     expect(
       screen.queryByText('Could not reach the server. Check your connection and try again.'),
     ).not.toBeInTheDocument();
+  });
+
+  it('gives the code to look a failed search up by (MSG-CHUNG-33)', async () => {
+    const boom = { code: EApiErrorCode.Internal, message: 'Boom', requestId: 'req-4f2a' };
+    server.use(http.get('*/partners', () => HttpResponse.json(boom, { status: 500 })));
+    renderDialog('vi');
+
+    await userEvent.click(getField());
+
+    expect(
+      await screen.findByText(
+        'Hệ thống gặp lỗi, mã tra cứu req-4f2a. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('says the list is loading until the first search answers', async () => {

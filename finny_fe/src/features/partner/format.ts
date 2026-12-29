@@ -6,7 +6,7 @@ import {
   partnerTaxCodeProblem,
 } from '@finny/shared';
 
-import { formatVnd, getErrorTextKey, isApiError } from '@/lib';
+import { formatVnd, getErrorTextKey, getErrorTextWithCode, isApiError } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
 import type {
@@ -23,7 +23,7 @@ import type {
 } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
-import type { TErrorTextKey } from '@/lib';
+import type { IErrorText } from '@/lib';
 
 import type { TPartnerFormInput, TPartnerFormValues } from './schemas';
 
@@ -126,7 +126,13 @@ export type TPartnerMergeErrorKey =
   | 'partner:merge.confirm.verificationRequired'
   | 'partner:merge.confirm.blocked'
   | 'partner:merge.confirm.failed'
-  | `common:${TErrorTextKey}`;
+  | `common:${IErrorText['key']}`;
+
+/** The key of `t`, and the code to look an unexpected failure up by, which the sentence names. */
+interface IPartnerMergeErrorText {
+  key: TPartnerMergeErrorKey;
+  code?: string;
+}
 
 type TPartnerMergeErrorKeyByCode = Partial<Record<EApiErrorCode, TPartnerMergeErrorKey>>;
 
@@ -159,23 +165,23 @@ const MERGE_ERROR_BY_COMMAND: Record<TPartnerMergeCommand, TPartnerMergeErrorKey
 };
 
 /**
- * Why a merge command failed, as a key of `t`: the merge rules in the words of UC 4.9, the rest in
- * the words the whole app uses (`common:error.*`). `codeMismatch` names the code to type: pass it
- * `{ code }`.
+ * Why a merge command failed: the merge rules in the words of UC 4.9, the rest in the words the
+ * whole app uses (`common:error.*`). `codeMismatch` comes without its `code`, the partner code to
+ * type, which the page knows.
  */
-export const getPartnerMergeErrorKey = (
+export const getPartnerMergeErrorText = (
   error: unknown,
   command: TPartnerMergeCommand,
-): TPartnerMergeErrorKey => {
+): IPartnerMergeErrorText => {
   const own = isApiError(error) ? MERGE_ERROR_BY_COMMAND[command][error.code] : undefined;
-  if (own) return own;
-  const common = getErrorTextKey(error);
+  if (own) return { key: own };
   // A merge runs in one transaction, so a refusal with no words of its own changed nothing (4a).
   // Not so after a timeout, or an answer that breaks the contract: the merge may have gone through.
-  if (command === 'confirm' && isApiError(error) && common === 'error.unexpected') {
-    return 'partner:merge.confirm.failed';
+  if (command === 'confirm' && isApiError(error) && getErrorTextKey(error) === 'error.unexpected') {
+    return { key: 'partner:merge.confirm.failed' };
   }
-  return `common:${common}`;
+  const { key, code } = getErrorTextWithCode(error);
+  return { key: `common:${key}`, code };
 };
 
 /** Roles of a partner as the list names them, e.g. "Khách hàng, Nhà cung cấp". */

@@ -31,7 +31,7 @@ import {
   formatPartnerSearchMatch,
   formatPartnerSummary,
   formatVoucherCounts,
-  getPartnerMergeErrorKey,
+  getPartnerMergeErrorText,
   isNewPartnerName,
   toFindPartnerDuplicatesInput,
   toPartnerFormValues,
@@ -398,7 +398,7 @@ describe('formatCompanyNames', () => {
   });
 });
 
-describe('getPartnerMergeErrorKey', () => {
+describe('getPartnerMergeErrorText', () => {
   /** A refusal of the API, with the code it sends. */
   const refusal = (code: EApiErrorCode, status = 400) =>
     new ApiError(status, 'Refused', { code, message: 'Refused' });
@@ -411,7 +411,7 @@ describe('getPartnerMergeErrorKey', () => {
     [EApiErrorCode.PartnerMerged, 'common:error.changedSinceRead'],
     [EApiErrorCode.NotFound, 'common:error.changedSinceRead'],
   ])('words %s in the terms of UC 4.9 when a merge is refused', (code, key) => {
-    expect(getPartnerMergeErrorKey(refusal(code), 'confirm')).toBe(key);
+    expect(getPartnerMergeErrorText(refusal(code), 'confirm').key).toBe(key);
   });
 
   it.each([
@@ -420,45 +420,60 @@ describe('getPartnerMergeErrorKey', () => {
     [EApiErrorCode.PartnerMerged, 'common:error.changedSinceRead'],
     [EApiErrorCode.NotFound, 'common:error.changedSinceRead'],
   ])('says what someone else did when a rejection meets %s', (code, key) => {
-    expect(getPartnerMergeErrorKey(refusal(code), 'reject')).toBe(key);
+    expect(getPartnerMergeErrorText(refusal(code), 'reject').key).toBe(key);
+  });
+
+  it('gives the code to look an unexpected failure up by, but to a merge undone whole (4a)', () => {
+    const failure = new ApiError(500, 'Boom', {
+      code: EApiErrorCode.Internal,
+      message: 'Boom',
+      requestId: 'req-4f2a',
+    });
+    const withCode = { key: 'common:error.unexpectedWithCode', code: 'req-4f2a' };
+
+    expect(getPartnerMergeErrorText(failure, 'reject')).toEqual(withCode);
+    expect(getPartnerMergeErrorText(failure, 'create')).toEqual(withCode);
+    expect(getPartnerMergeErrorText(failure, 'confirm')).toEqual({
+      key: 'partner:merge.confirm.failed',
+    });
   });
 
   it('says nothing changed only when the API refused a merge with no words of its own (4a)', () => {
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Internal, 500), 'confirm')).toBe(
+    expect(getPartnerMergeErrorText(refusal(EApiErrorCode.Internal, 500), 'confirm').key).toBe(
       'partner:merge.confirm.failed',
     );
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeSamePartner), 'confirm')).toBe(
-      'partner:merge.confirm.failed',
-    );
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Internal, 500), 'reject')).toBe(
+    expect(
+      getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMergeSamePartner), 'confirm').key,
+    ).toBe('partner:merge.confirm.failed');
+    expect(getPartnerMergeErrorText(refusal(EApiErrorCode.Internal, 500), 'reject').key).toBe(
       'common:error.unexpected',
     );
   });
 
   it('does not say nothing changed when the merge may have gone through', () => {
-    expect(getPartnerMergeErrorKey(new ApiError(504, 'Gateway Timeout'), 'confirm')).toBe(
+    expect(getPartnerMergeErrorText(new ApiError(504, 'Gateway Timeout'), 'confirm').key).toBe(
       'common:error.timeout',
     );
     expect(
-      getPartnerMergeErrorKey(
+      getPartnerMergeErrorText(
         new DOMException('The request took too long', 'TimeoutError'),
         'confirm',
-      ),
+      ).key,
     ).toBe('common:error.timeout');
     // The answer came, 2xx, in a shape the page does not know.
-    expect(getPartnerMergeErrorKey(new ApiContractError(new Error('Bad shape')), 'confirm')).toBe(
-      'common:error.unexpected',
-    );
+    expect(
+      getPartnerMergeErrorText(new ApiContractError(new Error('Bad shape')), 'confirm').key,
+    ).toBe('common:error.unexpected');
   });
 
   it('words the failures every page meets as the whole app does', () => {
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PermissionDenied, 403), 'confirm')).toBe(
+    expect(
+      getPartnerMergeErrorText(refusal(EApiErrorCode.PermissionDenied, 403), 'confirm').key,
+    ).toBe('common:error.forbidden');
+    expect(getPartnerMergeErrorText(refusal(EApiErrorCode.Forbidden, 403), 'reject').key).toBe(
       'common:error.forbidden',
     );
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Forbidden, 403), 'reject')).toBe(
-      'common:error.forbidden',
-    );
-    expect(getPartnerMergeErrorKey(new NetworkError(), 'reject')).toBe('common:error.network');
+    expect(getPartnerMergeErrorText(new NetworkError(), 'reject').key).toBe('common:error.network');
   });
 
   it.each([
@@ -467,54 +482,54 @@ describe('getPartnerMergeErrorKey', () => {
     [EApiErrorCode.PartnerMerged, 'common:error.changedSinceRead'],
     [EApiErrorCode.NotFound, 'common:error.changedSinceRead'],
   ])('words %s in the terms of UC 4.9 when a suggestion is refused', (code, key) => {
-    expect(getPartnerMergeErrorKey(refusal(code), 'create')).toBe(key);
+    expect(getPartnerMergeErrorText(refusal(code), 'create').key).toBe(key);
   });
 
   it('words the other failures of a suggestion as the whole app does, 4a included', () => {
     // Nothing is merged yet: the words of 4a are the merge's own.
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Internal, 500), 'create')).toBe(
+    expect(getPartnerMergeErrorText(refusal(EApiErrorCode.Internal, 500), 'create').key).toBe(
       'common:error.unexpected',
     );
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Forbidden, 403), 'create')).toBe(
+    expect(getPartnerMergeErrorText(refusal(EApiErrorCode.Forbidden, 403), 'create').key).toBe(
       'common:error.forbidden',
     );
-    expect(getPartnerMergeErrorKey(new ApiError(504, 'Gateway Timeout'), 'create')).toBe(
+    expect(getPartnerMergeErrorText(new ApiError(504, 'Gateway Timeout'), 'create').key).toBe(
       'common:error.timeout',
     );
-    expect(getPartnerMergeErrorKey(new NetworkError(), 'create')).toBe('common:error.network');
+    expect(getPartnerMergeErrorText(new NetworkError(), 'create').key).toBe('common:error.network');
   });
 
   it('keeps the rules of a merge to the merge', () => {
     // A rejection is not checked against them: a refusal that names one is unexpected.
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeBlocked), 'reject')).toBe(
+    expect(getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMergeBlocked), 'reject').key).toBe(
       'common:error.unexpected',
     );
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeBlocked), 'create')).toBe(
+    expect(getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMergeBlocked), 'create').key).toBe(
       'common:error.unexpected',
     );
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeSamePartner), 'reject')).toBe(
-      'common:error.unexpected',
-    );
+    expect(
+      getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMergeSamePartner), 'reject').key,
+    ).toBe('common:error.unexpected');
   });
 
   it('gives keys the locales hold, in both languages', () => {
-    expect(tEn(getPartnerMergeErrorKey(refusal(EApiErrorCode.Internal, 500), 'confirm'))).toBe(
+    expect(tEn(getPartnerMergeErrorText(refusal(EApiErrorCode.Internal, 500), 'confirm').key)).toBe(
       'The merge failed and nothing changed. Try again',
     );
     expect(
-      t(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeCodeMismatch), 'confirm'), {
+      t(getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMergeCodeMismatch), 'confirm').key, {
         code: 'DT00131',
       }),
     ).toBe('Mã vừa gõ khác mã đối tác bị gộp. Hãy gõ đúng mã DT00131');
-    expect(t(getPartnerMergeErrorKey(refusal(EApiErrorCode.Forbidden, 403), 'reject'))).toBe(
+    expect(t(getPartnerMergeErrorText(refusal(EApiErrorCode.Forbidden, 403), 'reject').key)).toBe(
       'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
     );
     expect(
-      t(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeSamePartner), 'create')),
+      t(getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMergeSamePartner), 'create').key),
     ).toBe('Hai đối tác trùng nhau. Hãy chọn một đối tác khác');
-    expect(tEn(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMerged, 409), 'create'))).toBe(
-      'Someone else changed this data. Reload the page',
-    );
+    expect(
+      tEn(getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMerged, 409), 'create').key),
+    ).toBe('Someone else changed this data. Reload the page');
   });
 });
 

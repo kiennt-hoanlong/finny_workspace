@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { getStandingRefusal } from '@/lib';
 import {
   Button,
   Dialog,
@@ -45,15 +46,13 @@ export const PartnerMergeRejectDialog = ({
   const { t } = useTranslation('partner');
   const formId = useId();
   const reasonId = useId();
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<TPartnerMergeRejectValues>({
+  const { register, handleSubmit, formState } = useForm<TPartnerMergeRejectValues>({
     resolver: zodResolver(partnerMergeRejectSchema),
     defaultValues: { reason: '' },
   });
+  const { errors, isSubmitting } = formState;
   const reasonError = errors.reason?.message;
+  const refusal = getStandingRefusal(formState, error);
   const handleReject = ({ reason }: TPartnerMergeRejectValues): void => {
     onReject(reason);
   };
@@ -79,7 +78,7 @@ export const PartnerMergeRejectDialog = ({
         />
         {/* "Từ chối đề xuất" is held while saving, so the focus would fall back to the dialog: the
             failure takes it. */}
-        {error ? <PartnerMergeErrorCallout title={error} /> : null}
+        {refusal ? <PartnerMergeErrorCallout title={refusal} /> : null}
       </form>
       <DialogFooter className={styles.footer}>
         {/* Not held while saving: Escape cannot be held either (the browser closes a modal
