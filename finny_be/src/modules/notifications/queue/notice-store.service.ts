@@ -289,4 +289,23 @@ export class NoticeStoreService {
       RETURNING "id"`;
     return rows.map(({ id }) => id);
   }
+
+  /**
+   * "Hạn lưu": removes the notices written before `before`. Nothing else ever deletes a notice.
+   * Answers how many went and the span of when they were written.
+   */
+  async removeCreatedBefore(
+    before: Date,
+  ): Promise<{ count: number; from: Date | null; to: Date | null }> {
+    return this.prisma.$transaction(async (tx) => {
+      const where = { createdAt: { lt: before } };
+      const span = await tx.notice.aggregate({
+        where,
+        _min: { createdAt: true },
+        _max: { createdAt: true },
+      });
+      const { count } = await tx.notice.deleteMany({ where });
+      return { count, from: span._min.createdAt, to: span._max.createdAt };
+    });
+  }
 }

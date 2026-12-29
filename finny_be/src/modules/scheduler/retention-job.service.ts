@@ -11,11 +11,15 @@ import { Injectable } from '@nestjs/common';
 import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
 import { composeSystemAuditContext } from '../../common/decorators/audit-context.decorator';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { vietnamDayStart } from '../../common/jobs/daily-time';
+import { calendarDateOf } from '../../common/rules/calendar';
 import { PrismaService } from '../../database/prisma.service';
 import { FileStorageService } from '../../storage/file-storage.service';
 import { NEVER_ATTACHED_FILE_WHERE } from '../../storage/unattached-file';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { LoginAttemptsService } from '../auth/login-attempts.service';
+import { NoticeSettings } from '../notifications/queue/notice-settings';
+import { NoticeStoreService } from '../notifications/queue/notice-store.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { computeRetentionCutoffs } from './retention.rules';
 
@@ -40,6 +44,8 @@ export class RetentionJobService {
     private readonly auditLog: AuditLogService,
     private readonly loginAttempts: LoginAttemptsService,
     private readonly sessions: SessionsService,
+    private readonly notices: NoticeStoreService,
+    private readonly noticeSettings: NoticeSettings,
   ) {}
 
   async run(now: Date = new Date()): Promise<void> {
@@ -53,6 +59,7 @@ export class RetentionJobService {
       () => this.purgePayrollRequests(cutoffs.tenYearsBefore, audit),
       () => this.erasePersonalData(cutoffs.tenYearsBefore, audit),
       () => this.purgeUnattachedFiles(new Date(now.getTime() - UNATTACHED_FILE_MS)),
+      () => this.purgeNotices(now, audit),
       // Last: the lines the parts above wrote are new, so they stay.
       () => this.purgeAuditLog(day(cutoffs.tenYearsBefore), audit),
     ];
@@ -91,6 +98,19 @@ export class RetentionJobService {
         },
       }),
     );
+  }
+
+  /**
+   * FIN-04 "Hạn lưu": a notice is kept ten years from the day it was written, that day included.
+   * One written on 15/03/2027 is there through 15/03/2037 and goes from 16/03/2037.
+   */
+  private async purgeNotices(now: Date, audit: IAuditContext): Promise<void> {
+    const today = calendarDateOf(now);
+    const year = Number(today.slice(0, 4)) - this.noticeSettings.retentionYears;
+    const removed = await this.notices.removeCreatedBefore(
+      vietnamDayStart(`${String(year)}${today.slice(4)}`),
+    );
+    await this.logPurge(audit, EAuditObjectType.Notice, 'notices', removed);
   }
 
   private async purgeLoginAttempts(before: Date, audit: IAuditContext): Promise<void> {

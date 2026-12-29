@@ -5,6 +5,7 @@ import { ENotificationKind } from '../src/modules/notifications/notification-kin
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
 import { NoticeQueueService } from '../src/modules/notifications/queue/notice-queue.service';
 import { NoticeSenderService } from '../src/modules/notifications/queue/notice-sender.service';
+import { RetentionJobService } from '../src/modules/scheduler/retention-job.service';
 import { IGroup, setUpGroup } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -646,6 +647,25 @@ describe('FIN-04 the queue of notices sent through Lark', () => {
       });
       expect((await noticeOf(id)).heldSince).toEqual(at('09:00'));
     });
+  });
+
+  it('"Hạn lưu": a notice written on 15/03/2027 is kept through 15/03/2037 and removed on 16/03/2037', async () => {
+    const id = await place(
+      await recordControlNow(group.people.ceoHoanLong.id, group.hoanLong.id, 'SK-OLD'),
+      at('23:30', '2027-03-15'),
+    );
+    const kept = await place(
+      await recordControlNow(group.people.ceoHoanLong.id, group.hoanLong.id, 'SK-NEW'),
+      at('00:10', '2027-03-16'),
+    );
+    const retention = app.get(RetentionJobService);
+
+    await retention.run(at('02:00', '2037-03-15'));
+    expect(await app.prisma.notice.count({ where: { id: { in: [id, kept] } } })).toBe(2);
+
+    await retention.run(at('02:00', '2037-03-16'));
+
+    expect(await app.prisma.notice.findMany({ select: { id: true } })).toEqual([{ id: kept }]);
   });
 
   describe('a press of "Gửi lại"', () => {

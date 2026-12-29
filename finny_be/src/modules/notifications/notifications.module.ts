@@ -38,6 +38,7 @@ import { NoticeStoreService } from './queue/notice-store.service';
     NoticeQueueService,
     NoticeSenderService,
     NoticeSettings,
+    NoticeStoreService,
     LarkSendStateService,
   ],
 })

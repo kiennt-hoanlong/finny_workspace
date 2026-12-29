@@ -159,6 +159,18 @@ const hasDistinctJwtSecrets = (env: z.infer<typeof envShape>): boolean =>
 const hasMailProviderKey = (env: z.infer<typeof envShape>): boolean =>
   env.MAIL_PROVIDER !== EMailProvider.Resend || Boolean(env.RESEND_API_KEY);
 
+/**
+ * What the check of the Lark connection needs (`lark-check.ts`), with the same defaults: it runs
+ * also when the other settings are missing or wrong.
+ */
+export const larkEnvSchema = envShape.pick({
+  LARK_BASE_URL: true,
+  LARK_APP_ID: true,
+  LARK_APP_SECRET: true,
+  LARK_ACCOUNTS_URL: true,
+  LARK_TIMEOUT_SECONDS: true,
+});
+
 const hasWholeLarkApp = (env: z.infer<typeof envShape>): boolean =>
   Boolean(env.LARK_APP_ID) === Boolean(env.LARK_APP_SECRET);
 

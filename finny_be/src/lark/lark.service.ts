@@ -165,6 +165,11 @@ export class LarkService {
     return this.client.appId;
   }
 
+  /** Asks Lark whether it accepts the app id and its secret; throws a `LarkError` when not. */
+  checkConnection(): Promise<void> {
+    return this.client.verify();
+  }
+
   /** Posts a text message of the app to one person. Answers the id Lark gave the message. */
   sendText({ text, ...target }: ILarkTextMessage): Promise<{ messageId: string }> {
     return this.send(target, 'text', { text });

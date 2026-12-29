@@ -112,6 +112,12 @@ export class LarkClient {
     return { client_id: this.appId, client_secret: this.appSecret };
   }
 
+  /** Takes a token, which proves that Lark accepts the app id and its secret. */
+  async verify(): Promise<void> {
+    this.token = null;
+    await this.findToken();
+  }
+
   /**
    * Makes the request and answers what Lark said when its code is 0. A token Lark no longer
    * accepts is replaced and the request made once more: Lark refused it, so nothing was done.
