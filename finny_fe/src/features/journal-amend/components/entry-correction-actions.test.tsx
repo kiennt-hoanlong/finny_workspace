@@ -228,6 +228,30 @@ describe('EntryCorrectionActions of a reversal (UC 4.5, 1d)', () => {
     );
   });
 
+  it('says on "Vẫn sửa" that someone changed it meanwhile, before anything is typed (4b)', async () => {
+    const { status, body } = journalAmendRefusalFixtures.changed;
+    const versions: (string | null)[] = [];
+    server.use(
+      http.get('*/journal-entries/:id/amend-check', ({ request }) => {
+        versions.push(new URL(request.url).searchParams.get('version'));
+        return versions.length === 1
+          ? HttpResponse.json(journalAmendCheckFixture)
+          : HttpResponse.json(body, { status });
+      }),
+    );
+    const { router } = renderActions(reversal);
+    await userEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+    const reminder = await screen.findByRole('dialog', { name: 'Bút toán đảo' });
+
+    await userEvent.click(within(reminder).getByRole('button', { name: 'Vẫn sửa' }));
+
+    const refusal = await screen.findByRole('dialog', { name: 'Chưa sửa được bút toán' });
+    expect(refusal).toHaveTextContent('đã được Lê Minh Châu, Kế toán trưởng, đổi lúc');
+    expect(screen.getAllByRole('dialog')).toEqual([refusal]);
+    expect(router.state.location.pathname).toBe(journalEntryPath(reversal.id));
+    expect(versions).toEqual([String(reversal.version), String(reversal.version)]);
+  });
+
   it('leaves it as it is on "Không"', async () => {
     answerCheck(journalAmendCheckFixture);
     const { router } = renderActions(reversal);

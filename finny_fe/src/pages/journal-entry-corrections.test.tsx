@@ -48,7 +48,7 @@ const { id } = orbisJournalEntryDetailFixture;
 const ENTRY_PATH = `/ledger/entries/${id}`;
 
 /** Long enough for the page to show the entry read again before the rest is read. */
-const SLOW_MS = 300;
+const SLOW_MS = 100;
 
 /**
  * The entry and route 3.1 as the server gives them: once the write goes through, `after` returns
@@ -335,6 +335,42 @@ describe('UF-2 once the entry read again has changed', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`${reversalPath}/amend`);
   });
+
+  it('fills the form of a reversal with the entry as it is on "Vẫn sửa", not as it was asked', async () => {
+    const asked = orbisReversalDetailFixture;
+    const changed = {
+      ...asked,
+      version: asked.version + 1,
+      description: 'Đảo BT-2027-00005: diễn giải sửa ở máy khác',
+    };
+    let entry = asked;
+    const sent: unknown[] = [];
+    server.use(
+      http.get(`*/journal-entries/${asked.id}`, () => HttpResponse.json(entry)),
+      http.post('*/journal-entries/:id/amend', async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(amendedJournalEntryFixture);
+      }),
+    );
+    const { queryClient } = renderAt(`/ledger/entries/${asked.id}/amend`);
+    const dialog = await screen.findByRole('dialog', { name: 'Bút toán đảo' });
+
+    entry = changed;
+    await queryClient.refetchQueries({ queryKey: journalEntryKeys.detail(asked.id) });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn sửa' }));
+
+    expect(await screen.findByRole('textbox', { name: 'Diễn giải' })).toHaveValue(
+      changed.description,
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'Lý do' }), 'Thiếu phụ lục');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      version: changed.version,
+      entry: { description: changed.description },
+    });
+  });
 });
 
 /**
@@ -400,6 +436,38 @@ describe('UF-2 pressed again once its answer was lost (FIN-01 mục 6 dòng 7)',
     await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy bút toán' }));
 
     expect(await screen.findByText('Đã hủy bút toán BT-2027-00005')).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expectSentTwice(sent);
+  });
+
+  it('sends the same cancellation of a reversal, though the page shows it cancelled (1d)', async () => {
+    const reversal = orbisReversalDetailFixture;
+    const { status, version, cancelledBy, cancelledAt } = cancelledJournalEntryDetailFixture;
+    const cancelled = {
+      ...reversal,
+      status,
+      version,
+      cancelledBy,
+      cancelledAt,
+      allowedActions: [],
+    };
+    let entry: IJournalEntryDetail = reversal;
+    server.use(http.get(`*/journal-entries/${reversal.id}`, () => HttpResponse.json(entry)));
+    const written = (): void => {
+      entry = cancelled;
+    };
+    const sent = loseFirstAnswer('cancel', written, cancelled);
+    renderAt(`/ledger/entries/${reversal.id}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Hủy bút toán' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Bút toán đảo' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Lý do' }), 'Đảo nhầm');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn hủy' }));
+    expect(await within(dialog).findByText(LOST)).toBeVisible();
+    expect(await screen.findByText('Bút toán đã hủy, không thể hiện trên sổ')).toBeVisible();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn hủy' }));
+
+    expect(await screen.findByText('Đã hủy bút toán BT-2027-00006')).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expectSentTwice(sent);
   });

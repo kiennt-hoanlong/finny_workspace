@@ -68,12 +68,16 @@ const ReversalBanner = ({ entry }: IEntrySlotProps) => {
   return <Callout title={t('entry.banner.reversalOf', { original: number })} tone="info" />;
 };
 
-/** The note under the company line of an entry that was cancelled, reversed, or reverses another. */
-export const EntryBanners = ({ entry, isMisaVersion }: IEntryBannersProps) => {
-  if (entry.status === EJournalEntryStatus.Cancelled) return <CancelledBanner entry={entry} />;
-  if (entry.status === EJournalEntryStatus.Reversed) {
-    return <ReversedBanner entry={entry} isMisaVersion={isMisaVersion} />;
-  }
-  if (entry.kind === EJournalEntryKind.Reversal) return <ReversalBanner entry={entry} />;
-  return null;
-};
+/**
+ * The notes under the company line of an entry that was cancelled, was reversed, or reverses
+ * another. A cancelled reversal has two: it is off the books, and which entry it turned around.
+ */
+export const EntryBanners = ({ entry, isMisaVersion }: IEntryBannersProps) => (
+  <>
+    {entry.status === EJournalEntryStatus.Cancelled ? <CancelledBanner entry={entry} /> : null}
+    {entry.status === EJournalEntryStatus.Reversed ? (
+      <ReversedBanner entry={entry} isMisaVersion={isMisaVersion} />
+    ) : null}
+    {entry.kind === EJournalEntryKind.Reversal ? <ReversalBanner entry={entry} /> : null}
+  </>
+);

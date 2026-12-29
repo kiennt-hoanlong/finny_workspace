@@ -447,6 +447,10 @@ describe('AmendEntryForm of a reversal (UC 4.5)', () => {
 
     await saveWithReason();
     expect(await screen.findByText(missing)).toBeVisible();
+    const choose = screen.getByRole('button', { name: 'Chọn tệp' });
+    expect(choose).toHaveAccessibleDescription(missing);
+    // What any other entry is told, that it may go without a file, is not so here.
+    expect(screen.queryByText(/Thiếu tệp thì/)).not.toBeInTheDocument();
     expect(sent).toEqual([]);
 
     await userEvent.upload(
@@ -455,6 +459,7 @@ describe('AmendEntryForm of a reversal (UC 4.5)', () => {
     );
     await screen.findByRole('button', { name: /^Bỏ tệp/ });
     expect(screen.queryByText(missing)).not.toBeInTheDocument();
+    expect(choose).not.toHaveAccessibleDescription();
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(sent).toHaveLength(1));

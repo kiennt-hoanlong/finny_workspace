@@ -46,15 +46,16 @@ const LOCKED_FIELDS = ['documentTypeId', 'documentNumber'] as const;
  * was typed the form stays, and "Lưu" is what says it: the box then closes on the form. A reversal
  * opens on "Vẫn sửa" alone: opened by its address, the page asks that first (1d).
  *
- * `entry` is read again while the form is open. The form stays with the entry it was filled from:
- * after a change by someone else, "Lưu" is refused and the user reloads (UC 4.5, 4b).
+ * `entry` is read again while the form is open. The form stays with the entry it was filled from, as
+ * it was when the form opened: after a change by someone else, "Lưu" is refused and the user reloads
+ * (UC 4.5, 4b).
  */
 export const AmendEntryForm = ({ entry, check, lookups }: IAmendEntryFormProps) => {
   const { t } = useTranslation('journalAmend');
   const navigate = useNavigate();
   const { state } = useLocation();
   const hasTyped = useHasUnsavedChanges();
-  const [filledFrom] = useState(entry);
+  const [filledFrom, setFilledFrom] = useState(entry);
   const isReversal = filledFrom.kind === EJournalEntryKind.Reversal;
   const [isReminded, setReminded] = useState(!isReversal || isReversalReminded(state));
   const amend = useAmendEntryForm(filledFrom);
@@ -77,13 +78,11 @@ export const AmendEntryForm = ({ entry, check, lookups }: IAmendEntryFormProps) 
       );
     }
     if (!isReminded) {
-      return (
-        <AmendReversalDialog
-          entry={filledFrom}
-          onClose={leave}
-          onConfirm={() => setReminded(true)}
-        />
-      );
+      const openForm = (): void => {
+        setFilledFrom(entry);
+        setReminded(true);
+      };
+      return <AmendReversalDialog entry={entry} onClose={leave} onConfirm={openForm} />;
     }
   }
 

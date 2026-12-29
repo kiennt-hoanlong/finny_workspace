@@ -320,23 +320,39 @@ describe('JournalEntryDetail', () => {
     ).toBeInTheDocument();
   });
 
+  const original: IRelatedJournalEntry = {
+    relation: EJournalEntryRelation.Original,
+    id: 'je-10',
+    entryNumber: 'BT-2027-00010',
+    status: EJournalEntryStatus.Reversed,
+    kind: EJournalEntryKind.Normal,
+    postingDate: '2027-01-12',
+    reason: null,
+  };
+
   it('names the entry a reversal turns around, and why (UC 4.7, 9b)', () => {
     renderDetail({
       ...postedJournalEntryDetailFixture,
       kind: EJournalEntryKind.Reversal,
-      related: [
-        {
-          relation: EJournalEntryRelation.Original,
-          id: 'je-10',
-          entryNumber: 'BT-2027-00010',
-          status: EJournalEntryStatus.Reversed,
-          kind: EJournalEntryKind.Normal,
-          postingDate: '2027-01-12',
-          reason: null,
-        },
-      ],
+      related: [original],
     });
 
+    expect(
+      screen.getByText('Bút toán đảo của BT-2027-00010. Lý do: Quy định bắt buộc phải đảo'),
+    ).toBeInTheDocument();
+  });
+
+  it('says both that a reversal is cancelled and what it turned around (UC 4.7, 9b, 9f)', () => {
+    renderDetail({
+      ...postedJournalEntryDetailFixture,
+      kind: EJournalEntryKind.Reversal,
+      status: EJournalEntryStatus.Cancelled,
+      cancelledBy: chiefAccountant,
+      cancelledAt: '2027-01-26T02:00:00.000Z',
+      related: [{ ...original, status: EJournalEntryStatus.Posted }],
+    });
+
+    expect(screen.getByText('Bút toán đã hủy, không thể hiện trên sổ')).toBeInTheDocument();
     expect(
       screen.getByText('Bút toán đảo của BT-2027-00010. Lý do: Quy định bắt buộc phải đảo'),
     ).toBeInTheDocument();

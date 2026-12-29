@@ -41,7 +41,8 @@ interface IOpenedCorrection {
  * "Ghi đảo", "Hủy bút toán", "Sửa" of a posted entry. The buttons show by `allowedActions`; whether
  * the period is locked, or someone changed the entry, is asked again when one is pressed (lệ 9, chốt
  * 6a A3). Allowed, "Sửa" opens its page and the other two their dialog; refused, the lock box says
- * why (Figma 1475:219531). "Sửa" of a reversal opens its page only on "Vẫn sửa" (1d).
+ * why (Figma 1475:219531). "Sửa" of a reversal opens its page only on "Vẫn sửa" (1d), and asks
+ * again then: the entry may have changed while its dialog was read.
  */
 export const useCorrectionGate = (entry: IJournalEntryDetail) => {
   const navigate = useNavigate();
@@ -50,24 +51,34 @@ export const useCorrectionGate = (entry: IJournalEntryDetail) => {
   const [refusal, setRefusal] = useState<ICorrectionRefusal | null>(null);
   const [opened, setOpened] = useState<IOpenedCorrection | null>(null);
 
-  const proceed = (correction: TCorrection, allowed: IJournalAmendCheck): void => {
-    const opensPage = correction === 'amend' && entry.kind !== EJournalEntryKind.Reversal;
-    if (opensPage) void navigate(journalEntryAmendPath(entry.id));
-    else setOpened({ correction, entry, postingDateRange: allowed.reversalPostingDateRange });
-  };
-
-  const press = async (correction: TCorrection): Promise<void> => {
+  /** What the server says of a correction it allows; `null` once the lock box says why not. */
+  const ask = async (correction: TCorrection): Promise<IJournalAmendCheck | null> => {
     setPressed(correction);
     // What the cache holds may be old: a period is locked by someone else at any moment.
     const { data, error } = await check.refetch();
     setPressed(null);
     if (error || !data) {
       setRefusal({ correction, blockers: [], error });
-      return;
+      return null;
     }
     const { allowed, blockers } = data[correction];
-    if (allowed) proceed(correction, data);
-    else setRefusal({ correction, blockers, error: null });
+    if (allowed) return data;
+    setRefusal({ correction, blockers, error: null });
+    return null;
+  };
+
+  const press = async (correction: TCorrection): Promise<void> => {
+    const allowed = await ask(correction);
+    if (!allowed) return;
+    const opensPage = correction === 'amend' && entry.kind !== EJournalEntryKind.Reversal;
+    if (opensPage) void navigate(journalEntryAmendPath(entry.id));
+    else setOpened({ correction, entry, postingDateRange: allowed.reversalPostingDateRange });
+  };
+
+  const amendReversal = async (): Promise<void> => {
+    setOpened(null);
+    if (!(await ask('amend'))) return;
+    void navigate(journalEntryAmendPath(entry.id), { state: REVERSAL_REMINDED_STATE });
   };
 
   return {
@@ -84,9 +95,9 @@ export const useCorrectionGate = (entry: IJournalEntryDetail) => {
     close: (): void => {
       setOpened(null);
     },
-    /** "Vẫn sửa": the page does not ask again. */
+    /** "Vẫn sửa": the page it opens does not remind again. */
     amendReversal: (): void => {
-      void navigate(journalEntryAmendPath(entry.id), { state: REVERSAL_REMINDED_STATE });
+      void amendReversal();
     },
   };
 };

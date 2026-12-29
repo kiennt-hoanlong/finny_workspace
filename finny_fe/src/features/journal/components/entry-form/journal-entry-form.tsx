@@ -6,12 +6,12 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { useFocusAfterSend, useIsMounted, useUnsavedChanges } from '@/lib';
-import { Callout, FieldError, readIsoDate } from '@mindra-ui';
+import { Callout, readIsoDate } from '@mindra-ui';
 
 import { entryFormSchema } from '../../form-schemas';
-import { AttachmentPicker, useAttachmentUploads } from '../pickers';
+import { useAttachmentUploads } from '../pickers';
+import { AttachmentsCard } from './attachments-card';
 import { fillInDueDates } from './due-date';
-import { EntryCard } from './entry-card';
 import styles from './entry-form.module.css';
 import { toJournalEntryInput } from './entry-input';
 import { EntryLinesCard } from './entry-lines-card';
@@ -136,6 +136,7 @@ export const JournalEntryForm = <TIntent extends string>({
   });
   const uploads = useAttachmentUploads({ initialFiles });
   const lacksBasis = isReversal && uploads.files.length === 0;
+  const isBasisMissing = isSubmitted && lacksBasis && !uploads.isUploading;
   const extras = { expectedDocumentNumber: numbering.expected, files: uploads.files };
   const preview = useEntryPreview(values, extras);
   const report = useEntryFormReport({
@@ -215,17 +216,11 @@ export const JournalEntryForm = <TIntent extends string>({
           preview={isMisaVersion || isReversal ? { ...preview, cashFlowNotes: null } : preview}
           report={report}
         />
-        <EntryCard title={t('entryForm.attachments.title')}>
-          <AttachmentPicker
-            buttonSide="end"
-            className={styles.attachments}
-            hint={t('entryForm.attachments.hint')}
-            uploads={uploads}
-          />
-          {isSubmitted && lacksBasis && !uploads.isUploading ? (
-            <FieldError>{t('entryForm.attachments.basisRequired')}</FieldError>
-          ) : null}
-        </EntryCard>
+        <AttachmentsCard
+          isBasisMissing={isBasisMissing}
+          isReversal={isReversal}
+          uploads={uploads}
+        />
       </div>
       <div className={styles.actions}>
         {renderActions({
