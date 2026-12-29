@@ -1,4 +1,4 @@
-import { ECashFlowClassification, EJournalEntryCopyKind } from '@finny/shared';
+import { EBooksVersion, ECashFlowClassification, EJournalEntryCopyKind } from '@finny/shared';
 
 import {
   cashFlowPath,
@@ -11,6 +11,7 @@ import {
   journalEntryEditPath,
   journalEntryPath,
   keepDraftList,
+  keepMisaList,
   MISA_ENTRY_EDIT_ROUTE,
   MISA_ENTRY_ROUTE,
   MISA_JOURNAL_PATH,
@@ -41,6 +42,7 @@ describe('the paths of the "Kế toán" group', () => {
     expect(MISA_ENTRY_ROUTE).toBe('/ledger/entries/:entryId/misa');
     expect(MISA_ENTRY_EDIT_ROUTE).toBe('/ledger/entries/:entryId/misa/edit');
     expect(misaEntryPath('je 5')).toBe('/ledger/entries/je%205/misa');
+    expect(misaEntryPath('je 5', 'ml-2')).toBe('/ledger/entries/je%205/misa?line=ml-2');
     expect(misaEntryEditPath('je 5')).toBe('/ledger/entries/je%205/misa/edit');
     expect(MISA_JOURNAL_PATH).toBe('/ledger/journal?version=MISA');
   });
@@ -50,6 +52,14 @@ describe('the paths of the "Kế toán" group', () => {
     expect(readMisaList({ misaList })).toBe(misaList);
     expect([null, 'misaList', {}, { misaList: 2 }].map(readMisaList)).toEqual(
       Array.from({ length: 4 }, () => MISA_JOURNAL_PATH),
+    );
+  });
+
+  it('hands that list on, and nothing else of the state with it', () => {
+    const misaList = '/ledger/journal?version=MISA&page=2';
+    expect(keepMisaList({ misaList, trace: true })).toEqual({ misaList });
+    expect([null, undefined, { trace: true }, { misaList: 2 }].map(keepMisaList)).toEqual(
+      Array.from({ length: 4 }, () => null),
     );
   });
 
@@ -68,6 +78,18 @@ describe('the paths of the "Kế toán" group', () => {
     ).toBe('/ledger/sub-ledger?account=acc-331&partner=p-150&from=2027-01-01&to=2027-01-31');
     expect(partyBalancesPath({ account: 'acc-331', fromPeriod: 'ap-1', toPeriod: '' })).toBe(
       '/ledger/party-balances?account=acc-331&fromPeriod=ap-1',
+    );
+  });
+
+  it('names the MISA version of a book, and never the original one it opens on', () => {
+    const paths = [generalLedgerPath, subLedgerPath, partyBalancesPath];
+    const books = ['general-ledger', 'sub-ledger', 'party-balances'];
+
+    expect(
+      paths.map((path) => path({ account: 'acc-331', version: EBooksVersion.Original })),
+    ).toEqual(books.map((book) => `/ledger/${book}?account=acc-331`));
+    expect(paths.map((path) => path({ account: 'acc-331', version: EBooksVersion.Misa }))).toEqual(
+      books.map((book) => `/ledger/${book}?account=acc-331&version=MISA`),
     );
   });
 

@@ -90,6 +90,7 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
           partnerId={partner ? shownPartnerId : null}
           partnerScope={params.partnerScope}
           q={params.q}
+          version={params.version}
           onChange={(patch) => {
             void setParams(patch);
           }}
@@ -113,6 +114,7 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
           renderError={renderError}
           context={{
             kind,
+            version: params.version,
             accountId: request.accountId,
             partnerId: partner,
             partnerScope: params.partnerScope,

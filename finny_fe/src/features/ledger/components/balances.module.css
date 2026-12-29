@@ -60,6 +60,7 @@
   gap: var(--mindra-space-3);
 }
 
+.versionSelect,
 .inlineSelect,
 .field,
 .fieldSelect {
@@ -153,12 +154,20 @@
 }
 
 @media (width >= 48rem) {
+  .versionSelect {
+    inline-size: 10rem;
+  }
+
   .inlineSelect {
     inline-size: 13.75rem;
   }
 
   .field {
     inline-size: 8.75rem;
+  }
+
+  .versionField {
+    inline-size: 10rem;
   }
 
   .accountField {

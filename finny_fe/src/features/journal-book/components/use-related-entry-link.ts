@@ -1,7 +1,7 @@
 import { ON_BOOK_ENTRY_STATUSES } from '@finny/shared';
 import { useLocation } from 'react-router';
 
-import { journalEntryPath, misaEntryPath } from '@/features/journal';
+import { journalEntryPath, keepMisaList, misaEntryPath } from '@/features/journal';
 
 import type { EJournalEntryStatus, IRelatedJournalEntry } from '@finny/shared';
 import type { LinkProps } from 'react-router';
@@ -14,9 +14,9 @@ const ON_BOOKS: readonly EJournalEntryStatus[] = ON_BOOK_ENTRY_STATUSES;
  * the list this page was opened from.
  */
 export const useRelatedEntryLink = (isMisaVersion: boolean) => {
-  const { state } = useLocation();
+  const list = keepMisaList(useLocation().state);
   return ({ id, status }: IRelatedJournalEntry): Pick<LinkProps, 'state' | 'to'> =>
     isMisaVersion
-      ? { to: ON_BOOKS.includes(status) ? misaEntryPath(id) : journalEntryPath(id), state }
+      ? { to: ON_BOOKS.includes(status) ? misaEntryPath(id) : journalEntryPath(id), state: list }
       : { to: journalEntryPath(id) };
 };

@@ -1,8 +1,8 @@
 import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 
-import { useAccountingOverviewQuery } from '@/features/journal';
-import { BookEmptyState } from '@/features/journal-book';
+import { toVersionAsk, useAccountingOverviewQuery } from '@/features/journal';
+import { BookEmptyState, BooksVersionSelect } from '@/features/journal-book';
 import { Button, Card, cn, Switch } from '@mindra-ui';
 
 import { formatMonthRange } from '../balance-trace';
@@ -15,7 +15,7 @@ import styles from './balances.module.css';
 import { LedgerFailure } from './ledger-failure';
 import { TrialBalanceTable } from './trial-balance-table';
 
-import type { IAccountingOverview, ITrialBalanceQuery } from '@finny/shared';
+import type { EBooksVersion, IAccountingOverview, ITrialBalanceQuery } from '@finny/shared';
 
 import type { IPeriodRange } from '../search-params';
 import type { ILedgerScreenSlots } from './ledger-failure';
@@ -23,10 +23,17 @@ import type { ILedgerScreenSlots } from './ledger-failure';
 interface ITrialBalanceCardProps extends ILedgerScreenSlots {
   query: ITrialBalanceQuery;
   range: IPeriodRange;
+  version: EBooksVersion;
 }
 
 /** The card of the table: its title, what the figures are, then the rows once they are here. */
-const TrialBalanceCard = ({ query, range, loading, renderError }: ITrialBalanceCardProps) => {
+const TrialBalanceCard = ({
+  query,
+  range,
+  version,
+  loading,
+  renderError,
+}: ITrialBalanceCardProps) => {
   const { t } = useTranslation('ledger');
   const balance = useTrialBalanceQuery(query);
 
@@ -55,7 +62,7 @@ const TrialBalanceCard = ({ query, range, loading, renderError }: ITrialBalanceC
         />
       ) : (
         <div className={cn(styles.tableScroll, balance.isPlaceholderData && styles.stale)}>
-          <TrialBalanceTable balance={balance.data} range={range} />
+          <TrialBalanceTable balance={balance.data} range={range} version={version} />
         </div>
       )}
     </Card>
@@ -77,11 +84,13 @@ const TrialBalanceView = ({ overview, loading, renderError }: ITrialBalanceViewP
     fromPeriodId: range.from.id,
     toPeriodId: range.to.id,
     ...(params.zero ? { includeZero: true } : {}),
+    ...toVersionAsk(params.version),
   };
 
   return (
     <BalancesFrame
       range={range}
+      version={params.version}
       actions={
         <Button
           disabled={query === null || exporter.isExporting}
@@ -102,6 +111,13 @@ const TrialBalanceView = ({ overview, loading, renderError }: ITrialBalanceViewP
       {range && query ? (
         <>
           <div className={styles.filters}>
+            <BooksVersionSelect
+              className={styles.versionSelect}
+              value={params.version}
+              onVersionChange={(version) => {
+                void setParams({ version });
+              }}
+            />
             <PeriodRangeSelects
               isInline
               periods={overview.periods}
@@ -126,6 +142,7 @@ const TrialBalanceView = ({ overview, loading, renderError }: ITrialBalanceViewP
             query={query}
             range={range}
             renderError={renderError}
+            version={params.version}
           />
         </>
       ) : (
