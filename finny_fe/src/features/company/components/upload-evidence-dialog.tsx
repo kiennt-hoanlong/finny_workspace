@@ -81,7 +81,7 @@ const UploadEvidenceContent = ({
           {t('form.cancel')}
         </Button>
         <Button disabled={!file || isPending} onClick={handleSave}>
-          {t('form.save')}
+          {isPending ? t('form.saving') : t('form.save')}
         </Button>
       </DialogFooter>
       <LeaveFormQuestion {...leaving.question} />

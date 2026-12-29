@@ -1,4 +1,5 @@
 import { EApiErrorCode, EPermissionAction } from '@finny/shared';
+import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -6,6 +7,7 @@ import { http, HttpResponse } from 'msw';
 import {
   answerReads,
   companyDetailFixture,
+  companyRolesFixture,
   createdUserFixture,
   departmentTreeFixture,
   employeeDetailFixture,
@@ -106,6 +108,7 @@ beforeEach(() => {
 
 afterEach(() => {
   server.events.removeListener('request:start', recordWrite);
+  onlineManager.setOnline(true);
   window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
 });
@@ -402,7 +405,10 @@ describe('a department deleted by someone else while it is edited (TC-07 R46)', 
     expect(form).toBeInTheDocument();
     expect(name).toHaveValue('Bộ phận QC mới');
     await press('Lưu', form);
-    expect(await within(form).findByRole('alert')).toBeInTheDocument();
+    // Not what the spec asks for (MSG-CHUNG-10): the API does not say who deleted it, nor when.
+    expect(await within(form).findByRole('alert')).toHaveTextContent(
+      /^Đã có lỗi xảy ra\. Vui lòng thử lại\.$/,
+    );
     expect(name).toHaveValue('Bộ phận QC mới');
   });
 });
@@ -424,6 +430,66 @@ describe('a list or a question that could not be read', () => {
       answerReads({ '/employees/:id/payroll-requests': [] });
       await press('Tải lại');
       expect(await screen.findByText('Chưa có đề nghị nào')).toBeInTheDocument();
+    },
+  );
+
+  /** The browser goes offline as this read is answered: the ones after it are held, not failed. */
+  const goOfflineAfter = (path: string, body: object): void =>
+    server.use(
+      http.get(
+        `*/api/backend${path}`,
+        () => {
+          onlineManager.setOnline(false);
+          return HttpResponse.json(body);
+        },
+        { once: true },
+      ),
+    );
+  const HELD: [string, string, string, object, string, object, string | RegExp][] = [
+    [
+      'the requests of a record',
+      EMPLOYEE,
+      '/employees/:id',
+      employeeDetailFixture,
+      '/employees/:id/payroll-requests',
+      [],
+      'Chưa có đề nghị nào',
+    ],
+    [
+      'the requests of the profile',
+      PROFILE,
+      '/me/profile',
+      myProfileFixture,
+      '/me/payroll-requests',
+      [],
+      'Chưa có đề nghị nào',
+    ],
+    [
+      'the roles of a user',
+      `/system/users/${userDetailFixture.id}`,
+      '/users/:id',
+      userDetailFixture,
+      '/users/:id/company-roles',
+      [companyRolesFixture],
+      'MDR · Mindra',
+    ],
+  ];
+
+  it.each(HELD)(
+    'TC-09 R85, X07 %s, first read while the browser is offline: said, with "Tải lại"',
+    async (_name, route, page, body, path, answer, shows) => {
+      serveEmployees();
+      answerReads({ [path]: answer });
+      goOfflineAfter(page, body);
+      openPage(route);
+      const main = within(await screen.findByRole('main'));
+
+      expect(await main.findByText(CONNECTION_LOST)).toBeInTheDocument();
+      expect(main.queryByText(shows)).not.toBeInTheDocument();
+
+      act(() => onlineManager.setOnline(true));
+      expect((await main.findAllByText(shows))[0]).toBeInTheDocument();
+      await waitFor(() => expect(main.queryByText(CONNECTION_LOST)).not.toBeInTheDocument());
     },
   );
 
@@ -521,6 +587,50 @@ describe('the forms of a company, a department and an employee being saved', () 
     expect(box).toHaveValue(typed);
     await userEvent.keyboard('{Escape}');
     expect(await findDialog(LEAVE)).toBeInTheDocument();
+  });
+
+  const loseWrites = (): void =>
+    server.use(
+      http.all('*/api/backend/*', ({ request }) =>
+        request.method === 'GET' ? undefined : HttpResponse.error(),
+      ),
+    );
+
+  it('X02 the phone of the profile says so too', async () => {
+    openPage(PROFILE);
+    const phone = await typePhone();
+    loseWrites();
+    await press('Lưu');
+
+    expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
+    expect(phone).toHaveValue('0987 111 222');
+  });
+
+  it('X02 the roles being assigned say so too', async () => {
+    openPage(`/system/users/${userDetailFixture.id}`);
+    await press('Gán vai trò');
+    const form = await screen.findByRole('dialog');
+    const role = within(form).getByRole('checkbox', { name: 'Người lập phiếu' });
+    await userEvent.click(role);
+    loseWrites();
+    await press('Lưu', form);
+
+    expect(await within(form).findByText(NOT_SAVED)).toBeInTheDocument();
+    expect(role).toBeChecked();
+  });
+
+  it('X01 the evidence of a company being uploaded: the button waits', async () => {
+    const row = FIN01_FORMS.find(({ name }) => name === 'Tải tệp căn cứ');
+    if (!row) throw new Error('No form for the evidence');
+    openPage(row.route);
+    await row.open();
+    const form = await screen.findByRole('dialog');
+    await row.change(form);
+    const answer = holdWrites();
+    await press('Lưu', form);
+
+    expect(await within(form).findByRole('button', { name: 'Đang lưu…' })).toBeDisabled();
+    answer(null);
   });
 
   it('X02 the request for a payroll account says so too', async () => {

@@ -19,7 +19,7 @@ import {
 
 import {
   formatProfileTime,
-  getProfileErrorTextKey,
+  getProfileSaveErrorTextKey,
   toProfileFormValues,
   toUpdateProfileInput,
 } from '../format';
@@ -75,7 +75,7 @@ export const ProfileAccountForm = ({ profile }: { profile: IMyProfile }) => {
       <form noValidate className={styles.cardBody} onSubmit={handleSubmit(handleSave)}>
         {isSuccess && !errors.phone ? <Callout title={t('account.saved')} tone="success" /> : null}
         {error ? (
-          <Callout title={t(getProfileErrorTextKey(error), phoneLimit)} tone="destructive" />
+          <Callout title={t(getProfileSaveErrorTextKey(error), phoneLimit)} tone="destructive" />
         ) : null}
         <div className={styles.fields}>
           <ProfileReadOnlyField

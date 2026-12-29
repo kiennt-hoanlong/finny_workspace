@@ -2,10 +2,10 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { ReadFailure } from '@/features/approval';
+import { ChoiceReadNotice } from '@/features/approval';
 import { PayrollRequestsTable, PayrollRequestStatusFilter } from '@/features/payroll-request';
 import { getErrorTextKey, useKeptRead } from '@/lib';
-import { Card, CardHeader, CardTitle, cn, Skeleton } from '@mindra-ui';
+import { Card, CardHeader, CardTitle, cn } from '@mindra-ui';
 
 import { usePayrollRequestsQuery } from '../use-payroll-requests';
 import styles from './employee.module.css';
@@ -20,19 +20,18 @@ import type { EPayrollRequestStatus } from '@finny/shared';
 export const PayrollRequestsCard = ({ employeeId }: { employeeId: string }) => {
   const { t } = useTranslation(['employee', 'common']);
   const [status, setStatus] = useState<EPayrollRequestStatus | ''>('');
-  const { data: rows, failure } = useKeptRead(usePayrollRequestsQuery(employeeId, status));
+  const read = useKeptRead(usePayrollRequestsQuery(employeeId, status));
+  const rows = read.data;
 
   const renderRows = () => {
-    if (failure) {
+    if (!rows) {
       return (
-        <ReadFailure
+        <ChoiceReadNotice
           describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
-          error={failure.error}
-          onRetry={failure.onRetry}
+          reads={[read]}
         />
       );
     }
-    if (!rows) return <Skeleton aria-busy="true" />;
     if (rows.length > 0) return <PayrollRequestsTable rows={rows} />;
     return <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('requests.empty')}</p>;
   };
