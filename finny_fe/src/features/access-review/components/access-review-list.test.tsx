@@ -291,7 +291,7 @@ describe('AccessReviewList', () => {
     await userEvent.click(screen.getByRole('button', { name: 'In' }));
 
     expect(
-      await screen.findByText('Bạn không có quyền thực hiện thao tác này.'),
+      await screen.findByText('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'),
     ).toBeInTheDocument();
     expect(print).not.toHaveBeenCalled();
   });

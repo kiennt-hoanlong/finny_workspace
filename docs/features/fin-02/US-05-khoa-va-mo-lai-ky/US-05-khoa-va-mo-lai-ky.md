@@ -60,4 +60,13 @@ user_story:
 4. **(BA đã trả lời) Issue #90 ở finny-tai-lieu-ba: mã kiểm tra sổ bằng lần khóa trước nhưng có bút toán của kỳ được sửa rồi sửa lại như cũ thì gửi tin dòng 1 hay dòng 2.**
    Trả lời: so mã của hai lần khóa; mã không đổi thì gửi tin dòng 1, lịch sử không có nhãn. Đúng như code đang làm.
 
+5. **(chờ BA, rà soát 28/12/2026) Con trỏ ở nút Khóa kỳ hoặc Mở lại kỳ (đi tới bằng Tab) mà nhấn Enter có tính là bấm nút không?** Mục 2.3 dòng 8 viết "phím Enter không làm".
+   Đang làm: tính là bấm nút, như các hộp Xóa, Ngừng dùng. Hộp Gửi Tổng giám đốc xác nhận (mở lại kỳ của năm đã phát hành báo cáo, ngừng dùng nguồn tiền) là biểu mẫu nhập liệu nên giữ phím Enter.
+
+6. **(chờ BA, rà soát 28/12/2026) Câu đỏ "Sổ kế toán kỳ … đã bị sửa ngoài Finny" có mất khi thao tác ở kỳ khác thành công không?**
+   Đang làm: không; câu chỉ mất khi kiểm lại chính kỳ đó thấy khớp, hoặc khi rời trang.
+
+7. **(chờ BA, rà soát 28/12/2026) Câu pháp nhân ngừng hoạt động viết lệch:** FIN-01 (MSG-CHUNG-08) "Hãy chờ pháp nhân hoạt động lại", FIN-02 uc-4-01 "Hãy chờ công ty hoạt động lại".
+   Đang làm: theo FIN-01, giống các màn khác.
+
 Last synced: 2026-12-24

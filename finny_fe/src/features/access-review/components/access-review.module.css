@@ -253,6 +253,11 @@
 }
 
 @media (width >= 48rem) {
+  /* The sentence under a day that does not exist leaves the boxes on one line. */
+  .toolbar:has(.dateFilter) {
+    align-items: flex-start;
+  }
+
   .toolbar .dateFilter {
     flex: 0 0 10rem;
     width: auto;

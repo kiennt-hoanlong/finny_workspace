@@ -24,6 +24,7 @@ export const makeFiscalYear = (overrides: Partial<IFiscalYearDetail> = {}): IFis
   firstPeriodStart: '2025-07-01',
   areDatesLocked: false,
   isFirstPeriodLocked: false,
+  hasEntries: false,
   updatedAt: '2026-12-16T00:00:00.000Z',
   pendingStatementsChange: null,
   replacedFsFiles: [],

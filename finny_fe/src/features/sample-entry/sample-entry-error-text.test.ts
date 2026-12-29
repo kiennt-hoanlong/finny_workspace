@@ -2,6 +2,7 @@ import { EApiErrorCode, ECatalogStatus } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError, NetworkError } from '@/lib';
+import { WRITE_ERROR_CASES } from '@/test-utils';
 
 import { getSampleEntryErrorField, getSampleEntryErrorText } from './sample-entry-error-text';
 
@@ -135,6 +136,10 @@ describe('getSampleEntryErrorText (4.11 luồng ngoại lệ, word for word)', (
     expect(textOf(EApiErrorCode.SampleEntryStatusChanged, ['NV060', ECatalogStatus.Inactive])).toBe(
       'Nghiệp vụ mẫu NV060 đang ở trạng thái Ngừng dùng. Hãy tải lại trang để xem trạng thái mới',
     );
+  });
+
+  it.each(WRITE_ERROR_CASES)('says %s', (_, error, sentence) => {
+    expect(getSampleEntryErrorText(error, context)).toBe(sentence);
   });
 });
 

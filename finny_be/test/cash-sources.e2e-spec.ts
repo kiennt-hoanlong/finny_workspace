@@ -236,6 +236,71 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       expect(fieldCodes(await check(resolved))).toContain(code);
     });
 
+    it.each([
+      ['R118 no account number', { accountNumber: null }, ['accountNumber']],
+      ['R119 neither', { bankId: null, accountNumber: null }, ['bankId', 'accountNumber']],
+    ])('%s is 3c under each field missing', async (_case, rest, fields) => {
+      const reply = await check(rest);
+
+      expect(fieldsRejectedSchema.parse(reply.body).fieldErrors).toEqual(
+        fields.map((field) => ({
+          field,
+          code: EApiErrorCode.CashSourceBankRequired,
+          mentions: [],
+        })),
+      );
+    });
+
+    it('E106 R117 tells 3d under each negative amount and 3e beside it, saving nothing', async () => {
+      const both = { minBalance: -1, maxCashBalance: -1 };
+      const cashBox = {
+        kind: 'CASH',
+        bankId: null,
+        accountNumber: null,
+        accountId: accounts['1111'],
+        minBalance: -1,
+      };
+      const negative = (field: string) => ({
+        field,
+        code: EApiErrorCode.CashSourceAmountNegative,
+        mentions: [],
+      });
+
+      for (const reply of [await check(both), await send(ktt, both)]) {
+        expect(fieldsRejectedSchema.parse(reply.body).fieldErrors).toEqual([
+          negative('minBalance'),
+          negative('maxCashBalance'),
+        ]);
+      }
+      expect(fieldsRejectedSchema.parse((await check(cashBox)).body).fieldErrors).toEqual([
+        negative('minBalance'),
+        {
+          field: 'maxCashBalance',
+          code: EApiErrorCode.CashSourceMaxBalanceRequired,
+          mentions: [],
+        },
+      ]);
+      expect(await app.prisma.cashSource.count()).toBe(0);
+    });
+
+    it.each([
+      ['H115 R120 the bank picked, not the name sent with it', true, 'MoMo', 'Vietcombank', null],
+      ['H116 the name typed', false, 'MoMo', 'MoMo', 'MoMo'],
+    ])('an e-wallet keeps %s, and the CEO reads it', async (_case, isPicked, typed, told, kept) => {
+      const picked = isPicked ? bankId : null;
+      const source = sourceOf(
+        await send(ktt, { kind: 'E_WALLET', bankId: picked, walletProvider: typed }),
+      );
+
+      expect(
+        await app.prisma.cashSource.findUniqueOrThrow({ where: { id: source.id } }),
+      ).toMatchObject({ bankId: picked, walletProvider: kept });
+      // What the CEO reads stands in `items` (approvals.service, `submit`).
+      expect((await pendingRequest(source.id)).changes).toMatchObject({
+        items: expect.arrayContaining([{ field: 'bank', before: null, after: told }]) as unknown,
+      });
+    });
+
     it('E15 a USD bank source on 1122 passes', async () => {
       expect((await check({ currencyCode: 'USD', accountId: accounts['1122'] })).status).toBe(200);
     });
@@ -286,6 +351,43 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
       expect(replies.map((reply) => reply.status).sort()).toEqual([201, 400]);
       expect(await app.prisma.cashSource.count()).toBe(1);
       expect(await app.prisma.approvalRequest.count()).toBe(1);
+    });
+  });
+
+  describe('"Hiện" (QT-59 k, FIN-01 QT-21a f)', () => {
+    const reveal = (session: ISession, id: string): Promise<IReply> =>
+      app.api.get(`/cash-sources/${id}/account-number`, { ...session, ip: IP });
+    const reveals = () =>
+      app.prisma.auditLog.findMany({
+        where: { action: EAuditAction.Reveal },
+        select: { actorId: true, companyId: true, objectType: true, objectId: true, after: true },
+      });
+
+    it('E111 writes one line of the log at each press, without the number', async () => {
+      const source = sourceOf(await send(ktt));
+
+      expect((await reveal(tgd, source.id)).data).toEqual({ accountNumber: '0071000123456' });
+      await reveal(tgd, source.id);
+
+      const line = {
+        actorId: group.people.ceoHoanLong.id,
+        companyId: group.hoanLong.id,
+        objectType: EAuditObjectType.CashSource,
+        objectId: source.id,
+        after: { field: 'accountNumber' },
+      };
+      expect(await reveals()).toEqual([line, line]);
+    });
+
+    it('E111 writes nothing for a source of another company', async () => {
+      const source = sourceOf(await send(ktt));
+      const elsewhere = await openSession(app, group.people.directorMindra.email, {
+        ip: IP,
+        companyId: group.mindra.id,
+      });
+
+      expect((await reveal(elsewhere, source.id)).status).toBe(404);
+      expect(await reveals()).toEqual([]);
     });
   });
 
@@ -593,6 +695,34 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
         EApiErrorCode.CashSourceFieldLocked,
       );
       expect((await edit({ code: 'VCB1-HL' })).code).toBe(EApiErrorCode.CashSourceCodeLocked);
+    });
+
+    it('E107 the bank of an e-wallet stays while its name changes', async () => {
+      const wallet = { kind: 'E_WALLET', name: 'Ví thu tiền' };
+      const source = await confirmed(wallet);
+      const reply = await app.api.patch(`/cash-sources/${source.id}`, {
+        ...ktt,
+        ip: IP,
+        body: editDraft({ ...wallet, name: 'Ví mới', code: undefined }),
+      });
+
+      expect(reply.status).toBe(200);
+      expect(
+        await app.prisma.cashSource.findUniqueOrThrow({ where: { id: source.id } }),
+      ).toMatchObject({ name: 'Ví mới', bankId, walletProvider: null });
+    });
+
+    it('R117 an edit to a negative amount is refused under its field', async () => {
+      const source = await confirmed();
+      const reply = await app.api.patch(`/cash-sources/${source.id}`, {
+        ...ktt,
+        ip: IP,
+        body: editDraft({ maxCashBalance: -1, code: undefined }),
+      });
+
+      expect(fieldsRejectedSchema.parse(reply.body).fieldErrors).toEqual([
+        { field: 'maxCashBalance', code: EApiErrorCode.CashSourceAmountNegative, mentions: [] },
+      ]);
     });
 
     it('H22 R44 E96 a custodian change waits and locks; a stop waiting still lets the name change', async () => {

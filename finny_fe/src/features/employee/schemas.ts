@@ -1,14 +1,29 @@
 import {
+  CITIZEN_ID_PATTERN,
+  EApiErrorCode,
   EEmployeePersonalField,
   EEmployeeStatus,
+  EMPLOYEE_CODE_PATTERN,
+  EMPLOYEE_DATE_MIN_YEAR,
   EPayrollRequestHint,
   EPayrollRequestKind,
   EPayrollRequestStatus,
+  FINNY_ADOPTION_DATE,
+  normalizePersonalNumber,
+  PERSONAL_TAX_CODE_PATTERN,
+  SOCIAL_INSURANCE_NO_PATTERN,
 } from '@finny/shared';
 import { z } from 'zod';
 
 import { payrollRequestSummarySchema } from '@/features/payroll-request';
-import { paginatedSchema } from '@/lib';
+import {
+  DATE_INVALID_KEY,
+  dayTextSchema,
+  getVnTodayIso,
+  isUnreadableDay,
+  paginatedSchema,
+} from '@/lib';
+import { readIsoDate } from '@mindra-ui';
 
 import type {
   IEmployeeDetail,
@@ -130,22 +145,64 @@ export const payrollApprovalSchema = z.object({
 /** A select or a date has no `null`: nothing chosen is `''`. */
 const optionalText = z.string().transform((value) => value.trim() || null);
 
+const REQUIRED_KEY = `error.${EApiErrorCode.FieldRequired}`;
+
+/** 5g: the format of each personal number, as the backend checks it. */
+const NUMBER_FORMATS = {
+  citizenId: { pattern: CITIZEN_ID_PATTERN, key: `error.${EApiErrorCode.CitizenIdInvalid}` },
+  personalTaxCode: {
+    pattern: PERSONAL_TAX_CODE_PATTERN,
+    key: `error.${EApiErrorCode.PersonalTaxCodeInvalid}`,
+  },
+  socialInsuranceNo: {
+    pattern: SOCIAL_INSURANCE_NO_PATTERN,
+    key: `error.${EApiErrorCode.SocialInsuranceNoInvalid}`,
+  },
+} as const;
+
+type TNumberField = keyof typeof NUMBER_FORMATS;
+
+/** What is wrong with a personal number, as a key of the `employee` namespace; `null` if nothing. */
+const findNumberProblem = (
+  field: TNumberField,
+  value: string | null,
+  isRequired: boolean,
+): string | null => {
+  const { pattern, key } = NUMBER_FORMATS[field];
+  const digits = normalizePersonalNumber(value ?? '');
+  if (digits === '') return isRequired ? REQUIRED_KEY : null;
+  return pattern.test(digits) ? null : key;
+};
+
 /**
  * The forms send what was typed; the backend answers every rule at once (5a to 5k, N1a, L1a) and
- * the dialog shows each sentence under its field.
+ * the dialog shows each sentence under its field. Only a date box that holds no real day stops the
+ * form here (MSG-CHUNG-16): the backend could not tell which box it is. What the form can see
+ * wrong in the other boxes is then told with it, so that one "Lưu" names every wrong box.
  */
-export const resignationFormSchema = z.object({ date: z.string() });
+export const resignationFormSchema = z.object({ date: dayTextSchema });
 
 export type TResignationFormValues = z.input<typeof resignationFormSchema>;
 
-export const rehireFormSchema = z.object({
-  date: optionalText,
-  isResignationMistaken: z.boolean(),
-  citizenId: optionalText,
-});
+/** `isErased`: the citizen id is asked for again (QT-21b f). */
+export const composeRehireFormSchema = (isErased: boolean) =>
+  z
+    .object({
+      date: z.string(),
+      isResignationMistaken: z.boolean(),
+      citizenId: optionalText,
+    })
+    .superRefine(({ date, isResignationMistaken, citizenId }, context) => {
+      // A mistaken resignation has no return date: its box is not shown.
+      if (isResignationMistaken || !isUnreadableDay(date)) return;
+      context.addIssue({ code: 'custom', path: ['date'], message: DATE_INVALID_KEY });
+      const problem = isErased ? findNumberProblem('citizenId', citizenId, true) : null;
+      if (problem) context.addIssue({ code: 'custom', path: ['citizenId'], message: problem });
+    })
+    .transform(({ date, ...input }) => ({ ...input, date: readIsoDate(date) }));
 
-export type TRehireFormValues = z.input<typeof rehireFormSchema>;
-export type TRehireFormInput = z.output<typeof rehireFormSchema>;
+export type TRehireFormValues = z.input<ReturnType<typeof composeRehireFormSchema>>;
+export type TRehireFormInput = z.output<ReturnType<typeof composeRehireFormSchema>>;
 
 /** The confirmation dialog: the reason of a rejection (D3a); confirming asks for the password apart. */
 export const approvalFormSchema = z.object({ reason: z.string() });
@@ -156,7 +213,7 @@ export type TApprovalFormValues = z.input<typeof approvalFormSchema>;
  * FIN-01 Bảng 4.8, shared by "add" and "edit" (the code is read-only on an edit). `isPriorLeaver` and
  * `resignationDate` are of the add form only (QT-43.8).
  */
-export const employeeFormSchema = z.object({
+const employeeFields = z.object({
   isPriorLeaver: z.boolean(),
   code: z.string().trim(),
   fullName: z.string().trim(),
@@ -171,8 +228,96 @@ export const employeeFormSchema = z.object({
   resignationDate: optionalText,
 });
 
-export type TEmployeeFormValues = z.input<typeof employeeFormSchema>;
-export type TEmployeeFormInput = z.output<typeof employeeFormSchema>;
+export type TEmployeeFormValues = z.input<typeof employeeFields>;
+export type TEmployeeFormInput = z.output<typeof employeeFields>;
+
+/**
+ * The boxes left empty that a save needs (5a), of a new record or of `employee` edited. A linked
+ * account gives the name. An edit keeps a personal number left empty, so the citizen id is asked
+ * for only on a record that has none (QT-21 d); a resigned one may be a prior leaver, who goes
+ * without it (QT-43.8 d), which only the backend knows.
+ */
+const findMissingBoxes = (
+  input: TEmployeeFormInput,
+  employee: IEmployeeDetail | undefined,
+): (keyof TEmployeeFormInput)[] => {
+  const isLinked = input.userId !== null || Boolean(employee?.user);
+  const needsCitizenId = employee
+    ? employee.citizenId === null && employee.status !== EEmployeeStatus.Resigned
+    : !input.isPriorLeaver;
+  const needed = [
+    'code',
+    ...(isLinked ? [] : (['fullName'] as const)),
+    'departmentId',
+    ...(input.isPriorLeaver ? (['resignationDate'] as const) : []),
+    ...(needsCitizenId ? (['citizenId'] as const) : []),
+  ] as const;
+  return needed.filter((field) => !input[field]);
+};
+
+/**
+ * 5i (QT-43.7): why the account linked to `employee` may not change, as far as the record says so;
+ * in the order of the backend, which knows the other reasons.
+ */
+const findLinkProblem = (userId: string | null, employee: IEmployeeDetail): string | null => {
+  if (!employee.user || userId === employee.user.id) return null;
+  if (employee.pendingRequest) return `error.${EApiErrorCode.EmployeeLinkHasPendingRequest}`;
+  return employee.status === EEmployeeStatus.Active && employee.resignationDate !== null
+    ? `error.${EApiErrorCode.EmployeeLinkHasResignation}`
+    : null;
+};
+
+/** 5k: a year from 2000 to the one after this one. */
+const isYearInRange = (day: string): boolean => {
+  const year = Number(day.slice(0, 4));
+  return year >= EMPLOYEE_DATE_MIN_YEAR && year <= Number(getVnTodayIso().slice(0, 4)) + 1;
+};
+
+/** What is wrong with a date box that is not empty, as a key; `null` if nothing (5k, 5l). */
+const findDateProblem = (
+  field: 'hireDate' | 'resignationDate',
+  value: string | null,
+): string | null => {
+  if (isUnreadableDay(value)) return DATE_INVALID_KEY;
+  const day = readIsoDate(value);
+  if (day === null) return null;
+  // From the day the group started to use Finny on, always 5l, however far the year is.
+  if (field === 'resignationDate' && day >= FINNY_ADOPTION_DATE)
+    return `error.${EApiErrorCode.PriorLeaverDateTooLate}`;
+  return isYearInRange(day) ? null : `error.${EApiErrorCode.EmployeeDateYearInvalid}`;
+};
+
+/** Of a new record, or of `employee` edited. */
+export const composeEmployeeFormSchema = (employee?: IEmployeeDetail) =>
+  employeeFields.superRefine((input, context) => {
+    const report = (field: keyof TEmployeeFormInput, message: string): void => {
+      context.addIssue({ code: 'custom', path: [field], message });
+    };
+    // The last working day is a box of a prior leaver only.
+    const dateBoxes = input.isPriorLeaver
+      ? (['hireDate', 'resignationDate'] as const)
+      : (['hireDate'] as const);
+    if (!dateBoxes.some((field) => isUnreadableDay(input[field]))) return;
+    dateBoxes.forEach((field) => {
+      const problem = findDateProblem(field, input[field]);
+      if (problem) report(field, problem);
+    });
+    findMissingBoxes(input, employee).forEach((field) => report(field, REQUIRED_KEY));
+    if (employee) {
+      const isOwnManager = input.managerId === employee.id;
+      if (isOwnManager && employee.manager?.id !== employee.id)
+        report('managerId', `error.${EApiErrorCode.EmployeeManagerSelf}`);
+      const linkProblem = findLinkProblem(input.userId, employee);
+      if (linkProblem) report('userId', linkProblem);
+    }
+    // 5b: the characters of a code are a rule of prior leavers only.
+    if (input.isPriorLeaver && input.code && !EMPLOYEE_CODE_PATTERN.test(input.code))
+      report('code', `error.${EApiErrorCode.EmployeeCodeInvalid}`);
+    (Object.keys(NUMBER_FORMATS) as TNumberField[]).forEach((field) => {
+      const problem = findNumberProblem(field, input[field], false);
+      if (problem) report(field, problem);
+    });
+  });
 
 /** A sentence of Bảng 3.6 one page hands to the next (the record added, the record deleted). */
 export const employeeNoticeStateSchema = z.object({ notice: z.string() });

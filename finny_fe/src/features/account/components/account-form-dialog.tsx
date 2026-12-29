@@ -1,11 +1,11 @@
-import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { APP_PATHS } from '@/constants';
-import { usePermission } from '@/features/access';
+import { LeaveFormQuestion } from '@/features/approval';
 import { ConfirmPasswordDialog, useSessionQuery } from '@/features/auth';
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, useFormLeave } from '@/lib';
 import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
 import { getChildFormDefaults, isUnlockingAccount, toAccountFormValues } from '../account-view';
@@ -13,6 +13,7 @@ import { useAccountCreateSave } from '../use-account-create-save';
 import { useAccountEditSave } from '../use-account-edit-save';
 import { useAccountErrorText } from '../use-account-error-text';
 import { useAccountCreateForm, useAccountEditForm } from '../use-account-form';
+import { useAccountPolicyRight } from '../use-account-policy-right';
 import { AccountFormFields } from './account-form-fields';
 import { AccountParentEntriesDialog } from './account-parent-entries-dialog';
 import { AccountRaiseDialog } from './account-raise-dialog';
@@ -48,7 +49,7 @@ const AccountForm = <TOutput,>({
   const { t } = useTranslation('account');
   const errorText = useAccountErrorText();
   const companyName = useSessionQuery().data?.activeCompany?.name ?? '';
-  const canChangePolicy = usePermission(EAuditModule.Fin02, EPermissionAction.ChangePolicy);
+  const canChangePolicy = useAccountPolicyRight(form.watch('scope'));
   const isCodeTaken = hasErrorCode(error, EApiErrorCode.AccountCodeTaken);
 
   return (
@@ -88,16 +89,17 @@ const AddAccountForm = ({ parent, onClose, onAdded }: IAddAccountFormProps) => {
   const { t } = useTranslation('account');
   const navigate = useNavigate();
   const form = useAccountCreateForm(getChildFormDefaults(parent));
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
   const save = useAccountCreateSave(parent, onAdded);
 
   return (
-    <>
+    <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
       <AccountForm
         error={save.error}
         form={form}
         isEdit={false}
         isPending={save.isPending}
-        onClose={onClose}
+        onClose={leaving.requestClose}
         onSave={save.submit}
         parent={parent}
         title={t('dialog.addTitle', { code: parent.code })}
@@ -114,11 +116,13 @@ const AddAccountForm = ({ parent, onClose, onAdded }: IAddAccountFormProps) => {
         onSaveAnyway={save.saveAnyway}
         onDeclare={() =>
           save.declareRegulation(() => {
+            leaving.release();
             void navigate(APP_PATHS.accountingPolicies);
           })
         }
       />
-    </>
+      <LeaveFormQuestion {...leaving.question} />
+    </Dialog>
   );
 };
 
@@ -126,11 +130,7 @@ const AddAccountForm = ({ parent, onClose, onAdded }: IAddAccountFormProps) => {
 export const AddAccountDialog = ({
   isOpen,
   ...props
-}: IAddAccountFormProps & { isOpen: boolean }) => (
-  <Dialog className={styles.dialog} onOpenChange={props.onClose} open={isOpen}>
-    {isOpen ? <AddAccountForm {...props} /> : null}
-  </Dialog>
-);
+}: IAddAccountFormProps & { isOpen: boolean }) => (isOpen ? <AddAccountForm {...props} /> : null);
 
 interface IEditAccountFormProps {
   account: IAccountView;
@@ -142,16 +142,17 @@ interface IEditAccountFormProps {
 const EditAccountForm = ({ account, parent, onClose, onSaved }: IEditAccountFormProps) => {
   const { t } = useTranslation('account');
   const form = useAccountEditForm(toAccountFormValues(account));
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
   const save = useAccountEditSave(account, onSaved);
 
   return (
-    <>
+    <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
       <AccountForm
         isEdit
         error={save.error}
         form={form}
         isPending={save.isPending}
-        onClose={onClose}
+        onClose={leaving.requestClose}
         parent={parent}
         title={t('dialog.editTitle', { code: account.code })}
         onSave={(values) => {
@@ -175,7 +176,8 @@ const EditAccountForm = ({ account, parent, onClose, onSaved }: IEditAccountForm
         {...save.passwordDialog}
         description={t(`password.${save.passwordReason}`)}
       />
-    </>
+      <LeaveFormQuestion {...leaving.question} />
+    </Dialog>
   );
 };
 
@@ -183,8 +185,4 @@ const EditAccountForm = ({ account, parent, onClose, onSaved }: IEditAccountForm
 export const EditAccountDialog = ({
   isOpen,
   ...props
-}: IEditAccountFormProps & { isOpen: boolean }) => (
-  <Dialog className={styles.dialog} onOpenChange={props.onClose} open={isOpen}>
-    {isOpen ? <EditAccountForm {...props} /> : null}
-  </Dialog>
-);
+}: IEditAccountFormProps & { isOpen: boolean }) => (isOpen ? <EditAccountForm {...props} /> : null);

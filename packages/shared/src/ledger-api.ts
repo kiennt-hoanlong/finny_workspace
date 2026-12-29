@@ -263,8 +263,8 @@ export interface IPartyBalances {
   range: ILedgerRange;
   rows: IPartyBalanceRow[];
   /**
-   * Equal to the row of the account in the trial balance of the same periods (QT-35): for an
-   * account that is not dual one balance, not the sum of the two columns of its rows.
+   * The row of the account in the trial balance of the same periods (QT-35). An account that is not
+   * dual, here or among those under it, is one balance there: the rows then add up to more.
    */
   total: IBalanceRowFigures;
 }

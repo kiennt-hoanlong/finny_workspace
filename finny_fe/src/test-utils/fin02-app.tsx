@@ -1,8 +1,8 @@
 import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { createMemoryRouter } from 'react-router';
+import { createBrowserRouter, createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
 import { I18nProvider } from '@/i18n';
@@ -20,6 +20,13 @@ interface IFin02AppOptions {
   /** The route table of the app: the test passes it, test-utils import no page. */
   routes: RouteObject[];
   route: string;
+  /** The pages opened before it, for Back to lead to. */
+  history?: string[];
+  /**
+   * Whether the router works on the history of the window, as in a browser: a Back changes the
+   * address first, and nuqs hears of it as the router does. Await `opened`, and dispose the router.
+   */
+  hasBrowserHistory?: boolean;
   /** The cells of FIN-02 the user holds at the working company. */
   actions?: EPermissionAction[];
   /** View of FIN-13: the links to the books show. */
@@ -37,6 +44,8 @@ interface IFin02AppOptions {
 export const renderFin02App = ({
   routes,
   route,
+  history = [],
+  hasBrowserHistory = false,
   actions = [View, Create, Update, Delete],
   canViewLedger = false,
   company = hoanLongFixture,
@@ -44,7 +53,8 @@ export const renderFin02App = ({
   isApprovalParticipant = false,
 }: IFin02AppOptions) => {
   // nuqs reads the search params of the window as well as the router's.
-  window.history.replaceState(null, '', route);
+  const [firstRoute = route, ...laterRoutes] = [...history, route];
+  window.history.replaceState(null, '', hasBrowserHistory ? firstRoute : route);
   server.use(
     http.get('*/api/backend/auth/me', () =>
       HttpResponse.json({
@@ -64,7 +74,9 @@ export const renderFin02App = ({
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  const router = createMemoryRouter(routes, { initialEntries: [route] });
+  const router = hasBrowserHistory
+    ? createBrowserRouter(routes)
+    : createMemoryRouter(routes, { initialEntries: [...history, route] });
   render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider locale="vi">
@@ -74,5 +86,16 @@ export const renderFin02App = ({
       </I18nProvider>
     </QueryClientProvider>,
   );
-  return { router, queryClient };
+  const openLaterRoutes = async (): Promise<void> =>
+    act(async () => {
+      await laterRoutes.reduce<Promise<void>>(async (before, to) => {
+        await before;
+        await router.navigate(to);
+      }, Promise.resolve());
+    });
+  return {
+    router,
+    queryClient,
+    opened: hasBrowserHistory ? openLaterRoutes() : Promise.resolve(),
+  };
 };

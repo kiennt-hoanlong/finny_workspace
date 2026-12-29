@@ -58,12 +58,17 @@ describe('FIN-02 UC 4.2 with regulations (4e, luồng sửa 3a, QT-11 c, QT-12)'
         ...body,
       },
     });
-  const unlock = (session: ISession, id: string, unlockRegulationId: string | null) =>
+  /** The version a form opened now would send (US-01 H61). */
+  const versionOf = async (id: string) =>
+    (
+      await app.prisma.account.findUniqueOrThrow({ where: { id }, select: { updatedAt: true } })
+    ).updatedAt.toISOString();
+  const unlock = async (session: ISession, id: string, unlockRegulationId: string | null) =>
     app.api.patch(`/accounts/${id}`, {
       ...session,
       ip: IP,
       confirmPassword: PASSWORD,
-      body: { postingLocked: false, unlockRegulationId },
+      body: { expectedUpdatedAt: await versionOf(id), postingLocked: false, unlockRegulationId },
     });
 
   beforeAll(async () => {
@@ -207,7 +212,11 @@ describe('FIN-02 UC 4.2 with regulations (4e, luồng sửa 3a, QT-11 c, QT-12)'
     const reply = await app.api.patch(`/accounts/${locked.id}`, {
       ...ktt,
       ip: IP,
-      body: { postingLocked: false, unlockRegulationId: ground.id },
+      body: {
+        expectedUpdatedAt: await versionOf(locked.id),
+        postingLocked: false,
+        unlockRegulationId: ground.id,
+      },
     });
 
     expect(reply.code).toBe(EApiErrorCode.PasswordConfirmationRequired);
@@ -216,12 +225,13 @@ describe('FIN-02 UC 4.2 with regulations (4e, luồng sửa 3a, QT-11 c, QT-12)'
   it('US-01 R37, H30 (issue #81) one save lifts the lock and changes the level: a wrong password saves neither, one right password saves both', async () => {
     const locked = await account('4132', { postingLocked: true });
     const ground = await regulation(group.hoanLong.id, '01/2026/QC-HL');
-    const saveBoth = (confirmPassword: string) =>
+    const saveBoth = async (confirmPassword: string) =>
       app.api.patch(`/accounts/${locked.id}`, {
         ...ktt,
         ip: IP,
         confirmPassword,
         body: {
+          expectedUpdatedAt: await versionOf(locked.id),
           postingLocked: false,
           unlockRegulationId: ground.id,
           manualControlLevel: EManualControlLevel.Blocked,

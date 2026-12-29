@@ -1,4 +1,10 @@
-import { formatIsoAsVnDate, maskVnDateText, parseVnDate } from './date-format';
+import {
+  formatDayText,
+  formatIsoAsVnDate,
+  maskVnDateText,
+  parseVnDate,
+  readIsoDate,
+} from './date-format';
 
 describe('Vietnamese date format', () => {
   it('adds the slashes while typing dd/mm/yyyy', () => {
@@ -15,5 +21,37 @@ describe('Vietnamese date format', () => {
 
   it('prints an ISO date as dd/mm/yyyy', () => {
     expect(formatIsoAsVnDate('2026-12-04')).toBe('04/12/2026');
+  });
+
+  it('reads a real day and nothing else (FIN-02 US-02 R51, FIN-02 US-07 H26)', () => {
+    expect(
+      ['2027-01-01', '2027-01-31', '2027-12-31', '2028-02-29'].map((day) => readIsoDate(day)),
+    ).toEqual(['2027-01-01', '2027-01-31', '2027-12-31', '2028-02-29']);
+    expect(
+      [null, undefined, '', '31/0', '31/06/2027', '2027-06-31', '2027-02-29', '0000-01-01'].map(
+        (day) => readIsoDate(day),
+      ),
+    ).toEqual(Array.from({ length: 8 }, () => null));
+  });
+
+  it.each([
+    '00/01/2027',
+    '32/01/2027',
+    '31/04/2027',
+    '15/00/2027',
+    '15/13/2027',
+    '29/02/2027',
+    '01/01/0000',
+  ])('takes %s for no real day (FIN-02 US-07 R54, FIN-02 US-02 R51)', (text) => {
+    expect(parseVnDate(text)).toBeNull();
+  });
+
+  it('prints a day box: a real day as dd/mm/yyyy, any other text as typed', () => {
+    expect([null, '2027-06-30', '31/06/2027', '31/0'].map(formatDayText)).toEqual([
+      '',
+      '30/06/2027',
+      '31/06/2027',
+      '31/0',
+    ]);
   });
 });

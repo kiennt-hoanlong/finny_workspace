@@ -104,7 +104,7 @@ describe('AuthService', () => {
     isAdministrator: jest.fn(),
     isActiveDirector: jest.fn(),
   };
-  const permissions = { findHeld: jest.fn() };
+  const permissions = { findHeld: jest.fn(), findHeldAtRoot: jest.fn() };
   const notifications = { record: jest.fn(), dispatch: jest.fn(), hasRecent: jest.fn() };
   const auditLog = { record: jest.fn() };
   const verify = jest.mocked(argon2.verify);
@@ -137,6 +137,7 @@ describe('AuthService', () => {
     workingCompany.isActiveDirector.mockResolvedValue(false);
     users.hasResigned.mockResolvedValue(false);
     permissions.findHeld.mockResolvedValue(['FIN-01.view']);
+    permissions.findHeldAtRoot.mockResolvedValue(['FIN-02.view']);
     notifications.record.mockResolvedValue('notice-1');
     notifications.hasRecent.mockResolvedValue(false);
     service = new AuthService(
@@ -400,6 +401,7 @@ describe('AuthService', () => {
             ...view,
             activeCompany: company,
             permissions: ['FIN-01.view'],
+            rootPermissions: ['FIN-02.view'],
             isAdministrator: false,
             isActiveDirector: false,
             mustChangePassword: false,
@@ -764,7 +766,7 @@ describe('AuthService', () => {
           activeCompanyId: null,
           hasResigned,
         }),
-      ).resolves.toMatchObject({ hasResigned });
+      ).resolves.toMatchObject({ hasResigned, rootPermissions: [] });
     },
   );
 
@@ -786,6 +788,7 @@ describe('AuthService', () => {
       await expect(service.switchCompany(caller, company.id)).resolves.toMatchObject({
         activeCompany: company,
         permissions: ['FIN-01.view'],
+        rootPermissions: ['FIN-02.view'],
       });
       expect(sessions.switchCompany).toHaveBeenCalledWith('session-1', account.id, company.id);
       expect(permissions.findHeld).toHaveBeenCalledWith(account.id, company.id);
@@ -806,9 +809,15 @@ describe('AuthService', () => {
         'FIN-03.update',
         'FIN-03.view',
       ]);
+      permissions.findHeldAtRoot.mockResolvedValue([
+        'FIN-02.change_policy',
+        'FIN-03.update',
+        'FIN-03.view',
+      ]);
 
       await expect(service.switchCompany(caller, company.id)).resolves.toMatchObject({
         permissions: ['FIN-01.view', 'FIN-03.export', 'FIN-03.view'],
+        rootPermissions: ['FIN-03.view'],
         isAdministrator: true,
       });
     });

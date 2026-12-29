@@ -161,8 +161,6 @@
     "PROJECT_SUB_ITEM_COST_TYPE_NOT_ACTIVE": "Loại chi phí {{code}} {{name}} đang {{status}}. Hãy chọn loại chi phí đang dùng",
     "PROJECT_SUB_ITEM_COST_TYPE_NOT_ITEM": "Loại chi phí phải là một hạng mục cấp 2, không phải Chi phí cho dự án hoặc nhóm. Hãy chọn lại",
     "PROJECT_SUB_ITEM_IN_USE": "Hạng mục con đã được dùng nên không xóa được. Hãy ngừng dùng hạng mục con này",
-    "PROJECT_SUB_ITEM_STATUS_CHANGED": "Hạng mục con {{name}} đang ở trạng thái {{status}}. Hãy tải lại trang để xem trạng thái mới",
-    "connectionLost": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
-    "workingCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu"
+    "PROJECT_SUB_ITEM_STATUS_CHANGED": "Hạng mục con {{name}} đang ở trạng thái {{status}}. Hãy tải lại trang để xem trạng thái mới"
   }
 }

@@ -119,6 +119,7 @@ export const GeneralInfoCard = ({
             name="documentDate"
             render={({ field }) => (
               <DateInput
+                aria-invalid={Boolean(fieldTexts.documentDate)}
                 id={`${id}-document-date`}
                 onBlur={field.onBlur}
                 onValueChange={field.onChange}
@@ -127,6 +128,7 @@ export const GeneralInfoCard = ({
               />
             )}
           />
+          <FieldError>{fieldTexts.documentDate}</FieldError>
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-type`}>{t('entryForm.general.documentType')}</FieldLabel>

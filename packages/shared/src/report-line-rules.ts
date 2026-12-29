@@ -55,8 +55,9 @@ const SUB_ACCOUNT_METHODS: ReadonlySet<EReportLineMethod> = new Set([
 ]);
 
 /** QT-26 a: "Tài khoản lưỡng tính". */
-export const isDualBalanceAccount = ({ balanceNature }: TReportAccount): boolean =>
-  balanceNature === EBalanceNature.Both;
+export const isDualBalanceAccount = ({
+  balanceNature,
+}: Pick<TReportAccount, 'balanceNature'>): boolean => balanceNature === EBalanceNature.Both;
 
 /** The methods an account may take, in the order of Bảng 4.5; every one before it is chosen. */
 export const getReportLineMethods = (account: TReportAccount | null): EReportLineMethod[] => {

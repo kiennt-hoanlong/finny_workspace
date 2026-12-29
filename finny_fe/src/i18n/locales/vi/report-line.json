@@ -62,8 +62,7 @@
     "edit": "Sửa",
     "delete": "Xóa",
     "save": "Lưu",
-    "cancel": "Hủy",
-    "reload": "Tải lại"
+    "cancel": "Hủy"
   },
   "dialog": {
     "addTitle": "Thêm dòng",
@@ -123,8 +122,6 @@
   },
   "error": {
     "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
-    "connectionLost": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
-    "WORKING_COMPANY_CHANGED": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu",
     "required": {
       "accountId": "Chưa chọn Tài khoản. Hãy chọn Tài khoản",
       "method": "Chưa chọn Cách lấy số. Hãy chọn Cách lấy số",

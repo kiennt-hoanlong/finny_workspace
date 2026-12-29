@@ -105,7 +105,8 @@
     "atLeastOne": "Ít nhất một hồ sơ bắt buộc",
     "documents": "Hồ sơ",
     "documentCount": "{{count}} hồ sơ",
-    "noDocuments": "Chưa có hồ sơ nào. Hạng mục cần ít nhất một hồ sơ bắt buộc mới kích hoạt được.",
+    "noDocuments": "Chưa có hồ sơ nào.",
+    "documentNeeded": "Hạng mục cần ít nhất một hồ sơ bắt buộc mới kích hoạt được.",
     "none": "Không có",
     "notFound": "Không tìm thấy hạng mục này"
   },

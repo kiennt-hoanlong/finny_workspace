@@ -4,6 +4,7 @@ import { ENumberResetCycle } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { ConfirmQuestionDialog, LeaveFormQuestion } from '@/features/approval';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -55,7 +56,6 @@ export const NumberingRuleDialog = ({
   const ruleForm = useNumberingRuleForm(row, mode);
   const { form, isChange, composeInput } = ruleForm;
   const write = useNumberingRuleWrite(ruleForm, onDone);
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const [asking, setAsking] = useState<INumberingRuleInput | null>(null);
   const typeName = row.voucherType?.name ?? null;
   const titleName = typeName ?? t('journalRow');
@@ -66,10 +66,7 @@ export const NumberingRuleDialog = ({
       ? t(`dialog.changeDescription.${cycle}`)
       : t(`dialog.changeDescriptionIssued.${cycle}`, { number: row.lastIssuedNumber });
 
-  const handleCancel = (): void => {
-    if (form.formState.isDirty) setIsAskingToLeave(true);
-    else onClose();
-  };
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
   const handleSave = form.handleSubmit((values) => {
     const input = composeInput(values);
     if (isChange) write.check(input, () => setAsking(input));
@@ -78,7 +75,7 @@ export const NumberingRuleDialog = ({
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form noValidate className={styles.dialogForm} onSubmit={handleSave}>
           <DialogHeader>
             <DialogTitle>
@@ -101,7 +98,7 @@ export const NumberingRuleDialog = ({
           />
           {write.refusal ? <Callout title={write.refusal} tone="destructive" /> : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={write.isPending} type="submit">
@@ -121,11 +118,7 @@ export const NumberingRuleDialog = ({
           if (asking) write.send(asking, () => setAsking(null));
         }}
       />
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

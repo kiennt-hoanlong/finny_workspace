@@ -5,7 +5,7 @@ import {
   EExpenseNature,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -86,6 +86,33 @@ describe('Hạng mục chi phí, trang của một hạng mục (Figma 673:15524
     expect(within(panel).queryByText('Ít nhất một hồ sơ bắt buộc')).not.toBeInTheDocument();
   });
 
+  describe('"Hồ sơ" with no document (QT-41 b, d)', () => {
+    const NONE = 'Chưa có hồ sơ nào.';
+
+    it.each([
+      ['H29 a group', makeExpenseGroup({ documents: [] })],
+      ['H30 an item not deductible', makeExpenseItem({ isDeductible: false, documents: [] })],
+      ['H31 LUONG', makeExpenseItem({ code: 'LUONG', isSystem: true, documents: [] })],
+      ['H31 CP-DUAN', makeExpenseItem({ code: 'CP-DUAN', isSystem: true, documents: [] })],
+    ])('%s is not asked for a required document', async (_name, item) => {
+      renderDetail(item);
+
+      expect(await screen.findByText(NONE)).toBeInTheDocument();
+      expect(screen.queryByText(/cần ít nhất một hồ sơ bắt buộc/)).not.toBeInTheDocument();
+    });
+
+    it('E32 a deductible item is asked for one', async () => {
+      renderDetail(WAITING);
+
+      expect(
+        await screen.findByText(
+          `${NONE} Hạng mục cần ít nhất một hồ sơ bắt buộc mới kích hoạt được.`,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Thêm hồ sơ' })).toBeInTheDocument();
+    });
+  });
+
   it('E30 marks the missing reason of an item not deductible', async () => {
     renderDetail(
       makeExpenseItem({
@@ -161,5 +188,41 @@ describe('Hạng mục chi phí, trang của một hạng mục (Figma 673:15524
       pathname: '/catalogs/expense-items',
       search: `?status=INACTIVE&item=${active.id}`,
     });
+  });
+
+  it.each([
+    ['H33 "Sửa"', 'Sửa', 'Tên hạng mục', 'Thuê kho cũ'],
+    ['H34 "Thêm hồ sơ"', 'Thêm hồ sơ', 'Tên hồ sơ', 'Biên bản bàn giao'],
+  ])('%s of a stopped item goes back to the tree on Ngừng dùng', async (_id, open, field, text) => {
+    stubModalDialogs();
+    const stopped = makeExpenseItem({ status: EExpenseItemStatus.Inactive, documents: [] });
+    const { router } = renderDetail(stopped);
+    // Saved, the form holds nothing unsaved any more: the way to the tree is not held even for a turn.
+    const held = vi.fn();
+    router.subscribe(({ blockers }) => {
+      if ([...blockers.values()].some(({ state }) => state === 'blocked')) held();
+    });
+    server.use(
+      http.get('*/api/backend/accounts', () => HttpResponse.json([])),
+      http.patch('*/api/backend/expense-items/:id', () => HttpResponse.json(stopped)),
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: open }));
+    const dialog = screen.getByRole('dialog', { name: 'Sửa hạng mục VP-THUE' });
+    const box = within(dialog)
+      .getAllByRole('textbox', { name: new RegExp(`^${field}`) })
+      .at(-1) as HTMLElement;
+    await userEvent.clear(box);
+    await userEvent.type(box, text);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText('Đã lưu hạng mục VP-THUE')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(router.state.location).toMatchObject({
+        pathname: '/catalogs/expense-items',
+        search: `?status=INACTIVE&item=${stopped.id}`,
+      }),
+    );
+    expect(held).not.toHaveBeenCalled();
   });
 });

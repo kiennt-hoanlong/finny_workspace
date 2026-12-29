@@ -225,20 +225,23 @@ describe('composeTrialBalance', () => {
       ).toEqual({ 642: [5_000_000, 0], 6427: [5_000_000, 0], 64271: [1_000_000, 0] });
     });
 
-    it('an account that is not dual: one balance, on the side it stands on', () => {
-      const profit = [
-        accountOf('421', { balanceNature: Credit }),
-        accountOf('4211', { balanceNature: Credit, parentId: '421' }),
-        accountOf('4212', { balanceNature: Credit, parentId: '421' }),
-      ];
+    it.each([Credit, null])(
+      'an account that is not dual (nature %s): one balance, on the side it stands on',
+      (balanceNature) => {
+        const profit = [
+          accountOf('421', { balanceNature }),
+          accountOf('4211', { balanceNature, parentId: '421' }),
+          accountOf('4212', { balanceNature, parentId: '421' }),
+        ];
 
-      expect(
-        closingsOf(profit, {
-          accounts: [sumOf('4211', 0, 100_000_000), sumOf('4212', 30_000_000, 0)],
-          parties: [],
-        }).rows,
-      ).toEqual({ 421: [0, 70_000_000], 4211: [0, 100_000_000], 4212: [30_000_000, 0] });
-    });
+        expect(
+          closingsOf(profit, {
+            accounts: [sumOf('4211', 0, 100_000_000), sumOf('4212', 30_000_000, 0)],
+            parties: [],
+          }).rows,
+        ).toEqual({ 421: [0, 70_000_000], 4211: [0, 100_000_000], 4212: [30_000_000, 0] });
+      },
+    );
 
     it('its partners are set off against each other when it is not dual, as 344', () => {
       const deposits = {
@@ -268,8 +271,7 @@ describe('composeTrialBalance', () => {
         accountOf('1381', { parentId: '138' }),
         byPartner('1388', { parentId: '138' }),
         accountOf('421', { balanceNature: Credit }),
-        // No nature given: read as not dual.
-        accountOf('911', { balanceNature: null }),
+        accountOf('911'),
       ];
 
       expect(
@@ -332,6 +334,22 @@ describe('composeTrialBalance', () => {
 
       expect(rows.map(({ account }) => account.code)).toEqual(['111', '138', '1388']);
     });
+
+    it('stay over children that have one: 421 when 4211 and 4212 come to 0', () => {
+      const { rows } = composeTrialBalance(
+        ['421', '4211', '4212'].map((id) =>
+          accountOf(id, { balanceNature: Credit, parentId: id === '421' ? null : '421' }),
+        ),
+        unitsOf({ accounts: [sumOf('4211', 0, 100), sumOf('4212', 100, 0)], parties: [] }, NONE),
+        DONG_ONLY,
+      );
+
+      expect(rows).toMatchObject([
+        { account: { code: '421' }, closingDebit: 0, closingCredit: 0 },
+        { account: { code: '4211' }, closingDebit: 0, closingCredit: 100 },
+        { account: { code: '4212' }, closingDebit: 100, closingCredit: 0 },
+      ]);
+    });
   });
 
   it('adds the figures of a currency next to those in dong, which stay of all currencies', () => {
@@ -363,6 +381,27 @@ describe('composeTrialBalance', () => {
         closingCredit: '0.00',
       },
     });
+  });
+
+  it('sets the figures of a currency off as those in dong (Bảng 3.5)', () => {
+    const dollars = (debit: number, credit: number) =>
+      sumOf('344', debit * 25_000, credit * 25_000, ['USD', debit, credit]);
+    const units = unitsOf(
+      {
+        accounts: [dollars(5, 30)],
+        parties: [ofPartner(dollars(5, 0), 'p1'), ofPartner(dollars(0, 30), 'p2')],
+      },
+      NONE,
+      { currencyCode: 'USD' },
+    );
+    const foreignOf = (balanceNature: EBalanceNature) =>
+      composeTrialBalance([byPartner('344', { balanceNature })], units, {
+        showsForeign: true,
+        includeZero: false,
+      }).total.foreign;
+
+    expect(foreignOf(Credit)).toMatchObject({ closingDebit: '0.00', closingCredit: '25.00' });
+    expect(foreignOf(Both)).toMatchObject({ closingDebit: '5.00', closingCredit: '30.00' });
   });
 });
 
@@ -433,6 +472,23 @@ describe('composePartyBalances', () => {
       ]);
     });
 
+    it('one balance for a partner of 244 too, over the accounts under it', () => {
+      // The table is of 244 and what is under it: the parent of 244 is not among its accounts.
+      const accounts = ['244', '2441', '2442'].map((id) =>
+        byPartner(id, { balanceNature: Debit, parentId: id === '244' ? '24' : '244' }),
+      );
+
+      expect(
+        closingsOf(accounts, {
+          accounts: [sumOf('2441', 9, 0), sumOf('2442', 0, 4)],
+          parties: [ofPartner(sumOf('2441', 9, 0), 'p1'), ofPartner(sumOf('2442', 0, 4), 'p1')],
+        }),
+      ).toEqual([
+        [5, 0],
+        [5, 0],
+      ]);
+    });
+
     it('both sides for 1388, with what was posted on it before it had children', () => {
       expect(
         closingsOf([byPartner('1388'), byPartner('13881', { parentId: '1388' })], {
@@ -494,11 +550,39 @@ describe('composePartyBalances', () => {
     expect(total).toEqual(composePartyBalances(advanced, options).total);
   });
 
-  it('keeps the kind asked for only', () => {
-    expect(composePartyBalances(advanced, { ...options, partyKind: Employee }).rows).toHaveLength(
-      2,
-    );
-    expect(composePartyBalances(advanced, { ...options, partyKind: Partner }).rows).toEqual([]);
+  it('keeps the kind asked for only, in the total too', () => {
+    const facts = {
+      accounts: [byPartner('1388')],
+      units: unitsOf(
+        {
+          accounts: [sumOf('1388', 20, 6)],
+          parties: [ofPartner(sumOf('1388', 20, 0), 'p1'), ofEmployee(sumOf('1388', 0, 6), 'e1')],
+        },
+        NONE,
+      ),
+      parties: [party(Partner, 'p1', 'DT01'), party(Employee, 'e1', 'NV01')],
+    };
+    const closingsOf = (partyKind: ELedgerPartyKind, hidesEmployees = false) => {
+      const { rows, total } = composePartyBalances(facts, {
+        ...options,
+        partyKind,
+        hidesEmployees,
+      });
+      return [
+        ...rows.map((row) => [row.party?.code, row.closingDebit, row.closingCredit]),
+        ['total', total.closingDebit, total.closingCredit],
+      ];
+    };
+
+    expect(closingsOf(Partner)).toEqual([
+      ['DT01', 20, 0],
+      ['total', 20, 0],
+    ]);
+    expect(closingsOf(Employee)).toEqual([
+      ['NV01', 0, 6],
+      ['total', 0, 6],
+    ]);
+    expect(closingsOf(Partner, true)).toEqual(closingsOf(Partner));
   });
 
   it('shows a party without a figure when asked to, never an empty row without a party', () => {

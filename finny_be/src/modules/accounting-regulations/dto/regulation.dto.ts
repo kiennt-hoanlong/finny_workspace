@@ -17,11 +17,14 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   ValidateIf,
 } from 'class-validator';
 import { parseBooleanFlag, trimText } from '../../../common/dto/transforms';
 import { StoredFileResponseDto } from '../../approvals/dto/approval.dto';
+
+const CALENDAR_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const isFilled = (value: unknown): boolean => value !== '';
 
@@ -39,12 +42,14 @@ export class RegulationInputDto implements IRegulationInput {
   @ApiProperty({ format: 'date' })
   @IsString()
   @ValidateIf((dto: RegulationInputDto) => isFilled(dto.issuedOn))
+  @Matches(CALENDAR_DAY_PATTERN)
   @IsISO8601({ strict: true })
   issuedOn!: string;
 
   @ApiProperty({ format: 'date' })
   @IsString()
   @ValidateIf((dto: RegulationInputDto) => isFilled(dto.appliesFrom))
+  @Matches(CALENDAR_DAY_PATTERN)
   @IsISO8601({ strict: true })
   appliesFrom!: string;
 

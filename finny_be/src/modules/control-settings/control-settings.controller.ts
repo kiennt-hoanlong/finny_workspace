@@ -60,6 +60,7 @@ export class ControlSettingsController {
   }
 
   @ApiEnvelope(ControlSettingsResponseDto)
+  @ApiErrors(HttpStatus.CONFLICT)
   @RequireAccountingPermission(Fin02, View)
   @Patch('ceo-options/:key')
   changeCeoOption(

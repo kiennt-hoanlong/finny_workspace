@@ -49,6 +49,7 @@
     "reason": "Lý do",
     "note": "Ý kiến",
     "notePlaceholder": "Bắt buộc khi từ chối",
+    "oldValueKept": "Giá trị cũ vẫn giữ nguyên",
     "evidence": "Tệp căn cứ",
     "openTarget": "Mở bản ghi đích",
     "changeAdded": "{{label}}: {{after}}",

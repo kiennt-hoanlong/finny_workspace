@@ -7,7 +7,7 @@ import styles from './fiscal-year.module.css';
 interface IFiscalYearDateFieldProps {
   id: string;
   label: string;
-  /** ISO day, or `null` while empty. */
+  /** As `DateInput` holds it: a day, `null` while empty, or a text that is no day. */
   value: string | null;
   isRequired?: boolean;
   /** Shown, never changed: a rule locks the date (QT-15 c, an issue date already filled). */
@@ -49,14 +49,13 @@ export const FiscalYearDateField = ({
         />
       ) : (
         <DateInput
+          aria-invalid={errorText ? true : undefined}
           id={id}
           onBlur={onBlur}
           onValueChange={onChange}
           pickerLabel={t('action.pickDate')}
           placeholder={placeholder}
           value={value}
-          // Left out when there is no sentence: the box marks a date it cannot read by itself.
-          {...(errorText ? { 'aria-invalid': true } : {})}
         />
       )}
       {hint && !errorText ? (

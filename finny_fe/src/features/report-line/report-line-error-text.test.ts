@@ -2,6 +2,7 @@ import { EApiErrorCode } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError, NetworkError } from '@/lib';
+import { WRITE_ERROR_CASES } from '@/test-utils';
 
 import { getReportLineErrorFields, getReportLineErrorText } from './report-line-error-text';
 
@@ -130,5 +131,9 @@ describe('getReportLineErrorText (UC 4.5)', () => {
     expect(textOf(refusal(EApiErrorCode.PermissionDenied, [], 403))).toBe(
       'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
     );
+  });
+
+  it.each(WRITE_ERROR_CASES)('says %s', (_, error, sentence) => {
+    expect(textOf(error)).toBe(sentence);
   });
 });

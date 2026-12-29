@@ -2,6 +2,7 @@ import { EApiErrorCode } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError, NetworkError } from '@/lib';
+import { WRITE_ERROR_CASES } from '@/test-utils';
 
 import {
   getFiscalYearErrorField,
@@ -221,13 +222,8 @@ describe('getFiscalYearErrorText, word for word as UC 4.3 writes it', () => {
     );
   });
 
-  it('R32 leaves a failure with no sentence of its own to the common words', () => {
-    expect(getFiscalYearErrorText(new ApiError(500, 'English', null), context)).toBe(
-      context.tCommon('error.unexpected'),
-    );
-    expect(getFiscalYearErrorText(new NetworkError(), context)).toBe(
-      context.tCommon('error.network'),
-    );
+  it.each(WRITE_ERROR_CASES)('says %s', (_, error, sentence) => {
+    expect(getFiscalYearErrorText(error, context)).toBe(sentence);
   });
 });
 

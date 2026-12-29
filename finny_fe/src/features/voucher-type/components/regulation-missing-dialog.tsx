@@ -28,7 +28,7 @@ const stayOpen = (): void => {};
  * 3b (QT-45 b; Figma 752:29557): a custom form with no regulation on vouchers. The companies the
  * user may view are named, the others counted ("Hoàn Long và 1 công ty khác"). A choice dialog
  * (FIN-01 mục 6 dòng 19 d, f): Esc does not close it, "Khai báo quy chế" or "Vẫn lưu" must be
- * pressed, and either saves.
+ * pressed, and either saves. A save that fails closes it, and the form says why.
  */
 export const RegulationMissingDialog = ({
   missing,

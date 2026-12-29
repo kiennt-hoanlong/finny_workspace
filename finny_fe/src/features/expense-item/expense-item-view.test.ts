@@ -17,6 +17,7 @@ import {
   getSharedAccountChoices,
   getSuggestedCostAccount,
   isProjectCostItem,
+  needsRequiredDocument,
   pickChoice,
   splitRefusal,
 } from './expense-item-view';
@@ -260,6 +261,17 @@ describe('composeExpensePlace (QT-93 a, b)', () => {
     });
   });
 
+  it('V18 a stopped item saved from its own page moves the filter to Ngừng dùng', () => {
+    expect(place('saved', itemOf('VP-CU'))).toEqual({ status: Inactive, selected: 'VP-CU' });
+  });
+
+  it('a group shown for the stopped item under it keeps the filter Ngừng dùng', () => {
+    expect(place('saved', itemOf('VP', { name: 'Văn phòng mới' }), { status: Inactive })).toEqual({
+      status: Inactive,
+      selected: 'VP',
+    });
+  });
+
   it('H14 a deleted item selects its group', () => {
     expect(place('deleted', itemOf('VP-THUE')).selected).toBe('VP');
   });
@@ -279,5 +291,16 @@ describe('composeExpensePlace (QT-93 a, b)', () => {
   it('a group the filter no longer shows gives way to the row below', () => {
     const items = [...ROWS, row({ code: 'XE', status: Inactive })];
     expect(place('deleted', itemOf('VP-CU'), { status: Inactive }, items).selected).toBe('XE');
+  });
+});
+
+describe('needsRequiredDocument (QT-41 b, d)', () => {
+  it.each([
+    ['a group', { level: 1 }, false],
+    ['a deductible item', { level: 2 }, true],
+    ['an item not deductible', { level: 2, isDeductible: false }, false],
+    ['an item Finny loads', { level: 2, isSystem: true }, false],
+  ])('%s: %o gives %s', (_name, overrides, expected) => {
+    expect(needsRequiredDocument(row(overrides))).toBe(expected);
   });
 });

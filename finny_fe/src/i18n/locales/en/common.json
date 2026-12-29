@@ -38,7 +38,7 @@
     "timeout": "The server took too long to answer. Your action may have gone through: check before you try again.",
     "network": "Could not reach the server. Check your connection and try again.",
     "rateLimited": "Too many requests. Please try again in a few minutes.",
-    "forbidden": "You do not have permission to do this.",
+    "forbidden": "You do not have permission to do this. Contact your administrator",
     "companyInactive": "The company you work in is inactive. You can view, but not change anything.",
     "unavailable": "The service is temporarily unavailable. Please try again later.",
     "unexpected": "Something went wrong. Please try again.",
@@ -47,7 +47,10 @@
     "auditLogWriteFailed": "The audit log could not be written, so the action was not carried out. Please try again",
     "ledgerBusy": "Another action is writing to the books of the company, so nothing was saved. Please try again in a few minutes",
     "changedSinceRead": "Someone else changed this data. Reload the page",
-    "unexpectedWithCode": "The system ran into an error, reference code {{code}}. Please try again or send this code to an administrator"
+    "unexpectedWithCode": "The system ran into an error, reference code {{code}}. Please try again or send this code to an administrator",
+    "notSaved": "Finny cannot be reached. The data is not saved. Check the network, then click Save again",
+    "doneBySomeoneElse": "Someone else has just done this. Reload the page",
+    "formCompanyChanged": "You switched to another company. Open the form again at the company to save in"
   },
   "notFound": {
     "title": "Page not found",
@@ -140,7 +143,8 @@
     "required": "This field is required",
     "email": "Invalid email address",
     "min": "At least {{count}} characters",
-    "positive": "Must be greater than 0"
+    "positive": "Must be greater than 0",
+    "dateInvalid": "{{field}} is not valid. Enter the date as dd/mm/yyyy"
   },
   "companyRole": {
     "REQUESTER": "Requester",

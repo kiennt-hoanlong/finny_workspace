@@ -1,5 +1,5 @@
-Last run: 2026-12-23
-Last synced: 2026-12-23
+Last run: 2026-12-28 (sửa lỗi lẻ 28/12/2026: case mới E58, E59, E60, E61, E62, R60, R61, R62). Trước đó: 2026-12-23
+Last synced: 2026-12-28
 
 <!-- Mode: Mixed (Browser cho màn hình; Integration cho dữ liệu nạp sẵn, lệnh gửi thẳng, đồng thời và phần ghi sổ của FIN-13) -->
 <!-- Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md 4.5, 4.19, 4.11 bước 1 và Bảng 4.11a dòng 7, QT-01, QT-02, QT-04, QT-24 đến QT-26, QT-63, QT-85, QT-90 đến QT-93, mục 2.3 (bản fb1f16c, 23/12/2026; câu trả lời issue #63, #69 đến #74; chủ dự án chốt 23/12/2026 về hai người sửa cùng một dòng); docs/tep-nap-san; sequences.md#14, #15 -->
@@ -157,6 +157,11 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 | E55 | Bảng 4.5 dòng 6, #73 | DB dựng tài khoản dùng chung 12811 dưới 1281; API: thêm dòng 12811, Dư Nợ, Tương đương tiền; thêm dòng 3411, Dư Có, Dài hạn | Cả hai lưu được: tài khoản con theo tài khoản cấp trên, Tương đương tiền dùng được cho con của 1281 | PASS | |
 | E56 | Bảng 4.11a dòng 7, #71 | KTT mở chi tiết NV001 rồi bấm Sửa; trên biểu mẫu thêm dòng Nợ 6427 / Có 1121 | Chi tiết và biểu mẫu của NV001 không có ô Chỉ tiêu lưu chuyển tiền; thêm dòng tiền thì ô hiện ra với 02 | PASS | artifacts/E56-buoc-1-khong-co-o.png, artifacts/E56-buoc-2-hien-02.png |
 | E57 | 2.3 dòng 6, chốt 23/12/2026 | KTT mở hộp xóa N1; KT đổi chỉ tiêu của N1 sang 07; KTT bấm Xóa dòng | Không xóa, hiện câu MSG-CHUNG-02 nêu dòng nối, người đổi và thời điểm; N1 còn với chỉ tiêu 07 | PASS | artifacts/E57-buoc-1-khong-xoa.png |
+| E58 | #69 dòng 16 (sửa lỗi lẻ 28/12/2026) | Dòng gắn: máy chủ từ chối đánh dấu hai ô Cách lấy số và Kỳ hạn (thiếu trường, gửi qua biểu mẫu giả lập); đổi Cách lấy số. Cách kiểm: Test | Ô Cách lấy số hết đỏ; ô Kỳ hạn còn đỏ và mang câu của chính ô Kỳ hạn; không có câu nào trên hàng nút | PASS (test) |  |
+| E59 | 5a (sửa lỗi lẻ 28/12/2026) | Dòng gắn và dòng nối: lưu bị từ chối vì trùng (lỗi không thuộc ô nào); đổi một ô. Cách kiểm: Test | Câu vẫn ở trên hàng nút tới lần Lưu sau được gửi đi; không ô nào đỏ | PASS (test) |  |
+| E60 | #69 dòng 16 (sửa lỗi lẻ 28/12/2026) | Dòng gắn: máy chủ từ chối Cách lấy số và Kỳ hạn như E58; bỏ chọn Cách lấy số. Cách kiểm: Test | Cả hai ô còn đỏ: Cách lấy số vì để trống, Kỳ hạn vì chưa đổi | PASS (test) |  |
+| E61 | F1-6 dòng 8 (sửa lỗi lẻ 28/12/2026) | Dòng gắn: chưa bấm Lưu lần nào; chọn tài khoản 111 và Dư Nợ, rồi đổi sang tài khoản 131 (Cách lấy số bị xóa). Cách kiểm: Test | Không ô nào đỏ, không có câu nào | PASS (test) |  |
+| E62 | 5a, F1-6 dòng 8 (sửa lỗi lẻ 28/12/2026) | (review vòng 1, 28/12/2026) Dòng gắn: chọn 111, Dư Nợ, Cộng; Lưu bị từ chối vì trùng; đổi tài khoản sang 131. Cách kiểm: Test | Cách lấy số bị xóa, đỏ kèm câu "Chưa chọn"; câu 5a vẫn ở trên hàng nút | PASS (test) |  |
 | R01 | 5c, #69 dòng 14 | KTT thêm dòng gắn, chọn tài khoản 111, bỏ trống Cách lấy số, Lưu | Không lưu, ô Cách lấy số đỏ, hiện câu 5c theo chữ "Chưa chọn Cách lấy số…" của #69 dòng 14; dữ liệu đã nhập còn trên biểu mẫu | PASS | artifacts/R01-buoc-1-thieu-cach-lay-so.png |
 | R02 | 5c, #69 dòng 13 | KTT thêm dòng gắn, bỏ trống Tài khoản, Lưu | Không lưu, ô Tài khoản đỏ, hiện câu "Chưa chọn Tài khoản…" của #69 dòng 13 | PASS | artifacts/R02-buoc-1-thieu-tai-khoan.png |
 | R03 | Bảng 4.5 dòng 5, 6, #69 dòng 15 | API: thêm dòng gắn thiếu Dấu; thêm dòng gắn thiếu Kỳ hạn | Không lưu cả hai; trả câu "Chưa chọn Dấu…" và câu "Chưa chọn Kỳ hạn…" của #69 dòng 15 | PASS | |
@@ -216,6 +221,9 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 | R57 | #69 dòng 18 | API: sửa G1 đổi tài khoản sang 1368 (Ngừng dùng) | Không lưu, trả câu tài khoản đã ngừng dùng nêu 1368; G1 giữ tài khoản 131 | PASS | |
 | R58 | 5d, 4.19 bước 6 | NV051 đã bỏ dòng Nợ 112 / Có 515; KTT sửa dòng nối nạp sẵn Tiền vào, 515, NV051 sang chỉ tiêu 27 (chiều, tài khoản, nghiệp vụ mẫu khóa) | Không lưu, kiểm như bước 5; ô Nghiệp vụ mẫu đỏ, hiện đúng câu 5d nêu NV051 và 515; dòng giữ chỉ tiêu cũ | PASS | artifacts/R58-buoc-1-cau-5d.png |
 | R59 | Bảng 4.11a dòng 7 | KTT mở Sửa một nghiệp vụ mẫu có dòng tiền khi lệnh xem trước chỉ tiêu bị lỗi | Ô Chỉ tiêu lưu chuyển tiền vẫn còn và báo lỗi đọc, không hiện chỉ tiêu cũ; các ô khác vẫn sửa được | PASS | artifacts/R59-buoc-1-loi-doc.png |
+| R60 | 5c, F1-6 dòng 8 (sửa lỗi lẻ 28/12/2026) | Dòng gắn: mở Thêm dòng, chọn tài khoản; ở thẻ khác ngừng dùng tài khoản đó; Lưu; rồi chọn tài khoản khác. Cách kiểm: Trình duyệt + Test | Sau Lưu: ô Tài khoản đỏ kèm câu tài khoản ngừng dùng; chọn tài khoản khác thì hết đỏ, hết câu ngay, chưa cần Lưu | PASS (trình duyệt, test) | artifacts/R60-buoc-1-tu-choi.png, artifacts/R60-buoc-2-sau-khi-doi.png |
+| R61 | 5e (sửa lỗi lẻ 28/12/2026) | (phát hiện thêm, ngoài báo cáo rà soát, session điều phối duyệt 28/12/2026) Dòng nối: mở Thêm, chọn nghiệp vụ mẫu; ở thẻ khác ngừng dùng nghiệp vụ đó; Lưu; rồi chọn nghiệp vụ khác. Cách kiểm: Trình duyệt + Test | Như R60 với ô Nghiệp vụ mẫu | PASS (trình duyệt, test) | artifacts/R61-buoc-1-tu-choi.png, artifacts/R61-buoc-2-sau-khi-doi.png |
+| R62 | 5c, F1-6 dòng 8 (sửa lỗi lẻ 28/12/2026) | Dòng gắn: mở Thêm dòng, bấm Lưu khi mọi ô trống; chọn một tài khoản chỉ có một kỳ hạn (ví dụ 511); rồi chọn Cách lấy số. Cách kiểm: Trình duyệt + Test | Chọn tài khoản xong: ô Tài khoản và Kỳ hạn hết đỏ, câu chuyển xuống Cách lấy số; chọn Cách lấy số xong: câu chuyển xuống Dấu; chưa cần bấm Lưu | PASS (trình duyệt, test) |  |
 
 ## Ảnh chụp
 
@@ -232,3 +240,4 @@ G1 là dòng gắn tự thêm ở B01 chỉ tiêu 134 (131, Tổng dư Nợ chi 
 - E39, E41, E18: vai trò của người đổi chỉ hiện khi người đó giữ đúng một vai trò ở pháp nhân. Đây là quy tắc chung có sẵn (`change-actor.ts`), vì nhật ký không lưu vai trò lúc lưu.
 - R59: màn hình gửi lại lệnh xem trước vài lần rồi mới báo lỗi, trong khoảng 7 giây đó ô còn hiện chỉ tiêu cũ.
 - Chạy lại chiều 23/12/2026 sau khi BA đổi tệp dòng gắn thành 155 dòng (issue #77) và rebase lên develop có US-09: 57 case DB và API, cùng 17 case trình duyệt chính (H04 đến H08, H10, H13, H14, H16, H21, H22, H25, H26, H34, E46, E48, E53), đều PASS. Các case còn lại giữ kết quả lần chạy trước vì phần chúng kiểm không đổi.
+- Sửa lỗi lẻ 28/12/2026 (PR #201; đặc tả bản 22596f2): Chạy 28/12/2026 trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long. R61 trên app dùng tài khoản ngừng dùng thay cho nghiệp vụ mẫu. Giới hạn đã biết: lời từ chối nói về hai ô (5b, 5e) chỉ hết khi đổi ô đang đỏ. Các mã V, T trong case là mã của báo cáo rà soát FIN-02 ngày 28/12/2026.

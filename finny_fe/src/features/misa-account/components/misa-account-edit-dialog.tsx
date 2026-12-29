@@ -2,7 +2,8 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion } from '@/features/approval';
+import { LeaveFormQuestion, ReadFailure } from '@/features/approval';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -18,7 +19,6 @@ import {
 } from '@mindra-ui';
 
 import { useMisaAccountEdit } from '../use-misa-account-edit';
-import { MisaAccountLoadFailure } from './misa-account-load-failure';
 import styles from './misa-account.module.css';
 
 import type { IMisaAccount } from '@finny/shared';
@@ -40,21 +40,16 @@ export const MisaAccountEditDialog = ({ row, onClose, onSaved }: IMisaAccountEdi
   const { t } = useTranslation('misaAccount');
   const edit = useMisaAccountEdit(row, onSaved);
   const [isChoosing, setIsChoosing] = useState(false);
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const { ref, name, value, onBlur, onChange } = edit.field;
   // The closed field shows the account of the row even when the list no longer offers it.
   const isOffered = edit.offered.some((option) => option.value === edit.chosen?.value);
   const options =
     isChoosing || isOffered || !edit.chosen ? edit.offered : [...edit.offered, edit.chosen];
 
-  const handleCancel = (): void => {
-    if (edit.isDirty) setIsAskingToLeave(true);
-    else onClose();
-  };
-
+  const leaving = useFormLeave({ isDirty: edit.isDirty, onClose });
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form noValidate className={styles.dialogForm} onSubmit={edit.submit}>
           <DialogHeader>
             <DialogTitle>{t('dialog.title', { code: row.code })}</DialogTitle>
@@ -88,10 +83,16 @@ export const MisaAccountEditDialog = ({ row, onClose, onSaved }: IMisaAccountEdi
             </p>
             <FieldError>{edit.fieldError}</FieldError>
           </Field>
-          {edit.reloadChoices ? <MisaAccountLoadFailure onRetry={edit.reloadChoices} /> : null}
-          {edit.dialogError ? <Callout title={edit.dialogError} tone="destructive" /> : null}
+          {edit.choicesError ? (
+            <ReadFailure
+              describeError={edit.describeError}
+              error={edit.choicesError}
+              onRetry={edit.reloadChoices}
+            />
+          ) : null}
+          {edit.saveError ? <Callout title={edit.saveError} tone="destructive" /> : null}
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={edit.isSaving} type="submit">
@@ -100,11 +101,7 @@ export const MisaAccountEditDialog = ({ row, onClose, onSaved }: IMisaAccountEdi
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

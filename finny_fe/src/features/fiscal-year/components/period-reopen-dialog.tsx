@@ -56,7 +56,8 @@ const useReopenToast = () => {
 
 /**
  * "Mở lại kỳ" (UC 4.4 Mở lại bước 3 to 5; Figma 743:101845): the reason is required (3a). A
- * refusal of 1a to 2b replaces it with "Chưa mở lại được kỳ …" (Figma 1475:267726).
+ * refusal of 1a to 2b replaces it with "Chưa mở lại được kỳ …" (Figma 1475:267726). Not a <form>,
+ * as `PeriodLockForm`: Enter in a read-only field does nothing (mục 2.3 dòng 8).
  */
 const PeriodReopenForm = ({ period, onClose, onDone, onFailed }: IPeriodReopenDialogProps) => {
   const { t } = useTranslation('fiscalYear');
@@ -88,7 +89,7 @@ const PeriodReopenForm = ({ period, onClose, onDone, onFailed }: IPeriodReopenDi
     <>
       <ConfirmPasswordDialog {...reopen.dialog} description={t('periodReopen.password')} />
       <Dialog open className={styles.dialog} onOpenChange={onClose}>
-        <form noValidate className={styles.dialogForm} onSubmit={handleSubmit}>
+        <div className={styles.dialogForm}>
           <DialogHeader>
             <DialogTitle>{t('periodReopen.title')}</DialogTitle>
             <DialogDescription>
@@ -110,11 +111,11 @@ const PeriodReopenForm = ({ period, onClose, onDone, onFailed }: IPeriodReopenDi
             <Button onClick={onClose} type="button" variant="outline">
               {t('action.no')}
             </Button>
-            <Button disabled={reopen.dialog.isPending} type="submit">
+            <Button disabled={reopen.dialog.isPending} onClick={handleSubmit} type="button">
               {t('action.reopen')}
             </Button>
           </DialogFooter>
-        </form>
+        </div>
       </Dialog>
     </>
   );

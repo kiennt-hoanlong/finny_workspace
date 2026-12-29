@@ -8,6 +8,7 @@ import {
   EPeriodLockAction,
   EPeriodReopenOutcome,
   IPeriodReopenInput,
+  PERIOD_LOCK_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -102,6 +103,9 @@ export class PeriodReopenService {
     if (isAtOnce) {
       if (reason.length === 0) {
         throw periodLockRefusal.reopenReasonRequired();
+      }
+      if (reason.length > PERIOD_LOCK_REASON_MAX_LENGTH) {
+        throw periodLockRefusal.reasonTooLong();
       }
       await this.passwords.confirm(user, confirmPassword, context);
     }

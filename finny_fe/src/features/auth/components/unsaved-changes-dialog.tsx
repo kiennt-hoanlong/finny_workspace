@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { useCloseQuestion } from '@/lib';
 import {
   Button,
   Dialog,
@@ -31,6 +32,8 @@ export const UnsavedChangesDialog = ({
   onConfirm,
 }: IUnsavedChangesDialogProps) => {
   const { t } = useTranslation('common');
+  // Back while this asks: the question about leaving the page takes its place.
+  useCloseQuestion(onStay);
 
   return (
     <Dialog onOpenChange={onStay} open={isOpen}>

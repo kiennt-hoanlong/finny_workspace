@@ -57,7 +57,13 @@ export const ResignationDialog = ({
     resolver: zodResolver(resignationFormSchema),
     defaultValues: { date: employee.resignationDate ?? '' },
   });
-  const dateError = readFieldMessages(save.error).find(({ field }) => field === 'date');
+  const refusedDate = readFieldMessages(save.error).find(({ field }) => field === 'date');
+  const ownError = form.formState.errors.date?.message;
+  const label = t('resignation.date');
+  // MSG-CHUNG-16, told by the form; any other sentence is the backend's.
+  const dateError = ownError
+    ? t(ownError, { field: label })
+    : refusedDate && t(refusedDate.key, { label, mention: refusedDate.mentions.join(', ') });
 
   const send = (date: string, acknowledged: EEmployeeWarning[]): void =>
     save.mutate(
@@ -72,6 +78,20 @@ export const ResignationDialog = ({
         },
       },
     );
+
+  const submit = (acknowledge: () => EEmployeeWarning[]) =>
+    form.handleSubmit(
+      ({ date }) => send(date, acknowledge()),
+      () => {
+        // What was said of the date before is about another one.
+        warned.reset();
+        save.reset();
+      },
+    );
+  const sendFirst = submit(() => {
+    warned.reset();
+    return [];
+  });
 
   const warningText = (() => {
     if (!warned.warning) return null;
@@ -88,14 +108,7 @@ export const ResignationDialog = ({
 
   return (
     <Dialog open className={styles.dialog} onOpenChange={onClose}>
-      <form
-        noValidate
-        className={styles.dialogForm}
-        onSubmit={form.handleSubmit(({ date }) => {
-          warned.reset();
-          send(date, []);
-        })}
-      >
+      <form noValidate className={styles.dialogForm} onSubmit={sendFirst}>
         <DialogHeader>
           <DialogTitle>{t(isChange ? 'resignation.changeTitle' : 'resignation.title')}</DialogTitle>
           <DialogDescription>
@@ -104,7 +117,7 @@ export const ResignationDialog = ({
         </DialogHeader>
         <div className={styles.dialogBody}>
           <Field>
-            <FieldLabel htmlFor="resignation-date">{t('resignation.date')}</FieldLabel>
+            <FieldLabel htmlFor="resignation-date">{label}</FieldLabel>
             <Controller
               control={form.control}
               name="date"
@@ -118,14 +131,7 @@ export const ResignationDialog = ({
                 />
               )}
             />
-            {dateError ? (
-              <FieldError>
-                {t(dateError.key, {
-                  label: t('resignation.date'),
-                  mention: dateError.mentions.join(', '),
-                })}
-              </FieldError>
-            ) : null}
+            <FieldError>{dateError}</FieldError>
           </Field>
           {warningText ? <Callout title={warningText} tone="warning" /> : null}
           {refusalText ? <Callout title={refusalText} tone="destructive" /> : null}
@@ -135,11 +141,7 @@ export const ResignationDialog = ({
             {warned.warning ? t('action.fixAgain') : t('action.cancel')}
           </Button>
           {warned.warning ? (
-            <Button
-              disabled={save.isPending}
-              onClick={() => send(form.getValues('date'), warned.accept())}
-              type="button"
-            >
+            <Button disabled={save.isPending} onClick={submit(warned.accept)} type="button">
               {t('action.saveAnyway')}
             </Button>
           ) : (

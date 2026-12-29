@@ -1,6 +1,6 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { getErrorTextKey, isApiError } from '@/lib';
+import { formatVnMomentText, getWriteErrorText, isApiError } from '@/lib';
 
 import { describeBalanceLeft, findBalanceRefusal } from './account-balance-text';
 
@@ -52,6 +52,12 @@ const CATALOG_USE_CODES: ReadonlySet<string> = new Set([
   EApiErrorCode.AccountUsedByDefaultAccount,
 ]);
 
+/** Said with who did it: "đổi lúc" and "xóa lúc" (MSG-CHUNG-02, 10). */
+const SOMEONE_ELSE_CODES: ReadonlySet<string> = new Set([
+  EApiErrorCode.AccountChanged,
+  EApiErrorCode.AccountRemoved,
+]);
+
 /** A count the backend sends in the place of codes the viewer may not see (UC 4.2 1c). */
 const COUNT_PATTERN = /^\d+$/;
 
@@ -83,15 +89,36 @@ const describeCatalogUse = (
   return t(key, { code: account, sources: names, count: Number(only) });
 };
 
-/** The sentence of a failed request on the chart, word for word as UC 4.1 and 4.2 write it. */
-export const getAccountErrorText = (
-  error: unknown,
-  { t, tCommon, companyName, isAdministrator }: IAccountErrorTextContext,
+/**
+ * FIN-02 mục 2.3 dòng 6: who did it and when, their role only when they hold just one; without a
+ * name (the system did), the common words.
+ */
+const describeChange = (
+  { code: errorCode, mentions }: { code: EApiErrorCode; mentions: string[] },
+  { t, tCommon }: IAccountErrorTextContext,
 ): string => {
-  if (!isApiError(error)) return tCommon(getErrorTextKey(error));
+  const [code = '', name = '', role = '', time = ''] = mentions;
+  if (!name || !time) return tCommon('error.changedSinceRead');
+  return t(`error.${errorCode}${role ? '' : '_NO_ROLE'}`, {
+    code,
+    name,
+    role: tCommon(`companyRole.${role}`, { defaultValue: role }),
+    time: formatVnMomentText(time),
+  });
+};
+
+/** The sentence of a failed request on the chart, word for word as UC 4.1 and 4.2 write it. */
+export const getAccountErrorText = (error: unknown, context: IAccountErrorTextContext): string => {
+  const { t, tCommon, companyName, isAdministrator } = context;
+  if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const balance = findBalanceRefusal(error);
   if (balance) return describeBalanceLeft(balance, t);
   if (CATALOG_USE_CODES.has(error.code)) return describeCatalogUse(error, t);
+  if (SOMEONE_ELSE_CODES.has(error.code)) return describeChange(error, context);
+  if (error.code === EApiErrorCode.AccountChangedByYou) {
+    const [code = '', time = ''] = error.mentions;
+    return t(`error.${error.code}`, { code, time: formatVnMomentText(time) });
+  }
   if (ACCOUNT_CODES.has(error.code)) {
     const names = MENTION_NAMES[error.code] ?? [];
     const values = Object.fromEntries(names.map((name, index) => [name, error.mentions[index]]));
@@ -103,5 +130,5 @@ export const getAccountErrorText = (
   if (error.code === EApiErrorCode.PermissionDenied) {
     return isAdministrator ? t('error.administrator') : t('error.forbidden');
   }
-  return tCommon(getErrorTextKey(error));
+  return getWriteErrorText(error, tCommon);
 };

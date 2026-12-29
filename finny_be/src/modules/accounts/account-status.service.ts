@@ -1,5 +1,5 @@
 import { EAuditAction, ECatalogStatus } from '@finny/shared';
-import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
@@ -24,7 +24,8 @@ import {
 import { findExpenseItemUse } from './account-expense-use.rules';
 import { ACCOUNT_OTHER_USES, isAccountUsedElsewhere } from './account-other-use.rules';
 import { AccountReadsService, workingCompanyOf } from './account-reads.service';
-import { ACCOUNT_SELECT, IAccountViewRow, TAccountRow, visibleAt } from './account.view';
+import { AccountVersionsService } from './account-versions.service';
+import { IAccountViewRow, TAccountRow } from './account.view';
 
 const throwUse = (use: IAccountCashUse | null, message: string): void => {
   if (use) {
@@ -46,6 +47,7 @@ export class AccountStatusService {
     private readonly balance: AccountBalanceService,
     private readonly sampleEntries: SampleEntryReadsService,
     private readonly defaultAccounts: DefaultAccountReadsService,
+    private readonly versions: AccountVersionsService,
   ) {}
 
   /**
@@ -55,7 +57,7 @@ export class AccountStatusService {
   async deactivate(id: string, user: IAuthUser, context: IAuditContext): Promise<IAccountViewRow> {
     const caller = { userId: user.id, companyId: workingCompanyOf(user) };
     await writeBehindRowLock(this.prisma, async (tx, readBooks) => {
-      const account = await this.findVisible(tx, id, user);
+      const account = await this.versions.findRow(tx, id, caller.companyId, context);
       await lockRow(tx, 'accounts', id);
       await this.balance.assertSettled(tx, readBooks, account, caller);
       const activeChildren = await tx.account.count({
@@ -75,7 +77,7 @@ export class AccountStatusService {
   /** 2a: the parent has to be active first. */
   async reactivate(id: string, user: IAuthUser, context: IAuditContext): Promise<IAccountViewRow> {
     await this.prisma.serializable(async (tx) => {
-      const account = await this.findVisible(tx, id, user);
+      const account = await this.versions.findRow(tx, id, workingCompanyOf(user), context);
       const parent = account.parentId
         ? await tx.account.findUnique({
             where: { id: account.parentId },
@@ -97,7 +99,7 @@ export class AccountStatusService {
   async remove(id: string, user: IAuthUser, context: IAuditContext): Promise<void> {
     try {
       await this.prisma.serializable(async (tx) => {
-        const account = await this.findVisible(tx, id, user);
+        const account = await this.versions.findRow(tx, id, workingCompanyOf(user), context);
         if ((await tx.account.count({ where: { parentId: id } })) > 0) {
           throw accountInUseError();
         }
@@ -174,21 +176,6 @@ export class AccountStatusService {
     const rows = await this.defaultAccounts.findUsingAccount(tx, account.id);
     const seen = await this.cashUse.findVisibleCompanies(tx, user.id);
     throwUse(findDefaultAccountUse(account.code, rows, seen), 'A default account uses the account');
-  }
-
-  private async findVisible(
-    tx: Prisma.TransactionClient,
-    id: string,
-    user: IAuthUser,
-  ): Promise<TAccountRow> {
-    const account = await tx.account.findFirst({
-      where: { id, ...visibleAt(workingCompanyOf(user)) },
-      select: ACCOUNT_SELECT,
-    });
-    if (!account) {
-      throw new NotFoundException('Account not found');
-    }
-    return account;
   }
 
   /** R20, R21: an account not in `from` is refused, and nothing is logged. */

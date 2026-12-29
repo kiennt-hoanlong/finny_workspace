@@ -170,11 +170,13 @@
     "NUMBERING_EFFECTIVE_DATE_TAKEN": "{{type}} đã có quy tắc đánh số hiệu lực từ ngày {{date}}. Hãy chọn ngày hiệu lực khác",
     "NUMBERING_RULE_LOCKED": {
       "update": "Quy tắc đã dùng để cấp số nên không sửa được. Hãy bấm Đổi từ ngày để đặt cách đánh số mới",
-      "view": "Quy tắc đã dùng để cấp số nên không sửa được. Hãy nhờ người có quyền Sửa đổi từ ngày"
+      "view": "Quy tắc đã dùng để cấp số nên không sửa được. Hãy nhờ người có quyền Sửa đổi từ ngày",
+      "inactive": "Quy tắc đã dùng để cấp số nên không sửa được"
     },
     "NUMBERING_RULE_IN_USE": {
       "update": "Quy tắc đã dùng để cấp số nên không xóa được. Hãy bấm Đổi từ ngày để đặt cách đánh số mới",
-      "view": "Quy tắc đã dùng để cấp số nên không xóa được. Hãy nhờ người có quyền Sửa đổi từ ngày"
+      "view": "Quy tắc đã dùng để cấp số nên không xóa được. Hãy nhờ người có quyền Sửa đổi từ ngày",
+      "inactive": "Quy tắc đã dùng để cấp số nên không xóa được"
     },
     "NUMBERING_NOT_NEXT_CYCLE": {
       "YEARLY": "Quy tắc đang dùng đánh lại theo năm. Ngày hiệu lực mới phải là {{date}}. Hãy chọn lại",
@@ -183,7 +185,8 @@
     "NUMBERING_EFFECTIVE_DATE_PAST": "Ngày hiệu lực mới không được trước ngày hôm nay. Hãy chọn từ hôm nay trở đi",
     "NUMBERING_NUMBER_ISSUED": "Số đầu tiên {{number}} trùng số đã cấp. Hãy đổi mẫu số",
     "patternTooLong": "Mẫu số tối đa 60 ký tự. Hãy rút gọn",
-    "workingCompanyChanged": "Bạn đã chuyển sang pháp nhân khác. Hãy mở lại biểu mẫu ở pháp nhân cần lưu"
+    "patternUnread": "Không nhận ra mẫu số từ {{text}}. Hãy chọn một cách gợi ý hoặc bấm nút chèn thành phần",
+    "required": "Chưa nhập {{field}}. Hãy nhập {{field}}"
   },
   "confirm": {
     "changeQuestion": "Đổi cách đánh số {{name}} từ ngày {{date}}?",

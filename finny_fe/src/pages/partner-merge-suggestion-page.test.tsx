@@ -1039,7 +1039,9 @@ describe('PartnerMergeSuggestionPage', () => {
       await confirmWith('DT00131');
 
       const failure = await screen.findByRole('alert');
-      expect(failure).toHaveTextContent('You do not have permission to do this.');
+      expect(failure).toHaveTextContent(
+        'You do not have permission to do this. Contact your administrator',
+      );
       expectFocusAround(failure);
       expect(screen.queryByRole('button', { name: 'Confirm merge' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Not the same party' })).not.toBeInTheDocument();
@@ -1337,7 +1339,7 @@ describe('PartnerMergeSuggestionPage', () => {
       const { queryClient } = await openSuggestion('pms-1', 'en');
       await rejectWith('Two companies, one trading name');
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'You do not have permission to do this.',
+        'You do not have permission to do this. Contact your administrator',
       );
       expect(isDialogOpen()).toBe(false);
       // The role is given back meanwhile: the page reads the suggestion again.

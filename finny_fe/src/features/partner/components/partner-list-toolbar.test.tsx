@@ -176,4 +176,67 @@ describe('PartnerListToolbar, "Ngày tạo"', () => {
     await waitFor(() => expect(requests).toHaveLength(1));
     expect([requests[0]?.get('createdFrom'), requests[0]?.get('createdTo')]).toEqual(days);
   });
+
+  describe('a day that does not exist (US-01 E13, E14)', () => {
+    const SENTENCE = 'From is not valid. Enter the date as dd/mm/yyyy';
+
+    it('opens the end it narrowed, says so under the box, and filters again once right', async () => {
+      const requests = renderDirectory('?createdFrom=2027-01-15');
+      const panel = await openCreated('Created: from 15/01/2027');
+      const from = panel.getByLabelText('From');
+      await userEvent.clear(from);
+      await userEvent.type(from, '31/06/2027');
+      await userEvent.tab();
+
+      expect(await panel.findByText(SENTENCE)).toBeInTheDocument();
+      expect(from).toHaveValue('31/06/2027');
+      expect(from).toHaveAttribute('aria-invalid', 'true');
+      await waitFor(() => expect(requests.at(-1)?.has('createdFrom')).toBe(false));
+      expect(requests.map((query) => query.get('createdFrom'))).not.toContain('31/06/2027');
+
+      await userEvent.clear(from);
+      await userEvent.type(from, '30/06/2027');
+      await userEvent.tab();
+      await waitFor(() => expect(requests.at(-1)?.get('createdFrom')).toBe('2027-06-30'));
+      expect(panel.queryByText(SENTENCE)).not.toBeInTheDocument();
+    });
+
+    it('says it again when the panel is closed on it and opened again (C3)', async () => {
+      renderDirectory();
+      const panel = await openCreated('Created: All');
+      await userEvent.type(panel.getByLabelText('From'), '31/06/2027');
+      await userEvent.click(document.body);
+      expect(screen.queryByRole('dialog', { name: 'Created' })).not.toBeInTheDocument();
+
+      const again = await openCreated('Created: All');
+      expect(again.getByLabelText('From')).toHaveValue('31/06/2027');
+      expect(again.getByLabelText('From')).toHaveAttribute('aria-invalid', 'true');
+      expect(again.getByText(SENTENCE)).toBeInTheDocument();
+    });
+
+    it('goes with "Clear dates" when it is all the boxes hold, and disables it again', async () => {
+      renderDirectory();
+      const panel = await openCreated('Created: All');
+      const clear = panel.getByRole('button', { name: 'Clear dates' });
+      expect(clear).toBeDisabled();
+      await userEvent.type(panel.getByLabelText('From'), '31/06/2027');
+      expect(clear).toBeEnabled();
+      await userEvent.click(clear);
+
+      expect(panel.getByLabelText('From')).toHaveValue('');
+      expect(panel.queryByText(SENTENCE)).not.toBeInTheDocument();
+      expect(clear).toBeDisabled();
+    });
+
+    it('goes with "Clear dates"', async () => {
+      renderDirectory('?createdTo=2027-01-31');
+      const panel = await openCreated('Created: until 31/01/2027');
+      await userEvent.type(panel.getByLabelText('From'), '31/06/2027');
+      await userEvent.click(panel.getByRole('button', { name: 'Clear dates' }));
+
+      expect(panel.getByLabelText('From')).toHaveValue('');
+      expect(panel.getByLabelText('To')).toHaveValue('');
+      expect(panel.queryByText(SENTENCE)).not.toBeInTheDocument();
+    });
+  });
 });

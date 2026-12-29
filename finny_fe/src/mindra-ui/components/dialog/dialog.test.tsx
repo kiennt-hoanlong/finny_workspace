@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './dialog';
@@ -8,8 +8,13 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
  * Escape fires `cancel` on the open dialog, as browsers do.
  */
 const handleEscape = (event: KeyboardEvent) => {
-  if (event.key !== 'Escape') return;
-  document.querySelector('dialog[open]')?.dispatchEvent(new Event('cancel', { cancelable: true }));
+  // Once every listener has run, as a browser does.
+  queueMicrotask(() => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    document
+      .querySelector('dialog[open]')
+      ?.dispatchEvent(new Event('cancel', { cancelable: true }));
+  });
 };
 
 beforeAll(() => {
@@ -78,5 +83,54 @@ describe('Dialog', () => {
     const onOpenChange = renderDialog(true);
     await userEvent.keyboard('{Escape}');
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('takes every Escape itself, before the browser makes it a request to close', () => {
+    const onOpenChange = renderDialog(true);
+
+    // `false`: the default of the key was prevented, so Chromium counts no refused request.
+    const isLeftToBrowser = [1, 2, 3].map(() =>
+      fireEvent.keyDown(document.body, { key: 'Escape' }),
+    );
+
+    expect(isLeftToBrowser).toEqual([false, false, false]);
+    expect(onOpenChange).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives Escape to the dialog opened last only', () => {
+    const onFirstChange = vi.fn();
+    const onSecondChange = vi.fn();
+    const renderBoth = (isSecondOpen: boolean) => (
+      <>
+        <Dialog open onOpenChange={onFirstChange}>
+          <DialogTitle>Sửa tài khoản</DialogTitle>
+        </Dialog>
+        <Dialog onOpenChange={onSecondChange} open={isSecondOpen}>
+          <DialogTitle>Vẫn rời đi?</DialogTitle>
+        </Dialog>
+      </>
+    );
+    const { rerender } = render(renderBoth(false));
+    rerender(renderBoth(true));
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onSecondChange).toHaveBeenCalledTimes(1);
+    expect(onFirstChange).not.toHaveBeenCalled();
+
+    rerender(renderBoth(false));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onSecondChange).toHaveBeenCalledTimes(1);
+    expect(onFirstChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves alone an Escape that something inside has handled, or that ends a composition', () => {
+    const onOpenChange = renderDialog(true);
+    const button = screen.getByRole('button', { name: 'Huỷ' });
+    button.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+
+    fireEvent.keyDown(button, { key: 'Escape' });
+    fireEvent.keyDown(button, { key: 'Escape', isComposing: true });
+
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });

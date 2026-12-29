@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 
+import { refreshAfterWrite } from '@/lib';
+
 import {
   createCurrency,
   deactivateCurrency,
@@ -37,7 +39,7 @@ const useCurrencyWrite = <TVariables, TData>(
   return useMutation({
     mutationFn,
     onSuccess: async (data, variables) => {
-      await queryClient.invalidateQueries({ queryKey: currencyKeys.all });
+      await refreshAfterWrite(queryClient, [currencyKeys.all]);
       onDone(data, variables);
     },
   });

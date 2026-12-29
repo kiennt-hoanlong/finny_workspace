@@ -2,6 +2,12 @@ import { EControlSettingKey, findControlSettingDefinition } from '@finny/shared'
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+/** A setting as it stands: the value in force, and when it was saved (`null`: never). */
+export interface ICurrentSetting {
+  value: number;
+  updatedAt: Date | null;
+}
+
 /**
  * The value in force of a control parameter or CEO option of a company (QT-82 c, QT-88 e): the
  * one saved, or the one set at installation when the company never changed it. Read with the
@@ -19,6 +25,21 @@ export class ControlSettingValuesService {
       select: { value: true },
     });
     return row ? Number(row.value) : findControlSettingDefinition(key).defaultValue;
+  }
+
+  /** The value in force with its version, from one row: what an edit is made from (2.3 dòng 6). */
+  async findCurrent(
+    client: Prisma.TransactionClient,
+    companyId: string,
+    key: EControlSettingKey,
+  ): Promise<ICurrentSetting> {
+    const row = await client.companyControlSetting.findUnique({
+      where: { companyId_key: { companyId, key } },
+      select: { value: true, updatedAt: true },
+    });
+    return row
+      ? { value: Number(row.value), updatedAt: row.updatedAt }
+      : { value: findControlSettingDefinition(key).defaultValue, updatedAt: null };
   }
 
   /** Bảng 4.7e dòng 2: "Số ngày nhắc lại" of each company, for the reminder jobs. */

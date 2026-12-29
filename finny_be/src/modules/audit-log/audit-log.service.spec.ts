@@ -94,6 +94,20 @@ describe('AuditLogService.findLastChange', () => {
     );
   });
 
+  it('FIN-02 US-04 E71 narrows the lines by what the record asks for', async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const tx = { auditLog: { findFirst } } as unknown as Prisma.TransactionClient;
+    const match = { after: { path: ['key'], equals: 'K' } };
+
+    await service.findLastChange(tx, { ...query, match });
+
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ ...match, objectId: 'fy-1', companyId: 'hl' }) as unknown,
+      }),
+    );
+  });
+
   it('answers nothing when the log has no such line', async () => {
     const tx = {
       auditLog: { findFirst: () => Promise.resolve(null) },

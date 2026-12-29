@@ -1,5 +1,6 @@
 import { ECatalogStatus } from './account';
 import { EAuditModule } from './audit-log';
+import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
 import { ENumberResetCycle } from './numbering';
 
 /**
@@ -26,6 +27,8 @@ export const RETENTION_PERIODS: readonly ERetentionPeriod[] = [
 
 /** Bảng 4.10a. */
 export const VOUCHER_TYPE_CODE_MAX_LENGTH = 30;
+/** FIN-02 mục 2.3 dòng 15: letters without marks, digits, `-`, `_`, `.`. */
+export const VOUCHER_TYPE_CODE_PATTERN = CASH_SOURCE_CODE_PATTERN;
 export const VOUCHER_TYPE_NAME_MAX_LENGTH = 200;
 export const VOUCHER_TYPE_TT99_FORM_MAX_LENGTH = 20;
 

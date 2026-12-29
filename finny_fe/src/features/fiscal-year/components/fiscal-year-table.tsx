@@ -25,6 +25,8 @@ interface IFiscalYearTableProps {
   /** Each button shows with its cell of FIN-02 at an active company (QT-63, QT-16.2). */
   canUpdate: boolean;
   canDelete: boolean;
+  /** An inactive company is only read (FIN-01 QT-16.2): no withdrawal. */
+  canWrite: boolean;
   onOpen: (year: IFiscalYearDetail) => void;
   onEdit: (year: IFiscalYearDetail) => void;
   onDelete: (year: IFiscalYearDetail) => void;
@@ -44,6 +46,7 @@ export const FiscalYearTable = ({
   selectedId,
   canUpdate,
   canDelete,
+  canWrite,
   onOpen,
   onEdit,
   onDelete,
@@ -106,6 +109,7 @@ export const FiscalYearTable = ({
               <FiscalYearRowActions
                 canDelete={canDelete}
                 canUpdate={canUpdate}
+                canWrite={canWrite}
                 onDelete={onDelete}
                 onEdit={onEdit}
                 onWithdraw={onWithdraw}

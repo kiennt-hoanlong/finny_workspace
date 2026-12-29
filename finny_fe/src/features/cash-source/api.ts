@@ -6,6 +6,7 @@ import {
   cashSourceListSchema,
   cashSourceOptionsSchema,
   cashSourceSavedSchema,
+  cashSourceSchema,
   revealedAccountNumberSchema,
 } from './schemas';
 
@@ -49,17 +50,17 @@ export const getCashSources = async (
   return apiClient(`${CASH_SOURCES}${suffix}`, cashSourceListSchema, { signal });
 };
 
+/** One source of the working company, whatever its status. */
+export const getCashSource = async (id: string, signal?: AbortSignal): Promise<ICashSource> =>
+  apiClient(sourcePath(id), cashSourceSchema, { signal });
+
 /** The accounts, "Gợi ý" first, and the eligible custodians of the add form (bước 2). */
 export const getCashSourceOptions = async (signal?: AbortSignal): Promise<ICashSourceOptions> =>
   apiClient(`${CASH_SOURCES}/options`, cashSourceOptionsSchema, { signal });
 
 /** "Hiện" (QT-59 k): the whole account number, for a viewer who sees it masked. */
-export const getCashSourceAccountNumber = async (
-  id: string,
-  signal?: AbortSignal,
-): Promise<string | null> =>
-  (await apiClient(`${sourcePath(id)}/account-number`, revealedAccountNumberSchema, { signal }))
-    .accountNumber;
+export const getCashSourceAccountNumber = async (id: string): Promise<string | null> =>
+  (await apiClient(`${sourcePath(id)}/account-number`, revealedAccountNumberSchema)).accountNumber;
 
 /** "Lưu" of the add form: 3a to 3k, nothing saved; the warnings of 3f and 3k. */
 export const checkCashSource = async (input: ICreateCashSourceInput): Promise<ICashSourceCheck> =>

@@ -1,9 +1,10 @@
+import { useId } from 'react';
+
 import {
   EEntryAmountMethod,
   SAMPLE_ENTRY_MAX_LINES,
   SAMPLE_ENTRY_TEXT_MAX_LENGTH,
 } from '@finny/shared';
-import { useFieldArray } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -23,18 +24,26 @@ import {
 } from '@mindra-ui';
 
 import { composeNextLineNo } from '../sample-entry-view';
+import { useSampleEntryLineErrors } from '../use-sample-entry-form';
 import { SampleEntryAccountCell } from './sample-entry-account-cell';
 import styles from './sample-entry.module.css';
 
 import type { ISampleEntryRef } from '@finny/shared';
 
-import type { TSampleEntryForm } from '../use-sample-entry-form';
+import type {
+  ISentSampleEntry,
+  TSampleEntryForm,
+  TSampleEntryLines,
+} from '../use-sample-entry-form';
 
 interface ISampleEntryLinesEditorProps {
   form: TSampleEntryForm;
   accounts: ISampleEntryRef[];
-  /** 4b, 4c, 4e: said under the table (Figma a1). */
-  errorText: string | undefined;
+  /** The last refusal of "Lưu": 4b, 4c, 4e are said under the table (Figma a1). */
+  saveError: unknown;
+  /** What that "Lưu" sent. */
+  sent: ISentSampleEntry | null;
+  lineArray: TSampleEntryLines;
 }
 
 const AMOUNT_METHODS = Object.values(EEntryAmountMethod);
@@ -46,10 +55,19 @@ const AMOUNT_METHODS = Object.values(EEntryAmountMethod);
 export const SampleEntryLinesEditor = ({
   form,
   accounts,
-  errorText,
+  saveError,
+  sent,
+  lineArray,
 }: ISampleEntryLinesEditorProps) => {
   const { t } = useTranslation('sampleEntry');
-  const { fields, append, remove } = useFieldArray({ control: form.control, name: 'lines' });
+  const { fields, append, remove } = lineArray;
+  const errorId = useId();
+  const { sentences, isLineNoInvalid, isAccountInvalid } = useSampleEntryLineErrors(
+    form,
+    saveError,
+    sent,
+    fields.map(({ id }) => id),
+  );
 
   const handleAdd = (): void => {
     const lineNos = form.getValues('lines').map(({ lineNo }) => lineNo);
@@ -80,11 +98,14 @@ export const SampleEntryLinesEditor = ({
             </GridHead>
             <GridBody>
               {fields.map((field, index) => {
-                const lineNo = form.getValues(`lines.${index}.lineNo`);
+                // Empty (NaN) or 0 names no line: its place does.
+                const lineNo = form.getValues(`lines.${index}.lineNo`) || index + 1;
                 return (
                   <GridRow key={field.id}>
                     <GridCell>
                       <Input
+                        aria-describedby={isLineNoInvalid(index) ? errorId : undefined}
+                        aria-invalid={isLineNoInvalid(index)}
                         aria-label={t('line.lineNoOf', { lineNo })}
                         className={styles.lineNo}
                         min={1}
@@ -97,7 +118,7 @@ export const SampleEntryLinesEditor = ({
                         accounts={accounts}
                         form={form}
                         index={index}
-                        isInvalid={Boolean(errorText)}
+                        isInvalid={isAccountInvalid(index, 'debitAccountId')}
                         label={t('line.debitOf', { lineNo })}
                         side="debitAccountId"
                       />
@@ -107,7 +128,7 @@ export const SampleEntryLinesEditor = ({
                         accounts={accounts}
                         form={form}
                         index={index}
-                        isInvalid={Boolean(errorText)}
+                        isInvalid={isAccountInvalid(index, 'creditAccountId')}
                         label={t('line.creditOf', { lineNo })}
                         side="creditAccountId"
                       />
@@ -151,10 +172,12 @@ export const SampleEntryLinesEditor = ({
           </DataGrid>
         </div>
       ) : null}
-      {errorText ? (
-        <p className={cn(styles.linesError, 'mindra-text-sm-regular')} role="alert">
-          {errorText}
-        </p>
+      {sentences.length > 0 ? (
+        <div className={cn(styles.linesError, 'mindra-text-sm-regular')} id={errorId} role="alert">
+          {sentences.map((sentence) => (
+            <div key={sentence}>{sentence}</div>
+          ))}
+        </div>
       ) : null}
       <Button
         className={styles.addLine}

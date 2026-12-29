@@ -4,7 +4,8 @@ import { EAuditModule, EPermissionAction, filterMisaAccounts } from '@finny/shar
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { isApiError, isConnectionLost } from '@/lib';
+import { ReadFailure } from '@/features/approval';
+import { isApiError, isConnectionLost, useKeptRead } from '@/lib';
 import { Button, Callout, Card, cn, useToast } from '@mindra-ui';
 
 import { useMisaAccountListQuery, useMisaAccountPageParams } from '../hooks';
@@ -20,7 +21,6 @@ import { useMisaAccountExport } from '../use-misa-account-export';
 import { MisaAccountBreadcrumb } from './misa-account-breadcrumb';
 import { MisaAccountEditDialog } from './misa-account-edit-dialog';
 import { MisaAccountFilters } from './misa-account-filters';
-import { MisaAccountLoadFailure } from './misa-account-load-failure';
 import { MisaAccountPagination } from './misa-account-pagination';
 import { MisaAccountTable } from './misa-account-table';
 import styles from './misa-account.module.css';
@@ -107,21 +107,20 @@ const MisaAccountListView = ({ lookup }: { lookup: IMisaAccount[] }) => {
 
 /** "Danh mục › Bảng tra tài khoản MISA cũ" (FIN-02 UC 4.6). */
 export const MisaAccountScreen = ({ loading, renderError }: IMisaAccountScreenProps) => {
-  const query = useMisaAccountListQuery();
+  const { data, failure } = useKeptRead(useMisaAccountListQuery(), { isKeptWhenRefused: true });
   const errorText = useMisaAccountErrorText();
-  const handleRetry = (): void => {
-    void query.refetch();
-  };
 
-  // A list read before stays on screen when reading it again fails.
-  if (query.data) return <MisaAccountListView lookup={query.data} />;
-  if (query.isPending) return loading;
-  if (isApiError(query.error, 403)) {
-    return <Callout title={errorText(query.error)} tone="destructive" />;
+  if (failure) {
+    if (isApiError(failure.error, 403)) {
+      return <Callout title={errorText(failure.error)} tone="destructive" />;
+    }
+    if (isConnectionLost(failure.error)) {
+      return (
+        <ReadFailure describeError={errorText} error={failure.error} onRetry={failure.onRetry} />
+      );
+    }
+    return renderError(failure);
   }
-  if (isConnectionLost(query.error)) {
-    return <MisaAccountLoadFailure onRetry={handleRetry} />;
-  }
-  const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-  return renderError({ onRetry: handleRetry, requestId });
+  if (!data) return loading;
+  return <MisaAccountListView lookup={data} />;
 };

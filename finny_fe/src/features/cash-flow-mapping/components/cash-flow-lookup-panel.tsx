@@ -2,7 +2,8 @@ import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { SharedAccountLookup } from '@/features/account';
-import { Badge, Button, Callout, Card, cn } from '@mindra-ui';
+import { ReadFailure } from '@/features/approval';
+import { Badge, Button, Card, cn } from '@mindra-ui';
 
 import { composeLookupText, composeMappingName, getMappingParts } from '../cash-flow-mapping-view';
 import { useCashFlowMappingChoicesQuery } from '../hooks';
@@ -97,7 +98,7 @@ const LookupResult = ({ result }: { result: ICashFlowLookup }) => {
 export const CashFlowLookupPanel = ({ onClose }: { onClose: () => void }) => {
   const { t } = useTranslation('cashFlowMapping');
   const errorText = useCashFlowMappingErrorText();
-  const { form, handleSubmit, isPending, error, result } = useCashFlowLookup();
+  const { form, handleSubmit, isPending, error, retry, result } = useCashFlowLookup();
 
   return (
     <Card aria-label={t('lookup.title')} className={cn(styles.card, styles.panel)} role="region">
@@ -115,7 +116,7 @@ export const CashFlowLookupPanel = ({ onClose }: { onClose: () => void }) => {
             {t('action.close')}
           </Button>
         </div>
-        {error ? <Callout title={errorText(error)} tone="destructive" /> : null}
+        {error ? <ReadFailure describeError={errorText} error={error} onRetry={retry} /> : null}
         {result ? <LookupResult result={result} /> : null}
       </form>
     </Card>

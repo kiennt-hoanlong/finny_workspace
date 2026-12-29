@@ -101,7 +101,7 @@ describe('getCompanySettingErrorText', () => {
   it('gives the common words to any other failure', () => {
     expect(
       getCompanySettingErrorText(refusal(403, EApiErrorCode.PermissionDenied), 'Mindra', t),
-    ).toBe('Bạn không có quyền thực hiện thao tác này.');
+    ).toBe('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên');
     expect(getCompanySettingErrorText(new NetworkError(), 'Mindra', t)).toBe(
       'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.',
     );

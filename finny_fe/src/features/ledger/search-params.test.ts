@@ -1,8 +1,8 @@
 import { ELedgerPartnerScope } from '@finny/shared';
 
 import {
+  accountLedgerSearchParams,
   movePeriodRange,
-  parseAsLedgerDay,
   resolveLedgerDays,
   resolvePeriodRange,
   toAccountLedgerRequest,
@@ -134,12 +134,16 @@ describe('resolveLedgerDays', () => {
   });
 });
 
-describe('parseAsLedgerDay', () => {
+describe('the days of a ledger in the address', () => {
   it('reads a day of the calendar and drops anything else', () => {
-    expect(parseAsLedgerDay.parse('2027-01-31')).toBe('2027-01-31');
-    expect(
-      ['2027-01-', '2027-02-30', '31/01/2027', ''].map((text) => parseAsLedgerDay.parse(text)),
-    ).toEqual([null, null, null, null]);
+    const { from } = accountLedgerSearchParams;
+    expect(from.parse('2027-01-31')).toBe('2027-01-31');
+    expect(['2027-01-', '2027-02-30', '31/01/2027', ''].map((text) => from.parse(text))).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 });
 

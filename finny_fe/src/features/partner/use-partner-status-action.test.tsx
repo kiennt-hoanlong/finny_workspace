@@ -280,7 +280,9 @@ describe('usePartnerStatusAction', () => {
 
       const callout = await within(dialog).findByRole('alert');
       expect(callout).toHaveTextContent('The status was not changed');
-      expect(callout).toHaveTextContent('You do not have permission to do this.');
+      expect(callout).toHaveTextContent(
+        'You do not have permission to do this. Contact your administrator',
+      );
       expect(within(dialog).getByRole('button', { name: 'Stop using' })).toBeEnabled();
 
       // Asked again, the dialog no longer shows the last failure.
@@ -300,7 +302,9 @@ describe('usePartnerStatusAction', () => {
 
       const callout = await screen.findByRole('alert');
       expect(callout).toHaveTextContent('Chưa đổi được trạng thái');
-      expect(callout).toHaveTextContent('Bạn không có quyền thực hiện thao tác này.');
+      expect(callout).toHaveTextContent(
+        'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+      );
       expect(callout.compareDocumentPosition(screen.getByRole('status'))).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
       );

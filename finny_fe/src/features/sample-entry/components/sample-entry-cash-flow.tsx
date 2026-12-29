@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey } from '@/lib';
-import { cn, Field, FieldError, FieldLabel } from '@mindra-ui';
+import { ReadFailure } from '@/features/approval';
+import { cn, Field, FieldLabel } from '@mindra-ui';
 
 import { composeCashFlowText } from '../sample-entry-view';
 import { useCashFlowTargets } from '../use-sample-entry-cash-flow';
+import { useSampleEntryErrorText } from '../use-sample-entry-error-text';
 import styles from './sample-entry.module.css';
 
 import type { ICashFlowTarget, ISampleEntry } from '@finny/shared';
@@ -36,8 +37,8 @@ interface ISampleEntryCashFlowFieldProps {
  */
 export const SampleEntryCashFlowField = ({ form, entry }: ISampleEntryCashFlowFieldProps) => {
   const { t } = useTranslation('sampleEntry');
-  const { t: tCommon } = useTranslation('common');
-  const { targets, error } = useCashFlowTargets(form, entry);
+  const errorText = useSampleEntryErrorText();
+  const { targets, error, retry } = useCashFlowTargets(form, entry);
 
   if (targets.length === 0 && !error) return null;
   return (
@@ -49,7 +50,7 @@ export const SampleEntryCashFlowField = ({ form, entry }: ISampleEntryCashFlowFi
       >
         {targets.map((target) => composeCashFlowText(t, target)).join('\n')}
       </output>
-      {error ? <FieldError>{tCommon(getErrorTextKey(error))}</FieldError> : null}
+      {error ? <ReadFailure describeError={errorText} error={error} onRetry={retry} /> : null}
     </Field>
   );
 };

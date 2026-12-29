@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
+import { useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -52,7 +53,6 @@ export const SubItemFormDialog = ({
   const form = useSubItemForm(subItem);
   const create = useCreateSubItemMutation(onSaved);
   const update = useUpdateSubItemMutation(onSaved);
-  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   // What the fields held when Lưu was pressed: a refusal of the backend stays under its field
   // only while the field still holds it.
   const [sentValues, setSentValues] = useState<ISubItemFormValues | null>(null);
@@ -61,6 +61,7 @@ export const SubItemFormDialog = ({
   // Read while rendering, so the form tracks them.
   const { errors, isDirty } = form.formState;
 
+  const leaving = useFormLeave({ isDirty, onClose });
   const errorOf = (field: keyof ISubItemFormValues): string | undefined => {
     const message = errors[field]?.message;
     if (message) return t(message);
@@ -72,14 +73,10 @@ export const SubItemFormDialog = ({
     if (subItem) update.mutate({ projectId: project.id, subItemId: subItem.id, input });
     else create.mutate({ projectId: project.id, input });
   };
-  const handleCancel = (): void => {
-    if (isDirty) setIsAskingToLeave(true);
-    else onClose();
-  };
 
   return (
     <>
-      <Dialog open className={styles.dialog} onOpenChange={handleCancel}>
+      <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
         <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
           <DialogHeader>
             <DialogTitle>
@@ -102,7 +99,7 @@ export const SubItemFormDialog = ({
             ) : null}
           </div>
           <DialogFooter>
-            <Button onClick={handleCancel} type="button" variant="outline">
+            <Button onClick={leaving.requestClose} type="button" variant="outline">
               {t('action.cancel')}
             </Button>
             <Button disabled={save.isPending} type="submit">
@@ -111,11 +108,7 @@ export const SubItemFormDialog = ({
           </DialogFooter>
         </form>
       </Dialog>
-      <LeaveFormQuestion
-        isOpen={isAskingToLeave}
-        onLeave={onClose}
-        onStay={() => setIsAskingToLeave(false)}
-      />
+      <LeaveFormQuestion {...leaving.question} />
     </>
   );
 };

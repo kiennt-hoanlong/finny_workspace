@@ -4,7 +4,7 @@ import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { isApiError } from '@/lib';
+import { isApiError, useKeptRead } from '@/lib';
 import { Button, Callout, Card, cn, useToast } from '@mindra-ui';
 
 import { getKeyAfterDelete } from '../currency-view';
@@ -134,19 +134,15 @@ const CurrencyListView = ({ rows }: { rows: ICurrency[] }) => {
  * the administrator role, shows its sentence in the page's place.
  */
 export const CurrencyScreen = ({ loading, renderError }: ICurrencyScreenProps) => {
-  const query = useCurrencyListQuery();
+  const { data, failure } = useKeptRead(useCurrencyListQuery());
   const errorText = useCurrencyErrorText();
 
-  if (query.isPending) return loading;
-  if (query.isError) {
-    if (isApiError(query.error, 403)) {
-      return <Callout title={errorText(query.error)} tone="destructive" />;
+  if (failure) {
+    if (isApiError(failure.error, 403)) {
+      return <Callout title={errorText(failure.error)} tone="destructive" />;
     }
-    const requestId = isApiError(query.error) ? query.error.requestId : undefined;
-    const handleRetry = (): void => {
-      void query.refetch();
-    };
-    return renderError({ onRetry: handleRetry, requestId });
+    return renderError(failure);
   }
-  return <CurrencyListView rows={query.data} />;
+  if (!data) return loading;
+  return <CurrencyListView rows={data} />;
 };

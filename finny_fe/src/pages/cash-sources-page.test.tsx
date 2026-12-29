@@ -10,10 +10,11 @@ import {
   FOREIGN_BANK_CODE,
   UPLOAD_FILE_MAX_BYTES,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { composeApprovalTargetPath } from '@/features/approval';
 import {
   cashSourceOptionsFixture,
   hoanLongFixture,
@@ -47,6 +48,8 @@ const TM = makeCashSource({
   confirmationFile: null,
 });
 const LOCKED = 'Đang chờ Tổng giám đốc xác nhận';
+const BANK_REQUIRED =
+  'Nguồn tiền ngân hàng chưa có ngân hàng hoặc số tài khoản. Hãy chọn ngân hàng và nhập số tài khoản';
 const CONNECTION_LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
 
 interface IRenderOptions {
@@ -83,11 +86,21 @@ const renderSources = ({
       () => new HttpResponse(null, { status: 204 }),
     ),
   );
-  renderFin02App({ routes, route, actions, canViewLedger });
-  return db;
+  const { router } = renderFin02App({ routes, route, actions, canViewLedger });
+  return Object.assign(db, { router });
 };
 
 const rowOf = async (code: string) => screen.findByRole('row', { name: new RegExp(`^${code} `) });
+
+const rowOfNow = (code: string) => screen.queryByRole('row', { name: new RegExp(`^${code} `) });
+
+/** Lets a read or a turn of the filter that must not come have its time. */
+const settle = async () =>
+  act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 150);
+    });
+  });
 
 const press = async (name: string, inside: HTMLElement = document.body) =>
   userEvent.click(within(inside).getByRole('button', { name }));
@@ -102,6 +115,23 @@ const chooseInMenu = async (name: string, row: HTMLElement) => {
 const openMenu = async (row: HTMLElement) => {
   await userEvent.click(within(row).getByRole('button', { name: /^Thao tác khác của / }));
   return screen.findByRole('menu');
+};
+
+/** The backend refusing a form: the fields it found wrong, each with its code. */
+const refuseFields = (fields: [field: string, code: EApiErrorCode][]) =>
+  HttpResponse.json(
+    {
+      code: EApiErrorCode.FieldsRejected,
+      fieldErrors: fields.map(([field, code]) => ({ field, code, mentions: [] })),
+    },
+    { status: 400 },
+  );
+
+/** The label, the box and the sentence under it. */
+const fieldOf = (box: HTMLElement): HTMLElement => {
+  const field = box.closest<HTMLElement>('[role="group"]');
+  if (!field) throw new Error('The box stands in no field');
+  return field;
 };
 
 const saved = (source: ICashSource, warnings: ECashSourceWarning[] = []): ICashSourceSaved => ({
@@ -232,6 +262,40 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       expect(within(row).queryByRole('button', { name: /Hiện/ })).not.toBeInTheDocument();
     });
 
+    it.each([
+      {
+        name: 'a lost connection',
+        answer: () => HttpResponse.error(),
+        text: 'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.',
+      },
+      {
+        name: 'a refusal',
+        answer: () => HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
+        text: 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+      },
+    ])('E110 says why "Hiện" failed after $name, and asks again', async ({ answer, text }) => {
+      renderSources({
+        rows: [{ ...VCB, accountNumber: '********3456', isAccountNumberMasked: true }],
+        actions: [View],
+      });
+      server.use(http.get('*/api/backend/cash-sources/:id/account-number', answer));
+      const row = await rowOf('VCB-HL');
+
+      await press('Hiện số tài khoản VCB-HL', row);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(text);
+      expect(row).toHaveTextContent('********3456');
+
+      server.use(
+        http.get('*/api/backend/cash-sources/:id/account-number', () =>
+          HttpResponse.json({ accountNumber: '0071000123456' }),
+        ),
+      );
+      await press('Hiện số tài khoản VCB-HL', row);
+
+      expect(await within(row).findByText('0071000123456')).toBeInTheDocument();
+    });
+
     it('E25 shows 50 rows a page, row 51 on page two, and sorts by the header pressed', async () => {
       const many = Array.from({ length: 51 }, (_, index) => {
         const number = String(index + 1).padStart(2, '0');
@@ -269,6 +333,186 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       const row = await rowOf('NT-55');
       expect(row).toHaveAttribute('aria-selected', 'true');
       expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(row);
+    });
+
+    describe('"Mở bản ghi đích" of a request (FIN-21 4.9 bước 5, Bảng 4.9b dòng 10)', () => {
+      const STOPPED = makeCashSource({ status: ECashSourceStatus.Inactive });
+      const ALL_BUT_INACTIVE = 'Tất cả, trừ Ngừng dùng';
+      const statusFilter = () => screen.getByRole('combobox', { name: 'Trạng thái' });
+
+      const requestLink = (id: string) =>
+        composeApprovalTargetPath(EApprovalTargetType.CashSource, id);
+      /** Shows an address in the app already open, by a press, "Back" or F5. */
+      const show = async (router: ReturnType<typeof renderSources>['router'], url: string) => {
+        // nuqs reads and writes the window, which a memory router does not move.
+        window.history.replaceState(null, '', url);
+        await act(async () => router.navigate(url));
+      };
+      /** Leaves for another page and comes back to the address the list was left at. */
+      const leaveAndComeBack = async (router: ReturnType<typeof renderSources>['router']) => {
+        const left = `${ROUTE}${window.location.search}`;
+        await show(router, '/catalogs/currencies');
+        await screen.findByRole('heading', { name: 'Loại tiền', level: 1 });
+        await show(router, left);
+      };
+
+      /** A backend that leaves inactive sources out unless asked, and reads one source alone. */
+      const openAt = (rows: ICashSource[], route: string) => {
+        const { router } = renderSources({ route });
+        const reads: string[] = [];
+        server.use(
+          http.get('*/api/backend/cash-sources', ({ request }) => {
+            const { searchParams } = new URL(request.url);
+            const status = searchParams.get('status');
+            const kind = searchParams.get('kind');
+            return HttpResponse.json(
+              rows
+                .filter((row) => kind === null || row.kind === kind)
+                .filter((row) =>
+                  status === null
+                    ? row.status !== ECashSourceStatus.Inactive
+                    : row.status === status,
+                ),
+            );
+          }),
+          http.get('*/api/backend/cash-sources/:id', ({ params }) => {
+            reads.push(String(params.id));
+            const row = rows.find((item) => item.id === params.id);
+            return row
+              ? HttpResponse.json(row)
+              : HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 });
+          }),
+        );
+        return { reads, router };
+      };
+      const openLink = (rows: ICashSource[], id: string) => openAt(rows, requestLink(id));
+
+      it('H121 of a source out of use sets the filter to "Ngừng dùng" and selects it', async () => {
+        openLink([TM, STOPPED], 'cs-vcb');
+
+        expect(await rowOf('VCB-HL')).toHaveAttribute('aria-selected', 'true');
+        expect(statusFilter()).toHaveTextContent('Ngừng dùng');
+        expect(statusFilter()).not.toHaveTextContent(ALL_BUT_INACTIVE);
+      });
+
+      it('E117 the user may turn the filter back: it is set on opening only', async () => {
+        openLink([TM, STOPPED], 'cs-vcb');
+        await rowOf('VCB-HL');
+
+        await userEvent.click(statusFilter());
+        await userEvent.click(await screen.findByRole('option', { name: ALL_BUT_INACTIVE }));
+
+        expect(await rowOf('TM-HL')).toBeInTheDocument();
+        expect(screen.queryByRole('row', { name: /^VCB-HL / })).not.toBeInTheDocument();
+        expect(statusFilter()).toHaveTextContent(ALL_BUT_INACTIVE);
+      });
+
+      it.each([
+        ['E115 in use', VCB],
+        ['E118 waiting to be created', makeCashSource({ status: ECashSourceStatus.Pending })],
+      ])('%s: the filter stays and the source is selected', async (_case, source) => {
+        const { reads } = openLink([TM, source], 'cs-vcb');
+
+        expect(await rowOf('VCB-HL')).toHaveAttribute('aria-selected', 'true');
+        expect(statusFilter()).toHaveTextContent(ALL_BUT_INACTIVE);
+        expect(reads).toEqual([]);
+      });
+
+      it('E116 of a source that is gone opens the list as usual, and says nothing', async () => {
+        openLink([TM], 'cs-gone');
+
+        expect(await rowOf('TM-HL')).toHaveAttribute('aria-selected', 'false');
+        expect(statusFilter()).toHaveTextContent(ALL_BUT_INACTIVE);
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      });
+
+      it('E120 a source stopped since the list was last seen is found too', async () => {
+        const rows = [TM, VCB];
+        const { router } = openAt(rows, ROUTE);
+        await rowOf('VCB-HL');
+        await act(async () => router.navigate('/catalogs/currencies'));
+        rows[1] = STOPPED;
+
+        await show(router, requestLink('cs-vcb'));
+
+        await waitFor(() => expect(statusFilter()).not.toHaveTextContent(ALL_BUT_INACTIVE));
+        expect(await rowOf('VCB-HL')).toHaveAttribute('aria-selected', 'true');
+      });
+
+      it('E121 the filter turned back stays so after leaving and "Back", or F5', async () => {
+        const { router } = openLink([TM, STOPPED], 'cs-vcb');
+        await rowOf('VCB-HL');
+        await userEvent.click(statusFilter());
+        await userEvent.click(await screen.findByRole('option', { name: ALL_BUT_INACTIVE }));
+        await rowOf('TM-HL');
+        // The address follows the filter a moment later than the rows (nuqs holds quick updates back).
+        await waitFor(() => expect(window.location.search).toBe('?source=cs-vcb'));
+
+        await leaveAndComeBack(router);
+
+        expect(await rowOf('TM-HL')).toBeInTheDocument();
+        await settle();
+        expect(statusFilter()).toHaveTextContent(ALL_BUT_INACTIVE);
+        expect(rowOfNow('TM-HL')).toBeInTheDocument();
+      });
+
+      it('E122 a source selected by a write, stopped since, turns no filter on "Back"', async () => {
+        const rows = [TM, VCB];
+        const { router } = openAt(rows, `${ROUTE}?source=cs-vcb`);
+        await rowOf('VCB-HL');
+        rows[1] = STOPPED;
+
+        await leaveAndComeBack(router);
+
+        await waitFor(() => expect(rowOfNow('VCB-HL')).not.toBeInTheDocument());
+        await settle();
+        expect(statusFilter()).toHaveTextContent(ALL_BUT_INACTIVE);
+        expect(rowOfNow('TM-HL')).toBeInTheDocument();
+      });
+
+      it.each([
+        ['a kind', 'kind=CASH'],
+        ['"Thiếu tệp"', 'missingFile=true'],
+      ])('E123 a list filtered by %s keeps its filters', async (_case, filter) => {
+        openAt([TM, STOPPED], `${requestLink('cs-vcb')}&${filter}`);
+
+        await rowOf('TM-HL');
+        await settle();
+        expect(statusFilter()).toHaveTextContent(ALL_BUT_INACTIVE);
+        expect(rowOfNow('TM-HL')).toBeInTheDocument();
+      });
+
+      it('E124 once followed, the address keeps the source and drops the mark of the link', async () => {
+        openLink([TM, VCB], 'cs-vcb');
+        await rowOf('VCB-HL');
+
+        await waitFor(() => expect(window.location.search).toBe('?source=cs-vcb'));
+      });
+
+      it('E125 an address whose id is no id opens the list as usual, and says nothing', async () => {
+        openLink([TM], 'abc');
+        server.use(
+          http.get('*/api/backend/cash-sources/:id', () =>
+            HttpResponse.json({ code: EApiErrorCode.BadRequest }, { status: 400 }),
+          ),
+        );
+
+        await rowOf('TM-HL');
+        await settle();
+        expect(rowOfNow('TM-HL')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Tải lại' })).not.toBeInTheDocument();
+      });
+
+      it('E119 a connection lost while the source is read is told, with "Tải lại"', async () => {
+        openLink([TM, STOPPED], 'cs-vcb');
+        server.use(
+          http.get('*/api/backend/cash-sources/:id', () => HttpResponse.error(), { once: true }),
+        );
+
+        await userEvent.click(await screen.findByRole('button', { name: 'Tải lại' }));
+
+        expect(await rowOf('VCB-HL')).toHaveAttribute('aria-selected', 'true');
+      });
     });
 
     it('says so when the filters leave no source', async () => {
@@ -504,7 +748,7 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
           ),
         );
 
-      it('H34 is not offered for a bank source, nor asked of an e-wallet', async () => {
+      it('H34 is offered neither for a bank source nor for an e-wallet', async () => {
         renderSources();
         serveBanks();
         const dialog = await openAddForm();
@@ -516,11 +760,9 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         await userEvent.click(within(dialog).getByRole('combobox', { name: 'Loại nguồn' }));
         await userEvent.click(await screen.findByRole('option', { name: 'Ví điện tử' }));
 
-        await userEvent.type(
-          within(dialog).getByRole('textbox', { name: 'Nhà cung cấp ví' }),
-          'Mo',
-        );
-        expect(screen.queryByRole('option')).not.toBeInTheDocument();
+        await userEvent.click(within(dialog).getByRole('combobox', { name: 'Nhà cung cấp ví' }));
+        expect(await screen.findByRole('option', { name: /Vietcombank/ })).toBeInTheDocument();
+        expect(screen.queryByRole('option', { name: /nước ngoài/ })).not.toBeInTheDocument();
       });
 
       it('E97 still shows on a source that has it', async () => {
@@ -533,6 +775,189 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
 
         expect(await within(dialog).findByDisplayValue('Ngân hàng nước ngoài')).toBeInTheDocument();
       });
+    });
+
+    describe('the provider of an e-wallet (Bảng 4.16 dòng 5)', () => {
+      const openWalletForm = async () => {
+        renderSources();
+        const checked: unknown[] = [];
+        server.use(
+          http.post('*/api/backend/cash-sources/check', async ({ request }) => {
+            checked.push(await request.json());
+            return HttpResponse.json({ warnings: [] });
+          }),
+        );
+        const dialog = await openAddForm();
+        await fillAddForm(dialog);
+        // The bank picked by `fillAddForm` for a bank source: the wallet starts with none.
+        await userEvent.click(within(dialog).getByRole('combobox', { name: 'Loại nguồn' }));
+        await userEvent.click(await screen.findByRole('option', { name: 'Ví điện tử' }));
+        const box = within(dialog).getByRole('combobox', { name: 'Nhà cung cấp ví' });
+        await userEvent.clear(box);
+        return { dialog, box, checked };
+      };
+      const save = async (dialog: HTMLElement) => {
+        await press('Lưu', dialog);
+        await screen.findByRole('dialog', { name: 'Gửi Tổng giám đốc xác nhận' });
+      };
+
+      it('H115 sends the bank picked in the catalogue', async () => {
+        const { dialog, box, checked } = await openWalletForm();
+        await userEvent.type(box, 'viet');
+        await userEvent.click(await screen.findByRole('option', { name: /Vietcombank/ }));
+        expect(box).toHaveValue('Vietcombank');
+        await save(dialog);
+
+        expect(checked).toEqual([
+          expect.objectContaining({ kind: 'E_WALLET', bankId: 'bk-1', walletProvider: null }),
+        ]);
+      });
+
+      it('H116 keeps and sends a name typed that is no bank', async () => {
+        const { dialog, box, checked } = await openWalletForm();
+        await userEvent.type(box, 'MoMo');
+        await userEvent.tab();
+        expect(box).toHaveValue('MoMo');
+        await save(dialog);
+
+        expect(checked).toEqual([
+          expect.objectContaining({ kind: 'E_WALLET', bankId: null, walletProvider: 'MoMo' }),
+        ]);
+      });
+
+      it('cuts a pasted name at 200 characters and says so until it changes', async () => {
+        const { dialog, box } = await openWalletForm();
+        await userEvent.click(box);
+        await userEvent.paste('x'.repeat(201));
+        const note = await within(dialog).findByText(
+          'Nhà cung cấp ví tối đa 200 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+        );
+        expect(box).toHaveValue('x'.repeat(200));
+        expect(box).toHaveAccessibleDescription(note.textContent);
+
+        await userEvent.type(box, '{Backspace}');
+        expect(note).not.toBeInTheDocument();
+      });
+
+      it('R120 tells a bank the backend refuses under the field', async () => {
+        const { dialog, box } = await openWalletForm();
+        server.use(
+          http.post('*/api/backend/cash-sources/check', () =>
+            refuseFields([['bankId', EApiErrorCode.CashSourceBankRequired]]),
+          ),
+        );
+        await press('Lưu', dialog);
+
+        await waitFor(() => expect(box).toHaveAttribute('aria-invalid', 'true'));
+        expect(within(fieldOf(box)).getByRole('alert')).toHaveTextContent(BANK_REQUIRED);
+      });
+    });
+
+    it.each([
+      ['R118 the account number', ['accountNumber'], ['Số tài khoản']],
+      ['R119 the bank', ['bankId'], ['Ngân hàng']],
+      ['R119 both', ['bankId', 'accountNumber'], ['Ngân hàng', 'Số tài khoản']],
+    ])('3c is told under each field missing: %s', async (_case, fields, labels) => {
+      renderSources();
+      server.use(
+        http.post('*/api/backend/cash-sources/check', () =>
+          refuseFields(fields.map((field) => [field, EApiErrorCode.CashSourceBankRequired])),
+        ),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      await press('Lưu', dialog);
+
+      expect(await within(dialog).findAllByText(BANK_REQUIRED)).toHaveLength(labels.length);
+      ['Ngân hàng', 'Số tài khoản'].forEach((label) => {
+        const box = within(dialog).getByLabelText(label);
+        const isMissing = labels.includes(label);
+        expect(box).toHaveAttribute('aria-invalid', String(isMissing));
+        expect(within(fieldOf(box)).queryAllByText(BANK_REQUIRED)).toHaveLength(isMissing ? 1 : 0);
+      });
+    });
+
+    describe('E108 a refusal goes once what it is about changes', () => {
+      const saveRefused = async (fields: [string, EApiErrorCode][]): Promise<HTMLElement> => {
+        renderSources();
+        server.use(http.post('*/api/backend/cash-sources/check', () => refuseFields(fields)));
+        const dialog = await openAddForm();
+        await fillAddForm(dialog);
+        // The code is sent without its spaces: they are no change of it.
+        await userEvent.type(within(dialog).getByLabelText('Mã nguồn tiền'), ' ');
+        await press('Lưu', dialog);
+        await waitFor(() =>
+          expect(within(dialog).queryAllByRole('alert')).toHaveLength(fields.length),
+        );
+        return dialog;
+      };
+
+      it('3c, once the kind is an e-wallet, which needs neither the bank nor the number', async () => {
+        const dialog = await saveRefused([
+          ['bankId', EApiErrorCode.CashSourceBankRequired],
+          ['accountNumber', EApiErrorCode.CashSourceBankRequired],
+        ]);
+        await userEvent.click(within(dialog).getByRole('combobox', { name: 'Loại nguồn' }));
+        await userEvent.click(await screen.findByRole('option', { name: 'Ví điện tử' }));
+
+        expect(within(dialog).queryByText(BANK_REQUIRED)).not.toBeInTheDocument();
+        ['Nhà cung cấp ví', 'Số tài khoản'].forEach((label) =>
+          expect(within(dialog).getByLabelText(label)).toHaveAttribute('aria-invalid', 'false'),
+        );
+      });
+
+      it('only the one of the field typed in, the others staying', async () => {
+        const dialog = await saveRefused([
+          ['accountNumber', EApiErrorCode.CashSourceBankRequired],
+          ['minBalance', EApiErrorCode.CashSourceAmountNegative],
+          ['accountId', EApiErrorCode.CashSourceAccountMismatch],
+        ]);
+        await userEvent.type(within(dialog).getByLabelText('Số tài khoản'), '1');
+
+        expect(within(dialog).queryByText(BANK_REQUIRED)).not.toBeInTheDocument();
+        expect(within(dialog).getAllByRole('alert')).toHaveLength(2);
+      });
+
+      it('of the account, once the kind it did not fit changes', async () => {
+        const dialog = await saveRefused([['accountId', EApiErrorCode.CashSourceAccountMismatch]]);
+        await userEvent.click(within(dialog).getByRole('combobox', { name: 'Loại nguồn' }));
+        await userEvent.click(await screen.findByRole('option', { name: 'Tiền mặt' }));
+
+        expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+      });
+    });
+
+    it('R116, E106 keeps the minus sign, and tells 3d and 3e each under its field', async () => {
+      renderSources();
+      const checked: unknown[] = [];
+      server.use(
+        http.post('*/api/backend/cash-sources/check', async ({ request }) => {
+          checked.push(await request.json());
+          return refuseFields([
+            ['minBalance', EApiErrorCode.CashSourceAmountNegative],
+            ['maxCashBalance', EApiErrorCode.CashSourceMaxBalanceRequired],
+          ]);
+        }),
+      );
+      const dialog = await openAddForm();
+      await fillAddForm(dialog);
+      const minimum = within(dialog).getByLabelText('Số dư tối thiểu');
+      const maximum = within(dialog).getByLabelText('Mức tồn quỹ tối đa');
+      await userEvent.type(minimum, '-5000000');
+      await userEvent.tab();
+      expect(minimum).toHaveValue('-5.000.000,00');
+      await press('Lưu', dialog);
+
+      await waitFor(() => expect(minimum).toHaveAttribute('aria-invalid', 'true'));
+      expect(within(fieldOf(minimum)).getByRole('alert')).toHaveTextContent(
+        'Giá trị không được nhỏ hơn 0. Hãy nhập lại',
+      );
+      expect(within(fieldOf(maximum)).getByRole('alert')).toHaveTextContent(
+        /^Quỹ tiền mặt chưa có mức tồn quỹ tối đa/,
+      );
+      expect(checked).toEqual([
+        expect.objectContaining({ minBalance: -5_000_000, maxCashBalance: null }),
+      ]);
     });
 
     it('R107 a confirmation whose upload is lost is asked for again, never sent again by itself', async () => {
@@ -902,6 +1327,58 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
       ]);
     });
 
+    it('R117 an edit takes a negative maximum to the backend, which refuses it there', async () => {
+      renderSources();
+      const bodies: unknown[] = [];
+      server.use(
+        http.patch('*/api/backend/cash-sources/:id', async ({ request }) => {
+          bodies.push(await request.json());
+          return refuseFields([['maxCashBalance', EApiErrorCode.CashSourceAmountNegative]]);
+        }),
+      );
+      await press('Sửa', await rowOf('VCB-HL'));
+      const dialog = await screen.findByRole('dialog', { name: 'Sửa nguồn tiền VCB-HL' });
+      const maximum = within(dialog).getByLabelText('Mức tồn quỹ tối đa');
+      await userEvent.type(maximum, '-1');
+      await press('Lưu', dialog);
+
+      await waitFor(() => expect(maximum).toHaveAttribute('aria-invalid', 'true'));
+      expect(within(fieldOf(maximum)).getByRole('alert')).toHaveTextContent(
+        'Giá trị không được nhỏ hơn 0. Hãy nhập lại',
+      );
+      expect(bodies).toEqual([expect.objectContaining({ maxCashBalance: -1 })]);
+    });
+
+    it.each([
+      ['picked', { id: 'bk-1', shortName: 'Vietcombank' }, null, 'Vietcombank'],
+      ['typed', null, 'MoMo', 'MoMo'],
+    ])(
+      'E107 the provider of a confirmed e-wallet, %s, is read only and sent back as it was',
+      async (_case, bank, walletProvider, shown) => {
+        const wallet = { ...VCB, kind: ECashSourceKind.EWallet, bank, walletProvider };
+        renderSources({ rows: [wallet] });
+        const bodies: unknown[] = [];
+        server.use(
+          http.patch('*/api/backend/cash-sources/:id', async ({ request }) => {
+            bodies.push(await request.json());
+            return HttpResponse.json(saved(wallet));
+          }),
+        );
+        await press('Sửa', await rowOf('VCB-HL'));
+        const dialog = await screen.findByRole('dialog', { name: 'Sửa nguồn tiền VCB-HL' });
+        const provider = within(dialog).getByLabelText('Nhà cung cấp ví');
+        expect(provider).toHaveValue(shown);
+        expect(provider).toHaveAttribute('readonly');
+        await userEvent.type(within(dialog).getByLabelText('Tên nguồn tiền'), ' 2');
+        await press('Lưu', dialog);
+
+        expect(await screen.findByText('Đã lưu nguồn tiền VCB-HL')).toBeInTheDocument();
+        expect(bodies).toEqual([
+          expect.objectContaining({ bankId: bank?.id ?? null, walletProvider }),
+        ]);
+      },
+    );
+
     it('E21 an inactive source edits its name only', async () => {
       renderSources({ rows: [{ ...VCB, status: ECashSourceStatus.Inactive }] });
       await press('Sửa', await rowOf('VCB-HL'));
@@ -978,6 +1455,20 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       },
     );
+
+    it('the check before "Ngừng dùng" got no answer: never says that data was not saved', async () => {
+      renderSources();
+      server.use(
+        http.post('*/api/backend/cash-sources/:id/deactivate/check', () => HttpResponse.error()),
+      );
+      await chooseInMenu('Ngừng dùng', await rowOf('VCB-HL'));
+
+      expect(
+        await screen.findByText('Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Dữ liệu chưa được lưu/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
 
     it('H24, H104 "Ngừng dùng" opens the send dialog in the place of its question', async () => {
       renderSources();

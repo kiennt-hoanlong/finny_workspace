@@ -20,7 +20,9 @@ import {
   companyPageFixture,
   composeHistoryEntry,
   composeHistoryPage,
+  expectDayRefused,
   hoanLongFixture,
+  retypeDay,
   server,
   sessionUserFixture,
   stubModalDialogs,
@@ -327,6 +329,27 @@ describe('company pages', () => {
       expect(screen.getByRole('textbox', { name: 'Từ ngày' })).toBeInTheDocument();
     });
 
+    it('US-07 E31 narrows the history by no day that does not exist', async () => {
+      const queries: string[] = [];
+      server.use(
+        http.get('*/api/backend/companies/:id/history', ({ request }) => {
+          queries.push(new URL(request.url).search);
+          return HttpResponse.json({
+            items: [],
+            meta: { page: 1, limit: 50, total: 0, totalPages: 0 },
+          });
+        }),
+      );
+      renderApp(MDR_PATH);
+      await userEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thay đổi' }));
+      await screen.findByRole('region', { name: 'Lịch sử thay đổi · MDR' });
+      const to = screen.getByRole('textbox', { name: 'Đến ngày' });
+      await retypeDay(to, '31/06/2027');
+
+      await expectDayRefused(to, 'Đến ngày', '31/06/2027');
+      expect(queries).toEqual(['?page=1&limit=20']);
+    });
+
     it('says the company does not exist for an unknown id', async () => {
       server.use(
         http.get('*/api/backend/companies/:id', () =>
@@ -467,7 +490,7 @@ describe('company pages', () => {
       await press('Lưu');
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Bạn không có quyền thực hiện thao tác này.',
+        'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
       );
     });
   });

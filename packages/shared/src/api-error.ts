@@ -369,6 +369,15 @@ export const EApiErrorCode = {
   AccountParentNotActive: 'ACCOUNT_PARENT_NOT_ACTIVE',
   /** The account is no longer in the status the request expects: someone changed it first. */
   AccountStatusChanged: 'ACCOUNT_STATUS_CHANGED',
+  /**
+   * Someone else saved the account after the form read it (MSG-CHUNG-02). `mentions`: the code, who,
+   * their role at the working company (empty when several or none), when (ISO date-time).
+   */
+  AccountChanged: 'ACCOUNT_CHANGED',
+  /** MSG-CHUNG-03: the caller saved it themselves since. `mentions`: the code, when (ISO date-time). */
+  AccountChangedByYou: 'ACCOUNT_CHANGED_BY_YOU',
+  /** MSG-CHUNG-10: the account was deleted since it was read. `mentions`: as `AccountChanged`. */
+  AccountRemoved: 'ACCOUNT_REMOVED',
   /** 3a: a child account or another catalogue uses it (QT-02). */
   AccountInUse: 'ACCOUNT_IN_USE',
   /** 1a (QT-10): the books leave something on it. `details`: one `IAccountBalanceRefusal`. */
@@ -450,6 +459,8 @@ export const EApiErrorCode = {
   PeriodNotLastLocked: 'PERIOD_NOT_LAST_LOCKED',
   /** Mở lại 3a: no reason, or only spaces, in the dialog "Mở lại kỳ". */
   PeriodReopenReasonRequired: 'PERIOD_REOPEN_REASON_REQUIRED',
+  /** FIN-02 2.3 row 9: a reason of a lock or a reopening over 1.000 characters. */
+  PeriodLockReasonTooLong: 'PERIOD_LOCK_REASON_TOO_LONG',
   /** A file of a posted entry of a locked period neither comes nor goes (QT-11 f). */
   AttachmentPeriodLocked: 'ATTACHMENT_PERIOD_LOCKED',
   AttachmentReasonRequired: 'ATTACHMENT_REASON_REQUIRED',
@@ -849,6 +860,11 @@ export const EApiErrorCode = {
   PolicyRegulationRequired: 'POLICY_REGULATION_REQUIRED',
   /** Lựa chọn 5e (QT-35 e). */
   PolicyReasonRequired: 'POLICY_REASON_REQUIRED',
+  /**
+   * Mục 2.3 dòng 9 (MSG-CHUNG-21): "Lý do" of a policy choice over 1.000 characters, sent around
+   * the form.
+   */
+  PolicyReasonTooLong: 'POLICY_REASON_TOO_LONG',
   /** Lựa chọn 5c (QT-35 b). */
   PolicyLegalBasisRequired: 'POLICY_LEGAL_BASIS_REQUIRED',
   /** Bảng 4.7b (MSG-CHUNG-21): a value over 500 characters, sent around the form. */
@@ -865,14 +881,30 @@ export const EApiErrorCode = {
   PolicyYearAlreadyApplied: 'POLICY_YEAR_ALREADY_APPLIED',
   /** 5b (QT-36 a): applied, with an entry posted in the year (mentions: the year, the next one). */
   PolicyYearLocked: 'POLICY_YEAR_LOCKED',
+  /**
+   * MSG-CHUNG-02: someone else saved the choice after it was read. `mentions`: its key, the year,
+   * then who, their role at the working company (empty when several or none), when (ISO date-time).
+   */
+  PolicyChoiceChanged: 'POLICY_CHOICE_CHANGED',
+  /** MSG-CHUNG-03: the caller saved it themselves since. `mentions`: its key, the year, when. */
+  PolicyChoiceChangedByYou: 'POLICY_CHOICE_CHANGED_BY_YOU',
   /** Tham số 3a. `mentions`: the setting key. */
   ControlValueOutOfRange: 'CONTROL_VALUE_OUT_OF_RANGE',
   /** Tham số 3a, confirmation off: no reason. */
   ControlReasonRequired: 'CONTROL_REASON_REQUIRED',
+  /** Mục 2.3 dòng 9 (MSG-CHUNG-21), confirmation off: over 1.000 characters. */
+  ControlReasonTooLong: 'CONTROL_REASON_TOO_LONG',
   /** Lựa chọn của Tổng giám đốc 2a (QT-88 b). `mentions`: the company. */
   CeoOptionNotCeo: 'CEO_OPTION_NOT_CEO',
   /** A parameter key sent to the CEO options route, or the other way round. */
   ControlSettingWrongGroup: 'CONTROL_SETTING_WRONG_GROUP',
+  /**
+   * MSG-CHUNG-02, a parameter or a CEO option. `mentions`: its key, then who, their role, when, as
+   * `PolicyChoiceChanged`.
+   */
+  ControlSettingChanged: 'CONTROL_SETTING_CHANGED',
+  /** MSG-CHUNG-03. `mentions`: its key, when. */
+  ControlSettingChangedByYou: 'CONTROL_SETTING_CHANGED_BY_YOU',
   /** UC 4.2 nhánh 4e (QT-12): the company has no regulation on accounts; save anyway or declare. */
   AccountRegulationMissing: 'ACCOUNT_REGULATION_MISSING',
   /** UC 4.2 luồng sửa 3a (QT-11 c). */

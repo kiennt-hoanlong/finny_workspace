@@ -1,11 +1,14 @@
 import { useTranslation } from 'react-i18next';
 
+import { ReadFailure } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
-import { Button, Callout, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
+import { useKeptRead } from '@/lib';
+import { Button, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
 import {
   getLockedDescriptionKey,
   getMonthlyPeriods,
+  getPeriodLabel,
   toCreateFormValues,
   toEditFormValues,
 } from '../fiscal-year-view';
@@ -33,16 +36,16 @@ interface IFormDefaultsProps {
 const FormDefaults = ({ title, onClose, children }: IFormDefaultsProps) => {
   const { t } = useTranslation('fiscalYear');
   const errorText = useFiscalYearErrorText();
-  const { data, error } = useFiscalYearDefaultsQuery();
+  const { data, failure } = useKeptRead(useFiscalYearDefaultsQuery(), { isKeptWhenRefused: true });
 
   if (data) return children(data);
-  if (!error) return null;
+  if (!failure) return null;
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
-      <Callout title={errorText(error)} tone="destructive" />
+      <ReadFailure describeError={errorText} error={failure.error} onRetry={failure.onRetry} />
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
           {t('action.cancel')}
@@ -55,7 +58,8 @@ const FormDefaults = ({ title, onClose, children }: IFormDefaultsProps) => {
 interface IOpenFiscalYearDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onOpened: (created: IFiscalYearDetail) => void;
+  /** `isLeft`: the form was closed, or its page left, before the server answered. */
+  onOpened: (created: IFiscalYearDetail, isLeft: boolean) => void;
 }
 
 /** "Mở năm tài chính" (UC 4.3 bước 2 to 7), filled with the next year, or this year (3a). */
@@ -67,13 +71,22 @@ export const OpenFiscalYearDialog = ({ isOpen, onClose, onOpened }: IOpenFiscalY
 
   const describeFor =
     (defaults: IFiscalYearDefaults) =>
-    ({ year, startDate, endDate }: TFiscalYearFormValues): string | null => {
-      const count = getMonthlyPeriods(startDate, endDate).length;
+    ({ year, startDate, endDate, firstPeriodStart }: TFiscalYearFormValues): string | null => {
+      const periods = getMonthlyPeriods(startDate, endDate);
+      const count = periods.length;
       // Nothing to promise while the year or the dates are half typed.
       if (count === 0 || !FISCAL_YEAR_PATTERN.test(year)) return null;
-      return defaults.isFirstYear
-        ? t('dialog.openFirstDescription', { company: companyName, count, year })
-        : t('dialog.openNextDescription', { company: companyName, count });
+      if (!defaults.isFirstYear) {
+        return t('dialog.openNextDescription', { company: companyName, count });
+      }
+      const values = { company: companyName, count, year };
+      // Bước 6, QT-14.1: the periods before the first one on Finny are locked from the start.
+      return periods.findIndex((period) => period.startDate === firstPeriodStart) > 0
+        ? t('dialog.openFirstLockedDescription', {
+            ...values,
+            period: getPeriodLabel(firstPeriodStart),
+          })
+        : t('dialog.openFirstDescription', values);
     };
 
   return (
@@ -84,7 +97,7 @@ export const OpenFiscalYearDialog = ({ isOpen, onClose, onOpened }: IOpenFiscalY
           defaultValues={toCreateFormValues(defaults)}
           describe={describeFor(defaults)}
           onClose={onClose}
-          onSaved={onOpened}
+          onSaved={(created, _isSent, isLeft) => onOpened(created, isLeft)}
           title={t('dialog.openTitle')}
           write={composeOpenWrite(defaults)}
           rules={{

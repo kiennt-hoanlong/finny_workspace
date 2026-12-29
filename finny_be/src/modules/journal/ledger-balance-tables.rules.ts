@@ -6,6 +6,7 @@ import {
   ICodedRef,
   ILedgerParty,
   IPartyBalanceRow,
+  isDualBalanceAccount,
   ITrialBalanceRow,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
@@ -147,14 +148,22 @@ const composeAccountFigures = (
   const childrenOf = groupInto(tree, ({ node }) => node.parentId);
   const figures = new Map<string, IFigurePair>();
   const figuresOf = (accountId: string): IFigurePair => figures.get(accountId) ?? NOTHING;
-  // From the leaves up: every child comes after its parent in `tree`.
+  // From the leaves up: every child comes after its parent in `tree`. An account without a figure is
+  // passed over, as the table by party goes through the tree once for each party.
   tree.toReversed().forEach(({ node }) => {
-    const posted = addUp((own.get(node.id) ?? []).map(toFigurePair));
+    const ownUnits = own.get(node.id) ?? [];
+    const ofChildren = (childrenOf.get(node.id) ?? []).flatMap(
+      (child) => figures.get(child.node.id) ?? [],
+    );
+    if (ownUnits.length === 0 && ofChildren.length === 0) {
+      return;
+    }
+    const posted = addUp(ownUnits.map(toFigurePair));
     const sides = addUp([
       partyDimensionOf(node) === null ? netPair(posted) : posted,
-      ...(childrenOf.get(node.id) ?? []).map((child) => figuresOf(child.node.id)),
+      ...ofChildren,
     ]);
-    figures.set(node.id, node.balanceNature === EBalanceNature.Both ? sides : netPair(sides));
+    figures.set(node.id, isDualBalanceAccount(node) ? sides : netPair(sides));
   });
   const roots = tree.filter(({ depth }) => depth === 0);
   return { figuresOf, total: addUp(roots.map(({ node }) => figuresOf(node.id))) };
@@ -240,8 +249,8 @@ const comparePartyRows = (a: IPartyRow, b: IPartyRow): number => {
 
 /**
  * Route 5.3 (UC 4.8 bước 5). A row has what the account would have if its party were alone on it.
- * The total is the row of the account in the trial balance (QT-35): on both sides for a dual
- * account, as its rows add up; on one side for any other, whatever sides its rows stand on.
+ * The total is the row of the account in the trial balance (QT-35). The rows add up to it where the
+ * account and those under it are dual; any other one sets its parties off against each other.
  */
 export const composePartyBalances = (
   { accounts, units, parties }: IPartyTableFacts,
