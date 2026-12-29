@@ -33,6 +33,27 @@
   color: var(--mindra-muted-foreground);
 }
 
+/* A long holder name wraps instead of pushing its label out. */
+.pairValue {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+/* "Đề nghị bỏ": the account the request takes away, above the form. */
+.accountInUse {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+}
+
+.accountInUse p {
+  margin: 0;
+}
+
 .note {
   margin: 0;
   color: var(--mindra-muted-foreground);

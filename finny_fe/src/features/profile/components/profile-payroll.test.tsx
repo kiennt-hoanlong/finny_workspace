@@ -304,6 +304,17 @@ describe('sending a payroll account request (UC 4.8, sending 1 to 2)', () => {
     });
   });
 
+  it('shows the account in use, masked, above the form that removes it (TASK-1486, H135)', async () => {
+    await renderBlock();
+    const dialog = await openDialog('Đề nghị bỏ');
+
+    const inUse = within(dialog.getByRole('group', { name: 'Tài khoản nhận lương đang dùng' }));
+    expect(inUse.getByText('Vietcombank')).toBeVisible();
+    expect(inUse.getByText('*********6543')).toBeVisible();
+    expect(inUse.getByText(blockFixture.payrollAccount?.holder ?? '')).toBeVisible();
+    expect(dialog.getAllByRole('textbox')).toEqual([dialog.getByLabelText('Lý do')]);
+  });
+
   it.each([
     ['Đề nghị nhập', EPayrollRequestKind.Add, 'TASK-1485, H130'],
     ['Đề nghị bỏ', EPayrollRequestKind.Remove, 'TASK-1487, H131'],
