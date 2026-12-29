@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
+Last run: 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -82,6 +82,8 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 2/2 | E79, E80 |
 
 ## Case
+
+Coverage của phần rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, R85 (rời trang và trả lời muộn, đọc lỗi, chọn phương án). Case đi qua nhiều story ở `docs/features/fin-01/TC-lien-story.md`.
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | --- | --- | --- | --- |
@@ -275,6 +277,11 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | E78 | Đồng thời, mất dữ liệu | Hai người cùng sửa một hồ sơ nhân viên: A mở "Sửa hồ sơ <mã>" và gõ vào ô Chức danh, B lưu một thay đổi khác, màn của A đọc lại dữ liệu khi biểu mẫu còn mở, A bấm Lưu. Kiểm: test frontend, e2e | Yêu cầu của A mang phiên bản lúc A mở biểu mẫu, không mang phiên bản vừa đọc lại, nên máy chủ từ chối và thay đổi của B không bị ghi đè | PASS |
 | E79 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Gửi đề nghị chậm, đóng, mở hộp khác, câu trả lời về. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Hộp sau còn; trang báo đã gửi | PASS |
 | E80 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Hủy nghỉ việc, Hủy ngày làm việc lại chậm, đóng, mở Sửa và gõ. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Hộp Sửa còn nguyên | PASS |
+| E81 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Hai hồ sơ đã xem: mở Ghi nhận nghỉ việc, Sửa, hoặc bấm Hiện ở hồ sơ này rồi Back về hồ sơ kia. Kiểm: test frontend (`employee-pages.test.tsx`), app thật. Chặn hồi quy, không phải sửa lỗi | Không hộp nào, không số nào của hồ sơ trước; không lệnh ghi | PENDING: chưa chạy trên Chrome; phần test đã PASS |
+| E82 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Thêm nhân viên, Lưu chậm: như TC-06 E51. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Như TC-06 E51 | PASS |
+| E83 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Gửi đề nghị tài khoản lương, bước kiểm chậm; Hủy; bước kiểm xong khi đang hỏi. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Chỉ một hộp trả lời được; "Ở lại" giữ chữ và tệp; "Vẫn rời đi" không gửi gì | PASS |
+| E84 | Mục 6 dòng 19 f, MSG-CHUNG-41 (finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0); rà soát đủ trường hợp 29/12/2026 | Đang hiện cảnh báo ngày nghỉ xa, hoặc số tài khoản trùng: Esc, rồi Esc lần nữa. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Lần đầu như "Sửa lại", không hỏi; lần sau hỏi MSG-CHUNG-37 | PASS |
+| E85 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Bấm Xóa, bước kiểm chậm; mở Sửa và gõ; câu hỏi xóa về. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Câu hỏi không đè lên biểu mẫu; chữ còn; không xóa | PASS |
 | R78 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của hồ sơ: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; danh sách giữ nguyên, không gọi API | PASS |
 | R79 | MSG-CHUNG-35 | TASK-1358. API lịch sử của hồ sơ trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
 | R80 | MSG-CHUNG-16 (rà soát 28/12/2026) | FIN-01 Sửa hồ sơ nhân viên có Ngày vào làm 05/01/2027: gõ 31/06/2027, Lưu | Bị từ chối, tên ô Ngày vào làm; mở lại vẫn 05/01/2027 | PASS |
@@ -289,6 +296,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | R82 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách và trang nhân viên đọc lại lỗi khi hộp đang nhập; 404. Kiểm: test frontend, app thật (`fin02-reads.test.tsx`) | Còn cả hộp; 404 thì không tìm thấy trang | PENDING: chưa chạy trên Chrome; phần test đã PASS |
 | R83 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách chọn của form nhân viên lỗi lần đầu; đọc lại lỗi, 403. Kiểm: test frontend (`fin02-openers.test.tsx`, `fin02-reads.test.tsx`) | Như TC-07 R44 | PASS |
 | R84 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Lịch sử nhân viên đọc lại lỗi. Kiểm: test frontend (`fin02-reads.test.tsx`) | Như TC-06 R53 | PASS |
+| R85 | Mục 6 dòng 17; rà soát đủ trường hợp 29/12/2026 | Danh sách đề nghị lương của hồ sơ đọc lỗi 500, mất mạng. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Nói không đọc được kèm "Tải lại", không nói "Chưa có đề nghị nào" | PASS |
 
 ## Ảnh chụp của phần TASK-1358, chạy 2026-12-25
 

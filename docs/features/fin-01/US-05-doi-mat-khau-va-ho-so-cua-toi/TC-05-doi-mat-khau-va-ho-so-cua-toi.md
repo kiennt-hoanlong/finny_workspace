@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-26 (chạy 31 case của TASK-1349: H01 đến H03, H09, H13 đến H18, E07 đến E12, R01 đến R06, R11 đến R19; chạy H19 đến H21, E13 đến E15 của TASK-1369 ngày 2026-12-27; các case khác giữ kết quả ngày 2026-12-10)
+Last run: 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E19, E20, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend; phần Chrome chưa chạy). Trước đó: 2026-12-26 (chạy 31 case của TASK-1349: H01 đến H03, H09, H13 đến H18, E07 đến E12, R01 đến R06, R11 đến R19; chạy H19 đến H21, E13 đến E15 của TASK-1369 ngày 2026-12-27; các case khác giữ kết quả ngày 2026-12-10)
 Last synced: 2026-12-29. Trước đó: 2026-12-26
 
 <!-- Mode: Mixed -->
@@ -60,6 +60,8 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | Phụ thuộc lỗi | Đọc lại hỏng khi màn đã có dữ liệu; lần đọc đầu hỏng | 1/1 | R20 |
 | Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 3/3 | H22, E16, E17 |
 | Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 1/1 | E18 |
+
+Coverage của phần rà soát đủ trường hợp 29/12/2026: E19, E20 (rời trang và trả lời muộn, đọc lỗi, chọn phương án). Case đi qua nhiều story ở `docs/features/fin-01/TC-lien-story.md`.
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -124,6 +126,8 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | E16 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Trang mật khẩu tạm đã gõ: Back, Ở lại; đổi thành công. Kiểm: test frontend, app thật (`fin01-leave.test.tsx`, `fin02-leave.test.tsx`) | Hỏi, chữ còn; đổi xong về đăng nhập, không hỏi | PENDING: chưa chạy trên Chrome; phần test đã PASS |
 | E17 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Hộp Đổi mật khẩu đã gõ, Back giữa hai mục lịch sử cùng là Hồ sơ. Kiểm: test frontend (`fin01-leave.test.tsx`) | Hộp và chữ còn nguyên | PASS |
 | E18 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Kết thúc phiên A chậm, đóng câu hỏi, hỏi về phiên B, A trả lời. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Câu hỏi về B còn mở | PASS |
+| E19 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Đã gõ số điện thoại, bấm menu, hộp hỏi đang hiện thì hồ sơ đọc lại có pháp nhân mặc định khác; "Ở lại". Kiểm: test frontend (`fin01-coverage.test.tsx`), app thật | Hộp hỏi còn, không tự rời trang; số điện thoại còn | PENDING: chưa chạy trên Chrome; phần test đã PASS |
+| E20 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Hồ sơ đã gõ số điện thoại, mở Đổi mật khẩu chưa gõ, Back về chính Hồ sơ. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Hộp đóng, số điện thoại còn | PASS |
 
 ## Ảnh chụp
 
