@@ -31,10 +31,10 @@ export const composeHistoryEntry = (
 const PAGE_SIZE = 20;
 
 /** The answer of a history route: page `page` of `items`, given newest first. */
-export const composeHistoryPage = (
-  items: IRecordHistoryEntry[],
+export const composeHistoryPage = <TEntry extends Pick<IRecordHistoryEntry, 'id'>>(
+  items: TEntry[],
   page = 1,
-): IPaginatedResponse<IRecordHistoryEntry> => ({
+): IPaginatedResponse<TEntry> => ({
   items: items
     .map((item, index) => ({ ...item, id: `${items.length - index}-0` }))
     .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),

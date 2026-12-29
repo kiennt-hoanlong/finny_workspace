@@ -28,6 +28,8 @@ const VALUES: TPartnerFormValues = {
   contactName: '',
   receivableCreditDays: '',
   payableCreditDays: '',
+  groups: [],
+  note: '',
 };
 
 const TOO_LONG_CODE = 'N'.repeat(PARTNER_CODE_MAX_LENGTH + 1);

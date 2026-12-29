@@ -12,7 +12,9 @@ interface ISelectListboxProps {
   /** Name of the field, which names the list too. */
   label?: string;
   options: ISelectOptionData[];
-  selectedIndex: number;
+  /** Several options can be selected. */
+  isMultiple?: boolean;
+  isSelected: (index: number) => boolean;
   activeIndex: number;
   getOptionId: (index: number) => string;
   onActivate: (index: number) => void;
@@ -25,20 +27,28 @@ export const SelectListbox = ({
   id,
   label,
   options,
-  selectedIndex,
+  isMultiple = false,
+  isSelected,
   activeIndex,
   getOptionId,
   onActivate,
   onChoose,
 }: ISelectListboxProps) => (
-  <div ref={ref} aria-label={label} className={styles.listbox} id={id} role="listbox">
+  <div
+    ref={ref}
+    aria-label={label}
+    aria-multiselectable={isMultiple || undefined}
+    className={styles.listbox}
+    id={id}
+    role="listbox"
+  >
     {options.map((option, index) => (
       <div
         // Two options may share a value, as in a native select.
         // eslint-disable-next-line react/no-array-index-key
         key={index}
         aria-disabled={option.isDisabled || undefined}
-        aria-selected={index === selectedIndex}
+        aria-selected={isSelected(index)}
         className={cn(styles.option, index === activeIndex && styles.active)}
         id={getOptionId(index)}
         onPointerMove={() => onActivate(index)}
@@ -51,7 +61,7 @@ export const SelectListbox = ({
         }}
       >
         <span className={styles.label}>{option.label}</span>
-        {index === selectedIndex ? <CheckIcon /> : null}
+        {isSelected(index) ? <CheckIcon /> : null}
       </div>
     ))}
   </div>

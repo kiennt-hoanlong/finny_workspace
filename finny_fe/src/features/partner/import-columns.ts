@@ -1,11 +1,11 @@
 import {
-  EMAIL_MAX_LENGTH,
   EPartnerImportColumn,
   PARTNER_ADDRESS_MAX_LENGTH,
   PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH,
   PARTNER_BANK_BRANCH_MAX_LENGTH,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
+  PARTNER_EMAIL_MAX_LENGTH,
   PARTNER_IMPORT_MAX_FILE_BYTES,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_NOTE_MAX_LENGTH,
@@ -88,7 +88,12 @@ export const PARTNER_IMPORT_COLUMNS = [
     width: 40,
     maxLength: PARTNER_ADDRESS_MAX_LENGTH,
   },
-  { key: EPartnerImportColumn.Email, isRequired: false, width: 28, maxLength: EMAIL_MAX_LENGTH },
+  {
+    key: EPartnerImportColumn.Email,
+    isRequired: false,
+    width: 28,
+    maxLength: PARTNER_EMAIL_MAX_LENGTH,
+  },
   {
     key: EPartnerImportColumn.Phone,
     isRequired: false,

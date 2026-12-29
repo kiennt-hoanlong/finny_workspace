@@ -14,14 +14,18 @@ import { DeletePartnerBankAccountDialog } from './delete-partner-bank-account-di
 import { EditPartnerBankAccountDialog } from './edit-partner-bank-account-dialog';
 import styles from './partner-bank-account-card.module.css';
 import { PartnerBankAccountContent } from './partner-bank-account-content';
+import { PartnerRevealButton } from './partner-reveal-button';
 import { PartnerSectionCard } from './partner-section-card';
 
 import type { IPartner, IPartnerBankAccount } from '@finny/shared';
 
 import type { IPartnerBankAccountRowActions } from '../types';
+import type { IPartnerNumberReveal } from '../use-partner-number-reveal';
 
 interface IPartnerBankAccountCardProps {
   partner: IPartner;
+  /** "Hiện" of the page: the account numbers of a person come masked (QT-34). */
+  reveal: IPartnerNumberReveal;
 }
 
 /**
@@ -31,9 +35,10 @@ interface IPartnerBankAccountCardProps {
  * of an administrator lists no write cell of FIN-03 (FIN-03 §1), so they see no button. The
  * backend refuses a change (403) only when the cells changed after the session was read, and
  * each change shows that refusal. Under the accounts, the user who may add one reads how a number
- * changes: a saved one cannot (QT-27.2 b).
+ * changes: a saved one cannot (QT-27.2 b). "Hiện" shows the numbers of a person, a merged one's too
+ * (UC 4.3, 1a).
  */
-export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps) => {
+export const PartnerBankAccountCard = ({ partner, reveal }: IPartnerBankAccountCardProps) => {
   const { t } = useTranslation('partner');
   const accounts = usePartnerBankAccountsQuery(partner.id);
   const { change, isChanging, errorText, clearError } = usePartnerBankAccountChange(partner.id);
@@ -47,6 +52,7 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
   const isReadOnly = partner.status === EPartnerStatus.Merged;
   const canAdd = !isReadOnly && canUpdate;
   const hasRowActions = !isReadOnly && (canUpdate || canDelete);
+  const hasNumbers = accounts.data !== undefined && accounts.data.length > 0;
 
   const handleAdd = (): void => {
     clearError();
@@ -74,19 +80,21 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
       setDeleting(account);
     },
   };
-  const addButton = (
-    <Button ref={addButtonRef} onClick={handleAdd} size="sm" variant="outline">
-      {t('bank.add')}
-    </Button>
+  const buttons = (
+    <>
+      {reveal.canReveal && hasNumbers ? (
+        <PartnerRevealButton field={t('bank.column.accountNo')} reveal={reveal} />
+      ) : null}
+      {canAdd ? (
+        <Button ref={addButtonRef} onClick={handleAdd} size="sm" variant="outline">
+          {t('bank.add')}
+        </Button>
+      ) : null}
+    </>
   );
 
   return (
-    <PartnerSectionCard
-      isFlush
-      actions={canAdd ? addButton : undefined}
-      note={t('bank.note')}
-      title={t('bank.title')}
-    >
+    <PartnerSectionCard isFlush actions={buttons} note={t('bank.note')} title={t('bank.title')}>
       {errorText ? (
         <Callout className={styles.notice} title={t('bank.updateFailed')} tone="destructive">
           {errorText}
@@ -95,12 +103,15 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
       <PartnerBankAccountContent
         actions={hasRowActions ? rowActions : undefined}
         partnerId={partner.id}
+        revealed={reveal.shown}
       />
       {/* Always there, for every user and status (QT-27.2 b, UC 4.5 step 2: "luôn có"). */}
       <p className={cn(styles.hint, 'mindra-text-xs-regular')}>{t('bank.changeNumberHint')}</p>
       {adding ? (
         <AddPartnerBankAccountDialog
           isFirstAccount={adding.isFirstAccount}
+          // Its row comes masked, under an "Ẩn" that would say otherwise.
+          onAdded={reveal.hide}
           onClose={() => setAdding(null)}
           partner={partner}
         />

@@ -929,6 +929,7 @@ export const partnerExportRowFixture: IPartnerExportRow = {
 /** "Thiết lập theo pháp nhân" of `partnerFixture` at Hoàn Long: nothing saved, the defaults. */
 export const partnerCompanySettingFixture: IPartnerCompanySetting = {
   company: { id: hoanLongFixture.id, code: hoanLongFixture.code, name: hoanLongFixture.name },
+  isCompanyActive: true,
   saved: null,
   updatedAt: null,
   applied: {

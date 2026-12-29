@@ -19,6 +19,7 @@ import {
   PARTNER_CODE_PATTERN,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_CREDIT_DAYS_MAX,
+  PARTNER_EMAIL_MAX_LENGTH,
   PARTNER_GROUPS_MAX,
   PARTNER_IDENTITY_NO_MAX_LENGTH,
   PARTNER_IDENTITY_NO_PATTERN,
@@ -186,12 +187,13 @@ const readTaxCode = (
 };
 
 const readEmail = (cells: TPartnerImportCells): string | null => {
-  const text = textOf(cells, EPartnerImportColumn.Email);
+  const text = limited(cells, EPartnerImportColumn.Email, PARTNER_EMAIL_MAX_LENGTH);
   if (text === null) {
     return null;
   }
   const email = normalizeEmail(text);
-  if (!isEmail(email)) {
+  // As the form takes it (`EmailField`): the length is the one checked above.
+  if (!isEmail(email, { ignore_max_length: true })) {
     throw fault(EPartnerImportRowReason.InvalidValue, EPartnerImportColumn.Email);
   }
   return email;

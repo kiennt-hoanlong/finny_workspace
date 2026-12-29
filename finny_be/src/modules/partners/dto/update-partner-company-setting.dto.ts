@@ -47,13 +47,13 @@ export class UpdatePartnerCompanySettingDto implements TUpdatePartnerCompanySett
     type: String,
     nullable: true,
     example: '500000000',
-    description: 'Đồng, 0 or more, at most 2 decimals (UC 4.7 3c). Empty: no limit.',
+    description: 'Whole đồng, 0 or more, at most 15 digits (UC 4.7 3c, 3e). Empty: no limit.',
   })
   @Transform(trimTextOrNull)
   @IsOptional()
   @IsString()
   @Matches(PARTNER_CREDIT_LIMIT_PATTERN, {
-    message: '$property must be an amount of 0 or more with at most 2 decimals',
+    message: '$property must be a whole amount of 0 or more with at most 15 digits',
   })
   creditLimit?: string | null;
 

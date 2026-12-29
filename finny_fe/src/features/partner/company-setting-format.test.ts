@@ -24,6 +24,17 @@ describe('formatCompanySettingCompany', () => {
     );
     expect(formatCompanySettingCompany(savedCompanySettingFixture, t)).toBe('Mindra');
   });
+
+  it('says that a company stopped, whether it saved something or not (UC 4.7 step 1)', () => {
+    const stopped = { isCompanyActive: false, canUpdate: false };
+
+    expect(formatCompanySettingCompany({ ...savedCompanySettingFixture, ...stopped }, t)).toBe(
+      'Mindra (ngừng hoạt động)',
+    );
+    expect(formatCompanySettingCompany({ ...partnerCompanySettingFixture, ...stopped }, t)).toBe(
+      'Hoàn Long (ngừng hoạt động) · mặc định',
+    );
+  });
 });
 
 describe('formatCompanySettingValue', () => {

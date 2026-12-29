@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
 
+import { filterTypedDays } from '../typed-days';
 import styles from './partner-form.module.css';
 
 import type { IPartnerFieldState } from '../partner-form-errors';
@@ -40,6 +41,10 @@ const CreditDaysBox = ({ control, name, id, label, errorId }: ICreditDaysBoxProp
           autoComplete="off"
           id={id}
           inputMode="numeric"
+          onChange={(event) => {
+            filterTypedDays(event);
+            field.onChange(event);
+          }}
         />
       )}
     />

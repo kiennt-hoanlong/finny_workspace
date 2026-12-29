@@ -1,40 +1,17 @@
-import { useId, useLayoutEffect, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
-import { usePopup } from '../../hooks';
-import { ChevronDownIcon } from '../../icons';
 import { cn } from '../../utils';
-import { SelectListbox } from './select-listbox';
-import {
-  getOptionsKey,
-  getSelectOptions,
-  getSelectTargetIndex,
-  getStartIndex,
-  resolveSelectedValue,
-} from './select-options';
+import { SelectField } from './select-field';
+import { getOptionsKey, getSelectOptions, resolveSelectedValue } from './select-options';
 import styles from './select.module.css';
 import { useNativeSelect } from './use-native-select';
 
-import type { ComponentProps, KeyboardEvent, MouseEvent, RefObject } from 'react';
+import type { ComponentProps } from 'react';
 
 interface ISelectProps extends Omit<ComponentProps<'select'>, 'multiple' | 'size'> {
   /** Shows its list as soon as it appears: the editor of a grid cell the user just clicked. */
   shouldOpenOnMount?: boolean;
 }
-
-/** Name of the field from aria-label, aria-labelledby or its <label>, to name the list too. */
-const getFieldLabel = (field: HTMLElement | null): string | undefined => {
-  if (!field) return undefined;
-  const ariaLabel = field.getAttribute('aria-label');
-  if (ariaLabel) return ariaLabel;
-  const labelledBy = field.getAttribute('aria-labelledby');
-  const labels = labelledBy
-    ? labelledBy.split(' ').map((labelId) => document.getElementById(labelId))
-    : [...((field as HTMLButtonElement).labels ?? [])];
-  return labels.map((label) => label?.textContent.trim() ?? '').join(' ') || undefined;
-};
-
-/** Keys that open a closed Select at the selected option. */
-const OPEN_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Enter', ' ']);
 
 /**
  * Select-Only Combobox (WAI-ARIA) with its own list instead of the browser one, styled like
@@ -58,8 +35,7 @@ export const Select = ({
   ...nativeProps
 }: ISelectProps) => {
   const ownId = useId();
-  const triggerId = id ?? ownId;
-  const listboxId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const options = getSelectOptions(children);
   // Before the native select mounts, React applies value/defaultValue with the same fallback.
   const { attachSelect, nativeValue, adoptValue, commitValue, reportBlur } = useNativeSelect(
@@ -78,81 +54,7 @@ export const Select = ({
   // with the fallback; otherwise the native selection, empty when no option is selected.
   const selectedValue =
     value === undefined ? nativeValue : resolveSelectedValue(options, String(value));
-  const [listLabel, setListLabel] = useState(ariaLabel);
   const selectedIndex = options.findIndex((option) => option.value === selectedValue);
-  const {
-    triggerRef,
-    popupRef,
-    openState: activeIndex,
-    isOpen,
-    open: setActiveIndex,
-    close,
-  } = usePopup<number>({
-    side: 'bottom',
-    align: 'start',
-    initialOpenState: shouldOpenOnMount ? getStartIndex(options, selectedIndex) : undefined,
-  });
-  const getOptionId = (index: number) => `${listboxId}-${index}`;
-
-  useLayoutEffect(() => {
-    if (activeIndex === null) return;
-    document.getElementById(`${listboxId}-${activeIndex}`)?.scrollIntoView?.({ block: 'nearest' });
-  }, [activeIndex, listboxId]);
-
-  const openAt = (index: number) => {
-    setListLabel(getFieldLabel(triggerRef.current));
-    setActiveIndex(getStartIndex(options, index));
-  };
-
-  const choose = (index: number) => {
-    const option = options[index];
-    if (!option || option.isDisabled) return;
-    close(true);
-    if (option.value !== selectedValue) commitValue(option.value);
-  };
-
-  // Opens on mouse down like a native select. A click on the field's <label> reaches the
-  // field as a click without a mouse down, so it only focuses the field.
-  const handleMouseDown = (event: MouseEvent<HTMLButtonElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.currentTarget.focus();
-    if (isOpen) close(false);
-    else openAt(selectedIndex);
-  };
-
-  const handleClosedKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const typedIndex =
-      event.key.length === 1 && event.key !== ' '
-        ? getSelectTargetIndex(event.key, options, selectedIndex)
-        : undefined;
-    if (typedIndex === undefined && !OPEN_KEYS.has(event.key)) return;
-    event.preventDefault();
-    openAt(typedIndex ?? selectedIndex);
-  };
-
-  const handleOpenKeyDown = (event: KeyboardEvent<HTMLButtonElement>, current: number) => {
-    if (event.key === 'Tab') {
-      close(false);
-      return;
-    }
-    if (event.key === 'Enter' || event.key === ' ' || (event.altKey && event.key === 'ArrowUp')) {
-      event.preventDefault();
-      choose(current);
-      return;
-    }
-    const target = getSelectTargetIndex(event.key, options, current);
-    if (target === undefined) return;
-    event.preventDefault();
-    setActiveIndex(target);
-  };
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.ctrlKey || event.metaKey) return;
-    if (event.altKey && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    if (activeIndex === null) handleClosedKeyDown(event);
-    else handleOpenKeyDown(event, activeIndex);
-  };
 
   return (
     <div className={cn(styles.wrapper, className)}>
@@ -178,29 +80,25 @@ export const Select = ({
       >
         {children}
       </select>
-      <button
-        ref={triggerRef as RefObject<HTMLButtonElement>}
-        aria-activedescendant={activeIndex === null ? undefined : getOptionId(activeIndex)}
-        aria-controls={isOpen ? listboxId : undefined}
+      <SelectField
+        ref={triggerRef}
         aria-describedby={ariaDescribedBy}
-        aria-expanded={isOpen}
-        aria-haspopup="listbox"
         aria-invalid={ariaInvalid}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
-        className={styles.trigger}
         disabled={disabled}
-        id={triggerId}
+        id={id ?? ownId}
+        isSelected={(index) => index === selectedIndex}
         onBlur={reportBlur}
-        onClick={(event) => event.currentTarget.focus()}
-        onKeyDown={handleKeyDown}
-        onMouseDown={handleMouseDown}
-        role="combobox"
-        type="button"
+        options={options}
+        shouldOpenOnMount={shouldOpenOnMount}
+        startIndex={selectedIndex}
+        onChoose={(chosen) => {
+          if (chosen !== selectedValue) commitValue(chosen);
+        }}
       >
         <span className={styles.value}>{options[selectedIndex]?.label}</span>
-        <ChevronDownIcon />
-      </button>
+      </SelectField>
       {/* Widest label, invisible: the field is as wide as its longest option, like a native select. */}
       <span aria-hidden="true" className={styles.sizer}>
         {options.map((option, index) => (
@@ -209,24 +107,9 @@ export const Select = ({
           <span key={index}>{option.label}</span>
         ))}
       </span>
-      {activeIndex === null ? null : (
-        <SelectListbox
-          ref={popupRef}
-          activeIndex={activeIndex}
-          getOptionId={getOptionId}
-          id={listboxId}
-          label={listLabel}
-          onChoose={choose}
-          options={options}
-          selectedIndex={selectedIndex}
-          onActivate={(index) => {
-            if (!options[index]?.isDisabled) setActiveIndex(index);
-          }}
-        />
-      )}
     </div>
   );
 };
 
-/** One choice of a Select; its text is the label shown in the field and the list. */
+/** One choice of a Select or MultiSelect; its text is the label shown in the field and the list. */
 export const SelectOption = (props: ComponentProps<'option'>) => <option {...props} />;

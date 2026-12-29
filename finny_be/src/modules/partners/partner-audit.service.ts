@@ -18,7 +18,7 @@ export type TAuditValues = Record<string, unknown>;
  * What the log keeps of a partner: its fields and its groups. Its aliases and bank accounts have
  * lines of their own.
  */
-const PARTNER_AUDIT_SELECT = {
+export const PARTNER_AUDIT_SELECT = {
   code: true,
   name: true,
   shortName: true,
@@ -43,7 +43,8 @@ const PARTNER_AUDIT_SELECT = {
   groups: { select: { groupId: true }, orderBy: { groupId: 'asc' } },
 } as const satisfies Prisma.PartnerSelect;
 
-const BANK_ACCOUNT_AUDIT_SELECT = {
+/** What the log keeps of a bank account, with the partner it belongs to. */
+export const BANK_ACCOUNT_AUDIT_SELECT = {
   id: true,
   bankId: true,
   foreignBankName: true,

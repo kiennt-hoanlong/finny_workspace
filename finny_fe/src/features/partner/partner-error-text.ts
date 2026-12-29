@@ -42,6 +42,8 @@ export const getPartnerErrorText = (
   if (meanwhile !== null) return meanwhile;
   // MSG-CHUNG-04: gone, and nothing tells who did it.
   if (hasErrorCode(error, EApiErrorCode.NotFound)) return tCommon('error.doneBySomeoneElse');
+  // The page offered to delete it while "Dùng đối tác này" had added it; a merge has since.
+  if (hasErrorCode(error, EApiErrorCode.PartnerAliasKept)) return tCommon('error.changedSinceRead');
   // MSG-CHUNG-34 is about what was typed and about "Lưu".
   if (command === 'save' && isSaveLost(error)) return tCommon('error.notSaved');
   const { key, code } = getErrorTextWithCode(error);
@@ -73,6 +75,7 @@ export const isPartnerOutOfDate = (error: unknown): boolean =>
     EApiErrorCode.RecordRemoved,
     EApiErrorCode.DoneBySomeoneElse,
     EApiErrorCode.PartnerMerged,
+    EApiErrorCode.PartnerAliasKept,
     EApiErrorCode.NotFound,
   );
 

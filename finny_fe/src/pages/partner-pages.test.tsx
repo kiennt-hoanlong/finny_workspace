@@ -1,4 +1,5 @@
 import { EApiErrorCode, EPartnerStatus, EPermissionAction, maskPartnerNumber } from '@finny/shared';
+import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -46,6 +47,7 @@ const mergedPartner: IPartner = {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  onlineManager.setOnline(true);
 });
 
 describe('NewPartnerPage', () => {
@@ -126,14 +128,38 @@ describe('PartnerDetailPage', () => {
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
   });
 
+  // An old link to a partner deleted since: the backend still knows the code it had.
   it.each([
-    ['no partner has the id', 404, EApiErrorCode.NotFound],
-    ['the id is not one a partner can have', 400, EApiErrorCode.BadRequest],
-  ])('shows "not found" when %s', async (_case, status, code) => {
-    server.use(http.get('*/partners/:id', () => HttpResponse.json({ code }, { status })));
+    ['the partner was deleted', 404, EApiErrorCode.NotFound, ['DT00019'], 'Partner DT00019'],
+    ['no partner has the id', 404, EApiErrorCode.NotFound, [], 'This partner'],
+    ['the id is not one a partner can have', 400, EApiErrorCode.BadRequest, [], 'This partner'],
+  ])('says so when %s (MSG-CHUNG-11)', async (_case, status, code, mentions, subject) => {
+    server.use(http.get('*/partners/:id', () => HttpResponse.json({ code, mentions }, { status })));
     renderAt('/catalogs/partners/nope');
 
-    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', {
+        name: `${subject} was not found. Go back to the list and pick again`,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the partner list' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners',
+    );
+    expect(document.title).toBe('Finny');
+  });
+
+  it('says that the connection was lost when opened offline, and shows the partner after', async () => {
+    onlineManager.setOnline(false);
+    renderAt('/catalogs/partners/pt-1');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not connect to Finny. Check the network, then press Reload',
+    );
+
+    act(() => onlineManager.setOnline(true));
+
+    expect(await screen.findByRole('heading', { level: 1, name: /^NCC0001/ })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   describe('when the server fails', () => {
@@ -304,14 +330,16 @@ describe('EditPartnerPage', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
-  it('shows "not found" for a partner that does not exist', async () => {
+  it('says that a partner deleted since is not there (MSG-CHUNG-11)', async () => {
     server.use(
       http.get('*/partners/:id', () =>
-        HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 }),
+        HttpResponse.json({ code: EApiErrorCode.NotFound, mentions: ['DT00019'] }, { status: 404 }),
       ),
     );
-    renderAt('/catalogs/partners/nope/edit');
+    renderAt('/catalogs/partners/pt-19/edit');
 
-    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Partner DT00019 was not found. Go back to the list and pick again'),
+    ).toBeInTheDocument();
   });
 });

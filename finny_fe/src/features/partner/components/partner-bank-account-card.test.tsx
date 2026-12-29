@@ -28,6 +28,7 @@ import {
 } from '@/test-utils';
 import { buttonVariants } from '@mindra-ui';
 
+import { usePartnerNumberReveal } from '../use-partner-number-reveal';
 import { PartnerBankAccountCard } from './partner-bank-account-card';
 
 import type {
@@ -248,6 +249,11 @@ const serveAccounts = (initial: IPartnerBankAccount[]): IWrite[] => {
   return writes;
 };
 
+/** The card with "Hiện" of the page. */
+const AccountCard = ({ partner }: { partner: IPartner }) => (
+  <PartnerBankAccountCard partner={partner} reveal={usePartnerNumberReveal(partner)} />
+);
+
 /**
  * The card as the partner page shows it: under `RequireAuth`, so the session, and with it the
  * cells of the user, is read before the card shows.
@@ -256,7 +262,7 @@ const renderCard = (partner: IPartner = partnerFixture, locale: TLocale = 'en') 
   renderWithProviders(
     <Routes>
       <Route element={<RequireAuth />}>
-        <Route element={<PartnerBankAccountCard partner={partner} />} path="*" />
+        <Route element={<AccountCard partner={partner} />} path="*" />
       </Route>
     </Routes>,
     { locale },

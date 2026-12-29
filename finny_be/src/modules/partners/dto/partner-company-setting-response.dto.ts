@@ -47,6 +47,9 @@ export class PartnerCompanySettingResponseDto implements IPartnerCompanySetting 
   @ApiProperty({ type: CodedRefResponseDto })
   company!: CodedRefResponseDto;
 
+  @ApiProperty({ description: 'False: the company stopped, and its row only reads.' })
+  isCompanyActive!: boolean;
+
   @ApiProperty({
     type: PartnerCompanySettingValuesDto,
     nullable: true,

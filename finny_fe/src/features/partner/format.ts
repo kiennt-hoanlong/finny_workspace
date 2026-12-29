@@ -295,13 +295,24 @@ export const toFindPartnerDuplicatesInput = ({
 });
 
 /**
+ * A saved text as a box of one line holds it. A text that came from Excel may have line breaks: the
+ * box would drop them and run the words together, so each one is a space.
+ */
+const toBoxText = (saved: string | null): string =>
+  (saved ?? '')
+    .split(/[\r\n]+/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+    .join(' ');
+
+/**
  * A saved partner as the form holds it: a field without a value is an empty text box. The
  * numbers of an individual stay masked (QT-34 a): nothing is revealed to fill the form.
  */
 export const toPartnerFormValues = (partner: IPartner): TPartnerFormValues => ({
   code: partner.code,
-  name: partner.name,
-  shortName: partner.shortName ?? '',
+  name: toBoxText(partner.name),
+  shortName: toBoxText(partner.shortName),
   kind: partner.kind,
   isCustomer: partner.isCustomer,
   isSupplier: partner.isSupplier,
@@ -311,13 +322,15 @@ export const toPartnerFormValues = (partner: IPartner): TPartnerFormValues => ({
   isInternal: partner.internalCompany !== null,
   internalCompanyId: partner.internalCompany?.id ?? '',
   savedInternalCompany: partner.internalCompany,
-  address: partner.address ?? '',
-  phone: partner.phone ?? '',
+  address: toBoxText(partner.address),
+  phone: toBoxText(partner.phone),
   email: partner.email ?? '',
-  contactName: partner.contactName ?? '',
+  contactName: toBoxText(partner.contactName),
   // A term of 0 days shows as 0: only a partner with no term has an empty box.
   receivableCreditDays: partner.receivableCreditDays?.toString() ?? '',
   payableCreditDays: partner.payableCreditDays?.toString() ?? '',
+  groups: partner.groups,
+  note: toBoxText(partner.note),
 });
 
 /**
@@ -360,6 +373,16 @@ export const toPartnerSupplementInput = (
 const isKeptMask = (typed: string | null, saved: string | null): boolean =>
   typed !== null && typed === saved && isMaskedPartnerNumber(typed);
 
+/** The boxes of one line that hold any text (`toBoxText`). */
+type TPartnerText = 'name' | 'shortName' | 'address' | 'phone' | 'contactName' | 'note';
+
+/**
+ * A text to send back, `undefined` to leave it out: a box that still reads as the saved text, whose
+ * line breaks it could not show, was not changed, so the saved text stays as it is.
+ */
+const toSentText = <TText extends string | null>(typed: TText, saved: string | null) =>
+  typed !== saved && typed === toBoxText(saved) ? undefined : typed;
+
 /**
  * The body of an update: every field of the form but the code, which only a code change moves.
  * `filledFrom` is the partner the form was filled from. An individual's numbers came masked from
@@ -369,9 +392,15 @@ const isKeptMask = (typed: string | null, saved: string | null): boolean =>
  */
 export const toUpdatePartnerInput = (
   { code, taxCode, identityNo, ...fields }: TPartnerFormInput,
-  filledFrom: Pick<IPartner, 'taxCode' | 'identityNo' | 'updatedAt'>,
+  filledFrom: Pick<IPartner, TPartnerText | 'taxCode' | 'identityNo' | 'updatedAt'>,
 ): IUpdatePartnerInput => ({
   ...fields,
+  name: toSentText(fields.name, filledFrom.name),
+  shortName: toSentText(fields.shortName, filledFrom.shortName),
+  address: toSentText(fields.address, filledFrom.address),
+  phone: toSentText(fields.phone, filledFrom.phone),
+  contactName: toSentText(fields.contactName, filledFrom.contactName),
+  note: toSentText(fields.note, filledFrom.note),
   ...(isKeptMask(taxCode, filledFrom.taxCode) ? {} : { taxCode }),
   ...(isKeptMask(identityNo, filledFrom.identityNo) ? {} : { identityNo }),
   expectedUpdatedAt: filledFrom.updatedAt,

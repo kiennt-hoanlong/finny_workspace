@@ -3,13 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { hasErrorCode } from '@/lib';
 
-import {
-  deletePartner,
-  partnerOfSave,
-  removePartnerAlias,
-  revealPartnerNumbers,
-  updatePartner,
-} from './api';
+import { deletePartner, partnerOfSave, revealPartnerNumbers, updatePartner } from './api';
 import { isPartnerRemoved } from './partner-error-text';
 import {
   partnerBalanceListOptions,
@@ -19,8 +13,9 @@ import {
   partnerKeys,
   partnerMergeSuggestionKeys,
 } from './queries';
+import { readGroupsAfterRefusal } from './use-partner-groups';
 
-import type { ISavedPartner, IUpdatePartnerInput } from '@finny/shared';
+import type { IPartner, ISavedPartner, IUpdatePartnerInput } from '@finny/shared';
 
 import type { IUpdateVariables } from './types';
 
@@ -54,6 +49,8 @@ export const useUpdatePartnerMutation = (
     onSuccess: async (saved, sent) => {
       const partner = partnerOfSave(saved);
       queryClient.setQueryData(partnerKeys.detail(partner.id), partner);
+      // The page under the message shows the partner as saved: its history follows.
+      void queryClient.invalidateQueries({ queryKey: partnerKeys.histories(partner.id) });
       await Promise.all(
         [
           partnerKeys.lists(),
@@ -70,22 +67,11 @@ export const useUpdatePartnerMutation = (
     // reloaded, as the message asks. Not so after any other failure: a partner merged or deleted
     // since would take the place of the form and of its message.
     onError: (error, { id }) => {
-      void queryClient.invalidateQueries({
-        queryKey: partnerKeys.detail(id),
-        refetchType: hasErrorCode(error, ...CHANGED_CODES) ? 'active' : 'none',
+      const refetchType = hasErrorCode(error, ...CHANGED_CODES) ? 'active' : 'none';
+      [partnerKeys.detail(id), partnerKeys.histories(id)].forEach((queryKey) => {
+        void queryClient.invalidateQueries({ queryKey, refetchType });
       });
-    },
-  });
-};
-
-/** Removes an alias on the partner page: a search no longer finds the partner by it. */
-export const useRemovePartnerAliasMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: removePartnerAlias,
-    onSuccess: async (partner) => {
-      queryClient.setQueryData(partnerKeys.detail(partner.id), partner);
-      await queryClient.invalidateQueries({ queryKey: partnerKeys.lists() });
+      readGroupsAfterRefusal(queryClient, error);
     },
   });
 };
@@ -122,7 +108,11 @@ export const useDeletePartnerMutation = (onDone: () => void) => {
 
 /**
  * "Hiện": the numbers stay with the component that asked, never in the cache. `gcTime: 0` drops
- * them from the mutation cache as soon as that component goes.
+ * them from the mutation cache as soon as that component goes, or resets it. `updatedAt`: the
+ * version of the partner they were asked for, which tells when they may be old.
  */
 export const useRevealPartnerNumbersMutation = () =>
-  useMutation({ mutationFn: revealPartnerNumbers, gcTime: 0 });
+  useMutation({
+    mutationFn: ({ id }: Pick<IPartner, 'id' | 'updatedAt'>) => revealPartnerNumbers(id),
+    gcTime: 0,
+  });

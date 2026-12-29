@@ -1,19 +1,23 @@
 import { EPartnerImportStatus } from '@finny/shared';
-import { hashKey, queryOptions } from '@tanstack/react-query';
+import { hashKey, infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
+import { HISTORY_PAGES } from '@/features/record-history';
 import { isApiError, isWorkingCompanyChanging, KEPT_AFTER_WRITE } from '@/lib';
 
 import {
   getBanks,
   getInternalCompanies,
+  getPartnerAliases,
   getPartnerBalances,
   getPartnerBankAccounts,
   getPartnerById,
   getPartnerCodeChangeById,
   getPartnerCodeChangePreview,
+  getPartnerCodeChanges,
   getPartnerCodeChangesWaitingForMe,
   getPartnerCompanySettings,
   getPartnerGroups,
+  getPartnerHistory,
   getPartnerImportAssignedCodes,
   getPartnerImportById,
   getPartnerImportPendingRows,
@@ -21,6 +25,7 @@ import {
   getPartnerImports,
   getPartnerMergeSuggestionById,
   getPartnerMergeSuggestions,
+  getPartnerProvenance,
   getPartners,
   getPendingPartnerCodeChange,
 } from './api';
@@ -36,6 +41,8 @@ import type {
 } from '@finny/shared';
 import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
 
+import type { IHistoryRange } from '@/lib';
+
 import type { TPartnerGroupFilter } from './types';
 
 export const partnerKeys = {
@@ -48,6 +55,11 @@ export const partnerKeys = {
   companySettings: (id: string) => [...partnerKeys.all, 'company-settings', id] as const,
   /** Under the partner's keys: whatever is done to the partner reads it again. */
   pendingCodeChange: (id: string) => [...partnerKeys.all, 'pending-code-change', id] as const,
+  codeChanges: (id: string) => [...partnerKeys.all, 'code-changes', id] as const,
+  aliases: (id: string) => [...partnerKeys.all, 'aliases', id] as const,
+  provenance: (id: string) => [...partnerKeys.all, 'provenance', id] as const,
+  histories: (id: string) => [...partnerKeys.all, 'history', id] as const,
+  history: (id: string, range: IHistoryRange) => [...partnerKeys.histories(id), range] as const,
 };
 
 export const bankKeys = {
@@ -77,6 +89,37 @@ export const partnerBalanceListOptions = (id: string) =>
     // Every posting moves them: the question that shows them reads them each time it opens.
     staleTime: 0,
     gcTime: 0,
+  });
+
+/** Names join the partner on other pages: "Dùng đối tác này", an import, a merge. */
+export const partnerAliasListOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.aliases(id),
+    queryFn: async () => getPartnerAliases(id),
+    staleTime: 0,
+  });
+
+/** A code change and a merge leave the partner an old code, on pages of their own. */
+export const partnerProvenanceOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.provenance(id),
+    queryFn: async () => getPartnerProvenance(id),
+    staleTime: 0,
+  });
+
+/** Others decide them. */
+export const partnerCodeChangeListOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.codeChanges(id),
+    queryFn: async () => getPartnerCodeChanges(id),
+    staleTime: 0,
+  });
+
+export const partnerHistoryOptions = (id: string, range: IHistoryRange) =>
+  infiniteQueryOptions({
+    queryKey: partnerKeys.history(id, range),
+    queryFn: async ({ pageParam }) => getPartnerHistory(id, range, pageParam),
+    ...HISTORY_PAGES,
   });
 
 /** Every group, by code, with its partners counted: they join and leave it on other pages. */

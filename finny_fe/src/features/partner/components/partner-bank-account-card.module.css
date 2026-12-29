@@ -1,24 +1,7 @@
 /* Card "Tài khoản ngân hàng" of design 4.5. The accounts run edge to edge under the header
-   rule; a notice, the empty text and the placeholders keep 16px from the card's edges. */
+   rule; the notice of a change that failed keeps 16px from the card's edges. */
 .notice {
   margin: var(--mindra-space-4);
-}
-
-.empty {
-  margin: 0;
-  padding: var(--mindra-space-4);
-  color: var(--mindra-muted-foreground);
-}
-
-.loading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mindra-space-2);
-  padding: var(--mindra-space-4);
-}
-
-.skeleton {
-  height: var(--mindra-grid-row-height);
 }
 
 /* Fixed layout: the header cells give the columns their width and a long text ends with an
@@ -84,21 +67,15 @@
 
 /* Phone (Figma 192:3540): an item per account, its text on two lines, then the badge and "…". */
 .list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  composes: list from './partner-card-rows.module.css';
 }
 
 .item {
+  composes: item from './partner-card-rows.module.css';
   display: flex;
   align-items: center;
   gap: var(--mindra-space-2);
   padding: var(--mindra-space-3) var(--mindra-space-4);
-  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
-}
-
-.item:last-child {
-  border-bottom: 0;
 }
 
 .text {

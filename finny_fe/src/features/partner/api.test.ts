@@ -4,15 +4,20 @@ import { http, HttpResponse } from 'msw';
 import { ApiContractError, hasErrorCode } from '@/lib';
 import {
   bankFixture,
+  composeHistoryPage,
   internalCompanyFixture,
+  partnerAliasFixtures,
   partnerBankAccountFixture,
+  partnerCodeChangeSummaryFixtures,
   partnerCompanySettingFixture,
   partnerDuplicateSuggestionFixtures,
   partnerExportRowFixture,
   partnerFixture,
   partnerGroupFixture,
   partnerGroupPageFixture,
+  partnerHistoryFixtures,
   partnerPageFixture,
+  partnerProvenanceFixture,
   server,
 } from '@/test-utils';
 
@@ -28,10 +33,14 @@ import {
   findPartnerDuplicates,
   getBanks,
   getInternalCompanies,
+  getPartnerAliases,
   getPartnerBankAccounts,
   getPartnerById,
+  getPartnerCodeChanges,
   getPartnerCompanySettings,
   getPartnerGroups,
+  getPartnerHistory,
+  getPartnerProvenance,
   getPartners,
   partnerOfSave,
   removePartnerAlias,
@@ -279,6 +288,66 @@ describe('partner api', () => {
         body: null,
       },
     ]);
+  });
+
+  it('reads each section of the partner page at the path of the partner', async () => {
+    const paths: string[] = [];
+    const answer = (section: string, body: object) =>
+      http.get(`*/partners/:id/${section}`, ({ request }) => {
+        paths.push(new URL(request.url).pathname);
+        return HttpResponse.json(body);
+      });
+    server.use(
+      answer('aliases', partnerAliasFixtures),
+      answer('provenance', partnerProvenanceFixture),
+      answer('code-changes', partnerCodeChangeSummaryFixtures),
+    );
+
+    expect(await getPartnerAliases('pt/1')).toEqual(partnerAliasFixtures);
+    expect(await getPartnerProvenance('pt/1')).toEqual(partnerProvenanceFixture);
+    expect(await getPartnerCodeChanges('pt/1')).toEqual(partnerCodeChangeSummaryFixtures);
+
+    expect(paths).toEqual(
+      ['aliases', 'provenance', 'code-changes'].map(
+        (section) => `/api/backend/partners/pt%2F1/${section}`,
+      ),
+    );
+  });
+
+  it('asks for a page of the history between two days, cut out of what was there', async () => {
+    const page = composeHistoryPage(partnerHistoryFixtures);
+    const sent = captureQuery('*/partners/:id/history', page);
+
+    const answer = await getPartnerHistory(
+      partnerFixture.id,
+      { from: '2027-01-01', to: '2027-01-31' },
+      { page: 2, limit: 20, upTo: '9-0' },
+    );
+
+    expect(answer).toEqual(page);
+    expect(sent()).toEqual({
+      page: '2',
+      limit: '20',
+      upTo: '9-0',
+      from: '2027-01-01',
+      to: '2027-01-31',
+    });
+  });
+
+  it('refuses a history with a field the page has no name for', async () => {
+    const [entry] = partnerHistoryFixtures;
+    server.use(
+      http.get('*/partners/:id/history', () =>
+        HttpResponse.json({
+          ...composeHistoryPage(partnerHistoryFixtures),
+          items: [{ ...entry, changes: [{ field: 'secret', before: null, after: 'x' }] }],
+        }),
+      ),
+    );
+
+    await expect(
+      getPartnerHistory(partnerFixture.id, { from: null, to: null }, { page: 1, limit: 20 }),
+    ).rejects.toBeInstanceOf(ApiContractError);
   });
 
   it('exports the partners under the filters of the list, by a POST without pages', async () => {

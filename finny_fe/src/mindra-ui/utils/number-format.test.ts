@@ -14,6 +14,13 @@ describe('Vietnamese number format', () => {
     ]);
   });
 
+  it('shows only the decimals a number has once fewer may show', () => {
+    expect([formatVnNumber(1250000, 2, 0), formatVnNumber(1250.5, 2, 0)]).toEqual([
+      '1.250.000',
+      '1.250,5',
+    ]);
+  });
+
   it('writes a total past what a number holds to its last digit', () => {
     expect(formatVnNumber(10_999_999_999_999_989n, 0)).toBe('10.999.999.999.999.989');
   });

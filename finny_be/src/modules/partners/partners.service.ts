@@ -4,6 +4,7 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EPartnerAliasSource,
   EPartnerCodeChangeStatus,
   EPartnerKind,
   EPartnerMergeSuggestionStatus,
@@ -22,7 +23,7 @@ import {
   partnerTaxCodeProblem,
   TPartnerExportQuery,
 } from '@finny/shared';
-import { HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -54,6 +55,8 @@ import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import {
+  missingPartnerError,
+  partnerAliasKeptError,
   partnerCodeTakenError,
   partnerHasEntriesError,
   partnerIdentityLockedError,
@@ -519,7 +522,7 @@ export class PartnersService {
       select: PARTNER_VIEW_SELECT,
     });
     if (!partner) {
-      throw new NotFoundException('Partner not found');
+      throw await missingPartnerError(this.prisma, id);
     }
     return toPartnerView(partner);
   }
@@ -760,7 +763,8 @@ export class PartnersService {
 
   /**
    * QT-18: an alias removed, by the name the partner lists (case and spaces ignored). The Update
-   * cell, which the controller checks. Answers with the partner.
+   * cell, which the controller checks. Only one kept by "Dùng đối tác này" (UC 4.3 step 5). Answers
+   * with the partner, also when the caller sends it again.
    */
   async removeAlias(
     id: string,
@@ -781,10 +785,16 @@ export class PartnersService {
       }
       const alias = await tx.partnerAlias.findFirst({
         where: { partnerId: id, nameKey: normalizePartnerNameKey(name) },
-        select: { id: true, name: true },
+        select: { id: true, name: true, source: true },
       });
       if (!alias) {
-        throw new NotFoundException('The partner has no such alias');
+        await this.versions.assertAliasRemovedByCaller(tx, id, name, context);
+        return toPartnerView(
+          await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_VIEW_SELECT }),
+        );
+      }
+      if (alias.source !== EPartnerAliasSource.Used) {
+        throw partnerAliasKeptError(alias.name);
       }
       await tx.partnerAlias.delete({ where: { id: alias.id } });
       const view = await tx.partner.update({
@@ -930,7 +940,7 @@ export class PartnersService {
         },
       });
       if (!partner) {
-        throw new NotFoundException('Partner not found');
+        return this.versions.refuseMissingPartner(tx, id, context);
       }
       await this.audit.record(
         tx,

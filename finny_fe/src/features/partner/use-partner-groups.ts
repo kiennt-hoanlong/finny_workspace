@@ -1,17 +1,25 @@
+import { EApiErrorCode } from '@finny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { refreshAfterWrite } from '@/lib';
+import { hasErrorCode, refreshAfterWrite } from '@/lib';
 
 import { createPartnerGroup, deletePartnerGroup, updatePartnerGroup } from './api';
 import { partnerGroupKeys, partnerGroupListOptions } from './queries';
 
 import type { IPartnerGroup } from '@finny/shared';
+import type { QueryClient } from '@tanstack/react-query';
 
 import type { TPartnerGroupFilter } from './types';
 
 /** Every group, by code. A form that offers groups asks for `{ isActive: true }`. */
 export const usePartnerGroupsQuery = (filter: TPartnerGroupFilter = {}) =>
   useQuery(partnerGroupListOptions(filter));
+
+/** A partner was refused over a group that left the catalog: its form offers the groups of today. */
+export const readGroupsAfterRefusal = (queryClient: QueryClient, error: unknown): void => {
+  if (!hasErrorCode(error, EApiErrorCode.PartnerGroupUnavailable)) return;
+  void queryClient.invalidateQueries({ queryKey: partnerGroupKeys.lists() });
+};
 
 /**
  * A write to a group: the partners it belongs to show its code and its name, so whatever is on

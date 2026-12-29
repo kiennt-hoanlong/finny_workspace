@@ -38,36 +38,43 @@ const setAnchorBox = (top: number, left: number) => {
 };
 
 /**
- * jsdom has no ResizeObserver: this one remembers what it watches, and `resize()` does what a
- * browser does once a watched element changed size. Undo it with `vi.unstubAllGlobals()`.
+ * jsdom has no ResizeObserver: this one remembers what it watches, and `resize(element)` does what
+ * a browser does once a watched element changed size. Undo it with `vi.unstubAllGlobals()`.
  */
 const stubResizeObserver = () => {
-  const watching = new Set<() => void>();
+  const observers = new Set<{ targets: Set<Element>; onResize: (target: Element) => void }>();
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      readonly #notify: () => void;
+      readonly #targets = new Set<Element>();
 
       constructor(onResize: ResizeObserverCallback) {
-        this.#notify = () => onResize([], this);
+        const sizes = { borderBoxSize: [], contentBoxSize: [], devicePixelContentBoxSize: [] };
+        observers.add({
+          targets: this.#targets,
+          onResize: (target) => onResize([{ ...sizes, contentRect: new DOMRect(), target }], this),
+        });
       }
 
-      observe() {
-        watching.add(this.#notify);
+      observe(target: Element) {
+        this.#targets.add(target);
       }
 
-      unobserve() {
-        watching.delete(this.#notify);
+      unobserve(target: Element) {
+        this.#targets.delete(target);
       }
 
       disconnect() {
-        watching.delete(this.#notify);
+        this.#targets.clear();
       }
     },
   );
   return {
-    resize: () => watching.forEach((notify) => notify()),
-    watchedCount: () => watching.size,
+    resize: (element: Element) =>
+      observers.forEach(({ targets, onResize }) => {
+        if (targets.has(element)) onResize(element);
+      }),
+    watchedCount: () => [...observers].reduce((count, { targets }) => count + targets.size, 0),
   };
 };
 
@@ -132,7 +139,7 @@ describe('useAnchoredPosition', () => {
     render(<Harness isOpen align="end" />);
     // A count arrives in a menu item: 40px wider, and too tall now to fit below the anchor.
     popupBox = new DOMRect(0, 0, 260, 200);
-    resizes.resize();
+    resizes.resize(screen.getByTestId('popup'));
     const { style, dataset } = screen.getByTestId('popup');
     expect([style.left, style.top, dataset.side]).toEqual([
       '40px',
@@ -141,12 +148,28 @@ describe('useAnchoredPosition', () => {
     ]);
   });
 
-  it('stops watching the size of the popup once it closes', () => {
+  it('stays under an anchor that grows while the popup is open', () => {
+    const resizes = stubResizeObserver();
+    let anchorHeight = 32;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function getBox(
+      this: HTMLElement,
+    ) {
+      return this.tagName === 'BUTTON'
+        ? new DOMRect(200, 300, 100, anchorHeight)
+        : new DOMRect(0, 0, 220, 115);
+    });
+    render(<Harness isOpen />);
+    anchorHeight = 50;
+    resizes.resize(screen.getByRole('button', { name: 'Mở' }));
+    expect(screen.getByTestId('popup').style.top).toBe('350px');
+  });
+
+  it('stops watching the sizes of the popup and its anchor once it closes', () => {
     const resizes = stubResizeObserver();
     setAnchorBox(300, 200);
     const { rerender } = render(<Harness isOpen />);
     const watchedWhileOpen = resizes.watchedCount();
     rerender(<Harness isOpen={false} />);
-    expect([watchedWhileOpen, resizes.watchedCount()]).toEqual([1, 0]);
+    expect([watchedWhileOpen, resizes.watchedCount()]).toEqual([2, 0]);
   });
 });
