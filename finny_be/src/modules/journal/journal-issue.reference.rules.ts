@@ -76,13 +76,18 @@ const composeInactiveIssue = (field: string, reference: string | null): TLineIss
 
 /**
  * FIN-03 QT-11: a partner out of use is not chosen anew. One chosen before is kept, on a draft too:
- * it is saved and posted.
+ * it is saved and posted. Not so one deleted since, which is no partner any more (UC 4.8): a draft
+ * that names it has to choose another.
  */
 const findPartnerIssues = (check: IReferenceIssueCheck): TLineIssue[] => {
   const { partnerId } = check.line;
-  const partner = partnerId === null ? undefined : check.references.partners.get(partnerId);
-  const isUsable = partner?.status === EPartnerStatus.Active;
-  return partnerId === null || isUsable || isUnchanged(check, ['partnerId'])
+  if (partnerId === null) {
+    return [];
+  }
+  const partner = check.references.partners.get(partnerId);
+  const isKept =
+    partner === undefined ? isKeptOnBooks(check, 'partnerId') : isUnchanged(check, ['partnerId']);
+  return isKept || partner?.status === EPartnerStatus.Active
     ? []
     : [composeInactiveIssue('partnerId', partner?.code ?? null)];
 };

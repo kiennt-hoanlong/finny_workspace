@@ -213,6 +213,13 @@ describe('findReferenceIssues: what a line keeps that went out of use since (quy
     expect(find(stopped, on({ partnerId: 'partner' }))).toEqual([outOfUse('partnerId', 'KH002')]);
   });
 
+  it('keeps in the books a partner that is not there any more, not on a draft (FIN-03 4.8)', () => {
+    const line = { partnerId: 'partner-deleted' };
+
+    expect(find(line, onBooks(line))).toEqual([]);
+    expect(find(line, onDraft(line))).toEqual([outOfUse('partnerId', null)]);
+  });
+
   it.each(OUT_OF_USE)(
     'asks a draft to choose again, but not the books, with %j',
     (line, field, reference) => {
