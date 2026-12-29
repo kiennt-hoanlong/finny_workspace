@@ -218,6 +218,8 @@ export interface IEmployeeWarningAsked {
 /** What losing the person means to the company (step 2). */
 export interface IResignationImpact {
   companyName: string;
+  /** The person still owes an advance there (QT-23.3). */
+  hasAdvance: boolean;
   /** Names of the departments they head there. */
   headedDepartments: string[];
   /** They hold the role there and no other active account does (QT-43.2c). */
@@ -228,10 +230,12 @@ export interface IResignationImpact {
 /** Step 2: every reminder that applies, in the order of the specification. None blocks. */
 export const listResignationReminders = ({
   companyName,
+  hasAdvance,
   headedDepartments,
   isLastAdministrator,
   isLastCeo,
 }: IResignationImpact): IResignationReminder[] => [
+  ...(hasAdvance ? [{ code: EResignationReminder.AdvanceOutstanding, mentions: [] }] : []),
   ...(headedDepartments.length > 0
     ? [{ code: EResignationReminder.DepartmentHead, mentions: headedDepartments }]
     : []),

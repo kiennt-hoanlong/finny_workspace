@@ -6,6 +6,7 @@ import {
   ENotificationKind,
   ICompanyLostLastHolderNotice,
   IJobFailedNotice,
+  ILeaverAdvanceNotice,
   IMonthlyReportNotice,
   IPayrollAccountChangedNotice,
   IPayrollAccountDuplicateNotice,
@@ -52,6 +53,12 @@ const resignationControlSchema = z.object({
   lastDay: calendarDay,
   at: isoMoment,
 }) satisfies z.ZodType<IResignationControlNotice>;
+
+const leaverAdvanceSchema = z.object({
+  employeeCode: z.string(),
+  employeeName: z.string(),
+  lastDay: calendarDay,
+}) satisfies z.ZodType<ILeaverAdvanceNotice>;
 
 const resignationMistakenSchema = z.object({
   employeeName: z.string(),
@@ -144,6 +151,13 @@ export const composeEmployeeMail = (
         notice,
         `ghi nghỉ việc cho ${notice.employeeCode} ${notice.employeeName} tại ${notice.companyName}, ngày làm việc cuối cùng ${formatDay(notice.lastDay)},`,
       );
+    }
+    case ENotificationKind.LeaverAdvance: {
+      const notice = leaverAdvanceSchema.parse(payload);
+      return {
+        subject: TASK_SUBJECT,
+        text: `${notice.employeeCode} ${notice.employeeName} nghỉ việc, ngày làm việc cuối cùng ${formatDay(notice.lastDay)}, còn khoản tạm ứng chưa hoàn. Hãy thu hồi trước khi trả lương cuối. Hãy xem số dư tạm ứng ở sổ chi tiết theo đối tượng`,
+      };
     }
     case ENotificationKind.ResignationMistaken: {
       const notice = resignationMistakenSchema.parse(payload);
