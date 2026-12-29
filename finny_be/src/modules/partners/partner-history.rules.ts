@@ -29,10 +29,19 @@ export interface IPartnerHistoryLine extends IHistoryLine {
   companyId: string | null;
 }
 
+/** An edit that made a person of an organization, or the other way round. */
+export interface IPartnerKindChange {
+  seq: number;
+  /** What the partner was until then. */
+  from: EPartnerKind;
+}
+
 /** What the lines of a page are shown with, read once for all of them. */
 export interface IPartnerHistoryPage {
-  /** What the partner is now: a person's numbers show by their last 4 digits (QT-34 a). */
+  /** What the partner is now. */
   kind: EPartnerKind;
+  /** Oldest first. */
+  kindChanges: readonly IPartnerKindChange[];
   decrypt: (stored: string) => string;
   /** Each related record as it is named now, by id. */
   names: Record<TPartnerReference, ReadonlyMap<string, string>>;
@@ -44,7 +53,13 @@ export interface IPartnerHistoryPage {
   importName: string | null;
 }
 
-type TShow = (value: unknown, page: IPartnerHistoryPage) => TRecordHistoryValue;
+/**
+ * What a line is shown with: `kind` says whether its account numbers are masked, as a person's are
+ * (QT-34 a).
+ */
+type TLinePage = Omit<IPartnerHistoryPage, 'kindChanges'>;
+
+type TShow = (value: unknown, page: TLinePage) => TRecordHistoryValue;
 
 /** How a field of the log is shown: under which name, and its value as it is unless said here. */
 interface IFieldRule {
@@ -71,6 +86,19 @@ const showIdentityNos: TShow = (value, { decrypt }) => {
 /** In full for an organization (QT-34 d). */
 const showAccountNo: TShow = (value, { kind, decrypt }) =>
   typeof value === 'string' ? maskPersonNumber(kind, decrypt(value)) : null;
+
+/**
+ * The numbers of a line are those of what the partner was when it was written, which is how FIN-21
+ * keeps them: an organization that was a person does not give away the numbers it had then. Once it
+ * is a person, all of them are a person's.
+ */
+const kindOfLine = (
+  { seq }: IPartnerHistoryLine,
+  { kind, kindChanges }: IPartnerHistoryPage,
+): EPartnerKind =>
+  kind === EPartnerKind.Individual
+    ? kind
+    : (kindChanges.find((change) => change.seq > seq)?.from ?? kind);
 
 /** The ids a stored value holds: one, a list, or none. */
 const idsOf = (value: unknown): string[] =>
@@ -173,7 +201,7 @@ const kindOf = ({ objectType }: IPartnerHistoryLine): ILineKind => {
  */
 const readTaxCode = (
   { taxCode, personalTaxCode }: TStored,
-  { kind, decrypt }: IPartnerHistoryPage,
+  { kind, decrypt }: TLinePage,
 ): { number: string; shown: string } | null => {
   if (typeof personalTaxCode === 'string') {
     const number = decrypt(personalTaxCode);
@@ -187,7 +215,7 @@ const readTaxCode = (
 const composeTaxCodeChange = (
   before: TStored,
   after: TStored,
-  page: IPartnerHistoryPage,
+  page: TLinePage,
 ): IPartnerHistoryChange[] => {
   const [from, to] = [readTaxCode(before, page), readTaxCode(after, page)];
   return from?.number === to?.number
@@ -204,7 +232,7 @@ const composeTaxCodeChange = (
 const showValue = (
   { reference, show = toValue }: IFieldRule,
   value: unknown,
-  page: IPartnerHistoryPage,
+  page: TLinePage,
 ): TRecordHistoryValue =>
   reference
     ? joinValues(
@@ -219,7 +247,7 @@ const composeChanges = (
   rules: ILineKind['rules'],
   before: TStored,
   after: TStored,
-  page: IPartnerHistoryPage,
+  page: TLinePage,
 ): IPartnerHistoryChange[] =>
   Object.entries(rules).flatMap(([key, rule]) => {
     if (rule.field === EPartnerHistoryField.TaxCode) {
@@ -257,7 +285,7 @@ const storedAccountNo = (line: IPartnerHistoryLine): string | null => {
 };
 
 /** The child record a line is about, by name: an account by its number, an alias by itself. */
-const nameSubject = (line: IPartnerHistoryLine, page: IPartnerHistoryPage): string | null => {
+const nameSubject = (line: IPartnerHistoryLine, page: TLinePage): string | null => {
   if (line.objectType === PartnerAlias) {
     const name = valuesOf(line.after).name ?? valuesOf(line.before).name;
     return typeof name === 'string' ? name : null;
@@ -279,7 +307,8 @@ export const toPartnerHistoryEntry = (
   const after = valuesOf(line.after);
   const { subject, rules } = kindOf(line);
   const act = actOf(line, after);
-  const changes = composeChanges(rules, before, after, page);
+  const linePage = { ...page, kind: kindOfLine(line, page) };
+  const changes = composeChanges(rules, before, after, linePage);
   const isHidden =
     subject === EPartnerHistorySubject.CompanySetting &&
     !page.viewedCompanyIds.has(line.companyId ?? '');
@@ -290,7 +319,7 @@ export const toPartnerHistoryEntry = (
     actorName: line.actorName,
     act,
     subject,
-    subjectName: nameSubject(line, page),
+    subjectName: nameSubject(line, linePage),
     companyName:
       subject === EPartnerHistorySubject.CompanySetting
         ? (page.names.COMPANY.get(line.companyId ?? '') ?? null)

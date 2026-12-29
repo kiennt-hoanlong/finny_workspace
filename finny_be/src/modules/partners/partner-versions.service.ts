@@ -3,6 +3,7 @@ import {
   EAuditAction,
   EAuditObjectType,
   EPartnerStatus,
+  normalizePartnerNameKey,
   TPartnerEditableStatus,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
@@ -17,6 +18,7 @@ import {
   TRecordNames,
 } from '../access-control/record-versions.service';
 import { IRecordRemoval, ISharedRecord } from '../access-control/stale-record.service';
+import { valuesOf } from '../audit-log/record-history.rules';
 import { getLastDigits, PARTNER_BANK_ACCOUNT_VIEW_SELECT } from './partner-bank-account.view';
 import { partnerMergedError } from './partner-errors';
 
@@ -66,15 +68,10 @@ const accountRecord = (id: string): ISharedRecord => ({
   objectId: id,
 });
 
-/** Told by its name: the page takes an alias off by it, and one taken off has no row left. */
-const aliasRecord = (partnerId: string, name: string): ISharedRecord => ({
+/** The lines that took an alias off the partner. */
+const aliasRemovals = (partnerId: string) => ({
   objectType: EAuditObjectType.PartnerAlias,
-  match: {
-    AND: [
-      { before: { path: ['partnerId'], equals: partnerId } },
-      { before: { path: ['name'], equals: name } },
-    ],
-  },
+  match: { before: { path: ['partnerId'], equals: partnerId } },
 });
 
 /** A name taken off it, and a merge into it that fills in nothing, save it under other lines. */
@@ -83,11 +80,7 @@ const toVersionedPartner = ({ id, code, updatedAt }: TPartnerVersion): IVersione
   names: [code],
   updatedAt,
   alsoSavedBy: [
-    {
-      objectType: EAuditObjectType.PartnerAlias,
-      actions: [EAuditAction.Delete],
-      match: { before: { path: ['partnerId'], equals: id } },
-    },
+    { ...aliasRemovals(id), actions: [EAuditAction.Delete] },
     {
       objectType: EAuditObjectType.PartnerMergeSuggestion,
       actions: [EAuditAction.Approve],
@@ -237,17 +230,20 @@ export class PartnerVersionsService {
     }
   }
 
-  /** The same for an alias, by its name. */
+  /** The same for an alias, by the name the page sends: case and spaces ignored (QT-18). */
   async assertAliasRemovedByCaller(
     tx: TClient,
     partnerId: string,
     name: string,
     context: IAuditContext,
   ): Promise<void> {
-    const settled = await this.versions.settleMissing(tx, aliasRecord(partnerId, name), context, {
-      isDelete: true,
-      namesOf: (removal) => [readLoggedText(removal, 'name')],
-    });
+    const removed = await this.findRemovedAlias(tx, partnerId, name);
+    const settled =
+      removed &&
+      (await this.versions.settleMissing(tx, removed, context, {
+        isDelete: true,
+        namesOf: (removal) => [readLoggedText(removal, 'name')],
+      }));
     if (settled === null) {
       throw new NotFoundException('The partner has no such alias');
     }
@@ -286,6 +282,25 @@ export class PartnerVersionsService {
       namesOf: (removal) => [readLoggedText(removal, 'code')],
     });
     return settled !== null;
+  }
+
+  /** The last alias of that name taken off the partner: its row is gone, the log has both. */
+  private async findRemovedAlias(
+    tx: TClient,
+    partnerId: string,
+    name: string,
+  ): Promise<ISharedRecord | null> {
+    const { objectType, match } = aliasRemovals(partnerId);
+    const lines = await tx.auditLog.findMany({
+      where: { objectType, action: EAuditAction.Delete, ...match },
+      orderBy: { seq: 'desc' },
+      select: { objectId: true, before: true },
+    });
+    const nameKey = normalizePartnerNameKey(name);
+    const line = lines.find(
+      ({ before }) => normalizePartnerNameKey(String(valuesOf(before).name)) === nameKey,
+    );
+    return line?.objectId ? { objectType, objectId: line.objectId } : null;
   }
 
   private async isAccountGone(

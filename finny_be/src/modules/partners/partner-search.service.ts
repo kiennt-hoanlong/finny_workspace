@@ -3,6 +3,7 @@ import {
   EPartnerKind,
   EPartnerSearchMatchField,
   IPartnerSearchMatch,
+  maskPartnerNumber,
   normalizeBankAccountNo,
   normalizeIdentityNo,
 } from '@finny/shared';
@@ -32,11 +33,20 @@ interface IFoundRow {
 
 const FIELD_ORDER: readonly EPartnerSearchMatchField[] = Object.values(EPartnerSearchMatchField);
 
-/** A person's ID and account numbers show their last 4 characters in the list too (QT-34 a). */
-const MASKED_FIELDS: ReadonlySet<EPartnerSearchMatchField> = new Set([
-  EPartnerSearchMatchField.IdentityNo,
-  EPartnerSearchMatchField.BankAccount,
-]);
+/**
+ * A person's ID and account numbers show their last 4 characters in the list too (QT-34 a). An ID
+ * number is a person's whatever the partner is now.
+ */
+const showMatched = (
+  field: EPartnerSearchMatchField,
+  value: string,
+  kind: EPartnerKind,
+): string => {
+  if (field === EPartnerSearchMatchField.IdentityNo) {
+    return maskPartnerNumber(value);
+  }
+  return field === EPartnerSearchMatchField.BankAccount ? maskPersonNumber(kind, value) : value;
+};
 
 const containing = (words: string): string => `%${escapeLikePattern(words)}%`;
 
@@ -140,7 +150,7 @@ const toSearch = (rows: readonly IFoundRow[]): IPartnerSearch => {
     const found = matches.get(id) ?? [];
     const match = {
       field,
-      value: MASKED_FIELDS.has(field) ? maskPersonNumber(kind, value) : value,
+      value: showMatched(field, value, kind),
       bankName,
     };
     // An old code taken back, or the same number twice among a person's ID numbers.

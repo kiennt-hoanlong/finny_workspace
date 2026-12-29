@@ -3,10 +3,12 @@ import {
   EAuditModule,
   EAuditObjectType,
   EAuditSource,
+  ECompanyStatus,
   EPartnerHistoryAct,
   EPartnerHistoryField,
   EPartnerHistorySubject,
   EPartnerImportColumn,
+  EPartnerImportRowResult,
   EPartnerImportStatus,
   EPartnerKind,
   EPartnerSource,
@@ -290,6 +292,49 @@ describe('FIN-03 UC 4.3 step 3: "Lịch sử thay đổi" of a partner', () => {
     }
   });
 
+  it('keeps the numbers of a person masked once the partner is an organization', async () => {
+    const viewer = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);
+    const person = await create({
+      code: 'NCC-05',
+      name: 'Nguyễn Văn An',
+      kind: EPartnerKind.Individual,
+      identityNo: '001090012345',
+    });
+    const removed = await addAccount(person, '0011004567890');
+    await addAccount(person, '19033344447890');
+    const accountPath = `/partners/${person.id}/bank-accounts/${removed.id}`;
+    expect((await app.api.delete(accountPath, as(accountant))).status).toBe(204);
+    // The merge brings the ID number of the other one (QT-13.3 f).
+    const other = await create({
+      code: 'NCC-06',
+      name: 'Nguyễn Văn An',
+      kind: EPartnerKind.Individual,
+      identityNo: '079090054321',
+    });
+    await mergeThroughSuggestion(app, person, other, 'Đã xem hai giấy tờ');
+
+    await edit(person, { kind: EPartnerKind.Organization, taxCode: '0101234567' });
+    await addAccount(person, '0999000111222');
+
+    const history = await historyOf(person, viewer);
+    const numbered = history
+      .filter(({ subject }) => subject === BankAccount)
+      .map(({ act, subjectName }) => [act, subjectName]);
+    expect(numbered).toEqual([
+      // Its own, to compare when paying (QT-34 d).
+      [Create, '0999000111222'],
+      [Delete, '*********7890'],
+      [Update, '**********7890'],
+      [Create, '**********7890'],
+      [Create, '*********7890'],
+    ]);
+    const told = JSON.stringify(history);
+    for (const number of ['001090012345', '079090054321', '0011004567890', '19033344447890']) {
+      expect(told).not.toContain(number);
+    }
+    expect(told).toContain('********4321');
+  });
+
   it('keeps the row of a company the viewer has no View cell at, without its values (kiểm thêm 6)', async () => {
     const director = await registerAt(app, mindra, [CompanyRole.CEO]);
     const partner = await create({ code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' });
@@ -305,8 +350,12 @@ describe('FIN-03 UC 4.3 step 3: "Lịch sử thay đổi" of a partner', () => {
       [Update, CompanySetting, 'Công ty Hoàn Long', null],
     ]);
     expect(history[1]).toMatchObject({ actorName: 'Trần Kế Toán' });
-    // The cell is read again on every request.
+    // The cell is read again on every request, and a company that stopped still counts.
     await grantRole(app, director.user.id, hoanLong.id, CompanyRole.CEO);
+    await app.prisma.company.update({
+      where: { id: hoanLong.id },
+      data: { status: ECompanyStatus.Inactive },
+    });
     expect((await historyOf(partner, director))[1]?.changes).toEqual([
       change(Field.ReceivableCreditDays, '45', '60'),
     ]);
@@ -388,7 +437,8 @@ describe('FIN-03 UC 4.3 step 3: "Lịch sử thay đổi" of a partner', () => {
     ]);
   });
 
-  it('names the import a partner came from', async () => {
+  it('names the import a partner came from, and none for one a row was linked to', async () => {
+    const existing = await create({ code: 'NCC-01', name: 'Cty Hà An' });
     const uploaded = partnerImportSchema.parse(
       (
         await post('/partner-imports', {
@@ -416,7 +466,19 @@ describe('FIN-03 UC 4.3 step 3: "Lịch sử thay đổi" of a partner', () => {
       await pause(50);
     }
     const imported = await app.prisma.partner.findUniqueOrThrow({ where: { code: 'NK002' } });
+    // As a sync run would, for a partner already in the directory.
+    await app.prisma.partnerImportRow.create({
+      data: {
+        importId: uploaded.id,
+        rowNumber: 3,
+        cells: {},
+        result: EPartnerImportRowResult.Imported,
+        checkedAt: new Date(),
+        partnerId: existing.id,
+      },
+    });
 
+    expect((await historyOf(existing)).map(({ importName }) => importName)).toEqual([null]);
     const [added, ...others] = await historyOf(imported);
 
     expect(others).toEqual([]);

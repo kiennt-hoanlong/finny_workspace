@@ -1,4 +1,32 @@
-import { composeOldCodes } from './partner-details.rules';
+import { EPartnerSource } from '@finny/shared';
+import { composeOldCodes, findImportOrigin } from './partner-details.rules';
+
+describe('findImportOrigin', () => {
+  const createdAt = new Date('2027-01-06T01:05:00.000Z');
+  const importRows = [
+    { import: { id: 'im-1', fileName: 'DanhBa.xlsx', externalSystem: null, createdAt } },
+  ];
+
+  it('names the import by its file, a sync run by the outside system', () => {
+    const synced = [
+      { import: { id: 'im-2', fileName: null, externalSystem: 'MISA AMIS', createdAt } },
+    ];
+
+    expect(findImportOrigin({ source: EPartnerSource.Excel, importRows })).toEqual({
+      id: 'im-1',
+      name: 'DanhBa.xlsx',
+      createdAt: '2027-01-06T01:05:00.000Z',
+    });
+    expect(findImportOrigin({ source: EPartnerSource.Excel, importRows: synced })?.name).toBe(
+      'MISA AMIS',
+    );
+  });
+
+  it('gives none for a partner added otherwise, though a row was linked to it since', () => {
+    expect(findImportOrigin({ source: EPartnerSource.Manual, importRows })).toBeNull();
+    expect(findImportOrigin({ source: EPartnerSource.Excel, importRows: [] })).toBeNull();
+  });
+});
 
 describe('composeOldCodes', () => {
   const merged = { id: 'p-31', code: 'DT00131', name: 'Cty Minh An' };

@@ -3,7 +3,7 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
-  EPartnerImportRowResult,
+  EPartnerKind,
   EPartnerMergeSuggestionStatus,
   EPermissionAction,
   IPartnerHistoryEntry,
@@ -18,13 +18,14 @@ import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
 import { composeHistoryRange, valuesOf } from '../audit-log/record-history.rules';
-import { nameImport } from './partner-details.rules';
+import { findImportOrigin, IMPORT_ORIGIN_SELECT } from './partner-details.rules';
 import { missingPartnerError } from './partner-errors';
 import {
   collectPartnerHistoryReferences,
   IPartnerHistoryLine,
   IPartnerHistoryPage,
   IPartnerHistoryReferences,
+  IPartnerKindChange,
   toPartnerHistoryEntry,
 } from './partner-history.rules';
 import { LIVE_PARTNER } from './partner-scope';
@@ -88,7 +89,7 @@ export class PartnerHistoryService {
   ): Promise<PaginatedResult<IPartnerHistoryEntry>> {
     const partner = await this.prisma.partner.findUnique({
       where: { id, ...LIVE_PARTNER },
-      select: { kind: true, ...CHILDREN_SELECT },
+      select: { kind: true, ...IMPORT_ORIGIN_SELECT, ...CHILDREN_SELECT },
     });
     if (!partner) {
       throw await missingPartnerError(this.prisma, id);
@@ -127,9 +128,13 @@ export class PartnerHistoryService {
       ...line,
       actorName: actor?.name ?? runBy,
     }));
-    const context = await this.readContext(id, user, lines);
+    const historyPage: IPartnerHistoryPage = {
+      kind: partner.kind,
+      importName: findImportOrigin(partner)?.name ?? null,
+      ...(await this.readContext(id, user, lines)),
+    };
     return new PaginatedResult(
-      lines.map((line) => toPartnerHistoryEntry(line, { kind: partner.kind, ...context })),
+      lines.map((line) => toPartnerHistoryEntry(line, historyPage)),
       total,
       { page, limit },
     );
@@ -166,24 +171,43 @@ export class PartnerHistoryService {
     partnerId: string,
     user: IAuthUser,
     lines: IPartnerHistoryLine[],
-  ): Promise<Omit<IPartnerHistoryPage, 'kind'>> {
+  ): Promise<Omit<IPartnerHistoryPage, 'kind' | 'importName'>> {
     const { ids, accountIds } = collectPartnerHistoryReferences(lines);
-    const [names, accountNos, viewed, imported] = await Promise.all([
+    const [kindChanges, names, accountNos, viewed] = await Promise.all([
+      this.findKindChanges(partnerId),
       this.findNames(ids),
       this.findAccountNos(accountIds),
       this.permissions.findCompaniesWithCell(this.prisma, [user.id], VIEW_PARTNERS),
-      this.prisma.partnerImportRow.findFirst({
-        where: { partnerId, result: EPartnerImportRowResult.Imported },
-        select: { import: { select: { fileName: true, externalSystem: true } } },
-      }),
     ]);
     return {
       decrypt: (stored) => this.cipher.decrypt(stored),
+      kindChanges,
       names,
       accountNos,
       viewedCompanyIds: viewed.get(user.id) ?? new Set(),
-      importName: imported && nameImport(imported.import),
     };
+  }
+
+  /** An update holds the kind only if it changed it: from a person, or into one. */
+  private async findKindChanges(partnerId: string): Promise<IPartnerKindChange[]> {
+    const person = { path: ['kind'], equals: EPartnerKind.Individual };
+    const lines = await this.prisma.auditLog.findMany({
+      where: {
+        objectType: Partner,
+        objectId: partnerId,
+        action: EAuditAction.Update,
+        OR: [{ before: person }, { after: person }],
+      },
+      orderBy: { seq: 'asc' },
+      select: { seq: true, before: true },
+    });
+    return lines.map(({ seq, before }) => ({
+      seq,
+      from:
+        valuesOf(before).kind === EPartnerKind.Individual
+          ? EPartnerKind.Individual
+          : EPartnerKind.Organization,
+    }));
   }
 
   private async findNames(

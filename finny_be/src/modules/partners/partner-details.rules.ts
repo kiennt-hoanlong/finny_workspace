@@ -1,13 +1,45 @@
-import { ICodedRef, IPartnerOldCode } from '@finny/shared';
+import {
+  EPartnerImportRowResult,
+  EPartnerSource,
+  ICodedRef,
+  IPartnerImportOrigin,
+  IPartnerOldCode,
+} from '@finny/shared';
+import { Prisma } from '@prisma/client';
 
-/** The file of an import, or the outside system of a sync run. */
-export const nameImport = ({
-  fileName,
-  externalSystem,
-}: {
-  fileName: string | null;
-  externalSystem: string | null;
-}): string => fileName ?? externalSystem ?? '';
+/** What tells the import that added a partner. */
+export const IMPORT_ORIGIN_SELECT = {
+  source: true,
+  // A sync run links the partners it knows to rows of its own: the one that added it came first.
+  importRows: {
+    where: { result: EPartnerImportRowResult.Imported },
+    orderBy: { import: { createdAt: 'asc' } },
+    select: {
+      import: { select: { id: true, fileName: true, externalSystem: true, createdAt: true } },
+    },
+    take: 1,
+  },
+} as const satisfies Prisma.PartnerSelect;
+
+/**
+ * The import that added the partner, named by its file or by the outside system of a sync run;
+ * `null` for a partner added in any other way, whatever rows were linked to it since.
+ */
+export const findImportOrigin = ({
+  source,
+  importRows,
+}: Prisma.PartnerGetPayload<{
+  select: typeof IMPORT_ORIGIN_SELECT;
+}>): IPartnerImportOrigin | null => {
+  const origin = source === EPartnerSource.Excel ? importRows[0]?.import : undefined;
+  return origin
+    ? {
+        id: origin.id,
+        name: origin.fileName ?? origin.externalSystem ?? '',
+        createdAt: origin.createdAt.toISOString(),
+      }
+    : null;
+};
 
 /** What the old codes of a partner are read from. */
 export interface IOldCodeSources {

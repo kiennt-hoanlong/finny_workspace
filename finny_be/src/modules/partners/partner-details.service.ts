@@ -1,7 +1,5 @@
 import {
   EPartnerCodeChangeStatus,
-  EPartnerImportRowResult,
-  EPartnerSource,
   IPartnerAlias,
   IPartnerCodeChangeSummary,
   IPartnerProvenance,
@@ -9,7 +7,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
-import { composeOldCodes, nameImport } from './partner-details.rules';
+import { composeOldCodes, findImportOrigin, IMPORT_ORIGIN_SELECT } from './partner-details.rules';
 import { missingPartnerError } from './partner-errors';
 import { LIVE_PARTNER } from './partner-scope';
 
@@ -44,22 +42,14 @@ const CODE_CHANGES_SELECT = {
 } as const satisfies Prisma.PartnerSelect;
 
 const PROVENANCE_SELECT = {
+  ...IMPORT_ORIGIN_SELECT,
   code: true,
-  source: true,
   codeChanges: {
     where: { status: EPartnerCodeChangeStatus.Approved },
     select: { id: true, oldCode: true },
     orderBy: { submittedAt: 'desc' },
   },
   mergedFrom: { select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } },
-  // Of the rows that name it, the one that added it: a row it was chosen for is skipped.
-  importRows: {
-    where: { result: EPartnerImportRowResult.Imported },
-    select: {
-      import: { select: { id: true, fileName: true, externalSystem: true, createdAt: true } },
-    },
-    take: 1,
-  },
 } as const satisfies Prisma.PartnerSelect;
 
 /** The sections of the page of a partner that hold neither its fields nor its settings (UC 4.3). */
@@ -89,14 +79,7 @@ export class PartnerDetailsService {
     if (!partner) {
       throw await missingPartnerError(this.prisma, id);
     }
-    const origin = partner.importRows[0]?.import;
-    return {
-      importedFrom:
-        origin && partner.source === EPartnerSource.Excel
-          ? { id: origin.id, name: nameImport(origin), createdAt: origin.createdAt.toISOString() }
-          : null,
-      oldCodes: composeOldCodes(partner),
-    };
+    return { importedFrom: findImportOrigin(partner), oldCodes: composeOldCodes(partner) };
   }
 
   /** Every request to change its code, whoever sent it and however it ended. */

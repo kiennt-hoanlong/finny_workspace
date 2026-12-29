@@ -125,9 +125,11 @@ describe('FIN-03 UC 4.3: the sections of the page of a partner', () => {
       const kept = await create({ code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' });
       const merged = await create({ code: 'DT00131', name: 'Cty Minh An', phone: '0243888000' });
       await use(kept, 'Cty Thiết bị An Phú');
+      await use(merged, 'MA Trading');
       await mergeThroughSuggestion(app, kept, merged);
 
       const refused = await removeAlias(kept, 'Cty Minh An');
+      const onMerged = await removeAlias(merged, 'MA Trading');
       const removed = await removeAlias(kept, 'Cty Thiết bị An Phú');
 
       expect(refused.status).toBe(409);
@@ -135,8 +137,17 @@ describe('FIN-03 UC 4.3: the sections of the page of a partner', () => {
         code: EApiErrorCode.PartnerAliasKept,
         mentions: ['Cty Minh An'],
       });
+      // The partner merged changes no more: its names went to the one kept (MSG-CHUNG-05).
+      expect(onMerged.status).toBe(409);
+      expect(onMerged.body).toMatchObject({
+        code: EApiErrorCode.PartnerMerged,
+        mentions: ['DT00131', 'DT00125'],
+      });
       expect(removed.status).toBe(200);
-      expect((await aliasesOf(kept)).map(({ name }) => name)).toEqual(['Cty Minh An']);
+      expect((await aliasesOf(kept)).map(({ name }) => name)).toEqual([
+        'Cty Minh An',
+        'MA Trading',
+      ]);
       expect(await removalLines()).toHaveLength(1);
     });
 
@@ -167,6 +178,9 @@ describe('FIN-03 UC 4.3: the sections of the page of a partner', () => {
           line?.occurredAt.toISOString(),
         ],
       });
+      // However the name is written, as while the row was there.
+      const rewritten = await removeAlias(partner, '  cty thiết bị   AN PHÚ ', other);
+      expect(rewritten.code).toBe(EApiErrorCode.RecordRemoved);
       // The log tells of this partner alone, and never saw another name on it.
       expect((await removeAlias(namesake, name)).status).toBe(404);
       expect((await removeAlias(partner, 'Tên chưa từng có')).status).toBe(404);

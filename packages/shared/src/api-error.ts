@@ -9,6 +9,10 @@ export const EApiErrorCode = {
   ValidationFailed: 'VALIDATION_FAILED',
   Unauthenticated: 'UNAUTHENTICATED',
   Forbidden: 'FORBIDDEN',
+  /**
+   * `mentions` holds the code of the record when the page opened by an old link names one deleted
+   * since (MSG-CHUNG-11): a partner of FIN-03 so far.
+   */
   NotFound: 'NOT_FOUND',
   Conflict: 'CONFLICT',
   RateLimited: 'RATE_LIMITED',

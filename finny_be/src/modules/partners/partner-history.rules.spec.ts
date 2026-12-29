@@ -42,6 +42,7 @@ const sealed = (value: string): string => `<${value}>`;
 
 const page = (overrides: Partial<IPartnerHistoryPage> = {}): IPartnerHistoryPage => ({
   kind: EPartnerKind.Organization,
+  kindChanges: [],
   decrypt: (stored) => stored.slice(1, -1),
   names: {
     PARTNER: new Map([
@@ -333,6 +334,35 @@ describe('partner history rules (FIN-03 UC 4.3 step 3)', () => {
         after: '*********7890',
       });
       expect(JSON.stringify(entry)).not.toContain('0011004567890');
+    });
+
+    it('stays masked on the lines written while the partner was a person', () => {
+      const { Individual, Organization } = EPartnerKind;
+      const inFull = '0011004567890';
+      const masked = '*********7890';
+      const shownAt = (seq: number, context: Partial<IPartnerHistoryPage>) => {
+        const { subjectName, changes } = toPartnerHistoryEntry(
+          line({ ...account, seq }),
+          page(context),
+        );
+        const accountNo = changes?.find(({ field }) => field === EPartnerHistoryField.AccountNo);
+        expect(accountNo?.after).toBe(subjectName);
+        return subjectName;
+      };
+
+      // An organization at first, a person from line 20 to line 50, an organization again.
+      const kindChanges = [
+        { seq: 20, from: Organization },
+        { seq: 50, from: Individual },
+      ];
+      expect([10, 41, 60].map((seq) => shownAt(seq, { kindChanges }))).toEqual([
+        inFull,
+        masked,
+        inFull,
+      ]);
+      // Every number of a partner that is a person now is a person's.
+      const person = { kind: Individual, kindChanges: kindChanges.slice(0, 1) };
+      expect([10, 41].map((seq) => shownAt(seq, person))).toEqual([masked, masked]);
     });
 
     it('takes from elsewhere the number an edit does not hold', () => {
