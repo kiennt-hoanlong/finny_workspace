@@ -2,21 +2,24 @@
   "title": "Dòng tiền",
   "noPeriod": {
     "title": "Chưa có kỳ kế toán",
-    "hint": "Công ty chưa có kỳ kế toán nào trên Finny nên chưa có dòng tiền để xem."
+    "hint": "Pháp nhân chưa có kỳ kế toán nào trên Finny nên chưa có dòng tiền để xem."
   },
   "callout": {
     "lockedTitle": "Không sửa được chỉ tiêu",
     "unclassifiedTitle_one": "Kỳ {{period}} còn {{count}} dòng tiền Chưa phân loại, tổng {{amount}}. Hãy sửa chỉ tiêu trước khi khóa kỳ",
-    "unclassifiedTitle_other": "Kỳ {{period}} còn {{count}} dòng tiền Chưa phân loại, tổng {{amount}}. Hãy sửa chỉ tiêu trước khi khóa kỳ",
-    "unclassifiedHint": "Bấm Sửa chỉ tiêu ở dòng có nhãn vàng."
+    "unclassifiedTitle_other": "Kỳ {{period}} còn {{count}} dòng tiền Chưa phân loại, tổng {{amount}}. Hãy sửa chỉ tiêu trước khi khóa kỳ"
   },
   "errors": {
-    "PERIOD_LOCKED": "Kỳ {{period}} đã khóa nên không sửa được chỉ tiêu. Hãy mở lại kỳ nếu cần sửa.",
+    "PERIOD_LOCKED": "Kỳ {{period}} đã khóa nên không sửa được chỉ tiêu. Hãy nhờ Kế toán trưởng mở lại kỳ rồi sửa",
     "CASH_FLOW_LINE_STALE": "Chỉ tiêu của dòng tiền này vừa được người khác sửa. Hãy tải lại rồi sửa",
-    "CASH_FLOW_LINE_NOT_FOUND": "Dòng tiền này không còn, bút toán vừa được sửa. Danh sách đã được tải lại",
+    "CASH_FLOW_LINE_NOT_FOUND": "Dòng tiền này không còn, bút toán vừa được sửa. Hãy tải lại trang để xem bản mới nhất",
     "CASH_FLOW_ENTRY_NOT_POSTED": "Bút toán của dòng tiền đã bị hủy hoặc chưa ghi sổ nên không sửa được chỉ tiêu",
     "CASH_FLOW_ENTRY_IS_REVERSAL": "Đây là bút toán đảo. Hãy sửa chỉ tiêu ở bút toán gốc",
-    "CASH_FLOW_INDICATOR_IS_TOTAL": "Có chỉ tiêu đã chọn là dòng tổng. Hãy chọn chỉ tiêu chi tiết"
+    "CASH_FLOW_INDICATOR_IS_TOTAL": "Có chỉ tiêu đã chọn là dòng tổng. Hãy chọn chỉ tiêu chi tiết",
+    "undone": {
+      "edit": "Sửa chỉ tiêu không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "bulk": "Gán chỉ tiêu không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
+    }
   },
   "filters": {
     "period": "Kỳ",
@@ -46,11 +49,9 @@
     "selected_other": "Đã chọn {{count}} dòng",
     "selectedLocked_one": "Đã chọn {{count}} dòng · kỳ {{period}} đã khóa",
     "selectedLocked_other": "Đã chọn {{count}} dòng · kỳ {{period}} đã khóa",
-    "empty": "Kỳ {{period}} chưa có dòng tiền",
+    "empty": "Không có dòng tiền nào ở kỳ đã chọn",
     "emptyHint": "Dòng tiền có khi ghi sổ bút toán có tài khoản tiền 111, 112 hoặc 113.",
-    "emptyFiltered": "Không có dòng tiền khớp bộ lọc",
-    "emptyFilteredHint": "Hãy bỏ bớt điều kiện lọc.",
-    "footnote": "Nút Sửa chỉ tiêu và ô chọn nhiều dòng chỉ hiện với người có quyền Ghi sổ, khi kỳ đang mở. Bấm số bút toán để mở chi tiết bút toán."
+    "footnote": "Nút Sửa chỉ tiêu và ô chọn nhiều dòng chỉ hiện với người có quyền Ghi sổ. Dòng của kỳ đã khóa không có nút Sửa chỉ tiêu. Bấm số bút toán để mở chi tiết bút toán."
   },
   "table": {
     "label": "Dòng tiền",
@@ -74,7 +75,7 @@
   "edit": {
     "open": "Sửa chỉ tiêu",
     "title": "Sửa chỉ tiêu lưu chuyển tiền",
-    "description": "Đổi chỉ tiêu không đổi số tiền, không cần bỏ ghi sổ",
+    "description": "Đổi chỉ tiêu không đổi số tiền",
     "splitDescription": "Chia một dòng tiền thành nhiều chỉ tiêu, tổng các phần bằng số tiền dòng tiền",
     "line": "Dòng tiền",
     "lineNo": "Dòng {{lineNo}}",
@@ -85,7 +86,7 @@
     "amount": "Số tiền",
     "split": "Chia thành nhiều chỉ tiêu",
     "totalChosen": "Chỉ tiêu {{code}} là dòng tổng. Hãy chọn chỉ tiêu chi tiết",
-    "saved": "Đã sửa chỉ tiêu"
+    "saved": "Đã sửa chỉ tiêu lưu chuyển tiền"
   },
   "assignment": {
     "line": "{{current}} · {{why}}",
@@ -102,49 +103,46 @@
     "amount": "Số tiền",
     "total": "Tổng các phần",
     "add": "Thêm phần",
-    "remove": "Xóa",
+    "remove": "Xóa phần",
     "removeOf": "Xóa phần {{part}}",
     "indicatorOf": "Chỉ tiêu của phần {{part}}",
     "amountOf": "Số tiền của phần {{part}}",
-    "mismatch": "Tổng các phần là {{total}}, khác số tiền dòng tiền {{amount}}. Hãy sửa số tiền các phần"
+    "mismatch": "Tổng các phần là {{total}}, khác số tiền dòng tiền {{amount}}. Hãy sửa số tiền các phần",
+    "notPositive": "Số tiền mỗi phần phải lớn hơn 0. Hãy sửa số tiền các phần"
   },
   "bulk": {
     "open": "Gán chỉ tiêu cho các dòng đã chọn",
     "title": "Gán chỉ tiêu cho các dòng đã chọn",
-    "description_one": "{{count}} dòng tiền · dòng của kỳ đã khóa sẽ bị bỏ qua",
-    "description_other": "{{count}} dòng tiền · dòng của kỳ đã khóa sẽ bị bỏ qua",
+    "hasLocked_one": "Đã chọn {{count}} dòng. Dòng của kỳ đã khóa sẽ bị bỏ qua",
+    "hasLocked_other": "Đã chọn {{count}} dòng. Dòng của kỳ đã khóa sẽ bị bỏ qua",
     "indicator": "Chỉ tiêu",
     "done_one": "Đã gán chỉ tiêu cho {{count}} dòng",
     "done_other": "Đã gán chỉ tiêu cho {{count}} dòng",
-    "skipped": {
-      "PERIOD_LOCKED_one": "Bỏ qua {{count}} dòng của kỳ đã khóa",
-      "PERIOD_LOCKED_other": "Bỏ qua {{count}} dòng của kỳ đã khóa",
-      "CASH_FLOW_LINE_STALE_one": "Bỏ qua {{count}} dòng vừa được người khác sửa",
-      "CASH_FLOW_LINE_STALE_other": "Bỏ qua {{count}} dòng vừa được người khác sửa",
-      "CASH_FLOW_LINE_NOT_FOUND_one": "Bỏ qua {{count}} dòng không còn",
-      "CASH_FLOW_LINE_NOT_FOUND_other": "Bỏ qua {{count}} dòng không còn",
-      "CASH_FLOW_ENTRY_IS_REVERSAL_one": "Bỏ qua {{count}} dòng của bút toán đảo, hãy sửa ở bút toán gốc",
-      "CASH_FLOW_ENTRY_IS_REVERSAL_other": "Bỏ qua {{count}} dòng của bút toán đảo, hãy sửa ở bút toán gốc",
-      "CASH_FLOW_ENTRY_NOT_POSTED_one": "Bỏ qua {{count}} dòng của bút toán đã hủy hoặc chưa ghi sổ",
-      "CASH_FLOW_ENTRY_NOT_POSTED_other": "Bỏ qua {{count}} dòng của bút toán đã hủy hoặc chưa ghi sổ"
+    "skipped_one": "Bỏ qua {{count}} dòng",
+    "skipped_other": "Bỏ qua {{count}} dòng",
+    "skippedLocked_one": "Bỏ qua {{count}} dòng của kỳ đã khóa",
+    "skippedLocked_other": "Bỏ qua {{count}} dòng của kỳ đã khóa",
+    "skippedLine": {
+      "PERIOD_LOCKED": "{{entry}} thuộc kỳ {{period}} đã khóa, giữ chỉ tiêu cũ",
+      "CASH_FLOW_LINE_STALE": "{{entry}} vừa được người khác sửa, giữ chỉ tiêu cũ",
+      "CASH_FLOW_LINE_NOT_FOUND": "Dòng tiền đã chọn không còn, bút toán vừa được sửa",
+      "CASH_FLOW_ENTRY_IS_REVERSAL": "{{entry}} là bút toán đảo, hãy sửa chỉ tiêu ở bút toán gốc",
+      "CASH_FLOW_ENTRY_NOT_POSTED": "{{entry}} đã bị hủy hoặc chưa ghi sổ, giữ chỉ tiêu cũ"
     },
-    "lockedLine": "{{entry}} thuộc kỳ {{period}} đã khóa, giữ chỉ tiêu cũ",
-    "more_one": "Và {{count}} dòng khác của kỳ đã khóa",
-    "more_other": "Và {{count}} dòng khác của kỳ đã khóa"
+    "more_one": "Và {{count}} bút toán khác",
+    "more_other": "Và {{count}} bút toán khác"
   },
   "form": {
     "choose": "Chọn chỉ tiêu",
-    "choiceRequired": "Hãy chọn chỉ tiêu",
-    "amountRequired": "Hãy nhập số tiền lớn hơn 0",
+    "notChosen": "Chưa chọn {{field}}. Hãy chọn {{field}}",
     "reason": "Lý do",
     "reasonPlaceholder": "Ghi lý do nếu cần",
-    "reasonTooLong": "Lý do tối đa {{max}} ký tự",
+    "cancel": "Hủy",
     "close": "Đóng",
     "save": "Lưu",
     "saving": "Đang lưu…"
   },
   "forbidden": {
-    "title": "Không có quyền",
-    "description": "Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên."
+    "title": "Không có quyền"
   }
 }

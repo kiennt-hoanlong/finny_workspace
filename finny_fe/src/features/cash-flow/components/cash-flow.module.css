@@ -112,12 +112,6 @@ td.indicator {
   text-decoration: underline;
 }
 
-.textButton:disabled {
-  color: var(--mindra-muted-foreground);
-  text-decoration: none;
-  cursor: not-allowed;
-}
-
 .textButton:focus-visible {
   outline: var(--mindra-border-width-2) solid var(--mindra-ring);
   outline-offset: var(--mindra-space-0-5);
@@ -138,22 +132,6 @@ td.indicator {
   border-top: var(--mindra-border-width-1) solid var(--mindra-border);
 }
 
-/* The boxes. "Sửa chỉ tiêu" is 640px wide (Figma 743:75439). */
-dialog.editDialog {
-  max-width: 40rem;
-}
-
-.dialogForm {
-  display: contents;
-}
-
-.fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mindra-space-4);
-  min-width: 0;
-}
-
 /* A red star after the label. `aria-required` already says it to screen readers. */
 .required::after {
   color: var(--mindra-destructive);
@@ -172,7 +150,7 @@ dialog.editDialog {
   align-self: flex-start;
 }
 
-/* The parts of a split (Figma 743:75811). */
+/* The parts of a split (Figma 1665:234397). */
 .parts {
   overflow-x: auto;
   border: var(--mindra-border-width-1) solid var(--mindra-border);
@@ -188,7 +166,7 @@ td.partAmount {
 }
 
 td.partAction {
-  width: 4.5rem;
+  width: 5.5rem;
 }
 
 .partField {
@@ -203,16 +181,6 @@ td.mismatch {
 
 .total {
   font-weight: var(--mindra-font-weight-semibold);
-}
-
-.dialogFooter {
-  flex-direction: column-reverse;
-  align-items: stretch;
-}
-
-/* The box while its line is read. */
-.loadingBlock {
-  block-size: 8rem;
 }
 
 .lockMark {
@@ -266,10 +234,5 @@ td.mismatch {
   .choiceRow {
     grid-template-columns: minmax(0, 1fr) 10rem;
     align-items: start;
-  }
-
-  .dialogFooter {
-    flex-direction: row;
-    align-items: center;
   }
 }

@@ -37,8 +37,6 @@ export const CashFlowCallouts = ({ period, unclassified }: ICashFlowCalloutsProp
         count: unclassified.count,
         amount: formatVnd(unclassified.amount, t),
       })}
-    >
-      {t('callout.unclassifiedHint')}
-    </Callout>
+    />
   );
 };

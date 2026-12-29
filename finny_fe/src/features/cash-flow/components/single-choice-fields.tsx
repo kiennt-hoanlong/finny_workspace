@@ -7,44 +7,39 @@ import { Button, Field, FieldError, FieldLabel, NumberInput, Select } from '@min
 import styles from './cash-flow.module.css';
 import { indicatorOptions } from './indicator-options';
 
-import type { UseFormReturn } from 'react-hook-form';
-
-import type { TEditIndicatorFormValues } from '../form-schemas';
+import type { TEditIndicatorForm } from '../use-edit-indicator';
 import type { TIndicatorChoices } from '../use-indicator-choices';
 
 interface ISingleChoiceFieldsProps {
-  form: UseFormReturn<TEditIndicatorFormValues>;
+  edit: TEditIndicatorForm;
   indicators: TIndicatorChoices;
-  /** The whole line: one indicator takes all of it. */
-  amount: number;
-  /** The code of the indicator 6.2 refused as a total line (UC 4.14, 4b). */
-  refusedTotalCode: string | null;
-  onSplit: () => void;
 }
 
-/** "Chỉ tiêu mới" for the whole line, and the way to split it (Figma 743:75439, 1475:298196). */
-export const SingleChoiceFields = ({
-  form,
-  indicators,
-  amount,
-  refusedTotalCode,
-  onSplit,
-}: ISingleChoiceFieldsProps) => {
+/**
+ * "Chỉ tiêu mới" for the whole line, whose amount it takes, and the way to split it (Figma
+ * 1665:234292). The indicator the server refused as a total line is told under the select (4b).
+ */
+export const SingleChoiceFields = ({ edit, indicators }: ISingleChoiceFieldsProps) => {
   const { t } = useTranslation('cashFlow');
   const id = useId();
+  const { form, lineAmount, refusedTotalId, startSplit } = edit;
+  const label = t('edit.newIndicator');
   const schemaError = form.formState.errors.parts?.[0]?.choice?.message;
   const totalError =
-    refusedTotalCode === null ? null : t('edit.totalChosen', { code: refusedTotalCode });
-  const message = schemaError ? t(schemaError) : totalError;
+    refusedTotalId === null
+      ? null
+      : t('edit.totalChosen', { code: indicators.codeOf(refusedTotalId) });
+  const message = schemaError ? t(schemaError, { field: label }) : totalError;
 
   return (
     <>
       <div className={styles.choiceRow}>
         <Field data-invalid={message !== null}>
           <FieldLabel className={styles.required} htmlFor={`${id}-choice`}>
-            {t('edit.newIndicator')}
+            {label}
           </FieldLabel>
           <Select
+            aria-describedby={message === null ? undefined : `${id}-error`}
             aria-invalid={message !== null}
             aria-required="true"
             className={styles.select}
@@ -53,14 +48,19 @@ export const SingleChoiceFields = ({
           >
             {indicatorOptions(indicators.choices, t('form.choose'))}
           </Select>
-          {message === null ? null : <FieldError>{message}</FieldError>}
+          {message === null ? null : <FieldError id={`${id}-error`}>{message}</FieldError>}
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-amount`}>{t('edit.amount')}</FieldLabel>
-          <NumberInput readOnly className={styles.readOnly} id={`${id}-amount`} value={amount} />
+          <NumberInput
+            readOnly
+            className={styles.readOnly}
+            id={`${id}-amount`}
+            value={lineAmount}
+          />
         </Field>
       </div>
-      <Button className={styles.startButton} onClick={onSplit} type="button" variant="outline">
+      <Button className={styles.startButton} onClick={startSplit} type="button" variant="outline">
         {t('edit.split')}
       </Button>
     </>

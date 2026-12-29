@@ -2,7 +2,6 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
-  ECashFlowAssignmentBasis,
   ECashFlowClassification,
   EPermissionAction,
 } from '@finny/shared';
@@ -13,7 +12,6 @@ import { http, HttpResponse } from 'msw';
 import {
   bulkAssignCashFlowResultFixture,
   cashFlowIndicatorFixtures,
-  cashFlowLineDetailFixture,
   cashFlowLinePageFixture,
   cashFlowRefusalFixtures,
   editedCashFlowLineDetailFixture,
@@ -21,6 +19,7 @@ import {
   server,
   signInWith,
   stubModalDialogs,
+  unclassifiedCashFlowLineDetailFixture,
   unclassifiedCashFlowLineFixture,
 } from '@/test-utils';
 
@@ -43,31 +42,6 @@ const BULK_URL = '*/cash-flow-lines/bulk-assign';
 
 const TABLE = 'Dòng tiền';
 const EDIT_TITLE = 'Sửa chỉ tiêu lưu chuyển tiền';
-
-/** BT-2027-00014 as route 6.5 reads it: nothing matched it. */
-const unclassifiedDetail: ICashFlowLineDetail = {
-  ...cashFlowLineDetailFixture,
-  ...unclassifiedCashFlowLineFixture,
-  assignment: {
-    classification: ECashFlowClassification.Unclassified,
-    indicator: null,
-    basis: ECashFlowAssignmentBasis.NoMatch,
-    mappingLabels: [],
-  },
-  group: {
-    amount: unclassifiedCashFlowLineFixture.amount,
-    parts: [
-      {
-        id: unclassifiedCashFlowLineFixture.id,
-        version: 1,
-        partNo: 1,
-        amount: unclassifiedCashFlowLineFixture.amount,
-        classification: ECashFlowClassification.Unclassified,
-        indicator: null,
-      },
-    ],
-  },
-};
 
 const renderScreen = (searchParams = '') =>
   renderWithProviders(
@@ -106,11 +80,13 @@ const choose = async (
   await userEvent.click(await screen.findByRole('option', { name: option }));
 };
 
+/** Opens the box on the line of `entry`: its form, once the line is read. */
 const openEditOf = async (entry: string): Promise<HTMLElement> => {
   await userEvent.click(
     await screen.findByRole('button', { name: `Sửa chỉ tiêu dòng tiền của ${entry}` }),
   );
-  return screen.findByRole('dialog', { name: EDIT_TITLE });
+  await screen.findByRole('textbox', { name: 'Lý do' });
+  return screen.getByRole('dialog', { name: EDIT_TITLE });
 };
 
 const answerDetailWith = (detail: ICashFlowLineDetail): void => {
@@ -128,7 +104,6 @@ describe('CashFlowScreen', () => {
         'Kỳ 01/2027 còn 1 dòng tiền Chưa phân loại, tổng 5.000.000 đ. Hãy sửa chỉ tiêu trước khi khóa kỳ',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Bấm Sửa chỉ tiêu ở dòng có nhãn vàng.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Dòng tiền kỳ 01/2027' })).toBeInTheDocument();
     expect(screen.getByText('4 dòng')).toBeInTheDocument();
     expect(await rowsOf()).toEqual([
@@ -173,7 +148,7 @@ describe('CashFlowScreen', () => {
     expect(await screen.findByText('Không sửa được chỉ tiêu')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Kỳ 12/2026 đã khóa nên không sửa được chỉ tiêu. Hãy mở lại kỳ nếu cần sửa.',
+        'Kỳ 12/2026 đã khóa nên không sửa được chỉ tiêu. Hãy nhờ Kế toán trưởng mở lại kỳ rồi sửa',
       ),
     ).toBeInTheDocument();
     await screen.findByRole('table', { name: TABLE });
@@ -197,13 +172,23 @@ describe('CashFlowScreen', () => {
     await screen.findByRole('table', { name: TABLE });
     await choose('Chỉ tiêu', 'Chưa phân loại');
 
-    expect(await screen.findByText('Không có dòng tiền khớp bộ lọc')).toBeInTheDocument();
+    expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
     expect(asked).toContain('?periodId=ap-2027-01&page=1&indicator=UNCLASSIFIED');
+  });
+
+  it('says a period without a line of cash has none (bước 2)', async () => {
+    server.use(
+      http.get(LINES_URL, () => HttpResponse.json({ ...cashFlowLinePageFixture, items: [] })),
+    );
+    signInWith(POST);
+    renderScreen();
+
+    expect(await screen.findByText('Không có dòng tiền nào ở kỳ đã chọn')).toBeInTheDocument();
   });
 
   it('sets one line to 07 (bước 2 to 4)', async () => {
     const sent: unknown[] = [];
-    answerDetailWith(unclassifiedDetail);
+    answerDetailWith(unclassifiedCashFlowLineDetailFixture);
     server.use(
       http.patch(LINE_URL, async ({ request }) => {
         sent.push(await request.json());
@@ -214,20 +199,17 @@ describe('CashFlowScreen', () => {
     renderScreen();
 
     const dialog = await openEditOf('BT-2027-00014');
-    expect(await within(dialog).findByRole('status', { name: 'Dòng tiền' })).toHaveTextContent(
+    expect(within(dialog).getByRole('status', { name: 'Dòng tiền' })).toHaveTextContent(
       'BT-2027-00014 · Tiền ra 5.000.000 đ · Có 1121, đối ứng 121',
     );
     expect(within(dialog).getByRole('status', { name: 'Chỉ tiêu đang gắn' })).toHaveTextContent(
       'Chưa phân loại · không dòng nào khớp',
     );
 
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
-    expect(await within(dialog).findByText('Hãy chọn chỉ tiêu')).toBeInTheDocument();
-
     await choose('Chỉ tiêu mới', '07 Tiền chi khác cho hoạt động kinh doanh');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
-    expect(await screen.findByText('Đã sửa chỉ tiêu')).toBeInTheDocument();
+    expect(await screen.findByText('Đã sửa chỉ tiêu lưu chuyển tiền')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: EDIT_TITLE })).not.toBeInTheDocument();
     expect(sent).toEqual([
       {
@@ -245,9 +227,7 @@ describe('CashFlowScreen', () => {
     renderScreen();
 
     const dialog = await openEditOf('BT-2027-00018');
-    expect(
-      await within(dialog).findByRole('status', { name: 'Chỉ tiêu đang gắn' }),
-    ).toHaveTextContent(
+    expect(within(dialog).getByRole('status', { name: 'Chỉ tiêu đang gắn' })).toHaveTextContent(
       '22 Tiền thu từ thanh lý, nhượng bán TSCĐ · Lê Minh Châu sửa lúc 22/01/2027 14:30: Thu từ thanh lý tài sản cố định',
     );
   });
@@ -299,9 +279,9 @@ describe('CashFlowScreen', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
     const refusal = await screen.findByRole('dialog', { name: 'Không có quyền' });
-    expect(refusal).toHaveTextContent(
-      'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên.',
-    );
+    expect(
+      within(refusal).getByText('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: EDIT_TITLE })).not.toBeInTheDocument();
   });
 
@@ -318,7 +298,7 @@ describe('CashFlowScreen', () => {
 
     const dialog = await openEditOf('BT-2027-00016');
     await userEvent.click(
-      await within(dialog).findByRole('button', { name: 'Chia thành nhiều chỉ tiêu' }),
+      within(dialog).getByRole('button', { name: 'Chia thành nhiều chỉ tiêu' }),
     );
     const firstAmount = within(dialog).getByRole('textbox', { name: 'Số tiền của phần 1' });
     await userEvent.clear(firstAmount);
@@ -339,7 +319,7 @@ describe('CashFlowScreen', () => {
     await userEvent.type(secondAmount, '8000000');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
-    expect(await screen.findByText('Đã sửa chỉ tiêu')).toBeInTheDocument();
+    expect(await screen.findByText('Đã sửa chỉ tiêu lưu chuyển tiền')).toBeInTheDocument();
     expect(sent).toEqual([
       {
         current: [{ id: 'cfl-2027-00016', version: 1 }],
@@ -383,15 +363,15 @@ describe('CashFlowScreen', () => {
     await userEvent.click(bulk);
 
     const dialog = await screen.findByRole('dialog', { name: 'Gán chỉ tiêu cho các dòng đã chọn' });
-    expect(dialog).toHaveTextContent('2 dòng tiền · dòng của kỳ đã khóa sẽ bị bỏ qua');
     await choose('Chỉ tiêu', 'Không tính', within(dialog));
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Lý do' }), 'Chuyển quỹ');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
     expect(
-      await screen.findByText(
-        'Đã gán chỉ tiêu cho 4 dòng. Bỏ qua 1 dòng của kỳ đã khóa. BT-2026-00110 thuộc kỳ 12/2026 đã khóa, giữ chỉ tiêu cũ.',
-      ),
+      await screen.findByText('Đã gán chỉ tiêu cho 4 dòng. Bỏ qua 1 dòng của kỳ đã khóa'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('BT-2026-00110 thuộc kỳ 12/2026 đã khóa, giữ chỉ tiêu cũ'),
     ).toBeInTheDocument();
     expect(sent).toEqual([
       {

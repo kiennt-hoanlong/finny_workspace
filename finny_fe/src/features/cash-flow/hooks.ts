@@ -9,6 +9,14 @@ import { cashFlowKeys, cashFlowLineOptions, cashFlowLinesOptions } from './queri
 
 import type { IBulkAssignCashFlowResult, ICashFlowLineListQuery } from '@finny/shared';
 
+interface IIndicatorWrite<TArgs extends unknown[] = []> {
+  /**
+   * The change is saved and the lines are read again: what to say, and which box to close. Given
+   * here, not to `mutate`: its callbacks are dropped once the screen was left meanwhile.
+   */
+  onDone: (...args: TArgs) => void;
+}
+
 /**
  * "Dòng tiền" of one period: `meta.unclassified` is the callout. A page or a filter changed keeps
  * the rows shown until the next ones arrive.
@@ -51,25 +59,44 @@ const useCashFlowRefresh = () => {
 };
 
 /** A refused change of a locked period: `readLockedPeriod(error)` of `@/features/journal`. */
-export const useUpdateCashFlowLineMutation = () => {
+export const useUpdateCashFlowLineMutation = ({ onDone }: IIndicatorWrite) => {
   const { refresh, onError } = useCashFlowRefresh();
-  return useMutation({ mutationFn: updateCashFlowLine, onSuccess: () => refresh(false), onError });
+  return useMutation({
+    mutationFn: updateCashFlowLine,
+    onSuccess: async () => {
+      await refresh(false);
+      onDone();
+    },
+    onError,
+  });
 };
 
 /** Parts that do not add up: `readSplitMismatch(error)`. */
-export const useSplitCashFlowLineMutation = () => {
+export const useSplitCashFlowLineMutation = ({ onDone }: IIndicatorWrite) => {
   const { refresh, onError } = useCashFlowRefresh();
-  return useMutation({ mutationFn: splitCashFlowLine, onSuccess: () => refresh(false), onError });
+  return useMutation({
+    mutationFn: splitCashFlowLine,
+    onSuccess: async () => {
+      await refresh(false);
+      onDone();
+    },
+    onError,
+  });
 };
 
-/** Resolves with both figures: the lines changed and those left, with why (G6 mục 8). */
-export const useBulkAssignCashFlowMutation = () => {
+/** Done with both figures: the lines changed and those left, with why (G6 mục 8). */
+export const useBulkAssignCashFlowMutation = ({
+  onDone,
+}: IIndicatorWrite<[IBulkAssignCashFlowResult]>) => {
   const { refresh, onError } = useCashFlowRefresh();
   const skippedLocked = ({ skipped }: IBulkAssignCashFlowResult): boolean =>
     skipped.some(({ reason }) => reason === ECashFlowSkipReason.PeriodLocked);
   return useMutation({
     mutationFn: bulkAssignCashFlow,
-    onSuccess: (result) => refresh(skippedLocked(result)),
+    onSuccess: async (result) => {
+      await refresh(skippedLocked(result));
+      onDone(result);
+    },
     onError,
   });
 };

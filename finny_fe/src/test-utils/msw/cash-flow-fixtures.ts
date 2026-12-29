@@ -188,6 +188,31 @@ export const editedCashFlowLineDetailFixture: ICashFlowLineDetail = {
   },
 };
 
+/** Route 6.5 for BT-2027-00014: no mapping matched it. */
+export const unclassifiedCashFlowLineDetailFixture: ICashFlowLineDetail = {
+  ...cashFlowLineDetailFixture,
+  ...unclassifiedCashFlowLineFixture,
+  assignment: {
+    classification: ECashFlowClassification.Unclassified,
+    indicator: null,
+    basis: ECashFlowAssignmentBasis.NoMatch,
+    mappingLabels: [],
+  },
+  group: {
+    amount: unclassifiedCashFlowLineFixture.amount,
+    parts: [
+      {
+        id: unclassifiedCashFlowLineFixture.id,
+        version: unclassifiedCashFlowLineFixture.version,
+        partNo: 1,
+        amount: unclassifiedCashFlowLineFixture.amount,
+        classification: ECashFlowClassification.Unclassified,
+        indicator: null,
+      },
+    ],
+  },
+};
+
 /** Route 6.2: the unclassified line set to 07 by the chief accountant. */
 export const updatedCashFlowLineFixture: ICashFlowLineView = {
   ...unclassifiedCashFlowLineFixture,
@@ -233,6 +258,38 @@ export const splitCashFlowLinesFixture: ICashFlowLineView[] = [
     source: ECashFlowIndicatorSource.Accountant,
   },
 ];
+
+/** Route 6.5 for BT-2027-00016 once it was split: 12.000.000 on 02 and 8.000.000 on 34. */
+export const splitCashFlowLineDetailFixture: ICashFlowLineDetail = {
+  ...cashFlowLineDetailFixture,
+  id: 'cfl-2027-00016-1',
+  amount: 12_000_000,
+  source: ECashFlowIndicatorSource.Accountant,
+  editedBy: chiefAccountant,
+  editedAt: '2027-01-22T07:30:00.000Z',
+  editReason: splitReason,
+  group: {
+    amount: supplierCashFlowLineFixture.amount,
+    parts: [
+      {
+        id: 'cfl-2027-00016-1',
+        version: 1,
+        partNo: 1,
+        amount: 12_000_000,
+        classification: ECashFlowClassification.Classified,
+        indicator: cashFlowIndicatorFixtures.supplierPaid,
+      },
+      {
+        id: 'cfl-2027-00016-2',
+        version: 1,
+        partNo: 2,
+        amount: 8_000_000,
+        classification: ECashFlowClassification.Classified,
+        indicator: cashFlowIndicatorFixtures.loanRepaid,
+      },
+    ],
+  },
+};
 
 /** The line of 12/2026, ticked along with four of January. */
 const lockedLine = { id: 'cfl-2026-00110', version: 1 };

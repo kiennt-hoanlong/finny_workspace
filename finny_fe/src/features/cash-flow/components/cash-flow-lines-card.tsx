@@ -34,7 +34,7 @@ export const CashFlowLinesCard = ({
   onEdit,
   onPageChange,
 }: ICashFlowLinesCardProps) => {
-  const { t } = useTranslation('cashFlow');
+  const { t } = useTranslation(['cashFlow', 'common']);
   const month = formatMonth(period.startDate);
   const selectedCount = selection?.selectedIds.length ?? 0;
   const selectedKey = period.isLocked ? 'card.selectedLocked' : 'card.selected';
@@ -57,9 +57,9 @@ export const CashFlowLinesCard = ({
         </div>
       ) : (
         <BookEmptyState
-          description={isFiltered ? t('card.emptyFilteredHint') : t('card.emptyHint')}
+          description={isFiltered ? undefined : t('card.emptyHint')}
           icon={isFiltered ? 'search' : 'document'}
-          title={isFiltered ? t('card.emptyFiltered') : t('card.empty', { period: month })}
+          title={isFiltered ? t('common:list.noMatch') : t('card.empty')}
         />
       )}
       <BookPager meta={page.meta} onPageChange={onPageChange} />

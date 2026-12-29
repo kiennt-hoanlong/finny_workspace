@@ -44,3 +44,6 @@ export const choosableIndicators = (
 /** What the parts of a split add up to; a part not typed yet counts 0. */
 export const sumParts = (parts: readonly { amount: number | null }[]): number =>
   parts.reduce((total, { amount }) => total + (amount ?? 0), 0);
+
+/** UC 4.14, 4d: a part takes an amount above 0. */
+export const isEmptyAmount = ({ amount }: { amount: number | null }): boolean => (amount ?? 0) <= 0;

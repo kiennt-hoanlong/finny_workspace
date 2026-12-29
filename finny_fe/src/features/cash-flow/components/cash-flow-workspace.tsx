@@ -49,9 +49,7 @@ export const CashFlowWorkspace = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isBulkOpen, setIsBulkOpen] = useState(false);
   const [isForbiddenOpen, setIsForbiddenOpen] = useState(false);
-  const ticked = rows
-    .filter(({ id }) => selection.isSelected(id))
-    .map(({ id, version }) => ({ id, version }));
+  const ticked = rows.filter(({ id }) => selection.isSelected(id));
 
   const showForbidden = (): void => {
     setEditingId(null);
@@ -92,7 +90,7 @@ export const CashFlowWorkspace = ({
         onForbidden={showForbidden}
       />
       <BulkAssignDialog
-        items={isBulkOpen ? ticked : null}
+        lines={isBulkOpen ? ticked : null}
         onAssigned={onAssigned}
         onClose={() => setIsBulkOpen(false)}
         onForbidden={showForbidden}
