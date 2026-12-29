@@ -183,7 +183,7 @@ describe('Deleting a partner that is the customer of a project (e2e)', () => {
           ? {
               answers: [
                 [204, undefined],
-                [409, EApiErrorCode.ProjectCustomerNotSelectable],
+                [400, EApiErrorCode.ProjectCustomerNotSelectable],
               ],
               projects: 0,
             }
