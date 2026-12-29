@@ -12,7 +12,6 @@ import {
   GridHead,
   GridHeaderCell,
   GridRow,
-  sumBy,
 } from '@mindra-ui';
 
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
@@ -20,6 +19,7 @@ import styles from './entry-lines.module.css';
 import { isForeignLine } from './foreign-line';
 import { ForeignLineDetail } from './foreign-line-detail';
 import { ForeignLineRow } from './foreign-line-row';
+import { getLineTotals } from './line-totals';
 
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { IEntryPreviewView } from './use-entry-preview';
@@ -77,9 +77,7 @@ export const ForeignLineGrid = ({
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const [openKey, setOpenKey] = useState<string | null>(null);
 
-  const debit = sumBy(lines.values, (line) => line.debit ?? 0);
-  const credit = sumBy(lines.values, (line) => line.credit ?? 0);
-  const difference = Math.abs(debit - credit);
+  const { debit, credit, difference } = getLineTotals(lines.values);
   const getCashFlowText = (row: number): string => {
     const note = preview.cashFlowNotes.find((item) => item.row === row);
     if (!note) return '';
@@ -155,7 +153,10 @@ export const ForeignLineGrid = ({
           <GridCell colSpan={BEFORE_TOTALS_SPAN} />
           <GridCell type="total">{formatVnNumber(debit, 0)}</GridCell>
           <GridCell type="total">{formatVnNumber(credit, 0)}</GridCell>
-          <GridCell className={cn(difference !== 0 && styles.unbalanced)} colSpan={DIFFERENCE_SPAN}>
+          <GridCell
+            className={cn(difference !== 0n && styles.unbalanced)}
+            colSpan={DIFFERENCE_SPAN}
+          >
             {t('entryForm.lines.difference', { amount: formatVnNumber(difference, 0) })}
           </GridCell>
         </GridRow>

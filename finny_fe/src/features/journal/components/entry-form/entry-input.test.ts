@@ -125,7 +125,7 @@ describe('toJournalEntryInput', () => {
   it('sends the foreign amount and the rate type of a line in dollars, and no rate', () => {
     const paid = {
       ...bankLine,
-      foreignAmount: 1200.5,
+      foreignAmount: '1200.5',
       rateType: EExchangeRateType.Book,
       isRateTypeChosen: true,
     };

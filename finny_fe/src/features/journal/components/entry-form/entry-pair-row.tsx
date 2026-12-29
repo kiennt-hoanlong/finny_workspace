@@ -1,4 +1,4 @@
-import { JOURNAL_LINE_DESCRIPTION_MAX_LENGTH } from '@finny/shared';
+import { JOURNAL_AMOUNT_MAX_DIGITS, JOURNAL_LINE_DESCRIPTION_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { cn, GridCell, GridNumberEditCell, GridRow, GridTextEditCell } from '@mindra-ui';
@@ -63,17 +63,21 @@ export const EntryPairRow = ({
       />
       <GridNumberEditCell
         label={name(t('entryForm.pairs.amount'))}
+        maxDigits={JOURNAL_AMOUNT_MAX_DIGITS}
         onCommit={(amount) => pairs.change(index, { amount })}
         value={pair.amount}
       />
       <GridTextEditCell
         label={name(t('entryForm.general.description'))}
+        onCommit={(description) => pairs.change(index, { description })}
         value={pair.description}
-        onCommit={(description) =>
-          pairs.change(index, {
-            description: description.slice(0, JOURNAL_LINE_DESCRIPTION_MAX_LENGTH),
-          })
-        }
+        limit={{
+          maxLength: JOURNAL_LINE_DESCRIPTION_MAX_LENGTH,
+          cutNote: t('common:input.cut', {
+            field: t('entryForm.lines.lineDescription'),
+            max: JOURNAL_LINE_DESCRIPTION_MAX_LENGTH,
+          }),
+        }}
       />
       {employeeSide ? (
         <EmployeeCell

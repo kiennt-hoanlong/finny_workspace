@@ -246,6 +246,57 @@ describe('formatJournalIssue', () => {
     );
   });
 
+  it.each([
+    ['debit', undefined, 'Số tiền Nợ'],
+    ['credit', undefined, 'Số tiền Có'],
+    // A pair has one amount for its two lines, whichever the server names.
+    ['debit', 1, 'Số tiền'],
+    ['credit', 1, 'Số tiền'],
+  ])(
+    'names the box of %s too long as its column does, pair %s (BA-Q-090)',
+    (field, pairNo, box) => {
+      const tooLong = issue(EJournalIssueCode.LineAmountTooLong, {
+        lineNo: 1,
+        pairNo,
+        field,
+        params: { maxDigits: 15 },
+      });
+
+      expect(tell(tooLong)).toBe(
+        `Dòng 1: ${box} là số nguyên đồng, tối đa 15 chữ số. Hãy nhập lại`,
+      );
+    },
+  );
+
+  it('says how long a foreign amount and the descriptions may be (BA-Q-089, BA-Q-090)', () => {
+    expect(
+      tell(
+        issue(EJournalIssueCode.LineForeignAmountTooLong, {
+          lineNo: 2,
+          field: 'foreignAmount',
+          params: { maxDigits: 15 },
+        }),
+      ),
+    ).toBe('Dòng 2: Số tiền nguyên tệ tối đa 15 chữ số phần nguyên. Hãy nhập lại');
+    expect(
+      tell(
+        issue(EJournalIssueCode.EntryTextTooLong, {
+          field: 'description',
+          params: { maxLength: 255 },
+        }),
+      ),
+    ).toBe('Diễn giải tối đa 255 ký tự. Hãy rút gọn');
+    expect(
+      tell(
+        issue(EJournalIssueCode.LineTextTooLong, {
+          lineNo: 2,
+          field: 'description',
+          params: { maxLength: 255 },
+        }),
+      ),
+    ).toBe('Dòng 2: Diễn giải dòng tối đa 255 ký tự. Hãy rút gọn');
+  });
+
   it('has a sentence for every code of G2 mục 6 the server sends', () => {
     // It went with the bank rate (chốt 18/12).
     const dropped: string[] = [EJournalIssueCode.RateBankDefaultMissing];

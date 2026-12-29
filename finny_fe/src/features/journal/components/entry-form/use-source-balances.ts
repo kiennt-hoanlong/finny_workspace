@@ -6,7 +6,7 @@ import { readIsoDate } from '@mindra-ui';
 import { formatForeignAmount } from '../../format';
 import { useBookRateQueries } from '../../hooks';
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
-import { isFilledAtBookRate, isOverBalance, toForeignText } from './foreign-line';
+import { isFilledAtBookRate, isOverBalance } from './foreign-line';
 
 import type { ICodedRef } from '@finny/shared';
 
@@ -97,7 +97,7 @@ export const useSourceBalances = (
         lineNo: index + 1,
         fundSource: source.name,
         balance: formatForeignAmount(balance.foreignBalance),
-        amount: formatForeignAmount(toForeignText(foreignAmount)),
+        amount: formatForeignAmount(foreignAmount),
         currency,
       });
     }),

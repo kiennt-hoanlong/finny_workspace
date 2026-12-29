@@ -73,6 +73,12 @@ const ENTRY_REFERENCE_KEYS = {
 const isEntryReference = (field: string): field is keyof typeof ENTRY_REFERENCE_KEYS =>
   field in ENTRY_REFERENCE_KEYS;
 
+/** The box of an amount, as its column names it: a pair has one for its two lines. */
+const getAmountKey = ({ pairNo, field }: IJournalIssue) => {
+  if (pairNo !== undefined) return 'entryForm.pairs.amount';
+  return field === 'credit' ? 'entryForm.lines.credit' : 'entryForm.lines.debit';
+};
+
 /** The numbering cycle as the design says it: "năm 2027", "tháng 03/2027"; empty for one sequence. */
 const nameCycle = (t: TFunction<'journal'>, cycleKey: string): string => {
   if (/^\d{4}$/.test(cycleKey)) return t('entryForm.issue.cycleYear', { year: cycleKey });
@@ -90,9 +96,10 @@ const nameCycle = (t: TFunction<'journal'>, cycleKey: string): string => {
  */
 export const formatJournalIssue = (
   t: TFunction<'journal'>,
-  { code, lineNo, field, params = {} }: IJournalIssue,
+  issue: IJournalIssue,
   context: IJournalIssueContext = {},
 ): string | null => {
+  const { code, lineNo, field, params = {} } = issue;
   const slot = lineNo === undefined ? undefined : context.slots?.[lineNo - 1];
   // A pair is one row of the form: its two lines are said by the number of the row.
   const rowNo = slot ? slot.row + 1 : lineNo;
@@ -102,6 +109,8 @@ export const formatJournalIssue = (
   const reference = asText(params.reference);
   const companyName = context.companyName ?? asText(params.companyName);
   const quoted = { lineNo: rowNo, accountCode, number: documentNumber };
+  const ofLine = (sentence: string): string =>
+    t('entryForm.error.ofLine', { lineNo: rowNo, sentence });
 
   switch (code) {
     case EJournalIssueCode.PeriodNotOpen:
@@ -192,6 +201,31 @@ export const formatJournalIssue = (
       return t('entryForm.issue.LINE_FOREIGN_CASH_IN_DONG', quoted);
     case EJournalIssueCode.PairInvalid:
       return t('entryForm.issue.PAIR_INVALID', { lineNo: rowNo });
+    // UC 4.2, Bảng 4.2b rows 2, 3 and 10.
+    case EJournalIssueCode.LineAmountTooLong:
+      return ofLine(
+        t('entryForm.issue.LINE_AMOUNT_TOO_LONG', {
+          field: t(getAmountKey(issue)),
+          max: asText(params.maxDigits),
+        }),
+      );
+    case EJournalIssueCode.LineForeignAmountTooLong:
+      return ofLine(
+        t('entryForm.issue.LINE_FOREIGN_AMOUNT_TOO_LONG', { max: asText(params.maxDigits) }),
+      );
+    // MSG-CHUNG-21.
+    case EJournalIssueCode.EntryTextTooLong:
+      return t('common:input.tooLong', {
+        field: t('entryForm.general.description'),
+        max: asText(params.maxLength),
+      });
+    case EJournalIssueCode.LineTextTooLong:
+      return ofLine(
+        t('common:input.tooLong', {
+          field: t('entryForm.lines.lineDescription'),
+          max: asText(params.maxLength),
+        }),
+      );
     default:
       return null;
   }

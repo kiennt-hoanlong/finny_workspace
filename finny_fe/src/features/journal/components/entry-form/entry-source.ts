@@ -6,6 +6,8 @@ import {
   JOURNAL_LINES_MIN,
 } from '@finny/shared';
 
+import { trimDecimal } from '@mindra-ui';
+
 import { EMPTY_ENTRY_LINE, EMPTY_ENTRY_PAIR, EMPTY_ENTRY_SIDE } from '../../form-schemas';
 import { getDueDateBasis } from './due-date';
 import { JOURNAL_PAIRS_MIN } from './entry-input';
@@ -68,7 +70,7 @@ const toForeignPart = ({ rateType, foreignAmount }: TSourceLine) =>
     : {
         rateType: rateType ?? EExchangeRateType.Actual,
         isRateTypeChosen: rateType !== null,
-        foreignAmount: Number(foreignAmount),
+        foreignAmount: trimDecimal(foreignAmount),
       };
 
 const toLineRow = (line: TSourceLine, documentDate: string | null): TEntryLineFormValues => ({

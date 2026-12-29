@@ -18,6 +18,7 @@ import {
 } from '@mindra-ui';
 
 import { CurrencyField } from './currency-field';
+import { DescriptionField } from './description-field';
 import { DocumentTypeField } from './document-type-field';
 import { EntryCard } from './entry-card';
 import styles from './entry-form.module.css';
@@ -64,7 +65,7 @@ export const GeneralInfoCard = ({
 }: IGeneralInfoCardProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
-  const { control, register } = form;
+  const { control } = form;
   const company = useSessionQuery().data?.activeCompany;
   const [postingDate, template] = useWatch({ control, name: ['postingDate', 'template'] });
   const periodHint = useOpenPeriodHint(postingDate);
@@ -166,12 +167,7 @@ export const GeneralInfoCard = ({
           <FieldLabel htmlFor={`${id}-template`}>{t('entryForm.general.template')}</FieldLabel>
           <Input disabled readOnly id={`${id}-template`} value={template?.name ?? ''} />
         </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-description`}>
-            {t('entryForm.general.description')}
-          </FieldLabel>
-          <Input id={`${id}-description`} {...register('description')} />
-        </Field>
+        <DescriptionField error={fieldTexts.description} form={form} />
         <CurrencyField
           currencies={lookups.currencies}
           error={fieldTexts.currencyCode}
