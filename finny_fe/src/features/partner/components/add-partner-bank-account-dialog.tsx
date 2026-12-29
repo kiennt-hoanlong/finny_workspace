@@ -157,8 +157,9 @@ export const AddPartnerBankAccountDialog = ({
           error={getErrorText(errors.accountNo?.message)}
           hint={t('bank.accountNoHint')}
           id={`${id}-account-no`}
-          inputMode="numeric"
           label={t('bank.column.accountNo')}
+          // No `maxLength`: a number too long stays as it was typed or pasted, and "Lưu" says so
+          // (UC 4.5, 3c). Cut short, it would be the number of another account.
           {...register('accountNo', { deps: ['bankId'] })}
         />
       </div>

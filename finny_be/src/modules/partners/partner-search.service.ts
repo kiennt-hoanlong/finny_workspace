@@ -109,7 +109,8 @@ export class PartnerSearchService {
 /** UNION ALL branches for the fields only whoever may edit partners searches. */
 const privateFieldsSql = (words: string): Prisma.Sql => {
   const identityNo = containing(normalizeIdentityNo(words));
-  const accountNo = containing(normalizeBankAccountNo(words));
+  // A number is often looked for as a bank statement prints it, in groups.
+  const accountNo = containing(normalizeBankAccountNo(words.replace(/\s/g, '')));
   const phone = toPhoneKey(words);
   return Prisma.sql`
     UNION ALL

@@ -613,7 +613,7 @@
       "loading": "Đang tải danh mục ngân hàng…"
     },
     "banksFailed": "Chưa tải được danh mục ngân hàng",
-    "accountNoHint": "Chỉ gồm chữ số, 6 đến 20 chữ số",
+    "accountNoHint": "Chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự",
     "numberLocked": "Không sửa được số tài khoản đã lưu. Hãy thêm tài khoản mới",
     "isDefault": "Mặc định",
     "isDefaultHint": "Tài khoản điền sẵn khi chi tiền; đánh dấu thì tài khoản mặc định cũ tự bỏ",
@@ -632,7 +632,7 @@
       "bankRequired": "Chưa chọn Ngân hàng. Hãy chọn Ngân hàng",
       "accountNoRequired": "Chưa nhập Số tài khoản. Hãy nhập Số tài khoản",
       "accountHolderRequired": "Chưa nhập Chủ tài khoản. Hãy nhập Chủ tài khoản",
-      "accountNoFormat": "Số tài khoản chỉ gồm chữ số, dài 6 đến 20 chữ số. Hãy nhập lại",
+      "accountNoFormat": "Số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy nhập lại",
       "inactive": "Tài khoản đang ngừng dùng không đặt làm mặc định được"
     }
   },
@@ -1088,7 +1088,7 @@
         "groupCodes": "Mã nhóm đối tác đang dùng, như trong danh mục. Nhiều nhóm thì cách nhau bằng dấu phẩy, tối đa {{groupsMax}} nhóm. Ví dụ: VT, XD",
         "note": "Lưu ý về đối tác. Ví dụ: Chỉ nhận chuyển khoản",
         "bankShortName": "Tên viết tắt của ngân hàng trong nước, như trong ô chọn ngân hàng của Finny. Ví dụ: Vietcombank. Muốn thêm tài khoản thì điền đủ Ngân hàng, Số tài khoản và Chủ tài khoản. Tệp nhập không nhận tài khoản ở ngân hàng nước ngoài: tài khoản đó thêm ở trang chi tiết đối tác",
-        "bankAccountNo": "Bắt buộc khi thêm tài khoản. Chỉ gồm chữ số, từ 6 đến 20 chữ số",
+        "bankAccountNo": "Bắt buộc khi thêm tài khoản. Chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự",
         "bankAccountHolder": "Bắt buộc khi thêm tài khoản. Tên in trên tài khoản",
         "bankBranch": "Không bắt buộc. Chi nhánh mở tài khoản"
       }

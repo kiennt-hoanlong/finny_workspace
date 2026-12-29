@@ -801,9 +801,10 @@ export type TPartnerFormValues = z.input<typeof partnerFormSchema>;
 export type TPartnerFormInput = z.output<typeof partnerFormSchema>;
 
 /**
- * Dialog "Thêm tài khoản" of design 4.5. The number leaves without its spaces, as the backend
- * stores it; the holder is required, as the design marks it. A required field left empty is
- * named in its message (UC 4.5, 3b), as the partner form names its own.
+ * Dialog "Thêm tài khoản" of design 4.5. The number leaves in upper case, as the backend stores it;
+ * a wrong one is neither cut nor put right (UC 4.5, 3c). The holder is required, as the design
+ * marks it. A required field left empty is named in its message (UC 4.5, 3b), as the partner form
+ * names its own.
  */
 export const partnerBankAccountFormSchema = z.object({
   bankId: z.string().min(1, { error: 'partner:bank.error.bankRequired' }),

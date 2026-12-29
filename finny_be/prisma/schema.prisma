@@ -1091,8 +1091,8 @@ model PartnerBankAccount {
   /// The bank of an account at "Ngân hàng nước ngoài", typed in (QT-27.1 d): both or neither (CHECK).
   foreignBankName  String?
   foreignSwiftCode String?
-  /// Digits only, or letters and digits at "Ngân hàng nước ngoài": `normalizeBankAccountNo` of
-  /// @finny/shared drops the spaces.
+  /// Letters without marks, in upper case, and digits, at most 34 (QT-27.1 b): checked as
+  /// `normalizeBankAccountNo` of @finny/shared leaves it.
   accountNo        String
   branch           String?
   /// Asked for on every new account; empty only on an account written before it was.

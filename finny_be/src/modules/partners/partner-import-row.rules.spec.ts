@@ -58,7 +58,7 @@ describe('import row rules (UC 4.6 step 4a)', () => {
         [EPartnerImportColumn.IdentityNo]: '0010 8501 2345',
         [EPartnerImportColumn.GroupCodes]: 'NCC-VT, KH-LE, NCC-VT,',
         [EPartnerImportColumn.BankShortName]: 'VIETCOMBANK',
-        [EPartnerImportColumn.BankAccountNo]: '0011 0045 67890',
+        [EPartnerImportColumn.BankAccountNo]: ' minhan6868 ',
         [EPartnerImportColumn.BankAccountHolder]: 'NGUYEN VAN AN',
       },
       catalogues,
@@ -84,7 +84,7 @@ describe('import row rules (UC 4.6 step 4a)', () => {
       note: null,
       bankAccount: {
         bankId: 'bank-vcb',
-        accountNo: '0011004567890',
+        accountNo: 'MINHAN6868',
         accountHolder: 'NGUYEN VAN AN',
         branch: null,
       },

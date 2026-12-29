@@ -168,7 +168,7 @@ describe('partner bank accounts', () => {
     const foreignBody = (change: object = {}): ICreatePartnerBankAccountInput => ({
       bankId: bankOf(banks, FOREIGN_BANK_CODE).id,
       foreignBank: { name: ' Deutsche Bank ', swiftCode: 'deut deff' },
-      accountNo: 'de89 3704 0044 0532 0130 00',
+      accountNo: 'de89370400440532013000',
       accountHolder: 'MUELLER GMBH',
       ...change,
     });
@@ -213,18 +213,13 @@ describe('partner bank accounts', () => {
       const replies = [
         await post(accountsPath(domestic), foreignBody()),
         await post(accountsPath(foreign), foreignBody({ foreignBank: null })),
-        await post(
-          accountsPath(foreign),
-          foreignBody({ foreignBank: null, accountNo: '12345678' }),
-        ),
         await post(accountsPath(foreign), foreignBody({ foreignBank: { name: 'Deutsche Bank' } })),
         await post(
           accountsPath(foreign),
           foreignBody({ foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDE' } }),
         ),
         await post(accountsPath(foreign), foreignBody({ accountNo: 'x'.repeat(35) })),
-        // A bank of the catalogue takes digits only, and no bank typed in.
-        await post(accountsPath(foreign), accountBody(iban)),
+        // A bank of the catalogue takes no bank typed in.
         await post(
           accountsPath(foreign),
           accountBody('0011004567890', {
@@ -235,9 +230,7 @@ describe('partner bank accounts', () => {
 
       expect(replies.map(({ status, code }) => [status, code])).toEqual([
         [422, EApiErrorCode.PartnerBankForeignOnly],
-        [400, EApiErrorCode.ValidationFailed],
         [400, EApiErrorCode.BadRequest],
-        [400, EApiErrorCode.ValidationFailed],
         [400, EApiErrorCode.ValidationFailed],
         [400, EApiErrorCode.ValidationFailed],
         [400, EApiErrorCode.ValidationFailed],
@@ -259,14 +252,11 @@ describe('partner bank accounts', () => {
     });
   });
 
-  it('adds an account once: the same bank and number again is refused, spaces or not (P0-S6)', async () => {
+  it('adds an account once: the same bank and number again is refused (P0-S6)', async () => {
     const partner = await createPartner('NCC0001');
     const account = await addAccount(partner, '0011004567890');
 
-    const again = [
-      await post(accountsPath(partner), accountBody('0011004567890')),
-      await post(accountsPath(partner), accountBody('0011 0045 67890')),
-    ];
+    const again = await post(accountsPath(partner), accountBody('0011004567890'));
 
     expect(account).toMatchObject({
       bank: { code: 'VCB', shortName: 'Vietcombank' },
@@ -276,11 +266,31 @@ describe('partner bank accounts', () => {
       isDefault: true,
       isActive: true,
     });
-    expect(again.map(({ status, code }) => [status, code])).toEqual([
-      [409, EApiErrorCode.PartnerBankAccountTaken],
-      [409, EApiErrorCode.PartnerBankAccountTaken],
-    ]);
+    expect([again.status, again.code]).toEqual([409, EApiErrorCode.PartnerBankAccountTaken]);
     expect(await listAccounts(partner)).toEqual([account]);
+  });
+
+  it('takes letters at any bank, stores them in upper case and compares without case (QT-27.1 b)', async () => {
+    const partner = await createPartner('NCC0001');
+    const account = await addAccount(partner, 'minhan6868');
+    await addAccount(partner, 'DE89370400440532013000');
+
+    const again = await post(accountsPath(partner), accountBody('MinhAn6868'));
+
+    expect(account.accountNo).toBe('MINHAN6868');
+    expect([again.status, again.code]).toEqual([409, EApiErrorCode.PartnerBankAccountTaken]);
+    expect(await numbersOf(partner)).toEqual(['MINHAN6868*', 'DE89370400440532013000']);
+  });
+
+  it('takes a number of 34 characters and refuses one of 35 (UC 4.5, row 1 of the checks)', async () => {
+    const partner = await createPartner('NCC0001');
+
+    const longest = await post(accountsPath(partner), accountBody('1'.repeat(34)));
+    const tooLong = await post(accountsPath(partner), accountBody('1'.repeat(35)));
+
+    expect(longest.status).toBe(201);
+    expect([tooLong.status, tooLong.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
+    expect(await numbersOf(partner)).toEqual([`${'1'.repeat(34)}*`]);
   });
 
   it('takes the same number at another bank, or on another partner', async () => {
@@ -296,9 +306,9 @@ describe('partner bank accounts', () => {
   });
 
   it.each([
-    ['a number with signs other than digits', { accountNo: '0011-0045-67890' }],
-    ['a number that is too short', { accountNo: '12345' }],
-    ['a number that is too long', { accountNo: '1'.repeat(21) }],
+    ['a number with dashes', { accountNo: '0011-0045-67890' }],
+    ['a number with spaces inside', { accountNo: '0011 0045 67890' }],
+    ['a number with a marked letter', { accountNo: 'MINHÀN6868' }],
     ['no holder', { accountHolder: undefined }],
     ['a blank holder', { accountHolder: '   ' }],
     ['a holder that is too long', { accountHolder: 'x'.repeat(256) }],

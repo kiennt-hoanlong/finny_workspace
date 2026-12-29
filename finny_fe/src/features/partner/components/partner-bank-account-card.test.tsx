@@ -114,7 +114,8 @@ const AGRIBANK = 'Agribank · 1500201234567';
 const CHANGE_NUMBER_HINT =
   'To change an account number: Add account, tick Default, then Stop using the old account';
 const NUMBER_LOCKED = 'A saved account number cannot change. Add a new account';
-const ACCOUNT_NO_FORMAT = 'An account number has digits only, 6 to 20 of them. Type it again';
+const ACCOUNT_NO_FORMAT =
+  'An account number has letters without marks and digits only, at most 34 of them. Type it again';
 /** MSG-CHUNG-02 for Techcombank, as `serveAccounts` refuses a version that is out of date. */
 const CHANGED_BY_OTHER =
   'The Techcombank account ending in 0123 was changed by Trần Thị Bình, Accountant, at ' +
@@ -640,25 +641,58 @@ describe('PartnerBankAccountCard', () => {
     expect(within(dialog).getByText('The account holder is missing. Enter it')).toBeInTheDocument();
     expect(within(dialog).getByRole('combobox', { name: 'Bank' })).toHaveFocus();
 
-    await fillAccount(dialog, { number: '12345' });
+    await fillAccount(dialog, { number: '0011-004567' });
     await save(dialog);
     expect(await within(dialog).findByText(ACCOUNT_NO_FORMAT)).toBeInTheDocument();
 
     const number = within(dialog).getByLabelText('Account number');
     await userEvent.clear(number);
-    await userEvent.type(number, '0011-004567');
+    await userEvent.type(number, '0011 0045 67890');
     await save(dialog);
     expect(within(dialog).getByText(ACCOUNT_NO_FORMAT)).toBeInTheDocument();
+    expect(number).toBeInvalid();
     expect(writes).toEqual([]);
 
+    // Letters are typed too, on a phone as well, and leave in upper case (QT-27.1 b).
+    expect(number).not.toHaveAttribute('inputmode');
     await userEvent.clear(number);
-    await userEvent.type(number, '0011 0045 67890');
+    await userEvent.type(number, 'minhan6868');
     await save(dialog);
 
     await waitForDialogToClose();
     expect(writes).toEqual([
-      { method: 'POST', body: expect.objectContaining({ accountNo: '0011004567890' }) },
+      { method: 'POST', body: expect.objectContaining({ accountNo: 'MINHAN6868' }) },
     ]);
+  });
+
+  it('keeps a number that is too long as it was pasted, and refuses it on "Save" (UC 4.5, 3c)', async () => {
+    const writes = serveAccounts([]);
+    stubViewportWidth(1440);
+    renderCard();
+    const dialog = await openAddDialog();
+    const pasted = '1234567890'.repeat(4);
+    await fillAccount(dialog, { number: '1'.repeat(34) });
+    const number = within(dialog).getByLabelText('Account number');
+
+    // The 35th character is taken: nothing is said before "Save".
+    await userEvent.type(number, '2');
+    expect(number).toHaveValue(`${'1'.repeat(34)}2`);
+    await userEvent.clear(number);
+    await userEvent.click(number);
+    await userEvent.paste(pasted);
+    // The note of a cut paste would come a moment later.
+    await delay(20);
+
+    expect(number).toHaveValue(pasted);
+    expect(number).toHaveAccessibleDescription(
+      'Letters without marks and digits, at most 34 of them',
+    );
+    await save(dialog);
+
+    expect(await within(dialog).findByText(ACCOUNT_NO_FORMAT)).toBeInTheDocument();
+    expect(number).toBeInvalid();
+    expect(number).toHaveValue(pasted);
+    expect(writes).toEqual([]);
   });
 
   it('moves the default to another account (P0-T17-S3)', async () => {
@@ -1290,11 +1324,11 @@ describe('PartnerBankAccountCard', () => {
     expect(
       within(dialog).getByText('Chưa nhập Chủ tài khoản. Hãy nhập Chủ tài khoản'),
     ).toBeInTheDocument();
-    await userEvent.type(within(dialog).getByLabelText('Số tài khoản'), '12345');
+    await userEvent.type(within(dialog).getByLabelText('Số tài khoản'), '0011-004567');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
     expect(
       await within(dialog).findByText(
-        'Số tài khoản chỉ gồm chữ số, dài 6 đến 20 chữ số. Hãy nhập lại',
+        'Số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy nhập lại',
       ),
     ).toBeInTheDocument();
     await closeDialog(dialog);

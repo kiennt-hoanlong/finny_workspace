@@ -249,7 +249,7 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
     const reply = await post(`/partners/${mueller.id}/bank-accounts`, {
       bankId: foreign.id,
       foreignBank: { name: ' Deutsche Bank ', swiftCode: 'deut deff' },
-      accountNo: 'de89 3704 0044 0532 0130 00',
+      accountNo: 'de89370400440532013000',
       accountHolder: 'MUELLER GMBH',
     });
 

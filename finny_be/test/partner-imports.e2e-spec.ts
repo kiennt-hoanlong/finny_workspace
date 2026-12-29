@@ -472,7 +472,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
           [TaxCode]: '0108765432',
           [IsCustomer]: 'x',
           [EPartnerImportColumn.BankShortName]: 'VIETCOMBANK',
-          [EPartnerImportColumn.BankAccountNo]: '0011 0045 67890',
+          [EPartnerImportColumn.BankAccountNo]: 'minhan6868',
           [EPartnerImportColumn.BankAccountHolder]: 'CONG TY CP IN HOA SEN',
         },
       },
@@ -515,7 +515,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     ).toEqual([
       {
         bankId: bank.id,
-        accountNo: '0011004567890',
+        accountNo: 'MINHAN6868',
         accountHolder: 'CONG TY CP IN HOA SEN',
         isDefault: true,
       },

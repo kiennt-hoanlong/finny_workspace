@@ -428,7 +428,7 @@ describe('partnerBankAccountFormSchema', () => {
     });
   });
 
-  it.each(['12345', '0011-004567', '1'.repeat(21)])(
+  it.each(['0011-004567', '0011 0045 67890', 'MINHÀN6868', '1'.repeat(35)])(
     'refuses %j as an account number (UC 4.5, 3c)',
     (accountNo) => {
       expect(getAccountMessages({ ...ACCOUNT, accountNo })).toEqual({
@@ -437,10 +437,14 @@ describe('partnerBankAccountFormSchema', () => {
     },
   );
 
-  it('sends the number without its spaces, as the backend stores it', () => {
-    expect(
-      partnerBankAccountFormSchema.parse({ ...ACCOUNT, accountNo: '0011 0045 67890' }),
-    ).toMatchObject({ accountNo: '0011004567890' });
+  it.each([
+    [' minhan6868 ', 'MINHAN6868'],
+    ['DE89370400440532013000', 'DE89370400440532013000'],
+    ['1'.repeat(34), '1'.repeat(34)],
+  ])('sends %j as %s, as the backend stores it (QT-27.1 b)', (accountNo, stored) => {
+    expect(partnerBankAccountFormSchema.parse({ ...ACCOUNT, accountNo })).toMatchObject({
+      accountNo: stored,
+    });
   });
 });
 

@@ -613,7 +613,7 @@
       "loading": "Loading the bank catalogue…"
     },
     "banksFailed": "The bank catalogue could not be loaded",
-    "accountNoHint": "Digits only, 6 to 20 of them",
+    "accountNoHint": "Letters without marks and digits, at most 34 of them",
     "numberLocked": "A saved account number cannot change. Add a new account",
     "isDefault": "Default",
     "isDefaultHint": "Filled in when paying out; ticking it clears the old default account",
@@ -632,7 +632,7 @@
       "bankRequired": "The bank is missing. Pick it",
       "accountNoRequired": "The account number is missing. Enter it",
       "accountHolderRequired": "The account holder is missing. Enter it",
-      "accountNoFormat": "An account number has digits only, 6 to 20 of them. Type it again",
+      "accountNoFormat": "An account number has letters without marks and digits only, at most 34 of them. Type it again",
       "inactive": "An inactive account cannot be the default"
     }
   },
@@ -1088,7 +1088,7 @@
         "groupCodes": "Codes of active partner groups, as in the catalog. Separate several groups with commas, at most {{groupsMax}}. Example: VT, XD",
         "note": "A remark about the partner. Example: Bank transfer only",
         "bankShortName": "The short name of a domestic bank, as in the bank picker of Finny. Example: Vietcombank. To add an account, fill in Bank, Account number and Account holder. The file takes no account at a foreign bank: add such an account on the partner's detail page",
-        "bankAccountNo": "Required with an account. Digits only, 6 to 20 digits",
+        "bankAccountNo": "Required with an account. Letters without marks and digits, at most 34 of them",
         "bankAccountHolder": "Required with an account. The name on the account",
         "bankBranch": "Optional. The branch that holds the account"
       }

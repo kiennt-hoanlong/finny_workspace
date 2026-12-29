@@ -167,22 +167,21 @@ export const PARTNER_GROUP_NAME_MAX_LENGTH = 255;
 export const PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH = 255;
 export const PARTNER_BANK_BRANCH_MAX_LENGTH = 255;
 
-/** A bank account number in its stored form: digits only, 6 to 20 of them (QT-27.1 b). */
-export const PARTNER_BANK_ACCOUNT_NO_PATTERN = /^\d{6,20}$/;
-
 /**
- * The number of an account at "Ngân hàng nước ngoài" in its stored form: letters and digits, at
- * most 34 of them, as an IBAN such as DE89370400440532013000 (QT-27.1 d).
+ * A bank account number in its stored form, the same at every bank (QT-27.1 b, d): letters without
+ * marks and digits, at most 34 of them, as 0011004567890, MINHAN6868 or an IBAN such as
+ * DE89370400440532013000.
  */
-export const PARTNER_FOREIGN_BANK_ACCOUNT_NO_PATTERN = /^[A-Z0-9]{1,34}$/;
+export const PARTNER_BANK_ACCOUNT_NO_PATTERN = /^[A-Z0-9]{1,34}$/;
 
 /**
- * The stored form of a bank account number: without spaces and in upper case, so
- * `0011 0045 67890` and `0011004567890` are one number, as are `de89 3704…` and `DE893704…`.
- * Apply it before checking the pattern.
+ * The stored form of a bank account number: trimmed, its letters in upper case, so `minhan6868` and
+ * `MINHAN6868` are one number. Apply it before checking the pattern. Nothing else is put right: a
+ * number with a space, a dash or a marked letter inside is for whoever typed it to look at again,
+ * as money sent to a number guessed here could reach somebody else.
  */
 export const normalizeBankAccountNo = (value: string): string =>
-  value.replace(/\s/g, '').toUpperCase();
+  value.trim().replace(/[a-z]+/g, (letters) => letters.toUpperCase());
 
 export const PARTNER_FOREIGN_BANK_NAME_MAX_LENGTH = 255;
 
@@ -651,14 +650,14 @@ export interface IPartnerBankAccount {
 }
 
 /**
- * Body of `POST /partners/:id/bank-accounts`. The account number is stored without its spaces.
- * The same bank and number twice on one partner is refused with `PARTNER_BANK_ACCOUNT_TAKEN`.
+ * Body of `POST /partners/:id/bank-accounts`. The account number is stored as
+ * `normalizeBankAccountNo` leaves it. The same bank and number twice on one partner is refused with
+ * `PARTNER_BANK_ACCOUNT_TAKEN`.
  * `isDefault` (default `false`) takes the default from the account that had it. Refused with
  * `PARTNER_MERGED` when the partner is merged, as are a change and a removal.
  *
- * At "Ngân hàng nước ngoài" (QT-27.1 d): `foreignBank` is required, the number follows
- * `PARTNER_FOREIGN_BANK_ACCOUNT_NO_PATTERN`, and a partner not marked foreign is refused with
- * `PARTNER_BANK_FOREIGN_ONLY`. At any other bank, `foreignBank` is left out.
+ * At "Ngân hàng nước ngoài" (QT-27.1 d): `foreignBank` is required, and a partner not marked
+ * foreign is refused with `PARTNER_BANK_FOREIGN_ONLY`. At any other bank, `foreignBank` is left out.
  */
 export interface ICreatePartnerBankAccountInput {
   bankId: string;
