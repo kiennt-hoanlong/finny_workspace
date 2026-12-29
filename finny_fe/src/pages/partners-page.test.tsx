@@ -1,5 +1,5 @@
 import { EApiErrorCode, EPermissionAction } from '@finny/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -12,6 +12,7 @@ import {
   renderWithProviders,
   server,
   signInWith,
+  stubModalDialogs,
 } from '@/test-utils';
 
 import { PartnersPage } from './partners-page';
@@ -282,6 +283,47 @@ describe('PartnersPage, the buttons of the title row for the cells of the user',
 
     await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
     expect(menuItemNames()).toEqual([expect.stringMatching(/^Merge suggestions/), EXPORT]);
+  });
+});
+
+describe('PartnersPage, "Nhóm đối tác" (QT-35 b)', () => {
+  const GROUPS = 'Partner groups';
+
+  beforeAll(stubModalDialogs);
+
+  it('opens the groups from the title row, for a user who may update partners', async () => {
+    signInWith(fin03Cells(EPermissionAction.Update));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: GROUPS }));
+    const dialog = screen.getByRole('dialog', { name: GROUPS });
+    expect(await within(dialog).findByRole('row', { name: /^VPP/ })).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens them from the "…" menu of a phone too', async () => {
+    signInWith(fin03Cells(EPermissionAction.Update));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: GROUPS }));
+
+    expect(await screen.findByRole('dialog', { name: GROUPS })).toBeVisible();
+  });
+
+  it.each([
+    { who: 'may not update partners', actions: [EPermissionAction.Create], isActive: true },
+    { who: 'works at an inactive company', actions: [EPermissionAction.Update], isActive: false },
+  ])('leaves the button and the menu item out for a user who $who', async (user) => {
+    signInWith(fin03Cells(...user.actions), { ...hoanLongFixture, isActive: user.isActive });
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+
+    expect(screen.queryByRole('button', { name: GROUPS })).not.toBeInTheDocument();
+    expect(menuItemNames()).not.toContain(GROUPS);
   });
 });
 

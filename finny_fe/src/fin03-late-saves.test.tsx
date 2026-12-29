@@ -8,6 +8,7 @@ import {
   FIN03_LEADS_AWAY,
   fin03Cells,
   partnerFixture,
+  partnerGroupFixture,
   partnerMergeSuggestionFixture,
   partnerPageFixture,
   press,
@@ -59,6 +60,45 @@ const SAVES: ILateSave[] = [
     },
     said: SAID_BY_FORM[row.name] ?? '',
   })),
+  {
+    name: 'Thêm nhóm đối tác',
+    files: ['partner/use-partner-group-row.ts'],
+    route: PARTNERS,
+    permissions: fin03Cells(EPermissionAction.Update),
+    send: async () => {
+      await press('Nhóm đối tác');
+      await press('Thêm');
+      await userEvent.type(screen.getByLabelText('Mã nhóm'), partnerGroupFixture.code);
+      await userEvent.type(screen.getByLabelText('Tên nhóm'), partnerGroupFixture.name);
+      await press('Lưu');
+    },
+    said: 'Đã thêm nhóm VPP Office supplies',
+  },
+  {
+    name: 'Sửa nhóm đối tác',
+    files: ['partner/use-partner-group-row.ts'],
+    route: PARTNERS,
+    permissions: fin03Cells(EPermissionAction.Update),
+    send: async () => {
+      await press('Nhóm đối tác');
+      await press('Sửa nhóm VPP');
+      await userEvent.type(screen.getByLabelText('Tên nhóm'), ' A4');
+      await press('Lưu');
+    },
+    said: 'Đã sửa nhóm VPP',
+  },
+  {
+    name: 'Xóa nhóm đối tác',
+    files: ['partner/components/delete-partner-group-dialog.tsx'],
+    route: PARTNERS,
+    permissions: fin03Cells(EPermissionAction.Update),
+    send: async () => {
+      await press('Nhóm đối tác');
+      await press('Xóa nhóm VT');
+      await agree('Xóa nhóm VT? Việc này không hoàn tác được', 'Xóa');
+    },
+    said: 'Đã xóa nhóm VT',
+  },
   {
     name: 'Đề xuất gộp',
     files: ['partner/use-partner-merge-suggest-creation.ts'],

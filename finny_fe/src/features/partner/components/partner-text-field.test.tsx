@@ -19,6 +19,25 @@ describe('PartnerTextField', () => {
     expect(box.hasAttribute('aria-describedby')).toBe(read !== '');
   });
 
+  it('reads out what a form says elsewhere about the box, before its own hint', () => {
+    render(
+      <>
+        <p id="elsewhere">A code is used once</p>
+        <PartnerTextField
+          aria-describedby="elsewhere"
+          error={ERROR}
+          hint={HINT}
+          id="code"
+          label="Partner code"
+        />
+      </>,
+    );
+
+    expect(screen.getByLabelText('Partner code')).toHaveAccessibleDescription(
+      `A code is used once ${HINT} ${ERROR}`,
+    );
+  });
+
   it('reads the error out with a box that has a limit too', () => {
     render(<PartnerTextField error={ERROR} id="code" label="Partner code" maxLength={30} />);
 

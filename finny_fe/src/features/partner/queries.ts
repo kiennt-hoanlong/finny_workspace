@@ -25,7 +25,6 @@ import {
 } from './api';
 
 import type {
-  IPartnerGroupListQuery,
   IPartnerImport,
   IPartnerImportAssignedCodeQuery,
   IPartnerImportListQuery,
@@ -35,6 +34,8 @@ import type {
   IPartnerMergeSuggestionListQuery,
 } from '@finny/shared';
 import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
+
+import type { TPartnerGroupFilter } from './types';
 
 export const partnerKeys = {
   all: ['partners'] as const,
@@ -58,7 +59,7 @@ export const internalCompanyKeys = {
 export const partnerGroupKeys = {
   all: ['partner-groups'] as const,
   lists: () => [...partnerGroupKeys.all, 'list'] as const,
-  list: (filter: IPartnerGroupListQuery) => [...partnerGroupKeys.lists(), filter] as const,
+  list: (filter: TPartnerGroupFilter) => [...partnerGroupKeys.lists(), filter] as const,
 };
 
 export const partnerListOptions = (filter: IPartnerListQuery) =>
@@ -67,10 +68,12 @@ export const partnerListOptions = (filter: IPartnerListQuery) =>
 export const partnerDetailOptions = (id: string) =>
   queryOptions({ queryKey: partnerKeys.detail(id), queryFn: async () => getPartnerById(id) });
 
-export const partnerGroupListOptions = (filter: IPartnerGroupListQuery) =>
+/** Every group, by code, with its partners counted: they join and leave it on other pages. */
+export const partnerGroupListOptions = (filter: TPartnerGroupFilter = {}) =>
   queryOptions({
     queryKey: partnerGroupKeys.list(filter),
     queryFn: async () => getPartnerGroups(filter),
+    staleTime: 0,
   });
 
 export const bankListOptions = queryOptions({

@@ -218,15 +218,15 @@ describe('the frames', () => {
     expect(screen.getByRole('navigation', { name: 'Menu chính' })).toBeInTheDocument();
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
     // UC 4.1, step 7: the suggestions waiting, first of the buttons.
-    expect(await screen.findByRole('link', { name: 'Đề xuất gộp (3)' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Danh sách đề xuất gộp (3)' })).toHaveAttribute(
       'href',
       '/catalogs/partners/merge-suggestions',
     );
     const buttons = screen.getAllByRole('link', {
-      name: /^(Đề xuất gộp|Nhập từ Excel|Thêm đối tác)/,
+      name: /^(Danh sách đề xuất gộp|Nhập từ Excel|Thêm đối tác)/,
     });
     expect(buttons.map((button) => button.textContent)).toEqual([
-      'Đề xuất gộp (3)',
+      'Danh sách đề xuất gộp (3)',
       // With the rows awaiting a choice, once they are read.
       expect.stringMatching(/^Nhập từ Excel/),
       'Thêm đối tác',
@@ -249,7 +249,7 @@ describe('the frames', () => {
         name: 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
       }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Đề xuất gộp/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /đề xuất gộp/i })).not.toBeInTheDocument();
     expect(suggestionReads).toBe(0);
   });
 

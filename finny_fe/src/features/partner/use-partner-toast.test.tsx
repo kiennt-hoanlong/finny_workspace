@@ -94,6 +94,12 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
       (toast) => toast.showSettingSaved(DT00125, { name: 'Mindra' }),
     ],
     [
+      'Đã thêm nhóm VT Vật tư xây dựng',
+      (toast) => toast.showGroupAdded({ code: 'VT', name: 'Vật tư xây dựng' }),
+    ],
+    ['Đã sửa nhóm VT', (toast) => toast.showGroupSaved({ code: 'VT' })],
+    ['Đã xóa nhóm VT', (toast) => toast.showGroupDeleted({ code: 'VT' })],
+    [
       'Đã thêm đề xuất gộp DT00131 với DT00125. Kế toán sẽ xem và quyết',
       (toast) => toast.showMergeSuggested(DT00131, DT00125),
     ],

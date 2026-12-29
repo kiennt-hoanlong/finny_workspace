@@ -34,6 +34,8 @@ import {
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_CREDIT_DAYS_MAX,
   PARTNER_CREDIT_LIMIT_PATTERN,
+  PARTNER_GROUP_CODE_MAX_LENGTH,
+  PARTNER_GROUP_NAME_MAX_LENGTH,
   PARTNER_IDENTITY_NO_MAX_LENGTH,
   PARTNER_IDENTITY_NO_PATTERN,
   PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
@@ -56,6 +58,7 @@ import type {
   IConfirmPartnerMergeInput,
   ICreatePartnerBankAccountInput,
   ICreatePartnerCodeChangeInput,
+  ICreatePartnerGroupInput,
   ICreatePartnerInput,
   ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
@@ -646,6 +649,27 @@ export const partnerBankAccountEditFormSchema = partnerBankAccountFormSchema.pic
 
 export type TPartnerBankAccountEditFormValues = z.input<typeof partnerBankAccountEditFormSchema>;
 export type TPartnerBankAccountEditFormInput = z.output<typeof partnerBankAccountEditFormSchema>;
+
+/**
+ * The row of dialog "Nhóm đối tác" (QT-35 b). The code leaves in its stored form, so "vt" is VT;
+ * the locked one of a saved group passes as it is.
+ */
+export const partnerGroupFormSchema = z.object({
+  code: z
+    .string()
+    .overwrite(normalizePartnerCode)
+    .min(1, { error: 'partner:group.error.codeRequired' })
+    .max(PARTNER_GROUP_CODE_MAX_LENGTH, { error: 'partner:group.error.codeTooLong' })
+    .regex(PARTNER_CODE_PATTERN, { error: 'partner:group.error.codeFormat' }),
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: 'partner:group.error.nameRequired' })
+    .max(PARTNER_GROUP_NAME_MAX_LENGTH, { error: 'partner:group.error.nameTooLong' }),
+}) satisfies z.ZodType<ICreatePartnerGroupInput>;
+
+export type TPartnerGroupFormValues = z.input<typeof partnerGroupFormSchema>;
+export type TPartnerGroupFormInput = z.output<typeof partnerGroupFormSchema>;
 
 /**
  * The send dialog of design 4.10 ("Đổi mã đối tác"), for a partner that carries `currentCode`.

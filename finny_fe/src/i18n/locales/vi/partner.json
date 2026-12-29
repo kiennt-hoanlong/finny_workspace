@@ -64,6 +64,36 @@
       "all": "Tất cả"
     }
   },
+  "group": {
+    "title": "Nhóm đối tác",
+    "description": "Nhóm một tầng, không có nhóm cha",
+    "add": "Thêm",
+    "code": "Mã nhóm",
+    "name": "Tên nhóm",
+    "codeHint": "Mã nhóm tối đa {{max}} ký tự, không trùng nhau",
+    "partnerCount": "Số đối tác",
+    "actions": "Thao tác",
+    "edit": "Sửa",
+    "editOf": "Sửa nhóm {{code}}",
+    "delete": "Xóa",
+    "deleteOf": "Xóa nhóm {{code}}",
+    "hasPartners_one": "Nhóm đang có {{total}} đối tác nên không xóa được. Hãy bỏ nhóm khỏi các đối tác trước",
+    "hasPartners_other": "Nhóm đang có {{total}} đối tác nên không xóa được. Hãy bỏ nhóm khỏi các đối tác trước",
+    "empty": "Chưa có nhóm đối tác",
+    "close": "Đóng",
+    "saveFailed": "Chưa lưu được nhóm đối tác",
+    "deleteQuestion": "Xóa nhóm {{code}}? Việc này không hoàn tác được",
+    "deleting": "Đang xóa…",
+    "deleteFailed": "Chưa xóa được nhóm đối tác",
+    "error": {
+      "codeRequired": "Chưa nhập Mã nhóm. Hãy nhập Mã nhóm",
+      "codeTooLong": "Mã nhóm tối đa {{max}} ký tự. Hãy rút gọn",
+      "codeFormat": "Mã nhóm chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
+      "codeTaken": "Mã nhóm {{code}} đã có. Hãy nhập mã nhóm khác",
+      "nameRequired": "Chưa nhập Tên nhóm. Hãy nhập Tên nhóm",
+      "nameTooLong": "Tên nhóm tối đa {{max}} ký tự. Hãy rút gọn"
+    }
+  },
   "export": {
     "sheet": "Đối tác",
     "fileName": "DanhBaDoiTac-MISA-{{day}}.xlsx",
@@ -150,6 +180,11 @@
       "deleted": "Đã xóa tài khoản {{bank}}, số cuối {{digits}}"
     },
     "settingSaved": "Đã lưu thiết lập của {{code}} tại {{company}}",
+    "group": {
+      "added": "Đã thêm nhóm {{code}} {{name}}",
+      "saved": "Đã sửa nhóm {{code}}",
+      "deleted": "Đã xóa nhóm {{code}}"
+    },
     "mergeSuggested": "Đã thêm đề xuất gộp {{first}} với {{second}}. Kế toán sẽ xem và quyết",
     "mergeRejected": "Đã ghi {{first}} và {{second}} không phải một đối tượng. Hệ thống sẽ không tự đề xuất cặp này nữa",
     "codeChange": {
@@ -462,7 +497,8 @@
   },
   "merge": {
     "listTitle": "Đề xuất gộp",
-    "entryCount": "Đề xuất gộp ({{total}})",
+    "entry": "Danh sách đề xuất gộp",
+    "entryCount": "Danh sách đề xuất gộp ({{total}})",
     "oldestFirst": "Cũ nhất ở trên",
     "firstPartner": "Đối tác thứ nhất",
     "secondPartner": "Đối tác thứ hai",

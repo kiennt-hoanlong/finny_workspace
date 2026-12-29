@@ -11,6 +11,7 @@ import type {
   IPartner,
   IPartnerBankAccount,
   IPartnerCodeChange,
+  IPartnerGroup,
   ISavedPartner,
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
@@ -49,6 +50,13 @@ export const usePartnerToast = () => {
     ): void => showDone(`bank.${action}`, getBankAccountEnding(account)),
     showSettingSaved: ({ code }: TPartnerCode, company: Pick<ICodedRef, 'name'>): void =>
       showDone('settingSaved', { code, company: company.name }),
+    /** UC 4.1 step 8. */
+    showGroupAdded: ({ code, name }: Pick<IPartnerGroup, 'code' | 'name'>): void =>
+      showDone('group.added', { code, name }),
+    showGroupSaved: ({ code }: Pick<IPartnerGroup, 'code'>): void =>
+      showDone('group.saved', { code }),
+    showGroupDeleted: ({ code }: Pick<IPartnerGroup, 'code'>): void =>
+      showDone('group.deleted', { code }),
     /** UC 4.9 step 1: the pair now waits for an accountant. */
     showMergeSuggested: (first: TPartnerCode, second: TPartnerCode): void =>
       showDone('mergeSuggested', { first: first.code, second: second.code }),

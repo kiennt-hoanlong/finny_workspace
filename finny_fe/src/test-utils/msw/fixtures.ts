@@ -72,9 +72,18 @@ export const partnerGroupFixture: IPartnerGroup = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
+/** No partner in it: the only kind of group that can be deleted (QT-35 b). */
+export const emptyPartnerGroupFixture: IPartnerGroup = {
+  ...partnerGroupFixture,
+  id: 'pg-2',
+  code: 'VT',
+  name: 'Building materials',
+  partnerCount: 0,
+};
+
 export const partnerGroupPageFixture: IPaginatedResponse<IPartnerGroup> = {
-  items: [partnerGroupFixture],
-  meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+  items: [partnerGroupFixture, emptyPartnerGroupFixture],
+  meta: { page: 1, limit: 100, total: 2, totalPages: 1 },
 };
 
 /** A supplier in one group: the shape `GET /partners/:id` answers with. */

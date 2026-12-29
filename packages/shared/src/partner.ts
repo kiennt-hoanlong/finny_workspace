@@ -5,6 +5,7 @@
  * against the enums Prisma generates on the backend. A value added on one side only stops the build.
  */
 
+import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
 import { EPermissionAction } from './permission';
 
 import type { IBank } from './bank';
@@ -146,6 +147,9 @@ export const normalizeSwiftCode = (value: string): string => value.replace(/\s/g
  * underscore, starting with a letter or a digit.
  */
 export const PARTNER_CODE_PATTERN = /^[A-Z0-9][A-Z0-9._-]*$/;
+
+/** What the box of such a code takes as it is typed: the same characters, in either case. */
+export const PARTNER_TYPED_CODE_PATTERN = CASH_SOURCE_CODE_PATTERN;
 
 /**
  * The stored form of a partner or group code: trimmed and in upper case, so `ncc0001` and

@@ -4,9 +4,9 @@
   gap: var(--mindra-space-3);
 }
 
-/* Breadcrumb, title row and subtitle. A phone (Figma 191:1090) swaps "Đề xuất gộp (N)", "Xuất ra
-   Excel" and "Nhập từ Excel" for a "…" menu and gives "Thêm đối tác" a row of its own under the
-   subtitle. */
+/* Breadcrumb, title row and subtitle. A phone (Figma 191:1090) swaps "Danh sách đề xuất gộp (N)",
+   "Nhóm đối tác", "Xuất ra Excel" and "Nhập từ Excel" for a "…" menu and gives "Thêm đối tác" a
+   row of its own under the subtitle. */
 .header {
   display: grid;
   grid-template-areas:
@@ -49,6 +49,10 @@
   grid-area: merge;
 }
 
+.groups {
+  grid-area: groups;
+}
+
 .import {
   grid-area: import;
 }
@@ -83,6 +87,7 @@
   }
 
   .merge,
+  .groups,
   .import {
     display: none;
   }
@@ -98,7 +103,7 @@
     line-height: var(--mindra-font-line-height-base);
   }
 
-  /* On a phone "Xuất ra Excel" is an item of the "…" menu, between the other two. */
+  /* On a phone "Xuất ra Excel" is an item of the "…" menu, between the others. */
   .export {
     display: none;
   }
@@ -109,19 +114,21 @@
     gap: var(--mindra-space-4);
   }
 
-  /* The order of the wireframe of UC 4.1: "Đề xuất gộp (N)", "Xuất ra Excel", "Nhập từ Excel",
-     "Thêm đối tác". A button the user may not use leaves its column empty, so the space before
-     each button is its own margin: a column gap would stay with the empty column. */
+  /* The order of the design of UC 4.1 (Figma 738:9643): "Danh sách đề xuất gộp (N)", "Nhóm đối
+     tác", "Xuất ra Excel", "Nhập từ Excel", "Thêm đối tác". A button the user may not use leaves
+     its column empty, so the space before each button is its own margin: a column gap would stay
+     with the empty column. */
   .header {
     grid-template-areas:
-      'crumbs crumbs crumbs crumbs crumbs'
-      'title merge export import create'
-      'subtitle subtitle subtitle subtitle subtitle';
-    grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+      'crumbs crumbs crumbs crumbs crumbs crumbs'
+      'title merge groups export import create'
+      'subtitle subtitle subtitle subtitle subtitle subtitle';
+    grid-template-columns: minmax(0, 1fr) auto auto auto auto auto;
     gap: var(--mindra-space-4) 0;
   }
 
   .merge,
+  .groups,
   .export,
   .import,
   .create {

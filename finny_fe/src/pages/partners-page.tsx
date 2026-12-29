@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -10,6 +12,7 @@ import {
   NEW_PARTNER_PATH,
   PARTNER_MERGE_SUGGESTIONS_PATH,
   PartnerExportButton,
+  PartnerGroupDialog,
   PartnerImportLabel,
   PartnerList,
   PartnerListMoreMenu,
@@ -17,7 +20,7 @@ import {
   PartnerMergeSuggestionsLabel,
   usePartnerExport,
 } from '@/features/partner';
-import { buttonVariants, Callout, cn } from '@mindra-ui';
+import { Button, buttonVariants, Callout, cn } from '@mindra-ui';
 
 import styles from './partners-page.module.css';
 
@@ -29,6 +32,9 @@ export const PartnersPage = () => {
   const { t } = useTranslation('partner');
   // One export for the title row's button and the phone's "…" item, and one place for its error.
   const partnerExport = usePartnerExport();
+  const [isGroupsOpen, setIsGroupsOpen] = useState(false);
+
+  const handleOpenGroups = (): void => setIsGroupsOpen(true);
 
   return (
     <section className={styles.page}>
@@ -54,6 +60,11 @@ export const PartnersPage = () => {
             <PartnerMergeSuggestionsLabel />
           </Link>
         </Can>
+        <CanWrite action={EPermissionAction.Update} module={EAuditModule.Fin03}>
+          <Button className={styles.groups} onClick={handleOpenGroups} variant="outline">
+            {t('group.title')}
+          </Button>
+        </CanWrite>
         <CanWrite action={EPermissionAction.Export} module={EAuditModule.Fin03}>
           <PartnerExportButton className={styles.export} partnerExport={partnerExport} />
         </CanWrite>
@@ -66,7 +77,7 @@ export const PartnersPage = () => {
           </Link>
         </CanWrite>
         <div className={styles.more}>
-          <PartnerListMoreMenu partnerExport={partnerExport} />
+          <PartnerListMoreMenu onOpenGroups={handleOpenGroups} partnerExport={partnerExport} />
         </div>
         <CanWrite action={EPermissionAction.Create} module={EAuditModule.Fin03}>
           <Link className={buttonVariants({ className: styles.create })} to={NEW_PARTNER_PATH}>
@@ -89,6 +100,7 @@ export const PartnersPage = () => {
           <ErrorState onRetry={onRetry} requestId={requestId} />
         )}
       />
+      {isGroupsOpen ? <PartnerGroupDialog onClose={() => setIsGroupsOpen(false)} /> : null}
     </section>
   );
 };
