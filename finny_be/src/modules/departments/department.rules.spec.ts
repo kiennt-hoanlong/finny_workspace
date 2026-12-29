@@ -3,6 +3,7 @@ import { EmployeeStatus } from '@prisma/client';
 import {
   checkDepartmentFields,
   checkHeadCandidate,
+  checkInactiveLocks,
   computeDepartmentActions,
   computeHrWriteRights,
   findStaffLeft,
@@ -27,6 +28,19 @@ describe('department rules', () => {
       { field: 'name', code: EApiErrorCode.FieldRequired, mentions: [] },
     ]);
     expect(checkDepartmentFields({ code: 'QC', name: 'Bộ phận QC' }, () => true)).toEqual([]);
+  });
+
+  it('locks every field but the mark of an inactive department (step 4)', () => {
+    const all = { name: true, parentId: true, head: true };
+    const none = { name: false, parentId: false, head: false };
+
+    expect(checkInactiveLocks(EDepartmentStatus.Active, all)).toEqual([]);
+    expect(checkInactiveLocks(EDepartmentStatus.Inactive, none)).toEqual([]);
+    expect(checkInactiveLocks(EDepartmentStatus.Inactive, all).map(({ field }) => field)).toEqual([
+      'name',
+      'parentId',
+      'headEmployeeId',
+    ]);
   });
 
   it('names who is left in a department that is to stop, the employees first (5c)', () => {

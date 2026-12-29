@@ -236,4 +236,75 @@ describe('department page, UC 4.7 as specified', () => {
       );
     });
   });
+
+  describe('"Sửa" on a department not in use (step 4)', () => {
+    it('US-07 H64 opens only "Là Bộ phận Nhân sự", and sends the rest as it is', async () => {
+      const bodies: unknown[] = [];
+      const [, , inactive] = departmentTreeFixture.rows;
+      if (!inactive) throw new Error('no KD in the fixture');
+      // An inactive parent is on no list of the form.
+      const row = {
+        ...inactive,
+        parentId: 'd-old',
+        head: { employeeId: 'e-trang', name: 'Đặng Thu Trang' },
+      };
+      server.use(
+        http.get('*/api/backend/departments', () =>
+          HttpResponse.json({
+            canCreate: true,
+            rows: [
+              { ...inactive, id: 'd-old', code: 'CU', name: 'Khối cũ', parentId: null, depth: 0 },
+              row,
+            ],
+          }),
+        ),
+        http.patch('*/api/backend/departments/:id', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(row);
+        }),
+      );
+      renderPage('?department=d-kd');
+      await findRows();
+      await press('Sửa');
+      const dialog = await screen.findByRole('dialog', { name: 'Sửa phòng ban KD' });
+
+      await within(dialog).findByLabelText('Tên phòng ban');
+      [
+        ['Pháp nhân', 'Mindra'],
+        ['Mã phòng ban', 'KD'],
+        ['Tên phòng ban', 'Bộ phận Kinh doanh'],
+        ['Phòng ban cha', 'CU · Khối cũ'],
+        ['Trưởng phòng', 'Đặng Thu Trang'],
+      ].forEach(([label = '', value]) => {
+        const box = within(dialog).getByLabelText(label);
+        expect(box).toHaveAttribute('readonly');
+        expect(box).toHaveValue(value);
+      });
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Là Bộ phận Nhân sự' }));
+      await press('Lưu');
+
+      expect(await screen.findByText('Đã lưu phòng ban KD')).toBeInTheDocument();
+      expect(bodies).toEqual([
+        {
+          name: 'Bộ phận Kinh doanh',
+          parentId: 'd-old',
+          headEmployeeId: 'e-trang',
+          isHrDepartment: true,
+          updatedAt: inactive.updatedAt,
+        },
+      ]);
+    });
+
+    it('US-07 H65 opens every field but the code of one in use', async () => {
+      renderPage('?department=d-qc');
+      await findRows();
+      await press('Sửa');
+      const dialog = await screen.findByRole('dialog');
+
+      expect(await within(dialog).findByLabelText('Tên phòng ban')).not.toHaveAttribute('readonly');
+      expect(within(dialog).getByRole('combobox', { name: 'Phòng ban cha' })).toBeEnabled();
+      expect(within(dialog).getByRole('combobox', { name: 'Trưởng phòng' })).toBeEnabled();
+      expect(within(dialog).getByLabelText('Mã phòng ban')).toHaveAttribute('readonly');
+    });
+  });
 });

@@ -23,6 +23,22 @@ export const checkDepartmentFields = (
   ...(isChecked('name') && isBlank(name) ? [fieldError('name', EApiErrorCode.FieldRequired)] : []),
 ];
 
+/**
+ * UC 4.7, step 4: of an inactive department only the mark "Là Bộ phận Nhân sự" changes; every other
+ * field that did is refused.
+ */
+export const checkInactiveLocks = (
+  status: EDepartmentStatus,
+  changed: { name: boolean; parentId: boolean; head: boolean },
+): IApiFieldError[] =>
+  status === EDepartmentStatus.Active
+    ? []
+    : [
+        ...(changed.name ? ['name'] : []),
+        ...(changed.parentId ? ['parentId'] : []),
+        ...(changed.head ? ['headEmployeeId'] : []),
+      ].map((field) => fieldError(field, EApiErrorCode.DepartmentInactiveFieldLocked));
+
 /** The employee record chosen as head, read at the working company. */
 export interface IHeadCandidate {
   status: EmployeeStatus;

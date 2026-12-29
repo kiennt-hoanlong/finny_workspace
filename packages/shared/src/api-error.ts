@@ -114,6 +114,8 @@ export const EApiErrorCode = {
    * sự". `mentions`: the name of the company, the code of that department.
    */
   DepartmentHrFlagTaken: 'DEPARTMENT_HR_FLAG_TAKEN',
+  /** UC 4.7 step 4, in `fieldErrors`: of an inactive department only that mark changes. */
+  DepartmentInactiveFieldLocked: 'DEPARTMENT_INACTIVE_FIELD_LOCKED',
 
   /** Someone else changed the company after the page was loaded, its status included. */
   CompanyChanged: 'COMPANY_CHANGED',
