@@ -1,7 +1,6 @@
-import { useState } from 'react';
-
 import { useTranslation } from 'react-i18next';
 
+import { useOpenDialog } from '@/lib';
 import { Button } from '@mindra-ui';
 
 import { EditRoleDialog } from './edit-role-dialog';
@@ -24,30 +23,30 @@ interface IRoleActionsProps {
  */
 export const RoleActions = ({ summary, canEdit, onSaved }: IRoleActionsProps) => {
   const { t } = useTranslation('role');
-  const [openDialog, setOpenDialog] = useState<'edit' | 'history' | null>(null);
-  const close = (): void => setOpenDialog(null);
+  const { dialog, open, close, finish } = useOpenDialog<'edit' | 'history'>();
 
   return (
     <div className={styles.roleActions}>
       {canEdit ? (
-        <Button onClick={() => setOpenDialog('edit')} variant="outline">
+        <Button onClick={() => open('edit')} variant="outline">
           {t('edit.action')}
         </Button>
       ) : null}
-      <Button onClick={() => setOpenDialog('history')} variant="outline">
+      <Button onClick={() => open('history')} variant="outline">
         {t('history.action')}
       </Button>
-      {openDialog === 'edit' ? (
+      {dialog === 'edit' ? (
         <EditRoleDialog
           onClose={close}
           summary={summary}
           onSaved={(name) => {
-            close();
+            // Saved once the form was left, it is told all the same.
+            finish();
             onSaved(name);
           }}
         />
       ) : null}
-      {openDialog === 'history' ? <RoleHistoryDialog onClose={close} summary={summary} /> : null}
+      {dialog === 'history' ? <RoleHistoryDialog onClose={close} summary={summary} /> : null}
     </div>
   );
 };

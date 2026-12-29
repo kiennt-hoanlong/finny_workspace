@@ -74,7 +74,7 @@
     "dualRole": {
       "title": "Dual roles allowed",
       "question": "This company allows one person to hold both {{accounting}} and {{cashier}}, because a small company lacks staff. The pair will show on the access review screen to be followed up. Assign anyway?",
-      "cancel": "Cancel",
+      "cancel": "No",
       "confirm": "Assign anyway"
     }
   },
@@ -88,8 +88,8 @@
   "endSessions": {
     "action": "End all sessions",
     "question": "End the {{count}} open sessions of {{name}}?",
-    "cancel": "Cancel",
-    "submit": "End",
+    "cancel": "No",
+    "submit": "End all sessions",
     "done": "Ended {{count}} sessions"
   },
   "matrix": {
@@ -125,12 +125,6 @@
       "cell": "{{module}} › {{action}}",
       "notice": "Switching on a cell of {{modules}} sends a control notice to the CEO of every company at once",
       "noticeDetail": "This change goes into the month-end report."
-    },
-    "leave": {
-      "title": "Unsaved changes will be lost. Leave anyway?",
-      "description": "{{count}} permission cells of the role {{role}} are not saved.",
-      "stay": "Stay",
-      "confirm": "Leave page"
     },
     "holdersOnly": "{{count}} holders"
   },

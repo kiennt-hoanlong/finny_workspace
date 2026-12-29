@@ -105,7 +105,7 @@
     "unlock": "Mở khóa",
     "removeTempLock": "Gỡ khóa tạm",
     "emergencyLock": "Khóa khẩn",
-    "cancel": "Hủy",
+    "cancel": "Không",
     "stale": "Tài khoản đã thay đổi nên không làm được việc này. Thông tin trên trang đã được tải lại"
   },
   "reissue": {

@@ -1,18 +1,10 @@
 import { FIN02_EXPENSE_ITEM, FIN02_PROJECT, FIN02_VOUCHER_TYPE, FIN02_YEAR } from './fin02-backend';
 
+import type { IAppScreen } from './app-tables';
 import type { TFin02Read } from './fin02-backend';
 
-interface IFin02Screen {
-  name: string;
-  route: string;
-  /** The read the screen shows; two for a page made of two. */
+interface IFin02Screen extends Omit<IAppScreen, 'files'> {
   reads: TFin02Read[];
-  /** A text of what was read, which must stay when reading again fails. */
-  shows: string | RegExp;
-  /** A failed first read has a place of its own, not the common screen of a failed load. */
-  ownFailure?: boolean;
-  /** What was read stays on screen even when the server refuses to show it again. */
-  isKeptWhenRefused?: boolean;
 }
 
 /**

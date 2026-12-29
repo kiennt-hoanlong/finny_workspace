@@ -21,21 +21,7 @@ import { makeReportLineAccount } from './report-line';
 import { makeSampleEntry } from './sample-entry';
 import { makeAttachmentRule } from './voucher-type';
 
-interface IFin02DialogScreen {
-  name: string;
-  /** The files of `src/features` that hold the dialog of the screen. */
-  files: string[];
-  route: string;
-  /** Opens a form of the screen that "Lưu" sends as it is once `change` is done. */
-  openFirst: () => Promise<void>;
-  change: (form: HTMLElement) => Promise<void>;
-  /** What the server answers to that save. */
-  saved: object;
-  /** What the screen says of it. */
-  said: RegExp;
-  /** The form of FIN02_FORMS opened meanwhile, on the same screen; without one, the first again. */
-  second?: string;
-}
+import type { IAppDialogScreen } from './app-tables';
 
 /** "Sửa" of a row, as a button of it or in its menu. */
 const editRow = (row: RegExp) => async (): Promise<void> => {
@@ -55,11 +41,11 @@ const routeOf = (form: string): string => {
 
 const onScreenOf = (
   second: string,
-  row: Omit<IFin02DialogScreen, 'second' | 'route'>,
-): IFin02DialogScreen => ({ ...row, second, route: routeOf(second) });
+  row: Omit<IAppDialogScreen, 'second' | 'route'>,
+): IAppDialogScreen => ({ ...row, second, route: routeOf(second) });
 
 /** Every screen of FIN-02 that opens forms (US-03 H125). */
-export const FIN02_DIALOG_SCREENS: IFin02DialogScreen[] = [
+export const FIN02_DIALOG_SCREENS: IAppDialogScreen[] = [
   onScreenOf('Thêm loại tiền', {
     name: 'Loại tiền',
     files: ['currency/components/currency-screen.tsx'],

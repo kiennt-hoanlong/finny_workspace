@@ -5,16 +5,42 @@ const modals: HTMLDialogElement[] = [];
 export const isTopModal = (node: HTMLDialogElement | null): boolean =>
   node !== null && modals.findLast((modal) => modal.open) === node;
 
+/** What opened a modal that was closed under another one: the browser could not go back to it. */
+let missedOpener: Element | null = null;
+
+/** Nothing on screen has the focus: the page itself, or what is in a dialog closed already. */
+const isFocusLost = (): boolean => {
+  const { activeElement } = document;
+  return (
+    !activeElement ||
+    activeElement === document.body ||
+    activeElement.closest('dialog:not([open])') !== null
+  );
+};
+
 /**
  * Ref callback that opens a native <dialog> as a modal: focus stays inside, Escape fires
- * `cancel`, and closing (on unmount) returns the focus to the element that opened it.
+ * `cancel`, and closing (on unmount) returns the focus to the element that opened it. Two closed at
+ * once, a form and the question over it, go from the lower one up: the browser cannot focus a page
+ * still covered by the upper one, so the focus is given back once that is closed too.
  */
 export const showAsModal = (node: HTMLDialogElement | null) => {
   if (!node) return undefined;
+  const opener = document.activeElement;
   if (!node.open) node.showModal();
   modals.push(node);
   return () => {
+    // Closed already, as while the page is put aside, it is under nothing.
+    const isCovered = node.open && modals.findLast((modal) => modal.open) !== node;
     modals.splice(modals.indexOf(node), 1);
     node.close();
+    if (isCovered) {
+      missedOpener ??= opener;
+      return;
+    }
+    if (missedOpener instanceof HTMLElement && isFocusLost()) {
+      missedOpener.focus({ preventScroll: true });
+    }
+    missedOpener = null;
   };
 };

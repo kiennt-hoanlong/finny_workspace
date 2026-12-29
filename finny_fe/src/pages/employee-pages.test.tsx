@@ -158,6 +158,97 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     await waitFor(() => expect(field).toHaveValue('001190012345'));
   });
 
+  describe('from one record straight to another one read before (US-09 E81)', () => {
+    const other = {
+      ...employeeDetailFixture,
+      id: '6f9a1b2c-0000-4000-8000-000000000020',
+      code: 'NV020',
+      fullName: 'Lê Quốc Bảo',
+      citizenId: '********7788',
+      payrollAccount: { ...employeeDetailFixture.payrollAccount, accountNo: '*********1122' },
+    };
+    const writes: string[] = [];
+    const revealed: Partial<Record<string, string>> = {
+      citizenId: '001190012345',
+      bankAccountNo: '1903456786543',
+    };
+
+    /** NV020 is read, then NV012 is on screen: Back leads to a record that is there at once. */
+    const openSecondRecord = async () => {
+      writes.length = 0;
+      const router = renderApp(`/system/employees/${other.id}`, {
+        handlers: [
+          http.get(`*/api/backend/employees/${other.id}`, () => HttpResponse.json(other)),
+          http.post('*/api/backend/employees/:id/reveal', async ({ request }) => {
+            const { field } = (await request.json()) as { field: string };
+            return HttpResponse.json({ field, value: revealed[field] });
+          }),
+          http.post('*/api/backend/employees/:id/resignation', ({ params }) => {
+            writes.push(String(params.id));
+            return HttpResponse.json({ employee: other, headOf: [] });
+          }),
+          http.patch('*/api/backend/employees/:id', ({ params }) => {
+            writes.push(String(params.id));
+            return HttpResponse.json(other);
+          }),
+        ],
+      });
+      await screen.findByRole('heading', { level: 1, name: /NV020/ });
+      await act(async () => router.navigate(RECORD));
+      await screen.findByRole('heading', { level: 1, name: /NV012/ });
+      return router;
+    };
+
+    const goBack = async (router: Awaited<ReturnType<typeof openSecondRecord>>): Promise<void> => {
+      const isTyped = screen.queryByRole('dialog') !== null;
+      await act(async () => router.navigate(-1));
+      if (isTyped) await press('Vẫn rời đi');
+      expect(await screen.findByRole('heading', { level: 1, name: /NV020/ })).toBeInTheDocument();
+    };
+
+    it('closes "Ghi nhận nghỉ việc": the day typed for one is never saved for the other', async () => {
+      const router = await openSecondRecord();
+      await press('Ghi nhận nghỉ việc');
+      await userEvent.type(await screen.findByLabelText('Ngày nghỉ việc'), '20/01/2027');
+
+      await goBack(router);
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await press('Ghi nhận nghỉ việc');
+      expect(await screen.findByLabelText('Ngày nghỉ việc')).toHaveValue('');
+      expect(writes).toEqual([]);
+    });
+
+    it('closes "Sửa": what was typed about one is not in the form of the other', async () => {
+      const router = await openSecondRecord();
+      await press('Sửa');
+      const name = await screen.findByLabelText(/Chức danh/);
+      await userEvent.clear(name);
+      await userEvent.type(name, 'Kế toán viên');
+
+      await goBack(router);
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByDisplayValue('Kế toán viên')).not.toBeInTheDocument();
+      expect(writes).toEqual([]);
+    });
+
+    it('masks the citizen id and the account number shown for one', async () => {
+      const router = await openSecondRecord();
+      const buttons = await screen.findAllByRole('button', { name: 'Hiện' });
+      await Promise.all(buttons.map(async (button) => userEvent.click(button)));
+      expect(await screen.findByDisplayValue('001190012345')).toBeInTheDocument();
+      expect(await screen.findByText('1903456786543')).toBeInTheDocument();
+
+      await goBack(router);
+
+      expect(screen.getByLabelText('Số CCCD')).toHaveValue('********7788');
+      expect(screen.queryByDisplayValue('001190012345')).not.toBeInTheDocument();
+      expect(screen.queryByText('1903456786543')).not.toBeInTheDocument();
+      expect(screen.getByText('*********1122')).toBeInTheDocument();
+    });
+  });
+
   it('asks before a resignation date far from today, then saves it acknowledged (E08)', async () => {
     const bodies: unknown[] = [];
     server.use(

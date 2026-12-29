@@ -49,6 +49,7 @@
     "isHrDepartment": "This is the HR department",
     "isHrDepartmentHint": "The head of this department confirms payroll account change requests. At most one department a company carries this mark",
     "save": "Save",
+    "saving": "Saving…",
     "cancel": "Cancel",
     "error": {
       "codeChars": "Department code only takes letters without marks, digits and - _ . Enter it again",
@@ -67,6 +68,7 @@
     "description": "It will no longer be offered on new records and vouchers"
   },
   "delete": {
+    "no": "No",
     "title": "Delete department",
     "confirm": "Delete department {{name}}? This cannot be undone"
   },

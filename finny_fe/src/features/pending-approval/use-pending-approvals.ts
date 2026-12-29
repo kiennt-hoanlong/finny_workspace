@@ -6,6 +6,7 @@ import {
   partnerCodeChangesWaitingForMeOptions,
   usePartnerCodeChangesWaitingForMeQuery,
 } from '@/features/partner';
+import { useKeptRead } from '@/lib';
 
 import { EPendingApprovalKind } from './config';
 import { mergePendingApprovals } from './pending-approval-view';
@@ -81,6 +82,9 @@ export const usePendingApprovals = (): IPendingApprovals => {
   const { data: companies = [] } = useWorkingCompaniesQuery(activeCompany !== null);
   const payroll = usePendingApprovalsQuery();
   const codeChanges = usePartnerCodeChangesWaitingForMeQuery();
+  // Told above the page when a list on screen cannot be read again.
+  useKeptRead(payroll, { isKeptWhenRefused: true });
+  useKeptRead(codeChanges, { isKeptWhenRefused: true });
 
   const sources = [
     { kind: EPendingApprovalKind.PayrollAccount, query: payroll },
