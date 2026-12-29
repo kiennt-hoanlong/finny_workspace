@@ -9,6 +9,7 @@ import {
   EPayrollRequestStatus,
   EPermissionAction,
   hasPermission,
+  isForeignBank,
   ISubmittedPayrollRequest,
   normalizePayrollAccountNo,
 } from '@finny/shared';
@@ -280,8 +281,9 @@ export class PayrollRequestSubmissionsService {
     const isRemoval = draft.kind === EPayrollRequestKind.Remove;
     const bank = isRemoval
       ? null
-      : await tx.bank.findUnique({ where: { id: draft.bankId ?? '' }, select: { id: true } });
-    if (!isRemoval && !bank) {
+      : await tx.bank.findUnique({ where: { id: draft.bankId ?? '' }, select: { code: true } });
+    // QT-44.1 a: "Ngân hàng nước ngoài" is a line of the catalogue, but not for a payroll account.
+    if (!isRemoval && (!bank || isForeignBank(bank))) {
       throw fieldsRejected([fieldError('bankId', EApiErrorCode.BankNotInCatalogue)]);
     }
     const accountNo = isRemoval ? null : normalizePayrollAccountNo(draft.accountNo ?? '');

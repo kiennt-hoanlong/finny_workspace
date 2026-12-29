@@ -1,10 +1,16 @@
-import { EApiErrorCode, EPayrollRequestKind, EPayrollRequestStatus } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EPayrollRequestKind,
+  EPayrollRequestStatus,
+  FOREIGN_BANK_CODE,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import { OWN_UPLOAD_HEADER } from '@/lib';
 import {
+  bankFixture,
   myProfileFixture,
   payrollRequestRowFixture,
   renderWithProviders,
@@ -20,6 +26,7 @@ const ME = '*/api/backend/me';
 const [blockFixture] = myProfileFixture.personalData as [IProfilePersonalData];
 const SENT_TO_HR_HEAD =
   'Đã gửi đề nghị đổi tài khoản nhận lương của NV012. Người xác nhận là Trưởng bộ phận nhân sự';
+const FOREIGN_BANK = 'Ngân hàng nước ngoài';
 const ACCOUNT_NO_INVALID =
   'Số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy nhập lại';
 const PENDING = {
@@ -329,6 +336,24 @@ describe('sending a payroll account request (UC 4.8, sending 1 to 2)', () => {
 
     expect(holder).toHaveValue('A'.repeat(255));
     expect(dialog.getByText(note)).toBeVisible();
+  });
+
+  it('offers the banks of the catalogue without "Ngân hàng nước ngoài" (TASK-1491, H136)', async () => {
+    server.use(
+      http.get('*/api/backend/banks', () =>
+        HttpResponse.json([
+          bankFixture,
+          { ...bankFixture, id: 'bk-foreign', code: FOREIGN_BANK_CODE, shortName: FOREIGN_BANK },
+        ]),
+      ),
+    );
+    await renderBlock();
+    const dialog = await openDialog();
+
+    await userEvent.click(dialog.getByRole('combobox', { name: 'Ngân hàng' }));
+
+    expect(await screen.findByRole('option', { name: 'Vietcombank' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: FOREIGN_BANK })).toBeNull();
   });
 
   it.each([
