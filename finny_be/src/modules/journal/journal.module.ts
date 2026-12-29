@@ -67,6 +67,12 @@ import { MisaExportWriterService } from './misa-export-writer.service';
 import { MisaExportsController } from './misa-exports.controller';
 import { MisaExportsService } from './misa-exports.service';
 import { MisaRuleCatalogService } from './misa-rule-catalog.service';
+import { MisaVersionChangesService } from './misa-version-changes.service';
+import { MisaVersionEditService } from './misa-version-edit.service';
+import { MisaVersionFilesService } from './misa-version-files.service';
+import { MisaVersionReadService } from './misa-version-read.service';
+import { MisaVersionWriteService } from './misa-version-write.service';
+import { MisaVersionController } from './misa-version.controller';
 import { PartnerEntriesService } from './partner-entries.service';
 import { PartnerMergeScopeService } from './partner-merge-scope.service';
 import { PayrollImportCheckService } from './payroll-import-check.service';
@@ -104,6 +110,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     LedgerIntegrityController,
     LedgerBooksController,
     MisaExportsController,
+    MisaVersionController,
     PayrollImportsController,
   ],
   providers: [
@@ -160,6 +167,11 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     MisaExportReaderService,
     MisaExportWriterService,
     MisaExportsService,
+    MisaVersionReadService,
+    MisaVersionChangesService,
+    MisaVersionEditService,
+    MisaVersionWriteService,
+    MisaVersionFilesService,
     PayrollImportStateService,
     PayrollImportReadsService,
     PayrollImportCheckService,

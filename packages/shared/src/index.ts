@@ -34,6 +34,7 @@ export * from './ledger-check';
 export * from './misa-account';
 export * from './misa-export';
 export * from './misa-mapping';
+export * from './misa-version';
 export * from './numbering';
 export * from './numbering-rule';
 export * from './partner';

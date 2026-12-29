@@ -123,6 +123,9 @@ model User {
   payrollImportsPosted         PayrollImport[]                @relation("PayrollImportPostedBy")
   payrollImportsCancelled      PayrollImport[]                @relation("PayrollImportCancelledBy")
   misaExports                  MisaExport[]                   @relation("MisaExportExportedBy")
+  misaVersionEntriesClosed     MisaVersionEntry[]             @relation("MisaVersionEntryClosedBy")
+  misaVersionEntriesEdited     MisaVersionEntry[]             @relation("MisaVersionEntryEditedBy")
+  misaVersionFilesAttached     MisaVersionAttachment[]        @relation("MisaVersionAttachmentAttachedBy")
 
   @@map("users")
 }
@@ -487,6 +490,7 @@ model Department {
 
   // FIN-13
   journalEntryLines JournalEntryLine[]
+  misaVersionLines  MisaVersionLine[]
 
   @@unique([companyId, code])
   // Target of the composite foreign keys that stay inside one company.
@@ -560,6 +564,7 @@ model Employee {
 
   // FIN-13
   journalEntryLines     JournalEntryLine[]
+  misaVersionLines      MisaVersionLine[]
   payrollJournalEntries JournalEntry[]        @relation("JournalEntryPayrollEmployee")
   accountPartyBalances  AccountPartyBalance[]
   balanceDiscrepancies  BalanceDiscrepancy[]
@@ -690,6 +695,7 @@ model StoredFile {
   balanceDiscrepancyAttachments BalanceDiscrepancyAttachment[]
   payrollImports                PayrollImport[]
   misaExports                   MisaExport[]
+  misaVersionAttachments        MisaVersionAttachment[]
 
   @@index([uploadedAt])
   @@index([companyId, contentHash])
@@ -968,6 +974,7 @@ model Partner {
 
   // FIN-13
   journalEntryLines      JournalEntryLine[]
+  misaVersionLines       MisaVersionLine[]
   cashFlowLinesAsContra  CashFlowLine[]
   accountPartyBalances   AccountPartyBalance[]
   balanceDiscrepancies   BalanceDiscrepancy[]
@@ -1456,6 +1463,7 @@ model Account {
 
   // FIN-13
   journalEntryLines          JournalEntryLine[]
+  misaVersionLines           MisaVersionLine[]
   accountBalances            AccountBalance[]
   accountPartyBalances       AccountPartyBalance[]
   balanceDiscrepancies       BalanceDiscrepancy[]
@@ -1544,6 +1552,7 @@ model AccountingPeriod {
   ledgerIntegrityRuns           LedgerIntegrityRun[]
   ledgerIntegrityFindings       LedgerIntegrityFinding[]
   misaExports                   MisaExport[]
+  misaVersionEntries            MisaVersionEntry[]
 
   @@unique([fiscalYearId, number])
   @@unique([companyId, startDate])
@@ -1598,6 +1607,7 @@ model Currency {
 
   // FIN-13
   journalEntries       JournalEntry[]
+  misaVersionEntries   MisaVersionEntry[]
   accountBalances      AccountBalance[]
   accountPartyBalances AccountPartyBalance[]
 
@@ -1667,6 +1677,7 @@ model CashSource {
 
   // FIN-13
   journalEntryLines JournalEntryLine[]
+  misaVersionLines  MisaVersionLine[]
 
   @@unique([companyId, code])
   @@index([accountId])
@@ -1876,6 +1887,7 @@ model ExpenseItem {
 
   // FIN-13
   journalEntryLines      JournalEntryLine[]
+  misaVersionLines       MisaVersionLine[]
   postingSuggestionStats PostingSuggestionStat[]
 
   @@index([parentId])
@@ -1925,6 +1937,7 @@ model Project {
 
   // FIN-13
   journalEntryLines JournalEntryLine[]
+  misaVersionLines  MisaVersionLine[]
 
   @@unique([companyId, code])
   @@map("projects")
@@ -1949,6 +1962,7 @@ model ProjectSubItem {
 
   // FIN-13
   journalEntryLines JournalEntryLine[]
+  misaVersionLines  MisaVersionLine[]
 
   @@unique([projectId, code])
   @@unique([projectId, nameFold])
@@ -2004,6 +2018,7 @@ model VoucherType {
 
   // FIN-13
   journalEntries          JournalEntry[]
+  misaVersionEntries      MisaVersionEntry[]
   documentNumberSequences DocumentNumberSequence[]
 
   @@map("voucher_types")
@@ -2613,6 +2628,7 @@ model JournalEntry {
   cashFlowLines     CashFlowLine[]
   integrityFindings LedgerIntegrityFinding[]
   misaExportEntries MisaExportEntry[]
+  misaVersion       MisaVersionEntry?
 
   // Targets of the composite foreign keys of the lines, the cash lines and the reversals.
   @@unique([id, companyId])
@@ -3173,4 +3189,127 @@ model MisaExportRule {
 
   @@id([misaExportId, ruleId])
   @@map("misa_export_rules")
+}
+
+/// An entry in the MISA version of the books (FIN-13 UC 4.18 to 4.20), from the first time someone
+/// closes it, leaves it open or edits it there. A posted or reversed entry without a row is in that
+/// version too: as its original says, and not closed. Nothing here changes the original.
+model MisaVersionEntry {
+  journalEntryId  String       @id
+  companyId       String
+  journalEntry    JournalEntry @relation(fields: [journalEntryId, companyId], references: [id, companyId], onDelete: Restrict)
+  /// How often the original had changed when this row last took it in: its `revisionCount`, and 1
+  /// more once it is cancelled (`originalChangesOf`). Behind that count, the original has changed
+  /// since: the entry is no longer closed, and one edited here waits to be looked at again.
+  originalChanges Int
+  /// "Đã chốt", as long as `originalChanges` keeps up with the original.
+  isClosed        Boolean      @default(false)
+  closedById      String?
+  closedBy        User?        @relation("MisaVersionEntryClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
+  closedAt        DateTime?
+  /// "Để lại, chưa chốt": until it is closed.
+  isLeftOpen      Boolean      @default(false)
+  /// "Đã sửa khác version gốc": the columns below, the lines and the files stand for those of the
+  /// original. Until "Lấy theo version gốc"; the columns are empty otherwise (CHECK). A rate is on
+  /// the lines only.
+  isEdited        Boolean      @default(false)
+
+  /// "Người sửa sau cùng" of the content below.
+  editedById     String?
+  editedBy       User?                  @relation("MisaVersionEntryEditedBy", fields: [editedById], references: [id], onDelete: Restrict)
+  editedAt       DateTime?
+  postingDate    DateTime?              @db.Date
+  periodId       String?
+  period         AccountingPeriod?      @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  documentDate   DateTime?              @db.Date
+  documentTypeId String?
+  documentType   VoucherType?           @relation(fields: [documentTypeId], references: [id], onDelete: Restrict)
+  documentNumber String?                @db.VarChar(50)
+  description    String?
+  currencyCode   String?                @db.Char(3)
+  currency       Currency?              @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
+  inputMode      JournalEntryInputMode?
+  totalAmount    Decimal?               @db.Decimal(18, 0)
+
+  /// Optimistic lock of the content: editing it, keeping it and taking the original again add 1.
+  /// Closing the entry does not.
+  version   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lines       MisaVersionLine[]
+  attachments MisaVersionAttachment[]
+
+  // Target of the composite foreign key of the lines.
+  @@unique([journalEntryId, companyId])
+  @@index([companyId, postingDate])
+  @@map("misa_version_entries")
+}
+
+/// A line of an entry edited in the MISA version, with the columns of `journal_entry_lines`. An
+/// edit writes them all anew. Debits equal credits: a trigger checks it at the end of the
+/// transaction. A rate has room for what a dong amount over 0.01 of a currency gives (TASK-1302).
+model MisaVersionLine {
+  id                   String            @id @default(uuid())
+  journalEntryId       String
+  companyId            String
+  misaEntry            MisaVersionEntry  @relation(fields: [journalEntryId, companyId], references: [journalEntryId, companyId], onDelete: Cascade)
+  lineNo               Int
+  pairNo               Int?
+  accountId            String
+  account              Account           @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  /// One side per line: the other is 0 (CHECK).
+  debit                Decimal           @default(0) @db.Decimal(18, 0)
+  credit               Decimal           @default(0) @db.Decimal(18, 0)
+  partnerId            String?
+  partner              Partner?          @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  partnerCodeAtPosting String?           @db.VarChar(30)
+  employeeId           String?
+  employee             Employee?         @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict)
+  departmentId         String?
+  department           Department?       @relation(fields: [companyId, departmentId], references: [companyId, id], onDelete: Restrict)
+  expenseItemId        String?
+  expenseItem          ExpenseItem?      @relation(fields: [expenseItemId], references: [id], onDelete: Restrict)
+  deductibleAtPosting  Boolean?
+  projectId            String?
+  project              Project?          @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  projectItemId        String?
+  projectItem          ProjectSubItem?   @relation(fields: [projectItemId], references: [id], onDelete: Restrict)
+  fundSourceId         String?
+  fundSource           CashSource?       @relation(fields: [fundSourceId], references: [id], onDelete: Restrict)
+  foreignAmount        Decimal?          @db.Decimal(18, 2)
+  lineExchangeRate     Decimal?          @db.Decimal(24, 6)
+  rateType             ExchangeRateType?
+  suggestedBookRate    Decimal?          @db.Decimal(24, 6)
+  rateOverrideReason   String?           @db.VarChar(255)
+  description          String?
+  contraAccountText    String
+  dueDate              DateTime?         @db.Date
+  roundingAdjusted     Boolean           @default(false)
+
+  @@unique([journalEntryId, lineNo])
+  @@index([companyId, accountId])
+  @@index([partnerId])
+  @@index([employeeId])
+  @@index([fundSourceId])
+  @@map("misa_version_lines")
+}
+
+/// A file of an entry edited in the MISA version. Taking one away leaves the file itself, and what
+/// the original carries, where they are.
+model MisaVersionAttachment {
+  id             String                   @id @default(uuid())
+  journalEntryId String
+  misaEntry      MisaVersionEntry         @relation(fields: [journalEntryId], references: [journalEntryId], onDelete: Cascade)
+  storedFileId   String
+  storedFile     StoredFile               @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  purpose        JournalAttachmentPurpose
+  fileCategory   String?                  @db.VarChar(40)
+  note           String?                  @db.VarChar(500)
+  attachedById   String
+  attachedBy     User                     @relation("MisaVersionAttachmentAttachedBy", fields: [attachedById], references: [id], onDelete: Restrict)
+  attachedAt     DateTime
+
+  @@unique([journalEntryId, storedFileId])
+  @@map("misa_version_attachments")
 }

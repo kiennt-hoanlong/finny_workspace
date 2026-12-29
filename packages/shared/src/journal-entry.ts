@@ -158,6 +158,11 @@ export const EJournalIssueCode = {
   PeriodNotFound: 'PERIOD_NOT_FOUND',
   /** `params.date`, `params.firstPeriod`. */
   PeriodBeforeFirst: 'PERIOD_BEFORE_FIRST',
+  /**
+   * UC 4.18, 4b: in the MISA version an entry stays in its period. `params.period`, `params.from`,
+   * `params.to`: the days of that period.
+   */
+  PostingDateOutsidePeriod: 'POSTING_DATE_OUTSIDE_PERIOD',
   /** `params.difference`, in dong: "lệch 3.000.000". */
   EntryUnbalanced: 'ENTRY_UNBALANCED',
   EntryTooFewLines: 'ENTRY_TOO_FEW_LINES',

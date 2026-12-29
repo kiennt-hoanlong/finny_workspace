@@ -11,14 +11,15 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
-import { JournalAccessService, seesPayroll } from './journal-access.service';
+import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
 import { composeAllowedActions } from './journal-entry-actions.rules';
 import { journalEntryErrors } from './journal-entry.errors';
 import { ENTRY_VIEW_SELECT, IEntryViewOptions, toJournalEntryView } from './journal-entry.view';
 
 type TTx = Prisma.TransactionClient;
 
-const DETAIL_SELECT = {
+/** What the page of an entry is composed from (`composeDetail`). */
+export const DETAIL_SELECT = {
   ...ENTRY_VIEW_SELECT,
   period: {
     select: {
@@ -34,7 +35,7 @@ const DETAIL_SELECT = {
   company: { select: { status: true } },
 } satisfies Prisma.JournalEntrySelect;
 
-type TDetailRow = Prisma.JournalEntryGetPayload<{ select: typeof DETAIL_SELECT }>;
+export type TDetailRow = Prisma.JournalEntryGetPayload<{ select: typeof DETAIL_SELECT }>;
 
 const RELATION_ORDER: readonly EJournalEntryRelation[] = Object.values(EJournalEntryRelation);
 
@@ -83,7 +84,12 @@ export class JournalEntryReadService {
     if (row === null) {
       throw journalEntryErrors.notFound();
     }
-    const related = await this.findRelated(companyId, row);
+    return this.composeDetail(row, access);
+  }
+
+  /** The page of an entry read with `DETAIL_SELECT`, as the reader sees it. */
+  async composeDetail(row: TDetailRow, access: IJournalAccess): Promise<IJournalEntryDetail> {
+    const related = await this.findRelated(row.companyId, row);
     const periodIsLocked = row.period.status === LockStatus.LOCKED;
     return {
       ...toJournalEntryView(row, { canSeePayroll: seesPayroll(access) }),
