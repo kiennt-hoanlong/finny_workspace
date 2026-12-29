@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -45,6 +47,24 @@ const openDialog = () => {
   return { onConfirm, onCancel, unmount };
 };
 
+/** The question as a page opens it, closes it and opens it again: one cache for both times. */
+const ReopenedDialog = () => {
+  const [isOpen, setIsOpen] = useState(true);
+  return isOpen ? (
+    <DeactivatePartnerDialog
+      error={null}
+      isPending={false}
+      onCancel={() => setIsOpen(false)}
+      onConfirm={vi.fn()}
+      partner={partnerFixture}
+    />
+  ) : (
+    <button onClick={() => setIsOpen(true)} type="button">
+      Mở lại
+    </button>
+  );
+};
+
 const getButtonNames = (dialog: HTMLElement): (string | null)[] =>
   within(dialog)
     .getAllByRole('button')
@@ -82,14 +102,45 @@ describe('DeactivatePartnerDialog (UC 4.8)', () => {
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
-  it('reads what is open again each time it opens', async () => {
-    const first = openDialog();
-    await screen.findByRole('dialog', { name: QUESTION, description: PLAIN });
-    first.unmount();
-    answerBalances([payableAtHoanLong]);
+  it('reads what is open again each time it opens, and never asks by the answer before', async () => {
+    renderWithProviders(<ReopenedDialog />, { locale: 'vi' });
+    const plain = await screen.findByRole('dialog', { name: QUESTION, description: PLAIN });
+    await userEvent.click(within(plain).getByRole('button', { name: 'Không' }));
+    const { promise: answered, resolve: answer } = Promise.withResolvers<null>();
+    server.use(
+      http.get('*/partners/pt-1/balances', async () => {
+        await answered;
+        return HttpResponse.json([payableAtHoanLong]);
+      }),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mở lại' }));
+
+    expect(getButtonNames(screen.getByRole('dialog', { name: QUESTION }))).toEqual(['Không']);
+    answer(null);
+    expect(await screen.findByRole('button', { name: 'Vẫn ngừng dùng' })).toBeInTheDocument();
+  });
+
+  // MSG-CHUNG-33. A read that ran out of time changed nothing: it does not say otherwise.
+  it.each([
+    [
+      'the code to look an unexpected failure up by',
+      { status: 500, body: { requestId: 'req-9' } },
+      'Hệ thống gặp lỗi, mã tra cứu req-9. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    ],
+    [
+      'only that it failed when it took too long',
+      { status: 504, body: { code: 'INTERNAL_ERROR' } },
+      'Đã có lỗi xảy ra. Vui lòng thử lại.',
+    ],
+  ])('says %s', async (_case, { status, body }, sentence) => {
+    server.use(http.get('*/partners/pt-1/balances', () => HttpResponse.json(body, { status })));
     openDialog();
 
-    expect(await screen.findByRole('button', { name: 'Vẫn ngừng dùng' })).toBeInTheDocument();
+    const waiting = screen.getByRole('dialog', { name: QUESTION });
+
+    expect(await within(waiting).findByRole('alert')).toHaveTextContent(sentence);
+    expect(getButtonNames(waiting)).toEqual(['Tải lại', 'Không']);
   });
 
   it('offers nothing to confirm until what is open is read, and reads it again when that failed', async () => {

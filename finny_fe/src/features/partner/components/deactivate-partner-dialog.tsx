@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 
 import { ReadGateDialog } from '@/features/approval';
-import { getErrorTextKey, useKeptRead } from '@/lib';
+import { useReadFailureText } from '@/features/list-filter';
+import { useKeptRead } from '@/lib';
 
 import { formatDeactivationWarning } from '../balance-format';
 import { usePartnerBalancesQuery } from '../hooks';
@@ -36,6 +37,7 @@ export const DeactivatePartnerDialog = ({
   onCancel,
 }: IDeactivatePartnerDialogProps) => {
   const { t } = useTranslation('partner');
+  const getFailureText = useReadFailureText();
   const balances = useKeptRead(usePartnerBalancesQuery(partner.id));
   const title = t('detail.deactivateTitle', { code: partner.code });
   const cancelLabel = t('detail.confirmNo');
@@ -44,7 +46,7 @@ export const DeactivatePartnerDialog = ({
     return (
       <ReadGateDialog
         closeLabel={cancelLabel}
-        describeError={(readError) => t(getErrorTextKey(readError), { ns: 'common' })}
+        describeError={getFailureText}
         onClose={onCancel}
         reads={[balances]}
         title={title}
