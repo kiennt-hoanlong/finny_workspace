@@ -80,11 +80,66 @@ describe('the level "Chặn" of an account, by where the entry comes from (QT-68
       findPostingIssues(issueCheck({ accounts, origin: EJournalEntryOrigin.PayrollImport })),
     ).toEqual([]);
   });
+});
 
-  it('lets a reversal through, to turn an old entry around', () => {
-    const reversalOf = { status: EJournalEntryStatus.Posted, entryNumber: 'BT-2026-00001' };
+describe('a reversal: the lines of its original, turned around (UC 4.5, reversal step 2)', () => {
+  const reversalOf = { status: EJournalEntryStatus.Posted, entryNumber: 'BT-2026-00001' };
+  const { voucherType } = issueCheck();
+  const facts: Partial<IJournalIssueCheck> = {
+    ...withLines(
+      // Due before the reversal is dated, as most of what is reversed later is.
+      { ...EXPENSE_LINE, partnerId: 'partner-stopped', dueDate: '2026-07-10' },
+      CASH_LINE,
+    ),
+    accounts: new Map(ACCOUNTS)
+      .set(
+        'acc-6427',
+        account('6427', { block: EAccountPostingBlock.Inactive, requiresDepartment: true }),
+      )
+      .set(
+        'acc-1111',
+        account('1111', { requiresCashSource: true, manualControl: EManualEntryControl.Blocked }),
+      ),
+    voucherType: voucherType === null ? null : { ...voucherType, isActive: false },
+  };
 
-    expect(findPostingIssues(issueCheck({ accounts, reversalOf }))).toEqual([]);
+  it('is posted whatever went out of use, was blocked or is asked for since', () => {
+    expect(findPostingIssues(issueCheck({ ...facts, reversalOf }))).toEqual([]);
+  });
+
+  it('refuses any other entry for the same', () => {
+    const issues = findPostingIssues(issueCheck(facts));
+
+    expect(issues.map(({ code, lineNo }) => [code, lineNo])).toEqual([
+      [C.DocumentInfoMissing, undefined],
+      [C.LineAccountNotPostable, 1],
+      [C.LineDimensionRequired, 1],
+      [C.LineReferenceInactive, 1],
+      [C.LineDueDateBeforeDocumentDate, 1],
+      [C.LineAccountManualBlocked, 2],
+    ]);
+  });
+
+  it('still goes to an open period only', () => {
+    const period: IJournalIssueCheck['period'] = {
+      period: {
+        id: 'period-7',
+        startDate: '2026-07-01',
+        endDate: '2026-07-31',
+        isOpen: false,
+        fiscalYear: { id: 'year-2026', year: 2026, isOpen: true, statementsIssuedOn: null },
+      },
+      issue: null,
+    };
+
+    expect(findPostingIssues(issueCheck({ ...facts, reversalOf, period }))).toEqual([
+      {
+        code: C.PeriodNotOpen,
+        severity: ERROR,
+        field: 'postingDate',
+        params: { period: '2026-07' },
+      },
+    ]);
   });
 });
 

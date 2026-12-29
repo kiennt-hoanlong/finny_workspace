@@ -149,11 +149,17 @@ const DOCUMENT_FIELDS = ['documentTypeId', 'documentNumber', 'documentDate'] as 
 /**
  * QT-09 (UC 4.4 exception 5a): the type, the number and the date of the document. A draft may lack
  * them (UC 4.2 step 9). A number the system gives is given at posting, so only one left to the user
- * can be missing. A type that is out of use is no type to post with.
+ * can be missing. A type that is out of use is no type to post with, but for a reversal, which takes
+ * the one of its original (UC 4.5, reversal step 2).
  */
-const findDocumentIssues = ({ entry, voucherType }: IEntryIssueCheck): IJournalIssue[] => {
+const findDocumentIssues = ({
+  entry,
+  voucherType,
+  reversalOf,
+}: IEntryIssueCheck): IJournalIssue[] => {
+  const isTypeUsable = voucherType !== null && (voucherType.isActive || reversalOf !== null);
   const isMissing: Record<(typeof DOCUMENT_FIELDS)[number], boolean> = {
-    documentTypeId: entry.documentTypeId === null || voucherType?.isActive !== true,
+    documentTypeId: !isTypeUsable,
     documentNumber:
       entry.documentNumberSource === EDocumentNumberSource.Manual &&
       (entry.documentNumber === null || entry.documentNumber.trim() === ''),

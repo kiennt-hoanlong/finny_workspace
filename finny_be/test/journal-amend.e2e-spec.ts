@@ -695,6 +695,50 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       ]);
     });
 
+    it('turns the entry around as it was, whatever went out of use since (UC 4.5 step 2)', async () => {
+      const entry = await postEntry(paymentLines(books));
+      const { payable, bank } = books.accounts;
+      await app.prisma.account.update({
+        where: { id: payable.id },
+        data: { status: 'INACTIVE', requiresDepartment: true },
+      });
+      await app.prisma.account.update({
+        where: { id: bank.id },
+        data: { manualControlLevel: 'BLOCKED' },
+      });
+      await app.prisma.partner.update({
+        where: { id: books.partners.minhAn.id },
+        data: { status: 'INACTIVE' },
+      });
+      await app.prisma.cashSource.update({
+        where: { id: books.vietcombankId },
+        data: { status: 'INACTIVE' },
+      });
+      await app.prisma.voucherType.update({
+        where: { id: books.voucherType.id },
+        data: { status: 'INACTIVE' },
+      });
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+
+      const reply = await g3.reverse(entry.id, reversalOf(entry, basis.id));
+
+      expect(reply.status).toBe(201);
+      const reversed = reversedSchema.parse(reply.data);
+      expect(reversed.postResult).toEqual({ posted: true, code: null, issues: [] });
+      expect(
+        reversed.entry.lines.map(({ account, partner, fundSource, debit, credit }) => [
+          account.id,
+          partner?.id ?? null,
+          fundSource?.id ?? null,
+          debit,
+          credit,
+        ]),
+      ).toEqual([
+        [payable.id, books.partners.minhAn.id, null, 0, 20_000_000],
+        [bank.id, null, books.vietcombankId, 20_000_000, 0],
+      ]);
+    });
+
     it('leaves the reversal a draft when posting fails, posted later by 2.1', async () => {
       const entry = await postEntry(paymentLines(books));
       const basis = await storeEvidence(app, books.company.id, corrector.userId);
