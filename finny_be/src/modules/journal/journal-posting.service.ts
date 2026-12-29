@@ -12,21 +12,17 @@ import {
   EMissingAttachmentReason,
   IJournalIssue,
   IJournalNotice,
-  IPostedJournalEntry,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
-import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { fromDateColumn } from '../../database/date-column';
-import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
 import { mergeDocumentInfoIssues } from './journal-entry-draft.rules';
-import { JournalEntryReadService } from './journal-entry-read.service';
 import {
   SAVED_ENTRY_SELECT,
   toLineInput,
@@ -115,22 +111,11 @@ export class JournalPostingService {
     private readonly numbering: JournalNumberingService,
     private readonly balances: LedgerBalanceService,
     private readonly cashFlow: JournalCashFlowService,
-    private readonly read: JournalEntryReadService,
     private readonly suggestionStats: PostingSuggestionStatsService,
     private readonly reversalNotice: JournalReversalNoticeService,
     private readonly postingNames: EmployeePostingNameService,
     private readonly restatement: JournalRestatementService,
   ) {}
-
-  /** Route 2.1: posts a saved draft, then answers it as its author now reads it. */
-  async postEntry(
-    user: IAuthUser,
-    ask: { id: string; version: number },
-    audit: IAuditContext,
-  ): Promise<IPostedJournalEntry> {
-    const notices = await this.post(workingCompanyOf(user), ask, audit, user.id);
-    return { entry: await this.read.readView(user, ask.id), notices };
-  }
 
   /** The posting itself: route 2.1, and the second transaction of "Lưu và ghi sổ" (5.3). */
   async post(

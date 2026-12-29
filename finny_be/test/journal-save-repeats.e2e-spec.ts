@@ -28,19 +28,21 @@ import {
   openJournalBooks,
   paymentLines,
   registerClerk,
+  storeEvidence,
 } from './support/journal-books';
 import { readChangeByCaller, readChangeByOther } from './support/journal-changes';
-import { savedJournalEntrySchema } from './support/journal-schemas';
+import { correctionsApi, reversalOf, reversedSchema } from './support/journal-corrections';
+import { postedJournalEntrySchema, savedJournalEntrySchema } from './support/journal-schemas';
 import { runInOrder, waitForBlocked } from './support/overlap';
 import { holdBooks } from './support/reconciliation';
 import { mentionsSchema } from './support/schemas';
 
-const { View, Create, Update, Post, AmendPosted } = EPermissionAction;
+const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 
 /**
- * FIN-13 routes 1.1 and 1.2, a save sent again: its answer never came, or the button was pressed
- * twice (FIN-01 mục 6 dòng 7 and 12; UC 4.2, "Lưu và ghi sổ" step 6). It is written once and
- * answered as the first time; what is not the same save is never answered as if it were saved.
+ * FIN-13 routes 1.1, 1.2 and 2.1, a save or a posting sent again: its answer never came, or the
+ * button was pressed twice (FIN-01 mục 6 dòng 7 and 12; UC 4.2, "Lưu và ghi sổ" step 6). It is
+ * written once and answered as the first time; what is not the same is never answered as if it were.
  */
 describe('Journal entries: a save sent again (e2e)', () => {
   let app: ITestApp;
@@ -379,6 +381,142 @@ describe('Journal entries: a save sent again (e2e)', () => {
       const actions = await readActions(first?.entry.id ?? '');
       expect(actions.filter((action) => action === EAuditAction.Post)).toHaveLength(1);
     });
+  });
+
+  describe('"Ghi sổ" on the page of a draft', () => {
+    const readPosted = ({ status, data }: IReply) => {
+      expect(status).toBe(200);
+      return postedJournalEntrySchema.parse(data);
+    };
+
+    it('answers the second press as the first, with what the posting told', async () => {
+      const { entry: draft } = await create(payment({ expectedDocumentNumber: 'PKT-2027-00001' }));
+      // Another entry takes that number before it.
+      await create({ ...consulting(), post: true });
+
+      const first = readPosted(await api.post(draft.id, draft.version));
+      const second = readPosted(await api.post(draft.id, draft.version));
+
+      expect(first.notices).toEqual([
+        {
+          code: EJournalNoticeCode.DocumentNumberReassigned,
+          params: { expectedNumber: 'PKT-2027-00001', assignedNumber: 'PKT-2027-00002' },
+        },
+        expect.objectContaining({ code: EJournalNoticeCode.MissingAttachment }),
+      ]);
+      expect(second).toEqual(first);
+      expect(await readActions(draft.id)).toEqual([EAuditAction.Create, EAuditAction.Post]);
+    });
+
+    it('posts once for two presses at once, and says so to both', async () => {
+      const { entry: draft } = await create(payment());
+      // The books of a company that wrote nothing yet have no row to hold.
+      await create({ ...consulting(), post: true });
+      const letGo = await holdBooks(app, books.company.id);
+      const sending = Promise.all([
+        api.post(draft.id, draft.version),
+        api.post(draft.id, draft.version),
+      ]);
+      await waitForBlocked(app, 2);
+      await letGo();
+
+      const [first, second] = (await sending).map(readPosted);
+
+      expect(first?.entry).toMatchObject({ entryNumber: 'BT-2027-00002' });
+      expect(second).toEqual(first);
+      expect(await readActions(draft.id)).toEqual([EAuditAction.Create, EAuditAction.Post]);
+    });
+
+    it('is another press once the entry was corrected on the books (UC 4.4 8b)', async () => {
+      const clerk = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        Create,
+        Post,
+        AmendPosted,
+      ]);
+      const own = journalApi(app.api, clerk);
+      const { entry: draft } = readSaved(await own.create(payment()), 201);
+      const { entry } = readPosted(await own.post(draft.id, draft.version));
+      const { version } = entry;
+      const cancelling = correctionsApi(app.api, clerk).cancel(entry.id, {
+        version,
+        reason: 'Trùng chứng từ',
+      });
+      expect((await cancelling).status).toBe(200);
+
+      const { status, body } = await own.post(draft.id, draft.version);
+
+      expect(status).toBe(409);
+      expect(mentionsSchema.parse(body)).toMatchObject({
+        code: EApiErrorCode.JournalEntryNotDraft,
+        mentions: [EJournalEntryStatus.Cancelled, 'BT-2027-00001'],
+      });
+    });
+
+    it('posts nothing over what someone changed since, and says who (MSG-CHUNG-02, 03)', async () => {
+      const { entry: draft } = await create(consulting());
+      const other = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        Update,
+      ]);
+
+      await update(draft.id, { ...payment(), version: 0 });
+      expectRefused(await api.post(draft.id, 0), await readChangeByCaller(app, draft.id));
+
+      const saving = journalApi(app.api, other).update(draft.id, { ...consulting(), version: 1 });
+      expect((await saving).status).toBe(200);
+      expectRefused(
+        await api.post(draft.id, 1),
+        await readChangeByOther(app, draft.id, CompanyRole.CHIEF_ACCOUNTANT),
+      );
+      expect(await readActions(draft.id)).not.toContain(EAuditAction.Post);
+    });
+
+    it('says who deleted the draft (MSG-CHUNG-10)', async () => {
+      const { entry: draft } = await create(consulting());
+      const other = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        Delete,
+      ]);
+      const deleting = await journalApi(app.api, other).remove(draft.id, draft.version);
+      expect(deleting.status).toBe(204);
+      const { name } = await app.prisma.user.findUniqueOrThrow({ where: { id: other.userId } });
+
+      const { status, body } = await api.post(draft.id, draft.version);
+
+      expect(status).toBe(409);
+      const { code, mentions } = mentionsSchema.parse(body);
+      expect(code).toBe(EApiErrorCode.JournalEntryRemoved);
+      expect(mentions.slice(0, 2)).toEqual([name, CompanyRole.CHIEF_ACCOUNTANT]);
+    });
+  });
+
+  it('tells of the number that changed again once a reversal of the entry was cancelled', async () => {
+    const clerk = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+      View,
+      Create,
+      Update,
+      Post,
+      AmendPosted,
+    ]);
+    await create({ ...consulting(), post: true });
+    const key = randomUUID();
+    const body = { ...payment({ expectedDocumentNumber: 'PKT-2027-00001' }), post: true };
+    const press = async () => readSaved(await journalApi(app.api, clerk).create(body, key), 201);
+    const { entry, notices } = await press();
+    expect(notices).toContainEqual(
+      expect.objectContaining({ code: EJournalNoticeCode.DocumentNumberReassigned }),
+    );
+
+    const corrections = correctionsApi(app.api, clerk);
+    const basis = await storeEvidence(app, books.company.id, clerk.userId);
+    const reversing = await corrections.reverse(entry.id, reversalOf(entry, basis.id));
+    expect(reversing.status).toBe(201);
+    const { id, version } = reversedSchema.parse(reversing.data).entry;
+    const cancelling = await corrections.cancel(id, { version, reason: 'Đảo nhầm bút toán' });
+    expect(cancelling.status).toBe(200);
+
+    expect((await press()).notices).toEqual(notices);
   });
 
   it('takes an indicator chosen by hand for a part of the save, but not once it is posted', async () => {

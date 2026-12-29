@@ -49,7 +49,6 @@ import { JournalDraftService } from './journal-draft.service';
 import { JournalEntryPreviewService } from './journal-entry-preview.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
 import { journalEntryErrors } from './journal-entry.errors';
-import { JournalPostingService } from './journal-posting.service';
 
 const { Fin13 } = EAuditModule;
 const ID_PARAM = new ParseUUIDPipe();
@@ -82,7 +81,6 @@ export const readIdempotencyKey = (raw: string | undefined): string | null => {
 export class JournalEntriesController {
   constructor(
     private readonly drafts: JournalDraftService,
-    private readonly posting: JournalPostingService,
     private readonly previews: JournalEntryPreviewService,
     private readonly reads: JournalEntryReadService,
   ) {}
@@ -189,6 +187,6 @@ export class JournalEntriesController {
     @Body() dto: JournalEntryVersionDto,
     @AuditContext() audit: IAuditContext,
   ): Promise<IPostedJournalEntry> {
-    return this.posting.postEntry(user, { id, version: dto.version }, audit);
+    return this.drafts.post({ user, audit }, { id, version: dto.version });
   }
 }

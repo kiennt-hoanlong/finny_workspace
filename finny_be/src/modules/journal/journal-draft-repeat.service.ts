@@ -15,7 +15,7 @@ import { valuesOf } from '../audit-log/record-history.rules';
 import { ICashFlowChoice } from './journal-cash-flow.rules';
 import { IDraftActor, JournalDraftSaveService } from './journal-draft-save.service';
 import { IPreparedEntry } from './journal-entry-check.service';
-import { isSameDraft } from './journal-entry-repeat.rules';
+import { isLastChangedBy, isSameDraft } from './journal-entry-repeat.rules';
 import {
   SAVED_DRAFT_SELECT,
   toEntryInput,
@@ -66,9 +66,16 @@ export interface ISavedDraft {
   isPosted?: boolean;
 }
 
+/** A draft as the page that asks about it read it. */
+export interface IReadDraft {
+  id: string;
+  version: number;
+}
+
 /**
- * A save sent again by whoever made it, as after an answer that never came or a button pressed
- * twice (FIN-01 mục 6 dòng 7 and 12): nothing is written and the answer is that of the first time.
+ * A save or a posting sent again by whoever made it, as after an answer that never came or a button
+ * pressed twice (FIN-01 mục 6 dòng 7 and 12): nothing is written and the answer is that of the first
+ * time.
  */
 @Injectable()
 export class JournalDraftRepeatService {
@@ -129,21 +136,53 @@ export class JournalDraftRepeatService {
     return isSame ? { id, version: saved.version, prepared, isPosted } : null;
   }
 
+  /**
+   * What the posting of a draft told the caller, when they have posted it as the page read it and
+   * nothing changed it since: "Ghi sổ" sent again. `null` for any other entry.
+   */
+  async findPosted(
+    tx: TTx,
+    { companyId, actorId }: IDraftActor,
+    { id, version }: IReadDraft,
+  ): Promise<IJournalNotice[] | null> {
+    const posted = await tx.journalEntry.findFirst({
+      where: { id, companyId, kind: EJournalEntryKind.Normal, payrollImportId: null },
+      select: { ...SAVED_DRAFT_SELECT, updatedById: true },
+    });
+    const sent = { version, leaves: EJournalEntryStatus.Posted };
+    if (posted === null || !isLastChangedBy(posted, actorId, sent)) {
+      return null;
+    }
+    const prepared = await this.save.compose(tx, companyId, toEntryInput(posted), {
+      entryId: id,
+      origin: posted.origin,
+      saved: toSavedReferences(posted),
+      savedBookRates: toSavedBookRates(posted),
+      attachedFileCount: posted.attachments.length,
+    });
+    return this.findPostingNotices(tx, companyId, { id, prepared });
+  }
+
   /** What the posting told whoever pressed "Lưu và ghi sổ", for the same press sent again. */
   async findPostingNotices(
     tx: TTx,
     companyId: string,
-    { id, prepared }: ISavedDraft,
+    { id, prepared }: Pick<ISavedDraft, 'id' | 'prepared'>,
   ): Promise<IJournalNotice[]> {
     const posted = await tx.journalEntry.findUniqueOrThrow({
       where: { id },
       select: POSTED_NUMBER_SELECT,
     });
+    const lines = { objectType: EAuditObjectType.JournalEntry, objectId: id, companyId };
+    const posting = await this.auditLog.findLastChange(tx, {
+      ...lines,
+      actions: [EAuditAction.Post],
+    });
+    // Its last save as a draft: a reversal that was cancelled since has left a line of its own.
     const lastSave = await this.auditLog.findLastChange(tx, {
-      objectType: EAuditObjectType.JournalEntry,
-      objectId: id,
-      companyId,
+      ...lines,
       actions: [EAuditAction.Create, EAuditAction.Update],
+      match: posting === null ? undefined : { seq: { lt: posting.seq } },
     });
     // The number the form showed at that save: the one it sends by now is that of a next entry.
     const { expectedDocumentNumber } = valuesOf(lastSave?.after);
