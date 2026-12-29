@@ -287,4 +287,7 @@ Tìm bằng `git grep fullName`, nơi ghi bảng `employees`, và nơi dùng `us
 | Số dư theo đối tượng, đối soát số dư | FIN-02 | số gộp theo người | hiện tại | không đổi code: chạy lại `ledger-books.e2e-spec.ts`, `balance-reconciliation.e2e-spec.ts` |
 | Nhập bảng lương | FIN-02 | cột mới | bản nháp: hiện tại; đã ghi: lúc ghi | E56 |
 | Xóa nhật ký hết hạn | US-01 | dòng nhật ký mà bút toán dựa vào | — | E57 |
+| Đề nghị chờ tôi duyệt, hộp duyệt tài khoản nhận lương | US-14, US-09 | `employees.fullName` | hiện tại | không đổi code: chạy lại `payroll-requests.e2e-spec.ts` |
+| Thư báo nghỉ việc, thư báo trùng tài khoản nhận lương | US-09 | `employees.fullName` lúc gửi | lúc gửi | không đổi code: chạy lại `employees.e2e-spec.ts`, `payroll-requests.e2e-spec.ts` |
+| Câu từ chối nêu người còn số dư ở màn Tài khoản | FIN-02 | `employees.fullName` | hiện tại | không đổi code: chạy lại `accounts-deactivate-balance.e2e-spec.ts` |
 | Lệnh cập nhật dữ liệu | vận hành | thêm một bước | — | H65 |

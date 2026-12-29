@@ -10,6 +10,7 @@ import {
   EPermissionAction,
   IJournalEntry,
   IJournalEntryLineInput,
+  USER_NAME_MAX_LENGTH,
 } from '@finny/shared';
 import { CompanyRole, EmployeeStatus, User } from '@prisma/client';
 import { z } from 'zod';
@@ -470,6 +471,20 @@ describe('The name of an employee after their account is renamed (e2e)', () => {
     }
     expect(await nameOn(posted.id)).toBe(FIRST);
     expect(await namesInLedger()).toEqual([FIRST]);
+  });
+
+  it('E61 carries the longest name, with markup and quotes in it, as it was typed', async () => {
+    const typed = `<b>O'Nam</b> "Ân" %_\\`;
+    const longest = typed.padEnd(USER_NAME_MAX_LENGTH, 'ă');
+    const entry = await save(true);
+
+    await renamed(longest);
+    expect((await recordOf(person.id, books.company.id)).fullName).toBe(longest);
+    const after = await save(true);
+    await renamed(SECOND);
+
+    expect(await nameOn(entry.id)).toBe(FIRST);
+    expect(await nameOn(after.id)).toBe(longest);
   });
 
   it('H65 brings the records left behind before the release up to their accounts, once, and keeps the entries as they were', async () => {
