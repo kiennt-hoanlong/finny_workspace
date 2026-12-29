@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
-import { useFormLeave, useHoldEscape } from '@/lib';
+import { getStandingRefusal, useFocusAfterSend, useFormLeave, useHoldEscape } from '@/lib';
 import {
   Button,
   Callout,
@@ -44,37 +44,34 @@ export const EditPartnerCompanySettingDialog = ({
 }: IEditPartnerCompanySettingDialogProps) => {
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
-  const update = useUpdatePartnerCompanySettingMutation();
   const toast = usePartnerToast();
+  const update = useUpdatePartnerCompanySettingMutation(({ company }) => {
+    onClose();
+    toast.showSettingSaved(partner, company);
+  });
   const form = usePartnerCompanySettingForm(setting.saved);
   const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
   const isSaving = update.isPending;
   useHoldEscape(isSaving);
+  useFocusAfterSend(isSaving);
 
   // The save names the version of the row the dialog was filled from, `null` for a company that
   // had saved nothing (the server then checks that it still has not): someone else's save since
   // is refused, and nothing is saved.
   const handleSave = form.handleSubmit((input) => {
-    update.mutate(
-      {
-        partnerId: partner.id,
-        companyId: setting.company.id,
-        input: { ...input, expectedUpdatedAt: setting.updatedAt },
-      },
-      {
-        onSuccess: ({ company }) => {
-          onClose();
-          toast.showSettingSaved(partner, company);
-        },
-      },
-    );
+    update.mutate({
+      partnerId: partner.id,
+      companyId: setting.company.id,
+      input: { ...input, expectedUpdatedAt: setting.updatedAt },
+    });
   });
   const handleOpenChange = (): void => {
     if (!isSaving) leaving.requestClose();
   };
 
-  const errorText = update.isError
-    ? getCompanySettingErrorText(update.error, setting.company.name, t, tCommon)
+  const refusal = getStandingRefusal(form.formState, update.error);
+  const errorText = refusal
+    ? getCompanySettingErrorText(refusal, setting.company.name, t, tCommon)
     : undefined;
 
   return (

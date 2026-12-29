@@ -3,9 +3,10 @@ import { useRef, useState } from 'react';
 import { EApiErrorCode, PARTNER_EXPORT_MAX_ROWS } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey, getVnTodayIso, hasErrorCode, saveWorkbook } from '@/lib';
+import { getVnTodayIso, hasErrorCode, saveWorkbook } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
+import { getCommonErrorText } from './partner-error-text';
 import { buildPartnerExportSheets, getPartnerExportFileName } from './partner-export-workbook';
 import { toPartnerListFilter } from './search-params';
 import { useExportPartnersMutation, usePartnerListParams } from './use-partner-list';
@@ -61,7 +62,7 @@ export const usePartnerExport = (): IPartnerExport => {
     if (failure.step === 'write') return t('workbook.fileFailed');
     if (hasErrorCode(failure.error, EApiErrorCode.PartnerExportTooLarge))
       return t('export.tooLarge', { max: formatVnNumber(PARTNER_EXPORT_MAX_ROWS, 0) });
-    return t(getErrorTextKey(failure.error), { ns: 'common' });
+    return getCommonErrorText(failure.error, t);
   };
 
   return {

@@ -24,7 +24,7 @@
 - **Giá trị đang áp dụng tính ở máy chủ theo QT-09, QT-10**: thiết lập của công ty trước, rồi số ngày mặc định của đối tác; tài khoản để trống là 131, 331 (`toAppliedSetting` ở `partner-company-settings.service.ts`).
 - **Hạn mức là số không âm, tối đa 2 chữ số thập phân; số ngày được nợ là số nguyên từ 0 đến 999** (`PARTNER_CREDIT_LIMIT_PATTERN`, `PARTNER_CREDIT_DAYS_MAX`; giới hạn 999 theo B6 của plan FIN-03).
 - **Gộp chép thiết lập ở công ty mà đối tác giữ lại chưa có, giữ nguyên thiết lập nó đã có (Q28, QT-13.3 a b)**. Số giấy tờ của bên bị gộp lưu ở `otherIdentityNos` của bên giữ lại: dùng khi rà trùng, che như số giấy tờ, lệnh "Hiện" có trả. Từ PR #39, người có ô Sửa tìm được đối tác theo số này (US-01 R11).
-- **Hai người sửa cùng một thiết lập (mục 6 của examples-and-nfr.md, PR #39)**: dòng trả `updatedAt`, trống khi công ty chưa có thiết lập. Lệnh lưu mang `expectedUpdatedAt` khác bản đang lưu thì 409 `CHANGED_SINCE_READ`, không lưu gì; không gửi thì không kiểm. Từ TASK-1296, thẻ luôn gửi; máy chủ đọc ai lưu trước từ nhật ký, kèm vai trò của người đó tại pháp nhân của dòng.
+- **Hai người sửa cùng một thiết lập (mục 6 của examples-and-nfr.md, PR #39)**: dòng trả `updatedAt`, trống khi công ty chưa có thiết lập. Lệnh lưu mang `expectedUpdatedAt` khác bản đang lưu thì 409 `RECORD_CHANGED`, không lưu gì; không gửi thì không kiểm. Từ TASK-1296, thẻ luôn gửi; máy chủ đọc ai lưu trước từ nhật ký, kèm vai trò của người đó tại pháp nhân của dòng.
 - **Tạo nhanh là `POST /partners` với `source: QUICK_CREATE`**: lệnh tạo chỉ nhận nguồn Nhập tay hoặc Tạo nhanh, lệnh sửa không đổi được nguồn; tư cách chọn sẵn là hàm `partnerRolesForAccount` trong `@finny/shared` để FIN-13 gọi khi dựng màn bút toán (Q29).
 
 ## Để lại cho story sau

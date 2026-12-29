@@ -4,8 +4,9 @@ import { EAuditModule, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
-import { getErrorTextKey } from '@/lib';
-import { BREAKPOINT_QUERIES, Button, Callout, cn, Skeleton, useMediaQuery } from '@mindra-ui';
+import { ReadFailure } from '@/features/approval';
+import { useReadFailureText } from '@/features/list-filter';
+import { BREAKPOINT_QUERIES, cn, Skeleton, useMediaQuery } from '@mindra-ui';
 
 import { usePartnerCompanySettingsQuery } from '../use-partner-company-settings';
 import { EditPartnerCompanySettingDialog } from './edit-partner-company-setting-dialog';
@@ -58,7 +59,7 @@ const PartnerCompanySettingContent = ({
   editingId,
   onEdit,
 }: IPartnerCompanySettingContentProps) => {
-  const { t } = useTranslation('partner');
+  const getFailureText = useReadFailureText();
   const query = usePartnerCompanySettingsQuery(partnerId);
 
   const handleRetry = (): void => {
@@ -74,15 +75,9 @@ const PartnerCompanySettingContent = ({
     );
   }
   const notice = query.isError ? (
-    <Callout
-      className={styles.notice}
-      title={t(getErrorTextKey(query.error), { ns: 'common' })}
-      tone="destructive"
-    >
-      <Button onClick={handleRetry} size="sm" variant="outline">
-        {t('error.retry', { ns: 'common' })}
-      </Button>
-    </Callout>
+    <div className={styles.notice}>
+      <ReadFailure describeError={getFailureText} error={query.error} onRetry={handleRetry} />
+    </div>
   ) : null;
   if (query.isLoadingError) return notice;
   return (

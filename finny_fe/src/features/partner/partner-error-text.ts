@@ -52,6 +52,12 @@ export const getPartnerErrorText = (
   return tCommon(key, { code });
 };
 
+/** The common sentence of a failure, through `t` of the feature, with its code (MSG-CHUNG-33). */
+export const getCommonErrorText = (error: unknown, t: TFunction<'partner'>): string => {
+  const { key, code } = getErrorTextWithCode(error);
+  return t(key, { ns: 'common', code });
+};
+
 /** Someone else deleted the partner itself, not an account or a setting of it (MSG-CHUNG-10). */
 export const isPartnerRemoved = (error: unknown): boolean =>
   hasErrorCode(error, EApiErrorCode.RecordRemoved) &&

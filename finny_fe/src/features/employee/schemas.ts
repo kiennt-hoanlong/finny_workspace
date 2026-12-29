@@ -64,7 +64,14 @@ export const employeeDetailSchema = z.object({
   companyName: z.string(),
   code: z.string(),
   fullName: z.string(),
-  user: z.object({ id: z.string(), email: z.string() }).nullable(),
+  user: z
+    .object({
+      id: z.string(),
+      email: z.string(),
+      // The backend release before this one does not send it.
+      phone: z.string().nullable().default(null),
+    })
+    .nullable(),
   department: codedRef,
   jobTitle: z.string().nullable(),
   manager: employeeRef.nullable(),

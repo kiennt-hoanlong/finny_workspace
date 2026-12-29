@@ -74,7 +74,7 @@ describe('PartnerMergeRejectDialog', () => {
     await userEvent.paste('x'.repeat(PARTNER_MERGE_REJECT_REASON_MAX_LENGTH + 1));
 
     expect(
-      screen.getByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+      await screen.findByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Từ chối đề xuất' }));
     await waitFor(() => {

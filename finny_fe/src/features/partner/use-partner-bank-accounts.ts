@@ -11,6 +11,10 @@ import {
 import { isPartnerRemoved } from './partner-error-text';
 import { bankListOptions, partnerBankAccountListOptions, partnerKeys } from './queries';
 
+import type { IPartnerBankAccount } from '@finny/shared';
+
+import type { IUpdatePartnerBankAccountVariables } from './types';
+
 /** The bank catalogue, for the bank picker of an account. */
 export const useBanksQuery = () => useQuery(bankListOptions);
 
@@ -27,7 +31,7 @@ export const usePartnerBankAccountsQuery = (partnerId: string) =>
  */
 const useRefreshBankAccounts = () => {
   const queryClient = useQueryClient();
-  return async (error: Error | null, { partnerId }: { partnerId: string }) => {
+  return async (error: Error | null, { partnerId }: { partnerId: string }): Promise<void> => {
     if (isPartnerRemoved(error)) return;
     const accounts = partnerKeys.bankAccounts(partnerId);
     const stale = hasErrorCode(error, EApiErrorCode.PartnerMerged)
@@ -37,26 +41,31 @@ const useRefreshBankAccounts = () => {
   };
 };
 
-export const useCreatePartnerBankAccountMutation = () => {
+/**
+ * A write to one account of a partner. `onDone` comes last, even once the page was left
+ * (`useUpdatePartnerMutation`).
+ */
+const useBankAccountWrite = <TVariables extends { partnerId: string }, TWritten>(
+  mutationFn: (variables: TVariables) => Promise<TWritten>,
+  onDone: (written: TWritten, sent: TVariables) => void,
+) => {
   const refresh = useRefreshBankAccounts();
   return useMutation({
-    mutationFn: createPartnerBankAccount,
-    onSettled: async (_account, error, variables) => refresh(error, variables),
+    mutationFn,
+    onSuccess: async (written, sent) => {
+      await refresh(null, sent);
+      onDone(written, sent);
+    },
+    onError: async (error, sent) => refresh(error, sent),
   });
 };
 
-export const useUpdatePartnerBankAccountMutation = () => {
-  const refresh = useRefreshBankAccounts();
-  return useMutation({
-    mutationFn: updatePartnerBankAccount,
-    onSettled: async (_account, error, variables) => refresh(error, variables),
-  });
-};
+export const useCreatePartnerBankAccountMutation = (onDone: (added: IPartnerBankAccount) => void) =>
+  useBankAccountWrite(createPartnerBankAccount, onDone);
 
-export const useDeletePartnerBankAccountMutation = () => {
-  const refresh = useRefreshBankAccounts();
-  return useMutation({
-    mutationFn: deletePartnerBankAccount,
-    onSettled: async (_result, error, variables) => refresh(error, variables),
-  });
-};
+export const useUpdatePartnerBankAccountMutation = (
+  onDone: (saved: IPartnerBankAccount, sent: IUpdatePartnerBankAccountVariables) => void,
+) => useBankAccountWrite(updatePartnerBankAccount, onDone);
+
+export const useDeletePartnerBankAccountMutation = (onDone: () => void) =>
+  useBankAccountWrite(deletePartnerBankAccount, onDone);

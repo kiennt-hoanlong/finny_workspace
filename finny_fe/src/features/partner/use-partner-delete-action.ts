@@ -6,11 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { useWritePermission } from '@/features/access';
-import { hasErrorCode, isApiError } from '@/lib';
+import { hasErrorCode, isApiError, useIsMounted } from '@/lib';
 
 import { PARTNERS_PATH } from './config';
 import { useDeletePartnerMutation } from './hooks';
-import { getPartnerErrorText } from './partner-error-text';
+import { getPartnerErrorText, isPartnerOutOfDate } from './partner-error-text';
 import { partnerKeys } from './queries';
 import { usePartnerToast } from './use-partner-toast';
 
@@ -30,6 +30,8 @@ export interface IPartnerDeleteAction {
   isDeleting: boolean;
   /** Why the dialog's "Xóa" failed: the dialog shows it and stays open. */
   error: IPartnerConfirmDialogError | null;
+  /** The partner changed since the page read it: the dialog tells who did, and only closes. */
+  isConfirmDisabled: boolean;
   /**
    * UC 4.8 3a, 3b: "Xóa" was refused, and the partner can only be stopped. The page shows it under
    * the title row while the partner keeps the status it had then: stopping it, as both advise,
@@ -68,7 +70,14 @@ export const usePartnerDeleteAction = (
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const canDelete = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
-  const deletion = useDeletePartnerMutation();
+  const isMounted = useIsMounted();
+  const leave = (): void => {
+    void navigate(PARTNERS_PATH, { replace: true });
+  };
+  const deletion = useDeletePartnerMutation(() => {
+    toast.showDeleted(partner);
+    if (isMounted()) leave();
+  });
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   /** The refusal, with the status the partner had when it came. */
   const [blocked, setBlocked] = useState<{ by: TPartnerDeleteBlock; at: EPartnerStatus } | null>(
@@ -78,16 +87,8 @@ export const usePartnerDeleteAction = (
   // when the status comes back.
   if (blocked !== null && blocked.at !== partner.status) setBlocked(null);
 
-  const leave = (): void => {
-    void navigate(PARTNERS_PATH, { replace: true });
-  };
-
   const remove = (): void => {
     deletion.mutate(partner.id, {
-      onSuccess: () => {
-        toast.showDeleted(partner);
-        leave();
-      },
       onError: (error) => {
         // There is no such partner: the page has nothing to show.
         if (hasErrorCode(error, EApiErrorCode.NotFound)) {
@@ -134,6 +135,7 @@ export const usePartnerDeleteAction = (
           text: getPartnerErrorText(deletion.error, 'delete', t, tCommon),
         }
       : null,
+    isConfirmDisabled: isPartnerOutOfDate(deletion.error),
     block: blocked?.at === partner.status ? blocked.by : null,
   };
 };

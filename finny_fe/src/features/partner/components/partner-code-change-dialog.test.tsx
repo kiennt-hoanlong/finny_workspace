@@ -155,7 +155,7 @@ describe('PartnerCodeChangeDialog', () => {
 
     expect(screen.getByLabelText('Mã mới')).toHaveValue(longest);
     expect(
-      screen.getByText('Mã mới tối đa 30 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+      await screen.findByText('Mã mới tối đa 30 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
     ).toBeInTheDocument();
   });
 

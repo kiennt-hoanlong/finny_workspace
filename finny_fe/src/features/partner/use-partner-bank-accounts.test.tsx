@@ -39,7 +39,7 @@ const partnerId = partnerFixture.id;
 const DeleteProbe = () => {
   const partner = usePartnerQuery(partnerId);
   const accounts = usePartnerBankAccountsQuery(partnerId);
-  const remove = useDeletePartnerBankAccountMutation();
+  const remove = useDeletePartnerBankAccountMutation(vi.fn());
   const onClick = () => remove.mutate({ partnerId, accountId: partnerBankAccountFixture.id });
   return (
     <>

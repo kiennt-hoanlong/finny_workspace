@@ -127,23 +127,57 @@ describe('RecordHistoryPanel', () => {
     await waitFor(() => expect(reads.at(-1)).toEqual({ from: '2027-01-08', to: null }));
   });
 
-  it('refuses a range that runs backwards, asking the API nothing and keeping the list (R29)', async () => {
-    const reads = await renderPanel();
-    await type('Đến ngày', '05/01/2027{Enter}');
-    await waitFor(() => expect(reads).toHaveLength(2));
-    await screen.findByRole('table');
+  describe('a range that runs backwards (Bảng 3.8, FIN-21 UC-03 step 2)', () => {
+    const DAYS_ORDER = 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại';
 
-    await type('Từ ngày', '10/01/2027{Enter}');
+    it.each([
+      ['Đến ngày', '05/01/2027', 'Từ ngày', '10/01/2027', { from: null, to: '2027-01-05' }],
+      ['Từ ngày', '10/01/2027', 'Đến ngày', '05/01/2027', { from: '2027-01-10', to: null }],
+    ])(
+      'filters by no day and shows every change, also when "%s" alone filtered before (R29, E89)',
+      async (first, firstDay, second, secondDay, oneSided) => {
+        const reads = await renderPanel(async ({ from, to }) =>
+          composeHistoryPage(from === null && to === null ? composeChanges(12) : []),
+        );
+        expect(await screen.findByText('12 mốc, mới nhất ở trên')).toBeInTheDocument();
+        await type(first, `${firstDay}{Enter}`);
+        await screen.findByText('Không có thay đổi nào trong khoảng ngày đã chọn');
+        expect(reads.at(-1)).toEqual(oneSided);
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại',
+        await type(second, `${secondDay}{Enter}`);
+
+        expect(await screen.findByText('12 mốc, mới nhất ở trên')).toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveTextContent(DAYS_ORDER);
+        expect(box(first)).toHaveValue(firstDay);
+        expect(box(second)).toHaveValue(secondDay);
+        expect(reads.at(-1)).toEqual({ from: null, to: null });
+      },
     );
-    expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(reads).toHaveLength(2);
 
+    it('narrows again once the days are in order, both ends the same day included (R29)', async () => {
+      const reads = await renderPanel();
+      await type('Đến ngày', '05/01/2027{Enter}');
+      await type('Từ ngày', '10/01/2027{Enter}');
+      expect(screen.getByRole('alert')).toHaveTextContent(DAYS_ORDER);
+
+      await type('Từ ngày', '05/01/2027{Enter}');
+
+      await waitFor(() => expect(reads.at(-1)).toEqual({ from: '2027-01-05', to: '2027-01-05' }));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps the list a day filtered when that day is retyped as one that does not exist (E90)', async () => {
+    const reads = await renderPanel();
     await type('Từ ngày', '05/01/2027{Enter}');
-    await waitFor(() => expect(reads.at(-1)).toEqual({ from: '2027-01-05', to: '2027-01-05' }));
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await waitFor(() => expect(reads).toHaveLength(2));
+
+    await type('Từ ngày', '31/06/2027{Enter}');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Từ ngày không hợp lệ');
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(reads.at(-1)).toEqual({ from: '2027-01-05', to: null });
+    expect(reads).toHaveLength(2);
   });
 
   it('refuses a day that does not exist under its box, keeping the list (R30, MSG-CHUNG-16)', async () => {

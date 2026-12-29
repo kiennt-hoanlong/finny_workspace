@@ -8,7 +8,7 @@ import { useWritePermission } from '@/features/access';
 import { hasErrorCode } from '@/lib';
 
 import { useUpdatePartnerMutation } from './hooks';
-import { getPartnerErrorText } from './partner-error-text';
+import { getPartnerErrorText, isPartnerOutOfDate } from './partner-error-text';
 import { partnerKeys } from './queries';
 import { usePartnerToast } from './use-partner-toast';
 
@@ -29,6 +29,8 @@ export interface IPartnerStatusAction {
   isDeactivating: boolean;
   /** Why the dialog's "Ngừng dùng" failed: the dialog shows it and stays open. */
   deactivateError: IPartnerConfirmDialogError | null;
+  /** The partner changed since the page read it: the dialog tells who did, and only closes. */
+  isConfirmDisabled: boolean;
   /** Why "Dùng lại" failed: it has no dialog, so the page shows it under the title row. */
   activateError: IPartnerConfirmDialogError | null;
 }
@@ -47,13 +49,15 @@ export const usePartnerStatusAction = (
   const toast = usePartnerToast();
   const queryClient = useQueryClient();
   const canChange = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
-  const deactivation = useUpdatePartnerMutation();
-  const activation = useUpdatePartnerMutation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-
   const closeDialog = (): void => {
     setIsDialogOpen(false);
   };
+  const deactivation = useUpdatePartnerMutation((saved) => {
+    closeDialog();
+    toast.showDeactivated(saved);
+  });
+  const activation = useUpdatePartnerMutation(toast.showReactivated);
 
   // The body holds the status and the version of the partner the page shows, which needs no cell:
   // with any other field the server asks for the Update cell too. When someone saved the partner
@@ -62,11 +66,6 @@ export const usePartnerStatusAction = (
     mutation.mutate(
       { id: partner.id, input: { status, expectedUpdatedAt: partner.updatedAt } },
       {
-        onSuccess: (saved) => {
-          closeDialog();
-          if (status === EPartnerStatus.Active) toast.showReactivated(saved);
-          else toast.showDeactivated(saved);
-        },
         // Merged meanwhile, or not there: the page reads the partner again, to show what it is now.
         onError: (error) => {
           if (hasErrorCode(error, EApiErrorCode.PartnerMerged, EApiErrorCode.NotFound)) {
@@ -104,6 +103,8 @@ export const usePartnerStatusAction = (
           buttonFrom: 'tablet',
           onSelect: () => {
             deactivation.reset();
+            // Why an earlier "Dùng lại" failed is old news by then.
+            activation.reset();
             setIsDialogOpen(true);
           },
         };
@@ -118,6 +119,7 @@ export const usePartnerStatusAction = (
     },
     isDeactivating: deactivation.isPending,
     deactivateError: describeError(deactivation.error, 'deactivate'),
+    isConfirmDisabled: isPartnerOutOfDate(deactivation.error),
     activateError: describeError(activation.error, 'activate'),
   };
 };

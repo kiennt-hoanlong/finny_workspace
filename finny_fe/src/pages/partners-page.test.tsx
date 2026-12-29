@@ -196,6 +196,18 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
     expect(screen.getByRole('button', { name: EXPORT })).toBeEnabled();
   });
 
+  it('gives the code to look an unexpected failure up by (MSG-CHUNG-33)', async () => {
+    answerExport(() => HttpResponse.json({ requestId: 'req-export' }, { status: 500 }));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: EXPORT }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The system ran into an error, reference code req-export. Please try again or send this ' +
+        'code to an administrator',
+    );
+  });
+
   it('says so when the file could not be written, and sends nothing again by itself', async () => {
     const queries = answerExport();
     writer.toFile.mockRejectedValueOnce(new Error('No space left on the device'));

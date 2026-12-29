@@ -19,6 +19,7 @@ import {
   individualPartnerFixture,
   partnerBankAccountFixture,
   partnerFixture,
+  refuseLate,
   renderWithProviders,
   server,
   signInWith,
@@ -398,15 +399,18 @@ describe('PartnerBankAccountCard', () => {
     server.use(
       http.get('*/partners/:id/bank-accounts', () =>
         isDown
-          ? HttpResponse.json({}, { status: 500 })
+          ? HttpResponse.json({ requestId: 'req-accounts' }, { status: 500 })
           : HttpResponse.json([partnerBankAccountFixture]),
       ),
     );
     stubViewportWidth(1440);
     renderCard();
 
-    const retry = await screen.findByRole('button', { name: 'Try again' });
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
+    const retry = await screen.findByRole('button', { name: 'Reload' });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The system ran into an error, reference code req-accounts. Please try again or send this ' +
+        'code to an administrator',
+    );
     isDown = false;
     await userEvent.click(retry);
 
@@ -424,7 +428,7 @@ describe('PartnerBankAccountCard', () => {
 
     await chooseFromMenu(`Edit ${TCB}`, 'Make default');
 
-    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Reload' })).toBeInTheDocument();
     expect(bankColumn()).toEqual(['Vietcombank', 'Techcombank']);
   });
 
@@ -874,6 +878,73 @@ describe('PartnerBankAccountCard', () => {
 
     answer.resolve(undefined);
     await waitForDialogToClose();
+  });
+
+  it('takes back why a new account was not saved once the form itself is at fault', async () => {
+    serveAccounts([partnerBankAccountFixture]);
+    server.use(
+      http.post('*/partners/:id/bank-accounts', () =>
+        HttpResponse.json({ code: EApiErrorCode.PartnerMerged }, { status: 409 }),
+      ),
+    );
+    stubViewportWidth(1440);
+    renderCard();
+    const dialog = await openAddDialog();
+    await fillAccount(dialog);
+    await save(dialog);
+    expect(await within(dialog).findByText('The account was not saved')).toBeInTheDocument();
+
+    await userEvent.clear(within(dialog).getByLabelText('Account holder'));
+    await save(dialog);
+
+    expect(
+      await within(dialog).findByText('The account holder is missing. Enter it'),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText('The account was not saved')).not.toBeInTheDocument();
+  });
+
+  it('takes back why an account was not saved once the form itself is at fault', async () => {
+    serveAccounts([partnerBankAccountFixture]);
+    server.use(
+      http.patch('*/partners/:id/bank-accounts/:accountId', () =>
+        HttpResponse.json({ code: EApiErrorCode.PartnerMerged }, { status: 409 }),
+      ),
+    );
+    stubViewportWidth(1440);
+    renderCard();
+    await chooseFromMenu(`Edit ${VCB}`, 'Edit');
+    const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
+    await save(dialog);
+    expect(await within(dialog).findByText('The account was not saved')).toBeInTheDocument();
+
+    await userEvent.clear(within(dialog).getByLabelText('Account holder'));
+    await save(dialog);
+
+    expect(
+      await within(dialog).findByText('The account holder is missing. Enter it'),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText('The account was not saved')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { item: 'Edit', title: 'Edit account', button: 'Save' },
+    { item: 'Delete', title: 'Delete the Vietcombank account ending in 7890?', button: 'Delete' },
+  ])('gives the focus back to "$button" of "$title" once refused', async (row) => {
+    serveAccounts([partnerBankAccountFixture]);
+    server.use(
+      http.patch('*/partners/:id/bank-accounts/:accountId', refuseLate),
+      http.delete('*/partners/:id/bank-accounts/:accountId', refuseLate),
+    );
+    stubViewportWidth(1440);
+    renderCard();
+    await chooseFromMenu(`Edit ${VCB}`, row.item);
+    const dialog = await screen.findByRole('dialog', { name: row.title });
+    const button = within(dialog).getByRole('button', { name: row.button });
+
+    await userEvent.click(button);
+
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await waitFor(() => expect(button).toHaveFocus());
   });
 
   it('locks "Default" for an inactive account and says why', async () => {

@@ -29,6 +29,7 @@ import {
   partnerImportPendingRowFixture,
   partnerImportPendingRowPageFixture,
   partnerImportRowPageFixture,
+  refuseLate,
   renderWithProviders,
   server,
   sessionUserFixture,
@@ -246,6 +247,11 @@ const ROW_5 = 'Row 5, import DanhBaDoiTac-MISA.xlsx (Excel, 05/01/2027 09:00)';
 const ADDED_FROM_ROW_5 = 'Partner DT00131 added from row 5 of the import DanhBaDoiTac-MISA.xlsx';
 
 const findCard = async () => screen.findByRole('region', { name: ROW_5 });
+
+/** MSG-CHUNG-33, with the code to look the failure up by. */
+const composeUnexpected = (requestId: string): string =>
+  `The system ran into an error, reference code ${requestId}. ` +
+  'Please try again or send this code to an administrator';
 
 /** No row waits for a choice. */
 const NO_PENDING_ROWS = { items: [], meta: { page: 1, limit: 10, total: 0, totalPages: 1 } };
@@ -1478,7 +1484,7 @@ describe('ImportPartnersPage, the imports and their rows', () => {
   it('says why the error file could not be made', async () => {
     server.use(
       http.get('*/partner-imports/:id/error-rows', () =>
-        HttpResponse.json({ message: 'Internal' }, { status: 500 }),
+        HttpResponse.json({ message: 'Internal', requestId: 'req-rows' }, { status: 500 }),
       ),
     );
     renderPage();
@@ -1489,9 +1495,7 @@ describe('ImportPartnersPage, the imports and their rows', () => {
       }),
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Something went wrong. Please try again.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(composeUnexpected('req-rows'));
   });
 
   it('says nothing of a failed import past the first page of imports', async () => {
@@ -1688,7 +1692,7 @@ describe('ImportPartnersPage, choosing for a row', () => {
   it('keeps the skip dialog open, with the reason typed, when the row could not be skipped', async () => {
     server.use(
       http.post('*/partner-import-rows/:id/resolve', () =>
-        HttpResponse.json({ message: 'Internal' }, { status: 500 }),
+        HttpResponse.json({ message: 'Internal', requestId: 'req-skip' }, { status: 500 }),
       ),
     );
     renderPage('?tab=pending');
@@ -1698,11 +1702,43 @@ describe('ImportPartnersPage, choosing for a row', () => {
     await userEvent.type(dialog.getByLabelText('Reason'), 'Đã ngừng giao dịch');
     await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
 
-    expect(await dialog.findByRole('alert')).toHaveTextContent(
-      'Something went wrong. Please try again.',
-    );
+    expect(await dialog.findByRole('alert')).toHaveTextContent(composeUnexpected('req-skip'));
     expect(dialog.getByLabelText('Reason')).toHaveValue('Đã ngừng giao dịch');
+
+    // The dialog refuses the next press itself: the failure of the one before is old news.
+    await userEvent.clear(dialog.getByLabelText('Reason'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
+    expect(await dialog.findByText('Reason is missing. Enter Reason')).toBeInTheDocument();
+    expect(dialog.queryByText(composeUnexpected('req-skip'))).not.toBeInTheDocument();
   });
+
+  it('gives the focus back to "Skip row" once refused', async () => {
+    server.use(http.post('*/partner-import-rows/:id/resolve', refuseLate));
+    renderPage('?tab=pending');
+    await userEvent.click(within(await findCard()).getByRole('button', { name: 'Skip this row' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Reason'), 'Đã ngừng giao dịch');
+    const skip = dialog.getByRole('button', { name: 'Skip row' });
+
+    await userEvent.click(skip);
+
+    expect(await dialog.findByRole('alert')).toBeInTheDocument();
+    await waitFor(() => expect(skip).toHaveFocus());
+  });
+
+  it.each(['Use this partner', 'No, add a new partner'])(
+    'gives the focus back to "%s" of the row once refused',
+    async (name) => {
+      server.use(http.post('*/partner-import-rows/:id/resolve', refuseLate));
+      renderPage('?tab=pending');
+      const card = within(await findCard());
+
+      await userEvent.click(card.getByRole('button', { name }));
+
+      expect(await card.findByRole('alert')).toBeInTheDocument();
+      await waitFor(() => expect(card.getByRole('button', { name })).toHaveFocus());
+    },
+  );
 
   it.each([
     [

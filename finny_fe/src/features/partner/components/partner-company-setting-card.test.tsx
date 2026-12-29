@@ -14,6 +14,7 @@ import {
   hoanLongFixture,
   partnerCompanySettingFixture,
   partnerFixture,
+  refuseLate,
   renderWithProviders,
   savedCompanySettingFixture,
   server,
@@ -470,6 +471,41 @@ describe('PartnerCompanySettingCard', () => {
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
+  it('takes back why the settings were not saved once the form itself is at fault', async () => {
+    serveSettings([hoanLongRow]);
+    refuseSaves(409, EApiErrorCode.CompanyInactive);
+    signInWith(fin03Cells(EPermissionAction.Update));
+    stubViewportWidth(1440);
+    renderCard();
+    const dialog = await openDialog('Hoàn Long');
+    await save(dialog);
+    expect(await within(dialog).findByText('The settings were not saved')).toBeInTheDocument();
+
+    await userEvent.type(within(dialog).getByLabelText('Credit limit'), '-5');
+    await save(dialog);
+
+    expect(
+      await within(dialog).findByText(
+        'The credit limit and credit days cannot be negative. Enter 0 or more',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText('The settings were not saved')).not.toBeInTheDocument();
+  });
+
+  it('gives the focus back to "Save" once refused', async () => {
+    serveSettings([hoanLongRow]);
+    server.use(http.put('*/partners/:id/company-settings/:companyId', refuseLate));
+    signInWith(fin03Cells(EPermissionAction.Update));
+    stubViewportWidth(1440);
+    renderCard();
+    const dialog = await openDialog('Hoàn Long');
+
+    await save(dialog);
+
+    expect(await within(dialog).findByText('The settings were not saved')).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save' })).toHaveFocus());
+  });
+
   it('says someone else changed the settings (409 RECORD_CHANGED), keeps the dialog and what was typed, and reads the rows again', async () => {
     serveSettings([hoanLongRow, mindraRow]);
     signInWith(fin03Cells(EPermissionAction.Update));
@@ -622,14 +658,16 @@ describe('PartnerCompanySettingCard', () => {
     let isDown = true;
     server.use(
       http.get('*/partners/:id/company-settings', () =>
-        isDown ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json([hoanLongRow]),
+        isDown ? HttpResponse.error() : HttpResponse.json([hoanLongRow]),
       ),
     );
     stubViewportWidth(1440);
     renderCard();
 
-    const retry = await screen.findByRole('button', { name: 'Try again' });
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
+    const retry = await screen.findByRole('button', { name: 'Reload' });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not connect to Finny. Check the network, then press Reload',
+    );
     isDown = false;
     await userEvent.click(retry);
 
