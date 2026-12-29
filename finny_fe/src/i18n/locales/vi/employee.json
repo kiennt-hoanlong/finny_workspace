@@ -246,6 +246,8 @@
     "EMPLOYEE_IS_MANAGER": "Hồ sơ này đang là quản lý trực tiếp của {{mention}}. Hãy đổi quản lý trực tiếp của các hồ sơ đó trước",
     "EMPLOYEE_IS_DEPARTMENT_HEAD": "Hồ sơ này đang là trưởng phòng của {{mention}}. Hãy đổi trưởng phòng của các phòng ban đó trước",
     "EMPLOYEE_CHANGED": "Hồ sơ vừa được người khác sửa. Hãy tải lại trang",
+    "EMPLOYEE_REMOVED": "Hồ sơ nhân viên {{code}} đã được {{name}}, {{role}}, xóa lúc {{time}}. Hãy tải lại trang",
+    "EMPLOYEE_REMOVED_NO_ROLE": "Hồ sơ nhân viên {{code}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang",
     "EMPLOYEE_STATE_CHANGED": "Hồ sơ vừa đổi trạng thái nên không làm được việc này. Hãy tải lại trang",
     "PAYROLL_REQUEST_CLOSED": "Đề nghị không còn chờ xác nhận. Hãy tải lại trang để xem kết quả",
     "PAYROLL_CONFIRMER_NO_LONGER_VALID": "Bạn không còn là người xác nhận của đề nghị này. Hãy tải lại trang",

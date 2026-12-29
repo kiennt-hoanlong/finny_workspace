@@ -16,6 +16,9 @@ export const employeeRefusal = {
     ),
   changed: () =>
     conflict(EApiErrorCode.EmployeeChanged, 'Someone else changed this record. Reload the page.'),
+  /** MSG-CHUNG-10. */
+  removed: (mentions: string[]) =>
+    conflict(EApiErrorCode.EmployeeRemoved, 'The record was deleted', mentions),
   stateChanged: () =>
     conflict(EApiErrorCode.EmployeeStateChanged, 'The record is no longer in a state for this'),
   /** A warning to accept first: send again with its code in `acknowledged`. */

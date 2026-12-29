@@ -37,7 +37,7 @@ export class ExpenseItemStatusService {
   /** 4.9 bước 2, 3: 2a, 2b. */
   async activate(id: string, context: IAuditContext): Promise<IExpenseItem> {
     await this.prisma.serializable(async (tx) => {
-      const facts = toFacts(await this.changes.findRow(tx, id, context));
+      const facts = toFacts(await this.changes.findRow(tx, id));
       this.refuse(findActivateConflict(facts));
       await this.moveStatus(tx, id, NotActivated, Active, context);
     });
@@ -47,7 +47,7 @@ export class ExpenseItemStatusService {
   /** Ngừng dùng 1, 1a, 1c. */
   async deactivate(id: string, context: IAuditContext): Promise<IExpenseItem> {
     await this.prisma.serializable(async (tx) => {
-      const facts = toFacts(await this.changes.findRow(tx, id, context));
+      const facts = toFacts(await this.changes.findRow(tx, id));
       const activeChildren = await tx.expenseItem.count({
         where: { parentId: id, status: Active },
       });
@@ -60,7 +60,7 @@ export class ExpenseItemStatusService {
   /** Dùng lại 3, 3a, 3b: no question first (issue #42). */
   async reactivate(id: string, context: IAuditContext): Promise<IExpenseItem> {
     await this.prisma.serializable(async (tx) => {
-      const facts = toFacts(await this.changes.findRow(tx, id, context));
+      const facts = toFacts(await this.changes.findRow(tx, id));
       this.refuse(findReactivateConflict(facts));
       await this.moveStatus(tx, id, Inactive, Active, context);
     });
@@ -71,7 +71,7 @@ export class ExpenseItemStatusService {
   async remove(id: string, context: IAuditContext): Promise<void> {
     try {
       await this.prisma.serializable(async (tx) => {
-        const row = await this.changes.findRow(tx, id, context);
+        const row = await this.changes.findRow(tx, id);
         const children = await tx.expenseItem.count({ where: { parentId: id } });
         this.refuse(findDeleteConflict(toFacts(row), children));
         await tx.expenseItem.delete({ where: { id } });

@@ -135,6 +135,8 @@ export const EApiErrorCode = {
   CompanyHasNoActiveAdministrator: 'COMPANY_HAS_NO_ACTIVE_ADMINISTRATOR',
   /** Someone else changed the department after the page was loaded, its status included. */
   DepartmentChanged: 'DEPARTMENT_CHANGED',
+  /** Deleted since the page read it. `mentions`: its code, who deleted it, their role, when. */
+  DepartmentRemoved: 'DEPARTMENT_REMOVED',
   /** It still has an active child department (5a). */
   DepartmentHasActiveChildren: 'DEPARTMENT_HAS_ACTIVE_CHILDREN',
   /**
@@ -201,8 +203,8 @@ export const EApiErrorCode = {
   /**
    * The same, for a catalogue of FIN-02, naming the record and who (FIN-01 mục 6 dòng 7,
    * MSG-CHUNG-02). `mentions`: the kind of record (`EAuditObjectType`), what tells it from the
-   * others of its kind in two parts (the second may be ''), then who, their role when they hold
-   * just one, when.
+   * others of its kind in two parts (the second may be ''), then who, the role they did it by
+   * ('' when it is not known), when.
    */
   RecordChanged: 'RECORD_CHANGED',
   /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the record, when. */
@@ -279,6 +281,8 @@ export const EApiErrorCode = {
 
   /** Someone else changed the record after the page was loaded. */
   EmployeeChanged: 'EMPLOYEE_CHANGED',
+  /** Deleted since the page read it. `mentions`: its code, who deleted it, their role, when. */
+  EmployeeRemoved: 'EMPLOYEE_REMOVED',
   /** The action does not fit the record's state now (N1b, N4a, L1b, L3a). */
   EmployeeStateChanged: 'EMPLOYEE_STATE_CHANGED',
   // Warnings that do not block: sent again with the code in `acknowledged` (`EEmployeeWarning`).

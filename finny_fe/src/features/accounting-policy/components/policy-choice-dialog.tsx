@@ -14,7 +14,13 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { ApprovalTextField, ChoiceReadNotice, LeaveFormQuestion } from '@/features/approval';
-import { getFieldErrors, getStandingRefusal, useFormLeave, useKeptRead } from '@/lib';
+import {
+  getFieldErrors,
+  getStandingRefusal,
+  useFocusAfterSend,
+  useFormLeave,
+  useKeptRead,
+} from '@/lib';
 import {
   Button,
   Callout,
@@ -97,6 +103,7 @@ export const PolicyChoiceDialog = ({
     },
   });
   const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose: onCancel });
+  useFocusAfterSend(isSaving);
   const [value, regulationId] = useWatch({
     control: form.control,
     name: ['value', 'regulationId'],

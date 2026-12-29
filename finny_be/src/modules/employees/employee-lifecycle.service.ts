@@ -7,7 +7,7 @@ import {
   IMMEDIATE_NOTICE_ROLES,
   IResignationRecorded,
 } from '@finny/shared';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
 import { PiiHashService } from '../../common/crypto/pii-hash.service';
@@ -96,10 +96,10 @@ export class EmployeeLifecycleService {
     action: 'recordResignation' | 'changeResignation' = 'recordResignation',
   ): Promise<IResignationRecorded> {
     const companyId = workingCompanyOf(user);
-    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     const today = calendarDateOf(new Date());
     const { noticeIds, headOf } = await this.prisma.serializable(async (tx) => {
-      const record = await this.findRecord(tx, companyId, id);
+      const record = await this.findRecord(tx, companyId, id, audit);
       this.assertAllowed(action, record);
       const check = checkResignation({
         code: record.code,
@@ -155,9 +155,9 @@ export class EmployeeLifecycleService {
     audit: IAuditContext,
   ): Promise<IEmployeeDetail> {
     const companyId = workingCompanyOf(user);
-    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     const noticeIds = await this.prisma.serializable(async (tx) => {
-      const record = await this.findRecord(tx, companyId, id);
+      const record = await this.findRecord(tx, companyId, id, audit);
       this.assertAllowed('changeResignation', record);
       const date = toCalendarDate(record.resignationDate) ?? '';
       await tx.employee.update({ where: { id }, data: { resignationDate: null } });
@@ -189,10 +189,10 @@ export class EmployeeLifecycleService {
     action: 'rehire' | 'changeRehire' = 'rehire',
   ): Promise<IEmployeeDetail> {
     const companyId = workingCompanyOf(user);
-    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     const today = calendarDateOf(new Date());
     await this.prisma.serializable(async (tx) => {
-      const record = await this.findRecord(tx, companyId, id);
+      const record = await this.findRecord(tx, companyId, id, audit);
       this.assertAllowed(action, record);
       const resignationDate = toCalendarDate(record.resignationDate);
       // A mistaken date is marked by "Sửa ngày nghỉ ghi nhầm", never by changing a return date.
@@ -264,9 +264,9 @@ export class EmployeeLifecycleService {
   /** "Hủy làm việc lại" (QT-23.4 c): the return date goes, the record stays resigned. */
   async cancelRehire(user: IAuthUser, id: string, audit: IAuditContext): Promise<IEmployeeDetail> {
     const companyId = workingCompanyOf(user);
-    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     await this.prisma.serializable(async (tx) => {
-      const record = await this.findRecord(tx, companyId, id);
+      const record = await this.findRecord(tx, companyId, id, audit);
       this.assertAllowed('changeRehire', record);
       const date = toCalendarDate(record.rehireDate) ?? '';
       await tx.employee.update({ where: { id }, data: { rehireDate: null } });
@@ -293,7 +293,7 @@ export class EmployeeLifecycleService {
     audit: IAuditContext,
   ): Promise<void> {
     const companyId = workingCompanyOf(user);
-    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     try {
       await this.deleteRecord(companyId, id, acknowledged, audit);
     } catch (error) {
@@ -313,7 +313,7 @@ export class EmployeeLifecycleService {
     audit: IAuditContext,
   ): Promise<void> {
     await this.prisma.serializable(async (tx) => {
-      const record = await this.findRecord(tx, companyId, id);
+      const record = await this.findRecord(tx, companyId, id, audit);
       const [requests, managed, headed] = await Promise.all([
         tx.payrollAccountRequest.count({ where: { employeeId: id } }),
         tx.employee.findMany({
@@ -372,12 +372,10 @@ export class EmployeeLifecycleService {
     tx: Prisma.TransactionClient,
     companyId: string,
     id: string,
+    audit: IAuditContext,
   ): Promise<TRecord> {
     const record = await tx.employee.findFirst({ where: { id, companyId }, select: RECORD_SELECT });
-    if (!record) {
-      throw new NotFoundException('Employee record not found');
-    }
-    return record;
+    return record ?? this.access.refuseMissing(tx, companyId, id, audit);
   }
 
   /** QT-23.1a b: the linked user hears of every recording, change and cancellation. */

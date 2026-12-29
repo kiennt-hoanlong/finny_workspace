@@ -4,7 +4,7 @@ import { CURRENCY_CODE_LENGTH, CURRENCY_NAME_MAX_LENGTH, EApiErrorCode } from '@
 import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
-import { getStandingRefusal, hasErrorCode, useFormLeave } from '@/lib';
+import { getStandingRefusal, hasErrorCode, useFocusAfterSend, useFormLeave } from '@/lib';
 import {
   Button,
   Callout,
@@ -59,6 +59,7 @@ export const CurrencyFormDialog = ({ currency, onClose, onSaved }: ICurrencyForm
   const isCodeAsSent = form.watch('code') === sentCode;
   const refusal = isCodeTaken ? null : getStandingRefusal(form.formState, save.error);
   const leaving = useFormLeave({ isDirty, onClose });
+  useFocusAfterSend(save.isPending);
   const errorOf = (name: keyof typeof errors): string | undefined => {
     const message = errors[name]?.message;
     if (message) return t(message);

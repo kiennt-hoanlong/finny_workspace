@@ -7,7 +7,13 @@ import { useTranslation } from 'react-i18next';
 
 import { LeaveFormQuestion } from '@/features/approval';
 import { getLostFile, isRefusedForItself } from '@/features/stored-file';
-import { DATE_INVALID_KEY, getFieldErrors, getStandingRefusal, useFormLeave } from '@/lib';
+import {
+  DATE_INVALID_KEY,
+  getFieldErrors,
+  getStandingRefusal,
+  useFocusAfterSend,
+  useFormLeave,
+} from '@/lib';
 import {
   Button,
   Callout,
@@ -88,6 +94,7 @@ export const RegulationFormDialog = ({
       ? getStandingRefusal(form.formState, save.error)
       : null;
   const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose: onCancel });
+  useFocusAfterSend(save.isPending);
   // The day it applies from is refused beside the day it was issued: either one changed is enough.
   const isAsSent = (field: TField): boolean =>
     (field === 'appliesFrom' ? (['issuedOn', 'appliesFrom'] as const) : [field]).every(

@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router';
 
 import { useWritePermission } from '@/features/access';
 import { LeaveFormQuestion } from '@/features/approval';
-import { getStandingRefusal, useFormLeave } from '@/lib';
+import { getStandingRefusal, useFocusAfterSend, useFormLeave } from '@/lib';
 import { Badge, Button, Callout, Card, cn } from '@mindra-ui';
 
 import { composeVoucherTypeListPath } from '../config';
@@ -134,6 +134,7 @@ export const VoucherTypeDetail = ({ type }: { type: IVoucherTypeDetail | null })
     getStandingRefusal(form.formState, saving.error) !== null &&
     getVoucherTypeErrorField(saving.error) === null;
   const isOpen = canWrite && isEditing;
+  useFocusAfterSend(saving.isPending);
 
   return (
     <div className={styles.screen}>

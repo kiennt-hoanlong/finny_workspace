@@ -6,7 +6,7 @@ import {
   IApiFieldError,
   IEmployeeDetail,
 } from '@finny/shared';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma, UserStatus } from '@prisma/client';
 import { PiiCipherService } from '../../common/crypto/pii-cipher.service';
 import { PiiHashService } from '../../common/crypto/pii-hash.service';
@@ -158,13 +158,12 @@ export class EmployeeWritesService {
   ): Promise<IEmployeeDetail> {
     const companyId = workingCompanyOf(user);
     const today = calendarDateOf(new Date());
-    await this.access.assertInCompany(companyId, id, audit, `/employees/${id}`);
+    await this.access.assertWritable(companyId, id, audit, `/employees/${id}`);
     await this.checks.save({ companyId }, () =>
       this.prisma.serializable(async (tx) => {
-        const current = await tx.employee.findFirst({ where: { id, companyId } });
-        if (!current) {
-          throw new NotFoundException('Employee record not found');
-        }
+        const current =
+          (await tx.employee.findFirst({ where: { id, companyId } })) ??
+          (await this.access.refuseMissing(tx, companyId, id, audit));
         if (current.updatedAt.getTime() !== new Date(dto.updatedAt).getTime()) {
           throw employeeRefusal.changed();
         }

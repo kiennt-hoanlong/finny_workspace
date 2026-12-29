@@ -5,6 +5,7 @@ import type {
   ICreateDepartmentInput,
   IDepartment,
   IDepartmentFormOptions,
+  IDepartmentSaved,
   IDepartmentTree,
   TDepartmentStaffIssue,
 } from '@finny/shared';
@@ -22,6 +23,11 @@ const departmentShape = {
 };
 
 export const departmentSchema = z.object(departmentShape) satisfies z.ZodType<IDepartment>;
+
+export const departmentSavedSchema = z.object({
+  ...departmentShape,
+  isHeadWithoutRoleReported: z.boolean().optional(),
+}) satisfies z.ZodType<IDepartmentSaved>;
 
 export const departmentTreeSchema = z.object({
   rows: z.array(
