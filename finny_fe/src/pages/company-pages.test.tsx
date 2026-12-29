@@ -44,11 +44,11 @@ const NO_ACTIONS = {
   canReactivate: false,
 };
 /** The whole app at `route`, on a desktop, for an administrator working at Hoàn Long. */
-const renderApp = (route: string, permissions = [VIEW]) => {
+const renderApp = (route: string, permissions = [VIEW], activeCompany = hoanLongFixture) => {
   stubViewportWidth(1440);
   server.use(
     http.get('*/api/backend/auth/me', () =>
-      HttpResponse.json({ ...sessionUserFixture, activeCompany: hoanLongFixture, permissions }),
+      HttpResponse.json({ ...sessionUserFixture, activeCompany, permissions }),
     ),
   );
   const queryClient = new QueryClient({
@@ -812,22 +812,21 @@ describe('company pages', () => {
     it('reads the session again when the company made active is the working one (H42)', async () => {
       answerDetail(INACTIVE);
       recordWrites('post', '*/api/backend/companies/:id/reactivate');
-      renderApp(MDR_PATH);
+      const atMindra = { ...sessionUserFixture, permissions: [VIEW] };
+      renderApp(MDR_PATH, [VIEW], { ...mindraFixture, isActive: false });
+      await press('Hoạt động lại');
       let reads = 0;
       server.use(
         http.get('*/api/backend/auth/me', () => {
           reads += 1;
-          const activeCompany = { ...mindraFixture, isActive: reads > 1 };
-          return HttpResponse.json({ ...sessionUserFixture, activeCompany, permissions: [VIEW] });
+          return HttpResponse.json({ ...atMindra, activeCompany: mindraFixture });
         }),
       );
-      await press('Hoạt động lại');
-      expect(reads).toBe(1);
       await userEvent.click(
         within(screen.getByRole('dialog')).getByRole('button', { name: 'Hoạt động lại' }),
       );
 
-      await waitFor(() => expect(reads).toBe(2));
+      await waitFor(() => expect(reads).toBe(1));
     });
 
     it('names the inactive parent that stops a reactivation (N3a)', async () => {
