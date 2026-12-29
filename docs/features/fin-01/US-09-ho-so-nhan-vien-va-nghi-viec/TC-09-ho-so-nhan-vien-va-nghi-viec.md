@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
+Last run: 2026-12-29 (H124, E125, sửa R48 của TASK-1471); 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -256,7 +256,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E81, E82, E83,
 | R45 | 5g | TASK-1359. Thêm hồ sơ loại này, mỗi lần một số sai định dạng: số CCCD 11 chữ số; mã số thuế 11 chữ số; số sổ BHXH 9 chữ số | Mỗi lần câu 5g của ô đó; không lưu | PASS |
 | R46 | 5f | TASK-1359. Gọi API thêm hồ sơ loại này, mỗi lần một ô: phòng ban Ngừng dùng; phòng ban của HL; quản lý trực tiếp Đã nghỉ việc; quản lý trực tiếp của HL | Mỗi lần câu 5f theo nguyên nhân; không lưu | PASS |
 | R47 | Luồng QT-43.8 bước 1, QT-43.8 a | TASK-1359. Gọi API thêm hồ sơ loại này kèm id một tài khoản đang hoạt động; lần khác kèm ba thông tin tài khoản nhận lương | Cả hai lần bị từ chối; không có hồ sơ, không có đề nghị nào được tạo | PASS |
-| R48 | QT-43.8 a, 5i | TASK-1359. NS sửa hồ sơ L, chọn một tài khoản đang hoạt động, bấm Lưu; lần khác gọi thẳng API | Cả hai lần nhận câu 5i lý do 2 của bản BA ở ô Tài khoản người dùng; hồ sơ vẫn chưa nối tài khoản | PASS |
+| R48 | QT-43.8 a, 5i | TASK-1359, sửa theo TASK-1471. NS sửa hồ sơ L; lần khác gọi thẳng API để nối tài khoản | Biểu mẫu không có ô Tài khoản người dùng (H124); gọi thẳng API nhận mã của câu 5i lý do 2; hồ sơ vẫn chưa nối tài khoản | PASS |
 | R49 | 2a, QT-23.1, QT-31.6 | TASK-1359. Gọi API thêm hồ sơ loại này ở MDR, mỗi lần một người: KTT; kế toán được bật ô Thêm ở hàng FIN-01-HR; QTV; người không có quyền Xem ở hàng FIN-01-HR | Mỗi lần bị từ chối vì không có quyền, có dòng nhật ký Bị từ chối; không lưu | PASS |
 | R50 | QT-16.2 | TASK-1359. MDR đang ngừng hoạt động; NS mở danh sách Nhân viên, rồi gọi API thêm hồ sơ loại này | Không có nút Thêm nhân viên; API từ chối; không lưu | PASS |
 | R51 | Bảng 4.8 | TASK-1359. Gọi API thêm hồ sơ loại này với ngày nghỉ việc viết "30/11/2026"; lần khác với ngày không có thật 31/11/2026 | Cả hai lần bị từ chối vì dữ liệu sai dạng; không lưu | PASS |
@@ -413,7 +413,7 @@ Ngày 2026-12-26 chạy lại H54 và E50, chụp lại ảnh, sau khi sửa d�
 | R40 | artifacts/R40-buoc-1-nam-ngay-nghi.png, artifacts/R40-buoc-2-nam-ngay-vao-lam.png |
 | R41 | artifacts/R41-buoc-1-bon-o-bat-buoc.png |
 | R43 | artifacts/R43-buoc-1-trung-ma.png |
-| R48 | artifacts/R48-buoc-1-chan-noi-tai-khoan.png |
+| R48 | artifacts/H124-buoc-1-khong-co-o-tai-khoan.png |
 | R54 | artifacts/R54-buoc-1-hai-cau-bao.png |
 | R55 | artifacts/R55-buoc-1-dan-ma-sai.png |
 | R56 | artifacts/R56-buoc-1-doi-cccd.png |
@@ -747,3 +747,12 @@ Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày 28/12/2026. 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
 | R124 | 5i lý do 1 | Hồ sơ R66KTT đang nối tài khoản, có ngày nghỉ việc 05/01/2027. NS bấm Sửa, chọn tài khoản khác, bấm Lưu. Kiểm: test frontend, app thật | Câu 5i ghi "đã có ngày nghỉ việc 05/01/2027", dạng dd/mm/yyyy như trang chi tiết; hồ sơ vẫn nối tài khoản cũ | PASS | artifacts/R124-buoc-1-ngay-dd-mm-yyyy.png |
+
+## Case của TASK-1471: ô Tài khoản người dùng của hồ sơ Đã nghỉ việc (QT-43.7 g)
+
+Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày 28/12/2026. Đặc tả chỉ nói chặn khi lưu, không nói ẩn hay khóa ô; làm theo kết quả mong đợi của QC (không hiện ô), đã báo session điều phối.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H124 | QT-43.7 g | Hồ sơ NVQ333 Đã nghỉ việc, chưa nối tài khoản. NS bấm Sửa; sửa Chức danh rồi bấm Lưu. Kiểm: test frontend, app thật | Biểu mẫu không có ô Tài khoản người dùng; lưu được, hồ sơ vẫn chưa nối tài khoản | PASS | artifacts/H124-buoc-1-khong-co-o-tai-khoan.png, artifacts/H124-buoc-2-luu-duoc.png |
+| E125 | Bảng 3.7b | Mở Sửa của hồ sơ Đang làm việc chưa nối; hồ sơ có ngày nghỉ việc chưa nối; hồ sơ Đã nghỉ việc đang nối. Kiểm: test frontend, app thật (hồ sơ thứ nhất) | Cả ba vẫn có ô Tài khoản người dùng | PASS | artifacts/E125-buoc-1-dang-lam-viec-van-co-o.png |

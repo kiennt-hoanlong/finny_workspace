@@ -417,22 +417,17 @@ describe('EmployeeFormDialog', () => {
       });
     });
 
-    it('has no box when it is edited, and refuses an account for a prior leaver (R48, 5i lý do 2)', async () => {
-      const bodies = answerSaves('/employees/:id', [
-        refuse('userId', EApiErrorCode.EmployeeLinkResignedUnlinked),
-      ]);
+    it('offers no account on a resigned record that has none, which saves without one (H124, R48)', async () => {
+      const bodies = answerSaves('/employees/:id');
       renderDialog({ employee: priorLeaverFixture });
       // Another dialog stands there until the form is ready.
       await screen.findByLabelText('Mã nhân viên');
       const dialog = screen.getByRole('dialog');
       expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Tài khoản người dùng')).not.toBeInTheDocument();
       await save();
 
-      expect(
-        await screen.findByText(
-          'Không đổi được tài khoản đăng nhập của hồ sơ này vì hồ sơ đã nghỉ việc và chưa nối tài khoản nào. Hãy giữ nguyên tài khoản đăng nhập',
-        ),
-      ).toBeInTheDocument();
+      await waitFor(() => expect(bodies).toHaveLength(1));
       expect(bodies[0]).toEqual({
         fullName: priorLeaverFixture.fullName,
         userId: null,
@@ -661,6 +656,16 @@ describe('EmployeeFormDialog', () => {
         ).toBeInTheDocument();
       },
     );
+
+    it.each([
+      ['resigned with an account', { status: EEmployeeStatus.Resigned }],
+      ['working without one', { user: null }],
+      ['leaving without one', { user: null, resignationDate: '2027-06-20' }],
+    ])('keeps the account box on a record %s (E125)', async (_case, changes) => {
+      renderDialog({ employee: { ...employeeDetailFixture, ...changes } });
+
+      expect(await screen.findByLabelText('Tài khoản người dùng')).toBeInTheDocument();
+    });
 
     it('leaves the last working day out once the record is no prior leaver', async () => {
       const bodies = answerSaves('/employees');
