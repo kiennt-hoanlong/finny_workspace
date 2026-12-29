@@ -26,34 +26,89 @@ import {
   TIssueEntry,
 } from './journal-issue.rules';
 
-const { Error: ERROR, Warning: WARNING } = EJournalIssueSeverity;
+const { Error: ERROR } = EJournalIssueSeverity;
 const C = EJournalIssueCode;
 
-describe('a value a saved draft keeps (data-design 5.1, M-08)', () => {
+describe('a partner stopped since (FIN-03 QT-11)', () => {
   const stopped = line({ ...EXPENSE_LINE, partnerId: 'partner-stopped' });
-  const issue = (severity: EJournalIssueSeverity): IJournalIssue => ({
-    lineNo: 1,
-    code: C.LineReferenceInactive,
-    severity,
-    field: 'partnerId',
-    params: { reference: 'KH002' },
-  });
-  const savedLines = new Map([['line-1', stopped]]);
+  const kept = {
+    ...withLines(stopped, CASH_LINE),
+    saved: { isDraft: true, currencyCode: 'VND', lines: new Map([['line-1', stopped]]) },
+  };
 
-  it('is saved again with a warning', () => {
-    expect(findDraftIssues(issueCheck({ ...withLines(stopped, CASH_LINE), savedLines }))).toEqual([
-      issue(WARNING),
-    ]);
+  it('is saved and posted on the draft that had it', () => {
+    expect(findDraftIssues(issueCheck(kept))).toEqual([]);
+    expect(findPostingIssues(issueCheck(kept))).toEqual([]);
   });
 
   it('refuses the save when it is picked now', () => {
-    expect(findDraftIssues(issueCheck(withLines(stopped, CASH_LINE)))).toEqual([issue(ERROR)]);
+    expect(findDraftIssues(issueCheck(withLines(stopped, CASH_LINE)))).toEqual([
+      {
+        lineNo: 1,
+        code: C.LineReferenceInactive,
+        severity: ERROR,
+        field: 'partnerId',
+        params: { reference: 'KH002' },
+      },
+    ]);
+  });
+});
+
+describe('what went out of use since the entry was saved (UC 4.2, 4a, 4e; UC 4.4, 6j)', () => {
+  const { voucherType } = issueCheck();
+  const facts: Partial<IJournalIssueCheck> = {
+    accounts: new Map(ACCOUNTS).set(
+      'acc-6427',
+      account('6427', {
+        block: EAccountPostingBlock.NotLeaf,
+        substituteCode: '64271',
+        requiresExpenseItem: true,
+      }),
+    ),
+    voucherType: voucherType === null ? null : { ...voucherType, isActive: false },
+    isCurrencyActive: false,
+  };
+  const saved = {
+    currencyCode: 'VND',
+    lines: new Map([['line-1', EXPENSE_LINE] as const, ['line-2', CASH_LINE] as const]),
+  };
+
+  it('refuses the save and the posting of a draft that still names it', () => {
+    const check = issueCheck({ ...facts, saved: { ...saved, isDraft: true } });
+    const refused: IJournalIssue[] = [
+      {
+        code: C.EntryReferenceInactive,
+        severity: ERROR,
+        field: 'currencyCode',
+        params: { reference: 'VND' },
+      },
+      {
+        code: C.EntryReferenceInactive,
+        severity: ERROR,
+        field: 'documentTypeId',
+        params: { reference: 'PKT' },
+      },
+      {
+        lineNo: 1,
+        code: C.LineAccountNotPostable,
+        severity: ERROR,
+        field: 'accountId',
+        params: {
+          accountCode: '6427',
+          reason: EAccountPostingBlock.NotLeaf,
+          substituteCode: '64271',
+        },
+      },
+    ];
+
+    expect(findDraftIssues(check)).toEqual(refused);
+    expect(findPostingIssues(check)).toEqual(refused);
   });
 
-  it('refuses the posting', () => {
-    expect(findPostingIssues(issueCheck({ ...withLines(stopped, CASH_LINE), savedLines }))).toEqual(
-      [issue(ERROR)],
-    );
+  it('keeps it on an entry in the books that leaves it as it was', () => {
+    const check = issueCheck({ ...facts, saved: { ...saved, isDraft: false } });
+
+    expect(findDraftIssues(check)).toEqual([]);
   });
 });
 
@@ -109,7 +164,7 @@ describe('a reversal: the lines of its original, turned around (UC 4.5, reversal
     const issues = findPostingIssues(issueCheck(facts));
 
     expect(issues.map(({ code, lineNo }) => [code, lineNo])).toEqual([
-      [C.DocumentInfoMissing, undefined],
+      [C.EntryReferenceInactive, undefined],
       [C.LineAccountNotPostable, 1],
       [C.LineDimensionRequired, 1],
       [C.LineReferenceInactive, 1],
@@ -217,7 +272,11 @@ it('asks nothing of the currency of a line whose account the company does not se
       code: C.LineAccountNotPostable,
       severity: ERROR,
       field: 'accountId',
-      params: { accountCode: null, reason: EAccountPostingBlock.Inactive },
+      params: {
+        accountCode: null,
+        reason: EAccountPostingBlock.Inactive,
+        substituteCode: null,
+      },
     },
   ]);
 });

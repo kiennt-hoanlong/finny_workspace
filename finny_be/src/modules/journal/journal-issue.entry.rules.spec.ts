@@ -47,6 +47,7 @@ const ENTRY: TEntry = {
   documentTypeId: 'type-pc',
   documentNumberSource: EDocumentNumberSource.System,
   documentNumber: null,
+  currencyCode: 'VND',
   inputMode: EJournalEntryInputMode.Line,
   lines: [debit(500_000), credit(500_000)],
 };
@@ -60,6 +61,7 @@ const find = (
     period: { period: PERIOD, issue: null },
     firstPeriodStart: '2026-01-01',
     voucherType: VOUCHER_TYPE,
+    isCurrencyActive: true,
     isReversal: false,
     ...facts,
   });
@@ -218,14 +220,46 @@ describe('the document of an entry (QT-09, UC 4.4 exception 5a)', () => {
   it('takes a number the user gives', () => {
     expect(find({ documentNumberSource: Manual, documentNumber: 'PC-0007' })).toEqual([]);
   });
+});
 
-  it('counts a type out of use as no type to post with', () => {
-    expect(find({}, { voucherType: { ...VOUCHER_TYPE, isActive: false } })).toEqual([
-      missing(['documentTypeId']),
+describe('the type and the currency still in use (UC 4.2, 4e)', () => {
+  const inactive = (field: string, reference: string | null): IJournalIssue => ({
+    code: EJournalIssueCode.EntryReferenceInactive,
+    severity: ERROR,
+    field,
+    params: { reference },
+  });
+  const stopped = { voucherType: { ...VOUCHER_TYPE, isActive: false }, isCurrencyActive: false };
+  const saved = (isDraft: boolean, currencyCode = 'VND') => ({ isDraft, currencyCode });
+
+  it('refuses a type out of use, and one that is not found', () => {
+    const { voucherType } = stopped;
+
+    expect(find({}, { voucherType })).toEqual([inactive('documentTypeId', 'PC')]);
+    expect(find({}, { voucherType: null })).toEqual([inactive('documentTypeId', null)]);
+  });
+
+  it('refuses a currency out of use', () => {
+    expect(find({ currencyCode: 'EUR' }, { isCurrencyActive: false })).toEqual([
+      inactive('currencyCode', 'EUR'),
     ]);
   });
 
-  it('refuses to save a type that is not found', () => {
-    expect(find({}, { voucherType: null })).toEqual([missing(['documentTypeId'], ERROR)]);
+  it('asks a draft to choose again, and keeps them on an entry in the books', () => {
+    expect(find({}, { ...stopped, saved: saved(true) })).toEqual([
+      inactive('documentTypeId', 'PC'),
+      inactive('currencyCode', 'VND'),
+    ]);
+    expect(find({}, { ...stopped, saved: saved(false) })).toEqual([]);
+  });
+
+  it('refuses a currency out of use picked for a posted entry', () => {
+    expect(find({ currencyCode: 'EUR' }, { isCurrencyActive: false, saved: saved(false) })).toEqual(
+      [inactive('currencyCode', 'EUR')],
+    );
+  });
+
+  it('does not ask a reversal, which takes those of its original', () => {
+    expect(find({}, { ...stopped, isReversal: true })).toEqual([]);
   });
 });

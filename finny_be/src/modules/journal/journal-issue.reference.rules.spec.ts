@@ -18,7 +18,7 @@ import {
 } from './journal-issue.reference.rules';
 import type { ILineReferences } from './ledger-catalog.service';
 
-const { Error: ERROR, Warning: WARNING } = EJournalIssueSeverity;
+const { Error: ERROR } = EJournalIssueSeverity;
 
 const byId = <TRow extends { id: string }>(...rows: TRow[]): Map<string, TRow> =>
   new Map(rows.map((row) => [row.id, row]));
@@ -115,26 +115,39 @@ const IN_USE: TLineReferenceValues = {
 
 const find = (
   line: Partial<TLineReferenceValues>,
-  savedLine?: Partial<TLineReferenceValues>,
+  saved?: { isDraft: boolean; line: Partial<TLineReferenceValues> },
 ): TLineIssue[] =>
   findReferenceIssues({
     line: { ...NOTHING, ...line },
     references: REFERENCES,
-    savedLine: savedLine === undefined ? undefined : { ...NOTHING, ...savedLine },
+    savedLine: saved === undefined ? undefined : { ...NOTHING, ...saved.line },
+    isDraft: saved?.isDraft ?? true,
   });
 
-const outOfUse = (
-  field: string,
-  reference: string | null,
-  severity: EJournalIssueSeverity = ERROR,
-): TLineIssue => ({
+const onDraft = (line: Partial<TLineReferenceValues>) => ({ isDraft: true, line });
+const onBooks = (line: Partial<TLineReferenceValues>) => ({ isDraft: false, line });
+
+const outOfUse = (field: string, reference: string | null): TLineIssue => ({
   code: EJournalIssueCode.LineReferenceInactive,
-  severity,
+  severity: ERROR,
   field,
   params: { reference },
 });
 
-describe('findReferenceIssues (UC 4.2 exception 4b, M-08)', () => {
+const OUT_OF_USE: [Partial<TLineReferenceValues>, string, string | null][] = [
+  [{ departmentId: 'department-stopped' }, 'departmentId', 'KHO'],
+  [{ departmentId: 'department-of-another-company' }, 'departmentId', null],
+  [{ expenseItemId: 'item-stopped' }, 'expenseItemId', 'CP-CU'],
+  [{ expenseItemId: 'item-new' }, 'expenseItemId', 'CP-MOI'],
+  [{ projectId: 'project-closed' }, 'projectId', 'DA03'],
+  [{ projectId: 'project', projectItemId: 'sub-item-stopped' }, 'projectItemId', 'HM02'],
+  [{ projectId: 'project', projectItemId: 'sub-item-unknown' }, 'projectItemId', null],
+  [{ projectId: 'project', projectItemId: 'sub-item-cost-stopped' }, 'projectItemId', 'HM03'],
+  [{ fundSourceId: 'fund-closed' }, 'fundSourceId', 'VCB-02'],
+  [{ fundSourceId: 'fund-pending' }, 'fundSourceId', 'VCB-03'],
+];
+
+describe('findReferenceIssues (UC 4.2 exception 4e)', () => {
   it('finds nothing wrong with a line that points to nothing', () => {
     expect(find({})).toEqual([]);
   });
@@ -147,16 +160,7 @@ describe('findReferenceIssues (UC 4.2 exception 4b, M-08)', () => {
     [{ partnerId: 'partner-stopped' }, 'partnerId', 'KH002'],
     [{ partnerId: 'partner-merged' }, 'partnerId', 'KH003'],
     [{ partnerId: 'partner-of-another-company' }, 'partnerId', null],
-    [{ departmentId: 'department-stopped' }, 'departmentId', 'KHO'],
-    [{ departmentId: 'department-of-another-company' }, 'departmentId', null],
-    [{ expenseItemId: 'item-stopped' }, 'expenseItemId', 'CP-CU'],
-    [{ expenseItemId: 'item-new' }, 'expenseItemId', 'CP-MOI'],
-    [{ projectId: 'project-closed' }, 'projectId', 'DA03'],
-    [{ projectId: 'project', projectItemId: 'sub-item-stopped' }, 'projectItemId', 'HM02'],
-    [{ projectId: 'project', projectItemId: 'sub-item-unknown' }, 'projectItemId', null],
-    [{ projectId: 'project', projectItemId: 'sub-item-cost-stopped' }, 'projectItemId', 'HM03'],
-    [{ fundSourceId: 'fund-closed' }, 'fundSourceId', 'VCB-02'],
-    [{ fundSourceId: 'fund-pending' }, 'fundSourceId', 'VCB-03'],
+    ...OUT_OF_USE,
   ])('refuses %j at %s', (line, field, reference) => {
     expect(find(line)).toEqual([outOfUse(field, reference)]);
   });
@@ -175,14 +179,6 @@ describe('findReferenceIssues (UC 4.2 exception 4b, M-08)', () => {
         field: 'projectId',
         params: { reference: 'DA04' },
       },
-    ]);
-  });
-
-  it('keeps on a saved line a project that became internal since', () => {
-    const line = { projectId: 'project-internal' };
-
-    expect(find(line, line).map(({ code, severity }) => [code, severity])).toEqual([
-      [EJournalIssueCode.ProjectWithoutCustomer, WARNING],
     ]);
   });
 
@@ -205,32 +201,49 @@ describe('findReferenceIssues: the employee of a line (QT-12 b, UC 4.2 exception
   });
 });
 
-describe('findReferenceIssues: what a saved line keeps (data-design 5.1)', () => {
-  it('saves a draft whose line keeps a partner that stopped since', () => {
-    expect(find({ partnerId: 'partner-stopped' }, { partnerId: 'partner-stopped' })).toEqual([
-      outOfUse('partnerId', 'KH002', WARNING),
-    ]);
+describe('findReferenceIssues: what a line keeps that went out of use since (quy-tac, Sửa)', () => {
+  const stopped = { partnerId: 'partner-stopped' };
+
+  it.each([onDraft, onBooks])('keeps a partner, on a draft too (%p)', (on) => {
+    expect(find(stopped, on(stopped))).toEqual([]);
+    expect(find({ partnerId: 'partner-merged' }, on({ partnerId: 'partner-merged' }))).toEqual([]);
   });
 
-  it('refuses a stopped partner picked in place of another', () => {
-    expect(find({ partnerId: 'partner-stopped' }, { partnerId: 'partner' })).toEqual([
-      outOfUse('partnerId', 'KH002'),
-    ]);
+  it.each([onDraft, onBooks])('refuses a stopped partner in place of another (%p)', (on) => {
+    expect(find(stopped, on({ partnerId: 'partner' }))).toEqual([outOfUse('partnerId', 'KH002')]);
   });
 
-  it('keeps an employee the company no longer has', () => {
+  it.each(OUT_OF_USE)(
+    'asks a draft to choose again, but not the books, with %j',
+    (line, field, reference) => {
+      expect(find(line, onDraft(line))).toEqual([outOfUse(field, reference)]);
+      expect(find(line, onBooks(line))).toEqual([]);
+    },
+  );
+
+  it('keeps in the books an employee the company no longer has, not on a draft', () => {
     const line = { employeeId: 'employee-gone' };
 
-    expect(find(line, line)).toEqual([
-      { code: EJournalIssueCode.LineEmployeeNotInCompany, severity: WARNING, field: 'employeeId' },
+    expect(find(line, onBooks(line))).toEqual([]);
+    expect(find(line, onDraft(line)).map(({ code }) => code)).toEqual([
+      EJournalIssueCode.LineEmployeeNotInCompany,
+    ]);
+  });
+
+  it('keeps in the books a project that became internal since, not on a draft', () => {
+    const line = { projectId: 'project-internal' };
+
+    expect(find(line, onBooks(line))).toEqual([]);
+    expect(find(line, onDraft(line)).map(({ code }) => code)).toEqual([
+      EJournalIssueCode.ProjectWithoutCustomer,
     ]);
   });
 
   it('keeps a sub-item only while its project is kept too', () => {
     const line = { projectId: 'project-other', projectItemId: 'sub-item' };
 
-    expect(find(line, line)).toEqual([outOfUse('projectItemId', 'HM01', WARNING)]);
-    expect(find(line, { ...line, projectId: 'project' })).toEqual([
+    expect(find(line, onBooks(line))).toEqual([]);
+    expect(find(line, onBooks({ ...line, projectId: 'project' }))).toEqual([
       outOfUse('projectItemId', 'HM01'),
     ]);
   });

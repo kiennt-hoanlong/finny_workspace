@@ -287,7 +287,7 @@ export class JournalDraftService {
     const prepared = await this.save.prepare(tx, actor.companyId, input, {
       entryId: id,
       origin: saved.origin,
-      savedLines: toSavedReferences(saved),
+      saved: toSavedReferences(saved),
       savedBookRates: toSavedBookRates(saved),
       lockPeriodIds: [saved.periodId],
       attachedFileCount: input.attachments.length,

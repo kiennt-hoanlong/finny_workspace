@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  EAccountPostingBlock,
   EApiErrorCode,
   EAuditAction,
   EAuditObjectType,
@@ -368,6 +369,107 @@ describe('Journal entries: drafts (e2e)', () => {
       });
       expect(stale.status).toBe(409);
       expect(stale.code).toBe(EApiErrorCode.JournalEntryStale);
+    });
+
+    it('asks to choose again what went out of use, but not a partner (UC 4.2 4a, 4e)', async () => {
+      const { payable } = books.accounts;
+      const draft = await createDraft(entryOf(books, paymentLines(books)));
+      const saveAsItIs = async () => {
+        const { version } = await app.prisma.journalEntry.findUniqueOrThrow({
+          where: { id: draft.id },
+          select: { version: true },
+        });
+        const lines = paymentLines(books).map((line, index) => ({
+          ...line,
+          id: draft.lines[index]?.id,
+        }));
+        return api.update(draft.id, { ...entryOf(books, lines), version });
+      };
+      await app.prisma.partner.update({
+        where: { id: books.partners.minhAn.id },
+        data: { status: 'INACTIVE' },
+      });
+
+      const kept = await saveAsItIs();
+      expect(kept.status).toBe(200);
+      expect(savedJournalEntrySchema.parse(kept.data).issues).toEqual([]);
+
+      await app.prisma.account.update({ where: { id: payable.id }, data: { status: 'INACTIVE' } });
+      await app.prisma.cashSource.update({
+        where: { id: books.vietcombankId },
+        data: { status: 'INACTIVE' },
+      });
+      await app.prisma.voucherType.update({
+        where: { id: books.voucherType.id },
+        data: { status: 'INACTIVE' },
+      });
+
+      const refused = await saveAsItIs();
+      expect(refused.status).toBe(422);
+      expect(issuesRefusalSchema.parse(refused.body).details).toEqual([
+        {
+          code: EJournalIssueCode.EntryReferenceInactive,
+          severity: EJournalIssueSeverity.Error,
+          field: 'documentTypeId',
+          params: { reference: books.voucherType.code },
+        },
+        {
+          lineNo: 1,
+          code: EJournalIssueCode.LineAccountNotPostable,
+          severity: EJournalIssueSeverity.Error,
+          field: 'accountId',
+          params: {
+            accountCode: '331',
+            reason: EAccountPostingBlock.Inactive,
+            substituteCode: null,
+          },
+        },
+        {
+          lineNo: 2,
+          code: EJournalIssueCode.LineReferenceInactive,
+          severity: EJournalIssueSeverity.Error,
+          field: 'fundSourceId',
+          params: { reference: 'VCB' },
+        },
+      ]);
+    });
+
+    it('takes a fund source of the account or of one above it, no other (UC 4.2 4f)', async () => {
+      const addCash = (code: string, parentId: string | null) =>
+        app.prisma.account.create({
+          data: {
+            code,
+            name: `Tài khoản ${code}`,
+            level: parentId === null ? 1 : 2,
+            parentId,
+            type: 'ASSET',
+            balanceNature: 'DEBIT',
+            requiresCashSource: true,
+          },
+        });
+      const dong = await addCash('1121', books.accounts.bank.id);
+      const cash = await addCash('111', null);
+      const paidFrom = (account: typeof cash) =>
+        api.create(
+          entryOf(books, [
+            lineOf(books.accounts.expense, { debit: 5_000 }),
+            lineOf(account, { credit: 5_000 }, { fundSourceId: books.vietcombankId }),
+          ]),
+        );
+
+      expect((await paidFrom(dong)).status).toBe(201);
+
+      const refused = await paidFrom(cash);
+      expect(refused.status).toBe(422);
+      expect(issuesRefusalSchema.parse(refused.body).details).toEqual([
+        {
+          lineNo: 2,
+          code: EJournalIssueCode.LineFundSourceOtherAccount,
+          severity: EJournalIssueSeverity.Error,
+          field: 'fundSourceId',
+          params: { reference: 'VCB', accountCode: '111' },
+        },
+      ]);
     });
 
     it('refuses a line of another entry, and an entry of another company with 404', async () => {

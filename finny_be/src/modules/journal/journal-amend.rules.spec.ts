@@ -276,37 +276,28 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
   });
 
   describe('findAmendIssues (5.4 step 4)', () => {
-    it('refuses everything a posting refuses, but the kept number and a kept partner', () => {
-      const issues = findAmendIssues(
-        [
-          {
-            code: EJournalIssueCode.DocumentNumberDuplicate,
-            severity: WARNING,
-            field: 'documentNumber',
-          },
-          {
-            code: EJournalIssueCode.LineReferenceInactive,
-            severity: ERROR,
-            lineNo: 3,
-            field: 'partnerId',
-          },
-          {
-            code: EJournalIssueCode.LineReferenceInactive,
-            severity: WARNING,
-            lineNo: 4,
-            field: 'partnerId',
-          },
-          {
-            code: EJournalIssueCode.DocumentInfoMissing,
-            severity: WARNING,
-            params: { missing: ['documentDate', 'documentNumber'] },
-          },
-        ],
-        new Set([3]),
-      );
+    it('refuses everything a posting refuses, but the kept number', () => {
+      const issues = findAmendIssues([
+        {
+          code: EJournalIssueCode.DocumentNumberDuplicate,
+          severity: WARNING,
+          field: 'documentNumber',
+        },
+        {
+          code: EJournalIssueCode.LinePartyRequired,
+          severity: WARNING,
+          lineNo: 4,
+          field: 'partnerId',
+        },
+        {
+          code: EJournalIssueCode.DocumentInfoMissing,
+          severity: WARNING,
+          params: { missing: ['documentDate', 'documentNumber'] },
+        },
+      ]);
       expect(issues).toEqual([
         {
-          code: EJournalIssueCode.LineReferenceInactive,
+          code: EJournalIssueCode.LinePartyRequired,
           severity: ERROR,
           lineNo: 4,
           field: 'partnerId',
@@ -321,16 +312,13 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
 
     it('drops a missing document number alone', () => {
       expect(
-        findAmendIssues(
-          [
-            {
-              code: EJournalIssueCode.DocumentInfoMissing,
-              severity: WARNING,
-              params: { missing: ['documentNumber'] },
-            },
-          ],
-          new Set(),
-        ),
+        findAmendIssues([
+          {
+            code: EJournalIssueCode.DocumentInfoMissing,
+            severity: WARNING,
+            params: { missing: ['documentNumber'] },
+          },
+        ]),
       ).toEqual([]);
     });
   });

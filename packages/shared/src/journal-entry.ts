@@ -179,7 +179,15 @@ export const EJournalIssueCode = {
   DocumentNumberExceedsSequence: 'DOCUMENT_NUMBER_EXCEEDS_SEQUENCE',
   /** QT-10 g. `params.documentTypeName`, `params.cycleKey`, `params.lockedPeriod` (`YYYY-MM`). */
   DocumentSequenceClosed: 'DOCUMENT_SEQUENCE_CLOSED',
-  /** `params.accountCode`, `params.reason`: an `EAccountPostingBlock`. */
+  /**
+   * UC 4.2, 4e, in the general part: `field` is `documentTypeId` or `currencyCode`, no longer in
+   * use. `params.reference`: its code, `null` for one that is not found.
+   */
+  EntryReferenceInactive: 'ENTRY_REFERENCE_INACTIVE',
+  /**
+   * `params.accountCode`, `params.reason`: an `EAccountPostingBlock`. `params.substituteCode`: the
+   * account below it to choose instead, `null` when there is none (MSG-CHUNG-54).
+   */
   LineAccountNotPostable: 'LINE_ACCOUNT_NOT_POSTABLE',
   /** `params.accountCode`. Reversals and payroll imports are let through (QT-68). */
   LineAccountManualBlocked: 'LINE_ACCOUNT_MANUAL_BLOCKED',
@@ -189,8 +197,16 @@ export const EJournalIssueCode = {
   LineFundSourceRequired: 'LINE_FUND_SOURCE_REQUIRED',
   /** QT-14a, QT-15. `params.dimension`: an `EJournalLineDimension`. */
   LineDimensionRequired: 'LINE_DIMENSION_REQUIRED',
-  /** `field` names the partner, fund source, item... that is no longer in use. */
+  /**
+   * UC 4.2, 4e: `field` names the fund source, item, project... that is no longer in use.
+   * `params.reference`: its code, `null` for one that is not found at the company.
+   */
   LineReferenceInactive: 'LINE_REFERENCE_INACTIVE',
+  /**
+   * UC 4.2, 4f: the fund source is neither of the account of the line nor of one above it.
+   * `params.reference`: its code; `params.accountCode`: the account of the line.
+   */
+  LineFundSourceOtherAccount: 'LINE_FUND_SOURCE_OTHER_ACCOUNT',
   /** QT-12 b. */
   LineEmployeeNotInCompany: 'LINE_EMPLOYEE_NOT_IN_COMPANY',
   /** FIN-02 4.15 3d (QT-40 b): `field` is `projectId`, an internal project. `params.reference`: its code. */

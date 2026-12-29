@@ -18,13 +18,15 @@ import { TLineIssue } from './journal-issue.reference.rules';
 import { composeDimensionIssue } from './journal-issue.requirement.rules';
 import type { ILineReferences, IPostingAccount } from './ledger-catalog.service';
 
-const { Error: ERROR, Warning: WARNING } = EJournalIssueSeverity;
+const { Error: ERROR } = EJournalIssueSeverity;
 
 const ACCOUNT: IPostingAccount = {
   id: 'account',
   code: '6427',
   name: 'Chi phí dịch vụ mua ngoài',
+  parentIds: [],
   block: null,
+  substituteCode: null,
   manualControl: EManualEntryControl.Free,
   balanceNature: BalanceNature.DEBIT,
   tracksPartner: false,
@@ -69,7 +71,9 @@ const REFERENCES: ILineReferences = {
 interface ICase {
   line?: Partial<IJournalEntryLineInput>;
   account?: Partial<IPostingAccount> | null;
-  check?: Partial<Pick<ILineIssueCheck, 'documentDate' | 'isManualBlockApplied' | 'savedLine'>>;
+  check?: Partial<
+    Pick<ILineIssueCheck, 'documentDate' | 'isManualBlockApplied' | 'savedLine' | 'isDraft'>
+  >;
 }
 
 const find = ({ line, account, check }: ICase = {}): TLineIssue[] =>
@@ -80,6 +84,7 @@ const find = ({ line, account, check }: ICase = {}): TLineIssue[] =>
     documentDate: '2026-07-10',
     isManualBlockApplied: true,
     savedLine: undefined,
+    isDraft: true,
     ...check,
   });
 
@@ -116,12 +121,12 @@ describe('the account of a line (QT-14b, UC 4.2 exception 4a)', () => {
   const refused = (
     accountCode: string | null,
     reason: EAccountPostingBlock,
-    severity: EJournalIssueSeverity = ERROR,
+    substituteCode: string | null = null,
   ): TLineIssue => ({
     code: EJournalIssueCode.LineAccountNotPostable,
-    severity,
+    severity: ERROR,
     field: 'accountId',
-    params: { accountCode, reason },
+    params: { accountCode, reason, substituteCode },
   });
 
   it.each(Object.values(EAccountPostingBlock))('refuses an account that is %s', (block) => {
@@ -132,36 +137,42 @@ describe('the account of a line (QT-14b, UC 4.2 exception 4a)', () => {
     expect(find({ account: null })).toEqual([refused(null, EAccountPostingBlock.Inactive)]);
   });
 
-  it('saves a draft whose line keeps an account that stopped since (data-design 5.1)', () => {
-    const issues = find({
-      account: { block: EAccountPostingBlock.Inactive },
-      check: { savedLine: { ...LINE } },
-    });
+  it('names the account to choose instead (MSG-CHUNG-54)', () => {
+    const account = { block: EAccountPostingBlock.NotLeaf, substituteCode: '64271' };
 
-    expect(issues).toEqual([refused('6427', EAccountPostingBlock.Inactive, WARNING)]);
+    expect(find({ account })).toEqual([refused('6427', EAccountPostingBlock.NotLeaf, '64271')]);
   });
 
-  it('refuses a stopped account picked in place of another', () => {
+  it('asks a draft to choose again once its account stopped', () => {
     const issues = find({
       account: { block: EAccountPostingBlock.Inactive },
-      check: { savedLine: { ...LINE, accountId: 'account-before' } },
+      check: { savedLine: LINE },
     });
 
     expect(issues).toEqual([refused('6427', EAccountPostingBlock.Inactive)]);
+  });
+
+  it('asks a posted entry only of a line whose account changed (UC 4.5, 4a)', () => {
+    const account = { block: EAccountPostingBlock.Inactive };
+    const amended = (accountId: string) =>
+      find({ account, check: { savedLine: { ...LINE, accountId }, isDraft: false } });
+
+    expect(amended('account')).toEqual([]);
+    expect(amended('account-before')).toEqual([refused('6427', EAccountPostingBlock.Inactive)]);
   });
 });
 
 describe('the level "Chặn" of an account (QT-68, UC 4.2 exception 4d)', () => {
   const blocked = { manualControl: EManualEntryControl.Blocked };
-  const issue = (severity: EJournalIssueSeverity): TLineIssue => ({
+  const issue: TLineIssue = {
     code: EJournalIssueCode.LineAccountManualBlocked,
-    severity,
+    severity: ERROR,
     field: 'accountId',
     params: { accountCode: '6427' },
-  });
+  };
 
   it('refuses a line made by hand', () => {
-    expect(find({ account: blocked })).toEqual([issue(ERROR)]);
+    expect(find({ account: blocked })).toEqual([issue]);
   });
 
   it('lets a sensitive account through', () => {
@@ -172,8 +183,11 @@ describe('the level "Chặn" of an account (QT-68, UC 4.2 exception 4d)', () => 
     expect(find({ account: blocked, check: { isManualBlockApplied: false } })).toEqual([]);
   });
 
-  it('saves a draft whose line was on the account before it was blocked', () => {
-    expect(find({ account: blocked, check: { savedLine: { ...LINE } } })).toEqual([issue(WARNING)]);
+  it('refuses a draft that was on the account before it was blocked, not a posted entry', () => {
+    const check = { savedLine: LINE };
+
+    expect(find({ account: blocked, check })).toEqual([issue]);
+    expect(find({ account: blocked, check: { ...check, isDraft: false } })).toEqual([]);
   });
 });
 

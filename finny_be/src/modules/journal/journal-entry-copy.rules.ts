@@ -81,6 +81,7 @@ export const clearUnusableReferences = (
     },
     references,
     savedLine: undefined,
+    isDraft: true,
   });
   const flagged = new Set(issues.map(({ field }) => field));
   if (flagged.has('projectId') && line.projectItem !== null) {

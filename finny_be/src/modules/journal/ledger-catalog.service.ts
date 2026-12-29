@@ -16,7 +16,9 @@ import {
   ProjectStatus,
   ReportTemplate,
 } from '@prisma/client';
+import { collectAncestors } from '../../common/rules/tree';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
+import { findSubstituteCode } from '../accounts/account-usability.rules';
 import { composePostableIds, findAccountPostingBlock } from '../accounts/account.rules';
 import { visibleAt } from '../accounts/account.view';
 import { CashFlowMappingLookupService } from '../cash-flow-mappings/cash-flow-mapping-lookup.service';
@@ -98,13 +100,19 @@ const ACCOUNT_SELECT = {
   isForeignMonetaryItem: true,
 } satisfies Prisma.AccountSelect;
 
+type TAccountRow = Prisma.AccountGetPayload<{ select: typeof ACCOUNT_SELECT }>;
+
 /** An account as posting sees it at one company. The dimensions are those it asks for today. */
 export interface IPostingAccount {
   id: string;
   code: string;
   name: string;
+  /** The accounts above it, its parent first: a fund source of one of them is its own too. */
+  parentIds: readonly string[];
   /** Why no line may be written to it, or null. */
   block: EAccountPostingBlock | null;
+  /** Blocked: the account below it to choose instead, own accounts of the company included. */
+  substituteCode: string | null;
   manualControl: EManualEntryControl;
   balanceNature: BalanceNature | null;
   tracksPartner: boolean;
@@ -389,21 +397,30 @@ export class LedgerCatalogService {
       select: ACCOUNT_SELECT,
     });
     const postableIds = composePostableIds(chart, companyId);
+    const parentOf = new Map(chart.map((account) => [account.id, account.parentId]));
+    const blockOf = (account: TAccountRow): EAccountPostingBlock | null =>
+      findAccountPostingBlock({
+        isPostable: postableIds.has(account.id),
+        status: account.status,
+        postingLocked: account.postingLocked,
+      });
     const asked = new Set(accountIds);
     return new Map(
       chart
         .filter((account) => asked.has(account.id))
-        .map((account) => [
+        .map((account) => ({ account, block: blockOf(account) }))
+        .map(({ account, block }) => [
           account.id,
           {
             id: account.id,
             code: account.code,
             name: account.name,
-            block: findAccountPostingBlock({
-              isPostable: postableIds.has(account.id),
-              status: account.status,
-              postingLocked: account.postingLocked,
-            }),
+            parentIds: collectAncestors(account.id, parentOf),
+            block,
+            substituteCode:
+              block === null
+                ? null
+                : findSubstituteCode(chart, account.id, (below) => blockOf(below) === null),
             manualControl: account.manualControlLevel,
             balanceNature: account.balanceNature,
             tracksPartner: account.tracksPartner,

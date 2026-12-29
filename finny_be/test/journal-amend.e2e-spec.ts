@@ -541,6 +541,47 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       expect(await app.prisma.journalEntryRevision.count()).toBe(0);
     });
 
+    it('keeps what went out of use since, and refuses it where it is chosen now', async () => {
+      const entry = await postEntry(paymentLines(books));
+      await app.prisma.account.update({
+        where: { id: books.accounts.payable.id },
+        data: { status: 'INACTIVE' },
+      });
+      await app.prisma.cashSource.update({
+        where: { id: books.vietcombankId },
+        data: { status: 'INACTIVE' },
+      });
+      await app.prisma.voucherType.update({
+        where: { id: books.voucherType.id },
+        data: { status: 'INACTIVE' },
+      });
+      await app.prisma.partner.updateMany({ data: { status: 'INACTIVE' } });
+      const amend = (version: number, lines: IJournalEntryLineInput[]) =>
+        g3.amend(entry.id, {
+          version,
+          reason: 'Sửa diễn giải',
+          entry: amendedOf(entry, lines, { description: 'Trả tiền Minh An' }),
+        });
+
+      const kept = await amend(entry.version, paymentLines(books));
+      expect(kept.status).toBe(200);
+
+      const { version } = amendedSchema.parse(kept.data).entry;
+      const [debt, money] = paymentLines(books);
+      if (debt === undefined || money === undefined) throw new Error('The entry has two lines');
+      const otherPartner = { ...debt, partnerId: books.partners.songHong.id };
+      const refused = await amend(version, [otherPartner, money]);
+      expect(refused.status).toBe(422);
+      expect(issuesRefusalSchema.parse(refused.body).details).toEqual([
+        expect.objectContaining({
+          code: EJournalIssueCode.LineReferenceInactive,
+          lineNo: 1,
+          field: 'partnerId',
+          params: { reference: 'DT00150' },
+        }),
+      ]);
+    });
+
     it('undoes the split of a cash line whose amount changes, and says so (QT-79)', async () => {
       const entry = await postEntry(paymentLines(books));
       const [line] = entry.cashFlowLines;

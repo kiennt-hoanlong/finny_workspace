@@ -251,25 +251,12 @@ export const findReversalDateIssues = (
 };
 
 /**
- * QT-25 last paragraph, data-design 5.4 step 4: the checks of posting run on the amended entry,
- * all refusing, but for what an amendment does not change. The document number stays as it was
- * posted (QT-63 b), and a line that keeps its id and its partner is not refused for a partner gone
- * out of use since.
+ * UC 4.5, 4a, data-design 5.4 step 4: the checks of posting run on the amended entry, all refusing,
+ * but for the document number, which stays as it was posted (QT-63 b).
  */
-export const findAmendIssues = (
-  issues: readonly IJournalIssue[],
-  keptPartnerLineNos: ReadonlySet<number>,
-): IJournalIssue[] =>
+export const findAmendIssues = (issues: readonly IJournalIssue[]): IJournalIssue[] =>
   issues.flatMap((issue): IJournalIssue[] => {
     if (issue.field === 'documentNumber') {
-      return [];
-    }
-    const isKeptPartner =
-      issue.code === EJournalIssueCode.LineReferenceInactive &&
-      issue.field === 'partnerId' &&
-      issue.lineNo !== undefined &&
-      keptPartnerLineNos.has(issue.lineNo);
-    if (isKeptPartner) {
       return [];
     }
     const missing = issue.params?.missing;
