@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E103, E104, E105, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E95). Trước đó: 2026-12-28 (E83, E90, E91; E92 đến E94 của TASK-1360); 2026-12-25 (H40 đến H45, E51 đến E68, R25 đến R32 của TASK-1318; H46 đến H52, E69 đến E89, R33 đến R46 của TASK-1358; H37 đến H39, E43 đến E50, R22 đến R24 của TASK-1311 chạy 2026-12-24; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
+Last run: 2026-12-29 (E106, E107 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E103, E104, E105, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E95). Trước đó: 2026-12-28 (E83, E90, E91; E92 đến E94 của TASK-1360); 2026-12-25 (H40 đến H45, E51 đến E68, R25 đến R32 của TASK-1318; H46 đến H52, E69 đến E89, R33 đến R46 của TASK-1358; H37 đến H39, E43 đến E50, R22 đến R24 của TASK-1311 chạy 2026-12-24; H31 đến H36, E29 đến E42, R21 của TASK-1236 chạy 2026-12-23; các case khác chạy 2026-12-10)
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -72,6 +72,7 @@ Coverage của phần bổ sung TASK-1358 (H46 đến H52, E69 đến E89, R33 �
 | Câu hỏi mở | Không còn. Ô nạp sẵn và chữ cột Việc (câu 9), hai người sửa cùng lúc (câu 10), danh sách mục menu và tên gốc (câu 11): chủ dự án chốt 2026-12-25, theo đề xuất | — | E79, E75, R36, E85; story câu 12 đến 14 |
 | Rà soát 28/12/2026 | Ô lọc Từ ngày gõ ngày không có thật ở lượt đăng nhập, lịch sử hồ sơ nhân viên, đối soát số dư; phần chung ở FIN-02 US-02 | 3/3 | E95 |
 | Trạng thái (TASK-1430) | Phiên Đang mở của người đã nghỉ mọi nơi, còn làm một nơi, chưa có hồ sơ, làm việc lại; phiên Hết hạn, Đã kết thúc của người đã nghỉ | 6/6 | E96, E97 |
+| Bảng quyết định (TASK-1459) | Khoảng ngày của lượt đăng nhập: ngược, nhập ô nào trước; ngược từ địa chỉ trang; một ô sai ngày khi đang lọc, ô kia đúng | 4/4 | E106, E107 |
 
 Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại lỗi, C5 Hủy và Esc, C6 rời trang, lệnh lưu trả lời muộn):
 
@@ -276,6 +277,8 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E103, E104, E1
 | E103 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Ma trận: Lưu, bước tóm tắt chậm; "Hủy", "Vẫn rời đi"; tóm tắt về. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Không mở hộp mật khẩu, không ô nào chưa lưu, không lưu gì | PASS |
 | E104 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Gán vai trò, câu hỏi kiêm nhiệm về khi đang hỏi rời đi; "Ở lại". Kiểm: test frontend (`fin01-coverage.test.tsx`) | Chỉ một hộp hỏi tại một thời điểm; trả lời xong mới hỏi kiêm nhiệm | PASS |
 | E105 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Lưu ma trận chậm, đóng hộp mật khẩu, bấm "Hủy" hoặc vai trò khác, lệnh lưu xong. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Hộp hỏi tự đóng, vẫn ở vai trò đang xem | PASS |
+| E106 | Bảng 3.8 khoảng ngày ngược | TASK-1459. Tab Lượt đăng nhập đang lọc theo email và cách đăng nhập; nhập Đến ngày 23/12/2026 rồi Từ ngày 28/12/2026, và theo thứ tự ngược lại; tải lại trang. Kiểm: test frontend, app thật | Hiện "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; bỏ lọc theo ngày, danh sách như khi chưa nhập ngày, bộ lọc khác giữ nguyên; tải lại vẫn vậy | PASS |
+| E107 | MSG-CHUNG-16 | TASK-1459. Tab Lượt đăng nhập đang lọc theo Từ ngày; bôi đen ô đó và gõ 31/06/2027, rời ô; nhập Đến ngày hợp lệ; sửa Từ ngày cho đúng. Kiểm: test frontend, app thật (đến bước rời ô) | Câu dưới ô, danh sách giữ kết quả đang có, không gọi API, kể cả khi nhập Đến ngày; ô Từ ngày đúng lại thì lọc theo cả hai | PASS |
 | R33 | S1a, MSG-CHUNG-14 | TASK-1358. Trong hộp Sửa, xóa trống ô Tên vai trò rồi bấm Lưu; gõ toàn khoảng trắng rồi bấm Lưu. Kiểm: test frontend | Câu S1a hiện dưới ô, ô tô đỏ, hộp vẫn mở; không lưu, không có dòng nhật ký | PASS |
 | R34 | S1b, trùng vai trò | TASK-1358. Đổi tên vai trò Thủ quỹ thành "kế toán" (khác hoa thường với vai trò Kế toán). Kiểm: test frontend, e2e | Câu S1b thứ nhất nêu tên hiển thị của vai trò đang dùng tên đó, hiện dưới ô; không lưu, không tin, không dòng nhật ký; hộp giữ chữ đã gõ | PASS |
 | R35 | S1b, trùng mục menu | TASK-1358. Đổi tên một vai trò thành "nhân viên". Kiểm: test frontend, e2e | Câu S1b thứ hai nêu tên màn hình "Nhân viên"; không lưu | PASS |
@@ -361,6 +364,8 @@ TASK-1358, chạy 2026-12-25:
 - artifacts/R37-buoc-1-loi-giua-chung.png, artifacts/R38-buoc-1-mat-ket-noi.png: R37, R38.
 - artifacts/R40-buoc-1-phap-nhan-ngung-hoat-dong.png: R40, không có nút Sửa, vẫn mở được lịch sử.
 - artifacts/R46-buoc-1-phien-da-ket-thuc.png: R46, về màn hình đăng nhập với câu 6a.
+- artifacts/E106-buoc-2-khoang-nguoc.png, artifacts/E106-kich-thuoc-390.png: E106, câu báo dưới thanh lọc, hiện đủ ba lượt của email đang lọc.
+- artifacts/E107-buoc-1-ngay-sai-giu-danh-sach.png: E107, câu dưới ô, danh sách giữ nguyên.
 
 ## Ghi chú kết quả
 

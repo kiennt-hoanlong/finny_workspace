@@ -44,6 +44,7 @@ import {
   registerClerk,
   storeEvidence,
 } from './support/journal-books';
+import { readChangeByCaller, readChangeByOther } from './support/journal-changes';
 import {
   issuesRefusalSchema,
   journalEntryDetailSchema,
@@ -249,28 +250,10 @@ describe('Journal entries: corrections after posting (e2e)', () => {
   const openNextYear = () => openYear(2028, { number: 1, from: '2028-01-01', to: '2028-01-31' });
 
   /** The refusal of UC 4.5 4b when `corrector` made the last change of `id` (MSG-CHUNG-03). */
-  const changedByCorrector = async (id: string) => {
-    const { entryNumber, updatedAt } = await app.prisma.journalEntry.findUniqueOrThrow({
-      where: { id },
-      select: { entryNumber: true, updatedAt: true },
-    });
-    return {
-      code: EApiErrorCode.JournalEntryChangedByYou,
-      mentions: [entryNumber, updatedAt.toISOString()],
-    };
-  };
+  const changedByCorrector = (id: string) => readChangeByCaller(app, id);
 
   /** The same when someone else made it, by `role`: '' when that is not told (MSG-CHUNG-02). */
-  const changedByOther = async (id: string, role: CompanyRole | '') => {
-    const { entryNumber, updatedAt, updatedBy } = await app.prisma.journalEntry.findUniqueOrThrow({
-      where: { id },
-      select: { entryNumber: true, updatedAt: true, updatedBy: { select: { name: true } } },
-    });
-    return {
-      code: EApiErrorCode.JournalEntryChanged,
-      mentions: [entryNumber, updatedBy.name, role, updatedAt.toISOString()],
-    };
-  };
+  const changedByOther = (id: string, role: CompanyRole | '') => readChangeByOther(app, id, role);
 
   beforeAll(async () => {
     app = await startApp();
@@ -572,6 +555,47 @@ describe('Journal entries: corrections after posting (e2e)', () => {
         details: [{ code: EJournalBlockerCode.PeriodLocked, params: { period: '2027-01' } }],
       });
       expect(await app.prisma.journalEntryRevision.count()).toBe(0);
+    });
+
+    it('keeps what went out of use since, and refuses it where it is chosen now', async () => {
+      const entry = await postEntry(paymentLines(books));
+      await app.prisma.account.update({
+        where: { id: books.accounts.payable.id },
+        data: { status: 'INACTIVE' },
+      });
+      await app.prisma.cashSource.update({
+        where: { id: books.vietcombankId },
+        data: { status: 'INACTIVE' },
+      });
+      await app.prisma.voucherType.update({
+        where: { id: books.voucherType.id },
+        data: { status: 'INACTIVE' },
+      });
+      await app.prisma.partner.updateMany({ data: { status: 'INACTIVE' } });
+      const amend = (version: number, lines: IJournalEntryLineInput[]) =>
+        g3.amend(entry.id, {
+          version,
+          reason: 'Sửa diễn giải',
+          entry: amendedOf(entry, lines, { description: 'Trả tiền Minh An' }),
+        });
+
+      const kept = await amend(entry.version, paymentLines(books));
+      expect(kept.status).toBe(200);
+
+      const { version } = amendedSchema.parse(kept.data).entry;
+      const [debt, money] = paymentLines(books);
+      if (debt === undefined || money === undefined) throw new Error('The entry has two lines');
+      const otherPartner = { ...debt, partnerId: books.partners.songHong.id };
+      const refused = await amend(version, [otherPartner, money]);
+      expect(refused.status).toBe(422);
+      expect(issuesRefusalSchema.parse(refused.body).details).toEqual([
+        expect.objectContaining({
+          code: EJournalIssueCode.LineReferenceInactive,
+          lineNo: 1,
+          field: 'partnerId',
+          params: { reference: 'DT00150' },
+        }),
+      ]);
     });
 
     it('undoes the split of a cash line whose amount changes, and says so (QT-79)', async () => {

@@ -4,7 +4,6 @@ import {
   ICodedRef,
   IJournalEntryCopy,
   IJournalEntryLine,
-  TJournalEntryCopyLine,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { CatalogStatus } from '@prisma/client';
@@ -14,21 +13,25 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
 import { JournalBookRateService } from './journal-book-rate.service';
-import { clearUnusableReferences, isCopyAllowed, refillCurrency } from './journal-entry-copy.rules';
+import {
+  clearUnusableReferences,
+  isCopyAllowed,
+  refillCurrency,
+  TCopiedLine,
+} from './journal-entry-copy.rules';
 import { journalEntryErrors } from './journal-entry.errors';
 import { ENTRY_VIEW_SELECT, toJournalEntryView } from './journal-entry.view';
 import { LedgerCatalogService } from './ledger-catalog.service';
 
-const idsOf = (
-  lines: readonly TJournalEntryCopyLine[],
-  pick: (line: TJournalEntryCopyLine) => ICodedRef | null,
-) => [...new Set(lines.flatMap((line) => pick(line)?.id ?? []))];
+const idsOf = (lines: readonly TCopiedLine[], pick: (line: TCopiedLine) => ICodedRef | null) => [
+  ...new Set(lines.flatMap((line) => pick(line)?.id ?? [])),
+];
 
 /**
  * A line of the entry as the form of a new one takes it, field by field: what saving gives a line
- * (its id, the contra accounts, the suggested book rate) is left out.
+ * (its id, the contra accounts, the suggested book rate) is left out, and so is its due date.
  */
-const toCopyLine = (line: IJournalEntryLine): TJournalEntryCopyLine => ({
+const toCopiedLine = (line: IJournalEntryLine): TCopiedLine => ({
   lineNo: line.lineNo,
   pairNo: line.pairNo,
   account: line.account,
@@ -41,7 +44,7 @@ const toCopyLine = (line: IJournalEntryLine): TJournalEntryCopyLine => ({
   project: line.project,
   projectItem: line.projectItem,
   fundSource: line.fundSource,
-  dueDate: line.dueDate,
+  dueDate: null,
   foreignAmount: line.foreignAmount,
   lineExchangeRate: line.lineExchangeRate,
   rateType: line.rateType,
@@ -56,8 +59,8 @@ const toCopyLine = (line: IJournalEntryLine): TJournalEntryCopyLine => ({
  *
  * Copied: the description, the document type, the currency, the sample transaction, the way of
  * typing and the lines with their dimensions, as the caller may read them (QT-59 d). Not copied:
- * the numbers and the files (QT-77 b). Both dates are today (QT-77 c), and money paid out of a
- * foreign-currency source at "Ghi sổ" is filled in at the book rate of today.
+ * the numbers, the files (QT-77 b) and the due dates. Both dates are today (QT-77 c), and money paid
+ * out of a foreign-currency source at "Ghi sổ" is filled in at the book rate of today.
  */
 @Injectable()
 export class JournalEntryCopyService {
@@ -86,7 +89,7 @@ export class JournalEntryCopyService {
       throw journalEntryErrors.rejected(`copyKind: this entry cannot be copied as ${copyKind}`);
     }
     const entry = toJournalEntryView(row, { canSeePayroll: seesPayroll(access) });
-    const lines = entry.lines.map(toCopyLine);
+    const lines = entry.lines.map(toCopiedLine);
     const [references, accounts, documentTypeInUse, templateInUse] = await Promise.all([
       this.catalog.readLineReferences(this.prisma, companyId, {
         partnerIds: idsOf(lines, ({ partner }) => partner),
@@ -106,23 +109,29 @@ export class JournalEntryCopyService {
       this.isDocumentTypeInUse(companyId, entry.documentType),
       this.isTemplateInUse(entry.template),
     ]);
+    const copies = lines.map((line) => {
+      const account = accounts.get(line.account.id);
+      return {
+        accountId: line.account.id,
+        account,
+        ...clearUnusableReferences(line, { account, references }),
+      };
+    });
     const clearedFields: IClearedJournalField[] = [
       ...(documentTypeInUse ? [] : [{ lineNo: null, field: 'documentTypeId' }]),
       ...(templateInUse ? [] : [{ lineNo: null, field: 'templateId' }]),
+      ...copies.flatMap(({ line: { lineNo }, cleared }) =>
+        cleared.map((field) => ({ lineNo, field })),
+      ),
     ];
-    const usableLines = lines.map((line) => {
-      const { line: kept, cleared } = clearUnusableReferences(line, references);
-      clearedFields.push(...cleared.map((field) => ({ lineNo: line.lineNo, field })));
-      return kept;
-    });
     const today = calendarDateOf(now);
     const bookRates = await this.bookRates.suggest(
       this.prisma,
       companyId,
       { postingDate: today },
-      usableLines.map((line) => ({
+      copies.map(({ line, accountId }) => ({
         ...line,
-        accountId: line.account.id,
+        accountId,
         fundSourceId: line.fundSource?.id ?? null,
       })),
       { accounts },
@@ -138,10 +147,10 @@ export class JournalEntryCopyService {
       exchangeRate: entry.exchangeRate,
       template: templateInUse ? entry.template : null,
       inputMode: entry.inputMode,
-      lines: usableLines.map((line, index) =>
+      lines: copies.map(({ line, account }, index) =>
         refillCurrency(line, {
           entryCurrency: entry.currencyCode,
-          account: accounts.get(line.account.id),
+          account,
           bookRate: bookRates[index] ?? null,
         }),
       ),

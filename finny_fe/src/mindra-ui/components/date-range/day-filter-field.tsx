@@ -8,7 +8,7 @@ import type { TDayFilter } from '../../hooks';
 
 interface IDayFilterBoxProps {
   /** The state of the box, of `useDayFilter`, for an owner that clears it too. */
-  filter: TDayFilter;
+  filter: Pick<TDayFilter, 'box' | 'hasDraft'>;
   label: string;
   /** The label only names the box, which shows it as its placeholder, as in a toolbar. */
   isLabelHidden?: boolean;

@@ -926,6 +926,15 @@ describe('Ledger books (e2e)', () => {
       expect(searched.lines).toEqual([]);
     });
 
+    it('is told in full to HR, who holds nothing but "Xem" of the books', async () => {
+      const { payable } = await postPay();
+      const hr = await registerClerk(app, books.company, CompanyRole.HR, [View]);
+
+      expect(await readLedger(payable.id, JANUARY, hr)).toEqual(
+        await readLedger(payable.id, JANUARY),
+      );
+    });
+
     it('is one row on an expense account too, whatever team or project is asked for', async () => {
       const { an } = await postPay();
       const item = await addExpenseItem('LUONG', 'Lương và các khoản trích theo lương');

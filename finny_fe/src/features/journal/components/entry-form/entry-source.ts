@@ -106,6 +106,7 @@ export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
     postingDate: source.postingDate,
     documentDate: source.documentDate,
     documentTypeId: source.documentType?.id ?? '',
+    savedType: source.documentType,
     documentNumberSource: EDocumentNumberSource.System,
     documentNumber: '',
     description: source.description,

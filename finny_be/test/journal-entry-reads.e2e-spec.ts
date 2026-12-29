@@ -561,7 +561,10 @@ describe('Journal entries: reads around the form (e2e)', () => {
       get(`/journal-entries/${id}/copy-template?copyKind=${copyKind}`, clerk);
 
     it('fills a new entry from a posted one, on today, with its lines and document type', async () => {
-      const source = await save(entryOf(books, consultingLines(books)), true);
+      const lines = consultingLines(books).map((line, index) =>
+        index === 2 ? { ...line, dueDate: '2027-02-11' } : line,
+      );
+      const source = await save(entryOf(books, lines), true);
 
       const reply = await copy(source.id, EJournalEntryCopyKind.Duplicate);
 
@@ -581,7 +584,7 @@ describe('Journal entries: reads around the form (e2e)', () => {
       expect(
         filled.lines.map(({ lineNo, account, debit, credit, partner }) => [
           lineNo,
-          account.code,
+          account?.code,
           debit,
           credit,
           partner?.code ?? null,
@@ -591,6 +594,8 @@ describe('Journal entries: reads around the form (e2e)', () => {
         [2, '133', 3_000_000, 0, null],
         [3, '331', 0, 33_000_000, 'DT00150'],
       ]);
+      // The form works it out again on the new date.
+      expect(filled.lines[2]?.dueDate).toBeNull();
     });
 
     it('empties what is no longer in use and names each field (QT-77 a)', async () => {
@@ -603,15 +608,21 @@ describe('Journal entries: reads around the form (e2e)', () => {
         where: { id: books.voucherType.id },
         data: { status: 'INACTIVE' },
       });
+      await app.prisma.account.update({
+        where: { id: books.accounts.expense.id },
+        data: { status: 'INACTIVE' },
+      });
 
       const filled = journalEntryCopySchema.parse(
         (await copy(source.id, EJournalEntryCopyKind.Duplicate)).data,
       );
 
       expect(filled.documentType).toBeNull();
+      expect(filled.lines[0]).toMatchObject({ account: null, debit: 30_000_000 });
       expect(filled.lines[2]?.partner).toBeNull();
       expect(filled.clearedFields).toEqual([
         { lineNo: null, field: 'documentTypeId' },
+        { lineNo: 1, field: 'accountId' },
         { lineNo: 3, field: 'partnerId' },
       ]);
     });

@@ -37,7 +37,7 @@ import {
 } from './journal-entry-checksum.rules';
 import { NO_ENTRY_RATE } from './journal-entry-draft.rules';
 import { JournalEntryReadService } from './journal-entry-read.service';
-import { SAVED_ENTRY_SELECT, toSavedBookRates } from './journal-entry-saved';
+import { SAVED_ENTRY_SELECT, toSavedBookRates, toSavedReferences } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { composeCycle } from './journal-numbering.rules';
 import { JournalPostingService } from './journal-posting.service';
@@ -470,17 +470,12 @@ export class JournalAmendService {
     const prepared = await this.check.prepare(tx, entry.companyId, candidate, {
       entryId: entry.id,
       origin: entry.origin,
+      saved: toSavedReferences(entry),
       savedBookRates: toSavedBookRates(entry),
       lockPeriodIds: [entry.periodId],
       attachedFileCount: input.entry.attachments.length,
     });
-    const savedPartners = new Map(entry.lines.map((line) => [line.id, line.partnerId]));
-    const keptPartnerLineNos = new Set(
-      prepared.lines.flatMap(({ id, lineNo, partnerId }) =>
-        id !== undefined && savedPartners.get(id) === partnerId ? [lineNo] : [],
-      ),
-    );
-    const issues = findAmendIssues(prepared.issues, keptPartnerLineNos);
+    const issues = findAmendIssues(prepared.issues);
     if (issues.length > 0) {
       throw journalEntryErrors.postBlocked(issues);
     }

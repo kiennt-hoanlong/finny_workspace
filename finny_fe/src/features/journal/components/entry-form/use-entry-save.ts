@@ -6,7 +6,7 @@ import { useToast } from '@mindra-ui';
 import { journalEntryPath } from '../../config';
 import { useCreateJournalEntryMutation, useUpdateJournalEntryMutation } from '../../hooks';
 import { getPostedToastText } from '../entry-actions/post-outcome';
-import { getSavedToastKey, toEntryOutcomeState } from './entry-outcome';
+import { toEntryOutcomeState } from './entry-outcome';
 
 import type {
   ICreateJournalEntryInput,
@@ -46,14 +46,17 @@ export const useEntrySave = ({ copyOf, draft }: IEntrySaveInput = {}) => {
   const update = useUpdateJournalEntryMutation();
   const saving = draft ? update : create;
 
-  const handleSaved = (saved: ISavedJournalEntry): void => {
-    const isPosted = saved.postResult?.posted === true;
-    const isRefused = saved.postResult?.posted === false;
+  /** UC 4.2 bước 10, and bước 4 and 5 of "Lưu và ghi sổ". */
+  const getToastText = ({ entry, notices, postResult }: ISavedJournalEntry): string | null => {
     // A posting that left the entry "Thiếu tệp" is said by the note on its page instead (D12).
-    const text = isPosted
-      ? getPostedToastText(t, saved.entry.entryNumber, saved.notices)
-      : t(getSavedToastKey(saved));
-    if (text) showToast(text, isRefused ? 'destructive' : 'success');
+    if (postResult?.posted) return getPostedToastText(t, entry.entryNumber, notices);
+    if (postResult) return t('entryForm.savedNotPosted');
+    return t(draft ? 'entryForm.saved' : 'entryForm.created');
+  };
+
+  const handleSaved = (saved: ISavedJournalEntry): void => {
+    const text = getToastText(saved);
+    if (text) showToast(text, saved.postResult?.posted === false ? 'destructive' : 'success');
     void navigate(journalEntryPath(saved.entry.id), { state: toEntryOutcomeState(saved) });
   };
 
@@ -70,8 +73,8 @@ export const useEntrySave = ({ copyOf, draft }: IEntrySaveInput = {}) => {
   return {
     save,
     isSaving: saving.isPending,
-    /** The last save went through: the page it opens is on its way. */
-    isSaved: saving.isSuccess,
+    /** The form was saved here once, or is being saved, or was refused. */
+    isSent: !saving.isIdle,
     /** Why the last save was refused; `null` once another one is sent. */
     error: saving.error,
   };

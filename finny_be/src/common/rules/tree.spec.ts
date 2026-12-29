@@ -1,4 +1,4 @@
-import { collectSubtree, isAtOrBelow, orderDepthFirst } from './tree';
+import { collectAncestors, collectSubtree, isAtOrBelow, orderDepthFirst } from './tree';
 
 // HL ← MDR ← A ← B, and HL ← C.
 const PARENTS = new Map<string, string | null>([
@@ -25,6 +25,13 @@ describe('tree', () => {
     ]);
 
     expect(isAtOrBelow('X', 'Z', looped)).toBe(false);
+    expect(collectAncestors('X', looped)).toEqual(['Y']);
+  });
+
+  it('collects what is above a node, its parent first', () => {
+    expect(collectAncestors('B', PARENTS)).toEqual(['A', 'MDR', 'HL']);
+    expect(collectAncestors('HL', PARENTS)).toEqual([]);
+    expect(collectAncestors('unknown', PARENTS)).toEqual([]);
   });
 
   it('collects a node and everything below it', () => {

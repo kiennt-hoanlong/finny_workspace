@@ -27,6 +27,7 @@ import {
   registerClerk,
   storeEvidence,
 } from './support/journal-books';
+import { readChangeByCaller } from './support/journal-changes';
 import {
   issuesRefusalSchema,
   journalEntrySchema,
@@ -125,10 +126,9 @@ describe('Journal entries: writes that overlap (e2e)', () => {
 
       expect(posting.status).toBe(200);
       expect(saving.status).toBe(409);
-      expect(mentionsSchema.parse(saving.body)).toMatchObject({
-        code: EApiErrorCode.JournalEntryNotDraft,
-        mentions: [EJournalEntryStatus.Posted, 'BT-2027-00001'],
-      });
+      const refusal = await readChangeByCaller(app, draft.id);
+      expect(refusal.mentions[0]).toBe('BT-2027-00001');
+      expect(mentionsSchema.parse(saving.body)).toMatchObject(refusal);
       expect((await readRow(draft.id))?.totalAmount.toNumber()).toBe(33_000_000);
       expect(await readPayable()).toEqual([[0, 33_000_000]]);
     });
@@ -166,7 +166,7 @@ describe('Journal entries: writes that overlap (e2e)', () => {
 
       expect(posting.status).toBe(200);
       expect(deleting.status).toBe(409);
-      expect(deleting.code).toBe(EApiErrorCode.JournalEntryNotDraft);
+      expect(deleting.code).toBe(EApiErrorCode.JournalEntryChangedByYou);
       expect(await readRow(draft.id)).toMatchObject({
         status: EJournalEntryStatus.Posted,
         entryNumber: 'BT-2027-00001',

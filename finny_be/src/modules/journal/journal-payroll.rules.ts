@@ -6,6 +6,7 @@ const PAYROLL_ROLES: readonly ECompanyRole[] = [
   ECompanyRole.Accountant,
   ECompanyRole.ChiefAccountant,
   ECompanyRole.Ceo,
+  ECompanyRole.Hr,
 ];
 
 /** Whether someone with these roles at the company of the books sees the payroll lines in detail. */

@@ -287,11 +287,22 @@ export interface IClearedJournalField {
   field: string;
 }
 
-/** The line of a copy: not saved, so without what saving gives it. */
+/**
+ * The line of a copy: not saved, so without what saving gives it. Its due date is always `null`: the
+ * form works it out again on the new date, as for a line typed anew.
+ */
 export type TJournalEntryCopyLine = Omit<
   IJournalEntryLine,
-  'id' | 'suggestedBookRate' | 'contraAccountText' | 'roundingAdjusted' | 'payrollMasked'
->;
+  | 'id'
+  | 'account'
+  | 'suggestedBookRate'
+  | 'contraAccountText'
+  | 'roundingAdjusted'
+  | 'payrollMasked'
+> & {
+  /** `null`, and named in `clearedFields`, once no line may be written to it. */
+  account: ICodedRef | null;
+};
 
 /**
  * `GET /journal-entries/:id/copy-template` (QT-77): the form filled from another entry. Dated today,

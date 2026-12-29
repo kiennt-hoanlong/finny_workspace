@@ -53,6 +53,7 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
     [EAuditAction.Update, EPermissionAction.Update],
     [EAuditAction.Delete, EPermissionAction.Delete],
     [EAuditAction.ChangePolicy, EPermissionAction.ChangePolicy],
+    [EAuditAction.Post, EPermissionAction.Post],
     [EAuditAction.AmendPosted, EPermissionAction.AmendPosted],
     [EAuditAction.Cancel, EPermissionAction.AmendPosted],
     [EAuditAction.Reverse, EPermissionAction.Post],

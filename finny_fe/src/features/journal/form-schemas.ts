@@ -147,6 +147,8 @@ export const entryFormSchema = z
     documentDate: dayBoxSchema,
     /** Empty: none chosen. */
     documentTypeId: z.string(),
+    /** The type of the entry the form was filled from: named even once it is out of use. */
+    savedType: codedRefSchema.nullable(),
     documentNumberSource: z.enum(EDocumentNumberSource),
     /** What the user typed; the number the system expects is not kept here. */
     documentNumber: z.string().max(DOCUMENT_NUMBER_MAX_LENGTH),
@@ -199,6 +201,7 @@ export const getNewEntryFormValues = (today = getVnTodayIso()): TEntryFormValues
   postingDate: today,
   documentDate: today,
   documentTypeId: '',
+  savedType: null,
   documentNumberSource: EDocumentNumberSource.System,
   documentNumber: '',
   description: '',

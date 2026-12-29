@@ -11,7 +11,7 @@ import {
 import { findCurrencyIssues } from './journal-issue.currency.rules';
 import { findEntryIssues } from './journal-issue.entry.rules';
 import { findLineIssues, sideOfLine } from './journal-issue.line.rules';
-import { TLineReferenceValues } from './journal-issue.reference.rules';
+import { ISavedReferences } from './journal-issue.reference.rules';
 import { composeContraAccountText, IContraLine } from './journal-pairs.rules';
 import type {
   ILineReferences,
@@ -53,11 +53,13 @@ export interface IJournalIssueCheck {
   references: ILineReferences;
   /** The type the entry names; `null` when it names none, or one that is not found. */
   voucherType: IPostingVoucherType | null;
+  /** Whether the currency of the entry is in the catalogue and in use. */
+  isCurrencyActive: boolean;
   /**
-   * When a draft is saved again: by line id, what each saved line pointed to. A value left as it
-   * was is kept even if it went out of use since (data-design 5.1). Posting does not read it.
+   * What the entry pointed to before: when it is saved again, amended or posted. Left out for a new
+   * one. It decides what a value gone out of use since means (UC 4.2, 4e; UC 4.4, 6j).
    */
-  savedLines?: ReadonlyMap<string, TLineReferenceValues>;
+  saved?: ISavedReferences;
 }
 
 /** UC 4.4 steps 3 to 6 in the order of the use case, then what refuses an amendment. */
@@ -125,7 +127,7 @@ const findIssuesOfLine = (
   lineNo: number,
   contraLines: readonly IContraLine[],
 ): IJournalIssue[] => {
-  const { entry, origin, accounts, references, savedLines } = check;
+  const { entry, origin, accounts, references, saved } = check;
   const account = accounts.get(line.accountId);
   const side = sideOfLine(line);
   // Typed as a pair, the form finds the half to point at by the pair and the side.
@@ -140,7 +142,8 @@ const findIssuesOfLine = (
     documentDate: entry.documentDate,
     // QT-68: a payroll import is not made by hand.
     isManualBlockApplied: origin === EJournalEntryOrigin.Manual,
-    savedLine: line.id === undefined ? undefined : savedLines?.get(line.id),
+    savedLine: line.id === undefined ? undefined : saved?.lines.get(line.id),
+    isDraft: saved?.isDraft ?? true,
   });
   // Without its account nothing says what the line owes the currency; the account is refused.
   const currencyIssues =

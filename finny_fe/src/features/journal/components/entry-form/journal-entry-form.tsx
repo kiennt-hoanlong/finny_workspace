@@ -111,6 +111,7 @@ export const JournalEntryForm = <TIntent extends string>({
     error: saveError,
     values,
     documentNumber: numbering.shown,
+    isAmendment: amendedEntryId !== undefined,
   });
   useUnsavedChanges(isDirty || haveFilesChanged(uploads.files, initialFiles));
 

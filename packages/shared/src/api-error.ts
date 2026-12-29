@@ -438,13 +438,19 @@ export const EApiErrorCode = {
    */
   JournalEntryStale: 'JOURNAL_ENTRY_STALE',
   /**
-   * Someone amended, cancelled or reversed the posted entry since it was read (UC 4.5 4b,
-   * MSG-CHUNG-02); told before anything else that refuses the correction. `mentions`: its entry
-   * number, then who, the role they did it by ('' when it is not known), when.
+   * Someone changed the entry since it was read (MSG-CHUNG-02): saved or posted the draft (UC 4.2),
+   * or amended, cancelled or reversed the posted entry, which is told before anything else that
+   * refuses the correction (UC 4.5 4b). `mentions`: its entry number ('' for a draft), then who,
+   * the role they did it by ('' when it is not known), when.
    */
   JournalEntryChanged: 'JOURNAL_ENTRY_CHANGED',
-  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: its entry number, when. */
+  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: its number or '', when. */
   JournalEntryChangedByYou: 'JOURNAL_ENTRY_CHANGED_BY_YOU',
+  /**
+   * Someone deleted the draft since it was read (MSG-CHUNG-10). `mentions`: who, the role they did
+   * it by ('' when it is not known), when.
+   */
+  JournalEntryRemoved: 'JOURNAL_ENTRY_REMOVED',
   /** It is no longer a draft. `mentions`: its status, then its entry number. */
   JournalEntryNotDraft: 'JOURNAL_ENTRY_NOT_DRAFT',
   /** The draft cannot be saved. `details`. */

@@ -18,7 +18,9 @@ export const account = (code: string, flags: Partial<IPostingAccount> = {}): IPo
   id: `acc-${code}`,
   code,
   name: code,
+  parentIds: [],
   block: null,
+  substituteCode: null,
   manualControl: EManualEntryControl.Free,
   balanceNature: null,
   tracksPartner: false,
@@ -145,6 +147,7 @@ export const issueCheck = (overrides: Partial<IJournalIssueCheck> = {}): IJourna
     isActive: true,
     attachmentRules: [],
   },
+  isCurrencyActive: true,
   ...overrides,
 });
 

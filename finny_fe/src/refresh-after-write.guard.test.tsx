@@ -160,7 +160,7 @@ describe('what a write leaves stale (FIN-02 US-08)', () => {
 
   it('R57, E51 a refused write reads nothing of another feature again', async () => {
     const refused = vi.fn(() =>
-      HttpResponse.json({ code: EApiErrorCode.JournalEntryStale }, { status: 409 }),
+      HttpResponse.json({ code: EApiErrorCode.JournalEntryChanged }, { status: 409 }),
     );
     server.use(http.all('*/api/backend/*', refused));
     const queryClient = send(() => {

@@ -22,7 +22,7 @@ import {
   totalOf,
 } from './journal-entry-draft.rules';
 import { journalEntryErrors } from './journal-entry.errors';
-import { TLineReferenceValues } from './journal-issue.reference.rules';
+import { ISavedReferences } from './journal-issue.reference.rules';
 import { findDraftIssues, sortJournalIssues } from './journal-issue.rules';
 import { IJournalLineContext, ILineRate, normalizeLine } from './journal-line.rules';
 import { JournalNumberingService } from './journal-numbering.service';
@@ -65,8 +65,8 @@ export interface IPrepareOptions {
   /** The saved entry, left out of the duplicate check of the document number. */
   entryId: string | null;
   origin: EJournalEntryOrigin;
-  /** By line id: what each saved line pointed to (data-design 5.1 step 2). */
-  savedLines?: ReadonlyMap<string, TLineReferenceValues>;
+  /** What the saved entry points to (data-design 5.1 step 2). */
+  saved?: ISavedReferences;
   /** What the saved entry had its dong filled in at. */
   savedBookRates?: ISavedBookRates;
   /**
@@ -97,7 +97,6 @@ export class JournalEntryCheckService {
     options: IPrepareOptions,
   ): Promise<IPreparedEntry> {
     const header = normalizeEntryHeader(input);
-    await this.assertCurrency(tx, header.currencyCode);
     await this.assertTemplate(tx, header.templateId, { lock: options.lockPeriodIds !== null });
     const period = await this.readPeriod(tx, companyId, header.postingDate, options.lockPeriodIds);
     const accounts = await this.catalog.readAccounts(
@@ -172,13 +171,6 @@ export class JournalEntryCheckService {
       credit: line.credit,
       partnerId: line.partnerId,
     }));
-  }
-
-  /** The table takes no entry in a currency the catalogue does not have in use. */
-  private async assertCurrency(tx: TTx, currencyCode: string): Promise<void> {
-    if (!(await this.catalog.isCurrencyActive(tx, currencyCode))) {
-      throw journalEntryErrors.rejected(`currencyCode: ${currencyCode} is not a currency in use`);
-    }
   }
 
   /**
@@ -286,7 +278,8 @@ export class JournalEntryCheckService {
       accounts: facts.accounts,
       references: facts.references,
       voucherType: facts.voucherType,
-      savedLines: options.savedLines,
+      isCurrencyActive: await this.catalog.isCurrencyActive(tx, header.currencyCode),
+      saved: options.saved,
     });
     const numberIssues = await this.findDocumentNumberIssues(tx, companyId, header, options, facts);
     return sortJournalIssues(mergeDocumentInfoIssues([...draftIssues, ...numberIssues]));

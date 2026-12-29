@@ -9,6 +9,7 @@ import {
   JOURNAL_LINES_MIN,
 } from '@finny/shared';
 import { isLineAmountValid } from './journal-issue.line.rules';
+import type { ISavedReferences } from './journal-issue.reference.rules';
 import type { IPostingVoucherType, TPeriodLookup } from './ledger-catalog.service';
 
 const { Error: ERROR, Warning: WARNING } = EJournalIssueSeverity;
@@ -23,6 +24,7 @@ export interface IEntryIssueCheck {
     | 'documentTypeId'
     | 'documentNumberSource'
     | 'documentNumber'
+    | 'currencyCode'
     | 'inputMode'
   > & {
     /** In the order of their `lineNo`, from 1. */
@@ -33,6 +35,10 @@ export interface IEntryIssueCheck {
   firstPeriodStart: string | null;
   /** The type `documentTypeId` names; `null` when the entry names none, or one that is not found. */
   voucherType: IPostingVoucherType | null;
+  /** Whether the currency of the entry is in the catalogue and in use. */
+  isCurrencyActive: boolean;
+  /** What the entry pointed to before; left out for a new one. */
+  saved?: Pick<ISavedReferences, 'isDraft' | 'currencyCode'>;
   /** Made by the system from its original (QT-21). */
   isReversal: boolean;
 }
@@ -141,34 +147,50 @@ const DOCUMENT_FIELDS = ['documentTypeId', 'documentNumber', 'documentDate'] as 
 /**
  * QT-09 (UC 4.4 exception 5a): the type, the number and the date of the document. A draft may lack
  * them (UC 4.2 step 9). A number the system gives is given at posting, so only one left to the user
- * can be missing. A type that is out of use is no type to post with, but for a reversal, which takes
- * the one of its original (UC 4.5, reversal step 2).
+ * can be missing.
  */
-const findDocumentIssues = ({
-  entry,
-  voucherType,
-  isReversal,
-}: IEntryIssueCheck): IJournalIssue[] => {
-  const isTypeUsable = voucherType !== null && (voucherType.isActive || isReversal);
+const findDocumentIssues = ({ entry }: IEntryIssueCheck): IJournalIssue[] => {
   const isMissing: Record<(typeof DOCUMENT_FIELDS)[number], boolean> = {
-    documentTypeId: !isTypeUsable,
+    documentTypeId: entry.documentTypeId === null,
     documentNumber:
       entry.documentNumberSource === EDocumentNumberSource.Manual &&
       (entry.documentNumber === null || entry.documentNumber.trim() === ''),
     documentDate: entry.documentDate === null,
   };
   const missing: string[] = DOCUMENT_FIELDS.filter((field) => isMissing[field]);
-  if (missing.length === 0) {
+  return missing.length === 0
+    ? []
+    : [{ code: EJournalIssueCode.DocumentInfoMissing, severity: WARNING, params: { missing } }];
+};
+
+/**
+ * UC 4.2, 4e: the document type and the currency are in use. An entry in the books keeps those it
+ * was posted with (its type cannot be changed at all, UC 4.5), and a reversal takes those of its
+ * original whatever became of them.
+ */
+const findInactiveIssues = ({
+  entry,
+  voucherType,
+  isCurrencyActive,
+  saved,
+  isReversal,
+}: IEntryIssueCheck): IJournalIssue[] => {
+  if (isReversal) {
     return [];
   }
-  // A type that is not found cannot be saved on the entry at all.
-  const namesNoType = entry.documentTypeId !== null && voucherType === null;
+  const isOnBooks = saved?.isDraft === false;
+  const isCurrencyKept = isOnBooks && saved.currencyCode === entry.currencyCode;
+  const refuse = (field: 'documentTypeId' | 'currencyCode', reference: string | null) => ({
+    code: EJournalIssueCode.EntryReferenceInactive,
+    severity: ERROR,
+    field,
+    params: { reference },
+  });
   return [
-    {
-      code: EJournalIssueCode.DocumentInfoMissing,
-      severity: namesNoType ? ERROR : WARNING,
-      params: { missing },
-    },
+    ...(entry.documentTypeId === null || voucherType?.isActive === true || isOnBooks
+      ? []
+      : [refuse('documentTypeId', voucherType?.code ?? null)]),
+    ...(isCurrencyActive || isCurrencyKept ? [] : [refuse('currencyCode', entry.currencyCode)]),
   ];
 };
 
@@ -181,5 +203,6 @@ export const findEntryIssues = (check: IEntryIssueCheck): IJournalIssue[] => {
     ...findLineCountIssues(lines),
     ...findPairIssues(check.entry.inputMode, lines),
     ...findDocumentIssues(check),
+    ...findInactiveIssues(check),
   ];
 };
