@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E37, E38, R46, R47, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31; hai người sửa cùng lúc, case mới E32, E33). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358). Các case khác chạy 2026-12-10, trừ H36, H37, E29, E30 của PR #196 chạy 2026-12-28
+Last run: 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E37, E38, E83, R46, R47, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới E31; hai người sửa cùng lúc, case mới E32, E33). Trước đó: 2026-12-25 (H33 đến H35, E25 đến E28, R40, R41 của TASK-1358). Các case khác chạy 2026-12-10, trừ H36, H37, E29, E30 của PR #196 chạy 2026-12-28
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -156,7 +156,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | Rời biểu mẫu | Hủy, Esc, Back, Forward, menu, liên kết; đã nhập và chưa nhập; lưu xong rồi chuyển trang | 2/2 | H40, E34 |
 | Đồng thời | Câu trả lời của lệnh lưu về sau khi hộp hoặc trang đã rời | 2/2 | E35, E36 |
 
-Coverage của phần rà soát đủ trường hợp 29/12/2026: E37, E38, R46, R47 (rời trang và trả lời muộn, đọc lỗi, chọn phương án). Case đi qua nhiều story ở `docs/features/fin-01/TC-lien-story.md`.
+Coverage của phần rà soát đủ trường hợp 29/12/2026: E37, E38, E83, R46, R47 (rời trang và trả lời muộn, đọc lỗi, chọn phương án). Case đi qua nhiều story ở `docs/features/fin-01/TC-lien-story.md`.
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả |
 | --- | ----- | --------------------- | ---------------- | ------- |
@@ -273,7 +273,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E37, E38, R46,
 | E34 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Tải tệp căn cứ: chọn tệp rồi Hủy; không chọn rồi Hủy. Kiểm: test frontend (`fin02-forms.test.tsx`) | Hỏi; đóng ngay | PASS |
 | E35 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Hoạt động lại chậm, đóng, mở hộp khác có nhập, câu trả lời về. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Hộp sau còn nguyên | PASS |
 | E36 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Xóa phòng ban chậm, đóng, mở Sửa dòng khác, câu trả lời về (được; bị từ chối). Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Hộp Sửa và dòng đang chọn còn; có thông báo | PASS |
-| E37 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Thêm pháp nhân, Lưu chậm: như TC-06 E51. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Như TC-06 E51 | PASS |
+| E37 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Thêm pháp nhân, Lưu chậm: như TC-06 E62. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Như TC-06 E62 | PASS |
 | E38 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Sửa phòng ban khi địa chỉ đang chọn dòng: Forward; hai Back thật nhanh; "Ở lại". Kiểm: test frontend (`fin02-forms.test.tsx`), app thật | Hỏi một lần; địa chỉ còn dòng chọn; hộp và chữ còn | PASS, `artifacts/E38-buoc-1-hai-back.png` |
 | R40 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của pháp nhân và của phòng ban: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; danh sách giữ nguyên, không gọi API | PASS |
 | R41 | MSG-CHUNG-35 | TASK-1358. API lịch sử của pháp nhân và của phòng ban trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
@@ -328,6 +328,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E37, E38, R46,
 | E80 | TASK-1448 | Lọc Đang dùng, mở Sửa và gõ; phòng ban đó rời bộ lọc trong lúc ấy. Kiểm: test frontend | Biểu mẫu còn mở, chữ đang gõ còn nguyên | PASS |
 | E81 | Mục 6 dòng 17 | Đang sửa phòng ban, đã gõ tên mới; bấm Lưu lúc mất mạng, lúc máy chủ lỗi 500, lúc phòng ban không còn. Kiểm: test frontend | Biểu mẫu còn mở kèm câu lỗi, chữ đang gõ và cây phía sau còn nguyên | PASS |
 | E82 | TASK-1450 | Bấm Ngừng dùng lúc mất mạng, cây cũng không đọc được. Kiểm: test frontend | Báo không kết nối được; cây đang hiện còn nguyên | PASS |
+| E83 | Mục 6 dòng 19 g; rà soát đủ trường hợp 29/12/2026 | Bấm Ngừng dùng, bước kiểm chậm; mở Sửa và gõ; bước kiểm xong. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Hộp hỏi Ngừng dùng không đè lên biểu mẫu; chữ còn | PASS |
 | R60 | 5c, QT-20 e | TASK-1451. Phòng ban còn 3 hồ sơ Đang làm việc, 1 hồ sơ Đã nghỉ việc; phòng khác có 1 nhân viên. Kiểm: e2e (`department-stop.e2e-spec.ts`), `staff-refusal.test.ts` | "Phòng ban Bộ phận QC còn 3 nhân viên đang làm việc. Hãy vào màn hình Nhân viên, chuyển họ sang phòng ban khác trước khi ngừng dùng"; không đổi, không có dòng nhật ký | PASS |
 | R61 | 5c, QT-20 e | TASK-1451. Phòng ban chỉ còn trưởng phòng. Kiểm: e2e (`department-stop.e2e-spec.ts`), `staff-refusal.test.ts` | "Phòng ban Bộ phận QC còn trưởng phòng. Hãy bỏ trưởng phòng trước khi ngừng dùng"; không đổi | PASS |
 | R62 | 5c | TASK-1451. Còn cả nhân viên và trưởng phòng. Kiểm: e2e, test frontend (`departments-page.test.tsx`) | Hai câu của R60 và R61, mỗi câu một dòng, câu nhân viên trước | PASS |
@@ -347,7 +348,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E37, E38, R46,
 | R43 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách pháp nhân; cây phòng ban khi hộp Thêm đang nhập: đọc lại lỗi. Kiểm: test frontend, app thật (`fin02-reads.test.tsx`) | Còn cả hộp và chữ | PASS, `artifacts/R43-buoc-2-mat-mang.png` |
 | R44 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Danh sách chọn của Sửa pháp nhân, Thêm và Sửa phòng ban: lần đầu lỗi; đọc lại lỗi, 403. Kiểm: test frontend (`fin02-openers.test.tsx`, `fin02-reads.test.tsx`) | Lần đầu: lỗi trong hộp, "Tải lại" được; sau đó: form giữ chữ | PASS |
 | R45 | Mục 6 dòng 17, 19 c; giữ dữ liệu đang nhập 29/12/2026 | Lịch sử pháp nhân, phòng ban đọc lại lỗi. Kiểm: test frontend (`fin02-reads.test.tsx`) | Như TC-06 R53 | PASS |
-| R46 | Mục 6 dòng 7; rà soát đủ trường hợp 29/12/2026 | Đang sửa phòng ban, người khác xóa phòng ban đó, cây đọc lại; bấm Lưu. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Hộp và chữ còn; Lưu báo lỗi, không lưu. Hiện nay báo "Đã có lỗi xảy ra. Vui lòng thử lại." | Chưa đạt đặc tả (MSG-CHUNG-10): lỗi có sẵn trên develop, API chưa trả người xóa và giờ xóa; phiên TASK-1419 làm |
+| R46 | Mục 6 dòng 7; rà soát đủ trường hợp 29/12/2026 | Đang sửa phòng ban, người khác xóa phòng ban đó, cây đọc lại; bấm Lưu. Kiểm: test frontend (`fin01-coverage.test.tsx`) | Hộp và chữ còn; Lưu bị từ chối với MSG-CHUNG-10, nêu người xóa và giờ xóa | PASS |
 | R47 | Mục 6 dòng 17; rà soát đủ trường hợp 29/12/2026 | Thêm pháp nhân khi danh sách chọn đọc lỗi; hộp Ngừng hoạt động khi số phiên đọc lỗi; bấm "Tải lại". Kiểm: test frontend (`fin02-openers.test.tsx`, `fin01-coverage.test.tsx`) | Lỗi hiện trong hộp kèm "Tải lại"; đọc được thì làm tiếp được | PASS |
 
 ## Ảnh chụp

@@ -395,7 +395,7 @@ Case Trình duyệt chạy bằng hai phiên thật: hai profile riêng qua `.cl
   - E68 chạy thêm trên Chrome: lần đầu hỏng (lịch sử trả 404 làm sập trang), sau khi sửa thì đạt.
   - H85: câu báo nêu tài khoản cấp trên 64172 và người xóa Lê Thị Hai, Kế toán trưởng. Hai bước trước có ảnh artifacts/H85-buoc-1-mo-hop-them-tai-khoan-con.png, artifacts/H85-buoc-2-nguoi-khac-xoa-cap-tren.png.
   - Đặc tả chưa nói, đang làm: tài khoản con đổi theo cấp trên thì nêu người đổi cấp trên (H65, H66); thay đổi do `seed-update` ghi thì hiện câu chung (E58); Ngừng dùng, Dùng lại, Xóa không so phiên bản; câu báo hiện sau khi đã gõ mật khẩu, lần gõ sai không bị đếm (E53).
-- Ngoài FIN-02, cùng mẫu code: phần của FIN-01 đã làm ngày 29/12/2026 (case mới ở TC-05 đến TC-09, TC-14 của FIN-01). Còn lại là FIN-03 và FIN-13 (đọc code ngày 28/12/2026, chưa chạy thử trên app; đường dẫn tính từ `finny_fe/src/features` trừ khi ghi `pages`). Các trang của hai phân hệ này nằm ngoài `LeaveGuard`:
+- Ngoài FIN-02, cùng mẫu code (đọc code ngày 28/12/2026, chưa chạy thử trên app; đường dẫn tính từ `finny_fe/src/features` trừ khi ghi `pages`):
   - C4, đọc lại bị lỗi thì màn lỗi thay màn đang có dữ liệu:
     - FIN-03: `partner/components/partner-list.tsx`, `partner-merge-suggestion-list.tsx`.
     - FIN-13: `journal/components/accounting-overview.tsx`, `journal/components/entry-form/new-entry-form.tsx`, `journal-book/components/general-journal.tsx`, `draft-entries.tsx`, `entry-history-line.tsx`, `ledger/components/account-ledger-card.tsx`, `account-ledger-screen.tsx`, `party-balances-screen.tsx`, `trial-balance-screen.tsx`, `cash-flow/components/cash-flow-screen.tsx`, `reconciliation/components/open-tab.tsx`, `payroll-import/components/payroll-imports-view.tsx`, `pages/reverse-journal-entry-page.tsx`, `pages/amend-journal-entry-page.tsx`.
@@ -405,5 +405,6 @@ Case Trình duyệt chạy bằng hai phiên thật: hai profile riêng qua `.cl
   - C6, rời trang bằng Back hoặc menu không hỏi:
     - Chỉ báo có dữ liệu chưa lưu cho đăng xuất và chuyển pháp nhân: đối tác (`partner/components/partner-form.tsx`), bút toán, sửa bút toán đã ghi sổ và nháp của bút toán đảo (`journal/components/entry-form/`).
     - Không báo gì, nên đăng xuất và chuyển pháp nhân cũng không hỏi: Đảo bút toán (`journal-amend/components/reversal/`) và các hộp ở mục C5.
+  - Phần của FIN-01 đã làm ngày 29/12/2026 (case mới ở TC-05 đến TC-09, TC-14 của FIN-01), nên không còn trong danh sách. Các trang của FIN-03 và FIN-13 nằm ngoài `LeaveGuard`.
   - Bản ngày 28/12/2026 của mục này ghi sai hai chỗ: lịch sử thay đổi (`record-history`) lúc đó vẫn bị lỗi C4; FIN-03 không có hộp "sửa dòng nhập Excel", chỉ có "Bỏ qua dòng này", là hộp xác nhận nên không hỏi.
 - Báo mọi ô sai cùng lúc, 28/12/2026 (FIN-01 mục 6 dòng 8): chạy trên app dựng tại chỗ (Postgres 17, dữ liệu từ lệnh setup), Kế toán trưởng của Hoàn Long.
