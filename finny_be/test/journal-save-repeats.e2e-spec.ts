@@ -137,14 +137,30 @@ describe('Journal entries: a save sent again (e2e)', () => {
       expect(await listEntries()).toEqual([{ id: made.id, version: 0, totalAmount: 20_000_000 }]);
     });
 
-    it('makes one entry of two contents sent at once', async () => {
-      const replies = await sendAtOnce(consulting(), payment());
-
-      expect(replies.map(({ status }) => status).sort()).toEqual([201, 409]);
-      expect(await listEntries()).toEqual([expect.objectContaining({ version: 0 })]);
+    it('takes no version without the key it belongs to', async () => {
+      expect(await api.create({ ...payment(), replacesVersion: 0 }, '')).toMatchObject({
+        status: 400,
+        code: EApiErrorCode.ValidationFailed,
+      });
+      expect(await listEntries()).toEqual([]);
     });
 
-    it('keeps the newer of two sent at once, whichever of them is written first', async () => {
+    it('makes one entry of two contents sent at once, and refuses the other', async () => {
+      const replies = await sendAtOnce(consulting(), payment());
+
+      const made = replies.flatMap(({ status, data }) =>
+        status === 201 ? [savedJournalEntrySchema.parse(data).entry] : [],
+      );
+      expect(replies).toContainEqual(
+        expect.objectContaining({ status: 409, code: EApiErrorCode.JournalEntryAlreadyMade }),
+      );
+      expect(await listEntries()).toEqual(
+        made.map(({ id, totalAmount }) => ({ id, version: 0, totalAmount })),
+      );
+      expect(made).toHaveLength(1);
+    });
+
+    it('keeps the newer of two sent at once, the one that names a version', async () => {
       const [, newer] = await sendAtOnce(consulting(), { ...payment(), replacesVersion: 0 });
 
       expect(newer.status).toBe(201);
@@ -188,9 +204,12 @@ describe('Journal entries: a save sent again (e2e)', () => {
       await journalApi(app.api, other).update(made.id, { ...payment(), version: 0 });
       const refusal = await readChangeByOther(app, made.id, CompanyRole.CHIEF_ACCOUNTANT);
 
-      const send = (body: object) => api.create({ ...body, replacesVersion: 0 }, key);
-      expectRefused(await send(consulting()), refusal);
-      expectRefused(await send(payment()), refusal);
+      const send = (body: object, replacesVersion: number) =>
+        api.create({ ...body, replacesVersion }, key);
+      expectRefused(await send(consulting(), 0), refusal);
+      expectRefused(await send(payment(), 0), refusal);
+      // Nor over the version they left it at: this route needs no right to change drafts.
+      expectRefused(await send(consulting(), 1), refusal);
       expect(await listEntries()).toEqual([{ id: made.id, version: 1, totalAmount: 20_000_000 }]);
     });
 

@@ -187,9 +187,9 @@ export class JournalDraftService {
   /**
    * A new entry whose key has made one already; `null` when it made none, or a draft deleted since.
    * The same content is not written twice. Another one goes over that draft while it is at the
-   * version its form names, which needs no right to change drafts: nobody else has touched it. When
-   * someone has, it is told what became of the entry (MSG-CHUNG-02, 03). Without a version it may be
-   * the older of the two, come late: it is refused.
+   * version its form names, and as the caller left it: that needs no right to change drafts. When it
+   * is not, the caller is told what became of the entry (MSG-CHUNG-02, 03). Without a version it may
+   * be the older of the two, come late: it is refused.
    */
   private async saveOverMade(
     audit: IAuditContext,
@@ -197,7 +197,11 @@ export class JournalDraftService {
     input: ICreateJournalEntryInput,
     idempotencyKey: string | null,
   ): Promise<ISavedDraft | null> {
+    const { replacesVersion: version } = input;
     if (idempotencyKey === null) {
+      if (version !== undefined) {
+        throw journalEntryErrors.rejected('replacesVersion: only with an Idempotency-Key');
+      }
       return null;
     }
     const made = await this.prisma.journalEntry.findFirst({
@@ -211,12 +215,11 @@ export class JournalDraftService {
     if (repeated !== null) {
       return repeated;
     }
-    const { replacesVersion: version } = input;
     if (version === undefined) {
       throw journalEntryErrors.alreadyMade();
     }
     return this.save.inTransaction(audit, (tx) =>
-      this.updateInside(tx, actor, made.id, { ...input, version }),
+      this.updateInside(tx, actor, made.id, { ...input, version }, { updatedById: actor.actorId }),
     );
   }
 
@@ -299,11 +302,13 @@ export class JournalDraftService {
     };
   }
 
+  /** `only`: what else the draft must be for this save to go over it. */
   private async updateInside(
     tx: TTx,
     actor: IDraftActor,
     id: string,
     input: IUpdateJournalEntryInput,
+    only: { updatedById?: string } = {},
   ): Promise<{ result: ISavedDraft; auditEntries: IAuditEntry[] }> {
     // 5.1 step 3: the first statement checks the version and locks the row in one go.
     const claimed = await tx.journalEntry.updateMany({
@@ -312,6 +317,7 @@ export class JournalDraftService {
         companyId: actor.companyId,
         version: input.version,
         status: EJournalEntryStatus.Draft,
+        ...only,
       },
       data: { version: { increment: 1 }, updatedById: actor.actorId },
     });
