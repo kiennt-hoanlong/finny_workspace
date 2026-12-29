@@ -74,7 +74,7 @@
     "dualRole": {
       "title": "Được kiêm nhiệm",
       "question": "Pháp nhân này được phép cho một người giữ cả hai việc {{accounting}} và {{cashier}}, vì công ty nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Vẫn gán?",
-      "cancel": "Hủy",
+      "cancel": "Không",
       "confirm": "Vẫn gán"
     }
   },
@@ -88,8 +88,8 @@
   "endSessions": {
     "action": "Kết thúc tất cả phiên",
     "question": "Kết thúc {{count}} phiên đang mở của {{name}}?",
-    "cancel": "Hủy",
-    "submit": "Kết thúc",
+    "cancel": "Không",
+    "submit": "Kết thúc tất cả phiên",
     "done": "Đã kết thúc {{count}} phiên đăng nhập"
   },
   "matrix": {
@@ -125,12 +125,6 @@
       "cell": "{{module}} › {{action}}",
       "notice": "Bật ô ở hàng {{modules}} gửi ngay thông báo kiểm soát cho Tổng giám đốc của mọi pháp nhân",
       "noticeDetail": "Lần đổi này vào báo cáo cuối tháng."
-    },
-    "leave": {
-      "title": "Thay đổi chưa lưu sẽ mất. Vẫn rời đi?",
-      "description": "Có {{count}} ô quyền của vai trò {{role}} chưa lưu.",
-      "stay": "Ở lại",
-      "confirm": "Rời trang"
     },
     "holdersOnly": "{{count}} người đang giữ"
   },

@@ -105,7 +105,7 @@
     "unlock": "Unlock",
     "removeTempLock": "Remove temporary lock",
     "emergencyLock": "Emergency lock",
-    "cancel": "Cancel",
+    "cancel": "No",
     "stale": "The account has changed, so this could not be done. The page now shows the latest details"
   },
   "reissue": {

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import { useSessionQuery } from '@/features/auth';
+import { hasUnsavedChanges } from '@/lib';
 import { renderWithProviders, server, stubModalDialogs } from '@/test-utils';
 
 import { ChangePasswordDialog } from './change-password-dialog';
@@ -66,6 +67,14 @@ const answerQuestion = async (name: string): Promise<void> =>
 describe('ChangePasswordDialog', () => {
   beforeAll(stubModalDialogs);
 
+  // Back, Forward and F5 are asked about by `LeaveGuard`: `src/fin01-leave.test.tsx` (E10).
+  it('is known to hold unsaved input once something is typed, and only then', async () => {
+    await renderDialog();
+    expect(hasUnsavedChanges()).toBe(false);
+    await userEvent.type(getBoxes().next, 'a');
+    expect(hasUnsavedChanges()).toBe(true);
+  });
+
   it('has the parts of the design, in the order of Tab (H13, Figma 739:82245)', async () => {
     const { dialog } = await renderDialog();
 
@@ -118,22 +127,6 @@ describe('ChangePasswordDialog', () => {
 
     expect(router.state.location.pathname).toBe('/');
     expect(screen.queryByRole('dialog', { name: LEAVE })).not.toBeInTheDocument();
-  });
-
-  it('asks on Back once something is typed (E10)', async () => {
-    const { router, onClose } = await renderDialog();
-    await userEvent.type(getBoxes().current, 'a');
-    await act(async () => router.navigate(-1));
-    await answerQuestion('Ở lại');
-
-    expect(router.state.location.pathname).toBe('/profile');
-    expect(getBoxes().current).toHaveValue('a');
-    expect(screen.queryByRole('dialog', { name: LEAVE })).not.toBeInTheDocument();
-
-    await act(async () => router.navigate(-1));
-    await answerQuestion('Vẫn rời đi');
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
-    expect(onClose).not.toHaveBeenCalled();
   });
 
   it.each([

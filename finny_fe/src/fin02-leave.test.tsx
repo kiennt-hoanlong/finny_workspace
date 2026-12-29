@@ -5,8 +5,28 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { USERS_PATH } from '@/features/user';
+import { LOGIN_PATH } from '@/features/auth';
 import {
+  ACCOUNTING_PATH,
+  CASH_FLOW_PATH,
+  GENERAL_LEDGER_PATH,
+  JOURNAL_DRAFTS_PATH,
+  JOURNAL_ENTRY_AMEND_ROUTE,
+  JOURNAL_ENTRY_EDIT_ROUTE,
+  JOURNAL_ENTRY_REVERSE_ROUTE,
+  JOURNAL_ENTRY_ROUTE,
+  JOURNAL_PATH,
+  NEW_JOURNAL_ENTRY_PATH,
+  PARTY_BALANCES_PATH,
+  PAYROLL_IMPORT_ROUTE,
+  PAYROLL_IMPORTS_PATH,
+  RECONCILIATION_PATH,
+  SUB_LEDGER_PATH,
+  TRIAL_BALANCE_PATH,
+} from '@/features/journal';
+import { PARTNERS_PATH } from '@/features/partner';
+import {
+  FIN01_LEADS_AWAY,
   FIN02_FORMS,
   FIN02_UNAPPLIED_YEAR,
   FIN02_VOUCHER_TYPE,
@@ -20,9 +40,9 @@ import {
   server,
   settleHistory,
   stubModalDialogs,
+  stubViewportWidth,
 } from '@/test-utils';
 
-import { catalogRoutes } from './catalog-routes';
 import { LeaveGuard } from './pages';
 import { routes } from './router';
 
@@ -97,10 +117,12 @@ refuseConsoleErrors();
 
 beforeEach(() => {
   stubModalDialogs();
+  stubViewportWidth(1440);
   Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
 });
 
@@ -561,7 +583,7 @@ describe('one question at a time (US-04 E59)', () => {
   });
 });
 
-describe('what keeps its own way (US-04 E58, US-08 E61)', () => {
+describe('what keeps its own way (US-04 E58)', () => {
   it('US-04 E58 a policy value changed and not applied: Back asks once, "Ở lại" keeps it', async () => {
     const { form, router } = await openForm('Sửa lựa chọn chính sách', () => {
       server.use(
@@ -582,19 +604,87 @@ describe('what keeps its own way (US-04 E58, US-08 E61)', () => {
     await press('Vẫn rời đi', await askedToLeave());
     await waitFor(() => expect(router.state.location.pathname).toBe(CATALOGS));
   });
+});
 
-  it('US-08 E61 only the pages of FIN-02 and of the users are under the question of LeaveGuard', () => {
-    const guards: RouteObject[] = [];
-    const collect = (route: RouteObject): void => {
-      if (isValidElement(route.element) && route.element.type === LeaveGuard) guards.push(route);
-      route.children?.forEach(collect);
-    };
-    routes.forEach(collect);
+/** The pages outside `LeaveGuard`, and why. Any other page is under it, whoever adds it. */
+const UNGUARDED: Record<string, string[]> = {
+  'has nothing to lose: nobody is signed in': [LOGIN_PATH],
+  // Their forms are known to hold unsaved input, but do not let go of it before they lead away.
+  'FIN-03, until its forms call `release`': [
+    PARTNERS_PATH,
+    `${PARTNERS_PATH}/new`,
+    `${PARTNERS_PATH}/import`,
+    `${PARTNERS_PATH}/merge-suggestions`,
+    `${PARTNERS_PATH}/merge-suggestions/:suggestionId`,
+    `${PARTNERS_PATH}/:id`,
+    `${PARTNERS_PATH}/:id/edit`,
+    `${PARTNERS_PATH}/code-changes/:changeId`,
+  ],
+  'FIN-13, until its forms call `release`': [
+    ACCOUNTING_PATH,
+    CASH_FLOW_PATH,
+    GENERAL_LEDGER_PATH,
+    JOURNAL_DRAFTS_PATH,
+    JOURNAL_ENTRY_AMEND_ROUTE,
+    JOURNAL_ENTRY_EDIT_ROUTE,
+    JOURNAL_ENTRY_REVERSE_ROUTE,
+    JOURNAL_ENTRY_ROUTE,
+    JOURNAL_PATH,
+    NEW_JOURNAL_ENTRY_PATH,
+    PARTY_BALANCES_PATH,
+    PAYROLL_IMPORT_ROUTE,
+    PAYROLL_IMPORTS_PATH,
+    RECONCILIATION_PATH,
+    SUB_LEDGER_PATH,
+    TRIAL_BALANCE_PATH,
+  ],
+};
 
-    expect(guards).toHaveLength(catalogRoutes.length + 1);
-    expect(guards).toEqual(expect.arrayContaining(catalogRoutes));
-    expect(
-      guards.filter((route) => !catalogRoutes.includes(route)).map(({ path }) => path),
-    ).toEqual([USERS_PATH]);
+describe('every page of the app (US-08 E61, E82)', () => {
+  interface IPlacedPage {
+    path: string;
+    guards: number;
+  }
+
+  /** The pages of the route table, each with the number of `LeaveGuard` above it. */
+  const placePages = (branch: RouteObject[], above: IPlacedPage): IPlacedPage[] =>
+    branch.flatMap((route) => {
+      const isGuard = isValidElement(route.element) && route.element.type === LeaveGuard;
+      const placed = {
+        path: [above.path, route.path].filter(Boolean).join('/'),
+        guards: above.guards + Number(isGuard),
+      };
+      return route.children ? placePages(route.children, placed) : [placed];
+    });
+
+  it('is under exactly one LeaveGuard, those named here apart', () => {
+    const pages = placePages(routes, { path: '', guards: 0 });
+    const outside = pages.filter(({ guards }) => guards === 0).map(({ path }) => path);
+
+    const named = Object.values(UNGUARDED).flat();
+    expect(outside.toSorted()).toEqual(named.toSorted());
+    expect(pages.filter(({ guards }) => guards > 1)).toEqual([]);
   });
+});
+
+describe('a save that opens another page (US-08 E82)', () => {
+  it.each(FIN01_LEADS_AWAY)(
+    '$name: goes there, never held back',
+    async ({ route, permissions, user, serve, fill, save, lands, focuses }) => {
+      serve?.();
+      const { router } = renderFin02App({ routes, route, history: [CATALOGS], permissions, user });
+      await fill();
+      const states: string[] = [];
+      router.subscribe(({ blockers }) => blockers.forEach(({ state }) => states.push(state)));
+
+      await save();
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(lands));
+      await settleHistory();
+      expect(states).not.toContain('blocked');
+      expect(screen.queryByRole('dialog', { name: LEAVE })).not.toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(lands);
+      if (focuses) expect(await screen.findByRole('heading', { name: focuses })).toHaveFocus();
+    },
+  );
 });

@@ -2,7 +2,9 @@ import { BANK_ACCOUNT_HOLDER_MAX_LENGTH, PAYROLL_REQUEST_REASON_MAX_LENGTH } fro
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { ChoiceReadNotice } from '@/features/approval';
 import { bankListOptions } from '@/features/partner';
+import { getErrorTextKey, useKeptRead } from '@/lib';
 import {
   Field,
   FieldError,
@@ -50,11 +52,16 @@ export const PayrollReasonField = ({ form, errorOf }: IPayrollRequestFieldsProps
   );
 };
 
-/** The new account (Bảng 4.8b rows 3 to 5, QT-44.1): bank, number, holder. */
+/**
+ * The new account (Bảng 4.8b rows 3 to 5, QT-44.1): bank, number, holder. The banks read stay to pick
+ * from; banks never read are said here, in the form, which keeps what is typed.
+ */
 export const PayrollAccountFields = ({ form, errorOf }: IPayrollRequestFieldsProps) => {
   const { t } = useTranslation('payrollRequest');
-  const { data: banks = [], error: banksError } = useQuery(bankListOptions);
-  if (banksError) throw banksError;
+  const { t: tCommon } = useTranslation('common');
+  const bankList = useKeptRead(useQuery(bankListOptions), { isKeptWhenRefused: true });
+  const banks = bankList.data ?? [];
+  const isBankListLost = bankList.failure !== null || bankList.waiting === 'offline';
   const bankError = errorOf('bankId');
   const numberError = errorOf('accountNo');
   const holderError = errorOf('holder');
@@ -77,6 +84,12 @@ export const PayrollAccountFields = ({ form, errorOf }: IPayrollRequestFieldsPro
           ))}
         </Select>
         <FieldError>{bankError}</FieldError>
+        {isBankListLost ? (
+          <ChoiceReadNotice
+            describeError={(error) => tCommon(getErrorTextKey(error))}
+            reads={[bankList]}
+          />
+        ) : null}
       </Field>
       <Field data-invalid={Boolean(numberError)}>
         <FieldLabel htmlFor={idOf('accountNo')}>{t('field.accountNo')}</FieldLabel>

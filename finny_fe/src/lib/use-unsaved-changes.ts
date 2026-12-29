@@ -3,6 +3,9 @@ import { useCallback, useEffect, useEffectEvent, useId, useSyncExternalStore } f
 const dirtyForms = new Set<string>();
 const followers = new Set<() => void>();
 const closeQuestions = new Set<() => void>();
+/** The questions about losing input that are on screen: "Vẫn rời đi?" and the like. */
+const openQuestions = new Set<string>();
+const questionFollowers = new Set<() => void>();
 const releases = new Set<() => void>();
 
 const listenIn = (listeners: Set<() => void>, listener: () => void): (() => void) => {
@@ -55,6 +58,32 @@ export const useUnsavedChanges = (isDirty: boolean): (() => void) => {
   }, [formId, isDirty]);
 
   return useCallback(() => forget(formId), [formId]);
+};
+
+const followQuestions = (onChange: () => void): (() => void) =>
+  listenIn(questionFollowers, onChange);
+
+/**
+ * Whether the user is being asked about losing input. Read it when a check is answered late: what
+ * it would open waits for no one, and never covers that question.
+ */
+export const isLeaveAsked = (): boolean => openQuestions.size > 0;
+
+/** `isLeaveAsked`, for what gives way to the question while it shows. */
+export const useIsLeaveAsked = (): boolean => useSyncExternalStore(followQuestions, isLeaveAsked);
+
+/** The dialog that asks says while it does. */
+export const useLeaveQuestionShown = (isShown: boolean): void => {
+  const questionId = useId();
+  useEffect(() => {
+    if (!isShown) return undefined;
+    openQuestions.add(questionId);
+    questionFollowers.forEach((onChange) => onChange());
+    return () => {
+      openQuestions.delete(questionId);
+      questionFollowers.forEach((onChange) => onChange());
+    };
+  }, [isShown, questionId]);
 };
 
 /** Whoever asks "Vẫn rời đi?" and the like by itself stops, as "Ở lại" does, when told to. */
