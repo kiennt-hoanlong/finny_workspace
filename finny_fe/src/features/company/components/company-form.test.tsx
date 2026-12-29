@@ -53,7 +53,7 @@ describe('the form of a company', () => {
       return bodies;
     };
     const fill = async (): Promise<void> => {
-      await userEvent.type(screen.getByLabelText('Mã pháp nhân'), 'MDB');
+      await userEvent.type(await screen.findByLabelText('Mã pháp nhân'), 'MDB');
       await userEvent.type(screen.getByLabelText('Tên'), 'Công ty Mindra Bắc');
       await userEvent.click(screen.getByRole('combobox', { name: 'Công ty mẹ' }));
       await userEvent.click(await screen.findByRole('option', { name: 'HL · Hoàn Long' }));
@@ -61,7 +61,7 @@ describe('the form of a company', () => {
 
     it('takes only the characters of a code as they are typed (R51)', async () => {
       open();
-      await userEvent.type(screen.getByLabelText('Mã pháp nhân'), 'HL 0Đ1,-_.');
+      await userEvent.type(await screen.findByLabelText('Mã pháp nhân'), 'HL 0Đ1,-_.');
 
       expect(screen.getByLabelText('Mã pháp nhân')).toHaveValue('HL01-_.');
     });
@@ -79,7 +79,7 @@ describe('the form of a company', () => {
 
     it('takes only digits and one comma in the ratio as it is typed (R08)', async () => {
       open();
-      await userEvent.type(screen.getByLabelText(RATIO), '9a2.,5,0');
+      await userEvent.type(await screen.findByLabelText(RATIO), '9a2.,5,0');
 
       expect(screen.getByLabelText(RATIO)).toHaveValue('92,50');
     });

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { hasOpenDialog, isLeaveAsked } from '@/lib';
+
 import {
   useCheckDeactivationMutation,
   useDeactivateDepartmentMutation,
@@ -39,7 +41,10 @@ export const useDepartmentStatusWrites = () => {
     askDeactivate: (department: IDepartment): void => {
       if (check.isPending) return;
       check.mutate(department.id, {
-        onSuccess: () => setAsked(department),
+        onSuccess: () => {
+          // Answered late, it opens over nothing else: the button is there to press again.
+          if (!hasOpenDialog() && !isLeaveAsked()) setAsked(department);
+        },
         onError: showRefusal,
       });
     },

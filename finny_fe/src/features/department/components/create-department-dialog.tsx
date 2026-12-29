@@ -1,17 +1,10 @@
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { LeaveFormQuestion, ReadGateDialog } from '@/features/approval';
 import { formatCompanyShortLabel, getCompanyShortName, useSessionQuery } from '@/features/auth';
-import {
-  Button,
-  Callout,
-  cn,
-  Dialog,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Skeleton,
-} from '@mindra-ui';
+import { getErrorTextKey, useFormLeave, useKeptRead } from '@/lib';
+import { Button, Callout, cn, Dialog, DialogFooter, DialogHeader, DialogTitle } from '@mindra-ui';
 
 import {
   useCreateDepartmentMutation,
@@ -35,7 +28,10 @@ interface ICreateDepartmentDialogProps {
   onSaved: (id: string) => void;
 }
 
-/** Lives only while the dialog is open, and what was typed with it. */
+/**
+ * Lives only while the dialog is open, and what was typed with it: "Hủy", Esc and another page ask
+ * before it is lost (mục 6 dòng 19 g).
+ */
 const CreateDepartmentForm = ({
   options,
   onClose,
@@ -44,6 +40,7 @@ const CreateDepartmentForm = ({
   const { t } = useTranslation(['department', 'common']);
   const company = useSessionQuery().data?.activeCompany;
   const form = useDepartmentForm();
+  const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
   const { mutate, isPending, error } = useCreateDepartmentMutation();
   const { showSaved } = useDepartmentToast();
   const refusals = useDepartmentErrors(form, error);
@@ -60,55 +57,67 @@ const CreateDepartmentForm = ({
     });
 
   return (
-    <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
-      <DialogHeader>
-        <DialogTitle>{t('form.createTitle')}</DialogTitle>
-      </DialogHeader>
-      {refusals.saveErrorText ? (
-        <Callout className={styles.wrapText} title={refusals.saveErrorText} tone="destructive" />
-      ) : null}
-      <DepartmentFormFields
-        companyLabel={company ? formatCompanyShortLabel(company) : ''}
-        errorText={refusals.errorText}
-        form={form}
-        isCodeLocked={false}
-        options={options}
-        headNote={
-          <>
-            <p className={cn(styles.hint, 'mindra-text-xs-regular')}>
-              {t('form.headHint', { company: company ? getCompanyShortName(company) : '' })}
-            </p>
-            <HeadNotManagerNote headEmployeeId={head} options={options} />
-          </>
-        }
-      />
-      <DialogFooter className={styles.dialogFooter}>
-        <Button onClick={onClose} type="button" variant="outline">
-          {t('form.cancel')}
-        </Button>
-        <Button disabled={isPending} type="submit">
-          {t('form.save')}
-        </Button>
-      </DialogFooter>
-    </form>
+    <Dialog open className={styles.dialog} onOpenChange={leaving.requestClose}>
+      <form noValidate className={styles.dialogForm} onSubmit={form.handleSubmit(handleSave)}>
+        <DialogHeader>
+          <DialogTitle>{t('form.createTitle')}</DialogTitle>
+        </DialogHeader>
+        {refusals.saveErrorText ? (
+          <Callout className={styles.wrapText} title={refusals.saveErrorText} tone="destructive" />
+        ) : null}
+        <DepartmentFormFields
+          companyLabel={company ? formatCompanyShortLabel(company) : ''}
+          errorText={refusals.errorText}
+          form={form}
+          isCodeLocked={false}
+          options={options}
+          headNote={
+            <>
+              <p className={cn(styles.hint, 'mindra-text-xs-regular')}>
+                {t('form.headHint', { company: company ? getCompanyShortName(company) : '' })}
+              </p>
+              <HeadNotManagerNote headEmployeeId={head} options={options} />
+            </>
+          }
+        />
+        <DialogFooter className={styles.dialogFooter}>
+          <Button onClick={leaving.requestClose} type="button" variant="outline">
+            {t('form.cancel')}
+          </Button>
+          <Button disabled={isPending} type="submit">
+            {isPending ? t('form.saving') : t('form.save')}
+          </Button>
+        </DialogFooter>
+      </form>
+      <LeaveFormQuestion {...leaving.question} />
+    </Dialog>
   );
 };
 
-/** The form waits for the departments and people it chooses from. */
-const CreateDepartmentContent = (props: Omit<ICreateDepartmentDialogProps, 'isOpen'>) => {
-  const { data: options, error } = useDepartmentCreateOptionsQuery();
+/** The form waits for the departments and people it chooses from, which then stay as they were read. */
+const CreateDepartmentContent = ({
+  onClose,
+  onSaved,
+}: Omit<ICreateDepartmentDialogProps, 'isOpen'>) => {
+  const { t } = useTranslation(['department', 'common']);
+  const options = useKeptRead(useDepartmentCreateOptionsQuery(), { isKeptWhenRefused: true });
 
-  if (error) throw error;
-  if (!options) return <Skeleton aria-busy="true" className={styles.skeleton} />;
-  return <CreateDepartmentForm {...props} options={options} />;
+  if (options.data)
+    return <CreateDepartmentForm onClose={onClose} onSaved={onSaved} options={options.data} />;
+  return (
+    <ReadGateDialog
+      closeLabel={t('form.cancel')}
+      describeError={(error) => t(getErrorTextKey(error), { ns: 'common' })}
+      onClose={onClose}
+      reads={[options]}
+      title={t('form.createTitle')}
+    />
+  );
 };
 
 /**
  * "Thêm phòng ban" (FIN-01 UC 4.7, steps 2 and 3; Figma 736:295173). Note 3e shows as in the
  * edit dialog (739:97574).
  */
-export const CreateDepartmentDialog = ({ isOpen, ...props }: ICreateDepartmentDialogProps) => (
-  <Dialog className={styles.dialog} onOpenChange={props.onClose} open={isOpen}>
-    <CreateDepartmentContent {...props} />
-  </Dialog>
-);
+export const CreateDepartmentDialog = ({ isOpen, ...props }: ICreateDepartmentDialogProps) =>
+  isOpen ? <CreateDepartmentContent {...props} /> : null;

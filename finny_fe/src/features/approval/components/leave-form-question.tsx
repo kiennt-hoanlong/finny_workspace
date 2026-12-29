@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
+import { useLeaveQuestionShown } from '@/lib';
+
 import { ConfirmQuestionDialog } from './confirm-question-dialog';
 
 interface ILeaveFormQuestionProps {
@@ -14,6 +16,7 @@ interface ILeaveFormQuestionProps {
  */
 export const LeaveFormQuestion = ({ isOpen, onStay, onLeave }: ILeaveFormQuestionProps) => {
   const { t } = useTranslation('approval');
+  useLeaveQuestionShown(isOpen);
 
   return (
     <ConfirmQuestionDialog

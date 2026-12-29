@@ -1,7 +1,7 @@
 import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { hasErrorCode, isReadLost } from '@/lib';
+import { hasErrorCode, readView } from '@/lib';
 import { Button, cn, FieldError, Skeleton } from '@mindra-ui';
 
 import { useHistoryDays } from '../use-history-days';
@@ -44,16 +44,32 @@ export const RecordHistoryPanel = ({
   const { t } = useTranslation('common');
   const days = useHistoryDays(range, onRangeChange);
   const composeCount = (count: number): string => t('history.count', { count });
-  const { data, error } = query;
+  const { error } = query;
   const isNarrowed = range.from !== null || range.to !== null;
   // Whoever may no longer read the history keeps none of it on screen; an older page that could
   // not be read leaves the newer ones there.
   const isForbidden = hasErrorCode(error, EApiErrorCode.PermissionDenied, EApiErrorCode.Forbidden);
   const isOnlyMoreFailed = query.isFetchNextPageError && !isForbidden;
-  const isUnread = (error !== null || isReadLost(query)) && !isOnlyMoreFailed;
-  const total = isUnread ? 0 : (data?.pages[0]?.meta.total ?? 0);
+  // The lines read stay while reading them again fails, which is told under them: the notice over
+  // the page would be behind the dialog a history may open in.
+  const { data, failure, reloadFailure, waiting } = readView({
+    data: query.data,
+    error: isOnlyMoreFailed ? null : error,
+    fetchStatus: query.fetchStatus,
+  });
+  const isUnread = failure !== null || waiting === 'offline';
+  const total = data?.pages[0]?.meta.total ?? 0;
   const composeNote = formatNote === undefined ? composeCount : formatNote;
   const note = total > 0 && composeNote ? composeNote(total) : null;
+
+  const renderFailure = () => (
+    <HistoryFailure
+      error={error}
+      onRetry={() => {
+        void query.refetch();
+      }}
+    />
+  );
 
   const renderMore = () => {
     const readMore = (): void => {
@@ -74,30 +90,22 @@ export const RecordHistoryPanel = ({
     );
   };
 
+  const isReloadFailed = reloadFailure !== null && !query.isFetchingNextPage;
   const renderChanges = () => {
-    if (isUnread) {
-      return (
-        <HistoryFailure
-          error={error}
-          onRetry={() => {
-            void query.refetch();
-          }}
-        />
-      );
-    }
+    if (isUnread) return renderFailure();
     if (!data) return <Skeleton aria-busy="true" className={styles.skeleton} />;
     const entries = data.pages.flatMap(({ items }) => items);
-    if (entries.length === 0) {
-      return (
-        <p className={cn(styles.muted, 'mindra-text-sm-regular')}>
-          {t(isNarrowed ? 'history.emptyInRange' : 'history.empty')}
-        </p>
-      );
-    }
     return (
       <>
-        <RecordHistoryTable entries={entries} formatEntry={formatEntry} />
+        {entries.length === 0 ? (
+          <p className={cn(styles.muted, 'mindra-text-sm-regular')}>
+            {t(isNarrowed ? 'history.emptyInRange' : 'history.empty')}
+          </p>
+        ) : (
+          <RecordHistoryTable entries={entries} formatEntry={formatEntry} />
+        )}
         {renderMore()}
+        {isReloadFailed ? renderFailure() : null}
       </>
     );
   };
