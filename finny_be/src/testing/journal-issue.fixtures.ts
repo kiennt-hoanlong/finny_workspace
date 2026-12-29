@@ -47,6 +47,8 @@ export const ACCOUNTS = byId(
     isForeignMonetaryItem: true,
   }),
   account('515'),
+  account('635'),
+  account('5111'),
   account('4131'),
 );
 

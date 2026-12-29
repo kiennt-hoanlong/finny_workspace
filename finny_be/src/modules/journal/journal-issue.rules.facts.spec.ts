@@ -220,34 +220,72 @@ describe('a line of a foreign cash account in an entry in dong (UC 4.2, 5d)', ()
   });
 });
 
-describe('a year-end revaluation (QT-15 h, UC 4.2 acceptance 3)', () => {
-  const revaluation = (contraAccountId: string): Partial<IJournalIssueCheck> => ({
-    entry: {
-      ...CLEAN_ENTRY,
-      currencyCode: 'USD',
-      lines: [
-        line({
-          accountId: 'acc-1122',
-          debit: 1_200_000,
-          foreignAmount: '0',
-          fundSourceId: 'fund-usd',
-        }),
-        line({ accountId: contraAccountId, credit: 1_200_000 }),
-      ],
-    },
+describe('a revaluation of a foreign-currency balance (QT-15 h, UC 4.2, 5b)', () => {
+  type TLines = TIssueEntry['lines'];
+  const dollars = (side: { debit?: number; credit?: number }, foreignAmount: string | null) =>
+    line({ accountId: 'acc-1122', ...side, foreignAmount, fundSourceId: 'fund-usd' });
+  const inDollars = (...lines: TLines): Partial<IJournalIssueCheck> => ({
+    entry: { ...CLEAN_ENTRY, currencyCode: 'USD', lines },
   });
-
-  it('posts Nợ 1122 / Có 4131 with a foreign amount of 0 and no kind of rate', () => {
-    expect(findPostingIssues(issueCheck(revaluation('acc-4131')))).toEqual([]);
-  });
-
-  it('reads the same 0 against 515 as an amount left out', () => {
-    const issues = findDraftIssues(issueCheck(revaluation('acc-515')));
-
-    expect(issues.map(({ lineNo, params }) => [lineNo, params?.dimension])).toEqual([
-      [1, EJournalLineDimension.ForeignAmount],
-      [1, EJournalLineDimension.RateType],
+  const missing = (lineNo: number) => [
+    [lineNo, EJournalLineDimension.ForeignAmount],
+    [lineNo, EJournalLineDimension.RateType],
+  ];
+  const lackedBy = (...lines: TLines) =>
+    findPostingIssues(issueCheck(inDollars(...lines))).map(({ lineNo, params }) => [
+      lineNo,
+      params?.dimension,
     ]);
+
+  it.each([
+    [
+      'a gain, Nợ 1122 / Có 515',
+      [dollars({ debit: 1_200_000 }, '0'), line({ accountId: 'acc-515', credit: 1_200_000 })],
+    ],
+    [
+      'the odd dong of a source without dollars, Nợ 635 / Có 1122',
+      [line({ accountId: 'acc-635', debit: 12_000 }), dollars({ credit: 12_000 }, null)],
+    ],
+  ])('posts %s, with no foreign amount and no kind of rate', (_case, lines) => {
+    expect(findPostingIssues(issueCheck(inDollars(...lines)))).toEqual([]);
+  });
+
+  it('marks the lines without a foreign amount once a line is on another account', () => {
+    expect(
+      lackedBy(
+        dollars({ debit: 1_200_000 }, '0'),
+        line({ accountId: 'acc-515', credit: 200_000 }),
+        line({ accountId: 'acc-5111', credit: 1_000_000 }),
+      ),
+    ).toEqual(missing(1));
+  });
+
+  it('marks them once a line moves dollars', () => {
+    expect(
+      lackedBy(
+        dollars({ debit: 200_000 }, '0'),
+        { ...dollars({ debit: 1_000_000 }, '40'), rateType: EExchangeRateType.Actual },
+        line({ accountId: 'acc-515', credit: 1_200_000 }),
+      ),
+    ).toEqual(missing(1));
+  });
+
+  it('marks them against 4131, which no longer takes the difference', () => {
+    expect(
+      lackedBy(
+        dollars({ debit: 1_200_000 }, '0'),
+        line({ accountId: 'acc-4131', credit: 1_200_000 }),
+      ),
+    ).toEqual(missing(1));
+  });
+
+  it('marks no line of an entry without an account kept in the currency', () => {
+    expect(
+      lackedBy(
+        line({ accountId: 'acc-5111', debit: 1_200_000 }),
+        line({ accountId: 'acc-515', credit: 1_200_000 }),
+      ),
+    ).toEqual([]);
   });
 });
 

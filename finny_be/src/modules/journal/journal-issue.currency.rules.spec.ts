@@ -25,7 +25,7 @@ const EXPENSE: TAccount = {
   tracksForeignCurrency: false,
   requiresCashSource: false,
 };
-const REVALUATION: TAccount = { ...EXPENSE, code: '4131' };
+const GAIN: TAccount = { ...EXPENSE, code: '515' };
 
 const LINE: TLine = {
   debit: 25_400_000,
@@ -43,7 +43,7 @@ const find = ({ line, ...check }: ICase = {}): TLineIssue[] =>
   findCurrencyIssues({
     entryCurrency: 'USD',
     account: CASH,
-    contraAccountCodes: ['6427'],
+    isRevaluation: false,
     ...check,
     line: { ...LINE, ...line },
   });
@@ -130,26 +130,16 @@ describe('an entry in dong', () => {
   });
 });
 
-describe('a year-end revaluation (QT-15 h)', () => {
-  const revalued: ICase = {
-    contraAccountCodes: ['4131'],
-    line: { foreignAmount: '0', rateType: null },
-  };
+describe('a line of a revaluation (QT-15 h)', () => {
+  const revalued: ICase = { isRevaluation: true, line: { foreignAmount: '0', rateType: null } };
 
-  it('takes a foreign amount of 0 against 4131, with no kind of rate', () => {
+  it('has a foreign amount of 0 and no kind of rate', () => {
     expect(find(revalued)).toEqual([]);
+    expect(find({ ...revalued, line: DONG_ONLY })).toEqual([]);
+    expect(find({ ...revalued, account: GAIN, line: DONG_ONLY })).toEqual([]);
   });
 
-  it('asks nothing of the line of 4131 itself', () => {
-    expect(find({ account: REVALUATION, contraAccountCodes: ['1122'], line: DONG_ONLY })).toEqual(
-      [],
-    );
-  });
-
-  it.each([
-    ['any other account', ['4131', '515']],
-    ['nothing', []],
-  ])('reads a 0 against %s as an amount left out', (_case, contraAccountCodes) => {
-    expect(find({ ...revalued, contraAccountCodes })).toEqual([noForeignAmount, noRateType]);
+  it('left out what the same line lacks in any other entry', () => {
+    expect(find({ ...revalued, isRevaluation: false })).toEqual([noForeignAmount, noRateType]);
   });
 });
