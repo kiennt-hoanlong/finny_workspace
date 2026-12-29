@@ -2,6 +2,8 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EJournalEntryInputMode,
+  EJournalEntryKind,
   EJournalEntryStatus,
   EJournalRevisionKind,
   EManualEntryControl,
@@ -11,6 +13,7 @@ import {
   IJournalEntry,
   IJournalEntryDetail,
   IJournalEntryInput,
+  IJournalIssue,
   IJournalNotice,
   JOURNAL_AMEND_REASON_MAX_LENGTH,
   JOURNAL_CANCEL_REASON_MAX_LENGTH,
@@ -24,11 +27,21 @@ import { toDateColumn } from '../../database/date-column';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
-import { JournalAmendCashFlowService } from './journal-amend-cash-flow.service';
-import { JournalAmendCheckService } from './journal-amend-check.service';
-import { findAmendBlockers, findAmendIssues, findAmendLimits } from './journal-amend.rules';
+import {
+  IChosenCashFlowGroup,
+  JournalAmendCashFlowService,
+} from './journal-amend-cash-flow.service';
+import { AMEND_TARGET_SELECT, JournalAmendCheckService } from './journal-amend-check.service';
+import {
+  findAmendBlockers,
+  findAmendIssues,
+  findAmendLimits,
+  findCancelBlockers,
+  mergeAmendIssues,
+} from './journal-amend.rules';
 import { JournalAttachmentsService } from './journal-attachments.service';
 import { findBookRateOverrides } from './journal-book-rate.rules';
+import { movesSameMoney } from './journal-cash-flow.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
 import { JournalEntryChangesService } from './journal-entry-changes.service';
@@ -40,14 +53,21 @@ import {
 } from './journal-entry-checksum.rules';
 import { NO_ENTRY_RATE } from './journal-entry-draft.rules';
 import { JournalEntryReadService } from './journal-entry-read.service';
-import { SAVED_ENTRY_SELECT, toSavedBookRates, toSavedReferences } from './journal-entry-saved';
+import {
+  SAVED_ENTRY_SELECT,
+  toEntryInput,
+  toSavedBookRates,
+  toSavedReferences,
+} from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { composeCycle } from './journal-numbering.rules';
 import { JournalPostingService } from './journal-posting.service';
+import { JournalReversalService } from './journal-reversal.service';
 import { JournalRevisionsService } from './journal-revisions.service';
 import { LedgerBalanceService } from './ledger-balance.service';
 import { IPostingAccount, IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
+import { findKeptEarlyDueLines, putPairsInOrder } from './misa-version-edit.rules';
 import { PayrollImportStateService } from './payroll-import-state.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { uniqueIds } from './unique-ids';
@@ -57,6 +77,7 @@ type TTx = Prisma.TransactionClient;
 /** The entry as a correction reads it under its lock: what the checksum and the revision need. */
 const AMEND_ENTRY_SELECT = {
   ...SAVED_ENTRY_SELECT,
+  reversesEntry: AMEND_TARGET_SELECT.reversesEntry,
   checksum: true,
   fiscalYear: { select: { year: true } },
 } satisfies Prisma.JournalEntrySelect;
@@ -68,6 +89,28 @@ interface IAmendActor {
   actorId: string;
   at: Date;
 }
+
+/**
+ * What the form sends, but for the document type, its numbering and its number, which stay as posted
+ * (QT-63 b), and for the document date of a reversal, which is its posting date (QT-21).
+ */
+const composeCandidate = (
+  entry: TAmendEntry,
+  { entry: sent }: IAmendJournalEntryInput,
+): IJournalEntryInput => ({
+  ...sent,
+  documentDate: entry.kind === EJournalEntryKind.Reversal ? sent.postingDate : sent.documentDate,
+  documentTypeId: entry.documentTypeId,
+  documentNumberSource: entry.documentNumberSource,
+  documentNumber: entry.documentNumber,
+  expectedDocumentNumber: null,
+});
+
+/** The form gives the lines of a pair back with the debit first; a reversal keeps the credit first. */
+const inFormOrder = (entry: TAmendEntry): TAmendEntry =>
+  entry.inputMode === EJournalEntryInputMode.Pair
+    ? { ...entry, lines: putPairsInOrder(entry.lines) }
+    : entry;
 
 /**
  * "Sửa" and "Hủy" of a posted entry (UC 4.5, data-design 5.4 and 5.5), each inside
@@ -94,6 +137,7 @@ export class JournalAmendService {
     private readonly suggestionStats: PostingSuggestionStatsService,
     private readonly payrollImports: PayrollImportStateService,
     private readonly postingNames: EmployeePostingNameService,
+    private readonly reversals: JournalReversalService,
   ) {}
 
   /** Route 3.2 (chốt 6a A5 to A7). */
@@ -111,7 +155,10 @@ export class JournalAmendService {
     return { entry: await this.reads.readDetail(user, id), ...outcome };
   }
 
-  /** Route 3.3 (QT-28): the entry leaves the books with its number, its lines and cash lines. */
+  /**
+   * Route 3.3 (QT-28): the entry leaves the books with its number, its lines and cash lines. With a
+   * reversal, the entry it turned around is in the books alone again.
+   */
   async cancel(
     user: IAuthUser,
     id: string,
@@ -139,17 +186,21 @@ export class JournalAmendService {
     // Step 1: the entry row FOR UPDATE, then its version: of two amendments at once, the second
     // waits here and reads the version the first one moved.
     const entry = await this.lockEntry(tx, actor, id, input.version);
-    // Steps 2 and 3: the old and the new period FOR SHARE, then QT-25 and QT-63.
-    const newPeriod = await this.catalog.findPeriodByDate(tx, companyId, input.entry.postingDate);
+    const candidate = composeCandidate(entry, input);
+    // Steps 2 and 3: the old and the new period FOR SHARE, then QT-25.
+    const newPeriod = await this.catalog.findPeriodByDate(tx, companyId, candidate.postingDate);
     const locked = await this.catalog.lockPeriods(
       tx,
       companyId,
       uniqueIds([entry.periodId, newPeriod.period?.id ?? null]),
     );
-    const blockers = await this.findBlockers(tx, entry, input, {
-      period: this.pickLocked(locked, entry.periodId),
-      newPeriod: newPeriod.period === null ? null : this.pickLocked(locked, newPeriod.period.id),
-    });
+    const facts = await this.amendCheck.readFacts(
+      tx,
+      companyId,
+      entry,
+      this.pickLocked(locked, entry.periodId),
+    );
+    const blockers = findAmendBlockers(facts);
     if (blockers.length > 0) {
       throw journalEntryErrors.amendBlocked(blockers);
     }
@@ -159,10 +210,20 @@ export class JournalAmendService {
     // reads whether they are in use: both change what a source holds (FIN-02 QT-59 g).
     const accounts = await this.lockLineCatalogues(tx, companyId, [
       ...entry.lines,
-      ...input.entry.lines,
+      ...candidate.lines,
     ]);
-    // Step 4: the amended entry checked as a posting checks it.
-    const prepared = await this.prepare(tx, entry, input);
+    // Step 4: the limits of QT-63 and what a posting checks, refused together (UC 4.5 step 4).
+    const limits = findAmendLimits({
+      postingDate: candidate.postingDate,
+      newPeriod: newPeriod.period === null ? null : this.pickLocked(locked, newPeriod.period.id),
+      fiscalYear: { id: entry.fiscalYearId, year: entry.fiscalYear.year },
+      originalDate: facts.originalDate,
+      documentDate: candidate.documentDate,
+      documentNumber: entry.documentNumber,
+      documentCycleKey: entry.documentCycleKey,
+      newCycleKey: await this.cycleKeyOf(tx, entry, candidate.documentDate),
+    });
+    const prepared = await this.prepare(tx, entry, candidate, limits);
     // Step 6: what is shown and what an accountant chose, before anything changes.
     const before = await this.readSnapshot(tx, companyId, id);
     const chosen = await this.amendCashFlow.readChosenGroups(tx, id);
@@ -178,10 +239,15 @@ export class JournalAmendService {
     await this.suggestionStats.apply(tx, { companyId, entryId: id, sign: -1, at: actor.at });
     // Step 8: the header first, since the lines follow its posting date (their foreign key).
     await this.writeContent(tx, actor, entry, prepared);
-    const files = await this.attachments.applyAmendedList(tx, id, input.entry.attachments, {
+    const files = await this.attachments.applyAmendedList(tx, id, candidate.attachments, {
       ...actor,
       reason,
     });
+    // Step 5, once the new form of the entry is written: refused, the transaction undoes it all.
+    const amended = await this.readEntry(tx, companyId, id);
+    if (isSameContent(inFormOrder(entry), inFormOrder(amended)) && !files.isChanged) {
+      throw journalEntryErrors.noChange();
+    }
     // Step 9: the new lines in, in the period of the new date.
     await this.balances.applyEntries(tx, {
       companyId,
@@ -191,28 +257,8 @@ export class JournalAmendService {
       at: actor.at,
     });
     await this.suggestionStats.apply(tx, { companyId, entryId: id, sign: 1, at: actor.at });
-    // Step 10 (QT-78 g, M-10). An indicator chosen in the form is not taken here: an amendment
-    // changes cash lines only through their own route (4.14).
-    const plan = await this.amendCashFlow.plan(
-      tx,
-      companyId,
-      { id, templateId: prepared.header.templateId },
-      chosen,
-    );
-    await this.cashFlow.rebuild(tx, companyId, id, {
-      templateId: prepared.header.templateId,
-      choices: [],
-      keepSavedChoices: true,
-      actorId: actor.actorId,
-      at: actor.at,
-      resetGroups: plan.resetGroups,
-      untouchedGroups: plan.untouchedGroups,
-    });
-    // Step 5, once the new form of the entry is written: refused, the transaction undoes it all.
-    const amended = await this.readEntry(tx, companyId, id);
-    if (isSameContent(entry, amended) && !files.isChanged) {
-      throw journalEntryErrors.noChange();
-    }
+    // Step 10.
+    const notices = await this.remakeCashLines(tx, actor, { entry, amended }, chosen);
     // Step 11.
     const after = await this.readSnapshot(tx, companyId, id);
     const revisionNo = await this.revisions.record(tx, entry, {
@@ -276,7 +322,7 @@ export class JournalAmendService {
       },
     };
     return {
-      result: { revisionNo, notices: plan.notices },
+      result: { revisionNo, notices },
       auditEntries: [...files.auditEntries, auditEntry],
     };
   }
@@ -292,7 +338,7 @@ export class JournalAmendService {
     const entry = await this.lockEntry(tx, actor, id, version);
     const [period] = await this.catalog.lockPeriods(tx, companyId, [entry.periodId]);
     const facts = await this.amendCheck.readFacts(tx, companyId, entry, period ?? null);
-    const blockers = findAmendBlockers(facts);
+    const blockers = findCancelBlockers(facts);
     if (blockers.length > 0) {
       throw journalEntryErrors.amendBlocked(blockers);
     }
@@ -306,7 +352,7 @@ export class JournalAmendService {
       sign: -1,
       at: actor.at,
     });
-    // A cancelled entry no longer counts for the suggestions (QT-43 b).
+    // A cancelled entry no longer counts for the suggestions (QT-43 b); a reversal never did.
     await this.suggestionStats.apply(tx, { companyId, entryId: id, sign: -1, at: actor.at });
     const revisionNo = await this.revisions.record(tx, entry, {
       kind: EJournalRevisionKind.Cancel,
@@ -347,8 +393,16 @@ export class JournalAmendService {
         needsMisaReexport: isExported,
       },
     };
+    const { payrollImportId, reversesEntryId } = entry;
+    if (reversesEntryId !== null) {
+      const restored = await this.reversals.restoreOriginal(tx, actor, {
+        originalId: reversesEntryId,
+        reversalId: id,
+        reason,
+      });
+      return [auditEntry, restored];
+    }
     // Data-design 3.15: the last entry in the books of a payroll import takes the import with it.
-    const { payrollImportId } = entry;
     return payrollImportId === null
       ? [auditEntry]
       : [
@@ -361,8 +415,9 @@ export class JournalAmendService {
   }
 
   /**
-   * The entry row FOR UPDATE, then whether it is still the one the page read (data-design 5.4 step
-   * 1; UC 4.5 4b), before anything else that refuses the correction.
+   * The entry row FOR UPDATE, with the one it turns around, which a cancellation gives back; then
+   * whether it is still the one the page read (data-design 5.4 step 1; UC 4.5 4b), before anything
+   * else that refuses the correction.
    */
   private async lockEntry(
     tx: TTx,
@@ -370,7 +425,12 @@ export class JournalAmendService {
     id: string,
     version: number,
   ): Promise<TAmendEntry> {
-    await this.ledger.lockEntries(tx, companyId, [id]);
+    // Read before the locks, which go by id: which entry it turns around is settled when it is made.
+    const target = await tx.journalEntry.findFirst({
+      where: { id, companyId },
+      select: { reversesEntryId: true },
+    });
+    await this.ledger.lockEntries(tx, companyId, uniqueIds([id, target?.reversesEntryId ?? null]));
     const entry = await this.readEntry(tx, companyId, id);
     await this.changes.assertUnchanged(tx, entry, version, actorId);
     return entry;
@@ -415,26 +475,6 @@ export class JournalAmendService {
     return period;
   }
 
-  /** Steps 2 and 3: QT-25 on the entry, then the limits of QT-63 on what is asked. */
-  private async findBlockers(
-    tx: TTx,
-    entry: TAmendEntry,
-    input: IAmendJournalEntryInput,
-    periods: { period: IPostingPeriod; newPeriod: IPostingPeriod | null },
-  ) {
-    const facts = await this.amendCheck.readFacts(tx, entry.companyId, entry, periods.period);
-    const blockers = findAmendBlockers(facts);
-    if (blockers.length > 0) {
-      return blockers;
-    }
-    return findAmendLimits({
-      fiscalYear: { id: entry.fiscalYearId, year: entry.fiscalYear.year },
-      newPeriod: periods.newPeriod,
-      documentCycleKey: entry.documentCycleKey,
-      newCycleKey: await this.cycleKeyOf(tx, entry, input.entry.documentDate),
-    });
-  }
-
   /** QT-63 c: the cycle the new document date falls in, under the rule of the document type. */
   private async cycleKeyOf(
     tx: TTx,
@@ -456,28 +496,26 @@ export class JournalAmendService {
     return composeCycle(lookup.rule?.resetCycle ?? null, documentDate, lookup.fiscalYear).key;
   }
 
-  /** Step 4: the document type, its numbering and its number stay as posted (QT-63 b). */
+  /** Step 4: the amended entry checked as a posting checks it, every issue told with the limits. */
   private async prepare(
     tx: TTx,
     entry: TAmendEntry,
-    input: IAmendJournalEntryInput,
+    candidate: IJournalEntryInput,
+    limits: readonly IJournalIssue[],
   ): Promise<IPreparedEntry> {
-    const candidate: IJournalEntryInput = {
-      ...input.entry,
-      documentTypeId: entry.documentTypeId,
-      documentNumberSource: entry.documentNumberSource,
-      documentNumber: entry.documentNumber,
-      expectedDocumentNumber: null,
-    };
     const prepared = await this.check.prepare(tx, entry.companyId, candidate, {
       entryId: entry.id,
       origin: entry.origin,
       saved: toSavedReferences(entry),
       savedBookRates: toSavedBookRates(entry),
       lockPeriodIds: [entry.periodId],
-      attachedFileCount: input.entry.attachments.length,
+      attachedFileCount: candidate.attachments.length,
     });
-    const issues = findAmendIssues(prepared.issues);
+    const found = findAmendIssues(prepared.issues, {
+      isReversal: entry.kind === EJournalEntryKind.Reversal,
+      keptEarlyDueLines: findKeptEarlyDueLines(prepared.lines, toEntryInput(entry)),
+    });
+    const issues = mergeAmendIssues(limits, found);
     if (issues.length > 0) {
       throw journalEntryErrors.postBlocked(issues);
     }
@@ -555,6 +593,41 @@ export class JournalAmendService {
         },
       });
     }
+  }
+
+  /**
+   * Step 10 (QT-78 g, M-10). An indicator chosen in the form is not taken here: an amendment changes
+   * cash lines only through their own route (4.14). A reversal that still moves the money it moved
+   * keeps the cash lines of its original, turned around, whatever the mapping says by now (QT-78 f).
+   */
+  private async remakeCashLines(
+    tx: TTx,
+    { companyId, actorId, at }: IAmendActor,
+    { entry, amended }: { entry: TAmendEntry; amended: TAmendEntry },
+    chosen: readonly IChosenCashFlowGroup[],
+  ): Promise<IJournalNotice[]> {
+    const isReversal = amended.kind === EJournalEntryKind.Reversal;
+    if (isReversal && movesSameMoney(inFormOrder(entry), inFormOrder(amended))) {
+      return [];
+    }
+    const { id, templateId } = amended;
+    const { resetGroups, untouchedGroups, notices } = await this.amendCashFlow.plan(
+      tx,
+      companyId,
+      { id, templateId, isReversal },
+      chosen,
+    );
+    await this.cashFlow.rebuild(tx, companyId, id, {
+      templateId,
+      isReversal,
+      choices: [],
+      keepSavedChoices: true,
+      actorId,
+      at,
+      resetGroups,
+      untouchedGroups,
+    });
+    return notices;
   }
 
   /** The entry as a revision keeps it: every pay line shown (QT-59 d is applied when read). */

@@ -1,5 +1,6 @@
 import {
   EJournalEntryKind,
+  EJournalEntryOrigin,
   EJournalEntryStatus,
   EPermissionAction,
   IJournalAmendCheck,
@@ -12,12 +13,32 @@ import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { JournalAccessService } from './journal-access.service';
-import { IAmendFacts, IReversalPeriods, composeAmendCheck } from './journal-amend.rules';
+import {
+  IAmendFacts,
+  IReversalPeriods,
+  ITakenNumber,
+  composeAmendCheck,
+} from './journal-amend.rules';
 import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { journalEntryErrors } from './journal-entry.errors';
+import { JournalNumberingService } from './journal-numbering.service';
 import { IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 
 type TTx = Prisma.TransactionClient;
+
+/**
+ * The entry a reversal turns around. While it is reversed neither its posting date nor its number
+ * moves, and another entry may take the number.
+ */
+interface IReversedEntry {
+  id: string;
+  entryNumber: string | null;
+  origin: EJournalEntryOrigin;
+  postingDate: Date;
+  documentTypeId: string | null;
+  documentCycleKey: string | null;
+  documentNumber: string | null;
+}
 
 /** What the blockers of route 3.1 read of the entry itself. */
 export interface IAmendTarget {
@@ -28,6 +49,8 @@ export interface IAmendTarget {
   periodId: string;
   fiscalYearId: string;
   sourceDocumentId: string | null;
+  /** Of a reversal; `null` on any other entry. */
+  reversesEntry: IReversedEntry | null;
 }
 
 export const AMEND_TARGET_SELECT = {
@@ -38,6 +61,17 @@ export const AMEND_TARGET_SELECT = {
   periodId: true,
   fiscalYearId: true,
   sourceDocumentId: true,
+  reversesEntry: {
+    select: {
+      id: true,
+      entryNumber: true,
+      origin: true,
+      postingDate: true,
+      documentTypeId: true,
+      documentCycleKey: true,
+      documentNumber: true,
+    },
+  },
 } satisfies Prisma.JournalEntrySelect;
 
 /**
@@ -50,6 +84,7 @@ export class JournalAmendCheckService {
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
     private readonly catalog: LedgerCatalogService,
+    private readonly numbering: JournalNumberingService,
     private readonly changes: JournalEntryChangesService,
   ) {}
 
@@ -100,12 +135,15 @@ export class JournalAmendCheckService {
     entry: IAmendTarget,
     lockedPeriod: IPostingPeriod | null,
   ): Promise<IAmendFacts> {
-    const [yearPeriods, pendingReversal] = await Promise.all([
+    const [yearPeriods, pendingReversal, takenNumber] = await Promise.all([
       this.catalog.readYearPeriods(db, companyId, entry.fiscalYearId),
       db.journalEntry.findFirst({
         where: { companyId, reversesEntryId: entry.id, status: EJournalEntryStatus.Draft },
         select: { id: true },
       }),
+      entry.reversesEntry === null
+        ? null
+        : this.findTakenNumber(db, companyId, entry.reversesEntry),
     ]);
     const period = lockedPeriod ?? yearPeriods.find(({ id }) => id === entry.periodId);
     if (period === undefined) {
@@ -117,10 +155,36 @@ export class JournalAmendCheckService {
       hasSourceDocument: entry.sourceDocumentId !== null,
       period,
       postingDate: fromDateColumn(entry.postingDate),
+      originalDate:
+        entry.reversesEntry === null ? null : fromDateColumn(entry.reversesEntry.postingDate),
+      takenNumber,
       pendingReversalId: pendingReversal?.id ?? null,
       yearPeriods,
       reversalPeriods: await this.readReversalPeriods(db, companyId, period, yearPeriods),
     };
+  }
+
+  /**
+   * The number of a reversed entry is free when it was typed (QT-09 c): the entry made again takes
+   * it. A write reads this under the lock of the books, where no other posting takes one.
+   */
+  private async findTakenNumber(
+    db: TTx,
+    companyId: string,
+    original: IReversedEntry,
+  ): Promise<ITakenNumber | null> {
+    const { id, entryNumber, origin, documentTypeId, documentCycleKey, documentNumber } = original;
+    if (documentTypeId === null || documentCycleKey === null || documentNumber === null) {
+      return null;
+    }
+    const holder = await this.numbering.findNumberHolder(db, companyId, {
+      entryId: id,
+      origin,
+      documentTypeId,
+      cycleKey: documentCycleKey,
+      documentNumber,
+    });
+    return holder && { documentNumber, entryNumber, holderNumber: holder.entryNumber };
   }
 
   /**

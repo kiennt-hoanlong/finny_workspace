@@ -123,6 +123,7 @@ export class JournalEntryReadService {
       allowedActions: composeAllowedActions({
         status: row.status,
         kind: row.kind,
+        revisionCount: row.revisionCount,
         origin: row.origin,
         held: access.held,
         companyIsActive: row.company.status === ECompanyStatus.Active,

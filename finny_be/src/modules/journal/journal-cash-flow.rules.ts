@@ -3,6 +3,7 @@ import {
   ECashFlowDirection,
   ECashFlowIndicatorSource,
 } from '@finny/shared';
+import { Prisma } from '@prisma/client';
 import { ICashFlowClass, isCashAccount } from '../cash-flow-mappings/cash-flow-mapping.rules';
 import { joinAccountCodes, splitIntoPairs } from './journal-pairs.rules';
 
@@ -16,6 +17,38 @@ export interface ICashFlowSourceLine {
   credit: number;
   partnerId: string | null;
 }
+
+/** A line of an entry as far as the money it moves goes. */
+interface IMoneyLine {
+  id: string;
+  pairNo: number | null;
+  accountId: string;
+  debit: Prisma.Decimal;
+  credit: Prisma.Decimal;
+  partnerId: string | null;
+}
+
+/** What the cash lines of an entry are made of. */
+interface IMoneyEntry {
+  /** The mapping has rows for one template. */
+  templateId: string | null;
+  lines: readonly IMoneyLine[];
+}
+
+const isSameMoneyLine = (a: IMoneyLine, b: IMoneyLine | undefined): boolean =>
+  b !== undefined &&
+  a.id === b.id &&
+  a.pairNo === b.pairNo &&
+  a.accountId === b.accountId &&
+  a.debit.equals(b.debit) &&
+  a.credit.equals(b.credit) &&
+  a.partnerId === b.partnerId;
+
+/** Whether an amendment left everything the cash lines are made of as it was. */
+export const movesSameMoney = (before: IMoneyEntry, after: IMoneyEntry): boolean =>
+  before.templateId === after.templateId &&
+  before.lines.length === after.lines.length &&
+  before.lines.every((line, index) => isSameMoneyLine(line, after.lines[index]));
 
 /** Data-design 3.6 step 1: the share of one cash line that one contra line accounts for. */
 export interface ICashFlowPart {

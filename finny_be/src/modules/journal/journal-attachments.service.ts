@@ -3,7 +3,6 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
-  EJournalAttachmentPurpose,
   EJournalBlockerCode,
   EJournalEntryKind,
   EJournalEntryStatus,
@@ -230,7 +229,8 @@ export class JournalAttachmentsService {
 
   /**
    * Chốt 6a A6: an amendment sends the whole list of files. One left out is detached, one new is
-   * attached, one described otherwise is changed: each with the reason of the amendment. Runs in
+   * attached, one described otherwise is changed: each with the reason of the amendment. What a file
+   * was attached as stays: the form sends the basis of a reversal back as any other file. Runs in
    * the transaction of the amendment, which holds the entry and its period.
    */
   async applyAmendedList(
@@ -251,10 +251,7 @@ export class JournalAttachmentsService {
     const changed = saved.flatMap((row) => {
       const input = sent.get(row.storedFileId);
       const isSame =
-        input === undefined ||
-        (input.purpose === row.purpose &&
-          input.fileCategory === row.fileCategory &&
-          input.note === row.note);
+        input === undefined || (input.fileCategory === row.fileCategory && input.note === row.note);
       return isSame ? [] : [{ row, input }];
     });
     await this.writer.takeOwnFiles(tx, actor.companyId, added, actor);
@@ -264,7 +261,6 @@ export class JournalAttachmentsService {
       await tx.journalEntryAttachment.update({
         where: { id: row.id },
         data: {
-          purpose: input.purpose,
           fileCategory: input.fileCategory,
           note: input.note,
           version: { increment: 1 },
@@ -272,10 +268,9 @@ export class JournalAttachmentsService {
       });
       updated.push(
         this.auditEntryOf(EAuditAction.Update, row.id, actor.companyId, {
-          before: { purpose: row.purpose, fileCategory: row.fileCategory, note: row.note },
+          before: { fileCategory: row.fileCategory, note: row.note },
           after: {
             journalEntryId: entryId,
-            purpose: input.purpose,
             fileCategory: input.fileCategory,
             note: input.note,
             reason: actor.reason,
@@ -284,6 +279,7 @@ export class JournalAttachmentsService {
       );
     }
     const created = await this.create(tx, entryId, added, actor, true);
+    await this.assertBasisKept(tx, entryId);
     return {
       isChanged: removed.length + added.length + changed.length > 0,
       auditEntries: [...detached, ...updated, ...created],
@@ -348,7 +344,8 @@ export class JournalAttachmentsService {
   }
 
   /**
-   * QT-21 j: a reversal, draft or posted, keeps at least one file of its basis. Read after the files
+   * QT-21 j: a reversal, draft or posted, keeps at least one file to rest on. One attached later
+   * counts as those it was made with, so that a wrong file can be replaced. Read after the files
    * changed, under the lock of the entry: two people cannot each take one of the last two.
    */
   private async assertBasisKept(tx: TTx, entryId: string): Promise<void> {
@@ -356,9 +353,7 @@ export class JournalAttachmentsService {
       where: {
         id: entryId,
         kind: EJournalEntryKind.Reversal,
-        attachments: {
-          none: { purpose: EJournalAttachmentPurpose.ReversalBasis, detachedAt: null },
-        },
+        attachments: { none: { detachedAt: null } },
       },
     });
     if (bare > 0) {

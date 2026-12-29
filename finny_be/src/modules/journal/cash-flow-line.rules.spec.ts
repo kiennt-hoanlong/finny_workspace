@@ -11,6 +11,7 @@ import {
   canEditCashFlowLine,
   composeAssignmentBasis,
   findCashFlowEditRefusal,
+  findMirrorGroup,
   ICashFlowEditFacts,
   isChoiceComplete,
   isGroupAsRead,
@@ -23,6 +24,7 @@ import {
 const facts = (overrides: Partial<ICashFlowEditFacts>): ICashFlowEditFacts => ({
   status: EJournalEntryStatus.Posted,
   kind: EJournalEntryKind.Normal,
+  revisionCount: 0,
   periodIsOpen: true,
   reversalPeriodIsOpen: null,
   ...overrides,
@@ -57,6 +59,14 @@ describe('findCashFlowEditRefusal (data-design 5.7)', () => {
       findCashFlowEditRefusal(facts({ kind: EJournalEntryKind.Reversal, periodIsOpen: false })),
     ).toBe(ECashFlowSkipReason.EntryIsReversal);
     expect(findCashFlowEditRefusal(facts({ periodIsOpen: false }))).toBe(
+      ECashFlowSkipReason.PeriodLocked,
+    );
+  });
+
+  it('lets those of a reversal change once it was amended: they are its own then', () => {
+    const amended = { kind: EJournalEntryKind.Reversal, revisionCount: 1 };
+    expect(findCashFlowEditRefusal(facts(amended))).toBeNull();
+    expect(findCashFlowEditRefusal(facts({ ...amended, periodIsOpen: false }))).toBe(
       ECashFlowSkipReason.PeriodLocked,
     );
   });
@@ -163,5 +173,47 @@ describe('oppositeDirection', () => {
   it('turns money in into money out and back (QT-78 f)', () => {
     expect(oppositeDirection(ECashFlowDirection.In)).toBe(ECashFlowDirection.Out);
     expect(oppositeDirection(ECashFlowDirection.Out)).toBe(ECashFlowDirection.In);
+  });
+});
+
+describe('findMirrorGroup (M-18)', () => {
+  const { In, Out } = ECashFlowDirection;
+  const group = (overrides: object = {}) => ({
+    place: 'line 1, group 1',
+    cashAccountId: 'acc-1121',
+    contraAccountIds: ['acc-331'],
+    contraPartnerId: 'p-1',
+    direction: Out,
+    amount: 25_000_000,
+    ...overrides,
+  });
+  const paid = group();
+  const back = group({ direction: In, place: 'line 2, group 1' });
+
+  it('finds the group by its money, whatever line it is on', () => {
+    const fee = group({ direction: In, contraAccountIds: ['acc-6427'], amount: 22_000 });
+    expect(findMirrorGroup(paid, { original: [paid], reversal: [fee, back] })).toBe(back);
+  });
+
+  it.each([
+    ['another amount', { amount: 24_000_000 }],
+    ['another cash account', { cashAccountId: 'acc-1111' }],
+    ['another contra account', { contraAccountIds: ['acc-141'] }],
+    ['one contra account more', { contraAccountIds: ['acc-331', 'acc-6427'] }],
+    ['another partner', { contraPartnerId: null }],
+    ['the same way', { direction: Out }],
+  ])('finds none in a reversal amended to move %s', (_case, change) => {
+    expect(
+      findMirrorGroup(paid, { original: [paid], reversal: [{ ...back, ...change }] }),
+    ).toBeNull();
+  });
+
+  it('takes groups alike in their order', () => {
+    const again = group({ place: 'line 3, group 1' });
+    const backAgain = group({ direction: In, place: 'line 4, group 1' });
+    const entries = { original: [paid, again], reversal: [back, backAgain] };
+    expect(findMirrorGroup(paid, entries)).toBe(back);
+    expect(findMirrorGroup(again, entries)).toBe(backAgain);
+    expect(findMirrorGroup(again, { ...entries, reversal: [back] })).toBeNull();
   });
 });

@@ -112,23 +112,27 @@ export class PayrollImportStateService {
   }
 
   /**
-   * Data-design 3.15: an entry of a posted import was cancelled on its own. When it was the last
-   * one in the books, the import goes with it, so that the month can be imported again. Under the
-   * lock of the books, which every such cancellation holds.
+   * Data-design 3.15: an entry of an import was cancelled on its own. When it was the last one in
+   * the books, the import goes with it, so that the month can be imported again. The import may have
+   * gone before: an entry reversed then comes back when its reversal is cancelled. Under the lock of
+   * the books, which every such cancellation holds.
    */
   async cancelWhenEmpty(
     tx: TTx,
     actor: IPayrollImportActor,
     { id, reason }: { id: string; reason: string },
   ): Promise<IAuditEntry[]> {
-    const left = await tx.journalEntry.count({
+    const emptied = await tx.payrollImport.count({
       where: {
+        id,
         companyId: actor.companyId,
-        payrollImportId: id,
-        status: EJournalEntryStatus.Posted,
+        status: EPayrollImportStatus.Posted,
+        journalEntries: { none: { status: EJournalEntryStatus.Posted } },
       },
     });
-    return left > 0 ? [] : [await this.cancel(tx, actor, { id, reason, cancelledEntryCount: 1 })];
+    return emptied === 0
+      ? []
+      : [await this.cancel(tx, actor, { id, reason, cancelledEntryCount: 1 })];
   }
 }
 

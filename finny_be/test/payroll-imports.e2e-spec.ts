@@ -888,6 +888,48 @@ describe('Payroll imports (e2e)', () => {
       expect(await compareBalances()).toEqual([]);
     });
 
+    it('is left as it is by an entry given back since, and cancelled in its turn', async () => {
+      const draft = await importRows();
+      await postImport(draft);
+      const entryId = await firstEntryId(draft.id);
+      const asAccountant = { token: books.accountant.token, companyId: books.company.id };
+      const basis = await storeEvidence(app, books.company.id, books.accountant.userId);
+      const reversed = await app.api.post(`/journal-entries/${entryId}/reversal`, {
+        ...asAccountant,
+        body: {
+          version: (await entryDetail(entryId)).version,
+          postingDate: '2025-08-31',
+          reversalBasis: 'Biên bản số 12',
+          basisFileIds: [basis.id],
+          documentNumber: 'PKT-D01',
+        },
+        headers: { 'Idempotency-Key': randomUUID() },
+      });
+      expect(reversed.status).toBe(201);
+      const { id: reversalId } = await app.prisma.journalEntry.findFirstOrThrow({
+        where: { reversesEntryId: entryId },
+      });
+      expect((await api.cancel(draft.id, { version: 1, reason })).status).toBe(200);
+      const cancelEntry = async (id: string) => {
+        const { version } = await entryDetail(id);
+        const body = { version, reason: 'Đảo nhầm bút toán' };
+        return app.api.post(`/journal-entries/${id}/cancel`, { ...asAccountant, body });
+      };
+
+      expect((await cancelEntry(reversalId)).status).toBe(200);
+      expect((await entryDetail(entryId)).status).toBe(EJournalEntryStatus.Posted);
+      expect((await cancelEntry(entryId)).status).toBe(200);
+
+      expect(await readImport(draft.id)).toMatchObject({
+        status: EPayrollImportStatus.Cancelled,
+        cancelReason: reason,
+        version: 2,
+      });
+      expect(await auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Cancel)).toHaveLength(1);
+      expect(await creditOf('3341')).toBe(0);
+      expect(await compareBalances()).toEqual([]);
+    });
+
     it('is blocked by a locked period, for every entry', async () => {
       const draft = await importRows();
       await postImport(draft);

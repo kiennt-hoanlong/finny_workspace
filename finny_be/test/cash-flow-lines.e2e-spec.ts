@@ -604,6 +604,7 @@ describe('Cash flow lines (e2e)', () => {
       await app.prisma.$transaction((tx) =>
         cashFlow.rebuild(tx, books.company.id, entry.id, {
           templateId: null,
+          isReversal: false,
           choices: [],
           keepSavedChoices: true,
           actorId: books.chiefAccountantId,
@@ -943,6 +944,64 @@ describe('Cash flow lines (e2e)', () => {
         mentions: ['2027-02'],
       });
       expect((await list()).data[0]?.canEdit).toBe(false);
+    });
+
+    it('follows the original by its money, wherever an amendment of the reversal left it', async () => {
+      const { entry, line } = await postWithLine(paymentLines(books));
+      const reversal = await reverseByHand(entry.id);
+      // As an amendment leaves it that puts the bank first and splits off a fee paid back.
+      const { journalEntryId } = reversal;
+      await app.prisma.journalEntry.update({
+        where: { id: journalEntryId },
+        data: { revisionCount: 1 },
+      });
+      const renumber = (lineNo: number, to: number) =>
+        app.prisma.journalEntryLine.updateMany({
+          where: { journalEntryId, lineNo },
+          data: { lineNo: to },
+        });
+      await renumber(1, 9);
+      await renumber(2, 1);
+      await renumber(9, 2);
+
+      expect(
+        (await patch(line.id, choose(catalogues.otherPayments, line.version, 'Sửa'))).status,
+      ).toBe(200);
+
+      expect(await reversalParts(reversal.journalLineId)).toMatchObject([
+        { indicatorId: catalogues.otherPayments.id, direction: ECashFlowDirection.In },
+      ]);
+    });
+
+    it('leaves alone a reversal amended to move other money, whose lines are its own', async () => {
+      const { entry, line } = await postWithLine(paymentLines(books));
+      const reversal = await reverseByHand(entry.id);
+      const { journalEntryId } = reversal;
+      await app.prisma.journalEntry.update({
+        where: { id: journalEntryId },
+        data: { revisionCount: 1 },
+      });
+      await app.prisma.cashFlowLine.updateMany({
+        where: { journalEntryId },
+        data: { amount: 15_000_000 },
+      });
+
+      expect(
+        (await patch(line.id, choose(catalogues.otherPayments, line.version, 'Sửa'))).status,
+      ).toBe(200);
+      expect(await reversalParts(reversal.journalLineId)).toMatchObject([
+        { indicatorId: catalogues.supplierPayments.id, amount: 15_000_000 },
+      ]);
+
+      const own = await readLine(reversal.id);
+      expect(own.canEdit).toBe(true);
+      expect(
+        journalEntryDetailSchema.parse((await journal.read(journalEntryId)).data).allowedActions,
+      ).toContain(EJournalEntryAction.EditCashFlow);
+      expect((await patch(reversal.id, choose(detail, own.version))).status).toBe(200);
+      expect(await reversalParts(reversal.journalLineId)).toMatchObject([
+        { indicatorId: detail.id, direction: ECashFlowDirection.In },
+      ]);
     });
   });
 });

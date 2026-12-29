@@ -1,0 +1,550 @@
+import {
+  EApiErrorCode,
+  EAuditAction,
+  EAuditObjectType,
+  ECashFlowDirection,
+  ECashFlowIndicatorSource,
+  EDocumentNumberSource,
+  EJournalAttachmentPurpose,
+  EJournalBlockerCode,
+  EJournalEntryAction,
+  EJournalEntryInputMode,
+  EJournalEntryKind,
+  EJournalEntryRelation,
+  EJournalEntryStatus,
+  EJournalHistoryAction,
+  EJournalIssueCode,
+  EPermissionAction,
+  IJournalEntry,
+  IJournalEntryInput,
+  IJournalEntryLine,
+  IJournalEntryLineInput,
+} from '@finny/shared';
+import { CompanyRole, Prisma } from '@prisma/client';
+import { ITestApp, startApp } from './support/app';
+import { resetDatabase } from './support/database';
+import {
+  addJournalCatalogues,
+  consultingLines,
+  dropJournalCatalogues,
+  entryOf,
+  IClerk,
+  IJournalBooks,
+  IJournalCatalogues,
+  journalApi,
+  openJournalBooks,
+  paymentLines,
+  registerClerk,
+  storeEvidence,
+} from './support/journal-books';
+import { readChangeByCaller, readChangeByOther } from './support/journal-changes';
+import {
+  amendCheckSchema,
+  amendedOf,
+  amendedSchema,
+  correctionsApi,
+  reversalOf,
+  reversedSchema,
+} from './support/journal-corrections';
+import { journalHistorySchema } from './support/journal-read-schemas';
+import {
+  issuesRefusalSchema,
+  journalEntryDetailSchema,
+  savedJournalEntrySchema,
+} from './support/journal-schemas';
+import { integritySchema, nightOf, reconciliationApi, runNight } from './support/reconciliation';
+import { fieldsRejectedSchema, mentionsSchema } from './support/schemas';
+
+const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
+const { Line, Pair } = EJournalEntryInputMode;
+
+const dong = (amount: number): Prisma.Decimal => new Prisma.Decimal(amount);
+
+/** A line as the form of an amendment gives it back, untouched. */
+const toInput = (line: IJournalEntryLine): IJournalEntryLineInput => ({
+  id: line.id,
+  pairNo: line.pairNo,
+  accountId: line.account.id,
+  debit: line.debit,
+  credit: line.credit,
+  partnerId: line.partner?.id ?? null,
+  employeeId: line.employee?.id ?? null,
+  departmentId: line.department?.id ?? null,
+  expenseItemId: line.expenseItem?.id ?? null,
+  projectId: line.project?.id ?? null,
+  projectItemId: line.projectItem?.id ?? null,
+  fundSourceId: line.fundSource?.id ?? null,
+  dueDate: line.dueDate,
+  foreignAmount: null,
+  rateType: null,
+  description: line.description,
+});
+
+const evidenceOf = (storedFileId: string) => ({
+  storedFileId,
+  purpose: EJournalAttachmentPurpose.Evidence,
+  fileCategory: null,
+  note: null,
+});
+
+/** What the form sends when nothing was typed: the debit of a pair first, every file as evidence. */
+const sentBack = (entry: IJournalEntry, over: object = {}) => ({
+  ...amendedOf(entry, []),
+  lines: entry.lines
+    .map(toInput)
+    .sort((a, b) => (a.pairNo ?? 0) - (b.pairNo ?? 0) || (a.pairNo ? b.debit - a.debit : 0)),
+  attachments: entry.attachments.map(({ storedFileId }) => evidenceOf(storedFileId)),
+  ...over,
+});
+
+/** The lines the form sends, each amount of money made `amount`. */
+const linesOver = (entry: IJournalEntry, amount: number): IJournalEntryLineInput[] =>
+  entry.lines.map(toInput).map((line) => ({
+    ...line,
+    debit: line.debit === 0 ? 0 : amount,
+    credit: line.credit === 0 ? 0 : amount,
+  }));
+
+/**
+ * FIN-13 UC 4.5, 1d and 4e: a reversal is amended and cancelled as any posted entry. Cancelled, it
+ * gives the entry it turned around back to the books in the same write.
+ */
+describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
+  let app: ITestApp;
+  let catalogues: IJournalCatalogues;
+  let books: IJournalBooks;
+  let corrector: IClerk;
+  let api: ReturnType<typeof journalApi>;
+  let g3: ReturnType<typeof correctionsApi>;
+
+  const postEntry = async (
+    lines: IJournalEntryLineInput[],
+    over: Partial<IJournalEntryInput> = {},
+  ): Promise<IJournalEntry> => {
+    const reply = await api.create({ ...entryOf(books, lines, over), post: true });
+    expect(reply.status).toBe(201);
+    const saved = savedJournalEntrySchema.parse(reply.data);
+    expect(saved.postResult?.posted).toBe(true);
+    return saved.entry;
+  };
+
+  const reverse = async (entry: IJournalEntry, over: object = {}): Promise<IJournalEntry> => {
+    const basis = await storeEvidence(app, books.company.id, corrector.userId);
+    const reply = await g3.reverse(entry.id, reversalOf(entry, basis.id, over));
+    expect(reply.status).toBe(201);
+    return reversedSchema.parse(reply.data).entry;
+  };
+
+  const read = async (id: string) => journalEntryDetailSchema.parse((await api.read(id)).data);
+
+  const amend = (entry: IJournalEntry, over: object = {}) =>
+    g3.amend(entry.id, {
+      version: entry.version,
+      reason: 'Sửa theo biên bản',
+      entry: sentBack(entry, over),
+    });
+
+  const amendAs = async (entry: IJournalEntry, over: object) => {
+    const reply = await amend(entry, over);
+    expect(reply.status).toBe(200);
+    return amendedSchema.parse(reply.data);
+  };
+
+  /** Why an amendment is refused with what else is wrong in the entry. */
+  const issuesOf = async (entry: IJournalEntry, over: object) => {
+    const reply = await amend(entry, over);
+    expect([reply.status, reply.code]).toEqual([422, EApiErrorCode.JournalEntryPostBlocked]);
+    return issuesRefusalSchema.parse(reply.body).details;
+  };
+
+  const cancel = (entry: Pick<IJournalEntry, 'id' | 'version'>, reason = 'Đảo nhầm bút toán') =>
+    g3.cancel(entry.id, { version: entry.version, reason });
+
+  const balancesOf = async (accountId: string) =>
+    app.prisma.accountBalance.findMany({
+      where: { companyId: books.company.id, accountId },
+      orderBy: { period: { startDate: 'asc' } },
+      select: { periodId: true, debit: true, credit: true },
+    });
+
+  const lockPeriod = (id: string) =>
+    app.prisma.accountingPeriod.update({ where: { id }, data: { status: 'LOCKED' } });
+
+  const readLogAfter = async (seq: number) =>
+    app.prisma.auditLog.findMany({
+      where: { seq: { gt: seq } },
+      orderBy: { seq: 'asc' },
+      select: { action: true, objectType: true, objectId: true, before: true, after: true },
+    });
+
+  const lastLogged = async (): Promise<number> =>
+    (await app.prisma.auditLog.findFirstOrThrow({ orderBy: { seq: 'desc' } })).seq;
+
+  beforeAll(async () => {
+    app = await startApp();
+    catalogues = await addJournalCatalogues(app);
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(app.prisma);
+    books = await openJournalBooks(app, catalogues);
+    corrector = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+      View,
+      Create,
+      Update,
+      Delete,
+      Post,
+      AmendPosted,
+    ]);
+    api = journalApi(app.api, corrector);
+    g3 = correctionsApi(app.api, corrector);
+  });
+
+  afterAll(async () => {
+    await resetDatabase(app.prisma);
+    await dropJournalCatalogues(app, catalogues);
+    await app.close();
+  });
+
+  it('may be amended and cancelled, and is not turned around in its turn (1d)', async () => {
+    const reversal = await reverse(await postEntry(paymentLines(books)));
+
+    const reply = await g3.check(reversal.id, reversal.version);
+
+    expect(amendCheckSchema.parse(reply.data)).toEqual({
+      amend: { allowed: true, blockers: [] },
+      cancel: { allowed: true, blockers: [] },
+      reverse: {
+        allowed: false,
+        blockers: [{ code: EJournalBlockerCode.KindNotNormal, severity: 'ERROR' }],
+      },
+      // No earlier than the entry it turned around (4e).
+      amendPostingDateRange: { from: '2027-01-12', to: '2027-02-28' },
+      reversalPostingDateRange: null,
+      reversalDescription: '',
+    });
+    const { allowedActions } = await read(reversal.id);
+    expect(allowedActions).toEqual(
+      expect.arrayContaining([EJournalEntryAction.Amend, EJournalEntryAction.Cancel]),
+    );
+    expect(allowedActions).not.toContain(EJournalEntryAction.Reverse);
+  });
+
+  describe('amended', () => {
+    it.each([Line, Pair])(
+      'takes the form as it was opened for no change, the entry made by %s (3b)',
+      async (inputMode) => {
+        const lines = [...paymentLines(books), ...paymentLines(books)].map((line, index) => ({
+          ...line,
+          pairNo: inputMode === Pair ? Math.floor(index / 2) + 1 : null,
+        }));
+        const reversal = await reverse(await postEntry(lines, { inputMode }));
+
+        const reply = await amend(reversal);
+
+        expect([reply.status, reply.code]).toEqual([422, EApiErrorCode.JournalEntryNoChange]);
+        expect(await read(reversal.id)).toMatchObject({
+          version: reversal.version,
+          revisionCount: 0,
+          attachments: [{ purpose: EJournalAttachmentPurpose.ReversalBasis }],
+        });
+      },
+    );
+
+    it('keeps a file as the basis it was attached as; one is replaced, the last not taken away', async () => {
+      const reversal = await reverse(await postEntry(consultingLines(books)));
+      const [basis] = reversal.attachments;
+      const right = await storeEvidence(app, books.company.id, corrector.userId);
+
+      const none = await amend(reversal, { description: 'Đảo chi phí tư vấn', attachments: [] });
+      expect(none.status).toBe(400);
+      expect(fieldsRejectedSchema.parse(none.body).fieldErrors).toEqual([
+        { field: 'attachments', code: EApiErrorCode.FieldRequired, mentions: [] },
+      ]);
+      expect((await read(reversal.id)).attachments).toHaveLength(1);
+
+      const described = await amendAs(reversal, { description: 'Đảo chi phí tư vấn' });
+      expect(described.entry).toMatchObject({
+        description: 'Đảo chi phí tư vấn',
+        revisionCount: 1,
+        attachments: [{ id: basis?.id, purpose: EJournalAttachmentPurpose.ReversalBasis }],
+      });
+
+      const replaced = await amendAs(described.entry, { attachments: [evidenceOf(right.id)] });
+      expect(replaced.entry.attachments).toMatchObject([{ storedFileId: right.id }]);
+    });
+
+    it('keeps the cash lines of its original while the money is the same, whatever the mapping says by now', async () => {
+      const reversal = await reverse(await postEntry(paymentLines(books)));
+      await app.prisma.cashFlowMapping.updateMany({
+        where: { contraAccountId: books.accounts.payable.id },
+        data: { reportLineId: catalogues.otherPayments.id },
+      });
+
+      const described = await amendAs(reversal, { description: 'Đảo ủy nhiệm chi' });
+      const resized = await amendAs(described.entry, { lines: linesOver(reversal, 15_000_000) });
+
+      expect(described.entry.cashFlowLines).toEqual(reversal.cashFlowLines);
+      expect(described.entry.cashFlowLines).toMatchObject([
+        { direction: ECashFlowDirection.In, indicator: { id: catalogues.supplierPayments.id } },
+      ]);
+      // Other money: looked up again, as the payment it takes back (QT-78 f), and still coming in.
+      expect(resized.entry.cashFlowLines).toMatchObject([
+        {
+          amount: 15_000_000,
+          direction: ECashFlowDirection.In,
+          source: ECashFlowIndicatorSource.Auto,
+          indicator: { id: catalogues.otherPayments.id },
+        },
+      ]);
+      expect(await balancesOf(books.accounts.bank.id)).toEqual([
+        { periodId: books.january.id, debit: dong(0), credit: dong(20_000_000) },
+        { periodId: books.february.id, debit: dong(15_000_000), credit: dong(0) },
+      ]);
+    });
+
+    it('moves no earlier than its original, and its document date with it (4e)', async () => {
+      const original = await postEntry(consultingLines(books));
+      const reversal = await reverse(original);
+
+      expect(await issuesOf(reversal, { postingDate: '2027-01-11' })).toEqual([
+        {
+          code: EJournalBlockerCode.ReversalDateBeforeOriginal,
+          severity: 'ERROR',
+          field: 'postingDate',
+          params: { originalDate: '2027-01-12' },
+        },
+      ]);
+
+      const moved = await amendAs(reversal, {
+        postingDate: '2027-02-10',
+        documentDate: '2027-02-01',
+      });
+      expect(moved.entry).toMatchObject({
+        postingDate: '2027-02-10',
+        documentDate: '2027-02-10',
+        documentNumber: reversal.documentNumber,
+      });
+      expect(await read(original.id)).toMatchObject({
+        status: EJournalEntryStatus.Reversed,
+        version: original.version + 1,
+      });
+    });
+
+    it('stands on an account of the level "Chặn", as it was made (QT-68)', async () => {
+      const reversal = await reverse(await postEntry(paymentLines(books)));
+      await app.prisma.account.update({
+        where: { id: books.accounts.bank.id },
+        data: { manualControlLevel: 'BLOCKED' },
+      });
+
+      const { entry } = await amendAs(reversal, { description: 'Đảo ủy nhiệm chi' });
+
+      expect(entry.description).toBe('Đảo ủy nhiệm chi');
+    });
+
+    it('keeps a due date its original had, already past; one typed now is held to the document date (9j)', async () => {
+      const lines = consultingLines(books).map((line) =>
+        line.credit === 0 ? line : { ...line, dueDate: '2027-01-15' },
+      );
+      const reversal = await reverse(await postEntry(lines));
+
+      const { entry } = await amendAs(reversal, { description: 'Đảo chi phí tư vấn' });
+
+      expect(entry.lines.map(({ dueDate }) => dueDate)).toEqual([null, null, '2027-01-15']);
+      const typed = entry.lines
+        .map(toInput)
+        .map((line) => (line.dueDate === null ? line : { ...line, dueDate: '2027-01-20' }));
+      expect(await issuesOf(entry, { lines: typed })).toEqual([
+        expect.objectContaining({
+          code: EJournalIssueCode.LineDueDateBeforeDocumentDate,
+          lineNo: 3,
+          field: 'dueDate',
+        }),
+      ]);
+    });
+  });
+
+  describe('cancelled', () => {
+    it('gives the entry it turned around back to the books, to be reversed once more', async () => {
+      const original = await postEntry(paymentLines(books));
+      const reversal = await reverse(original);
+      const seq = await lastLogged();
+      const seen = await app.prisma.postingSuggestionStat.count();
+      expect(seen).toBe(0);
+
+      const reply = await cancel(reversal);
+
+      expect(reply.status).toBe(200);
+      expect(journalEntryDetailSchema.parse(reply.data)).toMatchObject({
+        status: EJournalEntryStatus.Cancelled,
+        cancelReason: 'Đảo nhầm bút toán',
+      });
+      expect(await balancesOf(books.accounts.bank.id)).toEqual([
+        { periodId: books.january.id, debit: dong(0), credit: dong(20_000_000) },
+        { periodId: books.february.id, debit: dong(0), credit: dong(0) },
+      ]);
+      // Its pair of accounts counts for the suggestions again (QT-43 b).
+      expect(
+        await app.prisma.postingSuggestionStat.findMany({ select: { useCount: true } }),
+      ).toEqual([{ useCount: 1 }]);
+      const restored = await read(original.id);
+      expect(restored).toMatchObject({
+        status: EJournalEntryStatus.Posted,
+        version: original.version + 2,
+        revisionCount: 0,
+      });
+      expect(restored.allowedActions).toEqual(
+        expect.arrayContaining([
+          EJournalEntryAction.Amend,
+          EJournalEntryAction.Cancel,
+          EJournalEntryAction.Reverse,
+        ]),
+      );
+      expect(await readLogAfter(seq)).toMatchObject([
+        {
+          action: EAuditAction.Cancel,
+          objectType: EAuditObjectType.JournalEntry,
+          objectId: reversal.id,
+        },
+        {
+          action: EAuditAction.Update,
+          objectType: EAuditObjectType.JournalEntry,
+          objectId: original.id,
+          before: { status: EJournalEntryStatus.Reversed, version: original.version + 1 },
+          after: {
+            status: EJournalEntryStatus.Posted,
+            reversalEntryId: reversal.id,
+            reason: 'Đảo nhầm bút toán',
+          },
+        },
+      ]);
+      const history = journalHistorySchema.parse((await g3.history(original.id)).data);
+      expect(history.slice(0, 2).map(({ action, actor }) => [action, actor?.id])).toEqual([
+        [EJournalHistoryAction.CancelReversal, corrector.userId],
+        [EJournalHistoryAction.Reverse, corrector.userId],
+      ]);
+
+      const second = await reverse(restored);
+
+      expect(second).toMatchObject({
+        kind: EJournalEntryKind.Reversal,
+        entryNumber: 'BT-2027-00003',
+        documentNumber: 'PKT-2027-00003',
+      });
+      expect(await read(original.id)).toMatchObject({
+        status: EJournalEntryStatus.Reversed,
+        related: [
+          {
+            relation: EJournalEntryRelation.Reversal,
+            id: reversal.id,
+            status: EJournalEntryStatus.Cancelled,
+          },
+          {
+            relation: EJournalEntryRelation.Reversal,
+            id: second.id,
+            status: EJournalEntryStatus.Posted,
+          },
+        ],
+      });
+      // The night finds every balance and every checksum as it should be.
+      await runNight(app, nightOf(28));
+      const integrity = await reconciliationApi(app, corrector).readIntegrity();
+      const { lastRun, openIncidents } = integritySchema.parse(integrity.data);
+      expect([lastRun === null, openIncidents]).toEqual([false, []]);
+    });
+
+    it('does not mind the locked period of the entry it gives back, but its own', async () => {
+      const original = await postEntry(consultingLines(books));
+      const reversal = await reverse(original);
+      await lockPeriod(books.february.id);
+
+      const locked = await cancel(reversal);
+
+      expect([locked.status, locked.code]).toEqual([409, EApiErrorCode.JournalEntryAmendBlocked]);
+      expect(issuesRefusalSchema.parse(locked.body).details).toMatchObject([
+        { code: EJournalBlockerCode.PeriodLocked, params: { period: '2027-02' } },
+      ]);
+      await app.prisma.accountingPeriod.update({
+        where: { id: books.february.id },
+        data: { status: 'OPEN' },
+      });
+      await lockPeriod(books.january.id);
+      expect((await cancel(reversal)).status).toBe(200);
+      expect((await read(original.id)).status).toBe(EJournalEntryStatus.Posted);
+    });
+
+    it('stays while another entry has the number typed on its original', async () => {
+      const typed = {
+        documentNumberSource: EDocumentNumberSource.Manual,
+        documentNumber: 'UNC-0125',
+      };
+      const original = await postEntry(paymentLines(books), typed);
+      const reversal = await reverse(original);
+      const again = await postEntry(paymentLines(books), typed);
+      const taken = {
+        allowed: false,
+        blockers: [
+          {
+            code: EJournalBlockerCode.OriginalNumberTaken,
+            severity: 'ERROR',
+            params: {
+              documentNumber: 'UNC-0125',
+              entryNumber: original.entryNumber,
+              holderNumber: again.entryNumber,
+            },
+          },
+        ],
+      };
+
+      const check = amendCheckSchema.parse((await g3.check(reversal.id)).data);
+      const refused = await cancel(reversal);
+
+      expect(check).toMatchObject({ amend: { allowed: true, blockers: [] }, cancel: taken });
+      expect([refused.status, refused.code]).toEqual([409, EApiErrorCode.JournalEntryAmendBlocked]);
+      expect(issuesRefusalSchema.parse(refused.body).details).toEqual(taken.blockers);
+      expect((await read(original.id)).status).toBe(EJournalEntryStatus.Reversed);
+
+      expect((await cancel(again)).status).toBe(200);
+      expect((await cancel(reversal)).status).toBe(200);
+      expect(await read(original.id)).toMatchObject({
+        status: EJournalEntryStatus.Posted,
+        documentNumber: 'UNC-0125',
+      });
+    });
+
+    it('is told, with who did it and by which role, to a page opened before the reversal', async () => {
+      const original = await postEntry(consultingLines(books));
+      const reversal = await reverse(original);
+      const other = await registerClerk(app, books.company, CompanyRole.ACCOUNTANT, [AmendPosted]);
+
+      const reply = await correctionsApi(app.api, other).cancel(reversal.id, {
+        version: reversal.version,
+        reason: 'Đảo nhầm bút toán',
+      });
+      const stale = await cancel(original);
+
+      expect([reply.status, stale.status]).toEqual([200, 409]);
+      expect(mentionsSchema.parse(stale.body)).toMatchObject(
+        await readChangeByOther(app, original.id, CompanyRole.ACCOUNTANT),
+      );
+    });
+
+    it('happens once when two people ask at once', async () => {
+      const original = await postEntry(consultingLines(books));
+      const reversal = await reverse(original);
+
+      const replies = await Promise.all([cancel(reversal), cancel(reversal, 'Lần hai')]);
+
+      expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
+      const refused = replies.find(({ status }) => status === 409);
+      expect(mentionsSchema.parse(refused?.body)).toMatchObject(
+        await readChangeByCaller(app, reversal.id),
+      );
+      expect(await read(original.id)).toMatchObject({
+        status: EJournalEntryStatus.Posted,
+        version: original.version + 2,
+      });
+    });
+  });
+});

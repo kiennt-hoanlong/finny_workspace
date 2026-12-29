@@ -12,9 +12,11 @@ import {
   findAmendBlockers,
   findAmendIssues,
   findAmendLimits,
+  findCancelBlockers,
   findReversalDateIssues,
   findReverseBlockers,
   IAmendFacts,
+  mergeAmendIssues,
 } from './journal-amend.rules';
 import { IPostingPeriod } from './ledger-catalog.service';
 
@@ -43,6 +45,8 @@ const facts = (over: Partial<IAmendFacts> = {}): IAmendFacts => ({
   hasSourceDocument: false,
   period: january,
   postingDate: '2027-01-15',
+  originalDate: null,
+  takenNumber: null,
   pendingReversalId: null,
   yearPeriods: [january, february],
   reversalPeriods: { fiscalYear: year, periods: [january, february] },
@@ -55,18 +59,15 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
       const issued = { ...year, statementsIssuedOn: '2028-03-01' };
       const everything = facts({
         status: EJournalEntryStatus.Cancelled,
-        kind: EJournalEntryKind.Reversal,
         period: { ...periodOf(1, false), fiscalYear: issued },
         hasSourceDocument: true,
       });
       const posted = { ...everything, status: EJournalEntryStatus.Posted };
-      const normal = { ...posted, kind: EJournalEntryKind.Normal };
-      const unlocked = { ...normal, period: { ...january, fiscalYear: issued } };
+      const unlocked = { ...posted, period: { ...january, fiscalYear: issued } };
       const notIssued = { ...unlocked, period: january };
 
-      expect([everything, posted, normal, unlocked, notIssued].map(findAmendBlockers)).toEqual([
+      expect([everything, posted, unlocked, notIssued].map(findAmendBlockers)).toEqual([
         [{ code: EJournalBlockerCode.StatusNotPosted, severity: ERROR }],
-        [{ code: EJournalBlockerCode.KindNotNormal, severity: ERROR }],
         // The period as YYYY-MM (chốt 6a A4).
         [
           {
@@ -86,14 +87,43 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
       ]);
     });
 
-    it('lets an open posted entry be amended', () => {
-      expect(findAmendBlockers(facts())).toEqual([]);
+    it('lets an open posted entry be amended, whatever its kind (1d)', () => {
+      expect(
+        Object.values(EJournalEntryKind).map((kind) => findAmendBlockers(facts({ kind }))),
+      ).toEqual(Object.values(EJournalEntryKind).map(() => []));
       // Left from before v0.4.0: it can only be deleted, so it stands in nobody's way here.
       expect(findAmendBlockers(facts({ pendingReversalId: 'r-1' }))).toEqual([]);
     });
   });
 
+  describe('findCancelBlockers', () => {
+    const takenNumber = {
+      documentNumber: 'UNC-0125',
+      entryNumber: 'BT-2027-00010',
+      holderNumber: 'BT-2027-00012',
+    };
+
+    it('keeps a reversal whose original cannot come back with its number', () => {
+      expect(findCancelBlockers(facts({ takenNumber }))).toEqual([
+        { code: EJournalBlockerCode.OriginalNumberTaken, severity: ERROR, params: takenNumber },
+      ]);
+      expect(findCancelBlockers(facts())).toEqual([]);
+    });
+
+    it('says what stops an amendment first, and gives one reason', () => {
+      expect(findCancelBlockers(facts({ takenNumber, period: periodOf(1, false) }))).toEqual([
+        expect.objectContaining({ code: EJournalBlockerCode.PeriodLocked }),
+      ]);
+    });
+  });
+
   describe('findReverseBlockers', () => {
+    it('does not turn a reversal around in its turn: cancelling it gives the original back', () => {
+      expect(findReverseBlockers(facts({ kind: EJournalEntryKind.Reversal }))).toEqual([
+        { code: EJournalBlockerCode.KindNotNormal, severity: ERROR },
+      ]);
+    });
+
     it('does not mind the locked period of the original', () => {
       expect(findReverseBlockers(facts({ period: periodOf(1, false) }))).toEqual([]);
     });
@@ -152,6 +182,34 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
       });
     });
 
+    it('lets the number of the original stop the cancellation of a reversal, not its amendment', () => {
+      const takenNumber = {
+        documentNumber: 'UNC-0125',
+        entryNumber: 'BT-2027-00010',
+        holderNumber: 'BT-2027-00012',
+      };
+      const check = composeAmendCheck(facts({ kind: EJournalEntryKind.Reversal, takenNumber }));
+      expect(check).toMatchObject({
+        amend: { allowed: true, blockers: [] },
+        cancel: { allowed: false, blockers: [{ params: takenNumber }] },
+        reverse: { allowed: false },
+      });
+    });
+
+    it('lets an amendment move a reversal no earlier than its original (1k)', () => {
+      const rangeFrom = (originalDate: string, periods = [january, february]) =>
+        composeAmendCheck(
+          facts({ kind: EJournalEntryKind.Reversal, originalDate, yearPeriods: periods }),
+        ).amendPostingDateRange;
+      expect(rangeFrom('2027-01-20')).toEqual({ from: '2027-01-20', to: '2027-02-28' });
+      // An original of an earlier year holds nothing back.
+      expect(rangeFrom('2026-12-31')).toEqual({ from: '2027-01-01', to: '2027-02-28' });
+      expect(rangeFrom('2027-01-20', [periodOf(1, false), february])).toEqual({
+        from: '2027-02-01',
+        to: '2027-02-28',
+      });
+    });
+
     it('starts the days of a reversal at the first open one after its original', () => {
       const rangeWith = (periods: IPostingPeriod[]) =>
         composeAmendCheck(facts({ reversalPeriods: { fiscalYear: null, periods } }))
@@ -184,11 +242,16 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
 
   describe('findAmendLimits (QT-63)', () => {
     const limits = {
-      fiscalYear: { id: year.id, year: 2027 },
+      postingDate: '2027-02-05',
       newPeriod: february,
+      fiscalYear: { id: year.id, year: 2027 },
+      originalDate: null,
+      documentDate: '2027-01-15',
+      documentNumber: 'PKT-2027-01-0002',
       documentCycleKey: '2027-01',
       newCycleKey: '2027-01',
     };
+    const inNextYear = { postingDate: '2028-02-05', newPeriod: periodOf(2, true, nextYear) };
 
     it('lets the dates move inside the year and the cycle', () => {
       expect(findAmendLimits(limits)).toEqual([]);
@@ -198,7 +261,8 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
       expect(
         findAmendLimits({
           ...limits,
-          newPeriod: { ...february, fiscalYear: { ...year, id: 'fy-2028', year: 2028 } },
+          ...inNextYear,
+          documentDate: '2027-02-01',
           newCycleKey: '2027-02',
         }),
       ).toEqual([
@@ -206,15 +270,47 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
           code: EJournalBlockerCode.PostingDateOtherFiscalYear,
           severity: ERROR,
           field: 'postingDate',
-          params: { fiscalYear: 2027 },
+          params: { fiscalYear: 2027, date: '2028-02-05' },
         },
         {
           code: EJournalBlockerCode.DocumentDateOtherCycle,
           severity: ERROR,
           field: 'documentDate',
-          params: { cycleKey: '2027-01' },
+          params: {
+            cycleKey: '2027-01',
+            date: '2027-02-01',
+            documentNumber: 'PKT-2027-01-0002',
+          },
         },
       ]);
+    });
+
+    it('leaves a date of no period, or no document date, to the checks of a posting', () => {
+      expect(
+        findAmendLimits({ ...limits, newPeriod: null, documentDate: null, newCycleKey: null }),
+      ).toEqual([]);
+    });
+
+    it('holds a reversal from the day of its original on (4e), told before the year', () => {
+      const dayOf = (postingDate: string) => ({
+        ...limits,
+        originalDate: '2027-02-05',
+        postingDate,
+      });
+      const tooEarly = [
+        {
+          code: EJournalBlockerCode.ReversalDateBeforeOriginal,
+          severity: ERROR,
+          field: 'postingDate',
+          params: { originalDate: '2027-02-05' },
+        },
+      ];
+      expect(findAmendLimits(dayOf('2027-02-05'))).toEqual([]);
+      expect(findAmendLimits(dayOf('2027-02-04'))).toEqual(tooEarly);
+      const lastYear = { ...year, id: 'fy-2026', year: 2026 };
+      expect(
+        findAmendLimits({ ...dayOf('2026-12-31'), newPeriod: periodOf(12, true, lastYear) }),
+      ).toEqual(tooEarly);
     });
   });
 
@@ -276,25 +372,30 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
   });
 
   describe('findAmendIssues (5.4 step 4)', () => {
+    const normal = { isReversal: false, keptEarlyDueLines: new Set<number>() };
+
     it('refuses everything a posting refuses, but the kept number', () => {
-      const issues = findAmendIssues([
-        {
-          code: EJournalIssueCode.DocumentNumberDuplicate,
-          severity: WARNING,
-          field: 'documentNumber',
-        },
-        {
-          code: EJournalIssueCode.LinePartyRequired,
-          severity: WARNING,
-          lineNo: 4,
-          field: 'partnerId',
-        },
-        {
-          code: EJournalIssueCode.DocumentInfoMissing,
-          severity: WARNING,
-          params: { missing: ['documentDate', 'documentNumber'] },
-        },
-      ]);
+      const issues = findAmendIssues(
+        [
+          {
+            code: EJournalIssueCode.DocumentNumberDuplicate,
+            severity: WARNING,
+            field: 'documentNumber',
+          },
+          {
+            code: EJournalIssueCode.LinePartyRequired,
+            severity: WARNING,
+            lineNo: 4,
+            field: 'partnerId',
+          },
+          {
+            code: EJournalIssueCode.DocumentInfoMissing,
+            severity: WARNING,
+            params: { missing: ['documentDate', 'documentNumber'] },
+          },
+        ],
+        normal,
+      );
       expect(issues).toEqual([
         {
           code: EJournalIssueCode.LinePartyRequired,
@@ -312,14 +413,72 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
 
     it('drops a missing document number alone', () => {
       expect(
-        findAmendIssues([
-          {
-            code: EJournalIssueCode.DocumentInfoMissing,
-            severity: WARNING,
-            params: { missing: ['documentNumber'] },
-          },
-        ]),
+        findAmendIssues(
+          [
+            {
+              code: EJournalIssueCode.DocumentInfoMissing,
+              severity: WARNING,
+              params: { missing: ['documentNumber'] },
+            },
+          ],
+          normal,
+        ),
       ).toEqual([]);
+    });
+
+    it('does not hold the level "Chặn" of an account against a reversal (QT-68)', () => {
+      const blocked = {
+        code: EJournalIssueCode.LineAccountManualBlocked,
+        severity: ERROR,
+        lineNo: 1,
+        field: 'accountId',
+      };
+      expect(findAmendIssues([blocked], normal)).toEqual([blocked]);
+      expect(findAmendIssues([blocked], { ...normal, isReversal: true })).toEqual([]);
+    });
+
+    it('lets a line keep a due date that was before the document date already (9j)', () => {
+      const dueTooEarly = (lineNo: number) => ({
+        code: EJournalIssueCode.LineDueDateBeforeDocumentDate,
+        severity: WARNING,
+        lineNo,
+        field: 'dueDate',
+      });
+      expect(
+        findAmendIssues([dueTooEarly(1), dueTooEarly(3)], {
+          ...normal,
+          keptEarlyDueLines: new Set([3]),
+        }),
+      ).toEqual([{ ...dueTooEarly(1), severity: ERROR }]);
+    });
+  });
+
+  describe('mergeAmendIssues (UC 4.5 step 4)', () => {
+    it('tells everything at once, a date out of its limits once', () => {
+      const limit = {
+        code: EJournalBlockerCode.PostingDateOtherFiscalYear,
+        severity: ERROR,
+        field: 'postingDate',
+        params: { fiscalYear: 2027, date: '2026-12-31' },
+      };
+      const locked = {
+        code: EJournalIssueCode.PeriodNotOpen,
+        severity: ERROR,
+        field: 'postingDate',
+        params: { period: '2026-12' },
+      };
+      const unbalanced = { code: EJournalIssueCode.EntryUnbalanced, severity: ERROR };
+      const line = {
+        code: EJournalIssueCode.LinePartyRequired,
+        severity: ERROR,
+        lineNo: 2,
+        field: 'partnerId',
+      };
+
+      const merged = mergeAmendIssues([limit], [line, locked, unbalanced]);
+      expect(merged).toHaveLength(3);
+      expect(merged).toEqual(expect.arrayContaining([limit, line, unbalanced]));
+      expect(mergeAmendIssues([], [locked])).toEqual([locked]);
     });
   });
 });

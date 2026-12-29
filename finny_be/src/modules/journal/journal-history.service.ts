@@ -1,5 +1,12 @@
-import { EAuditObjectType, EJournalHistoryAction, IJournalHistoryEntry } from '@finny/shared';
+import {
+  EAuditAction,
+  EAuditObjectType,
+  EJournalEntryStatus,
+  EJournalHistoryAction,
+  IJournalHistoryEntry,
+} from '@finny/shared';
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
@@ -9,6 +16,26 @@ const HISTORY_ACTIONS: readonly string[] = Object.values(EJournalHistoryAction);
 
 const isHistoryAction = (action: string): action is EJournalHistoryAction =>
   HISTORY_ACTIONS.includes(action);
+
+const statusOf = (values: Prisma.JsonValue | null): Prisma.JsonValue | undefined =>
+  typeof values === 'object' && values !== null && !Array.isArray(values)
+    ? values.status
+    : undefined;
+
+/**
+ * What a line of the log is called here. An entry is logged as "Sửa" too when it comes back from
+ * REVERSED, its reversal having been cancelled: nobody changed the entry itself.
+ */
+const nameLine = (line: {
+  action: string;
+  before: Prisma.JsonValue | null;
+  after: Prisma.JsonValue | null;
+}): string =>
+  line.action === EAuditAction.Update &&
+  statusOf(line.before) === EJournalEntryStatus.Reversed &&
+  statusOf(line.after) === EJournalEntryStatus.Posted
+    ? EJournalHistoryAction.CancelReversal
+    : line.action;
 
 /**
  * Route 4.4 (FIN-21 QT-12): the milestones of one entry of the working company, newest first, read
@@ -41,11 +68,14 @@ export class JournalHistoryService {
         seq: true,
         occurredAt: true,
         action: true,
+        before: true,
+        after: true,
         actor: { select: { id: true, name: true } },
       },
     });
-    return lines.flatMap(({ seq, occurredAt, action, actor }) =>
-      isHistoryAction(action)
+    return lines.flatMap(({ seq, occurredAt, actor, ...line }) => {
+      const action = nameLine(line);
+      return isHistoryAction(action)
         ? [
             {
               id: String(seq),
@@ -54,7 +84,7 @@ export class JournalHistoryService {
               at: occurredAt.toISOString(),
             },
           ]
-        : [],
-    );
+        : [];
+    });
   }
 }

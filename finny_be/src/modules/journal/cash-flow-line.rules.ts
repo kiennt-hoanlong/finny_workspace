@@ -16,6 +16,8 @@ import { isPayrollLine } from './journal-payroll.rules';
 export interface ICashFlowEditFacts {
   status: EJournalEntryStatus;
   kind: EJournalEntryKind;
+  /** How many times the entry was amended once posted. */
+  revisionCount: number;
   periodIsOpen: boolean;
   /** Whether the period of the posted reversal of the entry is open; `null` when it has none. */
   reversalPeriodIsOpen: boolean | null;
@@ -30,16 +32,26 @@ export type TCashFlowEditRefusal =
 const { Posted, Reversed } = EJournalEntryStatus;
 
 /**
- * Data-design 5.7, in its order: the entry is posted or reversed; it is not a reversal, which
- * follows its original (M-18); its period is open. A reversed entry also needs the period of its
- * reversal open, since a change on the original is made on the reversal too, so that both still
- * cancel out on B03 (QT-78 f).
+ * M-18: the cash lines of a reversal are those of its original, turned around, and change with them.
+ * Once the reversal itself was amended it may move other money: its cash lines are its own then.
+ */
+export const hasLinesOfOriginal = ({
+  kind,
+  revisionCount,
+}: Pick<ICashFlowEditFacts, 'kind' | 'revisionCount'>): boolean =>
+  kind === EJournalEntryKind.Reversal && revisionCount === 0;
+
+/**
+ * Data-design 5.7, in its order: the entry is posted or reversed; its cash lines are not those of
+ * its original; its period is open. A reversed entry also needs the period of its reversal open,
+ * since a change on the original is made on the reversal too, so that both still cancel out on B03
+ * (QT-78 f).
  */
 export const findCashFlowEditRefusal = (facts: ICashFlowEditFacts): TCashFlowEditRefusal | null => {
   if (facts.status !== Posted && facts.status !== Reversed) {
     return ECashFlowSkipReason.EntryNotPosted;
   }
-  if (facts.kind === EJournalEntryKind.Reversal) {
+  if (hasLinesOfOriginal(facts)) {
     return ECashFlowSkipReason.EntryIsReversal;
   }
   if (!facts.periodIsOpen || facts.reversalPeriodIsOpen === false) {
@@ -140,3 +152,37 @@ export const sumAmounts = (rows: readonly { amount: number }[]): number =>
 /** A reversal moves the money of its original the other way (QT-78 f). */
 export const oppositeDirection = (direction: ECashFlowDirection): ECashFlowDirection =>
   direction === ECashFlowDirection.In ? ECashFlowDirection.Out : ECashFlowDirection.In;
+
+/** A group of cash lines, as far as the money it stands for goes. */
+export interface ICashFlowMoney {
+  cashAccountId: string;
+  /** By account code. */
+  contraAccountIds: readonly string[];
+  contraPartnerId: string | null;
+  direction: ECashFlowDirection;
+  /** Of every part. */
+  amount: number;
+}
+
+const isSameMoney = (a: ICashFlowMoney, b: ICashFlowMoney): boolean =>
+  a.cashAccountId === b.cashAccountId &&
+  a.contraPartnerId === b.contraPartnerId &&
+  a.direction === b.direction &&
+  a.amount === b.amount &&
+  a.contraAccountIds.length === b.contraAccountIds.length &&
+  a.contraAccountIds.every((id, index) => id === b.contraAccountIds[index]);
+
+/**
+ * M-18: the group of a reversal that turns one of its original around, among the groups of each in
+ * their order; `null` when an amendment of the reversal left none. It is told by the money and not
+ * by the number of the line, which an amendment moves. Of groups alike, the first goes with the
+ * first.
+ */
+export const findMirrorGroup = <TGroup extends ICashFlowMoney>(
+  group: TGroup,
+  { original, reversal }: { original: readonly TGroup[]; reversal: readonly TGroup[] },
+): TGroup | null => {
+  const position = original.filter((other) => isSameMoney(other, group)).indexOf(group);
+  const turned = { ...group, direction: oppositeDirection(group.direction) };
+  return reversal.filter((other) => isSameMoney(other, turned))[position] ?? null;
+};

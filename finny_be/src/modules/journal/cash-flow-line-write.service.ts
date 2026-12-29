@@ -29,6 +29,8 @@ import { CashFlowLineReadService } from './cash-flow-line-read.service';
 import { cashFlowLineErrors } from './cash-flow-line.errors';
 import {
   findCashFlowEditRefusal,
+  findMirrorGroup,
+  ICashFlowMoney,
   isChoiceComplete,
   isGroupAsRead,
   oppositeDirection,
@@ -66,7 +68,7 @@ const LOCKED_LINE_SELECT = {
   editedById: true,
   editedAt: true,
   editReason: true,
-  journalLine: { select: { lineNo: true, account: { select: { code: true } } } },
+  journalLine: { select: { lineNo: true, accountId: true, account: { select: { code: true } } } },
 } satisfies Prisma.CashFlowLineSelect;
 
 type TLockedLine = Prisma.CashFlowLineGetPayload<{ select: typeof LOCKED_LINE_SELECT }>;
@@ -107,6 +109,14 @@ interface IChangedGroup {
   groupNo: number;
 }
 
+/** A group with its place and its parts, by number. */
+interface IReadGroup extends ICashFlowMoney {
+  journalLineId: string;
+  lineNo: number;
+  groupNo: number;
+  parts: TLockedLine[];
+}
+
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
 
 const toPeriod = (period: IPostingPeriod): TCashFlowPeriod => ({
@@ -128,6 +138,28 @@ const logParts = (parts: readonly TLockedLine[]) =>
     classification: part.classification,
     indicatorCode: part.indicator?.code ?? null,
   }));
+
+/** The groups of the lines of one entry, read in the order of the lines, the groups, the parts. */
+const toGroups = (lines: readonly TLockedLine[]): IReadGroup[] => {
+  const byPlace = new Map<string, TLockedLine[]>();
+  lines.forEach((line) => {
+    const place = `${line.journalLineId}:${line.groupNo}`;
+    byPlace.set(place, [...(byPlace.get(place) ?? []), line]);
+  });
+  return [...byPlace.values()].flatMap((parts) =>
+    parts.slice(0, 1).map((first) => ({
+      journalLineId: first.journalLineId,
+      lineNo: first.journalLine.lineNo,
+      groupNo: first.groupNo,
+      cashAccountId: first.journalLine.accountId,
+      contraAccountIds: first.contraAccountIds,
+      contraPartnerId: first.contraPartnerId,
+      direction: first.direction,
+      amount: sumAmounts(parts.map(({ amount }) => ({ amount: amount.toNumber() }))),
+      parts,
+    })),
+  );
+};
 
 /** What every part of a group shares: its line, the contra side, what the system chose. */
 const copyOfGroup = (line: TLockedLine): Prisma.CashFlowLineUncheckedCreateInput => ({
@@ -370,6 +402,7 @@ export class CashFlowLineWriteService {
         entryNumber: true,
         status: true,
         kind: true,
+        revisionCount: true,
         periodId: true,
         reversedBy: {
           where: { status: EJournalEntryStatus.Posted },
@@ -408,6 +441,7 @@ export class CashFlowLineWriteService {
         const refusal = findCashFlowEditRefusal({
           status: row.status,
           kind: row.kind,
+          revisionCount: row.revisionCount,
           periodIsOpen: period.isOpen,
           reversalPeriodIsOpen: reversal === null ? null : reversal.period.isOpen,
         });
@@ -554,33 +588,49 @@ export class CashFlowLineWriteService {
     return ids;
   }
 
+  private async readGroupsOf(tx: TTx, journalEntryId: string): Promise<IReadGroup[]> {
+    const lines = await tx.cashFlowLine.findMany({
+      where: { journalEntryId },
+      orderBy: [{ journalLine: { lineNo: 'asc' } }, { groupNo: 'asc' }, { partNo: 'asc' }],
+      select: LOCKED_LINE_SELECT,
+    });
+    return toGroups(lines);
+  }
+
   /**
-   * M-18, data-design 5.7: the group of the reversal, on its line of the same number, made again as
-   * the mirror of the group just changed: the same parts and indicators, the other way, so that both
-   * still cancel out on B03 (QT-78 f). The reversal is locked with its original. One log line.
+   * M-18, data-design 5.7: the group of the reversal that turns the one just changed around, made
+   * again as its mirror: the same parts and indicators, the other way, so that both still cancel out
+   * on B03 (QT-78 f). A reversal amended to move other money has none, and is left as it is. The
+   * reversal is locked with its original. One log line.
    */
   private async followOnReversal(tx: TTx, changed: IChangedGroup): Promise<IAuditEntry[]> {
     const { reversal } = changed.entry;
     if (reversal === null) {
       return [];
     }
-    const reversalLine = await tx.journalEntryLine.findFirst({
-      where: { journalEntryId: reversal.id, lineNo: changed.lineNo },
-      select: { id: true },
-    });
-    if (reversalLine === null) {
+    const [ofOriginal, ofReversal] = await Promise.all([
+      this.readGroupsOf(tx, changed.entry.id),
+      this.readGroupsOf(tx, reversal.id),
+    ]);
+    const original = ofOriginal.find(
+      ({ journalLineId, groupNo }) =>
+        journalLineId === changed.journalLineId && groupNo === changed.groupNo,
+    );
+    if (original === undefined) {
+      throw new Error(`The group just changed on ${changed.journalLineId} was not read`);
+    }
+    const mirror = findMirrorGroup(original, { original: ofOriginal, reversal: ofReversal });
+    if (mirror === null) {
       return [];
     }
-    const [original, mirror] = await Promise.all([
-      this.readGroup(tx, changed.journalLineId, changed.groupNo),
-      this.readGroup(tx, reversalLine.id, changed.groupNo),
-    ]);
-    const extra = mirror.filter(({ partNo }) => !original.some((part) => part.partNo === partNo));
+    const extra = mirror.parts.filter(
+      ({ partNo }) => !original.parts.some((part) => part.partNo === partNo),
+    );
     if (extra.length > 0) {
       await tx.cashFlowLine.deleteMany({ where: { id: { in: extra.map(({ id }) => id) } } });
     }
     const ids: string[] = [];
-    for (const part of original) {
+    for (const part of original.parts) {
       const followed = {
         direction: oppositeDirection(part.direction),
         amount: part.amount,
@@ -591,13 +641,14 @@ export class CashFlowLineWriteService {
         editedAt: part.editedAt,
         editReason: part.editReason,
       };
-      const existing = mirror.find(({ partNo }) => partNo === part.partNo);
+      const existing = mirror.parts.find(({ partNo }) => partNo === part.partNo);
       if (existing === undefined) {
         const created = await tx.cashFlowLine.create({
           data: {
             ...copyOfGroup(part),
             journalEntryId: reversal.id,
-            journalLineId: reversalLine.id,
+            journalLineId: mirror.journalLineId,
+            groupNo: mirror.groupNo,
             partNo: part.partNo,
             ...followed,
           },
@@ -615,8 +666,8 @@ export class CashFlowLineWriteService {
     const where = {
       journalEntryId: reversal.id,
       entryNumber: reversal.entryNumber,
-      lineNo: changed.lineNo,
-      groupNo: changed.groupNo,
+      lineNo: mirror.lineNo,
+      groupNo: mirror.groupNo,
     };
     return [
       {
@@ -625,8 +676,8 @@ export class CashFlowLineWriteService {
         module: EAuditModule.Fin13,
         objectId: ids[0] ?? null,
         companyId: changed.companyId,
-        before: { ...where, parts: logParts(mirror) },
-        after: { ...where, parts: logParts(original), followsEntryId: changed.entry.id },
+        before: { ...where, parts: logParts(mirror.parts) },
+        after: { ...where, parts: logParts(original.parts), followsEntryId: changed.entry.id },
       },
     ];
   }

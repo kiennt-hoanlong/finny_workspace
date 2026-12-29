@@ -84,6 +84,17 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
     expect(move('LOCKED', 'OPEN')).toBe(cell(EPermissionAction.Reopen));
   });
 
+  it('an entry given back by the cancellation of its reversal needed the cell of that', () => {
+    const line = lineOf({
+      module: EAuditModule.Fin13,
+      objectType: EAuditObjectType.JournalEntry,
+      before: { status: 'REVERSED' },
+      after: { status: 'POSTED' },
+    });
+
+    expect(findSaveRight(line)).toBe(`${EAuditModule.Fin13}.${EPermissionAction.AmendPosted}`);
+  });
+
   it('a CEO option needed the CEO, a control parameter the cell', () => {
     const change = (key: EControlSettingKey) =>
       findSaveRight(

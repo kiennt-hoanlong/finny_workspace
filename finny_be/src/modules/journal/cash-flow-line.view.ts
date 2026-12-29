@@ -46,6 +46,7 @@ export const CASH_FLOW_LINE_VIEW_SELECT = {
       description: true,
       status: true,
       kind: true,
+      revisionCount: true,
       origin: true,
       company: { select: { status: true } },
       period: { select: { id: true, startDate: true, endDate: true, status: true } },
@@ -160,6 +161,7 @@ export const toCashFlowLineView = (
     canEdit: canEditCashFlowLine({
       status: entry.status,
       kind: entry.kind,
+      revisionCount: entry.revisionCount,
       periodIsOpen: entry.period.status === LockStatus.OPEN,
       reversalPeriodIsOpen:
         reversal === undefined ? null : reversal.period.status === LockStatus.OPEN,

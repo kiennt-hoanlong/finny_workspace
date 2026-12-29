@@ -48,10 +48,17 @@ import {
 } from './support/journal-books';
 import { readChangeByCaller, readChangeByOther } from './support/journal-changes';
 import {
+  amendCheckSchema,
+  amendedOf,
+  amendedSchema,
+  correctionsApi,
+  reversalOf,
+  reversedSchema,
+} from './support/journal-corrections';
+import {
   issuesRefusalSchema,
   journalEntryDetailSchema,
   journalEntrySchema,
-  journalIssueSchema,
   postedJournalEntrySchema,
   savedJournalEntrySchema,
 } from './support/journal-schemas';
@@ -63,35 +70,6 @@ const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 
 const dong = (amount: number): Prisma.Decimal => new Prisma.Decimal(amount);
 
-/** The answers of the G3 routes, as strict as the other journal answers. */
-const dayRangeSchema = z.strictObject({ from: z.iso.date(), to: z.iso.date() });
-const checkItemSchema = z.strictObject({
-  allowed: z.boolean(),
-  blockers: z.array(journalIssueSchema),
-});
-const amendCheckSchema = z.strictObject({
-  amend: checkItemSchema,
-  cancel: checkItemSchema,
-  reverse: checkItemSchema,
-  amendPostingDateRange: dayRangeSchema.nullable(),
-  reversalPostingDateRange: dayRangeSchema.nullable(),
-  // For a page opened before v0.4.0.
-  reversalDescription: z.literal(''),
-});
-const amendedSchema = z.strictObject({
-  entry: journalEntryDetailSchema,
-  revisionNo: z.number().int().positive(),
-  notices: postedJournalEntrySchema.shape.notices,
-});
-const reversedSchema = z.strictObject({
-  entry: journalEntrySchema,
-  // For a page opened before v0.4.0.
-  postResult: z.strictObject({
-    posted: z.literal(true),
-    code: z.null(),
-    issues: z.array(z.never()),
-  }),
-});
 const revisionSchema = z.strictObject({
   revisionNo: z.number().int().positive(),
   kind: z.enum(EJournalRevisionKind),
@@ -140,38 +118,9 @@ describe('Journal entries: corrections after posting (e2e)', () => {
   let books: IJournalBooks;
   let corrector: IClerk;
   let api: ReturnType<typeof journalApi>;
+  let g3: ReturnType<typeof correctionsApi>;
 
   const as = () => ({ token: corrector.token, companyId: corrector.companyId });
-  const g3 = {
-    /** `version`: the one the page read, which the button sends. */
-    check: (id: string, version?: number) =>
-      app.api.get(
-        `/journal-entries/${id}/amend-check${version === undefined ? '' : `?version=${version}`}`,
-        as(),
-      ),
-    amend: (id: string, body: object) =>
-      app.api.post(`/journal-entries/${id}/amend`, { ...as(), body }),
-    cancel: (id: string, body: object) =>
-      app.api.post(`/journal-entries/${id}/cancel`, { ...as(), body }),
-    reverse: (id: string, body: object, key: string = randomUUID()) =>
-      app.api.post(`/journal-entries/${id}/reversal`, {
-        ...as(),
-        body,
-        headers: { 'Idempotency-Key': key },
-      }),
-    revisions: (id: string) => app.api.get(`/journal-entries/${id}/revisions`, as()),
-    revision: (id: string, no: number) =>
-      app.api.get(`/journal-entries/${id}/revisions/${no}`, as()),
-    attach: (id: string, body: object) =>
-      app.api.post(`/journal-entries/${id}/attachments`, { ...as(), body }),
-    detach: (id: string, attachmentId: string, body: object) =>
-      app.api.post(`/journal-entries/${id}/attachments/${attachmentId}/remove`, {
-        ...as(),
-        body,
-      }),
-    describe: (id: string, attachmentId: string, body: object) =>
-      app.api.patch(`/journal-entries/${id}/attachments/${attachmentId}`, { ...as(), body }),
-  };
 
   const postEntry = async (
     lines: IJournalEntryLineInput[],
@@ -183,20 +132,6 @@ describe('Journal entries: corrections after posting (e2e)', () => {
     expect(saved.postResult?.posted).toBe(true);
     return saved.entry;
   };
-
-  /** The form of an amendment: the posted entry with `lines` keeping the ids of its lines. */
-  const amendedOf = (entry: IJournalEntry, lines: IJournalEntryLineInput[], over: object = {}) => ({
-    postingDate: entry.postingDate,
-    documentDate: entry.documentDate,
-    description: entry.description,
-    currencyCode: entry.currencyCode,
-    templateId: null,
-    inputMode: entry.inputMode,
-    lines: lines.map((line, index) => ({ ...line, id: entry.lines[index]?.id })),
-    attachments: [],
-    cashFlowOverrides: [],
-    ...over,
-  });
 
   const balanceOf = async (accountId: string) =>
     app.prisma.accountBalance.findMany({
@@ -210,14 +145,6 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       where: { id: { in: ids } },
       data: { status: 'LOCKED' },
     });
-
-  const reversalOf = (entry: IJournalEntry, basisFileId: string, over: object = {}) => ({
-    version: entry.version,
-    postingDate: '2027-02-05',
-    reversalBasis: 'Biên bản đối chiếu công nợ số 12',
-    basisFileIds: [basisFileId],
-    ...over,
-  });
 
   const setChiefAccountant = (chiefAccountantId: string | null) =>
     app.prisma.company.update({ where: { id: books.company.id }, data: { chiefAccountantId } });
@@ -274,6 +201,7 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       AmendPosted,
     ]);
     api = journalApi(app.api, corrector);
+    g3 = correctionsApi(app.api, corrector);
   });
 
   afterAll(async () => {
@@ -664,6 +592,71 @@ describe('Journal entries: corrections after posting (e2e)', () => {
           lineNo: 1,
           field: 'partnerId',
           params: { reference: 'DT00150' },
+        }),
+      ]);
+    });
+
+    it('tells another year (4c), another numbering cycle (4d) and what is wrong in the lines at once', async () => {
+      const entry = await postEntry(consultingLines(books));
+      await openNextYear();
+      const unbalanced = consultingLines(books).map((line) =>
+        line.credit === 0 ? line : { ...line, credit: 30_000_000 },
+      );
+
+      const reply = await g3.amend(entry.id, {
+        version: entry.version,
+        reason: 'Sửa ngày',
+        entry: amendedOf(entry, unbalanced, {
+          postingDate: '2028-01-10',
+          documentDate: '2026-12-31',
+        }),
+      });
+
+      expect([reply.status, reply.code]).toEqual([422, EApiErrorCode.JournalEntryPostBlocked]);
+      const { details } = issuesRefusalSchema.parse(reply.body);
+      expect(details).toHaveLength(3);
+      expect(details).toEqual(
+        expect.arrayContaining([
+          {
+            code: EJournalBlockerCode.PostingDateOtherFiscalYear,
+            severity: 'ERROR',
+            field: 'postingDate',
+            params: { fiscalYear: 2027, date: '2028-01-10' },
+          },
+          {
+            code: EJournalBlockerCode.DocumentDateOtherCycle,
+            severity: 'ERROR',
+            field: 'documentDate',
+            params: {
+              cycleKey: '2027',
+              date: '2026-12-31',
+              documentNumber: entry.documentNumber,
+            },
+          },
+          expect.objectContaining({ code: EJournalIssueCode.EntryUnbalanced }),
+        ]),
+      );
+      expect(await app.prisma.journalEntryRevision.count()).toBe(0);
+    });
+
+    it('holds the due dates to a document date moved past them (9j)', async () => {
+      const lines = consultingLines(books).map((line) =>
+        line.credit === 0 ? line : { ...line, dueDate: '2027-01-20' },
+      );
+      const entry = await postEntry(lines);
+
+      const reply = await g3.amend(entry.id, {
+        version: entry.version,
+        reason: 'Sửa ngày chứng từ',
+        entry: amendedOf(entry, lines, { postingDate: '2027-01-25', documentDate: '2027-01-25' }),
+      });
+
+      expect(reply.status).toBe(422);
+      expect(issuesRefusalSchema.parse(reply.body).details).toEqual([
+        expect.objectContaining({
+          code: EJournalIssueCode.LineDueDateBeforeDocumentDate,
+          lineNo: 3,
+          field: 'dueDate',
         }),
       ]);
     });

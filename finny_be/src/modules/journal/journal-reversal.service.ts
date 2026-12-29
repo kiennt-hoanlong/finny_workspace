@@ -38,6 +38,7 @@ import { journalEntryErrors } from './journal-entry.errors';
 import { IPostingActor, JournalPostingService } from './journal-posting.service';
 import { IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 import { ILedgerWriteOutcome, LedgerWriteService } from './ledger-write.service';
+import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 
 type TTx = Prisma.TransactionClient;
 
@@ -96,6 +97,13 @@ interface IReversalRequest {
   idempotencyKey: string | null;
 }
 
+/** A reversal just cancelled, and why. */
+interface ICancelledReversal {
+  reversalId: string;
+  originalId: string;
+  reason: string;
+}
+
 /** Where the reversal goes: its period, read under its lock, and its document number. */
 interface IReversalPlace {
   period: IPostingPeriod;
@@ -122,7 +130,8 @@ const assertFields = (
 
 /**
  * "Ghi đảo" (QT-21, QT-23, UC 4.5): the reversal made, posted, and its original marked as reversed
- * in one transaction. A refusal leaves nothing behind, neither a draft nor a number taken.
+ * in one transaction. A refusal leaves nothing behind, neither a draft nor a number taken. The
+ * original comes back the same way when the reversal is cancelled.
  */
 @Injectable()
 export class JournalReversalService {
@@ -134,6 +143,7 @@ export class JournalReversalService {
     private readonly writer: JournalDraftWriterService,
     private readonly posting: JournalPostingService,
     private readonly reads: JournalEntryReadService,
+    private readonly suggestionStats: PostingSuggestionStatsService,
   ) {}
 
   /** Route 3.4 (chốt 6a A8, A9). */
@@ -157,6 +167,44 @@ export class JournalReversalService {
     return {
       entry: await this.reads.readView(user, reversalId),
       postResult: { posted: true, code: null, issues: [] },
+    };
+  }
+
+  /**
+   * UC 4.5, step 2 of a cancellation: the original is posted again, alone in the books. Its lines
+   * never left the balances, and its period does not count: only the reversal is taken away. Its
+   * pairs count for the suggestions again (QT-43 b). The caller holds both rows, and has cancelled
+   * the reversal.
+   */
+  async restoreOriginal(
+    tx: TTx,
+    { companyId, actorId, at }: IPostingActor,
+    { reversalId, originalId, reason }: ICancelledReversal,
+  ): Promise<IAuditEntry> {
+    const { version } = await tx.journalEntry.findUniqueOrThrow({
+      where: { id: originalId },
+      select: { version: true },
+    });
+    const moved = await tx.journalEntry.updateMany({
+      where: { id: originalId, companyId, status: EJournalEntryStatus.Reversed },
+      data: {
+        status: EJournalEntryStatus.Posted,
+        updatedById: actorId,
+        version: { increment: 1 },
+      },
+    });
+    if (moved.count !== 1) {
+      throw new Error(`The original ${originalId} of reversal ${reversalId} is not reversed`);
+    }
+    await this.suggestionStats.apply(tx, { companyId, entryId: originalId, sign: 1, at });
+    return {
+      action: EAuditAction.Update,
+      objectType: EAuditObjectType.JournalEntry,
+      module: EAuditModule.Fin13,
+      objectId: originalId,
+      companyId,
+      before: { status: EJournalEntryStatus.Reversed, version },
+      after: { status: EJournalEntryStatus.Posted, reversalEntryId: reversalId, reason },
     };
   }
 

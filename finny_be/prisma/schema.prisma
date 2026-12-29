@@ -2520,9 +2520,10 @@ enum StoredFilePurpose {
 
 /// A journal entry ("bút toán"). A draft has no number and may be deleted. Once posted it keeps its
 /// number for good: triggers refuse the delete, a status off the path DRAFT → POSTED → REVERSED or
-/// CANCELLED, and a change of what identifies it (QT-20, QT-63). What each status and kind must
-/// carry is checked in SQL. A column added here is either added to the checksum
-/// (`journal-entry-checksum.rules.ts`, as a new version) or listed as left out in its spec.
+/// CANCELLED (a reversed one is POSTED again once its reversal is cancelled), and a change of what
+/// identifies it (QT-20, QT-63). What each status and kind must carry is checked in SQL. A column
+/// added here is either added to the checksum (`journal-entry-checksum.rules.ts`, as a new version)
+/// or listed as left out in its spec.
 model JournalEntry {
   id                     String                  @id @default(uuid())
   companyId              String
@@ -2574,8 +2575,9 @@ model JournalEntry {
   revisionCount          Int                     @default(0)
   /// Optimistic lock: every write adds 1, attaching a file to a draft included.
   version                Int                     @default(0)
-  /// The entry this reversal undoes, always of the same company. One reversal per entry at most.
-  reversesEntryId        String?                 @unique
+  /// The entry this reversal undoes, always of the same company. An entry has one reversal in force
+  /// at most (a partial unique index); one cancelled since keeps its link and does not count.
+  reversesEntryId        String?
   reversesEntry          JournalEntry?           @relation("JournalEntryReversal", fields: [reversesEntryId, companyId], references: [id, companyId], onDelete: Restrict)
   reversalBasis          String?                 @db.VarChar(1000)
   /// The entry this one was filled from (QT-77). No foreign key: that draft may be deleted.
@@ -2627,6 +2629,7 @@ model JournalEntry {
   @@index([companyId, fiscalYearId, status])
   @@index([companyId, documentNumber])
   @@index([createdById])
+  @@index([reversesEntryId])
   @@map("journal_entries")
 }
 

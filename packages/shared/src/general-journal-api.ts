@@ -162,6 +162,8 @@ export const EJournalHistoryAction = {
   Cancel: EAuditAction.Cancel,
   /** On the original, when a reversal of it is posted (QT-23). */
   Reverse: EAuditAction.Reverse,
+  /** On the original, when that reversal is cancelled: it is posted again (UC 4.5). */
+  CancelReversal: 'CANCEL_REVERSAL',
 } as const;
 
 export type EJournalHistoryAction =

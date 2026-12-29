@@ -226,6 +226,7 @@ export class JournalPostingService {
     if (original === null) {
       await this.cashFlow.rebuild(tx, actor.companyId, entry.id, {
         templateId: entry.templateId,
+        isReversal: false,
         choices: [],
         keepSavedChoices: true,
         actorId: actor.actorId,
