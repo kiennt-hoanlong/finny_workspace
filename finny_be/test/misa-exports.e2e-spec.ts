@@ -46,6 +46,7 @@ import {
   misaExportCheckSchema,
   misaExportSchema,
 } from './support/misa-exports';
+import { editOf, misaEntryDetailSchema, misaVersionApi } from './support/misa-version';
 
 const { View, Create, Update, Delete, Post, AmendPosted, Export } = EPermissionAction;
 const { Fin02 } = EAuditModule;
@@ -596,6 +597,22 @@ describe('Export of the general journal to MISA (e2e)', () => {
         [amended.entryNumber, 'Đã sửa (Cần xuất lại)'],
       ]);
       expect(await flaggedIds()).toEqual([]);
+    });
+
+    it('keeps the label of an entry edited in the MISA version: the file has the original', async () => {
+      const edited = await post(serviceLines(1_000_000));
+      const amended = await post(serviceLines(2_000_000));
+      await exportAs(chief);
+      const version = misaVersionApi(app, chief);
+      const detail = misaEntryDetailSchema.parse((await version.read(edited.id)).data);
+      const reply = await version.edit(edited.id, editOf(detail, { description: 'Theo MISA' }));
+      expect(reply.status).toBe(200);
+      await amend(amended, serviceLines(2_500_000));
+      expect(await flaggedIds()).toEqual([edited.id, amended.id].sort());
+
+      await exportAs(chief);
+
+      expect(await flaggedIds()).toEqual([edited.id]);
     });
 
     it('lists an entry moved to another period where it was, and gives it where it is (M-14)', async () => {

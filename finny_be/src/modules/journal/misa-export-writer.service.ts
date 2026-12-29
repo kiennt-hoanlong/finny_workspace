@@ -208,7 +208,13 @@ export class MisaExportWriterService {
       data: plan.ruleIds.map((ruleId) => ({ misaExportId: made.id, ruleId })),
     });
     await tx.journalEntry.updateMany({
-      where: { companyId, id: { in: settledIds }, needsMisaReexport: true },
+      where: {
+        companyId,
+        id: { in: settledIds },
+        needsMisaReexport: true,
+        // The file gives the original: MISA still lacks what was edited in its version.
+        NOT: { misaVersion: { isEdited: true } },
+      },
       data: { needsMisaReexport: false },
     });
     return toMisaExport(made);

@@ -126,6 +126,24 @@ export const composeMisaActions = ({
   return Object.values(EMisaEntryAction).filter((action) => offered[action]);
 };
 
+/**
+ * UC 4.20, 3c: the choice a page asks for was made since the page was read. An entry someone kept
+ * as edited may still be taken as its original says, but only from a page that shows it kept.
+ */
+export const isMisaChoiceMade = (
+  action: EMisaEntryAction,
+  { isEdited, isOriginalChanged }: Pick<IMisaMarks, 'isEdited' | 'isOriginalChanged'>,
+  /** The newest change the page has not seen, when it was made in the MISA version. */
+  unseenStep: EMisaEntryAction | null,
+): boolean => {
+  const isMade: Record<EMisaEntryAction, boolean> = {
+    [EMisaEntryAction.Edit]: false,
+    [EMisaEntryAction.Keep]: !isOriginalChanged,
+    [EMisaEntryAction.TakeOriginal]: !isEdited || unseenStep === EMisaEntryAction.Keep,
+  };
+  return isMade[action];
+};
+
 /** The period an entry has in the MISA version, by its first and last day. */
 export interface IMisaPeriod {
   startDate: string;
@@ -190,7 +208,7 @@ const findPeriodIssues = ({ postingDate, period }: IMisaIssueCheck): IJournalIss
  * - the period may be locked, and it is the one the entry has already (4b)
  * - the document number is whatever the accountant types: the sequences and the numbers already
  *   taken are those of the original books
- * - what a line or the entry already pointed to stays, even out of use since.
+ * - what a line already pointed to stays, even out of use since, and so does the document type.
  */
 export const findMisaIssues = (
   issues: readonly IJournalIssue[],

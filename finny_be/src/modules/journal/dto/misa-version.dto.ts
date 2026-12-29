@@ -17,6 +17,7 @@ export class MisaEntryReadDto implements IMisaEntryRead {
 /** The form of a draft without what a sequence, a sample entry or the cash lines are about. */
 export class MisaEntryInputDto
   extends OmitType(JournalEntryInputDto, [
+    'exchangeRate',
     'documentNumberSource',
     'expectedDocumentNumber',
     'templateId',

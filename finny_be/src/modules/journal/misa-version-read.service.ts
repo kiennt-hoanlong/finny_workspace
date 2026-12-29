@@ -1,9 +1,6 @@
 import {
   EApiErrorCode,
-  EAuditAction,
-  EAuditObjectType,
   ECompanyStatus,
-  EMisaEntryAction,
   EPermissionAction,
   IJournalEntryDetail,
   IMisaEntryDetail,
@@ -25,6 +22,7 @@ import { JournalEntryReadService } from './journal-entry-read.service';
 import { journalEntryErrors } from './journal-entry.errors';
 import { toJournalEntryView } from './journal-entry.view';
 import { MISA_DETAIL_SELECT, TMisaDetailRow, toMisaDetailRow } from './misa-version-content';
+import { findMisaSteps } from './misa-version-log';
 import { misaVersionErrors } from './misa-version.errors';
 import {
   composeMisaActions,
@@ -33,16 +31,6 @@ import {
   originalChangesOf,
   readMisaMarks,
 } from './misa-version.rules';
-
-const STEPS: readonly EMisaEntryAction[] = Object.values(EMisaEntryAction);
-
-/** The `step` a line of the audit log keeps of a change made in the MISA version. */
-const readStep = (after: Prisma.JsonValue | null): EMisaEntryAction | undefined => {
-  if (after === null || typeof after !== 'object' || Array.isArray(after)) {
-    return undefined;
-  }
-  return STEPS.find((step) => step === after.step);
-};
 
 const isPayHidden = ({ lines }: Pick<IJournalEntryDetail, 'lines'>): boolean =>
   lines.some(({ payrollMasked }) => payrollMasked);
@@ -116,34 +104,13 @@ export class MisaVersionReadService {
     if (entry === null) {
       throw journalEntryErrors.notFound();
     }
-    const lines = await this.prisma.auditLog.findMany({
-      where: {
-        objectType: EAuditObjectType.MisaVersionEntry,
-        objectId: entry.id,
-        companyId,
-        action: EAuditAction.Update,
-      },
-      orderBy: { seq: 'desc' },
-      select: {
-        seq: true,
-        occurredAt: true,
-        after: true,
-        actor: { select: { id: true, name: true } },
-      },
-    });
-    return lines.flatMap(({ seq, occurredAt, after, actor }) => {
-      const action = readStep(after);
-      return action === undefined
-        ? []
-        : [
-            {
-              id: String(seq),
-              action,
-              actor: actor === null ? null : { id: actor.id, name: actor.name },
-              at: occurredAt.toISOString(),
-            },
-          ];
-    });
+    const steps = await findMisaSteps(this.prisma, { id: entry.id, companyId });
+    return steps.map(({ id: lineId, step, occurredAt, actor }) => ({
+      id: lineId,
+      action: step,
+      actor,
+      at: occurredAt.toISOString(),
+    }));
   }
 
   private async composeDetail(

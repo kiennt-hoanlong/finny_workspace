@@ -12,6 +12,7 @@ import { IPreparedEntry, JournalEntryCheckService } from './journal-entry-check.
 import { planLineChanges } from './journal-entry-draft.rules';
 import { toSavedReferences } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
+import { LedgerCatalogService } from './ledger-catalog.service';
 import {
   IMisaTarget,
   REOPENED,
@@ -20,6 +21,7 @@ import {
   toMisaSavedEntry,
 } from './misa-version-content';
 import { findMisaIssues, originalChangesOf } from './misa-version.rules';
+import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
@@ -28,15 +30,40 @@ type TTx = Prisma.TransactionClient;
 export class MisaVersionEditService {
   constructor(
     private readonly check: JournalEntryCheckService,
+    private readonly catalog: LedgerCatalogService,
     private readonly drafts: JournalDraftWriterService,
   ) {}
 
   /** Bước 4 and 5, in the transaction that holds the entry. */
   async replaceContent(tx: TTx, target: IMisaTarget, entry: TMisaEntryInput): Promise<void> {
     const before = toMisaSavedEntry(target.row);
+    await this.holdCatalogues(tx, target.row.companyId, entry.lines);
     const prepared = await this.prepare(tx, target.row, before, entry);
     await this.writeContent(tx, target, before, prepared);
     await this.writeFiles(tx, target, before, entry.attachments);
+  }
+
+  /**
+   * The accounts, then the fund sources of the lines, FOR SHARE, as a posting holds them: FIN-02
+   * holds one FOR UPDATE before it asks whether an entry names it (`CatalogueUsageService`). No
+   * period is held: the entry stays in its own, which may be locked.
+   */
+  private async holdCatalogues(
+    tx: TTx,
+    companyId: string,
+    lines: TMisaEntryInput['lines'],
+  ): Promise<void> {
+    await this.catalog.readAccounts(
+      tx,
+      companyId,
+      uniqueIds(lines.map(({ accountId }) => accountId)),
+      { lock: true },
+    );
+    await this.catalog.lockCashSources(
+      tx,
+      companyId,
+      uniqueIds(lines.map(({ fundSourceId }) => fundSourceId)),
+    );
   }
 
   /** Everything wrong at once. */
@@ -51,6 +78,8 @@ export class MisaVersionEditService {
       companyId,
       {
         ...entry,
+        // Every rate is on its line: that of a whole entry is none of the MISA version.
+        exchangeRate: '1',
         documentNumberSource: EDocumentNumberSource.Manual,
         expectedDocumentNumber: null,
         templateId: null,

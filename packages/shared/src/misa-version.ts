@@ -70,8 +70,10 @@ export interface IMisaEntryRead {
 /** `GET /journal-entries/:id/misa-version`. */
 export interface IMisaEntryDetail extends IMisaEntryRead {
   /**
-   * The entry with the content it has in the MISA version. What belongs to the original alone is
-   * left out of it: `cashFlowLines` and `allowedActions` are empty.
+   * The entry with the content it has in the MISA version. `cashFlowLines` and `allowedActions` are
+   * empty: they are matters of the original alone. What an edit does not touch is still that of the
+   * original: `status`, `version`, `revisionCount`, `documentNumberSource`, `exchangeRate` (the
+   * rates of the MISA version are on the lines).
    */
   entry: IJournalEntryDetail;
   standing: IMisaEntryStanding;
@@ -83,11 +85,16 @@ export interface IMisaEntryDetail extends IMisaEntryRead {
 
 /**
  * What an edit changes (UC 4.18): all of the entry but its number and its company. The document
- * number is typed, whatever gave that of the original, and no sequence moves.
+ * number is typed, whatever gave that of the original, and no sequence moves. Rates are sent on the
+ * lines alone.
  */
 export type TMisaEntryInput = Omit<
   IJournalEntryInput,
-  'documentNumberSource' | 'expectedDocumentNumber' | 'templateId' | 'cashFlowOverrides'
+  | 'exchangeRate'
+  | 'documentNumberSource'
+  | 'expectedDocumentNumber'
+  | 'templateId'
+  | 'cashFlowOverrides'
 >;
 
 /**

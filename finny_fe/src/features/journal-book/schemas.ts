@@ -50,7 +50,7 @@ const generalJournalLineSchema = z.object({
   missingAttachment: z.boolean(),
   needsMisaReexport: z.boolean(),
   payrollMasked: z.boolean(),
-  misa: misaStandingSchema.nullable(),
+  misa: misaStandingSchema.nullable().default(null),
 }) satisfies z.ZodType<IGeneralJournalLine>;
 
 const generalJournalMetaSchema = paginationMetaSchema.extend({

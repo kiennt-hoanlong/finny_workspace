@@ -1,6 +1,7 @@
 import {
   EApiErrorCode,
   EBooksVersion,
+  EJournalEntryKind,
   EJournalEntryStatus,
   EMisaEntryLabel,
   EMisaEntryState,
@@ -11,6 +12,7 @@ import {
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
+import { createEmployee } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
@@ -24,13 +26,20 @@ import {
   journalApi,
   lineOf,
   openJournalBooks,
+  OWN,
   paymentLines,
   registerClerk,
   storeEvidence,
 } from './support/journal-books';
 import { generalJournalLineSchema, generalJournalMetaSchema } from './support/journal-read-schemas';
 import { savedJournalEntrySchema } from './support/journal-schemas';
-import { editOf, misaEntryDetailSchema, misaVersionApi } from './support/misa-version';
+import {
+  editOf,
+  misaEntryDetailSchema,
+  misaVersionApi,
+  originalApi,
+  readOf,
+} from './support/misa-version';
 
 const { View, Create, Post, AmendPosted } = EPermissionAction;
 const { Edited, LeftOpen, OriginalChanged, NeedsReexport } = EMisaEntryLabel;
@@ -87,19 +96,11 @@ describe('General journal of the MISA version (e2e)', () => {
       ([entryId, misa]) => [entryId, misa?.state, misa?.labels],
     );
 
-  const edit = async (id: string, over: Parameters<typeof editOf>[1]): Promise<void> => {
-    const api = misaVersionApi(app, chief);
-    const detail = misaEntryDetailSchema.parse((await api.read(id)).data);
-    expect((await api.edit(id, editOf(detail, over))).status).toBe(200);
-  };
+  const readDetail = async (id: string) =>
+    misaEntryDetailSchema.parse((await misaVersionApi(app, chief).read(id)).data);
 
-  const cancel = async (id: string): Promise<void> => {
-    const { version } = await app.prisma.journalEntry.findUniqueOrThrow({ where: { id } });
-    const reply = await app.api.post(`/journal-entries/${id}/cancel`, {
-      token: chief.token,
-      companyId: chief.companyId,
-      body: { version, reason: 'Ghi trùng' },
-    });
+  const edit = async (id: string, over: Parameters<typeof editOf>[1]): Promise<void> => {
+    const reply = await misaVersionApi(app, chief).edit(id, editOf(await readDetail(id), over));
     expect(reply.status).toBe(200);
   };
 
@@ -192,7 +193,7 @@ describe('General journal of the MISA version (e2e)', () => {
     await markRow(left.id, { isLeftOpen: true });
     await edit(edited.id, { description: 'Theo MISA' });
     await edit(changed.id, { description: 'Theo MISA' });
-    await cancel(changed.id);
+    await originalApi(app, chief).cancel(changed.id);
     await app.prisma.journalEntry.update({
       where: { id: closed.id },
       data: { needsMisaReexport: true },
@@ -221,12 +222,85 @@ describe('General journal of the MISA version (e2e)', () => {
     }
   });
 
+  it('tells how each entry stands as its own page does, once the originals have changed', async () => {
+    const original = originalApi(app, chief);
+    const closed = await post(consultingLines(books));
+    const reopened = await post(consultingLines(books));
+    const edited = await post(paymentLines(books));
+    const behind = await post(paymentLines(books));
+    const reversed = await post(consultingLines(books));
+    await markRow(closed.id, { isClosed: true });
+    await markRow(reopened.id, { isClosed: true });
+    await markRow(reversed.id, { isClosed: true });
+    await edit(edited.id, { description: 'Theo MISA' });
+    await edit(behind.id, { description: 'Theo MISA' });
+    await original.amend(reopened.id, { description: 'Tư vấn, sửa lại' });
+    await original.amend(behind.id, { description: 'Trả tiền, sửa lại' });
+    const basis = await storeEvidence(app, books.company.id, chief.userId);
+    await original.reverse(reversed.id, basis.id);
+    const reversal = await app.prisma.journalEntry.findFirstOrThrow({
+      where: { reversesEntryId: reversed.id },
+    });
+
+    const january = standingsOf(await readPage({ version: Misa }));
+    const february = standingsOf(await readPage({ version: Misa, periodId: books.february.id }));
+
+    expect(january).toEqual([
+      [closed.id, Closed, []],
+      [reopened.id, Open, []],
+      [edited.id, Open, [Edited]],
+      [behind.id, Open, [Edited, OriginalChanged]],
+      [reversed.id, Closed, []],
+    ]);
+    expect(february).toEqual([[reversal.id, Open, []]]);
+    for (const [id, state, labels] of [...january, ...february]) {
+      expect((await readDetail(String(id))).standing).toEqual({ state, labels });
+    }
+    const idsOf = async (query: IGeneralJournalQuery) =>
+      standingsOf(await readPage({ version: Misa, ...query })).map(([id]) => id);
+    expect(await idsOf({ misaState: Closed })).toEqual([closed.id, reversed.id]);
+    expect(await idsOf({ misaLabel: OriginalChanged })).toEqual([behind.id]);
+    expect(await idsOf({ status: EJournalEntryStatus.Reversed })).toEqual([reversed.id]);
+  });
+
+  it('pages over the lines of both tables, in the order of the books', async () => {
+    const first = await post(paymentLines(books));
+    const long = await post(consultingLines(books));
+    const last = await post(paymentLines(books));
+    await edit(long.id, {
+      lines: [
+        ...Array.from({ length: 51 }, () => lineOf(books.accounts.expense, { debit: 1_000 })),
+        lineOf(
+          books.accounts.payable,
+          { credit: 51_000 },
+          { partnerId: books.partners.songHong.id },
+        ),
+      ],
+    });
+
+    const [one, two] = [
+      await readPage({ version: Misa }),
+      await readPage({ version: Misa, page: 2 }),
+    ];
+
+    const rowsOf = ({ data }: typeof one) => data.map(({ entryId, lineNo }) => [entryId, lineNo]);
+    const linesOf = (id: string, count: number) =>
+      Array.from({ length: count }, (_, index) => [id, index + 1]);
+    expect([...rowsOf(one), ...rowsOf(two)]).toEqual([
+      ...linesOf(first.id, 2),
+      ...linesOf(long.id, 52),
+      ...linesOf(last.id, 2),
+    ]);
+    expect(one.data).toHaveLength(50);
+    expect(two.meta).toMatchObject({ page: 2, total: 56, totalDebit: 40_051_000 });
+  });
+
   it('holds a cancelled entry only while the edit made there is kept', async () => {
     const plain = await post(consultingLines(books));
     const edited = await post(paymentLines(books));
     await edit(edited.id, { description: 'Theo MISA' });
-    await cancel(plain.id);
-    await cancel(edited.id);
+    await originalApi(app, chief).cancel(plain.id);
+    await originalApi(app, chief).cancel(edited.id);
 
     const misa = await readPage({ version: Misa });
     const original = await readPage({});
@@ -238,17 +312,33 @@ describe('General journal of the MISA version (e2e)', () => {
     expect(posted.data).toEqual([]);
     expect(original.data).toEqual([]);
     expect(original.meta.companyHasEntries).toBe(false);
+
+    // Once it is let go, the MISA version holds nothing either.
+    const api = misaVersionApi(app, chief);
+    const taken = await api.takeOriginal(edited.id, readOf(await readDetail(edited.id)));
+    expect(taken.status).toBe(200);
+    const empty = await readPage({ version: Misa });
+    expect(empty.data).toEqual([]);
+    expect(empty.meta.companyHasEntries).toBe(false);
   });
 
   it('searches, filters and marks a missing file by the content held there', async () => {
     const entry = await post(consultingLines(books));
     await post(paymentLines(books));
     const file = await storeEvidence(app, books.company.id, chief.userId);
+    const type = await app.prisma.voucherType.create({
+      data: { code: `${OWN}-HD`, name: 'Hóa đơn', retention: 'TEN_YEARS' },
+    });
+    await createEmployee(app, chief.userId, books.company.id);
+    const employee = await app.prisma.employee.findFirstOrThrow({
+      where: { userId: chief.userId },
+    });
     await edit(entry.id, {
+      documentTypeId: type.id,
       documentNumber: 'HD-77',
       description: 'Chi phí nghiên cứu',
       lines: [
-        lineOf(books.accounts.vat, { debit: 5_000_000 }),
+        lineOf(books.accounts.vat, { debit: 5_000_000 }, { employeeId: employee.id }),
         lineOf(
           books.accounts.payable,
           { credit: 5_000_000 },
@@ -270,6 +360,14 @@ describe('General journal of the MISA version (e2e)', () => {
     expect(await linesOf({ accountId: books.accounts.expense.id })).toEqual([]);
     expect(await linesOf({ partnerId: books.partners.minhAn.id })).toEqual([2]);
     expect(await linesOf({ partnerId: books.partners.songHong.id })).toEqual([]);
+    expect(await linesOf({ documentTypeId: type.id })).toEqual([1, 2]);
+    expect(await linesOf({ documentTypeId: books.voucherType.id })).toEqual([]);
+    expect(await linesOf({ employeeId: employee.id })).toEqual([1]);
+    // Its kind and its author are those of the original.
+    expect(await linesOf({ kind: EJournalEntryKind.Normal, createdById: chief.userId })).toEqual([
+      1, 2,
+    ]);
+    expect(await linesOf({ createdById: books.accountant.userId })).toEqual([]);
     expect(await linesOf({ missingAttachment: true })).toEqual([]);
     // Two lines of the payment, which has no file in either version.
     expect((await readPage({ version: Misa, missingAttachment: true })).meta.total).toBe(2);

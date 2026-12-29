@@ -1,14 +1,16 @@
-import { EAuditAction, EAuditObjectType, EMisaEntryAction, IMisaEntryRead } from '@finny/shared';
+import { EMisaEntryAction, IMisaEntryRead } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PermissionsService } from '../access-control/permissions.service';
-import { AuditLogService, ILastChange } from '../audit-log/audit-log.service';
+import { ILastChange } from '../audit-log/audit-log.service';
 import { describeChangeActor } from '../audit-log/change-actor';
 import { TMisaSavedRow } from './misa-version-content';
+import { findMisaSteps } from './misa-version-log';
 import { misaVersionErrors } from './misa-version.errors';
 import {
   composeMisaActions,
   isInMisaVersion,
+  isMisaChoiceMade,
   originalChangesOf,
   readMisaMarks,
 } from './misa-version.rules';
@@ -22,13 +24,16 @@ export interface IMisaAsk {
   actorId: string;
 }
 
+/** The newest change a page has not seen. */
+interface IUnseenChange extends ILastChange {
+  /** What was done in the MISA version; `null` when the original is what changed. */
+  step: EMisaEntryAction | null;
+}
+
 /** Tells a write to the MISA version that its page is behind, and who got there first. */
 @Injectable()
 export class MisaVersionChangesService {
-  constructor(
-    private readonly auditLog: AuditLogService,
-    private readonly permissions: PermissionsService,
-  ) {}
+  constructor(private readonly permissions: PermissionsService) {}
 
   /** The entry is as the page read it, and what is asked for is on that page: else a refusal. */
   async assertCurrent(
@@ -45,25 +50,22 @@ export class MisaVersionChangesService {
       throw misaVersionErrors.notFound(entryNumber);
     }
     const marks = readMisaMarks(entry, row);
-    const isOffered =
-      isPresent &&
-      composeMisaActions({ marks, status, canWrite: true, isPayHidden: false }).includes(
-        ask.action,
-      );
     const isOriginalSame = ask.read.originalChanges === originalChangesOf(entry);
     const isVersionSame = ask.read.version === (row?.version ?? 0);
     if (isOriginalSame && isVersionSame) {
-      if (isOffered) {
+      const offered = isPresent
+        ? composeMisaActions({ marks, status, canWrite: true, isPayHidden: false })
+        : [];
+      if (offered.includes(ask.action)) {
         return;
       }
       throw isEdit ? misaVersionErrors.needsReview(entryNumber) : misaVersionErrors.handled();
     }
-    const change = await this.findLastChange(tx, entry, { isOriginalSame, isVersionSame });
+    const change = await this.findUnseenChange(tx, entry, { isOriginalSame, isVersionSame });
     if (change?.actorId === ask.actorId) {
       throw misaVersionErrors.changedByYou(entryNumber, change.occurredAt);
     }
-    // UC 4.20, 3c: the label is gone, there is nothing left to choose.
-    if (!isEdit && !isOffered) {
+    if (isMisaChoiceMade(ask.action, marks, change?.step ?? null)) {
       throw misaVersionErrors.handled();
     }
     throw misaVersionErrors.changed(
@@ -74,29 +76,38 @@ export class MisaVersionChangesService {
     );
   }
 
-  /** The later of the changes the page has not seen: here, or to the original. */
-  private async findLastChange(
+  /** The later of the two: here, or to the original. */
+  private async findUnseenChange(
     tx: TTx,
-    { id, companyId }: Pick<TMisaSavedRow, 'id' | 'companyId'>,
+    entry: Pick<TMisaSavedRow, 'id' | 'companyId'>,
     seen: { isOriginalSame: boolean; isVersionSame: boolean },
-  ): Promise<ILastChange | null> {
-    const ofVersion = seen.isVersionSame
-      ? null
-      : await this.auditLog.findLastChange(tx, {
-          objectType: EAuditObjectType.MisaVersionEntry,
-          objectId: id,
-          companyId,
-          actions: [EAuditAction.Update],
-        });
-    const ofOriginal = seen.isOriginalSame ? null : await this.findLastRevision(tx, id);
+  ): Promise<IUnseenChange | null> {
+    const ofVersion = seen.isVersionSame ? null : await this.findLastStep(tx, entry);
+    const ofOriginal = seen.isOriginalSame ? null : await this.findLastRevision(tx, entry.id);
     if (ofVersion === null || ofOriginal === null) {
       return ofVersion ?? ofOriginal;
     }
     return ofVersion.occurredAt > ofOriginal.occurredAt ? ofVersion : ofOriginal;
   }
 
+  private async findLastStep(
+    tx: TTx,
+    entry: Pick<TMisaSavedRow, 'id' | 'companyId'>,
+  ): Promise<IUnseenChange | null> {
+    const [line] = await findMisaSteps(tx, entry, 1);
+    return line === undefined
+      ? null
+      : {
+          step: line.step,
+          occurredAt: line.occurredAt,
+          actorId: line.actor?.id ?? null,
+          actorName: line.actor?.name ?? null,
+          before: null,
+        };
+  }
+
   /** Every amendment and cancellation of a posted entry keeps a revision (QT-29). */
-  private async findLastRevision(tx: TTx, journalEntryId: string): Promise<ILastChange | null> {
+  private async findLastRevision(tx: TTx, journalEntryId: string): Promise<IUnseenChange | null> {
     const revision = await tx.journalEntryRevision.findFirst({
       where: { journalEntryId },
       orderBy: { revisionNo: 'desc' },
@@ -104,6 +115,7 @@ export class MisaVersionChangesService {
     });
     return (
       revision && {
+        step: null,
         occurredAt: revision.editedAt,
         actorId: revision.editedBy.id,
         actorName: revision.editedBy.name,

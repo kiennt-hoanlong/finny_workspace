@@ -1,6 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import {
   EMisaEntryAction,
   IEditMisaEntryInput,
+  IJournalAttachmentInput,
+  IJournalEntry,
+  IJournalEntryInput,
   IJournalEntryLineInput,
   IMisaEntryDetail,
   IMisaEntryHistoryLine,
@@ -66,13 +70,9 @@ export const readOf = ({ version, originalChanges }: IMisaEntryDetail): IMisaEnt
   originalChanges,
 });
 
-/** The form of an edit, filled with what the MISA version holds, then changed. */
-export const editOf = (
-  detail: IMisaEntryDetail,
-  over: Partial<TMisaEntryInput> = {},
-): IEditMisaEntryInput => {
-  const { entry } = detail;
-  const lines = entry.lines.map((line): IJournalEntryLineInput => ({
+/** The lines of an entry as a form sends them back. */
+const linesOf = ({ lines }: Pick<IJournalEntry, 'lines'>): IJournalEntryLineInput[] =>
+  lines.map((line) => ({
     id: line.id,
     pairNo: line.pairNo,
     accountId: line.account.id,
@@ -92,6 +92,23 @@ export const editOf = (
     rateOverrideReason: line.rateOverrideReason,
     description: line.description,
   }));
+
+const attachmentsOf = ({
+  attachments,
+}: Pick<IJournalEntry, 'attachments'>): IJournalAttachmentInput[] =>
+  attachments.map(({ storedFileId, purpose, fileCategory, note }) => ({
+    storedFileId,
+    purpose,
+    fileCategory,
+    note,
+  }));
+
+/** The form of an edit, filled with what the MISA version holds, then changed. */
+export const editOf = (
+  detail: IMisaEntryDetail,
+  over: Partial<TMisaEntryInput> = {},
+): IEditMisaEntryInput => {
+  const { entry } = detail;
   return {
     ...readOf(detail),
     entry: {
@@ -101,16 +118,58 @@ export const editOf = (
       documentNumber: entry.documentNumber,
       description: entry.description,
       currencyCode: entry.currencyCode,
-      exchangeRate: entry.exchangeRate,
       inputMode: entry.inputMode,
-      lines,
-      attachments: entry.attachments.map(({ storedFileId, purpose, fileCategory, note }) => ({
-        storedFileId,
-        purpose,
-        fileCategory,
-        note,
-      })),
+      lines: linesOf(entry),
+      attachments: attachmentsOf(entry),
       ...over,
     },
+  };
+};
+
+/** What moves the original of an entry (UC 4.5, 4.6), as `clerk` sends it on the entry as it is. */
+export const originalApi = (app: ITestApp, clerk: IClerk) => {
+  const asClerk = { token: clerk.token, companyId: clerk.companyId };
+  const read = async (id: string) =>
+    journalEntryDetailSchema.parse((await app.api.get(`/journal-entries/${id}`, asClerk)).data);
+  const send = async (id: string, path: string, body: object): Promise<void> => {
+    const { version } = await read(id);
+    const reply = await app.api.post(`/journal-entries/${id}/${path}`, {
+      ...asClerk,
+      body: { version, ...body },
+      headers: { 'Idempotency-Key': randomUUID() },
+    });
+    if (reply.status >= 300) {
+      throw new Error(`${path} answered ${reply.status}: ${JSON.stringify(reply.body)}`);
+    }
+  };
+  return {
+    read,
+    amend: async (id: string, over: Partial<IJournalEntryInput>): Promise<void> => {
+      const entry = await read(id);
+      await send(id, 'amend', {
+        reason: 'Sai nội dung',
+        entry: {
+          postingDate: entry.postingDate,
+          documentDate: entry.documentDate,
+          description: entry.description,
+          currencyCode: entry.currencyCode,
+          exchangeRate: entry.exchangeRate,
+          templateId: null,
+          inputMode: entry.inputMode,
+          lines: linesOf(entry),
+          attachments: attachmentsOf(entry),
+          cashFlowOverrides: [],
+          ...over,
+        },
+      });
+    },
+    cancel: (id: string): Promise<void> => send(id, 'cancel', { reason: 'Ghi trùng' }),
+    /** On 05/02/2027. `basisFileId`: the document the reversal is founded on. */
+    reverse: (id: string, basisFileId: string): Promise<void> =>
+      send(id, 'reversal', {
+        postingDate: '2027-02-05',
+        reversalBasis: 'Biên bản đối chiếu công nợ số 12',
+        basisFileIds: [basisFileId],
+      }),
   };
 };

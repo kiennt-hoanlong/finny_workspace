@@ -4,6 +4,7 @@ import {
   EAuditModule,
   EAuditObjectType,
   ECompanyRole,
+  EExchangeRateType,
   EJournalAttachmentPurpose,
   EJournalEntryStatus,
   EJournalIssueCode,
@@ -16,10 +17,12 @@ import {
   IJournalEntryLineInput,
   IMisaEntryDetail,
 } from '@finny/shared';
-import { CompanyRole } from '@prisma/client';
+import { CompanyRole, Prisma } from '@prisma/client';
 import { PROJECT_COST_EXPENSE_ITEM_CODE } from '../src/modules/journal/ledger-catalog.rules';
 import { FileStorageService } from '../src/storage/file-storage.service';
+import { HELD_BY_NO_RECORD_WHERE } from '../src/storage/unattached-file';
 import { allow, createCompany } from './support/actors';
+import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
@@ -38,25 +41,24 @@ import {
   registerClerk,
   storeEvidence,
 } from './support/journal-books';
-import {
-  issuesRefusalSchema,
-  journalEntryDetailSchema,
-  savedJournalEntrySchema,
-} from './support/journal-schemas';
+import { issuesRefusalSchema, savedJournalEntrySchema } from './support/journal-schemas';
 import {
   editOf,
   misaEntryDetailSchema,
   misaEntryHistorySchema,
   misaEntryTakenSchema,
   misaVersionApi,
+  originalApi,
   readOf,
 } from './support/misa-version';
-import { runInOrder } from './support/overlap';
+import { holdRows, runInOrder, waitForBlocked } from './support/overlap';
 import { mentionsSchema } from './support/schemas';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 const { Edit, Keep, TakeOriginal } = EMisaEntryAction;
 const { Edited, OriginalChanged, NeedsReexport } = EMisaEntryLabel;
+
+const DEPUTY_NAME = 'Lê Thị Phó';
 
 /**
  * FIN-13 UC 4.18 and 4.20 (TASK-1304): an entry of the books in their MISA version, edited there,
@@ -92,8 +94,7 @@ describe('MISA version of the entries (e2e)', () => {
     return misaEntryDetailSchema.parse(reply.data);
   };
 
-  const readOriginal = async (id: string) =>
-    journalEntryDetailSchema.parse((await journalApi(app.api, chief).read(id)).data);
+  const original = (clerk: IClerk = chief) => originalApi(app, clerk);
 
   /** An edit that goes through: the consulting fee on another day, under another number. */
   const edit = async (
@@ -106,40 +107,17 @@ describe('MISA version of the entries (e2e)', () => {
     return misaEntryDetailSchema.parse(reply.data);
   };
 
-  /** "Sửa" of the original (UC 4.5), by whoever is given. */
-  const amendOriginal = async (id: string, over: object, clerk: IClerk = chief): Promise<void> => {
-    const { entry } = editOf({ ...(await read(id)), entry: await readOriginal(id) });
-    const reply = await app.api.post(`/journal-entries/${id}/amend`, {
-      token: clerk.token,
-      companyId: clerk.companyId,
-      body: {
-        version: (await readOriginal(id)).version,
-        reason: 'Sai nội dung',
-        entry: {
-          postingDate: entry.postingDate,
-          documentDate: entry.documentDate,
-          description: entry.description,
-          currencyCode: entry.currencyCode,
-          exchangeRate: entry.exchangeRate,
-          inputMode: entry.inputMode,
-          lines: entry.lines,
-          attachments: entry.attachments,
-          templateId: null,
-          cashFlowOverrides: [],
-          ...over,
-        },
-      },
-    });
-    expect(reply.status).toBe(200);
-  };
-
-  const cancelOriginal = async (id: string, clerk: IClerk = chief): Promise<void> => {
-    const reply = await app.api.post(`/journal-entries/${id}/cancel`, {
-      token: clerk.token,
-      companyId: clerk.companyId,
-      body: { version: (await readOriginal(id)).version, reason: 'Ghi trùng' },
-    });
-    expect(reply.status).toBe(200);
+  /** A refusal that names the entry, the deputy, their role, and when they got there first. */
+  const expectChangedByDeputy = ({ status, code, body }: IReply, entry: IJournalEntry): void => {
+    expect([status, code]).toEqual([409, EApiErrorCode.MisaEntryChanged]);
+    const { mentions } = mentionsSchema.parse(body);
+    expect(mentions).toEqual([
+      entry.entryNumber,
+      DEPUTY_NAME,
+      ECompanyRole.ChiefAccountant,
+      expect.any(String),
+    ]);
+    expect(Number.isNaN(Date.parse(mentions[3] ?? ''))).toBe(false);
   };
 
   /** What the books hold of an entry besides its page: none of it may move. */
@@ -233,6 +211,7 @@ describe('MISA version of the entries (e2e)', () => {
     const cells = [View, Create, Update, Post, AmendPosted];
     chief = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, cells);
     deputy = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, cells);
+    await app.prisma.user.update({ where: { id: deputy.userId }, data: { name: DEPUTY_NAME } });
   });
 
   afterAll(async () => {
@@ -256,7 +235,7 @@ describe('MISA version of the entries (e2e)', () => {
       });
       // The cash lines and the buttons are those of the original books alone.
       expect(detail.entry).toEqual({
-        ...(await readOriginal(entry.id)),
+        ...(await original().read(entry.id)),
         cashFlowLines: [],
         allowedActions: [],
       });
@@ -448,14 +427,7 @@ describe('MISA version of the entries (e2e)', () => {
       await edit(detail, { description: 'Người đến trước' }, deputy);
 
       const late = await misa().edit(entry.id, editOf(detail, { description: 'Đến sau' }));
-      expect([late.status, late.code]).toEqual([409, EApiErrorCode.MisaEntryChanged]);
-      const { mentions } = mentionsSchema.parse(late.body);
-      expect(mentions.slice(0, 3)).toEqual([
-        'BT-2027-00001',
-        'Test User',
-        ECompanyRole.ChiefAccountant,
-      ]);
-      expect(Number.isNaN(Date.parse(mentions[3] ?? ''))).toBe(false);
+      expectChangedByDeputy(late, entry);
 
       const own = await misa(deputy).edit(entry.id, editOf(detail, { description: 'Thẻ cũ' }));
       expect([own.status, own.code]).toEqual([409, EApiErrorCode.MisaEntryChangedByYou]);
@@ -463,9 +435,9 @@ describe('MISA version of the entries (e2e)', () => {
 
       const other = await post(paymentLines(books));
       const seen = await read(other.id);
-      await amendOriginal(other.id, { description: 'Trả tiền Minh An' }, deputy);
+      await original(deputy).amend(other.id, { description: 'Trả tiền Minh An' });
       const behind = await misa().edit(other.id, editOf(seen, { description: 'Theo bản cũ' }));
-      expect([behind.status, behind.code]).toEqual([409, EApiErrorCode.MisaEntryChanged]);
+      expectChangedByDeputy(behind, other);
     });
 
     it('lets one of two edits sent at once through', async () => {
@@ -486,13 +458,110 @@ describe('MISA version of the entries (e2e)', () => {
       expect((await read(entry.id)).entry.description).toBe('Người thứ nhất');
     });
 
+    it('waits for an account or a fund source someone is changing, then checks what is left', async () => {
+      const entry = await post(consultingLines(books));
+      const detail = await read(entry.id);
+      const onBank = editOf(detail, {
+        lines: [
+          lineOf(
+            books.accounts.payable,
+            { debit: 1_000_000 },
+            { partnerId: books.partners.minhAn.id },
+          ),
+          lineOf(books.accounts.bank, { credit: 1_000_000 }, { fundSourceId: books.vietcombankId }),
+        ],
+      });
+      const status = { data: { status: 'INACTIVE' } } as const;
+      const stop: ((tx: Prisma.TransactionClient) => Promise<unknown>)[] = [
+        (tx) => tx.cashSource.update({ where: { id: books.vietcombankId }, ...status }),
+        (tx) => tx.account.update({ where: { id: books.accounts.bank.id }, ...status }),
+      ];
+      const found: (string | undefined)[][] = [];
+      for (const take of stop) {
+        const letGo = await holdRows(app, take);
+        const sent = misa().edit(entry.id, onBank);
+        await waitForBlocked(app, 1);
+        await letGo();
+        const reply = await sent;
+        expect([reply.status, reply.code]).toEqual([422, EApiErrorCode.JournalEntryPostBlocked]);
+        const { details } = issuesRefusalSchema.parse(reply.body);
+        found.push(details.map(({ code, field }) => [code, field].join(' ')));
+      }
+
+      expect(found).toEqual([
+        [`${EJournalIssueCode.LineReferenceInactive} fundSourceId`],
+        [
+          `${EJournalIssueCode.LineAccountNotPostable} accountId`,
+          `${EJournalIssueCode.LineReferenceInactive} fundSourceId`,
+        ],
+      ]);
+      expect(await read(entry.id)).toEqual(detail);
+    });
+
+    it('takes a foreign currency, with its rates on the lines alone', async () => {
+      await app.prisma.currency.create({ data: { code: 'USD', name: 'Đô la Mỹ', decimals: 2 } });
+      const foreignBank = await app.prisma.account.create({
+        data: {
+          code: '1122',
+          name: 'Tiền gửi ngoại tệ',
+          level: 1,
+          type: 'ASSET',
+          balanceNature: 'DEBIT',
+          requiresCashSource: true,
+          tracksForeignCurrency: true,
+        },
+      });
+      const dollars = await app.prisma.cashSource.create({
+        data: {
+          companyId: books.company.id,
+          code: 'VCB-USD',
+          name: 'Vietcombank USD',
+          kind: 'BANK',
+          bankId: catalogues.bankId,
+          accountNumber: '0011007654321',
+          currencyCode: 'USD',
+          accountId: foreignBank.id,
+          custodianUserId: books.chiefAccountantId,
+          status: 'ACTIVE',
+        },
+      });
+      const entry = await post(paymentLines(books));
+      const rated = {
+        foreignAmount: '1000',
+        lineExchangeRate: '25480',
+        rateType: EExchangeRateType.Actual,
+      };
+
+      const edited = await edit(await read(entry.id), {
+        currencyCode: 'USD',
+        lines: [
+          lineOf(
+            books.accounts.payable,
+            { debit: 25_480_000 },
+            { partnerId: books.partners.minhAn.id, ...rated },
+          ),
+          lineOf(foreignBank, { credit: 25_480_000 }, { fundSourceId: dollars.id, ...rated }),
+        ],
+      });
+
+      expect(edited.entry).toMatchObject({ currencyCode: 'USD', totalAmount: 25_480_000 });
+      expect(edited.entry.lines[1]).toMatchObject({
+        account: { code: '1122' },
+        foreignAmount: '1000.00',
+        lineExchangeRate: '25480.000000',
+      });
+      expect((await original().read(entry.id)).currencyCode).toBe('VND');
+      // Nothing to type again for a second edit.
+      expect((await edit(edited, { description: 'Trả bằng đô la' })).version).toBe(2);
+    });
+
     it('opens a closed entry again, and marks one that was exported', async () => {
       const entry = await post(consultingLines(books));
       await markExported(entry.id);
       await markClosed(entry.id);
       const closed = await read(entry.id);
       expect(closed.standing).toEqual({ state: EMisaEntryState.Closed, labels: [] });
-      const { updatedAt } = await readOriginal(entry.id);
+      const { updatedAt } = await original().read(entry.id);
 
       const edited = await edit(closed);
 
@@ -500,7 +569,7 @@ describe('MISA version of the entries (e2e)', () => {
         state: EMisaEntryState.Open,
         labels: [Edited, NeedsReexport],
       });
-      expect((await readOriginal(entry.id)).updatedAt).toBe(updatedAt);
+      expect((await original().read(entry.id)).updatedAt).toBe(updatedAt);
     });
 
     it('has files of its own, opened by their own route', async () => {
@@ -530,9 +599,14 @@ describe('MISA version of the entries (e2e)', () => {
       const edited = await edit(detail, { attachments: [attached(contract)] });
 
       expect(edited.entry.attachments.map(({ fileName }) => fileName)).toEqual(['hop-dong.pdf']);
-      expect((await readOriginal(entry.id)).attachments.map(({ fileName }) => fileName)).toEqual([
-        'hoa-don.pdf',
-      ]);
+      expect(
+        await app.prisma.storedFile.count({
+          where: { ...HELD_BY_NO_RECORD_WHERE, id: contract.id },
+        }),
+      ).toBe(0);
+      expect((await original().read(entry.id)).attachments.map(({ fileName }) => fileName)).toEqual(
+        ['hoa-don.pdf'],
+      );
       const own = await misa().openFile(entry.id, edited.entry.attachments[0]?.id ?? '');
       expect([own.status, await own.text()]).toEqual([200, 'hợp đồng']);
       const ofOriginal = await misa().openFile(entry.id, detail.entry.attachments[0]?.id ?? '');
@@ -619,12 +693,15 @@ describe('MISA version of the entries (e2e)', () => {
 
     it('leaves a line in the log and in the history of the entry', async () => {
       const entry = await post(consultingLines(books));
-      const edited = await edit(await read(entry.id));
-      await misa(deputy).takeOriginal(entry.id, readOf(edited));
+      await edit(await read(entry.id));
+      await original().amend(entry.id, { description: 'Tư vấn tháng 2' });
+      await misa(deputy).keep(entry.id, readOf(await read(entry.id)));
+      await misa().takeOriginal(entry.id, readOf(await read(entry.id)));
 
       const history = misaEntryHistorySchema.parse((await misa().history(entry.id)).data);
       expect(history.map(({ action, actor }) => [action, actor?.id])).toEqual([
-        [TakeOriginal, deputy.userId],
+        [TakeOriginal, chief.userId],
+        [Keep, deputy.userId],
         [Edit, chief.userId],
       ]);
       const [line] = await app.prisma.auditLog.findMany({
@@ -645,7 +722,10 @@ describe('MISA version of the entries (e2e)', () => {
       const entry = await post(consultingLines(books));
       await markClosed(entry.id);
 
-      await amendOriginal(entry.id, { postingDate: '2027-02-03', description: 'Tư vấn tháng 2' });
+      await original().amend(entry.id, {
+        postingDate: '2027-02-03',
+        description: 'Tư vấn tháng 2',
+      });
 
       expect(await read(entry.id)).toMatchObject({
         version: 0,
@@ -660,7 +740,10 @@ describe('MISA version of the entries (e2e)', () => {
     it('asks which content goes on once both changed, and does not edit before that', async () => {
       const entry = await post(consultingLines(books));
       const edited = await edit(await read(entry.id));
-      await amendOriginal(entry.id, { postingDate: '2027-02-03', description: 'Tư vấn tháng 2' });
+      await original().amend(entry.id, {
+        postingDate: '2027-02-03',
+        description: 'Tư vấn tháng 2',
+      });
 
       const detail = await read(entry.id);
 
@@ -686,7 +769,7 @@ describe('MISA version of the entries (e2e)', () => {
     it('"Giữ bản đã sửa" keeps the content, and lets it be edited again', async () => {
       const entry = await post(consultingLines(books));
       await edit(await read(entry.id));
-      await amendOriginal(entry.id, { description: 'Tư vấn tháng 2' });
+      await original().amend(entry.id, { description: 'Tư vấn tháng 2' });
       const detail = await read(entry.id);
 
       const reply = await misa().keep(entry.id, readOf(detail));
@@ -714,15 +797,35 @@ describe('MISA version of the entries (e2e)', () => {
     it('is asked again when the original changed under the choice (3b)', async () => {
       const entry = await post(consultingLines(books));
       await edit(await read(entry.id));
-      await amendOriginal(entry.id, { description: 'Lần một' });
+      await original().amend(entry.id, { description: 'Lần một' });
       const detail = await read(entry.id);
-      await amendOriginal(entry.id, { description: 'Lần hai' }, deputy);
+      await original(deputy).amend(entry.id, { description: 'Lần hai' });
 
       for (const choose of [misa().keep, misa().takeOriginal]) {
-        const reply = await choose(entry.id, readOf(detail));
-        expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.MisaEntryChanged]);
+        expectChangedByDeputy(await choose(entry.id, readOf(detail)), entry);
       }
-      expect((await read(entry.id)).original?.description).toBe('Lần hai');
+      const again = await read(entry.id);
+      expect(again.original?.description).toBe('Lần hai');
+      // Its end is a change too: the page still offers to keep the entry.
+      await original(deputy).cancel(entry.id);
+      expectChangedByDeputy(await misa().keep(entry.id, readOf(again)), entry);
+    });
+
+    it('is no longer asked once someone else chose, on a page that has not seen it (3c)', async () => {
+      const entry = await post(consultingLines(books));
+      await edit(await read(entry.id));
+      await original().amend(entry.id, { description: 'Tư vấn tháng 2' });
+      const detail = await read(entry.id);
+      expect((await misa(deputy).keep(entry.id, readOf(detail))).status).toBe(200);
+
+      const late = await misa().takeOriginal(entry.id, readOf(detail));
+
+      expect([late.status, late.code]).toEqual([409, EApiErrorCode.MisaEntryHandled]);
+      // Edited since: what the page would let go is not what it shows (UC 4.18, 4d).
+      const kept = await read(entry.id);
+      await edit(kept, { description: 'Sửa tiếp' }, deputy);
+      expectChangedByDeputy(await misa().takeOriginal(entry.id, readOf(kept)), entry);
+      expect((await read(entry.id)).entry.description).toBe('Sửa tiếp');
     });
 
     it('"Lấy theo version gốc" gives the entry back to its original, label and all', async () => {
@@ -755,8 +858,8 @@ describe('MISA version of the entries (e2e)', () => {
       const entry = await post(paymentLines(books));
       const seen = await read(untouched.id);
       await edit(await read(entry.id), { description: 'Theo MISA' });
-      await cancelOriginal(untouched.id, deputy);
-      await cancelOriginal(entry.id, deputy);
+      await original(deputy).cancel(untouched.id);
+      await original(deputy).cancel(entry.id);
 
       const gone = await misa().read(untouched.id);
       expect([gone.status, gone.code]).toEqual([404, EApiErrorCode.MisaEntryNotFound]);
@@ -789,18 +892,7 @@ describe('MISA version of the entries (e2e)', () => {
       const entry = await post(consultingLines(books));
       await markClosed(entry.id);
       const basis = await storeEvidence(app, books.company.id, chief.userId);
-      const reversed = await app.api.post(`/journal-entries/${entry.id}/reversal`, {
-        token: chief.token,
-        companyId: chief.companyId,
-        body: {
-          version: (await readOriginal(entry.id)).version,
-          postingDate: '2027-02-05',
-          reversalBasis: 'Biên bản đối chiếu công nợ số 12',
-          basisFileIds: [basis.id],
-        },
-        headers: { 'Idempotency-Key': entry.id },
-      });
-      expect(reversed.status).toBe(201);
+      await original().reverse(entry.id, basis.id);
       const reversal = await app.prisma.journalEntry.findFirstOrThrow({
         where: { reversesEntryId: entry.id },
       });
@@ -811,11 +903,34 @@ describe('MISA version of the entries (e2e)', () => {
         allowedActions: [Edit],
         entry: { status: EJournalEntryStatus.Reversed },
       });
+      // Closed to entries made by hand since, not to a reversal (QT-68).
+      await app.prisma.account.update({
+        where: { id: books.accounts.vat.id },
+        data: { manualControlLevel: 'BLOCKED' },
+      });
+      const onVat = (side: { debit?: number; credit?: number }) => ({
+        lines: [
+          lineOf(books.accounts.vat, side),
+          lineOf(
+            books.accounts.payable,
+            { debit: side.credit, credit: side.debit },
+            { partnerId: books.partners.songHong.id },
+          ),
+        ],
+      });
+      const refused = await misa().edit(entry.id, editOf(detail, onVat({ debit: 1_000_000 })));
+      expect(issuesRefusalSchema.parse(refused.body).details.map(({ code }) => code)).toEqual([
+        EJournalIssueCode.LineAccountManualBlocked,
+      ]);
       await edit(detail, { description: 'Sửa bút toán đã đảo' });
-      const edited = await edit(await read(reversal.id), { description: 'Sửa bút toán đảo' });
+      const edited = await edit(await read(reversal.id), {
+        description: 'Sửa bút toán đảo',
+        ...onVat({ credit: 1_000_000 }),
+      });
       expect(edited.entry).toMatchObject({
         reversesEntryId: entry.id,
         description: 'Sửa bút toán đảo',
+        totalAmount: 1_000_000,
       });
     });
   });

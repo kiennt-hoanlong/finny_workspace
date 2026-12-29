@@ -16,6 +16,7 @@ import {
   IMisaOriginal,
   IMisaRow,
   isInMisaVersion,
+  isMisaChoiceMade,
   originalChangesOf,
   readMisaMarks,
 } from './misa-version.rules';
@@ -151,6 +152,29 @@ describe('misa version rules (UC 4.18 to 4.20)', () => {
     it('offers no edit to someone who does not see every line (QT-59 d)', () => {
       const edited = { marks: marks({ isEdited: true }), status: Posted, ...everyone };
       expect(composeMisaActions({ ...edited, isPayHidden: true })).toEqual([TakeOriginal]);
+    });
+  });
+
+  describe('isMisaChoiceMade', () => {
+    const labelled = { isEdited: true, isOriginalChanged: true };
+    const kept = { isEdited: true, isOriginalChanged: false };
+    const following = { isEdited: false, isOriginalChanged: false };
+
+    it('is so once the label is gone, whoever took it away', () => {
+      expect(isMisaChoiceMade(Keep, labelled, null)).toBe(false);
+      expect(isMisaChoiceMade(TakeOriginal, labelled, null)).toBe(false);
+      expect(isMisaChoiceMade(Keep, kept, Keep)).toBe(true);
+      expect(isMisaChoiceMade(Keep, following, TakeOriginal)).toBe(true);
+      expect(isMisaChoiceMade(TakeOriginal, following, TakeOriginal)).toBe(true);
+    });
+
+    it('tells an entry kept as edited from one edited again', () => {
+      expect(isMisaChoiceMade(TakeOriginal, kept, Keep)).toBe(true);
+      expect(isMisaChoiceMade(TakeOriginal, kept, Edit)).toBe(false);
+    });
+
+    it('never stands for an edit', () => {
+      expect(isMisaChoiceMade(Edit, following, TakeOriginal)).toBe(false);
     });
   });
 
