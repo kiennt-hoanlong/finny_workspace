@@ -24,6 +24,7 @@ import { EntryLineRow } from './entry-line-row';
 import styles from './entry-lines.module.css';
 import { getLineUsage, isProjectCost } from './line-usage';
 import { ProjectFields } from './project-fields';
+import { showRowDetail } from './show-on-screen';
 
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { IEntryPreviewView } from './use-entry-preview';
@@ -108,24 +109,26 @@ export const LineModeGrid = ({ lines, catalogs, contraTexts, invalidRows }: ILin
             row,
             <GridRow key={`${key}-detail`}>
               <GridCell colSpan={COLUMN_COUNT}>
-                {isProjectCost(line.expenseItem) ? (
-                  <div className={styles.project}>
+                <div ref={showRowDetail} className={styles.detail}>
+                  {isProjectCost(line.expenseItem) ? (
                     <ProjectFields
                       onChange={(patch) => lines.change(index, patch)}
                       projects={catalogs.projects}
                       values={line}
                     />
-                  </div>
-                ) : null}
-                <Field className={styles.detail}>
-                  <FieldLabel htmlFor={detailId}>{t('entryForm.lines.lineDescription')}</FieldLabel>
-                  <Input
-                    id={detailId}
-                    maxLength={JOURNAL_LINE_DESCRIPTION_MAX_LENGTH}
-                    onChange={(event) => lines.change(index, { description: event.target.value })}
-                    value={line.description}
-                  />
-                </Field>
+                  ) : null}
+                  <Field>
+                    <FieldLabel htmlFor={detailId}>
+                      {t('entryForm.lines.lineDescription')}
+                    </FieldLabel>
+                    <Input
+                      id={detailId}
+                      maxLength={JOURNAL_LINE_DESCRIPTION_MAX_LENGTH}
+                      onChange={(event) => lines.change(index, { description: event.target.value })}
+                      value={line.description}
+                    />
+                  </Field>
+                </div>
               </GridCell>
             </GridRow>,
           ];

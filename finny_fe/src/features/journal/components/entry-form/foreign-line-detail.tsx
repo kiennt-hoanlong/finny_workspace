@@ -8,6 +8,7 @@ import { Field, FieldLabel, GridCell, GridRow, Input } from '@mindra-ui';
 import { DetailPanel } from './detail-panel';
 import styles from './entry-lines.module.css';
 import { getLineUsage } from './line-usage';
+import { showRowDetail } from './show-on-screen';
 
 import type { IAccountView } from '@finny/shared';
 
@@ -43,7 +44,7 @@ export const ForeignLineDetail = ({
   return (
     <GridRow>
       <GridCell colSpan={span}>
-        <div className={styles.sides}>
+        <div ref={showRowDetail} className={styles.sides}>
           <DetailPanel
             account={account}
             boxes={DETAIL_BOXES.filter((box) => usage[box])}

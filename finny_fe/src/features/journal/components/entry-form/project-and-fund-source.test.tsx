@@ -111,8 +111,10 @@ const getOffered = async (name: string): Promise<string[]> => {
 
 const pressSave = () => userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
+const scrollIntoView = vi.fn<Element['scrollIntoView']>();
+
 beforeAll(() => {
-  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
 });
 
 describe('"Dự án", "Hạng mục con" of a line (UC 4.2, field 7)', () => {
@@ -157,6 +159,21 @@ describe('"Dự án", "Hạng mục con" of a line (UC 4.2, field 7)', () => {
       projectId: null,
       projectItemId: null,
     });
+  });
+
+  it('brings the table back to its first column, where the boxes are', async () => {
+    await renderForm();
+    await pickCell('Tài khoản dòng 1', '6427');
+    scrollIntoView.mockClear();
+
+    await pickCell('Hạng mục chi phí dòng 1', 'CP-DUAN');
+
+    const call = scrollIntoView.mock.calls.findIndex(
+      ([options]) => typeof options === 'object' && options.inline === 'start',
+    );
+    expect(scrollIntoView.mock.contexts[call]).toContainElement(
+      screen.getByRole('combobox', { name: 'Dự án' }),
+    );
   });
 
   it('is there for a line on 154, which takes an expense item without asking for one', async () => {
