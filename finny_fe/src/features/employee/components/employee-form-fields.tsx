@@ -20,6 +20,7 @@ import {
 } from '@mindra-ui';
 
 import { EmployeeDateField } from './employee-date-field';
+import { EmployeePhoneField } from './employee-phone-field';
 import styles from './employee.module.css';
 
 import type { IEmployeeDetail, IEmployeeFormOptions } from '@finny/shared';
@@ -165,6 +166,7 @@ export const EmployeeFormFields = ({
             options.users.map(({ id, name, email }) => ({ id, label: `${name} · ${email}` })),
             t('form.userNone'),
           )}
+      {employee ? <EmployeePhoneField employee={employee} form={form} /> : null}
       {select(
         'departmentId',
         'form.department',
