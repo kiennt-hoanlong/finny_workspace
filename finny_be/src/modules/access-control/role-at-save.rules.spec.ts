@@ -117,8 +117,13 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
 
   it('FIN-03 QT-19 what belongs to a partner needed "Sửa", an account stopped or deleted "Xóa"', () => {
     const { Create, Update, Delete, Approve } = EAuditAction;
-    const { PartnerAlias, PartnerBankAccount, PartnerCompanySetting, PartnerMergeSuggestion } =
-      EAuditObjectType;
+    const {
+      PartnerAlias,
+      PartnerBankAccount,
+      PartnerCompanySetting,
+      PartnerGroup,
+      PartnerMergeSuggestion,
+    } = EAuditObjectType;
     const needed = (objectType: EAuditObjectType, action: EAuditAction, after: object = {}) =>
       findSaveRight(lineOf({ module: EAuditModule.Fin03, objectType, action, after }));
     const partnerCell = (action: EPermissionAction) => `${EAuditModule.Fin03}.${action}`;
@@ -131,6 +136,9 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
       needed(PartnerCompanySetting, Delete),
       needed(PartnerAlias, Delete),
       needed(PartnerMergeSuggestion, Approve),
+      needed(PartnerGroup, Create),
+      needed(PartnerGroup, Update),
+      needed(PartnerGroup, Delete),
     ];
     expect(new Set(edits)).toEqual(new Set([partnerCell(EPermissionAction.Update)]));
     expect(needed(PartnerBankAccount, Update, { isActive: false })).toBe(

@@ -23,7 +23,7 @@ import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { allowPartnerDirectory, partnerBody } from './support/partners';
+import { addManyPartners, allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   bankSchema,
   pageMetaSchema,
@@ -372,12 +372,43 @@ describe('partner directory', () => {
         codes: ['KH5', 'KH3'],
         total: 5,
       });
+      await expect(listPartners('?sort=name&limit=2&page=9')).resolves.toEqual({
+        codes: [],
+        total: 5,
+      });
       await expect(listPartners('?sort=name&q=duong')).resolves.toEqual({
         codes: ['KH2', 'KH5'],
         total: 2,
       });
+      await expect(listPartners('?direction=desc&q=duong&limit=1')).resolves.toEqual({
+        codes: ['KH5'],
+        total: 2,
+      });
       expect((await get('/partners?sort=phone')).code).toBe(EApiErrorCode.ValidationFailed);
     });
+
+    // Mục 6: a directory of 50,000 partners. One statement takes the ids of about 32,700.
+    it('finds more partners than one statement takes, in either order, and exports none of them', async () => {
+      const count = 33_000;
+      const { id: actorId } = actor.user;
+      await addManyPartners(app, { count, prefix: 'KH', name: 'Công ty', actorId });
+      await createPartner({ code: 'AN', name: 'An Phát' });
+
+      await expect(listPartners('?q=cong%20ty&limit=2')).resolves.toEqual({
+        codes: ['KH00000', 'KH00001'],
+        total: count,
+      });
+      await expect(listPartners('?q=cong%20ty&limit=2&direction=desc')).resolves.toEqual({
+        codes: ['KH32999', 'KH32998'],
+        total: count,
+      });
+      await expect(listPartners('?q=cong%20ty&sort=name&limit=2&page=2')).resolves.toEqual({
+        codes: ['KH00010', 'KH00100'],
+        total: count,
+      });
+      const refused = await post('/partners/export?q=cong%20ty', {});
+      expect([refused.status, refused.code]).toEqual([422, EApiErrorCode.PartnerExportTooLarge]);
+    }, 120_000);
 
     it('finds partners by short name and alias, and filters our companies and the source', async () => {
       const mindra = await createCompany(app, { code: 'MINDRA', name: 'Công ty Mindra' });

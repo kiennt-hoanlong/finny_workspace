@@ -6,6 +6,7 @@ import {
   EAuditSource,
   ECompanyRole,
   EPartnerStatus,
+  EPermissionAction,
   IPartner,
   IPartnerGroup,
   IWorkingCompany,
@@ -91,6 +92,12 @@ describe('partner groups (FIN-03 UC 4.1 step 8, QT-35)', () => {
 
   const refusalOf = ({ status, body }: IReply) => ({ status, ...refusalSchema.parse(body) });
 
+  /** Someone holding the row of the group: the two writes of a race wait for it, in their order. */
+  const holdGroup =
+    ({ id }: IPartnerGroup) =>
+    (tx: Prisma.TransactionClient) =>
+      tx.$queryRaw`SELECT "id" FROM "partner_groups" WHERE "id" = ${id} FOR UPDATE`;
+
   const readLines = (action: EAuditAction) =>
     app.prisma.auditLog.findMany({
       where: { objectType: EAuditObjectType.PartnerGroup, action },
@@ -173,6 +180,21 @@ describe('partner groups (FIN-03 UC 4.1 step 8, QT-35)', () => {
       await expect(codesOf('?isActive=true')).resolves.toEqual([]);
       const unknown = await change({ ...group, id: randomUUID() }, { name: 'X' });
       expect(unknown.status).toBe(404);
+    });
+
+    it('takes no edit and no deletion that does not say which version it was read at', async () => {
+      const group = await createGroup('VT', 'Vật tư');
+
+      const replies = [
+        await change(group, { name: 'Khác', expectedUpdatedAt: undefined }),
+        await app.api.delete(`/partner-groups/${group.id}`, as(caller)),
+      ];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        [400, ValidationFailed],
+        [400, ValidationFailed],
+      ]);
+      await expect(listGroups()).resolves.toMatchObject([{ code: 'VT', name: 'Vật tư' }]);
     });
 
     it('lets one of two adds of the same code through, never both', async () => {
@@ -259,12 +281,6 @@ describe('partner groups (FIN-03 UC 4.1 step 8, QT-35)', () => {
       const read = await app.api.get(`/partners/${merged.id}`, as(caller));
       expect(partnerSchema.parse(read.data).groups.map(({ code }) => code)).toEqual(['KH']);
     });
-
-    /** Someone holding the row of the group: both writes below then wait for it, in their order. */
-    const holdGroup =
-      ({ id }: IPartnerGroup) =>
-      (tx: Prisma.TransactionClient) =>
-        tx.$queryRaw`SELECT "id" FROM "partner_groups" WHERE "id" = ${id} FOR UPDATE`;
 
     it('is refused when a partner is saved into the group at the same moment', async () => {
       const group = await createGroup('VT');
@@ -360,6 +376,81 @@ describe('partner groups (FIN-03 UC 4.1 step 8, QT-35)', () => {
       expect(replies.map(refusalOf)).toEqual([removed, removed]);
       const unknown = await remove({ ...group, id: randomUUID() });
       expect(unknown.status).toBe(404);
+    });
+
+    it('names the role whose "Sửa" let the group be deleted (QT-19 d)', async () => {
+      await allowPartnerDirectory(app, { [ECompanyRole.Requester]: [EPermissionAction.Update] });
+      const requester = await registerAt(app, company, [CompanyRole.REQUESTER], {
+        name: 'Lê Văn C',
+      });
+      const group = await createGroup('VT');
+
+      expect((await remove(group, requester)).status).toBe(204);
+
+      expect(refusalOf(await remove(group)).mentions).toEqual([
+        ...NAMED,
+        'Lê Văn C',
+        ECompanyRole.Requester,
+        await lastAt(EAuditAction.Delete),
+      ]);
+    });
+
+    describe('at the same moment', () => {
+      it('tells whoever comes second that the group is gone, whatever they were doing', async () => {
+        for (const late of [
+          (group: IPartnerGroup) => remove(group),
+          (group: IPartnerGroup) => change(group, { name: 'Khác' }),
+        ]) {
+          const group = await createGroup('VT');
+
+          const [removed, refused] = await runInOrder(
+            app,
+            holdGroup(group),
+            () => remove(group, other),
+            () => late(group),
+          );
+
+          expect(removed.status).toBe(204);
+          expect(refusalOf(refused)).toEqual({
+            status: 409,
+            code: RecordRemoved,
+            mentions: [...NAMED, ...BY_OTHER, await lastAt(EAuditAction.Delete)],
+          });
+        }
+      });
+
+      it('deletes nothing that was renamed just before', async () => {
+        const group = await createGroup('VT', 'Vật tư');
+
+        const [renamed, refused] = await runInOrder(
+          app,
+          holdGroup(group),
+          () => change(group, { name: 'Vật tư xây dựng' }, other),
+          () => remove(group),
+        );
+
+        expect(renamed.status).toBe(200);
+        expect(refusalOf(refused)).toEqual({
+          status: 409,
+          code: RecordChanged,
+          mentions: [...NAMED, ...BY_OTHER, await lastAt(EAuditAction.Update)],
+        });
+        await expect(listGroups()).resolves.toMatchObject([{ name: 'Vật tư xây dựng' }]);
+      });
+
+      it('takes two deletions of one person as one', async () => {
+        const group = await createGroup('VT');
+
+        const replies = await runInOrder(
+          app,
+          holdGroup(group),
+          () => remove(group),
+          () => remove(group),
+        );
+
+        expect(replies.map(({ status }) => status)).toEqual([204, 204]);
+        await expect(readLines(EAuditAction.Delete)).resolves.toHaveLength(1);
+      });
     });
   });
 });
