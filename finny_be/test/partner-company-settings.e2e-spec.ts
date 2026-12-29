@@ -32,6 +32,7 @@ const valuesSchema = z.strictObject({
 
 const settingSchema = z.strictObject({
   company: z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() }),
+  isCompanyActive: z.boolean(),
   saved: valuesSchema.nullable(),
   updatedAt: z.iso.datetime().nullable(),
   applied: valuesSchema.extend({
@@ -131,6 +132,7 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     expect(reply.status).toBe(200);
     expect(settingSchema.parse(reply.data)).toEqual({
       company: { id: mindra.id, code: 'MD', name: 'Công ty Mindra' },
+      isCompanyActive: true,
       updatedAt: expect.any(String) as string,
       saved: {
         receivableAccountCode: '1311',
@@ -206,6 +208,7 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
       payableCreditDays: null,
     };
     expect((await put(director, mindra, saved)).status).toBe(200);
+    const other = await create({ code: 'DT00141', name: 'Công ty Giấy An Phát' });
     await app.prisma.company.update({
       where: { id: mindra.id },
       data: { status: ECompanyStatus.Inactive },
@@ -215,9 +218,10 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     const refused = await put(director, mindra, { ...saved, receivableCreditDays: 60 });
 
     expect(rows).toMatchObject([
-      { company: { code: 'HL' }, saved: null, canUpdate: false },
+      { company: { code: 'HL' }, isCompanyActive: true, saved: null, canUpdate: false },
       {
         company: { code: 'MD' },
+        isCompanyActive: false,
         saved,
         applied: { ...saved, payableAccountCode: '331' },
         canUpdate: false,
@@ -225,6 +229,11 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     ]);
     expect([refused.status, refused.code]).toEqual([409, EApiErrorCode.CompanyInactive]);
     expect(await settingsOf(director)).toEqual(rows);
+    // Its row is there as well when it never saved anything (step 1).
+    expect(await settingsOf(director, other)).toMatchObject([
+      { company: { code: 'HL' }, isCompanyActive: true },
+      { company: { code: 'MD' }, isCompanyActive: false, saved: null, canUpdate: false },
+    ]);
   });
 
   it('saves nothing over a setting someone saved after the page read it (FIN-03 mục 6)', async () => {

@@ -920,6 +920,8 @@ const partnerCompanySettingValuesSchema = z.object({
 /** A row of "Thiết lập theo pháp nhân" (UC 4.3 step 2, UC 4.7). */
 export const partnerCompanySettingSchema = z.object({
   company: codedRefSchema,
+  // The backend of the release before answers without it.
+  isCompanyActive: z.boolean().default(true),
   saved: partnerCompanySettingValuesSchema.nullable(),
   // The backend of the release before answers without it.
   updatedAt: z.string().nullable().default(null),

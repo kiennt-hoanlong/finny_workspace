@@ -756,6 +756,7 @@
       "actions": "Actions"
     },
     "defaultMark": "default",
+    "inactiveCompany": "{{company}} (inactive)",
     "none": "—",
     "edit": "Edit",
     "editOf": "Edit the settings at {{company}}",

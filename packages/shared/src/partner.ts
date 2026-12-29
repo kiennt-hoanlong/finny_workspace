@@ -690,6 +690,8 @@ export type TUpdatePartnerCompanySettingInput = Partial<IPartnerCompanySettingVa
  */
 export interface IPartnerCompanySetting {
   company: ICodedRef;
+  /** `false` keeps the row, marked "(ngừng hoạt động)", with nothing to edit (UC 4.7 step 1). */
+  isCompanyActive: boolean;
   /** What the company saved; `null` when it saved nothing, shown "mặc định". */
   saved: IPartnerCompanySettingValues | null;
   /** When the company last saved it; `null` with `saved`. A save sends it back to be checked. */

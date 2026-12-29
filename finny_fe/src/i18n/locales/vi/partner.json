@@ -756,6 +756,7 @@
       "actions": "Thao tác"
     },
     "defaultMark": "mặc định",
+    "inactiveCompany": "{{company}} (ngừng hoạt động)",
     "none": "—",
     "edit": "Sửa",
     "editOf": "Sửa thiết lập tại {{company}}",

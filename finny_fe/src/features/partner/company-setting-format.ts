@@ -61,11 +61,19 @@ export const PARTNER_COMPANY_SETTING_COLUMNS: readonly IPartnerCompanySettingCol
   },
 ];
 
-/** A row's company, "Hoàn Long · mặc định" while it saved nothing of its own (UC 4.7 step 1). */
+/**
+ * A row's company: "Hoàn Long · mặc định" while it saved nothing of its own, and
+ * "Mindra (ngừng hoạt động)" once it stopped (UC 4.7 step 1).
+ */
 export const formatCompanySettingCompany = (
-  { company, saved }: IPartnerCompanySetting,
+  { company, isCompanyActive, saved }: IPartnerCompanySetting,
   t: TTranslate,
-): string => (saved ? company.name : [company.name, t('companySetting.defaultMark')].join(' · '));
+): string => {
+  const name = isCompanyActive
+    ? company.name
+    : t('companySetting.inactiveCompany', { company: company.name });
+  return saved ? name : [name, t('companySetting.defaultMark')].join(' · ');
+};
 
 /** A credit limit in the vi-VN form: "500.000.000", and "1.234,50" when it has decimals. */
 export const formatCreditLimit = (amount: string): string => {
