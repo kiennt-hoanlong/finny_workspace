@@ -254,24 +254,26 @@ describe('checkLinkChange (5i, QT-43.7)', () => {
   });
 });
 
-describe('checkDeletion (X1b to X1e, QT-23.2)', () => {
+describe('checkDeletion (X1b to X1f, QT-23.2)', () => {
   const unused = {
     hasPayrollAccount: false,
     hasPayrollRequests: false,
     managedCodes: [],
     headedDepartments: [],
+    isLinked: false,
   };
 
   it('lets a record nothing uses go', () => {
     expect(checkDeletion(unused)).toEqual([]);
   });
 
-  it('lists every reason at once, in the order X1b to X1e (R26)', () => {
+  it('lists every reason at once, in the order X1b to X1f (R26)', () => {
     const errors = checkDeletion({
       hasPayrollAccount: true,
       hasPayrollRequests: true,
       managedCodes: ['NV012', 'NV013'],
       headedDepartments: ['Bộ phận QC'],
+      isLinked: true,
     });
 
     expect(errors.map(({ code, mentions }) => [code, mentions])).toEqual([
@@ -279,6 +281,13 @@ describe('checkDeletion (X1b to X1e, QT-23.2)', () => {
       [EApiErrorCode.EmployeeHasPayrollRequests, []],
       [EApiErrorCode.EmployeeIsManager, ['NV012', 'NV013']],
       [EApiErrorCode.EmployeeIsDepartmentHead, ['Bộ phận QC']],
+      [EApiErrorCode.EmployeeIsLinked, []],
+    ]);
+  });
+
+  it('refuses a linked record that nothing else uses (X1f)', () => {
+    expect(checkDeletion({ ...unused, isLinked: true }).map(({ code }) => code)).toEqual([
+      EApiErrorCode.EmployeeIsLinked,
     ]);
   });
 });

@@ -262,6 +262,7 @@
     "EMPLOYEE_HAS_PAYROLL_REQUESTS": "The record has payroll account requests, so it cannot be deleted. Record a resignation",
     "EMPLOYEE_IS_MANAGER": "This record manages {{mention}}. Change their manager first",
     "EMPLOYEE_IS_DEPARTMENT_HEAD": "This record heads {{mention}}. Change the head of those departments first",
+    "EMPLOYEE_IS_LINKED": "This record is linked to a user account. Unlink the account before deleting it",
     "EMPLOYEE_CHANGED": "Someone else just changed this record. Reload the page",
     "EMPLOYEE_REMOVED": "Employee record {{code}} was deleted by {{name}}, {{role}}, at {{time}}. Please reload the page",
     "EMPLOYEE_REMOVED_NO_ROLE": "Employee record {{code}} was deleted by {{name}} at {{time}}. Please reload the page",

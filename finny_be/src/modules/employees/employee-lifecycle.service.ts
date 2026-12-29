@@ -277,7 +277,7 @@ export class EmployeeLifecycleService {
   }
 
   /**
-   * The delete flow (QT-23.2): every reason it cannot go at once (X1b to X1e); otherwise the
+   * The delete flow (QT-23.2): every reason it cannot go at once (X1b to X1f); otherwise the
    * question of X1 first, then the delete.
    */
   async remove(
@@ -328,6 +328,7 @@ export class EmployeeLifecycleService {
         hasPayrollRequests: requests > 0,
         managedCodes: managed.map(({ code }) => code),
         headedDepartments: headed.map(({ name }) => name),
+        isLinked: record.userId !== null,
       });
       if (errors.length > 0) {
         throw fieldsRejected(errors);

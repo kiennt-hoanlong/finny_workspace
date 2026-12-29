@@ -262,6 +262,7 @@
     "EMPLOYEE_HAS_PAYROLL_REQUESTS": "Hồ sơ đã có đề nghị đổi tài khoản nhận lương nên không xóa được. Hãy ghi nhận nghỉ việc",
     "EMPLOYEE_IS_MANAGER": "Hồ sơ này đang là quản lý trực tiếp của {{mention}}. Hãy đổi quản lý trực tiếp của các hồ sơ đó trước",
     "EMPLOYEE_IS_DEPARTMENT_HEAD": "Hồ sơ này đang là trưởng phòng của {{mention}}. Hãy đổi trưởng phòng của các phòng ban đó trước",
+    "EMPLOYEE_IS_LINKED": "Hồ sơ này đang nối với tài khoản người dùng. Hãy bỏ nối tài khoản trước khi xóa",
     "EMPLOYEE_CHANGED": "Hồ sơ vừa được người khác sửa. Hãy tải lại trang",
     "EMPLOYEE_REMOVED": "Hồ sơ nhân viên {{code}} đã được {{name}}, {{role}}, xóa lúc {{time}}. Hãy tải lại trang",
     "EMPLOYEE_REMOVED_NO_ROLE": "Hồ sơ nhân viên {{code}} đã được {{name}} xóa lúc {{time}}. Hãy tải lại trang",

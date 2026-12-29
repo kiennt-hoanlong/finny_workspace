@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (H140 đến H144, E140 đến E146, R140 của TASK-1472, 1473, 1474, 1478, 1479); 2026-12-29 (H124, E125, sửa R48 của TASK-1471); 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
+Last run: 2026-12-29 (H126, E126, E128 của TASK-1288 ô 28); 2026-12-29 (H140 đến H144, E140 đến E146, R140 của TASK-1472, 1473, 1474, 1478, 1479); 2026-12-29 (H124, E125, sửa R48 của TASK-1471); 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -234,7 +234,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E81, E82, E83,
 | R23 | Đ3a | Gọi API: NS rút đề nghị vừa được duyệt | Câu Đ3a, không đổi gì | BYPASS |
 | R24 | N1a | Ghi ngày nghỉ trước ngày vào làm | Câu N1a, không lưu | PASS |
 | R25 | L1a | Gọi API: ngày làm việc lại bằng ngày nghỉ việc; khi sửa ngày làm việc lại cũng vậy | Câu L1a, không lưu | PASS |
-| R26 | X1b đến X1e | Gọi API: xóa hồ sơ vừa có tài khoản nhận lương, đề nghị, là quản lý trực tiếp và trưởng phòng | Hiện mọi câu vướng, mỗi câu một dòng theo thứ tự X1b đến X1e, không xóa | PASS |
+| R26 | X1b đến X1e | Gọi API: xóa hồ sơ vừa có tài khoản nhận lương, đề nghị, là quản lý trực tiếp và trưởng phòng | Hiện mọi câu vướng, mỗi câu một dòng theo thứ tự X1b đến X1e, không xóa; từ TASK-1288 ô 28 có thêm câu X1f vì trưởng phòng luôn nối tài khoản | PASS |
 | R27 | X1b | NS bấm Xóa ở NV012 (có tài khoản nhận lương) | Màn hình báo xóa bị chặn với câu X1b, không xóa | PASS |
 | R28 | QT-21a g | Gọi API: QTV gọi xem đủ số CCCD của NV012 | Bị từ chối; dòng nhật ký Bị từ chối | PASS |
 | R29 | Ma trận hồ sơ | Gọi API trên hồ sơ Đang làm việc chưa có ngày nghỉ: sửa ngày nghỉ, hủy nghỉ việc, làm việc lại, sửa ngày nghỉ ghi nhầm, sửa ngày làm việc lại, hủy làm việc lại | Mỗi lần bị từ chối; hồ sơ không đổi, không gửi email | PASS |
@@ -736,7 +736,7 @@ Nguồn: finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày 28/12/2026.
 | R123 | 5i lý do 3, 4, 5; kiểm thêm dòng 48 | Hồ sơ Đã nghỉ việc, tài khoản còn mở, có tài khoản nhận lương, có đề nghị đã rút: bỏ nối; khóa tài khoản rồi thử lại; bỏ tài khoản nhận lương rồi thử lại. Kiểm: e2e, test frontend (câu lý do 5) | Lần lượt chỉ một câu: lý do 3, lý do 4, lý do 5 | PASS | |
 | H125 | 5i lý do 7 trước lý do 8 | TASK-1477. Trưởng phòng của phòng mang dấu Bộ phận Nhân sự giữ vai trò Nhân sự, chỉ có một hồ sơ Đang làm việc, không có ngày nghỉ việc, không có đề nghị chờ. NS bỏ nối tài khoản của hồ sơ đó, bấm Lưu. Kiểm: unit test, e2e (H77 trong `payroll-confirmers.e2e-spec.ts`), app thật | Chỉ hiện câu lý do 7, nêu vai trò Nhân sự, không hiện câu lý do 8; hồ sơ vẫn nối tài khoản | PASS | artifacts/H77-buoc-4-con-mot-ho-so-thi-ly-do-7.png |
 
-Còn thiếu, có từ trước và ngoài phạm vi task này (TASK-1288 ô 28): xóa hồ sơ chưa chặn khi hồ sơ đang nối tài khoản (X1f, QT-23.2 e), nên hồ sơ cuối vẫn xóa được.
+Phần còn thiếu lúc đó (xóa hồ sơ đang nối tài khoản, X1f) đã làm ở TASK-1288 ô 28, case H126.
 
 Điểm mở: bảng kiểm khi nghiệm thu dòng 33 của đặc tả mong câu lý do (8) cho hồ sơ NV003, trong khi theo thứ tự ở 5i thì lý do (7) đứng trước; làm theo 5i, đã báo session điều phối.
 
@@ -805,3 +805,18 @@ Chờ BA xác nhận:
 - H140: artifacts/H140-buoc-1-canh-bao-tong-giam-doc-cuoi.png, artifacts/H140-buoc-2-da-luu.png. H141: artifacts/H141-buoc-1-hai-cau-nhac.png, artifacts/H141-buoc-2-da-luu.png.
 - H142: artifacts/H142-buoc-1-canh-bao-90-ngay.png, artifacts/H142-buoc-2-nhac-truong-phong.png, artifacts/H142-buoc-3-cau-hoi-xac-nhan.png, artifacts/H142-buoc-4-da-luu.png, artifacts/H142-buoc-5-khong-ve-o-ngay.png.
 - H143: artifacts/H143-buoc-1-cau-hoi-lam-viec-lai.png, artifacts/H143-buoc-2-khong-giu-hop.png, artifacts/H143-buoc-3-da-lam-viec-lai.png. H144: artifacts/H144-buoc-1-tieu-de-hop.png.
+
+## Case của TASK-1288 ô 28: xóa hồ sơ đang nối tài khoản (X1f, QT-23.2 e)
+
+Nguồn: anhdt-mindra/finny-tai-lieu-ba, docs/r0-fin-01.md, commit d195d9e ngày 28/12/2026 (nguyên văn do session điều phối gửi).
+
+| Kỹ thuật | Đối tượng | Đã phủ | Case |
+| --- | --- | --- | --- |
+| Bảng quyết định | Đang nối, đã bỏ nối; trước và sau câu hỏi X1 | 4/4 | H126 |
+| Đồng thời | Nối tài khoản lúc đang xóa; nối khi hộp hỏi đang mở | 2/2 | E126, E128 |
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H126 | X1f | Hồ sơ NVX1F đang nối tài khoản, không vướng gì khác. NS bấm Xóa; gửi thẳng yêu cầu xóa đã xác nhận. Lần khác: hồ sơ không nối tài khoản, bấm Xóa rồi xác nhận. Kiểm: unit test, e2e (`employee-deletion.e2e-spec.ts`), app thật | "Hồ sơ này đang nối với tài khoản người dùng. Hãy bỏ nối tài khoản trước khi xóa", không có hộp hỏi, không xóa; hồ sơ không nối thì xóa được | PASS | artifacts/H126-buoc-1-dang-noi-tai-khoan.png, artifacts/H126-buoc-2-khong-noi-thi-xoa-duoc.png, artifacts/H126-kich-thuoc-390.png |
+| E126 | X1f, QT-11a | Một người nối tài khoản, một người xóa hồ sơ đó cùng lúc. Kiểm: e2e | Nối được; lần xóa bị chặn bằng câu X1f, hồ sơ còn | PASS | |
+| E128 | X1f | Hộp hỏi xóa đang mở thì hồ sơ được nối tài khoản; NS bấm Xóa trong hộp. Kiểm: test frontend, app thật (nối bằng cách ghi thẳng vào cơ sở dữ liệu thử) | Hộp đóng, trang hiện câu X1f và đọc lại hồ sơ, không xóa | PASS | artifacts/E128-buoc-1-hop-hoi.png, artifacts/E128-buoc-2-noi-khi-hop-dang-mo.png |

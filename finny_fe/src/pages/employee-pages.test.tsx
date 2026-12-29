@@ -635,6 +635,50 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     ).toBeInTheDocument();
   });
 
+  it('closes the question and gives the reasons when the record is linked meanwhile (E128)', async () => {
+    server.use(
+      http.delete('*/api/backend/employees/:id', ({ request }) =>
+        new URL(request.url).searchParams.has('acknowledged')
+          ? HttpResponse.json(
+              {
+                code: EApiErrorCode.FieldsRejected,
+                fieldErrors: [
+                  { field: 'employee', code: EApiErrorCode.EmployeeIsLinked, mentions: [] },
+                ],
+              },
+              { status: 400 },
+            )
+          : HttpResponse.json(
+              {
+                code: EApiErrorCode.EmployeeDeleteIrreversible,
+                mentions: ['NV012', 'Đặng Thu Trang', 'Mindra'],
+              },
+              { status: 409 },
+            ),
+      ),
+    );
+    renderApp(RECORD);
+
+    await press('Xóa');
+    const dialog = await screen.findByRole('dialog');
+    let readCount = 0;
+    server.events.on('request:start', ({ request }) => {
+      readCount += request.method === 'GET' && request.url.includes('/employees/') ? 1 : 0;
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
+
+    expect(
+      await screen.findByText(
+        'Hồ sơ này đang nối với tài khoản người dùng. Hãy bỏ nối tài khoản trước khi xóa',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(readCount).toBeGreaterThan(0);
+    });
+    server.events.removeAllListeners();
+  });
+
   describe('a record deleted by someone else since the page was opened (R82, MSG-CHUNG-10)', () => {
     const REMOVED_TEXT =
       'Hồ sơ nhân viên NV012 đã được Trần Thị Hoa, Nhân sự, xóa lúc 10:05 12/01/2027. Hãy tải lại trang';

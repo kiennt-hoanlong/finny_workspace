@@ -183,10 +183,12 @@ export interface IDeletionFacts {
   managedCodes: string[];
   /** Names of the departments it heads. */
   headedDepartments: string[];
+  /** The record has an account now. */
+  isLinked: boolean;
 }
 
 /**
- * X1b to X1e (QT-23.2): every reason the record cannot go, in that order. X1a (entries, vouchers,
+ * X1b to X1f (QT-23.2): every reason the record cannot go, in that order. X1a (entries, vouchers,
  * balances) waits for the accounting modules.
  */
 export const checkDeletion = (facts: IDeletionFacts): IApiFieldError[] => [
@@ -202,6 +204,7 @@ export const checkDeletion = (facts: IDeletionFacts): IApiFieldError[] => [
   ...(facts.headedDepartments.length > 0
     ? [fieldError('employee', EApiErrorCode.EmployeeIsDepartmentHead, facts.headedDepartments)]
     : []),
+  ...(facts.isLinked ? [fieldError('employee', EApiErrorCode.EmployeeIsLinked)] : []),
 ];
 
 /** A warning the caller has to accept before the save goes through. */

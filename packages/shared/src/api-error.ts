@@ -216,7 +216,7 @@ export const EApiErrorCode = {
   /** It was deleted since it was read (MSG-CHUNG-10). `mentions`: as `RecordChanged`. */
   RecordRemoved: 'RECORD_REMOVED',
   // FIN-01 employee records and payroll account requests (UC 4.8). The codes down to
-  // `EmployeeIsDepartmentHead` are answered inside `fieldErrors`.
+  // `EmployeeIsLinked` are answered inside `fieldErrors`.
   /** 5b. `mentions`: the code, the company. */
   EmployeeCodeTaken: 'EMPLOYEE_CODE_TAKEN',
   /** 5b (MSG-CHUNG-19): a code edited, or of a prior leaver, has a character outside the rule. */
@@ -291,6 +291,8 @@ export const EApiErrorCode = {
   EmployeeIsManager: 'EMPLOYEE_IS_MANAGER',
   /** X1e: `mentions`: the names of the departments it heads. */
   EmployeeIsDepartmentHead: 'EMPLOYEE_IS_DEPARTMENT_HEAD',
+  /** X1f: the record is linked to an account. */
+  EmployeeIsLinked: 'EMPLOYEE_IS_LINKED',
 
   /** Someone else changed the record after the page was loaded. */
   EmployeeChanged: 'EMPLOYEE_CHANGED',

@@ -25,7 +25,7 @@ const DAY_CODES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Every field the backend refused, at once (5a to 5m, Đ2a to Đ2h, N1a, L1a, X1b to X1e). A day is
+ * Every field the backend refused, at once (5a to 5m, Đ2a to Đ2h, N1a, L1a, X1a to X1f). A day is
  * given as the screens write it, `20/01/2027`.
  */
 export const readFieldMessages = (error: unknown): IFieldMessage[] =>
