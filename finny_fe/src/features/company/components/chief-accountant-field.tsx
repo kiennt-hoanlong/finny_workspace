@@ -49,7 +49,7 @@ export const ChiefAccountantField = ({
         ))}
       </CompanySelectField>
       {isEmpty ? (
-        <p className={cn(styles.cardNote, 'mindra-text-xs-regular')} id={NOTE_ID}>
+        <p className={cn(styles.selectNote, 'mindra-text-xs-regular')} id={NOTE_ID}>
           {t('form.chiefAccountantNobody', { name: getCompanyShortName(company) })}
         </p>
       ) : null}
