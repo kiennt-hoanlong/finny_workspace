@@ -9,10 +9,12 @@
 | 5 | Nhật ký gửi, duyệt, từ chối, rút và lần đổi mã (`b48b174`, PR #28) | H07 | `partner-audit.service.ts`, `partner-code-changes.service.ts` |
 | 6 | Kiểm ô quyền: gửi cần ô Sửa, mở và quyết theo vai trò (`4de09f5`, PR #28) | R13 | `partner-code-changes.controller.ts` |
 | 7 | Yêu cầu đang chờ tự bị từ chối khi đối tác bị gộp (`42c193c`) hoặc bị xóa (`770c739`), người gửi nhận tin | E09, E10 | `partner-merge-suggestions.service.ts`, `partners.service.ts` |
-| 8 | Màn hình theo Figma 383:23986 (P0-T15, đã làm nhưng chưa push nên chưa vào `develop`): hộp thoại Đổi mã ở trang chi tiết, dòng báo yêu cầu đang chờ, trang yêu cầu với hai bước, duyệt, từ chối, rút | H09, H10, R14 | `finny_fe/src/features/partner/*`, `finny_fe/src/pages/*`, file locale |
-| 9 | Tìm theo mã cũ không phân biệt dấu (`f52ca65`, PR #39): ra đối tác, kèm `searchMatches` loại mã cũ. Frontend mới đọc trường này, chưa hiện dòng | H11 (phần máy chủ) | `partner-search.service.ts`, `finny_fe/src/features/partner/schemas.ts` |
+| 8 | Màn hình theo Figma 383:23986 (P0-T15, `82b7a87c`): hộp thoại Đổi mã ở trang chi tiết, dòng báo yêu cầu đang chờ, trang yêu cầu với hai bước, duyệt, từ chối, rút | H09, H10, R14 | `finny_fe/src/features/partner/*`, `finny_fe/src/pages/*`, file locale |
+| 9 | Tìm theo mã cũ không phân biệt dấu (`f52ca65`, PR #39): ra đối tác, kèm `searchMatches` loại mã cũ; danh bạ hiện dòng "... là mã cũ của đối tác này" (`8497eb32`) | H11 | `partner-search.service.ts`, `finny_fe/src/features/partner/components/partner-search-matches.tsx` |
 | 10 | Nhắc MISA, báo bước tự chuyển, bỏ qua người gửi bị khóa (`2e0243a`, PR #40): tin nhắc đổi mã bên MISA, người nhận theo FIN-04 QT-44; bảng `partner_code_change_turns` ghi lượt đã báo; việc chạy 5 phút một lần (`9d882fe`, Q40) thấy bước tự chuyển thì báo người nhận mới và ghi nhật ký; tin bị từ chối và tin nhắc MISA bỏ qua người gửi đã bị khóa | H12, H13, E06, E13, E15, E16, R15, R16 | `partner-misa-reminders.service.ts`, `partner-code-change-reminders.service.ts`, `partner-code-change-notices.service.ts`, `partner-code-change.rules.ts`, `finny_be/src/modules/notifications/*`, migration mới |
 | 11 | Nút, hộp hỏi "Rút đề nghị" thay "Rút yêu cầu", và câu "Đã rút đề nghị đổi mã ..." ở góc màn hình khi rút xong (TASK-1380, BA-Q-103; trước đó màn hình không báo gì sau khi rút) | H14, R14 | `finny_fe/src/features/partner/use-partner-code-change-commands.ts`, `partner.json` của mọi ngôn ngữ |
+| 12 | Người duyệt bước Tổng giám đốc khi không còn ai khác (4g), bước Kế toán trưởng chuyển đi cả khi Tổng giám đốc gửi, dấu cho báo cáo ngoại lệ (TASK-1298, phần máy chủ) | E04, E18 đến E24, R17, R18 | `partner-code-change.rules.ts`, `partner-code-changes.service.ts`, `partner-code-change-reminders.service.ts` |
+| 13 | Màn hình theo đặc tả v0.4.0 (TASK-1298): câu 4d, 6b, 6c, câu mã đã bị dùng nêu mã, câu MSG-CHUNG-09; đường dẫn `:id/change-code` mở thẳng hộp "Đổi mã", đối tác Đã gộp thì hiện câu 3e; người rời trang khi đang rút vẫn nghe kết quả | E25 đến E29, R06, R12 | `packages/shared/src/partner-code-change.ts` (`isKeptOffCeoStep`), `finny_fe/src/features/partner/code-change-format.ts`, `use-partner-code-change-action.ts`, `components/partner-code-change-notices.tsx`, `components/partner-merged-notice.tsx`, `finny_fe/src/pages/change-partner-code-page.tsx`, `finny_fe/src/partner-routes.tsx` |
 
 ## Quyết định kỹ thuật
 
@@ -35,12 +37,14 @@
 - **Người mới tới lượt ở đúng công ty đang chờ không có tin riêng (TASK-1298)**: lượt đã báo lưu theo bước và công ty, nên khi người duyệt thay đổi mà bước vẫn ở công ty đó (Tổng giám đốc thứ hai bị khóa, còn lại người gửi; hay người mới được giao vai trò) thì người đó thấy yêu cầu ở mục "Đề nghị chờ tôi duyệt" và nhận lời nhắc kế tiếp (trước đó không có ai để nhắc thì là lần 08:00 kế tiếp). QT-24.4 c chỉ nêu tin lúc gửi, lúc bước trước xong và lúc chuyển bước (câu hỏi 7 của US-05).
 - **Người giữ vai trò phải đang hoạt động theo FIN-01 QT-10 b, c (TASK-1298)**: tài khoản không bị khóa và chưa nghỉ việc ở mọi nơi. Người đã nghỉ mà việc 00:00 chưa khóa xong tài khoản thì không được tính, vì người đó chỉ còn vào được "Hồ sơ của tôi"; bước chuyển đi ngay, không chờ tài khoản bị khóa.
 - **Công ty ngừng hoạt động không nhận bước Tổng giám đốc**: người làm việc ở công ty đó chỉ xem được, mọi nút ghi bị ẩn (FIN-01 QT-16.2 a), nên giao bước cho họ thì yêu cầu không ai quyết được. Chỗ giữ điều này là `toFallbackOrder`: các lệnh duyệt, từ chối, rút không khai ô quyền nên `AccessGuard` không xét công ty đang làm việc.
+- **Câu 4d do máy chủ quyết, màn hình chỉ hiện (`isKeptOffCeoStep`, TASK-1298)**: chỉ máy chủ biết ai sẽ duyệt bước Tổng giám đốc nếu người đó chưa duyệt bước trước, nên câu không hiện nhầm cho Kế toán trưởng không giữ vai trò Tổng giám đốc.
+- **"Dữ liệu chưa thay đổi" chỉ nói khi biết chắc (6c, TASK-1298)**: lần duyệt cuối bị máy chủ từ chối bằng lỗi chung thì cả giao dịch đã hủy. Hết thời gian chờ, mất mạng hay câu trả lời không đọc được thì mã có thể đã đổi, nên giữ câu chung; duyệt bước đầu và từ chối không phải lần đổi mã nên cũng giữ câu chung kèm mã tra cứu. Cùng cách với gộp (4.9 4a).
+- **Nút "Đổi mã" không đổi địa chỉ (TASK-1298)**: chỉ người mở thẳng `:id/change-code` mới đi qua địa chỉ đó, đóng hộp thì địa chỉ được thay bằng trang đối tác để Back không mở lại hộp. Chưa màn nào dẫn tới địa chỉ này. Trang đòi ô Sửa như trang "Sửa đối tác".
 
 ## Để lại cho story sau
 
-- Màn hình P0-T15 vào `develop`; sau đó chạy tay H09, H10, E14, R14 trên dev (TASK-1129).
-- Dòng "... là mã cũ của đối tác này" ở kết quả tìm của danh bạ (QT-25 b, H11): máy chủ đã trả `searchMatches`, danh bạ chưa hiện. Việc này làm cùng danh sách đối tác (P0-T25 phần 2).
-- Mã có dấu cách hoặc dấu tiếng Việt bị máy chủ từ chối, trong khi QT-02 a chỉ kiểm không trùng và độ dài: chờ BA trả lời Q34.
+- Nghiệm thu trên dev (TASK-1129); tin gửi email thật chưa kiểm ở máy.
+- Câu tin nêu vai trò người duyệt và cách đếm mốc ngày nhắc của đặc tả v0.4.0: TASK-1301.
 - Lấy lại mã của đối tác đã gộp vào nó (UC 4.10 bước 3a, Q19).
 - Test thêm ngày 2026-12-11 (`364d919`): tin báo người gửi khi Kế toán trưởng hay Tổng giám đốc từ chối (4a, 5a); mã của đối tác đã xóa, mã dài quá 30 ký tự và mã của đối tác đã gộp ở lệnh đổi mã (R02, R03).
 - Tin Lark khi nối FIN-04; sổ chi tiết in theo mã tại thời điểm ghi (FIN-13).
