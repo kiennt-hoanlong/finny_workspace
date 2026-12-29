@@ -18,6 +18,10 @@ import type {
 /** A ratio of the API (`92.00`) as the screen writes it: `92,00`. */
 export const formatOwnershipRatio = (ratio: string): string => ratio.replace('.', ',');
 
+/** Periods of the API (`2027-07`) as a sentence lists them: `07/2027, 08/2027`. */
+export const formatPeriods = (periods: readonly string[]): string =>
+  periods.map((period) => period.split('-').reverse().join('/')).join(', ');
+
 /** A company in a list or a select: `HL · Hoàn Long`. */
 export const formatCompanyRef = ({ code, name }: ICodedRef): string => `${code} · ${name}`;
 
@@ -65,17 +69,22 @@ const COMPANY_FIELD_ERRORS = {
   code: {
     [EApiErrorCode.FieldRequired]: 'form.error.required',
     [EApiErrorCode.CompanyCodeTaken]: 'form.error.codeTaken',
+    [EApiErrorCode.CompanyCodeInvalid]: 'form.error.codeInvalid',
   },
   name: { [EApiErrorCode.FieldRequired]: 'form.error.required' },
   taxCode: {
     [EApiErrorCode.CompanyTaxCodeInvalid]: 'form.error.taxCodeInvalid',
     [EApiErrorCode.CompanyTaxCodeTaken]: 'form.error.taxCodeTaken',
   },
+  address: { [EApiErrorCode.CompanyAddressTooLong]: 'form.error.addressTooLong' },
   parentId: {
     [EApiErrorCode.CompanyParentRequired]: 'form.error.parentRequired',
     [EApiErrorCode.CompanyParentCycle]: 'form.error.parentCycle',
   },
-  ownershipRatio: { [EApiErrorCode.OwnershipRatioInvalid]: 'form.error.ratioInvalid' },
+  ownershipRatio: {
+    [EApiErrorCode.OwnershipRatioInvalid]: 'form.error.ratioInvalid',
+    [EApiErrorCode.OwnershipRatioTooLow]: 'form.error.ratioTooLow',
+  },
   chiefAccountantId: {
     [EApiErrorCode.ChiefAccountantRoleMissing]: 'form.error.chiefAccountantRoleMissing',
     ...USER_LOCKED,

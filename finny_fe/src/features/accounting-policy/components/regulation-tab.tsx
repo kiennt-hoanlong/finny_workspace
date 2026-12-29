@@ -58,8 +58,10 @@ const DeleteRegulationQuestion = ({
       errorText={remove.error ? errorText(remove.error) : null}
       isPending={remove.isPending}
       onCancel={onClose}
-      onConfirm={() => remove.mutate(regulation.id)}
       question={t('regulation.delete.question', { documentNo: regulation.documentNo })}
+      onConfirm={() =>
+        remove.mutate({ id: regulation.id, expectedUpdatedAt: regulation.updatedAt })
+      }
     />
   );
 };

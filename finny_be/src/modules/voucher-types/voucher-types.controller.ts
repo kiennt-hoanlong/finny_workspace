@@ -22,12 +22,14 @@ import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
+import { ExpectedVersionDto } from '../../common/dto/expected-version.dto';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import {
+  UpdateVoucherAttachmentRuleDto,
+  UpdateVoucherTypeDto,
   VoucherAttachmentRuleCreateDto,
-  VoucherAttachmentRuleInputDto,
   VoucherAttachmentRuleResponseDto,
   VoucherTypeDetailResponseDto,
   VoucherTypeInputDto,
@@ -95,7 +97,7 @@ export class VoucherTypesController {
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: VoucherTypeInputDto,
+    @Body() dto: UpdateVoucherTypeDto,
     @CurrentUser() user: IAuthUser,
     @AuditContext() context: IAuditContext,
   ): Promise<IVoucherTypeDetail> {
@@ -109,9 +111,10 @@ export class VoucherTypesController {
   @Post(':id/deactivate')
   deactivate(
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() { expectedUpdatedAt }: ExpectedVersionDto,
     @AuditContext() context: IAuditContext,
   ): Promise<IVoucherType> {
-    return this.writes.deactivate(id, context);
+    return this.writes.deactivate(id, expectedUpdatedAt, context);
   }
 
   @ApiEnvelope(VoucherTypeResponseDto)
@@ -121,9 +124,10 @@ export class VoucherTypesController {
   @Post(':id/reactivate')
   reactivate(
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() { expectedUpdatedAt }: ExpectedVersionDto,
     @AuditContext() context: IAuditContext,
   ): Promise<IVoucherType> {
-    return this.writes.reactivate(id, context);
+    return this.writes.reactivate(id, expectedUpdatedAt, context);
   }
 
   @ApiNoContentResponse()
@@ -133,9 +137,10 @@ export class VoucherTypesController {
   @Delete(':id')
   remove(
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() { expectedUpdatedAt }: ExpectedVersionDto,
     @AuditContext() context: IAuditContext,
   ): Promise<void> {
-    return this.writes.remove(id, context);
+    return this.writes.remove(id, expectedUpdatedAt, context);
   }
 
   @ApiEnvelope(VoucherAttachmentRuleResponseDto, { status: HttpStatus.CREATED })
@@ -151,13 +156,13 @@ export class VoucherTypesController {
   }
 
   @ApiEnvelope(VoucherAttachmentRuleResponseDto)
-  @ApiErrors(HttpStatus.NOT_FOUND)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @RequireAccountingPermission(Fin02, Update)
   @Patch(':id/attachment-rules/:ruleId')
   updateRule(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('ruleId', ParseUUIDPipe) ruleId: string,
-    @Body() dto: VoucherAttachmentRuleInputDto,
+    @Body() dto: UpdateVoucherAttachmentRuleDto,
     @AuditContext() context: IAuditContext,
   ): Promise<IVoucherAttachmentRule> {
     return this.rules.update(id, ruleId, dto, context);
@@ -172,8 +177,9 @@ export class VoucherTypesController {
   removeRule(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('ruleId', ParseUUIDPipe) ruleId: string,
+    @Query() { expectedUpdatedAt }: ExpectedVersionDto,
     @AuditContext() context: IAuditContext,
   ): Promise<void> {
-    return this.rules.remove(id, ruleId, context);
+    return this.rules.remove(id, ruleId, expectedUpdatedAt, context);
   }
 }

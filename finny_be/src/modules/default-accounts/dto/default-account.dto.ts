@@ -8,9 +8,11 @@ import {
   IDefaultAccount,
   IDefaultAccountInput,
   IDefaultAccountListQuery,
+  IUpdateDefaultAccountInput,
 } from '@finny/shared';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsUUID, ValidateIf } from 'class-validator';
+import { ExpectedVersionDto } from '../../../common/dto/expected-version.dto';
 
 /** A field must be sent; `null` says it is empty and skips the checks. */
 const isNotNull = (_object: object, value: unknown): boolean => value !== null;
@@ -72,6 +74,10 @@ export class DefaultAccountInputDto implements IDefaultAccountInput {
   accountId!: string | null;
 }
 
+export class UpdateDefaultAccountDto
+  extends IntersectionType(DefaultAccountInputDto, ExpectedVersionDto)
+  implements IUpdateDefaultAccountInput {}
+
 class CompanyRefResponseDto {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
@@ -98,4 +104,5 @@ export class DefaultAccountResponseDto implements IDefaultAccount {
   @ApiProperty({ enum: EEntrySide }) side!: EEntrySide;
   @ApiProperty({ type: CodedRefResponseDto }) account!: { id: string; code: string; name: string };
   @ApiProperty({ enum: ECatalogStatus }) status!: ECatalogStatus;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
 }

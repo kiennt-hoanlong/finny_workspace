@@ -300,6 +300,8 @@ export class ApprovalsService {
       kind: EApprovalRequestKind;
       requesterId: string;
       requesterName: string;
+      reason: string | null;
+      evidenceFileIds: string[];
       data: Record<string, unknown>;
     }[]
   > {
@@ -315,6 +317,8 @@ export class ApprovalsService {
         kind: true,
         requesterId: true,
         requester: { select: { name: true } },
+        reason: true,
+        evidenceFileIds: true,
         changes: true,
       },
     });

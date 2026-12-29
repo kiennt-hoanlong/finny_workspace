@@ -74,7 +74,7 @@ const DeleteCashSourceQuestion = ({
       errorText={remove.error ? errorText(remove.error) : null}
       isPending={remove.isPending}
       onCancel={onClose}
-      onConfirm={() => remove.mutate(source.id)}
+      onConfirm={() => remove.mutate({ id: source.id, expectedUpdatedAt: source.updatedAt })}
       question={t('dialog.deleteQuestion', { code: source.code })}
     />
   );

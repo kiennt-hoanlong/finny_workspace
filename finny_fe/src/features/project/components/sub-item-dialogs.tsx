@@ -38,7 +38,12 @@ const SubItemDeactivateDialog = ({
       onCancel={onClose}
       question={t('dialog.deactivateSubItemQuestion', { name: subItem.name })}
       onConfirm={() =>
-        deactivate.mutate({ projectId, subItemId: subItem.id, action: 'deactivate' })
+        deactivate.mutate({
+          projectId,
+          subItemId: subItem.id,
+          action: 'deactivate',
+          expectedUpdatedAt: subItem.updatedAt,
+        })
       }
     />
   );
@@ -58,8 +63,10 @@ const SubItemDeleteDialog = ({ projectId, subItem, onClose, onDone }: ISubItemQu
       errorText={remove.error ? errorText(remove.error) : null}
       isPending={remove.isPending}
       onCancel={onClose}
-      onConfirm={() => remove.mutate({ projectId, subItemId: subItem.id })}
       question={t('dialog.deleteSubItemQuestion', { name: subItem.name })}
+      onConfirm={() =>
+        remove.mutate({ projectId, subItemId: subItem.id, expectedUpdatedAt: subItem.updatedAt })
+      }
     />
   );
 };

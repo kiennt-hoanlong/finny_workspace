@@ -24,6 +24,7 @@ const row: TCashSourceRow = {
   confirmationFile: null,
   status: CashSourceStatus.INACTIVE,
   createdAt: new Date('2027-01-05T00:00:00Z'),
+  updatedAt: new Date('2027-01-05T00:00:00Z'),
 };
 const context = {
   seesFullNumber: true,

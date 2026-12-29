@@ -262,3 +262,32 @@ Cột Phòng ban và Vai trò của các dòng quản trị viên được giữ
 
 - `finny_be/test/users.e2e-spec.ts`, test `H19 lets an active director open an administrator without the View cell, and nothing else (QT-10a)`: giữ ba khẳng định về trang chi tiết; bỏ hai khẳng định `GET /users` trả `PERMISSION_DENIED` và `GET /users/filters` trả 403, thay bằng kết quả của H41, H44. Test `R15` và test H19 thứ nhất giữ nguyên.
 - Test của `navigation.ts`, `PermissionGate`, `useScreenPermission`, `AdminTabs`, trang Hệ thống và dữ liệu mẫu của phiên thêm trường mới với giá trị `false`; kết quả cũ không đổi.
+
+## Sửa bug TASK-1419: đổi họ tên không tới hồ sơ nhân viên (2026-12-29)
+
+Nguyên nhân: lưu người dùng chỉ ghi bảng tài khoản; hồ sơ giữ bản chép họ tên từ lúc nối. Trái QT-21 l (finny-tai-lieu-ba/docs/r0-fin-01.md@d195d9e0).
+
+Cách làm: đổi tên thì ghi luôn mọi hồ sơ đang nối, mỗi hồ sơ một dòng nhật ký. Dòng bút toán đã ghi giữ id của lần đổi tên gần nhất lúc ghi (`journal_entry_lines.employeeNameLogSeq`); họ tên lúc ghi tra từ nhật ký. Chủ dự án chọn cách lưu id này ngày 2026-12-29. Dòng nhật ký hết hạn 10 năm bị xóa thì chứng từ hiện họ tên của lần đổi kế tiếp.
+
+### Bảng ảnh hưởng
+
+Tìm bằng `git grep fullName`, nơi ghi bảng `employees`, và nơi dùng `useEditUser`.
+
+| Màn hoặc luồng | Story | Chạm vào | Hiện tên nào | Case |
+| --- | --- | --- | --- | --- |
+| Danh sách và hồ sơ nhân viên | US-09 | `employees.fullName` | hiện tại | X1, E60 |
+| Thêm hồ sơ, nối tài khoản | US-09 | đọc tên tài khoản, khóa dòng tài khoản | hiện tại | E54, TC-09 H05 |
+| Việc nền 00:00 (nghỉ việc) | US-09 | thứ tự khóa tài khoản, hồ sơ, nhật ký | — | E58 |
+| Phòng ban, Trưởng phòng | US-07 | `employees.fullName` | hiện tại | H63, X1 |
+| Lịch sử thay đổi của hồ sơ | US-09 | dòng nhật ký mới | trước, sau | H63 |
+| Rà soát quyền, báo cáo cuối tháng | US-08 | `employees.fullName` | hiện tại | chỉ đọc cột đã có, không đổi code: chạy lại `access-review.e2e-spec.ts`, `scheduled-jobs.e2e-spec.ts` |
+| Tìm nhân viên khi lập bút toán | FIN-02 | `employees.fullName` | hiện tại | X1 |
+| Bút toán, sửa, đảo, lịch sử bút toán | FIN-02 | cột mới | lúc ghi | H64, E51, E52 |
+| Sổ chi tiết, xuất sổ | FIN-02 | cột mới; tiêu đề lọc theo người | dòng: lúc ghi; tiêu đề: hiện tại | H64, X1 |
+| Số dư theo đối tượng, đối soát số dư | FIN-02 | số gộp theo người | hiện tại | không đổi code: chạy lại `ledger-books.e2e-spec.ts`, `balance-reconciliation.e2e-spec.ts` |
+| Nhập bảng lương | FIN-02 | cột mới | bản nháp: hiện tại; đã ghi: lúc ghi | E56 |
+| Xóa nhật ký hết hạn | US-01 | dòng nhật ký mà bút toán dựa vào | — | E57 |
+| Đề nghị chờ tôi duyệt, hộp duyệt tài khoản nhận lương | US-14, US-09 | `employees.fullName` | hiện tại | không đổi code: chạy lại `payroll-requests.e2e-spec.ts` |
+| Thư báo nghỉ việc, thư báo trùng tài khoản nhận lương | US-09 | `employees.fullName` lúc gửi | lúc gửi | không đổi code: chạy lại `employees.e2e-spec.ts`, `payroll-requests.e2e-spec.ts` |
+| Câu từ chối nêu người còn số dư ở màn Tài khoản | FIN-02 | `employees.fullName` | hiện tại | không đổi code: chạy lại `accounts-deactivate-balance.e2e-spec.ts` |
+| Lệnh cập nhật dữ liệu | vận hành | thêm một bước | — | H65 |

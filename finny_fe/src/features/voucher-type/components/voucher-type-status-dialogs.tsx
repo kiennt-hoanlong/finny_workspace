@@ -42,7 +42,7 @@ export const VoucherTypeDeactivateDialog = ({
       errorText={deactivate.error ? errorText(deactivate.error) : null}
       isPending={deactivate.isPending}
       onCancel={onClose}
-      onConfirm={() => deactivate.mutate(type.id)}
+      onConfirm={() => deactivate.mutate({ id: type.id, expectedUpdatedAt: type.updatedAt })}
       question={t('dialog.deactivateQuestion', { code: type.code })}
     />
   );
@@ -63,7 +63,7 @@ export const VoucherTypeDeleteDialog = ({ type, onClose, onDone }: IVoucherTypeQ
       errorText={remove.error ? errorText(remove.error) : null}
       isPending={remove.isPending}
       onCancel={onClose}
-      onConfirm={() => remove.mutate(type.id)}
+      onConfirm={() => remove.mutate({ id: type.id, expectedUpdatedAt: type.updatedAt })}
       question={t('dialog.deleteQuestion', { code: type.code })}
     />
   );

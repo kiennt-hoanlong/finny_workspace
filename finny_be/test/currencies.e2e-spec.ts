@@ -13,6 +13,7 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { currencySchema, mentionsSchema } from './support/schemas';
+import { versionOf } from './support/versions';
 
 const IP = '203.0.113.130';
 
@@ -32,6 +33,23 @@ describe('FIN-02 UC 4.13: currencies', () => {
     currencySchema.array().parse((await app.api.get('/currencies', { token: session.token })).data);
   const codeOf = (reply: IReply) => mentionsSchema.parse(reply.body).code;
   const mentionsOf = (reply: IReply) => mentionsSchema.parse(reply.body).mentions;
+  /** Each write is made on the currency as it is now. */
+  const edit = async (code: string, body: object): Promise<IReply> =>
+    app.api.patch(`/currencies/${code}`, {
+      ...ktt,
+      ip: IP,
+      body: { ...body, expectedUpdatedAt: await versionOf(app, 'currency', code) },
+    });
+  const act = async (code: string, action: 'deactivate' | 'reactivate'): Promise<IReply> =>
+    app.api.post(`/currencies/${code}/${action}`, {
+      ...ktt,
+      ip: IP,
+      body: { expectedUpdatedAt: await versionOf(app, 'currency', code) },
+    });
+  const remove = async (code: string): Promise<IReply> => {
+    const version = encodeURIComponent(await versionOf(app, 'currency', code));
+    return app.api.delete(`/currencies/${code}?expectedUpdatedAt=${version}`, { ...ktt, ip: IP });
+  };
   /** A cash source of Hoàn Long in `currencyCode`, written straight into the table. */
   const source = async (code: string, currencyCode: string, status: CashSourceStatus) => {
     const account = await app.prisma.account.create({
@@ -82,6 +100,7 @@ describe('FIN-02 UC 4.13: currencies', () => {
         isBase: true,
         status: ECatalogStatus.Active,
         isUsed: false,
+        updatedAt: expect.any(String) as string,
       },
     ]);
   });
@@ -105,11 +124,7 @@ describe('FIN-02 UC 4.13: currencies', () => {
   it('H03 changes the name and decimals of an unused currency, logging before and after', async () => {
     await add(ktt, { code: 'USD' });
 
-    const reply = await app.api.patch('/currencies/USD', {
-      ...ktt,
-      ip: IP,
-      body: { name: 'US Dollar', decimals: 0, isBase: false },
-    });
+    const reply = await edit('USD', { name: 'US Dollar', decimals: 0, isBase: false });
 
     expect(currencySchema.parse(reply.data)).toMatchObject({ name: 'US Dollar', decimals: 0 });
     const line = await app.prisma.auditLog.findFirstOrThrow({
@@ -122,16 +137,16 @@ describe('FIN-02 UC 4.13: currencies', () => {
   it('H04 stops and restarts a currency with no source; it stays listed while inactive', async () => {
     await add(ktt, { code: 'USD' });
 
-    await app.api.post('/currencies/USD/deactivate', { ...ktt, ip: IP });
+    await act('USD', 'deactivate');
     expect((await list(ktt)).find((row) => row.code === 'USD')?.status).toBe('INACTIVE');
-    await app.api.post('/currencies/USD/reactivate', { ...ktt, ip: IP });
+    await act('USD', 'reactivate');
     expect((await list(ktt)).find((row) => row.code === 'USD')?.status).toBe('ACTIVE');
   });
 
   it('H05 deletes an unused currency', async () => {
     await add(ktt, { code: 'EUR', name: 'Euro' });
 
-    const reply = await app.api.delete('/currencies/EUR', { ...ktt, ip: IP });
+    const reply = await remove('EUR');
 
     expect(reply.status).toBe(204);
     expect((await list(ktt)).map((row) => row.code)).toEqual(['VND']);
@@ -161,15 +176,11 @@ describe('FIN-02 UC 4.13: currencies', () => {
   });
 
   it('R07, R14, R15 keep VND active, undeleted and the base currency', async () => {
-    const stop = await app.api.post('/currencies/VND/deactivate', { ...ktt, ip: IP });
-    const remove = await app.api.delete('/currencies/VND', { ...ktt, ip: IP });
-    const unmark = await app.api.patch('/currencies/VND', {
-      ...ktt,
-      ip: IP,
-      body: { name: 'Đồng Việt Nam', decimals: 0, isBase: false },
-    });
+    const stop = await act('VND', 'deactivate');
+    const removal = await remove('VND');
+    const unmark = await edit('VND', { name: 'Đồng Việt Nam', decimals: 0, isBase: false });
 
-    expect([codeOf(stop), codeOf(remove), codeOf(unmark)]).toEqual([
+    expect([codeOf(stop), codeOf(removal), codeOf(unmark)]).toEqual([
       EApiErrorCode.CurrencyBaseCannotDeactivate,
       EApiErrorCode.CurrencyBaseCannotDelete,
       EApiErrorCode.CurrencyBaseFlagLocked,
@@ -180,7 +191,7 @@ describe('FIN-02 UC 4.13: currencies', () => {
     await add(ktt, { code: 'USD' });
     await source('VCB-USD', 'USD', CashSourceStatus.ACTIVE);
 
-    const reply = await app.api.post('/currencies/USD/deactivate', { ...ktt, ip: IP });
+    const reply = await act('USD', 'deactivate');
 
     expect(codeOf(reply)).toBe(EApiErrorCode.CurrencyUsedByActiveCashSource);
     expect(mentionsOf(reply)).toEqual(['USD', 'VCB-USD']);
@@ -190,7 +201,7 @@ describe('FIN-02 UC 4.13: currencies', () => {
     await add(ktt, { code: 'USD' });
     await source('VCB-USD', 'USD', CashSourceStatus.PENDING);
 
-    const reply = await app.api.post('/currencies/USD/deactivate', { ...ktt, ip: IP });
+    const reply = await act('USD', 'deactivate');
 
     expect(codeOf(reply)).toBe(EApiErrorCode.CurrencyUsedByPendingCashSource);
   });
@@ -199,7 +210,7 @@ describe('FIN-02 UC 4.13: currencies', () => {
     await add(ktt, { code: 'USD' });
     await source('TCB-USD', 'USD', CashSourceStatus.INACTIVE);
 
-    const reply = await app.api.post('/currencies/USD/deactivate', { ...ktt, ip: IP });
+    const reply = await act('USD', 'deactivate');
 
     expect(reply.status).toBe(200);
   });
@@ -208,14 +219,10 @@ describe('FIN-02 UC 4.13: currencies', () => {
     await add(ktt, { code: 'USD' });
     await source('TCB-USD', 'USD', CashSourceStatus.INACTIVE);
 
-    const remove = await app.api.delete('/currencies/USD', { ...ktt, ip: IP });
-    const decimals = await app.api.patch('/currencies/USD', {
-      ...ktt,
-      ip: IP,
-      body: { name: 'Đô la Mỹ', decimals: 0, isBase: false },
-    });
+    const removal = await remove('USD');
+    const decimals = await edit('USD', { name: 'Đô la Mỹ', decimals: 0, isBase: false });
 
-    expect(codeOf(remove)).toBe(EApiErrorCode.CurrencyInUse);
+    expect(codeOf(removal)).toBe(EApiErrorCode.CurrencyInUse);
     expect(codeOf(decimals)).toBe(EApiErrorCode.CurrencyDecimalsLocked);
     expect(mentionsOf(decimals)).toEqual(['USD']);
   });
@@ -259,32 +266,22 @@ describe('FIN-02 UC 4.13: currencies', () => {
         updatedById: ktt.userId,
       },
     });
-    const edit = (decimals: number) =>
-      app.api.patch('/currencies/USD', {
-        ...ktt,
-        ip: IP,
-        body: { name: 'Đô la', decimals, isBase: false },
-      });
+    const editDecimals = (decimals: number) =>
+      edit('USD', { name: 'Đô la', decimals, isBase: false });
 
     expect((await list(ktt)).find(({ code }) => code === 'USD')?.isUsed).toBe(true);
-    const decimals = await edit(0);
+    const decimals = await editDecimals(0);
     expect(codeOf(decimals)).toBe(EApiErrorCode.CurrencyDecimalsLocked);
     expect(mentionsOf(decimals)).toEqual(['USD']);
-    expect((await edit(2)).status).toBe(200);
-    expect(codeOf(await app.api.delete('/currencies/USD', { ...ktt, ip: IP }))).toBe(
-      EApiErrorCode.CurrencyInUse,
-    );
+    expect((await editDecimals(2)).status).toBe(200);
+    expect(codeOf(await remove('USD'))).toBe(EApiErrorCode.CurrencyInUse);
     expect((await list(ktt)).find(({ code }) => code === 'USD')?.decimals).toBe(2);
   });
 
   it('R16 refuses another code in an edit (issue #25 câu 3)', async () => {
     await add(ktt, { code: 'EUR', name: 'Euro' });
 
-    const reply = await app.api.patch('/currencies/EUR', {
-      ...ktt,
-      ip: IP,
-      body: { code: 'EUX', name: 'Euro', decimals: 2, isBase: false },
-    });
+    const reply = await edit('EUR', { code: 'EUX', name: 'Euro', decimals: 2, isBase: false });
 
     expect(codeOf(reply)).toBe(EApiErrorCode.CurrencyCodeLocked);
   });
@@ -292,7 +289,7 @@ describe('FIN-02 UC 4.13: currencies', () => {
   it('R12, R13 refuse a status the currency already has (FIN-01 mục 6 dòng 12)', async () => {
     await add(ktt, { code: 'USD' });
 
-    const reactivate = await app.api.post('/currencies/USD/reactivate', { ...ktt, ip: IP });
+    const reactivate = await act('USD', 'reactivate');
 
     expect(codeOf(reactivate)).toBe(EApiErrorCode.CurrencyStatusChanged);
   });

@@ -2,6 +2,7 @@ import { PROJECT_SUB_ITEM_CODE_MAX_LENGTH, PROJECT_SUB_ITEM_NAME_MAX_LENGTH } fr
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsInstant } from '../../../common/decorators/is-instant.decorator';
 import { trimText } from '../../../common/dto/transforms';
 
 /**
@@ -25,4 +26,10 @@ export class SaveProjectSubItemDto {
   @IsOptional()
   @IsUUID()
   costTypeId?: string | null;
+}
+
+export class UpdateProjectSubItemDto extends SaveProjectSubItemDto {
+  @ApiProperty({ format: 'date-time', description: '`updatedAt` of the sub item as it was read' })
+  @IsInstant()
+  expectedUpdatedAt!: string;
 }

@@ -69,6 +69,8 @@ export interface ICashSource {
   isAccountUsable: boolean;
   /** The currency is in use; otherwise the source cannot be used again (Dùng lại 3a, QT-59 o). */
   isCurrencyActive: boolean;
+  /** The version a write on it is made on (`expectedUpdatedAt`); a request sent leaves it. */
+  updatedAt: string;
 }
 
 export interface ICashSourceQuery {
@@ -101,7 +103,17 @@ export interface ICreateCashSourceInput extends ICashSourceInput {
 /** "Lưu" of the add form, then "Gửi" of the send dialog. */
 export interface ISendCashSourceInput extends ICreateCashSourceInput, IApprovalSendInput {}
 
-export interface IChangeCustodianInput extends IApprovalSendInput {
+export interface IUpdateCashSourceInput extends ICashSourceInput {
+  /** `updatedAt` as the form read it: a newer one is refused (FIN-01 mục 6 dòng 7). */
+  expectedUpdatedAt: string;
+}
+
+/** "Ngừng dùng", "Dùng lại": sent to the CEO, about the source as it was read. */
+export interface ISendCashSourceChangeInput extends IApprovalSendInput {
+  expectedUpdatedAt: string;
+}
+
+export interface IChangeCustodianInput extends ISendCashSourceChangeInput {
   custodianUserId: string;
 }
 

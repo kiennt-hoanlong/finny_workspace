@@ -9,7 +9,7 @@ import {
   PASSWORD_REFUSAL_CODES,
   useSessionQuery,
 } from '@/features/auth';
-import { formatClockTime, hasErrorCode } from '@/lib';
+import { formatClockTime, hasErrorCode, refreshAfterWrite } from '@/lib';
 
 import { updateUser } from './api';
 import {
@@ -53,8 +53,8 @@ export const useEditUser = (
     onSuccess: (saved) => {
       queryClient.setQueryData(userKeys.detail(saved.id), saved);
       onSaved([composeSavedNotice(saved, !isSameEmail(saved.email, user.email), t)]);
-      void queryClient.invalidateQueries({ queryKey: userKeys.lists() });
-      void queryClient.invalidateQueries({ queryKey: userKeys.histories(saved.id) });
+      // A new name also shows on employee records, department heads and lists of people.
+      void refreshAfterWrite(queryClient, [userKeys.lists(), userKeys.histories(saved.id)]);
     },
     // The list the form offered is out of date: the account is read again.
     onError: async (failure) => {

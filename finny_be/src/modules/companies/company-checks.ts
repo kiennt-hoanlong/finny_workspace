@@ -28,14 +28,19 @@ const FIELD_ORDER = [
 export const sortByField = (errors: IApiFieldError[]): IApiFieldError[] =>
   [...errors].sort((a, b) => FIELD_ORDER.indexOf(a.field) - FIELD_ORDER.indexOf(b.field));
 
-/** QT-12 a: no other company has this code (4b). */
+/**
+ * QT-12 a: no other company has this code, whatever the case; the refusal names the one there is
+ * (4b). No unique index says so: codes that differ by their case were stored before the rule. Two
+ * saves at once are told apart by the serializable transaction this reads in.
+ */
 export const checkCodeFree = async (
   tx: Prisma.TransactionClient,
   code: string,
-): Promise<IApiFieldError[]> =>
-  (await tx.company.count({ where: { code } })) > 0
-    ? [fieldError('code', EApiErrorCode.CompanyCodeTaken, [code])]
-    : [];
+): Promise<IApiFieldError[]> => {
+  const [holder] = await tx.$queryRaw<{ code: string }[]>`
+    SELECT "code" FROM "companies" WHERE lower("code") = lower(${code}) ORDER BY "code" LIMIT 1`;
+  return holder ? [fieldError('code', EApiErrorCode.CompanyCodeTaken, [holder.code])] : [];
+};
 
 /** QT-12 b: no other company has this tax code; the refusal names the one that has (4b). */
 export const checkTaxCodeFree = async (

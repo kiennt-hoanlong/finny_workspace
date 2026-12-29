@@ -1,4 +1,4 @@
-import { EApiErrorCode, ECatalogStatus } from '@finny/shared';
+import { EApiErrorCode, EAuditObjectType, EEntryLineRole } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError, NetworkError } from '@/lib';
@@ -55,10 +55,10 @@ describe('getDefaultAccountErrorText (UC 4.12)', () => {
     ]);
   });
 
-  it('R28 a second status command says the status the row has', () => {
-    expect(
-      textOf(refusal(EApiErrorCode.DefaultAccountStatusChanged, [ECatalogStatus.Inactive])),
-    ).toBe('Dòng tài khoản ngầm định này đã ngừng dùng. Hãy tải lại trang để xem trạng thái mới');
+  it('R75 a stop someone else already made (MSG-CHUNG-04)', () => {
+    expect(textOf(refusal(EApiErrorCode.DefaultAccountStatusChanged))).toBe(
+      'Việc này vừa được người khác làm. Hãy tải lại trang',
+    );
   });
 
   it('R46 says the data was not saved when Finny cannot be reached (MSG-CHUNG-34)', () => {
@@ -78,6 +78,23 @@ describe('getDefaultAccountErrorText (UC 4.12)', () => {
   it('E28 an inactive company is read only', () => {
     expect(textOf(refusal(EApiErrorCode.CompanyInactive, [], 403))).toBe(
       'Hoàn Long đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
+    );
+  });
+
+  it.each([
+    ['PKT', 'Tài khoản ngầm định của PKT, dòng Tiền'],
+    ['', 'Tài khoản ngầm định dòng Tiền'],
+  ])('R73 names the row by its voucher type and line role (%s)', (voucherType, name) => {
+    const mentions = [
+      EAuditObjectType.DefaultAccount,
+      voucherType,
+      EEntryLineRole.Cash,
+      'Trần Thị B',
+      'CHIEF_ACCOUNTANT',
+      '2027-01-12T04:00:00.000Z',
+    ];
+    expect(textOf(refusal(EApiErrorCode.RecordChanged, mentions))).toBe(
+      `${name} đã được Trần Thị B, Kế toán trưởng, đổi lúc 11:00 12/01/2027. Hãy tải lại trang để xem bản mới nhất`,
     );
   });
 

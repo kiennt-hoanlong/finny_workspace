@@ -1423,7 +1423,12 @@ describe('Danh mục › Nguồn tiền (FIN-02 UC 4.16)', () => {
         await screen.findByText('Đã gửi Tổng giám đốc xác nhận đổi người giữ quỹ TM-HL'),
       ).toBeInTheDocument();
       expect(bodies).toEqual([
-        { reason: 'Thủ quỹ nghỉ việc', evidenceFileIds: [], custodianUserId: 'u-ktt' },
+        {
+          reason: 'Thủ quỹ nghỉ việc',
+          evidenceFileIds: [],
+          custodianUserId: 'u-ktt',
+          expectedUpdatedAt: '2027-01-12T03:05:00.000Z',
+        },
       ]);
     });
 

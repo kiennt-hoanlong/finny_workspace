@@ -192,4 +192,10 @@ export class CompanyEditOptionsResponseDto implements ICompanyEditOptions {
 export class CompanyDeactivationPreviewResponseDto implements ICompanyDeactivationPreview {
   @ApiProperty({ description: 'Sessions working in the company now, all ended by deactivating it' })
   openSessionCount!: number;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Periods that ended before today and are not locked, as YYYY-MM, oldest first',
+  })
+  openPeriods!: string[];
 }

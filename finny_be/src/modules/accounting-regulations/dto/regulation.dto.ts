@@ -6,9 +6,10 @@ import {
   IRegulationOption,
   IRegulationQuery,
   IReplacedRegulationFile,
+  IUpdateRegulationInput,
   REGULATION_DOCUMENT_NO_MAX_LENGTH,
 } from '@finny/shared';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -21,6 +22,7 @@ import {
   MaxLength,
   ValidateIf,
 } from 'class-validator';
+import { ExpectedVersionDto } from '../../../common/dto/expected-version.dto';
 import { parseBooleanFlag, trimText } from '../../../common/dto/transforms';
 import { StoredFileResponseDto } from '../../approvals/dto/approval.dto';
 
@@ -69,6 +71,10 @@ export class RegulationInputDto implements IRegulationInput {
   signedFileId!: string | null;
 }
 
+export class UpdateRegulationDto
+  extends IntersectionType(RegulationInputDto, ExpectedVersionDto)
+  implements IUpdateRegulationInput {}
+
 export class RegulationQueryDto implements IRegulationQuery {
   @ApiPropertyOptional({ enum: ERegulationTopic })
   @IsOptional()
@@ -115,6 +121,9 @@ export class RegulationResponseDto implements IAccountingRegulation {
 
   @ApiProperty({ type: String, isArray: true })
   unlockedAccountCodes!: string[];
+
+  @ApiProperty({ format: 'date-time' })
+  updatedAt!: string;
 }
 
 class RegulationPolicyRefDto {

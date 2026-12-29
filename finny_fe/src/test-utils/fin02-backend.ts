@@ -75,6 +75,7 @@ export const FIN02_REGULATION: IAccountingRegulation = {
   isReferenced: false,
   isReferencedByPolicy: false,
   unlockedAccountCodes: [],
+  updatedAt: '2027-01-12T03:05:00.000Z',
 };
 export const FIN02_POLICY_YEAR: IAccountingPolicyYear = {
   fiscalYearId: 'fy-2027',

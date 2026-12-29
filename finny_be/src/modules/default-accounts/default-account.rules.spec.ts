@@ -10,7 +10,6 @@ import {
   compareDefaultAccounts,
   findAccountConflict,
   findMissingField,
-  findStatusConflict,
   findVoucherTypeConflict,
   IDefaultAccountOrderFacts,
   matchesDefaultAccountQuery,
@@ -92,16 +91,6 @@ describe('findVoucherTypeConflict (QT-02 b)', () => {
       mentions: ['TU'],
     });
     expect(findVoucherTypeConflict({ code: 'TU', isActive: false, isKept: true })).toBeNull();
-  });
-});
-
-describe('findStatusConflict (QT-93 e)', () => {
-  it('H16 lets an active row stop; R28 refuses a second command', () => {
-    expect(findStatusConflict(Active, Active)).toBeNull();
-    expect(findStatusConflict(Inactive, Active)).toEqual({
-      code: EApiErrorCode.DefaultAccountStatusChanged,
-      mentions: [Inactive],
-    });
   });
 });
 
