@@ -371,6 +371,20 @@ export class LedgerCatalogService {
   }
 
   /**
+   * Whether the financial statements of a year of the company are still to be issued. Those of a
+   * year before the first one it keeps in Finny were issued outside it: there is no year to fill
+   * their date in. Needs no lock: a date filled in is never cleared (FIN-02 QT-87).
+   */
+  async isAwaitingStatements(tx: TTx, companyId: string, year: number): Promise<boolean> {
+    const nearest = await tx.fiscalYear.findFirst({
+      where: { companyId, year: { lte: year } },
+      orderBy: { year: 'desc' },
+      select: { year: true, fsIssuedOn: true },
+    });
+    return nearest !== null && (nearest.year < year || nearest.fsIssuedOn === null);
+  }
+
+  /**
    * The accounts asked for that the company sees, by id; one it does not see is missing from the
    * map. With `lock`, nobody changes them until the transaction ends.
    */

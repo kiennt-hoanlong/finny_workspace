@@ -323,6 +323,14 @@ describe('formatJournalIssue', () => {
     ).toBe('Dòng 2: Diễn giải dòng tối đa 255 ký tự. Hãy rút gọn');
   });
 
+  it('says which year a restatement waits for (UC 4.4, câu 6i)', () => {
+    expect(
+      tell(issue(EJournalIssueCode.RestatedYearNotIssued, { params: { fiscalYear: 2027 } })),
+    ).toBe(
+      'Năm 2027 chưa phát hành báo cáo tài chính nên chưa ghi qua tài khoản 4211. Hãy sửa vào sổ của chính năm 2027, hoặc điền ngày phát hành ở Danh mục › Năm và kỳ nếu đã phát hành',
+    );
+  });
+
   it('has a sentence for every code of G2 mục 6 the server sends', () => {
     // It went with the bank rate (chốt 18/12).
     const dropped: string[] = [EJournalIssueCode.RateBankDefaultMissing];
@@ -336,6 +344,7 @@ describe('formatJournalIssue', () => {
       foreignAmount: '1000.00',
       currencyCode: 'USD',
       originalEntryNumber: 'BT-2027-00001',
+      fiscalYear: 2027,
     };
     const fieldOf = (code: string): string =>
       code === EJournalIssueCode.EntryReferenceInactive ? 'documentTypeId' : 'partnerId';

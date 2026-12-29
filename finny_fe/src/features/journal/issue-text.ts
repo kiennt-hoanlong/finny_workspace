@@ -182,6 +182,9 @@ export const formatJournalIssue = (
       return field && isEntryReference(field)
         ? t(ENTRY_REFERENCE_KEYS[field], { reference })
         : null;
+    // UC 4.4, câu 6i (QT-24).
+    case EJournalIssueCode.RestatedYearNotIssued:
+      return t('entryForm.issue.RESTATED_YEAR_NOT_ISSUED', { year: asText(params.fiscalYear) });
     case EJournalIssueCode.LineAccountNotPostable: {
       const substitute = asText(params.substituteCode);
       return substitute

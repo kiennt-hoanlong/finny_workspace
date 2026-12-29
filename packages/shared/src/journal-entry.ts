@@ -202,6 +202,11 @@ export const EJournalIssueCode = {
   /** MSG-CHUNG-21, in the general part: `field` is `description`. `params.maxLength`. */
   EntryTextTooLong: 'ENTRY_TEXT_TOO_LONG',
   /**
+   * UC 4.4, 6i: the entry corrects a material error of a year ("Sai sót trọng yếu năm 2027…") through
+   * 4211, and the statements of that year are not issued. `params.fiscalYear`, such as 2027.
+   */
+  RestatedYearNotIssued: 'RESTATED_YEAR_NOT_ISSUED',
+  /**
    * `params.accountCode`, `params.reason`: an `EAccountPostingBlock`. `params.substituteCode`: the
    * account below it to choose instead, `null` when there is none (MSG-CHUNG-54).
    */

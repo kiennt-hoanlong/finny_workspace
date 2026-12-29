@@ -28,6 +28,7 @@ import { findDraftIssues, sortJournalIssues } from './journal-issue.rules';
 import { findTextIssues } from './journal-issue.text.rules';
 import { IJournalLineContext, ILineRate, normalizeLine } from './journal-line.rules';
 import { JournalNumberingService } from './journal-numbering.service';
+import { JournalRestatementService } from './journal-restatement.service';
 import { isAttachmentRequired } from './ledger-catalog.rules';
 import {
   ILineReferences,
@@ -92,6 +93,7 @@ export class JournalEntryCheckService {
     private readonly catalog: LedgerCatalogService,
     private readonly numbering: JournalNumberingService,
     private readonly bookRates: JournalBookRateService,
+    private readonly restatement: JournalRestatementService,
   ) {}
 
   async prepare(
@@ -291,7 +293,12 @@ export class JournalEntryCheckService {
     });
     const numberIssues = await this.findDocumentNumberIssues(tx, companyId, header, options, facts);
     return sortJournalIssues(
-      mergeDocumentInfoIssues([...draftIssues, ...findTextIssues(header), ...numberIssues]),
+      mergeDocumentInfoIssues([
+        ...draftIssues,
+        ...findTextIssues(header),
+        ...(await this.restatement.findIssues(tx, companyId, header, facts.accounts)),
+        ...numberIssues,
+      ]),
     );
   }
 

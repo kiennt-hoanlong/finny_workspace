@@ -238,7 +238,8 @@
       "LINE_FOREIGN_CASH_IN_DONG": "Line {{lineNo}}: account {{accountCode}} is only used in a foreign currency while the entry is in VND. Change the currency of the entry to a foreign one",
       "PAIR_INVALID": "Line {{lineNo}}: each pair needs a debit account, a credit account and an amount above 0",
       "LINE_AMOUNT_TOO_LONG": "{{field}} is a whole number of dong with at most {{max}} digits. Enter it again",
-      "LINE_FOREIGN_AMOUNT_TOO_LONG": "The foreign amount has at most {{max}} digits before its decimals. Enter it again"
+      "LINE_FOREIGN_AMOUNT_TOO_LONG": "The foreign amount has at most {{max}} digits before its decimals. Enter it again",
+      "RESTATED_YEAR_NOT_ISSUED": "The financial statements of {{year}} are not issued yet, so nothing is posted through account 4211. Correct it in the books of {{year}} itself, or enter the issue date in Catalogs › Years and periods if they are issued"
     },
     "mode": {
       "label": "Entry mode",

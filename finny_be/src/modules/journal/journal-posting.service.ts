@@ -7,6 +7,7 @@ import {
   EDocumentNumberSource,
   EJournalEntryKind,
   EJournalEntryStatus,
+  EJournalIssueSeverity,
   EManualEntryControl,
   EMissingAttachmentReason,
   IJournalIssue,
@@ -42,6 +43,7 @@ import {
   composeNumberNotices,
   composeRepeatedNumberNotices,
 } from './journal-posting-notice.rules';
+import { JournalRestatementService } from './journal-restatement.service';
 import { JournalReversalNoticeService } from './journal-reversal-notice.service';
 import { LedgerBalanceService } from './ledger-balance.service';
 import { isAttachmentRequired } from './ledger-catalog.rules';
@@ -117,6 +119,7 @@ export class JournalPostingService {
     private readonly suggestionStats: PostingSuggestionStatsService,
     private readonly reversalNotice: JournalReversalNoticeService,
     private readonly postingNames: EmployeePostingNameService,
+    private readonly restatement: JournalRestatementService,
   ) {}
 
   /** Route 2.1: posts a saved draft, then answers it as its author now reads it. */
@@ -449,6 +452,12 @@ export class JournalPostingService {
       isCurrencyActive: await this.catalog.isCurrencyActive(tx, entry.currencyCode),
       saved: toSavedReferences(entry),
     });
+    const restatementIssues = await this.restatement.findIssues(
+      tx,
+      companyId,
+      entry,
+      facts.accounts,
+    );
     const { document } = facts.numbering;
     const numberIssues =
       entry.documentTypeId === null || documentDate === null || document === null
@@ -464,7 +473,13 @@ export class JournalPostingService {
             lookup: document,
             posting: true,
           });
-    return sortJournalIssues(mergeDocumentInfoIssues([...entryIssues, ...numberIssues]));
+    return sortJournalIssues(
+      mergeDocumentInfoIssues([
+        ...entryIssues,
+        ...restatementIssues.map((issue) => ({ ...issue, severity: EJournalIssueSeverity.Error })),
+        ...numberIssues,
+      ]),
+    );
   }
 
   /** Steps 5 and 6: the document number (QT-10), then the entry number (D-04). */

@@ -52,6 +52,7 @@ import { JournalEntryReadsController } from './journal-entry-reads.controller';
 import { JournalHistoryService } from './journal-history.service';
 import { JournalNumberingService } from './journal-numbering.service';
 import { JournalPostingService } from './journal-posting.service';
+import { JournalRestatementService } from './journal-restatement.service';
 import { JournalReversalNoticeService } from './journal-reversal-notice.service';
 import { JournalReversalService } from './journal-reversal.service';
 import { JournalRevisionsService } from './journal-revisions.service';
@@ -136,6 +137,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     AccountingLookupsService,
     JournalAccessService,
     JournalCashFlowService,
+    JournalRestatementService,
     JournalEntryCheckService,
     JournalEntryReadService,
     JournalDraftWriterService,
