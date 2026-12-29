@@ -417,7 +417,7 @@ describe('Balance reconciliation (e2e)', () => {
           code: 'NV001',
           name: 'Trần An',
         });
-        const viewer = await registerClerk(app, books.company, CompanyRole.HR, [View]);
+        const viewer = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View]);
         const reply = await reconciliationApi(app, viewer).listOpen();
         expect(openPageSchema.parse(reply.body).data).toEqual([
           expect.objectContaining({
