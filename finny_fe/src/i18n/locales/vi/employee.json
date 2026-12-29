@@ -232,6 +232,7 @@
     "RESIGNATION_MISTAKEN": "Đưa hồ sơ {{code}} về Đang làm việc? Ngày nghỉ việc {{date}} sẽ bị xóa"
   },
   "reminder": {
+    "ADVANCE_OUTSTANDING": "Nhân viên còn khoản tạm ứng chưa trả lại pháp nhân. Nếu vẫn ghi nhận, hệ thống sẽ báo kế toán",
     "DEPARTMENT_HEAD": "Người này đang là trưởng phòng {{mention}}. Hãy chọn trưởng phòng mới",
     "LAST_ADMINISTRATOR": "{{mention}} sẽ không còn quản trị viên đang hoạt động. Hãy báo Tổng giám đốc",
     "LAST_CEO": "{{mention}} sẽ không còn Tổng giám đốc đang hoạt động. Hãy báo quản trị viên"

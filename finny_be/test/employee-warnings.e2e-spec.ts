@@ -1,7 +1,14 @@
 import { EApiErrorCode, EEmployeeWarning, EResignationReminder } from '@finny/shared';
 import { CompanyRole, Employee, EmployeeStatus, UserStatus } from '@prisma/client';
 import { addDays, calendarDateOf } from '../src/common/rules/calendar';
-import { IGroup, ISession, openSession, setUpGroup, SETUP_SAMPLE } from './support/actors';
+import {
+  grantRole,
+  IGroup,
+  ISession,
+  openSession,
+  setUpGroup,
+  SETUP_SAMPLE,
+} from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -14,7 +21,7 @@ const {
   RehireTakesEffect,
   ResignationMistaken,
 } = EEmployeeWarning;
-const { DepartmentHead, LastAdministrator, LastCeo } = EResignationReminder;
+const { AdvanceOutstanding, DepartmentHead, LastAdministrator, LastCeo } = EResignationReminder;
 
 const day = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
 
@@ -167,6 +174,131 @@ describe('Questions before a resignation or a return to work (e2e)', () => {
       for (const date of ['1999-12-31', addDays(today, -1)]) {
         expect((await resign(id, date)).code).toBe(EApiErrorCode.FieldsRejected);
       }
+    });
+  });
+
+  describe('an advance not settled (QT-23.3)', () => {
+    /** The turnover FIN-13 keeps of one employee on one account, in the first period there is. */
+    const keepTurnover = async (
+      code: string,
+      record: Employee,
+      amounts: { debit?: number; credit?: number },
+    ): Promise<void> => {
+      const { companyId, id } = record;
+      const year = await app.prisma.fiscalYear.upsert({
+        where: { companyId_year: { companyId, year: 2027 } },
+        update: {},
+        create: {
+          companyId,
+          year: 2027,
+          startDate: day('2027-01-01'),
+          endDate: day('2027-12-31'),
+        },
+      });
+      const period = { fiscalYearId: year.id, number: 1 };
+      const { id: periodId } = await app.prisma.accountingPeriod.upsert({
+        where: { fiscalYearId_number: period },
+        update: {},
+        create: {
+          ...period,
+          companyId,
+          startDate: day('2027-01-01'),
+          endDate: day('2027-01-31'),
+        },
+      });
+      const account = await app.prisma.account.create({
+        data: { code, name: `Account ${code}`, level: 1, type: 'ASSET', balanceNature: 'DEBIT' },
+      });
+      await app.prisma.accountPartyBalance.create({
+        data: {
+          companyId,
+          periodId,
+          accountId: account.id,
+          currencyCode: 'VND',
+          employeeId: id,
+          partyKey: `E:${id}`,
+          ...amounts,
+        },
+      });
+    };
+    const recipientsOf = async (kind: string): Promise<string[][]> =>
+      (await app.prisma.notificationOutbox.findMany({ where: { kind } })).map(
+        ({ recipientUserIds }) => recipientUserIds,
+      );
+
+    it('is asked about first, and told to the accountants once saved (H149)', async () => {
+      const record = await recordOf(group.people.qcHead.id);
+      await keepTurnover('1411', record, { debit: 5_000_000, credit: 2_000_000 });
+
+      expect(remindersOf(await resign(record.id, tomorrow))).toEqual([
+        { code: AdvanceOutstanding, mentions: [] },
+        { code: DepartmentHead, mentions: ['Bộ phận QC'] },
+      ]);
+      expect(await recipientsOf('LEAVER_ADVANCE')).toEqual([]);
+
+      expect((await resign(record.id, tomorrow, [ResignationReminders])).status).toBe(200);
+      const [notice, ...others] = await app.prisma.notificationOutbox.findMany({
+        where: { kind: 'LEAVER_ADVANCE' },
+      });
+      expect(others).toEqual([]);
+      expect(notice?.recipientUserIds).toEqual([group.people.chiefAccountant.id]);
+      expect(notice?.payload).toEqual({
+        employeeCode: 'NV012',
+        employeeName: record.fullName,
+        lastDay: tomorrow,
+      });
+    });
+
+    it('is told again with the new day, never to the person leaving (E150)', async () => {
+      const record = await recordOf(group.people.qcHead.id);
+      await grantRole(app, group.people.qcHead.id, group.mindra.id, CompanyRole.ACCOUNTANT);
+      await keepTurnover('141', record, { debit: 1 });
+      const later = addDays(today, 5);
+
+      await resign(record.id, tomorrow, [ResignationReminders]);
+      await resign(record.id, later, [ResignationReminders], 'patch');
+
+      const notices = await app.prisma.notificationOutbox.findMany({
+        where: { kind: 'LEAVER_ADVANCE' },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(
+        notices.map(({ payload, recipientUserIds }) => [
+          (payload as { lastDay: string }).lastDay,
+          recipientUserIds,
+        ]),
+      ).toEqual([
+        [tomorrow, [group.people.chiefAccountant.id]],
+        [later, [group.people.chiefAccountant.id]],
+      ]);
+    });
+
+    it('is no reminder once settled, on another account, or of someone else (E147)', async () => {
+      const record = await recordOf(group.people.qcHead.id);
+      await keepTurnover('141', record, { debit: 5_000_000, credit: 5_000_000 });
+      await keepTurnover('1388', record, { debit: 1_000_000 });
+      await keepTurnover('1412', await recordOf(group.people.strategyHead.id), { debit: 7 });
+
+      expect(remindersOf(await resign(record.id, tomorrow))).toEqual([
+        { code: DepartmentHead, mentions: ['Bộ phận QC'] },
+      ]);
+      await resign(record.id, tomorrow, [ResignationReminders]);
+      expect(await recipientsOf('LEAVER_ADVANCE')).toEqual([]);
+    });
+
+    it('is asked of a record without an account, and told to the director without accountants (E148)', async () => {
+      const record = await recordOf(group.people.qcHead.id);
+      await keepTurnover('141', record, { debit: 1 });
+      await app.prisma.employee.update({ where: { id: record.id }, data: { userId: null } });
+      await app.prisma.userCompanyRole.deleteMany({
+        where: {
+          companyId: group.mindra.id,
+          role: { in: [CompanyRole.ACCOUNTANT, CompanyRole.CHIEF_ACCOUNTANT] },
+        },
+      });
+
+      expect((await resign(record.id, tomorrow, [ResignationReminders])).status).toBe(200);
+      expect(await recipientsOf('LEAVER_ADVANCE')).toEqual([[group.people.directorMindra.id]]);
     });
   });
 

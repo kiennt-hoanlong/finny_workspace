@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (H145: chữ mặc định của ô Phòng ban); 2026-12-29 (H146, H147, E149, E151 của TASK-1480, 1481); 2026-12-29 (H126, E126, E128 của TASK-1288 ô 28; R126, R127, E127 của TASK-1482); 2026-12-29 (H140 đến H144, E140 đến E146, R140 của TASK-1472, 1473, 1474, 1478, 1479); 2026-12-29 (H124, E125, sửa R48 của TASK-1471); 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
+Last run: 2026-12-29 (H145: chữ mặc định của ô Phòng ban); 2026-12-29 (H146 đến H149, E147 đến E151 của TASK-1480, 1481 và phần không có task); 2026-12-29 (H126, E126, E128 của TASK-1288 ô 28; R126, R127, E127 của TASK-1482); 2026-12-29 (H140 đến H144, E140 đến E146, R140 của TASK-1472, 1473, 1474, 1478, 1479); 2026-12-29 (H124, E125, sửa R48 của TASK-1471); 2026-12-29 (R124 của TASK-1469); 2026-12-29 (H122, H123, H125, E123, E124, R122, R123, chạy lại H77 của TASK-1470, TASK-1477); 2026-12-29 (H101 đến H109, E100 đến E112, R100 đến R109 của TASK-1460 đến TASK-1467); 2026-12-29 (H89, H90, E87, R88 của TASK-1458; E88 của TASK-1459); 2026-12-29 (rà soát đủ trường hợp 29/12/2026: E81, E82, E83, E84, E85, E86, R85, chạy bằng test frontend; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend và trên Chrome, theo cột Kết quả). Trước đó: 2026-12-28 (rà soát 28/12/2026: ô ngày không hợp lệ, case mới R80, R81; hai người sửa cùng lúc, case mới E78). Trước đó: 2026-12-26
 Last synced: 2026-12-29. Trước đó: 2026-12-28
 
 <!-- Mode: Mixed -->
@@ -846,25 +846,35 @@ Nguồn: như phần trên. Bút toán tính cả bản nháp và bút toán đ�
 | --- | --- | --- | --- | --- | --- |
 | H145 | 4.8 bước 3, 5a | Mở Thêm nhân viên, xem ô Phòng ban và danh sách; ở Sửa hồ sơ chọn "Chọn phòng ban" rồi Lưu. Kiểm: test frontend (`blank-choices.test.tsx`), app thật | Ô và dòng đầu danh sách ghi "Chọn phòng ban"; Lưu khi chưa chọn thì vẫn hiện câu 5a của ô Phòng ban, không lưu | PASS | artifacts/H145-buoc-1-them-nhan-vien-chua-chon-phong-ban.png, artifacts/H145-buoc-2-mo-danh-sach-phong-ban.png, artifacts/H145-buoc-3-sua-ho-so-bo-chon-cau-bao-5a.png |
 
-## Case bổ sung của hai hộp Ghi nhận nghỉ việc và Làm việc lại (TASK-1480, 1481, 2026-12-29)
+## Case bổ sung của hai hộp Ghi nhận nghỉ việc và Làm việc lại (TASK-1480, 1481 và phần không có task, 2026-12-29)
 
-Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@9fdb4dae: mục 4.8 (luồng làm việc lại bước 1), QT-23.4a d e, QT-46.7, Bảng 3.3c, Bảng 3.6. Không có migration.
+Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@9fdb4dae: mục 4.8 (luồng ghi nhận nghỉ việc bước 2, luồng làm việc lại bước 1), QT-23.3, QT-23.4a d e, QT-46.7, Bảng 3.3c, Bảng 3.6. Không có migration.
 
 Cách làm:
 
-- Tin ghi vào bảng thông báo chờ gửi trong cùng giao dịch, gửi bằng email như các dòng khác của Bảng 3.3c cho tới khi nối Lark (TASK-1149).
+- Số dư tạm ứng: tổng Nợ trừ tổng Có của hồ sơ trên tài khoản 141 và tài khoản con, mọi kỳ, đọc từ bảng số dư theo đối tượng của FIN-13, chỉ gồm bút toán đã ghi sổ. Lớn hơn 0 thì cảnh báo.
+- Tin ghi vào bảng thông báo chờ gửi trong cùng giao dịch, gửi bằng email như các dòng khác của Bảng 3.3c cho tới khi nối Lark (TASK-1149). Sửa ngày nghỉ việc sang ngày khác khi còn tạm ứng thì ghi tin mới với ngày mới.
 - Hồ sơ chưa nối tài khoản mà "Đưa về" thì không ghi tin cho quản trị viên, vì không có tài khoản để mở khóa. Đặc tả không nêu trường hợp này.
+- Câu "Tài khoản đăng nhập ... đang khóa" trong hộp Làm việc lại không có trong đặc tả; giữ lại vì giúp Nhân sự biết cần nhờ mở khóa, nhưng chỉ hiện khi tài khoản đang khóa.
 - "đã báo quản trị viên" chỉ hiện khi tin gửi được cho người giữ vai trò Quản trị. Không có ai mà Tổng giám đốc nhận thay thì câu dừng ở "Tài khoản vẫn khóa".
 
-Chưa làm, ngoài phạm vi: tin cho quản trị viên khi làm việc lại theo ngày (Bảng 3.3c, câu thứ nhất của dòng làm việc lại).
+Chưa làm, ngoài phạm vi: tin tạm ứng ở việc 00:00 (QT-23.3 d); tin cho quản trị viên khi làm việc lại theo ngày (Bảng 3.3c, câu thứ nhất của dòng làm việc lại).
 
 | Kỹ thuật | Đối tượng | Đã phủ | Case |
 | --- | --- | --- | --- |
+| Phân vùng | Số dư 141: còn, đã hết, ở tài khoản con, ở tài khoản khác, của người khác | 5/5 | H149, E147 |
+| Phân vùng | Người nhận tin tạm ứng: có Kế toán hoặc Kế toán trưởng; không có ai | 2/2 | H149, E148 |
 | Bảng quyết định | Câu sau khi lưu: khóa và đã báo quản trị viên, khóa và chưa báo, không khóa | 3/3 | H147, E149 |
+| Phân vùng | Dòng tài khoản đang khóa trong hộp: khóa, không khóa | 2/2 | H148 |
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
+| H149 | QT-23.3 a b c, nghỉ 2 | NV012 còn dư Nợ 141 và là trưởng phòng Bộ phận QC. NS ghi nhận nghỉ việc, bấm Lưu, rồi "Vẫn ghi nhận". Kiểm: unit test, e2e (`employee-warnings.e2e-spec.ts`), test frontend, app thật | Câu tạm ứng đứng đầu, không nêu số tiền, rồi tới câu trưởng phòng; chưa đồng ý thì chưa ghi tin; lưu xong có một tin cho Kế toán trưởng, đúng câu của Bảng 3.3c | PASS | artifacts/H149-buoc-1-canh-bao-tam-ung.png, artifacts/H149-buoc-2-da-luu.png |
 | H146 | QT-23.4a e, kiểm 41 | TASK-1480. Hồ sơ Đã nghỉ việc: "Sửa ngày nghỉ ghi nhầm", Lưu, "Không"; Lưu, "Đưa về". Kiểm: unit test, e2e, test frontend, app thật | Hỏi "Đưa hồ sơ NV002 về Đang làm việc? Ngày nghỉ việc 24/12/2026 sẽ bị xóa"; "Không" thì không đổi gì; "Đưa về" thì Đang làm việc, giữ ngày vào làm cũ, xóa ngày nghỉ việc | PASS | artifacts/H146-buoc-1-cau-hoi-dua-ve.png |
 | H147 | Bảng 3.6, QT-23.4a d | TASK-1481. Sau "Đưa về", tài khoản đang khóa, Mindra có quản trị viên. Kiểm: e2e, test frontend (cả tài khoản không khóa), app thật | "Đã đưa NV002 về Đang làm việc. Nếu người này vẫn nghỉ, hãy ghi nhận lại ngày nghỉ đúng. Tài khoản vẫn khóa, đã báo quản trị viên"; có một tin cho quản trị viên; tài khoản không khóa thì không có câu cuối | PASS | artifacts/H147-buoc-1-cau-sau-khi-luu.png |
+| H148 | Không có trong đặc tả | Mở hộp Làm việc lại của hồ sơ có tài khoản đang khóa; rồi của hồ sơ có tài khoản không khóa. Kiểm: unit test, test frontend, app thật | Lần đầu có dòng "Tài khoản đăng nhập ... đang khóa"; lần sau không có | PASS | artifacts/H148-buoc-1-tai-khoan-dang-khoa.png, artifacts/H148-buoc-2-tai-khoan-khong-khoa.png |
+| E147 | QT-23.3 a | Dư 141 bằng 0; còn dư ở 1388; người khác còn dư ở 1412. Kiểm: e2e | Không có câu tạm ứng, không ghi tin | PASS | |
+| E148 | QT-23.3 c, QT-46.7 b | Hồ sơ chưa nối tài khoản, còn tạm ứng; Mindra không có Kế toán, Kế toán trưởng. Kiểm: e2e | Vẫn lưu được; Tổng giám đốc của Mindra nhận tin thay | PASS | |
 | E149 | QT-46.7 a b, Bảng 3.6 | TASK-1481. "Đưa về" hồ sơ của chính quản trị viên duy nhất của Mindra. Kiểm: e2e, test frontend (câu hiện ra) | Tổng giám đốc nhận tin thay; câu sau khi lưu không nói đã báo quản trị viên | PASS | |
+| E150 | QT-23.3 c, QT-46.7 a | NV012 còn tạm ứng và giữ vai trò Kế toán; ghi ngày nghỉ việc rồi sửa sang ngày khác. Kiểm: e2e | Mỗi lần một tin với ngày vừa ghi, chỉ gửi Kế toán trưởng, không gửi NV012 | PASS | |
 | E151 | QT-23.4a d | TASK-1481. "Đưa về" hồ sơ chưa nối tài khoản. Kiểm: e2e | Hồ sơ về Đang làm việc, không ghi tin | PASS | |

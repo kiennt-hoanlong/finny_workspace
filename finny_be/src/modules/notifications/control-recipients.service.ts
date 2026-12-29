@@ -202,7 +202,20 @@ export class ControlRecipientsService {
     });
   }
 
-  /** FIN-01 QT-23.4a d: the administrators, about someone back at work; else the directors. */
+  /**
+   * FIN-01 QT-23.3 c: the active accountants and chief accountants of a company, about someone
+   * leaving with an advance. Never that person; with nobody else, the directors (QT-46.7).
+   */
+  async findAccountants(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    subjectId: string | null,
+  ): Promise<string[]> {
+    const roles = [CompanyRole.ACCOUNTANT, CompanyRole.CHIEF_ACCOUNTANT];
+    return (await this.findOthersOrDirectors(tx, companyId, roles, subjectId)).recipientIds;
+  }
+
+  /** FIN-01 QT-23.4a d: the administrators, about someone back at work; the same way. */
   async findUnlockers(
     tx: Prisma.TransactionClient,
     companyId: string,

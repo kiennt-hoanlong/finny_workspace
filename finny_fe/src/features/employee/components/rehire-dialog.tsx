@@ -172,7 +172,7 @@ export const RehireDialog = ({
               {citizenError ? <FieldError>{citizenError}</FieldError> : null}
             </Field>
           ) : null}
-          {employee.user ? (
+          {employee.user?.isLocked ? (
             <p className={cn(styles.note, 'mindra-text-xs-regular')}>
               {t('rehire.lockedAccount', { email: employee.user.email })}
             </p>

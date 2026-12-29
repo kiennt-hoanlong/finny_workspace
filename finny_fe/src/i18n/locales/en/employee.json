@@ -232,6 +232,7 @@
     "RESIGNATION_MISTAKEN": "Bring record {{code}} back to work? The resignation date {{date}} will be removed"
   },
   "reminder": {
+    "ADVANCE_OUTSTANDING": "The employee has an advance not returned to the company. If you still record it, the accountants will be told",
     "DEPARTMENT_HEAD": "This person heads {{mention}}. Choose a new head",
     "LAST_ADMINISTRATOR": "{{mention}} will have no active administrator left. Tell the CEO",
     "LAST_CEO": "{{mention}} will have no active CEO left. Tell the administrator"
