@@ -5,6 +5,7 @@ import {
   INoticeDetail,
   INoticeFilters,
   INoticeListItem,
+  INoticeOpening,
   INoticeResendBatch,
   INoticeResendOutcome,
 } from '@finny/shared';
@@ -35,9 +36,11 @@ import {
   NoticeDetailResponseDto,
   NoticeFiltersResponseDto,
   NoticeListItemResponseDto,
+  NoticeOpeningResponseDto,
   NoticeResendBatchResponseDto,
   NoticeResendOutcomeResponseDto,
 } from './dto/notice-response.dto';
+import { NoticeOpeningService } from './notice-opening.service';
 import { NoticeResendService } from './notice-resend.service';
 import { NoticeWarningsService } from './notice-warnings.service';
 import { SentNoticesService } from './sent-notices.service';
@@ -59,6 +62,7 @@ export class SentNoticesController {
     private readonly notices: SentNoticesService,
     private readonly resends: NoticeResendService,
     private readonly warnings: NoticeWarningsService,
+    private readonly openings: NoticeOpeningService,
   ) {}
 
   @ApiEnvelope(NoticeListItemResponseDto, { paginated: true })
@@ -129,6 +133,22 @@ export class SentNoticesController {
     @RequestPath() path: string,
   ): Promise<INoticeDetail> {
     return this.notices.findOne(user.id, id, audit, path);
+  }
+
+  /**
+   * The button "Mở trong Finny" of a Lark message. Asks no cell of FIN-04: whoever is signed in
+   * may press the button, and what they see is decided by their right on the record.
+   */
+  @HttpCode(HttpStatus.OK)
+  @ApiEnvelope(NoticeOpeningResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @AllowInactiveCompany()
+  @Post(':id/opening')
+  open(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<INoticeOpening> {
+    return this.openings.open(user, id);
   }
 
   /** Sending again changes no accounting data, so it also runs at a company that is inactive. */

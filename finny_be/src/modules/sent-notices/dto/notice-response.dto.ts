@@ -1,5 +1,6 @@
 import {
   ENoticeGroup,
+  ENoticeOpening,
   ENoticeReason,
   ENoticeResendResult,
   ENoticeStatus,
@@ -9,6 +10,7 @@ import {
   INoticeFilterRecipient,
   INoticeFilters,
   INoticeListItem,
+  INoticeOpening,
   INoticeResendBatch,
   INoticeResendOutcome,
   INoticeWarning,
@@ -173,4 +175,26 @@ export class LarkPauseWarningResponseDto implements ILarkPauseWarning {
 
   @ApiProperty()
   waitingCount!: number;
+}
+
+class NoticeOpeningCompanyDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
+export class NoticeOpeningResponseDto implements INoticeOpening {
+  @ApiProperty({ enum: ENoticeOpening })
+  result!: ENoticeOpening;
+
+  @ApiProperty({ type: String, nullable: true })
+  path!: string | null;
+
+  @ApiProperty({ type: NoticeOpeningCompanyDto, nullable: true })
+  switchTo!: NoticeOpeningCompanyDto | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  recordLabel!: string | null;
 }

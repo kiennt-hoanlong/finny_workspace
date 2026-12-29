@@ -1,6 +1,9 @@
 import {
   EApiErrorCode,
+  EAuditModule,
   ENoticeGroup,
+  ENoticeOpening,
+  EPermissionAction,
   ENoticeReason,
   ENoticeResendResult,
   ENoticeStatus,
@@ -9,6 +12,10 @@ import {
 import { CompanyRole, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { ELarkFailure } from '../src/lark/lark-error';
+import {
+  MY_PROFILE_RECORD,
+  NoticeTargetsService,
+} from '../src/modules/notifications/notice-targets.service';
 import { grantRole, IGroup, ISession, openSession, setUpGroup, waitFor } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -18,6 +25,7 @@ import {
   noticeDetailSchema,
   noticeFiltersSchema,
   noticeListItemSchema,
+  noticeOpeningSchema,
   noticeResendBatchSchema,
   noticeResendOutcomeSchema,
 } from './support/notice-schemas';
@@ -423,6 +431,159 @@ describe('FIN-04 the notices sent ("Thông báo đã gửi")', () => {
 
       expect([tooMany.status, tooMany.code]).toEqual([400, EApiErrorCode.NoticeResendTooMany]);
       expect([refused.status, refused.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
+    });
+  });
+
+  describe('"Mở bản ghi từ thông báo"', () => {
+    const RECORD = 'TEST_RECORD';
+    let place: { companyId: string | null; isThere: boolean; openTo: string | null };
+    const opening = async (session: ISession, noticeId: string) =>
+      noticeOpeningSchema.parse(
+        (
+          await app.api.post(`/notices/${noticeId}/opening`, {
+            token: session.token,
+            companyId: session.companyId,
+          })
+        ).data,
+      );
+    const about = (data: Partial<Prisma.NoticeUncheckedCreateInput> = {}) =>
+      seed({ recordType: RECORD, recordId: 'r-1', recordLabel: 'Đối tác DT00200', ...data });
+    const readAtOf = async (id: string) =>
+      (await app.prisma.notice.findUniqueOrThrow({ where: { id } })).readAt;
+
+    beforeEach(() => {
+      place = { companyId: null, isThere: true, openTo: null };
+      // A record anyone holding View of FIN-04 at its company may see.
+      app.get(NoticeTargetsService).register({
+        type: RECORD,
+        locate: () =>
+          Promise.resolve(
+            place.isThere
+              ? {
+                  path: '/records/r-1',
+                  companyId: place.companyId,
+                  permission: { module: EAuditModule.Fin04, action: EPermissionAction.View },
+                }
+              : null,
+          ),
+        isOpenTo: (viewerId) => Promise.resolve(viewerId === place.openTo),
+      });
+    });
+
+    it('opens the record where the viewer works, and marks the notice read the first time its recipient opens it', async () => {
+      const ceo = await openSession(app, group.people.ceoHoanLong.email);
+      const notice = await about({ recipientUserId: ceo.userId });
+
+      expect(await opening(ceo, notice.id)).toEqual({
+        result: ENoticeOpening.Open,
+        path: '/records/r-1',
+        switchTo: null,
+        recordLabel: null,
+      });
+      const readAt = await readAtOf(notice.id);
+      expect(readAt).not.toBeNull();
+
+      await opening(ceo, notice.id);
+      expect(await readAtOf(notice.id)).toEqual(readAt);
+    });
+
+    it('does not mark the notice read when someone else opens it', async () => {
+      const notice = await about();
+
+      expect((await opening(admin, notice.id)).result).toBe(ENoticeOpening.Open);
+      expect(await readAtOf(notice.id)).toBeNull();
+    });
+
+    it('moves to the company of the notice when the viewer works in another one', async () => {
+      const notice = await about({ companyId: group.hoanLong.id });
+      const elsewhere = await openSession(app, group.people.administrator.email, {
+        companyId: group.mindra.id,
+      });
+
+      expect(await opening(elsewhere, notice.id)).toMatchObject({
+        result: ENoticeOpening.Open,
+        switchTo: { id: group.hoanLong.id, name: group.hoanLong.name },
+      });
+    });
+
+    it('for a notice of no company: stays where the viewer works when that gives the right, else moves to the company with the lowest code that does', async () => {
+      const notice = await about({ companyId: null, companyKey: '' });
+      const director = await openSession(app, group.people.directorMindra.email);
+      await grantRole(app, director.userId, group.hoanLong.id, CompanyRole.REQUESTER);
+      const atHoanLong = await openSession(app, group.people.directorMindra.email, {
+        companyId: group.hoanLong.id,
+      });
+
+      expect((await opening(director, notice.id)).switchTo).toBeNull();
+      expect((await opening(atHoanLong, notice.id)).switchTo).toEqual({
+        id: group.mindra.id,
+        name: group.mindra.name,
+      });
+      expect((await opening(admin, notice.id)).switchTo).toBeNull();
+    });
+
+    it('E7: refuses someone who may see the record at no company, and still marks the notice read', async () => {
+      const qc = await openSession(app, group.people.qcHead.email);
+      const notice = await about({ recipientUserId: qc.userId });
+
+      expect(await opening(qc, notice.id)).toEqual({
+        result: ENoticeOpening.Forbidden,
+        path: null,
+        switchTo: null,
+        recordLabel: null,
+      });
+      expect(await readAtOf(notice.id)).not.toBeNull();
+    });
+
+    it('opens the record without moving for someone the owner of the record lets in without a role there', async () => {
+      const qc = await openSession(app, group.people.qcHead.email);
+      const notice = await about({ recipientUserId: qc.userId });
+      place.openTo = qc.userId;
+
+      expect(await opening(qc, notice.id)).toMatchObject({
+        result: ENoticeOpening.Open,
+        switchTo: null,
+      });
+    });
+
+    it('E8: says what the record was when it is no longer there, and still marks the notice read', async () => {
+      const notice = await about({ recipientUserId: admin.userId });
+      place.isThere = false;
+
+      expect(await opening(admin, notice.id)).toEqual({
+        result: ENoticeOpening.Gone,
+        path: null,
+        switchTo: null,
+        recordLabel: 'Đối tác DT00200',
+      });
+      expect(await readAtOf(notice.id)).not.toBeNull();
+    });
+
+    it('opens a page everyone signed in may open without looking at any right', async () => {
+      const qc = await openSession(app, group.people.qcHead.email);
+      const notice = await seed({
+        recipientUserId: qc.userId,
+        recordType: MY_PROFILE_RECORD,
+        recordId: qc.userId,
+        recordLabel: 'Hồ sơ của tôi',
+      });
+
+      expect(await opening(qc, notice.id)).toMatchObject({
+        result: ENoticeOpening.Open,
+        path: '/profile',
+        switchTo: null,
+      });
+    });
+
+    it('answers "not found" for a notice that has nothing to open', async () => {
+      const notice = await seed();
+
+      const reply = await app.api.post(`/notices/${notice.id}/opening`, {
+        token: admin.token,
+        companyId: admin.companyId,
+      });
+
+      expect(reply.status).toBe(404);
     });
   });
 

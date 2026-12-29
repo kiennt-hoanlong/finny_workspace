@@ -7,6 +7,7 @@ import { EmailNoticeChannel } from './channels/email-notice.channel';
 import { LarkNoticeChannel } from './channels/lark-notice.channel';
 import { NoticeChannels } from './channels/notice-channels';
 import { ControlRecipientsService } from './control-recipients.service';
+import { NoticeTargetsService } from './notice-targets.service';
 import { NotificationsService } from './notifications.service';
 import { LarkSendStateService } from './queue/lark-send-state.service';
 import { NoticeFollowUpsService } from './queue/notice-follow-ups.service';
@@ -31,8 +32,11 @@ import { NoticeStoreService } from './queue/notice-store.service';
     NoticeQueueService,
     NotificationsService,
     ControlRecipientsService,
+    NoticeTargetsService,
   ],
   exports: [
+    NoticeTargetsService,
+    NoticeRecorderService,
     NotificationsService,
     ControlRecipientsService,
     NoticeQueueService,

@@ -67,6 +67,7 @@ import { PartnersController } from './modules/partners/partners.controller';
 import { PartnersService } from './modules/partners/partners.service';
 import { ProfileController } from './modules/profile/profile.controller';
 import { ProfileService } from './modules/profile/profile.service';
+import { NoticeOpeningService } from './modules/sent-notices/notice-opening.service';
 import { NoticeResendService } from './modules/sent-notices/notice-resend.service';
 import { NoticeWarningsService } from './modules/sent-notices/notice-warnings.service';
 import { SentNoticesController } from './modules/sent-notices/sent-notices.controller';
@@ -106,6 +107,7 @@ const SERVICES = [
   SentNoticesService,
   NoticeResendService,
   NoticeWarningsService,
+  NoticeOpeningService,
   LarkLinkingService,
   UserDirectoryService,
   UserAccountsService,

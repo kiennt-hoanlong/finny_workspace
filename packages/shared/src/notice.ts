@@ -246,3 +246,25 @@ export interface ILarkPauseWarning {
   reason: TNoticeGeneralReason;
   waitingCount: number;
 }
+
+/** How opening the record of a notice ended (FIN-04 "Mở bản ghi từ thông báo"). */
+export const ENoticeOpening = {
+  Open: 'OPEN',
+  /** E7: the viewer may not see the record at any company. */
+  Forbidden: 'FORBIDDEN',
+  /** E8: the record is no longer there. */
+  Gone: 'GONE',
+} as const;
+
+export type ENoticeOpening = (typeof ENoticeOpening)[keyof typeof ENoticeOpening];
+
+/** `POST /notices/:id/opening`: where the button of a Lark message leads. */
+export interface INoticeOpening {
+  result: ENoticeOpening;
+  /** With `Open`: the page of Finny to go to. */
+  path: string | null;
+  /** With `Open`: the company to work in first, when it is not the one the viewer works in. */
+  switchTo: { id: string; name: string } | null;
+  /** With `Gone`: what the record was, for "Không tìm thấy <loại bản ghi> <mã bản ghi>". */
+  recordLabel: string | null;
+}

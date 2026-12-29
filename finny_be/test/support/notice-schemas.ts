@@ -1,5 +1,6 @@
 import {
   ENoticeGroup,
+  ENoticeOpening,
   ENoticeReason,
   ENoticeResendResult,
   ENoticeStatus,
@@ -68,3 +69,10 @@ export const larkPauseWarningSchema = z
     waitingCount: z.number().int(),
   })
   .nullable();
+
+export const noticeOpeningSchema = z.strictObject({
+  result: z.enum(ENoticeOpening),
+  path: z.string().nullable(),
+  switchTo: z.strictObject({ id: z.uuid(), name: z.string() }).nullable(),
+  recordLabel: z.string().nullable(),
+});
