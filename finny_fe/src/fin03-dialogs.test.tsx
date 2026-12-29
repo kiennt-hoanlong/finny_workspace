@@ -1,9 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { hasUnsavedChanges } from '@/lib';
 import {
   failReads,
   FIN03_FORMS,
+  FIN03_LEADS_AWAY,
   holdWrites,
   partnerBankAccountFixture,
   press,
@@ -101,5 +103,37 @@ describe('the dialog of a bank account (FIN-03 TC-02)', () => {
 
     expect(await within(form).findByText(NO_BANKS)).toBeInTheDocument();
     expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
+  });
+});
+
+describe('the dialog "Đề xuất gộp", a picker only (FIN-03 TC-04 H16)', () => {
+  const CATALOGS = '/catalogs';
+  type TApp = ReturnType<typeof renderFin02App>;
+  const WAYS_OUT: [string, (dialog: HTMLElement, app: TApp) => Promise<void>][] = [
+    ['"Hủy"', async (dialog) => press('Hủy', dialog)],
+    ['Esc', async () => userEvent.keyboard('{Escape}')],
+    [
+      'Back',
+      async (_dialog, { router }) => {
+        await act(async () => router.navigate(-1));
+      },
+    ],
+  ];
+
+  it.each(WAYS_OUT)('%s with a partner picked leaves at once', async (how, leave) => {
+    const row = FIN03_LEADS_AWAY.find(({ name }) => name === 'Đề xuất gộp');
+    if (!row) throw new Error('No row for the dialog');
+    const { route, permissions, serve, fill } = row;
+    serve?.();
+    const app = renderFin02App({ routes, route, history: [CATALOGS], permissions });
+    await fill();
+    const dialog = screen.getByRole('dialog');
+    expect(hasUnsavedChanges()).toBe(false);
+
+    await leave(dialog, app);
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(app.router.state.location.pathname).toBe(how === 'Back' ? CATALOGS : route);
   });
 });

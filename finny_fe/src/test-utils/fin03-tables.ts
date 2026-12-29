@@ -96,7 +96,7 @@ const pickOtherPartner = async (form: HTMLElement): Promise<void> => {
 
 const typeNewCode = typeIn('Mã mới', 'DT00200');
 
-/** Every dialog of FIN-03 with a form (TC-02 H09, TC-04 H16, TC-05 H14). */
+/** Every dialog of FIN-03 with a form but "Đề xuất gộp", which asks nothing (TC-02 H09, TC-05 H14). */
 export const FIN03_FORMS: IAppForm[] = [
   {
     name: 'Thêm tài khoản ngân hàng',
@@ -115,13 +115,6 @@ export const FIN03_FORMS: IAppForm[] = [
     files: ['partner/use-partner-code-change-form.ts'],
     open: async () => press('Đổi mã'),
     change: typeNewCode,
-  },
-  {
-    name: 'Đề xuất gộp',
-    files: ['partner/components/partner-merge-suggest-dialog.tsx'],
-    serve: serveOtherPartner,
-    open: async () => press('Đề xuất gộp'),
-    change: pickOtherPartner,
   },
 ].map((row) => ({ ...row, route: PARTNER, permissions: FIN03_CELLS }));
 

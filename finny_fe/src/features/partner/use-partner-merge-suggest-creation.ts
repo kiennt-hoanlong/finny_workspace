@@ -32,13 +32,9 @@ const EXISTING_SUGGESTION: TPartnerMergeLandingState = { mergeSuggestionNotice: 
  * "Tạo đề xuất" in the dialog of design 4.9 Bước 2 (UC 4.9 step 1). One request at a time, never
  * sent again on its own: a click or Enter while one is on its way does nothing. The suggestion
  * made opens on its compare page; so does the one that was already waiting for the pair (1d). A
- * dialog closed meanwhile opens nothing. `pickedId` is the second partner the form holds now;
- * `onCreated` runs before the page opens.
+ * dialog closed meanwhile opens nothing. `pickedId` is the second partner the form holds now.
  */
-export const usePartnerMergeSuggestCreation = (
-  pickedId: string,
-  onCreated: () => void,
-): IPartnerMergeSuggestCreation => {
+export const usePartnerMergeSuggestCreation = (pickedId: string): IPartnerMergeSuggestCreation => {
   const { t } = useTranslation('partner');
   const navigate = useNavigate();
   const creation = useCreatePartnerMergeSuggestionMutation();
@@ -62,7 +58,6 @@ export const usePartnerMergeSuggestCreation = (
       isSending.current = true;
       creation.mutate(input, {
         onSuccess: ({ suggestion, isExisting }) => {
-          onCreated();
           void navigate(getPartnerMergeSuggestionPath(suggestion.id), {
             state: isExisting ? EXISTING_SUGGESTION : null,
           });

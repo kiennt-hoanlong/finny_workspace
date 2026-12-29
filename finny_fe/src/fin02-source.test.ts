@@ -62,6 +62,12 @@ const CONFIRMATIONS = [
   'partner/components/partner-merge-reject-dialog.tsx',
 ];
 
+/** "Hộp chỉ có ô chọn … bấm "Hủy" thì đóng ngay, không hỏi" (FIN-03 mục 6). */
+const PICKERS = [
+  // `fin03-dialogs.test.tsx`: TC-04 H16.
+  'partner/components/partner-merge-suggest-dialog.tsx',
+];
+
 /** Forms the tables do not open, and the test that leaves them. */
 const FORMS_APART: Record<string, string> = {
   'partner/components/edit-partner-company-setting-dialog.tsx':
@@ -339,8 +345,8 @@ const files = [
 ];
 
 describe('the source of the screens (US-01 R48)', () => {
-  it('leaves every form of a dialog through useFormLeave, confirmations apart', () => {
-    expect(findUnguardedForms(files).toSorted()).toEqual(CONFIRMATIONS);
+  it('leaves every form of a dialog through useFormLeave, confirmations and pickers apart', () => {
+    expect(findUnguardedForms(files).toSorted()).toEqual([...CONFIRMATIONS, ...PICKERS].toSorted());
   });
 
   it('has every form in the table of FIN02_FORMS, whose test leaves it', () => {
