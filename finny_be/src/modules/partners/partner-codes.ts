@@ -1,4 +1,4 @@
-import { EPartnerCodeChangeStatus, formatPartnerAutoCode } from '@finny/shared';
+import { EPartnerCodeChangeStatus, EPartnerStatus, formatPartnerAutoCode } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 
 /**
@@ -50,6 +50,61 @@ export const isPartnerCodeTaken = async (
   code: string,
   partnerId: string | null = null,
 ): Promise<boolean> => (await findTakenPartnerCodes(db, [code], partnerId)).has(code);
+
+const CODE_OWNER_SELECT = {
+  id: true,
+  code: true,
+  status: true,
+  deletedAt: true,
+  mergedInto: { select: { id: true, code: true, status: true, deletedAt: true } },
+} as const satisfies Prisma.PartnerSelect;
+
+type TCodeOwner = Prisma.PartnerGetPayload<{ select: typeof CODE_OWNER_SELECT }>;
+
+/** A partner a new line may name, under the code it carries now. */
+export interface IPartnerInUse {
+  id: string;
+  code: string;
+}
+
+/** The partner itself, or the one kept when it was merged; `null` when that one is not in use. */
+const toPartnerInUse = ({ mergedInto, ...partner }: TCodeOwner): IPartnerInUse | null => {
+  const { id, code, status, deletedAt } = mergedInto ?? partner;
+  return status === EPartnerStatus.Active && deletedAt === null ? { id, code } : null;
+};
+
+/**
+ * The partners in use that `codes` lead to, by the code asked: one a partner carries, or an old one
+ * of it (QT-01), of a merged partner too (FIN-13 UC 4.17 2o). Read in the order of
+ * `findTakenPartnerCodes`, for the reason given there.
+ */
+export const findPartnersInUseByCode = async (
+  db: Prisma.TransactionClient,
+  codes: readonly string[],
+): Promise<Map<string, IPartnerInUse>> => {
+  const asked = { in: [...codes] };
+  const keptOfRows = await db.partnerImportedCode.findMany({
+    where: { code: asked, removedAt: null },
+    select: { code: true, partner: { select: CODE_OWNER_SELECT } },
+  });
+  const carried = await db.partner.findMany({ where: { code: asked }, select: CODE_OWNER_SELECT });
+  const carriedBefore = await db.partnerCodeChange.findMany({
+    where: { oldCode: asked, status: EPartnerCodeChangeStatus.Approved },
+    select: { oldCode: true, partner: { select: CODE_OWNER_SELECT } },
+  });
+  // Whoever carries a code now goes last, and stands.
+  const ownerOf = new Map([
+    ...keptOfRows.map(({ code, partner }) => [code, partner] as const),
+    ...carriedBefore.map(({ oldCode, partner }) => [oldCode, partner] as const),
+    ...carried.map((partner) => [partner.code, partner] as const),
+  ]);
+  const found = new Map<string, IPartnerInUse>();
+  for (const [code, owner] of ownerOf) {
+    const partner = toPartnerInUse(owner);
+    if (partner !== null) found.set(code, partner);
+  }
+  return found;
+};
 
 /**
  * QT-02 c: the code a partner saved without one is given: one more than the largest `DT` code of
