@@ -52,6 +52,17 @@ const payrollFile = (name = 'bang-luong-09-2026.xlsx', type = XLSX_TYPE) =>
 const serveAccounts = (accounts: IAccountView[]): void =>
   server.use(http.get('*/accounts', () => HttpResponse.json(accounts)));
 
+/** 3383 was divided: 33831 under it takes the entries. */
+const serveDividedInsurance = (): void => {
+  const [insurance] = payrollAccountFixtures.filter(({ code }) => code === '3383');
+  serveAccounts([
+    ...payrollAccountFixtures.filter(({ code }) => code !== '3383'),
+    // The chart lists the parent of what it finds: it takes no entry itself.
+    { ...makeAccount(insurance), isPostable: false },
+    makeAccount({ id: 'acc-33831', code: '33831', name: 'Bảo hiểm xã hội phải nộp' }),
+  ]);
+};
+
 const refuseUploadWith = ({ status, body }: { status: number; body: object }): void =>
   server.use(http.post(IMPORTS_URL, () => HttpResponse.json(body, { status })));
 
@@ -261,13 +272,7 @@ describe('the "Nhập bảng lương" dialog', () => {
   });
 
   it('leaves the box of a divided account empty, for the one under it to be chosen (S3)', async () => {
-    const [insurance] = payrollAccountFixtures.filter(({ code }) => code === '3383');
-    serveAccounts([
-      ...payrollAccountFixtures.filter(({ code }) => code !== '3383'),
-      // The chart lists the parent of what it finds: it takes no entry itself.
-      { ...makeAccount(insurance), isPostable: false },
-      makeAccount({ id: 'acc-33831', code: '33831', name: 'Bảo hiểm xã hội phải nộp' }),
-    ]);
+    serveDividedInsurance();
     const sent = recordUpload();
     const { router } = await renderPageSignedIn();
 
@@ -491,6 +496,27 @@ describe('the "Nhập bảng lương" dialog', () => {
 
     await waitFor(() => expect(dialog.queryByRole('alert')).not.toBeInTheDocument());
     expect(dialog.account('Tài khoản tạm ứng')).toHaveValue('1388 · Phải thu khác');
+  });
+
+  it('offers the account a refusal names, divided since the dialog opened', async () => {
+    refuseUploadWith(payrollImportRefusalFixtures.accountsRefused);
+    await renderPageSignedIn();
+    const dialog = await openDialog();
+    serveDividedInsurance();
+    await userEvent.type(dialog.month(), '09/2026');
+    await userEvent.upload(dialog.file(), payrollFile());
+
+    await userEvent.click(dialog.send());
+
+    const box = dialog.account('Tài khoản BHXH');
+    await waitFor(() => expect(box).toHaveValue(''));
+    expect(box).toHaveAccessibleDescription(/như 33831$/);
+    await userEvent.type(box, '3383');
+    await userEvent.click(await screen.findByRole('option', { name: /33831/ }));
+    expect(box).toHaveValue('33831 · Bảo hiểm xã hội phải nộp');
+    // Reading the chart again takes nothing of what was typed.
+    expect(dialog.month()).toHaveValue('09/2026');
+    expect(dialog.getByText('bang-luong-09-2026.xlsx')).toBeInTheDocument();
   });
 
   it.each([

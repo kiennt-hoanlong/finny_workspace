@@ -9,6 +9,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
+import { accountKeys } from '@/features/account';
 import { journalEntryKeys } from '@/features/journal';
 import { hasErrorCode, isAnswerLost, refreshAfterWrite } from '@/lib';
 
@@ -22,6 +23,7 @@ import {
   getPayrollImportErrorRows,
   postPayrollImport,
 } from './api';
+import { readPayrollAccountErrors } from './issues';
 import {
   payrollImportDetailOptions,
   payrollImportEntryListOptions,
@@ -59,16 +61,24 @@ export const usePayrollImportEntriesQuery = (id: string, query: IPayrollImportEn
 /**
  * "Nhập": takes in the file of a month. One key for as long as the dialog is open: the same month,
  * file and accounts sent again after a timeout or a double click answer with the import made the
- * first time, and anything else sent under it is a request of its own.
+ * first time, and anything else sent under it is a request of its own. An account that was stopped
+ * or divided since the dialog opened has the chart read again: its boxes offer what the refusal names.
  */
 export const useCreatePayrollImportMutation = () => {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const queryClient = useQueryClient();
   const { onSuccess, onError } = usePayrollImportRefresh();
   return useMutation({
     mutationFn: async (upload: IPayrollImportUpload) =>
       createPayrollImport({ ...upload, idempotencyKey }),
     onSuccess,
-    onError,
+    onError: (error) => {
+      onError(error);
+      const isChartOutdated = readPayrollAccountErrors(error).some(
+        ({ code }) => code === EApiErrorCode.PayrollImportAccountUnusable,
+      );
+      if (isChartOutdated) void queryClient.invalidateQueries({ queryKey: accountKeys.all });
+    },
   });
 };
 
