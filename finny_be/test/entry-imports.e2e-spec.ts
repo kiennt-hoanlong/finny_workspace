@@ -59,7 +59,7 @@ import { SWELLING_WORKBOOK } from './support/workbooks';
 
 const { View, Create, Post } = EPermissionAction;
 
-/** Measured at 1.5 s for the file and as much for its check. */
+/** Measured at 0.3 s for the file, and 1 s for its check with every choice made. */
 const HEAVY_TEST_MS = 120_000;
 
 /** FIN-13 UC 4.17: the check of a file of catch-up entries, before anything is made of it. */

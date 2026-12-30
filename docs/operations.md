@@ -210,6 +210,20 @@ ORDER BY s."companyId", s."documentNumber";
 
 Có dòng nào thì báo kế toán hủy bút toán ở cột `systemEntry` rồi lập lại: bản mới cấp số kế tiếp chưa ai dùng. Bút toán đó thuộc kỳ đã khóa thì mở lại kỳ đó rồi mới hủy được; các kỳ khóa sau nó phải mở trước, từ kỳ sau cùng lùi về. Năm của bút toán đã phát hành báo cáo tài chính thì không hủy được, kể cả khi đã mở lại kỳ: để nguyên, sổ vẫn đúng, chỉ có hai bút toán mang cùng số chứng từ.
 
+### Không quay về bản backend trước `20261230110000_fin13_entry_import_enums` khi đã có lần nhập bút toán nhập bù
+
+Từ migration này, bút toán lập từ tệp nhập bù mang nguồn gốc `ENTRY_IMPORT` (FIN-13 UC 4.17). Bản backend trước đó không biết giá trị này và trả lỗi 500 mỗi khi phần đang đọc có một bút toán như vậy, dù còn Nháp: danh sách bút toán, trang chi tiết, sửa và ghi sổ, sổ chi tiết tài khoản, lưu chuyển tiền, khóa kỳ, version MISA, lượt kiểm sổ ban đêm. Dữ liệu không hỏng: bản mới chạy lại là đọc được như cũ, không phải chạy câu lệnh nào.
+
+Vì vậy trước khi quay về, đếm số lần nhập trong `psql` (cách mở ở mục trên):
+
+```sql
+SELECT count(*) FROM "entry_imports";
+```
+
+Ra 0 thì quay về được. Khác 0 thì không quay về, mà sửa lỗi bằng một bản mới hơn.
+
+Lúc đưa bản có migration này lên, tab trình duyệt mở từ trước còn chạy code cũ của trang web và cũng không đọc được các bút toán đó: nhắc người dùng tải lại trang.
+
 ### Migration nạp sẵn của FIN-02
 
 Migration nạp sẵn của FIN-02 (chỉ tiêu báo cáo, dòng gắn, dòng nối: `20261223090100`, `20261223090200`) nối dữ liệu với tài khoản dùng chung theo số hiệu. Database không còn tài khoản đó thì dòng bị bỏ qua, migration vẫn chạy xong. `prisma migrate deploy` không in dòng nào bị bỏ qua; Postgres ghi mức `WARNING` vào log máy chủ. Sau lần deploy có hai migration này, xem log rồi thêm tay các dòng thiếu ở màn Chỉ tiêu báo cáo và Nối lưu chuyển tiền:
