@@ -188,7 +188,7 @@ Bảng đầy đủ đã gửi session điều phối.
 
 5. Cột Bản ghi bị tác động: chủ dự án chốt mỗi dòng giữ tên lúc ghi (D3), khác câu "hiện tên hiển thị hiện tại" của `quy-tac.md`; gửi BA xác nhận. Chưa có số issue.
 
-Câu 5 chưa tạo issue: chờ chủ dự án xác nhận có hỏi BA hay không.
+Câu 5: chủ dự án đã duyệt hỏi BA (30/12/2026), nội dung kèm lý do của đề xuất đã gửi session điều phối; chưa có số issue. Trong lúc chờ làm theo D3.
 
 Đang chờ từ trước: issue #131 ở finny-tai-lieu-ba (tên tiếng Việt của loại đối tượng và của trường); trong lúc chờ lấy nhãn trên màn hình của phân hệ gốc.
 
