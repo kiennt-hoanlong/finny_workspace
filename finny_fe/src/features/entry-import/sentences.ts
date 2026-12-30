@@ -5,7 +5,7 @@ import {
   JOURNAL_LINES_MAX,
 } from '@finny/shared';
 
-import { formatFindingParams, formatMonth } from '@/features/journal';
+import { formatEntryImportMark, formatFindingParams, formatMonth } from '@/features/journal';
 import { formatIsoAsVnDate, formatVnDecimal, formatVnNumber } from '@mindra-ui';
 
 import type {
@@ -16,6 +16,7 @@ import type {
   IEntryImportSkippedDocument,
   IEntryImportUnusedValue,
   TEntryImportFault,
+  TEntryImportMark,
   TEntryImportReminder,
   TJournalIssueParam,
 } from '@finny/shared';
@@ -31,6 +32,11 @@ export interface ISentenceContext {
   t: TTranslate;
   company: string;
 }
+
+/** Both sides of a row may be wrong in the same way: that is said once. */
+const dropRepeated = <T extends IRowSentence>(sentences: readonly T[]): T[] => [
+  ...new Map(sentences.map((sentence) => [sentence.text, sentence])).values(),
+];
 
 /** Why a row keeps its document out of the import, the part after "bị bỏ qua: ". */
 const composeReason = ({ code, params }: TEntryImportFault, t: TTranslate): string => {
@@ -76,24 +82,32 @@ export const composeFaultSentence = (
 const isNumberTooLong = ({ code }: TEntryImportFault): boolean =>
   code === EEntryImportFaultCode.DocumentNumberTooLong;
 
-/**
- * The lines of "Chứng từ bị bỏ qua": one for each thing wrong with each row, once. Both sides of a
- * row may be wrong in the same way.
- */
+/** The lines of "Chứng từ bị bỏ qua": one for each thing wrong with each row. */
 export const composeSkippedSentences = (
   documents: readonly IEntryImportSkippedDocument[],
   t: TTranslate,
 ): ISkippedSentence[] =>
-  documents.flatMap(({ documentNumber, faults }) => {
-    const unnumbered = faults.some(isNumberTooLong)
-      ? t('skipped.numberTooLong')
-      : t('skipped.noNumber');
-    const said = faults.map((fault): [string, ISkippedSentence] => {
-      const text = composeFaultSentence(fault, documentNumber, t);
-      return [text, { rowNo: fault.rowNo, documentNumber: documentNumber ?? unnumbered, text }];
-    });
-    return [...new Map(said).values()];
-  });
+  dropRepeated(
+    documents.flatMap(({ documentNumber, faults }) => {
+      const unnumbered = faults.some(isNumberTooLong)
+        ? t('skipped.numberTooLong')
+        : t('skipped.noNumber');
+      return faults.map((fault) => ({
+        rowNo: fault.rowNo,
+        documentNumber: documentNumber ?? unnumbered,
+        text: composeFaultSentence(fault, documentNumber, t),
+      }));
+    }),
+  );
+
+/** "Dòng thiếu thông tin": what the drafts will lack, by row of the file. */
+export const composeMarkSentences = (
+  marks: readonly TEntryImportMark[],
+  { t, company }: ISentenceContext,
+): IRowSentence[] =>
+  dropRepeated(
+    marks.map((mark) => ({ rowNo: mark.rowNo, text: formatEntryImportMark(t, mark, company) })),
+  );
 
 /** 2i, 2l. */
 const composeReminder = (
@@ -187,9 +201,9 @@ export const composeReminderSentences = (
         text,
       })),
     );
-  return [
+  return dropRepeated([
     ...ofDuplicates,
     ...reminders.map((reminder) => composeReminder(reminder, t)),
     ...unusedValues.flatMap((value) => composeUnusedSentences(value, t)),
-  ].sort((a, b) => a.rowNo - b.rowNo);
+  ]).sort((a, b) => a.rowNo - b.rowNo);
 };

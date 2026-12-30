@@ -1,0 +1,55 @@
+/* Fixed layout: the header cells give the columns their width and the entry takes the rest. */
+.grid table {
+  table-layout: fixed;
+}
+
+.grid th,
+.grid td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* "Tổng" stands out from the rows; the card around the grid draws its bottom edge. */
+.grid tfoot td {
+  border-bottom: 0;
+  font-weight: var(--mindra-font-weight-semibold);
+}
+
+.link {
+  color: var(--mindra-primary);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* A phone: 104px, the entry takes the rest, 104px. */
+.number,
+.total {
+  width: 6.5rem;
+}
+
+.fromTablet {
+  display: none;
+}
+
+/* From a tablet, as the entries of the import above it: 170px, 150px, the entry takes the rest,
+   200px. */
+@media (width >= 48rem) {
+  .fromTablet {
+    display: table-cell;
+  }
+
+  .number {
+    width: 10.625rem;
+  }
+
+  .rows {
+    width: 9.375rem;
+  }
+
+  .total {
+    width: 12.5rem;
+  }
+}

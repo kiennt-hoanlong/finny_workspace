@@ -1,4 +1,17 @@
 import type { ICreateEntryImportInput } from '@finny/shared';
+import type { ReactNode } from 'react';
+
+/** What a page of the feature shows until its read is there, or in its place once it failed. */
+export interface IReadSlots {
+  loading: ReactNode;
+  /** The backend refuses what the page shows. */
+  forbidden: ReactNode;
+  renderError: (failure: {
+    error: Error;
+    onRetry: () => void;
+    requestId: string | undefined;
+  }) => ReactNode;
+}
 
 /** A sentence on a row of the file. Each says its row, so no two of a list are the same. */
 export interface IRowSentence {

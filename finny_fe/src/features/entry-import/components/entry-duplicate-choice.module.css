@@ -1,0 +1,38 @@
+/* Design 4.17: the document, then one choice a line, 8px apart. A fieldset has edges of its own. */
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mindra-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A legend is no flex item: the gap under it is its own. */
+.legend {
+  margin-bottom: var(--mindra-space-2);
+  padding: 0;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mindra-space-2);
+  cursor: pointer;
+}
+
+.radio {
+  flex: none;
+  width: var(--mindra-checkbox-size);
+  height: var(--mindra-checkbox-size);
+  margin: 0;
+  accent-color: var(--mindra-primary);
+  cursor: pointer;
+}
+
+.hint {
+  display: block;
+  color: var(--mindra-muted-foreground);
+}

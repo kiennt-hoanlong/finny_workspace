@@ -12,6 +12,9 @@ import {
 import {
   ACCOUNTING_PATH,
   CASH_FLOW_PATH,
+  ENTRY_IMPORT_CHECK_ROUTE,
+  ENTRY_IMPORT_ROUTE,
+  ENTRY_IMPORTS_PATH,
   GENERAL_LEDGER_PATH,
   JOURNAL_DRAFTS_PATH,
   JOURNAL_ENTRY_AMEND_ROUTE,
@@ -40,6 +43,9 @@ import {
   ChangePasswordPage,
   EditJournalEntryPage,
   EditMisaEntryPage,
+  EntryImportCheckPage,
+  EntryImportPage,
+  EntryImportsPage,
   GeneralLedgerPage,
   HomePage,
   JournalDraftsPage,
@@ -164,6 +170,10 @@ export const routes: RouteObject[] = [
                       // "Lương nhập bù" (FIN-13 UC 4.16): the payroll files of the catch-up months.
                       { path: PAYROLL_IMPORTS_PATH, element: <PayrollImportsPage /> },
                       { path: PAYROLL_IMPORT_ROUTE, element: <PayrollImportPage /> },
+                      // "Bút toán nhập bù" (FIN-13 UC 4.17): the files of entries of those months.
+                      { path: ENTRY_IMPORTS_PATH, element: <EntryImportsPage /> },
+                      { path: ENTRY_IMPORT_CHECK_ROUTE, element: <EntryImportCheckPage /> },
+                      { path: ENTRY_IMPORT_ROUTE, element: <EntryImportPage /> },
                       // "Đối soát số dư" (FIN-13 UC 4.13).
                       { path: RECONCILIATION_PATH, element: <ReconciliationPage /> },
                       // "Dòng tiền" (FIN-13 UC 4.14).

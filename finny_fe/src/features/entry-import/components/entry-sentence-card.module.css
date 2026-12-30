@@ -1,0 +1,18 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A line stands as tall as a row of the grids of the page. A code without spaces breaks. */
+.sentence {
+  padding: var(--mindra-space-2) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+  background: var(--mindra-background);
+  overflow-wrap: anywhere;
+}
+
+/* The card around the list draws the bottom edge. */
+.sentence:last-child {
+  border-bottom: 0;
+}

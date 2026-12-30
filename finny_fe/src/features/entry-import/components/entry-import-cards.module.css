@@ -1,0 +1,40 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+  background: var(--mindra-background);
+  color: var(--mindra-foreground);
+  text-decoration: none;
+}
+
+/* The card around the list draws the bottom edge. */
+.list > li:last-child > .item {
+  border-bottom: 0;
+}
+
+.item:focus-visible {
+  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
+  outline-offset: -3px;
+}
+
+.text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+/* A file name without spaces breaks instead of running under the badge. */
+.summary {
+  color: var(--mindra-muted-foreground);
+  overflow-wrap: anywhere;
+}

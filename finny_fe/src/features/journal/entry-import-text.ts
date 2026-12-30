@@ -6,6 +6,7 @@ import { formatIsoAsVnDate, formatVnNumber } from '@mindra-ui';
 import { formatMonth } from './format';
 
 import type { TEntryImportMark, TEntryImportParams, TJournalIssueParam } from '@finny/shared';
+import type { TFunction } from 'i18next';
 
 const DAY_PARAMS: readonly string[] = ['date', 'dueDate', 'documentDate'];
 /** Days that stand for their month: the first and the last one to catch up on. */
@@ -33,16 +34,22 @@ type TMarkToTell = TEntryImportMark & { fileName?: string | null };
  * The sentence of a mark ("Đánh dấu dòng thiếu", UC 4.17 2m to 2r), said on the check of the file,
  * on the draft made of it and when the draft is posted: "Dòng 2 của tệp: thiếu số chứng từ…".
  */
+export const formatEntryImportMark = (
+  t: TFunction<'entryImport'>,
+  { rowNo, code, params, fileName = null }: TMarkToTell,
+  company: string,
+): string => {
+  const quoted = formatFindingParams(params);
+  // The box an account asks for has a column of each side: `side` picks the one to name.
+  const sentence = t(`mark.${code}`, { ...quoted, company, context: quoted.side });
+  return fileName === null
+    ? t('row.sentence', { rowNo, sentence })
+    : t('row.sentenceOfFile', { rowNo, fileName, sentence });
+};
+
+/** `formatEntryImportMark` with the words of the page and the name of the working company. */
 export const useEntryImportMarkText = () => {
   const { t } = useTranslation('entryImport');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
-
-  return ({ rowNo, code, params, fileName = null }: TMarkToTell): string => {
-    const quoted = formatFindingParams(params);
-    // The box an account asks for has a column of each side: `side` picks the one to name.
-    const sentence = t(`mark.${code}`, { ...quoted, company, context: quoted.side });
-    return fileName === null
-      ? t('row.sentence', { rowNo, sentence })
-      : t('row.sentenceOfFile', { rowNo, fileName, sentence });
-  };
+  return (mark: TMarkToTell): string => formatEntryImportMark(t, mark, company);
 };
