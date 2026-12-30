@@ -176,7 +176,9 @@ describe('Journal batches (e2e)', () => {
       where: { id: { in: [...ids] } },
       select: { id: true, status: true, entryNumber: true, documentNumber: true },
     });
-    const byId = new Map(rows.map(({ id, ...row }) => [id, Object.values(row)]));
+    const byId = new Map(
+      rows.map((row) => [row.id, [row.status, row.entryNumber, row.documentNumber] as const]),
+    );
     return ids.map((id) => byId.get(id) ?? null);
   };
 
