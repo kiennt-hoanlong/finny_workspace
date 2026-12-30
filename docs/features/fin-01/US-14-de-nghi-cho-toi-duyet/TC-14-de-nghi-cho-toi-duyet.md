@@ -124,6 +124,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 - TASK-1334, chỉ bằng test e2e của máy chủ: E25, E26, E27, E30, E31, R13, R14 (bốn tệp e2e liên quan: 83 test, đều qua). Chỉ bằng test component có giả lập API: E29, R15.
 - R16: sau khi lệnh bị từ chối và trang đọc lại, câu MSG-CHUNG-08 hiện một lần. Pháp nhân hoạt động lại khi trang còn mở thì câu mất và nút "Duyệt" trở lại.
 - Case cũ (H01 đến H10, E01 đến E16, R01 đến R12) giữ kết quả ngày 2026-12-25, không chạy lại trên trình duyệt; toàn bộ test frontend đã chạy lại ngày 2026-12-29.
+- E08, E16: ảnh chụp trước TASK-1494 nên còn câu cũ "Không có dòng nào khớp điều kiện tìm, lọc". Câu mới kiểm bằng test frontend và ảnh của E34.
 
 ## Ảnh chụp
 
