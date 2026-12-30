@@ -337,6 +337,7 @@ export class JournalAmendService {
   ): Promise<IAuditEntry[]> {
     const { companyId } = actor;
     const { version } = input;
+    await this.payrollImports.holdOf(tx, companyId, id);
     const entry = await this.lockEntry(tx, companyId, id);
     if (isSameCancellation(entry, actor.actorId, input)) {
       return [];

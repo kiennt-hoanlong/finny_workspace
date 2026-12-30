@@ -6,7 +6,10 @@ import { toDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { findPaidEmployees, TPaidReason } from './payroll-import-paid.rules';
 
-/** Only an entry that left the books is made again ("Lập lại bút toán đúng"). */
+/**
+ * Only an entry that left the books is made again ("Lập lại bút toán đúng"): one reversed, and before
+ * v0.4.0 one cancelled too.
+ */
 const LEFT_THE_BOOKS: ReadonlySet<EJournalEntryStatus> = new Set([
   EJournalEntryStatus.Reversed,
   EJournalEntryStatus.Cancelled,
@@ -44,7 +47,7 @@ export class PayrollImportPaidService {
                 employeeId: payrollEmployeeId,
                 status,
                 isImportInForce: payrollImport.status !== EPayrollImportStatus.Cancelled,
-                isMadeAgain: madeAgain.has(id),
+                madeAgain: madeAgain.get(id) ?? [],
               },
             ],
       ),
@@ -52,17 +55,18 @@ export class PayrollImportPaidService {
   }
 
   /**
-   * Of `entryIds`, those made again as an entry that is a draft or in the books. That one may have
-   * been reversed and made again in its turn: the last of them counts.
+   * What each of `entryIds` was made again as, cancelled ones left out. That one may have been
+   * reversed and made again in its turn: all of them are there.
    */
   private async findMadeAgain(
     companyId: string,
     entryIds: readonly string[],
-  ): Promise<ReadonlySet<string>> {
+  ): Promise<ReadonlyMap<string, EJournalEntryStatus[]>> {
+    const madeAgain = new Map<string, EJournalEntryStatus[]>();
     if (entryIds.length === 0) {
-      return new Set();
+      return madeAgain;
     }
-    const rows = await this.prisma.$queryRaw<{ firstId: string }[]>`
+    const rows = await this.prisma.$queryRaw<{ firstId: string; status: EJournalEntryStatus }[]>`
       WITH RECURSIVE "made" AS (
         SELECT "id", "id" AS "firstId", "status"
         FROM "journal_entries"
@@ -74,8 +78,11 @@ export class PayrollImportPaidService {
         WHERE "again"."companyId" = ${companyId}
           AND "again"."copyKind" = ${EJournalEntryCopyKind.Redo}::"JournalEntryCopyKind"
       )
-      SELECT DISTINCT "firstId" FROM "made"
-      WHERE "id" <> "firstId" AND "status" IN ('DRAFT', 'POSTED')`;
-    return new Set(rows.map(({ firstId }) => firstId));
+      SELECT "firstId", "status"::text FROM "made"
+      WHERE "id" <> "firstId" AND "status" <> 'CANCELLED'`;
+    rows.forEach(({ firstId, status }) => {
+      madeAgain.set(firstId, [...(madeAgain.get(firstId) ?? []), status]);
+    });
+    return madeAgain;
   }
 }

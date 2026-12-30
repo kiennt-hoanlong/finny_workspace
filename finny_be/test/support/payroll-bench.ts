@@ -145,15 +145,15 @@ export const payrollBench = (app: ITestApp, books: IPayrollBooks) => {
     cancelEntry: async (id: string, reason = 'Đảo nhầm bút toán'): Promise<IReply> =>
       corrections.cancel(id, { version: (await entryDetail(id)).version, reason }),
 
-    /** The entry turned around on its own, in August. */
-    reverseEntry: async (entryId: string): Promise<IJournalEntry> => {
+    /** The entry turned around on its own, in August. Two of them need two numbers. */
+    reverseEntry: async (entryId: string, documentNumber = 'PKT-D01'): Promise<IJournalEntry> => {
       const basis = await storeEvidence(app, books.company.id, books.accountant.userId);
       const reply = await corrections.reverse(entryId, {
         version: (await entryDetail(entryId)).version,
         postingDate: '2025-08-31',
         reversalBasis: 'Biên bản số 12',
         basisFileIds: [basis.id],
-        documentNumber: 'PKT-D01',
+        documentNumber,
       });
       expectStatus(reply, 201, 'the reversal');
       return reversedSchema.parse(reply.data).entry;
