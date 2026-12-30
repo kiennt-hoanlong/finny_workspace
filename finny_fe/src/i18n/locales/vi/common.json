@@ -308,5 +308,8 @@
       "reportLines": "Chỉ tiêu báo cáo",
       "cashFlowMappings": "Nối lưu chuyển tiền"
     }
+  },
+  "list": {
+    "noMatch": "Không tìm thấy kết quả phù hợp"
   }
 }

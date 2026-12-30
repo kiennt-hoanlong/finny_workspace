@@ -35,7 +35,7 @@ export const partyBalancesSearchParams = {
   account: parseAsString,
 };
 
-/** The two ends of the periods on screen, the earlier one first. */
+/** "Từ kỳ" and "Đến kỳ" as chosen: see `isPeriodRangeOrdered`. */
 export interface IPeriodRange {
   from: IAccountingOverviewPeriod;
   to: IAccountingOverviewPeriod;
@@ -43,8 +43,8 @@ export interface IPeriodRange {
 
 /**
  * The periods the address asks for. An end it leaves out, or names with an id the company does not
- * have, takes the other end; with neither, both are the current period. Ends given the wrong way
- * round are swapped, so the range sent is never empty. `null` for a company without any period.
+ * have, takes the other end; with neither, both are the current period. `null` for a company
+ * without any period.
  */
 export const resolvePeriodRange = (
   periods: readonly IAccountingOverviewPeriod[],
@@ -56,26 +56,12 @@ export const resolvePeriodRange = (
   const current = find(currentPeriodId) ?? periods[0];
   const from = find(asked.fromPeriod) ?? find(asked.toPeriod) ?? current;
   const to = find(asked.toPeriod) ?? from;
-  if (!from || !to) return null;
-  return from.startDate <= to.startDate ? { from, to } : { from: to, to: from };
+  return from && to ? { from, to } : null;
 };
 
-/**
- * What the address takes when one end of the range is chosen: the other end follows when it would
- * fall on the wrong side, so "Từ kỳ" never ends up after "Đến kỳ".
- */
-export const movePeriodRange = (
-  range: IPeriodRange,
-  end: keyof IPeriodRange,
-  chosen: IAccountingOverviewPeriod,
-): { fromPeriod: string; toPeriod: string } => {
-  const next = { ...range, [end]: chosen };
-  const isOrdered = next.from.startDate <= next.to.startDate;
-  return {
-    fromPeriod: isOrdered ? next.from.id : chosen.id,
-    toPeriod: isOrdered ? next.to.id : chosen.id,
-  };
-};
+/** With "Từ kỳ" after "Đến kỳ" there is no figure to show (UC 4.8, 1a). */
+export const isPeriodRangeOrdered = ({ from, to }: IPeriodRange): boolean =>
+  from.startDate <= to.startDate;
 
 /** "Hiện mã đối tác" of "Sổ chi tiết" (UC 4.7 bước 4): the code a partner has now, or had. */
 export const PARTNER_CODE_MODES = ['current', 'posted'] as const;
@@ -112,8 +98,7 @@ export const accountLedgerSearchParams = {
 /**
  * The days of a ledger: those of the address. An end it leaves out is that of the period the other
  * end falls in; with neither, both are those of the current period. Days given the wrong way round
- * are swapped, as the periods of the balances are: the form never writes them so, a hand-edited
- * address may. `null` for a company without any period and an address without days.
+ * are swapped: the form never writes them so, a hand-edited address may. `null` for a company without any period and an address without days.
  */
 export const resolveLedgerDays = (
   periods: readonly IAccountingOverviewPeriod[],

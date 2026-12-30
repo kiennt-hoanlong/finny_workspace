@@ -1,5 +1,10 @@
 import { EJournalIssueCode } from '@finny/shared';
-import { IAttachmentRule, isAttachmentRequired, pickPostingPeriod } from './ledger-catalog.rules';
+import {
+  IAttachmentRule,
+  isAttachmentRequired,
+  isCatchUpYear,
+  pickPostingPeriod,
+} from './ledger-catalog.rules';
 
 describe('pickPostingPeriod', () => {
   const FIRST = '2026-07-01';
@@ -34,6 +39,22 @@ describe('pickPostingPeriod', () => {
     const choice = pickPostingPeriod({ period: null, date: '2027-01-01', firstPeriodStart: null });
 
     expect(choice).toEqual({ period: null, issue: EJournalIssueCode.PeriodNotFound });
+  });
+});
+
+describe('isCatchUpYear (UC 4.16)', () => {
+  it('is a year that ends with the last month entered after the fact, or before', () => {
+    expect(['2025-12-31', '2026-12-31'].map((endDate) => isCatchUpYear({ endDate }))).toEqual([
+      true,
+      true,
+    ]);
+  });
+
+  it('is not a year that runs on into the months kept as the work happens', () => {
+    expect(['2027-01-31', '2027-06-30'].map((endDate) => isCatchUpYear({ endDate }))).toEqual([
+      false,
+      false,
+    ]);
   });
 });
 

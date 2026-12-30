@@ -60,26 +60,28 @@ const refusalOf = async ({ status, body }: { status: number; body: object }) => 
 };
 
 describe('reading the cash lines', () => {
-  it('reads one period with the filters set, and what it still has to classify', async () => {
+  it('reads the periods with the filters set, and what they still have to classify', async () => {
     const requests = recordRequests();
 
-    const all = await getCashFlowLines({ periodId: 'ap-2027-01' });
+    const all = await getCashFlowLines({ periodId: ['ap-2027-01'] });
     await getCashFlowLines({
-      periodId: 'ap-2027-01',
+      periodId: ['ap-2026-12', 'ap-2027-01'],
       page: 2,
       indicator: ECashFlowClassification.Unclassified,
       source: ECashFlowIndicatorSource.Accountant,
       cashSourceId: 'fs-vcb-hl',
       internal: false,
     });
-    await getCashFlowLines({ periodId: 'ap-2027-01', internal: true });
+    await getCashFlowLines({ periodId: ['ap-2027-01'], internal: true });
 
     expect(all).toEqual(cashFlowLinePageFixture);
-    expect(all.meta.unclassified).toEqual({ count: 1, amount: 5_000_000 });
+    expect(all.meta.unclassifiedByPeriod).toEqual([
+      expect.objectContaining({ count: 1, amount: 5_000_000 }),
+    ]);
     expect(all.items[0]?.entry.entryNumber).toBe('BT-2027-00014');
     expect(requests.map(({ path }) => path)).toEqual([
       '/cash-flow-lines?periodId=ap-2027-01',
-      '/cash-flow-lines?periodId=ap-2027-01&page=2&indicator=UNCLASSIFIED&source=ACCOUNTANT&cashSourceId=fs-vcb-hl',
+      '/cash-flow-lines?periodId=ap-2026-12&periodId=ap-2027-01&page=2&indicator=UNCLASSIFIED&source=ACCOUNTANT&cashSourceId=fs-vcb-hl',
       '/cash-flow-lines?periodId=ap-2027-01&internal=true',
     ]);
   });
@@ -113,9 +115,20 @@ describe('reading the cash lines', () => {
       ),
     );
 
-    await expect(getCashFlowLines({ periodId: 'ap-2027-01' })).rejects.toBeInstanceOf(
+    await expect(getCashFlowLines({ periodId: ['ap-2027-01'] })).rejects.toBeInstanceOf(
       ApiContractError,
     );
+  });
+
+  it('reads a list of the backend before v0.4.0, which has no figures of each period', async () => {
+    const { unclassifiedByPeriod: _new, ...meta } = cashFlowLinePageFixture.meta;
+    server.use(
+      http.get('*/cash-flow-lines', () => HttpResponse.json({ ...cashFlowLinePageFixture, meta })),
+    );
+
+    const page = await getCashFlowLines({ periodId: ['ap-2027-01'] });
+
+    expect(page.meta.unclassifiedByPeriod).toEqual([]);
   });
 });
 
@@ -160,8 +173,27 @@ describe('changing an indicator', () => {
         reason: ECashFlowSkipReason.PeriodLocked,
         entryNumber: 'BT-2026-00110',
         period: expect.objectContaining({ startDate: '2026-12-01', isLocked: true }),
+        changedByYou: false,
       },
     ]);
+  });
+
+  it('takes a line left by the backend before v0.4.0 for one changed by someone else', async () => {
+    const left = {
+      id: 'cfl-2027-00014',
+      reason: ECashFlowSkipReason.LineStale,
+      entryNumber: 'BT-2027-00014',
+      period: null,
+    };
+    server.use(
+      http.post('*/cash-flow-lines/bulk-assign', () =>
+        HttpResponse.json({ updated: [], skipped: [left] }),
+      ),
+    );
+
+    const { skipped } = await bulkAssignCashFlow(bulkAssignCashFlowInputFixture);
+
+    expect(skipped).toEqual([{ ...left, changedByYou: false }]);
   });
 });
 

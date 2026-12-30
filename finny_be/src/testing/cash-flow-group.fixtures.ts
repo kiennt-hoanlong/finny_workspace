@@ -9,6 +9,7 @@ import {
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import type { TCashFlowGroupLine } from '../modules/journal/cash-flow-line-group';
+import type { TCashFlowSource } from '../modules/journal/cash-flow-line.rules';
 import type { IClassifiedCashFlowPart } from '../modules/journal/journal-cash-flow.rules';
 
 /** The part of the payment, as the lines of the entry and the mapping give it now. */
@@ -26,7 +27,21 @@ export const cashFlowPart = (
   indicatorId: 'b03-02',
   mappingRowId: null,
   mappingLabel: null,
+  isInternal: false,
   isByCurrencyRule: false,
+  ...over,
+});
+
+/** What a cash line keeps of the part it was made of. */
+export const cashFlowSource = (over: Partial<TCashFlowSource> = {}): TCashFlowSource => ({
+  cashLineNo: 3,
+  contraLineNo: 1,
+  contraAccountId: 'acc-331',
+  amount: 20_000_000,
+  mappingRowId: null,
+  mappingLabel: null,
+  isByCurrencyRule: false,
+  origin: null,
   ...over,
 });
 
@@ -44,13 +59,14 @@ export const savedCashLine = (over: Partial<TCashFlowGroupLine> = {}): TCashFlow
   contraAccountIds: ['acc-331'],
   contraAccountText: '331',
   contraPartnerId: 'minh-an',
+  contraPartner: { internalCompanyId: null },
   classification: ECashFlowClassification.Classified,
   indicatorId: 'b03-02',
   indicator: { code: '02' },
   source: ECashFlowIndicatorSource.Auto,
   autoClassification: ECashFlowClassification.Classified,
   autoIndicatorId: 'b03-02',
-  sources: [],
+  sources: [cashFlowSource()],
   editedById: null,
   editedAt: null,
   editReason: null,

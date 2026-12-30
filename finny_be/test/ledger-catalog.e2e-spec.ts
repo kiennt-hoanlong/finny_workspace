@@ -110,7 +110,13 @@ describe('LedgerCatalogService (e2e)', () => {
           startDate: '2027-02-01',
           endDate: '2027-02-28',
           isOpen: true,
-          fiscalYear: { id: year.id, year: 2027, isOpen: true, statementsIssuedOn: null },
+          fiscalYear: {
+            id: year.id,
+            year: 2027,
+            endDate: '2027-12-31',
+            isOpen: true,
+            statementsIssuedOn: null,
+          },
         },
       });
       expect(last.period?.id).toBe(periodOf(2));

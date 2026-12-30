@@ -1,6 +1,8 @@
 import {
   EJournalEntryOrigin,
+  EJournalEntryStatus,
   GENERAL_JOURNAL_PAGE_SIZE,
+  ICancelledEntryPrintRow,
   IJournalEntryListItem,
   IJournalEntryListQuery,
   OFF_BOOK_ENTRY_STATUSES,
@@ -38,18 +40,17 @@ const LIST_ITEM_SELECT = {
 type TListItemRow = Prisma.JournalEntryGetPayload<{ select: typeof LIST_ITEM_SELECT }>;
 
 /**
- * Catalogue 4.2: the entries with a number first, by number, then the drafts by posting date. Of
- * the two statuses of this list only a cancelled entry has a number (CHECK
- * journal_entries_status_check), and Postgres orders an enum as it was declared, DRAFT first and
- * CANCELLED last: `status` descending puts the numbered ones first. A number counts within its
- * fiscal year.
+ * UC 4.7 bước 10: the drafts, which have no number, on top and the newest posting date first, then
+ * the cancelled entries by number. Of the two statuses of this list only a cancelled entry has a
+ * number (CHECK journal_entries_status_check), and Postgres orders an enum as it was declared, DRAFT
+ * first and CANCELLED last. A number counts within its fiscal year.
  */
 const LIST_ORDER: Prisma.JournalEntryOrderByWithRelationInput[] = [
-  { status: 'desc' },
-  { fiscalYear: { startDate: 'asc' } },
+  { status: 'asc' },
+  { fiscalYear: { startDate: 'desc' } },
   { entryNumberSeq: 'asc' },
-  { postingDate: 'asc' },
-  { createdAt: 'asc' },
+  { postingDate: 'desc' },
+  { createdAt: 'desc' },
   { id: 'asc' },
 ];
 
@@ -99,6 +100,43 @@ export class JournalEntryListService {
       rows.flatMap((row) => toListItem(row, canSeePayroll)),
       total,
       { page: query.page, limit: GENERAL_JOURNAL_PAGE_SIZE },
+    );
+  }
+
+  /**
+   * The cancelled entries of a fiscal year in the order of the tab, for their print (bước 10), or
+   * the first `limit` of them.
+   */
+  async readCancelled(
+    user: IAuthUser,
+    fiscalYear: number,
+    limit: number,
+  ): Promise<ICancelledEntryPrintRow[]> {
+    const companyId = workingCompanyOf(user);
+    const canSeePayroll = seesPayroll(await this.access.read(user.id, companyId));
+    const rows = await this.prisma.journalEntry.findMany({
+      where: {
+        companyId,
+        status: EJournalEntryStatus.Cancelled,
+        fiscalYear: { is: { year: fiscalYear } },
+      },
+      orderBy: LIST_ORDER,
+      take: limit,
+      select: { ...LIST_ITEM_SELECT, documentType: { select: { name: true } } },
+    });
+    return rows.flatMap(({ documentType, ...row }) =>
+      toListItem(row, canSeePayroll).map((entry) => ({
+        id: entry.id,
+        entryNumber: entry.entryNumber,
+        postingDate: entry.postingDate,
+        documentTypeName: documentType?.name ?? null,
+        documentNumber: entry.documentNumber,
+        description: entry.description,
+        totalAmount: entry.totalAmount,
+        cancelledBy: entry.cancelledBy,
+        cancelledAt: entry.cancelledAt,
+        cancelReason: entry.cancelReason,
+      })),
     );
   }
 

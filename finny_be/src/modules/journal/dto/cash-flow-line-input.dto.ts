@@ -23,7 +23,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { NullableIdField, NullableTextField } from '../../../common/dto/form-fields';
+import { NullableIdField, ServiceCheckedNullableTextField } from '../../../common/dto/form-fields';
 
 /** How many parts a split may give: far more than a payment is ever cut into. */
 const CASH_FLOW_PARTS_MAX = 50;
@@ -50,7 +50,7 @@ export class UpdateCashFlowLineDto
   @Min(0)
   version!: number;
 
-  @NullableTextField(CASH_FLOW_REASON_MAX_LENGTH)
+  @ServiceCheckedNullableTextField(CASH_FLOW_REASON_MAX_LENGTH)
   reason!: string | null;
 }
 
@@ -95,7 +95,7 @@ export class SplitCashFlowLineDto implements ISplitCashFlowLineInput {
   @Type(() => CashFlowSplitPartDto)
   parts!: CashFlowSplitPartDto[];
 
-  @NullableTextField(CASH_FLOW_REASON_MAX_LENGTH)
+  @ServiceCheckedNullableTextField(CASH_FLOW_REASON_MAX_LENGTH)
   reason!: string | null;
 }
 
@@ -112,6 +112,6 @@ export class BulkAssignCashFlowDto
   @Type(() => CashFlowLineRefDto)
   items!: CashFlowLineRefDto[];
 
-  @NullableTextField(CASH_FLOW_REASON_MAX_LENGTH)
+  @ServiceCheckedNullableTextField(CASH_FLOW_REASON_MAX_LENGTH)
   reason!: string | null;
 }

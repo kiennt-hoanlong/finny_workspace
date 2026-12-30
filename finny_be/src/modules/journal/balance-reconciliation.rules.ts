@@ -1,4 +1,4 @@
-import { EEntrySide, ISidedAmount } from '@finny/shared';
+import { EDiscrepancyResolution, EEntrySide, ISidedAmount } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import {
   IDailyTime,
@@ -39,6 +39,41 @@ export const composeStartedRange = (
   ...(from === undefined ? {} : { gte: vietnamDayStart(from) }),
   ...(to === undefined ? {} : { lt: vietnamDayEnd(to) }),
 });
+
+/** What someone sends with "Đánh dấu đã xử lý", and who sends it. */
+export interface IMarking {
+  actorId: string;
+  /** As it is kept: trimmed. */
+  note: string;
+  storedFileIds: readonly string[];
+}
+
+/** What is kept on a line that was closed, whoever or whatever closed it. */
+export interface IClosedLine {
+  resolution: string | null;
+  resolvedById: string | null;
+  note: string | null;
+  attachments: readonly { storedFileId: string }[];
+}
+
+/**
+ * FIN-01 mục 6, dòng 7: the same person sends the same note and files again, by a second press or
+ * after an answer that never came. That is the marking already made. Another note or other files,
+ * or a line closed by anyone or anything else, is not.
+ */
+export const isSameMarking = (
+  { resolution, resolvedById, note, attachments }: IClosedLine,
+  marking: IMarking,
+): boolean => {
+  const sent = new Set(marking.storedFileIds);
+  return (
+    resolution === EDiscrepancyResolution.Manual &&
+    resolvedById === marking.actorId &&
+    note === marking.note &&
+    attachments.length === sent.size &&
+    attachments.every(({ storedFileId }) => sent.has(storedFileId))
+  );
+};
 
 /** A closing balance as it is kept, positive on the debit side. 0 is on neither: `DEBIT` stands. */
 export const toSidedAmount = (signed: Prisma.Decimal): ISidedAmount => ({

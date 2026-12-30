@@ -1,6 +1,12 @@
 import { EEntrySide } from '@finny/shared';
 
-import { formatBalance, formatForeignAmount, formatMonth, formatRate } from './format';
+import {
+  formatBalance,
+  formatForeignAmount,
+  formatMonth,
+  formatMonthRange,
+  formatRate,
+} from './format';
 
 const LABELS = { [EEntrySide.Debit]: 'Nợ', [EEntrySide.Credit]: 'Có' };
 
@@ -8,6 +14,13 @@ describe('formatMonth', () => {
   it('names a period by its month and year', () => {
     expect(formatMonth('2027-01-01')).toBe('01/2027');
     expect(formatMonth('2026-12-31')).toBe('12/2026');
+  });
+});
+
+describe('formatMonthRange', () => {
+  it('names one month once and two months as a range', () => {
+    expect(formatMonthRange('2027-01-01', '2027-01-31')).toBe('01/2027');
+    expect(formatMonthRange('2026-12-01', '2027-01-01')).toBe('12/2026 – 01/2027');
   });
 });
 

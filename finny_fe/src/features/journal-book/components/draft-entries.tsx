@@ -6,7 +6,11 @@ import { isApiError } from '@/lib';
 import { Card, cn, formatVnNumber } from '@mindra-ui';
 
 import { useJournalEntryListQuery } from '../hooks';
-import { toDraftEntriesPath, toJournalEntryListQuery } from '../search-params';
+import {
+  isDraftEntriesFiltered,
+  toDraftEntriesPath,
+  toJournalEntryListQuery,
+} from '../search-params';
 import { useDraftEntriesParams } from '../use-draft-entries-params';
 import { useFiscalYears } from '../use-fiscal-years';
 import styles from './book-card.module.css';
@@ -38,7 +42,7 @@ export const DraftEntries = ({ loading, forbidden, renderError }: IDraftEntriesP
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
 
   const handleClearFilters = (): void => {
-    void setParams({ q: null, page: null });
+    void setParams({ q: null, period: null, status: null, page: null });
   };
   const handlePageChange = (page: number): void => {
     void setParams({ page });
@@ -74,7 +78,7 @@ export const DraftEntries = ({ loading, forbidden, renderError }: IDraftEntriesP
       ) : (
         <DraftEntriesEmpty
           // A page past the last one also comes back empty: the way out is the same.
-          isNarrowed={params.q.trim() !== '' || meta.total > 0}
+          isNarrowed={isDraftEntriesFiltered(params) || meta.total > 0}
           onClearFilters={handleClearFilters}
           year={year}
         />

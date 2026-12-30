@@ -1,5 +1,4 @@
 import {
-  EApiErrorCode,
   ECashFlowClassification,
   ECashFlowDirection,
   ECashFlowIndicatorSource,
@@ -13,6 +12,7 @@ import {
 } from '@finny/shared';
 import { Account, CompanyRole, Partner, Prisma, ReportLine } from '@prisma/client';
 import { ITestApp, startApp } from './support/app';
+import { cutByPartner, tieToCompany } from './support/cash-flow-groups';
 import { resetDatabase } from './support/database';
 import {
   addJournalCatalogues,
@@ -28,6 +28,7 @@ import {
   paymentLines,
   registerClerk,
 } from './support/journal-books';
+import { readChangeByCaller, readChangeByOther } from './support/journal-changes';
 import {
   amendedOf,
   amendedSchema,
@@ -36,6 +37,7 @@ import {
 } from './support/journal-corrections';
 import { journalEntryDetailSchema, savedJournalEntrySchema } from './support/journal-schemas';
 import { runInOrder } from './support/overlap';
+import { mentionsSchema } from './support/schemas';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 const { Classified, Excluded } = ECashFlowClassification;
@@ -301,8 +303,9 @@ describe('Journal entries: the cash lines of an amended entry (e2e)', () => {
     expect(await readChoices()).toEqual(chosen);
   });
 
-  describe('paid to several suppliers', () => {
+  describe('paid to several partners', () => {
     type TSupplier = 'minhAn' | 'songHong' | 'anPhat' | 'thangLong';
+    type TPayments = readonly (readonly [TSupplier, number])[];
     let suppliers: Record<TSupplier, Partner>;
 
     beforeEach(async () => {
@@ -314,7 +317,7 @@ describe('Journal entries: the cash lines of an amended entry (e2e)', () => {
     });
 
     /** Nợ 331 for each supplier, in their order / Có 112. */
-    const payments = (paid: readonly (readonly [TSupplier, number])[]) => [
+    const payments = (paid: TPayments) => [
       ...paid.map(([supplier, debit]) =>
         lineOf(books.accounts.payable, { debit }, { partnerId: suppliers[supplier].id }),
       ),
@@ -327,14 +330,24 @@ describe('Journal entries: the cash lines of an amended entry (e2e)', () => {
 
     /** `lines`: the lines of before the payments are on now, `null` for a new one. */
     interface ICorrection {
-      before: [TSupplier, number][];
-      chosen: number;
-      after: [TSupplier, number][];
+      before: TPayments;
+      after: TPayments;
       lines: (number | null)[];
-      choiceOn: number | null;
     }
 
-    it.each<[string, ICorrection]>([
+    /** The payments of an entry amended to `after`; the line on the bank is the last one. */
+    const correct = (posted: IJournalEntry, { after, lines }: Omit<ICorrection, 'before'>) => {
+      const ids = [...lines, posted.lines.length - 1].map((line) =>
+        line === null ? undefined : posted.lines[line]?.id,
+      );
+      return amendAs(
+        posted,
+        payments(after).map((line, index) => ({ ...line, id: ids[index] })),
+      );
+    };
+
+    /** The books from before QT-78 b: a cash line for each partner. */
+    it.each<[string, ICorrection & { chosen: number; choiceOn: number | null }]>([
       [
         'both partners corrected',
         {
@@ -378,32 +391,31 @@ describe('Journal entries: the cash lines of an amended entry (e2e)', () => {
         },
       ],
       [
-        'its partner corrected, a new payment above it',
+        'its partner corrected to that of the other payment',
         {
-          before: [['minhAn', 20_000_000]],
-          chosen: 0,
-          after: [
-            ['thangLong', 40_000_000],
-            ['anPhat', 20_000_000],
+          before: [
+            ['minhAn', 20_000_000],
+            ['songHong', 30_000_000],
           ],
-          lines: [null, 0],
+          chosen: 1,
+          after: [
+            ['minhAn', 20_000_000],
+            ['minhAn', 30_000_000],
+          ],
+          lines: [0, 1],
           choiceOn: 1,
         },
       ],
     ])(
-      'leaves an indicator on the payment it was chosen for: %s (QT-78 g)',
+      'leaves an indicator on the payment it was chosen for, a cash line of its own: %s (QT-78 g)',
       async (_case, { before, chosen, after, lines, choiceOn }) => {
         const { supplierPayments, otherPayments } = catalogues;
-        const posted = await postEntry(payments(before));
+        const saved = await postEntry(payments(before));
+        await cutByPartner(app, saved);
+        const posted = await read(saved.id);
         expect((await choose(posted.cashFlowLines[chosen], otherPayments)).status).toBe(200);
-        const ids = [...lines, before.length].map((line) =>
-          line === null ? undefined : posted.lines[line]?.id,
-        );
 
-        const { entry, notices } = await amendAs(
-          posted,
-          payments(after).map((line, index) => ({ ...line, id: ids[index] })),
-        );
+        const { entry, notices } = await correct(posted, { after, lines });
 
         expect(notices).toEqual([]);
         expect(cashLinesOf(entry)).toEqual(
@@ -421,36 +433,292 @@ describe('Journal entries: the cash lines of an amended entry (e2e)', () => {
       },
     );
 
-    it.each<[string, after: [TSupplier, TSupplier], goesOnAs: number]>([
-      ['both partners corrected', ['anPhat', 'thangLong'], 0],
-      ['the partner of the first corrected', ['anPhat', 'minhAn'], 1],
-    ])('leaves it on both lines of that payment: %s (QT-78 g)', async (_case, after, goesOnAs) => {
+    it.each<[string, ICorrection]>([
+      [
+        'both partners corrected',
+        {
+          before: [
+            ['minhAn', 12_000_000],
+            ['minhAn', 8_000_000],
+          ],
+          after: [
+            ['anPhat', 12_000_000],
+            ['thangLong', 8_000_000],
+          ],
+          lines: [0, 1],
+        },
+      ],
+      [
+        'the partner of the first corrected',
+        {
+          before: [
+            ['minhAn', 12_000_000],
+            ['minhAn', 8_000_000],
+          ],
+          after: [
+            ['anPhat', 12_000_000],
+            ['minhAn', 8_000_000],
+          ],
+          lines: [0, 1],
+        },
+      ],
+      [
+        'one partner corrected to the other',
+        {
+          before: [
+            ['minhAn', 20_000_000],
+            ['songHong', 30_000_000],
+          ],
+          after: [
+            ['minhAn', 20_000_000],
+            ['minhAn', 30_000_000],
+          ],
+          lines: [0, 1],
+        },
+      ],
+      [
+        'its partner corrected, a new payment above it',
+        {
+          before: [['minhAn', 20_000_000]],
+          after: [
+            ['thangLong', 40_000_000],
+            ['anPhat', 20_000_000],
+          ],
+          lines: [null, 0],
+        },
+      ],
+      [
+        'its partner corrected, a new payment to the one of before',
+        {
+          before: [['minhAn', 20_000_000]],
+          after: [
+            ['songHong', 20_000_000],
+            ['minhAn', 5_000_000],
+          ],
+          lines: [0, null],
+        },
+      ],
+    ])(
+      'leaves an indicator on the cash line of all its payments: %s (QT-78 b, g)',
+      async (_case, { before, ...correction }) => {
+        const { supplierPayments, otherPayments } = catalogues;
+        const total = (paid: TPayments) => paid.reduce((sum, [, amount]) => sum + amount, 0);
+        const posted = await postEntry(payments(before));
+        expect(cashLinesOf(posted)).toEqual([[Out, total(before), supplierPayments.id, Auto]]);
+        const [line] = posted.cashFlowLines;
+        expect((await choose(line, otherPayments, { reason: 'Trả nợ vay' })).status).toBe(200);
+        const readChoice = () =>
+          app.prisma.cashFlowLine.findUniqueOrThrow({
+            where: { id: line?.id },
+            select: { indicatorId: true, editedById: true, editedAt: true, editReason: true },
+          });
+        const chosen = await readChoice();
+
+        const { entry, notices } = await correct(posted, correction);
+
+        expect(notices).toEqual([]);
+        expect(cashLinesOf(entry)).toEqual([
+          [Out, total(correction.after), otherPayments.id, Accountant],
+        ]);
+        expect(await readChoice()).toEqual(chosen);
+        expect(chosen).toMatchObject({ editedById: corrector.userId, editReason: 'Trả nợ vay' });
+      },
+    );
+
+    it('leaves it on what is left of them, amended once more', async () => {
       const { otherPayments } = catalogues;
+      const posted = await postEntry(payments([['minhAn', 20_000_000]]));
+      expect((await choose(posted.cashFlowLines[0], otherPayments)).status).toBe(200);
+
+      const { entry: joined } = await correct(posted, {
+        after: [
+          ['songHong', 40_000_000],
+          ['minhAn', 20_000_000],
+        ],
+        lines: [null, 0],
+      });
+      const { entry: left } = await correct(joined, {
+        after: [['songHong', 40_000_000]],
+        lines: [0],
+      });
+
+      expect(cashLinesOf(left)).toEqual([[Out, 40_000_000, otherPayments.id, Accountant]]);
+    });
+
+    it('keeps a split whoever its payments are to by now, while the money is the same (QT-79)', async () => {
+      const { supplierPayments } = catalogues;
       const posted = await postEntry(
         payments([
-          ['minhAn', 12_000_000],
-          ['minhAn', 8_000_000],
+          ['minhAn', 20_000_000],
+          ['songHong', 30_000_000],
         ]),
       );
-      const [chosen] = posted.cashFlowLines;
-      expect(chosen?.amount).toBe(20_000_000);
-      expect((await choose(chosen, otherPayments)).status).toBe(200);
+      await split(posted.cashFlowLines[0], 20_000_000, 30_000_000);
 
-      const { entry, notices } = await amendAs(
-        posted,
-        posted.lines.map(sentLineOf).map((line, index) => {
-          const supplier = after[index];
-          return supplier === undefined ? line : { ...line, partnerId: suppliers[supplier].id };
-        }),
-      );
+      const { entry, notices } = await correct(posted, {
+        after: [
+          ['minhAn', 20_000_000],
+          ['minhAn', 30_000_000],
+        ],
+        lines: [0, 1],
+      });
 
       expect(notices).toEqual([]);
       expect(cashLinesOf(entry)).toEqual([
-        [Out, 12_000_000, otherPayments.id, Accountant],
-        [Out, 8_000_000, otherPayments.id, Accountant],
+        [Out, 20_000_000, supplierPayments.id, Accountant],
+        [Out, 30_000_000, null, Accountant],
       ]);
-      // Data-design 3.6: the cash line of before goes on for its own partner, if that one is there.
-      expect(entry.cashFlowLines.findIndex(({ id }) => id === chosen?.id)).toBe(goesOnAs);
+    });
+
+    describe('some of them companies of the group (QT-78 h)', () => {
+      beforeEach(async () => {
+        await tieToCompany(app, suppliers.anPhat);
+        await tieToCompany(app, suppliers.thangLong);
+      });
+
+      /** The cash lines of the entry, whether each is within the group, and what was chosen. */
+      const marksOf = async (journalEntryId: string) =>
+        (
+          await app.prisma.cashFlowLine.findMany({
+            where: { journalEntryId },
+            orderBy: [{ groupNo: 'asc' }, { partNo: 'asc' }],
+            include: { contraPartner: true },
+          })
+        ).map(({ amount, contraPartner, indicatorId, editReason }) => [
+          amount.toNumber(),
+          contraPartner?.internalCompanyId != null,
+          indicatorId,
+          editReason,
+        ]);
+
+      it('goes on for both cash lines, once one payment of the one it was chosen for is to such a company', async () => {
+        const { otherPayments } = catalogues;
+        const posted = await postEntry(
+          payments([
+            ['minhAn', 20_000_000],
+            ['songHong', 30_000_000],
+          ]),
+        );
+        const [line] = posted.cashFlowLines;
+        expect((await choose(line, otherPayments, { reason: 'Trả nợ vay' })).status).toBe(200);
+
+        const { entry, notices } = await correct(posted, {
+          after: [
+            ['anPhat', 20_000_000],
+            ['songHong', 30_000_000],
+          ],
+          lines: [0, 1],
+        });
+
+        expect(notices).toEqual([]);
+        expect(await marksOf(posted.id)).toEqual([
+          [20_000_000, true, otherPayments.id, 'Trả nợ vay'],
+          [30_000_000, false, otherPayments.id, 'Trả nợ vay'],
+        ]);
+        // Data-design 3.6: the cash line of before goes on as the one with its mark.
+        expect(entry.cashFlowLines.map(({ id }) => id === line?.id)).toEqual([false, true]);
+
+        // The partner put back, it is the one cash line it was.
+        const again = await correct(entry, {
+          after: [
+            ['minhAn', 20_000_000],
+            ['songHong', 30_000_000],
+          ],
+          lines: [0, 1],
+        });
+        expect(again.notices).toEqual([]);
+        expect(await marksOf(posted.id)).toEqual([
+          [50_000_000, false, otherPayments.id, 'Trả nợ vay'],
+        ]);
+        expect(again.entry.cashFlowLines.map(({ id }) => id)).toEqual([line?.id]);
+      });
+
+      it('is given up when it is a split, which no longer is one cash line, and says so (QT-79)', async () => {
+        const { supplierPayments } = catalogues;
+        const posted = await postEntry(
+          payments([
+            ['minhAn', 20_000_000],
+            ['songHong', 30_000_000],
+          ]),
+        );
+        await split(posted.cashFlowLines[0], 35_000_000, 15_000_000);
+
+        const { notices } = await correct(posted, {
+          after: [
+            ['anPhat', 20_000_000],
+            ['songHong', 30_000_000],
+          ],
+          lines: [0, 1],
+        });
+
+        expect(notices).toEqual([{ code: EJournalNoticeCode.CashFlowSplitReset, lineNo: 3 }]);
+        expect(await marksOf(posted.id)).toEqual([
+          [20_000_000, true, supplierPayments.id, null],
+          [30_000_000, false, supplierPayments.id, null],
+        ]);
+      });
+
+      it('stays on all of them, another payment corrected to a partner of theirs, amended once more', async () => {
+        const { supplierPayments, otherPayments } = catalogues;
+        const paid = (last: TPayments[number]): TPayments => [
+          ['minhAn', 20_000_000],
+          ['songHong', 30_000_000],
+          last,
+        ];
+        const posted = await postEntry(payments(paid(['anPhat', 10_000_000])));
+        const [line] = posted.cashFlowLines;
+        expect((await choose(line, otherPayments, { reason: 'Trả nợ vay' })).status).toBe(200);
+
+        const lines = [0, 1, 2];
+        const { entry } = await correct(posted, { after: paid(['minhAn', 10_000_000]), lines });
+        await correct(entry, { after: paid(['minhAn', 12_000_000]), lines });
+
+        expect(await marksOf(posted.id)).toEqual([
+          [50_000_000, false, otherPayments.id, 'Trả nợ vay'],
+          [12_000_000, false, supplierPayments.id, null],
+        ]);
+      });
+
+      it.each<[string, after: TPayments, internal: [boolean, boolean]]>([
+        [
+          'its partner corrected to that company too',
+          [
+            ['anPhat', 15_000_000],
+            ['anPhat', 5_000_000],
+          ],
+          [true, true],
+        ],
+        [
+          'the two partners having traded places',
+          [
+            ['minhAn', 15_000_000],
+            ['anPhat', 5_000_000],
+          ],
+          [false, true],
+        ],
+      ])('stays with the money it was chosen for: %s', async (_case, after, internal) => {
+        const { supplierPayments, otherPayments } = catalogues;
+        const posted = await postEntry(
+          payments([
+            ['anPhat', 15_000_000],
+            ['minhAn', 5_000_000],
+          ]),
+        );
+        expect(await marksOf(posted.id)).toEqual([
+          [15_000_000, true, supplierPayments.id, null],
+          [5_000_000, false, supplierPayments.id, null],
+        ]);
+        const chosen = await choose(posted.cashFlowLines[1], otherPayments, { reason: 'Trả vay' });
+        expect(chosen.status).toBe(200);
+
+        const { notices } = await correct(posted, { after, lines: [0, 1] });
+
+        expect(notices).toEqual([]);
+        expect(await marksOf(posted.id)).toEqual([
+          [15_000_000, internal[0], supplierPayments.id, null],
+          [5_000_000, internal[1], otherPayments.id, 'Trả vay'],
+        ]);
+      });
     });
   });
 
@@ -480,18 +748,25 @@ describe('Journal entries: the cash lines of an amended entry (e2e)', () => {
       ]);
     });
 
-    it('tells the one who chooses after it that the cash line changed', async () => {
+    it('tells the one who chooses after it that the entry changed, and by whom', async () => {
       const entry = await postEntry(paymentLines(books));
+      const chooseAs = (by: IClerk) =>
+        choose(entry.cashFlowLines[0], catalogues.otherPayments, { by });
 
       const [amended, chosen] = await runInOrder(
         app,
         holdEntry(entry.id),
         () => amend(entry, resized(entry)),
-        () => choose(entry.cashFlowLines[0], catalogues.otherPayments),
+        () => chooseAs(colleague),
       );
 
-      expect(amended.status).toBe(200);
-      expect([chosen.status, chosen.code]).toEqual([409, EApiErrorCode.CashFlowLineStale]);
+      expect([amended.status, chosen.status]).toEqual([200, 409]);
+      expect(mentionsSchema.parse(chosen.body)).toMatchObject(
+        await readChangeByOther(app, entry.id, CompanyRole.CHIEF_ACCOUNTANT),
+      );
+      const own = await chooseAs(corrector);
+      expect(own.status).toBe(409);
+      expect(mentionsSchema.parse(own.body)).toMatchObject(await readChangeByCaller(app, entry.id));
       expect(cashLinesOf(await read(entry.id))).toEqual([
         [Out, 25_000_000, catalogues.supplierPayments.id, Auto],
       ]);

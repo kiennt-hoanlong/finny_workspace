@@ -6,6 +6,7 @@ import {
 } from '@finny/shared';
 
 import {
+  isDraftEntriesFiltered,
   isGeneralJournalFiltered,
   toDraftEntriesPath,
   toGeneralJournalPath,
@@ -148,6 +149,18 @@ describe('toJournalEntryListQuery', () => {
       status: EJournalEntryStatus.Draft,
       q: '',
     });
+  });
+});
+
+describe('isDraftEntriesFiltered', () => {
+  it('counts the search, the period and the status, and not the fiscal year', () => {
+    const tab = { year: 2026, q: ' ', page: 2, period: null, status: null };
+    expect([
+      isDraftEntriesFiltered(tab),
+      isDraftEntriesFiltered({ ...tab, q: 'thuê' }),
+      isDraftEntriesFiltered({ ...tab, period: 'ap-2026-12' }),
+      isDraftEntriesFiltered({ ...tab, status: EJournalEntryStatus.Cancelled }),
+    ]).toEqual([false, true, true, true]);
   });
 });
 

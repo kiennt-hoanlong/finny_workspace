@@ -4,7 +4,8 @@
     "tabs": "Tables of the Balances page",
     "scope": "period {{period}}",
     "noPeriodTitle": "No accounting period yet",
-    "noPeriodHint": "The company has no accounting period on Finny yet, so there are no balances to show."
+    "noPeriodHint": "The company has no accounting period on Finny yet, so there are no balances to show.",
+    "empty": "{{company}} has no figures in the chosen periods"
   },
   "action": {
     "export": "Export to Excel",
@@ -17,6 +18,7 @@
     "inline": "{{label}}: {{value}}",
     "fromPeriod": "From period",
     "toPeriod": "To period",
+    "periodsOrder": "The first period must be on or before the last period. Choose again",
     "currency": "Currency",
     "allCurrencies": "All",
     "account": "Account",
@@ -58,8 +60,7 @@
     "noteWithZero": "Click a figure to trace it",
     "byParty": "View by party",
     "toggle": "Account {{account}}",
-    "emptyTitle": "No figures yet",
-    "emptyHint": "No account has a balance or a movement in the chosen periods. Turn on \"Show accounts without figures\" to see every account."
+    "emptyHint": "Turn on \"Show accounts without figures\" to see every account."
   },
   "partyBalances": {
     "title": "Balances by party",
@@ -100,7 +101,6 @@
     "balanceUntil": "Balance at the end of {{day}}",
     "totals": "Total movements",
     "noLines": "No movements in the period",
-    "noMatch": "No line matches the search",
     "postedCode": "{{code}} · {{description}}",
     "firstPeriod": "First period: the opening balance is 0",
     "note": {

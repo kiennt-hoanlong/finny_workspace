@@ -13,17 +13,20 @@ type TMultiSelectProps = TSelectFieldProps & {
   onValueChange: (value: string[]) => void;
   /** Shown while no option is chosen, e.g. "Chọn nhóm". */
   placeholder?: string;
+  /** Said by the field in place of the names of the options chosen, e.g. "12/2026 – 02/2027". */
+  summary?: string;
 };
 
 /**
  * A Select that takes several choices: the same SelectOption children and the same list, which
  * stays open while options are added and taken out. The field names every option chosen, on as many
- * lines as that takes. The other props and `ref` go to the field.
+ * lines as that takes, unless `summary` says it shorter. The other props and `ref` go to the field.
  */
 export const MultiSelect = ({
   value,
   onValueChange,
   placeholder,
+  summary,
   className,
   children,
   ...props
@@ -49,7 +52,7 @@ export const MultiSelect = ({
         startIndex={options.findIndex(isChosen)}
       >
         <span className={cn(styles.chosen, chosenLabels.length === 0 && styles.placeholder)}>
-          {chosenLabels.length === 0 ? placeholder : chosenLabels.join(', ')}
+          {chosenLabels.length === 0 ? placeholder : (summary ?? chosenLabels.join(', '))}
         </span>
       </SelectField>
     </div>

@@ -1,17 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
-import {
-  Button,
-  Callout,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@mindra-ui';
-
 import { isToldElsewhere, useCashFlowRefusal } from '../use-cash-flow-refusal';
 import { useEditIndicatorForm } from '../use-edit-indicator';
-import styles from './cash-flow.module.css';
+import { useLeaveStep } from '../use-leave-step';
+import { CashFlowFormDialog } from './cash-flow-form-dialog';
 import { LineSummaryFields } from './line-summary-fields';
 import { ReasonField } from './reason-field';
 import { SingleChoiceFields } from './single-choice-fields';
@@ -19,78 +11,62 @@ import { SplitPartsFields } from './split-parts-fields';
 
 import type { ICashFlowLineDetail } from '@finny/shared';
 
-import type { TEditIndicatorSaving } from '../use-edit-indicator';
 import type { TIndicatorChoices } from '../use-indicator-choices';
 import type { ICashLineChoice } from './line-summary-fields';
 
 interface IEditIndicatorFormProps {
+  /** As it was read last: the form itself goes on from what was read first. */
   detail: ICashFlowLineDetail;
-  saving: TEditIndicatorSaving;
   indicators: TIndicatorChoices;
   lineChoice?: ICashLineChoice;
   onClose: () => void;
+  onForbidden: () => void;
 }
 
 /**
- * The form of "Sửa chỉ tiêu lưu chuyển tiền": one indicator for the line (Figma 743:75439), or its
- * parts (743:75811). A refusal is told above the fields, but 4a and 4b next to what they are about.
+ * The form of "Sửa chỉ tiêu lưu chuyển tiền": one indicator for the line (Figma 1665:234292), or
+ * its parts (1665:234397). A refusal is told above the fields, but 4a and 4b next to what they are
+ * about. With something typed, "Hủy", Esc and another "Dòng tiền" ask first (1818:450920).
  */
 export const EditIndicatorForm = ({
   detail,
-  saving,
   indicators,
   lineChoice,
   onClose,
+  onForbidden,
 }: IEditIndicatorFormProps) => {
   const { t } = useTranslation('cashFlow');
-  const refusal = useCashFlowRefusal();
-  const { form, parts, isSplitting, startSplit, save } = useEditIndicatorForm(detail, saving);
-  const { error } = saving;
+  const describeRefusal = useCashFlowRefusal('edit');
+  const edit = useEditIndicatorForm({ detail, onSaved: onClose, onForbidden });
+  const { error, form, isSaving, isSplitting } = edit;
+  const { leave, question } = useLeaveStep(edit.isDirty);
   const isToldAbove = error !== null && !isToldElsewhere(error, isSplitting);
-  const refusedTotalCode =
-    saving.refusedTotalId === null ? null : indicators.codeOf(saving.refusedTotalId);
+  const otherLine = lineChoice && {
+    ...lineChoice,
+    onChange: (lineId: string): void => leave(() => lineChoice.onChange(lineId)),
+  };
 
   return (
-    <form noValidate className={styles.dialogForm} onSubmit={save}>
-      <DialogHeader>
-        <DialogTitle>{t('edit.title')}</DialogTitle>
-        <DialogDescription>
-          {isSplitting ? t('edit.splitDescription') : t('edit.description')}
-        </DialogDescription>
-      </DialogHeader>
-      {isToldAbove ? <Callout title={refusal(error)} tone="destructive" /> : null}
-      <div className={styles.fields}>
-        <LineSummaryFields detail={detail} lineChoice={lineChoice} />
-        {isSplitting ? (
-          <SplitPartsFields
-            error={error}
-            form={form}
-            indicators={indicators}
-            lineAmount={detail.group.amount}
-            parts={parts}
-          />
-        ) : (
-          <SingleChoiceFields
-            amount={detail.group.amount}
-            form={form}
-            indicators={indicators}
-            onSplit={startSplit}
-            refusedTotalCode={refusedTotalCode}
-          />
-        )}
-        <ReasonField
-          error={form.formState.errors.reason?.message}
-          registration={form.register('reason')}
-        />
-      </div>
-      <DialogFooter className={styles.dialogFooter}>
-        <Button onClick={onClose} type="button" variant="outline">
-          {t('form.close')}
-        </Button>
-        <Button disabled={saving.isSaving} type="submit">
-          {saving.isSaving ? t('form.saving') : t('form.save')}
-        </Button>
-      </DialogFooter>
-    </form>
+    <CashFlowFormDialog
+      description={isSplitting ? t('edit.splitDescription') : t('edit.description')}
+      isSaving={isSaving}
+      onCancel={() => leave(onClose)}
+      onSubmit={edit.save}
+      question={question}
+      refusal={isToldAbove ? describeRefusal(error) : null}
+      title={t('edit.title')}
+      width={isSplitting ? 'split' : 'edit'}
+    >
+      <LineSummaryFields detail={detail} isDisabled={isSaving} lineChoice={otherLine} />
+      {isSplitting ? (
+        <SplitPartsFields edit={edit} indicators={indicators} />
+      ) : (
+        <SingleChoiceFields edit={edit} indicators={indicators} />
+      )}
+      <ReasonField
+        error={form.formState.errors.reason?.message}
+        registration={form.register('reason')}
+      />
+    </CashFlowFormDialog>
   );
 };

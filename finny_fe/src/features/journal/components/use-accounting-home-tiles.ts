@@ -7,7 +7,7 @@ import { usePermission } from '@/features/access';
 import { authKeys, useSessionQuery } from '@/features/auth';
 import { isApiError } from '@/lib';
 
-import { DRAFT_ENTRIES_ONLY_PATH, FORBIDDEN_STATUS } from '../config';
+import { FORBIDDEN_STATUS } from '../config';
 import { useAccountingOverviewQuery } from '../hooks';
 import { useCanCatchUp } from './use-can-catch-up';
 import { getWaitingWorkTiles } from './waiting-work-tiles';
@@ -62,7 +62,7 @@ export const useAccountingHomeTiles = (roles: readonly ECompanyRole[]): IAccount
   const { drafts, reconciliation, payrollImports } = getWaitingWorkTiles(t, data, canCatchUp);
   return {
     tiles: [
-      { ...drafts, id: EHomeTileId.Drafts, to: DRAFT_ENTRIES_ONLY_PATH },
+      { ...drafts, id: EHomeTileId.Drafts },
       { ...reconciliation, id: EHomeTileId.Reconciliation },
       ...(payrollImports ? [{ ...payrollImports, id: EHomeTileId.PayrollImports }] : []),
     ],

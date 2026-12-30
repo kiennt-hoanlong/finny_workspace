@@ -80,7 +80,8 @@ interface IDraftEntriesTableProps extends Pick<IDraftEntryRowProps, 'listPath'> 
 
 /**
  * The nine columns of the tab "Bút toán nháp và đã hủy" (Figma 1475:254875), in the order the
- * server gives the entries: the numbered ones first, then the drafts by posting date.
+ * server gives the entries (UC 4.7 bước 10): the drafts, the newest posting date on top, then the
+ * cancelled ones by number.
  */
 export const DraftEntriesTable = ({ entries, listPath }: IDraftEntriesTableProps) => {
   const { t } = useTranslation('journalBook');

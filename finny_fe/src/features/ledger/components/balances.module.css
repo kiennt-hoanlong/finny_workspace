@@ -61,10 +61,16 @@
 }
 
 .versionSelect,
-.inlineSelect,
+.inlineField,
 .field,
 .fieldSelect {
   inline-size: 100%;
+}
+
+.inlineField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1-5);
 }
 
 /* The label and the switch are one target. */
@@ -158,7 +164,7 @@
     inline-size: 10rem;
   }
 
-  .inlineSelect {
+  .inlineField {
     inline-size: 13.75rem;
   }
 

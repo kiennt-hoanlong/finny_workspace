@@ -184,7 +184,7 @@ describe('useSaveNewEntry', () => {
   });
 
   it('knows its version when the same content got no answer twice', async () => {
-    const { books } = await loseTwoSaves('unanswered', 'answered', 'unanswered');
+    const { books } = await loseTwoSaves('unanswered', 'unanswered');
 
     expect(await save('B')).toBe(NO_ANSWER);
     expect(await save('C')).toBe('success');
@@ -215,8 +215,11 @@ describe('useSaveNewEntry', () => {
     expect(books.draft).toMatchObject({ version: 2, description: 'C' });
   });
 
-  it('goes over the version it knew once the save without an answer is refused', async () => {
-    const { books } = await loseTwoSaves('lost', INVALID);
+  it.each<[string, TFate]>([
+    ['is refused', INVALID],
+    ['only makes the server fail', { status: 500, code: EApiErrorCode.Internal }],
+  ])('goes over the version it knew once the save sent again %s', async (_what, fate) => {
+    const { books } = await loseTwoSaves('lost', fate);
 
     expect(await save('C')).toBe('success');
 

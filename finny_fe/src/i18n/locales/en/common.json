@@ -308,5 +308,8 @@
       "reportLines": "Report lines",
       "cashFlowMappings": "Cash flow mapping"
     }
+  },
+  "list": {
+    "noMatch": "No matching results"
   }
 }

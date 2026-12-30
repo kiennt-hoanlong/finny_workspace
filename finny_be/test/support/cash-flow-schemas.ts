@@ -6,6 +6,7 @@ import {
   ECashFlowSkipReason,
   IBulkAssignCashFlowResult,
   ICashFlowLineDetail,
+  ICashFlowLineListMeta,
   ICashFlowLineView,
 } from '@finny/shared';
 import { z } from 'zod';
@@ -54,7 +55,14 @@ export const cashFlowLinePageSchema = z.strictObject({
       count: z.number().int().nonnegative(),
       amount: z.number().int().nonnegative(),
     }),
-  }),
+    unclassifiedByPeriod: z.array(
+      z.strictObject({
+        period: periodSchema,
+        count: z.number().int().positive(),
+        amount: z.number().int().positive(),
+      }),
+    ),
+  }) satisfies z.ZodType<ICashFlowLineListMeta>,
 });
 
 export const cashFlowLineDetailSchema = cashFlowLineViewSchema.extend({
@@ -92,6 +100,7 @@ export const bulkAssignResultSchema = z.strictObject({
       reason: z.enum(ECashFlowSkipReason),
       entryNumber: z.string().nullable(),
       period: periodSchema.nullable(),
+      changedByYou: z.boolean(),
     }),
   ),
 }) satisfies z.ZodType<IBulkAssignCashFlowResult>;

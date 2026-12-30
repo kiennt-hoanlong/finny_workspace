@@ -130,7 +130,7 @@ export const LedgerNoLinesRow = ({ ledger, version }: ILedgerPlainRowProps) => {
       <GridCell />
       <GridCell />
       <GridCell className={cn(balanceStyles.wrap, styles.muted)}>
-        {ledger.lineCount === 0 ? t('ledger.noLines') : t('ledger.noMatch')}
+        {ledger.lineCount === 0 ? t('ledger.noLines') : t('common:list.noMatch')}
       </GridCell>
       <LedgerBlankCells ledger={ledger} />
       <GridCell />

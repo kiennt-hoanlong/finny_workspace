@@ -297,6 +297,37 @@ describe('EditEntryForm', () => {
     ).toBeInTheDocument();
   });
 
+  it('saves what was typed after a save whose answer never came (FIN-01 mục 6 dòng 7)', async () => {
+    const { sent, router } = renderDraft();
+    const { version, description } = journalEntryDetailFixture;
+    server.use(
+      http.put('*/journal-entries/:id', async ({ request }) => {
+        const input = (await request.json()) as IUpdateJournalEntryInput;
+        sent.push(input);
+        // The first one is carried out, and the draft leaves the version the form was filled from.
+        if (sent.length === 1) return HttpResponse.error();
+        if (input.version === version && input.description !== description)
+          return refuseChanged('');
+        const entry = { ...savedJournalEntryFixture.entry, version: version + 1 };
+        return HttpResponse.json({ ...savedJournalEntryFixture, entry });
+      }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Lưu nháp' }));
+    expect(await screen.findByText(/^Không kết nối được tới Finny/)).toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Diễn giải' }), ' và 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    expect(await screen.findByText('Đã lưu bút toán nháp')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(
+      `/ledger/entries/${savedJournalEntryFixture.entry.id}`,
+    );
+    expect(sent.at(-1)).toMatchObject({
+      version: version + 1,
+      description: `${description} và 2`,
+    });
+  });
+
   it('keeps the form when reading the draft again fails', async () => {
     const { queryClient } = renderDraft();
     const description = await screen.findByRole('textbox', { name: 'Diễn giải' });

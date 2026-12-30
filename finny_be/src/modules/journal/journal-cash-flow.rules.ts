@@ -109,6 +109,8 @@ export const splitCashFlowParts = (lines: readonly ICashFlowSourceLine[]): ICash
 };
 
 export interface IClassifiedCashFlowPart extends ICashFlowPart, ICashFlowClass {
+  /** `isInternalPartner` of its partner. */
+  isInternal: boolean;
   /** Under line 61 by the rule on exchange differences, and not by a row of the mapping. */
   isByCurrencyRule: boolean;
 }
@@ -117,7 +119,7 @@ export interface IClassifiedCashFlowPart extends ICashFlowPart, ICashFlowClass {
 type TIndicator = Pick<ICashFlowClass, 'classification' | 'indicatorId'>;
 
 /** A group of before that parts of the entry stay in (`findKeptGroups`). */
-type TKeptGroup = Pick<ICashFlowLineGroup, 'key' | 'parts'>;
+type TKeptGroup = Pick<ICashFlowLineGroup, 'key' | 'origin' | 'sources' | 'parts'>;
 
 /** One cash line of `cash_flow_lines`, before it is saved. */
 export interface ICashFlowGroup {
@@ -129,7 +131,10 @@ export interface ICashFlowGroup {
   /** By account code. */
   contraAccountIds: string[];
   contraAccountText: string;
+  /** The partner of all its parts, or one that has their mark: `composePartner`. */
   contraPartnerId: string | null;
+  /** Money within the group of companies. */
+  isInternal: boolean;
   /** What the mapping of FIN-02 gives. */
   auto: TIndicator;
   /** What is kept: the mapping, or the indicator the author chose (QT-79). */
@@ -141,11 +146,13 @@ export interface ICashFlowGroup {
   kept: TKeptGroup | null;
 }
 
-/** The parts of one key are one cash line. */
+/** The parts of one key are one cash line, whoever their partners are (QT-78 b). */
 const groupKeyOf = (part: IClassifiedCashFlowPart, kept: TKeptGroup | null): string => {
   const what = kept === null ? [part.classification, part.indicatorId ?? ''] : [kept.key];
-  return [part.cashLineNo, ...what, part.contraPartnerId ?? ''].join('|');
+  return [part.cashLineNo, ...what, part.isInternal].join('|');
 };
+
+const { Accountant, Auto } = ECashFlowIndicatorSource;
 
 const compareCodes = (a: { code: string }, b: { code: string }): number => {
   if (a.code === b.code) return 0;
@@ -154,7 +161,8 @@ const compareCodes = (a: { code: string }, b: { code: string }): number => {
 
 /**
  * What the mapping gives a group. It gave one indicator to every part of a group kept from before;
- * changed since, it may have several for them now, and the group goes on with the one it had.
+ * changed since, it may have several for them now, and the group goes on with the one it had. So
+ * does a group nobody chose an indicator for: kept in a reversal, it has the one of its original.
  */
 const composeAuto = (
   { classification, indicatorId }: TIndicator,
@@ -165,12 +173,22 @@ const composeAuto = (
   const isOne = parts.every(
     (part) => part.classification === classification && part.indicatorId === indicatorId,
   );
-  return isOne || before === undefined
+  return before === undefined || (isOne && before.source === Accountant)
     ? { classification, indicatorId }
     : { classification: before.autoClassification, indicatorId: before.autoIndicatorId };
 };
 
-const { Accountant, Auto } = ECashFlowIndicatorSource;
+/**
+ * The partner a cash line is saved with, which its mark is read from. Several companies of the group
+ * are there by the first of them; several others by none, so that none of them speaks for the rest.
+ */
+const composePartner = (
+  { contraPartnerId, isInternal }: IClassifiedCashFlowPart,
+  parts: readonly IClassifiedCashFlowPart[],
+): string | null =>
+  isInternal || parts.every((part) => part.contraPartnerId === contraPartnerId)
+    ? contraPartnerId
+    : null;
 
 const toGroup = (
   parts: IClassifiedCashFlowPart[],
@@ -193,7 +211,8 @@ const toGroup = (
     amount: parts.reduce((total, { amount }) => total + amount, 0),
     contraAccountIds: [...new Set(accounts.map(({ id }) => id))],
     contraAccountText: joinAccountCodes(accounts.map(({ code }) => code)),
-    contraPartnerId: first.contraPartnerId,
+    contraPartnerId: composePartner(first, parts),
+    isInternal: first.isInternal,
     auto,
     // "Không tính" chosen on route 6.2 stays as well: `indicatorId` is then `null`.
     classification: chosen?.classification ?? auto.classification,
@@ -205,10 +224,11 @@ const toGroup = (
 };
 
 /**
- * Data-design 3.6 step 3: the parts of a cash line that go to the same indicator for the same
- * partner make one cash line. Có 1121 11.000.000 / Nợ 6427 10.000.000, Nợ 1331 1.000.000 is one
- * cash line of 11.000.000 when both contra accounts map to the same indicator. `kept`: the parts
- * that stay in the group they were in, whatever they map to.
+ * Data-design 3.6 step 3, by QT-78 b: the parts of a line of 111, 112, 113 that go to the same
+ * indicator make one cash line, but for money within the group of companies, which is never put
+ * with other money. Có 1121 11.000.000 / Nợ 6427 10.000.000, Nợ 1331 1.000.000 is one cash line of
+ * 11.000.000 when both contra accounts map to the same indicator. `kept`: the parts that stay in
+ * the group they were in, whatever they map to.
  */
 export const groupCashFlowParts = (
   parts: readonly IClassifiedCashFlowPart[],

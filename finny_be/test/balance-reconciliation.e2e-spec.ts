@@ -574,14 +574,89 @@ describe('Balance reconciliation (e2e)', () => {
       expect(old).toMatchObject({ status: Resolved, resolution: EDiscrepancyResolution.Manual });
     });
 
-    it('refuses a second marking, and an id that is no discrepancy here', async () => {
+    it('refuses a marking of a line already closed, and an id that is no discrepancy here', async () => {
       const { discrepancyId } = await onlyOpen();
       expect((await api.resolve(discrepancyId, resolveBody())).status).toBe(200);
+      const other = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        ConfirmDifference,
+      ]);
 
-      const again = await api.resolve(discrepancyId, resolveBody());
-      expect([again.status, again.code]).toEqual([409, EApiErrorCode.DiscrepancyAlreadyResolved]);
+      const refusals = [
+        await reconciliationApi(app, other).resolve(discrepancyId, resolveBody()),
+        await api.resolve(discrepancyId, resolveBody({ note: `${NOTE}, đã báo đội phát triển` })),
+      ];
+      expect(refusals.map(({ status, code }) => [status, code])).toEqual([
+        [409, EApiErrorCode.DiscrepancyAlreadyResolved],
+        [409, EApiErrorCode.DiscrepancyAlreadyResolved],
+      ]);
       const unknown = await api.resolve(books.january.id, resolveBody());
       expect([unknown.status, unknown.code]).toEqual([404, EApiErrorCode.DiscrepancyNotFound]);
+    });
+
+    it('answers the same marking sent again as the first time, and writes nothing more (FIN-01 mục 6, dòng 7)', async () => {
+      await runNight(app, nightOf(26));
+      const { discrepancyId } = await onlyOpen();
+      const file = await storeProof();
+      const body = resolveBody({ storedFileIds: [file.id] });
+      const readKept = async () => ({
+        lines: await app.prisma.balanceDiscrepancy.findMany({ orderBy: { id: 'asc' } }),
+        attachments: await app.prisma.balanceDiscrepancyAttachment.findMany({
+          orderBy: { id: 'asc' },
+        }),
+        file: await app.prisma.storedFile.findUniqueOrThrow({ where: { id: file.id } }),
+        logged: await app.prisma.auditLog.count(),
+        notices: (await readNotices(app, ceoId)).length,
+      });
+
+      const first = await api.resolve(discrepancyId, body);
+      const kept = await readKept();
+      const again = await api.resolve(discrepancyId, { ...body, note: `  ${NOTE} ` });
+
+      expect(resolvedSchema.parse(first.data)).toEqual({ closedCount: 2 });
+      expect(again.status).toBe(200);
+      expect(resolvedSchema.parse(again.data)).toEqual({ closedCount: 2 });
+      expect(await readKept()).toEqual(kept);
+      const withoutFile = await api.resolve(discrepancyId, resolveBody());
+      expect(withoutFile.code).toBe(EApiErrorCode.DiscrepancyAlreadyResolved);
+    });
+
+    it('marks once when the same person presses twice at the same moment', async () => {
+      const { discrepancyId } = await onlyOpen();
+      const file = await storeProof();
+      const body = resolveBody({ storedFileIds: [file.id] });
+
+      const replies = await Promise.all([
+        api.resolve(discrepancyId, body),
+        api.resolve(discrepancyId, body),
+        api.resolve(discrepancyId, body),
+      ]);
+
+      expect(replies.map(({ status, data }) => [status, data])).toEqual([
+        [200, { closedCount: 1 }],
+        [200, { closedCount: 1 }],
+        [200, { closedCount: 1 }],
+      ]);
+      expect(await app.prisma.balanceDiscrepancyAttachment.count()).toBe(1);
+      expect(
+        await app.prisma.auditLog.count({ where: { action: EAuditAction.ConfirmDifference } }),
+      ).toBe(1);
+    });
+
+    it('answers the marking sent again, and leaves open the line a later night found', async () => {
+      const { discrepancyId } = await onlyOpen();
+      await api.resolve(discrepancyId, resolveBody());
+      await runNight(app, nightOf(26));
+      const found = await onlyOpen();
+
+      const again = await api.resolve(discrepancyId, resolveBody());
+
+      expect(resolvedSchema.parse(again.data)).toEqual({ closedCount: 1 });
+      expect((await onlyOpen()).discrepancyId).toBe(found.discrepancyId);
+      // Marked in its turn, with the same note: each marking still answers the lines it closed.
+      await api.resolve(found.discrepancyId, resolveBody());
+      const later = await api.resolve(discrepancyId, resolveBody());
+      expect(resolvedSchema.parse(later.data)).toEqual({ closedCount: 1 });
     });
 
     it('is refused at a company that stopped, as "Tính lại số dư từ sổ" is (MSG-CHUNG-08)', async () => {

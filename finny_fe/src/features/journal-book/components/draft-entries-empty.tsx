@@ -6,14 +6,15 @@ import { BookEmptyState } from './book-empty-state';
 
 interface IDraftEntriesEmptyProps {
   year: number;
-  /** The search or a page past the last one hides entries that may exist. */
+  /** The search, a filter or a page past the last one hides entries that may exist. */
   isNarrowed: boolean;
   onClearFilters: () => void;
 }
 
 /**
- * The tab without an entry. The design draws neither case: both are built from the empty state of
- * the journal (Figma 1475:261440, 1475:262038).
+ * The tab without an entry: none of the fiscal year, or none the filters keep (UC 4.7, 10a). The
+ * design draws neither: both are built from the empty state of the journal (Figma 1475:261440,
+ * 1475:262038).
  */
 export const DraftEntriesEmpty = ({
   year,
@@ -25,9 +26,8 @@ export const DraftEntriesEmpty = ({
   if (isNarrowed) {
     return (
       <BookEmptyState
-        description={t('journal.empty.noMatch')}
         icon="search"
-        title={t('drafts.empty.noMatchTitle')}
+        title={t('common:list.noMatch')}
         action={
           <Button onClick={onClearFilters} variant="outline">
             {t('journal.empty.clearFilters')}

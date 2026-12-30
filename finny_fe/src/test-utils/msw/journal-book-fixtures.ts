@@ -9,8 +9,11 @@ import {
 } from '@finny/shared';
 
 import type {
+  IBookPrintHead,
+  ICancelledEntriesPrint,
   ICodedRef,
   IGeneralJournalLine,
+  IGeneralJournalPrint,
   IJournalEntryListItem,
   IJournalHistoryEntry,
   ILedgerIntegrity,
@@ -158,10 +161,20 @@ const draft: IJournalEntryListItem = {
 };
 
 /**
- * Figma 1475:254875: the four entries of fiscal year 2027 that are not on the books, numbered ones
- * first. The numbers are those of the design, which draws BT-2027-00003 on the journal as well.
+ * Figma 1475:254875: the four entries of fiscal year 2027 that are not on the books, in the order of
+ * UC 4.7 bước 10: the drafts, the newest day first, then the cancelled ones by number. The numbers
+ * are those of the design, which draws BT-2027-00003 on the journal as well.
  */
 export const journalEntryListFixtures: IJournalEntryListItem[] = [
+  {
+    ...draft,
+    id: 'je-draft-2',
+    postingDate: '2027-01-31',
+    expectedDocumentNumber: null,
+    description: 'Trả tiền dịch vụ phần mềm',
+    totalAmount: 12_700_000,
+  },
+  draft,
   {
     ...draft,
     id: 'je-cancelled-1',
@@ -190,20 +203,57 @@ export const journalEntryListFixtures: IJournalEntryListItem[] = [
     cancelledAt: '2027-01-27T08:20:00.000Z',
     cancelReason: 'Ghi trùng hóa đơn',
   },
-  draft,
-  {
-    ...draft,
-    id: 'je-draft-2',
-    postingDate: '2027-01-31',
-    expectedDocumentNumber: null,
-    description: 'Trả tiền dịch vụ phần mềm',
-    totalAmount: 12_700_000,
-  },
 ];
 
 export const journalEntryListPageFixture: IPaginatedResponse<IJournalEntryListItem> = {
   items: journalEntryListFixtures,
   meta: { page: 1, limit: GENERAL_JOURNAL_PAGE_SIZE, total: 4, totalPages: 1 },
+};
+
+const printHead: IBookPrintHead = {
+  companyName: 'Mindra',
+  printedBy: accountant.name,
+  printedAt: '2027-01-31T10:00:00.000Z',
+};
+
+/** Figma 1827:349092: "In" of the journal above, whose period is still open. */
+export const generalJournalPrintFixture: IGeneralJournalPrint = {
+  ...printHead,
+  range: { from: '2027-01-01', to: '2027-01-31' },
+  hasOpenPeriod: true,
+  lines: generalJournalLineFixtures.map((line) => ({
+    entryId: line.entryId,
+    entryNumber: line.entryNumber,
+    lineNo: line.lineNo,
+    postingDate: line.postingDate,
+    documentNumber: line.documentNumber,
+    description: line.description,
+    accountCode: line.account.code,
+    debit: line.debit,
+    credit: line.credit,
+  })),
+  totalDebit: 68_200_000,
+  totalCredit: 68_200_000,
+};
+
+/** Figma 1827:349973: "In" of the other tab, the two cancelled entries of 2027 by number. */
+export const cancelledEntriesPrintFixture: ICancelledEntriesPrint = {
+  ...printHead,
+  fiscalYear: 2027,
+  entries: journalEntryListFixtures
+    .filter(({ status }) => status === EJournalEntryStatus.Cancelled)
+    .map((entry) => ({
+      id: entry.id,
+      entryNumber: entry.entryNumber,
+      postingDate: entry.postingDate,
+      documentTypeName: 'Phiếu kế toán',
+      documentNumber: entry.documentNumber,
+      description: entry.description,
+      totalAmount: entry.totalAmount,
+      cancelledBy: entry.cancelledBy,
+      cancelledAt: entry.cancelledAt,
+      cancelReason: entry.cancelReason,
+    })),
 };
 
 /** The rent of the journal above: drafted by the accountant, posted by the chief accountant. */

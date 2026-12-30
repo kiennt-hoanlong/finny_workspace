@@ -7,8 +7,10 @@ import {
   EMisaEntryState,
   EPostingSuggestionKind,
   IBookRate,
+  ICancelledEntriesPrint,
   IGeneralJournalLine,
   IGeneralJournalMeta,
+  IGeneralJournalPrint,
   IJournalEntryCopy,
   IJournalEntryListItem,
   IJournalHistoryEntry,
@@ -160,6 +162,52 @@ export const journalEntryListItemSchema = z.strictObject({
   needsMisaReexport: z.boolean(),
   payrollMasked: z.boolean(),
 }) satisfies z.ZodType<IJournalEntryListItem>;
+
+const printHeadShape = {
+  companyName: z.string(),
+  printedBy: z.string(),
+  printedAt: momentSchema,
+};
+
+export const generalJournalPrintSchema = z.strictObject({
+  ...printHeadShape,
+  range: z.strictObject({ from: daySchema, to: daySchema }),
+  hasOpenPeriod: z.boolean(),
+  lines: z.array(
+    z.strictObject({
+      entryId: z.uuid(),
+      entryNumber: z.string(),
+      lineNo: z.number().int().positive(),
+      postingDate: daySchema,
+      documentNumber: z.string(),
+      description: z.string().nullable(),
+      accountCode: z.string(),
+      debit: z.number().int().nonnegative(),
+      credit: z.number().int().nonnegative(),
+    }),
+  ),
+  totalDebit: z.number().int(),
+  totalCredit: z.number().int(),
+}) satisfies z.ZodType<IGeneralJournalPrint>;
+
+export const cancelledEntriesPrintSchema = z.strictObject({
+  ...printHeadShape,
+  fiscalYear: z.number().int(),
+  entries: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      entryNumber: z.string().nullable(),
+      postingDate: daySchema,
+      documentTypeName: z.string().nullable(),
+      documentNumber: z.string().nullable(),
+      description: z.string().nullable(),
+      totalAmount: z.number().int().positive(),
+      cancelledBy: userRefSchema.nullable(),
+      cancelledAt: momentSchema.nullable(),
+      cancelReason: z.string().nullable(),
+    }),
+  ),
+}) satisfies z.ZodType<ICancelledEntriesPrint>;
 
 export const journalHistorySchema = z.array(
   z.strictObject({

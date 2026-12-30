@@ -18,20 +18,22 @@ export const ReasonField = ({ registration, error }: IReasonFieldProps) => {
   const { t } = useTranslation(['cashFlow', 'common']);
   const id = useId();
   const label = t('form.reason');
+  const limit = { field: label, max: CASH_FLOW_REASON_MAX_LENGTH };
 
   return (
     <Field data-invalid={Boolean(error)}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <LimitedInput
+        aria-describedby={error ? `${id}-error` : undefined}
         aria-invalid={Boolean(error)}
         autoComplete="off"
-        cutNote={t('common:input.cut', { field: label, max: CASH_FLOW_REASON_MAX_LENGTH })}
+        cutNote={t('common:input.cut', limit)}
         id={id}
         maxLength={CASH_FLOW_REASON_MAX_LENGTH}
         placeholder={t('form.reasonPlaceholder')}
         {...registration}
       />
-      {error ? <FieldError>{t(error, { max: CASH_FLOW_REASON_MAX_LENGTH })}</FieldError> : null}
+      {error ? <FieldError id={`${id}-error`}>{t(error, limit)}</FieldError> : null}
     </Field>
   );
 };

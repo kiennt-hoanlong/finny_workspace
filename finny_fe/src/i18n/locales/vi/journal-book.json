@@ -4,8 +4,8 @@
     "accounting": "Kế toán",
     "books": "Sổ sách",
     "form": "Mẫu {{code}}",
-    "company": "Công ty: {{company}}",
-    "companyScope": "Công ty: {{company}}, {{scope}}"
+    "company": "Pháp nhân: {{company}}",
+    "companyScope": "Pháp nhân: {{company}}, {{scope}}"
   },
   "tabs": {
     "label": "Sổ sách",
@@ -40,13 +40,10 @@
       "postedAt": "Ngày ghi sổ"
     },
     "empty": {
-      "title": "Chưa có bút toán đã ghi sổ",
-      "range": "Khoảng ngày {{range}} chưa có bút toán đã ghi sổ của công ty.",
+      "range": "Khoảng ngày {{range}} chưa có bút toán đã ghi sổ.",
       "company": "{{company}} chưa có bút toán nào. Hãy bấm Thêm bút toán",
-      "companyReadOnly": "{{company}} chưa có bút toán nào.",
+      "companyReadOnly": "{{company}} chưa có bút toán nào",
       "addEntry": "Thêm bút toán",
-      "noMatchTitle": "Không có dòng khớp bộ lọc",
-      "noMatch": "Hãy đổi từ khóa tìm hoặc bỏ bớt bộ lọc.",
       "clearFilters": "Bỏ lọc"
     }
   },
@@ -98,13 +95,44 @@
     },
     "empty": {
       "title": "Không có bút toán nháp hay đã hủy",
-      "description": "Năm tài chính {{year}} không có bút toán nháp hay bút toán đã hủy.",
-      "noMatchTitle": "Không có bút toán khớp bộ lọc"
+      "description": "Năm tài chính {{year}} không có bút toán nháp hay bút toán đã hủy."
     },
     "moreFilters": "Bộ lọc khác",
     "period": "Kỳ",
     "status": "Trạng thái",
     "all": "Tất cả"
+  },
+  "print": {
+    "open": "In",
+    "pending": "Đang in…",
+    "tooLong": "Bản in có hơn {{max}} dòng. Hãy thu hẹp điều kiện lọc rồi in lại",
+    "printedBy": "Người in: {{name}}",
+    "printedAt": "In lúc {{at}}",
+    "sign": "(Ký, ghi rõ họ tên)",
+    "signer": {
+      "bookkeeper": "Người lập sổ",
+      "chiefAccountant": "Kế toán trưởng",
+      "legalRepresentative": "Người đại diện theo pháp luật"
+    },
+    "journal": {
+      "empty": "Không có dòng nào để in. Hãy đổi điều kiện lọc",
+      "scope": "Từ {{from}} đến {{to}} · Bộ lọc: {{filters}}",
+      "openPeriod": "Kỳ chưa khóa, số liệu còn thay đổi",
+      "postingDate": "Ngày ghi sổ",
+      "filter": {
+        "allAccounts": "tất cả tài khoản",
+        "search": "tìm \"{{text}}\"",
+        "missingAttachment": "thiếu tệp",
+        "state": "trạng thái {{state}}",
+        "label": "nhãn {{label}}"
+      }
+    },
+    "cancelled": {
+      "title": "Bảng kê bút toán đã hủy",
+      "empty": "Không có bút toán đã hủy nào để in. Hãy chọn năm khác",
+      "scope": "Năm tài chính {{year}} · {{total}} bút toán đã hủy · không thể hiện trên sổ",
+      "total": "Tổng phát sinh"
+    }
   },
   "entry": {
     "breadcrumb": "Bút toán",

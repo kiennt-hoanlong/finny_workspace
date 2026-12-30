@@ -65,6 +65,14 @@ describe('MultiSelect', () => {
     expect(getField()).toHaveTextContent('VT Vật tư, XD Xây dựng');
   });
 
+  it('says the summary it is given in place of the names, once something is chosen', async () => {
+    render(<Harness summary="VT – XD" />);
+    const before = getField().textContent;
+    await userEvent.click(getField());
+    await userEvent.click(screen.getByRole('option', { name: 'XD Xây dựng' }));
+    expect([before, getField().textContent]).toEqual(['Chọn nhóm', 'VT – XD']);
+  });
+
   it('says that several options can be chosen, and which are', async () => {
     render(<Harness initial={['vt', 'xd']} />);
     await userEvent.click(getField());
