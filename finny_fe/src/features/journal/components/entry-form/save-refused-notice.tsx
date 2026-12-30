@@ -19,7 +19,7 @@ export const SaveRefusedNotice = ({ text, error }: ISaveRefusedNoticeProps) => {
   return (
     <Callout ref={showOnScreen} title={t('entryForm.saveFailed.title')} tone="destructive">
       <p>{text}</p>
-      <PayHolderLink issues={readJournalIssues(error)} size="sm" />
+      <PayHolderLink isInNotice issues={readJournalIssues(error)} />
     </Callout>
   );
 };
