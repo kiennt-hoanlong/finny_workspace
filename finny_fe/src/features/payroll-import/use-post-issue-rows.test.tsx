@@ -95,6 +95,23 @@ describe('usePostIssueRows (UC 4.16, 5a)', () => {
     ]);
   });
 
+  it('tells the row of the file alone to who may not see pay (QT-59 d)', async () => {
+    const params = { reference: null, employeeCode: null, fileLineNo: 2 };
+    const masked = issue(EJournalIssueCode.LineReferenceInactive, {
+      lineNo: 1,
+      field: 'departmentId',
+      params,
+    });
+
+    expect(await renderRows([masked])).toMatchObject([
+      {
+        employeeCode: '',
+        lineNo: 2,
+        text: 'Dòng 2 của tệp: phòng ban không dùng được. Hãy chọn phòng ban đang dùng',
+      },
+    ]);
+  });
+
   it('sends to the entry for what it has no sentence for', async () => {
     const params = { reference: 'X', employeeCode: 'NV012', fileLineNo: 2 };
     const unknown = issue(EJournalIssueCode.LineReferenceInactive, { field: 'taxCodeId', params });

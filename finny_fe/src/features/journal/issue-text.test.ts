@@ -211,6 +211,20 @@ describe('formatJournalIssue', () => {
     ).toBe(`Dòng 1: ${named} không dùng được. Hãy chọn ${kind} đang dùng`);
   });
 
+  it('says so without the code of one the server does not name', () => {
+    const params = { reference: null };
+
+    expect(
+      tell(
+        issue(EJournalIssueCode.LineReferenceInactive, {
+          lineNo: 1,
+          field: 'departmentId',
+          params,
+        }),
+      ),
+    ).toBe('Dòng 1: phòng ban không dùng được. Hãy chọn phòng ban đang dùng');
+  });
+
   it('names what the general part points to without a line (4e)', () => {
     const stopped = (field: string, reference: string) =>
       issue(EJournalIssueCode.EntryReferenceInactive, { field, params: { reference } });

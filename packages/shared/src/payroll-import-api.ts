@@ -337,7 +337,8 @@ export interface IPostedPayrollImport {
   documentNumbers: IPayrollNumberRange | null;
   /**
    * 5a: what keeps the others drafts. Each names its entry (`entryId`), the employee
-   * (`params.employeeCode`) and the row of the file (`params.fileLineNo`, `null` when not kept).
+   * (`params.employeeCode`, `null` when `payrollMasked`) and the row of the file
+   * (`params.fileLineNo`, `null` when not kept).
    */
   issues: IJournalIssue[];
 }

@@ -216,6 +216,7 @@
       "LINE_ACCOUNT_NOT_POSTABLE": "Line {{lineNo}}: account {{accountCode}} cannot be used. Choose an account in use without child accounts",
       "LINE_ACCOUNT_NOT_POSTABLE_SUBSTITUTE": "Line {{lineNo}}: account {{accountCode}} cannot be used. Choose an account in use without child accounts, such as {{substitute}}",
       "LINE_REFERENCE_INACTIVE": "Line {{lineNo}}: {{item}} {{reference}} cannot be used. Choose a different {{item}} in use",
+      "LINE_REFERENCE_UNNAMED": "Line {{lineNo}}: the {{item}} cannot be used. Choose a different {{item}} in use",
       "LINE_FUND_SOURCE_OTHER_ACCOUNT": "Line {{lineNo}}: fund source {{reference}} does not belong to account {{accountCode}}. Choose a fund source of account {{accountCode}}",
       "entryReference": {
         "documentTypeId": "Document type {{reference}} cannot be used. Choose a document type in use",

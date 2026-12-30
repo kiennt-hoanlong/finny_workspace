@@ -82,11 +82,12 @@ describe('composePayrollIssues (5a)', () => {
     severity: EJournalIssueSeverity.Error,
   };
 
+  const entries = [
+    { id: 'bt-1', employeeCode: 'NV012', fileLineNo: 2 },
+    { id: 'bt-2', employeeCode: 'NV015', fileLineNo: null },
+  ];
+
   it('names the draft of each issue, its employee and their row of the file', () => {
-    const entries = [
-      { id: 'bt-1', employeeCode: 'NV012', fileLineNo: 2 },
-      { id: 'bt-2', employeeCode: 'NV015', fileLineNo: null },
-    ];
     expect(
       composePayrollIssues(
         [
@@ -94,6 +95,7 @@ describe('composePayrollIssues (5a)', () => {
           { id: 'bt-2', issues: [locked] },
         ],
         entries,
+        { canSeePayroll: true },
       ),
     ).toEqual([
       {
@@ -103,6 +105,29 @@ describe('composePayrollIssues (5a)', () => {
       },
       { ...locked, entryId: 'bt-1', params: { employeeCode: 'NV012', fileLineNo: 2 } },
       { ...locked, entryId: 'bt-2', params: { employeeCode: 'NV015', fileLineNo: null } },
+    ]);
+  });
+
+  it('names neither the employee nor their department to who may not see pay (QT-59 d)', () => {
+    const outOfUse: IJournalIssue = {
+      code: EJournalIssueCode.LineReferenceInactive,
+      severity: EJournalIssueSeverity.Error,
+      lineNo: 1,
+      field: 'departmentId',
+      params: { reference: 'KTX' },
+    };
+    const refused = [{ id: 'bt-1', issues: [outOfUse, lacking] }];
+    expect(composePayrollIssues(refused, entries, { canSeePayroll: false })).toEqual([
+      {
+        ...outOfUse,
+        entryId: 'bt-1',
+        params: { reference: null, employeeCode: null, fileLineNo: 2 },
+      },
+      {
+        ...lacking,
+        entryId: 'bt-1',
+        params: { accountCode: '6421', employeeCode: null, fileLineNo: 2 },
+      },
     ]);
   });
 });
