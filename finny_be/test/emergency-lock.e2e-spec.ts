@@ -26,7 +26,9 @@ import {
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { removeRoleUrl } from './support/roles';
 import { userDetailSchema } from './support/schemas';
+import { versionOf } from './support/versions';
 
 const ADMIN_IP = '203.0.113.80';
 const USER_IP = '203.0.113.81';
@@ -98,6 +100,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
         isResignationMistaken: true,
         citizenId: null,
         acknowledged: ['RESIGNATION_MISTAKEN'],
+        updatedAt: await versionOf(app, 'employee', record.id),
       },
     });
     expect(reply.status).toBe(200);
@@ -381,7 +384,7 @@ describe('FIN-01 QT-10a e, UC 4.5 M1b: an account locked in an emergency (TASK-1
     await expectStillBarred(admin);
 
     const removed = await app.api.delete(
-      `/users/${admin.id}/company-roles/${group.mindra.id}/${ECompanyRole.CompanyAdmin}`,
+      await removeRoleUrl(app, admin.id, group.mindra.id, ECompanyRole.CompanyAdmin),
       { ...qt2, confirmPassword: PASSWORD },
     );
     expect(removed.status).toBe(204);

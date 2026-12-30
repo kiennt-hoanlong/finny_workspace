@@ -236,7 +236,7 @@ describe('CompanyRolesSection', () => {
     expect(requests).toEqual([
       {
         password: null,
-        body: { roles: [ECompanyRole.Requester] },
+        body: { roles: [ECompanyRole.Requester], expectedRoles: [ECompanyRole.Manager] },
         url: expect.stringContaining('/company-roles/c-2') as string,
       },
     ]);
@@ -318,7 +318,10 @@ describe('CompanyRolesSection', () => {
         text: `Đã gán vai trò Quản lý, Người lập phiếu cho ${NAME} tại Mindra. ${SIGNED_OUT}`,
       }),
     );
-    expect(requests[0]?.body).toEqual({ roles: [ECompanyRole.Manager, ECompanyRole.Requester] });
+    expect(requests[0]?.body).toEqual({
+      roles: [ECompanyRole.Manager, ECompanyRole.Requester],
+      expectedRoles: [],
+    });
   });
 
   it('greys the roles that need an employee record, with why (3j, TASK-1506)', async () => {
@@ -545,7 +548,10 @@ describe('CompanyRolesSection', () => {
     await save(dialog);
 
     await waitFor(() => expect(requests).toHaveLength(2));
-    expect(requests[1]?.body).toEqual({ roles: [ECompanyRole.Manager, ECompanyRole.Requester] });
+    expect(requests[1]?.body).toEqual({
+      roles: [ECompanyRole.Manager, ECompanyRole.Requester],
+      expectedRoles: [],
+    });
   });
 
   it('holds the choice while its answer is on the way', async () => {
@@ -584,6 +590,42 @@ describe('CompanyRolesSection', () => {
     expect(await dialog.findByRole('alert')).toHaveTextContent(text);
   });
 
+  const SAVED_AT = '2026-12-30T10:17:00.000Z';
+  const RECORD = ['USER_COMPANY_ROLE', NAME, 'Mindra'];
+
+  it.each([
+    [
+      'by someone else (MSG-CHUNG-02)',
+      EApiErrorCode.RecordChanged,
+      [...RECORD, 'Trần Thị B', 'COMPANY_ADMIN', SAVED_AT],
+      `Vai trò của ${NAME} tại Mindra đã được Trần Thị B, Quản trị, đổi lúc 17:17 30/12/2026. Hãy tải lại trang để xem bản mới nhất`,
+    ],
+    [
+      'by the caller in another tab (MSG-CHUNG-03)',
+      EApiErrorCode.RecordChangedByYou,
+      [...RECORD, SAVED_AT],
+      `Bạn vừa đổi vai trò của ${NAME} tại Mindra ở thẻ trình duyệt khác lúc 17:17 30/12/2026. Hãy tải lại trang để xem bản mới nhất`,
+    ],
+  ])(
+    'says in the dialog that the roles were changed %s (TASK-1568)',
+    async (_by, code, names, text) => {
+      const { answerWith, requests, onNotice } = renderSection([
+        composeBlock([ECompanyRole.Manager]),
+      ]);
+      answerWith(() => refuse(code, names));
+      const dialog = await openAssign();
+      await pick(dialog, 'Người lập phiếu');
+      await save(dialog);
+
+      expect(await dialog.findByRole('alert')).toHaveTextContent(text);
+      expect(requests[0]?.body).toEqual({
+        roles: [ECompanyRole.Requester],
+        expectedRoles: [ECompanyRole.Manager],
+      });
+      expect(onNotice).not.toHaveBeenCalled();
+    },
+  );
+
   it('asks the question of the backend when the pair is new to the page, then waits for "Lưu"', async () => {
     const { answerWith, requests } = renderSection([composeBlock([])]);
     answerWith(() => refuse(EApiErrorCode.DualRoleConfirmationRequired, ['Kế toán trưởng']));
@@ -602,7 +644,11 @@ describe('CompanyRolesSection', () => {
     await confirmPassword();
 
     await waitFor(() => expect(requests).toHaveLength(2));
-    expect(requests[1]?.body).toEqual({ roles: [ECompanyRole.Cashier], isDualRoleConfirmed: true });
+    expect(requests[1]?.body).toEqual({
+      roles: [ECompanyRole.Cashier],
+      expectedRoles: [],
+      isDualRoleConfirmed: true,
+    });
   });
 
   it.each([
@@ -726,7 +772,9 @@ describe('CompanyRolesSection', () => {
       {
         password: null,
         body: null,
-        url: expect.stringMatching(/\/company-roles\/c-2\/MANAGER$/) as string,
+        url: expect.stringMatching(
+          /\/company-roles\/c-2\/MANAGER\?expectedRoles=MANAGER$/,
+        ) as string,
       },
     ]);
   });
@@ -846,7 +894,7 @@ describe('CompanyRolesSection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Vẫn gỡ' }));
     await waitFor(() => expect(onNotice).toHaveBeenCalledTimes(1));
     expect(requests.map(({ url }) => new URL(url).search)).toEqual([
-      '?isDepartmentHeadConfirmed=true',
+      '?expectedRoles=MANAGER&isDepartmentHeadConfirmed=true',
     ]);
   });
 
@@ -861,6 +909,8 @@ describe('CompanyRolesSection', () => {
     answerWith(() => new HttpResponse(null, { status: 204 }));
     await userEvent.click(screen.getByRole('button', { name: 'Vẫn gỡ' }));
     await waitFor(() => expect(requests).toHaveLength(2));
-    expect(new URL(requests[1]?.url ?? '').search).toBe('?isDepartmentHeadConfirmed=true');
+    expect(new URL(requests[1]?.url ?? '').search).toBe(
+      '?expectedRoles=MANAGER&isDepartmentHeadConfirmed=true',
+    );
   });
 });

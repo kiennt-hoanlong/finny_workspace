@@ -20,6 +20,17 @@ export class AssignRolesDto implements IAssignRolesInput {
   @IsEnum(ECompanyRole, { each: true })
   roles!: ECompanyRole[];
 
+  @ApiPropertyOptional({
+    enum: ECompanyRole,
+    isArray: true,
+    description: 'The roles held at the company when the page was read; may be empty',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsEnum(ECompanyRole, { each: true })
+  expectedRoles?: ECompanyRole[];
+
   @ApiPropertyOptional({ description: 'The caller answered "Vẫn gán" to the question of 3d, 3g' })
   @IsOptional()
   @IsBoolean()
@@ -28,6 +39,19 @@ export class AssignRolesDto implements IAssignRolesInput {
 
 /** `DELETE /users/:id/company-roles/:companyId/:role` (removal flow of UC 4.9). */
 export class RemoveRoleQueryDto implements IRemoveRoleInput {
+  @ApiPropertyOptional({
+    enum: ECompanyRole,
+    isArray: true,
+    description: 'The roles held at the company when the page was read, the one removed included',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? [value] : value))
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsEnum(ECompanyRole, { each: true })
+  expectedRoles?: ECompanyRole[];
+
   @ApiPropertyOptional({ description: 'The caller answered "Vẫn gỡ" to the question of G2d' })
   @IsOptional()
   @Transform(parseBooleanFlag)

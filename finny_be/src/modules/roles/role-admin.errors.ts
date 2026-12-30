@@ -9,8 +9,9 @@ export const roleRefusal = (
   mentions: string[] = [],
 ): AppException => new AppException(HttpStatus.CONFLICT, code, message, { mentions });
 
-export const roleChanged = (): AppException =>
-  roleRefusal(EApiErrorCode.RoleChanged, 'Someone else changed this role. Reload the page.');
+/** Another save gave the same role first (3a; MSG-CHUNG-04). */
+export const roleAlreadyAssigned = (): AppException =>
+  roleRefusal(EApiErrorCode.RoleAlreadyAssigned, 'The role is already assigned');
 
 export const roleNotAssigned = (): AppException =>
   roleRefusal(EApiErrorCode.RoleNotAssigned, 'The role is not held there any more');

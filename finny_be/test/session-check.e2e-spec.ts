@@ -27,6 +27,7 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { answerOf, IOpenedSession, openSessionOf, PROFILE_ONLY, resign } from './support/resigned';
+import { readRoles, removeRoleUrl } from './support/roles';
 import {
   plainErrorSchema,
   sessionAccessSchema,
@@ -80,13 +81,16 @@ describe('FIN-01 UC 4.1 6a: asking whether the session still stands', () => {
   const assignRole = async (): Promise<void> => {
     const reply = await app.api.post(`/users/${qc.id}/company-roles/${group.mindra.id}`, {
       ...asAdmin(PASSWORD),
-      body: { roles: [ECompanyRole.ReportViewer] },
+      body: {
+        roles: [ECompanyRole.ReportViewer],
+        expectedRoles: await readRoles(app, qc.id, group.mindra.id),
+      },
     });
     expect(reply.status).toBe(204);
   };
   const removeRole = async (): Promise<void> => {
     const reply = await app.api.delete(
-      `/users/${qc.id}/company-roles/${group.mindra.id}/${ECompanyRole.Requester}`,
+      await removeRoleUrl(app, qc.id, group.mindra.id, ECompanyRole.Requester),
       asAdmin(),
     );
     expect(reply.status).toBe(204);
