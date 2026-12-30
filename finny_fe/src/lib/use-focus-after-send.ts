@@ -12,12 +12,25 @@ import { useLayoutEffect, useRef } from 'react';
  */
 export const useFocusAfterSend = (isPending: boolean): void => {
   const sender = useRef<HTMLElement | null>(null);
+  /** The button the browser took the focus off as it was disabled, until something else has it. */
+  const dropped = useRef<HTMLElement | null>(null);
 
-  // A layout effect: it runs before the browser takes the focus off the button just disabled.
+  // Chrome takes the focus off as React disables the button, before any effect can see who had it.
+  useLayoutEffect(() => {
+    const handleFocusOut = ({ target }: FocusEvent): void => {
+      const isDropped = target instanceof HTMLElement && target.matches(':disabled');
+      dropped.current = isDropped ? target : null;
+    };
+    document.addEventListener('focusout', handleFocusOut);
+    return () => document.removeEventListener('focusout', handleFocusOut);
+  }, []);
+
+  // A layout effect: it runs before the other browsers take the focus off the button.
   useLayoutEffect(() => {
     if (isPending) {
-      const { activeElement } = document;
-      sender.current = activeElement instanceof HTMLElement ? activeElement : null;
+      const { activeElement, body } = document;
+      const holder = activeElement === body ? dropped.current : activeElement;
+      sender.current = holder instanceof HTMLElement ? holder : null;
       return;
     }
     const lost = sender.current;

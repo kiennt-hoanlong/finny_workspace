@@ -206,6 +206,22 @@ Không ra dòng nào thì không phải làm gì. Có dòng thì mở trang chi 
 
 Dòng nhập được chọn "Dùng đối tác này" trong lúc bản cũ chạy không để lại mã cũ, như các dòng đã chọn trước bản này.
 
+### Quay về bản backend trước `20261230120200_fin03_walk_in_partner` khi đã có Khách lẻ
+
+Khách lẻ do lệnh ở [mục 13](#13-cập-nhật-dữ-liệu-nạp-sẵn) thêm vào, mang nguồn tạo `SEEDED` và không có người tạo (FIN-03 QT-37). Bản backend trước migration này không biết cả hai điều đó, nên trả lỗi mỗi khi phần đang đọc có Khách lẻ: danh bạ, trang chi tiết, ô chọn đối tác. Dữ liệu không hỏng. Trước khi quay về, tạm ẩn Khách lẻ trong `psql` (cách mở ở mục trên):
+
+```sql
+UPDATE "partners" SET "deletedAt" = now() WHERE "source" = 'SEEDED' AND "deletedAt" IS NULL;
+```
+
+Chứng từ đã chọn Khách lẻ giữ nguyên; trong lúc ẩn thì không chọn được Khách lẻ trên chứng từ mới. Sau khi bản mới chạy lại, cho hiện trở lại:
+
+```sql
+UPDATE "partners" SET "deletedAt" = NULL WHERE "source" = 'SEEDED';
+```
+
+Chưa chạy lệnh ở mục 13 thì chưa có dòng này, cả hai câu đều trả `UPDATE 0`. Lúc lệnh thêm Khách lẻ, tab trình duyệt mở từ trước còn chạy code cũ của trang web và cũng không đọc được dòng này: nhắc người dùng tải lại trang.
+
 ### Sau khi quay về bản backend trước `20261230120400_fin03_merge_moved_entries` rồi lên lại
 
 Cột `partner_merge_suggestions.movedEntryIds` ghi những bút toán nháp mà mỗi lần gộp đối tác đã chuyển sang đối tác giữ lại; "Xem bản chụp" ở thẻ Lịch sử gộp đọc cột này (FIN-03 4.3 bước 6). Bản backend trước migration này không ghi cột đó: lần gộp được xác nhận trong lúc nó chạy chỉ có số chứng từ đã chuyển, và bản chụp báo các chứng từ ấy "không hiện ở đây vì đã xóa hoặc thuộc pháp nhân bạn không có quyền Xem", dù chúng vẫn còn. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Đây là câu của chính migration, chỉ thêm điều kiện cuối: nó tìm lại các bút toán từ nhật ký cho những lần gộp còn trống cột này. Lần gộp không chuyển bút toán nào thì không bị đụng tới, `UPDATE 0` nghĩa là không có gì phải sửa, và chạy nhiều lần cũng không sao.

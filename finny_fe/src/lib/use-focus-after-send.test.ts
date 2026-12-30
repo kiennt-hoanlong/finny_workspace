@@ -35,6 +35,39 @@ describe('useFocusAfterSend', () => {
     expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
   });
 
+  it('gives it back in a browser that takes it off as soon as the button is disabled', () => {
+    const button = addButton();
+    const hook = renderHook((props: { isPending: boolean }) => useFocusAfterSend(props.isPending), {
+      initialProps: { isPending: false },
+    });
+    button.focus();
+    button.blur();
+    // As Chrome does while React disables the button: jsdom leaves the focus on it.
+    button.disabled = true;
+    button.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    hook.rerender({ isPending: true });
+    expect(document.body).toHaveFocus();
+
+    button.disabled = false;
+    hook.rerender({ isPending: false });
+
+    expect(button).toHaveFocus();
+  });
+
+  it('gives it to no button left before the request was sent', () => {
+    const button = addButton();
+    const hook = renderHook((props: { isPending: boolean }) => useFocusAfterSend(props.isPending), {
+      initialProps: { isPending: false },
+    });
+    button.focus();
+    button.blur();
+
+    hook.rerender({ isPending: true });
+    hook.rerender({ isPending: false });
+
+    expect(document.body).toHaveFocus();
+  });
+
   it('leaves a focus the user has moved meanwhile', () => {
     const hook = send(addButton());
     const other = addButton();
