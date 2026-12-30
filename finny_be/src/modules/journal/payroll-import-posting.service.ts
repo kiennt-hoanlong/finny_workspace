@@ -12,6 +12,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { fromDateColumn } from '../../database/date-column';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
+import { valuesOf } from '../audit-log/record-history.rules';
 import { JournalBatchPostingService } from './journal-batch-posting.service';
 import { typedNumberOf } from './journal-batch.rules';
 import { journalEntryErrors } from './journal-entry.errors';
@@ -112,7 +113,8 @@ export class PayrollImportPostingService {
           ? journalEntryErrors.periodLocked(fromDateColumn(draft.postingDate).slice(0, 7))
           : journalEntryErrors.postBlocked(issues);
       }
-      const importAudit = await this.state.markPosted(tx, actor, locked, posting);
+      const alone = { ...posting, entryId: draft.id };
+      const importAudit = await this.state.markPosted(tx, actor, locked, alone);
       return { result: undefined, auditEntries: [...auditEntries, importAudit] };
     });
   }
@@ -130,8 +132,8 @@ export class PayrollImportPostingService {
       companyId,
       entries.map(({ id }) => id),
     );
-    const isSentAgain = this.isSentAgain(locked, ask.version, actor.actorId);
-    if (!isSentAgain) {
+    const postedBefore = await this.findSamePress(tx, actor, locked, ask.version);
+    if (postedBefore === null) {
       if (drafts.length === 0) {
         throw payrollImportErrors.notDraft();
       }
@@ -148,7 +150,6 @@ export class PayrollImportPostingService {
       const importAudit = await this.state.markPosted(tx, actor, locked, posting);
       return { result: { ...posting, issues }, auditEntries: [...auditEntries, importAudit] };
     }
-    const postedBefore = isSentAgain ? await this.findLastPosting(tx, companyId, ask.id) : null;
     if (postedBefore === null) {
       throw payrollImportErrors.postBlocked(issues);
     }
@@ -156,33 +157,28 @@ export class PayrollImportPostingService {
   }
 
   /**
-   * The same press sent again by whoever made it, as after an answer that never came (FIN-01 mục 6
-   * dòng 7): what it posted the first time is not posted twice, and is told again.
+   * What this very press posted the first time, for whoever sends it again after an answer that never
+   * came (FIN-01 mục 6 dòng 7): it is not posted twice, and is told again. `null` for a press of its
+   * own. One version further does not tell the two apart: a draft deleted, or posted on its own page,
+   * moves the import on as well. The log says what became of the version read.
    */
-  private isSentAgain(
-    { status, version, postedById }: ILockedPayrollImport,
-    readVersion: number,
-    actorId: string,
-  ): boolean {
-    return (
-      status === EPayrollImportStatus.Posted &&
-      version === readVersion + 1 &&
-      postedById === actorId
-    );
-  }
-
-  private async findLastPosting(
+  private async findSamePress(
     tx: TTx,
-    companyId: string,
-    id: string,
+    { companyId, actorId }: IPayrollImportActor,
+    { id, status, version, postedById }: ILockedPayrollImport,
+    readVersion: number,
   ): Promise<TPayrollPosting | null> {
+    const isNext = status === EPayrollImportStatus.Posted && version === readVersion + 1;
+    if (!isNext || postedById !== actorId) {
+      return null;
+    }
     const line = await this.auditLog.findLastChange(tx, {
       objectType: EAuditObjectType.PayrollImport,
       objectId: id,
       companyId,
       actions: [EAuditAction.Post],
     });
-    return readLoggedPosting(line?.after);
+    return valuesOf(line?.before).version === readVersion ? readLoggedPosting(line?.after) : null;
   }
 
   /** The document numbers typed on the drafts of the import: Finny gives none of them. */

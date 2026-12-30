@@ -301,6 +301,26 @@ describe('The drafts of a payroll import (e2e)', () => {
       expect(await app.prisma.journalEntry.count({ where: { status: 'POSTED' } })).toBe(1);
     });
 
+    it('is a press of its own once another draft was deleted since it was posted (5c)', async () => {
+      const draft = await bench.importRows([NV012, NO_DEPARTMENT, { ...NV020, department: null }]);
+      const { payrollImport } = await bench.postImport(draft);
+      const { id, version } = await draftOf(draft.id, 'NV020');
+      expect((await bench.journal.remove(id, version)).status).toBe(204);
+
+      // One version further, as after a posting: this one posted nothing, and is not told it did.
+      const late = await bench.api.post(draft.id, payrollImport.version);
+      expect([late.status, late.code]).toEqual([409, EApiErrorCode.PayrollImportStale]);
+    });
+
+    it('is not told of a draft the same person posted on its own page meanwhile', async () => {
+      const draft = await bench.importRows([NV012, NO_DEPARTMENT]);
+      const { id, version } = await draftOf(draft.id, 'NV012');
+      expect((await bench.journal.post(id, version)).status).toBe(200);
+
+      const late = await bench.api.post(draft.id, draft.version);
+      expect([late.status, late.code]).toEqual([409, EApiErrorCode.PayrollImportStale]);
+    });
+
     it('stops as a whole for a company without its chief accountant', async () => {
       await app.prisma.company.update({
         where: { id: books.company.id },

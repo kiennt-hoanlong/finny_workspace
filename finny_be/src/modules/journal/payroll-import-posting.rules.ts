@@ -47,9 +47,13 @@ const loggedPostingSchema = z.object({
   entryCount: z.number(),
   entryNumbers: rangeSchema,
   documentNumbers: rangeSchema.nullish(),
+  entryId: z.never().optional(),
 });
 
-/** The posting as the log of the import keeps it (`PayrollImportStateService.markPosted`). */
+/**
+ * What "Ghi sổ lần nhập" did, as `PayrollImportStateService.markPosted` logs it. `null` for a draft
+ * posted on its own page, which the log names.
+ */
 export const readLoggedPosting = (after: unknown): TPayrollPosting | null => {
   const { data } = loggedPostingSchema.safeParse(after);
   return data === undefined

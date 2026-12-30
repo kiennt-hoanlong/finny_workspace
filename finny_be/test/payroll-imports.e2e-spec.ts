@@ -610,13 +610,12 @@ describe('Payroll imports (e2e)', () => {
 
     it('answers the same import to the same request sent again, at once or later', async () => {
       const key = randomUUID();
-      const replies = await Promise.all([
-        api.create(JULY, { key }),
-        api.create(JULY, { key }),
-        api.create(JULY, { key }),
-      ]);
+      // The same bytes: a workbook written again carries another time, and is another file.
+      const bytes = await composePayrollFile(JULY);
+      const send = () => api.upload(bytes, { key });
+      const replies = await Promise.all([send(), send(), send()]);
       expect(replies.map(({ status }) => status)).toEqual([201, 201, 201]);
-      const later = await api.create(JULY, { key });
+      const later = await send();
       const ids = [...replies, later].map(({ data }) => payrollImportSchema.parse(data).id);
       expect(new Set(ids).size).toBe(1);
       expect(await app.prisma.payrollImport.count()).toBe(1);
