@@ -6,6 +6,8 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import { BookPrintService } from './book-print.service';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalEntryListService } from './journal-entry-list.service';
+import { JournalEntryReadService } from './journal-entry-read.service';
+import { MisaVersionReadService } from './misa-version-read.service';
 
 const ROW: ICancelledEntryPrintRow = {
   id: 'bt-14',
@@ -33,6 +35,8 @@ describe('BookPrintService (UC 4.7 bước 7, 10)', () => {
     prisma as unknown as PrismaService,
     { readWhole: jest.fn() } as unknown as GeneralJournalService,
     { readCancelled } as unknown as JournalEntryListService,
+    { readDetail: jest.fn() } as unknown as JournalEntryReadService,
+    { readDetail: jest.fn() } as unknown as MisaVersionReadService,
     { record } as unknown as AuditLogService,
   );
   const user = { id: 'kt', activeCompanyId: 'mdr' } as IAuthUser;

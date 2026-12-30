@@ -33,7 +33,7 @@ const { Draft, Posted, Reversed } = EJournalEntryStatus;
  * cell of FIN-13 and an active company (FIN-01 QT-16.2); what is refused on a locked period is not
  * offered there. The page adds nothing of its own.
  *
- * - Print: an entry in the books.
+ * - Print: an entry of any status, a draft too (UC 4.2 bước 10, UC 4.7 bước 9), for whoever reads it.
  * - Duplicate, redo (QT-77): what `isCopyAllowed` says of the entry, for whoever sees all of it.
  * - Edit, delete, post a draft: one of a payroll import too, on its own (UC 4.16, 5d); posting is
  *   not offered on a locked period. The draft of a reversal, left from before v0.4.0 made them
@@ -55,13 +55,12 @@ export const composeAllowedActions = (check: IActionCheck): EJournalEntryAction[
   const canCopy = (copyKind: EJournalEntryCopyKind): boolean =>
     isCopyAllowed(copyKind, check) && !check.isMasked && canWrite(EPermissionAction.Create);
   const isNormal = kind === EJournalEntryKind.Normal;
-  const isInBooks = status !== Draft;
   const isEditableDraft = status === Draft && kind !== EJournalEntryKind.Reversal;
   const isPosted = status === Posted;
   const isOpenInBooks = (isPosted || status === Reversed) && !periodIsLocked;
 
   const offered: Record<EJournalEntryAction, boolean> = {
-    [EJournalEntryAction.Print]: isInBooks && can(EPermissionAction.View),
+    [EJournalEntryAction.Print]: can(EPermissionAction.View),
     [EJournalEntryAction.Duplicate]: canCopy(EJournalEntryCopyKind.Duplicate),
     [EJournalEntryAction.EditDraft]: isEditableDraft && canWrite(EPermissionAction.Update),
     [EJournalEntryAction.DeleteDraft]: status === Draft && canWrite(EPermissionAction.Delete),

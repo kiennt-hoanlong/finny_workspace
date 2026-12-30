@@ -17,6 +17,7 @@ export * from './entry-history-line';
 export * from './entry-info-card';
 export * from './entry-lines-card';
 export * from './entry-lines-table';
+export * from './entry-print';
 export * from './entry-related-card';
 export * from './entry-status-badge';
 export * from './general-journal';

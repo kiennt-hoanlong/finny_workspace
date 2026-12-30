@@ -1,4 +1,5 @@
 import {
+  EBooksVersion,
   FISCAL_YEAR_MAX,
   FISCAL_YEAR_MIN,
   IBookPrintHead,
@@ -8,6 +9,8 @@ import {
   IGeneralJournalPrint,
   IGeneralJournalPrintFilters,
   IGeneralJournalPrintLine,
+  IJournalEntryPrint,
+  IJournalEntryPrintInput,
   TGeneralJournalPrintInput,
 } from '@finny/shared';
 import { ApiProperty, OmitType, PickType } from '@nestjs/swagger';
@@ -19,7 +22,8 @@ import {
   GeneralJournalLineResponseDto,
   JournalEntryListItemResponseDto,
 } from './journal-entry-reads-response.dto';
-import { GeneralJournalQueryDto } from './journal-entry-reads.dto';
+import { BooksVersionField, GeneralJournalQueryDto } from './journal-entry-reads.dto';
+import { JournalEntryDetailResponseDto } from './journal-entry-response.dto';
 
 /** The filters of route 4.1 without its page: a print holds every row. */
 export class GeneralJournalPrintDto
@@ -32,6 +36,11 @@ export class CancelledEntriesPrintDto implements ICancelledEntriesPrintInput {
   @Min(FISCAL_YEAR_MIN)
   @Max(FISCAL_YEAR_MAX)
   fiscalYear!: number;
+}
+
+export class JournalEntryPrintDto implements IJournalEntryPrintInput {
+  @BooksVersionField()
+  version?: EBooksVersion;
 }
 
 class BookPrintHeadResponseDto implements IBookPrintHead {
@@ -100,6 +109,14 @@ export class GeneralJournalPrintResponseDto
 
   @ApiProperty()
   totalCredit!: number;
+}
+
+export class JournalEntryPrintResponseDto
+  extends BookPrintHeadResponseDto
+  implements IJournalEntryPrint
+{
+  @ApiProperty({ type: JournalEntryDetailResponseDto })
+  entry!: JournalEntryDetailResponseDto;
 }
 
 export class CancelledEntryPrintRowResponseDto

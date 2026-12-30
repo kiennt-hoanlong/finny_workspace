@@ -76,6 +76,7 @@ import {
   generalJournalPageFixture,
   generalJournalPrintFixture,
   journalEntryListPageFixture,
+  journalEntryPrintFixture,
   journalHistoryFixture,
   ledgerIntegrityFixture,
   MISA_EXPORT_FILE_TYPE,
@@ -623,6 +624,7 @@ export const handlers = [
   http.post('*/journal-entries/cancelled-prints', () =>
     HttpResponse.json(cancelledEntriesPrintFixture),
   ),
+  http.post('*/journal-entries/:id/prints', () => HttpResponse.json(journalEntryPrintFixture)),
   http.get('*/journal-entries/:id/history', () => HttpResponse.json(journalHistoryFixture)),
   http.get('*/misa-exports/new-partners', () => HttpResponse.json(misaNewPartnersFixture)),
   http.post('*/misa-exports/check', () => HttpResponse.json(misaExportCheckFixture)),

@@ -8,6 +8,8 @@ import {
   GENERAL_JOURNAL_PAGE_SIZE,
 } from '@finny/shared';
 
+import { postedJournalEntryDetailFixture } from './journal-fixtures';
+
 import type {
   IBookPrintHead,
   ICancelledEntriesPrint,
@@ -15,6 +17,7 @@ import type {
   IGeneralJournalLine,
   IGeneralJournalPrint,
   IJournalEntryListItem,
+  IJournalEntryPrint,
   IJournalHistoryEntry,
   ILedgerIntegrity,
   IMisaExport,
@@ -236,6 +239,12 @@ export const generalJournalPrintFixture: IGeneralJournalPrint = {
   })),
   totalDebit: 68_200_000,
   totalCredit: 68_200_000,
+};
+
+/** Figma 3424:604307: "In phiếu kế toán" of the posted rent. */
+export const journalEntryPrintFixture: IJournalEntryPrint = {
+  ...printHead,
+  entry: postedJournalEntryDetailFixture,
 };
 
 /** Figma 1827:349973: "In" of the other tab, the two cancelled entries of 2027 by number. */

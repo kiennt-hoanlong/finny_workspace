@@ -1,4 +1,5 @@
 import type {
+  EBooksVersion,
   IGeneralJournalLine,
   IGeneralJournalMeta,
   IMisaExport,
@@ -9,6 +10,12 @@ import type {
 export interface IGeneralJournalPage {
   items: IGeneralJournalLine[];
   meta: IGeneralJournalMeta;
+}
+
+export interface IJournalEntryPrintVariables {
+  id: string;
+  /** The version whose content goes on paper. */
+  version: EBooksVersion;
 }
 
 export interface ICreateMisaExportVariables {

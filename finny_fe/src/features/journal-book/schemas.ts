@@ -10,6 +10,7 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
+import { journalEntryDetailSchema } from '@/features/journal';
 import { codedRefSchema, paginatedSchema, paginationMetaSchema, userRefSchema } from '@/lib';
 
 import type {
@@ -18,6 +19,7 @@ import type {
   IGeneralJournalMeta,
   IGeneralJournalPrint,
   IJournalEntryListItem,
+  IJournalEntryPrint,
   IJournalHistoryEntry,
   ILedgerIntegrity,
   IMisaEntryStanding,
@@ -125,6 +127,12 @@ export const generalJournalPrintSchema = z.object({
   totalDebit: z.number(),
   totalCredit: z.number(),
 }) satisfies z.ZodType<IGeneralJournalPrint>;
+
+/** `POST /journal-entries/:id/prints`. */
+export const journalEntryPrintSchema = z.object({
+  ...bookPrintHeadShape,
+  entry: journalEntryDetailSchema,
+}) satisfies z.ZodType<IJournalEntryPrint>;
 
 /** `POST /journal-entries/cancelled-prints`. */
 export const cancelledEntriesPrintSchema = z.object({

@@ -3,6 +3,7 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EBooksVersion,
   IBookPrintHead,
   ICancelledEntriesPrint,
   ICancelledEntriesPrintInput,
@@ -10,6 +11,8 @@ import {
   IGeneralJournalPrint,
   IGeneralJournalPrintFilters,
   IGeneralJournalPrintLine,
+  IJournalEntryPrint,
+  IJournalEntryPrintInput,
   TGeneralJournalPrintInput,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
@@ -23,7 +26,9 @@ import { CODED_REF_SELECT } from './account-ledger.view';
 import { readBookIssuer } from './book-issuer';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalEntryListService } from './journal-entry-list.service';
+import { JournalEntryReadService } from './journal-entry-read.service';
 import { ledgerErrors } from './ledger-books.errors';
+import { MisaVersionReadService } from './misa-version-read.service';
 
 /** What a print leaves in the audit log: its name, the filters it was made under and its rows. */
 interface IPrintRecord {
@@ -36,9 +41,9 @@ interface IPrintRecord {
 const ROWS_READ = BOOK_PRINT_ROWS_MAX + 1;
 
 /**
- * UC 4.7 bước 7 and 10: the prints of "Sổ Nhật ký chung" and of the cancelled entries, for whoever
- * holds "Xem". Each is read as its screen is, so pay hidden there is hidden on paper (QT-59 d), and
- * leaves a line "In" in the audit log (FIN-21).
+ * UC 4.7 bước 7, 9 and 10: the prints of "Sổ Nhật ký chung", of the cancelled entries and of one
+ * entry, for whoever holds "Xem". Each is read as its screen is, so pay hidden there is hidden on
+ * paper (QT-59 d), and leaves a line "In" in the audit log (FIN-21).
  */
 @Injectable()
 export class BookPrintService {
@@ -46,6 +51,8 @@ export class BookPrintService {
     private readonly prisma: PrismaService,
     private readonly journal: GeneralJournalService,
     private readonly lists: JournalEntryListService,
+    private readonly entries: JournalEntryReadService,
+    private readonly misaEntries: MisaVersionReadService,
     private readonly auditLog: AuditLogService,
   ) {}
 
@@ -77,6 +84,25 @@ export class BookPrintService {
       rowCount: entries.length,
     });
     return { ...head, fiscalYear, entries };
+  }
+
+  /** "In phiếu kế toán": an entry of any status, as it is saved now, in the version asked for. */
+  async printEntry(
+    user: IAuthUser,
+    id: string,
+    { version = EBooksVersion.Original }: IJournalEntryPrintInput,
+    audit: IAuditContext,
+  ): Promise<IJournalEntryPrint> {
+    const entry =
+      version === EBooksVersion.Misa
+        ? (await this.misaEntries.readDetail(user, id)).entry
+        : await this.entries.readDetail(user, id);
+    const head = await this.issue(user, audit, {
+      screen: 'JOURNAL_ENTRY',
+      filter: { entryId: id, entryNumber: entry.entryNumber, version },
+      rowCount: entry.lines.length,
+    });
+    return { ...head, entry };
   }
 
   /** Of what the company sees only: an id of another one has no name here, and kept no line. */
@@ -122,7 +148,7 @@ export class BookPrintService {
     };
   }
 
-  /** The head of a print that may go out. No print goes out without its line in the audit log. */
+  /** The head of the print of a book, when it has rows and no more than a print holds. */
   private async release(
     user: IAuthUser,
     audit: IAuditContext,
@@ -134,6 +160,15 @@ export class BookPrintService {
     if (record.rowCount > BOOK_PRINT_ROWS_MAX) {
       throw ledgerErrors.printTooLong();
     }
+    return this.issue(user, audit, record);
+  }
+
+  /** The head of a print. None goes out without its line in the audit log. */
+  private async issue(
+    user: IAuthUser,
+    audit: IAuditContext,
+    record: IPrintRecord,
+  ): Promise<IBookPrintHead> {
     const { companyId, companyName, userName } = await readBookIssuer(this.prisma, user);
     const printedAt = new Date();
     await this.prisma.$transaction((tx) =>

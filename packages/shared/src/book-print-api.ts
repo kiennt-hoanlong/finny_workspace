@@ -1,8 +1,9 @@
 /**
- * FIN-13 UC 4.7 bước 7 and 10: what the routes that print answer, "Sổ Nhật ký chung" (mẫu S03a-DN)
- * and the list of the cancelled entries. A print holds every row at once, in the order of the
- * screen, and leaves a line "In" in the audit log (FIN-21). Amounts in dong are whole numbers. A day
- * is `YYYY-MM-DD`; a moment is an ISO 8601 string.
+ * FIN-13 UC 4.7 bước 7, 9 and 10: what the routes that print answer, "Sổ Nhật ký chung" (mẫu
+ * S03a-DN), "Sổ cái" and "Sổ chi tiết" (mẫu S03b-DN), the list of the cancelled entries and "Phiếu
+ * kế toán". A print holds every row at once, in the order of the screen, and leaves a line "In" in
+ * the audit log (FIN-21). Amounts in dong are whole numbers. A day is `YYYY-MM-DD`; a moment is an
+ * ISO 8601 string.
  */
 import type {
   IGeneralJournalLine,
@@ -10,6 +11,8 @@ import type {
   IGeneralJournalQuery,
   IJournalEntryListItem,
 } from './general-journal-api';
+import type { IJournalEntryDetail } from './journal-entry-detail';
+import type { EBooksVersion } from './misa-version';
 import type { ICodedRef } from './partner';
 import type { IUserRef } from './user';
 
@@ -57,6 +60,17 @@ export interface IGeneralJournalPrint
   /** A period of these days is open: the print says that its figures may still change. */
   hasOpenPeriod: boolean;
   lines: IGeneralJournalPrintLine[];
+}
+
+/** `POST /journal-entries/:id/prints`: "In phiếu kế toán" of an entry, whatever its status. */
+export interface IJournalEntryPrintInput {
+  /** The version of the books whose content is printed; the original when left out. */
+  version?: EBooksVersion;
+}
+
+/** The entry as its page in that version shows it to the reader: pay hidden there is hidden here. */
+export interface IJournalEntryPrint extends IBookPrintHead {
+  entry: IJournalEntryDetail;
 }
 
 /** `POST /journal-entries/cancelled-prints`: every cancelled entry of a fiscal year. */
