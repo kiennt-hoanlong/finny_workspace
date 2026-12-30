@@ -221,6 +221,7 @@ const printHead: IBookPrintHead = {
 export const generalJournalPrintFixture: IGeneralJournalPrint = {
   ...printHead,
   range: { from: '2027-01-01', to: '2027-01-31' },
+  filters: { account: null, documentType: null, partner: null, employee: null, createdBy: null },
   hasOpenPeriod: true,
   lines: generalJournalLineFixtures.map((line) => ({
     entryId: line.entryId,

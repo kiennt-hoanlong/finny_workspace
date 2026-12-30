@@ -173,6 +173,13 @@ const printHeadShape = {
 export const generalJournalPrintSchema = z.strictObject({
   ...printHeadShape,
   range: z.strictObject({ from: daySchema, to: daySchema }),
+  filters: z.strictObject({
+    account: codedRefSchema.nullable(),
+    documentType: codedRefSchema.nullable(),
+    partner: codedRefSchema.nullable(),
+    employee: codedRefSchema.nullable(),
+    createdBy: userRefSchema.nullable(),
+  }),
   hasOpenPeriod: z.boolean(),
   lines: z.array(
     z.strictObject({

@@ -101,6 +101,13 @@ const bookPrintHeadShape = {
 export const generalJournalPrintSchema = z.object({
   ...bookPrintHeadShape,
   range: z.object({ from: calendarDaySchema, to: calendarDaySchema }),
+  filters: z.object({
+    account: codedRefSchema.nullable(),
+    documentType: codedRefSchema.nullable(),
+    partner: codedRefSchema.nullable(),
+    employee: codedRefSchema.nullable(),
+    createdBy: userRefSchema.nullable(),
+  }),
   hasOpenPeriod: z.boolean(),
   lines: z.array(
     z.object({

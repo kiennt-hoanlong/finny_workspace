@@ -12,24 +12,40 @@ import { BookPrintButton } from './book-print-button';
 import { BookPrintSheet } from './book-print-sheet';
 import { BookPrintTable } from './book-print-table';
 
-import type { IGeneralJournalPrint, TGeneralJournalPrintInput } from '@finny/shared';
+import type {
+  IGeneralJournalPrint,
+  IGeneralJournalPrintFilters,
+  TGeneralJournalPrintInput,
+} from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 import type { IPrintColumn } from './book-print-table';
 
-/** The words of "Bộ lọc" in the head of a print: the version, then each filter that is on. */
+/**
+ * The words of "Bộ lọc" in the head of a print: the version and the account, then each filter that
+ * is on, by the name the server has for it.
+ */
 const getFilterText = (
   t: TFunction<'journalBook'>,
-  { version, q, missingAttachment, misaState, misaLabel }: TGeneralJournalPrintInput,
+  { version, q, missingAttachment, status, kind, misaState, misaLabel }: TGeneralJournalPrintInput,
+  { account, documentType, partner, employee, createdBy }: IGeneralJournalPrintFilters,
 ): string => {
+  const statusKey = version === EBooksVersion.Misa ? 'originalStatus' : 'status';
+  const party = partner ?? employee;
   const state = misaState && t(`standing.stateValue.${misaState}`);
   const label = misaLabel && t(`standing.labelValue.${misaLabel}`);
   return [
     t(`version.value.${version ?? EBooksVersion.Original}`),
-    // The screen has no filter by account, which the design says all the same (Figma 1827:349092).
-    t('print.journal.filter.allAccounts'),
+    account
+      ? t('print.journal.filter.account', { code: account.code, name: account.name })
+      : t('print.journal.filter.allAccounts'),
+    party && t('print.journal.filter.party', { code: party.code, name: party.name }),
     q && t('print.journal.filter.search', { text: q }),
     missingAttachment && t('print.journal.filter.missingAttachment'),
+    status && t(`print.journal.filter.${statusKey}`, { status: t(`status.${status}`) }),
+    kind && t('print.journal.filter.kind', { kind: t(`entry.kind.${kind}`) }),
+    documentType && t('print.journal.filter.documentType', { name: documentType.name }),
+    createdBy && t('print.journal.filter.createdBy', { name: createdBy.name }),
     state && t('print.journal.filter.state', { state }),
     label && t('print.journal.filter.label', { label }),
   ]
@@ -99,7 +115,7 @@ export const GeneralJournalPrintButton = () => {
           scope={t('print.journal.scope', {
             from: formatIsoAsVnDate(ready.print.range.from),
             to: formatIsoAsVnDate(ready.print.range.to),
-            filters: getFilterText(t, ready.input),
+            filters: getFilterText(t, ready.input, ready.print.filters),
           })}
         >
           <JournalPrintTable print={ready.print} />

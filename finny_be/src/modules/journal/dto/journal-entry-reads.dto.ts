@@ -168,10 +168,10 @@ export class GeneralJournalQueryDto extends BookPageQueryDto implements IGeneral
   @OptionalIdField('A voucher type of FIN-02')
   documentTypeId?: string;
 
-  @OptionalIdField('The lines of this account')
+  @OptionalIdField('The lines of this account and of those below it')
   accountId?: string;
 
-  @OptionalIdField('The lines that name this partner')
+  @OptionalIdField('The lines that name this partner, or one merged into it (QT-37)')
   partnerId?: string;
 
   @OptionalIdField('The lines that name this employee; payroll lines hidden from the caller stay')

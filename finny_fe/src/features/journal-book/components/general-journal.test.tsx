@@ -275,7 +275,9 @@ describe('GeneralJournal', () => {
     it('8b offers "Bỏ lọc" and "Thêm bút toán" when the filters keep nothing (Figma 1475:262038)', async () => {
       const user = userEvent.setup();
       answerWith(generalJournalNoMatchPageFixture);
-      const { lastUrl } = renderJournal('?period=ap-2026-12&q=thuê&missingAttachment=true');
+      const { lastUrl } = renderJournal(
+        '?period=ap-2026-12&q=thuê&missingAttachment=true&status=POSTED&kind=NORMAL&documentType=dt-pkt&account=acc-331&employee=emp-12&createdBy=u-kt',
+      );
 
       expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
       expect(screen.queryByText(/^Khoảng ngày/)).not.toBeInTheDocument();
@@ -287,6 +289,15 @@ describe('GeneralJournal', () => {
       await user.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
       // The period is not a filter: it stays.
       expect(lastUrl()).toBe('?period=ap-2026-12');
+    });
+
+    it('8b keeps the days chosen in place of a period as well', async () => {
+      answerWith(generalJournalNoMatchPageFixture);
+      const { lastUrl } = renderJournal('?from=2027-01-10&to=2027-01-20&partner=pt-150');
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Bỏ lọc' }));
+
+      expect(lastUrl()).toBe('?from=2027-01-10&to=2027-01-20');
     });
 
     it('offers the way back from a page past the last one', async () => {

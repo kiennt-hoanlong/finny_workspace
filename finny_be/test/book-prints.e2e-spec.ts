@@ -206,6 +206,36 @@ describe('Prints of the books (e2e)', () => {
       );
     });
 
+    it('names the filters it was made under, which its head says (bước 7)', async () => {
+      await post(on('2027-01-12'));
+      const january = { periodId: books.january.id };
+      const refOf = ({ id, code, name }: { id: string; code: string; name: string }) => ({
+        id,
+        code,
+        name,
+      });
+
+      const narrowed = await readJournalPrint({
+        ...january,
+        accountId: books.accounts.payable.id,
+        documentTypeId: books.voucherType.id,
+        partnerId: books.partners.songHong.id,
+        createdById: books.accountant.userId,
+      });
+
+      expect(narrowed.lines).toHaveLength(1);
+      expect(narrowed.filters).toEqual({
+        account: refOf(books.accounts.payable),
+        documentType: refOf(books.voucherType),
+        partner: refOf(books.partners.songHong),
+        employee: null,
+        createdBy: { id: books.accountant.userId, name: 'Lê Thị Bình' },
+      });
+      expect(Object.values((await readJournalPrint(january)).filters)).toEqual(
+        Array.from({ length: 5 }, () => null),
+      );
+    });
+
     it('QT-57 h: prints the version asked for', async () => {
       const id = await post(on('2027-01-12'));
       const chief = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [

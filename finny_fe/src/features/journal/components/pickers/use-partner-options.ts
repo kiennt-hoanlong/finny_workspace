@@ -35,6 +35,8 @@ export interface IPartnerOptions {
   /** The server matched the rows on more than their code and name: none of them is hidden. */
   isListed: TLookupFilter;
   isLoading: boolean;
+  /** The partner chosen is still being read by its id. */
+  isValueLoading: boolean;
   /** What is typed matches no partner, or the search failed. */
   isWithoutMatch: boolean;
   /** What is typed, once the server has answered that no partner matches it. */
@@ -118,6 +120,7 @@ export const usePartnerOptions = ({
     ),
     isListed: (option) => !isLoading && resultIds.has(option.value),
     isLoading,
+    isValueLoading: read.isLoading,
     isWithoutMatch: search.isError || hasNoResult,
     unmatched: hasNoResult && !isLoading && !search.isError ? query : null,
     error: search.error,

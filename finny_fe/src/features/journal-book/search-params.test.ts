@@ -1,11 +1,14 @@
 import {
   EBooksVersion,
+  EJournalEntryKind,
   EJournalEntryStatus,
   EMisaEntryLabel,
   EMisaEntryState,
 } from '@finny/shared';
 
 import {
+  countMoreFilters,
+  getJournalDays,
   isDraftEntriesFiltered,
   isGeneralJournalFiltered,
   toDraftEntriesPath,
@@ -19,9 +22,18 @@ import type { TGeneralJournalParams } from './search-params';
 const opened: TGeneralJournalParams = {
   version: EBooksVersion.Original,
   period: null,
+  from: null,
+  to: null,
   q: '',
   page: 1,
   missingAttachment: false,
+  status: null,
+  kind: null,
+  documentType: null,
+  account: null,
+  partner: null,
+  employee: null,
+  createdBy: null,
   misaState: null,
   misaLabel: null,
 };
@@ -50,6 +62,49 @@ describe('toGeneralJournalQuery', () => {
 
   it('asks for the first page when the address holds a page before it', () => {
     expect(toGeneralJournalQuery({ ...opened, page: -2 }).page).toBe(1);
+  });
+
+  it('asks for the days in place of the period, and not for half of a range', () => {
+    const days = { from: '2027-01-10', to: '2027-02-05' };
+
+    expect(toGeneralJournalQuery({ ...opened, period: 'ap-2026-12', ...days })).toEqual({
+      page: 1,
+      ...days,
+      q: '',
+      missingAttachment: false,
+    });
+    expect(toGeneralJournalQuery({ ...opened, period: 'ap-2026-12', from: days.from })).toEqual({
+      page: 1,
+      periodId: 'ap-2026-12',
+      q: '',
+      missingAttachment: false,
+    });
+  });
+
+  it('asks by each box of "Bộ lọc khác" under the name the server has for it (UC 4.7 bước 8)', () => {
+    expect(
+      toGeneralJournalQuery({
+        ...opened,
+        status: EJournalEntryStatus.Reversed,
+        kind: EJournalEntryKind.Reversal,
+        documentType: 'dt-pkt',
+        account: 'acc-331',
+        partner: 'pt-150',
+        employee: 'emp-12',
+        createdBy: 'u-kt',
+      }),
+    ).toEqual({
+      page: 1,
+      q: '',
+      missingAttachment: false,
+      status: 'REVERSED',
+      kind: 'REVERSAL',
+      documentTypeId: 'dt-pkt',
+      accountId: 'acc-331',
+      partnerId: 'pt-150',
+      employeeId: 'emp-12',
+      createdById: 'u-kt',
+    });
   });
 
   it('asks for the MISA version, its state and its label (UC 4.18 bước 1)', () => {
@@ -89,15 +144,42 @@ describe('toGeneralJournalPath', () => {
   });
 });
 
+describe('getJournalDays', () => {
+  it('has the two days of the address, in order, and nothing for one of them', () => {
+    const days = { from: '2027-01-10', to: '2027-01-20' };
+
+    expect(getJournalDays(days)).toEqual(days);
+    expect(getJournalDays({ from: days.to, to: days.from })).toEqual(days);
+    expect(getJournalDays({ from: days.from, to: null })).toBeNull();
+    expect(getJournalDays(opened)).toBeNull();
+  });
+});
+
+describe('countMoreFilters', () => {
+  it('counts the boxes in use: the partner and the employee are one', () => {
+    const { Posted } = EJournalEntryStatus;
+    const boxes = { status: Posted, kind: EJournalEntryKind.Normal, account: 'acc-331' };
+
+    expect([
+      countMoreFilters({ ...opened, q: 'thuê', missingAttachment: true, period: 'ap-2026-12' }),
+      countMoreFilters({ ...opened, ...boxes }),
+      countMoreFilters({ ...opened, partner: 'pt-150', employee: 'emp-12' }),
+      countMoreFilters({ ...opened, documentType: 'dt-pkt', createdBy: 'u-kt' }),
+    ]).toEqual([0, 3, 1, 2]);
+  });
+});
+
 describe('isGeneralJournalFiltered', () => {
-  it('counts the search and the mark, and not the period', () => {
+  it('counts the search, the mark and the boxes, and not the days', () => {
     expect([
       isGeneralJournalFiltered(opened),
       isGeneralJournalFiltered({ ...opened, period: 'ap-2026-12', page: 2 }),
+      isGeneralJournalFiltered({ ...opened, from: '2027-01-10', to: '2027-01-20' }),
       isGeneralJournalFiltered({ ...opened, q: '   ' }),
       isGeneralJournalFiltered({ ...opened, q: 'thuê' }),
       isGeneralJournalFiltered({ ...opened, missingAttachment: true }),
-    ]).toEqual([false, false, false, true, true]);
+      isGeneralJournalFiltered({ ...opened, createdBy: 'u-kt' }),
+    ]).toEqual([false, false, false, false, true, true, true]);
   });
 
   it('counts the state and the label in the MISA version alone, and not the version', () => {

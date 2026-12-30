@@ -23,6 +23,7 @@
     "title": "General journal",
     "search": "Search by document number, description",
     "period": "Date range",
+    "otherDays": "Other dates",
     "missingAttachment": "Missing file",
     "cardTitle": "General journal · {{company}}",
     "summary": "{{range}} · lines: {{total}}",
@@ -47,9 +48,24 @@
       "clearFilters": "Clear filters"
     }
   },
+  "days": {
+    "from": "From",
+    "to": "To",
+    "pickFrom": "Pick the first day",
+    "pickTo": "Pick the last day",
+    "required": "Choose a day",
+    "order": "The first day must be on or before the last day. Choose again"
+  },
   "moreFilters": {
     "title": "More filters",
-    "titleOn": "More filters ({{total}})"
+    "titleOn": "More filters ({{total}})",
+    "status": "Status",
+    "originalStatus": "Status in the original version",
+    "kind": "Entry type",
+    "documentType": "Document type",
+    "account": "Account",
+    "party": "Party",
+    "createdBy": "Created by"
   },
   "version": {
     "label": "Version",
@@ -62,7 +78,6 @@
     "state": "Status",
     "label": "Labels",
     "none": "—",
-    "all": "All",
     "stateValue": {
       "OPEN": "Not closed",
       "CLOSED": "Closed"
@@ -123,8 +138,15 @@
       "postingDate": "Posting date",
       "filter": {
         "allAccounts": "all accounts",
+        "account": "account {{code}} {{name}}",
         "search": "search \"{{text}}\"",
         "missingAttachment": "missing file",
+        "status": "status {{status}}",
+        "originalStatus": "status in the original version {{status}}",
+        "kind": "entry type {{kind}}",
+        "documentType": "document type {{name}}",
+        "party": "party {{code}} {{name}}",
+        "createdBy": "created by {{name}}",
         "state": "status {{state}}",
         "label": "label {{label}}"
       }

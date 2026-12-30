@@ -55,7 +55,9 @@ export interface IGeneralJournalQuery {
   status?: TOnBookEntryStatus;
   kind?: EJournalEntryKind;
   documentTypeId?: string;
+  /** The lines of the account and of every one below it, as in its ledger. */
   accountId?: string;
+  /** Counts the lines posted for the partners merged into it, as "Sổ chi tiết" does (QT-37). */
   partnerId?: string;
   /** Not applied to payroll lines for a caller who may not read them (QT-59 d). */
   employeeId?: string;

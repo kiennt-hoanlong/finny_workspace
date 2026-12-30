@@ -125,6 +125,26 @@ describe('useAnchoredPosition', () => {
     expect(screen.getByTestId('popup').style.left).toBe('200px');
   });
 
+  it('tells a panel the room it has, and places it by the height it then takes', () => {
+    const anchorTop = window.innerHeight - 100;
+    // Like the CSS: 2000px of content, never more than --popup-available-height.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function getBox(
+      this: HTMLElement,
+    ) {
+      if (this.tagName === 'BUTTON') return new DOMRect(200, anchorTop, 100, 32);
+      const room = this.style.getPropertyValue('--popup-available-height');
+      return new DOMRect(0, 0, 220, room ? Number.parseFloat(room) : 2000);
+    });
+    render(<Harness isOpen />);
+    const { style, dataset } = screen.getByTestId('popup');
+    expect([dataset.side, style.getPropertyValue('--popup-available-height')]).toEqual([
+      'top',
+      `${anchorTop - 4}px`,
+    ]);
+    // From the top edge of the viewport to the gap above the anchor; the margin adds the gap.
+    expect(style.top).toBe('-4px');
+  });
+
   it('lines the end edges up again when the open popup grows, keeping its side and top', () => {
     const resizes = stubResizeObserver();
     // The anchor's bottom is 168px above the bottom of the viewport: a 115px popup fits below.

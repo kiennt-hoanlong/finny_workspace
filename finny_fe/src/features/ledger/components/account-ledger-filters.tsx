@@ -3,14 +3,13 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AccountPicker, PartnerPicker } from '@/features/journal';
-import { BookSearchInput } from '@/features/journal-book';
+import { BookDayFields, BookSearchInput } from '@/features/journal-book';
 import { cn, Field, FieldLabel } from '@mindra-ui';
 
 import { PARTNER_CODE_MODES } from '../search-params';
 import styles from './account-ledger.module.css';
 import { FilterSelect } from './balance-filter-fields';
 import { BooksVersionField } from './books-version-field';
-import { LedgerDayFields } from './ledger-day-fields';
 import { SubLedgerMoreFilters } from './sub-ledger-more-filters';
 
 import type { EBooksVersion, ICodedRef, ILedgerDayRange } from '@finny/shared';
@@ -122,7 +121,7 @@ export const AccountLedgerFilters = ({
           />
         </>
       ) : null}
-      <LedgerDayFields days={days} onChange={(next) => change(next)} />
+      <BookDayFields className={styles.day} days={days} onChange={(next) => change(next)} />
       {kind === 'sub' ? <SubLedgerMoreFilters filters={filters} onChange={change} /> : null}
     </div>
   );

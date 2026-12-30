@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { getErrorTextKey } from '@/lib';
-import { Field, FieldLabel, Lookup } from '@mindra-ui';
+import { cn, Field, FieldLabel, Lookup } from '@mindra-ui';
 
 import { formatCodeAndName } from './picker-lookup';
 import styles from './picker.module.css';
@@ -20,7 +20,7 @@ const formatSelected = (option: ILookupOption): string =>
 
 interface IFilterPickerFieldProps extends Pick<
   ComponentProps<typeof Lookup>,
-  'filterOption' | 'maxLength' | 'onOpenChange' | 'onQueryChange'
+  'className' | 'filterOption' | 'maxLength' | 'onOpenChange' | 'onQueryChange'
 > {
   /** What it narrows by, such as "Phòng ban". */
   label: string;
@@ -48,6 +48,7 @@ export const FilterPickerField = ({
   isValueLoading = isLoading,
   error,
   onQueryChange,
+  className,
   ...props
 }: IFilterPickerFieldProps) => {
   const { t } = useTranslation('journal');
@@ -66,7 +67,7 @@ export const FilterPickerField = ({
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Lookup
-        className={styles.picker}
+        className={cn(styles.picker, className)}
         codeLabel={t('pickers.filter.code')}
         emptyText={t(error ? getErrorTextKey(error) : 'list.noMatch', { ns: 'common' })}
         formatSelected={formatSelected}

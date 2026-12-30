@@ -4,7 +4,7 @@ import { useWritePermission } from '@/features/access';
 import { useAccountingOverviewQuery } from '@/features/journal';
 
 import { useGeneralJournalQuery } from './hooks';
-import { toGeneralJournalQuery } from './search-params';
+import { getJournalDays, toGeneralJournalQuery } from './search-params';
 import { useGeneralJournalParams } from './use-general-journal-params';
 
 import type { EBooksVersion, IAccountingOverviewPeriod } from '@finny/shared';
@@ -23,7 +23,7 @@ interface IMisaPeriods {
   periods: readonly IAccountingOverviewPeriod[];
   /** The period today falls in, else the newest one; `''` for a company without a period. */
   currentPeriodId: string;
-  /** The period the journal shows. */
+  /** The period the journal shows, or the one its first day falls in. */
   shownPeriodId: string;
 }
 
@@ -41,12 +41,16 @@ export const useMisaPeriods = (): IMisaPeriods | null => {
   const { periods } = overview;
   const { canExportMisa } = journal.meta;
   const currentPeriodId = overview.currentPeriodId ?? periods[0]?.id ?? '';
+  const firstDay = getJournalDays(params)?.from ?? null;
+  const ofFirstDay = periods.find(
+    ({ startDate, endDate }) => firstDay !== null && startDate <= firstDay && firstDay <= endDate,
+  );
   return {
     canExport: canExportMisa && isWritable,
     canDownload: canExportMisa,
     version: params.version,
     periods,
     currentPeriodId,
-    shownPeriodId: params.period ?? currentPeriodId,
+    shownPeriodId: ofFirstDay?.id ?? params.period ?? currentPeriodId,
   };
 };

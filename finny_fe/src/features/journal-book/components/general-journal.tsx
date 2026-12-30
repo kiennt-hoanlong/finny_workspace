@@ -9,6 +9,7 @@ import { formatDayRange } from '../format';
 import { useGeneralJournalQuery } from '../hooks';
 import {
   isGeneralJournalFiltered,
+  NO_GENERAL_JOURNAL_FILTERS,
   toGeneralJournalPath,
   toGeneralJournalQuery,
 } from '../search-params';
@@ -41,13 +42,7 @@ export const GeneralJournal = ({ loading, forbidden, renderError }: IGeneralJour
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
 
   const handleClearFilters = (): void => {
-    void setParams({
-      q: null,
-      missingAttachment: null,
-      misaState: null,
-      misaLabel: null,
-      page: null,
-    });
+    void setParams(NO_GENERAL_JOURNAL_FILTERS);
   };
   const handlePageChange = (page: number): void => {
     void setParams({ page });

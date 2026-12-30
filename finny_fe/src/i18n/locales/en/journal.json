@@ -87,6 +87,10 @@
       "outOfUse": "{{name}} · Inactive",
       "closed": "{{name}} · Closed"
     },
+    "party": {
+      "partners": "Partners",
+      "employees": "Employees"
+    },
     "attachment": {
       "choose": "Choose files",
       "remove": "Remove",

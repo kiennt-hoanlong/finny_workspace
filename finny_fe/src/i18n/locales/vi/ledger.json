@@ -35,13 +35,7 @@
     "partnerCodeMode": {
       "current": "Mã hiện tại",
       "posted": "Mã lúc ghi sổ"
-    },
-    "fromDay": "Từ ngày",
-    "toDay": "Đến ngày",
-    "pickFromDay": "Chọn từ ngày",
-    "pickToDay": "Chọn đến ngày",
-    "dayRequired": "Hãy chọn ngày",
-    "daysOrder": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"
+    }
   },
   "column": {
     "account": "Tài khoản",

@@ -35,13 +35,7 @@
     "partnerCodeMode": {
       "current": "Current code",
       "posted": "Code when posted"
-    },
-    "fromDay": "From",
-    "toDay": "To",
-    "pickFromDay": "Pick the first day",
-    "pickToDay": "Pick the last day",
-    "dayRequired": "Choose a day",
-    "daysOrder": "The first day must be on or before the last day. Choose again"
+    }
   },
   "column": {
     "account": "Account",

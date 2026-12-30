@@ -23,6 +23,7 @@
     "title": "Sổ Nhật ký chung",
     "search": "Tìm theo số chứng từ, diễn giải",
     "period": "Khoảng thời gian",
+    "otherDays": "Khoảng ngày khác",
     "missingAttachment": "Thiếu tệp",
     "cardTitle": "Nhật ký chung · {{company}}",
     "summary": "{{range}} · {{total}} dòng phát sinh",
@@ -47,9 +48,24 @@
       "clearFilters": "Bỏ lọc"
     }
   },
+  "days": {
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "pickFrom": "Chọn từ ngày",
+    "pickTo": "Chọn đến ngày",
+    "required": "Hãy chọn ngày",
+    "order": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"
+  },
   "moreFilters": {
     "title": "Bộ lọc khác",
-    "titleOn": "Bộ lọc khác ({{total}})"
+    "titleOn": "Bộ lọc khác ({{total}})",
+    "status": "Trạng thái",
+    "originalStatus": "Trạng thái ở version gốc",
+    "kind": "Loại bút toán",
+    "documentType": "Loại chứng từ",
+    "account": "Tài khoản",
+    "party": "Đối tượng",
+    "createdBy": "Người lập"
   },
   "version": {
     "label": "Version",
@@ -62,7 +78,6 @@
     "state": "Trạng thái",
     "label": "Nhãn",
     "none": "—",
-    "all": "Tất cả",
     "stateValue": {
       "OPEN": "Chưa chốt",
       "CLOSED": "Đã chốt"
@@ -123,8 +138,15 @@
       "postingDate": "Ngày ghi sổ",
       "filter": {
         "allAccounts": "tất cả tài khoản",
+        "account": "tài khoản {{code}} {{name}}",
         "search": "tìm \"{{text}}\"",
         "missingAttachment": "thiếu tệp",
+        "status": "trạng thái {{status}}",
+        "originalStatus": "trạng thái ở version gốc {{status}}",
+        "kind": "loại bút toán {{kind}}",
+        "documentType": "loại chứng từ {{name}}",
+        "party": "đối tượng {{code}} {{name}}",
+        "createdBy": "người lập {{name}}",
         "state": "trạng thái {{state}}",
         "label": "nhãn {{label}}"
       }

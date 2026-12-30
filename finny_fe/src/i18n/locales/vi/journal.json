@@ -87,6 +87,10 @@
       "outOfUse": "{{name}} · Ngừng dùng",
       "closed": "{{name}} · Đã đóng"
     },
+    "party": {
+      "partners": "Đối tác",
+      "employees": "Nhân viên"
+    },
     "attachment": {
       "choose": "Chọn tệp",
       "remove": "Bỏ tệp",
