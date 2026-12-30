@@ -139,6 +139,7 @@
     "summary": "{{description}} · {{count}} người đang giữ",
     "editing": "{{summary}} · đang sửa",
     "module": "Phân hệ",
+    "row": "{{code}} {{name}}",
     "cell": "{{action}}, {{module}}",
     "locked": "Khóa cứng",
     "legend": "Ô có dấu chọn: bấm để bật, tắt. Ô có ổ khóa: khóa cứng, không bấm được. Ô tô nền: đã đổi, chưa lưu. Ô xám: phân hệ không có hành động này.",

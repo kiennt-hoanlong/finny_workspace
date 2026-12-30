@@ -112,7 +112,7 @@ export const RoleMatrixGrid = ({
             {MATRIX_MODULES.map((module) => (
               <GridRow key={module}>
                 <GridHeaderCell className={styles.moduleCell} scope="row">
-                  {t(`module.${module}`)}
+                  {t('matrix.row', { code: module, name: t(`module.${module}`) })}
                 </GridHeaderCell>
                 {MATRIX_ACTIONS.map((action) => renderCell(module, action))}
               </GridRow>

@@ -57,6 +57,11 @@ const selectRole = async (name: string) => {
 const cellBox = (grid: HTMLElement, action: string, module: string) =>
   within(grid).getByRole('checkbox', { name: `${action}, ${module}` });
 
+const rowHeaders = (grid: HTMLElement) =>
+  within(grid)
+    .getAllByRole('rowheader')
+    .map(({ textContent }) => textContent);
+
 describe('RolesPage', () => {
   it('lists the nine roles with what they are for and how many hold them here (H10)', async () => {
     await renderPage();
@@ -105,10 +110,24 @@ describe('RolesPage', () => {
   it('shows the cells a row has, and grey cells for the actions it has not (H10, Bảng 4.11d)', async () => {
     await renderPage();
     const grid = await selectRole('Kế toán');
-    const row = within(within(grid).getByRole('row', { name: /^Quản trị hệ thống/ }));
+    const row = within(within(grid).getByRole('row', { name: /^FIN-01 Quản trị hệ thống/ }));
     expect(row.getAllByRole('checkbox')).toHaveLength(4);
     expect(row.getAllByRole('cell')).toHaveLength(12);
     expect(cellBox(grid, 'Ghi sổ', 'Bút toán và sổ cái')).toBeChecked();
+  });
+
+  it('names each row by its code, FIN-01 in two rows and no FIN-07 (H62, TASK-1511)', async () => {
+    await renderPage();
+    const grid = await selectRole('Kế toán');
+    expect(rowHeaders(grid)).toEqual([
+      'FIN-01 Quản trị hệ thống',
+      'FIN-01-HR Nhân viên, phòng ban',
+      'FIN-02 Danh mục kế toán',
+      'FIN-03 Danh bạ đối tác',
+      'FIN-04 Kết nối hệ thống',
+      'FIN-13 Bút toán và sổ cái',
+      'FIN-21 Nhật ký và kiểm toán',
+    ]);
   });
 
   it('has the twelve actions as columns, "Duyệt" without a cell in any row (H63, QT-29 b, c, TASK-1512)', async () => {

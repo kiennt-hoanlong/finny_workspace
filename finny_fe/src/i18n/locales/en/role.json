@@ -139,6 +139,7 @@
     "summary": "{{description}} · {{count}} holders",
     "editing": "{{summary}} · editing",
     "module": "Module",
+    "row": "{{code}} {{name}}",
     "cell": "{{action}}, {{module}}",
     "locked": "Hard lock",
     "legend": "Checkbox cell: click to switch on or off. Cell with a lock: hard lock, cannot be clicked. Shaded cell: changed, not saved. Grey cell: the module has no such action.",
