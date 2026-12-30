@@ -26,6 +26,7 @@ import {
   mindraFixture,
   partnerImportAccountNotePageFixture,
   partnerImportAccountNoteRowFixture,
+  partnerImportAssignedCodePageFixture,
   partnerImportAssignedRowFixture,
   partnerImportFailedFixture,
   partnerImportFixture,
@@ -1692,24 +1693,29 @@ describe('ImportPartnersPage, the imports and their rows', () => {
     });
   });
 
-  it('goes back to the last page of rows when the one asked for is past it', async () => {
-    const pages: number[] = [];
-    server.use(
-      http.get('*/partner-imports/:id/rows', ({ request }) => {
-        const page = pageAsked(request);
-        pages.push(page);
-        return HttpResponse.json(
-          page === 1
-            ? partnerImportRowPageFixture
-            : { items: [], meta: { page, limit: 20, total: 3, totalPages: 1 } },
-        );
-      }),
-    );
-    renderPage(`?run=${partnerImportFixture.id}&rowsPage=4`);
+  it.each([
+    ['rows', 'rowsPage', partnerImportRowPageFixture],
+    ['assigned-codes', 'assignedPage', partnerImportAssignedCodePageFixture],
+    ['account-notes', 'accountsPage', partnerImportAccountNotePageFixture],
+  ])(
+    'goes back to the last page of the %s of an import when the one asked for is past it',
+    async (list, param, lastPage) => {
+      const pages: number[] = [];
+      server.use(
+        http.get(`*/partner-imports/:id/${list}`, ({ request }) => {
+          const page = pageAsked(request);
+          pages.push(page);
+          return HttpResponse.json(
+            page === 1 ? lastPage : { items: [], meta: { ...lastPage.meta, page } },
+          );
+        }),
+      );
+      renderPage(`?run=${partnerImportFixture.id}&${param}=4`);
 
-    await waitFor(() => expect(pages).toContain(1));
-    expect(pages[0]).toBe(4);
-  });
+      await waitFor(() => expect(pages).toContain(1));
+      expect(pages[0]).toBe(4);
+    },
+  );
 
   it('keeps the import shown once its rows are narrowed, though a newer one comes first', async () => {
     const view = renderPage();

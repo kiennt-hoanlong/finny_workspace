@@ -93,7 +93,11 @@
     width: 3.75rem;
   }
 
-  .total,
+  /* "Tổng số dòng" fits on one line. */
+  .total {
+    width: 6.75rem;
+  }
+
   .imported {
     width: 6.25rem;
   }

@@ -24,7 +24,7 @@ interface IToast {
  * Goes in a modal dialog that stays open after a write, for the sentence to stand over it, in the
  * same corner of the screen: the dialog covers the page, and nothing of the page is read out then.
  */
-export const ToastOutlet = () => <div ref={use(ToastOutletContext)} />;
+export const ToastOutlet = () => <div ref={use(ToastOutletContext)} className={styles.outlet} />;
 
 /**
  * The "Toast" of the Figma file: a Callout at the top right of the screen, gone after
