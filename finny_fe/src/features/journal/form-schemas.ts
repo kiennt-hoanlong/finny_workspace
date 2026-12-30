@@ -41,6 +41,20 @@ const dueDateFields = {
   dueDateBasis: dueDateBasisSchema.nullable(),
 };
 
+/** What the server said of a line already saved, whatever became of its catalogues since. */
+const savedLineSchema = z.object({
+  /**
+   * In the books, with a due date: the account it is on. The date is corrected there, as when the
+   * voucher is dated past it (9j), though no line is written to that account any more.
+   */
+  dueAccountId: z.string().nullable(),
+  /** The item that says whether its cost is deductible (`getCostItem`), and what it said. */
+  costItemId: z.string().nullable(),
+  isDeductible: z.boolean().nullable(),
+});
+
+export type TSavedLine = z.infer<typeof savedLineSchema>;
+
 /** The boxes of a line that choose from a catalogue, in the order of its columns. */
 export const LINE_REFS = [
   'account',
@@ -89,6 +103,8 @@ export const entryLineFormSchema = z.object({
   cashFlowChoices: cashFlowChoicesSchema,
   stoppedRefs: stoppedRefsSchema,
   ...dueDateFields,
+  /** `null` of a new line, a copied one included. */
+  saved: savedLineSchema.nullable(),
   description: z.string(),
   /**
    * UC 4.2 bước 5: the three are set only on a line of an account that tracks the foreign currency of
@@ -118,6 +134,7 @@ export const EMPTY_ENTRY_LINE: TEntryLineFormValues = {
   stoppedRefs: [],
   dueDate: null,
   dueDateBasis: null,
+  saved: null,
   description: '',
   rateType: null,
   isRateTypeChosen: false,
@@ -125,7 +142,7 @@ export const EMPTY_ENTRY_LINE: TEntryLineFormValues = {
 };
 
 /** Kept beside what a row holds: none of them makes it a filled one. */
-const UNTYPED_KEYS = ['id', 'cashFlowChoices', 'dueDateBasis', 'stoppedRefs'];
+const UNTYPED_KEYS = ['id', 'cashFlowChoices', 'dueDateBasis', 'saved', 'stoppedRefs'];
 
 const holdsNothing = (row: object): boolean =>
   Object.entries(row).every(
@@ -149,6 +166,8 @@ export const entrySideFormSchema = z.object({
   /** The account of the side among them, though the pair holds it. */
   stoppedRefs: stoppedRefsSchema,
   ...dueDateFields,
+  /** `null` of a new line, a copied one included. */
+  saved: savedLineSchema.nullable(),
 });
 
 export type TEntrySideFormValues = z.infer<typeof entrySideFormSchema>;
@@ -165,6 +184,7 @@ export const EMPTY_ENTRY_SIDE: TEntrySideFormValues = {
   stoppedRefs: [],
   dueDate: null,
   dueDateBasis: null,
+  saved: null,
 };
 
 /**

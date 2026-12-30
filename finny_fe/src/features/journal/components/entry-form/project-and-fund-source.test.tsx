@@ -6,12 +6,15 @@ import { http, HttpResponse } from 'msw';
 import {
   accountingLookupsFixture,
   makeAccount,
+  postedJournalEntryFixture,
   renderWithProviders,
   savedJournalEntryFixture,
   server,
   signInWith,
 } from '@/test-utils';
 
+import { toSavedEntryFormValues } from './entry-source';
+import { JournalEntryForm } from './journal-entry-form';
 import { NewEntryForm } from './new-entry-form';
 
 import type { ICreateJournalEntryInput } from '@finny/shared';
@@ -253,6 +256,38 @@ describe('"Không được trừ khi tính thuế" on a line (UC 4.2, field 8)',
 
     await pickCell('Hạng mục chi phí dòng 1', 'CP012');
     expect(screen.queryByText(TAG)).not.toBeInTheDocument();
+  });
+
+  it('is what the entry was posted with, until the line has another item', async () => {
+    // FIN-02 has made it deductible since.
+    const entry = {
+      ...postedJournalEntryFixture,
+      lines: postedJournalEntryFixture.lines.map((line) =>
+        line.expenseItem ? { ...line, isDeductible: false } : line,
+      ),
+    };
+    server.use(http.get('*/accounts', () => HttpResponse.json([{ ...RENT, id: 'acc-6427' }])));
+    renderWithProviders(
+      <JournalEntryForm<'amend'>
+        amendedEntryId={entry.id}
+        defaultValues={toSavedEntryFormValues(entry)}
+        isSaving={false}
+        lookups={accountingLookupsFixture}
+        onSave={vi.fn()}
+        renderActions={() => null}
+        saveError={null}
+        submitIntent="amend"
+      />,
+      { locale: 'vi', route: `/ledger/entries/${entry.id}/amend` },
+    );
+    const itemCell = await screen.findByRole('button', { name: /^Hạng mục chi phí dòng 1:/ });
+    expect(itemCell).toHaveAccessibleDescription(TAG);
+
+    await pickCell('Hạng mục chi phí dòng 1', 'CP010');
+    expect(screen.queryByText(TAG)).not.toBeInTheDocument();
+
+    await pickCell('Hạng mục chi phí dòng 1', 'CP012');
+    expect(getCell('Hạng mục chi phí dòng 1')).toHaveAccessibleDescription(TAG);
   });
 
   it('goes by the sub-item for a cost of a project, and says nothing before one is chosen', async () => {

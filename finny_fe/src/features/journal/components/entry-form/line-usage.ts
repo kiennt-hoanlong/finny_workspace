@@ -4,7 +4,7 @@ import { readIsoDate } from '@mindra-ui';
 
 import type { EAccountDueDateSource, IAccountView, ICodedRef } from '@finny/shared';
 
-import type { TEntrySideFormValues } from '../../form-schemas';
+import type { TEntrySideFormValues, TSavedLine } from '../../form-schemas';
 
 /** The boxes of a row its account uses (Bảng 4.2b rows 4 to 9 and 16). */
 export interface ILineUsage {
@@ -60,12 +60,18 @@ export const getLineUsage = (account: IAccountView | undefined): ILineUsage =>
 
 /**
  * The boxes a row shows: those its account uses. Before it has one, the partner alone, who brings
- * it (UC 4.2, "Khi, Thì"). `account`: what the chart says of `chosen`, if it takes a line still.
+ * it (UC 4.2, "Khi, Thì"). `account`: what the chart says of `chosen`, if it takes a line still. A
+ * line in the books, `saved`, has its due date to correct where it takes none any more.
  */
 export const getShownBoxes = (
   chosen: ICodedRef | null,
   account: IAccountView | undefined,
-): ILineUsage => (chosen ? getLineUsage(account) : { ...NO_USAGE, partner: true });
+  saved: TSavedLine | null = null,
+): ILineUsage => {
+  if (chosen === null) return { ...NO_USAGE, partner: true };
+  const usage = getLineUsage(account);
+  return saved?.dueAccountId === chosen.id ? { ...usage, dueDate: true } : usage;
+};
 
 /** Whether a box of the row has to be filled before the entry is posted: its account asks for it. */
 export const isAskedFor = (box: TLineUsageKey, account: IAccountView | undefined): boolean => {
@@ -76,6 +82,15 @@ export const isAskedFor = (box: TLineUsageKey, account: IAccountView | undefined
 /** "Chi phí cho dự án": the one expense item whose lines name a project (field 7). */
 export const isProjectCost = (expenseItem: Pick<ICodedRef, 'code'> | null): boolean =>
   expenseItem?.code === PROJECT_COST_ITEM_CODE;
+
+/** What says whether the cost of a line is deductible: its item, or the sub-item of a project. */
+export const getCostItem = <TItem extends Pick<ICodedRef, 'code'>>({
+  expenseItem,
+  projectItem,
+}: {
+  expenseItem: TItem | null;
+  projectItem: TItem | null;
+}): TItem | null => (isProjectCost(expenseItem) ? projectItem : expenseItem);
 
 /** A line lets go of its project with the expense item that asked for one. */
 export const dropStrayProject = <TLine extends TEntrySideFormValues>(line: TLine): TLine =>

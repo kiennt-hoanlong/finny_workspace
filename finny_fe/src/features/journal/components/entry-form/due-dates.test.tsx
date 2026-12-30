@@ -3,6 +3,8 @@ import {
   EAccountDueDateSource,
   EAuditModule,
   ECatalogStatusFilter,
+  EJournalEntryInputMode,
+  EJournalEntryStatus,
   EPermissionAction,
 } from '@finny/shared';
 import { focusManager, onlineManager } from '@tanstack/react-query';
@@ -31,7 +33,12 @@ import { toSavedEntryFormValues } from './entry-source';
 import { JournalEntryForm } from './journal-entry-form';
 import { NewEntryForm } from './new-entry-form';
 
-import type { ICreateJournalEntryInput, IJournalEntryDetail, IPartnerTerms } from '@finny/shared';
+import type {
+  ICreateJournalEntryInput,
+  IJournalEntryDetail,
+  IJournalEntryInput,
+  IPartnerTerms,
+} from '@finny/shared';
 
 const makeDebtAccount = (code: string, dueDateSource: EAccountDueDateSource) =>
   makeAccount({
@@ -485,6 +492,53 @@ describe('"Hạn thanh toán" of a saved line', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByText('06/03/2027')).toBeInTheDocument();
     expect(screen.queryByText(/chưa đọc được danh mục tài khoản/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('"Hạn thanh toán" of a line in the books', () => {
+  /** "Sửa" on the posted entry, its line of 331 due on a day that was typed. */
+  const amend = (inputMode: EJournalEntryInputMode) => {
+    serve();
+    serveTerms();
+    lockPayable();
+    const draft = makeDraft('2027-02-08');
+    const entry = {
+      ...draft,
+      status: EJournalEntryStatus.Posted,
+      inputMode,
+      lines: draft.lines.map((line) => ({ ...line, pairNo: 1 })),
+    };
+    const onSave = vi.fn<(input: IJournalEntryInput) => void>();
+    renderWithProviders(
+      <JournalEntryForm<'amend'>
+        amendedEntryId={entry.id}
+        defaultValues={toSavedEntryFormValues(entry)}
+        isSaving={false}
+        lookups={accountingLookupsFixture}
+        onSave={onSave}
+        renderActions={() => <button type="submit">Lưu</button>}
+        saveError={null}
+        submitIntent="amend"
+      />,
+      { locale: 'vi', route: `/ledger/entries/${entry.id}/amend` },
+    );
+    return onSave;
+  };
+
+  it.each([
+    [EJournalEntryInputMode.Line, 2],
+    [EJournalEntryInputMode.Pair, 1],
+  ])('is corrected where its account takes no line any more: %s', async (inputMode, rowNo) => {
+    const onSave = amend(inputMode);
+    await screen.findByRole('textbox', { name: 'Số chứng từ' });
+    expect(await expectDueDate(rowNo, '08/02/2027')).toBeInTheDocument();
+
+    await typeDocumentDate('10/02/2027');
+    await typeDueDate(rowNo, '15/02/2027');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0]?.[0].lines[1]).toMatchObject({ dueDate: '2027-02-15' });
   });
 });
 

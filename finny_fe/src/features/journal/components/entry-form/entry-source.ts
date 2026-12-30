@@ -17,12 +17,14 @@ import {
 } from '../../form-schemas';
 import { getDueDateBasis } from './due-date';
 import { JOURNAL_PAIRS_MIN } from './entry-input';
+import { getCostItem } from './line-usage';
 
 import type {
   ICashFlowLine,
   IClearedJournalField,
   IJournalEntry,
   IJournalEntryCopy,
+  IJournalEntryLine,
   TJournalEntryCopyLine,
 } from '@finny/shared';
 
@@ -33,12 +35,14 @@ import type {
   TEntryPairFormValues,
   TEntrySideFormValues,
   TLineRef,
+  TSavedLine,
 } from '../../form-schemas';
 import type { IAttachmentFile } from '../pickers';
 
 /** A line as the form is filled from: of a copy, or of a saved draft with its `id`. */
 type TSourceLine = TJournalEntryCopyLine &
-  Pick<TEntryLineFormValues, 'id' | 'cashFlowChoices' | 'stoppedRefs'>;
+  Partial<Pick<IJournalEntryLine, 'id' | 'isDeductible'>> &
+  Pick<TEntryLineFormValues, 'cashFlowChoices' | 'saved' | 'stoppedRefs'>;
 
 /** What the form is filled from: a copy, or a saved draft. */
 type TEntrySource = Pick<
@@ -51,11 +55,12 @@ type TEntrySource = Pick<
   | 'template'
   | 'inputMode'
 > & {
-  lines: Omit<TSourceLine, 'cashFlowChoices' | 'stoppedRefs'>[];
+  lines: Omit<TSourceLine, 'cashFlowChoices' | 'saved' | 'stoppedRefs'>[];
   /** Of a copy: a saved draft keeps what it names. */
   clearedFields?: IClearedJournalField[];
   /** Of a draft: the ones its author chose the indicator of are chosen on the form. */
   cashFlowLines?: ICashFlowLine[];
+  isInBooks?: boolean;
 };
 
 /** A sub-item went with its project: another project has others, so only the project is asked for. */
@@ -71,6 +76,18 @@ const toCashFlowChoices = (cashFlowLines: ICashFlowLine[], lineNo: number): TCas
     .flatMap(({ groupNo, contraAccountText, indicator }) =>
       indicator ? [{ groupNo, contraAccountText, indicator }] : [],
     );
+
+const toSavedLine = (
+  { id, account, dueDate, isDeductible = null, ...line }: TEntrySource['lines'][number],
+  isInBooks: boolean,
+): TSavedLine | null =>
+  id === undefined
+    ? null
+    : {
+        dueAccountId: isInBooks && dueDate !== null ? (account?.id ?? null) : null,
+        costItemId: getCostItem(line)?.id ?? null,
+        isDeductible,
+      };
 
 /** A copy takes the due dates of a new entry (quy-tac, "Nhân bản bút toán"): it brings none. */
 const toDueDate = (line: TSourceLine, documentDate: string | null) =>
@@ -93,6 +110,7 @@ const toSide = (
         fundSource: line.fundSource,
         cashFlowChoices: line.cashFlowChoices,
         stoppedRefs: line.stoppedRefs,
+        saved: line.saved,
         ...toDueDate(line, documentDate),
       }
     : EMPTY_ENTRY_SIDE;
@@ -151,12 +169,13 @@ const fill = <TRow>(rows: TRow[], fewest: number, empty: TRow): TRow[] => [
  * number is the system's again: a copy takes a number of its own.
  */
 export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
-  const { clearedFields = [], cashFlowLines = [] } = source;
+  const { clearedFields = [], cashFlowLines = [], isInBooks = false } = source;
   const lines = source.lines
     .map((line) => ({
       ...line,
       cashFlowChoices: toCashFlowChoices(cashFlowLines, line.lineNo),
       stoppedRefs: toStoppedRefs(clearedFields, line.lineNo),
+      saved: toSavedLine(line, isInBooks),
     }))
     .sort((one, other) => one.lineNo - other.lineNo);
   const isPair = source.inputMode === EJournalEntryInputMode.Pair;
@@ -197,8 +216,9 @@ const getChosenCashFlowLineIds = ({ lines, cashFlowLines }: IJournalEntry): stri
  */
 export const toSavedEntryFormValues = (entry: IJournalEntry): TEntryFormValues => {
   const isDraft = entry.status === EJournalEntryStatus.Draft;
+  const cashFlowLines = isDraft ? entry.cashFlowLines : [];
   return {
-    ...toEntryFormValues({ ...entry, cashFlowLines: isDraft ? entry.cashFlowLines : [] }),
+    ...toEntryFormValues({ ...entry, cashFlowLines, isInBooks: !isDraft }),
     documentNumberSource: entry.documentNumberSource,
     documentNumber: entry.documentNumber ?? '',
     chosenCashFlowLineIds: isDraft ? null : getChosenCashFlowLineIds(entry),

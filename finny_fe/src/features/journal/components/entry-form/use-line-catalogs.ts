@@ -4,7 +4,7 @@ import { EDepartmentStatus } from '@finny/shared';
 
 import { useDepartmentTreeQuery } from '@/features/department';
 
-import { isProjectCost } from './line-usage';
+import { getCostItem } from './line-usage';
 
 import type { IAccountingLookups, ICodedRef } from '@finny/shared';
 
@@ -26,9 +26,12 @@ export interface ILineCatalogs {
   getFundSources: (accountCode: string) => ILookupOption[];
   /**
    * "Không được trừ khi tính thuế" (field 8). Of "Chi phí cho dự án" the sub-item says it, and
-   * nothing does before one is chosen.
+   * nothing does before one is chosen. A line saved with the item says what it was saved with, as
+   * the page of its entry does: FIN-02 may have changed the item since the entry was posted.
    */
-  isNotDeductible: (line: Pick<TEntrySideFormValues, 'expenseItem' | 'projectItem'>) => boolean;
+  isNotDeductible: (
+    line: Pick<TEntrySideFormValues, 'expenseItem' | 'projectItem' | 'saved'>,
+  ) => boolean;
 }
 
 const toOption = ({ id, code, name }: ICodedRef): ILookupOption => ({ value: id, code, name });
@@ -70,9 +73,12 @@ export const useLineCatalogs = (
           .filter((source) => source.currencyCode === currencyCode)
           .filter(({ account }) => accountCode.startsWith(account.code))
           .map(toOption),
-      isNotDeductible: ({ expenseItem, projectItem }) => {
-        const decisive = isProjectCost(expenseItem) ? projectItem : expenseItem;
-        return decisive !== null && notDeductible.has(decisive.id);
+      isNotDeductible: ({ saved, ...line }) => {
+        const item = getCostItem(line);
+        if (item === null) return false;
+        return item.id === saved?.costItemId
+          ? saved.isDeductible === false
+          : notDeductible.has(item.id);
       },
     };
   }, [tree, lookups, currencyCode]);

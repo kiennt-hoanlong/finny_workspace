@@ -12,6 +12,8 @@ import {
   keepUsedBoxes,
 } from './line-usage';
 
+import type { ILineUsage } from './line-usage';
+
 const PAYABLE = makeAccount({
   code: '331',
   tracksPartner: true,
@@ -86,6 +88,17 @@ describe('getShownBoxes', () => {
   it('is what the account uses, and nothing for one that takes no line any more', () => {
     expect(getShownBoxes(PAYABLE, PAYABLE)).toEqual(getLineUsage(PAYABLE));
     expect(Object.values(getShownBoxes(PAYABLE, undefined))).not.toContain(true);
+  });
+
+  it('has the due date of a line in the books on the account it was saved on, and no other', () => {
+    const saved = { dueAccountId: PAYABLE.id, costItemId: null, isDeductible: null };
+    const listShown = (boxes: ILineUsage) =>
+      Object.entries(boxes).flatMap(([box, isShown]) => (isShown ? [box] : []));
+
+    expect(listShown(getShownBoxes(PAYABLE, undefined, saved))).toEqual(['dueDate']);
+    expect(getShownBoxes(PAYABLE, PAYABLE, saved)).toEqual(getLineUsage(PAYABLE));
+    const other = makeAccount({ id: 'a-6427', code: '6427' });
+    expect(getShownBoxes(other, other, saved)).toEqual(getLineUsage(other));
   });
 
   it('is the partner alone before the row has an account, and does not ask for one', () => {
