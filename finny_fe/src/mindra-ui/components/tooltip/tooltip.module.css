@@ -28,3 +28,10 @@
 .tooltip[hidden] {
   display: none;
 }
+
+/* The margins come from the inline style: they move it back inside the window. */
+.wrapped {
+  width: max-content;
+  max-width: min(22rem, 100vw - 2 * var(--mindra-space-2));
+  white-space: normal;
+}

@@ -31,6 +31,8 @@
 
 .check,
 .minus {
+  /* Above the box, which its opacity lifts over what is not positioned once it is disabled. */
+  position: relative;
   display: none;
   grid-area: 1 / 1;
   color: var(--mindra-primary-foreground);

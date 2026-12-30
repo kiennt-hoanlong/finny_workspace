@@ -141,7 +141,9 @@
     "module": "Phân hệ",
     "row": "{{code}} {{name}}",
     "cell": "{{action}}, {{module}}",
-    "locked": "Khóa cứng",
+    "lockedOn": "luôn bật",
+    "lockedOff": "luôn tắt",
+    "absent": "Phân hệ không có hành động này",
     "legend": "Ô có dấu chọn: bấm để bật, tắt. Ô có ổ khóa: khóa cứng, không bấm được. Ô tô nền: đã đổi, chưa lưu. Ô xám: phân hệ không có hành động này.",
     "cancel": "Hủy",
     "save": "Lưu",
@@ -157,6 +159,59 @@
     "refusal": {
       "viewRequired": "Phân hệ này còn quyền khác đang bật. Hãy tắt các quyền đó trước khi tắt quyền Xem",
       "ownRole": "Bạn đang giữ vai trò này nên không bật thêm được quyền ở phân hệ có số liệu kế toán hoặc tài khoản ngân hàng của đối tác. Hãy nhờ quản trị viên khác, hoặc gỡ vai trò này của chính bạn trước (4.9)"
+    },
+    "meaning": {
+      "FIN-01": {
+        "view": "Xem các màn hình quản trị, rà soát quyền, phiên và lượt đăng nhập. Xem lịch sử thay đổi của người dùng, vai trò, pháp nhân. Mở, tải xuống tệp căn cứ. In bảng rà soát quyền",
+        "create": "Thêm người dùng, pháp nhân",
+        "update": "Sửa người dùng, pháp nhân. Cấp lại mật khẩu tạm. Gán, gỡ vai trò. Sửa tên và mô tả vai trò. Sửa ma trận quyền. Kết thúc phiên của người khác",
+        "delete": "Khóa, mở khóa tài khoản. Gỡ khóa tạm. Ngừng hoạt động, hoạt động lại pháp nhân"
+      },
+      "FIN-01-HR": {
+        "view": "Xem phòng ban, hồ sơ nhân viên. Xem lịch sử thay đổi của phòng ban, hồ sơ. Xem các đề nghị đổi tài khoản nhận lương của hồ sơ. Bấm \"Hiện\" xem đủ số đã che, bấm \"Ẩn\" để che lại: chỉ người giữ vai trò Nhân sự, Kế toán trưởng tại pháp nhân của hồ sơ",
+        "create": "Thêm phòng ban, hồ sơ nhân viên",
+        "update": "Sửa phòng ban, hồ sơ. Nối, đổi, bỏ tài khoản người dùng của hồ sơ. Ghi nhận nghỉ việc, sửa hoặc hủy ngày nghỉ việc. \"Làm việc lại\", \"Sửa ngày nghỉ ghi nhầm\", \"Sửa ngày làm việc lại\", \"Hủy làm việc lại\"",
+        "delete": "Ngừng dùng, dùng lại, xóa phòng ban. Xóa hồ sơ"
+      },
+      "FIN-02": {
+        "view": "Xem và tìm tất cả danh mục, xem lịch sử khóa kỳ",
+        "create": "Thêm mới mục danh mục và mở năm tài chính",
+        "update": "Sửa mục danh mục đã có, sửa dòng tra của bảng tra tài khoản MISA cũ, kích hoạt hạng mục chi phí, thiết lập quy tắc đánh số chứng từ",
+        "delete": "Ngừng dùng, dùng lại, xóa danh mục",
+        "lock_period": "Khóa kỳ kế toán",
+        "reopen": "Mở lại kỳ đã khóa",
+        "change_policy": "Đổi tham số kiểm soát; chọn mức kiểm soát lập tay khác mức điền sẵn khi thêm tài khoản",
+        "export": "Xuất Sổ Nhật ký chung sang MISA, chốt version MISA ở FIN-13, và nút \"Xuất ra Excel\" của hệ thống tài khoản, bảng tra tài khoản MISA cũ, hạng mục chi phí"
+      },
+      "FIN-03": {
+        "view": "Xem và tìm đối tác, chọn đối tác trên chứng từ",
+        "create": "Thêm đối tác, tạo nhanh đối tác trên chứng từ, nhập danh bạ từ Excel. Xử lý dòng Chờ chọn của lượt nhập, thêm đề xuất gộp",
+        "update": "Sửa đối tác, gửi yêu cầu đổi mã. Thêm và sửa tài khoản ngân hàng, đổi tài khoản ngân hàng mặc định, sửa thiết lập theo pháp nhân. Xóa tên gọi khác, xóa mã cũ lưu từ dòng nhập Excel, tải tệp gốc của lượt nhập, gắn và gỡ tệp, thêm và sửa nhóm đối tác, bấm \"Hiện\" để xem đủ số đã che",
+        "delete": "Ngừng dùng, dùng lại, xóa đối tác; ngừng dùng, dùng lại, xóa tài khoản ngân hàng",
+        "export": "Xuất danh bạ ra Excel theo mẫu nhập danh mục của MISA"
+      },
+      "FIN-04": {
+        "view": "Xem thông báo đã gửi",
+        "create": "Chưa có việc nào dùng ô này",
+        "update": "Gửi lại thông báo Gửi lỗi",
+        "delete": "Gỡ liên kết Lark của người khác"
+      },
+      "FIN-13": {
+        "view": "Xem bút toán và sổ, bảng cân đối số phát sinh, số dư theo đối tượng, bảng kê bút toán đã hủy, kết quả đối soát. Truy vết tới tệp chứng từ. In sổ, bảng kê, phiếu kế toán. Chọn xem sổ theo version gốc hoặc version MISA. Xuất Excel sổ cái, sổ chi tiết, bảng cân đối số phát sinh, số dư theo đối tượng",
+        "create": "Thêm bút toán nháp. Nhân bản, lập lại bút toán đúng sau khi ghi đảo. Nhập tệp Excel bảng lương nhập bù và tệp bút toán nhập bù. Xóa lần nhập chưa ghi sổ",
+        "update": "Sửa bút toán nháp",
+        "delete": "Xóa bút toán nháp chưa từng ghi sổ",
+        "post": "Ghi sổ bút toán, lưu và ghi sổ. Ghi đảo khi quy định bắt buộc phải đảo. Sửa chỉ tiêu lưu chuyển tiền trên dòng tiền khi kỳ còn mở. Ghi sổ lần nhập bảng lương nhập bù và lần nhập bút toán nhập bù",
+        "amend_posted": "Sửa thẳng bút toán đã ghi sổ ở kỳ chưa khóa và hủy bút toán. Hủy lần nhập đã ghi sổ. Sửa bút toán ở version MISA, trả bút toán về như sổ gốc và xử lý bút toán có version gốc đã đổi",
+        "confirm_difference": "Xác nhận đã xử lý chênh lệch đối soát số dư. Tính lại số dư từ sổ"
+      },
+      "FIN-21": {
+        "view": "Tra nhật ký và mở màn hình \"Kho tệp\"",
+        "create": "Chưa có việc nào dùng ô này",
+        "update": "Đưa vào lưu trữ ở màn hình Kho tệp các tệp không thuộc kỳ nào",
+        "delete": "Hủy tệp đã quá hạn lưu trữ",
+        "export": "Xuất nhật ký và xuất danh sách ở màn hình \"Kho tệp\""
+      }
     },
     "preview": {
       "title": "Lưu quyền của vai trò {{role}}",
