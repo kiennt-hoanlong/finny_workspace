@@ -40,8 +40,8 @@ const ORIGINAL_BOOKS: IBooksSql = {
  */
 const MISA_BOOKS: IBooksSql = {
   entries: Prisma.sql`(
-    SELECT o."id", o."companyId", o."status", o."kind", o."origin", o."entryNumber",
-      o."entryNumberSeq", o."postingDate", o."documentNumber", o."documentDate",
+    SELECT o."id", o."companyId", o."status", o."kind", o."origin", o."payrollSourceMonth",
+      o."entryNumber", o."entryNumberSeq", o."postingDate", o."documentNumber", o."documentDate",
       o."documentTypeId", o."description", o."postedAt", o."createdById", o."needsMisaReexport",
       COALESCE(m."isClosed" AND m."originalChanges" = ${ORIGINAL_CHANGES}, FALSE) AS "isClosed",
       COALESCE(m."isLeftOpen", FALSE) AS "isLeftOpen", FALSE AS "isEdited",
@@ -49,8 +49,8 @@ const MISA_BOOKS: IBooksSql = {
     FROM "journal_entries" o LEFT JOIN "misa_version_entries" m ON m."journalEntryId" = o."id"
     WHERE o."status"::text = ANY(${[...ON_BOOK_ENTRY_STATUSES]}) AND m."isEdited" IS NOT TRUE
     UNION ALL
-    SELECT o."id", m."companyId", o."status", o."kind", o."origin", o."entryNumber",
-      o."entryNumberSeq", m."postingDate", m."documentNumber", m."documentDate",
+    SELECT o."id", m."companyId", o."status", o."kind", o."origin", o."payrollSourceMonth",
+      o."entryNumber", o."entryNumberSeq", m."postingDate", m."documentNumber", m."documentDate",
       m."documentTypeId", m."description", o."postedAt", o."createdById", o."needsMisaReexport",
       m."isClosed" AND m."originalChanges" = ${ORIGINAL_CHANGES}, m."isLeftOpen", TRUE,
       m."originalChanges" <> ${ORIGINAL_CHANGES}

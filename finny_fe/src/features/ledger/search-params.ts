@@ -1,4 +1,4 @@
-import { ELedgerPartnerScope } from '@finny/shared';
+import { ELedgerPartnerCode, ELedgerPartnerScope } from '@finny/shared';
 import { parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs';
 
 import { toVersionAsk } from '@/features/journal';
@@ -6,13 +6,14 @@ import { booksVersionParser } from '@/features/journal-book';
 import { parseAsIsoDay } from '@/lib';
 
 import type { EBooksVersion, IAccountingOverviewPeriod, ILedgerDayRange } from '@finny/shared';
+import type { inferParserType } from 'nuqs';
 
-import type { TAccountLedgerRequest } from './types';
+import type { TAccountLedgerExportRequest, TAccountLedgerRequest } from './types';
 
-// `version`, `fromPeriod`, `toPeriod`, `account`, `partner`, `cashSource`, `from`, `to`, `q` and
-// `line` are what the links of the other screens write: see `partyBalancesPath`,
-// `generalLedgerPath` and `subLedgerPath` of `@/features/journal`. `zero`, `partnerCode` and
-// `partnerScope` only live on their page.
+// `version`, `fromPeriod`, `toPeriod`, `account`, `partner`, `employee`, `cashSource`, `from`, `to`,
+// `q` and `line` are what the links of the other screens write: see `partyBalancesPath`,
+// `generalLedgerPath` and `subLedgerPath` of `@/features/journal`. `zero`, `partnerCode`,
+// `partnerScope`, `department`, `project` and `expenseItem` only live on their page.
 
 /** What the two tabs of "Số dư" share: each opens on the version and the periods of the other. */
 export const balancesSearchParams = {
@@ -78,9 +79,9 @@ export type TPartnerScope = (typeof PARTNER_SCOPES)[number];
 
 /**
  * URL state of "Sổ cái" and of "Sổ chi tiết". Days are `YYYY-MM-DD`. "Sổ cái" reads only `version`,
- * `account`, `from`, `to` and `q`; `partner` narrows "Sổ chi tiết" to one partner, read as
- * `partnerScope` says, `cashSource` to one cash source, and `line` is the line a trace brought the
- * reader to (UC 4.9 bước 3).
+ * `account`, `from`, `to` and `q`. `partner`, read as `partnerScope` says, `employee`, `department`,
+ * `project`, `expenseItem` and `cashSource` narrow "Sổ chi tiết", each by the id of a row
+ * (`getSubLedgerFilters`); `line` is the line a trace brought the reader to (UC 4.9 bước 3).
  */
 export const accountLedgerSearchParams = {
   version: booksVersionParser,
@@ -89,11 +90,50 @@ export const accountLedgerSearchParams = {
   to: parseAsIsoDay,
   q: parseAsString.withDefault(''),
   partner: parseAsString,
+  employee: parseAsString,
+  department: parseAsString,
+  project: parseAsString,
+  expenseItem: parseAsString,
   cashSource: parseAsString,
   line: parseAsString,
   partnerCode: parseAsStringLiteral(PARTNER_CODE_MODES).withDefault('current'),
   partnerScope: parseAsStringLiteral(PARTNER_SCOPES).withDefault('kept'),
 };
+
+export type TAccountLedgerParams = inferParserType<typeof accountLedgerSearchParams>;
+
+/** What narrows an account to "Sổ chi tiết" (UC 4.7 bước 4): the id of a row, or `null`. */
+export type TSubLedgerFilters = Pick<
+  TAccountLedgerParams,
+  'partner' | 'employee' | 'department' | 'project' | 'expenseItem' | 'cashSource'
+>;
+
+/** "Sổ cái" is always of the whole account. */
+export const NO_SUB_LEDGER_FILTERS: TSubLedgerFilters = {
+  partner: null,
+  employee: null,
+  department: null,
+  project: null,
+  expenseItem: null,
+  cashSource: null,
+};
+
+/** Those of the address. */
+export const getSubLedgerFilters = ({
+  partner,
+  employee,
+  department,
+  project,
+  expenseItem,
+  cashSource,
+}: TAccountLedgerParams): TSubLedgerFilters => ({
+  partner,
+  employee,
+  department,
+  project,
+  expenseItem,
+  cashSource,
+});
 
 /**
  * The days of a ledger: those of the address. An end it leaves out is that of the period the other
@@ -120,18 +160,18 @@ interface IAccountLedgerAsk {
   version: EBooksVersion;
   account: string | null;
   q: string;
-  partner: string | null;
+  filters: TSubLedgerFilters;
   /** Says nothing without a partner. */
   partnerScope: TPartnerScope;
-  cashSource: string | null;
 }
 
 /** What `GET /ledger/accounts/:accountId` is asked for. `null` until there is an account. */
 export const toAccountLedgerRequest = (
-  { version, account, q, partner, partnerScope, cashSource }: IAccountLedgerAsk,
+  { version, account, q, filters, partnerScope }: IAccountLedgerAsk,
   days: ILedgerDayRange | null,
 ): TAccountLedgerRequest | null => {
   if (!account || !days) return null;
+  const { partner, employee, department, project, expenseItem, cashSource } = filters;
   return {
     accountId: account,
     from: days.from,
@@ -141,7 +181,18 @@ export const toAccountLedgerRequest = (
     ...(partner && partnerScope === 'original'
       ? { partnerScope: ELedgerPartnerScope.OriginalOnly }
       : {}),
+    ...(employee ? { employeeId: employee } : {}),
+    ...(department ? { departmentId: department } : {}),
+    ...(project ? { projectId: project } : {}),
+    ...(expenseItem ? { expenseItemId: expenseItem } : {}),
     ...(cashSource ? { fundSourceId: cashSource } : {}),
     ...toVersionAsk(version),
   };
 };
+
+/** What "Xuất Excel" asks for: the ledger on screen, its partners by the codes it shows. */
+export const toAccountLedgerExport = (
+  request: TAccountLedgerRequest,
+  partnerCode: TPartnerCodeMode,
+): TAccountLedgerExportRequest =>
+  partnerCode === 'posted' ? { ...request, partnerCode: ELedgerPartnerCode.Posted } : request;

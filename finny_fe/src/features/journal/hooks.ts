@@ -21,6 +21,9 @@ import { OUTDATED_ENTRY_CODES } from './entry-change-text';
 import {
   accountingLookupsOptions,
   accountingOverviewOptions,
+  bookEmployeeOptions,
+  bookEmployeesOptions,
+  bookFilterLookupsOptions,
   bookRateOptions,
   employeeLookupOptions,
   journalEntryCopyOptions,
@@ -66,6 +69,16 @@ export const useAccountingLookupsQuery = () => useQuery(accountingLookupsOptions
 /** Pass a debounced `q`. The last answer stays on screen while the next one loads. */
 export const useEmployeeLookupQuery = (q: string) =>
   useQuery({ ...employeeLookupOptions(q.trim()), placeholderData: keepPreviousData });
+
+/** What "Bộ lọc khác" of the books offers, the rows out of use too (UC 4.7 bước 4 and 8). */
+export const useBookFilterLookupsQuery = () => useQuery(bookFilterLookupsOptions());
+
+/** The employees a filter of the books offers, resigned ones too. Pass a debounced `q`. */
+export const useBookEmployeesQuery = (q: string) =>
+  useQuery({ ...bookEmployeesOptions(q.trim()), placeholderData: keepPreviousData });
+
+/** The employee an address names, or none; `null` while nobody has to be read. */
+export const useBookEmployeeQuery = (id: string | null) => useQuery(bookEmployeeOptions(id));
 
 /**
  * What saving the form would find, as it is being filled. Pass a debounced `input`, `null` until it

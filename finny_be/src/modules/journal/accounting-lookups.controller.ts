@@ -2,6 +2,7 @@ import {
   EAuditModule,
   EPermissionAction,
   IAccountingLookups,
+  IBookFilterLookups,
   IEmployeeLookup,
 } from '@finny/shared';
 import { Controller, Get, HttpStatus, Query } from '@nestjs/common';
@@ -13,6 +14,7 @@ import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decora
 import { AccountingLookupsService } from './accounting-lookups.service';
 import {
   AccountingLookupsResponseDto,
+  BookFilterLookupsResponseDto,
   EmployeeLookupResponseDto,
 } from './dto/accounting-lookups-response.dto';
 import { EmployeeLookupQueryDto } from './dto/employee-lookup-query.dto';
@@ -36,6 +38,12 @@ export class AccountingLookupsController {
     return this.lookups.read(user);
   }
 
+  @ApiEnvelope(BookFilterLookupsResponseDto)
+  @Get('book-filters')
+  readBookFilters(@CurrentUser() user: IAuthUser): Promise<IBookFilterLookups> {
+    return this.lookups.readBookFilters(user);
+  }
+
   @ApiEnvelope(EmployeeLookupResponseDto, { isArray: true })
   @ApiErrors(HttpStatus.BAD_REQUEST)
   @Get('employees')
@@ -43,6 +51,6 @@ export class AccountingLookupsController {
     @CurrentUser() user: IAuthUser,
     @Query() query: EmployeeLookupQueryDto,
   ): Promise<IEmployeeLookup[]> {
-    return this.lookups.searchEmployees(user, query.q);
+    return this.lookups.searchEmployees(user, query);
   }
 }

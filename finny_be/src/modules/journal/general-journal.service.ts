@@ -16,6 +16,7 @@ import { LockStatus, Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { calendarDateOf } from '../../common/rules/calendar';
+import { collectSubtree } from '../../common/rules/tree';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
@@ -31,10 +32,13 @@ import {
 import { ORIGINS_WITH_IMPORT_FILE } from './journal-attachment.rules';
 import { journalEntryErrors } from './journal-entry.errors';
 import { PAYABLE_TO_EMPLOYEES } from './journal-payroll.rules';
+import { PAY_ORIGIN } from './journal-payroll.sql';
 import { entrySearchSql } from './journal-search.sql';
 import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
+import { LedgerScopeService } from './ledger-scope.service';
 import { composeMisaStanding, IMisaMarks, MARK_OF_LABEL } from './misa-version.rules';
 import { booksSqlOf, hasRowSql, IBooksTable } from './misa-version.sql';
+import { IPartnerMergeView, PartnerMergeScopeService } from './partner-merge-scope.service';
 
 type TMetaExtra = Omit<IGeneralJournalMeta, 'page' | 'limit' | 'total' | 'totalPages'>;
 
@@ -71,8 +75,16 @@ interface ICatalogFacts {
   sensitiveAccountIds: string[];
 }
 
+/** Whose lines the filters by an account and by a partner keep; left out: those of every one. */
+interface IFilteredIds {
+  /** The account with those below it, as in its ledger (QT-34). */
+  accountIds?: string[];
+  /** The partner with those counted under it on these days (QT-37). */
+  partnerIds?: string[];
+}
+
 /** Everything the query filters by, checked. */
-interface IJournalScope extends ICatalogFacts {
+interface IJournalScope extends ICatalogFacts, IFilteredIds {
   companyId: string;
   range: IDayRange;
   query: TGeneralJournalPrintInput;
@@ -83,6 +95,7 @@ interface IJournalScope extends ICatalogFacts {
 interface IJournalRow extends IMisaMarks {
   entryId: string;
   lineNo: number;
+  lineId: string;
   accountId: string;
   debit: Prisma.Decimal;
   credit: Prisma.Decimal;
@@ -124,6 +137,8 @@ const rowsSql = ({
   range,
   query,
   canSeePayroll,
+  accountIds,
+  partnerIds,
   ...facts
 }: IJournalScope): Prisma.Sql => {
   const books = booksSqlOf(query.version);
@@ -134,19 +149,20 @@ const rowsSql = ({
   const and = (condition: boolean, sql: Prisma.Sql): Prisma.Sql =>
     condition ? Prisma.sql`AND ${sql}` : Prisma.empty;
   const linesOf = ({ name, counts }: IBooksTable): Prisma.Sql => Prisma.sql`
-      SELECT x."journalEntryId", x."lineNo", x."accountId", x."debit", x."credit", x."description",
-        x."contraAccountText", x."employeeId",
-        (NOT ${canSeePayroll}::boolean AND (e."origin" = ${PayrollImport}::"JournalEntryOrigin"
+      SELECT x."journalEntryId", x."lineNo", x."id" AS "lineId", x."accountId", x."debit",
+        x."credit", x."description", x."contraAccountText", x."employeeId",
+        (NOT ${canSeePayroll}::boolean AND (e."payOrigin" = ${PayrollImport}::"JournalEntryOrigin"
           OR x."accountId" = ANY(${facts.payrollAccountIds})
           OR COALESCE(x."expenseItemId" = ANY(${facts.payrollItemIds}), false))) AS "masked"
       FROM ${name} x JOIN "entries" e ON e."id" = x."journalEntryId"
       WHERE ${counts}
-        ${and(query.accountId !== undefined, Prisma.sql`x."accountId" = ${query.accountId}`)}
-        ${and(query.partnerId !== undefined, Prisma.sql`x."partnerId" = ${query.partnerId}`)}`;
+        ${and(accountIds !== undefined, Prisma.sql`x."accountId" = ANY(${accountIds})`)}
+        ${and(partnerIds !== undefined, Prisma.sql`x."partnerId" = ANY(${partnerIds})`)}`;
   return Prisma.sql`
     WITH "scoped" AS (
       SELECT e."id", e."entryNumber", e."entryNumberSeq", e."postingDate", e."documentNumber",
-        e."documentDate", e."description", e."origin", e."postedAt", e."needsMisaReexport",
+        e."documentDate", e."description", e."postedAt", e."needsMisaReexport",
+        ${PAY_ORIGIN} AS "payOrigin",
         e."isClosed", e."isLeftOpen", e."isEdited", e."isOriginalChanged",
         (NOT ${hasRowSql(books.files)}
           AND NOT e."origin"::text = ANY(${[...ORIGINS_WITH_IMPORT_FILE]})
@@ -182,14 +198,15 @@ const rowsSql = ({
     "lines" AS (${Prisma.join(books.lines.map(linesOf), ' UNION ALL ')}
     ),
     "rows" AS (
-      SELECT "journalEntryId" AS "entryId", "lineNo", "accountId", "debit", "credit",
+      SELECT "journalEntryId" AS "entryId", "lineNo", "lineId", "accountId", "debit", "credit",
         "description" AS "lineDescription", ARRAY["contraAccountText"] AS "contraTexts",
         FALSE AS "payrollMasked"
       FROM "lines"
       WHERE NOT "masked"
         ${and(query.employeeId !== undefined, Prisma.sql`"employeeId" = ${query.employeeId}`)}
       UNION ALL
-      SELECT "journalEntryId", MIN("lineNo"), "accountId", SUM("debit"), SUM("credit"), NULL,
+      SELECT "journalEntryId", MIN("lineNo"), (array_agg("lineId" ORDER BY "lineNo"))[1],
+        "accountId", SUM("debit"), SUM("credit"), NULL,
         array_agg("contraAccountText" ORDER BY "lineNo"), TRUE
       FROM "lines"
       WHERE "masked"
@@ -207,6 +224,8 @@ export class GeneralJournalService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
+    private readonly ledgerScope: LedgerScopeService,
+    private readonly partners: PartnerMergeScopeService,
   ) {}
 
   async read(
@@ -305,10 +324,35 @@ export class GeneralJournalService {
       this.resolveRange(companyId, query, calendarDateOf(now)),
       this.readCatalogFacts(companyId),
     ]);
+    const ids = await this.readFilteredIds(companyId, range, query);
     return {
       access,
-      scope: { companyId, range, query, canSeePayroll: seesPayroll(access), ...facts },
+      scope: { companyId, range, query, canSeePayroll: seesPayroll(access), ...facts, ...ids },
     };
+  }
+
+  /** An id the company does not have keeps no line. */
+  private async readFilteredIds(
+    companyId: string,
+    range: IDayRange,
+    { accountId, partnerId }: TGeneralJournalPrintInput,
+  ): Promise<IFilteredIds> {
+    const [accountIds, partnerIds] = await Promise.all([
+      accountId === undefined ? undefined : this.readAccountIds(companyId, accountId),
+      partnerId === undefined ? undefined : this.readPartnerIds({ companyId, ...range }, partnerId),
+    ]);
+    return { accountIds, partnerIds };
+  }
+
+  private async readAccountIds(companyId: string, accountId: string): Promise<string[]> {
+    const chart = await this.ledgerScope.readChart(this.prisma, companyId);
+    return [...collectSubtree(accountId, new Map(chart.map(({ id, parentId }) => [id, parentId])))];
+  }
+
+  private async readPartnerIds(view: IPartnerMergeView, partnerId: string): Promise<string[]> {
+    const partners = await this.partners.read(this.prisma, view, [partnerId]);
+    const counted = partners.countedOf(partnerId);
+    return counted === null ? [] : partners.membersOf(counted.id);
   }
 
   /** The rows in the order of QT-38. */
@@ -317,8 +361,9 @@ export class GeneralJournalService {
     { limit, offset }: { limit: number; offset: number },
   ): Prisma.PrismaPromise<IJournalRow[]> {
     return this.prisma.$queryRaw<IJournalRow[]>`${rowsSql(scope)}
-      SELECT r."entryId", r."lineNo", r."accountId", r."debit", r."credit", r."lineDescription",
-        r."contraTexts", r."payrollMasked", e."entryNumber", e."postingDate", e."documentNumber",
+      SELECT r."entryId", r."lineNo", r."lineId", r."accountId", r."debit", r."credit",
+        r."lineDescription", r."contraTexts", r."payrollMasked", e."entryNumber", e."postingDate",
+        e."documentNumber",
         e."documentDate", e."description" AS "entryDescription", e."postedAt",
         e."needsMisaReexport", e."missingAttachment", e."isClosed", e."isLeftOpen",
         e."isEdited", e."isOriginalChanged"
@@ -435,6 +480,7 @@ const toJournalLine = (
   entryId: row.entryId,
   entryNumber: row.entryNumber,
   lineNo: row.lineNo,
+  lineId: row.lineId,
   postingDate: fromDateColumn(row.postingDate),
   documentNumber: row.documentNumber,
   documentDate: fromDateColumn(row.documentDate),

@@ -5,6 +5,7 @@ import { KEPT_AFTER_WRITE } from '@/lib';
 import {
   getAccountingLookups,
   getAccountingOverview,
+  getBookFilterLookups,
   getBookRate,
   getJournalEntry,
   getJournalEntryCopy,
@@ -51,6 +52,9 @@ export const accountingLookupKeys = {
   all: ['accounting-lookups'] as const,
   lists: () => [...accountingLookupKeys.all, 'lists'] as const,
   employees: (q: string) => [...accountingLookupKeys.all, 'employees', q] as const,
+  bookFilters: () => [...accountingLookupKeys.all, 'book-filters'] as const,
+  bookEmployees: (q: string) => [...accountingLookupKeys.all, 'book-employees', q] as const,
+  bookEmployee: (id: string | null) => [...accountingLookupKeys.all, 'book-employee', id] as const,
   partnerTerms: () => [...accountingLookupKeys.all, 'partner-terms'] as const,
   partnerTermsOf: (partnerIds: string[]) =>
     [...accountingLookupKeys.partnerTerms(), partnerIds] as const,
@@ -142,5 +146,28 @@ export const employeeLookupOptions = (q: string) =>
   queryOptions({
     queryKey: accountingLookupKeys.employees(q),
     queryFn: q ? async () => searchLookupEmployees({ q }) : skipToken,
+    staleTime: LOOKUPS_STALE_MS,
+  });
+
+export const bookFilterLookupsOptions = () =>
+  queryOptions({
+    queryKey: accountingLookupKeys.bookFilters(),
+    queryFn: getBookFilterLookups,
+    staleTime: LOOKUPS_STALE_MS,
+  });
+
+/** Of the filters of the books: before anything is typed, the first employees by code. */
+export const bookEmployeesOptions = (q: string) =>
+  queryOptions({
+    queryKey: accountingLookupKeys.bookEmployees(q),
+    queryFn: async () => searchLookupEmployees({ q, includesResigned: true }),
+    staleTime: LOOKUPS_STALE_MS,
+  });
+
+/** One employee by id, or none; `null` while there is nobody to read. */
+export const bookEmployeeOptions = (id: string | null) =>
+  queryOptions({
+    queryKey: accountingLookupKeys.bookEmployee(id),
+    queryFn: id ? async () => searchLookupEmployees({ q: '', id }) : skipToken,
     staleTime: LOOKUPS_STALE_MS,
   });

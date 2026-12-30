@@ -1,6 +1,7 @@
 import {
   EBooksVersion,
   EEntrySide,
+  ELedgerPartnerCode,
   EMisaEntryLabel,
   EMisaEntryState,
   IAccountLedger,
@@ -78,6 +79,10 @@ const figures = {
   foreign: null,
 };
 
+/** "Sổ cái" and "Sổ chi tiết" as they open. */
+const WHOLE = { isNarrowed: false, partnerCode: ELedgerPartnerCode.Current };
+const NARROWED = { ...WHOLE, isNarrowed: true };
+
 /** The file as someone who opens it reads it. */
 const readBack = async (sheet: TLedgerSheet) => {
   const [first] = await readXlsxFile(await writeXlsxFile([sheet]).toBuffer());
@@ -86,7 +91,7 @@ const readBack = async (sheet: TLedgerSheet) => {
 
 describe('the ledger as a file', () => {
   it('has the head of QT-38 and the rows of the screen, amounts and days as such', async () => {
-    const file = await readBack(composeLedgerSheet(ledger, false, head));
+    const file = await readBack(composeLedgerSheet(ledger, WHOLE, head));
 
     expect(file?.sheet).toBe('Sổ 331');
     expect(file?.data).toEqual([
@@ -122,8 +127,32 @@ describe('the ledger as a file', () => {
     ]);
   });
 
+  it('has no balance when the ledger only has movements (UC 4.7, 4a)', async () => {
+    const movements: IAccountLedger = {
+      ...ledger,
+      openingBalance: null,
+      lines: ledger.lines.map((line) => ({ ...line, balance: null })),
+      closingBalance: null,
+    };
+
+    const file = await readBack(composeLedgerSheet(movements, NARROWED, head));
+
+    expect(file?.data.slice(8)).toEqual([
+      ['Ngày hạch toán', 'Số bút toán, số chứng từ', 'Diễn giải', 'Tài khoản đối ứng', 'Nợ', 'Có'],
+      [
+        new Date('2027-01-12T00:00:00Z'),
+        'BT-2027-00001 · PKT-2027-00001',
+        '=1+1',
+        '6427, 133',
+        null,
+        35_200_000,
+      ],
+      [null, null, 'Cộng phát sinh', null, 0, 35_200_000],
+    ]);
+  });
+
   it('never writes a formula: whatever is not a number, a day or blank is typed as text', () => {
-    const cells = composeLedgerSheet(ledger, true, head).data.flat();
+    const cells = composeLedgerSheet(ledger, NARROWED, head).data.flat();
 
     cells.forEach((cell) => {
       if (cell !== null) {
@@ -133,7 +162,7 @@ describe('the ledger as a file', () => {
   });
 
   it('writes the side of a balance next to its number', () => {
-    const cells = composeLedgerSheet(ledger, true, head).data.flat();
+    const cells = composeLedgerSheet(ledger, NARROWED, head).data.flat();
 
     expect(cells).toContainEqual({ value: 155_200_000, type: Number, format: '#,##0 "Có"' });
   });
@@ -142,9 +171,26 @@ describe('the ledger as a file', () => {
     const [line] = ledger.lines;
     const masked = { ...line, description: null, payrollMasked: true } as (typeof ledger.lines)[0];
 
-    const file = await readBack(composeLedgerSheet({ ...ledger, lines: [masked] }, false, head));
+    const file = await readBack(composeLedgerSheet({ ...ledger, lines: [masked] }, WHOLE, head));
 
     expect(file?.data[10]?.[2]).toBe('Nhân viên (đã ẩn)');
+  });
+
+  it.each([
+    [ELedgerPartnerCode.Current, ['Trả nợ', 'Mua mực in']],
+    [ELedgerPartnerCode.Posted, ['KH-03 · Trả nợ', 'Mua mực in']],
+  ])('names a partner by the code the screen does: %s', async (partnerCode, expected) => {
+    const partner = { id: 'p', code: 'DT00150', name: 'Công ty Sông Hồng' };
+    const lines = ledger.lines.flatMap((line) => [
+      { ...line, description: 'Trả nợ', partner: { ...partner, postedCode: 'KH-03' } },
+      { ...line, description: 'Mua mực in', partner: { ...partner, postedCode: partner.code } },
+    ]);
+
+    const view = { ...NARROWED, partnerCode };
+    const file = await readBack(composeLedgerSheet({ ...ledger, lines }, view, head));
+
+    const texts = (file?.data ?? []).map((row) => String(row[2]));
+    expect(texts.filter((text) => /Trả nợ|Mua mực in/.test(text))).toEqual(expected);
   });
 
   it('adds the currency, the amount and the rate for an account in a foreign currency', async () => {
@@ -156,7 +202,7 @@ describe('the ledger as a file', () => {
       lines: [{ ...line, foreign } as (typeof ledger.lines)[0]],
     };
 
-    const file = await readBack(composeLedgerSheet(usd, false, head));
+    const file = await readBack(composeLedgerSheet(usd, WHOLE, head));
 
     expect(file?.data[8]?.slice(4, 7)).toEqual(['Loại tiền', 'Số tiền nguyên tệ', 'Tỷ giá']);
     expect(file?.data[10]?.slice(4)).toEqual([
@@ -178,7 +224,7 @@ describe('the ledger as a file', () => {
       lines: [{ ...line, foreign } as (typeof ledger.lines)[0]],
     };
 
-    const file = await readBack(composeLedgerSheet(usd, false, head));
+    const file = await readBack(composeLedgerSheet(usd, WHOLE, head));
 
     expect(file?.data[10]?.slice(4, 7)).toEqual(['USD', 0, null]);
   });
@@ -192,7 +238,7 @@ describe('the ledger as a file', () => {
     const ofMisa = { ...ledger, lines: [{ ...line, misa } as (typeof ledger.lines)[0]] };
 
     const file = await readBack(
-      composeLedgerSheet(ofMisa, false, { ...head, version: EBooksVersion.Misa }),
+      composeLedgerSheet(ofMisa, WHOLE, { ...head, version: EBooksVersion.Misa }),
     );
 
     expect(file?.data[3]?.slice(0, 2)).toEqual(['Version', 'Version MISA']);

@@ -19,6 +19,7 @@ import {
   readCashFlowSources,
   toIndicatorRef,
 } from './cash-flow-line.rules';
+import { PAY_ORIGIN_SELECT, payOriginOf } from './journal-payroll.rules';
 import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
 
 const CODED_REF = { select: { id: true, code: true, name: true } } as const;
@@ -51,7 +52,7 @@ export const CASH_FLOW_LINE_VIEW_SELECT = {
       kind: true,
       revisionCount: true,
       reversesEntryId: true,
-      origin: true,
+      ...PAY_ORIGIN_SELECT,
       company: { select: { status: true } },
       period: { select: { id: true, startDate: true, endDate: true, status: true } },
       // M-18: a change on a reversed entry is made on its reversal too, in the period of that one.
@@ -142,7 +143,7 @@ export const toCashFlowLineView = (
   const payrollMasked =
     !options.canSeePayroll &&
     isPayrollEntry(
-      entry.origin,
+      payOriginOf(entry),
       entry.lines.map((line) => ({
         accountCode: line.account.code,
         isPayrollItem: line.expenseItem?.code === PAYROLL_EXPENSE_ITEM_CODE,

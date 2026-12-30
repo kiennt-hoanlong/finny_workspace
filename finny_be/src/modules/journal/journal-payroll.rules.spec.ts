@@ -1,13 +1,21 @@
 import { ECompanyRole, EJournalEntryOrigin } from '@finny/shared';
 import {
   canSeePayroll,
+  hidesPay,
   IMaskableLine,
   isPayrollLine,
+  maskDescriptionOf,
   maskEntryDescription,
   maskPayrollLines,
+  payMonthOf,
+  payOriginOf,
 } from './journal-payroll.rules';
 
 const { Manual, PayrollImport } = EJournalEntryOrigin;
+
+/** The salary months of two payroll imports. */
+const JULY = new Date('2025-07-01T00:00:00.000Z');
+const AUGUST = new Date('2025-08-01T00:00:00.000Z');
 
 interface ITestLine extends IMaskableLine {
   foreignAmount: string | null;
@@ -80,6 +88,30 @@ describe('canSeePayroll (QT-59 d)', () => {
   it('takes one such role among several', () => {
     expect(canSeePayroll([ECompanyRole.ReportViewer, ECompanyRole.Accountant])).toBe(true);
     expect(canSeePayroll([])).toBe(false);
+  });
+});
+
+describe('payOriginOf, hidesPay (QT-59 d)', () => {
+  it.each([
+    ['an entry made by hand', Manual, null, false],
+    ['an entry of a payroll import', PayrollImport, null, true],
+    ['an entry made from one of a payroll import', Manual, JULY, true],
+  ])('%s', (_case, origin, payrollSourceMonth, isAboutPay) => {
+    const entry = { origin, payrollSourceMonth };
+
+    expect(payOriginOf(entry)).toBe(isAboutPay ? PayrollImport : Manual);
+    expect(hidesPay(entry, { canSeePayroll: false })).toBe(isAboutPay);
+    expect(hidesPay(entry, { canSeePayroll: true })).toBe(false);
+  });
+});
+
+describe('payMonthOf (QT-59 d)', () => {
+  it.each([
+    ['the month of its import', null, { salaryMonth: JULY }, JULY],
+    ['the month of what it was made from', AUGUST, null, AUGUST],
+    ['none when it is about no pay', null, null, null],
+  ])('%s', (_case, payrollSourceMonth, payrollImport, expected) => {
+    expect(payMonthOf({ payrollSourceMonth, payrollImport })).toBe(expected);
   });
 });
 
@@ -182,5 +214,36 @@ describe('maskEntryDescription', () => {
     const entry = { origin: PayrollImport, description: 'Lương tháng 07/2025' };
 
     expect(maskEntryDescription(entry, { canSeePayroll: false })).toBe(entry.description);
+  });
+});
+
+describe('maskDescriptionOf', () => {
+  const ofJuly = { origin: Manual, payrollSourceMonth: JULY };
+
+  it.each([
+    'Đảo BT-2025-00001: Lương tháng 07/2025 NV012',
+    'Trả lại lương cho chị Hoa',
+    'Lương tháng 08/2025 NV012',
+  ])('reads as the import wrote it on what is made from a payroll entry: %s', (description) => {
+    const entry = { ...ofJuly, description };
+
+    expect(maskDescriptionOf(entry, { canSeePayroll: false })).toBe('Lương tháng 07/2025');
+    expect(maskDescriptionOf(entry, { canSeePayroll: true })).toBe(description);
+  });
+
+  it('leaves one that names nobody as it was typed', () => {
+    const entry = { ...ofJuly, description: 'Lương tháng 08/2025' };
+
+    expect(maskDescriptionOf(entry, { canSeePayroll: false })).toBe('Lương tháng 08/2025');
+  });
+
+  it('does with any other entry as `maskEntryDescription` does', () => {
+    const named = { payrollSourceMonth: null, description: 'Lương tháng 07/2025 NV012' };
+
+    expect(
+      [PayrollImport, Manual].map((origin) =>
+        maskDescriptionOf({ ...named, origin }, { canSeePayroll: false }),
+      ),
+    ).toEqual([null, named.description]);
   });
 });

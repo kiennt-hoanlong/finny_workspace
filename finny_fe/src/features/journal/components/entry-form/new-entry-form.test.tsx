@@ -149,6 +149,30 @@ describe('NewEntryForm', () => {
     expect(await screen.findByText('Đã thêm bút toán nháp')).toBeInTheDocument();
   });
 
+  it('opens the draft it saved, and says that it is not posted, when the posting failed (bước 5)', async () => {
+    signInWith(fin13(EPermissionAction.Create, EPermissionAction.Post));
+    serve();
+    const postResult = { posted: false, code: EApiErrorCode.Internal, issues: [] };
+    server.use(
+      http.post('*/journal-entries', () =>
+        HttpResponse.json({ ...savedJournalEntryFixture, postResult }, { status: 201 }),
+      ),
+    );
+    const { router } = renderForm();
+    await screen.findByRole('textbox', { name: 'Số chứng từ' });
+    await pickAccount(1, '6427');
+    await typeAmount('Số tiền Nợ', 1, '3000000');
+    await pickAccount(2, '1121');
+    await typeAmount('Số tiền Có', 2, '3000000');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu và ghi sổ' }));
+
+    expect(
+      await screen.findByText('Đã lưu bút toán nháp nhưng chưa ghi sổ được'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/entries/je-1'));
+    expect(router.state.location.state).toMatchObject({ entryOutcome: { postResult } });
+  });
+
   describe('posted once the user is on the way out', () => {
     /** "Vẫn rời đi?" is on screen, as `LeaveGuard` asks it. */
     const LeaveQuestion = () => {

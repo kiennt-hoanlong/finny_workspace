@@ -1,7 +1,6 @@
 import {
   ECompanyStatus,
   EJournalEntryKind,
-  EJournalEntryOrigin,
   EJournalEntryRelation,
   IJournalEntry,
   IJournalEntryDetail,
@@ -25,6 +24,7 @@ import {
   TEntryViewRow,
   toJournalEntryView,
 } from './journal-entry.view';
+import { hidesPay } from './journal-payroll.rules';
 
 type TTx = Prisma.TransactionClient;
 
@@ -153,7 +153,7 @@ export class JournalEntryReadService {
         kind: row.kind,
         origin: row.origin,
         held: access.held,
-        isMasked: row.origin === EJournalEntryOrigin.PayrollImport && !canSeePayroll,
+        isMasked: hidesPay(row, { canSeePayroll }),
         companyIsActive: row.company.status === ECompanyStatus.Active,
         periodIsLocked,
         hasOwnCashFlowLines,

@@ -26,16 +26,23 @@ const placePopup = (
   const anchorBox = anchor.getBoundingClientRect();
   // Set first: the panel's min-width depends on it, so the measured width is the final one.
   popup.style.setProperty('--popup-anchor-width', `${anchorBox.width}px`);
-  const popupBox = popup.getBoundingClientRect();
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
   const gap = Number.parseFloat(getComputedStyle(popup).marginTop) || 0;
-  const position = getPopupPosition({
-    anchor: anchorBox,
-    popup: popupBox,
-    viewport: { width: window.innerWidth, height: window.innerHeight },
-    side,
-    align,
-    gap,
-  });
+  const findPosition = () =>
+    getPopupPosition({
+      anchor: anchorBox,
+      popup: popup.getBoundingClientRect(),
+      viewport,
+      side,
+      align,
+      gap,
+    });
+  // The room on the side it opens: a panel that may outgrow it caps its height with this, and
+  // scrolls. Such a panel is then lower than it was at first, so its place is found again.
+  const room =
+    findPosition().side === 'bottom' ? viewport.height - anchorBox.bottom : anchorBox.top;
+  popup.style.setProperty('--popup-available-height', `${Math.max(room - gap, 0)}px`);
+  const position = findPosition();
   // The top margin already adds the gap below the computed top.
   popup.style.setProperty('top', `${position.top - gap}px`);
   popup.style.setProperty('left', `${position.left}px`);

@@ -2,6 +2,7 @@ import { EJournalEntryOrigin } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { escapeLikePattern } from '../../database/prisma-filters';
 import { NAMELESS_PAYROLL_DESCRIPTION } from './journal-payroll.rules';
+import { PAY_ORIGIN } from './journal-payroll.sql';
 
 /** What the search box of the books looks in, besides the description. */
 export interface IEntrySearch {
@@ -31,7 +32,7 @@ export const entrySearchSql = ({
   const description = canSeePayroll
     ? holds('e."description"')
     : Prisma.sql`(${holds('e."description"')}
-        AND (e."origin" <> ${EJournalEntryOrigin.PayrollImport}::"JournalEntryOrigin"
+        AND (${PAY_ORIGIN} <> ${EJournalEntryOrigin.PayrollImport}::"JournalEntryOrigin"
           OR e."description" ~ ${NAMELESS_PAYROLL_DESCRIPTION.source}))`;
   return Prisma.sql`(${holds('e."entryNumber"')}
     OR ${holds('e."documentNumber"')}

@@ -3,6 +3,7 @@
  * catalogues, read for whoever may see the books; FIN-02's own screens have their own routes.
  */
 import type { ICodedRef } from './partner';
+import type { IUserRef } from './user';
 
 export interface ICurrencyLookup {
   /** ISO 4217, such as `USD`. */
@@ -68,9 +69,33 @@ export interface IAccountingLookups {
   cashFlowIndicators: ICashFlowIndicatorLookup[];
 }
 
+/** A row the books are read by. One out of use is offered too: what was posted under it is still there. */
+export interface IBookFilterOption extends ICodedRef {
+  /** "Đang dùng"; of a project, "Đang thực hiện". */
+  isInUse: boolean;
+}
+
+/**
+ * `GET /accounting/lookups/book-filters`: what "Bộ lọc khác" of the books chooses from (FIN-13 UC 4.7
+ * bước 4 and 8), by code, of the working company where the catalogue is per company.
+ */
+export interface IBookFilterLookups {
+  documentTypes: IBookFilterOption[];
+  departments: IBookFilterOption[];
+  expenseItems: IBookFilterOption[];
+  projects: IBookFilterOption[];
+  cashSources: IBookFilterOption[];
+  /** "Người lập": who has made an entry of the company, by name. */
+  authors: IUserRef[];
+}
+
 export interface IEmployeeLookupQuery {
   /** Part of a code or a name, accents and case ignored. Blank: the first employees by code. */
   q: string;
+  /** Resigned employees are found as the others are: for a filter of the books (UC 4.7 bước 4). */
+  includesResigned?: boolean;
+  /** This employee alone, resigned or not, whatever `q`: for a filter that only has the id. */
+  id?: string;
 }
 
 /**
@@ -89,7 +114,7 @@ export const EMPLOYEE_LOOKUP_LIMIT = 20;
 export const EMPLOYEE_LOOKUP_SEARCH_MAX_LENGTH = 100;
 
 /**
- * FIN-01 QT-43.1b: a resigned employee is offered only when searched for by name, which is the
- * whole code or this many characters of the name.
+ * FIN-01 QT-43.1b: a new line is offered a resigned employee only when searched for by name, which is
+ * the whole code or this many characters of the name.
  */
 export const RESIGNED_EMPLOYEE_NAME_SEARCH_MIN_LENGTH = 3;

@@ -39,6 +39,7 @@ import { JournalDraftWriterService } from './journal-draft-writer.service';
 import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
 import { journalEntryErrors } from './journal-entry.errors';
+import { PAY_MONTH_SELECT, payMonthOf } from './journal-payroll.rules';
 import { IPostingActor, JournalPostingService } from './journal-posting.service';
 import { IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 import { ILedgerWriteOutcome, LedgerWriteService } from './ledger-write.service';
@@ -60,6 +61,7 @@ const ORIGINAL_SELECT = {
   templateId: true,
   inputMode: true,
   totalAmount: true,
+  ...PAY_MONTH_SELECT,
   lines: {
     orderBy: { lineNo: 'asc' },
     select: {
@@ -266,8 +268,10 @@ export class JournalReversalService {
         status: EJournalEntryStatus.Draft,
         kind: EJournalEntryKind.Reversal,
         // A reversal is made by the user even of a payroll entry: the CHECK of `origin` ties
-        // PAYROLL_IMPORT to an import, and the reversal belongs to none (data-design 5.3).
+        // PAYROLL_IMPORT to an import, and the reversal belongs to none (data-design 5.3). It is about
+        // the same pay all the same (`payOriginOf`).
         origin: EJournalEntryOrigin.Manual,
+        payrollSourceMonth: payMonthOf(original),
         reversesEntryId: original.id,
         reversalBasis,
         postingDate,

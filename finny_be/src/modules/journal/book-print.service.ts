@@ -8,6 +8,7 @@ import {
   ICancelledEntriesPrintInput,
   IGeneralJournalLine,
   IGeneralJournalPrint,
+  IGeneralJournalPrintFilters,
   IGeneralJournalPrintLine,
   TGeneralJournalPrintInput,
 } from '@finny/shared';
@@ -15,7 +16,10 @@ import { Injectable } from '@nestjs/common';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
+import { workingCompanyOf } from '../accounts/account-reads.service';
+import { visibleAt } from '../accounts/account.view';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { CODED_REF_SELECT } from './account-ledger.view';
 import { readBookIssuer } from './book-issuer';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalEntryListService } from './journal-entry-list.service';
@@ -51,13 +55,14 @@ export class BookPrintService {
     audit: IAuditContext,
   ): Promise<IGeneralJournalPrint> {
     const { lines, ...book } = await this.journal.readWhole(user, input, ROWS_READ);
+    const filters = await this.readFilters(workingCompanyOf(user), input);
     const head = await this.release(user, audit, {
       screen: 'GENERAL_JOURNAL',
       // The days too: without a period the journal is of the current one.
       filter: { ...input, ...book.range },
       rowCount: lines.length,
     });
-    return { ...head, ...book, lines: lines.map(toPrintLine) };
+    return { ...head, ...book, filters, lines: lines.map(toPrintLine) };
   }
 
   async printCancelled(
@@ -72,6 +77,49 @@ export class BookPrintService {
       rowCount: entries.length,
     });
     return { ...head, fiscalYear, entries };
+  }
+
+  /** Of what the company sees only: an id of another one has no name here, and kept no line. */
+  private async readFilters(
+    companyId: string,
+    { accountId, documentTypeId, partnerId, employeeId, createdById }: TGeneralJournalPrintInput,
+  ): Promise<IGeneralJournalPrintFilters> {
+    const [account, documentType, partner, employee, createdBy] = await Promise.all([
+      accountId === undefined
+        ? null
+        : this.prisma.account.findFirst({
+            where: { id: accountId, ...visibleAt(companyId) },
+            select: CODED_REF_SELECT,
+          }),
+      documentTypeId === undefined
+        ? null
+        : this.prisma.voucherType.findUnique({
+            where: { id: documentTypeId },
+            select: CODED_REF_SELECT,
+          }),
+      partnerId === undefined
+        ? null
+        : this.prisma.partner.findUnique({ where: { id: partnerId }, select: CODED_REF_SELECT }),
+      employeeId === undefined
+        ? null
+        : this.prisma.employee.findFirst({
+            where: { id: employeeId, companyId },
+            select: { id: true, code: true, fullName: true },
+          }),
+      createdById === undefined
+        ? null
+        : this.prisma.user.findFirst({
+            where: { id: createdById, journalEntriesCreated: { some: { companyId } } },
+            select: { id: true, name: true },
+          }),
+    ]);
+    return {
+      account,
+      documentType,
+      partner,
+      employee: employee && { id: employee.id, code: employee.code, name: employee.fullName },
+      createdBy,
+    };
   }
 
   /** The head of a print that may go out. No print goes out without its line in the audit log. */

@@ -1,0 +1,363 @@
+import {
+  EApiErrorCode,
+  EBooksVersion,
+  EDocumentNumberSource,
+  EJournalEntryAction,
+  EJournalEntryCopyKind,
+  EPermissionAction,
+  ICreateJournalEntryInput,
+  IJournalEntry,
+} from '@finny/shared';
+import { CompanyRole } from '@prisma/client';
+import { ITestApp, startApp } from './support/app';
+import { resetDatabase } from './support/database';
+import {
+  entryOf,
+  IClerk,
+  journalApi,
+  lineOf,
+  registerClerk,
+  storeEvidence,
+} from './support/journal-books';
+import { correctionsApi, reversedSchema } from './support/journal-corrections';
+import {
+  generalJournalLineSchema,
+  journalEntryCopySchema,
+  journalEntryListItemSchema,
+} from './support/journal-read-schemas';
+import { journalEntryDetailSchema, savedJournalEntrySchema } from './support/journal-schemas';
+import { accountLedgerSchema } from './support/ledger-schemas';
+import {
+  addPayrollCatalogues,
+  dropPayrollCatalogues,
+  IPayrollBooks,
+  IPayrollCatalogues,
+  NV012,
+  NV015,
+  openPayrollBooks,
+  payrollApi,
+  payrollImportSchema,
+} from './support/payroll-imports';
+
+const { View, Create } = EPermissionAction;
+const { Duplicate, Redo } = EJournalEntryCopyKind;
+
+const DAYS = 'from=2025-07-01&to=2025-08-31';
+
+/** The code of the employee: it is in their name too, and in every description typed here. */
+const WHOSE_PAY = NV012.code;
+
+/** What the payroll import writes, which names nobody. */
+const NAMELESS = 'Lương tháng 07/2025';
+
+/** The accounts besides 334 that hold what is about the pay of the payroll entry. */
+const HELD_BACK_ON = ['141', '1388', '3383'];
+
+/**
+ * QT-59 d: what is made from a payroll entry, its reversal, "Lập lại bút toán đúng" and "Nhân bản",
+ * says of the employee all that the payroll entry says. Whoever may not see pay reads none of them.
+ */
+describe('What is made from a payroll entry (e2e)', () => {
+  let app: ITestApp;
+  let catalogues: IPayrollCatalogues;
+  let books: IPayrollBooks;
+  let viewer: IClerk;
+  let payrollEntryId: string;
+
+  const get = (path: string, clerk: IClerk) =>
+    app.api.get(path, { token: clerk.token, companyId: clerk.companyId });
+
+  const inBothVersions = (path: string): string[] => [
+    path,
+    `${path}&version=${EBooksVersion.Misa}`,
+  ];
+
+  const accountOf = (code: string) => {
+    const account = books.accounts.get(code);
+    if (account === undefined) throw new Error(`no account ${code}`);
+    return account;
+  };
+
+  const journal = () => journalApi(app.api, books.accountant);
+  const corrections = () => correctionsApi(app.api, books.accountant);
+
+  /** NV012, an advance and a loan taken back from their pay: in the books in July. */
+  const postPayrollEntry = async (): Promise<string> => {
+    const imports = payrollApi(app, books.accountant);
+    const reply = await imports.create([
+      { ...NV012, advance: 1_000_000, otherDeduction: 200_000, netPay: 18_580_000 },
+    ]);
+    const { id: payrollImportId, version } = payrollImportSchema.parse(reply.data);
+    const { id } = await app.prisma.journalEntry.findFirstOrThrow({ where: { payrollImportId } });
+    // Whatever the import writes there, the accountant may type whose pay it is.
+    await app.prisma.journalEntry.update({
+      where: { id },
+      data: { description: `${NAMELESS} ${WHOSE_PAY}` },
+    });
+    expect((await imports.post(payrollImportId, version)).status).toBe(200);
+    return id;
+  };
+
+  const versionOf = async (id: string): Promise<number> =>
+    (await app.prisma.journalEntry.findUniqueOrThrow({ where: { id } })).version;
+
+  const reverse = async (id: string, documentNumber = 'PKT-D01'): Promise<IJournalEntry> => {
+    const basis = await storeEvidence(app, books.company.id, books.accountant.userId);
+    const reply = await corrections().reverse(id, {
+      version: await versionOf(id),
+      postingDate: '2025-08-31',
+      reversalBasis: 'Biên bản số 12',
+      basisFileIds: [basis.id],
+      documentNumber,
+    });
+    expect(reply.status).toBe(201);
+    return reversedSchema.parse(reply.data).entry;
+  };
+
+  /** A copy as its form is saved: the advance alone, and whose pay it is typed again. */
+  const formOfCopy = async (
+    copiedFromEntryId: string,
+    documentNumber: string,
+    over: Partial<ICreateJournalEntryInput> = {},
+  ): Promise<ICreateJournalEntryInput> => {
+    const { id: employeeId } = await app.prisma.employee.findFirstOrThrow({
+      where: { companyId: books.company.id, code: WHOSE_PAY },
+    });
+    const lines = [
+      lineOf(accountOf('3341'), { debit: 1_000_000 }, { employeeId }),
+      lineOf(accountOf('141'), { credit: 1_000_000 }, { employeeId }),
+    ];
+    return {
+      ...entryOf({ voucherType: catalogues.documentType }, lines, {
+        postingDate: '2025-08-31',
+        documentDate: '2025-08-31',
+        documentNumberSource: EDocumentNumberSource.Manual,
+        documentNumber,
+        description: `Trừ lại tạm ứng của ${WHOSE_PAY}`,
+      }),
+      copiedFromEntryId,
+      copyKind: Duplicate,
+      post: true,
+      ...over,
+    };
+  };
+
+  const copy = async (...form: Parameters<typeof formOfCopy>): Promise<IJournalEntry> => {
+    const input = await formOfCopy(...form);
+    const reply = await journal().create(input);
+    expect(reply.status).toBe(201);
+    const { entry, postResult } = savedJournalEntrySchema.parse(reply.data);
+    expect(postResult?.posted).toBe(input.post === true ? true : undefined);
+    return entry;
+  };
+
+  /** Each in the books in August. */
+  const MADE: readonly (readonly [string, () => Promise<IJournalEntry>])[] = [
+    ['its reversal', () => reverse(payrollEntryId)],
+    [
+      'it made again',
+      async () => {
+        await reverse(payrollEntryId);
+        return copy(payrollEntryId, 'PKT-C01', { copyKind: Redo });
+      },
+    ],
+    ['a duplicate of it', () => copy(payrollEntryId, 'PKT-C01')],
+    [
+      'a duplicate of a duplicate deleted since',
+      async () => {
+        const between = await copy(payrollEntryId, 'PKT-C01', { post: false });
+        const made = await copy(between.id, 'PKT-C02');
+        expect((await journal().remove(between.id, between.version)).status).toBe(204);
+        return made;
+      },
+    ],
+    [
+      'the reversal of a duplicate',
+      async () => reverse((await copy(payrollEntryId, 'PKT-C01')).id, 'PKT-D02'),
+    ],
+  ];
+
+  /** Whom each of these answers tells whose pay it is about. */
+  const readWhoIsTold = (paths: readonly string[]) =>
+    Promise.all(
+      paths.map(async (path) => {
+        const [toViewer, toAccountant] = [
+          await get(path, viewer),
+          await get(path, books.accountant),
+        ];
+        expect([path, toViewer.status, toAccountant.status]).toEqual([path, 200, 200]);
+        const names = (body: unknown) => JSON.stringify(body).includes(WHOSE_PAY);
+        return { path, viewer: names(toViewer.body), accountant: names(toAccountant.body) };
+      }),
+    );
+
+  const onlyTheAccountant = (paths: readonly string[]) =>
+    paths.map((path) => ({ path, viewer: false, accountant: true }));
+
+  const readPage = async (id: string, clerk: IClerk) =>
+    journalEntryDetailSchema.parse((await get(`/journal-entries/${id}`, clerk)).data);
+
+  const listOffBooks = async (query: string, clerk: IClerk) =>
+    journalEntryListItemSchema.array().parse((await get(`/journal-entries?${query}`, clerk)).data);
+
+  beforeAll(async () => {
+    app = await startApp();
+    catalogues = await addPayrollCatalogues(app);
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(app.prisma);
+    books = await openPayrollBooks(app);
+    // May write entries, but holds no role that sees pay.
+    viewer = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View, Create]);
+    payrollEntryId = await postPayrollEntry();
+  });
+
+  afterAll(async () => {
+    await resetDatabase(app.prisma);
+    await dropPayrollCatalogues(app, catalogues);
+    await app.close();
+  });
+
+  describe.each(MADE)('%s', (_what, make) => {
+    it('names the employee to who sees pay alone, on its page and in the books of both versions', async () => {
+      const { id } = await make();
+      const paths = [
+        `/journal-entries/${id}`,
+        `/journal-entries/${id}/misa-version`,
+        ...inBothVersions(`/general-journal?${DAYS}`),
+        ...inBothVersions(`/ledger/accounts/${accountOf('141').id}?${DAYS}`),
+      ];
+
+      expect(await readWhoIsTold(paths)).toEqual(onlyTheAccountant(paths));
+      expect((await readPage(id, viewer)).description).toBe(NAMELESS);
+    });
+
+    it('is not found by the name of the employee', async () => {
+      const { id } = await make();
+      for (const path of inBothVersions(`/general-journal?${DAYS}&q=${WHOSE_PAY}`)) {
+        const findEntries = async (clerk: IClerk) => {
+          const lines = generalJournalLineSchema.array().parse((await get(path, clerk)).data);
+          return new Set(lines.map(({ entryId }) => entryId));
+        };
+
+        expect(await findEntries(viewer)).toEqual(new Set());
+        expect(await findEntries(books.accountant)).toContain(id);
+      }
+    });
+
+    it('names nobody once it is cancelled either, in the list and in what is kept of it', async () => {
+      const { id } = await make();
+      const reply = await corrections().cancel(id, {
+        version: await versionOf(id),
+        reason: 'Lập nhầm bút toán',
+      });
+      expect(reply.status).toBe(200);
+
+      const paths = ['/journal-entries?status=CANCELLED', `/journal-entries/${id}/revisions/1`];
+      expect(await readWhoIsTold(paths)).toEqual(onlyTheAccountant(paths));
+      expect(await listOffBooks('status=CANCELLED', viewer)).toMatchObject([
+        { id, description: NAMELESS, payrollMasked: true },
+      ]);
+      expect(await listOffBooks(`q=${WHOSE_PAY}`, viewer)).toEqual([]);
+      expect(await listOffBooks(`q=${WHOSE_PAY}`, books.accountant)).toMatchObject([
+        { id, payrollMasked: false },
+      ]);
+    });
+  });
+
+  it('shows one total for each account and side of its reversal, as on the payroll entry', async () => {
+    const { id } = await reverse(payrollEntryId);
+
+    const { lines: hidden } = await readPage(id, viewer);
+    expect(hidden.map(({ account }) => account.code)).toEqual(
+      expect.arrayContaining(['3341', ...HELD_BACK_ON]),
+    );
+    for (const { payrollMasked, employee, department, description } of hidden) {
+      expect({ payrollMasked, employee, department, description }).toEqual({
+        payrollMasked: true,
+        employee: null,
+        department: null,
+        description: null,
+      });
+    }
+
+    const { lines: seen } = await readPage(id, books.accountant);
+    expect(seen.filter(({ payrollMasked }) => payrollMasked)).toEqual([]);
+    expect(seen.find(({ account }) => account.code === '141')).toMatchObject({
+      debit: 1_000_000,
+      employee: { code: WHOSE_PAY },
+    });
+  });
+
+  it('stays in the ledger whichever employee it is asked for', async () => {
+    await reverse(payrollEntryId);
+    await copy(payrollEntryId, 'PKT-C01');
+    const employees = await app.prisma.employee.findMany({
+      where: { companyId: books.company.id, code: { in: [NV012.code, NV015.code] } },
+    });
+    expect(employees).toHaveLength(2);
+
+    for (const path of inBothVersions(`/ledger/accounts/${accountOf('141').id}?${DAYS}`)) {
+      for (const { id } of employees) {
+        const reply = await get(`${path}&employeeId=${id}`, viewer);
+        const { lines } = accountLedgerSchema.parse(reply.data);
+        expect(
+          lines.map(({ debit, credit, payrollMasked }) => [debit, credit, payrollMasked]),
+        ).toEqual([
+          [0, 1_000_000, true],
+          [1_000_000, 0, true],
+          [0, 1_000_000, true],
+        ]);
+      }
+    }
+  });
+
+  it('names nobody while it is a draft', async () => {
+    const { id } = await copy(payrollEntryId, 'PKT-C01', { post: false });
+
+    const paths = ['/journal-entries?status=DRAFT', `/journal-entries/${id}`];
+    expect(await readWhoIsTold(paths)).toEqual(onlyTheAccountant(paths));
+    expect(await listOffBooks('status=DRAFT', viewer)).toMatchObject([
+      { id, description: NAMELESS, payrollMasked: true },
+    ]);
+    expect(await listOffBooks(`q=${WHOSE_PAY}`, viewer)).toEqual([]);
+  });
+
+  describe('copied by who may not see pay', () => {
+    const askForCopy = (id: string, clerk: IClerk) =>
+      get(`/journal-entries/${id}/copy-template?copyKind=${Duplicate}`, clerk);
+
+    it('fills no form, and is offered on no page', async () => {
+      const duplicate = await copy(payrollEntryId, 'PKT-C01');
+
+      for (const id of [payrollEntryId, duplicate.id]) {
+        const refused = await askForCopy(id, viewer);
+        expect([refused.status, refused.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
+        expect(JSON.stringify(refused.body)).not.toContain(WHOSE_PAY);
+        expect((await readPage(id, viewer)).allowedActions).not.toContain(
+          EJournalEntryAction.Duplicate,
+        );
+
+        const filled = await askForCopy(id, books.accountant);
+        expect(filled.status).toBe(200);
+        expect(journalEntryCopySchema.parse(filled.data).copiedFromEntryId).toBe(id);
+        expect((await readPage(id, books.accountant)).allowedActions).toContain(
+          EJournalEntryAction.Duplicate,
+        );
+      }
+    });
+
+    it('makes nothing when the form is sent all the same', async () => {
+      const duplicate = await copy(payrollEntryId, 'PKT-C01');
+      const before = await app.prisma.journalEntry.count();
+
+      for (const id of [payrollEntryId, duplicate.id]) {
+        const form = await formOfCopy(id, 'PKT-C09', { post: false });
+        const reply = await journalApi(app.api, viewer).create(form);
+        expect([reply.status, reply.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
+      }
+      expect(await app.prisma.journalEntry.count()).toBe(before);
+    });
+  });
+});

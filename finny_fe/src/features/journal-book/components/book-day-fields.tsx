@@ -7,31 +7,32 @@ import { useTranslation } from 'react-i18next';
 import { isUnreadableDay } from '@/lib';
 import { DateInput, Field, FieldError, FieldLabel, readIsoDate } from '@mindra-ui';
 
-import { ledgerDaysSchema } from '../form-schemas';
-import styles from './account-ledger.module.css';
+import { bookDaysSchema } from '../form-schemas';
 
 import type { ILedgerDayRange } from '@finny/shared';
 
-import type { TLedgerDaysInput } from '../form-schemas';
+import type { TBookDaysInput } from '../form-schemas';
 
-type TDayEnd = keyof TLedgerDaysInput;
+type TDayEnd = keyof TBookDaysInput;
 
 const OTHER_END = { from: 'to', to: 'from' } as const;
 
-interface ILedgerDayFieldsProps {
-  /** The days of the ledger on screen. */
+interface IBookDayFieldsProps {
+  /** The days of the book on screen. */
   days: ILedgerDayRange;
-  /** Told the two days once they make a range; the ledger on screen stays until then. */
+  /** Told the two days once they make a range; the book on screen stays until then. */
   onChange: (days: ILedgerDayRange) => void;
+  /** Of each of the two fields. */
+  className?: string;
 }
 
 /**
- * "Từ ngày" and "Đến ngày" of a ledger (design 4.7, 1c). A day that leaves the range backwards is
- * refused under "Đến ngày", and a text that is no day under its box once it is left (MSG-CHUNG-16).
- * Neither asks for anything: the ledger of the days before stays on screen.
+ * "Từ ngày" and "Đến ngày" of a book (UC 4.7, 1c). A day that leaves the range backwards is refused
+ * under "Đến ngày", and a text that is no day under its box once it is left (MSG-CHUNG-16). Neither
+ * asks for anything: the book of the days before stays on screen.
  */
-export const LedgerDayFields = ({ days, onChange }: ILedgerDayFieldsProps) => {
-  const { t } = useTranslation('ledger');
+export const BookDayFields = ({ days, onChange, className }: IBookDayFieldsProps) => {
+  const { t } = useTranslation('journalBook');
   const fromId = useId();
   const toId = useId();
   const fromErrorId = useId();
@@ -43,8 +44,8 @@ export const LedgerDayFields = ({ days, onChange }: ILedgerDayFieldsProps) => {
     clearErrors,
     getValues,
     formState: { errors, isSubmitted },
-  } = useForm<TLedgerDaysInput>({
-    resolver: zodResolver(ledgerDaysSchema),
+  } = useForm<TBookDaysInput>({
+    resolver: zodResolver(bookDaysSchema),
     // Follows the address: the back button, or a trace, brings other days in.
     values: { from: days.from, to: days.to },
     // Checked by the handlers below, not at each key: a day half typed is not wrong yet.
@@ -78,8 +79,8 @@ export const LedgerDayFields = ({ days, onChange }: ILedgerDayFieldsProps) => {
 
   return (
     <>
-      <Field className={styles.day}>
-        <FieldLabel htmlFor={fromId}>{t('filter.fromDay')}</FieldLabel>
+      <Field className={className}>
+        <FieldLabel htmlFor={fromId}>{t('days.from')}</FieldLabel>
         <Controller
           control={control}
           name="from"
@@ -88,7 +89,7 @@ export const LedgerDayFields = ({ days, onChange }: ILedgerDayFieldsProps) => {
               {...describe(fromError, fromErrorId)}
               id={fromId}
               onBlur={() => handleLeave('from')}
-              pickerLabel={t('filter.pickFromDay')}
+              pickerLabel={t('days.pickFrom')}
               value={field.value}
               onValueChange={(day) => {
                 field.onChange(day);
@@ -97,10 +98,10 @@ export const LedgerDayFields = ({ days, onChange }: ILedgerDayFieldsProps) => {
             />
           )}
         />
-        <FieldError id={fromErrorId}>{tell(fromError, 'filter.fromDay')}</FieldError>
+        <FieldError id={fromErrorId}>{tell(fromError, 'days.from')}</FieldError>
       </Field>
-      <Field className={styles.day}>
-        <FieldLabel htmlFor={toId}>{t('filter.toDay')}</FieldLabel>
+      <Field className={className}>
+        <FieldLabel htmlFor={toId}>{t('days.to')}</FieldLabel>
         <Controller
           control={control}
           name="to"
@@ -109,7 +110,7 @@ export const LedgerDayFields = ({ days, onChange }: ILedgerDayFieldsProps) => {
               {...describe(toError, toErrorId)}
               id={toId}
               onBlur={() => handleLeave('to')}
-              pickerLabel={t('filter.pickToDay')}
+              pickerLabel={t('days.pickTo')}
               value={field.value}
               onValueChange={(day) => {
                 field.onChange(day);
@@ -118,7 +119,7 @@ export const LedgerDayFields = ({ days, onChange }: ILedgerDayFieldsProps) => {
             />
           )}
         />
-        <FieldError id={toErrorId}>{tell(toError, 'filter.toDay')}</FieldError>
+        <FieldError id={toErrorId}>{tell(toError, 'days.to')}</FieldError>
       </Field>
     </>
   );

@@ -33,6 +33,16 @@ export const ELedgerPartnerScope = {
 
 export type ELedgerPartnerScope = (typeof ELedgerPartnerScope)[keyof typeof ELedgerPartnerScope];
 
+/** "Hiện mã đối tác" of "Sổ chi tiết" (UC 4.7 bước 4): the code a line names its partner by. */
+export const ELedgerPartnerCode = {
+  /** "Mã hiện tại". */
+  Current: 'CURRENT',
+  /** "Mã lúc ghi sổ": the one it was posted under. */
+  Posted: 'POSTED',
+} as const;
+
+export type ELedgerPartnerCode = (typeof ELedgerPartnerCode)[keyof typeof ELedgerPartnerCode];
+
 /** The ledger of an account is not paged: it answers every line of its days, up to this many. */
 export const LEDGER_LINES_MAX = 2_000;
 /** Longest search text (`q`) of a ledger. */
@@ -110,6 +120,12 @@ export interface IAccountLedgerFilter {
 export type TAccountLedgerQuery = (ILedgerDayRange | ILedgerPeriodRange) &
   IAccountLedgerFilter &
   ILedgerVersionAsk;
+
+/**
+ * The query of the Excel file of a ledger (UC 4.7 bước 13): that of the ledger on screen, and the code
+ * it names the partners by. `CURRENT` when left out.
+ */
+export type TAccountLedgerExportQuery = TAccountLedgerQuery & { partnerCode?: ELedgerPartnerCode };
 
 /** The partner of a line, under both of its codes (FIN-03 UC 4.10 bước 6). */
 export interface ILedgerLinePartner extends ICodedRef {

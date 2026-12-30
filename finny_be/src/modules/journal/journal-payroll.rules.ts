@@ -1,5 +1,7 @@
 import { ECompanyRole, EJournalEntryOrigin, ICodedRef } from '@finny/shared';
+import { fromDateColumn } from '../../database/date-column';
 import { joinAccountCodes } from './journal-pairs.rules';
+import { composePayrollDescription } from './payroll-import-entry.rules';
 
 /** QT-59 d: in Release 0 these roles see what each person is paid. From Release 3, a cell does. */
 const PAYROLL_ROLES: readonly ECompanyRole[] = [
@@ -13,11 +15,46 @@ const PAYROLL_ROLES: readonly ECompanyRole[] = [
 export const canSeePayroll = (rolesAtCompany: readonly ECompanyRole[]): boolean =>
   rolesAtCompany.some((role) => PAYROLL_ROLES.includes(role));
 
+/** The columns of an entry that `payOriginOf` reads. */
+export const PAY_ORIGIN_SELECT = { origin: true, payrollSourceMonth: true } as const;
+
+/** Where an entry comes from. */
+export interface IPayOrigin {
+  origin: EJournalEntryOrigin;
+  /** `payMonthOf` the entry it was made from; `null` when that is about no pay, or there is none. */
+  payrollSourceMonth: Date | null;
+}
+
+/**
+ * The origin that says whether an entry is about pay (QT-59 d); every rule below is asked with it.
+ * What is made from the entry of a payroll import counts as made by hand, and names all that the
+ * entry names: its reversal, "Lập lại bút toán đúng", "Nhân bản", and what is made from those. It is
+ * hidden as that entry is.
+ */
+export const payOriginOf = ({ origin, payrollSourceMonth }: IPayOrigin): EJournalEntryOrigin =>
+  payrollSourceMonth === null ? origin : EJournalEntryOrigin.PayrollImport;
+
+/** The columns of an entry that `payMonthOf` reads. */
+export const PAY_MONTH_SELECT = {
+  payrollSourceMonth: true,
+  payrollImport: { select: { salaryMonth: true } },
+} as const;
+
+/** The month whose pay an entry is about, kept by what is made from it; `null` for any other. */
+export const payMonthOf = ({
+  payrollSourceMonth,
+  payrollImport,
+}: {
+  payrollSourceMonth: Date | null;
+  payrollImport: { salaryMonth: Date } | null;
+}): Date | null => payrollSourceMonth ?? payrollImport?.salaryMonth ?? null;
+
 /** The account of what is owed to employees: every line on it is about pay (QT-59 d). */
 export const PAYABLE_TO_EMPLOYEES = '334';
 
 /** What says that a line is about pay. */
 export interface IPayrollLineCheck {
+  /** `payOriginOf` its entry. */
   entryOrigin: EJournalEntryOrigin;
   accountCode: string;
   /** Its expense item is "Lương và các khoản trích theo lương" of FIN-02. */
@@ -40,6 +77,7 @@ export const isPayrollLine = ({
 /** A ledger line as far as hiding pay is concerned. */
 export interface IMaskableLine {
   entryId: string;
+  /** `payOriginOf` its entry. */
   entryOrigin: EJournalEntryOrigin;
   lineNo: number;
   account: ICodedRef;
@@ -144,3 +182,24 @@ export const maskEntryDescription = (
   !NAMELESS_PAYROLL_DESCRIPTION.test(description)
     ? null
     : description;
+
+/**
+ * The description of any entry as the caller may read it. Whatever was typed on one made from a
+ * payroll entry, who may not see pay reads what the import writes, "Lương tháng 07/2025".
+ */
+export const maskDescriptionOf = (
+  entry: IPayOrigin & { description: string },
+  options: Pick<IMaskOptions, 'canSeePayroll'>,
+): string | null => {
+  const { description, payrollSourceMonth } = entry;
+  const masked = maskEntryDescription({ origin: payOriginOf(entry), description }, options);
+  return masked === null && payrollSourceMonth !== null
+    ? composePayrollDescription(fromDateColumn(payrollSourceMonth))
+    : masked;
+};
+
+/** Whether an entry says of someone's pay what the caller may not see. */
+export const hidesPay = (
+  entry: IPayOrigin,
+  { canSeePayroll: seesPay }: Pick<IMaskOptions, 'canSeePayroll'>,
+): boolean => !seesPay && payOriginOf(entry) === EJournalEntryOrigin.PayrollImport;

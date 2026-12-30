@@ -8,6 +8,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { TRACE_STATE } from '@/features/journal';
 import {
   generalJournalLineFixtures,
   generalJournalNoEntriesPageFixture,
@@ -131,11 +132,20 @@ describe('GeneralJournal', () => {
     ]);
   });
 
-  it('opens an entry from its number (QT-40 c)', async () => {
-    renderJournal();
+  it('opens an entry from its number, on the line of the row (QT-40 c; UC 4.9 bước 3)', async () => {
+    const { router } = renderJournal();
 
-    const [link] = await screen.findAllByRole('link', { name: 'BT-2027-00002' });
-    expect(link).toHaveAttribute('href', '/ledger/entries/je-2');
+    const links = await screen.findAllByRole('link', { name: 'BT-2027-00002' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/ledger/entries/je-2?line=je-2-line-1',
+      '/ledger/entries/je-2?line=je-2-line-2',
+      '/ledger/entries/je-2?line=je-2-line-3',
+    ]);
+    await userEvent.click(links[1] as HTMLElement);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/entries/je-2'));
+    // The page of the entry offers "Quay lại" (bước 5).
+    expect(router.state.location.state).toEqual(TRACE_STATE);
   });
 
   it('writes a payroll line whose details are hidden without its description', async () => {
@@ -265,7 +275,9 @@ describe('GeneralJournal', () => {
     it('8b offers "Bỏ lọc" and "Thêm bút toán" when the filters keep nothing (Figma 1475:262038)', async () => {
       const user = userEvent.setup();
       answerWith(generalJournalNoMatchPageFixture);
-      const { lastUrl } = renderJournal('?period=ap-2026-12&q=thuê&missingAttachment=true');
+      const { lastUrl } = renderJournal(
+        '?period=ap-2026-12&q=thuê&missingAttachment=true&status=POSTED&kind=NORMAL&documentType=dt-pkt&account=acc-331&employee=emp-12&createdBy=u-kt',
+      );
 
       expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
       expect(screen.queryByText(/^Khoảng ngày/)).not.toBeInTheDocument();
@@ -277,6 +289,15 @@ describe('GeneralJournal', () => {
       await user.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
       // The period is not a filter: it stays.
       expect(lastUrl()).toBe('?period=ap-2026-12');
+    });
+
+    it('8b keeps the days chosen in place of a period as well', async () => {
+      answerWith(generalJournalNoMatchPageFixture);
+      const { lastUrl } = renderJournal('?from=2027-01-10&to=2027-01-20&partner=pt-150');
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Bỏ lọc' }));
+
+      expect(lastUrl()).toBe('?from=2027-01-10&to=2027-01-20');
     });
 
     it('offers the way back from a page past the last one', async () => {
@@ -328,11 +349,12 @@ describe('GeneralJournal', () => {
       const { router } = renderJournal(`${MISA}&misaState=OPEN&page=2`);
 
       const [link] = await screen.findAllByRole('link', { name: 'BT-2027-00002' });
-      expect(link).toHaveAttribute('href', '/ledger/entries/je-2/misa');
+      expect(link).toHaveAttribute('href', '/ledger/entries/je-2/misa?line=je-2-line-1');
       await userEvent.click(link as HTMLElement);
 
       await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/entries/je-2/misa'));
       expect(router.state.location.state).toEqual({
+        ...TRACE_STATE,
         misaList: '/ledger/journal?version=MISA&period=ap-2027-01&page=2&misaState=OPEN',
       });
     });

@@ -22,6 +22,12 @@ const FOREIGN_COLUMN_COUNT = 3;
 export const hasForeignColumns = ({ account }: IAccountLedger): boolean =>
   account.tracksForeignCurrency;
 
+/**
+ * A ledger by department, project or expense item only has movements (UC 4.7, 4a): no column and no
+ * row of a balance.
+ */
+export const hasBalances = ({ openingBalance }: IAccountLedger): boolean => openingBalance !== null;
+
 /** "Tài khoản đối ứng" to the last column before the amounts, on a row that is no line. */
 export const LedgerBlankCells = ({ ledger }: { ledger: IAccountLedger }) => (
   <GridCell colSpan={hasForeignColumns(ledger) ? 1 + FOREIGN_COLUMN_COUNT : 1} />
@@ -52,8 +58,9 @@ interface ILedgerLineRowProps {
   line: ILedgerLine;
   context: ILedgerTraceContext;
   partnerCode: TPartnerCodeMode;
-  /** Whether the ledger has the columns of a foreign currency. */
+  /** Whether the ledger has the columns of a foreign currency, and that of the balance. */
   hasForeign: boolean;
+  hasBalance: boolean;
   /** The row a trace brought the reader to (UC 4.9 bước 3). */
   isHighlighted: boolean;
 }
@@ -67,6 +74,7 @@ export const LedgerLineRow = ({
   context,
   partnerCode,
   hasForeign,
+  hasBalance,
   isHighlighted,
 }: ILedgerLineRowProps) => {
   const { t } = useTranslation('ledger');
@@ -111,7 +119,9 @@ export const LedgerLineRow = ({
       {hasForeign ? <LedgerForeignCells foreign={line.foreign} /> : null}
       <GridCell type="number">{formatBookAmount(line.debit)}</GridCell>
       <GridCell type="number">{formatBookAmount(line.credit)}</GridCell>
-      <GridCell type="number">{line.balance ? formatBalance(line.balance) : null}</GridCell>
+      {hasBalance ? (
+        <GridCell type="number">{line.balance ? formatBalance(line.balance) : null}</GridCell>
+      ) : null}
       <LedgerStandingCells standing={line.misa} version={context.version} />
     </GridRow>
   );
@@ -135,15 +145,15 @@ export const LedgerNoLinesRow = ({ ledger, version }: ILedgerPlainRowProps) => {
       <LedgerBlankCells ledger={ledger} />
       <GridCell />
       <GridCell />
-      <GridCell />
+      {hasBalances(ledger) ? <GridCell /> : null}
       <LedgerStandingCells version={version} />
     </GridRow>
   );
 };
 
 /**
- * "Cộng phát sinh", then the closing balance (design 4.9-02). Both are of the whole ledger,
- * whatever the search hides; a total of 0 still reads 0.
+ * "Cộng phát sinh", then the closing balance (design 4.9-02) when the ledger has balances. Both are
+ * of the whole ledger, whatever the search hides; a total of 0 still reads 0.
  */
 export const LedgerSummaryRows = ({ ledger, version }: ILedgerPlainRowProps) => {
   const { t } = useTranslation('ledger');
@@ -159,23 +169,25 @@ export const LedgerSummaryRows = ({ ledger, version }: ILedgerPlainRowProps) => 
         <LedgerBlankCells ledger={ledger} />
         <GridCell type="total">{formatVnNumber(ledger.totalDebit, 0)}</GridCell>
         <GridCell type="total">{formatVnNumber(ledger.totalCredit, 0)}</GridCell>
-        <GridCell type="total" />
+        {closingBalance ? <GridCell type="total" /> : null}
         <LedgerStandingCells version={version} />
       </GridRow>
-      <GridRow>
-        <GridCell />
-        <GridCell />
-        <GridCell className={balanceStyles.wrap}>
-          {range.endsPeriod
-            ? t('ledger.closing')
-            : t('ledger.balanceUntil', { day: formatIsoAsVnDate(range.to) })}
-        </GridCell>
-        <LedgerBlankCells ledger={ledger} />
-        <GridCell type="total" />
-        <GridCell type="total" />
-        <GridCell type="total">{closingBalance ? formatBalance(closingBalance) : null}</GridCell>
-        <LedgerStandingCells version={version} />
-      </GridRow>
+      {closingBalance ? (
+        <GridRow>
+          <GridCell />
+          <GridCell />
+          <GridCell className={balanceStyles.wrap}>
+            {range.endsPeriod
+              ? t('ledger.closing')
+              : t('ledger.balanceUntil', { day: formatIsoAsVnDate(range.to) })}
+          </GridCell>
+          <LedgerBlankCells ledger={ledger} />
+          <GridCell type="total" />
+          <GridCell type="total" />
+          <GridCell type="total">{formatBalance(closingBalance)}</GridCell>
+          <LedgerStandingCells version={version} />
+        </GridRow>
+      ) : null}
     </>
   );
 };

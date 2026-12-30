@@ -15,7 +15,7 @@ import {
   ISavedJournalEntry,
   IUpdateJournalEntryInput,
 } from '@finny/shared';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
@@ -46,6 +46,7 @@ import {
   TSavedEntry,
 } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
+import { hidesPay, PAY_MONTH_SELECT, PAY_ORIGIN_SELECT, payMonthOf } from './journal-payroll.rules';
 import { JournalPostingService } from './journal-posting.service';
 import { PayrollImportPostingService } from './payroll-import-posting.service';
 import { PayrollImportStateService } from './payroll-import-state.service';
@@ -77,6 +78,8 @@ const POSTED: IJournalPostResult = { posted: true, code: null, issues: [] };
  */
 @Injectable()
 export class JournalDraftService {
+  private readonly logger = new Logger(JournalDraftService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
@@ -99,6 +102,7 @@ export class JournalDraftService {
     const { user, audit } = request;
     const companyId = workingCompanyOf(user);
     const access = await this.readAccess(request, companyId, input.post === true);
+    await this.assertSeesCopySource(companyId, access, input);
     const actor: IDraftActor = { companyId, actorId: user.id, at: new Date() };
     const saved =
       (await this.saveOverMade(audit, actor, input, idempotencyKey)) ??
@@ -266,7 +270,7 @@ export class JournalDraftService {
     input: ICreateJournalEntryInput,
     idempotencyKey: string | null,
   ): Promise<{ result: ISavedDraft; auditEntries: IAuditEntry[] }> {
-    await this.assertCopySource(tx, actor.companyId, input);
+    const payrollSourceMonth = await this.holdCopySource(tx, actor.companyId, input);
     const prepared = await this.save.prepare(tx, actor.companyId, input, {
       entryId: null,
       origin: EJournalEntryOrigin.Manual,
@@ -285,6 +289,7 @@ export class JournalDraftService {
         origin: EJournalEntryOrigin.Manual,
         copiedFromEntryId: input.copiedFromEntryId ?? null,
         copyKind: input.copyKind ?? null,
+        payrollSourceMonth,
         idempotencyKey,
         createdById: actor.actorId,
         updatedById: actor.actorId,
@@ -412,25 +417,59 @@ export class JournalDraftService {
     }
   }
 
-  /** QT-77: a copy names an entry of the same company, and says which kind of copy it is. */
-  private async assertCopySource(
-    tx: TTx,
+  /**
+   * QT-59 d: who may not see the pay an entry is about makes nothing from it, as the form is not
+   * filled with it either (route 1.5). What an entry is about never changes: nothing is held here.
+   */
+  private async assertSeesCopySource(
     companyId: string,
-    input: ICreateJournalEntryInput,
+    access: IJournalAccess,
+    { copiedFromEntryId }: ICreateJournalEntryInput,
   ): Promise<void> {
-    const { copiedFromEntryId, copyKind } = input;
-    if (copiedFromEntryId === undefined && copyKind === undefined) {
+    if (copiedFromEntryId === undefined) {
       return;
     }
-    const found =
+    const source = await this.prisma.journalEntry.findFirst({
+      where: { id: copiedFromEntryId, companyId },
+      select: PAY_ORIGIN_SELECT,
+    });
+    if (source !== null && hidesPay(source, { canSeePayroll: seesPayroll(access) })) {
+      throw journalEntryErrors.rejected('copiedFromEntryId: this entry cannot be copied');
+    }
+  }
+
+  /**
+   * QT-77: a copy names an entry of the same company, and says which kind of copy it is. That entry
+   * is held until the copy is saved: a draft deleted meanwhile would no longer tell what pay the copy
+   * is about, which is the answer (`payMonthOf`).
+   */
+  private async holdCopySource(
+    tx: TTx,
+    companyId: string,
+    { copiedFromEntryId, copyKind }: ICreateJournalEntryInput,
+  ): Promise<Date | null> {
+    if (copiedFromEntryId === undefined && copyKind === undefined) {
+      return null;
+    }
+    const held =
       copiedFromEntryId === undefined || copyKind === undefined
-        ? 0
-        : await tx.journalEntry.count({ where: { id: copiedFromEntryId, companyId } });
-    if (found === 0) {
+        ? []
+        : await tx.$queryRaw<{ id: string }[]>`
+            SELECT "id" FROM "journal_entries"
+            WHERE "id" = ${copiedFromEntryId} AND "companyId" = ${companyId}
+            FOR KEY SHARE`;
+    const [source] = held;
+    if (source === undefined) {
       throw journalEntryErrors.rejected(
         'copiedFromEntryId, copyKind: both name an entry of the working company',
       );
     }
+    return payMonthOf(
+      await tx.journalEntry.findUniqueOrThrow({
+        where: { id: source.id },
+        select: PAY_MONTH_SELECT,
+      }),
+    );
   }
 
   /**
@@ -519,7 +558,10 @@ export class JournalDraftService {
     };
   }
 
-  /** 5.3: the second transaction; its refusal goes in `postResult`. */
+  /**
+   * 5.3: the second transaction; its refusal goes in `postResult`. So does a failure half-way, which
+   * wrote nothing (UC 4.4, 8d): the draft is saved all the same, and the caller has to know.
+   */
   private async postSaved(
     audit: IAuditContext,
     actor: IDraftActor,
@@ -534,17 +576,22 @@ export class JournalDraftService {
       const notices = await this.postDraft(audit, actor, { id, version });
       return { postResult: POSTED, notices };
     } catch (error) {
-      if (!(error instanceof AppException)) throw error;
-      // The same press sent twice at once: the other one has posted the entry meanwhile.
-      const repeated =
-        error.code === EApiErrorCode.JournalEntryNotDraft
-          ? await this.repeats.findSaved(this.prisma, actor, id, input)
-          : null;
+      const refusal = error instanceof AppException ? error : null;
+      if (refusal === null) {
+        this.logger.error({ err: error, entryId: id }, 'The posting of a draft just saved failed');
+      }
+      // The same press sent twice at once: the other one has posted the entry meanwhile. So has this
+      // one when it failed only after its commit.
+      const mayBePosted = refusal === null || refusal.code === EApiErrorCode.JournalEntryNotDraft;
+      const repeated = mayBePosted
+        ? await this.repeats.findSaved(this.prisma, actor, id, input)
+        : null;
       if (repeated?.isPosted === true) {
         return this.answerPosted(actor.companyId, repeated);
       }
-      const issues = (error.details ?? []).filter(isJournalIssue);
-      return { postResult: { posted: false, code: error.code, issues }, notices: [] };
+      const code = refusal?.code ?? EApiErrorCode.Internal;
+      const issues = (refusal?.details ?? []).filter(isJournalIssue);
+      return { postResult: { posted: false, code, issues }, notices: [] };
     }
   }
 

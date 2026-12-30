@@ -10,6 +10,8 @@ import type {
   IGeneralJournalQuery,
   IJournalEntryListItem,
 } from './general-journal-api';
+import type { ICodedRef } from './partner';
+import type { IUserRef } from './user';
 
 /** The most rows one print holds, some 300 sheets. Ours: the spec sets no limit. */
 export const BOOK_PRINT_ROWS_MAX = 10_000;
@@ -40,8 +42,18 @@ export interface IGeneralJournalPrintLine extends Pick<
   accountCode: string;
 }
 
+/** What the filters asked for by id are called, for the head of the print; `null`: one not on. */
+export interface IGeneralJournalPrintFilters {
+  account: ICodedRef | null;
+  documentType: ICodedRef | null;
+  partner: ICodedRef | null;
+  employee: ICodedRef | null;
+  createdBy: IUserRef | null;
+}
+
 export interface IGeneralJournalPrint
   extends IBookPrintHead, Pick<IGeneralJournalMeta, 'range' | 'totalDebit' | 'totalCredit'> {
+  filters: IGeneralJournalPrintFilters;
   /** A period of these days is open: the print says that its figures may still change. */
   hasOpenPeriod: boolean;
   lines: IGeneralJournalPrintLine[];

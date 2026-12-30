@@ -26,20 +26,16 @@
     "search": "Search by document number, description",
     "partner": "Partner",
     "choosePartner": "Choose a partner",
+    "employee": "Employee",
+    "department": "Department",
+    "project": "Project",
+    "expenseItem": "Expense item",
     "cashSource": "Cash source",
-    "allCashSources": "All",
-    "unlistedCashSource": "Cash source not in the list",
     "partnerCode": "Partner code shown",
     "partnerCodeMode": {
       "current": "Current code",
       "posted": "Code when posted"
-    },
-    "fromDay": "From",
-    "toDay": "To",
-    "pickFromDay": "Pick the first day",
-    "pickToDay": "Pick the last day",
-    "dayRequired": "Choose a day",
-    "daysOrder": "The first day must be on or before the last day. Choose again"
+    }
   },
   "column": {
     "account": "Account",
@@ -107,7 +103,8 @@
       "periods": "{{days}} · from the start of {{from}} to the end of {{to}}",
       "firstPeriod": "{{days}} · first period",
       "byParty": "{{days}} · balances from the balances by party",
-      "originalCode": "{{days}} · by original code, not under the partner kept"
+      "originalCode": "{{days}} · by original code, not under the partner kept",
+      "movementsOnly": "{{days}} · movements only, no balance"
     },
     "chooseTitle": "No account chosen",
     "chooseHint": "Choose an account to see its ledger.",
@@ -118,6 +115,10 @@
     "partyNotFoundTitle": "Account or partner not found",
     "partyNotFoundHint": "The company has no such account or partner. Choose again in the filters.",
     "cashSourceNotFoundTitle": "Account or cash source not found",
-    "cashSourceNotFoundHint": "The company has no such account or cash source. Choose again in the filters."
+    "cashSourceNotFoundHint": "The company has no such account or cash source. Choose again in the filters.",
+    "employeeNotFoundTitle": "Account or employee not found",
+    "employeeNotFoundHint": "The company has no such account or employee. Choose again in the filters.",
+    "filterNotFoundTitle": "Account or filter not found",
+    "filterNotFoundHint": "The company does not have this account or one of the filters. Choose again in the filters."
   }
 }
