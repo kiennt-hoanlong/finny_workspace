@@ -16,7 +16,7 @@ export const employeeDetailFixture: IEmployeeDetail = {
   companyName: 'Mindra',
   code: 'NV012',
   fullName: 'Đặng Thu Trang',
-  user: { id: 'u-qc', email: 'qc@mindra.vn', phone: null },
+  user: { id: 'u-qc', email: 'qc@mindra.vn', phone: null, isLocked: false },
   department: { id: 'dep-qc', code: 'QC', name: 'Bộ phận QC' },
   jobTitle: 'Trưởng bộ phận QC',
   manager: { id: 'emp-1', code: 'NV001', name: 'Lê Quốc Bảo' },
@@ -81,6 +81,7 @@ export const payrollRequestRowFixture: IPayrollRequestRow = {
   rejectReason: null,
   documentName: 'Giay-xac-nhan-TK.pdf',
   canOpenDocument: true,
+  isMissingFile: false,
 };
 
 export const pendingApprovalFixture: IPendingApprovalRow = {
@@ -96,6 +97,7 @@ export const pendingApprovalFixture: IPendingApprovalRow = {
   submittedBy: 'Đặng Thu Trang',
   submittedAt: '2027-01-11T02:00:00.000Z',
   daysWaiting: 1,
+  isMissingFile: false,
 };
 
 export const payrollApprovalFixture: IPayrollApproval = {
@@ -107,17 +109,19 @@ export const payrollApprovalFixture: IPayrollApproval = {
   current: {
     bank: { id: 'bank-vcb', code: 'VCB', name: 'Vietcombank' },
     accountNo: '*********6543',
-    holder: 'PHAM THI LAN',
+    holder: 'DANG THU TRANG',
   },
   proposed: {
     bank: { id: 'bank-tcb', code: 'TCB', name: 'Techcombank' },
     accountNo: '1903456789012',
-    holder: 'PHAM THI LAN',
+    holder: 'DANG THU TRANG',
   },
   reason: 'Đổi sang ngân hàng gần nhà',
   submittedBy: 'Đặng Thu Trang',
   submittedAt: '2027-01-11T02:00:00.000Z',
   documentName: 'Giay-xac-nhan-TK.pdf',
+  isMissingFile: false,
   inUseBy: null,
+  linkChangedAt: null,
   isOwnerLocked: false,
 };

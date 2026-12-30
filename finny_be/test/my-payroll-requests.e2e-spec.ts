@@ -7,6 +7,7 @@ import {
   EEmployeeWarning,
   EPayrollRequestKind,
   EPayrollRequestStatus,
+  FOREIGN_BANK_CODE,
 } from '@finny/shared';
 import { EmployeeStatus } from '@prisma/client';
 import { z } from 'zod';
@@ -25,6 +26,7 @@ import {
 import { uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { BLANK_PDF, OPEN_PASSWORD_PDF, OWNER_PASSWORD_PDF, PIXEL_PNG } from './support/documents';
 import {
   composeRequestBody,
   PDF,
@@ -37,7 +39,6 @@ import { answerOf, PROFILE_ONLY, resign } from './support/resigned';
 import { fieldsRejectedSchema } from './support/schemas';
 
 const { people } = SETUP_SAMPLE;
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
 const rowSchema = z.strictObject({
   id: z.string(),
@@ -52,6 +53,7 @@ const rowSchema = z.strictObject({
   rejectReason: z.string().nullable(),
   documentName: z.string().nullable(),
   canOpenDocument: z.boolean(),
+  isMissingFile: z.boolean(),
 });
 
 /**
@@ -110,7 +112,7 @@ describe('My payroll account requests (e2e)', () => {
       const png = await upload(
         qc,
         'anh.png',
-        Buffer.concat([PNG, Buffer.alloc(BANK_DOCUMENT_MAX_BYTES - PNG.length)]),
+        Buffer.concat([PIXEL_PNG, Buffer.alloc(BANK_DOCUMENT_MAX_BYTES - PIXEL_PNG.length)]),
       );
 
       expect(pdf.status).toBe(201);
@@ -147,6 +149,28 @@ describe('My payroll account requests (e2e)', () => {
         { field: 'file', code: EApiErrorCode.BankDocumentInvalid, mentions: [] },
       ]);
       expect(await app.prisma.storedFile.count()).toBe(0);
+    });
+
+    it('refuses a PDF that asks for a password, one cut short and a broken photo, and keeps no file (TASK-1492, R132, R133)', async () => {
+      const qc = await asQc();
+
+      for (const [name, bytes] of [
+        ['mat-khau-mo.pdf', OPEN_PASSWORD_PDF],
+        ['cut.pdf', BLANK_PDF.subarray(0, BLANK_PDF.length - 8)],
+        ['anh.png', PIXEL_PNG.subarray(0, PIXEL_PNG.length - 12)],
+      ] as const) {
+        const refused = await upload(qc, name, bytes);
+        expect(fieldsRejectedSchema.parse(refused.body).fieldErrors).toEqual([
+          { field: 'file', code: EApiErrorCode.BankDocumentInvalid, mentions: [] },
+        ]);
+      }
+      expect(await app.prisma.storedFile.count()).toBe(0);
+    });
+
+    it('takes a PDF that opens and only asks for a password to be changed (TASK-1492, E134)', async () => {
+      const kept = await upload(await asQc(), 'Giay-xac-nhan-TK.pdf', OWNER_PASSWORD_PDF);
+
+      expect(kept.status).toBe(201);
     });
 
     it('refuses someone no employee record is linked to, and keeps no file (R65)', async () => {
@@ -323,6 +347,21 @@ describe('My payroll account requests (e2e)', () => {
       expect(await requestsOf(qcRecordId)).toBe(0);
     });
 
+    it('refuses "Ngân hàng nước ngoài" as a bank that is not in the catalogue (TASK-1491, R131, QT-44.1 a)', async () => {
+      const qc = await asQc();
+      const foreign = await app.prisma.bank.findUniqueOrThrow({
+        where: { code: FOREIGN_BANK_CODE },
+        select: { id: true },
+      });
+
+      const reply = await submitOwnRequest(app, qc, qcRecordId, { bankId: foreign.id });
+
+      expect(fieldsRejectedSchema.parse(reply.body).fieldErrors).toEqual([
+        { field: 'bankId', code: EApiErrorCode.BankNotInCatalogue, mentions: [] },
+      ]);
+      expect(await requestsOf(qcRecordId)).toBe(0);
+    });
+
     it('asks for the password before it writes (QT-03b, R54)', async () => {
       const qc = await asQc();
 
@@ -335,10 +374,10 @@ describe('My payroll account requests (e2e)', () => {
       expect(await requestsOf(qcRecordId)).toBe(0);
     });
 
-    it('stores the number without spaces and dashes, 6 to 20 digits (E47, R45)', async () => {
+    it('stores the number without spaces and dashes, 34 letters and digits at most (E47, R45, R130)', async () => {
       const qc = await asQc();
 
-      const short = await submitOwnRequest(app, qc, qcRecordId, { accountNo: '12345' });
+      const short = await submitOwnRequest(app, qc, qcRecordId, { accountNo: '1234#5678' });
       const sent = await submitOwnRequest(app, qc, qcRecordId, { accountNo: '0011-0098 76543' });
 
       expect(fieldsRejectedSchema.parse(short.body).fieldErrors).toEqual([
@@ -350,6 +389,36 @@ describe('My payroll account requests (e2e)', () => {
         select: { newAccountNoHash: true },
       });
       expect(stored.newAccountNoHash).toBe(app.get(PiiHashService).hashOrNull('0011009876543'));
+    });
+
+    it('keeps the letters of a number as capitals, and warns whichever way they are typed (TASK-1483, E131, QT-44.1 d)', async () => {
+      const salesId = await recordIdOf(app, group.hoanLong.id, people.salesHead.employeeCode);
+      await giveAccount(salesId, 'MINHAN6868');
+      const qc = await asQc();
+
+      const warned = await submitOwnRequest(app, qc, qcRecordId, { accountNo: 'minhan6868' });
+      const id = await sendRequestAs(app, people.qcHead.email, qcRecordId, {
+        accountNo: 'minhan6868',
+        acknowledged: [EEmployeeWarning.PayrollAccountInUse],
+      });
+      const head = await openSession(app, people.hrHead.email);
+      const dialog = await app.api.get(`/payroll-requests/${id}`, { token: head.token });
+      const listed = await app.api.get(`/me/payroll-requests?employeeId=${qcRecordId}`, {
+        token: qc.token,
+      });
+
+      expect(warned.code).toBe(EApiErrorCode.PayrollAccountInUse);
+      expect(dialog.data).toMatchObject({ proposed: { accountNo: 'MINHAN6868' } });
+      expect(listed.data).toMatchObject([{ newAccountNo: '******6868' }]);
+    });
+
+    it('takes 34 characters grouped with dashes as a banking app writes them (TASK-1483, E130)', async () => {
+      const accountNo = `MINHAN6868${'1'.repeat(24)}`;
+      const grouped = accountNo.replace(/(.{4})(?=.)/g, '$1 - ');
+
+      const sent = await submitOwnRequest(app, await asQc(), qcRecordId, { accountNo: grouped });
+
+      expect(sent.status).toBe(201);
     });
 
     it('keeps one waiting request when the owner sends two at once (E36, Đ2e)', async () => {
@@ -399,6 +468,110 @@ describe('My payroll account requests (e2e)', () => {
         ]);
       }
       expect(await requestsOf(qcRecordId)).toBe(0);
+    });
+  });
+
+  describe('without the bank document (Đ2h, QT-44.2 f; TASK-1485, TASK-1487, TASK-1489)', () => {
+    const listMine = async (query = '') => {
+      const { token } = await asQc();
+      const reply = await app.api.get(`/me/payroll-requests?employeeId=${qcRecordId}${query}`, {
+        token,
+      });
+      return z.array(rowSchema).parse(reply.data);
+    };
+    const headSees = async (path: string) => {
+      const { token } = await openSession(app, people.hrHead.email);
+      return app.api.get(path, { token });
+    };
+
+    it('sends a first account, waiting and marked everywhere it shows (TASK-1485, H130)', async () => {
+      const id = await sendRequestAs(app, people.qcHead.email, qcRecordId, { documentId: null });
+
+      expect(await listMine()).toMatchObject([
+        {
+          id,
+          status: EPayrollRequestStatus.Pending,
+          isMissingFile: true,
+          documentName: null,
+          canOpenDocument: false,
+        },
+      ]);
+      expect((await headSees('/payroll-requests/pending-for-me')).data).toMatchObject([
+        { id, isMissingFile: true },
+      ]);
+      expect((await headSees(`/payroll-requests/${id}`)).data).toMatchObject({
+        documentName: '',
+        isMissingFile: true,
+      });
+      const sent = await app.prisma.auditLog.findFirstOrThrow({
+        where: { action: EAuditAction.Create, objectId: id },
+        select: { after: true },
+      });
+      expect(sent.after).toMatchObject({ documentName: null });
+    });
+
+    it('sends a removal, which is then confirmed (TASK-1487, H131, QT-44.7a a)', async () => {
+      await giveAccount(qcRecordId, '0011009876543');
+      const id = await sendRequestAs(app, people.qcHead.email, qcRecordId, {
+        kind: EPayrollRequestKind.Remove,
+        bankId: null,
+        accountNo: null,
+        holder: null,
+        reason: 'Đã đóng tài khoản',
+        documentId: null,
+      });
+      const head = await openSession(app, people.hrHead.email);
+
+      const approved = await app.api.post(`/payroll-requests/${id}/approve`, {
+        token: head.token,
+        confirmPassword: PASSWORD,
+      });
+
+      expect(approved.status).toBe(204);
+      expect(await listMine()).toMatchObject([
+        { status: EPayrollRequestStatus.Approved, isMissingFile: true },
+      ]);
+    });
+
+    it('takes the empty id the form of the release before sends (TASK-1485)', async () => {
+      const sent = await submitOwnRequest(app, await asQc(), qcRecordId, { documentId: '' });
+
+      expect(sent.status).toBe(201);
+    });
+
+    it('filters the requests of a record by "Thiếu tệp", alone or with a state (TASK-1489, H132, E132)', async () => {
+      const kept = await sendRequestAs(app, people.qcHead.email, qcRecordId);
+      const { token } = await asQc();
+      await app.api.post(`/me/payroll-requests/${kept}/withdraw`, { token });
+      const missing = await sendRequestAs(app, people.qcHead.email, qcRecordId, {
+        documentId: null,
+      });
+      const hr = await openSession(app, people.hrHead.email, { companyId: group.mindra.id });
+      const idsForHr = async (query: string): Promise<string[]> =>
+        z
+          .array(rowSchema)
+          .parse(
+            (
+              await app.api.get(`/employees/${qcRecordId}/payroll-requests${query}`, {
+                token: hr.token,
+              })
+            ).data,
+          )
+          .map(({ id }) => id);
+
+      expect((await listMine('&isMissingFile=true')).map(({ id }) => id)).toEqual([missing]);
+      expect(await listMine('&isMissingFile=true&status=WITHDRAWN')).toEqual([]);
+      expect((await listMine()).map(({ id }) => id)).toEqual([missing, kept]);
+      expect(await idsForHr('?isMissingFile=true')).toEqual([missing]);
+      expect(await idsForHr('')).toEqual([missing, kept]);
+
+      // QT-21b d: the documents went with the personal data, so nothing is said to be missing.
+      await app.prisma.employee.update({
+        where: { id: qcRecordId },
+        data: { personalDataErasedAt: new Date() },
+      });
+      expect(await listMine('&isMissingFile=true')).toEqual([]);
+      expect((await listMine()).map(({ isMissingFile }) => isMissingFile)).toEqual([false, false]);
     });
   });
 

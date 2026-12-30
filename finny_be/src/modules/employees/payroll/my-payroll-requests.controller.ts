@@ -131,10 +131,10 @@ export class MyPayrollRequestsController {
   @Get(REQUESTS)
   findForRecord(
     @CurrentUser() user: IAuthUser,
-    @Query() { employeeId, status }: ListMyPayrollRequestsQueryDto,
+    @Query() { employeeId, ...filter }: ListMyPayrollRequestsQueryDto,
     @AuditContext() audit: IAuditContext,
   ): Promise<IPayrollRequestRow[]> {
-    return this.requests.findForRecord(user, employeeId, status, {
+    return this.requests.findForRecord(user, employeeId, filter, {
       audit,
       path: `/me/${REQUESTS}`,
     });

@@ -9,10 +9,10 @@ import {
   pendingApprovalsOptions,
 } from './queries';
 
-import type { EPayrollRequestStatus } from '@finny/shared';
+import type { IPayrollRequestFilter } from '@finny/shared';
 
-export const usePayrollRequestsQuery = (employeeId: string, status: EPayrollRequestStatus | '') =>
-  useQuery(payrollRequestsOptions(employeeId, status));
+export const usePayrollRequestsQuery = (employeeId: string, filter: IPayrollRequestFilter) =>
+  useQuery(payrollRequestsOptions(employeeId, filter));
 
 export const usePendingApprovalsQuery = () => useQuery(pendingApprovalsOptions);
 

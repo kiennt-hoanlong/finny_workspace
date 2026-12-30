@@ -29,7 +29,7 @@ const LIST = '/system/payroll-approvals';
 const PAYROLL_API = '*/api/backend/payroll-requests/pending-for-me';
 const CODE_CHANGE_API = '*/api/backend/partner-code-changes/waiting-for-me';
 const EMPTY = 'Không có đề nghị nào chờ bạn duyệt';
-const NO_MATCH = 'Không có dòng nào khớp điều kiện tìm, lọc';
+const NO_MATCH = 'Không tìm thấy kết quả phù hợp';
 const CODE_CHANGES_FAILED = 'Chưa tải được yêu cầu đổi mã đối tác';
 const PAYROLL_FAILED = 'Chưa tải được đề nghị đổi tài khoản nhận lương';
 const ACCOUNT = `Tài khoản ${sessionUserFixture.name}`;
@@ -495,6 +495,31 @@ describe('"Đề nghị chờ tôi duyệt" (FIN-01 Bảng 3.8)', () => {
       expect(rows[0]?.at(-1)).toMatch(/^NV-p0 /);
       await choose('Pháp nhân', 'Tất cả');
       expect(await readRows()).toHaveLength(50);
+    });
+
+    it('marks and filters the payroll requests without a bank document (TASK-1489, H134)', async () => {
+      answerPayroll([
+        { ...makePayroll('p1', at(4)), isMissingFile: true },
+        makePayroll('p2', at(8)),
+      ]);
+      answerCodeChanges(THREE_CODE_CHANGES);
+      const { router } = renderApp(`${LIST}?page=2`);
+
+      expect((await readRows()).map((cells) => cells.at(-1))[0]).toBe(
+        'NV-p1 Đặng Thu TrangThiếu tệp',
+      );
+      const box = screen.getByRole('checkbox', { name: 'Thiếu tệp' });
+      await userEvent.click(box);
+      await waitFor(async () => expect(await readRows()).toHaveLength(1));
+      expect((await readRows())[0]?.at(-1)).toMatch(/^NV-p1 /);
+      expect(screen.getByText('5 đề nghị')).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(LIST);
+
+      await choose('Loại', CODE_KIND);
+      expect(await screen.findByText(NO_MATCH)).toBeInTheDocument();
+      await choose('Loại', 'Tất cả');
+      await userEvent.click(box);
+      await waitFor(async () => expect(await readRows()).toHaveLength(5));
     });
 
     it('says no row matches a filter, and keeps the count (E08)', async () => {

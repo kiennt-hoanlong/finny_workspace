@@ -26,6 +26,7 @@ export const roleOptionsFixture: IRoleOption[] = Object.values(ECompanyRole).map
   role,
   name: ROLE_ORIGINAL_NAMES[role],
   block: role === ECompanyRole.Ceo ? ERoleOptionBlock.Ceo : null,
+  conflict: null,
 }));
 
 export const managerRoleFixture: IAssignedRole = {

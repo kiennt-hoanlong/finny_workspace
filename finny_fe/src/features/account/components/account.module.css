@@ -175,3 +175,11 @@
 .detailRow {
   display: contents;
 }
+
+/* 1c: the entries that keep the account in use; a long list scrolls inside the dialog. */
+.uses {
+  max-height: 200px;
+  margin: 0;
+  padding-left: 20px;
+  overflow-y: auto;
+}

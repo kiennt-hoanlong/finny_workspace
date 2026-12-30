@@ -40,6 +40,7 @@
     "changeResignation": "Change resignation date",
     "cancelResignation": "Cancel resignation",
     "rehire": "Rehire",
+    "bringBack": "Bring back",
     "markMistaken": "Correct a mistaken resignation",
     "changeRehire": "Change rehire date",
     "cancelRehire": "Cancel rehire",
@@ -111,8 +112,7 @@
     "CEO": "CEO"
   },
   "requests": {
-    "title": "Payroll account requests",
-    "empty": "No requests yet"
+    "title": "Payroll account requests"
   },
   "form": {
     "createTitle": "Add employee",
@@ -200,7 +200,9 @@
     "submittedBy": "Sent by",
     "reason": "Reason",
     "document": "Bank document",
+    "holderDiffers": "Note: the account holder is not named as the employee on the record",
     "inUse": "Note: the new account number is the payroll account of {{code}} at {{company}}",
+    "linkChanged": "Note: the user account linked to this record was last changed at {{time}}",
     "checkTitle": "Check it against the bank document the employee gave",
     "checkDetail": "Confirm asks for your password again. Reject needs a reason.",
     "rejectReason": "Reason",
@@ -215,7 +217,9 @@
     "resignationCancelled": "Resignation of {{code}} cancelled",
     "rehireSaved": "Rehire date {{date}} of {{code}} saved",
     "rehireCancelled": "Rehire of {{code}} cancelled",
-    "backToWork": "{{code}} is working again",
+    "backToWork": "{{code}} is working again. If this person is still leaving, record the right resignation date",
+    "backToWorkLocked": "{{code}} is working again. If this person is still leaving, record the right resignation date. The account is still locked",
+    "backToWorkTold": "{{code}} is working again. If this person is still leaving, record the right resignation date. The account is still locked, the administrators have been told",
     "deleted": "Employee record {{code}} deleted",
     "approved": "Confirmed the request to {{kind}} the payroll account of {{code}}",
     "rejected": "Rejected the request to {{kind}} the payroll account of {{code}}"
@@ -225,9 +229,11 @@
     "RESIGNATION_TAKES_EFFECT": "Record {{code}} turns resigned at 00:00 on {{day}}. The account {{name}} is only locked when the person has no other working record. Ask an administrator to lock it now if needed",
     "RESIGNATION_TAKES_EFFECT_UNLINKED": "Record {{code}} turns resigned at 00:00 on {{day}}. Ask an administrator to lock it now if needed",
     "EMPLOYEE_DELETE_IRREVERSIBLE": "Delete record {{code}} {{name}} at {{company}}? This cannot be undone",
-    "REHIRE_TAKES_EFFECT": "Let {{code}} work again from today? The record turns to working at once"
+    "REHIRE_TAKES_EFFECT": "Let {{code}} work again from today? The record turns to working at once",
+    "RESIGNATION_MISTAKEN": "Bring record {{code}} back to work? The resignation date {{date}} will be removed"
   },
   "reminder": {
+    "ADVANCE_OUTSTANDING": "The employee has an advance not returned to the company. If you still record it, the accountants will be told",
     "DEPARTMENT_HEAD": "This person heads {{mention}}. Choose a new head",
     "LAST_ADMINISTRATOR": "{{mention}} will have no active administrator left. Tell the CEO",
     "LAST_CEO": "{{mention}} will have no active CEO left. Tell the administrator"
@@ -241,7 +247,7 @@
     "CITIZEN_ID_INVALID": "The citizen ID is not valid. Enter exactly 12 digits",
     "SOCIAL_INSURANCE_NO_INVALID": "The social insurance number is not valid. Enter exactly 10 digits",
     "PERSONAL_TAX_CODE_INVALID": "The personal tax code has 10 or 12 digits. Enter it again",
-    "BANK_ACCOUNT_NO_INVALID": "The account number is not valid. Enter 6 to 20 digits",
+    "BANK_ACCOUNT_NO_INVALID": "An account number has only letters without marks and digits, 34 at most. Please type it again",
     "EMPLOYEE_DATE_YEAR_INVALID": "The year of {{label}} is not plausible. Check the year",
     "PRIOR_LEAVER_DATE_TOO_LATE": "Only someone who left before {{adoptionDate}} gets a resigned record. Add an ordinary record, then record the resignation",
     "EMPLOYEE_MANAGER_SELF": "The manager cannot be this employee. Choose someone else",

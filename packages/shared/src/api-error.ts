@@ -169,7 +169,10 @@ export const EApiErrorCode = {
   AdministratorExtraRoleForbidden: 'ADMINISTRATOR_EXTRA_ROLE_FORBIDDEN',
   /** Manager or Requester with Administrator at a company without dual roles (3g). */
   AdministratorExtraRoleNeedsDualRoles: 'ADMINISTRATOR_EXTRA_ROLE_NEEDS_DUAL_ROLES',
-  /** A pair allowed by the dual-role mark: send again with the confirmation (3d, 3g). */
+  /**
+   * A pair allowed by the dual-role mark: send again with the confirmation. `mentions`: the
+   * accounting roles of the pair with Cashier (3d), or Administrator, then what goes with it (3g).
+   */
   DualRoleConfirmationRequired: 'DUAL_ROLE_CONFIRMATION_REQUIRED',
   /** Nobody assigns a role to themselves (3e, QT-45.3). */
   RoleSelfAssignment: 'ROLE_SELF_ASSIGNMENT',
@@ -177,9 +180,14 @@ export const EApiErrorCode = {
   CeoRoleNotAssignable: 'CEO_ROLE_NOT_ASSIGNABLE',
   /** The employee record there has a resignation date (3i). `mentions`: the date, the company. */
   RoleHolderResigned: 'ROLE_HOLDER_RESIGNED',
+  /**
+   * The account is linked to no working employee record, which the role needs (3j, QT-45.1 e).
+   * `mentions`: the roles of the save that need one.
+   */
+  RoleNeedsEmployeeRecord: 'ROLE_NEEDS_EMPLOYEE_RECORD',
   /** The person stands as chief accountant of the company (G2a). */
   RoleHolderIsChiefAccountant: 'ROLE_HOLDER_IS_CHIEF_ACCOUNTANT',
-  /** The manager heads departments there: send again with the confirmation (G2d). */
+  /** The manager heads departments there: send again with the confirmation (G2d). `mentions`: them. */
   DepartmentHeadConfirmationRequired: 'DEPARTMENT_HEAD_CONFIRMATION_REQUIRED',
   /** The role is not held there any more: someone removed it first. */
   RoleNotAssigned: 'ROLE_NOT_ASSIGNED',
@@ -236,7 +244,7 @@ export const EApiErrorCode = {
   CitizenIdInvalid: 'CITIZEN_ID_INVALID',
   SocialInsuranceNoInvalid: 'SOCIAL_INSURANCE_NO_INVALID',
   PersonalTaxCodeInvalid: 'PERSONAL_TAX_CODE_INVALID',
-  /** 5e, Đ2b: 6 to 20 digits once spaces and dashes are dropped. */
+  /** 5e, Đ2b: letters without marks and digits, 34 at most once spaces and dashes are dropped. */
   BankAccountNoInvalid: 'BANK_ACCOUNT_NO_INVALID',
   /** 5k: the year is before 2000 or after next year. */
   EmployeeDateYearInvalid: 'EMPLOYEE_DATE_YEAR_INVALID',
@@ -276,11 +284,11 @@ export const EApiErrorCode = {
   PayrollRequestKindMismatch: 'PAYROLL_REQUEST_KIND_MISMATCH',
   /** Bảng 4.8b row 3: the bank of the new account is not one of the catalogue. */
   BankNotInCatalogue: 'BANK_NOT_IN_CATALOGUE',
-  /** Đ2h: no bank document attached. */
+  /** The upload of a bank document came without a file. */
   BankDocumentRequired: 'BANK_DOCUMENT_REQUIRED',
   /**
-   * Đ2h, MSG-CHUNG-27: the content is not what the name says (a PDF, a JPG or a PNG), or the file is
-   * not one this caller uploaded and may still attach.
+   * Đ2h, MSG-CHUNG-27: the content is not what the name says (a PDF, a JPG or a PNG), cannot be read or
+   * asks for a password, or the file is not one this caller uploaded and may still attach.
    */
   BankDocumentInvalid: 'BANK_DOCUMENT_INVALID',
   /** Đ2h: the name does not end in .pdf, .jpg, .jpeg or .png. */
@@ -326,6 +334,8 @@ export const EApiErrorCode = {
   ResignationTakesEffect: 'RESIGNATION_TAKES_EFFECT',
   /** A return date that is today or past: the record works again at once. `mentions`: its code. */
   RehireTakesEffect: 'REHIRE_TAKES_EFFECT',
+  /** A resignation date marked as a mistake. `mentions`: the code, the date that goes. */
+  ResignationMistaken: 'RESIGNATION_MISTAKEN',
   /** X1. `mentions`: the code, the name, the company. */
   EmployeeDeleteIrreversible: 'EMPLOYEE_DELETE_IRREVERSIBLE',
   /** Đ1a, Đ2e: the record already has a request waiting for approval. */
@@ -722,8 +732,11 @@ export const EApiErrorCode = {
   FiscalYearChanged: 'FISCAL_YEAR_CHANGED',
   /** Someone else deleted the year after the form read it. `mentions`: as `FiscalYearChanged`. */
   FiscalYearRemoved: 'FISCAL_YEAR_REMOVED',
-  /** UC 4.2 nhánh 1c: a cash source still uses the account (mentions: code, then the sources). */
-  AccountUsedByCashSource: 'ACCOUNT_USED_BY_CASH_SOURCE',
+  /**
+   * UC 4.2 nhánh 1c: entries in use of other catalogues use the account. `mentions`: its code.
+   * `details`: an `IAccountCatalogueUse` for each kind there is, in the order the sentence names them.
+   */
+  AccountUsedByCatalogues: 'ACCOUNT_USED_BY_CATALOGUES',
   /** FIN-02 UC 4.13 2a (MSG-CHUNG-24). `mentions`: the code. */
   CurrencyCodeTaken: 'CURRENCY_CODE_TAKEN',
   /** 2b: only VND is the base currency (QT-52 b). */
@@ -746,8 +759,6 @@ export const EApiErrorCode = {
   CurrencyDecimalsLocked: 'CURRENCY_DECIMALS_LOCKED',
   /** FIN-01 mục 6 dòng 12: someone changed the status first. */
   CurrencyStatusChanged: 'CURRENCY_STATUS_CHANGED',
-  /** UC 4.2 nhánh 1c: an active expense item suggests the account (mentions: code, then items). */
-  AccountUsedByExpenseItem: 'ACCOUNT_USED_BY_EXPENSE_ITEM',
   // FIN-02 expense items (UC 4.8, 4.9). `mentions` are named on each code.
   /** 5b (mentions: the code). */
   ExpenseItemCodeTaken: 'EXPENSE_ITEM_CODE_TAKEN',
@@ -1145,11 +1156,6 @@ export const EApiErrorCode = {
   DefaultAccountVoucherTypeNotActive: 'DEFAULT_ACCOUNT_VOUCHER_TYPE_NOT_ACTIVE',
   /** FIN-01 mục 6 dòng 12: someone else stopped it, or used it again, first. */
   DefaultAccountStatusChanged: 'DEFAULT_ACCOUNT_STATUS_CHANGED',
-  /**
-   * UC 4.2 nhánh 1c: an active sample entry uses the account. `mentions`: the account code, then
-   * the entry codes.
-   */
-  AccountUsedBySampleEntry: 'ACCOUNT_USED_BY_SAMPLE_ENTRY',
   /**
    * UC 4.2 nhánh 1c: an active default account row uses the account. `mentions`: the account code,
    * then each row as "voucher type name|line role" the viewer may see, or how many there are.

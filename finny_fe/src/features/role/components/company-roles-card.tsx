@@ -31,7 +31,7 @@ interface ICompanyRolesCardProps {
 /**
  * The roles a user holds at one company (FIN-01 UC 4.9, step 1; Figma 739:104622): who assigned
  * each and when, its note (4.10 and the departments a manager heads), "Gỡ" where the backend
- * allows it, and "Gán vai trò", or the grey sentence of 3e on the user's own page.
+ * allows it, and "Gán vai trò", or the grey sentences of 3e on the user's own page.
  */
 export const CompanyRolesCard = ({ block, onAssign, onRemove }: ICompanyRolesCardProps) => {
   const { t } = useTranslation('role');
@@ -47,8 +47,12 @@ export const CompanyRolesCard = ({ block, onAssign, onRemove }: ICompanyRolesCar
 
   const renderAssign = () => {
     if (block.assignBlock === EAssignBlock.Self) {
+      // Only an administrator could assign roles here: both sentences are for them (3e).
       return (
-        <p className={cn(styles.muted, 'mindra-text-xs-regular')}>{t('companyRoles.selfAssign')}</p>
+        <div className={cn(styles.muted, 'mindra-text-xs-regular')}>
+          <p className={styles.sentence}>{t('companyRoles.selfAssign')}</p>
+          <p className={styles.sentence}>{t('companyRoles.administratorExtras')}</p>
+        </div>
       );
     }
     if (block.assignBlock !== null) return null;

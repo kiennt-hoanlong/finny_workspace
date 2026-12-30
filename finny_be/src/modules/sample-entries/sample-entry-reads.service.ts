@@ -54,12 +54,12 @@ export class SampleEntryReadsService {
   async findUsingAccount(
     client: TClient,
     accountId: string,
-  ): Promise<{ code: string; status: ECatalogStatus }[]> {
+  ): Promise<{ code: string; name: string; status: ECatalogStatus }[]> {
     return client.sampleEntry.findMany({
       where: {
         lines: { some: { OR: [{ debitAccountId: accountId }, { creditAccountId: accountId }] } },
       },
-      select: { code: true, status: true },
+      select: { code: true, name: true, status: true },
       orderBy: { code: 'asc' },
     });
   }

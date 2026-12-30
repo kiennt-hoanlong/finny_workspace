@@ -444,6 +444,7 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
 
   describe('the questions before a resignation is saved (US-09 H140 to H142)', () => {
     const REMINDERS = [
+      'Nhân viên còn khoản tạm ứng chưa trả lại pháp nhân. Nếu vẫn ghi nhận, hệ thống sẽ báo kế toán',
       'Người này đang là trưởng phòng Bộ phận Phát triển. Hãy chọn trưởng phòng mới',
       'Mindra sẽ không còn quản trị viên đang hoạt động. Hãy báo Tổng giám đốc',
       'Mindra sẽ không còn Tổng giám đốc đang hoạt động. Hãy báo quản trị viên',
@@ -459,6 +460,7 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
         {
           code: EApiErrorCode.ResignationReminders,
           details: [
+            { code: EResignationReminder.AdvanceOutstanding, mentions: [] },
             { code: EResignationReminder.DepartmentHead, mentions: ['Bộ phận Phát triển'] },
             { code: EResignationReminder.LastAdministrator, mentions: ['Mindra'] },
             { code: EResignationReminder.LastCeo, mentions: ['Mindra'] },
@@ -595,6 +597,81 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
         undefined,
         [EApiErrorCode.RehireTakesEffect],
       ]);
+    });
+
+    const BACK =
+      'Đã đưa NV012 về Đang làm việc. Nếu người này vẫn nghỉ, hãy ghi nhận lại ngày nghỉ đúng';
+
+    it.each([
+      [
+        'locked, the administrator told',
+        true,
+        true,
+        `${BACK}. Tài khoản vẫn khóa, đã báo quản trị viên`,
+      ],
+      ['locked, no administrator told', true, false, `${BACK}. Tài khoản vẫn khóa`],
+      ['not locked', false, true, BACK],
+    ])(
+      'of a mistaken date asks, then says what happened: %s (H146, H147)',
+      async (_name, isLocked, isAdministratorTold, sentence) => {
+        const sent: (string[] | undefined)[] = [];
+        renderApp(RECORD, {
+          handlers: [
+            resigned,
+            http.post('*/api/backend/employees/:id/rehire', async ({ request }) => {
+              const { acknowledged } = (await request.json()) as { acknowledged?: string[] };
+              sent.push(acknowledged);
+              return acknowledged
+                ? HttpResponse.json({
+                    ...employeeDetailFixture,
+                    user: { id: 'u-qc', email: 'qc@mindra.vn', phone: null, isLocked },
+                    isAdministratorTold,
+                  })
+                : HttpResponse.json(
+                    { code: EApiErrorCode.ResignationMistaken, mentions: ['NV012', '2026-12-22'] },
+                    { status: 409 },
+                  );
+            }),
+          ],
+        });
+        await press('Sửa ngày nghỉ ghi nhầm');
+        await press('Lưu');
+        const question = 'Đưa hồ sơ NV012 về Đang làm việc? Ngày nghỉ việc 22/12/2026 sẽ bị xóa';
+        expect(await screen.findByText(question)).toBeInTheDocument();
+        await press('Không');
+        await waitFor(() => expect(screen.queryByText(question)).not.toBeInTheDocument());
+        expect(sent).toHaveLength(1);
+        await press('Lưu');
+        await press('Đưa về');
+
+        expect(await screen.findByText(sentence)).toBeInTheDocument();
+        expect(sent).toEqual([undefined, undefined, [EApiErrorCode.ResignationMistaken]]);
+      },
+    );
+
+    it.each([
+      [true, 1],
+      [false, 0],
+    ])('says the account is locked only when it is: %s (H148)', async (isLocked, lines) => {
+      renderApp(RECORD, {
+        handlers: [
+          http.get('*/api/backend/employees/:id', () =>
+            HttpResponse.json({
+              ...employeeDetailFixture,
+              user: { id: 'u-qc', email: 'qc@mindra.vn', phone: null, isLocked },
+              status: EEmployeeStatus.Resigned,
+              resignationDate: '2026-12-22',
+              actions: { ...employeeDetailFixture.actions, canRehire: true },
+            }),
+          ),
+        ],
+      });
+      await press('Làm việc lại');
+      await screen.findByLabelText('Ngày làm việc lại');
+
+      expect(screen.queryAllByText(/^Tài khoản đăng nhập qc@mindra.vn đang khóa/)).toHaveLength(
+        lines,
+      );
     });
 
     it.each([
@@ -1160,7 +1237,7 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
       });
       await press('Làm việc lại');
       await retypeDay(await screen.findByLabelText('Ngày làm việc lại'), '31/06/2027');
-      await userEvent.click(screen.getByRole('checkbox'));
+      await userEvent.click(screen.getByRole('checkbox', { name: /^Ghi nhầm ngày nghỉ việc/ }));
       await press('Lưu');
 
       await waitFor(() => expect(bodies).toHaveLength(1));

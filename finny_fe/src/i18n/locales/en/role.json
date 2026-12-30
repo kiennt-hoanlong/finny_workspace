@@ -52,7 +52,8 @@
     "remove": "Remove",
     "removeLabel": "Remove the role {{role}}",
     "assign": "Assign roles",
-    "selfAssign": "You cannot assign roles to yourself. Ask another administrator"
+    "selfAssign": "You cannot assign roles to yourself. Ask another administrator",
+    "administratorExtras": "An administrator may only also hold Manager and Requester"
   },
   "assign": {
     "title": "Assign roles at {{company}}",
@@ -63,27 +64,63 @@
     "block": {
       "ASSIGNED": "Assigned",
       "FORBIDDEN_PAIR": "Forbidden pair of roles",
-      "CEO": "Not assigned on screen"
+      "CEO": "Not assigned on screen",
+      "EMPLOYEE_NOT_LINKED": "No linked employee record"
     },
     "cancel": "Cancel",
     "save": "Save",
     "resigned": "{{name}} has a resignation date of {{date}} at {{company}}. Cancel the resignation date or wait until this person works again before assigning roles",
     "notSaved": "No role was saved.",
-    "done": "Assigned the role {{roles}} to {{name}} at {{company}}",
-    "doneDetail": "This person has been signed out on every device; the next sign-in uses the new roles.",
+    "done": "Assigned the role {{roles}} to {{name}} at {{company}}. This person has been signed out on every device",
     "dualRole": {
       "title": "Dual roles allowed",
-      "question": "This company allows one person to hold both {{accounting}} and {{cashier}}, because a small company lacks staff. The pair will show on the access review screen to be followed up. Assign anyway?",
+      "question": "This company allows one person to hold both {{accounting}} and {{cashier}}, because a small company lacks staff. The pair will show on the access review screen to be followed up. This person will be signed out on every device. Assign anyway?",
       "cancel": "No",
-      "confirm": "Assign anyway"
+      "confirm": "Assign anyway",
+      "administratorQuestion": "This company allows an administrator to also hold {{roles}}, because a small company lacks staff. The pair will show on the access review screen to be followed up. This person will be signed out on every device. Assign anyway?"
+    },
+    "error": {
+      "assigned": "The role {{role}} has already been assigned to {{name}} at {{company}}. Reload the page",
+      "pairWithDirector": "Cannot assign: one person may not be both {{accounting}} and {{other}} (Finny internal control). Choose another role",
+      "pairWithCashier": "Cannot assign: one person may not be both {{accounting}} and {{other}} (Law on Accounting). Choose another role",
+      "administratorExtra": "Cannot assign: an administrator may only also hold Manager and Requester. Choose another role",
+      "notDualRole": "This company is not marked for dual roles. An administrator may also hold Manager and Requester only once the company is marked. Choose another role",
+      "director": "An administrator cannot assign the role CEO. Ask the CEO of Hoàn Long to sign a document for the development team to assign it",
+      "locked": "This account is locked, so no role can be assigned to it. Unlock it first",
+      "noEmployeeRecord": "This account is not linked to any employee record. Ask HR to add or link a record before assigning the role {{roles}}",
+      "failed": "The roles were not assigned and nothing has changed. Try again"
     }
   },
   "remove": {
     "title": "Remove role",
     "deed": "Remove the role {{role}}",
-    "question": "Remove the role {{role}} of {{name}} at {{company}}? This person will be signed out on every device",
-    "submit": "Remove",
-    "done": "Removed the role {{role}} of {{name}} at {{company}}"
+    "question": {
+      "plain": {
+        "other": "Remove the role {{role}} of {{name}} at {{company}}? This person will be signed out on every device",
+        "own": "Remove the role {{role}} of {{name}} at {{company}}? You will be signed out on every device. Continue?"
+      },
+      "head": {
+        "other": "{{name}} is the head of {{departments}}. Once removed, new requests of these departments are approved by the CEO; the CEO has to reassign the requests waiting for this person. This person will be signed out on every device. Remove anyway?",
+        "own": "{{name}} is the head of {{departments}}. Once removed, new requests of these departments are approved by the CEO; the CEO has to reassign the requests waiting for this person. You will be signed out on every device. Remove anyway?"
+      }
+    },
+    "submit": {
+      "plain": {
+        "other": "Remove",
+        "own": "Agree"
+      },
+      "head": {
+        "other": "Remove anyway",
+        "own": "Remove anyway"
+      }
+    },
+    "done": "Removed the role {{role}} of {{name}} at {{company}}",
+    "error": {
+      "lastAdministrator": "{{name}} is the only administrator of {{company}}. Assign the role Administrator to someone else before removing it",
+      "lastDirector": "This is the last active CEO of the company. Ask the development team to assign the role CEO to someone else by a signed document first",
+      "chiefAccountant": "{{name}} is the chief accountant of {{company}}. Choose another chief accountant on the company screen before removing the role",
+      "failed": "The role was not removed and nothing has changed. Try again"
+    }
   },
   "endSessions": {
     "action": "End all sessions",

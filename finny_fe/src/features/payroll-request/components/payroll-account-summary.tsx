@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Callout, cn } from '@mindra-ui';
 
 import { composePayrollAccountView } from '../payroll-account-view';
+import { PayrollAccountPairs } from './payroll-account-pairs';
 import styles from './payroll-request.module.css';
 
 import type { IProfilePersonalData } from '@finny/shared';
@@ -38,26 +39,13 @@ const Notice = ({ notice }: { notice: TPayrollAccountNotice }) => {
  */
 export const PayrollAccountSummary = ({ block, children }: IPayrollAccountSummaryProps) => {
   const { t } = useTranslation('payrollRequest');
-  const account = block.payrollAccount;
-  const pairs: [string, string][] = account
-    ? [
-        [t('field.bankId'), account.bank.name],
-        [t('field.accountNo'), account.accountNo],
-        [t('field.holder'), account.holder],
-      ]
-    : [];
   return (
     <div className={styles.block}>
       <div className={styles.blockHeader}>
         <h3 className="mindra-text-sm-semibold">{t('title')}</h3>
         {children ? <div className={styles.actions}>{children}</div> : null}
       </div>
-      {pairs.map(([label, value]) => (
-        <div key={label} className={styles.pair}>
-          <span className={styles.pairLabel}>{label}</span>
-          <span>{value}</span>
-        </div>
-      ))}
+      {block.payrollAccount ? <PayrollAccountPairs account={block.payrollAccount} /> : null}
       {composePayrollAccountView(block).notices.map((notice) => (
         <Notice key={notice.type} notice={notice} />
       ))}

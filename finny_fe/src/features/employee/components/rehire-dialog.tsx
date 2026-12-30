@@ -25,13 +25,13 @@ import {
 import { readWarning } from '../format';
 import { useSaveRehireMutation } from '../hooks';
 import { composeRehireFormSchema } from '../schemas';
-import { ConfirmDialog } from './confirm-dialog';
 import styles from './employee.module.css';
+import { RehireQuestion } from './rehire-question';
 import { useRefusalText } from './use-refusal-text';
 import { useRehireErrors } from './use-rehire-errors';
 import { useWarnedSave } from './use-warned-save';
 
-import type { EEmployeeWarning, IEmployeeDetail } from '@finny/shared';
+import type { EEmployeeWarning, IEmployeeDetail, IRehireRecorded } from '@finny/shared';
 
 import type { TRehireFormInput, TRehireFormValues } from '../schemas';
 
@@ -42,14 +42,14 @@ interface IRehireDialogProps {
   /** Opened by "Sửa ngày nghỉ ghi nhầm": it is the title, and the box is ticked (kiểm 21). */
   isMistaken: boolean;
   onClose: () => void;
-  /** The return date saved; `null` for a mistaken resignation. */
-  onSaved: (date: string | null) => void;
+  /** The return date saved; `null` for a mistaken resignation. The record is as saved. */
+  onSaved: (date: string | null, saved: IRehireRecorded) => void;
 }
 
 /**
  * "Làm việc lại" (Figma 739:102650), "Sửa ngày làm việc lại" and "Sửa ngày nghỉ ghi nhầm" in one
  * dialog. A record whose numbers were erased asks for the citizen id again (QT-21b f). A day that is
- * today or past asks first, the record works again at once (step 2).
+ * today or past, or a mistaken resignation, asks first: the record works again at once.
  */
 export const RehireDialog = ({
   employee,
@@ -90,7 +90,7 @@ export const RehireDialog = ({
             input: acknowledged.length > 0 ? { ...input, acknowledged } : input,
           },
           {
-            onSuccess: () => onSaved(input.isResignationMistaken ? null : input.date),
+            onSuccess: (saved) => onSaved(input.isResignationMistaken ? null : input.date, saved),
             onError: (error) => {
               warned.take(error);
             },
@@ -172,7 +172,7 @@ export const RehireDialog = ({
               {citizenError ? <FieldError>{citizenError}</FieldError> : null}
             </Field>
           ) : null}
-          {employee.user ? (
+          {employee.user?.isLocked ? (
             <p className={cn(styles.note, 'mindra-text-xs-regular')}>
               {t('rehire.lockedAccount', { email: employee.user.email })}
             </p>
@@ -188,15 +188,11 @@ export const RehireDialog = ({
           </Button>
         </DialogFooter>
       </form>
-      <ConfirmDialog
-        confirmLabel={t('action.rehire')}
-        error={null}
-        isOpen={warned.warning !== null}
+      <RehireQuestion
         isPending={save.isPending}
-        message={t('warning.REHIRE_TAKES_EFFECT', { code: employee.code })}
         onClose={warned.reset}
         onConfirm={submit(warned.accept)}
-        title={t('action.rehire')}
+        warning={warned.warning}
       />
       <LeaveFormQuestion {...leaving.question} />
     </Dialog>
