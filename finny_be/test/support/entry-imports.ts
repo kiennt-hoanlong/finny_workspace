@@ -1,12 +1,16 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  EDocumentNumberSource,
   EEntryImportColumn,
   ENTRY_IMPORT_FILE_FIELD,
   ENTRY_IMPORT_TEMPLATE_COLUMNS,
   EPermissionAction,
   foldSearchText,
   IEntryImportChoices,
+  IJournalEntry,
+  IJournalEntryInput,
+  IMadeEntryImport,
   IWorkingCompany,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
@@ -17,7 +21,9 @@ import { toDateColumn } from '../../src/database/date-column';
 import { createCompany, createUser, grantRole } from './actors';
 import { IReply } from './api';
 import { ITestApp } from './app';
-import { IClerk, registerClerk } from './journal-books';
+import { entryImportCheckRefSchema, madeEntryImportSchema } from './entry-import-schemas';
+import { entryOf, IClerk, journalApi, lineOf, registerClerk } from './journal-books';
+import { savedJournalEntrySchema } from './journal-schemas';
 import { MISA_LOOKUP_SEED } from './misa-accounts';
 import { addEmployees, addStandardChart } from './payroll-imports';
 
@@ -347,4 +353,80 @@ export const entryImportApi = (app: ITestApp, clerk: IClerk) => {
     dismissMark: (markId: string): Promise<IReply> =>
       app.api.post(`/entry-imports/marks/${markId}/dismiss`, as()),
   };
+};
+
+export type TEntryImportApi = ReturnType<typeof entryImportApi>;
+
+const assertStatus = ({ status, body }: IReply, expected: number): void => {
+  if (status !== expected) {
+    throw new Error(`answered ${status}: ${JSON.stringify(body)}`);
+  }
+};
+
+/** Sends the rows as a file: the id of its check. */
+export const openEntryCheck = async (
+  api: TEntryImportApi,
+  rows: readonly TEntryCells[],
+  fileName?: string,
+): Promise<string> => {
+  const reply = await api.upload(await composeEntryFile(rows), fileName);
+  assertStatus(reply, 201);
+  return entryImportCheckRefSchema.parse(reply.data).id;
+};
+
+/** "Lập bút toán Nháp" of a file of these rows. */
+export const makeEntryImport = async (
+  api: TEntryImportApi,
+  rows: readonly TEntryCells[],
+  { fileName, ...choices }: Partial<IEntryImportChoices> & { fileName?: string } = {},
+): Promise<IMadeEntryImport> => {
+  const checkId = await openEntryCheck(api, rows, fileName);
+  const reply = await api.create(checkId, { ...NO_CHOICES, ...choices });
+  assertStatus(reply, 201);
+  return madeEntryImportSchema.parse(reply.data);
+};
+
+/**
+ * Another PC00001 of 2025, typed by hand: Nợ 331 / Có 1121, or what `debitCode` says. A draft,
+ * unless `over` posts it at once.
+ */
+export const typePayment = async (
+  app: ITestApp,
+  books: IEntryImportBooks,
+  over: Partial<IJournalEntryInput> & { post?: boolean } = {},
+  debitCode = '331',
+): Promise<IJournalEntry> => {
+  const accountOf = (code: string): Account => {
+    const account = books.accounts.get(code);
+    if (account === undefined) throw new Error(`no account ${code}`);
+    return account;
+  };
+  const employee = await app.prisma.employee.findFirstOrThrow({ where: { code: 'NV012' } });
+  const voucherType = await app.prisma.voucherType.findUniqueOrThrow({ where: { code: 'PC' } });
+  const party =
+    debitCode === '331'
+      ? { partnerId: books.partnerIds.get('DT00125') }
+      : { employeeId: employee.id };
+  const reply = await journalApi(app.api, books.accountant).create(
+    entryOf(
+      { voucherType },
+      [
+        lineOf(accountOf(debitCode), { debit: 5_000_000 }, party),
+        lineOf(
+          accountOf('1121'),
+          { credit: 5_000_000 },
+          { fundSourceId: books.fundSourceIds.get('VCB-MD') },
+        ),
+      ],
+      {
+        postingDate: '2025-08-02',
+        documentDate: '2025-08-01',
+        documentNumberSource: EDocumentNumberSource.Manual,
+        documentNumber: 'PC00001',
+        ...over,
+      },
+    ),
+  );
+  assertStatus(reply, 201);
+  return savedJournalEntrySchema.parse(reply.data).entry;
 };

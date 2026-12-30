@@ -15,12 +15,10 @@ import {
   ENTRY_IMPORT_MAX_FILE_BYTES,
   ENTRY_IMPORT_MAX_ROWS,
   ENTRY_IMPORT_ROW_CHOICES_MAX,
-  EDocumentNumberSource,
   EPermissionAction,
   IEntryImportChoices,
   IEntryImportReview,
   IJournalEntry,
-  IJournalEntryInput,
 } from '@finny/shared';
 import { CompanyRole, StoredFilePurpose } from '@prisma/client';
 import writeXlsxFile from 'write-excel-file/node';
@@ -43,19 +41,13 @@ import {
   HD00001,
   IEntryImportBooks,
   NO_CHOICES,
+  openEntryCheck,
   openEntryImportBooks,
   PC00001,
   TEntryCells,
+  typePayment,
 } from './support/entry-imports';
-import {
-  entryOf,
-  IClerk,
-  journalApi,
-  lineOf,
-  registerClerk,
-  storeEvidence,
-} from './support/journal-books';
-import { savedJournalEntrySchema } from './support/journal-schemas';
+import { IClerk, registerClerk, storeEvidence } from './support/journal-books';
 import { addEmployees } from './support/payroll-imports';
 import { fieldsRejectedSchema, mentionsSchema } from './support/schemas';
 import { SWELLING_WORKBOOK } from './support/workbooks';
@@ -92,20 +84,8 @@ describe('Entry imports: the check of a file (e2e)', () => {
     return account.id;
   };
 
-  const accountOf = (code: string) => {
-    const account = books.accounts.get(code);
-    if (account === undefined) throw new Error(`no account ${code}`);
-    return account;
-  };
-
-  /** Sends the rows as a file: the id of its check. */
-  const openCheck = async (rows: readonly TEntryCells[], sender = api): Promise<string> => {
-    const reply = await sender.upload(await composeEntryFile(rows));
-    if (reply.status !== 201) {
-      throw new Error(`the file answered ${reply.status}: ${JSON.stringify(reply.body)}`);
-    }
-    return entryImportCheckRefSchema.parse(reply.data).id;
-  };
+  const openCheck = (rows: readonly TEntryCells[], sender = api): Promise<string> =>
+    openEntryCheck(sender, rows);
 
   const readReview = async (
     checkId: string,
@@ -692,49 +672,10 @@ describe('Entry imports: the check of a file (e2e)', () => {
     const paymentVoucherId = async (): Promise<string> =>
       (await app.prisma.voucherType.findUniqueOrThrow({ where: { code: 'PC' } })).id;
 
-    /**
-     * Another PC00001 of 2025, typed by hand: Nợ 331 / Có 1121, or what `debitCode` says. A draft,
-     * unless `over` posts it at once.
-     */
-    const typeByHand = async (
-      over: Partial<IJournalEntryInput> & { post?: boolean } = {},
-      debitCode = '331',
-    ): Promise<IJournalEntry> => {
-      const isOnPartner = debitCode === '331';
-      const employee = await app.prisma.employee.findFirstOrThrow({ where: { code: 'NV012' } });
-      const reply = await journalApi(app.api, books.accountant).create(
-        entryOf(
-          {
-            voucherType: await app.prisma.voucherType.findUniqueOrThrow({ where: { code: 'PC' } }),
-          },
-          [
-            lineOf(
-              accountOf(debitCode),
-              { debit: 5_000_000 },
-              isOnPartner
-                ? { partnerId: books.partnerIds.get('DT00125') }
-                : { employeeId: employee.id },
-            ),
-            lineOf(
-              accountOf('1121'),
-              { credit: 5_000_000 },
-              { fundSourceId: books.fundSourceIds.get('VCB-MD') },
-            ),
-          ],
-          {
-            postingDate: '2025-08-02',
-            documentDate: '2025-08-01',
-            documentNumberSource: EDocumentNumberSource.Manual,
-            documentNumber: 'PC00001',
-            ...over,
-          },
-        ),
-      );
-      if (reply.status !== 201) {
-        throw new Error(`the draft answered ${reply.status}: ${JSON.stringify(reply.body)}`);
-      }
-      return savedJournalEntrySchema.parse(reply.data).entry;
-    };
+    const typeByHand = (
+      over?: Parameters<typeof typePayment>[2],
+      debitCode?: string,
+    ): Promise<IJournalEntry> => typePayment(app, books, over, debitCode);
 
     it('tells the draft, and adds the rows to it when chosen', async () => {
       const draft = await typeByHand();
