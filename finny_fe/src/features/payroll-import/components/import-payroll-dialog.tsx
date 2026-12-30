@@ -1,14 +1,14 @@
 import { useTranslation } from 'react-i18next';
 
 import { useAccountListQuery } from '@/features/account';
-import { ReadGateDialog } from '@/features/approval';
+import { LeaveFormQuestion, ReadGateDialog } from '@/features/approval';
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '@/features/journal';
 import { useReadFailureText } from '@/features/list-filter';
 import { useHoldEscape, useKeptRead } from '@/lib';
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@mindra-ui';
 
 import { pickDefaultAccounts } from '../default-accounts';
-import { useCreatePayrollImportMutation } from '../hooks';
+import { useImportPayrollForm } from '../use-import-payroll-form';
 import styles from './import-payroll-dialog.module.css';
 import { ImportPayrollForm } from './import-payroll-form';
 
@@ -26,26 +26,24 @@ interface IImportPayrollDialogProps {
 const ImportPayrollFormDialog = ({ catchUp, onClose, onImported }: IImportPayrollDialogProps) => {
   const { t } = useTranslation('payrollImport');
   const { options } = useAccountOptions(POSTING_ACCOUNT_FILTER);
-  const mutation = useCreatePayrollImportMutation();
-  useHoldEscape(mutation.isPending);
+  const accounts = pickDefaultAccounts(options);
+  const form = useImportPayrollForm({ catchUp, accounts, onClose, onImported });
+  useHoldEscape(form.isPending);
   const handleOpenChange = (): void => {
-    if (!mutation.isPending) onClose();
+    if (!form.isPending) form.requestClose();
   };
 
   return (
-    <Dialog open className={styles.dialog} onOpenChange={handleOpenChange}>
-      <DialogHeader className={styles.header}>
-        <DialogTitle>{t('dialog.title')}</DialogTitle>
-        <DialogDescription>{t('dialog.description')}</DialogDescription>
-      </DialogHeader>
-      <ImportPayrollForm
-        accounts={pickDefaultAccounts(options)}
-        catchUp={catchUp}
-        mutation={mutation}
-        onCancel={onClose}
-        onImported={onImported}
-      />
-    </Dialog>
+    <>
+      <Dialog open className={styles.dialog} onOpenChange={handleOpenChange}>
+        <DialogHeader className={styles.header}>
+          <DialogTitle>{t('dialog.title')}</DialogTitle>
+          <DialogDescription>{t('dialog.description')}</DialogDescription>
+        </DialogHeader>
+        <ImportPayrollForm form={form} />
+      </Dialog>
+      <LeaveFormQuestion {...form.leaveQuestion} />
+    </>
   );
 };
 

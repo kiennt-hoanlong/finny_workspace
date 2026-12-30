@@ -11,15 +11,12 @@ import type { TBadgeVariant } from '@mindra-ui';
 
 import type { TPayrollImportState } from '../format';
 
-/**
- * Colors of design 4.16: grey a draft, green posted, red cancelled. It draws no list with an import
- * posted in part, which is amber as the notice on its page is.
- */
+/** Colors of design 4.16 (v0.5.0): amber while something is left to post, green once nothing is. */
 const STATE_VARIANTS: Record<TPayrollImportState, TBadgeVariant> = {
-  [EPayrollImportStatus.Draft]: 'secondary',
+  [EPayrollImportStatus.Draft]: 'warning',
   [PARTLY_POSTED]: 'warning',
   [EPayrollImportStatus.Posted]: 'success',
-  [EPayrollImportStatus.Cancelled]: 'destructive',
+  [EPayrollImportStatus.Cancelled]: 'secondary',
 };
 
 interface IPayrollImportStatusBadgeProps {

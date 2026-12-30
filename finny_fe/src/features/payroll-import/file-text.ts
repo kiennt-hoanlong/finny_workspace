@@ -105,7 +105,7 @@ export interface ISkipContext {
 type TFileRow = Pick<IPayrollImportSkippedEmployee, 'lineNo' | 'employeeCode'>;
 
 /**
- * The sentence of one thing a row was left out for (UC 4.16, 2b to 2g). A column goes by its header
+ * The sentence of one thing a row was left out for (UC 4.16, 2b to 2g, 2i). A column goes by its header
  * in the template, which is in Vietnamese whatever language the screen is in, so that it can be
  * found in the file.
  */
@@ -136,7 +136,9 @@ export const formatSkipReason = (
         : t('skipReason.EMPLOYEE_DUPLICATE', { line, employeeCode, others });
     }
     case EPayrollImportSkipReason.EmployeeResigned:
-      return t('skipReason.EMPLOYEE_RESIGNED', { month: formatSalaryMonth(salaryMonth) });
+    case EPayrollImportSkipReason.EmployeeAlreadyPaid:
+    case EPayrollImportSkipReason.EntryReversed:
+      return t(`skipReason.${code}`, { line, employeeCode, month: formatSalaryMonth(salaryMonth) });
     case EPayrollImportSkipReason.MonthInvalid:
       return t('skipReason.MONTH_INVALID', { line, salaryMonth: toText(params.salaryMonth) });
     case EPayrollImportSkipReason.MonthMismatch:

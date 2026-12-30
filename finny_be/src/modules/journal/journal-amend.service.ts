@@ -407,12 +407,12 @@ export class JournalAmendService {
       });
       return [auditEntry, restored];
     }
-    // Data-design 3.15: the last entry in the books of a payroll import takes the import with it.
+    // Data-design 3.15: the last entry of a payroll import takes the import with it.
     return payrollImportId === null
       ? [auditEntry]
       : [
           auditEntry,
-          ...(await this.payrollImports.cancelWhenEmpty(tx, actor, {
+          ...(await this.payrollImports.followCancellation(tx, actor, {
             id: payrollImportId,
             reason,
           })),

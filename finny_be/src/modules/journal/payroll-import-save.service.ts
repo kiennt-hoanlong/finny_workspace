@@ -148,6 +148,9 @@ export class PayrollImportSaveService {
   /**
    * QT-82 e: one draft per employee, dated the last day of the month. Without its document type the
    * draft says so when it is posted. Its document has no number yet: the posting gives it (M-01).
+   *
+   * The unique index refuses an employee someone else took in for the month meanwhile (2i). Two files
+   * go through their employees in the same order, so that neither waits for the other in turn.
    */
   private async createDrafts(
     tx: TTx,
@@ -160,10 +163,14 @@ export class PayrollImportSaveService {
       where: { code: CATCH_UP_DOCUMENT_TYPE_CODE },
       select: { id: true },
     });
+    const payrollMonth = toDateColumn(firstOfMonth(salaryMonth));
     const postingDate = toDateColumn(lastOfMonth(firstOfMonth(salaryMonth)));
     const description = composePayrollDescription(salaryMonth);
+    const byEmployee = [...drafts].sort((one, other) =>
+      one.row.employee.id < other.row.employee.id ? -1 : 1,
+    );
     await tx.journalEntry.createMany({
-      data: drafts.map(({ id, row, totalAmount }) => ({
+      data: byEmployee.map(({ id, row, totalAmount }) => ({
         id,
         companyId,
         status: EJournalEntryStatus.Draft,
@@ -180,6 +187,7 @@ export class PayrollImportSaveService {
         totalAmount,
         payrollImportId,
         payrollEmployeeId: row.employee.id,
+        payrollMonth,
         createdById: actorId,
         createdAt: at,
         updatedById: actorId,

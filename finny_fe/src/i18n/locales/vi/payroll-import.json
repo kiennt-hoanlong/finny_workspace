@@ -42,8 +42,6 @@
       "required": "Chưa chọn Tháng lương. Hãy chọn Tháng lương",
       "invalid": "Tháng lương viết theo dạng mm/yyyy, ví dụ 09/2026",
       "outOfRange": "Tháng lương {{month}} nằm ngoài khoảng nhập bù, từ {{from}} tới {{to}}. Từ 01/2027 hãy lập bút toán lương ở Thêm bút toán",
-      "taken": "Tháng {{month}} của {{company}} đã có lần nhập. Hãy xóa lần nhập chưa ghi sổ, hoặc sửa bút toán đã ghi sổ, hoặc hủy lần nhập rồi nhập lại",
-      "openTaken": "Mở lần nhập đang có",
       "periodLocked": "Kỳ {{period}} đã khóa. Hãy nhờ Kế toán trưởng mở lại kỳ rồi nhập",
       "noPeriod": "Tháng lương {{month}} chưa thuộc kỳ kế toán nào. Hãy nhờ kế toán trưởng khai báo kỳ rồi nhập"
     },
@@ -111,6 +109,8 @@
     "EMPLOYEE_DUPLICATE": "Dòng {{line}} của tệp: mã nhân viên {{employeeCode}} trùng dòng {{others}} của tệp, đã bỏ qua cả hai dòng. Mỗi nhân viên một dòng",
     "EMPLOYEE_DUPLICATE_ROWS": "Dòng {{line}} của tệp: mã nhân viên {{employeeCode}} trùng dòng {{others}} của tệp, đã bỏ qua cả {{rowCount}} dòng. Mỗi nhân viên một dòng",
     "EMPLOYEE_RESIGNED": "Nhân viên đã nghỉ việc trước tháng {{month}}",
+    "EMPLOYEE_ALREADY_PAID": "Dòng {{line}} của tệp: nhân viên {{employeeCode}} đã có lương nhập bù tháng {{month}}, đã bỏ qua. Hãy xóa lần nhập chưa ghi sổ, hoặc sửa bút toán đã ghi sổ, hoặc hủy lần nhập rồi nhập lại",
+    "ENTRY_REVERSED": "Dòng {{line}} của tệp: bút toán lương tháng {{month}} của nhân viên {{employeeCode}} đã bị đảo, đã bỏ qua. Hãy mở bút toán đó và bấm Lập lại bút toán đúng",
     "MONTH_MISSING": "Dòng {{line}} của tệp: chưa có tháng lương, đã bỏ qua. Hãy điền tháng lương dạng mm/yyyy",
     "MONTH_INVALID": "Dòng {{line}} của tệp: tháng lương {{salaryMonth}} không đúng dạng mm/yyyy, đã bỏ qua. Hãy sửa tháng lương",
     "MONTH_MISMATCH": "Dòng {{line}} của tệp: tháng lương {{salaryMonth}} khác tháng đã chọn {{selectedMonth}}, đã bỏ qua. Hãy sửa tháng lương trong tệp hoặc chọn đúng tháng",

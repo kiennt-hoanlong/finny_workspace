@@ -124,8 +124,8 @@ export type TPayrollColumnTotals = Record<TPayrollImportAmountColumn, number>;
 export type TPayrollImportParams = Record<string, TJournalIssueParam>;
 
 /**
- * Why a row of the file was left out while the others were taken in (UC 4.16, 2b to 2g). `field` is
- * the column of the cell where a sentence names it.
+ * Why a row of the file was left out while the others were taken in (UC 4.16, 2b to 2g, 2i). `field`
+ * is the column of the cell where a sentence names it.
  */
 export const EPayrollImportSkipReason = {
   EmployeeCodeMissing: 'EMPLOYEE_CODE_MISSING',
@@ -138,6 +138,10 @@ export const EPayrollImportSkipReason = {
   EmployeeDuplicate: 'EMPLOYEE_DUPLICATE',
   /** Only of an import made before v0.4.0: gone before the month. They are taken in since. */
   EmployeeResigned: 'EMPLOYEE_RESIGNED',
+  /** 2i: the employee has pay of the month already, as a draft or in the books. */
+  EmployeeAlreadyPaid: 'EMPLOYEE_ALREADY_PAID',
+  /** 2i: their entry of the month was reversed, and nothing was made in its place ("Lập lại"). */
+  EntryReversed: 'ENTRY_REVERSED',
   MonthMissing: 'MONTH_MISSING',
   /** Not written mm/yyyy. `params.salaryMonth`: the cell as typed. */
   MonthInvalid: 'MONTH_INVALID',
@@ -210,7 +214,7 @@ export interface IPayrollImportMark {
 /** One import ("lần nhập"), as the list and every command answer it. */
 export interface IPayrollImport {
   id: string;
-  /** `YYYY-MM`. A month has one import in force at most, draft or posted (QT-82 d). */
+  /** `YYYY-MM`. A month may have several imports: each employee is paid by one of them (2i). */
   salaryMonth: string;
   /** The file as uploaded, kept with the import (QT-82 i). */
   fileName: string;

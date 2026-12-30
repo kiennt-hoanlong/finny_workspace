@@ -40,6 +40,7 @@ import {
 } from './msw/fixtures';
 import { composeHistoryEntry, composeHistoryPage } from './msw/history-fixtures';
 import { misaEntryDetailFixture } from './msw/misa-version-fixtures';
+import { payrollAccountFixtures, payrollImportFixture } from './msw/payroll-import-fixtures';
 import { companyRolesFixture, roleMatrixPageFixture } from './msw/role-fixtures';
 import { server } from './msw/server';
 import { FIN01_CELLS } from './session';
@@ -92,6 +93,7 @@ const DEPARTMENTS = '/system/departments?department=d-qc';
 const EMPLOYEES = '/system/employees';
 const EMPLOYEE = `${EMPLOYEES}/${employeeDetailFixture.id}`;
 const MISA_ENTRY = `/ledger/entries/${misaEntryDetailFixture.entry.id}/misa`;
+const PAYROLL_IMPORTS = '/ledger/payroll-imports';
 
 /** The records of Mindra: a list of one, its page, and what the form chooses from. */
 export const serveEmployees = (overrides: object = {}): void => {
@@ -567,7 +569,7 @@ const PASSWORD_CHANGE = {
   lands: '/login',
 };
 
-/** Every form of FIN-01 whose save opens another page, and that of the MISA version (FIN-13). */
+/** Every form of FIN-01 whose save opens another page, and two of FIN-13. */
 export const FIN01_LEADS_AWAY: ILeadsAway[] = [
   {
     name: 'Thêm người dùng',
@@ -664,5 +666,24 @@ export const FIN01_LEADS_AWAY: ILeadsAway[] = [
       userEvent.type(await screen.findByRole('textbox', { name: 'Diễn giải' }), ' (đã sửa)'),
     save: async () => press('Lưu'),
     lands: MISA_ENTRY,
+  },
+  {
+    name: 'Nhập bảng lương',
+    files: ['payroll-import/use-import-payroll-form.ts'],
+    route: PAYROLL_IMPORTS,
+    permissions: [EPermissionAction.View, EPermissionAction.Create].map((action) =>
+      composePermissionCode(EAuditModule.Fin13, action),
+    ),
+    serve: () => answerReads({ '/accounts': payrollAccountFixtures }),
+    fill: async () => {
+      await press('Nhập bảng lương');
+      await userEvent.type(await screen.findByRole('textbox', { name: 'Tháng lương' }), '09/2026');
+      await userEvent.upload(
+        screen.getByLabelText(/^Tệp Excel/),
+        new File(['PK'], 'bang-luong-09-2026.xlsx'),
+      );
+    },
+    save: async () => press('Nhập'),
+    lands: `${PAYROLL_IMPORTS}/${payrollImportFixture.id}`,
   },
 ];

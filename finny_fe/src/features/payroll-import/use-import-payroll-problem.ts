@@ -7,7 +7,7 @@ import { getErrorTextKey, hasErrorCode, isApiError, isSaveLost } from '@/lib';
 
 import { formatFileRefusal } from './file-text';
 import { formatSalaryMonth } from './format';
-import { readCatchUpRange, readMonthTakenImportId, readPayrollAccountErrors } from './issues';
+import { readCatchUpRange, readPayrollAccountErrors } from './issues';
 
 import type { EPayrollImportAccount, IAccountingCatchUpRange } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -17,8 +17,6 @@ import type { IPayrollImportUpload } from './types';
 /** Why "Nhập" was refused, each sentence for the place it is told at. */
 export interface IImportPayrollProblem {
   monthText?: string;
-  /** The import that holds the month already (UC 4.16 2i), to open. */
-  takenImportId?: string | null;
   fileText?: string;
   accountTexts?: Partial<Record<EPayrollImportAccount, string>>;
   /** About none of the boxes: told above them. */
@@ -31,22 +29,15 @@ interface ISentImport {
   upload: IPayrollImportUpload;
   /** The months the company catches up on, as the page read them. */
   catchUp: IAccountingCatchUpRange;
-  company: string;
 }
 
-/** 1b, 2h, 2i: what the month was refused for. */
+/** 1b, 2h: what the month was refused for. */
 const describeMonthRefusal = (
   t: TImportText,
   error: Error,
-  { upload: { salaryMonth }, catchUp, company }: ISentImport,
+  { upload: { salaryMonth }, catchUp }: ISentImport,
 ): IImportPayrollProblem | null => {
   const month = formatSalaryMonth(salaryMonth);
-  if (hasErrorCode(error, EApiErrorCode.PayrollImportMonthTaken)) {
-    return {
-      monthText: t('dialog.month.taken', { month, company }),
-      takenImportId: readMonthTakenImportId(error),
-    };
-  }
   if (hasErrorCode(error, EApiErrorCode.PayrollImportMonthOutOfRange)) {
     const { from, to } = readCatchUpRange(error) ?? catchUp;
     const range = { from: formatMonth(from), to: formatMonth(to) };
@@ -104,7 +95,7 @@ export const useImportPayrollProblem = ({
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
   if (!error || !upload) return null;
 
-  const monthProblem = describeMonthRefusal(t, error, { upload, catchUp, company });
+  const monthProblem = describeMonthRefusal(t, error, { upload, catchUp });
   if (monthProblem) return monthProblem;
   // MSG-CHUNG-35: the file did not get through. One that ran out of time may have: said above all.
   const fileText = isSaveLost(error)

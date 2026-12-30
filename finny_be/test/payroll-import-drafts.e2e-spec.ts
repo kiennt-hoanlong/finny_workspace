@@ -196,7 +196,11 @@ describe('The drafts of a payroll import (e2e)', () => {
         key,
         accounts: { otherReceivableAccountId: bench.accountOf('141').id },
       });
-      expect([another.status, another.code]).toEqual([409, EApiErrorCode.PayrollImportMonthTaken]);
+      // Everyone in the file is paid by the first one.
+      expect(payrollImportSchema.parse(another.data)).toMatchObject({
+        employeeCount: 0,
+        skippedCount: 3,
+      });
 
       await bench.postImport(first);
       expect((await bench.api.cancel(first.id, { version: 1, reason: 'Nhầm tệp' })).status).toBe(
@@ -381,6 +385,99 @@ describe('The drafts of a payroll import (e2e)', () => {
       const { entryNumbers } = await bench.postImport(await bench.readImport(draft.id));
       expect(entryNumbers.first).toBe('BT-2025-00002');
       expect(await cancel('NV015')).toBe(EPayrollImportStatus.Cancelled);
+    });
+  });
+
+  describe('an import whose entries are taken away one by one (1307-q2)', () => {
+    const reason = 'Nhập nhầm tháng';
+    const { PayrollImport } = EAuditObjectType;
+
+    const cancelEntryOf = async (importId: string, employeeCode: string) => {
+      const { id } = await draftOf(importId, employeeCode);
+      return bench.cancelEntry(id, reason);
+    };
+    const removeDraftOf = async (importId: string, employeeCode: string) => {
+      const { id, version } = await draftOf(importId, employeeCode);
+      return bench.journal.remove(id, version);
+    };
+
+    it('is cancelled with its last draft, once the others are all cancelled', async () => {
+      const draft = await bench.importRows([NV012, NO_DEPARTMENT, { ...NV020, department: null }]);
+      await bench.postImport(draft);
+      expect((await cancelEntryOf(draft.id, 'NV012')).status).toBe(200);
+      expect((await removeDraftOf(draft.id, 'NV015')).status).toBe(204);
+      expect(await bench.readImport(draft.id)).toMatchObject({
+        status: EPayrollImportStatus.Posted,
+        draftCount: 1,
+      });
+
+      expect((await removeDraftOf(draft.id, 'NV020')).status).toBe(204);
+      expect(await bench.readImport(draft.id)).toMatchObject({
+        status: EPayrollImportStatus.Cancelled,
+        cancelledBy: { id: books.accountant.userId },
+        // Deleting a draft asks for no reason.
+        cancelReason: null,
+        entryCount: 1,
+        draftCount: 0,
+      });
+      expect(await bench.auditsOf(PayrollImport, EAuditAction.Cancel)).toEqual([
+        expect.objectContaining({
+          objectId: draft.id,
+          after: { status: 'CANCELLED', reason: null, cancelledEntryCount: 0 },
+        }),
+      ]);
+      expect((await bench.importRows()).employeeCount).toBe(3);
+    });
+
+    it('stays posted while one of them may come back from its reversal', async () => {
+      const draft = await bench.importRows([NV012, NV015]);
+      await bench.postImport(draft);
+      const { id: reversedId } = await draftOf(draft.id, 'NV012');
+      const reversal = await bench.reverseEntry(reversedId);
+      expect((await cancelEntryOf(draft.id, 'NV015')).status).toBe(200);
+      expect((await bench.readImport(draft.id)).status).toBe(EPayrollImportStatus.Posted);
+
+      expect((await bench.cancelEntry(reversal.id, reason)).status).toBe(200);
+      expect((await bench.entryDetail(reversedId)).status).toBe(EJournalEntryStatus.Posted);
+      expect(await bench.creditOf('3341')).toBe(19_780_000);
+      expect((await cancelEntryOf(draft.id, 'NV012')).status).toBe(200);
+      expect(await bench.readImport(draft.id)).toMatchObject({
+        status: EPayrollImportStatus.Cancelled,
+        cancelReason: reason,
+      });
+    });
+
+    it('stays a draft with every draft deleted: none was ever in the books', async () => {
+      const draft = await bench.importRows([NV012]);
+      expect((await removeDraftOf(draft.id, 'NV012')).status).toBe(204);
+      expect(await bench.readImport(draft.id)).toMatchObject({
+        status: EPayrollImportStatus.Draft,
+        entryCount: 0,
+      });
+    });
+
+    it('is cancelled by whichever of two people takes the last entry away', async () => {
+      const colleague = journalApi(
+        app.api,
+        await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [View, Delete]),
+      );
+      for (const isCancelledFirst of [true, false]) {
+        const draft = await bench.importRows([NV012, NO_DEPARTMENT]);
+        await bench.postImport(draft);
+        const posted = await draftOf(draft.id, 'NV012');
+        const left = await draftOf(draft.id, 'NV015');
+        const cancel = () => bench.cancelEntry(posted.id, reason);
+        const remove = () => colleague.remove(left.id, left.version);
+        const replies = await runInOrder(
+          app,
+          holdImport(draft.id),
+          isCancelledFirst ? cancel : remove,
+          isCancelledFirst ? remove : cancel,
+        );
+        expect(replies.map(({ status }) => status).sort()).toEqual([200, 204]);
+        expect((await bench.readImport(draft.id)).status).toBe(EPayrollImportStatus.Cancelled);
+      }
+      expect(await bench.auditsOf(PayrollImport, EAuditAction.Cancel)).toHaveLength(2);
     });
   });
 

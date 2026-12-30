@@ -1,34 +1,22 @@
 import { useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
-import { payrollImportPath, showOnScreen } from '@/features/journal';
+import { showOnScreen } from '@/features/journal';
 import { WorkbookFileBox } from '@/features/stored-file';
 import { reopenFileBox, useFocusAfterSend } from '@/lib';
-import {
-  Button,
-  Callout,
-  cn,
-  DialogFooter,
-  Field,
-  FieldError,
-  FieldLabel,
-  Input,
-} from '@mindra-ui';
+import { Button, Callout, DialogFooter, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
 
-import { useImportPayrollForm } from '../use-import-payroll-form';
 import { usePayrollTemplateDownload } from '../use-payroll-template-download';
 import styles from './import-payroll-dialog.module.css';
 import { PayrollAccountFields } from './payroll-account-fields';
 
 import type { SyntheticEvent } from 'react';
 
-import type { IImportPayrollFormOptions } from '../use-import-payroll-form';
+import type { useImportPayrollForm } from '../use-import-payroll-form';
 
-interface IImportPayrollFormProps extends IImportPayrollFormOptions {
-  /** "Hủy". Never while the file is sent. */
-  onCancel: () => void;
+interface IImportPayrollFormProps {
+  form: ReturnType<typeof useImportPayrollForm>;
 }
 
 /**
@@ -36,12 +24,11 @@ interface IImportPayrollFormProps extends IImportPayrollFormOptions {
  * the eight accounts, then "Hủy" and "Nhập". What was refused is told at the box it is about. A file
  * that did not get through is chosen again: "Nhập" is "Tải lại" until it is.
  */
-export const ImportPayrollForm = ({ onCancel, ...options }: IImportPayrollFormProps) => {
+export const ImportPayrollForm = ({ form }: IImportPayrollFormProps) => {
   const { t } = useTranslation(['payrollImport', 'common']);
   const id = useId();
   const monthId = `${id}-month`;
   const fileId = `${id}-file`;
-  const form = useImportPayrollForm(options);
   const template = usePayrollTemplateDownload();
   useFocusAfterSend(form.isPending);
 
@@ -80,14 +67,6 @@ export const ImportPayrollForm = ({ onCancel, ...options }: IImportPayrollFormPr
           <FieldError ref={showOnScreen} id={monthErrorId}>
             {form.monthText}
           </FieldError>
-          {form.takenImportId ? (
-            <Link
-              className={cn(styles.link, 'mindra-text-sm-medium')}
-              to={payrollImportPath(form.takenImportId)}
-            >
-              {t('payrollImport:dialog.month.openTaken')}
-            </Link>
-          ) : null}
         </Field>
         <Field>
           <FieldLabel className={styles.required} htmlFor={fileId}>
@@ -129,7 +108,7 @@ export const ImportPayrollForm = ({ onCancel, ...options }: IImportPayrollFormPr
         ) : null}
       </div>
       <DialogFooter className={styles.footer}>
-        <Button disabled={form.isPending} onClick={onCancel} variant="outline">
+        <Button disabled={form.isPending} onClick={form.requestClose} variant="outline">
           {t('payrollImport:dialog.cancel')}
         </Button>
         <Button disabled={form.isPending || form.isMonthOutOfRange} type="submit">

@@ -61,14 +61,6 @@ export const payrollImportErrors = {
       { mentions: [month] },
     ),
 
-  /** 2i. */
-  monthTaken: (importId: string): AppException =>
-    conflict(
-      EApiErrorCode.PayrollImportMonthTaken,
-      'The salary month has an import in force already',
-      { mentions: [importId] },
-    ),
-
   /** 2a, MSG-CHUNG-28 and 27: not an Excel file, or one that cannot be read. */
   fileRefused: (code: TXlsxRefusal, fileName: string): AppException =>
     new AppException(HttpStatus.BAD_REQUEST, code, 'The file is not taken here', {

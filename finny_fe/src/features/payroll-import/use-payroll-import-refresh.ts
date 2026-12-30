@@ -13,7 +13,6 @@ const OUTDATED_CODES = [
   EApiErrorCode.PayrollImportNotDraft,
   EApiErrorCode.PayrollImportNotPosted,
   EApiErrorCode.PayrollImportNotFound,
-  EApiErrorCode.PayrollImportMonthTaken,
 ];
 
 /**
