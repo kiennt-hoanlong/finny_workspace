@@ -9,6 +9,8 @@ import { formatVnNumber, useToast } from '@mindra-ui';
 
 import { countOf } from './format';
 import { useCreateEntryImportMutation } from './hooks';
+import { composeAllSkippedText } from './posted-text';
+import { useTellWhenLeft } from './use-tell-when-left';
 
 import type { ICreateEntryImportInput, IMadeEntryImport } from '@finny/shared';
 
@@ -22,20 +24,28 @@ interface IMakeDraftsOptions {
 /**
  * "Lập bút toán Nháp" (UC 4.17 bước 4): makes the drafts, says so and opens the import. The same
  * user who presses it again, or whose answer was lost on the way, is told the same (3b). A page left
- * meanwhile only hears that it is done.
+ * meanwhile still hears what became of it.
  */
 export const useMakeDrafts = ({ onMade, onOutdated }: IMakeDraftsOptions) => {
   const { t } = useTranslation(['entryImport', 'common']);
+  const { t: tImport } = useTranslation('entryImport');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
   const navigate = useNavigate();
   const isMounted = useIsMounted();
   const { showToast } = useToast();
 
-  /** Nothing when every document was left out: the page of the import says that. */
-  const tellMade = ({ fileName, entryCount, mergedCount }: IMadeEntryImport): void => {
+  const tellMade = (made: IMadeEntryImport): void => {
+    const { fileName, entryCount, mergedCount, skippedCount } = made;
     const merged = formatVnNumber(mergedCount, 0);
+    if (entryCount + mergedCount === 0) {
+      // Every document was left out: the page of the import says so, unless this one was left.
+      if (isMounted()) return;
+      const nothing = composeAllSkippedText(tImport, skippedCount);
+      showToast(nothing, 'destructive', tImport('skipped.allNext'));
+      return;
+    }
     if (entryCount === 0) {
-      if (mergedCount > 0) showToast(t('entryImport:made.merged', { fileName, company, merged }));
+      showToast(t('entryImport:made.merged', { fileName, company, merged }));
       return;
     }
     const entries = t('entryImport:made.entries', { ...countOf(entryCount), fileName, company });
@@ -46,13 +56,6 @@ export const useMakeDrafts = ({ onMade, onOutdated }: IMakeDraftsOptions) => {
     );
   };
 
-  const mutation = useCreateEntryImportMutation((made) => {
-    tellMade(made);
-    if (!isMounted()) return;
-    onMade();
-    void navigate(entryImportPath(made.id), { replace: true });
-  });
-
   const getProblemText = (error: Error): string => {
     if (isConnectionLost(error)) return t('common:error.connectionLost');
     if (hasErrorCode(error, EApiErrorCode.EntryImportCheckNotFound)) {
@@ -61,6 +64,12 @@ export const useMakeDrafts = ({ onMade, onOutdated }: IMakeDraftsOptions) => {
     return t(`common:${getErrorTextKey(error)}`);
   };
 
+  const mutation = useCreateEntryImportMutation((made) => {
+    tellMade(made);
+    if (!isMounted()) return;
+    onMade();
+    void navigate(entryImportPath(made.id), { replace: true });
+  }, useTellWhenLeft(getProblemText));
   const { error, isPending, variables } = mutation;
 
   return {

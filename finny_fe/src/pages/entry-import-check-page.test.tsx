@@ -7,7 +7,7 @@ import {
   EEntrySide,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -601,6 +601,35 @@ describe('EntryImportCheckPage', () => {
         await waitFor(() => expect(screen.queryByText(CONNECTION_LOST)).not.toBeInTheDocument());
         expect(makeButton()).toBeEnabled();
       });
+    });
+
+    it.each([
+      [
+        'that every document was left out (3a)',
+        201,
+        { ...madeEntryImportFixture, entryCount: 0, skippedCount: 4 },
+        'Tất cả 4 chứng từ của tệp đã bị bỏ qua, chưa có bút toán Nháp nào',
+      ],
+      ['that it was refused (3c)', 409, { code: EApiErrorCode.EntryImportStale }, DONE_BY_ANOTHER],
+    ])('tells whoever left the page %s', async (_case, status, body, sentence) => {
+      let release = (): void => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { router } = await renderCheck();
+      server.use(
+        http.post(IMPORTS_URL, async () => {
+          await gate;
+          return HttpResponse.json(body, { status });
+        }),
+      );
+      await userEvent.click(makeButton());
+      await act(async () => router.navigate('/ledger/entry-imports'));
+
+      release();
+
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/ledger/entry-imports');
     });
 
     it('is not for who may only post: they read the check, and may have the rows left out', async () => {

@@ -9,7 +9,7 @@ import {
   EMergedRowsState,
   EPermissionAction,
 } from '@finny/shared';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -344,6 +344,36 @@ describe('EntryImportPage "Hủy lần nhập" (UC 4.17, 7a)', () => {
 
       expect(await within(dialog).findByRole('alert')).toHaveTextContent(LOST_ANSWER);
     });
+  });
+});
+
+describe('EntryImportPage left while a write waits (FIN-01 mục 6)', () => {
+  it.each([
+    ['Hủy lần nhập', partly],
+    ['Xóa lần nhập', draft],
+  ])('tells that "%s" was refused', async (button, detail) => {
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const refuse = async () => {
+      await gate;
+      return HttpResponse.json({ code: EApiErrorCode.EntryImportStale }, { status: 409 });
+    };
+    serve(detail);
+    server.use(http.delete(IMPORT_PATH, refuse), http.post(CANCEL_PATH, refuse));
+    const { router } = await renderImport(detail);
+    const dialog = await openDialog(button);
+    const reason = within(dialog).queryByRole('textbox', { name: 'Lý do' });
+    if (reason) await userEvent.type(reason, 'Nhập nhầm tệp');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^(Hủy lần nhập|Xóa)$/ }));
+
+    await act(async () => router.navigate(LIST));
+    release();
+
+    expect(
+      await screen.findByText('Việc này vừa được người khác làm. Hãy tải lại trang'),
+    ).toBeInTheDocument();
   });
 });
 

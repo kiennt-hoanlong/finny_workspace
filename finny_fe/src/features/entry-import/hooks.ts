@@ -108,7 +108,10 @@ export const useCheckEntryImportFileMutation = () =>
  * that was sent and never answered is not sent again (`isSent`): what became of it is read, and the
  * check too where that is not an import of this user.
  */
-export const useCreateEntryImportMutation = (onMade: (made: IMadeEntryImport) => void) => {
+export const useCreateEntryImportMutation = (
+  onMade: (made: IMadeEntryImport) => void,
+  onFailed?: (error: Error) => void,
+) => {
   const queryClient = useQueryClient();
   const userId = useSessionQuery().data?.id;
   return useMutation({
@@ -124,6 +127,7 @@ export const useCreateEntryImportMutation = (onMade: (made: IMadeEntryImport) =>
       await refreshAfterWrite(queryClient, own, check);
       onMade(made);
     },
+    onError: onFailed,
   });
 };
 

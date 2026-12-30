@@ -7,8 +7,8 @@ import { useSessionQuery } from '@/features/auth';
 import { hasErrorCode, isApiError, useKeptRead } from '@/lib';
 import { Callout } from '@mindra-ui';
 
-import { countOf } from '../format';
 import { useEntryImportQuery } from '../hooks';
+import { composeAllSkippedText } from '../posted-text';
 import { EntryImportEntries } from './entry-import-entries';
 import { EntryImportHeader } from './entry-import-header';
 import { EntryImportIssues } from './entry-import-issues';
@@ -34,8 +34,6 @@ const EntryImportScreen = ({ detail }: { detail: IEntryImportDetail }) => {
   const { id, skipped, merged, documentCount, draftCount, payrollMasked } = detail;
   const [outcome, setOutcome] = useState<IEntryPostOutcome | null>(null);
   const isAllSkipped = skipped.length === documentCount;
-  const allSkippedText =
-    documentCount === 1 ? t('skipped.allOne') : t('skipped.all', countOf(documentCount));
   // Once no draft is left there is nothing more to put right.
   const held = draftCount > 0 ? outcome : null;
 
@@ -50,7 +48,7 @@ const EntryImportScreen = ({ detail }: { detail: IEntryImportDetail }) => {
         <EntryImportIssues importId={id} isTried={held !== null || detail.postedCount > 0} />
       ) : null}
       {isAllSkipped ? (
-        <Callout title={allSkippedText} tone="destructive">
+        <Callout title={composeAllSkippedText(t, documentCount)} tone="destructive">
           {t('skipped.allNext')}
         </Callout>
       ) : (

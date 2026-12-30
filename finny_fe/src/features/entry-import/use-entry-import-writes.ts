@@ -14,11 +14,16 @@ import type {
   IPostEntryImportVariables,
 } from './types';
 
-// Each calls `onAnswered` whatever is on screen by then, once what it changed is read again: a page
-// left while it waits still says that it is done.
+// Each calls `onAnswered` whatever is on screen by then, once what it changed is read again, and
+// `onFailed` when it was refused: a page left while it waits still says what became of it.
+
+type TOnFailed = (error: Error) => void;
 
 /** "Ghi sổ lần nhập": every draft that can be posted. */
-export const usePostEntryImportMutation = (onAnswered: (posted: IPostedEntryImport) => void) => {
+export const usePostEntryImportMutation = (
+  onAnswered: (posted: IPostedEntryImport) => void,
+  onFailed?: TOnFailed,
+) => {
   const userId = useSessionQuery().data?.id;
   const { refresh, onError } = useEntryImportRefresh();
   return useMutation({
@@ -37,13 +42,17 @@ export const usePostEntryImportMutation = (onAnswered: (posted: IPostedEntryImpo
       await refresh();
       onAnswered(posted);
     },
-    onError,
+    onError: (error) => {
+      onError(error);
+      onFailed?.(error);
+    },
   });
 };
 
 /** "Hủy lần nhập", with the reason. All of its entries in the books go, or none. */
 export const useCancelEntryImportMutation = (
   onAnswered: (cancelled: ICancelledEntryImport) => void,
+  onFailed?: TOnFailed,
 ) => {
   const userId = useSessionQuery().data?.id;
   const { refresh, onError } = useEntryImportRefresh();
@@ -63,7 +72,10 @@ export const useCancelEntryImportMutation = (
       await refresh();
       onAnswered(cancelled);
     },
-    onError,
+    onError: (error) => {
+      onError(error);
+      onFailed?.(error);
+    },
   });
 };
 
@@ -71,7 +83,7 @@ export const useCancelEntryImportMutation = (
  * "Xóa lần nhập". One that is not there when the answer was lost is what was asked for. The import
  * itself is not read again: its page would say that it is not there before it closes.
  */
-export const useDeleteEntryImportMutation = (onAnswered: () => void) => {
+export const useDeleteEntryImportMutation = (onAnswered: () => void, onFailed?: TOnFailed) => {
   const { refresh, onError } = useEntryImportRefresh();
   return useMutation({
     mutationFn: async (variables: IDeleteEntryImportVariables): Promise<true> =>
@@ -87,6 +99,9 @@ export const useDeleteEntryImportMutation = (onAnswered: () => void) => {
       await refresh(id);
       onAnswered();
     },
-    onError,
+    onError: (error) => {
+      onError(error);
+      onFailed?.(error);
+    },
   });
 };
