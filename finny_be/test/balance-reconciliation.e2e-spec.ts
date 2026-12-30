@@ -636,15 +636,29 @@ describe('Balance reconciliation (e2e)', () => {
       expect(new Set(logged.map(({ objectId }) => objectId))).toEqual(
         new Set(closed.map(({ id }) => id)),
       );
-      // All closed: the row says how the last of them was.
+      // All closed, but not together: "Của An" is of one person, and no note is shown.
       expect((await readAsViewer(runId)).discrepancies.items[1]).toMatchObject({
         status: Resolved,
         resolution: EDiscrepancyResolution.Manual,
-        note: NOTE,
+        note: null,
         resolvedBy: { id: viewer.userId },
-        attachments: [{ byteSize: expect.any(Number) as unknown }],
+        attachments: [],
       });
       expect((await listOpen()).data.map(({ account }) => account.code)).toEqual(['331']);
+    });
+
+    it('shows the note and the files of a marking that closed them all at once', async () => {
+      await runNight(app, nightOf(26));
+      const { discrepancyId, lastRun } = await openRowOfPay();
+      const file = await storeProof(viewer.userId);
+      const marking = resolveBody({ storedFileIds: [file.id] });
+      expect((await asViewer.resolve(discrepancyId, marking)).status).toBe(200);
+
+      const row = (await readAsViewer(lastRun.id)).discrepancies.items[1];
+      expect(row).toMatchObject({ payrollMasked: true, status: Resolved, note: NOTE });
+      expect(row?.attachments).toHaveLength(1);
+      const opened = await asViewer.openFile(row?.id ?? '', row?.attachments[0]?.id ?? '');
+      expect(opened.status).toBe(200);
     });
 
     it('is not marked when the line that stands for it was just closed by someone else (8i)', async () => {

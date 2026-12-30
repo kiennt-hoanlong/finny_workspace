@@ -89,7 +89,11 @@ export const LINE_SELECT = {
   attachments: {
     // Those of one "Đánh dấu đã xử lý" are attached at one time: they stay as they were uploaded.
     orderBy: [{ attachedAt: 'asc' }, { storedFile: { uploadedAt: 'asc' } }, { id: 'asc' }],
-    select: { id: true, storedFile: { select: { fileName: true, sizeBytes: true } } },
+    select: {
+      id: true,
+      storedFileId: true,
+      storedFile: { select: { fileName: true, sizeBytes: true } },
+    },
   },
 } satisfies Prisma.BalanceDiscrepancySelect;
 
@@ -117,8 +121,18 @@ interface IMergeableLine extends TDiscrepancyFigures {
   mismatchedFields: string[];
   status: EDiscrepancyStatus;
   resolvedAt: Date | null;
+  note: string | null;
+  attachments: { storedFileId: string }[];
   run: { startedAt: Date | null };
 }
+
+/** Whether they all have one note and the same files, as one press of "Đánh dấu đã xử lý" gives. */
+const shareOneMarking = (lines: readonly IMergeableLine[]): boolean => {
+  const markings = lines.map(({ note, attachments }) =>
+    JSON.stringify([note, attachments.map(({ storedFileId }) => storedFileId).toSorted()]),
+  );
+  return new Set(markings).size === 1;
+};
 
 const timeOf = (moment: Date | null): number => moment?.getTime() ?? 0;
 
@@ -133,14 +147,16 @@ const pickStandIn = <TLine extends IMergeableLine>(left: TLine, right: TLine): T
 /**
  * The one row that lines, of which there is at least one, make for someone who does not see pay
  * (UC 4.13, "Che dòng lương"): what each pair adds up to over them, with the fields that differ in
- * any of them. The row is open while one of them is. Its id, and how it was closed with which note
- * and files, are those of the line that stands for them; its run is the last that found one.
+ * any of them. The row is open while one of them is. Its id, and how it was closed, are those of the
+ * line that stands for them; its run is the last that found one. A note or a file only some of them
+ * have may name the person it is about: the row has them when they are of every line.
  */
 export const mergeLines = <TLine extends IMergeableLine>(lines: readonly TLine[]): TLine => {
   const addUp = (figure: keyof TDiscrepancyFigures): Prisma.Decimal =>
     lines.reduce((total, line) => total.plus(line[figure]), new Prisma.Decimal(0));
   return {
     ...lines.reduce(pickStandIn),
+    ...(shareOneMarking(lines) ? {} : { note: null, attachments: [] }),
     storedDebit: addUp('storedDebit'),
     recomputedDebit: addUp('recomputedDebit'),
     storedCredit: addUp('storedCredit'),

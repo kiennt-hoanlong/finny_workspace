@@ -16,6 +16,7 @@ interface ILine {
   /** When it was closed; open without it. */
   resolvedAt?: Date;
   note?: string;
+  files?: string[];
   foundOn?: number;
 }
 
@@ -26,6 +27,7 @@ const lineOf = ({
   mismatchedFields = [Credit, Closing],
   resolvedAt,
   note,
+  files = [],
   foundOn = 26,
 }: ILine) => ({
   id,
@@ -39,6 +41,7 @@ const lineOf = ({
   status: resolvedAt === undefined ? Open : Resolved,
   resolvedAt: resolvedAt ?? null,
   note: note ?? null,
+  attachments: files.map((storedFileId) => ({ storedFileId })),
   run: { id: `run-${foundOn}`, startedAt: nightOf(foundOn) },
 });
 
@@ -78,14 +81,43 @@ describe('mergeLines (UC 4.13, "Che dòng lương")', () => {
     expect(mergeLines([open, lineOf({ id: 'c' })]).id).toBe('b');
   });
 
-  it('is closed once all of them are, as the last one was', () => {
+  it('is closed once all of them are, when the last one was', () => {
     const lines = [
-      lineOf({ id: 'a', resolvedAt: nightOf(27), note: 'Trước' }),
-      lineOf({ id: 'b', resolvedAt: nightOf(28), note: 'Sau cùng' }),
-      lineOf({ id: 'c', resolvedAt: nightOf(28), note: 'Sau cùng' }),
+      lineOf({ id: 'a', resolvedAt: nightOf(27) }),
+      lineOf({ id: 'b', resolvedAt: nightOf(28) }),
+      lineOf({ id: 'c', resolvedAt: nightOf(28) }),
     ];
 
-    expect(mergeLines(lines)).toMatchObject({ id: 'b', status: Resolved, note: 'Sau cùng' });
+    expect(mergeLines(lines)).toMatchObject({
+      id: 'b',
+      status: Resolved,
+      resolvedAt: nightOf(28),
+    });
+  });
+
+  it('has the note and the files that one marking gave them all', () => {
+    const marked = { resolvedAt: nightOf(28), note: 'Cộng hai lần khi ghi sổ lại' };
+
+    expect(
+      mergeLines([
+        lineOf({ id: 'a', ...marked, files: ['f-1', 'f-2'] }),
+        lineOf({ id: 'b', ...marked, files: ['f-2', 'f-1'] }),
+      ]),
+    ).toMatchObject({ note: marked.note, attachments: [{}, {}] });
+  });
+
+  it.each([
+    ['a note', { note: 'Của An' }, { note: 'Của Bình' }],
+    ['a note only one of them has', {}, { note: 'Của Bình' }],
+    ['a file', { note: 'Như nhau', files: ['cua-an'] }, { note: 'Như nhau', files: ['cua-binh'] }],
+  ])('leaves out %s of one of them, which may say who it is of', (_what, ofAn, ofBinh) => {
+    const merged = mergeLines([
+      lineOf({ id: 'a', resolvedAt: nightOf(27), ...ofAn }),
+      lineOf({ id: 'b', resolvedAt: nightOf(28), ...ofBinh }),
+    ]);
+
+    expect(merged).toMatchObject({ id: 'b', status: Resolved, note: null });
+    expect(merged.attachments).toEqual([]);
   });
 
   it('names the last run that found one of them', () => {
