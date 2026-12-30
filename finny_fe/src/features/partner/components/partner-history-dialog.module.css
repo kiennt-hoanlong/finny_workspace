@@ -1,0 +1,46 @@
+/* The table of a change (Figma 1475:223128): 720px wide. The rule under the title runs edge to
+   edge, so the header, the table and the button carry the padding instead of the dialog. */
+dialog.dialog {
+  max-width: 45rem;
+  padding: 0;
+}
+
+/* `[open]` outranks the library's rule that sets the gap. */
+dialog.dialog[open] {
+  gap: 0;
+}
+
+.header {
+  gap: var(--mindra-space-1);
+  padding: var(--mindra-dialog-padding);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+/* The other name or the account in it may be long, without a space. */
+.details {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The fields of a partner added scroll between the title and "Đóng". */
+.body {
+  min-height: 0;
+  padding: var(--mindra-dialog-padding) var(--mindra-dialog-padding) 0;
+  overflow-y: auto;
+}
+
+/* Three columns of the same width. */
+.grid {
+  composes: grid from './partner-card-rows.module.css';
+  overflow: hidden;
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+}
+
+.hidden {
+  margin: 0;
+}
+
+.footer {
+  padding: var(--mindra-space-4) var(--mindra-dialog-padding);
+}

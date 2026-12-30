@@ -2,6 +2,8 @@ import {
   EJournalHistoryAction,
   ELedgerCheckType,
   ELedgerIntegrityRunKind,
+  EMisaEntryLabel,
+  EMisaEntryState,
   EMisaExportBlockerCode,
   EMisaExportNoticeCode,
   OFF_BOOK_ENTRY_STATUSES,
@@ -11,13 +13,17 @@ import { z } from 'zod';
 import { codedRefSchema, paginatedSchema, paginationMetaSchema, userRefSchema } from '@/lib';
 
 import type {
+  ICancelledEntriesPrint,
   IGeneralJournalLine,
   IGeneralJournalMeta,
+  IGeneralJournalPrint,
   IJournalEntryListItem,
   IJournalHistoryEntry,
   ILedgerIntegrity,
+  IMisaEntryStanding,
   IMisaExport,
   IMisaExportCheck,
+  IMisaNewPartners,
 } from '@finny/shared';
 
 import type { IGeneralJournalPage } from './types';
@@ -25,10 +31,17 @@ import type { IGeneralJournalPage } from './types';
 const calendarDaySchema = z.iso.date();
 const momentSchema = z.iso.datetime();
 
+/** Where an entry stands in the MISA version of the books. */
+export const misaStandingSchema = z.object({
+  state: z.enum(EMisaEntryState),
+  labels: z.array(z.enum(EMisaEntryLabel)),
+}) satisfies z.ZodType<IMisaEntryStanding>;
+
 const generalJournalLineSchema = z.object({
   entryId: z.string(),
   entryNumber: z.string(),
   lineNo: z.number(),
+  lineId: z.string(),
   postingDate: calendarDaySchema,
   documentNumber: z.string(),
   documentDate: calendarDaySchema,
@@ -41,6 +54,7 @@ const generalJournalLineSchema = z.object({
   missingAttachment: z.boolean(),
   needsMisaReexport: z.boolean(),
   payrollMasked: z.boolean(),
+  misa: misaStandingSchema.nullable().default(null),
 }) satisfies z.ZodType<IGeneralJournalLine>;
 
 const generalJournalMetaSchema = paginationMetaSchema.extend({
@@ -77,6 +91,61 @@ export const journalEntryListPageSchema = paginatedSchema(
   }) satisfies z.ZodType<IJournalEntryListItem>,
 );
 
+const bookPrintHeadShape = {
+  companyName: z.string(),
+  printedBy: z.string(),
+  printedAt: momentSchema,
+};
+
+/** `POST /general-journal/prints`. */
+export const generalJournalPrintSchema = z.object({
+  ...bookPrintHeadShape,
+  range: z.object({ from: calendarDaySchema, to: calendarDaySchema }),
+  filters: z.object({
+    account: codedRefSchema.nullable(),
+    documentType: codedRefSchema.nullable(),
+    partner: codedRefSchema.nullable(),
+    employee: codedRefSchema.nullable(),
+    createdBy: userRefSchema.nullable(),
+  }),
+  hasOpenPeriod: z.boolean(),
+  lines: z.array(
+    z.object({
+      entryId: z.string(),
+      entryNumber: z.string(),
+      lineNo: z.number(),
+      postingDate: calendarDaySchema,
+      documentNumber: z.string(),
+      description: z.string().nullable(),
+      accountCode: z.string(),
+      debit: z.number(),
+      credit: z.number(),
+    }),
+  ),
+  totalDebit: z.number(),
+  totalCredit: z.number(),
+}) satisfies z.ZodType<IGeneralJournalPrint>;
+
+/** `POST /journal-entries/cancelled-prints`. */
+export const cancelledEntriesPrintSchema = z.object({
+  ...bookPrintHeadShape,
+  fiscalYear: z.number(),
+  entries: z.array(
+    z.object({
+      id: z.string(),
+      entryNumber: z.string().nullable(),
+      postingDate: calendarDaySchema,
+      documentTypeName: z.string().nullable(),
+      documentNumber: z.string().nullable(),
+      description: z.string().nullable(),
+      totalAmount: z.number(),
+      cancelledBy: userRefSchema.nullable(),
+      cancelledAt: momentSchema.nullable(),
+      cancelReason: z.string().nullable(),
+    }),
+  ),
+}) satisfies z.ZodType<ICancelledEntriesPrint>;
+
 /** `GET /journal-entries/:id/history`: the milestones of one entry, newest first. */
 export const journalHistorySchema = z.array(
   z.object({
@@ -87,17 +156,16 @@ export const journalHistorySchema = z.array(
   }) satisfies z.ZodType<IJournalHistoryEntry>,
 );
 
+/** `GET /misa-exports/new-partners`. */
+export const misaNewPartnersSchema = z.object({
+  hasNewPartners: z.boolean(),
+}) satisfies z.ZodType<IMisaNewPartners>;
+
 /** `POST /misa-exports/check`. */
 export const misaExportCheckSchema = z.object({
   entryCount: z.number(),
   lineCount: z.number(),
-  blockers: z.array(
-    z.object({
-      code: z.enum(EMisaExportBlockerCode),
-      accountCode: z.string().nullable(),
-      postingDate: calendarDaySchema.nullable(),
-    }),
-  ),
+  blockers: z.array(z.object({ code: z.enum(EMisaExportBlockerCode) })),
   notices: z.array(z.object({ code: z.enum(EMisaExportNoticeCode) })),
 }) satisfies z.ZodType<IMisaExportCheck>;
 

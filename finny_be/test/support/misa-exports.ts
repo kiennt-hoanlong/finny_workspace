@@ -8,6 +8,7 @@ import {
   IMisaExportBlocker,
   IMisaExportCheck,
   IMisaExportInput,
+  IMisaNewPartners,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
 import { Account, MisaMappingRule, Prisma } from '@prisma/client';
@@ -17,11 +18,15 @@ import { toDateColumn } from '../../src/database/date-column';
 import { ITestApp } from './app';
 import { IClerk } from './journal-books';
 
-/** The answers of routes 4.9 to 4.11 against the contract of @finny/shared, as strict objects. */
+/** The answers of the routes against the contract of @finny/shared, as strict objects. */
+export const misaNewPartnersSchema = z.strictObject({
+  hasNewPartners: z.boolean(),
+}) satisfies z.ZodType<IMisaNewPartners>;
+
 const blockerSchema = z.strictObject({
   code: z.enum(EMisaExportBlockerCode),
-  accountCode: z.string().nullable(),
-  postingDate: z.iso.date().nullable(),
+  accountCode: z.null(),
+  postingDate: z.null(),
 }) satisfies z.ZodType<IMisaExportBlocker>;
 
 export const misaExportCheckSchema = z.strictObject({
@@ -44,12 +49,6 @@ export const misaExportSchema = z.strictObject({
   exportedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IMisaExport>;
 
-/** The body of `MISA_EXPORT_BLOCKED`. */
-export const misaBlockedSchema = z.looseObject({
-  code: z.string(),
-  details: z.array(blockerSchema),
-});
-
 /** The accounts of MISA survive the reset: those of the tests are named to be found again. */
 const MISA_ACCOUNT_NAME = 'Tài khoản MISA của test';
 
@@ -57,7 +56,10 @@ export const dropMisaAccounts = async (app: ITestApp): Promise<void> => {
   await app.prisma.misaAccount.deleteMany({ where: { name: MISA_ACCOUNT_NAME } });
 };
 
-/** A settled default rule, shared by the group; `misaCode: null` is "Không chuyển". */
+/**
+ * A settled default rule of FIN-02, shared by the group; `misaCode: null` is "Không chuyển". No
+ * export reads it any more.
+ */
 export const addMisaRule = async (
   app: ITestApp,
   account: Account,
@@ -97,6 +99,8 @@ export const misaApi = (app: ITestApp, clerk: IClerk) => {
       },
     });
   return {
+    findNewPartners: (periodId: string) =>
+      app.api.get(`/misa-exports/new-partners?periodId=${periodId}`, asClerk),
     check: (input: IMisaExportInput) =>
       app.api.post('/misa-exports/check', { ...asClerk, body: input }),
     create: (input: IMisaExportInput, key: string = randomUUID()) =>

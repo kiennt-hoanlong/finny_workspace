@@ -1,11 +1,11 @@
 import {
-  EMAIL_MAX_LENGTH,
   EPartnerImportColumn,
   PARTNER_ADDRESS_MAX_LENGTH,
   PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH,
   PARTNER_BANK_BRANCH_MAX_LENGTH,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
+  PARTNER_EMAIL_MAX_LENGTH,
   PARTNER_IMPORT_MAX_FILE_BYTES,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_NOTE_MAX_LENGTH,
@@ -27,10 +27,13 @@ export const PARTNER_IMPORT_MAX_FILE_MEGABYTES = PARTNER_IMPORT_MAX_FILE_BYTES /
 /** The header row is looked for this far down: a title above the table does not hide it. */
 export const PARTNER_IMPORT_HEADER_SCAN_ROWS = 10;
 
+/** The only kind of file the import takes (UC 4.6 2a): `.csv` and `.xls` are not. */
+export const PARTNER_IMPORT_FILE_EXTENSION = /\.xlsx$/i;
+
 interface IPartnerImportColumn {
   /** Name of the field in the row sent to the API, and of the header text in the locale files. */
   key: EPartnerImportColumn;
-  /** A file without this column is not the template. */
+  /** Every row fills it in: the template marks its header with a star. */
   isRequired: boolean;
   /** Column width in the template, in characters. */
   width: number;
@@ -88,7 +91,12 @@ export const PARTNER_IMPORT_COLUMNS = [
     width: 40,
     maxLength: PARTNER_ADDRESS_MAX_LENGTH,
   },
-  { key: EPartnerImportColumn.Email, isRequired: false, width: 28, maxLength: EMAIL_MAX_LENGTH },
+  {
+    key: EPartnerImportColumn.Email,
+    isRequired: false,
+    width: 28,
+    maxLength: PARTNER_EMAIL_MAX_LENGTH,
+  },
   {
     key: EPartnerImportColumn.Phone,
     isRequired: false,
@@ -127,6 +135,19 @@ export const PARTNER_IMPORT_COLUMNS = [
     maxLength: PARTNER_BANK_BRANCH_MAX_LENGTH,
   },
 ] as const satisfies readonly IPartnerImportColumn[];
+
+/**
+ * A file without one of these columns is not the template (UC 4.6 step 1, 2a). A row may still
+ * leave its code or its tax code empty, so having the column is not the same as filling it in.
+ */
+export const PARTNER_IMPORT_FILE_COLUMNS: readonly EPartnerImportColumn[] = [
+  EPartnerImportColumn.Code,
+  EPartnerImportColumn.Name,
+  EPartnerImportColumn.Kind,
+  EPartnerImportColumn.IsCustomer,
+  EPartnerImportColumn.IsSupplier,
+  EPartnerImportColumn.TaxCode,
+];
 
 export const getPartnerImportColumnLabelKey = (key: EPartnerImportColumn): string =>
   `import.column.${key}`;

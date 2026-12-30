@@ -1,3 +1,5 @@
+import { sumDong } from '@finny/shared';
+
 /** A line as far as the split into pairs is concerned. Amounts are whole dong. */
 export interface IPairableLine {
   lineNo: number;
@@ -21,12 +23,19 @@ interface IOpenLine {
 
 const byLineNo = (a: { lineNo: number }, b: { lineNo: number }): number => a.lineNo - b.lineNo;
 
-const sumLeft = (lines: readonly IOpenLine[]): number =>
-  lines.reduce((total, { left }) => total + left, 0);
+const sumLeft = (lines: readonly IOpenLine[]): bigint => sumDong(lines.map(({ left }) => left));
 
 /** `amount * part / whole`, rounded down. Through bigint: the product leaves the safe integers. */
-const shareOf = (amount: number, part: number, whole: number): number =>
-  Number((BigInt(amount) * BigInt(part)) / BigInt(whole));
+export const shareOf = (amount: number, part: number, whole: bigint): number =>
+  Number((BigInt(amount) * BigInt(part)) / whole);
+
+/** `amount` cut in proportion to `weights`, the odd dong on the last share. */
+export const cutInProportion = (amount: number, weights: readonly number[]): number[] => {
+  const whole = sumDong(weights);
+  const shares = weights.map((weight) => shareOf(amount, weight, whole));
+  const odd = amount - shares.reduce((total, share) => total + share, 0);
+  return shares.map((share, index) => (index === shares.length - 1 ? share + odd : share));
+};
 
 interface IShare {
   credit: IOpenLine;
@@ -60,8 +69,9 @@ const splitByProportion = (lines: readonly IPairableLine[]): IJournalPair[] => {
     .filter(({ debit }) => debit > 0)
     .flatMap(({ lineNo: debitLineNo, debit }) => {
       const open = credits.filter(({ left }) => left > 0);
+      const room = sumLeft(open);
       // A draft being checked may not balance yet: what has no other side is left out.
-      const shares = open.length > 0 ? spread(Math.min(debit, sumLeft(open)), open) : [];
+      const shares = open.length > 0 ? spread(room < debit ? Number(room) : debit, open) : [];
       return shares.flatMap(({ credit, amount }) => {
         credit.left -= amount;
         return amount > 0 ? [{ debitLineNo, creditLineNo: credit.lineNo, amount }] : [];
@@ -83,7 +93,8 @@ const isTypedInPairs = (lines: readonly IPairableLine[]): boolean =>
 /**
  * An entry as pairs of one debit and one credit (QT-16, QT-78 b). The contra accounts, the cash
  * lines, the statistics behind the suggestions and the MISA file all read this one split, so they
- * never tell different stories.
+ * never tell different stories. The MISA file splits the dollars of an entry the same way before
+ * its dong: `splitIntoMisaPairs`.
  *
  * Typed in pairs, each pair is one. Typed line by line with a single line on one side, each line of
  * the other side is one. With several lines on both sides the amounts are shared in proportion, in

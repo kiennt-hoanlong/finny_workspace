@@ -16,11 +16,13 @@ export type TErrorTextKey =
   | 'error.workingCompanyChanged'
   | 'error.workingCompanyMoved'
   | 'error.changedSinceRead'
+  | 'error.doneBySomeoneElse'
   | 'error.unavailable'
   | 'error.auditLogWriteFailed'
   | 'error.ledgerBusy'
   | 'error.unexpected';
 
+const SERVER_ERROR = 500;
 const GATEWAY_TIMEOUT = 504;
 
 const TEXT_BY_CODE: Partial<Record<EApiErrorCode, TErrorTextKey>> = {
@@ -33,9 +35,10 @@ const TEXT_BY_CODE: Partial<Record<EApiErrorCode, TErrorTextKey>> = {
   [EApiErrorCode.CompanyInactive]: 'error.companyInactive',
   [EApiErrorCode.WorkingCompanyChanged]: 'error.workingCompanyChanged',
   // The record was saved by someone else since the page read it: trying again cannot help.
-  [EApiErrorCode.ChangedSinceRead]: 'error.changedSinceRead',
   [EApiErrorCode.JournalEntryStale]: 'error.changedSinceRead',
   [EApiErrorCode.RoleDetailsChanged]: 'error.changedSinceRead',
+  [EApiErrorCode.DoneBySomeoneElse]: 'error.doneBySomeoneElse',
+  [EApiErrorCode.EntryImportStale]: 'error.doneBySomeoneElse',
   [EApiErrorCode.UpstreamUnavailable]: 'error.unavailable',
   [EApiErrorCode.AuditLogWriteFailed]: 'error.auditLogWriteFailed',
   [EApiErrorCode.LedgerBusy]: 'error.ledgerBusy',
@@ -72,6 +75,24 @@ export const isConnectionLost = (error: unknown): boolean =>
 /** MSG-CHUNG-34: a "Lưu" got no answer. One that ran out of time may have been carried out. */
 export const isSaveLost = (error: unknown): boolean =>
   isConnectionLost(error) && getErrorTextKey(error) !== 'error.timeout';
+
+/** No answer, or none in time: a write may have been carried out all the same. */
+export const isAnswerLost = (error: unknown): boolean =>
+  isConnectionLost(error) || getErrorTextKey(error) === 'error.timeout';
+
+/**
+ * MSG-CHUNG-36: the backend failed half-way through a write and undid all of it. One that ran out of
+ * time may have been carried out: `error.timeout` says so instead.
+ */
+export const isFailedMidway = (error: unknown): boolean =>
+  isApiError(error) && error.status >= SERVER_ERROR && error.status !== GATEWAY_TIMEOUT;
+
+/**
+ * `isFailedMidway` with nothing more to say than MSG-CHUNG-36: a log that could not be written and a
+ * backend out of reach have sentences of their own.
+ */
+export const isUndoneWrite = (error: unknown): boolean =>
+  isFailedMidway(error) && getErrorTextKey(error) === 'error.unexpected';
 
 export interface IErrorText {
   key: TErrorTextKey | 'error.unexpectedWithCode';

@@ -1,4 +1,9 @@
-import { EApiErrorCode, ELedgerPartnerScope, ELedgerPartyKind } from '@finny/shared';
+import {
+  EApiErrorCode,
+  ELedgerPartnerScope,
+  ELedgerPartyKind,
+  JOURNAL_AMOUNT_MAX,
+} from '@finny/shared';
 import { http, HttpResponse } from 'msw';
 
 import { ApiContractError } from '@/lib';
@@ -150,14 +155,26 @@ describe('ledger API', () => {
       });
     });
 
-    it('takes foreign amounts and rates as decimal strings', async () => {
+    it.each([
+      ['a rate', { currencyCode: 'USD', amount: '1300.50', exchangeRate: '25375' }],
+      ['no rate, as a revaluation', { currencyCode: 'USD', amount: '0.00', exchangeRate: null }],
+    ])('takes a foreign amount as a decimal string, with %s', async (_case, foreign) => {
       const [line] = accountLedgerFixture.lines;
-      const foreign = { currencyCode: 'USD', amount: '1300.50', exchangeRate: '25375' };
       answerLedgerWith({ ...accountLedgerFixture, lines: [{ ...line, foreign }] });
 
       const ledger = await getAccountLedger(requestOf(accountLedgerFixture));
 
       expect(ledger.lines[0]?.foreign).toEqual(foreign);
+    });
+
+    it('takes a total past the largest amount of a line, whatever its size (BA-Q-090)', async () => {
+      const totalDebit = 10 * JOURNAL_AMOUNT_MAX;
+      answerLedgerWith({ ...accountLedgerFixture, totalDebit });
+
+      const ledger = await getAccountLedger(requestOf(accountLedgerFixture));
+
+      expect(totalDebit).toBeGreaterThan(Number.MAX_SAFE_INTEGER);
+      expect(ledger.totalDebit).toBe(totalDebit);
     });
 
     it.each([

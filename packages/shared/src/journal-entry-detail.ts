@@ -3,7 +3,8 @@
  * status. The form that edits a draft reads the same route.
  */
 import type { IAccountingOverviewPeriod } from './accounting-overview';
-import type { EJournalEntryKind, EJournalEntryStatus } from './journal-entry';
+import type { TEntryImportMark } from './entry-import';
+import type { EJournalEntryKind, EJournalEntryStatus, IJournalIssue } from './journal-entry';
 import type { IJournalEntry } from './journal-entry-api';
 
 /**
@@ -67,6 +68,52 @@ export interface IJournalEntryPayrollImport {
   salaryMonth: string;
 }
 
+/** A line that came from a row of a file of catch-up entries (UC 4.17). */
+export interface IJournalEntryImportLine {
+  lineId: string;
+  rowNo: number;
+  /** Of the old books; `null` when the file does not say. */
+  misaAccountCode: string | null;
+}
+
+/** What the file of a draft named that Finny could not take, until the draft has it. */
+export type TJournalEntryImportMark = TEntryImportMark & {
+  id: string;
+  /** `null`: about the entry itself. */
+  lineId: string | null;
+  /** The file of `rowNo`, unless it is the one the entry was made from. */
+  fileName: string | null;
+  /** "Đã kiểm, bỏ dấu": the draft may well be complete without it. */
+  canBeDismissed: boolean;
+};
+
+/**
+ * What else keeps a draft made of a file from being posted, as the checks of the posting find it: a
+ * box the file left empty, first of all (UC 4.17, 2m to 2p).
+ */
+export interface IJournalEntryImportIssue {
+  /** `null`: about the entry itself, or a line the reader only sees in a total. */
+  lineId: string | null;
+  /** The row at fault; for the whole draft, or a line typed since, the first row of its document. */
+  rowNo: number;
+  /** The file of `rowNo`, unless it is the one the entry was made from. */
+  fileName: string | null;
+  issue: IJournalIssue;
+}
+
+/** What the entry has from files of catch-up entries, that of its import or those merged into it. */
+export interface IJournalEntryImportOrigin {
+  lines: IJournalEntryImportLine[];
+  marks: TJournalEntryImportMark[];
+  /** Of a draft, what its marks do not say. */
+  issues: IJournalEntryImportIssue[];
+  /**
+   * How many places of the draft are to be completed before it can be posted, as many as its import
+   * counts of it. A mark on a due date is not one: the posting works the date out.
+   */
+  openCount: number;
+}
+
 export interface IJournalEntryDetail extends IJournalEntry {
   /** The period of the posting date. */
   period: IAccountingOverviewPeriod;
@@ -74,5 +121,7 @@ export interface IJournalEntryDetail extends IJournalEntry {
   needsMisaReexport: boolean;
   related: IRelatedJournalEntry[];
   payrollImport: IJournalEntryPayrollImport | null;
+  /** `null` for an entry of no import, no line of which came from a file. */
+  entryImport: IJournalEntryImportOrigin | null;
   allowedActions: EJournalEntryAction[];
 }

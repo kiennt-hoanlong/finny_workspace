@@ -7,6 +7,7 @@ import { cn } from '@mindra-ui';
 import { getBalanceTabPaths } from '../balance-trace';
 import styles from './balances.module.css';
 
+import type { EBooksVersion } from '@finny/shared';
 import type { ReactNode } from 'react';
 
 import type { IPeriodRange } from '../search-params';
@@ -16,8 +17,9 @@ interface IBalancesFrameProps {
   scope?: string;
   /** The buttons of the title row. */
   actions?: ReactNode;
-  /** The periods on screen: the other tab opens on them too. */
+  /** The periods and the version on screen: the other tab opens on them too. */
   range: IPeriodRange | null;
+  version: EBooksVersion;
   children: ReactNode;
 }
 
@@ -28,9 +30,15 @@ const getTabClassName = ({ isActive }: { isActive: boolean }): string =>
  * What the two pages of "Số dư" share (Figma 736:337366, 745:26368): the header of the books, the
  * notice of an open incident (UC 4.8, 1b) and the two tabs. Each tab is a page of its own.
  */
-export const BalancesFrame = ({ scope, actions, range, children }: IBalancesFrameProps) => {
+export const BalancesFrame = ({
+  scope,
+  actions,
+  range,
+  version,
+  children,
+}: IBalancesFrameProps) => {
   const { t } = useTranslation('ledger');
-  const tabPaths = getBalanceTabPaths(range);
+  const tabPaths = getBalanceTabPaths(range, version);
 
   return (
     <div className={styles.screen}>

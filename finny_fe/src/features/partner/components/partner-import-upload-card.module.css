@@ -4,6 +4,11 @@
   gap: var(--mindra-space-3);
 }
 
+/* The reason a file is refused may name the file, in one word of any length. */
+.field {
+  overflow-wrap: anywhere;
+}
+
 /* A phone (design 4.6, Mobile) puts "Tải lên" under the field, the full width of the card. */
 .submit {
   width: 100%;

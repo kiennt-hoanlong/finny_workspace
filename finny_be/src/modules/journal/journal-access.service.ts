@@ -6,12 +6,15 @@ import {
   ECompanyRole,
   EPermissionAction,
   hasPermission,
+  TPermissionCode,
 } from '@finny/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
+import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { canSeePayroll } from './journal-payroll.rules';
 
@@ -22,6 +25,13 @@ export interface IJournalAccess {
   roles: readonly ECompanyRole[];
 }
 
+/** Who asks, and the route, for the log of a refusal. */
+export interface IJournalRequest {
+  user: IAuthUser;
+  audit: IAuditContext;
+  path: string;
+}
+
 /** Whether the caller holds a cell of FIN-13, with its View (FIN-01 QT-26 c). */
 export const holdsJournalCell = (access: IJournalAccess, action: EPermissionAction): boolean =>
   hasPermission(access.held, EAuditModule.Fin13, action);
@@ -30,9 +40,9 @@ export const holdsJournalCell = (access: IJournalAccess, action: EPermissionActi
 export const seesPayroll = (access: IJournalAccess): boolean => canSeePayroll(access.roles);
 
 /**
- * FIN-02 QT-89 a, M-13: "Xuất sang MISA" is "Xuất dữ liệu" of FIN-02. The file holds the whole
- * journal, pay included, and nothing in it can be hidden: it also asks for "Xem" of FIN-13 and for
- * a role that sees pay.
+ * FIN-02 QT-89 a, M-13: "Xuất sang MISA" is "Xuất dữ liệu" of FIN-02, and so is "Chốt version MISA"
+ * (UC 4.19). The file holds the whole journal, pay included, and nothing in it can be hidden: both
+ * also ask for "Xem" of FIN-13 and for a role that sees pay.
  */
 export const canExportMisa = (access: IJournalAccess): boolean =>
   hasPermission(access.held, EAuditModule.Fin02, EPermissionAction.Export) &&
@@ -76,16 +86,59 @@ export class JournalAccessService {
     if (actions.some((action) => holdsJournalCell(access, action))) {
       return;
     }
+    throw await this.composeRefusal(
+      audit,
+      { path, attempted: composePermissionCode(EAuditModule.Fin13, actions[0]) },
+      'You do not have permission to do this',
+    );
+  }
+
+  /**
+   * Refuses, and logs it as `assertAnyCell` does, whoever may not see what people are paid: for a
+   * view that cannot leave it out (QT-59 d).
+   */
+  async assertSeesPayroll(
+    access: IJournalAccess,
+    audit: IAuditContext,
+    path: string,
+  ): Promise<void> {
+    if (seesPayroll(access)) {
+      return;
+    }
+    throw await this.composeRefusal(
+      audit,
+      { path, attempted: composePermissionCode(EAuditModule.Fin13, EPermissionAction.View) },
+      'This says what people are paid, which you may not see',
+    );
+  }
+
+  /**
+   * What the guard of the routes of the MISA version does not check: it asks for "Xuất dữ liệu" of
+   * FIN-02 only (`canExportMisa`). Refuses and logs as `assertAnyCell` does. Answers the working
+   * company.
+   */
+  async assertMayExportMisa({ user, audit, path }: IJournalRequest): Promise<string> {
+    const companyId = workingCompanyOf(user);
+    if (canExportMisa(await this.read(user.id, companyId))) {
+      return companyId;
+    }
+    throw await this.composeRefusal(
+      audit,
+      { path, attempted: composePermissionCode(EAuditModule.Fin02, EPermissionAction.Export) },
+      'This takes the whole journal, pay included, which you may not see',
+    );
+  }
+
+  private async composeRefusal(
+    audit: IAuditContext,
+    tried: { path: string; attempted: TPermissionCode },
+    message: string,
+  ): Promise<AppException> {
     await this.auditLog.recordRejection(audit, {
-      path,
-      attempted: composePermissionCode(EAuditModule.Fin13, actions[0]),
+      ...tried,
       reason: EAuditRejectionReason.MissingPermission,
       module: EAuditModule.Fin13,
     });
-    throw new AppException(
-      HttpStatus.FORBIDDEN,
-      EApiErrorCode.PermissionDenied,
-      'You do not have permission to do this',
-    );
+    return new AppException(HttpStatus.FORBIDDEN, EApiErrorCode.PermissionDenied, message);
   }
 }

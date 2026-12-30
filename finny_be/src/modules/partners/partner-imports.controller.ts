@@ -1,5 +1,5 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
-import { IPartnerImportRow } from '@finny/shared';
+import { IPartnerImportRow, IResolvedPartnerImportRow } from '@finny/shared';
 import { Req } from '@nestjs/common';
 import { UseGuards } from '@nestjs/common';
 import {
@@ -31,6 +31,7 @@ import {
   PartnerImportPendingRowResponseDto,
   PartnerImportResponseDto,
   PartnerImportRowResponseDto,
+  ResolvedPartnerImportRowResponseDto,
 } from './dto/partner-import-response.dto';
 import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
 import {
@@ -110,6 +111,19 @@ export class PartnerImportsController {
     return this.imports.findAssignedCodes(id, query, actor.id);
   }
 
+  /** QT-28 d: the rows whose partner was added without the bank account they give. */
+  @ApiEnvelope(PartnerImportRowResponseDto, { paginated: true })
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @Get(':id/account-notes')
+  findAccountNotes(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: PartnerImportRowQueryDto,
+    @CurrentUser() actor: IAuthUser,
+  ): Promise<PaginatedResult<IPartnerImportRow>> {
+    return this.imports.findAccountNotes(id, query, actor.id);
+  }
+
   /** Not paged: an import has at most 5000 rows. */
   @ApiEnvelope(PartnerImportRowResponseDto, { isArray: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
@@ -150,10 +164,11 @@ export class PartnerImportRowsController {
   }
 
   /**
-   * Answers with the row decided. 409 when it no longer waits, or its partner is inactive.
+   * Answers with the row decided. 409 when it no longer waits, or its partner is inactive. Also
+   * when "Không phải, thêm đối tác mới" finds the code of the row taken: the row still waits (6c).
    * `reactivate` also needs the Delete cell: only that cell makes a partner active again (QT-22 g).
    */
-  @ApiEnvelope(PartnerImportRowResponseDto)
+  @ApiEnvelope(ResolvedPartnerImportRowResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @HttpCode(HttpStatus.OK)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
@@ -164,7 +179,7 @@ export class PartnerImportRowsController {
     @CurrentUser() actor: IAuthUser,
     @Req() request: TPartnerAccessRequest,
     @AuditContext() context: IAuditContext,
-  ): Promise<IPartnerImportRow> {
+  ): Promise<IResolvedPartnerImportRow> {
     if (dto.reactivate === true) {
       await this.access.assert(request, actor, EPermissionAction.Delete);
     }

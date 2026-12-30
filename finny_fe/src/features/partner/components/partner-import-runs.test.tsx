@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
+  partnerImportAccountNoteRowFixture,
   partnerImportAssignedRowFixture,
   partnerImportFailedFixture,
   partnerImportFixture,
@@ -10,6 +11,7 @@ import {
   renderWithProviders,
 } from '@/test-utils';
 
+import { PartnerImportAccountNoteList } from './partner-import-account-note-list';
 import { PartnerImportAssignedList } from './partner-import-assigned-list';
 import { PartnerImportFailedCallout } from './partner-import-failed-callout';
 import { PartnerImportResultFilter } from './partner-import-result-filter';
@@ -306,6 +308,22 @@ describe('PartnerImportAssignedList', () => {
     );
 
     expect(screen.getAllByRole('listitem')[1]).toHaveTextContent(/^And 1 more row$/);
+  });
+});
+
+describe('PartnerImportAccountNoteList', () => {
+  it('names each row, its partner and what was wrong with its account (UC 4.6 step 5)', () => {
+    renderWithProviders(
+      <PartnerImportAccountNoteList rows={[partnerImportAccountNoteRowFixture]} />,
+      { locale: 'vi' },
+    );
+
+    const list = within(
+      screen.getByRole('region', { name: 'Dòng chưa thêm được tài khoản ngân hàng' }),
+    );
+    expect(list.getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([
+      'Dòng 6: NCC-09 Công ty TNHH Thiết bị An Phú. Chưa thêm tài khoản: ngân hàng không có trong danh mục. Hãy thêm tài khoản ở trang chi tiết đối tác',
+    ]);
   });
 });
 

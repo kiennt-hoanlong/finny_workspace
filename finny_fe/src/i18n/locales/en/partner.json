@@ -14,6 +14,8 @@
     "taxCodeValue": "Tax code {{value}}",
     "search": "Search partners",
     "searchHint": "Searches code, old code, name, short name, other names and tax code",
+    "mergedHint": "Merged partners cannot be picked on vouchers",
+    "keptPartner": "Partner kept: {{code}} {{name}}",
     "count_one": "{{total}} partner",
     "count_other": "{{total}} partners",
     "matchCount_one": "{{total}} partner matches \"{{q}}\"",
@@ -27,16 +29,30 @@
       "EMAIL": "Matches email {{value}}"
     },
     "matchAccountNoBank": "Matches account number {{value}}",
-    "footer": "{{from}}–{{to}} of {{total}} · {{pageSize}} rows per page · sorted by code",
+    "footer": "{{from}}–{{to}} of {{total}} · {{pageSize}} rows per page · {{order}}",
+    "order": {
+      "code": {
+        "asc": "sorted by code",
+        "desc": "sorted by code, descending"
+      },
+      "name": {
+        "asc": "sorted by name",
+        "desc": "sorted by name, descending"
+      }
+    },
     "pagination": "Pages",
     "page": "Page {{page}} of {{total}}",
     "previous": "Previous page",
     "next": "Next page",
+    "pager": {
+      "previous": "Previous",
+      "next": "Next",
+      "number": "Page number",
+      "total_one": "/ {{total}} page",
+      "total_other": "/ {{total}} pages"
+    },
     "empty": "No partner in use yet",
-    "noMatch": "No partner matches the search and filters",
-    "notFound": "No matching partner",
-    "notFoundTryOther": "Try other keywords",
-    "notFoundAskAccountant": "Try other keywords, or ask an accountant to add the partner",
+    "notFound": "No matching results",
     "clearFilters": "Clear filters",
     "column": {
       "code": "Code",
@@ -44,15 +60,21 @@
       "taxCode": "Tax code",
       "role": "Role",
       "phone": "Phone",
+      "source": "Source",
+      "mergedInto": "Partner kept",
       "status": "Status"
     },
     "filter": {
       "role": "Role",
-      "roleValue": "Role: {{value}}",
       "status": "Status",
-      "statusValue": "Status: {{value}}",
+      "source": "Source",
+      "internal": "Group company",
+      "internalChoice": {
+        "yes": "Yes",
+        "no": "No"
+      },
+      "group": "Partner group",
       "created": "Created",
-      "createdValue": "Created: {{value}}",
       "createdRange": "{{from}} – {{to}}",
       "createdSince": "from {{from}}",
       "createdUntil": "until {{to}}",
@@ -62,6 +84,36 @@
       "pickTo": "Pick the last day",
       "clearCreated": "Clear dates",
       "all": "All"
+    }
+  },
+  "group": {
+    "title": "Partner groups",
+    "description": "Groups have one level: no group holds another",
+    "add": "Add",
+    "code": "Group code",
+    "name": "Group name",
+    "codeHint": "A group code has up to {{max}} characters and is used once",
+    "partnerCount": "Partners",
+    "actions": "Actions",
+    "edit": "Edit",
+    "editOf": "Edit group {{code}}",
+    "delete": "Delete",
+    "deleteOf": "Delete group {{code}}",
+    "hasPartners_one": "This group has {{total}} partner, so it cannot be deleted. Take the partner out of the group first",
+    "hasPartners_other": "This group has {{total}} partners, so it cannot be deleted. Take the partners out of the group first",
+    "empty": "No partner group yet",
+    "close": "Close",
+    "saveFailed": "The partner group was not saved",
+    "deleteQuestion": "Delete group {{code}}? This cannot be undone",
+    "deleting": "Deleting…",
+    "deleteFailed": "The partner group was not deleted",
+    "error": {
+      "codeRequired": "The group code is missing. Enter it",
+      "codeTooLong": "Group code can hold up to {{max}} characters. Shorten it",
+      "codeFormat": "Group code holds only unaccented letters, digits and - _ . Enter it again",
+      "codeTaken": "Group code {{code}} already exists. Enter another group code",
+      "nameRequired": "The group name is missing. Enter it",
+      "nameTooLong": "Group name can hold up to {{max}} characters. Shorten it"
     }
   },
   "export": {
@@ -79,7 +131,9 @@
       "isSupplier": "Is a supplier",
       "groups": "Groups"
     },
-    "tooLarge": "More than {{max}} partners match the filters. Narrow them, for example by Created, then export again"
+    "tooLarge": "More than {{max}} partners match the filters. Narrow them, for example by Created, then export again",
+    "empty": "No partner to export",
+    "failed": "The export failed. Try again"
   },
   "workbook": {
     "fileFailed": "The file could not be created. Try again"
@@ -113,7 +167,74 @@
     "internalCompanyId": "Matching company",
     "contactName": "Contact person",
     "creditDays": "Default credit days",
-    "aliases": "Other names"
+    "aliases": "Other names",
+    "otherIdentityNos": "Other ID numbers",
+    "groups": "Partner groups",
+    "note": "Note",
+    "source": "Source",
+    "status": "Status",
+    "createdAt": "Added on",
+    "oldCodes": "Old codes"
+  },
+  "reason": {
+    "label": "Reason",
+    "required": "Reason is missing. Enter Reason"
+  },
+  "record": {
+    "merged": {
+      "save": "Partner {{code}} is Merged, so it cannot be edited. Do this on the partner kept, {{kept}}",
+      "activate": "Partner {{code}} is Merged, so it cannot be used again. Do this on the partner kept, {{kept}}",
+      "deactivate": "Partner {{code}} is Merged, so it cannot be stopped. Do this on the partner kept, {{kept}}",
+      "delete": "Partner {{code}} is Merged, so it cannot be deleted. Do this on the partner kept, {{kept}}",
+      "changeCode": "Partner {{code}} is Merged, so its code cannot be changed. Do this on the partner kept, {{kept}}",
+      "use": "Partner {{code}} is Merged, so it cannot be used. Use the partner kept, {{kept}}"
+    }
+  },
+  "toast": {
+    "created": "Partner {{code}} added",
+    "createdWithMerge": "Partner {{code}} added. A merge suggestion was made for an accountant to review",
+    "roleAdded": "The {{role}} role was added to {{code}}",
+    "saved": "Partner {{code}} saved",
+    "savedWithMerge": "Saved. This partner looks like {{others}}, so a merge suggestion was made for an accountant to review",
+    "supplemented": {
+      "taxCode": "Tax code filled in for {{code}}",
+      "address": "Address filled in for {{code}}",
+      "both": "Tax code and address filled in for {{code}}"
+    },
+    "deactivated": "Partner {{code}} is no longer in use",
+    "reactivated": "Partner {{code}} is in use again",
+    "deleted": "Partner {{code}} deleted",
+    "bank": {
+      "added": "The {{bank}} account ending in {{digits}} was added",
+      "saved": "The {{bank}} account ending in {{digits}} was saved",
+      "deactivated": "The {{bank}} account ending in {{digits}} is no longer in use",
+      "reactivated": "The {{bank}} account ending in {{digits}} is in use again",
+      "nowDefault": "The default is the {{bank}} account ending in {{digits}}",
+      "ceoTold": "The CEO was told",
+      "deleted": "The {{bank}} account ending in {{digits}} was deleted"
+    },
+    "settingSaved": "The settings of {{code}} at {{company}} were saved",
+    "aliasRemoved": "Other name {{name}} deleted",
+    "oldCodeRemoved": "Old code {{code}} deleted",
+    "group": {
+      "added": "Group {{code}} {{name}} added",
+      "saved": "Group {{code}} saved",
+      "deleted": "Group {{code}} deleted"
+    },
+    "mergeSuggested": "Merge suggestion added for {{first}} and {{second}}. An accountant will review and decide",
+    "mergeRejected": "{{first}} and {{second}} are recorded as two partners. The system will not suggest this pair again by itself",
+    "codeChange": {
+      "step": {
+        "CHIEF_ACCOUNTANT": "chief accountant step",
+        "CEO": "CEO step"
+      },
+      "passedOn": "The {{step}} is approved. The request goes to {{next}}",
+      "approved": "The {{step}} is approved. The code is now {{newCode}}",
+      "rejected": "The request to change the code {{oldCode}} to {{newCode}} was rejected. The sender has been told",
+      "withdrawn": "Withdrew the request to change code {{oldCode}} to {{newCode}}"
+    },
+    "exported_one": "Exported {{total}} partner to Excel",
+    "exported_other": "Exported {{total}} partners to Excel"
   },
   "form": {
     "createTitle": "Add partner",
@@ -121,9 +242,9 @@
     "administratorRefused": "Users with the Administrator role cannot add, edit or delete partners. Ask an accountant",
     "cardTitle": "Partner details",
     "requiredNote": "Fields marked * are required",
-    "codeHint": "You may type the code used in MISA, up to {{max}} characters",
-    "codePlaceholder": "Leave empty to have one assigned",
-    "codeLockedHint": "The code changes only through \"Change code\"",
+    "codeHint": "Up to {{max}} characters",
+    "codePlaceholder": "Leave empty to have one assigned, or type the code used in MISA",
+    "codeLockedHint": "To change the code, use \"Change code\" on the partner page",
     "taxCodeHint": "Required for an organization in Vietnam",
     "isCustomer": "Is a customer",
     "isSupplier": "Is a supplier",
@@ -131,6 +252,7 @@
     "foreignHint": "Ticked: the tax code is optional",
     "internal": "The partner is another company of the group",
     "internalCompanyPlaceholder": "Pick a company",
+    "reasonPlaceholder": "Say why this changes",
     "addressPlaceholder": "Address on invoices",
     "emailPlaceholder": "Email that receives documents",
     "phonePlaceholder": "Phone number",
@@ -138,15 +260,20 @@
     "contactNamePlaceholder": "Full name of the contact person",
     "receivableCreditDays": "Receivable",
     "payableCreditDays": "Payable",
+    "groupsPlaceholder": "Pick groups",
+    "groupsHint": "Pick one or more groups",
+    "groupsEmpty": "No partner group yet. Someone with Edit rights can add groups with the Partner groups button of the partner directory",
+    "groupGone": "{{group}} (no longer in the catalog)",
+    "notePlaceholder": "A note for the accountants",
     "cancel": "Cancel",
     "save": "Save",
     "saving": "Saving…",
     "saveFailed": "The partner was not saved",
     "error": {
       "tooLong": "This is longer than the box allows",
-      "codeTooLong": "The partner code is longer than {{max}} characters. Use a shorter code",
-      "codeFormat": "A code holds only letters, digits and . _ - and starts with a letter or a digit",
-      "codeTaken": "The partner code is already in use. Type another code",
+      "codeTooLong": "Partner code can hold up to {{max}} characters. Shorten it",
+      "codeFormat": "Partner code holds only unaccented letters, digits and - _ . Enter it again",
+      "codeTaken": "Partner code {{code}} already exists. Enter another partner code",
       "nameRequired": "The partner name is missing. Enter it",
       "taxCodeFormat": "The tax code is not in a valid form. Type 10 digits or the form 0123456789-001 for an organization, 10 or 12 digits for an individual",
       "taxCodeRequired": "The tax code is missing. Enter it",
@@ -155,17 +282,25 @@
       "roleRequired": "No role is picked. Pick Is a customer, Is a supplier or both",
       "internalCompanyRequired": "The matching company is missing. Pick it",
       "companyUnavailable": "This company is no longer active. Pick another company",
-      "creditDays": "Credit days are a whole number from 0 to {{max}}",
-      "merged": "This partner was merged into another one and can no longer change",
-      "identityLocked": "This partner has posted entries, so its tax code, its type and the Foreign box can no longer change. If they are wrong, add a new partner with the right details, then merge this one into it"
+      "tooManyGroups": "A partner can be in up to {{max}} groups. Take some out",
+      "groupUnavailable": "A partner group you picked is no longer in the catalog. Pick again"
+    }
+  },
+  "creditDays": {
+    "error": {
+      "receivableNegative": "Receivable credit days cannot be negative. Enter 0 or more",
+      "payableNegative": "Payable credit days cannot be negative. Enter 0 or more",
+      "notWhole": "Credit days must be a whole number of 0 or more. Enter them again",
+      "receivableTooMany": "Receivable credit days must be from 0 to {{max}}. Enter them again",
+      "payableTooMany": "Payable credit days must be from 0 to {{max}}. Enter them again"
     }
   },
   "duplicate": {
     "title": "Is it {{code}} {{name}}?",
-    "description": "The partner you typed looks like an existing one. Use that partner and no new one is created; the name \"{{name}}\" is kept as another name for it.",
-    "descriptionKnownName": "The partner you typed looks like an existing one. Use that partner and no new one is created.",
-    "descriptionMany": "Pick the partner to use. Using an existing partner creates no new one; the name \"{{name}}\" is kept as another name for the partner you pick.",
-    "descriptionManyKnownName": "Pick the partner to use. Using an existing partner creates no new one.",
+    "description": "The partner you typed looks like an existing one. Use that partner and no new one is added; the name \"{{name}}\" is kept as another name for it.",
+    "descriptionKnownName": "The partner you typed looks like an existing one. Use that partner and no new one is added.",
+    "descriptionMany": "Pick the partner to use. Using an existing partner adds no new one; the name \"{{name}}\" is kept as another name for the partner you pick.",
+    "descriptionManyKnownName": "Pick the partner to use. Using an existing partner adds no new one.",
     "suggestions": "Suggested partners",
     "pickColumn": "Pick",
     "select": "Select {{code}}",
@@ -182,24 +317,33 @@
     "matchedOn": "matched on {{signals}}",
     "matchedMerged": "matched {{code}}, which was merged into this partner",
     "inactiveName": "{{name}} (Inactive)",
-    "back": "Back to editing",
-    "createNew": "No, create a new one",
+    "back": "Edit again",
+    "createNew": "No, add a new partner",
     "useExisting": "Use this partner",
     "useFailed": "This partner could not be used",
-    "merged": "This partner was merged into another one and can no longer be used",
+    "used": "Used {{code}}",
+    "usedWithAlias": "Used {{code}}. The name {{name}} is kept as another name",
+    "usedWithOldCode": "Used {{code}}. The code {{oldCode}} is kept as an old code",
+    "usedWithAliasAndOldCode": "Used {{code}}. The name {{name}} is kept as another name, the code {{oldCode}} as an old code",
     "internal": {
-      "title": "This tax code belongs to {{code}}, a group company. The new partner will not be marked as a group company. Create it anyway?",
-      "confirm": "Create"
+      "title": "This tax code belongs to {{code}}, a group company. The new partner will not be marked as a group company. Add it anyway?",
+      "confirm": "Add anyway",
+      "cancel": "Back to the duplicate partners"
     },
     "reactivate": {
       "title": "Partner {{code}} is inactive. Use it again?",
       "confirm": "Use again",
+      "cancel": "No",
       "blocked": "Partner {{code}} is inactive. Ask an accountant to make it active again"
     }
   },
   "codeChange": {
     "title": "Code change request",
     "pageTitle": "Request to change code {{oldCode}} to {{newCode}}",
+    "list": {
+      "change": "{{oldCode}} to {{newCode}}",
+      "submittedAt": "Sent on"
+    },
     "status": {
       "PENDING": "Pending approval",
       "APPROVED": "Approved",
@@ -210,12 +354,12 @@
       "pending": "A request to change code {{oldCode}} to {{newCode}} is pending approval",
       "view": "View request",
       "merged": "The partner was merged into {{code}}",
-      "partnerDeleted": "The partner was deleted",
+      "partnerDeleted": "Partner {{code}} was deleted. This request was rejected automatically",
       "rejected": "{{actor}} rejected the request",
       "misa": "Remember to change this code in the MISA of {{companies}}: {{oldCode}} to {{newCode}}",
-      "decided": "The request has just been handled",
-      "decidedDescription": "The page now shows the request as it stands.",
-      "codeTaken": "Another partner now uses the new code. Reject the request so that the sender can choose another one",
+      "codeTaken": "Another partner now uses the code {{code}}. Reject the request so that the sender can enter another one",
+      "rolledBack": "The code change failed and nothing changed. Try again",
+      "keptOffCeoStep": "You approved the chief accountant step of this request, so you do not decide the CEO step. The request waits for another CEO",
       "failed": "The action could not be completed"
     },
     "request": {
@@ -264,9 +408,7 @@
         "CEO": "Decide the CEO step"
       },
       "note": "You decide as {{actor}}",
-      "reason": "Reason for rejecting",
       "reasonPlaceholder": "Required when rejecting",
-      "reasonRequired": "Enter the reason for rejecting",
       "reject": "Reject",
       "rejecting": "Rejecting…",
       "approve": "Approve",
@@ -283,19 +425,17 @@
       },
       "currentCode": "Current code",
       "newCode": "New code",
-      "reason": "Reason",
       "reasonPlaceholder": "Say why the code changes",
       "cancel": "Cancel",
       "submit": "Send for approval",
       "submitting": "Sending…",
       "failed": "The request could not be sent",
       "error": {
-        "reasonRequired": "Enter the reason for the code change",
-        "codeTooLong": "The partner code is longer than {{max}} characters. Enter a shorter one",
-        "codeTaken": "This partner code is already used. Enter another one",
+        "codeRequired": "New code is missing. Enter New code",
+        "codeTooLong": "Partner code can hold up to {{max}} characters. Shorten it",
+        "codeTaken": "Partner code {{code}} already exists. Enter another partner code",
         "sameCode": "The new code must differ from the current one",
-        "pending": "The partner already has a code change request pending approval",
-        "merged": "This partner was merged into another one, so its code cannot change"
+        "pending": "Partner {{code}} already has a code change request pending approval, so a new one cannot be sent. Wait for the outcome or withdraw that request"
       }
     },
     "withdraw": {
@@ -322,6 +462,26 @@
     "confirm": "Fill in",
     "failed": "The details were not filled in"
   },
+  "quickAdd": {
+    "presetNote": "The selected line uses account {{account}}, so the {{role}} role is picked already.",
+    "entryNote": "What you typed on the entry stays as it is.",
+    "codePlaceholder": "Leave empty to have one assigned",
+    "identityNoPlaceholder": "ID card or passport number",
+    "identityNoHint": "Optional",
+    "submit": "Add",
+    "submitting": "Adding…"
+  },
+  "roleQuestion": {
+    "title": "Add the {{role}} role to {{code}}?",
+    "description": {
+      "customer": "The selected line uses account {{account}}, but {{code}} {{name}} is only a supplier so far.",
+      "supplier": "The selected line uses account {{account}}, but {{code}} {{name}} is only a customer so far."
+    },
+    "skip": "Skip",
+    "confirm": "Add",
+    "pending": "Adding…",
+    "failed": "The role was not added"
+  },
   "detail": {
     "edit": "Edit",
     "changeCode": "Change code",
@@ -329,30 +489,95 @@
     "activate": "Use again",
     "delete": "Delete",
     "confirmNo": "No",
-    "deactivateTitle": "Stop using {{code}}?",
+    "deactivateTitle": "Stop using partner {{code}}?",
     "deactivateDescription": "It can no longer be picked on new vouchers",
+    "deactivateAdvice": "A partner not in use can no longer be picked on new vouchers. Check before you stop using it",
+    "deactivateAnyway": "Stop using anyway",
     "statusFailed": "The status was not changed",
     "inactiveTitle": "This partner is not in use",
-    "inactiveBody": "It cannot be picked on new vouchers. Existing vouchers keep it; press Use again to make it available.",
-    "deleteTitle": "Delete {{code}}?",
-    "deleteDescription": "Its bank accounts, settings and other names are deleted with it and cannot be restored",
+    "inactiveBody": "It cannot be picked on new vouchers. Existing vouchers keep it; press Use again to make it available",
+    "inactiveBodyAskAccountant": "It cannot be picked on new vouchers. Existing vouchers keep it. Ask an accountant to make it active again",
+    "deleteTitle": "Delete partner {{code}}?",
+    "deleteDescription": "Its bank accounts, settings and other names are deleted with it. This cannot be undone",
     "deleting": "Deleting…",
     "deleteFailed": "The partner was not deleted",
     "deleteRolledBack": "The deletion failed and nothing changed. Try again",
     "deleteBlocked": {
-      "title": "This partner took part in a confirmed merge, so it cannot be deleted",
-      "entriesTitle_one": "{{total}} entry names this partner, so it cannot be deleted",
-      "entriesTitle_other": "{{total}} entries name this partner, so it cannot be deleted",
+      "used": "This partner has been used, so it cannot be deleted",
+      "projectCustomer": "This partner is the customer of a project, so it cannot be deleted",
+      "inMerge": "This partner took part in a confirmed merge, so it cannot be deleted",
       "hint": "Stop using it instead"
     },
     "infoTitle": "General information",
-    "source": "Source: {{source}}",
+    "reveal": "Show",
+    "hide": "Hide",
+    "revealOf": "Show {{field}}",
+    "hideOf": "Hide {{field}}",
+    "mergedIntoThis": "merged into this partner",
+    "notFound": "Partner {{code}} was not found. Go back to the list and pick again",
+    "notFoundUnnamed": "This partner was not found. Go back to the list and pick again",
+    "backToList": "Back to the partner list",
+    "yes": "Yes",
+    "no": "No",
     "notInternal": "No",
     "none": "None",
     "creditDays": "Receivable: {{receivable}} · Payable: {{payable}}",
     "noCreditTerm": "none",
     "mergedTitle": "This partner was merged into {{code}} {{name}}",
     "mergedLink": "Open {{code}} {{name}}"
+  },
+  "openBalance": {
+    "receivable": "The partner has an open balance at {{company}}: receivable {{receivable}}",
+    "payable": "The partner has an open balance at {{company}}: payable {{payable}}",
+    "both": "The partner has an open balance at {{company}}: receivable {{receivable}}, payable {{payable}}",
+    "hidden": "The partner has an open balance at {{company}}",
+    "drafts": "The partner has unposted vouchers at {{company}}",
+    "elsewhere": "The partner has balances or unposted vouchers at other companies of the group"
+  },
+  "roleInUse": {
+    "CUSTOMER": {
+      "BALANCE": "The partner still owes {{amount}} at {{company}}, so it stays a customer. Settle everything first",
+      "ADVANCE": "The partner still has {{amount}} paid in advance at {{company}}, so it stays a customer. Settle everything first",
+      "OPEN": "The partner still has a receivable balance or voucher at {{company}}, so it stays a customer. Settle everything first",
+      "ELSEWHERE": "The partner still has a receivable balance or voucher at another company of the group, so it stays a customer. Ask the accountant of that company to settle everything first"
+    },
+    "SUPPLIER": {
+      "BALANCE": "The partner is still owed {{amount}} at {{company}}, so it stays a supplier. Settle everything first",
+      "ADVANCE": "The partner still holds an advance of {{amount}} at {{company}}, so it stays a supplier. Settle everything first",
+      "OPEN": "The partner still has a payable balance or voucher at {{company}}, so it stays a supplier. Settle everything first",
+      "ELSEWHERE": "The partner still has a payable balance or voucher at another company of the group, so it stays a supplier. Ask the accountant of that company to settle everything first"
+    }
+  },
+  "alias": {
+    "title": "Other names",
+    "note": "Searching for another name still finds this partner",
+    "empty": "No other name yet",
+    "column": {
+      "name": "Name",
+      "source": "Comes from",
+      "createdBy": "By",
+      "createdAt": "Time",
+      "actions": "Actions"
+    },
+    "source": {
+      "USED": "Use this partner",
+      "MERGED": "Merge",
+      "RENAMED": "Rename"
+    },
+    "remove": "Delete",
+    "removeOf": "Delete the other name {{name}}",
+    "removeTitle": "Delete the other name {{name}}?",
+    "removeDescription": "Searching for this name will no longer find this partner",
+    "removing": "Deleting…",
+    "removeFailed": "The other name was not deleted"
+  },
+  "oldCode": {
+    "remove": "Delete",
+    "removeOf": "Delete the old code {{code}}",
+    "removeTitle": "Delete the old code {{code}}?",
+    "removeDescription": "Searching for this code will no longer find this partner. A new partner may have the code",
+    "removing": "Deleting…",
+    "removeFailed": "The old code was not deleted"
   },
   "bank": {
     "title": "Bank accounts",
@@ -379,6 +604,12 @@
     "activate": "Use again",
     "delete": "Delete",
     "updateFailed": "The account was not updated",
+    "rolledBack": {
+      "save": "The account was not saved and nothing changed. Please try again",
+      "activate": "The account was not put back in use and nothing changed. Please try again",
+      "deactivate": "The account was not taken out of use and nothing changed. Please try again",
+      "delete": "The account was not deleted and nothing changed. Please try again"
+    },
     "addTitle": "Add account",
     "editTitle": "Edit account",
     "addDescription": "The bank comes from the bank catalogue. Once saved, the bank and the account number cannot change.",
@@ -391,29 +622,28 @@
       "loading": "Loading the bank catalogue…"
     },
     "banksFailed": "The bank catalogue could not be loaded",
-    "accountNoHint": "Digits only, 6 to 20 of them",
+    "accountNoHint": "Letters without marks and digits, at most 34 of them",
     "numberLocked": "A saved account number cannot change. Add a new account",
     "isDefault": "Default",
     "isDefaultHint": "Filled in when paying out; ticking it clears the old default account",
     "isDefaultInactiveHint": "This account is inactive: use it again before making it the default",
     "isDefaultFirstHint": "The partner's first account is the default",
+    "isDefaultMissingHint": "The partner has no default account, so this one becomes the default",
     "takenTitle": "This account is already on the list",
     "takenDescription": "Check the bank and the account number",
     "saveFailed": "The account was not saved",
     "deleteTitle": "Delete the {{bank}} account ending in {{digits}}?",
-    "deleteDescription": "It cannot be brought back",
-    "deleteDefaultMoves": "It cannot be brought back. The default moves to the {{bank}} account ending in {{digits}}",
-    "deleteLastDefault": "It cannot be brought back. The partner will have no default account left",
+    "deleteDescription": "This cannot be undone",
+    "deleteDefaultMoves": "This cannot be undone. The default moves to the {{bank}} account ending in {{digits}}",
+    "deleteLastDefault": "This cannot be undone. The partner will have no default account left",
     "deleting": "Deleting…",
     "deleteFailed": "The account was not deleted",
     "error": {
       "bankRequired": "The bank is missing. Pick it",
       "accountNoRequired": "The account number is missing. Enter it",
       "accountHolderRequired": "The account holder is missing. Enter it",
-      "accountNoFormat": "An account number has digits only, 6 to 20 of them. Type it again",
-      "merged": "This partner was merged into another one, so its accounts cannot change",
-      "inactive": "An inactive account cannot be the default",
-      "notFound": "This account is no longer on the partner's list"
+      "accountNoFormat": "An account number has letters without marks and digits only, at most 34 of them. Type it again",
+      "inactive": "An inactive account cannot be the default"
     }
   },
   "status": {
@@ -423,6 +653,7 @@
   },
   "merge": {
     "listTitle": "Merge suggestions",
+    "entry": "Merge suggestions",
     "entryCount": "Merge suggestions ({{total}})",
     "oldestFirst": "Oldest first",
     "firstPartner": "First partner",
@@ -446,21 +677,21 @@
     "basisByOrigin": {
       "SYSTEM_SCAN": "System scan",
       "USER_SUGGESTED": "Suggested by a user",
-      "CREATED_DESPITE_HINT": "Created despite a duplicate hint"
+      "CREATED_DESPITE_HINT": "Added despite a duplicate hint"
     },
     "origin": {
       "SYSTEM_SCAN": "System scan",
       "USER_SUGGESTED": "A user clicked Suggest merge",
-      "CREATED_DESPITE_HINT": "Created despite a duplicate hint"
+      "CREATED_DESPITE_HINT": "Added despite a duplicate hint"
     },
     "list": {
       "count_one": "{{total}} suggestion",
       "count_other": "{{total}} suggestions",
       "deciderHint": "Only accountants and chief accountants see the confirm button",
-      "originNote": "Origin is one of three: system scan, a user clicked Suggest merge, created despite a duplicate hint.",
+      "originNote": "Origin is one of three: system scan, a user clicked Suggest merge, added despite a duplicate hint.",
       "createdBySystem": "System",
-      "empty": "No merge suggestion is waiting for a decision",
-      "noMatch": "No merge suggestion matches the filter",
+      "empty": "No merge suggestion is waiting for confirmation",
+      "noMatch": "No matching results",
       "column": {
         "basis": "Basis",
         "origin": "Origin",
@@ -481,7 +712,7 @@
       "mismatchNote": "This merge is flagged as an identity mismatch in the control notice and the exception report.",
       "chooseKeep": "Keep this partner",
       "kept": "Partner to keep",
-      "suggestedKeep": "Preselected because it was created first",
+      "suggestedKeep": "Preselected because it was added first",
       "bankAccounts": "Bank accounts",
       "inactiveAccount": "{{account}} (inactive)",
       "internalCompanyYes": "Yes · Matching legal entity: {{company}}",
@@ -491,8 +722,6 @@
       "payable": "Payable {{amount}}",
       "unpostedVouchers_one": "{{total}} unposted voucher",
       "unpostedVouchers_other": "{{total}} unposted vouchers",
-      "balanceHidden": "The partner has an open balance at {{company}}",
-      "balanceElsewhere": "The partner has balances or unposted vouchers at other companies of the group",
       "nothing": "None"
     },
     "impact": {
@@ -502,9 +731,8 @@
       "noVoucherType": "No voucher type yet",
       "postedKept": "Posted vouchers left as they are",
       "aliasesAdded": "Other names added to {{code}}",
-      "advice": "Record adjusting or cancelling entries for the posted vouchers of the partner being merged before merging; entries recorded afterwards carry the partner kept"
+      "advice": "Posted entries of the partner being merged keep the old code until you change the partner on them. Edit or cancel the entries that need it before merging; when you edit one afterwards, choose the partner kept"
     },
-    "changedByOthers": "Someone else changed this data. Reload the page",
     "outcome": {
       "merged_one": "Merged {{merged}} into {{kept}}, moved {{total}} unposted voucher",
       "merged_other": "Merged {{merged}} into {{kept}}, moved {{total}} unposted vouchers",
@@ -527,13 +755,11 @@
     },
     "reject": {
       "open": "Not the same party",
-      "title": "Not the same party",
+      "title": "Reject the merge suggestion",
       "description": "Both partners stay as they are. The pair is remembered and not suggested again.",
-      "reason": "Reason",
       "reasonPlaceholder": "Why the two partners are not the same",
-      "reasonRequired": "Enter the reason for rejecting",
-      "cancel": "Cancel",
-      "save": "Save"
+      "cancel": "No",
+      "save": "Reject the suggestion"
     },
     "suggest": {
       "open": "Suggest merge",
@@ -542,12 +768,13 @@
       "hint": "Search by code, old code, name, short name, other name or tax code. Merged partners are not shown",
       "noResult": "No matching partner. Try other keywords",
       "taxCodeValue": "Tax code {{value}}",
+      "partnerRequired": "Second partner is missing. Choose Second partner",
       "samePartner": "These are the same partner. Choose another partner",
-      "submit": "Create suggestion"
+      "submit": "Add suggestion"
     },
     "existing": {
       "canDecide": "This pair already has a merge suggestion waiting for confirmation. Please handle that suggestion",
-      "waiting": "This pair already has a merge suggestion waiting for an accountant to confirm"
+      "waiting": "This pair already has a merge suggestion waiting for an accountant to confirm. Please wait for them to handle it"
     }
   },
   "companySetting": {
@@ -564,6 +791,7 @@
       "actions": "Actions"
     },
     "defaultMark": "default",
+    "inactiveCompany": "{{company}} (inactive)",
     "none": "—",
     "edit": "Edit",
     "editOf": "Edit the settings at {{company}}",
@@ -582,15 +810,63 @@
       "payable": "Leave empty to use 331",
       "empty": "Empty"
     },
+    "accounts": {
+      "code": "Code",
+      "name": "Account name",
+      "suggested": "Suggested",
+      "empty": "No matching account",
+      "loading": "Loading the accounts…",
+      "failed": "The accounts could not be loaded"
+    },
+    "oldBalance": {
+      "question": "The partner still has a balance on account {{from}}. Vouchers that settle it need {{from}} chosen again, or an entry that moves the balance to {{to}}",
+      "saveAnyway": "Save anyway"
+    },
     "daysOverrideHint": "Overrides the partner's default of {{days}} days",
     "saveFailed": "The settings were not saved",
     "error": {
       "receivableAccount": "The receivable account is not 131 or an account under 131. Choose again",
       "payableAccount": "The payable account is not 331 or an account under 331. Choose again",
-      "negative": "The credit limit and credit days cannot be negative. Enter 0 or more",
-      "amountFormat": "The credit limit is an amount with at most 2 decimals",
-      "daysFormat": "Credit days are a whole number from 0 to 999"
+      "limitNegative": "The credit limit cannot be negative. Enter 0 or more",
+      "limitFormat": "The credit limit is a whole amount in dong, at most 15 digits. Enter it again"
     }
+  },
+  "history": {
+    "title": "Change history",
+    "note": "From the access log, newest first",
+    "column": {
+      "act": "Action",
+      "changes": "What changed",
+      "field": "Field"
+    },
+    "act": {
+      "CREATE": "Add",
+      "UPDATE": "Edit",
+      "DELETE": "Delete",
+      "MERGE": "Merge"
+    },
+    "subject": {
+      "BANK_ACCOUNT": "Bank account {{name}}",
+      "ALIAS": "Other name {{name}}",
+      "COMPANY_SETTING": "Settings at {{company}}"
+    },
+    "created": "Partner added, source {{source}}",
+    "mergedIn": "{{partner}} merged into this partner",
+    "mergedInto": "Merged into {{partner}}",
+    "change": "{{field}}: {{before}} to {{after}}",
+    "dropped": "{{field}}: {{value}} removed",
+    "fieldAt": "{{field}} at {{company}}",
+    "empty": "empty",
+    "field": {
+      "code": "Code",
+      "receivableCreditDays": "Default receivable credit days",
+      "payableCreditDays": "Default payable credit days",
+      "mergedPartner": "Merged partner",
+      "foreignBankName": "Bank name"
+    },
+    "open": "See the change, {{time}}",
+    "compareTitle": "Change at {{time}}",
+    "close": "Close"
   },
   "import": {
     "title": "Import from Excel",
@@ -615,6 +891,8 @@
       "note": "A row whose code is already in the directory is skipped, not updated. To change an existing partner, edit it on its detail page",
       "problem": {
         "noFile": "No file chosen. Choose an Excel file made from the template",
+        "wrongType": "File {{name}} is of the wrong type. Choose an Excel .xlsx file",
+        "unreadable": "The file is not valid or holds malware. Choose another file",
         "invalidTemplate": "The file does not match the template. Download the template and try again",
         "tooLarge": "The file has more than {{rows}} rows or is larger than {{megabytes}} MB. Split it into smaller files",
         "bodyTooLarge": "The file holds too much data to send at once. Split it into smaller files",
@@ -697,7 +975,7 @@
       "reason": {
         "REQUIRED": "{{column}} is missing. Enter it",
         "ROLE_REQUIRED": "No role chosen. Choose Is a customer, Is a supplier, or both",
-        "CODE_TOO_LONG": "The partner code is longer than {{codeMax}} characters. Enter a shorter code",
+        "CODE_TOO_LONG": "Partner code can hold up to {{codeMax}} characters. Shorten it",
         "INVALID_TAX_CODE": "The tax code has the wrong format. Enter 10 digits or the form 0123456789-001 for an organization, 10 or 12 digits for an individual",
         "BANK_NOT_FOUND": "The bank is not in the catalog",
         "INVALID_BANK_ACCOUNT_NO": "The account number must have 6 to 20 digits",
@@ -715,7 +993,7 @@
       },
       "suggestionMore": "{{partner}} and {{more}} more",
       "notPicked": "{{column}} is missing. Pick it",
-      "tooLong": "{{column}} is longer than {{max}} characters. Enter a shorter value",
+      "tooLong": "{{column}} can hold up to {{max}} characters. Shorten it",
       "result": {
         "IMPORTED": "Imported",
         "ERROR": "Error",
@@ -730,6 +1008,17 @@
       "more_one": "And {{total}} more row",
       "more_other": "And {{total}} more rows"
     },
+    "accountNotes": {
+      "title": "Rows whose bank account was not added",
+      "item": "Row {{row}}: {{code}} {{name}}. {{note}}",
+      "fault": {
+        "BANK_NOT_FOUND": "Account not added: the bank is not in the catalog. Add the account on the partner's detail page",
+        "INVALID_ACCOUNT_NO": "Account not added: the account number takes only letters without marks and digits, at most 34 of them. Add the account on the partner's detail page",
+        "MISSING": "Account not added: {{column}} is missing. Add the account on the partner's detail page",
+        "TOO_LONG": "Account not added: {{column}} can hold up to {{max}} characters. Add the account on the partner's detail page"
+      },
+      "pagination": "Pages of the rows without their account"
+    },
     "pending": {
       "title": {
         "EXCEL": "Row {{row}}, import {{name}} ({{source}}, {{time}})",
@@ -742,8 +1031,8 @@
       "syncNote": "Once you choose, the system links the code with {{name}}.",
       "nameInFile": "Name in the file",
       "noValue": "None",
-      "rememberTitle": "When an accountant chooses No, create a new one, the pair is remembered",
-      "rememberNote": "The system does not suggest a remembered pair again. When someone who is not an accountant creates a new partner, the system opens a merge proposal for an accountant to decide.",
+      "rememberTitle": "When an accountant picks No, add a new partner, the pair is remembered",
+      "rememberNote": "When anyone else picks it, the system makes a merge suggestion for an accountant to decide",
       "filter": {
         "source": "Source",
         "sourceValue": "Source: {{value}}",
@@ -754,26 +1043,28 @@
       "suggestions": "Suggested partners for row {{row}}",
       "skip": "Skip this row",
       "empty": "No rows awaiting a choice",
-      "emptyHint": "A row that looks like an existing partner shows up here, to use that partner, create a new one or skip the row",
+      "emptyHint": "A row that looks like an existing partner shows up here, to use that partner, add a new one or skip the row",
       "skipDialog": {
         "title": "Skip row {{row}}?",
-        "description": "The system creates no partner, keeps no other name and logs the reason.",
-        "reason": "Reason for skipping",
+        "description": "The system adds no partner, keeps no other name and logs the reason.",
         "placeholder": "Example: We no longer trade with this partner",
-        "confirm": "Skip row",
-        "required": "Enter the reason for skipping",
-        "tooLong": "The reason is longer than {{max}} characters. Make it shorter"
+        "confirm": "Skip row"
       },
       "done": {
-        "USE_EXISTING": "{{title}}: used partner {{code}}",
-        "CREATE_NEW": "{{title}}: created partner {{code}}",
-        "SKIP": "{{title}}: skipped",
-        "notCreated": "{{title}} created no partner and moved to {{result}}. Reason: {{reason}}"
+        "CREATE_NEW": {
+          "EXCEL": "Partner {{code}} added from row {{row}} of the import {{name}}",
+          "SYNC": "Partner {{code}} added from row {{row}} of the sync {{name}}"
+        },
+        "SKIP": {
+          "EXCEL": "Row {{row}} of the import {{name}} skipped",
+          "SYNC": "Row {{row}} of the sync {{name}} skipped"
+        },
+        "notCreated": "{{title}} added no partner and moved to {{result}}. Reason: {{reason}}"
       },
       "error": {
-        "decided": "Someone else changed this data. Reload the page",
+        "codeTaken": "The partner code {{code}} already exists. Choose \"Use this partner\" or \"Skip this row\"",
         "merged": "The partner you chose was merged into another one. Check the suggestions and choose again",
-        "notFound": "The partner you chose is no longer in the directory. Choose another partner, create a new one or skip the row"
+        "notFound": "The partner you chose is no longer in the directory. Choose another partner, add a new one or skip the row"
       }
     },
     "column": {
@@ -805,7 +1096,7 @@
     },
     "guide": {
       "title": "How to import partners from Excel",
-      "intro": "Enter one partner per row on the first sheet, right under the header row. Do not rename the columns; a column marked * is required.",
+      "intro": "Enter one partner per row on the first sheet, right under the header row. Do not rename or delete the columns; a column marked * is required.",
       "limit": "A file holds up to {{rows}} rows or {{megabytes}} MB.",
       "existing": "A row whose code is already in the directory is skipped, not updated. To change an existing partner, edit it on its detail page.",
       "columnHeader": "Column",
@@ -815,9 +1106,9 @@
         "code": "The code used in MISA, up to {{codeMax}} characters: letters without accents, digits and . _ -, starting with a letter or a digit. Leave it empty and the system assigns one. Example: DT00125",
         "name": "Required. The full name on the business registration or identity document",
         "shortName": "A short name to find the partner quickly",
-        "kind": "Required. Type Organization or Individual",
-        "isForeign": "Type x for a partner abroad; the tax code is then optional",
-        "taxCode": "Required for a domestic organization. Domestic organization: 10 digits, or the form 0123456789-001. Domestic individual: 10 or 12 digits. Foreign partner: the tax or business registration number of its country",
+        "kind": "Required. Type Organization or Individual; a household business or a sole trader is an Individual",
+        "isForeign": "Type x for a partner abroad",
+        "taxCode": "Leave it empty when there is none yet, and add it later with Edit on the partner's detail page. Domestic organization: 10 digits, or the form 0123456789-001. Domestic individual: 10 or 12 digits. Foreign partner: the tax or business registration number of its country",
         "isCustomer": "Type x if you sell to the partner. Every partner is a customer, a supplier, or both",
         "isSupplier": "Type x if you buy from the partner",
         "address": "The address printed on invoices",
@@ -829,8 +1120,8 @@
         "identityNo": "Individuals only: citizen identity number or passport number",
         "groupCodes": "Codes of active partner groups, as in the catalog. Separate several groups with commas, at most {{groupsMax}}. Example: VT, XD",
         "note": "A remark about the partner. Example: Bank transfer only",
-        "bankShortName": "The short name of a domestic bank, as in the bank picker of Finny. Example: Vietcombank. To add an account, fill in Bank, Account number and Account holder. The file takes no account at a foreign bank: add such an account on the partner's detail page",
-        "bankAccountNo": "Required with an account. Digits only, 6 to 20 digits",
+        "bankShortName": "The short name of a domestic bank, as in the bank picker of Finny. Example: Vietcombank. To add an account, fill in Bank, Account number and Account holder. With a wrong account the partner is still added, only without it. The file takes no account at a foreign bank: add such an account on the partner's detail page",
+        "bankAccountNo": "Required with an account. Letters without marks and digits, at most 34 of them",
         "bankAccountHolder": "Required with an account. The name on the account",
         "bankBranch": "Optional. The branch that holds the account"
       }

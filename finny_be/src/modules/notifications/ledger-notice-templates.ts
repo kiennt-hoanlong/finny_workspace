@@ -101,7 +101,7 @@ const describeTampering = (notice: ILedgerTamperNotice): string => {
     case ELedgerCheckType.EntryChecksum:
       return `${books} bị sửa ngoài Finny: bút toán ${listNumbers(notice)} có mã kiểm tra khác mã đã lưu`;
     case ELedgerCheckType.PeriodChecksum:
-      return `${books} bị sửa ngoài Finny: mã kiểm tra sổ của kỳ khác mã đã lưu lúc khóa kỳ`;
+      return `${books} đã khóa bị sửa ngoài Finny: mã kiểm tra sổ của kỳ khác mã đã lưu`;
     case ELedgerCheckType.NumberGap:
       return `${books} thiếu số bút toán ${listNumbers(notice)}`;
   }

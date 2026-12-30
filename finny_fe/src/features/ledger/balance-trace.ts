@@ -1,6 +1,10 @@
-import { formatMonth, PARTY_BALANCES_PATH, TRIAL_BALANCE_PATH } from '@/features/journal';
+import { createSerializer } from 'nuqs';
 
-import type { IBalanceFigures, ILedgerDayRange, ILedgerRange } from '@finny/shared';
+import { PARTY_BALANCES_PATH, TRIAL_BALANCE_PATH } from '@/features/journal';
+
+import { balancesSearchParams } from './search-params';
+
+import type { EBooksVersion, IBalanceFigures, ILedgerDayRange, ILedgerRange } from '@finny/shared';
 
 import type { IPeriodRange } from './search-params';
 
@@ -30,18 +34,14 @@ export const getTraceDays = (
 ): ILedgerDayRange | null =>
   OPENING_COLUMNS.has(column) ? range.previousRange : { from: range.from, to: range.to };
 
-/** The months two days fall in: "01/2027", or "01/2027 – 03/2027" when they differ. */
-export const formatMonthRange = (fromDay: string, toDay: string): string => {
-  const from = formatMonth(fromDay);
-  const to = formatMonth(toDay);
-  return from === to ? from : `${from} – ${to}`;
+/** Adds the filters the two tabs share; the version a book opens with is left out. */
+const withBalancesParams = createSerializer(balancesSearchParams);
+
+/** The two tabs of "Số dư", each opening on the version and the periods of the other. */
+export const getBalanceTabPaths = (range: IPeriodRange | null, version: EBooksVersion) => {
+  const shared = { fromPeriod: range?.from.id, toPeriod: range?.to.id, version };
+  return {
+    trialBalance: withBalancesParams(TRIAL_BALANCE_PATH, shared),
+    partyBalances: withBalancesParams(PARTY_BALANCES_PATH, shared),
+  };
 };
-
-const withPeriods = (path: string, { from, to }: IPeriodRange): string =>
-  `${path}?${new URLSearchParams({ fromPeriod: from.id, toPeriod: to.id }).toString()}`;
-
-/** The two tabs of "Số dư", each opening on the periods of the other. */
-export const getBalanceTabPaths = (range: IPeriodRange | null) => ({
-  trialBalance: range ? withPeriods(TRIAL_BALANCE_PATH, range) : TRIAL_BALANCE_PATH,
-  partyBalances: range ? withPeriods(PARTY_BALANCES_PATH, range) : PARTY_BALANCES_PATH,
-});

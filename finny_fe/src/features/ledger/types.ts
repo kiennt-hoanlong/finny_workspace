@@ -1,7 +1,10 @@
-import type { TAccountLedgerQuery } from '@finny/shared';
+import type { TAccountLedgerExportQuery, TAccountLedgerQuery } from '@finny/shared';
 
 /** The ledger of one account: the account of the path, then the query of the route. */
 export type TAccountLedgerRequest = TAccountLedgerQuery & { accountId: string };
+
+/** Its Excel file, which names the partners by the codes on screen. */
+export type TAccountLedgerExportRequest = TAccountLedgerExportQuery & { accountId: string };
 
 /** "Xuất Excel" of one table, as the button of its page drives it. */
 export interface ILedgerExport<TFilter> {

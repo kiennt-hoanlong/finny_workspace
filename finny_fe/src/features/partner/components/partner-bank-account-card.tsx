@@ -7,24 +7,26 @@ import { useTranslation } from 'react-i18next';
 import { useWritePermission } from '@/features/access';
 import { Button, Callout, cn } from '@mindra-ui';
 
-import { getBankAccountErrorText } from '../bank-account-format';
-import {
-  usePartnerBankAccountsQuery,
-  useUpdatePartnerBankAccountMutation,
-} from '../use-partner-bank-accounts';
+import { getAddedAccountLock } from '../bank-account-format';
+import { usePartnerBankAccountChange } from '../use-partner-bank-account-change';
+import { usePartnerBankAccountsQuery } from '../use-partner-bank-accounts';
 import { AddPartnerBankAccountDialog } from './add-partner-bank-account-dialog';
 import { DeletePartnerBankAccountDialog } from './delete-partner-bank-account-dialog';
 import { EditPartnerBankAccountDialog } from './edit-partner-bank-account-dialog';
 import styles from './partner-bank-account-card.module.css';
 import { PartnerBankAccountContent } from './partner-bank-account-content';
+import { PartnerRevealButton } from './partner-reveal-button';
 import { PartnerSectionCard } from './partner-section-card';
 
-import type { IPartner, IPartnerBankAccount, IUpdatePartnerBankAccountInput } from '@finny/shared';
+import type { IPartner, IPartnerBankAccount } from '@finny/shared';
 
-import type { IPartnerBankAccountRowActions } from '../types';
+import type { IPartnerBankAccountRowActions, TDefaultAccountLock } from '../types';
+import type { IPartnerNumberReveal } from '../use-partner-number-reveal';
 
 interface IPartnerBankAccountCardProps {
   partner: IPartner;
+  /** "Hiện" of the page: the account numbers of a person come masked (QT-34). */
+  reveal: IPartnerNumberReveal;
 }
 
 /**
@@ -34,45 +36,30 @@ interface IPartnerBankAccountCardProps {
  * of an administrator lists no write cell of FIN-03 (FIN-03 §1), so they see no button. The
  * backend refuses a change (403) only when the cells changed after the session was read, and
  * each change shows that refusal. Under the accounts, the user who may add one reads how a number
- * changes: a saved one cannot (QT-27.2 b).
+ * changes: a saved one cannot (QT-27.2 b). "Hiện" shows the numbers of a person, a merged one's too
+ * (UC 4.3, 1a).
  */
-export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps) => {
+export const PartnerBankAccountCard = ({ partner, reveal }: IPartnerBankAccountCardProps) => {
   const { t } = useTranslation('partner');
   const accounts = usePartnerBankAccountsQuery(partner.id);
-  const update = useUpdatePartnerBankAccountMutation();
+  const { change, isChanging, errorText, clearError } = usePartnerBankAccountChange(partner.id);
   const canUpdate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
   const canDelete = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
   const addButtonRef = useRef<HTMLButtonElement>(null);
-  /** The add dialog, while open: whether the partner had no account at all as it opened. */
-  const [adding, setAdding] = useState<{ isFirstAccount: boolean } | null>(null);
+  /** The add dialog, while open: why the account added is the default anyway, as it opened. */
+  const [adding, setAdding] = useState<{ defaultLock?: TDefaultAccountLock } | null>(null);
   const [editing, setEditing] = useState<IPartnerBankAccount | null>(null);
   const [deleting, setDeleting] = useState<IPartnerBankAccount | null>(null);
   const isReadOnly = partner.status === EPartnerStatus.Merged;
   const canAdd = !isReadOnly && canUpdate;
   const hasRowActions = !isReadOnly && (canUpdate || canDelete);
+  const hasNumbers = accounts.data !== undefined && accounts.data.length > 0;
 
-  // "Đặt làm mặc định", "Ngừng dùng" and "Dùng lại" name the version of the row they were chosen
-  // on: once someone else has saved the account, the change is refused (409 CHANGED_SINCE_READ)
-  // and the list is read again, rather than the later click winning unseen.
-  const handleUpdate = (
-    account: IPartnerBankAccount,
-    input: IUpdatePartnerBankAccountInput,
-  ): void => {
-    update.mutate({
-      partnerId: partner.id,
-      accountId: account.id,
-      input: { ...input, expectedUpdatedAt: account.updatedAt },
-    });
-  };
-  // A dialog starts another task: the failure of an earlier menu choice is old news by then.
-  const clearUpdateError = (): void => {
-    if (update.isError) update.reset();
-  };
   const handleAdd = (): void => {
-    clearUpdateError();
-    // An inactive account counts too (QT-07 b). A list still on its way, or one that failed to
-    // be read again, is not taken as empty.
-    setAdding({ isFirstAccount: accounts.isSuccess && accounts.data.length === 0 });
+    clearError();
+    // A list still on its way, or one that failed to be read again, tells nothing: neither that
+    // the partner has no account nor that it has no default one.
+    setAdding({ defaultLock: accounts.isSuccess ? getAddedAccountLock(accounts.data) : undefined });
   };
   // The row went, and with it the button the dialog would give the focus back to. Once the
   // dialog has closed, "Thêm tài khoản" takes the focus instead of the page.
@@ -83,46 +70,51 @@ export const PartnerBankAccountCard = ({ partner }: IPartnerBankAccountCardProps
   const rowActions: IPartnerBankAccountRowActions = {
     canUpdate,
     canDelete,
-    isBusy: update.isPending,
+    isBusy: isChanging,
     onEdit: (account) => {
-      clearUpdateError();
+      clearError();
       setEditing(account);
     },
-    onUpdate: handleUpdate,
+    onUpdate: change,
     onDelete: (account) => {
-      clearUpdateError();
+      clearError();
       setDeleting(account);
     },
   };
-  const addButton = (
-    <Button ref={addButtonRef} onClick={handleAdd} size="sm" variant="outline">
-      {t('bank.add')}
-    </Button>
+  const buttons = (
+    <>
+      {reveal.canReveal && hasNumbers ? (
+        <PartnerRevealButton field={t('bank.column.accountNo')} reveal={reveal} />
+      ) : null}
+      {canAdd ? (
+        <Button ref={addButtonRef} onClick={handleAdd} size="sm" variant="outline">
+          {t('bank.add')}
+        </Button>
+      ) : null}
+    </>
   );
 
   return (
-    <PartnerSectionCard
-      isFlush
-      actions={canAdd ? addButton : undefined}
-      note={t('bank.note')}
-      title={t('bank.title')}
-    >
-      {update.isError ? (
+    <PartnerSectionCard isFlush actions={buttons} note={t('bank.note')} title={t('bank.title')}>
+      {errorText ? (
         <Callout className={styles.notice} title={t('bank.updateFailed')} tone="destructive">
-          {getBankAccountErrorText(update.error, t)}
+          {errorText}
         </Callout>
       ) : null}
       <PartnerBankAccountContent
         actions={hasRowActions ? rowActions : undefined}
         partnerId={partner.id}
+        revealed={reveal.shown}
       />
       {/* Always there, for every user and status (QT-27.2 b, UC 4.5 step 2: "luôn có"). */}
       <p className={cn(styles.hint, 'mindra-text-xs-regular')}>{t('bank.changeNumberHint')}</p>
       {adding ? (
         <AddPartnerBankAccountDialog
-          isFirstAccount={adding.isFirstAccount}
+          defaultLock={adding.defaultLock}
+          // Its row comes masked, under an "Ẩn" that would say otherwise.
+          onAdded={reveal.hide}
           onClose={() => setAdding(null)}
-          partnerId={partner.id}
+          partner={partner}
         />
       ) : null}
       {editing ? (

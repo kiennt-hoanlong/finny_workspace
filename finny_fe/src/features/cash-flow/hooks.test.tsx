@@ -26,7 +26,7 @@ import {
   useUpdateCashFlowLineMutation,
 } from './hooks';
 
-const january = { periodId: 'ap-2027-01' };
+const january = { periodId: ['ap-2027-01'] };
 const update = {
   version: 1,
   classification: ECashFlowClassification.Classified,
@@ -34,14 +34,19 @@ const update = {
   reason: null,
 };
 
+/** What the screens are told once a change is saved. */
+const onDone = vi.fn<(told: string) => void>();
+
 const CashFlowProbe = () => {
   const lines = useCashFlowLinesQuery(january);
   const line = useCashFlowLineQuery(supplierCashFlowLineFixture.id);
   const entry = useJournalEntryQuery(journalEntryDetailFixture.id);
   useAccountingOverviewQuery();
-  const change = useUpdateCashFlowLineMutation();
-  const split = useSplitCashFlowLineMutation();
-  const assign = useBulkAssignCashFlowMutation();
+  const change = useUpdateCashFlowLineMutation({ onDone: () => onDone('changed') });
+  const split = useSplitCashFlowLineMutation({ onDone: () => onDone('split') });
+  const assign = useBulkAssignCashFlowMutation({
+    onDone: ({ updated, skipped }) => onDone(`${updated.length} set, ${skipped.length} left`),
+  });
   return (
     <>
       <p>{`unclassified ${lines.data?.meta.unclassified.count}`}</p>
@@ -110,6 +115,8 @@ const status = async (text: RegExp) =>
   waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(text));
 
 describe('cash flow hooks', () => {
+  beforeEach(() => onDone.mockClear());
+
   it('reads the lines, and the page of an entry, again once an indicator is set', async () => {
     countListReads();
     renderWithProviders(<CashFlowProbe />);
@@ -129,13 +136,44 @@ describe('cash flow hooks', () => {
     press('assign');
 
     await status(/ 1$/);
+    await waitFor(() => expect(onDone.mock.calls).toEqual([['4 set, 1 left']]));
+  });
+
+  it.each([
+    ['set 07', 'changed'],
+    ['split', 'split'],
+    ['assign', '4 set, 1 left'],
+  ])('"%s" is told once the lines are read again, even on a screen left', async (button, told) => {
+    const reread = Promise.withResolvers<undefined>();
+    let reads = 0;
+    server.use(
+      http.get('*/cash-flow-lines', async () => {
+        reads += 1;
+        if (reads > 1) await reread.promise;
+        return HttpResponse.json(cashFlowLinePageFixture);
+      }),
+    );
+    const { unmount } = renderWithProviders(<CashFlowProbe />);
+    expect(await screen.findByText('unclassified 1')).toBeInTheDocument();
+
+    press(button);
+    await waitFor(() => expect(reads).toBe(2));
+    expect(onDone).not.toHaveBeenCalled();
+
+    unmount();
+    await waitFor(() => expect(onDone.mock.calls).toEqual([[told]]));
+    reread.resolve(undefined);
   });
 
   it.each([
     ['a line changed meanwhile', cashFlowRefusalFixtures.lineStale, 2],
+    ['a line changed in another tab', cashFlowRefusalFixtures.lineChangedByYou, 2],
+    ['an entry amended meanwhile', cashFlowRefusalFixtures.entryChanged, 2],
+    ['an entry amended in another tab', cashFlowRefusalFixtures.entryChangedByYou, 2],
     ['a period locked meanwhile', cashFlowRefusalFixtures.periodLocked, 2],
     ['parts that do not add up', cashFlowRefusalFixtures.splitMismatch, 1],
-  ])('after %s the lines are read %i times', async (_case, { status: code, body }, expected) => {
+  ])('reads the lines again when they are out of date: %s', async (_case, refusal, expected) => {
+    const { status: code, body } = refusal;
     const reads = countListReads();
     server.use(
       http.post('*/cash-flow-lines/:id/split', () => HttpResponse.json(body, { status: code })),

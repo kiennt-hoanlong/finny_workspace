@@ -10,19 +10,22 @@ interface IDeletePartnerDialogProps {
   /** The deletion was sent: the dialog waits for it. */
   isPending: boolean;
   error: IPartnerConfirmDialogError | null;
+  /** The same command could only be refused again (`isPartnerOutOfDate`). */
+  isConfirmDisabled?: boolean;
   onConfirm: () => void;
   /** "Không", Escape or a click outside: nothing is sent. */
   onCancel: () => void;
 }
 
 /**
- * "Xóa DT00131?" of design 4.8 step 5 (UC 4.8, step 3): what goes with the partner and cannot be
- * brought back, then "Không" and a red "Xóa". `usePartnerDeleteAction` sends the deletion.
+ * "Xóa đối tác DT00131?" (UC 4.8, step 3; design 4.8 step 5): what goes with the partner and cannot
+ * be undone, then "Không" and a red "Xóa". `usePartnerDeleteAction` sends the deletion.
  */
 export const DeletePartnerDialog = ({
   code,
   isPending,
   error,
+  isConfirmDisabled,
   onConfirm,
   onCancel,
 }: IDeletePartnerDialogProps) => {
@@ -34,6 +37,7 @@ export const DeletePartnerDialog = ({
       confirmLabel={t('detail.delete')}
       description={t('detail.deleteDescription')}
       error={error}
+      isConfirmDisabled={isConfirmDisabled}
       isPending={isPending}
       onCancel={onCancel}
       onConfirm={onConfirm}

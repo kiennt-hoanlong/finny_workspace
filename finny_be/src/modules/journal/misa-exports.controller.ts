@@ -4,6 +4,7 @@ import {
   IDEMPOTENCY_KEY_HEADER,
   IMisaExport,
   IMisaExportCheck,
+  IMisaNewPartners,
 } from '@finny/shared';
 import {
   Body,
@@ -27,8 +28,16 @@ import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
-import { MisaExportCheckResponseDto, MisaExportResponseDto } from './dto/misa-export-response.dto';
-import { MisaExportInputDto, MisaExportListQueryDto } from './dto/misa-export.dto';
+import {
+  MisaExportCheckResponseDto,
+  MisaExportResponseDto,
+  MisaNewPartnersResponseDto,
+} from './dto/misa-export-response.dto';
+import {
+  MisaExportInputDto,
+  MisaExportListQueryDto,
+  MisaPeriodQueryDto,
+} from './dto/misa-export.dto';
 import { ApiExcelFile, toExcelResponse } from './excel-response';
 import { readIdempotencyKey } from './journal-entries.controller';
 import { MisaExportsService } from './misa-exports.service';
@@ -50,6 +59,19 @@ const { Fin02 } = EAuditModule;
 @Controller('misa-exports')
 export class MisaExportsController {
   constructor(private readonly exports: MisaExportsService) {}
+
+  /** Whether MISA has to get new partners before the file of the period (QT-89, "Đối tác mới"). */
+  @ApiEnvelope(MisaNewPartnersResponseDto)
+  @RequireAccountingPermission(Fin02, EPermissionAction.Export)
+  @Get('new-partners')
+  findNewPartners(
+    @CurrentUser() user: IAuthUser,
+    @Query() { periodId }: MisaPeriodQueryDto,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IMisaNewPartners> {
+    return this.exports.findNewPartners({ user, audit, path }, periodId);
+  }
 
   /** 4.9: what an export of the period would find, without making one. */
   @ApiEnvelope(MisaExportCheckResponseDto)
@@ -81,7 +103,7 @@ export class MisaExportsController {
     return this.exports.create({ user, audit, path }, dto, readIdempotencyKey(idempotencyKey));
   }
 
-  /** 4.11: the exports of the company, on the page "Nối tài khoản MISA" (QT-89 k). */
+  /** 4.11: "Các lần đã xuất sang MISA", under the general journal (QT-89 k). */
   @ApiEnvelope(MisaExportResponseDto, { paginated: true })
   @RequireAccountingPermission(Fin02, EPermissionAction.View)
   @Get()

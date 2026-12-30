@@ -3,6 +3,7 @@ import {
   EPartnerKind,
   EPartnerSearchMatchField,
   IPartnerSearchMatch,
+  maskPartnerNumber,
   normalizeBankAccountNo,
   normalizeIdentityNo,
 } from '@finny/shared';
@@ -32,11 +33,20 @@ interface IFoundRow {
 
 const FIELD_ORDER: readonly EPartnerSearchMatchField[] = Object.values(EPartnerSearchMatchField);
 
-/** A person's ID and account numbers show their last 4 characters in the list too (QT-34 a). */
-const MASKED_FIELDS: ReadonlySet<EPartnerSearchMatchField> = new Set([
-  EPartnerSearchMatchField.IdentityNo,
-  EPartnerSearchMatchField.BankAccount,
-]);
+/**
+ * A person's ID and account numbers show their last 4 characters in the list too (QT-34 a). An ID
+ * number is a person's whatever the partner is now.
+ */
+const showMatched = (
+  field: EPartnerSearchMatchField,
+  value: string,
+  kind: EPartnerKind,
+): string => {
+  if (field === EPartnerSearchMatchField.IdentityNo) {
+    return maskPartnerNumber(value);
+  }
+  return field === EPartnerSearchMatchField.BankAccount ? maskPersonNumber(kind, value) : value;
+};
 
 const containing = (words: string): string => `%${escapeLikePattern(words)}%`;
 
@@ -52,11 +62,11 @@ const byFieldThenValue = (first: IPartnerSearchMatch, second: IPartnerSearchMatc
 /**
  * FIN-03 UC 4.1 bước 3: the words are looked for anywhere in the code, an old code, the name, the
  * short name, an alias and the tax code, whatever their case and Vietnamese marks. An old code is
- * one the partner had before a code change (3c), or the code of a partner merged into it (3b); a
- * merged partner always points at the partner that kept it, never at another merged one. Whoever
- * may edit partners also finds them by an ID number, an account number (of an account in use or
- * not), a phone and an email. A partner found only by an old code or one of these comes with what
- * matched, so the list can say why it is there.
+ * one the partner had before a code change (3c), one of an Excel row it was chosen for (QT-22 b), or
+ * the code of a partner merged into it (3b); a merged partner always points at the partner that kept
+ * it, never at another merged one. Whoever may edit partners also finds them by an ID number, an
+ * account number (of an account in use or not), a phone and an email. A partner found only by an old
+ * code or one of these comes with what matched, so the list can say why it is there.
  */
 @Injectable()
 export class PartnerSearchService {
@@ -84,6 +94,10 @@ export class PartnerSearchService {
       WHERE c."status" = ${EPartnerCodeChangeStatus.Approved}::"PartnerCodeChangeStatus"
         AND fold_search_text(c."oldCode") LIKE n."pattern"
       UNION ALL
+      SELECT p."id", ${EPartnerSearchMatchField.OldCode}, i."code", NULL, p."kind"
+      FROM "partner_imported_codes" i JOIN "partners" p ON p."id" = i."partnerId", "needle" n
+      WHERE i."removedAt" IS NULL AND fold_search_text(i."code") LIKE n."pattern"
+      UNION ALL
       SELECT p."id", ${EPartnerSearchMatchField.MergedCode}, m."code", NULL, p."kind"
       FROM "partners" m JOIN "partners" p ON p."id" = m."mergedIntoId", "needle" n
       WHERE fold_search_text(m."code") LIKE n."pattern"
@@ -95,7 +109,8 @@ export class PartnerSearchService {
 /** UNION ALL branches for the fields only whoever may edit partners searches. */
 const privateFieldsSql = (words: string): Prisma.Sql => {
   const identityNo = containing(normalizeIdentityNo(words));
-  const accountNo = containing(normalizeBankAccountNo(words));
+  // A number is often looked for as a bank statement prints it, in groups.
+  const accountNo = containing(normalizeBankAccountNo(words.replace(/\s/g, '')));
   const phone = toPhoneKey(words);
   return Prisma.sql`
     UNION ALL
@@ -140,7 +155,7 @@ const toSearch = (rows: readonly IFoundRow[]): IPartnerSearch => {
     const found = matches.get(id) ?? [];
     const match = {
       field,
-      value: MASKED_FIELDS.has(field) ? maskPersonNumber(kind, value) : value,
+      value: showMatched(field, value, kind),
       bankName,
     };
     // An old code taken back, or the same number twice among a person's ID numbers.

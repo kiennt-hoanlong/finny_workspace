@@ -32,6 +32,17 @@
   }
 }
 
+/* The buttons stay side by side: on a phone they go together to a line of their own. */
+.actions {
+  display: flex;
+  gap: var(--mindra-space-2);
+}
+
+/* The card had buttons to offer, and this user may press none. */
+.actions:empty {
+  display: none;
+}
+
 .body {
   display: flex;
   flex-direction: column;

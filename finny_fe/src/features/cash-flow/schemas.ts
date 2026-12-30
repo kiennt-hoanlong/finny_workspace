@@ -56,11 +56,15 @@ export const cashFlowLineViewSchema = z.object({
   payrollMasked: z.boolean(),
 }) satisfies z.ZodType<ICashFlowLineView>;
 
+const unclassifiedSchema = z.object({ count: z.number(), amount: z.number() });
+
 const cashFlowLineListMetaSchema = paginationMetaSchema.extend({
-  unclassified: z.object({ count: z.number(), amount: z.number() }),
+  unclassified: unclassifiedSchema,
+  // Not sent by a backend before v0.4.0.
+  unclassifiedByPeriod: z.array(unclassifiedSchema.extend({ period: periodSchema })).default([]),
 }) satisfies z.ZodType<ICashFlowLineListMeta>;
 
-/** Route 6.1: one page of the cash lines of a period. */
+/** Route 6.1: one page of the cash lines of the periods asked for. */
 export const cashFlowLinePageSchema = z.object({
   items: z.array(cashFlowLineViewSchema),
   meta: cashFlowLineListMetaSchema,
@@ -109,6 +113,8 @@ export const bulkAssignCashFlowResultSchema = z.object({
       reason: z.enum(ECashFlowSkipReason),
       entryNumber: z.string().nullable(),
       period: periodSchema.nullable(),
+      // Not sent by a backend before v0.4.0.
+      changedByYou: z.boolean().default(false),
     }),
   ),
 }) satisfies z.ZodType<IBulkAssignCashFlowResult>;

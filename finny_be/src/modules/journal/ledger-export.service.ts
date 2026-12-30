@@ -2,6 +2,8 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EBooksVersion,
+  ELedgerPartnerCode,
   ELedgerPartnerScope,
   ELedgerPartyKind,
   ILedgerParty,
@@ -16,6 +18,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { AccountLedgerService, ILedgerBook, TAccountLedgerAsk } from './account-ledger.service';
+import { readBookIssuer } from './book-issuer';
 import { IExcelFile } from './excel-response';
 import { LedgerBalanceTablesService } from './ledger-balance-tables.service';
 import { ledgerErrors } from './ledger-books.errors';
@@ -47,6 +50,9 @@ const PARTY_KIND_LABELS: Readonly<Record<ELedgerPartyKind, string>> = {
 
 const CODED_REF = { code: true, name: true } as const;
 
+/** What the file of a ledger is asked for: the ledger, and the codes it names the partners by. */
+type TLedgerExportAsk = TAccountLedgerAsk & { partnerCode?: ELedgerPartnerCode };
+
 /**
  * Routes 5.5 (QT-38): the Excel file of a ledger or of a balance table. Each is written from the
  * very answer of its read route, so pay hidden on the screen is hidden in the file (QT-59 d), and
@@ -64,7 +70,7 @@ export class LedgerExportService {
   async exportLedger(
     user: IAuthUser,
     accountId: string,
-    ask: TAccountLedgerAsk,
+    { partnerCode = ELedgerPartnerCode.Current, ...ask }: TLedgerExportAsk,
     audit: IAuditContext,
   ): Promise<IExcelFile> {
     const book = await this.ledgers.readBook(user, accountId, ask);
@@ -76,11 +82,12 @@ export class LedgerExportService {
     );
     return this.write(user, audit, {
       fileName: ledgerFileNames.ledger(ledger, isNarrowed),
-      filters: labels,
-      toSheet: (head) => composeLedgerSheet(ledger, isNarrowed, head),
+      version: ask.version,
+      filters: [...labels, ...labelsOfPartnerCode(partnerCode)],
+      toSheet: (head) => composeLedgerSheet(ledger, { isNarrowed, partnerCode }, head),
       record: {
         screen: 'ACCOUNT_LEDGER',
-        filter: { accountId, ...ask },
+        filter: { accountId, ...ask, partnerCode },
         rowCount: ledger.lines.length,
       },
     });
@@ -94,6 +101,7 @@ export class LedgerExportService {
     const table = await this.tables.readTrialBalance(user, query);
     return this.write(user, audit, {
       fileName: ledgerFileNames.trialBalance(table),
+      version: query.version,
       filters: labelsOfTable(query),
       toSheet: (head) => composeTrialBalanceSheet(table, query.currencyCode, head),
       record: { screen: 'TRIAL_BALANCE', filter: { ...query }, rowCount: table.rows.length },
@@ -108,6 +116,7 @@ export class LedgerExportService {
     const table = await this.tables.readPartyBalances(user, query);
     return this.write(user, audit, {
       fileName: ledgerFileNames.partyBalances(table),
+      version: query.version,
       filters: labelsOfTable(query),
       toSheet: (head) => composePartyBalancesSheet(table, query.currencyCode, head),
       record: { screen: 'PARTY_BALANCES', filter: { ...query }, rowCount: table.rows.length },
@@ -119,6 +128,7 @@ export class LedgerExportService {
     audit: IAuditContext,
     file: {
       fileName: string;
+      version: EBooksVersion | undefined;
       filters: readonly IFilterLabel[];
       toSheet: (head: ILedgerFileHead) => TLedgerSheet;
       record: IExportRecord;
@@ -127,15 +137,12 @@ export class LedgerExportService {
     if (file.record.rowCount === 0) {
       throw ledgerErrors.exportEmpty();
     }
-    const companyId = workingCompanyOf(user);
-    const [company, exporter] = await Promise.all([
-      this.prisma.company.findUniqueOrThrow({ where: { id: companyId }, select: { name: true } }),
-      this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { name: true } }),
-    ]);
+    const { companyId, companyName, userName } = await readBookIssuer(this.prisma, user);
     const sheet = file.toSheet({
-      companyName: company.name,
+      companyName,
+      version: file.version ?? EBooksVersion.Original,
       filters: file.filters,
-      exportedBy: exporter.name,
+      exportedBy: userName,
       exportedAt: new Date(),
     });
     const bytes = await writeXlsxFile([sheet]).toBuffer();
@@ -202,6 +209,11 @@ const labelOf = (label: string, ref: Pick<ILedgerParty, 'code' | 'name'> | null)
 const labelsOfPartnerScope = (scope: ELedgerPartnerScope | undefined): IFilterLabel[] =>
   scope === ELedgerPartnerScope.OriginalOnly
     ? [{ label: 'Đối tác bị gộp', value: 'Theo mã gốc' }]
+    : [];
+
+const labelsOfPartnerCode = (partnerCode: ELedgerPartnerCode): IFilterLabel[] =>
+  partnerCode === ELedgerPartnerCode.Posted
+    ? [{ label: 'Hiện mã đối tác', value: 'Mã lúc ghi sổ' }]
     : [];
 
 const labelsOfTable = ({

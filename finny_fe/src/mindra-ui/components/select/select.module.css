@@ -50,6 +50,31 @@ button.trigger {
   color: var(--mindra-muted-foreground);
 }
 
+/* A MultiSelect is as wide as an Input: what it holds has no longest option to follow. */
+.multiple {
+  width: 100%;
+}
+
+/* On one line it is as tall as an Input, and grows with the lines of the options chosen. */
+button.growing {
+  height: auto;
+  min-height: var(--mindra-input-height);
+  padding-block: calc(
+    (var(--mindra-input-height) - var(--mindra-font-line-height-sm)) / 2 -
+      var(--mindra-input-border-width)
+  );
+}
+
+.chosen {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.placeholder {
+  color: var(--mindra-muted-foreground);
+}
+
 /* Every label stacked, zero height: its width is the widest label plus the field padding. */
 .sizer {
   display: flex;
@@ -93,6 +118,11 @@ button.trigger {
 .option[aria-disabled='true'] {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* Where several options are chosen, each has the room of its mark: the list keeps its width. */
+.listbox[aria-multiselectable='true'] .option[aria-selected='false'] {
+  padding-inline-end: calc(2 * var(--mindra-space-2) + var(--mindra-grid-icon-size));
 }
 
 .label {

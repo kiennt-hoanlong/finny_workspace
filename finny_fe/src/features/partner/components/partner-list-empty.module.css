@@ -12,7 +12,7 @@
   margin: 0;
 }
 
-/* Design 4.1, step 3: the title in the color of the text, what to do under it in grey. */
+/* Figma 738:9969: the title in the color of the text; the icon and the message are grey. */
 .title {
   color: var(--mindra-foreground);
 }

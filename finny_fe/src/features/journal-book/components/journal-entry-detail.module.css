@@ -9,3 +9,13 @@
   margin: 0;
   color: var(--mindra-muted-foreground);
 }
+
+.historyLabel {
+  margin: 0;
+}
+
+.historyEvents {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

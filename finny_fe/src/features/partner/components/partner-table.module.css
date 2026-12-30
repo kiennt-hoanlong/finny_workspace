@@ -27,7 +27,8 @@
   padding-block: var(--mindra-space-1-5);
 }
 
-/* Tablet (Figma 191:1034): 100px, 120px, 120px; the name takes the rest. */
+/* Tablet (Figma 191:1034): 100px, 120px, 120px; the name takes the rest, with the partner kept in
+   the list of the merged partners. */
 .code {
   width: 6.25rem;
 }
@@ -41,22 +42,26 @@
   display: none;
 }
 
-/* Desktop (Figma 191:858): 110px, 140px for tax code, role and phone, 130px. */
+/* Desktop (Figma 738:9643): 100px, 140px, 190px, 130px, 110px, 130px. Every column but the code and
+   the role gives up what its longest text leaves, for the name to have room at 1280px too. */
 @media (width >= 80rem) {
-  .code {
-    width: 6.875rem;
+  .taxCode {
+    width: 8rem;
   }
 
-  .taxCode,
-  .wideOnly {
-    width: 8.75rem;
+  .role {
+    width: 12rem;
+  }
+
+  .phone {
+    width: 7.5rem;
+  }
+
+  .source {
+    width: 6.5rem;
   }
 
   .wideOnly {
     display: table-cell;
-  }
-
-  .status {
-    width: 8.125rem;
   }
 }

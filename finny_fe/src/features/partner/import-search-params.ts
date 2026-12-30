@@ -1,6 +1,7 @@
 import { EPartnerImportSource, PARTNER_IMPORT_REVIEW_RESULTS } from '@finny/shared';
-import { parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
+import { createSerializer, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
 
+import { IMPORT_PARTNERS_PATH } from './config';
 import { PARTNER_FILTER_ALL } from './search-params';
 
 import type { IPartnerImportRowQuery } from '@finny/shared';
@@ -32,13 +33,16 @@ export const PARTNER_IMPORT_PAGE_SIZE = 20;
 /** Rows a page of the "Dòng chờ chọn" tab lists: each is a card with its own choices. */
 export const PARTNER_IMPORT_PENDING_PAGE_SIZE = 10;
 
-/** The API's largest page: the codes an import gave, the imports the run filter offers. */
+/**
+ * The API's largest page: the codes an import gave, its rows without their bank account, the
+ * imports the run filter offers.
+ */
 export const PARTNER_IMPORT_MAX_PAGE_SIZE = 100;
 
 /**
  * URL state of the import page. "Lượt nhập": the page of imports, the import shown under the
- * list (none shows the newest), and which of its rows are listed. "Dòng chờ chọn": the source and
- * the import the rows are narrowed to, and the page.
+ * list (none shows the newest), which of its rows are listed, and the page of those without their
+ * bank account. "Dòng chờ chọn": the source and the import the rows are narrowed to, and the page.
  */
 export const partnerImportSearchParams = {
   tab: parseAsStringLiteral(PARTNER_IMPORT_TABS).withDefault('runs'),
@@ -46,6 +50,7 @@ export const partnerImportSearchParams = {
   run: parseAsString.withDefault(''),
   result: parseAsStringLiteral(PARTNER_IMPORT_REVIEW_FILTERS).withDefault(PARTNER_FILTER_ALL),
   rowsPage: parseAsInteger.withDefault(1),
+  accountsPage: parseAsInteger.withDefault(1),
   pendingSource: parseAsStringLiteral(PARTNER_IMPORT_SOURCE_FILTERS).withDefault(
     PARTNER_FILTER_ALL,
   ),
@@ -54,6 +59,22 @@ export const partnerImportSearchParams = {
 };
 
 export type TPartnerImportParams = inferParserType<typeof partnerImportSearchParams>;
+
+/** Another import under the list: all the rows it did not write, each of its lists from the start. */
+export const toShownPartnerImport = (
+  run: string,
+): Pick<TPartnerImportParams, 'run' | 'result' | 'rowsPage' | 'accountsPage'> => ({
+  run,
+  result: PARTNER_FILTER_ALL,
+  rowsPage: 1,
+  accountsPage: 1,
+});
+
+const serializePartnerImport = createSerializer(partnerImportSearchParams);
+
+/** The import page with the result of one import under the list, whatever page lists it. */
+export const getPartnerImportRunPath = (run: string): string =>
+  serializePartnerImport(IMPORT_PARTNERS_PATH, { run });
 
 /** The rows to ask the API for when the filter reads `value`: no result asks for all three. */
 export const toPartnerImportRowQuery = (

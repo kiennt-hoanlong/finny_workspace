@@ -1,8 +1,8 @@
-import { useHoldEscape } from '@/lib';
+import { useFocusAfterSend, useHoldEscape } from '@/lib';
 import {
-  AlertTriangleIcon,
   Button,
   Callout,
+  cn,
   Dialog,
   DialogDescription,
   DialogFooter,
@@ -19,16 +19,17 @@ import type { IPayrollImportActionProblem } from '../use-payroll-import-action-p
 
 interface IPayrollConfirmDialogProps {
   title: string;
-  description: string;
-  /** "Hủy" before posting (design 4.16 bước 5), "Đóng" before cancelling or deleting (bước 7, 8). */
+  /** What comes of it, one sentence a line. */
+  consequences?: string[];
+  /** Which import of the month it is, in small print. */
+  note?: string;
+  /** "Không". */
   closeLabel: string;
   confirmLabel: string;
   /** The confirm button while the request runs, e.g. "Đang ghi sổ…". */
   pendingLabel: string;
-  /** Red, with the warning sign of bước 8, for what cannot be undone. */
+  /** Red for what cannot be undone. */
   tone?: 'default' | 'destructive';
-  /** The warning sign of design 4.16 bước 8 above the title. */
-  isWarning?: boolean;
   /** The request was sent: it cannot be called back, so the dialog waits for it. */
   isPending: boolean;
   problem: IPayrollImportActionProblem | null;
@@ -41,18 +42,18 @@ interface IPayrollConfirmDialogProps {
 }
 
 /**
- * The question asked before posting, cancelling or deleting a whole import (design 4.16 bước 5, 7
- * and 8: 512px wide, the title, one sentence, the two buttons at the right). What was refused
- * stays in it above the buttons, with the entries at fault.
+ * The question asked before posting, cancelling or deleting a whole import (design 4.16, Figma
+ * 1665:235481, 1665:235673 and 1665:235774: 512px wide, the title, what comes of it, the two
+ * buttons at the right). What was refused stays in it above the buttons, with the entries at fault.
  */
 export const PayrollConfirmDialog = ({
   title,
-  description,
+  consequences = [],
+  note,
   closeLabel,
   confirmLabel,
   pendingLabel,
   tone = 'default',
-  isWarning = false,
   isPending,
   problem,
   children,
@@ -60,6 +61,7 @@ export const PayrollConfirmDialog = ({
   onClose,
 }: IPayrollConfirmDialogProps) => {
   useHoldEscape(isPending);
+  useFocusAfterSend(isPending);
   const handleOpenChange = (): void => {
     if (!isPending) onClose();
   };
@@ -72,9 +74,15 @@ export const PayrollConfirmDialog = ({
     <Dialog open onOpenChange={handleOpenChange}>
       <form noValidate className={styles.form} onSubmit={handleSubmit}>
         <DialogHeader>
-          {isWarning ? <AlertTriangleIcon className={styles.warning} /> : null}
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          {consequences.length > 0 ? (
+            <DialogDescription className={styles.consequences}>
+              {consequences.map((sentence) => (
+                <span key={sentence}>{sentence}</span>
+              ))}
+            </DialogDescription>
+          ) : null}
+          {note ? <p className={cn(styles.note, 'mindra-text-xs-regular')}>{note}</p> : null}
         </DialogHeader>
         {children}
         {problem ? (

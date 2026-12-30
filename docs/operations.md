@@ -101,6 +101,8 @@ Không sửa file migration đã merge. Cần đổi thì viết migration mới
 
 Trường mới trong response cũng theo tinh thần này: backend và frontend không lên cùng một lúc, nên schema của frontend đặt giá trị mặc định cho trường mà bản backend trước chưa trả. Ví dụ `isActiveDirector` của phiên (FIN-01 QT-10a f) thiếu thì coi là `false`: Tổng giám đốc chưa có lối vào danh sách Người dùng cho tới khi cả hai app đã lên, còn lại chạy như trước. Vì vậy không cần deploy theo thứ tự nào.
 
+Ngoại lệ đã có: từ migration `20261230130000_fin13_payroll_by_employee`, web cần backend cùng bản. Hộp "Nhập bảng lương" gửi thêm tám ô tài khoản mà backend trước đó từ chối, nên mọi lần nhập đều lỗi. Hai app lên trong một lần deploy thì không phải làm gì. Đưa từng app lên bằng tay thì backend trước, web sau. Thẻ trình duyệt mở từ trước lần deploy đó vẫn mở được lần nhập, nhưng ghi lý do bỏ qua theo hai lý do của bản cũ và báo đã ghi sổ đủ cả khi còn bút toán nháp: nhắc người dùng tải lại trang.
+
 ### Sau khi quay về bản backend trước `20261227090000_fin01_emergency_lock_flag` rồi lên lại
 
 Cột `users.isEmergencyLocked` cho biết lần khóa hiện tại có phải khóa khẩn của Tổng giám đốc hay không; tài khoản bị khóa khẩn chỉ mở được bằng [lệnh quản trị theo văn bản](#14-lệnh-quản-trị-theo-văn-bản) (FIN-01 QT-10a e). Bản backend trước migration này không biết cột đó: trong lúc nó chạy, một lần khóa khẩn không được đánh dấu, và dấu cũ có thể còn trên tài khoản đã mở hoặc đã khóa lại bằng tay. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần. Nó tính lại dấu từ nhật ký, chỉ đổi dòng đang sai (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
@@ -175,6 +177,151 @@ WHERE l."id" = "renamed"."id"
   );
 ```
 
+### Sau khi quay về bản backend trước `20261230090000_fin03_partner_imported_codes` rồi lên lại
+
+Bảng `partner_imported_codes` giữ mã của dòng nhập Excel đã chọn "Dùng đối tác này", làm mã cũ của đối tác được chọn (FIN-03 QT-22 b). Bản backend trước migration này không đọc bảng đó: trong lúc nó chạy, mã ấy có thể được đặt cho một đối tác khác, và về sau gõ mã đó vào ô tìm sẽ ra hai đối tác. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Câu lệnh chỉ đọc.
+
+```sql
+SELECT kept."code", holder."code" AS "partnerWithTheOldCode", taker."name" AS "partnerCarryingIt"
+FROM "partner_imported_codes" AS kept
+JOIN "partners" AS holder ON holder."id" = kept."partnerId"
+JOIN "partners" AS taker ON taker."code" = kept."code" AND taker."id" <> kept."partnerId"
+WHERE kept."removedAt" IS NULL;
+```
+
+Không ra dòng nào thì không phải làm gì. Có dòng thì mở trang chi tiết của đối tác ở cột `partnerWithTheOldCode`, bấm **Xóa** bên cạnh mã đó ở mục Mã cũ. Từ đó mã chỉ còn của đối tác đang mang nó, và lần xóa có trong nhật ký.
+
+Dòng nhập được chọn "Dùng đối tác này" trong lúc bản cũ chạy không để lại mã cũ, như các dòng đã chọn trước bản này.
+
+### Sau khi quay về bản backend trước `20261230100000_fin13_typed_document_numbers` rồi lên lại
+
+Từ migration này, bút toán của hai đối tác khác nhau được mang cùng một số chứng từ gõ tay (FIN-13 QT-09 c), nên ràng buộc cũ của database trên số chứng từ không còn. Bản backend trước đó vẫn tự chặn số gõ tay bị trùng, nhưng lúc hệ thống cấp số thì bản đó dựa vào ràng buộc cũ: trong lúc nó chạy, hệ thống có thể cấp lại một số đã có người gõ tay. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây trong `psql` (cách mở ở mục trên) để tìm các cặp trùng đó. Câu lệnh chỉ đọc; không ra dòng nào nghĩa là không có gì phải sửa.
+
+```sql
+SELECT s."companyId", s."documentNumber", s."entryNumber" AS "systemEntry", t."entryNumber" AS "typedEntry"
+FROM "journal_entries" AS s
+JOIN "journal_entries" AS t
+  ON t."companyId" = s."companyId"
+ AND t."documentTypeId" = s."documentTypeId"
+ AND t."documentCycleKey" = s."documentCycleKey"
+ AND t."documentNumber" = s."documentNumber"
+WHERE s."origin" = 'MANUAL' AND s."documentNumberSource" = 'SYSTEM' AND s."status" = 'POSTED'
+  AND t."origin" = 'MANUAL' AND t."documentNumberSource" = 'MANUAL' AND t."status" = 'POSTED'
+ORDER BY s."companyId", s."documentNumber";
+```
+
+Có dòng nào thì báo kế toán hủy bút toán ở cột `systemEntry` rồi lập lại: bản mới cấp số kế tiếp chưa ai dùng. Bút toán đó thuộc kỳ đã khóa thì mở lại kỳ đó rồi mới hủy được; các kỳ khóa sau nó phải mở trước, từ kỳ sau cùng lùi về. Năm của bút toán đã phát hành báo cáo tài chính thì không hủy được, kể cả khi đã mở lại kỳ: để nguyên, sổ vẫn đúng, chỉ có hai bút toán mang cùng số chứng từ.
+
+### Không quay về bản backend trước `20261230110000_fin13_entry_import_enums` khi đã có lần nhập bút toán nhập bù
+
+Từ migration này, bút toán lập từ tệp nhập bù mang nguồn gốc `ENTRY_IMPORT` (FIN-13 UC 4.17). Bản backend trước đó không biết giá trị này và trả lỗi 500 mỗi khi phần đang đọc có một bút toán như vậy, dù còn Nháp: danh sách bút toán, trang chi tiết, sửa và ghi sổ, sổ chi tiết tài khoản, lưu chuyển tiền, khóa kỳ, version MISA, lượt kiểm sổ ban đêm. Dữ liệu không hỏng: bản mới chạy lại là đọc được như cũ, không phải chạy câu lệnh nào.
+
+Vì vậy trước khi quay về, đếm số lần nhập trong `psql` (cách mở ở mục trên):
+
+```sql
+SELECT count(*) FROM "entry_imports";
+```
+
+Ra 0 thì quay về được. Khác 0 thì không quay về, mà sửa lỗi bằng một bản mới hơn.
+
+Lúc đưa bản có migration này lên, tab trình duyệt mở từ trước còn chạy code cũ của trang web và cũng không đọc được các bút toán đó: nhắc người dùng tải lại trang.
+
+### Sau khi quay về bản backend trước `20261230130000_fin13_payroll_by_employee` rồi lên lại
+
+Từ migration này, bảng lương nhập bù được nhận theo từng nhân viên (FIN-13 4.16): dòng sai trong tệp bị bỏ qua, các dòng còn lại vẫn thành bút toán nháp, và nháp nào đủ điều kiện thì ghi sổ trước. Bảng `payroll_import_rows` giữ từng dòng của tệp, bảng `payroll_import_marks` giữ các chỗ phòng ban còn thiếu hoặc không dùng được. Bản backend trước đó không đọc hai bảng này, và coi lần nhập đã ghi sổ là lần không còn nháp nào. Trong lúc nó chạy, hai việc có thể xảy ra mà không ai được báo:
+
+- Hủy một lần nhập mới ghi sổ được một phần, hoặc hủy riêng bút toán đã ghi sổ cuối cùng của lần đó, thì các nháp chưa ghi sổ vẫn còn trong lần nhập đã hủy.
+- Nháp có mã phòng ban không dùng được vẫn ghi sổ được với phòng ban để trống, nếu tài khoản của dòng không bắt buộc phòng ban.
+
+Sau khi bản mới chạy lại, chạy hai câu lệnh dưới đây trong `psql` (cách mở ở mục trên). Cả hai chỉ đọc; không ra dòng nào nghĩa là không có gì phải sửa.
+
+```sql
+-- Drafts left in a cancelled import.
+SELECT p."companyId", to_char(p."salaryMonth", 'MM/YYYY') AS "salaryMonth", e."id" AS "draftId"
+FROM "payroll_imports" AS p
+JOIN "journal_entries" AS e ON e."payrollImportId" = p."id" AND e."status" = 'DRAFT'
+WHERE p."status" = 'CANCELLED'
+ORDER BY p."companyId", p."salaryMonth", e."id";
+
+-- Entries posted without the department their row of the file named.
+SELECT e."companyId", e."entryNumber", l."lineNo", m."params" ->> 'departmentCode' AS "departmentInFile"
+FROM "payroll_import_marks" AS m
+JOIN "journal_entries" AS e ON e."id" = m."journalEntryId" AND e."status" = 'POSTED'
+JOIN "journal_entry_lines" AS l ON l."id" = m."lineId" AND l."departmentId" IS NULL
+WHERE m."code" = 'DEPARTMENT_INVALID' AND m."dismissedAt" IS NULL
+ORDER BY e."companyId", e."entryNumber", l."lineNo";
+```
+
+Câu thứ nhất có dòng thì báo kế toán mở từng nháp đó ở thẻ **Bút toán nháp và đã hủy** của Sổ Nhật ký chung rồi xóa; bản mới không cho ghi sổ nháp của lần nhập đã hủy. Câu thứ hai có dòng thì báo kế toán mở bút toán đó: cần phòng ban thì sửa bút toán để điền, không cần thì để nguyên.
+
+Lần nhập do bản mới lập mà bản cũ mở ra thì chỉ có số nhân viên bị bỏ qua, không có danh sách, và phần nháp còn lại không ghi sổ tiếp được; bản mới chạy lại thì đủ. Riêng lần nhập không nhận được nhân viên nào thì bản cũ báo lỗi hệ thống (500) khi bấm ghi sổ, và coi tháng lương đó đã có lần nhập nên từ chối tệp mới: xóa lần nhập đó rồi nhập lại. Lần nhập lập trong lúc bản cũ chạy thì bản mới đọc như các lần nhập trước đó: cột Lương và Phụ cấp hiện dấu gạch ngang, không phải sửa gì.
+
+Khi chỉ quay một app về bản cũ bằng tay thì quay cả hai: hộp nhập bảng lương của bản mới gửi thêm tám ô tài khoản, bản backend cũ không biết các ô đó nên từ chối cả yêu cầu.
+
+### Sau khi quay về bản backend trước `20261230130100_fin13_payroll_month_by_employee` rồi lên lại
+
+Từ migration này, một tháng được nhập nhiều tệp lương, mỗi nhân viên có một bút toán lương còn hiệu lực trong tháng (FIN-13 4.16, ngoại lệ 2i). Cột `journal_entries.payrollMonth` giữ tháng lương của từng bút toán, để trống khi lần nhập đã hủy; ràng buộc của database trên cột này chặn hai người cùng nhập một nhân viên một lúc. Bản backend trước đó không ghi cột này. Sau khi bản mới chạy lại, chạy lần lượt ba câu lệnh dưới đây trong `psql` (cách mở ở mục trên). Hai câu `UPDATE` chỉ đổi dòng đang sai (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
+
+Câu thứ nhất bỏ tháng ở các lần nhập mà bản cũ đã hủy. Câu này phải chạy trước câu thứ ba, vì lần nhập thay cho nó có thể có cùng nhân viên:
+
+```sql
+UPDATE "journal_entries" AS e
+SET "payrollMonth" = NULL
+FROM "payroll_imports" AS p
+WHERE p."id" = e."payrollImportId" AND p."status" = 'CANCELLED' AND e."payrollMonth" IS NOT NULL;
+```
+
+Câu thứ hai chỉ đọc: tìm nhân viên có hai bút toán lương còn hiệu lực trong một tháng, do hai người nhập cùng lúc trong khi bản cũ chạy:
+
+```sql
+SELECT e."companyId", to_char(p."salaryMonth", 'MM/YYYY') AS "salaryMonth", n."code" AS "employeeCode",
+  array_agg(COALESCE(e."entryNumber", 'nháp ' || e."id") ORDER BY e."createdAt") AS "entries"
+FROM "journal_entries" AS e
+JOIN "payroll_imports" AS p ON p."id" = e."payrollImportId" AND p."status" <> 'CANCELLED'
+JOIN "employees" AS n ON n."id" = e."payrollEmployeeId"
+WHERE e."status" <> 'CANCELLED'
+GROUP BY e."companyId", p."salaryMonth", n."code"
+HAVING count(*) > 1
+ORDER BY e."companyId", p."salaryMonth", n."code";
+```
+
+Có dòng nào thì báo kế toán giữ một bút toán của nhân viên đó, xóa hoặc hủy các bút toán còn lại, rồi mới chạy câu thứ ba. Còn dòng nào mà vẫn chạy thì câu thứ ba báo lỗi `duplicate key` và không sửa gì.
+
+```sql
+UPDATE "journal_entries" AS e
+SET "payrollMonth" = p."salaryMonth"
+FROM "payroll_imports" AS p
+WHERE p."id" = e."payrollImportId" AND p."status" <> 'CANCELLED'
+  AND e."payrollMonth" IS DISTINCT FROM p."salaryMonth";
+```
+
+Chưa chạy các câu lệnh này thì bản mới vẫn bỏ qua đúng nhân viên đã có lương, vì phép kiểm đọc tháng của lần nhập. Chỉ có một việc bị kẹt cho tới khi chạy xong: nhân viên còn nháp hoặc bút toán đã bị đảo trong một lần nhập mà bản cũ đã hủy thì nhập lại sẽ báo lỗi.
+
+### Sau khi quay về bản backend trước `20261230140000_fin13_payroll_source_month` rồi lên lại
+
+Từ migration này, bút toán sinh ra từ một bút toán lương nhập bù (bút toán đảo, bản "Lập lại bút toán đúng", bản "Nhân bản", kể cả bản chép của bản chép) được che với người không được xem lương từng người, như chính bút toán lương đó (FIN-13, mục "Ai thấy số liệu và dòng lương"). Cột `journal_entries.payrollSourceMonth` giữ tháng lương của bút toán lương đầu tiên. Bản backend trước đó không ghi cột này, nên bút toán đảo hoặc bản chép lập trong lúc nó chạy vẫn hiện mã nhân viên và số tiền cho mọi người có quyền Xem. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Nó chỉ điền dòng còn thiếu (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
+
+```sql
+WITH RECURSIVE "made" ("id", "sourceId") AS (
+    SELECT "id", "reversesEntryId" FROM "journal_entries" WHERE "reversesEntryId" IS NOT NULL
+    UNION ALL
+    SELECT "id", "copiedFromEntryId" FROM "journal_entries" WHERE "copiedFromEntryId" IS NOT NULL
+), "about_pay" ("id", "month") AS (
+    SELECT e."id", COALESCE(e."payrollSourceMonth", p."salaryMonth")
+    FROM "journal_entries" AS e
+    LEFT JOIN "payroll_imports" AS p ON p."id" = e."payrollImportId"
+    WHERE e."payrollSourceMonth" IS NOT NULL OR e."payrollImportId" IS NOT NULL
+    UNION
+    SELECT m."id", a."month" FROM "about_pay" AS a JOIN "made" AS m ON m."sourceId" = a."id"
+)
+UPDATE "journal_entries" AS e
+SET "payrollSourceMonth" = a."month"
+FROM "about_pay" AS a
+WHERE a."id" = e."id" AND e."payrollImportId" IS NULL AND e."payrollSourceMonth" IS NULL;
+```
+
+Câu lệnh lần từ bút toán gốc tới bản chép. Bản chép từ một bút toán nháp đã bị xóa trong lúc bản cũ chạy thì không còn dấu để lần ra.
+
 ### Migration nạp sẵn của FIN-02
 
 Migration nạp sẵn của FIN-02 (chỉ tiêu báo cáo, dòng gắn, dòng nối: `20261223090100`, `20261223090200`) nối dữ liệu với tài khoản dùng chung theo số hiệu. Database không còn tài khoản đó thì dòng bị bỏ qua, migration vẫn chạy xong. `prisma migrate deploy` không in dòng nào bị bỏ qua; Postgres ghi mức `WARNING` vào log máy chủ. Sau lần deploy có hai migration này, xem log rồi thêm tay các dòng thiếu ở màn Chỉ tiêu báo cáo và Nối lưu chuyển tiền:
@@ -189,6 +336,7 @@ docker compose logs postgres 2>&1 | grep 'nap-san-'
 | --- | --- | --- |
 | `integration` | `be-ci.yml` | áp toàn bộ migration lên một Postgres trống; so schema thu được với `schema.prisma` (lệch là đỏ: sửa schema mà quên tạo migration, hoặc sửa tay file migration); chạy test e2e trên Postgres và Redis thật |
 | `audit` | `be-ci.yml`, `fe-ci.yml` | `pnpm audit --prod --audit-level high`: lỗ hổng mức high trở lên trong dependency của bản chạy thật |
+| `build` | `be-ci.yml` | build backend, chạy thử bản build bằng `pnpm check-build` ([mục 15](#15-tiến-trình-đọc-tệp-excel)), rồi build image |
 
 Chạy các kiểm tra của job `integration` trên máy:
 
@@ -378,7 +526,9 @@ Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị c
 | `linked-employee-names` | hồ sơ nhân viên đã nối tài khoản mà còn họ tên cũ thì lấy họ tên của tài khoản (TASK-1419). Số dòng tùy dữ liệu; chứng từ đã ghi giữ họ tên cũ |
 | `hr-department-flag` | Bộ phận Nhân sự của Hoàn Long mang dấu Là Bộ phận Nhân sự: 0 hoặc 1 dòng |
 
-Bản có ba cột mới của tài khoản (US-13) lên mà chưa chạy lệnh thì màn Chỉ tiêu báo cáo chưa cho chọn Ngắn hạn, Dài hạn và cách lấy số từng tài khoản chi tiết. Chạy lệnh ngay sau khi deploy.
+Bản có ba cột mới của tài khoản (US-13) lên mà chưa chạy lệnh thì màn Chỉ tiêu báo cáo chưa cho chọn Ngắn hạn, Dài hạn và cách lấy số từng tài khoản chi tiết. Danh bạ đối tác cũng chưa chặn việc bỏ tư cách Khách hàng, Nhà cung cấp của đối tác còn số dư (FIN-03 QT-26 e), vì tài khoản nào là phải thu, phải trả thì đọc ở cột Nguồn ngày đến hạn. Chạy lệnh ngay sau khi deploy.
+
+Bản đọc Nguồn ngày đến hạn ở màn bút toán (TASK-1305) lên mà chưa chạy lệnh thì không dòng nào có ô Hạn thanh toán, kể cả dòng 131, 331. Ai lưu lại một bút toán đang có hạn trong lúc đó thì hạn đã lưu mất, và chạy lệnh sau không lấy lại được. Lệnh đã có từ bản US-13, nên ở môi trường đang chạy bản đó thì chạy lệnh **trước** khi deploy bản này.
 
 **Các lệnh bên dưới viết cho môi trường `dev`**, chạy trong `~/app` trên máy chủ dev. Ở môi trường khác thì thay những phần sau, các bước và kết quả in ra giữ nguyên:
 
@@ -579,3 +729,23 @@ Các việc khác giữ nguyên phần đầu và các tham số của văn bả
 **"... control notice(s) to the general directors could NOT be mailed"**: người được giao không bị ảnh hưởng. Tự báo cho các Tổng giám đốc; dòng tin lỗi nằm trong `notification_outbox` (`kind = CONTROL_ADMIN_COMMAND`, `status = FAILED`).
 
 **"... other notice(s) could NOT be mailed"**: tin cho người khác, ví dụ quản trị viên cũ vừa bị khóa hay người phụ trách nguồn tiền. Xem dòng `FAILED` trong `notification_outbox` rồi tự báo.
+
+## 15. Tiến trình đọc tệp Excel
+
+Backend đọc nội dung tệp Excel tải lên trong một tiến trình con, mỗi lúc một tệp (`finny_be/src/storage/workbook-reader.ts`). Tệp cố ý làm cho phình ra hoặc treo thì chỉ tiến trình con bị dừng, backend chạy tiếp.
+
+**Bộ nhớ.** Tiến trình con dùng bộ nhớ riêng, ngoài phần backend đang dùng. Đo trên máy của lập trình viên:
+
+| Tệp | Bộ nhớ cao nhất | Thời gian |
+| --- | --- | --- |
+| 10.000 dòng, 19 cột | 110 đến 180 MB | 0,2 giây |
+| 10 MB, từ 76.000 đến 150.000 dòng | 700 đến 750 MB | 1 đến 2 giây |
+
+Vì vậy khi backend đang chạy, máy chủ cần còn trống ít nhất 800 MB. Tiến trình con nằm trong container của backend: nếu đặt giới hạn bộ nhớ cho container đó thì cộng thêm phần này.
+
+**Kiểm một bản build.** Khi test, tiến trình con chạy từ mã nguồn; trên máy chủ nó chạy từ `dist`. Lệnh dưới đây đọc một tệp mẫu bằng bản đã build: đọc đúng thì thoát mã 0, sai thì thoát mã 1 và in lý do.
+
+```bash
+pnpm --filter finny-be build && pnpm --filter finny-be check-build   # bản build tại máy; CI chạy ở job build
+docker run --rm <image backend> node dist/check-build.js             # trong image; CI chưa chạy
+```

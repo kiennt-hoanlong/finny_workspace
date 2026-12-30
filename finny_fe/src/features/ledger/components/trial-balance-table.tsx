@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { generalLedgerPath, partyBalancesPath } from '@/features/journal';
+import { generalLedgerPath, partyBalancesPath, TRACE_STATE } from '@/features/journal';
 import { formatBookAmount } from '@/features/journal-book';
 import {
   DataGrid,
@@ -21,7 +21,7 @@ import { getTrialBalanceLines } from '../trial-balance-lines';
 import styles from './balances.module.css';
 import { FigureCell } from './figure-cell';
 
-import type { ITrialBalance } from '@finny/shared';
+import type { EBooksVersion, ITrialBalance } from '@finny/shared';
 
 import type { TBalanceColumn } from '../balance-trace';
 import type { IPeriodRange } from '../search-params';
@@ -30,6 +30,8 @@ interface ITrialBalanceTableProps {
   balance: ITrialBalance;
   /** The periods on screen: "Xem theo đối tượng" opens the other table on them. */
   range: IPeriodRange;
+  /** The version of the books on screen, which every link leads on in (UC 4.8 bước 1). */
+  version: EBooksVersion;
 }
 
 /**
@@ -37,7 +39,7 @@ interface ITrialBalanceTableProps {
  * starts closed, six figures a row, each a link to the ledger whose lines add up to it, and the
  * server's "Tổng cộng". A figure of 0 leaves its cell empty.
  */
-export const TrialBalanceTable = ({ balance, range }: ITrialBalanceTableProps) => {
+export const TrialBalanceTable = ({ balance, range, version }: ITrialBalanceTableProps) => {
   const { t } = useTranslation('ledger');
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
 
@@ -49,7 +51,9 @@ export const TrialBalanceTable = ({ balance, range }: ITrialBalanceTableProps) =
     });
   const getLedgerPath = (accountId: string, column: TBalanceColumn): string | null => {
     const days = getTraceDays(balance.range, column);
-    return days ? generalLedgerPath({ account: accountId, from: days.from, to: days.to }) : null;
+    return days
+      ? generalLedgerPath({ account: accountId, from: days.from, to: days.to, version })
+      : null;
   };
 
   return (
@@ -87,10 +91,12 @@ export const TrialBalanceTable = ({ balance, range }: ITrialBalanceTableProps) =
               {row.tracksParty ? (
                 <Link
                   className={styles.rowLink}
+                  state={TRACE_STATE}
                   to={partyBalancesPath({
                     account: row.account.id,
                     fromPeriod: range.from.id,
                     toPeriod: range.to.id,
+                    version,
                   })}
                 >
                   {t('trialBalance.byParty')}

@@ -1,5 +1,6 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import {
+  IPartnerCodeCheck,
   IPartnerCompanyBalance,
   IPartnerDuplicateSuggestion,
   IPartnerExportRow,
@@ -31,6 +32,8 @@ import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decora
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
 import { FindPartnerDuplicatesDto } from './dto/find-partner-duplicates.dto';
+import { PartnerCodeCheckQueryDto } from './dto/partner-code-check-query.dto';
+import { PartnerCodeCheckResponseDto } from './dto/partner-code-check-response.dto';
 import { PartnerExportRowResponseDto } from './dto/partner-export-row-response.dto';
 import { PartnerDuplicateSuggestionResponseDto } from './dto/partner-import-response.dto';
 import { PartnerCompanyBalanceResponseDto } from './dto/partner-merge-suggestion-response.dto';
@@ -38,10 +41,12 @@ import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto'
 import {
   PartnerListItemResponseDto,
   PartnerResponseDto,
+  PartnerWithSavedAliasResponseDto,
   SavedPartnerResponseDto,
 } from './dto/partner-response.dto';
 import { PartnerRevealedNumbersResponseDto } from './dto/partner-revealed-numbers-response.dto';
 import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
+import { RemovePartnerOldCodeDto } from './dto/remove-partner-old-code.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
 import {
   PartnerAccessGuard,
@@ -50,7 +55,12 @@ import {
 } from './partner-access.service';
 import { PartnerBalancesService } from './partner-balances.service';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
-import { IPartnerListItemView, IPartnerView, ISavedPartnerView } from './partner.view';
+import {
+  IPartnerListItemView,
+  IPartnerView,
+  IPartnerWithSavedAliasView,
+  ISavedPartnerView,
+} from './partner.view';
 import { PartnersService } from './partners.service';
 
 /** QT-19: each route names the cell of FIN-03 it needs at the working company. */
@@ -80,6 +90,17 @@ export class PartnersController {
     @CurrentUser() user: IAuthUser,
   ): Promise<PaginatedResult<IPartnerListItemView>> {
     return this.partnersService.findAll(query, user);
+  }
+
+  /**
+   * Whether a code is taken, which the "Thêm đối tác" form asks before it checks the rest
+   * (UC 4.2 5c). Above `:id`, which would read the path as an id.
+   */
+  @ApiEnvelope(PartnerCodeCheckResponseDto)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
+  @Get('code-check')
+  checkCode(@Query() { code }: PartnerCodeCheckQueryDto): Promise<IPartnerCodeCheck> {
+    return this.partnersService.checkCode(code);
   }
 
   @ApiEnvelope(PartnerResponseDto)
@@ -143,8 +164,10 @@ export class PartnersController {
     @AuditContext() context: IAuditContext,
   ): Promise<ISavedPartnerView> {
     const { status, ...fields } = dto;
-    // `expectedUpdatedAt` only guards the write: it needs no cell of its own.
-    const edited = Object.keys(fields).filter((field) => field !== 'expectedUpdatedAt');
+    // These two change nothing by themselves: they need no cell of their own.
+    const edited = Object.keys(fields).filter(
+      (field) => field !== 'expectedUpdatedAt' && field !== 'reason',
+    );
     if (status !== undefined) {
       await this.access.assert(request, actor, EPermissionAction.Delete);
     }
@@ -157,9 +180,10 @@ export class PartnersController {
   /**
    * "Dùng đối tác này" wherever a partner is typed: the Create cell, since keeping the name typed
    * as an alias needs no Update (QT-22 b). Answers with the partner, whether the name was new to it
-   * or not.
+   * or not, and with the name when it was. `409 PARTNER_INACTIVE` for a partner stopped since it
+   * was offered: it is used again first (QT-22 g).
    */
-  @ApiEnvelope(PartnerResponseDto)
+  @ApiEnvelope(PartnerWithSavedAliasResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @HttpCode(HttpStatus.OK)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
@@ -169,7 +193,7 @@ export class PartnersController {
     @Body() dto: AddPartnerAliasDto,
     @CurrentUser() actor: IAuthUser,
     @AuditContext() context: IAuditContext,
-  ): Promise<IPartnerView> {
+  ): Promise<IPartnerWithSavedAliasView> {
     return this.partnersService.addAlias(id, dto, actor.id, context);
   }
 
@@ -189,8 +213,27 @@ export class PartnersController {
   }
 
   /**
-   * UC 4.8 "Xóa": `409 PARTNER_IN_CONFIRMED_MERGE` for a partner of a confirmed merge,
-   * `PARTNER_MERGED` for a merged one. Its code stays taken (QT-12 d).
+   * UC 4.3 step 7: answers with the partner. `409 PARTNER_OLD_CODE_KEPT` for a code that is not of an
+   * Excel row.
+   */
+  @ApiEnvelope(PartnerResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
+  @Post(':id/old-codes/remove')
+  removeOldCode(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RemovePartnerOldCodeDto,
+    @CurrentUser() actor: IAuthUser,
+    @AuditContext() context: IAuditContext,
+  ): Promise<IPartnerView> {
+    return this.partnersService.removeOldCode(id, dto, actor.id, context);
+  }
+
+  /**
+   * UC 4.8 "Xóa": the first reason that keeps the partner answers 409, in the order `PARTNER_MERGED`
+   * for a merged one, `PARTNER_HAS_ENTRIES`, `PARTNER_IS_PROJECT_CUSTOMER`, then
+   * `PARTNER_IN_CONFIRMED_MERGE`. Its code stays taken (QT-12 d).
    */
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'The partner is gone, with its accounts and aliases' })
@@ -224,7 +267,7 @@ export class PartnersController {
 
   /** QT-34 b: "Hiện". The Update cell; an administrator never. Each reveal is logged. */
   @ApiEnvelope(PartnerRevealedNumbersResponseDto)
-  @ApiErrors(HttpStatus.NOT_FOUND)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @HttpCode(HttpStatus.OK)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
   @Post(':id/reveal')

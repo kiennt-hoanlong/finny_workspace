@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next';
 
 import { cn, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
 
+import { filterTypedDays } from '../typed-days';
 import styles from './partner-form.module.css';
 
+import type { IPartnerFieldState } from '../partner-form-errors';
 import type { TPartnerFormApi } from '../use-partner-form';
 
 type TPartnerFormControl = TPartnerFormApi['control'];
@@ -14,8 +16,8 @@ interface ICreditDaysBoxProps {
   name: 'receivableCreditDays' | 'payableCreditDays';
   id: string;
   label: string;
-  /** Id of the message under the pair: a box holding a wrong value points at it. */
-  errorId: string;
+  /** Id of the message under the pair, when one is shown: a box with a wrong value points at it. */
+  errorId?: string;
 }
 
 /**
@@ -39,6 +41,10 @@ const CreditDaysBox = ({ control, name, id, label, errorId }: ICreditDaysBoxProp
           autoComplete="off"
           id={id}
           inputMode="numeric"
+          onChange={(event) => {
+            filterTypedDays(event);
+            field.onChange(event);
+          }}
         />
       )}
     />
@@ -49,8 +55,8 @@ interface IPartnerCreditDaysFieldProps {
   control: TPartnerFormControl;
   /** Prefix of the ids of the title, the two boxes and the message. */
   id: string;
-  /** Translated message of a box that holds a wrong value. */
-  error?: string;
+  receivable: IPartnerFieldState;
+  payable: IPartnerFieldState;
 }
 
 /**
@@ -58,13 +64,20 @@ interface IPartnerCreditDaysFieldProps {
  * account 131) and how long we may owe the partner (payable, account 331). Design 4.2 draws one
  * box at this place; the two boxes share it under one title, as the detail page shows them.
  */
-export const PartnerCreditDaysField = ({ control, id, error }: IPartnerCreditDaysFieldProps) => {
+export const PartnerCreditDaysField = ({
+  control,
+  id,
+  receivable,
+  payable,
+}: IPartnerCreditDaysFieldProps) => {
   const { t } = useTranslation('partner');
   const titleId = `${id}-title`;
-  const errorId = `${id}-error`;
+  // One message under the pair, of the first box that has one.
+  const error = receivable.error ?? payable.error;
+  const errorId = error ? `${id}-error` : undefined;
 
   return (
-    <Field aria-labelledby={titleId} data-invalid={Boolean(error)}>
+    <Field aria-labelledby={titleId} data-invalid={receivable.isInvalid || payable.isInvalid}>
       <span className={cn(styles.groupTitle, 'mindra-text-sm-medium')} id={titleId}>
         {t('field.creditDays')}
       </span>

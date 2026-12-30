@@ -4,7 +4,7 @@ import {
   EAuditModule,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -104,7 +104,7 @@ describe('TrialBalancePage', () => {
 
     expect(await rowOf('331')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Số dư' })).toBeInTheDocument();
-    expect(screen.getByText('Công ty: Mindra, kỳ 01/2027')).toBeInTheDocument();
+    expect(screen.getByText('Pháp nhân: Mindra, kỳ 01/2027')).toBeInTheDocument();
     const breadcrumb = screen.getByRole('navigation', { name: 'Đường dẫn' });
     expect(within(breadcrumb).getByRole('link', { name: 'Kế toán' })).toHaveAttribute(
       'href',
@@ -229,6 +229,16 @@ describe('TrialBalancePage', () => {
     expect(within(await rowOf('Tổng cộng')).queryByRole('link')).not.toBeInTheDocument();
   });
 
+  it('hands "Xem theo đối tượng" the way back to it (UC 4.9 bước 5)', async () => {
+    const { router } = renderPage();
+    const payables = within(await rowOf('331'));
+
+    await userEvent.click(payables.getByRole('link', { name: 'Xem theo đối tượng' }));
+
+    expect(router.state.location.pathname).toBe('/ledger/party-balances');
+    expect(router.state.location.state).toEqual({ trace: true });
+  });
+
   it('leaves the opening balances of the first period on Finny without a link (UC 4.9, 1a)', async () => {
     answerWith({
       ...trialBalanceFixture,
@@ -256,25 +266,58 @@ describe('TrialBalancePage', () => {
     expect(screen.getByText('Bấm số để truy vết')).toBeInTheDocument();
   });
 
-  it('reads the periods from the address and keeps the two ends in order (UC 4.8 bước 2)', async () => {
+  it('reads the periods from the address, and writes the ones chosen to it (UC 4.8 bước 1)', async () => {
     const asked = watchTableRequests();
     renderPage('?fromPeriod=ap-2026-12&toPeriod=ap-2027-01');
 
     await rowOf('331');
     expect(asked).toEqual(['fromPeriodId=ap-2026-12&toPeriodId=ap-2027-01']);
-    expect(screen.getByText('Công ty: Mindra, kỳ 12/2026 – 01/2027')).toBeInTheDocument();
+    expect(screen.getByText('Pháp nhân: Mindra, kỳ 12/2026 – 01/2027')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Số dư theo đối tượng' })).toHaveAttribute(
       'href',
       '/ledger/party-balances?fromPeriod=ap-2026-12&toPeriod=ap-2027-01',
     );
 
-    // "Đến kỳ" before "Từ kỳ" cannot stand: the other end follows.
     await choose('Từ kỳ', 'Từ kỳ: 01/2027');
+
+    expect(await screen.findByText('Pháp nhân: Mindra, kỳ 01/2027')).toBeInTheDocument();
+    expect(asked.slice(1)).toEqual(['fromPeriodId=ap-2027-01&toPeriodId=ap-2027-01']);
+  });
+
+  it('1a shows no figure while "Từ kỳ" is after "Đến kỳ", and says what to change', async () => {
+    const asked = watchTableRequests();
+    renderPage('?fromPeriod=ap-2027-01&toPeriod=ap-2027-01');
+    await rowOf('331');
+
     await choose('Đến kỳ', 'Đến kỳ: 12/2026');
 
-    expect(await screen.findByText('Công ty: Mindra, kỳ 12/2026')).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Từ kỳ' })).toHaveTextContent('Từ kỳ: 12/2026');
-    expect(asked.slice(1)).toEqual([
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Từ kỳ phải trước hoặc bằng Đến kỳ. Hãy chọn lại',
+    );
+    const lastPeriod = screen.getByRole('combobox', { name: 'Đến kỳ' });
+    expect(lastPeriod).toHaveTextContent('Đến kỳ: 12/2026');
+    expect(lastPeriod).toHaveAttribute('aria-invalid', 'true');
+    expect(lastPeriod).toHaveAccessibleDescription(
+      'Từ kỳ phải trước hoặc bằng Đến kỳ. Hãy chọn lại',
+    );
+    // The other end stays as it was chosen: nothing moves by itself.
+    const firstPeriod = screen.getByRole('combobox', { name: 'Từ kỳ' });
+    expect(firstPeriod).toHaveTextContent('Từ kỳ: 01/2027');
+    expect(firstPeriod).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByText('Pháp nhân: Mindra')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeDisabled();
+    // The other tab opens on the same two periods, and refuses them too.
+    expect(screen.getByRole('link', { name: 'Số dư theo đối tượng' })).toHaveAttribute(
+      'href',
+      '/ledger/party-balances?fromPeriod=ap-2027-01&toPeriod=ap-2026-12',
+    );
+
+    await choose('Từ kỳ', 'Từ kỳ: 12/2026');
+
+    expect(await rowOf('331')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(asked).toEqual([
       'fromPeriodId=ap-2027-01&toPeriodId=ap-2027-01',
       'fromPeriodId=ap-2026-12&toPeriodId=ap-2026-12',
     ]);
@@ -306,12 +349,18 @@ describe('TrialBalancePage', () => {
     );
   });
 
-  it('shows an empty card when no account has a figure in the periods', async () => {
+  it('2e says so when no account has a figure in the periods', async () => {
     answerWith({ ...trialBalanceFixture, rows: [] });
     renderPage();
 
-    expect(await screen.findByText('Chưa có số liệu')).toBeInTheDocument();
+    expect(await screen.findByText('Mindra chưa có số liệu ở kỳ đã chọn')).toBeInTheDocument();
+    const hint = 'Bật "Hiện tài khoản không có số" để xem mọi tài khoản.';
+    expect(screen.getByText(hint)).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Hiện tài khoản không có số' }));
+    await waitFor(() => expect(screen.queryByText(hint)).not.toBeInTheDocument());
+    expect(screen.getByText('Mindra chưa có số liệu ở kỳ đã chọn')).toBeInTheDocument();
   });
 
   it('says so when the company has no accounting period yet', async () => {
@@ -324,7 +373,7 @@ describe('TrialBalancePage', () => {
     renderPage();
 
     expect(await screen.findByText('Chưa có kỳ kế toán')).toBeInTheDocument();
-    expect(screen.getByText('Công ty: Mindra')).toBeInTheDocument();
+    expect(screen.getByText('Pháp nhân: Mindra')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeDisabled();
     expect(asked).toEqual([]);
   });

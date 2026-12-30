@@ -1,5 +1,7 @@
 import {
+  EBooksVersion,
   EEntrySide,
+  ELedgerPartnerCode,
   IAccountLedger,
   IBalanceFigures,
   IBalanceRowFigures,
@@ -11,7 +13,20 @@ import {
 } from '@finny/shared';
 import { Cell, Row, Sheet } from 'write-excel-file/node';
 import { BUSINESS_TIME_ZONE } from '../../common/rules/calendar';
-import { dayCell, DONG_FORMAT, headerCell, numberCell, textCell } from './workbook-cells';
+import {
+  BOOKS_VERSION_WORDS,
+  composeStandingWords,
+  STANDING_HEADERS,
+} from './misa-standing-words.rules';
+import {
+  dayCell,
+  DONG_FORMAT,
+  FOREIGN_FORMAT,
+  headerCell,
+  numberCell,
+  rateCell,
+  textCell,
+} from './workbook-cells';
 
 /**
  * The Excel files of the ledger and of the balance tables (QT-38): the rows, columns and figures of
@@ -23,14 +38,14 @@ export type TLedgerSheet = Pick<Sheet<Buffer>, 'sheet' | 'columns' | 'data'>;
 /** The head of a file: company, days, filters, who exported it and when (UC 4.7 bước 13). */
 export interface ILedgerFileHead {
   companyName: string;
+  /** Which books the figures are of ("Xem số liệu theo version"). */
+  version: EBooksVersion;
   /** "Đối tác" and "DT00150 Công ty Sông Hồng": each filter that applied, by name. */
   filters: readonly { label: string; value: string }[];
   exportedBy: string;
   exportedAt: Date;
 }
 
-const FOREIGN_FORMAT = '#,##0.00';
-const RATE_FORMAT = '#,##0.######';
 const HIDDEN_EMPLOYEES = 'Nhân viên (đã ẩn)';
 const TOTAL = 'Tổng cộng';
 
@@ -52,8 +67,9 @@ const momentFormat = new Intl.DateTimeFormat('en-GB', {
 
 const composeHead = (title: string, { from, to }: ILedgerRange, head: ILedgerFileHead): Row[] => [
   [headerCell(title)],
-  [headerCell('Công ty'), textCell(head.companyName)],
+  [headerCell('Pháp nhân'), textCell(head.companyName)],
   [headerCell('Khoảng thời gian'), textCell(`${formatDay(from)} đến ${formatDay(to)}`)],
+  [headerCell('Version'), textCell(BOOKS_VERSION_WORDS[head.version])],
   ...head.filters.map(({ label, value }): Row => [headerCell(label), textCell(value)]),
   [headerCell('Người xuất'), textCell(head.exportedBy)],
   [headerCell('Thời điểm xuất'), textCell(momentFormat.format(head.exportedAt).replace(', ', ' '))],
@@ -83,8 +99,12 @@ const toForeignCells = ({ foreign }: ILedgerLine): Cell[] =>
     : [
         textCell(foreign.currencyCode),
         numberCell(Number(foreign.amount), FOREIGN_FORMAT),
-        numberCell(Number(foreign.exchangeRate), RATE_FORMAT),
+        foreign.exchangeRate === null ? null : rateCell(Number(foreign.exchangeRate)),
       ];
+
+/** "Trạng thái" and "Nhãn" of the entry, in the MISA version alone. */
+const toStandingCells = ({ misa }: ILedgerLine): Cell[] =>
+  misa === null ? [] : composeStandingWords(misa).map(textCell);
 
 const LEDGER_HEADERS = [
   'Ngày hạch toán',
@@ -93,9 +113,11 @@ const LEDGER_HEADERS = [
   'Tài khoản đối ứng',
 ];
 const FOREIGN_LINE_HEADERS = ['Loại tiền', 'Số tiền nguyên tệ', 'Tỷ giá'];
-const LEDGER_AMOUNT_HEADERS = ['Nợ', 'Có', 'Số dư'];
+const LEDGER_AMOUNT_HEADERS = ['Nợ', 'Có'];
+const BALANCE_HEADER = 'Số dư';
 const LEDGER_WIDTHS = [18, 34, 48, 20];
 const AMOUNT_WIDTH = 20;
+const STANDING_WIDTHS = [14, 48];
 
 const composeLedgerTitle = (
   { account, party, fundSource }: IAccountLedger,
@@ -111,45 +133,87 @@ const composeLedgerTitle = (
   return `${isNarrowed ? 'Sổ chi tiết' : 'Sổ cái'} tài khoản ${account.code} · ${account.name}`;
 };
 
-/** "Sổ cái", or "Sổ chi tiết" when a filter narrowed it: the lines `q` kept (UC 4.7 bước 13). */
+/**
+ * The text of a line as the screen shows it: by "Mã lúc ghi sổ", one posted under another code than
+ * its partner has now says that code first (FIN-03 UC 4.10 bước 6).
+ */
+const describeLine = (
+  { payrollMasked, description, partner }: ILedgerLine,
+  partnerCode: ELedgerPartnerCode,
+): string => {
+  if (payrollMasked) {
+    return HIDDEN_EMPLOYEES;
+  }
+  const text = description ?? '';
+  const saysCode =
+    partnerCode === ELedgerPartnerCode.Posted &&
+    partner !== null &&
+    partner.postedCode !== partner.code;
+  return saysCode ? `${partner.postedCode} · ${text}` : text;
+};
+
+/** How the screen shows the ledger. */
+interface ILedgerSheetView {
+  /** A filter narrows it: "Sổ chi tiết". */
+  isNarrowed: boolean;
+  partnerCode: ELedgerPartnerCode;
+}
+
+/**
+ * "Sổ cái", or "Sổ chi tiết" when a filter narrowed it: the lines `q` kept (UC 4.7 bước 13). One by
+ * department, project or expense item only has movements (4a): no column and no row of a balance.
+ */
 export const composeLedgerSheet = (
   ledger: IAccountLedger,
-  isNarrowed: boolean,
+  { isNarrowed, partnerCode }: ILedgerSheetView,
   head: ILedgerFileHead,
 ): TLedgerSheet => {
   const { account, range, lines, openingBalance, closingBalance } = ledger;
   const showsForeign = account.tracksForeignCurrency;
   const noForeign: Cell[] = showsForeign ? [null, null, null] : [];
+  const showsStanding = head.version === EBooksVersion.Misa;
+  const noStanding: Cell[] = showsStanding ? [null, null] : [];
   const { startsPeriod, endsPeriod, previousRange, to } = range;
   const openingLabel =
     startsPeriod || previousRange === null
       ? 'Số dư đầu kỳ'
       : `Số dư đến hết ${formatDay(previousRange.to)}`;
   const closingLabel = endsPeriod ? 'Số dư cuối kỳ' : `Số dư đến hết ${formatDay(to)}`;
+  const showsBalance = openingBalance !== null;
+  const amountHeaders = [...LEDGER_AMOUNT_HEADERS, ...(showsBalance ? [BALANCE_HEADER] : [])];
+  const composeBalanceRow = (label: string, balance: ISidedAmount | null): Row[] =>
+    balance === null
+      ? []
+      : [
+          [
+            null,
+            null,
+            headerCell(label),
+            null,
+            ...noForeign,
+            null,
+            null,
+            balanceCell(balance),
+            ...noStanding,
+          ],
+        ];
   return {
     sheet: `Sổ ${account.code}`,
     columns: [
       ...LEDGER_WIDTHS,
       ...noForeign.map(() => AMOUNT_WIDTH),
-      ...LEDGER_AMOUNT_HEADERS.map(() => AMOUNT_WIDTH),
+      ...amountHeaders.map(() => AMOUNT_WIDTH),
+      ...(showsStanding ? STANDING_WIDTHS : []),
     ].map((width) => ({ width })),
     data: [
       ...composeHead(composeLedgerTitle(ledger, isNarrowed), range, head),
       [
         ...LEDGER_HEADERS,
         ...(showsForeign ? FOREIGN_LINE_HEADERS : []),
-        ...LEDGER_AMOUNT_HEADERS,
+        ...amountHeaders,
+        ...(showsStanding ? STANDING_HEADERS : []),
       ].map(headerCell),
-      [
-        null,
-        null,
-        headerCell(openingLabel),
-        null,
-        ...noForeign,
-        null,
-        null,
-        balanceCell(openingBalance),
-      ],
+      ...composeBalanceRow(openingLabel, openingBalance),
       ...lines.map((line): Row => [
         dayCell(line.postingDate),
         textCell(
@@ -157,12 +221,13 @@ export const composeLedgerSheet = (
             ? line.entry.entryNumber
             : `${line.entry.entryNumber} · ${line.entry.documentNumber}`,
         ),
-        textCell(line.payrollMasked ? HIDDEN_EMPLOYEES : (line.description ?? '')),
+        textCell(describeLine(line, partnerCode)),
         textCell(line.contraAccountText),
         ...(showsForeign ? toForeignCells(line) : []),
         amountCell(line.debit),
         amountCell(line.credit),
-        balanceCell(line.balance),
+        ...(showsBalance ? [balanceCell(line.balance)] : []),
+        ...toStandingCells(line),
       ]),
       [
         null,
@@ -172,18 +237,10 @@ export const composeLedgerSheet = (
         ...noForeign,
         boldNumberCell(ledger.totalDebit, DONG_FORMAT),
         boldNumberCell(ledger.totalCredit, DONG_FORMAT),
-        null,
+        ...(showsBalance ? [null] : []),
+        ...noStanding,
       ],
-      [
-        null,
-        null,
-        headerCell(closingLabel),
-        null,
-        ...noForeign,
-        null,
-        null,
-        balanceCell(closingBalance),
-      ],
+      ...composeBalanceRow(closingLabel, closingBalance),
     ],
   };
 };

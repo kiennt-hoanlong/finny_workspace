@@ -2,13 +2,10 @@ import { EApiErrorCode, EMisaExportBlockerCode, IMisaExportBlocker } from '@finn
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 
-const unprocessable = (
-  code: EApiErrorCode,
-  message: string,
-  details?: IMisaExportBlocker[],
-): AppException => new AppException(HttpStatus.UNPROCESSABLE_ENTITY, code, message, { details });
+const unprocessable = (code: EApiErrorCode, message: string): AppException =>
+  new AppException(HttpStatus.UNPROCESSABLE_ENTITY, code, message);
 
-/** The refusals of the export to MISA (FIN-13 UC 4.7, 11a to 11d). */
+/** The refusals of the export to MISA (FIN-13 UC 4.7, 11a and 11d). */
 export const misaExportErrors = {
   /** What `POST /misa-exports` answers to blockers the check route lists. */
   blocked: (blockers: IMisaExportBlocker[]): AppException => {
@@ -16,19 +13,12 @@ export const misaExportErrors = {
     if (codes.includes(EMisaExportBlockerCode.NoEntries)) {
       return unprocessable(
         EApiErrorCode.MisaExportNothingToExport,
-        'The period has no entry in its books',
-      );
-    }
-    if (codes.includes(EMisaExportBlockerCode.NothingNew)) {
-      return unprocessable(
-        EApiErrorCode.MisaExportNothingNew,
-        'Every entry of the period is in an export already',
+        'No entry of the period is closed in the MISA version',
       );
     }
     return unprocessable(
-      EApiErrorCode.MisaExportBlocked,
-      'Some accounts have no settled MISA account',
-      blockers,
+      EApiErrorCode.MisaExportNothingNew,
+      'Every closed entry of the period is in an export already',
     );
   },
 
@@ -36,7 +26,7 @@ export const misaExportErrors = {
     new AppException(
       HttpStatus.CONFLICT,
       EApiErrorCode.MisaExportStale,
-      'The books or the mapping to MISA changed while the file was made; nothing was saved',
+      'The books changed while the file was made; nothing was saved',
     ),
 
   /** Also for an export of another company: whether it exists there is not told (FIN-01 QT-08). */

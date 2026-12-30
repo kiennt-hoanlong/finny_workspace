@@ -1,0 +1,6 @@
+/* 6a: with nothing to export, the button looks held but still takes the pointer and the focus, for
+   its tooltip to say why. */
+.dimmed {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

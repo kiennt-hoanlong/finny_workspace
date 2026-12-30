@@ -5,6 +5,7 @@ import {
   ECashFlowIndicatorSource,
   ECashSourceKind,
   EDocumentNumberSource,
+  EEntryImportMarkCode,
   EEntrySide,
   EExchangeRateType,
   EJournalAttachmentPurpose,
@@ -31,6 +32,7 @@ import type {
   IAccountingLookups,
   IAccountingOverview,
   IAccountingOverviewPeriod,
+  IBookFilterLookups,
   IBookRate,
   ICashFlowLine,
   ICashFlowLinePreview,
@@ -39,6 +41,7 @@ import type {
   IJournalEntry,
   IJournalEntryCopy,
   IJournalEntryDetail,
+  IJournalEntryImportOrigin,
   IJournalEntryLine,
   IJournalEntryPreview,
   IJournalIssue,
@@ -46,13 +49,15 @@ import type {
   IJournalNotice,
   IJournalPostResult,
   INextDocumentNumber,
+  IPartnerTerms,
   IPostedJournalEntry,
   IPostingSuggestions,
   ISavedJournalEntry,
   IUploadedJournalFile,
 } from '@finny/shared';
 
-const issueParamsSchema = z.record(
+/** What the sentence of a finding quotes, by the names its code gives them. */
+export const issueParamsSchema = z.record(
   z.string(),
   z.union([z.string(), z.number(), z.null(), z.array(z.string())]),
 );
@@ -96,6 +101,7 @@ export const journalEntryLineSchema = z.object({
   suggestedBookRate: z.string().nullable(),
   rateOverrideReason: z.string().nullable(),
   description: z.string().nullable(),
+  isDeductible: z.boolean().nullable(),
   contraAccountText: z.string(),
   roundingAdjusted: z.boolean(),
   payrollMasked: z.boolean(),
@@ -222,13 +228,15 @@ export const journalEntryCopySchema = journalEntrySchema
     copiedFromEntryId: z.string(),
     copyKind: z.enum(EJournalEntryCopyKind),
     lines: z.array(
-      journalEntryLineSchema.omit({
-        id: true,
-        suggestedBookRate: true,
-        contraAccountText: true,
-        roundingAdjusted: true,
-        payrollMasked: true,
-      }),
+      journalEntryLineSchema
+        .omit({
+          id: true,
+          suggestedBookRate: true,
+          contraAccountText: true,
+          roundingAdjusted: true,
+          payrollMasked: true,
+        })
+        .extend({ account: codedRefSchema.nullable() }),
     ),
     clearedFields: z.array(z.object({ lineNo: z.number().nullable(), field: z.string() })),
   }) satisfies z.ZodType<IJournalEntryCopy>;
@@ -262,6 +270,16 @@ export const postingSuggestionsSchema = z.object({
   ),
   lastExpenseItem: codedRefSchema.nullable(),
 }) satisfies z.ZodType<IPostingSuggestions>;
+
+export const partnerTermsSchema = z.array(
+  z.object({
+    partnerId: z.string(),
+    receivableCreditDays: z.number().nullable(),
+    payableCreditDays: z.number().nullable(),
+    // A server from before TASK-1300 does not tell: the author picks the account.
+    defaultAccountId: z.string().nullable().default(null),
+  }),
+) satisfies z.ZodType<IPartnerTerms[]>;
 
 export const bookRateSchema = z.object({
   rate: z.string().nullable(),
@@ -302,6 +320,33 @@ export const accountingOverviewSchema = z.object({
   entryImportCount: z.number(),
 }) satisfies z.ZodType<IAccountingOverview>;
 
+/** What an entry has from files of catch-up entries: the rows of its lines, and what they lack. */
+const entryImportOriginSchema = z.object({
+  lines: z.array(
+    z.object({ lineId: z.string(), rowNo: z.number(), misaAccountCode: z.string().nullable() }),
+  ),
+  marks: z.array(
+    z.object({
+      id: z.string(),
+      lineId: z.string().nullable(),
+      fileName: z.string().nullable(),
+      rowNo: z.number(),
+      code: z.enum(EEntryImportMarkCode),
+      params: issueParamsSchema,
+      canBeDismissed: z.boolean(),
+    }),
+  ),
+  issues: z.array(
+    z.object({
+      lineId: z.string().nullable(),
+      rowNo: z.number(),
+      fileName: z.string().nullable(),
+      issue: journalIssueSchema,
+    }),
+  ),
+  openCount: z.number(),
+}) satisfies z.ZodType<IJournalEntryImportOrigin>;
+
 /** `GET /journal-entries/:id`: the entry as its page shows it. */
 export const journalEntryDetailSchema = journalEntrySchema.extend({
   period: accountingPeriodSchema,
@@ -318,6 +363,7 @@ export const journalEntryDetailSchema = journalEntrySchema.extend({
     }),
   ),
   payrollImport: z.object({ id: z.string(), salaryMonth: z.string() }).nullable(),
+  entryImport: entryImportOriginSchema.nullable(),
   allowedActions: z.array(z.enum(EJournalEntryAction)),
 }) satisfies z.ZodType<IJournalEntryDetail>;
 
@@ -341,9 +387,26 @@ export const accountingLookupsSchema = z.object({
       isDeductible: z.boolean(),
     }),
   ),
-  projects: z.array(codedRefSchema.extend({ subItems: z.array(codedRefSchema) })),
+  projects: z.array(
+    codedRefSchema.extend({
+      // The backend of the release before does not say it: nothing is marked then.
+      subItems: z.array(codedRefSchema.extend({ isDeductible: z.boolean().default(true) })),
+    }),
+  ),
   cashFlowIndicators: z.array(codedRefSchema.extend({ isTotal: z.boolean() })),
 }) satisfies z.ZodType<IAccountingLookups>;
+
+const bookFilterOptionsSchema = z.array(codedRefSchema.extend({ isInUse: z.boolean() }));
+
+/** The FIN-02 and FIN-01 catalogues the filters of the books choose from. */
+export const bookFilterLookupsSchema = z.object({
+  documentTypes: bookFilterOptionsSchema,
+  departments: bookFilterOptionsSchema,
+  expenseItems: bookFilterOptionsSchema,
+  projects: bookFilterOptionsSchema,
+  cashSources: bookFilterOptionsSchema,
+  authors: z.array(userRefSchema),
+}) satisfies z.ZodType<IBookFilterLookups>;
 
 export const employeeLookupsSchema = z.array(
   codedRefSchema.extend({ department: codedRefSchema.nullable(), isResigned: z.boolean() }),

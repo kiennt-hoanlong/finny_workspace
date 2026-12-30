@@ -30,6 +30,24 @@ export interface IAccountUse {
   substituteCode: string | null;
 }
 
+/**
+ * MSG-CHUNG-54: what to choose in place of `accountId`, which cannot be posted to: the first code
+ * below it that `isUsable` takes. Codes sort in the order of the tree, a child after its parent.
+ */
+export const findSubstituteCode = <T extends Pick<IUsabilityAccount, 'id' | 'code' | 'parentId'>>(
+  chart: readonly T[],
+  accountId: string,
+  isUsable: (account: T) => boolean,
+): string | null => {
+  const below = collectSubtree(accountId, new Map(chart.map((a) => [a.id, a.parentId])));
+  return (
+    chart
+      .filter((account) => account.id !== accountId && below.has(account.id) && isUsable(account))
+      .map(({ code }) => code)
+      .sort((a, b) => a.localeCompare(b))[0] ?? null
+  );
+};
+
 /** Every account the company sees, by id. */
 export const composeAccountUse = (
   accounts: readonly IUsabilityAccount[],
@@ -37,17 +55,11 @@ export const composeAccountUse = (
 ): Map<string, IAccountUse> => {
   const seen = accounts.filter((a) => a.companyId === null || a.companyId === companyId);
   const postableIds = composePostableIds(seen, companyId);
-  const parentOf = new Map(seen.map((a) => [a.id, a.parentId]));
   const blockOf = (account: IUsabilityAccount): EAccountPostingBlock | null =>
     findAccountPostingBlock({ ...account, isPostable: postableIds.has(account.id) });
-  const usable = seen
-    .filter((account) => account.companyId === null && blockOf(account) === null)
-    .sort((a, b) => a.code.localeCompare(b.code));
-
-  const findSubstitute = (account: IUsabilityAccount): string | null => {
-    const below = collectSubtree(account.id, parentOf);
-    return usable.find(({ id }) => id !== account.id && below.has(id))?.code ?? null;
-  };
+  /** A shared catalogue points to shared accounts only (QT-04). */
+  const isOfferable = (account: IUsabilityAccount): boolean =>
+    account.companyId === null && blockOf(account) === null;
 
   return new Map(
     seen.map((account) => {
@@ -60,7 +72,7 @@ export const composeAccountUse = (
           name: account.name,
           ownerName: account.company?.name ?? null,
           block,
-          substituteCode: block === null ? null : findSubstitute(account),
+          substituteCode: block === null ? null : findSubstituteCode(seen, account.id, isOfferable),
         },
       ];
     }),

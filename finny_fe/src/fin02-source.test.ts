@@ -10,6 +10,7 @@ import {
   FIN02_DIALOG_SCREENS,
   FIN02_FORMS,
   FIN02_OPENERS,
+  FIN03_LEADS_AWAY,
 } from '@/test-utils';
 
 const FEATURES = path.resolve(import.meta.dirname, 'features');
@@ -290,6 +291,8 @@ const LEADS_AWAY_APART = [
   // `fin02-leave.test.tsx`: US-08 H51 and E65.
   'account/components/account-form-dialog.tsx',
   'voucher-type/components/voucher-type-detail.tsx',
+  // `fin13-leave.test.tsx`: "Lưu" of a posted entry.
+  'journal-amend/components/amend/use-amend-entry-form.ts',
 ];
 
 const findOpenersOfPages = (files: ISourceFile[]): string[] =>
@@ -331,7 +334,7 @@ describe('the source of the screens (US-01 R48)', () => {
   });
 
   it('US-08 E82 has every form that opens another page in the tables of LEADS_AWAY', () => {
-    const tested = FIN01_LEADS_AWAY.flatMap((row) => row.files);
+    const tested = [...FIN01_LEADS_AWAY, ...FIN03_LEADS_AWAY].flatMap((row) => row.files);
     const known = new Set([...tested, ...LEADS_AWAY_APART]);
     expect(findOpenersOfPages(allFeatures).filter((name) => !known.has(name))).toEqual([]);
   });

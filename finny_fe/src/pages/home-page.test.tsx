@@ -50,7 +50,7 @@ const CREATE_ENTRIES = composePermissionCode(EAuditModule.Fin13, EPermissionActi
 const ADMIN_TILES = ['Người dùng', 'Pháp nhân'];
 const HR_TILES = ['Phòng ban', 'Nhân viên'];
 const REPORT_VIEWER_TILES = ['Kế toán', 'Danh mục'];
-const ACCOUNTING_TILES = ['Bút toán nháp', 'Đối soát', 'Lương nhập bù'];
+const ACCOUNTING_TILES = ['Bút toán nháp', 'Đối soát', 'Lương nhập bù', 'Bút toán nhập bù'];
 const SWITCH_ANSWER_MS = 30;
 const NO_SCREENS = /chưa có màn hình nào ở bản hiện tại/;
 
@@ -461,7 +461,7 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
       held: [ECompanyRole.Accountant, ECompanyRole.ChiefAccountant],
     },
   ])(
-    'shows the drafts, the reconciliation and the payroll imports, and nothing else, to $name (H10)',
+    'shows the drafts, the reconciliation and the two kinds of imports, and nothing else, to $name (H10)',
     async (each) => {
       const roles = each.held.map((role) => roleAt(hoanLongFixture, role));
       renderHome({ ...chiefAccountant, roles });
@@ -471,7 +471,7 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
     },
   );
 
-  it('shows the five tiles of who is Nhân sự as well, in the order of the menu (H08)', async () => {
+  it('shows the six tiles of who is Nhân sự as well, in the order of the menu (H08)', async () => {
     renderHome(hrAndChiefAccountant);
 
     await findTiles([...ACCOUNTING_TILES, ...HR_TILES]);
@@ -486,6 +486,7 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
       'Bút toán nháp3 bút toánBấm để mở thẻ "Bút toán nháp và đã hủy" của Sổ Nhật ký chung',
       'Đối soát2 dòng chênh lệch chưa xử lýLượt đối soát gần nhất: Hằng đêm 28/01/2027 23:00. Bấm để mở Đối soát số dư',
       'Lương nhập bù3 lần nhậpNhập bảng lương các tháng từ 07/2025 tới 12/2026. Bấm để mở danh sách lần nhập',
+      'Bút toán nhập bù2 lần nhậpNhập bút toán các kỳ từ 07/2025 tới 12/2026 từ Excel. Bấm để mở danh sách lần nhập',
     ]);
   });
 
@@ -511,7 +512,7 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
     { action: EPermissionAction.Create },
     { action: EPermissionAction.Post },
     { action: EPermissionAction.AmendPosted },
-  ])('shows "Lương nhập bù" to who may $action, and opens its screen (H11)', async ({ action }) => {
+  ])('shows both kinds of imports to who may $action, and opens each (H11)', async ({ action }) => {
     const { router } = renderHome({
       ...chiefAccountant,
       permissions: [VIEW_LEDGER, composePermissionCode(EAuditModule.Fin13, action)],
@@ -521,9 +522,16 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
     await openTile('Lương nhập bù');
     expect(router.state.location.pathname).toBe('/ledger/payroll-imports');
     expect(await screen.findByRole('heading', { level: 1, name: 'Lương nhập bù' })).toBeVisible();
+
+    await goHome();
+    await openTile('Bút toán nhập bù');
+    expect(router.state.location.pathname).toBe('/ledger/entry-imports');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Bút toán nhập bù' }),
+    ).toBeVisible();
   });
 
-  it('leaves "Lương nhập bù" out for who may only view the books (E20)', async () => {
+  it('leaves both kinds of imports out for who may only view the books (E20)', async () => {
     renderHome({ ...chiefAccountant, permissions: [VIEW_LEDGER] });
 
     await findTiles(['Bút toán nháp', 'Đối soát']);
@@ -537,6 +545,7 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
       reconciliation: { lastRun: null, openDiscrepancyCount: 0 },
       catchUp: null,
       payrollImportCount: 0,
+      entryImportCount: 0,
     });
 
     await findTiles(ACCOUNTING_TILES);
@@ -544,6 +553,7 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
       'Bút toán nháp0 bút toánBấm để mở thẻ "Bút toán nháp và đã hủy" của Sổ Nhật ký chung',
       'Đối soát0 dòng chênh lệch chưa xử lýChưa có lượt đối soát nào. Bấm để mở Đối soát số dư',
       'Lương nhập bù0 lần nhậpBấm để mở danh sách lần nhập bảng lương',
+      'Bút toán nhập bù0 lần nhậpBấm để mở danh sách lần nhập bút toán',
     ]);
   });
 
@@ -671,7 +681,7 @@ describe('home page of Kế toán and Kế toán trưởng (FIN-01 UC 4.1 bướ
     expect(underNewName.filter((text) => text.includes('3 bút toán'))).toEqual([]);
   });
 
-  it('drops "Lương nhập bù" at a company where the user may only view the books (E17, E20)', async () => {
+  it('drops the imports at a company where the user may only view the books (E17, E20)', async () => {
     renderHome({
       ...chiefAccountant,
       roles: [

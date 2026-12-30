@@ -548,7 +548,6 @@ describe('FIN-02 UC 4.4: locking and reopening periods', () => {
             documentDate: over.postingDate ?? entry.documentDate,
             description: over.description,
             currencyCode: entry.currencyCode,
-            exchangeRate: entry.exchangeRate,
             templateId: null,
             inputMode: entry.inputMode,
             lines: consultingLines(books).map((line, index) => ({

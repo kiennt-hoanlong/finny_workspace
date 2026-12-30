@@ -19,20 +19,19 @@ import {
 
 import {
   formatCompanyNames,
-  formatPartnerBalanceLabel,
-  formatPartnerBalanceValue,
   formatPartnerDuplicateSignals,
   formatPartnerDuplicateSummary,
   formatPartnerLabel,
   formatPartnerMergeAliases,
   formatPartnerMergeBasis,
   formatPartnerMergeCandidate,
+  formatPartnerMergeOutcome,
   formatPartnerRoles,
   formatPartnerSearchMatch,
   formatPartnerSummary,
   formatVoucherCounts,
-  getPartnerMergeErrorKey,
-  isNewPartnerName,
+  getPartnerMergeErrorText,
+  isMergeChangedByOthers,
   toFindPartnerDuplicatesInput,
   toPartnerFormValues,
   toPartnerSupplementInput,
@@ -54,6 +53,33 @@ describe('formatPartnerLabel', () => {
       'DT00131 Cty Minh An',
     );
   });
+});
+
+describe('formatPartnerMergeOutcome', () => {
+  const merge = {
+    kept: { id: 'pt-125', code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' },
+    merged: { id: 'pt-131', code: 'DT00131', name: 'Cty Minh An' },
+    movedVoucherCount: 2,
+  };
+  const mindra: ICodedRef = { id: 'c-2', code: 'MDR', name: 'Mindra' };
+
+  it('tells the merge and reminds of MISA, in the words of UC 4.9 step 7', () => {
+    expect(formatPartnerMergeOutcome(merge, [hoanLong, mindra], t)).toEqual({
+      merged: 'Đã gộp DT00131 vào DT00125, chuyển 2 chứng từ chưa ghi sổ',
+      misaReminder: 'Nhớ gộp bên MISA của Hoàn Long, Mindra: DT00131 vào DT00125',
+    });
+  });
+
+  it('reminds of nothing when no company is given', () => {
+    expect(formatPartnerMergeOutcome(merge, [], t)?.misaReminder).toBeUndefined();
+  });
+
+  it.each(['kept', 'merged', 'movedVoucherCount'] as const)(
+    'says nothing when the API left out %s',
+    (field) => {
+      expect(formatPartnerMergeOutcome({ ...merge, [field]: null }, [hoanLong], t)).toBeNull();
+    },
+  );
 });
 
 describe('formatPartnerMergeBasis', () => {
@@ -90,76 +116,7 @@ describe('formatPartnerMergeBasis', () => {
         { signals: [], origin: EPartnerMergeSuggestionOrigin.CreatedDespiteHint },
         tEn,
       ),
-    ).toBe('Created despite a duplicate hint');
-  });
-});
-
-describe('formatPartnerBalanceLabel', () => {
-  it('names the company the balance is at', () => {
-    expect(formatPartnerBalanceLabel('Hoàn Long', t)).toBe('Công nợ hiện tại tại Hoàn Long');
-  });
-
-  it('names no company for the line of the companies the API does not name', () => {
-    expect(formatPartnerBalanceLabel(null, t)).toBe('Công nợ hiện tại');
-  });
-});
-
-describe('formatPartnerBalanceValue', () => {
-  it('gives the amounts open, as design 4.9 writes them', () => {
-    expect(
-      formatPartnerBalanceValue(
-        { company: hoanLong, receivable: 0, payable: 44_000_000, unpostedVoucherCount: 0 },
-        t,
-      ),
-    ).toBe('Phải trả 44.000.000 đ');
-    expect(
-      formatPartnerBalanceValue(
-        { company: hoanLong, receivable: 15_000_000, payable: 0, unpostedVoucherCount: 2 },
-        t,
-      ),
-    ).toBe('Phải thu 15.000.000 đ · 2 chứng từ chưa ghi sổ');
-    expect(
-      formatPartnerBalanceValue(
-        { company: hoanLong, receivable: 0, payable: 0, unpostedVoucherCount: 1 },
-        tEn,
-      ),
-    ).toBe('1 unposted voucher');
-  });
-
-  it('writes a count of vouchers as the other figures of the page, with thousands dots', () => {
-    expect(
-      formatPartnerBalanceValue(
-        { company: hoanLong, receivable: 0, payable: 0, unpostedVoucherCount: 1200 },
-        t,
-      ),
-    ).toBe('1.200 chứng từ chưa ghi sổ');
-  });
-
-  it('says there is nothing open when every figure is 0', () => {
-    expect(
-      formatPartnerBalanceValue(
-        { company: hoanLong, receivable: 0, payable: 0, unpostedVoucherCount: 0 },
-        t,
-      ),
-    ).toBe('Không có');
-  });
-
-  it('only says something is open where the user may not see the figures (QT-11.1 c)', () => {
-    expect(
-      formatPartnerBalanceValue(
-        { company: hoanLong, receivable: null, payable: null, unpostedVoucherCount: null },
-        t,
-      ),
-    ).toBe('Đối tác còn số dư công nợ tại Hoàn Long');
-  });
-
-  it('says something is open at the other companies of the group (QT-11.1 b)', () => {
-    expect(
-      formatPartnerBalanceValue(
-        { company: null, receivable: null, payable: null, unpostedVoucherCount: null },
-        t,
-      ),
-    ).toBe('Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở công ty khác trong nhóm');
+    ).toBe(tEn('merge.origin.CREATED_DESPITE_HINT'));
   });
 });
 
@@ -212,6 +169,8 @@ const UNTOUCHED_INDIVIDUAL_INPUT: TPartnerFormInput = {
   contactName: null,
   receivableCreditDays: null,
   payableCreditDays: 30,
+  groupIds: ['pg-vt'],
+  note: null,
 };
 
 describe('formatPartnerRoles', () => {
@@ -398,7 +357,7 @@ describe('formatCompanyNames', () => {
   });
 });
 
-describe('getPartnerMergeErrorKey', () => {
+describe('getPartnerMergeErrorText', () => {
   /** A refusal of the API, with the code it sends. */
   const refusal = (code: EApiErrorCode, status = 400) =>
     new ApiError(status, 'Refused', { code, message: 'Refused' });
@@ -407,126 +366,167 @@ describe('getPartnerMergeErrorKey', () => {
     [EApiErrorCode.PartnerMergeCodeMismatch, 'partner:merge.confirm.codeMismatch'],
     [EApiErrorCode.PartnerMergeVerificationRequired, 'partner:merge.confirm.verificationRequired'],
     [EApiErrorCode.PartnerMergeBlocked, 'partner:merge.confirm.blocked'],
-    [EApiErrorCode.PartnerMergeSuggestionDecided, 'partner:merge.changedByOthers'],
-    [EApiErrorCode.PartnerMerged, 'partner:merge.changedByOthers'],
-    [EApiErrorCode.NotFound, 'partner:merge.changedByOthers'],
+    [EApiErrorCode.PartnerMergeSuggestionDecided, 'common:error.doneBySomeoneElse'],
+    [EApiErrorCode.PartnerMerged, 'common:error.changedSinceRead'],
+    [EApiErrorCode.NotFound, 'common:error.changedSinceRead'],
   ])('words %s in the terms of UC 4.9 when a merge is refused', (code, key) => {
-    expect(getPartnerMergeErrorKey(refusal(code), 'confirm')).toBe(key);
+    expect(getPartnerMergeErrorText(refusal(code), 'confirm', true).key).toBe(key);
   });
 
   it.each([
-    EApiErrorCode.PartnerMergeSuggestionDecided,
-    EApiErrorCode.PartnerMerged,
-    EApiErrorCode.NotFound,
-  ])('says the data changed when a rejection meets %s', (code) => {
-    expect(getPartnerMergeErrorKey(refusal(code), 'reject')).toBe('partner:merge.changedByOthers');
+    [EApiErrorCode.PartnerMergeCodeMismatch, 'common:error.changedSinceRead'],
+    [EApiErrorCode.PartnerMergeVerificationRequired, 'common:error.changedSinceRead'],
+    [EApiErrorCode.PartnerMergeBlocked, 'partner:merge.confirm.blocked'],
+    [EApiErrorCode.PartnerMergeSuggestionDecided, 'common:error.doneBySomeoneElse'],
+  ])('asks for nothing the card does not show yet after %s (3b, 3c)', (code, key) => {
+    expect(getPartnerMergeErrorText(refusal(code), 'confirm').key).toBe(key);
+  });
+
+  it.each([
+    // MSG-CHUNG-04: the second of two people who decide the same pair.
+    [EApiErrorCode.PartnerMergeSuggestionDecided, 'common:error.doneBySomeoneElse'],
+    [EApiErrorCode.PartnerMerged, 'common:error.changedSinceRead'],
+    [EApiErrorCode.NotFound, 'common:error.changedSinceRead'],
+  ])('says what someone else did when a rejection meets %s', (code, key) => {
+    expect(getPartnerMergeErrorText(refusal(code), 'reject').key).toBe(key);
+  });
+
+  it('gives the code to look an unexpected failure up by, until a merge is known undone (4a)', () => {
+    const failure = new ApiError(500, 'Boom', {
+      code: EApiErrorCode.Internal,
+      message: 'Boom',
+      requestId: 'req-4f2a',
+    });
+    const withCode = { key: 'common:error.unexpectedWithCode', code: 'req-4f2a' };
+
+    expect(getPartnerMergeErrorText(failure, 'reject')).toEqual(withCode);
+    expect(getPartnerMergeErrorText(failure, 'create')).toEqual(withCode);
+    expect(getPartnerMergeErrorText(failure, 'confirm')).toEqual(withCode);
+    expect(getPartnerMergeErrorText(failure, 'confirm', true)).toEqual({
+      key: 'partner:merge.confirm.failed',
+    });
   });
 
   it('says nothing changed only when the API refused a merge with no words of its own (4a)', () => {
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Internal, 500), 'confirm')).toBe(
-      'partner:merge.confirm.failed',
-    );
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeSamePartner), 'confirm')).toBe(
-      'partner:merge.confirm.failed',
-    );
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Internal, 500), 'reject')).toBe(
+    expect(
+      getPartnerMergeErrorText(refusal(EApiErrorCode.Internal, 500), 'confirm', true).key,
+    ).toBe('partner:merge.confirm.failed');
+    expect(
+      getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMergeSamePartner), 'confirm', true).key,
+    ).toBe('partner:merge.confirm.failed');
+    expect(
+      getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMergeBlocked), 'confirm', true).key,
+    ).toBe('partner:merge.confirm.blocked');
+    expect(getPartnerMergeErrorText(refusal(EApiErrorCode.Internal, 500), 'reject', true).key).toBe(
       'common:error.unexpected',
     );
   });
 
-  it('does not say nothing changed when the merge may have gone through', () => {
-    expect(getPartnerMergeErrorKey(new ApiError(504, 'Gateway Timeout'), 'confirm')).toBe(
+  it.each([
+    ['a gateway that gave up', new ApiError(504, 'Gateway Timeout'), 'common:error.timeout'],
+    ['a server that is down', new ApiError(503, 'Service Unavailable'), 'common:error.unavailable'],
+    [
+      'a request that took too long',
+      new DOMException('The request took too long', 'TimeoutError'),
       'common:error.timeout',
-    );
-    expect(
-      getPartnerMergeErrorKey(
-        new DOMException('The request took too long', 'TimeoutError'),
-        'confirm',
-      ),
-    ).toBe('common:error.timeout');
+    ],
     // The answer came, 2xx, in a shape the page does not know.
-    expect(getPartnerMergeErrorKey(new ApiContractError(new Error('Bad shape')), 'confirm')).toBe(
+    [
+      'an answer nobody can read',
+      new ApiContractError(new Error('Bad shape')),
       'common:error.unexpected',
-    );
-  });
+    ],
+  ])(
+    'does not say nothing changed after %s: the merge may still go through',
+    (_case, error, key) => {
+      expect(getPartnerMergeErrorText(error, 'confirm', true).key).toBe(key);
+    },
+  );
 
   it('words the failures every page meets as the whole app does', () => {
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PermissionDenied, 403), 'confirm')).toBe(
+    expect(
+      getPartnerMergeErrorText(refusal(EApiErrorCode.PermissionDenied, 403), 'confirm').key,
+    ).toBe('common:error.forbidden');
+    expect(getPartnerMergeErrorText(refusal(EApiErrorCode.Forbidden, 403), 'reject').key).toBe(
       'common:error.forbidden',
     );
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Forbidden, 403), 'reject')).toBe(
-      'common:error.forbidden',
-    );
-    expect(getPartnerMergeErrorKey(new NetworkError(), 'reject')).toBe('common:error.network');
+    expect(getPartnerMergeErrorText(new NetworkError(), 'reject').key).toBe('common:error.network');
   });
 
   it.each([
     [EApiErrorCode.PartnerMergeSamePartner, 'partner:merge.suggest.samePartner'],
-    [EApiErrorCode.PartnerMergeSuggestionDecided, 'partner:merge.changedByOthers'],
-    [EApiErrorCode.PartnerMerged, 'partner:merge.changedByOthers'],
-    [EApiErrorCode.NotFound, 'partner:merge.changedByOthers'],
+    [EApiErrorCode.PartnerMergeSuggestionDecided, 'common:error.doneBySomeoneElse'],
+    [EApiErrorCode.PartnerMerged, 'common:error.changedSinceRead'],
+    [EApiErrorCode.NotFound, 'common:error.changedSinceRead'],
   ])('words %s in the terms of UC 4.9 when a suggestion is refused', (code, key) => {
-    expect(getPartnerMergeErrorKey(refusal(code), 'create')).toBe(key);
+    expect(getPartnerMergeErrorText(refusal(code), 'create').key).toBe(key);
   });
 
   it('words the other failures of a suggestion as the whole app does, 4a included', () => {
     // Nothing is merged yet: the words of 4a are the merge's own.
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Internal, 500), 'create')).toBe(
+    expect(getPartnerMergeErrorText(refusal(EApiErrorCode.Internal, 500), 'create').key).toBe(
       'common:error.unexpected',
     );
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.Forbidden, 403), 'create')).toBe(
+    expect(getPartnerMergeErrorText(refusal(EApiErrorCode.Forbidden, 403), 'create').key).toBe(
       'common:error.forbidden',
     );
-    expect(getPartnerMergeErrorKey(new ApiError(504, 'Gateway Timeout'), 'create')).toBe(
+    expect(getPartnerMergeErrorText(new ApiError(504, 'Gateway Timeout'), 'create').key).toBe(
       'common:error.timeout',
     );
-    expect(getPartnerMergeErrorKey(new NetworkError(), 'create')).toBe('common:error.network');
+    expect(getPartnerMergeErrorText(new NetworkError(), 'create').key).toBe('common:error.network');
   });
 
   it('keeps the rules of a merge to the merge', () => {
     // A rejection is not checked against them: a refusal that names one is unexpected.
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeBlocked), 'reject')).toBe(
+    expect(getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMergeBlocked), 'reject').key).toBe(
       'common:error.unexpected',
     );
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeBlocked), 'create')).toBe(
+    expect(getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMergeBlocked), 'create').key).toBe(
       'common:error.unexpected',
     );
-    expect(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeSamePartner), 'reject')).toBe(
-      'common:error.unexpected',
-    );
+    expect(
+      getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMergeSamePartner), 'reject').key,
+    ).toBe('common:error.unexpected');
   });
 
   it('gives keys the locales hold, in both languages', () => {
-    expect(tEn(getPartnerMergeErrorKey(refusal(EApiErrorCode.Internal, 500), 'confirm'))).toBe(
-      'The merge failed and nothing changed. Try again',
-    );
     expect(
-      t(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeCodeMismatch), 'confirm'), {
-        code: 'DT00131',
-      }),
+      tEn(getPartnerMergeErrorText(refusal(EApiErrorCode.Internal, 500), 'confirm', true).key),
+    ).toBe('The merge failed and nothing changed. Try again');
+    expect(
+      t(
+        getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMergeCodeMismatch), 'confirm', true)
+          .key,
+        { code: 'DT00131' },
+      ),
     ).toBe('Mã vừa gõ khác mã đối tác bị gộp. Hãy gõ đúng mã DT00131');
-    expect(t(getPartnerMergeErrorKey(refusal(EApiErrorCode.Forbidden, 403), 'reject'))).toBe(
+    expect(t(getPartnerMergeErrorText(refusal(EApiErrorCode.Forbidden, 403), 'reject').key)).toBe(
       'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
     );
     expect(
-      t(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMergeSamePartner), 'create')),
+      t(getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMergeSamePartner), 'create').key),
     ).toBe('Hai đối tác trùng nhau. Hãy chọn một đối tác khác');
-    expect(tEn(getPartnerMergeErrorKey(refusal(EApiErrorCode.PartnerMerged, 409), 'create'))).toBe(
-      'Someone else changed this data. Reload the page',
-    );
+    expect(
+      tEn(getPartnerMergeErrorText(refusal(EApiErrorCode.PartnerMerged, 409), 'create').key),
+    ).toBe('Someone else changed this data. Reload the page');
   });
 });
 
-describe('isNewPartnerName', () => {
-  const partner = { name: 'Công ty TNHH Vật tư Minh An', aliases: ['Cty Minh An'] };
-
-  it('knows the name and the other names, case and spaces aside', () => {
-    expect(isNewPartnerName(partner, ' công ty tnhh  VẬT TƯ Minh An ')).toBe(false);
-    expect(isNewPartnerName(partner, 'CTY MINH AN')).toBe(false);
+describe('isMergeChangedByOthers', () => {
+  it.each([
+    [EApiErrorCode.PartnerMergeSuggestionDecided, true],
+    [EApiErrorCode.PartnerMerged, true],
+    [EApiErrorCode.NotFound, true],
+    [EApiErrorCode.PartnerMergeCodeMismatch, false],
+    [EApiErrorCode.Internal, false],
+  ])('knows whether %s tells what someone else did first', (code, isTheirs) => {
+    expect(isMergeChangedByOthers(new ApiError(409, 'Refused', { code, message: 'Refused' }))).toBe(
+      isTheirs,
+    );
   });
 
-  it('tells a name the partner does not go by yet', () => {
-    expect(isNewPartnerName(partner, 'Minh An Materials')).toBe(true);
+  it('blames nobody for a lost connection', () => {
+    expect(isMergeChangedByOthers(new NetworkError())).toBe(false);
   });
 });
 
@@ -625,6 +625,13 @@ describe('toPartnerFormValues', () => {
     });
   });
 
+  it('holds the groups of the partner with their names, and its note', () => {
+    expect(toPartnerFormValues({ ...partnerFixture, note: 'Chỉ nhận chuyển khoản' })).toMatchObject(
+      { groups: partnerFixture.groups, note: 'Chỉ nhận chuyển khoản' },
+    );
+    expect(toPartnerFormValues(individualPartnerFixture)).toMatchObject({ groups: [], note: '' });
+  });
+
   it('ticks "Công ty trong nhóm" with the company the partner stands for', () => {
     expect(
       toPartnerFormValues({ ...partnerFixture, internalCompany: internalCompanyFixture }),
@@ -654,8 +661,34 @@ describe('toUpdatePartnerInput', () => {
       contactName: null,
       receivableCreditDays: null,
       payableCreditDays: 30,
+      groupIds: ['pg-vt'],
+      note: null,
       expectedUpdatedAt: individualPartnerFixture.updatedAt,
     });
+  });
+
+  it('leaves out a text whose line breaks the box could not show, until it is changed', () => {
+    const imported = {
+      ...individualPartnerFixture,
+      name: 'Nguyễn Văn An',
+      address: '12 Láng Hạ\r\nĐống Đa\n\n Hà Nội',
+      note: 'Chỉ nhận\nchuyển khoản',
+    };
+    const { address, note } = toPartnerFormValues(imported);
+    expect({ address, note }).toEqual({
+      address: '12 Láng Hạ Đống Đa Hà Nội',
+      note: 'Chỉ nhận chuyển khoản',
+    });
+
+    const untouched = { ...UNTOUCHED_INDIVIDUAL_INPUT, address, note };
+    expect(toUpdatePartnerInput(untouched, imported)).toMatchObject({
+      name: 'Nguyễn Văn An',
+      address: undefined,
+      note: undefined,
+    });
+    expect(
+      toUpdatePartnerInput({ ...untouched, address: null, note: `${note}.` }, imported),
+    ).toMatchObject({ address: null, note: 'Chỉ nhận chuyển khoản.' });
   });
 
   it('names the version of the partner the form was filled from (expectedUpdatedAt)', () => {

@@ -3,6 +3,7 @@ import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
 import { JournalModule } from '../journal/journal.module';
+import { ProjectCustomersService } from './project-customers.service';
 import { ProjectReadsService } from './project-reads.service';
 import { ProjectStatusService } from './project-status.service';
 import { ProjectSubItemsService } from './project-sub-items.service';
@@ -20,6 +21,8 @@ import { ProjectsController } from './projects.controller';
     ProjectStatusService,
     ProjectSubItemsService,
     ProjectVersionsService,
+    ProjectCustomersService,
   ],
+  exports: [ProjectCustomersService],
 })
 export class ProjectsModule {}

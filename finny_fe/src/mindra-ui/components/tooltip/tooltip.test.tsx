@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { getCssDeclarations, readCss } from '../../testing';
 import { Tooltip } from './tooltip';
 
 const renderTooltip = () =>
@@ -61,6 +62,28 @@ describe('Tooltip', () => {
     const shown = screen.getByRole('tooltip').hidden;
     await userEvent.keyboard('{Escape}');
     expect([shown, screen.getByRole('tooltip', { hidden: true }).hidden]).toEqual([false, true]);
+  });
+
+  it('tells the style sheet where its trigger is, which keeps it inside the window', async () => {
+    renderTooltip();
+    const trigger = screen.getByRole('button', { name: 'Làm mới' });
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(new DOMRect(940, 300, 40, 20));
+
+    await userEvent.hover(trigger);
+
+    const { style } = screen.getByRole('tooltip');
+    expect([style.top, style.left, style.getPropertyValue('--tooltip-left')]).toEqual([
+      '300px',
+      '960px',
+      '960px',
+    ]);
+    const css = readCss('components/tooltip/tooltip.module.css');
+    expect(getCssDeclarations(css, '.tooltip')).toMatchObject({
+      'max-width': 'calc(100vw - 2 * var(--tooltip-edge))',
+      // Not the `nowrap` of a grid cell or a button around it.
+      'white-space': 'normal',
+    });
+    expect(getCssDeclarations(css, '.top').translate).toContain('var(--tooltip-left)');
   });
 
   it('can sit on the right of its trigger (collapsed sidebar)', () => {

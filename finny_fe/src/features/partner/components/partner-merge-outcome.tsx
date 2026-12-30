@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { focusOnMount } from '@/lib';
-import { Callout, formatVnNumber } from '@mindra-ui';
+import { Callout } from '@mindra-ui';
 
 import { getPartnerPath } from '../config';
-import { formatCompanyNames } from '../format';
+import { formatPartnerMergeOutcome } from '../format';
 import styles from './partner-merge-outcome.module.css';
 
 import type { ICodedRef, IPartnerMergeSuggestion } from '@finny/shared';
@@ -49,27 +49,12 @@ export const PartnerMergeOutcome = ({
 
   if (decision === null || status === EPartnerMergeSuggestionStatus.Pending) return null;
   if (status === EPartnerMergeSuggestionStatus.Merged) {
-    const { kept, merged, movedVoucherCount } = decision;
-    // "chuyển 0 chứng từ" for a count the API left out could be wrong: no frame instead.
-    if (kept === null || merged === null || movedVoucherCount === null) return null;
-    const title = t('merge.outcome.merged', {
-      merged: merged.code,
-      kept: kept.code,
-      count: movedVoucherCount,
-      total: formatVnNumber(movedVoucherCount, 0),
-    });
+    const outcome = formatPartnerMergeOutcome(decision, misaCompanies, t);
+    if (outcome === null || decision.kept === null) return null;
     return (
-      <Callout ref={focusRef} tabIndex={-1} title={title} tone="success">
-        {misaCompanies.length > 0 ? (
-          <span className={styles.line}>
-            {t('merge.outcome.misaReminder', {
-              companies: formatCompanyNames(misaCompanies),
-              merged: merged.code,
-              kept: kept.code,
-            })}
-          </span>
-        ) : null}
-        {renderLink(kept)}
+      <Callout ref={focusRef} tabIndex={-1} title={outcome.merged} tone="success">
+        {outcome.misaReminder ? <span className={styles.line}>{outcome.misaReminder}</span> : null}
+        {renderLink(decision.kept)}
       </Callout>
     );
   }

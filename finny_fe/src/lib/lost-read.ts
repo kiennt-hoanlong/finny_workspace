@@ -1,4 +1,5 @@
 import { isConnectionLost } from './error-text';
+import { NetworkError } from './network-error';
 
 import type { QueryState } from '@tanstack/react-query';
 
@@ -12,3 +13,9 @@ export const isReadPaused = ({ status, fetchStatus }: TReadState): boolean =>
 /** Whether a read has nothing to show because the connection was lost, before it or during it. */
 export const isReadLost = (read: TReadState): boolean =>
   isReadPaused(read) || (read.status === 'error' && isConnectionLost(read.error));
+
+const HELD_BACK = new NetworkError();
+
+/** Why a read failed; one held back offline is a lost connection too (FIN-01 mục 6 dòng 17). */
+export const getReadError = (read: TReadState): Error | null =>
+  read.error ?? (isReadPaused(read) ? HELD_BACK : null);

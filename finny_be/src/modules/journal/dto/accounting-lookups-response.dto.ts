@@ -1,6 +1,8 @@
 import {
   ECashSourceKind,
   IAccountingLookups,
+  IBookFilterLookups,
+  IBookFilterOption,
   ICashFlowIndicatorLookup,
   ICashSourceLookup,
   ICodedRef,
@@ -8,8 +10,10 @@ import {
   IEmployeeLookup,
   IExpenseItemLookup,
   IProjectLookup,
+  IProjectSubItemLookup,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
+import { UserRefResponseDto } from '../../partners/dto/user-ref-response.dto';
 
 export class AccountingCodedRefDto implements ICodedRef {
   @ApiProperty({ format: 'uuid' })
@@ -58,9 +62,17 @@ export class ExpenseItemLookupDto extends AccountingCodedRefDto implements IExpe
   isDeductible!: boolean;
 }
 
+export class ProjectSubItemLookupDto
+  extends AccountingCodedRefDto
+  implements IProjectSubItemLookup
+{
+  @ApiProperty({ description: 'Of its cost type' })
+  isDeductible!: boolean;
+}
+
 export class ProjectLookupDto extends AccountingCodedRefDto implements IProjectLookup {
-  @ApiProperty({ type: AccountingCodedRefDto, isArray: true })
-  subItems!: AccountingCodedRefDto[];
+  @ApiProperty({ type: ProjectSubItemLookupDto, isArray: true })
+  subItems!: ProjectSubItemLookupDto[];
 }
 
 export class CashFlowIndicatorLookupDto
@@ -90,6 +102,32 @@ export class AccountingLookupsResponseDto implements IAccountingLookups {
 
   @ApiProperty({ type: CashFlowIndicatorLookupDto, isArray: true })
   cashFlowIndicators!: CashFlowIndicatorLookupDto[];
+}
+
+export class BookFilterOptionDto extends AccountingCodedRefDto implements IBookFilterOption {
+  @ApiProperty({ description: '"Đang dùng"; of a project, "Đang thực hiện".' })
+  isInUse!: boolean;
+}
+
+/** Every list is in the order of its codes, but `authors`, in that of the names. */
+export class BookFilterLookupsResponseDto implements IBookFilterLookups {
+  @ApiProperty({ type: BookFilterOptionDto, isArray: true })
+  documentTypes!: BookFilterOptionDto[];
+
+  @ApiProperty({ type: BookFilterOptionDto, isArray: true })
+  departments!: BookFilterOptionDto[];
+
+  @ApiProperty({ type: BookFilterOptionDto, isArray: true })
+  expenseItems!: BookFilterOptionDto[];
+
+  @ApiProperty({ type: BookFilterOptionDto, isArray: true })
+  projects!: BookFilterOptionDto[];
+
+  @ApiProperty({ type: BookFilterOptionDto, isArray: true })
+  cashSources!: BookFilterOptionDto[];
+
+  @ApiProperty({ type: UserRefResponseDto, isArray: true })
+  authors!: UserRefResponseDto[];
 }
 
 export class EmployeeLookupResponseDto extends AccountingCodedRefDto implements IEmployeeLookup {

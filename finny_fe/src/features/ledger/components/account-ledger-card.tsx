@@ -40,13 +40,15 @@ const getLedgerTitle = (
 /**
  * The days of the ledger, then where its balances come from (design 4.9-02, 4.9-03, 4.9-06). "Theo
  * mã gốc" has no design: its balances are those of its own lines (UC 4.7, 4d), which the note says.
+ * Nor has a ledger without balances (4a), whose note says so.
  */
 const getLedgerNote = (
-  { range, party }: IAccountLedger,
+  { range, party, openingBalance }: IAccountLedger,
   isByOriginalCode: boolean,
   t: TFunction<'ledger'>,
 ): string => {
   const days = formatDayRange(range.from, range.to);
+  if (!openingBalance) return t('ledger.note.movementsOnly', { days });
   if (party && isByOriginalCode) return t('ledger.note.originalCode', { days });
   if (range.isFirstPeriod) return t('ledger.note.firstPeriod', { days });
   if (party) return t('ledger.note.byParty', { days });
@@ -60,9 +62,15 @@ const getLedgerNote = (
   return days;
 };
 
-const getAskedFor = ({ partnerId, cashSourceId }: ILedgerTraceContext): TLedgerAskedFor => {
-  if (partnerId !== null) return 'party';
-  return cashSourceId === null ? 'account' : 'cashSource';
+/** The one filter the address may name wrongly besides the account, when there is only one. */
+const getAskedFor = ({ filters }: ILedgerTraceContext): TLedgerAskedFor => {
+  const [first, ...others] = Object.entries(filters).flatMap(([name, value]) =>
+    value === null ? [] : [name],
+  );
+  if (first === undefined) return 'account';
+  if (others.length === 0 && first === 'partner') return 'party';
+  if (others.length === 0 && (first === 'employee' || first === 'cashSource')) return first;
+  return 'filter';
 };
 
 interface IAccountLedgerCardProps extends ILedgerScreenSlots {

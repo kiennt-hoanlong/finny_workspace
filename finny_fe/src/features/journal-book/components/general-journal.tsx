@@ -7,7 +7,12 @@ import { Callout, Card, cn, formatVnNumber } from '@mindra-ui';
 
 import { formatDayRange } from '../format';
 import { useGeneralJournalQuery } from '../hooks';
-import { isGeneralJournalFiltered, toGeneralJournalQuery } from '../search-params';
+import {
+  isGeneralJournalFiltered,
+  NO_GENERAL_JOURNAL_FILTERS,
+  toGeneralJournalPath,
+  toGeneralJournalQuery,
+} from '../search-params';
 import { useGeneralJournalParams } from '../use-general-journal-params';
 import styles from './book-card.module.css';
 import { GeneralJournalEmpty } from './general-journal-empty';
@@ -27,8 +32,8 @@ interface IGeneralJournalProps {
 
 /**
  * The card of "Sổ Nhật ký chung" (UC 4.7 bước 2 and 8; Figma 738:45410): the lines of the posted
- * entries of the period the address names, and above it how many entries wait to be exported to
- * MISA again (11b). The page on screen stays while a filter or the page changes.
+ * entries of the period and the version the address names, and above it how many entries wait to be
+ * exported to MISA again (11b). The page on screen stays while a filter or the page changes.
  */
 export const GeneralJournal = ({ loading, forbidden, renderError }: IGeneralJournalProps) => {
   const { t } = useTranslation('journalBook');
@@ -37,7 +42,7 @@ export const GeneralJournal = ({ loading, forbidden, renderError }: IGeneralJour
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
 
   const handleClearFilters = (): void => {
-    void setParams({ q: null, missingAttachment: null, page: null });
+    void setParams(NO_GENERAL_JOURNAL_FILTERS);
   };
   const handlePageChange = (page: number): void => {
     void setParams({ page });
@@ -78,7 +83,11 @@ export const GeneralJournal = ({ loading, forbidden, renderError }: IGeneralJour
         </div>
         {items.length > 0 ? (
           <>
-            <GeneralJournalTable lines={items} meta={meta} />
+            <GeneralJournalTable
+              lines={items}
+              listPath={toGeneralJournalPath(params)}
+              meta={meta}
+            />
             <BookPager meta={meta} onPageChange={handlePageChange} />
           </>
         ) : (

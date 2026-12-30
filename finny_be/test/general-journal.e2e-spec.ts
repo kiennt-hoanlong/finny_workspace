@@ -20,11 +20,13 @@ import {
   openJournalBooks,
   paymentLines,
   registerClerk,
+  storeEvidence,
 } from './support/journal-books';
 import { generalJournalLineSchema, generalJournalMetaSchema } from './support/journal-read-schemas';
-import { savedJournalEntrySchema } from './support/journal-schemas';
+import { journalEntryDetailSchema, savedJournalEntrySchema } from './support/journal-schemas';
+import { originalApi } from './support/misa-version';
 
-const { View } = EPermissionAction;
+const { View, Create, Post, AmendPosted } = EPermissionAction;
 
 const pageSchema = z.strictObject({
   success: z.literal(true),
@@ -231,6 +233,70 @@ describe('General journal (e2e)', () => {
     expect(unfiltered.meta.total).toBe(5);
   });
 
+  it('counts an account for those below it and a partner for those merged into it, as the ledgers do (UC 4.7 bước 8)', async () => {
+    const [consulting, payment] = await postBoth();
+    const { minhAn, songHong } = books.partners;
+    const money = await app.prisma.account.create({
+      data: { code: '11', name: 'Tiền', level: 1, type: 'ASSET', balanceNature: 'DEBIT' },
+    });
+    await app.prisma.account.update({
+      where: { id: books.accounts.bank.id },
+      data: { parentId: money.id, level: 2 },
+    });
+    await app.prisma.partner.update({
+      where: { id: minhAn.id },
+      data: { status: 'MERGED', mergedIntoId: songHong.id },
+    });
+    const linesOf = async (filter: string) =>
+      (await readPage(`?periodId=${books.january.id}&${filter}`)).data.map(
+        ({ entryId, lineNo }) => [entryId, lineNo],
+      );
+
+    expect(await linesOf(`accountId=${money.id}`)).toEqual([[payment, 2]]);
+    expect(await linesOf(`partnerId=${songHong.id}`)).toEqual([
+      [consulting, 3],
+      [payment, 1],
+    ]);
+    // Of nobody, not of everybody.
+    expect(await linesOf(`accountId=${randomUUID()}`)).toEqual([]);
+    expect(await linesOf(`partnerId=${randomUUID()}`)).toEqual([]);
+  });
+
+  it('keeps the entries of a status, a kind, a document type and an author (UC 4.7 bước 8)', async () => {
+    const [consulting, payment] = await postBoth();
+    const chief = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+      View,
+      Create,
+      Post,
+      AmendPosted,
+    ]);
+    const basis = await storeEvidence(app, books.company.id, chief.userId);
+    await originalApi(app, chief).reverse(payment, basis.id);
+    const { id: reversal } = await app.prisma.journalEntry.findFirstOrThrow({
+      where: { reversesEntryId: payment },
+    });
+    const entriesOf = async (filter: string): Promise<string[]> => {
+      const { data } = await readPage(`?from=2027-01-01&to=2027-02-28&${filter}`);
+      return [...new Set(data.map(({ entryId }) => entryId))];
+    };
+
+    expect(await entriesOf('status=POSTED')).toEqual([consulting, reversal]);
+    expect(await entriesOf('status=REVERSED')).toEqual([payment]);
+    expect(await entriesOf('kind=NORMAL')).toEqual([consulting, payment]);
+    expect(await entriesOf('kind=REVERSAL')).toEqual([reversal]);
+    expect(await entriesOf(`documentTypeId=${books.voucherType.id}`)).toEqual([
+      consulting,
+      payment,
+      reversal,
+    ]);
+    expect(await entriesOf(`documentTypeId=${randomUUID()}`)).toEqual([]);
+    expect(await entriesOf(`createdById=${books.accountant.userId}`)).toEqual([
+      consulting,
+      payment,
+    ]);
+    expect(await entriesOf(`createdById=${chief.userId}`)).toEqual([reversal]);
+  });
+
   it('pages by 50 lines and keeps the totals of every page', async () => {
     await postBoth();
 
@@ -306,6 +372,17 @@ describe('General journal (e2e)', () => {
       totalDebit: 50_000_000,
       totalCredit: 50_000_000,
     });
+    // UC 4.9 bước 3: a row leads to its line on the page of the entry, as the same reader sees it.
+    for (const [rows, clerk] of [
+      [detailed.data, books.accountant],
+      [masked.data, viewer],
+    ] as const) {
+      const { data } = await journalApi(app.api, clerk).read(payroll);
+      const { lines } = journalEntryDetailSchema.parse(data);
+      expect(rows.map(({ lineId, lineNo }) => [lineId, lineNo])).toEqual(
+        lines.map(({ id, lineNo }) => [id, lineNo]),
+      );
+    }
   });
 
   it('is refused to whoever does not see the journal', async () => {

@@ -21,6 +21,9 @@ export const MISA_ACCOUNT_PAGE_SIZE = 50;
 
 export const MISA_ACCOUNT_QUERY_MAX_LENGTH = 100;
 
+/** Of the code of an old account, in the table and on a line made out of an Excel file. */
+export const MISA_ACCOUNT_CODE_MAX_LENGTH = 20;
+
 /** The Finny account a row gives, by its code and its name of today. */
 export interface IMisaAccountTarget {
   id: string;

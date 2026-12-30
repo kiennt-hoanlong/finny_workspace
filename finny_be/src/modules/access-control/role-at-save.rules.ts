@@ -42,24 +42,65 @@ const CELL_ACTIONS: Partial<Record<string, EPermissionAction>> = {
   [EAuditAction.Create]: EPermissionAction.Create,
   [EAuditAction.Delete]: EPermissionAction.Delete,
   [EAuditAction.ChangePolicy]: EPermissionAction.ChangePolicy,
+  // FIN-13: "Sửa, hủy bút toán đã ghi sổ" is one cell; a reversal is posted by whoever posts.
+  [EAuditAction.Post]: EPermissionAction.Post,
+  [EAuditAction.AmendPosted]: EPermissionAction.AmendPosted,
+  [EAuditAction.Cancel]: EPermissionAction.AmendPosted,
+  [EAuditAction.Reverse]: EPermissionAction.Post,
+};
+
+/**
+ * What belongs to a partner is edited with it (FIN-03 QT-19): adding a bank account, setting or
+ * emptying what a company sets, taking a name off, merging another partner into it. The groups
+ * partners are in are added and deleted by that cell too (d).
+ */
+const PARTNER_EDITS: Partial<Record<string, readonly string[]>> = {
+  [EAuditObjectType.PartnerBankAccount]: [EAuditAction.Create],
+  [EAuditObjectType.PartnerCompanySetting]: [EAuditAction.Create, EAuditAction.Delete],
+  [EAuditObjectType.PartnerAlias]: [EAuditAction.Delete],
+  [EAuditObjectType.PartnerMergeSuggestion]: [EAuditAction.Approve],
+  [EAuditObjectType.PartnerGroup]: [EAuditAction.Create, EAuditAction.Delete],
 };
 
 /**
  * What a line "Sửa" needed. "Ngừng dùng", "Dùng lại", "Đóng", "Mở lại" are logged as "Sửa" and need
  * the cell "Xóa"; the first use of an expense item ("Kích hoạt") needs "Sửa". A fiscal year only
- * changes status with a period that is locked or reopened (FIN-02 QT-23).
+ * changes status with a period that is locked or reopened (FIN-02 QT-23), an entry by "Sửa" only
+ * when its reversal is cancelled (FIN-13 UC 4.5): its other moves are logged under their own name.
+ * A posted entry is changed in its MISA version by the cell that amends it (FIN-13 UC 4.18), and
+ * the indicator of its cash lines by the one that posts it (UC 4.14).
  */
 const findUpdateAction = ({ objectType, before, after }: ILastChange): EPermissionAction => {
+  // A bank account of a partner is stopped by a flag, and its line holds what changed alone.
+  if (objectType === EAuditObjectType.PartnerBankAccount && 'isActive' in toValues(after)) {
+    return EPermissionAction.Delete;
+  }
   const [from, to] = [toValues(before).status, toValues(after).status];
+  if (objectType === EAuditObjectType.MisaVersionEntry) {
+    return EPermissionAction.AmendPosted;
+  }
+  if (objectType === EAuditObjectType.CashFlowLine) {
+    return EPermissionAction.Post;
+  }
   if (typeof from !== 'string' || typeof to !== 'string' || from === to) {
     return EPermissionAction.Update;
   }
   if (objectType === EAuditObjectType.FiscalYear) {
     return to === ELockStatus.Locked ? EPermissionAction.LockPeriod : EPermissionAction.Reopen;
   }
+  if (objectType === EAuditObjectType.JournalEntry) {
+    return EPermissionAction.AmendPosted;
+  }
   return from === EExpenseItemStatus.NotActivated
     ? EPermissionAction.Update
     : EPermissionAction.Delete;
+};
+
+const findCellAction = (line: ILastChange): EPermissionAction | undefined => {
+  if (PARTNER_EDITS[line.objectType]?.includes(line.action)) {
+    return EPermissionAction.Update;
+  }
+  return line.action === EAuditAction.Update ? findUpdateAction(line) : CELL_ACTIONS[line.action];
 };
 
 /** A CEO option is changed by the CEO alone, by role and not by cell (FIN-02 QT-88). */
@@ -82,10 +123,19 @@ export const findSaveRight = (line: ILastChange): TSaveRight | null => {
   if (line.objectType === EAuditObjectType.Employee && line.action === EAuditAction.Delete) {
     return ECompanyRole.Hr;
   }
-  const action =
-    line.action === EAuditAction.Update ? findUpdateAction(line) : CELL_ACTIONS[line.action];
+  const action = findCellAction(line);
   return action && isModule(line.module) ? composePermissionCode(line.module, action) : null;
 };
+
+/** The code of a partner changes by the last step of a request, not by a cell (FIN-03 QT-24). */
+export const isPartnerCodeChange = ({ objectType, action, after }: ILastChange): boolean =>
+  objectType === EAuditObjectType.Partner &&
+  action === EAuditAction.Update &&
+  'code' in toValues(after);
+
+/** The role of the step a line "Duyệt" of a code change was approved as. */
+export const readStepRole = (after: Prisma.JsonValue | null): ECompanyRole | null =>
+  ROLES_IN_ORDER.find((role) => role === toValues(after).role) ?? null;
 
 /**
  * A shared account takes a new control level, or has its "Khóa ghi sổ" lifted, by a right held at

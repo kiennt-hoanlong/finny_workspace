@@ -61,7 +61,8 @@
   background: color-mix(in oklch, var(--mindra-destructive) 10%, transparent);
 }
 
-.item:disabled {
+.item:disabled,
+.item[aria-disabled='true'] {
   opacity: 0.5;
   cursor: not-allowed;
 }

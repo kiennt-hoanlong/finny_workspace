@@ -1,0 +1,33 @@
+/* Two boxes in a row, 16px apart, under the file; a phone puts one under the other. */
+.accounts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The labels say what the boxes are; the name of the group is for screen readers. */
+.legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The same star as after the labels above. */
+.required::after {
+  color: var(--mindra-destructive);
+  content: '*';
+  content: '*' / '';
+}
+
+@media (width >= 48rem) {
+  .accounts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

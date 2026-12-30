@@ -1,17 +1,21 @@
 import { useId } from 'react';
 
+import { PARTNER_CREDIT_DAYS_MAX } from '@finny/shared';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { Field, FieldError, FieldLabel, NumberInput } from '@mindra-ui';
+import { DecimalInput, Field, FieldError, FieldLabel } from '@mindra-ui';
 
 import { CREDIT_LIMIT_FRACTION_DIGITS } from '../company-setting-format';
+import { filterTypedDays } from '../typed-days';
 import styles from './edit-partner-company-setting-dialog.module.css';
+import { PartnerSettingAccountField } from './partner-setting-account-field';
 import { PartnerTextField } from './partner-text-field';
 
 import type { IPartner } from '@finny/shared';
 
 import type { TPartnerCompanySettingFormApi } from '../use-partner-company-settings';
+import type { ISettingAccountList } from './partner-setting-account-field';
 
 interface IPartnerCreditLimitFieldProps {
   control: TPartnerCompanySettingFormApi['control'];
@@ -21,9 +25,9 @@ interface IPartnerCreditLimitFieldProps {
 }
 
 /**
- * "Hạn mức công nợ" (Bảng 4.7 field 4): đồng in the vi-VN form, "500.000.000", at most 2
- * decimals. A minus goes through, so that the message of UC 4.7 3c can name it. The form holds
- * the amount as the decimal text the backend takes, "500000000".
+ * "Hạn mức công nợ" (Bảng 4.7 field 4): whole đồng in the vi-VN form, "500.000.000". A minus and
+ * decimals go through, so that the messages of UC 4.7 3c and 3e can name them. The form holds the
+ * amount as the text the backend takes, "500000000".
  */
 const PartnerCreditLimitField = ({ control, id, error }: IPartnerCreditLimitFieldProps) => {
   const { t } = useTranslation('partner');
@@ -35,23 +39,69 @@ const PartnerCreditLimitField = ({ control, id, error }: IPartnerCreditLimitFiel
         control={control}
         name="creditLimit"
         render={({ field: { ref, name, value, onChange, onBlur } }) => (
-          <NumberInput
+          <DecimalInput
             ref={ref}
             allowNegative
             aria-invalid={Boolean(error)}
             autoComplete="off"
             fractionDigits={CREDIT_LIMIT_FRACTION_DIGITS}
             id={id}
+            minFractionDigits={0}
             name={name}
             onBlur={onBlur}
-            onValueChange={(amount) => onChange(amount === null ? '' : String(amount))}
+            onValueChange={(amount) => onChange(amount ?? '')}
             placeholder={t('companySetting.placeholder.empty')}
-            value={value === '' ? null : Number(value)}
+            value={value || null}
           />
         )}
       />
       <FieldError>{error}</FieldError>
     </Field>
+  );
+};
+
+interface ICompanyCreditDaysFieldProps {
+  form: TPartnerCompanySettingFormApi;
+  name: 'receivableCreditDays' | 'payableCreditDays';
+  id: string;
+  /** The partner's own term, which the box overrides (QT-09); `null` when it has none. */
+  partnerDays: number | null;
+  className?: string;
+}
+
+/** One box of "Số ngày được nợ" (Bảng 4.7 field 5): empty, the term of the partner applies. */
+const CompanyCreditDaysField = ({
+  form,
+  name,
+  id,
+  partnerDays,
+  className,
+}: ICompanyCreditDaysFieldProps) => {
+  const { t } = useTranslation('partner');
+  const box = form.register(name);
+  const message = form.formState.errors[name]?.message;
+
+  return (
+    <PartnerTextField
+      autoComplete="off"
+      className={styles.number}
+      error={message ? t(message, { max: PARTNER_CREDIT_DAYS_MAX }) : undefined}
+      fieldClassName={className}
+      id={id}
+      inputMode="numeric"
+      label={t(`companySetting.field.${name}`)}
+      placeholder={t('companySetting.placeholder.empty')}
+      hint={
+        partnerDays === null
+          ? undefined
+          : t('companySetting.daysOverrideHint', { days: partnerDays })
+      }
+      {...box}
+      onChange={(event) => {
+        filterTypedDays(event);
+        void box.onChange(event);
+      }}
+    />
   );
 };
 
@@ -61,30 +111,24 @@ interface IPartnerCompanySettingFieldsProps {
   company: string;
   /** The partner's own terms, which an empty box of days falls back to (QT-09). */
   defaults: Pick<IPartner, 'receivableCreditDays' | 'payableCreditDays'>;
+  /** What the two boxes of accounts offer. */
+  accounts: ISettingAccountList;
 }
 
-/**
- * The fields of Bảng 4.7 in the order of design 4.7. The accounts are text boxes, not the
- * drawn lists: there is no chart of accounts to choose from yet (FIN-02).
- */
+/** The fields of Bảng 4.7 in the order of design 4.7. */
 export const PartnerCompanySettingFields = ({
   form,
   company,
   defaults,
+  accounts,
 }: IPartnerCompanySettingFieldsProps) => {
   const { t } = useTranslation('partner');
   const id = useId();
   const {
     control,
-    register,
     formState: { errors },
   } = form;
-
-  /** Messages of the schema are i18n keys with their namespace. */
-  const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
-  /** Under a box of days, while the partner has a term of its own that the box overrides. */
-  const getDaysHint = (days: number | null): string | undefined =>
-    days === null ? undefined : t('companySetting.daysOverrideHint', { days });
+  const limitMessage = errors.creditLimit?.message;
 
   return (
     <div className={styles.fields}>
@@ -96,51 +140,35 @@ export const PartnerCompanySettingFields = ({
         id={`${id}-company`}
         label={t('companySetting.field.company')}
       />
-      <PartnerTextField
-        autoComplete="off"
-        error={getErrorText(errors.receivableAccountCode?.message)}
+      <PartnerSettingAccountField
+        form={form}
         id={`${id}-receivable`}
-        inputMode="numeric"
-        label={t('companySetting.field.receivableAccount')}
-        placeholder={t('companySetting.placeholder.receivable')}
-        {...register('receivableAccountCode')}
+        list={accounts}
+        name="receivableAccountCode"
       />
-      <PartnerTextField
-        autoComplete="off"
-        error={getErrorText(errors.payableAccountCode?.message)}
+      <PartnerSettingAccountField
+        form={form}
         id={`${id}-payable`}
-        inputMode="numeric"
-        label={t('companySetting.field.payableAccount')}
-        placeholder={t('companySetting.placeholder.payable')}
-        {...register('payableAccountCode')}
+        list={accounts}
+        name="payableAccountCode"
       />
       <PartnerCreditLimitField
         control={control}
-        error={getErrorText(errors.creditLimit?.message)}
+        error={limitMessage ? t(limitMessage) : undefined}
         id={`${id}-limit`}
       />
-      <PartnerTextField
-        autoComplete="off"
-        className={styles.number}
-        error={getErrorText(errors.receivableCreditDays?.message)}
-        fieldClassName={styles.firstColumn}
-        hint={getDaysHint(defaults.receivableCreditDays)}
+      <CompanyCreditDaysField
+        className={styles.firstColumn}
+        form={form}
         id={`${id}-receivable-days`}
-        inputMode="numeric"
-        label={t('companySetting.field.receivableCreditDays')}
-        placeholder={t('companySetting.placeholder.empty')}
-        {...register('receivableCreditDays')}
+        name="receivableCreditDays"
+        partnerDays={defaults.receivableCreditDays}
       />
-      <PartnerTextField
-        autoComplete="off"
-        className={styles.number}
-        error={getErrorText(errors.payableCreditDays?.message)}
-        hint={getDaysHint(defaults.payableCreditDays)}
+      <CompanyCreditDaysField
+        form={form}
         id={`${id}-payable-days`}
-        inputMode="numeric"
-        label={t('companySetting.field.payableCreditDays')}
-        placeholder={t('companySetting.placeholder.empty')}
-        {...register('payableCreditDays')}
+        name="payableCreditDays"
+        partnerDays={defaults.payableCreditDays}
       />
     </div>
   );

@@ -13,14 +13,16 @@ import {
 } from './journal-issue.requirement.rules';
 import type { IPostingAccount } from './ledger-catalog.service';
 
-const { Warning: WARNING } = EJournalIssueSeverity;
+const { Error: ERROR, Warning: WARNING } = EJournalIssueSeverity;
 const { Employee, Department, ExpenseItem, Project } = EJournalLineDimension;
 
 const ACCOUNT: IPostingAccount = {
   id: 'account',
   code: '6427',
   name: 'Chi phí dịch vụ mua ngoài',
+  parentIds: ['account-above', 'account-top'],
   block: null,
+  substituteCode: null,
   manualControl: EManualEntryControl.Free,
   balanceNature: BalanceNature.DEBIT,
   tracksPartner: false,
@@ -31,6 +33,7 @@ const ACCOUNT: IPostingAccount = {
   requiresExpenseItem: false,
   requiresCashSource: false,
   isForeignMonetaryItem: false,
+  dueDateSource: null,
 };
 
 type TLine = IRequirementIssueCheck['line'];
@@ -69,6 +72,7 @@ const REFERENCES: IRequirementIssueCheck['references'] = {
   ]),
   cashSources: new Map([
     ['fund', fund('fund', 'account')],
+    ['fund-above', fund('fund-above', 'account-top')],
     ['fund-of-another-account', fund('fund-of-another-account', 'account-1121')],
   ]),
 };
@@ -115,12 +119,20 @@ describe('the fund source of a line (QT-13, UC 4.4 exception 6b)', () => {
     expect(find(account)).toEqual([missing]);
   });
 
-  it('takes a fund source of the account', () => {
+  it('takes a fund source of the account, or of one above it (Bảng 4.2b row 9)', () => {
     expect(find(account, { fundSourceId: 'fund' })).toEqual([]);
+    expect(find(account, { fundSourceId: 'fund-above' })).toEqual([]);
   });
 
-  it('does not take the fund source of another account (FIN-02 QT-59 f)', () => {
-    expect(find(account, { fundSourceId: 'fund-of-another-account' })).toEqual([missing]);
+  it('refuses even a draft with the fund source of another account (UC 4.2, 4f)', () => {
+    expect(find(account, { fundSourceId: 'fund-of-another-account' })).toEqual([
+      {
+        code: EJournalIssueCode.LineFundSourceOtherAccount,
+        severity: ERROR,
+        field: 'fundSourceId',
+        params: { reference: 'FUND-OF-ANOTHER-ACCOUNT', accountCode: '6427' },
+      },
+    ]);
   });
 
   it('leaves a fund source that is not found to the check of references', () => {

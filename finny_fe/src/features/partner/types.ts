@@ -1,6 +1,9 @@
 import type {
+  IAccountView,
   ICreatePartnerBankAccountInput,
   IPartnerBankAccount,
+  IPartnerGroup,
+  IPartnerGroupListQuery,
   IUpdatePartnerBankAccountInput,
   TUpdatePartnerCompanySettingInput,
 } from '@finny/shared';
@@ -31,6 +34,12 @@ export interface IUpdateVariables<TInput> {
   input: TInput;
 }
 
+/** Which groups are read: a form offers only the active ones. */
+export type TPartnerGroupFilter = Pick<IPartnerGroupListQuery, 'isActive'>;
+
+/** A group as it was read: a delete is refused once the group has changed since. */
+export type TPartnerGroupVersion = Pick<IPartnerGroup, 'id' | 'updatedAt'>;
+
 /** One bank account of a partner: both ids are in its path. */
 export interface IPartnerBankAccountRef {
   partnerId: string;
@@ -45,6 +54,19 @@ export interface ICreatePartnerBankAccountVariables {
 export interface IUpdatePartnerBankAccountVariables extends IPartnerBankAccountRef {
   input: IUpdatePartnerBankAccountInput;
 }
+
+/**
+ * Why "Mặc định" of an account cannot change (QT-07): an inactive account cannot be the default,
+ * and one added is the default anyway when it is the partner's first (b) or when the partner has
+ * no default account (e).
+ */
+export type TDefaultAccountLock = 'inactive' | 'first' | 'noDefault';
+
+/**
+ * The write of an account that moves the default flag too (QT-07): done whole or not at all, and
+ * named by the sentence of its failure half way, a key of `bank.rolledBack` (UC 4.5, 3h).
+ */
+export type TDefaultAccountMove = 'save' | 'activate' | 'deactivate' | 'delete';
 
 /**
  * An action of the partner page's title row (design 4.3) besides "Sửa", given by the screen that
@@ -95,3 +117,12 @@ export interface IUpdatePartnerCompanySettingVariables {
   companyId: string;
   input: TUpdatePartnerCompanySettingInput;
 }
+
+/** A "tư cách" of a partner (QT-03): a key of `role`. */
+export type TPartnerRole = 'customer' | 'supplier';
+
+/**
+ * The account of the journal line a partner is put on: its "Nguồn ngày đến hạn" tells which role
+ * the partner is expected to have (QT-33 a), and its code is named to the user.
+ */
+export type TPartnerLineAccount = Pick<IAccountView, 'code' | 'dueDateSource'>;

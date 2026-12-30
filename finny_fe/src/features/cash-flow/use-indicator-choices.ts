@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { useAccountingLookupsQuery } from '@/features/journal';
+import { useKeptRead } from '@/lib';
 
 import { choosableIndicators, EXCLUDED_CHOICE, formatCodedName } from './format';
 
@@ -16,12 +17,12 @@ const NO_INDICATORS: ICashFlowIndicatorLookup[] = [];
 
 /**
  * What a cash line may be set to (QT-79, chốt 6b D5): the detail lines of B03, then "Không tính".
- * The boxes wait for the list: a select whose value is not among its options takes another one.
+ * The boxes wait for `read`: a select whose value is not among its options takes another one.
  */
 export const useIndicatorChoices = () => {
   const { t } = useTranslation('cashFlow');
-  const lookups = useAccountingLookupsQuery();
-  const indicators = lookups.data?.cashFlowIndicators ?? NO_INDICATORS;
+  const read = useKeptRead(useAccountingLookupsQuery(), { isKeptWhenRefused: true });
+  const indicators = read.data?.cashFlowIndicators ?? NO_INDICATORS;
   const choices: IIndicatorChoice[] = [
     ...choosableIndicators(indicators).map((indicator) => ({
       value: indicator.id,
@@ -29,13 +30,7 @@ export const useIndicatorChoices = () => {
     })),
     { value: EXCLUDED_CHOICE, label: t('classification.EXCLUDED') },
   ];
-  return {
-    isPending: lookups.isPending,
-    choices,
-    /** "20" of the sentence of 4b. */
-    codeOf: (id: string | null | undefined): string =>
-      indicators.find((indicator) => indicator.id === id)?.code ?? '',
-  };
+  return { read, choices };
 };
 
 export type TIndicatorChoices = ReturnType<typeof useIndicatorChoices>;

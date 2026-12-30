@@ -9,9 +9,11 @@ import {
 import { ILastChange } from '../audit-log/audit-log.service';
 import {
   findSaveRight,
+  isPartnerCodeChange,
   needsRightAtRoot,
   readCellBefore,
   readRolesBefore,
+  readStepRole,
   ROLES_IN_ORDER,
 } from './role-at-save.rules';
 
@@ -53,6 +55,10 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
     [EAuditAction.Update, EPermissionAction.Update],
     [EAuditAction.Delete, EPermissionAction.Delete],
     [EAuditAction.ChangePolicy, EPermissionAction.ChangePolicy],
+    [EAuditAction.Post, EPermissionAction.Post],
+    [EAuditAction.AmendPosted, EPermissionAction.AmendPosted],
+    [EAuditAction.Cancel, EPermissionAction.AmendPosted],
+    [EAuditAction.Reverse, EPermissionAction.Post],
   ])('a line %s needed the cell %s', (action, needed) => {
     expect(findSaveRight(lineOf({ action }))).toBe(cell(needed));
   });
@@ -78,6 +84,36 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
 
     expect(move('OPEN', 'LOCKED')).toBe(cell(EPermissionAction.LockPeriod));
     expect(move('LOCKED', 'OPEN')).toBe(cell(EPermissionAction.Reopen));
+  });
+
+  it('an entry given back by the cancellation of its reversal needed the cell of that', () => {
+    const line = lineOf({
+      module: EAuditModule.Fin13,
+      objectType: EAuditObjectType.JournalEntry,
+      before: { status: 'REVERSED' },
+      after: { status: 'POSTED' },
+    });
+
+    expect(findSaveRight(line)).toBe(`${EAuditModule.Fin13}.${EPermissionAction.AmendPosted}`);
+  });
+
+  it('FIN-13 a posted entry changed or cancelled needed the cell of both, a reversal "Ghi sổ"', () => {
+    const needed = (action: EAuditAction, objectType: EAuditObjectType) =>
+      findSaveRight(lineOf({ module: EAuditModule.Fin13, action, objectType }));
+    const { CashFlowLine, JournalEntry, MisaVersionEntry } = EAuditObjectType;
+    const amend = `${EAuditModule.Fin13}.${EPermissionAction.AmendPosted}`;
+    const post = `${EAuditModule.Fin13}.${EPermissionAction.Post}`;
+
+    expect(needed(EAuditAction.AmendPosted, JournalEntry)).toBe(amend);
+    expect(needed(EAuditAction.Cancel, JournalEntry)).toBe(amend);
+    expect(needed(EAuditAction.Update, MisaVersionEntry)).toBe(amend);
+    expect(needed(EAuditAction.Reverse, JournalEntry)).toBe(post);
+    // The indicator of a cash line is chosen by who may post (UC 4.14).
+    expect(needed(EAuditAction.Update, CashFlowLine)).toBe(post);
+    // A draft is edited by the cell "Sửa".
+    expect(needed(EAuditAction.Update, JournalEntry)).toBe(
+      `${EAuditModule.Fin13}.${EPermissionAction.Update}`,
+    );
   });
 
   it('a CEO option needed the CEO, a control parameter the cell', () => {
@@ -111,6 +147,52 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
     expect(removed(EAuditObjectType.Department)).toBe(
       `${EAuditModule.Fin01Hr}.${EPermissionAction.Delete}`,
     );
+  });
+
+  it('FIN-03 QT-19 what belongs to a partner needed "Sửa", an account stopped or deleted "Xóa"', () => {
+    const { Create, Update, Delete, Approve } = EAuditAction;
+    const {
+      PartnerAlias,
+      PartnerBankAccount,
+      PartnerCompanySetting,
+      PartnerGroup,
+      PartnerMergeSuggestion,
+    } = EAuditObjectType;
+    const needed = (objectType: EAuditObjectType, action: EAuditAction, after: object = {}) =>
+      findSaveRight(lineOf({ module: EAuditModule.Fin03, objectType, action, after }));
+    const partnerCell = (action: EPermissionAction) => `${EAuditModule.Fin03}.${action}`;
+
+    const edits = [
+      needed(PartnerBankAccount, Create),
+      needed(PartnerBankAccount, Update, { isDefault: true }),
+      needed(PartnerCompanySetting, Create),
+      needed(PartnerCompanySetting, Update),
+      needed(PartnerCompanySetting, Delete),
+      needed(PartnerAlias, Delete),
+      needed(PartnerMergeSuggestion, Approve),
+      needed(PartnerGroup, Create),
+      needed(PartnerGroup, Update),
+      needed(PartnerGroup, Delete),
+    ];
+    expect(new Set(edits)).toEqual(new Set([partnerCell(EPermissionAction.Update)]));
+    expect(needed(PartnerBankAccount, Update, { isActive: false })).toBe(
+      partnerCell(EPermissionAction.Delete),
+    );
+    expect(needed(PartnerBankAccount, Delete)).toBe(partnerCell(EPermissionAction.Delete));
+  });
+
+  it('FIN-03 QT-24 the code of a partner needed the role of a step', () => {
+    const isCode = (over: Partial<ILastChange>) =>
+      isPartnerCodeChange(
+        lineOf({ objectType: EAuditObjectType.Partner, after: { code: 'DT00200' }, ...over }),
+      );
+
+    expect(isCode({})).toBe(true);
+    expect(isCode({ after: { name: 'B' } })).toBe(false);
+    expect(isCode({ action: EAuditAction.Create })).toBe(false);
+    expect(isCode({ objectType: EAuditObjectType.Project })).toBe(false);
+    expect(readStepRole({ status: 'APPROVED', role: Ceo })).toBe(Ceo);
+    expect(readStepRole({ status: 'APPROVED' })).toBeNull();
   });
 
   it('a new level, or the lock lifted, of a shared account needed the right at Hoàn Long', () => {

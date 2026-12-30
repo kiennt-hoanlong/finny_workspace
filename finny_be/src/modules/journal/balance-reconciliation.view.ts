@@ -73,7 +73,8 @@ export const LINE_SELECT = {
   resolvedBy: { select: { id: true, name: true } },
   closedByRun: { select: RUN_REF_SELECT },
   attachments: {
-    orderBy: [{ attachedAt: 'asc' }, { id: 'asc' }],
+    // Those of one "Đánh dấu đã xử lý" are attached at one time: they stay as they were uploaded.
+    orderBy: [{ attachedAt: 'asc' }, { storedFile: { uploadedAt: 'asc' } }, { id: 'asc' }],
     select: { id: true, storedFile: { select: { fileName: true, sizeBytes: true } } },
   },
 } satisfies Prisma.BalanceDiscrepancySelect;

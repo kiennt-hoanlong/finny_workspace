@@ -1,4 +1,4 @@
-/* Design 4.16 bước 2 (Figma 1476:309732): 640px wide. The rule under the title runs edge to edge,
+/* Design 4.16 bước 2 (Figma 1665:235168): 640px wide. The rule under the title runs edge to edge,
    so the header, the fields and the buttons carry the padding instead of the dialog. */
 dialog.dialog {
   max-width: 40rem;
@@ -33,16 +33,6 @@ dialog.dialog[open] {
 }
 
 /* The way to the import that holds the month already, under the sentence that names it. */
-.link {
-  width: fit-content;
-  color: var(--mindra-primary);
-  text-decoration: none;
-}
-
-.link:hover {
-  text-decoration: underline;
-}
-
 /* "Tải mẫu tệp" keeps to the left, with what went wrong with the download under it. */
 .template {
   display: flex;

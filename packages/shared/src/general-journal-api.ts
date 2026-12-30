@@ -8,6 +8,12 @@ import { EJournalEntryStatus } from './journal-entry';
 
 import type { IPaginationMeta } from './api-response';
 import type { EJournalEntryKind } from './journal-entry';
+import type {
+  EBooksVersion,
+  EMisaEntryLabel,
+  EMisaEntryState,
+  IMisaEntryStanding,
+} from './misa-version';
 import type { ICodedRef } from './partner';
 import type { IUserRef } from './user';
 
@@ -49,7 +55,9 @@ export interface IGeneralJournalQuery {
   status?: TOnBookEntryStatus;
   kind?: EJournalEntryKind;
   documentTypeId?: string;
+  /** The lines of the account and of every one below it, as in its ledger. */
   accountId?: string;
+  /** Counts the lines posted for the partners merged into it, as "Sổ chi tiết" does (QT-37). */
   partnerId?: string;
   /** Not applied to payroll lines for a caller who may not read them (QT-59 d). */
   employeeId?: string;
@@ -58,6 +66,11 @@ export interface IGeneralJournalQuery {
   missingAttachment?: boolean;
   /** `true`: only the lines of entries marked "Cần xuất lại" (FIN-02 QT-89 m). */
   needsMisaReexport?: boolean;
+  /** Left out: the original books. */
+  version?: EBooksVersion;
+  /** The two below only go with the MISA version (UC 4.18 bước 1). */
+  misaState?: EMisaEntryState;
+  misaLabel?: EMisaEntryLabel;
 }
 
 /** One line of a posted entry, as a row of the journal (mẫu S03a-DN). */
@@ -69,6 +82,11 @@ export interface IGeneralJournalLine {
    * may not read: the rank of the row that sums one account.
    */
   lineNo: number;
+  /**
+   * The id of the journal line, which the page of its entry brings out (UC 4.9 bước 3). A row that
+   * sums payroll lines has the id of the first, as on that page.
+   */
+  lineId: string;
   postingDate: string;
   documentNumber: string;
   documentDate: string;
@@ -88,6 +106,8 @@ export interface IGeneralJournalLine {
   needsMisaReexport: boolean;
   /** QT-59 d: the payroll lines of the entry on this account, summed into this row. */
   payrollMasked: boolean;
+  /** How the entry stands in the MISA version; `null` when the journal is that of the original. */
+  misa: IMisaEntryStanding | null;
 }
 
 /** The `meta` of `GET /general-journal`: the page, and what the journal says as a whole. */
@@ -126,8 +146,8 @@ export interface IJournalEntryListQuery {
 }
 
 /**
- * A row of that tab. The server orders them: the entries that have a number by that number, then
- * the drafts by posting date.
+ * A row of that tab. The server orders them: the drafts, the newest posting date on top, then the
+ * cancelled entries by number.
  */
 export interface IJournalEntryListItem {
   id: string;
@@ -162,6 +182,8 @@ export const EJournalHistoryAction = {
   Cancel: EAuditAction.Cancel,
   /** On the original, when a reversal of it is posted (QT-23). */
   Reverse: EAuditAction.Reverse,
+  /** On the original, when that reversal is cancelled: it is posted again (UC 4.5). */
+  CancelReversal: 'CANCEL_REVERSAL',
 } as const;
 
 export type EJournalHistoryAction =

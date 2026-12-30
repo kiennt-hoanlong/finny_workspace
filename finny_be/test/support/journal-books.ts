@@ -18,6 +18,7 @@ import {
   Prisma,
   ReportLine,
   StoredFile,
+  StoredFilePurpose,
   VoucherType,
 } from '@prisma/client';
 import { toDateColumn } from '../../src/database/date-column';
@@ -118,7 +119,12 @@ export const dropJournalCatalogues = async (
   }
 };
 
-const addAccount = (app: ITestApp, code: string, flags: Partial<Prisma.AccountCreateInput>) =>
+/** A shared account, an asset with nothing asked of its lines but what `flags` say. */
+export const addAccount = (
+  app: ITestApp,
+  code: string,
+  flags: Partial<Prisma.AccountCreateInput>,
+): Promise<Account> =>
   app.prisma.account.create({
     data: {
       code,
@@ -148,6 +154,16 @@ export const registerClerk = async (
   const actor = await registerAt(app, company, [role]);
   return { token: actor.accessToken, userId: actor.user.id, companyId: company.id };
 };
+
+export const addSupplier = (
+  app: ITestApp,
+  { userId }: IClerk,
+  code: string,
+  name: string,
+): Promise<Partner> =>
+  app.prisma.partner.create({
+    data: { code, name, isSupplier: true, createdById: userId, updatedById: userId },
+  });
 
 /**
  * Before each test, after the reset: the company with its fiscal year 2027 (January and February),
@@ -203,6 +219,7 @@ export const openJournalBooks = async (
       type: 'LIABILITY',
       balanceNature: 'BOTH',
       tracksPartner: true,
+      dueDateSource: 'PAYMENT_TERM_PAYABLE',
     }),
     bank: await addAccount(app, '112', {
       requiresCashSource: true,
@@ -216,19 +233,10 @@ export const openJournalBooks = async (
     Delete,
     Post,
   ]);
-  const supplier = (code: string, name: string) =>
-    app.prisma.partner.create({
-      data: {
-        code,
-        name,
-        isSupplier: true,
-        createdById: accountant.userId,
-        updatedById: accountant.userId,
-      },
-    });
+  const minhAnCode = `${OWN}${randomUUID().slice(0, 6)}`;
   const partners = {
-    songHong: await supplier('DT00150', 'Công ty Sông Hồng'),
-    minhAn: await supplier(`${OWN}${randomUUID().slice(0, 6)}`, 'Công ty Minh An'),
+    songHong: await addSupplier(app, accountant, 'DT00150', 'Công ty Sông Hồng'),
+    minhAn: await addSupplier(app, accountant, minhAnCode, 'Công ty Minh An'),
   };
   const vietcombank = await app.prisma.cashSource.create({
     data: {
@@ -284,9 +292,7 @@ export const lineOf = (
   fundSourceId: null,
   dueDate: null,
   foreignAmount: null,
-  lineExchangeRate: null,
   rateType: null,
-  rateOverrideReason: null,
   description: null,
   ...over,
 });
@@ -318,7 +324,6 @@ export const entryOf = (
   expectedDocumentNumber: null,
   description: 'Chi phí tư vấn tháng 1',
   currencyCode: ACCOUNTING_CURRENCY,
-  exchangeRate: '1',
   templateId: null,
   inputMode: EJournalEntryInputMode.Line,
   lines,
@@ -354,11 +359,12 @@ export const journalApi = (api: IApi, clerk: IClerk) => {
   };
 };
 
-/** A voucher file `uploadedById` put in the store of the company. */
+/** A voucher file `uploadedById` put in the store of the company, or a file for another purpose. */
 export const storeEvidence = (
   app: ITestApp,
   companyId: string,
   uploadedById: string,
+  purpose: StoredFilePurpose = StoredFilePurpose.JOURNAL_EVIDENCE,
 ): Promise<StoredFile> =>
   app.prisma.storedFile.create({
     data: {
@@ -368,6 +374,6 @@ export const storeEvidence = (
       sizeBytes: 1024,
       uploadedById,
       companyId,
-      purpose: 'JOURNAL_EVIDENCE',
+      purpose,
     },
   });

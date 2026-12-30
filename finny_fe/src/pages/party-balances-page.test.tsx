@@ -4,7 +4,7 @@ import {
   EAuditModule,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -126,7 +126,7 @@ describe('PartyBalancesPage', () => {
       await screen.findByRole('heading', { level: 2, name: 'Số dư theo đối tượng · 331' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Số dư' })).toBeInTheDocument();
-    expect(screen.getByText('Công ty: Mindra')).toBeInTheDocument();
+    expect(screen.getByText('Pháp nhân: Mindra')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Số dư theo đối tượng' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -238,13 +238,23 @@ describe('PartyBalancesPage', () => {
     expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeDisabled();
   });
 
-  it('shows the rows of employees, and the masked payroll row, without a link (QT-59 d)', async () => {
-    const { unmount } = renderPage(`?account=acc-141&${JANUARY}`);
+  it('leads an employee to their sub-ledger as it does a partner (UC 4.9 bước 2)', async () => {
+    renderPage(`?account=acc-141&${JANUARY}`);
     const borrower = await rowOf('NV001 Lê Quốc Bảo');
-    expect(cellsOf(borrower).slice(1)).toEqual(['10.000.000', '', '', '', '10.000.000', '']);
-    expect(within(borrower).queryByRole('link')).not.toBeInTheDocument();
-    unmount();
 
+    expect(cellsOf(borrower).slice(1)).toEqual(['10.000.000', '', '', '', '10.000.000', '']);
+    expect(
+      within(borrower)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/ledger/sub-ledger?account=acc-141&employee=emp-1&from=2027-01-01&to=2027-01-31',
+      '/ledger/sub-ledger?account=acc-141&employee=emp-1&from=2026-12-01&to=2026-12-31',
+      '/ledger/sub-ledger?account=acc-141&employee=emp-1&from=2027-01-01&to=2027-01-31',
+    ]);
+  });
+
+  it('shows the masked payroll row without a link (QT-59 d)', async () => {
     renderPage('?account=acc-3341');
     const masked = await rowOf('Nhân viên (đã ẩn)');
     expect(cellsOf(masked).slice(1)).toEqual(['', '', '', '420.000.000', '', '420.000.000']);
@@ -281,14 +291,34 @@ describe('PartyBalancesPage', () => {
     expect(await rowOf('Tổng cộng')).toBeInTheDocument();
   });
 
-  it('shows an empty table when no party of the account has a figure', async () => {
+  it('2e says so when no party of the account has a figure in the periods', async () => {
     server.use(http.get(TABLE_URL, () => HttpResponse.json({ ...partyBalancesFixture, rows: [] })));
     renderPage(`?account=acc-331&${JANUARY}`);
 
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Số dư theo đối tượng · 331' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Chưa có số dư theo đối tượng')).toBeInTheDocument();
+    expect(screen.getByText('Mindra chưa có số liệu ở kỳ đã chọn')).toBeInTheDocument();
+    expect(screen.queryByText('Chưa có số dư theo đối tượng')).not.toBeInTheDocument();
+  });
+
+  it('1a shows no figure while "Từ kỳ" is after "Đến kỳ", and says what to change', async () => {
+    const requests = countTableRequests();
+    renderPage('?account=acc-331&fromPeriod=ap-2027-01&toPeriod=ap-2026-12');
+
+    const refusal = 'Từ kỳ phải trước hoặc bằng Đến kỳ. Hãy chọn lại';
+    expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
+    expect(screen.getByRole('combobox', { name: 'Đến kỳ' })).toHaveAccessibleDescription(refusal);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chưa có số dư theo đối tượng')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeDisabled();
+    expect(requests()).toBe(0);
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Đến kỳ' }));
+    await userEvent.click(screen.getByRole('option', { name: '01/2027' }));
+
+    expect(await rowOf('Tổng cộng')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -301,6 +331,20 @@ describe('PartyBalancesPage', () => {
     expect(await screen.findByText('Không tìm thấy tài khoản')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeDisabled();
+  });
+
+  it('offers "Quay lại" only once "Xem theo đối tượng" opened it (UC 4.9 bước 5)', async () => {
+    const { router } = renderPage(`?account=acc-331&${JANUARY}`);
+    await rowOf('Tổng cộng');
+    expect(screen.queryByRole('button', { name: 'Quay lại' })).not.toBeInTheDocument();
+
+    await act(() => router.navigate('/ledger/party-balances', { state: { trace: true } }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Quay lại' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Quay lại' })).not.toBeInTheDocument(),
+    );
+    expect(router.state.historyAction).toBe('POP');
   });
 
   it('saves the Excel file of the table on screen under the name the server gives (5.4)', async () => {

@@ -1,0 +1,82 @@
+import { useMemo, useState } from 'react';
+
+import { useKeptRead } from '@/lib';
+
+import { NO_ACCOUNT_CHOICES, toAccountInput, withChoice } from './account-choices';
+import { composeAccountLines, withPendingChoices } from './account-lines';
+import { useEntryImportReviewQuery, useReadReviewAgain } from './hooks';
+
+import type { ICodedRef, IEntryImportChoices, IEntryImportReview } from '@finny/shared';
+
+import type { TAccountPlace } from './account-choices';
+
+type TMergeChoice = IEntryImportChoices['merges'][number];
+
+/** The drafts that do take rows in: one posted or deleted since it was chosen does not. */
+const readMerges = (review: IEntryImportReview | null | undefined): TMergeChoice[] =>
+  (review?.duplicates ?? []).flatMap(({ rowNo, mergedInto }) =>
+    mergedInto === null ? [] : [{ rowNo, journalEntryId: mergedInto }],
+  );
+
+/**
+ * What "Màn hình kiểm" holds (UC 4.17 bước 3): the choices made so far, which live no longer than
+ * the page, and what the file makes with them. Each choice has the file checked again.
+ */
+export const useEntryCheck = (checkId: string) => {
+  const [accounts, setAccounts] = useState(NO_ACCOUNT_CHOICES);
+  const [isLookupSaved, setIsLookupSaved] = useState(true);
+  const [chosen, setChosen] = useState<TMergeChoice[]>([]);
+  const made = useMemo(
+    () => ({ ...toAccountInput(accounts), isLookupSaved }),
+    [accounts, isLookupSaved],
+  );
+  const choices = useMemo(() => ({ ...made, merges: chosen }), [made, chosen]);
+  const hasChosen = [made.misaAccounts, made.accounts, made.rows, chosen].some(
+    (choice) => choice.length > 0,
+  );
+  const query = useEntryImportReviewQuery({ checkId, choices });
+  const readAgain = useReadReviewAgain({ checkId, choices });
+  const { data, failure, retry } = useKeptRead(query);
+  const review = data?.review;
+
+  /** The answer on screen is to the choices before the last one. */
+  const isWeighing = query.isPlaceholderData;
+  const confirmed = readMerges(review);
+  const merges = isWeighing ? chosen : confirmed;
+
+  /** What was just chosen is shown at once, and what it comes to once the file is checked again. */
+  const accountLines = useMemo(() => {
+    const lines = review ? composeAccountLines(review) : [];
+    return isWeighing ? lines.map((line) => withPendingChoices(line, accounts)) : lines;
+  }, [review, isWeighing, accounts]);
+
+  /** 2k. `null`: "Tạo bút toán riêng". */
+  const chooseMerge = (rowNo: number, journalEntryId: string | null): void => {
+    const others = merges.filter((merge) => merge.rowNo !== rowNo);
+    setChosen(journalEntryId === null ? others : [...others, { rowNo, journalEntryId }]);
+  };
+
+  return {
+    answer: data,
+    failure,
+    retry,
+    /** After a refusal as out of date: the page then shows what the file makes now. */
+    readAgain,
+    isWeighing,
+    merges,
+    chooseMerge,
+    accountLines,
+    /** `null`: a row goes where the others of its line go. */
+    chooseAccount: (place: TAccountPlace, account: ICodedRef | null): void =>
+      setAccounts((before) => withChoice(before, place, account)),
+    isLookupSaved,
+    setIsLookupSaved,
+    /** Leaving the page would lose something the user chose. */
+    hasChoices: hasChosen || !isLookupSaved,
+    /** What "Lập bút toán Nháp" and "Tải tệp lỗi" send: what the page says is what is made. */
+    input: { checkId, choices: { ...made, merges: confirmed } },
+  };
+};
+
+/** `useEntryCheck`, for the parts of the page. */
+export type TEntryCheck = ReturnType<typeof useEntryCheck>;

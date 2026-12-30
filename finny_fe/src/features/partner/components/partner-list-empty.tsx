@@ -7,24 +7,23 @@ import styles from './partner-list-empty.module.css';
 import type { ReactElement } from 'react';
 
 interface IPartnerListEmptyProps {
-  /** A line in bold over `message`, e.g. "Không tìm thấy đối tác phù hợp" (UC 4.1 3a). */
+  icon?: ReactElement;
+  /** A line in bold, e.g. "Không tìm thấy kết quả phù hợp" (UC 4.1 3a). */
   title?: string;
+  /** What the empty list means, e.g. "Chưa có đối tác nào đang dùng". */
+  message?: string;
   /**
-   * What the empty list means, e.g. "Chưa có đối tác nào đang dùng"; under a `title`, what to do
-   * next, e.g. "Hãy thử từ khóa khác".
-   */
-  message: string;
-  /**
-   * "Xoá bộ lọc", for a search, a filter or a page past the last one that hides rows which exist.
-   * Left out, the list is empty in its default view and there is nothing to clear.
+   * "Xóa bộ lọc", for a list whose toolbar has no such button: a filter, or a page past the last one,
+   * hides rows which exist.
    */
   onClearFilters?: () => void;
-  /** Another way on, beside "Xoá bộ lọc", e.g. "Thêm đối tác" for whoever may create partners. */
+  /** Another way on, e.g. "Thêm đối tác" for whoever may create partners. */
   action?: ReactElement;
 }
 
 /** Body of a result card of the partner pages when no row comes back. */
 export const PartnerListEmpty = ({
+  icon,
   title,
   message,
   onClearFilters,
@@ -35,8 +34,9 @@ export const PartnerListEmpty = ({
 
   return (
     <div className={styles.empty}>
+      {icon}
       {title ? <p className={cn(styles.title, 'mindra-text-sm-semibold')}>{title}</p> : null}
-      <p className="mindra-text-sm-regular">{message}</p>
+      {message ? <p className="mindra-text-sm-regular">{message}</p> : null}
       {hasActions ? (
         <div className={styles.actions}>
           {onClearFilters ? (

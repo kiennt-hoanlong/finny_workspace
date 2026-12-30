@@ -90,8 +90,14 @@ export const EAuditObjectType = {
   DocumentNumberSequence: 'DOCUMENT_NUMBER_SEQUENCE',
   /** FIN-13: a payroll file of a month before Finny (QT-82). */
   PayrollImport: 'PAYROLL_IMPORT',
+  /** FIN-13: a file of the entries of the old MISA books (UC 4.17). */
+  EntryImport: 'ENTRY_IMPORT',
   /** FIN-13: an export of the general journal to MISA. */
   MisaExport: 'MISA_EXPORT',
+  /** FIN-13: an entry in the MISA version of the books (UC 4.18, 4.20). */
+  MisaVersionEntry: 'MISA_VERSION_ENTRY',
+  /** FIN-13: a period closed in the MISA version of the books (UC 4.19). */
+  MisaVersion: 'MISA_VERSION',
   /** FIN-02: a fiscal year with its periods (UC 4.3). */
   FiscalYear: 'FISCAL_YEAR',
   /** FIN-02: a period locked, reopened or checked (UC 4.4). */

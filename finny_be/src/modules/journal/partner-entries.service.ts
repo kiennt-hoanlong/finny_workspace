@@ -1,11 +1,10 @@
 import {
+  EAccountDueDateSource,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
   EJournalEntryStatus,
   ON_BOOK_ENTRY_STATUSES,
-  PARTNER_DEFAULT_PAYABLE_ACCOUNT,
-  PARTNER_DEFAULT_RECEIVABLE_ACCOUNT,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -13,15 +12,30 @@ import { IAuditEntry } from '../audit-log/audit-log.service';
 
 type TTx = Prisma.TransactionClient;
 
-/** What a partner has open at one company. */
+/**
+ * What a partner has open at one company, in dong ("Số dư công nợ", FIN-03 mục 1). Every account
+ * kept by partner counts, on the side its balance is on: an advance of a customer, held by the
+ * credit side of 131, is payable. The two sides are never set off against each other.
+ */
 export interface IPartnerExposure {
   partnerId: string;
   companyId: string;
-  /** In dong: what 131 and the accounts under it hold on the debit side, less the credit side. */
+  /** The accounts where the partner stands on the debit side, together. */
   receivable: number;
-  /** In dong: what 331 and the accounts under it hold on the credit side, less the debit side. */
+  /** The accounts where the partner stands on the credit side, together. */
   payable: number;
   draftCount: number;
+}
+
+/** What a partner has open at one company on the accounts of one of its roles, in dong. */
+export interface IPartnerRoleExposure {
+  companyId: string;
+  /** Those of the accounts where the partner stands on the debit side, together. */
+  debit: number;
+  /** Those where it stands on the credit side, together. Never set off against the others. */
+  credit: number;
+  /** A draft has a line of the partner on one of the accounts. */
+  hasDraft: boolean;
 }
 
 /** The entries of a partner in one state, by voucher type. */
@@ -42,16 +56,20 @@ export interface IMovePartnerDrafts {
   actorId: string;
 }
 
-/** The lines of a partner, with those of the partners merged into it: they are its own now. */
-const linesOf = (partnerIds: readonly string[]): Prisma.JournalEntryWhereInput => ({
-  lines: {
+/**
+ * The lines of a partner, with those of the partners merged into it: they are its own now. In the
+ * books or in their MISA version.
+ */
+const linesOf = (partnerIds: readonly string[]): Prisma.JournalEntryWhereInput => {
+  const lines = {
     some: {
       partner: {
         OR: [{ id: { in: [...partnerIds] } }, { mergedIntoId: { in: [...partnerIds] } }],
       },
     },
-  },
-});
+  };
+  return { OR: [{ lines }, { misaVersion: { lines } }] };
+};
 
 /**
  * What FIN-13 tells FIN-03 of the entries that name a partner, and the one change FIN-03 asks of
@@ -85,22 +103,25 @@ export class PartnerEntriesService {
   }
 
   /**
-   * FIN-03 QT-11.1: every company where one of these partners still has a balance or a draft. What
-   * the partners merged into one of them left is its own (QT-13.4).
+   * FIN-03 QT-11.1: every company where one of these partners still has a balance or a draft, over
+   * the accounts with "Theo dõi đối tượng công nợ" on. What the partners merged into one of them
+   * left is its own (QT-13.4).
    */
   async findExposures(tx: TTx, partnerIds: readonly string[]): Promise<IPartnerExposure[]> {
     const balances = await tx.$queryRaw<
       Pick<IPartnerExposure, 'partnerId' | 'companyId' | 'receivable' | 'payable'>[]
     >`
-      SELECT o."partnerId", b."companyId",
-        SUM(CASE WHEN starts_with(a."code", ${PARTNER_DEFAULT_RECEIVABLE_ACCOUNT})
-          THEN b."debit" - b."credit" ELSE 0 END)::double precision AS "receivable",
-        SUM(CASE WHEN starts_with(a."code", ${PARTNER_DEFAULT_PAYABLE_ACCOUNT})
-          THEN b."credit" - b."debit" ELSE 0 END)::double precision AS "payable"
-      FROM (${this.ownersOf(partnerIds)}) o
-      JOIN "account_party_balances" b ON b."partnerId" = o."id"
-      JOIN "accounts" a ON a."id" = b."accountId"
-      GROUP BY o."partnerId", b."companyId"`;
+      SELECT "partnerId", "companyId",
+        SUM(GREATEST("net", 0))::double precision AS "receivable",
+        SUM(GREATEST(-"net", 0))::double precision AS "payable"
+      FROM (
+        SELECT o."partnerId", b."companyId", SUM(b."debit" - b."credit") AS "net"
+        FROM (${this.ownersOf(partnerIds)}) o
+        JOIN "account_party_balances" b ON b."partnerId" = o."id"
+        JOIN "accounts" a ON a."id" = b."accountId" AND a."tracksPartner"
+        GROUP BY o."partnerId", b."companyId", b."accountId"
+      ) AS "byAccount"
+      GROUP BY "partnerId", "companyId"`;
     const exposures = new Map<string, IPartnerExposure>();
     const exposureAt = (partnerId: string, companyId: string): IPartnerExposure => {
       const key = `${partnerId}:${companyId}`;
@@ -124,6 +145,63 @@ export class PartnerEntriesService {
       ({ receivable, payable, draftCount }) =>
         receivable !== 0 || payable !== 0 || draftCount !== 0,
     );
+  }
+
+  /**
+   * FIN-03 QT-26 e: every company where the partner still has a balance, on either side, or a draft
+   * on the accounts whose due date comes from one of `sources`. As in `findExposures`, what the
+   * partners merged into it left is its own.
+   */
+  async findRoleExposures(
+    tx: TTx,
+    partnerId: string,
+    sources: readonly EAccountDueDateSource[],
+  ): Promise<IPartnerRoleExposure[]> {
+    return tx.$queryRaw<IPartnerRoleExposure[]>`
+      WITH "owners" AS (${this.ownersOf([partnerId])}),
+      "roleAccounts" AS (
+        SELECT "id" FROM "accounts" WHERE "dueDateSource"::text = ANY(${[...sources]}::text[])
+      ),
+      "found" AS (
+        SELECT b."companyId", SUM(b."debit" - b."credit") AS "net", FALSE AS "isDraft"
+        FROM "account_party_balances" b
+        WHERE b."partnerId" IN (SELECT "id" FROM "owners")
+          AND b."accountId" IN (SELECT "id" FROM "roleAccounts")
+        GROUP BY b."companyId", b."accountId"
+        UNION ALL
+        SELECT e."companyId", 0, TRUE
+        FROM "journal_entry_lines" l
+        JOIN "journal_entries" e ON e."id" = l."journalEntryId"
+        WHERE e."status" = 'DRAFT' AND l."partnerId" IN (SELECT "id" FROM "owners")
+          AND l."accountId" IN (SELECT "id" FROM "roleAccounts")
+      )
+      SELECT "companyId",
+        SUM(GREATEST("net", 0))::double precision AS "debit",
+        SUM(GREATEST(-"net", 0))::double precision AS "credit",
+        BOOL_OR("isDraft") AS "hasDraft"
+      FROM "found"
+      GROUP BY "companyId"
+      HAVING BOOL_OR("isDraft" OR "net" <> 0)`;
+  }
+
+  /**
+   * FIN-03 UC 4.7 3d: the codes of the accounts the partner has a balance on at a company. As in
+   * `findExposures`, what the partners merged into it left is its own.
+   */
+  async findOpenAccountCodes(
+    tx: TTx,
+    { partnerId, companyId }: { partnerId: string; companyId: string },
+  ): Promise<string[]> {
+    const accounts = await tx.$queryRaw<{ code: string }[]>`
+      SELECT a."code"
+      FROM (${this.ownersOf([partnerId])}) o
+      JOIN "account_party_balances" b ON b."partnerId" = o."id"
+      JOIN "accounts" a ON a."id" = b."accountId" AND a."tracksPartner"
+      WHERE b."companyId" = ${companyId}
+      GROUP BY a."id", a."code"
+      HAVING SUM(b."debit" - b."credit") <> 0
+      ORDER BY a."code"`;
+    return accounts.map(({ code }) => code);
   }
 
   /** The drafts of each partner and its entries in the books (FIN-03 UC 4.9 step 2). */

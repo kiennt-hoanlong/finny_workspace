@@ -1,33 +1,42 @@
-import { ELedgerPartnerScope } from '@finny/shared';
+import { ELedgerPartnerCode, ELedgerPartnerScope } from '@finny/shared';
 import { parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs';
 
+import { toVersionAsk } from '@/features/journal';
+import { booksVersionParser } from '@/features/journal-book';
 import { parseAsIsoDay } from '@/lib';
 
-import type { IAccountingOverviewPeriod, ILedgerDayRange } from '@finny/shared';
+import type { EBooksVersion, IAccountingOverviewPeriod, ILedgerDayRange } from '@finny/shared';
+import type { inferParserType } from 'nuqs';
 
-import type { TAccountLedgerRequest } from './types';
+import type { TAccountLedgerExportRequest, TAccountLedgerRequest } from './types';
 
-// `fromPeriod`, `toPeriod`, `account`, `partner`, `cashSource`, `from`, `to`, `q` and `line` are what the links
-// of the other screens write: see `partyBalancesPath`, `generalLedgerPath` and `subLedgerPath` of
-// `@/features/journal`. `zero`, `partnerCode` and `partnerScope` only live on their page.
+// `version`, `fromPeriod`, `toPeriod`, `account`, `partner`, `employee`, `cashSource`, `from`, `to`,
+// `q` and `line` are what the links of the other screens write: see `partyBalancesPath`,
+// `generalLedgerPath` and `subLedgerPath` of `@/features/journal`. `zero`, `partnerCode`,
+// `partnerScope`, `department`, `project` and `expenseItem` only live on their page.
+
+/** What the two tabs of "Số dư" share: each opens on the version and the periods of the other. */
+export const balancesSearchParams = {
+  fromPeriod: parseAsString,
+  toPeriod: parseAsString,
+  version: booksVersionParser,
+};
 
 /** URL state of "Bảng cân đối số phát sinh". */
 export const trialBalanceSearchParams = {
-  fromPeriod: parseAsString,
-  toPeriod: parseAsString,
+  ...balancesSearchParams,
   /** "Hiện tài khoản không có số" (UC 4.8, 2a). */
   zero: parseAsBoolean.withDefault(false),
 };
 
 /** URL state of "Số dư theo đối tượng". */
 export const partyBalancesSearchParams = {
+  ...balancesSearchParams,
   /** The id of the account. */
   account: parseAsString,
-  fromPeriod: parseAsString,
-  toPeriod: parseAsString,
 };
 
-/** The two ends of the periods on screen, the earlier one first. */
+/** "Từ kỳ" and "Đến kỳ" as chosen: see `isPeriodRangeOrdered`. */
 export interface IPeriodRange {
   from: IAccountingOverviewPeriod;
   to: IAccountingOverviewPeriod;
@@ -35,8 +44,8 @@ export interface IPeriodRange {
 
 /**
  * The periods the address asks for. An end it leaves out, or names with an id the company does not
- * have, takes the other end; with neither, both are the current period. Ends given the wrong way
- * round are swapped, so the range sent is never empty. `null` for a company without any period.
+ * have, takes the other end; with neither, both are the current period. `null` for a company
+ * without any period.
  */
 export const resolvePeriodRange = (
   periods: readonly IAccountingOverviewPeriod[],
@@ -48,26 +57,12 @@ export const resolvePeriodRange = (
   const current = find(currentPeriodId) ?? periods[0];
   const from = find(asked.fromPeriod) ?? find(asked.toPeriod) ?? current;
   const to = find(asked.toPeriod) ?? from;
-  if (!from || !to) return null;
-  return from.startDate <= to.startDate ? { from, to } : { from: to, to: from };
+  return from && to ? { from, to } : null;
 };
 
-/**
- * What the address takes when one end of the range is chosen: the other end follows when it would
- * fall on the wrong side, so "Từ kỳ" never ends up after "Đến kỳ".
- */
-export const movePeriodRange = (
-  range: IPeriodRange,
-  end: keyof IPeriodRange,
-  chosen: IAccountingOverviewPeriod,
-): { fromPeriod: string; toPeriod: string } => {
-  const next = { ...range, [end]: chosen };
-  const isOrdered = next.from.startDate <= next.to.startDate;
-  return {
-    fromPeriod: isOrdered ? next.from.id : chosen.id,
-    toPeriod: isOrdered ? next.to.id : chosen.id,
-  };
-};
+/** With "Từ kỳ" after "Đến kỳ" there is no figure to show (UC 4.8, 1a). */
+export const isPeriodRangeOrdered = ({ from, to }: IPeriodRange): boolean =>
+  from.startDate <= to.startDate;
 
 /** "Hiện mã đối tác" of "Sổ chi tiết" (UC 4.7 bước 4): the code a partner has now, or had. */
 export const PARTNER_CODE_MODES = ['current', 'posted'] as const;
@@ -83,27 +78,67 @@ export const PARTNER_SCOPES = ['kept', 'original'] as const;
 export type TPartnerScope = (typeof PARTNER_SCOPES)[number];
 
 /**
- * URL state of "Sổ cái" and of "Sổ chi tiết". Days are `YYYY-MM-DD`. "Sổ cái" reads only `account`,
- * `from`, `to` and `q`; `partner` narrows "Sổ chi tiết" to one partner, read as `partnerScope` says,
- * `cashSource` to one cash source, and `line` is the line a trace brought the reader to (UC 4.9 bước 3).
+ * URL state of "Sổ cái" and of "Sổ chi tiết". Days are `YYYY-MM-DD`. "Sổ cái" reads only `version`,
+ * `account`, `from`, `to` and `q`. `partner`, read as `partnerScope` says, `employee`, `department`,
+ * `project`, `expenseItem` and `cashSource` narrow "Sổ chi tiết", each by the id of a row
+ * (`getSubLedgerFilters`); `line` is the line a trace brought the reader to (UC 4.9 bước 3).
  */
 export const accountLedgerSearchParams = {
+  version: booksVersionParser,
   account: parseAsString,
   from: parseAsIsoDay,
   to: parseAsIsoDay,
   q: parseAsString.withDefault(''),
   partner: parseAsString,
+  employee: parseAsString,
+  department: parseAsString,
+  project: parseAsString,
+  expenseItem: parseAsString,
   cashSource: parseAsString,
   line: parseAsString,
   partnerCode: parseAsStringLiteral(PARTNER_CODE_MODES).withDefault('current'),
   partnerScope: parseAsStringLiteral(PARTNER_SCOPES).withDefault('kept'),
 };
 
+export type TAccountLedgerParams = inferParserType<typeof accountLedgerSearchParams>;
+
+/** What narrows an account to "Sổ chi tiết" (UC 4.7 bước 4): the id of a row, or `null`. */
+export type TSubLedgerFilters = Pick<
+  TAccountLedgerParams,
+  'partner' | 'employee' | 'department' | 'project' | 'expenseItem' | 'cashSource'
+>;
+
+/** "Sổ cái" is always of the whole account. */
+export const NO_SUB_LEDGER_FILTERS: TSubLedgerFilters = {
+  partner: null,
+  employee: null,
+  department: null,
+  project: null,
+  expenseItem: null,
+  cashSource: null,
+};
+
+/** Those of the address. */
+export const getSubLedgerFilters = ({
+  partner,
+  employee,
+  department,
+  project,
+  expenseItem,
+  cashSource,
+}: TAccountLedgerParams): TSubLedgerFilters => ({
+  partner,
+  employee,
+  department,
+  project,
+  expenseItem,
+  cashSource,
+});
+
 /**
  * The days of a ledger: those of the address. An end it leaves out is that of the period the other
  * end falls in; with neither, both are those of the current period. Days given the wrong way round
- * are swapped, as the periods of the balances are: the form never writes them so, a hand-edited
- * address may. `null` for a company without any period and an address without days.
+ * are swapped: the form never writes them so, a hand-edited address may. `null` for a company without any period and an address without days.
  */
 export const resolveLedgerDays = (
   periods: readonly IAccountingOverviewPeriod[],
@@ -122,20 +157,21 @@ export const resolveLedgerDays = (
 };
 
 interface IAccountLedgerAsk {
+  version: EBooksVersion;
   account: string | null;
   q: string;
-  partner: string | null;
+  filters: TSubLedgerFilters;
   /** Says nothing without a partner. */
   partnerScope: TPartnerScope;
-  cashSource: string | null;
 }
 
 /** What `GET /ledger/accounts/:accountId` is asked for. `null` until there is an account. */
 export const toAccountLedgerRequest = (
-  { account, q, partner, partnerScope, cashSource }: IAccountLedgerAsk,
+  { version, account, q, filters, partnerScope }: IAccountLedgerAsk,
   days: ILedgerDayRange | null,
 ): TAccountLedgerRequest | null => {
   if (!account || !days) return null;
+  const { partner, employee, department, project, expenseItem, cashSource } = filters;
   return {
     accountId: account,
     from: days.from,
@@ -145,6 +181,18 @@ export const toAccountLedgerRequest = (
     ...(partner && partnerScope === 'original'
       ? { partnerScope: ELedgerPartnerScope.OriginalOnly }
       : {}),
+    ...(employee ? { employeeId: employee } : {}),
+    ...(department ? { departmentId: department } : {}),
+    ...(project ? { projectId: project } : {}),
+    ...(expenseItem ? { expenseItemId: expenseItem } : {}),
     ...(cashSource ? { fundSourceId: cashSource } : {}),
+    ...toVersionAsk(version),
   };
 };
+
+/** What "Xuất Excel" asks for: the ledger on screen, its partners by the codes it shows. */
+export const toAccountLedgerExport = (
+  request: TAccountLedgerRequest,
+  partnerCode: TPartnerCodeMode,
+): TAccountLedgerExportRequest =>
+  partnerCode === 'posted' ? { ...request, partnerCode: ELedgerPartnerCode.Posted } : request;

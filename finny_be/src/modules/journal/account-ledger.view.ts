@@ -1,7 +1,8 @@
-import { ACCOUNTING_CURRENCY, ICodedRef } from '@finny/shared';
+import { ACCOUNTING_CURRENCY, ICodedRef, IMisaEntryStanding } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { ILedgerSourceLine } from './account-ledger.rules';
+import { PAY_ORIGIN_SELECT, payOriginOf } from './journal-payroll.rules';
 import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
 
 const FOREIGN_DECIMALS = 2;
@@ -9,11 +10,10 @@ const RATE_DECIMALS = 6;
 
 export const CODED_REF_SELECT = { id: true, code: true, name: true } as const;
 
-/** The columns a line of a ledger is built from. */
-export const LEDGER_LINE_SELECT = {
+/** What the lines of both versions have: `misa_version_lines` keeps these columns too. */
+export const LEDGER_LINE_COLUMNS = {
   id: true,
   lineNo: true,
-  postingDate: true,
   debit: true,
   credit: true,
   description: true,
@@ -26,24 +26,35 @@ export const LEDGER_LINE_SELECT = {
   employee: { select: { id: true, code: true, fullName: true } },
   employeeNameLogSeq: true,
   expenseItem: { select: { code: true } },
+} satisfies Prisma.JournalEntryLineSelect & Prisma.MisaVersionLineSelect;
+
+/** The columns a line of a ledger is built from. */
+export const LEDGER_LINE_SELECT = {
+  ...LEDGER_LINE_COLUMNS,
+  postingDate: true,
   journalEntry: {
     select: {
       id: true,
-      origin: true,
+      ...PAY_ORIGIN_SELECT,
       entryNumber: true,
       documentNumber: true,
       description: true,
       currencyCode: true,
-      exchangeRate: true,
     },
   },
 } satisfies Prisma.JournalEntryLineSelect;
 
-type TLineRow = Prisma.JournalEntryLineGetPayload<{ select: typeof LEDGER_LINE_SELECT }>;
+/** A line of the version of the books a ledger is read from. */
+export type TLedgerLineRow = Prisma.JournalEntryLineGetPayload<{
+  select: typeof LEDGER_LINE_SELECT;
+}> & {
+  /** How its entry stands in the MISA version; `null` in the original books. */
+  misa: IMisaEntryStanding | null;
+};
 
 /** `countedOf`: the partner the ledger shows the postings of a partner under (QT-37). */
 export const toLedgerSourceLine = (
-  row: TLineRow,
+  row: TLedgerLineRow,
   countedOf: (partnerId: string) => ICodedRef | null,
 ): ILedgerSourceLine => {
   const { journalEntry: entry, partner, employee } = row;
@@ -52,7 +63,7 @@ export const toLedgerSourceLine = (
   return {
     id: row.id,
     entryId: entry.id,
-    entryOrigin: entry.origin,
+    entryOrigin: payOriginOf(entry),
     lineNo: row.lineNo,
     account: row.account,
     isPayrollItem: row.expenseItem?.code === PAYROLL_EXPENSE_ITEM_CODE,
@@ -80,7 +91,8 @@ export const toLedgerSourceLine = (
         : {
             currencyCode: entry.currencyCode,
             amount: foreignAmount.toFixed(FOREIGN_DECIMALS),
-            exchangeRate: (row.lineExchangeRate ?? entry.exchangeRate).toFixed(RATE_DECIMALS),
+            exchangeRate: row.lineExchangeRate?.toFixed(RATE_DECIMALS) ?? null,
           },
+    misa: row.misa,
   };
 };

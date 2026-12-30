@@ -1,5 +1,6 @@
 /* Design 4.2 "Thêm bút toán" (Figma 736:290155): the cards one under the other, 12px apart. */
-.form {
+.form,
+.cards {
   display: flex;
   flex-direction: column;
   gap: var(--mindra-space-3);
@@ -82,6 +83,11 @@
   }
 }
 
+/* A box alone on its row, as "Loại tiền" is drawn (Figma 1665:212172). */
+.wide {
+  grid-column: 1 / -1;
+}
+
 /* A Select fits its text by default: in the form it fills its column like the text boxes. */
 .fields .select {
   width: 100%;
@@ -106,6 +112,9 @@
 }
 
 .attachments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
   padding: var(--mindra-space-4);
 }
 

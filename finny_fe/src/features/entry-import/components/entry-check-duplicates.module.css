@@ -1,0 +1,25 @@
+.sentence {
+  margin: 0;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* What is wrong with the number, then what to do with its rows. */
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+  background: var(--mindra-background);
+  overflow-wrap: anywhere;
+}
+
+/* The card around the list draws the bottom edge. */
+.item:last-child {
+  border-bottom: 0;
+}

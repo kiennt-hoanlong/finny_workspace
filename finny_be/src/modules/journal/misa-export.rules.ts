@@ -4,14 +4,9 @@ import {
   EMisaExportSheet,
   IMisaExportBlocker,
 } from '@finny/shared';
-import { IJournalPair, IPairableLine, splitIntoPairs } from './journal-pairs.rules';
+import { IJournalPair } from './journal-pairs.rules';
+import { IMisaPairableLine, splitIntoMisaPairs } from './misa-export-pairs.rules';
 import { IMisaVoucherRow } from './misa-export-template';
-import {
-  EMisaRuleOutcome,
-  IMisaRuleConditions,
-  TMisaRuleChoice,
-  TMisaRulePicker,
-} from './misa-mapping.rules';
 
 /** An entry as far as "has it changed since" goes. */
 export interface IMisaEntryState {
@@ -20,22 +15,27 @@ export interface IMisaEntryState {
   entryNumberSeq: number;
   postingDate: string;
   status: EJournalEntryStatus;
+  /** Of the content the MISA version gives it. */
   checksum: string;
 }
 
-export interface IMisaEntryLine extends IPairableLine, IMisaRuleConditions {
-  accountId: string;
-  /** The account of Finny, which the second sheet and the refusals name. */
+export interface IMisaEntryLine extends IMisaPairableLine {
+  /** Of Finny, and MISA takes it as it is. */
   accountCode: string;
-  /** The code the partner has today; of a merged one, the code of the partner kept (QT-89 c). */
-  partnerCode: string | null;
+  /**
+   * The code the partner has today, of a merged one the code of the partner kept; or the code of
+   * the employee.
+   */
+  partyCode: string | null;
   description: string | null;
 }
 
-/** An entry in the books of the period, with its lines in order. */
+/** An entry with the content the MISA version gives it, its lines in order. */
 export interface IMisaPeriodEntry extends IMisaEntryState {
   documentDate: string;
+  documentNumber: string;
   description: string;
+  currencyCode: string;
   lines: IMisaEntryLine[];
 }
 
@@ -49,37 +49,26 @@ export interface IMisaEarlierRow {
   statusAtExport: EJournalEntryStatus;
 }
 
-/** An entry of the second sheet: typed into MISA by hand (QT-89 e). */
-export type TMisaManualEntry = IMisaPeriodEntry;
-
-export interface IMisaMainEntry {
+export interface IMisaPlannedEntry {
   entry: IMisaPeriodEntry;
-  /** The first export that held the entry; `null` when this one is it (QT-89 j). */
+  /** The first export that held the entry; `null` when this one is it (QT-89, "Xuất lại"). */
   firstExportNo: number | null;
   rows: IMisaVoucherRow[];
 }
 
-/** What an export of the period holds, or why there can be none. */
+/** What the first sheet of an export of the period holds, or why there can be none. */
 export interface IMisaExportPlan {
   blockers: IMisaExportBlocker[];
-  main: IMisaMainEntry[];
-  manual: TMisaManualEntry[];
-  /** The rules that gave an account, or sent an entry to the second sheet. */
-  ruleIds: string[];
-  entryCount: number;
-  /** Rows of the first two sheets (QT-89 f, g). */
+  entries: IMisaPlannedEntry[];
+  /** Lines of the entries, not rows of the file: "Kỳ 01/2027: 11 dòng bút toán" (FIN-02). */
   lineCount: number;
 }
 
-const { NoEntries, NothingNew, AccountMappingUnconfirmed, AccountRuleMissing } =
-  EMisaExportBlockerCode;
+const { NoEntries, NothingNew } = EMisaExportBlockerCode;
 
 const blockedPeriod = (code: EMisaExportBlockerCode): IMisaExportPlan => ({
   blockers: [{ code, accountCode: null, postingDate: null }],
-  main: [],
-  manual: [],
-  ruleIds: [],
-  entryCount: 0,
+  entries: [],
   lineCount: 0,
 });
 
@@ -96,110 +85,60 @@ export const composeFirstExportNos = (rows: readonly IMisaEarlierRow[]): Map<str
   return first;
 };
 
-interface IChosenLine {
-  line: IMisaEntryLine;
-  choice: TMisaRuleChoice;
-}
-
-interface IChosenEntry {
-  entry: IMisaPeriodEntry;
-  lines: IChosenLine[];
-}
-
-const isManual = ({ choice }: IChosenLine): boolean => choice.outcome === EMisaRuleOutcome.Manual;
-
-/** QT-89 d: each account once per reason, by its code, with the first day it has no rule on. */
-const findAccountBlockers = (entries: readonly IChosenEntry[]): IMisaExportBlocker[] => {
-  const blockers = new Map<string, IMisaExportBlocker>();
-  entries.forEach(({ entry: { postingDate }, lines }) => {
-    lines.forEach(({ line: { accountCode }, choice: { outcome } }) => {
-      if (outcome === EMisaRuleOutcome.Unconfirmed) {
-        blockers.set(`${accountCode} ${AccountMappingUnconfirmed}`, {
-          code: AccountMappingUnconfirmed,
-          accountCode,
-          postingDate: null,
-        });
-      }
-      if (outcome === EMisaRuleOutcome.Missing) {
-        const key = `${accountCode} ${AccountRuleMissing}`;
-        const known = blockers.get(key)?.postingDate ?? postingDate;
-        blockers.set(key, {
-          code: AccountRuleMissing,
-          accountCode,
-          postingDate: known < postingDate ? known : postingDate,
-        });
-      }
+/** How many of the pairs each line is in. */
+const countPairs = (pairs: readonly IJournalPair[]): Map<number, number> => {
+  const counts = new Map<number, number>();
+  pairs.forEach(({ debitLineNo, creditLineNo }) => {
+    [debitLineNo, creditLineNo].forEach((lineNo) => {
+      counts.set(lineNo, (counts.get(lineNo) ?? 0) + 1);
     });
   });
-  return [...blockers.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, value]) => value);
+  return counts;
 };
 
-const indexByLineNo = <T>(
-  lines: readonly IChosenLine[],
-  toValue: (line: IChosenLine) => T,
-): ReadonlyMap<number, T> => new Map(lines.map((chosen) => [chosen.line.lineNo, toValue(chosen)]));
-
-/** Of the two lines of a pair, the one that tells it from the other pairs of the entry. */
-const findDetailLineNo = (pair: IJournalPair, pairs: readonly IJournalPair[]): number => {
-  const ofDebit = pairs.filter(({ debitLineNo }) => debitLineNo === pair.debitLineNo).length;
-  const ofCredit = pairs.filter(({ creditLineNo }) => creditLineNo === pair.creditLineNo).length;
-  return ofDebit <= ofCredit ? pair.debitLineNo : pair.creditLineNo;
-};
-
-/** The rows of an entry on the first sheet: one for each debit against a credit (QT-16). */
-const composeVoucherRows = ({ entry, lines }: IChosenEntry): IMisaVoucherRow[] => {
-  const pairs = splitIntoPairs(entry.lines);
-  const misaCodes = indexByLineNo(lines, ({ choice }) =>
-    choice.outcome === EMisaRuleOutcome.Transfer ? choice.misaAccountCode : '',
-  );
-  const partnerCodes = indexByLineNo(lines, ({ line }) => line.partnerCode);
-  const descriptions = indexByLineNo(lines, ({ line }) => line.description);
-  return pairs.map((pair) => {
-    const { debitLineNo, creditLineNo, amount } = pair;
-    const detail = findDetailLineNo(pair, pairs);
-    const other = detail === debitLineNo ? creditLineNo : debitLineNo;
+/**
+ * The rows of an entry on the first sheet: one for each debit against a credit (QT-16), and one more
+ * for an exchange difference between the same two lines.
+ */
+const composeVoucherRows = (entry: IMisaPeriodEntry): IMisaVoucherRow[] => {
+  const pairs = splitIntoMisaPairs(entry.lines);
+  const lines = new Map(entry.lines.map((line) => [line.lineNo, line]));
+  const counts = countPairs(pairs);
+  const pairsOf = (lineNo: number): number => counts.get(lineNo) ?? 0;
+  return pairs.map(({ debitLineNo, creditLineNo, amount, foreign }) => {
+    const [debit, credit] = [lines.get(debitLineNo), lines.get(creditLineNo)];
+    // Of the two lines of a pair, the one that tells it from the other pairs of the entry.
+    const isOfDebit = pairsOf(debitLineNo) <= pairsOf(creditLineNo);
+    const [detail, other] = isOfDebit ? [debit, credit] : [credit, debit];
     return {
       postingDate: entry.postingDate,
       documentDate: entry.documentDate,
-      entryNumber: entry.entryNumber,
+      documentNumber: entry.documentNumber,
       entryDescription: entry.description,
-      description: descriptions.get(detail) ?? descriptions.get(other) ?? entry.description,
-      debitAccountCode: misaCodes.get(debitLineNo) ?? '',
-      creditAccountCode: misaCodes.get(creditLineNo) ?? '',
+      description: detail?.description ?? other?.description ?? entry.description,
+      debitAccountCode: debit?.accountCode ?? '',
+      creditAccountCode: credit?.accountCode ?? '',
       amount,
-      debitPartnerCode: partnerCodes.get(debitLineNo) ?? null,
-      creditPartnerCode: partnerCodes.get(creditLineNo) ?? null,
+      currencyCode: entry.currencyCode,
+      foreign,
+      debitPartyCode: debit?.partyCode ?? null,
+      creditPartyCode: credit?.partyCode ?? null,
     };
   });
 };
 
-const collectRuleIds = (entries: readonly IChosenEntry[]): string[] => {
-  const ids = entries.flatMap(({ lines }) => {
-    // What sent the entry to the second sheet is the only rule used there: it names no MISA account.
-    const used = lines.some(isManual) ? lines.filter(isManual) : lines;
-    return used.flatMap(({ choice }) => ('ruleId' in choice ? [choice.ruleId] : []));
-  });
-  return [...new Set(ids)].sort();
-};
-
 export interface IMisaExportAsk {
-  /** The entries in the books of the period, in the order of the file. */
+  /** The entries closed in the MISA version of the period, in the order of the file. */
   entries: readonly IMisaPeriodEntry[];
   onlyNew: boolean;
   firstExportNos: ReadonlyMap<string, number>;
-  pickRule: TMisaRulePicker;
 }
 
-/**
- * QT-89 b to e, l: which entries go on which sheet, with their MISA accounts, or every reason why
- * the period cannot be exported. An entry with one line MISA has no account for goes whole to the
- * second sheet; an account not settled blocks the export wherever its entry would go.
- */
+/** QT-89: every entry asked for goes on the first sheet with the accounts of Finny, 243 too. */
 export const planMisaExport = ({
   entries,
   onlyNew,
   firstExportNos,
-  pickRule,
 }: IMisaExportAsk): IMisaExportPlan => {
   if (entries.length === 0) {
     return blockedPeriod(NoEntries);
@@ -208,29 +147,14 @@ export const planMisaExport = ({
   if (asked.length === 0) {
     return blockedPeriod(NothingNew);
   }
-  const chosen = asked.map((entry): IChosenEntry => ({
+  const planned = asked.map((entry): IMisaPlannedEntry => ({
     entry,
-    lines: entry.lines.map((line) => ({
-      line,
-      choice: pickRule({ ...line, postingDate: entry.postingDate }),
-    })),
+    firstExportNo: firstExportNos.get(entry.id) ?? null,
+    rows: composeVoucherRows(entry),
   }));
-  const main = chosen
-    .filter(({ lines }) => !lines.some(isManual))
-    .map((item): IMisaMainEntry => ({
-      entry: item.entry,
-      firstExportNo: firstExportNos.get(item.entry.id) ?? null,
-      rows: composeVoucherRows(item),
-    }));
-  const manual = chosen.filter(({ lines }) => lines.some(isManual)).map(({ entry }) => entry);
   return {
-    blockers: findAccountBlockers(chosen),
-    main,
-    manual,
-    ruleIds: collectRuleIds(chosen),
-    entryCount: asked.length,
-    lineCount:
-      main.reduce((total, { rows }) => total + rows.length, 0) +
-      manual.reduce((total, { lines }) => total + lines.length, 0),
+    blockers: [],
+    entries: planned,
+    lineCount: asked.reduce((total, { lines }) => total + lines.length, 0),
   };
 };

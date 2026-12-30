@@ -4,13 +4,20 @@ import { Type } from 'class-transformer';
 import { IsBoolean, IsInt, IsOptional, IsUUID, Min } from 'class-validator';
 import { OptionalIdField } from './journal-entry-reads.dto';
 
+/** What is asked about one period before it is closed or exported. */
+export class MisaPeriodQueryDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  periodId!: string;
+}
+
 /** Routes 4.9 and 4.10. */
 export class MisaExportInputDto implements IMisaExportInput {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   periodId!: string;
 
-  @ApiProperty({ description: '"Chỉ bút toán chưa có trong lượt xuất nào"' })
+  @ApiProperty({ description: '"Chỉ xuất bút toán chưa từng xuất sang MISA"' })
   @IsBoolean()
   onlyNew!: boolean;
 }

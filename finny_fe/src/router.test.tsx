@@ -49,6 +49,7 @@ const ACCOUNT = `Tài khoản ${sessionUserFixture.name}`;
 const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
 const VIEW_LEDGER = composePermissionCode(EAuditModule.Fin13, EPermissionAction.View);
 const CREATE_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Create);
+const UPDATE_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionAction.Update);
 const unauthenticated = () => HttpResponse.json({}, { status: 401 });
 
 /** By default on Desktop: the side menu is on the page, not in the drawer. */
@@ -217,15 +218,15 @@ describe('the frames', () => {
     expect(screen.getByRole('navigation', { name: 'Menu chính' })).toBeInTheDocument();
     expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Danh mục');
     // UC 4.1, step 7: the suggestions waiting, first of the buttons.
-    expect(await screen.findByRole('link', { name: 'Đề xuất gộp (3)' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Danh sách đề xuất gộp (3)' })).toHaveAttribute(
       'href',
       '/catalogs/partners/merge-suggestions',
     );
     const buttons = screen.getAllByRole('link', {
-      name: /^(Đề xuất gộp|Nhập từ Excel|Thêm đối tác)/,
+      name: /^(Danh sách đề xuất gộp|Nhập từ Excel|Thêm đối tác)/,
     });
     expect(buttons.map((button) => button.textContent)).toEqual([
-      'Đề xuất gộp (3)',
+      'Danh sách đề xuất gộp (3)',
       // With the rows awaiting a choice, once they are read.
       expect.stringMatching(/^Nhập từ Excel/),
       'Thêm đối tác',
@@ -248,7 +249,7 @@ describe('the frames', () => {
         name: 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
       }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Đề xuất gộp/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /đề xuất gộp/i })).not.toBeInTheDocument();
     expect(suggestionReads).toBe(0);
   });
 
@@ -276,7 +277,7 @@ describe('the frames', () => {
   });
 
   it('opens a partner inside the frame, with its links under the catalogs', async () => {
-    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS] });
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_PARTNERS, UPDATE_PARTNERS] });
     renderApp('/catalogs/partners/pt-1');
 
     expect(
@@ -292,6 +293,18 @@ describe('the frames', () => {
       'href',
       '/catalogs/partners/pt-1/edit',
     );
+  });
+
+  it('leads the address "Ghi đảo" had of its own to the entry it was about (UC 4.5)', async () => {
+    beSignedIn({ ...sessionUserFixture, permissions: [VIEW_LEDGER] });
+    const { router } = renderApp('/ledger/entries/je-1/reverse');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /^Chi tiết bút toán/ }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/ledger/entries/je-1');
+    // Not a step of the history: "Back" would only lead here again.
+    expect(router.state.historyAction).toBe('REPLACE');
   });
 
   it('opens a code-change request to a user without any cell of FIN-03 (Q21)', async () => {

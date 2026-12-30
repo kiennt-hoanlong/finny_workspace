@@ -1,8 +1,11 @@
 import {
   ECompanyStatus,
+  EJournalEntryKind,
   EJournalEntryRelation,
+  EJournalEntryStatus,
   IJournalEntry,
   IJournalEntryDetail,
+  IJournalEntryImportOrigin,
   IRelatedJournalEntry,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
@@ -11,20 +14,26 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
+import { CashFlowMirrorService } from './cash-flow-mirror.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
-import { JournalAccessService, seesPayroll } from './journal-access.service';
+import { EntryImportGapsService, NOTHING_LEFT } from './entry-import-gaps.service';
+import { EntryImportLinesService } from './entry-import-lines.service';
+import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
 import { composeAllowedActions } from './journal-entry-actions.rules';
 import { journalEntryErrors } from './journal-entry.errors';
 import {
   ENTRY_VIEW_SELECT,
+  hasHiddenLines,
   IEntryViewOptions,
   TEntryViewRow,
   toJournalEntryView,
 } from './journal-entry.view';
+import { hidesPay } from './journal-payroll.rules';
 
 type TTx = Prisma.TransactionClient;
 
-const DETAIL_SELECT = {
+/** What the page of an entry is composed from (`composeDetail`). */
+export const DETAIL_SELECT = {
   ...ENTRY_VIEW_SELECT,
   period: {
     select: {
@@ -37,10 +46,11 @@ const DETAIL_SELECT = {
   },
   needsMisaReexport: true,
   payrollImport: { select: { id: true, salaryMonth: true } },
+  entryImportId: true,
   company: { select: { status: true } },
 } satisfies Prisma.JournalEntrySelect;
 
-type TDetailRow = Prisma.JournalEntryGetPayload<{ select: typeof DETAIL_SELECT }>;
+export type TDetailRow = Prisma.JournalEntryGetPayload<{ select: typeof DETAIL_SELECT }>;
 
 const RELATION_ORDER: readonly EJournalEntryRelation[] = Object.values(EJournalEntryRelation);
 
@@ -51,6 +61,9 @@ export class JournalEntryReadService {
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
     private readonly postingNames: EmployeePostingNameService,
+    private readonly mirrors: CashFlowMirrorService,
+    private readonly importLines: EntryImportLinesService,
+    private readonly importGaps: EntryImportGapsService,
   ) {}
 
   /** `null` when the company has no such entry. Reads with `db`, a transaction's own included. */
@@ -68,7 +81,7 @@ export class JournalEntryReadService {
   }
 
   /** A posted entry shows its employees under the names of that day; a draft, under today's. */
-  private async withPostedNames<T extends TEntryViewRow>(db: TTx, row: T): Promise<T> {
+  async withPostedNames<T extends TEntryViewRow>(db: TTx, row: T): Promise<T> {
     return row.postedAt === null
       ? row
       : { ...row, lines: await this.postingNames.asPosted(db, row.lines) };
@@ -97,13 +110,21 @@ export class JournalEntryReadService {
     if (row === null) {
       throw journalEntryErrors.notFound();
     }
-    const [related, named] = await Promise.all([
-      this.findRelated(companyId, row),
+    return this.composeDetail(row, access);
+  }
+
+  /** The page of an entry read with `DETAIL_SELECT`, as the reader sees it. */
+  async composeDetail(row: TDetailRow, access: IJournalAccess): Promise<IJournalEntryDetail> {
+    const [related, named, hasOwnCashFlowLines] = await Promise.all([
+      this.findRelated(row.companyId, row),
       this.withPostedNames(this.prisma, row),
+      this.hasOwnCashFlowLines(row),
     ]);
     const periodIsLocked = row.period.status === LockStatus.LOCKED;
+    const canSeePayroll = seesPayroll(access);
+    const view = toJournalEntryView(named, { canSeePayroll });
     return {
-      ...toJournalEntryView(named, { canSeePayroll: seesPayroll(access) }),
+      ...view,
       period: {
         id: row.period.id,
         fiscalYear: row.period.fiscalYear.year,
@@ -120,16 +141,57 @@ export class JournalEntryReadService {
               id: row.payrollImport.id,
               salaryMonth: fromDateColumn(row.payrollImport.salaryMonth).slice(0, 7),
             },
+      entryImport: await this.readImportOrigin(row, view, canSeePayroll),
       allowedActions: composeAllowedActions({
         status: row.status,
         kind: row.kind,
         origin: row.origin,
         held: access.held,
+        isMasked: hidesPay(row, { canSeePayroll }),
+        hasHiddenLines: hasHiddenLines(view),
         companyIsActive: row.company.status === ECompanyStatus.Active,
         periodIsLocked,
-        hasCashFlowLines: row.cashFlowLines.length > 0,
+        hasOwnCashFlowLines,
       }),
     };
+  }
+
+  /** UC 4.17: what the entry has from files, and of a draft what is left to complete. */
+  private async readImportOrigin(
+    row: TDetailRow,
+    { lines }: Pick<IJournalEntry, 'lines'>,
+    canSeePayroll: boolean,
+  ): Promise<IJournalEntryImportOrigin | null> {
+    const visibleLineIds = new Set(
+      lines.filter(({ payrollMasked }) => !payrollMasked).map(({ id }) => id),
+    );
+    const { id, companyId, entryImportId, status, currencyCode, documentType } = row;
+    const entry = {
+      id,
+      entryImportId,
+      status,
+      currencyCode,
+      documentTypeId: documentType?.id ?? null,
+    };
+    const origin = await this.importLines.findOrigin(this.prisma, entry, visibleLineIds);
+    if (origin === null) {
+      return null;
+    }
+    const left =
+      status === EJournalEntryStatus.Draft
+        ? await this.importGaps.describeDraft(
+            this.prisma,
+            { id, companyId },
+            { canSeePayroll, visibleLineIds },
+          )
+        : NOTHING_LEFT;
+    return { ...origin, ...left };
+  }
+
+  private async hasOwnCashFlowLines(row: TDetailRow): Promise<boolean> {
+    return row.kind === EJournalEntryKind.Reversal
+      ? (await this.mirrors.findOwnLines(this.prisma, [row])).size > 0
+      : row.cashFlowLines.length > 0;
   }
 
   /**

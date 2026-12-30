@@ -8,7 +8,7 @@ import {
   NUMBERING_PART_TOKENS,
   SUGGESTED_NUMBERING_FORMATS,
 } from '@finny/shared';
-import { NumberResetCycle } from '@prisma/client';
+import { JournalEntryOrigin, NumberResetCycle } from '@prisma/client';
 
 const SEQUENCE = NUMBERING_PART_TOKENS[ENumberingPart.Sequence];
 
@@ -250,6 +250,82 @@ export const readSequenceNumber = (
   }
   const seq = Number(digits);
   return formatSequenceNumber(format, cycle, seq) === typed ? seq : null;
+};
+
+/** An entry made by hand that has a document number other entries may want too. */
+export interface INumberHolder {
+  entryNumber: string | null;
+  /** The system gave it the number, which it never gives again. */
+  isGivenBySystem: boolean;
+  /** The partners on its lines, one merged since as the partner kept; empty when it names none. */
+  partnerIds: readonly string[];
+}
+
+/**
+ * QT-09 c, Bảng 3.4: whether `holder` keeps its number from an entry with these partners. Two
+ * suppliers may number their invoices alike: a number typed is refused only to an entry that shares
+ * a partner with the holder, or when one of the two names no partner to tell them apart by.
+ */
+const isTakenBy = (
+  { isGivenBySystem, partnerIds: held }: INumberHolder,
+  partnerIds: readonly string[],
+): boolean =>
+  isGivenBySystem ||
+  held.length === 0 ||
+  partnerIds.length === 0 ||
+  partnerIds.some((id) => held.includes(id));
+
+/** An entry, as far as its document number being kept from others goes. */
+export interface INumberedEntry {
+  origin: JournalEntryOrigin;
+  /** `YYYY-MM-DD`; `null` while it has none. */
+  documentDate: string | null;
+}
+
+/**
+ * QT-09 c: the entries whose document numbers are held against each other are those made by hand. A
+ * payroll import or a source voucher numbers its own documents (M-01), and a document of a file of
+ * the old books keeps the number it had there, whatever else has it (UC 4.17 bước 6). A draft of such
+ * a file dated after those books is as one made by hand: the sequences of Finny run by then.
+ */
+export const isNumberKept = ({ origin, documentDate }: INumberedEntry): boolean =>
+  origin === JournalEntryOrigin.MANUAL ||
+  (origin === JournalEntryOrigin.ENTRY_IMPORT &&
+    documentDate !== null &&
+    documentDate > CATCH_UP_LAST_DAY);
+
+/** Who wants a document number, as the check of repeated ones reads it. */
+export interface INumberAsker {
+  /** The partners on its lines, as those of `INumberHolder`. */
+  partnerIds: readonly string[];
+  /**
+   * Of an entry being amended: the partners it was posted with. An entry that has its number beside
+   * it already, as after a merge of partners, does not refuse the change.
+   */
+  postedPartnerIds?: readonly string[];
+}
+
+/** What the other entries with the number mean for the one that wants it. */
+export interface INumberUse {
+  /** Why the number is refused; `null` when it is not. */
+  takenBy: INumberHolder | null;
+  /** The last one posted, of other partners: whoever posts is told of it (UC 4.4 5b). */
+  repeats: INumberHolder | null;
+}
+
+/** `holders`: the last posted first. */
+export const composeNumberUse = (
+  holders: readonly INumberHolder[],
+  { partnerIds, postedPartnerIds }: INumberAsker,
+): INumberUse => {
+  const isBesideAlready = (holder: INumberHolder): boolean =>
+    postedPartnerIds !== undefined && isTakenBy(holder, postedPartnerIds);
+  const takenBy = holders.find(
+    (holder) => isTakenBy(holder, partnerIds) && !isBesideAlready(holder),
+  );
+  return takenBy === undefined
+    ? { takenBy: null, repeats: holders[0] ?? null }
+    : { takenBy, repeats: null };
 };
 
 /** The numbers `count` new ones take after the counter moved to `lastSeq`: consecutive, ending there. */

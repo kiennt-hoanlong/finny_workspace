@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
   EAuditAction,
   EAuditModule,
@@ -21,9 +22,13 @@ import { IMisaExportReading } from './misa-export-reader.service';
 import { composeMisaFileName, composeMisaSheets } from './misa-export-workbook.rules';
 import { misaExportErrors } from './misa-export.errors';
 import { IMisaEntryState } from './misa-export.rules';
-import { isSameState, MISA_EXPORT_SELECT, toMisaExport } from './misa-export.view';
-import { IMisaMappingRule } from './misa-mapping.rules';
-import { MisaRuleCatalogService } from './misa-rule-catalog.service';
+import {
+  MISA_EXPORT_SELECT,
+  READ_STATE_SELECT,
+  TMisaReadState,
+  toMisaExport,
+} from './misa-export.view';
+import { inOrderOf } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
@@ -47,12 +52,9 @@ interface IExportedEntry {
   sheet: EMisaExportSheet;
 }
 
-/** The entries of the export: those on the first two sheets, then those only compared. */
+/** The entries of the export: those on the first sheet, then those only compared. */
 const listExportedEntries = ({ plan, comparison }: IMisaExportReading): IExportedEntry[] => {
-  const given = [
-    ...plan.main.map(({ entry }) => ({ entry, sheet: EMisaExportSheet.Main })),
-    ...plan.manual.map((entry) => ({ entry, sheet: EMisaExportSheet.Manual })),
-  ];
+  const given = plan.entries.map(({ entry }) => ({ entry, sheet: EMisaExportSheet.Main }));
   const givenIds = new Set(given.map(({ entry }) => entry.id));
   const compared = (comparison ?? [])
     .filter(({ entry }) => !givenIds.has(entry.id))
@@ -62,7 +64,7 @@ const listExportedEntries = ({ plan, comparison }: IMisaExportReading): IExporte
 
 /**
  * QT-89 m: "Cần xuất lại" goes with an export that gives the entry as it is now, or that lists it
- * as cancelled. An amended entry only listed on the third sheet keeps it: MISA still has the old
+ * as cancelled. An amended entry only listed on the second sheet keeps it: MISA still has the old
  * figures.
  */
 const isSettledBy = ({ entry, sheet }: IExportedEntry): boolean =>
@@ -80,7 +82,6 @@ export class MisaExportWriterService {
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerWriteService,
     private readonly storage: FileStorageService,
-    private readonly mapping: MisaRuleCatalogService,
   ) {}
 
   /**
@@ -132,7 +133,7 @@ export class MisaExportWriterService {
     { companyCode, period, plan, comparison }: IMisaExportReading,
     at: Date,
   ): Promise<IStoredWorkbook> {
-    const bytes = await writeXlsxFile(composeMisaSheets(plan, comparison)).toBuffer();
+    const bytes = await writeXlsxFile(composeMisaSheets(plan.entries, comparison)).toBuffer();
     const storageKey = await this.storage.save(bytes, EStoredFilePurpose.MisaExport);
     try {
       return await this.prisma.storedFile.create({
@@ -174,10 +175,7 @@ export class MisaExportWriterService {
     const settledIds = exported
       .filter((item) => isSettledBy(item) && reading.flaggedIds.has(item.entry.id))
       .map(({ entry }) => entry.id);
-    await this.ledger.lockEntries(tx, companyId, settledIds);
     await this.assertUnchanged(tx, companyId, reading.states);
-    await this.mapping.markUsed(tx, plan.ruleIds, at);
-    await this.assertSameMapping(tx, companyId, reading.rules);
     await this.attach(tx, file.id, at);
     const made = await tx.misaExport.create({
       data: {
@@ -185,9 +183,9 @@ export class MisaExportWriterService {
         exportNo: lastExportNo + 1,
         periodId: period.id,
         onlyNew: input.onlyNew,
-        entryCount: plan.entryCount,
+        entryCount: plan.entries.length,
         lineCount: plan.lineCount,
-        manualEntryCount: plan.manual.length,
+        manualEntryCount: 0,
         storedFileId: file.id,
         exportedById: userId,
         exportedAt: at,
@@ -204,44 +202,30 @@ export class MisaExportWriterService {
         statusAtExport: entry.status,
       })),
     });
-    await tx.misaExportRule.createMany({
-      data: plan.ruleIds.map((ruleId) => ({ misaExportId: made.id, ruleId })),
-    });
-    await tx.journalEntry.updateMany({
-      where: { companyId, id: { in: settledIds }, needsMisaReexport: true },
-      data: { needsMisaReexport: false },
-    });
+    // Raw, to leave `updatedAt` alone: it says when someone last changed the entry (UC 4.5 4b).
+    await tx.$executeRaw`
+      UPDATE "journal_entries" SET "needsMisaReexport" = false
+      WHERE "companyId" = ${companyId} AND "id" = ANY(${settledIds}::text[])
+        AND "needsMisaReexport"`;
     return toMisaExport(made);
   }
 
-  /** With the books held nobody amends, cancels or reverses: what is the same now stays so. */
+  /**
+   * With its row held nobody changes an entry, in the original books or in the MISA version: what
+   * is the same now stays so.
+   */
   private async assertUnchanged(
     tx: TTx,
     companyId: string,
-    states: readonly IMisaEntryState[],
+    states: readonly TMisaReadState[],
   ): Promise<void> {
+    const ids = states.map(({ id }) => id);
+    await this.ledger.lockEntries(tx, companyId, ids);
     const rows = await tx.journalEntry.findMany({
-      where: { companyId, id: { in: states.map(({ id }) => id) } },
-      select: { id: true, status: true, checksum: true },
+      where: { companyId, id: { in: ids } },
+      select: READ_STATE_SELECT,
     });
-    const now = new Map(rows.map((row) => [row.id, row]));
-    const isSame = states.every((state) => {
-      const row = now.get(state.id);
-      return row !== undefined && isSameState(row, state);
-    });
-    if (!isSame) {
-      throw misaExportErrors.stale();
-    }
-  }
-
-  /** A rule edited, added or ended since the reading may send a line to another account. */
-  private async assertSameMapping(
-    tx: TTx,
-    companyId: string,
-    rules: readonly IMisaMappingRule[],
-  ): Promise<void> {
-    const now = await this.mapping.readRules(tx, companyId);
-    if (JSON.stringify(now) !== JSON.stringify(rules)) {
+    if (!isDeepStrictEqual(inOrderOf(ids, rows), states)) {
       throw misaExportErrors.stale();
     }
   }
@@ -280,14 +264,5 @@ const composeAuditSnapshot = ({
   onlyNew,
   entryCount,
   lineCount,
-  manualEntryCount,
   fileName,
-}: IMisaExport) => ({
-  exportNo,
-  periodId,
-  onlyNew,
-  entryCount,
-  lineCount,
-  manualEntryCount,
-  fileName,
-});
+}: IMisaExport) => ({ exportNo, periodId, onlyNew, entryCount, lineCount, fileName });

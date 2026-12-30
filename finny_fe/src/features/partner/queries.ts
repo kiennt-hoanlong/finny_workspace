@@ -1,18 +1,24 @@
 import { EPartnerImportStatus } from '@finny/shared';
-import { hashKey, queryOptions } from '@tanstack/react-query';
+import { hashKey, infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
+import { HISTORY_PAGES } from '@/features/record-history';
 import { isApiError, isWorkingCompanyChanging, KEPT_AFTER_WRITE } from '@/lib';
 
 import {
   getBanks,
   getInternalCompanies,
+  getPartnerAliases,
+  getPartnerBalances,
   getPartnerBankAccounts,
   getPartnerById,
   getPartnerCodeChangeById,
   getPartnerCodeChangePreview,
+  getPartnerCodeChanges,
   getPartnerCodeChangesWaitingForMe,
   getPartnerCompanySettings,
   getPartnerGroups,
+  getPartnerHistory,
+  getPartnerImportAccountNotes,
   getPartnerImportAssignedCodes,
   getPartnerImportById,
   getPartnerImportPendingRows,
@@ -20,13 +26,16 @@ import {
   getPartnerImports,
   getPartnerMergeSuggestionById,
   getPartnerMergeSuggestions,
+  getPartnerProvenance,
   getPartners,
+  getPartnerSettingAccounts,
+  getPartnerUsage,
   getPendingPartnerCodeChange,
 } from './api';
 
 import type {
-  IPartnerGroupListQuery,
   IPartnerImport,
+  IPartnerImportAccountNoteQuery,
   IPartnerImportAssignedCodeQuery,
   IPartnerImportListQuery,
   IPartnerImportPendingRowQuery,
@@ -36,15 +45,28 @@ import type {
 } from '@finny/shared';
 import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
 
+import type { IHistoryRange } from '@/lib';
+
+import type { TPartnerGroupFilter } from './types';
+
 export const partnerKeys = {
   all: ['partners'] as const,
   lists: () => [...partnerKeys.all, 'list'] as const,
   list: (filter: IPartnerListQuery) => [...partnerKeys.lists(), filter] as const,
   detail: (id: string) => [...partnerKeys.all, 'detail', id] as const,
+  balances: (id: string) => [...partnerKeys.all, 'balances', id] as const,
   bankAccounts: (id: string) => [...partnerKeys.all, 'bank-accounts', id] as const,
   companySettings: (id: string) => [...partnerKeys.all, 'company-settings', id] as const,
+  settingAccounts: (id: string, companyId: string) =>
+    [...partnerKeys.all, 'setting-accounts', id, companyId] as const,
   /** Under the partner's keys: whatever is done to the partner reads it again. */
   pendingCodeChange: (id: string) => [...partnerKeys.all, 'pending-code-change', id] as const,
+  codeChanges: (id: string) => [...partnerKeys.all, 'code-changes', id] as const,
+  aliases: (id: string) => [...partnerKeys.all, 'aliases', id] as const,
+  provenance: (id: string) => [...partnerKeys.all, 'provenance', id] as const,
+  usage: (id: string) => [...partnerKeys.all, 'usage', id] as const,
+  histories: (id: string) => [...partnerKeys.all, 'history', id] as const,
+  history: (id: string, range: IHistoryRange) => [...partnerKeys.histories(id), range] as const,
 };
 
 export const bankKeys = {
@@ -58,7 +80,7 @@ export const internalCompanyKeys = {
 export const partnerGroupKeys = {
   all: ['partner-groups'] as const,
   lists: () => [...partnerGroupKeys.all, 'list'] as const,
-  list: (filter: IPartnerGroupListQuery) => [...partnerGroupKeys.lists(), filter] as const,
+  list: (filter: TPartnerGroupFilter) => [...partnerGroupKeys.lists(), filter] as const,
 };
 
 export const partnerListOptions = (filter: IPartnerListQuery) =>
@@ -67,10 +89,60 @@ export const partnerListOptions = (filter: IPartnerListQuery) =>
 export const partnerDetailOptions = (id: string) =>
   queryOptions({ queryKey: partnerKeys.detail(id), queryFn: async () => getPartnerById(id) });
 
-export const partnerGroupListOptions = (filter: IPartnerGroupListQuery) =>
+export const partnerBalanceListOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.balances(id),
+    queryFn: async () => getPartnerBalances(id),
+    // Every posting moves them: the question that shows them reads them each time it opens.
+    staleTime: 0,
+    gcTime: 0,
+  });
+
+/** Names join the partner on other pages: "Dùng đối tác này", an import, a merge. */
+export const partnerAliasListOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.aliases(id),
+    queryFn: async () => getPartnerAliases(id),
+    staleTime: 0,
+  });
+
+/** A code change, a merge and an import leave the partner an old code, on pages of their own. */
+export const partnerProvenanceOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.provenance(id),
+    queryFn: async () => getPartnerProvenance(id),
+    staleTime: 0,
+  });
+
+/** Posting and reversing entries move it, on other pages. */
+export const partnerUsageOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.usage(id),
+    queryFn: async () => getPartnerUsage(id),
+    staleTime: 0,
+  });
+
+/** Others decide them. */
+export const partnerCodeChangeListOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.codeChanges(id),
+    queryFn: async () => getPartnerCodeChanges(id),
+    staleTime: 0,
+  });
+
+export const partnerHistoryOptions = (id: string, range: IHistoryRange) =>
+  infiniteQueryOptions({
+    queryKey: partnerKeys.history(id, range),
+    queryFn: async ({ pageParam }) => getPartnerHistory(id, range, pageParam),
+    ...HISTORY_PAGES,
+  });
+
+/** Every group, by code, with its partners counted: they join and leave it on other pages. */
+export const partnerGroupListOptions = (filter: TPartnerGroupFilter = {}) =>
   queryOptions({
     queryKey: partnerGroupKeys.list(filter),
     queryFn: async () => getPartnerGroups(filter),
+    staleTime: 0,
   });
 
 export const bankListOptions = queryOptions({
@@ -100,6 +172,12 @@ export const partnerCompanySettingListOptions = (partnerId: string) =>
     queryFn: async () => getPartnerCompanySettings(partnerId),
   });
 
+export const partnerSettingAccountListOptions = (partnerId: string, companyId: string) =>
+  queryOptions({
+    queryKey: partnerKeys.settingAccounts(partnerId, companyId),
+    queryFn: async () => getPartnerSettingAccounts(partnerId, companyId),
+  });
+
 /** How often an import that has not finished is read again. */
 export const PARTNER_IMPORT_POLL_MS = 2000;
 
@@ -116,6 +194,8 @@ export const partnerImportKeys = {
     [...partnerImportKeys.detail(id), 'rows', filter] as const,
   assignedCodes: (id: string, filter: IPartnerImportAssignedCodeQuery) =>
     [...partnerImportKeys.detail(id), 'assigned-codes', filter] as const,
+  accountNotes: (id: string, filter: IPartnerImportAccountNoteQuery) =>
+    [...partnerImportKeys.detail(id), 'account-notes', filter] as const,
   pendingRows: () => [...partnerImportKeys.all, 'pending-rows'] as const,
   pendingRowList: (filter: IPartnerImportPendingRowQuery) =>
     [...partnerImportKeys.pendingRows(), filter] as const,
@@ -183,6 +263,15 @@ export const partnerImportAssignedCodeListOptions = (
   queryOptions({
     queryKey: partnerImportKeys.assignedCodes(id, filter),
     queryFn: async () => getPartnerImportAssignedCodes(id, filter),
+  });
+
+export const partnerImportAccountNoteListOptions = (
+  id: string,
+  filter: IPartnerImportAccountNoteQuery,
+) =>
+  queryOptions({
+    queryKey: partnerImportKeys.accountNotes(id, filter),
+    queryFn: async () => getPartnerImportAccountNotes(id, filter),
   });
 
 export const partnerImportPendingRowListOptions = (filter: IPartnerImportPendingRowQuery) =>

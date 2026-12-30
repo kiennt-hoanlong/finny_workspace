@@ -1,7 +1,9 @@
 import {
   EPartnerKind,
+  EPartnerSort,
   EPartnerSource,
   EPartnerStatus,
+  ESortDirection,
   IPartnerListQuery,
   PARTNER_DAY_PATTERN,
   PARTNER_SEARCH_MAX_LENGTH,
@@ -24,8 +26,24 @@ import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { parseBooleanFlag, trimText } from '../../../common/dto/transforms';
 import { toTaxCode } from './partner-fields';
 
-/** Filters of `GET /partners`. They all apply together; results are in the order of their codes. */
+/** Filters of `GET /partners`, which all apply together, and the order of its results. */
 export class PartnerQueryDto extends PaginationQueryDto implements IPartnerListQuery {
+  @ApiPropertyOptional({
+    enum: EPartnerSort,
+    default: EPartnerSort.Code,
+    description:
+      'The names go in the order of the Vietnamese alphabet, partners of one name in the order ' +
+      'of their codes (UC 4.1 bước 1).',
+  })
+  @IsOptional()
+  @IsEnum(EPartnerSort)
+  sort?: EPartnerSort;
+
+  @ApiPropertyOptional({ enum: ESortDirection, default: ESortDirection.Asc })
+  @IsOptional()
+  @IsEnum(ESortDirection)
+  direction?: ESortDirection;
+
   @ApiPropertyOptional({
     maxLength: PARTNER_SEARCH_MAX_LENGTH,
     description:
@@ -124,7 +142,7 @@ export class PartnerQueryDto extends PaginationQueryDto implements IPartnerListQ
   createdTo?: string;
 }
 
-/** Filters of `POST /partners/export` (QT-36 a): those of the list, without its pages. */
+/** Filters of `POST /partners/export` (QT-36 a): those of the list, without its pages and order. */
 export class PartnerExportQueryDto
-  extends OmitType(PartnerQueryDto, ['page', 'limit'] as const)
+  extends OmitType(PartnerQueryDto, ['page', 'limit', 'sort', 'direction'] as const)
   implements TPartnerExportQuery {}

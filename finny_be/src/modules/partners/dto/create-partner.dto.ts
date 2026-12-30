@@ -7,6 +7,7 @@ import {
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_CREDIT_DAYS_MAX,
   PARTNER_DUPLICATE_SUGGESTIONS_MAX,
+  PARTNER_EMAIL_MAX_LENGTH,
   PARTNER_GROUPS_MAX,
   PARTNER_IDENTITY_NO_MAX_LENGTH,
   PARTNER_IDENTITY_NO_PATTERN,
@@ -126,7 +127,7 @@ export class CreatePartnerDto implements ICreatePartnerInput {
   @OptionalTextField(PARTNER_PHONE_MAX_LENGTH)
   phone?: string | null;
 
-  @EmailField({ optional: true })
+  @EmailField({ optional: true, maxLength: PARTNER_EMAIL_MAX_LENGTH })
   email?: string | null;
 
   @OptionalTextField(PARTNER_CONTACT_NAME_MAX_LENGTH)
@@ -201,8 +202,9 @@ export class CreatePartnerDto implements ICreatePartnerInput {
     format: 'uuid',
     maxItems: PARTNER_DUPLICATE_SUGGESTIONS_MAX,
     description:
-      '"Không phải, tạo mới" (QT-22 e, f): the partners POST /partners/duplicate-suggestions ' +
-      'offered that this one is not. An accountant of the working company remembers each pair; ' +
+      '"Không phải, thêm đối tác mới" (QT-22 e, f): the partners that ' +
+      'POST /partners/duplicate-suggestions offered and that this one is not. ' +
+      'An accountant of the working company remembers each pair; ' +
       'anyone else leaves a merge suggestion waiting for each.',
   })
   @OptionalNotNull()

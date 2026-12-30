@@ -55,6 +55,20 @@ describe('RecordVersionsService (FIN-01 mục 6 dòng 7, 12)', () => {
 
       await expect(service.assertFresh(tx, record, READ_AT, context, true)).resolves.toBe('repeat');
     });
+
+    it('FIN-03 mục 6 takes nothing saved for a version too', async () => {
+      const emptied = { ...record, updatedAt: null };
+      staleRecords.describeChange.mockResolvedValue({ isOwn: false, mentions: OTHER });
+      const changed = conflict(EApiErrorCode.RecordChanged, ['PROJECT', 'DA-01', '', ...OTHER]);
+
+      await expect(service.assertFresh(tx, emptied, null, context, false)).resolves.toBe('write');
+      expect(staleRecords.describeChange).not.toHaveBeenCalled();
+      // Emptied since it was read, or saved since the page saw nothing.
+      await expect(service.assertFresh(tx, emptied, READ_AT, context, false)).rejects.toEqual(
+        changed,
+      );
+      await expect(service.assertFresh(tx, record, null, context, false)).rejects.toEqual(changed);
+    });
   });
 
   describe('assertMove', () => {
@@ -101,6 +115,30 @@ describe('RecordVersionsService (FIN-01 mục 6 dòng 7, 12)', () => {
         },
       });
     });
+
+    it('FIN-03 mục 6 asks who moved another field, a flag included, of its own lines', async () => {
+      staleRecords.describeChange.mockResolvedValue({ isOwn: true, mentions: [SAVED_AT] });
+      const alsoSavedBy = [{ objectType: EAuditObjectType.PartnerAlias }];
+
+      await service.assertMove(tx, { ...record, alsoSavedBy }, READ_AT, context, {
+        field: 'isDefault',
+        current: true,
+        from: false,
+        to: true,
+        alreadyDone: () => done,
+      });
+
+      const [, asked] = staleRecords.describeChange.mock.calls[0] as [unknown, object];
+      expect(asked).toMatchObject({
+        alsoSavedBy: [],
+        match: {
+          AND: [
+            { before: { path: ['isDefault'], equals: false } },
+            { after: { path: ['isDefault'], equals: true } },
+          ],
+        },
+      });
+    });
   });
 
   describe('settleMissing', () => {
@@ -127,6 +165,17 @@ describe('RecordVersionsService (FIN-01 mục 6 dòng 7, 12)', () => {
       staleRecords.describeRemoval.mockResolvedValue(removal(true));
       await expect(ask(false)).rejects.toEqual(removed);
       await expect(ask(true)).resolves.toBe('repeat');
+    });
+
+    it('calls a part of a record by its own name', async () => {
+      staleRecords.describeRemoval.mockResolvedValue(removal(false));
+      const part = { ...record, part: 'PROJECT_OLD_CODE' };
+
+      await expect(
+        service.settleMissing(tx, part, context, { isDelete: true, namesOf: () => ['DA-00'] }),
+      ).rejects.toEqual(
+        conflict(EApiErrorCode.RecordRemoved, ['PROJECT_OLD_CODE', 'DA-00', '', ...OTHER]),
+      );
     });
 
     it('asks the record it went with only when it has no line of its own', async () => {

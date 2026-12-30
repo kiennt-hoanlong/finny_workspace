@@ -13,11 +13,13 @@ import {
   EJournalNoticeCode,
   EMissingAttachmentReason,
   EPermissionAction,
+  IJournalEntry,
   IJournalIssue,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
-import { toDateColumn } from '../src/database/date-column';
 import { sortJournalIssues } from '../src/modules/journal/journal-issue.rules';
+import { JournalPostingService } from '../src/modules/journal/journal-posting.service';
+import { LedgerBalanceService } from '../src/modules/journal/ledger-balance.service';
 import { createUser } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -29,19 +31,22 @@ import {
   IJournalBooks,
   IJournalCatalogues,
   journalApi,
+  lineOf,
   openJournalBooks,
   paymentLines,
   registerClerk,
 } from './support/journal-books';
+import { correctionsApi, sentBack } from './support/journal-corrections';
 import {
   issuesRefusalSchema,
   journalEntryDetailSchema,
   postedJournalEntrySchema,
   savedJournalEntrySchema,
 } from './support/journal-schemas';
+import { addProjectCost } from './support/project-costs';
 import { mentionsSchema } from './support/schemas';
 
-const { View, Create, Update, Post } = EPermissionAction;
+const { View, Create, Update, Post, AmendPosted } = EPermissionAction;
 
 const dong = (amount: number): Prisma.Decimal => new Prisma.Decimal(amount);
 
@@ -160,6 +165,61 @@ describe('Journal entries: posting (e2e)', () => {
     });
   });
 
+  it('keeps whether each cost is deductible: that of a project, as its sub-item says (4.2 field 8)', async () => {
+    const { item, project, subItem } = await addProjectCost(
+      app,
+      { companyId: books.company.id, userId: books.accountant.userId },
+      { isDeductible: false },
+    );
+    const { expense, payable } = books.accounts;
+    const ofProject = { expenseItemId: item.id, projectId: project.id };
+    const linesOf = (projectItemId: string | null) => [
+      lineOf(expense, { debit: 2_000_000 }, { ...ofProject, projectItemId: subItem.id }),
+      lineOf(expense, { debit: 1_000_000 }, { ...ofProject, projectItemId }),
+      lineOf(payable, { credit: 3_000_000 }, { partnerId: books.partners.songHong.id }),
+    ];
+    const readKept = async (journalEntryId: string) =>
+      (
+        await app.prisma.journalEntryLine.findMany({
+          where: { journalEntryId },
+          orderBy: { lineNo: 'asc' },
+          select: { deductibleAtPosting: true },
+        })
+      ).map(({ deductibleAtPosting }) => deductibleAtPosting);
+
+    const reply = await api.create({ ...entryOf(books, linesOf(null)), post: true });
+    const { entry } = savedJournalEntrySchema.parse(reply.data);
+    // Without a sub-item nothing says it yet, whatever "Chi phí cho dự án" itself has.
+    expect(await readKept(entry.id)).toEqual([false, null, null]);
+
+    const corrector = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+      View,
+      AmendPosted,
+    ]);
+    const amended = await correctionsApi(app.api, corrector).amend(entry.id, {
+      version: entry.version,
+      reason: 'Thiếu hạng mục con',
+      entry: sentBack(entry, {
+        lines: linesOf(subItem.id).map((line, index) => ({ ...line, id: entry.lines[index]?.id })),
+      }),
+    });
+    expect(amended.status).toBe(200);
+    expect(await readKept(entry.id)).toEqual([false, false, null]);
+
+    // Changed since: the page shows a posted line as it was posted, and a draft as it is now.
+    await app.prisma.expenseItem.update({
+      where: { id: subItem.costTypeId },
+      data: { isDeductible: true },
+    });
+    const readShown = async (id: string) =>
+      journalEntryDetailSchema
+        .parse((await api.read(id)).data)
+        .lines.map(({ isDeductible }) => isDeductible);
+    expect(await readShown(entry.id)).toEqual([false, false, null]);
+    const draft = await createDraft(entryOf(books, linesOf(null)));
+    expect(await readShown(draft.id)).toEqual([true, null, null]);
+  });
+
   it('P1-S2: posting a saved draft gives BT-2027-00002, leaves 112 at 780.000.000, one cash line out', async () => {
     // What 112 held before January's payments: 800.000.000.
     await app.prisma.accountBalance.create({
@@ -227,18 +287,61 @@ describe('Journal entries: posting (e2e)', () => {
     ]);
   });
 
-  it('refuses a stale version, then names the number of an entry posted already (UC 4.4 8b)', async () => {
+  it('keeps the indicator chosen on a draft with its money, however the mapping cuts it by then (QT-78)', async () => {
+    const { expense, vat, payable, bank } = books.accounts;
+    const { supplierPayments, otherPayments } = catalogues;
+    const lines = [
+      lineOf(expense, { debit: 10_000_000 }),
+      lineOf(vat, { debit: 1_000_000 }),
+      lineOf(payable, { debit: 5_000_000 }, { partnerId: books.partners.minhAn.id }),
+      lineOf(bank, { credit: 16_000_000 }, { fundSourceId: books.vietcombankId }),
+    ];
+    const cashFlowOverrides = [
+      { lineNo: 4, groupNo: 2, contraAccountText: '331', indicatorId: otherPayments.id },
+    ];
+    const draft = await createDraft(entryOf(books, lines, { cashFlowOverrides }));
+    const rowsOf = ({ cashFlowLines }: IJournalEntry) =>
+      cashFlowLines.map(({ groupNo, amount, indicator }) => [
+        groupNo,
+        amount,
+        indicator?.id ?? null,
+      ]);
+    expect(rowsOf(draft)).toEqual([
+      [1, 11_000_000, null],
+      [2, 5_000_000, otherPayments.id],
+    ]);
+    // The tax has a line of its own on B03 by the posting: the payment is the third group.
+    await app.prisma.cashFlowMapping.create({
+      data: {
+        direction: 'OUTFLOW',
+        contraAccountId: vat.id,
+        reportLineId: supplierPayments.id,
+      },
+    });
+
+    const reply = await api.post(draft.id, draft.version);
+
+    expect(reply.status).toBe(200);
+    expect(rowsOf(postedJournalEntrySchema.parse(reply.data).entry)).toEqual([
+      [1, 10_000_000, null],
+      [2, 1_000_000, supplierPayments.id],
+      [3, 5_000_000, otherPayments.id],
+    ]);
+  });
+
+  it('names the number of an entry someone else has posted already (UC 4.4 8b)', async () => {
     const draft = await createDraft();
+    const other = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+      View,
+      Post,
+    ]);
 
-    const stale = await api.post(draft.id, draft.version + 1);
-    expect(stale.status).toBe(409);
-    expect(stale.code).toBe(EApiErrorCode.JournalEntryStale);
+    expect((await journalApi(app.api, other).post(draft.id, draft.version)).status).toBe(200);
+    const late = await api.post(draft.id, draft.version);
 
-    expect((await api.post(draft.id, draft.version)).status).toBe(200);
-    const again = await api.post(draft.id, draft.version);
-    expect(again.status).toBe(409);
-    expect(again.code).toBe(EApiErrorCode.JournalEntryNotDraft);
-    expect(mentionsSchema.parse(again.body).mentions).toEqual([
+    expect(late.status).toBe(409);
+    expect(late.code).toBe(EApiErrorCode.JournalEntryNotDraft);
+    expect(mentionsSchema.parse(late.body).mentions).toEqual([
       EJournalEntryStatus.Posted,
       'BT-2027-00001',
     ]);
@@ -248,6 +351,11 @@ describe('Journal entries: posting (e2e)', () => {
     const draft = await createDraft(
       entryOf(books, consultingLines(books), { documentTypeId: null, documentDate: null }),
     );
+    await app.prisma.account.updateMany({
+      where: { id: { in: [books.accounts.vat.id, books.accounts.payable.id] } },
+      data: { status: 'INACTIVE' },
+    });
+    // Its partner stopped since is no reason to refuse it (FIN-03 QT-11).
     await app.prisma.partner.update({
       where: { id: books.partners.songHong.id },
       data: { status: 'INACTIVE' },
@@ -258,12 +366,11 @@ describe('Journal entries: posting (e2e)', () => {
     expect(reply.status).toBe(422);
     const { code, details } = issuesRefusalSchema.parse(reply.body);
     expect(code).toBe(EApiErrorCode.JournalEntryPostBlocked);
-    expect(details.map((issue) => [issue.code, issue.severity, issue.lineNo])).toEqual(
-      expect.arrayContaining([
-        [EJournalIssueCode.DocumentInfoMissing, EJournalIssueSeverity.Error, undefined],
-        [EJournalIssueCode.LineReferenceInactive, EJournalIssueSeverity.Error, 3],
-      ]),
-    );
+    expect(details.map((issue) => [issue.code, issue.severity, issue.lineNo])).toEqual([
+      [EJournalIssueCode.DocumentInfoMissing, EJournalIssueSeverity.Error, undefined],
+      [EJournalIssueCode.LineAccountNotPostable, EJournalIssueSeverity.Error, 2],
+      [EJournalIssueCode.LineAccountNotPostable, EJournalIssueSeverity.Error, 3],
+    ]);
     // The issues come back in the order of `sortJournalIssues`, the one of the form.
     const issues = details as IJournalIssue[];
     expect(issues).toEqual(sortJournalIssues(issues));
@@ -273,6 +380,46 @@ describe('Journal entries: posting (e2e)', () => {
     });
     expect(untouched).toEqual({ status: EJournalEntryStatus.Draft, entryNumber: null, version: 0 });
     expect(await app.prisma.journalNumberCounter.count()).toBe(0);
+  });
+
+  it('refuses what went out of use since the draft was saved, each where it is (UC 4.4 6j)', async () => {
+    const department = await app.prisma.department.create({
+      data: { companyId: books.company.id, code: 'KHO', name: 'Kho' },
+    });
+    const [advice, ...others] = consultingLines(books);
+    if (advice === undefined) throw new Error('The entry has three lines');
+    const draft = await createDraft(
+      entryOf(books, [{ ...advice, departmentId: department.id }, ...others]),
+    );
+    await app.prisma.department.update({
+      where: { id: department.id },
+      data: { status: 'INACTIVE' },
+    });
+    await app.prisma.voucherType.update({
+      where: { id: books.voucherType.id },
+      data: { status: 'INACTIVE' },
+    });
+
+    const reply = await api.post(draft.id, draft.version);
+
+    expect(reply.status).toBe(422);
+    const { code, details } = issuesRefusalSchema.parse(reply.body);
+    expect(code).toBe(EApiErrorCode.JournalEntryPostBlocked);
+    expect(details).toEqual([
+      {
+        code: EJournalIssueCode.EntryReferenceInactive,
+        severity: EJournalIssueSeverity.Error,
+        field: 'documentTypeId',
+        params: { reference: books.voucherType.code },
+      },
+      {
+        lineNo: 1,
+        code: EJournalIssueCode.LineReferenceInactive,
+        severity: EJournalIssueSeverity.Error,
+        field: 'departmentId',
+        params: { reference: 'KHO' },
+      },
+    ]);
   });
 
   it('"Lưu và ghi sổ" refused at posting keeps the draft saved, with postResult (5.3)', async () => {
@@ -300,6 +447,63 @@ describe('Journal entries: posting (e2e)', () => {
         }),
       ],
     });
+  });
+
+  it('"Lưu và ghi sổ" that fails half-way keeps the draft, says so, and posts it when pressed again (8d)', async () => {
+    const key = randomUUID();
+    const press = async () => {
+      const reply = await api.create(
+        { ...entryOf(books, consultingLines(books)), post: true },
+        key,
+      );
+      expect(reply.status).toBe(201);
+      return savedJournalEntrySchema.parse(reply.data);
+    };
+    jest
+      .spyOn(app.get(LedgerBalanceService), 'applyEntries')
+      .mockRejectedValueOnce(new Error('the database went away'));
+
+    const failed = await press();
+
+    expect(failed.postResult).toEqual({ posted: false, code: EApiErrorCode.Internal, issues: [] });
+    expect(failed.notices).toEqual([]);
+    expect(failed.entry).toMatchObject({
+      status: EJournalEntryStatus.Draft,
+      entryNumber: null,
+      documentNumber: null,
+    });
+    expect(await balanceOf(books.accounts.expense.id)).toEqual([]);
+
+    // The numbers it had taken were given back.
+    const posted = await press();
+    expect(posted.postResult).toEqual({ posted: true, code: null, issues: [] });
+    expect(posted.entry).toMatchObject({
+      id: failed.entry.id,
+      entryNumber: 'BT-2027-00001',
+      documentNumber: 'PKT-2027-00001',
+    });
+  });
+
+  it('"Lưu và ghi sổ" that fails only after its commit answers that the entry is posted', async () => {
+    const posting = app.get(JournalPostingService);
+    const post = posting.post.bind(posting);
+    jest.spyOn(posting, 'post').mockImplementationOnce(async (...ask) => {
+      await post(...ask);
+      throw new Error('the answer of the commit was lost');
+    });
+
+    const reply = await api.create({ ...entryOf(books, consultingLines(books)), post: true });
+
+    expect(reply.status).toBe(201);
+    const saved = savedJournalEntrySchema.parse(reply.data);
+    expect(saved.postResult).toEqual({ posted: true, code: null, issues: [] });
+    expect(saved.entry).toMatchObject({
+      status: EJournalEntryStatus.Posted,
+      entryNumber: 'BT-2027-00001',
+    });
+    expect(saved.notices).toEqual([
+      expect.objectContaining({ code: EJournalNoticeCode.MissingAttachment }),
+    ]);
   });
 
   it('stops at once without the chief accountant (QT-65), then on a locked period (QT-02)', async () => {
@@ -335,59 +539,6 @@ describe('Journal entries: posting (e2e)', () => {
     expect(locked.status).toBe(409);
     expect(locked.code).toBe(EApiErrorCode.PeriodLocked);
     expect(mentionsSchema.parse(locked.body).mentions).toEqual(['2027-01']);
-  });
-
-  it('keeps a draft of a payroll import with its import', async () => {
-    const file = await app.prisma.storedFile.create({
-      data: {
-        storageKey: `payroll/${randomUUID()}`,
-        fileName: 'luong-01.xlsx',
-        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        sizeBytes: 2048,
-        uploadedById: books.accountant.userId,
-        companyId: books.company.id,
-        purpose: 'PAYROLL_IMPORT',
-      },
-    });
-    const payroll = await app.prisma.payrollImport.create({
-      data: {
-        companyId: books.company.id,
-        salaryMonth: toDateColumn('2027-01-01'),
-        status: 'DRAFT',
-        storedFileId: file.id,
-        rowCount: 1,
-        employeeCount: 1,
-        columnTotals: {},
-        createdById: books.accountant.userId,
-      },
-    });
-    const department = await app.prisma.department.create({
-      data: { companyId: books.company.id, code: 'ZJ-D', name: 'Phòng thử' },
-    });
-    const employee = await app.prisma.employee.create({
-      data: {
-        companyId: books.company.id,
-        code: 'NV001',
-        fullName: 'Nguyễn Văn An',
-        departmentId: department.id,
-      },
-    });
-    const draft = await createDraft();
-    await app.prisma.journalEntry.update({
-      where: { id: draft.id },
-      data: {
-        origin: 'PAYROLL_IMPORT',
-        payrollImportId: payroll.id,
-        payrollEmployeeId: employee.id,
-      },
-    });
-
-    const removed = await api.remove(draft.id, draft.version);
-    expect(removed.status).toBe(409);
-    expect(removed.code).toBe(EApiErrorCode.JournalEntryInPayrollImport);
-    const posted = await api.post(draft.id, draft.version);
-    expect(posted.status).toBe(409);
-    expect(posted.code).toBe(EApiErrorCode.JournalEntryInPayrollImport);
   });
 
   it('refuses without Ghi sổ, and answers 404 for an entry of another company', async () => {

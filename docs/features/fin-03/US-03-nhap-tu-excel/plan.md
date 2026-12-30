@@ -13,6 +13,10 @@
 | 9 | Dòng "Ngân hàng nước ngoài" của danh mục (`e350884`, PR #40): phần tra ngân hàng của lượt nhập bỏ dòng này | E11 | `finny_be/src/modules/partners/partner-import.rows.ts` |
 | 10 | Thẻ "Dòng chờ chọn" dùng chung danh sách gợi ý và hai câu hỏi QT-22 d, g với form thêm đối tác (P0-T25, PR #34, `93ee546`, `08e13f8`); khoá ô chọn trong lúc lựa chọn đang gửi (`0617cb4`) | H14, E07, E08, R13 | `finny_fe/src/features/partner/components/duplicate-partner-options.tsx`, `partner-confirm-dialog.tsx`, `partner-import-pending-card.tsx`, `finny_fe/src/features/partner/format.ts`, locale `vi` và `en` |
 | 11 | Test đổi pháp nhân từ trang nhập (PR #38, `0abd806`): trang không gửi lệnh kiểm quyền hay lệnh đọc nào ở pháp nhân mới | R14 | `finny_fe/src/pages/import-partners-page.test.tsx` |
+| 12 | "Dùng đối tác này" lưu mã của dòng thành mã cũ, QT-22 b (TASK-1299, `91677ebd`, `92a0dfd6`): bảng `partner_imported_codes`; câu báo nêu mã vừa lưu; xóa được ở trang chi tiết (US-01) | H15, E02, E12, E14 đến E16 | `finny_be/prisma/schema.prisma`, migration `20261230090000_fin03_partner_imported_codes`, `finny_be/src/modules/partners/partner-codes.ts`, `partner-imports.service.ts`, `partner-search.service.ts`, `finny_fe/src/features/partner/format.ts`, locale |
+| 13 | Ô Mã số thuế để trống không làm dòng tổ chức trong nước thành Lỗi, QT-04 a (TASK-1299, `84db8091`) | H18, E04 | `packages/shared/src/partner.ts` (`partnerTaxCodeProblem`), `partner-import-row.rules.ts`, `partner-imports.service.ts` |
+| 14 | Tài khoản ngân hàng sai thì vẫn thêm đối tác, kèm ghi chú; phần "Dòng chưa thêm được tài khoản ngân hàng", QT-28 d (TASK-1299, `65d3e67f`): hai cột mới ở dòng nhập, route `GET /partner-imports/:id/account-notes`; "Không phải, thêm đối tác mới" thêm tài khoản của dòng | H16, H17, E05, E11 | migration `20261230090100_fin03_import_row_account_notes`, `packages/shared/src/partner-import.ts`, `partner-import-row.rules.ts`, `partner-import.runner.ts`, `partner-imports.controller.ts`, `finny_fe/src/features/partner/components/partner-import-account-note-list.tsx`, `import-format.ts`, locale |
+| 15 | Ba câu của ngoại lệ 2a và sáu cột bắt buộc của tệp (TASK-1299, `548599ee`) | R01 | `finny_fe/src/features/partner/import-file.ts`, `import-columns.ts`, `import-format.ts`, locale |
 
 ## Quyết định kỹ thuật
 
@@ -26,10 +30,17 @@
 - **Trùng mã là Bỏ qua, không phải Lỗi; tệp mẫu 21 cột**: theo UC 4.6 v1.5, thay mặc định cũ của Q7.
 - **Ô trống là `null`; ngân hàng so theo tên viết tắt, không phân biệt hoa thường; nhóm ngừng dùng và quá 20 nhóm có lý do riêng** (hợp đồng P0-T12, `366c6a2`).
 - **Mã nhóm tách theo dấu phẩy, cắt khoảng trắng, đổi chữ hoa rồi mới so với danh mục** (Q13, `f3f809c`). Lý do của dòng Lỗi in mã chữ hoa, ví dụ "vt9" thành VT9.
-- **Dòng "Ngân hàng nước ngoài" không dùng được khi nhập**: tệp mẫu không có cột tên ngân hàng và mã SWIFT (QT-27.1 d), nên phần tra ngân hàng bỏ dòng này (`e350884`).
+- **Dòng "Ngân hàng nước ngoài" không dùng được khi nhập**: tệp mẫu không có cột tên ngân hàng và mã SWIFT (QT-27.1 d), nên phần tra ngân hàng bỏ dòng này (`e350884`); từ TASK-1299 dòng như vậy vẫn thêm đối tác, chỉ bỏ tài khoản.
 - **"Dùng đối tác này" kiểm đối tác đã gộp, đã xóa trước khi kiểm gợi ý**, trả `PARTNER_MERGED` hoặc `NOT_FOUND`; trang chọn theo đối tác giữ lại hoặc bỏ chọn (F5, `1537631`).
 - **Kết quả lượt nhập che số cá nhân với mọi người trừ người tải tệp; thẻ "Dòng chờ chọn" che với mọi người** (Q31, `1537631`).
-- **"Không phải, tạo mới": kế toán chọn thì cặp thành đề xuất Từ chối không có lý do; người khác chọn thì mỗi gợi ý đang hiện thành một đề xuất chờ** (Q20, `b1647f9`).
+- **"Không phải, thêm đối tác mới": kế toán chọn thì cặp thành đề xuất Từ chối không có lý do; người khác chọn thì mỗi gợi ý đang hiện thành một đề xuất chờ** (Q20, `b1647f9`).
+- **"Không phải, thêm đối tác mới" kiểm mã của dòng trước tiên** (6c, BA-Q-091, TASK-1351): mã đã có thì 409 `PARTNER_CODE_TAKEN` kèm mã, dòng vẫn Chờ chọn; trước đó dòng thành Bỏ qua. Danh sách dòng chờ trả sẵn mã đã có của từng dòng (`takenCode`), nên gợi ý là Công ty trong nhóm thì thẻ hiện ngay câu 6c thay cho câu hỏi của QT-22 d; các dòng khác để máy chủ trả lời.
+- **Lệnh `resolve` trả tên vừa lưu làm tên gọi khác và mã vừa lưu làm mã cũ** (`savedAlias` của TASK-1351, `savedOldCode` của TASK-1299), để câu sau "Dùng đối tác này" nói đúng phần đối tác giữ của dòng.
+- **Mã cũ từ dòng nhập nằm ở bảng riêng `partner_imported_codes`, khóa chính là mã** (TASK-1299): một mã chỉ thuộc một đối tác, và mọi chỗ hỏi "mã này đã có chưa" đọc cùng một hàm ở `partner-codes.ts`. Dòng đã xử lý trước bản này không được lưu bù mã.
+- **Xóa mã cũ thì dòng ở lại bảng với `removedAt`** (TASK-1299): mã gõ lại hay nhập lại được ngay, còn mã tự cấp vẫn tính nó, vì QT-02 c đếm "mọi mã đã từng có".
+- **Ghi chú tài khoản lưu ở dòng nhập (`accountColumn`, `accountFault`), không lưu ở đối tác** (TASK-1299): thêm tài khoản ở trang chi tiết sau đó thì ghi chú của lượt nhập vẫn còn, vì nó kể lại việc của lượt đó. Mỗi dòng một ghi chú, theo thứ tự ngân hàng, số tài khoản, ô thiếu, ô quá dài.
+- **Số tài khoản hợp lệ của một tài khoản bị bỏ vẫn dùng để gợi ý trùng** (QT-21 b): dòng sai tên ngân hàng mà đúng số của Minh An thì vẫn Chờ chọn.
+- **Tệp phải có sáu cột của UC 4.6 bước 1, còn dấu * ở tệp mẫu là ô mọi dòng phải điền** (`PARTNER_IMPORT_FILE_COLUMNS` và `isRequired`): thiếu cột Mã số thuế thì sai mẫu, còn ô Mã số thuế để trống được.
 - **"Bỏ qua dòng này" ghi một dòng nhật ký Sửa trên lượt nhập, trong cùng giao dịch với lựa chọn**: trước là số dòng và Chờ chọn, sau là Bỏ qua kèm lý do (UC 4.6 bước 6, `f3f809c`).
 - **Thẻ "Dòng chờ chọn" và form thêm đối tác dùng chung danh sách gợi ý, chữ cột "Khớp theo" và hai câu hỏi QT-22 d, g** (`08e13f8`). Trong lúc lựa chọn đang gửi, ô chọn bị khoá, để câu hỏi nêu đúng đối tác đã gửi (`0617cb4`).
 - **Nhật ký của lượt nhập**: lượt nhập ghi một dòng Tạo của người tải; đối tác do lượt nhập tạo ghi dưới tên người tải, mã lần thao tác là mã lượt nhập (Q25, `b48b174`).
@@ -38,9 +49,8 @@
 ## Để lại cho story sau
 
 - Lưu tệp gốc làm tệp đính kèm và nút tải lại tệp gốc (H12): chờ kho tệp đính kèm, câu hỏi mở 2.
-- Câu hướng dẫn cột Nhóm của tệp mẫu vẫn dặn gõ đúng hoa thường, trái với Q13 (khoá `import.guide.column.groupCodes` ở locale `vi` và `en`).
-- Câu hướng dẫn cột Ngân hàng chưa nói dòng "Ngân hàng nước ngoài" không dùng được khi nhập (khoá `import.guide.column.bankShortName`, E11).
-- Test thêm ngày 2026-12-11 (`364d919`): mã cũ và mã của đối tác đã xóa đi qua đường nhập (E02), "Không phải, tạo mới" với hai gợi ý (E09), "Dùng đối tác này" với dòng có cột ngân hàng (E10), dòng ghi "Ngân hàng nước ngoài" (E11), lỗi hệ thống thật và lần khởi động lại giữa lượt (R05), nhập lại dòng không mã sau lượt Thất bại (R06).
+- Các việc còn lại của UC 4.6 làm ở TASK-1297: câu 2b nêu số dòng và dung lượng thật, câu 2c, tệp bị ngắt giữa chừng khi tải lên, câu của ô Loại đối tác và hai ô tư cách, khung nhắc ở đầu thẻ "Dòng chờ chọn", vế "Đã tạo đề xuất gộp để kế toán xem lại".
+- Test thêm ngày 2026-12-11 (`364d919`): mã cũ và mã của đối tác đã xóa đi qua đường nhập (E02), "Không phải, thêm đối tác mới" với hai gợi ý (E09), "Dùng đối tác này" với dòng có cột ngân hàng (E10), dòng ghi "Ngân hàng nước ngoài" (E11), lỗi hệ thống thật và lần khởi động lại giữa lượt (R05), nhập lại dòng không mã sau lượt Thất bại (R06).
 - Nghiệm thu P0-T19 (TASK-1129): chạy tay P0-S1 đến P0-S6 trên dev, soát từng chữ các câu báo mà UC 4.6 đòi, đổi id trong dữ liệu giả của MSW sang UUID.
 - Lượt nhập nguồn Đồng bộ và nhánh 5a: khi có FIN-04.
 - Giữ focus trên nút đang gửi (Q18): nếu sửa thì sửa cho nút của cả app.

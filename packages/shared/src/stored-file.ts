@@ -20,6 +20,8 @@ export const EStoredFilePurpose = {
   ApprovalEvidence: 'APPROVAL_EVIDENCE',
   /** FIN-02 Bảng 4.7a row 7: the signed text of an accounting regulation. */
   AccountingRegulation: 'ACCOUNTING_REGULATION',
+  /** The Excel file of a catch-up entry import (UC 4.17). Kept with the import, never attached. */
+  EntryImport: 'ENTRY_IMPORT',
 } as const;
 
 export type EStoredFilePurpose = (typeof EStoredFilePurpose)[keyof typeof EStoredFilePurpose];
@@ -37,6 +39,16 @@ export const readFileExtension = (fileName: string): string | null =>
 /** Its name says it is a PDF or a photo; what is in it is for the backend to read. */
 export const hasDocumentExtension = (fileName: string): boolean =>
   DOCUMENT_EXTENSIONS.includes(readFileExtension(fileName) ?? '');
+
+/** The workbooks of Excel, by the end of their names. */
+const WORKBOOK_EXTENSIONS: readonly string[] = ['xlsx', 'xls'];
+
+/**
+ * Its name says it is a workbook of Excel, which the evidence of a balance discrepancy may be
+ * besides a document (FIN-13 UC 4.13, "Tệp đính kèm").
+ */
+export const hasWorkbookExtension = (fileName: string): boolean =>
+  WORKBOOK_EXTENSIONS.includes(readFileExtension(fileName) ?? '');
 
 export const UPLOAD_FILE_NAME_MAX_LENGTH = 255;
 

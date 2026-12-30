@@ -40,13 +40,16 @@ interface ITooltipProps {
 
 /**
  * Anchor point of the tooltip, in viewport coordinates. The tooltip is `position: fixed`, so
- * no scrolling or clipping container (sidebar, grid) can cut it.
+ * no scrolling or clipping container (sidebar, grid) can cut it. The style sheet reads the left one
+ * too, to keep the tooltip inside the window.
  */
 const getAnchor = (trigger: HTMLElement, side: 'top' | 'right'): CSSProperties => {
   const rect = trigger.getBoundingClientRect();
-  return side === 'right'
-    ? { top: rect.top + rect.height / 2, left: rect.right }
-    : { top: rect.top, left: rect.left + rect.width / 2 };
+  const [top, left] =
+    side === 'right'
+      ? [rect.top + rect.height / 2, rect.right]
+      : [rect.top, rect.left + rect.width / 2];
+  return { top, left, '--tooltip-left': `${left}px` } as CSSProperties;
 };
 
 /** The least room between a tooltip of several lines and the edge of the window, in px. */

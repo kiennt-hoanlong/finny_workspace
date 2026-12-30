@@ -17,6 +17,7 @@ import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
 import { AppException } from '../src/common/exceptions/app.exception';
+import { PartnerAuditService } from '../src/modules/partners/partner-audit.service';
 import { PartnerBankAccountsService } from '../src/modules/partners/partner-bank-accounts.service';
 import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
@@ -29,6 +30,7 @@ import {
   partnerBankAccountSchema,
   partnerListItemSchema,
   partnerSchema,
+  savedPartnerBankAccountSchema,
 } from './support/schemas';
 
 /** Several rounds of a race: one lucky ordering must not be what makes a test pass. */
@@ -86,7 +88,7 @@ describe('partner bank accounts', () => {
   ): Promise<IPartnerBankAccount> => {
     const reply = await post(accountsPath(partner), accountBody(accountNo, change));
     expect(reply.status).toBe(201);
-    return partnerBankAccountSchema.parse(reply.data);
+    return savedPartnerBankAccountSchema.parse(reply.data);
   };
 
   const listAccounts = async (partner: IPartner): Promise<IPartnerBankAccount[]> => {
@@ -168,7 +170,7 @@ describe('partner bank accounts', () => {
     const foreignBody = (change: object = {}): ICreatePartnerBankAccountInput => ({
       bankId: bankOf(banks, FOREIGN_BANK_CODE).id,
       foreignBank: { name: ' Deutsche Bank ', swiftCode: 'deut deff' },
-      accountNo: 'de89 3704 0044 0532 0130 00',
+      accountNo: 'de89370400440532013000',
       accountHolder: 'MUELLER GMBH',
       ...change,
     });
@@ -179,14 +181,14 @@ describe('partner bank accounts', () => {
       const reply = await post(accountsPath(partner), foreignBody());
 
       expect(reply.status).toBe(201);
-      const account = partnerBankAccountSchema.parse(reply.data);
+      const account = savedPartnerBankAccountSchema.parse(reply.data);
       expect(account).toMatchObject({
         bank: { code: FOREIGN_BANK_CODE },
         foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDEFF' },
         accountNo: iban,
         isDefault: true,
       });
-      expect(await listAccounts(partner)).toEqual([account]);
+      expect([account]).toMatchObject(await listAccounts(partner));
       const again = await post(accountsPath(partner), foreignBody({ accountNo: iban }));
       expect([again.status, again.code]).toEqual([409, EApiErrorCode.PartnerBankAccountTaken]);
       // The bank and the number do not change (QT-27.2 a).
@@ -213,18 +215,13 @@ describe('partner bank accounts', () => {
       const replies = [
         await post(accountsPath(domestic), foreignBody()),
         await post(accountsPath(foreign), foreignBody({ foreignBank: null })),
-        await post(
-          accountsPath(foreign),
-          foreignBody({ foreignBank: null, accountNo: '12345678' }),
-        ),
         await post(accountsPath(foreign), foreignBody({ foreignBank: { name: 'Deutsche Bank' } })),
         await post(
           accountsPath(foreign),
           foreignBody({ foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDE' } }),
         ),
         await post(accountsPath(foreign), foreignBody({ accountNo: 'x'.repeat(35) })),
-        // A bank of the catalogue takes digits only, and no bank typed in.
-        await post(accountsPath(foreign), accountBody(iban)),
+        // A bank of the catalogue takes no bank typed in.
         await post(
           accountsPath(foreign),
           accountBody('0011004567890', {
@@ -235,9 +232,7 @@ describe('partner bank accounts', () => {
 
       expect(replies.map(({ status, code }) => [status, code])).toEqual([
         [422, EApiErrorCode.PartnerBankForeignOnly],
-        [400, EApiErrorCode.ValidationFailed],
         [400, EApiErrorCode.BadRequest],
-        [400, EApiErrorCode.ValidationFailed],
         [400, EApiErrorCode.ValidationFailed],
         [400, EApiErrorCode.ValidationFailed],
         [400, EApiErrorCode.ValidationFailed],
@@ -259,14 +254,11 @@ describe('partner bank accounts', () => {
     });
   });
 
-  it('adds an account once: the same bank and number again is refused, spaces or not (P0-S6)', async () => {
+  it('adds an account once: the same bank and number again is refused (P0-S6)', async () => {
     const partner = await createPartner('NCC0001');
     const account = await addAccount(partner, '0011004567890');
 
-    const again = [
-      await post(accountsPath(partner), accountBody('0011004567890')),
-      await post(accountsPath(partner), accountBody('0011 0045 67890')),
-    ];
+    const again = await post(accountsPath(partner), accountBody('0011004567890'));
 
     expect(account).toMatchObject({
       bank: { code: 'VCB', shortName: 'Vietcombank' },
@@ -276,11 +268,31 @@ describe('partner bank accounts', () => {
       isDefault: true,
       isActive: true,
     });
-    expect(again.map(({ status, code }) => [status, code])).toEqual([
-      [409, EApiErrorCode.PartnerBankAccountTaken],
-      [409, EApiErrorCode.PartnerBankAccountTaken],
-    ]);
-    expect(await listAccounts(partner)).toEqual([account]);
+    expect([again.status, again.code]).toEqual([409, EApiErrorCode.PartnerBankAccountTaken]);
+    expect([account]).toMatchObject(await listAccounts(partner));
+  });
+
+  it('takes letters at any bank, stores them in upper case and compares without case (QT-27.1 b)', async () => {
+    const partner = await createPartner('NCC0001');
+    const account = await addAccount(partner, 'minhan6868');
+    await addAccount(partner, 'DE89370400440532013000');
+
+    const again = await post(accountsPath(partner), accountBody('MinhAn6868'));
+
+    expect(account.accountNo).toBe('MINHAN6868');
+    expect([again.status, again.code]).toEqual([409, EApiErrorCode.PartnerBankAccountTaken]);
+    expect(await numbersOf(partner)).toEqual(['MINHAN6868*', 'DE89370400440532013000']);
+  });
+
+  it('takes a number of 34 characters and refuses one of 35 (UC 4.5, row 1 of the checks)', async () => {
+    const partner = await createPartner('NCC0001');
+
+    const longest = await post(accountsPath(partner), accountBody('1'.repeat(34)));
+    const tooLong = await post(accountsPath(partner), accountBody('1'.repeat(35)));
+
+    expect(longest.status).toBe(201);
+    expect([tooLong.status, tooLong.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
+    expect(await numbersOf(partner)).toEqual([`${'1'.repeat(34)}*`]);
   });
 
   it('takes the same number at another bank, or on another partner', async () => {
@@ -296,9 +308,9 @@ describe('partner bank accounts', () => {
   });
 
   it.each([
-    ['a number with signs other than digits', { accountNo: '0011-0045-67890' }],
-    ['a number that is too short', { accountNo: '12345' }],
-    ['a number that is too long', { accountNo: '1'.repeat(21) }],
+    ['a number with dashes', { accountNo: '0011-0045-67890' }],
+    ['a number with spaces inside', { accountNo: '0011 0045 67890' }],
+    ['a number with a marked letter', { accountNo: 'MINHÀN6868' }],
     ['no holder', { accountHolder: undefined }],
     ['a blank holder', { accountHolder: '   ' }],
     ['a holder that is too long', { accountHolder: 'x'.repeat(256) }],
@@ -357,7 +369,7 @@ describe('partner bank accounts', () => {
     ];
     const restored = await patch(path, { isDefault: true, isActive: true });
 
-    expect(partnerBankAccountSchema.parse(stopped.data)).toMatchObject({
+    expect(savedPartnerBankAccountSchema.parse(stopped.data)).toMatchObject({
       isActive: false,
       isDefault: false,
     });
@@ -366,7 +378,7 @@ describe('partner bank accounts', () => {
       [409, EApiErrorCode.PartnerBankAccountInactive],
       [409, EApiErrorCode.PartnerBankAccountInactive],
     ]);
-    expect(partnerBankAccountSchema.parse(restored.data)).toMatchObject({
+    expect(savedPartnerBankAccountSchema.parse(restored.data)).toMatchObject({
       isActive: true,
       isDefault: true,
     });
@@ -382,13 +394,137 @@ describe('partner bank accounts', () => {
     const noneActive = await numbersOf(partner);
     await patch(path, { isActive: true });
     const activeAgain = await numbersOf(partner);
-    await patch(path, { isDefault: true });
     const unflagged = await patch(path, { isDefault: false });
+    // Only an account added or used again takes the flag by itself, not one in use that is edited.
+    const edited = await patch(path, { branch: 'Hà Nội' });
 
     expect(noneActive).toEqual(['1000000001']);
-    expect(activeAgain).toEqual(['1000000001']);
-    expect(partnerBankAccountSchema.parse(unflagged.data).isDefault).toBe(false);
+    expect(activeAgain).toEqual(['1000000001*']);
+    expect(
+      [unflagged, edited].map(({ data }) => savedPartnerBankAccountSchema.parse(data).isDefault),
+    ).toEqual([false, false]);
     expect(await numbersOf(partner)).toEqual(['1000000001']);
+  });
+
+  describe('on a partner without a default account (QT-07 e)', () => {
+    /** A partner of two accounts, both out of use. */
+    const createWithNoneInUse = async (code: string) => {
+      const partner = await createPartner(code);
+      const accounts = [
+        await addAccount(partner, '1000000001'),
+        await addAccount(partner, '1000000002'),
+      ] as const;
+      for (const account of accounts) {
+        expect((await patch(accountPath(partner, account), { isActive: false })).status).toBe(200);
+      }
+      expect(await numbersOf(partner)).toEqual(['1000000001', '1000000002']);
+      return { partner, accounts };
+    };
+
+    it('makes the account added the default, asked or not', async () => {
+      const { partner } = await createWithNoneInUse('NCC0001');
+
+      const added = await addAccount(partner, '1000000003', { isDefault: false });
+      const next = await addAccount(partner, '1000000004');
+
+      expect([added.isDefault, next.isDefault]).toEqual([true, false]);
+      expect(await numbersOf(partner)).toEqual([
+        '1000000003*',
+        '1000000001',
+        '1000000002',
+        '1000000004',
+      ]);
+    });
+
+    it('makes the account used again the default, and only the first one', async () => {
+      const { partner, accounts } = await createWithNoneInUse('NCC0001');
+      const [first, second] = accounts;
+      const useAgain = { isActive: true };
+
+      const replies = [
+        await patch(accountPath(partner, second), useAgain),
+        await patch(accountPath(partner, second), useAgain),
+        await patch(accountPath(partner, first), useAgain),
+      ];
+
+      expect(replies.map(({ status }) => status)).toEqual([200, 200, 200]);
+      expect(
+        replies
+          .map(({ data }) => savedPartnerBankAccountSchema.parse(data))
+          .map(({ accountNo, isActive, isDefault }) => [accountNo, isActive, isDefault]),
+      ).toEqual([
+        ['1000000002', true, true],
+        // The same press sent again is answered alike.
+        ['1000000002', true, true],
+        ['1000000001', true, false],
+      ]);
+      expect(await numbersOf(partner)).toEqual(['1000000002*', '1000000001']);
+    });
+
+    it('takes one whose accounts came with a merge, which makes none the default (QT-07 b, QT-13.3)', async () => {
+      const kept = await createPartner('NCC0001');
+      const merged = await createPartner('NCC0002');
+      await addAccount(merged, '1000000001');
+      await mergeThroughSuggestion(app, kept, merged);
+      expect(await numbersOf(kept)).toEqual(['1000000001']);
+
+      const added = await addAccount(kept, '1000000002');
+
+      expect(added.isDefault).toBe(true);
+      expect(await numbersOf(kept)).toEqual(['1000000002*', '1000000001']);
+    });
+
+    it('uses the account again and makes it the default, or does neither when that fails half-way (UC 4.5 3h)', async () => {
+      const { partner, accounts } = await createWithNoneInUse('NCC0001');
+      const path = accountPath(partner, accounts[0]);
+      const state = async () => ({
+        accounts: await listAccounts(partner),
+        auditLines: await app.prisma.auditLog.count(),
+      });
+      const before = await state();
+      // The step after the account was written, in the same transaction.
+      const failure = jest
+        .spyOn(app.get(PartnerAuditService), 'accountsChanged')
+        .mockRejectedValueOnce(new Error('The connection to the database was lost'));
+
+      const reply = await patch(path, { isActive: true }).finally(() => failure.mockRestore());
+
+      expect([reply.status, reply.code]).toEqual([500, EApiErrorCode.Internal]);
+      expect(await state()).toEqual(before);
+      expect(before.accounts.map(({ isActive, isDefault }) => [isActive, isDefault])).toEqual([
+        [false, false],
+        [false, false],
+      ]);
+      // Nothing was left half done: the next press goes through.
+      expect((await patch(path, { isActive: true })).status).toBe(200);
+      expect(await numbersOf(partner)).toEqual(['1000000001*', '1000000002']);
+    });
+
+    it('makes one the default when several are added and used again at once', async () => {
+      const accounts = app.get(PartnerBankAccountsService);
+      const context = composeSystemAuditContext(EAuditSource.User);
+      for (let round = 1; round <= ROUNDS; round += 1) {
+        const {
+          partner,
+          accounts: [first, second],
+        } = await createWithNoneInUse(`NCC${round}`);
+
+        const outcomes = await Promise.allSettled([
+          accounts.update(partner.id, first.id, { isActive: true }, context),
+          accounts.update(partner.id, second.id, { isActive: true }, context),
+          accounts.create(partner.id, accountBody('1000000003'), context),
+        ]);
+
+        expect(outcomes.map(({ status }) => status)).toEqual([
+          'fulfilled',
+          'fulfilled',
+          'fulfilled',
+        ]);
+        const saved = await listAccounts(partner);
+        expect(saved.map(({ isActive }) => isActive)).toEqual([true, true, true]);
+        expect(saved.filter(({ isDefault }) => isDefault)).toHaveLength(1);
+      }
+    });
   });
 
   it('changes the holder and the branch, never the bank or the number', async () => {
@@ -405,7 +541,7 @@ describe('partner bank accounts', () => {
       await patch(path, { isActive: null }),
     ];
 
-    expect(partnerBankAccountSchema.parse(changed.data)).toMatchObject({
+    expect(savedPartnerBankAccountSchema.parse(changed.data)).toMatchObject({
       bank: { code: 'VCB' },
       accountNo: '0011004567890',
       accountHolder: 'NGUYEN VAN AN',
@@ -426,8 +562,8 @@ describe('partner bank accounts', () => {
     const reply = await remove(accountPath(partner, gone));
     const again = await remove(accountPath(partner, gone));
 
-    expect(reply.status).toBe(204);
-    expect([again.status, again.code]).toEqual([404, EApiErrorCode.NotFound]);
+    // The same person deleting it again finds it done (FIN-03 mục 6).
+    expect([reply.status, again.status]).toEqual([204, 204]);
     expect(await numbersOf(partner)).toEqual(['1000000003*', '1000000002']);
   });
 
@@ -445,9 +581,9 @@ describe('partner bank accounts', () => {
     });
 
     expect(first.status).toBe(200);
-    expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceRead]);
+    expect([second.status, second.code]).toEqual([409, EApiErrorCode.RecordChangedByYou]);
     await expect(listAccounts(partner)).resolves.toMatchObject([{ branch: 'Hà Nội' }]);
-    const saved = partnerBankAccountSchema.parse(first.data);
+    const saved = savedPartnerBankAccountSchema.parse(first.data);
     const third = await patch(accountPath(partner, read), {
       branch: 'Hải Phòng',
       expectedUpdatedAt: saved.updatedAt,
@@ -472,7 +608,7 @@ describe('partner bank accounts', () => {
     ];
 
     expect(replies.map(({ status }) => status)).toEqual([404, 404, 404, 404]);
-    expect(await listAccounts(other)).toEqual([account]);
+    expect([account]).toMatchObject(await listAccounts(other));
   });
 
   it('refuses each account write of an accountant who is also an administrator, and logs each refusal (FIN-01 QT-31.5)', async () => {
@@ -498,7 +634,7 @@ describe('partner bank accounts', () => {
     expect(refused.map(({ status, code }) => [status, code])).toEqual(
       refused.map(() => [403, EApiErrorCode.PermissionDenied]),
     );
-    expect(await listAccounts(partner)).toEqual([account]);
+    expect([account]).toMatchObject(await listAccounts(partner));
     const refusal = (url: string, attempted: string) => ({
       actorId: both.user.id,
       companyId: company.id,

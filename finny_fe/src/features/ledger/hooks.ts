@@ -11,7 +11,7 @@ import type { IPartyBalanceQuery, ITrialBalanceQuery } from '@finny/shared';
 
 import type { INamedFile } from '@/lib';
 
-import type { ILedgerExport, TAccountLedgerRequest } from './types';
+import type { ILedgerExport, TAccountLedgerExportRequest, TAccountLedgerRequest } from './types';
 
 // Each query takes `null` until its filters are complete: nothing is sent, and there is no data.
 // Under new filters the table on screen stays, marked `isPlaceholderData`, until the next arrives.
@@ -63,8 +63,8 @@ const useLedgerExport = <TFilter>(
   return { start, isExporting: isPending, error, clearError: reset };
 };
 
-/** "Xuất Excel" of the ledger on screen, `q` included. */
-export const useAccountLedgerExport = (): ILedgerExport<TAccountLedgerRequest> =>
+/** "Xuất Excel" of the ledger on screen, `q` and the codes of the partners included. */
+export const useAccountLedgerExport = (): ILedgerExport<TAccountLedgerExportRequest> =>
   useLedgerExport(exportAccountLedger);
 
 /** "Xuất Excel" of the trial balance on screen. */

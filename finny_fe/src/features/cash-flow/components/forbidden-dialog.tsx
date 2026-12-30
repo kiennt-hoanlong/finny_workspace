@@ -12,7 +12,7 @@ import {
 
 import styles from './cash-flow.module.css';
 
-/** The lock over the title (Figma 1475:298581). */
+/** The lock over the title. */
 const LOCK_SIZE = 20;
 
 interface IForbiddenDialogProps {
@@ -21,17 +21,17 @@ interface IForbiddenDialogProps {
 }
 
 /**
- * "Không có quyền" (Figma 1475:298581): a change refused because the user no longer holds "Ghi
- * sổ" of FIN-13, taken away after the page was read (chốt 6b D1).
+ * "Không có quyền" (MSG-CHUNG-01): a change refused because the user no longer holds "Ghi sổ" of
+ * FIN-13, taken away after the page was read (chốt 6b D1).
  */
 export const ForbiddenDialog = ({ isOpen, onClose }: IForbiddenDialogProps) => {
-  const { t } = useTranslation('cashFlow');
+  const { t } = useTranslation(['cashFlow', 'common']);
   return (
     <Dialog onOpenChange={onClose} open={isOpen}>
       <DialogHeader>
         <LockIcon className={styles.lockMark} size={LOCK_SIZE} />
         <DialogTitle>{t('forbidden.title')}</DialogTitle>
-        <DialogDescription>{t('forbidden.description')}</DialogDescription>
+        <DialogDescription>{t('common:error.forbidden')}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <Button onClick={onClose} variant="outline">

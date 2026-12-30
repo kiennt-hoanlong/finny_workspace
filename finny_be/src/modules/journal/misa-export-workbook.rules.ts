@@ -1,4 +1,4 @@
-import { Cell, Row, Sheet } from 'write-excel-file/node';
+import { Row, Sheet } from 'write-excel-file/node';
 import { BUSINESS_TIME_ZONE } from '../../common/rules/calendar';
 import { EMisaChange, IMisaComparedEntry, TMisaChange } from './misa-export-comparison.rules';
 import {
@@ -6,20 +6,19 @@ import {
   MISA_VOUCHER_COLUMNS,
   MISA_VOUCHER_SHEET_NAME,
 } from './misa-export-template';
-import { IMisaExportPlan, IMisaMainEntry, TMisaManualEntry } from './misa-export.rules';
-import {
-  dayCell,
-  DONG_FORMAT,
-  headerCell,
-  numberCell,
-  textCell,
-  typedTextCell,
-} from './workbook-cells';
+import { IMisaPlannedEntry } from './misa-export.rules';
+import { dayCell, headerCell, numberCell, textCell } from './workbook-cells';
 
 export type TMisaSheet = Pick<Sheet<Buffer>, 'sheet' | 'columns' | 'data'>;
 
-/** The file is in Vietnamese, the language of the books, whatever language the screen is in. */
-const FIRST_EXPORT = { header: 'Xuất lần đầu ở lần số', width: 24 };
+/**
+ * What Finny adds after the columns of MISA (QT-89 c, j). The file is in Vietnamese, the language of
+ * the books, whatever language the screen is in.
+ */
+const FINNY_COLUMNS = [
+  { header: 'Số bút toán Finny', width: 20 },
+  { header: 'Xuất lần đầu ở lần số', width: 24 },
+];
 
 /** The header is the first row: that is where the import of MISA looks for the names. */
 const composeSheet = (
@@ -32,45 +31,16 @@ const composeSheet = (
   data: [columns.map(({ header }) => headerCell(header)), ...rows],
 });
 
-/** QT-89 f, j: MISA's own columns, then the first export that held the entry. */
-const composeVoucherSheet = (entries: readonly IMisaMainEntry[]): TMisaSheet =>
+/** QT-89 f, j: MISA's own columns, then the entry of Finny and the first export that held it. */
+const composeVoucherSheet = (entries: readonly IMisaPlannedEntry[]): TMisaSheet =>
   composeSheet(
     MISA_VOUCHER_SHEET_NAME,
-    [...MISA_VOUCHER_COLUMNS, FIRST_EXPORT],
-    entries.flatMap(({ rows, firstExportNo }) =>
+    [...MISA_VOUCHER_COLUMNS, ...FINNY_COLUMNS],
+    entries.flatMap(({ entry, rows, firstExportNo }) =>
       rows.map((row): Row => [
         ...MISA_VOUCHER_COLUMNS.map(({ toCell }) => toCell(row)),
+        textCell(entry.entryNumber),
         firstExportNo === null ? null : numberCell(firstExportNo, '0'),
-      ]),
-    ),
-  );
-
-const MANUAL_COLUMNS = [
-  { header: 'Số bút toán', width: 20 },
-  { header: 'Ngày hạch toán', width: 18 },
-  { header: 'Diễn giải', width: 44 },
-  { header: 'Tài khoản Finny', width: 18 },
-  { header: 'Bên', width: 8 },
-  { header: 'Số tiền', width: 20 },
-];
-
-const amountCells = (debit: number, credit: number): Cell[] =>
-  debit > 0
-    ? [textCell('Nợ'), numberCell(debit, DONG_FORMAT)]
-    : [textCell('Có'), numberCell(credit, DONG_FORMAT)];
-
-/** QT-89 e: the entries MISA cannot take, line by line, with the accounts of Finny. */
-const composeManualSheet = (entries: readonly TMisaManualEntry[]): TMisaSheet =>
-  composeSheet(
-    'Nhập tay vào MISA',
-    MANUAL_COLUMNS,
-    entries.flatMap(({ entryNumber, postingDate, description, lines }) =>
-      lines.map((line): Row => [
-        textCell(entryNumber),
-        dayCell(postingDate),
-        typedTextCell(line.description ?? description),
-        textCell(line.accountCode),
-        ...amountCells(line.debit, line.credit),
       ]),
     ),
   );
@@ -99,13 +69,12 @@ const composeComparisonSheet = (entries: readonly IMisaComparedEntry[]): TMisaSh
     ]),
   );
 
-/** QT-89 f: two sheets, and a third one when the period was exported before (`comparison`). */
+/** QT-89: one sheet, and a second one when the period was exported before (`comparison`). */
 export const composeMisaSheets = (
-  { main, manual }: Pick<IMisaExportPlan, 'main' | 'manual'>,
+  entries: readonly IMisaPlannedEntry[],
   comparison: readonly IMisaComparedEntry[] | null,
 ): TMisaSheet[] => [
-  composeVoucherSheet(main),
-  composeManualSheet(manual),
+  composeVoucherSheet(entries),
   ...(comparison === null ? [] : [composeComparisonSheet(comparison)]),
 ];
 
@@ -116,18 +85,17 @@ const momentFormat = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
   hour: '2-digit',
   minute: '2-digit',
-  second: '2-digit',
   hourCycle: 'h23',
 });
 
 /**
- * QT-89 f: the company, the period and the moment, in letters any file system takes:
- * `HL-so-nhat-ky-chung-01-2027-20270128-153000.xlsx`.
+ * QT-89: the company, the period and the moment, in letters any file system takes:
+ * `MDR-01-2027-20270205-1005.xlsx`.
  */
 export const composeMisaFileName = (companyCode: string, periodStart: string, at: Date): string => {
   const [year, month] = periodStart.split('-');
-  // "2027-01-28, 15:30:00" becomes "20270128-153000".
+  // "2027-02-05, 10:05" becomes "20270205-1005".
   const moment = momentFormat.format(at).replace(/[-:]/g, '').replace(', ', '-');
   const code = companyCode.replace(/[^A-Za-z0-9]+/g, '_');
-  return `${code}-so-nhat-ky-chung-${month}-${year}-${moment}.xlsx`;
+  return `${code}-${month}-${year}-${moment}.xlsx`;
 };

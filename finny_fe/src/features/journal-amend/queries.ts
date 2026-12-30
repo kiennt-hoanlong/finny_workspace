@@ -13,7 +13,8 @@ export const journalAmendKeys = {
    * check and the history again.
    */
   all: [...journalEntryKeys.all, 'amend'] as const,
-  check: (id: string | null) => [...journalAmendKeys.all, 'check', id] as const,
+  check: (id: string | null, version?: number) =>
+    [...journalAmendKeys.all, 'check', id, version] as const,
   revisions: (id: string | null) => [...journalAmendKeys.all, 'revisions', id] as const,
   revision: (ref: IJournalRevisionRef | null) =>
     [...journalAmendKeys.all, 'revision', ref] as const,
@@ -21,11 +22,11 @@ export const journalAmendKeys = {
 
 // Each takes `null` while the address gives no entry: nothing is sent then.
 
-/** Never trusted: a period is locked, a reversal drafted, by someone else at any moment. */
-export const journalAmendCheckOptions = (id: string | null) =>
+/** Never trusted: a period is locked, the entry changed, by someone else at any moment. */
+export const journalAmendCheckOptions = (id: string | null, version?: number) =>
   queryOptions({
-    queryKey: journalAmendKeys.check(id),
-    queryFn: id ? async ({ signal }) => getJournalAmendCheck(id, signal) : skipToken,
+    queryKey: journalAmendKeys.check(id, version),
+    queryFn: id ? async ({ signal }) => getJournalAmendCheck(id, version, signal) : skipToken,
     staleTime: 0,
   });
 

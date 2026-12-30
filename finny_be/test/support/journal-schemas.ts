@@ -3,9 +3,11 @@ import {
   ECashFlowDirection,
   ECashFlowIndicatorSource,
   EDocumentNumberSource,
+  EEntryImportMarkCode,
   EEntrySide,
   EExchangeRateType,
   EJournalAttachmentPurpose,
+  EJournalBlockerCode,
   EJournalEntryAction,
   EJournalEntryCopyKind,
   EJournalEntryInputMode,
@@ -13,6 +15,7 @@ import {
   EJournalEntryOrigin,
   EJournalEntryRelation,
   EJournalEntryStatus,
+  EJournalIssueCode,
   EJournalIssueSeverity,
   EJournalNoticeCode,
   EMissingAttachmentReason,
@@ -73,6 +76,7 @@ const lineSchema = z.strictObject({
   suggestedBookRate: z.string().nullable(),
   rateOverrideReason: z.string().nullable(),
   description: z.string().nullable(),
+  isDeductible: z.boolean().nullable(),
   contraAccountText: z.string(),
   roundingAdjusted: z.boolean(),
   payrollMasked: z.boolean(),
@@ -125,7 +129,8 @@ export const journalEntrySchema = z.strictObject({
   template: codedRefSchema.nullable(),
   inputMode: z.enum(EJournalEntryInputMode),
   entryNumber: z.string().nullable(),
-  totalAmount: z.number().int().positive(),
+  // Not `int()`: a total can be past the largest number that takes, 2^53.
+  totalAmount: z.number().positive().refine(Number.isInteger),
   reversesEntryId: z.uuid().nullable(),
   reversalBasis: z.string().nullable(),
   copiedFromEntryId: z.uuid().nullable(),
@@ -207,6 +212,42 @@ export const journalEntryDetailSchema = journalEntrySchema.extend({
     }),
   ),
   payrollImport: z.strictObject({ id: z.uuid(), salaryMonth: z.string() }).nullable(),
+  entryImport: z
+    .strictObject({
+      lines: z.array(
+        z.strictObject({
+          lineId: z.uuid(),
+          rowNo: z.number().int().min(2),
+          misaAccountCode: z.string().nullable(),
+        }),
+      ),
+      marks: z.array(
+        z.strictObject({
+          id: z.uuid(),
+          lineId: z.uuid().nullable(),
+          fileName: z.string().nullable(),
+          rowNo: z.number().int().min(2),
+          code: z.enum(EEntryImportMarkCode),
+          params: z.record(
+            z.string(),
+            z.union([z.string(), z.number(), z.null(), z.array(z.string())]),
+          ),
+          canBeDismissed: z.boolean(),
+        }),
+      ),
+      issues: z.array(
+        z.strictObject({
+          lineId: z.uuid().nullable(),
+          rowNo: z.number().int().min(2),
+          fileName: z.string().nullable(),
+          issue: journalIssueSchema.extend({
+            code: z.enum({ ...EJournalIssueCode, ...EJournalBlockerCode }),
+          }),
+        }),
+      ),
+      openCount: z.number().int().min(0),
+    })
+    .nullable(),
   allowedActions: z.array(z.enum(EJournalEntryAction)),
 }) satisfies z.ZodType<Omit<IJournalEntryDetail, keyof typeof journalEntrySchema.shape>>;
 

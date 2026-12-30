@@ -39,13 +39,13 @@
     "network": "Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.",
     "rateLimited": "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
     "forbidden": "Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên",
-    "companyInactive": "Công ty đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.",
+    "companyInactive": "Pháp nhân đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.",
     "unavailable": "Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau.",
     "unexpected": "Đã có lỗi xảy ra. Vui lòng thử lại.",
     "workingCompanyMoved": "Pháp nhân đang làm việc đã đổi sang {{movedCompany}} ở tab khác. Hãy chọn lại {{tabCompany}} trên thanh trên cùng rồi bấm Lưu lại",
     "workingCompanyChanged": "Pháp nhân đang làm việc đã đổi ở tab khác. Hãy tải lại trang",
     "auditLogWriteFailed": "Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại",
-    "ledgerBusy": "Sổ của công ty đang được ghi bởi thao tác khác nên chưa lưu gì. Hãy thử lại sau ít phút",
+    "ledgerBusy": "Sổ của pháp nhân đang được ghi bởi thao tác khác nên chưa lưu gì. Hãy thử lại sau ít phút",
     "changedSinceRead": "Dữ liệu đã được người khác thay đổi. Hãy tải lại trang",
     "unexpectedWithCode": "Hệ thống gặp lỗi, mã tra cứu {{code}}. Hãy thử lại hoặc gửi mã này cho quản trị viên",
     "notSaved": "Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại",
@@ -70,7 +70,13 @@
     "DEFAULT_ACCOUNT_ANY": "Tài khoản ngầm định dòng {{detail}}",
     "CURRENCY": "Loại tiền {{name}}",
     "CASH_SOURCE": "Nguồn tiền {{name}}",
-    "ACCOUNTING_REGULATION": "Quy chế {{name}}"
+    "ACCOUNTING_REGULATION": "Quy chế {{name}}",
+    "PARTNER": "Đối tác {{name}}",
+    "PARTNER_ALIAS": "Tên gọi khác {{name}}",
+    "PARTNER_OLD_CODE": "Mã cũ {{name}}",
+    "PARTNER_BANK_ACCOUNT": "Tài khoản {{name}}, số cuối {{detail}}",
+    "PARTNER_COMPANY_SETTING": "Thiết lập của {{name}} tại {{detail}}",
+    "PARTNER_GROUP": "Nhóm đối tác {{name}}"
   },
   "notFound": {
     "title": "Không tìm thấy trang",
@@ -161,7 +167,7 @@
   },
   "validation": {
     "required": "Trường này là bắt buộc",
-    "email": "Email không hợp lệ",
+    "email": "Email không đúng định dạng. Hãy nhập dạng ketoan@congty.vn",
     "min": "Tối thiểu {{count}} ký tự",
     "positive": "Giá trị phải lớn hơn 0",
     "dateInvalid": "{{field}} không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"
@@ -247,7 +253,8 @@
     }
   },
   "input": {
-    "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại"
+    "cut": "{{field}} tối đa {{max}} ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại",
+    "tooLong": "{{field}} tối đa {{max}} ký tự. Hãy rút gọn"
   },
   "money": {
     "vnd": "{{amount}} đ"
@@ -260,6 +267,7 @@
     "count": "{{count}} mốc, mới nhất ở trên",
     "empty": "Chưa có thay đổi nào",
     "emptyInRange": "Không có thay đổi nào trong khoảng ngày đã chọn",
+    "valuesHidden": "Bạn không có quyền xem số liệu của phân hệ này. Hãy nhờ người có quyền Xem ở phân hệ đó xem giúp",
     "invalidDay": "{{field}} không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy",
     "daysOrder": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại",
     "column": {
@@ -293,10 +301,20 @@
       "voucherTypes": "Loại chứng từ",
       "numberingRules": "Đánh số chứng từ",
       "partners": "Danh bạ đối tác",
+      "partnerImport": "Nhập danh bạ từ Excel",
+      "partnerMergeSuggestions": "Đề xuất gộp đối tác",
       "sampleEntries": "Nghiệp vụ mẫu",
       "defaultAccounts": "Tài khoản ngầm định",
       "reportLines": "Chỉ tiêu báo cáo",
       "cashFlowMappings": "Nối lưu chuyển tiền"
     }
+  },
+  "list": {
+    "noMatch": "Không tìm thấy kết quả phù hợp"
+  },
+  "workbook": {
+    "UPLOAD_WORKBOOK_UNREADABLE": "Finny không đọc được tệp này. Hãy mở tệp bằng Excel, lưu lại dạng .xlsx rồi chọn lại",
+    "UPLOAD_WORKBOOK_TOO_HEAVY": "Tệp có dòng hoặc cột thừa ở quá xa bảng số liệu nên Finny không đọc được. Hãy xóa các dòng, cột đó, lưu tệp rồi chọn lại",
+    "UPLOAD_WORKBOOK_LOCKED": "Tệp đang đặt mật khẩu nên Finny không đọc được. Hãy bỏ mật khẩu, lưu tệp rồi chọn lại"
   }
 }

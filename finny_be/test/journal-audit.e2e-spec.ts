@@ -14,9 +14,10 @@ import {
   IJournalAttachmentInput,
   IJournalEntry,
 } from '@finny/shared';
-import { CompanyRole, StoredFile } from '@prisma/client';
+import { Account, CompanyRole, StoredFile } from '@prisma/client';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { openDollarBank } from './support/dollar-bank';
 import {
   addJournalCatalogues,
   consultingLines,
@@ -36,8 +37,6 @@ import { postedJournalEntrySchema, savedJournalEntrySchema } from './support/jou
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 const { JournalEntry, JournalEntryAttachment } = EAuditObjectType;
-
-const FOREIGN = 'USD';
 
 /**
  * Data-design section 6 (FIN-21 QT-02): each write of the general journal leaves one line in the
@@ -251,58 +250,95 @@ describe('Journal entries: the audit log (e2e)', () => {
           manualDocumentNumber: { number: 'UNC-77', documentTypeId: books.voucherType.id },
           sensitiveAccounts: ['112'],
           bookRateOverridden: null,
-          manualExchangeRate: null,
         },
       },
     ]);
   });
 
-  it('a posting in a foreign currency: the currency and the rate typed', async () => {
-    await app.prisma.currency.create({ data: { code: FOREIGN, name: 'Đô la Mỹ', decimals: 2 } });
-    const receivable = await app.prisma.account.create({
-      data: {
-        code: '1312',
-        name: 'Phải thu ngoại tệ',
-        level: 1,
-        type: 'ASSET',
-        balanceNature: 'DEBIT',
-        tracksForeignCurrency: true,
-      },
+  it('dollars paid out: the dong typed over the ones at the book rate, never those of a reversal', async () => {
+    const bank = await openDollarBank(app, {
+      companyId: books.company.id,
+      bankId: catalogues.bankId,
+      custodianUserId: clerk.userId,
     });
-    const draft = await saveDraft(
-      entryOf(
-        books,
-        [
-          lineOf(
-            receivable,
-            { debit: 25_000_000 },
-            {
-              foreignAmount: '1000',
-              lineExchangeRate: '25000',
-              rateType: EExchangeRateType.Actual,
-            },
-          ),
-          lineOf(
-            books.accounts.payable,
-            { credit: 25_000_000 },
-            { partnerId: books.partners.songHong.id, rateType: EExchangeRateType.Actual },
-          ),
-        ],
-        { currencyCode: FOREIGN, exchangeRate: '25000' },
-      ),
-    );
+    const partnerId = books.partners.songHong.id;
+    const move = (from: Account, to: Account, dollars: string, dong: number) => {
+      const lineIn = (account: Account, side: object) =>
+        lineOf(account, side, {
+          foreignAmount: dollars,
+          rateType: account === from ? EExchangeRateType.Book : EExchangeRateType.Actual,
+          ...(account === bank.account ? { fundSourceId: bank.fundSourceId } : { partnerId }),
+        });
+      return entryOf(books, [lineIn(to, { debit: dong }), lineIn(from, { credit: dong })], {
+        currencyCode: 'USD',
+      });
+    };
+    const { payable } = books.accounts;
+    // 2.000 USD at 25.400, then 600 USD out: 15.240.000 filled in, 15.300.000 typed.
+    await postDraft(await saveDraft(move(payable, bank.account, '2000', 50_800_000)));
+    const draft = await saveDraft(move(bank.account, payable, '600', 15_300_000));
+    const overridden = {
+      lineNo: 2,
+      suggestedBookRate: '25400.000000',
+      suggestedAmount: 15_240_000,
+      lineExchangeRate: '25500.000000',
+      amount: 15_300_000,
+    };
     await skipLines();
 
-    await postDraft(draft);
+    const entry = await postDraft(draft);
+    expect(await readNewLines()).toMatchObject([
+      { action: EAuditAction.Post, after: { bookRateOverridden: [overridden] } },
+    ]);
 
+    const amend = async (version: number, dong: number) => {
+      const { lines, ...header } = move(bank.account, payable, '600', dong);
+      const reply = await send(`${entry.id}/amend`, {
+        version,
+        reason: 'Sửa số tiền',
+        entry: {
+          postingDate: header.postingDate,
+          documentDate: header.documentDate,
+          description: header.description,
+          currencyCode: header.currencyCode,
+          templateId: null,
+          inputMode: header.inputMode,
+          lines: lines.map((line, index) => ({ ...line, id: entry.lines[index]?.id })),
+          attachments: [],
+          cashFlowOverrides: [],
+        },
+      });
+      expect(reply.status).toBe(200);
+    };
+    // The entry amended is left out of the balance: the rate is still the one of the 2.000 USD.
+    await amend(entry.version, 15_600_000);
     expect(await readNewLines()).toMatchObject([
       {
-        action: EAuditAction.Post,
+        action: EAuditAction.AmendPosted,
         after: {
-          manualExchangeRate: { currencyCode: FOREIGN, rate: '25000.000000' },
+          bookRateOverridden: [
+            { ...overridden, lineExchangeRate: '26000.000000', amount: 15_600_000 },
+          ],
         },
       },
     ]);
+
+    await amend(entry.version + 1, 15_240_000);
+    expect(await readNewLines()).toMatchObject([
+      { action: EAuditAction.AmendPosted, after: { bookRateOverridden: null } },
+    ]);
+
+    const reversed = await send(`${entry.id}/reversal`, {
+      version: entry.version + 2,
+      postingDate: '2027-02-05',
+      reversalBasis: 'Biên bản số 12',
+      basisFileIds: [file.id],
+    });
+    expect(reversed.status).toBe(201);
+    const posting = (await readNewLines()).find(({ action }) => action === EAuditAction.Post);
+    expect(posting).toMatchObject({
+      after: { kind: EJournalEntryKind.Reversal, bookRateOverridden: null },
+    });
   });
 
   it('a posted entry: its files, then amended, then cancelled, each with its reason', async () => {
@@ -354,7 +390,6 @@ describe('Journal entries: the audit log (e2e)', () => {
         documentDate: entry.documentDate,
         description: 'Chi phí tư vấn đã sửa',
         currencyCode: entry.currencyCode,
-        exchangeRate: entry.exchangeRate,
         templateId: null,
         inputMode: entry.inputMode,
         lines: consultingLines(books).map((line, index) => ({
@@ -377,7 +412,6 @@ describe('Journal entries: the audit log (e2e)', () => {
           missingAttachment: true,
           sensitiveAccounts: [],
           bookRateOverridden: null,
-          manualExchangeRate: null,
         },
       },
     ]);

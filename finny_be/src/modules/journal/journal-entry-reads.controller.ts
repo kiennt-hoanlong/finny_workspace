@@ -2,17 +2,21 @@ import {
   EAuditModule,
   EPermissionAction,
   IBookRate,
+  ICancelledEntriesPrint,
   IJournalEntryCopy,
   IJournalEntryListItem,
   IJournalHistoryEntry,
+  IPartnerTerms,
   IPostingSuggestions,
   IUploadedJournalFile,
   JOURNAL_ATTACHMENT_FILE_FIELD,
   JOURNAL_ATTACHMENT_MAX_BYTES,
 } from '@finny/shared';
 import {
+  Body,
   Controller,
   Get,
+  HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
@@ -23,6 +27,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { AllowInactiveCompany } from '../../common/decorators/allow-inactive-company.decorator';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestPath } from '../../common/decorators/request-path.decorator';
@@ -31,11 +36,14 @@ import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { BookPrintService } from './book-print.service';
+import { CancelledEntriesPrintDto, CancelledEntriesPrintResponseDto } from './dto/book-print.dto';
 import {
   BookRateResponseDto,
   JournalEntryCopyResponseDto,
   JournalEntryListItemResponseDto,
   JournalHistoryEntryResponseDto,
+  PartnerTermsResponseDto,
   PostingSuggestionsResponseDto,
   UploadedJournalFileResponseDto,
 } from './dto/journal-entry-reads-response.dto';
@@ -43,6 +51,7 @@ import {
   BookRateQueryDto,
   JournalEntryCopyQueryDto,
   JournalEntryListQueryDto,
+  PartnerTermsInputDto,
   PostingSuggestionQueryDto,
 } from './dto/journal-entry-reads.dto';
 import {
@@ -53,6 +62,7 @@ import { JournalBookRateService } from './journal-book-rate.service';
 import { JournalEntryCopyService } from './journal-entry-copy.service';
 import { JournalEntryListService } from './journal-entry-list.service';
 import { JournalHistoryService } from './journal-history.service';
+import { PartnerTermsService } from './partner-terms.service';
 import { PostingSuggestionsService } from './posting-suggestions.service';
 
 const { Fin13 } = EAuditModule;
@@ -79,9 +89,11 @@ const ID_PARAM = new ParseUUIDPipe();
 export class JournalEntryReadsController {
   constructor(
     private readonly lists: JournalEntryListService,
+    private readonly prints: BookPrintService,
     private readonly copies: JournalEntryCopyService,
     private readonly suggestions: PostingSuggestionsService,
     private readonly bookRates: JournalBookRateService,
+    private readonly partnerTerms: PartnerTermsService,
     private readonly uploads: JournalAttachmentUploadService,
     private readonly histories: JournalHistoryService,
   ) {}
@@ -95,6 +107,24 @@ export class JournalEntryReadsController {
     @Query() query: JournalEntryListQueryDto,
   ): Promise<PaginatedResult<IJournalEntryListItem>> {
     return this.lists.list(user, query);
+  }
+
+  /**
+   * UC 4.7 bước 10: "In" of the tab, the cancelled entries of a fiscal year. Each print is a line of
+   * the audit log.
+   */
+  @ApiEnvelope(CancelledEntriesPrintResponseDto)
+  @ApiErrors(HttpStatus.UNPROCESSABLE_ENTITY)
+  @HttpCode(HttpStatus.OK)
+  @RequireAccountingPermission(Fin13, EPermissionAction.View)
+  @AllowInactiveCompany()
+  @Post('cancelled-prints')
+  printCancelled(
+    @CurrentUser() user: IAuthUser,
+    @Body() dto: CancelledEntriesPrintDto,
+    @AuditContext() audit: IAuditContext,
+  ): Promise<ICancelledEntriesPrint> {
+    return this.prints.printCancelled(user, dto, audit);
   }
 
   /** 1.7: the guard checks View; the service asks for Create or Update. */
@@ -121,6 +151,24 @@ export class JournalEntryReadsController {
     @RequestPath() path: string,
   ): Promise<IBookRate> {
     return this.bookRates.readBookRate({ user, audit, path }, query);
+  }
+
+  /**
+   * The days of credit the form fills due dates in with. Nothing is saved: the partners go in the
+   * body because an entry can name hundreds. The guard checks View; the service asks for Create,
+   * Update or AmendPosted.
+   */
+  @ApiEnvelope(PartnerTermsResponseDto, { isArray: true })
+  @HttpCode(HttpStatus.OK)
+  @RequireAccountingPermission(Fin13, EPermissionAction.View)
+  @Post('partner-terms')
+  readPartnerTerms(
+    @CurrentUser() user: IAuthUser,
+    @Body() dto: PartnerTermsInputDto,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IPartnerTerms[]> {
+    return this.partnerTerms.read({ user, audit, path }, dto);
   }
 
   /**

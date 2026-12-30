@@ -9,9 +9,11 @@
   pointer-events: none;
 }
 
+/* `pre-line`: a description of several sentences puts each on its own line. */
 .toast {
   width: 100%;
   max-width: 26.25rem;
   background: var(--mindra-card);
+  white-space: pre-line;
   pointer-events: auto;
 }

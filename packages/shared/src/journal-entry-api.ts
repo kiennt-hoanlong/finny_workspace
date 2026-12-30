@@ -8,6 +8,7 @@ import type {
   ECashFlowClassification,
   ECashFlowDirection,
   ECashFlowIndicatorSource,
+  ICashLinePlace,
 } from './cash-flow';
 import type {
   EDocumentNumberSource,
@@ -22,6 +23,7 @@ import type {
   IJournalIssue,
   IJournalNotice,
 } from './journal-entry';
+import { JOURNAL_LINES_MAX } from './journal-entry';
 import type { ICodedRef } from './partner';
 import type { IUserRef } from './user';
 
@@ -38,15 +40,12 @@ export interface IJournalLineDimensionsInput {
 }
 
 /**
- * The foreign-currency part of a line. Every field is `null` on a line in dong. The rate is typed from
- * the voucher: Finny keeps no table of rates.
+ * The foreign-currency part of a line, typed next to its dong. Every field is `null` on a line in
+ * dong. The rate is not sent: the server works it out of the two amounts (`computeLineRate`).
  */
 export interface IJournalLineCurrencyInput {
   foreignAmount: string | null;
-  lineExchangeRate: string | null;
   rateType: EExchangeRateType | null;
-  /** Why the book rate differs from the one the server computes. */
-  rateOverrideReason: string | null;
 }
 
 /** Bảng 4.2b. The order of the lines in the list is their `lineNo`, from 1. */
@@ -57,10 +56,7 @@ export interface IJournalEntryLineInput
   /** With `EJournalEntryInputMode.Pair`, the pair the line is of; `null` otherwise. */
   pairNo: number | null;
   accountId: string;
-  /**
-   * One of the two is 0. On a line with a foreign amount the server works the dong out again: what
-   * is sent only says which side it is (QT-15 i).
-   */
+  /** One of the two is 0. */
   debit: number;
   credit: number;
   /** Empty: the description of the entry stands for it. */
@@ -74,10 +70,12 @@ export interface IJournalAttachmentInput {
   note: string | null;
 }
 
-/** An indicator the author chose for a cash line before posting (Bảng 4.2b row 18). */
-export interface ICashFlowOverrideInput {
+/**
+ * An indicator the author chose for a cash line before posting (Bảng 4.2b row 18). The cash line is
+ * named as the form was shown it, and found again with `findChosenCashLine`.
+ */
+export interface ICashFlowOverrideInput extends ICashLinePlace {
   lineNo: number;
-  groupNo: number;
   indicatorId: string;
 }
 
@@ -92,9 +90,8 @@ export interface IJournalEntryInput {
   /** The number the form showed, so that posting can say another one was given. */
   expectedDocumentNumber: string | null;
   description: string;
+  /** One for the whole entry. Each foreign-currency line has its own rate, the entry has none. */
   currencyCode: string;
-  /** Typed by the user: what the lines converted at the actual rate start from. */
-  exchangeRate: string;
   templateId: string | null;
   inputMode: EJournalEntryInputMode;
   lines: IJournalEntryLineInput[];
@@ -108,15 +105,20 @@ export interface ICreateJournalEntryInput extends IJournalEntryInput {
   copyKind?: EJournalEntryCopyKind;
   /** "Lưu và ghi sổ": saves, then posts. */
   post?: boolean;
+  /**
+   * Saves this content over the draft of another one the key has made, at the version the caller
+   * knows it at. Left out, that is refused (`JOURNAL_ENTRY_ALREADY_MADE`): of two saves of a form the
+   * older may be the last to arrive.
+   */
+  replacesVersion?: number;
 }
 
 /**
  * `PUT /journal-entries/:id`. The whole entry is sent: a saved line that is not in the list is
- * deleted. Of a reversal, only the posting date, the basis and the files change.
+ * deleted.
  */
 export interface IUpdateJournalEntryInput extends IJournalEntryInput {
   version: number;
-  reversalBasis?: string;
   post?: boolean;
 }
 
@@ -142,15 +144,26 @@ export interface IJournalEntryLine {
   fundSource: ICodedRef | null;
   dueDate: string | null;
   foreignAmount: string | null;
+  /** The dong over the foreign amount; `null` without one, or at 0. */
   lineExchangeRate: string | null;
   rateType: EExchangeRateType | null;
-
+  /**
+   * On the credit of a foreign-currency cash account at the book rate: the rate the dong were filled
+   * in at when the line was saved. `null` elsewhere, and when the fund source held too little.
+   */
   suggestedBookRate: string | null;
+  /** Only on lines saved while the rate was typed: why it was not the book rate. */
   rateOverrideReason: string | null;
   description: string | null;
+  /**
+   * Whether its cost is deductible (FIN-02, "Dấu được trừ"): what it was when the entry was posted;
+   * what its expense item, or the cost type of its sub-item, says now on a draft. `null` for a line
+   * that is no cost.
+   */
+  isDeductible: boolean | null;
   /** The accounts of the other side, such as "1121, 331" (QT-16). */
   contraAccountText: string;
-  /** "Đã cộng phần làm tròn" (QT-03 e). */
+  /** Only on lines saved while the dong were worked out: this one took the odd dong. */
   roundingAdjusted: boolean;
   /**
    * A payroll line read by someone who may not see salaries: `employee` is `null`, and the page says
@@ -205,6 +218,10 @@ export interface IJournalEntry {
   documentNumberSource: EDocumentNumberSource;
   description: string;
   currencyCode: string;
+  /**
+   * The rate typed for the whole entry while the form had a box for it; 1 on every entry saved
+   * since. The rates are on the lines.
+   */
   exchangeRate: string;
   template: ICodedRef | null;
   inputMode: EJournalEntryInputMode;
@@ -286,11 +303,23 @@ export interface IClearedJournalField {
   field: string;
 }
 
-/** The line of a copy: not saved, so without what saving gives it. */
+/**
+ * The line of a copy: not saved, so without what saving gives it. Its due date is always `null`: the
+ * form works it out again on the new date, as for a line typed anew.
+ */
 export type TJournalEntryCopyLine = Omit<
   IJournalEntryLine,
-  'id' | 'suggestedBookRate' | 'contraAccountText' | 'roundingAdjusted' | 'payrollMasked'
->;
+  | 'id'
+  | 'account'
+  | 'suggestedBookRate'
+  | 'isDeductible'
+  | 'contraAccountText'
+  | 'roundingAdjusted'
+  | 'payrollMasked'
+> & {
+  /** `null`, and named in `clearedFields`, once no line may be written to it. */
+  account: ICodedRef | null;
+};
 
 /**
  * `GET /journal-entries/:id/copy-template` (QT-77): the form filled from another entry. Dated today,
@@ -329,8 +358,12 @@ export interface INextDocumentNumber {
   lastIssuedNumber: string | null;
 }
 
+/** Not the limit of "Diễn giải": once that one is lowered, an older entry may still hold more. */
+export const POSTING_SUGGESTION_TEXT_MAX_LENGTH = 500;
+
 /** At least one of the three. */
 export interface IPostingSuggestionQuery {
+  /** At most `POSTING_SUGGESTION_TEXT_MAX_LENGTH`. */
   description?: string;
   partnerId?: string;
   expenseItemId?: string;
@@ -379,6 +412,34 @@ export interface IBookRateQuery {
   excludeEntryId?: string;
 }
 
+/**
+ * Ours: two partners a line at most, the one it has and the one its due date was filled in for.
+ */
+export const PARTNER_TERMS_MAX = 2 * JOURNAL_LINES_MAX;
+
+/** Body of `POST /journal-entries/partner-terms`, a read: an entry can name hundreds of partners. */
+export interface IPartnerTermsInput {
+  /** At most `PARTNER_TERMS_MAX`. */
+  partnerIds: string[];
+}
+
+/**
+ * What applies to a partner on a line of the working company (FIN-03 QT-09, QT-10 a): the days of
+ * credit the company set, else those of the partner; `null` where neither has any. A partner that
+ * is no longer there is left out of the answer.
+ */
+export interface IPartnerTerms {
+  partnerId: string;
+  receivableCreditDays: number | null;
+  payableCreditDays: number | null;
+  /**
+   * The account a line without one is filled in with when the partner is chosen. `null` leaves it
+   * to the author: the partner is both a customer and a supplier, or its account takes no line at
+   * the company.
+   */
+  defaultAccountId: string | null;
+}
+
 /** `GET /journal-entries/book-rate`: the book rate of a fund source, with what it comes from. */
 export interface IBookRate {
   /** `null` when the fund source holds no foreign currency on that date. */
@@ -394,3 +455,6 @@ export type { IUploadedStoredFile as IUploadedJournalFile } from './stored-file'
 /** The name of the file part in the multipart body of the upload. */
 export const JOURNAL_ATTACHMENT_FILE_FIELD = 'file';
 export const JOURNAL_ATTACHMENT_MAX_BYTES = 20 * 1024 * 1024;
+
+/** The most files one request attaches, or names as the basis of a reversal. */
+export const JOURNAL_FILES_PER_REQUEST_MAX = 20;

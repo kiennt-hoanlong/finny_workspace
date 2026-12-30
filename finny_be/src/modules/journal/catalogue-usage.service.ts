@@ -54,8 +54,15 @@ export interface IAccountBalanceLeft {
 
 const ON_BOOKS: Prisma.JournalEntryWhereInput = { status: { in: [...ON_BOOK_ENTRY_STATUSES] } };
 
-const entriesNaming = (row: TCatalogueRow): Prisma.JournalEntryWhereInput =>
-  'documentTypeId' in row || 'templateId' in row ? row : { lines: { some: row } };
+/** The entries that name the row in the books, then those that do in their MISA version alone. */
+const entriesNaming = (row: TCatalogueRow): Prisma.JournalEntryWhereInput[] => {
+  if ('templateId' in row) {
+    return [row];
+  }
+  return 'documentTypeId' in row
+    ? [row, { misaVersion: row }]
+    : [{ lines: { some: row } }, { misaVersion: { lines: { some: row } } }];
+};
 
 /** What an empty year took with it when it was deleted. */
 export interface IDeletedReconciliation {
@@ -84,16 +91,12 @@ export class CatalogueUsageService {
    * QT-09 a). Of one company, or of any.
    */
   hasLiveEntry(tx: TTx, row: TCatalogueRow, companyId?: string): Promise<boolean> {
-    return this.exists(tx, {
-      ...entriesNaming(row),
-      companyId,
-      status: { not: EJournalEntryStatus.Cancelled },
-    });
+    return this.isNamed(tx, row, { companyId, status: { not: EJournalEntryStatus.Cancelled } });
   }
 
   /** The same, cancelled entries too: the row was used and cannot be deleted (FIN-02 QT-02). */
   hasEntry(tx: TTx, row: TCatalogueRow, companyId?: string): Promise<boolean> {
-    return this.exists(tx, { ...entriesNaming(row), companyId });
+    return this.isNamed(tx, row, { companyId });
   }
 
   /** FIN-02 QT-36 a: the first entry posted in the year locks its policies. */
@@ -284,6 +287,20 @@ export class CatalogueUsageService {
       balances.set(id, { balance, foreignBalance });
     }
     return balances;
+  }
+
+  /** One question per version: each finds its lines by their index. */
+  private async isNamed(
+    tx: TTx,
+    row: TCatalogueRow,
+    where: Prisma.JournalEntryWhereInput,
+  ): Promise<boolean> {
+    for (const naming of entriesNaming(row)) {
+      if (await this.exists(tx, { ...naming, ...where })) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private async exists(tx: TTx, where: Prisma.JournalEntryWhereInput): Promise<boolean> {

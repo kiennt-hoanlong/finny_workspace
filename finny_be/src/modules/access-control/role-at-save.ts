@@ -8,9 +8,11 @@ import { Prisma } from '@prisma/client';
 import { ILastChange } from '../audit-log/audit-log.service';
 import {
   findSaveRight,
+  isPartnerCodeChange,
   needsRightAtRoot,
   readCellBefore,
   readRolesBefore,
+  readStepRole,
   ROLES_IN_ORDER,
   TSaveRight,
 } from './role-at-save.rules';
@@ -43,6 +45,23 @@ const isDecision = async (tx: TClient, { traceId, actorId }: ILastChange): Promi
     select: { seq: true },
   });
   return decision !== null;
+};
+
+/** The role of the step whose approval, in the same operation, gave the partner its new code. */
+const findApprovedAs = async (
+  tx: TClient,
+  { traceId, actorId }: ILastChange,
+): Promise<ECompanyRole | null> => {
+  if (traceId === null) {
+    return null;
+  }
+  const { PartnerCodeChange: objectType } = EAuditObjectType;
+  const approval = await tx.auditLog.findFirst({
+    where: { traceId, actorId, objectType, action: EAuditAction.Approve },
+    orderBy: { seq: 'desc' },
+    select: { after: true },
+  });
+  return approval && readStepRole(approval.after);
 };
 
 /** An own account changes with the shared one above it, whose line names no company. */
@@ -165,6 +184,9 @@ export const findRoleAtSave = async (
   const { actorId, seq } = line;
   if (actorId === null) {
     return null;
+  }
+  if (isPartnerCodeChange(line)) {
+    return findApprovedAs(tx, line);
   }
   const isDecided = await isDecision(tx, line);
   const right = isDecided ? ECompanyRole.Ceo : findSaveRight(line);

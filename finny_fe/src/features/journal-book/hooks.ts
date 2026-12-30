@@ -4,15 +4,17 @@ import { EApiErrorCode } from '@finny/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
-import { hasErrorCode, saveBlob } from '@/lib';
+import { hasErrorCode, isAnswerLost, saveBlob } from '@/lib';
 
 import { checkMisaExport, createMisaExport, downloadMisaExportFile } from './api';
+import { isSameMisaExport } from './misa-export-steps';
 import {
   generalJournalOptions,
   journalEntryHistoryOptions,
   journalEntryListOptions,
   ledgerIntegrityOptions,
   misaExportListOptions,
+  misaNewPartnersOptions,
 } from './queries';
 
 import type {
@@ -38,28 +40,51 @@ export const useJournalEntryListQuery = (query: IJournalEntryListQuery) =>
 /** "Lịch sử thay đổi" of the entry of a detail page, newest first. */
 export const useJournalEntryHistoryQuery = (id: string) => useQuery(journalEntryHistoryOptions(id));
 
-/** The exports already made, for "Nối tài khoản MISA". */
+/** The exports already made, for "Các lần đã xuất sang MISA". */
 export const useMisaExportListQuery = (query: IMisaExportListQuery) =>
   useQuery({ ...misaExportListOptions(query), placeholderData: keepPreviousData });
+
+/** For the reminder of the export dialog. A company without a period has nothing to ask about. */
+export const useMisaNewPartnersQuery = (periodId: string) =>
+  useQuery(misaNewPartnersOptions(periodId));
 
 /** For the notice above every book: `data.openIncidents` is empty when the books are sound. */
 export const useLedgerIntegrityQuery = () => useQuery(ledgerIntegrityOptions());
 
-/**
- * Asked when the user presses "Xuất": `data.blockers` says why the period cannot be exported,
- * `data.notices` what to ask the user first. Nothing is made, hence nothing to read again.
- */
-export const useMisaExportCheckMutation = () => useMutation({ mutationFn: checkMisaExport });
+/** Reads the journal, the marks of its entries and the list of exports again. */
+const useJournalRefresh = () => {
+  const queryClient = useQueryClient();
+  // Not awaited: what comes next should not wait for the lists.
+  return (): void => {
+    void queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
+  };
+};
 
 /**
- * One key for each period and choice asked for, until that export is made: sent again after a
- * timeout, it answers with the export made the first time rather than making a second one.
+ * Asked when the user presses "Xuất": `data.blockers` says why the period cannot be exported,
+ * `data.notices` what to ask the user first. Nothing is made. A period that cannot be exported has
+ * the journal read again: it may still show as closed what someone has changed since.
+ */
+export const useMisaExportCheckMutation = () => {
+  const refresh = useJournalRefresh();
+  return useMutation({
+    mutationFn: checkMisaExport,
+    onSuccess: ({ blockers }) => {
+      if (blockers.length > 0) refresh();
+    },
+  });
+};
+
+/**
+ * One key for each period and choice asked for, until that export is made: sent again after an
+ * answer that never came, it gets the export made the first time rather than making a second one.
  */
 const useExportKey = () => {
-  const held = useRef<{ request: string; key: string } | null>(null);
-  const keyOf = ({ periodId, onlyNew }: IMisaExportInput): string => {
-    const request = JSON.stringify([periodId, onlyNew]);
-    if (held.current?.request !== request) held.current = { request, key: crypto.randomUUID() };
+  const held = useRef<{ input: IMisaExportInput; key: string } | null>(null);
+  const keyOf = (input: IMisaExportInput): string => {
+    if (!held.current || !isSameMisaExport(held.current.input, input)) {
+      held.current = { input, key: crypto.randomUUID() };
+    }
     return held.current.key;
   };
   const release = (): void => {
@@ -68,19 +93,25 @@ const useExportKey = () => {
   return { keyOf, release };
 };
 
+/** A refusal that says the journal on screen is behind. */
+const isJournalBehind = (error: Error): boolean =>
+  hasErrorCode(
+    error,
+    EApiErrorCode.MisaExportStale,
+    EApiErrorCode.MisaExportNothingToExport,
+    EApiErrorCode.MisaExportNothingNew,
+  );
+
 /**
  * "Xuất sang MISA": makes the export of a period. It resolves with the export: `lineCount` and
  * `fileName` for the toast, and what `useDownloadMisaExportMutation` takes to save its file. The
  * marks "Cần xuất lại" are read again, on the journal and on the pages of the entries; so are the
- * books when the export is refused because someone changed them meanwhile.
+ * books when the export is refused because someone changed them meanwhile, and when no answer tells
+ * whether it was made.
  */
 export const useCreateMisaExportMutation = () => {
-  const queryClient = useQueryClient();
+  const refresh = useJournalRefresh();
   const { keyOf, release } = useExportKey();
-  // Not awaited: the file is fetched next, and should not wait for the lists.
-  const refresh = (): void => {
-    void queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
-  };
   return useMutation({
     mutationFn: async (input: IMisaExportInput) =>
       createMisaExport({ idempotencyKey: keyOf(input), input }),
@@ -89,7 +120,7 @@ export const useCreateMisaExportMutation = () => {
       refresh();
     },
     onError: (error) => {
-      if (hasErrorCode(error, EApiErrorCode.MisaExportStale)) refresh();
+      if (isJournalBehind(error) || isAnswerLost(error)) refresh();
     },
   });
 };

@@ -1,4 +1,4 @@
-/** FIN-02 UC 4.6: how an account of Finny becomes one of MISA. */
+/** FIN-02: the rules of `misa_mapping_rules`. No export reads them any more (QT-89). */
 
 /** QT-29 a: what a mapping rule does with the lines of its account. */
 export const EMisaTransferMode = {

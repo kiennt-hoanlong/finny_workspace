@@ -5,38 +5,44 @@ import {
   ECompanyRole,
   ECompanyStatus,
   EDocumentNumberSource,
-  EJournalBlockerCode,
   EJournalEntryKind,
   EJournalEntryStatus,
   EJournalIssueSeverity,
-  EJournalNoticeCode,
   EManualEntryControl,
   EMissingAttachmentReason,
   IJournalIssue,
   IJournalNotice,
-  IPostedJournalEntry,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
-import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { fromDateColumn } from '../../database/date-column';
-import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
-import { JournalAmendCheckService } from './journal-amend-check.service';
+import { EntryImportLinesService } from './entry-import-lines.service';
+import { keepMarksOfBoxes } from './entry-import-mark.rules';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
+import { findDeductible } from './journal-deductible.rules';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
-import { findEntryRateIssues, mergeDocumentInfoIssues } from './journal-entry-draft.rules';
-import { JournalEntryReadService } from './journal-entry-read.service';
-import { SAVED_ENTRY_SELECT, toIssueLine, TSavedEntry } from './journal-entry-saved';
+import { mergeDocumentInfoIssues } from './journal-entry-draft.rules';
+import {
+  SAVED_ENTRY_SELECT,
+  toLineInput,
+  toSavedReferences,
+  TSavedEntry,
+} from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
-import { IReversalOriginal } from './journal-issue.entry.rules';
 import { findPostingIssues, sortJournalIssues } from './journal-issue.rules';
 import { composeCycle } from './journal-numbering.rules';
 import { IPostingNumbering, JournalNumberingService } from './journal-numbering.service';
-import { composePostAudit, findSensitiveAccountCodes } from './journal-posting-audit';
+import { composePostAudit } from './journal-posting-audit';
+import {
+  composeAttachmentNotices,
+  composeNumberNotices,
+  composeRepeatedNumberNotices,
+} from './journal-posting-notice.rules';
+import { JournalRestatementService } from './journal-restatement.service';
 import { JournalReversalNoticeService } from './journal-reversal-notice.service';
 import { LedgerBalanceService } from './ledger-balance.service';
 import { isAttachmentRequired } from './ledger-catalog.rules';
@@ -47,16 +53,25 @@ import {
   LedgerCatalogService,
 } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
+import { maskDraftIssues } from './payroll-import-posting.rules';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
 /** Who posts, and when: one moment for every column the posting writes. */
-interface IPostingActor {
+export interface IPostingActor {
   companyId: string;
   actorId: string;
   at: Date;
+}
+
+/** A draft to post, at the version its page read. */
+export interface IDraftToPost {
+  id: string;
+  version: number;
+  /** It says of someone's pay what whoever posts it may not see (`hidesPay`, QT-59 d). */
+  isPayHidden: boolean;
 }
 
 /** What the catalogues said of the entry under the locks of step 3. */
@@ -67,13 +82,18 @@ interface IPostingFacts {
   numbering: IPostingNumbering;
 }
 
-/** The original of a reversal, read under the lock of its row (data-design 5.2 steps 4 and 11). */
-interface ILockedOriginal extends IReversalOriginal {
+/** The original of a reversal, read by the caller under the lock of its row. */
+export interface IReversedOriginal {
   id: string;
   version: number;
-  /** The fiscal year a reversal of it goes to (QT-24.1); `null` when the company has none today. */
-  reversalYearId: string | null;
-  reversalYear: number;
+  entryNumber: string | null;
+}
+
+/** What a posting leaves for the end of its transaction, and tells its author. */
+export interface IPostingOutcome {
+  notices: IJournalNotice[];
+  auditEntries: IAuditEntry[];
+  noticeIds: string[];
 }
 
 /** The numbers step 5 and 6 give. */
@@ -85,6 +105,9 @@ interface IPostingNumbers {
   documentCycleKey: string;
   notices: IJournalNotice[];
 }
+
+const partnerIdsOf = ({ lines }: Pick<TSavedEntry, 'lines'>): string[] =>
+  uniqueIds(lines.map(({ partnerId }) => partnerId));
 
 /**
  * Posting a saved draft (UC 4.4, data-design 5.2), always inside `LedgerWriteService.run`: the lock
@@ -100,57 +123,71 @@ export class JournalPostingService {
     private readonly numbering: JournalNumberingService,
     private readonly balances: LedgerBalanceService,
     private readonly cashFlow: JournalCashFlowService,
-    private readonly read: JournalEntryReadService,
-    private readonly amendCheck: JournalAmendCheckService,
     private readonly suggestionStats: PostingSuggestionStatsService,
     private readonly reversalNotice: JournalReversalNoticeService,
     private readonly postingNames: EmployeePostingNameService,
+    private readonly restatement: JournalRestatementService,
+    private readonly importLines: EntryImportLinesService,
   ) {}
-
-  /** Route 2.1: posts a saved draft, then answers it as its author now reads it. */
-  async postEntry(
-    user: IAuthUser,
-    ask: { id: string; version: number },
-    audit: IAuditContext,
-  ): Promise<IPostedJournalEntry> {
-    const notices = await this.post(workingCompanyOf(user), ask, audit, user.id);
-    return { entry: await this.read.readView(user, ask.id), notices };
-  }
 
   /** The posting itself: route 2.1, and the second transaction of "Lưu và ghi sổ" (5.3). */
   async post(
     companyId: string,
-    ask: { id: string; version: number },
+    ask: IDraftToPost,
     audit: IAuditContext,
     actorId: string,
   ): Promise<IJournalNotice[]> {
     return this.ledger.run(companyId, { audit }, async (tx) => {
       const actor: IPostingActor = { companyId, actorId, at: new Date() };
-      const { notices, auditEntries, noticeIds } = await this.postLocked(tx, actor, ask);
+      const { notices, auditEntries, noticeIds } = await this.postLocked(tx, actor, ask, null);
       return { result: notices, auditEntries, noticeIds };
     });
   }
 
+  /**
+   * QT-21: posts the reversal the caller has just written in the same transaction, and marks its
+   * original as reversed. The caller holds the row of the original, and checked the date.
+   */
+  async postReversal(
+    tx: TTx,
+    actor: IPostingActor,
+    reversal: { id: string; version: number },
+    original: IReversedOriginal,
+  ): Promise<IPostingOutcome> {
+    // Reversing takes the right to post, which only the accountants hold: they see pay.
+    return this.postLocked(tx, actor, { ...reversal, isPayHidden: false }, original);
+  }
+
+  /** `original`: the one a reversal turns around; `null` for any other entry. */
   private async postLocked(
     tx: TTx,
     actor: IPostingActor,
-    ask: { id: string; version: number },
-  ): Promise<{ notices: IJournalNotice[]; auditEntries: IAuditEntry[]; noticeIds: string[] }> {
+    { isPayHidden, ...ask }: IDraftToPost,
+    original: IReversedOriginal | null,
+  ): Promise<IPostingOutcome> {
     // Step 1: the entry row FOR UPDATE before any of its lines is read.
-    await this.ledger.lockEntries(tx, actor.companyId, [ask.id]);
-    const entry = await this.readLockedEntry(tx, actor.companyId, ask);
-    // A reversal: its original row too, since step 11 changes it. Every write of the books waits
-    // on the lock of the books first, so taking it after the reversal's own row deadlocks nobody.
-    const original = await this.lockOriginal(tx, actor.companyId, entry);
+    const entry = await this.lockDraft(tx, actor.companyId, ask);
+    if (entry.payrollImportId !== null) {
+      // `PayrollImportPostingService` posts it: it numbers the document, and its import follows.
+      throw journalEntryErrors.inPayrollImport();
+    }
+    if (original === null && entry.kind === EJournalEntryKind.Reversal) {
+      throw journalEntryErrors.reversalDraft();
+    }
     // Step 2: refused at once, nothing gathered.
     await this.assertCompanyCanPost(tx, actor.companyId);
     const facts = await this.lockCatalogues(tx, actor.companyId, entry);
     // Step 4: every issue at once.
-    const issues = await this.findIssues(tx, actor.companyId, entry, facts, original);
+    const issues = await this.findIssues(tx, actor.companyId, entry, facts, original !== null);
     if (issues.length > 0) {
-      throw journalEntryErrors.postBlocked(issues);
+      throw journalEntryErrors.postBlocked(
+        maskDraftIssues(issues, { canSeePayroll: !isPayHidden }),
+      );
     }
     const numbers = await this.giveNumbers(tx, actor, entry, facts.numbering);
+    // UC 4.17, 5d: an entry of a catch-up file gets the due dates left out of it.
+    const dueDates = await this.importLines.findDueDates(tx, actor.companyId, [entry]);
+    await this.importLines.writeDueDates(tx, dueDates);
     // Step 7: what the line pointed to when it was posted, kept for good.
     await this.keepPostingValues(tx, entry, facts.references);
     const lines = await tx.journalEntryLine.findMany({
@@ -205,7 +242,9 @@ export class JournalPostingService {
     // reversal copies the cash lines of its original, turned around (QT-78 f).
     if (original === null) {
       await this.cashFlow.rebuild(tx, actor.companyId, entry.id, {
+        currencyCode: entry.currencyCode,
         templateId: entry.templateId,
+        isReversal: false,
         choices: [],
         keepSavedChoices: true,
         actorId: actor.actorId,
@@ -235,13 +274,15 @@ export class JournalPostingService {
             originalNumber: original.entryNumber,
             reversalNumber: numbers.entryNumber,
             postingDate: entry.postingDate,
-            authorId: entry.createdById,
             posterId: actor.actorId,
             at: actor.at,
           });
-    const missing = await this.findMissingAttachment(tx, entry, facts);
+    const missingReasons = await this.findMissingAttachment(tx, entry, facts);
     return {
-      notices: [...numbers.notices, ...missing.notices],
+      notices: [
+        ...numbers.notices,
+        ...composeAttachmentNotices(missingReasons, entry, facts.accounts),
+      ],
       auditEntries: [
         composePostAudit(entry, {
           companyId: actor.companyId,
@@ -249,7 +290,7 @@ export class JournalPostingService {
           entryNumber: numbers.entryNumber,
           documentNumber: numbers.documentNumber,
           isDocumentNumberTyped: entry.documentNumberSource === EDocumentNumberSource.Manual,
-          isAttachmentMissing: missing.reasons.length > 0,
+          isAttachmentMissing: missingReasons.length > 0,
           accounts: facts.accounts,
         }),
         ...reversed,
@@ -266,7 +307,7 @@ export class JournalPostingService {
     tx: TTx,
     actor: IPostingActor,
     entry: TSavedEntry,
-    original: ILockedOriginal,
+    original: IReversedOriginal,
   ): Promise<IAuditEntry> {
     const moved = await tx.journalEntry.updateMany({
       where: { id: original.id, companyId: actor.companyId, status: EJournalEntryStatus.Posted },
@@ -290,55 +331,13 @@ export class JournalPostingService {
     };
   }
 
-  /**
-   * The original of a reversal, its row held FOR UPDATE, and the fiscal year a reversal of it goes
-   * to (QT-24.1): its own while its financial statements are not issued, else the year of today
-   * (M-11). `null` for any other entry.
-   */
-  private async lockOriginal(
-    tx: TTx,
-    companyId: string,
-    entry: TSavedEntry,
-  ): Promise<ILockedOriginal | null> {
-    if (entry.kind !== EJournalEntryKind.Reversal || entry.reversesEntryId === null) {
-      return null;
-    }
-    await this.ledger.lockEntries(tx, companyId, [entry.reversesEntryId]);
-    const row = await tx.journalEntry.findFirst({
-      where: { id: entry.reversesEntryId, companyId },
-      select: {
-        id: true,
-        status: true,
-        entryNumber: true,
-        version: true,
-        fiscalYear: { select: { id: true, year: true, fsIssuedOn: true } },
-      },
-    });
-    if (row === null) {
-      throw new Error(`The original of reversal ${entry.id} is not of its company`);
-    }
-    const { fiscalYear } = row;
-    const target = await this.amendCheck.findReversalYear(tx, companyId, {
-      id: fiscalYear.id,
-      year: fiscalYear.year,
-      statementsIssuedOn:
-        fiscalYear.fsIssuedOn === null ? null : fromDateColumn(fiscalYear.fsIssuedOn),
-    });
-    return {
-      id: row.id,
-      status: row.status,
-      entryNumber: row.entryNumber,
-      version: row.version,
-      reversalYearId: target.id,
-      reversalYear: target.year,
-    };
-  }
-
-  private async readLockedEntry(
+  /** The draft as the caller read it, its row held FOR UPDATE, or why it is no longer. */
+  async lockDraft(
     tx: TTx,
     companyId: string,
     ask: { id: string; version: number },
   ): Promise<TSavedEntry> {
+    await this.ledger.lockEntries(tx, companyId, [ask.id]);
     const entry = await tx.journalEntry.findFirst({
       where: { id: ask.id, companyId },
       select: SAVED_ENTRY_SELECT,
@@ -351,9 +350,6 @@ export class JournalPostingService {
     }
     if (entry.version !== ask.version) {
       throw journalEntryErrors.stale();
-    }
-    if (entry.payrollImportId !== null) {
-      throw journalEntryErrors.inPayrollImport();
     }
     return entry;
   }
@@ -411,7 +407,7 @@ export class JournalPostingService {
       documentDate: entry.documentDate === null ? null : fromDateColumn(entry.documentDate),
     });
     const references = await this.catalog.readLineReferences(tx, companyId, {
-      partnerIds: uniqueIds(entry.lines.map(({ partnerId }) => partnerId)),
+      partnerIds: partnerIdsOf(entry),
       employeeIds: uniqueIds(entry.lines.map(({ employeeId }) => employeeId)),
       departmentIds: uniqueIds(entry.lines.map(({ departmentId }) => departmentId)),
       expenseItemIds: uniqueIds(entry.lines.map(({ expenseItemId }) => expenseItemId)),
@@ -428,7 +424,7 @@ export class JournalPostingService {
     companyId: string,
     entry: TSavedEntry,
     facts: IPostingFacts,
-    original: ILockedOriginal | null,
+    isReversal: boolean,
   ): Promise<IJournalIssue[]> {
     const postingDate = fromDateColumn(entry.postingDate);
     const documentDate = entry.documentDate === null ? null : fromDateColumn(entry.documentDate);
@@ -447,20 +443,27 @@ export class JournalPostingService {
       documentNumberSource: entry.documentNumberSource,
       documentNumber: entry.documentNumber,
       currencyCode: entry.currencyCode,
-      exchangeRate: entry.exchangeRate.toFixed(6),
       inputMode: entry.inputMode,
     };
     const entryIssues = findPostingIssues({
-      entry: { ...header, lines: entry.lines.map(toIssueLine) },
+      entry: { ...header, lines: entry.lines.map(toLineInput) },
       origin: entry.origin,
-      reversalOf: original,
+      isReversal,
       period: { period: facts.period, issue: null },
       firstPeriodStart:
         company.firstPeriodStart === null ? null : fromDateColumn(company.firstPeriodStart),
       accounts: facts.accounts,
       references: facts.references,
       voucherType,
+      isCurrencyActive: await this.catalog.isCurrencyActive(tx, entry.currencyCode),
+      saved: toSavedReferences(entry),
     });
+    const restatementIssues = await this.restatement.findIssues(
+      tx,
+      companyId,
+      entry,
+      facts.accounts,
+    );
     const { document } = facts.numbering;
     const numberIssues =
       entry.documentTypeId === null || documentDate === null || document === null
@@ -472,35 +475,24 @@ export class JournalPostingService {
             documentTypeId: entry.documentTypeId,
             documentDate,
             documentNumber: entry.documentNumber,
+            partnerIds: partnerIdsOf(entry),
             lookup: document,
             posting: true,
           });
+    const markIssues = await this.importLines.findMarkIssues(tx, [entry]);
     return sortJournalIssues(
-      mergeDocumentInfoIssues([
-        ...entryIssues,
-        ...findEntryRateIssues(header),
-        ...numberIssues,
-        ...this.findReversalYearIssues(facts.period, original),
-      ]),
+      keepMarksOfBoxes(
+        mergeDocumentInfoIssues([
+          ...entryIssues,
+          ...restatementIssues.map((issue) => ({
+            ...issue,
+            severity: EJournalIssueSeverity.Error,
+          })),
+          ...numberIssues,
+          ...(markIssues.get(entry.id) ?? []),
+        ]),
+      ),
     );
-  }
-
-  /** Step 4 for a reversal: the year its date falls in is the one QT-24.1 sends it to. */
-  private findReversalYearIssues(
-    period: IPostingPeriod,
-    original: ILockedOriginal | null,
-  ): IJournalIssue[] {
-    if (original === null || period.fiscalYear.id === original.reversalYearId) {
-      return [];
-    }
-    return [
-      {
-        code: EJournalBlockerCode.PostingDateOtherFiscalYear,
-        severity: EJournalIssueSeverity.Error,
-        field: 'postingDate',
-        params: { fiscalYear: original.reversalYear },
-      },
-    ];
   }
 
   /** Steps 5 and 6: the document number (QT-10), then the entry number (D-04). */
@@ -534,14 +526,17 @@ export class JournalPostingService {
       documentNumber = issued.number;
       documentSequenceId = issued.sequenceId;
       documentCycleKey = issued.cycleKey;
-      const expected = entry.expectedDocumentNumber;
-      // UC 4.4 exception 5c: someone took the number the form showed.
-      if (expected !== null && expected !== issued.number) {
-        notices.push({
-          code: EJournalNoticeCode.DocumentNumberReassigned,
-          params: { expectedNumber: expected, assignedNumber: issued.number },
-        });
-      }
+      notices.push(...composeNumberNotices(entry.expectedDocumentNumber, issued.number));
+    } else {
+      const number = { documentTypeId, cycleKey: documentCycleKey, documentNumber };
+      const { repeats } = await this.numbering.findNumberUse(tx, actor.companyId, {
+        ...number,
+        entryId: entry.id,
+        origin: entry.origin,
+        documentDate: day,
+        partnerIds: partnerIdsOf(entry),
+      });
+      notices.push(...composeRepeatedNumberNotices(repeats, number));
     }
     const [issuedEntry] = await this.numbering.issueEntryNumbers(tx, actor.companyId, {
       postingDate: fromDateColumn(entry.postingDate),
@@ -585,19 +580,19 @@ export class JournalPostingService {
         where: { id: line.id },
         data: {
           partnerCodeAtPosting: partner?.code ?? null,
-          deductibleAtPosting: item?.isDeductible ?? null,
+          deductibleAtPosting: findDeductible(line, references),
           employeeNameLogSeq: nameLogSeq ?? null,
         },
       });
     }
   }
 
-  /** UC 4.4 steps 7a to 7c: the entry is posted all the same, with a notice (QT-11 e). */
+  /** UC 4.4 steps 7a to 7c, on the rows read under the locks. */
   private async findMissingAttachment(
     tx: TTx,
     entry: TSavedEntry,
     facts: IPostingFacts,
-  ): Promise<{ notices: IJournalNotice[]; reasons: EMissingAttachmentReason[] }> {
+  ): Promise<EMissingAttachmentReason[]> {
     const [attachedFileCount, rules] = await Promise.all([
       tx.journalEntryAttachment.count({
         where: { journalEntryId: entry.id, detachedAt: null },
@@ -606,7 +601,7 @@ export class JournalPostingService {
         ? Promise.resolve(null)
         : this.catalog.findVoucherType(tx, entry.companyId, entry.documentTypeId),
     ]);
-    const reasons = findMissingAttachmentReasons({
+    return findMissingAttachmentReasons({
       origin: entry.origin,
       isFileAskedByDocumentType: isAttachmentRequired(
         rules?.attachmentRules ?? [],
@@ -619,22 +614,5 @@ export class JournalPostingService {
       })),
       attachedFileCount,
     });
-    if (reasons.length === 0) {
-      return { notices: [], reasons };
-    }
-    return {
-      reasons,
-      notices: [
-        {
-          code: EJournalNoticeCode.MissingAttachment,
-          params: {
-            reasons,
-            accountCodes: reasons.includes(EMissingAttachmentReason.SensitiveAccount)
-              ? findSensitiveAccountCodes(entry, facts.accounts)
-              : [],
-          },
-        },
-      ],
-    };
   }
 }

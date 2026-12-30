@@ -1,4 +1,4 @@
-import { useHoldEscape } from '@/lib';
+import { useFocusAfterSend, useHoldEscape } from '@/lib';
 import {
   Button,
   Callout,
@@ -20,6 +20,7 @@ export interface IPartnerConfirmDialogError {
 
 interface IPartnerConfirmDialogProps {
   title: string;
+  /** What it does, or what to look at first: a line break starts a line of its own. */
   description?: string;
   /**
    * "Không" on the partner page (UC 4.3, 4.8), "Hủy" for the prompts of the form (QT-22), "Bỏ qua"
@@ -60,6 +61,7 @@ export const PartnerConfirmDialog = ({
   onCancel,
 }: IPartnerConfirmDialogProps) => {
   useHoldEscape(isPending);
+  useFocusAfterSend(isPending);
 
   const handleOpenChange = (): void => {
     if (!isPending) onCancel();
@@ -69,7 +71,9 @@ export const PartnerConfirmDialog = ({
     <Dialog open onOpenChange={handleOpenChange}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
-        {description ? <DialogDescription>{description}</DialogDescription> : null}
+        {description ? (
+          <DialogDescription className={styles.description}>{description}</DialogDescription>
+        ) : null}
       </DialogHeader>
       {error ? (
         <Callout title={error.title} tone="destructive">

@@ -5,13 +5,13 @@ import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 
 import { LOCALES } from '@/i18n';
-import { getErrorTextKey, hasErrorCode, isApiError } from '@/lib';
+import { hasErrorCode, isApiError } from '@/lib';
 
 import { getPartnerImportColumnLabelKey } from './import-columns';
 import { readPartnerImportFile } from './import-file';
 import { formatPartnerImportFileProblem } from './import-format';
-import { partnerImportSearchParams } from './import-search-params';
-import { PARTNER_FILTER_ALL } from './search-params';
+import { partnerImportSearchParams, toShownPartnerImport } from './import-search-params';
+import { getCommonErrorText } from './partner-error-text';
 import { useCreatePartnerImportMutation } from './use-partner-imports';
 
 import type { EPartnerImportColumn } from '@finny/shared';
@@ -61,9 +61,7 @@ const isTooLarge = (error: unknown): boolean =>
  * failures say what failed.
  */
 const getUploadErrorText = (error: unknown, t: TFunction<'partner'>): string =>
-  isTooLarge(error)
-    ? t('import.upload.problem.bodyTooLarge')
-    : t(getErrorTextKey(error), { ns: 'common' });
+  isTooLarge(error) ? t('import.upload.problem.bodyTooLarge') : getCommonErrorText(error, t);
 
 /**
  * Reads the file chosen and, when it is the template within the limits, sends it; once the API
@@ -94,12 +92,7 @@ export const usePartnerImportCreation = (): IPartnerImportCreation => {
     }
     creation.mutate(result.file, {
       onSuccess: (created) => {
-        void setParams({
-          runsPage: 1,
-          run: created.id,
-          result: PARTNER_FILTER_ALL,
-          rowsPage: 1,
-        });
+        void setParams({ runsPage: 1, ...toShownPartnerImport(created.id) });
         onSuccess();
       },
     });

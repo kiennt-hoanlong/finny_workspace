@@ -44,7 +44,7 @@ const PAIRED_SELECT = {
   code: true,
 } as const satisfies Prisma.PartnerSelect;
 
-/** QT-21 and QT-22 on the "Thêm đối tác" form: the suggestions, and "Không phải, tạo mới". */
+/** QT-21, QT-22 on the "Thêm đối tác" form: the suggestions and "Không phải, thêm đối tác mới". */
 @Injectable()
 export class PartnerDuplicateHintsService {
   constructor(private readonly prisma: PrismaService) {}

@@ -29,6 +29,7 @@ import {
   IPrepareOptions,
   JournalEntryCheckService,
 } from './journal-entry-check.service';
+import { NO_ENTRY_RATE } from './journal-entry-draft.rules';
 import { composeEntrySnapshot } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { LedgerCatalogService } from './ledger-catalog.service';
@@ -128,6 +129,16 @@ export class JournalDraftSaveService {
     return prepared;
   }
 
+  /** The entry in the form it would be saved in, without a lock and whatever is wrong with it. */
+  async compose(
+    tx: TTx,
+    companyId: string,
+    input: IJournalEntryInput,
+    options: Omit<IPrepareOptions, 'lockPeriodIds'>,
+  ): Promise<IPreparedEntry> {
+    return this.check.prepare(tx, companyId, input, { ...options, lockPeriodIds: null });
+  }
+
   /** The warnings a saved draft goes back with. */
   warningsOf(prepared: IPreparedEntry): IJournalIssue[] {
     return prepared.issues.filter((issue) => !isError(issue));
@@ -151,7 +162,7 @@ export class JournalDraftSaveService {
       expectedDocumentNumber: header.expectedDocumentNumber,
       description: header.description,
       currencyCode: header.currencyCode,
-      exchangeRate: header.exchangeRate,
+      exchangeRate: NO_ENTRY_RATE,
       templateId: header.templateId,
       inputMode: header.inputMode,
       totalAmount: prepared.totalAmount,
@@ -179,7 +190,9 @@ export class JournalDraftSaveService {
     );
     await this.assertIndicators(tx, content.cashFlowOverrides);
     await this.cashFlow.rebuild(tx, actor.companyId, target.id, {
+      currencyCode: content.prepared.header.currencyCode,
       templateId: content.prepared.header.templateId,
+      isReversal: false,
       choices: content.cashFlowOverrides,
       keepSavedChoices: false,
       actorId: actor.actorId,
@@ -192,7 +205,7 @@ export class JournalDraftSaveService {
   snapshotOf(prepared: IPreparedEntry): Record<string, unknown> {
     return composeEntrySnapshot(
       { ...prepared.header, lines: prepared.lines },
-      prepared.totalAmount,
+      prepared.totalAmount.toNumber(),
     );
   }
 

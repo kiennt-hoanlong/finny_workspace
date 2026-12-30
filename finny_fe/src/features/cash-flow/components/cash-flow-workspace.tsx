@@ -18,8 +18,10 @@ import type { ICashFlowScreenSlots } from './cash-flow-failure';
 const NO_LINES: ICashFlowLineView[] = [];
 
 interface ICashFlowWorkspaceProps extends ICashFlowScreenSlots {
+  /** The periods of the company, newest first. */
   periods: readonly IAccountingOverviewPeriod[];
-  period: TCashFlowPeriod;
+  /** Those on screen: one at least. */
+  chosen: readonly TCashFlowPeriod[];
   lines: UseQueryResult<ICashFlowLinePage>;
   /** "Ghi sổ" of FIN-13 at an active company: the ticks, "Sửa chỉ tiêu", "Gán chỉ tiêu" (3b). */
   canPost: boolean;
@@ -35,7 +37,7 @@ interface ICashFlowWorkspaceProps extends ICashFlowScreenSlots {
  */
 export const CashFlowWorkspace = ({
   periods,
-  period,
+  chosen,
   lines,
   canPost,
   isFiltered,
@@ -49,9 +51,7 @@ export const CashFlowWorkspace = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isBulkOpen, setIsBulkOpen] = useState(false);
   const [isForbiddenOpen, setIsForbiddenOpen] = useState(false);
-  const ticked = rows
-    .filter(({ id }) => selection.isSelected(id))
-    .map(({ id, version }) => ({ id, version }));
+  const ticked = rows.filter(({ id }) => selection.isSelected(id));
 
   const showForbidden = (): void => {
     setEditingId(null);
@@ -65,7 +65,7 @@ export const CashFlowWorkspace = ({
   return (
     <>
       <CashFlowFilters
-        period={period}
+        chosen={chosen}
         periods={periods}
         bulk={
           canPost ? { selectedCount: ticked.length, onOpen: () => setIsBulkOpen(true) } : undefined
@@ -73,12 +73,13 @@ export const CashFlowWorkspace = ({
       />
       {lines.data ? (
         <CashFlowLinesCard
+          chosen={chosen}
           isBusy={lines.isPlaceholderData}
           isFiltered={isFiltered}
           onEdit={setEditingId}
           onPageChange={onPageChange}
           page={lines.data}
-          period={period}
+          periods={periods}
           selection={canPost ? selection : undefined}
         />
       ) : null}
@@ -92,7 +93,7 @@ export const CashFlowWorkspace = ({
         onForbidden={showForbidden}
       />
       <BulkAssignDialog
-        items={isBulkOpen ? ticked : null}
+        lines={isBulkOpen ? ticked : null}
         onAssigned={onAssigned}
         onClose={() => setIsBulkOpen(false)}
         onForbidden={showForbidden}

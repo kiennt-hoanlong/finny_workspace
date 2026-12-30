@@ -1,0 +1,42 @@
+/* Card "Thông tin chung" of design 4.3 (Figma 736:305866): the values that are more than text. */
+.link {
+  color: var(--mindra-primary);
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* A note from an Excel file may hold several lines. */
+.note {
+  white-space: pre-line;
+}
+
+/* A masked number, "Hiện" on a line of its own under it. */
+.number {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mindra-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.oldCodes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* "Xóa" on the line of the code. A code of 30 characters leaves it a line of its own. */
+.oldCode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1) var(--mindra-space-2);
+}
+
+/* In the place of a line of text. */
+.reading {
+  width: 7.5rem;
+  height: var(--mindra-font-line-height-sm);
+}

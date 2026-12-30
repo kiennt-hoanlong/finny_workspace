@@ -1,0 +1,85 @@
+/**
+ * FIN-13 UC 4.7 bước 7 and 10: what the routes that print answer, "Sổ Nhật ký chung" (mẫu S03a-DN)
+ * and the list of the cancelled entries. A print holds every row at once, in the order of the
+ * screen, and leaves a line "In" in the audit log (FIN-21). Amounts in dong are whole numbers. A day
+ * is `YYYY-MM-DD`; a moment is an ISO 8601 string.
+ */
+import type {
+  IGeneralJournalLine,
+  IGeneralJournalMeta,
+  IGeneralJournalQuery,
+  IJournalEntryListItem,
+} from './general-journal-api';
+import type { ICodedRef } from './partner';
+import type { IUserRef } from './user';
+
+/** The most rows one print holds, some 300 sheets. Ours: the spec sets no limit. */
+export const BOOK_PRINT_ROWS_MAX = 10_000;
+
+/** What the head of every print says. */
+export interface IBookPrintHead {
+  /** The company the rows are of. */
+  companyName: string;
+  /** The name of whoever printed it. */
+  printedBy: string;
+  printedAt: string;
+}
+
+/** `POST /general-journal/prints`: the filters of the journal, without a page. */
+export type TGeneralJournalPrintInput = Omit<IGeneralJournalQuery, 'page'>;
+
+export interface IGeneralJournalPrintLine extends Pick<
+  IGeneralJournalLine,
+  | 'entryId'
+  | 'entryNumber'
+  | 'lineNo'
+  | 'postingDate'
+  | 'documentNumber'
+  | 'description'
+  | 'debit'
+  | 'credit'
+> {
+  accountCode: string;
+}
+
+/** What the filters asked for by id are called, for the head of the print; `null`: one not on. */
+export interface IGeneralJournalPrintFilters {
+  account: ICodedRef | null;
+  documentType: ICodedRef | null;
+  partner: ICodedRef | null;
+  employee: ICodedRef | null;
+  createdBy: IUserRef | null;
+}
+
+export interface IGeneralJournalPrint
+  extends IBookPrintHead, Pick<IGeneralJournalMeta, 'range' | 'totalDebit' | 'totalCredit'> {
+  filters: IGeneralJournalPrintFilters;
+  /** A period of these days is open: the print says that its figures may still change. */
+  hasOpenPeriod: boolean;
+  lines: IGeneralJournalPrintLine[];
+}
+
+/** `POST /journal-entries/cancelled-prints`: every cancelled entry of a fiscal year. */
+export interface ICancelledEntriesPrintInput {
+  fiscalYear: number;
+}
+
+export interface ICancelledEntryPrintRow extends Pick<
+  IJournalEntryListItem,
+  | 'id'
+  | 'entryNumber'
+  | 'postingDate'
+  | 'documentNumber'
+  | 'description'
+  | 'totalAmount'
+  | 'cancelledBy'
+  | 'cancelledAt'
+  | 'cancelReason'
+> {
+  documentTypeName: string | null;
+}
+
+export interface ICancelledEntriesPrint extends IBookPrintHead {
+  fiscalYear: number;
+  entries: ICancelledEntryPrintRow[];
+}

@@ -1,9 +1,12 @@
 import {
+  EBooksVersion,
+  ELedgerPartnerCode,
   ELedgerPartnerScope,
   ELedgerPartyKind,
   IAccountLedgerFilter,
   ILedgerDayRange,
   ILedgerPeriodRange,
+  ILedgerVersionAsk,
   IPartyBalanceQuery,
   ITrialBalanceQuery,
   LEDGER_QUERY_MAX_LENGTH,
@@ -14,7 +17,12 @@ import { Transform } from 'class-transformer';
 import { IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 import { trimText } from '../../../common/dto/transforms';
 import { CURRENCY_CODE_PATTERN } from './journal-entry-input.dto';
-import { OptionalDayField, OptionalFlagField, OptionalIdField } from './journal-entry-reads.dto';
+import {
+  BooksVersionField,
+  OptionalDayField,
+  OptionalFlagField,
+  OptionalIdField,
+} from './journal-entry-reads.dto';
 
 const IdField = (description: string): PropertyDecorator =>
   applyDecorators(ApiProperty({ type: String, format: 'uuid', description }), IsUUID());
@@ -39,7 +47,7 @@ const CurrencyField = (): PropertyDecorator =>
 
 /** Route 5.1 and its export: two days or two periods, checked by the service, then the filters. */
 export class AccountLedgerQueryDto
-  implements IAccountLedgerFilter, Partial<ILedgerDayRange & ILedgerPeriodRange>
+  implements IAccountLedgerFilter, ILedgerVersionAsk, Partial<ILedgerDayRange & ILedgerPeriodRange>
 {
   @OptionalDayField('The first day, with `to`, instead of two periods')
   from?: string;
@@ -52,6 +60,9 @@ export class AccountLedgerQueryDto
 
   @OptionalIdField('The last period, with `fromPeriodId`')
   toPeriodId?: string;
+
+  @BooksVersionField()
+  version?: EBooksVersion;
 
   @ApiPropertyOptional({
     maxLength: LEDGER_QUERY_MAX_LENGTH,
@@ -85,6 +96,18 @@ export class AccountLedgerQueryDto
   fundSourceId?: string;
 }
 
+/** Route 5.5 of a ledger: its filters, and the codes its screen names the partners by. */
+export class AccountLedgerExportQueryDto extends AccountLedgerQueryDto {
+  @ApiPropertyOptional({
+    enum: Object.values(ELedgerPartnerCode),
+    default: ELedgerPartnerCode.Current,
+    description: 'The code a line names its partner by',
+  })
+  @IsOptional()
+  @IsIn(Object.values(ELedgerPartnerCode))
+  partnerCode?: ELedgerPartnerCode;
+}
+
 /** Route 5.2 and its export. */
 export class TrialBalanceQueryDto implements ITrialBalanceQuery {
   @IdField('The first period')
@@ -92,6 +115,9 @@ export class TrialBalanceQueryDto implements ITrialBalanceQuery {
 
   @IdField('The last period')
   toPeriodId!: string;
+
+  @BooksVersionField()
+  version?: EBooksVersion;
 
   @CurrencyField()
   currencyCode?: string;

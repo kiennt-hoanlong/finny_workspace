@@ -1,0 +1,21 @@
+/* Under the line it is about, over as many rows of text as it takes. */
+.row {
+  color: var(--mindra-warning-strong);
+  white-space: normal;
+}
+
+.marks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}

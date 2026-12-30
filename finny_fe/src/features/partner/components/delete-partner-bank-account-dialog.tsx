@@ -7,11 +7,13 @@ import {
   getBankAccountEnding,
   getBankAccountErrorText,
   getNextDefaultBankAccount,
+  handsDefaultOn,
 } from '../bank-account-format';
 import {
   useDeletePartnerBankAccountMutation,
   usePartnerBankAccountsQuery,
 } from '../use-partner-bank-accounts';
+import { usePartnerToast } from '../use-partner-toast';
 import { PartnerConfirmDialog } from './partner-confirm-dialog';
 
 import type { IPartnerBankAccount } from '@finny/shared';
@@ -45,10 +47,10 @@ const getDeleteDescription = (
 };
 
 /**
- * "Xóa" of an account's menu (UC 4.5, step 6): "Xóa tài khoản Vietcombank, số cuối 7890? Không
- * lấy lại được", then "Không" and a red "Xóa". The account goes only once the user confirms, and
- * for good, since the backend keeps no deleted account. Once sent, the deletion cannot be called
- * back, so the dialog waits for it, as the question of deleting a partner does.
+ * "Xóa" of an account's menu (UC 4.5, step 6): "Xóa tài khoản Vietcombank, số cuối 7890? Việc này
+ * không hoàn tác được", then "Không" and a red "Xóa". The account goes only once the user confirms,
+ * and for good, since the backend keeps no deleted account. Once sent, the deletion cannot be
+ * called back, so the dialog waits for it, as the question of deleting a partner does.
  */
 export const DeletePartnerBankAccountDialog = ({
   partnerId,
@@ -57,15 +59,19 @@ export const DeletePartnerBankAccountDialog = ({
   onDeleted,
 }: IDeletePartnerBankAccountDialogProps) => {
   const { t } = useTranslation('partner');
-  const deletion = useDeletePartnerBankAccountMutation();
+  const { t: tCommon } = useTranslation('common');
+  const toast = usePartnerToast();
+  const deletion = useDeletePartnerBankAccountMutation(() => {
+    onDeleted();
+    toast.showBankAccountDone('deleted', account);
+  });
   const accounts = usePartnerBankAccountsQuery(partnerId);
 
   const handleDelete = (): void => {
     deletion.mutate(
       { partnerId, accountId: account.id },
       {
-        onSuccess: onDeleted,
-        // Deleted elsewhere, or by a try that ran out of time: what the user asked for is done.
+        // There is no such account: nothing is left to delete.
         onError: (error) => {
           if (hasErrorCode(error, EApiErrorCode.NotFound)) onDeleted();
         },
@@ -73,8 +79,12 @@ export const DeletePartnerBankAccountDialog = ({
     );
   };
 
+  const move = handsDefaultOn(accounts.data ?? [], account.id) ? 'delete' : undefined;
   const error = deletion.isError
-    ? { title: t('bank.deleteFailed'), text: getBankAccountErrorText(deletion.error, t) }
+    ? {
+        title: t('bank.deleteFailed'),
+        text: getBankAccountErrorText(deletion.error, 'change', t, tCommon, move),
+      }
     : null;
 
   return (

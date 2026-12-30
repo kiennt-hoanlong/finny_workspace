@@ -1,0 +1,396 @@
+{
+  "breadcrumb": "Đường dẫn",
+  "status": {
+    "DRAFT": "Nháp",
+    "PARTLY_POSTED": "Đã ghi sổ một phần",
+    "POSTED": "Đã ghi sổ",
+    "CANCELLED": "Đã hủy"
+  },
+  "documents_one": "{{total}} chứng từ",
+  "documents_other": "{{total}} chứng từ",
+  "rows_one": "{{total}} dòng",
+  "rows_other": "{{total}} dòng",
+  "entries_one": "{{total}} bút toán",
+  "entries_other": "{{total}} bút toán",
+  "sentences_one": "{{total}} câu nhắc",
+  "sentences_other": "{{total}} câu nhắc",
+  "months": "Kỳ {{months}}",
+  "list": {
+    "title": "Bút toán nhập bù",
+    "import": "Nhập bút toán",
+    "subtitle": "Pháp nhân: {{company}} · nhập bù bút toán các kỳ từ {{from}} tới {{to}}",
+    "subtitleNoRange": "Pháp nhân: {{company}} · không có kỳ nào cần nhập bù",
+    "imports": "Các lần nhập",
+    "count_one": "{{total}} lần nhập",
+    "count_other": "{{total}} lần nhập",
+    "column": {
+      "file": "Tệp",
+      "months": "Kỳ trong tệp",
+      "uploader": "Người nhập",
+      "time": "Thời điểm nhập",
+      "entries": "Số bút toán",
+      "status": "Trạng thái"
+    },
+    "open": "Mở lần nhập tệp {{fileName}}",
+    "empty": "Chưa có lần nhập nào"
+  },
+  "dialog": {
+    "title": "Nhập bút toán",
+    "description": "Chọn tệp Excel theo mẫu của Finny. Mỗi dòng trong tệp là một cặp Nợ, Có",
+    "file": {
+      "label": "Tệp Excel",
+      "choose": "Chọn tệp .xlsx",
+      "required": "Chưa chọn Tệp Excel. Hãy chọn Tệp Excel"
+    },
+    "template": "Tải mẫu tệp",
+    "cancel": "Hủy",
+    "import": "Nhập",
+    "importing": "Đang nhập…"
+  },
+  "file": {
+    "wrongType": "Tệp {{fileName}} không đúng loại. Hãy chọn tệp Excel",
+    "oldExcel": "Tệp {{fileName}} không đúng loại. Hãy chọn tệp Excel .xlsx",
+    "tooLarge": "Tệp {{fileName}} lớn hơn 10 MB. Hãy giảm dung lượng, chia thành nhiều tệp hoặc chọn tệp khác",
+    "unsafe": "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác",
+    "notUploaded": "Tải tệp không thành công. Hãy thử lại",
+    "issue": {
+      "NOT_ONE_SHEET": "Tệp không phải Excel một trang. Hãy tải mẫu tệp và nhập lại",
+      "COLUMNS_MISSING": "Tệp thiếu cột {{columns}}. Hãy tải mẫu tệp và nhập lại",
+      "COLUMN_REPEATED": "Tệp có hai cột {{column}}. Hãy tải mẫu tệp và nhập lại",
+      "TOO_MANY_ROWS": "Tệp có {{rowCount}} dòng, tối đa {{max}} dòng. Hãy chia thành nhiều tệp, mỗi tệp một lần nhập",
+      "NO_ROWS": "Tệp chưa có dòng dữ liệu nào. Hãy điền số liệu vào tệp mẫu rồi nhập lại"
+    }
+  },
+  "row": {
+    "sentence": "Dòng {{rowNo}} của tệp: {{sentence}}",
+    "sentenceOfFile": "Dòng {{rowNo}} của tệp {{fileName}}: {{sentence}}"
+  },
+  "check": {
+    "crumb": "Kiểm tệp nhập",
+    "cancel": "Hủy",
+    "make": "Lập bút toán Nháp",
+    "making": "Đang lập…",
+    "size": "{{documents}}, {{rows}}",
+    "openAccounts_one": "{{total}} tài khoản trong tệp chưa có tài khoản Finny",
+    "openAccounts_other": "{{total}} tài khoản trong tệp chưa có tài khoản Finny",
+    "openAccountsHint": "Chọn tài khoản Finny cho các dòng có nhãn Chưa có tài khoản Finny rồi bấm Lập bút toán Nháp",
+    "sameAccounts_one": "{{total}} dòng của tệp có tài khoản Nợ và tài khoản Có trùng nhau",
+    "sameAccounts_other": "{{total}} dòng của tệp có tài khoản Nợ và tài khoản Có trùng nhau",
+    "sameAccountsHint": "Chọn lại một trong hai tài khoản ở các dòng có nhãn Cần chọn lại rồi bấm Lập bút toán Nháp",
+    "noOpenAccount": "Không có dòng nào cần chọn tài khoản Finny",
+    "gone": "Kết quả kiểm tệp không còn. Hãy nhập lại tệp",
+    "back": "Về danh sách lần nhập",
+    "reminders": "Chỉ nhắc",
+    "marks": "Dòng thiếu thông tin"
+  },
+  "accounts": {
+    "title": "Tài khoản trong tệp",
+    "count_one": "{{total}} tài khoản",
+    "count_other": "{{total}} tài khoản",
+    "column": {
+      "code": "Tài khoản trong tệp",
+      "name": "Tên trong tệp",
+      "rows": "Số dòng",
+      "account": "Tài khoản Finny",
+      "status": "Trạng thái"
+    },
+    "emptyCode": "Để trống",
+    "placeholder": "Chọn tài khoản Finny",
+    "matched": "Đã khớp",
+    "open": "Chưa có tài khoản Finny",
+    "same": "Cần chọn lại",
+    "apart_one": "{{total}} dòng chọn riêng",
+    "apart_other": "{{total}} dòng chọn riêng",
+    "ofLine": "Tài khoản Finny của {{code}}",
+    "ofRow": "Tài khoản Finny của dòng {{rowNo}}, bên {{side}}",
+    "side": {
+      "DEBIT": "Nợ",
+      "CREDIT": "Có"
+    },
+    "sideLabel": "Bên {{side}}",
+    "expand": "Chọn riêng từng dòng của {{code}}",
+    "row": "Dòng {{rowNo}}",
+    "rowDetail": "Chứng từ {{documentNumber}} · bên {{side}} · {{amount}}",
+    "rowDetailNoNumber": "Bên {{side}} · {{amount}}",
+    "moreRows": "{{rows}} và {{total}} dòng khác",
+    "save": "Lưu vào bảng tra"
+  },
+  "ask": {
+    "MISA_ACCOUNT_UNMAPPED": "tài khoản MISA cũ {{accountCode}} chưa đổi được sang tài khoản Finny. Hãy chọn tài khoản Finny",
+    "MISA_ACCOUNT_MISSING_DEBIT": "tài khoản MISA cũ bên Nợ để trống. Hãy chọn tài khoản Finny",
+    "MISA_ACCOUNT_MISSING_CREDIT": "tài khoản MISA cũ bên Có để trống. Hãy chọn tài khoản Finny",
+    "ACCOUNT_UNUSABLE": "tài khoản Finny {{accountCode}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng",
+    "ACCOUNT_UNUSABLE_suggested": "tài khoản Finny {{accountCode}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng, như {{suggestedCode}}",
+    "SAME_ACCOUNT": "tài khoản Nợ và tài khoản Có cùng là {{accountCode}}. Hãy chọn lại một trong hai tài khoản"
+  },
+  "unkept": {
+    "OWN_ACCOUNT": "Tài khoản {{accountCode}} là tài khoản riêng của {{companyName}} nên không lưu vào bảng tra. Lựa chọn chỉ dùng cho lần nhập này",
+    "CODE_UNKNOWN": "Tài khoản MISA cũ {{misaAccountCode}} không có trong bảng tra nên không lưu được. Lựa chọn chỉ dùng cho lần nhập này",
+    "CHOICES_DIFFER": "Các dòng của tài khoản MISA cũ {{misaAccountCode}} chọn tài khoản Finny khác nhau nên không lưu vào bảng tra. Lựa chọn chỉ dùng cho lần nhập này",
+    "LOOKUP_KEPT": "Bảng tra đã có tài khoản Finny cho tài khoản MISA cũ {{misaAccountCode}} nên không ghi đè. Lựa chọn {{accountCode}} chỉ dùng cho lần nhập này"
+  },
+  "made": {
+    "entries_one": "Đã nhập tệp {{fileName}} của {{company}}, {{total}} bút toán nháp",
+    "entries_other": "Đã nhập tệp {{fileName}} của {{company}}, {{total}} bút toán nháp",
+    "entriesAndMerged": "{{entries}}, gộp {{merged}} chứng từ vào bút toán Nháp đã có",
+    "merged": "Đã nhập tệp {{fileName}} của {{company}}, gộp {{merged}} chứng từ vào bút toán Nháp đã có",
+    "next": "Hãy so tổng với tệp rồi ghi sổ lần nhập"
+  },
+  "duplicate": {
+    "title": "Số chứng từ {{documentNumber}} trùng bút toán Nháp",
+    "card": "Số chứng từ trùng bút toán Nháp",
+    "document": "Chứng từ {{documentNumber}} (dòng {{rowNo}} của tệp)",
+    "number": "số chứng từ {{documentNumber}} của {{voucherType}} năm {{year}} đã có ở {{place}}",
+    "posted": "{{number}}, bút toán {{entryNumber}} đã ghi sổ. Hệ thống tạo bút toán riêng. Hãy kiểm lại số chứng từ nếu nhập trùng",
+    "draft": "{{number}}. Hãy chọn gộp vào bút toán Nháp đó hoặc tạo bút toán riêng",
+    "refused": "{{number}}, {{reason}}. Hệ thống tạo bút toán riêng",
+    "placeDraft": "bút toán Nháp của {{company}}",
+    "placeImport": "lần nhập tệp {{fileName}}",
+    "refusal": {
+      "OTHER_CURRENCY": "bút toán Nháp đó dùng loại tiền khác nên không gộp được",
+      "TOO_MANY_LINES": "gộp vào bút toán Nháp đó thì quá {{max}} dòng nên không gộp được",
+      "PERIOD_LOCKED": "kỳ {{period}} của bút toán Nháp đó đã khóa nên không gộp được",
+      "EDIT_NOT_ALLOWED": "bạn không có quyền Sửa nên không gộp được"
+    },
+    "merge": "Gộp vào bút toán Nháp đó",
+    "mergeOne": "Gộp vào bút toán Nháp đó: ngày chứng từ {{date}}, tổng tiền {{total}}",
+    "mergeOneMasked": "Gộp vào bút toán Nháp đó: ngày chứng từ {{date}}",
+    "separate": "Tạo bút toán riêng",
+    "otherDays": "Các cặp của chứng từ sẽ theo ngày của bút toán Nháp"
+  },
+  "reminder": {
+    "ACCOUNT_NOT_IN_LOOKUP": "tài khoản Finny {{accountCode}} chưa ứng với tài khoản MISA cũ {{misaAccountCode}}. Hãy kiểm lại nếu ghi nhầm",
+    "VOUCHER_TYPE_DIFFERS": "số chứng từ {{documentNumber}} có loại chứng từ {{value}}, khác dòng {{firstRowNo}} của tệp là {{firstValue}}. Hệ thống tạo hai bút toán riêng. Hãy kiểm lại loại chứng từ của dòng {{firstRowNo}} và dòng {{rowNo}} nếu nhập nhầm",
+    "DOCUMENT_DATE_DIFFERS": "số chứng từ {{documentNumber}} có ngày chứng từ {{value}}, khác dòng {{firstRowNo}} của tệp là {{firstValue}}. Hệ thống tạo hai bút toán riêng. Hãy kiểm lại ngày chứng từ của dòng {{firstRowNo}} và dòng {{rowNo}} nếu nhập nhầm",
+    "POSTING_DATE_DIFFERS": "số chứng từ {{documentNumber}} có ngày hạch toán {{value}}, khác dòng {{firstRowNo}} của tệp là {{firstValue}}. Hệ thống tạo hai bút toán riêng. Hãy kiểm lại ngày hạch toán của dòng {{firstRowNo}} và dòng {{rowNo}} nếu nhập nhầm",
+    "CURRENCY_DIFFERS": "số chứng từ {{documentNumber}} có loại tiền {{value}}, khác dòng {{firstRowNo}} của tệp là {{firstValue}}. Hệ thống tạo hai bút toán riêng. Hãy kiểm lại loại tiền của dòng {{firstRowNo}} và dòng {{rowNo}} nếu nhập nhầm",
+    "DEPARTMENT_ON_BOTH_SIDES": "bên Nợ {{debitAccountCode}} và bên Có {{creditAccountCode}} cùng nhận phòng ban {{departmentCode}}. Hãy sửa ở bút toán Nháp nếu hai bên khác nhau",
+    "EXPENSE_ITEM_ON_BOTH_SIDES": "bên Nợ {{debitAccountCode}} và bên Có {{creditAccountCode}} cùng nhận hạng mục chi phí {{name}}. Hãy sửa ở bút toán Nháp nếu hai bên khác nhau",
+    "emptyCell": "để trống"
+  },
+  "unused": {
+    "byAccount": "ô {{column}} ghi {{value}} đã bị bỏ, vì tài khoản {{accounts}} không dùng ô này",
+    "byAccounts": "ô {{column}} ghi {{value}} đã bị bỏ, vì tài khoản {{accounts}} đều không dùng ô này",
+    "inDong": "ô {{column}} ghi {{value}} đã bị bỏ, vì bút toán Nháp là tiền Việt. Hãy chọn loại tiền rồi nhập lại số này ở bút toán Nháp nếu là ngoại tệ"
+  },
+  "skipped": {
+    "title": "Chứng từ bị bỏ qua",
+    "column": {
+      "documentNumber": "Số chứng từ",
+      "row": "Dòng của tệp",
+      "reason": "Lý do"
+    },
+    "noNumber": "Để trống",
+    "numberTooLong": "Quá dài",
+    "download": "Tải tệp lỗi",
+    "downloadFailed": "Tải tệp lỗi không thành công. Hãy thử lại",
+    "total": "Tổng tiền của chứng từ bị bỏ qua: {{total}}",
+    "totalOfSome_one": "Tổng tiền của chứng từ bị bỏ qua: {{total}}, chưa gồm {{unread}} chứng từ có số tiền không đọc được",
+    "totalOfSome_other": "Tổng tiền của chứng từ bị bỏ qua: {{total}}, chưa gồm {{unread}} chứng từ có số tiền không đọc được",
+    "allOne": "Chứng từ duy nhất của tệp đã bị bỏ qua, chưa có bút toán Nháp nào",
+    "all": "Tất cả {{total}} chứng từ của tệp đã bị bỏ qua, chưa có bút toán Nháp nào",
+    "allNext": "Hãy sửa tệp theo lý do ở danh sách rồi nhập lại",
+    "sentence": "Chứng từ {{documentNumber}} (dòng {{rowNo}} của tệp) bị bỏ qua: {{reason}}",
+    "sentence_noNumber": "Chứng từ (dòng {{rowNo}} của tệp) bị bỏ qua: {{reason}}",
+    "periodLocked": "Kỳ {{period}} đã khóa, bỏ qua chứng từ {{documentNumber}} (dòng {{rowNo}} của tệp). Hãy nhờ Kế toán trưởng mở lại kỳ rồi nhập lại chứng từ này",
+    "periodLocked_noNumber": "Kỳ {{period}} đã khóa, bỏ qua chứng từ (dòng {{rowNo}} của tệp). Hãy nhờ Kế toán trưởng mở lại kỳ rồi nhập lại chứng từ này"
+  },
+  "fault": {
+    "CELL_IN_ERROR": "cột {{column}} đang báo lỗi {{error}}. Hãy sửa ô rồi nhập lại chứng từ này",
+    "CELL_IN_ERROR_unnamed": "cột {{column}} đang báo lỗi. Hãy sửa ô rồi nhập lại chứng từ này",
+    "FORMULA_WITHOUT_VALUE": "cột {{column}} có công thức chưa tính ra giá trị. Hãy mở tệp bằng Excel, lưu lại rồi nhập lại chứng từ này",
+    "DOCUMENT_DATE_INVALID": "ngày chứng từ để trống hoặc sai định dạng. Hãy điền ngày theo dd/mm/yyyy",
+    "DOCUMENT_DATE_OUT_OF_RANGE": "ngày chứng từ {{date}} nằm ngoài khoảng nhập bù, từ {{from}} tới {{to}}. Từ 01/2027 hãy lập bút toán ở Thêm bút toán",
+    "POSTING_DATE_INVALID": "ngày hạch toán sai định dạng. Hãy điền ngày theo dd/mm/yyyy",
+    "POSTING_DATE_OUT_OF_RANGE": "ngày hạch toán {{date}} nằm ngoài khoảng nhập bù, từ {{from}} tới {{to}}. Từ 01/2027 hãy lập bút toán ở Thêm bút toán",
+    "PERIOD_NOT_FOUND": "ngày {{date}} chưa thuộc kỳ kế toán nào. Hãy nhờ kế toán trưởng khai báo kỳ rồi nhập lại chứng từ này",
+    "DOCUMENT_NUMBER_TOO_LONG": "số chứng từ dài {{length}} ký tự, tối đa {{max}} ký tự. Hãy rút gọn số chứng từ rồi nhập lại chứng từ này",
+    "DESCRIPTION_TOO_LONG": "diễn giải dài {{length}} ký tự, tối đa {{max}} ký tự. Hãy rút gọn diễn giải rồi nhập lại chứng từ này",
+    "MISA_ACCOUNT_TOO_LONG": "tài khoản MISA cũ dài {{length}} ký tự, tối đa {{max}} ký tự. Hãy sửa ô rồi nhập lại chứng từ này",
+    "FUND_SOURCE_TOO_LONG": "mã nguồn tiền dài {{length}} ký tự, tối đa {{max}} ký tự. Hãy sửa mã rồi nhập lại chứng từ này",
+    "AMOUNT_INVALID": "số tiền không hợp lệ. Số tiền phải lớn hơn 0 và là số đồng nguyên",
+    "AMOUNT_TOO_LONG": "số tiền có {{digits}} chữ số, tối đa {{max}} chữ số. Hãy sửa số rồi nhập lại chứng từ này",
+    "FOREIGN_AMOUNT_INVALID": "số tiền nguyên tệ {{value}} không hợp lệ. Hãy sửa số rồi nhập lại chứng từ này",
+    "FOREIGN_AMOUNT_INVALID_masked": "số tiền nguyên tệ không hợp lệ. Hãy sửa số rồi nhập lại chứng từ này",
+    "FOREIGN_AMOUNT_TOO_MANY_DECIMALS": "số tiền nguyên tệ {{value}} có {{decimals}} chữ số thập phân, tối đa hai. Hãy sửa số rồi nhập lại chứng từ này",
+    "FOREIGN_AMOUNT_TOO_MANY_DECIMALS_masked": "số tiền nguyên tệ có {{decimals}} chữ số thập phân, tối đa hai. Hãy sửa số rồi nhập lại chứng từ này",
+    "three": "ba",
+    "FOREIGN_AMOUNT_TOO_LONG": "số tiền nguyên tệ có {{digits}} chữ số phần nguyên, tối đa {{max}}. Hãy sửa số rồi nhập lại chứng từ này",
+    "TOO_MANY_ROWS": "chứng từ có {{rowCount}} dòng, tối đa {{max}} dòng. Hãy gộp bớt dòng rồi nhập lại chứng từ này",
+    "MISA_ACCOUNT_UNMAPPED": "chưa chọn tài khoản Finny cho tài khoản MISA cũ {{misaAccountCode}}. Hãy chọn rồi nhập lại chứng từ này",
+    "MISA_ACCOUNT_MISSING_DEBIT": "tài khoản MISA cũ bên Nợ để trống, chưa chọn tài khoản Finny. Hãy chọn rồi nhập lại chứng từ này",
+    "MISA_ACCOUNT_MISSING_CREDIT": "tài khoản MISA cũ bên Có để trống, chưa chọn tài khoản Finny. Hãy chọn rồi nhập lại chứng từ này",
+    "ACCOUNT_UNUSABLE": "tài khoản Finny {{accountCode}} không dùng được, chưa chọn lại. Hãy chọn tài khoản chi tiết nhất đang dùng rồi nhập lại chứng từ này",
+    "SAME_ACCOUNT": "tài khoản Nợ và tài khoản Có cùng là {{accountCode}}. Hãy chọn lại một trong hai tài khoản rồi nhập lại chứng từ này"
+  },
+  "mark": {
+    "DOCUMENT_NUMBER_MISSING": "thiếu số chứng từ. Hãy điền số trên chứng từ gốc trước khi ghi sổ",
+    "VOUCHER_TYPE_MISSING": "thiếu loại chứng từ. Hãy chọn loại chứng từ đang dùng ở FIN-02 trước khi ghi sổ",
+    "VOUCHER_TYPE_UNUSABLE": "loại chứng từ {{name}} không dùng được. Hãy chọn loại chứng từ đang dùng ở FIN-02 trước khi ghi sổ",
+    "PARTY_MISSING_DEBIT": "tài khoản {{accountCode}} bắt buộc có đối tượng mà ô Đối tượng Nợ để trống. Hãy điền mã đối tác hoặc mã nhân viên trước khi ghi sổ",
+    "PARTY_MISSING_CREDIT": "tài khoản {{accountCode}} bắt buộc có đối tượng mà ô Đối tượng Có để trống. Hãy điền mã đối tác hoặc mã nhân viên trước khi ghi sổ",
+    "EMPLOYEE_MISSING_DEBIT": "tài khoản {{accountCode}} bắt buộc có đối tượng mà ô Đối tượng Nợ để trống. Hãy điền mã nhân viên trước khi ghi sổ",
+    "EMPLOYEE_MISSING_CREDIT": "tài khoản {{accountCode}} bắt buộc có đối tượng mà ô Đối tượng Có để trống. Hãy điền mã nhân viên trước khi ghi sổ",
+    "FUND_SOURCE_MISSING_DEBIT": "tài khoản {{accountCode}} bắt buộc có nguồn tiền mà ô Nguồn tiền Nợ để trống. Hãy điền mã nguồn tiền trước khi ghi sổ",
+    "FUND_SOURCE_MISSING_CREDIT": "tài khoản {{accountCode}} bắt buộc có nguồn tiền mà ô Nguồn tiền Có để trống. Hãy điền mã nguồn tiền trước khi ghi sổ",
+    "DEPARTMENT_MISSING": "tài khoản {{accountCode}} bắt buộc phòng ban mà ô Phòng ban để trống. Hãy điền mã phòng ban trước khi ghi sổ",
+    "EXPENSE_ITEM_MISSING": "tài khoản {{accountCode}} bắt buộc hạng mục chi phí mà ô Hạng mục chi phí để trống. Hãy điền tên hạng mục chi phí trước khi ghi sổ",
+    "PARTY_UNUSABLE": "mã đối tượng {{partyCode}} không dùng được ở {{company}}. Hãy thêm đối tác ở FIN-03, hoặc nhờ người giữ vai trò Nhân sự thêm hồ sơ nhân viên, hoặc chọn mã khác",
+    "EMPLOYEE_REQUIRED": "tài khoản {{accountCode}} chỉ nhận mã nhân viên. Hãy điền mã nhân viên của {{company}}",
+    "FUND_SOURCE_UNUSABLE": "nguồn tiền {{fundSourceCode}} không dùng được. Hãy điền mã nguồn tiền đang dùng ở FIN-02",
+    "FUND_SOURCE_OF_OTHER_ACCOUNT": "nguồn tiền {{fundSourceCode}} không gắn với tài khoản {{accountCode}}. Hãy điền mã nguồn tiền của tài khoản {{accountCode}}",
+    "FUND_SOURCE_OF_OTHER_CURRENCY": "nguồn tiền {{fundSourceCode}} dùng loại tiền {{fundSourceCurrency}}, khác loại tiền {{currencyCode}} của chứng từ. Hãy điền mã nguồn tiền đúng loại tiền",
+    "DEPARTMENT_UNUSABLE": "phòng ban {{departmentCode}} không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01",
+    "EXPENSE_ITEM_UNUSABLE": "hạng mục chi phí {{name}} không dùng được. Hãy điền tên hạng mục chi phí đang dùng ở FIN-02",
+    "CURRENCY_UNUSABLE": "loại tiền {{currencyCode}} không dùng được. Hãy điền mã loại tiền đang dùng ở FIN-02",
+    "CURRENCY_MISSING": "tài khoản {{accountCode}} bắt buộc có loại tiền mà ô Loại tiền để trống. Hãy điền mã loại tiền đang dùng ở FIN-02 trước khi ghi sổ",
+    "CURRENCY_IS_DONG": "tài khoản {{accountCode}} chỉ dùng với loại tiền ngoại tệ mà ô Loại tiền ghi VND. Hãy điền mã loại tiền ngoại tệ đang dùng ở FIN-02 trước khi ghi sổ",
+    "FOREIGN_AMOUNT_MISSING": "tài khoản {{accountCode}} bắt buộc có số nguyên tệ lớn hơn 0 khi loại tiền là {{currencyCode}}. Hãy điền số tiền nguyên tệ lớn hơn 0 trước khi ghi sổ",
+    "DUE_DATE_INVALID": "hạn thanh toán sai định dạng. Hãy điền ngày theo dd/mm/yyyy",
+    "DUE_DATE_BEFORE_DOCUMENT_DATE": "hạn thanh toán {{dueDate}} trước ngày chứng từ {{documentDate}}. Hãy điền hạn từ ngày chứng từ trở đi"
+  },
+  "entryMarks": {
+    "title_one": "Bút toán còn {{total}} chỗ cần bổ sung trước khi ghi sổ",
+    "title_other": "Bút toán còn {{total}} chỗ cần bổ sung trước khi ghi sổ",
+    "unknown": "Bút toán chưa đủ điều kiện ghi sổ",
+    "dismiss": "Đã kiểm, bỏ dấu",
+    "dismissOf": "Đã kiểm, bỏ dấu: {{sentence}}",
+    "dismissed": "Đã bỏ dấu dòng {{rowNo}} của tệp",
+    "dismissedOfFile": "Đã bỏ dấu dòng {{rowNo}} của tệp {{fileName}}",
+    "misaAccount": "Tài khoản MISA cũ"
+  },
+  "detail": {
+    "title_draft": "{{fileName}} — bút toán Nháp",
+    "title_posted": "{{fileName}} — bút toán",
+    "taken_one": "đã nhập {{total}} chứng từ",
+    "taken_other": "đã nhập {{total}} chứng từ",
+    "leftOut_one": "bỏ qua {{total}} chứng từ",
+    "leftOut_other": "bỏ qua {{total}} chứng từ",
+    "takenAndLeftOut": "{{taken}}, {{leftOut}}",
+    "partlyPosted": "Đã ghi sổ {{posted}} bút toán, còn {{draft}} bút toán Nháp",
+    "downloadFile": "Tải tệp {{fileName}}",
+    "cancelledBy": "Hủy bởi {{name}} lúc {{time}}",
+    "cancelReason": "Lý do hủy: {{reason}}",
+    "hasPayrollImport": "Tháng này đã có lương nhập bù, kiểm để tránh ghi hai lần",
+    "notFound": {
+      "title": "Không tìm thấy lần nhập này ở {{company}}",
+      "back": "Về danh sách lần nhập"
+    },
+    "issues": {
+      "draft": "Nháp · {{number}}",
+      "ofDocument": "Chứng từ {{documentNumber}} (dòng {{rowNo}} của tệp): {{sentence}}",
+      "ofDocumentOfFile": "Chứng từ {{documentNumber}} (dòng {{rowNo}} của tệp {{fileName}}): {{sentence}}",
+      "lineAmount": "Bút toán có dòng chưa đúng. Hãy nhập một bên Nợ hoặc Có, số tiền lớn hơn 0",
+      "periodLocked": "Kỳ {{period}} đã khóa. Hãy nhờ Kế toán trưởng mở lại kỳ rồi ghi sổ tiếp",
+      "unknown": "Bút toán chưa đủ điều kiện ghi sổ. Hãy mở bút toán để xem",
+      "column": {
+        "entry": "Bút toán",
+        "row": "Dòng của tệp"
+      },
+      "waiting": {
+        "title": "Dòng cần bổ sung trước khi ghi sổ",
+        "count_one": "{{total}} chỗ",
+        "count_other": "{{total}} chỗ",
+        "column": "Cần bổ sung"
+      },
+      "tried": {
+        "title": "Lỗi khi ghi sổ",
+        "count_one": "{{total}} lỗi",
+        "count_other": "{{total}} lỗi",
+        "column": "Lỗi"
+      }
+    },
+    "entries": {
+      "draftTitle": "Bút toán Nháp của lần nhập",
+      "title": "Bút toán của lần nhập",
+      "column": {
+        "entryNumber": "Số bút toán",
+        "documentNumber": "Số chứng từ",
+        "date": "Ngày",
+        "description": "Diễn giải",
+        "total": "Tổng tiền",
+        "status": "Trạng thái"
+      },
+      "noNumber": "Chưa có số",
+      "open": "Mở bút toán {{name}}",
+      "openUnnumbered": "Chưa có số, mở bút toán {{name}}",
+      "total": "Tổng",
+      "sides": "Tổng Nợ {{total}} · Tổng Có {{total}}",
+      "empty": "Lần nhập không có bút toán nào"
+    },
+    "merged": {
+      "title": "Chứng từ đã gộp vào bút toán Nháp đã có",
+      "column": {
+        "documentNumber": "Số chứng từ",
+        "rows": "Dòng của tệp",
+        "entry": "Bút toán nhận",
+        "total": "Tổng tiền"
+      },
+      "draft": "Nháp · {{documentNumber}}",
+      "deleted": "Bút toán nhận đã bị xóa",
+      "takenOut": "Đã gỡ khỏi {{entry}}"
+    }
+  },
+  "record": "Lần nhập tệp {{fileName}}",
+  "action": {
+    "post": {
+      "open": "Ghi sổ lần nhập",
+      "title_one": "Ghi sổ {{total}} bút toán nhập bù của {{company}}?",
+      "title_other": "Ghi sổ {{total}} bút toán nhập bù của {{company}}?",
+      "close": "Không",
+      "confirm": "Ghi sổ",
+      "pending": "Đang ghi sổ…",
+      "done_one": "Đã ghi sổ {{total}} bút toán nhập bù của {{company}}",
+      "done_other": "Đã ghi sổ {{total}} bút toán nhập bù của {{company}}",
+      "number": "số {{number}}",
+      "numbers": "từ {{first}} đến {{last}}",
+      "doneWithNumbers": "{{done}}, {{numbers}}",
+      "leftOne": "Còn 1 bút toán chưa ghi sổ, đang giữ Nháp. Hãy bổ sung theo lỗi của bút toán đó rồi ghi sổ tiếp",
+      "leftMany": "Còn {{total}} bút toán chưa ghi sổ, đang giữ Nháp. Hãy bổ sung theo lỗi của từng bút toán rồi ghi sổ tiếp",
+      "none": "Chưa ghi sổ được bút toán nào của lần nhập",
+      "noneHint": "Hãy bổ sung theo các lỗi ở danh sách rồi ghi sổ tiếp",
+      "failed": "Ghi sổ lần nhập không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
+    },
+    "delete": {
+      "open": "Xóa lần nhập",
+      "title": "Xóa lần nhập tệp {{fileName}}?",
+      "description": "Các bút toán nháp chưa có số nên xóa hẳn",
+      "descriptionEmpty": "Lần nhập không có bút toán nào",
+      "close": "Không",
+      "confirm": "Xóa",
+      "pending": "Đang xóa…",
+      "done": "Đã xóa lần nhập tệp {{fileName}} của {{company}}",
+      "failed": "Xóa lần nhập không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
+    },
+    "cancel": {
+      "open": "Hủy lần nhập",
+      "title": "Hủy lần nhập tệp {{fileName}}?",
+      "description": "Các bút toán của lần nhập sẽ Đã hủy, không khôi phục được",
+      "drafts_one": "{{total}} bút toán Nháp còn lại của lần nhập sẽ bị xóa hẳn",
+      "drafts_other": "{{total}} bút toán Nháp còn lại của lần nhập sẽ bị xóa hẳn",
+      "close": "Không",
+      "confirm": "Hủy lần nhập",
+      "pending": "Đang hủy…",
+      "done_one": "Đã hủy lần nhập tệp {{fileName}} của {{company}}, {{total}} bút toán",
+      "done_other": "Đã hủy lần nhập tệp {{fileName}} của {{company}}, {{total}} bút toán",
+      "periodLocked": "Kỳ {{period}} đã khóa nên chưa hủy được lần nhập tệp {{fileName}}. Hãy nhờ Kế toán trưởng mở lại kỳ rồi hủy",
+      "blocked": "Chưa hủy được lần nhập tệp {{fileName}} vì bút toán {{entries}} không hủy được. Hãy mở bút toán để xem",
+      "failed": "Hủy lần nhập không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "reason": {
+        "label": "Lý do",
+        "placeholder": "Nhập lý do",
+        "required": "Chưa nhập Lý do. Hãy nhập Lý do"
+      }
+    },
+    "shared": {
+      "takenIn": "Chứng từ {{documents}} của tệp {{fileName}} đã gộp vào lần nhập này cũng mất theo",
+      "takenInUnnumbered": "Các dòng của tệp {{fileName}} đã gộp vào lần nhập này cũng mất theo",
+      "kept": "Các dòng của tệp đã gộp vào bút toán {{entries}} vẫn giữ nguyên",
+      "more": "{{names}} và {{total}} mục khác"
+    }
+  },
+  "errorFile": {
+    "sheet": "Bút toán nhập bù",
+    "column": "Lỗi"
+  }
+}

@@ -6,6 +6,7 @@ import { createPartnerImport, getPartnerImportErrorRows, resolvePartnerImportRow
 import {
   isPageOfList,
   isPartnerImportRunning,
+  partnerImportAccountNoteListOptions,
   partnerImportAssignedCodeListOptions,
   partnerImportDetailOptions,
   partnerImportKeys,
@@ -17,6 +18,7 @@ import {
 
 import type {
   IPartnerImport,
+  IPartnerImportAccountNoteQuery,
   IPartnerImportAssignedCodeQuery,
   IPartnerImportListQuery,
   IPartnerImportPendingRowQuery,
@@ -134,22 +136,44 @@ export const usePartnerImportAssignedCodesQuery = (
     enabled: isFinished(partnerImport),
   });
 
+/**
+ * "Dòng chưa thêm được tài khoản ngân hàng". Asked for once the import has finished; a page stays
+ * shown while another one is read.
+ */
+export const usePartnerImportAccountNotesQuery = (
+  partnerImport: IPartnerImport | undefined,
+  filter: IPartnerImportAccountNoteQuery,
+) => {
+  const options = partnerImportAccountNoteListOptions(partnerImport?.id ?? '', filter);
+  return useQuery({
+    ...options,
+    enabled: isFinished(partnerImport),
+    placeholderData: keepPageOf(options.queryKey),
+  });
+};
+
 /** "Tải tệp lỗi": reads the rows of the error file afresh each time the button is pressed. */
 export const usePartnerImportErrorRowsMutation = () =>
   useMutation({ mutationFn: getPartnerImportErrorRows });
 
 /**
  * "Tải lên": the new import is cached as it came. The list is read again even without an answer:
- * after a timeout or a 5xx the import may have been saved all the same.
+ * after a timeout or a 5xx the import may have been saved all the same. The failure is told at once,
+ * before that read ends.
  */
 export const useCreatePartnerImportMutation = () => {
   const queryClient = useQueryClient();
+  const readListsAgain = async (): Promise<void> =>
+    queryClient.invalidateQueries({ queryKey: partnerImportKeys.lists() });
   return useMutation({
     mutationFn: createPartnerImport,
-    onSuccess: (created) => {
+    onSuccess: async (created) => {
       queryClient.setQueryData(partnerImportKeys.detail(created.id), created);
+      await readListsAgain();
     },
-    onSettled: async () => queryClient.invalidateQueries({ queryKey: partnerImportKeys.lists() }),
+    onError: () => {
+      void readListsAgain();
+    },
   });
 };
 
@@ -167,9 +191,9 @@ export const usePartnerImportPendingCountQuery = () =>
   });
 
 /**
- * A decision moves the counts of its import and may create a partner or an alias. A row someone
- * else decided first (`PARTNER_IMPORT_ROW_DECIDED`) leaves the list too, so both outcomes read the
- * rows again.
+ * A decision moves the counts of its import and may create a partner, or leave one another name and
+ * an old code. A row someone else decided first (`PARTNER_IMPORT_ROW_DECIDED`) leaves the list too,
+ * so both outcomes read the rows again.
  */
 export const useResolvePartnerImportRowMutation = () => {
   const queryClient = useQueryClient();

@@ -70,7 +70,13 @@
     "DEFAULT_ACCOUNT_ANY": "The default account of line {{detail}}",
     "CURRENCY": "Currency {{name}}",
     "CASH_SOURCE": "Cash source {{name}}",
-    "ACCOUNTING_REGULATION": "Regulation {{name}}"
+    "ACCOUNTING_REGULATION": "Regulation {{name}}",
+    "PARTNER": "Partner {{name}}",
+    "PARTNER_ALIAS": "The other name {{name}}",
+    "PARTNER_OLD_CODE": "The old code {{name}}",
+    "PARTNER_BANK_ACCOUNT": "The {{name}} account ending in {{detail}}",
+    "PARTNER_COMPANY_SETTING": "The settings row of {{name}} at {{detail}}",
+    "PARTNER_GROUP": "Partner group {{name}}"
   },
   "notFound": {
     "title": "Page not found",
@@ -161,7 +167,7 @@
   },
   "validation": {
     "required": "This field is required",
-    "email": "Invalid email address",
+    "email": "The email is not in the right format. Enter it like ketoan@congty.vn",
     "min": "At least {{count}} characters",
     "positive": "Must be greater than 0",
     "dateInvalid": "{{field}} is not valid. Enter the date as dd/mm/yyyy"
@@ -247,7 +253,8 @@
     }
   },
   "input": {
-    "cut": "{{field}} takes at most {{max}} characters, the rest was cut off. Please check it"
+    "cut": "{{field}} takes at most {{max}} characters, the rest was cut off. Please check it",
+    "tooLong": "{{field}} takes at most {{max}} characters. Shorten it"
   },
   "money": {
     "vnd": "{{amount}} đ"
@@ -260,6 +267,7 @@
     "count": "{{count}} entries, newest first",
     "empty": "No changes yet",
     "emptyInRange": "No changes in the chosen dates",
+    "valuesHidden": "You do not have permission to see the figures of this module. Ask someone with View permission there to look them up for you",
     "invalidDay": "{{field}} is not a valid date. Enter it as dd/mm/yyyy",
     "daysOrder": "The start date must be before or equal to the end date. Choose again",
     "column": {
@@ -293,10 +301,20 @@
       "voucherTypes": "Voucher types",
       "numberingRules": "Document numbering",
       "partners": "Partner directory",
+      "partnerImport": "Import partners from Excel",
+      "partnerMergeSuggestions": "Partner merge suggestions",
       "sampleEntries": "Sample transactions",
       "defaultAccounts": "Default accounts",
       "reportLines": "Report lines",
       "cashFlowMappings": "Cash flow mapping"
     }
+  },
+  "list": {
+    "noMatch": "No matching results"
+  },
+  "workbook": {
+    "UPLOAD_WORKBOOK_UNREADABLE": "Finny cannot read this file. Open it in Excel, save it as .xlsx, then choose it again",
+    "UPLOAD_WORKBOOK_TOO_HEAVY": "Finny cannot read this file: it has rows or columns too far from the table. Delete them, save the file, then choose it again",
+    "UPLOAD_WORKBOOK_LOCKED": "Finny cannot read this file: a password opens it. Remove the password, save the file, then choose it again"
   }
 }

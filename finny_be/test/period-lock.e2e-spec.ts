@@ -111,16 +111,17 @@ describe('Locking a period (e2e)', () => {
     return type;
   };
 
-  const addDecember = (): Promise<AccountingPeriod> =>
+  const addPeriod = (number: number, from: string, to: string): Promise<AccountingPeriod> =>
     app.prisma.accountingPeriod.create({
       data: {
         companyId: books.company.id,
         fiscalYearId: books.year.id,
-        number: 12,
-        startDate: toDateColumn('2027-12-01'),
-        endDate: toDateColumn('2027-12-31'),
+        number,
+        startDate: toDateColumn(from),
+        endDate: toDateColumn(to),
       },
     });
+  const addDecember = () => addPeriod(12, '2027-12-01', '2027-12-31');
 
   const readSequences = (documentTypeId: string) =>
     app.prisma.documentNumberSequence.findMany({
@@ -368,7 +369,14 @@ describe('Locking a period (e2e)', () => {
       const { entry } = savedJournalEntrySchema.parse(late.data);
       const refused = await api.post(entry.id, entry.version);
       expect(issuesRefusalSchema.parse(refused.body).details).toEqual([
-        expect.objectContaining({ code: EJournalIssueCode.DocumentSequenceClosed }),
+        expect.objectContaining({
+          code: EJournalIssueCode.DocumentSequenceClosed,
+          params: {
+            documentTypeName: 'Phiếu thu',
+            cycleKey: '2027-01',
+            lockedPeriod: '2027-01',
+          },
+        }),
       ]);
     });
 
@@ -395,6 +403,38 @@ describe('Locking a period (e2e)', () => {
 
       await reopenPeriod(app, december);
       expect(await readSequences(books.voucherType.id)).toEqual([]);
+    });
+
+    it('closes a year of fourteen periods with the last, not the twelfth nor a December before (QT-10 g)', async () => {
+      // The first fiscal year of a company, from 15/11/2027 to 31/12/2028.
+      await app.prisma.accountingPeriod.deleteMany({ where: { fiscalYearId: books.year.id } });
+      await app.prisma.fiscalYear.update({
+        where: { id: books.year.id },
+        data: {
+          year: 2028,
+          startDate: toDateColumn('2027-11-15'),
+          endDate: toDateColumn('2028-12-31'),
+        },
+      });
+      const lock = async (number: number, from: string, to: string) => {
+        const period = periodAskOf(clerk, (await addPeriod(number, from, to)).id);
+        return { period, sequences: (await lockOk(period)).sequences };
+      };
+
+      await lock(2, '2027-12-01', '2027-12-31');
+      await lock(12, '2028-10-01', '2028-10-31');
+      expect(await readSequences(books.voucherType.id)).toEqual([]);
+
+      const { period, sequences } = await lock(14, '2028-12-01', '2028-12-31');
+      expect(sequences).toContainEqual({
+        documentTypeId: books.voucherType.id,
+        documentTypeName: 'Phiếu kế toán',
+        cycleKey: '2028',
+        lastNumber: null,
+      });
+      expect(await readSequences(books.voucherType.id)).toEqual([
+        { cycleKey: '2028', lastIssued: 0, closedByPeriodId: period.periodId },
+      ]);
     });
 
     it('opens again with the period, and goes on from the last number', async () => {
@@ -475,7 +515,6 @@ describe('Locking a period (e2e)', () => {
             documentDate: entry.documentDate,
             description: entry.description,
             currencyCode: entry.currencyCode,
-            exchangeRate: entry.exchangeRate,
             templateId: null,
             inputMode: entry.inputMode,
             lines: consultingLines(books).map((line, index) => ({

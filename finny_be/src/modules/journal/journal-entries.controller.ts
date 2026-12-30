@@ -49,7 +49,6 @@ import { JournalDraftService } from './journal-draft.service';
 import { JournalEntryPreviewService } from './journal-entry-preview.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
 import { journalEntryErrors } from './journal-entry.errors';
-import { JournalPostingService } from './journal-posting.service';
 
 const { Fin13 } = EAuditModule;
 const ID_PARAM = new ParseUUIDPipe();
@@ -82,12 +81,15 @@ export const readIdempotencyKey = (raw: string | undefined): string | null => {
 export class JournalEntriesController {
   constructor(
     private readonly drafts: JournalDraftService,
-    private readonly posting: JournalPostingService,
     private readonly previews: JournalEntryPreviewService,
     private readonly reads: JournalEntryReadService,
   ) {}
 
-  /** 1.1: a new draft; `post: true` posts it right after (5.3). */
+  /**
+   * 1.1: a new draft; `post: true` posts it right after (5.3). A key sent again with the same entry
+   * is answered as the first time. Another content is saved over that draft, at the version
+   * `replacesVersion` says it is at; without one it is refused, 409 `JOURNAL_ENTRY_ALREADY_MADE`.
+   */
   @ApiEnvelope(SavedJournalEntryResponseDto, { status: HttpStatus.CREATED })
   @ApiErrors(HttpStatus.CONFLICT, HttpStatus.UNPROCESSABLE_ENTITY)
   @ApiHeader({ name: IDEMPOTENCY_KEY_HEADER, required: false })
@@ -173,7 +175,10 @@ export class JournalEntriesController {
     await this.drafts.remove({ user, audit, path }, id, dto.version);
   }
 
-  /** 2.1: a saved draft posted (UC 4.4). */
+  /**
+   * 2.1: a saved draft posted (UC 4.4). Sent again by whoever posted it, while nothing has changed the
+   * entry since, it is answered as the first time (FIN-01 mục 6 dòng 7 and 12).
+   */
   @ApiEnvelope(PostedJournalEntryResponseDto)
   @HttpCode(HttpStatus.OK)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT, HttpStatus.UNPROCESSABLE_ENTITY)
@@ -185,6 +190,6 @@ export class JournalEntriesController {
     @Body() dto: JournalEntryVersionDto,
     @AuditContext() audit: IAuditContext,
   ): Promise<IPostedJournalEntry> {
-    return this.posting.postEntry(user, { id, version: dto.version }, audit);
+    return this.drafts.post({ user, audit }, { id, version: dto.version });
   }
 }

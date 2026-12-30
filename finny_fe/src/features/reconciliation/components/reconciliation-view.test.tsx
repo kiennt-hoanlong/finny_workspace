@@ -1,20 +1,24 @@
 import {
   composePermissionCode,
   EAuditModule,
+  EDiscrepancyResolution,
+  EDiscrepancyStatus,
   EPermissionAction,
   EReconciliationRunKind,
   ERunDiscrepancyList,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  cleanNightlyRunFixture,
   earlierNightlyRunFixture,
   expectDayRefused,
   failedRecalculationRunFixture,
   findReconciliationRunDetailFixture,
   mindraFixture,
+  nightlyRunDetailFixture,
   nightlyRunFixture,
   recalculationRunFixture,
   recalculationRunWithRemainderFixture,
@@ -80,6 +84,15 @@ const rowsOf = async (name: string): Promise<string[]> => {
     );
 };
 
+/** Bước 6: the yellow line of the run of 28/01/2027. */
+const expectOpenRunNotice = (): void => {
+  const notice = screen.getByText('Lượt 28/01/2027 có 1 dòng lệch').closest('[role="status"]');
+  expect(notice).toHaveTextContent(
+    'Đã báo qua Lark cho người có quyền Xác nhận chênh lệch và gửi thông báo kiểm soát cho Tổng giám đốc. Kỳ 01/2027 và các kỳ sau chưa khóa được khi còn dòng lệch',
+  );
+  expect(notice).not.toHaveTextContent('dòng lệch.');
+};
+
 const listOf = (url: string): ERunDiscrepancyList =>
   new URL(url).searchParams.get('list') === ERunDiscrepancyList.Closed
     ? ERunDiscrepancyList.Closed
@@ -113,8 +126,9 @@ const recalculate = async (): Promise<void> => {
   await userEvent.click(screen.getByRole('button', { name: 'Tính lại số dư từ sổ' }));
   const dialog = screen.getByRole('dialog', { name: 'Tính lại số dư từ sổ' });
   expect(dialog).toHaveTextContent(
-    'Số dư đang lưu của Mindra ở mọi kỳ, kể cả kỳ đã khóa, sẽ được tính lại từ các dòng bút toán. Không bút toán nào bị sửa.',
+    'Số dư đang lưu của Mindra ở mọi kỳ, kể cả kỳ đã khóa, sẽ được tính lại từ các dòng bút toán. Không bút toán nào bị sửa',
   );
+  expect(dialog).not.toHaveTextContent('bị sửa.');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Tính lại' }));
 };
 
@@ -125,7 +139,7 @@ describe('ReconciliationView', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Đối soát số dư' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Kế toán' })).toHaveAttribute('href', '/ledger');
-    expect(await screen.findByText('Công ty: Mindra')).toBeInTheDocument();
+    expect(await screen.findByText('Pháp nhân: Mindra')).toBeInTheDocument();
     expect(await screen.findByRole('tab', { name: 'Dòng chưa xử lý · 1' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Lượt đối soát' })).toHaveAttribute(
       'aria-selected',
@@ -139,12 +153,7 @@ describe('ReconciliationView', () => {
     expect(await rowsOf(NIGHTLY_LINES)).toEqual([
       '01/2027 | 331 | DT00150 | 0 | 0 | 35.400.000 | 35.200.000 | 35.400.000 Có | 35.200.000 Có | -200.000 | Chưa xử lý',
     ]);
-    expect(screen.getByText('Lượt 28/01/2027 có 1 dòng lệch')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Đã báo qua Lark cho người có quyền Xác nhận chênh lệch và gửi thông báo kiểm soát cho Tổng giám đốc. Kỳ 01/2027 chưa khóa được khi còn dòng lệch.',
-      ),
-    ).toBeInTheDocument();
+    expectOpenRunNotice();
     expect(
       screen.getByRole('link', { name: 'Mở sổ cái tài khoản 331 kỳ 01/2027' }),
     ).toHaveAttribute(
@@ -154,9 +163,76 @@ describe('ReconciliationView', () => {
     expect(screen.getByText('Dòng 331 · DT00150 · lệch -200.000')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Đã tìm ra và sửa nguyên nhân bằng bút toán: bấm Đánh dấu đã xử lý. Bút toán đúng mà số dư lưu sai: bấm Tính lại số dư từ sổ',
+        'Số dư đã tự khớp ở lượt sau hoặc đã rõ nguyên nhân: bấm Đánh dấu đã xử lý. Số dư lưu sai: bấm Tính lại số dư từ sổ. Không lập bút toán để bù dòng lệch',
       ),
     ).toBeInTheDocument();
+  });
+
+  // Bước 6: one line, about the newest run with open lines, whichever run is on screen.
+  it.each(['', `?run=${cleanNightlyRunFixture.id}`, `?run=${earlierNightlyRunFixture.id}`])(
+    'keeps the yellow line about the newest run with open lines on top of the runs, address "%s"',
+    async (searchParams) => {
+      signInWith(CONFIRM, mindraFixture);
+      const asked: string[] = [];
+      server.use(
+        http.get(RUNS_URL, ({ request }) => {
+          asked.push(new URL(request.url).search);
+        }),
+      );
+      renderView(searchParams);
+
+      expect(await screen.findByText('Lượt 28/01/2027 có 1 dòng lệch')).toBeInTheDocument();
+      expectOpenRunNotice();
+      expect(asked).toContain('?openOnly=true&page=1');
+      const list = await screen.findByRole('table', { name: 'Lượt đối soát' });
+      const notice = screen.getByText('Lượt 28/01/2027 có 1 dòng lệch');
+      expect(notice.compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    },
+  );
+
+  it('names the oldest period with an open line of that run', async () => {
+    signInWith(CONFIRM, mindraFixture);
+    const [january] = nightlyRunDetailFixture.openPeriods;
+    const february = { id: 'ap-2027-02', startDate: '2027-02-01', endDate: '2027-02-28' };
+    server.use(
+      http.get(RUN_URL, () =>
+        HttpResponse.json({ ...nightlyRunDetailFixture, openPeriods: [january, february] }),
+      ),
+    );
+    renderView();
+
+    expect(await screen.findByText('Lượt 28/01/2027 có 1 dòng lệch')).toBeInTheDocument();
+    expectOpenRunNotice();
+    expect(screen.queryByText(/02\/2027/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the yellow line when the filters leave its run out', async () => {
+    signInWith(CONFIRM, mindraFixture);
+    const { meta } = reconciliationRunPageFixture;
+    server.use(
+      http.get(RUNS_URL, ({ request }) =>
+        new URL(request.url).searchParams.has('kind')
+          ? HttpResponse.json({ items: [], meta: { ...meta, total: 0, totalPages: 0 } })
+          : undefined,
+      ),
+    );
+    renderView();
+    expect(await screen.findByText('Lượt 28/01/2027 có 1 dòng lệch')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Loại lượt' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Tính lại' }));
+
+    expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
+    expectOpenRunNotice();
+  });
+
+  it('shows no yellow line while no run has open lines', async () => {
+    signInWith(CONFIRM, mindraFixture);
+    server.use(http.get(RUNS_URL, () => HttpResponse.json(reconciliationRunHistoryPageFixture)));
+    renderView();
+
+    expect(await rowsOf('Lượt đối soát')).toHaveLength(5);
+    expect(screen.queryByText(/^Lượt \d{2}.* có \d+ dòng lệch$/)).not.toBeInTheDocument();
   });
 
   it('marks only the figures that differ on an open line (QT-56)', async () => {
@@ -203,6 +279,42 @@ describe('ReconciliationView', () => {
     expect(writes).toBe(0);
   });
 
+  // Both buttons need the note: a longer one is refused by either (UC 4.13, bước 8, 9).
+  it.each(['Đánh dấu đã xử lý', 'Tính lại số dư từ sổ'])(
+    'cuts a note pasted past 1.000 characters, and "%s" sends none longer (MSG-CHUNG-20, 21)',
+    async (action) => {
+      signInWith(CONFIRM, mindraFixture);
+      let writes = 0;
+      const answer = () => {
+        writes += 1;
+        return HttpResponse.json({ closedCount: 1 });
+      };
+      server.use(http.post(RESOLVE_URL, answer), http.post(RECALCULATE_URL, answer));
+      renderView();
+      const note = await screen.findByRole('textbox', { name: 'Ghi chú xử lý' });
+
+      await userEvent.click(note);
+      await userEvent.paste('a'.repeat(1200));
+
+      expect(
+        await screen.findByText(
+          'Ghi chú xử lý tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+        ),
+      ).toBeVisible();
+      expect(note).toHaveValue('a'.repeat(1000));
+
+      // Past what the box takes, as a script would put it there.
+      fireEvent.change(note, { target: { value: 'a'.repeat(1001) } });
+      await userEvent.click(screen.getByRole('button', { name: action }));
+
+      const refusal = 'Ghi chú xử lý tối đa 1.000 ký tự. Hãy rút gọn';
+      expect(await screen.findByText(refusal)).toBeVisible();
+      expect(note).toHaveAccessibleDescription(refusal);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(writes).toBe(0);
+    },
+  );
+
   it('marks the line with its note and says how many lines it closed (bước 8)', async () => {
     signInWith(CONFIRM, mindraFixture);
     const sent: unknown[] = [];
@@ -217,11 +329,52 @@ describe('ReconciliationView', () => {
     await userEvent.type(await screen.findByRole('textbox', { name: 'Ghi chú xử lý' }), NOTE);
     await userEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã xử lý' }));
 
-    expect(await screen.findByText('Đã đánh dấu đã xử lý 1 dòng chênh lệch')).toBeInTheDocument();
+    expect(await screen.findByText('Đã đánh dấu đã xử lý 1 dòng lệch')).toBeInTheDocument();
     expect(sent).toEqual([{ id: 'disc-331-open', body: { note: NOTE, storedFileIds: [] } }]);
   });
 
-  it('tells a line someone else closed first', async () => {
+  it('says so also when the line closes under the form before the lists are all read again', async () => {
+    signInWith(CONFIRM, mindraFixture);
+    const line = nightlyRunDetailFixture.discrepancies.items[0];
+    let isMarked = false;
+    // The lines still open, for the number on the tab, answer last.
+    const openLines = Promise.withResolvers<undefined>();
+    server.use(
+      http.post(RESOLVE_URL, () => {
+        isMarked = true;
+        return HttpResponse.json({ closedCount: 2 });
+      }),
+      http.get(OPEN_URL, async () => {
+        if (isMarked) await openLines.promise;
+      }),
+      http.get(RUN_URL, () => {
+        const marked = {
+          ...line,
+          status: EDiscrepancyStatus.Resolved,
+          resolution: EDiscrepancyResolution.Manual,
+          note: NOTE,
+          resolvedBy: { id: 'u-ktt', name: 'Nguyễn Thu Hà' },
+          resolvedAt: '2027-01-29T02:20:00.000Z',
+        };
+        const { items, meta } = nightlyRunDetailFixture.discrepancies;
+        return HttpResponse.json({
+          ...nightlyRunDetailFixture,
+          discrepancies: { items: isMarked ? [marked] : items, meta },
+        });
+      }),
+    );
+    renderView();
+
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Ghi chú xử lý' }), NOTE);
+    await userEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã xử lý' }));
+    expect(await screen.findByText('Nguyễn Thu Hà · 29/01/2027 09:20')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Ghi chú xử lý' })).not.toBeInTheDocument();
+    openLines.resolve(undefined);
+
+    expect(await screen.findByText('Đã đánh dấu đã xử lý 2 dòng lệch')).toBeInTheDocument();
+  });
+
+  it('tells a line someone else closed first (8i, MSG-CHUNG-04)', async () => {
     signInWith(CONFIRM, mindraFixture);
     const { status, body } = reconciliationRefusalFixtures.discrepancyAlreadyResolved;
     server.use(http.post(RESOLVE_URL, () => HttpResponse.json(body, { status })));
@@ -231,8 +384,9 @@ describe('ReconciliationView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã xử lý' }));
 
     expect(
-      await screen.findByText('Dòng chênh lệch này vừa được xử lý. Danh sách đã tải lại'),
+      await screen.findByText('Việc này vừa được người khác làm. Hãy tải lại trang'),
     ).toBeInTheDocument();
+    expect(screen.queryByText('Chưa đánh dấu được dòng chênh lệch')).not.toBeInTheDocument();
   });
 
   it('recalculates after the confirmation and opens the run once it is done (Figma 747:53914)', async () => {
@@ -350,9 +504,25 @@ describe('ReconciliationView', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Chưa tính lại số dư');
     expect(alert).toHaveTextContent(
-      'Sổ của Mindra đang lệch mã kiểm tra ở kỳ 01/2027. Hãy xử lý sự cố ở Quản trị › Sự cố sửa dữ liệu trước khi tính lại số dư.',
+      'Sổ của Mindra đang có sự cố sửa dữ liệu ở kỳ 01/2027. Hãy xử lý sự cố ở Quản trị › Sự cố sửa dữ liệu trước khi tính lại số dư',
     );
     expect(screen.getByRole('textbox', { name: 'Ghi chú xử lý' })).toHaveValue(NOTE);
+  });
+
+  // An incident of the audit log is tied to no period (dòng 89).
+  it('names no period when the open incident has none (11a)', async () => {
+    signInWith(CONFIRM, mindraFixture);
+    const { status, body } = reconciliationRefusalFixtures.ledgerIncidentOpen;
+    server.use(
+      http.post(RECALCULATE_URL, () => HttpResponse.json({ ...body, mentions: [] }, { status })),
+    );
+    renderView();
+
+    await recalculate();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Sổ của Mindra đang có sự cố sửa dữ liệu. Hãy xử lý sự cố ở Quản trị › Sự cố sửa dữ liệu trước khi tính lại số dư',
+    );
   });
 
   it('keeps the line and its note when the recalculation fails (11b; Figma 1475:296798)', async () => {
@@ -365,22 +535,32 @@ describe('ReconciliationView', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Chưa tính lại được số dư');
     expect(alert).toHaveTextContent(
-      'Chưa tính lại được số dư, số dư đang lưu không đổi. Hãy thử lại sau ít phút.',
+      'Tính lại số dư không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
     );
     expect(screen.getByRole('table', { name: NIGHTLY_LINES })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Ghi chú xử lý' })).toHaveValue(NOTE);
   });
 
-  it('shows the lines a recalculation still finds, with the id of the run (12a; Figma 1475:297107)', async () => {
+  it('shows the lines a recalculation still finds, and says so once (12a; Figma 1665:233819)', async () => {
     signInWith(CONFIRM, mindraFixture);
+    // It is the newest run with open lines: the yellow line on top of the runs would say it again.
+    server.use(
+      http.get(RUNS_URL, () =>
+        HttpResponse.json({
+          ...reconciliationRunPageFixture,
+          items: [recalculationRunWithRemainderFixture, nightlyRunFixture],
+        }),
+      ),
+    );
     renderView(`?run=${recalculationRunWithRemainderFixture.id}`);
 
     expect(await screen.findByText('Đã tính lại nhưng vẫn còn 1 dòng lệch')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Lệch không do số dư đang lưu. Hãy gửi mã lượt cho đội phát triển kiểm tra.',
+        'Lệch không do số dư đang lưu. Hãy gửi thời điểm chạy lượt cho đội phát triển kiểm tra',
       ),
     ).toBeInTheDocument();
+    expect(screen.queryByText('Lượt 29/01/2027 có 1 dòng lệch')).not.toBeInTheDocument();
     expect(await rowsOf('Dòng chênh lệch còn lại')).toEqual([
       '01/2027 | 331 | DT00150 | 35.400.000 Có | 35.200.000 Có | -200.000 | Chưa xử lý',
     ]);

@@ -1,4 +1,4 @@
-import { EPartnerKind, IPartnerBankAccount } from '@finny/shared';
+import { EPartnerKind, IPartnerBankAccount, IPartnerUsage } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { BANK_VIEW_SELECT } from '../banks/bank.view';
 import { maskPersonNumber } from './partner.view';
@@ -11,6 +11,9 @@ export interface IPartnerBankAccountView extends Omit<
   createdAt: Date;
   updatedAt: Date;
 }
+
+/** `ISavedPartnerBankAccount` before it is written as JSON. */
+export interface ISavedPartnerBankAccountView extends IPartnerBankAccountView, IPartnerUsage {}
 
 /** The columns an account view is built from: never the whole row. */
 export const PARTNER_BANK_ACCOUNT_VIEW_SELECT = {
@@ -43,6 +46,9 @@ export const PARTNER_BANK_ACCOUNT_ORDER: Prisma.PartnerBankAccountOrderByWithRel
 type TPartnerBankAccountRow = Prisma.PartnerBankAccountGetPayload<{
   select: typeof PARTNER_BANK_ACCOUNT_VIEW_SELECT;
 }>;
+
+/** QT-32 c: an account is named by its bank and its last 4 digits, never in full. */
+export const getLastDigits = (accountNo: string): string => accountNo.slice(-4);
 
 /**
  * An account as it is shown: the bank typed in at "Ngân hàng nước ngoài" (QT-27.1 d), and the

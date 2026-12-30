@@ -10,7 +10,16 @@ import { useTranslation } from 'react-i18next';
 
 import { AttachmentPicker } from '@/features/journal';
 import { getErrorTextKey, hasErrorCode } from '@/lib';
-import { Button, Callout, cn, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
+import {
+  Button,
+  Callout,
+  cn,
+  Field,
+  FieldError,
+  FieldLabel,
+  formatVnNumber,
+  LimitedInput,
+} from '@mindra-ui';
 
 import { useResolveForm } from '../use-resolve-form';
 import styles from './reconciliation.module.css';
@@ -39,6 +48,10 @@ export const ResolveForm = ({ discrepancyId, isStarting, onRecalculate }: IResol
     onRecalculate,
   });
   const noteError = form.formState.errors.note?.message;
+  const noteLimit = {
+    field: t('resolve.note'),
+    max: formatVnNumber(DISCREPANCY_NOTE_MAX_LENGTH, 0),
+  };
   const fileCount = { count: DISCREPANCY_ATTACHMENT_MAX_COUNT };
   const tellError = (): string => {
     if (hasErrorCode(error, EApiErrorCode.DiscrepancyAttachmentLimit)) {
@@ -65,18 +78,18 @@ export const ResolveForm = ({ discrepancyId, isStarting, onRecalculate }: IResol
         <FieldLabel className={styles.required} htmlFor={id}>
           {t('resolve.note')}
         </FieldLabel>
-        <Input
+        <LimitedInput
           aria-required
+          aria-describedby={noteError ? `${id}-error` : undefined}
           aria-invalid={Boolean(noteError)}
           autoComplete="off"
+          cutNote={t('common:input.cut', noteLimit)}
           id={id}
           maxLength={DISCREPANCY_NOTE_MAX_LENGTH}
           placeholder={t('resolve.notePlaceholder')}
           {...form.register('note')}
         />
-        <FieldError>
-          {noteError ? t(noteError, { max: DISCREPANCY_NOTE_MAX_LENGTH }) : null}
-        </FieldError>
+        <FieldError id={`${id}-error`}>{noteError ? t(noteError, noteLimit) : null}</FieldError>
       </Field>
       <AttachmentPicker
         hint={t('resolve.filesHint', { ...fileCount, size: FILE_MAX_MB })}

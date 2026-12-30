@@ -3,15 +3,16 @@ import { http, HttpResponse } from 'msw';
 
 import { ApiContractError, hasErrorCode } from '@/lib';
 import {
+  cancelledEntriesPrintFixture,
   generalJournalNoEntriesPageFixture,
   generalJournalNoMatchPageFixture,
   generalJournalPageFixture,
+  generalJournalPrintFixture,
   journalEntryListPageFixture,
   journalHistoryFixture,
   ledgerIntegrityFixture,
   ledgerIntegrityIncidentFixture,
   MISA_EXPORT_FILE_TYPE,
-  misaExportCheckAccountsFixture,
   misaExportCheckCatchUpFixture,
   misaExportCheckFixture,
   misaExportCheckNoEntriesFixture,
@@ -19,6 +20,7 @@ import {
   misaExportFileFixture,
   misaExportFixture,
   misaExportPageFixture,
+  misaNewPartnersFixture,
   server,
 } from '@/test-utils';
 
@@ -31,6 +33,9 @@ import {
   getJournalEntryList,
   getLedgerIntegrity,
   getMisaExports,
+  getMisaNewPartners,
+  printCancelledEntries,
+  printGeneralJournal,
 } from './api';
 import { generalJournalPageSchema, ledgerIntegritySchema, misaExportCheckSchema } from './schemas';
 
@@ -98,20 +103,65 @@ describe('journal book API', () => {
     ]);
   });
 
-  it('checks an export, makes it under its key, and reads its file', async () => {
+  it('prints a book with the filters that are set, so that the audit log holds no other', async () => {
     const requests = recordRequests();
 
+    const answers = [
+      await printGeneralJournal({
+        periodId: 'ap-2027-01',
+        q: '  thuê  ',
+        accountId: '',
+        missingAttachment: true,
+        needsMisaReexport: false,
+      }),
+      await printGeneralJournal({ q: ' ' }),
+      await printCancelledEntries({ fiscalYear: 2027 }),
+    ];
+
+    expect(requests).toEqual([
+      {
+        method: 'POST',
+        path: '/general-journal/prints',
+        body: { periodId: 'ap-2027-01', missingAttachment: true, q: 'thuê' },
+        key: null,
+      },
+      { method: 'POST', path: '/general-journal/prints', body: {}, key: null },
+      {
+        method: 'POST',
+        path: '/journal-entries/cancelled-prints',
+        body: { fiscalYear: 2027 },
+        key: null,
+      },
+    ]);
+    expect(answers).toEqual([
+      generalJournalPrintFixture,
+      generalJournalPrintFixture,
+      cancelledEntriesPrintFixture,
+    ]);
+  });
+
+  it('asks about new partners, checks an export, makes it under its key, and reads its file', async () => {
+    const requests = recordRequests();
+
+    const partners = await getMisaNewPartners(input.periodId);
     const check = await checkMisaExport(input);
     const made = await createMisaExport({ idempotencyKey: 'key-1', input });
     const exports = await getMisaExports({ periodId: input.periodId });
     const file = await downloadMisaExportFile(made.id);
 
     expect(requests).toEqual([
+      {
+        method: 'GET',
+        path: '/misa-exports/new-partners?periodId=ap-2027-01',
+        body: null,
+        key: null,
+      },
       { method: 'POST', path: '/misa-exports/check', body: input, key: null },
       { method: 'POST', path: '/misa-exports', body: input, key: 'key-1' },
       { method: 'GET', path: '/misa-exports?periodId=ap-2027-01', body: null, key: null },
       { method: 'GET', path: '/misa-exports/mx-1/file', body: null, key: null },
     ]);
+    expect(partners).toEqual(misaNewPartnersFixture);
     expect(check).toEqual(misaExportCheckFixture);
     expect(made).toEqual(misaExportFixture);
     expect(exports).toEqual(misaExportPageFixture);
@@ -136,7 +186,7 @@ describe('journal book API', () => {
   it('passes on why an export is refused, as its code', async () => {
     server.use(
       http.post('*/misa-exports', () =>
-        HttpResponse.json({ code: EApiErrorCode.MisaExportBlocked }, { status: 422 }),
+        HttpResponse.json({ code: EApiErrorCode.MisaExportNothingNew }, { status: 422 }),
       ),
     );
 
@@ -144,7 +194,7 @@ describe('journal book API', () => {
       (reason: unknown) => reason,
     );
 
-    expect(hasErrorCode(error, EApiErrorCode.MisaExportBlocked)).toBe(true);
+    expect(hasErrorCode(error, EApiErrorCode.MisaExportNothingNew)).toBe(true);
   });
 
   it.each([
@@ -164,7 +214,6 @@ describe('journal book fixtures', () => {
     ['the company has no entry', generalJournalPageSchema, generalJournalNoEntriesPageFixture],
     ['the period has no entry', misaExportCheckSchema, misaExportCheckNoEntriesFixture],
     ['nothing is new', misaExportCheckSchema, misaExportCheckNothingNewFixture],
-    ['accounts are not ready', misaExportCheckSchema, misaExportCheckAccountsFixture],
     ['the period was entered late', misaExportCheckSchema, misaExportCheckCatchUpFixture],
     ['an incident is open', ledgerIntegritySchema, ledgerIntegrityIncidentFixture],
   ])('is what the contract says when %s', (_case, schema, fixture) => {

@@ -1,5 +1,7 @@
+import { JOURNAL_AMOUNT_MAX } from '@finny/shared';
 import {
   composeContraAccountText,
+  cutInProportion,
   IContraLine,
   IJournalPair,
   splitIntoPairs,
@@ -83,6 +85,11 @@ describe('splitIntoPairs (QT-16, QT-78 b)', () => {
       [9_999_999_999_998, 1],
       [5, 9_999_999_999_994],
     ],
+    [
+      'ten of the largest amounts a side, whose total is past them too',
+      Array.from({ length: 10 }, () => JOURNAL_AMOUNT_MAX),
+      [...Array.from({ length: 9 }, () => JOURNAL_AMOUNT_MAX), JOURNAL_AMOUNT_MAX - 1, 1],
+    ],
   ])('keeps every line whole on both sides: %s', (_case, debits, credits) => {
     const debitLines = debits.map((amount, index) => debit(index + 1, amount));
     const creditLines = credits.map((amount, index) => credit(index + 101, amount));
@@ -96,6 +103,28 @@ describe('splitIntoPairs (QT-16, QT-78 b)', () => {
       expect(totalOf(pairs, 'creditLineNo', line.lineNo)).toBe(line.credit);
     });
     expect(pairs.every(({ amount }) => amount > 0)).toBe(true);
+  });
+
+  it('loses no dong of the largest amounts, whose total no number holds (BA-Q-090)', () => {
+    const side = (count: number, amount: number, last: number) => [
+      ...Array.from({ length: count }, () => amount),
+      last,
+    ];
+    const debitLines = side(47, 999_999_999_999_959, 1_646).map((amount, index) =>
+      debit(index + 1, amount),
+    );
+    const creditLines = side(47, 999_999_999_999_994, 1).map((amount, index) =>
+      credit(index + 101, amount),
+    );
+
+    const pairs = splitIntoPairs([...debitLines, ...creditLines]);
+
+    expect(debitLines.map(({ lineNo }) => totalOf(pairs, 'debitLineNo', lineNo))).toEqual(
+      debitLines.map((line) => line.debit),
+    );
+    expect(creditLines.map(({ lineNo }) => totalOf(pairs, 'creditLineNo', lineNo))).toEqual(
+      creditLines.map((line) => line.credit),
+    );
   });
 
   it('reads the lines in the order of their numbers', () => {
@@ -145,5 +174,23 @@ describe('composeContraAccountText (QT-16)', () => {
       '331',
       '1331',
     ]);
+  });
+});
+
+describe('cutInProportion', () => {
+  it.each([
+    ['one weight', 300_000, [25_000_000], [300_000]],
+    ['weights that divide it', 500_000, [15_000_000, 10_000_000], [300_000, 200_000]],
+    ['odd dong, which go to the last', 100, [1, 1, 1], [33, 33, 34]],
+    ['an amount above the weights', 900_000, [60_000, 40_000], [540_000, 360_000]],
+    ['no weight', 100, [], []],
+  ])('shares by %s', (_case, amount, weights, shares) => {
+    expect(cutInProportion(amount, weights)).toEqual(shares);
+  });
+
+  it('stays exact at the largest amount', () => {
+    const [first = 0, last = 0] = cutInProportion(JOURNAL_AMOUNT_MAX, [JOURNAL_AMOUNT_MAX, 1]);
+    expect(first + last).toBe(JOURNAL_AMOUNT_MAX);
+    expect(last).toBe(1);
   });
 });

@@ -1,5 +1,6 @@
 import {
   ACCOUNTING_CURRENCY,
+  DISCREPANCY_NOTE_MAX_LENGTH,
   EApiErrorCode,
   EAuditAction,
   EAuditModule,
@@ -13,17 +14,22 @@ import {
   EPermissionAction,
   EReconciliationRunKind,
   EReconciliationRunStatus,
-  EStoredFilePurpose,
 } from '@finny/shared';
-import { CompanyRole } from '@prisma/client';
+import { CompanyRole, StoredFilePurpose } from '@prisma/client';
 import { BalanceComparisonService } from '../src/modules/journal/balance-comparison.service';
 import { LedgerCheckRunsService } from '../src/modules/journal/ledger-check-runs.service';
 import { SchedulerCronService } from '../src/modules/scheduler/scheduler-cron.service';
-import { FileStorageService } from '../src/storage/file-storage.service';
 import { allow, createCompany, registerAt } from './support/actors';
-import { IReply } from './support/api';
+import { IReply, uploadFile } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import {
+  BLANK_PDF,
+  composeCompoundFile,
+  composeXlsx,
+  OPEN_PASSWORD_PDF,
+  PIXEL_PNG,
+} from './support/documents';
 import {
   addJournalCatalogues,
   dropJournalCatalogues,
@@ -52,7 +58,11 @@ import {
   skewPayable,
   waitUntil,
 } from './support/reconciliation';
-import { accountingOverviewSchema } from './support/schemas';
+import {
+  accountingOverviewSchema,
+  fieldsRejectedSchema,
+  uploadedFileSchema,
+} from './support/schemas';
 
 const { Open, Resolved } = EDiscrepancyStatus;
 const { Nightly, Recalculation } = EReconciliationRunKind;
@@ -60,6 +70,8 @@ const { Running, Done, Failed } = EReconciliationRunStatus;
 const { View, ConfirmDifference } = EPermissionAction;
 
 const NOTE = 'Đã tra lại số dư với sổ cái, lệch do sửa tay trong cơ sở dữ liệu';
+/** A route takes 20 files a minute from one address: not the one the other files send from. */
+const IP = '203.0.113.173';
 
 /**
  * FIN-13 UC 4.13 (P4-S2) against the real database: the comparison of every night, the lines it
@@ -130,6 +142,24 @@ describe('Balance reconciliation (e2e)', () => {
     accountingOverviewSchema.parse((await api.readOverview()).data).reconciliation;
 
   const resolveBody = (over: object = {}) => ({ note: NOTE, storedFileIds: [], ...over });
+
+  const upload = (fileName: string, bytes: Buffer, { token, companyId }: IClerk = chief) =>
+    uploadFile(
+      app.baseUrl,
+      { token, companyId, ip: IP },
+      '/balance-reconciliation/attachments/upload',
+      fileName,
+      bytes,
+    );
+
+  /** A file of evidence `uploadedById` put in the store of the company. */
+  const storeProof = (uploadedById = chief.userId) =>
+    storeEvidence(app, books.company.id, uploadedById, StoredFilePurpose.RECONCILIATION_EVIDENCE);
+
+  const noteErrorsOf = ({ status, body }: IReply) => {
+    expect(status).toBe(400);
+    return fieldsRejectedSchema.parse(body).fieldErrors;
+  };
 
   /** The one open row, of 331. */
   const onlyOpen = async () => {
@@ -411,7 +441,7 @@ describe('Balance reconciliation (e2e)', () => {
           code: 'NV001',
           name: 'Trần An',
         });
-        const viewer = await registerClerk(app, books.company, CompanyRole.HR, [View]);
+        const viewer = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View]);
         const reply = await reconciliationApi(app, viewer).listOpen();
         expect(openPageSchema.parse(reply.body).data).toEqual([
           expect.objectContaining({
@@ -472,18 +502,21 @@ describe('Balance reconciliation (e2e)', () => {
     it('closes the lines of every run for that balance, with the note and the files', async () => {
       await runNight(app, nightOf(26));
       const { discrepancyId, lastRun, firstRun } = await onlyOpen();
-      const bytes = Buffer.from('%PDF-1.4 biên bản đối chiếu');
-      const file = await storeEvidence(app, books.company.id, chief.userId);
-      await app.prisma.storedFile.update({
-        where: { id: file.id },
-        data: {
-          storageKey: await app
-            .get(FileStorageService)
-            .save(bytes, EStoredFilePurpose.ReconciliationEvidence),
+      const evidence = [
+        { fileName: 'bien-ban.pdf', bytes: BLANK_PDF, contentType: 'application/pdf' },
+        {
+          fileName: 'sao-ke.xlsx',
+          bytes: await composeXlsx(),
+          contentType: 'application/octet-stream',
         },
-      });
+      ];
+      const storedFileIds: string[] = [];
+      for (const { fileName, bytes } of evidence) {
+        const kept = uploadedFileSchema.parse((await upload(fileName, bytes)).data);
+        storedFileIds.push(kept.storedFileId);
+      }
 
-      const reply = await api.resolve(discrepancyId, resolveBody({ storedFileIds: [file.id] }));
+      const reply = await api.resolve(discrepancyId, resolveBody({ storedFileIds }));
 
       expect(reply.status).toBe(200);
       expect(resolvedSchema.parse(reply.data)).toEqual({ closedCount: 2 });
@@ -497,12 +530,17 @@ describe('Balance reconciliation (e2e)', () => {
           note: NOTE,
           resolvedBy: { id: chief.userId },
           closedByRun: null,
-          attachments: [{ fileName: 'hoa-don.pdf', byteSize: 1024 }],
+          attachments: evidence.map(({ fileName, bytes }) => ({
+            fileName,
+            byteSize: bytes.length,
+          })),
         });
-        const opened = await api.openFile(line?.id ?? '', line?.attachments[0]?.id ?? '');
-        expect(opened.status).toBe(200);
-        expect(opened.headers.get('content-type')).toContain('application/pdf');
-        expect(Buffer.from(await opened.arrayBuffer())).toEqual(bytes);
+        for (const [index, { bytes, contentType }] of evidence.entries()) {
+          const opened = await api.openFile(line?.id ?? '', line?.attachments[index]?.id ?? '');
+          expect(opened.status).toBe(200);
+          expect(opened.headers.get('content-type')).toContain(contentType);
+          expect(Buffer.from(await opened.arrayBuffer())).toEqual(bytes);
+        }
       }
       const logged = await app.prisma.auditLog.findMany({
         where: { actorId: chief.userId, module: EAuditModule.Fin13 },
@@ -511,6 +549,8 @@ describe('Balance reconciliation (e2e)', () => {
       expect(logged.map(({ action }) => action)).toEqual([
         EAuditAction.ConfirmDifference,
         EAuditAction.ConfirmDifference,
+        EAuditAction.Export,
+        EAuditAction.Export,
         EAuditAction.Export,
         EAuditAction.Export,
       ]);
@@ -534,22 +574,121 @@ describe('Balance reconciliation (e2e)', () => {
       expect(old).toMatchObject({ status: Resolved, resolution: EDiscrepancyResolution.Manual });
     });
 
-    it('refuses a second marking, and an id that is no discrepancy here', async () => {
+    it('refuses a marking of a line already closed, and an id that is no discrepancy here', async () => {
       const { discrepancyId } = await onlyOpen();
       expect((await api.resolve(discrepancyId, resolveBody())).status).toBe(200);
+      const other = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        ConfirmDifference,
+      ]);
 
-      const again = await api.resolve(discrepancyId, resolveBody());
-      expect([again.status, again.code]).toEqual([409, EApiErrorCode.DiscrepancyAlreadyResolved]);
+      const refusals = [
+        await reconciliationApi(app, other).resolve(discrepancyId, resolveBody()),
+        await api.resolve(discrepancyId, resolveBody({ note: `${NOTE}, đã báo đội phát triển` })),
+      ];
+      expect(refusals.map(({ status, code }) => [status, code])).toEqual([
+        [409, EApiErrorCode.DiscrepancyAlreadyResolved],
+        [409, EApiErrorCode.DiscrepancyAlreadyResolved],
+      ]);
       const unknown = await api.resolve(books.january.id, resolveBody());
       expect([unknown.status, unknown.code]).toEqual([404, EApiErrorCode.DiscrepancyNotFound]);
     });
 
-    it('refuses six files, a file of someone else, and a blank note, and closes nothing', async () => {
+    it('answers the same marking sent again as the first time, and writes nothing more (FIN-01 mục 6, dòng 7)', async () => {
+      await runNight(app, nightOf(26));
       const { discrepancyId } = await onlyOpen();
-      const files = await Promise.all(
-        Array.from({ length: 6 }, () => storeEvidence(app, books.company.id, chief.userId)),
-      );
-      const others = await storeEvidence(app, books.company.id, books.accountant.userId);
+      const file = await storeProof();
+      const body = resolveBody({ storedFileIds: [file.id] });
+      const readKept = async () => ({
+        lines: await app.prisma.balanceDiscrepancy.findMany({ orderBy: { id: 'asc' } }),
+        attachments: await app.prisma.balanceDiscrepancyAttachment.findMany({
+          orderBy: { id: 'asc' },
+        }),
+        file: await app.prisma.storedFile.findUniqueOrThrow({ where: { id: file.id } }),
+        logged: await app.prisma.auditLog.count(),
+        notices: (await readNotices(app, ceoId)).length,
+      });
+
+      const first = await api.resolve(discrepancyId, body);
+      const kept = await readKept();
+      const again = await api.resolve(discrepancyId, { ...body, note: `  ${NOTE} ` });
+
+      expect(resolvedSchema.parse(first.data)).toEqual({ closedCount: 2 });
+      expect(again.status).toBe(200);
+      expect(resolvedSchema.parse(again.data)).toEqual({ closedCount: 2 });
+      expect(await readKept()).toEqual(kept);
+      const withoutFile = await api.resolve(discrepancyId, resolveBody());
+      expect(withoutFile.code).toBe(EApiErrorCode.DiscrepancyAlreadyResolved);
+    });
+
+    it('marks once when the same person presses twice at the same moment', async () => {
+      const { discrepancyId } = await onlyOpen();
+      const file = await storeProof();
+      const body = resolveBody({ storedFileIds: [file.id] });
+
+      const replies = await Promise.all([
+        api.resolve(discrepancyId, body),
+        api.resolve(discrepancyId, body),
+        api.resolve(discrepancyId, body),
+      ]);
+
+      expect(replies.map(({ status, data }) => [status, data])).toEqual([
+        [200, { closedCount: 1 }],
+        [200, { closedCount: 1 }],
+        [200, { closedCount: 1 }],
+      ]);
+      expect(await app.prisma.balanceDiscrepancyAttachment.count()).toBe(1);
+      expect(
+        await app.prisma.auditLog.count({ where: { action: EAuditAction.ConfirmDifference } }),
+      ).toBe(1);
+    });
+
+    it('answers the marking sent again, and leaves open the line a later night found', async () => {
+      const { discrepancyId } = await onlyOpen();
+      await api.resolve(discrepancyId, resolveBody());
+      await runNight(app, nightOf(26));
+      const found = await onlyOpen();
+
+      const again = await api.resolve(discrepancyId, resolveBody());
+
+      expect(resolvedSchema.parse(again.data)).toEqual({ closedCount: 1 });
+      expect((await onlyOpen()).discrepancyId).toBe(found.discrepancyId);
+      // Marked in its turn, with the same note: each marking still answers the lines it closed.
+      await api.resolve(found.discrepancyId, resolveBody());
+      const later = await api.resolve(discrepancyId, resolveBody());
+      expect(resolvedSchema.parse(later.data)).toEqual({ closedCount: 1 });
+    });
+
+    it('is refused at a company that stopped, as "Tính lại số dư từ sổ" is (MSG-CHUNG-08)', async () => {
+      const { discrepancyId } = await onlyOpen();
+      await app.prisma.company.update({
+        where: { id: books.company.id },
+        data: { status: 'INACTIVE' },
+      });
+
+      const replies = [
+        await api.resolve(discrepancyId, resolveBody()),
+        await api.recalculate({ note: NOTE }),
+      ];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        [403, EApiErrorCode.CompanyInactive],
+        [403, EApiErrorCode.CompanyInactive],
+      ]);
+      const kept = await app.prisma.balanceDiscrepancy.findUniqueOrThrow({
+        where: { id: discrepancyId },
+      });
+      expect(kept.status).toBe(Open);
+      expect(
+        await app.prisma.balanceReconciliationRun.count({ where: { kind: Recalculation } }),
+      ).toBe(0);
+    });
+
+    it('refuses six files, a file of someone else or of an entry, a note blank or too long, and closes nothing', async () => {
+      const { discrepancyId } = await onlyOpen();
+      const files = await Promise.all(Array.from({ length: 6 }, () => storeProof()));
+      const others = await storeProof(books.accountant.userId);
+      const ofEntry = await storeEvidence(app, books.company.id, chief.userId);
       const attempt = async (over: object) => {
         const { status, code } = await api.resolve(discrepancyId, resolveBody(over));
         return [status, code];
@@ -560,10 +699,26 @@ describe('Balance reconciliation (e2e)', () => {
         EApiErrorCode.DiscrepancyAttachmentLimit,
       ]);
       expect((await attempt({ storedFileIds: [others.id] }))[0]).toBe(422);
-      expect((await attempt({ note: '   ' }))[0]).toBe(400);
-      expect((await attempt({ note: 'x'.repeat(501) }))[0]).toBe(400);
+      expect((await attempt({ storedFileIds: [ofEntry.id] }))[0]).toBe(422);
+      expect(noteErrorsOf(await api.resolve(discrepancyId, resolveBody({ note: '   ' })))).toEqual([
+        { field: 'note', code: EApiErrorCode.FieldRequired, mentions: [] },
+      ]);
+      const longer = resolveBody({ note: 'x'.repeat(DISCREPANCY_NOTE_MAX_LENGTH + 1) });
+      expect(noteErrorsOf(await api.resolve(discrepancyId, longer))).toEqual([
+        { field: 'note', code: EApiErrorCode.FieldTooLong, mentions: ['1000'] },
+      ]);
       expect((await onlyOpen()).discrepancyId).toBe(discrepancyId);
       expect(await app.prisma.balanceDiscrepancyAttachment.count()).toBe(0);
+    });
+
+    it('keeps a note as long as its box takes (BA-Q-089)', async () => {
+      const longest = 'ữ'.repeat(DISCREPANCY_NOTE_MAX_LENGTH);
+      const { discrepancyId, lastRun } = await onlyOpen();
+
+      expect((await api.resolve(discrepancyId, resolveBody({ note: longest }))).status).toBe(200);
+
+      const [line] = (await readRun(lastRun.id)).discrepancies.items;
+      expect(line?.note).toBe(longest);
     });
 
     it('is one of the two when the night closes the line at the same moment (pair 9)', async () => {
@@ -591,7 +746,7 @@ describe('Balance reconciliation (e2e)', () => {
 
     it('refuses a marking while the row is being closed by the night, whole (pair 9)', async () => {
       const { discrepancyId } = await onlyOpen();
-      const file = await storeEvidence(app, books.company.id, chief.userId);
+      const file = await storeProof();
       const closing = createGate();
       const commit = createGate();
       const night = app.prisma.$transaction(async (tx) => {
@@ -612,6 +767,47 @@ describe('Balance reconciliation (e2e)', () => {
 
       expect((await marking).code).toBe(EApiErrorCode.DiscrepancyAlreadyResolved);
       expect(await app.prisma.balanceDiscrepancyAttachment.count()).toBe(0);
+    });
+  });
+
+  describe('a file of evidence, before a line is marked with it (Bảng 4.13, "Tệp đính kèm")', () => {
+    it('is a PDF, a photo or a workbook of Excel that opens', async () => {
+      const replies = [
+        await upload('bien-ban.PDF', BLANK_PDF),
+        await upload('anh.png', PIXEL_PNG),
+        await upload('sao-ke.xlsx', await composeXlsx()),
+        await upload('sao-ke.xls', composeCompoundFile('Workbook')),
+      ];
+
+      expect(replies.map(({ status }) => status)).toEqual([201, 201, 201, 201]);
+      const kept = await app.prisma.storedFile.findMany({
+        select: { companyId: true, purpose: true, uploadedById: true },
+      });
+      expect(kept).toEqual(
+        replies.map(() => ({
+          companyId: books.company.id,
+          purpose: StoredFilePurpose.RECONCILIATION_EVIDENCE,
+          uploadedById: chief.userId,
+        })),
+      );
+    });
+
+    it('is refused by the end of its name, then by what it is, and not kept (S8)', async () => {
+      const program = Buffer.from('MZ\x90\x00\x03');
+      const refusals = [
+        await upload('bien-ban.docx', BLANK_PDF),
+        await upload('bien-ban.pdf', program),
+        await upload('sao-ke.xlsx', program),
+        await upload('mat-khau.pdf', OPEN_PASSWORD_PDF),
+      ];
+
+      expect(refusals.map(({ status, code }) => [status, code])).toEqual([
+        [400, EApiErrorCode.UploadFileTypeNotAllowed],
+        [400, EApiErrorCode.UploadFileInvalid],
+        [400, EApiErrorCode.UploadFileInvalid],
+        [400, EApiErrorCode.UploadFileInvalid],
+      ]);
+      expect(await app.prisma.storedFile.count()).toBe(0);
     });
   });
 
@@ -761,8 +957,24 @@ describe('Balance reconciliation (e2e)', () => {
       );
     });
 
+    it('keeps a note as long as its box takes (BA-Q-089)', async () => {
+      const longest = 'ữ'.repeat(DISCREPANCY_NOTE_MAX_LENGTH);
+
+      const reply = await api.recalculate({ note: longest });
+
+      expect(reply.status).toBe(201);
+      const ended = await waitForEnd(runSchema.parse(reply.data).id);
+      expect(ended).toMatchObject({ status: Done, note: longest });
+    });
+
     it('asks for a note, and for a company still active', async () => {
-      expect((await api.recalculate({ note: ' ' })).status).toBe(400);
+      expect(noteErrorsOf(await api.recalculate({ note: ' ' }))).toEqual([
+        { field: 'note', code: EApiErrorCode.FieldRequired, mentions: [] },
+      ]);
+      const longer = 'x'.repeat(DISCREPANCY_NOTE_MAX_LENGTH + 1);
+      expect(noteErrorsOf(await api.recalculate({ note: longer }))).toEqual([
+        { field: 'note', code: EApiErrorCode.FieldTooLong, mentions: ['1000'] },
+      ]);
       await app.prisma.company.update({
         where: { id: books.company.id },
         data: { status: 'INACTIVE' },
@@ -841,6 +1053,7 @@ describe('Balance reconciliation (e2e)', () => {
       await expectForbidden(viewer, [
         asViewer.recalculate({ note: NOTE }),
         asViewer.resolve(books.january.id, resolveBody()),
+        upload('bien-ban.pdf', BLANK_PDF, viewer),
       ]);
     });
 
@@ -875,7 +1088,7 @@ describe('Balance reconciliation (e2e)', () => {
       await skewPayable(app, books, 200_000);
       await runNight(app, nightOf(25));
       const { discrepancyId, lastRun } = await onlyOpen();
-      const file = await storeEvidence(app, books.company.id, chief.userId);
+      const file = await storeProof();
       const mine = await api.resolve(discrepancyId, resolveBody({ storedFileIds: [file.id] }));
       expect(mine.status).toBe(200);
       const [attached] = (await readRun(lastRun.id)).discrepancies.items[0]?.attachments ?? [];

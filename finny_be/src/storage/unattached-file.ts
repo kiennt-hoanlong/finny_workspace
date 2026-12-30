@@ -9,8 +9,10 @@ export const HELD_BY_NO_RECORD_WHERE = {
   regulationSignedFiles: { none: {} },
   replacedFileRecords: { none: {} },
   journalEntryAttachments: { none: {} },
+  misaVersionAttachments: { none: {} },
   balanceDiscrepancyAttachments: { none: {} },
   payrollImports: { none: {} },
+  entryImports: { none: {} },
   misaExports: { none: {} },
 } as const satisfies Prisma.StoredFileWhereInput;
 

@@ -41,8 +41,8 @@ const CatalogGroup = ({ group }: { group: ICatalogGroup }) => {
 
 /**
  * "Danh mục" of the side menu (Figma 383:700 "Lối vào Danh mục"): the way to the catalogue
- * screens, by group. An entry shows when its screen exists and the user may view its module; a
- * group left without an entry is hidden (issue #12).
+ * screens, by group. An entry shows when its screen exists and is open to the user; a group left
+ * without an entry is hidden (issue #12).
  */
 export const CatalogsPage = () => {
   const { t } = useTranslation('common');

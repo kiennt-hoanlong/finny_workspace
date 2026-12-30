@@ -60,10 +60,17 @@
   gap: var(--mindra-space-3);
 }
 
-.inlineSelect,
+.versionSelect,
+.inlineField,
 .field,
 .fieldSelect {
   inline-size: 100%;
+}
+
+.inlineField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1-5);
 }
 
 /* The label and the switch are one target. */
@@ -153,12 +160,20 @@
 }
 
 @media (width >= 48rem) {
-  .inlineSelect {
+  .versionSelect {
+    inline-size: 10rem;
+  }
+
+  .inlineField {
     inline-size: 13.75rem;
   }
 
   .field {
     inline-size: 8.75rem;
+  }
+
+  .versionField {
+    inline-size: 10rem;
   }
 
   .accountField {

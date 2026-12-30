@@ -12,6 +12,7 @@ import { authKeys } from '@/features/auth';
 import {
   fin03Cells,
   partnerFixture,
+  partnerGroupFixture,
   partnerPageFixture,
   renderWithProviders,
   server,
@@ -105,13 +106,18 @@ describe('PartnerList', () => {
     expect(cells.getByText(partnerFixture.name)).toBeInTheDocument();
     expect(cells.getByText('0101234567')).toBeInTheDocument();
     expect(cells.getByText('Supplier')).toBeInTheDocument();
+    expect(cells.getByText('Manual entry')).toBeInTheDocument();
     expect(cells.getByText('In use')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '2 partners' })).toBeInTheDocument();
     expect(
       screen.getByText('Searches code, old code, name, short name, other names and tax code'),
     ).toBeInTheDocument();
     expect(screen.getByText('1–2 of 2 · 50 rows per page · sorted by code')).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
+    // One page: first and last at once, so both buttons are held, without a word (step 1).
+    const pager = within(screen.getByRole('navigation', { name: 'Pages' }));
+    expect(pager.getByRole('button', { name: 'Previous page' })).toHaveAttribute('aria-disabled');
+    expect(pager.getByRole('button', { name: 'Next page' })).toHaveAttribute('aria-disabled');
+    expect(pager.getByRole('textbox', { name: 'Page number' })).toHaveValue('1');
 
     expect(requests[0]?.get('status')).toBe(EPartnerStatus.Active);
     expect(requests[0]?.get('limit')).toBe('50');
@@ -161,29 +167,24 @@ describe('PartnerList', () => {
     renderList();
 
     expect(await screen.findByText('No partner in use yet')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    expect(screen.queryByText('No matching results')).not.toBeInTheDocument();
     expect(screen.queryByText(/rows per page/)).not.toBeInTheDocument();
   });
 
-  it('offers to clear the search and filters when nothing matches', async () => {
-    const requests = answerPartners(emptyPage);
-    renderList('?q=zzz&role=supplier&status=all');
+  it.each([
+    '?q=zzz',
+    '?role=supplier',
+    '?status=all&source=EXCEL',
+    `?group=${partnerGroupFixture.id}`,
+  ])('says that nothing matches when %s hides every partner (3a)', async (searchParams) => {
+    answerPartners(emptyPage);
+    renderList(searchParams);
 
-    expect(await screen.findByText('No matching partner')).toBeInTheDocument();
-    expect(
-      screen.getByText('Try other keywords, or ask an accountant to add the partner'),
-    ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-
-    await waitFor(() => expect(requests).toHaveLength(2));
-    expect(requests[0]?.get('isSupplier')).toBe('true');
-    expect(requests[0]?.has('status')).toBe(false);
-    expect(requests[1]?.has('q')).toBe(false);
-    expect(requests[1]?.has('isSupplier')).toBe(false);
-    expect(requests[1]?.get('status')).toBe(EPartnerStatus.Active);
+    expect(await screen.findByText('No matching results')).toBeInTheDocument();
+    expect(screen.queryByText('No partner in use yet')).not.toBeInTheDocument();
   });
 
-  it('offers whoever may create partners to add one when the search finds none (3a)', async () => {
+  it('offers whoever may create partners to add one when nothing matches (3a)', async () => {
     signInWith(fin03Cells(EPermissionAction.Create));
     answerPartners(emptyPage);
     renderList('?q=sao+mai', 'vi');
@@ -192,47 +193,132 @@ describe('PartnerList', () => {
       'href',
       '/catalogs/partners/new',
     );
-    // "Không tìm thấy đối tác phù hợp. Hãy thử từ khóa khác", on two lines as in design 4.1.
-    expect(screen.getByText('Không tìm thấy đối tác phù hợp')).toBeInTheDocument();
-    expect(screen.getByText('Hãy thử từ khóa khác')).toBeInTheDocument();
-    expect(screen.queryByText(/nhờ kế toán/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Xoá bộ lọc' })).toBeInTheDocument();
+    expect(screen.getByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
   });
 
-  it('tells anyone else to ask an accountant when the search finds none (3a)', async () => {
+  it('tells anyone else the same, and offers nothing (3a)', async () => {
     signInWith(fin03Cells());
     answerPartners(emptyPage);
     const { queryClient } = renderList('?q=sao+mai', 'vi');
 
-    expect(await screen.findByText('Không tìm thấy đối tác phù hợp')).toBeInTheDocument();
+    const sentence = await screen.findByText('Không tìm thấy kết quả phù hợp');
     await waitFor(() =>
       expect(queryClient.getQueryState(authKeys.session)?.status).toBe('success'),
     );
-    expect(
-      screen.getByText('Hãy thử từ khóa khác, hoặc nhờ kế toán thêm đối tác mới'),
-    ).toBeInTheDocument();
+    expect(sentence.parentElement).toHaveTextContent(/^Không tìm thấy kết quả phù hợp$/);
     expect(screen.queryByRole('link', { name: 'Thêm đối tác' })).not.toBeInTheDocument();
   });
 
-  it('keeps its words when only the filters hide every partner', async () => {
-    answerPartners(emptyPage);
-    renderList('?role=supplier');
+  it('leads from a page past the last one to the last page, and says nothing of an empty list', async () => {
+    const requests: (string | null)[] = [];
+    server.use(
+      http.get('*/partners', ({ request }) => {
+        const page = new URL(request.url).searchParams.get('page');
+        requests.push(page);
+        const meta = { page: Number(page), limit: 50, total: 52, totalPages: 2 };
+        return HttpResponse.json({ items: page === '2' ? partnerPageFixture.items : [], meta });
+      }),
+    );
+    renderList('?q=minh+an&page=4');
+    await waitFor(() => expect(requests).toEqual(['4', '2']));
+    expect(screen.queryByText('No matching results')).not.toBeInTheDocument();
 
-    expect(
-      await screen.findByText('No partner matches the search and filters'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
-    expect(screen.queryByText('No matching partner')).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: partnerFixture.code })).toBeInTheDocument();
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
   });
 
-  it('does not say nothing was found on a page past the last one of a search', async () => {
-    answerPartners({ items: [], meta: { page: 3, limit: 50, total: 2, totalPages: 1 } });
-    renderList('?q=minh+an&page=3');
+  it('sorts by the code or the name, up, then down, from page one; by nothing else (step 1)', async () => {
+    const requests = answerPartners({
+      items: partnerPageFixture.items,
+      meta: { page: 2, limit: 50, total: 120, totalPages: 3 },
+    });
+    renderList('?q=minh+an&page=2');
+    const table = within(await screen.findByRole('table'));
+    const press = (column: string) => userEvent.click(table.getByRole('button', { name: column }));
+    /** What the last request asks for, and how the two headers and the footer tell the order. */
+    const expectOrder = async (
+      asked: { page: string; sort?: string; direction?: string },
+      headers: Record<'Code' | 'Name', string | null>,
+      footer: RegExp,
+    ): Promise<void> => {
+      await waitFor(() =>
+        expect(Object.fromEntries(requests.at(-1) ?? [])).toEqual({
+          q: 'minh an',
+          limit: '50',
+          status: 'ACTIVE',
+          ...asked,
+        }),
+      );
+      Object.entries(headers).forEach(([name, sorted]) => {
+        expect(table.getByRole('columnheader', { name }).getAttribute('aria-sort')).toBe(sorted);
+      });
+      expect(screen.getByText(footer)).toBeInTheDocument();
+    };
+    await expectOrder({ page: '2' }, { Code: 'ascending', Name: null }, /sorted by code$/);
+    expect(table.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
+      'Code',
+      'Name',
+    ]);
 
+    await press('Name');
+    await expectOrder(
+      { sort: 'name', page: '1' },
+      { Code: null, Name: 'ascending' },
+      /sorted by name$/,
+    );
+    await press('Name');
+    await expectOrder(
+      { sort: 'name', direction: 'desc', page: '1' },
+      { Code: null, Name: 'descending' },
+      /sorted by name, descending$/,
+    );
+    await press('Code');
+    await expectOrder({ page: '1' }, { Code: 'ascending', Name: null }, /sorted by code$/);
+    await press('Code');
+    await expectOrder(
+      { direction: 'desc', page: '1' },
+      { Code: 'descending', Name: null },
+      /sorted by code, descending$/,
+    );
+  });
+
+  it('lists the merged partners with the partner each was merged into (4a)', async () => {
+    const mergedInto = { id: 'pt-125', code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' };
+    answerPartners(pageOf({ ...partnerFixture, code: 'DT00131', mergedInto, searchMatches: [] }));
+    renderList('?status=MERGED', 'vi');
+
+    const table = within(await screen.findByRole('table'));
+    expect(table.getAllByRole('columnheader').map(({ textContent }) => textContent)).toEqual([
+      'Mã',
+      'Tên',
+      'Mã số thuế',
+      'Tư cách',
+      'Nguồn tạo',
+      'Đối tác giữ lại',
+      'Trạng thái',
+    ]);
     expect(
-      await screen.findByText('No partner matches the search and filters'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('No matching partner')).not.toBeInTheDocument();
+      table.getByRole('link', { name: 'DT00125 Công ty TNHH Vật tư Minh An' }),
+    ).toHaveAttribute('href', '/catalogs/partners/pt-125');
+    expect(screen.getByText('Đối tác Đã gộp không chọn được trên chứng từ')).toBeInTheDocument();
+    expect(screen.queryByText(/^Tìm trong mã/)).not.toBeInTheDocument();
+  });
+
+  it('shows the phone, not the partner kept, in any other list', async () => {
+    answerPartners(pageOf({ ...partnerFixture, phone: '0243 123 4567', searchMatches: [] }));
+    renderList('?status=all', 'vi');
+
+    const table = within(await screen.findByRole('table'));
+    expect(table.getAllByRole('columnheader').map(({ textContent }) => textContent)).toEqual([
+      'Mã',
+      'Tên',
+      'Mã số thuế',
+      'Tư cách',
+      'Điện thoại',
+      'Nguồn tạo',
+      'Trạng thái',
+    ]);
+    expect(table.getByText('0243 123 4567')).toBeInTheDocument();
   });
 
   it('moves between pages when there is more than one', async () => {
@@ -253,6 +339,20 @@ describe('PartnerList', () => {
     await userEvent.click(within(pager).getByRole('button', { name: 'Next page' }));
 
     await waitFor(() => expect(requests.at(-1)?.get('page')).toBe('2'));
+  });
+
+  it('goes to the page typed in the page box (step 1)', async () => {
+    const requests = answerPartners({
+      items: partnerPageFixture.items,
+      meta: { page: 1, limit: 50, total: 120, totalPages: 3 },
+    });
+    renderList();
+    const box = await screen.findByRole('textbox', { name: 'Page number' });
+
+    await userEvent.clear(box);
+    await userEvent.type(box, '3{Enter}');
+
+    await waitFor(() => expect(requests.at(-1)?.get('page')).toBe('3'));
   });
 
   it('hands the request id to the error state and loads again on retry', async () => {

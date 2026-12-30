@@ -33,31 +33,68 @@ export type TLineReferenceField =
 /** What a line points to, or pointed to when it was last saved. */
 export type TLineReferenceValues = Pick<IJournalEntryLineInput, TLineReferenceField>;
 
+/** What an entry pointed to when it was last saved or posted. */
+export interface ISavedReferences {
+  /** An entry in the books keeps whatever is left as it was; a draft keeps only its partners. */
+  isDraft: boolean;
+  currencyCode: string;
+  /** By line id. */
+  lines: ReadonlyMap<string, TLineReferenceValues>;
+}
+
 export interface IReferenceIssueCheck {
   line: TLineReferenceValues;
   references: ILineReferences;
-  /** The same line as it was saved before, when a draft is saved again. */
+  /** The same line as the entry has it; `undefined` for a line that is new. */
   savedLine: TLineReferenceValues | undefined;
+  /** Whether the entry is not in the books yet. */
+  isDraft: boolean;
 }
 
+type TKeptCheck = Pick<IReferenceIssueCheck, 'line' | 'savedLine' | 'isDraft'>;
+
+const isUnchanged = (
+  { line, savedLine }: TKeptCheck,
+  fields: readonly TLineReferenceField[],
+): boolean => savedLine !== undefined && fields.every((field) => savedLine[field] === line[field]);
+
 /**
- * A value picked now must be one the form offers (UC 4.2 exceptions 4a, 4b, 4d). One the saved line
- * already had is kept when something else changes: the draft is saved, and posting will refuse it
- * (data-design 5.1, M-08).
+ * "Sửa ô khác thì giữ nguyên và lưu được" (quy-tac, Điều kiện sửa và hủy): what a line in the books
+ * already said is not asked again. A draft has to choose again, before it is saved or posted.
  */
-export const severityOfChoice = (
-  { line, savedLine }: Pick<IReferenceIssueCheck, 'line' | 'savedLine'>,
-  ...fields: TLineReferenceField[]
-): EJournalIssueSeverity =>
-  savedLine !== undefined && fields.every((field) => savedLine[field] === line[field])
-    ? EJournalIssueSeverity.Warning
-    : EJournalIssueSeverity.Error;
+export const isKeptOnBooks = (check: TKeptCheck, ...fields: TLineReferenceField[]): boolean =>
+  !check.isDraft && isUnchanged(check, fields);
 
-type TCatalogField = Exclude<TLineReferenceField, 'accountId' | 'employeeId'>;
+type TCatalogField = Exclude<TLineReferenceField, 'accountId' | 'partnerId' | 'employeeId'>;
+
+const composeInactiveIssue = (field: string, reference: string | null): TLineIssue => ({
+  code: EJournalIssueCode.LineReferenceInactive,
+  severity: EJournalIssueSeverity.Error,
+  field,
+  params: { reference },
+});
 
 /**
- * A record that is not found, or is of another company, is no more usable than one out of use.
- * `keptWith`: the fields that must be unchanged too for the value to count as kept.
+ * FIN-03 QT-11: a partner out of use is not chosen anew. One chosen before is kept, on a draft too:
+ * it is saved and posted. Not so one deleted since, which is no partner any more (UC 4.8): a draft
+ * that names it has to choose another.
+ */
+const findPartnerIssues = (check: IReferenceIssueCheck): TLineIssue[] => {
+  const { partnerId } = check.line;
+  if (partnerId === null) {
+    return [];
+  }
+  const partner = check.references.partners.get(partnerId);
+  const isKept =
+    partner === undefined ? isKeptOnBooks(check, 'partnerId') : isUnchanged(check, ['partnerId']);
+  return isKept || partner?.status === EPartnerStatus.Active
+    ? []
+    : [composeInactiveIssue('partnerId', partner?.code ?? null)];
+};
+
+/**
+ * UC 4.2, 4e. A record that is not found, or is of another company, is no more usable than one out
+ * of use. `keptWith`: the fields that must be unchanged too for the value to count as kept.
  */
 const findCatalogIssues = <TRow extends { code: string }>(
   check: IReferenceIssueCheck,
@@ -68,17 +105,10 @@ const findCatalogIssues = <TRow extends { code: string }>(
 ): TLineIssue[] => {
   const id = check.line[field];
   const row = id === null ? undefined : rows.get(id);
-  if (id === null || (row !== undefined && isUsable(row))) {
-    return [];
-  }
-  return [
-    {
-      code: EJournalIssueCode.LineReferenceInactive,
-      severity: severityOfChoice(check, field, ...keptWith),
-      field,
-      params: { reference: row?.code ?? null },
-    },
-  ];
+  const isUsableNow = id === null || (row !== undefined && isUsable(row));
+  return isUsableNow || isKeptOnBooks(check, field, ...keptWith)
+    ? []
+    : [composeInactiveIssue(field, row?.code ?? null)];
 };
 
 /**
@@ -87,15 +117,12 @@ const findCatalogIssues = <TRow extends { code: string }>(
  */
 const findEmployeeIssues = (check: IReferenceIssueCheck): TLineIssue[] => {
   const { employeeId } = check.line;
-  return employeeId === null || check.references.employees.has(employeeId)
-    ? []
-    : [
-        {
-          code: EJournalIssueCode.LineEmployeeNotInCompany,
-          severity: severityOfChoice(check, 'employeeId'),
-          field: 'employeeId',
-        },
-      ];
+  const isUsable = employeeId === null || check.references.employees.has(employeeId);
+  return issueIf(!isUsable && !isKeptOnBooks(check, 'employeeId'), {
+    code: EJournalIssueCode.LineEmployeeNotInCompany,
+    severity: EJournalIssueSeverity.Error,
+    field: 'employeeId',
+  });
 };
 
 /**
@@ -105,33 +132,22 @@ const findEmployeeIssues = (check: IReferenceIssueCheck): TLineIssue[] => {
 const findInternalProjectIssues = (check: IReferenceIssueCheck): TLineIssue[] => {
   const { projectId } = check.line;
   const project = projectId === null ? undefined : check.references.projects.get(projectId);
-  return project?.status === ProjectStatus.IN_PROGRESS && project.customerPartnerId === null
-    ? [
-        {
-          code: EJournalIssueCode.ProjectWithoutCustomer,
-          severity: severityOfChoice(check, 'projectId'),
-          field: 'projectId',
-          params: { reference: project.code },
-        },
-      ]
-    : [];
+  const isInternal =
+    project?.status === ProjectStatus.IN_PROGRESS && project.customerPartnerId === null;
+  return issueIf(isInternal && !isKeptOnBooks(check, 'projectId'), {
+    code: EJournalIssueCode.ProjectWithoutCustomer,
+    severity: EJournalIssueSeverity.Error,
+    field: 'projectId',
+    params: { reference: project?.code ?? null },
+  });
 };
 
-/**
- * What the line points to is in use, at the company of the entry (UC 4.2 exception 4b; a draft that
- * names what went out of use is refused at posting, M-08).
- */
+/** What the line points to is in use, at the company of the entry (UC 4.2, 4c and 4e). */
 export const findReferenceIssues = (check: IReferenceIssueCheck): TLineIssue[] => {
-  const { partners, departments, expenseItems, projects, projectSubItems, cashSources } =
-    check.references;
+  const { departments, expenseItems, projects, projectSubItems, cashSources } = check.references;
   const { projectId } = check.line;
   return [
-    ...findCatalogIssues(
-      check,
-      'partnerId',
-      partners,
-      ({ status }) => status === EPartnerStatus.Active,
-    ),
+    ...findPartnerIssues(check),
     ...findEmployeeIssues(check),
     ...findCatalogIssues(
       check,

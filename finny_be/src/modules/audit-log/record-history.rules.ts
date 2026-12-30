@@ -121,7 +121,8 @@ export const valuesOf = (json: unknown): Record<string, unknown> =>
     ? (json as Record<string, unknown>)
     : {};
 
-const toValue = (value: unknown): TRecordHistoryValue => {
+/** A stored value as it is shown: a text or a switch as it is, a number as text. */
+export const toValue = (value: unknown): TRecordHistoryValue => {
   if (typeof value === 'string' || typeof value === 'boolean') {
     return value;
   }

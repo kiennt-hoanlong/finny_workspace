@@ -9,10 +9,7 @@ import type { IAccountingOverview } from '@finny/shared';
 
 import type { IOverviewTile } from './overview-tile';
 
-/**
- * The tiles of the design, in its order, with the figures of the working company. "Bút toán nhập
- * bù" waits for its screen (TASK-1426).
- */
+/** The tiles of the design, in its order, with the figures of the working company. */
 export const useOverviewTiles = (overview: IAccountingOverview): IOverviewTile[] => {
   const { t } = useTranslation('journal');
   const { draftCount, reconciliation } = overview;
@@ -36,6 +33,9 @@ export const useOverviewTiles = (overview: IAccountingOverview): IOverviewTile[]
     },
     ...(waitingWork.payrollImports
       ? [{ ...waitingWork.payrollImports, id: 'payrollImports', icon: HistoryIcon }]
+      : []),
+    ...(waitingWork.entryImports
+      ? [{ ...waitingWork.entryImports, id: 'entryImports', icon: HistoryIcon }]
       : []),
   ];
 };

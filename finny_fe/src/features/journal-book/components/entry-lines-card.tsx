@@ -1,4 +1,4 @@
-import { EJournalEntryStatus } from '@finny/shared';
+import { EJournalEntryStatus, sumDong } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { Card, cn } from '@mindra-ui';
@@ -10,23 +10,34 @@ import type { TFunction } from 'i18next';
 
 import type { IEntrySlotProps } from './entry-detail-slots';
 
-/** The note at the right of the header, as each frame of the design words it. */
-const linesNote = (entry: IEntrySlotProps['entry'], t: TFunction<'journalBook'>): string | null => {
-  if (entry.status === EJournalEntryStatus.Cancelled) return t('entry.lines.readOnly');
-  if (entry.status === EJournalEntryStatus.Reversed) return t('entry.lines.kept');
-  const debit = entry.lines.reduce((sum, line) => sum + line.debit, 0);
-  const credit = entry.lines.reduce((sum, line) => sum + line.credit, 0);
-  return debit === credit ? t('entry.lines.balanced') : null;
-};
-
 interface IEntryLinesCardProps extends IEntrySlotProps {
   markedLineId?: string | null;
+  /** The lines a posting was refused for. */
+  refusedLineNos?: readonly number[];
+  /** `entry` is the one of the MISA version, which a reversed entry may be edited in. */
+  isMisaVersion?: boolean;
 }
 
+/** The note at the right of the header, as each frame of the design words it. */
+const linesNote = (
+  { entry, isMisaVersion = false }: Pick<IEntryLinesCardProps, 'entry' | 'isMisaVersion'>,
+  t: TFunction<'journalBook'>,
+): string | null => {
+  if (entry.status === EJournalEntryStatus.Cancelled) return t('entry.lines.readOnly');
+  if (entry.status === EJournalEntryStatus.Reversed && !isMisaVersion) return t('entry.lines.kept');
+  const difference = sumDong(entry.lines.map(({ debit, credit }) => debit - credit));
+  return difference === 0n ? t('entry.lines.balanced') : null;
+};
+
 /** "Các dòng Nợ Có" of the page of an entry (Figma 1475:262667). */
-export const EntryLinesCard = ({ entry, markedLineId }: IEntryLinesCardProps) => {
+export const EntryLinesCard = ({
+  entry,
+  markedLineId,
+  refusedLineNos,
+  isMisaVersion,
+}: IEntryLinesCardProps) => {
   const { t } = useTranslation('journalBook');
-  const note = linesNote(entry, t);
+  const note = linesNote({ entry, isMisaVersion }, t);
 
   return (
     <Card className={styles.card}>
@@ -34,7 +45,13 @@ export const EntryLinesCard = ({ entry, markedLineId }: IEntryLinesCardProps) =>
         <h2 className={cn(styles.title, 'mindra-text-base-semibold')}>{t('entry.lines.title')}</h2>
         {note ? <p className={cn(styles.summary, 'mindra-text-xs-regular')}>{note}</p> : null}
       </div>
-      <EntryLinesTable lines={entry.lines} markedLineId={markedLineId} />
+      <EntryLinesTable
+        currencyCode={entry.currencyCode}
+        importOrigin={isMisaVersion ? null : entry.entryImport}
+        lines={entry.lines}
+        markedLineId={markedLineId}
+        refusedLineNos={refusedLineNos}
+      />
     </Card>
   );
 };

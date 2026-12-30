@@ -9,7 +9,7 @@ describe('PartnerCodeChangeStatusBadge', () => {
   it.each([
     [EPartnerCodeChangeStatus.Pending, 'Chờ duyệt'],
     [EPartnerCodeChangeStatus.Approved, 'Đã duyệt'],
-    [EPartnerCodeChangeStatus.Rejected, 'Bị từ chối'],
+    [EPartnerCodeChangeStatus.Rejected, 'Từ chối'],
     [EPartnerCodeChangeStatus.Withdrawn, 'Đã rút'],
   ])('names a %s request "%s"', (status, label) => {
     renderWithProviders(<PartnerCodeChangeStatusBadge status={status} />, { locale: 'vi' });

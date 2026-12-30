@@ -1,11 +1,13 @@
-import { ACCOUNTING_PATH } from '../../config';
+import { JOURNAL_DRAFTS_PATH } from '../../config';
 import { CreateOnlyNotice, EntryFormActions } from './entry-form-actions';
 import { JournalEntryForm } from './journal-entry-form';
 
 import type { IAccountingLookups } from '@finny/shared';
+import type { ReactNode } from 'react';
 
 import type { TEntryFormValues } from '../../form-schemas';
 import type { IAttachmentFile } from '../pickers';
+import type { TEntryLockedField } from './general-info-card';
 import type { TEntrySaveIntent, TEntrySaving } from './use-entry-save';
 
 interface IEntryFormProps {
@@ -19,7 +21,11 @@ interface IEntryFormProps {
   saving: TEntrySaving;
   /** The files the draft already has. */
   initialFiles?: IAttachmentFile[];
-  /** Where "Hủy" leads: the page of the draft, or "Kế toán" for a new entry. */
+  /** Boxes kept as the draft has them. */
+  lockedFields?: readonly TEntryLockedField[];
+  /** At the top of the form: what is to be known of this draft. */
+  notice?: ReactNode;
+  /** Where "Hủy" leads: the page of the draft, or the list of drafts for a new entry. */
   cancelTo?: string;
 }
 
@@ -32,19 +38,27 @@ export const EntryForm = ({
   defaultValues,
   saving,
   initialFiles,
-  cancelTo = ACCOUNTING_PATH,
+  lockedFields,
+  notice,
+  cancelTo = JOURNAL_DRAFTS_PATH,
 }: IEntryFormProps) => (
   <JournalEntryForm<TEntrySaveIntent>
     defaultValues={defaultValues}
     initialFiles={initialFiles}
     isSaving={saving.isSaving}
+    lockedFields={lockedFields}
     lookups={lookups}
-    notice={<CreateOnlyNotice />}
     onSave={saving.save}
     saveError={saving.error}
     submitIntent="draft"
-    renderActions={({ save, isBusy }) => (
-      <EntryFormActions cancelTo={cancelTo} isBusy={isBusy} onSaveAndPost={save('post')} />
+    notice={
+      <>
+        <CreateOnlyNotice />
+        {notice}
+      </>
+    }
+    renderActions={({ save, ...waiting }) => (
+      <EntryFormActions cancelTo={cancelTo} onSaveAndPost={save('post')} {...waiting} />
     )}
   />
 );

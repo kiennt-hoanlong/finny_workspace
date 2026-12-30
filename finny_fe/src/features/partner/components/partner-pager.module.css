@@ -1,5 +1,6 @@
 /* Previous / next under a list; at the right of the line it sits on. */
 .pager {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -13,4 +14,20 @@
   border-color: color-mix(in oklch, var(--mindra-input) 50%, transparent);
   color: color-mix(in oklch, var(--mindra-foreground) 50%, transparent);
   pointer-events: none;
+}
+
+/* Figma 738:9643: 48px wide, as high as the buttons beside it. Four digits fit. */
+.pager .number {
+  width: 3rem;
+  height: var(--mindra-button-height-sm);
+  padding-inline: var(--mindra-space-2);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

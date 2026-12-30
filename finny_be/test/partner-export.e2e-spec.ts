@@ -12,7 +12,7 @@ import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { allowPartnerDirectory, partnerBody } from './support/partners';
+import { addManyPartners, allowPartnerDirectory, partnerBody } from './support/partners';
 import { partnerGroupSchema, partnerListItemSchema, partnerSchema } from './support/schemas';
 
 const exportRowSchema = z.strictObject({
@@ -153,20 +153,8 @@ describe('FIN-03 QT-36: the directory exported for MISA', () => {
 
   it(`exports at most ${PARTNER_EXPORT_MAX_ROWS} partners, and logs no export it refuses (Q27)`, async () => {
     const exports = () => app.prisma.auditLog.count({ where: { action: EAuditAction.Export } });
-    const addPartners = async (count: number, prefix: string): Promise<void> => {
-      // In pieces, under the limit of parameters of one statement.
-      for (let start = 0; start < count; start += 5_000) {
-        await app.prisma.partner.createMany({
-          data: Array.from({ length: Math.min(5_000, count - start) }, (_, index) => ({
-            code: `${prefix}${String(start + index).padStart(5, '0')}`,
-            name: `Đối tác ${start + index}`,
-            isCustomer: true,
-            createdById: accountant.user.id,
-            updatedById: accountant.user.id,
-          })),
-        });
-      }
-    };
+    const addPartners = (count: number, prefix: string): Promise<void> =>
+      addManyPartners(app, { count, prefix, name: 'Đối tác', actorId: accountant.user.id });
     // The four partners of every test, and as many more as an export takes.
     await addPartners(PARTNER_EXPORT_MAX_ROWS - 4, 'SL');
 

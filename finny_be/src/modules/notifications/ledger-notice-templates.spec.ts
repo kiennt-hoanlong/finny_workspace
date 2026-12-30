@@ -88,7 +88,7 @@ describe('the notices of the books', () => {
     [
       ELedgerCheckType.PeriodChecksum,
       [],
-      'bị sửa ngoài Finny: mã kiểm tra sổ của kỳ khác mã đã lưu lúc khóa kỳ',
+      'đã khóa bị sửa ngoài Finny: mã kiểm tra sổ của kỳ khác mã đã lưu',
     ],
     [ELedgerCheckType.NumberGap, ['BT-2027-00032'], 'thiếu số bút toán BT-2027-00032'],
   ])('words the tampering of type %s for the CEO (row 13)', (checkType, entryNumbers, found) => {

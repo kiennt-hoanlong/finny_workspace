@@ -1,4 +1,4 @@
-import { EDocumentNumberSource, EJournalEntryInputMode } from '@finny/shared';
+import { EDocumentNumberSource, EExchangeRateType, EJournalEntryInputMode } from '@finny/shared';
 
 import {
   EMPTY_ENTRY_LINE,
@@ -82,9 +82,11 @@ describe('getEntryLineSlots', () => {
       pairs: [EMPTY_ENTRY_PAIR, rentPair],
     };
 
-    expect(getEntryLineSlots(values)).toEqual([
-      { row: 1, side: 'debit', account: RENT, dueDate: null },
-      { row: 1, side: 'credit', account: PAYABLE, dueDate: '2027-02-28' },
+    expect(
+      getEntryLineSlots(values).map(({ row, side, account }) => ({ row, side, account })),
+    ).toEqual([
+      { row: 1, side: 'debit', account: RENT },
+      { row: 1, side: 'credit', account: PAYABLE },
     ]);
   });
 });
@@ -101,7 +103,6 @@ describe('toJournalEntryInput', () => {
       documentNumber: null,
       expectedDocumentNumber: 'PKT-2027-00001',
       currencyCode: 'VND',
-      exchangeRate: '1',
     });
     expect(input.lines.map(({ accountId, debit, credit }) => [accountId, debit, credit])).toEqual([
       ['a-6427', 3_000_000, 0],
@@ -123,10 +124,50 @@ describe('toJournalEntryInput', () => {
     });
   });
 
+  it('sends the foreign amount and the rate type of a line in dollars, and no rate', () => {
+    const paid = {
+      ...bankLine,
+      foreignAmount: '1200.5',
+      rateType: EExchangeRateType.Book,
+      isRateTypeChosen: true,
+    };
+    const inDollars = { ...values, currencyCode: 'USD', lines: [rentLine, paid] };
+    const input = toJournalEntryInput(inDollars, extras);
+
+    expect(input.lines).toMatchObject([
+      { debit: 3_000_000, foreignAmount: null, rateType: null },
+      { credit: 3_000_000, foreignAmount: '1200.5', rateType: EExchangeRateType.Book },
+    ]);
+    expect(Object.keys(input)).not.toContain('exchangeRate');
+    expect(Object.keys(input.lines[1] ?? {})).not.toContain('lineExchangeRate');
+  });
+
   it('leaves the blank rows out', () => {
     const withBlank = { ...values, lines: [rentLine, EMPTY_ENTRY_LINE, bankLine] };
 
     expect(toJournalEntryInput(withBlank, extras).lines).toHaveLength(2);
+  });
+
+  it('sends an indicator chosen by hand under the number its line is sent with (field 18)', () => {
+    const place = { groupNo: 1, contraAccountText: '6427' };
+    const indicator = { id: 'cfi-07', code: '07', name: 'Tiền chi khác' };
+    const cashFlowChoices = [{ ...place, indicator }];
+    const byLine = {
+      ...values,
+      lines: [rentLine, EMPTY_ENTRY_LINE, { ...bankLine, cashFlowChoices }],
+    };
+    const inPairs = {
+      ...values,
+      inputMode: EJournalEntryInputMode.Pair,
+      pairs: [vatPair, { ...rentPair, credit: { ...rentPair.credit, cashFlowChoices } }],
+    };
+
+    expect(toJournalEntryInput(byLine, extras).cashFlowOverrides).toEqual([
+      { ...place, lineNo: 2, indicatorId: 'cfi-07' },
+    ]);
+    expect(toJournalEntryInput(inPairs, extras).cashFlowOverrides).toEqual([
+      { ...place, lineNo: 4, indicatorId: 'cfi-07' },
+    ]);
   });
 });
 

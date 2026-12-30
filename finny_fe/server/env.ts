@@ -28,6 +28,9 @@ const envSchema = z.object({
   // How long one call to the backend may take before this server answers 504. Keep it above the
   // backend's slowest route and below the browser's own limit (REQUEST_TIMEOUT_MS in api-client).
   BACKEND_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
+  // The same for the few routes that work for long (`isLongRunning` in backend-proxy). Keep it
+  // below what nginx waits for this server: 60 seconds unless it is told otherwise.
+  BACKEND_LONG_TIMEOUT_MS: z.coerce.number().int().positive().default(55_000),
   // Reverse proxies in front of this server (nginx) whose X-Forwarded-For names the browser.
   // Empty: trust none and use the socket address (right when browsers connect directly).
   TRUST_PROXY: z

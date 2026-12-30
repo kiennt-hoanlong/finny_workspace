@@ -40,7 +40,8 @@ const toFileAudit = ({
   note,
 }: Omit<ISavedAttachment, 'id'>): TFileAudit => ({ storedFileId, purpose, fileCategory, note });
 
-const toLineColumns = (line: IPreparedLine) => ({
+/** A checked line as the columns of its row. */
+export const toLineColumns = (line: IPreparedLine) => ({
   lineNo: line.lineNo,
   pairNo: line.pairNo,
   accountId: line.accountId,
@@ -57,11 +58,12 @@ const toLineColumns = (line: IPreparedLine) => ({
   lineExchangeRate: line.lineExchangeRate,
   rateType: line.rateType,
   suggestedBookRate: line.suggestedBookRate,
-  rateOverrideReason: line.rateOverrideReason,
   description: line.description,
   contraAccountText: line.contraAccountText,
   dueDate: line.dueDate === null ? null : toDateColumn(line.dueDate),
-  roundingAdjusted: line.roundingAdjusted,
+  // Only lines saved while the rate was typed have these two: saved again, a line has neither.
+  rateOverrideReason: null,
+  roundingAdjusted: false,
 });
 
 /**
@@ -204,14 +206,19 @@ export class JournalDraftWriterService {
 
   /**
    * Api-catalogue 4: a file of another person, company or purpose cannot be linked. Also asked by
-   * the files of a posted entry (routes 3.2, 3.4, 3.7) and of a discrepancy marked (7.4). A file
-   * taken keeps `attachedAt` when it is let go, so the 02:00 job leaves it (FIN-21 QT-22).
+   * the files of a posted entry (routes 3.2, 3.4, 3.7) and of a discrepancy marked (7.4), which are
+   * uploaded for another purpose. A file taken keeps `attachedAt` when it is let go, so the 02:00
+   * job leaves it (FIN-21 QT-22).
    */
   async takeOwnFiles(
     tx: TTx,
     companyId: string,
     added: readonly Pick<IJournalAttachmentInput, 'storedFileId'>[],
-    { actorId, at }: { actorId: string; at: Date },
+    {
+      actorId,
+      at,
+      purpose = StoredFilePurpose.JOURNAL_EVIDENCE,
+    }: { actorId: string; at: Date; purpose?: StoredFilePurpose },
   ): Promise<void> {
     if (added.length === 0) {
       return;
@@ -220,7 +227,7 @@ export class JournalDraftWriterService {
       where: {
         id: { in: added.map(({ storedFileId }) => storedFileId) },
         companyId,
-        purpose: StoredFilePurpose.JOURNAL_EVIDENCE,
+        purpose,
         uploadedById: actorId,
       },
       data: { attachedAt: at },

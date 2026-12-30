@@ -23,12 +23,12 @@ import styles from './payroll-import-table.module.css';
 import type { IPayrollImport } from '@finny/shared';
 import type { MouseEvent } from 'react';
 
-import type { TPayrollImportAction } from '../use-payroll-import-action-problem';
+import type { TPayrollImportUndo } from '../use-payroll-import-action-problem';
 
 interface IPayrollImportTableProps {
   imports: IPayrollImport[];
   className?: string;
-  onAction: (action: TPayrollImportAction, payrollImport: IPayrollImport) => void;
+  onAction: (action: TPayrollImportUndo, payrollImport: IPayrollImport) => void;
 }
 
 /** The row would open the import a second time. */
@@ -41,15 +41,15 @@ const isOnRowMenu = (event: MouseEvent): boolean =>
 
 /**
  * "Các lần nhập" of design 4.16 bước 1 from a tablet up: the month, the file, who took it in and
- * when, how many employees, the status, and the menu that cancels or deletes it for who may. The
+ * when, how many entries it holds, the status, and the menu that cancels or deletes it for who may. The
  * whole row opens the import; the month is the link the keyboard and screen readers go by.
  */
 export const PayrollImportTable = ({ imports, className, onAction }: IPayrollImportTableProps) => {
   const { t } = useTranslation('payrollImport');
   const navigate = useNavigate();
   const actionsFor = usePayrollImportRights();
-  const rowActionsOf = ({ status }: IPayrollImport): TPayrollImportAction[] =>
-    actionsFor(status).filter((action) => action !== 'post');
+  const rowActionsOf = (payrollImport: IPayrollImport): TPayrollImportUndo[] =>
+    actionsFor(payrollImport).filter((action) => action !== 'post');
   const hasActions = imports.some((item) => rowActionsOf(item).length > 0);
 
   return (
@@ -62,8 +62,8 @@ export const PayrollImportTable = ({ imports, className, onAction }: IPayrollImp
             {t('list.column.uploader')}
           </GridHeaderCell>
           <GridHeaderCell className={styles.time}>{t('list.column.time')}</GridHeaderCell>
-          <GridHeaderCell className={styles.employees} type="number">
-            {t('list.column.employees')}
+          <GridHeaderCell className={styles.entries} type="number">
+            {t('list.column.entries')}
           </GridHeaderCell>
           <GridHeaderCell className={styles.status}>{t('list.column.status')}</GridHeaderCell>
           {hasActions ? (
@@ -93,9 +93,9 @@ export const PayrollImportTable = ({ imports, className, onAction }: IPayrollImp
               <GridCell>{item.fileName}</GridCell>
               <GridCell className={styles.wideOnly}>{item.createdBy.name}</GridCell>
               <GridCell>{formatVnDateTime(new Date(item.createdAt))}</GridCell>
-              <GridCell type="number">{formatVnNumber(item.employeeCount, 0)}</GridCell>
+              <GridCell type="number">{formatVnNumber(item.entryCount, 0)}</GridCell>
               <GridCell type="status">
-                <PayrollImportStatusBadge status={item.status} />
+                <PayrollImportStatusBadge payrollImport={item} />
               </GridCell>
               {hasActions ? (
                 <PayrollImportRowActions
