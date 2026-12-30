@@ -90,7 +90,7 @@ Coverage 30 nhóm, phần Pháp nhân:
 | Bảng 3.8 | phòng ban cha không khớp lọc hiện chữ mờ | H69 |
 | Bảng 3.8 | không có nhãn trạng thái khớp lọc | H69 (cách hiểu: xem "Điểm mở") |
 | Bảng 3.8 | Ví dụ: lọc Ngừng dùng ra phòng con Ngừng dùng kèm phòng cha Đang dùng chữ mờ | H69 |
-| 4.7, cây trống | "Mindra chưa có phòng ban nào" | H66 |
+| 4.7, cây trống | "Chưa có dữ liệu" (TASK-1570) | H66 |
 | 4.7, cây trống | kèm nút "Thêm phòng ban" nếu người xem có ô Tạo ở hàng FIN-01-HR | H66, R67 |
 | Bước 5 | kiểm tra 5a, 5c ngay khi bấm, trước khi hỏi xác nhận | R64, H61 |
 | Bước 5 | hỏi "Ngừng dùng phòng ban Bộ phận QC? Phòng ban này sẽ không chọn được trên hồ sơ, chứng từ mới" | H61 |
@@ -278,7 +278,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E37, E38, E83,
 | R40 | Bảng 3.8, MSG-CHUNG-16 | TASK-1358. Ở lịch sử của pháp nhân và của phòng ban: nhập Từ ngày sau Đến ngày; rồi nhập ngày không có thật (31/31/2027). Kiểm: test frontend, app thật | Câu "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"; câu "Từ ngày không hợp lệ. Hãy nhập ngày dạng dd/mm/yyyy"; khoảng ngược thì bỏ lọc theo ngày, hiện đủ mọi mốc (TASK-1459); ngày sai thì danh sách giữ nguyên, không gọi API | PASS |
 | R41 | MSG-CHUNG-35 | TASK-1358. API lịch sử của pháp nhân và của phòng ban trả lỗi khi mở; rồi trả lỗi ở lần bấm "Xem thêm"; bấm Tải lại. Kiểm: test frontend | Lỗi hiện tại chỗ của lịch sử kèm nút Tải lại, phần còn lại của trang vẫn dùng được; lỗi ở "Xem thêm" thì 20 mốc đã hiện còn nguyên; bấm Tải lại thì đọc tiếp được | PASS |
 | H38 | TASK-1432. Bảng 3.8, dòng Pháp nhân (đặc tả v0.5.0) | Danh sách Pháp nhân: gõ vào ô tìm một phần của mã, tên, mã số thuế; gõ không dấu, khác chữ hoa thường, có dấu cách hai đầu; tìm cùng lúc với lọc Trạng thái, lọc Thiếu tệp. Kiểm: e2e, test frontend | Hiện đúng các pháp nhân khớp một trong ba trường và khớp bộ lọc; số lượng đếm theo kết quả; xóa ô tìm thì hiện lại đủ | PASS |
-| H39 | TASK-1432. Bảng 3.8 | Gõ chữ không khớp pháp nhân nào; gõ `%`, `_`. Kiểm: e2e, test frontend | Thay bảng bằng câu "Không có dòng nào khớp điều kiện tìm, lọc", như danh sách Người dùng và Nhân viên; `%`, `_` được hiểu là chữ thường | PASS |
+| H39 | TASK-1432. Bảng 3.8 | Gõ chữ không khớp pháp nhân nào; gõ `%`, `_`. Kiểm: e2e, test frontend | Thay bảng bằng câu "Không tìm thấy kết quả phù hợp" (TASK-1570), như danh sách Người dùng và Nhân viên; `%`, `_` được hiểu là chữ thường | PASS |
 | R42 | TASK-1432 | Tìm 255 ký tự; gọi API với 256 ký tự; mở địa chỉ có `q` dài 300 ký tự. Kiểm: e2e, test frontend | 255: chạy. 256: 400. Địa chỉ quá dài: màn hình cắt còn 255 rồi tìm, không báo lỗi | PASS |
 | H41 | TASK-1446. Ngừng hoạt động, bước 1 | X có bốn kỳ: ba kỳ đã kết thúc (một kỳ đã khóa), một kỳ chưa kết thúc; mở hộp Ngừng hoạt động. Kiểm: e2e (danh sách kỳ), test frontend (câu) | Hộp nêu thêm "<tên> còn 2 kỳ kế toán chưa khóa (<tháng>/<năm>, <tháng>/<năm>). Hãy hỏi kế toán trưởng trước khi ngừng hoạt động"; kỳ đã khóa và kỳ chưa kết thúc không có. Không còn kỳ nào thì không có câu này | PASS |
 | H42 | TASK-1445. QT-16.2 a, QT-32 b | Người giữ vai trò Quản trị tại Hoàn Long đang làm việc ở chính X đang ngừng hoạt động; mở chi tiết X, bấm Hoạt động lại. Kiểm: e2e, test frontend | Trang chi tiết X chỉ có nút Hoạt động lại; bấm thì X hoạt động lại, phiên được đọc lại nên ghi được ngay ở X | PASS |
@@ -301,7 +301,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E37, E38, E83,
 | H63 | 4.7 bước 5 | TASK-1450. Chọn phòng ban Ngừng dùng, bấm Dùng lại. Kiểm: test frontend (`departments-page.test.tsx`) | Không có hộp hỏi; dùng lại ngay, hiện "Đã dùng lại phòng ban KD" | PASS |
 | H64 | 4.7 bước 4 | TASK-1452. Sửa phòng ban Ngừng dùng có phòng ban cha cũng Ngừng dùng; đánh dấu Là Bộ phận Nhân sự, Lưu. Kiểm: e2e (`department-inactive-edit.e2e-spec.ts`), test frontend (`departments-page.test.tsx`) | Pháp nhân, Mã, Tên, Phòng ban cha, Trưởng phòng chỉ xem và hiện đủ giá trị; lưu được dấu, các ô khác giữ nguyên | PASS |
 | H65 | 4.7 bước 4 | TASK-1452. Sửa phòng ban Đang dùng. Kiểm: test frontend (`departments-page.test.tsx`) | Tên, Phòng ban cha, Trưởng phòng sửa được; Mã chỉ xem | PASS |
-| H66 | 4.7 bước 1, cây trống | TASK-1449. NS mở Phòng ban ở pháp nhân chưa có phòng ban nào; làm lại với địa chỉ có sẵn tìm và lọc. Kiểm: test frontend (`departments-page.test.tsx`) | "Mindra chưa có phòng ban nào" kèm nút Thêm phòng ban, bấm nút thì mở hộp Thêm; không có ô tìm, ô lọc, bảng | PASS |
+| H66 | 4.7 bước 1, cây trống | TASK-1449. NS mở Phòng ban ở pháp nhân chưa có phòng ban nào; làm lại với địa chỉ có sẵn tìm và lọc. Kiểm: test frontend (`departments-page.test.tsx`) | "Chưa có dữ liệu" (TASK-1570) kèm nút Thêm phòng ban, bấm nút thì mở hộp Thêm; không có ô tìm, ô lọc, bảng | PASS |
 | H67 | Bảng 3.8 | TASK-1448. Mở Phòng ban, chưa tìm và chưa lọc. Kiểm: test frontend (`departments-page.test.tsx`) | Đủ cả cây, ô Trạng thái là Tất cả (các lựa chọn: Tất cả, Đang dùng, Ngừng dùng); dòng Ngừng dùng có nhãn | PASS |
 | H68 | Bảng 3.8 | TASK-1448. Gõ một phần mã hoặc tên, không dấu, khác hoa thường, có dấu cách hai đầu. Kiểm: test frontend (`departments-page.test.tsx`), `tree-view.test.ts` | Dòng khớp hiện kèm mọi phòng ban cha; phòng ban con của dòng khớp không tự hiện; từ tìm nằm trên địa chỉ; số đếm chỉ tính dòng khớp | PASS |
 | H69 | Bảng 3.8 | TASK-1448. Lọc Ngừng dùng khi phòng con Ngừng dùng nằm dưới phòng cha Đang dùng. Kiểm: test frontend (`departments-page.test.tsx`), `tree-view.test.ts` | Ra phòng con có nhãn Ngừng dùng kèm phòng cha chữ mờ, trạng thái của phòng cha là chữ thường, không có nhãn; chọn lại Tất cả thì đủ cây | PASS |
@@ -311,7 +311,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E37, E38, E83,
 | E63 | 4.7 bước 5 | TASK-1450. Kiểm tra lúc bấm đạt; trước khi xác nhận có người thêm nhân viên vào phòng. Kiểm: e2e (`department-stop.e2e-spec.ts`) | Máy chủ kiểm lại lúc ghi và từ chối; phòng ban vẫn Đang dùng | PASS |
 | E64 | 4.7 bước 5 | TASK-1450. Bấm Ngừng dùng ở QC, máy chủ trả lời chậm, chọn sang BGD. Kiểm: test frontend (`departments-page.test.tsx`) | Trong lúc chờ nút bị khóa; hộp hỏi vẫn nêu QC và chỉ ngừng dùng QC | PASS |
 | E65 | Bảng 3.8 | TASK-1448. Mở thẳng địa chỉ có từ tìm và trạng thái. Kiểm: test frontend (`departments-page.test.tsx`) | Cây và hai ô đúng theo địa chỉ | PASS |
-| E66 | Bảng 3.8 | TASK-1448. Tìm và lọc không khớp dòng nào. Kiểm: test frontend (`departments-page.test.tsx`) | "Không có dòng nào khớp điều kiện tìm, lọc"; hai ô còn nguyên | PASS |
+| E66 | Bảng 3.8 | TASK-1448. Tìm và lọc không khớp dòng nào. Kiểm: test frontend (`departments-page.test.tsx`) | "Không tìm thấy kết quả phù hợp" (TASK-1570); hai ô còn nguyên | PASS |
 | E67 | Bảng 3.8 | TASK-1448. Thu gọn BGD rồi tìm một phòng ban nằm dưới. Kiểm: test frontend (`departments-page.test.tsx`), `use-tree-folds.test.ts` | Nhánh tự mở để thấy dòng khớp; vẫn thu gọn lại bằng tay được | PASS |
 | E68 | Bảng 3.8, bước 4 đến 7 | TASK-1448. Đang chọn QC, lọc làm QC khuất, rồi bỏ lọc. Kiểm: test frontend (`departments-page.test.tsx`) | Khi QC khuất, các nút của dòng không hiện; bỏ lọc thì QC được chọn lại | PASS |
 | E69 | Bảng 3.8, bước 5 | TASK-1448. Đang lọc Đang dùng, ngừng dùng QC. Kiểm: test frontend (`departments-page.test.tsx`) | Vẫn hiện "Đã ngừng dùng phòng ban QC"; QC rời danh sách | PASS |
@@ -336,7 +336,7 @@ Coverage của phần rà soát đủ trường hợp 29/12/2026: E37, E38, E83,
 | R64 | 5a, 5c | TASK-1450. Bấm Ngừng dùng khi còn phòng ban con đang dùng; khi còn nhân viên; khi người khác vừa ngừng dùng. Kiểm: e2e, test frontend (`departments-page.test.tsx`) | Câu báo hiện ngay, không có hộp hỏi, không gửi yêu cầu ngừng dùng | PASS |
 | R65 | 6b, phạm vi | TASK-1450. Người chỉ có ô Xem FIN-01-HR, và người của pháp nhân khác, gọi thẳng đường kiểm tra. Kiểm: e2e (`department-stop.e2e-spec.ts`) | Thiếu quyền: từ chối. Phòng ban của pháp nhân khác: không tìm thấy | PASS |
 | R66 | 4.7 bước 4 | TASK-1452. Gửi thẳng yêu cầu đổi tên, phòng ban cha, trưởng phòng của phòng ban Ngừng dùng, kèm dấu Bộ phận Nhân sự. Kiểm: e2e (`department-inactive-edit.e2e-spec.ts`) | Từ chối ở cả ba ô; không lưu gì, kể cả dấu | PASS |
-| R67 | 4.7 cây trống | TASK-1449. Người không có ô Tạo ở hàng FIN-01-HR mở cây trống. Kiểm: test frontend (`departments-page.test.tsx`) | Chỉ có câu "Mindra chưa có phòng ban nào", không có nút | PASS |
+| R67 | 4.7 cây trống | TASK-1449. Người không có ô Tạo ở hàng FIN-01-HR mở cây trống. Kiểm: test frontend (`departments-page.test.tsx`) | Chỉ có câu "Chưa có dữ liệu" (TASK-1570), không có nút | PASS |
 | R68 | 3a | TASK-1453. Để trống cả hai ô, Lưu. Kiểm: test frontend (`departments-page.test.tsx`) | "Chưa nhập Mã phòng ban. Hãy nhập Mã phòng ban" và "Chưa nhập Tên phòng ban. Hãy nhập Tên phòng ban", mỗi câu dưới ô của nó; không gửi | PASS |
 | R69 | 3a | TASK-1453. Chỉ một ô trống hoặc chỉ có dấu cách. Kiểm: test frontend (`departments-page.test.tsx`) | Một câu dưới đúng ô đó | PASS |
 | R70 | 3b, MSG-CHUNG-24 | TASK-1454. Thêm phòng ban mã QC đã có. Kiểm: e2e (R25), test frontend (`departments-page.test.tsx`) | "Mã phòng ban QC đã có ở Mindra. Hãy nhập mã phòng ban khác" | PASS |
@@ -441,3 +441,13 @@ Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@59bf81b, mục 6 dòng 7 và 12, m�
 | E131 | TC-1502, MSG-CHUNG-02 | Hai người Nhân sự cùng mở "Sửa phòng ban" R1003; người 1 lưu, người 2 lưu tên khác | "Phòng ban R1003 đã được <họ tên>, Nhân sự, đổi lúc <hh:mm dd/mm/yyyy>. Hãy tải lại trang để xem bản mới nhất" | PASS, `artifacts/E131-phong-ban.png` |
 | E132 | MSG-CHUNG-04 | Hai người cùng mở hộp Ngừng hoạt động một pháp nhân, hộp Ngừng dùng một phòng ban; người 1 xác nhận trước | Người 2 thấy "Việc này vừa được người khác làm. Hãy tải lại trang" | PASS, `artifacts/E132-phap-nhan.png`, `artifacts/E132-phong-ban.png` |
 | E133 | Mục 6 dòng 7 | Hai thẻ của một người lưu cùng tên phòng ban; pháp nhân kiểm bằng e2e | Thẻ 2 hiện lại câu thành công; một dòng nhật ký | PASS, `artifacts/E133-luu-lai.png` |
+
+## Case của TASK-1570: câu khi danh sách trống (bug, 2026-12-30)
+
+Đặc tả: `finny-tai-lieu-ba/docs/r0-fin-01.md@59bf81b`.
+
+| ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | --- | --- | --- | --- | --- |
+| H123 | Bảng 3.8 | TASK-1570. Danh sách pháp nhân trống, chưa tìm, chưa lọc. Kiểm: test frontend (`company-pages.test.tsx`) | "Chưa có dữ liệu", có nút Thêm pháp nhân khi được thêm | PASS |  |
+
+Chạy lại trên app thật: H39 (`artifacts/H39-buoc-1-tim-khong-thay.png`), H66 (`artifacts/H66-buoc-2-chua-co-du-lieu-nhan-su.png`), E66 (`artifacts/E66-buoc-1-tim-khong-thay.png`), R67 (`artifacts/R67-buoc-1-chi-xem-khong-co-nut.png`).
