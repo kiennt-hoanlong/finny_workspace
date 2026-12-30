@@ -82,6 +82,16 @@ describe('NumberInput', () => {
     expect(onValueChange).toHaveBeenLastCalledWith(1e300);
   });
 
+  it('takes a number copied with decimals for what it is, not for a hundred times as much', async () => {
+    const onValueChange = vi.fn();
+    render(<NumberInput aria-label="Số tiền" onValueChange={onValueChange} />);
+    await userEvent.click(getAmount());
+    await userEvent.paste('30,000,000.00');
+    await userEvent.tab();
+    expect(getAmount()).toHaveValue('30.000.000');
+    expect(onValueChange.mock.calls).toEqual([[30_000_000]]);
+  });
+
   it('shows the value it is given once that is no longer the one typed', async () => {
     const { rerender } = render(<NumberInput aria-label="Số tiền" value={5} />);
     await userEvent.type(getAmount(), '0');

@@ -160,6 +160,38 @@ describe('editable grid cells', () => {
     );
   });
 
+  it.each([
+    ['30.000.000,00', 0, 30_000_000, '30.000.000'],
+    ['30,000,000.00', 0, 30_000_000, '30.000.000'],
+    ['1,234.56', 2, 1234.56, '1.234,56'],
+  ])('saves %s pasted over an amount for what it is', async (text, digits, amount, shown) => {
+    const onCommit = vi.fn();
+    const Cell = () => {
+      const [value, setValue] = useState<number | null>(850_000);
+      return (
+        <GridNumberEditCell
+          fractionDigits={digits}
+          label="Số tiền"
+          value={value}
+          onCommit={(next) => {
+            setValue(next);
+            onCommit(next);
+          }}
+        />
+      );
+    };
+    render(
+      <InTable>
+        <Cell />
+      </InTable>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Số tiền/ }));
+    await userEvent.paste(text);
+    await userEvent.keyboard('{Enter}');
+    expect(onCommit.mock.calls).toEqual([[amount]]);
+    expect(screen.getByRole('button', { name: /Số tiền/ })).toHaveTextContent(shown);
+  });
+
   describe('a text cell with a limit', () => {
     const CUT = 'Diễn giải tối đa 5 ký tự, phần thừa đã bị cắt';
     const openCell = async (onCommit: (value: string) => void) => {

@@ -199,6 +199,29 @@ describe('the digits an amount of an entry takes (BA-Q-090, TASK-1366 S1)', () =
   });
 });
 
+describe('an amount of an entry copied from a workbook or a statement', () => {
+  it.each(['45.500.000,00', '45500000.00', '45,500,000.00'])(
+    'is 45.5 million dong when %s is pasted, not a hundred times as much',
+    async (text) => {
+      const onSave = renderEntry(journalEntryFixture);
+      await pasteInCell('Số tiền Nợ dòng 1', text);
+
+      expect(await findCell('Số tiền Nợ dòng 1')).toHaveTextContent('45.500.000');
+      await save();
+      expect((await savedOnce(onSave))?.lines[0]).toMatchObject({ debit: 45_500_000 });
+    },
+  );
+
+  it.each(['1234.56', '1,234.56'])('is 1.234,56 dollars when %s is pasted', async (text) => {
+    const onSave = renderEntry(dollarEntry);
+    await pasteInCell('Số nguyên tệ dòng 2', text);
+
+    expect(await findCell('Số nguyên tệ dòng 2')).toHaveTextContent('1.234,56');
+    await save();
+    expect((await savedOnce(onSave))?.lines[1]?.foreignAmount).toBe('1234.56');
+  });
+});
+
 describe('the length of the descriptions of an entry (BA-Q-089, TASK-1366 S3)', () => {
   it('cuts a longer paste into "Diễn giải", and says so under the box', async () => {
     const onSave = renderEntry(journalEntryFixture);
