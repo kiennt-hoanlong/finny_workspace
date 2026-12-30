@@ -393,6 +393,7 @@ describe('a partner chosen before a suggestion is used (UC 4.3 bước 4)', () =
     answer();
     await useSuggestion();
 
+    expect(await findCell('Tài khoản dòng 1: 331')).toBeInTheDocument();
     expect(await findCell('Đối tác dòng 1: NCC0001')).toBeInTheDocument();
   });
 

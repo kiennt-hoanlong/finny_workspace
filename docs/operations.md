@@ -208,7 +208,7 @@ WHERE s."origin" = 'MANUAL' AND s."documentNumberSource" = 'SYSTEM' AND s."statu
 ORDER BY s."companyId", s."documentNumber";
 ```
 
-Có dòng nào thì báo kế toán hủy bút toán ở cột `systemEntry` rồi lập lại: bản mới cấp số kế tiếp chưa ai dùng. Bút toán đó thuộc kỳ đã khóa thì phải mở lại kỳ trước, vì hệ thống không cho hủy bút toán của kỳ đã khóa.
+Có dòng nào thì báo kế toán hủy bút toán ở cột `systemEntry` rồi lập lại: bản mới cấp số kế tiếp chưa ai dùng. Bút toán đó thuộc kỳ đã khóa thì mở lại kỳ đó rồi mới hủy được; các kỳ khóa sau nó phải mở trước, từ kỳ sau cùng lùi về. Năm của bút toán đã phát hành báo cáo tài chính thì không hủy được, kể cả khi đã mở lại kỳ: để nguyên, sổ vẫn đúng, chỉ có hai bút toán mang cùng số chứng từ.
 
 ### Migration nạp sẵn của FIN-02
 
