@@ -1,4 +1,4 @@
-import { EJournalNoticeCode } from '@finny/shared';
+import { EJournalEntryStatus, EJournalNoticeCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { Callout } from '@mindra-ui';
@@ -61,8 +61,9 @@ export const EntryOutcomeNotice = ({ entry }: IEntryNoticeProps) => {
   const notices = outcome.notices.filter(
     ({ code }) => isFileMissing || code !== EJournalNoticeCode.MissingAttachment,
   );
-  // Until the page reads the entry again it is still the draft, which has no number to say.
-  if (entry.entryNumber === null || !(outcome.isAnswerLost || isToldOnPage(notices))) return null;
+  // Still the draft until the page reads the entry again; no news once cancelled or reversed.
+  const isPosted = entry.status === EJournalEntryStatus.Posted;
+  if (!isPosted || !(outcome.isAnswerLost || isToldOnPage(notices))) return null;
 
   return (
     <Callout

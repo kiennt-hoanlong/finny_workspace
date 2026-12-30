@@ -3,6 +3,7 @@ import {
   EApiErrorCode,
   EAuditModule,
   ECompanyRole,
+  EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
   EJournalNoticeCode,
@@ -558,6 +559,28 @@ describe('JournalEntryPage of a draft', () => {
         'Số chứng từ 00000125 đã được dùng ở bút toán BT-2027-00007 của đối tác khác, trong chu kỳ đánh số năm 2027. Hãy kiểm lại nếu nhập trùng',
       ),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['cancelled', EJournalEntryStatus.Cancelled],
+    ['reversed', EJournalEntryStatus.Reversed],
+  ])('says no more that it was posted once the entry is %s', async (_what, status) => {
+    postWith([
+      {
+        code: EJournalNoticeCode.DocumentNumberRepeated,
+        params: { documentNumber: '00000125', entryNumber: 'BT-2027-00007', cycleKey: '2027' },
+      },
+    ]);
+    const { queryClient } = renderDraft();
+    await pressPost();
+    const title = 'Đã ghi sổ bút toán BT-2027-00001';
+    expect(await screen.findByText(title)).toBeInTheDocument();
+
+    const entry = { ...postedJournalEntryDetailFixture, status };
+    server.use(http.get('*/journal-entries/:id', () => HttpResponse.json(entry)));
+    await act(async () => queryClient.invalidateQueries());
+
+    await waitFor(() => expect(screen.queryByText(title)).not.toBeInTheDocument());
   });
 
   it('says a posting in a toast, with the number that changed', async () => {

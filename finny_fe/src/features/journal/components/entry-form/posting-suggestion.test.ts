@@ -35,6 +35,8 @@ describe('the rows the accounts of a suggestion go to (UC 4.3 bước 4)', () =>
   const TAKEN = { ...EMPTY_ENTRY_LINE, account: { id: 'a-133', code: '133', name: 'Thuế GTGT' } };
   const RENT = { side: EEntrySide.Debit, tracksPartner: false };
   const PAYABLE = { side: EEntrySide.Credit, tracksPartner: true };
+  const DEBT_PAID = { side: EEntrySide.Debit, tracksPartner: true };
+  const BANK = { side: EEntrySide.Credit, tracksPartner: false };
 
   it.each([
     ['in order, the rows with an account left alone', [TAKEN, EMPTY], [1, 2]],
@@ -52,9 +54,35 @@ describe('the rows the accounts of a suggestion go to (UC 4.3 bước 4)', () =>
   });
 
   it('are in order where no account of the suggestion tracks a partner', () => {
-    expect(placeAccounts([RENT, { ...RENT, side: EEntrySide.Credit }], [WAITING, EMPTY])).toEqual([
-      0, 1,
-    ]);
+    expect(placeAccounts([RENT, BANK], [WAITING, EMPTY])).toEqual([0, 1]);
+  });
+
+  it.each([
+    [
+      'the partner of the line goes with the other account',
+      [{ ...WAITING, credit: 30_000_000 }, EMPTY],
+      [1, 0],
+    ],
+    ['no partner is chosen', [{ ...EMPTY, credit: 30_000_000 }, EMPTY], [1, 0]],
+    [
+      'both amounts are typed, "Có" first',
+      [
+        { ...EMPTY, credit: 5 },
+        { ...EMPTY, debit: 5 },
+      ],
+      [1, 0],
+    ],
+    ['no other line is left', [{ ...EMPTY, credit: 30_000_000 }], [1, 0]],
+    [
+      'every line has an amount on the other side',
+      [
+        { ...EMPTY, debit: 5 },
+        { ...EMPTY, debit: 7 },
+      ],
+      [0, 2],
+    ],
+  ])('never turn a typed amount around when %s', (_what, lines, rows) => {
+    expect(placeAccounts([DEBT_PAID, BANK], lines)).toEqual(rows);
   });
 });
 

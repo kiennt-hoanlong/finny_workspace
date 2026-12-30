@@ -32,36 +32,41 @@ interface ISuggestedAccount {
   tracksPartner: boolean;
 }
 
-/** The row waits for the account of its partner, on the side its amount is typed on, if it is. */
-const isPartnerOf = (
-  { side, tracksPartner }: ISuggestedAccount,
-  { partner, debit, credit }: TEntryLineFormValues,
+/** The row has no account yet, nor an amount typed on the side the account is not on. */
+const isOpenTo = (
+  { side }: ISuggestedAccount,
+  { account, debit, credit }: TEntryLineFormValues,
 ): boolean => {
   const typedOnOtherSide = side === EEntrySide.Debit ? credit : debit;
-  return tracksPartner && partner !== null && (typedOnOtherSide ?? 0) === 0;
+  return account === null && (typedOnOtherSide ?? 0) === 0;
 };
 
 /**
- * `placeInRows` for the accounts of a suggestion in "Từng dòng". A partner may be chosen before the
- * account of its line: that line takes an account that tracks partners, or the partner would go.
+ * `placeInRows` for the accounts of a suggestion in "Từng dòng", where the amount and the partner of
+ * a line may come before its account. An account never turns the amount of a line around, and one
+ * that tracks partners goes first to a line with a partner, which would lose it to another account.
  */
 export const placeAccounts = (
   accounts: ISuggestedAccount[],
   lines: TEntryLineFormValues[],
 ): number[] => {
-  const empty = lines.flatMap((line, row) => (line.account === null ? [row] : []));
-  const kept = new Map<ISuggestedAccount, number>();
-  const isFree = (row: number): boolean => ![...kept.values()].includes(row);
-  accounts.forEach((account) => {
-    const row = empty.find((at) => {
-      const line = lines[at];
-      return isFree(at) && line !== undefined && isPartnerOf(account, line);
-    });
-    if (row !== undefined) kept.set(account, row);
-  });
-  const others = accounts.filter((account) => !kept.has(account));
-  const rows = placeInRows(empty.filter(isFree), lines.length, others.length);
-  return accounts.map((account) => kept.get(account) ?? rows[others.indexOf(account)] ?? 0);
+  const rows = new Map<ISuggestedAccount, number>();
+  const takeRow = (account: ISuggestedAccount, ofPartner: boolean): void => {
+    const taken = [...rows.values()];
+    const row = lines.findIndex(
+      (line, at) =>
+        isOpenTo(account, line) && !taken.includes(at) && (!ofPartner || line.partner !== null),
+    );
+    if (row >= 0) rows.set(account, row);
+  };
+  const getUnplaced = () => accounts.filter((account) => !rows.has(account));
+
+  accounts
+    .filter(({ tracksPartner }) => tracksPartner)
+    .forEach((account) => takeRow(account, true));
+  getUnplaced().forEach((account) => takeRow(account, false));
+  getUnplaced().forEach((account, at) => rows.set(account, lines.length + at));
+  return accounts.map((account) => rows.get(account) ?? lines.length);
 };
 
 interface IBothSides<TSide> {
