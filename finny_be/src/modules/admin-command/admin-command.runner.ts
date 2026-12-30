@@ -1,5 +1,5 @@
 import { IAdminCommandArguments, readAdminCommandArguments } from './admin-command.input';
-import { AdminCommandStop, composeUnlockReport } from './admin-command.report';
+import { AdminCommandStop, composeAdminCommandReport } from './admin-command.report';
 import { AdminCommandService } from './admin-command.service';
 
 /** What the command needs of the Nest application it runs in. */
@@ -32,7 +32,7 @@ const close = async (app: ICommandApplication): Promise<void> => {
 
 const runIn = async (app: ICommandApplication, typed: IAdminCommandArguments): Promise<number> => {
   try {
-    const report = composeUnlockReport(await app.get(AdminCommandService).run(typed));
+    const report = composeAdminCommandReport(await app.get(AdminCommandService).run(typed));
     report.lines.forEach(print);
     return report.exitCode;
   } catch (error) {

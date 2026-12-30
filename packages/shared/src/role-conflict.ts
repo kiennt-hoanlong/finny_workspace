@@ -36,9 +36,10 @@ export interface IRoleConflictCheck {
   requested: ECompanyRole[];
 }
 
-const ACCOUNTING_ROLES: readonly ECompanyRole[] = [Accountant, ChiefAccountant];
+/** The roles that never sit with the director role at one company (QT-27 c). */
+export const ACCOUNTING_ROLES: readonly ECompanyRole[] = [Accountant, ChiefAccountant];
 /** What an administrator may also hold, and only at a company with dual roles (QT-45.1 a). */
-const ADMINISTRATOR_EXTRAS: readonly ECompanyRole[] = [Manager, Requester];
+export const ADMINISTRATOR_EXTRA_ROLES: readonly ECompanyRole[] = [Manager, Requester];
 
 const compose = (code: TRoleConflictCode, roles: ECompanyRole[] = []): IRoleConflict => ({
   code,
@@ -55,7 +56,7 @@ const checkAdministrator = (
 ): IRoleConflict | null => {
   if (!after.some(({ role }) => role === CompanyAdmin)) return null;
   const others = after.filter(({ role }) => role !== CompanyAdmin);
-  if (others.some(({ role }) => !ADMINISTRATOR_EXTRAS.includes(role))) {
+  if (others.some(({ role }) => !ADMINISTRATOR_EXTRA_ROLES.includes(role))) {
     return compose(EApiErrorCode.AdministratorExtraRoleForbidden);
   }
   if (others.some(({ companyId }) => !dualRoleCompanyIds.includes(companyId))) {

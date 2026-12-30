@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { normalizeEmail } from '@finny/shared';
+import { ECompanyRole, normalizeEmail } from '@finny/shared';
 import { z } from 'zod';
 import { EAdminCommandJob, TAdminCommandJob } from '../../common/rules/admin-command-job';
 import { ADMIN_COMMAND_TEXT, AdminCommandStop } from './admin-command.report';
@@ -23,6 +23,14 @@ export interface IAdminCommandArguments {
   email?: string;
   companies?: string[];
   adminsUnavailable?: string;
+  name?: string;
+  removeRoles?: string[];
+}
+
+/** A role to take away, as the document writes it. */
+export interface IRemovalInput {
+  companyCode: string;
+  role: ECompanyRole;
 }
 
 export interface IAdminCommand {
@@ -37,15 +45,30 @@ export interface IAdminCommand {
   companyCodes: string[];
   /** `null`: the document does not say so. */
   adminsUnavailable: TAdminsUnavailable | null;
+  /** The full name for an account to add; `null` when it was not typed. */
+  name: string | null;
+  /** Each once. */
+  removals: IRemovalInput[];
 }
 
 const JOBS = Object.values(EAdminCommandJob);
 const REASONS = Object.values(EAdminsUnavailable);
+const ROLES = Object.values(ECompanyRole);
+
+/** The jobs an option means something to; typed with another one, it is refused, not ignored. */
+const NAME_JOBS: readonly TAdminCommandJob[] = [EAdminCommandJob.GrantAdmin];
+const REMOVAL_JOBS: readonly TAdminCommandJob[] = [
+  EAdminCommandJob.GrantAdmin,
+  EAdminCommandJob.AssignCeo,
+];
 
 const USAGE = `Usage:
   node dist/admin-command.js --job ${JOBS.join('|')} --run-by "<full name>" --signed-by "<full name>"
     --document-no <number> --document-date <YYYY-MM-DD> --email <email> --company <code> [--company <code>]
     [--admins-unavailable ${REASONS.join('|')}]
+    [--name "<full name>"]                 ${NAME_JOBS.join(', ')}: who has no account yet
+    [--remove-role <company code>:<role>]  ${REMOVAL_JOBS.join(', ')}: once for each role to take away
+      roles: ${ROLES.join(', ')}
 Carries out a paper document signed by a general director (FIN-01 QT-48); see docs/operations.md, 14.`;
 
 /** Something is written in a way the command cannot read. */
@@ -64,6 +87,8 @@ export const readAdminCommandArguments = (argv: string[]): IAdminCommandArgument
         email: { type: 'string' },
         company: { type: 'string', multiple: true },
         'admins-unavailable': { type: 'string' },
+        name: { type: 'string' },
+        'remove-role': { type: 'string', multiple: true },
       },
     });
     return {
@@ -75,6 +100,8 @@ export const readAdminCommandArguments = (argv: string[]): IAdminCommandArgument
       email: values.email,
       companies: values.company,
       adminsUnavailable: values['admins-unavailable'],
+      name: values.name,
+      removeRoles: values['remove-role'],
     };
   } catch (error) {
     throw misuse(error instanceof Error ? error.message : String(error));
@@ -83,6 +110,35 @@ export const readAdminCommandArguments = (argv: string[]): IAdminCommandArgument
 
 const isOneOf = <T extends string>(allowed: readonly T[], value: string): value is T =>
   (allowed as readonly string[]).includes(value);
+
+const parseRemoval = (typed: string): IRemovalInput => {
+  const text = tidyText(typed);
+  const colon = text.lastIndexOf(':');
+  const [companyCode, role] = [text.slice(0, colon).trim(), text.slice(colon + 1).trim()];
+  if (colon < 1 || companyCode === '' || !isOneOf(ROLES, role)) {
+    throw misuse(`--remove-role must be <company code>:<role>, not "${text}"`);
+  }
+  return { companyCode, role };
+};
+
+const parseRemovals = (job: TAdminCommandJob, typed: string[]): IRemovalInput[] => {
+  if (typed.length > 0 && !REMOVAL_JOBS.includes(job)) {
+    throw misuse(`--remove-role does not go with --job ${job}`);
+  }
+  const removals = typed.map(parseRemoval);
+  return removals.filter(
+    ({ companyCode, role }, index) =>
+      removals.findIndex((other) => other.companyCode === companyCode && other.role === role) ===
+      index,
+  );
+};
+
+const parseName = (job: TAdminCommandJob, typed: string | undefined): string | null => {
+  if (typed !== undefined && !NAME_JOBS.includes(job)) {
+    throw misuse(`--name does not go with --job ${job}`);
+  }
+  return tidyText(typed ?? '') || null;
+};
 
 /** What the document must say (Bảng 3.4 step 2), as 3a names it, in the order it is asked for. */
 const REQUIRED = [
@@ -126,5 +182,12 @@ export const parseAdminCommand = (typed: IAdminCommandArguments): IAdminCommand 
   if (adminsUnavailable !== null && !isOneOf(REASONS, adminsUnavailable)) {
     throw misuse(`--admins-unavailable must be one of: ${REASONS.join(', ')}`);
   }
-  return { ...text, job, companyCodes, adminsUnavailable };
+  return {
+    ...text,
+    job,
+    companyCodes,
+    adminsUnavailable,
+    name: parseName(job, typed.name),
+    removals: parseRemovals(job, typed.removeRoles ?? []),
+  };
 };

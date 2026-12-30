@@ -332,6 +332,26 @@ describe('notification templates', () => {
       });
     });
 
+    it.each([
+      ['reissue-password', 'cấp lại mật khẩu tạm cho Trưởng bộ phận QC tại Hoàn Long, Mindra'],
+      ['grant-admin', 'giao quyền quản trị tại Hoàn Long, Mindra cho Trưởng bộ phận QC'],
+      ['assign-ceo', 'gán vai trò Tổng giám đốc cho Trưởng bộ phận QC tại Hoàn Long, Mindra'],
+    ])('words the other jobs of the command: %s', (job, done) => {
+      expect(
+        composeStoredMail(ENotificationKind.AdminCommandControl, {
+          job,
+          runBy: 'Kỹ sư trực',
+          accountName: 'Trưởng bộ phận QC',
+          companyNames: ['Hoàn Long', 'Mindra'],
+          documentNo: '12/2027',
+          documentDate: '2027-01-04',
+          at: AT.toISOString(),
+        }).text,
+      ).toBe(
+        `Đội phát triển, người chạy lệnh Kỹ sư trực, vừa ${done} theo văn bản số 12/2027 ngày 04/01/2027 lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo`,
+      );
+    });
+
     it('words a removed temporary lock and a changed name of a director', () => {
       expect(composeStoredMail(ENotificationKind.TemporaryLockRemovedControl, change).text).toBe(
         'Quản trị viên vừa gỡ khóa tạm trên tài khoản của Trưởng bộ phận QC lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',

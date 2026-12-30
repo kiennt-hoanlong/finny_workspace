@@ -61,7 +61,7 @@ Dữ liệu chung: dữ liệu của lệnh cài đặt (Hoàn Long, mã HL; Min
 | R11 | Câu hỏi 2 | QT đang Đang hoạt động; lặp lại khi QT đang Tạm khóa | Cả hai lần dừng với câu "Tài khoản của người được giao không bị khóa. Hãy kiểm tra lại văn bản", mã thoát 1, không đổi gì: mật khẩu của QT không đổi, không email, khóa tạm giữ nguyên, số văn bản chưa bị dùng | PASS | |
 | R12 | Câu hỏi 2 | Người được giao bị khóa bằng tay, không bị khóa khẩn, chỉ giữ vai trò Quản trị ở Hoàn Long; văn bản ghi Mindra. Lặp lại với người không giữ vai trò Quản trị ở đâu | Cả hai lần dừng với câu "Người được giao không giữ vai trò Quản trị tại Mindra. Hãy kiểm tra lại văn bản", mã thoát 1; không đổi gì, số văn bản chưa bị dùng | PASS | |
 | R13 | Câu hỏi 1 | Chạy lệnh không ghi pháp nhân nào | Dừng với câu "Thiếu pháp nhân. Hãy nhập đủ theo văn bản", mã thoát 1; không đổi gì, số văn bản chưa bị dùng | PASS | |
-| R14 | Đầu vào sai dạng | Ngày văn bản không phải một ngày có thật; việc cần làm là một trong bốn việc chưa làm, hoặc một chữ lạ | Lệnh in cách dùng và lý do, mã thoát khác 0; không đổi gì, số văn bản chưa bị dùng | PASS | |
+| R14 | Đầu vào sai dạng | Ngày văn bản không phải một ngày có thật; việc cần làm là việc chưa làm (đổi email; ba việc khác đã làm ở US-18), hoặc một chữ lạ | Lệnh in cách dùng và lý do, mã thoát khác 0; không đổi gì, số văn bản chưa bị dùng | PASS | |
 
 ## Ghi chú kết quả
 
