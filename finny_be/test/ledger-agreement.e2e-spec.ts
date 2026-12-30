@@ -470,12 +470,15 @@ describe('Books that agree (e2e)', () => {
     await expectBooksToAgree(chief, Misa);
     await expectBooksToAgree(viewer, Misa);
 
-    // Whoever it is asked for, the balance February opens with is that of both.
+    // Whoever it is asked for, the balance February opens with is that of both, and it says so.
     const february = `from=2027-02-01&to=2027-02-28&version=${Misa}`;
     const ofBoth = await readLedger(payable.id, february, viewer);
     expect(netOf(ofBoth.openingBalance)).toBe(-3 * MILLION);
     for (const { id } of [an, binh]) {
-      expect(await readLedger(payable.id, `${february}&employeeId=${id}`, viewer)).toEqual(ofBoth);
+      expect(await readLedger(payable.id, `${february}&employeeId=${id}`, viewer)).toEqual({
+        ...ofBoth,
+        includesHiddenPay: true,
+      });
     }
 
     const days = `from=2027-01-01&to=2027-02-28&version=${Misa}`;

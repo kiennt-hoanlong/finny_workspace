@@ -960,13 +960,16 @@ describe('Ledger books (e2e)', () => {
           misa: null,
         },
       ]);
-      // Naming one of them, or their department, leaves the very same ledger.
+      // Naming one of them, or their department, leaves the very same ledger, which then says so.
       for (const filter of [
         `employeeId=${an.id}`,
         `employeeId=${binh.id}`,
         `employeeId=${an.id}&q=${encodeURIComponent(entry.entryNumber ?? '')}`,
       ]) {
-        expect(await readLedger(payable.id, `${JANUARY}&${filter}`, viewer)).toEqual(all);
+        expect(await readLedger(payable.id, `${JANUARY}&${filter}`, viewer)).toEqual({
+          ...all,
+          includesHiddenPay: true,
+        });
       }
       const byDepartment = await readLedger(
         payable.id,
