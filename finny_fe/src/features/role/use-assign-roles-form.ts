@@ -47,11 +47,7 @@ export const useAssignRolesForm = ({ block, user, onClose, onDone }: IAssignRole
   const say = (list: ECompanyRole[]): string => joinNames(sortRoles(list).map(sayRole));
   const assign = useAssignRoles({
     onAssigned: ({ roles: assigned }) =>
-      onDone({
-        tone: 'success',
-        text: t('assign.done', { ...subject, roles: say(assigned) }),
-        detail: t('assign.doneDetail'),
-      }),
+      onDone({ tone: 'success', text: t('assign.done', { ...subject, roles: say(assigned) }) }),
     // Another password would not help: the form says why.
     onFailed: (error) => {
       if (!isPasswordRefusal(error)) setIsPasswordAsked(false);

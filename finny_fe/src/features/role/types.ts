@@ -23,7 +23,6 @@ export interface IUpdateRoleVariables {
 export interface IRoleNotice {
   tone: 'success' | 'destructive';
   text: string;
-  detail?: string;
 }
 
 /** `module.action`: one cell of the matrix. */

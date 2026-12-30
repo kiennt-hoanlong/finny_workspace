@@ -25,8 +25,7 @@ import type { IAssignedRole, ICompanyRoles, IRoleConflict } from '@finny/shared'
 
 const NAME = userDetailFixture.name;
 
-const SIGNED_OUT =
-  'Người này đã bị đăng xuất khỏi mọi thiết bị; lần đăng nhập sau dùng vai trò mới.';
+const SIGNED_OUT = 'Người này đã bị đăng xuất khỏi mọi thiết bị';
 const WILL_SIGN_OUT = 'Người này sẽ bị đăng xuất khỏi mọi thiết bị';
 const PASSWORD_DIALOG = 'Xác nhận bằng mật khẩu';
 
@@ -224,8 +223,7 @@ describe('CompanyRolesSection', () => {
     ]);
     expect(onNotice).toHaveBeenCalledWith({
       tone: 'success',
-      text: `Đã gán vai trò Người lập phiếu cho ${NAME} tại Mindra`,
-      detail: SIGNED_OUT,
+      text: `Đã gán vai trò Người lập phiếu cho ${NAME} tại Mindra. ${SIGNED_OUT}`,
     });
   });
 
@@ -257,8 +255,7 @@ describe('CompanyRolesSection', () => {
     });
     expect(onNotice).toHaveBeenCalledWith({
       tone: 'success',
-      text: `Đã gán vai trò Người lập phiếu, Xem báo cáo, Nhân sự cho ${NAME} tại Mindra`,
-      detail: SIGNED_OUT,
+      text: `Đã gán vai trò Người lập phiếu, Xem báo cáo, Nhân sự cho ${NAME} tại Mindra. ${SIGNED_OUT}`,
     });
   });
 
@@ -287,6 +284,22 @@ describe('CompanyRolesSection', () => {
     await userEvent.click(again.getByRole('button', { name: 'Đóng' }));
     expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
     expect(dialog.getByRole('checkbox', { name: 'Kế toán trưởng' })).toBeChecked();
+  });
+
+  it('lists the roles as the spec does, whatever the order they were chosen in (TASK-1499)', async () => {
+    const { requests, onNotice } = renderSection([composeBlock([])]);
+    const dialog = await openAssign();
+    await pick(dialog, 'Người lập phiếu');
+    await pick(dialog, 'Quản lý');
+    await save(dialog);
+
+    await waitFor(() =>
+      expect(onNotice).toHaveBeenCalledWith({
+        tone: 'success',
+        text: `Đã gán vai trò Quản lý, Người lập phiếu cho ${NAME} tại Mindra. ${SIGNED_OUT}`,
+      }),
+    );
+    expect(requests[0]?.body).toEqual({ roles: [ECompanyRole.Manager, ECompanyRole.Requester] });
   });
 
   it('shows the 3i frame in the dialog when the record has a resignation date (R07)', async () => {
@@ -441,7 +454,7 @@ describe('CompanyRolesSection', () => {
     {
       agreed: ['Quản trị', 'Quản lý'],
       hidden: ['Nhân sự', 'Người lập phiếu', 'Nhân sự'],
-      said: 'giữ thêm việc Người lập phiếu, Quản lý,',
+      said: 'giữ thêm việc Quản lý, Người lập phiếu,',
     },
     {
       agreed: ['Kế toán', 'Thủ quỹ'],
@@ -483,7 +496,7 @@ describe('CompanyRolesSection', () => {
     await save(dialog);
 
     await waitFor(() => expect(requests).toHaveLength(2));
-    expect(requests[1]?.body).toEqual({ roles: [ECompanyRole.Requester, ECompanyRole.Manager] });
+    expect(requests[1]?.body).toEqual({ roles: [ECompanyRole.Manager, ECompanyRole.Requester] });
   });
 
   it('holds the choice while its answer is on the way', async () => {

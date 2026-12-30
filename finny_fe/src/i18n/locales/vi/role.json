@@ -69,7 +69,7 @@
     "save": "Lưu",
     "resigned": "{{name}} đã có ngày nghỉ việc {{date}} tại {{company}}. Hãy hủy ngày nghỉ việc hoặc chờ người này làm việc lại rồi mới gán vai trò",
     "notSaved": "Chưa lưu vai trò nào.",
-    "done": "Đã gán vai trò {{roles}} cho {{name}} tại {{company}}",
+    "done": "Đã gán vai trò {{roles}} cho {{name}} tại {{company}}. Người này đã bị đăng xuất khỏi mọi thiết bị",
     "dualRole": {
       "title": "Được kiêm nhiệm",
       "question": "Pháp nhân này được phép cho một người giữ cả hai việc {{accounting}} và {{cashier}}, vì pháp nhân nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Người này sẽ bị đăng xuất khỏi mọi thiết bị. Vẫn gán?",
@@ -86,8 +86,7 @@
       "director": "Quản trị viên không gán được vai trò Tổng giám đốc. Hãy báo Tổng giám đốc Hoàn Long ký văn bản để đội phát triển gán",
       "locked": "Tài khoản này đã bị khóa nên không gán được vai trò. Hãy mở khóa trước",
       "failed": "Gán vai trò không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
-    },
-    "doneDetail": "Người này đã bị đăng xuất khỏi mọi thiết bị; lần đăng nhập sau dùng vai trò mới."
+    }
   },
   "remove": {
     "title": "Gỡ vai trò",

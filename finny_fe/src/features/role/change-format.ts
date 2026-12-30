@@ -22,8 +22,17 @@ export interface IRoleSubject {
   company: string;
 }
 
+/**
+ * The order a sentence lists roles in, whatever the order they were chosen in: UC 4.9 step 4 writes
+ * "Quản lý, Người lập phiếu"; the others follow QT-24 a.
+ */
+const ROLES_IN_SENTENCE: readonly ECompanyRole[] = [
+  ECompanyRole.Manager,
+  ...Object.values(ECompanyRole).filter((role) => role !== ECompanyRole.Manager),
+];
+
 export const sortRoles = (roles: readonly ECompanyRole[]): ECompanyRole[] =>
-  Object.values(ECompanyRole).filter((role) => roles.includes(role));
+  ROLES_IN_SENTENCE.filter((role) => roles.includes(role));
 
 const findConflict = (
   { companyId, isDualRoleAllowed, options }: ICompanyRoles,

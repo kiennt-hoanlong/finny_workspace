@@ -248,7 +248,7 @@ describe('a change of the roles of a user, answered late (TC-08)', () => {
     answer(null);
 
     expect(
-      await screen.findByText(/^Đã gán vai trò Xem báo cáo cho .* tại Mindra$/),
+      await screen.findByText(/^Đã gán vai trò Xem báo cáo cho .* tại Mindra\. Người này/),
     ).toBeInTheDocument();
     await settleHistory();
     expect(second).toBeInTheDocument();

@@ -112,7 +112,8 @@ const WORDS = {
     passwordField: 'Mật khẩu hiện tại',
     dualRole: /giữ cả hai việc Kế toán trưởng và Thủ quỹ,/,
     assignAnyway: 'Vẫn gán',
-    assignDone: 'Đã gán vai trò Kế toán trưởng, Thủ quỹ cho Trưởng bộ phận QC tại Mindra',
+    assignDone:
+      'Đã gán vai trò Kế toán trưởng, Thủ quỹ cho Trưởng bộ phận QC tại Mindra. Người này đã bị đăng xuất khỏi mọi thiết bị',
     removeSubmit: 'Gỡ',
     confirmPassword: 'Xác nhận',
     removeDone: 'Đã gỡ vai trò Quản lý của Trưởng bộ phận QC tại Mindra',
@@ -164,7 +165,8 @@ const WORDS = {
     passwordField: 'Current password',
     dualRole: /hold both Chief accountant and Cashier,/,
     assignAnyway: 'Assign anyway',
-    assignDone: 'Assigned the role Chief accountant, Cashier to Trưởng bộ phận QC at Mindra',
+    assignDone:
+      'Assigned the role Chief accountant, Cashier to Trưởng bộ phận QC at Mindra. This person has been signed out on every device',
     removeSubmit: 'Remove',
     confirmPassword: 'Confirm',
     removeDone: 'Removed the role Manager of Trưởng bộ phận QC at Mindra',
