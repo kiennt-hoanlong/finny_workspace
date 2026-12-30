@@ -51,13 +51,9 @@ const IN_THE_BOOKS = {
   status: { in: [...ON_BOOK_ENTRY_STATUSES] },
 } satisfies Prisma.JournalEntryWhereInput;
 
-const FROM_PAYROLL_IMPORT = {
-  origin: EJournalEntryOrigin.PayrollImport,
-} satisfies Prisma.JournalEntryWhereInput;
-
 /** `payOriginOf` as a condition. */
 const PAYROLL_IMPORT = {
-  OR: [FROM_PAYROLL_IMPORT, { reversesEntry: FROM_PAYROLL_IMPORT }],
+  OR: [{ origin: EJournalEntryOrigin.PayrollImport }, { payrollSourceMonth: { not: null } }],
 } satisfies Prisma.JournalEntryWhereInput;
 
 const PAY_ACCOUNT = { account: { code: { startsWith: PAYABLE_TO_EMPLOYEES } } };

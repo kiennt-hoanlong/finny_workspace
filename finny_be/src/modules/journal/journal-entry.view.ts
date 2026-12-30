@@ -1,5 +1,4 @@
 import {
-  EJournalEntryOrigin,
   ICashFlowLine,
   ICodedRef,
   IJournalAttachment,
@@ -11,7 +10,8 @@ import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
 import {
-  maskEntryDescription,
+  IPayOrigin,
+  maskDescriptionOf,
   maskPayrollLines,
   PAY_ORIGIN_SELECT,
   payOriginOf,
@@ -188,17 +188,18 @@ const toLine = (line: TLineViewRow): IJournalEntryLine => ({
  * QT-59 d, D-13, through `maskPayrollLines` as every reading route: a reader who may not see pay
  * gets one line per account and side of the pay lines, standing at the first of them, without its
  * employee, its description and the dimensions the lines it adds up may not share. The lines of a
- * revision snapshot (route 3.6) go through it too. `origin`: `payOriginOf` the entry.
+ * revision snapshot (route 3.6) go through it too.
  */
 export const maskEntryLines = (
-  entry: { id: string; origin: EJournalEntryOrigin },
+  entry: { id: string } & IPayOrigin,
   views: readonly IJournalEntryLine[],
   options: IEntryViewOptions,
 ): IJournalEntryLine[] => {
+  const entryOrigin = payOriginOf(entry);
   const lines = views.map((view) => ({
     view,
     entryId: entry.id,
-    entryOrigin: entry.origin,
+    entryOrigin,
     lineNo: view.lineNo,
     account: view.account,
     isPayrollItem: view.expenseItem?.code === PAYROLL_EXPENSE_ITEM_CODE,
@@ -290,8 +291,7 @@ export const toJournalEntryView = (
   documentNumber: row.documentNumber,
   expectedDocumentNumber: row.expectedDocumentNumber,
   documentNumberSource: row.documentNumberSource,
-  description:
-    maskEntryDescription({ origin: payOriginOf(row), description: row.description }, options) ?? '',
+  description: maskDescriptionOf(row, options) ?? '',
   currencyCode: row.currencyCode,
   exchangeRate: row.exchangeRate.toFixed(RATE_DECIMALS),
   template: toCodedRef(row.template),
@@ -313,7 +313,7 @@ export const toJournalEntryView = (
   cancelledBy: toUserRef(row.cancelledBy),
   cancelledAt: row.cancelledAt?.toISOString() ?? null,
   cancelReason: row.cancelReason,
-  lines: maskEntryLines({ id: row.id, origin: payOriginOf(row) }, row.lines.map(toLine), options),
+  lines: maskEntryLines(row, row.lines.map(toLine), options),
   attachments: row.attachments.map(toAttachment),
   cashFlowLines: row.cashFlowLines.map(toCashFlowLine),
   missingAttachmentReasons: composeMissingAttachmentReasons(row),

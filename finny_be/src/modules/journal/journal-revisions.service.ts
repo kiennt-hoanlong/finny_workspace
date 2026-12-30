@@ -11,7 +11,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
 import { journalEntryErrors } from './journal-entry.errors';
-import { PAY_ORIGIN_SELECT, payOriginOf } from './journal-payroll.rules';
+import { PAY_ORIGIN_SELECT } from './journal-payroll.rules';
 import { composeRevisionSnapshot, readRevisionSnapshot } from './journal-revision.view';
 
 type TTx = Prisma.TransactionClient;
@@ -163,6 +163,6 @@ export class JournalRevisionsService {
     if (entry === null) {
       throw journalEntryErrors.notFound();
     }
-    return { id: entry.id, origin: payOriginOf(entry) };
+    return entry;
   }
 }

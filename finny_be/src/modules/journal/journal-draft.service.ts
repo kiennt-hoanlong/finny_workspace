@@ -45,6 +45,7 @@ import {
   TSavedEntry,
 } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
+import { hidesPay, PAY_MONTH_SELECT, PAY_ORIGIN_SELECT, payMonthOf } from './journal-payroll.rules';
 import { JournalPostingService } from './journal-posting.service';
 import { PayrollImportPostingService } from './payroll-import-posting.service';
 import { PayrollImportStateService } from './payroll-import-state.service';
@@ -99,6 +100,7 @@ export class JournalDraftService {
     const { user, audit } = request;
     const companyId = workingCompanyOf(user);
     const access = await this.readAccess(request, companyId, input.post === true);
+    await this.assertSeesCopySource(companyId, access, input);
     const actor: IDraftActor = { companyId, actorId: user.id, at: new Date() };
     const saved =
       (await this.saveOverMade(audit, actor, input, idempotencyKey)) ??
@@ -256,7 +258,7 @@ export class JournalDraftService {
     input: ICreateJournalEntryInput,
     idempotencyKey: string | null,
   ): Promise<{ result: ISavedDraft; auditEntries: IAuditEntry[] }> {
-    await this.assertCopySource(tx, actor.companyId, input);
+    const payrollSourceMonth = await this.holdCopySource(tx, actor.companyId, input);
     const prepared = await this.save.prepare(tx, actor.companyId, input, {
       entryId: null,
       origin: EJournalEntryOrigin.Manual,
@@ -275,6 +277,7 @@ export class JournalDraftService {
         origin: EJournalEntryOrigin.Manual,
         copiedFromEntryId: input.copiedFromEntryId ?? null,
         copyKind: input.copyKind ?? null,
+        payrollSourceMonth,
         idempotencyKey,
         createdById: actor.actorId,
         updatedById: actor.actorId,
@@ -402,25 +405,59 @@ export class JournalDraftService {
     }
   }
 
-  /** QT-77: a copy names an entry of the same company, and says which kind of copy it is. */
-  private async assertCopySource(
-    tx: TTx,
+  /**
+   * QT-59 d: who may not see the pay an entry is about makes nothing from it, as the form is not
+   * filled with it either (route 1.5). What an entry is about never changes: nothing is held here.
+   */
+  private async assertSeesCopySource(
     companyId: string,
-    input: ICreateJournalEntryInput,
+    access: IJournalAccess,
+    { copiedFromEntryId }: ICreateJournalEntryInput,
   ): Promise<void> {
-    const { copiedFromEntryId, copyKind } = input;
-    if (copiedFromEntryId === undefined && copyKind === undefined) {
+    if (copiedFromEntryId === undefined) {
       return;
     }
-    const found =
+    const source = await this.prisma.journalEntry.findFirst({
+      where: { id: copiedFromEntryId, companyId },
+      select: PAY_ORIGIN_SELECT,
+    });
+    if (source !== null && hidesPay(source, { canSeePayroll: seesPayroll(access) })) {
+      throw journalEntryErrors.rejected('copiedFromEntryId: this entry cannot be copied');
+    }
+  }
+
+  /**
+   * QT-77: a copy names an entry of the same company, and says which kind of copy it is. That entry
+   * is held until the copy is saved: a draft deleted meanwhile would no longer tell what pay the copy
+   * is about, which is the answer (`payMonthOf`).
+   */
+  private async holdCopySource(
+    tx: TTx,
+    companyId: string,
+    { copiedFromEntryId, copyKind }: ICreateJournalEntryInput,
+  ): Promise<Date | null> {
+    if (copiedFromEntryId === undefined && copyKind === undefined) {
+      return null;
+    }
+    const held =
       copiedFromEntryId === undefined || copyKind === undefined
-        ? 0
-        : await tx.journalEntry.count({ where: { id: copiedFromEntryId, companyId } });
-    if (found === 0) {
+        ? []
+        : await tx.$queryRaw<{ id: string }[]>`
+            SELECT "id" FROM "journal_entries"
+            WHERE "id" = ${copiedFromEntryId} AND "companyId" = ${companyId}
+            FOR KEY SHARE`;
+    const [source] = held;
+    if (source === undefined) {
       throw journalEntryErrors.rejected(
         'copiedFromEntryId, copyKind: both name an entry of the working company',
       );
     }
+    return payMonthOf(
+      await tx.journalEntry.findUniqueOrThrow({
+        where: { id: source.id },
+        select: PAY_MONTH_SELECT,
+      }),
+    );
   }
 
   /**
