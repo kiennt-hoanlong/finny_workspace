@@ -4,7 +4,7 @@ import {
   EAuditModule,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -321,6 +321,20 @@ describe('PartyBalancesPage', () => {
     expect(await screen.findByText('Không tìm thấy tài khoản')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeDisabled();
+  });
+
+  it('offers "Quay lại" only once "Xem theo đối tượng" opened it (UC 4.9 bước 5)', async () => {
+    const { router } = renderPage(`?account=acc-331&${JANUARY}`);
+    await rowOf('Tổng cộng');
+    expect(screen.queryByRole('button', { name: 'Quay lại' })).not.toBeInTheDocument();
+
+    await act(() => router.navigate('/ledger/party-balances', { state: { trace: true } }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Quay lại' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Quay lại' })).not.toBeInTheDocument(),
+    );
+    expect(router.state.historyAction).toBe('POP');
   });
 
   it('saves the Excel file of the table on screen under the name the server gives (5.4)', async () => {

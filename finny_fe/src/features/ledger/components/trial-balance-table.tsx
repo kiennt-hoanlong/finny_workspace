@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { generalLedgerPath, partyBalancesPath } from '@/features/journal';
+import { generalLedgerPath, partyBalancesPath, TRACE_STATE } from '@/features/journal';
 import { formatBookAmount } from '@/features/journal-book';
 import {
   DataGrid,
@@ -91,6 +91,7 @@ export const TrialBalanceTable = ({ balance, range, version }: ITrialBalanceTabl
               {row.tracksParty ? (
                 <Link
                   className={styles.rowLink}
+                  state={TRACE_STATE}
                   to={partyBalancesPath({
                     account: row.account.id,
                     fromPeriod: range.from.id,

@@ -16,6 +16,7 @@ import {
 import { useExportErrorToast } from '../use-export-error-toast';
 import { BalancesFrame } from './balances-frame';
 import styles from './balances.module.css';
+import { LedgerBackButton } from './ledger-back-button';
 import { LedgerFailure } from './ledger-failure';
 import { LedgerNotFound } from './ledger-not-found';
 import { PartyBalancesCard, PartyBalancesPlaceholder } from './party-balances-card';
@@ -96,13 +97,16 @@ const PartyBalancesView = ({ overview, loading, renderError }: IPartyBalancesVie
       range={range}
       version={params.version}
       actions={
-        <Button
-          disabled={shown === null || exporter.isExporting}
-          onClick={() => query && exporter.start(query)}
-          variant="outline"
-        >
-          {t('action.export')}
-        </Button>
+        <>
+          <Button
+            disabled={shown === null || exporter.isExporting}
+            onClick={() => query && exporter.start(query)}
+            variant="outline"
+          >
+            {t('action.export')}
+          </Button>
+          <LedgerBackButton />
+        </>
       }
     >
       {range ? (
@@ -152,9 +156,9 @@ const PartyBalancesView = ({ overview, loading, renderError }: IPartyBalancesVie
 /**
  * "Kế toán › Số dư", tab "Số dư theo đối tượng" (UC 4.8 bước 5; Figma 745:26368, 745:26615). The
  * account and the periods come from the address: "Xem theo đối tượng" of the trial balance opens
- * the page on them. Without an account, or with one that keeps no balance by party (5b), the
- * card shows what to choose instead of a table; with the periods the wrong way round there is no
- * card (1a).
+ * the page on them, and "Quay lại" leads back there (UC 4.9 bước 5). Without an account, or with
+ * one that keeps no balance by party (5b), the card shows what to choose instead of a table; with
+ * the periods the wrong way round there is no card (1a).
  */
 export const PartyBalancesScreen = ({ loading, renderError }: ILedgerScreenSlots) => {
   const overview = useAccountingOverviewQuery();

@@ -229,6 +229,16 @@ describe('TrialBalancePage', () => {
     expect(within(await rowOf('Tổng cộng')).queryByRole('link')).not.toBeInTheDocument();
   });
 
+  it('hands "Xem theo đối tượng" the way back to it (UC 4.9 bước 5)', async () => {
+    const { router } = renderPage();
+    const payables = within(await rowOf('331'));
+
+    await userEvent.click(payables.getByRole('link', { name: 'Xem theo đối tượng' }));
+
+    expect(router.state.location.pathname).toBe('/ledger/party-balances');
+    expect(router.state.location.state).toEqual({ trace: true });
+  });
+
   it('leaves the opening balances of the first period on Finny without a link (UC 4.9, 1a)', async () => {
     answerWith({
       ...trialBalanceFixture,
