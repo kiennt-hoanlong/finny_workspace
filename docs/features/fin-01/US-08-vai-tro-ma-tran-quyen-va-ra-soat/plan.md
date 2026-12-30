@@ -238,3 +238,13 @@ Chủ dự án yêu cầu: vai trò có sẵn phải có chữ tiếng Anh. Đ�
 - Không đổi máy chủ, không đổi schema. Ô nhập trong hộp Sửa và lịch sử đổi tên của vai trò giữ chữ đang lưu, vì đó là dữ liệu.
 - Tin nhắn và email do máy chủ soạn vẫn bằng tiếng Việt như mọi tin khác.
 - Giới hạn: máy chủ chỉ so tên với tên đang lưu, nên Quản trị vẫn đặt được tên "Accountant" cho một vai trò khác.
+
+## Hai người sửa cùng lúc (30/12/2026, TASK-1556, 1557, 1566, 1568)
+
+Nguồn: finny-tai-lieu-ba/docs/r0-fin-01.md@59bf81b, mục 6 dòng 7 và 12, mục 7.2 điểm 3. Áp dụng cho cả US-06, US-07, US-08, US-09.
+
+- **Một chỗ quyết định ở máy chủ:** `access-control/record-versions.service.ts`. Người đổi, vai trò lúc lưu và giờ đọc từ nhật ký; giao diện dựng câu bằng `lib/stale-record-text.ts`.
+- **Bản đọc gửi kèm:** `updatedAt` của người dùng, pháp nhân, phòng ban, hồ sơ; `version` của ma trận; `expectedRoles` (các vai trò đang giữ lúc mở hộp) khi gán và gỡ vai trò. Trường mới là tùy chọn, để trang mở từ trước khi deploy vẫn lưu được. Chiều ngược lại thì không: máy chủ bản trước từ chối trường lạ, nên deploy máy chủ trước màn hình (gán, gỡ vai trò, nghỉ việc, làm việc lại).
+- **Thứ tự kiểm khi gán vai trò:** pháp nhân ngừng hoạt động, tài khoản bị khóa, cặp vai trò bị cấm, rồi mới tới bản đọc cũ; các câu hỏi lại đứng sau cùng.
+- **Khóa tài khoản:** ai bấm sau cũng nhận MSG-CHUNG-04, kể cả cùng một người (theo QC, TASK-1557).
+- **Không đổi schema, không có migration.** `RecordVersionsService` dùng chung với danh mục FIN-02; năm tài chính đầu tiên nay ghi thêm một dòng nhật ký của pháp nhân, để câu báo nêu đúng người vừa đổi.
