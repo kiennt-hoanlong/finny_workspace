@@ -1203,6 +1203,31 @@ describe('PartnerBankAccountCard', () => {
     ]);
   });
 
+  it('takes the default mark off in "Edit account" and gives it to no other account (UC 4.5 step 4)', async () => {
+    const writes = serveAccounts([partnerBankAccountFixture, secondAccount]);
+    stubViewportWidth(1440);
+    renderCard();
+
+    await chooseFromMenu(`Edit ${VCB}`, 'Edit');
+    const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
+    const box = within(dialog).getByRole('checkbox', { name: 'Default' });
+    expect(box).toBeChecked();
+    expect(box).toBeEnabled();
+    await userEvent.click(box);
+    await save(dialog);
+
+    await waitForDialogToClose();
+    const defaultCellOf = (name: RegExp) => cellTexts(screen.getByRole('row', { name }))[4];
+    await waitFor(() => expect(defaultCellOf(/Vietcombank/)).toBe(''));
+    expect(defaultCellOf(/Techcombank/)).toBe('');
+    expect(writes).toEqual([
+      expect.objectContaining({
+        accountId: partnerBankAccountFixture.id,
+        body: expect.objectContaining({ isDefault: false }),
+      }),
+    ]);
+  });
+
   it('says in "Edit account" that someone else changed the account (409), stays open, and the row shows their save', async () => {
     serveAccounts([partnerBankAccountFixture, secondAccount]);
     stubViewportWidth(1440);

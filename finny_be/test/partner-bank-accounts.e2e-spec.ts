@@ -406,6 +406,19 @@ describe('partner bank accounts', () => {
     expect(await numbersOf(partner)).toEqual(['1000000001']);
   });
 
+  it('takes the default flag off without handing it to the other account in use (UC 4.5 step 4)', async () => {
+    const partner = await createPartner('NCC0001');
+    const theDefault = await addAccount(partner, '1000000001');
+    await addAccount(partner, '1000000002');
+    const before = await numbersOf(partner);
+
+    const unflagged = await patch(accountPath(partner, theDefault), { isDefault: false });
+
+    expect(before).toEqual(['1000000001*', '1000000002']);
+    expect(unflagged.status).toBe(200);
+    expect(await numbersOf(partner)).toEqual(['1000000001', '1000000002']);
+  });
+
   describe('on a partner without a default account (QT-07 e)', () => {
     /** A partner of two accounts, both out of use. */
     const createWithNoneInUse = async (code: string) => {
