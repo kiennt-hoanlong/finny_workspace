@@ -25,6 +25,7 @@ import { composeSystemAuditContext } from '../src/common/decorators/audit-contex
 import { toDateColumn } from '../src/database/date-column';
 import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
 import { composeEmployeeEntry } from '../src/modules/employees/employee-store';
+import { PeriodLockService } from '../src/modules/journal/period-lock.service';
 import { FileStorageService } from '../src/storage/file-storage.service';
 import { createCompany, grantRole } from './support/actors';
 import { IReply } from './support/api';
@@ -1204,9 +1205,20 @@ describe('Payroll imports (e2e)', () => {
       expect(posted.at(-1)?.documentNumber).toBe('PKT-2025-05000');
       expect(await bench.creditOf('3341')).toBe(5_000 * NV012.netPay);
 
+      // Read again a thousand at a time, the entries give the checksum a lock would keep (QT-22 g).
+      const { periodId } = await app.prisma.journalEntry.findFirstOrThrow({
+        where: { payrollImportId: draft.id },
+        select: { periodId: true },
+      });
+      const locks = app.get(PeriodLockService);
+      expect(await locks.recomputeChecksum(app.prisma, books.company.id, periodId)).toBe(
+        await locks.computeChecksum(app.prisma, books.company.id, periodId),
+      );
+
       const cancelled = await api.cancel(draft.id, { version: 1, reason: 'Nhầm tệp' });
       expect(cancelled.status).toBe(200);
       expect(await bench.creditOf('3341')).toBe(0);
+      expect(await app.prisma.journalEntryRevision.count()).toBe(5_000);
     }, 180_000);
   });
 

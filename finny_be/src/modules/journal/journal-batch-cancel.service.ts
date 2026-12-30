@@ -9,7 +9,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
-import { readInBatches } from '../../database/in-batches';
+import { inBatches, readInBatches } from '../../database/in-batches';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import { AMEND_TARGET_SELECT } from './journal-amend-check.service';
@@ -71,7 +71,8 @@ export interface IBatchCancellation {
  * 5.8), always inside `LedgerWriteService.run` with `LEDGER_BATCH_TIMEOUT_MS`: every one still in
  * the books is cancelled as data-design 5.5 cancels one, or none is, and the drafts left are deleted
  * with them. Those cancelled or reversed on their own are passed over. One statement a table: an
- * import may have thousands of entries, and the books of the company wait for all of it.
+ * import may have thousands of entries, and the books of the company wait for all of it. Only the
+ * history is written in batches: it holds each entry whole, too much to have them all in memory.
  *
  * It knows nothing of the import: the caller holds its row first and moves it to its next status,
  * also when no entry was left to cancel.
@@ -197,35 +198,36 @@ export class JournalBatchCancelService {
     { companyId, actorId, at, reason }: IBatchCancelActor,
     entries: readonly TPostedEntry[],
   ): Promise<void> {
-    const before = await this.readViews(
-      tx,
-      companyId,
-      entries.map(({ id }) => id),
-    );
-    await this.revisions.recordCancellations(
-      tx,
-      entries.map((entry) => {
-        const view = before.get(entry.id);
-        if (view === undefined) {
-          throw new Error(`The locked entry ${entry.id} could not be read`);
-        }
-        return { entry, before: view };
-      }),
-      { actorId, at, reason },
-    );
+    await inBatches(entries, async (batch) => {
+      const before = await this.readViews(
+        tx,
+        companyId,
+        batch.map(({ id }) => id),
+      );
+      await this.revisions.recordCancellations(
+        tx,
+        batch.map((entry) => {
+          const view = before.get(entry.id);
+          if (view === undefined) {
+            throw new Error(`The locked entry ${entry.id} could not be read`);
+          }
+          return { entry, before: view };
+        }),
+        { actorId, at, reason },
+      );
+    });
   }
 
+  /** Of one batch: a view holds everything of its entry. */
   private async readViews(
     tx: TTx,
     companyId: string,
     entryIds: readonly string[],
   ): Promise<ReadonlyMap<string, IJournalEntry>> {
-    const views = await readInBatches(entryIds, (batch) =>
-      tx.journalEntry.findMany({
-        where: { companyId, id: { in: batch } },
-        select: ENTRY_VIEW_SELECT,
-      }),
-    );
+    const views = await tx.journalEntry.findMany({
+      where: { companyId, id: { in: [...entryIds] } },
+      select: ENTRY_VIEW_SELECT,
+    });
     // One query for all of them: the lines go together, and back to their entries.
     const named = await this.postingNames.asPosted(
       tx,

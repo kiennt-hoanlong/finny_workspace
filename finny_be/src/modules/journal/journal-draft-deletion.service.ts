@@ -37,17 +37,22 @@ export class JournalDraftDeletionService {
       status: EJournalEntryStatus.Draft,
       entryNumber: null,
     };
-    const drafts = await readInBatches(entryIds, (batch) =>
-      tx.journalEntry.findMany({
+    // What the log keeps of a draft is all that is held of it.
+    const auditEntries = await readInBatches(entryIds, async (batch) => {
+      const drafts = await tx.journalEntry.findMany({
         where: { ...where, id: { in: batch } },
         select: SAVED_DRAFT_SELECT,
-      }),
-    );
+      });
+      if (drafts.length !== batch.length) {
+        throw new Error(`Only ${drafts.length} of ${batch.length} locked drafts could be read`);
+      }
+      return inOrderOf(batch, drafts).flatMap((draft) => this.composeAudits(actor, draft));
+    });
     const deleted = await tx.journalEntry.deleteMany({ where });
-    if (drafts.length !== entryIds.length || deleted.count !== entryIds.length) {
+    if (deleted.count !== entryIds.length) {
       throw new Error(`Only ${deleted.count} of ${entryIds.length} locked drafts could be deleted`);
     }
-    return inOrderOf(entryIds, drafts).flatMap((draft) => this.composeAudits(actor, draft));
+    return auditEntries;
   }
 
   /** Data-design section 6: the draft as it was, then one DELETE per file link it had. */

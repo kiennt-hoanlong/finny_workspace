@@ -2,7 +2,7 @@ import { EJournalEntryStatus } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { readInBatches } from '../../database/in-batches';
 import { computeEntryChecksum } from './journal-entry-checksum.rules';
-import { SAVED_ENTRY_SELECT } from './journal-entry-saved';
+import { SAVED_ENTRY_SELECT, TSavedEntry } from './journal-entry-saved';
 import { computePeriodChecksum, FIRST_PERIOD_CHECKSUM } from './ledger-integrity.rules';
 
 /**
@@ -28,6 +28,16 @@ export const readPeriodChecksum = async (
   return computePeriodChecksum(previous?.ledgerHash ?? FIRST_PERIOD_CHECKSUM, entries);
 };
 
+/** All that the checksum of a period takes of an entry, its own worked out again from its rows. */
+const recomputeEntry = (entry: TSavedEntry) => ({
+  entryNumber: entry.entryNumber,
+  status: entry.status,
+  checksum:
+    entry.status === EJournalEntryStatus.Cancelled
+      ? null
+      : computeEntryChecksum(entry, entry.lines),
+});
+
 /**
  * The same checksum, each entry's own worked out again from the rows the books hold now
  * (FIN-02 QT-22 g, h, "Kiểm tra sổ"): a line changed outside Finny makes it differ from what the
@@ -52,22 +62,14 @@ export const recomputePeriodChecksum = async (
   });
   const entries = await readInBatches(
     numbered.map(({ id }) => id),
-    (batch) =>
-      tx.journalEntry.findMany({
+    async (batch) => {
+      const rows = await tx.journalEntry.findMany({
         where: { companyId, id: { in: batch } },
         orderBy: byNumber,
         select: SAVED_ENTRY_SELECT,
-      }),
+      });
+      return rows.map(recomputeEntry);
+    },
   );
-  return computePeriodChecksum(
-    previous?.ledgerHash ?? FIRST_PERIOD_CHECKSUM,
-    entries.map((entry) => ({
-      entryNumber: entry.entryNumber,
-      status: entry.status,
-      checksum:
-        entry.status === EJournalEntryStatus.Cancelled
-          ? null
-          : computeEntryChecksum(entry, entry.lines),
-    })),
-  );
+  return computePeriodChecksum(previous?.ledgerHash ?? FIRST_PERIOD_CHECKSUM, entries);
 };
