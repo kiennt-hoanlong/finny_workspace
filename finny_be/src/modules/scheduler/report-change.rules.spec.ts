@@ -63,6 +63,20 @@ describe('what a line of the monthly report says happened (Bảng 3.3b)', () => 
     expect(describeChange(change({ before, after }))).toBe(expected);
   });
 
+  it('names a removal of old lines of the log, and an export or a print of a screen', () => {
+    expect(
+      describeChange(
+        change({ action: EAuditAction.RetentionPurge, objectType: EAuditObjectType.AuditLog }),
+      ),
+    ).toBe('xóa theo hạn lưu nhật ký truy cập');
+    expect(
+      describeChange(change({ action: EAuditAction.Export, objectType: EAuditObjectType.Screen })),
+    ).toBe('xuất màn hình');
+    expect(
+      describeChange(change({ action: EAuditAction.Print, objectType: EAuditObjectType.Screen })),
+    ).toBe('in màn hình');
+  });
+
   it('names the creation, deletion and erasure of a record', () => {
     expect(describeChange(change({ action: EAuditAction.Create }))).toBe('thêm hồ sơ nhân viên');
     expect(describeChange(change({ action: EAuditAction.Delete }))).toBe('xóa hồ sơ nhân viên');

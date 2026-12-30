@@ -61,8 +61,8 @@ export class AuthController {
   @ApiNoContentResponse({ description: 'The session has ended: its tokens are refused' })
   @ApiErrors(HttpStatus.UNAUTHORIZED)
   @Post('logout')
-  logout(@CurrentUser() user: IAuthUser): Promise<void> {
-    return this.authService.logout(user);
+  logout(@CurrentUser() user: IAuthUser, @AuditContext() audit: IAuditContext): Promise<void> {
+    return this.authService.logout(user, audit);
   }
 
   @ApiBearerAuth()

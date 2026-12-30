@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import { EApiErrorCode } from '@finny/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
 
 import { hasErrorCode, isApiError, onPasswordChangeRequired } from '@/lib';
@@ -13,6 +13,7 @@ import { loginLandingStateSchema } from './schemas';
 import { leaveEndedSession, leaveSession, rememberSessionEnd, setSession } from './session-cache';
 
 import type { IChangePasswordInput, ILoginNotice } from '@finny/shared';
+import type { QueryClient } from '@tanstack/react-query';
 
 export const useSessionQuery = () => useQuery(sessionOptions);
 
@@ -46,17 +47,57 @@ export const useLoginNotice = (): ILoginNotice | null => {
   return landing.success ? landing.data.loginNotice : null;
 };
 
+/** The line "Đăng xuất" could not be written, so the session is still open (FIN-21 UC 4.1, E1). */
+const isLogoutNotLogged = (error: unknown): boolean =>
+  hasErrorCode(error, EApiErrorCode.AuditLogWriteFailed);
+
+/** Drops the logouts that failed from the memory of the tab: what they said has been read. */
+const forgetFailedLogouts = (queryClient: QueryClient): void => {
+  const cache = queryClient.getMutationCache();
+  cache
+    .findAll({ mutationKey: authKeys.logout, status: 'error' })
+    .forEach((mutation) => cache.remove(mutation));
+};
+
+/**
+ * Logs out. Whatever else the server answers, or when it does not answer, the tab leaves the
+ * session. One answer keeps it: the logout could not be logged, so nothing was ended; the user
+ * stays where they are and `LogoutFailureDialog` says why.
+ */
 export const useLogoutMutation = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: authKeys.logout,
     mutationFn: logout,
+    // A failure is forgotten with the screen that showed it: whoever logs in next is not told of it.
+    gcTime: 0,
+    // A sentence about an earlier logout is not said again (L-026): this one tells its own outcome.
+    onMutate: () => forgetFailedLogouts(queryClient),
     // Back then says that the session ended (6a). The login page opened here does not.
-    onSettled: async () => {
+    onSettled: async (_data, error) => {
+      if (isLogoutNotLogged(error)) return;
       rememberSessionEnd(queryClient, { isRoleChange: false });
       await leaveSession(queryClient, navigate, LOGIN_PATH);
     },
   });
+};
+
+/**
+ * The failure of the last logout that left the session open; `null` once the user has read it, for
+ * every place that shows it and for whoever uses the tab next.
+ */
+export const useLogoutFailure = (): { error: Error | null; dismiss: () => void } => {
+  const queryClient = useQueryClient();
+  const failures = useMutationState({
+    filters: { mutationKey: authKeys.logout, status: 'error' },
+    select: ({ state }) => state.error,
+  });
+  const last = failures.at(-1) ?? null;
+  return {
+    error: isLogoutNotLogged(last) ? last : null,
+    dismiss: () => forgetFailedLogouts(queryClient),
+  };
 };
 
 const NO_PASSWORDS: IChangePasswordInput = { currentPassword: '', newPassword: '' };

@@ -2,6 +2,7 @@ import {
   EApiErrorCode,
   EAuditAction,
   EAuditObjectType,
+  EAuditScreen,
   EPartnerKind,
   IWorkingCompany,
   PARTNER_EXPORT_MAX_ROWS,
@@ -123,13 +124,20 @@ describe('FIN-03 QT-36: the directory exported for MISA', () => {
         .map(({ code }) => code),
     ).toEqual(['NCC-01', 'NCC-05']);
     const lines = await app.prisma.auditLog.findMany({
-      where: { action: EAuditAction.Export, objectType: EAuditObjectType.Partner },
+      where: { action: EAuditAction.Export, objectType: EAuditObjectType.Screen },
     });
     expect(lines).toMatchObject([
       {
         actorId: accountant.user.id,
         objectId: null,
-        after: { filters: { createdFrom: '2027-01-01', createdTo: '2027-01-31' }, rowCount: 2 },
+        // The directory is shared: the line names no company.
+        companyId: null,
+        before: null,
+        after: {
+          screen: EAuditScreen.Partners,
+          filters: { createdFrom: '2027-01-01', createdTo: '2027-01-31' },
+          rowCount: 2,
+        },
       },
     ]);
   });

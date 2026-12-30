@@ -8,6 +8,15 @@ const INACTIVE_DAYS = 90;
 /** Viet Nam has no summer time: midnight there is 17:00 UTC the day before. */
 const OFFSET_MS = 7 * 60 * 60 * 1000;
 
+/**
+ * What never goes in the report: a login and a logout change nothing (FIN-21, rows 12 and 24 of the
+ * logged actions; a logout "không vào báo cáo ngoại lệ hằng tháng").
+ */
+export const NOT_REPORTED_ACTIONS: readonly EAuditAction[] = [
+  EAuditAction.Login,
+  EAuditAction.Logout,
+];
+
 /** The month a report covers: the calendar month before `now`, as moments. */
 export const reportedMonthOf = (now: Date): { month: string; from: Date; to: Date } => {
   const [year, month] = calendarDateOf(now).split('-').map(Number) as [number, number];

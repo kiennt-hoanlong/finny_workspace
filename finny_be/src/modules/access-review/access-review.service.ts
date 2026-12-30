@@ -1,7 +1,7 @@
 import {
   EAuditAction,
   EAuditModule,
-  EAuditObjectType,
+  EAuditScreen,
   EReviewAccountStatus,
   IAccessReviewFilters,
   IAccessReviewPrintout,
@@ -16,6 +16,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { displayCompanyName } from '../../common/rules/company-name';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { composeScreenEntry } from '../audit-log/screen-entry';
 import { CustodianNoticesService } from '../custodians/custodian-notices.service';
 import { RoleCompanyAccessService } from '../roles/role-company-access.service';
 import { findRoleNames } from '../roles/role-names';
@@ -73,21 +74,22 @@ export class AccessReviewService {
     audit: IAuditContext,
   ): Promise<void> {
     await this.prisma.$transaction((tx) =>
-      this.auditLog.record(tx, audit, {
-        action: EAuditAction.Export,
-        objectType: EAuditObjectType.Screen,
-        module: EAuditModule.Fin01,
-        objectId: null,
-        companyId: user.activeCompanyId,
-        after: {
-          screen: 'access-review',
-          q: query.q ?? null,
-          companyId: query.companyId ?? null,
-          role: query.role ?? null,
-          accountStatus: query.accountStatus ?? null,
-          onlyAttention: query.onlyAttention === true,
-        },
-      }),
+      this.auditLog.record(
+        tx,
+        audit,
+        // "In", not "Xuất" (FIN-21, row 25): the after value names the print and its filters.
+        composeScreenEntry(EAuditAction.Print, EAuditScreen.AccessReview, {
+          module: EAuditModule.Fin01,
+          companyId: user.activeCompanyId,
+          after: {
+            q: query.q ?? null,
+            companyId: query.companyId ?? null,
+            role: query.role ?? null,
+            accountStatus: query.accountStatus ?? null,
+            onlyAttention: query.onlyAttention === true,
+          },
+        }),
+      ),
     );
   }
 

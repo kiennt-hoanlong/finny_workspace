@@ -24,6 +24,7 @@ import { LedgerWriteService } from '../src/modules/journal/ledger-write.service'
 import { RetentionJobService } from '../src/modules/scheduler/retention-job.service';
 import { createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
+import { breakAuditLog, repairAuditLog } from './support/audit-log';
 import { resetDatabase } from './support/database';
 import { UNREAL_DAYS } from './support/days';
 import {
@@ -172,6 +173,20 @@ describe('Journal entries: drafts (e2e)', () => {
   });
 
   describe('1.1 POST /journal-entries', () => {
+    it('FIN-21 US-01 R11 saves no draft when its audit line cannot be written (E1)', async () => {
+      const entries = await countEntries();
+      const logged = await app.prisma.auditLog.count();
+      await breakAuditLog(app);
+
+      const reply = await api
+        .create(entryOf(books, consultingLines(books)))
+        .finally(() => repairAuditLog(app));
+
+      expect([reply.status, reply.code]).toEqual([500, EApiErrorCode.AuditLogWriteFailed]);
+      expect(await countEntries()).toBe(entries);
+      expect(await app.prisma.auditLog.count()).toBe(logged);
+    });
+
     it('saves a draft without numbers, its warnings in issues[], and replays the same key', async () => {
       const key = randomUUID();
       const body = entryOf(books, consultingLines(books), {

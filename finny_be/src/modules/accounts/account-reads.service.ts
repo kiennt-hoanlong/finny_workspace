@@ -2,6 +2,7 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EAuditScreen,
   IAccountListFilter,
   IRecordHistoryEntry,
 } from '@finny/shared';
@@ -13,6 +14,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto';
 import { RecordHistoryService } from '../audit-log/record-history.service';
+import { composeScreenEntry } from '../audit-log/screen-entry';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { UsersService } from '../users/users.service';
 import { accountExportEmptyError } from './account-errors';
@@ -119,13 +121,15 @@ export class AccountReadsService {
       throw accountExportEmptyError();
     }
     await this.prisma.$transaction((tx) =>
-      this.auditLog.record(tx, context, {
-        action: EAuditAction.Export,
-        module: EAuditModule.Fin02,
-        objectType: EAuditObjectType.Account,
-        companyId: workingCompanyOf(user),
-        after: { filter: { ...filter }, count: rows.length },
-      }),
+      this.auditLog.record(
+        tx,
+        context,
+        composeScreenEntry(EAuditAction.Export, EAuditScreen.Accounts, {
+          module: EAuditModule.Fin02,
+          companyId: workingCompanyOf(user),
+          after: { filter: { ...filter }, count: rows.length },
+        }),
+      ),
     );
   }
 }

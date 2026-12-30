@@ -109,6 +109,8 @@ export const getPeriodErrorText = (
   if (failedKey === 'periodReopen.failed' && isRefusedByRole(error)) {
     return t('error.reopenForbidden', { company: companyName });
   }
+  // The one failure of the server with a sentence of its own, on every screen (FIN-21 UC 4.1, E1).
+  if (error.code === EApiErrorCode.AuditLogWriteFailed) return restText;
   if (isFailedMidway(error) && failedKey !== 'ledgerCheck') return t(failedKey);
   if (isFailedMidway(error) && error.requestId) {
     return tCommon('error.unexpectedWithCode', { code: error.requestId });

@@ -1,3 +1,4 @@
+import { EApiErrorCode } from '@finny/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -33,5 +34,26 @@ describe('SessionUserChangedNotice', () => {
     expect(screen.getByRole('button', { name: 'Log in' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeDisabled();
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+  });
+
+  it('stays and says why when the logout could not be logged (FIN-21 UC 4.1, E1)', async () => {
+    server.use(
+      http.post('*/api/auth/logout', () =>
+        HttpResponse.json({ code: EApiErrorCode.AuditLogWriteFailed }, { status: 500 }),
+      ),
+    );
+    const { router } = renderWithProviders(<SessionUserChangedNotice />, {
+      locale: 'vi',
+      route: '/catalogs',
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Không ghi được nhật ký nên thao tác chưa được thực hiện. Hãy thử lại',
+      }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/catalogs');
   });
 });

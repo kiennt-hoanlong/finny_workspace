@@ -9,6 +9,7 @@ import {
   EAuditModule,
   EAuditObjectType,
   EAuditRejectionReason,
+  EAuditScreen,
   EBalanceNature,
   ECatalogStatus,
   ECompanyStatus,
@@ -33,6 +34,7 @@ import {
 } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
+import { breakAuditLog, repairAuditLog } from './support/audit-log';
 import { resetDatabase } from './support/database';
 import {
   accountExportSchema,
@@ -108,8 +110,18 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
     const reply = await app.api.get(`/accounts${query}`, { token: session.token });
     return accountSchema.array().parse(reply.data);
   };
+  /** An export is about the screen (FIN-21, table 4.1 row 6); every other line about an account. */
   const lines = (action: EAuditAction) =>
-    app.prisma.auditLog.findMany({ where: { action, objectType: EAuditObjectType.Account } });
+    app.prisma.auditLog.findMany({
+      where:
+        action === EAuditAction.Export
+          ? {
+              action,
+              objectType: EAuditObjectType.Screen,
+              after: { path: ['screen'], equals: EAuditScreen.Accounts },
+            }
+          : { action, objectType: EAuditObjectType.Account },
+    });
   const mentionsOf = (reply: IReply) => mentionsSchema.parse(reply.body).mentions;
   const outbox = () =>
     app.prisma.notificationOutbox.findMany({
@@ -214,7 +226,12 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
       expect(done.status).toBe(204);
       const logged = await lines(EAuditAction.Export);
       expect(logged).toHaveLength(1);
-      expect(logged[0]?.after).toMatchObject({ count: 1, filter: { type: EAccountType.Expense } });
+      expect(logged[0]).toMatchObject({ objectType: EAuditObjectType.Screen, objectId: null });
+      expect(logged[0]?.after).toMatchObject({
+        screen: EAuditScreen.Accounts,
+        count: 1,
+        filter: { type: EAccountType.Expense },
+      });
     });
 
     it('E07 logs nothing for a filter with no rows, even when asked straight', async () => {
@@ -240,6 +257,24 @@ describe('FIN-02 UC 4.1, 4.2: chart of accounts', () => {
   });
 
   describe('adding an account (UC 4.2)', () => {
+    it('FIN-21 US-01 R11 saves no account when its audit line cannot be written (E1)', async () => {
+      const parent = await shared('6417', null);
+      const accounts = await app.prisma.account.count();
+      const logged = await app.prisma.auditLog.count();
+      await breakAuditLog(app);
+
+      const reply = await add(ktt, {
+        scope: EAccountScope.Company,
+        parentId: parent.id,
+        code: '64171',
+        name: 'Phí sàn thương mại điện tử',
+      }).finally(() => repairAuditLog(app));
+
+      expect([reply.status, reply.code]).toEqual([500, EApiErrorCode.AuditLogWriteFailed]);
+      expect(await app.prisma.account.count()).toBe(accounts);
+      expect(await app.prisma.auditLog.count()).toBe(logged);
+    });
+
     it('H06 adds an own child, inheriting the parent, and logs it', async () => {
       const parent = await shared('6417', null, {
         requiresDepartment: true,
