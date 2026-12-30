@@ -170,6 +170,41 @@ describe('GeneralJournalPrintButton', () => {
     ]);
   });
 
+  it('names what the boxes of "Bộ lọc khác" were on, as the server has it (bước 7 and 8)', async () => {
+    stubPrint();
+    const asked = answerWith({
+      filters: {
+        account: { id: 'acc-331', code: '331', name: 'Phải trả cho người bán' },
+        documentType: { id: 'dt-pkt', code: 'PKT', name: 'Phiếu kế toán' },
+        partner: { id: 'pt-150', code: 'DT00150', name: 'Công ty Sông Hồng' },
+        employee: null,
+        createdBy: { id: 'u-kt', name: 'Nguyễn Minh Khoa' },
+      },
+    });
+    renderButton(
+      '?from=2027-01-10&to=2027-01-20&status=REVERSED&kind=NORMAL&documentType=dt-pkt&account=acc-331&partner=pt-150&createdBy=u-kt',
+    );
+    await pressPrint();
+
+    expect(
+      await screen.findByText(
+        /Bộ lọc: Version gốc, tài khoản 331 Phải trả cho người bán, đối tượng DT00150 Công ty Sông Hồng, trạng thái Đã bị đảo, loại bút toán Thông thường, loại chứng từ Phiếu kế toán, người lập Nguyễn Minh Khoa$/,
+      ),
+    ).toBeInTheDocument();
+    expect(asked).toEqual([
+      {
+        from: '2027-01-10',
+        to: '2027-01-20',
+        status: 'REVERSED',
+        kind: 'NORMAL',
+        documentTypeId: 'dt-pkt',
+        accountId: 'acc-331',
+        partnerId: 'pt-150',
+        createdById: 'u-kt',
+      },
+    ]);
+  });
+
   it('keeps hidden the text of pay the reader may not see (quy-tac 817)', async () => {
     stubPrint();
     answerWith({

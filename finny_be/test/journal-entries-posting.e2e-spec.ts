@@ -18,6 +18,8 @@ import {
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
 import { sortJournalIssues } from '../src/modules/journal/journal-issue.rules';
+import { JournalPostingService } from '../src/modules/journal/journal-posting.service';
+import { LedgerBalanceService } from '../src/modules/journal/ledger-balance.service';
 import { createUser } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -445,6 +447,63 @@ describe('Journal entries: posting (e2e)', () => {
         }),
       ],
     });
+  });
+
+  it('"Lưu và ghi sổ" that fails half-way keeps the draft, says so, and posts it when pressed again (8d)', async () => {
+    const key = randomUUID();
+    const press = async () => {
+      const reply = await api.create(
+        { ...entryOf(books, consultingLines(books)), post: true },
+        key,
+      );
+      expect(reply.status).toBe(201);
+      return savedJournalEntrySchema.parse(reply.data);
+    };
+    jest
+      .spyOn(app.get(LedgerBalanceService), 'applyEntries')
+      .mockRejectedValueOnce(new Error('the database went away'));
+
+    const failed = await press();
+
+    expect(failed.postResult).toEqual({ posted: false, code: EApiErrorCode.Internal, issues: [] });
+    expect(failed.notices).toEqual([]);
+    expect(failed.entry).toMatchObject({
+      status: EJournalEntryStatus.Draft,
+      entryNumber: null,
+      documentNumber: null,
+    });
+    expect(await balanceOf(books.accounts.expense.id)).toEqual([]);
+
+    // The numbers it had taken were given back.
+    const posted = await press();
+    expect(posted.postResult).toEqual({ posted: true, code: null, issues: [] });
+    expect(posted.entry).toMatchObject({
+      id: failed.entry.id,
+      entryNumber: 'BT-2027-00001',
+      documentNumber: 'PKT-2027-00001',
+    });
+  });
+
+  it('"Lưu và ghi sổ" that fails only after its commit answers that the entry is posted', async () => {
+    const posting = app.get(JournalPostingService);
+    const post = posting.post.bind(posting);
+    jest.spyOn(posting, 'post').mockImplementationOnce(async (...ask) => {
+      await post(...ask);
+      throw new Error('the answer of the commit was lost');
+    });
+
+    const reply = await api.create({ ...entryOf(books, consultingLines(books)), post: true });
+
+    expect(reply.status).toBe(201);
+    const saved = savedJournalEntrySchema.parse(reply.data);
+    expect(saved.postResult).toEqual({ posted: true, code: null, issues: [] });
+    expect(saved.entry).toMatchObject({
+      status: EJournalEntryStatus.Posted,
+      entryNumber: 'BT-2027-00001',
+    });
+    expect(saved.notices).toEqual([
+      expect.objectContaining({ code: EJournalNoticeCode.MissingAttachment }),
+    ]);
   });
 
   it('stops at once without the chief accountant (QT-65), then on a locked period (QT-02)', async () => {

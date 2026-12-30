@@ -4,7 +4,11 @@ import { IGroup, openSession, setUpGroup } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { addPriorLeaver } from './support/prior-leavers';
-import { accountingLookupsSchema, employeeLookupsSchema } from './support/schemas';
+import {
+  accountingLookupsSchema,
+  bookFilterLookupsSchema,
+  employeeLookupsSchema,
+} from './support/schemas';
 
 const IP = '203.0.113.131';
 
@@ -320,6 +324,109 @@ describe('FIN-13 UC 4.2: what the entry form chooses from', () => {
     });
   });
 
+  describe('GET /accounting/lookups/book-filters', () => {
+    it('gives the rows out of use too, which say so, and none that never was in use (FIN-13 UC 4.7 bước 4)', async () => {
+      const { mindra, hoanLong, people } = group;
+      const { prisma } = app;
+      await prisma.voucherType.createMany({
+        data: [
+          { code: `${OWN}-PT`, name: 'Phiếu thu', retention: 'TEN_YEARS' },
+          { code: `${OWN}-OFF`, name: 'Phiếu cũ', retention: 'TEN_YEARS', status: 'INACTIVE' },
+        ],
+      });
+      await prisma.department.createMany({
+        data: [
+          { companyId: mindra.id, code: `${OWN}-KT`, name: 'Phòng Kế toán' },
+          { companyId: mindra.id, code: `${OWN}-CU`, name: 'Phòng cũ', status: 'INACTIVE' },
+          { companyId: hoanLong.id, code: `${OWN}-HL`, name: 'Phòng của Hoàn Long' },
+        ],
+      });
+      const item = { level: 1, nature: 'ADMIN' as const };
+      await prisma.expenseItem.createMany({
+        data: [
+          { ...item, code: 'CP-VP', name: 'Văn phòng', nameFold: 'van phong', status: 'ACTIVE' },
+          { ...item, code: 'CP-CU', name: 'Cũ', nameFold: 'cu', status: 'INACTIVE' },
+          { ...item, code: 'CP-MOI', name: 'Mới', nameFold: 'moi' },
+        ],
+      });
+      const { id: customerPartnerId } = await prisma.partner.create({
+        data: {
+          code: 'KH0001',
+          name: 'Công ty An Phát',
+          isCustomer: true,
+          createdById: people.chiefAccountant.id,
+          updatedById: people.chiefAccountant.id,
+        },
+      });
+      const project = { companyId: mindra.id, customerPartnerId };
+      await prisma.project.createMany({
+        data: [
+          { ...project, code: 'DA-01', name: 'Dự án một' },
+          { ...project, code: 'DA-03', name: 'Dự án đã đóng', status: 'CLOSED' },
+          { companyId: mindra.id, code: 'DA-04', name: 'Dự án nội bộ' },
+          { ...project, companyId: hoanLong.id, code: 'DA-HL', name: 'Dự án của Hoàn Long' },
+        ],
+      });
+      const account = await prisma.account.create({
+        data: { code: '111', name: 'Tiền mặt', level: 1, type: 'ASSET', balanceNature: 'DEBIT' },
+      });
+      const cashSource = {
+        companyId: mindra.id,
+        kind: 'CASH' as const,
+        maxCashBalance: 50_000_000,
+        currencyCode: 'VND',
+        accountId: account.id,
+        custodianUserId: people.chiefAccountant.id,
+      };
+      await prisma.cashSource.createMany({
+        data: [
+          { ...cashSource, code: 'QUY-01', name: 'Quỹ chính', status: 'ACTIVE' },
+          { ...cashSource, code: 'QUY-03', name: 'Quỹ chờ duyệt' },
+          { ...cashSource, code: 'QUY-04', name: 'Quỹ cũ', status: 'INACTIVE' },
+        ],
+      });
+
+      const reply = await get(
+        '/accounting/lookups/book-filters',
+        people.chiefAccountant.email,
+        mindra.id,
+      );
+
+      expect(reply.status).toBe(200);
+      const filters = bookFilterLookupsSchema.parse(reply.data);
+      const read = (rows: readonly { code: string; isInUse: boolean }[]) =>
+        rows.map(({ code, isInUse }) => [code, isInUse]);
+      expect(read(filters.documentTypes.filter(isOwn))).toEqual([
+        [`${OWN}-OFF`, false],
+        [`${OWN}-PT`, true],
+      ]);
+      expect(read(filters.departments.filter(isOwn))).toEqual([
+        [`${OWN}-CU`, false],
+        [`${OWN}-KT`, true],
+      ]);
+      expect(read(filters.expenseItems)).toEqual([
+        ['CP-CU', false],
+        ['CP-VP', true],
+      ]);
+      expect(read(filters.projects)).toEqual([
+        ['DA-01', true],
+        ['DA-03', false],
+      ]);
+      expect(read(filters.cashSources)).toEqual([
+        ['QUY-01', true],
+        ['QUY-04', false],
+      ]);
+      // Nobody has made an entry yet.
+      expect(filters.authors).toEqual([]);
+    });
+
+    it('refuses whoever has no View on FIN-13 at the working company', async () => {
+      const reply = await get('/accounting/lookups/book-filters', group.people.hrHead.email);
+
+      expect(reply.status).toBe(403);
+    });
+  });
+
   describe('GET /accounting/lookups/employees', () => {
     const search = async (q: string, companyId = group.mindra.id) => {
       const reply = await get(
@@ -372,6 +479,31 @@ describe('FIN-13 UC 4.2: what the entry form chooses from', () => {
         { code: `${OWN}9002`, isResigned: true },
       ]);
       expect(codesOf(await search('zz9002'))).toEqual([`${OWN}9002`]);
+    });
+
+    it('finds a resigned employee as the others for a filter of the books, or one alone by its id (FIN-13 UC 4.7 bước 4)', async () => {
+      const { people, mindra, hoanLong } = group;
+      await addEmployees(mindra.id, [
+        { code: `${OWN}9001`, fullName: 'Nguyễn Văn Ánh' },
+        { code: `${OWN}9002`, fullName: 'Trần Ánh Dương', status: EmployeeStatus.RESIGNED },
+      ]);
+      const ask = async (query: string) => {
+        const path = `/accounting/lookups/employees?${query}`;
+        const reply = await get(path, people.chiefAccountant.email, mindra.id);
+        expect(reply.status).toBe(200);
+        return employeeLookupsSchema.parse(reply.data);
+      };
+      const idOf = async (companyId: string, code: string): Promise<string> =>
+        (await app.prisma.employee.findFirstOrThrow({ where: { companyId, code } })).id;
+
+      expect(codesOf(await ask('q=zz900&includesResigned=true'))).toEqual([
+        `${OWN}9001`,
+        `${OWN}9002`,
+      ]);
+      expect(await ask(`id=${await idOf(mindra.id, `${OWN}9002`)}`)).toEqual([
+        expect.objectContaining({ code: `${OWN}9002`, isResigned: true }),
+      ]);
+      expect(await ask(`id=${await idOf(hoanLong.id, `${OWN}9003`)}`)).toEqual([]);
     });
 
     it('finds a prior leaver by the whole code or the name, never by part of the code (FIN-01 US-09 H60)', async () => {

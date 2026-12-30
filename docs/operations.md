@@ -283,6 +283,31 @@ WHERE p."id" = e."payrollImportId" AND p."status" <> 'CANCELLED'
 
 Chưa chạy các câu lệnh này thì bản mới vẫn bỏ qua đúng nhân viên đã có lương, vì phép kiểm đọc tháng của lần nhập. Chỉ có một việc bị kẹt cho tới khi chạy xong: nhân viên còn nháp hoặc bút toán đã bị đảo trong một lần nhập mà bản cũ đã hủy thì nhập lại sẽ báo lỗi.
 
+### Sau khi quay về bản backend trước `20261230140000_fin13_payroll_source_month` rồi lên lại
+
+Từ migration này, bút toán sinh ra từ một bút toán lương nhập bù (bút toán đảo, bản "Lập lại bút toán đúng", bản "Nhân bản", kể cả bản chép của bản chép) được che với người không được xem lương từng người, như chính bút toán lương đó (FIN-13, mục "Ai thấy số liệu và dòng lương"). Cột `journal_entries.payrollSourceMonth` giữ tháng lương của bút toán lương đầu tiên. Bản backend trước đó không ghi cột này, nên bút toán đảo hoặc bản chép lập trong lúc nó chạy vẫn hiện mã nhân viên và số tiền cho mọi người có quyền Xem. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Nó chỉ điền dòng còn thiếu (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
+
+```sql
+WITH RECURSIVE "made" ("id", "sourceId") AS (
+    SELECT "id", "reversesEntryId" FROM "journal_entries" WHERE "reversesEntryId" IS NOT NULL
+    UNION ALL
+    SELECT "id", "copiedFromEntryId" FROM "journal_entries" WHERE "copiedFromEntryId" IS NOT NULL
+), "about_pay" ("id", "month") AS (
+    SELECT e."id", COALESCE(e."payrollSourceMonth", p."salaryMonth")
+    FROM "journal_entries" AS e
+    LEFT JOIN "payroll_imports" AS p ON p."id" = e."payrollImportId"
+    WHERE e."payrollSourceMonth" IS NOT NULL OR e."payrollImportId" IS NOT NULL
+    UNION
+    SELECT m."id", a."month" FROM "about_pay" AS a JOIN "made" AS m ON m."sourceId" = a."id"
+)
+UPDATE "journal_entries" AS e
+SET "payrollSourceMonth" = a."month"
+FROM "about_pay" AS a
+WHERE a."id" = e."id" AND e."payrollImportId" IS NULL AND e."payrollSourceMonth" IS NULL;
+```
+
+Câu lệnh lần từ bút toán gốc tới bản chép. Bản chép từ một bút toán nháp đã bị xóa trong lúc bản cũ chạy thì không còn dấu để lần ra.
+
 ### Migration nạp sẵn của FIN-02
 
 Migration nạp sẵn của FIN-02 (chỉ tiêu báo cáo, dòng gắn, dòng nối: `20261223090100`, `20261223090200`) nối dữ liệu với tài khoản dùng chung theo số hiệu. Database không còn tài khoản đó thì dòng bị bỏ qua, migration vẫn chạy xong. `prisma migrate deploy` không in dòng nào bị bỏ qua; Postgres ghi mức `WARNING` vào log máy chủ. Sau lần deploy có hai migration này, xem log rồi thêm tay các dòng thiếu ở màn Chỉ tiêu báo cáo và Nối lưu chuyển tiền:

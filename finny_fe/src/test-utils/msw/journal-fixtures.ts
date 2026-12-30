@@ -23,6 +23,7 @@ import {
 import type {
   IAccountingLookups,
   IAccountingOverview,
+  IBookFilterLookups,
   IBookRate,
   ICashFlowLine,
   ICreateJournalEntryInput,
@@ -423,6 +424,31 @@ export const accountingLookupsFixture: IAccountingLookups = {
     { id: 'cfi-22', code: '22', name: 'Tiền thu từ thanh lý, nhượng bán TSCĐ', isTotal: false },
     { id: 'cfi-34', code: '34', name: 'Tiền trả nợ gốc vay', isTotal: false },
   ],
+};
+
+/** What the filters of the books of Mindra offer: each catalogue has a row out of use. */
+export const bookFilterLookupsFixture: IBookFilterLookups = {
+  documentTypes: [
+    { id: 'dt-pkt', code: 'PKT', name: 'Phiếu kế toán', isInUse: true },
+    { id: 'dt-old', code: 'PTC', name: 'Phiếu thu cũ', isInUse: false },
+  ],
+  departments: [
+    { id: 'd-ktoan', code: 'KT', name: 'Phòng Kế toán', isInUse: true },
+    { id: 'd-old', code: 'TKE', name: 'Phòng Thiết kế', isInUse: false },
+  ],
+  expenseItems: [
+    { id: 'ei-office', code: 'CP010', name: 'Chi phí văn phòng', isInUse: true },
+    { id: 'ei-old', code: 'CP090', name: 'Chi phí in ấn', isInUse: false },
+  ],
+  projects: [
+    { id: 'pj-ocean', code: 'DA001', name: 'Ocean Park', isInUse: true },
+    { id: 'pj-old', code: 'DA000', name: 'Hoa Lư', isInUse: false },
+  ],
+  cashSources: [
+    { ...fundSource, isInUse: true },
+    { id: 'fs-old', code: 'OLD-HL', name: 'Tiền gửi cũ', isInUse: false },
+  ],
+  authors: [{ id: 'u-kt', name: 'Nguyễn Minh Khoa' }, author],
 };
 
 export const employeeLookupFixture: IEmployeeLookup[] = [

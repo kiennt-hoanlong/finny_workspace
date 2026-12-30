@@ -1,6 +1,5 @@
 import {
   EJournalEntryCopyKind,
-  EJournalEntryOrigin,
   IClearedJournalField,
   ICodedRef,
   IJournalEntryCopy,
@@ -22,6 +21,7 @@ import {
 } from './journal-entry-copy.rules';
 import { journalEntryErrors } from './journal-entry.errors';
 import { ENTRY_VIEW_SELECT, toJournalEntryView } from './journal-entry.view';
+import { hidesPay } from './journal-payroll.rules';
 import { LedgerCatalogService } from './ledger-catalog.service';
 
 const idsOf = (lines: readonly TCopiedLine[], pick: (line: TCopiedLine) => ICodedRef | null) => [
@@ -87,9 +87,8 @@ export class JournalEntryCopyService {
       throw journalEntryErrors.notFound();
     }
     const canSeePayroll = seesPayroll(access);
-    // QT-59 d: the copy of a payroll entry would lose what the caller may not read of it.
-    const isMasked = row.origin === EJournalEntryOrigin.PayrollImport && !canSeePayroll;
-    if (isMasked || !isCopyAllowed(copyKind, row)) {
+    // QT-59 d: the copy of an entry about pay would lose what the caller may not read of it.
+    if (hidesPay(row, { canSeePayroll }) || !isCopyAllowed(copyKind, row)) {
       throw journalEntryErrors.rejected(`copyKind: this entry cannot be copied as ${copyKind}`);
     }
     const entry = toJournalEntryView(row, { canSeePayroll });

@@ -3,6 +3,7 @@ import {
   EAuditModule,
   EAuditObjectType,
   EBooksVersion,
+  ELedgerPartnerCode,
   ELedgerPartnerScope,
   ELedgerPartyKind,
   ILedgerParty,
@@ -49,6 +50,9 @@ const PARTY_KIND_LABELS: Readonly<Record<ELedgerPartyKind, string>> = {
 
 const CODED_REF = { code: true, name: true } as const;
 
+/** What the file of a ledger is asked for: the ledger, and the codes it names the partners by. */
+type TLedgerExportAsk = TAccountLedgerAsk & { partnerCode?: ELedgerPartnerCode };
+
 /**
  * Routes 5.5 (QT-38): the Excel file of a ledger or of a balance table. Each is written from the
  * very answer of its read route, so pay hidden on the screen is hidden in the file (QT-59 d), and
@@ -66,7 +70,7 @@ export class LedgerExportService {
   async exportLedger(
     user: IAuthUser,
     accountId: string,
-    ask: TAccountLedgerAsk,
+    { partnerCode = ELedgerPartnerCode.Current, ...ask }: TLedgerExportAsk,
     audit: IAuditContext,
   ): Promise<IExcelFile> {
     const book = await this.ledgers.readBook(user, accountId, ask);
@@ -79,11 +83,11 @@ export class LedgerExportService {
     return this.write(user, audit, {
       fileName: ledgerFileNames.ledger(ledger, isNarrowed),
       version: ask.version,
-      filters: labels,
-      toSheet: (head) => composeLedgerSheet(ledger, isNarrowed, head),
+      filters: [...labels, ...labelsOfPartnerCode(partnerCode)],
+      toSheet: (head) => composeLedgerSheet(ledger, { isNarrowed, partnerCode }, head),
       record: {
         screen: 'ACCOUNT_LEDGER',
-        filter: { accountId, ...ask },
+        filter: { accountId, ...ask, partnerCode },
         rowCount: ledger.lines.length,
       },
     });
@@ -205,6 +209,11 @@ const labelOf = (label: string, ref: Pick<ILedgerParty, 'code' | 'name'> | null)
 const labelsOfPartnerScope = (scope: ELedgerPartnerScope | undefined): IFilterLabel[] =>
   scope === ELedgerPartnerScope.OriginalOnly
     ? [{ label: 'Đối tác bị gộp', value: 'Theo mã gốc' }]
+    : [];
+
+const labelsOfPartnerCode = (partnerCode: ELedgerPartnerCode): IFilterLabel[] =>
+  partnerCode === ELedgerPartnerCode.Posted
+    ? [{ label: 'Hiện mã đối tác', value: 'Mã lúc ghi sổ' }]
     : [];
 
 const labelsOfTable = ({

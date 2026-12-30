@@ -55,7 +55,9 @@ export interface IGeneralJournalQuery {
   status?: TOnBookEntryStatus;
   kind?: EJournalEntryKind;
   documentTypeId?: string;
+  /** The lines of the account and of every one below it, as in its ledger. */
   accountId?: string;
+  /** Counts the lines posted for the partners merged into it, as "Sổ chi tiết" does (QT-37). */
   partnerId?: string;
   /** Not applied to payroll lines for a caller who may not read them (QT-59 d). */
   employeeId?: string;
@@ -80,6 +82,11 @@ export interface IGeneralJournalLine {
    * may not read: the rank of the row that sums one account.
    */
   lineNo: number;
+  /**
+   * The id of the journal line, which the page of its entry brings out (UC 4.9 bước 3). A row that
+   * sums payroll lines has the id of the first, as on that page.
+   */
+  lineId: string;
   postingDate: string;
   documentNumber: string;
   documentDate: string;

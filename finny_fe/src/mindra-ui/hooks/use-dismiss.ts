@@ -22,7 +22,8 @@ const openPopups: symbol[] = [];
 
 /**
  * Closes an open popup on a pointer press outside it and its trigger, or on Escape while it is
- * the popup opened last.
+ * the popup opened last. An Escape that a control inside has taken for itself, as a Lookup does to
+ * close its list, leaves the popup open.
  */
 export const useDismiss = ({ isOpen, refs, onDismiss }: IDismissOptions) => {
   const handlePointerDown = useEffectEvent((event: PointerEvent) => {
@@ -40,7 +41,8 @@ export const useDismiss = ({ isOpen, refs, onDismiss }: IDismissOptions) => {
     if (!isOpen) return undefined;
     const popup = Symbol('popup');
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && openPopups.at(-1) === popup) handleEscape(event);
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (openPopups.at(-1) === popup) handleEscape(event);
     };
     openPopups.push(popup);
     document.addEventListener('pointerdown', handlePointerDown, true);

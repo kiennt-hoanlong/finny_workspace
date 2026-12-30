@@ -2,6 +2,7 @@ import { ACCOUNTING_CURRENCY, ICodedRef, IMisaEntryStanding } from '@finny/share
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { ILedgerSourceLine } from './account-ledger.rules';
+import { PAY_ORIGIN_SELECT, payOriginOf } from './journal-payroll.rules';
 import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
 
 const FOREIGN_DECIMALS = 2;
@@ -34,7 +35,7 @@ export const LEDGER_LINE_SELECT = {
   journalEntry: {
     select: {
       id: true,
-      origin: true,
+      ...PAY_ORIGIN_SELECT,
       entryNumber: true,
       documentNumber: true,
       description: true,
@@ -62,7 +63,7 @@ export const toLedgerSourceLine = (
   return {
     id: row.id,
     entryId: entry.id,
-    entryOrigin: entry.origin,
+    entryOrigin: payOriginOf(entry),
     lineNo: row.lineNo,
     account: row.account,
     isPayrollItem: row.expenseItem?.code === PAYROLL_EXPENSE_ITEM_CODE,

@@ -26,20 +26,16 @@
     "search": "Tìm theo số chứng từ, diễn giải",
     "partner": "Đối tác",
     "choosePartner": "Chọn đối tác",
+    "employee": "Nhân viên",
+    "department": "Phòng ban",
+    "project": "Dự án",
+    "expenseItem": "Hạng mục chi phí",
     "cashSource": "Nguồn tiền",
-    "allCashSources": "Tất cả",
-    "unlistedCashSource": "Nguồn tiền không có trong danh sách",
     "partnerCode": "Hiện mã đối tác",
     "partnerCodeMode": {
       "current": "Mã hiện tại",
       "posted": "Mã lúc ghi sổ"
-    },
-    "fromDay": "Từ ngày",
-    "toDay": "Đến ngày",
-    "pickFromDay": "Chọn từ ngày",
-    "pickToDay": "Chọn đến ngày",
-    "dayRequired": "Hãy chọn ngày",
-    "daysOrder": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"
+    }
   },
   "column": {
     "account": "Tài khoản",
@@ -107,7 +103,8 @@
       "periods": "{{days}} · từ đầu kỳ {{from}} tới cuối kỳ {{to}}",
       "firstPeriod": "{{days}} · kỳ đầu tiên",
       "byParty": "{{days}} · số dư lấy từ số dư theo đối tượng",
-      "originalCode": "{{days}} · theo mã gốc, không quy về đối tác giữ lại"
+      "originalCode": "{{days}} · theo mã gốc, không quy về đối tác giữ lại",
+      "movementsOnly": "{{days}} · chỉ hiện phát sinh, không có số dư"
     },
     "chooseTitle": "Chưa chọn tài khoản",
     "chooseHint": "Chọn tài khoản để xem sổ.",
@@ -118,6 +115,10 @@
     "partyNotFoundTitle": "Không tìm thấy tài khoản hoặc đối tác",
     "partyNotFoundHint": "Pháp nhân không có tài khoản hoặc đối tác này. Hãy chọn lại ở bộ lọc.",
     "cashSourceNotFoundTitle": "Không tìm thấy tài khoản hoặc nguồn tiền",
-    "cashSourceNotFoundHint": "Pháp nhân không có tài khoản hoặc nguồn tiền này. Hãy chọn lại ở bộ lọc."
+    "cashSourceNotFoundHint": "Pháp nhân không có tài khoản hoặc nguồn tiền này. Hãy chọn lại ở bộ lọc.",
+    "employeeNotFoundTitle": "Không tìm thấy tài khoản hoặc nhân viên",
+    "employeeNotFoundHint": "Pháp nhân không có tài khoản hoặc nhân viên này. Hãy chọn lại ở bộ lọc.",
+    "filterNotFoundTitle": "Không tìm thấy tài khoản hoặc điều kiện lọc",
+    "filterNotFoundHint": "Pháp nhân không có tài khoản này hoặc một điều kiện đang lọc. Hãy chọn lại ở bộ lọc."
   }
 }

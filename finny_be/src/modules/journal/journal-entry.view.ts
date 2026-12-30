@@ -1,5 +1,4 @@
 import {
-  EJournalEntryOrigin,
   EJournalEntryStatus,
   ICashFlowLine,
   ICodedRef,
@@ -13,7 +12,13 @@ import { fromDateColumn } from '../../database/date-column';
 import { toIndicatorRef } from './cash-flow-line.rules';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
 import { isCostDeductible } from './journal-deductible.rules';
-import { maskEntryDescription, maskPayrollLines } from './journal-payroll.rules';
+import {
+  IPayOrigin,
+  maskDescriptionOf,
+  maskPayrollLines,
+  PAY_ORIGIN_SELECT,
+  payOriginOf,
+} from './journal-payroll.rules';
 import {
   isAttachmentRequired,
   PAYROLL_EXPENSE_ITEM_CODE,
@@ -60,7 +65,7 @@ export const ENTRY_VIEW_SELECT = {
   companyId: true,
   status: true,
   kind: true,
-  origin: true,
+  ...PAY_ORIGIN_SELECT,
   postingDate: true,
   documentDate: true,
   documentType: {
@@ -209,14 +214,15 @@ const toLine = (line: TLineViewRow, status: EJournalEntryStatus): IJournalEntryL
  * revision snapshot (route 3.6) go through it too.
  */
 export const maskEntryLines = (
-  entry: { id: string; origin: EJournalEntryOrigin },
+  entry: { id: string } & IPayOrigin,
   views: readonly IJournalEntryLine[],
   options: IEntryViewOptions,
 ): IJournalEntryLine[] => {
+  const entryOrigin = payOriginOf(entry);
   const lines = views.map((view) => ({
     view,
     entryId: entry.id,
-    entryOrigin: entry.origin,
+    entryOrigin,
     lineNo: view.lineNo,
     account: view.account,
     isPayrollItem: view.expenseItem?.code === PAYROLL_EXPENSE_ITEM_CODE,
@@ -309,7 +315,7 @@ export const toJournalEntryView = (
   documentNumber: row.documentNumber,
   expectedDocumentNumber: row.expectedDocumentNumber,
   documentNumberSource: row.documentNumberSource,
-  description: maskEntryDescription(row, options) ?? '',
+  description: maskDescriptionOf(row, options) ?? '',
   currencyCode: row.currencyCode,
   exchangeRate: row.exchangeRate.toFixed(RATE_DECIMALS),
   template: toCodedRef(row.template),

@@ -1,6 +1,8 @@
 import {
   ECashSourceKind,
   IAccountingLookups,
+  IBookFilterLookups,
+  IBookFilterOption,
   ICashFlowIndicatorLookup,
   ICashSourceLookup,
   ICodedRef,
@@ -11,6 +13,7 @@ import {
   IProjectSubItemLookup,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
+import { UserRefResponseDto } from '../../partners/dto/user-ref-response.dto';
 
 export class AccountingCodedRefDto implements ICodedRef {
   @ApiProperty({ format: 'uuid' })
@@ -99,6 +102,32 @@ export class AccountingLookupsResponseDto implements IAccountingLookups {
 
   @ApiProperty({ type: CashFlowIndicatorLookupDto, isArray: true })
   cashFlowIndicators!: CashFlowIndicatorLookupDto[];
+}
+
+export class BookFilterOptionDto extends AccountingCodedRefDto implements IBookFilterOption {
+  @ApiProperty({ description: '"Đang dùng"; of a project, "Đang thực hiện".' })
+  isInUse!: boolean;
+}
+
+/** Every list is in the order of its codes, but `authors`, in that of the names. */
+export class BookFilterLookupsResponseDto implements IBookFilterLookups {
+  @ApiProperty({ type: BookFilterOptionDto, isArray: true })
+  documentTypes!: BookFilterOptionDto[];
+
+  @ApiProperty({ type: BookFilterOptionDto, isArray: true })
+  departments!: BookFilterOptionDto[];
+
+  @ApiProperty({ type: BookFilterOptionDto, isArray: true })
+  expenseItems!: BookFilterOptionDto[];
+
+  @ApiProperty({ type: BookFilterOptionDto, isArray: true })
+  projects!: BookFilterOptionDto[];
+
+  @ApiProperty({ type: BookFilterOptionDto, isArray: true })
+  cashSources!: BookFilterOptionDto[];
+
+  @ApiProperty({ type: UserRefResponseDto, isArray: true })
+  authors!: UserRefResponseDto[];
 }
 
 export class EmployeeLookupResponseDto extends AccountingCodedRefDto implements IEmployeeLookup {

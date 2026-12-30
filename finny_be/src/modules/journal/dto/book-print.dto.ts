@@ -6,11 +6,14 @@ import {
   ICancelledEntriesPrintInput,
   ICancelledEntryPrintRow,
   IGeneralJournalPrint,
+  IGeneralJournalPrintFilters,
   IGeneralJournalPrintLine,
   TGeneralJournalPrintInput,
 } from '@finny/shared';
 import { ApiProperty, OmitType, PickType } from '@nestjs/swagger';
 import { IsInt, Max, Min } from 'class-validator';
+import { UserRefResponseDto } from '../../partners/dto/user-ref-response.dto';
+import { AccountingCodedRefDto } from './accounting-lookups-response.dto';
 import {
   DayRangeResponseDto,
   GeneralJournalLineResponseDto,
@@ -59,12 +62,32 @@ export class GeneralJournalPrintLineResponseDto
   accountCode!: string;
 }
 
+export class GeneralJournalPrintFiltersDto implements IGeneralJournalPrintFilters {
+  @ApiProperty({ type: AccountingCodedRefDto, nullable: true })
+  account!: AccountingCodedRefDto | null;
+
+  @ApiProperty({ type: AccountingCodedRefDto, nullable: true })
+  documentType!: AccountingCodedRefDto | null;
+
+  @ApiProperty({ type: AccountingCodedRefDto, nullable: true })
+  partner!: AccountingCodedRefDto | null;
+
+  @ApiProperty({ type: AccountingCodedRefDto, nullable: true })
+  employee!: AccountingCodedRefDto | null;
+
+  @ApiProperty({ type: UserRefResponseDto, nullable: true })
+  createdBy!: UserRefResponseDto | null;
+}
+
 export class GeneralJournalPrintResponseDto
   extends BookPrintHeadResponseDto
   implements IGeneralJournalPrint
 {
   @ApiProperty({ type: DayRangeResponseDto })
   range!: DayRangeResponseDto;
+
+  @ApiProperty({ type: GeneralJournalPrintFiltersDto })
+  filters!: GeneralJournalPrintFiltersDto;
 
   @ApiProperty({ description: 'A period of these days is not locked' })
   hasOpenPeriod!: boolean;

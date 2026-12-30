@@ -23,7 +23,7 @@ import {
   toSavedReferences,
   TSavedEntry,
 } from './journal-entry-saved';
-import { readRevisionSnapshot } from './journal-revision.view';
+import { parseRevisionSnapshot } from './journal-revision.view';
 
 type TTx = Prisma.TransactionClient;
 
@@ -81,11 +81,12 @@ export class JournalCorrectionRepeatService {
     if (!isSameReason || !(await this.isAmended(tx, entry, candidate))) {
       return null;
     }
-    const readSnapshot = (stored: Prisma.JsonValue) =>
-      readRevisionSnapshot(stored, entry, { canSeePayroll: true });
     return {
       revisionNo,
-      notices: findSplitResets(readSnapshot(last.before), readSnapshot(last.after)),
+      notices: findSplitResets(
+        parseRevisionSnapshot(last.before),
+        parseRevisionSnapshot(last.after),
+      ),
     };
   }
 

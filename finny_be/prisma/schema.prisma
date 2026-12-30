@@ -2648,6 +2648,10 @@ model JournalEntry {
   payrollMonth           DateTime?               @db.Date
   payrollEmployeeId      String?
   payrollEmployee        Employee?               @relation("JournalEntryPayrollEmployee", fields: [payrollEmployeeId], references: [id], onDelete: Restrict)
+  /// The salary month of the payroll entry this one was made from, as its reversal or a copy, however
+  /// far back: it says whose pay it is too (QT-59 d). Empty for any other entry, those of an import
+  /// included.
+  payrollSourceMonth     DateTime?               @db.Date
   /// From Release 1: the voucher of another module the entry was made from, and the posting run of
   /// that voucher (QT-18). No foreign key: the vouchers live in several tables.
   sourceModule           String?                 @db.VarChar(20)

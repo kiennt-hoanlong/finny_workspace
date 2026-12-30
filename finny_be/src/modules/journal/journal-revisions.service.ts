@@ -11,6 +11,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
 import { journalEntryErrors } from './journal-entry.errors';
+import { PAY_ORIGIN_SELECT } from './journal-payroll.rules';
 import { composeRevisionSnapshot, readRevisionSnapshot } from './journal-revision.view';
 
 type TTx = Prisma.TransactionClient;
@@ -157,7 +158,7 @@ export class JournalRevisionsService {
   private async assertEntry(companyId: string, id: string) {
     const entry = await this.prisma.journalEntry.findFirst({
       where: { id, companyId },
-      select: { id: true, origin: true },
+      select: { id: true, ...PAY_ORIGIN_SELECT },
     });
     if (entry === null) {
       throw journalEntryErrors.notFound();

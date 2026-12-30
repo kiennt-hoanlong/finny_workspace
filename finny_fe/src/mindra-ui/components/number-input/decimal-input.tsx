@@ -1,10 +1,18 @@
 import { useState } from 'react';
 
-import { cn, formatVnDecimal, parseVnDecimal, sanitizeNumberText } from '../../utils';
+import {
+  cn,
+  formatVnDecimal,
+  parsePastedDecimal,
+  parseVnDecimal,
+  sanitizeNumberText,
+} from '../../utils';
 import { Input } from '../input';
 import styles from './number-input.module.css';
 
-import type { ChangeEvent, ComponentProps } from 'react';
+import type { ChangeEvent, ClipboardEvent, ComponentProps } from 'react';
+
+import type { INumberFormatOptions } from '../../utils';
 
 export type TDecimalInputProps = Omit<
   ComponentProps<'input'>,
@@ -55,8 +63,29 @@ const takeBack = (event: ChangeEvent<HTMLInputElement>, text: string): void => {
 };
 
 /**
+ * The text of the field with the number being pasted, written as the field writes numbers. Null
+ * when the browser can put it in as it is: typed, that text reads the same.
+ */
+const readPaste = (
+  { currentTarget: field, clipboardData, defaultPrevented }: ClipboardEvent<HTMLInputElement>,
+  options: INumberFormatOptions,
+): string | null => {
+  const pasted = clipboardData.getData('text');
+  const decimal = parsePastedDecimal(pasted, options);
+  if (decimal === null || decimal === parseVnDecimal(pasted, options)) return null;
+  if (defaultPrevented || field.readOnly || field.disabled) return null;
+  const { value, selectionStart, selectionEnd, maxLength } = field;
+  const before = value.slice(0, selectionStart ?? 0);
+  const after = value.slice(selectionEnd ?? value.length);
+  const text = sanitizeNumberText(`${before}${formatVnDecimal(decimal, 0)}${after}`, options);
+  // Past the limit of the field, the browser cuts the paste as it does any other.
+  return maxLength !== -1 && text.length > maxLength ? null : text;
+};
+
+/**
  * Figma "Number Input" over a decimal string: right aligned, vi-VN format (1.250.000). The text is
  * left as typed while editing, so the caret never jumps, and formatted when the field loses focus.
+ * A pasted number is taken for what it is where it was copied: 1,234.56 is not 1,23.
  */
 export const DecimalInput = ({
   value,
@@ -67,11 +96,16 @@ export const DecimalInput = ({
   allowNegative = false,
   className,
   onBlur,
+  onPaste,
   ...props
 }: TDecimalInputProps) => {
   const options = { fractionDigits, allowNegative };
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? (value === null ? '' : formatVnDecimal(value, minFractionDigits));
+  const change = (next: string): void => {
+    setDraft(next);
+    onValueChange?.(parseVnDecimal(next, options));
+  };
 
   return (
     <Input
@@ -89,8 +123,14 @@ export const DecimalInput = ({
           takeBack(event, text);
           return;
         }
-        setDraft(next);
-        onValueChange?.(parseVnDecimal(next, options));
+        change(next);
+      }}
+      onPaste={(event) => {
+        onPaste?.(event);
+        const next = readPaste(event, options);
+        if (next === null) return;
+        event.preventDefault();
+        change(next);
       }}
       {...props}
     />

@@ -14,24 +14,23 @@ import {
 import { accountLedgerSearchParams } from './search-params';
 
 import type { ILedgerDayRange, ILedgerLine } from '@finny/shared';
-import type { inferParserType } from 'nuqs';
 
 import type { IMisaListState } from '@/features/journal';
 
-import type { TPartnerScope } from './search-params';
+import type { TAccountLedgerParams, TPartnerScope, TSubLedgerFilters } from './search-params';
 
 const { partnerScope: partnerScopeParam } = accountLedgerSearchParams;
 /** Adds "Theo mã gốc" to the path of a ledger; the scope a ledger opens with is left out. */
 const withPartnerScope = createSerializer({ partnerScope: partnerScopeParam });
 const withLedgerParams = createSerializer(accountLedgerSearchParams);
 
-/** "Sổ cái": the whole account. "Sổ chi tiết": the account narrowed to one partner, one cash source. */
+/** "Sổ cái": the whole account. "Sổ chi tiết": the account narrowed by `TSubLedgerFilters`. */
 export type TAccountLedgerKind = 'general' | 'sub';
 
 /** The address of a ledger as it stands on screen: its version, account, days and filters. */
 export const toAccountLedgerPath = (
   kind: TAccountLedgerKind,
-  params: inferParserType<typeof accountLedgerSearchParams>,
+  params: TAccountLedgerParams,
 ): string => withLedgerParams(kind === 'sub' ? SUB_LEDGER_PATH : GENERAL_LEDGER_PATH, params);
 
 /** The ledger on screen, as its links need it. */
@@ -42,11 +41,9 @@ export interface ILedgerTraceContext {
   /** The version of the books: every ledger it leads to is of the same one (UC 4.8 bước 1). */
   version: EBooksVersion;
   accountId: string;
-  /** The partner "Sổ chi tiết" is narrowed to; `null` on "Sổ cái". */
-  partnerId: string | null;
+  /** What "Sổ chi tiết" is narrowed to; nothing on "Sổ cái". */
+  filters: TSubLedgerFilters;
   partnerScope: TPartnerScope;
-  /** The cash source it is narrowed to; `null` on "Sổ cái". */
-  cashSourceId: string | null;
   /** The days of the ledger. */
   days: ILedgerDayRange;
 }
@@ -85,19 +82,21 @@ export const getLedgerLinePath = (line: ILedgerLine, context: ILedgerTraceContex
 
 /**
  * The ledger whose closing balance is the opening balance on screen (UC 4.9, 1b): the same version,
- * account, partner and cash source, read the same way, over the days before. Its balance is
- * another one for a partner merged once those days were locked (QT-37).
+ * account, partner, employee and cash source, read the same way, over the days before. The other
+ * filters leave no balance to open (UC 4.7, 4a). Its balance is another one for a partner merged
+ * once those days were locked (QT-37).
  */
 export const getLedgerOpeningPath = (
-  { kind, version, accountId, partnerId, partnerScope, cashSourceId }: ILedgerTraceContext,
+  { kind, version, accountId, filters, partnerScope }: ILedgerTraceContext,
   before: ILedgerDayRange,
 ): string =>
   kind === 'sub'
     ? withPartnerScope(
         subLedgerPath({
           account: accountId,
-          partner: partnerId ?? undefined,
-          cashSource: cashSourceId ?? undefined,
+          partner: filters.partner ?? undefined,
+          employee: filters.employee ?? undefined,
+          cashSource: filters.cashSource ?? undefined,
           ...before,
           version,
         }),

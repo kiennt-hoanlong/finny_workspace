@@ -14,6 +14,7 @@ import {
 } from '@mindra-ui';
 
 import {
+  hasBalances,
   hasForeignColumns,
   LedgerBlankCells,
   LedgerLineRow,
@@ -43,7 +44,8 @@ interface IAccountLedgerTableProps {
  * line with the balance after it, "Cộng phát sinh", then the balance at the end. A balance before
  * or after days that are not whole periods is named by its last day (design 4.7, D3). An account
  * that tracks a foreign currency adds three, which no design draws (UC 4.7 bước 6), and the MISA
- * version two at the end, as wide as those of the general journal (bước 14).
+ * version two at the end, as wide as those of the general journal (bước 14). A ledger without
+ * balances has neither their column nor their rows (4a).
  */
 export const AccountLedgerTable = ({
   ledger,
@@ -54,6 +56,7 @@ export const AccountLedgerTable = ({
   const { t } = useTranslation('ledger');
   const { range } = ledger;
   const hasForeign = hasForeignColumns(ledger);
+  const hasBalance = hasBalances(ledger);
   // Told by the filter, not by the lines: a ledger without any has the columns too.
   const { version } = context;
   const isMisa = version === EBooksVersion.Misa;
@@ -81,7 +84,7 @@ export const AccountLedgerTable = ({
         ) : null}
         <col className={styles.amountColumn} />
         <col className={styles.amountColumn} />
-        <col className={styles.balanceColumn} />
+        {hasBalance ? <col className={styles.balanceColumn} /> : null}
       </colgroup>
       <GridHead>
         <GridRow>
@@ -98,30 +101,35 @@ export const AccountLedgerTable = ({
           ) : null}
           <GridHeaderCell type="number">{t('ledger.column.debit')}</GridHeaderCell>
           <GridHeaderCell type="number">{t('ledger.column.credit')}</GridHeaderCell>
-          <GridHeaderCell type="number">{t('ledger.column.balance')}</GridHeaderCell>
+          {hasBalance ? (
+            <GridHeaderCell type="number">{t('ledger.column.balance')}</GridHeaderCell>
+          ) : null}
           {isMisa ? <MisaStandingHeaderCells /> : null}
         </GridRow>
       </GridHead>
       <GridBody>
-        <GridRow>
-          <GridCell />
-          <GridCell />
-          <GridCell className={balanceStyles.wrap}>
-            {range.startsPeriod || !range.previousRange
-              ? t('ledger.opening')
-              : t('ledger.balanceUntil', { day: formatIsoAsVnDate(range.previousRange.to) })}
-          </GridCell>
-          <LedgerBlankCells ledger={ledger} />
-          <GridCell />
-          <GridCell />
-          <LedgerOpeningCell context={context} ledger={ledger} />
-          <LedgerStandingCells version={version} />
-        </GridRow>
+        {hasBalance ? (
+          <GridRow>
+            <GridCell />
+            <GridCell />
+            <GridCell className={balanceStyles.wrap}>
+              {range.startsPeriod || !range.previousRange
+                ? t('ledger.opening')
+                : t('ledger.balanceUntil', { day: formatIsoAsVnDate(range.previousRange.to) })}
+            </GridCell>
+            <LedgerBlankCells ledger={ledger} />
+            <GridCell />
+            <GridCell />
+            <LedgerOpeningCell context={context} ledger={ledger} />
+            <LedgerStandingCells version={version} />
+          </GridRow>
+        ) : null}
         {ledger.lines.length === 0 ? <LedgerNoLinesRow ledger={ledger} version={version} /> : null}
         {ledger.lines.map((line) => (
           <LedgerLineRow
             key={line.id}
             context={context}
+            hasBalance={hasBalance}
             hasForeign={hasForeign}
             isHighlighted={line.id === highlightedLineId}
             line={line}

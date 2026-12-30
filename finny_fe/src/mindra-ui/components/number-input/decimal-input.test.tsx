@@ -5,13 +5,20 @@ import userEvent from '@testing-library/user-event';
 
 import { DecimalInput } from './decimal-input';
 
-import type { ComponentProps } from 'react';
+import type { ClipboardEvent, ComponentProps } from 'react';
 
 const getAmount = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Số nguyên tệ' });
 
 type TBoxProps = Pick<
   ComponentProps<typeof DecimalInput>,
-  'fractionDigits' | 'maxDigits' | 'value' | 'onValueChange'
+  | 'allowNegative'
+  | 'fractionDigits'
+  | 'maxDigits'
+  | 'maxLength'
+  | 'onPaste'
+  | 'onValueChange'
+  | 'readOnly'
+  | 'value'
 >;
 
 const Box = ({ value: first, onValueChange, ...options }: TBoxProps) => {
@@ -48,6 +55,120 @@ describe('DecimalInput', () => {
     render(<Box onValueChange={onValueChange} value="1000" />);
     await userEvent.clear(getAmount());
     expect(onValueChange).toHaveBeenLastCalledWith(null);
+  });
+
+  describe('with a number copied from elsewhere', () => {
+    const paste = async (text: string) => {
+      await userEvent.click(getAmount());
+      await userEvent.paste(text);
+    };
+
+    it.each(['30.000.000,00', '30000000.00', '30,000,000.00'])(
+      'takes %s for 30 million dong, and shows so at once',
+      async (text) => {
+        const onValueChange = vi.fn();
+        render(<Box onValueChange={onValueChange} value={null} />);
+        await paste(text);
+        expect(getAmount()).toHaveValue('30.000.000');
+        await userEvent.tab();
+        expect(getAmount()).toHaveValue('30.000.000');
+        expect(onValueChange.mock.calls).toEqual([['30000000']]);
+      },
+    );
+
+    it.each(['1234.56', '1,234.56', '1.234,56'])(
+      'takes %s for 1234.56 where there are two decimals',
+      async (text) => {
+        const onValueChange = vi.fn();
+        render(<Box fractionDigits={2} onValueChange={onValueChange} value={null} />);
+        await paste(text);
+        expect(getAmount()).toHaveValue('1.234,56');
+        await userEvent.tab();
+        expect(getAmount()).toHaveValue('1.234,56');
+        expect(onValueChange.mock.calls).toEqual([['1234.56']]);
+      },
+    );
+
+    it('puts it in place of what is selected, and goes on from there', async () => {
+      const onValueChange = vi.fn();
+      render(<Box fractionDigits={2} onValueChange={onValueChange} value="30000" />);
+      await userEvent.click(getAmount());
+      getAmount().select();
+      await userEvent.paste('30,000.5');
+      expect(getAmount()).toHaveValue('30.000,5');
+      await userEvent.keyboard('5');
+      expect(getAmount()).toHaveValue('30.000,55');
+      expect(onValueChange).toHaveBeenLastCalledWith('30000.55');
+    });
+
+    it('puts it where the caret is, beside the digits that stay', async () => {
+      const onValueChange = vi.fn();
+      render(<Box onValueChange={onValueChange} value="1250" />);
+      await paste('5,00');
+      expect(getAmount()).toHaveValue('1.2505');
+      expect(onValueChange).toHaveBeenLastCalledWith('12505');
+    });
+
+    it('keeps its sign where a negative amount is allowed', async () => {
+      const onValueChange = vi.fn();
+      render(<Box allowNegative onValueChange={onValueChange} value={null} />);
+      await paste('(5,000,000.00)');
+      expect(getAmount()).toHaveValue('-5.000.000');
+      expect(onValueChange).toHaveBeenLastCalledWith('-5000000');
+    });
+
+    it('keeps one longer than `maxDigits` for the form to refuse, as any other paste', async () => {
+      const onValueChange = vi.fn();
+      render(<Box maxDigits={3} onValueChange={onValueChange} value={null} />);
+      await paste('12,345.00');
+      expect(getAmount()).toHaveValue('12.345');
+      expect(onValueChange).toHaveBeenLastCalledWith('12345');
+    });
+
+    it('leaves the text as it is pasted when it reads the same typed', async () => {
+      const onValueChange = vi.fn();
+      render(<Box fractionDigits={2} onValueChange={onValueChange} value={null} />);
+      await paste('1234,56');
+      expect(getAmount()).toHaveValue('1234,56');
+      expect(onValueChange).toHaveBeenLastCalledWith('1234.56');
+    });
+
+    it('still takes what is edited as it is typed: 30.000 less a digit is 3.000', async () => {
+      const onValueChange = vi.fn();
+      render(<Box fractionDigits={2} onValueChange={onValueChange} value={null} />);
+      await paste('30.000');
+      await userEvent.keyboard('{Backspace}');
+      expect(getAmount()).toHaveValue('30.00');
+      expect(onValueChange).toHaveBeenLastCalledWith('3000');
+    });
+
+    it('tells the caller of the paste, who may have dealt with it', async () => {
+      const onValueChange = vi.fn();
+      const handlePaste = vi.fn((event: ClipboardEvent<HTMLInputElement>) => {
+        event.preventDefault();
+      });
+      render(<Box onPaste={handlePaste} onValueChange={onValueChange} value={null} />);
+      await paste('30.000.000,00');
+      expect(handlePaste).toHaveBeenCalledTimes(1);
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(getAmount()).toHaveValue('');
+    });
+
+    it('does not put it in a field that is only read', async () => {
+      const onValueChange = vi.fn();
+      render(<Box readOnly onValueChange={onValueChange} value="5" />);
+      await paste('30.000.000,00');
+      expect(getAmount()).toHaveValue('5');
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it('fits it in the length a field has, once written without its decimals', async () => {
+      const onValueChange = vi.fn();
+      render(<Box maxLength={4} onValueChange={onValueChange} value={null} />);
+      await paste('12,00');
+      expect(getAmount()).toHaveValue('12');
+      expect(onValueChange).toHaveBeenLastCalledWith('12');
+    });
   });
 
   describe('with `maxDigits`', () => {
