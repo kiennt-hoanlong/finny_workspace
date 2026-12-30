@@ -561,6 +561,25 @@ describe('partner import hooks', () => {
     await screen.findByText('imports 2');
   });
 
+  it('tells a failed upload before the imports are read again', async () => {
+    let reads = 0;
+    server.use(
+      http.get('*/partner-imports', async () => {
+        reads += 1;
+        if (reads > 1) await delay('infinite');
+        return HttpResponse.json(partnerImportPageFixture);
+      }),
+      http.post('*/partner-imports', () => HttpResponse.json({}, { status: 503 })),
+    );
+
+    renderWithProviders(<UploadProbe />);
+    await screen.findByText(/^imports \d/);
+    fireEvent.click(screen.getByRole('button', { name: 'upload' }));
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('failed'));
+    expect(reads).toBe(2);
+  });
+
   it('reads the rows of the error file afresh each time it is asked for', async () => {
     const reads = countGets('*/partner-imports/:id/error-rows', (count) =>
       Array.from({ length: count }, () => partnerImportErrorRowFixture),

@@ -26,6 +26,12 @@ export const usePartnerImportUpload = (creation: IPartnerImportCreation) => {
     form.setValue('file', file);
   };
 
+  /** "Tải lại" of a file that got no answer: never sent again on its own (UC 4.6 step 2). */
+  const startOver = () => {
+    choose(null);
+    creation.readImportsAgain();
+  };
+
   const submit = form.handleSubmit(({ file }) =>
     creation.upload(file, {
       onSuccess: () => {
@@ -43,5 +49,5 @@ export const usePartnerImportUpload = (creation: IPartnerImportCreation) => {
   // A refusal for another reason, such as a lost connection, says nothing against the file.
   const isInvalid = Boolean(missing) || creation.isFileProblem;
 
-  return { form, choose, submit, problemText, isInvalid };
+  return { form, choose, startOver, submit, problemText, isInvalid };
 };

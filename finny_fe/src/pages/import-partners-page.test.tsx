@@ -1305,6 +1305,24 @@ describe('ImportPartnersPage, uploading', () => {
     expect(screen.queryByText(/too much data/)).not.toBeInTheDocument();
   });
 
+  it('reads the imports again on "Reload": the one of a lost upload may have been made', async () => {
+    answerImports([partnerImportFixture]);
+    server.use(http.post('*/partner-imports', () => HttpResponse.error()));
+    const { queryClient } = await renderPageSignedIn();
+    await uploadFile('DanhBa-moi.xlsx');
+    await screen.findByText('Could not connect to Finny. Check the network, then press Reload');
+    // The failure read the imports again too, while the connection was still down.
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    answerImports([
+      { ...partnerImportFixture, id: 'pi-9', fileName: 'DanhBa-moi.xlsx' },
+      partnerImportFixture,
+    ]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
+
+    expect(await screen.findByRole('heading', { name: 'Import DanhBa-moi.xlsx' })).toBeVisible();
+  });
+
   it('takes a file dropped on the picker, and uploads it', async () => {
     const bodies: unknown[] = [];
     const created = runningImport('pi-9', 'DanhBa-keo-tha.xlsx');

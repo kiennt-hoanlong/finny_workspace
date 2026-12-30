@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { UploadReload } from '@/features/stored-file';
 import { Button, cn, Field, FieldError, FieldLabel } from '@mindra-ui';
 
 import { getPartnerImportLimits } from '../import-format';
@@ -25,7 +26,8 @@ interface IPartnerImportUploadCardProps {
 export const PartnerImportUploadCard = ({ creation }: IPartnerImportUploadCardProps) => {
   const { t } = useTranslation('partner');
   const id = useId();
-  const { form, choose, submit, problemText, isInvalid } = usePartnerImportUpload(creation);
+  const { form, choose, startOver, submit, problemText, isInvalid } =
+    usePartnerImportUpload(creation);
   const file = useWatch({ control: form.control, name: 'file' });
   const limits = getPartnerImportLimits();
   const isBusy = form.formState.isSubmitting || creation.isBusy;
@@ -50,6 +52,7 @@ export const PartnerImportUploadCard = ({ creation }: IPartnerImportUploadCardPr
             onChoose={choose}
           />
           <FieldError id={`${id}-error`}>{problemText}</FieldError>
+          {creation.isLost ? <UploadReload inputId={`${id}-file`} onClear={startOver} /> : null}
         </Field>
         <Button className={styles.submit} disabled={isBusy} type="submit">
           {isBusy ? t('import.upload.submitting') : t('import.upload.submit')}

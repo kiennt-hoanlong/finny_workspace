@@ -17,6 +17,7 @@ import {
   getPartnerImportColumnLabelKey,
   getPartnerImportColumnMaxLength,
   PARTNER_IMPORT_MAX_FILE_MEGABYTES,
+  toMegabytes,
 } from './import-columns';
 import { isPartnerImportRunning } from './queries';
 
@@ -67,13 +68,29 @@ export const hasPartnerImportErrorFile = (
   !isPartnerImportRunning(run) &&
   (run.errorCount > 0 || run.status === EPartnerImportStatus.Failed);
 
-/** Why a file was not sent (UC 4.6, 2a to 2c), naming the file or the cell when one is the cause. */
+/** "6" or "5,3". Rounded up: a file just over the limit does not read as the limit itself. */
+const formatMegabytes = (bytes: number): string =>
+  formatVnNumber(Math.ceil(toMegabytes(bytes) * 10) / 10, 1, 0);
+
+/** Why a file was not sent (UC 4.6, 2a to 2c), naming what in the file is the cause. */
 export const formatPartnerImportFileProblem = (
   failure: TPartnerImportFileFailure,
   t: TTranslate,
 ): string => {
   if (failure.problem === 'wrongType')
     return t('import.upload.problem.wrongType', { name: failure.fileName });
+  if (failure.problem === 'tooManyRows') {
+    return t('import.upload.problem.tooManyRows', {
+      rows: formatVnNumber(failure.rows, 0),
+      max: formatVnNumber(PARTNER_IMPORT_MAX_ROWS, 0),
+    });
+  }
+  if (failure.problem === 'tooHeavy') {
+    return t('import.upload.problem.tooHeavy', {
+      megabytes: formatMegabytes(failure.bytes),
+      max: PARTNER_IMPORT_MAX_FILE_MEGABYTES,
+    });
+  }
   if (failure.problem === 'numberCell') {
     return t('import.upload.problem.numberCell', {
       cell: failure.cell,

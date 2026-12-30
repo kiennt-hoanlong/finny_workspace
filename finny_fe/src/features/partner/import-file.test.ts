@@ -239,16 +239,21 @@ describe('readPartnerImportFile', () => {
     expect(await readPartnerImportFile(file, headers)).toEqual({ file: null, problem: 'noRows' });
   });
 
-  it(`refuses more than ${PARTNER_IMPORT_MAX_ROWS} rows (2b)`, async () => {
+  it(`refuses ${PARTNER_IMPORT_MAX_ROWS + 1} rows, counting those that hold something (2b)`, async () => {
     const rows = Array.from({ length: PARTNER_IMPORT_MAX_ROWS + 1 }, (_, index) => [
       `Đối tác ${index + 1}`,
       'Tổ chức',
     ]);
-    const file = await toXlsx([partnerImportHeader('Tên đối tác', 'Loại đối tác'), ...rows]);
+    const file = await toXlsx([
+      partnerImportHeader('Tên đối tác', 'Loại đối tác'),
+      [null, null],
+      ...rows,
+    ]);
 
     expect(await readPartnerImportFile(file, headers)).toEqual({
       file: null,
-      problem: 'tooLarge',
+      problem: 'tooManyRows',
+      rows: PARTNER_IMPORT_MAX_ROWS + 1,
     });
   });
 
@@ -298,7 +303,8 @@ describe('readPartnerImportFile', () => {
 
     expect(await readPartnerImportFile(file, headers)).toEqual({
       file: null,
-      problem: 'tooLarge',
+      problem: 'tooHeavy',
+      bytes: PARTNER_IMPORT_MAX_FILE_BYTES + 1,
     });
   });
 });

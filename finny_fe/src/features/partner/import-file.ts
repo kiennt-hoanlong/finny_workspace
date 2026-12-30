@@ -5,6 +5,7 @@ import {
   PARTNER_IMPORT_MAX_ROWS,
 } from '@finny/shared';
 
+import { rejectAsNetworkError } from '@/lib';
 import { normalizeSearchText } from '@mindra-ui';
 
 import { formatPartnerImportCellAddress } from './import-cell-address';
@@ -34,25 +35,23 @@ export type TPartnerImportHeaders = (key: EPartnerImportColumn) => readonly stri
  * Why a file is not sent to the API (UC 4.6, exceptions 2a to 2c). `unreadable` is a file named
  * `.xlsx` that is not a workbook, as another kind renamed, or that cannot be opened (MSG-CHUNG-27);
  * `invalidTemplate`, a workbook without a column every file must have; `noRows`, a template
- * nobody filled in; `readFailed`, a reader that could not be loaded, as when the network drops;
- * `fileChanged`, a file the browser no longer reads, as once it is saved again after it was
- * chosen; `bodyTooLarge`, rows within the limits whose text is still more than the server takes
- * at once. The ones below name the file, or the cell to correct: Excel shows in it something else
- * than what sending the file would write.
+ * nobody filled in; `readFailed`, a reader that failed in a way of its own; `fileChanged`, a file
+ * the browser no longer reads, as once it is saved again after it was chosen; `bodyTooLarge`,
+ * rows within the limits whose text is still more than the server takes at once. The ones below
+ * name what the file holds, or the cell to correct: Excel shows in it something else than what
+ * sending the file would write.
  */
 export type TPartnerImportFileProblem =
-  | 'unreadable'
-  | 'invalidTemplate'
-  | 'tooLarge'
-  | 'bodyTooLarge'
-  | 'noRows'
-  | 'readFailed'
-  | 'fileChanged';
+  'unreadable' | 'invalidTemplate' | 'bodyTooLarge' | 'noRows' | 'readFailed' | 'fileChanged';
 
 export type TPartnerImportFileFailure =
   | { file: null; problem: TPartnerImportFileProblem }
   /** A file not named `.xlsx`, `.csv` and `.xls` included (MSG-CHUNG-28). */
   | { file: null; problem: 'wrongType'; fileName: string }
+  /** More rows than an import takes: how many the file holds (2b). */
+  | { file: null; problem: 'tooManyRows'; rows: number }
+  /** A file over the size limit (2b). */
+  | { file: null; problem: 'tooHeavy'; bytes: number }
   /** A number or a date in a column of digits, in the cell Excel names `C5`. */
   | { file: null; problem: 'numberCell'; column: EPartnerImportColumn; cell: string }
   | ({ file: null } & TPartnerImportFormulaProblem);
@@ -184,13 +183,18 @@ const toRows = (rows: TSheet, positions: TColumnPositions): IPartnerImportRowInp
     return Object.keys(cells).length > 0 ? [{ rowNumber: index + 1, cells }] : [];
   });
 
+/** Fetched with the first file: opening the list of partners does not pay for it. */
+const loadReader = async () => {
+  const { readSheet } = await import('read-excel-file/universal');
+  return readSheet;
+};
+
 /**
  * The first sheet of the file, or `null` when it is no workbook: another kind of file renamed, a
  * damaged one, or one that asks for a password.
  */
 const readFirstSheet = async (bytes: ArrayBuffer): Promise<TSheet | null> => {
-  // Loaded with the import page only: the list of partners does not pay for it.
-  const { readSheet } = await import('read-excel-file/universal');
+  const readSheet = await loadReader().catch(rejectAsNetworkError);
   try {
     return await readSheet(bytes, { parseNumber: markNumber });
   } catch {
@@ -201,7 +205,7 @@ const readFirstSheet = async (bytes: ArrayBuffer): Promise<TSheet | null> => {
 /**
  * Reads a file chosen for import. Only the shape of the file is judged here (it is the
  * template, within the limits, holding what the user sees); the API judges each row and keeps
- * the result.
+ * the result. Rejects with a `NetworkError` when the reader itself could not be fetched.
  */
 export const readPartnerImportFile = async (
   file: File,
@@ -209,7 +213,8 @@ export const readPartnerImportFile = async (
 ): Promise<TPartnerImportFileResult> => {
   if (!PARTNER_IMPORT_FILE_EXTENSION.test(file.name))
     return { file: null, problem: 'wrongType', fileName: file.name };
-  if (file.size > PARTNER_IMPORT_MAX_FILE_BYTES) return reject('tooLarge');
+  if (file.size > PARTNER_IMPORT_MAX_FILE_BYTES)
+    return { file: null, problem: 'tooHeavy', bytes: file.size };
   // Read once, for the reader and for the look at its formulas. A browser does not read a file
   // saved again after it was chosen, as once a cell this names was corrected in Excel.
   const bytes = await file.arrayBuffer().catch(() => null);
@@ -222,7 +227,8 @@ export const readPartnerImportFile = async (
 
   const data = sheet.slice(header.index + 1);
   const rows = toRows(data, header.positions);
-  if (rows.length > PARTNER_IMPORT_MAX_ROWS) return reject('tooLarge');
+  if (rows.length > PARTNER_IMPORT_MAX_ROWS)
+    return { file: null, problem: 'tooManyRows', rows: rows.length };
 
   const changed = findChangedCell(sheet, header);
   if (changed) return changed;

@@ -32,6 +32,8 @@ import {
   hasPartnerImportErrorFile,
 } from './import-format';
 
+const MEGABYTE = 1024 * 1024;
+
 const t = createI18n('vi').getFixedT('vi', 'partner');
 const tEn = createI18n('en').getFixedT('en', 'partner');
 
@@ -272,9 +274,26 @@ describe('the state of an import', () => {
 });
 
 describe('why a file was not sent', () => {
-  it('names the limits a file is over (2b)', () => {
-    expect(formatPartnerImportFileProblem({ file: null, problem: 'tooLarge' }, t)).toBe(
-      'Tệp quá 5.000 dòng hoặc quá 5 MB. Hãy chia thành nhiều tệp nhỏ hơn',
+  it('names the rows of a file with too many (2b)', () => {
+    expect(
+      formatPartnerImportFileProblem({ file: null, problem: 'tooManyRows', rows: 5200 }, t),
+    ).toBe('Tệp có 5.200 dòng, tối đa 5.000 dòng. Hãy chia thành nhiều tệp, mỗi tệp một lần nhập');
+  });
+
+  it.each([
+    [6 * MEGABYTE, '6'],
+    [Math.floor(5.3 * MEGABYTE), '5,3'],
+    // Just over the limit: never "nặng 5 MB, tối đa 5 MB".
+    [5 * MEGABYTE + 1, '5,1'],
+  ])('names the size of a file of %d bytes, too heavy (2b)', (bytes, megabytes) => {
+    expect(formatPartnerImportFileProblem({ file: null, problem: 'tooHeavy', bytes }, t)).toBe(
+      `Tệp nặng ${megabytes} MB, tối đa 5 MB. Hãy chia thành nhiều tệp, mỗi tệp một lần nhập`,
+    );
+  });
+
+  it('asks for a partner in a file without any (2c)', () => {
+    expect(formatPartnerImportFileProblem({ file: null, problem: 'noRows' }, t)).toBe(
+      'Tệp không có dòng dữ liệu nào. Hãy nhập ít nhất một đối tác',
     );
   });
 

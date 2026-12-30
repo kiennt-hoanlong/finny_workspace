@@ -21,8 +21,10 @@ import {
 
 const BYTES_PER_MEGABYTE = 1024 * 1024;
 
+export const toMegabytes = (bytes: number): number => bytes / BYTES_PER_MEGABYTE;
+
 /** UC 4.6 2b names the size limit in megabytes. */
-export const PARTNER_IMPORT_MAX_FILE_MEGABYTES = PARTNER_IMPORT_MAX_FILE_BYTES / BYTES_PER_MEGABYTE;
+export const PARTNER_IMPORT_MAX_FILE_MEGABYTES = toMegabytes(PARTNER_IMPORT_MAX_FILE_BYTES);
 
 /** The header row is looked for this far down: a title above the table does not hide it. */
 export const PARTNER_IMPORT_HEADER_SCAN_ROWS = 10;
