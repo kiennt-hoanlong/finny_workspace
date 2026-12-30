@@ -246,6 +246,16 @@ const matchesSearch = (
 };
 
 /**
+ * Whether "Chỉ hiện dòng cần chú ý" keeps the row. Not that of a locked account, which can do
+ * nothing with its roles: its note shows in the whole table alone (TASK-1520, decided by the
+ * project owner; UC 4.12 step 3 lists it). Someone who resigned stays, locked or not (QT-43.4).
+ */
+const needsAttention = ({ accountStatus, notes }: IAccessReviewRow): boolean =>
+  notes.length > 0 &&
+  (accountStatus !== EReviewAccountStatus.Locked ||
+    notes.includes(EAttentionNote.ResignedWithRoles));
+
+/**
  * The search and the filters of step 2. A role filter leaves the rows of their own out: they have no
  * role. `emails` are those of the accounts, by id: a row does not carry its own.
  */
@@ -260,5 +270,5 @@ export const filterReviewRows = (
       (query.companyId === undefined || row.companyId === query.companyId) &&
       (query.role === undefined || row.role === query.role) &&
       (query.accountStatus === undefined || row.accountStatus === query.accountStatus) &&
-      (query.onlyAttention !== true || row.notes.length > 0),
+      (query.onlyAttention !== true || needsAttention(row)),
   );
