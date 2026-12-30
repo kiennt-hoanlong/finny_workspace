@@ -28,6 +28,8 @@ const filledIn = (place: string) =>
   `${place}: chỉ tiêu lưu chuyển tiền 02 Tiền chi trả cho người cung cấp, hệ thống điền theo bảng nối.`;
 const chosenByHand = (place: string) =>
   `${place}: chỉ tiêu lưu chuyển tiền ${OTHER_NAME}, do người lập chọn.`;
+const dropped = (line: string) =>
+  `${line}: đã bỏ chỉ tiêu ${OTHER_NAME} mà người lập chọn cho tài khoản đối ứng 6427, vì các dòng Nợ Có đã đổi. Hãy chọn lại chỉ tiêu nếu cần.`;
 
 /** The 30.000.000 paid out of 1121 for 6427, under "07" by the choice of the author. */
 const chosenDraft: IJournalEntry = {
@@ -135,16 +137,28 @@ describe('the cash-flow indicator of a draft (Bảng 4.2b row 18)', () => {
     expect(await saveAndReadChoices()).toEqual([]);
   });
 
-  it('stays with the accounts it was chosen for', async () => {
-    renderDraft(
-      chosenDraft,
-      journalEntryPreviewFixture.cashFlowLines.map((line) => ({
-        ...line,
-        contraAccountText: '331',
-      })),
-    );
+  /** The money of the draft by now against `contraAccountText`, as the mapping reports it. */
+  const against = (contraAccountText: string) =>
+    journalEntryPreviewFixture.cashFlowLines.map((line) => ({ ...line, contraAccountText }));
 
+  it('is dropped with the accounts it was chosen for, and says so until one is chosen again', async () => {
+    const { saveAndReadChoices } = renderDraft(chosenDraft, against('331'));
     expect(await screen.findByText(filledIn(PLACE))).toBeInTheDocument();
+    expect(screen.getByText(dropped(PLACE))).toBeInTheDocument();
+
+    await change(PLACE, OTHER_NAME);
+
+    expect(screen.getByText(chosenByHand(PLACE))).toBeInTheDocument();
+    expect(screen.queryByText(dropped(PLACE))).not.toBeInTheDocument();
+    expect(await saveAndReadChoices()).toEqual([{ ...CHOICE, contraAccountText: '331' }]);
+  });
+
+  it('stays when another account joins its own under the same indicator (QT-78 g)', async () => {
+    const { saveAndReadChoices } = renderDraft(chosenDraft, against('1331, 6427'));
+
+    expect(await screen.findByText(chosenByHand(PLACE))).toBeInTheDocument();
+    expect(screen.queryByText(dropped(PLACE))).not.toBeInTheDocument();
+    expect(await saveAndReadChoices()).toEqual([CHOICE]);
   });
 
   it('is one for each cash line of a line, told with its amount', async () => {

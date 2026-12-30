@@ -155,6 +155,7 @@ export const EntryLinesCard = ({
             </ul>
           ) : null}
           <CashFlowNotes
+            dropped={preview.droppedIndicators}
             indicators={lookups.cashFlowIndicators}
             notes={cashFlowNotes ?? []}
             onChoose={preview.canChooseIndicators ? changeIndicator : undefined}

@@ -159,10 +159,11 @@
     },
     "cashFlow": {
       "line": "Dòng {{lineNo}} ({{account}})",
-      "part": "Dòng {{lineNo}} ({{account}}), {{amount}} đ đối ứng {{contra}}",
+      "part": "{{line}}, {{amount}} đ đối ứng {{contra}}",
       "filled": "{{place}}: chỉ tiêu lưu chuyển tiền {{indicator}}, hệ thống điền theo bảng nối.",
       "chosen": "{{place}}: chỉ tiêu lưu chuyển tiền {{indicator}}, do người lập chọn.",
       "unclassified": "{{place}}: chưa phân loại chỉ tiêu lưu chuyển tiền.",
+      "dropped": "{{line}}: đã bỏ chỉ tiêu {{indicator}} mà người lập chọn cho tài khoản đối ứng {{contra}}, vì các dòng Nợ Có đã đổi. Hãy chọn lại chỉ tiêu nếu cần.",
       "change": "Đổi chỉ tiêu",
       "changeOf": "Đổi chỉ tiêu: {{place}}",
       "mapped": "Theo bảng nối"

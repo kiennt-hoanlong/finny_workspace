@@ -72,7 +72,7 @@ export interface IJournalAttachmentInput {
 
 /**
  * An indicator the author chose for a cash line before posting (Bảng 4.2b row 18). The cash line is
- * named as the form was shown it, and found again with `findChosenCashLine`.
+ * named as the form was shown it, and found again with `matchCashFlowChoices`.
  */
 export interface ICashFlowOverrideInput extends ICashLinePlace {
   lineNo: number;

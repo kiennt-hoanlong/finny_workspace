@@ -159,10 +159,11 @@
     },
     "cashFlow": {
       "line": "Line {{lineNo}} ({{account}})",
-      "part": "Line {{lineNo}} ({{account}}), {{amount}} đ against {{contra}}",
+      "part": "{{line}}, {{amount}} đ against {{contra}}",
       "filled": "{{place}}: cash-flow indicator {{indicator}}, filled in by the system from the mapping table.",
       "chosen": "{{place}}: cash-flow indicator {{indicator}}, chosen by hand.",
       "unclassified": "{{place}}: the cash-flow indicator is not classified yet.",
+      "dropped": "{{line}}: the indicator {{indicator}} chosen by hand against {{contra}} no longer applies, because the debit and credit lines have changed. Choose the indicator again if needed.",
       "change": "Change indicator",
       "changeOf": "Change indicator: {{place}}",
       "mapped": "From the mapping table"

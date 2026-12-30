@@ -2,8 +2,9 @@ import {
   ECashFlowClassification,
   ECashFlowDirection,
   ECashFlowIndicatorSource,
-  findChosenCashLine,
   ICashFlowOverrideInput,
+  ICashLinePlace,
+  matchCashFlowChoices,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { ICashFlowClass, isCashAccount } from '../cash-flow-mappings/cash-flow-mapping.rules';
@@ -266,19 +267,34 @@ export interface ICashFlowChoice extends Omit<ICashFlowOverrideInput, 'indicator
 }
 
 /**
+ * The cash lines of an entry with the choice each of them has now, of those the form of a draft
+ * sends. `lineNoOf`: the line of the entry a cash line is of.
+ */
+export const matchChoicesOfEntry = <TCashLine extends ICashLinePlace>(
+  cashLines: readonly TCashLine[],
+  lineNoOf: (cashLine: TCashLine) => number,
+  choices: readonly ICashFlowChoice[],
+): Map<TCashLine, ICashFlowChoice> => {
+  const lineNos = [...new Set(choices.map(({ lineNo }) => lineNo))];
+  return new Map(
+    lineNos.flatMap((lineNo) => [
+      ...matchCashFlowChoices(
+        cashLines.filter((cashLine) => lineNoOf(cashLine) === lineNo),
+        choices.filter((choice) => choice.lineNo === lineNo),
+      ),
+    ]),
+  );
+};
+
+/**
  * The indicators the form of a draft sends, each for the group it was chosen for; one for a group
- * the lines no longer give is dropped with it.
+ * the lines no longer give is dropped with it, as the form says (`matchCashFlowChoices`).
  */
 export const applyCashFlowChoices = (
   groups: readonly ICashFlowGroup[],
   choices: readonly ICashFlowChoice[],
 ): ICashFlowGroup[] => {
-  const choiceOf = new Map(
-    choices.map((choice) => {
-      const ofLine = groups.filter(({ cashLineNo }) => cashLineNo === choice.lineNo);
-      return [findChosenCashLine(ofLine, choice), choice];
-    }),
-  );
+  const choiceOf = matchChoicesOfEntry(groups, ({ cashLineNo }) => cashLineNo, choices);
   return groups.map((group) => {
     const choice = choiceOf.get(group);
     if (choice === undefined) {
