@@ -5,7 +5,7 @@ import {
   PAYROLL_IMPORT_MONTH_FIELD,
 } from '@finny/shared';
 
-import { apiClient, apiFileClient, emptyResponseSchema } from '@/lib';
+import { apiClient, apiFileClient, emptyResponseSchema, LONG_REQUEST_TIMEOUT_MS } from '@/lib';
 
 import {
   cancelledPayrollImportSchema,
@@ -85,7 +85,10 @@ export const downloadPayrollImportFile = async (id: string): Promise<Blob> =>
  * too: a POST, so that nothing on the way answers it from memory.
  */
 export const getPayrollImportErrorRows = async (id: string): Promise<IPayrollImportErrorRows> =>
-  apiClient(`${importPath(id)}/error-rows`, payrollImportErrorRowsSchema, { method: 'POST' });
+  apiClient(`${importPath(id)}/error-rows`, payrollImportErrorRowsSchema, {
+    method: 'POST',
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
+  });
 
 /**
  * Takes in the payroll file of a month: a draft entry for each employee whose row can be read, the
@@ -108,6 +111,7 @@ export const createPayrollImport = async ({
     method: 'POST',
     headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
     body,
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });
 };
 
@@ -122,6 +126,7 @@ export const postPayrollImport = async ({
   apiClient(`${importPath(id)}/post`, postedPayrollImportSchema, {
     method: 'POST',
     body: JSON.stringify({ version } satisfies IPayrollImportVersionInput),
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });
 
 /** "Đã kiểm, bỏ dấu": the draft of a row may go without its department. */
@@ -140,6 +145,7 @@ export const deletePayrollImport = async ({ id, version }: IPayrollImportRef): P
   apiClient(importPath(id), emptyResponseSchema, {
     method: 'DELETE',
     body: JSON.stringify({ version } satisfies IPayrollImportVersionInput),
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });
 
 /**
@@ -154,4 +160,5 @@ export const cancelPayrollImport = async ({
   apiClient(`${importPath(id)}/cancel`, cancelledPayrollImportSchema, {
     method: 'POST',
     body: JSON.stringify({ version, reason } satisfies ICancelPayrollImportInput),
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });

@@ -140,14 +140,15 @@ const isFileUpload = (request: Request, path: string): boolean => {
   return FILE_UPLOAD_PATHS.includes(path) && request.headers.has(WORKING_COMPANY_HEADER);
 };
 
-const ENTRY_IMPORTS_PATH = '/entry-imports';
+/** The imports of catch-up entries (UC 4.17) and of payroll (UC 4.16). */
+const LONG_RUNNING_PATHS = ['/entry-imports', '/payroll-imports'];
 
 /**
  * Whether the backend may take longer over the route than over the others: a file of 10,000 rows is
  * read, checked, and made into entries or posted in one go. Its page waits as long.
  */
 const isLongRunning = (path: string): boolean =>
-  path === ENTRY_IMPORTS_PATH || path.startsWith(`${ENTRY_IMPORTS_PATH}/`);
+  LONG_RUNNING_PATHS.some((base) => path === base || path.startsWith(`${base}/`));
 
 /**
  * Same-origin pass-through to the backend: adds `Authorization: Bearer` from the httpOnly
