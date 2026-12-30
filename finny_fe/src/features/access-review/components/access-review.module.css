@@ -163,6 +163,11 @@
   border-top: var(--mindra-border-width-1) solid var(--mindra-border);
 }
 
+/* A long name wraps inside the dialog. */
+.question {
+  overflow-wrap: anywhere;
+}
+
 .endButton {
   flex-shrink: 0;
 }
@@ -226,6 +231,11 @@
   /* Wide enough for its longest option, "Cách đăng nhập: Tài khoản Finny". */
   .toolbar .methodFilter {
     flex-basis: 15.75rem;
+  }
+
+  .toolbar .reviewSearch {
+    flex: 0 1 16rem;
+    width: auto;
   }
 
   .toolbar .search {

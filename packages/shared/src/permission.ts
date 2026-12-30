@@ -1,7 +1,6 @@
 import { EAuditModule } from './audit-log';
 
-// Approve and View own salary, the other two of the thirteen actions of FIN-01 QT-29, have no
-// cell in Release 0: they are added with the first module that has one.
+/** The twelve actions of FIN-01 QT-29 b, one column of the matrix each, and `Unpost` of before. */
 export const EPermissionAction = {
   View: 'view',
   Create: 'create',
@@ -18,6 +17,8 @@ export const EPermissionAction = {
   Unpost: 'unpost',
   LockPeriod: 'lock_period',
   Reopen: 'reopen',
+  /** No row has a cell for it (QT-29 c): what a director confirms goes by the role. */
+  Approve: 'approve',
   ChangePolicy: 'change_policy',
   ConfirmDifference: 'confirm_difference',
 } as const;

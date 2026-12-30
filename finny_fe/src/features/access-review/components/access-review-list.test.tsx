@@ -1,10 +1,16 @@
 import { EAttentionNote, ECompanyRole, EReviewAccountStatus } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import { formatVnDate } from '@/lib';
-import { hoanLongFixture, mindraFixture, renderWithProviders, server } from '@/test-utils';
+import {
+  hoanLongFixture,
+  mindraFixture,
+  renderWithProviders,
+  server,
+  sessionUserFixture,
+} from '@/test-utils';
 
 import { AccessReviewList } from './access-review-list';
 import { AccessReviewToolbar } from './access-review-toolbar';
@@ -62,9 +68,17 @@ const envelope = (rows: IAccessReviewRow[]) => ({
   meta: { page: 1, limit: 50, total: rows.length, totalPages: rows.length > 0 ? 1 : 0 },
 });
 
-const renderReview = (searchParams = '', rows: IAccessReviewRow[] = [lockedRow, companyRow]) => {
+/** 10:05 on 12/01/2027 in Vietnam. */
+const PRINTED_AT = '2027-01-12T03:05:00.000Z';
+
+const renderReview = (
+  searchParams = '',
+  rows: IAccessReviewRow[] = [lockedRow, companyRow],
+  printed = rows,
+) => {
   const requests: URLSearchParams[] = [];
   const prints: unknown[] = [];
+  const printouts: URLSearchParams[] = [];
   server.use(
     http.get('*/api/backend/access-review/filters', () =>
       HttpResponse.json({ success: true, data: filters }),
@@ -72,6 +86,10 @@ const renderReview = (searchParams = '', rows: IAccessReviewRow[] = [lockedRow, 
     http.get('*/api/backend/access-review', ({ request }) => {
       requests.push(new URL(request.url).searchParams);
       return HttpResponse.json(envelope(rows));
+    }),
+    http.get('*/api/backend/access-review/printout', ({ request }) => {
+      printouts.push(new URL(request.url).searchParams);
+      return HttpResponse.json({ success: true, data: { printedAt: PRINTED_AT, rows: printed } });
     }),
     http.post('*/api/backend/access-review/prints', async ({ request }) => {
       prints.push(await request.json());
@@ -86,7 +104,7 @@ const renderReview = (searchParams = '', rows: IAccessReviewRow[] = [lockedRow, 
     </>,
     { locale: 'vi', searchParams, hasUrlMemory: true },
   );
-  return { requests, prints, router: view.router };
+  return { requests, prints, printouts, router: view.router };
 };
 
 const chooseOption = async (field: string, option: string): Promise<void> => {
@@ -229,6 +247,61 @@ describe('AccessReviewList', () => {
     expect(last?.get('page')).toBe('1');
   });
 
+  it('searches by name or email once typing pauses, from page 1 (Bảng 3.8, TASK-1519)', async () => {
+    const { requests } = renderReview('?page=2&role=REQUESTER');
+    await screen.findByRole('table');
+    const box = screen.getByRole('searchbox', { name: 'Tìm theo họ tên hoặc email' });
+
+    await userEvent.type(box, 'thanh');
+
+    await waitFor(() => expect(requests.at(-1)?.get('q')).toBe('thanh'));
+    expect(requests).toHaveLength(2);
+    expect(requests.at(-1)?.get('page')).toBe('1');
+    expect(requests.at(-1)?.get('role')).toBe(ECompanyRole.Requester);
+
+    await userEvent.clear(box);
+    await waitFor(() => expect(requests.at(-1)?.has('q')).toBe(false));
+  });
+
+  it('opens with the search of the URL in the box (TASK-1519)', async () => {
+    const { requests } = renderReview('?q=lan');
+    await screen.findByRole('table');
+    const box = screen.getByRole('searchbox', { name: 'Tìm theo họ tên hoặc email' });
+    expect(box).toHaveValue('lan');
+    expect(requests[0]?.get('q')).toBe('lan');
+  });
+
+  it('says when a pasted search text was cut (MSG-CHUNG-20, TASK-1519)', async () => {
+    renderReview();
+    await screen.findByRole('table');
+    const box = screen.getByRole('searchbox', { name: 'Tìm theo họ tên hoặc email' });
+
+    await userEvent.click(box);
+    await userEvent.paste('a'.repeat(300));
+
+    expect(box).toHaveValue('a'.repeat(254));
+    expect(
+      screen.getByText('Ô tìm tối đa 254 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['a search', '?q=khong+co', 'Không tìm thấy kết quả phù hợp'],
+    ['a filter', '?accountStatus=LOCKED', 'Không tìm thấy kết quả phù hợp'],
+    [
+      'a search among the rows that need attention',
+      '?q=khong+co&onlyAttention=true',
+      'Không tìm thấy kết quả phù hợp',
+    ],
+    ['no search and no filter', '', 'Chưa có dữ liệu'],
+  ])('says so when %s leaves no row (Bảng 3.8, TASK-1519)', async (_case, params, sentence) => {
+    renderReview(params, []);
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByText('Không có trường hợp nào cần chú ý')).not.toBeInTheDocument();
+  });
+
   it('starts from the role and company the roles page links with (step 2)', async () => {
     const { requests } = renderReview(
       `?role=${ECompanyRole.ChiefAccountant}&companyId=${mindraFixture.id}`,
@@ -267,32 +340,135 @@ describe('AccessReviewList', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('records the print with the filters in use, then prints (H25)', async () => {
-    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    const { prints } = renderReview(`?companyId=${mindraFixture.id}&onlyAttention=true`);
-    await screen.findByRole('table');
+  describe('In (step 5)', () => {
+    const mockPrint = () => vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const pressPrint = async (): Promise<void> => {
+      await screen.findByRole('searchbox');
+      await userEvent.click(screen.getByRole('button', { name: 'In' }));
+    };
+    const findPrintout = async (): Promise<HTMLElement> =>
+      screen.findByRole('region', { name: 'Bản in Rà soát quyền' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'In' }));
+    it('records the print with the search and filters in use, then prints (H25)', async () => {
+      const print = mockPrint();
+      const { prints, printouts } = renderReview(
+        `?companyId=${mindraFixture.id}&onlyAttention=true&q=be&page=2`,
+      );
 
-    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
-    expect(prints).toEqual([{ companyId: mindraFixture.id, onlyAttention: true }]);
-  });
+      await pressPrint();
 
-  it('does not print when the print could not be recorded', async () => {
-    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    renderReview();
-    server.use(
-      http.post('*/api/backend/access-review/prints', () =>
-        HttpResponse.json({ code: 'PERMISSION_DENIED', message: 'no' }, { status: 403 }),
-      ),
-    );
-    await screen.findByRole('table');
+      await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+      expect(prints).toEqual([{ companyId: mindraFixture.id, onlyAttention: true, q: 'be' }]);
+      expect(printouts.map((params) => Object.fromEntries(params))).toEqual([
+        { companyId: mindraFixture.id, onlyAttention: 'true', q: 'be', page: '1' },
+      ]);
+    });
 
-    await userEvent.click(screen.getByRole('button', { name: 'In' }));
+    it('prints every row and column under the time and the person (TASK-1522)', async () => {
+      const print = mockPrint();
+      const all = Array.from({ length: 64 }, (_, index) => ({
+        ...lockedRow,
+        key: `a-${index}`,
+        userName: `Người ${index}`,
+      }));
+      let printedText: string | null = null;
+      print.mockImplementation(() => {
+        printedText = document.body.textContent;
+      });
+      renderReview('', all.slice(0, 50), [...all, companyRow]);
 
-    expect(
-      await screen.findByText('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'),
-    ).toBeInTheDocument();
-    expect(print).not.toHaveBeenCalled();
+      await pressPrint();
+
+      const printout = within(await findPrintout());
+      expect(printout.getByText('In lúc 10:05 12/01/2027')).toBeInTheDocument();
+      expect(await printout.findByText(`Người in: ${sessionUserFixture.name}`)).toBeInTheDocument();
+      expect(printout.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+        'Người dùng',
+        'Trạng thái tài khoản',
+        'Pháp nhân',
+        'Vai trò',
+        'Cần chú ý',
+        'Người gán',
+        'Ngày gán',
+      ]);
+      const rows = printout.getAllByRole('row').slice(1);
+      expect(rows).toHaveLength(65);
+      expect(
+        within(rows[63] as HTMLElement)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent),
+      ).toEqual([
+        'Người 63',
+        'Đã khóa',
+        'Mindra',
+        'Người lập phiếu',
+        'Tài khoản Đã khóa còn giữ vai trò',
+        'Trung Anh',
+        '05/01/2027',
+      ]);
+      // On the page when the browser is asked to print, not after.
+      expect(printedText).toContain('Người 63');
+    });
+
+    it('says so on the print when the filters leave no row (TASK-1522)', async () => {
+      const print = mockPrint();
+      renderReview('?accountStatus=LOCKED', []);
+
+      await pressPrint();
+
+      await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+      const printout = within(await findPrintout());
+      expect(printout.getByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
+    });
+
+    it('takes the print off the page once printed, and prints again (TASK-1522)', async () => {
+      const print = mockPrint();
+      renderReview();
+      await pressPrint();
+      await findPrintout();
+
+      fireEvent(window, new Event('afterprint'));
+      await waitFor(() =>
+        expect(screen.queryByRole('region', { name: 'Bản in Rà soát quyền' })).toBeNull(),
+      );
+
+      await pressPrint();
+      await waitFor(() => expect(print).toHaveBeenCalledTimes(2));
+    });
+
+    it('does not print when the print could not be recorded', async () => {
+      const print = mockPrint();
+      renderReview();
+      server.use(
+        http.post('*/api/backend/access-review/prints', () =>
+          HttpResponse.json({ code: 'PERMISSION_DENIED', message: 'no' }, { status: 403 }),
+        ),
+      );
+
+      await pressPrint();
+
+      expect(
+        await screen.findByText('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'),
+      ).toBeInTheDocument();
+      expect(print).not.toHaveBeenCalled();
+    });
+
+    it('records nothing and does not print when the rows could not be read (TASK-1522)', async () => {
+      const print = mockPrint();
+      const { prints } = renderReview();
+      server.use(
+        http.get('*/api/backend/access-review/printout', () =>
+          HttpResponse.json({ code: 'PERMISSION_DENIED', message: 'no' }, { status: 403 }),
+        ),
+      );
+
+      await pressPrint();
+
+      expect(
+        await screen.findByText('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'),
+      ).toBeInTheDocument();
+      expect(prints).toEqual([]);
+      expect(print).not.toHaveBeenCalled();
+    });
   });
 });

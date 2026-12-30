@@ -283,7 +283,7 @@ describe('SessionUserFilter (TASK-1318)', () => {
 
     await pick(duc.email);
 
-    expect(await screen.findByText('Không có dòng nào khớp điều kiện tìm, lọc')).toBeVisible();
+    expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeVisible();
     expect(screen.queryByText('Không có phiên nào đang mở')).not.toBeInTheDocument();
   });
 
@@ -292,7 +292,7 @@ describe('SessionUserFilter (TASK-1318)', () => {
     async (state) => {
       renderTab({ sessions: [], searchParams: `?state=${state}` });
 
-      expect(await screen.findByText('Không có dòng nào khớp điều kiện tìm, lọc')).toBeVisible();
+      expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeVisible();
     },
   );
 
@@ -300,7 +300,7 @@ describe('SessionUserFilter (TASK-1318)', () => {
     renderTab({ sessions: [] });
 
     expect(await screen.findByText('Không có phiên nào đang mở')).toBeVisible();
-    expect(screen.queryByText('Không có dòng nào khớp điều kiện tìm, lọc')).not.toBeInTheDocument();
+    expect(screen.queryByText('Không tìm thấy kết quả phù hợp')).not.toBeInTheDocument();
   });
 
   it('loads, and says nothing of the new filter, while an empty list gives way to it (US-08 E54, H45)', async () => {
@@ -309,7 +309,7 @@ describe('SessionUserFilter (TASK-1318)', () => {
       searchParams: `?userId=${duc.id}`,
       holdSessions: (query) => (query.has('userId') ? undefined : held.promise),
     });
-    await screen.findByText('Không có dòng nào khớp điều kiện tìm, lọc');
+    await screen.findByText('Không tìm thấy kết quả phù hợp');
     await openList();
 
     await pickAll();
@@ -411,7 +411,7 @@ describe('SessionUserFilter (TASK-1318)', () => {
 
     await pick(duc.email);
 
-    expect(await screen.findByText('No rows match the search and filters')).toBeVisible();
+    expect(await screen.findByText('No matching results')).toBeVisible();
   });
 
   it.each(['abc', '7b0f3c52-6a2b-4d7e-9a55-0c1f5a3d9e10'])(

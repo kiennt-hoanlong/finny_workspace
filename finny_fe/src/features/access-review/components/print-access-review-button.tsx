@@ -1,20 +1,32 @@
+import { useEffect } from 'react';
+
 import { useTranslation } from 'react-i18next';
 
 import { getErrorTextKey } from '@/lib';
 import { Button, Callout } from '@mindra-ui';
 
 import { useAccessReviewParams, usePrintAccessReviewMutation } from '../hooks';
-import { toAccessReviewFilter } from '../search-params';
+import { getEmptyReviewTextKey, toAccessReviewFilter } from '../search-params';
+import { AccessReviewPrintout } from './access-review-printout';
 import styles from './access-review.module.css';
 
 /**
- * "In" (UC 4.12, step 5): records the print with the filters in use, then opens the browser's
- * print. A print that could not be recorded says why and does not print.
+ * "In" (UC 4.12, step 5): reads every row the search and the filters keep, records the print, then
+ * opens the browser's print, which saves a PDF as well. One that could not be read or recorded says
+ * why and does not print.
  */
 export const PrintAccessReviewButton = () => {
   const { t } = useTranslation(['accessReview', 'common']);
   const [params] = useAccessReviewParams();
-  const { mutate, isPending, error } = usePrintAccessReviewMutation();
+  const { mutate, isPending, error, data, variables, reset } = usePrintAccessReviewMutation();
+
+  // Once the printout is on the page. It leaves when the browser is done with it.
+  useEffect(() => {
+    if (!data) return undefined;
+    window.addEventListener('afterprint', reset);
+    window.print();
+    return () => window.removeEventListener('afterprint', reset);
+  }, [data, reset]);
 
   return (
     <>
@@ -32,6 +44,9 @@ export const PrintAccessReviewButton = () => {
           title={t(`common:${getErrorTextKey(error)}`)}
           tone="destructive"
         />
+      ) : null}
+      {data ? (
+        <AccessReviewPrintout emptyText={t(getEmptyReviewTextKey(variables))} printout={data} />
       ) : null}
     </>
   );

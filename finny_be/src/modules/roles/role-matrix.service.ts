@@ -87,11 +87,14 @@ export class RoleMatrixService {
   }
 
   /** Step 2 and 3: every cell of Bảng 4.11d, on or off, with its hard lock. */
-  async findMatrix(role: ECompanyRole): Promise<IRoleMatrix> {
-    const { version, permissions } = await this.prisma.companyRoleDefinition.findUniqueOrThrow({
-      where: { code: role },
-      select: { version: true, permissions: { select: { permissionCode: true } } },
-    });
+  async findMatrix(user: IAuthUser, role: ECompanyRole): Promise<IRoleMatrix> {
+    const [{ version, permissions }, isHeldByCaller] = await Promise.all([
+      this.prisma.companyRoleDefinition.findUniqueOrThrow({
+        where: { code: role },
+        select: { version: true, permissions: { select: { permissionCode: true } } },
+      }),
+      this.isHeldBy(this.prisma, user, role),
+    ]);
     const on = new Set(permissions.map(({ permissionCode }) => permissionCode));
     const cells = (Object.keys(PERMISSION_CATALOGUE) as EAuditModule[]).flatMap((module) =>
       PERMISSION_CATALOGUE[module].map((action) => ({
@@ -101,7 +104,7 @@ export class RoleMatrixService {
         hardLock: findHardLock(role, module, action)?.lock ?? null,
       })),
     );
-    return { role, version, cells };
+    return { role, version, cells, isHeldByCaller };
   }
 
   /** Step 5: what a save would do, and to how many people, before the password is asked. */
@@ -222,15 +225,15 @@ export class RoleMatrixService {
     role: ECompanyRole,
     input: ISaveRoleMatrixInput,
   ): Promise<Extract<TMatrixSavePlan, { isAllowed: true }>> {
-    const [current, heldByActor] = await Promise.all([
+    const [current, isRoleHeldByActor] = await Promise.all([
       client.rolePermission.findMany({ where: { role }, select: { permissionCode: true } }),
-      client.userCompanyRole.count({ where: { userId: user.id, role } }),
+      this.isHeldBy(client, user, role),
     ]);
     const plan = planMatrixSave({
       role,
       current: current.map(({ permissionCode }) => permissionCode),
       changes: input.changes,
-      isRoleHeldByActor: heldByActor > 0,
+      isRoleHeldByActor,
     });
     if (!plan.isAllowed) {
       throw roleRefusal(plan.code, 'The change breaks a rule of the permission matrix', [
@@ -239,6 +242,15 @@ export class RoleMatrixService {
       ]);
     }
     return plan;
+  }
+
+  /** Whether the user holds the role at any company (QT-40 e). */
+  private async isHeldBy(
+    client: Prisma.TransactionClient,
+    user: IAuthUser,
+    role: ECompanyRole,
+  ): Promise<boolean> {
+    return (await client.userCompanyRole.count({ where: { userId: user.id, role } })) > 0;
   }
 
   /** Active users holding the role at any company, each counted once (4.11, kiểm thêm 4). */

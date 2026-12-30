@@ -85,18 +85,52 @@
   background: var(--mindra-accent);
 }
 
+.matrixCell {
+  position: relative;
+}
+
+.matrixCell > * {
+  vertical-align: middle;
+}
+
 .cellBox {
   display: inline-flex;
   align-items: center;
   gap: var(--mindra-space-1);
+  min-width: var(--mindra-checkbox-size);
+  min-height: var(--mindra-checkbox-size);
+}
+
+/* The whole cell answers the pointer, not the box alone. */
+.cellBox::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.cellBox > * {
+  position: relative;
+}
+
+.reason {
+  display: block;
+  font-weight: var(--mindra-font-weight-semibold);
+}
+
+.refusal {
+  margin: var(--mindra-space-4) var(--mindra-space-4) 0;
 }
 
 .lock {
   display: inline-flex;
+  align-items: center;
+  gap: var(--mindra-space-0-5);
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--mindra-foreground);
+  color: var(--mindra-muted-foreground);
+  font: inherit;
+  font-size: var(--mindra-font-size-xs);
   cursor: help;
 }
 

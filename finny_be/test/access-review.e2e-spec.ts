@@ -27,6 +27,7 @@ import { resetDatabase } from './support/database';
 import { addPriorLeaver } from './support/prior-leavers';
 import { createEmployed, rehire, resign } from './support/resigned';
 import {
+  accessReviewPrintoutSchema,
   accessReviewRowSchema,
   pageMetaSchema,
   reviewLoginAttemptSchema,
@@ -94,6 +95,38 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       ).toHaveLength(0);
     });
 
+    it('searches by name and email, with the other filters and before paging (TASK-1519)', async () => {
+      const { qcHead } = group.people;
+      const idsOf = async (query: Record<string, string>) =>
+        new Set(
+          (await rowsOf(qt, `&${new URLSearchParams(query).toString()}`)).map((row) => row.userId),
+        );
+
+      // `null`: the row about their employee record, which has no citizen id in the seeded data.
+      expect(await idsOf({ q: 'BO PHAN qc' })).toEqual(new Set([qcHead.id, null]));
+      expect(await idsOf({ q: qcHead.email.toUpperCase() })).toEqual(new Set([qcHead.id]));
+      expect(await idsOf({ q: qcHead.email, companyId: group.hoanLong.id })).toEqual(new Set());
+      const paged = await app.api.get(
+        `/access-review?limit=1&page=2&q=${encodeURIComponent(qcHead.email)}`,
+        { token: qt.token },
+      );
+      expect(paged.body).toMatchObject({ meta: { total: 2 } });
+      expect(z.array(accessReviewRowSchema).parse(paged.data)).toHaveLength(1);
+    });
+
+    it('never finds someone outside the companies the viewer reviews (QT-33, TASK-1519)', async () => {
+      const elsewhere = await createCompany(app);
+      const outsider = await createUser(app);
+      await grantRole(app, outsider.id, elsewhere.id, CompanyRole.MANAGER);
+
+      expect(await rowsOf(qt, `&q=${encodeURIComponent(outsider.email)}`)).toEqual([]);
+    });
+
+    it('refuses a search text over the limit (TASK-1519)', async () => {
+      const reply = await app.api.get(`/access-review?q=${'a'.repeat(255)}`, { token: qt.token });
+      expect(reply.status).toBe(400);
+    });
+
     it('marks a locked account that still holds roles (H20)', async () => {
       const qc = group.people.qcHead;
       await app.prisma.user.update({ where: { id: qc.id }, data: { status: UserStatus.LOCKED } });
@@ -103,6 +136,23 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       const ofQc = rows.filter(({ userId }) => userId === qc.id);
       expect(ofQc.length).toBeGreaterThan(0);
       expect(ofQc.every(({ notes }) => notes.includes(EAttentionNote.LockedWithRoles))).toBe(true);
+    });
+
+    it('drops the note about the employee record once the account is locked (QT-02 c, TASK-1520)', async () => {
+      const outsider = await createUser(app, { name: 'Kiểm toán viên' });
+      await grantRole(app, outsider.id, group.hoanLong.id, CompanyRole.REPORT_VIEWER);
+      const notes = async () =>
+        (await rowsOf(qt, '&onlyAttention=true'))
+          .filter(({ userId }) => userId === outsider.id)
+          .map((row) => row.notes);
+      expect(await notes()).toEqual([[EAttentionNote.NoEmployeeRecord]]);
+
+      await app.prisma.user.update({
+        where: { id: outsider.id },
+        data: { status: UserStatus.LOCKED },
+      });
+
+      expect(await notes()).toEqual([[EAttentionNote.LockedWithRoles]]);
     });
 
     it('marks an ordinary record without a citizen id, a prior leaver only once back at work (US-09 H58, H59)', async () => {
@@ -162,6 +212,55 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       const page = await app.api.get(`/users/${outsider.id}`, { token: qt.token });
 
       expect(page.status).toBe(404);
+    });
+
+    describe('printing (step 5, TASK-1522)', () => {
+      const printoutOf = async (session: ISession, query: Record<string, string> = {}) => {
+        const reply = await app.api.get(
+          `/access-review/printout?${new URLSearchParams(query).toString()}`,
+          { token: session.token },
+        );
+        expect(reply.status).toBe(200);
+        return accessReviewPrintoutSchema.parse(reply.data);
+      };
+
+      it('gives every row in the order of the table, past the 50 of a page', async () => {
+        for (let count = 0; count < 45; count += 1) {
+          const user = await createUser(app, { name: `Người ${count}` });
+          await grantRole(app, user.id, group.mindra.id, CompanyRole.REQUESTER);
+        }
+
+        const { rows } = await printoutOf(qt);
+
+        expect(rows.length).toBeGreaterThan(50);
+        expect(rows.slice(0, 50)).toEqual(await rowsOf(qt));
+        expect(rows.slice(50)).toEqual(await rowsOf(qt, '&page=2'));
+      });
+
+      it('keeps to the search and the filters', async () => {
+        const query = { companyId: group.mindra.id, q: 'qc', onlyAttention: 'false' };
+        const { rows } = await printoutOf(qt, query);
+
+        expect(rows.length).toBeGreaterThan(0);
+        expect(rows).toEqual(await rowsOf(qt, `&${new URLSearchParams(query).toString()}`));
+      });
+
+      it('keeps to the companies the viewer reviews (QT-33)', async () => {
+        const director = await openSession(app, group.people.directorMindra.email);
+
+        const { rows } = await printoutOf(director);
+
+        expect(rows.length).toBeGreaterThan(0);
+        expect(rows.every(({ companyId }) => companyId === group.mindra.id)).toBe(true);
+      });
+
+      it('refuses someone without the View cell of FIN-01', async () => {
+        const qc = await openSession(app, group.people.qcHead.email);
+
+        const reply = await app.api.get('/access-review/printout', { token: qc.token });
+
+        expect(reply.status).toBe(403);
+      });
     });
 
     it('logs a print (H25)', async () => {

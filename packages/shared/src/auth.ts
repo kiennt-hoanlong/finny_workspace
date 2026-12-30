@@ -84,6 +84,18 @@ export interface ISessionState {
   hasResigned: boolean;
 }
 
+/**
+ * What the user of a session may do now, and at which company. A change of the matrix ends no session
+ * (FIN-01 QT-33 d): a tab learns of it from `GET /auth/access`.
+ */
+export interface ISessionAccess extends Pick<
+  ISessionState,
+  'permissions' | 'rootPermissions' | 'isAdministrator' | 'isActiveDirector'
+> {
+  /** `null` while the session has no working company. */
+  activeCompanyId: string | null;
+}
+
 /** The answer of `GET /auth/me` and the `user` of a login. */
 export type TSessionUser = IUser & ISessionState;
 

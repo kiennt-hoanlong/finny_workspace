@@ -4,6 +4,7 @@ import {
   EReviewAccountStatus,
   IAccessReviewQuery,
   IAccessReviewRow,
+  foldSearchText,
 } from '@finny/shared';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -83,7 +84,8 @@ const findAccountNotes = (
 ): EAttentionNote[] => {
   const notes: EAttentionNote[] = [];
   const isActive = account.status === EReviewAccountStatus.Active;
-  if (!account.hasEmployeeRecord) {
+  // QT-02 c: locking an outsider's account ends this note; the one about its roles remains (QT-10).
+  if (isActive && !account.hasEmployeeRecord) {
     notes.push(EAttentionNote.NoEmployeeRecord);
   }
   if (isActive && dayNumber(now) - dayNumber(account.lastSeenAt) > INACTIVE_DAYS) {
@@ -230,13 +232,31 @@ export const composeReviewRows = (input: IReviewInput): IAccessReviewRow[] => {
   ];
 };
 
-/** The filters of step 2. A role filter leaves the rows of their own out: they have no role. */
+/** Whom the search box finds (Bảng 3.8). The row of an employee record names a person too. */
+const matchesSearch = (
+  { userId, userName, employeeLabel }: IAccessReviewRow,
+  q: string,
+  emails: ReadonlyMap<string, string>,
+): boolean => {
+  const email = userId === null ? undefined : emails.get(userId);
+  return (
+    foldSearchText(userName ?? employeeLabel ?? '').includes(foldSearchText(q)) ||
+    (email?.toLowerCase().includes(q.trim().toLowerCase()) ?? false)
+  );
+};
+
+/**
+ * The search and the filters of step 2. A role filter leaves the rows of their own out: they have no
+ * role. `emails` are those of the accounts, by id: a row does not carry its own.
+ */
 export const filterReviewRows = (
   rows: readonly IAccessReviewRow[],
-  query: Pick<IAccessReviewQuery, 'companyId' | 'role' | 'accountStatus' | 'onlyAttention'>,
+  query: Omit<IAccessReviewQuery, 'page' | 'limit'>,
+  emails: ReadonlyMap<string, string> = new Map(),
 ): IAccessReviewRow[] =>
   rows.filter(
     (row) =>
+      (!query.q || matchesSearch(row, query.q, emails)) &&
       (query.companyId === undefined || row.companyId === query.companyId) &&
       (query.role === undefined || row.role === query.role) &&
       (query.accountStatus === undefined || row.accountStatus === query.accountStatus) &&

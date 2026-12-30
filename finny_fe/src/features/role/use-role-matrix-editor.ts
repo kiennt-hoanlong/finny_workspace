@@ -6,7 +6,7 @@ import { usePasswordConfirmation } from '@/features/auth';
 import { hasOpenDialog, isLeaveAsked, useUnsavedChanges } from '@/lib';
 
 import { saveRoleMatrix } from './api';
-import { composeCellKey, dropSentCells, hasErrorText, toggleCell } from './format';
+import { composeCellKey, dropSentCells, findCellRefusal, toggleCell } from './format';
 import { usePreviewRoleMatrixMutation, useRoleMatrixQuery } from './hooks';
 import { roleKeys } from './queries';
 
@@ -18,7 +18,7 @@ import type {
   IRoleMatrixSaved,
 } from '@finny/shared';
 
-import type { TCellChanges } from './types';
+import type { TCellChanges, TCellRefusal } from './types';
 
 const NO_CHANGES: TCellChanges = new Map();
 
@@ -45,6 +45,7 @@ export const useRoleMatrixEditor = (role: ECompanyRole) => {
   const [{ changes, version }, setDraft] = useState(NO_DRAFT);
   const [preview, setPreview] = useState<IRoleMatrixPreview | null>(null);
   const [saved, setSaved] = useState<IRoleMatrixSaved | null>(null);
+  const [refusal, setRefusal] = useState<TCellRefusal | null>(null);
   const isDirty = changes.size > 0;
   useUnsavedChanges(isDirty);
   const cells = useMemo(
@@ -70,10 +71,8 @@ export const useRoleMatrixEditor = (role: ECompanyRole) => {
       }));
       void queryClient.invalidateQueries({ queryKey: roleKeys.all });
     },
-    // The design has no sentence yet for a refusal of the save itself: the dialog stays.
-    onRefusal: () => false,
   });
-  const readVersion = matrixQuery.data?.version ?? 0;
+  const { version: readVersion = 0, isHeldByCaller = false } = matrixQuery.data ?? {};
   const input = { version, changes: [...changes.values()] };
 
   return {
@@ -85,8 +84,13 @@ export const useRoleMatrixEditor = (role: ECompanyRole) => {
     preview,
     previewError: previewMutation.error,
     isPreviewing: previewMutation.isPending,
-    save: { ...save, shouldShowError: hasErrorText(save.dialog.error) },
+    /** Why the last click changed nothing; gone with the next change. */
+    refusal,
+    save,
     toggle: (module: EAuditModule, action: EPermissionAction) => {
+      const refused = findCellRefusal({ cells, changes, isHeldByCaller }, module, action);
+      setRefusal(refused);
+      if (refused) return;
       setSaved(null);
       // A summary on its way is of other cells.
       previewMutation.reset();
@@ -97,6 +101,7 @@ export const useRoleMatrixEditor = (role: ECompanyRole) => {
       }));
     },
     reset: () => {
+      setRefusal(null);
       previewMutation.reset();
       setDraft((draft) => ({ ...draft, changes: NO_CHANGES }));
     },
@@ -104,6 +109,7 @@ export const useRoleMatrixEditor = (role: ECompanyRole) => {
     dismissSaved: () => setSaved(null),
     /** Step 5: the summary first, then the password. */
     askToSave: () => {
+      setRefusal(null);
       setSaved(null);
       previewMutation.mutate(
         { role, input },

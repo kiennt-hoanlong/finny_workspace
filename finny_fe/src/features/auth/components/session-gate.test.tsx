@@ -13,7 +13,7 @@ import { server, sessionUserFixture, stubModalDialogs } from '@/test-utils';
 import { Dialog, DialogTitle, useToast } from '@mindra-ui';
 
 import { SESSION_CHECK_TIMEOUT_MS } from '../config';
-import { authKeys } from '../queries';
+import { authKeys, sessionOptions } from '../queries';
 import { useSessionEndRedirect } from '../use-session-end';
 import { RequireAuth } from './require-auth';
 import { SessionGate } from './session-gate';
@@ -687,6 +687,34 @@ describe('a page put away with a dialog open (E49)', () => {
     expect(openDialogs()).toEqual([]);
     await userEvent.keyboard('{Escape}');
     expect(dialogClosed).not.toHaveBeenCalled();
+  });
+
+  it('keeps the cells of the tab while it is away, for what is typed in it to come back (TASK-1516, E128)', async () => {
+    const { queryClient } = renderApp('/dialog');
+    const box = await screen.findByLabelText('phone');
+    await userEvent.type(box, '0912');
+    const before = queryClient.getQueryData(sessionOptions.queryKey)?.permissions;
+    const read = vi.fn();
+    server.use(
+      http.get('*/api/backend/auth/access', () => {
+        read();
+        return HttpResponse.json({
+          activeCompanyId: sessionUserFixture.activeCompany?.id ?? null,
+          permissions: ['FIN-21.view'],
+          rootPermissions: [],
+          isAdministrator: false,
+          isActiveDirector: false,
+        });
+      }),
+    );
+    leaveSite();
+    comeBack();
+
+    await waitFor(() => expect(box).toBeVisible());
+    expect(read).toHaveBeenCalled();
+    expect(openDialogs()).toEqual(['new user']);
+    expect(box).toHaveValue('0912');
+    expect(queryClient.getQueryData(sessionOptions.queryKey)?.permissions).toEqual(before);
   });
 
   it('comes back as it was: open, with what was typed and the focus in the same box', async () => {

@@ -27,6 +27,34 @@ describe('Tooltip', () => {
     expect([shown, screen.getByRole('tooltip', { hidden: true }).hidden]).toEqual([false, true]);
   });
 
+  it.each([
+    ['past the right edge', { left: 900, right: 1100, top: 50, bottom: 90 }, '-84px', '0px'],
+    ['past the left edge', { left: -20, right: 180, top: 50, bottom: 90 }, '28px', '0px'],
+    [
+      'past the top, under its trigger',
+      { left: 50, right: 250, top: -30, bottom: 10 },
+      '0px',
+      '78px',
+    ],
+  ])('of several lines, moves back inside the window: %s', async (_edge, rect, left, top) => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function read(
+      this: HTMLElement,
+    ) {
+      const isTooltip = this.getAttribute('role') === 'tooltip';
+      return (isTooltip ? rect : { left: 0, right: 40, top: 16, bottom: 40 }) as DOMRect;
+    });
+    render(
+      <Tooltip isWrapped content="Làm mới danh sách">
+        <button type="button">Làm mới</button>
+      </Tooltip>,
+    );
+    await userEvent.hover(screen.getByRole('button'));
+    const { marginLeft, marginTop } = screen.getByRole('tooltip').style;
+    expect([marginLeft, marginTop]).toEqual([left, top]);
+    vi.restoreAllMocks();
+  });
+
   it('appears on keyboard focus and hides on Escape', async () => {
     renderTooltip();
     await userEvent.tab();

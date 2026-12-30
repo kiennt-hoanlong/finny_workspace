@@ -29,6 +29,7 @@
     "unpost": "Unpost",
     "reopen": "Reopen",
     "export": "Export data",
+    "approve": "Approve",
     "lock_period": "Lock period",
     "change_policy": "Change policy",
     "confirm_difference": "Confirm difference"
@@ -138,8 +139,11 @@
     "summary": "{{description}} · {{count}} holders",
     "editing": "{{summary}} · editing",
     "module": "Module",
+    "row": "{{code}} {{name}}",
     "cell": "{{action}}, {{module}}",
-    "locked": "Hard lock",
+    "lockedOn": "always on",
+    "lockedOff": "always off",
+    "absent": "The module has no such action",
     "legend": "Checkbox cell: click to switch on or off. Cell with a lock: hard lock, cannot be clicked. Shaded cell: changed, not saved. Grey cell: the module has no such action.",
     "cancel": "Cancel",
     "save": "Save",
@@ -151,6 +155,63 @@
       "ADMINISTRATOR_ALWAYS_ON": "Administrators always need this permission to reach the administration screens",
       "DIRECTOR_ALWAYS_ON": "The CEO always sees the access review, the books and the log",
       "ADMINISTRATOR_NO_HR_WRITE": "Administrators do not write departments or employee records"
+    },
+    "refusal": {
+      "viewRequired": "Other permissions of this module are still on. Switch them off before switching View off",
+      "ownRole": "You hold this role, so you cannot switch on more permissions in modules with accounting figures or bank accounts of partners. Ask another administrator, or remove this role of your own first (4.9)"
+    },
+    "meaning": {
+      "FIN-01": {
+        "view": "See the administration screens, the access review, sessions and logins. See the change history of users, roles and companies. Open and download supporting files. Print the access review",
+        "create": "Add users and companies",
+        "update": "Edit users and companies. Issue a new temporary password. Assign and remove roles. Edit the name and description of a role. Edit the permission matrix. End the sessions of other people",
+        "delete": "Lock and unlock accounts. Lift a temporary lock. Deactivate and reactivate companies"
+      },
+      "FIN-01-HR": {
+        "view": "See departments and employee records. See their change history. See the requests to change the payroll account of a record. Show masked numbers in full: only for the HR and Chief accountant roles at the company of the record",
+        "create": "Add departments and employee records",
+        "update": "Edit departments and records. Link, change or unlink the user account of a record. Record a resignation, change or cancel its date, record, change or cancel a return to work",
+        "delete": "Stop using, use again and delete departments. Delete records"
+      },
+      "FIN-02": {
+        "view": "See and search every catalogue, see the history of period locks",
+        "create": "Add catalogue items and open fiscal years",
+        "update": "Edit catalogue items, edit the lookup of old MISA accounts, activate expense items, set the numbering rules of vouchers",
+        "delete": "Stop using, use again and delete catalogue items",
+        "lock_period": "Lock accounting periods",
+        "reopen": "Reopen locked periods",
+        "change_policy": "Change control settings; choose another manual control level than the one filled in when adding an account",
+        "export": "Export the general journal to MISA, close the MISA version in FIN-13, and export the chart of accounts, the lookup of old MISA accounts and the expense items to Excel"
+      },
+      "FIN-03": {
+        "view": "See and search partners, choose a partner on a voucher",
+        "create": "Add partners, add one quickly on a voucher, import the directory from Excel. Settle the waiting rows of an import, suggest merges",
+        "update": "Edit partners, request a change of code. Add and edit bank accounts, change the default one, edit the settings per company. Delete other names and old codes of an import, download the file of an import, attach and detach files, add and edit partner groups, show masked numbers in full",
+        "delete": "Stop using, use again and delete partners and their bank accounts",
+        "export": "Export the directory to Excel in the import format of MISA"
+      },
+      "FIN-04": {
+        "view": "See the notices sent",
+        "create": "Nothing uses this cell yet",
+        "update": "Send a failed notice again",
+        "delete": "Remove the Lark link of someone else"
+      },
+      "FIN-13": {
+        "view": "See entries and books, the trial balance, party balances, the list of cancelled entries, the reconciliation. Trace down to voucher files. Print books, lists and accounting vouchers. Read the books in the original or the MISA version. Export the general ledger, sub-ledgers, trial balance and party balances to Excel",
+        "create": "Add draft entries. Copy an entry, write the right one after a reversal. Import the Excel files of late payrolls and late entries. Delete an import that is not posted",
+        "update": "Edit draft entries",
+        "delete": "Delete drafts that were never posted",
+        "post": "Post entries, save and post. Reverse where a rule requires it. Edit the cash flow line of a cash row while the period is open. Post the imports of late payrolls and late entries",
+        "amend_posted": "Edit a posted entry of an open period and cancel entries. Cancel a posted import. Edit entries in the MISA version, take them back to the original books and settle those whose original changed",
+        "confirm_difference": "Confirm that a difference of the balance reconciliation is settled. Compute the balances again from the books"
+      },
+      "FIN-21": {
+        "view": "Search the log and open the file store",
+        "create": "Nothing uses this cell yet",
+        "update": "Archive, in the file store, the files that belong to no period",
+        "delete": "Destroy files past their retention",
+        "export": "Export the log and the list of the file store"
+      }
     },
     "preview": {
       "title": "Save the permissions of the role {{role}}",

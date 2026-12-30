@@ -101,6 +101,7 @@ Với `LedgerWriteService.run`:
 - Muốn đăng xuất một user ở mọi nơi (đổi mật khẩu, đổi quyền, khoá tài khoản): gọi `SessionsService.endAllOf` trong cùng transaction với thay đổi đó.
 - Refresh token dùng một lần. Gửi lại token cũ được coi là token đã lộ và kết thúc phiên đó.
 - `GET /auth/session` trả 204 khi phiên còn hiệu lực. Giao diện gọi route này ở mỗi lần chuyển trang nên nó có giới hạn riêng (`SESSION_CHECK_THROTTLE_LIMIT`) và được tính là thao tác như mọi request. Đừng thêm việc vào route này và đừng gọi nó theo đồng hồ: lời gọi không do người dùng làm sai "Lần thao tác gần nhất" ở màn hình Phiên đăng nhập và tốn giới hạn số yêu cầu.
+- Đổi ma trận quyền không kết thúc phiên nào, và có hiệu lực từ thao tác kế tiếp (FIN-01 QT-33 d). Sau mỗi lần kiểm phiên còn hiệu lực, giao diện đọc `GET /auth/access` (route riêng, cùng mức giới hạn) để menu, trang và nút theo quyền mới. Đọc không được thì giữ quyền đang có; máy chủ vẫn kiểm ở mỗi request.
 - Lý do phiên kết thúc không ra khỏi backend, trừ một: vai trò vừa đổi (`SESSION_ENDED_BY_ROLE_CHANGE`), chỉ trả cho token đúng chữ ký của phiên đó và khi phiên còn sống lúc bị kết thúc (`SessionsService.wasEndedByRoleChange`). Mọi lý do khác giữ 401 chung **(test)**.
 
 ### Nhật ký truy cập
