@@ -119,7 +119,8 @@
     "endOther": {
       "title": "End session",
       "question": "End the session of {{name}} on {{device}}, IP {{ip}}? They will have to log in again",
-      "questionWithoutIp": "End the session of {{name}} on {{device}}? They will have to log in again"
+      "questionWithoutIp": "End the session of {{name}} on {{device}}? They will have to log in again",
+      "confirm": "End"
     },
     "endOwn": {
       "title": "End the session in use",

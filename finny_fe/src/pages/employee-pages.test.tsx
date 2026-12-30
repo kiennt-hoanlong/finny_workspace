@@ -530,6 +530,32 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
       expect(sent).toHaveLength(2);
     });
 
+    it('offers "Không" beside the last question, "Sửa lại" beside the far date alone (H142, TASK-1533)', async () => {
+      const sent = answerQuestions();
+      renderApp(RECORD);
+      const expectChoices = async (...choices: string[]) => {
+        const buttons = within(await screen.findByRole('dialog')).getAllByRole('button');
+        expect(buttons.slice(-2).map((button) => button.textContent)).toEqual(choices);
+      };
+
+      await press('Ghi nhận nghỉ việc');
+      await userEvent.type(await screen.findByLabelText('Ngày nghỉ việc'), '15/09/2026');
+      await press('Lưu');
+      await screen.findByText(FAR);
+      await expectChoices('Sửa lại', 'Vẫn lưu');
+      await press('Vẫn lưu');
+      await screen.findByText(REMINDERS[0] ?? '');
+      await expectChoices('Không', 'Vẫn ghi nhận');
+      await press('Vẫn ghi nhận');
+      await screen.findByText(LAST);
+      await expectChoices('Không', 'Vẫn lưu');
+
+      await press('Không');
+      expect(screen.queryByText(LAST)).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Ngày nghỉ việc')).toHaveValue('15/09/2026');
+      expect(sent).toHaveLength(3);
+    });
+
     it('asks from the start about a date typed over the one a warning was about', async () => {
       const sent = answerQuestions();
       renderApp(RECORD);

@@ -58,7 +58,7 @@ export const EndReviewSessionDialog = ({
           {t('sessions.endOwn.cancel')}
         </Button>
         <Button disabled={isPending} onClick={onConfirm} variant="destructive">
-          {t('sessions.endOwn.confirm')}
+          {t(session?.isCurrent ? 'sessions.endOwn.confirm' : 'sessions.endOther.confirm')}
         </Button>
       </DialogFooter>
     </Dialog>

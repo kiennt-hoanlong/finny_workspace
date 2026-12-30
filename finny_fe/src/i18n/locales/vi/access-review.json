@@ -119,7 +119,8 @@
     "endOther": {
       "title": "Kết thúc phiên",
       "question": "Kết thúc phiên của {{name}} trên {{device}}, IP {{ip}}? Người này sẽ phải đăng nhập lại",
-      "questionWithoutIp": "Kết thúc phiên của {{name}} trên {{device}}? Người này sẽ phải đăng nhập lại"
+      "questionWithoutIp": "Kết thúc phiên của {{name}} trên {{device}}? Người này sẽ phải đăng nhập lại",
+      "confirm": "Kết thúc"
     },
     "endOwn": {
       "title": "Kết thúc phiên đang dùng",
