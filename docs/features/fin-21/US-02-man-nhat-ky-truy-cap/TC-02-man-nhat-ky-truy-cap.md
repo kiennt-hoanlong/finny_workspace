@@ -6,7 +6,7 @@ Last synced: 2026-12-30
 
 Tài khoản theo mục 5 của [test-plan.md](../test-plan.md): KTT (Kế toán trưởng ở Hoàn Long và Mindra), Kế toán HL (chỉ Xem), TGĐ HL, Giám đốc MD, Quản lý HL (không ô nào), quản trị viên, người có ô Xuất dữ liệu mà thiếu ô Xem (tạo trước `/release`). HL là Hoàn Long, MD là Mindra.
 Dấu ở đầu ô thao tác cho biết tầng kiểm: [e2e] test e2e backend, [FE] test frontend, [Chrome] kiểm trên trình duyệt ở `/release`. Test e2e tự dựng dòng nhật ký và dùng giờ giả 12/01/2027 giờ Việt Nam.
-Khung Figma: tệp `7PUbmoUj7hNky7AcbRKt8d`, trang "R0 · FIN-21 v0.3.0" (1665:68141), mục 4.2 (1665:68811) và khung chi tiết 1665:68151. Trang này ghi "đã chuyển sang file Finny R0 23/12": `/work` tra lại mã khung ở tệp mới trước khi so.
+Khung Figma: tệp `7PUbmoUj7hNky7AcbRKt8d`, trang "R0 · FIN-21 v0.3.0" (1665:68141), mục 4.2 (1665:68811) và khung 1665:68151. Theo khung 1667:211141, chi tiết dòng và bảng so sánh nằm ngay dưới danh sách trên cùng trang. Trang này ghi "đã chuyển sang file Finny R0 23/12": `/work` tra lại mã khung ở tệp mới trước khi so.
 
 ## Coverage
 
@@ -31,10 +31,10 @@ Khung Figma: tệp `7PUbmoUj7hNky7AcbRKt8d`, trang "R0 · FIN-21 v0.3.0" (1665:6
 | Nhánh của biểu đồ | BA không vẽ biểu đồ. Bước 1 đến 5, A1 đến A4, E1 đến E5 của use case | 14/14; bước 6 chỉ nút "Mở bản ghi" | H01, H03, H37, H34, H39, R43, H46, R25, E39, R34, R06, R08, R13, R26 |
 | Câu chữ và chi tiết của yêu cầu | Bảng "Đối chiếu từng câu của đặc tả" ở dưới | Mọi dòng trong phạm vi có case | Xem bảng |
 | Điều hướng | Bấm menu, mở thẳng, tab mới, tải lại, Back và Forward sau "Mở bản ghi", địa chỉ kèm seq, Back sau khi bị từ chối | 7/7 | H01, H75, H76, H77, E38, R39 |
-| Bàn phím và tiêu điểm | Enter và rời ô ở ô gõ; Enter không gửi hai lần; Tab theo thứ tự ô; Enter mở chi tiết; Esc và "Đóng"; tiêu điểm sau khi đóng | 6/6 | H35, E28, H74, H59, H58 |
+| Bàn phím và tiêu điểm | Enter và rời ô ở ô gõ; Enter không gửi hai lần; Tab theo thứ tự ô; Enter chọn dòng để xem chi tiết; đổi dòng đang chọn. Không có hộp thoại nên không có case Esc | 5/5 | H35, E28, H74, H59, H58 |
 | Trạng thái đổi khi trang đang mở | Phiên hết hạn; vai trò đổi; ô quyền bị tắt; chuyển pháp nhân ở tab khác; người khác đăng nhập; dòng mới được ghi. Hồ sơ chuyển Đã nghỉ việc: như vai trò đổi. Người khác sửa cùng bản ghi: không áp dụng, dòng nhật ký không sửa được | 6/6 | R54, R52, R53, E41, R55, E08 |
 | Tương tác với phần khác | Bảng ảnh hưởng ở `plan.md`: menu Quản trị, `findScreenModule`, dòng do phân hệ khác ghi, hàm che số, hộp từ chối của US-16 | Xem `plan.md` | H61, E08, E29, R37 |
-| Thành phần của màn hình | Màn Nhật ký (lớp 0 đến 4) và khung chi tiết (lớp 0 đến 3) | 2/2 màn | H66, H67, H68, H69, E42, H17, H33, E44, E45 |
+| Thành phần của màn hình | Màn Nhật ký (lớp 0 đến 4), gồm vùng chi tiết và bảng so sánh dưới danh sách | 2/2 màn | H66, H67, H68, H69, E42, H17, H33, E44, E45 |
 | Trạng thái của giao diện | Danh sách, ô chọn tự đọc (Pháp nhân, Người thao tác, Loại đối tượng), khung chi tiết × đang tải, có dữ liệu, trống, lỗi | 3/3 vùng | H70, R01, R02, R03, R24, R31, R13, R04 |
 | Dữ liệu đang nhập dở | Không có biểu mẫu lưu dữ liệu: ô lọc không phải dữ liệu chưa lưu, nên không hỏi MSG-CHUNG-37 và không dùng `useFormLeave`. Tải lại trang đưa bộ lọc về mặc định | 1/1 | H76 |
 | Hiển thị và định dạng | Thời điểm đến giây; ô trống; Dùng chung; Hệ thống; số bị che; chữ dài; ngày, số, có hoặc không trong bảng so sánh; tên tham chiếu | 9/9 | H03, H05, H06, H07, H52, E30, E09, E33, E34, E35, E36 |
@@ -43,7 +43,7 @@ Khung Figma: tệp `7PUbmoUj7hNky7AcbRKt8d`, trang "R0 · FIN-21 v0.3.0" (1665:6
 | Ngôn ngữ | Tiếng Việt và tiếng Anh: chữ cố định, tên thao tác, loại đối tượng, nguồn, tên trường | 2/2 | H71, H72, H04, H44 |
 | Thư và thông báo gửi đi | Không có: story không gửi email, không gửi thông báo. Tin Lark của FIN-21 ngoài phạm vi (US-16-tin-lark-cua-fin-21) | — | — |
 | Việc chạy theo giờ | Không có: story không thêm job. Dòng do job ghi chỉ được hiện ra | — | H43 |
-| Dữ liệu cũ và nâng cấp | Dòng ghi trước story (số cá nhân lưu mã hóa, chưa có nhãn bản ghi); migration thêm chỉ mục và bảng nhãn, bản backend trước vẫn ghi được | 3/3 | E29, E16, E08 |
+| Dữ liệu cũ và nâng cấp | Dòng ghi trước story (số cá nhân lưu mã hóa, chưa có nhãn bản ghi); migration thêm chỉ mục và cột nhãn, bản backend trước vẫn ghi được | 3/3 | E29, E47, E16, E08 |
 | Nhiều tab, nhiều thiết bị | Chuyển pháp nhân, đăng xuất, người khác đăng nhập ở tab khác | 3/3 | E41, R56, R55 |
 | Bảo mật ở đầu vào | Số thứ tự và pháp nhân của phạm vi khác; tiêu đề giả; ký tự đại diện; mã HTML trong giá trị; response không có mã kiểm tra, bản mã, số đầy đủ | 8/8 | R45, R46, R47, R32, R48, E19, E10, E33, H40, H52 |
 | Tải lớn và tốc độ | 1.000.000 dòng, mười ô lọc, bảy cách sắp xếp | 1/1 | E07 |
@@ -55,10 +55,11 @@ Khung Figma: tệp `7PUbmoUj7hNky7AcbRKt8d`, trang "R0 · FIN-21 v0.3.0" (1665:6
 | Ngoài phạm vi | Bốn mục còn lại của menu Quản trị | — | US-09, US-11, US-15, US-12 |
 | Ngoài phạm vi | Nơi ghi dòng nhật ký, thao tác Đăng xuất, giá trị lưu ở dạng che | — | US-01-ghi-nhat-ky-phan-con-thieu |
 | Ngoài phạm vi | Trình duyệt Edge, Safari; email; tin Lark | — | Chủ dự án chốt 30/12/2026; US-16-tin-lark-cua-fin-21 |
-| Câu hỏi mở | 1. Câu E1 hiện tại chỗ hay sau khi về Trang chủ như FIN-01 dòng 11 | — | Chờ trả lời; R34, R35, E43 giữ cách của US-16 |
+| Câu hỏi mở | 1. Issue #134: câu E1 hiện tại chỗ hay sau khi về Trang chủ như FIN-01 dòng 11 | — | Chờ trả lời; R34, R35, E43 giữ cách của US-16 |
 | Câu hỏi mở | 2. Dòng có cột Phân hệ trống: ai xem được giá trị sau | — | Chờ trả lời; R30 |
 | Câu hỏi mở | 3. "Mở bản ghi" với loại đối tượng không có trang chi tiết riêng, và với bản ghi của pháp nhân khác pháp nhân đang làm việc | — | Chờ trả lời; chưa có case |
-| Câu hỏi mở | 4. Ô Thao tác có gồm các thao tác đã có trong code mà Danh sách thao tác không nêu | — | Chờ trả lời; H26 kiểm phần danh sách của đặc tả |
+| Câu hỏi mở | 5. Cột Bản ghi bị tác động giữ tên lúc ghi (chủ dự án chốt) hay hiện tên hiện tại như câu chữ đặc tả | — | Chờ trả lời; E46 |
+| Câu hỏi mở | 4. Issue #133: ô Thao tác có gồm các thao tác đã có trong code mà Danh sách thao tác không nêu | — | Chờ trả lời; H26 kiểm phần danh sách của đặc tả |
 | Câu hỏi mở | Issue #131: tên tiếng Việt của loại đối tượng và của trường | — | Trong lúc chờ lấy nhãn trên màn hình của phân hệ gốc; H45, H72 |
 
 ## Đối chiếu từng câu của đặc tả
@@ -181,7 +182,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | 112 | UC-01, bước 7 | Dòng nhật ký hiện ngay ở **nhật ký truy cập** | E08 |
 | 113 | UC-01, Quy tắc | Yêu cầu sửa hoặc xóa một dòng nhật ký gửi thẳng tới máy chủ, không qua nút trên màn hình, thì hệ thống từ chối, dòng nhật ký giữ nguyên | R33 |
 | 114 | QT, Nội dung của một dòng nhật ký, Giá trị trước và giá trị sau (QT-05) | Xuất: không có giá trị trước. Giá trị sau ghi điều kiện lọc và số dòng đã xuất. | H49 |
-| 115 | QT, QT-05 | Tên trong giá trị trước, giá trị sau giữ đúng tên lúc ghi. Cột Bản ghi bị tác động và phần Lịch sử thay đổi hiện tên hiển thị hiện tại. | H57 |
+| 115 | QT, QT-05 | Tên trong giá trị trước, giá trị sau giữ đúng tên lúc ghi. Cột Bản ghi bị tác động và phần Lịch sử thay đổi hiện tên hiển thị hiện tại. | H57, E46; chủ dự án chốt mỗi dòng giữ tên lúc ghi, riêng vai trò theo ví dụ của đặc tả; câu hỏi 5 |
 | 116 | QT, QT-05 | Tên hiển thị khác tên gốc thì ghi kèm tên gốc trong ngoặc, theo FIN-01. Dòng cũ hiện "Nhân viên (Người lập phiếu)". | H08 |
 | 117 | QT, Danh sách thao tác, STT 16 | Bị từ chối. Giá trị sau: Đường dẫn, việc bị từ chối, lý do | H50, R37 |
 | 118 | QT, Bản ghi bị tác động (QT-09) | Khi một bản ghi bị xóa, các dòng nhật ký của nó vẫn giữ nguyên. Dòng nhật ký Xóa giữ toàn bộ giá trị trước khi xóa. | H47, E16, E39 |
@@ -208,7 +209,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | 139 | QUGD, mục 2, Phân trang | Danh sách có phân trang, mặc định 50 dòng mỗi trang. | H09, E06 |
 | 140 | QUGD, mục 2, Tìm, lọc không ra | Tìm hoặc lọc danh sách mà không có dòng nào khớp thì hiện "Không tìm thấy kết quả phù hợp", dùng chung cho tất cả phân hệ. | R13 |
 | 141 | QUGD, mục 2, Thứ tự Tab | Phím Tab đi từ trái sang phải, từ trên xuống dưới, theo thứ tự trường trong bảng trường của use case. | H74 |
-| 142 | QUGD, mục 1, Sau khi bấm nút, ý d và f | Hộp kết quả, hộp xem chi tiết và hộp hỏi lại mật khẩu dùng nút "Đóng". bấm Esc thì như bấm nút đóng của hộp đang mở | H58 |
+| 142 | QUGD, mục 1, Sau khi bấm nút, ý d và f | Hộp kết quả, hộp xem chi tiết và hộp hỏi lại mật khẩu dùng nút "Đóng". bấm Esc thì như bấm nút đóng của hộp đang mở | Không áp dụng: theo khung Figma 1667:211141 chi tiết là một vùng dưới danh sách, không phải hộp; H58 kiểm việc đổi dòng |
 | 143 | QUGD, mục 1, Chờ máy chủ, mất kết nối | Khi tải màn hình, danh sách hoặc tệp lên bị lỗi mạng thì hiện MSG-CHUNG-35 kèm nút "Tải lại". Nút "Tải lại" làm lại đúng việc vừa lỗi | R01, R02 |
 | 144 | QUGD, mục 1, Ô nhập, ý c | Chữ hiện nguyên văn, không chạy thành mã, định dạng hay liên kết. | E10, E33 |
 | 145 | QUGD, mục 1, Ngày, giờ, số, tiền | Ngày hiện dạng dd/mm/yyyy, giờ dạng hh:mm. Số dùng dấu chấm phân cách nghìn và dấu phẩy thập phân. | E34 |
@@ -325,7 +326,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
-| H39 | Bước 5 | [Chrome] Bấm vào dòng Sửa đối tác DT00125 | Khung chi tiết mở, hiện: Thời điểm, Số thứ tự, Pháp nhân, Người thao tác, Thao tác, Phân hệ, Loại đối tượng, Bản ghi bị tác động, Địa chỉ IP, Trình duyệt và thiết bị, Mã truy vết, Nguồn, và bảng so sánh; không hiện Mã kiểm tra dòng | PENDING | |
+| H39 | Bước 5 | [Chrome] Bấm vào dòng Sửa đối tác DT00125 | Vùng "Chi tiết dòng nhật ký" hiện dưới danh sách, gồm: Thời điểm, Số thứ tự, Pháp nhân, Người thao tác, Thao tác, Phân hệ, Loại đối tượng, Bản ghi bị tác động, Địa chỉ IP, Trình duyệt và thiết bị, Mã truy vết, Nguồn, và bảng so sánh; không hiện Mã kiểm tra dòng | PENDING | |
 | H40 | Bước 5 | [e2e] KTT gọi GET /audit-logs/:seq của một dòng Sửa đối tác | 200; đủ các trường trên; không có trường hash; giá trị trước, sau là danh sách trường đã có tên và giá trị hiển thị | PENDING | |
 | H41 | Dữ liệu 2a | [e2e][FE] Mở dòng cấp lại mật khẩu của một người giữ vai trò ở HL và MD; mở dòng Sửa đối tác | Dòng đầu: Pháp nhân "Dùng chung", Pháp nhân liên quan "Hoàn Long, Mindra"; dòng sau không có mục Pháp nhân liên quan | PENDING | |
 | H42 | Dữ liệu 3a | [e2e][FE] Mở dòng do lệnh quản trị dựng sẵn ghi | Hiện Người chạy lệnh, văn bản: họ tên người chạy, số và ngày văn bản; Nguồn "Lệnh quản trị dựng sẵn" | PENDING | |
@@ -344,8 +345,8 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | H55 | QT-11 d | [Chrome] Mở ba dòng có số bị che bằng KTT và TGĐ | Không có nút "Hiện" ở bất kỳ đâu trên màn | PENDING | |
 | H56 | Bước 6 | [Chrome] Mở dòng Sửa đối tác, bấm "Mở bản ghi" | Tới trang chi tiết của đối tác đó | PENDING | |
 | H57 | QT-05 | [e2e] Dòng đổi vai trò ghi lúc tên còn là Người lập phiếu; nay tên hiển thị là Nhân viên | Bảng so sánh giữ tên lúc ghi (Người lập phiếu); mục Bản ghi bị tác động hiện "Nhân viên (Người lập phiếu)" | PENDING | |
-| H58 | Bàn phím | [FE] Mở chi tiết rồi bấm nút "Đóng"; lần khác bấm Esc | Khung đóng; tiêu điểm về dòng vừa mở; danh sách và bộ lọc giữ nguyên | PENDING | |
-| H59 | Bàn phím | [FE] Tab tới một dòng của bảng rồi bấm Enter | Khung chi tiết của dòng đó mở, tiêu điểm vào trong khung | PENDING | |
+| H58 | Bàn phím | [FE] Đang xem chi tiết dòng A, bấm dòng B; rồi đổi một ô lọc làm dòng B không còn trong danh sách | Chi tiết đổi sang dòng B, dòng B được tô là đang chọn; sau khi lọc, vùng chi tiết ẩn đi, không còn hiện dòng không có trong danh sách | PENDING | |
+| H59 | Bàn phím | [FE] Tab tới một dòng của bảng rồi bấm Enter | Vùng chi tiết của dòng đó hiện dưới danh sách; tiêu điểm vẫn ở dòng vừa chọn | PENDING | |
 | E29 | DEC-002 | [e2e] Dòng ghi trước US-01, số CCCD đang lưu ở dạng mã hóa | Vẫn chỉ hiện 4 chữ số cuối; response không chứa bản mã | PENDING | |
 | E30 | QT-11 c | [e2e] Số bị che dài 3 ký tự; số bị che trống | Hiện theo hàm che dùng chung (không lộ thêm ký tự); giá trị trống hiện ô trống | PENDING | |
 | E31 | QT-11 e | [e2e] Người có Xem FIN-21 và Xem FIN-13 nhưng không được thấy dòng lương mở dòng Sửa bút toán có dòng lương | Dòng lương gộp thành mỗi tài khoản một dòng tổng, ghi "Nhân viên (đã ẩn)", ở cả giá trị trước và sau | PENDING | |
@@ -354,7 +355,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | E34 | QUGD mục 1 | [FE] Dòng Sửa có trường ngày, số tiền, tỷ lệ, có hoặc không | Ngày dd/mm/yyyy; số có dấu chấm phân cách nghìn, dấu phẩy thập phân; có hoặc không hiện bằng chữ theo ngôn ngữ | PENDING | |
 | E35 | Bước 5 | [FE] Trường có giá trị trước trống, giá trị sau có | Ô giá trị trước để trống, dòng được tô nổi | PENDING | |
 | E36 | Bước 5 | [e2e] Dòng Sửa đổi ngân hàng, phòng ban hoặc người phụ trách (giá trị lưu là mã định danh) | Bảng so sánh hiện tên của bản ghi được dẫn tới, không hiện mã định danh nội bộ | PENDING | |
-| E37 | Mạng chậm | [FE] Bấm dòng A rồi bấm ngay dòng B; trả lời của A tới sau | Khung hiện chi tiết của dòng B | PENDING | |
+| E37 | Mạng chậm | [FE] Bấm dòng A rồi bấm ngay dòng B; trả lời của A tới sau | Vùng chi tiết hiện dòng B | PENDING | |
 | E38 | Điều hướng | [FE] Mở thẳng địa chỉ màn Nhật ký kèm seq=10245 (đường dẫn US-12 sẽ dùng) | Ô Số thứ tự có 10245, danh sách có dòng đó | PENDING | |
 | E39 | A4 | [e2e][Chrome] Mở dòng Xóa của một bản ghi đã xóa | Không có nút "Mở bản ghi"; hiện "Bản ghi đã bị xóa nên không mở được. Lịch sử của bản ghi vẫn xem được" | PENDING | |
 | E40 | Bước 6 | [FE] Mở dòng Đăng nhập (không có bản ghi bị tác động) | Không có nút "Mở bản ghi", không có câu A4 | PENDING | |
@@ -364,7 +365,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | R28 | QT-11 a | [e2e] Cùng người, dòng Sửa đối tác (Dùng chung): mở khi đang làm việc ở pháp nhân có Xem FIN-03, rồi ở pháp nhân không có | Lần đầu thấy giá trị; lần sau bị ẩn kèm câu MSG-CHUNG-56 (dòng Dùng chung xét tại pháp nhân đang làm việc) | PENDING | |
 | R29 | QT-11 b | [e2e] Người có Xem FIN-01, không có Xem FIN-01-HR mở dòng Sửa hồ sơ nhân viên | Giá trị trước, sau bị ẩn kèm câu MSG-CHUNG-56 | PENDING | |
 | R30 | Câu hỏi 2 | [e2e] Mở dòng có cột Phân hệ trống và có giá trị sau (Khóa tạm, Xóa theo hạn lưu) | Chờ trả lời câu hỏi 2: chưa ghi kết quả mong đợi | PENDING | |
-| R31 | YC chung 7 | [FE] Lần đọc chi tiết lỗi mạng | Trong khung hiện câu MSG-CHUNG-35 kèm "Tải lại"; danh sách phía sau còn nguyên | PENDING | |
+| R31 | YC chung 7 | [FE] Lần đọc chi tiết lỗi mạng | Trong vùng chi tiết hiện câu MSG-CHUNG-35 kèm "Tải lại"; danh sách phía sau còn nguyên | PENDING | |
 | R32 | Bảo mật | [e2e] GET /audit-logs/:seq với số không có dòng nào | 404 | PENDING | |
 | R33 | QT-06 | [e2e] KTT, TGĐ, quản trị viên gửi PUT, PATCH, DELETE tới /audit-logs/:seq và POST tới /audit-logs | 404 hoặc 405 cho từng lời gọi; dòng nhật ký giữ nguyên; chuỗi mã kiểm tra không đổi | PENDING | |
 
@@ -414,7 +415,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | H70 | UI | [FE] Đang chờ lần tải đầu | Bảng hiện trạng thái chờ; bộ lọc đã hiện | PENDING | |
 | H71 | UI | [Chrome] Đổi sang tiếng Anh, mở màn, mở bộ lọc, mở chi tiết một dòng Sửa, gây lỗi E2 | Mọi chữ là tiếng Anh, gồm tên cột, ô lọc, tên thao tác, phân hệ, loại đối tượng, nguồn, tên trường của bảng so sánh, câu báo; không còn chữ tiếng Việt cố định; chữ dài không làm vỡ bố cục | PENDING | |
 | H72 | UI | [Kiểm tĩnh] pnpm i18n:check; bảng test đi hết loại đối tượng và thao tác | Mọi khóa mới có ở cả hai ngôn ngữ; mỗi loại đối tượng và mỗi thao tác có tên ở cả hai ngôn ngữ | PENDING | |
-| H73 | UI | [Chrome] Đọc cây truy cập của màn và của khung chi tiết | Mỗi ô lọc có nhãn; bảng có tiêu đề cột; tiêu đề cột sắp xếp là nút có tên; khung chi tiết có tiêu đề và giữ tiêu điểm; câu lỗi gắn với ô; nhãn cảnh báo có chữ, không chỉ có màu | PENDING | |
+| H73 | UI | [Chrome] Đọc cây truy cập của màn và của khung chi tiết | Mỗi ô lọc có nhãn; bảng có tiêu đề cột; tiêu đề cột sắp xếp là nút có tên; vùng chi tiết và bảng so sánh có tiêu đề; dòng đang chọn được báo là đang chọn; câu lỗi gắn với ô; nhãn cảnh báo có chữ, không chỉ có màu | PENDING | |
 | H74 | UI | [Chrome] Bấm Tab từ đầu vùng bộ lọc | Tiêu điểm đi theo thứ tự ô 1 đến 10 của bảng Điều kiện lọc nhật ký, rồi "Xóa lọc", rồi bảng | PENDING | |
 | H75 | UI | [Chrome] KTT mở thẳng địa chỉ màn Nhật ký; mở ở tab mới | Màn mở như bước 1 | PENDING | |
 | H76 | UI | [Chrome] Đã lọc theo Phân hệ rồi tải lại trang | Màn về mặc định của bước 1 (bộ lọc không nằm trên địa chỉ, trừ seq) | PENDING | |
@@ -422,10 +423,17 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | H78 | Responsive | [Chrome] 1440: danh sách | Khớp Figma; bảng không cuộn ngang | PENDING | |
 | H79 | Responsive | [Chrome] 768: danh sách, bộ lọc | Không vỡ: trang không cuộn ngang, bảng cuộn ngang trong khung của nó, mười ô lọc và "Xóa lọc" bấm được | PENDING | |
 | H80 | Responsive | [Chrome] 375: danh sách, bộ lọc | Không vỡ như trên; phân trang bấm được | PENDING | |
-| H81 | Responsive | [Chrome] 1440: khung chi tiết | Khớp Figma | PENDING | |
-| H82 | Responsive | [Chrome] 768: khung chi tiết có bảng so sánh 20 trường | Khung nằm gọn trong cửa sổ, cuộn được tới nút "Đóng"; bảng so sánh cuộn trong khung | PENDING | |
+| H81 | Responsive | [Chrome] 1440: vùng chi tiết và bảng so sánh | Khớp Figma | PENDING | |
+| H82 | Responsive | [Chrome] 768: khung chi tiết có bảng so sánh 20 trường | Vùng chi tiết xếp lại theo bề rộng, không cắt chữ; nút "Mở bản ghi" bấm được; bảng so sánh cuộn ngang trong khung của nó | PENDING | |
 | H83 | Responsive | [Chrome] 375: khung chi tiết có bảng so sánh 20 trường | Như trên; ba cột của bảng so sánh đọc được, không đè nhau | PENDING | |
 | E42 | UI | [Chrome] 1440: khoảng ngày sai; không có dòng khớp; dòng Xóa của bản ghi đã xóa; dòng có số che; giá trị bị ẩn | Khớp lần lượt các khung 1665:68947, 1665:69030, 1665:69077, 1764:447034, 1665:68824 | PENDING | |
 | E43 | UI | [Chrome] 1440, quản trị viên mở thẳng đường dẫn | So với khung 1665:69225 sau khi có trả lời câu hỏi 1 | PENDING | |
 | E44 | UI | [Chrome] Phóng trình duyệt 75% và 150% | Không vỡ: không cuộn ngang cả trang, không đè, không cắt chữ | PENDING | |
 | E45 | UI | [Chrome] Chủ đề tối | Nhãn, chỗ tô nổi và chữ xám đủ tương phản; không còn màu viết tay | PENDING | |
+
+### Bổ sung sau khi chủ dự án duyệt D3 (30/12/2026)
+
+| ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
+| --- | ----- | --------------------- | ---------------- | ------- | --- |
+| E46 | D3, câu hỏi 5 | [e2e] Đối tác DT00125 có một dòng Sửa, rồi đổi tên, rồi có thêm một dòng Sửa | Cột Bản ghi bị tác động: dòng trước lần đổi tên hiện tên cũ, dòng đổi tên và dòng sau hiện tên mới; lọc theo mã DT00125 ra cả ba dòng | PENDING | |
+| E47 | D3 | [e2e] Dòng ghi trước story này (chưa có nhãn lưu theo dòng) của một bản ghi còn tồn tại | Cột Bản ghi bị tác động hiện mã và tên hiện tại của bản ghi; ô lọc Bản ghi bị tác động không tìm ra dòng này | PENDING | |

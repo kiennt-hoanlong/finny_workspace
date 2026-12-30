@@ -2,13 +2,13 @@
 
 Trạng thái: chờ chủ dự án duyệt, chưa `/work`. Lập ngày 30/12/2026 trên nhánh `feature/TASK-1399/fin-21-spec-plan` bản `1b4c32c3`.
 Đặc tả đã đọc: `finny-tai-lieu-ba@9fdb4da`: `docs/r0-fin-21/02-tra-cuu-nhat-ky.md`, `01-ghi-nhat-ky.md` (bảng Dữ liệu của một dòng nhật ký), `quy-tac.md` (các mục story dẫn), `00-tong-quan.md` (Yêu cầu chung), `docs/r0-fin-04/QUY-UOC-GIAO-DIEN-CHUNG.md`, `docs/r0-fin-01.md` (mục 6 dòng 11, mục 7.1).
-File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 184 case (HAPPY 83, EDGE 45, ERROR 56), đều PENDING.
+File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 186 case (HAPPY 83, EDGE 47, ERROR 56), đều PENDING.
 
 | # | Việc | TC | File |
 | - | ---- | -- | ---- |
 | 1 | Kiểu, hằng số và mã lỗi dùng chung: dòng danh sách, chi tiết, khóa sắp xếp, sáu thao tác cảnh báo, giới hạn 64, 100, 18, mã lỗi khoảng ngày và ô quá dài | — | `packages/shared/src/audit-log.ts`, `audit-log-api.ts` (mới), `api-error.ts` |
-| 2 | Migration: sáu chỉ mục mới trên `audit_logs`, bảng nhãn bản ghi và hai chỉ mục của nó (mục "Chỉ mục database") | E07 | `finny_be/prisma/schema.prisma`, `prisma/migrations/<thời điểm>_fin21_audit_log_read/` |
-| 3 | Nhãn bản ghi bị tác động: danh mục cách lấy mã và tên theo loại đối tượng; `AuditLogService.record` ghi nhãn trong cùng giao dịch; lệnh bù cho dòng đã có | H07, H08, E08, E16 | `finny_be/src/modules/audit-log/audit-subject.rules.ts` (mới), `audit-log.service.ts`, `seed-update` |
+| 2 | Migration: cột `objectLabel` và tám chỉ mục mới trên `audit_logs` (mục "Chỉ mục database") | E07 | `finny_be/prisma/schema.prisma`, `prisma/migrations/<thời điểm>_fin21_audit_log_read/` |
+| 3 | Nhãn bản ghi bị tác động: danh mục cách lấy mã và tên theo loại đối tượng; `AuditLogService.record` điền `objectLabel` lúc ghi; dòng cũ không có nhãn thì tra tên hiện tại lúc đọc | H07, H08, E08, E16, E46, E47 | `finny_be/src/modules/audit-log/audit-subject.rules.ts` (mới), `audit-log.service.ts`, `audit-log-read.service.ts` |
 | 4 | `GET /audit-logs`: phạm vi theo pháp nhân có ô Xem FIN-21, mười ô lọc, bảy cách sắp xếp, phân trang 50 | H02, H05 đến H16, H18 đến H32, E01 đến E06, E11 đến E26, R05, R16 đến R23, R43 đến R49 | `audit-log/audit-log-read.controller.ts`, `audit-log-read.service.ts`, `audit-log-query.rules.ts`, `dto/audit-log-query.dto.ts` (đều mới) |
 | 5 | `GET /audit-logs/filter-options`: pháp nhân được xem, người dùng kèm nhãn Đã khóa, loại đối tượng đã có trong nhật ký | H19, H22, H27, R24 | cùng controller và service |
 | 6 | `GET /audit-logs/:seq`: mọi trường trừ mã kiểm tra, bảng so sánh có tên trường và tên tham chiếu, che số, che dòng lương, ẩn giá trị theo quyền, cờ mở bản ghi | H40 đến H57, E29 đến E36, E39, E40, R25 đến R33 | `audit-log/audit-values.rules.ts`, `audit-field-catalog.ts` (mới), `record-history.rules.ts` (dùng lại) |
@@ -19,7 +19,7 @@ File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 184 cas
 | 11 | Feature `audit-log`: `api.ts`, `queries.ts` (key factory), `hooks.ts`, `schemas.ts` (zod cho response và cho bộ lọc) | H34, E27, E37 | `finny_fe/src/features/audit-log/` (mới) |
 | 12 | Vùng bộ lọc: mười ô, lọc ngay, ô gõ lọc khi Enter hoặc rời ô, Xóa lọc, các câu E2, E3, MSG-CHUNG-17, 20, 21, dòng "Kết quả của lần lọc trước" | H18, H33 đến H38, E12, E17, E18, E20, E21, E23 đến E25, E28, R06 đến R15, R20, R21 | `features/audit-log/components/audit-log-filters.tsx`, `use-audit-log-filter.ts` |
 | 13 | Bảng bảy cột, nhãn thao tác, sắp xếp, phân trang, ba trạng thái đọc | H01, H03, H04, H09, H17, H66 đến H68, H70, E09, E10, R01 đến R04, R13 | `features/audit-log/components/audit-log-table.tsx`, `pages/audit-log-page.tsx` |
-| 14 | Khung chi tiết và bảng so sánh | H39, H41 đến H51, H55, H56, H58, H59, H69, E32 đến E35, E38, R25, R26, R31 | `features/audit-log/components/audit-log-detail-dialog.tsx`, `audit-value-table.tsx` |
+| 14 | Vùng chi tiết và bảng so sánh dưới danh sách (D12) | H39, H41 đến H51, H55, H56, H58, H59, H69, E32 đến E35, E38, R25, R26, R31 | `features/audit-log/components/audit-log-detail.tsx`, `audit-value-table.tsx` |
 | 15 | Thiếu quyền: `PermissionGate` với câu riêng, liên kết "Về trang Người dùng" cho quản trị viên (chờ câu hỏi 1) | R34 đến R36, R39, R54 đến R56, E43 | `pages/audit-log-page.tsx`, `features/auth/components/no-permission-dialog.tsx` |
 | 16 | Chữ tiếng Việt và tiếng Anh: tên thao tác, loại đối tượng, nguồn, tên trường; `pnpm i18n:check` | H71, H72 | `finny_fe/src/i18n/locales/{vi,en}/audit-log.json` (mới) |
 | 17 | `/release` trên Chrome: giao diện, bàn phím, điều hướng, ba bề rộng, hai ngôn ngữ | H73, H74, H76 đến H83, E42, E44, E45 | — |
@@ -67,17 +67,17 @@ Dòng có chữ "cần duyệt" là chỗ chủ dự án quyết trước `/work
 
 - D1. Ba route chỉ đọc trong module `audit-log`, gắn `@RequirePermission(Fin21, View)`. Không có route ghi nào; việc xem không ghi dòng nhật ký.
 - D2. Phạm vi dòng (A1) lọc ngay trong câu truy vấn theo danh sách pháp nhân mà người xem có ô Xem FIN-21, đọc lại ở mỗi request. Số thứ tự và chi tiết của dòng ngoài phạm vi trả về như dòng không có (danh sách rỗng, 404), để không lộ là dòng đó tồn tại.
-- D3 (cần duyệt). Cột Bản ghi bị tác động và ô lọc 8 cần mã và tên của bản ghi, trong khi `audit_logs` chỉ lưu mã định danh nội bộ. Đề xuất: bảng mới `audit_subject_labels` (loại đối tượng, mã định danh, nhãn), do `AuditLogService.record` ghi trong cùng giao dịch theo một danh mục cách lấy nhãn của từng loại đối tượng; dòng Xóa lấy nhãn từ giá trị trước. Một lệnh bù điền nhãn cho dòng đã có. Hệ quả: chạm đường ghi của mọi phân hệ (khoảng 170 nơi gọi `record`, không sửa nơi gọi) và cùng tệp với US-01. Phương án không chọn: thêm cột vào `audit_logs`, vì trigger chỉ ghi thêm không cho điền dòng cũ và nhãn phải đổi theo tên hiển thị hiện tại.
-- D4 (cần duyệt). Sắp theo cột Pháp nhân, Người thao tác, Thao tác, Loại đối tượng là sắp theo chữ tiếng Việt hiện trên màn hình, kể cả khi giao diện đang là tiếng Anh. Cách làm: service tính thứ tự các giá trị theo tên, rồi đọc trang theo chỉ mục (cột, thời điểm) của từng giá trị. Phương án đơn giản hơn: sắp theo mã lưu trong database, thứ tự sẽ không khớp chữ người dùng thấy.
+- D3 (chủ dự án đã chốt, 30/12/2026). Cột Bản ghi bị tác động và ô lọc 8 cần mã và tên của bản ghi, trong khi `audit_logs` chỉ lưu mã định danh nội bộ. Thêm cột `objectLabel` (cho phép trống) vào `audit_logs`; `AuditLogService.record` điền mã và tên của bản ghi đúng lúc ghi dòng, theo một danh mục cách lấy nhãn của từng loại đối tượng (dòng Xóa lấy từ giá trị trước). Mỗi dòng giữ tên lúc ghi: bản ghi đổi tên thì dòng cũ vẫn hiện tên cũ. Riêng vai trò hiện theo ví dụ của đặc tả, "tên hiển thị hiện tại (tên gốc)", ghép lúc đọc. Cột mới nằm ngoài danh sách trường của mã kiểm tra dòng nên chuỗi mã kiểm tra không đổi. Dòng đã có trước story để trống nhãn (bảng chỉ ghi thêm, không điền lại): lúc đọc hiện mã và tên hiện tại của bản ghi, và ô lọc 8 không tìm ra các dòng đó. Cách này khác câu "Cột Bản ghi bị tác động … hiện tên hiển thị hiện tại" của `quy-tac.md`: câu hỏi 5 gửi BA. Chạm đường ghi của mọi phân hệ (khoảng 170 nơi gọi `record`, không sửa nơi gọi) và cùng tệp với US-01.
+- D4 (chủ dự án đã chốt, 30/12/2026). Sắp theo cột Pháp nhân, Người thao tác, Thao tác, Loại đối tượng là sắp theo chữ tiếng Việt hiện trên màn hình, kể cả khi giao diện đang là tiếng Anh. Cách làm: service tính thứ tự các giá trị theo tên, rồi đọc trang theo chỉ mục (cột, thời điểm) của từng giá trị.
 - D5 (chủ dự án đã duyệt phương án đầy đủ, 30/12/2026). Bảng so sánh cần tên trường và tên của bản ghi được dẫn tới (giá trị đang lưu là mã định danh) cho khoảng 55 loại đối tượng; code mới có danh mục cho sáu loại (`record-history.rules.ts`). Đề xuất: US-02 lập danh mục cho mọi loại đang có trong `EAuditObjectType`, US-04 và US-05 dùng lại. Khóa chưa có tên thì hiện khóa kỹ thuật và ghi cảnh báo ở máy chủ. Đây là phần nặng nhất của story. Phương án khác: US-02 chỉ làm các loại đặc tả nêu tên, phần còn lại chuyển US-05; khi đó màn Nhật ký có dòng hiện khóa kỹ thuật cho tới khi US-05 xong.
 - D6 (chủ dự án đã chốt ở US-01, 30/12/2026, theo session điều phối). Giữ cách lưu của DEC-002 (số cá nhân lưu mã hóa); phần đọc giải mã rồi chỉ trả 4 chữ số cuối, dòng đã lưu ở dạng che thì trả nguyên. Dùng các hàm che đang có (`maskPersonalNumber`, `maskPartnerNumber`, `maskAccountNumber`, `maskPayrollLines`), gom vào một hàm đọc giá trị của nhật ký. Hàm đọc dùng chung do story vào `develop` trước thêm, story sau dùng lại.
-- D7 (cần duyệt). Ngưỡng của case tải lớn (E07): 1.000.000 dòng, trang đầu dưới 1 giây, mỗi lần lọc hoặc sắp xếp dưới 2 giây, tổng số dòng đếm chính xác. Test tải lớn chạy riêng, không nằm trong bộ e2e chạy ở mỗi PR; bộ e2e thường chỉ kiểm kế hoạch truy vấn không quét cả bảng.
+- D7 (chủ dự án đã chốt, 30/12/2026). Ngưỡng của case tải lớn (E07): 1.000.000 dòng, trang đầu dưới 1 giây, mỗi lần lọc hoặc sắp xếp dưới 2 giây, tổng số dòng đếm chính xác. Test tải lớn chạy riêng, không nằm trong bộ e2e chạy ở mỗi PR; bộ e2e thường chỉ kiểm kế hoạch truy vấn không quét cả bảng.
 - D8. Bộ lọc không nằm trên địa chỉ, trừ `seq` (để nút "Mở dòng nhật ký" của US-12 dẫn tới). Tải lại trang về mặc định của bước 1.
 - D9. Ô Mã truy vết nhận chữ, số và dấu gạch: mã đang được ghi là chuỗi 36 ký tự có dấu "-". Đặc tả ghi "Chữ và số"; báo lại ở mục "Đặc tả khác hành vi đang có".
 - D10. E1 giữ cách của FIN-01 US-16 cho tới khi BA trả lời câu hỏi 1: `PermissionGate` với câu riêng, về Trang chủ, hộp thông báo; hộp của quản trị viên có thêm liên kết "Về trang Người dùng". Xem mục "Hành vi E1".
 - D11 (cần duyệt). Ô Người thao tác liệt kê mọi tài khoản của nhóm công ty; ô Loại đối tượng liệt kê mọi loại đã có trong nhật ký, không thu hẹp theo phạm vi của người xem. Lý do: đặc tả ghi "Chọn từ danh sách người dùng" và "các loại đã có trong nhật ký". Hệ quả: kế toán Hoàn Long thấy tên người dùng của Mindra trong ô lọc, nhưng không thấy dòng của họ ở Mindra.
-- D12. Khung chi tiết là hộp xem chi tiết, một nút "Đóng", mở bằng `useOpenDialog`. Bộ lọc dùng react-hook-form với schema zod, không phải biểu mẫu lưu dữ liệu nên không gắn `useFormLeave`.
-- D13. Migration chỉ thêm chỉ mục và bảng mới, bản backend ngay trước vẫn chạy. Bảng `audit_logs` hiện còn nhỏ nên tạo chỉ mục trong migration thường; khi bảng lớn thì theo `docs/operations.md`.
+- D12. Theo khung Figma 1667:211141, chi tiết dòng và bảng so sánh là hai vùng nằm ngay dưới danh sách trên cùng trang, không phải hộp thoại: bấm một dòng thì dòng đó được tô và hai vùng hiện ra. Mỗi vùng đọc đủ ba trạng thái bằng `useKeptRead`. Bộ lọc dùng react-hook-form với schema zod, không phải biểu mẫu lưu dữ liệu nên không gắn `useFormLeave`.
+- D13. Migration chỉ thêm chỉ mục và một cột cho phép trống, bản backend ngay trước vẫn chạy. Bảng `audit_logs` hiện còn nhỏ nên tạo chỉ mục trong migration thường; khi bảng lớn thì theo `docs/operations.md`.
 
 ## Chỉ mục database trên audit_logs
 
@@ -89,14 +89,14 @@ Dòng có chữ "cần duyệt" là chỗ chủ dự án quyết trước `/work
 | Lọc 3 Người thao tác; sắp theo Người thao tác | `(actorId, occurredAt)` | Đã có |
 | Lọc 4 Phân hệ; sắp theo Phân hệ | `(module, occurredAt)` | Mới |
 | Lọc 5 Thao tác; sắp theo Thao tác | `(action, occurredAt)` | Mới |
-| Lọc 6 Loại đối tượng; sắp theo Loại đối tượng; nối sang bảng nhãn | `(objectType, occurredAt)` mới; `(objectType, objectId, seq)` đã có | Mới một, đã có một |
+| Lọc 6 Loại đối tượng; sắp theo Loại đối tượng | `(objectType, occurredAt)` mới; `(objectType, objectId, seq)` đã có | Mới một, đã có một |
 | Lọc 7 Mã truy vết | `(traceId)` | Đã có |
-| Lọc 8 Bản ghi bị tác động | GIN `fold_search_text(label) gin_trgm_ops` trên `audit_subject_labels` | Mới (D3) |
-| Sắp theo Bản ghi bị tác động | `(label)` trên `audit_subject_labels`, khóa chính `(objectType, objectId)` | Mới (D3) |
+| Lọc 8 Bản ghi bị tác động | GIN `fold_search_text("objectLabel") gin_trgm_ops` trên `audit_logs` | Mới (D3) |
+| Sắp theo Bản ghi bị tác động | `(objectLabel, seq)` trên `audit_logs` | Mới (D3) |
 | Lọc 9 Số thứ tự | Khóa chính `seq` | Đã có |
 | Lọc 10 Nguồn | `(source, occurredAt)` | Mới |
 
-Sáu chỉ mục mới trên `audit_logs` làm mỗi lần ghi nhật ký của mọi phân hệ tốn thêm; E07 đo cả thời gian ghi một dòng trước và sau migration.
+Tám chỉ mục mới trên `audit_logs` làm mỗi lần ghi nhật ký của mọi phân hệ tốn thêm; E07 đo cả thời gian ghi một dòng trước và sau migration.
 
 ## Hành vi E1 so với FIN-01 US-16
 
@@ -136,8 +136,8 @@ Tìm bằng `git grep` trên `finny_fe/src`, `finny_fe/server`, `finny_be/src`, 
 | `ADMIN_TABS`, `SYSTEM_SECTIONS` (`constants/system-tiles.ts`): thêm mục Nhật ký | `features/access/hooks.ts`, `screen-module.ts` (`findScreenModule`), `resigned-screen-report.tsx` | FIN-01 US-16, US-13; US-09, US-12, US-15 của FIN-21 thêm mục sau | H60, H62, R34, R50; `admin-tabs.test.tsx` |
 | `APP_PATHS`, `system-routes.tsx` | Test duyệt mọi địa chỉ của router (US-16), `router.session.test.tsx` (US-13) | FIN-01 US-13, US-16 | H75, R52; hai test đó |
 | `NoPermissionDialog`, `RefusedScreen`, `PermissionGate`: thêm liên kết vào hộp | 47 tệp dùng `PermissionGate` | FIN-01 US-16, FIN-02, FIN-03, FIN-13 | R35; TC-16 H01, E01, E05; `permission-gate.test.tsx` |
-| `AuditLogService.record`: ghi thêm nhãn bản ghi (D3) | Khoảng 170 nơi gọi ở mọi module ghi | FIN-01 US-01; mọi story có lệnh ghi; US-01 của FIN-21 sửa cùng tệp | E08, H07; FIN-01 TC-01 H01 đến H09, E01, R02, R03; `audit-log.e2e-spec.ts` |
-| Bảng `audit_logs`: sáu chỉ mục mới | Sáu tệp đọc bảng bằng Prisma: `role-at-save.ts`, `audit-log.service.ts`, `record-history.service.ts`, `journal-history.service.ts`, `monthly-report-job.service.ts`, một bước của `seed-update`; việc xóa theo hạn lưu | FIN-01 US-01, US-09; lịch sử bút toán của FIN-13; US-13, US-14 của FIN-21 | E07; bộ e2e của `audit-log`, lịch sử bút toán, báo cáo hằng tháng, xóa theo hạn lưu |
+| `AuditLogService.record`: điền thêm cột nhãn bản ghi (D3) | Khoảng 170 nơi gọi ở mọi module ghi | FIN-01 US-01; mọi story có lệnh ghi; US-01 của FIN-21 sửa cùng tệp | E08, H07; FIN-01 TC-01 H01 đến H09, E01, R02, R03; `audit-log.e2e-spec.ts` |
+| Bảng `audit_logs`: một cột và tám chỉ mục mới | Sáu tệp đọc bảng bằng Prisma: `role-at-save.ts`, `audit-log.service.ts`, `record-history.service.ts`, `journal-history.service.ts`, `monthly-report-job.service.ts`, một bước của `seed-update`; việc xóa theo hạn lưu | FIN-01 US-01, US-09; lịch sử bút toán của FIN-13; US-13, US-14 của FIN-21 | E07; bộ e2e của `audit-log`, lịch sử bút toán, báo cáo hằng tháng, xóa theo hạn lưu |
 | `PERSONAL_DATA_FIELDS`, `PiiCipherService`, các hàm che số | 17 tệp ở `employees`, `partners`, `cash-sources`, `journal` | FIN-01 US-09, FIN-03 US-07, FIN-13; US-01, US-03, US-04 của FIN-21 | H52 đến H54, E29, E30; FIN-03 TC-07 H04 đến H09 |
 | `maskPayrollLines` (`journal-payroll.rules.ts`) | Sổ, bút toán của FIN-13 | FIN-13 | E31; bộ e2e của dòng lương |
 | `record-history.rules.ts` (danh mục trường) | `RecordHistoryService`, `RecordHistoryPanel` | FIN-01 US-06 đến US-09; US-04, US-05 của FIN-21 | H45, E36; `record-history.rules.spec.ts` |
@@ -168,14 +168,14 @@ Session này không tạo `TC-lien-story.md`; đề xuất để session điều
 | 3 | Trình duyệt | Chỉ cam kết Chrome (chủ dự án chốt); bàn phím ở H58, H59, H74 |
 | 4 | Tệp tối đa 20 MB | Không áp dụng: không có ô tệp |
 | 5 | Việc chạy theo lịch | Không áp dụng: không thêm job |
-| 6 | Ghi cùng giao dịch; mặc định 7 ngày, 50 dòng | Vế ghi: đã có (FIN-01 US-01), D3 giữ nhãn bản ghi trong cùng giao dịch. Vế màn hình: việc 4, 12, 13 (H01, H02) |
+| 6 | Ghi cùng giao dịch; mặc định 7 ngày, 50 dòng | Vế ghi: đã có (FIN-01 US-01), D3 điền nhãn bản ghi ngay trong dòng nhật ký. Vế màn hình: việc 4, 12, 13 (H01, H02) |
 | 7 | Đang tải, mất kết nối | Đã có nhờ `useKeptRead`, `ReloadFailureNotice`, `ReadGateDialog`, `ChoiceReadNotice`; không tự viết nhánh lỗi (R01, R02, R24, R31). Vế tệp tải lên không áp dụng |
-| 8 | Nút của biểu mẫu và hộp thoại; MSG-CHUNG-37 | Khung chi tiết là hộp xem chi tiết, nút "Đóng", Esc như "Đóng" (H58). MSG-CHUNG-37 không áp dụng: không có biểu mẫu lưu dữ liệu, không dùng `useFormLeave`; trang vẫn nằm dưới `LeaveGuard` như mọi trang |
+| 8 | Nút của biểu mẫu và hộp thoại; MSG-CHUNG-37 | Chi tiết là vùng trên trang, không phải hộp thoại (D12), nên không có nút "Đóng". MSG-CHUNG-37 không áp dụng: không có biểu mẫu lưu dữ liệu, không dùng `useFormLeave`; trang vẫn nằm dưới `LeaveGuard` như mọi trang |
 | 9 | Hai người cùng làm | Không áp dụng: không có lệnh ghi |
 | 10 | Nút đổi chữ "Đang xử lý…" | Không áp dụng ở story này: nút Xuất Excel thuộc US-03 |
 | 11 | Ô chữ nhiều dòng | Không áp dụng: không có ô nhiều dòng. Hai ô gõ có giới hạn (64, 100) dùng `LimitedInput` để cắt và hiện MSG-CHUNG-20; gửi thẳng quá dài trả mã riêng cho MSG-CHUNG-21 (L-034) |
 
-Cơ chế dùng chung khác được dùng lại, không viết lại: `SessionGate` (trang nằm trong khung của app), `refreshAfterWrite` không cần vì không có lệnh ghi, `useOpenDialog` cho khung chi tiết.
+Cơ chế dùng chung khác được dùng lại, không viết lại: `SessionGate` (trang nằm trong khung của app), `refreshAfterWrite` không cần vì không có lệnh ghi, `useOpenDialog` không cần vì chi tiết không phải hộp thoại (D12).
 
 ## Câu hỏi cho BA
 
@@ -185,6 +185,10 @@ Bảng đầy đủ đã gửi session điều phối; câu 2, 3 chưa có số 
 2. Dòng có cột Phân hệ trống mà có giá trị sau (Khóa tạm, Xóa theo hạn lưu, Khôi phục sao lưu): ai xem được giá trị đó. Chặn case R30.
 3. Nút "Mở bản ghi" với loại đối tượng không có trang chi tiết riêng, và với bản ghi của pháp nhân khác pháp nhân đang làm việc. Không chặn phần còn lại.
 4. Issue #133 ở finny-tai-lieu-ba (chung với US-01): các thao tác đã có trong code mà Danh sách thao tác không nêu. Trong lúc chờ dùng tên "Đảo bút toán", "Duyệt", "Lệch sổ", "Việc chạy hỏng"; thao tác bỏ ghi sổ không hiện ở ô lọc vì không có dòng nào. Không chặn.
+
+5. Cột Bản ghi bị tác động: chủ dự án chốt mỗi dòng giữ tên lúc ghi (D3), khác câu "hiện tên hiển thị hiện tại" của `quy-tac.md`; gửi BA xác nhận. Chưa có số issue.
+
+Chủ dự án đã duyệt hỏi BA câu 2, 3 và 5 (30/12/2026).
 
 Đang chờ từ trước: issue #131 ở finny-tai-lieu-ba (tên tiếng Việt của loại đối tượng và của trường); trong lúc chờ lấy nhãn trên màn hình của phân hệ gốc.
 
@@ -210,8 +214,9 @@ Bảng đầy đủ đã gửi session điều phối; câu 2, 3 chưa có số 
 
 ## Rủi ro
 
+- Dòng nhật ký ghi trước story không có nhãn lưu theo dòng: hiện tên hiện tại và không tìm được bằng ô lọc 8 (D3).
 - D3 và D5 là khối lượng chính và chạm đường ghi của mọi phân hệ; US-01 sửa cùng `audit-log.service.ts`, story vào sau phải rebase.
-- Thêm sáu chỉ mục làm chậm mọi lần ghi nhật ký; chưa đo.
+- Thêm tám chỉ mục làm chậm mọi lần ghi nhật ký; chưa đo.
 - Tên trường tiếng Việt phụ thuộc issue #131; nếu BA chọn nguồn khác nhãn màn hình thì phải sửa lại tệp locale.
 - Câu hỏi 1 có thể đổi cách chặn của riêng màn này so với 53 địa chỉ còn lại.
 - Chưa có mã tệp Figma mới: case so Figma ở 1440 có thể phải đổi mã khung.
