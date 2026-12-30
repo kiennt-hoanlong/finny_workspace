@@ -165,15 +165,136 @@ describe('RolesPage', () => {
     );
   });
 
-  it('switches View on with another action, and keeps View while one is on (H14, R14)', async () => {
+  it('switches View on with another action (H14)', async () => {
     await renderPage();
     const grid = await selectRole('Quản lý');
     await userEvent.click(cellBox(grid, 'Sửa', 'Kết nối hệ thống'));
     expect(cellBox(grid, 'Xem', 'Kết nối hệ thống')).toBeChecked();
     expect(screen.getByText('2 ô chưa lưu')).toBeInTheDocument();
+  });
 
-    await userEvent.click(cellBox(grid, 'Xem', 'Kết nối hệ thống'));
-    expect(cellBox(grid, 'Xem', 'Kết nối hệ thống')).toBeChecked();
+  describe('View switched off while another action of the row is on (4a, R14, TASK-1515)', () => {
+    const VIEW_REQUIRED =
+      'Phân hệ này còn quyền khác đang bật. Hãy tắt các quyền đó trước khi tắt quyền Xem';
+
+    it('says so and keeps View on, until the next change', async () => {
+      await renderPage();
+      const grid = await selectRole('Kế toán');
+      await userEvent.click(cellBox(grid, 'Xem', 'Danh bạ đối tác'));
+
+      expect(screen.getByRole('alert')).toHaveTextContent(VIEW_REQUIRED);
+      expect(cellBox(grid, 'Xem', 'Danh bạ đối tác')).toBeChecked();
+      expect(screen.queryByText(/ô chưa lưu/)).not.toBeInTheDocument();
+
+      await userEvent.click(cellBox(grid, 'Xóa', 'Danh bạ đối tác'));
+      expect(screen.queryByText(VIEW_REQUIRED)).not.toBeInTheDocument();
+    });
+
+    it('counts the actions switched on and not saved, and lets View go once they are off', async () => {
+      await renderPage();
+      const grid = await selectRole('Quản lý');
+      await userEvent.click(cellBox(grid, 'Sửa', 'Kết nối hệ thống'));
+      await userEvent.click(cellBox(grid, 'Xem', 'Kết nối hệ thống'));
+      expect(screen.getByRole('alert')).toHaveTextContent(VIEW_REQUIRED);
+
+      await userEvent.click(cellBox(grid, 'Sửa', 'Kết nối hệ thống'));
+      await userEvent.click(cellBox(grid, 'Xem', 'Kết nối hệ thống'));
+      expect(cellBox(grid, 'Xem', 'Kết nối hệ thống')).not.toBeChecked();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('a role the administrator holds (4f, QT-40 e, R15, TASK-1518)', () => {
+    const OWN_ROLE =
+      'Bạn đang giữ vai trò này nên không bật thêm được quyền ở phân hệ có số liệu kế toán hoặc tài khoản ngân hàng của đối tác. Hãy nhờ quản trị viên khác, hoặc gỡ vai trò này của chính bạn trước (4.9)';
+    const openOwnRole = async () => {
+      server.use(
+        http.get('*/api/backend/roles/:role/matrix', () =>
+          HttpResponse.json(composeRoleMatrixFixture(ECompanyRole.Manager, 1, true)),
+        ),
+      );
+      await renderPage();
+      return selectRole('Quản lý');
+    };
+
+    it.each([
+      ['Tạo', 'Danh mục kế toán'],
+      ['Tạo', 'Danh bạ đối tác'],
+      ['Sửa', 'Danh bạ đối tác'],
+      ['Xóa', 'Danh bạ đối tác'],
+      ['Xem', 'Bút toán và sổ cái'],
+      ['Xem', 'Nhật ký và kiểm toán'],
+    ])('keeps "%s" of "%s" off and says why', async (action, module) => {
+      const grid = await openOwnRole();
+      await userEvent.click(cellBox(grid, action, module));
+      expect(screen.getByRole('alert')).toHaveTextContent(OWN_ROLE);
+      expect(cellBox(grid, action, module)).not.toBeChecked();
+      expect(screen.queryByText(/ô chưa lưu/)).not.toBeInTheDocument();
+    });
+
+    it('switches the other cells: other modules, the export of partners, and off (4.11 kiểm thêm 6)', async () => {
+      const grid = await openOwnRole();
+      await userEvent.click(cellBox(grid, 'Xem', 'Nhân viên, phòng ban'));
+      await userEvent.click(cellBox(grid, 'Xuất dữ liệu', 'Danh bạ đối tác'));
+      await userEvent.click(cellBox(grid, 'Xem', 'Danh mục kế toán'));
+      expect(screen.getByText('3 ô chưa lưu')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('takes back a cell switched off and not saved: nothing more is switched on (E117)', async () => {
+      const grid = await openOwnRole();
+      await userEvent.click(cellBox(grid, 'Xem', 'Danh mục kế toán'));
+      await userEvent.click(cellBox(grid, 'Xem', 'Danh mục kế toán'));
+      expect(cellBox(grid, 'Xem', 'Danh mục kế toán')).toBeChecked();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('switches them on for a role someone else holds, and with a backend that does not say (E118)', async () => {
+      const { isHeldByCaller: _left, ...older } = composeRoleMatrixFixture(ECompanyRole.Manager);
+      server.use(http.get('*/api/backend/roles/:role/matrix', () => HttpResponse.json(older)));
+      await renderPage();
+      const grid = await selectRole('Quản lý');
+      await userEvent.click(cellBox(grid, 'Tạo', 'Danh bạ đối tác'));
+      expect(cellBox(grid, 'Tạo', 'Danh bạ đối tác')).toBeChecked();
+    });
+
+    const REFUSALS: [string, string][] = [
+      [EApiErrorCode.OwnRoleCellForbidden, OWN_ROLE],
+      [
+        EApiErrorCode.ViewCellRequired,
+        'Phân hệ này còn quyền khác đang bật. Hãy tắt các quyền đó trước khi tắt quyền Xem',
+      ],
+      [EApiErrorCode.CellHardLocked, 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'],
+      [EApiErrorCode.RoleChanged, 'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang'],
+      [EApiErrorCode.CellNotInCatalogue, 'Đã có lỗi xảy ra. Vui lòng thử lại.'],
+    ];
+    const refuseWith = (code: string) => () =>
+      HttpResponse.json({ success: false, code, message: 'refused' }, { status: 409 });
+
+    it.each(REFUSALS)('says the refusal %s of the summary (E119)', async (code, text) => {
+      server.use(http.post('*/api/backend/roles/:role/matrix/preview', refuseWith(code)));
+      await renderPage();
+      const grid = await selectRole('Quản lý');
+      await userEvent.click(cellBox(grid, 'Tạo', 'Danh bạ đối tác'));
+      await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(text);
+      expect(cellBox(grid, 'Tạo', 'Danh bạ đối tác')).toBeChecked();
+    });
+
+    it.each(REFUSALS)(
+      'says the refusal %s of the save, in the dialog (E119)',
+      async (code, text) => {
+        server.use(http.put('*/api/backend/roles/:role/matrix', refuseWith(code)));
+        await renderPage();
+        const grid = await selectRole('Quản lý');
+        await userEvent.click(cellBox(grid, 'Tạo', 'Danh bạ đối tác'));
+        await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+        const dialog = within(await screen.findByRole('dialog'));
+        await userEvent.type(dialog.getByLabelText('Mật khẩu hiện tại'), 'password123');
+        await userEvent.click(dialog.getByRole('button', { name: 'Xác nhận' }));
+        expect(await dialog.findByText(text)).toBeInTheDocument();
+      },
+    );
   });
 
   it('counts the changes, sums them up, asks for the password, then saves (H13)', async () => {

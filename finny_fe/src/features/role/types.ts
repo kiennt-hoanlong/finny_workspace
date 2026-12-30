@@ -27,6 +27,9 @@ export interface IRoleNotice {
   text: string;
 }
 
+/** Why a click on a cell changes nothing, a key of `matrix.refusal` (UC 4.11, 4a and 4f). */
+export type TCellRefusal = 'viewRequired' | 'ownRole';
+
 /** `module.action`: one cell of the matrix. */
 export type TCellKey = string;
 

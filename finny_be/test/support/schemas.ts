@@ -9,10 +9,14 @@ import {
   ECashSourceKind,
   ECatalogStatus,
   EAssignBlock,
+  EAuditModule,
   ECompanyRole,
+  EHardLock,
+  EPermissionAction,
   ERoleOptionBlock,
   ICompanyRoles,
   IRoleConflict,
+  IRoleMatrix,
   ISessionAccess,
   ROLE_CONFLICT_CODES,
   ECompanyStatus,
@@ -772,6 +776,20 @@ export const roleMatrixSavedSchema = z.strictObject({
   switchedOnCount: z.number().int(),
   switchedOffCount: z.number().int(),
 });
+
+export const roleMatrixSchema = z.strictObject({
+  role: z.enum(ECompanyRole),
+  version: z.number().int(),
+  cells: z.array(
+    z.strictObject({
+      module: z.enum(EAuditModule),
+      action: z.enum(EPermissionAction),
+      isOn: z.boolean(),
+      hardLock: z.enum(EHardLock).nullable(),
+    }),
+  ),
+  isHeldByCaller: z.boolean(),
+}) satisfies z.ZodType<IRoleMatrix>;
 
 export const roleMatrixPageSchema = z.strictObject({
   roles: z.array(

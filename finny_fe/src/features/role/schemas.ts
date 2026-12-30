@@ -89,6 +89,8 @@ export const roleMatrixSchema = z.object({
       hardLock: z.enum(EHardLock).nullable(),
     }) satisfies z.ZodType<IRoleMatrixCell>,
   ),
+  // The backend released before this field leaves it out: the save still answers with the refusal.
+  isHeldByCaller: z.boolean().default(false),
 }) satisfies z.ZodType<IRoleMatrix>;
 
 export const roleMatrixPreviewSchema = z.object({

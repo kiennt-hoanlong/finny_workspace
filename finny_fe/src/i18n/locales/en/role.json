@@ -154,6 +154,10 @@
       "DIRECTOR_ALWAYS_ON": "The CEO always sees the access review, the books and the log",
       "ADMINISTRATOR_NO_HR_WRITE": "Administrators do not write departments or employee records"
     },
+    "refusal": {
+      "viewRequired": "Other permissions of this module are still on. Switch them off before switching View off",
+      "ownRole": "You hold this role, so you cannot switch on more permissions in modules with accounting figures or bank accounts of partners. Ask another administrator, or remove this role of your own first (4.9)"
+    },
     "preview": {
       "title": "Save the permissions of the role {{role}}",
       "description": "The permission matrix is shared by every company.",

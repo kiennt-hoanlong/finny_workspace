@@ -8,7 +8,7 @@ import { AdminTabs, PermissionGate } from '@/features/access';
 import { LeaveFormQuestion } from '@/features/approval';
 import { useSessionQuery } from '@/features/auth';
 import {
-  hasErrorText,
+  composeMatrixRefusalText,
   isAccessRefused,
   RoleActions,
   RoleList,
@@ -40,7 +40,7 @@ type TAskedAbout = { kind: 'role'; role: ECompanyRole } | { kind: 'cancel' };
 
 /** The screen while one role is shown; another role is another screen, its changes dropped. */
 const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScreenProps) => {
-  const { t } = useTranslation('role');
+  const { t } = useTranslation(['role', 'common']);
   const { nameOf } = useRoleNames();
   const roleName = nameOf(summary.role, summary.name);
   const company = useSessionQuery().data?.activeCompany;
@@ -114,10 +114,13 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
           })}
         />
       ) : null}
-      {editor.previewError && hasErrorText(editor.previewError) ? (
+      {editor.previewError ? (
         <Callout
-          title={t(getErrorTextKey(editor.previewError), { ns: 'common' })}
           tone="destructive"
+          title={
+            composeMatrixRefusalText(editor.previewError, t) ??
+            t(getErrorTextKey(editor.previewError), { ns: 'common' })
+          }
         />
       ) : null}
       {onRetry || editor.matrixQuery.error ? <ErrorState onRetry={retry} /> : null}
@@ -154,6 +157,7 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
             cells={editor.cells}
             changes={editor.changes}
             onToggle={editor.toggle}
+            refusal={editor.refusal}
             summary={summary}
             actions={
               <RoleActions
@@ -168,12 +172,7 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
           />
         ) : null}
       </div>
-      <SaveMatrixDialog
-        {...editor.save.dialog}
-        preview={editor.preview}
-        roleName={roleName}
-        shouldShowError={editor.save.shouldShowError}
-      />
+      <SaveMatrixDialog {...editor.save.dialog} preview={editor.preview} roleName={roleName} />
       <LeaveFormQuestion isOpen={askedAbout !== null} onLeave={leave} onStay={stay} />
     </section>
   );

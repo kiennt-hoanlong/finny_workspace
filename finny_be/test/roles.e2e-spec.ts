@@ -37,6 +37,7 @@ import {
   recordHistoryPageSchema,
   roleMatrixPageSchema,
   roleMatrixSavedSchema,
+  roleMatrixSchema,
 } from './support/schemas';
 
 const CONTROL_SUBJECT = 'Finny: thông báo kiểm soát';
@@ -637,6 +638,36 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
 
       expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
       expect(replies.find(({ status }) => status === 409)?.code).toBe(EApiErrorCode.RoleChanged);
+    });
+
+    it('says whose role it is, and refuses an accounting cell for a role of the caller (4f, R15, TASK-1518)', async () => {
+      await app.prisma.userCompanyRole.deleteMany({
+        where: { userId: qt.userId, role: CompanyRole.MANAGER },
+      });
+      const readMatrix = async () =>
+        roleMatrixSchema.parse(
+          (await app.api.get(matrixUrl(ECompanyRole.Manager), { token: qt.token })).data,
+        );
+      const save = async (module: EAuditModule, action: EPermissionAction) =>
+        app.api.put(matrixUrl(ECompanyRole.Manager), {
+          token: qt.token,
+          companyId: qt.companyId,
+          body: {
+            version: await versionOf(ECompanyRole.Manager),
+            changes: [{ module, action, isOn: true }],
+          },
+          confirmPassword: PASSWORD,
+        });
+      expect((await readMatrix()).isHeldByCaller).toBe(false);
+
+      await grantRole(app, qt.userId, group.mindra.id, CompanyRole.MANAGER);
+
+      expect((await readMatrix()).isHeldByCaller).toBe(true);
+      for (const module of [EAuditModule.Fin02, EAuditModule.Fin03]) {
+        const reply = await save(module, EPermissionAction.Create);
+        expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.OwnRoleCellForbidden]);
+      }
+      expect((await save(EAuditModule.Fin01Hr, EPermissionAction.View)).status).toBe(200);
     });
 
     it('refuses a hard-locked cell sent straight to the API and logs it (R16)', async () => {

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useRoleNames } from '@/lib';
 import {
+  Callout,
   Card,
   Checkbox,
   cn,
@@ -25,7 +26,7 @@ import styles from './role-matrix.module.css';
 import type { EAuditModule, EPermissionAction, IRoleMatrixCell, IRoleSummary } from '@finny/shared';
 import type { ReactNode } from 'react';
 
-import type { TCellChanges, TCellKey } from '../types';
+import type { TCellChanges, TCellKey, TCellRefusal } from '../types';
 
 interface IRoleMatrixGridProps {
   summary: IRoleSummary;
@@ -33,6 +34,8 @@ interface IRoleMatrixGridProps {
   changes: TCellChanges;
   canEdit: boolean;
   onToggle: (module: EAuditModule, action: EPermissionAction) => void;
+  /** Why the last click changed nothing (4a, 4f). */
+  refusal: TCellRefusal | null;
   /** What may be done with the role itself, at the end of the header. */
   actions?: ReactNode;
 }
@@ -48,6 +51,7 @@ export const RoleMatrixGrid = ({
   changes,
   canEdit,
   onToggle,
+  refusal,
   actions,
 }: IRoleMatrixGridProps) => {
   const { t } = useTranslation('role');
@@ -120,6 +124,13 @@ export const RoleMatrixGrid = ({
           </GridBody>
         </DataGrid>
       </div>
+      {refusal ? (
+        <Callout
+          className={styles.refusal}
+          title={t(`matrix.refusal.${refusal}`)}
+          tone="destructive"
+        />
+      ) : null}
       <p className={cn(styles.legend, 'mindra-text-xs-regular')}>{t('matrix.legend')}</p>
     </Card>
   );

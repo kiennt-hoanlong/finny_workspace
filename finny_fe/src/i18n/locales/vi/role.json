@@ -154,6 +154,10 @@
       "DIRECTOR_ALWAYS_ON": "Tổng giám đốc luôn xem được rà soát quyền, sổ kế toán và nhật ký",
       "ADMINISTRATOR_NO_HR_WRITE": "Quản trị viên không ghi phòng ban, hồ sơ nhân viên"
     },
+    "refusal": {
+      "viewRequired": "Phân hệ này còn quyền khác đang bật. Hãy tắt các quyền đó trước khi tắt quyền Xem",
+      "ownRole": "Bạn đang giữ vai trò này nên không bật thêm được quyền ở phân hệ có số liệu kế toán hoặc tài khoản ngân hàng của đối tác. Hãy nhờ quản trị viên khác, hoặc gỡ vai trò này của chính bạn trước (4.9)"
+    },
     "preview": {
       "title": "Lưu quyền của vai trò {{role}}",
       "description": "Ma trận quyền dùng chung cho mọi pháp nhân.",

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { PasswordActionDialog } from '@/features/auth';
 import { Callout } from '@mindra-ui';
 
-import { joinNames } from '../format';
+import { composeMatrixRefusalText, joinNames } from '../format';
 import styles from './role-matrix.module.css';
 
 import type { IRoleCellChange, IRoleMatrixPreview } from '@finny/shared';
@@ -14,7 +14,6 @@ import type { IConfirmPasswordDialogProps } from '@/features/auth';
 interface ISaveMatrixDialogProps extends IConfirmPasswordDialogProps {
   roleName: string;
   preview: IRoleMatrixPreview | null;
-  shouldShowError: boolean;
 }
 
 const CELL_SEPARATOR = '; ';
@@ -23,13 +22,9 @@ const CELL_SEPARATOR = '; ';
  * Step 5 of FIN-01 UC 4.11 (Figma 739:107551): the cells that will switch on and off, the users
  * affected, the notice sent at once for an accounting row (QT-40 d), then the password.
  */
-export const SaveMatrixDialog = ({
-  roleName,
-  preview,
-  shouldShowError,
-  ...dialog
-}: ISaveMatrixDialogProps) => {
-  const { t } = useTranslation('role');
+export const SaveMatrixDialog = ({ roleName, preview, ...dialog }: ISaveMatrixDialogProps) => {
+  const { t } = useTranslation(['role', 'common']);
+  const refusal = composeMatrixRefusalText(dialog.error, t);
   const formatCells = (cells: IRoleCellChange[]): string =>
     cells
       .map(({ module, action }) =>
@@ -48,8 +43,10 @@ export const SaveMatrixDialog = ({
     <PasswordActionDialog
       {...dialog}
       description={t('matrix.preview.description')}
-      shouldShowError={shouldShowError}
       title={t('matrix.preview.title', { role: roleName })}
+      refusal={
+        refusal ? <Callout className={styles.wrap} title={refusal} tone="destructive" /> : null
+      }
     >
       {preview ? (
         <dl className={styles.summary}>
