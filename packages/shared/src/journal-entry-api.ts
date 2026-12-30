@@ -288,6 +288,15 @@ export interface IJournalLinePreview {
   roundingAdjusted: boolean;
 }
 
+/** The body of `POST /journal-entries/validate`. */
+export interface IPreviewJournalEntryInput extends IJournalEntryInput {
+  /**
+   * The draft the form edits, checked as its save is: by where it came from and what it had. Left
+   * out, the entry is a new one made by hand.
+   */
+  entryId?: string;
+}
+
 /** `POST /journal-entries/validate`: what saving would find. Nothing is saved. */
 export interface IJournalEntryPreview {
   issues: IJournalIssue[];

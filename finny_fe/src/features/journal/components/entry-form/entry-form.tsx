@@ -19,6 +19,8 @@ interface IEntryFormProps {
    * before the save is done, and the edit page then closes the form while the save still leads on.
    */
   saving: TEntrySaving;
+  /** The draft it is the form of; left out for a new entry. */
+  draftId?: string;
   /** The files the draft already has. */
   initialFiles?: IAttachmentFile[];
   /** Boxes kept as the draft has them. */
@@ -37,6 +39,7 @@ export const EntryForm = ({
   lookups,
   defaultValues,
   saving,
+  draftId,
   initialFiles,
   lockedFields,
   notice,
@@ -44,6 +47,7 @@ export const EntryForm = ({
 }: IEntryFormProps) => (
   <JournalEntryForm<TEntrySaveIntent>
     defaultValues={defaultValues}
+    draftId={draftId}
     initialFiles={initialFiles}
     isSaving={saving.isSaving}
     lockedFields={lockedFields}

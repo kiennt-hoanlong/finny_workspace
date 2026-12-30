@@ -83,6 +83,7 @@ export const DraftEntryForm = ({ entry, lookups }: IDraftEntryFormProps) => {
       <EntryForm
         cancelTo={entryPath}
         defaultValues={toSavedEntryFormValues(filledFrom)}
+        draftId={filledFrom.id}
         initialFiles={toAttachmentFiles(filledFrom)}
         lockedFields={filledFrom.payrollImport ? PAYROLL_LOCKED_FIELDS : undefined}
         lookups={lookups}

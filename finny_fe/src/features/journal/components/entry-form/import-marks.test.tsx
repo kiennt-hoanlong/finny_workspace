@@ -5,13 +5,14 @@ import {
   EJournalIssueSeverity,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
   importedDraftDetailFixture,
   journalEntryDetailFixture,
+  journalEntryPreviewFixture,
   makeAccount,
   renderWithProviders,
   server,
@@ -20,7 +21,7 @@ import {
 
 import { EditEntryForm } from './edit-entry-form';
 
-import type { IJournalEntryDetail } from '@finny/shared';
+import type { IJournalEntryDetail, IPreviewJournalEntryInput } from '@finny/shared';
 
 const ACCOUNTS = [
   makeAccount({ id: 'acc-6427', code: '6427', name: 'Chi phí', requiresDepartment: false }),
@@ -107,6 +108,24 @@ describe('the form of a draft made of a catch-up file (UC 4.17)', () => {
     expect(findRow(table, DEPARTMENT)).toBe(findRow(table, /^16427/) + 1);
     expect(findRow(table, /^26427/)).toBe(findRow(table, DEPARTMENT) + 1);
     expect(findRow(table, FUND_SOURCE)).toBe(findRow(table, /^31121/) + 1);
+  });
+
+  it('is worked out as the draft it is, not as an entry typed by hand (route 1.4)', async () => {
+    const asked: IPreviewJournalEntryInput[] = [];
+    server.use(
+      http.post<never, IPreviewJournalEntryInput>(
+        '*/journal-entries/validate',
+        async ({ request }) => {
+          asked.push(await request.json());
+          return HttpResponse.json(journalEntryPreviewFixture);
+        },
+      ),
+    );
+
+    await renderDraft(importedDraftDetailFixture);
+
+    await waitFor(() => expect(asked).toHaveLength(1), { timeout: 3000 });
+    expect(asked[0]?.entryId).toBe(importedDraftDetailFixture.id);
   });
 
   it('has none for a draft typed by hand', async () => {

@@ -33,7 +33,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import {
   CreateJournalEntryDto,
-  JournalEntryInputDto,
+  PreviewJournalEntryDto,
   JournalEntryVersionDto,
   NextDocumentNumberQueryDto,
   UpdateJournalEntryDto,
@@ -107,12 +107,13 @@ export class JournalEntriesController {
 
   /** 1.4: what saving would find, without saving. */
   @ApiEnvelope(JournalEntryPreviewResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND)
   @HttpCode(HttpStatus.OK)
   @RequireAccountingPermission(Fin13, EPermissionAction.View)
   @Post('validate')
   validate(
     @CurrentUser() user: IAuthUser,
-    @Body() dto: JournalEntryInputDto,
+    @Body() dto: PreviewJournalEntryDto,
     @AuditContext() audit: IAuditContext,
     @RequestPath() path: string,
   ): Promise<IJournalEntryPreview> {

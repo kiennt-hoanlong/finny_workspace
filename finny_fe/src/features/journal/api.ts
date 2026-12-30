@@ -30,7 +30,6 @@ import type {
   IEmployeeLookupQuery,
   IJournalEntryCopy,
   IJournalEntryDetail,
-  IJournalEntryInput,
   IJournalEntryPreview,
   INextDocumentNumber,
   INextDocumentNumberQuery,
@@ -38,6 +37,7 @@ import type {
   IPostedJournalEntry,
   IPostingSuggestionQuery,
   IPostingSuggestions,
+  IPreviewJournalEntryInput,
   ISavedJournalEntry,
   IUploadedJournalFile,
 } from '@finny/shared';
@@ -112,7 +112,7 @@ export const postJournalEntry = async ({
 
 /** What saving the entry would find. Nothing is saved, so this is a read. */
 export const previewJournalEntry = async (
-  input: IJournalEntryInput,
+  input: IPreviewJournalEntryInput,
 ): Promise<IJournalEntryPreview> =>
   apiClient(`${JOURNAL_ENTRIES_PATH}/validate`, journalEntryPreviewSchema, {
     method: 'POST',

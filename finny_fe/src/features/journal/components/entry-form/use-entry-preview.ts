@@ -31,15 +31,21 @@ export interface IEntryPreviewView {
 /**
  * What the server works out of the form while it is filled (route 1.4): the accounts of the other
  * side and the cash-flow indicators. It is asked once the user stops; the last answer stays on
- * screen meanwhile. What it finds wrong is not shown: that is said when the form is saved.
+ * screen meanwhile. What it finds wrong is not shown: that is said when the form is saved. `draftId`:
+ * of the draft on the form; none for a new entry.
  */
 export const useEntryPreview = (
   values: TEntryFormValues,
   extras: IEntryInputExtras,
+  draftId?: string,
 ): IEntryPreviewView => {
   // The indicators chosen on the form are laid over the answer, so that one shows once it is chosen.
   const input = canPreviewEntry(values)
-    ? { ...toJournalEntryInput(dropUnreadableDays(values), extras), cashFlowOverrides: [] }
+    ? {
+        ...toJournalEntryInput(dropUnreadableDays(values), extras),
+        cashFlowOverrides: [],
+        entryId: draftId,
+      }
     : null;
   // Compared as text: the form gives a new object on every render.
   const text = JSON.stringify(input);

@@ -18,9 +18,9 @@ import {
 
 import type {
   IBookRateQuery,
-  IJournalEntryInput,
   INextDocumentNumberQuery,
   IPostingSuggestionQuery,
+  IPreviewJournalEntryInput,
 } from '@finny/shared';
 
 import type { IJournalEntryCopyQuery } from './types';
@@ -32,7 +32,7 @@ export const journalEntryKeys = {
   /** Every entry read on its own: what a change of cash flow indicators reads again. */
   details: () => [...journalEntryKeys.all, 'detail'] as const,
   detail: (id: string | null) => [...journalEntryKeys.details(), id] as const,
-  preview: (input: IJournalEntryInput | null) =>
+  preview: (input: IPreviewJournalEntryInput | null) =>
     [...journalEntryKeys.all, 'preview', input] as const,
   nextDocumentNumber: (query: INextDocumentNumberQuery | null) =>
     [...journalEntryKeys.all, 'next-document-number', query] as const,
@@ -72,7 +72,7 @@ export const journalEntryDetailOptions = (id: string | null) =>
     queryFn: id ? async () => getJournalEntry(id) : skipToken,
   });
 
-export const journalEntryPreviewOptions = (input: IJournalEntryInput | null) =>
+export const journalEntryPreviewOptions = (input: IPreviewJournalEntryInput | null) =>
   queryOptions({
     queryKey: journalEntryKeys.preview(input),
     queryFn: input ? async () => previewJournalEntry(input) : skipToken,
