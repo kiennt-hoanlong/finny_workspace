@@ -66,11 +66,9 @@ const RENT: TEntryCells = {
   expenseItem: 'Thuê văn phòng',
 };
 
-const refusalSchema = z.looseObject({
-  code: z.string(),
-  mentions: z.array(z.string()),
-  details: z.array(journalIssueSchema),
-});
+const refusalSchema = z.looseObject({ code: z.string(), mentions: z.array(z.string()) });
+/** The refusal that lists the entries in the way. */
+const blockedSchema = refusalSchema.extend({ details: z.array(journalIssueSchema) });
 
 /** FIN-13 UC 4.17, 5b "Xóa lần nhập" and 7a "Hủy lần nhập". */
 describe('Entry imports: taking a whole import back (e2e)', () => {
@@ -525,7 +523,7 @@ describe('Entry imports: taking a whole import back (e2e)', () => {
       const reply = await cancelAsShown(id);
 
       expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.EntryImportCancelBlocked]);
-      const { mentions, details } = refusalSchema.parse(reply.body);
+      const { mentions, details } = blockedSchema.parse(reply.body);
       expect(mentions).toEqual([FILE_NAME]);
       expect(details.map(({ code, params }) => [code, params?.period])).toEqual([
         [EJournalBlockerCode.PeriodLocked, '2025-07'],
