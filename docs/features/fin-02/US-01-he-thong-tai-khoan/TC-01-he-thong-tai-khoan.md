@@ -7,6 +7,7 @@ Last synced: 2026-12-28
 <!-- Giữ dữ liệu đang nhập (28/12/2026): thêm H42, H43, H44, H45, H46, H47, H48, H49, E29, E30, E31, E32, E33, E34, E35, E36, E37, E38, E39, E40, E41, E42, E43, E44, E45, R42, R43, R44, R45, R46, R47, R48. Nguồn: finny-tai-lieu-ba docs/r0-fin-02.md mục 2.3 dòng 7, 8; docs/r0-fin-01.md bản 22596f2 mục 6 dòng 17, 19 c, 19 d, 19 f, 19 g; MSG-CHUNG-35, MSG-CHUNG-37; FIN-01 UC 4.1 bước 3 và 6a, UC 4.3 2a -->
 <!-- Rà soát 28/12/2026 (mức kiểm soát của tài khoản dùng chung): thêm H50 đến H60, E46 đến E52, R49 đến R68. Nguồn: uc-4-02 (luồng thêm, luồng sửa 3b, 3c), sequences.md#12, #13, rules.md QT-63 c và f, QT-81, QT-84 -->
 <!-- Rà soát 28/12/2026 (hai người cùng sửa một tài khoản): thêm H61 đến H85, E53 đến E73, R69 đến R76. Nguồn: finny-tai-lieu-ba bản 22596f2, FIN-02 mục 2.3 dòng 6, dòng 13, MSG-CHUNG-02, 03, 10; uc-4-02 luồng sửa; sequences.md#13 -->
+<!-- TASK-1342 (29/12/2026): thêm H87, H88, H89, E76, R97. Nguồn: BA-Q-094 và đính chính ở issue #62; đặc tả v0.4.0, 02-them-sua-ngung-tai-khoan.md, câu báo 1c -->
 
 Dữ liệu dựng sẵn: hai công ty Hoàn Long (HL) và Mindra (MD); Kế toán trưởng (KTT) ở cả hai; Kế toán (KT) ở HL; Quản lý (QL, chỉ Xem) ở HL; Tổng giám đốc (TGĐ) ở HL; Quản trị (QTV) ở cả hai. Hệ thống tài khoản đã nạp sẵn.
 Case đánh dấu "chờ tệp" cần tệp tài khoản mới của BA (195 tài khoản, câu hỏi Q1 ở trang câu hỏi gửi BA); chạy khi chưa có tệp 195 tài khoản thì các case đó BYPASS.
@@ -348,6 +349,11 @@ Case Trình duyệt chạy bằng hai phiên thật: hai profile riêng qua `.cl
 | R91 | Luồng sửa 3a, FIN-01 mục 6 dòng 8 (báo mọi ô sai cùng lúc, 28/12/2026) | Sửa một tài khoản đang khóa ghi sổ: tắt Khóa ghi sổ, không chọn quy chế, xóa trống Tên tài khoản, Lưu. Cách kiểm: Trình duyệt + Test (`accounts-page.test.tsx`) | Không gửi gì; hai ô cùng đỏ, mỗi ô một câu: "Chưa nhập Tên tài khoản…" và "Chưa chọn quy chế làm căn cứ bỏ khóa ghi sổ…" | PASS | artifacts/R91-buoc-1-hai-o-sai.png |
 | R92 | Luồng sửa 3a (báo mọi ô sai cùng lúc, 28/12/2026) | Như R91 tới câu của quy chế; bật lại Khóa ghi sổ rồi tắt lần nữa. Cách kiểm: Test (`accounts-page.test.tsx`) | Ô quy chế hiện lại, không đỏ, không câu báo; Lưu thì chặn như R91 | PASS |  |
 | R93 | FIN-01 mục 6 dòng 8, 17 (báo mọi ô sai cùng lúc, 28/12/2026) | Sửa tên rồi Lưu khi mất kết nối; xóa trống Tên, Lưu. Cách kiểm: Test (`accounts-page.test.tsx`) | Câu "Chưa nhập Tên tài khoản…" hiện dưới ô, câu mất kết nối của lần trước không còn | PASS |  |
+| H87 | Ngừng dùng 1c, BA-Q-094 (TASK-1342) | Tài khoản 1121 gắn nghiệp vụ mẫu NV005 và nguồn tiền VCB-HL, cả hai Đang dùng; bấm Ngừng dùng. Cách kiểm: Test (`account-error-text.test.ts`, `accounts-ledger.test.tsx`, `account-catalog-use.rules.spec.ts`) | Không đổi trạng thái; "Tài khoản 1121 đang được dùng ở 1 nghiệp vụ mẫu, 1 nguồn tiền. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước"; danh sách bên dưới ghi mã, tên từng mục | PASS |  |
+| H88 | Ngừng dùng 1c (TASK-1342) | Tài khoản gắn một hạng mục Đang dùng và một nguồn tiền chờ xác nhận; rồi Tổng giám đốc xác nhận nguồn tiền. Cách kiểm: e2e (`cash-sources.e2e-spec.ts`) | Lúc chờ: chỉ báo hạng mục. Sau khi xác nhận: báo cả hai, theo thứ tự hạng mục, nguồn tiền | PASS |  |
+| H89 | Ngừng dùng 1c, BA-Q-094 (TASK-1342) | Tài khoản chỉ gắn nghiệp vụ mẫu NV005. Cách kiểm: Test (`account-error-text.test.ts`) | Câu nêu "nghiệp vụ mẫu NV005", kết thúc "Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước", không có danh sách | PASS |  |
+| E76 | Ngừng dùng 1c, BA-Q-094 (TASK-1342) | Tài khoản gắn hai hạng mục cùng loại. Cách kiểm: Test (`account-error-text.test.ts`) | Câu đếm "2 hạng mục chi phí", không liệt kê mã trong câu | PASS |  |
+| R97 | Ngừng dùng 1c, QT-01 (TASK-1342) | Tài khoản gắn hai nguồn tiền, một của pháp nhân người xem không có quyền Xem. Cách kiểm: Test (`account-catalog-use.rules.spec.ts`, `accounts-ledger.test.tsx`) | Câu đếm đủ hai; danh sách nêu nguồn xem được, nguồn kia chỉ ghi số lượng | PASS |  |
 
 ## Ảnh chụp
 

@@ -1052,12 +1052,46 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
         await confirmed();
         await send(ktt, { code: 'VCB9-HL', accountNumber: '9' });
 
-        expect(refusalOf(await stop())).toMatchObject({
-          code: EApiErrorCode.AccountUsedByCashSource,
-          mentions: ['1121', 'VCB-HL'],
+        expect((await stop()).body).toMatchObject({
+          code: EApiErrorCode.AccountUsedByCatalogues,
+          mentions: ['1121'],
+          details: [{ code: 'CASH_SOURCE', count: 1, entries: [{ code: 'VCB-HL' }] }],
         });
         expect((await remove()).code).toBe(EApiErrorCode.AccountInUse);
         expect(await accountRow()).toEqual({ status: 'ACTIVE' });
+      });
+
+      it('H88 an item in use and an active source are told together; the item before a waiting source', async () => {
+        const waiting = await send(ktt);
+        const item = await app.prisma.expenseItem.create({
+          data: {
+            code: 'VP-THUE',
+            name: 'Thuê văn phòng',
+            nameFold: 'thue van phong',
+            nature: 'ADMIN',
+            level: 1,
+            status: 'ACTIVE',
+            suggestedAccountId: accounts['1121'],
+          },
+        });
+        const ofItem = {
+          code: 'EXPENSE_ITEM',
+          count: 1,
+          entries: [{ code: 'VP-THUE', name: 'Thuê văn phòng' }],
+        };
+
+        expect((await stop()).body).toMatchObject({
+          code: EApiErrorCode.AccountUsedByCatalogues,
+          details: [ofItem],
+        });
+        await approve(tgd, (await pendingRequest(sourceOf(waiting).id)).id);
+
+        expect((await stop()).body).toMatchObject({
+          code: EApiErrorCode.AccountUsedByCatalogues,
+          details: [ofItem, { code: 'CASH_SOURCE', count: 1, entries: [{ code: 'VCB-HL' }] }],
+        });
+        expect(await accountRow()).toEqual({ status: 'ACTIVE' });
+        await app.prisma.expenseItem.delete({ where: { id: item.id } });
       });
 
       it('R103 a deletion of an account used in another catalogue is 3a, not 3b', async () => {
