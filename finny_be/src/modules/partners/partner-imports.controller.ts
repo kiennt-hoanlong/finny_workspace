@@ -43,8 +43,10 @@ import { IPartnerImportPendingRowView, IPartnerImportView } from './partner-impo
 import { PartnerImportsService } from './partner-imports.service';
 
 /**
- * UC 4.6. Importing and choosing for a waiting row need the Create cell of FIN-03 (QT-19 c). The
- * body of `POST /partner-imports` may be large: see `PARTNER_IMPORT_MAX_BODY_BYTES`.
+ * UC 4.6. Importing and choosing for a waiting row need the Create cell of FIN-03 (QT-19 c). So do
+ * the reads: the page "Nhập từ Excel" is for the holders of that cell alone, as the rows of a file
+ * tell of people who may not be in the directory. The body of `POST /partner-imports` may be large:
+ * see `PARTNER_IMPORT_MAX_BODY_BYTES`.
  */
 @ApiTags('partner-imports')
 @ApiBearerAuth()
@@ -73,7 +75,7 @@ export class PartnerImportsController {
   }
 
   @ApiEnvelope(PartnerImportResponseDto, { paginated: true })
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Get()
   findAll(@Query() query: PartnerImportQueryDto): Promise<PaginatedResult<IPartnerImportView>> {
     return this.imports.findAll(query);
@@ -81,7 +83,7 @@ export class PartnerImportsController {
 
   @ApiEnvelope(PartnerImportResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND)
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerImportView> {
     return this.imports.findOne(id);
@@ -89,7 +91,7 @@ export class PartnerImportsController {
 
   @ApiEnvelope(PartnerImportRowResponseDto, { paginated: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Get(':id/rows')
   findRows(
     @Param('id', ParseUUIDPipe) id: string,
@@ -101,7 +103,7 @@ export class PartnerImportsController {
 
   @ApiEnvelope(PartnerImportRowResponseDto, { paginated: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Get(':id/assigned-codes')
   findAssignedCodes(
     @Param('id', ParseUUIDPipe) id: string,
@@ -114,7 +116,7 @@ export class PartnerImportsController {
   /** QT-28 d: the rows whose partner was added without the bank account they give. */
   @ApiEnvelope(PartnerImportRowResponseDto, { paginated: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Get(':id/account-notes')
   findAccountNotes(
     @Param('id', ParseUUIDPipe) id: string,
@@ -127,7 +129,7 @@ export class PartnerImportsController {
   /** Not paged: an import has at most 5000 rows. */
   @ApiEnvelope(PartnerImportRowResponseDto, { isArray: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Get(':id/error-rows')
   findErrorRows(
     @Param('id', ParseUUIDPipe) id: string,
@@ -155,7 +157,7 @@ export class PartnerImportRowsController {
   ) {}
 
   @ApiEnvelope(PartnerImportPendingRowResponseDto, { paginated: true })
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Get('pending')
   findPending(
     @Query() query: PartnerImportPendingRowQueryDto,

@@ -684,6 +684,7 @@ describe('ImportPartnersPage, who may use it', () => {
 
   it.each([
     ['who may only look at partners', [EPermissionAction.View]],
+    ['who may edit partners but not add them', [EPermissionAction.View, EPermissionAction.Update]],
     ['with no cell of FIN-03', []],
   ])(
     'tells a user %s that the page is not theirs, reads nothing, and has the server log it once (QT-19 c, FIN-01 NFR 11)',
