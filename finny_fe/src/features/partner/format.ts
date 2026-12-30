@@ -1,5 +1,6 @@
 import {
   EApiErrorCode,
+  EPartnerDuplicateSignal,
   EPartnerSearchMatchField,
   isMaskedPartnerNumber,
   partnerTaxCodeProblem,
@@ -9,7 +10,6 @@ import { getErrorTextKey, getErrorTextWithCode, hasErrorCode, isApiError } from 
 import { formatVnNumber } from '@mindra-ui';
 
 import type {
-  EPartnerDuplicateSignal,
   ICodedRef,
   IFindPartnerDuplicatesInput,
   IPartner,
@@ -34,18 +34,38 @@ type TTranslate = TFunction<'partner'>;
 export const formatPartnerLabel = ({ code, name }: Pick<ICodedRef, 'code' | 'name'>): string =>
   `${code} ${name}`;
 
+type TPartnerMergeSignals = Pick<
+  IPartnerMergeSuggestionSummary,
+  'signals' | 'sharesInternalCompany'
+>;
+
 /**
- * "Căn cứ" of a merge suggestion: the duplicate signals the pair shared, strongest first as the API
- * sends them, "Trùng mã số thuế, Tên gần giống". A pair a user put together may share none; the way
- * the suggestion came about stands in for them then, "Người dùng đề xuất".
+ * The column "Căn cứ" of the merge suggestions: the duplicate signals the pair shared, strongest
+ * first as the API sends them, "Trùng mã số thuế, Tên gần giống". Two partners marked as one company
+ * of the group count as one tax code, and the column says so (QT-06 c). Blank for a pair a user put
+ * together that shares none (UC 4.9 step 1).
  */
-export const formatPartnerMergeBasis = (
-  { signals, origin }: Pick<IPartnerMergeSuggestionSummary, 'signals' | 'origin'>,
+export const formatPartnerMergeSignals = (
+  { signals, sharesInternalCompany }: TPartnerMergeSignals,
   t: TTranslate,
 ): string =>
-  signals.length > 0
-    ? signals.map((signal) => t(`merge.signal.${signal}`)).join(', ')
-    : t(`merge.basisByOrigin.${origin}`);
+  signals
+    .map((signal) =>
+      signal === EPartnerDuplicateSignal.TaxCode && sharesInternalCompany
+        ? t('merge.sameInternalCompany')
+        : t(`merge.signal.${signal}`),
+    )
+    .join(', ');
+
+/**
+ * "Căn cứ" on the page of a suggestion: its signals, and without any the way it came about,
+ * "Người dùng đề xuất".
+ */
+export const formatPartnerMergeBasis = (
+  suggestion: TPartnerMergeSignals & Pick<IPartnerMergeSuggestionSummary, 'origin'>,
+  t: TTranslate,
+): string =>
+  formatPartnerMergeSignals(suggestion, t) || t(`merge.basisByOrigin.${suggestion.origin}`);
 
 /**
  * "Chứng từ chưa ghi sổ sẽ chuyển": how many in all, then how many of each type, "2 (chứng từ chi

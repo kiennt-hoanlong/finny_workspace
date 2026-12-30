@@ -1,6 +1,7 @@
 import {
   EPartnerCodeChangeStatus,
   EPartnerKind,
+  EPartnerMergeSuggestionStatus,
   EPartnerSearchMatchField,
   IPartnerSearchMatch,
   maskPartnerNumber,
@@ -108,6 +109,36 @@ export class PartnerSearchService {
       WHERE fold_search_text(m."code") LIKE n."pattern"
       ${withPrivateFields ? privateFieldsSql(words) : Prisma.empty}`;
     return toSearch(rows);
+  }
+
+  /**
+   * UC 4.1 step 7: the merge suggestions of which either partner has the words in its code or its
+   * name, whatever their case and Vietnamese marks, in the order of the list.
+   */
+  async findMergeSuggestionIds(
+    words: string,
+    { status, isOldestFirst }: { status?: EPartnerMergeSuggestionStatus; isOldestFirst: boolean },
+  ): Promise<string[]> {
+    const direction = isOldestFirst ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      WITH "needle" AS (SELECT fold_search_text(${containing(words)}) AS "pattern")
+      SELECT s."id"
+      FROM "partner_merge_suggestions" s
+        JOIN "partners" f ON f."id" = s."firstPartnerId"
+        JOIN "partners" o ON o."id" = s."secondPartnerId", "needle" n
+      WHERE (
+          fold_search_text(f."code") LIKE n."pattern"
+          OR fold_search_text(f."name") LIKE n."pattern"
+          OR fold_search_text(o."code") LIKE n."pattern"
+          OR fold_search_text(o."name") LIKE n."pattern"
+        )
+        ${
+          status === undefined
+            ? Prisma.empty
+            : Prisma.sql`AND s."status" = ${status}::"PartnerMergeSuggestionStatus"`
+        }
+      ORDER BY s."createdAt" ${direction}, s."id" ${direction}`;
+    return rows.map(({ id }) => id);
   }
 }
 

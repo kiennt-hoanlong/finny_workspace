@@ -678,13 +678,14 @@
     "entry": "Danh sách đề xuất gộp",
     "entryCount": "Danh sách đề xuất gộp ({{total}})",
     "oldestFirst": "Cũ nhất ở trên",
+    "newestFirst": "Mới nhất ở trên",
     "firstPartner": "Đối tác thứ nhất",
     "secondPartner": "Đối tác thứ hai",
     "basis": "Căn cứ: {{bases}}",
     "selected": "Đang chọn",
     "status": {
       "PENDING": "Chờ xác nhận",
-      "MERGED": "Đã gộp",
+      "MERGED": "Đã xác nhận",
       "REJECTED": "Từ chối"
     },
     "signal": {
@@ -696,6 +697,7 @@
       "PHONE": "Trùng điện thoại",
       "EMAIL": "Trùng email"
     },
+    "sameInternalCompany": "Mã số thuế (cùng Pháp nhân tương ứng)",
     "basisByOrigin": {
       "SYSTEM_SCAN": "Hệ thống tự rà",
       "USER_SUGGESTED": "Người dùng đề xuất",
@@ -707,6 +709,7 @@
       "CREATED_DESPITE_HINT": "Thêm đối tác mới dù có gợi ý trùng"
     },
     "list": {
+      "search": "Tìm theo mã hoặc tên đối tác",
       "count_one": "{{total}} đề xuất",
       "count_other": "{{total}} đề xuất",
       "deciderHint": "Chỉ Kế toán, Kế toán trưởng thấy nút xác nhận",

@@ -508,7 +508,7 @@ export const withdrawPartnerCodeChange = async (id: string): Promise<IPartnerCod
 const mergeSuggestionPath = (id: string): string =>
   `/partner-merge-suggestions/${encodeURIComponent(id)}`;
 
-/** "Đề xuất gộp", oldest first; `status` left out lists them all. */
+/** "Đề xuất gộp"; `status` left out lists them all. */
 export const getPartnerMergeSuggestions = async (
   filter: IPartnerMergeSuggestionListQuery,
 ): Promise<IPaginatedResponse<IPartnerMergeSuggestionSummary>> =>

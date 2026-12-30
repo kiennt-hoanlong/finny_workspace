@@ -66,10 +66,15 @@ export interface IPartnerMergeSuggestionSummary {
   first: IPartnerMergeSuggestionPartnerRef;
   second: IPartnerMergeSuggestionPartnerRef;
   /**
-   * The QT-21 signals the pair shared when the suggestion was made, strongest first. It may be
-   * empty for a pair a user put together: "Căn cứ" then follows `origin`.
+   * The QT-21 signals the pair shared when the suggestion was made, strongest first. Empty for a
+   * pair a user put together that shares none: the column "Căn cứ" is then blank (UC 4.9 step 1).
    */
   signals: EPartnerDuplicateSignal[];
+  /**
+   * Both partners are marked as the same company of the group, which counts as one tax code
+   * (QT-06 c): "Căn cứ" says so beside that signal.
+   */
+  sharesInternalCompany: boolean;
   origin: EPartnerMergeSuggestionOrigin;
   /** `null`: the system scan. */
   createdBy: IUserRef | null;
@@ -178,10 +183,15 @@ export interface IPartnerMergeSuggestion extends Omit<
   viewer: IPartnerMergeSuggestionViewer;
 }
 
-/** `GET /partner-merge-suggestions`: oldest first. */
+/**
+ * `GET /partner-merge-suggestions`: those waiting oldest first; of another status, or of every one,
+ * newest first (UC 4.1 step 7).
+ */
 export interface IPartnerMergeSuggestionListQuery {
   page?: number;
   limit?: number;
+  /** Part of the code or the name of either partner, its case and Vietnamese marks ignored. */
+  q?: string;
   /** Left out: every status. */
   status?: EPartnerMergeSuggestionStatus;
 }

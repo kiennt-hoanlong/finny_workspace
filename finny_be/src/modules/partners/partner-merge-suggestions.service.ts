@@ -52,6 +52,7 @@ import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
 import { isAlreadySaved } from './partner-repeats';
 import { ACCOUNTANT_ROLES } from './partner-roles';
 import { LIVE_PARTNER } from './partner-scope';
+import { PartnerSearchService } from './partner-search.service';
 
 const { Pending, Merged, Rejected } = EPartnerMergeSuggestionStatus;
 
@@ -148,21 +149,35 @@ export class PartnerMergeSuggestionsService {
     private readonly audit: PartnerAuditService,
     private readonly entries: PartnerEntriesService,
     private readonly balances: PartnerBalancesService,
+    private readonly search: PartnerSearchService,
   ) {}
 
-  /** Oldest first: the scan and the users add to the end. */
+  /**
+   * UC 4.1 step 7: those waiting oldest first, as they are to be decided; of another status, or of
+   * every one, newest first.
+   */
   async findAll(
     query: PartnerMergeSuggestionQueryDto,
   ): Promise<PaginatedResult<IPartnerMergeSuggestionSummaryView>> {
-    const where = query.status === undefined ? {} : { status: query.status };
+    const { q, status, skip, limit } = query;
+    const isOldestFirst = status === Pending;
+    const direction = isOldestFirst ? 'asc' : 'desc';
+    const list = {
+      select: MERGE_SUGGESTION_SUMMARY_SELECT,
+      orderBy: [{ createdAt: direction }, { id: direction }],
+    } satisfies Prisma.PartnerMergeSuggestionFindManyArgs;
+    if (q) {
+      const ids = await this.search.findMergeSuggestionIds(q, { status, isOldestFirst });
+      const suggestions = await this.prisma.partnerMergeSuggestion.findMany({
+        ...list,
+        where: { id: { in: ids.slice(skip, skip + limit) } },
+      });
+      return new PaginatedResult(suggestions.map(toMergeSuggestionSummaryView), ids.length, query);
+    }
+    // Prisma leaves out a condition whose value is `undefined`.
+    const where = { status };
     const [suggestions, total] = await this.prisma.$transaction([
-      this.prisma.partnerMergeSuggestion.findMany({
-        where,
-        select: MERGE_SUGGESTION_SUMMARY_SELECT,
-        skip: query.skip,
-        take: query.limit,
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      }),
+      this.prisma.partnerMergeSuggestion.findMany({ ...list, where, skip, take: limit }),
       this.prisma.partnerMergeSuggestion.count({ where }),
     ]);
     return new PaginatedResult(suggestions.map(toMergeSuggestionSummaryView), total, query);

@@ -26,6 +26,7 @@ import {
   formatPartnerMergeBasis,
   formatPartnerMergeCandidate,
   formatPartnerMergeOutcome,
+  formatPartnerMergeSignals,
   formatPartnerRoles,
   formatPartnerSearchMatch,
   formatPartnerSummary,
@@ -82,38 +83,50 @@ describe('formatPartnerMergeOutcome', () => {
   );
 });
 
-describe('formatPartnerMergeBasis', () => {
+describe('formatPartnerMergeSignals', () => {
   it('names every signal the pair shared, in the order the API sends them', () => {
+    const signals = [EPartnerDuplicateSignal.TaxCode, EPartnerDuplicateSignal.SimilarName];
+
+    expect(formatPartnerMergeSignals({ signals, sharesInternalCompany: false }, tEn)).toBe(
+      'Same tax code, Similar name',
+    );
+    expect(formatPartnerMergeSignals({ signals, sharesInternalCompany: false }, t)).toBe(
+      'Trùng mã số thuế, Tên gần giống',
+    );
+  });
+
+  it('says that the tax code stands for one company of the group (QT-06 c)', () => {
     expect(
-      formatPartnerMergeBasis(
-        {
-          signals: [EPartnerDuplicateSignal.TaxCode, EPartnerDuplicateSignal.SimilarName],
-          origin: EPartnerMergeSuggestionOrigin.SystemScan,
-        },
-        tEn,
-      ),
-    ).toBe('Same tax code, Similar name');
-    expect(
-      formatPartnerMergeBasis(
-        {
-          signals: [EPartnerDuplicateSignal.TaxCode],
-          origin: EPartnerMergeSuggestionOrigin.UserSuggested,
-        },
+      formatPartnerMergeSignals(
+        { signals: [EPartnerDuplicateSignal.TaxCode], sharesInternalCompany: true },
         t,
       ),
-    ).toBe('Trùng mã số thuế');
+    ).toBe('Mã số thuế (cùng Pháp nhân tương ứng)');
+  });
+
+  it('is blank for a pair without a signal', () => {
+    expect(formatPartnerMergeSignals({ signals: [], sharesInternalCompany: false }, t)).toBe('');
+  });
+});
+
+describe('formatPartnerMergeBasis', () => {
+  const origin = EPartnerMergeSuggestionOrigin.UserSuggested;
+
+  it('names the signals, whatever way the suggestion came about', () => {
+    const signals = [EPartnerDuplicateSignal.TaxCode];
+
+    expect(formatPartnerMergeBasis({ signals, sharesInternalCompany: false, origin }, t)).toBe(
+      'Trùng mã số thuế',
+    );
   });
 
   it('says how the suggestion came about when the pair shares no signal', () => {
+    const pair = { signals: [], sharesInternalCompany: false };
+
+    expect(formatPartnerMergeBasis({ ...pair, origin }, tEn)).toBe('Suggested by a user');
     expect(
       formatPartnerMergeBasis(
-        { signals: [], origin: EPartnerMergeSuggestionOrigin.UserSuggested },
-        tEn,
-      ),
-    ).toBe('Suggested by a user');
-    expect(
-      formatPartnerMergeBasis(
-        { signals: [], origin: EPartnerMergeSuggestionOrigin.CreatedDespiteHint },
+        { ...pair, origin: EPartnerMergeSuggestionOrigin.CreatedDespiteHint },
         tEn,
       ),
     ).toBe(tEn('merge.origin.CREATED_DESPITE_HINT'));

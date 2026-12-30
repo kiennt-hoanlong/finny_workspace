@@ -690,7 +690,7 @@ describe('PartnerMergeSuggestionPage', () => {
   it('says what was merged into what, without the choice (plan §1.5)', async () => {
     await openSuggestion('pms-4');
 
-    expect(screen.getByText('Đã gộp')).toBeInTheDocument();
+    expect(screen.getByText('Đã xác nhận')).toBeInTheDocument();
     const outcome = screen.getByRole('status');
     expect(outcome).toHaveTextContent('Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ');
     expect(
@@ -727,7 +727,7 @@ describe('PartnerMergeSuggestionPage', () => {
     });
     await openSuggestion('pms-4');
 
-    expect(screen.getByText('Đã gộp')).toBeInTheDocument();
+    expect(screen.getByText('Đã xác nhận')).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
@@ -953,7 +953,7 @@ describe('PartnerMergeSuggestionPage', () => {
         within(outcome).getByRole('link', { name: 'Mở DT00125 Công ty TNHH Vật tư Minh An' }),
       ).toHaveAttribute('href', '/catalogs/partners/pt-125');
       await waitFor(() => expect(outcome).toHaveFocus());
-      expect(screen.getByText('Đã gộp')).toBeInTheDocument();
+      expect(screen.getByText('Đã xác nhận')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Xác nhận gộp' })).not.toBeInTheDocument();
       expectNoDecision();
       // The code typed, as the API takes it; no note, the identities matching.
@@ -974,7 +974,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.clear(screen.getByLabelText(CODE_LABEL));
       await confirmWith('DT00125');
 
-      expect(await screen.findByText('Merged')).toBeInTheDocument();
+      expect(await screen.findByText('Confirmed')).toBeInTheDocument();
       expect(bodies).toStrictEqual([{ keepPartnerId: 'pt-131', typedCode: 'DT00125' }]);
     });
 
@@ -990,7 +990,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.type(screen.getByLabelText('Verification note'), '  Đã gọi điện xác minh  ');
       await userEvent.click(screen.getByRole('button', { name: 'Confirm merge' }));
 
-      expect(await screen.findByText('Merged')).toBeInTheDocument();
+      expect(await screen.findByText('Confirmed')).toBeInTheDocument();
       expect(bodies).toStrictEqual([
         { keepPartnerId: 'pt-126', typedCode: 'DT00136', verificationNote: 'Đã gọi điện xác minh' },
       ]);
@@ -1147,7 +1147,7 @@ describe('PartnerMergeSuggestionPage', () => {
 
       await confirmWith('DT00131');
 
-      expect(await screen.findByText('Merged')).toBeInTheDocument();
+      expect(await screen.findByText('Confirmed')).toBeInTheDocument();
       const failure = screen.getByRole('alert');
       expect(failure).toHaveTextContent(DECIDED_BY_OTHERS);
       expectFocusAround(failure);
@@ -1287,7 +1287,7 @@ describe('PartnerMergeSuggestionPage', () => {
       expect(await screen.findByRole('button', { name: 'Merging…' })).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Not the same party' })).toBeDisabled();
       gate.open();
-      expect(await screen.findByText('Merged')).toBeInTheDocument();
+      expect(await screen.findByText('Confirmed')).toBeInTheDocument();
       expect(bodies).toHaveLength(1);
     });
 
@@ -1506,7 +1506,7 @@ describe('PartnerMergeSuggestionPage', () => {
 
       await rejectWith('Two companies, one trading name');
 
-      expect(await screen.findByText('Merged')).toBeInTheDocument();
+      expect(await screen.findByText('Confirmed')).toBeInTheDocument();
       expect(isDialogOpen()).toBe(false);
       const failure = screen.getByRole('alert');
       expect(failure).toHaveTextContent(DECIDED_BY_OTHERS);
@@ -1566,7 +1566,7 @@ describe('PartnerMergeSuggestionPage', () => {
       expect(await screen.findByRole('button', { name: 'Merging…' })).toBeDisabled();
       expect(isDialogOpen()).toBe(false);
       gate.open();
-      expect(await screen.findByText('Merged')).toBeInTheDocument();
+      expect(await screen.findByText('Confirmed')).toBeInTheDocument();
       expect(bodies).toHaveLength(1);
     });
   });
@@ -1632,7 +1632,7 @@ describe('PartnerMergeSuggestionPage', () => {
     it('says nothing of it once the suggestion is decided', async () => {
       await openFromSuggestDialog('pms-4', EXISTING);
 
-      expect(screen.getByText('Đã gộp')).toBeInTheDocument();
+      expect(screen.getByText('Đã xác nhận')).toBeInTheDocument();
       expect(screen.queryByText(EXISTING_TO_DECIDE)).not.toBeInTheDocument();
       expect(screen.queryByText(EXISTING_TO_WAIT)).not.toBeInTheDocument();
     });

@@ -16,6 +16,7 @@
 | 12 | Test bổ sung (`b85285b`): dòng nhật ký của lần từ chối gộp; trang so sánh che số của cá nhân | E12, H15 | `finny_be/test/partner-merge-suggestions.e2e-spec.ts`, `partner-masking.e2e-spec.ts` |
 | 13 | Theo đặc tả v0.4.0 (TASK-1298): máy chủ so mã xác nhận không phân biệt hoa thường; dòng nhắc bút toán đã ghi sổ, câu 1d, hai câu của danh sách trống; bấm lại "Thêm đề xuất" sau khi mất trả lời; người rời trang khi đang gộp vẫn nghe kết quả; lỗi hiện ngay, gộp xong mà mất trả lời thì vẫn ra kết quả | R04, R11, R14, H11, E06, E17 đến E20 | `partner-merge.rules.ts`, `finny_fe/src/features/partner/format.ts` (`formatPartnerMergeOutcome`, `getPartnerMergeErrorText`), `use-partner-merge-suggest-creation.ts`, `use-partner-merge-decision.ts`, `partner.json` của mọi ngôn ngữ |
 | 14 | Sổ và báo cáo sau khi gộp (QT-13.4 b, QT-13.5; phép quy đổi của TASK-1305, ca nghiệm thu phía FIN-03 ở TASK-1300) | E21, E22 | `finny_be/src/modules/journal/partner-merge-scope.service.ts`, `partner-merge-scope.rules.ts` |
+| 15 | Danh sách đề xuất gộp theo 4.1 bước 7 (TASK-1297): ô tìm, thứ tự theo trạng thái, "Đã xác nhận", chữ cột Căn cứ | H10, H16, E19, E23 | `finny_be/src/modules/partners/partner-merge-suggestions.service.ts`, `partner-search.service.ts` (`findMergeSuggestionIds`), `partner-merge-suggestion.view.ts`; `finny_fe/src/features/partner/merge-search-params.ts`, `format.ts`, `components/partner-merge-suggestion-toolbar.tsx`, `partner-search-box.tsx` |
 
 ## Quyết định kỹ thuật
 
@@ -46,6 +47,5 @@
 - Test thêm ngày 2026-12-11 (`364d919`): thêm đối tác mang mã của đối tác đã gộp (R13); thông báo kiểm soát có tài khoản ở ngân hàng nước ngoài (H14); lỗi giữa chừng lúc gộp ở máy chủ (R11).
 - Hợp đồng, đơn hàng, liên kết với hệ thống ngoài (QT-20): Finny chưa có.
 - Chuyển tệp đính kèm của đối tác bị gộp (4.9 bước 4, QT-13.3 a): đối tác chưa có phần Tệp đính kèm. Khi có thì làm trong `confirm` của `partner-merge-suggestions.service.ts`, cùng giao dịch với lần gộp.
-- Danh sách đề xuất gộp (4.1 bước 7): ô tìm theo mã hoặc tên của một trong hai đối tác, mới nhất ở trên khi lọc trạng thái khác Chờ xác nhận, tên trạng thái "Đã xác nhận" thay "Đã gộp".
 - Phần Lịch sử gộp ở trang chi tiết (4.3 bước 6) và việc mở phần đó sau khi gộp (4.9 bước 7). Bản ghi đã có: đề xuất Đã gộp giữ `decidedAt`, `keptPartnerId`, số chứng từ đã chuyển và bản chụp dữ liệu.
 - Tài khoản ngân hàng của đối tác đã gộp vẫn hiện Đang dùng trên trang của nó (Q17, đang để nguyên).

@@ -480,6 +480,8 @@ export const partnerMergeSuggestionSummarySchema = z.object({
   first: partnerMergeSuggestionPartnerRefSchema,
   second: partnerMergeSuggestionPartnerRefSchema,
   signals: z.array(z.enum(EPartnerDuplicateSignal)),
+  // A backend one release behind does not send it.
+  sharesInternalCompany: z.boolean().default(false),
   origin: z.enum(EPartnerMergeSuggestionOrigin),
   createdBy: userRefSchema.nullable(),
   createdAt: z.string(),

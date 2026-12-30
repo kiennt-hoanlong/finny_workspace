@@ -678,13 +678,14 @@
     "entry": "Merge suggestions",
     "entryCount": "Merge suggestions ({{total}})",
     "oldestFirst": "Oldest first",
+    "newestFirst": "Newest first",
     "firstPartner": "First partner",
     "secondPartner": "Second partner",
     "basis": "Basis: {{bases}}",
     "selected": "Selected",
     "status": {
       "PENDING": "Pending",
-      "MERGED": "Merged",
+      "MERGED": "Confirmed",
       "REJECTED": "Rejected"
     },
     "signal": {
@@ -696,6 +697,7 @@
       "PHONE": "Same phone",
       "EMAIL": "Same email"
     },
+    "sameInternalCompany": "Tax code (same company of the group)",
     "basisByOrigin": {
       "SYSTEM_SCAN": "System scan",
       "USER_SUGGESTED": "Suggested by a user",
@@ -707,6 +709,7 @@
       "CREATED_DESPITE_HINT": "Added despite a duplicate hint"
     },
     "list": {
+      "search": "Search by partner code or name",
       "count_one": "{{total}} suggestion",
       "count_other": "{{total}} suggestions",
       "deciderHint": "Only accountants and chief accountants see the confirm button",

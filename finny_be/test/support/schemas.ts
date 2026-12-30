@@ -305,6 +305,7 @@ const mergeSuggestionStatusSchema = z.enum([
 const mergeSuggestionSummaryFields = {
   id: z.uuid(),
   signals: z.array(z.enum(EPartnerDuplicateSignal)),
+  sharesInternalCompany: z.boolean(),
   origin: z.enum(EPartnerMergeSuggestionOrigin),
   createdBy: userRefSchema.nullable(),
   createdAt: z.iso.datetime(),

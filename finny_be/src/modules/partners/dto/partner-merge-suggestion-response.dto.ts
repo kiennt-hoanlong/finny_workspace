@@ -52,6 +52,12 @@ export class PartnerMergeSuggestionSummaryResponseDto implements IPartnerMergeSu
   })
   signals!: EPartnerDuplicateSignal[];
 
+  @ApiProperty({
+    description:
+      'Both partners are marked as the same company of the group, which counts as one tax code (QT-06 c).',
+  })
+  sharesInternalCompany!: boolean;
+
   @ApiProperty({ enum: EPartnerMergeSuggestionOrigin })
   origin!: EPartnerMergeSuggestionOrigin;
 
