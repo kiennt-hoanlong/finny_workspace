@@ -24,5 +24,7 @@ Các ô có giới hạn: Email 254, Họ và tên 200, Số điện thoại 30,
 
 | ID | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | --- | --- | --- | --- | --- |
-| H07 | Mục 6 dòng 8, MSG-CHUNG-20 | TASK-1571. Dán quá giới hạn vào mọi ô chữ có giới hạn ở biểu mẫu của FIN-01; dán chữ nhiều dòng. Kiểm: test frontend (`fin01-fields.test.tsx`, `limited-input.test.tsx`), test quét mã nguồn (`fin02-source.test.ts`), app thật | Ô giữ đúng giới hạn, dưới ô hiện câu MSG-CHUNG-20 nêu tên ô và số ký tự | PASS | artifacts/H07-buoc-1-dan-210-ky-tu.png, artifacts/H07-buoc-2-dan-nhieu-dong.png |
+| H07 | Mục 6 dòng 8, MSG-CHUNG-20 | TASK-1571. Dán quá giới hạn vào mọi ô chữ có giới hạn ở biểu mẫu của FIN-01; dán chữ nhiều dòng. Kiểm: test frontend (`fin01-fields.test.tsx`, `limited-input.test.tsx`, `login-attempt-list.test.tsx`, `payroll-confirmation.test.tsx`), test quét mã nguồn (`fin02-source.test.ts`), app thật | Ô giữ đúng giới hạn, dưới ô hiện câu MSG-CHUNG-20 nêu tên ô và số ký tự | PASS | artifacts/H07-buoc-1-dan-210-ky-tu.png, artifacts/H07-buoc-2-dan-nhieu-dong.png |
 | E04 | Mục 6 dòng 8 | TASK-1571. Kéo thả chữ vào ô, hoặc bàn phím chèn cả cụm chữ quá giới hạn. Kiểm: test frontend, app thật | Cắt và báo như khi dán; gõ từng ký tự thì vẫn không có câu báo | PASS |  |
+
+Ngoài H07: số CCCD, mã số thuế, số BHXH, số tài khoản ngân hàng. Đặc tả kiểm dạng số khi Lưu, không đặt số ký tự tối đa cho câu MSG-CHUNG-20; ba ô số cá nhân chỉ giữ 20 chữ số đầu và số quá dài bị từ chối khi Lưu.

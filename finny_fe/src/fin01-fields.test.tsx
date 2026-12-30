@@ -1,4 +1,5 @@
 import {
+  BANK_ACCOUNT_HOLDER_MAX_LENGTH,
   COMPANY_ADDRESS_MAX_LENGTH,
   COMPANY_CODE_MAX_LENGTH,
   COMPANY_NAME_MAX_LENGTH,
@@ -9,6 +10,7 @@ import {
   EMPLOYEE_CODE_MAX_LENGTH,
   EMPLOYEE_JOB_TITLE_MAX_LENGTH,
   EMPLOYEE_NAME_MAX_LENGTH,
+  LOGIN_PASSWORD_MAX_LENGTH,
   PASSWORD_MAX_LENGTH,
   PAYROLL_REQUEST_REASON_MAX_LENGTH,
   PHONE_MAX_LENGTH,
@@ -49,6 +51,8 @@ const FIELDS: [form: string, name: string, max: number, character?: string][] = 
   ['Sửa vai trò', 'Tên vai trò', ROLE_NAME_MAX_LENGTH],
   ['Sửa vai trò', 'Mô tả', ROLE_DESCRIPTION_MAX_LENGTH],
   ['Đề nghị đổi tài khoản nhận lương', 'Lý do', PAYROLL_REQUEST_REASON_MAX_LENGTH],
+  ['Đề nghị đổi tài khoản nhận lương', 'Tên chủ tài khoản', BANK_ACCOUNT_HOLDER_MAX_LENGTH],
+  ['Đổi mật khẩu', 'Mật khẩu hiện tại', LOGIN_PASSWORD_MAX_LENGTH],
   ['Đổi mật khẩu', 'Mật khẩu mới', PASSWORD_MAX_LENGTH],
 ];
 

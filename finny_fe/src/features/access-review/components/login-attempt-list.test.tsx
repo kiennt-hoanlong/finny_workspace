@@ -1,4 +1,4 @@
-import { ELoginAttemptResult, ELoginMethod } from '@finny/shared';
+import { ELoginAttemptResult, ELoginMethod, EMAIL_MAX_LENGTH } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -96,6 +96,18 @@ const chooseMethod = async (option: string) => {
 };
 
 describe('LoginAttemptList', () => {
+  it('says so when a paste into the email box is cut (US-10 H07, TASK-1571)', async () => {
+    renderAttempts();
+    const box = screen.getByRole('searchbox', { name: 'Tìm theo email' });
+    await userEvent.click(box);
+    await userEvent.paste('q'.repeat(EMAIL_MAX_LENGTH + 1));
+
+    expect(box).toHaveValue('q'.repeat(EMAIL_MAX_LENGTH));
+    expect(
+      await screen.findByText('Ô tìm tối đa 254 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+    ).toBeInTheDocument();
+  });
+
   it('shows each attempt with its time, email, user, result, reason and address, read only (H27)', async () => {
     const requests = renderAttempts();
 
