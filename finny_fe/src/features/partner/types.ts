@@ -92,6 +92,12 @@ export type TPartnerDetailAction = {
 } & ({ to: string } | { onSelect: () => void });
 
 /**
+ * What the address of a partner's page asks for besides showing the partner: "Sửa", "Đổi mã", "Ngừng
+ * dùng" or "Xóa", each by the name its refusal has in `record.merged` (MSG-CHUNG-05).
+ */
+export type TPartnerAddressCommand = 'save' | 'changeCode' | 'deactivate' | 'delete';
+
+/**
  * What the menu of an account row does (design 4.5): "Sửa" and "Xóa" open a dialog, the other
  * items send their change at once. Each item shows only to a user who may use it (QT-19 d, e).
  * A merged partner's accounts have no menu, nor do those of a user who may use no item.

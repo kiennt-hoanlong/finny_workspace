@@ -1,7 +1,6 @@
 export * from './access-review-page';
 export * from './accounting-page';
 export * from './app-layout';
-export * from './change-partner-code-page';
 export * from './change-password-page';
 export * from './companies-page';
 export * from './company-detail-page';
@@ -19,6 +18,7 @@ export * from './new-journal-entry-page';
 export * from './new-partner-page';
 export * from './not-found-page';
 export * from './partner-code-change-page';
+export * from './partner-command-page';
 export * from './partner-detail-page';
 export * from './partner-pages-layout';
 export * from './partner-merge-suggestion-page';

@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { EApiErrorCode, EAuditModule, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 
 import { useWritePermission } from '@/features/access';
-import { hasErrorCode } from '@/lib';
+import { hasErrorCode, useIsMounted } from '@/lib';
 
+import { getPartnerPath } from './config';
 import { useUpdatePartnerMutation } from './hooks';
 import { getPartnerErrorText, isPartnerOutOfDate } from './partner-error-text';
 import { partnerKeys } from './queries';
@@ -40,18 +42,28 @@ export interface IPartnerStatusAction {
  * title row, whose words follow the status, and the question "Ngừng dùng" asks first. Only a user
  * who holds the Delete cell of FIN-03 at an active working company changes a status (QT-19), so
  * `actions` is empty for anyone else, and for a merged partner, which no longer changes.
+ *
+ * `isAsked`: the address of the page is the one of "Ngừng dùng". The question opens by itself
+ * wherever the button would open it, so not for a partner that is not in use already.
  */
 export const usePartnerStatusAction = (
   partner: Pick<IPartner, 'id' | 'code' | 'status' | 'updatedAt'>,
+  isAsked = false,
 ): IPartnerStatusAction => {
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
   const toast = usePartnerToast();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const isMounted = useIsMounted();
   const canChange = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(
+    isAsked && canChange && partner.status === EPartnerStatus.Active,
+  );
   const closeDialog = (): void => {
     setIsDialogOpen(false);
+    // The address would open the question again.
+    if (isAsked && isMounted()) void navigate(getPartnerPath(partner.id), { replace: true });
   };
   const deactivation = useUpdatePartnerMutation((saved) => {
     closeDialog();

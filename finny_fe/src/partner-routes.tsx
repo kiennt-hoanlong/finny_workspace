@@ -1,10 +1,10 @@
 import { PARTNERS_PATH } from '@/features/partner';
 import {
-  ChangePartnerCodePage,
   EditPartnerPage,
   ImportPartnersPage,
   NewPartnerPage,
   PartnerCodeChangePage,
+  PartnerCommandPage,
   PartnerDetailPage,
   PartnerMergeSuggestionPage,
   PartnerMergeSuggestionsPage,
@@ -30,7 +30,9 @@ export const partnerPages: RouteObject[] = [
           { path: 'merge-suggestions/:suggestionId', element: <PartnerMergeSuggestionPage /> },
           { path: ':id', element: <PartnerDetailPage /> },
           { path: ':id/edit', element: <EditPartnerPage /> },
-          { path: ':id/change-code', element: <ChangePartnerCodePage /> },
+          { path: ':id/change-code', element: <PartnerCommandPage command="changeCode" /> },
+          { path: ':id/deactivate', element: <PartnerCommandPage command="deactivate" /> },
+          { path: ':id/delete', element: <PartnerCommandPage command="delete" /> },
         ],
       },
       // A code-change request needs no cell of FIN-03: the CEO who approves it may not see the

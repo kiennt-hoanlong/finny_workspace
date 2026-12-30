@@ -24,8 +24,8 @@ import {
   stubViewportWidth,
 } from '@/test-utils';
 
-import { ChangePartnerCodePage } from './change-partner-code-page';
 import { PartnerCodeChangePage } from './partner-code-change-page';
+import { PartnerCommandPage } from './partner-command-page';
 import { PartnerDetailPage } from './partner-detail-page';
 
 import type { IPartner, IPartnerCodeChange } from '@finny/shared';
@@ -55,7 +55,10 @@ const renderPartnerPage = (
   return renderWithProviders(
     <Routes>
       <Route element={<PartnerDetailPage />} path="catalogs/partners/:id" />
-      <Route element={<ChangePartnerCodePage />} path="catalogs/partners/:id/change-code" />
+      <Route
+        element={<PartnerCommandPage command="changeCode" />}
+        path="catalogs/partners/:id/change-code"
+      />
       <Route element={<PartnerCodeChangePage />} path="catalogs/partners/code-changes/:changeId" />
     </Routes>,
     { locale: 'vi', route },

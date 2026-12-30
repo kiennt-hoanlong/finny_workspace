@@ -321,12 +321,17 @@ describe('EditPartnerPage', () => {
     expect(bodies[0]).not.toHaveProperty('identityNo');
   });
 
-  it('sends a merged partner back to its own page: it can no longer change', async () => {
+  it('opens no form on a merged partner, and says where to edit instead (UC 4.2 S2a)', async () => {
     answerPartner(mergedPartner);
-    const { router } = renderAt('/catalogs/partners/pt-1/edit');
+    renderAt('/catalogs/partners/pt-1/edit');
 
-    expect(await screen.findByRole('link', { name: 'Open NCC0009 An Phat Group' })).toBeVisible();
-    expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1');
+    expect(
+      await screen.findByText(
+        'Partner NCC0001 is Merged, so it cannot be edited. Do this on the partner kept, NCC0009',
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open NCC0009 An Phat Group' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Edit partner' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 

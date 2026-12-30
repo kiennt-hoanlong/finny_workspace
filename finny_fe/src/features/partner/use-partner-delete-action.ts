@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router';
 import { useWritePermission } from '@/features/access';
 import { hasErrorCode, isApiError, useIsMounted } from '@/lib';
 
-import { PARTNERS_PATH } from './config';
+import { getPartnerPath, PARTNERS_PATH } from './config';
 import { useDeletePartnerMutation } from './hooks';
 import { getPartnerErrorText, isPartnerOutOfDate } from './partner-error-text';
 import { partnerKeys } from './queries';
@@ -61,9 +61,13 @@ const readBlock = (error: Error): TPartnerDeleteBlock | null =>
  * it asks, and what follows. Only a user who holds the Delete cell of FIN-03 at an active working
  * company deletes (QT-19), so `actions` is empty for anyone else, and for a merged partner. Once
  * the partner is gone the page leaves for the list, and "Back" does not lead to it again.
+ *
+ * `isAsked`: the address of the page is the one of "Xóa". The question opens by itself wherever the
+ * button would open it. Refused there, the page stays at the address, to say why.
  */
 export const usePartnerDeleteAction = (
   partner: Pick<IPartner, 'id' | 'code' | 'status'>,
+  isAsked = false,
 ): IPartnerDeleteAction => {
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
@@ -79,7 +83,8 @@ export const usePartnerDeleteAction = (
     toast.showDeleted(partner);
     if (isMounted()) leave();
   });
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const isOffered = canDelete && partner.status !== EPartnerStatus.Merged;
+  const [isDialogOpen, setIsDialogOpen] = useState(isAsked && isOffered);
   /** The refusal, with the status the partner had when it came. */
   const [blocked, setBlocked] = useState<{ by: TPartnerDeleteBlock; at: EPartnerStatus } | null>(
     null,
@@ -120,13 +125,14 @@ export const usePartnerDeleteAction = (
       setIsDialogOpen(true);
     },
   };
-  const isOffered = canDelete && partner.status !== EPartnerStatus.Merged;
 
   return {
     actions: isOffered ? [action] : [],
     isDialogOpen,
     closeDialog: () => {
       setIsDialogOpen(false);
+      // The address would open the question again.
+      if (isAsked) void navigate(getPartnerPath(partner.id), { replace: true });
     },
     remove,
     isDeleting: deletion.isPending,

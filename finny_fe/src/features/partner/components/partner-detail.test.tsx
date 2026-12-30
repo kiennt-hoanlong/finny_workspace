@@ -221,7 +221,10 @@ describe('PartnerDetailHeader', () => {
 describe('PartnerMergedNotice', () => {
   it('leads to the partner that was kept', () => {
     renderWithProviders(
-      <PartnerMergedNotice mergedInto={{ id: 'pt-9', code: 'NCC0009', name: 'An Phat Group' }} />,
+      <PartnerMergedNotice
+        code="NCC0001"
+        mergedInto={{ id: 'pt-9', code: 'NCC0009', name: 'An Phat Group' }}
+      />,
     );
 
     expect(
@@ -236,6 +239,7 @@ describe('PartnerMergedNotice', () => {
   it('says it in the words of UC 4.3 1a', () => {
     renderWithProviders(
       <PartnerMergedNotice
+        code="DT00131"
         mergedInto={{ id: 'pt-125', code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' }}
       />,
       { locale: 'vi' },

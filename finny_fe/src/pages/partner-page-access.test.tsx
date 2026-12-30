@@ -16,9 +16,9 @@ import {
   signInWith,
 } from '@/test-utils';
 
-import { ChangePartnerCodePage } from './change-partner-code-page';
 import { EditPartnerPage } from './edit-partner-page';
 import { NewPartnerPage } from './new-partner-page';
+import { PartnerCommandPage } from './partner-command-page';
 import { PartnerDetailPage } from './partner-detail-page';
 import { PartnerPagesLayout } from './partner-pages-layout';
 import { PartnersPage } from './partners-page';
@@ -44,7 +44,9 @@ const renderAt = (route: string, locale?: TLocale) =>
           <Route element={<NewPartnerPage />} path="new" />
           <Route element={<PartnerDetailPage />} path=":id" />
           <Route element={<EditPartnerPage />} path=":id/edit" />
-          <Route element={<ChangePartnerCodePage />} path=":id/change-code" />
+          <Route element={<PartnerCommandPage command="changeCode" />} path=":id/change-code" />
+          <Route element={<PartnerCommandPage command="deactivate" />} path=":id/deactivate" />
+          <Route element={<PartnerCommandPage command="delete" />} path=":id/delete" />
         </Route>
       </Route>
     </Routes>,
@@ -84,6 +86,8 @@ describe('the pages of the directory for a user without View (UC 4.1 4b)', () =>
     '/catalogs/partners/pt-1',
     '/catalogs/partners/pt-1/edit',
     '/catalogs/partners/pt-1/change-code',
+    '/catalogs/partners/pt-1/deactivate',
+    '/catalogs/partners/pt-1/delete',
   ])('refuses %s, reads no partner, and has the server log it once', async (route) => {
     const readPartners = vi.fn(() => HttpResponse.json(partnerFixture));
     server.use(http.get('*/partners', readPartners), http.get('*/partners/:id', readPartners));
@@ -207,7 +211,28 @@ describe('"Sửa đối tác" for the cells of the user (QT-19 d)', () => {
   });
 });
 
-describe('an administrator who opens "Thêm đối tác" or "Sửa đối tác" (UC 4.2 1a)', () => {
+describe('the addresses of "Ngừng dùng" and "Xóa" for the cells of the user (QT-19 e)', () => {
+  it.each(['/catalogs/partners/pt-1/deactivate', '/catalogs/partners/pt-1/delete'])(
+    'closes %s to a user without Delete, and does not read the partner',
+    async (path) => {
+      const readPartner = vi.fn(() => HttpResponse.json(partnerFixture));
+      server.use(http.get('*/partners/:id', readPartner));
+      const checks = recordScreenChecks();
+      signInWith(fin03Cells(EPermissionAction.Create, EPermissionAction.Update));
+      renderAt(path);
+
+      expect(await findRefusal(NO_ACCESS)).toBeInTheDocument();
+      await waitFor(() => {
+        expect(checks).toEqual([
+          { module: EAuditModule.Fin03, action: EPermissionAction.Delete, path },
+        ]);
+      });
+      expect(readPartner).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('an administrator who opens a page that changes the directory (UC 4.2 1a)', () => {
   const ADMINISTRATOR_REFUSED =
     'Users with the Administrator role cannot add, edit or delete partners. Ask an accountant';
 
@@ -229,6 +254,8 @@ describe('an administrator who opens "Thêm đối tác" or "Sửa đối tác" 
     ['/catalogs/partners/new', EPermissionAction.Create],
     ['/catalogs/partners/pt-1/edit', EPermissionAction.Update],
     ['/catalogs/partners/pt-1/change-code', EPermissionAction.Update],
+    ['/catalogs/partners/pt-1/deactivate', EPermissionAction.Delete],
+    ['/catalogs/partners/pt-1/delete', EPermissionAction.Delete],
   ])('says why at %s, and has the server log the refusal', async (path, action) => {
     const readPartner = vi.fn(() => HttpResponse.json(partnerFixture));
     server.use(http.get('*/partners/:id', readPartner));
@@ -244,19 +271,33 @@ describe('an administrator who opens "Thêm đối tác" or "Sửa đối tác" 
     expect(readPartner).not.toHaveBeenCalled();
   });
 
-  it.each(['/catalogs/partners/new', '/catalogs/partners/pt-1/change-code'])(
-    'says why at %s without View too, the cell the line then names (UC 4.2 1a)',
+  it.each([
+    '/catalogs/partners/new',
+    '/catalogs/partners/pt-1/edit',
+    '/catalogs/partners/pt-1/change-code',
+    '/catalogs/partners/pt-1/deactivate',
+    '/catalogs/partners/pt-1/delete',
+  ])('says why at %s without View too, the cell the line then names (UC 4.2 1a)', async (path) => {
+    const checks = recordScreenChecks();
+    signInAsAdministrator([]);
+    renderAt(path);
+
+    expect(await findRefusal(ADMINISTRATOR_REFUSED)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(checks).toEqual([
+        { module: EAuditModule.Fin03, action: EPermissionAction.View, path },
+      ]);
+    });
+  });
+
+  it.each(['/catalogs/partners', '/catalogs/partners/pt-1'])(
+    'gives the common refusal at %s, which changes nothing',
     async (path) => {
-      const checks = recordScreenChecks();
       signInAsAdministrator([]);
       renderAt(path);
 
-      expect(await findRefusal(ADMINISTRATOR_REFUSED)).toBeInTheDocument();
-      await waitFor(() => {
-        expect(checks).toEqual([
-          { module: EAuditModule.Fin03, action: EPermissionAction.View, path },
-        ]);
-      });
+      expect(await findRefusal(NO_ACCESS)).toBeInTheDocument();
+      expect(screen.queryByText(ADMINISTRATOR_REFUSED)).not.toBeInTheDocument();
     },
   );
 
