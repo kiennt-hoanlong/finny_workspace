@@ -58,7 +58,7 @@ Khung Figma: tệp `7PUbmoUj7hNky7AcbRKt8d`, trang "R0 · FIN-21 v0.3.0" (1665:6
 | Câu hỏi mở | 1. Issue #134: câu E1 hiện tại chỗ hay sau khi về Trang chủ như FIN-01 dòng 11 | — | Chờ trả lời; R34, R35, E43 giữ cách của US-16 |
 | Câu hỏi mở | 2. Issue #135: dòng có cột Phân hệ trống thì ai xem được giá trị sau | — | Chờ trả lời; R30 làm theo lựa chọn A |
 | Câu hỏi mở | 3. Issue #136: "Mở bản ghi" với loại đối tượng không có trang chi tiết riêng, và với bản ghi của pháp nhân khác pháp nhân đang làm việc | — | Chờ trả lời; chưa có case |
-| Câu hỏi mở | 5. Cột Bản ghi bị tác động giữ tên lúc ghi (chủ dự án chốt) hay hiện tên hiện tại như câu chữ đặc tả | — | Chờ trả lời; E46 |
+| Câu hỏi mở | 5. Issue #137: cột Bản ghi bị tác động giữ tên lúc ghi (chủ dự án chốt) hay hiện tên hiện tại như câu chữ đặc tả | — | Chờ trả lời; E46 |
 | Câu hỏi mở | 4. Issue #133: ô Thao tác có gồm các thao tác đã có trong code mà Danh sách thao tác không nêu | — | Chờ trả lời; H26 kiểm phần danh sách của đặc tả |
 | Câu hỏi mở | Issue #131: tên tiếng Việt của loại đối tượng và của trường | — | Trong lúc chờ lấy nhãn trên màn hình của phân hệ gốc; H45, H72 |
 
