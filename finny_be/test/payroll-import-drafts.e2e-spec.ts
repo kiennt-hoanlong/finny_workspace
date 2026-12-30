@@ -706,6 +706,31 @@ describe('The drafts of a payroll import (e2e)', () => {
     });
   });
 
+  describe('a draft the backend before v0.4.0 left in an import it cancelled', () => {
+    it('is only deleted: a cancelled import does not come back', async () => {
+      const draft = await bench.importRows();
+      await app.prisma.payrollImport.update({
+        where: { id: draft.id },
+        data: { status: 'CANCELLED' },
+      });
+      const { id, version } = await draftOf(draft.id, 'NV012');
+
+      for (const reply of [
+        await bench.journal.post(id, version),
+        await bench.api.post(draft.id, draft.version),
+      ]) {
+        expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.PayrollImportNotDraft]);
+      }
+      expect(await bench.creditOf('3341')).toBe(0);
+
+      expect((await bench.journal.remove(id, version)).status).toBe(204);
+      expect(await bench.readImport(draft.id)).toMatchObject({
+        status: EPayrollImportStatus.Cancelled,
+        draftCount: 2,
+      });
+    });
+  });
+
   describe('someone who may not see pay', () => {
     it('finds a draft by its description only while that names nobody (QT-59 d)', async () => {
       const { id } = await bench.importRows();

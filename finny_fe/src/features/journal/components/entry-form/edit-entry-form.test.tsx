@@ -107,6 +107,35 @@ describe('EditEntryForm', () => {
     expect(await screen.findByText('Đã lưu bút toán nháp')).toBeInTheDocument();
   });
 
+  it('keeps the date and the type of a draft made by a payroll import (UC 4.16 bước 5)', async () => {
+    const { sent } = renderDraft({
+      ...journalEntryDetailFixture,
+      payrollImport: { id: 'pi-2025-07', salaryMonth: '2025-07' },
+    });
+
+    expect(await screen.findByRole('textbox', { name: 'Ngày hạch toán' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Loại chứng từ' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Ngày chứng từ' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'Số chứng từ' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'Diễn giải' })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    // Both are sent as the draft has them: the server compares.
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      postingDate: journalEntryDetailFixture.postingDate,
+      documentTypeId: journalEntryDetailFixture.documentType?.id,
+    });
+  });
+
+  it('leaves both open on a draft made by hand', async () => {
+    renderDraft();
+
+    expect(await screen.findByRole('textbox', { name: 'Ngày hạch toán' })).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: 'Loại chứng từ' })).toBeEnabled();
+  });
+
   it('leads to the entry it saved and posted, though it reads it posted before the save is done', async () => {
     const { router } = renderDraft();
     let read = journalEntryDetailFixture;

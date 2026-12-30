@@ -43,6 +43,17 @@ export const findFileRefusal = (error: unknown, held: unknown): EApiErrorCode | 
     ? error.code
     : null;
 
+/** A sound workbook the backend cannot read: what to do about it is told apart (1307-q4). */
+const WORKBOOK_REFUSALS = [
+  EApiErrorCode.UploadWorkbookUnreadable,
+  EApiErrorCode.UploadWorkbookTooHeavy,
+  EApiErrorCode.UploadWorkbookLocked,
+] as const;
+
+/** The code whose sentence is in `workbook` of `common`; `null` for any other failure. */
+export const findWorkbookRefusal = (error: unknown): (typeof WORKBOOK_REFUSALS)[number] | null =>
+  WORKBOOK_REFUSALS.find((code) => hasErrorCode(error, code)) ?? null;
+
 export interface IUploadRefusal {
   kind: 'tooLarge' | 'notStored' | 'connectionLost';
   /** The file sent, for the sentence of a file too large. */

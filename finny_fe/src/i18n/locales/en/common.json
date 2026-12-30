@@ -311,5 +311,10 @@
   },
   "list": {
     "noMatch": "No matching results"
+  },
+  "workbook": {
+    "UPLOAD_WORKBOOK_UNREADABLE": "Finny cannot read this file. Open it in Excel, save it as .xlsx, then choose it again",
+    "UPLOAD_WORKBOOK_TOO_HEAVY": "Finny cannot read this file: it has rows or columns too far from the table. Delete them, save the file, then choose it again",
+    "UPLOAD_WORKBOOK_LOCKED": "Finny cannot read this file: a password opens it. Remove the password, save the file, then choose it again"
   }
 }

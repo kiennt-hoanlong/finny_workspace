@@ -1,4 +1,5 @@
 import {
+  EApiErrorCode,
   EPayrollFileIssueCode,
   EPayrollImportColumn,
   EPayrollImportSkipReason,
@@ -6,9 +7,13 @@ import {
   SALARY_MONTH_PATTERN,
 } from '@finny/shared';
 
+import { findWorkbookRefusal } from '@/features/stored-file';
+import { hasErrorCode, isApiError } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
+import { PAYROLL_FILE_MAX_MB } from './form-schemas';
 import { formatSalaryMonth } from './format';
+import { readPayrollFileIssue } from './issues';
 
 import type {
   IPayrollFileIssue,
@@ -52,6 +57,31 @@ export const formatFileIssue = (
     default:
       return t(`fileIssue.${code}`);
   }
+};
+
+const PAYLOAD_TOO_LARGE = 413;
+
+/** Why nothing of the file sent was taken in (2a); `null` for a refusal of anything else. */
+export const formatFileRefusal = (
+  t: TFunction<'payrollImport'>,
+  error: Error,
+  { name }: File,
+): string | null => {
+  if (hasErrorCode(error, EApiErrorCode.UploadFileTypeNotAllowed)) {
+    return t('dialog.file.wrongType', { name });
+  }
+  if (hasErrorCode(error, EApiErrorCode.UploadFileInvalid)) return t('dialog.file.unreadable');
+  const workbookRefusal = findWorkbookRefusal(error);
+  if (workbookRefusal) return t(`common:workbook.${workbookRefusal}`);
+  // A proxy in between may refuse it first, in words of its own.
+  if (
+    hasErrorCode(error, EApiErrorCode.UploadFileTooLarge) ||
+    isApiError(error, PAYLOAD_TOO_LARGE)
+  ) {
+    return t('dialog.file.tooLarge', { name, size: PAYROLL_FILE_MAX_MB });
+  }
+  const issue = readPayrollFileIssue(error);
+  return issue && formatFileIssue(t, issue);
 };
 
 /**

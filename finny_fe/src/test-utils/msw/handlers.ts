@@ -139,11 +139,13 @@ import {
 import {
   composePayrollImportEntryPage,
   payrollImportDetailFixtures,
+  payrollImportErrorRowsFixture,
   payrollImportFileFixture,
   payrollImportFixture,
   payrollImportPageFixture,
   payrollImportTemplateFixture,
   toCancelledPayrollImport,
+  toPayrollImport,
   toPostedPayrollImport,
 } from './payroll-import-fixtures';
 import {
@@ -539,6 +541,12 @@ export const handlers = [
     answerPayrollImport(params.id, composePayrollImportEntryPage),
   ),
   http.get('*/payroll-imports/:id/file', () => new HttpResponse(payrollImportFileFixture, XLSX)),
+  http.post('*/payroll-imports/:id/error-rows', () =>
+    HttpResponse.json(payrollImportErrorRowsFixture),
+  ),
+  http.post<{ id: string }>('*/payroll-imports/:id/entries/:entryId/dismiss-mark', ({ params }) =>
+    answerPayrollImport(params.id, toPayrollImport),
+  ),
   // The commands answer with the import of the path, in the state each one leads to.
   http.post<{ id: string }>('*/payroll-imports/:id/post', ({ params }) =>
     answerPayrollImport(params.id, toPostedPayrollImport),

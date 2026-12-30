@@ -27,6 +27,7 @@ import { FileStorageService } from '../src/storage/file-storage.service';
 import { createCompany, grantRole } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { composeCompoundFile, composeWorkbookZip } from './support/documents';
 import { IClerk, journalApi, lineOf, registerClerk } from './support/journal-books';
 import { amendCheckSchema } from './support/journal-corrections';
 import {
@@ -379,6 +380,20 @@ describe('Payroll imports (e2e)', () => {
         EApiErrorCode.UploadFileInvalid,
       ],
       ['an empty file', 'luong.xlsx', Buffer.alloc(0), 400, EApiErrorCode.UploadFileInvalid],
+      [
+        'a workbook without its sheets',
+        'luong.xlsx',
+        composeWorkbookZip('xlsx'),
+        400,
+        EApiErrorCode.UploadWorkbookUnreadable,
+      ],
+      [
+        'a workbook a password opens',
+        'luong.xlsx',
+        composeCompoundFile('EncryptedPackage'),
+        400,
+        EApiErrorCode.UploadWorkbookLocked,
+      ],
       [
         'an old Excel file',
         'luong.xls',

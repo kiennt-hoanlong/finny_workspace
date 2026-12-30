@@ -51,8 +51,8 @@ interface ICancelledImport {
  * The import row: held while it is acted on, and moved to its next status.
  *
  * An import is posted from its first entry on. How far it is ("Đã ghi sổ một phần") is told by its
- * drafts, counted when it is read; what else the status should follow is still to be settled (câu 7
- * of the questions of v0.4.0).
+ * drafts, counted when it is read; what else the status should follow is still to be settled
+ * (1307-q2).
  */
 @Injectable()
 export class PayrollImportStateService {
@@ -168,13 +168,20 @@ export class PayrollImportStateService {
     }));
   }
 
-  /** Entries of the import went into the books, all of its drafts or some of them. */
+  /**
+   * Entries of the import went into the books, all of its drafts or some of them. One cancelled stays
+   * so: the backend before v0.4.0 leaves its drafts there when it cancels an import posted in part
+   * (docs/operations.md, section 5).
+   */
   async markPosted(
     tx: TTx,
     { companyId, actorId, at }: IPayrollImportActor,
     { id, status, version }: Pick<ILockedPayrollImport, 'id' | 'status' | 'version'>,
     posting: TPayrollPosting,
   ): Promise<IAuditEntry> {
+    if (status === EPayrollImportStatus.Cancelled) {
+      throw payrollImportErrors.notDraft();
+    }
     const moved = await tx.payrollImport.updateMany({
       where: { id, companyId, status, version },
       data: {

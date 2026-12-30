@@ -969,6 +969,15 @@ export const EApiErrorCode = {
   UploadFileTypeNotAllowed: 'UPLOAD_FILE_TYPE_NOT_ALLOWED',
   /** MSG-CHUNG-27: not what its name says, or it cannot be opened. */
   UploadFileInvalid: 'UPLOAD_FILE_INVALID',
+  /**
+   * A workbook to be read (FIN-13 UC 4.16 and 4.17, 2a) that Excel opens and Finny cannot read, as
+   * another program wrote it. Saved again in Excel, it can. `mentions`: the name, here and below.
+   */
+  UploadWorkbookUnreadable: 'UPLOAD_WORKBOOK_UNREADABLE',
+  /** As above, for one made too heavy to read by a cell filled in far away from its table. */
+  UploadWorkbookTooHeavy: 'UPLOAD_WORKBOOK_TOO_HEAVY',
+  /** As above, for one that a password opens. */
+  UploadWorkbookLocked: 'UPLOAD_WORKBOOK_LOCKED',
   /** UC 4.2 nhánh 1c, issue #25 câu 9: a cash source waiting for the CEO uses the account. */
   AccountUsedByPendingCashSource: 'ACCOUNT_USED_BY_PENDING_CASH_SOURCE',
   /** FIN-02 UC 4.16 3a (MSG-CHUNG-24). `mentions`: the code, the company. */
