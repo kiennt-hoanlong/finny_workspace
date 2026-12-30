@@ -9,7 +9,6 @@ import { useEntryImportMarkText } from '../../entry-import-text';
 import { useDraftIssueText } from '../../import-issue-text';
 import styles from './entry-marks.module.css';
 import { useDismissImportMark } from './use-dismiss-import-mark';
-import { useFocusAfterDismissal } from './use-focus-after-dismissal';
 
 import type { TJournalEntryImportMark } from '@finny/shared';
 
@@ -19,9 +18,8 @@ import type { TEntryGaps } from './entry-marks-context';
 const EntryMark = ({ mark }: { mark: TJournalEntryImportMark }) => {
   const { t } = useTranslation('entryImport');
   const tellMark = useEntryImportMarkText();
-  const { dismiss, isPending } = useDismissImportMark(mark);
+  const { dismiss, isPending, buttonRef } = useDismissImportMark(mark);
   useFocusAfterSend(isPending);
-  const buttonRef = useFocusAfterDismissal(isPending);
   const sentence = tellMark(mark);
 
   return (
