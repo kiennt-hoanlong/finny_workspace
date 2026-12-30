@@ -443,7 +443,7 @@ describe('every page that needs a cell (FIN-01 mục 6 dòng 11, QT-34 h)', () =
       expect(checks).toHaveLength(1);
       expect(checks[0]?.path).toBe(LEADS_ON.get(path) ?? path);
       const pageReads = calls.filter((call) =>
-        /^GET \/(accounts|accounting|cash|currencies|default|expense|fiscal|general|journal|ledger|misa|numbering|partners|partner-(import|merge)|payroll-imports|projects|report|sample|trial|voucher|balance)/.test(
+        /^(GET|POST) \/(accounts|accounting|cash|currencies|default|entry-imports|expense|fiscal|general|journal|ledger|misa|numbering|partners|partner-(import|merge)|payroll-imports|projects|report|sample|trial|voucher|balance)/.test(
           call,
         ),
       );
@@ -476,6 +476,11 @@ describe('a page the server refuses to read, open by a session read before (QT-3
         if (pathname.endsWith('/approvals/access')) return HttpResponse.json({ isVisible: false });
         // Asked by the frame, of everyone.
         if (pathname.includes('/me/')) return HttpResponse.json({}, { status: 404 });
+        isRefused = true;
+        return refuse();
+      }),
+      // The check of a file of entries is read by sending the choices made on its page.
+      http.post('*/api/backend/entry-imports/checks/:id/review', () => {
         isRefused = true;
         return refuse();
       }),

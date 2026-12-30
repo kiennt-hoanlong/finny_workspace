@@ -68,6 +68,7 @@ describe('AccountingPage', () => {
       'Bút toán nháp',
       'Đối soát',
       'Lương nhập bù',
+      'Bút toán nhập bù',
     ]);
 
     const drafts = await tileOf('Bút toán nháp');
@@ -96,6 +97,15 @@ describe('AccountingPage', () => {
       'href',
       '/ledger/payroll-imports',
     );
+
+    const entries = await tileOf('Bút toán nhập bù');
+    expect(entries).toHaveTextContent(
+      'Bút toán nhập bùNhập bút toán các kỳ từ 07/2025 tới 12/2026 từ Excel. Bấm để mở danh sách lần nhập2 lần nhậpMở',
+    );
+    expect(within(entries).getByRole('link', { name: 'Mở Bút toán nhập bù' })).toHaveAttribute(
+      'href',
+      '/ledger/entry-imports',
+    );
   });
 
   it('has no "Thêm bút toán" for someone with View only (QT-61 c)', async () => {
@@ -106,7 +116,7 @@ describe('AccountingPage', () => {
     expect(screen.queryByRole('link', { name: 'Thêm bút toán' })).not.toBeInTheDocument();
   });
 
-  it('has "Lương nhập bù" only for who may create, post or amend entries (UC 4.7 bước 12)', async () => {
+  it('has the two kinds of imports only for who may create, post or amend entries (UC 4.7 bước 12)', async () => {
     signInWith(VIEW, mindraFixture);
     renderPage();
 
@@ -159,6 +169,9 @@ describe('AccountingPage', () => {
     );
     expect(await tileOf('Lương nhập bù')).toHaveTextContent(
       'Lương nhập bùBấm để mở danh sách lần nhập bảng lương0 lần nhậpMở',
+    );
+    expect(await tileOf('Bút toán nhập bù')).toHaveTextContent(
+      'Bút toán nhập bùBấm để mở danh sách lần nhập bút toán0 lần nhậpMở',
     );
     expect(screen.getByText('Kế toán · Mindra')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Kỳ' })).not.toBeInTheDocument();
