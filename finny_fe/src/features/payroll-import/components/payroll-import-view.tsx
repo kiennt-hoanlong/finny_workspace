@@ -5,6 +5,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { hasErrorCode, isApiError } from '@/lib';
 
 import { usePayrollImportQuery } from '../hooks';
+import { dropMarkIssues } from '../post-outcome';
 import { PayrollColumnTotals } from './payroll-column-totals';
 import { PayrollImportEntries } from './payroll-import-entries';
 import { PayrollImportHeader } from './payroll-import-header';
@@ -40,13 +41,17 @@ const PayrollImportScreen = ({ detail }: { detail: IPayrollImportDetail }) => {
   const [outcome, setOutcome] = useState<IPayrollPostOutcome | null>(null);
   // Once no draft is left there is nothing more to put right.
   const held = detail.draftCount > 0 ? outcome : null;
+  const forgetMark = (entryId: string): void =>
+    setOutcome((last) => (last === null ? null : dropMarkIssues(last, entryId)));
 
   return (
     <div className={styles.screen}>
       <PayrollImportHeader detail={detail} onHeld={setOutcome} />
       <PayrollImportNotice detail={detail} outcome={held} />
       {held ? <PayrollPostIssues issues={held.issues} /> : null}
-      {detail.marks.length > 0 ? <PayrollImportMarks detail={detail} /> : null}
+      {detail.marks.length > 0 ? (
+        <PayrollImportMarks detail={detail} onDismissed={forgetMark} />
+      ) : null}
       {detail.entryCount > 0 ? <PayrollImportEntries detail={detail} /> : null}
       {detail.skipped.length > 0 ? <PayrollSkippedEmployees detail={detail} /> : null}
       {detail.employeeCount > 0 ? <PayrollColumnTotals totals={detail.columnTotals} /> : null}

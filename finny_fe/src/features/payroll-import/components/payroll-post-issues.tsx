@@ -9,7 +9,7 @@ import type { IJournalIssue } from '@finny/shared';
 
 /**
  * "Lỗi khi ghi sổ" (UC 4.16, 5a): what keeps each draft that "Ghi sổ lần nhập" left behind. It lasts
- * as long as the page: pressing the button again brings it back.
+ * as long as the page, but for a mark taken off since: pressing the button again brings it back.
  */
 export const PayrollPostIssues = ({ issues }: { issues: IJournalIssue[] }) => {
   const { t } = useTranslation('payrollImport');
