@@ -89,6 +89,56 @@ describe('readWorkbook', () => {
     SLOW_TEST_MS,
   );
 
+  it.each([
+    ['Excel', ''],
+    ['a program that puts a prefix before each name', 'x:'],
+  ])(
+    'tells a broken cell from an empty one in a file of %s',
+    async (_name, prefix) => {
+      const cells: [attributes: string, content: string][] = [
+        // A lookup that found nothing, and an error pasted as a value.
+        ['t="e"', '<f>VLOOKUP(A9,B:C,2,0)</f><v>#N/A</v>'],
+        ['s="0" t="e"', '<v>#DIV/0!</v>'],
+        // Formulas saved without what they come to.
+        ['', '<f>1+1</f><v></v>'],
+        ['', '<f>1+1</f><v/>'],
+        ['t="str"', '<f>A9&amp;B9</f>'],
+        // Sound ones: one that comes to an empty text, a number, a text, and no formula at all.
+        ['t="str"', '<f>IF(A9="","",A9)</f><v></v>'],
+        ['', '<f>1+1</f><v>2</v>'],
+        ['t="str"', '<f>B9</f><v>Phiếu chi</v>'],
+        ['t="inlineStr"', '<is><t>Phiếu thu</t></is>'],
+      ];
+      const row = cells.map(
+        ([attributes, content], index) =>
+          `<c r="${String.fromCharCode(65 + index)}1" ${attributes}>${content}</c>`,
+      );
+      const rows = `<row r="1">${row.join('')}</row><row r="2"><c r="A2" t="e"><v>#REF!</v></c></row>`;
+      const bytes = composeRawWorkbook(rows.replaceAll(/<(\/?)/g, `<$1${prefix}`));
+
+      const { sheets } = await readWorkbook(bytes, LIMITS);
+
+      expect(sheets).toMatchObject([
+        {
+          filledRowCount: 2,
+          rows: [
+            [
+              { error: '#N/A' },
+              { error: '#DIV/0!' },
+              ...[{ error: '' }, { error: '' }, { error: '' }],
+              null,
+              2,
+              'Phiếu chi',
+              'Phiếu thu',
+            ],
+            [{ error: '#REF!' }, ...Array.from({ length: 8 }, () => null)],
+          ],
+        },
+      ]);
+    },
+    SLOW_TEST_MS,
+  );
+
   it(
     'gives the reader none of the settings of the process, its keys above all',
     async () => {

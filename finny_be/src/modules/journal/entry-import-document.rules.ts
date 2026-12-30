@@ -146,6 +146,16 @@ const findOpenAsks = ({ row: { rowNo }, asks }: IEntryImportCheckedRow): TEntryI
     .filter(({ isAnswered }) => !isAnswered)
     .map((ask) => ({ rowNo, code: ask.code, params: askParams(ask) }));
 
+/** The account in such a cell cannot be asked for: the file is corrected first. */
+const CELL_FAULTS: readonly EEntryImportFaultCode[] = [
+  EEntryImportFaultCode.CellInError,
+  EEntryImportFaultCode.FormulaWithoutValue,
+  EEntryImportFaultCode.MisaAccountTooLong,
+];
+
+const findRowsToCorrect = (faults: readonly TEntryImportFault[]): ReadonlySet<number> =>
+  new Set(faults.filter(({ code }) => CELL_FAULTS.includes(code)).map(({ rowNo }) => rowNo));
+
 /** Each row makes two lines, and an entry has its limit of them. */
 const findSizeFaults = (rows: readonly IEntryImportRow[]): TEntryImportFault[] => {
   const [first] = rows;
@@ -255,11 +265,12 @@ const checkDocument = (
   ].sort((a, b) => a.rowNo - b.rowNo);
   const isTooLong = faults.some(({ code }) => code === EEntryImportFaultCode.DocumentNumberTooLong);
   const isTaken = faults.length === 0;
+  const toCorrect = findRowsToCorrect(faults);
   return {
     documentNumber: isTooLong ? null : orNull(firstRow?.documentNumber ?? ''),
     rows,
     faults,
-    openAsks: rows.flatMap(findOpenAsks),
+    openAsks: rows.filter(({ row }) => !toCorrect.has(row.rowNo)).flatMap(findOpenAsks),
     reminders:
       isTaken && firstRow !== undefined
         ? others.flatMap((row) => compareWithFirst(firstRow, row))

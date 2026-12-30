@@ -1,5 +1,6 @@
+import { types } from 'node:util';
 import { formatDay } from '../../common/rules/calendar';
-import { TWorkbookCell } from '../../storage/workbook-reader';
+import { isBrokenCell, TWorkbookCell } from '../../storage/workbook-reader';
 
 /** A cell of a day or of an amount. */
 export interface IReadCell {
@@ -15,12 +16,27 @@ export interface IReadCell {
 /** Excel on a Mac may save accents apart from their letter; two spaces look like one. */
 export const tidyText = (text: string): string => text.normalize('NFC').replace(/\s+/g, ' ').trim();
 
-const toDayText = (day: Date): string => formatDay(day.toISOString().slice(0, 10));
+const DAY_LENGTH = 'YYYY-MM-DD'.length;
 
-/** The cell as text: the number of an account may be typed as a number, and stays one of digits. */
+/**
+ * The day of a cell formatted as one; `null` for any other, and for a number no calendar goes to.
+ * Not by `instanceof`: Jest has a `Date` of its own, and this one comes from outside it.
+ */
+const dayOf = (cell: TWorkbookCell | undefined): string | null => {
+  if (!types.isDate(cell) || Number.isNaN(cell.getTime())) return null;
+  const [day = ''] = cell.toISOString().split('T');
+  // Past the year 9999 there are more digits.
+  return day.length === DAY_LENGTH ? day : null;
+};
+
+/**
+ * The cell as text: the number of an account may be typed as a number, and stays one of digits. A
+ * broken cell reads as an empty one, here and below: `IEntryImportRow.brokenCells` tells them apart.
+ */
 export const readText = (cell: TWorkbookCell | undefined): string => {
-  if (cell === null || cell === undefined) return '';
-  return tidyText(cell instanceof Date ? toDayText(cell) : String(cell));
+  if (cell === null || cell === undefined || isBrokenCell(cell)) return '';
+  const day = dayOf(cell);
+  return tidyText(day === null ? String(cell) : formatDay(day));
 };
 
 /** As typed, but for the spaces around it: the number of a document is kept as MISA has it. */
@@ -45,7 +61,7 @@ const parseDay = (text: string): string | null => {
  */
 export const readDay = (cell: TWorkbookCell | undefined): IReadCell => {
   const text = readText(cell);
-  return { text, value: cell instanceof Date ? cell.toISOString().slice(0, 10) : parseDay(text) };
+  return { text, value: dayOf(cell) ?? parseDay(text) };
 };
 
 /** Excel keeps this many digits of a number: what a formula leaves past them is noise. */

@@ -1,6 +1,6 @@
 import { crc32, inflateRawSync } from 'node:zlib';
 import type { IZipEntry } from './workbook-check';
-import type { TWorkbookReading } from './workbook-reader';
+import type { TWorkbookCell, TWorkbookReading } from './workbook-reader';
 
 /** The file, what its table says it holds, and its limits, as `workbook-reader.ts` sends them. */
 interface IAsk {
@@ -55,6 +55,64 @@ const inflate = (packed: Buffer, room: number): Buffer | null => {
   }
 };
 
+/** What only the part of a sheet has in it, whatever the file calls that part. */
+const SHEET_ELEMENT = 'sheetData';
+// What a sheet is made of. Programs other than Excel may put a prefix before a name: `<x:c r="A1">`.
+/** A cell with something in it: its prefix, its attributes, and what is in it. */
+const CELL = /<((?:\w+:)?)c\s([^<>]*[^<>/])>([\s\S]*?)<\/\1c>/g;
+const FORMULA = /<(?:\w+:)?f[\s/>]/;
+const VALUE = /<(?:\w+:)?v(?:\s[^<>]*|\/)?>([^<]*)/;
+const ERROR_TYPE = /\bt=["']e["']/;
+const TEXT_TYPE = /\bt=["']str["']/;
+const ADDRESS = /\br=["'][A-Z]+\d+["']/;
+
+/** Before the error of a broken cell that was made a text: a private character, which nobody types. */
+const MARK = '\uE000';
+/** The same as the text of its bytes. */
+const MARK_BYTES = Buffer.from(MARK).toString('latin1');
+
+/** The `error` of a broken cell, as `IWorkbookBrokenCell` has it; `null` for a sound one. */
+const findError = (attributes: string, content: string): string | null => {
+  const value = VALUE.exec(content)?.[1];
+  if (ERROR_TYPE.test(attributes)) {
+    return value?.trim() ?? '';
+  }
+  // `=IF(A2="","",A2)` may come to an empty text, which has its element with nothing in it.
+  const isEmptyText = value !== undefined && TEXT_TYPE.test(attributes);
+  return FORMULA.test(content) && !value?.trim() && !isEmptyText ? '' : null;
+};
+
+/**
+ * The library takes a broken cell for an empty one, so each is made a text here, its error after
+ * `MARK`. The bytes are read as Latin-1, where each is a character, whatever they stand for.
+ */
+const markBrokenCells = (sheet: Buffer): Buffer => {
+  const xml = sheet.toString('latin1');
+  if (!FORMULA.test(xml) && !ERROR_TYPE.test(xml)) {
+    return sheet;
+  }
+  const pieces: Buffer[] = [];
+  let at = 0;
+  for (const match of xml.matchAll(CELL)) {
+    const [cell, prefix = '', attributes = '', content = ''] = match;
+    const error = findError(attributes, content);
+    if (error !== null) {
+      const address = ADDRESS.exec(attributes)?.[0] ?? '';
+      const text = `<${prefix}v>${MARK_BYTES}${error}</${prefix}v>`;
+      pieces.push(
+        sheet.subarray(at, match.index),
+        Buffer.from(`<${prefix}c ${address} t="str">${text}</${prefix}c>`, 'latin1'),
+      );
+      at = match.index + cell.length;
+    }
+  }
+  return at === 0 ? sheet : Buffer.concat([...pieces, sheet.subarray(at)]);
+};
+
+/** A cell as the library gives it, a broken one told apart again. */
+const toCell = (cell: string | number | boolean | Date | null): TWorkbookCell =>
+  typeof cell === 'string' && cell.startsWith(MARK) ? { error: cell.slice(MARK.length) } : cell;
+
 /** The parts by the table of the file; `null` when there is no room for them all. */
 const takeParts = ({ bytes, entries, memoryLimitBytes }: IAsk): TPart[] | null => {
   const file = Buffer.from(bytes);
@@ -68,7 +126,8 @@ const takeParts = ({ bytes, entries, memoryLimitBytes }: IAsk): TPart[] | null =
     const packedAt =
       headAt + ZIP_HEAD_BYTES + file.readUInt16LE(lengthsAt) + file.readUInt16LE(lengthsAt + 2);
     const packed = file.subarray(packedAt, packedAt + packedBytes);
-    const part = packing === STORED ? packed : inflate(packed, room);
+    const unpacked = packing === STORED ? packed : inflate(packed, room);
+    const part = unpacked?.includes(SHEET_ELEMENT) ? markBrokenCells(unpacked) : unpacked;
     if (part === null || part.length > room) {
       return null;
     }
@@ -124,7 +183,8 @@ const read = async (ask: IAsk): Promise<TWorkbookReading> => {
   return {
     sheets: sheets.map(({ sheet, data }) => {
       const filledRowCount = data.filter((row) => row.some((cell) => cell !== null)).length;
-      const rows = filledRowCount > ask.maxFilledRows ? null : data;
+      const rows =
+        filledRowCount > ask.maxFilledRows ? null : data.map((cells) => cells.map(toCell));
       return { name: sheet, filledRowCount, rows };
     }),
     refusal: null,

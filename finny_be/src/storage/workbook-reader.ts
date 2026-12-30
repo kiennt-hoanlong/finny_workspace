@@ -3,8 +3,19 @@ import { extname, join } from 'node:path';
 import { TurnQueue } from '../common/concurrency/turn-queue';
 import { IZipEntry, readZipEntries } from './workbook-check';
 
-/** Text is trimmed and never empty; a day is midnight UTC; a formula in error reads as `null`. */
-export type TWorkbookCell = string | number | boolean | Date | null;
+/**
+ * A cell that is not empty and has no value to read. `error`: what Excel shows in it, "#N/A"; empty
+ * for a formula that another program saved without what it comes to.
+ */
+export interface IWorkbookBrokenCell {
+  error: string;
+}
+
+/** Text is trimmed and never empty; a day is midnight UTC. */
+export type TWorkbookCell = string | number | boolean | Date | IWorkbookBrokenCell | null;
+
+export const isBrokenCell = (cell: TWorkbookCell | undefined): cell is IWorkbookBrokenCell =>
+  typeof cell === 'object' && cell !== null && 'error' in cell;
 
 export interface IWorkbookSheet {
   name: string;

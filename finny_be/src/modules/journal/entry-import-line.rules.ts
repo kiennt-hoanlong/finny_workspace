@@ -157,7 +157,11 @@ const fillFundSource = (
   const isCurrencyToCome = entryCurrency === ACCOUNTING_CURRENCY && isForeignCashAccount(account);
   return currencies.includes(fundSource.currencyCode) || isCurrencyToCome
     ? takes(fundSource.id)
-    : lacks(M.FundSourceOfOtherCurrency, { fundSourceCode, currencyCode: entryCurrency });
+    : lacks(M.FundSourceOfOtherCurrency, {
+        fundSourceCode,
+        fundSourceCurrency: fundSource.currencyCode,
+        currencyCode: entryCurrency,
+      });
 };
 
 /** 2n, 2o. */

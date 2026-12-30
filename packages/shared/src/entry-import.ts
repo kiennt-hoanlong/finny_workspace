@@ -108,6 +108,10 @@ export interface IEntryImportFinding<TCode extends string> {
 
 /** "Lý do bỏ qua chứng từ": every row of the document is left out, the others are taken in. */
 export const EEntryImportFaultCode = {
+  /** The cell shows an error of Excel. `column`: its header, `error`: "#N/A". */
+  CellInError: 'CELL_IN_ERROR',
+  /** The cell has a formula, and the file does not say what it comes to. `column`: its header. */
+  FormulaWithoutValue: 'FORMULA_WITHOUT_VALUE',
   /** 2b: empty, or not a day written dd/mm/yyyy. */
   DocumentDateInvalid: 'DOCUMENT_DATE_INVALID',
   /** 2b: the posting date is empty, so this day is it. `date`, `from`, `to`. */
@@ -124,6 +128,8 @@ export const EEntryImportFaultCode = {
   DocumentNumberTooLong: 'DOCUMENT_NUMBER_TOO_LONG',
   /** 2q. `length`, `max`. */
   DescriptionTooLong: 'DESCRIPTION_TOO_LONG',
+  /** As 2q. `length`, `max`. */
+  MisaAccountTooLong: 'MISA_ACCOUNT_TOO_LONG',
   /** 2q. `length`, `max`. */
   FundSourceTooLong: 'FUND_SOURCE_TOO_LONG',
   /** 2d: not above 0, or not whole dong. */
@@ -214,7 +220,10 @@ export const EEntryImportMarkCode = {
   FundSourceUnusable: 'FUND_SOURCE_UNUSABLE',
   /** 2o. `fundSourceCode`, `accountCode`. */
   FundSourceOfOtherAccount: 'FUND_SOURCE_OF_OTHER_ACCOUNT',
-  /** Its money is in neither dong nor the currency of the entry, `currencyCode`. `fundSourceCode`. */
+  /**
+   * Its money, `fundSourceCurrency`, is neither dong nor that of the entry, `currencyCode`.
+   * `fundSourceCode`.
+   */
   FundSourceOfOtherCurrency: 'FUND_SOURCE_OF_OTHER_CURRENCY',
   /** 2o. `departmentCode`. */
   DepartmentUnusable: 'DEPARTMENT_UNUSABLE',

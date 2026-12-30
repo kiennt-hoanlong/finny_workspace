@@ -3,12 +3,14 @@ import {
   CASH_SOURCE_CODE_MAX_LENGTH,
   countCharacters,
   DOCUMENT_NUMBER_MAX_LENGTH,
+  EEntryImportColumn,
   EEntryImportFaultCode,
   FOREIGN_AMOUNT_DECIMALS,
   FOREIGN_AMOUNT_MAX_DIGITS,
   IAccountingCatchUpRange,
   JOURNAL_AMOUNT_MAX_DIGITS,
   JOURNAL_DESCRIPTION_MAX_LENGTH,
+  MISA_ACCOUNT_CODE_MAX_LENGTH,
   TEntryImportFault,
 } from '@finny/shared';
 import { IReadCell } from './entry-import-cells';
@@ -33,9 +35,23 @@ const faultIf = (
 
 const isWrong = ({ text, value }: IReadCell): boolean => text !== '' && value === null;
 
+const isBroken = ({ brokenCells }: IEntryImportRow, column: EEntryImportColumn): boolean =>
+  brokenCells.some((cell) => cell.column === column);
+
+/** A cell that shows an error is not an empty one: what the document has there is not known. */
+const findBrokenCellFaults = ({ brokenCells }: IEntryImportRow): TFault[] =>
+  brokenCells.map(({ header: column, error }): TFault =>
+    error === ''
+      ? { code: EEntryImportFaultCode.FormulaWithoutValue, params: { column } }
+      : { code: EEntryImportFaultCode.CellInError, params: { column, error } },
+  );
+
 /** The document date, unless the file gives another; `null` when the one that counts is wrong. */
-export const postingDayOf = ({ documentDate, postingDate }: IEntryImportRow): string | null =>
-  postingDate.text === '' ? documentDate.value : postingDate.value;
+export const postingDayOf = (row: IEntryImportRow): string | null => {
+  const { documentDate, postingDate } = row;
+  const isEmpty = postingDate.text === '' && !isBroken(row, EEntryImportColumn.PostingDate);
+  return isEmpty ? documentDate.value : postingDate.value;
+};
 
 /** 2c: the period of a day of the range. */
 const findPeriodFaults = (date: string, periods: readonly IPostingPeriod[]): TFault[] => {
@@ -56,8 +72,10 @@ const findDayFaults = (
   row: IEntryImportRow,
   { range, periods }: IEntryImportCalendar,
 ): TFault[] => {
+  const isDocumentDateWrong =
+    row.documentDate.value === null && !isBroken(row, EEntryImportColumn.DocumentDate);
   const wrong = [
-    ...faultIf(row.documentDate.value === null, EEntryImportFaultCode.DocumentDateInvalid),
+    ...faultIf(isDocumentDateWrong, EEntryImportFaultCode.DocumentDateInvalid),
     ...faultIf(isWrong(row.postingDate), EEntryImportFaultCode.PostingDateInvalid),
   ];
   const date = postingDayOf(row);
@@ -78,16 +96,19 @@ const findDayFaults = (
   return [...wrong, ...findPeriodFaults(date, periods)];
 };
 
-/** 2q: what is longer than the entry can keep. */
+/** 2q, and an old account: what is longer than the entry can keep. */
 const findLengthFaults = (row: IEntryImportRow): TFault[] => {
   const tooLong = (text: string, max: number, code: EEntryImportFaultCode): TFault[] => {
     const length = countCharacters(text);
     return faultIf(length > max, code, { length, max });
   };
-  const { DocumentNumberTooLong, DescriptionTooLong, FundSourceTooLong } = EEntryImportFaultCode;
+  const { DocumentNumberTooLong, DescriptionTooLong, MisaAccountTooLong, FundSourceTooLong } =
+    EEntryImportFaultCode;
   return [
     ...tooLong(row.documentNumber, DOCUMENT_NUMBER_MAX_LENGTH, DocumentNumberTooLong),
     ...tooLong(row.description, JOURNAL_DESCRIPTION_MAX_LENGTH, DescriptionTooLong),
+    ...tooLong(row.debit.misaAccountCode, MISA_ACCOUNT_CODE_MAX_LENGTH, MisaAccountTooLong),
+    ...tooLong(row.credit.misaAccountCode, MISA_ACCOUNT_CODE_MAX_LENGTH, MisaAccountTooLong),
     ...tooLong(row.debit.fundSourceCode, CASH_SOURCE_CODE_MAX_LENGTH, FundSourceTooLong),
     ...tooLong(row.credit.fundSourceCode, CASH_SOURCE_CODE_MAX_LENGTH, FundSourceTooLong),
   ];
@@ -100,7 +121,11 @@ const countDigits = (value: string): { whole: number; decimals: number } => {
 };
 
 /** 2d, 2q: whole dong above 0, with 15 digits at most. */
-const findAmountFaults = ({ amount: { value } }: IEntryImportRow): TFault[] => {
+const findAmountFaults = (row: IEntryImportRow): TFault[] => {
+  if (isBroken(row, EEntryImportColumn.Amount)) {
+    return [];
+  }
+  const { value } = row.amount;
   if (value === null || value === '0' || countDigits(value).decimals > 0) {
     return faultIf(true, EEntryImportFaultCode.AmountInvalid);
   }
@@ -146,6 +171,7 @@ export const findRowFaults = (
   calendar: IEntryImportCalendar,
 ): TEntryImportFault[] =>
   [
+    ...findBrokenCellFaults(row),
     ...findDayFaults(row, calendar),
     ...findLengthFaults(row),
     ...findAmountFaults(row),

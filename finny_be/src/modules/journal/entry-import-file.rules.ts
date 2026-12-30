@@ -6,7 +6,7 @@ import {
   ENTRY_IMPORT_TEMPLATE_COLUMNS,
   IEntryImportFileIssue,
 } from '@finny/shared';
-import { IWorkbookSheet, TWorkbookCell } from '../../storage/workbook-reader';
+import { isBrokenCell, IWorkbookSheet, TWorkbookCell } from '../../storage/workbook-reader';
 import {
   IReadCell,
   readAmount,
@@ -26,10 +26,21 @@ export interface IEntryImportSideCells {
   fundSourceCode: string;
 }
 
+/** A cell that shows an error, or has a formula without what it comes to: nothing says what it is. */
+export interface IEntryImportBrokenCell {
+  column: EEntryImportColumn;
+  /** The name of the column. */
+  header: string;
+  /** "#N/A"; empty for the formula. */
+  error: string;
+}
+
 /** A row of the file, its cells read but nothing looked up yet. */
 export interface IEntryImportRow {
   /** As Excel numbers it: the header is row 1. */
   rowNo: number;
+  /** They read as empty below, which they are not: their document is left out. */
+  brokenCells: IEntryImportBrokenCell[];
   documentDate: IReadCell;
   postingDate: IReadCell;
   dueDate: IReadCell;
@@ -97,11 +108,18 @@ const placeColumns = (header: readonly TWorkbookCell[]): TPlacedColumns => {
 
 type TCellOf = (column: EEntryImportColumn) => TWorkbookCell | undefined;
 
+const findBrokenCells = (cellOf: TCellOf): IEntryImportBrokenCell[] =>
+  ENTRY_IMPORT_TEMPLATE_COLUMNS.flatMap(({ column, header }) => {
+    const cell = cellOf(column);
+    return isBrokenCell(cell) ? [{ column, header, error: cell.error }] : [];
+  });
+
 const readRow = (rowNo: number, cellOf: TCellOf): IEntryImportRow => {
   const textOf = (column: EEntryImportColumn): string => readText(cellOf(column));
   const currencyCode = textOf(EEntryImportColumn.Currency).toUpperCase();
   return {
     rowNo,
+    brokenCells: findBrokenCells(cellOf),
     documentDate: readDay(cellOf(EEntryImportColumn.DocumentDate)),
     postingDate: readDay(cellOf(EEntryImportColumn.PostingDate)),
     dueDate: readDay(cellOf(EEntryImportColumn.DueDate)),
@@ -158,7 +176,9 @@ export const readEntryImportRows = (sheets: readonly IWorkbookSheet[]): TEntryIm
   const indexes = [...places.values()];
   const filled = body
     .map((cells, index) => ({ cells, rowNo: index + 2 }))
-    .filter(({ cells }) => indexes.some((index) => readText(cells[index]) !== ''));
+    .filter(({ cells }) =>
+      indexes.some((index) => isBrokenCell(cells[index]) || readText(cells[index]) !== ''),
+    );
   if (filled.length === 0) {
     return refuse(EEntryImportFileIssueCode.NoRows);
   }

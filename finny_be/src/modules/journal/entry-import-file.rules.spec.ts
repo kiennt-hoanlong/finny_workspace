@@ -43,6 +43,7 @@ describe('entry import: which files are taken (UC 4.17 2a)', () => {
     });
     expect(row).toEqual({
       rowNo: 2,
+      brokenCells: [],
       documentDate: { text: '05/07/2025', value: '2025-07-05' },
       postingDate: { text: '02/08/2025', value: '2025-08-02' },
       dueDate: { text: '09/08/2025', value: '2025-08-09' },
@@ -149,6 +150,23 @@ describe('entry import: the rows of a file', () => {
     const blank = IMPORT_HEADER.map(() => null);
     const file = read([...IMPORT_HEADER, 'STT'], [...importCells(), 1], [...blank, 2]);
     expect(file.rows).toHaveLength(1);
+  });
+
+  it('names the broken cells of a row, which is not empty for having nothing else', () => {
+    const { Amount, PostingDate } = EEntryImportColumn;
+    const alone = IMPORT_HEADER.map((_cell, index) =>
+      index === placeOf(Amount) ? { error: '' } : null,
+    );
+    const file = read(IMPORT_HEADER, importCells({ postingDate: { error: '#N/A' } }), alone);
+    expect(file.rows?.map(({ rowNo, brokenCells }) => [rowNo, brokenCells])).toEqual([
+      [2, [{ column: PostingDate, header: 'Ngày hạch toán', error: '#N/A' }]],
+      [3, [{ column: Amount, header: 'Số tiền', error: '' }]],
+    ]);
+  });
+
+  it('leaves a broken cell beside the template alone', () => {
+    const file = read([...IMPORT_HEADER, 'Tỷ giá'], [...importCells(), { error: '#N/A' }]);
+    expect(file.rows).toMatchObject([{ rowNo: 2, brokenCells: [] }]);
   });
 
   it('takes 10,000 rows, the empty ones not counted, and not one more', () => {

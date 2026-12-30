@@ -194,6 +194,12 @@ describe('entry import: a document left out whole', () => {
     expect(document).toMatchObject({ reminders: [], entries: [] });
   });
 
+  it('takes a row whose number shows an error for a document of its own', () => {
+    const [broken, ...others] = check([{ documentNumber: { error: '#N/A' } }, {}]);
+    expect(broken).toMatchObject({ documentNumber: null, faults: [{ code: FAULT.CellInError }] });
+    expect(others).toMatchObject([{ documentNumber: 'PC00001', faults: [] }]);
+  });
+
   it('does not repeat a number longer than one may be', () => {
     const [document] = check([{ documentNumber: 'P'.repeat(51) }]);
     expect(document).toMatchObject({
@@ -241,6 +247,21 @@ describe('entry import: accounts still to be chosen (2j)', () => {
       misaAccounts: [{ misaAccountCode: '6422', accountId: 'acc-5111' }],
     });
     expect(document).toMatchObject({ openAsks: [], faults: [] });
+  });
+
+  it('asks for no account in a row with a cell to correct first', () => {
+    const documents = check([
+      { documentNumber: 'PC00004', misaDebitAccount: { error: '#N/A' } },
+      { documentNumber: 'PC00006', misaDebitAccount: '3'.repeat(21) },
+      { documentNumber: 'PC00006', misaDebitAccount: '6422' },
+    ]);
+    expect(documents.map(({ faults, openAsks }) => [faults, openAsks])).toMatchObject([
+      [[{ rowNo: 2, code: FAULT.CellInError }], []],
+      [
+        [{ rowNo: 3, code: FAULT.MisaAccountTooLong }],
+        [{ rowNo: 4, code: FAULT.MisaAccountUnmapped }],
+      ],
+    ]);
   });
 
   it('tells a document that is left out anyway what else it lacks', () => {

@@ -17,6 +17,15 @@ describe('readText', () => {
   });
 });
 
+describe('a cell that shows an error', () => {
+  it('reads as an empty one, which its row tells it apart from', () => {
+    const cell = { error: '#N/A' };
+    const nothing = { text: '', value: null };
+    expect([readText(cell), readTextAsTyped(cell)]).toEqual(['', '']);
+    expect([readDay(cell), readAmount(cell)]).toEqual([nothing, nothing]);
+  });
+});
+
 describe('readTextAsTyped', () => {
   it('keeps the spaces inside a document number, and reads one typed as a number', () => {
     expect(readTextAsTyped(' PC  001 ')).toBe('PC  001');
@@ -31,6 +40,11 @@ describe('readDay', () => {
       text: '05/07/2025',
       value: '2025-07-05',
     });
+  });
+
+  it('takes a cell formatted as a day for none when its number is past every calendar', () => {
+    expect(readDay(new Date(Date.UTC(12_025, 6, 5))).value).toBeNull();
+    expect(readDay(new Date(Number.NaN)).value).toBeNull();
   });
 
   it.each([

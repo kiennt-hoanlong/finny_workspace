@@ -255,7 +255,11 @@ describe('entry import: the fund source of a side (2n, 2o)', () => {
   it('marks one whose money is in another currency than the entry', () => {
     const over = { misaCreditAccount: '1122', creditFundSource: 'VCB-USD', foreignAmount: 100 };
     expect(marksFor({ ...over, currency: 'USD' })).toEqual([]);
-    const params = { fundSourceCode: 'VCB-USD', currencyCode: 'EUR' };
+    const params = {
+      fundSourceCode: 'VCB-USD',
+      fundSourceCurrency: 'USD',
+      currencyCode: 'EUR',
+    };
     expect(marksFor({ ...over, currency: 'EUR' })).toEqual([
       { side: Credit, code: MARK.FundSourceOfOtherCurrency, params },
     ]);

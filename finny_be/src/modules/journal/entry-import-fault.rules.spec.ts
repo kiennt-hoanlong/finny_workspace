@@ -72,6 +72,31 @@ describe('entry import: the days of a row (2b, 2c)', () => {
   });
 });
 
+describe('entry import: a cell that shows an error, or a formula without its value', () => {
+  it('names the column of each, and says nothing else of the same cell', () => {
+    expect(
+      faultsOf({
+        documentDate: { error: '#REF!' },
+        amount: { error: '#N/A' },
+        department: { error: '' },
+      }),
+    ).toEqual([
+      { code: C.CellInError, params: { column: 'Ngày chứng từ', error: '#REF!' } },
+      { code: C.CellInError, params: { column: 'Số tiền', error: '#N/A' } },
+      { code: C.FormulaWithoutValue, params: { column: 'Phòng ban' } },
+    ]);
+  });
+
+  it('does not go by the document date for a posting date that is there and not read', () => {
+    const over = { documentDate: '30/12/2025', postingDate: { error: '#N/A' } };
+    const [row] = importRows(over);
+    expect(row && postingDayOf(row)).toBeNull();
+    expect(faultsOf(over)).toEqual([
+      { code: C.CellInError, params: { column: 'Ngày hạch toán', error: '#N/A' } },
+    ]);
+  });
+});
+
 describe('entry import: the amount of a row (2d, 2q)', () => {
   it.each([0, -20_000_000, 1000.5, '-20.000', 'hai mươi', null])('refuses %s', (amount) => {
     expect(faultsOf({ amount })).toEqual([{ code: C.AmountInvalid, params: {} }]);
@@ -127,6 +152,7 @@ describe('entry import: what is too long (2q)', () => {
       faultsOf({
         documentNumber: 'P'.repeat(50),
         description: 'đ'.repeat(255),
+        misaDebitAccount: '3'.repeat(20),
         creditFundSource: 'V'.repeat(30),
       }),
     ).toEqual([]);
@@ -136,6 +162,11 @@ describe('entry import: what is too long (2q)', () => {
     expect(faultsOf({ description: 'đ'.repeat(300) })).toEqual([
       { code: C.DescriptionTooLong, params: { length: 300, max: 255 } },
     ]);
+    for (const column of ['misaDebitAccount', 'misaCreditAccount']) {
+      expect(faultsOf({ [column]: '3'.repeat(34) })).toEqual([
+        { code: C.MisaAccountTooLong, params: { length: 34, max: 20 } },
+      ]);
+    }
     expect(faultsOf({ creditFundSource: 'V'.repeat(34) })).toEqual([
       { code: C.FundSourceTooLong, params: { length: 34, max: 30 } },
     ]);

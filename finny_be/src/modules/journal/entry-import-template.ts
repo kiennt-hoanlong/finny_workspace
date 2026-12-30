@@ -1,12 +1,38 @@
-import { ENTRY_IMPORT_TEMPLATE_COLUMNS } from '@finny/shared';
-import writeXlsxFile, { Cell } from 'write-excel-file/node';
-import { headerCell } from './workbook-cells';
+import {
+  EEntryImportColumn,
+  ENTRY_IMPORT_MAX_ROWS,
+  ENTRY_IMPORT_TEMPLATE_COLUMNS,
+} from '@finny/shared';
+import writeXlsxFile, { Cell, Row } from 'write-excel-file/node';
+import { headerCell, textCell } from './workbook-cells';
 
 export const ENTRY_IMPORT_TEMPLATE_FILE_NAME = 'mau-but-toan-nhap-bu.xlsx';
 const SHEET_NAME = 'Bút toán nhập bù';
 const COLUMN_WIDTH = 20;
 
-/** The template: one sheet that holds the headers and no row, so that nothing of it is imported. */
+/** The number of the document and the codes: Excel would drop the zeros a number starts with. */
+const TEXT_COLUMNS: readonly EEntryImportColumn[] = [
+  EEntryImportColumn.DocumentNumber,
+  EEntryImportColumn.MisaDebitAccount,
+  EEntryImportColumn.MisaCreditAccount,
+  EEntryImportColumn.DebitAccount,
+  EEntryImportColumn.CreditAccount,
+  EEntryImportColumn.DebitParty,
+  EEntryImportColumn.CreditParty,
+  EEntryImportColumn.DebitFundSource,
+  EEntryImportColumn.CreditFundSource,
+  EEntryImportColumn.Department,
+];
+
+/** Every row a file may have, its codes set as text before anyone types them. */
+const composeBlankRows = (): Row[] => {
+  const cells = ENTRY_IMPORT_TEMPLATE_COLUMNS.map(({ column }): Cell =>
+    TEXT_COLUMNS.includes(column) ? textCell('') : null,
+  );
+  return Array.from({ length: ENTRY_IMPORT_MAX_ROWS }, () => cells);
+};
+
+/** The template: one sheet with the headers and nothing under them, so nothing of it is imported. */
 export const composeEntryImportTemplate = (): Promise<Buffer> => {
   const headers = ENTRY_IMPORT_TEMPLATE_COLUMNS.map(({ header, isRequired = false }): Cell =>
     headerCell(isRequired ? `${header}*` : header),
@@ -15,7 +41,7 @@ export const composeEntryImportTemplate = (): Promise<Buffer> => {
     {
       sheet: SHEET_NAME,
       columns: headers.map(() => ({ width: COLUMN_WIDTH })),
-      data: [headers],
+      data: [headers, ...composeBlankRows()],
     },
   ]).toBuffer();
 };

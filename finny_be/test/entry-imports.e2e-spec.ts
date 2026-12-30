@@ -392,6 +392,32 @@ describe('Entry imports: the check of a file (e2e)', () => {
       ]);
     });
 
+    it('leave out a document with a formula the file does not say the value of, not the next', async () => {
+      const review = await check([
+        { ...PC00001, amount: { value: '2*10000000', type: 'Formula' } },
+        {
+          ...PC00001,
+          documentNumber: 'PC00002',
+          documentDate: { value: new Date('2025-08-05'), type: Date, format: 'dd/mm/yyyy' },
+        },
+      ]);
+
+      expect(review).toMatchObject({ documentCount: 2, entryCount: 1, toMonth: '2025-08' });
+      expect(review.skipped).toEqual([
+        {
+          documentNumber: 'PC00001',
+          rowNos: [2],
+          faults: [
+            {
+              rowNo: 2,
+              code: EEntryImportFaultCode.FormulaWithoutValue,
+              params: { column: 'Số tiền' },
+            },
+          ],
+        },
+      ]);
+    });
+
     it('S3: move money between two sources or two parties on one account', async () => {
       const review = await check([
         {

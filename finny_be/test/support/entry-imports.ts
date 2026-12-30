@@ -22,7 +22,7 @@ import {
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
 import { Account, AccountingPeriod, CompanyRole } from '@prisma/client';
-import writeXlsxFile, { Cell } from 'write-excel-file/node';
+import writeXlsxFile, { Cell, CellObject } from 'write-excel-file/node';
 import { z } from 'zod';
 import { toDateColumn } from '../../src/database/date-column';
 import { createCompany, createUser, grantRole } from './actors';
@@ -138,7 +138,10 @@ export const entryFileRefusalSchema = z.looseObject({
   ]),
 });
 
-export type TEntryCells = Partial<Record<EEntryImportColumn, string | number>>;
+/** A `CellObject` for what Excel keeps besides a value: a formula, a day. */
+type TEntryCell = string | number | CellObject;
+
+export type TEntryCells = Partial<Record<EEntryImportColumn, TEntryCell>>;
 
 /** Row 2 of the example of the use case: 20 million paid to DT00125 from VCB-MD. */
 export const PC00001: TEntryCells = {
@@ -177,8 +180,10 @@ export const HD00001: readonly TEntryCells[] = [
   },
 ];
 
-const cellOf = (value: string | number | undefined): Cell =>
-  value === undefined ? null : { value };
+const cellOf = (cell: TEntryCell | undefined): Cell => {
+  if (cell === undefined) return null;
+  return typeof cell === 'object' ? cell : { value: cell };
+};
 
 const HEADERS = ENTRY_IMPORT_TEMPLATE_COLUMNS.map(({ header, isRequired = false }) =>
   isRequired ? `${header}*` : header,
