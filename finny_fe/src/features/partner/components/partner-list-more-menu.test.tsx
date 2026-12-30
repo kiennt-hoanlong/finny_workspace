@@ -44,23 +44,18 @@ const menuItemNames = (): (string | null)[] =>
   screen.getAllByRole('menuitem').map((item) => item.textContent);
 
 describe('PartnerListMoreMenu', () => {
-  it('opens the Excel import from the "…" button', async () => {
+  it('tells how many rows await a choice, and opens the Excel import on them (UC 4.6, sync step 7)', async () => {
     const { router } = await renderMenu(fin03Cells(EPermissionAction.Create));
 
     await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: /^Import from Excel/ }));
-
-    expect(router.state.location.pathname).toBe('/catalogs/partners/import');
-  });
-
-  it('tells a user who may create partners how many rows await a choice', async () => {
-    await renderMenu(fin03Cells(EPermissionAction.Create));
-
-    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
-
-    expect(
+    await userEvent.click(
       await screen.findByRole('menuitem', { name: 'Import from Excel (1 row awaiting a choice)' }),
-    ).toBeVisible();
+    );
+
+    expect(router.state.location).toMatchObject({
+      pathname: '/catalogs/partners/import',
+      search: '?tab=pending',
+    });
   });
 
   it('puts the merge suggestions first, with how many wait, for a user who may view partners', async () => {

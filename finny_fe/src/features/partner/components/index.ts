@@ -16,6 +16,7 @@ export * from './partner-export-button';
 export * from './partner-group-dialog';
 export * from './partner-history-card';
 export * from './partner-import-label';
+export * from './partner-import-link';
 export * from './partner-import-tabs';
 export * from './partner-import-template-button';
 export * from './partner-inactive-notice';

@@ -402,7 +402,7 @@ describe('PartnersPage, the way to the Excel import (QT-19 c)', () => {
 
     expect(
       await screen.findByRole('link', { name: 'Import from Excel (1 row awaiting a choice)' }),
-    ).toHaveAttribute('href', '/catalogs/partners/import');
+    ).toHaveAttribute('href', '/catalogs/partners/import?tab=pending');
     expect(screen.getByRole('button', { name: 'More actions' })).toBeVisible();
   });
 

@@ -5,7 +5,8 @@ import { useNavigate } from 'react-router';
 import { usePermission, useWritePermission } from '@/features/access';
 import { cn, IconButton, Menu, MenuItem, MoreHorizontalIcon } from '@mindra-ui';
 
-import { IMPORT_PARTNERS_PATH, PARTNER_MERGE_SUGGESTIONS_PATH } from '../config';
+import { PARTNER_MERGE_SUGGESTIONS_PATH } from '../config';
+import { usePartnerImportPath } from '../use-partner-import-tab';
 import { PartnerImportLabel } from './partner-import-label';
 import styles from './partner-list-more-menu.module.css';
 import { PartnerMergeSuggestionsLabel } from './partner-merge-suggestions-label';
@@ -18,6 +19,22 @@ interface IPartnerListMoreMenuProps {
   /** "Xuất ra Excel", run by the page so that the title row's button shares its state. */
   partnerExport?: Pick<IPartnerExport, 'start' | 'isExporting' | 'isEmpty'>;
 }
+
+/** "Nhập từ Excel", on its own: only who may create partners reads how many rows wait. */
+const PartnerImportMenuItem = () => {
+  const navigate = useNavigate();
+  const path = usePartnerImportPath();
+
+  const handleSelect = (): void => {
+    void navigate(path);
+  };
+
+  return (
+    <MenuItem onSelect={handleSelect}>
+      <PartnerImportLabel />
+    </MenuItem>
+  );
+};
 
 /**
  * "…" button of the title row below a desktop (Figma 191:1093). It holds what the row has no room for:
@@ -39,10 +56,6 @@ export const PartnerListMoreMenu = ({ onOpenGroups, partnerExport }: IPartnerLis
 
   const handleMergeSuggestions = (): void => {
     void navigate(PARTNER_MERGE_SUGGESTIONS_PATH);
-  };
-
-  const handleImport = (): void => {
-    void navigate(IMPORT_PARTNERS_PATH);
   };
 
   if (!canViewSuggestions && !canUpdateGroups && !exportItem && !canImport) return null;
@@ -74,11 +87,7 @@ export const PartnerListMoreMenu = ({ onOpenGroups, partnerExport }: IPartnerLis
           ) : null}
         </MenuItem>
       ) : null}
-      {canImport ? (
-        <MenuItem onSelect={handleImport}>
-          <PartnerImportLabel />
-        </MenuItem>
-      ) : null}
+      {canImport ? <PartnerImportMenuItem /> : null}
     </Menu>
   );
 };

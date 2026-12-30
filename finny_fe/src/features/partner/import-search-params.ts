@@ -72,6 +72,13 @@ export const toShownPartnerImport = (
 
 const serializePartnerImport = createSerializer(partnerImportSearchParams);
 
+/**
+ * Where "Nhập từ Excel" goes (UC 4.6, sync step 7): straight to the rows waiting for a choice, or to
+ * the imports when none waits.
+ */
+export const getPartnerImportPath = (pendingCount: number): string =>
+  serializePartnerImport(IMPORT_PARTNERS_PATH, { tab: pendingCount > 0 ? 'pending' : 'runs' });
+
 /** The import page with the result of one import under the list, whatever page lists it. */
 export const getPartnerImportRunPath = (run: string): string =>
   serializePartnerImport(IMPORT_PARTNERS_PATH, { run });

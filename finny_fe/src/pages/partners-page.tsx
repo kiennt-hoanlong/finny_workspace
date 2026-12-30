@@ -8,12 +8,11 @@ import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import { APP_PATHS } from '@/constants';
 import { Can, CanWrite } from '@/features/access';
 import {
-  IMPORT_PARTNERS_PATH,
   NEW_PARTNER_PATH,
   PARTNER_MERGE_SUGGESTIONS_PATH,
   PartnerExportButton,
   PartnerGroupDialog,
-  PartnerImportLabel,
+  PartnerImportLink,
   PartnerList,
   PartnerListMoreMenu,
   PartnerListToolbar,
@@ -69,12 +68,9 @@ export const PartnersPage = () => {
           <PartnerExportButton className={styles.export} partnerExport={partnerExport} />
         </CanWrite>
         <CanWrite action={EPermissionAction.Create} module={EAuditModule.Fin03}>
-          <Link
+          <PartnerImportLink
             className={buttonVariants({ variant: 'outline', className: styles.import })}
-            to={IMPORT_PARTNERS_PATH}
-          >
-            <PartnerImportLabel />
-          </Link>
+          />
         </CanWrite>
         <div className={styles.more}>
           <PartnerListMoreMenu onOpenGroups={handleOpenGroups} partnerExport={partnerExport} />
