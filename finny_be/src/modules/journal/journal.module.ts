@@ -28,6 +28,7 @@ import { CashFlowMirrorService } from './cash-flow-mirror.service';
 import { CatalogueUsageService } from './catalogue-usage.service';
 import { DocumentSequenceLockService } from './document-sequence-lock.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
+import { EntryImportGapsService } from './entry-import-gaps.service';
 import { EntryImportLinesService } from './entry-import-lines.service';
 import { EntryImportPayrollService } from './entry-import-payroll.service';
 import { EntryImportStateService } from './entry-import-state.service';
@@ -156,6 +157,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalCashFlowService,
     JournalRestatementService,
     JournalEntryCheckService,
+    EntryImportGapsService,
     EntryImportLinesService,
     EntryImportPayrollService,
     EntryImportStateService,
@@ -248,6 +250,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalBatchPostingService,
     JournalBatchCancelService,
     JournalDraftDeletionService,
+    EntryImportGapsService,
     EntryImportLinesService,
     EntryImportPayrollService,
     EntryImportStateService,

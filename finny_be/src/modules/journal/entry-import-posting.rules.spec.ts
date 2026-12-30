@@ -2,8 +2,8 @@ import { EJournalIssueCode, EJournalIssueSeverity, IJournalIssue } from '@finny/
 import { toDateColumn } from '../../database/date-column';
 import {
   compareForNumbers,
-  composeImportIssues,
   describePosting,
+  placeImportIssues,
   readLoggedPosting,
 } from './entry-import-posting.rules';
 import type { IPostedDraft } from './journal-batch-posting.service';
@@ -70,7 +70,7 @@ describe('describePosting', () => {
   });
 });
 
-describe('composeImportIssues (5a)', () => {
+describe('placeImportIssues (5a)', () => {
   const issueOf = (over: Partial<IJournalIssue>): IJournalIssue => ({
     code: EJournalIssueCode.LineDimensionRequired,
     severity: EJournalIssueSeverity.Error,
@@ -98,10 +98,22 @@ describe('composeImportIssues (5a)', () => {
     hiddenLineIds: new Set<string>(),
   };
 
+  const rowsOf = (...args: Parameters<typeof placeImportIssues>) =>
+    placeImportIssues(...args).map(({ row }) => row);
+
   const placesOf = (issues: IJournalIssue[]) =>
-    composeImportIssues([{ id: 'draft-1', issues }], [DRAFT], CONTEXT).map(
-      ({ rowNo, fileName }) => [rowNo, fileName],
-    );
+    rowsOf([{ id: 'draft-1', issues }], [DRAFT], CONTEXT).map(({ rowNo, fileName }) => [
+      rowNo,
+      fileName,
+    ]);
+
+  it('says which line of the draft it is about, or none', () => {
+    const { DocumentInfoMissing } = EJournalIssueCode;
+    const issues = [issueOf({ code: DocumentInfoMissing }), issueOf({ lineNo: 4 })];
+    expect(
+      placeImportIssues([{ id: 'draft-1', issues }], [DRAFT], CONTEXT).map(({ lineId }) => lineId),
+    ).toEqual([null, 'l4']);
+  });
 
   it('points at the row of the line at fault', () => {
     expect(placesOf([issueOf({ lineNo: 1 }), issueOf({ lineNo: 4 })])).toEqual([
@@ -143,7 +155,7 @@ describe('composeImportIssues (5a)', () => {
       issueOf({ lineNo, code: LineReferenceInactive, params: reference }),
     ]);
 
-    const rows = composeImportIssues([{ id: 'draft-1', issues }], [DRAFT], {
+    const rows = rowsOf([{ id: 'draft-1', issues }], [DRAFT], {
       ...CONTEXT,
       hiddenLineIds: new Set(['l1']),
     });
@@ -161,7 +173,7 @@ describe('composeImportIssues (5a)', () => {
   it('keeps the order of the file, and names each draft as it is now', () => {
     const later = { ...DRAFT, id: 'draft-2', documentNumber: null, entryImportRow: 9, lines: [] };
 
-    const rows = composeImportIssues(
+    const rows = rowsOf(
       [
         { id: 'draft-2', issues: [issueOf({})] },
         { id: 'draft-1', issues: [issueOf({ lineNo: 1 })] },

@@ -7,6 +7,7 @@ import {
   EEntrySide,
   EExchangeRateType,
   EJournalAttachmentPurpose,
+  EJournalBlockerCode,
   EJournalEntryAction,
   EJournalEntryCopyKind,
   EJournalEntryInputMode,
@@ -14,6 +15,7 @@ import {
   EJournalEntryOrigin,
   EJournalEntryRelation,
   EJournalEntryStatus,
+  EJournalIssueCode,
   EJournalIssueSeverity,
   EJournalNoticeCode,
   EMissingAttachmentReason,
@@ -233,6 +235,17 @@ export const journalEntryDetailSchema = journalEntrySchema.extend({
           canBeDismissed: z.boolean(),
         }),
       ),
+      issues: z.array(
+        z.strictObject({
+          lineId: z.uuid().nullable(),
+          rowNo: z.number().int().min(2),
+          fileName: z.string().nullable(),
+          issue: journalIssueSchema.extend({
+            code: z.enum({ ...EJournalIssueCode, ...EJournalBlockerCode }),
+          }),
+        }),
+      ),
+      openCount: z.number().int().min(0),
     })
     .nullable(),
   allowedActions: z.array(z.enum(EJournalEntryAction)),

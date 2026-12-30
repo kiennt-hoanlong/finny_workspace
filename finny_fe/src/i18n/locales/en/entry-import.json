@@ -250,8 +250,9 @@
     "DUE_DATE_BEFORE_DOCUMENT_DATE": "due date {{dueDate}} is before document date {{documentDate}}. Enter a due date on or after the document date"
   },
   "entryMarks": {
-    "title_one": "The entry still lacks {{total}} thing from the imported file",
-    "title_other": "The entry still lacks {{total}} things from the imported file",
+    "title_one": "The entry has {{total}} place to complete before posting",
+    "title_other": "The entry has {{total}} places to complete before posting",
+    "unknown": "The entry cannot be posted yet",
     "dismiss": "Checked, remove the mark",
     "dismissOf": "Checked, remove the mark: {{sentence}}",
     "dismissed": "Mark removed from row {{rowNo}} of the file",

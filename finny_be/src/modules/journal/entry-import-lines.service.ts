@@ -16,6 +16,7 @@ import {
 import { importParamsSchema } from './entry-import-saved.rules';
 import type { TSavedEntry } from './journal-entry-saved';
 import { sideOfLine } from './journal-issue.line.rules';
+import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
@@ -130,21 +131,22 @@ export const findOtherFileName = (
 @Injectable()
 export class EntryImportLinesService {
   /**
-   * For the page of an entry; `null` when no line of it came from a file. `visibleLineIds`: those
-   * the reader sees one by one. What a file said of a line about pay is hidden with the line.
+   * For the page of an entry; `null` when it is of no import and no line of it came from a file.
+   * `visibleLineIds`: those the reader sees one by one. What a file said of a line about pay is
+   * hidden with the line.
    */
   async findOrigin(
     db: TTx,
     entry: IImportedEntry,
     visibleLineIds: ReadonlySet<string>,
-  ): Promise<IJournalEntryImportOrigin | null> {
+  ): Promise<Pick<IJournalEntryImportOrigin, 'lines' | 'marks'> | null> {
     const lines = await db.journalEntryLine.findMany({
       where: { journalEntryId: entry.id, entryImportRow: { not: null } },
       orderBy: { lineNo: 'asc' },
       select: { id: true, entryImportRow: true, misaAccountCode: true },
     });
     const marks = await this.findStandingMarks(db, entry);
-    if (lines.length === 0 && marks.length === 0) {
+    if (entry.entryImportId === null && lines.length === 0 && marks.length === 0) {
       return null;
     }
     return {
@@ -155,6 +157,27 @@ export class EntryImportLinesService {
       ),
       marks: marks.filter(({ lineId }) => lineId === null || visibleLineIds.has(lineId)),
     };
+  }
+
+  /** By line: the file of the rows that another import than its own added to a draft (2k). */
+  async findOtherFileNames(db: TTx, entries: readonly TSavedEntry[]): Promise<Map<string, string>> {
+    const lines = await db.journalEntryLine.findMany({
+      where: {
+        journalEntryId: { in: entries.map(({ id }) => id) },
+        AND: [
+          { entryImportId: { not: null } },
+          {
+            entryImportId: { notIn: uniqueIds(entries.map(({ entryImportId }) => entryImportId)) },
+          },
+        ],
+      },
+      select: { id: true, ...FILE_OF_LINE },
+    });
+    return new Map(
+      lines.flatMap(({ id, entryImport }) =>
+        entryImport === null ? [] : [[id, entryImport.storedFile.fileName] as const],
+      ),
+    );
   }
 
   /**

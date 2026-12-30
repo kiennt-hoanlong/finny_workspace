@@ -6,11 +6,14 @@ import { useFocusAfterSend } from '@/lib';
 import { Button, cn } from '@mindra-ui';
 
 import { useEntryImportMarkText } from '../../entry-import-text';
+import { useDraftIssueText } from '../../import-issue-text';
 import styles from './entry-marks.module.css';
 import { useDismissImportMark } from './use-dismiss-import-mark';
 import { useFocusAfterDismissal } from './use-focus-after-dismissal';
 
 import type { TJournalEntryImportMark } from '@finny/shared';
+
+import type { TEntryGaps } from './entry-marks-context';
 
 /** One sentence, and "Đã kiểm, bỏ dấu" where the draft may be complete as it is. */
 const EntryMark = ({ mark }: { mark: TJournalEntryImportMark }) => {
@@ -43,11 +46,27 @@ const EntryMark = ({ mark }: { mark: TJournalEntryImportMark }) => {
   );
 };
 
-/** What a draft still lacks of its catch-up file (UC 4.17, 2m to 2r), a sentence each. */
-export const EntryMarkList = ({ marks }: { marks: readonly TJournalEntryImportMark[] }) => (
-  <ul className={cn(styles.marks, 'mindra-text-xs-regular')}>
-    {marks.map((mark) => (
-      <EntryMark key={mark.id} mark={mark} />
-    ))}
-  </ul>
-);
+/**
+ * What a draft still lacks of its catch-up file (UC 4.17, 2m to 2r), a sentence each: what the file
+ * got wrong, then what it left empty. Nothing without either.
+ */
+export const EntryMarkList = ({ marks, issues }: TEntryGaps) => {
+  const tellIssue = useDraftIssueText();
+  if (marks.length + issues.length === 0) return null;
+
+  return (
+    <ul className={cn(styles.marks, 'mindra-text-xs-regular')}>
+      {marks.map((mark) => (
+        <EntryMark key={mark.id} mark={mark} />
+      ))}
+      {issues.map((issue) => {
+        const sentence = tellIssue(issue);
+        return (
+          <li key={sentence} className={styles.mark}>
+            {sentence}
+          </li>
+        );
+      })}
+    </ul>
+  );
+};

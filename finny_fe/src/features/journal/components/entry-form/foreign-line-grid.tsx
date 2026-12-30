@@ -14,7 +14,7 @@ import {
   GridRow,
 } from '@mindra-ui';
 
-import { EntryMarksRow, useRowMarks } from '../entry-marks';
+import { EntryMarksRow, useRowGaps } from '../entry-marks';
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
 import { formatIndicator } from './cash-flow-choice';
 import styles from './entry-lines.module.css';
@@ -80,7 +80,7 @@ export const ForeignLineGrid = ({
 }: IForeignLineGridProps) => {
   const { t } = useTranslation('journal');
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
-  const marksOf = useRowMarks();
+  const gapsOf = useRowGaps();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const rowOnEnter = useRowOnEnter(lines.values.length, lines.addOnEnter);
 
@@ -150,7 +150,7 @@ export const ForeignLineGrid = ({
                   </GridCell>
                 </GridRow>
               ) : null}
-              <EntryMarksRow marks={marksOf(line.id)} span={columnCount} />
+              <EntryMarksRow gaps={gapsOf(line.id)} span={columnCount} />
               {isDetailOpen ? (
                 <ForeignLineDetail
                   account={account}

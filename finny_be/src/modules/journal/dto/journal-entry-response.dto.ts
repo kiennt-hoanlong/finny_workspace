@@ -23,6 +23,7 @@ import {
   IJournalEntry,
   IJournalEntryDetail,
   IJournalEntryImportLine,
+  IJournalEntryImportIssue,
   IJournalEntryImportOrigin,
   IJournalEntryLine,
   IJournalEntryPayrollImport,
@@ -497,12 +498,44 @@ class JournalEntryImportMarkResponseDto implements TJournalEntryImportMark {
   canBeDismissed!: boolean;
 }
 
+class JournalEntryImportIssueResponseDto implements IJournalEntryImportIssue {
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: '`null`: about the entry itself, or a line shown in a total',
+  })
+  lineId!: string | null;
+
+  @ApiProperty({ example: 5, description: 'The row of the file at fault' })
+  rowNo!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The file of the row, unless it is the one the entry was made from',
+  })
+  fileName!: string | null;
+
+  @ApiProperty({ type: JournalIssueResponseDto })
+  issue!: JournalIssueResponseDto;
+}
+
 class JournalEntryImportOriginResponseDto implements IJournalEntryImportOrigin {
   @ApiProperty({ type: [JournalEntryImportLineResponseDto] })
   lines!: JournalEntryImportLineResponseDto[];
 
   @ApiProperty({ type: [JournalEntryImportMarkResponseDto] })
   marks!: JournalEntryImportMarkResponseDto[];
+
+  @ApiProperty({
+    type: [JournalEntryImportIssueResponseDto],
+    description: 'Of a draft: what its marks do not say',
+  })
+  issues!: JournalEntryImportIssueResponseDto[];
+
+  @ApiProperty({ example: 2, description: 'Of a draft: the places to complete before posting' })
+  openCount!: number;
 }
 
 /** Route 4.3. */

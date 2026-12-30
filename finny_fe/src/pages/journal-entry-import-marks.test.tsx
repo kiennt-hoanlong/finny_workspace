@@ -2,6 +2,10 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  EEntryImportMarkCode,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  EJournalLineDimension,
   EPermissionAction,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -29,7 +33,7 @@ const DEPARTMENT =
   'Dòng 3 của tệp: phòng ban KTX không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01';
 const FUND_SOURCE =
   'Dòng 9 của tệp so-nhat-ky-chung-08-2025.xlsx: nguồn tiền VCB99 không dùng được. Hãy điền mã nguồn tiền đang dùng ở FIN-02';
-const NOTICE = /^Bút toán còn \d+ chỗ cần bổ sung theo tệp đã nhập$/;
+const NOTICE = /^Bút toán còn \d+ chỗ cần bổ sung trước khi ghi sổ$/;
 const DISMISS_CURRENCY = `Đã kiểm, bỏ dấu: ${CURRENCY}`;
 
 /** The entry without the mark on its currency, as the backend answers once it is dismissed. */
@@ -41,6 +45,7 @@ const withoutCurrencyMark = ({
   entryImport: entryImport && {
     ...entryImport,
     marks: entryImport.marks.filter(({ lineId }) => lineId !== null),
+    openCount: entryImport.openCount - 1,
   },
 });
 
@@ -52,6 +57,58 @@ const withEveryMarkDismissible = ({
   entryImport: entryImport && {
     ...entryImport,
     marks: entryImport.marks.map((mark) => ({ ...mark, canBeDismissed: true })),
+  },
+});
+
+/** It has no document number either, and its first line no expense item. */
+const withEmptyBoxes = ({ entryImport, ...entry }: IJournalEntryDetail): IJournalEntryDetail => ({
+  ...entry,
+  entryImport: entryImport && {
+    ...entryImport,
+    issues: [
+      {
+        lineId: null,
+        rowNo: 3,
+        fileName: null,
+        issue: {
+          code: EJournalIssueCode.DocumentInfoMissing,
+          severity: EJournalIssueSeverity.Error,
+          params: { missing: ['documentNumber'] },
+        },
+      },
+      {
+        lineId: 'jl-1',
+        rowNo: 3,
+        fileName: null,
+        issue: {
+          code: EJournalIssueCode.LineDimensionRequired,
+          severity: EJournalIssueSeverity.Error,
+          lineNo: 1,
+          field: 'expenseItemId',
+          params: { accountCode: '6427', dimension: EJournalLineDimension.ExpenseItem },
+        },
+      },
+    ],
+    openCount: 5,
+  },
+});
+
+const withDueDateMark = ({ entryImport, ...entry }: IJournalEntryDetail): IJournalEntryDetail => ({
+  ...entry,
+  entryImport: entryImport && {
+    ...entryImport,
+    marks: [
+      {
+        id: 'eim-due-date',
+        lineId: 'jl-2',
+        fileName: null,
+        rowNo: 9,
+        code: EEntryImportMarkCode.DueDateInvalid,
+        params: {},
+        canBeDismissed: false,
+      },
+    ],
+    openCount: 0,
   },
 });
 
@@ -89,7 +146,7 @@ describe('the marks of a draft made of a catch-up file (UC 4.17, "Đánh dấu d
     await renderEntry();
 
     const notice = screen.getByText(NOTICE);
-    expect(notice).toHaveTextContent('Bút toán còn 3 chỗ cần bổ sung theo tệp đã nhập');
+    expect(notice).toHaveTextContent('Bút toán còn 3 chỗ cần bổ sung trước khi ghi sổ');
     const rows = within(await findLinesTable())
       .getAllByRole('row')
       .map((row) => row.textContent ?? '');
@@ -100,6 +157,37 @@ describe('the marks of a draft made of a catch-up file (UC 4.17, "Đánh dấu d
     expect(rows[bank + 1]).toBe(FUND_SOURCE);
     expect(rows).not.toContain(CURRENCY);
     expect(screen.getByText(CURRENCY)).toBeInTheDocument();
+  });
+
+  it('stand with what the file left empty, and are counted with it (2m, 2n)', async () => {
+    await renderEntry(withEmptyBoxes(importedDraftDetailFixture));
+
+    expect(screen.getByText(NOTICE)).toHaveTextContent('Bút toán còn 5 chỗ');
+    expect(
+      screen.getByText(
+        'Dòng 3 của tệp: bút toán chưa có đủ loại chứng từ, số chứng từ và ngày chứng từ. Hãy nhập đủ rồi ghi sổ',
+      ),
+    ).toBeInTheDocument();
+    const rows = within(await findLinesTable())
+      .getAllByRole('row')
+      .map((row) => row.textContent ?? '');
+    const rent = rows.findIndex((text) => text.startsWith('16427'));
+    // The line has no number of its own there: that of the file is said.
+    expect(rows[rent + 1]).toBe(
+      `${DEPARTMENT}Dòng 3 của tệp: tài khoản 6427 bắt buộc có hạng mục chi phí. Hãy chọn hạng mục chi phí`,
+    );
+  });
+
+  it('say a due date the file got wrong under its line alone: the draft may be posted (2r)', async () => {
+    await renderEntry(withDueDateMark(importedDraftDetailFixture));
+
+    const rows = within(await findLinesTable())
+      .getAllByRole('row')
+      .map((row) => row.textContent ?? '');
+    expect(rows).toContain(
+      'Dòng 9 của tệp: hạn thanh toán sai định dạng. Hãy điền ngày theo dd/mm/yyyy',
+    );
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });
 
   it('come with the old account of each line, in a column of their own', async () => {

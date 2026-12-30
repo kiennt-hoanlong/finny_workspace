@@ -1,4 +1,10 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EAuditModule,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -23,7 +29,7 @@ const ACCOUNTS = [
 const DEPARTMENT = /^Dòng 3 của tệp: phòng ban KTX không dùng được/;
 const FUND_SOURCE =
   /^Dòng 9 của tệp so-nhat-ky-chung-08-2025.xlsx: nguồn tiền VCB99 không dùng được/;
-const NOTICE = 'Bút toán còn 3 chỗ cần bổ sung theo tệp đã nhập';
+const NOTICE = 'Bút toán còn 3 chỗ cần bổ sung trước khi ghi sổ';
 
 /** The form of a saved draft, once its lines are on screen. */
 const renderDraft = async (entry: IJournalEntryDetail): Promise<HTMLElement> => {
@@ -67,6 +73,32 @@ describe('the form of a draft made of a catch-up file (UC 4.17)', () => {
     expect(findRow(table, FUND_SOURCE)).toBe(findRow(table, /^21121/) + 1);
   });
 
+  it('says under its line what the file left empty there too (2n)', async () => {
+    const { entryImport } = importedDraftDetailFixture;
+    const table = await renderDraft({
+      ...importedDraftDetailFixture,
+      entryImport: entryImport && {
+        ...entryImport,
+        issues: [
+          {
+            lineId: 'jl-2',
+            rowNo: 9,
+            fileName: 'so-nhat-ky-chung-08-2025.xlsx',
+            issue: {
+              code: EJournalIssueCode.LinePartyRequired,
+              severity: EJournalIssueSeverity.Error,
+              lineNo: 2,
+              params: { accountCode: '1121' },
+            },
+          },
+        ],
+      },
+    });
+
+    const empty = /của tệp so-nhat-ky-chung-08-2025.xlsx: tài khoản 1121 bắt buộc có đối tượng/;
+    expect(findRow(table, empty)).toBe(findRow(table, /^21121/) + 1);
+  });
+
   it('keeps them with their lines: a copy of a line has none, and the next moves down', async () => {
     const table = await renderDraft(importedDraftDetailFixture);
 
@@ -80,6 +112,6 @@ describe('the form of a draft made of a catch-up file (UC 4.17)', () => {
   it('has none for a draft typed by hand', async () => {
     await renderDraft(journalEntryDetailFixture);
 
-    expect(screen.queryByText(/chỗ cần bổ sung theo tệp đã nhập$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/chỗ cần bổ sung trước khi ghi sổ$/)).not.toBeInTheDocument();
   });
 });

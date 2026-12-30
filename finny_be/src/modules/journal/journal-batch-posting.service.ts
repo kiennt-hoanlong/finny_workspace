@@ -78,11 +78,6 @@ export class JournalBatchPostingService {
     return inOrderOf(entryIds, rows);
   }
 
-  /** Why each of the drafts would be refused now. Holds nothing and writes nothing. */
-  async findRefused(tx: TTx, companyId: string, batch: IPostingBatch): Promise<IRefusedDraft[]> {
-    return batch.drafts.length === 0 ? [] : this.check.findRefused(tx, companyId, batch);
-  }
-
   async post(tx: TTx, actor: IPostingActor, batch: IPostingBatch): Promise<IBatchPosting> {
     if (batch.drafts.length === 0) {
       return { posted: [], refused: [], auditEntries: [] };

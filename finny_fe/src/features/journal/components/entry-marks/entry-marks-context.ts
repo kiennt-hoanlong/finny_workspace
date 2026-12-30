@@ -1,17 +1,30 @@
 import { createContext, use } from 'react';
 
-import type { TJournalEntryImportMark } from '@finny/shared';
+import type { IJournalEntryImportOrigin } from '@finny/shared';
+
+/** What a draft made of a catch-up file still lacks: what the file got wrong, and what it left empty. */
+export type TEntryGaps = Pick<IJournalEntryImportOrigin, 'issues' | 'marks'>;
+
+/** Of an entry that lacks nothing: the same each time, for the tables that read it. */
+export const NO_GAPS: TEntryGaps = { marks: [], issues: [] };
 
 /**
- * What the catch-up file of a draft left out of it, as the draft was last read. The three tables of
- * its form say each mark under the row it is about. Empty around any other form.
+ * What a draft still lacks, as it was last read. The three tables of its form say it under the row
+ * it is about. Empty around any other form.
  */
-export const EntryMarksContext = createContext<readonly TJournalEntryImportMark[]>([]);
+export const EntryMarksContext = createContext<TEntryGaps>(NO_GAPS);
 
-/** The marks of a row of the form: of its line, or of the two lines of a pair. */
-export const useRowMarks = (): ((
-  ...lineIds: (string | undefined)[]
-) => TJournalEntryImportMark[]) => {
-  const marks = use(EntryMarksContext);
-  return (...lineIds) => marks.filter(({ lineId }) => lineId !== null && lineIds.includes(lineId));
+/** Of the lines of a row: one, or the two of a pair. */
+export const pickGapsOf = (
+  { marks, issues }: TEntryGaps,
+  lineIds: readonly (string | undefined)[],
+): TEntryGaps => {
+  const isOfRow = ({ lineId }: { lineId: string | null }): boolean =>
+    lineId !== null && lineIds.includes(lineId);
+  return { marks: marks.filter(isOfRow), issues: issues.filter(isOfRow) };
+};
+
+export const useRowGaps = (): ((...lineIds: (string | undefined)[]) => TEntryGaps) => {
+  const gaps = use(EntryMarksContext);
+  return (...lineIds) => pickGapsOf(gaps, lineIds);
 };

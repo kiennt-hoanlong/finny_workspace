@@ -8,16 +8,12 @@ import { useHasUnsavedChanges } from '@/lib';
 import { buttonVariants, Callout } from '@mindra-ui';
 
 import { journalEntryPath, keepDraftList } from '../../config';
-import { EntryMarksContext, EntryMarksNotice } from '../entry-marks';
+import { EntryMarksContext, EntryMarksNotice, NO_GAPS } from '../entry-marks';
 import { EntryForm } from './entry-form';
 import { toAttachmentFiles, toSavedEntryFormValues } from './entry-source';
 import { useEntrySave } from './use-entry-save';
 
-import type {
-  IAccountingLookups,
-  IJournalEntryDetail,
-  TJournalEntryImportMark,
-} from '@finny/shared';
+import type { IAccountingLookups, IJournalEntryDetail } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 import type { TEntryLockedField } from './general-info-card';
@@ -27,9 +23,6 @@ import type { TEntryLockedField } from './general-info-card';
  * refuses another posting date or document type (`JOURNAL_ENTRY_IN_PAYROLL_IMPORT`).
  */
 const PAYROLL_LOCKED_FIELDS: readonly TEntryLockedField[] = ['postingDate', 'documentTypeId'];
-
-/** Of an entry no line of which came from a file: the same list each time, for the tables below. */
-const NO_MARKS: readonly TJournalEntryImportMark[] = [];
 
 /**
  * G2 mục 6: an entry posted meanwhile says the number it was given. A reversal left as a draft from
@@ -86,7 +79,7 @@ export const DraftEntryForm = ({ entry, lookups }: IDraftEntryFormProps) => {
   }
   return (
     // The marks are those of the entry read last: one is taken off while the form stays as it is.
-    <EntryMarksContext value={entry.entryImport?.marks ?? NO_MARKS}>
+    <EntryMarksContext value={entry.entryImport ?? NO_GAPS}>
       <EntryForm
         cancelTo={entryPath}
         defaultValues={toSavedEntryFormValues(filledFrom)}

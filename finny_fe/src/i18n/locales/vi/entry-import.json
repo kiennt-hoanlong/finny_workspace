@@ -250,8 +250,9 @@
     "DUE_DATE_BEFORE_DOCUMENT_DATE": "hạn thanh toán {{dueDate}} trước ngày chứng từ {{documentDate}}. Hãy điền hạn từ ngày chứng từ trở đi"
   },
   "entryMarks": {
-    "title_one": "Bút toán còn {{total}} chỗ cần bổ sung theo tệp đã nhập",
-    "title_other": "Bút toán còn {{total}} chỗ cần bổ sung theo tệp đã nhập",
+    "title_one": "Bút toán còn {{total}} chỗ cần bổ sung trước khi ghi sổ",
+    "title_other": "Bút toán còn {{total}} chỗ cần bổ sung trước khi ghi sổ",
+    "unknown": "Bút toán chưa đủ điều kiện ghi sổ",
     "dismiss": "Đã kiểm, bỏ dấu",
     "dismissOf": "Đã kiểm, bỏ dấu: {{sentence}}",
     "dismissed": "Đã bỏ dấu dòng {{rowNo}} của tệp",

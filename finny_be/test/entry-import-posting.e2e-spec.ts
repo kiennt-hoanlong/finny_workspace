@@ -564,6 +564,71 @@ describe('Entry imports: posting the drafts (e2e)', () => {
       expect(details).toMatchObject([mark]);
     });
 
+    it('says on the page of a draft what its import lists of it, and counts as many (2m, 2n)', async () => {
+      const { id } = await makeEntryImport(api, [
+        { ...RENT, department: 'KTX', expenseItem: undefined },
+        { ...PC00001, documentNumber: undefined, debitParty: undefined },
+        { ...SALE, dueDate: '32/08/2025' },
+      ]);
+
+      const drafts = await readEntries(id);
+
+      const listed = await listIssues(id);
+      const countOf = (entryId: string) => listed.filter((row) => row.entryId === entryId).length;
+      expect(drafts.map((draft) => draft.entryImport?.openCount)).toEqual([2, 2, 0]);
+      expect(drafts.map((draft) => countOf(draft.id))).toEqual([2, 2, 0]);
+      const { LineDimensionRequired, DocumentInfoMissing, LinePartyRequired } = EJournalIssueCode;
+      // By the line of the draft, `undefined` for the whole of it.
+      expect(
+        drafts.map(({ lines, entryImport }) =>
+          entryImport?.issues.map(({ lineId, rowNo, issue }) => [
+            lines.find((line) => line.id === lineId)?.lineNo,
+            rowNo,
+            issue.code,
+          ]),
+        ),
+      ).toEqual([
+        [[1, 2, LineDimensionRequired]],
+        [
+          [undefined, 3, DocumentInfoMissing],
+          [1, 3, LinePartyRequired],
+        ],
+        [],
+      ]);
+      // What the file got wrong is told by its mark. One on a due date keeps nothing back.
+      expect(drafts.map(({ entryImport }) => entryImport?.marks.map(({ code }) => code))).toEqual([
+        [EEntryImportMarkCode.DepartmentUnusable],
+        [],
+        [EEntryImportMarkCode.DueDateInvalid],
+      ]);
+    });
+
+    it('tells the draft of somebody else of the rows it took, and of nothing typed in it', async () => {
+      const typed = await typePayment(app, books);
+      await app.prisma.journalEntryLine.updateMany({
+        where: { journalEntryId: typed.id },
+        data: { fundSourceId: null },
+      });
+      await makeEntryImport(api, [{ ...PC00001, debitParty: undefined }], {
+        fileName: 'bo-sung.xlsx',
+        merges: [{ rowNo: 2, journalEntryId: typed.id }],
+      });
+
+      const { lines, entryImport } = await readEntry(typed.id);
+
+      expect(entryImport).toMatchObject({
+        issues: [
+          {
+            lineId: lines[2]?.id,
+            rowNo: 2,
+            fileName: 'bo-sung.xlsx',
+            issue: { code: EJournalIssueCode.LinePartyRequired },
+          },
+        ],
+        openCount: 1,
+      });
+    });
+
     it('lets it be posted once somebody says that the draft is right without it', async () => {
       const { id } = await makeEntryImport(api, [
         { ...PC00001, currency: 'XYZ', foreignAmount: 10 },

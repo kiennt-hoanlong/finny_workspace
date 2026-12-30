@@ -558,7 +558,7 @@ describe('"Hạn thanh toán" of a draft made of a catch-up file (UC 4.17)', () 
     await renderDraft({
       ...makeDraft(saved),
       origin: EJournalEntryOrigin.EntryImport,
-      entryImport: { lines: [], marks: [] },
+      entryImport: { lines: [], marks: [], issues: [], openCount: 0 },
     });
 
     await typeDocumentDate('20/01/2027');

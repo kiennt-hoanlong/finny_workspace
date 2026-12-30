@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import { ACCOUNTING_CURRENCY, sumDong } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { EntryMarksRow } from '@/features/journal';
+import { EntryMarksRow, NO_GAPS, pickGapsOf } from '@/features/journal';
 import {
   cn,
   DataGrid,
@@ -26,7 +26,7 @@ const COLUMN_COUNT = 11;
 /** "Số nguyên tệ", "Loại tỷ giá", "Tỷ giá". */
 const FOREIGN_COLUMN_COUNT = 3;
 
-const NO_IMPORT: IJournalEntryImportOrigin = { lines: [], marks: [] };
+const NO_IMPORT: IJournalEntryImportOrigin = { ...NO_GAPS, lines: [], openCount: 0 };
 
 interface IEntryLinesTableProps {
   lines: readonly IJournalEntryLine[];
@@ -56,7 +56,8 @@ export const EntryLinesTable = ({
   const isForeign = currencyCode !== ACCOUNTING_CURRENCY;
   const totalDebit = sumDong(lines.map(({ debit }) => debit));
   const totalCredit = sumDong(lines.map(({ credit }) => credit));
-  const { lines: importedLines, marks } = importOrigin ?? NO_IMPORT;
+  const origin = importOrigin ?? NO_IMPORT;
+  const importedLines = origin.lines;
   const hasMisaAccounts = importedLines.some(({ misaAccountCode }) => misaAccountCode !== null);
   const columnCount =
     COLUMN_COUNT + (isForeign ? FOREIGN_COLUMN_COUNT : 0) + (hasMisaAccounts ? 1 : 0);
@@ -127,10 +128,7 @@ export const EntryLinesTable = ({
                 line={line}
                 misaAccountCode={hasMisaAccounts ? getMisaAccount(line.id) : undefined}
               />
-              <EntryMarksRow
-                marks={marks.filter(({ lineId }) => lineId === line.id)}
-                span={columnCount}
-              />
+              <EntryMarksRow gaps={pickGapsOf(origin, [line.id])} span={columnCount} />
             </Fragment>
           ))}
         </GridBody>

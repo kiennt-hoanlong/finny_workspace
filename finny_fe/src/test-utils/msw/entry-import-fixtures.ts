@@ -419,5 +419,7 @@ export const importedDraftDetailFixture: IJournalEntryDetail = {
         canBeDismissed: false,
       },
     ],
+    issues: [],
+    openCount: 3,
   },
 };

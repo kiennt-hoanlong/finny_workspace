@@ -2,8 +2,10 @@ import {
   ECompanyStatus,
   EJournalEntryKind,
   EJournalEntryRelation,
+  EJournalEntryStatus,
   IJournalEntry,
   IJournalEntryDetail,
+  IJournalEntryImportOrigin,
   IRelatedJournalEntry,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
@@ -14,6 +16,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { CashFlowMirrorService } from './cash-flow-mirror.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
+import { EntryImportGapsService, NOTHING_LEFT } from './entry-import-gaps.service';
 import { EntryImportLinesService } from './entry-import-lines.service';
 import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
 import { composeAllowedActions } from './journal-entry-actions.rules';
@@ -60,6 +63,7 @@ export class JournalEntryReadService {
     private readonly postingNames: EmployeePostingNameService,
     private readonly mirrors: CashFlowMirrorService,
     private readonly importLines: EntryImportLinesService,
+    private readonly importGaps: EntryImportGapsService,
   ) {}
 
   /** `null` when the company has no such entry. Reads with `db`, a transaction's own included. */
@@ -119,7 +123,6 @@ export class JournalEntryReadService {
     const periodIsLocked = row.period.status === LockStatus.LOCKED;
     const canSeePayroll = seesPayroll(access);
     const view = toJournalEntryView(named, { canSeePayroll });
-    const visibleLines = view.lines.filter(({ payrollMasked }) => !payrollMasked);
     return {
       ...view,
       period: {
@@ -138,17 +141,7 @@ export class JournalEntryReadService {
               id: row.payrollImport.id,
               salaryMonth: fromDateColumn(row.payrollImport.salaryMonth).slice(0, 7),
             },
-      entryImport: await this.importLines.findOrigin(
-        this.prisma,
-        {
-          id: row.id,
-          entryImportId: row.entryImportId,
-          status: row.status,
-          currencyCode: row.currencyCode,
-          documentTypeId: row.documentType?.id ?? null,
-        },
-        new Set(visibleLines.map(({ id }) => id)),
-      ),
+      entryImport: await this.readImportOrigin(row, view, canSeePayroll),
       allowedActions: composeAllowedActions({
         status: row.status,
         kind: row.kind,
@@ -161,6 +154,38 @@ export class JournalEntryReadService {
         hasOwnCashFlowLines,
       }),
     };
+  }
+
+  /** UC 4.17: what the entry has from files, and of a draft what is left to complete. */
+  private async readImportOrigin(
+    row: TDetailRow,
+    { lines }: Pick<IJournalEntry, 'lines'>,
+    canSeePayroll: boolean,
+  ): Promise<IJournalEntryImportOrigin | null> {
+    const visibleLineIds = new Set(
+      lines.filter(({ payrollMasked }) => !payrollMasked).map(({ id }) => id),
+    );
+    const { id, companyId, entryImportId, status, currencyCode, documentType } = row;
+    const entry = {
+      id,
+      entryImportId,
+      status,
+      currencyCode,
+      documentTypeId: documentType?.id ?? null,
+    };
+    const origin = await this.importLines.findOrigin(this.prisma, entry, visibleLineIds);
+    if (origin === null) {
+      return null;
+    }
+    const left =
+      status === EJournalEntryStatus.Draft
+        ? await this.importGaps.describeDraft(
+            this.prisma,
+            { id, companyId },
+            { canSeePayroll, visibleLineIds },
+          )
+        : NOTHING_LEFT;
+    return { ...origin, ...left };
   }
 
   private async hasOwnCashFlowLines(row: TDetailRow): Promise<boolean> {

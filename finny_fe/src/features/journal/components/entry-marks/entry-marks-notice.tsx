@@ -6,25 +6,24 @@ import { EntryMarkList } from './entry-mark-list';
 
 import type { IJournalEntryDetail } from '@finny/shared';
 
+const isOfEntry = ({ lineId }: { lineId: string | null }): boolean => lineId === null;
+
 /**
- * At the top of a draft made of a catch-up file, on its page and over its form: how much the file
- * left out of it. What is about a line is said under the line, what is about the entry here.
+ * At the top of a draft made of a catch-up file, on its page and over its form: how much is left to
+ * complete before it can be posted, as many places as the page of its import counts of it. What is
+ * about a line is said under the line, what is about the entry here.
  */
 export const EntryMarksNotice = ({ entry }: { entry: IJournalEntryDetail }) => {
   const { t } = useTranslation('entryImport');
-  const marks = entry.entryImport?.marks ?? [];
-  if (marks.length === 0) return null;
-  const ofEntry = marks.filter(({ lineId }) => lineId === null);
+  const { marks = [], issues = [], openCount = 0 } = entry.entryImport ?? {};
+  if (openCount === 0) return null;
 
   return (
     <Callout
+      title={t('entryMarks.title', { count: openCount, total: formatVnNumber(openCount, 0) })}
       tone="warning"
-      title={t('entryMarks.title', {
-        count: marks.length,
-        total: formatVnNumber(marks.length, 0),
-      })}
     >
-      {ofEntry.length > 0 ? <EntryMarkList marks={ofEntry} /> : null}
+      <EntryMarkList issues={issues.filter(isOfEntry)} marks={marks.filter(isOfEntry)} />
     </Callout>
   );
 };

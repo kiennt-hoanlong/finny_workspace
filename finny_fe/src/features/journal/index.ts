@@ -5,6 +5,7 @@ export * from './entry-change-text';
 export * from './entry-import-text';
 export * from './format';
 export * from './hooks';
+export * from './import-issue-text';
 export * from './issue-field';
 export * from './issue-text';
 export * from './issues';

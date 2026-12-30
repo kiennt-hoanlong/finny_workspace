@@ -102,23 +102,33 @@ export interface IImportIssueContext {
 const composeKey = ({ entryId, rowNo, fileName, issue }: IEntryImportIssue): string =>
   JSON.stringify([entryId, rowNo, fileName, issue.code, issue.field ?? '', issue.params ?? {}]);
 
+/** A row of the list, with the line of the draft it is about; `null`: the whole draft. */
+export interface IPlacedImportIssue {
+  lineId: string | null;
+  row: IEntryImportIssue;
+}
+
 /** 5a: what keeps each draft from being posted, in the order of the file. */
-export const composeImportIssues = (
+export const placeImportIssues = (
   refused: readonly IRefusedDraft[],
   drafts: readonly TIssueDraft[],
   { fileNames, hiddenLineIds }: IImportIssueContext,
-): IEntryImportIssue[] => {
+): IPlacedImportIssue[] => {
   const issuesOf = new Map(refused.map(({ id, issues }) => [id, issues]));
-  const rows = drafts.flatMap((draft) =>
-    (issuesOf.get(draft.id) ?? []).map((issue): IEntryImportIssue => {
-      const lineId = issue.lineNo === undefined ? undefined : draft.lines[issue.lineNo - 1]?.id;
+  const placed = drafts.flatMap((draft) =>
+    (issuesOf.get(draft.id) ?? []).map((issue): IPlacedImportIssue => {
+      const line = issue.lineNo === undefined ? undefined : draft.lines[issue.lineNo - 1];
+      const lineId = line?.id ?? null;
       return {
-        entryId: draft.id,
-        documentNumber: draft.documentNumber,
-        ...findRowPlace(draft, issue, fileNames),
-        issue: lineId !== undefined && hiddenLineIds.has(lineId) ? hidePay(issue) : issue,
+        lineId,
+        row: {
+          entryId: draft.id,
+          documentNumber: draft.documentNumber,
+          ...findRowPlace(draft, issue, fileNames),
+          issue: lineId !== null && hiddenLineIds.has(lineId) ? hidePay(issue) : issue,
+        },
       };
     }),
   );
-  return [...new Map(rows.map((row) => [composeKey(row), row])).values()];
+  return [...new Map(placed.map((each) => [composeKey(each.row), each])).values()];
 };

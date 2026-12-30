@@ -320,7 +320,7 @@ export const accountingOverviewSchema = z.object({
   entryImportCount: z.number(),
 }) satisfies z.ZodType<IAccountingOverview>;
 
-/** What an entry has from files of catch-up entries: the rows of its lines, the marks left. */
+/** What an entry has from files of catch-up entries: the rows of its lines, and what they lack. */
 const entryImportOriginSchema = z.object({
   lines: z.array(
     z.object({ lineId: z.string(), rowNo: z.number(), misaAccountCode: z.string().nullable() }),
@@ -336,6 +336,15 @@ const entryImportOriginSchema = z.object({
       canBeDismissed: z.boolean(),
     }),
   ),
+  issues: z.array(
+    z.object({
+      lineId: z.string().nullable(),
+      rowNo: z.number(),
+      fileName: z.string().nullable(),
+      issue: journalIssueSchema,
+    }),
+  ),
+  openCount: z.number(),
 }) satisfies z.ZodType<IJournalEntryImportOrigin>;
 
 /** `GET /journal-entries/:id`: the entry as its page shows it. */
