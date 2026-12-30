@@ -284,7 +284,12 @@ describe('partner bank accounts', () => {
           ),
         );
 
-        expect(replies.map(({ status }) => status).toSorted((a, b) => a - b)).toEqual([201, 409]);
+        const [added, refused] = replies.toSorted((a, b) => a.status - b.status);
+        expect(added?.status).toBe(201);
+        expect([refused?.status, refused?.code]).toEqual([
+          409,
+          EApiErrorCode.PartnerBankAccountTaken,
+        ]);
         expect(await listAccounts(partner)).toHaveLength(1);
       }
     });
@@ -790,6 +795,30 @@ describe('partner bank accounts', () => {
       }
     }
     await expect(app.prisma.partnerBankAccount.count()).resolves.toBe(ROUNDS);
+  });
+
+  it('never takes another account for the same one when they are added at once', async () => {
+    const accounts = app.get(PartnerBankAccountsService);
+    const context = composeSystemAuditContext(EAuditSource.User);
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      // Each is the first account of the partner, and so its default (QT-07 b).
+      const partner = await createPartner(`NCC${round}`);
+
+      const outcomes = await Promise.allSettled(
+        ['1000000000', '2000000000', '3000000000'].map((accountNo) =>
+          accounts.create(partner.id, accountBody(accountNo), context),
+        ),
+      );
+
+      // One that lost the race for the default may be told so, and nothing else.
+      const refusals = outcomes.flatMap((outcome) =>
+        outcome.status === 'rejected' ? [(outcome.reason as AppException).code] : [],
+      );
+      expect(refusals).toEqual(refusals.map(() => EApiErrorCode.Conflict));
+      const numbers = await numbersOf(partner);
+      expect(numbers).toHaveLength(outcomes.length - refusals.length);
+      expect(numbers.filter((number) => number.endsWith('*'))).toHaveLength(1);
+    }
   });
 
   it('keeps one default account when several accounts become the default at once', async () => {
