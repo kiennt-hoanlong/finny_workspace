@@ -51,7 +51,7 @@ Bốn câu đều non-blocking, đã tạo issue ở `finny-tai-lieu-ba` ngày 2
 
 1. Issue #116: UC 4.1 bước 6 dẫn tới "4.2 bước 7" không tồn tại. Ô trang chủ mở danh sách "Đề nghị chờ tôi duyệt".
 2. Issue #117: thanh trên cùng không có tên để đặt số cạnh tên. Làm theo Figma: huy hiệu số đỏ trên nút tài khoản (739:84235), đầu menu chỉ ghi tên (736:362217); tên đọc của nút có số.
-3. Issue #118: câu hiện khi đang lọc mà không có dòng nào khớp. Hiện "Không có dòng nào khớp điều kiện tìm, lọc".
+3. Issue #118: câu hiện khi đang lọc mà không có dòng nào khớp. Hiện "Không tìm thấy kết quả phù hợp" (Bảng 3.8, TASK-1494; trước đó là "Không có dòng nào khớp điều kiện tìm, lọc").
 4. Issue #119: yêu cầu đổi mã của pháp nhân đang ngừng hoạt động có hiện và được đếm không. BA chọn: hiện kèm nhãn "Đang ngừng hoạt động" và có đếm, làm ở task riêng do BA tạo; story này giữ dữ liệu hai API đang trả.
 
 Change request TASK-1334 (2026-12-28): không còn câu hỏi mở. Hai điểm dưới đây đã chốt theo trả lời của BA ở issue #119 và bản BA `docs/r0-fin-01.md` @22596f2, do session điều phối chuyển ngày 2026-12-28.
