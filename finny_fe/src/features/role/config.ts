@@ -14,10 +14,7 @@ export const MATRIX_MODULES: readonly EAuditModule[] = [
   EAuditModule.Fin21,
 ];
 
-/**
- * Columns of the matrix: the order of Figma 736:299744, then the actions it leaves for later
- * that already have cells in Release 0.
- */
+/** Columns of the matrix: the twelve actions of QT-29, in the order of Figma 736:299744. */
 export const MATRIX_ACTIONS: readonly EPermissionAction[] = [
   EPermissionAction.View,
   EPermissionAction.Create,
@@ -27,6 +24,7 @@ export const MATRIX_ACTIONS: readonly EPermissionAction[] = [
   EPermissionAction.AmendPosted,
   EPermissionAction.Reopen,
   EPermissionAction.Export,
+  EPermissionAction.Approve,
   EPermissionAction.LockPeriod,
   EPermissionAction.ChangePolicy,
   EPermissionAction.ConfirmDifference,

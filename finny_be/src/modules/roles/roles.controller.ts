@@ -78,8 +78,11 @@ export class RolesController {
   @ApiEnvelope(RoleMatrixResponseDto)
   @RequirePermission(EAuditModule.Fin01, EPermissionAction.View)
   @Get(':role/matrix')
-  findMatrix(@Param('role', ROLE_PARAM) role: ECompanyRole): Promise<IRoleMatrix> {
-    return this.matrix.findMatrix(role);
+  findMatrix(
+    @CurrentUser() user: IAuthUser,
+    @Param('role', ROLE_PARAM) role: ECompanyRole,
+  ): Promise<IRoleMatrix> {
+    return this.matrix.findMatrix(user, role);
   }
 
   /** UC 4.11 step 7: the edits of the name, the description and the cells of the role. */

@@ -8,12 +8,13 @@ import { useAccessReviewFiltersQuery, useAccessReviewParams } from '../hooks';
 import { accessReviewSearchParams } from '../search-params';
 import { ReviewFiltersFailure, ReviewOptionFilter } from './access-review-filters';
 import styles from './access-review.module.css';
+import { ReviewSearchInput } from './review-search-input';
 
 /** Value of the option that keeps everything: a select has no `null`. */
 const ALL = '';
 
 /**
- * Filters of "Rà soát quyền" (UC 4.12, step 2; Figma 736:300616). The companies and roles are
+ * Search and filters of "Rà soát quyền" (UC 4.12, step 2; Figma 736:300616). The companies and roles are
  * those the viewer may review. Every change goes back to page 1.
  */
 export const AccessReviewToolbar = () => {
@@ -25,6 +26,7 @@ export const AccessReviewToolbar = () => {
 
   return (
     <div className={styles.toolbar}>
+      <ReviewSearchInput className={styles.reviewSearch} />
       <ReviewOptionFilter
         aria-label={t('review.filter.company')}
         className={styles.filter}

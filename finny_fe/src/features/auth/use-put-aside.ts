@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 
+import { PUT_ASIDE_ATTRIBUTE } from './filling-in';
+
 import type { RefObject } from 'react';
 
 interface IDialogAside {
@@ -25,6 +27,11 @@ const focusOn = (element: Element | null): void => {
   if (element instanceof HTMLElement) element.focus({ preventScroll: true });
 };
 
+const closeForNow = (dialog: HTMLDialogElement): void => {
+  dialog.close();
+  dialog.toggleAttribute(PUT_ASIDE_ATTRIBUTE, true);
+};
+
 /** Closes the dialogs of the page, the one on top first, and keeps where each gave the focus to. */
 const putAside = (page: HTMLElement): IPutAside => {
   const focused = findFocused(page);
@@ -34,7 +41,7 @@ const putAside = (page: HTMLElement): IPutAside => {
   findOpenDialogs(page)
     .toReversed()
     .forEach((dialog) => {
-      dialog.close();
+      closeForNow(dialog);
       dialogs.unshift({ dialog, opener: findFocused(page) });
     });
   page.toggleAttribute('hidden', true);
@@ -42,6 +49,7 @@ const putAside = (page: HTMLElement): IPutAside => {
 };
 
 const bringBack = ({ dialogs, focused }: IPutAside): void => {
+  dialogs.forEach(({ dialog }) => dialog.toggleAttribute(PUT_ASIDE_ATTRIBUTE, false));
   // Another page may have opened instead: nothing of this one is in the document then.
   const reopened = dialogs.filter(({ dialog }) => dialog.isConnected && !dialog.open);
   reopened.forEach(({ dialog, opener }) => {
@@ -78,7 +86,7 @@ export const usePutAside = (page: RefObject<HTMLElement | null>, isHidden: boole
     const { dialogs } = aside.current;
     const late = new MutationObserver(() => {
       findOpenDialogs(node).forEach((dialog) => {
-        dialog.close();
+        closeForNow(dialog);
         if (!dialogs.some((held) => held.dialog === dialog)) dialogs.push({ dialog, opener: null });
       });
     });

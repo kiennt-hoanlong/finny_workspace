@@ -1,7 +1,7 @@
 import { ESessionDevice, ESessionState } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
 import { formatVnDateTime, formatVnTime } from '@/lib';
 import { renderWithProviders, server, stubModalDialogs } from '@/test-utils';
@@ -144,34 +144,186 @@ describe('SessionList', () => {
     expect(row.queryByRole('button', { name: /Kết thúc/ })).not.toBeInTheDocument();
   });
 
-  it('ends a session of someone else and says so with the sentence of Bảng 3.6 (H28)', async () => {
-    const { ended, requests } = renderSessions();
-    const row = within(await findRow('Phạm Thị Lan'));
+  describe('the question before ending a session of someone else (TASK-1523)', () => {
+    const QUESTION =
+      'Kết thúc phiên của Phạm Thị Lan trên Điện thoại, IP 27.72.55.14? Người này sẽ phải đăng nhập lại';
+    const FAILED = 'Kết thúc phiên không thành công, dữ liệu chưa thay đổi. Hãy thử lại';
 
-    await userEvent.click(row.getByRole('button', { name: 'Kết thúc phiên của Phạm Thị Lan' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Kết thúc phiên này' }));
+    const askToEnd = async (): Promise<HTMLElement> => {
+      const row = within(await findRow('Phạm Thị Lan'));
+      await userEvent.click(row.getByRole('button', { name: 'Kết thúc phiên của Phạm Thị Lan' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Kết thúc phiên này' }));
+      return screen.findByRole('dialog', { name: 'Kết thúc phiên' });
+    };
+    const confirm = async (dialog: HTMLElement): Promise<void> =>
+      userEvent.click(within(dialog).getByRole('button', { name: 'Kết thúc phiên' }));
+    const refuseWith = (code: string, status: number): void =>
+      server.use(
+        http.post('*/api/backend/access-review/sessions/:id/end', () =>
+          HttpResponse.json({ code, message: 'no' }, { status }),
+        ),
+      );
 
-    expect(await screen.findByText('Đã kết thúc 1 phiên đăng nhập')).toBeInTheDocument();
-    expect(
-      screen.getByText(/^Phiên của Phạm Thị Lan trên Chrome · Điện thoại đã kết thúc lúc/),
-    ).toBeInTheDocument();
-    expect(ended).toEqual([otherSession.id]);
-    await waitFor(() => expect(requests).toHaveLength(2));
-  });
+    it('names the person, the device and the address, and ends nothing yet', async () => {
+      const { ended } = renderSessions();
 
-  it('says the session had already ended when the backend no longer finds it', async () => {
-    renderSessions();
-    server.use(
-      http.post('*/api/backend/access-review/sessions/:id/end', () =>
-        HttpResponse.json({ code: 'SESSION_NOT_FOUND', message: 'gone' }, { status: 404 }),
-      ),
-    );
-    const row = within(await findRow('Phạm Thị Lan'));
+      const dialog = await askToEnd();
 
-    await userEvent.click(row.getByRole('button', { name: 'Kết thúc phiên của Phạm Thị Lan' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Kết thúc phiên này' }));
+      expect(within(dialog).getByText(QUESTION)).toBeInTheDocument();
+      expect(ended).toEqual([]);
+    });
 
-    expect(await screen.findByText('Phiên này đã kết thúc từ trước')).toBeInTheDocument();
+    it('leaves out an address that is not known', async () => {
+      renderSessions([{ ...otherSession, ip: null }]);
+
+      const dialog = await askToEnd();
+
+      expect(
+        within(dialog).getByText(
+          'Kết thúc phiên của Phạm Thị Lan trên Điện thoại? Người này sẽ phải đăng nhập lại',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('asks from the card of a phone too', async () => {
+      const { ended } = renderSessions();
+      await screen.findByRole('table');
+
+      const card = within(screen.getByRole('list'));
+      await userEvent.click(card.getByRole('button', { name: 'Kết thúc phiên của Phạm Thị Lan' }));
+
+      expect(await screen.findByText(QUESTION)).toBeInTheDocument();
+      expect(ended).toEqual([]);
+    });
+
+    it.each([
+      ['"Không"', async () => userEvent.click(screen.getByRole('button', { name: 'Không' }))],
+      ['Esc', async () => userEvent.keyboard('{Escape}')],
+    ])('keeps the session on %s', async (_case, leave) => {
+      const { ended } = renderSessions();
+      await askToEnd();
+
+      await leave();
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(ended).toEqual([]);
+    });
+
+    it('ends it once confirmed and says so with the sentence of Bảng 3.6 (H28)', async () => {
+      const { ended, requests } = renderSessions();
+
+      await confirm(await askToEnd());
+
+      expect(await screen.findByText('Đã kết thúc 1 phiên đăng nhập')).toBeInTheDocument();
+      expect(
+        screen.getByText(/^Phiên của Phạm Thị Lan trên Chrome · Điện thoại đã kết thúc lúc/),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(ended).toEqual([otherSession.id]);
+      await waitFor(() => expect(requests).toHaveLength(2));
+    });
+
+    it('stays open with the sentence of Z1a when it fails, and can be tried again', async () => {
+      const { ended } = renderSessions();
+      refuseWith('INTERNAL_ERROR', 500);
+      const dialog = await askToEnd();
+
+      await confirm(dialog);
+      expect(await within(dialog).findByText(FAILED)).toBeInTheDocument();
+      expect(within(dialog).getByText(QUESTION)).toBeInTheDocument();
+
+      server.use(
+        http.post('*/api/backend/access-review/sessions/:id/end', ({ params }) => {
+          ended.push(String(params.id));
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      await confirm(dialog);
+      expect(await screen.findByText('Đã kết thúc 1 phiên đăng nhập')).toBeInTheDocument();
+      expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
+      expect(ended).toEqual([otherSession.id]);
+    });
+
+    it('forgets a failure once the question is left', async () => {
+      renderSessions();
+      refuseWith('INTERNAL_ERROR', 500);
+      const dialog = await askToEnd();
+      await confirm(dialog);
+      await within(dialog).findByText(FAILED);
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Không' }));
+
+      await waitFor(() => expect(screen.queryByText(FAILED)).not.toBeInTheDocument());
+      await askToEnd();
+      expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
+    });
+
+    it('says it is ended without waiting for the list to be read again', async () => {
+      const { requests } = renderSessions();
+      const dialog = await askToEnd();
+      server.use(
+        http.get('*/api/backend/access-review/sessions', ({ request }) => {
+          requests.push(new URL(request.url).searchParams);
+          return delay('infinite');
+        }),
+      );
+
+      await confirm(dialog);
+
+      expect(await screen.findByText('Đã kết thúc 1 phiên đăng nhập')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await waitFor(() => expect(requests).toHaveLength(2));
+    });
+
+    it('stays open and logs nobody out when the session in use could not be ended (K1c, Z1a)', async () => {
+      const { getLogouts } = renderSessions();
+      refuseWith('INTERNAL_ERROR', 500);
+      const row = within(await findRow('Trung Anh (bạn)'));
+      await userEvent.click(row.getByRole('button', { name: 'Kết thúc phiên của Trung Anh' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Kết thúc phiên này' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Kết thúc phiên đang dùng' });
+
+      await confirm(dialog);
+
+      expect(await within(dialog).findByText(FAILED)).toBeInTheDocument();
+      expect(getLogouts()).toBe(0);
+    });
+
+    it('closes, says the session had already ended and reads the list again', async () => {
+      const { requests } = renderSessions();
+      refuseWith('SESSION_NOT_FOUND', 404);
+
+      await confirm(await askToEnd());
+
+      expect(await screen.findByText('Phiên này đã kết thúc từ trước')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await waitFor(() => expect(requests).toHaveLength(2));
+    });
+
+    it('cannot be left or sent twice while the answer is awaited', async () => {
+      const { ended } = renderSessions();
+      let answer = (): void => undefined;
+      server.use(
+        http.post('*/api/backend/access-review/sessions/:id/end', async ({ params }) => {
+          ended.push(String(params.id));
+          await new Promise<void>((resolve) => {
+            answer = resolve;
+          });
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      const dialog = await askToEnd();
+
+      await confirm(dialog);
+      await waitFor(() => expect(ended).toHaveLength(1));
+      await userEvent.keyboard('{Escape}');
+
+      expect(within(dialog).getByRole('button', { name: 'Không' })).toBeDisabled();
+      expect(within(dialog).getByRole('button', { name: 'Kết thúc phiên' })).toBeDisabled();
+      answer();
+      expect(await screen.findByText('Đã kết thúc 1 phiên đăng nhập')).toBeInTheDocument();
+      expect(ended).toHaveLength(1);
+    });
   });
 
   it('asks K1c before ending the session in use, then logs out (E26)', async () => {

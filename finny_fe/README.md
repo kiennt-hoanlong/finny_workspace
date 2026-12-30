@@ -62,14 +62,14 @@ Design tokens and the reset come from `@mindra-ui/styles/index.css`, loaded once
 
 The backend speaks `Authorization: Bearer` and returns tokens in the JSON body. Only `server/` talks to it; the browser calls this app's `/api/*`, so tokens never reach client JS.
 
-| Step      | What happens                                                                                                                 |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Login     | `POST /api/auth/login` → backend login, tokens stored in **httpOnly** cookies (Max-Age = token lifetime), returns `{ user }` |
-| API calls | `/api/backend/*` (`apiClient`) → server adds `Authorization: Bearer`. On 401, one `POST /api/auth/refresh`, then retry       |
-| Who am I  | `useSessionQuery()` → `GET /auth/me`; any failure means "guest"                                                              |
-| Guards    | `<RequireAuth>` and `<GuestOnly>` in `router.tsx`. UX only: the backend authorizes                                           |
-| Navigate  | `<SessionGate>`, around every page in the frame, asks `GET /auth/session` before a page opens: see below                     |
-| Logout    | `POST /api/auth/logout` → backend ends the session (best effort), cookies are cleared                                        |
+| Step      | What happens                                                                                                                       |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Login     | `POST /api/auth/login` → backend login, tokens stored in **httpOnly** cookies (Max-Age = token lifetime), returns `{ user }`       |
+| API calls | `/api/backend/*` (`apiClient`) → server adds `Authorization: Bearer`. On 401, one `POST /api/auth/refresh`, then retry             |
+| Who am I  | `useSessionQuery()` → `GET /auth/me`; any failure means "guest"                                                                    |
+| Guards    | `<RequireAuth>` and `<GuestOnly>` in `router.tsx`. UX only: the backend authorizes                                                 |
+| Navigate  | `<SessionGate>`, around every page in the frame, asks `GET /auth/session`, then `GET /auth/access`, before a page opens: see below |
+| Logout    | `POST /api/auth/logout` → backend ends the session (best effort), cookies are cleared                                              |
 
 A session is over only when the backend says so. `POST /api/auth/refresh` answers 401 and clears the cookies for a refusal alone, with the backend's code; when the backend fails, asks to wait or does not answer, the cookies stay and the browser gets that failure. `apiClient` then rejects with it, and tells `onSessionEnd` nothing. When a change of roles ended the session, only the access token is cleared: the refresh token no longer opens anything, but it lets the backend tell the other tabs of the browser why. It goes when it expires, or at the next login or logout. A request that carried no token cookie has none cleared.
 
@@ -86,7 +86,7 @@ The tabs of a browser share the cookies, so a tab may still be open for one user
 
 The tab remembers the session that ended in it (`authKeys.sessionEnd`: the reason and the email, in memory only) until the next login. `RequireAuth` reads it, so that Back after logging out says that the session has ended.
 
-CSRF: cookies are `SameSite=Lax` and every mutating `/api/*` route accepts only `application/json`. `/api/backend/*` does not expose the backend's `/auth/*` (except `GET /auth/me`, `GET /auth/session`, `GET /auth/companies` and `POST /auth/active-company`).
+CSRF: cookies are `SameSite=Lax` and every mutating `/api/*` route accepts only `application/json`. `/api/backend/*` does not expose the backend's `/auth/*` (except `GET /auth/me`, `GET /auth/session`, `GET /auth/access`, `GET /auth/companies` and `POST /auth/active-company`).
 
 ## Responses and errors
 

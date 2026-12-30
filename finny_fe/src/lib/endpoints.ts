@@ -17,6 +17,7 @@ export const AUTH_ENDPOINTS = {
   activeCompany: '/auth/active-company',
   /** Whether the session still stands: 204, or the refusal any request would get. */
   session: '/auth/session',
+  access: '/auth/access',
 } as const;
 
 export const PROFILE_ENDPOINTS = {

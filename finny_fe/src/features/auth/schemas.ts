@@ -7,7 +7,12 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
-import type { IChangePasswordInput, ILoginNotice, IWorkingCompany } from '@finny/shared';
+import type {
+  IChangePasswordInput,
+  ILoginNotice,
+  ISessionAccess,
+  IWorkingCompany,
+} from '@finny/shared';
 
 import type { ILoginResponse, TAuthUser } from './types';
 
@@ -109,6 +114,14 @@ export const authUserSchema = z.object({
   // Likewise: without it the session runs as it did before the field.
   hasResigned: z.boolean().default(false),
 }) satisfies z.ZodType<TAuthUser>;
+
+export const sessionAccessSchema = z.object({
+  activeCompanyId: z.string().nullable(),
+  permissions: z.array(z.string()),
+  rootPermissions: z.array(z.string()),
+  isAdministrator: z.boolean(),
+  isActiveDirector: z.boolean(),
+}) satisfies z.ZodType<ISessionAccess>;
 
 export const loginNoticeSchema = z.object({
   code: z.enum(ELoginNotice),

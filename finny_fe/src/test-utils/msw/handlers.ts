@@ -449,6 +449,8 @@ export const handlers = [
     HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
   ),
   http.get('*/api/backend/auth/session', () => new HttpResponse(null, { status: 204 })),
+  // The tab keeps the permissions of `/auth/me`; a test that changes them answers here.
+  http.get('*/api/backend/auth/access', () => HttpResponse.json({}, { status: 404 })),
   http.get('*/api/backend/auth/companies', () => HttpResponse.json([hoanLongFixture])),
   http.get('*/api/backend/me/profile', () => HttpResponse.json(myProfileFixture)),
   http.patch('*/api/backend/me/profile', () => HttpResponse.json(myProfileFixture)),

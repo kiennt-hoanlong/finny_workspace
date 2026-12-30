@@ -32,6 +32,8 @@
 /* Positioned, so the mark stays above a disabled input: its opacity lifts it over what follows. */
 .check,
 .minus {
+  /* Above the box, which its opacity lifts over what is not positioned once it is disabled. */
+  position: relative;
   display: none;
   position: relative;
   grid-area: 1 / 1;

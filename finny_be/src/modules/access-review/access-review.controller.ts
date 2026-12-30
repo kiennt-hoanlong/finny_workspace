@@ -2,6 +2,7 @@ import {
   EAuditModule,
   EPermissionAction,
   IAccessReviewFilters,
+  IAccessReviewPrintout,
   IAccessReviewRow,
   IReviewLoginAttempt,
   IReviewSession,
@@ -35,6 +36,7 @@ import {
 } from './dto/access-review-query.dto';
 import {
   AccessReviewFiltersResponseDto,
+  AccessReviewPrintoutResponseDto,
   AccessReviewRowResponseDto,
   ReviewLoginAttemptResponseDto,
   ReviewSessionResponseDto,
@@ -83,6 +85,17 @@ export class AccessReviewController {
   @Get('access-review/filters')
   findFilters(@CurrentUser() user: IAuthUser): Promise<IAccessReviewFilters> {
     return this.review.findFilters(user);
+  }
+
+  /** Reads only: the print itself is logged by `POST access-review/prints`. */
+  @ApiEnvelope(AccessReviewPrintoutResponseDto)
+  @RequirePermission(Fin01, View)
+  @Get('access-review/printout')
+  findPrintout(
+    @CurrentUser() user: IAuthUser,
+    @Query() query: AccessReviewQueryDto,
+  ): Promise<IAccessReviewPrintout> {
+    return this.review.findPrintout(user, query);
   }
 
   @HttpCode(HttpStatus.NO_CONTENT)

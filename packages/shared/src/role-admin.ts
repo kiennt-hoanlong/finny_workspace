@@ -212,6 +212,11 @@ export interface IRoleMatrix {
   /** Sent back with a save: a save made from an older matrix is refused. */
   version: number;
   cells: IRoleMatrixCell[];
+  /**
+   * The caller holds the role at some company: a cell of `isRefusedOnOwnRole` that is off stays off
+   * for them (QT-40 e, 4f).
+   */
+  isHeldByCaller: boolean;
 }
 
 export interface IRoleMatrixPage {

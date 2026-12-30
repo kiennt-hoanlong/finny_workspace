@@ -13,6 +13,7 @@ import { paginatedSchema } from '@/lib';
 
 import type {
   IAccessReviewFilters,
+  IAccessReviewPrintout,
   IAccessReviewRow,
   IReviewLoginAttempt,
   IReviewSession,
@@ -36,6 +37,11 @@ export const accessReviewRowSchema = z.object({
 }) satisfies z.ZodType<IAccessReviewRow>;
 
 export const accessReviewPageSchema = paginatedSchema(accessReviewRowSchema);
+
+export const accessReviewPrintoutSchema = z.object({
+  printedAt: z.string(),
+  rows: z.array(accessReviewRowSchema),
+}) satisfies z.ZodType<IAccessReviewPrintout>;
 
 export const accessReviewFiltersSchema = z.object({
   companies: z.array(z.object({ id: z.string(), name: z.string() })),

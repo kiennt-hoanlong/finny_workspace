@@ -9,10 +9,15 @@ import {
   ECashSourceKind,
   ECatalogStatus,
   EAssignBlock,
+  EAuditModule,
   ECompanyRole,
+  EHardLock,
+  EPermissionAction,
   ERoleOptionBlock,
   ICompanyRoles,
   IRoleConflict,
+  IRoleMatrix,
+  ISessionAccess,
   ROLE_CONFLICT_CODES,
   ECompanyStatus,
   EDepartmentStaffIssue,
@@ -166,6 +171,14 @@ export const sessionUserSchema = userSchema.extend({
   isActiveDirector: z.boolean(),
   hasResigned: z.boolean(),
 }) satisfies z.ZodType<TSessionUser>;
+
+export const sessionAccessSchema = z.strictObject({
+  activeCompanyId: z.uuid().nullable(),
+  permissions: z.array(z.string()),
+  rootPermissions: z.array(z.string()),
+  isAdministrator: z.boolean(),
+  isActiveDirector: z.boolean(),
+}) satisfies z.ZodType<ISessionAccess>;
 
 export const loginResultSchema = tokenPairSchema.extend({
   user: sessionUserSchema,
@@ -791,6 +804,11 @@ export const accessReviewRowSchema = z.strictObject({
   notes: z.array(z.string()),
 });
 
+export const accessReviewPrintoutSchema = z.strictObject({
+  printedAt: z.iso.datetime(),
+  rows: z.array(accessReviewRowSchema),
+});
+
 export const reviewSessionSchema = z.strictObject({
   id: z.uuid(),
   userId: z.uuid(),
@@ -862,6 +880,20 @@ export const roleMatrixSavedSchema = z.strictObject({
   switchedOnCount: z.number().int(),
   switchedOffCount: z.number().int(),
 });
+
+export const roleMatrixSchema = z.strictObject({
+  role: z.enum(ECompanyRole),
+  version: z.number().int(),
+  cells: z.array(
+    z.strictObject({
+      module: z.enum(EAuditModule),
+      action: z.enum(EPermissionAction),
+      isOn: z.boolean(),
+      hardLock: z.enum(EHardLock).nullable(),
+    }),
+  ),
+  isHeldByCaller: z.boolean(),
+}) satisfies z.ZodType<IRoleMatrix>;
 
 export const roleMatrixPageSchema = z.strictObject({
   roles: z.array(
