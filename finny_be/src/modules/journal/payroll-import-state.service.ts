@@ -1,10 +1,4 @@
-import {
-  EAuditAction,
-  EAuditModule,
-  EAuditObjectType,
-  EJournalEntryStatus,
-  EPayrollImportStatus,
-} from '@finny/shared';
+import { EAuditAction, EAuditModule, EAuditObjectType, EPayrollImportStatus } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -12,6 +6,8 @@ import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { describeChangeActor } from '../audit-log/change-actor';
 import { valuesOf } from '../audit-log/record-history.rules';
+import { countImportEntries } from './import-entry-counts';
+import { isImportUndone } from './import-state.rules';
 import { IPayrollImportEntryRef, TPayrollPosting } from './payroll-import-posting.rules';
 import { payrollImportErrors } from './payroll-import.errors';
 import { toSalaryMonth } from './payroll-import.view';
@@ -42,7 +38,8 @@ export interface ILockedPayrollImport {
 
 interface ICancelledImport {
   id: string;
-  reason: string;
+  /** `null` when its last draft was deleted, which asks for none. */
+  reason: string | null;
   /** The entries this very action cancelled, not those cancelled or reversed before it. */
   cancelledEntryCount: number;
 }
@@ -51,8 +48,8 @@ interface ICancelledImport {
  * The import row: held while it is acted on, and moved to its next status.
  *
  * An import is posted from its first entry on. How far it is ("Đã ghi sổ một phần") is told by its
- * drafts, counted when it is read; what else the status should follow is still to be settled
- * (1307-q2).
+ * drafts, counted when it is read. It is cancelled by "Hủy lần nhập", or with the last of its
+ * entries when they are taken away one by one (1307-q2).
  */
 @Injectable()
 export class PayrollImportStateService {
@@ -213,14 +210,6 @@ export class PayrollImportStateService {
     };
   }
 
-  /** One of its drafts went on its own: whoever read the import before no longer knows it. */
-  async touch(tx: TTx, companyId: string, id: string): Promise<void> {
-    await tx.payrollImport.updateMany({
-      where: { id, companyId },
-      data: { version: { increment: 1 } },
-    });
-  }
-
   /** QT-82 g: the month can be imported again from here on. */
   async cancel(
     tx: TTx,
@@ -251,23 +240,47 @@ export class PayrollImportStateService {
     };
   }
 
-  /**
-   * Data-design 3.15: an entry of a posted import was cancelled on its own. When it was the last
-   * one in the books and no draft is left to post, the import goes with it, so that the month can be
-   * imported again. Under the lock of the books, which every such cancellation holds.
-   */
-  async cancelWhenEmpty(
+  /** Data-design 3.15: an entry of the import was cancelled on its own, for `reason`. */
+  async followCancellation(
     tx: TTx,
     actor: IPayrollImportActor,
     { id, reason }: { id: string; reason: string },
   ): Promise<IAuditEntry[]> {
-    const left = await tx.journalEntry.count({
-      where: {
-        companyId: actor.companyId,
-        payrollImportId: id,
-        status: { in: [EJournalEntryStatus.Posted, EJournalEntryStatus.Draft] },
-      },
+    const held = await this.find(tx, actor.companyId, id);
+    return held !== null && (await this.isUndone(tx, actor.companyId, held))
+      ? [await this.cancel(tx, actor, { id, reason, cancelledEntryCount: 1 })]
+      : [];
+  }
+
+  /**
+   * A draft of the import was deleted on its own: whoever read the import before no longer knows it.
+   * `held` since before the draft was deleted.
+   */
+  async followDeletion(
+    tx: TTx,
+    actor: IPayrollImportActor,
+    held: ILockedPayrollImport,
+  ): Promise<IAuditEntry[]> {
+    const { companyId } = actor;
+    const { id } = held;
+    if (await this.isUndone(tx, companyId, held)) {
+      return [await this.cancel(tx, actor, { id, reason: null, cancelledEntryCount: 0 })];
+    }
+    await tx.payrollImport.updateMany({
+      where: { id, companyId },
+      data: { version: { increment: 1 } },
     });
-    return left > 0 ? [] : [await this.cancel(tx, actor, { id, reason, cancelledEntryCount: 1 })];
+    return [];
+  }
+
+  private async isUndone(
+    tx: TTx,
+    companyId: string,
+    { id, status }: ILockedPayrollImport,
+  ): Promise<boolean> {
+    return (
+      status === EPayrollImportStatus.Posted &&
+      isImportUndone(await countImportEntries(tx, { companyId, payrollImportId: id }))
+    );
   }
 }

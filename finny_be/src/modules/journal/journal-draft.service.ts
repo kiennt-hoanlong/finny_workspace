@@ -122,8 +122,8 @@ export class JournalDraftService {
   /**
    * QT-20: only a draft without a number, at the version read. The `deleteMany` decides; the read
    * before it only gives the audit log what was deleted, and the payroll import the draft is of
-   * (UC 4.16, 5d), whose row is held first as by whoever posts it. Asked again by whoever deleted
-   * it, it is done (FIN-01 mục 6 dòng 7).
+   * (UC 4.16, 5d), whose row is held first as by whoever posts it, and which may go with its last
+   * draft. Asked again by whoever deleted it, it is done (FIN-01 mục 6 dòng 7).
    */
   async remove(request: IDraftRequest, id: string, version: number): Promise<void> {
     const { user, audit } = request;
@@ -135,9 +135,10 @@ export class JournalDraftService {
         select: SAVED_DRAFT_SELECT,
       });
       const payrollImportId = before?.payrollImportId ?? null;
-      if (payrollImportId !== null) {
-        await this.payrollState.find(tx, companyId, payrollImportId);
-      }
+      const payrollImport =
+        payrollImportId === null
+          ? null
+          : await this.payrollState.find(tx, companyId, payrollImportId);
       const deleted = await tx.journalEntry.deleteMany({
         where: { id, companyId, version, status: EJournalEntryStatus.Draft, entryNumber: null },
       });
@@ -148,10 +149,14 @@ export class JournalDraftService {
         }
         throw await this.explainRefusal(tx, actor, id);
       }
-      if (payrollImportId !== null) {
-        await this.payrollState.touch(tx, companyId, payrollImportId);
-      }
-      return { result: undefined, auditEntries: this.deletion.composeAudits(actor, before) };
+      const importAudits =
+        payrollImport === null
+          ? []
+          : await this.payrollState.followDeletion(tx, actor, payrollImport);
+      return {
+        result: undefined,
+        auditEntries: [...this.deletion.composeAudits(actor, before), ...importAudits],
+      };
     });
   }
 
