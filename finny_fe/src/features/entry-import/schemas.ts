@@ -59,21 +59,31 @@ const skippedDocumentSchema = z.object({
   totalAmount: z.number().nullable(),
 }) satisfies z.ZodType<IEntryImportSkippedDocument>;
 
+const askRowsSchema = z.array(
+  z.object({
+    rowNo: z.number(),
+    side: z.enum(EEntrySide),
+    documentNumber: z.string().nullable(),
+    amount: z.number(),
+    account: codedRefSchema.nullable(),
+  }),
+);
+
 const accountAskSchema = z.object({
   code: z.enum(EEntryImportAskCode),
   accountCode: z.string().nullable(),
   accountName: z.string().nullable(),
   suggestedCode: z.string().nullable(),
-  rows: z.array(
-    z.object({
-      rowNo: z.number(),
-      side: z.enum(EEntrySide),
-      documentNumber: z.string().nullable(),
-      amount: z.number(),
-      account: codedRefSchema.nullable(),
-    }),
-  ),
+  account: codedRefSchema.nullable(),
+  rows: askRowsSchema,
   isAnswered: z.boolean(),
+});
+
+const matchedAccountSchema = z.object({
+  misaAccountCode: z.string(),
+  accountName: z.string().nullable(),
+  account: codedRefSchema,
+  rows: askRowsSchema,
 });
 
 const duplicateSchema = z.object({
@@ -106,6 +116,7 @@ const reviewSchema = z.object({
   documentCount: z.number(),
   entryCount: z.number(),
   asks: z.array(accountAskSchema),
+  matches: z.array(matchedAccountSchema),
   duplicates: z.array(duplicateSchema),
   reminders: z.array(findingSchema(z.enum(EEntryImportReminderCode))),
   unkeptChoices: z.array(

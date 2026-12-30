@@ -2,23 +2,15 @@ import { useMemo, useState } from 'react';
 
 import { useKeptRead } from '@/lib';
 
+import { NO_ACCOUNT_CHOICES, toAccountInput, withChoice } from './account-choices';
+import { composeAccountLines, withPendingChoices } from './account-lines';
 import { useEntryImportReviewQuery } from './hooks';
 
-import type { IEntryImportChoices, IEntryImportReview } from '@finny/shared';
+import type { ICodedRef, IEntryImportChoices, IEntryImportReview } from '@finny/shared';
+
+import type { TAccountPlace } from './account-choices';
 
 type TMergeChoice = IEntryImportChoices['merges'][number];
-
-/**
- * "Tài khoản trong tệp" is not on the page yet: BA is still to say which accounts it lists and how
- * a choice is made for one row (1426-q1, 1426-q2). No account is chosen until then, so a document
- * that waits for one is left out, as 2j says of one left without a choice.
- */
-const NO_ACCOUNT_CHOICES: Omit<IEntryImportChoices, 'merges'> = {
-  misaAccounts: [],
-  accounts: [],
-  rows: [],
-  unsavedMisaAccounts: [],
-};
 
 /** The drafts that do take rows in: one posted or deleted since it was chosen does not. */
 const readMerges = (review: IEntryImportReview | null | undefined): TMergeChoice[] =>
@@ -31,15 +23,28 @@ const readMerges = (review: IEntryImportReview | null | undefined): TMergeChoice
  * the page, and what the file makes with them. Each choice has the file checked again.
  */
 export const useEntryCheck = (checkId: string) => {
+  const [accounts, setAccounts] = useState(NO_ACCOUNT_CHOICES);
+  const [isLookupSaved, setIsLookupSaved] = useState(true);
   const [chosen, setChosen] = useState<TMergeChoice[]>([]);
-  const choices = useMemo(() => ({ ...NO_ACCOUNT_CHOICES, merges: chosen }), [chosen]);
+  const made = useMemo(
+    () => ({ ...toAccountInput(accounts), isLookupSaved }),
+    [accounts, isLookupSaved],
+  );
+  const choices = useMemo(() => ({ ...made, merges: chosen }), [made, chosen]);
   const query = useEntryImportReviewQuery({ checkId, choices });
   const { data, failure, retry } = useKeptRead(query);
+  const review = data?.review;
 
   /** The answer on screen is to the choices before the last one. */
   const isWeighing = query.isPlaceholderData;
-  const confirmed = readMerges(data?.review);
+  const confirmed = readMerges(review);
   const merges = isWeighing ? chosen : confirmed;
+
+  /** What was just chosen is shown at once, and what it comes to once the file is checked again. */
+  const accountLines = useMemo(() => {
+    const lines = review ? composeAccountLines(review) : [];
+    return isWeighing ? lines.map((line) => withPendingChoices(line, accounts)) : lines;
+  }, [review, isWeighing, accounts]);
 
   /** 2k. `null`: "Tạo bút toán riêng". */
   const chooseMerge = (rowNo: number, journalEntryId: string | null): void => {
@@ -54,8 +59,14 @@ export const useEntryCheck = (checkId: string) => {
     isWeighing,
     merges,
     chooseMerge,
+    accountLines,
+    /** `null`: a row goes where the others of its line go. */
+    chooseAccount: (place: TAccountPlace, account: ICodedRef | null): void =>
+      setAccounts((before) => withChoice(before, place, account)),
+    isLookupSaved,
+    setIsLookupSaved,
     /** What "Lập bút toán Nháp" and "Tải tệp lỗi" send: what the page says is what is made. */
-    input: { checkId, choices: { ...NO_ACCOUNT_CHOICES, merges: confirmed } },
+    input: { checkId, choices: { ...made, merges: confirmed } },
   };
 };
 

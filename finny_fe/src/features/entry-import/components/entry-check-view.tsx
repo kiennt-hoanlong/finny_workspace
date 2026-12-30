@@ -9,9 +9,11 @@ import { entryImportPath } from '@/features/journal';
 import { hasErrorCode, isApiError } from '@/lib';
 import { Button, Callout } from '@mindra-ui';
 
+import { countOf } from '../format';
 import { composeMarkSentences, composeReminderSentences, isMergeOffered } from '../sentences';
 import { useEntryCheck } from '../use-entry-check';
 import { useMakeDrafts } from '../use-make-drafts';
+import { EntryCheckAccounts } from './entry-check-accounts';
 import { EntryCheckDuplicates } from './entry-check-duplicates';
 import { EntryCheckHeader } from './entry-check-header';
 import styles from './entry-check-view.module.css';
@@ -32,16 +34,17 @@ interface IEntryCheckScreenProps {
 }
 
 /**
- * What the file would make (UC 4.17 bước 3): the numbers a draft has already, then what is only
- * told, what the drafts will lack and the documents left out. The card "Tài khoản trong tệp" of
- * design 4.17 goes above them once BA has said how accounts are chosen (1426-q1, 1426-q2).
+ * What the file would make (UC 4.17 bước 3): its accounts, with what is still to be chosen said over
+ * them, the numbers a draft has already, then what is only told, what the drafts will lack and the
+ * documents left out.
  */
 const EntryCheckScreen = ({ review, check }: IEntryCheckScreenProps) => {
   const { t } = useTranslation(['entryImport', 'common']);
   const { t: tImport } = useTranslation('entryImport');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
   const drafts = useMakeDrafts();
-  const { input, isWeighing } = check;
+  const { input, isWeighing, accountLines } = check;
+  const openAccounts = accountLines.filter(({ isAnswered }) => !isAnswered).length;
 
   const context = useMemo(() => ({ t: tImport, company }), [tImport, company]);
   const reminders = useMemo(() => composeReminderSentences(review, context), [review, context]);
@@ -58,6 +61,7 @@ const EntryCheckScreen = ({ review, check }: IEntryCheckScreenProps) => {
         isBusy={isWeighing || drafts.isMaking}
         isMaking={drafts.isMaking}
         onMake={() => drafts.make(input)}
+        openAccounts={openAccounts}
         review={review}
       />
       {drafts.problemText ? (
@@ -69,6 +73,19 @@ const EntryCheckScreen = ({ review, check }: IEntryCheckScreenProps) => {
           ) : null}
         </Callout>
       ) : null}
+      {openAccounts > 0 ? (
+        <Callout title={t('entryImport:check.openAccounts', countOf(openAccounts))} tone="warning">
+          {t('entryImport:check.openAccountsHint')}
+        </Callout>
+      ) : null}
+      <EntryCheckAccounts
+        accountLines={accountLines}
+        chooseAccount={check.chooseAccount}
+        isDisabled={drafts.isMaking}
+        isLookupSaved={check.isLookupSaved}
+        setIsLookupSaved={check.setIsLookupSaved}
+        unkept={review.unkeptChoices}
+      />
       <EntryCheckDuplicates
         chooseMerge={check.chooseMerge}
         duplicates={review.duplicates.filter(isMergeOffered)}

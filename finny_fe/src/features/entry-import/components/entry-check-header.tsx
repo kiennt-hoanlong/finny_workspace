@@ -14,6 +14,8 @@ import type { IEntryImportReview } from '@finny/shared';
 
 interface IEntryCheckHeaderProps {
   review: IEntryImportReview;
+  /** The lines of "Tài khoản trong tệp" that still wait for one. */
+  openAccounts: number;
   /** Until the page shows what the last choice makes, and while the drafts are being made. */
   isBusy: boolean;
   isMaking: boolean;
@@ -26,10 +28,15 @@ interface IEntryCheckHeaderProps {
  * bút toán Nháp" at the end of its row, then its months, its size and the accounts still without a
  * Finny one. Only "Tạo" of FIN-13 makes the drafts; "Hủy" keeps nothing of the file.
  */
-export const EntryCheckHeader = ({ review, isBusy, isMaking, onMake }: IEntryCheckHeaderProps) => {
+export const EntryCheckHeader = ({
+  review,
+  openAccounts,
+  isBusy,
+  isMaking,
+  onMake,
+}: IEntryCheckHeaderProps) => {
   const { t } = useTranslation('entryImport');
   const months = formatImportMonths(review);
-  const openAccounts = review.asks.filter(({ isAnswered }) => !isAnswered).length;
   const parts = [
     months ? t('months', { months }) : null,
     t('check.size', {

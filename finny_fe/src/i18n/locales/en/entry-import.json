@@ -73,11 +73,58 @@
     "size": "{{documents}}, {{rows}}",
     "openAccounts_one": "{{total}} account in the file has no Finny account yet",
     "openAccounts_other": "{{total}} accounts in the file have no Finny account yet",
+    "openAccountsHint": "Choose a Finny account for the lines marked No Finny account yet, then make the draft entries",
     "noOpenAccount": "No row needs a Finny account to be chosen",
     "gone": "The check of the file is no longer kept. Import the file again",
     "back": "Back to the imports",
     "reminders": "Reminders only",
     "marks": "Rows that lack something"
+  },
+  "accounts": {
+    "title": "Accounts in the file",
+    "count_one": "{{total}} account",
+    "count_other": "{{total}} accounts",
+    "column": {
+      "code": "Account in the file",
+      "name": "Name in the file",
+      "rows": "Rows",
+      "account": "Finny account",
+      "status": "Status"
+    },
+    "emptyCode": "Empty",
+    "placeholder": "Choose a Finny account",
+    "matched": "Matched",
+    "open": "No Finny account yet",
+    "same": "To choose again",
+    "apart_one": "{{total}} row chosen apart",
+    "apart_other": "{{total}} rows chosen apart",
+    "ofLine": "Finny account of {{code}}",
+    "ofRow": "Finny account of row {{rowNo}}, {{side}} side",
+    "side": {
+      "DEBIT": "debit",
+      "CREDIT": "credit"
+    },
+    "sideLabel": "The {{side}} side",
+    "expand": "Choose for each row of {{code}}",
+    "row": "Row {{rowNo}}",
+    "rowDetail": "Document {{documentNumber}} · {{side}} side · {{amount}}",
+    "rowDetailNoNumber": "The {{side}} side · {{amount}}",
+    "moreRows": "{{rows}} and {{total}} more",
+    "save": "Save to the lookup table"
+  },
+  "ask": {
+    "MISA_ACCOUNT_UNMAPPED": "old MISA account {{accountCode}} has no Finny account yet. Choose a Finny account",
+    "MISA_ACCOUNT_MISSING_DEBIT": "the old MISA account of the debit side is empty. Choose a Finny account",
+    "MISA_ACCOUNT_MISSING_CREDIT": "the old MISA account of the credit side is empty. Choose a Finny account",
+    "ACCOUNT_UNUSABLE": "Finny account {{accountCode}} cannot be used. Choose a lowest level account in use",
+    "ACCOUNT_UNUSABLE_suggested": "Finny account {{accountCode}} cannot be used. Choose a lowest level account in use, such as {{suggestedCode}}",
+    "SAME_ACCOUNT": "the debit and the credit account are both {{accountCode}}. Choose another one for either side"
+  },
+  "unkept": {
+    "OWN_ACCOUNT": "Account {{accountCode}} is of {{companyName}} alone, so it is not saved to the lookup table. The choice is for this import only",
+    "CODE_UNKNOWN": "Old MISA account {{misaAccountCode}} is not in the lookup table, so nothing is saved for it. The choice is for this import only",
+    "CHOICES_DIFFER": "The rows of old MISA account {{misaAccountCode}} go to different Finny accounts, so nothing is saved to the lookup table. The choices are for this import only",
+    "LOOKUP_KEPT": "The lookup table has a Finny account for old MISA account {{misaAccountCode}} already and is left as it is. {{accountCode}} is for this import only"
   },
   "made": {
     "entries_one": "Imported {{fileName}} into {{company}}, {{total}} draft entry",
@@ -114,6 +161,8 @@
     "DOCUMENT_DATE_DIFFERS": "document number {{documentNumber}} has document date {{value}}, unlike row {{firstRowNo}} of the file, which has {{firstValue}}. Two separate entries are made. Check the document dates of rows {{firstRowNo}} and {{rowNo}} if they were entered by mistake",
     "POSTING_DATE_DIFFERS": "document number {{documentNumber}} has posting date {{value}}, unlike row {{firstRowNo}} of the file, which has {{firstValue}}. Two separate entries are made. Check the posting dates of rows {{firstRowNo}} and {{rowNo}} if they were entered by mistake",
     "CURRENCY_DIFFERS": "document number {{documentNumber}} has currency {{value}}, unlike row {{firstRowNo}} of the file, which has {{firstValue}}. Two separate entries are made. Check the currencies of rows {{firstRowNo}} and {{rowNo}} if they were entered by mistake",
+    "DEPARTMENT_ON_BOTH_SIDES": "the debit {{debitAccountCode}} and the credit {{creditAccountCode}} both get department {{departmentCode}}. Correct it on the draft if the two sides differ",
+    "EXPENSE_ITEM_ON_BOTH_SIDES": "the debit {{debitAccountCode}} and the credit {{creditAccountCode}} both get expense item {{name}}. Correct it on the draft if the two sides differ",
     "emptyCell": "nothing"
   },
   "unused": {

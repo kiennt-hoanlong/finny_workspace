@@ -1,4 +1,5 @@
 import {
+  EEntryImportAskCode,
   EEntryImportFaultCode,
   EEntryImportReminderCode,
   ENTRY_IMPORT_TEMPLATE_COLUMNS,
@@ -8,12 +9,16 @@ import {
 import { formatEntryImportMark, formatFindingParams, formatMonth } from '@/features/journal';
 import { formatIsoAsVnDate, formatVnDecimal, formatVnNumber } from '@mindra-ui';
 
+import { formatRowNos } from './format';
+
 import type {
   EEntryImportMergeRefusal,
+  IEntryImportAskRow,
   IEntryImportDuplicate,
   IEntryImportDuplicateDraft,
   IEntryImportReview,
   IEntryImportSkippedDocument,
+  IEntryImportUnkeptChoice,
   IEntryImportUnusedValue,
   TEntryImportFault,
   TEntryImportMark,
@@ -22,6 +27,7 @@ import type {
 } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
+import type { IAccountLine } from './account-lines';
 import type { IRowSentence, ISkippedSentence } from './types';
 
 /** `t` of `useTranslation('entryImport')`. */
@@ -189,7 +195,11 @@ export const isMergeOffered = ({ drafts }: IEntryImportDuplicate): boolean =>
 
 /** "Chỉ nhắc": nothing here keeps a row out, by row of the file. */
 export const composeReminderSentences = (
-  { duplicates, reminders, unusedValues }: IEntryImportReview,
+  {
+    duplicates,
+    reminders,
+    unusedValues,
+  }: Pick<IEntryImportReview, 'duplicates' | 'reminders' | 'unusedValues'>,
   context: ISentenceContext,
 ): IRowSentence[] => {
   const { t } = context;
@@ -207,3 +217,43 @@ export const composeReminderSentences = (
     ...unusedValues.flatMap((value) => composeUnusedSentences(value, t)),
   ]).sort((a, b) => a.rowNo - b.rowNo);
 };
+
+/** A question on many rows names this many of them, and counts the others. */
+const ROWS_NAMED = 20;
+
+/** "2–4, 7", or "2–21 và 12 dòng khác" of a long list. */
+const nameRows = (t: TTranslate, rows: readonly Pick<IEntryImportAskRow, 'rowNo'>[]): string => {
+  const rowNos = [...new Set(rows.map(({ rowNo }) => rowNo))];
+  const named = formatRowNos(rowNos.slice(0, ROWS_NAMED));
+  const left = rowNos.length - ROWS_NAMED;
+  return left > 0 ? t('accounts.moreRows', { rows: named, total: formatVnNumber(left, 0) }) : named;
+};
+
+/** 2e, 2g, 2h: what the rows of a line of "Tài khoản trong tệp" wait for. */
+export const composeAskSentence = (
+  { ask, code, suggestedCode, rows }: IAccountLine,
+  t: TTranslate,
+): string | null => {
+  if (ask === null) return null;
+  const quoted = { accountCode: code, suggestedCode };
+  const compose = (): string => {
+    switch (ask) {
+      case EEntryImportAskCode.MisaAccountMissing:
+        return t(`ask.${ask}`, { context: rows[0]?.side });
+      case EEntryImportAskCode.AccountUnusable:
+        return t(`ask.${ask}`, { ...quoted, context: suggestedCode ? 'suggested' : undefined });
+      default:
+        return t(`ask.${ask}`, quoted);
+    }
+  };
+  return t('row.sentence', { rowNo: nameRows(t, rows), sentence: compose() });
+};
+
+/** Why a choice is for this import alone, though "Lưu vào bảng tra" is ticked. */
+export const composeUnkeptSentences = (
+  choices: readonly IEntryImportUnkeptChoice[],
+  t: TTranslate,
+): string[] =>
+  choices.map(({ reason, misaAccountCode, accountCode, companyName }) =>
+    t(`unkept.${reason}`, { misaAccountCode, accountCode, companyName }),
+  );

@@ -73,11 +73,58 @@
     "size": "{{documents}}, {{rows}}",
     "openAccounts_one": "{{total}} tài khoản trong tệp chưa có tài khoản Finny",
     "openAccounts_other": "{{total}} tài khoản trong tệp chưa có tài khoản Finny",
+    "openAccountsHint": "Chọn tài khoản Finny cho các dòng có nhãn Chưa có tài khoản Finny rồi bấm Lập bút toán Nháp",
     "noOpenAccount": "Không có dòng nào cần chọn tài khoản Finny",
     "gone": "Kết quả kiểm tệp không còn. Hãy nhập lại tệp",
     "back": "Về danh sách lần nhập",
     "reminders": "Chỉ nhắc",
     "marks": "Dòng thiếu thông tin"
+  },
+  "accounts": {
+    "title": "Tài khoản trong tệp",
+    "count_one": "{{total}} tài khoản",
+    "count_other": "{{total}} tài khoản",
+    "column": {
+      "code": "Tài khoản trong tệp",
+      "name": "Tên trong tệp",
+      "rows": "Số dòng",
+      "account": "Tài khoản Finny",
+      "status": "Trạng thái"
+    },
+    "emptyCode": "Để trống",
+    "placeholder": "Chọn tài khoản Finny",
+    "matched": "Đã khớp",
+    "open": "Chưa có tài khoản Finny",
+    "same": "Cần chọn lại",
+    "apart_one": "{{total}} dòng chọn riêng",
+    "apart_other": "{{total}} dòng chọn riêng",
+    "ofLine": "Tài khoản Finny của {{code}}",
+    "ofRow": "Tài khoản Finny của dòng {{rowNo}}, bên {{side}}",
+    "side": {
+      "DEBIT": "Nợ",
+      "CREDIT": "Có"
+    },
+    "sideLabel": "Bên {{side}}",
+    "expand": "Chọn riêng từng dòng của {{code}}",
+    "row": "Dòng {{rowNo}}",
+    "rowDetail": "Chứng từ {{documentNumber}} · bên {{side}} · {{amount}}",
+    "rowDetailNoNumber": "Bên {{side}} · {{amount}}",
+    "moreRows": "{{rows}} và {{total}} dòng khác",
+    "save": "Lưu vào bảng tra"
+  },
+  "ask": {
+    "MISA_ACCOUNT_UNMAPPED": "tài khoản MISA cũ {{accountCode}} chưa đổi được sang tài khoản Finny. Hãy chọn tài khoản Finny",
+    "MISA_ACCOUNT_MISSING_DEBIT": "tài khoản MISA cũ bên Nợ để trống. Hãy chọn tài khoản Finny",
+    "MISA_ACCOUNT_MISSING_CREDIT": "tài khoản MISA cũ bên Có để trống. Hãy chọn tài khoản Finny",
+    "ACCOUNT_UNUSABLE": "tài khoản Finny {{accountCode}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng",
+    "ACCOUNT_UNUSABLE_suggested": "tài khoản Finny {{accountCode}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng, như {{suggestedCode}}",
+    "SAME_ACCOUNT": "tài khoản Nợ và tài khoản Có cùng là {{accountCode}}. Hãy chọn lại một trong hai tài khoản"
+  },
+  "unkept": {
+    "OWN_ACCOUNT": "Tài khoản {{accountCode}} là tài khoản riêng của {{companyName}} nên không lưu vào bảng tra. Lựa chọn chỉ dùng cho lần nhập này",
+    "CODE_UNKNOWN": "Tài khoản MISA cũ {{misaAccountCode}} không có trong bảng tra nên không lưu được. Lựa chọn chỉ dùng cho lần nhập này",
+    "CHOICES_DIFFER": "Các dòng của tài khoản MISA cũ {{misaAccountCode}} chọn tài khoản Finny khác nhau nên không lưu vào bảng tra. Lựa chọn chỉ dùng cho lần nhập này",
+    "LOOKUP_KEPT": "Bảng tra đã có tài khoản Finny cho tài khoản MISA cũ {{misaAccountCode}} nên không ghi đè. Lựa chọn {{accountCode}} chỉ dùng cho lần nhập này"
   },
   "made": {
     "entries_one": "Đã nhập tệp {{fileName}} của {{company}}, {{total}} bút toán nháp",
@@ -114,6 +161,8 @@
     "DOCUMENT_DATE_DIFFERS": "số chứng từ {{documentNumber}} có ngày chứng từ {{value}}, khác dòng {{firstRowNo}} của tệp là {{firstValue}}. Hệ thống tạo hai bút toán riêng. Hãy kiểm lại ngày chứng từ của dòng {{firstRowNo}} và dòng {{rowNo}} nếu nhập nhầm",
     "POSTING_DATE_DIFFERS": "số chứng từ {{documentNumber}} có ngày hạch toán {{value}}, khác dòng {{firstRowNo}} của tệp là {{firstValue}}. Hệ thống tạo hai bút toán riêng. Hãy kiểm lại ngày hạch toán của dòng {{firstRowNo}} và dòng {{rowNo}} nếu nhập nhầm",
     "CURRENCY_DIFFERS": "số chứng từ {{documentNumber}} có loại tiền {{value}}, khác dòng {{firstRowNo}} của tệp là {{firstValue}}. Hệ thống tạo hai bút toán riêng. Hãy kiểm lại loại tiền của dòng {{firstRowNo}} và dòng {{rowNo}} nếu nhập nhầm",
+    "DEPARTMENT_ON_BOTH_SIDES": "bên Nợ {{debitAccountCode}} và bên Có {{creditAccountCode}} cùng nhận phòng ban {{departmentCode}}. Hãy sửa ở bút toán Nháp nếu hai bên khác nhau",
+    "EXPENSE_ITEM_ON_BOTH_SIDES": "bên Nợ {{debitAccountCode}} và bên Có {{creditAccountCode}} cùng nhận hạng mục chi phí {{name}}. Hãy sửa ở bút toán Nháp nếu hai bên khác nhau",
     "emptyCell": "để trống"
   },
   "unused": {
