@@ -317,7 +317,8 @@ export const accountingOverviewSchema = z.object({
   }),
   catchUp: z.object({ from: calendarDaySchema, to: calendarDaySchema }).nullable(),
   payrollImportCount: z.number(),
-  entryImportCount: z.number(),
+  /** A backend from before UC 4.17 sends none, nor what an entry has from a file. */
+  entryImportCount: z.number().default(0),
 }) satisfies z.ZodType<IAccountingOverview>;
 
 /** What an entry has from files of catch-up entries: the rows of its lines, and what they lack. */
@@ -363,7 +364,7 @@ export const journalEntryDetailSchema = journalEntrySchema.extend({
     }),
   ),
   payrollImport: z.object({ id: z.string(), salaryMonth: z.string() }).nullable(),
-  entryImport: entryImportOriginSchema.nullable(),
+  entryImport: entryImportOriginSchema.nullable().default(null),
   allowedActions: z.array(z.enum(EJournalEntryAction)),
 }) satisfies z.ZodType<IJournalEntryDetail>;
 
