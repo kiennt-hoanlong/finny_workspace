@@ -165,6 +165,7 @@
       "ofEmployee": "{{code}} (row {{line}} of the file): {{sentence}}",
       "ofCode": "{{code}}: {{sentence}}",
       "ofLine": "Row {{line}} of the file: {{sentence}}",
+      "lineAmount": "The entry has a line that is not right. Enter either a debit or a credit, greater than 0",
       "unknown": "The entry cannot be posted yet. Open it to see why"
     },
     "marks": {

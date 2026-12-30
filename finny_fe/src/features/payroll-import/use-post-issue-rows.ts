@@ -43,6 +43,8 @@ export const usePostIssueRows = (issues: IJournalIssue[]): IPostIssueRow[] => {
     if (issue.code === EJournalIssueCode.PeriodNotOpen && typeof period === 'string') {
       return t('action.post.periodLocked', { period: formatSalaryMonth(period) });
     }
+    // Its sentence starts with the number of the line in the entry, beside that of the file.
+    if (issue.code === EJournalIssueCode.LineAmountInvalid) return t('detail.issues.lineAmount');
     const text = describe(issue) ?? t('detail.issues.unknown');
     const ofLine = tJournal('entryForm.error.ofLine', { lineNo: issue.lineNo, sentence: '' });
     return text.startsWith(ofLine) ? text.slice(ofLine.length) : text;
