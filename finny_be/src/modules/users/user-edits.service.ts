@@ -341,7 +341,10 @@ export class UserEditsService {
       },
       dto.updatedAt,
       audit,
-      false,
+      dto.email === stored.email &&
+        dto.name === stored.name &&
+        dto.phone === stored.phone &&
+        dto.defaultCompanyId === stored.defaultCompanyId,
     );
   }
 
