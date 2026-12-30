@@ -117,12 +117,11 @@ const WORKBOOK_TYPES = {
 };
 
 /** A ZIP file of these parts, each deflated, or as it is with `isStored`. */
-const composeZip = (parts: ReadonlyMap<string, string>, isStored: boolean): Buffer => {
+const composeZip = (parts: ReadonlyMap<string, Buffer>, isStored: boolean): Buffer => {
   const heads: Buffer[] = [];
   const table: Buffer[] = [];
   let at = 0;
-  for (const [name, text] of parts) {
-    const bytes = Buffer.from(text);
+  for (const [name, bytes] of parts) {
     const packed = isStored ? bytes : deflateRawSync(bytes);
     // From "version needed" to the length of the name: the same in both places.
     const facts = Buffer.alloc(24);
@@ -150,24 +149,32 @@ const composeZip = (parts: ReadonlyMap<string, string>, isStored: boolean): Buff
 
 /**
  * A workbook of Excel since 2007 whose first part says that it is one of `type`, or says `types`
- * instead. `others`: the names of parts it holds besides.
+ * instead. `others`: the names of parts it holds besides. `embedded`: a document in the workbook,
+ * which then says last what it is, as LibreOffice does.
  */
 export const composeWorkbookZip = (
   type: keyof typeof WORKBOOK_TYPES,
   {
     others = [],
     types = `<Types><Override PartName="/xl/workbook.xml" ContentType="${WORKBOOK_TYPES[type]}"/></Types>`,
+    embedded,
     isStored = false,
-  }: { others?: string[]; types?: string; isStored?: boolean } = {},
-): Buffer =>
-  composeZip(
-    new Map([
-      ['[Content_Types].xml', types],
-      ['xl/workbook.xml', '<workbook/>'],
-      ...others.map((name): [string, string] => [name, name]),
-    ]),
+  }: { others?: string[]; types?: string; embedded?: Buffer; isStored?: boolean } = {},
+): Buffer => {
+  const typesPart: [string, Buffer] = ['[Content_Types].xml', Buffer.from(types)];
+  const parts: [string, Buffer][] = [
+    ['xl/workbook.xml', Buffer.from('<workbook/>')],
+    ...others.map((name): [string, Buffer] => [name, Buffer.from(name)]),
+  ];
+  return composeZip(
+    new Map(
+      embedded
+        ? [['xl/embeddings/bien-ban.docx', embedded], ...parts, typesPart]
+        : [typesPart, ...parts],
+    ),
     isStored,
   );
+};
 
 const COMPOUND_SECTOR_BYTES = 512;
 const COMPOUND_ENTRY_BYTES = 128;
@@ -177,9 +184,13 @@ const NO_SECTOR = 0xffffffff;
 
 /**
  * A document of Office before 2007 (MS-CFB): the head, one sector with the table of the others, one
- * with the directory, then the 4 KB of `stream`, which starts with `content`.
+ * with the directory, then the 4 KB of `stream`, which starts with `content`. `madeBy`: the class of
+ * the program that made it, in hex, which some leave out.
  */
-export const composeCompoundFile = (stream: string, content: Buffer = Buffer.alloc(0)): Buffer => {
+export const composeCompoundFile = (
+  stream: string,
+  { content = Buffer.alloc(0), madeBy = '' }: { content?: Buffer; madeBy?: string } = {},
+): Buffer => {
   const streamSectors = 8;
   const head = Buffer.alloc(COMPOUND_SECTOR_BYTES);
   Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]).copy(head);
@@ -216,8 +227,10 @@ export const composeCompoundFile = (stream: string, content: Buffer = Buffer.all
     entry.writeUInt32LE(size, 120);
     return entry;
   };
+  const root = entryOf('Root Entry', 5, 1, END_OF_CHAIN, 0);
+  root.write(madeBy, 80, 'hex');
   const directory = Buffer.concat([
-    entryOf('Root Entry', 5, 1, END_OF_CHAIN, 0),
+    root,
     entryOf(stream, 2, NO_SECTOR, 2, streamSectors * COMPOUND_SECTOR_BYTES),
     Buffer.alloc(2 * COMPOUND_ENTRY_BYTES),
   ]);

@@ -15,8 +15,17 @@ const ZIP_ENTRY = 'PK\x01\x02';
 /** Before the name of an entry. */
 const ZIP_ENTRY_HEAD_BYTES = 46;
 
-/** The names of what a ZIP file holds; `null` when its table cannot be read, as of one cut short. */
-const readZipNames = (bytes: Buffer): string[] | null => {
+/** What the table of a ZIP file says of a thing in it. */
+interface IZipEntry {
+  name: string;
+  packing: number;
+  packedBytes: number;
+  /** Where the thing itself is, from `ZIP_START` on. */
+  headAt: number;
+}
+
+/** What a ZIP file holds; `null` when its table cannot be read, as of one cut short. */
+const readZipEntries = (bytes: Buffer): IZipEntry[] | null => {
   const endAt = bytes.lastIndexOf(ZIP_END);
   const lastBytes = bytes.length - endAt;
   if (
@@ -27,18 +36,23 @@ const readZipNames = (bytes: Buffer): string[] | null => {
     return null;
   }
   const count = bytes.readUInt16LE(endAt + 10);
-  const names: string[] = [];
+  const entries: IZipEntry[] = [];
   let at = bytes.readUInt32LE(endAt + 16);
-  while (names.length < count) {
+  while (entries.length < count) {
     const nameAt = at + ZIP_ENTRY_HEAD_BYTES;
     if (nameAt > endAt || !startsWith(bytes, at, ZIP_ENTRY)) {
       return null;
     }
     const nameEnd = nameAt + bytes.readUInt16LE(at + 28);
-    names.push(bytes.toString('utf8', nameAt, nameEnd));
+    entries.push({
+      name: bytes.toString('utf8', nameAt, nameEnd),
+      packing: bytes.readUInt16LE(at + 10),
+      packedBytes: bytes.readUInt32LE(at + 20),
+      headAt: bytes.readUInt32LE(at + 42),
+    });
     at = nameEnd + bytes.readUInt16LE(at + 30) + bytes.readUInt16LE(at + 32);
   }
-  return names;
+  return entries;
 };
 
 /** The part that says what each of the others is. */
@@ -46,20 +60,21 @@ const TYPES_PART = '[Content_Types].xml';
 /** Far more than Excel writes there: a file made to inflate without end is not followed. */
 const TYPES_MAX_BYTES = 1024 * 1024;
 
-/** What `TYPES_PART` says; `null` when the file has none that can be read. */
-const readTypes = (bytes: Buffer): string | null => {
-  const nameAt = bytes.indexOf(TYPES_PART);
-  const at = nameAt - ZIP_HEAD_BYTES;
-  if (at < 0 || !startsWith(bytes, at, ZIP_START)) {
+/**
+ * What `TYPES_PART` says; `null` when it cannot be read. It is found by the table: a document inside
+ * the workbook has a part of that name too, and some programs count the bytes in the table alone.
+ */
+const readTypes = (bytes: Buffer, { packing, packedBytes, headAt }: IZipEntry): string | null => {
+  const nameAt = headAt + ZIP_HEAD_BYTES;
+  if (nameAt > bytes.length || !startsWith(bytes, headAt, ZIP_START)) {
     return null;
   }
-  const packedAt = nameAt + TYPES_PART.length + bytes.readUInt16LE(at + 28);
-  if (bytes.readUInt16LE(at + 8) === STORED) {
-    return bytes.toString('utf8', packedAt, packedAt + bytes.readUInt32LE(at + 18));
+  const packedAt = nameAt + bytes.readUInt16LE(headAt + 26) + bytes.readUInt16LE(headAt + 28);
+  const packed = bytes.subarray(packedAt, packedAt + packedBytes);
+  if (packing === STORED) {
+    return packed.toString('utf8');
   }
   try {
-    // Deflated bytes say where they end: some programs leave their count out of this place.
-    const packed = bytes.subarray(packedAt);
     return inflateRawSync(packed, { maxOutputLength: TYPES_MAX_BYTES }).toString('utf8');
   } catch {
     return null;
@@ -79,12 +94,13 @@ const MACROS = /(^|\/)vbaProject\.bin$/i;
  * asks for a password to be opened is no ZIP file.
  */
 export const isXlsxWhole = (bytes: Buffer): boolean => {
-  const names = startsWith(bytes, 0, ZIP_START) ? readZipNames(bytes) : null;
+  const entries = startsWith(bytes, 0, ZIP_START) ? (readZipEntries(bytes) ?? []) : [];
+  const types = entries.find(({ name }) => name === TYPES_PART);
   return (
-    names !== null &&
-    names.some((name) => XLSX_WORKBOOK.test(name)) &&
-    !names.some((name) => MACROS.test(name)) &&
-    (readTypes(bytes)?.includes(XLSX_WORKBOOK_TYPE) ?? false)
+    types !== undefined &&
+    entries.some(({ name }) => XLSX_WORKBOOK.test(name)) &&
+    !entries.some(({ name }) => MACROS.test(name)) &&
+    (readTypes(bytes, types)?.includes(XLSX_WORKBOOK_TYPE) ?? false)
   );
 };
 
@@ -97,6 +113,16 @@ const DIRECTORY_ENTRY_BYTES = 128;
 const STREAM = 2;
 /** Where Excel keeps the sheets, since 97 and in 5.0. A name is the same in capitals or not. */
 const XLS_STREAMS = ['WORKBOOK', 'BOOK'];
+/**
+ * The class the directory starts with, when Word (since 97, and before), PowerPoint or Outlook made
+ * the file: a table of Excel inside it has its sheets there too.
+ */
+const OTHER_PROGRAMS = [
+  '0609020000000000c000000000000046',
+  '0009020000000000c000000000000046',
+  '108d81649b4fcf1186ea00aa00b929e8',
+  '0b0d020000000000c000000000000046',
+];
 /** Of the first records of the sheets, the one that says a password opens them. */
 const FILE_PASS = 0x2f;
 const FIRST_RECORDS = 3;
@@ -131,9 +157,9 @@ const asksForPassword = (bytes: Buffer, sheetsAt: number): boolean => {
 };
 
 /**
- * Whether bytes are a workbook of Excel before 2007: a compound file whose directory and tables are
- * there, with the stream of the sheets, as long as the directory says, which no password is asked
- * for.
+ * Whether bytes are a workbook of Excel before 2007: a compound file of no other program whose
+ * directory and tables are there, with the stream of the sheets, as long as the directory says,
+ * which no password is asked for.
  */
 export const isXlsWhole = (bytes: Buffer): boolean => {
   if (!startsWith(bytes, 0, COMPOUND_FILE) || bytes.length <= COMPOUND_HEAD_BYTES) {
@@ -143,11 +169,16 @@ export const isXlsWhole = (bytes: Buffer): boolean => {
   // The head takes the place of one sector before the first.
   const startOf = (sector: number): number => (sector + 1) * sectorBytes;
   const tableCount = Math.min(bytes.readUInt32LE(44), HEAD_TABLES_MAX);
+  const directory = bytes.readUInt32LE(48);
   const sectors = [
-    bytes.readUInt32LE(48),
+    directory,
     ...Array.from({ length: tableCount }, (_table, index) => bytes.readUInt32LE(76 + 4 * index)),
   ];
   if (sectors.some((sector) => startOf(sector) >= bytes.length)) {
+    return false;
+  }
+  const classAt = startOf(directory) + 80;
+  if (OTHER_PROGRAMS.includes(bytes.toString('hex', classAt, classAt + 16))) {
     return false;
   }
   const [entryAt] = XLS_STREAMS.flatMap((name) => findStream(bytes, name) ?? []);
@@ -156,6 +187,7 @@ export const isXlsWhole = (bytes: Buffer): boolean => {
   }
   const sheetsAt = startOf(bytes.readUInt32LE(entryAt + 116));
   const sheetsBytes = bytes.readUInt32LE(entryAt + 120);
-  // The sectors of the tables are none of the sheets.
-  return sheetsBytes <= bytes.length - startOf(tableCount) && !asksForPassword(bytes, sheetsAt);
+  // The sectors of the tables and the first one of the directory are none of the sheets.
+  const othersBytes = startOf(tableCount + 1);
+  return sheetsBytes <= bytes.length - othersBytes && !asksForPassword(bytes, sheetsAt);
 };

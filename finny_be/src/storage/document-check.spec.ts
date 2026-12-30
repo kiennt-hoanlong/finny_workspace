@@ -133,8 +133,24 @@ describe('findDocumentRefusal where a workbook is taken too (FIN-13 UC 4.13, "Tá
   };
 
   const stored = { isStored: true };
+
+  /** An XLSX that counts the bytes of its first part in its table alone. */
+  const withCountsInTable = (): Buffer => composeWorkbookZip('xlsx', stored).fill(0, 14, 26);
+
+  /** An XLSX with a document of Word in it, which says of itself what it is too. */
+  const withWordInside = (): Buffer => {
+    const types =
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml';
+    const embedded = composeWorkbookZip('xlsx', { ...stored, types });
+    return composeWorkbookZip('xlsx', { ...stored, embedded });
+  };
+
   /** What an XLSX says of its workbook. */
   const sheetTypes = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
+
+  /** The classes Excel and Word name in what they make. */
+  const excel97 = '2008020000000000c000000000000046';
+  const word97 = '0609020000000000c000000000000046';
 
   /** The records an XLS starts with: BOF, then `type`. */
   const recordsOf = (type: number): Buffer =>
@@ -151,7 +167,10 @@ describe('findDocumentRefusal where a workbook is taken too (FIN-13 UC 4.13, "Tá
     ['an XLSX with a comment after it', 'sao-ke.xlsx', withComment],
     ['an XLSX of Excel on the web', 'sao-ke.xlsx', () => withPart('xl/workbook22.xml')],
     ['an XLSX whose parts are not deflated', 'a.xlsx', () => composeWorkbookZip('xlsx', stored)],
-    ['an XLS', 'sao-ke.xls', () => composeCompoundFile('Workbook', recordsOf(0xe1))],
+    ['an XLSX that counts bytes in its table alone', 'a.xlsx', withCountsInTable],
+    ['an XLSX with a Word file in it', 'a.xlsx', withWordInside],
+    ['an XLS', 'sao-ke.xls', () => composeCompoundFile('Workbook', { content: recordsOf(0xe1) })],
+    ['an XLS of Excel 97', 'a.xls', () => composeCompoundFile('Workbook', { madeBy: excel97 })],
     ['an XLS of Excel 5.0', 'sao-ke.xls', () => composeCompoundFile('Book')],
     ['an XLS whose names are in capitals', 'sao-ke.xls', () => composeCompoundFile('WORKBOOK')],
   ])('takes %s', async (_case, name, bytes) => {
@@ -197,11 +216,16 @@ describe('findDocumentRefusal where a workbook is taken too (FIN-13 UC 4.13, "Tá
     [
       'an XLS that a password opens',
       'a.xls',
-      () => composeCompoundFile('Workbook', recordsOf(0x2f)),
+      () => composeCompoundFile('Workbook', { content: recordsOf(0x2f) }),
     ],
     ['a Word file named XLS', 'a.xls', () => composeCompoundFile('WordDocument')],
+    [
+      'a Word file named XLS with a table of Excel in it',
+      'a.xls',
+      () => composeCompoundFile('Workbook', { madeBy: word97 }),
+    ],
     ['an XLS cut short', 'a.xls', () => xls.subarray(0, 1_000)],
-    ['an XLS without its last sheets', 'a.xls', () => xls.subarray(0, -700)],
+    ['an XLS without its last sheets', 'a.xls', () => xls.subarray(0, -1)],
     ['the first bytes of an XLS', 'a.xls', () => xls.subarray(0, 8)],
   ])('MSG-CHUNG-27: refuses %s', async (_case, name, bytes) => {
     expect(await refusalOf(name, bytes())).toBe(UploadFileInvalid);
