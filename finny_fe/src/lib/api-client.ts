@@ -17,6 +17,12 @@ import type { z } from 'zod';
  */
 export const REQUEST_TIMEOUT_MS = 20_000;
 
+/**
+ * The same for a route this app's server gives the backend longer for (BACKEND_LONG_TIMEOUT_MS,
+ * `isLongRunning` in `server/backend-proxy.ts`): the call passes it as `timeoutMs`.
+ */
+export const LONG_REQUEST_TIMEOUT_MS = 58_000;
+
 export interface IApiRequestInit extends RequestInit {
   /**
    * How long this one call waits, for a route known to be slow (the upload of a large file).

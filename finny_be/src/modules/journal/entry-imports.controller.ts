@@ -135,9 +135,13 @@ export class EntryImportsController {
     return this.reads.listEntries(user, id, query);
   }
 
-  /** "Dòng cần bổ sung trước khi ghi sổ": what keeps its drafts from being posted, as they are. */
+  /**
+   * "Dòng cần bổ sung trước khi ghi sổ": what keeps its drafts from being posted, as they are. Every
+   * one of them is checked again for each page.
+   */
   @ApiEnvelope(EntryImportIssueResponseDto, { paginated: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
+  @Throttle(HEAVY_LIMIT)
   @RequireAccountingPermission(Fin13, EPermissionAction.View)
   @Get(':id/issues')
   listIssues(

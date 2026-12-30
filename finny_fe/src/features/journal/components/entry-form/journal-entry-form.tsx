@@ -58,6 +58,8 @@ interface IJournalEntryFormProps<TIntent extends string> {
   defaultValues: TEntryFormValues;
   /** The files the entry already has: `toAttachmentFiles(entry)`. */
   initialFiles?: IAttachmentFile[];
+  /** The draft being edited (UF-1): it is checked as that one while it is typed. */
+  draftId?: string;
   /** The posted entry being amended (UF-2): the "Ghi sổ" rate leaves its own lines out. */
   amendedEntryId?: string;
   /**
@@ -103,6 +105,7 @@ export const JournalEntryForm = <TIntent extends string>({
   lookups,
   defaultValues,
   initialFiles,
+  draftId,
   amendedEntryId,
   isMisaVersion = false,
   isReversal = false,
@@ -118,10 +121,7 @@ export const JournalEntryForm = <TIntent extends string>({
 }: IJournalEntryFormProps<TIntent>) => {
   const { t } = useTranslation('journal');
   const isMounted = useIsMounted();
-  const form = useForm<TEntryFormValues>({
-    resolver: zodResolver(entryFormSchema),
-    defaultValues,
-  });
+  const form = useForm<TEntryFormValues>({ resolver: zodResolver(entryFormSchema), defaultValues });
   const { errors, isDirty, isSubmitted, isSubmitting } = form.formState;
   const [pressed, setPressed] = useState(submitIntent);
   // While it submits, a save waits for what is being filled in.
@@ -142,7 +142,7 @@ export const JournalEntryForm = <TIntent extends string>({
   const lacksBasis = isReversal && uploads.files.length === 0;
   const isBasisMissing = isSubmitted && lacksBasis && !uploads.isUploading;
   const extras = { expectedDocumentNumber: numbering.expected, files: uploads.files };
-  const preview = useEntryPreview(values, extras);
+  const preview = useEntryPreview(values, extras, draftId);
   const report = useEntryFormReport({
     errors,
     error: saveError,

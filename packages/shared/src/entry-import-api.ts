@@ -203,6 +203,8 @@ export interface IEntryImportReview {
   asks: IEntryImportAccountAsk[];
   matches: IEntryImportMatchedAccount[];
   duplicates: IEntryImportDuplicate[];
+  /** Which entries the numbers of the file are of, for `ICreateEntryImportInput`. */
+  duplicatesKey: string;
   reminders: TEntryImportReminder[];
   unkeptChoices: IEntryImportUnkeptChoice[];
   unusedValues: IEntryImportUnusedValue[];
@@ -221,6 +223,11 @@ export type TEntryImportCheckAnswer =
 export interface ICreateEntryImportInput {
   checkId: string;
   choices: IEntryImportChoices;
+  /**
+   * Of the review on screen. With other entries of those numbers in the books since, nothing is made
+   * (`ENTRY_IMPORT_STALE`): nobody was told of them. Left out, none is looked for.
+   */
+  duplicatesKey?: string;
 }
 
 /** What "Lập bút toán Nháp" made; asked for again, the same answer. */

@@ -19,6 +19,7 @@ import { countOf } from './format';
 import { countKeptIn } from './shared-rows-text';
 import { useEntryImportErrorText } from './use-entry-import-error-text';
 import { useCancelEntryImportMutation } from './use-entry-import-writes';
+import { useTellWhenLeft } from './use-tell-when-left';
 
 import type { IEntryImportDetail, IJournalIssue } from '@finny/shared';
 
@@ -57,10 +58,6 @@ export const useCancelEntryImportForm = (detail: IEntryImportDetail, onCancelled
     takenInCount: takenIn.length,
     keptInCount: countKeptIn(detail),
   });
-  const mutation = useCancelEntryImportMutation(({ cancelledCount }) => {
-    showToast(t('action.cancel.done', { ...countOf(cancelledCount), fileName, company }));
-    if (isMounted()) onCancelled();
-  });
   const form = useForm<TCancelEntryImportValues>({
     resolver: zodResolver(cancelEntryImportSchema),
     defaultValues: { reason: '' },
@@ -78,6 +75,11 @@ export const useCancelEntryImportForm = (detail: IEntryImportDetail, onCancelled
     // 7b: it failed on the way, and all of it was undone.
     return isUndoneWrite(error) ? t('action.cancel.failed') : describeError(error);
   };
+
+  const mutation = useCancelEntryImportMutation(({ cancelledCount }) => {
+    showToast(t('action.cancel.done', { ...countOf(cancelledCount), fileName, company }));
+    if (isMounted()) onCancelled();
+  }, useTellWhenLeft(describeProblem));
 
   return {
     /** The import the question is about. */

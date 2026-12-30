@@ -22,6 +22,7 @@ const line = (
   credit: 0,
   contraAccountText: '',
   entryImportId: of,
+  entryImportRow: of === null ? null : Math.ceil(lineNo / 2),
   ...amounts,
 });
 
@@ -57,10 +58,18 @@ describe('composeImportTakeOut', () => {
     ]);
   });
 
-  it('works out the contra accounts of a draft typed line by line again', () => {
-    const lines = DRAFT.map((each) => ({
+  it('keeps the contra accounts of a draft typed line by line, which the rows never answered', () => {
+    const lines = DRAFT.map((each) => ({ ...each, pairNo: null }));
+
+    expect(composeImportTakeOut(lines, IMPORT)?.changed).toEqual([]);
+  });
+
+  it('works them out again when the rows had come to answer its lines', () => {
+    // One line left of each of two rows: the others were deleted in Finny.
+    const lines = DRAFT.map((each, index) => ({
       ...each,
       pairNo: null,
+      entryImportRow: each.entryImportId === null ? null : index,
       contraAccountText: each.debit > 0 ? '1121' : '331, 6427',
     }));
 

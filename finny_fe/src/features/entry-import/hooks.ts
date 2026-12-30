@@ -6,12 +6,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { journalEntryKeys } from '@/features/journal';
-import { isAnswerLost, refreshAfterWrite } from '@/lib';
-
 import {
   checkEntryImportFile,
-  createEntryImport,
   downloadEntryImportFile,
   downloadEntryImportTemplate,
   getEntryImportCheckErrorRows,
@@ -29,8 +25,8 @@ import {
 
 import type {
   ICreateEntryImportInput,
+  IEntryImportChoices,
   IEntryImportPageQuery,
-  IMadeEntryImport,
 } from '@finny/shared';
 import type { QueryKey } from '@tanstack/react-query';
 
@@ -63,15 +59,29 @@ export const useEntryImportIssuesQuery = (id: string, query: IEntryImportPageQue
 
 /**
  * "Màn hình kiểm": what the file makes with the choices made. The last answer stays on screen while
- * a new choice is weighed.
+ * a new choice is weighed, and when it could not be. `answered`: the choices that answer was given
+ * for, whose query is held here, as nothing else shows it by then.
  */
-export const useEntryImportReviewQuery = (input: ICreateEntryImportInput) =>
-  useQuery({ ...entryImportReviewOptions(input), placeholderData: keepPreviousData });
+export const useEntryImportReviewQuery = (
+  input: ICreateEntryImportInput,
+  answered: IEntryImportChoices,
+) => {
+  const query = useQuery({ ...entryImportReviewOptions(input), placeholderData: keepPreviousData });
+  const last = useQuery({
+    ...entryImportReviewOptions({ ...input, choices: answered }),
+    enabled: false,
+  });
+  const { data = last.data, error, fetchStatus, refetch, isPlaceholderData } = query;
+  const isLeftBehind = query.data === undefined && last.data !== undefined;
+  /** The answer is to the choices before the last one. */
+  const isBehind = isPlaceholderData || isLeftBehind;
+  return { data, error, fetchStatus, refetch, isBehind };
+};
 
 /**
  * Reads the check on screen again once "Lập bút toán Nháp" was refused as out of date: a draft chosen
- * to take rows may take none any more. The import somebody else made of the file meanwhile is not
- * opened: the refusal is told first (3c).
+ * to take rows may take none any more, or a number of the file have an entry of its own by now. The
+ * import somebody else made of the file meanwhile is not opened: the refusal is told first (3c).
  */
 export const useReadReviewAgain = (input: ICreateEntryImportInput) => {
   const queryClient = useQueryClient();
@@ -86,27 +96,6 @@ export const useReadReviewAgain = (input: ICreateEntryImportInput) => {
 /** "Nhập": keeps the file and answers the id of its check. Nothing is made of it yet. */
 export const useCheckEntryImportFileMutation = () =>
   useMutation({ mutationFn: checkEntryImportFile });
-
-/**
- * "Lập bút toán Nháp". `onMade` is called whatever is on screen by then: the drafts are made. One
- * whose answer never came may have made them, so the check is read again, never sent again: it says
- * which import was made of it.
- */
-export const useCreateEntryImportMutation = (onMade: (made: IMadeEntryImport) => void) => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: createEntryImport,
-    onSuccess: async (made, { checkId }) => {
-      const own = [entryImportKeys.lists(), journalEntryKeys.all];
-      await refreshAfterWrite(queryClient, own, entryImportKeys.check(checkId));
-      onMade(made);
-    },
-    onError: (error, { checkId }) => {
-      if (!isAnswerLost(error)) return;
-      void queryClient.invalidateQueries({ queryKey: entryImportKeys.check(checkId) });
-    },
-  });
-};
 
 /** "Tải mẫu tệp": answers with the bytes, for the caller to save under a name (`saveBlob`). */
 export const useDownloadEntryTemplateMutation = () =>

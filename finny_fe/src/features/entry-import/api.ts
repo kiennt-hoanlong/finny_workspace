@@ -1,6 +1,6 @@
 import { ENTRY_IMPORT_FILE_FIELD } from '@finny/shared';
 
-import { apiClient, apiFileClient, emptyResponseSchema } from '@/lib';
+import { apiClient, apiFileClient, emptyResponseSchema, LONG_REQUEST_TIMEOUT_MS } from '@/lib';
 
 import {
   cancelledEntryImportSchema,
@@ -44,12 +44,6 @@ import type {
 const ENTRY_IMPORTS_PATH = '/entry-imports';
 const CHECKS_PATH = `${ENTRY_IMPORTS_PATH}/checks`;
 
-/**
- * A file has up to 10,000 rows to read, check and write. A little over what the server of this app
- * waits for the backend on these routes, so that its answer is the one that is told.
- */
-const LONG_TIMEOUT_MS = 58_000;
-
 const importPath = (id: string): string => `${ENTRY_IMPORTS_PATH}/${encodeURIComponent(id)}`;
 
 const checkPath = (id: string): string => `${CHECKS_PATH}/${encodeURIComponent(id)}`;
@@ -83,7 +77,7 @@ export const getEntryImportIssues = async (
   query: IEntryImportPageQuery,
 ): Promise<IPaginatedResponse<IEntryImportIssue>> =>
   apiClient(`${importPath(id)}/issues${toPageQuery(query)}`, entryImportIssuePageSchema, {
-    timeoutMs: LONG_TIMEOUT_MS,
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });
 
 /** "Tải mẫu tệp": the Excel template, its header row alone. */
@@ -107,7 +101,7 @@ export const checkEntryImportFile = async (file: File): Promise<IEntryImportChec
   return apiClient(CHECKS_PATH, entryImportCheckRefSchema, {
     method: 'POST',
     body,
-    timeoutMs: LONG_TIMEOUT_MS,
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });
 };
 
@@ -119,7 +113,7 @@ export const reviewEntryImportCheck = async ({
   apiClient(`${checkPath(checkId)}/review`, entryImportCheckAnswerSchema, {
     method: 'POST',
     body: JSON.stringify(choices),
-    timeoutMs: LONG_TIMEOUT_MS,
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });
 
 /** "Tải tệp lỗi" of a check: every row of the documents the file would leave out. */
@@ -130,13 +124,13 @@ export const getEntryImportCheckErrorRows = async ({
   apiClient(`${checkPath(checkId)}/error-rows`, entryImportErrorFileSchema, {
     method: 'POST',
     body: JSON.stringify(choices),
-    timeoutMs: LONG_TIMEOUT_MS,
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });
 
 /** "Tải tệp lỗi" of an import. */
 export const getEntryImportErrorRows = async (id: string): Promise<IEntryImportErrorFile> =>
   apiClient(`${importPath(id)}/error-rows`, entryImportErrorFileSchema, {
-    timeoutMs: LONG_TIMEOUT_MS,
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });
 
 /**
@@ -149,7 +143,7 @@ export const createEntryImport = async (
   apiClient(ENTRY_IMPORTS_PATH, madeEntryImportSchema, {
     method: 'POST',
     body: JSON.stringify(input),
-    timeoutMs: LONG_TIMEOUT_MS,
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });
 
 /**
@@ -164,7 +158,7 @@ export const postEntryImport = async ({
   apiClient(`${importPath(id)}/post`, postedEntryImportSchema, {
     method: 'POST',
     body: JSON.stringify(input satisfies IPostEntryImportInput),
-    timeoutMs: LONG_TIMEOUT_MS,
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });
 
 /** "Xóa lần nhập": an import none of whose entries was ever posted, with its drafts. */
@@ -175,7 +169,7 @@ export const deleteEntryImport = async ({
   apiClient(importPath(id), emptyResponseSchema, {
     method: 'DELETE',
     body: JSON.stringify(input satisfies IDeleteEntryImportInput),
-    timeoutMs: LONG_TIMEOUT_MS,
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });
 
 /**
@@ -189,5 +183,5 @@ export const cancelEntryImport = async ({
   apiClient(`${importPath(id)}/cancel`, cancelledEntryImportSchema, {
     method: 'POST',
     body: JSON.stringify(input satisfies ICancelEntryImportInput),
-    timeoutMs: LONG_TIMEOUT_MS,
+    timeoutMs: LONG_REQUEST_TIMEOUT_MS,
   });

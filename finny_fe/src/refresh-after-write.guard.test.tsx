@@ -11,7 +11,12 @@ import { useDeleteMappingMutation } from '@/features/cash-flow-mapping';
 import { useDeleteCashSourceMutation } from '@/features/cash-source';
 import { useDeleteCurrencyMutation } from '@/features/currency';
 import { useDeactivateDefaultAccountMutation } from '@/features/default-account';
-import { useDeleteEntryImportMutation, usePostEntryImportMutation } from '@/features/entry-import';
+import {
+  useCancelEntryImportMutation,
+  useCreateEntryImportMutation,
+  useDeleteEntryImportMutation,
+  usePostEntryImportMutation,
+} from '@/features/entry-import';
 import { useDeleteExpenseItemMutation } from '@/features/expense-item';
 import {
   fiscalYearDefaultsOptions,
@@ -42,9 +47,12 @@ import { useDeleteSampleEntryMutation } from '@/features/sample-entry';
 import { useDeleteVoucherTypeMutation } from '@/features/voucher-type';
 import { refreshAfterWrite } from '@/lib';
 import {
+  composeCancelledEntryImport,
   composePostedEntryImport,
   entryImportDraftDetailFixture,
+  entryImportPartlyPostedDetailFixture,
   journalEntryNoAttachmentsFixture,
+  madeEntryImportFixture,
   makeApprovalRequest,
   makeDefaultAccount,
   makeMisaAccount,
@@ -113,6 +121,29 @@ const WRITES = [
     takenInCount: 0,
     keptInCount: 0,
   }),
+  write(
+    'import of entries made',
+    () => useCreateEntryImportMutation(done),
+    {
+      checkId: 'x',
+      choices: { misaAccounts: [], accounts: [], rows: [], merges: [], isLookupSaved: true },
+    },
+    madeEntryImportFixture,
+  ),
+  write(
+    'import of entries cancelled',
+    () => useCancelEntryImportMutation(done),
+    {
+      id: 'x',
+      version: 1,
+      draftCount: 1,
+      postedCount: 2,
+      takenInCount: 0,
+      keptInCount: 0,
+      reason: 'r',
+    },
+    composeCancelledEntryImport(entryImportPartlyPostedDetailFixture),
+  ),
   write('expense item', () => useDeleteExpenseItemMutation(done), 'x'),
   write('fiscal year', () => useDeleteFiscalYearMutation(done), ref),
   write('period', () => ({ mutate: useRefreshFiscalYears() }), undefined),

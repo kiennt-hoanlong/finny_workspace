@@ -1,6 +1,5 @@
 import { useState } from 'react';
 
-import { EEntryImportAskCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -32,12 +31,16 @@ interface IEntryAccountLineProps extends Pick<TEntryCheck, 'chooseAccount'> {
   isDisabled: boolean;
 }
 
-/** "Đã khớp", "Chưa có tài khoản Finny", or that one of the two sides is to be another account. */
-const LineStatus = ({ ask, isAnswered }: Pick<IAccountLine, 'ask' | 'isAnswered'>) => {
+/** "Đã khớp", "Đã chọn", or what the line waits for, by why it is asked about. */
+const LineStatus = ({ line }: { line: IAccountLine }) => {
   const { t } = useTranslation('entryImport');
-  if (isAnswered) return <Badge variant="success">{t('accounts.matched')}</Badge>;
-  const isSame = ask === EEntryImportAskCode.SameAccount;
-  return <Badge variant="warning">{t(isSame ? 'accounts.same' : 'accounts.open')}</Badge>;
+  const { ask, isAnswered, isFromLookup } = line;
+  if (!isAnswered && ask) return <Badge variant="warning">{t(`accounts.status.${ask}`)}</Badge>;
+  return (
+    <Badge variant="success">
+      {t(isFromLookup ? 'accounts.status.matched' : 'accounts.status.chosen')}
+    </Badge>
+  );
 };
 
 /** The boxes of a line: one for all its rows, or one a side for what is asked row by row. */
@@ -131,7 +134,7 @@ export const EntryAccountLine = (props: IEntryAccountLineProps) => {
           <LinePickers {...props} />
         </GridCell>
         <GridCell type="status">
-          <LineStatus ask={line.ask} isAnswered={line.isAnswered} />
+          <LineStatus line={line} />
         </GridCell>
       </GridRow>
       {canOpen && isOpen ? <EntryAccountRows {...props} /> : null}

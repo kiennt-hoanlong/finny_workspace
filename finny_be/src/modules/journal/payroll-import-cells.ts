@@ -1,8 +1,9 @@
 import { types } from 'node:util';
 import { JOURNAL_AMOUNT_MAX, TPayrollErrorCell } from '@finny/shared';
+import { isBrokenCell, TWorkbookCell } from '../../storage/workbook-reader';
 
-/** What a cell of an Excel sheet holds once read. A day is midnight UTC. */
-export type TSheetCell = string | number | boolean | Date | null | undefined;
+/** What a cell of an Excel sheet holds once read; `undefined` past the end of its row. */
+export type TSheetCell = TWorkbookCell | undefined;
 
 /** Excel on a Mac may save accents apart from their letter; two spaces look like one. */
 export const tidyText = (text: string): string => text.normalize('NFC').replace(/\s+/g, ' ').trim();
@@ -12,18 +13,20 @@ export const formatSalaryMonth = (month: string): string =>
   `${month.slice(5, 7)}/${month.slice(0, 4)}`;
 
 /**
- * The cell as text. Excel turns "07/2025" into the first day of the month, which reads as the month
- * again. Not by `instanceof`: Jest has a `Date` of its own, and this one may come from outside it.
+ * The cell as text, one in error as what Excel shows in it, "#N/A". Excel turns "07/2025" into the
+ * first day of the month, which reads as the month again. Not by `instanceof`: Jest has a `Date` of
+ * its own, and this one may come from outside it.
  */
 export const readText = (cell: TSheetCell): string => {
   if (cell === null || cell === undefined) return '';
+  if (isBrokenCell(cell)) return tidyText(cell.error);
   if (!types.isDate(cell)) return tidyText(String(cell));
   return Number.isNaN(cell.getTime()) ? '' : formatSalaryMonth(cell.toISOString());
 };
 
 /** The cell as JSON takes it, and as a file written from it shows it again. */
 export const toPlainCell = (cell: TSheetCell): TPayrollErrorCell =>
-  types.isDate(cell) ? readText(cell) : (cell ?? null);
+  types.isDate(cell) || isBrokenCell(cell) ? readText(cell) : (cell ?? null);
 
 const MONTH_TEXT = /^(0?[1-9]|1[0-2])\/(\d{4})$/;
 
@@ -54,6 +57,8 @@ const toDong = (cell: TSheetCell): bigint | null => {
     // False for a number past any count too: Infinity is NaN away from itself.
     return Math.abs(cell - dong) < FLOAT_NOISE && dong >= 0 ? BigInt(dong) : null;
   }
+  // Not 0, also when Excel shows nothing: a formula nobody has worked out.
+  if (isBrokenCell(cell)) return null;
   const text = readText(cell);
   if (text === '') return 0n;
   const [, whole] = (typeof cell === 'string' ? AMOUNT_TEXT.exec(text) : null) ?? [];

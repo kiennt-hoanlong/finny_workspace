@@ -67,6 +67,14 @@ export const payrollImportErrors = {
       mentions: [fileName],
     }),
 
+  /** Nothing is said of the file: it could not be looked at, and is to be sent again. */
+  fileNotRead: (): AppException =>
+    new AppException(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      EApiErrorCode.UploadFileNotStored,
+      'The file was not stored',
+    ),
+
   /** 2a: a workbook that is not the template filled in. */
   fileInvalid: (issue: IPayrollFileIssue): AppException =>
     unprocessable(EApiErrorCode.PayrollImportFileInvalid, 'The payroll file cannot be imported', {

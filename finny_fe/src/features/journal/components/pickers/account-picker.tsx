@@ -9,9 +9,11 @@ import { formatCodeAndName, keepEnterInOpenList } from './picker-lookup';
 import styles from './picker.module.css';
 import { useAccountOptions } from './use-account-options';
 
-import type { IAccountListFilter, IAccountView } from '@finny/shared';
+import type { IAccountListFilter, IAccountView, ICodedRef } from '@finny/shared';
 import type { TFunction } from 'i18next';
 import type { ComponentProps, KeyboardEvent } from 'react';
+
+import type { ILookupOption } from '@mindra-ui';
 
 /** An account is typed by its number, unlike a name to search by. */
 const ACCOUNT_NUMBER = /^\d+$/;
@@ -44,6 +46,8 @@ type TAccountPickerProps = Omit<
 > & {
   /** Id of the account chosen, or `null`. */
   value: string | null;
+  /** The account chosen as its holder has it: shown while the list is not read, or lacks it. */
+  selected?: ICodedRef | null;
   /** `account`: the row chosen, for what it tracks; left out when the choice is taken away. */
   onValueChange: (id: string | null, account?: IAccountView) => void;
   /** Which accounts the list offers. Left out: every account in use. */
@@ -59,6 +63,7 @@ type TAccountPickerProps = Omit<
  */
 export const AccountPicker = ({
   value,
+  selected = null,
   onValueChange,
   filter,
   isClearable = false,
@@ -69,6 +74,9 @@ export const AccountPicker = ({
   const { t } = useTranslation('journal');
   const { options, findAccount, isLoading, error } = useAccountOptions(filter);
   const [typed, setTyped] = useState('');
+  const isListed = options.some((option) => option.value === selected?.id);
+  const kept: ILookupOption[] =
+    selected && !isListed ? [{ value: selected.id, code: selected.code, name: selected.name }] : [];
 
   const handleQueryChange = (text: string): void => {
     setTyped(text.trim());
@@ -92,7 +100,7 @@ export const AccountPicker = ({
       onKeyDown={handleKeyDown}
       onQueryChange={handleQueryChange}
       onValueChange={(next) => onValueChange(next, findAccount(next))}
-      options={options}
+      options={[...kept, ...options]}
       value={value}
       {...props}
     />

@@ -54,6 +54,7 @@ const toPlacedLine = (line: TTargetLine) => ({
   accountCode: line.account.code,
   contraAccountText: line.contraAccountText,
   entryImportId: line.entryImportId,
+  entryImportRow: line.entryImportRow,
 });
 
 /** What `takeOut` did, for the log of the import. */
@@ -106,15 +107,12 @@ export class EntryImportMergeService {
     { entryImportId, rows }: { entryImportId: string; rows: readonly IEntryImportCheckedRow[] },
   ): Promise<IAuditEntry> {
     const { id, companyId, documentDate } = target;
-    const change = composeImportMerge(rows, {
+    const { totalAmount, lines } = composeImportMerge(rows, {
       documentDate: documentDate === null ? null : fromDateColumn(documentDate),
       inputMode: target.inputMode,
       lines: target.lines.map(toPlacedLine),
     });
-    for (const { id: lineId, contraAccountText } of change.changed) {
-      await tx.journalEntryLine.update({ where: { id: lineId }, data: { contraAccountText } });
-    }
-    const added = toImportLineRows(change.added, {
+    const added = toImportLineRows(lines, {
       journalEntryId: id,
       companyId,
       postingDate: fromDateColumn(target.postingDate),
@@ -122,7 +120,7 @@ export class EntryImportMergeService {
     });
     await tx.journalEntryLine.createMany({ data: added.lines });
     await tx.entryImportMark.createMany({ data: added.marks });
-    return this.saveChanged(tx, actor, target, { totalAmount: change.totalAmount });
+    return this.saveChanged(tx, actor, target, { totalAmount });
   }
 
   /** The entries, other than its own, that have rows of the import: to be held with its own. */

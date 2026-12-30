@@ -5,7 +5,10 @@ import {
   composeWorkbookZip,
   composeXlsx,
 } from '../../test/support/documents';
-import { findXlsxRefusal } from './workbook-refusal';
+import { readWorkbook } from './workbook-reader';
+import { findXlsxRefusal, readSentWorkbook } from './workbook-refusal';
+
+jest.mock('./workbook-reader');
 
 const { UploadFileInvalid, UploadFileTypeNotAllowed, UploadWorkbookLocked } = EApiErrorCode;
 
@@ -37,5 +40,43 @@ describe('findXlsxRefusal (FIN-13 UC 4.16 and 4.17, 2a)', () => {
     expect(findXlsxRefusal('luong.xlsx', composeCompoundFile('EncryptedPackage'))).toBe(
       UploadWorkbookLocked,
     );
+  });
+});
+
+describe('readSentWorkbook', () => {
+  const LIMITS = { maxFilledRows: 10 };
+  const sent = { fileName: 'luong.xlsx', bytes: composeWorkbookZip('xlsx') };
+
+  beforeEach(() => jest.resetAllMocks());
+
+  it('answers what the reader found', async () => {
+    const reading = { sheets: [{ name: 'T7', filledRowCount: 1, rows: [['a']] }], refusal: null };
+    jest.mocked(readWorkbook).mockResolvedValue(reading);
+
+    expect(await readSentWorkbook(sent, LIMITS)).toEqual(reading);
+    expect(readWorkbook).toHaveBeenCalledWith(sent.bytes, LIMITS);
+  });
+
+  it.each([
+    ['UNREADABLE', EApiErrorCode.UploadWorkbookUnreadable],
+    ['TOO_HEAVY', EApiErrorCode.UploadWorkbookTooHeavy],
+  ] as const)('says why the reader gave nothing: %s', async (refusal, code) => {
+    jest.mocked(readWorkbook).mockResolvedValue({ sheets: null, refusal });
+
+    expect(await readSentWorkbook(sent, LIMITS)).toEqual({ sheets: null, refusal: code });
+  });
+
+  it('reads nothing of a file refused by its name or its first bytes', async () => {
+    expect(await readSentWorkbook({ ...sent, fileName: 'luong.xls' }, LIMITS)).toEqual({
+      sheets: null,
+      refusal: UploadFileTypeNotAllowed,
+    });
+    expect(readWorkbook).not.toHaveBeenCalled();
+  });
+
+  it('lets the failure of the reader itself through, which says nothing of the file', async () => {
+    jest.mocked(readWorkbook).mockRejectedValue(new Error('the reader is broken'));
+
+    await expect(readSentWorkbook(sent, LIMITS)).rejects.toThrow('the reader is broken');
   });
 });

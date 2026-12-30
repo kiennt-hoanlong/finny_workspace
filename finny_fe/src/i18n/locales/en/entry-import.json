@@ -73,10 +73,11 @@
     "size": "{{documents}}, {{rows}}",
     "openAccounts_one": "{{total}} account in the file has no Finny account yet",
     "openAccounts_other": "{{total}} accounts in the file have no Finny account yet",
-    "openAccountsHint": "Choose a Finny account for the lines marked No Finny account yet, then make the draft entries",
+    "openAccountsHint": "Choose a Finny account for the lines marked {{marks}}, then make the draft entries",
     "sameAccounts_one": "{{total}} row of the file has one account as debit and credit",
     "sameAccounts_other": "{{total}} rows of the file have one account as debit and credit",
-    "sameAccountsHint": "Choose another account for one of the two sides on the lines marked To choose again, then make the draft entries",
+    "sameAccountsHint": "Choose another account for one of the two sides on the lines marked {{marks}}, then make the draft entries",
+    "refusedAccounts": "Finny account {{accounts}} can no longer be used, so the choice was not taken. Choose another account",
     "noOpenAccount": "No row needs a Finny account to be chosen",
     "gone": "The check of the file is no longer kept. Import the file again",
     "back": "Back to the imports",
@@ -89,16 +90,21 @@
     "count_other": "{{total}} accounts",
     "column": {
       "code": "Account in the file",
-      "name": "Name in the file",
+      "name": "Name of the old MISA account",
       "rows": "Rows",
       "account": "Finny account",
       "status": "Status"
     },
     "emptyCode": "Empty",
     "placeholder": "Choose a Finny account",
-    "matched": "Matched",
-    "open": "No Finny account yet",
-    "same": "To choose again",
+    "status": {
+      "matched": "Matched",
+      "chosen": "Chosen",
+      "MISA_ACCOUNT_UNMAPPED": "No Finny account yet",
+      "MISA_ACCOUNT_MISSING": "Empty in the file",
+      "ACCOUNT_UNUSABLE": "Finny account cannot be used",
+      "SAME_ACCOUNT": "One account on both sides"
+    },
     "apart_one": "{{total}} row chosen apart",
     "apart_other": "{{total}} rows chosen apart",
     "ofLine": "Finny account of {{code}}",
@@ -125,7 +131,7 @@
   },
   "unkept": {
     "OWN_ACCOUNT": "Account {{accountCode}} is of {{companyName}} alone, so it is not saved to the lookup table. The choice is for this import only",
-    "CODE_UNKNOWN": "Old MISA account {{misaAccountCode}} is not in the lookup table, so nothing is saved for it. The choice is for this import only",
+    "CODE_UNKNOWN": "Old MISA account {{misaAccountCode}} is not among the 118 accounts of the lookup table, so it is not saved there. The choice is for this import only",
     "CHOICES_DIFFER": "The rows of old MISA account {{misaAccountCode}} go to different Finny accounts, so nothing is saved to the lookup table. The choices are for this import only",
     "LOOKUP_KEPT": "The lookup table has a Finny account for old MISA account {{misaAccountCode}} already and is left as it is. {{accountCode}} is for this import only"
   },

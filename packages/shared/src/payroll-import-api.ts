@@ -258,6 +258,8 @@ export interface IPayrollImportDetail extends IPayrollImport {
   skipped: IPayrollImportSkippedEmployee[];
   /** By row of the file, as the drafts are now. */
   marks: IPayrollImportMark[];
+  /** "Tháng này đã có lương nhập bù, kiểm để tránh ghi hai lần": by a file of entries (UC 4.17). */
+  hasEntryImport: boolean;
   postedBy: IUserRef | null;
   postedAt: string | null;
   cancelledBy: IUserRef | null;

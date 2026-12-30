@@ -1,8 +1,10 @@
 import { useState } from 'react';
 
 import { EApiErrorCode } from '@finny/shared';
+import { useTranslation } from 'react-i18next';
 
 import { hasErrorCode, isApiError } from '@/lib';
+import { Callout } from '@mindra-ui';
 
 import { usePayrollImportQuery } from '../hooks';
 import { dropMarkIssues } from '../post-outcome';
@@ -39,6 +41,7 @@ interface IPayrollImportViewProps {
  * it, which the design leaves out. A file nobody could be taken in from has only the third.
  */
 const PayrollImportScreen = ({ detail }: { detail: IPayrollImportDetail }) => {
+  const { t } = useTranslation('payrollImport');
   const [outcome, setOutcome] = useState<IPayrollPostOutcome | null>(null);
   // Once no draft is left there is nothing more to put right.
   const held = detail.draftCount > 0 ? outcome : null;
@@ -50,6 +53,7 @@ const PayrollImportScreen = ({ detail }: { detail: IPayrollImportDetail }) => {
     <div className={styles.screen}>
       <PayrollImportHeader detail={detail} onHeld={setOutcome} titleRef={dismissal.titleRef} />
       <PayrollImportNotice detail={detail} outcome={held} />
+      {detail.hasEntryImport ? <Callout title={t('detail.hasEntryImport')} tone="warning" /> : null}
       {held ? <PayrollPostIssues issues={held.issues} /> : null}
       {detail.marks.length > 0 ? (
         <PayrollImportMarks dismissal={dismissal} marks={detail.marks} />

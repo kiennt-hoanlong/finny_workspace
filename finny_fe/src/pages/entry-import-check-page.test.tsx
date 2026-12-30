@@ -7,7 +7,7 @@ import {
   EEntrySide,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -15,12 +15,14 @@ import { Route, Routes } from 'react-router';
 import { ENTRY_IMPORT_CHECK_ROUTE } from '@/features/journal';
 import {
   composeEntryImportReview,
+  entryImportDraftDetailFixture,
   entryImportReviewFixture,
   expectRefusedPage,
   madeEntryImportFixture,
   mindraFixture,
   renderWithProviders,
   server,
+  sessionUserFixture,
   signInWith,
 } from '@/test-utils';
 
@@ -32,6 +34,7 @@ import type {
   IEntryImportChoices,
   IEntryImportReview,
   IMadeEntryImport,
+  IUserRef,
 } from '@finny/shared';
 
 const cells = (...actions: EPermissionAction[]) =>
@@ -280,6 +283,52 @@ describe('EntryImportCheckPage', () => {
       ]);
     });
 
+    it('shows hundreds of them 50 a page, and keeps what was chosen on another page', async () => {
+      const [duplicate] = entryImportReviewFixture.duplicates;
+      if (!duplicate) throw new Error('the check of 07/2025 has a number of a draft');
+      // The file was taken in twice.
+      const duplicates = Array.from({ length: 120 }, (_, index) => ({
+        ...duplicate,
+        rowNo: index + 2,
+        documentNumber: `PC${index + 2}`,
+        drafts: duplicate.drafts.map((draft) => ({ ...draft, id: `je-${index + 2}` })),
+      }));
+      server.use(
+        http.post<never, IEntryImportChoices>(REVIEW_URL, async ({ request }) => {
+          const { merges } = await request.json();
+          const findDraft = (rowNo: number): string | null =>
+            merges.find((merge) => merge.rowNo === rowNo)?.journalEntryId ?? null;
+          return HttpResponse.json({
+            entryImportId: null,
+            review: {
+              ...entryImportReviewFixture,
+              duplicates: duplicates.map((each) => ({
+                ...each,
+                mergedInto: findDraft(each.rowNo),
+              })),
+            },
+          });
+        }),
+      );
+      await renderCheck();
+      const card = screen.getByRole('region', { name: 'Số chứng từ trùng bút toán Nháp' });
+      const listNames = () =>
+        within(card)
+          .getAllByRole('group')
+          .map((group) => group.querySelector('legend')?.textContent);
+      expect(card).toHaveTextContent('120 chứng từ');
+      expect(listNames()).toHaveLength(50);
+
+      const [merge] = within(card).getAllByLabelText(/^Gộp vào bút toán Nháp đó/);
+      if (!merge) throw new Error('the first number can be merged');
+      await userEvent.click(merge);
+      await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+      expect(listNames()[0]).toBe('Chứng từ PC52 (dòng 52 của tệp)');
+      await userEvent.click(screen.getByRole('button', { name: 'Trang trước' }));
+
+      expect(within(card).getAllByLabelText(/^Gộp vào bút toán Nháp đó/)[0]).toBeChecked();
+    });
+
     it('puts several numbers in one card, and only tells of a draft that takes no rows', async () => {
       const [duplicate] = entryImportReviewFixture.duplicates;
       if (!duplicate) throw new Error('the check of 07/2025 has a number of a draft');
@@ -337,6 +386,7 @@ describe('EntryImportCheckPage', () => {
       expect(sent).toEqual([
         {
           checkId: 'eic-1',
+          duplicatesKey: 'key-of-pc4',
           choices: {
             misaAccounts: [],
             accounts: [],
@@ -406,7 +456,7 @@ describe('EntryImportCheckPage', () => {
       expect(sent).toBe(1);
     });
 
-    it('says that someone else has done it (UC 4.17 3c), and stays', async () => {
+    it('says that someone else has done it (UC 4.17 3c), and opens it on "Tải lại"', async () => {
       let reads = 0;
       const { router } = await renderCheck();
       server.use(
@@ -426,6 +476,12 @@ describe('EntryImportCheckPage', () => {
       await waitFor(() => expect(reads).toBe(1));
       expect(router.state.location.pathname).toBe('/ledger/entry-imports/checks/eic-1');
       expect(makeButton()).toHaveFocus();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/ledger/entry-imports/ei-2025-07'),
+      );
     });
 
     it('goes on without a draft that takes no more rows since, and keeps what else was chosen', async () => {
@@ -466,30 +522,156 @@ describe('EntryImportCheckPage', () => {
       ]);
     });
 
-    it('reads the check again after the answer was lost, and finds the import it made', async () => {
-      let sent = 0;
+    it('makes nothing until it has told of a number taken meanwhile (2k)', async () => {
+      const [duplicate] = entryImportReviewFixture.duplicates;
+      if (!duplicate) throw new Error('the check of 07/2025 has a number of a draft');
+      const posted = { ...duplicate, drafts: [], postedEntryNumbers: ['BT-2025-00012'] };
+      let isTaken = false;
+      const sent: ICreateEntryImportInput[] = [];
       server.use(
-        http.post(IMPORTS_URL, () => {
-          sent += 1;
-          return HttpResponse.error();
+        http.post(REVIEW_URL, () =>
+          HttpResponse.json({
+            entryImportId: null,
+            review: {
+              ...entryImportReviewFixture,
+              duplicates: isTaken ? [posted] : [],
+              duplicatesKey: isTaken ? 'one' : 'none',
+            },
+          }),
+        ),
+        http.post<never, ICreateEntryImportInput>(IMPORTS_URL, async ({ request }) => {
+          sent.push(await request.json());
+          if (isTaken) return HttpResponse.json(madeEntryImportFixture, { status: 201 });
+          isTaken = true;
+          return HttpResponse.json({ code: EApiErrorCode.EntryImportStale }, { status: 409 });
         }),
       );
       const { router } = await renderCheck();
-      await userEvent.click(makeButton());
-      expect(await screen.findByText(CONNECTION_LOST)).toBeInTheDocument();
-      server.use(
-        http.post(REVIEW_URL, () =>
-          HttpResponse.json({ entryImportId: 'ei-2025-07', review: null }),
-        ),
-      );
 
-      await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+      await userEvent.click(makeButton());
+
+      expect(await screen.findByText(DONE_BY_ANOTHER)).toBeInTheDocument();
+      expect(
+        await screen.findByText(/số chứng từ PC00004 .* bút toán BT-2025-00012 đã ghi sổ/),
+      ).toBeInTheDocument();
+
+      await userEvent.click(makeButton());
 
       await waitFor(() =>
         expect(router.state.location.pathname).toBe('/ledger/entry-imports/ei-2025-07'),
       );
-      // Nothing was sent again by itself.
-      expect(sent).toBe(1);
+      expect(sent.map(({ duplicatesKey }) => duplicatesKey)).toEqual(['none', 'one']);
+    });
+
+    describe('when the answer never came', () => {
+      /** The import made of the file, by this user unless told otherwise. */
+      const serveMade = (createdBy: IUserRef = sessionUserFixture): void => {
+        const { id, name } = createdBy;
+        server.use(
+          http.post(REVIEW_URL, () =>
+            HttpResponse.json({ entryImportId: 'ei-2025-07', review: null }),
+          ),
+          http.get('*/entry-imports/ei-2025-07', () =>
+            HttpResponse.json({ ...entryImportDraftDetailFixture, createdBy: { id, name } }),
+          ),
+        );
+      };
+      const MADE = /^Đã nhập tệp so-nhat-ky-chung-07-2025.xlsx của Mindra, \d+ bút toán nháp/;
+
+      /** Pressed once, and counts what is sent. */
+      const loseAnswer = async () => {
+        const sent = { count: 0 };
+        const view = await renderCheck();
+        server.use(
+          http.post(IMPORTS_URL, () => {
+            sent.count += 1;
+            return HttpResponse.error();
+          }),
+        );
+        return { ...view, sent };
+      };
+
+      it('says that the drafts were made all the same, and opens them', async () => {
+        const { router, sent } = await loseAnswer();
+        serveMade();
+
+        await userEvent.click(makeButton());
+
+        expect(await screen.findByText(MADE)).toBeInTheDocument();
+        await waitFor(() =>
+          expect(router.state.location.pathname).toBe('/ledger/entry-imports/ei-2025-07'),
+        );
+        expect(sent.count).toBe(1);
+      });
+
+      it('says it on "Tải lại" when they were still being made, and sends nothing again', async () => {
+        const { router, sent } = await loseAnswer();
+        await userEvent.click(makeButton());
+        expect(await screen.findByText(CONNECTION_LOST)).toBeInTheDocument();
+        serveMade();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+        expect(await screen.findByText(MADE)).toBeInTheDocument();
+        await waitFor(() =>
+          expect(router.state.location.pathname).toBe('/ledger/entry-imports/ei-2025-07'),
+        );
+        expect(sent.count).toBe(1);
+      });
+
+      it('opens the import of somebody else without saying that it was made', async () => {
+        const { router } = await loseAnswer();
+        await userEvent.click(makeButton());
+        expect(await screen.findByText(CONNECTION_LOST)).toBeInTheDocument();
+        serveMade({ id: 'u-2', name: 'Lê Minh Châu' });
+
+        await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+        await waitFor(() =>
+          expect(router.state.location.pathname).toBe('/ledger/entry-imports/ei-2025-07'),
+        );
+        expect(screen.queryByText(MADE)).not.toBeInTheDocument();
+      });
+
+      it('lets it be pressed again once the check says that nothing was made', async () => {
+        await loseAnswer();
+        await userEvent.click(makeButton());
+        expect(await screen.findByText(CONNECTION_LOST)).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+        await waitFor(() => expect(screen.queryByText(CONNECTION_LOST)).not.toBeInTheDocument());
+        expect(makeButton()).toBeEnabled();
+      });
+    });
+
+    it.each([
+      [
+        'that every document was left out (3a)',
+        201,
+        { ...madeEntryImportFixture, entryCount: 0, skippedCount: 4 },
+        'Tất cả 4 chứng từ của tệp đã bị bỏ qua, chưa có bút toán Nháp nào',
+      ],
+      ['that it was refused (3c)', 409, { code: EApiErrorCode.EntryImportStale }, DONE_BY_ANOTHER],
+    ])('tells whoever left the page %s', async (_case, status, body, sentence) => {
+      let release = (): void => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { router } = await renderCheck();
+      server.use(
+        http.post(IMPORTS_URL, async () => {
+          await gate;
+          return HttpResponse.json(body, { status });
+        }),
+      );
+      await userEvent.click(makeButton());
+      await act(async () => router.navigate('/ledger/entry-imports'));
+
+      release();
+
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/ledger/entry-imports');
     });
 
     it('is not for who may only post: they read the check, and may have the rows left out', async () => {

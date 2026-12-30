@@ -390,6 +390,7 @@ describe('composeAskSentence', () => {
   const line = (over: Partial<IAccountLine>): IAccountLine => ({
     key: 'line',
     ask: EEntryImportAskCode.MisaAccountUnmapped,
+    isFromLookup: false,
     code: '6422',
     name: null,
     suggestedCode: null,
@@ -474,7 +475,7 @@ describe('composeUnkeptSentences', () => {
       ),
     ).toEqual([
       'Tài khoản 64171 là tài khoản riêng của Hoàn Long nên không lưu vào bảng tra. Lựa chọn chỉ dùng cho lần nhập này',
-      'Tài khoản MISA cũ 6422 không có trong bảng tra nên không lưu được. Lựa chọn chỉ dùng cho lần nhập này',
+      'Tài khoản MISA cũ 6422 không có trong danh mục 118 tài khoản nên không lưu vào bảng tra. Lựa chọn chỉ dùng cho lần nhập này',
       'Các dòng của tài khoản MISA cũ 6422 chọn tài khoản Finny khác nhau nên không lưu vào bảng tra. Lựa chọn chỉ dùng cho lần nhập này',
       'Bảng tra đã có tài khoản Finny cho tài khoản MISA cũ 1121 nên không ghi đè. Lựa chọn 1111 chỉ dùng cho lần nhập này',
     ]);

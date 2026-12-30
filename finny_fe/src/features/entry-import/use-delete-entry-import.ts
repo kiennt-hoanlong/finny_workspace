@@ -10,6 +10,7 @@ import { useToast } from '@mindra-ui';
 import { countKeptIn } from './shared-rows-text';
 import { useEntryImportErrorText } from './use-entry-import-error-text';
 import { useDeleteEntryImportMutation } from './use-entry-import-writes';
+import { useTellWhenLeft } from './use-tell-when-left';
 
 import type { IEntryImportDetail } from '@finny/shared';
 
@@ -39,20 +40,20 @@ export const useDeleteEntryImport = (detail: IEntryImportDetail, onDeleted: () =
     showToast(t('action.delete.done', { fileName, company }));
     if (isMounted()) onDeleted();
   };
-  const mutation = useDeleteEntryImportMutation(finish);
-  const isGone = hasErrorCode(mutation.error, EApiErrorCode.EntryImportNotFound);
-
   const describeProblem = (error: Error): string =>
     isUndoneWrite(error) ? t('action.delete.failed') : describeError(error);
+  const tellWhenLeft = useTellWhenLeft(describeProblem);
+  const isGone = (error: Error | null): boolean =>
+    hasErrorCode(error, EApiErrorCode.EntryImportNotFound);
+
+  const mutation = useDeleteEntryImportMutation(finish, (error) => {
+    if (isGone(error)) finish();
+    else tellWhenLeft(error);
+  });
 
   return {
-    remove: () =>
-      mutation.mutate(asked, {
-        onError: (error) => {
-          if (hasErrorCode(error, EApiErrorCode.EntryImportNotFound)) finish();
-        },
-      }),
+    remove: () => mutation.mutate(asked),
     isPending: mutation.isPending,
-    problemText: mutation.error && !isGone ? describeProblem(mutation.error) : null,
+    problemText: mutation.error && !isGone(mutation.error) ? describeProblem(mutation.error) : null,
   };
 };

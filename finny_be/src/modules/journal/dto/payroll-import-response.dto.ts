@@ -154,6 +154,9 @@ export class PayrollImportDetailResponseDto
   @ApiProperty({ type: [PayrollImportMarkDto] })
   marks!: PayrollImportMarkDto[];
 
+  @ApiProperty({ description: 'A file of catch-up entries owes pay for the month too' })
+  hasEntryImport!: boolean;
+
   @ApiProperty({ type: UserRefResponseDto, nullable: true })
   postedBy!: UserRefResponseDto | null;
 

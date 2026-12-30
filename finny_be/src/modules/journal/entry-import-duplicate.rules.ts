@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   EEntryImportMergeRefusal,
   IEntryImportDuplicate,
@@ -5,7 +6,7 @@ import {
   JOURNAL_LINES_MAX,
 } from '@finny/shared';
 import { IEntryImportChoiceIndex } from './entry-import-account.rules';
-import { IEntryImportEntry } from './entry-import-document.rules';
+import { IEntryImportDocument, IEntryImportEntry } from './entry-import-document.rules';
 import type { IPostingPeriod } from './ledger-catalog.service';
 
 /**
@@ -128,4 +129,21 @@ export const findImportDuplicates = (
       },
     ];
   });
+};
+
+/**
+ * Tells the entries the numbers of a file are of at one time from those of another: "Lập bút toán
+ * Nháp" makes nothing when the page did not tell all of them. One posted since is the same entry. A
+ * document whose account is still asked for counts too: the page tells of its number.
+ */
+export const composeDuplicatesKey = (
+  documents: readonly Pick<IEntryImportDocument, 'entries'>[],
+  known: TEntryImportKnownEntries,
+): string => {
+  const ids = documents
+    .flatMap(({ entries }) => entries)
+    .flatMap((entry) => findSameNumber(entry, known).map(({ id }) => id));
+  return createHash('sha256')
+    .update([...new Set(ids)].sort().join())
+    .digest('hex');
 };

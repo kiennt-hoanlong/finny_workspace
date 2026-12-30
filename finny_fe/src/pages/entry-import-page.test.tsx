@@ -13,6 +13,7 @@ import { ENTRY_IMPORT_ROUTE } from '@/features/journal';
 import {
   composeEntryImportEntryPage,
   entryImportDraftDetailFixture,
+  entryImportPartlyPostedDetailFixture,
   expectRefusedPage,
   mindraFixture,
   renderWithProviders,
@@ -187,6 +188,19 @@ describe('EntryImportPage', () => {
     const entries = await screen.findByRole('region', { name: 'Bút toán của lần nhập' });
     await within(entries).findByRole('table');
     expect(rowsOf(entries)[0]).toBe(first);
+  });
+
+  it('gives no number once each entry in the books was cancelled by itself (1307-q2)', async () => {
+    server.use(
+      http.get('*/entry-imports/:id', () =>
+        HttpResponse.json({ ...entryImportPartlyPostedDetailFixture, postedCount: 0 }),
+      ),
+    );
+    await renderImport('ei-2025-08');
+
+    expect(screen.getByRole('button', { name: /^Tải tệp / }).closest('p')).toHaveTextContent(
+      /Đã ghi sổ một phần$/,
+    );
   });
 
   it('says who cancelled the import, when and why (d9)', async () => {

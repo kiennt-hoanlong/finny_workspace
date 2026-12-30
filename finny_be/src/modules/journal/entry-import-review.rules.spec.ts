@@ -94,6 +94,7 @@ describe('entry import: "màn hình kiểm"', () => {
         },
       ],
       duplicates: [],
+      duplicatesKey: expect.any(String) as string,
       reminders: [],
       unkeptChoices: [],
       unusedValues: [],

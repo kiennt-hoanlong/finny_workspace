@@ -93,6 +93,7 @@ export interface IPayrollDetailParts {
   marks: IPayrollImportMark[];
   /** The rows of the file whose entry is still in the import. */
   entryRows: { amounts: Prisma.JsonValue }[];
+  hasEntryImport: boolean;
 }
 
 /** The JSON columns, as the import wrote them. */
@@ -226,7 +227,7 @@ export const toPayrollImportDetail = (
   options: IEntryViewOptions,
 ): IPayrollImportDetail => {
   const { canSeePayroll } = options;
-  const { totals, marks } = parts;
+  const { totals, marks, hasEntryImport } = parts;
   const skipped = readSkippedRows(row).map(addReasonOfOldTabs);
   return {
     ...toPayrollImport(row, totals, options),
@@ -234,6 +235,7 @@ export const toPayrollImportDetail = (
     entryTotals: canSeePayroll ? sumEntryRows(row, parts) : null,
     skipped: canSeePayroll ? skipped : skipped.map(maskSkippedRow),
     marks: canSeePayroll ? marks : marks.map(maskMark),
+    hasEntryImport,
     postedBy: row.postedBy,
     postedAt: row.postedAt?.toISOString() ?? null,
     cancelledBy: row.cancelledBy,

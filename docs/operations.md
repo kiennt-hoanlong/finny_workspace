@@ -229,13 +229,16 @@ Có dòng nào thì báo kế toán hủy bút toán ở cột `systemEntry` r�
 
 Từ migration này, bút toán lập từ tệp nhập bù mang nguồn gốc `ENTRY_IMPORT` (FIN-13 UC 4.17). Bản backend trước đó không biết giá trị này và trả lỗi 500 mỗi khi phần đang đọc có một bút toán như vậy, dù còn Nháp: danh sách bút toán, trang chi tiết, sửa và ghi sổ, sổ chi tiết tài khoản, lưu chuyển tiền, khóa kỳ, version MISA, lượt kiểm sổ ban đêm. Dữ liệu không hỏng: bản mới chạy lại là đọc được như cũ, không phải chạy câu lệnh nào.
 
-Vì vậy trước khi quay về, đếm số lần nhập trong `psql` (cách mở ở mục trên):
+Lượt kiểm sổ ban đêm còn một chỗ nữa. Dòng lấy từ tệp có thể nằm trong bút toán lập tay (chứng từ của tệp được gộp vào nháp có sẵn), và vẫn ở đó sau khi lần nhập bị xóa. Số dòng của tệp nằm trong mã kiểm tra của bút toán, nên bản cũ tính ra mã khác và báo bút toán đó bị sửa ngoài app.
+
+Vì vậy trước khi quay về, đếm số lần nhập và số dòng lấy từ tệp trong `psql` (cách mở ở mục trên):
 
 ```sql
 SELECT count(*) FROM "entry_imports";
+SELECT count(*) FROM "journal_entry_lines" WHERE "entryImportRow" IS NOT NULL;
 ```
 
-Ra 0 thì quay về được. Khác 0 thì không quay về, mà sửa lỗi bằng một bản mới hơn.
+Cả hai ra 0 thì quay về được. Có số khác 0 thì không quay về, mà sửa lỗi bằng một bản mới hơn.
 
 Lúc đưa bản có migration này lên, tab trình duyệt mở từ trước còn chạy code cũ của trang web và cũng không đọc được các bút toán đó: nhắc người dùng tải lại trang.
 

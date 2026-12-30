@@ -25,6 +25,7 @@ import {
   employeeListRowFixture,
   pendingApprovalFixture,
 } from './msw/employee-fixtures';
+import { entryImportCheckRefFixture, madeEntryImportFixture } from './msw/entry-import-fixtures';
 import {
   companyCreateOptionsFixture,
   companyDetailFixture,
@@ -94,6 +95,11 @@ const EMPLOYEES = '/system/employees';
 const EMPLOYEE = `${EMPLOYEES}/${employeeDetailFixture.id}`;
 const MISA_ENTRY = `/ledger/entries/${misaEntryDetailFixture.entry.id}/misa`;
 const PAYROLL_IMPORTS = '/ledger/payroll-imports';
+const ENTRY_IMPORTS = '/ledger/entry-imports';
+const ENTRY_IMPORT_CHECK = `${ENTRY_IMPORTS}/checks/${entryImportCheckRefFixture.id}`;
+const FIN13_CREATOR = [EPermissionAction.View, EPermissionAction.Create].map((action) =>
+  composePermissionCode(EAuditModule.Fin13, action),
+);
 
 /** The records of Mindra: a list of one, its page, and what the form chooses from. */
 export const serveEmployees = (overrides: object = {}): void => {
@@ -569,7 +575,7 @@ const PASSWORD_CHANGE = {
   lands: '/login',
 };
 
-/** Every form of FIN-01 whose save opens another page, and two of FIN-13. */
+/** Every form of FIN-01 whose save opens another page, and four of FIN-13. */
 export const FIN01_LEADS_AWAY: ILeadsAway[] = [
   {
     name: 'Thêm người dùng',
@@ -685,5 +691,38 @@ export const FIN01_LEADS_AWAY: ILeadsAway[] = [
     },
     save: async () => press('Nhập'),
     lands: `${PAYROLL_IMPORTS}/${payrollImportFixture.id}`,
+  },
+  {
+    name: 'Nhập bút toán',
+    files: ['entry-import/use-import-entries-form.ts'],
+    route: ENTRY_IMPORTS,
+    permissions: FIN13_CREATOR,
+    fill: async () => {
+      await press('Nhập bút toán');
+      await userEvent.upload(
+        await screen.findByLabelText(/^Tệp Excel/),
+        new File(['PK'], entryImportCheckRefFixture.fileName),
+      );
+    },
+    save: async () => press('Nhập'),
+    lands: ENTRY_IMPORT_CHECK,
+  },
+  {
+    name: 'Lập bút toán Nháp',
+    files: ['entry-import/components/entry-check-view.tsx', 'entry-import/use-make-drafts.ts'],
+    route: ENTRY_IMPORT_CHECK,
+    permissions: FIN13_CREATOR,
+    fill: async () => {
+      await userEvent.click(
+        await screen.findByRole('radio', { name: /^Gộp vào bút toán Nháp đó/ }),
+      );
+      // The file is checked again with the choice first.
+      await waitFor(() => {
+        const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Lập bút toán Nháp' });
+        if (button.disabled) throw new Error('the file is still being checked');
+      });
+    },
+    save: async () => press('Lập bút toán Nháp'),
+    lands: `${ENTRY_IMPORTS}/${madeEntryImportFixture.id}`,
   },
 ];

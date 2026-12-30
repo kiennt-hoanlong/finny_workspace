@@ -3,8 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSessionQuery } from '@/features/auth';
 import { Callout } from '@mindra-ui';
 
-import { countOf } from '../format';
-import { composePostedText } from '../posted-text';
+import { composeHeldText } from '../posted-text';
 
 import type { IEntryPostOutcome } from '../types';
 
@@ -22,17 +21,10 @@ export const EntryPostNotice = ({ outcome, draftCount }: IEntryPostNoticeProps) 
   const { t } = useTranslation('entryImport');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
 
-  if (outcome.posting === null) {
-    return (
-      <Callout title={t('action.post.none')} tone="destructive">
-        {t('action.post.noneHint')}
-      </Callout>
-    );
-  }
-  const { title, numbers } = composePostedText(t, outcome.posting, company);
+  const { title, hint } = composeHeldText(t, outcome, { draftCount, company });
   return (
-    <Callout title={t('action.post.doneWithNumbers', { done: title, numbers })} tone="warning">
-      {draftCount === 1 ? t('action.post.leftOne') : t('action.post.leftMany', countOf(draftCount))}
+    <Callout title={title} tone={outcome.posting === null ? 'destructive' : 'warning'}>
+      {hint}
     </Callout>
   );
 };

@@ -520,20 +520,22 @@ describe('/api/backend/*', () => {
     });
   });
 
-  it('waits longer for the import of catch-up entries than for the other routes', async () => {
+  it('waits longer for the two catch-up imports than for the other routes', async () => {
     const answerLate = async () => {
       await delay(LATE_ANSWER_MS);
       return HttpResponse.json({ success: true, data: {} });
     };
     server.use(
       http.post(`${API}/entry-imports/checks/:id/review`, answerLate),
+      http.post(`${API}/payroll-imports/:id/post`, answerLate),
       http.post(`${API}/entry-imports-other`, answerLate),
     );
     const responses = await Promise.all([
       post('/api/backend/entry-imports/checks/1/review'),
+      post('/api/backend/payroll-imports/1/post'),
       post('/api/backend/entry-imports-other'),
     ]);
-    expect(responses.map(({ status }) => status)).toEqual([200, 504]);
+    expect(responses.map(({ status }) => status)).toEqual([200, 200, 504]);
   });
 
   it.each(['/api/backend/auth/login', '/api/backend/AUTH/login', '/api/backend/%61uth/refresh'])(

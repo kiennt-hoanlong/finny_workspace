@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
   EAuditAction,
@@ -34,11 +35,16 @@ import {
   TEntryImportApi,
   typePayment,
 } from './support/entry-imports';
-import { IClerk, journalApi, registerClerk } from './support/journal-books';
-import { sentBack } from './support/journal-corrections';
-import { journalEntryDetailSchema, journalIssueSchema } from './support/journal-schemas';
+import { IClerk, journalApi, lineOf, registerClerk } from './support/journal-books';
+import { sentBack, sentLineOf } from './support/journal-corrections';
+import {
+  journalEntryDetailSchema,
+  journalEntryPreviewSchema,
+  journalIssueSchema,
+} from './support/journal-schemas';
 import { runInOrder } from './support/overlap';
 import { nightOf, runNight } from './support/reconciliation';
+import { runMigrations, SEED_MIGRATIONS } from './support/seed-catalogs';
 
 const { View, Create, Post } = EPermissionAction;
 const { Draft, Posted } = EJournalEntryStatus;
@@ -58,6 +64,21 @@ const RENT: TEntryCells = {
   creditFundSource: 'VCB-MD',
   expenseItem: 'Thuê văn phòng',
 };
+
+/** A loan paid back in dollars on one document: the principal, then the interest. */
+const LOAN: readonly TEntryCells[] = [
+  { debitAccount: '3411', amount: 25_000_000, foreignAmount: 1000 },
+  { debitAccount: '635', amount: 1_250_000, foreignAmount: 50 },
+].map((row) => ({
+  documentDate: '31/07/2025',
+  documentNumber: 'PC00050',
+  voucherType: 'Phiếu chi',
+  description: 'Trả gốc và lãi vay tháng 7',
+  creditAccount: '1122',
+  creditFundSource: 'VCB-USD',
+  currency: 'USD',
+  ...row,
+}));
 
 const refusalSchema = z.looseObject({ code: z.string(), details: z.array(journalIssueSchema) });
 
@@ -120,6 +141,21 @@ describe('Entry imports: posting the drafts (e2e)', () => {
     return Promise.all(rows.map(({ id }) => readEntry(id)));
   };
 
+  /** The entry of a file that makes one. */
+  const readOnlyEntry = async (entryImportId: string): Promise<IJournalEntryDetail> => {
+    const [entry, ...others] = await readEntries(entryImportId);
+    if (entry === undefined || others.length > 0) throw new Error('the file makes one entry');
+    return entry;
+  };
+
+  /** Amount, contra accounts, line of B03. */
+  const flowsOf = ({ cashFlowLines }: IJournalEntryDetail) =>
+    cashFlowLines.map(({ amount, contraAccountText, indicator }) => [
+      amount,
+      contraAccountText,
+      indicator?.code,
+    ]);
+
   const numbersOf = async (entryImportId: string) =>
     (await readEntries(entryImportId)).map(({ documentNumber, entryNumber, status }) => [
       documentNumber,
@@ -127,17 +163,30 @@ describe('Entry imports: posting the drafts (e2e)', () => {
       status,
     ]);
 
+  /** What the form of a draft sends with `over` typed in it. */
+  const typedOver = (draft: IJournalEntryDetail, over: object = {}) => ({
+    ...sentBack(draft),
+    documentTypeId: draft.documentType?.id ?? null,
+    documentNumberSource: draft.documentNumberSource,
+    documentNumber: draft.documentNumber,
+    expectedDocumentNumber: null,
+    ...over,
+  });
+
+  /** The lines of an entry in dollars, as its form sends them. */
+  const sentInDollars = ({ lines }: IJournalEntryDetail) =>
+    lines.map((line) => ({
+      ...sentLineOf(line),
+      foreignAmount: line.foreignAmount,
+      rateType: line.rateType,
+    }));
+
   /** Saves a draft as its form would, with `over` typed in it. */
   const save = async (draft: IJournalEntryDetail | undefined, over: object = {}): Promise<void> => {
     if (draft === undefined) throw new Error('there is no such draft');
     const reply = await journal.update(draft.id, {
-      ...sentBack(draft),
-      documentTypeId: draft.documentType?.id ?? null,
-      documentNumberSource: draft.documentNumberSource,
-      documentNumber: draft.documentNumber,
-      expectedDocumentNumber: null,
       version: draft.version,
-      ...over,
+      ...typedOver(draft, over),
     });
     if (reply.status !== 200) {
       throw new Error(`the save answered ${reply.status}: ${JSON.stringify(reply.body)}`);
@@ -740,6 +789,31 @@ describe('Entry imports: posting the drafts (e2e)', () => {
       expect((await numbersOf(id))[0]).toEqual(['PC00001', 'BT-2025-00002', Posted]);
     });
 
+    it('is not told of on the form of the draft, nor an account closed to entries by hand', async () => {
+      await typePayment(app, books, { post: true });
+      const { id } = await makeEntryImport(api, [PC00001]);
+      await app.prisma.account.updateMany({
+        where: { code: '331' },
+        data: { manualControlLevel: 'BLOCKED' },
+      });
+      const draft = await readOnlyEntry(id);
+      const findIssues = async (entryId?: string) =>
+        journalEntryPreviewSchema
+          .parse((await journal.validate({ ...typedOver(draft), entryId })).data)
+          .issues.map(({ code }) => code);
+
+      // What the same entry would be told of, typed by hand.
+      expect(await findIssues()).toEqual(
+        expect.arrayContaining([
+          EJournalIssueCode.DocumentNumberDuplicate,
+          EJournalIssueCode.LineAccountManualBlocked,
+        ]),
+      );
+      expect(await findIssues(draft.id)).toEqual([]);
+      const unknown = await journal.validate({ ...typedOver(draft), entryId: randomUUID() });
+      expect([unknown.status, unknown.code]).toEqual([404, EApiErrorCode.JournalEntryNotFound]);
+    });
+
     it('is checked as one typed by hand on a document dated after the old books', async () => {
       await openJanuary2027();
       const in2027 = { postingDate: '2027-01-05', documentDate: '2027-01-05' };
@@ -856,6 +930,109 @@ describe('Entry imports: posting the drafts (e2e)', () => {
       ).toEqual([
         [5_000_000, elsewhere.id],
         [3_000_000, null],
+      ]);
+    });
+
+    it('has each row of a document in dollars answer itself alone (QT-16, QT-78)', async () => {
+      runMigrations([SEED_MIGRATIONS.reportLines, SEED_MIGRATIONS.cashFlowMappings]);
+      const contraTexts = ['1122', '3411', '1122', '635'];
+      const asMade = await makeEntryImport(api, LOAN);
+      const savedAgain = await makeEntryImport(api, LOAN, { fileName: 'da-xem.xlsx' });
+      // Its contra accounts and its cash lines are worked out from what the form sends back.
+      const draft = await readOnlyEntry(savedAgain.id);
+      const typed = { description: 'Trả gốc và lãi vay, đã xem', lines: sentInDollars(draft) };
+      const shown = journalEntryPreviewSchema.parse(
+        (await journal.validate({ ...typedOver(draft, typed), entryId: draft.id })).data,
+      );
+      expect(shown.lines.map(({ contraAccountText }) => contraAccountText)).toEqual(contraTexts);
+      expect(shown.cashFlowLines.map(({ indicator }) => indicator?.code)).toEqual(['34', '04']);
+      await save(draft, typed);
+
+      for (const { id } of [asMade, savedAgain]) {
+        expect(postedOf(await postAsShown(id)).posting?.postedCount).toBe(1);
+
+        const entry = await readOnlyEntry(id);
+        expect(entry.lines.map(({ contraAccountText }) => contraAccountText)).toEqual(contraTexts);
+        expect(flowsOf(entry)).toEqual([
+          [25_000_000, '3411', '34'],
+          [1_250_000, '635', '04'],
+        ]);
+      }
+      await expectSoundBooks();
+    });
+
+    it('splits a row changed on its form with what was typed beside it, the others left', async () => {
+      runMigrations([SEED_MIGRATIONS.reportLines, SEED_MIGRATIONS.cashFlowMappings]);
+      const { id } = await makeEntryImport(api, LOAN);
+      const draft = await readOnlyEntry(id);
+      const prepaid = books.accounts.get('242');
+      if (prepaid === undefined) throw new Error('the chart has no account 242');
+      const [principal, principalPaid, interest, interestPaid] = sentInDollars(draft);
+
+      // The bank took 30 USD more than the interest.
+      await save(draft, {
+        lines: [
+          principal,
+          principalPaid,
+          interest,
+          { ...interestPaid, credit: 2_000_000, foreignAmount: '80' },
+          lineOf(prepaid, { debit: 750_000 }),
+        ],
+      });
+
+      const saved = await readOnlyEntry(id);
+      expect(
+        saved.lines.map(({ account, contraAccountText }) => [account.code, contraAccountText]),
+      ).toEqual([
+        ['3411', '1122'],
+        ['1122', '3411'],
+        ['635', '1122'],
+        ['1122', '242, 635'],
+        ['242', '1122'],
+      ]);
+      expect(flowsOf(saved)).toEqual([
+        [25_000_000, '3411', '34'],
+        // Beside another account, 635 goes with it (QT-78 b, case 2).
+        [2_000_000, '242', '02'],
+      ]);
+    });
+
+    it('is learnt from by its rows, also in dollars', async () => {
+      const inDollars: TEntryCells = {
+        documentDate: '05/07/2025',
+        documentNumber: 'PC00051',
+        voucherType: 'Phiếu chi',
+        description: 'Trả tiền hàng, trích lãi',
+        currency: 'USD',
+      };
+      const { id } = await makeEntryImport(api, [
+        {
+          ...inDollars,
+          debitAccount: '331',
+          debitParty: 'DT00125',
+          creditAccount: '1122',
+          creditFundSource: 'VCB-USD',
+          amount: 25_000_000,
+          foreignAmount: 1000,
+        },
+        { ...inDollars, debitAccount: '635', creditAccount: '335', amount: 300_000 },
+      ]);
+
+      await postAsShown(id);
+
+      const stats = await app.prisma.postingSuggestionStat.findMany({
+        select: {
+          debitAccount: { select: { code: true } },
+          creditAccount: { select: { code: true } },
+        },
+      });
+      expect(
+        stats
+          .map(({ debitAccount, creditAccount }) => [debitAccount.code, creditAccount.code])
+          .sort(),
+      ).toEqual([
+        ['331', '1122'],
+        ['635', '335'],
       ]);
     });
 

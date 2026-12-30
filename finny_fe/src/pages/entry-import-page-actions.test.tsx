@@ -338,6 +338,59 @@ describe('EntryImportPage actions', () => {
     ).toBeInTheDocument();
   });
 
+  describe('when the page is left while it waits', () => {
+    /** The answer comes once the page is not there any more. */
+    const postAndLeave = async (status: number, body: object): Promise<void> => {
+      let release = (): void => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.use(
+        http.post(POST_PATH, async () => {
+          await gate;
+          return HttpResponse.json(body, { status });
+        }),
+      );
+      const { router } = await renderImport();
+      await postImport();
+      await act(async () => router.navigate(LIST));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      release();
+    };
+
+    it('tells what was posted and what is left (bước 7)', async () => {
+      await postAndLeave(200, partlyPosted);
+
+      expect(
+        await screen.findByText('Đã ghi sổ 1 bút toán nhập bù của Mindra, số BT-2025-00004'),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'Còn 1 bút toán chưa ghi sổ, đang giữ Nháp. Hãy bổ sung theo lỗi của bút toán đó rồi ghi sổ tiếp',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('tells that no draft could be posted (5a)', async () => {
+      await postAndLeave(200, { entryImport: draft, posting: null });
+
+      expect(
+        await screen.findByText('Chưa ghi sổ được bút toán nào của lần nhập'),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('Hãy bổ sung theo các lỗi ở danh sách rồi ghi sổ tiếp'),
+      ).toBeInTheDocument();
+    });
+
+    it('tells that it was refused (5c)', async () => {
+      await postAndLeave(409, { code: EApiErrorCode.EntryImportStale });
+
+      expect(
+        await screen.findByText('Việc này vừa được người khác làm. Hãy tải lại trang'),
+      ).toBeInTheDocument();
+    });
+  });
+
   describe('when no answer comes in time (d10 i)', () => {
     const noAnswer = {
       status: TIMED_OUT,

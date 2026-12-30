@@ -286,6 +286,7 @@ const reviewFixture: IEntryImportReview = {
   entryCount: 3,
   asks: [],
   matches: [],
+  duplicatesKey: 'key-of-pc4',
   duplicates: [
     {
       rowNo: 5,

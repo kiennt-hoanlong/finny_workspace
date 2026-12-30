@@ -1,10 +1,10 @@
 import {
   EJournalEntryOrigin,
   EPermissionAction,
-  IJournalEntryInput,
   IJournalEntryPreview,
   INextDocumentNumber,
   INextDocumentNumberQuery,
+  IPreviewJournalEntryInput,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
@@ -13,7 +13,9 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { JournalAccessService } from './journal-access.service';
 import { JournalCashFlowService } from './journal-cash-flow.service';
-import { JournalEntryCheckService } from './journal-entry-check.service';
+import { IPrepareOptions, JournalEntryCheckService } from './journal-entry-check.service';
+import { SAVED_ENTRY_SELECT, toSavedBookRates, toSavedReferences } from './journal-entry-saved';
+import { journalEntryErrors } from './journal-entry.errors';
 import { JournalNumberingService } from './journal-numbering.service';
 
 /** Whoever may fill the form: to make an entry, to change a draft, or to amend a posted one. */
@@ -25,6 +27,11 @@ export const ENTRY_FORM_CELLS = [
 
 /** And whoever may reverse one, whose dialog asks for the number of the reversal (route 3.4). */
 const NUMBER_CELLS = [...ENTRY_FORM_CELLS, EPermissionAction.Post] as const;
+
+/** What the check is told of the entry besides what the form sends. */
+type TKnownEntry = Pick<IPrepareOptions, 'entryId' | 'origin' | 'saved' | 'savedBookRates'>;
+
+const NEW_ENTRY: TKnownEntry = { entryId: null, origin: EJournalEntryOrigin.Manual };
 
 /** Who asks, and the route, for the log of a refusal. */
 export interface IPreviewRequest {
@@ -50,12 +57,11 @@ export class JournalEntryPreviewService {
   /** UC 4.2 step 9 without the save: errors and warnings, the lines as they would be saved. */
   async validate(
     request: IPreviewRequest,
-    input: IJournalEntryInput,
+    { entryId, ...input }: IPreviewJournalEntryInput,
   ): Promise<IJournalEntryPreview> {
     const companyId = await this.assertAnyCell(request, ENTRY_FORM_CELLS);
     const prepared = await this.check.prepare(this.prisma, companyId, input, {
-      entryId: null,
-      origin: EJournalEntryOrigin.Manual,
+      ...(entryId ? await this.readDraft(companyId, entryId) : NEW_ENTRY),
       lockPeriodIds: null,
       attachedFileCount: input.attachments.length,
     });
@@ -83,6 +89,26 @@ export class JournalEntryPreviewService {
       })),
       cashFlowLines,
       missingAttachmentReasons: prepared.missingAttachmentReasons,
+    };
+  }
+
+  /**
+   * The draft as its save tells the check of it: one made from a file may have an account closed to
+   * entries by hand, and a number the books have already (UC 4.17 bước 6).
+   */
+  private async readDraft(companyId: string, entryId: string): Promise<TKnownEntry> {
+    const entry = await this.prisma.journalEntry.findFirst({
+      where: { id: entryId, companyId },
+      select: SAVED_ENTRY_SELECT,
+    });
+    if (entry === null) {
+      throw journalEntryErrors.notFound();
+    }
+    return {
+      entryId,
+      origin: entry.origin,
+      saved: toSavedReferences(entry),
+      savedBookRates: toSavedBookRates(entry),
     };
   }
 

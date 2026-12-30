@@ -2,9 +2,9 @@ import { EApiErrorCode } from '@finny/shared';
 
 import { hasErrorCode, isAnswerLost } from '@/lib';
 
-import { getEntryImportById } from './api';
+import { createEntryImport, getEntryImportById, reviewEntryImportCheck } from './api';
 
-import type { IEntryImportDetail } from '@finny/shared';
+import type { ICreateEntryImportInput, IEntryImportDetail, IMadeEntryImport } from '@finny/shared';
 
 /** What is there after a write on an import that got no answer; `unread`: that could not be told. */
 type TFoundImport = IEntryImportDetail | 'deleted' | 'unread';
@@ -41,5 +41,40 @@ export const sendImportWrite = async <TAnswer>(
     const answer = isAnswerLost(error) ? readAnswer(await findImport(id)) : null;
     if (answer === null) throw error;
     return answer;
+  }
+};
+
+/**
+ * What the file of a check was made into, as "Lập bút toán Nháp" answers it to whoever pressed it.
+ * `null`: nothing was made of the file, or somebody else did it.
+ */
+export const findMadeImport = async (
+  input: ICreateEntryImportInput,
+  userId: string | undefined,
+): Promise<IMadeEntryImport | null> => {
+  const { entryImportId } = await reviewEntryImportCheck(input);
+  if (entryImportId === null) return null;
+  const found = await getEntryImportById(entryImportId);
+  if (found.createdBy.id !== userId) return null;
+  const { id, fileName, entryCount, merged, skipped } = found;
+  return { id, fileName, entryCount, mergedCount: merged.length, skippedCount: skipped.length };
+};
+
+/**
+ * Sends "Lập bút toán Nháp", once. When no answer comes in time, the check says whether the drafts
+ * were made all the same, and nothing is sent again.
+ */
+export const sendCreation = async (
+  input: ICreateEntryImportInput,
+  userId: string | undefined,
+): Promise<IMadeEntryImport> => {
+  try {
+    return await createEntryImport(input);
+  } catch (error) {
+    if (!isAnswerLost(error)) throw error;
+    // One that cannot be read either leaves the failure as it is.
+    const made = await findMadeImport(input, userId).catch(() => null);
+    if (made === null) throw error;
+    return made;
   }
 };

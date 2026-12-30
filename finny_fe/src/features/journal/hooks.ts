@@ -39,10 +39,10 @@ import { useSaveNewEntry } from './use-save-new-entry';
 
 import type {
   IBookRateQuery,
-  IJournalEntryInput,
   INextDocumentNumberQuery,
   IPostedJournalEntry,
   IPostingSuggestionQuery,
+  IPreviewJournalEntryInput,
   ISavedJournalEntry,
   IUpdateJournalEntryInput,
 } from '@finny/shared';
@@ -84,7 +84,7 @@ export const useBookEmployeeQuery = (id: string | null) => useQuery(bookEmployee
  * What saving the form would find, as it is being filled. Pass a debounced `input`, `null` until it
  * is complete enough to send. The last answer stays on screen while the next one loads.
  */
-export const useJournalEntryPreviewQuery = (input: IJournalEntryInput | null) =>
+export const useJournalEntryPreviewQuery = (input: IPreviewJournalEntryInput | null) =>
   useQuery({ ...journalEntryPreviewOptions(input), placeholderData: keepPreviousData });
 
 /** `null` until the form has both a document type and a document date. */

@@ -7,12 +7,8 @@ import {
 } from '../../testing/entry-import.fixtures';
 import { indexEntryImportChoices } from './entry-import-account.rules';
 import { checkEntryImportRows, IEntryImportEntry } from './entry-import-document.rules';
-import {
-  composeImportDraft,
-  composeImportMerge,
-  IEntryImportTargetLine,
-  keepMarks,
-} from './entry-import-draft.rules';
+import { composeImportDraft, composeImportMerge, keepMarks } from './entry-import-draft.rules';
+import { IPairableLine } from './journal-pairs.rules';
 
 const { Pair, Line } = EJournalEntryInputMode;
 const M = EEntryImportMarkCode;
@@ -92,8 +88,29 @@ describe('entry import: the draft made of an entry', () => {
       { pairNo: null, foreignAmount: '100', lineExchangeRate: '25400.000000' },
       { pairNo: null, foreignAmount: '100', rateType: EExchangeRateType.Actual },
     ]);
-    // Without pairs, every account of the other side is a contra account.
-    expect(lines.map(({ contraAccountText }) => contraAccountText)).toEqual(['1122', '331']);
+  });
+
+  it('reads each row of a document in dollars as a pair, which its lines have no number for', () => {
+    const { lines } = composeImportDraft(
+      entryOf(DOLLARS, {
+        ...DOLLARS,
+        misaDebitAccount: '3388',
+        amount: 127_000,
+        foreignAmount: 5,
+      }),
+    );
+    expect(
+      lines.map(({ accountCode, columns, contraAccountText }) => [
+        accountCode,
+        columns.pairNo,
+        contraAccountText,
+      ]),
+    ).toEqual([
+      ['331', null, '1122'],
+      ['1122', null, '331'],
+      ['3388', null, '1122'],
+      ['1122', null, '3388'],
+    ]);
   });
 
   it.each([
@@ -130,19 +147,9 @@ describe('entry import: the draft made of an entry', () => {
 describe('entry import: rows added to a draft that is there (2k)', () => {
   const line = (
     lineNo: number,
-    accountCode: string,
     [debit, credit]: [number, number],
-    over: Partial<IEntryImportTargetLine> = {},
-  ): IEntryImportTargetLine => ({
-    id: `line-${lineNo}`,
-    lineNo,
-    pairNo: null,
-    accountCode,
-    debit,
-    credit,
-    contraAccountText: '',
-    ...over,
-  });
+    pairNo: number | null,
+  ): IPairableLine => ({ lineNo, pairNo, debit, credit });
 
   const merge = (
     cells: TImportCells,
@@ -151,53 +158,36 @@ describe('entry import: rows added to a draft that is there (2k)', () => {
     composeImportMerge(entryOf(cells).rows, {
       documentDate: '2025-07-05',
       inputMode: Pair,
-      lines: [
-        line(1, '6421', [300_000, 0], { pairNo: 1, contraAccountText: '1111' }),
-        line(2, '1111', [0, 300_000], { pairNo: 1, contraAccountText: '6421' }),
-      ],
+      lines: [line(1, [300_000, 0], 1), line(2, [0, 300_000], 1)],
       ...target,
     });
 
-  it('go after its lines as pairs of their own, which change nothing of the others', () => {
-    const { added, changed, totalAmount } = merge({});
-    expect(added.map(({ columns }) => [columns.lineNo, columns.pairNo])).toEqual([
+  it('go after its lines as pairs of their own', () => {
+    const { lines, totalAmount } = merge({});
+    expect(lines.map(({ columns }) => [columns.lineNo, columns.pairNo])).toEqual([
       [3, 2],
       [4, 2],
     ]);
-    expect(added.map(({ contraAccountText }) => contraAccountText)).toEqual(['1121', '331']);
-    expect(changed).toEqual([]);
+    expect(lines.map(({ contraAccountText }) => contraAccountText)).toEqual(['1121', '331']);
     expect(totalAmount.toNumber()).toBe(20_300_000);
   });
 
-  it('are contra accounts of its lines when it has no pairs', () => {
-    const { added, changed } = merge(
+  it('answer each other alone when it has no pairs', () => {
+    const { lines } = merge(
       {},
-      {
-        inputMode: Line,
-        lines: [
-          line(1, '6421', [300_000, 0], { contraAccountText: '1111' }),
-          line(4, '1111', [0, 300_000], { contraAccountText: '6421' }),
-        ],
-      },
+      { inputMode: Line, lines: [line(1, [300_000, 0], null), line(4, [0, 300_000], null)] },
     );
-    expect(added.map(({ columns }) => [columns.lineNo, columns.pairNo])).toEqual([
+    expect(lines.map(({ columns }) => [columns.lineNo, columns.pairNo])).toEqual([
       [5, null],
       [6, null],
     ]);
-    expect(added.map(({ contraAccountText }) => contraAccountText)).toEqual([
-      '1111, 1121',
-      '331, 6421',
-    ]);
-    expect(changed).toEqual([
-      { id: 'line-1', contraAccountText: '1111, 1121' },
-      { id: 'line-4', contraAccountText: '331, 6421' },
-    ]);
+    expect(lines.map(({ contraAccountText }) => contraAccountText)).toEqual(['1121', '331']);
   });
 
   it('lose a due date before the document of the draft, and are marked for it', () => {
     const cells = { dueDate: '20/07/2025' };
-    expect(merge(cells).added[0]).toMatchObject({ columns: { dueDate: '2025-07-20' }, marks: [] });
-    expect(merge(cells, { documentDate: '2025-07-31' }).added[0]).toMatchObject({
+    expect(merge(cells).lines[0]).toMatchObject({ columns: { dueDate: '2025-07-20' }, marks: [] });
+    expect(merge(cells, { documentDate: '2025-07-31' }).lines[0]).toMatchObject({
       columns: { dueDate: null },
       marks: [
         {
@@ -206,7 +196,7 @@ describe('entry import: rows added to a draft that is there (2k)', () => {
         },
       ],
     });
-    expect(merge(cells, { documentDate: null }).added[0]).toMatchObject({
+    expect(merge(cells, { documentDate: null }).lines[0]).toMatchObject({
       columns: { dueDate: '2025-07-20' },
     });
   });

@@ -1,15 +1,17 @@
 import { EPayrollFileIssueCode, PAYROLL_IMPORT_MAX_ROWS } from '@finny/shared';
 import readXlsxFile from 'read-excel-file/node';
-import { TSheetCell } from './payroll-import-cells';
+import type { TWorkbookCell } from '../../storage/workbook-reader';
 import { readPayrollSheet, TPayrollSheetReading } from './payroll-import-file.rules';
 import { composePayrollTemplate, PAYROLL_TEMPLATE_COLUMNS } from './payroll-import-template';
 
 const HEADER = PAYROLL_TEMPLATE_COLUMNS.map(({ header }) => header);
 /** A cell of its own under each header, so that one read from the wrong place shows. */
-const ROW: TSheetCell[] = HEADER.map((_header, index) => `ô ${index + 1}`);
+const ROW: TWorkbookCell[] = HEADER.map((_header, index) => `ô ${index + 1}`);
 
-const read = (header: TSheetCell[], ...rows: TSheetCell[][]): TPayrollSheetReading =>
-  readPayrollSheet([{ data: [header, ...rows] }]);
+const sheetOf = (rows: TWorkbookCell[][]) => ({ filledRowCount: rows.length, rows });
+
+const read = (header: TWorkbookCell[], ...rows: TWorkbookCell[][]): TPayrollSheetReading =>
+  readPayrollSheet([sheetOf([header, ...rows])]);
 
 /** The number of each row, then its cells in the order of the template. */
 const cellsOf = ({ rows }: TPayrollSheetReading) =>
@@ -46,7 +48,9 @@ describe('the sheet of a payroll file (UC 4.16, 2a)', () => {
       'Khoản trừ khác',
       'Phòng ban',
     ]);
-    expect(readPayrollSheet(sheets)).toEqual(refusedFor(EPayrollFileIssueCode.NoRows));
+    expect(readPayrollSheet(sheets.map(({ data }) => sheetOf(data)))).toEqual(
+      refusedFor(EPayrollFileIssueCode.NoRows),
+    );
   });
 
   it('finds the columns by name, moved, with the accents of a Mac, among others', () => {
@@ -94,14 +98,14 @@ describe('the sheet of a payroll file (UC 4.16, 2a)', () => {
   });
 
   it('refuses a workbook without a sheet, or with two', () => {
-    const sheet = { data: [HEADER, ROW] };
+    const sheet = sheetOf([HEADER, ROW]);
     const notOne = refusedFor(EPayrollFileIssueCode.NotOneSheet);
     expect(readPayrollSheet([])).toEqual(notOne);
     expect(readPayrollSheet([sheet, sheet])).toEqual(notOne);
   });
 
   it('numbers the rows as Excel does, those that say nothing left out', () => {
-    const blank: TSheetCell[] = [null, '  '];
+    const blank: TWorkbookCell[] = [null, '  '];
     const total = [...HEADER.map(() => null), 'Tổng cộng'];
     const reading = read([...HEADER, 'Ghi chú'], ROW, [], blank, ROW, total);
     expect(cellsOf(reading)).toEqual([
@@ -116,5 +120,16 @@ describe('the sheet of a payroll file (UC 4.16, 2a)', () => {
     expect(read(HEADER, ...rows, ROW)).toEqual(
       refusedFor(EPayrollFileIssueCode.TooManyRows, { rowCount: PAYROLL_IMPORT_MAX_ROWS + 1 }),
     );
+  });
+
+  it('counts the rows of a sheet too long to be handed over, but for its header', () => {
+    expect(readPayrollSheet([{ filledRowCount: 90_001, rows: null }])).toEqual(
+      refusedFor(EPayrollFileIssueCode.TooManyRows, { rowCount: 90_000 }),
+    );
+  });
+
+  it('takes a row for one when all it has is a formula nobody worked out', () => {
+    const unsolved = HEADER.map((_header, index) => (index === 0 ? { error: '' } : null));
+    expect(cellsOf(read(HEADER, unsolved))).toEqual([[2, ...unsolved]]);
   });
 });

@@ -5,6 +5,7 @@ import {
   composeAccountLines,
   countChosenApart,
   listOpenRows,
+  listRefusedAccounts,
   withPendingChoices,
 } from './account-lines';
 
@@ -56,6 +57,14 @@ describe('composeAccountLines', () => {
       ['6422', { misaAccountCode: '6422' }, null, false],
       ['1121', { misaAccountCode: '1121' }, ref('1121'), true],
     ]);
+  });
+
+  it('tells a matched account from one chosen in its place for this import', () => {
+    const isFromLookup = (choices = NO_ACCOUNT_CHOICES) =>
+      composeAccountLines({ asks: [], matches: [bank] }, choices)[0]?.isFromLookup;
+    const chosen = withChoice(NO_ACCOUNT_CHOICES, { misaAccountCode: '1121' }, ref('1111'));
+
+    expect([isFromLookup(), isFromLookup(chosen)]).toEqual([true, false]);
   });
 
   it('chooses for an account of the file by its own code, and row by row for the two others', () => {
@@ -156,5 +165,26 @@ describe('toAccountInput', () => {
       accounts: [{ accountCode: '112', accountId: 'a-1121' }],
       rows: [{ rowNo: 2, side: Debit, accountId: 'a-1111' }],
     });
+  });
+});
+
+describe('listRefusedAccounts', () => {
+  const matchedBy = (account: ICodedRef) =>
+    composeAccountLines({ asks: [], matches: [{ ...bank, account }] });
+
+  it('lists what was chosen and is not in the answer, each once', () => {
+    const forLine = withChoice(NO_ACCOUNT_CHOICES, { misaAccountCode: '1121' }, ref('1111'));
+    const forRow = withChoice(NO_ACCOUNT_CHOICES, { rowNo: 2, side: Credit }, ref('1111'));
+
+    expect(listRefusedAccounts(matchedBy(ref('1111')), forLine)).toEqual([]);
+    expect(listRefusedAccounts(matchedBy(ref('1121')), forLine)).toEqual([ref('1111')]);
+    // The row goes where the others do: it was chosen in vain, or is what they have already.
+    expect(listRefusedAccounts(matchedBy(ref('1121')), forRow)).toEqual([ref('1111')]);
+    expect(listRefusedAccounts(matchedBy(ref('1111')), forRow)).toEqual([]);
+  });
+
+  it('has nothing to say of a row put back with the others', () => {
+    const back = withChoice(NO_ACCOUNT_CHOICES, { rowNo: 2, side: Credit }, null);
+    expect(listRefusedAccounts(matchedBy(ref('1121')), back)).toEqual([]);
   });
 });

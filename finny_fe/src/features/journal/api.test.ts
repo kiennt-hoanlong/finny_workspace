@@ -11,6 +11,7 @@ import { STORED_FILE_UPLOAD_TIMEOUT_MS } from '@/features/stored-file';
 import { ApiContractError, ApiError, REQUEST_TIMEOUT_MS } from '@/lib';
 import {
   accountingLookupsFixture,
+  accountingOverviewFixture,
   bookFilterLookupsFixture,
   bookRateFixture,
   employeeLookupFixture,
@@ -33,6 +34,7 @@ import {
   deleteJournalEntry,
   downloadJournalAttachment,
   getAccountingLookups,
+  getAccountingOverview,
   getBookFilterLookups,
   getBookRate,
   getJournalEntry,
@@ -255,6 +257,20 @@ describe('reading one entry, and what the form chooses from', () => {
       'GET /journal-entries/je-1',
       'GET /journal-entries/je-1/attachments/ja%201/file',
     ]);
+  });
+
+  it('reads what a backend from before UC 4.17 sends, which knows no file of entries', async () => {
+    server.use(
+      http.get('*/journal-entries/:id', () =>
+        HttpResponse.json({ ...journalEntryDetailFixture, entryImport: undefined }),
+      ),
+      http.get('*/accounting/overview', () =>
+        HttpResponse.json({ ...accountingOverviewFixture, entryImportCount: undefined }),
+      ),
+    );
+
+    expect((await getJournalEntry(id)).entryImport).toBeNull();
+    expect((await getAccountingOverview()).entryImportCount).toBe(0);
   });
 
   it('refuses an entry that says something the page does not know how to offer', async () => {

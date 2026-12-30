@@ -1,14 +1,12 @@
 import { EApiErrorCode, IEntryImportFileIssue, IJournalIssue } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
+import { TXlsxRefusal } from '../../storage/workbook-refusal';
 
 /** The refusals of the imports of catch-up entries (UC 4.17). */
 export const entryImportErrors = {
-  /** MSG-CHUNG-28, 27: not an Excel file, or one that cannot be opened. */
-  fileRefused: (
-    code: typeof EApiErrorCode.UploadFileTypeNotAllowed | typeof EApiErrorCode.UploadFileInvalid,
-    fileName: string,
-  ): AppException =>
+  /** MSG-CHUNG-28 and 27, or why a sound file cannot be read (1307-q4). */
+  fileRefused: (code: TXlsxRefusal, fileName: string): AppException =>
     new AppException(HttpStatus.BAD_REQUEST, code, 'The file is not taken here', {
       mentions: [fileName],
     }),
@@ -69,6 +67,6 @@ export const entryImportErrors = {
     new AppException(
       HttpStatus.CONFLICT,
       EApiErrorCode.EntryImportStale,
-      'Somebody else acted on the import, or on a draft it adds to, since it was read',
+      'Somebody else acted on the import, on a draft it adds to or on a number of its file since',
     ),
 };

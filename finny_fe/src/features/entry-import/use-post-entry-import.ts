@@ -6,11 +6,12 @@ import { useSessionQuery } from '@/features/auth';
 import { isUndoneWrite, useIsMounted } from '@/lib';
 import { useToast } from '@mindra-ui';
 
-import { composePostedText } from './posted-text';
+import { composeHeldText, composePostedText } from './posted-text';
 import { useEntryImportErrorText } from './use-entry-import-error-text';
 import { usePostEntryImportMutation } from './use-entry-import-writes';
+import { useTellWhenLeft } from './use-tell-when-left';
 
-import type { IEntryImportDetail } from '@finny/shared';
+import type { IEntryImportDetail, IEntryImportPosting } from '@finny/shared';
 
 import type { IEntryPostOutcome, IPostEntryImportVariables } from './types';
 
@@ -24,7 +25,8 @@ interface IPostEntryImportOptions {
 /**
  * "Ghi sổ" of the dialog (UC 4.17 bước 5 to 7), for the import as it was when the dialog opened: one
  * that changed under it is refused, so that nothing is posted besides what the question said. The
- * toast names the numbers given once no draft is left, or once the page was left.
+ * toast names the numbers given once no draft is left. Once the page was left, it tells all that the
+ * page would have.
  */
 export const usePostEntryImport = (
   { id, version, draftCount, takenIn }: IEntryImportDetail,
@@ -42,20 +44,29 @@ export const usePostEntryImport = (
     takenInCount: takenIn.length,
   });
 
-  const mutation = usePostEntryImportMutation(({ entryImport, posting }) => {
-    const isWhole = posting !== null && entryImport.draftCount === 0;
-    if (posting !== null && (isWhole || !isMounted())) {
-      const { title, numbers } = composePostedText(t, posting, company);
-      showToast(title, 'success', numbers);
-    }
-    if (!isMounted()) return;
-    if (isWhole) onPosted();
-    else onHeld({ posting });
-  });
-
   const describeProblem = (error: Error): string =>
     // 7b: it failed on the way, and all of it was undone.
     isUndoneWrite(error) ? t('action.post.failed') : describeError(error);
+
+  /** Told by the page of the import, unless it was left. */
+  const tellHeld = (posting: IEntryImportPosting | null, heldCount: number): void => {
+    if (isMounted()) {
+      onHeld({ posting });
+      return;
+    }
+    const { title, hint } = composeHeldText(t, { posting }, { draftCount: heldCount, company });
+    showToast(title, posting === null ? 'destructive' : 'success', hint);
+  };
+
+  const mutation = usePostEntryImportMutation(({ entryImport, posting }) => {
+    if (posting === null || entryImport.draftCount > 0) {
+      tellHeld(posting, entryImport.draftCount);
+      return;
+    }
+    const { title, numbers } = composePostedText(t, posting, company);
+    showToast(title, 'success', numbers);
+    if (isMounted()) onPosted();
+  }, useTellWhenLeft(describeProblem));
 
   return {
     /** The drafts the question is about. */

@@ -10,8 +10,8 @@ import { EntryImportMarkCode, Prisma } from '@prisma/client';
 import { IEntryImportEntry } from './entry-import-document.rules';
 import { IEntryImportLine, IEntryImportLineMark } from './entry-import-line.rules';
 import { IEntryImportCheckedRow } from './entry-import-row.rules';
-import { composeContraTexts, totalOf } from './journal-entry-draft.rules';
-import { IContraLine } from './journal-pairs.rules';
+import { totalOf } from './journal-entry-draft.rules';
+import { IPairableLine } from './journal-pairs.rules';
 
 /** A mark kept with the draft: the others are read again from what the draft lacks. */
 export interface IEntryImportKeptMark extends IEntryImportLineMark {
@@ -41,6 +41,11 @@ interface IRowColumns {
 export interface IEntryImportDraftLine {
   accountCode: string;
   columns: IRowColumns & { lineNo: number; pairNo: number | null };
+  /**
+   * The account of the other side of its row, in whichever form the entry opens: the books read a
+   * line by its row (`withFilePairs`).
+   */
+  contraAccountText: string;
   marks: IEntryImportKeptMark[];
 }
 
@@ -145,23 +150,16 @@ export const composeImportLines = (
           lineNo: last.lineNo + index + 1,
           pairNo: last.pairNo === null ? null : last.pairNo + pair,
         },
+        contraAccountText: row.lines.find(({ side }) => side !== line.side)?.account.code ?? '',
         marks: keepMarks(marks),
       };
     });
-
-const toContraLine = ({ accountCode, columns }: IEntryImportDraftLine): IContraLine => ({
-  accountCode,
-  lineNo: columns.lineNo,
-  pairNo: columns.pairNo,
-  debit: columns.debit,
-  credit: columns.credit,
-});
 
 /** An entry of its own: what its lines, and with them its columns, come to. */
 export interface IEntryImportDraft {
   inputMode: EJournalEntryInputMode;
   totalAmount: Prisma.Decimal;
-  lines: (IEntryImportDraftLine & { contraAccountText: string })[];
+  lines: IEntryImportDraftLine[];
   /** Of the entry itself. */
   marks: IEntryImportKeptMark[];
 }
@@ -172,59 +170,38 @@ export const composeImportDraft = (entry: IEntryImportEntry): IEntryImportDraft 
     documentDate: entry.documentDate,
     last: { lineNo: 0, pairNo: inputMode === EJournalEntryInputMode.Pair ? 0 : null },
   });
-  const contraTexts = composeContraTexts(lines.map(toContraLine));
   return {
     inputMode,
     totalAmount: totalOf(lines.map(({ columns }) => columns)),
-    lines: lines.map((line, index) => ({ ...line, contraAccountText: contraTexts[index] ?? '' })),
+    lines,
     marks: keepMarks(entry.marks),
   };
 };
 
-/** A line of a draft that is there, as its contra accounts are worked out again. */
-export interface IEntryImportTargetLine extends IContraLine {
-  id: string;
-  contraAccountText: string;
-}
+/** What the rows of a file add to the draft that takes them. */
+export type TEntryImportMerge = Pick<IEntryImportDraft, 'totalAmount' | 'lines'>;
 
-/** What the rows of a file change in the draft that takes them. */
-export interface IEntryImportMerge {
-  totalAmount: Prisma.Decimal;
-  added: IEntryImportDraft['lines'];
-  /** The lines that were there whose contra accounts are others now. */
-  changed: Pick<IEntryImportTargetLine, 'id' | 'contraAccountText'>[];
-}
-
-/** 2k, "Gộp vào bút toán Nháp đó": the rows go after the lines that are there, in the same form. */
+/**
+ * 2k, "Gộp vào bút toán Nháp đó": the rows go after the lines that are there, in the same form. Each
+ * answers itself, so the contra accounts of those lines stay as they are.
+ */
 export const composeImportMerge = (
   rows: readonly IEntryImportCheckedRow[],
   target: {
     documentDate: string | null;
     inputMode: EJournalEntryInputMode;
-    lines: readonly IEntryImportTargetLine[];
+    lines: readonly IPairableLine[];
   },
-): IEntryImportMerge => {
+): TEntryImportMerge => {
   const isPaired = target.inputMode === EJournalEntryInputMode.Pair;
   const lastOf = (numbers: readonly (number | null)[]): number =>
     numbers.reduce<number>((max, value) => Math.max(max, value ?? 0), 0);
-  const added = composeImportLines(rows, {
+  const lines = composeImportLines(rows, {
     documentDate: target.documentDate,
     last: {
       lineNo: lastOf(target.lines.map(({ lineNo }) => lineNo)),
       pairNo: isPaired ? lastOf(target.lines.map(({ pairNo }) => pairNo)) : null,
     },
   });
-  const all: IContraLine[] = [...target.lines, ...added.map(toContraLine)];
-  const contraTexts = composeContraTexts(all);
-  return {
-    totalAmount: totalOf(all),
-    added: added.map((line, index) => ({
-      ...line,
-      contraAccountText: contraTexts[target.lines.length + index] ?? '',
-    })),
-    changed: target.lines.flatMap(({ id, contraAccountText: before }, index) => {
-      const contraAccountText = contraTexts[index] ?? '';
-      return contraAccountText === before ? [] : [{ id, contraAccountText }];
-    }),
-  };
+  return { totalAmount: totalOf([...target.lines, ...lines.map(({ columns }) => columns)]), lines };
 };

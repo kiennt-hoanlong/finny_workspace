@@ -107,7 +107,7 @@ Each request gets an id in `server/request-context.ts`. It goes to the backend a
 
 The server's limit is the shorter one, so the browser normally sees the 504 rather than its own timeout.
 
-The routes that work for long (`isLongRunning` in `server/backend-proxy.ts`: the import of catch-up entries) get `BACKEND_LONG_TIMEOUT_MS` instead (default 55000). A call to one of them passes `apiClient` a `timeoutMs` a little above it, or the browser gives up after its usual 20 seconds. Both stay below the 60 seconds nginx waits for this server.
+The routes that work for long (`isLongRunning` in `server/backend-proxy.ts`: the imports of catch-up entries and of payroll) get `BACKEND_LONG_TIMEOUT_MS` instead (default 55000). A call to one of them passes `apiClient` a `timeoutMs` a little above it (`LONG_REQUEST_TIMEOUT_MS`), or the browser gives up after its usual 20 seconds. Both stay below the 60 seconds nginx waits for this server.
 
 Queries are retried by TanStack Query up to twice on a network error or a 5xx (`src/lib/query-client.ts`). Mutations are never retried: a write that timed out may still have happened, so leave `retry` unset on `useMutation`. The one request `apiClient` sends again by itself is the one that got a 401 and then a successful refresh, which the backend refused before doing anything.
 

@@ -13,6 +13,7 @@ import {
   IJournalEntryLineInput,
   IJournalEntryVersionInput,
   INextDocumentNumberQuery,
+  IPreviewJournalEntryInput,
   IUpdateJournalEntryInput,
   JOURNAL_AMOUNT_MAX,
   JOURNAL_ATTACHMENT_NOTE_MAX_LENGTH,
@@ -208,7 +209,7 @@ export class CashFlowOverrideInputDto implements ICashFlowOverrideInput {
   indicatorId!: string;
 }
 
-/** Bảng 4.2a and 4.2b. Route 1.4 takes it as it is. */
+/** Bảng 4.2a and 4.2b. */
 export class JournalEntryInputDto implements IJournalEntryInput {
   @DayField('The posting date')
   postingDate!: string;
@@ -268,6 +269,22 @@ export class JournalEntryInputDto implements IJournalEntryInput {
   @ValidateNested({ each: true })
   @Type(() => CashFlowOverrideInputDto)
   cashFlowOverrides!: CashFlowOverrideInputDto[];
+}
+
+/** Route 1.4. */
+export class PreviewJournalEntryDto
+  extends JournalEntryInputDto
+  implements IPreviewJournalEntryInput
+{
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    required: false,
+    description: 'The draft the form edits; left out for a new entry',
+  })
+  @IsOptional()
+  @IsUUID()
+  entryId?: string;
 }
 
 /** Route 1.1, with an `Idempotency-Key` header. */

@@ -8,7 +8,11 @@ import {
 } from '../../testing/entry-import.fixtures';
 import { indexEntryImportChoices } from './entry-import-account.rules';
 import { checkEntryImportRows } from './entry-import-document.rules';
-import { findImportDuplicates, IEntryImportKnownEntry } from './entry-import-duplicate.rules';
+import {
+  composeDuplicatesKey,
+  findImportDuplicates,
+  IEntryImportKnownEntry,
+} from './entry-import-duplicate.rules';
 
 const DRAFT: IEntryImportKnownEntry = {
   id: 'draft-1',
@@ -172,5 +176,36 @@ describe('entry import: a number the company has already (2k)', () => {
     expect(
       findAll([roomForOne, other], { rows, merges: { 2: 'draft-2', 3: 'draft-1' } }),
     ).toMatchObject([{ mergedInto: 'draft-2' }, { mergedInto: 'draft-1' }]);
+  });
+});
+
+describe('composeDuplicatesKey', () => {
+  const keyOf = (known: IEntryImportKnownEntry[], rows: TImportCells[] = [{}]): string =>
+    composeDuplicatesKey(
+      checkEntryImportRows(
+        importRows(...rows),
+        IMPORT_CATALOGUES,
+        indexEntryImportChoices(importChoices()),
+      ),
+      new Map([['PC00001', known]]),
+    );
+
+  it('is another one once there is one more entry of a number, or one less', () => {
+    const keys = [[], [DRAFT], [POSTED], [DRAFT, POSTED]].map((known) => keyOf(known));
+    expect(new Set(keys).size).toBe(4);
+  });
+
+  it('stays the same when a draft is posted, and in whatever order they are read', () => {
+    expect(keyOf([{ ...DRAFT, entryNumber: 'BT-2025-00001' }])).toBe(keyOf([DRAFT]));
+    expect(keyOf([POSTED, DRAFT])).toBe(keyOf([DRAFT, POSTED]));
+  });
+
+  it('is of the documents of the same type and year alone', () => {
+    expect(keyOf([{ ...POSTED, documentDate: '2026-07-05' }])).toBe(keyOf([]));
+    expect(keyOf([DRAFT], [{}, {}])).toBe(keyOf([DRAFT]));
+  });
+
+  it('counts a document whose account is not chosen yet, which the page tells of too', () => {
+    expect(keyOf([DRAFT], [{ misaDebitAccount: '6422' }])).toBe(keyOf([DRAFT]));
   });
 });

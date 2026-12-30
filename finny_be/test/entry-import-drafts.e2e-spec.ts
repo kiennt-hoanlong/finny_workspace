@@ -14,11 +14,11 @@ import {
   IJournalEntryDetail,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
-import { EntryImportPayrollService } from '../src/modules/journal/entry-import-payroll.service';
 import { createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
+  entryImportCheckAnswerSchema,
   entryImportDetailSchema,
   entryImportErrorFileSchema,
   entryImportListEntrySchema,
@@ -43,7 +43,12 @@ import { IClerk, journalApi, registerClerk } from './support/journal-books';
 import { sentBack } from './support/journal-corrections';
 import { journalEntryDetailSchema } from './support/journal-schemas';
 import { runInOrder } from './support/overlap';
-import { NV012, payrollApi } from './support/payroll-imports';
+import {
+  NV012,
+  payrollApi,
+  payrollImportDetailSchema,
+  payrollImportSchema,
+} from './support/payroll-imports';
 
 const { View, Create, Update, Post } = EPermissionAction;
 
@@ -301,6 +306,42 @@ describe('Entry imports: the drafts made of a file (e2e)', () => {
       expect([await app.prisma.entryImport.count(), await app.prisma.journalEntry.count()]).toEqual(
         [1, 1],
       );
+    });
+  });
+
+  describe('2k: a number that gets an entry of its own while the check is open', () => {
+    const readKey = async (checkId: string): Promise<string> => {
+      const { review } = entryImportCheckAnswerSchema.parse((await api.review(checkId)).data);
+      if (review === null) throw new Error('the file has made its import');
+      return review.duplicatesKey;
+    };
+
+    it('makes nothing until the page has told of it', async () => {
+      const colleague = entryImportApi(app, await openCashier([View, Create]));
+      const checkId = await openEntryCheck(api, [PC00001]);
+      const shown = await readKey(checkId);
+      // The same file, taken in by a colleague.
+      await makeEntryImport(colleague, [PC00001]);
+
+      const late = await api.create(checkId, NO_CHOICES, shown);
+
+      expect([late.status, late.code]).toEqual([409, EApiErrorCode.EntryImportStale]);
+      expect(await app.prisma.entryImport.count()).toBe(1);
+
+      const told = await api.create(checkId, NO_CHOICES, await readKey(checkId));
+
+      expect(told.status).toBe(201);
+      expect(await app.prisma.journalEntry.count()).toBe(2);
+    });
+
+    it('goes on when a draft the page told of was posted meanwhile', async () => {
+      const typed = await typePayment(app, books);
+      const checkId = await openEntryCheck(api, [PC00001]);
+      const shown = await readKey(checkId);
+      const { status } = await journalApi(app.api, books.accountant).post(typed.id, typed.version);
+      expect(status).toBe(200);
+
+      expect((await api.create(checkId, NO_CHOICES, shown)).status).toBe(201);
     });
   });
 
@@ -574,18 +615,28 @@ describe('Entry imports: the drafts made of a file (e2e)', () => {
       ]);
     });
 
-    it('say that the month has a payroll import already, and it that it has one of entries', async () => {
+    it('say that the month has a payroll import already, and so does the page of that one', async () => {
       const { id } = await makeEntryImport(api, [PAY]);
-      const payrolls = app.get(EntryImportPayrollService);
-      const isRepeated = (month: string) =>
-        payrolls.hasEntryImport(app.prisma, books.company.id, month);
+      const payrolls = payrollApi(app, books.accountant);
+      const makePayroll = async (month: string): Promise<string> => {
+        const fileMonth = `${month.slice(5)}/${month.slice(0, 4)}`;
+        const reply = await payrolls.create([{ ...NV012, month: fileMonth }], { month });
+        expect(reply.status).toBe(201);
+        return payrollImportSchema.parse(reply.data).id;
+      };
+      const isRepeated = async (payrollId: string): Promise<boolean> =>
+        payrollImportDetailSchema.parse((await payrolls.read(payrollId)).data).hasEntryImport;
       expect((await readImport(id)).hasPayrollImport).toBe(false);
 
-      const payroll = await payrollApi(app, books.accountant).create([NV012]);
+      const [july, august] = [await makePayroll('2025-07'), await makePayroll('2025-08')];
 
-      expect(payroll.status).toBe(201);
       expect((await readImport(id)).hasPayrollImport).toBe(true);
-      expect([await isRepeated('2025-07'), await isRepeated('2025-08')]).toEqual([true, false]);
+      expect([await isRepeated(july), await isRepeated(august)]).toEqual([true, false]);
+
+      const { version, draftCount } = await readImport(id);
+      await api.remove(id, { version, draftCount, takenInCount: 0, keptInCount: 0 });
+
+      expect(await isRepeated(july)).toBe(false);
     });
   });
 

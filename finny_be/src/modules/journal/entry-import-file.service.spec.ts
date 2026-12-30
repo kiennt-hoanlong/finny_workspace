@@ -1,5 +1,6 @@
 import { EApiErrorCode, EStoredFilePurpose } from '@finny/shared';
 import { Logger } from '@nestjs/common';
+import { composeCompoundFile } from '../../../test/support/documents';
 import { composeRawWorkbook } from '../../../test/support/workbooks';
 import { readWorkbook } from '../../storage/workbook-reader';
 import { IMPORT_HEADER, importCells, importSheet } from '../../testing/entry-import.fixtures';
@@ -40,18 +41,24 @@ describe('EntryImportFileService', () => {
     );
   });
 
-  it.each(['UNREADABLE', 'TOO_HEAVY'] as const)(
-    'refuses one the reader finds %s, whichever it was (2a)',
-    async (refusal) => {
-      jest.mocked(readWorkbook).mockResolvedValue({ sheets: null, refusal });
+  it.each([
+    ['UNREADABLE', EApiErrorCode.UploadWorkbookUnreadable],
+    ['TOO_HEAVY', EApiErrorCode.UploadWorkbookTooHeavy],
+  ] as const)('refuses one the reader finds %s, and says so (2a)', async (refusal, code) => {
+    jest.mocked(readWorkbook).mockResolvedValue({ sheets: null, refusal });
 
-      await expect(service.keep(OWNER, upload)).rejects.toMatchObject({
-        status: 400,
-        code: EApiErrorCode.UploadFileInvalid,
-      });
-      expect(files.upload).not.toHaveBeenCalled();
-    },
-  );
+    await expect(service.keep(OWNER, upload)).rejects.toMatchObject({ status: 400, code });
+    expect(files.upload).not.toHaveBeenCalled();
+  });
+
+  it('refuses one a password opens without reading it', async () => {
+    const buffer = composeCompoundFile('EncryptedPackage');
+
+    await expect(
+      service.keep(OWNER, { ...upload, size: buffer.length, buffer }),
+    ).rejects.toMatchObject({ status: 400, code: EApiErrorCode.UploadWorkbookLocked });
+    expect(readWorkbook).not.toHaveBeenCalled();
+  });
 
   it('says nothing of a file it could not look at, but that it was not kept', async () => {
     jest.mocked(readWorkbook).mockRejectedValue(new Error('the reader is broken'));
