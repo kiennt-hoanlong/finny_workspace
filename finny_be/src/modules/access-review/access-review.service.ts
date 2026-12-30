@@ -119,7 +119,7 @@ export class AccessReviewService {
       findRoleNames(this.prisma),
     ]);
     const userIds = [...new Set(assignments.map(({ userId }) => userId))];
-    const [accounts, resigned] = await Promise.all([
+    const [accounts, resigned, withCells] = await Promise.all([
       this.prisma.user.findMany({
         where: { id: { in: userIds } },
         select: {
@@ -136,7 +136,15 @@ export class AccessReviewService {
         where: { id: { in: userIds }, ...RESIGNED_USER_WHERE },
         select: { id: true },
       }),
+      this.prisma.user.findMany({
+        where: {
+          id: { in: userIds },
+          companyRoles: { some: { roleDefinition: { permissions: { some: {} } } } },
+        },
+        select: { id: true },
+      }),
     ]);
+    const withCellsIds = new Set(withCells.map(({ id }) => id));
     const resignedIds = new Set(resigned.map(({ id }) => id));
     const custodianships = await this.findCustodianships(companyIds);
     const newestEvidence = new Map(
@@ -152,6 +160,7 @@ export class AccessReviewService {
             : EReviewAccountStatus.Active,
         isResigned: resignedIds.has(account.id),
         hasEmployeeRecord: account._count.employees > 0,
+        hasPermissionCell: withCellsIds.has(account.id),
         lastSeenAt: account.lastLoginAt ?? account.createdAt,
       })),
       assignments: assignments.map(({ assignedBy, ...assignment }) => ({

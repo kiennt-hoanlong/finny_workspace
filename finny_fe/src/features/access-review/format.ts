@@ -44,14 +44,19 @@ export const formatReviewDevice = (
  * in the place of the user instead.
  */
 export const composeReviewNotes = (
-  { userId, notes, cashSourceLabel }: IAccessReviewRow,
+  { userId, notes, cashSourceLabel, isRoleWithoutScreen }: IAccessReviewRow,
   t: TFunction<'accessReview'>,
 ): string[] =>
-  notes.map((note) =>
-    note === EAttentionNote.DualRole && userId !== null && cashSourceLabel !== null
-      ? t('review.dualRoleWithSources', { sources: cashSourceLabel })
-      : t(`review.note.${note}`),
-  );
+  notes.flatMap((note) => {
+    if (note === EAttentionNote.DualRole && userId !== null && cashSourceLabel !== null) {
+      return [t('review.dualRoleWithSources', { sources: cashSourceLabel })];
+    }
+    const text = t(`review.note.${note}`);
+    // QT-46.6 d: why someone with this role has nothing to log in for.
+    return note === EAttentionNote.Inactive90Days && isRoleWithoutScreen
+      ? [text, t('review.roleWithoutScreen')]
+      : [text];
+  });
 
 /** Notes of a row, in the order the API gives them. */
 export const joinReviewNotes = (notes: string[]): string => notes.join(' · ');

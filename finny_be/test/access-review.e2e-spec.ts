@@ -14,6 +14,7 @@ import { calendarDateOf } from '../src/common/rules/calendar';
 import { ResignationJobService } from '../src/modules/scheduler/resignation-job.service';
 import {
   createCompany,
+  createEmployee,
   createUser,
   grantRole,
   IGroup,
@@ -137,6 +138,23 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       expect(ofQc.length).toBeGreaterThan(0);
       expect(await rowsOfQc('&onlyAttention=true')).toEqual([]);
       expect(ofQc.every(({ notes }) => notes.includes(EAttentionNote.LockedWithRoles))).toBe(true);
+    });
+
+    it('says of a cashier not seen for 91 days that the role has no screen yet, until another role held has a cell (QT-46.6 d, TASK-1525)', async () => {
+      const lastLoginAt = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000);
+      const cashier = await createUser(app, { lastLoginAt });
+      await grantRole(app, cashier.id, group.mindra.id, CompanyRole.CASHIER);
+      await createEmployee(app, cashier.id, group.mindra.id);
+      const notesOf = async () =>
+        (await rowsOf(qt, '&onlyAttention=true'))
+          .filter(({ userId }) => userId === cashier.id)
+          .map(({ notes, isRoleWithoutScreen }) => [notes, isRoleWithoutScreen]);
+
+      expect(await notesOf()).toEqual([[[EAttentionNote.Inactive90Days], true]]);
+      // A role at a company the viewer does not review counts too.
+      const elsewhere = await createCompany(app);
+      await grantRole(app, cashier.id, elsewhere.id, CompanyRole.MANAGER);
+      expect(await notesOf()).toEqual([[[EAttentionNote.Inactive90Days], false]]);
     });
 
     it('leaves the rows that need attention once the account is locked (QT-02 c, TASK-1520)', async () => {

@@ -20,6 +20,8 @@ export interface IReviewAccount {
   /** Every employee record has ended (QT-43.4). */
   isResigned: boolean;
   hasEmployeeRecord: boolean;
+  /** Some role held, at a company the viewer reviews or not, has a cell of the matrix (QT-46.6 d). */
+  hasPermissionCell: boolean;
   /** The last successful login, or the creation of the account without one (QT-46.6). */
   lastSeenAt: Date;
 }
@@ -138,6 +140,7 @@ const ownRow = (
   assignedByName: null,
   assignedAt: null,
   notes: [note],
+  isRoleWithoutScreen: false,
 });
 
 /**
@@ -186,6 +189,8 @@ export const composeReviewRows = (input: IReviewInput): IAccessReviewRow[] => {
           assignedByName: assignment.assignedByName,
           assignedAt: assignment.assignedAt.toISOString(),
           notes,
+          isRoleWithoutScreen:
+            notes.includes(EAttentionNote.Inactive90Days) && !account.hasPermissionCell,
         },
         sortKey: `${account.name}\u0000${company.code}`,
       },
