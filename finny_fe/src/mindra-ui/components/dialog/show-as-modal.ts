@@ -19,7 +19,7 @@ const isFocusLost = (): boolean => {
 };
 
 /** Gives the focus back to what opened a modal, unless something on screen has it already. */
-const giveFocusBack = (opener: Element | null): void => {
+export const giveFocusBack = (opener: Element | null): void => {
   if (opener instanceof HTMLElement && isFocusLost()) opener.focus({ preventScroll: true });
 };
 
@@ -27,9 +27,7 @@ const giveFocusBack = (opener: Element | null): void => {
  * Ref callback that opens a native <dialog> as a modal: focus stays inside, Escape fires
  * `cancel`, and closing (on unmount) returns the focus to the element that opened it. Two closed at
  * once, a form and the question over it, go from the lower one up: the browser cannot focus a page
- * still covered by the upper one, so the focus is given back once that is closed too. A save may
- * also sort the list anew as its dialog closes: a row that moves loses the focus its button was
- * just given, so it is given once more after React has moved the rows.
+ * still covered by the upper one, so the focus is given back once that is closed too.
  */
 export const showAsModal = (node: HTMLDialogElement | null) => {
   if (!node) return undefined;
@@ -45,9 +43,7 @@ export const showAsModal = (node: HTMLDialogElement | null) => {
       missedOpener ??= opener;
       return;
     }
-    const returnTo = missedOpener ?? opener;
+    giveFocusBack(missedOpener);
     missedOpener = null;
-    giveFocusBack(returnTo);
-    queueMicrotask(() => giveFocusBack(returnTo));
   };
 };
