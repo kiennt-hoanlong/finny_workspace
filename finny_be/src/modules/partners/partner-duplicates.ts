@@ -186,6 +186,7 @@ export const findDuplicateSuggestions = async (
   const matched = await tx.partner.findMany({
     where: { id: { in: [...signalsByPartner.keys()] }, ...LIVE_PARTNER },
     select: { id: true, mergedIntoId: true },
+    orderBy: { code: 'asc' },
   });
   const shown = new Map<string, IStoredSuggestion>();
   for (const { id, mergedIntoId } of matched) {
@@ -193,7 +194,8 @@ export const findDuplicateSuggestions = async (
     const suggestion = shown.get(partnerId) ?? { partnerId, signals: [], matchedMergedId: null };
     const signals = new Set([...suggestion.signals, ...(signalsByPartner.get(id) ?? [])]);
     suggestion.signals = [...signals].sort((first, second) => strength(first) - strength(second));
-    suggestion.matchedMergedId = mergedIntoId === null ? suggestion.matchedMergedId : id;
+    // Of two partners merged into it, the first by code, whichever the database reads first.
+    suggestion.matchedMergedId ??= mergedIntoId === null ? null : id;
     shown.set(partnerId, suggestion);
   }
   const shownPartners = await tx.partner.findMany({
