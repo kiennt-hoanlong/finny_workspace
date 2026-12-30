@@ -1,5 +1,6 @@
+import { ECompanyRole } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { CompanyRole, Prisma, User } from '@prisma/client';
+import { Prisma, User, UserStatus } from '@prisma/client';
 import { ACTIVE_USER_WHERE, RESIGNED_USER_WHERE } from './active-user';
 
 export interface IRecoveryAccount extends Pick<
@@ -10,7 +11,14 @@ export interface IRecoveryAccount extends Pick<
   hasResigned: boolean;
   /** Where a last working day is recorded, past or to come (QT-43.7 b). */
   resigningCompanyIds: string[];
-  administratorCompanyIds: string[];
+  /** Every role held, at every company. */
+  roles: { companyId: string; role: ECompanyRole }[];
+}
+
+/** Someone the command locks: an administrator who resigned while the account stayed open. */
+export interface IFormerAdministrator {
+  id: string;
+  email: string;
 }
 
 /**
@@ -31,8 +39,8 @@ export class UserRecoveryService {
         lockedById: true,
         isEmergencyLocked: true,
         companyRoles: {
-          where: { role: CompanyRole.COMPANY_ADMIN },
-          select: { companyId: true },
+          select: { companyId: true, role: true },
+          orderBy: [{ companyId: 'asc' }, { role: 'asc' }],
         },
         employees: { where: { resignationDate: { not: null } }, select: { companyId: true } },
       },
@@ -46,26 +54,49 @@ export class UserRecoveryService {
       ...account,
       hasResigned: resigned > 0,
       resigningCompanyIds: employees.map(({ companyId }) => companyId),
-      administratorCompanyIds: companyRoles.map(({ companyId }) => companyId),
+      roles: companyRoles,
     };
   }
 
-  /** Those of `companyIds` where someone else is an active administrator (QT-10 b). */
-  async findCompaniesWithOtherAdministrator(
+  /** Those of `companyIds` where someone active other than `userId` holds the role (QT-10 b). */
+  async findCompaniesWithOtherHolder(
     tx: Prisma.TransactionClient,
+    role: ECompanyRole,
     companyIds: string[],
-    userId: string,
+    userId: string | null,
   ): Promise<string[]> {
     const others = await tx.userCompanyRole.findMany({
       where: {
         companyId: { in: companyIds },
-        role: CompanyRole.COMPANY_ADMIN,
-        userId: { not: userId },
+        role,
+        ...(userId === null ? {} : { userId: { not: userId } }),
         user: ACTIVE_USER_WHERE,
       },
       distinct: ['companyId'],
       select: { companyId: true },
     });
     return others.map(({ companyId }) => companyId);
+  }
+
+  /**
+   * Locks the open accounts of administrators of `companyIds` who have resigned everywhere (Bảng
+   * 3.4 step 4), and answers whom. As the 00:00 job does: the system locks, nobody by name.
+   */
+  async lockResignedAdministrators(
+    tx: Prisma.TransactionClient,
+    companyIds: string[],
+    lockedAt: Date,
+  ): Promise<IFormerAdministrator[]> {
+    return tx.user.updateManyAndReturn({
+      where: {
+        status: UserStatus.ACTIVE,
+        companyRoles: {
+          some: { companyId: { in: companyIds }, role: ECompanyRole.CompanyAdmin },
+        },
+        ...RESIGNED_USER_WHERE,
+      },
+      data: { status: UserStatus.LOCKED, lockedAt, lockedById: null, isEmergencyLocked: false },
+      select: { id: true, email: true },
+    });
   }
 }

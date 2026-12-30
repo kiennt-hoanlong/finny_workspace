@@ -81,6 +81,8 @@ describe('the arguments of the administration command', () => {
       email: 'qc@mindra.vn',
       companyCodes: ['MDR', 'HL'],
       adminsUnavailable: null,
+      name: null,
+      removals: [],
     });
   });
 
@@ -92,6 +94,24 @@ describe('the arguments of the administration command', () => {
       );
     },
   );
+
+  it('reads who has no account yet and the roles to take away, each once', () => {
+    const typed = readAdminCommandArguments([
+      '--name= Người  mới ',
+      '--remove-role=HL:ACCOUNTANT',
+      '--remove-role',
+      ' MDR : CASHIER',
+      '--remove-role=HL:ACCOUNTANT',
+    ]);
+
+    expect(parseAdminCommand({ ...typed, ...COMPLETE, job: 'grant-admin' })).toMatchObject({
+      name: 'Người mới',
+      removals: [
+        { companyCode: 'HL', role: 'ACCOUNTANT' },
+        { companyCode: 'MDR', role: 'CASHIER' },
+      ],
+    });
+  });
 
   describe('something the document must have is missing (3a, R01)', () => {
     it.each<[keyof IAdminCommandArguments, string]>([
@@ -129,7 +149,13 @@ describe('the arguments of the administration command', () => {
   it.each<[Partial<IAdminCommandArguments>, string]>([
     [{ documentDate: '2027-02-30' }, '--document-date'],
     [{ documentDate: '04/01/2027' }, '--document-date'],
-    [{ job: 'reissue-password' }, '--job'],
+    [{ job: 'change-email' }, '--job'],
+    [{ name: 'Người mới' }, '--name'],
+    [{ job: 'assign-ceo', name: 'Người mới' }, '--name'],
+    [{ removeRoles: ['MDR:ACCOUNTANT'] }, '--remove-role'],
+    [{ job: 'grant-admin', removeRoles: ['ACCOUNTANT'] }, '--remove-role'],
+    [{ job: 'grant-admin', removeRoles: ['MDR:Kế toán'] }, '--remove-role'],
+    [{ job: 'assign-ceo', removeRoles: [':ACCOUNTANT'] }, '--remove-role'],
     [{ adminsUnavailable: 'on-holiday' }, '--admins-unavailable'],
   ])('says what is badly written and how to use it (R14): %j', (over, option) => {
     const [reason, usage] = stopOf(over);

@@ -21,7 +21,7 @@ import { AdminCommandAppModule } from '../src/admin-command-app.module';
 import { IAdminCommandArguments } from '../src/modules/admin-command/admin-command.input';
 import {
   AdminCommandStop,
-  composeUnlockReport,
+  composeAdminCommandReport,
   IAdminCommandReport,
 } from '../src/modules/admin-command/admin-command.report';
 import { runAdminCommand } from '../src/modules/admin-command/admin-command.runner';
@@ -107,7 +107,7 @@ describe('FIN-01 QT-48: the administration command, unlocking (e2e)', () => {
   /** What the terminal of the runner shows, and the exit code. */
   const run = async (over: Partial<IAdminCommandArguments> = {}): Promise<IAdminCommandReport> => {
     try {
-      return composeUnlockReport(
+      return composeAdminCommandReport(
         await app.get(AdminCommandService).run({
           job: 'unlock',
           runBy: RUN_BY,

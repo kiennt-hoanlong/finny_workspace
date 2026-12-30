@@ -138,6 +138,12 @@ const composeEmergencyLockMail = (notice: IEmergencyLockNotice): TMailContent =>
 const describeAdminCommand: Record<TAdminCommandJob, (notice: IAdminCommandNotice) => string> = {
   [EAdminCommandJob.Unlock]: ({ accountName, companyNames }) =>
     `mở khóa tài khoản của ${accountName} tại ${companyNames.join(', ')}`,
+  [EAdminCommandJob.ReissuePassword]: ({ accountName, companyNames }) =>
+    `cấp lại mật khẩu tạm cho ${accountName} tại ${companyNames.join(', ')}`,
+  [EAdminCommandJob.GrantAdmin]: ({ accountName, companyNames }) =>
+    `giao quyền quản trị tại ${companyNames.join(', ')} cho ${accountName}`,
+  [EAdminCommandJob.AssignCeo]: ({ accountName, companyNames }) =>
+    `gán vai trò Tổng giám đốc cho ${accountName} tại ${companyNames.join(', ')}`,
 };
 
 const composeAdminCommandMail = (notice: IAdminCommandNotice): TMailContent =>
