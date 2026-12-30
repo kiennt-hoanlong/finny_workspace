@@ -7,7 +7,6 @@ import {
 import { IJournalPair } from './journal-pairs.rules';
 import { IMisaPairableLine, splitIntoMisaPairs } from './misa-export-pairs.rules';
 import { IMisaVoucherRow } from './misa-export-template';
-import { EMisaRuleOutcome, IMisaRuleConditions, TMisaRulePicker } from './misa-mapping.rules';
 
 /** An entry as far as "has it changed since" goes. */
 export interface IMisaEntryState {
@@ -20,8 +19,7 @@ export interface IMisaEntryState {
   checksum: string;
 }
 
-export interface IMisaEntryLine extends IMisaPairableLine, IMisaRuleConditions {
-  accountId: string;
+export interface IMisaEntryLine extends IMisaPairableLine {
   /** Of Finny, and MISA takes it as it is. */
   accountCode: string;
   /**
@@ -66,8 +64,7 @@ export interface IMisaExportPlan {
   lineCount: number;
 }
 
-const { NoEntries, NothingNew, AccountMappingUnconfirmed, AccountRuleMissing } =
-  EMisaExportBlockerCode;
+const { NoEntries, NothingNew } = EMisaExportBlockerCode;
 
 const blockedPeriod = (code: EMisaExportBlockerCode): IMisaExportPlan => ({
   blockers: [{ code, accountCode: null, postingDate: null }],
@@ -86,37 +83,6 @@ export const composeFirstExportNos = (rows: readonly IMisaEarlierRow[]): Map<str
     first.set(journalEntryId, Math.min(first.get(journalEntryId) ?? exportNo, exportNo));
   });
   return first;
-};
-
-/** 11c: each account once per reason, by its code, with the first day it has no rule on. */
-const findAccountBlockers = (
-  entries: readonly IMisaPeriodEntry[],
-  pickRule: TMisaRulePicker,
-): IMisaExportBlocker[] => {
-  const blockers = new Map<string, IMisaExportBlocker>();
-  entries.forEach(({ postingDate, lines }) => {
-    lines.forEach((line) => {
-      const { accountCode } = line;
-      const { outcome } = pickRule({ ...line, postingDate });
-      if (outcome === EMisaRuleOutcome.Unconfirmed) {
-        blockers.set(`${accountCode} ${AccountMappingUnconfirmed}`, {
-          code: AccountMappingUnconfirmed,
-          accountCode,
-          postingDate: null,
-        });
-      }
-      if (outcome === EMisaRuleOutcome.Missing) {
-        const key = `${accountCode} ${AccountRuleMissing}`;
-        const known = blockers.get(key)?.postingDate ?? postingDate;
-        blockers.set(key, {
-          code: AccountRuleMissing,
-          accountCode,
-          postingDate: known < postingDate ? known : postingDate,
-        });
-      }
-    });
-  });
-  return [...blockers.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, value]) => value);
 };
 
 /** How many of the pairs each line is in. */
@@ -166,18 +132,13 @@ export interface IMisaExportAsk {
   entries: readonly IMisaPeriodEntry[];
   onlyNew: boolean;
   firstExportNos: ReadonlyMap<string, number>;
-  pickRule: TMisaRulePicker;
 }
 
-/**
- * QT-89: every entry asked for goes on the first sheet with the accounts of Finny, 243 too. The
- * mapping to MISA changes no account; one it has not settled still blocks the export (11c).
- */
+/** QT-89: every entry asked for goes on the first sheet with the accounts of Finny, 243 too. */
 export const planMisaExport = ({
   entries,
   onlyNew,
   firstExportNos,
-  pickRule,
 }: IMisaExportAsk): IMisaExportPlan => {
   if (entries.length === 0) {
     return blockedPeriod(NoEntries);
@@ -192,7 +153,7 @@ export const planMisaExport = ({
     rows: composeVoucherRows(entry),
   }));
   return {
-    blockers: findAccountBlockers(asked, pickRule),
+    blockers: [],
     entries: planned,
     lineCount: asked.reduce((total, { lines }) => total + lines.length, 0),
   };

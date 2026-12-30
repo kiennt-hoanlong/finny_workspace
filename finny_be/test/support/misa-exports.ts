@@ -25,8 +25,8 @@ export const misaNewPartnersSchema = z.strictObject({
 
 const blockerSchema = z.strictObject({
   code: z.enum(EMisaExportBlockerCode),
-  accountCode: z.string().nullable(),
-  postingDate: z.iso.date().nullable(),
+  accountCode: z.null(),
+  postingDate: z.null(),
 }) satisfies z.ZodType<IMisaExportBlocker>;
 
 export const misaExportCheckSchema = z.strictObject({
@@ -49,12 +49,6 @@ export const misaExportSchema = z.strictObject({
   exportedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IMisaExport>;
 
-/** The body of `MISA_EXPORT_BLOCKED`. */
-export const misaBlockedSchema = z.looseObject({
-  code: z.string(),
-  details: z.array(blockerSchema),
-});
-
 /** The accounts of MISA survive the reset: those of the tests are named to be found again. */
 const MISA_ACCOUNT_NAME = 'Tài khoản MISA của test';
 
@@ -62,7 +56,10 @@ export const dropMisaAccounts = async (app: ITestApp): Promise<void> => {
   await app.prisma.misaAccount.deleteMany({ where: { name: MISA_ACCOUNT_NAME } });
 };
 
-/** A settled default rule, shared by the group; `misaCode: null` is "Không chuyển". */
+/**
+ * A settled default rule of FIN-02, shared by the group; `misaCode: null` is "Không chuyển". No
+ * export reads it any more.
+ */
 export const addMisaRule = async (
   app: ITestApp,
   account: Account,

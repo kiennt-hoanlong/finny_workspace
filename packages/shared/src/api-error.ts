@@ -676,8 +676,6 @@ export const EApiErrorCode = {
    * for each entry kept in the books for another reason.
    */
   EntryImportCancelBlocked: 'ENTRY_IMPORT_CANCEL_BLOCKED',
-  /** `details`: the `IMisaExportBlocker`s of `POST /misa-exports/check`, one per account. */
-  MisaExportBlocked: 'MISA_EXPORT_BLOCKED',
   /** 4.7 11a: no entry of the period is closed in the MISA version. */
   MisaExportNothingToExport: 'MISA_EXPORT_NOTHING_TO_EXPORT',
   /** 4.7 11d: `onlyNew`, and every closed entry of the period is in an export already. */

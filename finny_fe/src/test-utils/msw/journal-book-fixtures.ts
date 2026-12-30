@@ -284,35 +284,17 @@ export const misaExportCheckFixture: IMisaExportCheck = {
 };
 
 const nothingToExport = { ...misaExportCheckFixture, entryCount: 0, lineCount: 0 };
-const periodBlocker = { accountCode: null, postingDate: null };
 
 /** UC 4.7, 11a: the period has no posted entry. */
 export const misaExportCheckNoEntriesFixture: IMisaExportCheck = {
   ...nothingToExport,
-  blockers: [{ ...periodBlocker, code: EMisaExportBlockerCode.NoEntries }],
+  blockers: [{ code: EMisaExportBlockerCode.NoEntries }],
 };
 
 /** UC 4.7, 11d: only new entries were asked for, and every one was exported before. */
 export const misaExportCheckNothingNewFixture: IMisaExportCheck = {
   ...nothingToExport,
-  blockers: [{ ...periodBlocker, code: EMisaExportBlockerCode.NothingNew }],
-};
-
-/** UC 4.7, 11c: one account of each kind, each on a line of its own. */
-export const misaExportCheckAccountsFixture: IMisaExportCheck = {
-  ...misaExportCheckFixture,
-  blockers: [
-    {
-      code: EMisaExportBlockerCode.AccountMappingUnconfirmed,
-      accountCode: '3386',
-      postingDate: null,
-    },
-    {
-      code: EMisaExportBlockerCode.AccountRuleMissing,
-      accountCode: '221',
-      postingDate: '2027-01-15',
-    },
-  ],
+  blockers: [{ code: EMisaExportBlockerCode.NothingNew }],
 };
 
 /** UC 4.7, 11e: 06/2026 was entered after the fact. The user is asked, and may go on. */

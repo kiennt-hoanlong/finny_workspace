@@ -9,11 +9,7 @@ import { useMisaExport } from '../use-misa-export';
 import { useMisaExportErrorText } from '../use-misa-export-error-text';
 import { useMisaPeriods } from '../use-misa-periods';
 import { MisaExportDialog } from './misa-export-dialog';
-import {
-  MisaBlockedDialog,
-  MisaCatchUpDialog,
-  MisaDownloadFailedDialog,
-} from './misa-export-notices';
+import { MisaCatchUpDialog, MisaDownloadFailedDialog } from './misa-export-notices';
 
 import type { IAccountingOverviewPeriod, IMisaExport } from '@finny/shared';
 
@@ -27,7 +23,7 @@ interface IMisaExportFlowProps {
 
 /**
  * The dialogs of an export to MISA, one at a time: the period, which says itself that there is
- * nothing to export (11a, 11d), then what else the check found (11c, 11e). Once the file is saved
+ * nothing to export (11a, 11d), then what else the check found (11e). Once the file is saved
  * the dialog closes with a toast (Figma 1665:224098).
  */
 const MisaExportFlow = ({ periods, defaultPeriodId, onClose }: IMisaExportFlowProps) => {
@@ -64,8 +60,6 @@ const MisaExportFlow = ({ periods, defaultPeriodId, onClose }: IMisaExportFlowPr
   };
 
   switch (step.kind) {
-    case 'blocked':
-      return <MisaBlockedDialog blockers={step.blockers} onClose={handleClose} />;
     case 'catchUp':
       return (
         <MisaCatchUpDialog

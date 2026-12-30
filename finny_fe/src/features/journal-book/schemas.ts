@@ -157,13 +157,7 @@ export const misaNewPartnersSchema = z.object({
 export const misaExportCheckSchema = z.object({
   entryCount: z.number(),
   lineCount: z.number(),
-  blockers: z.array(
-    z.object({
-      code: z.enum(EMisaExportBlockerCode),
-      accountCode: z.string().nullable(),
-      postingDate: calendarDaySchema.nullable(),
-    }),
-  ),
+  blockers: z.array(z.object({ code: z.enum(EMisaExportBlockerCode) })),
   notices: z.array(z.object({ code: z.enum(EMisaExportNoticeCode) })),
 }) satisfies z.ZodType<IMisaExportCheck>;
 

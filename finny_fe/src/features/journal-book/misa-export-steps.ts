@@ -1,17 +1,6 @@
 import { EMisaExportBlockerCode, EMisaExportNoticeCode } from '@finny/shared';
 
-import type {
-  IMisaExport,
-  IMisaExportBlocker,
-  IMisaExportCheck,
-  IMisaExportInput,
-} from '@finny/shared';
-
-/** The reasons about an account (11c): each is a line of "Chưa xuất được sang MISA". */
-const ACCOUNT_BLOCKERS: readonly EMisaExportBlockerCode[] = [
-  EMisaExportBlockerCode.AccountMappingUnconfirmed,
-  EMisaExportBlockerCode.AccountRuleMissing,
-];
+import type { IMisaExport, IMisaExportCheck, IMisaExportInput } from '@finny/shared';
 
 /** 11a and 11d: a period with nothing to export, or nothing of what was asked for. */
 export interface IMisaNothingFound {
@@ -32,8 +21,6 @@ interface IMisaFormStep {
 /** Where an export to MISA stands, hence which dialog is on screen (UC 4.7 bước 11, 11a–11e). */
 export type TMisaExportStep =
   | IMisaFormStep
-  /** 11c: accounts whose MISA rule is not settled. Nothing was made. */
-  | { kind: 'blocked'; blockers: IMisaExportBlocker[] }
   /** 11e: a catch-up period, which MISA holds already: asked before the export is made. */
   | { kind: 'catchUp'; input: IMisaExportInput }
   /** The export was made but its file did not arrive: it is fetched again, not made again. */
@@ -59,8 +46,6 @@ export const stepOfMisaCheck = (
   { blockers, notices }: IMisaExportCheck,
   input: IMisaExportInput,
 ): TMisaExportStep | null => {
-  const accountBlockers = blockers.filter(({ code }) => ACCOUNT_BLOCKERS.includes(code));
-  if (accountBlockers.length > 0) return { kind: 'blocked', blockers: accountBlockers };
   const { periodId } = input;
   const { NoEntries, NothingNew } = EMisaExportBlockerCode;
   const nothing = [NoEntries, NothingNew].find((code) =>

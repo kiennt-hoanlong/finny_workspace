@@ -28,8 +28,6 @@ import {
   TMisaReadState,
   toMisaExport,
 } from './misa-export.view';
-import { IMisaMappingRule } from './misa-mapping.rules';
-import { MisaRuleCatalogService } from './misa-rule-catalog.service';
 import { inOrderOf } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
@@ -84,7 +82,6 @@ export class MisaExportWriterService {
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerWriteService,
     private readonly storage: FileStorageService,
-    private readonly mapping: MisaRuleCatalogService,
   ) {}
 
   /**
@@ -179,7 +176,6 @@ export class MisaExportWriterService {
       .filter((item) => isSettledBy(item) && reading.flaggedIds.has(item.entry.id))
       .map(({ entry }) => entry.id);
     await this.assertUnchanged(tx, companyId, reading.states);
-    await this.assertSameMapping(tx, companyId, reading.rules);
     await this.attach(tx, file.id, at);
     const made = await tx.misaExport.create({
       data: {
@@ -230,18 +226,6 @@ export class MisaExportWriterService {
       select: READ_STATE_SELECT,
     });
     if (!isDeepStrictEqual(inOrderOf(ids, rows), states)) {
-      throw misaExportErrors.stale();
-    }
-  }
-
-  /** A rule edited, added or ended since the reading may leave an account unsettled (11c). */
-  private async assertSameMapping(
-    tx: TTx,
-    companyId: string,
-    rules: readonly IMisaMappingRule[],
-  ): Promise<void> {
-    const now = await this.mapping.readRules(tx, companyId);
-    if (JSON.stringify(now) !== JSON.stringify(rules)) {
       throw misaExportErrors.stale();
     }
   }

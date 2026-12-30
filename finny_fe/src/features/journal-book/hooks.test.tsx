@@ -5,7 +5,6 @@ import { http, HttpResponse } from 'msw';
 import {
   generalJournalPageFixture,
   ledgerIntegrityIncidentFixture,
-  misaExportCheckAccountsFixture,
   misaExportCheckNothingNewFixture,
   misaExportFixture,
   renderWithProviders,
@@ -36,7 +35,7 @@ const BookProbe = () => {
         {journal.isSuccess ? `marked ${journal.data.meta.needsMisaReexportCount}` : 'no journal'}
       </p>
       <p>{`incidents ${integrity.data?.openIncidents.length}`}</p>
-      <p>{`blockers ${check.data?.blockers.map(({ accountCode }) => accountCode).join(' ')}`}</p>
+      <p>{`blockers ${check.data?.blockers.map(({ code }) => code).join(' ')}`}</p>
       <button onClick={() => check.mutate(january)} type="button">
         check
       </button>
@@ -140,7 +139,6 @@ describe('journal book hooks', () => {
     ['no entry is closed any more', 422, EApiErrorCode.MisaExportNothingToExport, 2],
     ['every entry is exported by now', 422, EApiErrorCode.MisaExportNothingNew, 2],
     ['no answer tells whether it was made', 504, undefined, 2],
-    ['the check is asked again, and tells', 422, EApiErrorCode.MisaExportBlocked, 1],
     ['nothing was written', 500, EApiErrorCode.Internal, 1],
   ])('knows after an export that failed whether to read the journal: %s', async (...given) => {
     const [, status, code, expected] = given;
@@ -157,9 +155,14 @@ describe('journal book hooks', () => {
   });
 
   it.each([
-    ['nothing stops the export', undefined, 1],
-    ['every closed entry is exported already', misaExportCheckNothingNewFixture, 2],
-  ])('reads the journal after a check only when %s', async (_, check, expected) => {
+    ['nothing stops the export', undefined, 'blockers', 1],
+    [
+      'every closed entry is exported already',
+      misaExportCheckNothingNewFixture,
+      'blockers NOTHING_NEW',
+      2,
+    ],
+  ])('reads the journal after a check only when %s', async (_, check, told, expected) => {
     const reads = countJournalReads();
     if (check) server.use(http.post('*/misa-exports/check', () => HttpResponse.json(check)));
     const { queryClient } = renderWithProviders(<BookProbe />);
@@ -167,22 +170,21 @@ describe('journal book hooks', () => {
 
     press('check');
 
-    // Neither check names an account.
-    await screen.findByText('blockers');
+    await screen.findByText(told);
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     expect(reads()).toBe(expected);
   });
 
   it('tells what stops an export, and whether an incident is open', async () => {
     server.use(
-      http.post('*/misa-exports/check', () => HttpResponse.json(misaExportCheckAccountsFixture)),
+      http.post('*/misa-exports/check', () => HttpResponse.json(misaExportCheckNothingNewFixture)),
       http.get('*/ledger/integrity', () => HttpResponse.json(ledgerIntegrityIncidentFixture)),
     );
     renderWithProviders(<BookProbe />);
 
     press('check');
 
-    expect(await screen.findByText('blockers 3386 221')).toBeInTheDocument();
+    expect(await screen.findByText('blockers NOTHING_NEW')).toBeInTheDocument();
     expect(await screen.findByText('incidents 1')).toBeInTheDocument();
   });
 });

@@ -10,7 +10,6 @@ import {
   IMisaPeriodEntry,
   planMisaExport,
 } from './misa-export.rules';
-import { EMisaRuleOutcome, TMisaRulePicker } from './misa-mapping.rules';
 
 const { Posted, Reversed, Cancelled } = EJournalEntryStatus;
 const { Main, Manual, CompareOnly } = EMisaExportSheet;
@@ -25,15 +24,10 @@ const lineOf = (
   pairNo: null,
   debit: side.debit ?? 0,
   credit: side.credit ?? 0,
-  accountId: accountCode,
   accountCode,
   foreignAmount: null,
   lineExchangeRate: null,
-  partnerId: null,
   partyCode: null,
-  departmentId: null,
-  expenseItemId: null,
-  currencyCode: 'VND',
   description: null,
   ...over,
 });
@@ -69,7 +63,7 @@ const consulting = (seq: number, over: Partial<IMisaPeriodEntry> = {}): IMisaPer
     [
       lineOf(1, '6427', { debit: 30 }, { description: 'Phí tư vấn' }),
       lineOf(2, '133', { debit: 3 }, { description: 'Thuế GTGT' }),
-      lineOf(3, '331', { credit: 33 }, { partnerId: 'p1', partyCode: 'DT00150' }),
+      lineOf(3, '331', { credit: 33 }, { partyCode: 'DT00150' }),
     ],
     over,
   );
@@ -78,20 +72,8 @@ const consulting = (seq: number, over: Partial<IMisaPeriodEntry> = {}): IMisaPer
 const deferredTax = (seq: number): IMisaPeriodEntry =>
   entryOf(seq, [lineOf(1, '243', { debit: 5 }), lineOf(2, '6427', { credit: 5 })]);
 
-/** 243 is not on MISA, 3386 waits for someone, 221 has no rule; the rest have an account there. */
-const pickRule: TMisaRulePicker = ({ accountId }) => {
-  if (accountId === '243') return { outcome: EMisaRuleOutcome.Manual, ruleId: 'r243' };
-  if (accountId === '3386') return { outcome: EMisaRuleOutcome.Unconfirmed };
-  if (accountId === '221') return { outcome: EMisaRuleOutcome.Missing };
-  return {
-    outcome: EMisaRuleOutcome.Transfer,
-    ruleId: `r${accountId}`,
-    misaAccountCode: `M${accountId}`,
-  };
-};
-
 const plan = (entries: IMisaPeriodEntry[], over: Partial<IMisaExportAsk> = {}) =>
-  planMisaExport({ entries, onlyNew: false, firstExportNos: new Map(), pickRule, ...over });
+  planMisaExport({ entries, onlyNew: false, firstExportNos: new Map(), ...over });
 
 describe('what an export to MISA holds (FIN-02 QT-89)', () => {
   it('gives a row for each debit against a credit, with the accounts of Finny', () => {
@@ -211,27 +193,6 @@ describe('what an export to MISA holds (FIN-02 QT-89)', () => {
     expect(lineCount).toBe(5);
   });
 
-  it('names an account once per reason, with the first day it has no rule on', () => {
-    const late = entryOf(1, [lineOf(1, '3386', { debit: 1 }), lineOf(2, '221', { credit: 1 })], {
-      postingDate: '2027-01-20',
-    });
-    const early = entryOf(2, [lineOf(1, '221', { debit: 1 }), lineOf(2, '243', { credit: 1 })], {
-      postingDate: '2027-01-15',
-    });
-    expect(plan([late, early]).blockers).toEqual([
-      {
-        code: EMisaExportBlockerCode.AccountRuleMissing,
-        accountCode: '221',
-        postingDate: '2027-01-15',
-      },
-      {
-        code: EMisaExportBlockerCode.AccountMappingUnconfirmed,
-        accountCode: '3386',
-        postingDate: null,
-      },
-    ]);
-  });
-
   it('takes only the entries in no export yet when asked to', () => {
     const firstExportNos = new Map([['e1', 4]]);
     const closed = [consulting(1), consulting(2)];
@@ -242,9 +203,6 @@ describe('what an export to MISA holds (FIN-02 QT-89)', () => {
     expect(
       plan(closed, { firstExportNos, onlyNew: true }).entries.map(({ entry }) => entry.id),
     ).toEqual(['e2']);
-    // An entry left out is not looked at: its accounts block nothing.
-    const blocked = entryOf(1, [lineOf(1, '221', { debit: 1 }), lineOf(2, '1', { credit: 1 })]);
-    expect(plan([blocked, consulting(2)], { firstExportNos, onlyNew: true }).blockers).toEqual([]);
   });
 
   it.each([

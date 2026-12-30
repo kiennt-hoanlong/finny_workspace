@@ -55,7 +55,7 @@ const ENUMS: readonly (readonly [name: string, database: TValues, shared: TValue
   ['PayrollImportStatus', $Enums.PayrollImportStatus, EPayrollImportStatus],
   ['PayrollImportMarkCode', $Enums.PayrollImportMarkCode, EPayrollImportMarkCode],
   ['MisaExportSheet', $Enums.MisaExportSheet, EMisaExportSheet],
-  // FIN-02 owns these two: the export to MISA reads them.
+  // FIN-02 owns these two, of `misa_mapping_rules`: no export to MISA reads it any more.
   ['MisaTransferMode', $Enums.MisaTransferMode, EMisaTransferMode],
   ['MisaChoiceStatus', $Enums.MisaChoiceStatus, EMisaChoiceStatus],
   ['StoredFilePurpose', $Enums.StoredFilePurpose, EStoredFilePurpose],

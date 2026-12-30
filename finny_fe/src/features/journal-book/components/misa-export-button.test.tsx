@@ -15,7 +15,6 @@ import {
   generalJournalPageFixture,
   holdReads,
   mindraFixture,
-  misaExportCheckAccountsFixture,
   misaExportCheckCatchUpFixture,
   misaExportCheckNoEntriesFixture,
   misaExportCheckNothingNewFixture,
@@ -293,30 +292,6 @@ describe('MisaExportButton', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('names each account whose MISA rule is not settled, one a line (11c, Figma 1475:260231)', async () => {
-    const user = userEvent.setup();
-    const { made } = recordRequests(misaExportCheckAccountsFixture);
-    renderButton();
-
-    await exportPeriod(user);
-
-    const dialog = await screen.findByRole('dialog', { name: 'Chưa xuất được sang MISA' });
-    expect(
-      within(dialog).getByText(
-        'Tài khoản 3386 chưa xác nhận tài khoản MISA tương ứng. Hãy xác nhận ở Bảng tra tài khoản MISA cũ rồi xuất lại.',
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(
-        'Tài khoản 221 chưa có quy tắc ngầm định còn hiệu lực ở ngày 15/01/2027. Hãy thêm quy tắc rồi xuất lại',
-      ),
-    ).toBeInTheDocument();
-    expect(made).toEqual([]);
-
-    await user.click(within(dialog).getByRole('button', { name: 'Đóng' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
   it('says under the checkbox that every closed entry was exported, to clear it at once (11d)', async () => {
     const user = userEvent.setup();
     const { checked, made } = recordRequests(misaExportCheckNothingNewFixture);
@@ -582,25 +557,6 @@ describe('MisaExportButton', () => {
     expect(first).toBeTruthy();
     expect(second).toBeTruthy();
     expect(second).not.toBe(first);
-  });
-
-  it('checks again when the export finds an account that is not settled (11c)', async () => {
-    const user = userEvent.setup();
-    let checks = 0;
-    server.use(
-      http.post('*/misa-exports/check', () => {
-        checks += 1;
-        return checks === 1 ? undefined : HttpResponse.json(misaExportCheckAccountsFixture);
-      }),
-      http.post('*/misa-exports', () => refusal(422, EApiErrorCode.MisaExportBlocked)),
-    );
-    renderButton();
-
-    await exportPeriod(user);
-
-    const dialog = await screen.findByRole('dialog', { name: 'Chưa xuất được sang MISA' });
-    expect(within(dialog).getByText(/^Tài khoản 3386 chưa xác nhận/)).toBeInTheDocument();
-    expect(checks).toBe(2);
   });
 
   it('fetches only the file again when it did not arrive after the export', async () => {

@@ -50,14 +50,3 @@
 .reminder {
   color: var(--mindra-destructive);
 }
-
-.lock {
-  color: var(--mindra-muted-foreground);
-}
-
-/* One reason a line (11c). */
-.lines {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mindra-space-1);
-}
