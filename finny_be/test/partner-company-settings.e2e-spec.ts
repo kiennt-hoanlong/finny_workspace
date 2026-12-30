@@ -125,9 +125,14 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
 
   it('offers the accounts in use at the company of the row, to who may save it (Bảng 4.7)', async () => {
     await addAccount(app, '331', { type: 'LIABILITY' });
-    await addAccount(app, '131', {});
-    await addAccount(app, '1311', { company: { connect: { id: mindra.id } } });
-    await addAccount(app, '1312', { company: { connect: { id: hoanLong.id } } });
+    const { id: receivableId } = await addAccount(app, '131', {});
+    const ownBy = ({ id }: IWorkingCompany) => ({
+      level: 2,
+      parent: { connect: { id: receivableId } },
+      company: { connect: { id } },
+    });
+    await addAccount(app, '1311', ownBy(mindra));
+    await addAccount(app, '1312', ownBy(hoanLong));
     await addAccount(app, '1388', { status: 'INACTIVE' });
     const accountsAt = (actor: ICompanyActor, { id }: IWorkingCompany) =>
       app.api.get(`/partners/${partner.id}/company-settings/${id}/accounts`, as(actor));
