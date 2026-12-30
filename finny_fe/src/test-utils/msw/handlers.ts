@@ -88,6 +88,7 @@ import {
 import {
   accountingLookupsFixture,
   accountingOverviewFixture,
+  bookFilterLookupsFixture,
   bookRateFixture,
   employeeLookupFixture,
   journalEntryCopyFixture,
@@ -582,7 +583,13 @@ export const handlers = [
   http.get('*/journal-entries/:id', () => HttpResponse.json(journalEntryDetailFixture)),
   http.get('*/accounting/overview', () => HttpResponse.json(accountingOverviewFixture)),
   http.get('*/accounting/lookups', () => HttpResponse.json(accountingLookupsFixture)),
-  http.get('*/accounting/lookups/employees', () => HttpResponse.json(employeeLookupFixture)),
+  http.get('*/accounting/lookups/book-filters', () => HttpResponse.json(bookFilterLookupsFixture)),
+  http.get('*/accounting/lookups/employees', ({ request }) => {
+    const id = readQuery(request).get('id');
+    return HttpResponse.json(
+      employeeLookupFixture.filter((employee) => id === null || employee.id === id),
+    );
+  }),
   http.post('*/journal-entries/attachments/upload', () =>
     HttpResponse.json(uploadedJournalFileFixture, { status: 201 }),
   ),

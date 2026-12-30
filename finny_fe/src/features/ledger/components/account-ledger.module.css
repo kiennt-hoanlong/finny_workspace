@@ -14,7 +14,6 @@
 .filters .account,
 .filters .partner,
 .filters .codeMode,
-.filters .cashSource,
 .filters .day {
   inline-size: 100%;
 }
@@ -154,10 +153,19 @@
 }
 
 @media (width >= 48rem) {
-  /* The search has no label: it stands level with the fields under theirs. */
+  /* The search and "Bộ lọc khác" have no label: they stand level with the fields under theirs. */
+  .search,
+  .more {
+    margin-block-start: calc(var(--mindra-font-line-height-sm) + var(--mindra-space-1-5));
+  }
+
   .search {
     inline-size: 17.5rem;
-    margin-block-start: calc(var(--mindra-font-line-height-sm) + var(--mindra-space-1-5));
+  }
+
+  /* At the end of the row (Figma 3424:604292). */
+  .more {
+    margin-inline-start: auto;
   }
 
   .filters .version {
@@ -187,10 +195,6 @@
 
   .filters .codeMode {
     inline-size: 10.625rem;
-  }
-
-  .filters .cashSource {
-    inline-size: 13.75rem;
   }
 
   .filters .day {

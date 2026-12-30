@@ -78,6 +78,15 @@
       "add": "+ Thêm đối tác \"{{name}}\"",
       "addHint": "Không có đối tác khớp; ô này tìm cả theo tên gọi khác"
     },
+    "filter": {
+      "all": "Tất cả",
+      "code": "Mã",
+      "name": "Tên",
+      "unlisted": "{{label}} không có trong danh sách",
+      "resigned": "{{name}} · Đã nghỉ việc",
+      "outOfUse": "{{name}} · Ngừng dùng",
+      "closed": "{{name}} · Đã đóng"
+    },
     "attachment": {
       "choose": "Chọn tệp",
       "remove": "Bỏ tệp",

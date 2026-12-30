@@ -773,6 +773,14 @@ describe('Ledger books (e2e)', () => {
         totalDebit: 5 * MILLION,
         closingBalance: null,
       });
+      // 4a: the file has no balance either.
+      const { rows } = await exportFile(
+        `accounts/${expense.id}/export?${JANUARY}&expenseItemId=${item.id}`,
+      );
+      const texts = rows.flat();
+      expect(texts).toEqual(expect.arrayContaining(['Hạng mục chi phí', 'CP-TV Chi phí tư vấn']));
+      expect(texts).toContain('Cộng phát sinh');
+      expect(texts.filter((text) => String(text).startsWith('Số dư'))).toEqual([]);
     });
 
     it('reads and exports the ledger of a fund source out of use, under its name', async () => {

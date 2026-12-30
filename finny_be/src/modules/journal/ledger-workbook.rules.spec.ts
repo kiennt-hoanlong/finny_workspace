@@ -127,6 +127,30 @@ describe('the ledger as a file', () => {
     ]);
   });
 
+  it('has no balance when the ledger only has movements (UC 4.7, 4a)', async () => {
+    const movements: IAccountLedger = {
+      ...ledger,
+      openingBalance: null,
+      lines: ledger.lines.map((line) => ({ ...line, balance: null })),
+      closingBalance: null,
+    };
+
+    const file = await readBack(composeLedgerSheet(movements, NARROWED, head));
+
+    expect(file?.data.slice(8)).toEqual([
+      ['Ngày hạch toán', 'Số bút toán, số chứng từ', 'Diễn giải', 'Tài khoản đối ứng', 'Nợ', 'Có'],
+      [
+        new Date('2027-01-12T00:00:00Z'),
+        'BT-2027-00001 · PKT-2027-00001',
+        '=1+1',
+        '6427, 133',
+        null,
+        35_200_000,
+      ],
+      [null, null, 'Cộng phát sinh', null, 0, 35_200_000],
+    ]);
+  });
+
   it('never writes a formula: whatever is not a number, a day or blank is typed as text', () => {
     const cells = composeLedgerSheet(ledger, NARROWED, head).data.flat();
 

@@ -6,6 +6,7 @@ import { apiClient, apiFileClient, emptyResponseSchema } from '@/lib';
 import {
   accountingLookupsSchema,
   accountingOverviewSchema,
+  bookFilterLookupsSchema,
   bookRateSchema,
   employeeLookupsSchema,
   journalEntryCopySchema,
@@ -22,6 +23,7 @@ import {
 import type {
   IAccountingLookups,
   IAccountingOverview,
+  IBookFilterLookups,
   IBookRate,
   IBookRateQuery,
   IEmployeeLookup,
@@ -186,8 +188,19 @@ export const downloadJournalAttachment = async ({
 export const getAccountingLookups = async (): Promise<IAccountingLookups> =>
   apiClient(ACCOUNTING_LOOKUPS_PATH, accountingLookupsSchema);
 
-/** Employees of the working company by part of a code or a name, for a line that names one. */
+/** What the filters of the books offer, of the working company: the rows out of use too. */
+export const getBookFilterLookups = async (): Promise<IBookFilterLookups> =>
+  apiClient(`${ACCOUNTING_LOOKUPS_PATH}/book-filters`, bookFilterLookupsSchema);
+
+/**
+ * Employees of the working company by part of a code or a name, for a line that names one or for a
+ * filter of the books; with `id`, that employee alone.
+ */
 export const searchLookupEmployees = async ({
   q,
-}: IEmployeeLookupQuery): Promise<IEmployeeLookup[]> =>
-  apiClient(`${ACCOUNTING_LOOKUPS_PATH}/employees${toQueryString({ q })}`, employeeLookupsSchema);
+  includesResigned,
+  id,
+}: IEmployeeLookupQuery): Promise<IEmployeeLookup[]> => {
+  const query = toQueryString({ q, includesResigned: includesResigned ? 'true' : undefined, id });
+  return apiClient(`${ACCOUNTING_LOOKUPS_PATH}/employees${query}`, employeeLookupsSchema);
+};

@@ -1,4 +1,5 @@
 export * from './book-empty-state';
+export * from './book-more-filters';
 export * from './book-page-header';
 export * from './book-search-input';
 export * from './book-tabs';

@@ -3,11 +3,11 @@ import { useId } from 'react';
 import { EMisaEntryLabel, EMisaEntryState } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Field, FieldLabel, Popover, Select, SelectOption } from '@mindra-ui';
+import { Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
 import { getMisaFilters } from '../search-params';
 import { useGeneralJournalParams } from '../use-general-journal-params';
-import styles from './book-toolbar.module.css';
+import { BookMoreFilters } from './book-more-filters';
 
 const STATES = Object.values(EMisaEntryState);
 const LABELS = Object.values(EMisaEntryLabel);
@@ -26,15 +26,7 @@ export const GeneralJournalMoreFilters = () => {
   const total = [misaState, misaLabel].filter(Boolean).length;
 
   return (
-    <Popover
-      className={styles.morePanel}
-      label={t('standing.moreFilters')}
-      trigger={
-        <Button type="button" variant="outline">
-          {total > 0 ? t('standing.moreFiltersOn', { total }) : t('standing.moreFilters')}
-        </Button>
-      }
-    >
+    <BookMoreFilters total={total}>
       <Field>
         <FieldLabel htmlFor={stateId}>{t('standing.state')}</FieldLabel>
         <Select
@@ -71,6 +63,6 @@ export const GeneralJournalMoreFilters = () => {
           ))}
         </Select>
       </Field>
-    </Popover>
+    </BookMoreFilters>
   );
 };

@@ -13,6 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  accountLedgerFixture,
   makeAccount,
   mindraFixture,
   partnerFixture,
@@ -25,7 +26,7 @@ import {
 
 import { SubLedgerPage } from './sub-ledger-page';
 
-import type { ICodedRef } from '@finny/shared';
+import type { IAccountLedger, ICodedRef, ILedgerParty } from '@finny/shared';
 
 const VIEW = [composePermissionCode(EAuditModule.Fin13, EPermissionAction.View)];
 const JANUARY = 'from=2027-01-01&to=2027-01-31';
@@ -77,6 +78,32 @@ const cellsOf = (row: HTMLElement): (string | null)[] =>
   within(row)
     .getAllByRole('cell')
     .map((cell) => cell.textContent);
+
+/** The panel of "Bộ lọc khác", which the button opens: its name counts the boxes in use. */
+const openMoreFilters = async (name = 'Bộ lọc khác') => {
+  await userEvent.click(screen.getByRole('button', { name }));
+  return within(await screen.findByRole('dialog', { name: 'Bộ lọc khác' }));
+};
+
+/** Answers every ledger with `ledger`, and gives the queries it was asked for. */
+const serveLedger = (ledger: IAccountLedger): URLSearchParams[] => {
+  const asked: URLSearchParams[] = [];
+  server.use(
+    http.get('*/ledger/accounts/:accountId', ({ request }) => {
+      asked.push(new URL(request.url).searchParams);
+      return HttpResponse.json(ledger);
+    }),
+  );
+  return asked;
+};
+
+const refuseLedgerAsMissing = (): void => {
+  server.use(
+    http.get('*/ledger/accounts/:accountId', () =>
+      HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 }),
+    ),
+  );
+};
 
 describe('SubLedgerPage', () => {
   beforeAll(() => {
@@ -242,15 +269,121 @@ describe('SubLedgerPage', () => {
     expect(cellsOf(await rowOf('Số dư cuối kỳ')).at(-1)).toBe('130.200.000 Có');
   });
 
-  it('does not blame the account when the partner may be the one missing', async () => {
-    server.use(
-      http.get('*/ledger/accounts/:accountId', () =>
-        HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 }),
-      ),
-    );
-    renderPage(`?account=acc-331&partner=pt-999&${JANUARY}`);
+  it.each([
+    ['partner=pt-999', 'Không tìm thấy tài khoản hoặc đối tác'],
+    ['employee=emp-999', 'Không tìm thấy tài khoản hoặc nhân viên'],
+    ['employee=emp-999&department=d-999', 'Không tìm thấy tài khoản hoặc điều kiện lọc'],
+  ])('does not blame the account when what narrows it may be missing: %s', async (query, told) => {
+    refuseLedgerAsMissing();
+    renderPage(`?account=acc-331&${query}&${JANUARY}`);
 
-    expect(await screen.findByText('Không tìm thấy tài khoản hoặc đối tác')).toBeInTheDocument();
+    expect(await screen.findByText(told)).toBeInTheDocument();
+  });
+
+  describe('"Bộ lọc khác" (UC 4.7 bước 4; Figma 3424:604292)', () => {
+    const AN: ILedgerParty = {
+      kind: ELedgerPartyKind.Employee,
+      id: 'emp-12',
+      code: 'NV0012',
+      name: 'Nguyễn Văn An',
+    };
+
+    it('narrows the ledger by each of its boxes, those out of use too, and counts them', async () => {
+      const asked = serveLedger(accountLedgerFixture);
+      renderPage(`?account=acc-331&${JANUARY}`);
+      await rowOf('Cộng phát sinh');
+      const panel = await openMoreFilters();
+      const choose = async (box: string, option: string): Promise<void> => {
+        await userEvent.click(panel.getByRole('combobox', { name: box }));
+        await userEvent.click(await panel.findByRole('option', { name: new RegExp(option) }));
+      };
+
+      expect(panel.getAllByRole('combobox').map((box) => box.getAttribute('placeholder'))).toEqual(
+        Array.from({ length: 5 }, () => 'Tất cả'),
+      );
+      await choose('Nhân viên', 'Lê Thị An Nhiên · Đã nghỉ việc');
+      await choose('Phòng ban', 'Phòng Thiết kế · Ngừng dùng');
+      await choose('Dự án', 'Hoa Lư · Đã đóng');
+      await choose('Hạng mục chi phí', 'Chi phí văn phòng');
+      await choose('Nguồn tiền', 'Tiền gửi cũ · Ngừng dùng');
+
+      await waitFor(() =>
+        expect(Object.fromEntries(asked.at(-1) ?? [])).toEqual({
+          from: '2027-01-01',
+          to: '2027-01-31',
+          employeeId: 'emp-31',
+          departmentId: 'd-old',
+          projectId: 'pj-old',
+          expenseItemId: 'ei-office',
+          fundSourceId: 'fs-old',
+        }),
+      );
+      expect(screen.getByRole('button', { name: 'Bộ lọc khác (5)' })).toBeInTheDocument();
+      expect(panel.getByRole('combobox', { name: 'Nhân viên' })).toHaveValue(
+        'NV0031 · Lê Thị An Nhiên · Đã nghỉ việc',
+      );
+    });
+
+    it('opens on the employee of a link, and keeps them for the days before', async () => {
+      const asked = serveLedger({ ...subLedgerFixture, party: AN });
+      renderPage(`?account=acc-331&employee=${AN.id}&${JANUARY}`);
+
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'Sổ chi tiết 331 · NV0012' }),
+      ).toBeInTheDocument();
+      expect(asked.at(-1)?.get('employeeId')).toBe(AN.id);
+      expect(
+        within(await rowOf('Số dư đầu kỳ'))
+          .getByRole('link', { name: '0' })
+          .getAttribute('href'),
+      ).toBe('/ledger/sub-ledger?account=acc-331&employee=emp-12&from=2026-12-01&to=2026-12-31');
+      const panel = await openMoreFilters('Bộ lọc khác (1)');
+      await waitFor(() =>
+        expect(panel.getByRole('combobox', { name: 'Nhân viên' })).toHaveValue(
+          'NV0012 · Nguyễn Văn An',
+        ),
+      );
+    });
+
+    it('shows no balance under a department: only movements and their sum (UC 4.7, 4a)', async () => {
+      serveLedger({
+        ...accountLedgerFixture,
+        openingBalance: null,
+        lines: accountLedgerFixture.lines.map((line) => ({ ...line, balance: null })),
+        closingBalance: null,
+      });
+      renderPage(`?account=acc-331&department=d-ktoan&${JANUARY}`);
+
+      expect(cellsOf(await rowOf('Cộng phát sinh'))).toEqual([
+        '',
+        '',
+        'Cộng phát sinh',
+        '',
+        '25.000.000',
+        '35.200.000',
+      ]);
+      expect(screen.queryByRole('columnheader', { name: 'Số dư' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Số dư đầu kỳ')).not.toBeInTheDocument();
+      expect(screen.queryByText('Số dư cuối kỳ')).not.toBeInTheDocument();
+      expect(
+        screen.getByText('01/01/2027 – 31/01/2027 · chỉ hiện phát sinh, không có số dư'),
+      ).toBeInTheDocument();
+    });
+
+    it('keeps the panel open when Escape closes the list of a box', async () => {
+      renderPage(`?account=acc-331&${JANUARY}`);
+      await rowOf('Cộng phát sinh');
+      const panel = await openMoreFilters();
+      await userEvent.click(panel.getByRole('combobox', { name: 'Phòng ban' }));
+      await panel.findByRole('option', { name: /Phòng Kế toán/ });
+
+      await userEvent.keyboard('{Escape}');
+
+      expect(panel.queryByRole('option')).not.toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Bộ lọc khác' })).toBeInTheDocument();
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog', { name: 'Bộ lọc khác' })).not.toBeInTheDocument();
+    });
   });
 
   describe('of one cash source (UC 4.7 bước 4, FIN-02 UC 4.16 bước 1)', () => {
@@ -282,8 +415,11 @@ describe('SubLedgerPage', () => {
       expect(
         await screen.findByRole('heading', { level: 2, name: 'Sổ chi tiết 331 · OLD-HL' }),
       ).toBeInTheDocument();
-      expect(screen.getByRole('combobox', { name: 'Nguồn tiền' })).toHaveTextContent(
-        'OLD-HL · Tiền gửi cũ',
+      const panel = await openMoreFilters('Bộ lọc khác (1)');
+      await waitFor(() =>
+        expect(panel.getByRole('combobox', { name: 'Nguồn tiền' })).toHaveValue(
+          'OLD-HL · Tiền gửi cũ · Ngừng dùng',
+        ),
       );
       expect(asked).toEqual([OLD.id]);
       expect(
@@ -298,8 +434,9 @@ describe('SubLedgerPage', () => {
       renderPage(`?account=acc-331&cashSource=${OLD.id}&${JANUARY}`);
       await screen.findByRole('heading', { level: 2, name: 'Sổ chi tiết 331 · OLD-HL' });
 
-      await userEvent.click(screen.getByRole('combobox', { name: 'Nguồn tiền' }));
-      await userEvent.click(await screen.findByRole('option', { name: 'Tất cả' }));
+      const panel = await openMoreFilters('Bộ lọc khác (1)');
+      await userEvent.click(panel.getByRole('combobox', { name: 'Nguồn tiền' }));
+      await userEvent.click(await panel.findByRole('option', { name: 'Tất cả' }));
 
       expect(
         await screen.findByRole('heading', { level: 2, name: /^Sổ chi tiết tài khoản 331 / }),
@@ -326,7 +463,8 @@ describe('SubLedgerPage', () => {
       await userEvent.click(await screen.findByRole('option', { name: /Tiền mặt/ }));
 
       await waitFor(() => expect(asked.at(-1)).toBeNull());
-      expect(screen.getByRole('combobox', { name: 'Nguồn tiền' })).toHaveTextContent('Tất cả');
+      // No box is in use any more.
+      expect(screen.getByRole('button', { name: 'Bộ lọc khác' })).toBeInTheDocument();
     });
 
     it('R115 says so when the company has no such source', async () => {
@@ -336,12 +474,13 @@ describe('SubLedgerPage', () => {
       expect(
         await screen.findByText('Không tìm thấy tài khoản hoặc nguồn tiền'),
       ).toBeInTheDocument();
-      const field = screen.getByRole('combobox', { name: 'Nguồn tiền' });
-      expect(field).toHaveTextContent('Nguồn tiền không có trong danh sách');
+      const panel = await openMoreFilters('Bộ lọc khác (1)');
+      const field = panel.getByRole('combobox', { name: 'Nguồn tiền' });
+      await waitFor(() => expect(field).toHaveValue('Nguồn tiền không có trong danh sách'));
 
       // The way out the page names works.
       await userEvent.click(field);
-      await userEvent.click(await screen.findByRole('option', { name: 'Tất cả' }));
+      await userEvent.click(await panel.findByRole('option', { name: 'Tất cả' }));
       expect(
         await screen.findByRole('heading', { level: 2, name: /^Sổ chi tiết tài khoản 331 / }),
       ).toBeInTheDocument();

@@ -47,6 +47,10 @@
       "clearFilters": "Bỏ lọc"
     }
   },
+  "moreFilters": {
+    "title": "Bộ lọc khác",
+    "titleOn": "Bộ lọc khác ({{total}})"
+  },
   "version": {
     "label": "Version",
     "value": {
@@ -59,8 +63,6 @@
     "label": "Nhãn",
     "none": "—",
     "all": "Tất cả",
-    "moreFilters": "Bộ lọc khác",
-    "moreFiltersOn": "Bộ lọc khác ({{total}})",
     "stateValue": {
       "OPEN": "Chưa chốt",
       "CLOSED": "Đã chốt"

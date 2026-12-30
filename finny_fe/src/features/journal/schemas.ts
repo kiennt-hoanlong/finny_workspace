@@ -31,6 +31,7 @@ import type {
   IAccountingLookups,
   IAccountingOverview,
   IAccountingOverviewPeriod,
+  IBookFilterLookups,
   IBookRate,
   ICashFlowLine,
   ICashFlowLinePreview,
@@ -357,6 +358,18 @@ export const accountingLookupsSchema = z.object({
   projects: z.array(codedRefSchema.extend({ subItems: z.array(codedRefSchema) })),
   cashFlowIndicators: z.array(codedRefSchema.extend({ isTotal: z.boolean() })),
 }) satisfies z.ZodType<IAccountingLookups>;
+
+const bookFilterOptionsSchema = z.array(codedRefSchema.extend({ isInUse: z.boolean() }));
+
+/** The FIN-02 and FIN-01 catalogues the filters of the books choose from. */
+export const bookFilterLookupsSchema = z.object({
+  documentTypes: bookFilterOptionsSchema,
+  departments: bookFilterOptionsSchema,
+  expenseItems: bookFilterOptionsSchema,
+  projects: bookFilterOptionsSchema,
+  cashSources: bookFilterOptionsSchema,
+  authors: z.array(userRefSchema),
+}) satisfies z.ZodType<IBookFilterLookups>;
 
 export const employeeLookupsSchema = z.array(
   codedRefSchema.extend({ department: codedRefSchema.nullable(), isResigned: z.boolean() }),

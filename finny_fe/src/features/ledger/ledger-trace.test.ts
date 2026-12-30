@@ -9,6 +9,7 @@ import {
   getLedgerRowState,
   toAccountLedgerPath,
 } from './ledger-trace';
+import { NO_SUB_LEDGER_FILTERS } from './search-params';
 
 import type { IAccountLedger, ILedgerLine } from '@finny/shared';
 
@@ -21,12 +22,15 @@ const GENERAL: ILedgerTraceContext = {
   path: '/ledger/general-ledger?account=acc-331',
   version: EBooksVersion.Original,
   accountId: 'acc-331',
-  partnerId: null,
+  filters: NO_SUB_LEDGER_FILTERS,
   partnerScope: 'kept',
-  cashSourceId: null,
   days: DAYS,
 };
-const SUB: ILedgerTraceContext = { ...GENERAL, kind: 'sub', partnerId: 'pt-150' };
+const SUB: ILedgerTraceContext = {
+  ...GENERAL,
+  kind: 'sub',
+  filters: { ...NO_SUB_LEDGER_FILTERS, partner: 'pt-150' },
+};
 const MISA = { version: EBooksVersion.Misa };
 
 const firstLine = ({ lines: [first] }: IAccountLedger): ILedgerLine => {
@@ -87,8 +91,8 @@ describe('toAccountLedgerPath', () => {
     from: '2027-01-01',
     to: '2027-01-31',
     q: 'thuê',
+    ...NO_SUB_LEDGER_FILTERS,
     partner: 'pt-150',
-    cashSource: null,
     line: null,
     partnerCode: 'posted' as const,
     partnerScope: 'kept' as const,
@@ -107,6 +111,22 @@ describe('toAccountLedgerPath', () => {
         partnerCode: 'current',
       }),
     ).toBe('/ledger/general-ledger?account=acc-331&from=2027-01-01&to=2027-01-31');
+  });
+
+  it('writes what narrows "Sổ chi tiết", each by its own name', () => {
+    const filters = {
+      partner: null,
+      employee: 'emp-12',
+      department: 'd-ktoan',
+      project: 'pj-ocean',
+      expenseItem: 'ei-office',
+      cashSource: 'fs-vcb',
+    };
+    const path = toAccountLedgerPath('sub', { ...PARAMS, ...filters });
+
+    expect(path).toContain(
+      '&employee=emp-12&department=d-ktoan&project=pj-ocean&expenseItem=ei-office&cashSource=fs-vcb&',
+    );
   });
 });
 
@@ -133,11 +153,14 @@ describe('getLedgerOpeningPath', () => {
     );
   });
 
-  it('stays on the cash source over the days before', () => {
-    const source = { ...SUB, partnerId: null, cashSourceId: 'fs-vcb' };
+  it.each([
+    ['cashSource', 'fs-vcb'],
+    ['employee', 'emp-12'],
+  ])('stays on the %s over the days before', (filter, id) => {
+    const narrowed = { ...SUB, filters: { ...NO_SUB_LEDGER_FILTERS, [filter]: id } };
 
-    expect(getLedgerOpeningPath(source, DECEMBER)).toBe(
-      '/ledger/sub-ledger?account=acc-331&cashSource=fs-vcb&from=2026-12-01&to=2026-12-31',
+    expect(getLedgerOpeningPath(narrowed, DECEMBER)).toBe(
+      `/ledger/sub-ledger?account=acc-331&${filter}=${id}&from=2026-12-01&to=2026-12-31`,
     );
   });
 

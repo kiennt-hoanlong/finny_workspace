@@ -11,6 +11,7 @@ import { STORED_FILE_UPLOAD_TIMEOUT_MS } from '@/features/stored-file';
 import { ApiContractError, ApiError, REQUEST_TIMEOUT_MS } from '@/lib';
 import {
   accountingLookupsFixture,
+  bookFilterLookupsFixture,
   bookRateFixture,
   employeeLookupFixture,
   journalEntryCopyFixture,
@@ -32,6 +33,7 @@ import {
   deleteJournalEntry,
   downloadJournalAttachment,
   getAccountingLookups,
+  getBookFilterLookups,
   getBookRate,
   getJournalEntry,
   getJournalEntryCopy,
@@ -277,5 +279,20 @@ describe('reading one entry, and what the form chooses from', () => {
     expect(await getAccountingLookups()).toEqual(accountingLookupsFixture);
     expect(await searchLookupEmployees({ q: 'an nhiên' })).toEqual(employeeLookupFixture);
     expect(asked).toEqual(['?q=an+nhi%C3%AAn']);
+  });
+
+  it('reads what the filters of the books offer, resigned employees too, or one by id', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get('*/accounting/lookups/employees', ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(employeeLookupFixture);
+      }),
+    );
+
+    expect(await getBookFilterLookups()).toEqual(bookFilterLookupsFixture);
+    await searchLookupEmployees({ q: '', includesResigned: true });
+    await searchLookupEmployees({ q: '', id: 'emp-31' });
+    expect(asked).toEqual(['?includesResigned=true', '?id=emp-31']);
   });
 });

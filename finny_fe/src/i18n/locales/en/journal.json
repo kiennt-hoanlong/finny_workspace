@@ -78,6 +78,15 @@
       "add": "+ Add partner \"{{name}}\"",
       "addHint": "No partner matches; this box searches other names too"
     },
+    "filter": {
+      "all": "All",
+      "code": "Code",
+      "name": "Name",
+      "unlisted": "{{label}} not in the list",
+      "resigned": "{{name}} · Resigned",
+      "outOfUse": "{{name}} · Inactive",
+      "closed": "{{name}} · Closed"
+    },
     "attachment": {
       "choose": "Choose files",
       "remove": "Remove",

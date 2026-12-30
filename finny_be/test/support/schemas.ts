@@ -69,6 +69,7 @@ import {
   IApiErrorResponse,
   IApiFieldError,
   IBank,
+  IBookFilterLookups,
   ICodedRef,
   ICompanyCreateOptions,
   ICompanyDeactivationPreview,
@@ -1056,6 +1057,19 @@ export const accountingLookupsSchema = z.strictObject({
   projects: z.array(z.strictObject({ ...codedRefSchema.shape, subItems: z.array(codedRefSchema) })),
   cashFlowIndicators: z.array(z.strictObject({ ...codedRefSchema.shape, isTotal: z.boolean() })),
 }) satisfies z.ZodType<IAccountingLookups>;
+
+const bookFilterOptionsSchema = z.array(
+  z.strictObject({ ...codedRefSchema.shape, isInUse: z.boolean() }),
+);
+
+export const bookFilterLookupsSchema = z.strictObject({
+  documentTypes: bookFilterOptionsSchema,
+  departments: bookFilterOptionsSchema,
+  expenseItems: bookFilterOptionsSchema,
+  projects: bookFilterOptionsSchema,
+  cashSources: bookFilterOptionsSchema,
+  authors: z.array(z.strictObject({ id: z.uuid(), name: z.string() })),
+}) satisfies z.ZodType<IBookFilterLookups>;
 
 export const employeeLookupsSchema = z.array(
   z.strictObject({

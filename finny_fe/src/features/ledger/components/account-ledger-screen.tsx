@@ -44,10 +44,7 @@ interface IAccountLedgerViewProps extends ILedgerScreenSlots {
 /** The page once the periods of the company are known. */
 const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLedgerViewProps) => {
   const { t } = useTranslation('ledger');
-  const { params, setParams, partner, cashSource, days, request, ledger } = useAccountLedger(
-    kind,
-    overview,
-  );
+  const { params, setParams, filters, days, request, ledger } = useAccountLedger(kind, overview);
   const exporter = useAccountLedgerExport();
   useExportErrorToast(exporter);
   const partnerCode = kind === 'sub' ? params.partnerCode : 'current';
@@ -55,10 +52,11 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
   // The ledger of a merged partner is that of the partner kept, unless "Theo mã gốc" or days that
   // were all locked at the merge (QT-37): the field names the partner the ledger is of, whatever
   // the address says.
-  const shownPartnerId = ledger.isPlaceholderData ? partner : (party?.id ?? partner);
-  // The rows of the filter before stay while the next load: they may be of another source.
-  const fundSource = ledger.data?.fundSource ?? null;
-  const shownSource = fundSource?.id === cashSource ? fundSource : null;
+  const keptPartner = ledger.isPlaceholderData ? null : (party?.id ?? null);
+  const shownFilters = {
+    ...filters,
+    partner: filters.partner ? (keptPartner ?? filters.partner) : null,
+  };
 
   return (
     <div className={balanceStyles.screen}>
@@ -83,14 +81,11 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
       {days ? (
         <AccountLedgerFilters
           accountId={params.account}
-          cashSource={shownSource}
-          cashSourceId={cashSource}
           days={days}
-          isLoading={ledger.isFetching}
+          filters={shownFilters}
           kind={kind}
           partner={party}
           partnerCode={params.partnerCode}
-          partnerId={partner ? shownPartnerId : null}
           partnerScope={params.partnerScope}
           q={params.q}
           version={params.version}
@@ -120,9 +115,8 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
             path: toAccountLedgerPath(kind, params),
             version: params.version,
             accountId: request.accountId,
-            partnerId: partner,
+            filters,
             partnerScope: params.partnerScope,
-            cashSourceId: cashSource,
             days,
           }}
         />

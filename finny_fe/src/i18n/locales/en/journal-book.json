@@ -47,6 +47,10 @@
       "clearFilters": "Clear filters"
     }
   },
+  "moreFilters": {
+    "title": "More filters",
+    "titleOn": "More filters ({{total}})"
+  },
   "version": {
     "label": "Version",
     "value": {
@@ -59,8 +63,6 @@
     "label": "Labels",
     "none": "—",
     "all": "All",
-    "moreFilters": "More filters",
-    "moreFiltersOn": "More filters ({{total}})",
     "stateValue": {
       "OPEN": "Not closed",
       "CLOSED": "Closed"

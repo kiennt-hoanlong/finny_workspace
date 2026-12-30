@@ -238,13 +238,23 @@ describe('PartyBalancesPage', () => {
     expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeDisabled();
   });
 
-  it('shows the rows of employees, and the masked payroll row, without a link (QT-59 d)', async () => {
-    const { unmount } = renderPage(`?account=acc-141&${JANUARY}`);
+  it('leads an employee to their sub-ledger as it does a partner (UC 4.9 bước 2)', async () => {
+    renderPage(`?account=acc-141&${JANUARY}`);
     const borrower = await rowOf('NV001 Lê Quốc Bảo');
-    expect(cellsOf(borrower).slice(1)).toEqual(['10.000.000', '', '', '', '10.000.000', '']);
-    expect(within(borrower).queryByRole('link')).not.toBeInTheDocument();
-    unmount();
 
+    expect(cellsOf(borrower).slice(1)).toEqual(['10.000.000', '', '', '', '10.000.000', '']);
+    expect(
+      within(borrower)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/ledger/sub-ledger?account=acc-141&employee=emp-1&from=2027-01-01&to=2027-01-31',
+      '/ledger/sub-ledger?account=acc-141&employee=emp-1&from=2026-12-01&to=2026-12-31',
+      '/ledger/sub-ledger?account=acc-141&employee=emp-1&from=2027-01-01&to=2027-01-31',
+    ]);
+  });
+
+  it('shows the masked payroll row without a link (QT-59 d)', async () => {
     renderPage('?account=acc-3341');
     const masked = await rowOf('Nhân viên (đã ẩn)');
     expect(cellsOf(masked).slice(1)).toEqual(['', '', '', '420.000.000', '', '420.000.000']);
