@@ -1,3 +1,4 @@
+import { uploadFile } from '@/features/stored-file';
 import { apiClient, apiFileClient } from '@/lib';
 
 import {
@@ -16,6 +17,7 @@ import type {
   IReconciliationRunDetail,
   IReconciliationRunListQuery,
   IResolvedDiscrepancies,
+  IUploadedStoredFile,
 } from '@finny/shared';
 
 import type { IPaginatedResponse } from '@/lib';
@@ -72,8 +74,15 @@ export const getOpenDiscrepancies = async (
   );
 
 /**
+ * A file of evidence, kept until a line is marked with it: a PDF, a photo or a workbook of Excel
+ * that can be opened (Bảng 4.13, "Tệp đính kèm").
+ */
+export const uploadEvidenceFile = async (file: File): Promise<IUploadedStoredFile> =>
+  uploadFile(`${RECONCILIATION_PATH}/attachments/upload`, file);
+
+/**
  * "Đánh dấu đã xử lý" (QT-58 a): closes every open line of the same period, account and party, and
- * says how many. The files were kept beforehand with `uploadJournalFile`.
+ * says how many. The files were kept beforehand with `uploadEvidenceFile`.
  */
 export const resolveDiscrepancy = async ({
   discrepancyId,

@@ -3,6 +3,7 @@ import { StorageModule } from '../../storage/storage.module';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { CashFlowMappingLookupModule } from '../cash-flow-mappings/cash-flow-mapping-lookup.module';
+import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ReportLineLookupModule } from '../report-lines/report-line-lookup.module';
 import { JobFailureModule } from '../scheduler/job-failure.module';
@@ -51,6 +52,7 @@ import { JournalEntryReadsController } from './journal-entry-reads.controller';
 import { JournalHistoryService } from './journal-history.service';
 import { JournalNumberingService } from './journal-numbering.service';
 import { JournalPostingService } from './journal-posting.service';
+import { JournalRestatementService } from './journal-restatement.service';
 import { JournalReversalNoticeService } from './journal-reversal-notice.service';
 import { JournalReversalService } from './journal-reversal.service';
 import { JournalRevisionsService } from './journal-revisions.service';
@@ -101,6 +103,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     AccessControlModule,
     AuditLogModule,
     CashFlowMappingLookupModule,
+    FilesModule,
     JobFailureModule,
     NotificationsModule,
     ReportLineLookupModule,
@@ -134,6 +137,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     AccountingLookupsService,
     JournalAccessService,
     JournalCashFlowService,
+    JournalRestatementService,
     JournalEntryCheckService,
     JournalEntryReadService,
     JournalDraftWriterService,

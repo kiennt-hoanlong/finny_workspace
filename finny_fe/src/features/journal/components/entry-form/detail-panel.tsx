@@ -8,7 +8,7 @@ import { PartnerPicker } from '../pickers';
 import { CatalogLookup, EmployeeLookup } from './catalog-lookups';
 import formStyles from './entry-form.module.css';
 import styles from './entry-lines.module.css';
-import { getLineUsage, isAskedFor, isProjectCost } from './line-usage';
+import { isAskedFor, isProjectCost } from './line-usage';
 import { ProjectFields } from './project-fields';
 import { useRefProblems } from './use-ref-problems';
 
@@ -17,7 +17,7 @@ import type { IAccountView } from '@finny/shared';
 import type { ILookupOption } from '@mindra-ui';
 
 import type { TEntrySideFormValues } from '../../form-schemas';
-import type { TLineUsageKey } from './line-usage';
+import type { ILineUsage, TLineUsageKey } from './line-usage';
 import type { ILineCatalogs } from './use-line-catalogs';
 import type { IPartnerBox } from './use-line-partners';
 
@@ -26,7 +26,9 @@ interface IDetailPanelProps {
   values: TEntrySideFormValues;
   /** Of the line: it says which boxes have to be filled, and which fund sources are listed. */
   account: IAccountView | undefined;
-  /** The boxes to show, in order: those the account uses and the row of the table does not edit. */
+  /** The boxes of the line. */
+  usage: ILineUsage;
+  /** Those to show here, in order: the ones the row of the table does not edit. */
   boxes: TLineUsageKey[];
   catalogs: ILineCatalogs;
   onChange: (patch: Partial<TEntrySideFormValues>) => void;
@@ -43,6 +45,7 @@ export const DetailPanel = ({
   title,
   values,
   account,
+  usage,
   boxes,
   catalogs,
   onChange: change,
@@ -50,7 +53,7 @@ export const DetailPanel = ({
 }: IDetailPanelProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
-  const getRefProblem = useRefProblems(values, getLineUsage(account));
+  const getRefProblem = useRefProblems(values, usage);
   const getProblem = (box: TLineUsageKey): string | undefined =>
     box === 'dueDate' ? undefined : getRefProblem(box);
   const getErrorId = (box: TLineUsageKey): string | undefined =>

@@ -41,3 +41,8 @@
 .contra {
   width: 8.75rem;
 }
+
+/* A line the posting was refused for: the red text of the form (Figma 743:109814). */
+.refused > td {
+  color: var(--mindra-destructive);
+}

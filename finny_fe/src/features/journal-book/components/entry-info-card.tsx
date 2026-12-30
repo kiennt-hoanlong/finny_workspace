@@ -9,6 +9,8 @@ import { EntryFieldRows } from './entry-field-rows';
 
 import type { TFunction } from 'i18next';
 
+import type { TEntryFieldName } from '@/features/journal';
+
 import type { IEntrySlotProps } from './entry-detail-slots';
 import type { IEntryField, IEntryFieldRow } from './entry-field-rows';
 
@@ -34,13 +36,19 @@ const peopleFields = (
         { label: t('entry.info.postedAt'), value: formatMoment(entry.postedAt) },
       ];
 
+interface IEntryInfoCardProps extends IEntrySlotProps {
+  /** What a posting was refused for: each is marked in red. */
+  refusedFields?: readonly TEntryFieldName[];
+}
+
 /**
  * "Thông tin chung" of an entry (Figma 1475:262667, D9 of the plan): the days and the document on
  * the first two rows as the design draws them, the people on a third, as the cancelled entry
  * draws them.
  */
-export const EntryInfoCard = ({ entry }: IEntrySlotProps) => {
+export const EntryInfoCard = ({ entry, refusedFields = [] }: IEntryInfoCardProps) => {
   const { t } = useTranslation('journalBook');
+  const isRefused = (name: TEntryFieldName): boolean => refusedFields.includes(name);
   const expected = entry.expectedDocumentNumber
     ? t('entry.info.expectedNumber', { number: entry.expectedDocumentNumber })
     : null;
@@ -48,20 +56,37 @@ export const EntryInfoCard = ({ entry }: IEntrySlotProps) => {
     {
       id: 'days',
       fields: [
-        { label: t('entry.info.postingDate'), value: formatIsoAsVnDate(entry.postingDate) },
+        {
+          label: t('entry.info.postingDate'),
+          value: formatIsoAsVnDate(entry.postingDate),
+          isRefused: isRefused('postingDate'),
+        },
         {
           label: t('entry.info.documentDate'),
           value: entry.documentDate ? formatIsoAsVnDate(entry.documentDate) : null,
+          isRefused: isRefused('documentDate'),
         },
-        { label: t('entry.info.documentType'), value: entry.documentType?.name },
+        {
+          label: t('entry.info.documentType'),
+          value: entry.documentType?.name,
+          isRefused: isRefused('documentTypeId'),
+        },
       ],
     },
     {
       id: 'document',
       fields: [
-        { label: t('entry.info.documentNumber'), value: entry.documentNumber ?? expected },
+        {
+          label: t('entry.info.documentNumber'),
+          value: entry.documentNumber ?? expected,
+          isRefused: isRefused('documentNumber'),
+        },
         { label: t('entry.info.kind'), value: t(`entry.kind.${entry.kind}`) },
-        { label: t('entry.info.currency'), value: entry.currencyCode },
+        {
+          label: t('entry.info.currency'),
+          value: entry.currencyCode,
+          isRefused: isRefused('currencyCode'),
+        },
       ],
     },
     { id: 'people', fields: peopleFields(entry, t) },

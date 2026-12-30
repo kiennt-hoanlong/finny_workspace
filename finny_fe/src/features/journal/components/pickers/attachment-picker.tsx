@@ -26,9 +26,9 @@ interface IAttachmentPickerProps {
 
 /**
  * "Chọn tệp" with the files chosen under it, each with "Bỏ tệp" (Figma 4.13 "Xử lý chênh lệch",
- * 4.2 "Tệp đính kèm"). Several files are taken at once, of any kind (FIN-21 UC 4.5 Bảng 4.5). What
- * could not be taken is said under the list; after a lost connection "Tải lại" opens the choice of
- * files again (MSG-CHUNG-35).
+ * 4.2 "Tệp đính kèm"). Several files are taken at once, of the kinds `useAttachmentUploads` was told
+ * of. What could not be taken is said under the list; after a lost connection "Tải lại" opens the
+ * choice of files again (MSG-CHUNG-35).
  */
 export const AttachmentPicker = ({
   uploads,

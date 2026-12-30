@@ -517,6 +517,7 @@ export class JournalAmendService {
       origin: entry.origin,
       saved: toSavedReferences(entry),
       savedBookRates: toSavedBookRates(entry),
+      postedPartnerIds: uniqueIds(entry.lines.map(({ partnerId }) => partnerId)),
       lockPeriodIds: [entry.periodId],
       attachedFileCount: candidate.attachments.length,
     });

@@ -14,6 +14,7 @@ import type { TPostingSuggestion } from '@finny/shared';
 import type { TEntryFormValues } from '../../form-schemas';
 import type { TEntryFormApi, TEntryLinesApi } from './use-entry-lines';
 import type { TEntryPairsApi } from './use-entry-pairs';
+import type { TLinePartnersApi } from './use-line-partners';
 
 /** The accounts of one column, each once, apart by commas (D14). */
 const joinCodes = (codes: string[]): string => [...new Set(codes)].join(', ');
@@ -28,6 +29,7 @@ interface IPostingSuggestionsCardProps {
   values: TEntryFormValues;
   lines: TEntryLinesApi;
   pairs: TEntryPairsApi;
+  partners: TLinePartnersApi;
 }
 
 /**
@@ -39,9 +41,10 @@ export const PostingSuggestionsCard = ({
   values,
   lines,
   pairs,
+  partners,
 }: IPostingSuggestionsCardProps) => {
   const { t } = useTranslation('journal');
-  const { suggestions, apply } = usePostingSuggestions({ form, values, lines, pairs });
+  const { suggestions, apply } = usePostingSuggestions({ form, values, lines, pairs, partners });
   if (suggestions.length === 0) return null;
 
   return (

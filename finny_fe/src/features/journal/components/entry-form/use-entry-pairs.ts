@@ -20,14 +20,13 @@ const toRef = ({ id, code, name }: ICodedRef): ICodedRef => ({ id, code, name })
  */
 export const useEntryPairs = (form: TEntryFormApi, values: TEntryPairFormValues[]) => {
   const { control, getValues, setValue } = form;
-  const { isSubmitted } = form.formState;
   const rows = useFieldArray({ control, name: 'pairs', keyName: 'rowKey' });
 
   const change = (index: number, patch: Partial<TEntryPairFormValues>): void => {
     const pair = getValues(`pairs.${index}`);
     setValue(`pairs.${index}`, settleStoppedPair(pair, { ...pair, ...patch }), {
       shouldDirty: true,
-      shouldValidate: isSubmitted,
+      shouldValidate: form.formState.isSubmitted,
     });
   };
 

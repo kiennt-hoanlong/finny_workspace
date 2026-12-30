@@ -45,16 +45,21 @@ const ForeignCells = ({ line }: { line: IJournalEntryLine }) => {
 interface IEntryLineRowProps {
   line: IJournalEntryLine;
   isMarked: boolean;
+  isRefused: boolean;
   isForeign: boolean;
 }
 
 /** One line, read only. A partner shows its code as drawn, the name in its tooltip. */
-const EntryLineRow = ({ line, isMarked, isForeign }: IEntryLineRowProps) => {
+const EntryLineRow = ({ line, isMarked, isRefused, isForeign }: IEntryLineRowProps) => {
   const { t } = useTranslation('journalBook');
 
   return (
     // The line a trace came for is marked as a selected row, and scrolled to.
-    <GridRow ref={isMarked ? showOnScreen : undefined} isSelected={isMarked || undefined}>
+    <GridRow
+      ref={isMarked ? showOnScreen : undefined}
+      className={cn(isRefused && styles.refused)}
+      isSelected={isMarked || undefined}
+    >
       <GridCell>{line.lineNo}</GridCell>
       <GridCell title={line.account.name}>{line.account.code}</GridCell>
       {isForeign ? <ForeignCells line={line} /> : null}
@@ -82,6 +87,8 @@ interface IEntryLinesTableProps {
   currencyCode: string;
   /** The id of the line a trace came for: it is marked. */
   markedLineId?: string | null;
+  /** The lines a posting was refused for: their text is red, as on the form. */
+  refusedLineNos?: readonly number[];
 }
 
 /**
@@ -89,7 +96,12 @@ interface IEntryLinesTableProps {
  * three more for an entry in a foreign currency (Figma 1823:72143). UF-2 shows a snapshot of an
  * entry with it too. It scrolls sideways where the page is narrower.
  */
-export const EntryLinesTable = ({ lines, currencyCode, markedLineId }: IEntryLinesTableProps) => {
+export const EntryLinesTable = ({
+  lines,
+  currencyCode,
+  markedLineId,
+  refusedLineNos = [],
+}: IEntryLinesTableProps) => {
   const { t } = useTranslation(['journalBook', 'journal']);
   const isForeign = currencyCode !== ACCOUNTING_CURRENCY;
   const totalDebit = sumDong(lines.map(({ debit }) => debit));
@@ -144,6 +156,7 @@ export const EntryLinesTable = ({ lines, currencyCode, markedLineId }: IEntryLin
               key={line.id}
               isForeign={isForeign}
               isMarked={line.id === markedLineId}
+              isRefused={refusedLineNos.includes(line.lineNo)}
               line={line}
             />
           ))}

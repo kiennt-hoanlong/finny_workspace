@@ -416,8 +416,8 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
       const issues = findAmendIssues(
         [
           {
-            code: EJournalIssueCode.DocumentNumberDuplicate,
-            severity: WARNING,
+            code: EJournalIssueCode.DocumentSequenceClosed,
+            severity: ERROR,
             field: 'documentNumber',
           },
           {
@@ -446,6 +446,17 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
           severity: ERROR,
           params: { missing: ['documentDate'] },
         },
+      ]);
+    });
+
+    it('refuses partners the kept number cannot be used for (QT-09 c)', () => {
+      const repeated = {
+        code: EJournalIssueCode.DocumentNumberDuplicate,
+        field: 'documentNumber',
+        params: { cycleKey: '2027' },
+      };
+      expect(findAmendIssues([{ ...repeated, severity: WARNING }], normal)).toEqual([
+        { ...repeated, severity: ERROR },
       ]);
     });
 

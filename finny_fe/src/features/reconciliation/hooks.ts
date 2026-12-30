@@ -6,7 +6,12 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { journalEntryKeys } from '@/features/journal';
 import { hasErrorCode } from '@/lib';
 
-import { downloadDiscrepancyAttachment, recalculateBalances, resolveDiscrepancy } from './api';
+import {
+  downloadDiscrepancyAttachment,
+  recalculateBalances,
+  resolveDiscrepancy,
+  uploadEvidenceFile,
+} from './api';
 import {
   openDiscrepancyListOptions,
   reconciliationKeys,
@@ -70,6 +75,9 @@ export const useReconciliationRunQuery = (
   useRefreshWhenRunStops(result.data);
   return result;
 };
+
+/** Only keeps the file: no line changes until it is marked with the file in its list. */
+export const useUploadEvidenceFileMutation = () => useMutation({ mutationFn: uploadEvidenceFile });
 
 /**
  * "Đánh dấu đã xử lý": answers how many lines it closed. A line someone else closed first, or that

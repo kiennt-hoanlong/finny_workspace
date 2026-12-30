@@ -74,8 +74,24 @@ describe('FileUploadsService (FIN-13 model: a route a module, a purpose a route)
       mentions: ['a.pdf'],
     });
     expect(await refuse(UploadFileInvalid)).toMatchObject({ status: 400, code: UploadFileInvalid });
-    expect(findDocumentRefusal).toHaveBeenLastCalledWith('a.pdf', file.buffer);
+    expect(findDocumentRefusal).toHaveBeenLastCalledWith('a.pdf', file.buffer, document);
     expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('a form that takes workbooks too says so to the check (FIN-13 UC 4.13)', async () => {
+    const evidence = {
+      purpose: EStoredFilePurpose.ReconciliationEvidence,
+      module: null,
+      isDocument: true,
+      takesWorkbooks: true,
+    };
+    await service.upload(user, file, evidence, request);
+    expect(findDocumentRefusal).toHaveBeenCalledWith(
+      'a.pdf',
+      file.buffer,
+      expect.objectContaining({ takesWorkbooks: true }),
+    );
+    expect(upload).toHaveBeenCalledTimes(1);
   });
 
   it('a file that could not be checked is not kept, and the reason stays here', async () => {

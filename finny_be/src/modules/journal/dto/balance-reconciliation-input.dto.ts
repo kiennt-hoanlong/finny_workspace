@@ -100,7 +100,7 @@ export class ResolveDiscrepancyDto implements IResolveDiscrepancyInput {
     format: 'uuid',
     isArray: true,
     maxItems: DISCREPANCY_ATTACHMENT_MAX_COUNT,
-    description: 'Files the caller kept with POST /journal-entries/attachments/upload',
+    description: 'Files the caller kept with POST /balance-reconciliation/attachments/upload',
   })
   @IsArray()
   @ArrayUnique()

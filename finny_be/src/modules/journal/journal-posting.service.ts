@@ -7,25 +7,22 @@ import {
   EDocumentNumberSource,
   EJournalEntryKind,
   EJournalEntryStatus,
+  EJournalIssueSeverity,
   EManualEntryControl,
   EMissingAttachmentReason,
   IJournalIssue,
   IJournalNotice,
-  IPostedJournalEntry,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
-import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { fromDateColumn } from '../../database/date-column';
-import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
 import { mergeDocumentInfoIssues } from './journal-entry-draft.rules';
-import { JournalEntryReadService } from './journal-entry-read.service';
 import {
   SAVED_ENTRY_SELECT,
   toLineInput,
@@ -37,7 +34,12 @@ import { findPostingIssues, sortJournalIssues } from './journal-issue.rules';
 import { composeCycle } from './journal-numbering.rules';
 import { IPostingNumbering, JournalNumberingService } from './journal-numbering.service';
 import { composePostAudit } from './journal-posting-audit';
-import { composeAttachmentNotices, composeNumberNotices } from './journal-posting-notice.rules';
+import {
+  composeAttachmentNotices,
+  composeNumberNotices,
+  composeRepeatedNumberNotices,
+} from './journal-posting-notice.rules';
+import { JournalRestatementService } from './journal-restatement.service';
 import { JournalReversalNoticeService } from './journal-reversal-notice.service';
 import { LedgerBalanceService } from './ledger-balance.service';
 import { isAttachmentRequired } from './ledger-catalog.rules';
@@ -92,6 +94,9 @@ interface IPostingNumbers {
   notices: IJournalNotice[];
 }
 
+const partnerIdsOf = ({ lines }: Pick<TSavedEntry, 'lines'>): string[] =>
+  uniqueIds(lines.map(({ partnerId }) => partnerId));
+
 /**
  * Posting a saved draft (UC 4.4, data-design 5.2), always inside `LedgerWriteService.run`: the lock
  * of the books first, then the entry row, then the period, the accounts, the fund sources and the
@@ -106,21 +111,11 @@ export class JournalPostingService {
     private readonly numbering: JournalNumberingService,
     private readonly balances: LedgerBalanceService,
     private readonly cashFlow: JournalCashFlowService,
-    private readonly read: JournalEntryReadService,
     private readonly suggestionStats: PostingSuggestionStatsService,
     private readonly reversalNotice: JournalReversalNoticeService,
     private readonly postingNames: EmployeePostingNameService,
+    private readonly restatement: JournalRestatementService,
   ) {}
-
-  /** Route 2.1: posts a saved draft, then answers it as its author now reads it. */
-  async postEntry(
-    user: IAuthUser,
-    ask: { id: string; version: number },
-    audit: IAuditContext,
-  ): Promise<IPostedJournalEntry> {
-    const notices = await this.post(workingCompanyOf(user), ask, audit, user.id);
-    return { entry: await this.read.readView(user, ask.id), notices };
-  }
 
   /** The posting itself: route 2.1, and the second transaction of "Lưu và ghi sổ" (5.3). */
   async post(
@@ -391,7 +386,7 @@ export class JournalPostingService {
       documentDate: entry.documentDate === null ? null : fromDateColumn(entry.documentDate),
     });
     const references = await this.catalog.readLineReferences(tx, companyId, {
-      partnerIds: uniqueIds(entry.lines.map(({ partnerId }) => partnerId)),
+      partnerIds: partnerIdsOf(entry),
       employeeIds: uniqueIds(entry.lines.map(({ employeeId }) => employeeId)),
       departmentIds: uniqueIds(entry.lines.map(({ departmentId }) => departmentId)),
       expenseItemIds: uniqueIds(entry.lines.map(({ expenseItemId }) => expenseItemId)),
@@ -442,6 +437,12 @@ export class JournalPostingService {
       isCurrencyActive: await this.catalog.isCurrencyActive(tx, entry.currencyCode),
       saved: toSavedReferences(entry),
     });
+    const restatementIssues = await this.restatement.findIssues(
+      tx,
+      companyId,
+      entry,
+      facts.accounts,
+    );
     const { document } = facts.numbering;
     const numberIssues =
       entry.documentTypeId === null || documentDate === null || document === null
@@ -453,10 +454,17 @@ export class JournalPostingService {
             documentTypeId: entry.documentTypeId,
             documentDate,
             documentNumber: entry.documentNumber,
+            partnerIds: partnerIdsOf(entry),
             lookup: document,
             posting: true,
           });
-    return sortJournalIssues(mergeDocumentInfoIssues([...entryIssues, ...numberIssues]));
+    return sortJournalIssues(
+      mergeDocumentInfoIssues([
+        ...entryIssues,
+        ...restatementIssues.map((issue) => ({ ...issue, severity: EJournalIssueSeverity.Error })),
+        ...numberIssues,
+      ]),
+    );
   }
 
   /** Steps 5 and 6: the document number (QT-10), then the entry number (D-04). */
@@ -491,6 +499,15 @@ export class JournalPostingService {
       documentSequenceId = issued.sequenceId;
       documentCycleKey = issued.cycleKey;
       notices.push(...composeNumberNotices(entry.expectedDocumentNumber, issued.number));
+    } else {
+      const number = { documentTypeId, cycleKey: documentCycleKey, documentNumber };
+      const { repeats } = await this.numbering.findNumberUse(tx, actor.companyId, {
+        ...number,
+        entryId: entry.id,
+        origin: entry.origin,
+        partnerIds: partnerIdsOf(entry),
+      });
+      notices.push(...composeRepeatedNumberNotices(repeats, number));
     }
     const [issuedEntry] = await this.numbering.issueEntryNumbers(tx, actor.companyId, {
       postingDate: fromDateColumn(entry.postingDate),

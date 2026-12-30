@@ -120,6 +120,7 @@ const FILE_UPLOAD_PATHS = [
   '/approvals/attachments/upload',
   '/payroll-imports',
   '/accounting-regulations/attachments/upload',
+  '/balance-reconciliation/attachments/upload',
 ];
 
 /** Uploads for the caller's own record: taken from someone with no working company too. */

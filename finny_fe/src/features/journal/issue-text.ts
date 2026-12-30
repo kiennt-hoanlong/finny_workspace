@@ -85,7 +85,7 @@ const getAmountKey = ({ pairNo, field }: IJournalIssue) => {
 };
 
 /** The numbering cycle as the design says it: "năm 2027", "tháng 03/2027"; empty for one sequence. */
-const nameCycle = (t: TFunction<'journal'>, cycleKey: string): string => {
+export const nameCycle = (t: TFunction<'journal'>, cycleKey: string): string => {
   if (/^\d{4}$/.test(cycleKey)) return t('entryForm.issue.cycleYear', { year: cycleKey });
   if (/^\d{4}-\d{2}$/.test(cycleKey)) {
     return t('entryForm.issue.cycleMonth', { month: asPeriod(cycleKey) });
@@ -182,6 +182,9 @@ export const formatJournalIssue = (
       return field && isEntryReference(field)
         ? t(ENTRY_REFERENCE_KEYS[field], { reference })
         : null;
+    // UC 4.4, câu 6i (QT-24).
+    case EJournalIssueCode.RestatedYearNotIssued:
+      return t('entryForm.issue.RESTATED_YEAR_NOT_ISSUED', { year: asText(params.fiscalYear) });
     case EJournalIssueCode.LineAccountNotPostable: {
       const substitute = asText(params.substituteCode);
       return substitute

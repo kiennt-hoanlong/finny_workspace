@@ -426,26 +426,13 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       await expect(add(draft(ofSource))).resolves.toBeDefined();
     });
 
-    it('uses a document number once among the entries made by hand that are in the books', async () => {
+    it('uses a document number the system gave once among the entries made by hand in the books', async () => {
       const number = { documentNumber: 'PKT-2027-00007' };
-      const typed = {
-        documentNumber: 'HD-0001',
-        documentNumberSource: EDocumentNumberSource.Manual,
-      };
+      const typed = { ...number, documentNumberSource: EDocumentNumberSource.Manual };
       const taken = /Unique constraint failed.*documentNumber/s;
-      const leave = (id: string, status: EJournalEntryStatus) =>
-        app.prisma.journalEntry.update({
-          where: { id },
-          data:
-            status === EJournalEntryStatus.Cancelled
-              ? { status, cancelledAt: new Date(), cancelReason: 'Lập trùng' }
-              : { status },
-        });
       const given = await add(posted(number));
-      const first = await add(posted(typed));
 
       await expect(add(posted(number))).rejects.toThrow(taken);
-      await expect(add(posted(typed))).rejects.toThrow(taken);
 
       // A draft, another numbering cycle and another company do not meet it.
       await expect(
@@ -454,11 +441,16 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       await expect(add(posted({ ...number, documentCycleKey: '2028' }))).resolves.toBeDefined();
       await expect(add(posted(number, await openBooks()))).resolves.toBeDefined();
 
-      // A number the system gave stays taken after its entry is reversed; a typed one is free again.
-      await leave(given.id, EJournalEntryStatus.Reversed);
-      await expect(add(posted(number))).rejects.toThrow(taken);
-      await leave(first.id, EJournalEntryStatus.Cancelled);
+      // Nor does a typed one, which entries of different partners share: the backend checks it.
       await expect(add(posted(typed))).resolves.toBeDefined();
+      await expect(add(posted(typed))).resolves.toBeDefined();
+
+      // The number stays taken after its entry is reversed.
+      await app.prisma.journalEntry.update({
+        where: { id: given.id },
+        data: { status: EJournalEntryStatus.Reversed },
+      });
+      await expect(add(posted(number))).rejects.toThrow(taken);
     });
 
     it('QT-18 keeps one entry in force per posting run of a source voucher', async () => {

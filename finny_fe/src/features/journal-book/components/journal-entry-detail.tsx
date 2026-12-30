@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
+import { useRefusedPlaces } from '@/features/journal';
 
 import { useJournalEntryParams } from '../use-journal-entry-params';
 import { BookPageHeader } from './book-page-header';
@@ -31,6 +32,7 @@ export const JournalEntryDetail = ({ entry, slots = {} }: IJournalEntryDetailPro
   const { t } = useTranslation('journalBook');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
   const [{ line }] = useJournalEntryParams();
+  const refused = useRefusedPlaces(entry);
   const { banners = [], revisions: Revisions } = slots;
   // A draft has no number yet: its title and line say so, as its design draws them.
   const title = entry.entryNumber
@@ -51,8 +53,8 @@ export const JournalEntryDetail = ({ entry, slots = {} }: IJournalEntryDetailPro
       {banners.map((Banner) => (
         <Banner key={slotKey(Banner)} entry={entry} />
       ))}
-      <EntryInfoCard entry={entry} />
-      <EntryLinesCard entry={entry} markedLineId={line} />
+      <EntryInfoCard entry={entry} refusedFields={refused.fields} />
+      <EntryLinesCard entry={entry} markedLineId={line} refusedLineNos={refused.lineNos} />
       <EntryAttachmentsCard actions={slots.attachmentActions} entry={entry} />
       <EntryRelatedCard entry={entry} />
       <EntryCashFlowCard actions={slots.cashFlowActions} entry={entry} />

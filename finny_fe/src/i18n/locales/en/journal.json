@@ -238,7 +238,8 @@
       "LINE_FOREIGN_CASH_IN_DONG": "Line {{lineNo}}: account {{accountCode}} is only used in a foreign currency while the entry is in VND. Change the currency of the entry to a foreign one",
       "PAIR_INVALID": "Line {{lineNo}}: each pair needs a debit account, a credit account and an amount above 0",
       "LINE_AMOUNT_TOO_LONG": "{{field}} is a whole number of dong with at most {{max}} digits. Enter it again",
-      "LINE_FOREIGN_AMOUNT_TOO_LONG": "The foreign amount has at most {{max}} digits before its decimals. Enter it again"
+      "LINE_FOREIGN_AMOUNT_TOO_LONG": "The foreign amount has at most {{max}} digits before its decimals. Enter it again",
+      "RESTATED_YEAR_NOT_ISSUED": "The financial statements of {{year}} are not issued yet, so nothing is posted through account 4211. Correct it in the books of {{year}} itself, or enter the issue date in Catalogs › Years and periods if they are issued"
     },
     "mode": {
       "label": "Entry mode",
@@ -327,14 +328,19 @@
         "CONTRACT_RATE": "The entry uses a contract rate without the foreign exchange contract, so it is labelled Missing file"
       },
       "refusedTitle": "The entry was not posted",
+      "unknownTitle": "It is not known whether the entry was posted",
       "refusedListTitle": "The entry was not posted. Fix the following, then post again:",
+      "ofDraft": "{{title}} · {{description}}",
+      "refusedAway": "Open the entry again and press Post to see why",
       "notDraftTitle": "Cannot post again",
-      "notDraft": "The entry has already been posted. Reload the page to see it.",
+      "notDraft": "The entry has already been posted. Reload the page to see it",
       "chiefAccountantMissing": "{{company}} has no chief accountant named. Ask an administrator at Hoàn Long to name one on the Companies screen, then post",
-      "failed": "Posting failed: the entry is still a draft and no balance changed. Try again in a few minutes.",
+      "failed": "The entry was not posted and nothing has changed. Please try again",
       "reassigned": "The document number is {{assignedNumber}}, not the expected {{expectedNumber}}, which another entry took",
       "postedReassigned": "Entry {{entryNumber}} posted. The document number is {{assignedNumber}}, not the expected {{expectedNumber}}, which another entry took",
-      "cashFlowSplitReset": "Line {{lineNo}} changed its amount, account or contra partner, so its cash flow split was dropped and the line is back on the indicator the system assigns"
+      "numberRepeated": "Document number {{number}} is already used on entry {{entryNumber}} of another partner, in the numbering cycle {{cycle}}. Check that the document was not entered twice",
+      "numberRepeatedAny": "Document number {{number}} is already used on entry {{entryNumber}} of another partner. Check that the document was not entered twice",
+      "cashFlowSplitReset": "The amount of the cash line changed, so its split by indicator was dropped. Split it again in the Cash flow card"
     }
   }
 }

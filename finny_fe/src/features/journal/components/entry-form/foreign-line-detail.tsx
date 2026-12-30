@@ -5,7 +5,7 @@ import { GridCell, GridRow } from '@mindra-ui';
 import { DetailPanel } from './detail-panel';
 import styles from './entry-lines.module.css';
 import { LineDescriptionField } from './line-description-field';
-import { getLineUsage } from './line-usage';
+import { getShownBoxes } from './line-usage';
 import { showRowDetail } from './show-on-screen';
 
 import type { IAccountView } from '@finny/shared';
@@ -40,7 +40,7 @@ export const ForeignLineDetail = ({
   span,
 }: IForeignLineDetailProps) => {
   const { t } = useTranslation('journal');
-  const usage = getLineUsage(account);
+  const usage = getShownBoxes(line.account, account);
   return (
     <GridRow>
       <GridCell colSpan={span}>
@@ -52,6 +52,7 @@ export const ForeignLineDetail = ({
             onChange={(patch) => lines.change(index, patch)}
             partnerBox={partners.getBox(account, (partner) => lines.changePartner(index, partner))}
             title={t('entryForm.foreign.detailTitle', { lineNo: index + 1 })}
+            usage={usage}
             values={line}
           />
           <LineDescriptionField
