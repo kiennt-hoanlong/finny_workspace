@@ -16,6 +16,13 @@ export interface IReadCell {
 /** Excel on a Mac may save accents apart from their letter; two spaces look like one. */
 export const tidyText = (text: string): string => text.normalize('NFC').replace(/\s+/g, ' ').trim();
 
+/**
+ * "Tải tệp lỗi" puts an apostrophe before a text that Excel would take for a formula, "- Trả nợ",
+ * and it stays in the cell: the file corrected gives the text back. One typed in Excel is no part
+ * of its cell.
+ */
+const withoutGuard = (text: string): string => text.replace(/^'(?=[=+\-@])/, '');
+
 const DAY_LENGTH = 'YYYY-MM-DD'.length;
 
 /**
@@ -36,12 +43,12 @@ const dayOf = (cell: TWorkbookCell | undefined): string | null => {
 export const readText = (cell: TWorkbookCell | undefined): string => {
   if (cell === null || cell === undefined || isBrokenCell(cell)) return '';
   const day = dayOf(cell);
-  return tidyText(day === null ? String(cell) : formatDay(day));
+  return tidyText(day === null ? withoutGuard(String(cell)) : formatDay(day));
 };
 
 /** As typed, but for the spaces around it: the number of a document is kept as MISA has it. */
 export const readTextAsTyped = (cell: TWorkbookCell | undefined): string =>
-  typeof cell === 'string' ? cell.normalize('NFC').trim() : readText(cell);
+  typeof cell === 'string' ? withoutGuard(cell.normalize('NFC').trim()) : readText(cell);
 
 const DAY_TEXT = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
 

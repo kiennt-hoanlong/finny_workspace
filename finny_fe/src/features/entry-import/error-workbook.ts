@@ -1,6 +1,6 @@
 import { ENTRY_IMPORT_TEMPLATE_COLUMNS } from '@finny/shared';
 
-import { headerCell, textCell } from '@/lib';
+import { buildErrorRowsWorkbook } from '@/lib';
 
 import { composeSkippedSentences } from './sentences';
 
@@ -11,18 +11,15 @@ import type { TWorkbookSheet } from '@/lib';
 
 import type { IRowSentence } from './types';
 
-type TWorkbookCell = TWorkbookSheet['data'][number][number];
-
-/** Widths of the columns, in characters: those of the template, then "Lỗi". */
-const CELL_WIDTH = 20;
-const FAULT_WIDTH = 80;
-
 /** The headers of the template, so that the file corrected can be taken in as it is. */
-const toHeaderCell = ({ header, isRequired }: (typeof ENTRY_IMPORT_TEMPLATE_COLUMNS)[number]) =>
-  headerCell(isRequired ? `${header}*` : header);
+const COLUMNS = ENTRY_IMPORT_TEMPLATE_COLUMNS.map(({ column, header, isRequired }) => ({
+  key: column,
+  header: isRequired ? `${header}*` : header,
+}));
 
-const toCell = (value: string | number | null): TWorkbookCell =>
-  typeof value === 'number' ? { value, type: Number } : textCell(value);
+/** The cells come in the order of the template. */
+const toNamedCells = (cells: IEntryImportErrorFile['rows'][number]['cells']) =>
+  Object.fromEntries(COLUMNS.map(({ key }, index) => [key, cells[index]]));
 
 const groupByRow = (sentences: readonly IRowSentence[]): Map<number, string[]> => {
   const byRow = new Map<number, string[]>();
@@ -40,21 +37,13 @@ export const buildErrorWorkbook = (
   t: TFunction<'entryImport'>,
 ): TWorkbookSheet[] => {
   const faults = groupByRow(composeSkippedSentences(skipped, t));
-  return [
-    {
-      sheet: t('errorFile.sheet'),
-      stickyRowsCount: 1,
-      columns: [
-        ...ENTRY_IMPORT_TEMPLATE_COLUMNS.map(() => ({ width: CELL_WIDTH })),
-        { width: FAULT_WIDTH },
-      ],
-      data: [
-        [...ENTRY_IMPORT_TEMPLATE_COLUMNS.map(toHeaderCell), headerCell(t('errorFile.column'))],
-        ...rows.map(({ rowNo, cells }) => [
-          ...cells.map(toCell),
-          { value: faults.get(rowNo)?.join('\n'), type: String, wrap: true },
-        ]),
-      ],
-    },
-  ];
+  return buildErrorRowsWorkbook({
+    sheetName: t('errorFile.sheet'),
+    columns: COLUMNS,
+    errorHeader: t('errorFile.column'),
+    rows: rows.map(({ rowNo, cells }) => ({
+      cells: toNamedCells(cells),
+      errors: faults.get(rowNo) ?? [],
+    })),
+  });
 };

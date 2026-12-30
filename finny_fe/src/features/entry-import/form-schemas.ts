@@ -5,10 +5,6 @@ import { getWrongTypeKey } from './issues';
 
 const XLSX_NAME = /\.xlsx$/i;
 
-/** What a browser offers in the file dialog of "Tệp Excel". */
-export const ENTRY_FILE_ACCEPT =
-  '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-
 /** 2a: what the name and the size of a file tell. What only reading it tells comes from the backend. */
 const findFileError = ({ name, size }: File): string | null => {
   if (!XLSX_NAME.test(name)) return `entryImport:${getWrongTypeKey(name)}`;

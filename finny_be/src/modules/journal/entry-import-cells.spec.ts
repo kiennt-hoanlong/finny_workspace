@@ -17,6 +17,19 @@ describe('readText', () => {
   });
 });
 
+describe('a text that Excel would take for a formula', () => {
+  it('comes back from an error file without the apostrophe put before it there', () => {
+    expect(readText("'- Trả nợ")).toBe('- Trả nợ');
+    expect(readTextAsTyped("'-001")).toBe('-001');
+    expect(readAmount("'-500")).toEqual({ text: '-500', value: null });
+  });
+
+  it('keeps an apostrophe that stands before anything else', () => {
+    expect(readText("'s-Hertogenbosch")).toBe("'s-Hertogenbosch");
+    expect(readText('- Trả nợ')).toBe('- Trả nợ');
+  });
+});
+
 describe('a cell that shows an error', () => {
   it('reads as an empty one, which its row tells it apart from', () => {
     const cell = { error: '#N/A' };

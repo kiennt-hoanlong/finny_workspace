@@ -1,8 +1,9 @@
-import { useId, useRef } from 'react';
+import { useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
-import { useHoldEscape } from '@/lib';
+import { WorkbookFileBox } from '@/features/stored-file';
+import { reopenFileBox, useFocusAfterSend, useHoldEscape } from '@/lib';
 import {
   Button,
   Dialog,
@@ -17,7 +18,6 @@ import {
 
 import { useEntryTemplateDownload } from '../use-entry-template-download';
 import { useImportEntriesForm } from '../use-import-entries-form';
-import { EntryFileField } from './entry-file-field';
 import styles from './import-entries-dialog.module.css';
 
 import type { IEntryImportCheckRef } from '@finny/shared';
@@ -31,25 +31,20 @@ interface IImportEntriesDialogProps {
 /**
  * Dialog "Nhập bút toán" (design 4.17 bước 2; UC 4.17 bước 1 and 2): 640px wide, a rule under the
  * title, the file, "Tải mẫu tệp", then "Hủy" and "Nhập". It stays open while the file is sent, and
- * on a refusal, which is told under the file.
+ * on a refusal, which is told under the file. A file that did not get through is chosen again:
+ * "Nhập" is "Tải lại" until it is.
  */
 export const ImportEntriesDialog = ({ onClose, onChecked }: IImportEntriesDialogProps) => {
   const { t } = useTranslation(['entryImport', 'common']);
   const fileId = useId();
-  const fileInput = useRef<HTMLInputElement>(null);
   const form = useImportEntriesForm(onChecked);
   const template = useEntryTemplateDownload();
   useHoldEscape(form.isPending);
+  useFocusAfterSend(form.isPending);
 
   const errorId = form.errorText ? `${fileId}-error` : undefined;
   const handleOpenChange = (): void => {
     if (!form.isPending) onClose();
-  };
-  // The file box opens again, as `UploadReload` does: a file is never sent again on its own.
-  const handleReload = (): void => {
-    form.startOver();
-    fileInput.current?.focus();
-    fileInput.current?.click();
   };
 
   return (
@@ -64,13 +59,14 @@ export const ImportEntriesDialog = ({ onClose, onChecked }: IImportEntriesDialog
             <FieldLabel className={styles.required} htmlFor={fileId}>
               {t('entryImport:dialog.file.label')}
             </FieldLabel>
-            <EntryFileField
+            <WorkbookFileBox
               errorId={errorId}
               file={form.file}
               id={fileId}
-              inputRef={fileInput}
               isDisabled={form.isPending}
+              isInvalid={Boolean(form.errorText)}
               onChoose={form.chooseFile}
+              placeholder={t('entryImport:dialog.file.choose')}
             />
             <FieldError id={errorId}>{form.errorText}</FieldError>
           </Field>
@@ -92,7 +88,7 @@ export const ImportEntriesDialog = ({ onClose, onChecked }: IImportEntriesDialog
           </Button>
           {/* Two buttons, not one that changes: the press on one must not submit as the other. */}
           {form.isConnectionLost ? (
-            <Button key="reload" onClick={handleReload}>
+            <Button key="reload" onClick={() => reopenFileBox(fileId, form.startOver)}>
               {t('common:error.reload')}
             </Button>
           ) : (

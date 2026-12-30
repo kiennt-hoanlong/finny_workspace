@@ -77,10 +77,6 @@ export const SkippedDocuments = ({
   const sentences = useMemo(() => composeSkippedSentences(documents, t), [documents, t]);
   const { items, meta, setPage } = usePagedList(sentences);
 
-  const handleDownload = (): void => {
-    void errorFile.download(source);
-  };
-
   return (
     <>
       <EntrySectionCard
@@ -91,7 +87,7 @@ export const SkippedDocuments = ({
           canReadFile ? (
             <Button
               disabled={errorFile.isDownloading || isStale}
-              onClick={handleDownload}
+              onClick={() => errorFile.download(source)}
               size="sm"
               variant="outline"
             >
