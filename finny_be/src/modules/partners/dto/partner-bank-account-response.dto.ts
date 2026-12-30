@@ -29,7 +29,7 @@ export class PartnerBankAccountResponseDto implements IPartnerBankAccountView {
   @ApiProperty({
     example: '0011004567890',
     description:
-      'Digits only, or letters and digits at "Ngân hàng nước ngoài". A person\'s shows its last 4 characters (QT-34).',
+      "Letters without marks, in upper case, and digits (QT-27.1 b). A person's shows its last 4 characters (QT-34).",
   })
   accountNo!: string;
 

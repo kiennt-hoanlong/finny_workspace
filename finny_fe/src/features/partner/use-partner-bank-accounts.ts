@@ -11,7 +11,7 @@ import {
 import { isPartnerRemoved } from './partner-error-text';
 import { bankListOptions, partnerBankAccountListOptions, partnerKeys } from './queries';
 
-import type { IPartnerBankAccount } from '@finny/shared';
+import type { ISavedPartnerBankAccount } from '@finny/shared';
 
 import type { IUpdatePartnerBankAccountVariables } from './types';
 
@@ -65,11 +65,12 @@ const useBankAccountWrite = <TVariables extends { partnerId: string }, TWritten>
   });
 };
 
-export const useCreatePartnerBankAccountMutation = (onDone: (added: IPartnerBankAccount) => void) =>
-  useBankAccountWrite(createPartnerBankAccount, onDone);
+export const useCreatePartnerBankAccountMutation = (
+  onDone: (added: ISavedPartnerBankAccount) => void,
+) => useBankAccountWrite(createPartnerBankAccount, onDone);
 
 export const useUpdatePartnerBankAccountMutation = (
-  onDone: (saved: IPartnerBankAccount, sent: IUpdatePartnerBankAccountVariables) => void,
+  onDone: (saved: ISavedPartnerBankAccount, sent: IUpdatePartnerBankAccountVariables) => void,
 ) => useBankAccountWrite(updatePartnerBankAccount, onDone);
 
 export const useDeletePartnerBankAccountMutation = (onDone: () => void) =>

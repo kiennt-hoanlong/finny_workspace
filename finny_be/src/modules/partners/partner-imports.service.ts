@@ -31,6 +31,7 @@ import {
 } from './dto/partner-import-query.dto';
 import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
 import { PartnerAuditService, partnerAuditEntry } from './partner-audit.service';
+import { isPartnerCodeTaken } from './partner-codes';
 import { saveCreatedDespiteHint } from './partner-duplicates';
 import { partnerInactiveError, partnerMergedError } from './partner-errors';
 import {
@@ -49,6 +50,7 @@ import {
 import { PartnerImportRunner } from './partner-import.runner';
 import {
   countImportRows,
+  getImportCode,
   IPartnerImportPendingRowView,
   IPartnerImportView,
   loadPartnerImportPendingRowViews,
@@ -78,11 +80,16 @@ interface IWaitingRow {
   rowNumber: number;
   cells: Prisma.JsonValue;
   suggestions: Prisma.JsonValue;
+  import: { source: PartnerImportSource };
 }
 
 /** The name a row came with. */
 const getRowName = ({ cells }: Pick<IWaitingRow, 'cells'>): string =>
   toImportCells(cells)[EPartnerImportColumn.Name]?.trim() ?? '';
+
+/** The code a row of a file came with, as it is stored: '' without one, and for a row of a sync. */
+const getFileCode = ({ cells, import: { source } }: Pick<IWaitingRow, 'cells' | 'import'>) =>
+  source === PartnerImportSource.EXCEL ? getImportCode(toImportCells(cells)) : '';
 
 interface IDecision {
   decidedById: string;
@@ -93,7 +100,7 @@ interface IDecision {
 type TKeptOfRow = Omit<IResolvedPartnerImportRow, keyof IPartnerImportRow>;
 
 /** Only "Dùng đối tác này" keeps something. */
-const NOTHING_KEPT: TKeptOfRow = { savedAlias: null };
+const NOTHING_KEPT: TKeptOfRow = { savedAlias: null, savedOldCode: null };
 
 /**
  * UC 4.6: imports of partners from Excel; the controllers check who may (QT-19 c). The rows are
@@ -229,6 +236,20 @@ export class PartnerImportsService {
     );
   }
 
+  /** "Dòng chưa thêm được tài khoản ngân hàng": the rows imported without theirs (QT-28 d). */
+  async findAccountNotes(
+    id: string,
+    { page, limit, skip }: PartnerImportRowQueryDto,
+    viewerId: string,
+  ): Promise<PaginatedResult<IPartnerImportRow>> {
+    const masksCells = await this.masksCellsOf(id, viewerId);
+    return this.findRowPage(
+      { importId: id, accountFault: { not: null } },
+      { page, limit, skip },
+      masksCells,
+    );
+  }
+
   /** The error file: the rows in error, and the rows a failed import never reached (3a). */
   async findErrorRows(id: string, viewerId: string): Promise<IPartnerImportRow[]> {
     const record = await this.prisma.partnerImport.findUnique({
@@ -292,8 +313,8 @@ export class PartnerImportsService {
   /**
    * SERIALIZABLE, and the row is written only while it waits, so two people choosing at once decide
    * it once: the second gets 409, unless it is the first one's own choice sent again (mục 6). Tried
-   * again when a partner saved at the same moment took the code of the row's partner: a code given
-   * is given anew, a code of the file is then found taken (6c).
+   * again when the code of the row's partner was taken at the same moment, by a partner saved or by
+   * another row it is kept for: a code given is given anew, a code of the file is then found taken.
    */
   private async decide(
     id: string,
@@ -318,6 +339,7 @@ export class PartnerImportsService {
               partnerId: true,
               decidedById: true,
               decidedAt: true,
+              import: { select: { source: true } },
             },
           });
           if (!row) {
@@ -386,7 +408,8 @@ export class PartnerImportsService {
 
   /**
    * QT-22 b, g: nothing is created and no account added (QT-28 c). The name of the row becomes an
-   * alias of the partner unless it carries that name already, without the right to edit it.
+   * alias of the partner unless it carries that name already, and the code of an Excel row an old
+   * code of it, as the books of MISA go on writing that code; both without the right to edit it.
    */
   private async useExisting(
     tx: Prisma.TransactionClient,
@@ -437,16 +460,30 @@ export class PartnerImportsService {
       name,
     );
     const isSaved = !isCarried && (await this.saveAlias(tx, partner.id, name, decision, context));
-    await this.writeDecision(
-      tx,
-      row.id,
-      {
-        ...skippedOutcome(rowReason(EPartnerImportRowReason.UsedExisting, partner.code)),
-        partnerId: partner.id,
-      },
-      decision,
-    );
-    return { savedAlias: isSaved ? name : null };
+    const savedOldCode = await this.saveOldCode(tx, partner.id, getFileCode(row), decision);
+    const outcome = {
+      ...skippedOutcome(rowReason(EPartnerImportRowReason.UsedExisting, partner.code)),
+      partnerId: partner.id,
+    };
+    await this.writeDecision(tx, row.id, outcome, decision);
+    if (savedOldCode !== null) {
+      // On the import: the history of the partner tells only of an old code taken off (UC 4.3
+      // step 3).
+      await this.audit.record(
+        tx,
+        context,
+        partnerAuditEntry(EAuditAction.Update, EAuditObjectType.PartnerImport, row.importId, {
+          before: { rowNumber: row.rowNumber, result: PENDING },
+          after: {
+            rowNumber: row.rowNumber,
+            result: outcome.result,
+            partnerId: partner.id,
+            oldCode: savedOldCode,
+          },
+        }),
+      );
+    }
+    return { savedAlias: isSaved ? name : null, savedOldCode };
   }
 
   /**
@@ -484,6 +521,29 @@ export class PartnerImportsService {
   }
 
   /**
+   * The code, once it is kept as an old code of the partner; `null` when it is not: the row has
+   * none, or a partner has it already, this one or another (QT-22 b, QT-01).
+   */
+  private async saveOldCode(
+    tx: Prisma.TransactionClient,
+    partnerId: string,
+    code: string,
+    { decidedById: createdById, decidedAt: createdAt }: IDecision,
+  ): Promise<string | null> {
+    if (code === '' || (await isPartnerCodeTaken(tx, code))) {
+      return null;
+    }
+    // A row is there when the code was taken off a partner before (UC 4.3 step 7).
+    const kept = { partnerId, createdById, createdAt, removedAt: null };
+    await tx.partnerImportedCode.upsert({
+      where: { code },
+      create: { code, ...kept },
+      update: kept,
+    });
+    return code;
+  }
+
+  /**
    * QT-22 d to f: the row's partner is created as the run would have. An accountant's choice
    * remembers each pair with a suggestion at once; anybody else's leaves a merge suggestion
    * waiting for each. The row is checked again first: the directory may have changed meanwhile.
@@ -505,12 +565,7 @@ export class PartnerImportsService {
     const shown = (await SuggestionReader.load(tx, [row])).read(row.suggestions);
     const partner = await createImportedPartner(tx, entry, actor.id);
     await this.audit.partnerCreated(tx, context, partner.id);
-    await this.writeDecision(
-      tx,
-      row.id,
-      importedOutcome(partner.id, entry.code === null),
-      decision,
-    );
+    await this.writeDecision(tx, row.id, importedOutcome(partner.id, entry), decision);
     await saveCreatedDespiteHint(
       tx,
       partner.id,
@@ -519,25 +574,29 @@ export class PartnerImportsService {
     );
   }
 
-  /** What the choice kept, for the answer to the same choice sent again: the alias it saved. */
+  /** What the choice kept, for the answer to the same choice sent again: what it saved is there. */
   private async findKept(
     tx: Prisma.TransactionClient,
-    row: Pick<PartnerImportRow, 'cells' | 'partnerId' | 'decidedById' | 'decidedAt'>,
+    row: Pick<PartnerImportRow, 'cells' | 'partnerId' | 'decidedById' | 'decidedAt'> &
+      Pick<IWaitingRow, 'import'>,
   ): Promise<TKeptOfRow> {
     const { partnerId, decidedById, decidedAt } = row;
     if (!partnerId || !decidedById || !decidedAt) {
       return NOTHING_KEPT;
     }
     const name = getRowName(row);
-    const count = await tx.partnerAlias.count({
-      where: {
-        partnerId,
-        nameKey: normalizePartnerNameKey(name),
-        createdById: decidedById,
-        createdAt: decidedAt,
-      },
+    const code = getFileCode(row);
+    const byThisChoice = { partnerId, createdById: decidedById, createdAt: decidedAt };
+    const aliasCount = await tx.partnerAlias.count({
+      where: { ...byThisChoice, nameKey: normalizePartnerNameKey(name) },
     });
-    return { savedAlias: count > 0 ? name : null };
+    const codeCount = await tx.partnerImportedCode.count({
+      where: { ...byThisChoice, code, removedAt: null },
+    });
+    return {
+      savedAlias: aliasCount > 0 ? name : null,
+      savedOldCode: codeCount > 0 ? code : null,
+    };
   }
 
   /** The row's choice, written only while the row waits. */

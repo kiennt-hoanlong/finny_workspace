@@ -1,7 +1,7 @@
 import {
+  EPartnerCodeChangeStatus,
   EPartnerImportRowResult,
   EPartnerSource,
-  ICodedRef,
   IPartnerImportOrigin,
   IPartnerOldCode,
 } from '@finny/shared';
@@ -41,26 +41,36 @@ export const findImportOrigin = ({
     : null;
 };
 
-/** What the old codes of a partner are read from. */
-export interface IOldCodeSources {
-  /** The code it carries now. */
-  code: string;
-  /** Its approved code changes, newest first. */
-  codeChanges: readonly { id: string; oldCode: string }[];
-  /** The partners merged into it, those merged into one of them before included (QT-13.5). */
-  mergedFrom: readonly ICodedRef[];
-}
+/** What the old codes of a partner are read from, each list in the order it is shown. */
+export const OLD_CODE_SOURCES_SELECT = {
+  code: true,
+  codeChanges: {
+    where: { status: EPartnerCodeChangeStatus.Approved },
+    select: { id: true, oldCode: true },
+    orderBy: { submittedAt: 'desc' },
+  },
+  // Those merged into one of them before included (QT-13.5).
+  mergedFrom: { select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } },
+  importedCodes: {
+    where: { removedAt: null },
+    select: { code: true },
+    orderBy: [{ createdAt: 'desc' }, { code: 'asc' }],
+  },
+} as const satisfies Prisma.PartnerSelect;
 
 /**
  * "Mã cũ" (UC 4.3 step 1). A code changed away from twice is there once, with its last request, and
  * the code the partner carries now is not old, even when it was given up and taken back since
- * (UC 4.10 3a).
+ * (UC 4.10 3a). The code of an Excel row that the partner carried since is one of a code change.
  */
 export const composeOldCodes = ({
   code: present,
   codeChanges,
   mergedFrom,
-}: IOldCodeSources): IPartnerOldCode[] => {
+  importedCodes,
+}: Prisma.PartnerGetPayload<{
+  select: typeof OLD_CODE_SOURCES_SELECT;
+}>): IPartnerOldCode[] => {
   const all = [
     ...codeChanges.map(({ id, oldCode }) => ({
       code: oldCode,
@@ -72,6 +82,7 @@ export const composeOldCodes = ({
       codeChangeId: null,
       mergedPartner: partner,
     })),
+    ...importedCodes.map(({ code }) => ({ code, codeChangeId: null, mergedPartner: null })),
   ];
   return all.filter(
     ({ code }, index) =>

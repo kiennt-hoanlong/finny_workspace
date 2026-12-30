@@ -4,7 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import writeXlsxFile from 'write-excel-file/browser';
 
-import { partnerImportFixture, renderWithProviders, server } from '@/test-utils';
+import {
+  partnerImportFixture,
+  partnerImportHeader,
+  renderWithProviders,
+  server,
+} from '@/test-utils';
 
 import { usePartnerImportCreation } from '../use-partner-import-creation';
 import { PartnerImportUploadCard } from './partner-import-upload-card';
@@ -72,7 +77,7 @@ describe('PartnerImportUploadCard', () => {
     renderWithProviders(<CardWithCreation />);
     const file = await toXlsx(
       [
-        ['Tên đối tác *', 'Loại đối tác *', 'Mã số thuế'],
+        partnerImportHeader('Tên đối tác *', 'Loại đối tác *', 'Mã số thuế'),
         ['Công ty CP In Hoa Sen', 'Tổ chức', '0312345678'],
       ],
       'DanhBaDoiTac.xlsx',
@@ -119,6 +124,39 @@ describe('PartnerImportUploadCard', () => {
     expect(bodies).toEqual([]);
   });
 
+  it('refuses a file of another kind by its name, dropped or picked past the filter (2a)', async () => {
+    const bodies = recordUploads();
+    renderWithProviders(<CardWithCreation />, { locale: 'vi' });
+    const input = screen.getByLabelText('Tệp Excel theo mẫu');
+    const file = new File(['Mã đối tác,Tên đối tác'], 'DanhBa.csv', { type: 'text/csv' });
+
+    // The dialog of the browser offers .xlsx files first, and still lets others be picked.
+    await userEvent.setup({ applyAccept: false }).upload(input, file);
+    await userEvent.click(screen.getByRole('button', { name: 'Tải lên' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^Tệp DanhBa\.csv không đúng loại\. Hãy chọn tệp Excel \.xlsx$/,
+    );
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('DanhBa.csv')).toBeVisible();
+    expect(bodies).toEqual([]);
+  });
+
+  it('refuses a file renamed to .xlsx, which is not a workbook (2a)', async () => {
+    const bodies = recordUploads();
+    renderWithProviders(<CardWithCreation />, { locale: 'vi' });
+    const input = screen.getByLabelText('Tệp Excel theo mẫu');
+
+    await userEvent.upload(input, new File(['Ghi chú'], 'DanhBa.xlsx', { type: XLSX_TYPE }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tải lên' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^Tệp không hợp lệ hoặc có mã độc\. Hãy chọn tệp khác$/,
+    );
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(bodies).toEqual([]);
+  });
+
   it('removes the chosen file, and with it the reason it was refused', async () => {
     renderWithProviders(<CardWithCreation />);
     await userEvent.upload(getFileInput(), await toXlsx([['Mã', 'Tên']], 'DanhBa.xlsx'));
@@ -150,10 +188,7 @@ describe('PartnerImportUploadCard', () => {
     const bodies = recordUploads();
     renderWithProviders(<CardWithCreation />);
     const file = await toXlsx(
-      [
-        ['Tên đối tác', 'Loại đối tác'],
-        ['Minh An', 'Tổ chức'],
-      ],
+      [partnerImportHeader('Tên đối tác', 'Loại đối tác'), ['Minh An', 'Tổ chức']],
       'A.xlsx',
     );
 
@@ -190,10 +225,7 @@ describe('PartnerImportUploadCard', () => {
       server.use(http.post('*/partner-imports', answer));
       renderWithProviders(<CardWithCreation />);
       const file = await toXlsx(
-        [
-          ['Tên đối tác', 'Loại đối tác'],
-          ['Minh An', 'Tổ chức'],
-        ],
+        [partnerImportHeader('Tên đối tác', 'Loại đối tác'), ['Minh An', 'Tổ chức']],
         'A.xlsx',
       );
 
@@ -215,10 +247,7 @@ describe('PartnerImportUploadCard', () => {
     );
     renderWithProviders(<CardWithCreation />);
     const file = await toXlsx(
-      [
-        ['Tên đối tác', 'Loại đối tác'],
-        ['Minh An', 'Tổ chức'],
-      ],
+      [partnerImportHeader('Tên đối tác', 'Loại đối tác'), ['Minh An', 'Tổ chức']],
       'A.xlsx',
     );
 
@@ -236,11 +265,10 @@ describe('PartnerImportUploadCard', () => {
     const bodies = recordUploads();
     renderWithProviders(<CardWithCreation />);
     const written = await writeXlsxFile([
-      [
-        { value: 'Tên đối tác', type: String },
-        { value: 'Loại đối tác', type: String },
-        { value: 'Mã số thuế', type: String },
-      ],
+      partnerImportHeader('Tên đối tác', 'Loại đối tác', 'Mã số thuế').map((value) => ({
+        value,
+        type: String,
+      })),
       [
         { value: 'Minh An', type: String },
         { value: 'Tổ chức', type: String },
@@ -261,10 +289,7 @@ describe('PartnerImportUploadCard', () => {
     const bodies = recordUploads();
     renderWithProviders(<CardWithCreation />);
     const file = await toXlsx(
-      [
-        ['Tên đối tác', 'Loại đối tác'],
-        ['Minh An', 'Tổ chức'],
-      ],
+      [partnerImportHeader('Tên đối tác', 'Loại đối tác'), ['Minh An', 'Tổ chức']],
       'A.xlsx',
     );
     // What Chrome does once the file chosen was changed on disk.
@@ -292,10 +317,7 @@ describe('PartnerImportUploadCard', () => {
     try {
       renderWithProviders(<CardWithCreation />);
       const file = await toXlsx(
-        [
-          ['Tên đối tác', 'Loại đối tác'],
-          ['Minh An', 'Tổ chức'],
-        ],
+        [partnerImportHeader('Tên đối tác', 'Loại đối tác'), ['Minh An', 'Tổ chức']],
         'A.xlsx',
       );
 

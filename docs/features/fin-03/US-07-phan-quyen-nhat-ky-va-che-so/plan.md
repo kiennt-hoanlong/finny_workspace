@@ -34,5 +34,5 @@
 ## Để lại cho story sau
 
 - Bộ cột và chữ tiêu đề của tệp MISA đang theo bản nháp, chờ mẫu nhập thật của MISA AMIS (E10).
-- Tin Lark khi nối FIN-04 (Q24); tin khi đối tác đã có chứng từ được thêm tài khoản hay đổi tài khoản mặc định khi có FIN-13 (Q30); báo cáo ngoại lệ và màn nhật ký ở FIN-21; mã hóa số của đối tác cá nhân trong database nếu BA chốt khác (Q9).
+- Tin Lark khi nối FIN-04 (Q24); báo cáo ngoại lệ và màn nhật ký ở FIN-21; mã hóa số của đối tác cá nhân trong database nếu BA chốt khác (Q9).
 - Nghiệm thu P0-T19 (TASK-1129): chạy tay trên dev với ba tài khoản Kế toán, người chỉ có ô Xem, Quản trị.

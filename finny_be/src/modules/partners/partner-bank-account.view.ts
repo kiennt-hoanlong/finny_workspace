@@ -1,4 +1,4 @@
-import { EPartnerKind, IPartnerBankAccount } from '@finny/shared';
+import { EPartnerKind, IPartnerBankAccount, IPartnerUsage } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { BANK_VIEW_SELECT } from '../banks/bank.view';
 import { maskPersonNumber } from './partner.view';
@@ -11,6 +11,9 @@ export interface IPartnerBankAccountView extends Omit<
   createdAt: Date;
   updatedAt: Date;
 }
+
+/** `ISavedPartnerBankAccount` before it is written as JSON. */
+export interface ISavedPartnerBankAccountView extends IPartnerBankAccountView, IPartnerUsage {}
 
 /** The columns an account view is built from: never the whole row. */
 export const PARTNER_BANK_ACCOUNT_VIEW_SELECT = {

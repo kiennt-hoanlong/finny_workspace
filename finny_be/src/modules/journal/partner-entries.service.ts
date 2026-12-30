@@ -1,4 +1,5 @@
 import {
+  EAccountDueDateSource,
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
@@ -24,6 +25,17 @@ export interface IPartnerExposure {
   /** The accounts where the partner stands on the credit side, together. */
   payable: number;
   draftCount: number;
+}
+
+/** What a partner has open at one company on the accounts of one of its roles, in dong. */
+export interface IPartnerRoleExposure {
+  companyId: string;
+  /** Those of the accounts where the partner stands on the debit side, together. */
+  debit: number;
+  /** Those where it stands on the credit side, together. Never set off against the others. */
+  credit: number;
+  /** A draft has a line of the partner on one of the accounts. */
+  hasDraft: boolean;
 }
 
 /** The entries of a partner in one state, by voucher type. */
@@ -133,6 +145,43 @@ export class PartnerEntriesService {
       ({ receivable, payable, draftCount }) =>
         receivable !== 0 || payable !== 0 || draftCount !== 0,
     );
+  }
+
+  /**
+   * FIN-03 QT-26 e: every company where the partner still has a balance, on either side, or a draft
+   * on the accounts whose due date comes from one of `sources`. As in `findExposures`, what the
+   * partners merged into it left is its own.
+   */
+  async findRoleExposures(
+    tx: TTx,
+    partnerId: string,
+    sources: readonly EAccountDueDateSource[],
+  ): Promise<IPartnerRoleExposure[]> {
+    return tx.$queryRaw<IPartnerRoleExposure[]>`
+      WITH "owners" AS (${this.ownersOf([partnerId])}),
+      "roleAccounts" AS (
+        SELECT "id" FROM "accounts" WHERE "dueDateSource"::text = ANY(${[...sources]}::text[])
+      ),
+      "found" AS (
+        SELECT b."companyId", SUM(b."debit" - b."credit") AS "net", FALSE AS "isDraft"
+        FROM "account_party_balances" b
+        WHERE b."partnerId" IN (SELECT "id" FROM "owners")
+          AND b."accountId" IN (SELECT "id" FROM "roleAccounts")
+        GROUP BY b."companyId", b."accountId"
+        UNION ALL
+        SELECT e."companyId", 0, TRUE
+        FROM "journal_entry_lines" l
+        JOIN "journal_entries" e ON e."id" = l."journalEntryId"
+        WHERE e."status" = 'DRAFT' AND l."partnerId" IN (SELECT "id" FROM "owners")
+          AND l."accountId" IN (SELECT "id" FROM "roleAccounts")
+      )
+      SELECT "companyId",
+        SUM(GREATEST("net", 0))::double precision AS "debit",
+        SUM(GREATEST(-"net", 0))::double precision AS "credit",
+        BOOL_OR("isDraft") AS "hasDraft"
+      FROM "found"
+      GROUP BY "companyId"
+      HAVING BOOL_OR("isDraft" OR "net" <> 0)`;
   }
 
   /** The drafts of each partner and its entries in the books (FIN-03 UC 4.9 step 2). */

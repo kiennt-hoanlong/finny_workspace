@@ -1,5 +1,9 @@
-import { formatVnd } from '@/lib';
+import { EApiErrorCode } from '@finny/shared';
+
+import { formatVnd, hasErrorCode } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
+
+import { partnerRoleHoldsSchema } from './schemas';
 
 import type { IPartnerCompanyBalance } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -54,6 +58,21 @@ export const formatDeactivationWarning = (
   if (balances.every(({ company }) => company === null)) return lines.join('\n');
   const sentences = [...lines.map((line) => `${line}.`), t('detail.deactivateAdvice')];
   return sentences.join(balances.length === 1 ? ' ' : '\n');
+};
+
+/**
+ * UC 4.2 S3c: why "Là khách hàng" or "Là nhà cung cấp" was not taken away, a line per company with
+ * something open under it (QT-26 e). `null` for any other failure.
+ */
+export const findRoleInUseText = (error: unknown, t: TTranslate): string | null => {
+  if (!hasErrorCode(error, EApiErrorCode.PartnerRoleInUse)) return null;
+  const holds = partnerRoleHoldsSchema.safeParse(error.details).data;
+  if (!holds?.length) return null;
+  return holds
+    .map(({ role, code, companyName, amount }) =>
+      t(`roleInUse.${role}.${code}`, { company: companyName, amount: formatVnd(amount ?? 0, t) }),
+    )
+    .join('\n');
 };
 
 /**

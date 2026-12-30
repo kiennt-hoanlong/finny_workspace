@@ -37,7 +37,8 @@ const describeDone = (
 ): string => {
   const code = row.partner?.code ?? '';
   if (action === EPartnerImportRowAction.UseExisting) {
-    return formatUsedPartner({ code, savedAlias: row.savedAlias }, t);
+    const { savedAlias, savedOldCode } = row;
+    return formatUsedPartner({ code, savedAlias, savedOldCode }, t);
   }
   return t(`import.pending.done.${action}.${run.source}`, {
     code,

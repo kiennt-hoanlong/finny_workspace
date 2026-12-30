@@ -331,19 +331,31 @@ export const toPartnerFormValues = (partner: IPartner): TPartnerFormValues => ({
   payableCreditDays: partner.payableCreditDays?.toString() ?? '',
   groups: partner.groups,
   note: toBoxText(partner.note),
+  reason: '',
 });
 
+/** A partner "Dùng đối tác này" was chosen for, and what it keeps of the one it stands in for. */
+interface IUsedPartner extends Pick<IPartnerWithSavedAlias, 'code' | 'savedAlias'> {
+  /** The code of an Excel row; a form has none to keep. */
+  savedOldCode?: string | null;
+}
+
 /**
- * What "Dùng đối tác này" did, wherever it is offered (QT-22 b): the partner used, and the name kept
- * for it. `savedAlias` is `null` when the partner went by the name already.
+ * What "Dùng đối tác này" did, wherever it is offered (QT-22 b): the partner used, then the name and
+ * the code kept for it. Each is `null` when there was nothing to keep, as when the partner went by
+ * the name already.
  */
 export const formatUsedPartner = (
-  { code, savedAlias }: Pick<IPartnerWithSavedAlias, 'code' | 'savedAlias'>,
+  { code, savedAlias: name, savedOldCode: oldCode = null }: IUsedPartner,
   t: TTranslate,
-): string =>
-  savedAlias === null
-    ? t('duplicate.used', { code })
-    : t('duplicate.usedWithAlias', { code, name: savedAlias });
+): string => {
+  if (name !== null && oldCode !== null) {
+    return t('duplicate.usedWithAliasAndOldCode', { code, name, oldCode });
+  }
+  if (name !== null) return t('duplicate.usedWithAlias', { code, name });
+  if (oldCode !== null) return t('duplicate.usedWithOldCode', { code, oldCode });
+  return t('duplicate.used', { code });
+};
 
 /** What "Bổ sung" of QT-22 c fills in: the tax code, the address, or both. */
 export type TPartnerSupplementInput = Pick<IUpdatePartnerInput, 'taxCode' | 'address'>;

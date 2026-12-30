@@ -29,9 +29,11 @@
   cursor: not-allowed;
 }
 
+/* Positioned, so the mark stays above a disabled input: its opacity lifts it over what follows. */
 .check,
 .minus {
   display: none;
+  position: relative;
   grid-area: 1 / 1;
   color: var(--mindra-primary-foreground);
   pointer-events: none;

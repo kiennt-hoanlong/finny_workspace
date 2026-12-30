@@ -82,6 +82,7 @@ model User {
   partnerCodeChanges         PartnerCodeChange[]
   partnerCodeChangeApprovals PartnerCodeChangeApproval[]
   partnerAliases             PartnerAlias[]
+  partnerImportedCodes       PartnerImportedCode[]
   partnerMergesSuggested     PartnerMergeSuggestion[]    @relation("PartnerMergeSuggestionCreatedBy")
   partnerMergesDecided       PartnerMergeSuggestion[]    @relation("PartnerMergeSuggestionDecidedBy")
   partnerImports             PartnerImport[]
@@ -958,6 +959,7 @@ model Partner {
   bankAccounts    PartnerBankAccount[]
   codeChanges     PartnerCodeChange[]     @relation("PartnerCodeChanges")
   aliases         PartnerAlias[]
+  importedCodes   PartnerImportedCode[]
   /// UC 4.7: what each company sets for the partner.
   companySettings PartnerCompanySetting[]
 
@@ -1065,6 +1067,24 @@ model PartnerAlias {
   @@map("partner_aliases")
 }
 
+/// The code of an Excel row "Dùng đối tác này" was chosen for, kept as an old code of that partner
+/// (QT-22 b): a search finds the partner by it, and no other partner is given it (QT-01).
+model PartnerImportedCode {
+  code        String    @id
+  partnerId   String
+  partner     Partner   @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  createdById String
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now())
+  /// Taken off by hand (UC 4.3 step 7): the code is no old code any more and a new partner may have
+  /// it. The row stays only for the next automatic code, which counts every code there ever was
+  /// (QT-02 c). A row used with the code again starts it anew.
+  removedAt   DateTime?
+
+  @@index([partnerId])
+  @@map("partner_imported_codes")
+}
+
 model PartnerBankAccount {
   id               String   @id @default(uuid())
   partnerId        String
@@ -1074,8 +1094,8 @@ model PartnerBankAccount {
   /// The bank of an account at "Ngân hàng nước ngoài", typed in (QT-27.1 d): both or neither (CHECK).
   foreignBankName  String?
   foreignSwiftCode String?
-  /// Digits only, or letters and digits at "Ngân hàng nước ngoài": `normalizeBankAccountNo` of
-  /// @finny/shared drops the spaces.
+  /// Letters without marks, in upper case, and digits, at most 34 (QT-27.1 b): checked as
+  /// `normalizeBankAccountNo` of @finny/shared leaves it.
   accountNo        String
   branch           String?
   /// Asked for on every new account; empty only on an account written before it was.
@@ -1351,6 +1371,10 @@ model PartnerImportRow {
   partnerId      String?
   partner        Partner?                @relation(fields: [partnerId], references: [id], onDelete: Restrict)
   isCodeAssigned Boolean                 @default(false)
+  /// The row created its partner without the bank account it gives (QT-28 d):
+  /// `EPartnerImportAccountFault` of @finny/shared, with the column at fault.
+  accountFault   String?
+  accountColumn  String?
   /// A row waiting: the partners it may duplicate as found when it was checked, strongest first:
   /// `{ partnerId, signals, matchedMergedId }[]`.
   suggestions    Json                    @default("[]")

@@ -1,7 +1,7 @@
 import { EPartnerKind, PARTNER_CODE_MAX_LENGTH } from '@finny/shared';
 
 import { CODE_TAKEN, findMessageField, getCodeToCheck, keepFirstStep } from './partner-form-errors';
-import { partnerFormSchema } from './schemas';
+import { editPartnerFormSchema, partnerFormSchema } from './schemas';
 
 import type { FieldErrors } from 'react-hook-form';
 
@@ -30,13 +30,17 @@ const VALUES: TPartnerFormValues = {
   payableCreditDays: '',
   groups: [],
   note: '',
+  reason: '',
 };
 
 const TOO_LONG_CODE = 'N'.repeat(PARTNER_CODE_MAX_LENGTH + 1);
 
 /** The errors the schema gives the form: the first message of each box. */
-const check = (values: Partial<TPartnerFormValues>): FieldErrors<TPartnerFormValues> => {
-  const issues = partnerFormSchema.safeParse({ ...VALUES, ...values }).error?.issues ?? [];
+const check = (
+  values: Partial<TPartnerFormValues>,
+  schema: typeof partnerFormSchema = partnerFormSchema,
+): FieldErrors<TPartnerFormValues> => {
+  const issues = schema.safeParse({ ...VALUES, ...values }).error?.issues ?? [];
   return Object.fromEntries(
     issues
       .toReversed()
@@ -96,6 +100,24 @@ describe('keepFirstStep', () => {
 
     expect(keepFirstStep({ ...check(WRONG_FORMS), code: taken })).toEqual({ code: taken });
   });
+
+  it('asks for the reason of an edit once every value is in its form (S3a after 5d)', () => {
+    const inBooks = editPartnerFormSchema(
+      {
+        kind: EPartnerKind.Organization,
+        isForeign: false,
+        taxCode: '0101234567',
+        identityNo: null,
+      },
+      true,
+    );
+    const wrong = check({ isForeign: true, email: 'ketoan.congty' }, inBooks);
+    const right = check({ isForeign: true }, inBooks);
+
+    expect(Object.keys(wrong).toSorted()).toEqual(['email', 'reason']);
+    expect(Object.keys(keepFirstStep(wrong))).toEqual(['email']);
+    expect(Object.keys(keepFirstStep(right))).toEqual(['reason']);
+  });
 });
 
 /** The boxes from the first row of table 4.2 to the last. */
@@ -117,6 +139,7 @@ const TABLE_ORDER: TPartnerFormField[] = [
   'receivableCreditDays',
   'payableCreditDays',
   'identityNo',
+  'reason',
 ];
 
 describe('findMessageField', () => {

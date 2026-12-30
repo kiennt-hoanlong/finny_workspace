@@ -173,7 +173,11 @@ interface ILineKind {
 }
 
 const LINE_KINDS: Readonly<Record<string, ILineKind | undefined>> = {
-  [Partner]: { subject: EPartnerHistorySubject.Partner, rules: PARTNER_RULES },
+  [Partner]: {
+    subject: EPartnerHistorySubject.Partner,
+    // An old code is no field of the partner: it has a line only when it is taken off (step 7).
+    rules: { ...PARTNER_RULES, oldCode: { field: EPartnerHistoryField.OldCode } },
+  },
   [PartnerMergeSuggestion]: { subject: EPartnerHistorySubject.Partner, rules: MERGE_RULES },
   [PartnerBankAccount]: { subject: EPartnerHistorySubject.BankAccount, rules: ACCOUNT_RULES },
   [PartnerAlias]: {

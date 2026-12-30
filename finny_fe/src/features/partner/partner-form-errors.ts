@@ -42,14 +42,21 @@ const TABLE_ROWS: Record<TPartnerFormField, number> = {
   receivableCreditDays: 15,
   payableCreditDays: 15,
   identityNo: 16,
+  reason: 17,
   groups: 18,
   note: 19,
 };
 
-/** The checks of UC 4.2 step 5 the form makes, in their order: 5a goes before 5b, and so on. */
-type TCheckStep = '5a' | '5b' | '5c' | '5d';
+/**
+ * The checks of UC 4.2 step 5 the form makes, in their order: 5a goes before 5b, and so on. S3a is
+ * the one of an edit, after them.
+ */
+type TCheckStep = '5a' | '5b' | '5c' | '5d' | 'S3a';
 
-/** What each message tells: a required box left empty, no role, a code too long or taken. */
+/**
+ * What each message tells: a required box left empty, no role, a code too long or taken, no reason
+ * for an edit that needs one.
+ */
 const CHECK_STEPS: Partial<Record<string, TCheckStep>> = {
   'partner:form.error.nameRequired': '5a',
   'partner:form.error.taxCodeRequired': '5a',
@@ -57,6 +64,7 @@ const CHECK_STEPS: Partial<Record<string, TCheckStep>> = {
   'partner:form.error.roleRequired': '5b',
   'partner:form.error.codeTooLong': '5c',
   [CODE_TAKEN]: '5c',
+  'partner:reason.required': 'S3a',
 };
 
 /** Any other message is about a value in the wrong form. */

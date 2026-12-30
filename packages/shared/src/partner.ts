@@ -9,6 +9,7 @@ import { EAccountDueDateSource } from './account';
 import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
 import { EPermissionAction } from './permission';
 
+import type { IApiErrorDetail } from './api-response';
 import type { IBank } from './bank';
 
 export const EPartnerKind = {
@@ -80,6 +81,8 @@ export const PARTNER_CONTACT_NAME_MAX_LENGTH = 200;
 /** Longest default credit term, in days. Table 4.2 asks only for a whole number from 0: a guard of ours. */
 export const PARTNER_CREDIT_DAYS_MAX = 999;
 export const PARTNER_NOTE_MAX_LENGTH = 1000;
+/** "Lý do" of an edit (table 4.2, field 17; QT-38). */
+export const PARTNER_UPDATE_REASON_MAX_LENGTH = 1000;
 /** Longest search text (`q`) the list endpoints accept. */
 export const PARTNER_SEARCH_MAX_LENGTH = 100;
 /** A day in Vietnam, as the "Ngày tạo" filter takes it. */
@@ -117,6 +120,40 @@ export const partnerRolesForAccount = (
   }
 };
 
+export const EPartnerRole = {
+  /** "Là khách hàng". */
+  Customer: 'CUSTOMER',
+  /** "Là nhà cung cấp". */
+  Supplier: 'SUPPLIER',
+} as const;
+
+export type EPartnerRole = (typeof EPartnerRole)[keyof typeof EPartnerRole];
+
+/** What keeps a partner in a role at a company (QT-26 e), as far as the user may know it. */
+export const EPartnerRoleHold = {
+  /** A balance on the side of the role: a customer owes, a supplier is owed. */
+  Balance: 'BALANCE',
+  /** Only a balance on the other side: money paid in advance. */
+  Advance: 'ADVANCE',
+  /** Drafts alone, or anything at a company where the user is no accountant: without figures. */
+  Open: 'OPEN',
+  /** Anything at the companies where the user holds no role: one entry for all, naming none. */
+  Elsewhere: 'ELSEWHERE',
+} as const;
+
+export type EPartnerRoleHold = (typeof EPartnerRoleHold)[keyof typeof EPartnerRoleHold];
+
+/** One of the `details` of `PARTNER_ROLE_IN_USE`: what is open at one company (UC 4.2 S3c). */
+export interface IPartnerRoleHold extends IApiErrorDetail {
+  code: EPartnerRoleHold;
+  /** The role that cannot go. */
+  role: EPartnerRole;
+  /** `null` of `ELSEWHERE`. */
+  companyName: string | null;
+  /** In dong, above 0, of `BALANCE` and `ADVANCE`; `null` of the others. */
+  amount: number | null;
+}
+
 /**
  * QT-37 a: the fixed code of "Khách lẻ", the partner shared by the sales to buyers nobody names.
  * Nobody is asked to give it another role (QT-37 e).
@@ -130,22 +167,21 @@ export const PARTNER_GROUP_NAME_MAX_LENGTH = 255;
 export const PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH = 255;
 export const PARTNER_BANK_BRANCH_MAX_LENGTH = 255;
 
-/** A bank account number in its stored form: digits only, 6 to 20 of them (QT-27.1 b). */
-export const PARTNER_BANK_ACCOUNT_NO_PATTERN = /^\d{6,20}$/;
-
 /**
- * The number of an account at "Ngân hàng nước ngoài" in its stored form: letters and digits, at
- * most 34 of them, as an IBAN such as DE89370400440532013000 (QT-27.1 d).
+ * A bank account number in its stored form, the same at every bank (QT-27.1 b, d): letters without
+ * marks and digits, at most 34 of them, as 0011004567890, MINHAN6868 or an IBAN such as
+ * DE89370400440532013000.
  */
-export const PARTNER_FOREIGN_BANK_ACCOUNT_NO_PATTERN = /^[A-Z0-9]{1,34}$/;
+export const PARTNER_BANK_ACCOUNT_NO_PATTERN = /^[A-Z0-9]{1,34}$/;
 
 /**
- * The stored form of a bank account number: without spaces and in upper case, so
- * `0011 0045 67890` and `0011004567890` are one number, as are `de89 3704…` and `DE893704…`.
- * Apply it before checking the pattern.
+ * The stored form of a bank account number: trimmed, its letters in upper case, so `minhan6868` and
+ * `MINHAN6868` are one number. Apply it before checking the pattern. Nothing else is put right: a
+ * number with a space, a dash or a marked letter inside is for whoever typed it to look at again,
+ * as money sent to a number guessed here could reach somebody else.
  */
 export const normalizeBankAccountNo = (value: string): string =>
-  value.replace(/\s/g, '').toUpperCase();
+  value.trim().replace(/[a-z]+/g, (letters) => letters.toUpperCase());
 
 export const PARTNER_FOREIGN_BANK_NAME_MAX_LENGTH = 255;
 
@@ -195,7 +231,7 @@ export const isMaskedPartnerNumber = (value: string): boolean => value.includes(
 
 /** What is wrong with the tax code of a partner (QT-04). */
 export const EPartnerTaxCodeProblem = {
-  /** An organization in Vietnam has none (QT-04 a). */
+  /** An organization in Vietnam has none, and is not in a case that lets it (QT-04 a). */
   Required: 'REQUIRED',
   /** Not in the form QT-04 c sets for the kind. */
   Invalid: 'INVALID',
@@ -207,20 +243,23 @@ export type EPartnerTaxCodeProblem =
 /**
  * QT-04 for a tax code in its stored form (`normalizeTaxCode`), `null` when it is fine. A foreign
  * partner's code is the one of its own country: any text up to `PARTNER_TAX_CODE_MAX_LENGTH`.
+ * `mayBeMissing`: a row of an Excel file, or an edit of a partner that has none yet, where an
+ * organization in Vietnam goes without one too; accounting adds it later (QT-04 a).
  */
 export const partnerTaxCodeProblem = ({
   kind,
   isForeign,
   taxCode,
+  mayBeMissing = false,
 }: {
   kind: EPartnerKind;
   isForeign: boolean;
   taxCode: string | null;
+  mayBeMissing?: boolean;
 }): EPartnerTaxCodeProblem | null => {
   if (taxCode === null || taxCode === '') {
-    return kind === EPartnerKind.Organization && !isForeign
-      ? EPartnerTaxCodeProblem.Required
-      : null;
+    const isRequired = kind === EPartnerKind.Organization && !isForeign && !mayBeMissing;
+    return isRequired ? EPartnerTaxCodeProblem.Required : null;
   }
   // The masked form the API shows an individual's number in (QT-34 a) is not a tax code.
   if (isMaskedPartnerNumber(taxCode)) {
@@ -235,6 +274,18 @@ export const partnerTaxCodeProblem = ({
       : PARTNER_INDIVIDUAL_TAX_CODE_PATTERN;
   return pattern.test(taxCode) ? null : EPartnerTaxCodeProblem.Invalid;
 };
+
+/** What the books name a partner by besides its name and its code (QT-26 a). */
+type TPartnerIdentity = Pick<IPartner, 'kind' | 'isForeign' | 'taxCode'>;
+
+/**
+ * QT-26 a: whether an edit changes the kind, "Nước ngoài" or the tax code of a partner. One in the
+ * books needs a reason for it. Adding a tax code still missing changes nothing the books hold.
+ */
+export const changesPartnerIdentity = (saved: TPartnerIdentity, next: TPartnerIdentity): boolean =>
+  next.kind !== saved.kind ||
+  next.isForeign !== saved.isForeign ||
+  (saved.taxCode !== null && next.taxCode !== saved.taxCode);
 
 /** Số giấy tờ in its stored form: letters and digits, spaces left out, upper case. */
 export const PARTNER_IDENTITY_NO_PATTERN = /^[0-9A-Z]+$/;
@@ -336,8 +387,8 @@ export interface IPartnerCodeCheck {
   /** The code asked about, in its stored form. */
   code: string;
   /**
-   * QT-01: a partner carries the code, a merged or a deleted one included, or carried it before a
-   * code change.
+   * QT-01: a partner carries the code, a merged or a deleted one included, or has it as an old
+   * code: from before a code change, or of an Excel row it was chosen for.
    */
   isTaken: boolean;
 }
@@ -349,7 +400,10 @@ export interface IPartnerCodeCheck {
 export const EPartnerSearchMatchField = {
   /** 3b: the code of a partner merged into this one (QT-14 b). */
   MergedCode: 'MERGED_CODE',
-  /** 3c: a code this partner had before a code change (QT-25 b). */
+  /**
+   * 3c: an old code of this partner, from before a code change (QT-25 b) or of an Excel row it was
+   * chosen for (QT-22 b).
+   */
   OldCode: 'OLD_CODE',
   /** Bước 3, for whoever may edit partners: its ID number, or another one (QT-13.3 f). */
   IdentityNo: 'IDENTITY_NO',
@@ -437,6 +491,12 @@ export interface IUpdatePartnerInput extends Partial<
   Omit<ICreatePartnerInput, 'code' | 'notDuplicateOfIds' | 'source'>
 > {
   status?: TPartnerEditableStatus;
+  /**
+   * "Lý do" (QT-26 a): required when an entry in the books names the partner
+   * (`IPartnerUsage.hasPostedEntry`) and the edit `changesPartnerIdentity`; read for nothing else.
+   * Missing, blank or over `PARTNER_UPDATE_REASON_MAX_LENGTH`: `FIELDS_REJECTED`.
+   */
+  reason?: string;
   /**
    * The `updatedAt` of the partner the page read. Saved since, nothing is saved ("Hai người sửa
    * cùng lúc"): `409 RECORD_CHANGED`, or `RECORD_CHANGED_BY_YOU` when the caller did it; the
@@ -535,10 +595,6 @@ export interface IPartnerWithSavedAlias extends IPartner {
 }
 
 /**
- * Body of `POST /partners/:id/aliases/remove` (QT-18): the alias to remove, as listed (case and
- * spaces ignored). Answers with the partner; `404` when the partner carries no such alias.
- */
-/**
  * QT-34 b: "Hiện" on the partner page, the numbers a person's partner shows masked, in full. Each
  * reveal is logged; an administrator never gets them.
  */
@@ -549,8 +605,22 @@ export interface IPartnerRevealedNumbers {
   bankAccounts: { id: string; accountNo: string }[];
 }
 
+/**
+ * Body of `POST /partners/:id/aliases/remove` (QT-18): the alias to remove, as listed (case and
+ * spaces ignored). Answers with the partner; `404` when the partner carries no such alias.
+ */
 export interface IRemovePartnerAliasInput {
   name: string;
+}
+
+/**
+ * Body of `POST /partners/:id/old-codes/remove` (UC 4.3 step 7): the code of an Excel row, kept
+ * when "Dùng đối tác này" was chosen for it, to take off. A new partner may have it from then on.
+ * Answers with the partner; `PARTNER_OLD_CODE_KEPT` for any other old code of it, `404` when it has
+ * no such code.
+ */
+export interface IRemovePartnerOldCodeInput {
+  code: string;
 }
 
 /** The bank of an account at "Ngân hàng nước ngoài", typed in (QT-27.1 d). */
@@ -580,14 +650,15 @@ export interface IPartnerBankAccount {
 }
 
 /**
- * Body of `POST /partners/:id/bank-accounts`. The account number is stored without its spaces.
- * The same bank and number twice on one partner is refused with `PARTNER_BANK_ACCOUNT_TAKEN`.
- * `isDefault` (default `false`) takes the default from the account that had it. Refused with
+ * Body of `POST /partners/:id/bank-accounts`. The account number is stored as
+ * `normalizeBankAccountNo` leaves it. The same bank and number twice on one partner is refused with
+ * `PARTNER_BANK_ACCOUNT_TAKEN`.
+ * `isDefault` (default `false`) takes the default from the account that had it. On a partner without
+ * a default, the account added is the one whatever it says (QT-07 b, e). Refused with
  * `PARTNER_MERGED` when the partner is merged, as are a change and a removal.
  *
- * At "Ngân hàng nước ngoài" (QT-27.1 d): `foreignBank` is required, the number follows
- * `PARTNER_FOREIGN_BANK_ACCOUNT_NO_PATTERN`, and a partner not marked foreign is refused with
- * `PARTNER_BANK_FOREIGN_ONLY`. At any other bank, `foreignBank` is left out.
+ * At "Ngân hàng nước ngoài" (QT-27.1 d): `foreignBank` is required, and a partner not marked
+ * foreign is refused with `PARTNER_BANK_FOREIGN_ONLY`. At any other bank, `foreignBank` is left out.
  */
 export interface ICreatePartnerBankAccountInput {
   bankId: string;
@@ -600,9 +671,9 @@ export interface ICreatePartnerBankAccountInput {
 
 /**
  * Body of `PATCH /partners/:id/bank-accounts/:accountId`. The bank and the number do not change:
- * another account is a new one. An account made inactive stops being the default. Making an
- * inactive account the default is refused with `PARTNER_BANK_ACCOUNT_INACTIVE`, unless the same
- * body makes it active again.
+ * another account is a new one. An account made inactive stops being the default. One made active
+ * again becomes it on a partner without a default (QT-07 e). Making an inactive account the default
+ * is refused with `PARTNER_BANK_ACCOUNT_INACTIVE`, unless the same body makes it active again.
  */
 export interface IUpdatePartnerBankAccountInput {
   accountHolder?: string;

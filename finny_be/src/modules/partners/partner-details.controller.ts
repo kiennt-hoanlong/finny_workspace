@@ -5,6 +5,7 @@ import {
   IPartnerCodeChangeSummary,
   IPartnerHistoryEntry,
   IPartnerProvenance,
+  IPartnerUsage,
 } from '@finny/shared';
 import {
   Controller,
@@ -26,11 +27,15 @@ import { PartnerAliasResponseDto } from './dto/partner-alias-response.dto';
 import { PartnerCodeChangeSummaryResponseDto } from './dto/partner-code-change-summary-response.dto';
 import { PartnerHistoryEntryResponseDto } from './dto/partner-history-response.dto';
 import { PartnerProvenanceResponseDto } from './dto/partner-provenance-response.dto';
+import { PartnerUsageResponseDto } from './dto/partner-usage-response.dto';
 import { PartnerAccessGuard } from './partner-access.service';
 import { PartnerDetailsService } from './partner-details.service';
 import { PartnerHistoryService } from './partner-history.service';
 
-/** What the page of a partner shows besides the partner itself (UC 4.3), read section by section. */
+/**
+ * What the page of a partner shows besides the partner itself (UC 4.3), read section by section, and
+ * what its edit form asks (UC 4.2).
+ */
 @ApiTags('partners')
 @ApiBearerAuth()
 @ApiErrors(
@@ -62,6 +67,14 @@ export class PartnerDetailsController {
   @Get('provenance')
   findProvenance(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerProvenance> {
     return this.details.findProvenance(id);
+  }
+
+  /** Whether "Sửa đối tác" needs a reason for some changes (QT-26 a): the cell of the edit. */
+  @ApiEnvelope(PartnerUsageResponseDto)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
+  @Get('usage')
+  findUsage(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerUsage> {
+    return this.details.findUsage(id);
   }
 
   /** "Yêu cầu đổi mã", newest first. */

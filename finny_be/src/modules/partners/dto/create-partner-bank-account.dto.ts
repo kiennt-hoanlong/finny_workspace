@@ -6,7 +6,6 @@ import {
   PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH,
   PARTNER_BANK_ACCOUNT_NO_PATTERN,
   PARTNER_BANK_BRANCH_MAX_LENGTH,
-  PARTNER_FOREIGN_BANK_ACCOUNT_NO_PATTERN,
   PARTNER_FOREIGN_BANK_NAME_MAX_LENGTH,
   SWIFT_CODE_PATTERN,
 } from '@finny/shared';
@@ -21,9 +20,7 @@ import {
   Matches,
   MaxLength,
   MinLength,
-  ValidateBy,
   ValidateNested,
-  ValidationArguments,
 } from 'class-validator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 import { trimText } from '../../../common/dto/transforms';
@@ -53,31 +50,6 @@ export class PartnerForeignBankDto implements IPartnerForeignBank {
   swiftCode!: string;
 }
 
-/** A body that names a foreign bank is for "Ngân hàng nước ngoài" (QT-27.1 d). */
-const namesForeignBank = ({ object }: ValidationArguments): boolean =>
-  (object as { foreignBank?: unknown }).foreignBank != null;
-
-/**
- * QT-27.1 b and d: 6 to 20 digits at a bank of the catalogue; letters and digits, at most 34, at
- * "Ngân hàng nước ngoài". The service checks that the bank is the one the body says it is.
- */
-const IsPartnerBankAccountNo = (): PropertyDecorator =>
-  ValidateBy({
-    name: 'isPartnerBankAccountNo',
-    validator: {
-      validate: (value: unknown, args?: ValidationArguments): boolean =>
-        typeof value === 'string' &&
-        (args !== undefined && namesForeignBank(args)
-          ? PARTNER_FOREIGN_BANK_ACCOUNT_NO_PATTERN
-          : PARTNER_BANK_ACCOUNT_NO_PATTERN
-        ).test(value),
-      defaultMessage: (args?: ValidationArguments): string =>
-        args !== undefined && namesForeignBank(args)
-          ? '$property must be at most 34 letters and digits'
-          : '$property must be 6 to 20 digits',
-    },
-  });
-
 export class CreatePartnerBankAccountDto implements ICreatePartnerBankAccountInput {
   @ApiProperty({ format: 'uuid', description: 'A bank of `GET /banks`.' })
   @IsUUID()
@@ -99,11 +71,13 @@ export class CreatePartnerBankAccountDto implements ICreatePartnerBankAccountInp
     pattern: PARTNER_BANK_ACCOUNT_NO_PATTERN.source,
     example: '0011004567890',
     description:
-      'Its spaces are dropped and its letters made upper case before it is checked and stored: 6 to 20 digits remain, or at most 34 letters and digits at "Ngân hàng nước ngoài".',
+      'Trimmed and its letters made upper case before it is checked and stored: letters without marks and digits, at most 34. A space or a dash inside is refused.',
   })
   @Transform(toNormalized(normalizeBankAccountNo))
   @IsString()
-  @IsPartnerBankAccountNo()
+  @Matches(PARTNER_BANK_ACCOUNT_NO_PATTERN, {
+    message: '$property must be at most 34 letters and digits',
+  })
   accountNo!: string;
 
   @ApiProperty({ maxLength: PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH, example: 'CONG TY AN PHAT' })
@@ -118,7 +92,9 @@ export class CreatePartnerBankAccountDto implements ICreatePartnerBankAccountInp
 
   @ApiPropertyOptional({
     default: false,
-    description: 'Takes the default from the account that had it.',
+    description:
+      'Takes the default from the account that had it. An account added to a partner without a ' +
+      'default is the default whatever this says.',
   })
   @OptionalNotNull()
   @IsBoolean()

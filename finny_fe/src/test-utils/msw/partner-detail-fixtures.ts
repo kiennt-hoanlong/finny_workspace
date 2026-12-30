@@ -12,6 +12,7 @@ import type {
   IPartnerCodeChangeSummary,
   IPartnerHistoryChange,
   IPartnerHistoryEntry,
+  IPartnerOldCode,
   IPartnerProvenance,
   IUserRef,
 } from '@finny/shared';
@@ -59,6 +60,13 @@ export const partnerProvenanceFixture: IPartnerProvenance = {
       mergedPartner: { id: 'pt-131', code: 'DT00131', name: 'Cty Minh An' },
     },
   ],
+};
+
+/** The code of an Excel row "Dùng đối tác này" was chosen for: it leads nowhere (UC 4.3 step 7). */
+export const partnerImportedCodeFixture: IPartnerOldCode = {
+  code: 'DT00131',
+  codeChangeId: null,
+  mergedPartner: null,
 };
 
 /** "Yêu cầu đổi mã" of a partner, newest first: one waits, one took effect. */

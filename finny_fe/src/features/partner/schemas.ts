@@ -1,4 +1,5 @@
 import {
+  changesPartnerIdentity,
   ECompanyRole,
   EPartnerAliasSource,
   EPartnerCodeChangeSkipReason,
@@ -9,6 +10,7 @@ import {
   EPartnerHistoryField,
   EPartnerHistorySubject,
   EPartnerIdentityField,
+  EPartnerImportAccountFault,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
@@ -17,6 +19,8 @@ import {
   EPartnerKind,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
+  EPartnerRole,
+  EPartnerRoleHold,
   EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
@@ -54,6 +58,7 @@ import {
   PARTNER_RECEIVABLE_ACCOUNT_PATTERN,
   PARTNER_SHORT_NAME_MAX_LENGTH,
   PARTNER_TAX_CODE_MAX_LENGTH,
+  PARTNER_UPDATE_REASON_MAX_LENGTH,
   partnerTaxCodeProblem,
 } from '@finny/shared';
 import { z } from 'zod';
@@ -93,12 +98,15 @@ import type {
   IPartnerMergeSuggestionSummary,
   IPartnerProvenance,
   IPartnerRevealedNumbers,
+  IPartnerRoleHold,
   IPartnerSearchMatch,
+  IPartnerUsage,
   IPartnerWithSavedAlias,
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
   IResolvedPartnerImportRow,
   ISavedPartner,
+  ISavedPartnerBankAccount,
   IUpdatePartnerBankAccountInput,
   TPartnerImportCells,
   TUpdatePartnerCompanySettingInput,
@@ -202,6 +210,12 @@ export const partnerBankAccountSchema = z.object({
 
 export const partnerBankAccountListSchema = z.array(partnerBankAccountSchema);
 
+/** What adding and changing an account answer. */
+export const savedPartnerBankAccountSchema = partnerBankAccountSchema.extend({
+  // The backend of the release before answers without it.
+  hasPostedEntry: z.boolean().default(false),
+}) satisfies z.ZodType<ISavedPartnerBankAccount>;
+
 /** QT-36 b: a partner as the MISA template of customers and suppliers takes it. */
 export const partnerExportRowSchema = z.object({
   code: z.string(),
@@ -291,6 +305,14 @@ export const partnerImportRowSchema = z.object({
   cells: partnerImportCellsSchema,
   partner: codedRefSchema.nullable(),
   isCodeAssigned: z.boolean(),
+  // A backend of the release before does not say it: there, a wrong account ends the row in error.
+  accountNote: z
+    .object({
+      fault: z.enum(EPartnerImportAccountFault),
+      column: z.enum(EPartnerImportColumn),
+    })
+    .nullable()
+    .default(null),
   suggestions: z.array(partnerDuplicateSuggestionSchema),
 }) satisfies z.ZodType<IPartnerImportRow>;
 
@@ -298,9 +320,13 @@ export const partnerImportRowPageSchema = paginatedSchema(partnerImportRowSchema
 
 export const partnerImportRowListSchema = z.array(partnerImportRowSchema);
 
-/** What the choice for a row answers. A backend of the release before does not say `savedAlias`. */
+/**
+ * What the choice for a row answers. A backend of an earlier release does not say `savedAlias`, or
+ * `savedOldCode`.
+ */
 export const resolvedPartnerImportRowSchema = partnerImportRowSchema.extend({
   savedAlias: z.string().nullable().default(null),
+  savedOldCode: z.string().nullable().default(null),
 }) satisfies z.ZodType<IResolvedPartnerImportRow>;
 
 export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
@@ -394,6 +420,20 @@ export const partnerProvenanceSchema = z.object({
     }),
   ),
 }) satisfies z.ZodType<IPartnerProvenance>;
+
+export const partnerUsageSchema = z.object({
+  hasPostedEntry: z.boolean(),
+}) satisfies z.ZodType<IPartnerUsage>;
+
+/** The `details` of `PARTNER_ROLE_IN_USE` (UC 4.2 S3c). */
+export const partnerRoleHoldsSchema = z.array(
+  z.object({
+    code: z.enum(EPartnerRoleHold),
+    role: z.enum(EPartnerRole),
+    companyName: z.string().nullable(),
+    amount: z.number().nullable(),
+  }),
+) satisfies z.ZodType<IPartnerRoleHold[]>;
 
 const partnerHistoryValueSchema = z.union([z.string(), z.boolean()]).nullable();
 
@@ -575,29 +615,60 @@ interface IPartnerFormMasks {
   identityNo: string | null;
 }
 
-const NO_MASKS: IPartnerFormMasks = { taxCode: null, identityNo: null };
-
-/** The mask a saved number came with, `null` when it came in full or not at all. */
-const toMask = (saved: string | null): string | null =>
-  saved !== null && isMaskedPartnerNumber(saved) ? saved : null;
-
-interface ITaxCodeOfForm {
+/** The boxes the books know a partner by, as the form holds them. */
+interface IIdentityOfForm {
   kind: EPartnerKind;
   isForeign: boolean;
   taxCode: string;
 }
+
+type TSavedIdentity = Pick<IPartner, 'kind' | 'isForeign' | 'taxCode'>;
+
+/**
+ * Whether the form changes what the books know the saved partner by (QT-26 a). A masked tax code
+ * left as it came is the saved one.
+ */
+export const changesSavedIdentity = (
+  saved: TSavedIdentity,
+  { kind, isForeign, taxCode }: IIdentityOfForm,
+): boolean =>
+  changesPartnerIdentity(saved, { kind, isForeign, taxCode: normalizeTaxCode(taxCode) || null });
+
+/** What "edit" checks otherwise than "add": it reads the partner the form was filled from. */
+interface IPartnerFormRules {
+  masks: IPartnerFormMasks;
+  /** The partner had no tax code: an organization in Vietnam goes on without one (QT-04 a). */
+  mayLackTaxCode: boolean;
+  /** Whether the edit takes a reason ("Lý do", QT-26 a). */
+  needsReason: (form: IIdentityOfForm) => boolean;
+}
+
+const NEW_PARTNER_RULES: IPartnerFormRules = {
+  masks: { taxCode: null, identityNo: null },
+  mayLackTaxCode: false,
+  needsReason: () => false,
+};
+
+/** The mask a saved number came with, `null` when it came in full or not at all. */
+const toMask = (saved: string | null): string | null =>
+  saved !== null && isMaskedPartnerNumber(saved) ? saved : null;
 
 /**
  * What is wrong with the tax code, `undefined` when nothing is. A mask left as it came is not
  * sent, so the backend checks the number it holds against the kind and "Nước ngoài" sent.
  */
 const getTaxCodeMessage = (
-  { kind, isForeign, taxCode }: ITaxCodeOfForm,
-  mask: string | null,
+  { kind, isForeign, taxCode }: IIdentityOfForm,
+  { masks, mayLackTaxCode }: IPartnerFormRules,
 ): string | undefined => {
-  if (taxCode === mask) return undefined;
+  if (taxCode === masks.taxCode) return undefined;
   if (isMaskedPartnerNumber(taxCode)) return MASKED_NUMBER;
-  const problem = partnerTaxCodeProblem({ kind, isForeign, taxCode });
+  const problem = partnerTaxCodeProblem({
+    kind,
+    isForeign,
+    taxCode,
+    mayBeMissing: mayLackTaxCode,
+  });
   return problem ? TAX_CODE_MESSAGES[problem] : undefined;
 };
 
@@ -617,7 +688,7 @@ const getIdentityNoMessage = (identityNo: string, mask: string | null): string |
  * stay a valid body for the backend, which refuses a key it does not know: the fields only the
  * form uses (`isInternal`, the saved company) do not leave it.
  */
-const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
+const composePartnerFormSchema = (rules: IPartnerFormRules) =>
   z
     .object({
       // Empty: the backend gives the next DT code when it saves the partner (QT-02).
@@ -668,6 +739,8 @@ const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
         .array(codedRefSchema)
         .max(PARTNER_GROUPS_MAX, { error: 'partner:form.error.tooManyGroups' }),
       note: optionalText(PARTNER_NOTE_MAX_LENGTH),
+      /** "Lý do" of an edit (table 4.2, field 17): shown and required by the rules below. */
+      reason: z.string().trim().max(PARTNER_UPDATE_REASON_MAX_LENGTH, { error: TOO_LONG }),
     })
     .superRefine((form, ctx) => {
       const addIssue = (path: keyof typeof form, message: string | undefined): void => {
@@ -677,14 +750,17 @@ const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
       if (!form.isCustomer && !form.isSupplier) {
         addIssue('isCustomer', 'partner:form.error.roleRequired');
       }
-      addIssue('taxCode', getTaxCodeMessage(form, masks.taxCode));
+      addIssue('taxCode', getTaxCodeMessage(form, rules));
       // The box shows for an individual only.
       if (form.kind === EPartnerKind.Individual) {
-        addIssue('identityNo', getIdentityNoMessage(form.identityNo, masks.identityNo));
+        addIssue('identityNo', getIdentityNoMessage(form.identityNo, rules.masks.identityNo));
       }
       // Table 4.2, field 10: shown and required when the partner is one of our companies.
       if (form.isInternal && !form.internalCompanyId) {
         addIssue('internalCompanyId', 'partner:form.error.internalCompanyRequired');
+      }
+      if (!form.reason && rules.needsReason(form)) {
+        addIssue('reason', 'partner:reason.required');
       }
     })
     .transform(
@@ -695,6 +771,7 @@ const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
         internalCompanyId,
         savedInternalCompany,
         groups,
+        reason,
         ...fields
       }) => ({
         ...fields,
@@ -703,21 +780,29 @@ const composePartnerFormSchema = (masks: IPartnerFormMasks) =>
         // Table 4.2, field 16: an organization keeps no ID number.
         identityNo: fields.kind === EPartnerKind.Individual ? identityNo || null : null,
         internalCompanyId: isInternal ? internalCompanyId : null,
+        // Typed for a change taken back since, it is not sent.
+        ...(rules.needsReason({ ...fields, taxCode }) ? { reason } : {}),
       }),
     ) satisfies z.ZodType<ICreatePartnerInput>;
 
-export const partnerFormSchema = composePartnerFormSchema(NO_MASKS);
+export const partnerFormSchema = composePartnerFormSchema(NEW_PARTNER_RULES);
 
 /**
  * The form of "edit": an individual's tax code and "Số giấy tờ" come masked (QT-34 a). Left as
  * they came they are valid, and `toUpdatePartnerInput` leaves them out of the body, so the saved
- * numbers stay; typed over, they must be whole numbers again.
+ * numbers stay; typed over, they must be whole numbers again. A tax code box that came empty may
+ * stay empty (QT-04 a). `isInBooks`: an entry in the books names the partner, so some changes take
+ * a reason (QT-26 a).
  */
-export const editPartnerFormSchema = ({
-  taxCode,
-  identityNo,
-}: Pick<IPartner, 'taxCode' | 'identityNo'>) =>
-  composePartnerFormSchema({ taxCode: toMask(taxCode), identityNo: toMask(identityNo) });
+export const editPartnerFormSchema = (
+  saved: TSavedIdentity & Pick<IPartner, 'identityNo'>,
+  isInBooks: boolean,
+) =>
+  composePartnerFormSchema({
+    masks: { taxCode: toMask(saved.taxCode), identityNo: toMask(saved.identityNo) },
+    mayLackTaxCode: saved.taxCode === null,
+    needsReason: (form) => isInBooks && changesSavedIdentity(saved, form),
+  });
 
 /**
  * What the form holds while it is filled in: every box holds a string, empty or not, the credit
@@ -732,9 +817,10 @@ export type TPartnerFormValues = z.input<typeof partnerFormSchema>;
 export type TPartnerFormInput = z.output<typeof partnerFormSchema>;
 
 /**
- * Dialog "Thêm tài khoản" of design 4.5. The number leaves without its spaces, as the backend
- * stores it; the holder is required, as the design marks it. A required field left empty is
- * named in its message (UC 4.5, 3b), as the partner form names its own.
+ * Dialog "Thêm tài khoản" of design 4.5. The number leaves in upper case, as the backend stores it;
+ * a wrong one is neither cut nor put right (UC 4.5, 3c). The holder is required, as the design
+ * marks it. A required field left empty is named in its message (UC 4.5, 3b), as the partner form
+ * names its own.
  */
 export const partnerBankAccountFormSchema = z.object({
   bankId: z.string().min(1, { error: 'partner:bank.error.bankRequired' }),
