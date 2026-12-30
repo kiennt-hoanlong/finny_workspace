@@ -2159,7 +2159,8 @@ describe('PartnerBankAccountCard for the cells of the user (QT-19 d, e)', () => 
   /** What a row offers: its links on a desktop, the items of "…" on a tablet. */
   const readActions = async (width: number, account: string): Promise<(string | null)[]> => {
     if (width === 1440) {
-      const row = screen.getByRole('row', { name: new RegExp(account) });
+      // The cells name the row: the bank and the number, without the dot between them.
+      const row = screen.getByRole('row', { name: new RegExp(account.replace(' · ', ' ')) });
       return within(row)
         .getAllByRole('button')
         .map(({ textContent }) => textContent);

@@ -202,7 +202,13 @@ describe('EditPartnerPage', () => {
     // A desktop, where "Edit" is a button of the title row.
     stubViewportWidth(1440);
     const renamed: IPartner = { ...partnerFixture, name: 'An Phat Paper JSC' };
-    server.use(http.patch('*/partners/:id', () => HttpResponse.json(renamed)));
+    server.use(
+      http.patch('*/partners/:id', () => {
+        // The page reads the partner again after the save.
+        answerPartner(renamed);
+        return HttpResponse.json(renamed);
+      }),
+    );
     const { router } = renderAt('/catalogs/partners/pt-1');
 
     await userEvent.click(await screen.findByRole('link', { name: 'Edit' }));
