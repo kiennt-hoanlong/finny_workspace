@@ -52,7 +52,8 @@
     "remove": "Remove",
     "removeLabel": "Remove the role {{role}}",
     "assign": "Assign roles",
-    "selfAssign": "You cannot assign roles to yourself. Ask another administrator"
+    "selfAssign": "You cannot assign roles to yourself. Ask another administrator",
+    "administratorExtras": "An administrator may only also hold Manager and Requester"
   },
   "assign": {
     "title": "Assign roles at {{company}}",

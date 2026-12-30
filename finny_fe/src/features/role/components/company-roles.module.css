@@ -35,6 +35,10 @@
   color: var(--mindra-muted-foreground);
 }
 
+.sentence {
+  margin: 0;
+}
+
 .tableScroll {
   overflow-x: auto;
 }

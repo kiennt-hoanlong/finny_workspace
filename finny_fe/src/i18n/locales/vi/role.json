@@ -52,7 +52,8 @@
     "remove": "Gỡ",
     "removeLabel": "Gỡ vai trò {{role}}",
     "assign": "Gán vai trò",
-    "selfAssign": "Bạn không tự gán vai trò cho chính mình được. Hãy nhờ quản trị viên khác"
+    "selfAssign": "Bạn không tự gán vai trò cho chính mình được. Hãy nhờ quản trị viên khác",
+    "administratorExtras": "Quản trị viên chỉ được giữ thêm Quản lý và Người lập phiếu"
   },
   "assign": {
     "title": "Gán vai trò tại {{company}}",

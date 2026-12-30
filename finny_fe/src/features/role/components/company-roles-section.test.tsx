@@ -657,12 +657,15 @@ describe('CompanyRolesSection', () => {
     },
   );
 
-  it('shows the grey 3e sentence in place of the button on the own page (R05)', async () => {
+  it('shows the two grey sentences of 3e in place of the button on the own page (R05, TASK-1503)', async () => {
     renderSection([{ ...companyRolesFixture, options: [], assignBlock: EAssignBlock.Self }]);
     expect(
       await screen.findByText(
         'Bạn không tự gán vai trò cho chính mình được. Hãy nhờ quản trị viên khác',
       ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Quản trị viên chỉ được giữ thêm Quản lý và Người lập phiếu'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Gán vai trò' })).not.toBeInTheDocument();
   });
