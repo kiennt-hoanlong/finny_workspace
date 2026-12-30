@@ -68,7 +68,8 @@ const codedRefSchema = z.object({ id: z.string(), code: z.string(), name: z.stri
 
 /**
  * The partner merged as the merge kept it: what `MERGE_SIDE_SELECT` read that day, its dates as text.
- * A column added to it since is given a default here, as the merges before do not hold it.
+ * A column added to it since is given a default here, as the merges before do not hold it: the first
+ * ones lack `isForeign`, the ID numbers and the bank typed in at "Ngân hàng nước ngoài".
  */
 const mergedPartnerSnapshotSchema = z.object({
   id: z.string(),
@@ -79,10 +80,10 @@ const mergedPartnerSnapshotSchema = z.object({
   kind: z.enum(EPartnerKind),
   isCustomer: z.boolean(),
   isSupplier: z.boolean(),
-  isForeign: z.boolean(),
+  isForeign: z.boolean().default(false),
   taxCode: z.string().nullable(),
-  identityNo: z.string().nullable(),
-  otherIdentityNos: z.array(z.string()),
+  identityNo: z.string().nullable().default(null),
+  otherIdentityNos: z.array(z.string()).default([]),
   address: z.string().nullable(),
   phone: z.string().nullable(),
   email: z.string().nullable(),

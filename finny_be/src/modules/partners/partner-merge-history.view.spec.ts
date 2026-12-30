@@ -31,7 +31,7 @@ const merge = (over: Partial<Parameters<typeof toPartnerMergeView>[0]> = {}) => 
   ...over,
 });
 
-/** What a merge of the first release kept: no bank typed in at "Ngân hàng nước ngoài" yet. */
+/** What the first merges kept: neither `isForeign`, the ID numbers nor a bank typed in. */
 const snapshot = {
   ...minhAn,
   shortName: null,
@@ -39,10 +39,7 @@ const snapshot = {
   kind: EPartnerKind.Organization,
   isCustomer: false,
   isSupplier: true,
-  isForeign: false,
   taxCode: '0101234567',
-  identityNo: null,
-  otherIdentityNos: [],
   address: null,
   phone: null,
   email: null,
@@ -106,7 +103,10 @@ describe('readMergedPartner', () => {
     expect(partner).toMatchObject({
       ...minhAn,
       aliases: ['Minh An'],
+      isForeign: false,
       taxCode: '0101234567',
+      identityNo: null,
+      otherIdentityNos: [],
       groups: [{ id: 'pg-1', code: 'VT', name: 'Vật tư' }],
       createdAt: new Date('2027-01-05T02:10:00.000Z'),
     });
