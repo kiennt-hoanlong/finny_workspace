@@ -5,13 +5,14 @@ import {
   ECatalogStatusFilter,
   EPermissionAction,
 } from '@finny/shared';
-import { focusManager } from '@tanstack/react-query';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import { makeQueryClient } from '@/lib';
 import {
+  accountingLookupsFixture,
   journalEntryCopyFixture,
   journalEntryDetailFixture,
   makeAccount,
@@ -26,6 +27,8 @@ import {
 
 import { accountingLookupKeys } from '../../queries';
 import { EditEntryForm } from './edit-entry-form';
+import { toSavedEntryFormValues } from './entry-source';
+import { JournalEntryForm } from './journal-entry-form';
 import { NewEntryForm } from './new-entry-form';
 
 import type { ICreateJournalEntryInput, IJournalEntryDetail, IPartnerTerms } from '@finny/shared';
@@ -87,6 +90,16 @@ const serveTerms = (wait: Promise<void> = Promise.resolve()) => {
   );
   return asked;
 };
+
+/** 331 takes no line any more: the chart of the pickers is without it. */
+const lockPayable = () =>
+  server.use(
+    http.get('*/accounts', ({ request }) => {
+      const { searchParams } = new URL(request.url);
+      const isWhole = searchParams.get('status') === ECatalogStatusFilter.All;
+      return HttpResponse.json(isWhole ? [PAYABLE, RENT] : [RENT]);
+    }),
+  );
 
 const refuseTerms = () =>
   server.use(http.post('*/journal-entries/partner-terms', () => HttpResponse.error()));
@@ -443,19 +456,14 @@ describe('"Hạn thanh toán" of a saved line', () => {
   it('is worked out again on an account no line may take any more', async () => {
     const sent = serve();
     serveTerms();
-    // Locked since the draft was saved: the chart of the pickers is without it.
-    server.use(
-      http.get('*/accounts', ({ request }) => {
-        const { searchParams } = new URL(request.url);
-        const isWhole = searchParams.get('status') === ECatalogStatusFilter.All;
-        return HttpResponse.json(isWhole ? [PAYABLE, RENT] : [RENT]);
-      }),
-    );
+    lockPayable();
     await renderDraft(makeDraft('2027-02-26'));
 
     await typeDocumentDate('20/01/2027');
 
+    // Only shown: the draft has to choose another account.
     expect(await screen.findByText('06/03/2027')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Hạn thanh toán dòng 2:/ })).toBeNull();
     await pressSave();
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]?.lines[1]).toMatchObject({ dueDate: '2027-03-06' });
@@ -477,6 +485,101 @@ describe('"Hạn thanh toán" of a saved line', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByText('06/03/2027')).toBeInTheDocument();
     expect(screen.queryByText(/chưa đọc được danh mục tài khoản/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('a save while the accounts are not read', () => {
+  /** The chart is asked for, and answers only once let go of; what each save sent. */
+  const holdAccounts = () => {
+    let letGo = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    server.use(
+      http.get('*/accounts', async () => {
+        await held;
+        return HttpResponse.json([PAYABLE, RENT]);
+      }),
+    );
+    return () => letGo();
+  };
+
+  it('does not wait for them where no line has a due date to work out', async () => {
+    const sent = serve();
+    const letGo = holdAccounts();
+    await renderDraft(makeDraft('2027-02-26'));
+
+    await pressSave();
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.lines[1]).toMatchObject({ dueDate: '2027-02-26' });
+    letGo();
+  });
+
+  it('says that they are what the due date waits for while they are read again', async () => {
+    serve();
+    serveTerms();
+    server.use(http.get('*/accounts', () => HttpResponse.error()));
+    await renderDraft(makeDraft('2027-02-26'));
+    await typeDocumentDate('20/01/2027');
+    await pressSave();
+    const unread = `Dòng 2: ${lowerFirst(UNREAD_ACCOUNTS)}`;
+    expect(await screen.findByText(unread)).toBeInTheDocument();
+
+    const letGo = holdAccounts();
+    await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    // The note goes while they are asked for: nothing of a partner takes the place of the reason.
+    await waitFor(() => expect(screen.queryByText(UNREAD_ACCOUNTS)).not.toBeInTheDocument());
+    expect(screen.getByText(unread)).toBeInTheDocument();
+    expect(screen.queryByText(/đối tác trước đó đã bị xóa/)).not.toBeInTheDocument();
+    letGo();
+
+    expect(await screen.findByText('06/03/2027')).toBeInTheDocument();
+    expect(screen.queryByText(unread)).not.toBeInTheDocument();
+  });
+
+  describe('offline', () => {
+    afterEach(() => {
+      onlineManager.setOnline(true);
+    });
+
+    it('stops at once, and is not sent by itself once the network is back (NFR 7)', async () => {
+      serve();
+      serveTerms();
+      server.use(http.get('*/accounts', () => HttpResponse.error()));
+      const draft = makeDraft('2027-02-26');
+      const onSave = vi.fn();
+      onlineManager.setOnline(false);
+      // The form alone: what its page reads before it does not come offline.
+      renderWithProviders(
+        <JournalEntryForm<'save'>
+          defaultValues={toSavedEntryFormValues(draft)}
+          isSaving={false}
+          lookups={accountingLookupsFixture}
+          onSave={onSave}
+          saveError={null}
+          submitIntent="save"
+          renderActions={({ isBusy }) => (
+            <button disabled={isBusy} type="submit">
+              Lưu nháp
+            </button>
+          )}
+        />,
+        { locale: 'vi', route: `/ledger/entries/${draft.id}/edit` },
+      );
+      await screen.findByRole('textbox', { name: 'Số chứng từ' });
+      await typeDocumentDate('20/01/2027');
+
+      await pressSave();
+      expect(await screen.findByText(`Dòng 2: ${lowerFirst(UNREAD_ACCOUNTS)}`)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Lưu nháp' })).toBeEnabled();
+
+      server.use(http.get('*/accounts', () => HttpResponse.json([PAYABLE, RENT])));
+      act(() => onlineManager.setOnline(true));
+      await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+      expect(await screen.findByText('06/03/2027')).toBeInTheDocument();
+      expect(onSave).not.toHaveBeenCalled();
+    });
   });
 });
 
