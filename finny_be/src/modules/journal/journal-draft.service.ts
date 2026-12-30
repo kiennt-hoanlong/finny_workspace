@@ -535,14 +535,19 @@ export class JournalDraftService {
     draft: IReadDraft,
   ): Promise<IJournalNotice[]> {
     const { companyId, actorId } = actor;
-    // An entry never changes hands between imports: what is read here holds under the locks.
-    const row = await this.prisma.journalEntry.findFirst({
-      where: { id: draft.id, companyId },
-      select: { payrollImportId: true },
-    });
+    // An entry never changes hands between imports, nor what pay it is about: what is read here
+    // holds under the locks.
+    const [row, access] = await Promise.all([
+      this.prisma.journalEntry.findFirst({
+        where: { id: draft.id, companyId },
+        select: { payrollImportId: true, ...PAY_ORIGIN_SELECT },
+      }),
+      this.access.read(actorId, companyId),
+    ]);
     const payrollImportId = row?.payrollImportId ?? null;
     if (payrollImportId === null) {
-      return this.posting.post(companyId, draft, audit, actorId);
+      const isPayHidden = row !== null && hidesPay(row, { canSeePayroll: seesPayroll(access) });
+      return this.posting.post(companyId, { ...draft, isPayHidden }, audit, actorId);
     }
     await this.payrollPosting.postDraft(audit, actor, { ...draft, payrollImportId });
     return [];

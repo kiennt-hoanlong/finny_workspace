@@ -51,6 +51,7 @@ import {
   LedgerCatalogService,
 } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
+import { maskDraftIssues } from './payroll-import-posting.rules';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { uniqueIds } from './unique-ids';
 
@@ -61,6 +62,14 @@ export interface IPostingActor {
   companyId: string;
   actorId: string;
   at: Date;
+}
+
+/** A draft to post, at the version its page read. */
+export interface IDraftToPost {
+  id: string;
+  version: number;
+  /** It says of someone's pay what whoever posts it may not see (`hidesPay`, QT-59 d). */
+  isPayHidden: boolean;
 }
 
 /** What the catalogues said of the entry under the locks of step 3. */
@@ -121,7 +130,7 @@ export class JournalPostingService {
   /** The posting itself: route 2.1, and the second transaction of "Lưu và ghi sổ" (5.3). */
   async post(
     companyId: string,
-    ask: { id: string; version: number },
+    ask: IDraftToPost,
     audit: IAuditContext,
     actorId: string,
   ): Promise<IJournalNotice[]> {
@@ -142,14 +151,15 @@ export class JournalPostingService {
     reversal: { id: string; version: number },
     original: IReversedOriginal,
   ): Promise<IPostingOutcome> {
-    return this.postLocked(tx, actor, reversal, original);
+    // Reversing takes the right to post, which only the accountants hold: they see pay.
+    return this.postLocked(tx, actor, { ...reversal, isPayHidden: false }, original);
   }
 
   /** `original`: the one a reversal turns around; `null` for any other entry. */
   private async postLocked(
     tx: TTx,
     actor: IPostingActor,
-    ask: { id: string; version: number },
+    { isPayHidden, ...ask }: IDraftToPost,
     original: IReversedOriginal | null,
   ): Promise<IPostingOutcome> {
     // Step 1: the entry row FOR UPDATE before any of its lines is read.
@@ -167,7 +177,9 @@ export class JournalPostingService {
     // Step 4: every issue at once.
     const issues = await this.findIssues(tx, actor.companyId, entry, facts, original !== null);
     if (issues.length > 0) {
-      throw journalEntryErrors.postBlocked(issues);
+      throw journalEntryErrors.postBlocked(
+        maskDraftIssues(issues, { canSeePayroll: !isPayHidden }),
+      );
     }
     const numbers = await this.giveNumbers(tx, actor, entry, facts.numbering);
     // Step 7: what the line pointed to when it was posted, kept for good.

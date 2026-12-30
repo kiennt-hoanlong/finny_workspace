@@ -1,9 +1,11 @@
 import {
   EApiErrorCode,
   EBooksVersion,
+  EDepartmentStatus,
   EDocumentNumberSource,
   EJournalEntryAction,
   EJournalEntryCopyKind,
+  EJournalIssueCode,
   EPermissionAction,
   ICreateJournalEntryInput,
   IJournalEntry,
@@ -25,7 +27,11 @@ import {
   journalEntryCopySchema,
   journalEntryListItemSchema,
 } from './support/journal-read-schemas';
-import { journalEntryDetailSchema, savedJournalEntrySchema } from './support/journal-schemas';
+import {
+  issuesRefusalSchema,
+  journalEntryDetailSchema,
+  savedJournalEntrySchema,
+} from './support/journal-schemas';
 import { accountLedgerSchema } from './support/ledger-schemas';
 import { payrollBench } from './support/payroll-bench';
 import {
@@ -40,7 +46,7 @@ import {
   payrollImportSchema,
 } from './support/payroll-imports';
 
-const { View, Create, Update } = EPermissionAction;
+const { View, Create, Update, Post } = EPermissionAction;
 const { Duplicate, Redo } = EJournalEntryCopyKind;
 
 const DAYS = 'from=2025-07-01&to=2025-08-31';
@@ -387,6 +393,33 @@ describe('What is made from a payroll entry (e2e)', () => {
       const form = payrollBench(app, books).formOf(shown);
       expect((await journalApi(app.api, editor).update(id, form)).status).toBe(200);
     });
+  });
+
+  it('is told what keeps a draft copied from it, not whom nor which department it names', async () => {
+    const { lines } = await formOfCopy(payrollEntryId, 'PKT-C01');
+    const { departmentId } = books;
+    const { id, version } = await copy(payrollEntryId, 'PKT-C01', {
+      post: false,
+      lines: lines.map((line) => ({ ...line, departmentId })),
+    });
+    const { code } = await app.prisma.department.update({
+      where: { id: departmentId },
+      data: { status: EDepartmentStatus.Inactive },
+    });
+    const poster = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View, Post]);
+
+    /** The codes the refusal gives of what the lines name. */
+    const askToPost = async (clerk: IClerk) => {
+      const reply = await journalApi(app.api, clerk).post(id, version);
+      expect([reply.status, reply.code]).toEqual([422, EApiErrorCode.JournalEntryPostBlocked]);
+      const { details } = issuesRefusalSchema.parse(reply.body);
+      const named = details.filter(
+        ({ code: of }) => of === EJournalIssueCode.LineReferenceInactive,
+      );
+      return new Set(named.map(({ params }) => params?.reference));
+    };
+    expect(await askToPost(poster)).toEqual(new Set([null]));
+    expect(await askToPost(books.accountant)).toEqual(new Set([code]));
   });
 
   describe('copied by who may not see pay', () => {

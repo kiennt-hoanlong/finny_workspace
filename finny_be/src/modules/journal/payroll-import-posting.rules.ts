@@ -72,8 +72,9 @@ export const readLoggedPosting = (after: unknown): TPayrollPosting | null => {
 };
 
 /**
- * What keeps the draft of one employee, as somebody who may post it is told. Who may not see pay is
- * not told the department the file gives that employee (QT-59 d), as on the marks of the import.
+ * What keeps the draft of one employee, or one made from it, as somebody who may post it is told.
+ * Who may not see pay is not told what its lines name, such as the department the file gives that
+ * employee (QT-59 d), as on the marks of the import.
  */
 export const maskDraftIssues = (
   issues: readonly IJournalIssue[],
