@@ -12,12 +12,16 @@ import { entryImportKeys } from './queries';
  * else acted first, and after an answer that never came, as it may have been carried out. An import
  * deleted since is read when a page next asks: now, its page would say that it is not there in
  * place of who deleted it.
+ *
+ * `goneId`: the import that was deleted, which is not read again.
  */
 export const useEntryImportRefresh = () => {
   const queryClient = useQueryClient();
   return {
-    onSuccess: async (): Promise<void> =>
-      refreshAfterWrite(queryClient, [entryImportKeys.all, journalEntryKeys.all]),
+    refresh: async (goneId?: string): Promise<void> => {
+      const gone = goneId === undefined ? undefined : entryImportKeys.detail(goneId);
+      await refreshAfterWrite(queryClient, [entryImportKeys.all, journalEntryKeys.all], gone);
+    },
     onError: (error: Error): void => {
       const isGone = hasErrorCode(
         error,

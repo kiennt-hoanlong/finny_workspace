@@ -18,8 +18,8 @@
   "list": {
     "title": "Bút toán nhập bù",
     "import": "Nhập bút toán",
-    "subtitle": "Công ty: {{company}} · nhập bù bút toán các kỳ từ {{from}} tới {{to}}",
-    "subtitleNoRange": "Công ty: {{company}} · không có kỳ nào cần nhập bù",
+    "subtitle": "Pháp nhân: {{company}} · nhập bù bút toán các kỳ từ {{from}} tới {{to}}",
+    "subtitleNoRange": "Pháp nhân: {{company}} · không có kỳ nào cần nhập bù",
     "imports": "Các lần nhập",
     "count_one": "{{total}} lần nhập",
     "count_other": "{{total}} lần nhập",
@@ -270,7 +270,8 @@
         "total": "Tổng tiền"
       },
       "draft": "Nháp · {{documentNumber}}",
-      "deleted": "Bút toán nhận đã bị xóa"
+      "deleted": "Bút toán nhận đã bị xóa",
+      "takenOut": "Đã gỡ khỏi {{entry}}"
     }
   },
   "record": "Lần nhập tệp {{fileName}}",
@@ -292,6 +293,43 @@
       "none": "Chưa ghi sổ được bút toán nào của lần nhập",
       "noneHint": "Hãy bổ sung theo các lỗi ở danh sách rồi ghi sổ tiếp",
       "failed": "Ghi sổ lần nhập không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
+    },
+    "delete": {
+      "open": "Xóa lần nhập",
+      "title": "Xóa lần nhập tệp {{fileName}}?",
+      "description": "Các bút toán nháp chưa có số nên xóa hẳn",
+      "descriptionEmpty": "Lần nhập không có bút toán nào",
+      "close": "Không",
+      "confirm": "Xóa",
+      "pending": "Đang xóa…",
+      "done": "Đã xóa lần nhập tệp {{fileName}} của {{company}}",
+      "failed": "Xóa lần nhập không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
+    },
+    "cancel": {
+      "open": "Hủy lần nhập",
+      "title": "Hủy lần nhập tệp {{fileName}}?",
+      "description": "Các bút toán của lần nhập sẽ Đã hủy, không khôi phục được",
+      "drafts_one": "{{total}} bút toán Nháp còn lại của lần nhập sẽ bị xóa hẳn",
+      "drafts_other": "{{total}} bút toán Nháp còn lại của lần nhập sẽ bị xóa hẳn",
+      "close": "Không",
+      "confirm": "Hủy lần nhập",
+      "pending": "Đang hủy…",
+      "done_one": "Đã hủy lần nhập tệp {{fileName}} của {{company}}, {{total}} bút toán",
+      "done_other": "Đã hủy lần nhập tệp {{fileName}} của {{company}}, {{total}} bút toán",
+      "periodLocked": "Kỳ {{period}} đã khóa nên chưa hủy được lần nhập tệp {{fileName}}. Hãy nhờ Kế toán trưởng mở lại kỳ rồi hủy",
+      "blocked": "Chưa hủy được lần nhập tệp {{fileName}} vì bút toán {{entries}} không hủy được. Hãy mở bút toán để xem",
+      "failed": "Hủy lần nhập không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "reason": {
+        "label": "Lý do",
+        "placeholder": "Nhập lý do",
+        "required": "Chưa nhập Lý do. Hãy nhập Lý do"
+      }
+    },
+    "shared": {
+      "takenIn": "Chứng từ {{documents}} của tệp {{fileName}} đã gộp vào lần nhập này cũng mất theo",
+      "takenInUnnumbered": "Các dòng của tệp {{fileName}} đã gộp vào lần nhập này cũng mất theo",
+      "kept": "Các dòng của tệp đã gộp vào bút toán {{entries}} vẫn giữ nguyên",
+      "more": "{{names}} và {{total}} mục khác"
     }
   },
   "errorFile": {

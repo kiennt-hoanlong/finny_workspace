@@ -10,6 +10,7 @@ import {
   EEntryImportUnkeptReason,
   EEntrySide,
   EJournalEntryStatus,
+  EMergedRowsState,
   SALARY_MONTH_PATTERN,
 } from '@finny/shared';
 import { z } from 'zod';
@@ -18,6 +19,7 @@ import { issueParamsSchema, journalIssueSchema } from '@/features/journal';
 import { codedRefSchema, paginatedSchema, userRefSchema } from '@/lib';
 
 import type {
+  ICancelledEntryImport,
   IEntryImport,
   IEntryImportCheckRef,
   IEntryImportDetail,
@@ -165,6 +167,11 @@ export const postedEntryImportSchema = z.object({
   posting: postingSchema.nullable(),
 }) satisfies z.ZodType<IPostedEntryImport>;
 
+export const cancelledEntryImportSchema = z.object({
+  entryImport: entryImportSchema,
+  cancelledCount: z.number(),
+}) satisfies z.ZodType<ICancelledEntryImport>;
+
 export const entryImportDetailSchema = entryImportSchema.extend({
   rowCount: z.number(),
   documentCount: z.number(),
@@ -184,8 +191,10 @@ export const entryImportDetailSchema = entryImportSchema.extend({
           status: z.enum(EJournalEntryStatus),
         })
         .nullable(),
+      rowsState: z.enum(EMergedRowsState),
     }),
   ),
+  takenIn: z.array(z.object({ documentNumber: z.string().nullable(), fileName: z.string() })),
   hasPayrollImport: z.boolean(),
   lastPostedBy: userRefSchema.nullable(),
   lastPostedAt: instantSchema.nullable(),

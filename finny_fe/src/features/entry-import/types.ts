@@ -1,5 +1,7 @@
 import type {
+  ICancelEntryImportInput,
   ICreateEntryImportInput,
+  IDeleteEntryImportInput,
   IEntryImportPosting,
   IPostEntryImportInput,
 } from '@finny/shared';
@@ -34,6 +36,16 @@ export type TErrorFileSource = ICreateEntryImportInput | { importId: string };
 
 /** "Ghi sổ lần nhập" of an import, as its dialog showed it. */
 export interface IPostEntryImportVariables extends IPostEntryImportInput {
+  id: string;
+}
+
+/** "Xóa lần nhập" of an import, as its dialog showed it. */
+export interface IDeleteEntryImportVariables extends IDeleteEntryImportInput {
+  id: string;
+}
+
+/** The same of "Hủy lần nhập". */
+export interface ICancelEntryImportVariables extends ICancelEntryImportInput {
   id: string;
 }
 

@@ -1,8 +1,9 @@
 import { ENTRY_IMPORT_FILE_FIELD } from '@finny/shared';
 
-import { apiClient, apiFileClient } from '@/lib';
+import { apiClient, apiFileClient, emptyResponseSchema } from '@/lib';
 
 import {
+  cancelledEntryImportSchema,
   entryImportCheckAnswerSchema,
   entryImportCheckRefSchema,
   entryImportDetailSchema,
@@ -15,7 +16,10 @@ import {
 } from './schemas';
 
 import type {
+  ICancelEntryImportInput,
+  ICancelledEntryImport,
   ICreateEntryImportInput,
+  IDeleteEntryImportInput,
   IEntryImport,
   IEntryImportCheckRef,
   IEntryImportDetail,
@@ -31,7 +35,11 @@ import type {
 
 import type { IPaginatedResponse } from '@/lib';
 
-import type { IPostEntryImportVariables } from './types';
+import type {
+  ICancelEntryImportVariables,
+  IDeleteEntryImportVariables,
+  IPostEntryImportVariables,
+} from './types';
 
 const ENTRY_IMPORTS_PATH = '/entry-imports';
 const CHECKS_PATH = `${ENTRY_IMPORTS_PATH}/checks`;
@@ -156,5 +164,30 @@ export const postEntryImport = async ({
   apiClient(`${importPath(id)}/post`, postedEntryImportSchema, {
     method: 'POST',
     body: JSON.stringify(input satisfies IPostEntryImportInput),
+    timeoutMs: LONG_TIMEOUT_MS,
+  });
+
+/** "Xóa lần nhập": an import none of whose entries was ever posted, with its drafts. */
+export const deleteEntryImport = async ({
+  id,
+  ...input
+}: IDeleteEntryImportVariables): Promise<void> =>
+  apiClient(importPath(id), emptyResponseSchema, {
+    method: 'DELETE',
+    body: JSON.stringify(input satisfies IDeleteEntryImportInput),
+    timeoutMs: LONG_TIMEOUT_MS,
+  });
+
+/**
+ * "Hủy lần nhập": every entry of the import still in the books is cancelled, or none is
+ * (`ENTRY_IMPORT_CANCEL_BLOCKED`), and the drafts left are deleted.
+ */
+export const cancelEntryImport = async ({
+  id,
+  ...input
+}: ICancelEntryImportVariables): Promise<ICancelledEntryImport> =>
+  apiClient(`${importPath(id)}/cancel`, cancelledEntryImportSchema, {
+    method: 'POST',
+    body: JSON.stringify(input satisfies ICancelEntryImportInput),
     timeoutMs: LONG_TIMEOUT_MS,
   });

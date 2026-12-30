@@ -1,5 +1,6 @@
 import { useFocusAfterSend, useHoldEscape } from '@/lib';
 import {
+  AlertTriangleIcon,
   Button,
   Callout,
   Dialog,
@@ -24,6 +25,8 @@ interface IEntryConfirmDialogProps {
   pendingLabel: string;
   /** Red for what cannot be undone. */
   tone?: 'default' | 'destructive';
+  /** The red sign over the title: something goes for good. */
+  hasWarningSign?: boolean;
   /** The request was sent: it cannot be called back, so the dialog waits for it. */
   isPending: boolean;
   /** Why it did not go through; the dialog stays open. */
@@ -48,6 +51,7 @@ export const EntryConfirmDialog = ({
   confirmLabel,
   pendingLabel,
   tone = 'default',
+  hasWarningSign = false,
   isPending,
   problemText,
   children,
@@ -68,7 +72,8 @@ export const EntryConfirmDialog = ({
     <Dialog open onOpenChange={handleOpenChange}>
       <form noValidate className={styles.form} onSubmit={handleSubmit}>
         <DialogHeader>
-          <DialogTitle className={styles.title}>{title}</DialogTitle>
+          {hasWarningSign ? <AlertTriangleIcon className={styles.warning} /> : null}
+          <DialogTitle>{title}</DialogTitle>
           {consequences.length > 0 ? (
             <DialogDescription className={styles.consequences}>
               {consequences.map((sentence) => (

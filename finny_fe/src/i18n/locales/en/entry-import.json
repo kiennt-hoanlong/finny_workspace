@@ -270,7 +270,8 @@
         "total": "Total"
       },
       "draft": "Draft · {{documentNumber}}",
-      "deleted": "The entry was deleted"
+      "deleted": "The entry was deleted",
+      "takenOut": "Taken out of {{entry}}"
     }
   },
   "record": "The import of {{fileName}}",
@@ -292,6 +293,43 @@
       "none": "No entry of the import could be posted",
       "noneHint": "Complete the entries by the errors in the list, then post again",
       "failed": "The import was not posted and nothing was changed. Try again"
+    },
+    "delete": {
+      "open": "Delete import",
+      "title": "Delete the import of {{fileName}}?",
+      "description": "The draft entries have no number yet, so they are deleted for good",
+      "descriptionEmpty": "The import has no entry",
+      "close": "No",
+      "confirm": "Delete",
+      "pending": "Deleting…",
+      "done": "Deleted the import of {{fileName}} of {{company}}",
+      "failed": "The import was not deleted and nothing was changed. Try again"
+    },
+    "cancel": {
+      "open": "Cancel import",
+      "title": "Cancel the import of {{fileName}}?",
+      "description": "The entries of the import become Cancelled. This cannot be undone",
+      "drafts_one": "The {{total}} draft entry left in the import will be deleted for good",
+      "drafts_other": "The {{total}} draft entries left in the import will be deleted for good",
+      "close": "No",
+      "confirm": "Cancel import",
+      "pending": "Cancelling…",
+      "done_one": "Cancelled the import of {{fileName}} of {{company}}, {{total}} entry",
+      "done_other": "Cancelled the import of {{fileName}} of {{company}}, {{total}} entries",
+      "periodLocked": "Period {{period}} is locked, so the import of {{fileName}} was not cancelled. Ask the chief accountant to reopen it, then cancel",
+      "blocked": "The import of {{fileName}} was not cancelled, as entry {{entries}} cannot be. Open the entry to see why",
+      "failed": "The import was not cancelled and nothing was changed. Try again",
+      "reason": {
+        "label": "Reason",
+        "placeholder": "Enter the reason",
+        "required": "No Reason entered. Enter the Reason"
+      }
+    },
+    "shared": {
+      "takenIn": "Document {{documents}} of {{fileName}}, merged into this import, goes too",
+      "takenInUnnumbered": "The rows of {{fileName}} merged into this import go too",
+      "kept": "The rows of the file merged into entry {{entries}} stay there",
+      "more": "{{names}} and {{total}} more"
     }
   },
   "errorFile": {

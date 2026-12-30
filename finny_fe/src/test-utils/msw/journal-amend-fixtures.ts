@@ -161,6 +161,11 @@ export const journalAmendBlockerFixtures = {
     entryNumber: 'BT-2025-00001',
     salaryMonth: '2025-07',
   }),
+  /** The same of an entry made of a catch-up file. */
+  originalEntryImportCancelled: blocker(EJournalBlockerCode.OriginalEntryImportCancelled, {
+    entryNumber: 'BT-2025-00010',
+    fileName: 'so-nhat-ky-chung-07-2025.xlsx',
+  }),
 } satisfies Record<string, IJournalIssue>;
 
 const allowed = { allowed: true, blockers: [] };

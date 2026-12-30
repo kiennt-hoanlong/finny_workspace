@@ -1,4 +1,4 @@
-import { sumDong } from '@finny/shared';
+import { EMergedRowsState, sumDong } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -16,20 +16,27 @@ import {
 } from '@mindra-ui';
 
 import { countOf, formatRowNos } from '../format';
+import { nameMergeTarget } from '../shared-rows-text';
 import { usePagedList } from '../use-paged-list';
 import { EntrySectionCard } from './entry-section-card';
 import styles from './merged-documents.module.css';
 
 import type { IEntryImportMergedDocument } from '@finny/shared';
 
-/** "Bút toán nhận": its number, or the document number of a draft; deleted since, it says so. */
-const ReceivingEntry = ({ entry }: Pick<IEntryImportMergedDocument, 'entry'>) => {
+type TReceivingEntryProps = Pick<IEntryImportMergedDocument, 'entry' | 'rowsState'>;
+
+/**
+ * "Bút toán nhận": its number, or the document number of a draft. Deleted since, or without the rows
+ * any more, as once the import is cancelled, it says so.
+ */
+const ReceivingEntry = ({ entry, rowsState }: TReceivingEntryProps) => {
   const { t } = useTranslation('entryImport');
   if (!entry) return t('detail.merged.deleted');
-  const { id, entryNumber, documentNumber } = entry;
+  const name = nameMergeTarget(t, entry);
+  const isTakenOut = rowsState === EMergedRowsState.TakenOut;
   return (
-    <Link className={styles.link} to={journalEntryPath(id)}>
-      {entryNumber ?? t('detail.merged.draft', { documentNumber })}
+    <Link className={styles.link} to={journalEntryPath(entry.id)}>
+      {isTakenOut ? t('detail.merged.takenOut', { entry: name }) : name}
     </Link>
   );
 };
@@ -74,12 +81,12 @@ export const MergedDocuments = ({
             </GridRow>
           </GridHead>
           <GridBody>
-            {items.map(({ documentNumber, rowNos, totalAmount, entry }) => (
+            {items.map(({ documentNumber, rowNos, totalAmount, entry, rowsState }) => (
               <GridRow key={rowNos[0]}>
                 <GridCell>{documentNumber}</GridCell>
                 <GridCell className={styles.fromTablet}>{formatRowNos(rowNos)}</GridCell>
                 <GridCell>
-                  <ReceivingEntry entry={entry} />
+                  <ReceivingEntry entry={entry} rowsState={rowsState} />
                 </GridCell>
                 <GridCell type="number">
                   {totalAmount === null ? null : formatVnNumber(totalAmount, 0)}

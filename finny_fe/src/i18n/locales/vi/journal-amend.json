@@ -31,6 +31,7 @@
     "LINE_REFERENCED": "Có phân hệ khác đang dùng dòng của bút toán này nên không {{verb}} được",
     "ORIGINAL_NUMBER_TAKEN": "Số chứng từ {{documentNumber}} của bút toán gốc {{entryNumber}} đã được dùng ở bút toán {{holderNumber}} nên không hủy được bút toán đảo. Hãy hủy bút toán {{holderNumber}} rồi hủy lại bút toán đảo",
     "ORIGINAL_IMPORT_CANCELLED": "Bút toán gốc {{entryNumber}} thuộc lần nhập lương tháng {{period}} đã hủy nên không hủy được bút toán đảo. Hãy nhập lại tệp lương tháng {{period}} nếu cần ghi lại",
+    "ORIGINAL_ENTRY_IMPORT_CANCELLED": "Bút toán gốc {{entryNumber}} thuộc lần nhập tệp {{fileName}} đã hủy nên không hủy được bút toán đảo. Hãy nhập lại tệp nếu cần ghi lại",
     "unknown": "Bút toán chưa {{verb}} được lúc này. Hãy tải lại trang rồi thử lại"
   },
   "undone": {

@@ -5,12 +5,12 @@ import { Badge } from '@mindra-ui';
 
 import type { TBadgeVariant } from '@mindra-ui';
 
-/** Colors of design 4.17: grey draft, green posted, red cancelled. It draws none for posted in part. */
+/** Colors of design 4.17 (v0.5.0): amber while something is left to post, green once nothing is. */
 const STATUS_VARIANTS: Record<EEntryImportStatus, TBadgeVariant> = {
-  [EEntryImportStatus.Draft]: 'secondary',
+  [EEntryImportStatus.Draft]: 'warning',
   [EEntryImportStatus.PartlyPosted]: 'warning',
   [EEntryImportStatus.Posted]: 'success',
-  [EEntryImportStatus.Cancelled]: 'destructive',
+  [EEntryImportStatus.Cancelled]: 'secondary',
 };
 
 /** Status of an import: "Nháp", "Đã ghi sổ một phần", "Đã ghi sổ", "Đã hủy". */

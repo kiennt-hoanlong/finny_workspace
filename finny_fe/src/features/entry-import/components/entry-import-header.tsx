@@ -45,7 +45,7 @@ export const EntryImportHeader = ({ detail, onHeld }: IEntryImportHeaderProps) =
             ? fileName
             : t('detail.title', { fileName, context: TITLE_CONTEXTS[status] })}
         </h1>
-        <EntryImportActions entryImport={detail} onHeld={onHeld} />
+        <EntryImportActions detail={detail} onHeld={onHeld} />
       </header>
       <EntryImportSummary detail={detail} />
     </>

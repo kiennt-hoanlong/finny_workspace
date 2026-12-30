@@ -8,7 +8,7 @@ import { useToast } from '@mindra-ui';
 
 import { composePostedText } from './posted-text';
 import { useEntryImportErrorText } from './use-entry-import-error-text';
-import { usePostEntryImportMutation } from './use-post-entry-import-mutation';
+import { usePostEntryImportMutation } from './use-entry-import-writes';
 
 import type { IEntryImport } from '@finny/shared';
 

@@ -17,6 +17,7 @@ import {
   updatedCashFlowLineFixture,
 } from './cash-flow-fixtures';
 import {
+  composeCancelledEntryImport,
   composeEntryImportEntryPage,
   composeEntryImportIssuePage,
   composeEntryImportReview,
@@ -585,6 +586,10 @@ export const handlers = [
   http.post<{ id: string }>('*/entry-imports/:id/post', ({ params }) =>
     answerEntryImport(params.id, composePostedEntryImport),
   ),
+  http.post<{ id: string }>('*/entry-imports/:id/cancel', ({ params }) =>
+    answerEntryImport(params.id, composeCancelledEntryImport),
+  ),
+  http.delete('*/entry-imports/:id', () => new HttpResponse(null, { status: 204 })),
   http.get('*/entry-imports/:id/file', () => new HttpResponse(entryImportFileFixture, XLSX)),
   http.get('*/entry-imports/:id/error-rows', () => HttpResponse.json(entryImportErrorFileFixture)),
   // The ledger and the balance tables (FIN-13 G5). Each answers by what the request asks for: see

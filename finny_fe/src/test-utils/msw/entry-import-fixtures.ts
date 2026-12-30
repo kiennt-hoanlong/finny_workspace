@@ -10,12 +10,14 @@ import {
   EJournalIssueCode,
   EJournalIssueSeverity,
   EJournalLineDimension,
+  EMergedRowsState,
   ENTRY_IMPORT_TEMPLATE_COLUMNS,
 } from '@finny/shared';
 
 import { journalEntryDetailFixture } from './journal-fixtures';
 
 import type {
+  ICancelledEntryImport,
   IEntryImport,
   IEntryImportCheckRef,
   IEntryImportChoices,
@@ -67,6 +69,7 @@ const composeDetail = (seed: TImportSeed): IEntryImportDetail => ({
   payrollMasked: false,
   skipped: [],
   merged: [],
+  takenIn: [],
   hasPayrollImport: false,
   lastPostedBy: null,
   lastPostedAt: null,
@@ -101,6 +104,7 @@ export const entryImportDraftDetailFixture = composeDetail({
         documentNumber: 'PC00004',
         status: EJournalEntryStatus.Draft,
       },
+      rowsState: EMergedRowsState.Removable,
     },
   ],
 });
@@ -249,6 +253,19 @@ export const composePostedEntryImport = (detail: IEntryImportDetail): IPostedEnt
     postedCount: detail.draftCount,
     entryNumbers: [{ first: 'BT-2025-00004', last: 'BT-2025-00005' }],
   },
+});
+
+/** "Hủy lần nhập" of an import with nothing in the way: its drafts go too. */
+export const composeCancelledEntryImport = (detail: IEntryImportDetail): ICancelledEntryImport => ({
+  entryImport: {
+    ...toImport(detail),
+    status: EEntryImportStatus.Cancelled,
+    entryCount: detail.entryCount - detail.draftCount,
+    draftCount: 0,
+    postedCount: 0,
+    version: detail.version + 1,
+  },
+  cancelledCount: detail.postedCount,
 });
 
 export const entryImportCheckRefFixture: IEntryImportCheckRef = {

@@ -5,11 +5,14 @@
   gap: var(--mindra-dialog-gap);
 }
 
-/* A file name is one long word. */
-.title {
-  overflow-wrap: anywhere;
+/* Figma 1680:311179: the red sign stands over the title. */
+.warning {
+  width: var(--mindra-space-6);
+  height: var(--mindra-space-6);
+  color: var(--mindra-destructive);
 }
 
+/* A file name is one long word. */
 .consequences {
   display: flex;
   flex-direction: column;
