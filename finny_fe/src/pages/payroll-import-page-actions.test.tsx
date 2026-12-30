@@ -277,6 +277,41 @@ describe('PayrollImportPage actions', () => {
     expect(listButtons()).toEqual(['Ghi sổ lần nhập']);
   });
 
+  it('reads the import again once the dialog of a lost answer is closed, and not before', async () => {
+    let reads = 0;
+    const versions: unknown[] = [];
+    server.use(
+      http.post(POST_PATH, async ({ request }) => {
+        versions.push(await request.json());
+        return HttpResponse.json({}, { status: 504 });
+      }),
+      http.get(IMPORT_PATH, () => {
+        reads += 1;
+        // It was posted all the same.
+        const now = reads > 1 ? postedPayrollImportFixture.payrollImport : {};
+        return HttpResponse.json({ ...payrollImportDraftDetailFixture, ...now });
+      }),
+    );
+    await renderImport('pi-2026-09', [View, Create, Post, AmendPosted]);
+
+    const dialog = await postImport();
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Thao tác có thể đã được thực hiện: hãy kiểm tra lại',
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ghi sổ' }));
+    await waitFor(() => expect(versions).toHaveLength(2));
+    await within(dialog).findByRole('alert');
+    // The same press for the server, by the version read first.
+    expect(versions).toEqual([{ version: 1 }, { version: 1 }]);
+    expect(reads).toBe(1);
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Không' }));
+
+    await waitFor(() => expect(listButtons()).toEqual(['Hủy lần nhập']));
+    expect(reads).toBe(2);
+  });
+
   it('posts the drafts left of an import posted in part (UC 4.16, 5a)', async () => {
     const bodies = recordBodies('post', POST_PATH);
     const { router } = await renderImport('pi-2026-11', [View, Post]);

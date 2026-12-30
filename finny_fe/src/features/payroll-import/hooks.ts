@@ -10,7 +10,7 @@ import {
 } from '@tanstack/react-query';
 
 import { journalEntryKeys } from '@/features/journal';
-import { hasErrorCode, refreshAfterWrite } from '@/lib';
+import { hasErrorCode, isAnswerLost, refreshAfterWrite } from '@/lib';
 
 import {
   cancelPayrollImport,
@@ -63,37 +63,47 @@ export const usePayrollImportEntriesQuery = (id: string, query: IPayrollImportEn
  */
 export const useCreatePayrollImportMutation = () => {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const { onSuccess, onError } = usePayrollImportRefresh();
   return useMutation({
     mutationFn: async (upload: IPayrollImportUpload) =>
       createPayrollImport({ ...upload, idempotencyKey }),
-    ...usePayrollImportRefresh(),
+    onSuccess,
+    onError,
   });
 };
 
 /** "Ghi sổ lần nhập": every draft that can be posted. It can take a few seconds for a large file. */
-export const usePostPayrollImportMutation = () =>
-  useMutation({ mutationFn: postPayrollImport, ...usePayrollImportRefresh() });
+export const usePostPayrollImportMutation = () => {
+  const { onSuccess, onError } = usePayrollImportRefresh();
+  return useMutation({ mutationFn: postPayrollImport, onSuccess, onError });
+};
 
 /**
  * "Đã kiểm, bỏ dấu" on a row that has no department and may go without one. `onDone` runs once the
  * import is read again. It lives here, not in `mutate`: the list goes with its last row, and
- * TanStack drops the callbacks of `mutate` once the component that called it is gone.
+ * TanStack drops the callbacks of `mutate` once the component that called it is gone. There is no
+ * dialog to close: an answer that never came has the import read at once.
  */
 export const useDismissPayrollMarkMutation = (onDone: (entryId: string) => void) => {
-  const { onSuccess: refresh, onError } = usePayrollImportRefresh();
+  const { onSuccess: refresh, onError: refreshWhenOutdated, readAgain } = usePayrollImportRefresh();
   return useMutation({
     mutationFn: dismissPayrollImportMark,
     onSuccess: async (_payrollImport, { entryId }) => {
       await refresh();
       onDone(entryId);
     },
-    onError,
+    onError: (error) => {
+      if (isAnswerLost(error)) readAgain();
+      else refreshWhenOutdated(error);
+    },
   });
 };
 
 /** "Hủy lần nhập", of a posted import, with a reason. */
-export const useCancelPayrollImportMutation = () =>
-  useMutation({ mutationFn: cancelPayrollImport, ...usePayrollImportRefresh() });
+export const useCancelPayrollImportMutation = () => {
+  const { onSuccess, onError } = usePayrollImportRefresh();
+  return useMutation({ mutationFn: cancelPayrollImport, onSuccess, onError });
+};
 
 /**
  * "Xóa lần nhập", of an import not posted yet. The list is read again; the import itself is only
@@ -102,8 +112,9 @@ export const useCancelPayrollImportMutation = () =>
  */
 export const useDeletePayrollImportMutation = () => {
   const queryClient = useQueryClient();
-  const { onError: refreshWhenOutdated } = usePayrollImportRefresh();
+  const { onError: refreshWhenOutdated, settle } = usePayrollImportRefresh();
   const forget = (id: string): void => {
+    settle();
     const own = [payrollImportKeys.lists(), journalEntryKeys.all];
     void refreshAfterWrite(queryClient, own, payrollImportKeys.detail(id));
   };

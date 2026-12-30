@@ -549,6 +549,26 @@ describe('the "Nhập bảng lương" dialog', () => {
     expect(dialog.send()).toBeEnabled();
   });
 
+  it('reads the list again once it is closed on an answer that never came', async () => {
+    let reads = 0;
+    server.use(
+      http.get(IMPORTS_URL, () => {
+        reads += 1;
+        return undefined;
+      }),
+    );
+    refuseUploadWith({ status: 504, body: {} });
+    await renderPageSignedIn();
+    const dialog = await importPayroll();
+    await dialog.findByRole('alert');
+    expect(reads).toBe(1);
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Hủy' }));
+    await answerLeave('Vẫn rời đi');
+
+    await waitFor(() => expect(reads).toBe(2));
+  });
+
   it('has the file chosen again when it did not get through (MSG-CHUNG-35)', async () => {
     server.use(http.post(IMPORTS_URL, () => HttpResponse.error()));
     await renderPageSignedIn();
