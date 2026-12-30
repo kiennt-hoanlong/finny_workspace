@@ -1,9 +1,4 @@
-import {
-  EEntryImportAskCode,
-  EEntryImportUnkeptReason,
-  EEntrySide,
-  IEntryImportUnkeptChoice,
-} from '@finny/shared';
+import { EEntryImportUnkeptReason, EEntrySide, IEntryImportUnkeptChoice } from '@finny/shared';
 import { EMisaLookupMiss, TMisaLookupResult } from '../misa-accounts/misa-account-lookup.rules';
 import { IEntryImportDocument } from './entry-import-document.rules';
 import { IEntryImportCheckedRow } from './entry-import-row.rules';
@@ -20,12 +15,12 @@ export interface IEntryImportLookupChoices {
   unkept: IEntryImportUnkeptChoice[];
 }
 
-/** The accounts chosen for an old one: after 2e, or after 2g on a row that names it too. */
+/** The accounts chosen for an old one: after 2e, or after 2g and 2h on a row that names it too. */
 const readChoices = ({ row, asks }: IEntryImportCheckedRow): [string, IPostingAccount][] =>
   asks
-    // After 2h it is the row that was wrong, not the account of the table.
-    .filter(({ code }) => code !== EEntryImportAskCode.SameAccount)
     .flatMap(({ sides }) => sides)
+    // 2h shows both sides, of which one may stay as it was.
+    .filter(({ isChosen }) => isChosen)
     .flatMap(({ side, account }): [string, IPostingAccount][] => {
       const { misaAccountCode } = side === EEntrySide.Debit ? row.debit : row.credit;
       return account === null || misaAccountCode === '' ? [] : [[misaAccountCode, account]];

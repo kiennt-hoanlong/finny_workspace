@@ -64,8 +64,9 @@ const runReader = (
 ): Promise<TWorkbookReading> =>
   new Promise((resolve, reject) => {
     const reader = fork(READER_PATH, [], {
-      // Else it gets those of the process, with its keys, beside the bytes of a stranger.
-      env: {},
+      // Else it gets those of the process, with its keys, beside the bytes of a stranger. A day
+      // written as text in the file is one of UTC here, as every other.
+      env: { TZ: 'UTC' },
       execArgv: [`--max-old-space-size=${memoryLimitBytes / BYTES_PER_MB}`],
       serialization: 'advanced',
       // What the library says of a file goes nowhere: the log is not for it.

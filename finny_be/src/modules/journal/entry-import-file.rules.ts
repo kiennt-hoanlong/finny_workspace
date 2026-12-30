@@ -152,8 +152,11 @@ const refuse = (
   params: IEntryImportFileIssue['params'] = {},
 ): TEntryImportFile => ({ rows: null, issue: { code, params } });
 
-/** What the reader is asked to hand over: the most a file may have, and room to count past it. */
-export const ENTRY_IMPORT_ROWS_READ = 2 * ENTRY_IMPORT_MAX_ROWS;
+/**
+ * What the reader is asked to hand over: the most a file may have, and room for the rows that turn
+ * out to be empty ones, such as a row number filled down past the last document.
+ */
+export const ENTRY_IMPORT_ROWS_READ = 5 * ENTRY_IMPORT_MAX_ROWS;
 
 /**
  * The rows of a file with anything in a column of the template, or why nothing of it is taken in

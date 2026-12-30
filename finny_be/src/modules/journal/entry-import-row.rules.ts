@@ -34,6 +34,8 @@ export interface IEntryImportRowCatalogues extends IEntryImportAccounts, IEntryI
 interface ISideChoice {
   side: EEntrySide;
   account: IPostingAccount | null;
+  /** On "màn hình kiểm", and not given by the file or by the lookup table. */
+  isChosen: boolean;
 }
 
 /** A question a row asks on "màn hình kiểm". */
@@ -79,14 +81,16 @@ const findRowSide = (
 ): IRowSide => {
   const cells = side === Debit ? row.debit : row.credit;
   const { account, ask } = findSideAccount(cells, catalogues);
-  return ask === null
-    ? { side, account, ask }
-    : { side, account: findAskedChoice(ask, { rowNo: row.rowNo, side }, choices, catalogues), ask };
+  if (ask === null) {
+    return { side, account, isChosen: false, ask };
+  }
+  const chosen = findAskedChoice(ask, { rowNo: row.rowNo, side }, choices, catalogues);
+  return { side, account: chosen, isChosen: chosen !== null, ask };
 };
 
 /** 2e, 2g. */
-const askForSide = ({ side, account, ask }: IRowSide): IEntryImportRowAsk[] =>
-  ask === null ? [] : [{ ...ask, sides: [{ side, account }], isAnswered: account !== null }];
+const askForSide = ({ side, account, isChosen, ask }: IRowSide): IEntryImportRowAsk[] =>
+  ask === null ? [] : [{ ...ask, sides: [{ side, account, isChosen }], isAnswered: isChosen }];
 
 type TLineOf = (side: ISideChoice) => IEntryImportLine | null;
 
@@ -117,10 +121,10 @@ const settleSameAccount = (
   if (accountCode === null) {
     return { sides: [debit, credit], ask: null };
   }
-  const choose = ({ side, account }: IRowSide): ISideChoice => ({
-    side,
-    account: findRowChoice({ rowNo, side }, choices, catalogues) ?? account,
-  });
+  const choose = ({ side, account }: IRowSide): ISideChoice => {
+    const chosen = findRowChoice({ rowNo, side }, choices, catalogues);
+    return { side, account: chosen ?? account, isChosen: chosen !== null };
+  };
   const sides: [ISideChoice, ISideChoice] = [choose(debit), choose(credit)];
   return {
     sides,

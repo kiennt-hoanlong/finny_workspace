@@ -94,6 +94,8 @@ describe('readAmount', () => {
     ['1.000,00', '1000'],
     ['1.000,50', '1000.5'],
     ['1.000,123', '1000.123'],
+    ['500,00', '500'],
+    ['0,500', '0.5'],
     ['1234567890123456', '1234567890123456'],
   ])('reads the text %s', (text, value) => {
     expect(readAmount(text)).toEqual({ text, value });
@@ -101,6 +103,13 @@ describe('readAmount', () => {
 
   it.each(['-20.000', '20,000,000', '1000.5', '20.00', '20 000', '20.000 đ', 'abc', '1,', ',5'])(
     'takes %s for no amount',
+    (text) => {
+      expect(readAmount(text)).toEqual({ text, value: null });
+    },
+  );
+
+  it.each(['500,000', '1,000', '20,500'])(
+    'takes %s for no amount: it may be thousands, written the American way',
     (text) => {
       expect(readAmount(text)).toEqual({ text, value: null });
     },

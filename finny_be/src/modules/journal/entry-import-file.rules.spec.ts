@@ -184,7 +184,7 @@ describe('entry import: the rows of a file', () => {
     const sheet = { name: 'Sheet1', filledRowCount: ENTRY_IMPORT_ROWS_READ + 1, rows: null };
     expect(readEntryImportRows([sheet])).toEqual({
       rows: null,
-      issue: { code: EEntryImportFileIssueCode.TooManyRows, params: { rowCount: 20_000 } },
+      issue: { code: EEntryImportFileIssueCode.TooManyRows, params: { rowCount: 50_000 } },
     });
   });
 });

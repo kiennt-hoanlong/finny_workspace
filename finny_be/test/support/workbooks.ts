@@ -87,14 +87,27 @@ const PACKAGE = 'http://schemas.openxmlformats.org/package/2006';
 const SHEETS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const SHEET_TYPES = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
 
+/** The parts of a chart moved to a sheet of its own, as Excel offers to. */
+const CHART_SHEET = {
+  relationship: `<Relationship Id="rId2" Type="${OFFICE}/chartsheet" Target="chartsheets/sheet1.xml"/>`,
+  entry: '<sheet name="Biểu đồ" sheetId="2" r:id="rId2"/>',
+  parts: { 'xl/chartsheets/sheet1.xml': `<chartsheet xmlns="${SHEETS}"/>` },
+};
+
+interface IRawWorkbookOptions extends IPacking {
+  /** Excel on the web saves "workbook22" or another number. */
+  workbookName?: string;
+  hasChartSheet?: boolean;
+}
+
 /**
  * A workbook of one sheet out of its XML (`<row r="1">…`), for what no program would write: a cell
  * in the last column of a far row takes 1 KB of file and 2 GB once each empty cell before it is
- * filled in. `workbookName`: Excel on the web saves "workbook22" or another number.
+ * filled in.
  */
 export const composeRawWorkbook = (
   rowsXml: string,
-  { workbookName = 'workbook', ...packing }: IPacking & { workbookName?: string } = {},
+  { workbookName = 'workbook', hasChartSheet = false, ...packing }: IRawWorkbookOptions = {},
 ): Buffer =>
   composeZip(
     {
@@ -109,11 +122,14 @@ export const composeRawWorkbook = (
         `Type="${OFFICE}/officeDocument" Target="xl/${workbookName}.xml"/></Relationships>`,
       [`xl/_rels/${workbookName}.xml.rels`]:
         `<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" ` +
-        `Type="${OFFICE}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+        `Type="${OFFICE}/worksheet" Target="worksheets/sheet1.xml"/>` +
+        `${hasChartSheet ? CHART_SHEET.relationship : ''}</Relationships>`,
       [`xl/${workbookName}.xml`]:
         `<workbook xmlns="${SHEETS}" xmlns:r="${OFFICE}"><sheets>` +
-        '<sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        `<sheet name="Sheet1" sheetId="1" r:id="rId1"/>${hasChartSheet ? CHART_SHEET.entry : ''}` +
+        '</sheets></workbook>',
       'xl/worksheets/sheet1.xml': `<worksheet xmlns="${SHEETS}"><sheetData>${rowsXml}</sheetData></worksheet>`,
+      ...(hasChartSheet ? CHART_SHEET.parts : {}),
     },
     packing,
   );

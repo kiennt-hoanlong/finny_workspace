@@ -86,10 +86,30 @@ describe('entry import: what "Lưu vào bảng tra" keeps', () => {
     expect(sort([{ ...typed, misaDebitAccount: null }], { accounts })).toEqual(NONE);
   });
 
-  it('keeps nothing of an account chosen for a row with one account on both sides', () => {
+  it('leaves the table as it is after a row with one account on both sides, and says so (2h)', () => {
     const row = { misaDebitAccount: '1121', debitParty: null, creditFundSource: null };
-    const rows = [{ rowNo: 2, side: EEntrySide.Debit, accountId: 'acc-5111' }];
-    expect(sort([row], { rows })).toEqual(NONE);
+    const choose = (accountId: string) =>
+      sort([row], { rows: [{ rowNo: 2, side: EEntrySide.Debit, accountId }] });
+    expect(sort([row], {})).toEqual(NONE);
+    // Nothing of the credit, which stays as it was.
+    expect(choose('acc-5111')).toEqual(unkept(EEntryImportUnkeptReason.LookupKept, '1121', '5111'));
+    expect(choose('acc-64171')).toEqual(
+      unkept(EEntryImportUnkeptReason.OwnAccount, '1121', '64171', 'Hoàn Long'),
+    );
+  });
+
+  it('keeps the account chosen for such a row when the table has none for its old one', () => {
+    const row = {
+      misaDebitAccount: '6422',
+      debitAccount: '1121',
+      debitParty: null,
+      creditFundSource: null,
+    };
+    const rows = [{ rowNo: 2, side: EEntrySide.Debit, accountId: 'acc-6421' }];
+    expect(sort([row], { rows })).toEqual({
+      kept: [{ misaAccountCode: '6422', accountId: 'acc-6421' }],
+      unkept: [],
+    });
   });
 
   it('sorts what it keeps by old account, the order the table is locked in', () => {

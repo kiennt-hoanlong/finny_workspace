@@ -268,34 +268,47 @@ const addPeriods = async (
   return periods;
 };
 
+interface IFundSourceOwner {
+  companyId: string;
+  custodianUserId: string;
+}
+
+/** A bank account in use; answers its id. */
+export const addFundSource = async (
+  app: ITestApp,
+  owner: IFundSourceOwner,
+  { code, ...source }: { code: string; currencyCode: string; accountId: string },
+): Promise<string> => {
+  const bank = await app.prisma.bank.findUniqueOrThrow({ where: { code: 'VCB' } });
+  const count = await app.prisma.cashSource.count();
+  const { id } = await app.prisma.cashSource.create({
+    data: {
+      ...owner,
+      ...source,
+      code,
+      name: `Tài khoản ${code}`,
+      kind: 'BANK',
+      bankId: bank.id,
+      accountNumber: `00110012345${count}`,
+      status: 'ACTIVE',
+    },
+  });
+  return id;
+};
+
 const addFundSources = async (
   app: ITestApp,
-  { companyId, custodianUserId }: { companyId: string; custodianUserId: string },
+  owner: IFundSourceOwner,
   accountIds: Record<'dong' | 'dollar', string>,
 ): Promise<[string, string][]> => {
   await app.prisma.currency.create({ data: { code: 'USD', name: 'Đô la Mỹ', decimals: 2 } });
-  const bank = await app.prisma.bank.findUniqueOrThrow({ where: { code: 'VCB' } });
   const added: [string, string][] = [];
   for (const [code, currencyCode, accountId] of [
     ['VCB-MD', 'VND', accountIds.dong],
     ['TCB-MD', 'VND', accountIds.dong],
     ['VCB-USD', 'USD', accountIds.dollar],
   ] as const) {
-    const { id } = await app.prisma.cashSource.create({
-      data: {
-        companyId,
-        code,
-        name: `Tài khoản ${code}`,
-        kind: 'BANK',
-        bankId: bank.id,
-        accountNumber: `00110012345${added.length}`,
-        currencyCode,
-        accountId,
-        custodianUserId,
-        status: 'ACTIVE',
-      },
-    });
-    added.push([code, id]);
+    added.push([code, await addFundSource(app, owner, { code, currencyCode, accountId })]);
   }
   return added;
 };

@@ -31,6 +31,7 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { BLANK_PDF } from './support/documents';
 import {
+  addFundSource,
   composeEntryFile,
   composeEntrySheet,
   entryFileRefusalSchema,
@@ -474,6 +475,11 @@ describe('Entry imports: the check of a file (e2e)', () => {
         data: { companyId: other.id, code: 'KD', name: 'Phòng Kinh doanh' },
       });
       await addEmployees(app, { companyId: other.id, departmentId: department.id }, ['NV099']);
+      await addFundSource(
+        app,
+        { companyId: other.id, custodianUserId: books.accountant.userId },
+        { code: 'ACB-MD', currencyCode: 'VND', accountId: accountIdOf('1121') },
+      );
 
       const { entryCount, marks } = await check([
         { ...PC00001, voucherType: 'Phiếu lạ', debitParty: 'NV099', creditFundSource: 'ACB-MD' },
@@ -680,9 +686,12 @@ describe('Entry imports: the check of a file (e2e)', () => {
     const paymentVoucherId = async (): Promise<string> =>
       (await app.prisma.voucherType.findUniqueOrThrow({ where: { code: 'PC' } })).id;
 
-    /** Another PC00001 of 2025, typed by hand: Nợ 331 / Có 1121, or what `accounts` says. */
+    /**
+     * Another PC00001 of 2025, typed by hand: Nợ 331 / Có 1121, or what `debitCode` says. A draft,
+     * unless `over` posts it at once.
+     */
     const typeByHand = async (
-      over: Partial<IJournalEntryInput> = {},
+      over: Partial<IJournalEntryInput> & { post?: boolean } = {},
       debitCode = '331',
     ): Promise<IJournalEntry> => {
       const isOnPartner = debitCode === '331';
@@ -771,9 +780,12 @@ describe('Entry imports: the check of a file (e2e)', () => {
     });
 
     it('tells the entry posted, and nothing of another year, type or company', async () => {
-      const { id, version } = await typeByHand();
-      const posted = await journalApi(app.api, books.accountant).post(id, version);
-      expect(posted.status).toBe(200);
+      const elsewhere = await typeByHand();
+      await app.prisma.journalEntry.update({
+        where: { id: elsewhere.id },
+        data: { companyId: (await createCompany(app)).id },
+      });
+      await typeByHand({ post: true });
       await typeByHand({ documentDate: '2026-01-05', postingDate: '2026-01-05' });
       await app.prisma.journalEntry.updateMany({
         where: { documentDate: new Date('2026-01-05') },
@@ -785,6 +797,47 @@ describe('Entry imports: the check of a file (e2e)', () => {
       const { duplicates } = await check([PC00001]);
 
       expect(duplicates).toMatchObject([{ postedEntryNumbers: ['BT-2025-00001'], drafts: [] }]);
+    });
+
+    it('takes a number given up by its entry, cancelled or reversed, for a free one', async () => {
+      const { id: cancelledId } = await typeByHand({ post: true });
+      await app.prisma.journalEntry.update({
+        where: { id: cancelledId },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: 'Nhập trùng' },
+      });
+      const { id: reversedId } = await typeByHand({ post: true });
+      await app.prisma.journalEntry.update({
+        where: { id: reversedId },
+        data: { status: 'REVERSED' },
+      });
+
+      expect((await check([PC00001])).duplicates).toEqual([]);
+    });
+
+    it('says nothing of a draft no rows go into: a reversal, or one of another module', async () => {
+      const posted = await typeByHand({ documentNumber: 'PC00009', post: true });
+      const [reversal, payment] = [await typeByHand(), await typeByHand()];
+      await app.prisma.journalEntry.update({
+        where: { id: reversal.id },
+        data: {
+          kind: 'REVERSAL',
+          reversesEntryId: posted.id,
+          reversalBasis: 'Biên bản đối chiếu công nợ số 12',
+          documentDate: new Date(reversal.postingDate),
+        },
+      });
+      await app.prisma.journalEntry.update({
+        where: { id: payment.id },
+        data: {
+          origin: 'SOURCE_DOCUMENT',
+          sourceModule: 'FIN-05',
+          sourceDocumentType: 'PAYMENT',
+          sourceDocumentId: randomUUID(),
+          sourceEvent: 'POST',
+        },
+      });
+
+      expect((await check([PC00001])).duplicates).toEqual([]);
     });
 
     it('hides the total of a draft about pay from who may not see any (QT-59 d)', async () => {

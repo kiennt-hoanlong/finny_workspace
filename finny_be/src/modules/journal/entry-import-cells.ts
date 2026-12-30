@@ -79,8 +79,11 @@ const toDecimals = (value: number): string | null => {
   return Number.isInteger(clean) ? BigInt(clean).toString() : String(clean);
 };
 
-/** "20.000.000", "20000000", "1.000,50": dots by threes, a comma before the decimals. */
-const AMOUNT_TEXT = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?$/;
+/**
+ * "20.000.000", "20000000", "1.000,50": dots by threes, a comma before the decimals. "500,000" is
+ * no amount: who writes it means half a million, the American way, and it would be read as 500.
+ */
+const AMOUNT_TEXT = /^(?![1-9]\d{0,2},\d{3}$)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?$/;
 
 const parseAmount = (text: string): string | null => {
   const [, whole, decimals = ''] = AMOUNT_TEXT.exec(text) ?? [];

@@ -140,6 +140,35 @@ describe('readWorkbook', () => {
   );
 
   it(
+    'reads a day written out as one of UTC, wherever the server stands, and leaves out what no text may hold',
+    async () => {
+      const bytes = composeRawWorkbook(
+        '<row r="1"><c r="A1" t="d"><v>2025-07-05T00:00:00</v></c>' +
+          '<c r="B1" t="inlineStr"><is><t>PC_x0000_00001</t></is></c>' +
+          '<c r="C1" t="inlineStr"><is><t>_x0000_</t></is></c></row>',
+      );
+
+      const { sheets } = await readWorkbook(bytes, LIMITS);
+
+      expect(sheets?.[0]?.rows).toEqual([[new Date(Date.UTC(2025, 6, 5)), 'PC00001', null]]);
+    },
+    SLOW_TEST_MS,
+  );
+
+  it(
+    'reads a sheet that is a chart as one with nothing in it',
+    async () => {
+      const bytes = composeRawWorkbook(FIRST_ROW, { hasChartSheet: true });
+
+      expect(await readWorkbook(bytes, LIMITS)).toEqual({
+        refusal: null,
+        sheets: [...FIRST_CELL.sheets, { name: 'Biểu đồ', filledRowCount: 0, rows: [] }],
+      });
+    },
+    SLOW_TEST_MS,
+  );
+
+  it(
     'gives the reader none of the settings of the process, its keys above all',
     async () => {
       await readWorkbook(await composeWorkbook([[text('A')]]), LIMITS);
@@ -147,7 +176,7 @@ describe('readWorkbook', () => {
       expect(fork).toHaveBeenLastCalledWith(
         expect.any(String),
         [],
-        expect.objectContaining({ env: {} }),
+        expect.objectContaining({ env: { TZ: 'UTC' } }),
       );
     },
     SLOW_TEST_MS,

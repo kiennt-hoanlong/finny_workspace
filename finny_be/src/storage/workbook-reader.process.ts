@@ -109,9 +109,19 @@ const markBrokenCells = (sheet: Buffer): Buffer => {
   return at === 0 ? sheet : Buffer.concat([...pieces, sheet.subarray(at)]);
 };
 
+/** The library makes one of "_x0000_", and no text of the database may hold it. */
+const NUL = '\0';
+
 /** A cell as the library gives it, a broken one told apart again. */
-const toCell = (cell: string | number | boolean | Date | null): TWorkbookCell =>
-  typeof cell === 'string' && cell.startsWith(MARK) ? { error: cell.slice(MARK.length) } : cell;
+const toCell = (cell: string | number | boolean | Date | null): TWorkbookCell => {
+  if (typeof cell !== 'string') {
+    return cell;
+  }
+  if (cell.startsWith(MARK)) {
+    return { error: cell.slice(MARK.length) };
+  }
+  return cell.includes(NUL) ? cell.replaceAll(NUL, '').trim() || null : cell;
+};
 
 /** The parts by the table of the file; `null` when there is no room for them all. */
 const takeParts = ({ bytes, entries, memoryLimitBytes }: IAsk): TPart[] | null => {
@@ -181,7 +191,8 @@ const read = async (ask: IAsk): Promise<TWorkbookReading> => {
   const { default: readXlsxFile } = await import('read-excel-file/universal');
   const sheets = await readXlsxFile(file);
   return {
-    sheets: sheets.map(({ sheet, data }) => {
+    // A sheet that is a chart comes without any.
+    sheets: sheets.map(({ sheet, data = [] }) => {
       const filledRowCount = data.filter((row) => row.some((cell) => cell !== null)).length;
       const rows =
         filledRowCount > ask.maxFilledRows ? null : data.map((cells) => cells.map(toCell));

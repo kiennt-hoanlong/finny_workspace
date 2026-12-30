@@ -10,8 +10,12 @@ export const ENTRY_IMPORT_TEMPLATE_FILE_NAME = 'mau-but-toan-nhap-bu.xlsx';
 const SHEET_NAME = 'Bút toán nhập bù';
 const COLUMN_WIDTH = 20;
 
-/** The number of the document and the codes: Excel would drop the zeros a number starts with. */
+/**
+ * What Excel would change as it is typed: it drops the zeros a code starts with, and one set to
+ * American days takes 05/07/2025 for the 7th of May.
+ */
 const TEXT_COLUMNS: readonly EEntryImportColumn[] = [
+  EEntryImportColumn.DocumentDate,
   EEntryImportColumn.DocumentNumber,
   EEntryImportColumn.MisaDebitAccount,
   EEntryImportColumn.MisaCreditAccount,
@@ -22,9 +26,11 @@ const TEXT_COLUMNS: readonly EEntryImportColumn[] = [
   EEntryImportColumn.DebitFundSource,
   EEntryImportColumn.CreditFundSource,
   EEntryImportColumn.Department,
+  EEntryImportColumn.DueDate,
+  EEntryImportColumn.PostingDate,
 ];
 
-/** Every row a file may have, its codes set as text before anyone types them. */
+/** Every row a file may have, those columns set as text before anyone types in them. */
 const composeBlankRows = (): Row[] => {
   const cells = ENTRY_IMPORT_TEMPLATE_COLUMNS.map(({ column }): Cell =>
     TEXT_COLUMNS.includes(column) ? textCell('') : null,

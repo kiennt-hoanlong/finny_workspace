@@ -59,7 +59,7 @@ describe('entry import: the accounts of a row (2e, 2g, 2i)', () => {
           code: ASK.MisaAccountUnmapped,
           accountCode: misaDebitAccount,
           suggestedCode: null,
-          sides: [{ side: Debit, account: null }],
+          sides: [{ side: Debit, account: null, isChosen: false }],
           isAnswered: false,
         },
       ]);
