@@ -245,10 +245,10 @@ export interface IPartnerImportRow {
   /** `null` for a row Imported, and a row not reached. */
   reason: IPartnerImportRowReasonDetail | null;
   /**
-   * As sent, to who uploaded the file. Anyone else, and everyone on the "Dòng chờ chọn" tab, reads a
-   * person's numbers masked (QT-34 a): the ID number of any row, the tax code and account number of a
-   * row that does not say it is an organization, and those of an organization that a person of the
-   * directory has too.
+   * As sent, to who uploaded the file, and in the error file to who may edit partners too. Anyone
+   * else, and everyone on the "Dòng chờ chọn" tab, reads a person's numbers masked (QT-34 a): the ID
+   * number of any row, the tax code and account number of a row that does not say it is an
+   * organization, and those of an organization that a person of the directory has too.
    */
   cells: TPartnerImportCells;
   /** The partner the row created, or the one chosen for it. */

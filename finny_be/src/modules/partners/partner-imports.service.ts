@@ -33,6 +33,7 @@ import {
   PartnerImportRowQueryDto,
 } from './dto/partner-import-query.dto';
 import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
+import { PartnerAccessService } from './partner-access.service';
 import { PartnerAuditService, partnerAuditEntry } from './partner-audit.service';
 import { isPartnerCodeTaken } from './partner-codes';
 import { findCreatedDespiteHint, saveCreatedDespiteHint } from './partner-duplicates';
@@ -121,6 +122,7 @@ export class PartnerImportsService {
     private readonly prisma: PrismaService,
     private readonly runner: PartnerImportRunner,
     private readonly audit: PartnerAuditService,
+    private readonly access: PartnerAccessService,
   ) {}
 
   /** UC 4.6 step 2: the import and its rows are saved, waiting; the rows are checked after. */
@@ -259,8 +261,12 @@ export class PartnerImportsService {
     );
   }
 
-  /** The error file: the rows in error, and the rows a failed import never reached (3a). */
-  async findErrorRows(id: string, viewerId: string): Promise<IPartnerImportRow[]> {
+  /**
+   * The error file: the rows in error, and the rows a failed import never reached (3a). It is sent
+   * again once corrected, so whoever `seesImportedNumbers` gets a person's numbers as typed; anyone
+   * else gets them masked.
+   */
+  async findErrorRows(id: string, viewer: IAuthUser): Promise<IPartnerImportRow[]> {
     const record = await this.prisma.partnerImport.findUnique({
       where: { id },
       select: { status: true, createdById: true },
@@ -274,7 +280,7 @@ export class PartnerImportsService {
       orderBy: ROW_ORDER,
       select: PARTNER_IMPORT_ROW_SELECT,
     });
-    const masksCells = record.createdById !== viewerId;
+    const masksCells = !(await this.access.seesImportedNumbers(viewer, record.createdById));
     const toView = await loadPartnerImportRowView(this.prisma, rows, masksCells);
     return rows.map((row) => toView(row));
   }
@@ -678,9 +684,9 @@ export class PartnerImportsService {
   }
 
   /**
-   * Whether `viewerId` reads a person's numbers in the import's rows masked, as anyone but who
-   * uploaded the file does (QT-34 a, b). The uploader reads them as typed, to fix them in the error
-   * file (UC 4.6 step 7): the file was theirs.
+   * Whether `viewerId` reads a person's numbers masked in the lists of the import's rows, as anyone
+   * but who uploaded the file does (QT-34 a, b): the file was theirs. The Update cell shows them in
+   * the error file alone (`findErrorRows`).
    */
   private async masksCellsOf(id: string, viewerId: string): Promise<boolean> {
     const record = await this.prisma.partnerImport.findUnique({

@@ -278,8 +278,8 @@ const toAccountNote = ({
 /**
  * How rows of an import are shown, with what that takes read once for them all: the partners they
  * may duplicate and, with `masksCells`, the numbers of a person they hold. Those come masked (QT-34
- * a, b): the "Dòng chờ chọn" tab shows them so to everyone, the other routes to all but who uploaded
- * the file.
+ * a, b): the "Dòng chờ chọn" tab shows them so to everyone, the other lists to all but who uploaded
+ * the file, the error file to all but them and who may edit partners.
  */
 export const loadPartnerImportRowView = async (
   db: Prisma.TransactionClient,

@@ -126,7 +126,10 @@ export class PartnerImportsController {
     return this.imports.findAccountNotes(id, query, actor.id);
   }
 
-  /** Not paged: an import has at most 5000 rows. */
+  /**
+   * "Tải tệp lỗi" (step 7). A person's numbers come in full to who uploaded the file and to the
+   * holders of the Update cell. Not paged: an import has at most 5000 rows.
+   */
   @ApiEnvelope(PartnerImportRowResponseDto, { isArray: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
@@ -135,7 +138,7 @@ export class PartnerImportsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() actor: IAuthUser,
   ): Promise<IPartnerImportRow[]> {
-    return this.imports.findErrorRows(id, actor.id);
+    return this.imports.findErrorRows(id, actor);
   }
 }
 

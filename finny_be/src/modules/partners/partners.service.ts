@@ -472,7 +472,7 @@ export class PartnersService {
     if (!q) {
       return null;
     }
-    const withPrivateFields = await this.access.searchesPrivateFields(user);
+    const withPrivateFields = await this.access.seesPrivateFields(user);
     return this.search.find(q, { withPrivateFields });
   }
 

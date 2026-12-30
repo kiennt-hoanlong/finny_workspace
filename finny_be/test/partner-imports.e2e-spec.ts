@@ -125,6 +125,9 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     return { id: user.id, token: session.accessToken, companyId: company.id };
   };
 
+  /** Another requester who may import: did not upload what `clerk` did, and may not edit partners. */
+  const signInOtherClerk = (): Promise<ISignedIn> => signInAt(hoanLong, CompanyRole.REQUESTER);
+
   const get = (path: string, as: ISignedIn = clerk): Promise<IReply> =>
     app.api.get(path, { token: as.token });
   const post = (path: string, body: object, as: ISignedIn = clerk): Promise<IReply> =>
@@ -1624,7 +1627,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
       result: InError,
       cells: { [BankAccountNo]: maskPartnerNumber(accountNo) },
     });
-    expect(await numberInFileOf(accountant)).toBe(maskPartnerNumber(accountNo));
+    expect(await numberInFileOf(await signInOtherClerk())).toBe(maskPartnerNumber(accountNo));
     expect(await numberInFileOf(clerk)).toBe(accountNo);
   });
 
@@ -1672,7 +1675,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
       [1, '0300000001', maskPartnerNumber(accountNo)],
       ...inError,
     ]);
-    expect(await numbersOf('error-rows', accountant)).toEqual(inError);
+    expect(await numbersOf('error-rows', await signInOtherClerk())).toEqual(inError);
     expect(await numbersOf('account-notes', accountant)).toEqual([
       [3, '0300000003', maskPartnerNumber(inGroups)],
     ]);
@@ -1728,7 +1731,11 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     const masked = typed.map(maskPartnerNumber);
     const ofOrganization = ['AB12345', undefined, '19036868686868'];
 
-    expect(await numbersInFileOf(accountant)).toEqual([masked, masked, ofOrganization]);
+    expect(await numbersInFileOf(await signInOtherClerk())).toEqual([
+      masked,
+      masked,
+      ofOrganization,
+    ]);
     expect(await numbersInFileOf(clerk)).toEqual([typed, typed, ofOrganization]);
   });
 
@@ -1765,33 +1772,60 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     expect(await tabRowsOf(checkedAfter.id)).toMatchObject([shown]);
   });
 
-  it('shows the cells of an import as typed only to who uploaded the file (QT-34 a, b)', async () => {
-    const done = await runImport([
-      {
-        rowNumber: 1,
-        cells: {
-          [Name]: 'Trần Thị Bình',
-          [Kind]: 'Cá nhân',
-          [TaxCode]: 'AB12345',
-          [IdentityNo]: '001090054321',
-          [IsCustomer]: 'Có',
+  describe('with a person in error (UC 4.6 step 7, QT-34 a, b)', () => {
+    const uploadPersonInError = (): Promise<IPartnerImport> =>
+      runImport([
+        {
+          rowNumber: 1,
+          cells: {
+            [Name]: 'Trần Thị Bình',
+            [Kind]: 'Cá nhân',
+            [TaxCode]: 'AB12345',
+            [IdentityNo]: '001090054321',
+            [IsCustomer]: 'Có',
+            [BankShortName]: 'Techcombank',
+            [BankAccountNo]: '0021000987654',
+            [BankAccountHolder]: 'TRAN THI BINH',
+          },
         },
-      },
-    ]);
-    const rowsAs = async (path: string, as: ISignedIn): Promise<IPartnerImportRow[]> => {
-      const reply = await get(`/partner-imports/${done.id}/${path}`, as);
-      expect(reply.status).toBe(200);
-      return z.array(partnerImportRowSchema).parse(reply.data);
-    };
+      ]);
 
-    const [own] = await rowsAs('error-rows', clerk);
-    const [errorRow] = await rowsAs('error-rows', accountant);
-    const [listed] = await rowsAs('rows', accountant);
+    it('gives the error file as typed to who uploaded it and to who may edit partners, the list of rows to the first alone', async () => {
+      const done = await uploadPersonInError();
+      const numbersFor = async (path: string, viewer: ISignedIn) => {
+        const reply = await get(`/partner-imports/${done.id}/${path}`, viewer);
+        expect(reply.status).toBe(200);
+        return z
+          .array(partnerImportRowSchema)
+          .parse(reply.data)
+          .map(({ cells }) => [cells[TaxCode], cells[IdentityNo], cells[BankAccountNo]]);
+      };
+      const typed = [['AB12345', '001090054321', '0021000987654']];
+      const masked = [['***2345', '********4321', '*********7654']];
+      const otherClerk = await signInOtherClerk();
 
-    expect(own?.cells).toMatchObject({ [TaxCode]: 'AB12345', [IdentityNo]: '001090054321' });
-    for (const row of [errorRow, listed]) {
-      expect(row?.cells).toMatchObject({ [TaxCode]: '***2345', [IdentityNo]: '********4321' });
-    }
+      expect(await numbersFor('error-rows', clerk)).toEqual(typed);
+      expect(await numbersFor('error-rows', accountant)).toEqual(typed);
+      expect(await numbersFor('error-rows', otherClerk)).toEqual(masked);
+      expect(await numbersFor('rows', clerk)).toEqual(typed);
+      expect(await numbersFor('rows', accountant)).toEqual(masked);
+      expect(await numbersFor('rows', otherClerk)).toEqual(masked);
+    });
+
+    it('gives nothing of it to who uploaded it, once they are an administrator', async () => {
+      const done = await uploadPersonInError();
+      const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+      await grantRole(app, clerk.id, mindra.id, CompanyRole.COMPANY_ADMIN);
+
+      const replies = [
+        await get(`/partner-imports/${done.id}/error-rows`),
+        await get(`/partner-imports/${done.id}/rows`),
+      ];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual(
+        Array(replies.length).fill([403, EApiErrorCode.PermissionDenied]),
+      );
+    });
   });
 
   it('answers a partner merged or deleted since the rows were read with the codes the page explains', async () => {
