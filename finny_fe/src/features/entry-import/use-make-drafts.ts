@@ -69,7 +69,10 @@ export const useMakeDrafts = ({ onMade, onOutdated }: IMakeDraftsOptions) => {
       }),
     isMaking: mutation.isPending,
     problemText: mutation.error ? getProblemText(mutation.error) : null,
-    isConnectionLost: isConnectionLost(mutation.error),
+    /** "Tải lại" says what became of the file: the page keeps what was chosen on it. */
+    canReload:
+      isConnectionLost(mutation.error) ||
+      hasErrorCode(mutation.error, EApiErrorCode.EntryImportStale),
     forgetProblem: mutation.reset,
   };
 };

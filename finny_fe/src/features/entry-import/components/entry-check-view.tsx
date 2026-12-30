@@ -85,7 +85,7 @@ const EntryCheckScreen = ({ review, check, release }: IEntryCheckScreenProps) =>
       />
       {drafts.problemText ? (
         <Callout title={drafts.problemText} tone="destructive">
-          {drafts.isConnectionLost ? (
+          {drafts.canReload ? (
             <Button onClick={handleReload} size="sm" variant="outline">
               {t('common:error.reload')}
             </Button>

@@ -406,7 +406,7 @@ describe('EntryImportCheckPage', () => {
       expect(sent).toBe(1);
     });
 
-    it('says that someone else has done it (UC 4.17 3c), and stays', async () => {
+    it('says that someone else has done it (UC 4.17 3c), and opens it on "Tải lại"', async () => {
       let reads = 0;
       const { router } = await renderCheck();
       server.use(
@@ -426,6 +426,12 @@ describe('EntryImportCheckPage', () => {
       await waitFor(() => expect(reads).toBe(1));
       expect(router.state.location.pathname).toBe('/ledger/entry-imports/checks/eic-1');
       expect(makeButton()).toHaveFocus();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/ledger/entry-imports/ei-2025-07'),
+      );
     });
 
     it('goes on without a draft that takes no more rows since, and keeps what else was chosen', async () => {
