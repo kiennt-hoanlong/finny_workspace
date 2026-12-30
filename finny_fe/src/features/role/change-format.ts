@@ -123,7 +123,7 @@ export const composeConflictText = (
 /** A failure no sentence of the use case is about, or `null` when the common one says it better. */
 const composeFailedText = (
   error: unknown,
-  key: 'assign.error.failed',
+  key: 'assign.error.failed' | 'remove.error.failed',
   t: TTranslate,
 ): string | null =>
   getErrorTextKey(error) === 'error.unexpected' && !isPasswordRefusal(error) ? t(key) : null;
@@ -166,4 +166,24 @@ export const composeAssignErrorText = (
     return t('assign.error.noEmployeeRecord', { roles });
   }
   return composeFailedText(error, 'assign.error.failed', t);
+};
+
+/** Why the role was not removed (UC 4.9, G1b, G2a, G2c, Z1a), as `composeAssignErrorText`. */
+export const composeRemoveErrorText = (
+  error: unknown,
+  role: ECompanyRole,
+  subject: IRoleSubject,
+  t: TTranslate,
+): string | null => {
+  if (hasErrorCode(error, EApiErrorCode.LastHolder)) {
+    return role === ECompanyRole.Ceo
+      ? t('remove.error.lastDirector')
+      : t('remove.error.lastAdministrator', { ...subject });
+  }
+  if (hasErrorCode(error, EApiErrorCode.RoleHolderIsChiefAccountant)) {
+    return t('remove.error.chiefAccountant', { ...subject });
+  }
+  if (hasErrorCode(error, EApiErrorCode.RoleNotAssigned))
+    return t('error.doneBySomeoneElse', { ns: 'common' });
+  return composeFailedText(error, 'remove.error.failed', t);
 };

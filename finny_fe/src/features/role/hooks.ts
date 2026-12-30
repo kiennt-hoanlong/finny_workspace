@@ -49,10 +49,16 @@ export const useAssignRoles = ({ onAssigned, onFailed }: IAssignRolesOptions) =>
   });
 };
 
-export const useRemoveRole = (onRemoved: (variables: IRemoveRoleVariables) => void) => {
+interface IRemoveRoleOptions {
+  onRemoved: (variables: IRemoveRoleVariables) => void;
+  onFailed: (error: unknown) => void;
+}
+
+export const useRemoveRole = ({ onRemoved, onFailed }: IRemoveRoleOptions) => {
   const refresh = useRefreshRoles();
   return usePasswordMutation({
     mutationFn: removeRole,
+    onError: onFailed,
     onSuccess: (_data, variables) => {
       onRemoved(variables);
       void refresh();

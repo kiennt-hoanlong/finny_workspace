@@ -17,14 +17,10 @@ import type { TFunction } from 'i18next';
 import type { TCellChanges, TCellKey } from './types';
 
 /**
- * Refusals the design has no sentence for yet (plan.md, "Chờ design"): the dialog says
- * nothing of them, as the owner decided. Those of an assignment have theirs in `change-format.ts`.
+ * Refusals of the matrix the design has no sentence for yet (plan.md, "Chờ design"): the dialog says
+ * nothing of them, as the owner decided. Those of UC 4.9 have theirs in `change-format.ts`.
  */
 const REFUSALS_WITHOUT_DESIGN: EApiErrorCode[] = [
-  EApiErrorCode.LastHolder,
-  EApiErrorCode.RoleHolderIsChiefAccountant,
-  EApiErrorCode.DepartmentHeadConfirmationRequired,
-  EApiErrorCode.RoleNotAssigned,
   EApiErrorCode.RoleChanged,
   EApiErrorCode.ViewCellRequired,
   EApiErrorCode.CellHardLocked,

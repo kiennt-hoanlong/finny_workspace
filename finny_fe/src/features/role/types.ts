@@ -12,6 +12,8 @@ export interface IRemoveRoleVariables {
   userId: string;
   companyId: string;
   role: ECompanyRole;
+  /** The caller answered "Vẫn gỡ" to the question about a department head (G2d). */
+  isDepartmentHeadConfirmed?: boolean;
 }
 
 export interface IUpdateRoleVariables {

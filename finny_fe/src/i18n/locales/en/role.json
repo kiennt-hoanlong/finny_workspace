@@ -98,15 +98,29 @@
       "plain": {
         "other": "Remove the role {{role}} of {{name}} at {{company}}? This person will be signed out on every device",
         "own": "Remove the role {{role}} of {{name}} at {{company}}? You will be signed out on every device. Continue?"
+      },
+      "head": {
+        "other": "{{name}} is the head of {{departments}}. Once removed, new requests of these departments are approved by the CEO; the CEO has to reassign the requests waiting for this person. This person will be signed out on every device. Remove anyway?",
+        "own": "{{name}} is the head of {{departments}}. Once removed, new requests of these departments are approved by the CEO; the CEO has to reassign the requests waiting for this person. You will be signed out on every device. Remove anyway?"
       }
     },
     "submit": {
       "plain": {
         "other": "Remove",
         "own": "Agree"
+      },
+      "head": {
+        "other": "Remove anyway",
+        "own": "Remove anyway"
       }
     },
-    "done": "Removed the role {{role}} of {{name}} at {{company}}"
+    "done": "Removed the role {{role}} of {{name}} at {{company}}",
+    "error": {
+      "lastAdministrator": "{{name}} is the only administrator of {{company}}. Assign the role Administrator to someone else before removing it",
+      "lastDirector": "This is the last active CEO of the company. Ask the development team to assign the role CEO to someone else by a signed document first",
+      "chiefAccountant": "{{name}} is the chief accountant of {{company}}. Choose another chief accountant on the company screen before removing the role",
+      "failed": "The role was not removed and nothing has changed. Try again"
+    }
   },
   "endSessions": {
     "action": "End all sessions",

@@ -759,4 +759,89 @@ describe('CompanyRolesSection', () => {
 
     await waitFor(() => expect(requests).toHaveLength(1));
   });
+
+  it.each([
+    [
+      'G1b, TASK-1508',
+      ECompanyRole.CompanyAdmin,
+      EApiErrorCode.LastHolder,
+      `${NAME} là quản trị viên duy nhất của Mindra. Hãy gán vai trò Quản trị cho người khác trước khi gỡ`,
+    ],
+    [
+      'G2a, TASK-1509',
+      ECompanyRole.ChiefAccountant,
+      EApiErrorCode.RoleHolderIsChiefAccountant,
+      `${NAME} đang là kế toán trưởng của Mindra. Hãy chọn kế toán trưởng khác ở màn hình Khai báo pháp nhân trước khi gỡ vai trò`,
+    ],
+    [
+      'G2c',
+      ECompanyRole.Ceo,
+      EApiErrorCode.LastHolder,
+      'Đây là người giữ vai trò Tổng giám đốc đang hoạt động cuối cùng của pháp nhân. Hãy nhờ đội phát triển gán vai trò Tổng giám đốc cho người khác theo văn bản trước',
+    ],
+    [
+      'removed by someone else',
+      ECompanyRole.Hr,
+      EApiErrorCode.RoleNotAssigned,
+      'Việc này vừa được người khác làm. Hãy tải lại trang',
+    ],
+    [
+      'Z1a',
+      ECompanyRole.Hr,
+      EApiErrorCode.Internal,
+      'Gỡ vai trò không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
+    ],
+  ])('says in the dialog why a role is not removed (%s)', async (_step, role, code, text) => {
+    const { answerWith, onNotice } = renderSection([composeBlock([role])]);
+    answerWith(() => refuse(code));
+    await userEvent.click(
+      await screen.findByRole('button', { name: `Gỡ vai trò ${ROLE_ORIGINAL_NAMES[role]}` }),
+    );
+    const dialog = within(screen.getByRole('dialog', { name: 'Gỡ vai trò' }));
+    await userEvent.type(dialog.getByLabelText('Mật khẩu hiện tại'), 'password123');
+    await userEvent.click(dialog.getByRole('button', { name: 'Xác nhận' }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(text);
+    expect(dialog.getAllByRole('alert')).toHaveLength(1);
+    expect(onNotice).not.toHaveBeenCalled();
+  });
+
+  const headQuestion = (departments: string): string =>
+    `${NAME} đang là trưởng phòng của ${departments}. Sau khi gỡ, phiếu mới của các phòng ban này do Tổng giám đốc duyệt; phiếu đang chờ người này duyệt cần Tổng giám đốc chuyển người duyệt. ${WILL_SIGN_OUT}. Vẫn gỡ?`;
+
+  it('asks only G2d to remove Manager from the head of a department (E14, TASK-1510)', async () => {
+    const { requests, onNotice } = renderSection([
+      {
+        ...companyRolesFixture,
+        roles: [{ ...managerRoleFixture, headOfDepartmentNames: ['Bộ phận QC', 'Kho'] }],
+      },
+    ]);
+    const remove = await screen.findByRole('button', { name: 'Gỡ vai trò Quản lý' });
+    await userEvent.click(remove);
+    expect(screen.getByText(headQuestion('Bộ phận QC, Kho'))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Không' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(requests).toEqual([]);
+
+    await userEvent.click(remove);
+    await userEvent.click(screen.getByRole('button', { name: 'Vẫn gỡ' }));
+    await waitFor(() => expect(onNotice).toHaveBeenCalledTimes(1));
+    expect(requests.map(({ url }) => new URL(url).search)).toEqual([
+      '?isDepartmentHeadConfirmed=true',
+    ]);
+  });
+
+  it('turns to G2d when the manager was made a head since the page was read (E14)', async () => {
+    const { requests, answerWith } = renderSection();
+    answerWith(() => refuse(EApiErrorCode.DepartmentHeadConfirmationRequired, ['Bộ phận QC']));
+    await userEvent.click(await screen.findByRole('button', { name: 'Gỡ vai trò Quản lý' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Gỡ' }));
+
+    expect(await screen.findByText(headQuestion('Bộ phận QC'))).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    answerWith(() => new HttpResponse(null, { status: 204 }));
+    await userEvent.click(screen.getByRole('button', { name: 'Vẫn gỡ' }));
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(new URL(requests[1]?.url ?? '').search).toBe('?isDepartmentHeadConfirmed=true');
+  });
 });

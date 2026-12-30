@@ -484,6 +484,22 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
       expect(ended).toBe(1);
     });
 
+    it('asks again before a department head stops being Manager, then removes it once confirmed (G2d, E14, TASK-1510)', async () => {
+      const qc = group.people.qcHead;
+      const url = removeUrl(qc.id, group.mindra.id, ECompanyRole.Manager);
+      const caller = { token: qt.token, companyId: qt.companyId };
+
+      const first = await app.api.delete(url, caller);
+      expect(first.status).toBe(409);
+      expect(first.code).toBe(EApiErrorCode.DepartmentHeadConfirmationRequired);
+      expect(first.body).toMatchObject({ mentions: ['Bộ phận QC'] });
+      expect(await holds(qc.id, group.mindra.id, CompanyRole.MANAGER)).toBe(true);
+
+      const second = await app.api.delete(`${url}?isDepartmentHeadConfirmed=true`, caller);
+      expect(second.status).toBe(204);
+      expect(await holds(qc.id, group.mindra.id, CompanyRole.MANAGER)).toBe(false);
+    });
+
     it('refuses to remove the last active administrator of a company (G1b, R09)', async () => {
       const reply = await app.api.delete(
         removeUrl(qt.userId, group.mindra.id, ECompanyRole.CompanyAdmin),

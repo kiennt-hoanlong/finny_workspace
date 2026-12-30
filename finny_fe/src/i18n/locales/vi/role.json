@@ -98,15 +98,29 @@
       "plain": {
         "other": "Gỡ vai trò {{role}} của {{name}} tại {{company}}? Người này sẽ bị đăng xuất khỏi mọi thiết bị",
         "own": "Gỡ vai trò {{role}} của {{name}} tại {{company}}? Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Tiếp tục?"
+      },
+      "head": {
+        "other": "{{name}} đang là trưởng phòng của {{departments}}. Sau khi gỡ, phiếu mới của các phòng ban này do Tổng giám đốc duyệt; phiếu đang chờ người này duyệt cần Tổng giám đốc chuyển người duyệt. Người này sẽ bị đăng xuất khỏi mọi thiết bị. Vẫn gỡ?",
+        "own": "{{name}} đang là trưởng phòng của {{departments}}. Sau khi gỡ, phiếu mới của các phòng ban này do Tổng giám đốc duyệt; phiếu đang chờ người này duyệt cần Tổng giám đốc chuyển người duyệt. Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Vẫn gỡ?"
       }
     },
     "submit": {
       "plain": {
         "other": "Gỡ",
         "own": "Đồng ý"
+      },
+      "head": {
+        "other": "Vẫn gỡ",
+        "own": "Vẫn gỡ"
       }
     },
-    "done": "Đã gỡ vai trò {{role}} của {{name}} tại {{company}}"
+    "done": "Đã gỡ vai trò {{role}} của {{name}} tại {{company}}",
+    "error": {
+      "lastAdministrator": "{{name}} là quản trị viên duy nhất của {{company}}. Hãy gán vai trò Quản trị cho người khác trước khi gỡ",
+      "lastDirector": "Đây là người giữ vai trò Tổng giám đốc đang hoạt động cuối cùng của pháp nhân. Hãy nhờ đội phát triển gán vai trò Tổng giám đốc cho người khác theo văn bản trước",
+      "chiefAccountant": "{{name}} đang là kế toán trưởng của {{company}}. Hãy chọn kế toán trưởng khác ở màn hình Khai báo pháp nhân trước khi gỡ vai trò",
+      "failed": "Gỡ vai trò không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
+    }
   },
   "endSessions": {
     "action": "Kết thúc tất cả phiên",
