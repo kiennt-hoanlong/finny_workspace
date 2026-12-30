@@ -210,6 +210,38 @@ ORDER BY s."companyId", s."documentNumber";
 
 Có dòng nào thì báo kế toán hủy bút toán ở cột `systemEntry` rồi lập lại: bản mới cấp số kế tiếp chưa ai dùng. Bút toán đó thuộc kỳ đã khóa thì mở lại kỳ đó rồi mới hủy được; các kỳ khóa sau nó phải mở trước, từ kỳ sau cùng lùi về. Năm của bút toán đã phát hành báo cáo tài chính thì không hủy được, kể cả khi đã mở lại kỳ: để nguyên, sổ vẫn đúng, chỉ có hai bút toán mang cùng số chứng từ.
 
+### Sau khi quay về bản backend trước `20261230130000_fin13_payroll_by_employee` rồi lên lại
+
+Từ migration này, bảng lương nhập bù được nhận theo từng nhân viên (FIN-13 4.16): dòng sai trong tệp bị bỏ qua, các dòng còn lại vẫn thành bút toán nháp, và nháp nào đủ điều kiện thì ghi sổ trước. Bảng `payroll_import_rows` giữ từng dòng của tệp, bảng `payroll_import_marks` giữ các chỗ phòng ban còn thiếu hoặc không dùng được. Bản backend trước đó không đọc hai bảng này, và coi lần nhập đã ghi sổ là lần không còn nháp nào. Trong lúc nó chạy, hai việc có thể xảy ra mà không ai được báo:
+
+- Hủy một lần nhập mới ghi sổ được một phần, hoặc hủy riêng bút toán đã ghi sổ cuối cùng của lần đó, thì các nháp chưa ghi sổ vẫn còn trong lần nhập đã hủy.
+- Nháp có mã phòng ban không dùng được vẫn ghi sổ được với phòng ban để trống, nếu tài khoản của dòng không bắt buộc phòng ban.
+
+Sau khi bản mới chạy lại, chạy hai câu lệnh dưới đây trong `psql` (cách mở ở mục trên). Cả hai chỉ đọc; không ra dòng nào nghĩa là không có gì phải sửa.
+
+```sql
+-- Drafts left in a cancelled import.
+SELECT p."companyId", to_char(p."salaryMonth", 'MM/YYYY') AS "salaryMonth", e."id" AS "draftId"
+FROM "payroll_imports" AS p
+JOIN "journal_entries" AS e ON e."payrollImportId" = p."id" AND e."status" = 'DRAFT'
+WHERE p."status" = 'CANCELLED'
+ORDER BY p."companyId", p."salaryMonth", e."id";
+
+-- Entries posted without the department their row of the file named.
+SELECT e."companyId", e."entryNumber", l."lineNo", m."params" ->> 'departmentCode' AS "departmentInFile"
+FROM "payroll_import_marks" AS m
+JOIN "journal_entries" AS e ON e."id" = m."journalEntryId" AND e."status" = 'POSTED'
+JOIN "journal_entry_lines" AS l ON l."id" = m."lineId" AND l."departmentId" IS NULL
+WHERE m."code" = 'DEPARTMENT_INVALID' AND m."dismissedAt" IS NULL
+ORDER BY e."companyId", e."entryNumber", l."lineNo";
+```
+
+Câu thứ nhất có dòng thì báo kế toán mở từng nháp đó ở thẻ **Bút toán nháp và đã hủy** của Sổ Nhật ký chung rồi xóa; bản mới không cho ghi sổ nháp của lần nhập đã hủy. Câu thứ hai có dòng thì báo kế toán mở bút toán đó: cần phòng ban thì sửa bút toán để điền, không cần thì để nguyên.
+
+Lần nhập do bản mới lập mà bản cũ mở ra thì chỉ có số nhân viên bị bỏ qua, không có danh sách, và phần nháp còn lại không ghi sổ tiếp được; bản mới chạy lại thì đủ. Lần nhập lập trong lúc bản cũ chạy thì bản mới đọc như các lần nhập trước đó: cột Lương và Phụ cấp hiện dấu gạch ngang, không phải sửa gì.
+
+Khi chỉ quay một app về bản cũ bằng tay thì quay cả hai: hộp nhập bảng lương của bản mới gửi thêm tám ô tài khoản, bản backend cũ không biết các ô đó nên từ chối cả yêu cầu.
+
 ### Migration nạp sẵn của FIN-02
 
 Migration nạp sẵn của FIN-02 (chỉ tiêu báo cáo, dòng gắn, dòng nối: `20261223090100`, `20261223090200`) nối dữ liệu với tài khoản dùng chung theo số hiệu. Database không còn tài khoản đó thì dòng bị bỏ qua, migration vẫn chạy xong. `prisma migrate deploy` không in dòng nào bị bỏ qua; Postgres ghi mức `WARNING` vào log máy chủ. Sau lần deploy có hai migration này, xem log rồi thêm tay các dòng thiếu ở màn Chỉ tiêu báo cáo và Nối lưu chuyển tiền:

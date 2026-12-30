@@ -168,13 +168,20 @@ export class PayrollImportStateService {
     }));
   }
 
-  /** Entries of the import went into the books, all of its drafts or some of them. */
+  /**
+   * Entries of the import went into the books, all of its drafts or some of them. One cancelled stays
+   * so: the backend before v0.4.0 leaves its drafts there when it cancels an import posted in part
+   * (docs/operations.md, section 5).
+   */
   async markPosted(
     tx: TTx,
     { companyId, actorId, at }: IPayrollImportActor,
     { id, status, version }: Pick<ILockedPayrollImport, 'id' | 'status' | 'version'>,
     posting: TPayrollPosting,
   ): Promise<IAuditEntry> {
+    if (status === EPayrollImportStatus.Cancelled) {
+      throw payrollImportErrors.notDraft();
+    }
     const moved = await tx.payrollImport.updateMany({
       where: { id, companyId, status, version },
       data: {
