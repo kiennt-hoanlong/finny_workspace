@@ -6,6 +6,7 @@ import { formatForeignAmount, formatRate, useBalanceFormat } from '@/features/jo
 import { formatBookAmount, MisaStandingCells } from '@/features/journal-book';
 import { cn, formatIsoAsVnDate, formatVnNumber, GridCell, GridRow } from '@mindra-ui';
 
+import { getClosingLabel, getEntryText, getLineText, getNoLinesText } from '../ledger-texts';
 import { getLedgerEntryPath, getLedgerLinePath, getLedgerRowState } from '../ledger-trace';
 import styles from './account-ledger.module.css';
 import balanceStyles from './balances.module.css';
@@ -79,17 +80,10 @@ export const LedgerLineRow = ({
 }: ILedgerLineRowProps) => {
   const { t } = useTranslation('ledger');
   const formatBalance = useBalanceFormat();
-  const { entry, partner } = line;
   const entryPath = getLedgerEntryPath(line);
   const rowPath = getLedgerLinePath(line, context);
   const state = getLedgerRowState(line, context);
-  const description = line.payrollMasked ? t('payrollMasked') : (line.description ?? '');
-  // "Mã lúc ghi sổ" (design 4.9-03): a line posted under another code says so before its text.
-  const postedCode =
-    partnerCode === 'posted' && partner && partner.postedCode !== partner.code
-      ? partner.postedCode
-      : null;
-  const text = postedCode ? t('ledger.postedCode', { code: postedCode, description }) : description;
+  const text = getLineText(line, partnerCode, t);
 
   return (
     <GridRow
@@ -99,9 +93,7 @@ export const LedgerLineRow = ({
       <GridCell>{formatIsoAsVnDate(line.postingDate)}</GridCell>
       <GridCell className={balanceStyles.wrap}>
         <Link className={styles.entryLink} state={state} to={entryPath}>
-          {entry.documentNumber
-            ? t('ledger.entry', { entry: entry.entryNumber, document: entry.documentNumber })
-            : entry.entryNumber}
+          {getEntryText(line, t)}
         </Link>
       </GridCell>
       <GridCell title={text}>
@@ -140,7 +132,7 @@ export const LedgerNoLinesRow = ({ ledger, version }: ILedgerPlainRowProps) => {
       <GridCell />
       <GridCell />
       <GridCell className={cn(balanceStyles.wrap, styles.muted)}>
-        {ledger.lineCount === 0 ? t('ledger.noLines') : t('common:list.noMatch')}
+        {getNoLinesText(ledger, t)}
       </GridCell>
       <LedgerBlankCells ledger={ledger} />
       <GridCell />
@@ -158,7 +150,7 @@ export const LedgerNoLinesRow = ({ ledger, version }: ILedgerPlainRowProps) => {
 export const LedgerSummaryRows = ({ ledger, version }: ILedgerPlainRowProps) => {
   const { t } = useTranslation('ledger');
   const formatBalance = useBalanceFormat();
-  const { range, closingBalance } = ledger;
+  const { closingBalance } = ledger;
 
   return (
     <>
@@ -176,11 +168,7 @@ export const LedgerSummaryRows = ({ ledger, version }: ILedgerPlainRowProps) => 
         <GridRow>
           <GridCell />
           <GridCell />
-          <GridCell className={balanceStyles.wrap}>
-            {range.endsPeriod
-              ? t('ledger.closing')
-              : t('ledger.balanceUntil', { day: formatIsoAsVnDate(range.to) })}
-          </GridCell>
+          <GridCell className={balanceStyles.wrap}>{getClosingLabel(ledger, t)}</GridCell>
           <LedgerBlankCells ledger={ledger} />
           <GridCell type="total" />
           <GridCell type="total" />

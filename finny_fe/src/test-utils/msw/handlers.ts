@@ -109,6 +109,7 @@ import {
   findTrialBalanceFixture,
   isTooWideLedgerQuery,
   ledgerExportFileNameFixture,
+  makeAccountLedgerPrint,
   partyBalancesExportFileNameFixture,
   trialBalanceExportFileNameFixture,
 } from './ledger-fixtures';
@@ -548,6 +549,10 @@ export const handlers = [
     return ledger.lines.length > 0
       ? excelFile(ledgerExportFileNameFixture)
       : refuseLedger(EApiErrorCode.LedgerExportEmpty);
+  }),
+  http.post<{ accountId: string }>('*/ledger/accounts/:accountId/prints', ({ params, request }) => {
+    const ledger = findAccountLedgerFixture(params.accountId, readQuery(request));
+    return ledger ? HttpResponse.json(makeAccountLedgerPrint(ledger)) : notFound();
   }),
   http.get('*/ledger/trial-balance', ({ request }) =>
     HttpResponse.json(findTrialBalanceFixture(readQuery(request))),

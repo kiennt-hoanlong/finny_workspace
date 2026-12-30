@@ -12,6 +12,7 @@ import type {
   IJournalEntryListItem,
 } from './general-journal-api';
 import type { IJournalEntryDetail } from './journal-entry-detail';
+import type { IAccountLedger } from './ledger-api';
 import type { EBooksVersion } from './misa-version';
 import type { ICodedRef } from './partner';
 import type { IUserRef } from './user';
@@ -60,6 +61,29 @@ export interface IGeneralJournalPrint
   /** A period of these days is open: the print says that its figures may still change. */
   hasOpenPeriod: boolean;
   lines: IGeneralJournalPrintLine[];
+}
+
+/** What narrows a ledger, by code and name; `null`: what does not. */
+export interface IAccountLedgerPrintFilters {
+  partner: ICodedRef | null;
+  employee: ICodedRef | null;
+  department: ICodedRef | null;
+  project: ICodedRef | null;
+  expenseItem: ICodedRef | null;
+  fundSource: ICodedRef | null;
+}
+
+/**
+ * `POST /ledger/accounts/:accountId/prints`, under `TAccountLedgerExportQuery`: "Sổ cái", or "Sổ chi
+ * tiết" once a filter narrows it. One without a line is printed too: its balances still stand (UC
+ * 4.7, 3a).
+ */
+export interface IAccountLedgerPrint extends IBookPrintHead {
+  ledger: IAccountLedger;
+  /** Those that applied: a reader who may not see pay cannot narrow 334 to a person (QT-59 d). */
+  filters: IAccountLedgerPrintFilters;
+  /** A period of these days is open: the print says that its figures may still change. */
+  hasOpenPeriod: boolean;
 }
 
 /** `POST /journal-entries/:id/prints`: "In phiếu kế toán" of an entry, whatever its status. */

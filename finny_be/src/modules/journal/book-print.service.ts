@@ -4,6 +4,8 @@ import {
   EAuditModule,
   EAuditObjectType,
   EBooksVersion,
+  ELedgerPartnerCode,
+  IAccountLedgerPrint,
   IBookPrintHead,
   ICancelledEntriesPrint,
   ICancelledEntriesPrintInput,
@@ -22,12 +24,14 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { visibleAt } from '../accounts/account.view';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { AccountLedgerService, TAccountLedgerAsk } from './account-ledger.service';
 import { CODED_REF_SELECT } from './account-ledger.view';
 import { readBookIssuer } from './book-issuer';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalEntryListService } from './journal-entry-list.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
 import { ledgerErrors } from './ledger-books.errors';
+import { readLedgerFilterNames } from './ledger-filter-names';
 import { MisaVersionReadService } from './misa-version-read.service';
 
 /** What a print leaves in the audit log: its name, the filters it was made under and its rows. */
@@ -41,15 +45,16 @@ interface IPrintRecord {
 const ROWS_READ = BOOK_PRINT_ROWS_MAX + 1;
 
 /**
- * UC 4.7 bước 7, 9 and 10: the prints of "Sổ Nhật ký chung", of the cancelled entries and of one
- * entry, for whoever holds "Xem". Each is read as its screen is, so pay hidden there is hidden on
- * paper (QT-59 d), and leaves a line "In" in the audit log (FIN-21).
+ * UC 4.7 bước 7, 9 and 10: the prints of "Sổ Nhật ký chung", of a ledger, of the cancelled entries
+ * and of one entry, for whoever holds "Xem". Each is read as its screen is, so pay hidden there is
+ * hidden on paper (QT-59 d), and leaves a line "In" in the audit log (FIN-21).
  */
 @Injectable()
 export class BookPrintService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly journal: GeneralJournalService,
+    private readonly ledgers: AccountLedgerService,
     private readonly lists: JournalEntryListService,
     private readonly entries: JournalEntryReadService,
     private readonly misaEntries: MisaVersionReadService,
@@ -70,6 +75,24 @@ export class BookPrintService {
       rowCount: lines.length,
     });
     return { ...head, ...book, filters, lines: lines.map(toPrintLine) };
+  }
+
+  /** "Sổ cái" or "Sổ chi tiết" under the filters on screen, one without a line too (3a). */
+  async printLedger(
+    user: IAuthUser,
+    accountId: string,
+    { partnerCode, ...ask }: TAccountLedgerAsk & { partnerCode?: ELedgerPartnerCode },
+    audit: IAuditContext,
+  ): Promise<IAccountLedgerPrint> {
+    const book = await this.ledgers.readBook(user, accountId, ask);
+    const { ledger, hasOpenPeriod } = book;
+    const filters = await readLedgerFilterNames(this.prisma, workingCompanyOf(user), book);
+    const head = await this.issue(user, audit, {
+      screen: 'ACCOUNT_LEDGER',
+      filter: { accountId, ...ask, partnerCode },
+      rowCount: ledger.lines.length,
+    });
+    return { ...head, ledger, filters, hasOpenPeriod };
   }
 
   async printCancelled(

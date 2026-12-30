@@ -34,7 +34,7 @@ export interface IBookPrintJob<TInput, TPrint> {
  * record, does not happen, and the corner of the screen says why. `emptyText`: for a book that may
  * have nothing to print.
  */
-const useBookPrint = <TInput, TPrint>(
+export const useBookPrint = <TInput, TPrint>(
   send: (input: TInput) => Promise<TPrint>,
   emptyText?: string,
 ): IBookPrintJob<TInput, TPrint> => {

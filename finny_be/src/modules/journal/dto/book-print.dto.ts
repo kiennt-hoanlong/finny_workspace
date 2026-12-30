@@ -2,6 +2,8 @@ import {
   EBooksVersion,
   FISCAL_YEAR_MAX,
   FISCAL_YEAR_MIN,
+  IAccountLedgerPrint,
+  IAccountLedgerPrintFilters,
   IBookPrintHead,
   ICancelledEntriesPrint,
   ICancelledEntriesPrintInput,
@@ -24,6 +26,7 @@ import {
 } from './journal-entry-reads-response.dto';
 import { BooksVersionField, GeneralJournalQueryDto } from './journal-entry-reads.dto';
 import { JournalEntryDetailResponseDto } from './journal-entry-response.dto';
+import { AccountLedgerResponseDto } from './ledger-books-response.dto';
 
 /** The filters of route 4.1 without its page: a print holds every row. */
 export class GeneralJournalPrintDto
@@ -109,6 +112,40 @@ export class GeneralJournalPrintResponseDto
 
   @ApiProperty()
   totalCredit!: number;
+}
+
+export class AccountLedgerPrintFiltersDto implements IAccountLedgerPrintFilters {
+  @ApiProperty({ type: AccountingCodedRefDto, nullable: true })
+  partner!: AccountingCodedRefDto | null;
+
+  @ApiProperty({ type: AccountingCodedRefDto, nullable: true })
+  employee!: AccountingCodedRefDto | null;
+
+  @ApiProperty({ type: AccountingCodedRefDto, nullable: true })
+  department!: AccountingCodedRefDto | null;
+
+  @ApiProperty({ type: AccountingCodedRefDto, nullable: true })
+  project!: AccountingCodedRefDto | null;
+
+  @ApiProperty({ type: AccountingCodedRefDto, nullable: true })
+  expenseItem!: AccountingCodedRefDto | null;
+
+  @ApiProperty({ type: AccountingCodedRefDto, nullable: true })
+  fundSource!: AccountingCodedRefDto | null;
+}
+
+export class AccountLedgerPrintResponseDto
+  extends BookPrintHeadResponseDto
+  implements IAccountLedgerPrint
+{
+  @ApiProperty({ type: AccountLedgerResponseDto })
+  ledger!: AccountLedgerResponseDto;
+
+  @ApiProperty({ type: AccountLedgerPrintFiltersDto })
+  filters!: AccountLedgerPrintFiltersDto;
+
+  @ApiProperty({ description: 'A period of these days is not locked' })
+  hasOpenPeriod!: boolean;
 }
 
 export class JournalEntryPrintResponseDto

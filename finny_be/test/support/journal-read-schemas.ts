@@ -166,7 +166,7 @@ export const journalEntryListItemSchema = z.strictObject({
   payrollMasked: z.boolean(),
 }) satisfies z.ZodType<IJournalEntryListItem>;
 
-const printHeadShape = {
+export const printHeadShape = {
   companyName: z.string(),
   printedBy: z.string(),
   printedAt: momentSchema,

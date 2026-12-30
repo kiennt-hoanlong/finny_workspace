@@ -1,9 +1,15 @@
 import { apiClient, apiNamedFileClient } from '@/lib';
 
-import { accountLedgerSchema, partyBalancesSchema, trialBalanceSchema } from './schemas';
+import {
+  accountLedgerPrintSchema,
+  accountLedgerSchema,
+  partyBalancesSchema,
+  trialBalanceSchema,
+} from './schemas';
 
 import type {
   IAccountLedger,
+  IAccountLedgerPrint,
   IPartyBalanceQuery,
   IPartyBalances,
   ITrialBalance,
@@ -29,7 +35,7 @@ const toQueryString = (query: Record<string, string | boolean | undefined>): str
 };
 
 /**
- * An export takes the filters of its table in the query string, as the table itself does. The
+ * An export or a print takes the filters of its table in the query string, as the table itself does. The
  * body is empty JSON: this app's server only passes on a write that says it is JSON.
  */
 const EXPORT_REQUEST = { method: 'POST', body: '{}' } satisfies RequestInit;
@@ -58,6 +64,20 @@ export const getPartyBalances = async (
   apiClient(`${PARTY_BALANCES_PATH}${toQueryString({ ...query })}`, partyBalancesSchema, {
     signal,
   });
+
+/**
+ * "In" of a ledger (UC 4.7 bước 7): under the filters on screen, which it names. Each print is a line
+ * of the audit log, so a failed call is never sent again on its own.
+ */
+export const printAccountLedger = async ({
+  accountId,
+  ...query
+}: TAccountLedgerExportRequest): Promise<IAccountLedgerPrint> =>
+  apiClient(
+    `${accountLedgerPath(accountId)}/prints${toQueryString(query)}`,
+    accountLedgerPrintSchema,
+    EXPORT_REQUEST,
+  );
 
 // 5.5: the Excel file of a table under the filters on screen. The server writes the file, names
 // it and logs the export, so a failed call is never sent again on its own.

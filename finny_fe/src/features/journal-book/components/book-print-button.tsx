@@ -7,16 +7,23 @@ interface IBookPrintButtonProps {
   /** "In" when left out. */
   label?: string;
   isPending: boolean;
+  /** There is nothing on screen to print yet. */
+  isDisabled?: boolean;
   onPrint: () => void;
 }
 
 /** "In" in the title row of a book, or "In phiếu kế toán" in that of an entry. */
-export const BookPrintButton = ({ label, isPending, onPrint }: IBookPrintButtonProps) => {
+export const BookPrintButton = ({
+  label,
+  isPending,
+  isDisabled = false,
+  onPrint,
+}: IBookPrintButtonProps) => {
   const { t } = useTranslation('journalBook');
   useFocusAfterSend(isPending);
 
   return (
-    <Button disabled={isPending} onClick={onPrint} variant="outline">
+    <Button disabled={isPending || isDisabled} onClick={onPrint} variant="outline">
       {isPending ? t('print.pending') : (label ?? t('print.open'))}
     </Button>
   );

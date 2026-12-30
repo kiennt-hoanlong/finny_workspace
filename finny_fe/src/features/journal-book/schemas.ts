@@ -93,7 +93,8 @@ export const journalEntryListPageSchema = paginatedSchema(
   }) satisfies z.ZodType<IJournalEntryListItem>,
 );
 
-const bookPrintHeadShape = {
+/** What the answer of every print starts with (`IBookPrintHead`). */
+export const bookPrintHeadShape = {
   companyName: z.string(),
   printedBy: z.string(),
   printedAt: momentSchema,
