@@ -650,15 +650,21 @@ describe('Balance reconciliation (e2e)', () => {
     it('shows the note and the files of a marking that closed them all at once', async () => {
       await runNight(app, nightOf(26));
       const { discrepancyId, lastRun } = await openRowOfPay();
-      const file = await storeProof(viewer.userId);
-      const marking = resolveBody({ storedFileIds: [file.id] });
+      const kept = await upload('bien-ban.pdf', BLANK_PDF, viewer);
+      const { storedFileId } = uploadedFileSchema.parse(kept.data);
+      const marking = resolveBody({ storedFileIds: [storedFileId] });
       expect((await asViewer.resolve(discrepancyId, marking)).status).toBe(200);
 
       const row = (await readAsViewer(lastRun.id)).discrepancies.items[1];
-      expect(row).toMatchObject({ payrollMasked: true, status: Resolved, note: NOTE });
-      expect(row?.attachments).toHaveLength(1);
+      expect(row).toMatchObject({
+        payrollMasked: true,
+        status: Resolved,
+        note: NOTE,
+        attachments: [{ fileName: 'bien-ban.pdf' }],
+      });
       const opened = await asViewer.openFile(row?.id ?? '', row?.attachments[0]?.id ?? '');
       expect(opened.status).toBe(200);
+      expect(Buffer.from(await opened.arrayBuffer())).toEqual(BLANK_PDF);
     });
 
     it('is not marked when the line that stands for it was just closed by someone else (8i)', async () => {
