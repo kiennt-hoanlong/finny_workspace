@@ -9,6 +9,7 @@ import {
   EPermissionAction,
   ICreateJournalEntryInput,
   IJournalEntry,
+  IJournalEntryLineInput,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { ITestApp, startApp } from './support/app';
@@ -375,23 +376,55 @@ describe('What is made from a payroll entry (e2e)', () => {
       expect((await journal().update(id, formOf(seen))).status).toBe(200);
     });
 
-    it('is edited by them once it hides nothing', async () => {
+    /** The lines on one account put on another. */
+    const move = (
+      lines: IJournalEntryLineInput[],
+      from: string,
+      to: string,
+    ): IJournalEntryLineInput[] =>
+      lines.map((line) =>
+        line.accountId === accountOf(from).id ? { ...line, accountId: accountOf(to).id } : line,
+      );
+
+    /** Typed by hand, with nothing on 334. */
+    const makeWithoutPay = async (): Promise<string> => {
       const { lines } = await formOfCopy(payrollEntryId, 'PKT-C01');
       const { id } = await copy(payrollEntryId, 'PKT-C01', {
         post: false,
         copiedFromEntryId: undefined,
         copyKind: undefined,
-        lines: lines.map((line) =>
-          line.accountId === accountOf('3341').id
-            ? { ...line, accountId: accountOf('1388').id }
-            : line,
-        ),
+        lines: move(lines, '3341', '1388'),
       });
+      return id;
+    };
+
+    it('is edited by them once it hides nothing', async () => {
+      const id = await makeWithoutPay();
       const editor = await registerEditor();
       const shown = await readPage(id, editor);
       expect(shown.allowedActions).toContain(EJournalEntryAction.EditDraft);
       const form = payrollBench(app, books).formOf(shown);
       expect((await journalApi(app.api, editor).update(id, form)).status).toBe(200);
+    });
+
+    it('answers them without the pay they typed, sent once or again, and takes no other save', async () => {
+      const id = await makeWithoutPay();
+      const editor = await registerEditor();
+      const form = payrollBench(app, books).formOf(await readPage(id, editor));
+      const lines = move(form.lines, '1388', '3341');
+      const save = (version: number) =>
+        journalApi(app.api, editor).update(id, { ...form, version, lines });
+      const readSaved = async () => {
+        const reply = await save(form.version);
+        expect(reply.status).toBe(200);
+        return savedJournalEntrySchema.parse(reply.data).entry;
+      };
+
+      const first = await readSaved();
+      expect(first.lines.some(({ payrollMasked }) => payrollMasked)).toBe(true);
+      expect(await readSaved()).toEqual(first);
+      const refused = await save(first.version);
+      expect([refused.status, refused.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
     });
   });
 

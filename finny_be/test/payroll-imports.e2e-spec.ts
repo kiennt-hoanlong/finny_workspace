@@ -31,7 +31,7 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { composeCompoundFile, composeWorkbookZip } from './support/documents';
-import { entryOf, IClerk, journalApi, lineOf, registerClerk } from './support/journal-books';
+import { entryOf, lineOf, registerClerk } from './support/journal-books';
 import { amendCheckSchema, sentLineOf } from './support/journal-corrections';
 import {
   issuesRefusalSchema,
@@ -1050,29 +1050,19 @@ describe('Payroll imports (e2e)', () => {
       ]);
     });
 
-    it('answer a correction sent again as the first, without the pay for who may not see it', async () => {
+    it('answer a correction sent again as the first', async () => {
       const { id } = await bench.importRows();
       const detail = await bench.entryDetail(await bench.firstEntryId(id));
-      const correct = async (clerk: IClerk, version: number) => {
-        const reply = await journalApi(app.api, clerk).update(
-          detail.id,
-          correctionOf(detail, { version }),
-        );
+      const correct = async () => {
+        const reply = await bench.journal.update(detail.id, correctionOf(detail));
         expect(reply.status).toBe(200);
         return savedJournalEntrySchema.parse(reply.data).entry;
       };
-      const viewer = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [
-        View,
-        Update,
-      ]);
 
-      const first = await correct(books.accountant, detail.version);
+      const first = await correct();
+      expect(first.version).toBeGreaterThan(detail.version);
       expect(first.lines.map(({ payrollMasked }) => payrollMasked)).toEqual([false, false]);
-      expect(await correct(books.accountant, detail.version)).toEqual(first);
-
-      const masked = await correct(viewer, first.version);
-      expect(masked.lines.map(({ payrollMasked }) => payrollMasked)).toContain(true);
-      expect(await correct(viewer, first.version)).toEqual(masked);
+      expect(await correct()).toEqual(first);
     });
   });
 
