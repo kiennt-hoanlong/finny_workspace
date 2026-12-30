@@ -59,6 +59,19 @@ describe('composeAllowedActions (UC 4.7)', () => {
     ]);
   });
 
+  it('offers an entry made of a catch-up file what one made by hand has (UC 4.17)', () => {
+    const imported = { origin: EJournalEntryOrigin.EntryImport };
+    expect(composeAllowedActions(check(imported))).toEqual([
+      Duplicate,
+      EditDraft,
+      DeleteDraft,
+      Post,
+    ]);
+    expect(
+      composeAllowedActions(check({ ...imported, status: EJournalEntryStatus.Cancelled })),
+    ).toEqual([Print, Duplicate, Redo]);
+  });
+
   it('offers a posted entry of an open period everything after posting', () => {
     expect(
       composeAllowedActions(

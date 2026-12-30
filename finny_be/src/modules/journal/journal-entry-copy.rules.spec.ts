@@ -110,6 +110,13 @@ describe('isCopyAllowed (QT-77)', () => {
     expect(isCopyAllowed(Redo, source(Draft))).toBe(false);
   });
 
+  it('copies an entry made of a catch-up file as one made by hand (UC 4.17)', () => {
+    const imported = { origin: EJournalEntryOrigin.EntryImport };
+    expect(isCopyAllowed(Duplicate, source(Draft, imported))).toBe(true);
+    expect(isCopyAllowed(Redo, source(Reversed, imported))).toBe(true);
+    expect(isCopyAllowed(Redo, source(Posted, imported))).toBe(false);
+  });
+
   it('copies neither a reversal nor an entry of a payroll import', () => {
     expect(isCopyAllowed(Duplicate, source(Posted, { kind: EJournalEntryKind.Reversal }))).toBe(
       false,

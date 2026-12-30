@@ -21,21 +21,29 @@ export interface ICopySource {
   origin: EJournalEntryOrigin;
 }
 
+/** The copy is an entry made by hand either way: it keeps nothing of the file (UC 4.17). */
+const COPIED_ORIGINS: readonly EJournalEntryOrigin[] = [
+  EJournalEntryOrigin.Manual,
+  EJournalEntryOrigin.EntryImport,
+];
+
 /**
- * QT-77, the buttons of `composeAllowedActions`: an entry made by hand of the normal kind is
- * duplicated whatever its status; it is made again ("Lập lại bút toán đúng") once reversed or
- * cancelled. A reversal and the entries of a payroll import are never copied.
+ * QT-77, the buttons of `composeAllowedActions`: an entry of the normal kind made by hand, or of a
+ * file of the old MISA books, is duplicated whatever its status; it is made again ("Lập lại bút toán
+ * đúng") once reversed or cancelled. A reversal and the entries of a payroll import are never
+ * copied.
  */
-export const isCopyAllowed = (copyKind: EJournalEntryCopyKind, source: ICopySource): boolean => {
-  const isManualNormal =
-    source.origin === EJournalEntryOrigin.Manual && source.kind === EJournalEntryKind.Normal;
+export const isCopyAllowed = (
+  copyKind: EJournalEntryCopyKind,
+  { status, kind, origin }: ICopySource,
+): boolean => {
+  const isCopied = kind === EJournalEntryKind.Normal && COPIED_ORIGINS.includes(origin);
   if (copyKind === EJournalEntryCopyKind.Duplicate) {
-    return isManualNormal;
+    return isCopied;
   }
   return (
-    isManualNormal &&
-    (source.status === EJournalEntryStatus.Reversed ||
-      source.status === EJournalEntryStatus.Cancelled)
+    isCopied &&
+    (status === EJournalEntryStatus.Reversed || status === EJournalEntryStatus.Cancelled)
   );
 };
 

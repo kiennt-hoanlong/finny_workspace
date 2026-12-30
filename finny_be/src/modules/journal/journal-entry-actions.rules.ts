@@ -1,12 +1,14 @@
 import {
   EAuditModule,
   EJournalEntryAction,
+  EJournalEntryCopyKind,
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
   EPermissionAction,
   hasPermission,
 } from '@finny/shared';
+import { isCopyAllowed } from './journal-entry-copy.rules';
 
 /** What decides the buttons of the page of one entry (chốt 18/12 lệ 9). */
 export interface IActionCheck {
@@ -22,7 +24,7 @@ export interface IActionCheck {
   hasOwnCashFlowLines: boolean;
 }
 
-const { Draft, Posted, Reversed, Cancelled } = EJournalEntryStatus;
+const { Draft, Posted, Reversed } = EJournalEntryStatus;
 
 /**
  * Every button the reader may use now, in the order of `EJournalEntryAction`. A write needs its
@@ -30,7 +32,7 @@ const { Draft, Posted, Reversed, Cancelled } = EJournalEntryStatus;
  * offered there. The page adds nothing of its own.
  *
  * - Print: an entry in the books.
- * - Duplicate (QT-77): any entry made by hand, not a reversal and not of a payroll import.
+ * - Duplicate, redo (QT-77): what `isCopyAllowed` says of the entry.
  * - Edit, delete, post a draft: a draft of a payroll import is posted and deleted with the import;
  *   posting is not offered on a locked period. The draft of a reversal, left from before v0.4.0
  *   made them posted at once, is only deleted.
@@ -39,7 +41,6 @@ const { Draft, Posted, Reversed, Cancelled } = EJournalEntryStatus;
  *   kind and the company count (chốt 18/12 lệ 9, ngoại lệ UF-2): a locked period, a year whose
  *   statements are issued and a year with no open period leave the button there, and route 3.1 says
  *   why when it is pressed (the box of design 4.5).
- * - Redo: an entry made by hand that was reversed or cancelled.
  * - Attach (QT-11 f): a file comes and goes on a posted or reversed entry of an open period.
  * - Edit cash flow (QT-79): the cash lines of a posted or reversed entry of an open period, but for
  *   those a reversal has of its original (data-design 5.7).
@@ -49,7 +50,8 @@ export const composeAllowedActions = (check: IActionCheck): EJournalEntryAction[
   const can = (action: EPermissionAction): boolean =>
     hasPermission(held, EAuditModule.Fin13, action);
   const canWrite = (action: EPermissionAction): boolean => companyIsActive && can(action);
-  const isManual = origin === EJournalEntryOrigin.Manual;
+  const canCopy = (copyKind: EJournalEntryCopyKind): boolean =>
+    isCopyAllowed(copyKind, check) && canWrite(EPermissionAction.Create);
   const isNormal = kind === EJournalEntryKind.Normal;
   const isPayroll = origin === EJournalEntryOrigin.PayrollImport;
   const isInBooks = status !== Draft;
@@ -59,7 +61,7 @@ export const composeAllowedActions = (check: IActionCheck): EJournalEntryAction[
 
   const offered: Record<EJournalEntryAction, boolean> = {
     [EJournalEntryAction.Print]: isInBooks && can(EPermissionAction.View),
-    [EJournalEntryAction.Duplicate]: isManual && isNormal && canWrite(EPermissionAction.Create),
+    [EJournalEntryAction.Duplicate]: canCopy(EJournalEntryCopyKind.Duplicate),
     [EJournalEntryAction.EditDraft]: isEditableDraft && canWrite(EPermissionAction.Update),
     [EJournalEntryAction.DeleteDraft]:
       status === Draft && !isPayroll && canWrite(EPermissionAction.Delete),
@@ -68,11 +70,7 @@ export const composeAllowedActions = (check: IActionCheck): EJournalEntryAction[
     [EJournalEntryAction.Amend]: isPosted && canWrite(EPermissionAction.AmendPosted),
     [EJournalEntryAction.Cancel]: isPosted && canWrite(EPermissionAction.AmendPosted),
     [EJournalEntryAction.Reverse]: isPosted && isNormal && canWrite(EPermissionAction.Post),
-    [EJournalEntryAction.Redo]:
-      (status === Reversed || status === Cancelled) &&
-      isManual &&
-      isNormal &&
-      canWrite(EPermissionAction.Create),
+    [EJournalEntryAction.Redo]: canCopy(EJournalEntryCopyKind.Redo),
     [EJournalEntryAction.Attach]: isOpenInBooks && canWrite(EPermissionAction.AmendPosted),
     // As `canEdit` of route 6.1.
     [EJournalEntryAction.EditCashFlow]:
