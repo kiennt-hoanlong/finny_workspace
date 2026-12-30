@@ -158,11 +158,16 @@ describe('MisaEntryDetail (UC 4.18 bước 2)', () => {
     server.use(http.get(`${MISA_URL}/history`, () => HttpResponse.json(misaEntryHistoryFixture)));
     await renderDetail(editedMisaEntryDetailFixture);
 
+    const history = await screen.findByRole('list', { name: 'Lịch sử thay đổi' });
     expect(
-      await screen.findByText(
-        'Lịch sử thay đổi: Nguyễn Minh Khoa sửa ở version MISA lúc 26/01/2027 09:05; Nguyễn Minh Khoa ghi sổ lúc 14/01/2027 10:15; Trần Thị Bình lập lúc 12/01/2027 09:15.',
-      ),
-    ).toBeInTheDocument();
+      within(history)
+        .getAllByRole('listitem')
+        .map((event) => event.textContent),
+    ).toEqual([
+      'Nguyễn Minh Khoa sửa ở version MISA lúc 26/01/2027 09:05',
+      'Nguyễn Minh Khoa ghi sổ lúc 14/01/2027 10:15',
+      'Trần Thị Bình lập lúc 12/01/2027 09:15',
+    ]);
   });
 });
 

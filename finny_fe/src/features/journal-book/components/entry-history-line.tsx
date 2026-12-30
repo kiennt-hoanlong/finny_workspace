@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 import { useTranslation } from 'react-i18next';
 
 import { formatVnDateTime } from '@/lib';
@@ -23,11 +25,12 @@ interface IEntryHistoryNoteProps {
 }
 
 /**
- * The line "Lịch sử thay đổi" at the foot of the page of an entry (Figma 736:291821, V3). It is a
- * note, not a card: it waits quietly while it loads.
+ * "Lịch sử thay đổi" at the foot of the page of an entry, a line for each thing done (Figma
+ * 3424:641195 of v0.5.0). It is a note, not a card: it waits quietly while it loads.
  */
 export const EntryHistoryNote = ({ events, isFailed }: IEntryHistoryNoteProps) => {
   const { t } = useTranslation('journalBook');
+  const labelId = useId();
 
   if (isFailed) {
     return (
@@ -36,18 +39,23 @@ export const EntryHistoryNote = ({ events, isFailed }: IEntryHistoryNoteProps) =
   }
   if (!events || events.length === 0) return null;
 
-  const told = events.map(({ actor, action, at }) =>
-    t('entry.history.event', {
-      actor: actor?.name ?? t('entry.history.system'),
-      action,
-      at: formatVnDateTime(new Date(at)),
-    }),
-  );
-
   return (
-    <p className={cn(styles.history, 'mindra-text-xs-regular')}>
-      {t('entry.history.label', { events: told.join('; ') })}
-    </p>
+    <div className={cn(styles.history, 'mindra-text-xs-regular')}>
+      <p className={styles.historyLabel} id={labelId}>
+        {t('entry.history.label')}
+      </p>
+      <ul aria-labelledby={labelId} className={styles.historyEvents}>
+        {events.map(({ actor, action, at }) => (
+          <li key={`${at} ${action}`}>
+            {t('entry.history.event', {
+              actor: actor?.name ?? t('entry.history.system'),
+              action,
+              at: formatVnDateTime(new Date(at)),
+            })}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 };
 

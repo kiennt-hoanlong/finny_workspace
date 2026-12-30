@@ -202,7 +202,7 @@
     },
     "attachments": {
       "title": "Attachments",
-      "count": "Files: {{total}}",
+      "count": "Attachments: {{total}}",
       "empty": "No attachments yet",
       "file": "{{name}} · {{size}}",
       "kb": "{{size}} KB",
@@ -242,7 +242,7 @@
       }
     },
     "history": {
-      "label": "Change history: {{events}}.",
+      "label": "Change history",
       "event": "{{actor}} {{action}} at {{at}}",
       "system": "The system",
       "failed": "Change history: could not be loaded. Reload the page",

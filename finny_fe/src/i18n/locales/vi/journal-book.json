@@ -202,7 +202,7 @@
     },
     "attachments": {
       "title": "Tệp đính kèm",
-      "count": "{{total}} tệp",
+      "count": "Tệp đính kèm: {{total}}",
       "empty": "Chưa có tệp đính kèm",
       "file": "{{name}} · {{size}}",
       "kb": "{{size}} KB",
@@ -242,7 +242,7 @@
       }
     },
     "history": {
-      "label": "Lịch sử thay đổi: {{events}}.",
+      "label": "Lịch sử thay đổi",
       "event": "{{actor}} {{action}} lúc {{at}}",
       "system": "Hệ thống",
       "failed": "Lịch sử thay đổi: chưa tải được. Hãy tải lại trang",
@@ -250,7 +250,7 @@
         "CREATE": "lập",
         "UPDATE": "sửa nháp",
         "POST": "ghi sổ",
-        "AMEND_POSTED": "sửa thẳng",
+        "AMEND_POSTED": "sửa",
         "CANCEL": "hủy",
         "REVERSE": "đảo",
         "CANCEL_REVERSAL": "hủy bút toán đảo"

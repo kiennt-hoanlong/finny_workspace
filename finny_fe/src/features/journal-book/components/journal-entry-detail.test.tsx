@@ -172,11 +172,15 @@ describe('JournalEntryDetail', () => {
     expect(screen.getByText('02 Tiền chi trả cho người cung cấp')).toBeInTheDocument();
     expect(screen.getByText('Hệ thống tự gắn khi ghi sổ')).toBeInTheDocument();
 
+    const history = await screen.findByRole('list', { name: 'Lịch sử thay đổi' });
     expect(
-      await screen.findByText(
-        'Lịch sử thay đổi: Nguyễn Minh Khoa ghi sổ lúc 14/01/2027 10:15; Trần Thị Bình lập lúc 12/01/2027 09:15.',
-      ),
-    ).toBeInTheDocument();
+      within(history)
+        .getAllByRole('listitem')
+        .map((event) => event.textContent),
+    ).toEqual([
+      'Nguyễn Minh Khoa ghi sổ lúc 14/01/2027 10:15',
+      'Trần Thị Bình lập lúc 12/01/2027 09:15',
+    ]);
   });
 
   it('adds the currency, the amounts and the rates of an entry in a foreign one (Figma 1823:72143)', () => {
@@ -473,7 +477,7 @@ describe('JournalEntryDetail', () => {
     });
 
     expect(screen.getByText('hop-dong-thue-2027.pdf · 1,2 MB')).toBeInTheDocument();
-    expect(screen.getByText('1 tệp')).toBeInTheDocument();
+    expect(screen.getByText('Tệp đính kèm: 1')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Xem tệp hop-dong-thue-2027.pdf' }));
 
     await waitFor(() => expect(tab.location.assign).toHaveBeenCalledWith('blob:file-1'));
