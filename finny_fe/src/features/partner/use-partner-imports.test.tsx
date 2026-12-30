@@ -85,6 +85,7 @@ const ListProbe = () => {
 
 const UploadProbe = () => {
   const imports = usePartnerImportsQuery({});
+  const pending = usePartnerImportPendingCountQuery();
   const upload = useCreatePartnerImportMutation();
   const onClick = () =>
     upload.mutate({
@@ -94,10 +95,11 @@ const UploadProbe = () => {
   return (
     <>
       <p>{`imports ${imports.data?.meta.total}`}</p>
+      <p>{`pending ${pending.data}`}</p>
       <button onClick={onClick} type="button">
         upload
       </button>
-      <p role="alert">{upload.isError ? 'failed' : ''}</p>
+      <p role="status">{upload.isError ? 'failed' : 'not failed'}</p>
     </>
   );
 };
@@ -506,16 +508,57 @@ describe('partner import hooks', () => {
     expect(screen.getByText('rows 3')).toBeInTheDocument();
   });
 
-  it('reads the imports again when an upload gets no answer', async () => {
-    countGets('*/partner-imports', (count) => withTotal(partnerImportPageFixture, count));
-    server.use(http.post('*/partner-imports', () => HttpResponse.json({}, { status: 503 })));
+  it.each([
+    [
+      'gets no answer: it may have been saved, and have stopped, all the same',
+      () => HttpResponse.json({}, { status: 503 }),
+      /^failed$/,
+    ],
+    [
+      'is taken: a short import may stop before the list shows it running',
+      () => HttpResponse.json(partnerImportFixture, { status: 201 }),
+      /^not failed$/,
+    ],
+  ])(
+    'reads the imports and the rows waiting again when an upload %s',
+    async (_case, answer, told) => {
+      countGets('*/partner-imports', (count) => withTotal(partnerImportPageFixture, count));
+      countGets('*/partner-import-rows/pending', (count) =>
+        withTotal(partnerImportPendingRowPageFixture, count),
+      );
+      server.use(http.post('*/partner-imports', answer));
+
+      renderWithProviders(<UploadProbe />);
+      await screen.findByText('imports 1');
+      await screen.findByText('pending 1');
+      fireEvent.click(screen.getByRole('button', { name: 'upload' }));
+
+      await screen.findByText('imports 2');
+      await screen.findByText('pending 2');
+      expect(screen.getByRole('status')).toHaveTextContent(told);
+    },
+  );
+
+  it('reads nothing again when an upload is refused: no import was made', async () => {
+    const importReads = countGets('*/partner-imports', () => partnerImportPageFixture);
+    const pendingReads = countGets(
+      '*/partner-import-rows/pending',
+      () => partnerImportPendingRowPageFixture,
+    );
+    server.use(
+      http.post('*/partner-imports', () =>
+        HttpResponse.json({ code: EApiErrorCode.PartnerImportTooLarge }, { status: 413 }),
+      ),
+    );
 
     renderWithProviders(<UploadProbe />);
-    await screen.findByText('imports 1');
+    await screen.findByText(/^imports \d/);
+    await screen.findByText(/^pending \d/);
     fireEvent.click(screen.getByRole('button', { name: 'upload' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('failed');
-    await screen.findByText('imports 2');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^failed$/));
+    await act(async () => delay(50));
+    expect([importReads(), pendingReads()]).toEqual([1, 1]);
   });
 
   it('tells a failed upload before the imports are read again', async () => {
@@ -533,7 +576,7 @@ describe('partner import hooks', () => {
     await screen.findByText(/^imports \d/);
     fireEvent.click(screen.getByRole('button', { name: 'upload' }));
 
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('failed'));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^failed$/));
     expect(reads).toBe(2);
   });
 

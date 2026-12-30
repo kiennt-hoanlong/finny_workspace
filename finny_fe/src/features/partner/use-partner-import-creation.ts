@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
 import { EApiErrorCode } from '@finny/shared';
-import { useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 
@@ -13,8 +12,7 @@ import { readPartnerImportFile } from './import-file';
 import { formatPartnerImportFileProblem } from './import-format';
 import { partnerImportSearchParams, toShownPartnerImport } from './import-search-params';
 import { getCommonErrorText } from './partner-error-text';
-import { partnerImportKeys } from './queries';
-import { useCreatePartnerImportMutation } from './use-partner-imports';
+import { useCreatePartnerImportMutation, useReadPartnerImportsAgain } from './use-partner-imports';
 
 import type { EPartnerImportColumn } from '@finny/shared';
 import type { i18n as II18n, TFunction } from 'i18next';
@@ -42,7 +40,7 @@ export interface IPartnerImportCreation {
   isLost: boolean;
   /** Another file was chosen: the reason the last one was refused no longer applies. */
   clearProblem: () => void;
-  /** The import of a file that got no answer may have been made all the same: the list tells. */
+  /** The import of a file that got no answer may have been made all the same: the page tells. */
   readImportsAgain: () => void;
 }
 
@@ -78,9 +76,9 @@ const getUploadErrorText = (error: unknown, t: TFunction<'partner'>): string =>
  */
 export const usePartnerImportCreation = (): IPartnerImportCreation => {
   const { t, i18n } = useTranslation('partner');
-  const queryClient = useQueryClient();
   const [, setParams] = useQueryStates(partnerImportSearchParams);
   const creation = useCreatePartnerImportMutation();
+  const readImportsAgain = useReadPartnerImportsAgain();
   const [isReading, setIsReading] = useState(false);
   // What reading the last file found; the API's answer is the mutation's.
   const [failure, setFailure] = useState<TPartnerImportFileFailure | null>(null);
@@ -130,8 +128,6 @@ export const usePartnerImportCreation = (): IPartnerImportCreation => {
       (failure !== null && failure.problem !== 'readFailed') || isTooLarge(creation.error),
     isLost,
     clearProblem,
-    readImportsAgain: () => {
-      void queryClient.invalidateQueries({ queryKey: partnerImportKeys.lists() });
-    },
+    readImportsAgain,
   };
 };
