@@ -14,6 +14,7 @@ import {
   IJournalEntryDetail,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
+import { LedgerWriteService } from '../src/modules/journal/ledger-write.service';
 import { createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -332,6 +333,29 @@ describe('Entry imports: the drafts made of a file (e2e)', () => {
 
       expect(told.status).toBe(201);
       expect(await app.prisma.journalEntry.count()).toBe(2);
+    });
+
+    it('makes the drafts of one upload alone when two of a file are pressed at once', async () => {
+      const colleague = entryImportApi(app, await openCashier([View, Create]));
+      const own = await openEntryCheck(api, [PC00001]);
+      const theirs = await openEntryCheck(colleague, [PC00001]);
+      const [ownKey, theirKey] = [await readKey(own), await readKey(theirs)];
+
+      const [first, second] = await runInOrder(
+        app,
+        (tx) => app.get(LedgerWriteService).lockEntryImports(tx, books.company.id),
+        () => api.create(own, NO_CHOICES, ownKey),
+        () => colleague.create(theirs, NO_CHOICES, theirKey),
+      );
+
+      expect([first.status, second.status, second.code]).toEqual([
+        201,
+        409,
+        EApiErrorCode.EntryImportStale,
+      ]);
+      expect([await app.prisma.entryImport.count(), await app.prisma.journalEntry.count()]).toEqual(
+        [1, 1],
+      );
     });
 
     it('goes on when a draft the page told of was posted meanwhile', async () => {

@@ -1,6 +1,5 @@
 import {
   EDocumentNumberSource,
-  EJournalEntryInputMode,
   EJournalEntryOrigin,
   EManualEntryControl,
   EMissingAttachmentReason,
@@ -25,6 +24,7 @@ import {
 import { journalEntryErrors } from './journal-entry.errors';
 import { movesDongAlone } from './journal-exchange-difference.rules';
 import { IFileRow, NO_FILE_ROW, withFilePairs } from './journal-file-pairs.rules';
+import { readFileRows } from './journal-file-rows';
 import { ISavedReferences } from './journal-issue.reference.rules';
 import { findDraftIssues, sortJournalIssues } from './journal-issue.rules';
 import { findTextIssues } from './journal-issue.text.rules';
@@ -55,8 +55,8 @@ export interface IPreparedLine extends IJournalEntryLineInput, ILineRate {
 export interface IPreparedEntry {
   header: IJournalEntryInput;
   lines: IPreparedLine[];
-  /** By line: the pair the books read it in, its own or that of its row of a file (UC 4.17). */
-  pairNos: (number | null)[];
+  /** By line: the row of a file it goes by, which its pair is told from (UC 4.17). */
+  fileRows: IFileRow[];
   period: TPeriodLookup;
   accounts: ReadonlyMap<string, IPostingAccount>;
   references: ILineReferences;
@@ -128,8 +128,12 @@ export class JournalEntryCheckService {
       header.documentTypeId === null
         ? null
         : await this.catalog.findVoucherType(tx, companyId, header.documentTypeId);
-    const fileRows = await this.readFileRows(tx, companyId, header);
-    const { lines: composed, pairNos } = this.composeLines(header, fileRows, accounts, references);
+    const fileRows = await readFileRows(
+      tx,
+      companyId,
+      header.lines.map(({ id, debit }) => ({ id, isDebit: debit > 0 })),
+    );
+    const composed = this.composeLines(header, fileRows, accounts, references);
     const bookRates = await this.bookRates.suggest(
       tx,
       companyId,
@@ -150,7 +154,7 @@ export class JournalEntryCheckService {
     return {
       header,
       lines,
-      pairNos,
+      fileRows,
       period,
       accounts,
       references,
@@ -174,19 +178,22 @@ export class JournalEntryCheckService {
 
   /** The lines as the cash lines read them. */
   toCashFlowSource(prepared: IPreparedEntry): ICashFlowSourceLine[] {
-    return prepared.lines.map((line, index) => {
-      const account = prepared.accounts.get(line.accountId);
-      return {
-        lineNo: line.lineNo,
-        pairNo: prepared.pairNos[index] ?? null,
-        accountId: line.accountId,
-        accountCode: account?.code ?? '',
-        debit: line.debit,
-        credit: line.credit,
-        partnerId: line.partnerId,
-        isDongAlone: movesDongAlone({ account, foreignAmount: line.foreignAmount }),
-      };
-    });
+    return withFilePairs(
+      prepared.lines.map((line, index) => {
+        const account = prepared.accounts.get(line.accountId);
+        return {
+          lineNo: line.lineNo,
+          pairNo: line.pairNo,
+          accountId: line.accountId,
+          accountCode: account?.code ?? '',
+          debit: line.debit,
+          credit: line.credit,
+          partnerId: line.partnerId,
+          isDongAlone: movesDongAlone({ account, foreignAmount: line.foreignAmount }),
+          ...(prepared.fileRows[index] ?? NO_FILE_ROW),
+        };
+      }),
+    );
   }
 
   /**
@@ -239,32 +246,12 @@ export class JournalEntryCheckService {
     return { period, issue: null };
   }
 
-  /**
-   * The rows of a file the saved lines sent back came from. Asked of an entry typed line by line
-   * alone: in pairs, each line says which one it answers.
-   */
-  private async readFileRows(
-    tx: TTx,
-    companyId: string,
-    { inputMode, lines }: IJournalEntryInput,
-  ): Promise<ReadonlyMap<string, IFileRow>> {
-    const ids = lines.flatMap(({ id }) => id ?? []);
-    if (inputMode === EJournalEntryInputMode.Pair || ids.length === 0) {
-      return new Map();
-    }
-    const rows = await tx.journalEntryLine.findMany({
-      where: { id: { in: ids }, companyId, entryImportRow: { not: null } },
-      select: { id: true, entryImportId: true, entryImportRow: true },
-    });
-    return new Map(rows.map(({ id, ...row }) => [id, row]));
-  }
-
   private composeLines(
     header: IJournalEntryInput,
-    fileRows: ReadonlyMap<string, IFileRow>,
+    fileRows: readonly IFileRow[],
     accounts: ReadonlyMap<string, IPostingAccount>,
     references: ILineReferences,
-  ): { lines: Omit<IPreparedLine, 'suggestedBookRate'>[]; pairNos: (number | null)[] } {
+  ): Omit<IPreparedLine, 'suggestedBookRate'>[] {
     const contextOf = (line: IJournalEntryLineInput): IJournalLineContext => {
       const account = accounts.get(line.accountId);
       const fundSource =
@@ -281,25 +268,23 @@ export class JournalEntryCheckService {
       };
     };
     const lines = header.lines.map((line) => normalizeLine(line, contextOf(line)));
-    const paired = withFilePairs(
-      lines.map((line, index) => ({
-        lineNo: index + 1,
-        pairNo: line.pairNo,
-        debit: line.debit,
-        credit: line.credit,
-        accountCode: accounts.get(line.accountId)?.code ?? '',
-        ...(fileRows.get(line.id ?? '') ?? NO_FILE_ROW),
-      })),
+    const contraTexts = composeContraTexts(
+      withFilePairs(
+        lines.map((line, index) => ({
+          lineNo: index + 1,
+          pairNo: line.pairNo,
+          debit: line.debit,
+          credit: line.credit,
+          accountCode: accounts.get(line.accountId)?.code ?? '',
+          ...(fileRows[index] ?? NO_FILE_ROW),
+        })),
+      ),
     );
-    const contraTexts = composeContraTexts(paired);
-    return {
-      lines: lines.map((line, index) => ({
-        ...line,
-        lineNo: index + 1,
-        contraAccountText: contraTexts[index] ?? '',
-      })),
-      pairNos: paired.map(({ pairNo }) => pairNo),
-    };
+    return lines.map((line, index) => ({
+      ...line,
+      lineNo: index + 1,
+      contraAccountText: contraTexts[index] ?? '',
+    }));
   }
 
   private async findIssues(

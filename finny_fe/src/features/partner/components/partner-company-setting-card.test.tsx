@@ -163,7 +163,7 @@ const choose = async (box: HTMLElement, code: string): Promise<void> => {
   await userEvent.clear(box);
   await userEvent.type(box, code);
   const list = await screen.findByRole('listbox');
-  await userEvent.click(within(list).getByRole('option', { name: new RegExp(`^${code} `) }));
+  await userEvent.click(within(list).getByRole('option', { name: new RegExp(`^${code}(?!\\d)`) }));
 };
 
 const save = async (dialog: HTMLElement) =>
@@ -380,7 +380,7 @@ describe('PartnerCompanySettingCard', () => {
     expect(list).toHaveTextContent(
       'Gợi ý331Phải trả cho người bán3311Phải trả người bán dự án1121Tiền gửi ngân hàng VND',
     );
-    await userEvent.click(within(list).getByRole('option', { name: /^331 / }));
+    await userEvent.click(within(list).getByRole('option', { name: /^331(?!\d)/ }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
     await waitForDialogToClose();
     expect(puts.map(({ body }) => body.payableAccountCode)).toEqual(['331']);

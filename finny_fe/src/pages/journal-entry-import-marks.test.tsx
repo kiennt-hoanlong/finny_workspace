@@ -275,6 +275,8 @@ describe('the marks of a draft made of a catch-up file (UC 4.17, "Đánh dấu d
         await screen.findByText('Việc này vừa được người khác làm. Hãy tải lại trang'),
       ).toBeInTheDocument();
       await waitFor(() => expect(screen.queryByText(CURRENCY)).not.toBeInTheDocument());
+      // The mark went all the same, and its button with it.
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
     });
 
     it('stays when nothing was saved, and says so', async () => {
@@ -288,7 +290,9 @@ describe('the marks of a draft made of a catch-up file (UC 4.17, "Đánh dấu d
       await userEvent.click(screen.getByRole('button', { name: DISMISS_CURRENCY }));
 
       expect(
-        await screen.findByText('Sổ đang bận xử lý một thao tác khác. Hãy thử lại sau ít phút.'),
+        await screen.findByText(
+          'Sổ của pháp nhân đang được ghi bởi thao tác khác nên chưa lưu gì. Hãy thử lại sau ít phút',
+        ),
       ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: DISMISS_CURRENCY })).toBeEnabled();
     });

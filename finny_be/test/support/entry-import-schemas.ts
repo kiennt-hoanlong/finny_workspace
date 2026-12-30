@@ -49,7 +49,8 @@ const skippedDocumentSchema = z.strictObject({
   documentNumber: z.string().nullable(),
   rowNos: z.array(rowNoSchema).min(1),
   faults: z.array(findingSchema(z.enum(EEntryImportFaultCode))).min(1),
-  totalAmount: z.number().int().positive().nullable(),
+  // An amount of 0 is a fault, which leaves its document out with a total of 0.
+  totalAmount: z.number().int().nonnegative().nullable(),
 }) satisfies z.ZodType<IEntryImportSkippedDocument>;
 
 const askRowsSchema = z.array(

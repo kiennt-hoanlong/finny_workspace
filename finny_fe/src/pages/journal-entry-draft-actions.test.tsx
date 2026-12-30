@@ -177,13 +177,15 @@ describe('JournalEntryPage of a draft', () => {
     renderDraft();
     await pressPost();
 
+    const refusal = await screen.findByRole('alert');
+    expect(refusal).toHaveTextContent('Chưa ghi sổ được bút toán. Sửa các lỗi sau rồi ghi sổ lại:');
     expect(
-      await screen.findByText('Chưa ghi sổ được bút toán. Sửa các lỗi sau rồi ghi sổ lại:'),
+      within(refusal).getByText(
+        'Dòng 2: tài khoản 1121 bắt buộc có nguồn tiền. Hãy chọn nguồn tiền',
+      ),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('Dòng 2: tài khoản 1121 bắt buộc có nguồn tiền. Hãy chọn nguồn tiền'),
-    ).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    // The history of the entry is a list of its own.
+    expect(within(refusal).getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('marks the line and the box that kept the draft from the books (UC 4.4 6j)', async () => {

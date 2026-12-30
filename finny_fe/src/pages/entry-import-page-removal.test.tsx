@@ -9,7 +9,7 @@ import {
   EMergedRowsState,
   EPermissionAction,
 } from '@finny/shared';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -210,10 +210,13 @@ describe('EntryImportPage "Xóa lần nhập" (UC 4.17, 5b)', () => {
 });
 
 describe('EntryImportPage "Hủy lần nhập" (UC 4.17, 7a)', () => {
-  const cancelImport = async (reason = 'Nhập nhầm tệp'): Promise<HTMLElement> => {
-    const dialog = await openDialog('Hủy lần nhập');
+  const confirmCancelling = async (dialog: HTMLElement, reason: string): Promise<void> => {
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Lý do' }), reason);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy lần nhập' }));
+  };
+  const cancelImport = async (): Promise<HTMLElement> => {
+    const dialog = await openDialog('Hủy lần nhập');
+    await confirmCancelling(dialog, 'Nhập nhầm tệp');
     return dialog;
   };
 
@@ -221,11 +224,12 @@ describe('EntryImportPage "Hủy lần nhập" (UC 4.17, 7a)', () => {
     const bodies = serve(partly);
     const { router } = await renderImport(partly);
 
-    const dialog = await cancelImport('  Nhập nhầm tệp ');
-
+    const dialog = await openDialog('Hủy lần nhập');
     expect(dialog).toHaveAccessibleName('Hủy lần nhập tệp so-nhat-ky-chung-08-2025.xlsx?');
     expect(dialog).toHaveTextContent('Các bút toán của lần nhập sẽ Đã hủy, không khôi phục được');
     expect(dialog).toHaveTextContent('1 bút toán Nháp còn lại của lần nhập sẽ bị xóa hẳn');
+    await confirmCancelling(dialog, '  Nhập nhầm tệp ');
+
     expect(
       await screen.findByText(
         'Đã hủy lần nhập tệp so-nhat-ky-chung-08-2025.xlsx của Mindra, 2 bút toán',
@@ -262,7 +266,8 @@ describe('EntryImportPage "Hủy lần nhập" (UC 4.17, 7a)', () => {
     const dialog = await openDialog('Hủy lần nhập');
     const box = within(dialog).getByRole('textbox', { name: 'Lý do' });
 
-    fireEvent.change(box, { target: { value: 'x'.repeat(1001) } });
+    await userEvent.click(box);
+    await userEvent.paste('x'.repeat(1001));
 
     expect(box).toHaveValue('x'.repeat(1000));
     expect(
@@ -369,6 +374,8 @@ describe('EntryImportPage left while a write waits (FIN-01 mục 6)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /^(Hủy lần nhập|Xóa)$/ }));
 
     await act(async () => router.navigate(LIST));
+    // The dialog says the same words: they are to come from the page the user went to.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     release();
 
     expect(

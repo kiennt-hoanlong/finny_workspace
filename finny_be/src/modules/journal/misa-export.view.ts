@@ -47,6 +47,7 @@ const LINES = {
   orderBy: { lineNo: 'asc' },
   select: {
     ...SAVED_LINE_SELECT,
+    entryImportRow: true,
     account: { select: { code: true, tracksPartner: true, requiresEmployee: true } },
     partner: { select: { ...PARTNER_SELECT, mergedInto: { select: PARTNER_SELECT } } },
     employee: { select: { code: true } },
@@ -56,7 +57,7 @@ const LINES = {
 /** An entry with the content of both its versions, as an export reads it. */
 export const EXPORTED_ENTRY_SELECT = {
   ...SAVED_ENTRY_SELECT,
-  lines: { ...LINES, select: { ...LINES.select, entryImportId: true, entryImportRow: true } },
+  lines: { ...LINES, select: { ...LINES.select, entryImportId: true } },
   checksum: true,
   needsMisaReexport: true,
   misaVersion: {
@@ -114,8 +115,8 @@ const readContent = (row: TExportedEntryRow) => {
   const edited = { ...original, ...readMisaHeader(misaVersion), lines };
   return {
     ...edited,
-    // That version does not keep where a line came from.
-    lines: lines.map((line) => ({ ...line, entryImportId: null, entryImportRow: null })),
+    // That version keeps the row a line came from, not of which file.
+    lines: lines.map((line) => ({ ...line, entryImportId: null })),
     checksum: computeEntryChecksum({ ...edited, ...OF_THE_ORIGINAL }, lines.map(withoutImport)),
   };
 };

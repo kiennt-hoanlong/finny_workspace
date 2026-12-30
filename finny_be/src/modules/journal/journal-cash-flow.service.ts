@@ -51,6 +51,7 @@ import {
   IClassifiedCashFlowPart,
   splitCashFlowParts,
 } from './journal-cash-flow.rules';
+import { withFileRows } from './journal-file-rows';
 import { LedgerCatalogService } from './ledger-catalog.service';
 import { uniqueIds } from './unique-ids';
 
@@ -318,11 +319,13 @@ export class JournalCashFlowService {
     entryId: string,
     options: ICashFlowRebuild,
   ): Promise<void> {
-    const lines = await tx.journalEntryLine.findMany({
+    const saved = await tx.journalEntryLine.findMany({
       where: { journalEntryId: entryId },
       orderBy: { lineNo: 'asc' },
       select: CASH_FLOW_SOURCE_LINE_SELECT,
     });
+    // A reversal is cut into the pairs of its original, or the two would not come to 0 on B03.
+    const lines = options.isReversal ? await withFileRows(tx, companyId, saved) : saved;
     const before: ICashFlowBefore = options.before ?? {
       groups: await readCashFlowGroups(tx, { journalEntryId: entryId }),
       lines,

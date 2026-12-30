@@ -9,18 +9,18 @@ const findButtons = (): HTMLElement[] => [
 
 /**
  * The button "Đã kiểm, bỏ dấu" goes with its mark, which would leave the keyboard at the top of the
- * page. The focus goes to the button that takes its place, or to the title of the page once there is
- * none. The marks of an entry stand in its notice and under several lines, so the buttons are looked
- * for on the page. Give the ref to the button, with `data-dismiss-mark`.
+ * page. Once the list is drawn without it, the focus goes to the button that takes its place, or to
+ * the title of the page when there is none. The marks of an entry stand in its notice and under
+ * several lines, so the buttons are looked for on the page. Give `buttonRef` to the button, with
+ * `data-dismiss-mark`.
  */
-export const useFocusAfterDismissal = (isPending: boolean) => {
-  const button = useRef<HTMLButtonElement>(null);
-  /** Of the button among those of the page, for as long as its mark is being taken off. */
+export const useFocusAfterDismissal = () => {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  /**
+   * Of the button among those of the page, from its click until its mark is gone. Not told by the
+   * mutation being pending: that may be over a moment before the list is drawn without the mark.
+   */
   const place = useRef<number | null>(null);
-
-  useEffect(() => {
-    place.current = isPending && button.current ? findButtons().indexOf(button.current) : null;
-  }, [isPending]);
 
   useEffect(
     () => () => {
@@ -32,5 +32,15 @@ export const useFocusAfterDismissal = (isPending: boolean) => {
     [],
   );
 
-  return button;
+  return {
+    buttonRef,
+    /** On the click: the button is about to go. */
+    expectDismissal: (): void => {
+      place.current = buttonRef.current ? findButtons().indexOf(buttonRef.current) : null;
+    },
+    /** The mark stays after all: when it goes later, it is not by this click. */
+    forgetDismissal: (): void => {
+      place.current = null;
+    },
+  };
 };

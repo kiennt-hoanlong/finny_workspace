@@ -1,5 +1,11 @@
 import { Prisma } from '@prisma/client';
-import { IFilePairLine, pairLinesOfFile, withFilePairs } from './journal-file-pairs.rules';
+import {
+  IFilePairLine,
+  mirrorFileRows,
+  NO_FILE_ROW,
+  pairLinesOfFile,
+  withFilePairs,
+} from './journal-file-pairs.rules';
 import { splitIntoPairs } from './journal-pairs.rules';
 import { IMisaPairableLine, splitIntoMisaPairs } from './misa-export-pairs.rules';
 
@@ -78,6 +84,40 @@ describe('withFilePairs', () => {
     const lines = numbered(rowOf(2, 100)).map((line) => ({ ...line, accountCode: '331' }));
 
     expect(withFilePairs(lines)).toEqual(lines.map((line) => ({ ...line, pairNo: 1 })));
+  });
+});
+
+describe('mirrorFileRows', () => {
+  const [debit, credit] = [{ isDebit: true }, { isDebit: false }];
+  const rowNo = (entryImportRow: number) => ({ entryImportId: 'import-1', entryImportRow });
+  /** Two rows of a file, then a debit and a credit typed beside them. */
+  const original = [
+    { ...debit, ...rowNo(2) },
+    { ...credit, ...rowNo(2) },
+    { ...debit, ...rowNo(3) },
+    { ...credit, ...rowNo(3) },
+    { ...debit, ...NO_FILE_ROW },
+    { ...credit, ...NO_FILE_ROW },
+  ];
+  const turned = original.map(({ isDebit }) => ({ isDebit: !isDebit }));
+
+  it('has each line of a reversal go by the row of the line it turns around', () => {
+    expect(mirrorFileRows(turned, original)).toEqual([
+      rowNo(2),
+      rowNo(2),
+      rowNo(3),
+      rowNo(3),
+      NO_FILE_ROW,
+      NO_FILE_ROW,
+    ]);
+  });
+
+  it.each([
+    ['a line was added', [...turned, debit]],
+    ['a line was taken out', turned.slice(1)],
+    ['a line was taken out and another added', [...turned.slice(1), debit]],
+  ])('tells the row of none once %s', (_case, lines) => {
+    expect(mirrorFileRows(lines, original)).toEqual(lines.map(() => NO_FILE_ROW));
   });
 });
 

@@ -33,9 +33,9 @@ export class EntryImportPlanService {
   ) {}
 
   /**
-   * Locks in the order of docs/conventions.md: the drafts that are to take rows, the periods, then
-   * the accounts. Everything is read after its lock, so that nobody changes it until the end of the
-   * transaction.
+   * Locks in the order of docs/conventions.md: the other files being made into drafts, the drafts that
+   * are to take rows, the periods, then the accounts. Everything is read after its lock, so that
+   * nobody changes it until the end of the transaction.
    */
   async lock(
     tx: TTx,
@@ -43,6 +43,7 @@ export class EntryImportPlanService {
     rows: IEntryImportRow[],
     choices: IEntryImportChoices,
   ): Promise<ILockedImportPlan> {
+    await this.ledger.lockEntryImports(tx, companyId);
     const targetIds = await this.ledger.lockEntries(
       tx,
       companyId,

@@ -36,7 +36,7 @@ export const EntryImportCards = ({ imports, className }: IEntryImportCardsProps)
           <li key={item.id}>
             <Link className={styles.item} to={entryImportPath(item.id)}>
               <span className={styles.text}>
-                <span className={cn(styles.title, 'mindra-text-sm-medium')}>{item.fileName}</span>
+                <span className="mindra-text-sm-medium">{item.fileName}</span>
                 <span className={cn(styles.summary, 'mindra-text-xs-regular')}>
                   {summary.filter(Boolean).join(' · ')}
                 </span>
