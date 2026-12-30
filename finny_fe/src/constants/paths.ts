@@ -5,7 +5,6 @@
  */
 export const APP_PATHS = {
   overview: '/',
-  approvals: '/approvals',
   cash: '/cash',
   bank: '/bank',
   purchasing: '/purchasing',

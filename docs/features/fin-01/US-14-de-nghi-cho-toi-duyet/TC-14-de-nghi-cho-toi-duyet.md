@@ -1,4 +1,4 @@
-Last run: 2026-12-29 (26 case của TASK-1334; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend, phần Chrome chưa chạy; case cũ chạy 2026-12-25)
+Last run: 2026-12-30 (bỏ mục "Đề nghị & duyệt" ở menu bên, TASK-1550: H18; đặc tả `finny-tai-lieu-ba/docs/r0-fin-01.md@59bf81b`, đối chiếu theo trích dẫn của session điều phối, 4.2). Trước đó: 2026-12-29 (26 case của TASK-1334; giữ dữ liệu đang nhập 29/12/2026: case mới ở bảng coverage cùng tên, chạy bằng test frontend, phần Chrome chưa chạy; case cũ chạy 2026-12-25)
 Last synced: 2026-12-29
 
 <!-- Mode: UI (Browser) -->
@@ -97,6 +97,7 @@ Coverage của phần giữ dữ liệu đang nhập 29/12/2026 (C4 đọc lại
 | E32 | Mục 6 dòng 19 f, g (MSG-CHUNG-37); giữ dữ liệu đang nhập 29/12/2026 | Hộp duyệt: gõ lý do, "Không", Esc, Back. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Đóng hoặc rời ngay, không hỏi (UC 4.8 bước 3) | PASS | |
 | E33 | Mục 6 dòng 19 g, trả lời muộn; giữ dữ liệu đang nhập 29/12/2026 | Xác nhận đề nghị A chậm, đóng, mở B và gõ lý do, A trả lời. Kiểm: test frontend (`fin01-late-saves.test.tsx`) | Hộp B còn nguyên; trang báo A | PASS | |
 | E34 | Bảng 3.8 | TASK-1494. Có 2 đề nghị lương; lọc Loại "Đổi mã đối tác", rồi bỏ lọc. Kiểm: test frontend, app thật | Hiện "Không tìm thấy kết quả phù hợp", không hiện "Không có đề nghị nào chờ bạn duyệt"; bỏ lọc thì đủ 2 dòng | PASS | artifacts/E34-buoc-1-loc-khong-co-ket-qua.png, artifacts/E34-buoc-2-bo-loc.png |
+| H18 | 4.2 | TASK-1550. Trưởng bộ phận nhân sự tại Hoàn Long có một đề nghị Chờ xác nhận; xem menu bên, mở menu tài khoản, bấm "Đề nghị chờ tôi duyệt". Kiểm: test frontend (`app-sidebar.test.tsx`, `menu-names.test.ts`), app thật | Menu bên không có mục "Đề nghị & duyệt"; mục "Đề nghị chờ tôi duyệt (1)" ở menu tài khoản và ô cùng tên ở trang chủ vẫn có, mở đúng danh sách. Phần "Hay dùng" chưa cho ghim mục nào nên không ai còn giữ mục đã bỏ | PASS | artifacts/H18-buoc-1-menu-ben.png, artifacts/H18-buoc-2-menu-tai-khoan.png, artifacts/H18-buoc-3-mo-danh-sach.png |
 | R01 | Nguồn lỗi | API đổi mã trả 500, API lương trả 2 dòng | Hiện 2 dòng lương và một dòng báo chưa tải được yêu cầu đổi mã, kèm nút "Thử lại"; không có huy hiệu số; mục menu và nút tài khoản không kèm số | PASS | artifacts/R01-buoc-1-nguon-doi-ma-loi.png |
 | R02 | Nguồn lỗi | API đổi mã trả 500, API lương trả rỗng | Không hiện câu trống; hiện dòng báo và nút "Thử lại" như R01; không con số nào hiện | PASS | |
 | R03 | Nguồn lỗi | API lương trả 500, API đổi mã trả 3 dòng | Hiện 3 dòng đổi mã và dòng báo chưa tải được đề nghị đổi tài khoản nhận lương; không con số nào hiện | PASS | |
