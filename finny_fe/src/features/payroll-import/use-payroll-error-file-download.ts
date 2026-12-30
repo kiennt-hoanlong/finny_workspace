@@ -1,4 +1,4 @@
-import { EPayrollImportColumn } from '@finny/shared';
+import { EPayrollImportColumn, PAYROLL_IMPORT_AMOUNT_COLUMNS } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
@@ -11,6 +11,8 @@ import { usePayrollImportErrorText } from './use-payroll-import-error-text';
 import type { IPayrollImport } from '@finny/shared';
 
 import type { IWorkbookFile } from '@/lib';
+
+const AMOUNT_COLUMNS: ReadonlySet<EPayrollImportColumn> = new Set(PAYROLL_IMPORT_AMOUNT_COLUMNS);
 
 /**
  * "Tải tệp lỗi" (UC 4.16 bước 3): the rows of the file that were left out, in the columns of the
@@ -34,6 +36,7 @@ export const usePayrollErrorFileDownload = ({
       columns: Object.values(EPayrollImportColumn).map((key) => ({
         key,
         header: t(`fileColumn.${key}`),
+        isAmount: AMOUNT_COLUMNS.has(key),
       })),
       errorHeader: t('detail.skippedCard.errorColumn'),
       rows: rows.map(({ lineNo, cells, reasons }) => {

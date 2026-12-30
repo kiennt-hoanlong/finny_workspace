@@ -5,9 +5,9 @@ type TColumn = 'code' | 'amount' | 'note';
 
 const columns = [
   { key: 'code', header: 'Mã nhân viên' },
-  { key: 'amount', header: 'Lương', width: 24 },
+  { key: 'amount', header: 'Lương', width: 24, isAmount: true },
   { key: 'note', header: 'Phòng ban' },
-] as const satisfies { key: TColumn; header: string; width?: number }[];
+] as const satisfies { key: TColumn; header: string; width?: number; isAmount?: boolean }[];
 
 const build = (rows: Parameters<typeof buildErrorRowsWorkbook<TColumn>>[0]['rows']) => {
   const [sheet, ...others] = buildErrorRowsWorkbook<TColumn>({
@@ -21,6 +21,9 @@ const build = (rows: Parameters<typeof buildErrorRowsWorkbook<TColumn>>[0]['rows
 };
 
 const toErrorCell = (value: string) => ({ value, type: String, wrap: true });
+
+/** No amount typed in it yet, and the format of one. */
+const emptyAmountCell = { type: Number, format: '#,##0' };
 
 describe('buildErrorRowsWorkbook', () => {
   it('writes the columns of the template, then what is wrong with the row, a line each', () => {
@@ -60,7 +63,45 @@ describe('buildErrorRowsWorkbook', () => {
 
     expect(sheet?.data).toEqual([
       expect.anything(),
-      [textCell("'=1+1"), textCell(), textCell(), toErrorCell('Sai mã')],
+      [textCell("'=1+1"), emptyAmountCell, textCell(), toErrorCell('Sai mã')],
+    ]);
+  });
+
+  it.each([
+    ['whole dong', 1_234_567, { value: 1_234_567, type: Number, format: '#,##0' }],
+    [
+      'the part of a dong it was left out for',
+      1_234_567.36,
+      { value: 1_234_567.36, type: Number, format: '#,##0.######' },
+    ],
+    [
+      'no part of a dong that a formula left behind',
+      1_600_000.000_000_1,
+      { value: 1_600_000.000_000_1, type: Number, format: '#,##0' },
+    ],
+    // Under the "Text" format Excel would keep what is typed over it as a text.
+    [
+      'a text as one, out of the "Text" format',
+      '10,000,000',
+      { value: '10,000,000', type: String },
+    ],
+    ['a text that looks like a formula, not run', '-5.000', { value: "'-5.000", type: String }],
+    ['an empty cell ready for an amount', null, emptyAmountCell],
+    ['an empty text the same way', '', emptyAmountCell],
+  ])('gives a column of amounts %s', (_case, amount, cell) => {
+    const sheet = build([{ cells: { amount }, errors: [] }]);
+
+    expect(sheet?.data?.[1]?.[1]).toEqual(cell);
+  });
+
+  it('shows the digits of a code that Excel holds as a number as they are', () => {
+    const sheet = build([{ cells: { code: 1001, note: 6421 }, errors: [] }]);
+
+    expect(sheet?.data?.[1]).toEqual([
+      { value: 1001, type: Number },
+      emptyAmountCell,
+      { value: 6421, type: Number },
+      toErrorCell(''),
     ]);
   });
 });

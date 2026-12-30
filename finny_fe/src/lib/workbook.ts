@@ -29,11 +29,14 @@ export const textCell = (text?: string | null): Cell => ({
 const FORMULA_START = /^[=+\-@]/;
 
 /**
- * A text someone typed, such as a name: one that looks like a formula gets an apostrophe before it,
- * so Excel never runs it (FIN-02 QT-89 p).
+ * A text someone typed: one that looks like a formula gets an apostrophe before it, so Excel never
+ * runs it (FIN-02 QT-89 p).
  */
-export const typedTextCell = (text?: string | null): Cell =>
-  textCell(text && FORMULA_START.test(text) ? `'${text}` : text);
+export const guardFormula = (text: string): string =>
+  FORMULA_START.test(text) ? `'${text}` : text;
+
+/** A text someone typed, such as a name, as `guardFormula` leaves it. */
+export const typedTextCell = (text?: string | null): Cell => textCell(text && guardFormula(text));
 
 /**
  * Hands the workbook to the browser as a download named `fileName`. Rejects when the file
