@@ -221,12 +221,15 @@ describe('maskDescriptionOf', () => {
   const ofJuly = { origin: Manual, payrollSourceMonth: JULY };
 
   it.each([
-    ['Đảo BT-2025-00001: Lương tháng 08/2025 NV012', 'Lương tháng 07/2025'],
     ['Trả lại lương cho chị Hoa', 'Lương tháng 07/2025'],
+    ['Trả lại chị Hoa: Lương tháng 08/2025', 'Lương tháng 07/2025'],
     ['Lương tháng 13/2025 NV012', 'Lương tháng 07/2025'],
     // A copy that pays the month after says so, and still names nobody.
     ['Lương tháng 08/2025 NV012', 'Lương tháng 08/2025'],
     ['Lương tháng 08/2025: chị Hoa', 'Lương tháng 08/2025'],
+    // And so does the reversal of that copy, whose description starts with "Đảo".
+    ['Đảo BT-2025-00007: Lương tháng 08/2025 NV012', 'Lương tháng 08/2025'],
+    ['Đảo BT-2025-00001: Trả lương cho chị Hoa', 'Lương tháng 07/2025'],
   ])('reads as the import writes it on what is made from a payroll entry: %s', (typed, shown) => {
     const entry = { ...ofJuly, description: typed };
 

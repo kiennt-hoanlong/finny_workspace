@@ -169,8 +169,12 @@ export const maskPayrollLines = <TLine extends IMaskableLine>(
 /** What the import itself writes: "Lương tháng 07/2025". It says nothing of who is paid. */
 export const NAMELESS_PAYROLL_DESCRIPTION = /^Lương tháng (0[1-9]|1[0-2])\/\d{4}$/;
 
-/** The same words at the head of a longer description: "Lương tháng 08/2025 NV012". */
-const PAYROLL_DESCRIPTION_HEAD = /^Lương tháng (0[1-9]|1[0-2])\/\d{4}(?!\d)/;
+/**
+ * The same words at the head of a longer description: "Lương tháng 08/2025 NV012", also behind what a
+ * reversal puts before that of its original, "Đảo BT-2025-00007: " (`composeReversalDescription`).
+ */
+const PAYROLL_DESCRIPTION_HEAD =
+  /^(?:Đảo \S+: )?(?<month>Lương tháng (?:0[1-9]|1[0-2])\/\d{4})(?!\d)/;
 
 /**
  * The description of an entry of a payroll import may name its employee: one made before v0.4.0
@@ -189,7 +193,8 @@ export const maskEntryDescription = (
 /**
  * The description of any entry as the caller may read it. Whatever was typed on one made from a
  * payroll entry, who may not see pay reads what the import writes, "Lương tháng 07/2025": of the
- * month typed at its head, as on a copy that pays the month after, else of the pay it was made from.
+ * month typed at its head, as on a copy that pays the month after and on the reversal of that copy,
+ * else of the pay it was made from.
  */
 export const maskDescriptionOf = (
   entry: IPayOrigin & { description: string },
@@ -200,8 +205,8 @@ export const maskDescriptionOf = (
   if (masked !== null || payrollSourceMonth === null) {
     return masked;
   }
-  const [head] = PAYROLL_DESCRIPTION_HEAD.exec(description) ?? [];
-  return head ?? composePayrollDescription(fromDateColumn(payrollSourceMonth));
+  const typed = PAYROLL_DESCRIPTION_HEAD.exec(description)?.groups?.month;
+  return typed ?? composePayrollDescription(fromDateColumn(payrollSourceMonth));
 };
 
 /** Whether an entry says of someone's pay what the caller may not see. */
