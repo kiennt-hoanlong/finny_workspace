@@ -44,7 +44,8 @@ const roleOptionSchema = z.object({
   role: z.enum(ECompanyRole),
   name: z.string(),
   block: z.enum(ERoleOptionBlock).nullable(),
-  conflict: roleConflictSchema.nullable(),
+  // The backend released before this field leaves it out: the save still answers with the conflict.
+  conflict: roleConflictSchema.nullable().default(null),
 }) satisfies z.ZodType<IRoleOption>;
 
 export const companyRolesListSchema = z.array(

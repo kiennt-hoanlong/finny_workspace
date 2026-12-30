@@ -198,6 +198,25 @@ describe('CompanyRolesSection', () => {
     expect(dialog.getByText(`${NAME} · ${userDetailFixture.email}`)).toBeInTheDocument();
   });
 
+  it('reads the answer of a backend that says no conflicts yet (TASK-1500)', async () => {
+    const options = companyRolesFixture.options.map(({ role, name, block }) => ({
+      role,
+      name,
+      block,
+    }));
+    server.use(
+      http.get('*/api/backend/users/:id/company-roles', () =>
+        HttpResponse.json([{ ...companyRolesFixture, options }]),
+      ),
+    );
+    renderWithProviders(<CompanyRolesSection onNotice={vi.fn()} user={userDetailFixture} />, {
+      locale: 'vi',
+    });
+    const dialog = await openAssign();
+
+    expect(dialog.getAllByRole('checkbox')).toHaveLength(9);
+  });
+
   it('cannot save without a role (E15)', async () => {
     const { requests } = renderSection();
     const dialog = await openAssign();
