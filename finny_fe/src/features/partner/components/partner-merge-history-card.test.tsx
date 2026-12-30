@@ -170,7 +170,8 @@ describe('PartnerMergeHistoryCard (UC 4.3 step 6, Figma 3426:1085199)', () => {
     const card = await screen.findByRole('region', { name: TITLE });
     await userEvent.click(within(card).getByRole('button', { name: 'Tải lại' }));
 
-    expect(await within(card).findByRole('link', { name: 'DT00131' })).toBeInTheDocument();
+    // The card goes while it is read again, as whether there is a merge is not known.
+    expect(await screen.findByRole('link', { name: 'DT00131' })).toBeInTheDocument();
   });
 
   it('US-04 H18 takes the focus once when the address points at it (UC 4.9 step 7)', async () => {

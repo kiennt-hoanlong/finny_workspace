@@ -73,6 +73,8 @@ import { z } from 'zod';
 import { uploadedFileSchema } from '@/features/stored-file';
 import { codedRefSchema, paginatedSchema, userRefSchema } from '@/lib';
 
+import { toBoxText } from './box-text';
+
 import type {
   IBank,
   IConfirmPartnerMergeInput,
@@ -727,18 +729,20 @@ type TSavedIdentity = Pick<IPartner, 'name' | 'kind' | 'isForeign' | 'taxCode'>;
 
 /**
  * Whether the form changes what the books know the saved partner by (QT-26 a, b). A masked tax code
- * left as it came is the saved one.
+ * left as it came is the saved one, and so is a name whose line breaks the box could not show.
  */
 export const changesSavedIdentity = (
   saved: TSavedIdentity,
   { name, kind, isForeign, taxCode }: IIdentityOfForm,
-): boolean =>
-  changesPartnerIdentity(saved, {
-    name: name.trim(),
+): boolean => {
+  const typedName = name.trim();
+  return changesPartnerIdentity(saved, {
+    name: typedName === toBoxText(saved.name) ? saved.name : typedName,
     kind,
     isForeign,
     taxCode: normalizeTaxCode(taxCode) || null,
   });
+};
 
 /** What "edit" checks otherwise than "add": it reads the partner the form was filled from. */
 interface IPartnerFormRules {

@@ -408,7 +408,6 @@ describe('PartnerBankAccountCard', () => {
       '',
     ]);
     expect(screen.getAllByRole('columnheader', { name: 'Actions' })).toHaveLength(3);
-    // The only account has the flag: no column for "Make default".
     expect(cellTexts(row)).toEqual([
       'Vietcombank',
       '0011004567890',
@@ -423,7 +422,7 @@ describe('PartnerBankAccountCard', () => {
     expect(within(row).getByRole('button', { name: `Edit ${VCB}` })).toBeInTheDocument();
   });
 
-  it('US-02 H13 has a column of "Make default" while an account may take the flag', async () => {
+  it('US-02 H13 offers "Make default" in the column of the flag, to an account that may take it', async () => {
     serveAccounts([
       partnerBankAccountFixture,
       secondAccount,
@@ -437,11 +436,11 @@ describe('PartnerBankAccountCard', () => {
       screen
         .getAllByRole('row')
         .slice(1)
-        .map((row) => cellTexts(row).slice(6)),
+        .map((row) => cellTexts(row).slice(4)),
     ).toEqual([
-      ['Edit', '', 'Stop using', 'Delete'],
-      ['Edit', 'Make default', 'Stop using', 'Delete'],
-      ['Edit', '', 'Use again', 'Delete'],
+      ['Yes', 'In use', 'Edit', 'Stop using', 'Delete'],
+      ['Make default', 'In use', 'Edit', 'Stop using', 'Delete'],
+      ['', 'Inactive', 'Edit', 'Use again', 'Delete'],
     ]);
   });
 
@@ -628,7 +627,7 @@ describe('PartnerBankAccountCard', () => {
       expect.objectContaining({ body: expect.objectContaining({ isDefault: false }) }),
     ]);
     expect(cellTexts(await findRow('Vietcombank'))[4]).toBe('Yes');
-    expect(cellTexts(await findRow('Techcombank'))[4]).toBe('');
+    expect(cellTexts(await findRow('Techcombank'))[4]).toBe('Make default');
   });
 
   it('finds a bank by short name, full name or SWIFT code, case and accents aside (QT-31 d)', async () => {
@@ -638,7 +637,8 @@ describe('PartnerBankAccountCard', () => {
     const dialog = await openAddDialog();
     const bank = within(dialog).getByRole('combobox', { name: 'Bank' });
     await userEvent.click(bank);
-    expect(await screen.findAllByRole('option')).toHaveLength(banks.length);
+    // Not "Ngân hàng nước ngoài", which is for a foreign partner (QT-27.1 d).
+    expect(await screen.findAllByRole('option')).toHaveLength(banks.length - 1);
     const search = async (query: string) => {
       await userEvent.clear(bank);
       await userEvent.type(bank, query);
@@ -789,7 +789,7 @@ describe('PartnerBankAccountCard', () => {
     const techcombankRow = await findRow('Techcombank');
     await waitFor(() => expect(cellTexts(techcombankRow)[4]).toBe('Yes'));
     expect(screen.getByRole('button', { name: `Edit ${TCB}` })).toHaveFocus();
-    expect(cellTexts(await findRow('Vietcombank'))[4]).toBe('');
+    expect(cellTexts(await findRow('Vietcombank'))[4]).toBe('Make default');
     expect(bankColumn()).toEqual(['Techcombank', 'Vietcombank']);
     expect(screen.getByText('The Techcombank account ending in 0123 was saved')).toBeVisible();
     // The change names the version of the row it was chosen on (examples-and-nfr, row 6).
@@ -831,7 +831,7 @@ describe('PartnerBankAccountCard', () => {
       await screen.findByText('The Vietcombank account ending in 7890 is in use again'),
     ).toBeVisible();
     // Back in use, it does not take the flag back.
-    expect(cellTexts(row)[4]).toBe('');
+    expect(cellTexts(row)[4]).toBe('Make default');
     // The list was read again after the first change: the second names the version it made.
     expect(writes.map(({ body }) => body)).toEqual([
       { isActive: false, expectedUpdatedAt: partnerBankAccountFixture.updatedAt },
@@ -1238,7 +1238,7 @@ describe('PartnerBankAccountCard', () => {
     await waitForDialogToClose();
     // The old default gives the flag up (QT-07 a).
     await waitFor(() => expect(bankColumn()).toEqual(['Techcombank', 'Vietcombank']));
-    expect(cellTexts(screen.getByRole('row', { name: /Vietcombank/ }))[4]).toBe('');
+    expect(cellTexts(screen.getByRole('row', { name: /Vietcombank/ }))[4]).toBe('Make default');
     expect(writes).toEqual([
       {
         method: 'PATCH',
@@ -1268,8 +1268,8 @@ describe('PartnerBankAccountCard', () => {
 
     await waitForDialogToClose();
     const defaultCellOf = (name: RegExp) => cellTexts(screen.getByRole('row', { name }))[4];
-    await waitFor(() => expect(defaultCellOf(/Vietcombank/)).toBe(''));
-    expect(defaultCellOf(/Techcombank/)).toBe('');
+    await waitFor(() => expect(defaultCellOf(/Vietcombank/)).toBe('Make default'));
+    expect(defaultCellOf(/Techcombank/)).toBe('Make default');
     expect(writes).toEqual([
       expect.objectContaining({
         accountId: partnerBankAccountFixture.id,

@@ -1,25 +1,51 @@
-/* Card "Lịch sử gộp" of design 4.3 (Figma 3426:1085199): the verification note takes what the other
-   columns leave: 140, 120, 120, 150, 140, 150 and 130px. */
+/* Card "Lịch sử gộp" of design 4.3. The verification note takes what the other columns leave. A
+   desktop narrower than the one drawn gives them what they hold and no more, their titles on two
+   lines. */
 .grid {
   composes: grid from './partner-card-rows.module.css';
 }
 
-.mergedAt,
-.confirmedBy {
-  width: 8.75rem;
+.grid th {
+  white-space: normal;
 }
 
-.partner {
-  width: 7.5rem;
+.mergedAt {
+  width: 8.5rem;
 }
 
-.basis,
+.partner,
 .movedVouchers {
-  width: 9.375rem;
+  width: 6rem;
 }
 
+.basis {
+  width: 8rem;
+}
+
+.confirmedBy,
 .snapshot {
-  width: 8.125rem;
+  width: 7rem;
+}
+
+/* As drawn (Figma 3426:1085199): 140, 120, 120, 150, 140, 150 and 130px. */
+@media (width >= 90rem) {
+  .mergedAt,
+  .confirmedBy {
+    width: 8.75rem;
+  }
+
+  .partner {
+    width: 7.5rem;
+  }
+
+  .basis,
+  .movedVouchers {
+    width: 9.375rem;
+  }
+
+  .snapshot {
+    width: 8.125rem;
+  }
 }
 
 /* "Xem bản chụp". */

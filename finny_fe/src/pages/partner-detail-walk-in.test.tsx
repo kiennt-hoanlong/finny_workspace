@@ -14,14 +14,13 @@ import {
   walkInPartnerFixture,
 } from '@/test-utils';
 
+import { PartnerCommandPage } from './partner-command-page';
 import { PartnerDetailPage } from './partner-detail-page';
-
-import type { ComponentProps } from 'react';
 
 const NOT_DELETED = 'Khách lẻ là đối tác dùng chung nên không xóa được';
 
-/** The page of "Khách lẻ" for a user who may do everything with partners. */
-const openPage = async (asked?: ComponentProps<typeof PartnerDetailPage>['asked']) => {
+/** The page of "Khách lẻ", or its address of "Xóa", for a user who may do everything with partners. */
+const openPage = async (address: '' | '/delete' = '') => {
   signInWith(
     fin03Cells(EPermissionAction.Create, EPermissionAction.Update, EPermissionAction.Delete),
   );
@@ -33,12 +32,15 @@ const openPage = async (asked?: ComponentProps<typeof PartnerDetailPage>['asked'
       return HttpResponse.json({ code: EApiErrorCode.PartnerIsWalkIn }, { status: 409 });
     }),
   );
-  const path = `/catalogs/partners/${walkInPartnerFixture.id}`;
   const { queryClient } = renderWithProviders(
     <Routes>
-      <Route element={<PartnerDetailPage asked={asked} />} path="catalogs/partners/:id/*" />
+      <Route element={<PartnerDetailPage />} path="catalogs/partners/:id" />
+      <Route
+        element={<PartnerCommandPage command="delete" />}
+        path="catalogs/partners/:id/delete"
+      />
     </Routes>,
-    { route: asked === 'delete' ? `${path}/delete` : path, locale: 'vi' },
+    { route: `/catalogs/partners/${walkInPartnerFixture.id}${address}`, locale: 'vi' },
   );
   await screen.findByRole('heading', { level: 1, name: 'KHACH-LE Khách lẻ' });
   await queryClient.query(sessionOptions);
@@ -69,7 +71,7 @@ describe('The page of "Khách lẻ" (QT-37 b)', () => {
   });
 
   it('says at the address of "Xóa" that it is not deleted, and asks nothing (UC 4.8, 3d)', async () => {
-    const deletions = await openPage('delete');
+    const deletions = await openPage('/delete');
 
     const notice = await screen.findByRole('alert');
     expect(notice).toHaveTextContent(NOT_DELETED);

@@ -51,9 +51,27 @@
   width: 3.5rem;
 }
 
-/* Desktop (Figma 3450:606034): the company takes the rest, 140px for each account, 150px for the
-   limit, 190px for each term and 80px for "Sửa". */
+/* Desktop (not drawn this narrow): the company keeps some 300px of the 994px at a width of 1280px,
+   and the titles take two lines. */
 @media (width >= 80rem) {
+  .receivableAccountCode,
+  .payableAccountCode {
+    width: 6.875rem;
+  }
+
+  .receivableCreditDays,
+  .payableCreditDays {
+    width: 8.75rem;
+  }
+
+  .actions {
+    width: 4rem;
+  }
+}
+
+/* As drawn (Figma 3450:606034): the company takes the rest, 140px for each account, 150px for the
+   limit, 190px for each term and 80px for "Sửa". */
+@media (width >= 90rem) {
   .receivableAccountCode,
   .payableAccountCode {
     width: 8.75rem;

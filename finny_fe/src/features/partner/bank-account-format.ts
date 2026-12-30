@@ -86,16 +86,12 @@ export const hasDefaultBankAccount = (accounts: IPartnerBankAccount[]): boolean 
 export const canBecomeDefault = ({ isActive, isDefault }: IPartnerBankAccount): boolean =>
   isActive && !isDefault;
 
-/**
- * The columns of links at the end of the accounts, by the cells the user holds (QT-19 d, e): the one
- * of "Đặt làm mặc định", which Figma does not draw, is there while an account may take the flag.
- */
-export const getBankAccountLinks = (
-  accounts: IPartnerBankAccount[],
-  { canUpdate, canDelete }: Pick<IPartnerBankAccountRowActions, 'canUpdate' | 'canDelete'>,
-): TPartnerBankAccountLink[] => [
+/** The columns of links at the end of the accounts, by the cells the user holds (QT-19 d, e). */
+export const getBankAccountLinks = ({
+  canUpdate,
+  canDelete,
+}: Pick<IPartnerBankAccountRowActions, 'canUpdate' | 'canDelete'>): TPartnerBankAccountLink[] => [
   ...(canUpdate ? (['edit'] as const) : []),
-  ...(canUpdate && accounts.some(canBecomeDefault) ? (['setDefault'] as const) : []),
   ...(canDelete ? (['inUse', 'delete'] as const) : []),
 ];
 

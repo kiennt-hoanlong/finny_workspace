@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 
 import {
   bankFixture,
+  duplicatePartnerFileFixture,
   fillNewPartner,
   FIN03_LEADS_AWAY,
   fin03Cells,
@@ -538,6 +539,47 @@ describe('a write of FIN-03 answered once its page was left (FIN-01 mục 6 dòn
 
     await expectTold({ said: 'Đã đính kèm 2 tệp' });
     expect(held).toHaveLength(4);
+    expect(router.state.location.pathname).toBe(CATALOGS);
+  });
+
+  // The question about a copy waits in the middle of the sending: nobody is left to answer it.
+  it('Thêm tệp: left at the question about a copy, leaves that file out and sends the next', async () => {
+    const { router } = renderFin02App({
+      routes,
+      route: PARTNER,
+      history: [CATALOGS],
+      permissions: fin03Cells(EPermissionAction.Update),
+    });
+    let uploadCount = 0;
+    const attached: unknown[] = [];
+    server.use(
+      http.post('*/api/backend/partners/attachments/upload', () => {
+        uploadCount += 1;
+        // The first file is a copy of one the store has; the next is left to the common handler.
+        return uploadCount === 1
+          ? HttpResponse.json(duplicatePartnerFileFixture, { status: 201 })
+          : undefined;
+      }),
+      http.post('*/api/backend/partners/:id/attachments', async ({ request }) => {
+        attached.push(await request.clone().json());
+      }),
+    );
+    await press('Thêm tệp');
+    await userEvent.upload(screen.getByLabelText('Chọn tệp', { selector: 'input' }), [
+      new File(['a'], 'HD-0001234-ban-sao.pdf'),
+      new File(['bb'], 'HopDongKhung.pdf'),
+    ]);
+    await press('Tải lên');
+    expect(
+      await screen.findByRole('dialog', { name: 'Tệp đã có trong kho tệp' }),
+    ).toBeInTheDocument();
+    const page = screen.getByRole('heading', { level: 1 });
+
+    await leave(async () => router.navigate(-1));
+    await waitFor(() => expect(page).not.toBeInTheDocument());
+
+    await expectTold({ said: 'Đã đính kèm 1 tệp. 1 tệp không tải được' });
+    expect([uploadCount, attached.length]).toEqual([2, 1]);
     expect(router.state.location.pathname).toBe(CATALOGS);
   });
 

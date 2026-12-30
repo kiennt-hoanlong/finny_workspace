@@ -22,19 +22,15 @@ export const usePartnerFileOpening = (
 ) => {
   const { t } = useTranslation('common');
   const { showToast } = useToast();
-  const { mutate, isPending } = usePartnerAttachmentFileMutation();
+  const { mutateAsync, isPending } = usePartnerAttachmentFileMutation();
 
-  const read = (deliver: (file: Blob) => void, tab: Window | null): void =>
-    mutate(
-      { partnerId, attachmentId: id },
-      {
-        onSuccess: deliver,
-        onError: (error) => {
-          tab?.close();
-          showToast(t(getErrorTextKey(error)), 'destructive');
-        },
-      },
-    );
+  /** Waited for here, not by the row: the tab gets its file though the row, or the page, went. */
+  const read = (deliver: (file: Blob) => void, tab: Window | null): void => {
+    void mutateAsync({ partnerId, attachmentId: id }).then(deliver, (error: unknown) => {
+      tab?.close();
+      showToast(t(getErrorTextKey(error)), 'destructive');
+    });
+  };
   const save = (): void => read((file) => saveBlob(file, fileName), null);
 
   return {
