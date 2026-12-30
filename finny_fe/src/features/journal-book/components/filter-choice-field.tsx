@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 
 import { Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
+import styles from './book-toolbar.module.css';
+
 const ALL = '';
 
 interface IFilterChoiceFieldProps<TValue extends string> {
@@ -33,6 +35,7 @@ export const FilterChoiceField = <TValue extends string>({
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select
+        className={styles.choice}
         id={id}
         value={value ?? ALL}
         onChange={(event) => {

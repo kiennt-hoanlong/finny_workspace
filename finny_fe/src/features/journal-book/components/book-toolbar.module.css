@@ -77,3 +77,8 @@
   width: 20rem;
   padding: var(--mindra-space-3);
 }
+
+/* A select follows its longest option; here every box is as wide as the panel (Figma 3424:604285). */
+.morePanel .choice {
+  width: 100%;
+}
