@@ -153,6 +153,16 @@ const toWhere = (
 /** The order of the Vietnamese alphabet, for the names. */
 const VIETNAMESE_ORDER = new Intl.Collator('vi');
 
+/**
+ * The order of the codes. The partner kept may carry the code of one merged into it (UC 4.10 3a): it
+ * comes first, and the order of the two is the same from page to page.
+ */
+const orderByCode = (direction: ESortDirection): Prisma.PartnerOrderByWithRelationInput[] => [
+  { code: direction },
+  { mergedIntoId: { sort: 'asc', nulls: 'first' } },
+  { id: 'asc' },
+];
+
 /** QT-36 b: the columns of the MISA template, and nothing else. */
 const PARTNER_EXPORT_SELECT = {
   code: true,
@@ -420,7 +430,7 @@ export class PartnersService {
         select: PARTNER_VIEW_SELECT,
         skip,
         take: limit,
-        orderBy: { code: direction },
+        orderBy: orderByCode(direction),
       }),
       this.prisma.partner.count({ where }),
     ]);
@@ -459,7 +469,7 @@ export class PartnersService {
     const partners = await db.partner.findMany({
       where: toWhere(query, search),
       select: { id: true, name: true },
-      orderBy: { code: 'asc' },
+      orderBy: orderByCode(ESortDirection.Asc),
     });
     if (!search) {
       return partners;
@@ -486,8 +496,9 @@ export class PartnersService {
 
   /**
    * QT-36: the partners the list shows under these filters, "Ngày tạo" included, for "Xuất ra
-   * Excel". The export is a line of the audit log, with its filters and how many it held. An
-   * administrator gets a person's tax code masked (QT-34 b).
+   * Excel". A code is on one line, as MISA knows a partner by it: the one of the partner kept, once it
+   * took the code of the partner merged into it. The export is a line of the audit log, with its
+   * filters and how many it held. An administrator gets a person's tax code masked (QT-34 b).
    */
   async exportRows(
     query: PartnerExportQueryDto,
@@ -505,11 +516,12 @@ export class PartnersService {
           `More than ${PARTNER_EXPORT_MAX_ROWS} partners match the filters`,
         );
       }
-      const partners = await tx.partner.findMany({
+      const found = await tx.partner.findMany({
         where: { id: { in: asked.map(({ id }) => id) }, ...LIVE_PARTNER },
         select: PARTNER_EXPORT_SELECT,
-        orderBy: { code: 'asc' },
+        orderBy: orderByCode(ESortDirection.Asc),
       });
+      const partners = found.filter(({ code }, index) => code !== found[index - 1]?.code);
       await this.audit.record(
         tx,
         context,

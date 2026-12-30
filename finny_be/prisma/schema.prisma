@@ -2819,6 +2819,7 @@ model JournalEntryAttachment {
   version        Int                      @default(0)
 
   @@index([journalEntryId])
+  @@index([storedFileId])
   @@map("journal_entry_attachments")
 }
 

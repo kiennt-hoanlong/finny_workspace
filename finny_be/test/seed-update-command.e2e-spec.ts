@@ -200,7 +200,7 @@ describe('The whole seed update (e2e)', () => {
 
     expect(Object.values(statusesOf(outcome))).toEqual([
       ...['DONE', 'DONE', 'DONE', 'DONE'],
-      ...['FAILED', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN'],
+      ...['FAILED', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN'],
     ]);
     expect(outcome.steps[4]?.error).toBe(
       'Thiếu tệp nạp sẵn prisma/seed-data/2026-12-23/nap-san-nghiep-vu-mau-khong-co.csv',

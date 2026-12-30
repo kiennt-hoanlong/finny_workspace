@@ -10,17 +10,17 @@ import type { IPartner } from './partner';
  */
 const LEGAL_FORM_WORDS = /\b(?:cong ty|cty|tnhh|co phan|cp|mtv|thuong mai|dich vu)\b/g;
 
+/** Lower case, without diacritics. */
+const fold = (value: string): string =>
+  value.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
+
 /**
  * "Tên chuẩn hóa": lower case, without diacritics, any other character as a space, the spaces
  * collapsed, then the legal-form words left out. "Công ty TNHH Vật tư Minh An" becomes "vat tu minh
- * an". A name made of legal-form words alone becomes "".
+ * an". A name made of legal-form words alone becomes "", and so does one in another alphabet.
  */
 export const toPartnerMatchName = (value: string): string =>
-  value
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/[đĐ]/g, 'd')
-    .toLowerCase()
+  fold(value)
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(LEGAL_FORM_WORDS, ' ')
     .replace(/\s+/g, ' ')
@@ -36,11 +36,18 @@ export const areCloseMatchNames = (first: string, second: string): boolean =>
  * QT-27.1 e: whether the holder of a bank account is the partner by its name or one of its aliases,
  * the same "tên chuẩn hóa" or a close one. "CONG TY TNHH VAT TU MINH AN" is Công ty TNHH Vật tư Minh
  * An; "NGUYEN VAN A" is not, and the user is asked to call the partner before the account is saved.
+ * Where either name leaves no "tên chuẩn hóa", only the same name will do.
  */
 export const isHeldByPartner = (
   accountHolder: string,
   { name, aliases }: Pick<IPartner, 'name' | 'aliases'>,
 ): boolean => {
+  const toWords = (value: string): string => fold(value).replace(/\s+/g, ' ').trim();
   const holder = toPartnerMatchName(accountHolder);
-  return [name, ...aliases].map(toPartnerMatchName).some((own) => areCloseMatchNames(own, holder));
+  return [name, ...aliases].some((own) => {
+    const matchName = toPartnerMatchName(own);
+    return holder === '' || matchName === ''
+      ? toWords(own) === toWords(accountHolder)
+      : areCloseMatchNames(matchName, holder);
+  });
 };

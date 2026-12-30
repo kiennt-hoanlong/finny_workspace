@@ -57,7 +57,7 @@ export class PartnerAttachmentsController {
   constructor(private readonly attachments: PartnerAttachmentsService) {}
 
   /** One file, of any kind: `duplicateOf` asks what to do with one kept already (UC-05 A2). */
-  @UploadRoute(UploadedPartnerFileResponseDto)
+  @UploadRoute({ answer: UploadedPartnerFileResponseDto, takesMany: true })
   @RequirePermission(Fin03, Update)
   upload(
     @UploadedFile() file: IUploadedFile | undefined,
