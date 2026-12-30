@@ -134,6 +134,12 @@ class EntryImportDuplicateDto implements IEntryImportDuplicate {
   @ApiProperty({ example: 2025 })
   year!: number;
 
+  @ApiProperty({ format: 'date', description: 'Of the entry the file would make' })
+  documentDate!: string;
+
+  @ApiProperty({ format: 'date', description: 'Of the entry the file would make' })
+  postingDate!: string;
+
   @ApiProperty({ type: [String], example: ['BT-2025-00001'] })
   postedEntryNumbers!: string[];
 

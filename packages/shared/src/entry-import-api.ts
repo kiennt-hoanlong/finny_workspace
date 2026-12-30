@@ -115,6 +115,9 @@ export interface IEntryImportDuplicate {
   voucherTypeName: string;
   /** Of the document date. */
   year: number;
+  /** Of the entry the file would make: merged rows take the days of the draft instead. */
+  documentDate: string;
+  postingDate: string;
   /** The entries posted with it. */
   postedEntryNumbers: string[];
   drafts: IEntryImportDuplicateDraft[];

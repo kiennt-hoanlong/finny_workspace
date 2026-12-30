@@ -66,6 +66,8 @@ describe('entry import: a number the company has already (2k)', () => {
       documentNumber: 'PC00001',
       voucherTypeName: 'Phiếu chi',
       year: 2025,
+      documentDate: '2025-07-05',
+      postingDate: '2025-07-05',
       postedEntryNumbers: ['BT-2025-00009', 'BT-2025-00012'],
       drafts: [
         {

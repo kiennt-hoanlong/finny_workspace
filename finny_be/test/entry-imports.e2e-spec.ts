@@ -693,6 +693,8 @@ describe('Entry imports: the check of a file (e2e)', () => {
           documentNumber: 'PC00001',
           voucherTypeName: 'Phiếu chi',
           year: 2025,
+          documentDate: '2025-07-05',
+          postingDate: '2025-07-05',
           postedEntryNumbers: [],
           drafts: [
             {

@@ -93,7 +93,7 @@ export const findImportDuplicates = (
 ): IEntryImportDuplicate[] => {
   const addedTo = new Map<string, number>();
   return entries.flatMap((entry) => {
-    const { rowNo, documentNumber, voucherType, documentDate } = entry;
+    const { rowNo, documentNumber, voucherType, documentDate, postingDate } = entry;
     const same = findSameNumber(entry, context.known);
     if (documentNumber === null || voucherType === null || same.length === 0) {
       return [];
@@ -120,6 +120,8 @@ export const findImportDuplicates = (
         documentNumber,
         voucherTypeName: voucherType.name,
         year: Number(yearOf(documentDate)),
+        documentDate,
+        postingDate,
         postedEntryNumbers: same.flatMap(({ entryNumber }) => entryNumber ?? []).sort(),
         drafts,
         mergedInto,

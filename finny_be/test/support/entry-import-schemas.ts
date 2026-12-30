@@ -78,6 +78,8 @@ export const entryImportReviewSchema = z.strictObject({
       documentNumber: z.string(),
       voucherTypeName: z.string(),
       year: z.number().int(),
+      documentDate: z.iso.date(),
+      postingDate: z.iso.date(),
       postedEntryNumbers: z.array(z.string()),
       drafts: z.array(
         z.strictObject({
