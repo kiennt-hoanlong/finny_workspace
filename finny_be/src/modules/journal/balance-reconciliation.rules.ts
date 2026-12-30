@@ -12,7 +12,7 @@ import {
   vietnamDayStart,
 } from '../../common/jobs/daily-time';
 import { calendarDateOf } from '../../common/rules/calendar';
-import { IComparedBalance } from './balance-comparison.rules';
+import { composeDiscrepancyKey, IComparedBalance } from './balance-comparison.rules';
 
 /** FIN-13 system-jobs: the nightly comparison and check are due at 23:00, in Viet Nam time. */
 export const NIGHTLY_CHECK_TIME: IDailyTime = { hour: 23, minute: 0 };
@@ -79,6 +79,32 @@ export const isSameMarking = (
     attachments.every(({ storedFileId }) => sent.has(storedFileId))
   );
 };
+
+/** What a line is about, in whatever run found it. */
+export interface IDiscrepancyBalance {
+  periodId: string;
+  accountId: string;
+  partyKey: string;
+  employeeId: string | null;
+}
+
+/** In place of the party of an employee, for someone who does not see pay. */
+const EVERY_EMPLOYEE = 'E';
+
+/**
+ * How many rows of "Dòng chưa xử lý" these lines are: one for each period, account and party, however
+ * many runs found it. The employees of an account are one for someone who does not see pay (UC 4.13,
+ * "Che dòng lương").
+ */
+export const countOpenRows = (lines: readonly IDiscrepancyBalance[], seesPay: boolean): number =>
+  new Set(
+    lines.map(({ employeeId, partyKey, ...balance }) =>
+      composeDiscrepancyKey({
+        ...balance,
+        partyKey: employeeId === null || seesPay ? partyKey : EVERY_EMPLOYEE,
+      }),
+    ),
+  ).size;
 
 /** A closing balance as it is kept, positive on the debit side. 0 is on neither: `DEBIT` stands. */
 export const toSidedAmount = (signed: Prisma.Decimal): ISidedAmount => ({

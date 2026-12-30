@@ -213,7 +213,10 @@ export interface IResolveDiscrepancyInput {
 }
 
 export interface IResolvedDiscrepancies {
-  /** How many rows the marking closed: one for each run that has a line of it. */
+  /**
+   * How many rows of "Dòng chưa xử lý" the marking closed: one for a period, an account and a party,
+   * however many runs found it.
+   */
   closedCount: number;
 }
 
