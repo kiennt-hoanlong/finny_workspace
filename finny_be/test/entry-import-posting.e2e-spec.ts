@@ -36,7 +36,11 @@ import {
 } from './support/entry-imports';
 import { IClerk, journalApi, registerClerk } from './support/journal-books';
 import { sentBack, sentLineOf } from './support/journal-corrections';
-import { journalEntryDetailSchema, journalIssueSchema } from './support/journal-schemas';
+import {
+  journalEntryDetailSchema,
+  journalEntryPreviewSchema,
+  journalIssueSchema,
+} from './support/journal-schemas';
 import { runInOrder } from './support/overlap';
 import { nightOf, runNight } from './support/reconciliation';
 import { runMigrations, SEED_MIGRATIONS } from './support/seed-catalogs';
@@ -128,17 +132,22 @@ describe('Entry imports: posting the drafts (e2e)', () => {
       status,
     ]);
 
+  /** What the form of a draft sends with `over` typed in it. */
+  const typedOver = (draft: IJournalEntryDetail, over: object = {}) => ({
+    ...sentBack(draft),
+    documentTypeId: draft.documentType?.id ?? null,
+    documentNumberSource: draft.documentNumberSource,
+    documentNumber: draft.documentNumber,
+    expectedDocumentNumber: null,
+    ...over,
+  });
+
   /** Saves a draft as its form would, with `over` typed in it. */
   const save = async (draft: IJournalEntryDetail | undefined, over: object = {}): Promise<void> => {
     if (draft === undefined) throw new Error('there is no such draft');
     const reply = await journal.update(draft.id, {
-      ...sentBack(draft),
-      documentTypeId: draft.documentType?.id ?? null,
-      documentNumberSource: draft.documentNumberSource,
-      documentNumber: draft.documentNumber,
-      expectedDocumentNumber: null,
       version: draft.version,
-      ...over,
+      ...typedOver(draft, over),
     });
     if (reply.status !== 200) {
       throw new Error(`the save answered ${reply.status}: ${JSON.stringify(reply.body)}`);
@@ -879,14 +888,26 @@ describe('Entry imports: posting the drafts (e2e)', () => {
       const savedAgain = await makeEntryImport(api, rows, { fileName: 'da-xem.xlsx' });
       // Its contra accounts and its cash lines are worked out from what the form sends back.
       const [draft] = await readEntries(savedAgain.id);
-      await save(draft, {
+      if (draft === undefined) throw new Error('the file makes one draft');
+      const typed = {
         description: 'Trả gốc và lãi vay tháng 7, đã xem',
-        lines: draft?.lines.map((line) => ({
+        lines: draft.lines.map((line) => ({
           ...sentLineOf(line),
           foreignAmount: line.foreignAmount,
           rateType: line.rateType,
         })),
-      });
+      };
+      const shown = journalEntryPreviewSchema.parse(
+        (await journal.validate(typedOver(draft, typed))).data,
+      );
+      expect(shown.lines.map(({ contraAccountText }) => contraAccountText)).toEqual([
+        '1122',
+        '3411',
+        '1122',
+        '635',
+      ]);
+      expect(shown.cashFlowLines.map(({ indicator }) => indicator?.code)).toEqual(['34', '04']);
+      await save(draft, typed);
 
       for (const { id } of [asMade, savedAgain]) {
         expect(postedOf(await postAsShown(id)).posting?.postedCount).toBe(1);
