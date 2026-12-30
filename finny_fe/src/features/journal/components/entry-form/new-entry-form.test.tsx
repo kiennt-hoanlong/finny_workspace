@@ -337,8 +337,17 @@ describe('NewEntryForm', () => {
     server.use(
       http.post('*/journal-entries', () =>
         HttpResponse.json(
-          { code: EApiErrorCode.JournalEntryPaidAlready, mentions: ['NV012', '2025-07'] },
-          { status: 409 },
+          {
+            code: EApiErrorCode.JournalEntryInvalid,
+            details: [
+              {
+                code: EJournalIssueCode.EmployeePaidAlready,
+                severity: EJournalIssueSeverity.Error,
+                params: { employeeCode: 'NV012', salaryMonth: '2025-07' },
+              },
+            ],
+          },
+          { status: 422 },
         ),
       ),
     );
@@ -353,7 +362,7 @@ describe('NewEntryForm', () => {
     expect(await screen.findByText('Chưa lưu được bút toán')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Nhân viên NV012 đã có lương nhập bù tháng 07/2025 nên không lập lại được bút toán này. Hãy sửa bút toán lương đang có, hoặc xóa bút toán nháp, hoặc hủy bút toán đã ghi sổ rồi lập lại',
+        'Nhân viên NV012 đã có lương nhập bù tháng 07/2025 ở bút toán khác. Hãy sửa bút toán đó, hoặc xóa hay hủy bút toán đó rồi làm lại',
       ),
     ).toBeInTheDocument();
   });

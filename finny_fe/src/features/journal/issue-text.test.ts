@@ -345,6 +345,21 @@ describe('formatJournalIssue', () => {
     );
   });
 
+  it('says who is paid the month already, or that somebody is (UC 4.16, 2i; QT-59 d)', () => {
+    const paid = (employeeCode: string | null): IJournalIssue =>
+      issue(EJournalIssueCode.EmployeePaidAlready, {
+        params: { employeeCode, salaryMonth: '2025-07' },
+      });
+    const remedy = 'Hãy sửa bút toán đó, hoặc xóa hay hủy bút toán đó rồi làm lại';
+
+    expect(tell(paid('NV012'))).toBe(
+      `Nhân viên NV012 đã có lương nhập bù tháng 07/2025 ở bút toán khác. ${remedy}`,
+    );
+    expect(tell(paid(null))).toBe(
+      `Nhân viên của bút toán này đã có lương nhập bù tháng 07/2025 ở bút toán khác. ${remedy}`,
+    );
+  });
+
   it('has a sentence for every code of G2 mục 6 the server sends', () => {
     // It went with the bank rate (chốt 18/12).
     const dropped: string[] = [EJournalIssueCode.RateBankDefaultMissing];

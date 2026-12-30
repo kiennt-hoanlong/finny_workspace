@@ -1,8 +1,10 @@
 import { EJournalIssueCode, EJournalIssueSeverity, IJournalIssue } from '@finny/shared';
 import type { IPostedDraft } from './journal-batch-posting.service';
+import { composePaidIssue } from './payroll-import-paid.rules';
 import {
   composePayrollIssues,
   describePosting,
+  maskDraftIssues,
   readLoggedPosting,
 } from './payroll-import-posting.rules';
 
@@ -66,6 +68,16 @@ describe('readLoggedPosting', () => {
 
   it.each([[undefined], [null], [{}], [{ entryCount: 3 }]])('reads nothing in %p', (after) => {
     expect(readLoggedPosting(after)).toBeNull();
+  });
+});
+
+describe('maskDraftIssues (QT-59 d)', () => {
+  it('says that somebody is paid the month already, and who to those who see pay alone', () => {
+    const paid = composePaidIssue({ employeeCode: 'NV012', salaryMonth: '2025-07' });
+    expect(maskDraftIssues([paid], { canSeePayroll: true })).toEqual([paid]);
+    expect(maskDraftIssues([paid], { canSeePayroll: false })).toEqual([
+      { ...paid, params: { employeeCode: null, salaryMonth: '2025-07' } },
+    ]);
   });
 });
 

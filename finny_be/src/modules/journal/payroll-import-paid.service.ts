@@ -31,6 +31,15 @@ interface IPay {
   salaryMonth: Date;
 }
 
+interface IPaidQuery {
+  /** The transaction that asks; none for a check before it. */
+  db?: TTx;
+  /** One employee alone. */
+  employeeId?: string;
+  /** An entry made again that is left out of what is counted. */
+  exceptId?: string | null;
+}
+
 /**
  * Who has pay of a month already, by the payroll files of the month and what "Lập lại bút toán đúng"
  * made of their entries (UC 4.16, 2i): nobody has two that count.
@@ -45,12 +54,12 @@ export class PayrollImportPaidService {
   /**
    * By employee id, whatever file they are of; nobody else is in it. `salaryMonth`: `YYYY-MM`.
    * Asked in the transaction that pays them, once the period of the month is held, it misses nobody:
-   * see `holdMonthOf`.
+   * see `holdMonthOf`. `exceptId`: see `findOther`.
    */
   async find(
     companyId: string,
     salaryMonth: string,
-    { db = this.prisma, employeeId }: { db?: TTx; employeeId?: string } = {},
+    { db = this.prisma, employeeId, exceptId = null }: IPaidQuery = {},
   ): Promise<Map<string, TPaidReason>> {
     const entries = await db.journalEntry.findMany({
       where: {
@@ -65,11 +74,10 @@ export class PayrollImportPaidService {
         payrollImport: { select: { status: true } },
       },
     });
-    const madeAgain = await this.findMadeAgain(
-      db,
-      companyId,
-      entries.filter(({ status }) => LEFT_THE_BOOKS.has(status)).map(({ id }) => id),
-    );
+    const madeAgain = await this.findMadeAgain(db, companyId, {
+      entryIds: entries.filter(({ status }) => LEFT_THE_BOOKS.has(status)).map(({ id }) => id),
+      exceptId,
+    });
     return findPaidEmployees(
       entries.flatMap(({ id, status, payrollEmployeeId, payrollImport }) =>
         payrollEmployeeId === null || payrollImport === null
@@ -106,15 +114,22 @@ export class PayrollImportPaidService {
    * The pay somebody has already for the month an entry is their pay of, whoever or whatever made
    * it: a draft, or an entry in the books. Asked before that entry is made again, or comes back from
    * its reversal; `null` too for an entry that is nobody's pay.
+   *
+   * `exceptId`: that entry itself, when it is one made again: it does not count against itself.
    */
-  async findOther(db: TTx, companyId: string, entryId: string): Promise<IPaidMonth | null> {
+  async findOther(
+    db: TTx,
+    companyId: string,
+    entryId: string,
+    { exceptId }: Pick<IPaidQuery, 'exceptId'> = {},
+  ): Promise<IPaidMonth | null> {
     const pay = await this.findPay(db, companyId, entryId);
     if (pay === null) {
       return null;
     }
     const { employeeId, employeeCode } = pay;
     const salaryMonth = toSalaryMonth(pay.salaryMonth);
-    const paid = await this.find(companyId, salaryMonth, { db, employeeId });
+    const paid = await this.find(companyId, salaryMonth, { db, employeeId, exceptId });
     return paid.get(employeeId) === EPayrollImportSkipReason.EmployeeAlreadyPaid
       ? { employeeCode, salaryMonth }
       : null;
@@ -152,7 +167,7 @@ export class PayrollImportPaidService {
   private async findMadeAgain(
     db: TTx,
     companyId: string,
-    entryIds: readonly string[],
+    { entryIds, exceptId }: { entryIds: readonly string[]; exceptId: string | null },
   ): Promise<ReadonlyMap<string, EJournalEntryStatus[]>> {
     const madeAgain = new Map<string, EJournalEntryStatus[]>();
     if (entryIds.length === 0) {
@@ -171,7 +186,8 @@ export class PayrollImportPaidService {
           AND "again"."copyKind" = ${EJournalEntryCopyKind.Redo}::"JournalEntryCopyKind"
       )
       SELECT "firstId", "status"::text FROM "made"
-      WHERE "id" <> "firstId" AND "status" <> 'CANCELLED'`;
+      WHERE "id" <> "firstId" AND "status" <> 'CANCELLED'
+        AND "id" IS DISTINCT FROM ${exceptId}::text`;
     rows.forEach(({ firstId, status }) => {
       madeAgain.set(firstId, [...(madeAgain.get(firstId) ?? []), status]);
     });

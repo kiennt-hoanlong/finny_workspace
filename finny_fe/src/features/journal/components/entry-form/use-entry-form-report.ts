@@ -10,7 +10,7 @@ import { getWriteErrorText, isApiError } from '@/lib';
 
 import { formatEntryChange } from '../../entry-change-text';
 import { getIssueField } from '../../issue-field';
-import { formatJournalErrorCode, formatPaidAlready, useJournalIssueText } from '../../issue-text';
+import { formatJournalErrorCode, useJournalIssueText } from '../../issue-text';
 import { readJournalIssues } from '../../issues';
 import { useRefusedEntry } from './use-refused-entry';
 import { useRefusedRows } from './use-refused-rows';
@@ -143,7 +143,7 @@ export const useEntryFormReport = ({
     // The form keeps what was typed and the version it was filled from: only a reload helps.
     const changed = formatEntryChange(t, tCommon, error);
     const own = isApiError(error) ? formatJournalErrorCode(t, error.code, companyName) : null;
-    return changed ?? formatPaidAlready(t, error) ?? own ?? getWriteErrorText(error, tCommon);
+    return changed ?? own ?? getWriteErrorText(error, tCommon);
   };
   const notice = getNotice();
   const isGeneralInNotice = !isMarked && general.length === 1;

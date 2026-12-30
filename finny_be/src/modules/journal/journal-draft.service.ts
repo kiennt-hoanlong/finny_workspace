@@ -5,6 +5,7 @@ import {
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
+  EJournalIssueCode,
   EPermissionAction,
   IApiErrorDetail,
   ICreateJournalEntryInput,
@@ -49,6 +50,7 @@ import { journalEntryErrors } from './journal-entry.errors';
 import { hasHiddenLines } from './journal-entry.view';
 import { hidesPay, PAY_MONTH_SELECT, PAY_ORIGIN_SELECT, payMonthOf } from './journal-payroll.rules';
 import { JournalPostingService } from './journal-posting.service';
+import { composePaidIssue } from './payroll-import-paid.rules';
 import { PayrollImportPaidService } from './payroll-import-paid.service';
 import { PayrollImportPostingService } from './payroll-import-posting.service';
 import { PayrollImportStateService } from './payroll-import-state.service';
@@ -66,7 +68,8 @@ export interface IDraftRequest {
 const isJournalIssue = (detail: IApiErrorDetail): detail is IJournalIssue => 'severity' in detail;
 
 const isPaidAlready = (error: unknown): boolean =>
-  error instanceof AppException && error.code === EApiErrorCode.JournalEntryPaidAlready;
+  error instanceof AppException &&
+  (error.details ?? []).some(({ code }) => code === EJournalIssueCode.EmployeePaidAlready);
 
 /** What came of the posting that was asked for, and what it told. */
 interface IPostOutcome {
@@ -507,7 +510,7 @@ export class JournalDraftService {
     await this.payments.holdMonthOf(tx, companyId, copiedFromEntryId);
     const paid = await this.payments.findOther(tx, companyId, copiedFromEntryId);
     if (paid !== null) {
-      throw journalEntryErrors.paidAlready(paid);
+      throw journalEntryErrors.invalid([composePaidIssue(paid)]);
     }
   }
 
