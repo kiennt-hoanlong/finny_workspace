@@ -615,10 +615,9 @@ describe('Entry imports: posting the drafts (e2e)', () => {
       const { id } = await makeEntryImport(api, [PC00001]);
       const [draft] = await readEntries(id);
       const { lines } = sentBack(draft as IJournalEntryDetail);
-      // The payment a second time, on new rows of the form.
-      await save(draft, {
-        lines: [...lines, ...lines.map((line) => ({ ...line, id: undefined }))],
-      });
+      // The payment once more, as a second pair of the form.
+      const added = lines.map((line) => ({ ...line, id: undefined, pairNo: 2 }));
+      await save(draft, { lines: [...lines, ...added] });
 
       await postAsShown(id);
 
