@@ -148,6 +148,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-be
       - run: pnpm build
+      # What the backend starts out of `dist` by itself: the tests run the sources.
+      - run: pnpm check-build
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:

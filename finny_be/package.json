@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "nest build",
+    "check-build": "node dist/check-build.js",
     "start": "nest start",
     "prestart:dev": "pnpm --filter @finny/shared build",
     "start:dev": "nest start --watch",

@@ -238,6 +238,7 @@ docker compose logs postgres 2>&1 | grep 'nap-san-'
 | --- | --- | --- |
 | `integration` | `be-ci.yml` | áp toàn bộ migration lên một Postgres trống; so schema thu được với `schema.prisma` (lệch là đỏ: sửa schema mà quên tạo migration, hoặc sửa tay file migration); chạy test e2e trên Postgres và Redis thật |
 | `audit` | `be-ci.yml`, `fe-ci.yml` | `pnpm audit --prod --audit-level high`: lỗ hổng mức high trở lên trong dependency của bản chạy thật |
+| `build` | `be-ci.yml` | build backend, chạy thử bản build bằng `pnpm check-build` ([mục 15](#15-tiến-trình-đọc-tệp-excel)), rồi build image |
 
 Chạy các kiểm tra của job `integration` trên máy:
 
@@ -612,3 +613,23 @@ docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env exe
 **"... control notice(s) to the general directors could NOT be mailed"**: chủ tài khoản không bị ảnh hưởng. Tự báo cho các Tổng giám đốc; dòng tin lỗi nằm trong `notification_outbox` (`kind = CONTROL_ADMIN_COMMAND`, `status = FAILED`).
 
 Bốn việc còn lại của QT-48a (cấp lại mật khẩu tạm, đổi email, giao quyền quản trị, gán vai trò Tổng giám đốc) chưa có trong lệnh.
+
+## 15. Tiến trình đọc tệp Excel
+
+Backend đọc nội dung tệp Excel tải lên trong một tiến trình con, mỗi lúc một tệp (`finny_be/src/storage/workbook-reader.ts`). Tệp cố ý làm cho phình ra hoặc treo thì chỉ tiến trình con bị dừng, backend chạy tiếp.
+
+**Bộ nhớ.** Tiến trình con dùng bộ nhớ riêng, ngoài phần backend đang dùng. Đo trên máy của lập trình viên:
+
+| Tệp | Bộ nhớ cao nhất | Thời gian |
+| --- | --- | --- |
+| 10.000 dòng, 19 cột | 110 đến 180 MB | 0,2 giây |
+| 10 MB, từ 76.000 đến 150.000 dòng | 700 đến 750 MB | 1 đến 2 giây |
+
+Vì vậy khi backend đang chạy, máy chủ cần còn trống ít nhất 800 MB. Tiến trình con nằm trong container của backend: nếu đặt giới hạn bộ nhớ cho container đó thì cộng thêm phần này.
+
+**Kiểm một bản build.** Khi test, tiến trình con chạy từ mã nguồn; trên máy chủ nó chạy từ `dist`. Lệnh dưới đây đọc một tệp mẫu bằng bản đã build: đọc đúng thì thoát mã 0, sai thì thoát mã 1 và in lý do.
+
+```bash
+pnpm --filter finny-be build && pnpm --filter finny-be check-build   # bản build tại máy; CI chạy ở job build
+docker run --rm <image backend> node dist/check-build.js             # trong image; CI chưa chạy
+```
