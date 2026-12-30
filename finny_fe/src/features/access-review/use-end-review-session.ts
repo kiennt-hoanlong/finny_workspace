@@ -1,6 +1,9 @@
 import { useState } from 'react';
 
+import { EApiErrorCode } from '@finny/shared';
+
 import { useLogoutMutation } from '@/features/auth';
+import { hasErrorCode } from '@/lib';
 
 import { useEndReviewSessionMutation } from './hooks';
 
@@ -13,42 +16,48 @@ export interface IEndedSession {
 }
 
 /**
- * "Kết thúc" on the sessions tab (UC 4.12, luồng kết thúc phiên). The session in use is asked
- * about first (K1c) and, once ended, the user is logged out as by "Đăng xuất" (4.1).
+ * "Kết thúc" on the sessions tab (UC 4.12, luồng kết thúc phiên): the session is asked about, and
+ * ended once the viewer agrees. Ending the one in use logs them out as by "Đăng xuất" (4.1, K1c).
  */
 export const useEndReviewSession = () => {
   const endMutation = useEndReviewSessionMutation();
   const logoutMutation = useLogoutMutation();
-  const [ownSession, setOwnSession] = useState<IReviewSession | null>(null);
+  const [asked, setAsked] = useState<IReviewSession | null>(null);
   const [ended, setEnded] = useState<IEndedSession | null>(null);
 
-  const endOther = (session: IReviewSession): void => {
+  const ask = (session: IReviewSession): void => {
+    endMutation.reset();
     setEnded(null);
-    endMutation.mutate(session, {
-      onSuccess: () => setEnded({ session, endedAt: new Date().toISOString() }),
-    });
+    setAsked(session);
   };
 
-  const requestEnd = (session: IReviewSession): void => {
-    if (session.isCurrent) setOwnSession(session);
-    else endOther(session);
+  const cancel = (): void => {
+    endMutation.reset();
+    setAsked(null);
   };
 
-  const confirmOwn = (): void => {
-    if (!ownSession) return;
-    endMutation.mutate(ownSession, {
-      onSuccess: () => logoutMutation.mutate(),
-      onSettled: () => setOwnSession(null),
+  const confirm = (): void => {
+    if (!asked) return;
+    endMutation.mutate(asked, {
+      onSuccess: () => {
+        setAsked(null);
+        if (asked.isCurrent) logoutMutation.mutate();
+        else setEnded({ session: asked, endedAt: new Date().toISOString() });
+      },
+      onError: (error) => {
+        // Nothing left to ask about: the page says it.
+        if (hasErrorCode(error, EApiErrorCode.SessionNotFound)) setAsked(null);
+      },
     });
   };
 
   return {
-    ownSession,
+    asked,
     ended,
     error: endMutation.error,
     isPending: endMutation.isPending || logoutMutation.isPending,
-    requestEnd,
-    confirmOwn,
-    cancelOwn: () => setOwnSession(null),
+    ask,
+    cancel,
+    confirm,
   };
 };

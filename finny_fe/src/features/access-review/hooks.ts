@@ -73,11 +73,17 @@ export const useReviewSessionsQuery = (
 export const useReviewLoginAttemptsQuery = (query: ILoginAttemptReviewQuery) =>
   useQuery({ ...reviewLoginAttemptsOptions(query), placeholderData: keepPreviousData });
 
-/** Ends one session (UC 4.12, luồng kết thúc phiên), then reads the sessions again. */
+/**
+ * Ends one session (UC 4.12, luồng kết thúc phiên) and has the sessions read again, which nobody
+ * waits for. After a failure too: the session may be over by now, or its end may have gone through
+ * without an answer.
+ */
 export const useEndReviewSessionMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (session: IReviewSession) => endReviewSession(session.id),
-    onSuccess: async () => queryClient.invalidateQueries({ queryKey: accessReviewKeys.sessions() }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: accessReviewKeys.sessions() });
+    },
   });
 };

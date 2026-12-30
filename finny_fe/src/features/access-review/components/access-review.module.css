@@ -163,6 +163,11 @@
   border-top: var(--mindra-border-width-1) solid var(--mindra-border);
 }
 
+/* A long name wraps inside the dialog. */
+.question {
+  overflow-wrap: anywhere;
+}
+
 .endButton {
   flex-shrink: 0;
 }

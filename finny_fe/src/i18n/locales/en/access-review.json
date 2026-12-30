@@ -114,6 +114,12 @@
     "ended": "Ended {{count}} login session(s)",
     "endedDetail": "The session of {{name}} on {{device}} ended at {{time}}.",
     "notFound": "This session had already ended",
+    "endFailed": "The session was not ended and nothing has changed. Try again",
+    "endOther": {
+      "title": "End session",
+      "question": "End the session of {{name}} on {{device}}, IP {{ip}}? They will have to log in again",
+      "questionWithoutIp": "End the session of {{name}} on {{device}}? They will have to log in again"
+    },
     "endOwn": {
       "title": "End the session in use",
       "question": "You will be logged out. Continue?",

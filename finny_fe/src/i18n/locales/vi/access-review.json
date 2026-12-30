@@ -114,6 +114,12 @@
     "ended": "Đã kết thúc {{count}} phiên đăng nhập",
     "endedDetail": "Phiên của {{name}} trên {{device}} đã kết thúc lúc {{time}}.",
     "notFound": "Phiên này đã kết thúc từ trước",
+    "endFailed": "Kết thúc phiên không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+    "endOther": {
+      "title": "Kết thúc phiên",
+      "question": "Kết thúc phiên của {{name}} trên {{device}}, IP {{ip}}? Người này sẽ phải đăng nhập lại",
+      "questionWithoutIp": "Kết thúc phiên của {{name}} trên {{device}}? Người này sẽ phải đăng nhập lại"
+    },
     "endOwn": {
       "title": "Kết thúc phiên đang dùng",
       "question": "Bạn sẽ bị đăng xuất. Tiếp tục?",
