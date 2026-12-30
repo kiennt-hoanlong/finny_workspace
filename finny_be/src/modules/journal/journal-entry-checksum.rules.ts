@@ -16,8 +16,9 @@ type TCell = string | number | boolean | null;
 /**
  * The columns of a posted entry the checksum covers: all that QT-31 e does not leave out. Left out:
  * the status and the cancellation, who changed it last and when, the cash flow indicators, the
- * attached files; and what is ours rather than the entry's: `version`, `needsMisaReexport`,
- * `expectedDocumentNumber`, `idempotencyKey`, the version of the checksum.
+ * attached files; what MISA was given of it: `needsMisaReexport`, its rows in `misa_export_entries`
+ * and, once it has one, the status and labels of its MISA version; and what is ours rather than the
+ * entry's: `version`, `expectedDocumentNumber`, `idempotencyKey`, the version of the checksum.
  */
 export interface IChecksumEntry {
   companyId: string;
