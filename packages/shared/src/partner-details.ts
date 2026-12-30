@@ -62,7 +62,7 @@ export interface IPartnerProvenance {
 export interface IPartnerUsage {
   /**
    * An entry in the books names it, or one merged into it ("Đối tác đã có chứng từ ghi sổ"): some
-   * edits need a reason then (QT-26 a).
+   * edits need a reason then (QT-26 a, b).
    */
   hasPostedEntry: boolean;
 }

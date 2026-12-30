@@ -104,6 +104,7 @@ describe('keepFirstStep', () => {
   it('asks for the reason of an edit once every value is in its form (S3a after 5d)', () => {
     const inBooks = editPartnerFormSchema(
       {
+        name: VALUES.name,
         kind: EPartnerKind.Organization,
         isForeign: false,
         taxCode: '0101234567',

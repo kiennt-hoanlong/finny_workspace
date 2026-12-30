@@ -620,29 +620,35 @@ interface IPartnerFormMasks {
 
 /** The boxes the books know a partner by, as the form holds them. */
 interface IIdentityOfForm {
+  name: string;
   kind: EPartnerKind;
   isForeign: boolean;
   taxCode: string;
 }
 
-type TSavedIdentity = Pick<IPartner, 'kind' | 'isForeign' | 'taxCode'>;
+type TSavedIdentity = Pick<IPartner, 'name' | 'kind' | 'isForeign' | 'taxCode'>;
 
 /**
- * Whether the form changes what the books know the saved partner by (QT-26 a). A masked tax code
+ * Whether the form changes what the books know the saved partner by (QT-26 a, b). A masked tax code
  * left as it came is the saved one.
  */
 export const changesSavedIdentity = (
   saved: TSavedIdentity,
-  { kind, isForeign, taxCode }: IIdentityOfForm,
+  { name, kind, isForeign, taxCode }: IIdentityOfForm,
 ): boolean =>
-  changesPartnerIdentity(saved, { kind, isForeign, taxCode: normalizeTaxCode(taxCode) || null });
+  changesPartnerIdentity(saved, {
+    name: name.trim(),
+    kind,
+    isForeign,
+    taxCode: normalizeTaxCode(taxCode) || null,
+  });
 
 /** What "edit" checks otherwise than "add": it reads the partner the form was filled from. */
 interface IPartnerFormRules {
   masks: IPartnerFormMasks;
   /** The partner had no tax code: an organization in Vietnam goes on without one (QT-04 a). */
   mayLackTaxCode: boolean;
-  /** Whether the edit takes a reason ("Lý do", QT-26 a). */
+  /** Whether the edit takes a reason ("Lý do", QT-26 a, b). */
   needsReason: (form: IIdentityOfForm) => boolean;
 }
 
@@ -795,7 +801,7 @@ export const partnerFormSchema = composePartnerFormSchema(NEW_PARTNER_RULES);
  * they came they are valid, and `toUpdatePartnerInput` leaves them out of the body, so the saved
  * numbers stay; typed over, they must be whole numbers again. A tax code box that came empty may
  * stay empty (QT-04 a). `isInBooks`: an entry in the books names the partner, so some changes take
- * a reason (QT-26 a).
+ * a reason (QT-26 a, b).
  */
 export const editPartnerFormSchema = (
   saved: TSavedIdentity & Pick<IPartner, 'identityNo'>,

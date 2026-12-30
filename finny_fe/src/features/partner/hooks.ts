@@ -49,8 +49,11 @@ export const useUpdatePartnerMutation = (
     onSuccess: async (saved, sent) => {
       const partner = partnerOfSave(saved);
       queryClient.setQueryData(partnerKeys.detail(partner.id), partner);
-      // The page under the message shows the partner as saved: its history follows.
-      void queryClient.invalidateQueries({ queryKey: partnerKeys.histories(partner.id) });
+      // The page under the message shows the partner as saved: its history follows, and its
+      // aliases, which take in the old name of one in the books (QT-26 c).
+      [partnerKeys.histories(partner.id), partnerKeys.aliases(partner.id)].forEach((queryKey) => {
+        void queryClient.invalidateQueries({ queryKey });
+      });
       await Promise.all(
         [
           partnerKeys.lists(),

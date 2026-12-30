@@ -276,14 +276,16 @@ export const partnerTaxCodeProblem = ({
   return pattern.test(taxCode) ? null : EPartnerTaxCodeProblem.Invalid;
 };
 
-/** What the books name a partner by besides its name and its code (QT-26 a). */
-type TPartnerIdentity = Pick<IPartner, 'kind' | 'isForeign' | 'taxCode'>;
+/** What the books know a partner by besides its code (QT-26 a, b). */
+type TPartnerIdentity = Pick<IPartner, 'name' | 'kind' | 'isForeign' | 'taxCode'>;
 
 /**
- * QT-26 a: whether an edit changes the kind, "Nước ngoài" or the tax code of a partner. One in the
- * books needs a reason for it. Adding a tax code still missing changes nothing the books hold.
+ * QT-26 a, b: whether an edit changes the name, the kind, "Nước ngoài" or the tax code of a partner.
+ * One in the books needs a reason for it. Adding a tax code still missing changes nothing the books
+ * hold.
  */
 export const changesPartnerIdentity = (saved: TPartnerIdentity, next: TPartnerIdentity): boolean =>
+  next.name !== saved.name ||
   next.kind !== saved.kind ||
   next.isForeign !== saved.isForeign ||
   (saved.taxCode !== null && next.taxCode !== saved.taxCode);
@@ -492,9 +494,10 @@ export interface IUpdatePartnerInput extends Partial<
 > {
   status?: TPartnerEditableStatus;
   /**
-   * "Lý do" (QT-26 a): required when an entry in the books names the partner
+   * "Lý do" (QT-26 a, b): required when an entry in the books names the partner
    * (`IPartnerUsage.hasPostedEntry`) and the edit `changesPartnerIdentity`; read for nothing else.
-   * Missing, blank or over `PARTNER_UPDATE_REASON_MAX_LENGTH`: `FIELDS_REJECTED`.
+   * Missing, blank or over `PARTNER_UPDATE_REASON_MAX_LENGTH`: `FIELDS_REJECTED`. The name such a
+   * partner had stays one of its aliases (`EPartnerAliasSource.Renamed`).
    */
   reason?: string;
   /**

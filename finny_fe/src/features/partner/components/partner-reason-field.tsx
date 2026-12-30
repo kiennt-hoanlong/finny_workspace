@@ -20,13 +20,17 @@ interface IPartnerReasonFieldProps extends IPartnerFieldState {
 
 /**
  * "Lý do" (table 4.2, field 17): there as long as the form changes what the books know the partner
- * by, its type, "Nước ngoài" or its tax code (UC 4.2 S3a). The change taken back, the box goes.
+ * by, its name, its type, "Nước ngoài" or its tax code (UC 4.2 S3a, S3b). The change taken back, the
+ * box goes.
  */
 export const PartnerReasonField = ({ form, id, saved, ...state }: IPartnerReasonFieldProps) => {
   const { t } = useTranslation('partner');
   const { control, register } = form;
-  const [kind, isForeign, taxCode] = useWatch({ control, name: ['kind', 'isForeign', 'taxCode'] });
-  if (!changesSavedIdentity(saved, { kind, isForeign, taxCode })) return null;
+  const [name, kind, isForeign, taxCode] = useWatch({
+    control,
+    name: ['name', 'kind', 'isForeign', 'taxCode'],
+  });
+  if (!changesSavedIdentity(saved, { name, kind, isForeign, taxCode })) return null;
 
   return (
     <PartnerTextField

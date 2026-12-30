@@ -47,6 +47,7 @@ const VALUES: TPartnerFormValues = {
 
 /** The partner of `VALUES` as an edit form is filled from it. */
 const SAVED = {
+  name: VALUES.name,
   kind: EPartnerKind.Organization,
   isForeign: false,
   taxCode: '0101234567',
@@ -62,6 +63,7 @@ const MASKED_INDIVIDUAL: TPartnerFormValues = {
 };
 
 const SAVED_INDIVIDUAL = {
+  name: VALUES.name,
   kind: EPartnerKind.Individual,
   isForeign: false,
   taxCode: '******5678',
@@ -573,10 +575,11 @@ describe('editPartnerFormSchema', () => {
     expect(partnerFormSchema.safeParse(person).success).toBe(false);
   });
 
-  describe('"Lý do" of a partner in the books (UC 4.2 S3a, QT-26 a)', () => {
+  describe('"Lý do" of a partner in the books (UC 4.2 S3a, S3b; QT-26 a, b)', () => {
     const inBooks = editPartnerFormSchema(SAVED, true);
 
     it.each<[string, Partial<TPartnerFormValues>]>([
+      ['the name', { name: 'Công ty CP Giấy An Phát' }],
       ['the tax code', { taxCode: '0101234568' }],
       ['the partner type', { kind: EPartnerKind.Individual }],
       ['"Nước ngoài"', { isForeign: true }],
@@ -601,7 +604,16 @@ describe('editPartnerFormSchema', () => {
     });
 
     it.each<[string, typeof partnerFormSchema, TPartnerFormValues]>([
-      ['another change', inBooks, { ...VALUES, name: 'Công ty CP Giấy', taxCode: ' 0101234567 ' }],
+      [
+        'another change, the name and the tax code typed again as they were',
+        inBooks,
+        {
+          ...VALUES,
+          name: ` ${VALUES.name} `,
+          taxCode: ' 0101234567 ',
+          address: '12 Tràng Tiền, Hà Nội',
+        },
+      ],
       [
         'a tax code still missing',
         editPartnerFormSchema({ ...SAVED, taxCode: null }, true),

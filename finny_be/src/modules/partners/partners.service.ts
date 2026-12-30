@@ -35,6 +35,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { vietnamDayEnd, vietnamDayStart } from '../../common/jobs/daily-time';
 import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { IAuditEntry } from '../audit-log/audit-log.service';
 import { PartnerEntriesService } from '../journal/partner-entries.service';
 import { ProjectCustomersService } from '../projects/project-customers.service';
 import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
@@ -666,7 +667,8 @@ export class PartnersService {
         const before = await this.audit.readPartner(tx, id);
         // A rule is checked when the request changes a field it reads: a partner saved before the
         // rule keeps its other fields editable.
-        const next: IPartnerRuleFields = {
+        const next: IPartnerRuleFields & Pick<typeof current, 'name'> = {
+          name: fields.name ?? current.name,
           kind: fields.kind ?? current.kind,
           isForeign: fields.isForeign ?? current.isForeign,
           taxCode: fields.taxCode === undefined ? current.taxCode : fields.taxCode,
@@ -679,11 +681,13 @@ export class PartnersService {
         if ([fields.kind, fields.isForeign, fields.taxCode].some((value) => value !== undefined)) {
           assertTaxCode(next, current.taxCode === null);
         }
-        // UC 4.2 S3a: the books know the partner by these, so the log keeps why they change (QT-26 a).
-        const reasonLogged =
-          changesPartnerIdentity(current, next) && (await this.entries.hasPostedEntry(tx, id))
-            ? requireText('reason', reason, PARTNER_UPDATE_REASON_MAX_LENGTH)
-            : undefined;
+        // UC 4.2 S3a, S3b: the books know the partner by these, so the log keeps why they change
+        // (QT-26 a, b).
+        const needsReason =
+          changesPartnerIdentity(current, next) && (await this.entries.hasPostedEntry(tx, id));
+        const reasonLogged = needsReason
+          ? requireText('reason', reason, PARTNER_UPDATE_REASON_MAX_LENGTH)
+          : undefined;
         const droppedRole = findDroppedRole(current, next);
         if (droppedRole !== null) {
           await this.balances.assertRoleFree(tx, id, droppedRole, actorId);
@@ -695,6 +699,10 @@ export class PartnersService {
         // Only the groups the partner joins now must be active: it may stay in an inactive one.
         const joined = groupIds?.filter((groupId) => !memberOf.has(groupId)) ?? [];
         await assertGroupsTakeMembers(tx, joined);
+        // Before the partner is written, whose view names its aliases.
+        const oldNameEntries = needsReason
+          ? await this.keepOldName(tx, id, { from: current.name, to: next.name }, actorId)
+          : [];
         const partner = await tx.partner.update({
           where: { id },
           data: {
@@ -710,11 +718,62 @@ export class PartnersService {
           select: PARTNER_VIEW_SELECT,
         });
         await this.audit.partnerChanged(tx, context, id, before, reasonLogged);
+        await this.audit.record(tx, context, oldNameEntries);
         return toPartnerView(partner);
       });
     } catch (error) {
       throw toWriteError(error);
     }
+  }
+
+  /**
+   * QT-26 c: the name a partner in the books had stays one of its aliases, of the source nobody
+   * takes off. The same name kept by "Dùng đối tác này" before gives way to it. A new name that
+   * differs by its case and spaces alone keeps nothing: the partner still carries that name. Answers
+   * the lines of the log.
+   */
+  private async keepOldName(
+    tx: Prisma.TransactionClient,
+    partnerId: string,
+    { from, to }: { from: string; to: string },
+    actorId: string,
+  ): Promise<IAuditEntry[]> {
+    const nameKey = normalizePartnerNameKey(from);
+    if (nameKey === normalizePartnerNameKey(to)) {
+      return [];
+    }
+    const kept = await tx.partnerAlias.findUnique({
+      where: { partnerId_nameKey: { partnerId, nameKey } },
+      select: { id: true, name: true, source: true },
+    });
+    if (kept && kept.source !== EPartnerAliasSource.Used) {
+      return [];
+    }
+    const entries: IAuditEntry[] = [];
+    if (kept) {
+      await tx.partnerAlias.delete({ where: { id: kept.id } });
+      entries.push(
+        partnerAuditEntry(EAuditAction.Delete, EAuditObjectType.PartnerAlias, kept.id, {
+          before: { partnerId, name: kept.name },
+        }),
+      );
+    }
+    const alias = await tx.partnerAlias.create({
+      data: {
+        partnerId,
+        name: from,
+        nameKey,
+        source: EPartnerAliasSource.Renamed,
+        createdById: actorId,
+      },
+      select: { id: true },
+    });
+    entries.push(
+      partnerAuditEntry(EAuditAction.Create, EAuditObjectType.PartnerAlias, alias.id, {
+        after: { partnerId, name: from },
+      }),
+    );
+    return entries;
   }
 
   /**

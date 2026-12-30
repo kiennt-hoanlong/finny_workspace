@@ -6,7 +6,10 @@ import {
   EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
+  EPartnerAliasSource,
+  EPartnerHistoryAct,
   EPartnerHistoryField,
+  EPartnerHistorySubject,
   EPartnerKind,
   EPartnerRole,
   EPartnerRoleHold,
@@ -46,8 +49,10 @@ import {
   createPartnerMergeSuggestionResultSchema,
   fieldsRejectedSchema,
   mentionsSchema,
+  partnerAliasSchema,
   partnerCompanyBalanceSchema,
   partnerHistoryPageSchema,
+  partnerListItemSchema,
   partnerMergeSuggestionSchema,
   partnerRoleInUseSchema,
   partnerSchema,
@@ -64,7 +69,7 @@ const HIDDEN = { receivable: null, payable: null, unpostedVoucherCount: null };
 /**
  * The rules of FIN-03 that ask FIN-13 which entries name a partner: deleting (QT-12 a), merging
  * (QT-13.3 a, QT-13.7 c), what is open at each company (QT-11.1), the identity of a partner in the
- * books (QT-26 a), the roles something is open under (QT-26 e) and its bank accounts (QT-27.3).
+ * books (QT-26 a to c), the roles something is open under (QT-26 e) and its bank accounts (QT-27.3).
  */
 describe('Partners and the entries that name them (e2e)', () => {
   let app: ITestApp;
@@ -602,7 +607,7 @@ describe('Partners and the entries that name them (e2e)', () => {
     });
   });
 
-  describe('the identity of a partner in the books (QT-26 a)', () => {
+  describe('the identity of a partner in the books (QT-26 a to c)', () => {
     const WRONG_TAX_CODE = '0102468136';
     const TAX_CODE = '0102468135';
     const REASON = 'Sửa mã số thuế nhập sai';
@@ -752,6 +757,120 @@ describe('Partners and the entries that name them (e2e)', () => {
       await expect(editsOf(songHong)).resolves.toEqual([
         { before: { isForeign: false }, after: { isForeign: true, reason: longest } },
       ]);
+    });
+
+    describe('its name (UC 4.2 S3b)', () => {
+      const OLD_NAME = 'Công ty Sông Hồng';
+      const NEW_NAME = 'Công ty CP Xây lắp Miền Bắc';
+      const RENAME_REASON = 'Đổi tên theo giấy chứng nhận đăng ký doanh nghiệp mới';
+
+      const rename = async (id: string, name: string) => {
+        const saved = await patchPartner(id, { name, reason: RENAME_REASON });
+        expect(saved.status).toBe(200);
+        return savedPartnerSchema.parse(saved.data);
+      };
+
+      /** "Tên gọi khác" of the page of the partner: the name and its "Nguồn sinh", newest first. */
+      const aliasesOf = async (id: string): Promise<[string, EPartnerAliasSource][]> => {
+        const reply = await app.api.get(`/partners/${id}/aliases`, as());
+        expect(reply.status).toBe(200);
+        return partnerAliasSchema
+          .array()
+          .parse(reply.data)
+          .map(({ name, source }) => [name, source]);
+      };
+
+      const removeAlias = (id: string, name: string): Promise<IReply> =>
+        app.api.post(`/partners/${id}/aliases/remove`, { ...as(), body: { name } });
+
+      it('asks why it changes, and keeps the old name among the aliases for good (QT-26 b, c)', async () => {
+        const { songHong } = books.partners;
+        await save(consultingLines(books), true);
+
+        const refused = [
+          await patchPartner(songHong.id, { name: NEW_NAME }),
+          await patchPartner(songHong.id, { name: NEW_NAME, reason: '   ' }),
+        ];
+
+        expect(refused.map(reasonErrors)).toEqual([REASON_MISSING, REASON_MISSING]);
+        await expect(aliasesOf(songHong.id)).resolves.toEqual([]);
+
+        const saved = await rename(songHong.id, NEW_NAME);
+
+        expect(saved).toMatchObject({ name: NEW_NAME, aliases: [OLD_NAME] });
+        await expect(aliasesOf(songHong.id)).resolves.toEqual([
+          [OLD_NAME, EPartnerAliasSource.Renamed],
+        ]);
+        await expect(editsOf(songHong)).resolves.toEqual([
+          { before: { name: OLD_NAME }, after: { name: NEW_NAME, reason: RENAME_REASON } },
+        ]);
+        const history = await app.api.get(`/partners/${songHong.id}/history`, as());
+        expect(partnerHistoryPageSchema.parse(history.body).data).toMatchObject([
+          {
+            act: EPartnerHistoryAct.Create,
+            subject: EPartnerHistorySubject.Alias,
+            subjectName: OLD_NAME,
+          },
+          {
+            act: EPartnerHistoryAct.Update,
+            subject: EPartnerHistorySubject.Partner,
+            changes: [{ field: EPartnerHistoryField.Name, before: OLD_NAME, after: NEW_NAME }],
+          },
+        ]);
+
+        // The old name still finds the partner, and nobody takes it off.
+        const found = await app.api.get(`/partners?q=${encodeURIComponent(OLD_NAME)}`, as());
+        expect(partnerListItemSchema.array().parse(found.data)).toMatchObject([
+          { id: songHong.id, name: NEW_NAME },
+        ]);
+        const kept = await removeAlias(songHong.id, OLD_NAME);
+        expect([kept.status, kept.code]).toEqual([409, EApiErrorCode.PartnerAliasKept]);
+      });
+
+      it('asks nothing and keeps nothing of a partner no entry in the books names', async () => {
+        const { songHong } = books.partners;
+        await save(consultingLines(books), false);
+
+        const saved = await patchPartner(songHong.id, { name: NEW_NAME });
+
+        expect(saved.status).toBe(200);
+        expect(savedPartnerSchema.parse(saved.data)).toMatchObject({ name: NEW_NAME, aliases: [] });
+      });
+
+      it('asks why the case of a name changes, but keeps no alias the partner is named by', async () => {
+        const { songHong } = books.partners;
+        await save(consultingLines(books), true);
+        const inCapitals = OLD_NAME.toUpperCase();
+
+        const refused = await patchPartner(songHong.id, { name: inCapitals });
+        const saved = await rename(songHong.id, inCapitals);
+
+        expect(reasonErrors(refused)).toEqual(REASON_MISSING);
+        expect(saved).toMatchObject({ name: inCapitals, aliases: [] });
+      });
+
+      it('keeps each old name once, one "Dùng đối tác này" kept before included', async () => {
+        const { songHong } = books.partners;
+        await save(consultingLines(books), true);
+        const typed = 'Sông Hồng Group';
+        const added = await app.api.post(`/partners/${songHong.id}/aliases`, {
+          ...as(),
+          body: { name: typed },
+        });
+        expect(added.status).toBe(200);
+        await expect(aliasesOf(songHong.id)).resolves.toEqual([[typed, EPartnerAliasSource.Used]]);
+
+        await rename(songHong.id, typed);
+        await rename(songHong.id, NEW_NAME);
+        await rename(songHong.id, OLD_NAME);
+        await rename(songHong.id, NEW_NAME);
+
+        const aliases = await aliasesOf(songHong.id);
+        expect(aliases.toSorted()).toEqual(
+          [NEW_NAME, OLD_NAME, typed].map((name) => [name, EPartnerAliasSource.Renamed]).toSorted(),
+        );
+        expect((await removeAlias(songHong.id, typed)).code).toBe(EApiErrorCode.PartnerAliasKept);
+      });
     });
 
     it('answers whether the books name it to who may edit, of a partner that is there', async () => {
