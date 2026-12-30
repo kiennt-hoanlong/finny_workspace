@@ -15,12 +15,14 @@ import { Route, Routes } from 'react-router';
 import { ENTRY_IMPORT_CHECK_ROUTE } from '@/features/journal';
 import {
   composeEntryImportReview,
+  entryImportDraftDetailFixture,
   entryImportReviewFixture,
   expectRefusedPage,
   madeEntryImportFixture,
   mindraFixture,
   renderWithProviders,
   server,
+  sessionUserFixture,
   signInWith,
 } from '@/test-utils';
 
@@ -32,6 +34,7 @@ import type {
   IEntryImportChoices,
   IEntryImportReview,
   IMadeEntryImport,
+  IUserRef,
 } from '@finny/shared';
 
 const cells = (...actions: EPermissionAction[]) =>
@@ -518,30 +521,86 @@ describe('EntryImportCheckPage', () => {
       ]);
     });
 
-    it('reads the check again after the answer was lost, and finds the import it made', async () => {
-      let sent = 0;
-      server.use(
-        http.post(IMPORTS_URL, () => {
-          sent += 1;
-          return HttpResponse.error();
-        }),
-      );
-      const { router } = await renderCheck();
-      await userEvent.click(makeButton());
-      expect(await screen.findByText(CONNECTION_LOST)).toBeInTheDocument();
-      server.use(
-        http.post(REVIEW_URL, () =>
-          HttpResponse.json({ entryImportId: 'ei-2025-07', review: null }),
-        ),
-      );
+    describe('when the answer never came', () => {
+      /** The import made of the file, by this user unless told otherwise. */
+      const serveMade = (createdBy: IUserRef = sessionUserFixture): void => {
+        const { id, name } = createdBy;
+        server.use(
+          http.post(REVIEW_URL, () =>
+            HttpResponse.json({ entryImportId: 'ei-2025-07', review: null }),
+          ),
+          http.get('*/entry-imports/ei-2025-07', () =>
+            HttpResponse.json({ ...entryImportDraftDetailFixture, createdBy: { id, name } }),
+          ),
+        );
+      };
+      const MADE = /^Đã nhập tệp so-nhat-ky-chung-07-2025.xlsx của Mindra, \d+ bút toán nháp/;
 
-      await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+      /** Pressed once, and counts what is sent. */
+      const loseAnswer = async () => {
+        const sent = { count: 0 };
+        const view = await renderCheck();
+        server.use(
+          http.post(IMPORTS_URL, () => {
+            sent.count += 1;
+            return HttpResponse.error();
+          }),
+        );
+        return { ...view, sent };
+      };
 
-      await waitFor(() =>
-        expect(router.state.location.pathname).toBe('/ledger/entry-imports/ei-2025-07'),
-      );
-      // Nothing was sent again by itself.
-      expect(sent).toBe(1);
+      it('says that the drafts were made all the same, and opens them', async () => {
+        const { router, sent } = await loseAnswer();
+        serveMade();
+
+        await userEvent.click(makeButton());
+
+        expect(await screen.findByText(MADE)).toBeInTheDocument();
+        await waitFor(() =>
+          expect(router.state.location.pathname).toBe('/ledger/entry-imports/ei-2025-07'),
+        );
+        expect(sent.count).toBe(1);
+      });
+
+      it('says it on "Tải lại" when they were still being made, and sends nothing again', async () => {
+        const { router, sent } = await loseAnswer();
+        await userEvent.click(makeButton());
+        expect(await screen.findByText(CONNECTION_LOST)).toBeInTheDocument();
+        serveMade();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+        expect(await screen.findByText(MADE)).toBeInTheDocument();
+        await waitFor(() =>
+          expect(router.state.location.pathname).toBe('/ledger/entry-imports/ei-2025-07'),
+        );
+        expect(sent.count).toBe(1);
+      });
+
+      it('opens the import of somebody else without saying that it was made', async () => {
+        const { router } = await loseAnswer();
+        await userEvent.click(makeButton());
+        expect(await screen.findByText(CONNECTION_LOST)).toBeInTheDocument();
+        serveMade({ id: 'u-2', name: 'Lê Minh Châu' });
+
+        await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+        await waitFor(() =>
+          expect(router.state.location.pathname).toBe('/ledger/entry-imports/ei-2025-07'),
+        );
+        expect(screen.queryByText(MADE)).not.toBeInTheDocument();
+      });
+
+      it('lets it be pressed again once the check says that nothing was made', async () => {
+        await loseAnswer();
+        await userEvent.click(makeButton());
+        expect(await screen.findByText(CONNECTION_LOST)).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+
+        await waitFor(() => expect(screen.queryByText(CONNECTION_LOST)).not.toBeInTheDocument());
+        expect(makeButton()).toBeEnabled();
+      });
     });
 
     it('is not for who may only post: they read the check, and may have the rows left out', async () => {

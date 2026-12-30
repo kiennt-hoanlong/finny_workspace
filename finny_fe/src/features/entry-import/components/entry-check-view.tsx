@@ -48,9 +48,9 @@ const EntryCheckScreen = ({ review, check, release }: IEntryCheckScreenProps) =>
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
   const canMake = useWritePermission(EAuditModule.Fin13, EPermissionAction.Create);
   const drafts = useMakeDrafts({ onMade: release, onOutdated: check.readAgain });
-  useFocusAfterSend(drafts.isMaking);
+  useFocusAfterSend(drafts.isBusy);
   const { input, isWeighing, accountLines } = check;
-  const isLocked = !canMake || drafts.isMaking;
+  const isLocked = !canMake || drafts.isBusy;
 
   const waiting = accountLines.filter(({ isAnswered }) => !isAnswered);
   const isSame = ({ ask }: IAccountLine): boolean => ask === EEntryImportAskCode.SameAccount;
@@ -61,10 +61,6 @@ const EntryCheckScreen = ({ review, check, release }: IEntryCheckScreenProps) =>
   const reminders = useMemo(() => composeReminderSentences(review, context), [review, context]);
   const marks = useMemo(() => composeMarkSentences(review.marks, context), [review, context]);
 
-  const handleReload = (): void => {
-    drafts.forgetProblem();
-    check.retry();
-  };
   // What was refused was made of the choices before.
   const chooseAccount: TEntryCheck['chooseAccount'] = (place, account) => {
     drafts.forgetProblem();
@@ -78,7 +74,7 @@ const EntryCheckScreen = ({ review, check, release }: IEntryCheckScreenProps) =>
   return (
     <div className={styles.screen}>
       <EntryCheckHeader
-        isBusy={isWeighing || drafts.isMaking}
+        isBusy={isWeighing || drafts.isBusy}
         isMaking={drafts.isMaking}
         onMake={() => drafts.make(input)}
         openAccounts={open.length}
@@ -88,7 +84,7 @@ const EntryCheckScreen = ({ review, check, release }: IEntryCheckScreenProps) =>
       {drafts.problemText ? (
         <Callout title={drafts.problemText} tone="destructive">
           {drafts.canReload ? (
-            <Button onClick={handleReload} size="sm" variant="outline">
+            <Button onClick={() => drafts.reload(input)} size="sm" variant="outline">
               {t('common:error.reload')}
             </Button>
           ) : null}

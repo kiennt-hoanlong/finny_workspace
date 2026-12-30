@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 
 import { useSessionQuery } from '@/features/auth';
 import { entryImportPath } from '@/features/journal';
-import { getErrorTextKey, hasErrorCode, isConnectionLost, useIsMounted } from '@/lib';
+import { getErrorTextKey, hasErrorCode, isAnswerLost, isConnectionLost, useIsMounted } from '@/lib';
 import { formatVnNumber, useToast } from '@mindra-ui';
 
 import { countOf } from './format';
@@ -21,7 +21,8 @@ interface IMakeDraftsOptions {
 
 /**
  * "Lập bút toán Nháp" (UC 4.17 bước 4): makes the drafts, says so and opens the import. The same
- * user who presses it again is told the same (3b). A page left meanwhile only hears that it is done.
+ * user who presses it again, or whose answer was lost on the way, is told the same (3b). A page left
+ * meanwhile only hears that it is done.
  */
 export const useMakeDrafts = ({ onMade, onOutdated }: IMakeDraftsOptions) => {
   const { t } = useTranslation(['entryImport', 'common']);
@@ -60,19 +61,22 @@ export const useMakeDrafts = ({ onMade, onOutdated }: IMakeDraftsOptions) => {
     return t(`common:${getErrorTextKey(error)}`);
   };
 
+  const { error, isPending, variables } = mutation;
+
   return {
     make: (input: ICreateEntryImportInput) =>
       mutation.mutate(input, {
-        onError: (error) => {
-          if (hasErrorCode(error, EApiErrorCode.EntryImportStale)) void onOutdated();
+        onError: (refusal) => {
+          if (hasErrorCode(refusal, EApiErrorCode.EntryImportStale)) void onOutdated();
         },
       }),
-    isMaking: mutation.isPending,
-    problemText: mutation.error ? getProblemText(mutation.error) : null,
-    /** "Tải lại" says what became of the file: the page keeps what was chosen on it. */
-    canReload:
-      isConnectionLost(mutation.error) ||
-      hasErrorCode(mutation.error, EApiErrorCode.EntryImportStale),
+    /** "Tải lại": reads what became of the file. The page keeps what was chosen on it. */
+    reload: (input: ICreateEntryImportInput) => mutation.mutate({ ...input, isSent: true }),
+    canReload: isAnswerLost(error) || hasErrorCode(error, EApiErrorCode.EntryImportStale),
+    isMaking: isPending && variables?.isSent !== true,
+    /** The drafts are being made, or what became of them is being read. */
+    isBusy: isPending,
+    problemText: error ? getProblemText(error) : null,
     forgetProblem: mutation.reset,
   };
 };

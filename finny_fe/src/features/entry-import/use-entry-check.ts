@@ -38,7 +38,7 @@ export const useEntryCheck = (checkId: string) => {
   const [answered, setAnswered] = useState(choices);
   const query = useEntryImportReviewQuery({ checkId, choices }, answered);
   const readAgain = useReadReviewAgain({ checkId, choices });
-  const { data, failure, retry } = useKeptRead(query);
+  const { data, failure } = useKeptRead(query);
   const review = data?.review;
 
   /** The answer on screen is to the choices before the last one, which are weighed, or could not be. */
@@ -67,7 +67,6 @@ export const useEntryCheck = (checkId: string) => {
   return {
     answer: data,
     failure,
-    retry,
     /** After a refusal as out of date: the page then shows what the file makes now. */
     readAgain,
     isWeighing,

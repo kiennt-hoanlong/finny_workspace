@@ -6,18 +6,19 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
+import { useSessionQuery } from '@/features/auth';
 import { journalEntryKeys } from '@/features/journal';
-import { isAnswerLost, refreshAfterWrite } from '@/lib';
+import { refreshAfterWrite } from '@/lib';
 
 import {
   checkEntryImportFile,
-  createEntryImport,
   downloadEntryImportFile,
   downloadEntryImportTemplate,
   getEntryImportCheckErrorRows,
   getEntryImportErrorRows,
   reviewEntryImportCheck,
 } from './api';
+import { findMadeImport, sendCreation } from './lost-write';
 import {
   entryImportDetailOptions,
   entryImportEntryListOptions,
@@ -35,7 +36,7 @@ import type {
 } from '@finny/shared';
 import type { QueryKey } from '@tanstack/react-query';
 
-import type { TErrorFileSource } from './types';
+import type { ICreateEntryImportVariables, TErrorFileSource } from './types';
 
 /** "Các lần nhập", newest first. The page on screen stays while the next one loads. */
 export const useEntryImportsQuery = (query: IEntryImportPageQuery) =>
@@ -104,21 +105,24 @@ export const useCheckEntryImportFileMutation = () =>
 
 /**
  * "Lập bút toán Nháp". `onMade` is called whatever is on screen by then: the drafts are made. One
- * whose answer never came may have made them, so the check is read again, never sent again: it says
- * which import was made of it.
+ * that was sent and never answered is not sent again (`isSent`): what became of it is read, and the
+ * check too where that is not an import of this user.
  */
 export const useCreateEntryImportMutation = (onMade: (made: IMadeEntryImport) => void) => {
   const queryClient = useQueryClient();
+  const userId = useSessionQuery().data?.id;
   return useMutation({
-    mutationFn: createEntryImport,
+    mutationFn: async ({ isSent, ...input }: ICreateEntryImportVariables) =>
+      isSent ? findMadeImport(input, userId) : sendCreation(input, userId),
     onSuccess: async (made, { checkId }) => {
+      const check = entryImportKeys.check(checkId);
+      if (made === null) {
+        await queryClient.invalidateQueries({ queryKey: check });
+        return;
+      }
       const own = [entryImportKeys.lists(), journalEntryKeys.all];
-      await refreshAfterWrite(queryClient, own, entryImportKeys.check(checkId));
+      await refreshAfterWrite(queryClient, own, check);
       onMade(made);
-    },
-    onError: (error, { checkId }) => {
-      if (!isAnswerLost(error)) return;
-      void queryClient.invalidateQueries({ queryKey: entryImportKeys.check(checkId) });
     },
   });
 };

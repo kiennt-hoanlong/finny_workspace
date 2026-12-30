@@ -34,6 +34,12 @@ export interface ISkippedSentence extends IRowSentence {
 /** Whose error file "Tải tệp lỗi" makes: that of a check, as its choices are, or of an import. */
 export type TErrorFileSource = ICreateEntryImportInput | { importId: string };
 
+/** "Lập bút toán Nháp" of a check, with its choices. */
+export interface ICreateEntryImportVariables extends ICreateEntryImportInput {
+  /** It was sent before and never answered: what became of it is read, and it is not sent again. */
+  isSent?: boolean;
+}
+
 /** "Ghi sổ lần nhập" of an import, as its dialog showed it. */
 export interface IPostEntryImportVariables extends IPostEntryImportInput {
   id: string;
