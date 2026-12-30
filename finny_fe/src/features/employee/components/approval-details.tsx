@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { PayrollDocumentButton } from '@/features/payroll-request';
 import { formatVnDateTime } from '@/lib';
-import { Callout, cn } from '@mindra-ui';
+import { Badge, Callout, cn } from '@mindra-ui';
 
 import { ApprovalCompareTable } from './approval-compare-table';
 import styles from './employee.module.css';
@@ -11,11 +11,11 @@ import type { IPayrollApproval } from '@finny/shared';
 
 /**
  * What the confirmer reads before deciding (confirming step 2, Figma 736:296659): the account in
- * use masked and the new one in full, who sent it and why, the bank document with "Mở", and the
- * note of a number another record already uses (QT-44.7b a).
+ * use masked and the new one in full, who sent it and why, the bank document with "Mở" or
+ * "Thiếu tệp" (QT-44.7a a), and the note of a number another record already uses (QT-44.7b a).
  */
 export const ApprovalDetails = ({ approval }: { approval: IPayrollApproval }) => {
-  const { t } = useTranslation('employee');
+  const { t } = useTranslation(['employee', 'payrollRequest']);
   return (
     <>
       <ApprovalCompareTable approval={approval} />
@@ -45,8 +45,14 @@ export const ApprovalDetails = ({ approval }: { approval: IPayrollApproval }) =>
         <div className={styles.pair}>
           <dt>{t('approval.document')}</dt>
           <dd className={styles.headerAside}>
-            {approval.documentName}
-            <PayrollDocumentButton fileName={approval.documentName} requestId={approval.id} />
+            {approval.isMissingFile ? (
+              <Badge variant="warning">{t('requests.missingFile', { ns: 'payrollRequest' })}</Badge>
+            ) : (
+              <>
+                {approval.documentName}
+                <PayrollDocumentButton fileName={approval.documentName} requestId={approval.id} />
+              </>
+            )}
           </dd>
         </div>
       </dl>

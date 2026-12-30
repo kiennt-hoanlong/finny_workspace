@@ -1,10 +1,16 @@
-import { EApiErrorCode, EPayrollRequestKind, EPayrollRequestStatus } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EPayrollRequestKind,
+  EPayrollRequestStatus,
+  FOREIGN_BANK_CODE,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import { OWN_UPLOAD_HEADER } from '@/lib';
 import {
+  bankFixture,
   myProfileFixture,
   payrollRequestRowFixture,
   renderWithProviders,
@@ -20,6 +26,9 @@ const ME = '*/api/backend/me';
 const [blockFixture] = myProfileFixture.personalData as [IProfilePersonalData];
 const SENT_TO_HR_HEAD =
   'Đã gửi đề nghị đổi tài khoản nhận lương của NV012. Người xác nhận là Trưởng bộ phận nhân sự';
+const FOREIGN_BANK = 'Ngân hàng nước ngoài';
+const ACCOUNT_NO_INVALID =
+  'Số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy nhập lại';
 const PENDING = {
   id: 'req-1',
   kind: EPayrollRequestKind.Change,
@@ -256,6 +265,29 @@ describe('sending a payroll account request (UC 4.8, sending 1 to 2)', () => {
     expect(counter.reads).toBe(2);
   });
 
+  it.each(['1', 'minhan6868', `MINHAN6868${'1'.repeat(24)}`])(
+    'takes the account number %s (TASK-1483, E130)',
+    async (value) => {
+      serveSending();
+      await renderBlock();
+      const dialog = await openDialog();
+
+      await fillAll(dialog);
+      await userEvent.clear(dialog.getByLabelText('Số tài khoản'));
+      await userEvent.type(dialog.getByLabelText('Số tài khoản'), value);
+      await send(dialog);
+
+      expect(await screen.findByRole('dialog', { name: 'Xác nhận bằng mật khẩu' })).toBeVisible();
+    },
+  );
+
+  it('lets a phone type letters in the account number (TASK-1483)', async () => {
+    await renderBlock();
+    const dialog = await openDialog();
+
+    expect(dialog.getByLabelText('Số tài khoản')).not.toHaveAttribute('inputmode', 'numeric');
+  });
+
   it('asks only for a reason and the document to remove the account (H54)', async () => {
     const calls = serveSending();
     await renderBlock();
@@ -279,7 +311,76 @@ describe('sending a payroll account request (UC 4.8, sending 1 to 2)', () => {
     });
   });
 
-  it('marks every missing field at once and sends nothing, the password not asked (R42, R44, R47)', async () => {
+  it('shows the account in use, masked, above the form that removes it (TASK-1486, H135)', async () => {
+    await renderBlock();
+    const dialog = await openDialog('Đề nghị bỏ');
+
+    const inUse = within(dialog.getByRole('group', { name: 'Tài khoản nhận lương đang dùng' }));
+    expect(inUse.getByText('Vietcombank')).toBeVisible();
+    expect(inUse.getByText('*********6543')).toBeVisible();
+    expect(inUse.getByText(blockFixture.payrollAccount?.holder ?? '')).toBeVisible();
+    expect(dialog.getAllByRole('textbox')).toEqual([dialog.getByLabelText('Lý do')]);
+  });
+
+  it('cuts a holder name pasted over 255 characters and says so under the box (TASK-1488, E133)', async () => {
+    await renderBlock();
+    const dialog = await openDialog();
+    const holder = dialog.getByLabelText('Tên chủ tài khoản');
+    const note = 'Tên chủ tài khoản tối đa 255 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại';
+
+    await userEvent.click(holder);
+    await userEvent.paste('A'.repeat(255));
+    expect(dialog.queryByText(note)).toBeNull();
+    await userEvent.clear(holder);
+    await userEvent.paste(`${'A'.repeat(255)}B`);
+
+    expect(holder).toHaveValue('A'.repeat(255));
+    expect(dialog.getByText(note)).toBeVisible();
+  });
+
+  it('offers the banks of the catalogue without "Ngân hàng nước ngoài" (TASK-1491, H136)', async () => {
+    server.use(
+      http.get('*/api/backend/banks', () =>
+        HttpResponse.json([
+          bankFixture,
+          { ...bankFixture, id: 'bk-foreign', code: FOREIGN_BANK_CODE, shortName: FOREIGN_BANK },
+        ]),
+      ),
+    );
+    await renderBlock();
+    const dialog = await openDialog();
+
+    await userEvent.click(dialog.getByRole('combobox', { name: 'Ngân hàng' }));
+
+    expect(await screen.findByRole('option', { name: 'Vietcombank' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: FOREIGN_BANK })).toBeNull();
+  });
+
+  it.each([
+    ['Đề nghị nhập', EPayrollRequestKind.Add, 'TASK-1485, H130'],
+    ['Đề nghị bỏ', EPayrollRequestKind.Remove, 'TASK-1487, H131'],
+  ])(
+    'sends "%s" without a bank document, nothing uploaded (%s, %s)',
+    async (button, kind, _case) => {
+      const calls = serveSending();
+      await renderBlock(kind === EPayrollRequestKind.Add ? { payrollAccount: null } : {});
+      const dialog = await openDialog(button);
+
+      if (kind === EPayrollRequestKind.Add) await fillAccount(dialog);
+      await userEvent.type(dialog.getByLabelText('Lý do'), 'Đổi ngân hàng nhận lương');
+      await send(dialog);
+      await confirmPassword();
+
+      expect(await screen.findByText(/^Đã gửi đề nghị/)).toBeInTheDocument();
+      expect(calls).toMatchObject({
+        uploads: 0,
+        checks: [{ kind, documentId: null }],
+        sent: [{ kind, documentId: null }],
+      });
+    },
+  );
+
+  it('marks every missing field at once and sends nothing, the password not asked (R42, R44)', async () => {
     const calls = serveSending();
     await renderBlock();
     const dialog = await openDialog();
@@ -293,7 +394,8 @@ describe('sending a payroll account request (UC 4.8, sending 1 to 2)', () => {
       dialog.getByText('Chưa nhập Tên chủ tài khoản. Hãy nhập Tên chủ tài khoản'),
     ).toBeVisible();
     expect(dialog.getByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeVisible();
-    expect(dialog.getByText('Hãy đính kèm giấy tờ ngân hàng trước khi gửi đề nghị')).toBeVisible();
+    // Đ2h: a request without its document goes, so nothing is said of it here.
+    expect(dialog.getByLabelText('Giấy tờ ngân hàng')).not.toHaveAttribute('aria-invalid');
     expect(dialog.getByLabelText('Số tài khoản')).toBeInvalid();
     expect(calls).toMatchObject({ uploads: 0, checks: [], sent: [] });
     expect(screen.queryByRole('dialog', { name: 'Xác nhận bằng mật khẩu' })).toBeNull();
@@ -301,11 +403,11 @@ describe('sending a payroll account request (UC 4.8, sending 1 to 2)', () => {
 
   it.each([
     ['- - -', 'Chưa nhập Số tài khoản. Hãy nhập Số tài khoản'],
-    ['12345', 'Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số'],
-    ['123456789012345678901', 'Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số'],
-    ['12345A', 'Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số'],
+    [`MINHAN6868${'1'.repeat(25)}`, ACCOUNT_NO_INVALID],
+    ['MINHÂN6868', ACCOUNT_NO_INVALID],
+    ['1234#5678', ACCOUNT_NO_INVALID],
   ])(
-    'refuses the account number "%s" before anything is uploaded (R43, R45)',
+    'refuses the account number "%s" before anything is uploaded (R43, R45, R130)',
     async (value, sentence) => {
       const calls = serveSending();
       await renderBlock();
@@ -680,6 +782,47 @@ describe('the requests of the record on "Hồ sơ của tôi" (Bảng 3.8, sendi
       expect(within(card().getByRole('table')).getAllByRole('row')).toHaveLength(2),
     );
     expect(queries).toEqual(['employeeId=emp-12', 'employeeId=emp-12&status=REJECTED']);
+  });
+
+  it('marks a request without a document "Thiếu tệp" and filters by it (TASK-1489, H132, E132)', async () => {
+    const missing = {
+      ...payrollRequestRowFixture,
+      id: 'req-3',
+      documentName: null,
+      canOpenDocument: false,
+      isMissingFile: true,
+    };
+    const queries: string[] = [];
+    server.use(
+      http.get(`${ME}/payroll-requests`, ({ request }) => {
+        const { searchParams } = new URL(request.url);
+        queries.push(searchParams.toString());
+        if (searchParams.get('status')) return HttpResponse.json([]);
+        return HttpResponse.json(
+          searchParams.has('isMissingFile') ? [missing] : [missing, payrollRequestRowFixture],
+        );
+      }),
+    );
+    await renderBlock();
+    const readRows = () =>
+      within(card().getByRole('table'))
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => within(row).getAllByRole('cell').at(-1)?.textContent);
+
+    await card().findByRole('table');
+    expect(readRows()).toEqual(['Thiếu tệp', 'Giay-xac-nhan-TK.pdfMở']);
+    await userEvent.click(card().getByRole('checkbox', { name: 'Thiếu tệp' }));
+    await waitFor(() => expect(readRows()).toEqual(['Thiếu tệp']));
+    await userEvent.click(card().getByRole('combobox', { name: 'Trạng thái' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Trạng thái: Từ chối' }));
+
+    expect(await card().findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
+    expect(queries).toEqual([
+      'employeeId=emp-12',
+      'employeeId=emp-12&isMissingFile=true',
+      'employeeId=emp-12&status=REJECTED&isMissingFile=true',
+    ]);
   });
 
   it('opens the document of a request with "Mở" (H56)', async () => {

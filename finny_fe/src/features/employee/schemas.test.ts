@@ -44,5 +44,6 @@ it('reads a record of the backend release before this one, which sends no phone 
   expect(employeeDetailSchema.parse({ ...employeeDetailFixture, user }).user).toEqual({
     ...user,
     phone: null,
+    isLocked: false,
   });
 });

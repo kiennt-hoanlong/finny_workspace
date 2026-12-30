@@ -69,9 +69,9 @@ export class PayrollRequestsController {
   findForRecord(
     @CurrentUser() user: IAuthUser,
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() { status }: ListPayrollRequestsQueryDto,
+    @Query() filter: ListPayrollRequestsQueryDto,
   ): Promise<IPayrollRequestRow[]> {
-    return this.reads.findForRecord(user, workingCompanyOf(user), id, status);
+    return this.reads.findForRecord(user, workingCompanyOf(user), id, filter);
   }
 
   /** "Đề nghị chờ tôi duyệt" (Bảng 3.8). */

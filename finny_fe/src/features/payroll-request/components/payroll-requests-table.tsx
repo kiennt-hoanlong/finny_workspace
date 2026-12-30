@@ -2,17 +2,7 @@ import { EPayrollRequestStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { formatVnDate } from '@/lib';
-import {
-  Badge,
-  DataGrid,
-  GridBody,
-  GridCell,
-  GridHead,
-  GridHeaderCell,
-  GridRow,
-  Select,
-  SelectOption,
-} from '@mindra-ui';
+import { Badge, DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
 
 import { PayrollDocumentButton } from './payroll-document-button';
 import styles from './payroll-request.module.css';
@@ -40,45 +30,17 @@ const COLUMNS = [
   'document',
 ] as const;
 
-const isStatus = (value: string): value is EPayrollRequestStatus =>
-  Object.values<string>(EPayrollRequestStatus).includes(value);
-
-interface IPayrollRequestStatusFilterProps {
-  value: EPayrollRequestStatus | '';
-  onChange: (status: EPayrollRequestStatus | '') => void;
-}
-
-/** "Trạng thái" of the requests of a record (Bảng 3.8): every state by default. */
-export const PayrollRequestStatusFilter = ({
-  value,
-  onChange,
-}: IPayrollRequestStatusFilterProps) => {
-  const { t } = useTranslation('payrollRequest');
-  const label = t('requests.statusFilter');
-  return (
-    <Select
-      aria-label={label}
-      onChange={(event) => onChange(isStatus(event.target.value) ? event.target.value : '')}
-      value={value}
-    >
-      <SelectOption value="">
-        {t('requests.filterValue', { label, value: t('requests.all') })}
-      </SelectOption>
-      {Object.values(EPayrollRequestStatus).map((status) => (
-        <SelectOption key={status} value={status}>
-          {t('requests.filterValue', { label, value: t(`status.${status}`) })}
-        </SelectOption>
-      ))}
-    </Select>
-  );
-};
-
-/** The bank document of a request: its name, and "Mở" for the three people of QT-44.2 g. */
+/**
+ * The bank document of a request: its name, and "Mở" for the three people of QT-44.2 g; "Thiếu tệp"
+ * for a request sent without one (QT-44.2 f).
+ */
 const DocumentCell = ({ row }: { row: IPayrollRequestRow }) => {
+  const { t } = useTranslation('payrollRequest');
   const name = row.documentName ?? '';
   return (
     <span className={styles.documentCell}>
       {name}
+      {row.isMissingFile ? <Badge variant="warning">{t('requests.missingFile')}</Badge> : null}
       {row.canOpenDocument ? <PayrollDocumentButton fileName={name} requestId={row.id} /> : null}
     </span>
   );

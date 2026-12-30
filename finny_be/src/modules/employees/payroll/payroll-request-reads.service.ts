@@ -10,6 +10,7 @@ import {
   EPayrollRequestStatus,
   IApproverStatus,
   IPayrollApproval,
+  IPayrollRequestFilter,
   IPayrollRequestRow,
   IPendingApprovalRow,
   maskPersonalNumber,
@@ -34,8 +35,9 @@ import {
   composeOtherPersonWhere,
   findConfirmerDirectory,
   findOwnerIds,
+  MISSING_FILE_WHERE,
 } from './payroll-request-store';
-import { canOpenDocument, resolveConfirmers } from './payroll-request.rules';
+import { canOpenDocument, isMissingFile, resolveConfirmers } from './payroll-request.rules';
 
 /** What reading a request leaves in the audit log: no change, a look at full numbers. */
 const lookedAt = (
@@ -73,20 +75,20 @@ export class PayrollRequestReadsService {
     user: IAuthUser,
     companyId: string,
     employeeId: string,
-    status: EPayrollRequestStatus | undefined,
+    filter: IPayrollRequestFilter,
   ): Promise<IPayrollRequestRow[]> {
     const found = await this.prisma.employee.count({ where: { id: employeeId, companyId } });
     if (found === 0) {
       throw new NotFoundException('Employee record not found');
     }
-    return this.findRows(user, employeeId, status);
+    return this.findRows(user, employeeId, filter);
   }
 
   /** Step 5 on "Hồ sơ của tôi": the requests of a record linked to the caller's own account. */
   async findForOwnRecord(
     user: IAuthUser,
     employeeId: string,
-    status: EPayrollRequestStatus | undefined,
+    filter: IPayrollRequestFilter,
   ): Promise<IPayrollRequestRow[]> {
     const found = await this.prisma.employee.count({
       where: { id: employeeId, userId: user.id },
@@ -94,16 +96,20 @@ export class PayrollRequestReadsService {
     if (found === 0) {
       throw new NotFoundException('Employee record not found');
     }
-    return this.findRows(user, employeeId, status);
+    return this.findRows(user, employeeId, filter);
   }
 
   private async findRows(
     user: IAuthUser,
     employeeId: string,
-    status: EPayrollRequestStatus | undefined,
+    { status, isMissingFile: isOnlyMissing }: IPayrollRequestFilter,
   ): Promise<IPayrollRequestRow[]> {
     const requests = await this.prisma.payrollAccountRequest.findMany({
-      where: { employeeId, ...(status ? { status } : {}) },
+      where: {
+        employeeId,
+        ...(status ? { status } : {}),
+        ...(isOnlyMissing ? MISSING_FILE_WHERE : {}),
+      },
       orderBy: { submittedAt: 'desc' },
       select: {
         ...REQUEST_SELECT,
@@ -138,6 +144,7 @@ export class PayrollRequestReadsService {
         rejectReason: request.rejectReason,
         documentName: request.document?.fileName ?? null,
         canOpenDocument: request.document !== null && (await this.mayOpenDocument(user, request)),
+        isMissingFile: isMissingFile(request),
       });
     }
     return rows;
@@ -166,6 +173,7 @@ export class PayrollRequestReadsService {
           submittedById: true,
           confirmerRole: true,
           approverCompanyId: true,
+          documentId: true,
           submittedBy: { select: { name: true } },
           employee: {
             select: {
@@ -175,6 +183,7 @@ export class PayrollRequestReadsService {
               companyId: true,
               userId: true,
               citizenIdHash: true,
+              personalDataErasedAt: true,
               company: {
                 select: { id: true, code: true, name: true, shortName: true, status: true },
               },
@@ -214,6 +223,7 @@ export class PayrollRequestReadsService {
           submittedBy: request.submittedBy.name,
           submittedAt: request.submittedAt.toISOString(),
           daysWaiting: daysBetween(calendarDateOf(request.submittedAt), today),
+          isMissingFile: isMissingFile(request),
         });
       }
     }
@@ -308,6 +318,7 @@ export class PayrollRequestReadsService {
       submittedBy: full.submittedBy.name,
       submittedAt: full.submittedAt.toISOString(),
       documentName: full.document?.fileName ?? '',
+      isMissingFile: isMissingFile(request),
       inUseBy: inUse && { code: inUse.code, companyName: displayCompanyName(inUse.company) },
       isOwnerLocked: isOwnerLocked(request),
     };

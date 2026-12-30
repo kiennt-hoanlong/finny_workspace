@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
+import { Checkbox, cn, Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
 import { PENDING_APPROVAL_KINDS } from '../config';
 import { usePendingApprovalParams } from '../search-params';
@@ -14,7 +14,7 @@ interface IPendingApprovalsFiltersProps {
   companies: IApprovalCompany[];
 }
 
-/** "Loại" and "Pháp nhân" of Bảng 3.8, kept in the URL; a change goes back to page 1. */
+/** "Loại", "Pháp nhân" and "Thiếu tệp" of Bảng 3.8, kept in the URL; a change goes back to page 1. */
 export const PendingApprovalsFilters = ({ filter, companies }: IPendingApprovalsFiltersProps) => {
   const { t } = useTranslation('pendingApproval');
   const [, setParams] = usePendingApprovalParams();
@@ -57,6 +57,15 @@ export const PendingApprovalsFilters = ({ filter, companies }: IPendingApprovals
           ))}
         </Select>
       </Field>
+      <label className={cn(styles.checkboxFilter, 'mindra-text-sm-regular')}>
+        <Checkbox
+          checked={filter.isMissingFile}
+          onChange={({ target }) => {
+            void setParams({ missingFile: target.checked || null, page: null });
+          }}
+        />
+        {t('missingFile')}
+      </label>
     </div>
   );
 };

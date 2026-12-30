@@ -16,7 +16,7 @@ export const employeeDetailFixture: IEmployeeDetail = {
   companyName: 'Mindra',
   code: 'NV012',
   fullName: 'Đặng Thu Trang',
-  user: { id: 'u-qc', email: 'qc@mindra.vn', phone: null },
+  user: { id: 'u-qc', email: 'qc@mindra.vn', phone: null, isLocked: false },
   department: { id: 'dep-qc', code: 'QC', name: 'Bộ phận QC' },
   jobTitle: 'Trưởng bộ phận QC',
   manager: { id: 'emp-1', code: 'NV001', name: 'Lê Quốc Bảo' },
@@ -81,6 +81,7 @@ export const payrollRequestRowFixture: IPayrollRequestRow = {
   rejectReason: null,
   documentName: 'Giay-xac-nhan-TK.pdf',
   canOpenDocument: true,
+  isMissingFile: false,
 };
 
 export const pendingApprovalFixture: IPendingApprovalRow = {
@@ -96,6 +97,7 @@ export const pendingApprovalFixture: IPendingApprovalRow = {
   submittedBy: 'Đặng Thu Trang',
   submittedAt: '2027-01-11T02:00:00.000Z',
   daysWaiting: 1,
+  isMissingFile: false,
 };
 
 export const payrollApprovalFixture: IPayrollApproval = {
@@ -118,6 +120,7 @@ export const payrollApprovalFixture: IPayrollApproval = {
   submittedBy: 'Đặng Thu Trang',
   submittedAt: '2027-01-11T02:00:00.000Z',
   documentName: 'Giay-xac-nhan-TK.pdf',
+  isMissingFile: false,
   inUseBy: null,
   isOwnerLocked: false,
 };

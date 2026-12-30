@@ -1,9 +1,10 @@
-import { EApiErrorCode, EPayrollConfirmerRole, EPayrollRequestKind } from '@finny/shared';
+import { EPayrollConfirmerRole, EPayrollRequestKind } from '@finny/shared';
 import {
   canOpenDocument,
   checkPayrollRequestFields,
   chooseConfirmer,
   IConfirmerFacts,
+  isMissingFile,
   isUsualConfirmer,
   resolveConfirmers,
 } from './payroll-request.rules';
@@ -254,7 +255,6 @@ describe('checkPayrollRequestFields (Đ2a, Đ2b, Đ2c, Đ2h)', () => {
     accountNo: '1903456789012',
     holder: 'PHAM THI LAN',
     reason: 'Đổi sang ngân hàng gần nhà',
-    documentId: 'doc-1',
   };
   const codesOf = (errors: { field: string; code: string }[]): string[] =>
     errors.map(({ field, code }) => `${field}:${code}`);
@@ -267,7 +267,7 @@ describe('checkPayrollRequestFields (Đ2a, Đ2b, Đ2c, Đ2h)', () => {
     expect(
       codesOf(
         checkPayrollRequestFields(
-          { ...change, bankId: null, accountNo: ' ', holder: null, reason: '', documentId: null },
+          { ...change, bankId: null, accountNo: ' ', holder: null, reason: '' },
           current,
         ),
       ),
@@ -276,7 +276,6 @@ describe('checkPayrollRequestFields (Đ2a, Đ2b, Đ2c, Đ2h)', () => {
       'accountNo:FIELD_REQUIRED',
       'holder:FIELD_REQUIRED',
       'reason:FIELD_REQUIRED',
-      'documentId:BANK_DOCUMENT_REQUIRED',
     ]);
   });
 
@@ -286,7 +285,7 @@ describe('checkPayrollRequestFields (Đ2a, Đ2b, Đ2c, Đ2h)', () => {
     ]);
   });
 
-  it('asks only a reason and the document of a removal', () => {
+  it('asks only a reason of a removal', () => {
     expect(
       checkPayrollRequestFields(
         {
@@ -308,7 +307,6 @@ describe('checkPayrollRequestFields (Đ2a, Đ2b, Đ2c, Đ2h)', () => {
             accountNo: null,
             holder: null,
             reason: ' ',
-            documentId: 'd',
           },
           current,
         ),
@@ -316,13 +314,30 @@ describe('checkPayrollRequestFields (Đ2a, Đ2b, Đ2c, Đ2h)', () => {
     ).toEqual(['reason:FIELD_REQUIRED']);
   });
 
-  it('refuses a number of fewer than 6 or more than 20 digits once spaces and dashes go (R08, E12)', () => {
-    expect(codesOf(checkPayrollRequestFields({ ...change, accountNo: '12-345' }, current))).toEqual(
-      ['accountNo:BANK_ACCOUNT_NO_INVALID'],
-    );
-    expect(checkPayrollRequestFields({ ...change, accountNo: '1903-4567 89012' }, current)).toEqual(
-      [],
-    );
+  it.each(['1903-4567 89012', '1', 'minhan6868', `MINHAN6868${'1'.repeat(24)}`])(
+    'takes %s: letters without marks and digits, 34 at most once spaces and dashes go (TASK-1483, E130)',
+    (accountNo) => {
+      expect(checkPayrollRequestFields({ ...change, accountNo }, current)).toEqual([]);
+    },
+  );
+
+  it.each([`MINHAN6868${'1'.repeat(25)}`, 'MINHÂN6868', '1234#5678', 'ſ123456', '１２３４５６'])(
+    'refuses %s as an account number (TASK-1483, R130, Đ2b)',
+    (accountNo) => {
+      expect(codesOf(checkPayrollRequestFields({ ...change, accountNo }, current))).toEqual([
+        'accountNo:BANK_ACCOUNT_NO_INVALID',
+      ]);
+    },
+  );
+
+  it('reads small letters as capitals when it compares with the account in use (TASK-1483, QT-44.1 d)', () => {
+    const inUse = { ...current, accountNo: 'MINHAN6868' };
+
+    expect(
+      codesOf(
+        checkPayrollRequestFields({ ...change, bankId: 'vcb', accountNo: 'minhan-6868' }, inUse),
+      ),
+    ).toEqual(['accountNo:PAYROLL_ACCOUNT_UNCHANGED']);
   });
 
   it('refuses the account in use; only the holder changing is a change (E13)', () => {
@@ -339,12 +354,6 @@ describe('checkPayrollRequestFields (Đ2a, Đ2b, Đ2c, Đ2h)', () => {
       [],
     );
   });
-
-  it('names the error code of a missing document as the one of Đ2h', () => {
-    expect(checkPayrollRequestFields({ ...change, documentId: null }, current)[0]?.code).toBe(
-      EApiErrorCode.BankDocumentRequired,
-    );
-  });
 });
 
 describe('canOpenDocument (QT-44.2 g)', () => {
@@ -358,5 +367,20 @@ describe('canOpenDocument (QT-44.2 g)', () => {
 
   it('refuses anyone else: a chief accountant or an accountant for one (R62)', () => {
     expect(canOpenDocument(nobody)).toBe(false);
+  });
+});
+
+describe('isMissingFile (QT-44.2 f, TASK-1489)', () => {
+  const kept = { personalDataErasedAt: null };
+
+  it('marks a request sent without its bank document', () => {
+    expect(isMissingFile({ documentId: null, employee: kept })).toBe(true);
+    expect(isMissingFile({ documentId: 'doc-1', employee: kept })).toBe(false);
+  });
+
+  it('does not mark one whose document went with the personal data of the record (QT-21b d)', () => {
+    const employee = { personalDataErasedAt: new Date('2038-01-01T00:00:00Z') };
+
+    expect(isMissingFile({ documentId: null, employee })).toBe(false);
   });
 });

@@ -228,7 +228,7 @@ export const EApiErrorCode = {
   CitizenIdInvalid: 'CITIZEN_ID_INVALID',
   SocialInsuranceNoInvalid: 'SOCIAL_INSURANCE_NO_INVALID',
   PersonalTaxCodeInvalid: 'PERSONAL_TAX_CODE_INVALID',
-  /** 5e, Đ2b: 6 to 20 digits once spaces and dashes are dropped. */
+  /** 5e, Đ2b: letters without marks and digits, 34 at most once spaces and dashes are dropped. */
   BankAccountNoInvalid: 'BANK_ACCOUNT_NO_INVALID',
   /** 5k: the year is before 2000 or after next year. */
   EmployeeDateYearInvalid: 'EMPLOYEE_DATE_YEAR_INVALID',
@@ -268,11 +268,11 @@ export const EApiErrorCode = {
   PayrollRequestKindMismatch: 'PAYROLL_REQUEST_KIND_MISMATCH',
   /** Bảng 4.8b row 3: the bank of the new account is not one of the catalogue. */
   BankNotInCatalogue: 'BANK_NOT_IN_CATALOGUE',
-  /** Đ2h: no bank document attached. */
+  /** The upload of a bank document came without a file. */
   BankDocumentRequired: 'BANK_DOCUMENT_REQUIRED',
   /**
-   * Đ2h, MSG-CHUNG-27: the content is not what the name says (a PDF, a JPG or a PNG), or the file is
-   * not one this caller uploaded and may still attach.
+   * Đ2h, MSG-CHUNG-27: the content is not what the name says (a PDF, a JPG or a PNG), cannot be read or
+   * asks for a password, or the file is not one this caller uploaded and may still attach.
    */
   BankDocumentInvalid: 'BANK_DOCUMENT_INVALID',
   /** Đ2h: the name does not end in .pdf, .jpg, .jpeg or .png. */
@@ -318,6 +318,8 @@ export const EApiErrorCode = {
   ResignationTakesEffect: 'RESIGNATION_TAKES_EFFECT',
   /** A return date that is today or past: the record works again at once. `mentions`: its code. */
   RehireTakesEffect: 'REHIRE_TAKES_EFFECT',
+  /** A resignation date marked as a mistake. `mentions`: the code, the date that goes. */
+  ResignationMistaken: 'RESIGNATION_MISTAKEN',
   /** X1. `mentions`: the code, the name, the company. */
   EmployeeDeleteIrreversible: 'EMPLOYEE_DELETE_IRREVERSIBLE',
   /** Đ1a, Đ2e: the record already has a request waiting for approval. */

@@ -4,7 +4,7 @@ import {
   EPayrollConfirmerRole,
   EPayrollRequestKind,
   IApiFieldError,
-  normalizePersonalNumber,
+  normalizePayrollAccountNo,
 } from '@finny/shared';
 import { fieldError } from '../../../common/exceptions/fields-rejected';
 
@@ -162,7 +162,6 @@ export interface IPayrollRequestFields {
   accountNo: string | null;
   holder: string | null;
   reason: string;
-  documentId: string | null;
 }
 
 /** The account in use, the number in clear. */
@@ -173,9 +172,9 @@ export interface ICurrentPayrollAccount {
 }
 
 /**
- * Đ2a, Đ2b, Đ2c, Đ2h: every broken field at once. A removal only needs a reason and the document
- * (QT-44.2 h). The same three pieces as the account in use are refused; a new holder name alone is
- * a change (QT-44.2 d).
+ * Đ2a, Đ2b, Đ2c: every broken field at once. A removal only needs a reason (QT-44.2 h). A missing
+ * bank document breaks nothing: it marks the request (`isMissingFile`). The same three pieces as
+ * the account in use are refused; a new holder name alone is a change (QT-44.2 d).
  */
 export const checkPayrollRequestFields = (
   input: IPayrollRequestFields,
@@ -183,7 +182,7 @@ export const checkPayrollRequestFields = (
 ): IApiFieldError[] => {
   const errors: IApiFieldError[] = [];
   const isRemoval = input.kind === EPayrollRequestKind.Remove;
-  const accountNo = normalizePersonalNumber(input.accountNo ?? '');
+  const accountNo = normalizePayrollAccountNo(input.accountNo ?? '');
   if (!isRemoval) {
     if (isBlank(input.bankId)) {
       errors.push(fieldError('bankId', EApiErrorCode.FieldRequired));
@@ -200,9 +199,6 @@ export const checkPayrollRequestFields = (
   }
   if (isBlank(input.reason)) {
     errors.push(fieldError('reason', EApiErrorCode.FieldRequired));
-  }
-  if (isBlank(input.documentId)) {
-    errors.push(fieldError('documentId', EApiErrorCode.BankDocumentRequired));
   }
   const isSame =
     !isRemoval &&
@@ -228,3 +224,15 @@ export const canOpenDocument = ({
   isConfirmer: boolean;
   isHr: boolean;
 }): boolean => isSender || isConfirmer || isHr;
+
+/**
+ * QT-44.2 f: "Thiếu tệp", for a request sent without its bank document. One whose document was
+ * erased with the personal data of the record (QT-21b d) had it, and is not marked.
+ */
+export const isMissingFile = ({
+  documentId,
+  employee,
+}: {
+  documentId: string | null;
+  employee: { personalDataErasedAt: Date | null };
+}): boolean => documentId === null && employee.personalDataErasedAt === null;

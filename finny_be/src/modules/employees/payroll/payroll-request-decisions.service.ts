@@ -58,6 +58,7 @@ export const REQUEST_SELECT = {
   newAccountNoHash: true,
   newHolder: true,
   newBank: { select: { shortName: true } },
+  documentId: true,
   employee: {
     select: {
       id: true,
@@ -71,6 +72,7 @@ export const REQUEST_SELECT = {
       bankId: true,
       bankAccountNo: true,
       bankAccountHolder: true,
+      personalDataErasedAt: true,
       company: { select: { name: true, shortName: true, status: true } },
       user: { select: { status: true } },
     },

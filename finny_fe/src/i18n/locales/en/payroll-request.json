@@ -40,6 +40,7 @@
   "dialog": {
     "title": "Request to {{kind}} the payroll account",
     "description": "{{code}} · {{company}}",
+    "accountInUse": "Payroll account in use",
     "fileHint": "A PDF or a JPG, JPEG or PNG image, 20 MB at most"
   },
   "field": {
@@ -67,6 +68,8 @@
     "filterValue": "{{label}}: {{value}}",
     "all": "All",
     "empty": "No requests yet",
+    "noMatch": "No matching results",
+    "missingFile": "File missing",
     "submittedAt": "Sent on",
     "submittedBy": "Sent by",
     "kind": "Kind",
@@ -85,9 +88,8 @@
   },
   "error": {
     "FIELD_REQUIRED": "{{label}} is missing. Please enter {{label}}",
-    "BANK_ACCOUNT_NO_INVALID": "The account number is not valid. Please enter 6 to 20 digits",
+    "BANK_ACCOUNT_NO_INVALID": "An account number has only letters without marks and digits, 34 at most. Please type it again",
     "PAYROLL_ACCOUNT_UNCHANGED": "The new payroll account is the same as the one in use. Please check again",
-    "BANK_DOCUMENT_REQUIRED": "Please attach the bank document before sending the request",
     "BANK_DOCUMENT_TYPE_INVALID": "The bank document is not valid. Please upload a PDF or an image",
     "BANK_DOCUMENT_INVALID": "The file is not valid or contains malware. Please choose another file",
     "UPLOAD_FILE_TOO_LARGE": "The file {{name}} is larger than 20 MB. Please reduce its size or choose another file",

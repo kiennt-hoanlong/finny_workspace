@@ -344,6 +344,7 @@ export const pendingApprovalRowSchema = z.strictObject({
   submittedBy: z.string(),
   submittedAt: z.iso.datetime(),
   daysWaiting: z.number().int(),
+  isMissingFile: z.boolean(),
 }) satisfies z.ZodType<IPendingApprovalRow>;
 
 const codeChangeCompanySchema = codedRefSchema.extend({ isActive: z.boolean() });

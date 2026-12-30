@@ -646,7 +646,10 @@ describe('Records of prior leavers (e2e)', () => {
     });
 
     it('asks for it after a mistaken date, and is not exempt when it resigns again (E42, E44)', async () => {
-      const reply = await rehire(id, { isResignationMistaken: true });
+      const reply = await rehire(id, {
+        isResignationMistaken: true,
+        acknowledged: ['RESIGNATION_MISTAKEN'],
+      });
 
       expect(reply.data).toMatchObject({
         status: 'ACTIVE',

@@ -118,6 +118,18 @@ describe('the confirmation dialog of a payroll account request (UC 4.8, confirmi
     expect(opened).toEqual(['req-1']);
   });
 
+  it('marks a request without its bank document "Thiếu tệp", with nothing to open, still to confirm (TASK-1489, H133)', async () => {
+    serve({ documentName: '', isMissingFile: true });
+    const dialog = await openDialog();
+
+    expect(dialog.getByText('Thiếu tệp')).toBeVisible();
+    expect(dialog.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Không',
+      'Từ chối',
+      'Xác nhận',
+    ]);
+  });
+
   it('checks first, then asks for the password once and confirms (H64)', async () => {
     const calls = serve();
     const dialog = await openDialog();

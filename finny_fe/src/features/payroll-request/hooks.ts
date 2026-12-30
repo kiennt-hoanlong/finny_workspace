@@ -3,10 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getPayrollDocument, withdrawMyPayrollRequest } from './api';
 import { myPayrollRequestKeys, myPayrollRequestsOptions } from './queries';
 
-import type { EPayrollRequestStatus } from '@finny/shared';
+import type { IPayrollRequestFilter } from '@finny/shared';
 
-export const useMyPayrollRequestsQuery = (employeeId: string, status: EPayrollRequestStatus | '') =>
-  useQuery(myPayrollRequestsOptions(employeeId, status));
+export const useMyPayrollRequestsQuery = (employeeId: string, filter: IPayrollRequestFilter) =>
+  useQuery(myPayrollRequestsOptions(employeeId, filter));
 
 /** The lists of the user's own requests are read again once one was sent or withdrawn. */
 export const useRefreshMyPayrollRequests = () => {
