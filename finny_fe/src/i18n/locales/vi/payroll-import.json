@@ -10,8 +10,8 @@
   "list": {
     "title": "Lương nhập bù",
     "import": "Nhập bảng lương",
-    "subtitle": "Công ty: {{company}} · nhập bù bảng lương các tháng từ {{from}} tới {{to}}",
-    "subtitleNoRange": "Công ty: {{company}} · không có tháng lương nào cần nhập bù",
+    "subtitle": "Pháp nhân: {{company}} · nhập bù bảng lương các tháng từ {{from}} tới {{to}}",
+    "subtitleNoRange": "Pháp nhân: {{company}} · không có tháng lương nào cần nhập bù",
     "imports": "Các lần nhập",
     "count_one": "{{total}} lần nhập",
     "count_other": "{{total}} lần nhập",

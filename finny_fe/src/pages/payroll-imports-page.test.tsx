@@ -54,7 +54,7 @@ describe('PayrollImportsPage', () => {
     );
     expect(breadcrumb).toHaveTextContent('Kế toánLương nhập bù');
     expect(
-      screen.getByText('Công ty: Mindra · nhập bù bảng lương các tháng từ 07/2025 tới 12/2026'),
+      screen.getByText('Pháp nhân: Mindra · nhập bù bảng lương các tháng từ 07/2025 tới 12/2026'),
     ).toBeInTheDocument();
 
     const card = screen.getByRole('region', { name: 'Các lần nhập' });
@@ -121,7 +121,7 @@ describe('PayrollImportsPage', () => {
     );
     renderPage();
     expect(
-      await screen.findByText('Công ty: Mindra · không có tháng lương nào cần nhập bù'),
+      await screen.findByText('Pháp nhân: Mindra · không có tháng lương nào cần nhập bù'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nhập bảng lương' })).not.toBeInTheDocument();
   });
