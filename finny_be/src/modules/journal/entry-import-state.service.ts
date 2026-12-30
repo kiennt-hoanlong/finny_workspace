@@ -1,4 +1,10 @@
-import { EAuditAction, EAuditModule, EAuditObjectType, IEntryImportPosting } from '@finny/shared';
+import {
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  EEntryImportStatus,
+  IEntryImportPosting,
+} from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -24,6 +30,19 @@ export interface ILockedEntryImport {
   fileName: string;
   lastPostedById: string | null;
   cancelledAt: Date | null;
+  cancelledById: string | null;
+  cancelReason: string | null;
+}
+
+/** What "Hủy lần nhập" did, for the log of the import. */
+interface IEntryImportCancellation {
+  /** Where the import stood. */
+  status: EEntryImportStatus;
+  reason: string;
+  cancelledEntryCount: number;
+  deletedDraftCount: number;
+  /** The entries its merged rows stay in, by name. */
+  keptIn: string[];
 }
 
 /**
@@ -55,6 +74,8 @@ export class EntryImportStateService {
         storedFile: { select: { fileName: true } },
         lastPostedById: true,
         cancelledAt: true,
+        cancelledById: true,
+        cancelReason: true,
       },
     });
     if (row === null) {
@@ -117,6 +138,45 @@ export class EntryImportStateService {
       before: { version },
       after: { entryCount: posting.postedCount, entryNumbers: posting.entryNumbers },
     };
+  }
+
+  /** "Hủy lần nhập": the import stays to be read, and its file can be imported again. */
+  async cancel(
+    tx: TTx,
+    { companyId, actorId, at }: IEntryImportActor,
+    { id, version }: Pick<ILockedEntryImport, 'id' | 'version'>,
+    { status, reason, ...done }: IEntryImportCancellation,
+  ): Promise<IAuditEntry> {
+    await tx.entryImport.update({
+      where: { id },
+      data: {
+        cancelledById: actorId,
+        cancelledAt: at,
+        cancelReason: reason,
+        version: { increment: 1 },
+      },
+    });
+    return {
+      action: EAuditAction.Cancel,
+      objectType: EAuditObjectType.EntryImport,
+      module: EAuditModule.Fin13,
+      objectId: id,
+      companyId,
+      before: { status, version },
+      after: { status: EEntryImportStatus.Cancelled, reason, ...done },
+    };
+  }
+
+  /** How many entries the cancellation of the import cancelled, as it logged it. */
+  async findCancelledCount(db: TTx, companyId: string, id: string): Promise<number> {
+    const line = await this.auditLog.findLastChange(db, {
+      objectType: EAuditObjectType.EntryImport,
+      objectId: id,
+      companyId,
+      actions: [EAuditAction.Cancel],
+    });
+    const { cancelledEntryCount } = valuesOf(line?.after);
+    return typeof cancelledEntryCount === 'number' ? cancelledEntryCount : 0;
   }
 
   /** What the last "Ghi sổ lần nhập" posted, as the log has it: its entries may be changed since. */

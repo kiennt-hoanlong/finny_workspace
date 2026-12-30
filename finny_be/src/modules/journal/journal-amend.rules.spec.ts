@@ -157,6 +157,17 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
       expect(findAmendBlockers(facts({ cancelledImport }))).toEqual([]);
     });
 
+    it('keeps a reversal whose original is of an import of entries cancelled since (d11 e)', () => {
+      const cancelledImport = { entryNumber: 'BT-2025-00010', fileName: 'so-nhat-ky-chung.xlsx' };
+      expect(findCancelBlockers(facts({ cancelledImport }))).toEqual([
+        {
+          code: EJournalBlockerCode.OriginalEntryImportCancelled,
+          severity: ERROR,
+          params: cancelledImport,
+        },
+      ]);
+    });
+
     it('says what stops an amendment first, and gives one reason', () => {
       expect(findCancelBlockers(facts({ takenNumber, period: periodOf(1, false) }))).toEqual([
         expect.objectContaining({ code: EJournalBlockerCode.PeriodLocked }),

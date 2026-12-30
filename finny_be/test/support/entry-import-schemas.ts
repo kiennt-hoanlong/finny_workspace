@@ -10,7 +10,9 @@ import {
   EEntryImportUnkeptReason,
   EEntrySide,
   EJournalEntryStatus,
+  EMergedRowsState,
   ENTRY_IMPORT_TEMPLATE_COLUMNS,
+  ICancelledEntryImport,
   IEntryImport,
   IEntryImportCheckRef,
   IEntryImportDetail,
@@ -157,6 +159,11 @@ export const postedEntryImportSchema = z.strictObject({
   posting: entryImportPostingSchema.nullable(),
 }) satisfies z.ZodType<IPostedEntryImport>;
 
+export const cancelledEntryImportSchema = z.strictObject({
+  entryImport: entryImportSchema,
+  cancelledCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<ICancelledEntryImport>;
+
 export const entryImportIssueSchema = z.strictObject({
   entryId: z.uuid(),
   documentNumber: z.string().nullable(),
@@ -184,8 +191,10 @@ export const entryImportDetailSchema = entryImportSchema.extend({
           status: z.enum(EJournalEntryStatus),
         })
         .nullable(),
+      rowsState: z.enum(EMergedRowsState),
     }),
   ),
+  takenIn: z.array(z.strictObject({ documentNumber: z.string().nullable(), fileName: z.string() })),
   hasPayrollImport: z.boolean(),
   lastPostedBy: userRefSchema.nullable(),
   lastPostedAt: z.iso.datetime().nullable(),

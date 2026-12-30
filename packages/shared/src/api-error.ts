@@ -672,6 +672,12 @@ export const EApiErrorCode = {
    * file, then who, the role they did it by ('' when it is not known), when.
    */
   EntryImportRemoved: 'ENTRY_IMPORT_REMOVED',
+  /**
+   * UC 4.17, 7c: an entry of the import cannot be cancelled, so none is. `mentions`: the name of its
+   * file. `details`: an `IJournalIssue` of an `EJournalBlockerCode` for each period locked, then one
+   * for each entry kept in the books for another reason.
+   */
+  EntryImportCancelBlocked: 'ENTRY_IMPORT_CANCEL_BLOCKED',
   /** `details`: the `IMisaExportBlocker`s of `POST /misa-exports/check`, one per account. */
   MisaExportBlocked: 'MISA_EXPORT_BLOCKED',
   /** 4.7 11a: no entry of the period is closed in the MISA version. */

@@ -1,12 +1,14 @@
 import {
   ADMIN_LIST_PAGE_SIZE,
+  EJournalEntryStatus,
   IEntryImport,
   IEntryImportDetail,
   IEntryImportListEntry,
-  IEntryImportMergeTarget,
   IEntryImportPageQuery,
+  IEntryImportTakenInDocument,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
@@ -22,13 +24,17 @@ import {
   ENTRY_IMPORT_DETAIL_SELECT,
   ENTRY_IMPORT_ENTRY_SELECT,
   ENTRY_IMPORT_SELECT,
+  IMergeTargetView,
   MERGE_TARGET_SELECT,
   NO_ENTRIES,
   toEntryImport,
   toEntryImportDetail,
   toEntryImportListEntry,
+  toMergeTargetView,
 } from './entry-import.view';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
+
+type TTx = Prisma.TransactionClient;
 
 const pageOf = (page: number) => ({
   skip: (page - 1) * ADMIN_LIST_PAGE_SIZE,
@@ -100,7 +106,7 @@ export class EntryImportReadsService {
       ...readSkippedDocuments(row.skippedDocuments),
       ...readMergedDocuments(row.mergedDocuments),
     ];
-    const [counts, totals, hasPayLine, targets, hasPayrollImport, lastPosting, canSeePayroll] =
+    const [counts, totals, hasPayLine, targets, takenIn, hasPayrollImport, lastPosting, canSee] =
       await Promise.all([
         this.countEntries([id]),
         this.prisma.journalEntry.aggregate({
@@ -110,8 +116,10 @@ export class EntryImportReadsService {
         this.hasPayLine(id),
         this.findTargets(
           companyId,
+          id,
           readMergedDocuments(row.mergedDocuments).map(({ journalEntryId }) => journalEntryId),
         ),
+        this.findTakenIn(this.prisma, id),
         this.payroll.hasPayrollImport(this.prisma, companyId, id),
         row.lastPostedAt === null ? null : this.state.findLastPosting(this.prisma, companyId, id),
         this.canSeePayroll(user, companyId),
@@ -123,10 +131,36 @@ export class EntryImportReadsService {
         totalAmount: totals._sum.totalAmount?.toNumber() ?? 0,
         hasPay: hasPayLine || documents.some(({ hasPay }) => hasPay),
         targets,
+        takenIn,
         hasPayrollImport,
         lastPosting,
       },
-      { canSeePayroll },
+      { canSeePayroll: canSee },
+    );
+  }
+
+  /**
+   * The rows of other files that go with the import when it is deleted or cancelled: those its drafts
+   * and its entries in the books took, one an entry and a file, in the order of the file.
+   */
+  async findTakenIn(db: TTx, id: string): Promise<IEntryImportTakenInDocument[]> {
+    const lines = await db.journalEntryLine.findMany({
+      where: {
+        journalEntry: {
+          entryImportId: id,
+          status: { in: [EJournalEntryStatus.Draft, EJournalEntryStatus.Posted] },
+        },
+        AND: [{ entryImportId: { not: null } }, { entryImportId: { not: id } }],
+      },
+      distinct: ['journalEntryId', 'entryImportId'],
+      orderBy: [{ journalEntry: { entryImportRow: 'asc' } }, { lineNo: 'asc' }],
+      select: {
+        journalEntry: { select: { documentNumber: true } },
+        entryImport: { select: { storedFile: { select: { fileName: true } } } },
+      },
+    });
+    return lines.flatMap(({ journalEntry: { documentNumber }, entryImport }) =>
+      entryImport === null ? [] : [{ documentNumber, fileName: entryImport.storedFile.fileName }],
     );
   }
 
@@ -199,12 +233,13 @@ export class EntryImportReadsService {
 
   private async findTargets(
     companyId: string,
+    entryImportId: string,
     ids: readonly string[],
-  ): Promise<Map<string, IEntryImportMergeTarget>> {
+  ): Promise<Map<string, IMergeTargetView>> {
     const rows = await this.prisma.journalEntry.findMany({
       where: { companyId, id: { in: [...ids] } },
       select: MERGE_TARGET_SELECT,
     });
-    return new Map(rows.map((row) => [row.id, row]));
+    return new Map(rows.map((row) => [row.id, toMergeTargetView(row, entryImportId)]));
   }
 }

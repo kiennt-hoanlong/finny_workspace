@@ -1,4 +1,4 @@
-import { EApiErrorCode, IEntryImportFileIssue } from '@finny/shared';
+import { EApiErrorCode, IEntryImportFileIssue, IJournalIssue } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
 
@@ -53,6 +53,15 @@ export const entryImportErrors = {
       EApiErrorCode.EntryImportRemoved,
       'The import was deleted since it was read',
       { mentions },
+    ),
+
+  /** 7c: one entry kept in the books keeps them all. */
+  cancelBlocked: (fileName: string, blockers: IJournalIssue[]): AppException =>
+    new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.EntryImportCancelBlocked,
+      'An entry of the import cannot be cancelled now',
+      { mentions: [fileName], details: blockers },
     ),
 
   /** MSG-CHUNG-04: somebody did it already, or changed what it is about. */

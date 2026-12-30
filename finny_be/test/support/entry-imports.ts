@@ -7,6 +7,8 @@ import {
   ENTRY_IMPORT_TEMPLATE_COLUMNS,
   EPermissionAction,
   foldSearchText,
+  ICancelEntryImportInput,
+  IDeleteEntryImportInput,
   IEntryImportChoices,
   IJournalEntry,
   IJournalEntryInput,
@@ -358,6 +360,11 @@ export const entryImportApi = (app: ITestApp, clerk: IClerk) => {
     /** "Ghi sổ lần nhập", as the dialog showed it. */
     post: (id: string, shown: IPostEntryImportInput): Promise<IReply> =>
       app.api.post(`/entry-imports/${id}/post`, { ...as(), body: shown }),
+    /** "Xóa lần nhập" and "Hủy lần nhập", as the dialog showed the import. */
+    remove: (id: string, shown: IDeleteEntryImportInput): Promise<IReply> =>
+      app.api.delete(`/entry-imports/${id}`, { ...as(), body: shown }),
+    cancel: (id: string, shown: Partial<ICancelEntryImportInput>): Promise<IReply> =>
+      app.api.post(`/entry-imports/${id}/cancel`, { ...as(), body: shown }),
   };
 };
 

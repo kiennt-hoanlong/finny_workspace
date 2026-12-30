@@ -244,6 +244,21 @@ export interface IEntryImport {
   version: number;
 }
 
+/** Where the rows of a document merged into a draft are now, and what becomes of them. */
+export const EMergedRowsState = {
+  /** In the draft: they go out of it when the import is deleted or cancelled. */
+  Removable: 'REMOVABLE',
+  /**
+   * In the entry, where they stay whatever becomes of the import: it is no draft any more, or would
+   * not balance, or would have fewer than two lines, without them.
+   */
+  Kept: 'KEPT',
+  /** Nowhere: the import was cancelled, or somebody took the lines out of the draft. */
+  TakenOut: 'TAKEN_OUT',
+} as const;
+
+export type EMergedRowsState = (typeof EMergedRowsState)[keyof typeof EMergedRowsState];
+
 /** A document whose rows were added to a draft that was there. */
 export interface IEntryImportMergedDocument {
   documentNumber: string;
@@ -252,6 +267,18 @@ export interface IEntryImportMergedDocument {
   totalAmount: number | null;
   /** The entry that took them, as it is now; `null` when it was deleted since. */
   entry: IEntryImportMergeTarget | null;
+  rowsState: EMergedRowsState;
+}
+
+/**
+ * Rows of another file that an entry of the import took: they go with the entry when the import is
+ * deleted or cancelled.
+ */
+export interface IEntryImportTakenInDocument {
+  /** The one its entry has now; `null` when it lacks it. */
+  documentNumber: string | null;
+  /** The file the rows came from. */
+  fileName: string;
 }
 
 export interface IEntryImportMergeTarget {
@@ -272,6 +299,8 @@ export interface IEntryImportDetail extends IEntryImport {
   payrollMasked: boolean;
   skipped: IEntryImportSkippedDocument[];
   merged: IEntryImportMergedDocument[];
+  /** Of its drafts and of its entries in the books. */
+  takenIn: IEntryImportTakenInDocument[];
   /** "Tháng này đã có lương nhập bù, kiểm để tránh ghi hai lần". */
   hasPayrollImport: boolean;
   /** The last "Ghi sổ lần nhập" that posted anything: who, when, and what. */
@@ -314,6 +343,35 @@ export interface IPostedEntryImport {
   entryImport: IEntryImport;
   /** `null`: none of them could be posted. */
   posting: IEntryImportPosting | null;
+}
+
+/**
+ * `DELETE /entry-imports/:id`, of an import none of whose entries was ever posted: the import as the
+ * dialog showed it. Any other means that somebody acted on it since (5c).
+ */
+export interface IDeleteEntryImportInput {
+  version: number;
+  draftCount: number;
+  /** How many documents of other files the dialog said would go with it (`takenIn`). */
+  takenInCount: number;
+}
+
+/** The reason of "Hủy lần nhập", kept with every entry cancelled. */
+export const ENTRY_IMPORT_CANCEL_REASON_MAX_LENGTH = 1000;
+
+/** `POST /entry-imports/:id/cancel`, of an import with an entry that was posted. */
+export interface ICancelEntryImportInput extends IDeleteEntryImportInput {
+  /** The entries in the books, which are to be cancelled. */
+  postedCount: number;
+  /** Required, at most `ENTRY_IMPORT_CANCEL_REASON_MAX_LENGTH`. */
+  reason: string;
+}
+
+/** Its entries in the books are cancelled and its drafts deleted, or nothing is (7a, 7c). */
+export interface ICancelledEntryImport {
+  entryImport: IEntryImport;
+  /** Those cancelled now: the ones cancelled or reversed before are left as they were. */
+  cancelledCount: number;
 }
 
 /**

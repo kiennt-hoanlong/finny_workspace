@@ -33,13 +33,14 @@ export interface ITakenNumber {
   holderNumber: string | null;
 }
 
-/** The payroll import the original of a reversal is of, cancelled while it was reversed. */
-export interface ICancelledImport {
+/**
+ * The import the original of a reversal is of, cancelled while it was reversed: of payroll, by its
+ * month `YYYY-MM`, or of catch-up entries, by its file.
+ */
+export type TCancelledImport = {
   /** The original. */
   entryNumber: string | null;
-  /** `YYYY-MM`. */
-  salaryMonth: string;
-}
+} & ({ salaryMonth: string } | { fileName: string });
 
 /** What decides whether a posted entry may be amended, cancelled or reversed now (route 3.1). */
 export interface IAmendFacts {
@@ -56,7 +57,7 @@ export interface IAmendFacts {
   /** The entry it turns around cannot come back with its number; `null` when it can. */
   takenNumber: ITakenNumber | null;
   /** The entry it turns around has no import to come back to; `null` when it has, or never had. */
-  cancelledImport: ICancelledImport | null;
+  cancelledImport: TCancelledImport | null;
   /** A reversal of it left as a draft before v0.4.0. */
   pendingReversalId: string | null;
   /** The periods of its fiscal year, oldest first: where an amendment may move it (QT-63 a). */
@@ -115,19 +116,30 @@ export const findAmendBlockers = (facts: TAmendBlockerFacts): IJournalIssue[] =>
   ]);
 };
 
+const findCancelledImport = ({
+  cancelledImport,
+}: Pick<IAmendFacts, 'cancelledImport'>): IJournalIssue[] => {
+  if (cancelledImport === null) {
+    return [];
+  }
+  const code =
+    'fileName' in cancelledImport
+      ? EJournalBlockerCode.OriginalEntryImportCancelled
+      : EJournalBlockerCode.OriginalImportCancelled;
+  return [blocker(code, { ...cancelledImport })];
+};
+
 /**
  * Cancel: as an amendment. A cancelled reversal gives its original back, which the specification
- * does not say cannot be. It cannot when that would undo the cancellation of a payroll import: the
- * import does not come back (UC 4.16, 7a), its month is imported again, and the person would be paid
+ * does not say cannot be. It cannot when that would undo the cancellation of an import: the import
+ * does not come back (UC 4.16 and UC 4.17, 7a), its file is imported again, and what it says would be
  * twice in the books. Nor with a number another entry was posted under since (QT-09 c): the reversal
  * stays until that entry is cancelled.
  */
 export const findCancelBlockers = (facts: TCancelBlockerFacts): IJournalIssue[] =>
   takeFirst([
     ...findAmendBlockers(facts),
-    ...(facts.cancelledImport === null
-      ? []
-      : [blocker(EJournalBlockerCode.OriginalImportCancelled, { ...facts.cancelledImport })]),
+    ...findCancelledImport(facts),
     ...(facts.takenNumber === null
       ? []
       : [blocker(EJournalBlockerCode.OriginalNumberTaken, { ...facts.takenNumber })]),

@@ -1,6 +1,8 @@
 import {
   EEntryImportStatus,
   EJournalEntryStatus,
+  EMergedRowsState,
+  ICancelledEntryImport,
   IEntryImport,
   IEntryImportDetail,
   IEntryImportIssue,
@@ -9,6 +11,7 @@ import {
   IEntryImportMergeTarget,
   IEntryImportNumberRange,
   IEntryImportPosting,
+  IEntryImportTakenInDocument,
   IMadeEntryImport,
   IPostedEntryImport,
 } from '@finny/shared';
@@ -101,6 +104,17 @@ class EntryImportMergedDocumentDto implements IEntryImportMergedDocument {
     description: 'The entry that took the rows; `null` when it was deleted since',
   })
   entry!: EntryImportMergeTargetDto | null;
+
+  @ApiProperty({ enum: Object.values(EMergedRowsState) })
+  rowsState!: EMergedRowsState;
+}
+
+class EntryImportTakenInDocumentDto implements IEntryImportTakenInDocument {
+  @ApiProperty({ type: String, nullable: true, example: 'PC00001' })
+  documentNumber!: string | null;
+
+  @ApiProperty({ example: 'so-nhat-ky-chung-07-2025-2.xlsx' })
+  fileName!: string;
 }
 
 class EntryImportNumberRangeDto implements IEntryImportNumberRange {
@@ -129,6 +143,14 @@ export class PostedEntryImportResponseDto implements IPostedEntryImport {
     description: '`null`: no draft could be posted',
   })
   posting!: EntryImportPostingResponseDto | null;
+}
+
+export class CancelledEntryImportResponseDto implements ICancelledEntryImport {
+  @ApiProperty({ type: EntryImportResponseDto, description: 'As it is now' })
+  entryImport!: EntryImportResponseDto;
+
+  @ApiProperty({ description: 'Entries cancelled now' })
+  cancelledCount!: number;
 }
 
 export class EntryImportIssueResponseDto implements IEntryImportIssue {
@@ -169,6 +191,12 @@ export class EntryImportDetailResponseDto
 
   @ApiProperty({ type: [EntryImportMergedDocumentDto] })
   merged!: EntryImportMergedDocumentDto[];
+
+  @ApiProperty({
+    type: [EntryImportTakenInDocumentDto],
+    description: 'Rows of other files its entries took, which go with them',
+  })
+  takenIn!: EntryImportTakenInDocumentDto[];
 
   @ApiProperty({ description: 'A payroll file was imported for a month it owes pay for' })
   hasPayrollImport!: boolean;

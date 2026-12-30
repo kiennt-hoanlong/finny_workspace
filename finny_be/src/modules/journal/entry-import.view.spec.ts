@@ -2,6 +2,7 @@ import {
   EEntryImportFaultCode,
   EEntryImportStatus,
   EJournalEntryStatus,
+  EMergedRowsState,
   IEntryImportSkippedDocument,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
@@ -13,6 +14,7 @@ import {
   NO_ENTRIES,
   toEntryImport,
   toEntryImportDetail,
+  toMergeTargetView,
 } from './entry-import.view';
 
 const { Draft, Posted, Reversed, Cancelled } = EJournalEntryStatus;
@@ -56,8 +58,15 @@ const FACTS: IEntryImportFacts = {
   totalAmount: 31_000_000,
   hasPay: true,
   targets: new Map([
-    ['entry-9', { id: 'entry-9', entryNumber: null, documentNumber: 'PC00005', status: Draft }],
+    [
+      'entry-9',
+      {
+        entry: { id: 'entry-9', entryNumber: null, documentNumber: 'PC00005', status: Draft },
+        rowsState: EMergedRowsState.Removable,
+      },
+    ],
   ]),
+  takenIn: [],
   hasPayrollImport: false,
   lastPosting: null,
 };
@@ -90,6 +99,12 @@ describe('entry import: what the list says of one', () => {
         { status: Cancelled, count: 1 },
       ]),
     ).toEqual({ entryCount: 8, draftCount: 1, postedCount: 4 });
+    // Given one by one too.
+    expect(countEntries([Draft, Posted, Draft].map((status) => ({ status, count: 1 })))).toEqual({
+      entryCount: 3,
+      draftCount: 2,
+      postedCount: 1,
+    });
     expect(countEntries([])).toEqual(NO_ENTRIES);
   });
 
@@ -154,6 +169,29 @@ describe('entry import: what its page says of pay (QT-59 d)', () => {
   });
 
   it('says that the entry that took the rows is gone', () => {
-    expect(detailOf(true, { targets: new Map() })).toMatchObject({ merged: [{ entry: null }] });
+    expect(detailOf(true, { targets: new Map() })).toMatchObject({
+      merged: [{ entry: null, rowsState: EMergedRowsState.TakenOut }],
+    });
+  });
+});
+
+describe('entry import: the entries that took merged rows', () => {
+  const amount = (value: number): Prisma.Decimal => new Prisma.Decimal(value);
+  const lines = [
+    { debit: amount(5_000_000), credit: amount(0), entryImportId: null },
+    { debit: amount(0), credit: amount(5_000_000), entryImportId: null },
+    { debit: amount(3_000_000), credit: amount(0), entryImportId: 'import-1' },
+    { debit: amount(0), credit: amount(3_000_000), entryImportId: 'import-1' },
+  ];
+  const target = { id: 'entry-9', entryNumber: null, documentNumber: 'PC00005', status: Draft };
+
+  it('are told without their lines, and with what becomes of the rows', () => {
+    expect(toMergeTargetView({ ...target, lines }, 'import-1')).toEqual({
+      entry: target,
+      rowsState: EMergedRowsState.Removable,
+    });
+    expect(toMergeTargetView({ ...target, status: Posted, lines }, 'import-1').rowsState).toBe(
+      EMergedRowsState.Kept,
+    );
   });
 });

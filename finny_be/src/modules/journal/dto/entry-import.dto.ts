@@ -1,7 +1,10 @@
 import {
   EEntrySide,
+  ENTRY_IMPORT_CANCEL_REASON_MAX_LENGTH,
   ENTRY_IMPORT_ROW_CHOICES_MAX,
+  ICancelEntryImportInput,
   ICreateEntryImportInput,
+  IDeleteEntryImportInput,
   IEntryImportChoices,
   IEntryImportPageQuery,
   IEntryImportRowChoice,
@@ -22,6 +25,8 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { ServiceCheckedTextField } from '../../../common/dto/form-fields';
+import { VersionField } from './journal-amend-input.dto';
 
 /** The first row of a file under its header. */
 const FIRST_ROW_NO = 2;
@@ -116,15 +121,40 @@ export class CreateEntryImportDto implements ICreateEntryImportInput {
 
 /** The body of `POST /entry-imports/:id/post`: the import as the dialog showed it. */
 export class PostEntryImportDto implements IPostEntryImportInput {
-  @ApiProperty({ minimum: 0 })
-  @IsInt()
-  @Min(0)
+  @VersionField()
   version!: number;
 
   @ApiProperty({ minimum: 1, description: 'The drafts the dialog counted' })
   @IsInt()
   @Min(1)
   draftCount!: number;
+}
+
+/** The body of `DELETE /entry-imports/:id`: the import as the dialog showed it. */
+export class DeleteEntryImportDto implements IDeleteEntryImportInput {
+  @VersionField()
+  version!: number;
+
+  @ApiProperty({ minimum: 0, description: 'The drafts the import had' })
+  @IsInt()
+  @Min(0)
+  draftCount!: number;
+
+  @ApiProperty({ minimum: 0, description: 'The documents of other files told to go with it' })
+  @IsInt()
+  @Min(0)
+  takenInCount!: number;
+}
+
+/** The body of `POST /entry-imports/:id/cancel`. */
+export class CancelEntryImportDto extends DeleteEntryImportDto implements ICancelEntryImportInput {
+  @ApiProperty({ minimum: 0, description: 'The entries of the import in the books' })
+  @IsInt()
+  @Min(0)
+  postedCount!: number;
+
+  @ServiceCheckedTextField(ENTRY_IMPORT_CANCEL_REASON_MAX_LENGTH)
+  reason!: string;
 }
 
 export class EntryImportPageQueryDto implements IEntryImportPageQuery {

@@ -282,6 +282,11 @@ export const EJournalBlockerCode = {
    * `YYYY-MM`.
    */
   OriginalImportCancelled: 'ORIGINAL_IMPORT_CANCELLED',
+  /**
+   * The same of an original that is of an import of catch-up entries (UC 4.17, 7a).
+   * `params.entryNumber`: the original; `params.fileName`: the file of the import.
+   */
+  OriginalEntryImportCancelled: 'ORIGINAL_ENTRY_IMPORT_CANCELLED',
   /** UC 4.5 4c, at `postingDate`. `params.fiscalYear`: the year of the entry; `params.date`. */
   PostingDateOtherFiscalYear: 'POSTING_DATE_OTHER_FISCAL_YEAR',
   /**

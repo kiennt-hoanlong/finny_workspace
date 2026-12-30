@@ -1,6 +1,7 @@
 import {
   EAuditModule,
   EPermissionAction,
+  ICancelledEntryImport,
   IEntryImport,
   IEntryImportDetail,
   IEntryImportErrorFile,
@@ -12,6 +13,7 @@ import {
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -32,6 +34,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import {
+  CancelledEntryImportResponseDto,
   EntryImportDetailResponseDto,
   EntryImportIssueResponseDto,
   EntryImportListEntryResponseDto,
@@ -41,7 +44,9 @@ import {
 } from './dto/entry-import-detail-response.dto';
 import { EntryImportErrorFileResponseDto } from './dto/entry-import-response.dto';
 import {
+  CancelEntryImportDto,
   CreateEntryImportDto,
+  DeleteEntryImportDto,
   EntryImportPageQueryDto,
   PostEntryImportDto,
 } from './dto/entry-import.dto';
@@ -51,6 +56,7 @@ import { EntryImportIssuesService } from './entry-import-issues.service';
 import { EntryImportMarksService } from './entry-import-marks.service';
 import { EntryImportPostingService } from './entry-import-posting.service';
 import { EntryImportReadsService } from './entry-import-reads.service';
+import { EntryImportRemovalService } from './entry-import-removal.service';
 import { ApiExcelFile, toExcelResponse } from './excel-response';
 
 const { Fin13 } = EAuditModule;
@@ -76,6 +82,7 @@ export class EntryImportsController {
     private readonly marks: EntryImportMarksService,
     private readonly issues: EntryImportIssuesService,
     private readonly postings: EntryImportPostingService,
+    private readonly removals: EntryImportRemovalService,
   ) {}
 
   /** The imports of the working company, newest first. */
@@ -156,6 +163,40 @@ export class EntryImportsController {
     @RequestPath() path: string,
   ): Promise<IPostedEntryImport> {
     return this.postings.post({ user, audit, path }, id, dto);
+  }
+
+  /** "Xóa lần nhập": an import none of whose entries was ever posted, with its drafts. */
+  @ApiNoContentResponse({ description: 'Deleted' })
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle(HEAVY_LIMIT)
+  @RequireAccountingPermission(Fin13, EPermissionAction.Create)
+  @Delete(':id')
+  remove(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DeleteEntryImportDto,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<void> {
+    return this.removals.remove({ user, audit, path }, id, dto);
+  }
+
+  /** "Hủy lần nhập": its entries in the books are cancelled, all or none, its drafts deleted. */
+  @ApiEnvelope(CancelledEntryImportResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.OK)
+  @Throttle(HEAVY_LIMIT)
+  @RequireAccountingPermission(Fin13, EPermissionAction.AmendPosted)
+  @Post(':id/cancel')
+  cancel(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelEntryImportDto,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<ICancelledEntryImport> {
+    return this.removals.cancel({ user, audit, path }, id, dto);
   }
 
   /** The file as sent, for whoever may import or post; the service checks which. */

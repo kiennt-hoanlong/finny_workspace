@@ -16,6 +16,7 @@ import { EntryImportMergeService } from './entry-import-merge.service';
 import { EntryImportPlanService } from './entry-import-plan.service';
 import { EntryImportPostingService } from './entry-import-posting.service';
 import { EntryImportReadsService } from './entry-import-reads.service';
+import { EntryImportRemovalService } from './entry-import-removal.service';
 import { EntryImportStateService } from './entry-import-state.service';
 import { EntryImportWriterService } from './entry-import-writer.service';
 import { EntryImportsController } from './entry-imports.controller';
@@ -48,6 +49,7 @@ import { JournalModule } from './journal.module';
     EntryImportReadsService,
     EntryImportIssuesService,
     EntryImportPostingService,
+    EntryImportRemovalService,
     EntryImportDownloadsService,
     EntryImportMarksService,
   ],

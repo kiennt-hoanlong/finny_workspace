@@ -16,9 +16,9 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { JournalAccessService } from './journal-access.service';
 import {
   IAmendFacts,
-  ICancelledImport,
   IReversalPeriods,
   ITakenNumber,
+  TCancelledImport,
   composeAmendCheck,
 } from './journal-amend.rules';
 import { JournalEntryChangesService } from './journal-entry-changes.service';
@@ -32,7 +32,7 @@ type TTx = Prisma.TransactionClient;
 
 /**
  * The entry a reversal turns around. While it is reversed neither its posting date nor its number
- * moves; another entry may take the number, and the payroll import it is of may be cancelled.
+ * moves; another entry may take the number, and the import it is of may be cancelled.
  */
 interface IReversedEntry {
   id: string;
@@ -45,6 +45,7 @@ interface IReversedEntry {
   documentNumber: string | null;
   lines: { partnerId: string | null }[];
   payrollImport: { status: EPayrollImportStatus; salaryMonth: Date } | null;
+  entryImport: { cancelledAt: Date | null; storedFile: { fileName: string } } | null;
 }
 
 /** What the blockers of route 3.1 read of the entry itself. */
@@ -80,6 +81,7 @@ export const AMEND_TARGET_SELECT = {
       documentNumber: true,
       lines: { select: { partnerId: true } },
       payrollImport: { select: { status: true, salaryMonth: true } },
+      entryImport: { select: { cancelledAt: true, storedFile: { select: { fileName: true } } } },
     },
   },
 } satisfies Prisma.JournalEntrySelect;
@@ -87,10 +89,14 @@ export const AMEND_TARGET_SELECT = {
 const findCancelledImport = ({
   entryNumber,
   payrollImport,
-}: IReversedEntry): ICancelledImport | null =>
-  payrollImport?.status === EPayrollImportStatus.Cancelled
-    ? { entryNumber, salaryMonth: toSalaryMonth(payrollImport.salaryMonth) }
-    : null;
+  entryImport,
+}: IReversedEntry): TCancelledImport | null => {
+  if (payrollImport?.status === EPayrollImportStatus.Cancelled) {
+    return { entryNumber, salaryMonth: toSalaryMonth(payrollImport.salaryMonth) };
+  }
+  const isCancelled = entryImport !== null && entryImport.cancelledAt !== null;
+  return isCancelled ? { entryNumber, fileName: entryImport.storedFile.fileName } : null;
+};
 
 /**
  * Whether a posted entry may be amended, cancelled or reversed now (QT-21, QT-24.1, QT-25), the
