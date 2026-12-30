@@ -389,6 +389,30 @@ describe('JournalEntryPage of a draft', () => {
     expect(screen.queryByText('Chưa ghi sổ được bút toán')).not.toBeInTheDocument();
   });
 
+  it('says of a draft just saved that its posting failed, and changed nothing (4.4 8d)', async () => {
+    const { router } = renderDraft();
+    await screen.findByRole('button', { name: 'Ghi sổ' });
+    const { id, version } = journalEntryDetailFixture;
+
+    await act(async () =>
+      router.navigate(`/ledger/entries/${id}`, {
+        state: {
+          entryOutcome: {
+            issues: [],
+            notices: [],
+            postResult: { posted: false, code: EApiErrorCode.Internal, issues: [] },
+            foundOn: { version, pageLoad: 1 },
+          },
+        },
+      }),
+    );
+
+    expect(await screen.findByText('Chưa ghi sổ được bút toán')).toBeInTheDocument();
+    expect(
+      screen.getByText('Ghi sổ không thành công, dữ liệu chưa thay đổi. Hãy thử lại'),
+    ).toBeInTheDocument();
+  });
+
   it('keeps over F5 why it was refused, but not that the page is to be loaded again', async () => {
     const { router } = renderDraft();
     await screen.findByRole('button', { name: 'Ghi sổ' });

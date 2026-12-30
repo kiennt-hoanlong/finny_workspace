@@ -17,7 +17,7 @@ import {
   ISavedJournalEntry,
   IUpdateJournalEntryInput,
 } from '@finny/shared';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
@@ -75,6 +75,8 @@ const POSTED: IJournalPostResult = { posted: true, code: null, issues: [] };
  */
 @Injectable()
 export class JournalDraftService {
+  private readonly logger = new Logger(JournalDraftService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
@@ -505,7 +507,10 @@ export class JournalDraftService {
     };
   }
 
-  /** 5.3: the second transaction; its refusal goes in `postResult`. */
+  /**
+   * 5.3: the second transaction; its refusal goes in `postResult`. So does a failure half-way, which
+   * wrote nothing (UC 4.4, 8d): the draft is saved all the same, and the caller has to know.
+   */
   private async postSaved(
     audit: IAuditContext,
     actor: IDraftActor,
@@ -525,17 +530,22 @@ export class JournalDraftService {
       );
       return { postResult: POSTED, notices };
     } catch (error) {
-      if (!(error instanceof AppException)) throw error;
-      // The same press sent twice at once: the other one has posted the entry meanwhile.
-      const repeated =
-        error.code === EApiErrorCode.JournalEntryNotDraft
-          ? await this.repeats.findSaved(this.prisma, actor, id, input)
-          : null;
+      const refusal = error instanceof AppException ? error : null;
+      if (refusal === null) {
+        this.logger.error({ err: error, entryId: id }, 'The posting of a draft just saved failed');
+      }
+      // The same press sent twice at once: the other one has posted the entry meanwhile. So has this
+      // one when it failed only after its commit.
+      const mayBePosted = refusal === null || refusal.code === EApiErrorCode.JournalEntryNotDraft;
+      const repeated = mayBePosted
+        ? await this.repeats.findSaved(this.prisma, actor, id, input)
+        : null;
       if (repeated?.isPosted === true) {
         return this.answerPosted(actor.companyId, repeated);
       }
-      const issues = (error.details ?? []).filter(isJournalIssue);
-      return { postResult: { posted: false, code: error.code, issues }, notices: [] };
+      const code = refusal?.code ?? EApiErrorCode.Internal;
+      const issues = (refusal?.details ?? []).filter(isJournalIssue);
+      return { postResult: { posted: false, code, issues }, notices: [] };
     }
   }
 
