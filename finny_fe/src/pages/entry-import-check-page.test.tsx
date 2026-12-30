@@ -280,6 +280,52 @@ describe('EntryImportCheckPage', () => {
       ]);
     });
 
+    it('shows hundreds of them 50 a page, and keeps what was chosen on another page', async () => {
+      const [duplicate] = entryImportReviewFixture.duplicates;
+      if (!duplicate) throw new Error('the check of 07/2025 has a number of a draft');
+      // The file was taken in twice.
+      const duplicates = Array.from({ length: 120 }, (_, index) => ({
+        ...duplicate,
+        rowNo: index + 2,
+        documentNumber: `PC${index + 2}`,
+        drafts: duplicate.drafts.map((draft) => ({ ...draft, id: `je-${index + 2}` })),
+      }));
+      server.use(
+        http.post<never, IEntryImportChoices>(REVIEW_URL, async ({ request }) => {
+          const { merges } = await request.json();
+          const findDraft = (rowNo: number): string | null =>
+            merges.find((merge) => merge.rowNo === rowNo)?.journalEntryId ?? null;
+          return HttpResponse.json({
+            entryImportId: null,
+            review: {
+              ...entryImportReviewFixture,
+              duplicates: duplicates.map((each) => ({
+                ...each,
+                mergedInto: findDraft(each.rowNo),
+              })),
+            },
+          });
+        }),
+      );
+      await renderCheck();
+      const card = screen.getByRole('region', { name: 'Số chứng từ trùng bút toán Nháp' });
+      const listNames = () =>
+        within(card)
+          .getAllByRole('group')
+          .map((group) => group.querySelector('legend')?.textContent);
+      expect(card).toHaveTextContent('120 chứng từ');
+      expect(listNames()).toHaveLength(50);
+
+      const [merge] = within(card).getAllByLabelText(/^Gộp vào bút toán Nháp đó/);
+      if (!merge) throw new Error('the first number can be merged');
+      await userEvent.click(merge);
+      await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+      expect(listNames()[0]).toBe('Chứng từ PC52 (dòng 52 của tệp)');
+      await userEvent.click(screen.getByRole('button', { name: 'Trang trước' }));
+
+      expect(within(card).getAllByLabelText(/^Gộp vào bút toán Nháp đó/)[0]).toBeChecked();
+    });
+
     it('puts several numbers in one card, and only tells of a draft that takes no rows', async () => {
       const [duplicate] = entryImportReviewFixture.duplicates;
       if (!duplicate) throw new Error('the check of 07/2025 has a number of a draft');
