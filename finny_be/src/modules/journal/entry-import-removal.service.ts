@@ -113,6 +113,7 @@ export class EntryImportRemovalService {
       }
       throw removal?.refusal ?? entryImportErrors.notFound();
     }
+    await this.assertNothingPosted(tx, companyId, locked);
     const { status, draftIds } = await this.hold(tx, companyId, locked, ask);
     if (status !== EEntryImportStatus.Draft) {
       throw entryImportErrors.stale();
@@ -133,6 +134,23 @@ export class EntryImportRemovalService {
       ...mergeAudits,
       ...draftAudits,
     ];
+  }
+
+  /**
+   * An entry posted stays so for good: it is not waited for, as whoever cancels it alone waits for the
+   * import, which is held here (`followCancellation`).
+   */
+  private async assertNothingPosted(
+    tx: TTx,
+    companyId: string,
+    { id, cancelledAt }: ILockedEntryImport,
+  ): Promise<void> {
+    const posted = await tx.journalEntry.count({
+      where: { companyId, entryImportId: id, status: { not: EJournalEntryStatus.Draft } },
+    });
+    if (posted > 0 || cancelledAt !== null) {
+      throw entryImportErrors.stale();
+    }
   }
 
   /** `result`: how many entries it cancels, or cancelled when it is the same press sent again. */

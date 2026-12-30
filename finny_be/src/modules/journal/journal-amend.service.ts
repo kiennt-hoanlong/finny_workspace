@@ -28,6 +28,7 @@ import { IAuditEntry } from '../audit-log/audit-log.service';
 import { ICashFlowLineGroup, readCashFlowGroups } from './cash-flow-line-group';
 import { CashFlowMirrorService } from './cash-flow-mirror.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
+import { EntryImportStateService } from './entry-import-state.service';
 import { AMEND_TARGET_SELECT, JournalAmendCheckService } from './journal-amend-check.service';
 import {
   findAmendBlockers,
@@ -132,6 +133,7 @@ export class JournalAmendService {
     private readonly reads: JournalEntryReadService,
     private readonly suggestionStats: PostingSuggestionStatsService,
     private readonly payrollImports: PayrollImportStateService,
+    private readonly entryImports: EntryImportStateService,
     private readonly postingNames: EmployeePostingNameService,
     private readonly reversals: JournalReversalService,
   ) {}
@@ -398,7 +400,7 @@ export class JournalAmendService {
         needsMisaReexport: isExported,
       },
     };
-    const { payrollImportId, reversesEntryId } = entry;
+    const { reversesEntryId } = entry;
     if (reversesEntryId !== null) {
       const restored = await this.reversals.restoreOriginal(tx, actor, {
         originalId: reversesEntryId,
@@ -407,16 +409,22 @@ export class JournalAmendService {
       });
       return [auditEntry, restored];
     }
-    // Data-design 3.15: the last entry of a payroll import takes the import with it.
-    return payrollImportId === null
-      ? [auditEntry]
-      : [
-          auditEntry,
-          ...(await this.payrollImports.followCancellation(tx, actor, {
-            id: payrollImportId,
-            reason,
-          })),
-        ];
+    return [auditEntry, ...(await this.followImport(tx, actor, entry, reason))];
+  }
+
+  /** Data-design 3.15: the last entry of an import takes the import with it (1307-q2). */
+  private async followImport(
+    tx: TTx,
+    actor: IAmendActor,
+    { payrollImportId, entryImportId }: Pick<TAmendEntry, 'payrollImportId' | 'entryImportId'>,
+    reason: string,
+  ): Promise<IAuditEntry[]> {
+    if (payrollImportId !== null) {
+      return this.payrollImports.followCancellation(tx, actor, { id: payrollImportId, reason });
+    }
+    return entryImportId === null
+      ? []
+      : this.entryImports.followCancellation(tx, actor, { id: entryImportId, reason });
   }
 
   /**

@@ -11,8 +11,9 @@ export interface IEntryImportCounts {
 
 /**
  * "Vòng đời" of UC 4.17, worked out from the entries each time, so that nothing has to follow them:
- * an entry posted, cancelled or deleted by itself is enough. An entry that has a number was posted,
- * whatever became of it; an import with no entry left is a draft one.
+ * an entry posted or deleted by itself is enough. An entry that has a number was posted, whatever
+ * became of it; an import with no entry left is a draft one. Only a cancelled import is marked as
+ * such, which one whose entries were all taken away one by one is too (`EntryImportStateService`).
  */
 export const findEntryImportStatus = ({
   cancelledAt,

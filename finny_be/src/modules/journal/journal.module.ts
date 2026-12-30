@@ -30,6 +30,7 @@ import { DocumentSequenceLockService } from './document-sequence-lock.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import { EntryImportLinesService } from './entry-import-lines.service';
 import { EntryImportPayrollService } from './entry-import-payroll.service';
+import { EntryImportStateService } from './entry-import-state.service';
 import { GeneralJournalController } from './general-journal.controller';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalAccessService } from './journal-access.service';
@@ -158,6 +159,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalEntryCheckService,
     EntryImportLinesService,
     EntryImportPayrollService,
+    EntryImportStateService,
     JournalEntryReadService,
     JournalDraftWriterService,
     JournalDraftSaveService,
@@ -250,6 +252,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalDraftDeletionService,
     EntryImportLinesService,
     EntryImportPayrollService,
+    EntryImportStateService,
     LedgerNightlyCheckService,
     PartnerEntriesService,
     PartnerMergeScopeService,

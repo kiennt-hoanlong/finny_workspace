@@ -3,6 +3,7 @@ import {
   EAuditModule,
   EAuditObjectType,
   EEntryImportStatus,
+  EJournalEntryStatus,
   IEntryImportPosting,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
@@ -12,8 +13,11 @@ import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
 import { describeChangeActor } from '../audit-log/change-actor';
 import { valuesOf } from '../audit-log/record-history.rules';
+import { ENTRIES_WITH_ROWS_OF } from './entry-import-known';
 import { readLoggedPosting } from './entry-import-posting.rules';
 import { entryImportErrors } from './entry-import.errors';
+import { countImportEntries } from './import-entry-counts';
+import { isImportUndone } from './import-state.rules';
 
 type TTx = Prisma.TransactionClient;
 
@@ -38,7 +42,8 @@ export interface ILockedEntryImport {
 interface IEntryImportCancellation {
   /** Where the import stood. */
   status: EEntryImportStatus;
-  reason: string;
+  /** `null` when its last draft was deleted, which asks for none. */
+  reason: string | null;
   cancelledEntryCount: number;
   deletedDraftCount: number;
   /** The entries its merged rows stay in, by name. */
@@ -48,7 +53,7 @@ interface IEntryImportCancellation {
 /**
  * The row of an import, held while its entries are acted on together. Where the import stands is told
  * by its entries (`findEntryImportStatus`): the row only says who posted them last and who cancelled
- * it, and its version goes up each time.
+ * it, by "Hủy lần nhập" or with the last of its entries (1307-q2), and its version goes up each time.
  */
 @Injectable()
 export class EntryImportStateService {
@@ -165,6 +170,58 @@ export class EntryImportStateService {
       before: { status, version },
       after: { status: EEntryImportStatus.Cancelled, reason, ...done },
     };
+  }
+
+  /** An entry of the import was cancelled on its own, for `reason`. */
+  async followCancellation(
+    tx: TTx,
+    actor: IEntryImportActor,
+    { id, reason }: { id: string; reason: string },
+  ): Promise<IAuditEntry[]> {
+    const held = await this.find(tx, actor.companyId, id);
+    if (held === null || !(await this.isUndone(tx, actor.companyId, held))) {
+      return [];
+    }
+    const done = { cancelledEntryCount: 1, deletedDraftCount: 0, keptIn: [] };
+    return [
+      await this.cancel(tx, actor, held, { status: EEntryImportStatus.Posted, reason, ...done }),
+    ];
+  }
+
+  /** A draft of the import was deleted on its own; `held` since before it was. */
+  async followDeletion(
+    tx: TTx,
+    actor: IEntryImportActor,
+    held: ILockedEntryImport,
+  ): Promise<IAuditEntry[]> {
+    if (!(await this.isUndone(tx, actor.companyId, held))) {
+      return [];
+    }
+    const status = EEntryImportStatus.PartlyPosted;
+    const done = { cancelledEntryCount: 0, deletedDraftCount: 1, keptIn: [] };
+    return [await this.cancel(tx, actor, held, { status, reason: null, ...done })];
+  }
+
+  /**
+   * Whether nothing is left of it to cancel. Rows of its file that are still in the draft of another
+   * making are: "Hủy lần nhập" is there to take them out.
+   */
+  private async isUndone(
+    tx: TTx,
+    companyId: string,
+    { id, cancelledAt }: ILockedEntryImport,
+  ): Promise<boolean> {
+    if (cancelledAt !== null) {
+      return false;
+    }
+    const counts = await countImportEntries(tx, { companyId, entryImportId: id });
+    if (!isImportUndone(counts)) {
+      return false;
+    }
+    const withRows = await tx.journalEntry.count({
+      where: { companyId, status: EJournalEntryStatus.Draft, ...ENTRIES_WITH_ROWS_OF(id) },
+    });
+    return withRows === 0;
   }
 
   /** How many entries the cancellation of the import cancelled, as it logged it. */

@@ -97,3 +97,11 @@ export const findKnownEntries = async (
   }
   return known;
 };
+
+/** The entries that took rows of an import: typed by hand, or of another import. */
+export const ENTRIES_WITH_ROWS_OF = (entryImportId: string) =>
+  ({
+    lines: { some: { entryImportId } },
+    // `not` alone leaves out the entries of no import.
+    OR: [{ entryImportId: null }, { entryImportId: { not: entryImportId } }],
+  }) satisfies Prisma.JournalEntryWhereInput;

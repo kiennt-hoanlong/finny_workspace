@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { composeImportMerge } from './entry-import-draft.rules';
+import { ENTRIES_WITH_ROWS_OF } from './entry-import-known';
 import { toImportLineRows } from './entry-import-line-rows';
 import { IMergedImportEntry } from './entry-import-plan.rules';
 import { IEntryImportCheckedRow } from './entry-import-row.rules';
@@ -53,14 +54,6 @@ const toPlacedLine = (line: TTargetLine) => ({
   contraAccountText: line.contraAccountText,
   entryImportId: line.entryImportId,
 });
-
-/** The entries that took rows of an import: typed by hand, or of another import. */
-export const ENTRIES_WITH_ROWS_OF = (entryImportId: string) =>
-  ({
-    lines: { some: { entryImportId } },
-    // `not` alone leaves out the entries of no import.
-    OR: [{ entryImportId: null }, { entryImportId: { not: entryImportId } }],
-  }) satisfies Prisma.JournalEntryWhereInput;
 
 /** What `takeOut` did, for the log of the import. */
 export interface ITakenOutRows {

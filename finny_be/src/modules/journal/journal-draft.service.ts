@@ -25,6 +25,7 @@ import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
+import { EntryImportStateService } from './entry-import-state.service';
 import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
 import { JournalDraftDeletionService } from './journal-draft-deletion.service';
 import {
@@ -87,6 +88,7 @@ export class JournalDraftService {
     private readonly deletion: JournalDraftDeletionService,
     private readonly payrollPosting: PayrollImportPostingService,
     private readonly payrollState: PayrollImportStateService,
+    private readonly entryImports: EntryImportStateService,
   ) {}
 
   async create(
@@ -121,9 +123,9 @@ export class JournalDraftService {
 
   /**
    * QT-20: only a draft without a number, at the version read. The `deleteMany` decides; the read
-   * before it only gives the audit log what was deleted, and the payroll import the draft is of
-   * (UC 4.16, 5d), whose row is held first as by whoever posts it, and which may go with its last
-   * draft. Asked again by whoever deleted it, it is done (FIN-01 mục 6 dòng 7).
+   * before it only gives the audit log what was deleted, and the import the draft is of (UC 4.16 and
+   * UC 4.17, 5d), whose row is held first as by whoever posts it, and which may go with its last
+   * draft (1307-q2). Asked again by whoever deleted it, it is done (FIN-01 mục 6 dòng 7).
    */
   async remove(request: IDraftRequest, id: string, version: number): Promise<void> {
     const { user, audit } = request;
@@ -134,11 +136,7 @@ export class JournalDraftService {
         where: { id, companyId },
         select: SAVED_DRAFT_SELECT,
       });
-      const payrollImportId = before?.payrollImportId ?? null;
-      const payrollImport =
-        payrollImportId === null
-          ? null
-          : await this.payrollState.find(tx, companyId, payrollImportId);
+      const followImport = await this.holdImport(tx, actor, before);
       const deleted = await tx.journalEntry.deleteMany({
         where: { id, companyId, version, status: EJournalEntryStatus.Draft, entryNumber: null },
       });
@@ -149,15 +147,29 @@ export class JournalDraftService {
         }
         throw await this.explainRefusal(tx, actor, id);
       }
-      const importAudits =
-        payrollImport === null
-          ? []
-          : await this.payrollState.followDeletion(tx, actor, payrollImport);
       return {
         result: undefined,
-        auditEntries: [...this.deletion.composeAudits(actor, before), ...importAudits],
+        auditEntries: [...this.deletion.composeAudits(actor, before), ...(await followImport())],
       };
     });
+  }
+
+  /** Holds the import of a draft; the answer says what became of it once the draft is deleted. */
+  private async holdImport(
+    tx: TTx,
+    actor: IDraftActor,
+    draft: Pick<TSavedEntry, 'payrollImportId' | 'entryImportId'> | null,
+  ): Promise<() => Promise<IAuditEntry[]>> {
+    const { payrollImportId = null, entryImportId = null } = draft ?? {};
+    if (payrollImportId !== null) {
+      const held = await this.payrollState.find(tx, actor.companyId, payrollImportId);
+      return async () => (held === null ? [] : this.payrollState.followDeletion(tx, actor, held));
+    }
+    const held =
+      entryImportId === null
+        ? null
+        : await this.entryImports.find(tx, actor.companyId, entryImportId);
+    return async () => (held === null ? [] : this.entryImports.followDeletion(tx, actor, held));
   }
 
   /** "Ghi sổ" on the page of a draft: posts it, then answers it as its author now reads it. */
