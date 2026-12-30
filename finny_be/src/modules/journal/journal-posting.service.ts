@@ -19,6 +19,8 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { fromDateColumn } from '../../database/date-column';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
+import { EntryImportLinesService } from './entry-import-lines.service';
+import { keepMarksOfBoxes } from './entry-import-mark.rules';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
@@ -115,6 +117,7 @@ export class JournalPostingService {
     private readonly reversalNotice: JournalReversalNoticeService,
     private readonly postingNames: EmployeePostingNameService,
     private readonly restatement: JournalRestatementService,
+    private readonly importLines: EntryImportLinesService,
   ) {}
 
   /** The posting itself: route 2.1, and the second transaction of "Lưu và ghi sổ" (5.3). */
@@ -169,6 +172,9 @@ export class JournalPostingService {
       throw journalEntryErrors.postBlocked(issues);
     }
     const numbers = await this.giveNumbers(tx, actor, entry, facts.numbering);
+    // UC 4.17, 5d: the lines from a file of the old books get the due dates it left out.
+    const dueDates = await this.importLines.findDueDates(tx, actor.companyId, [entry]);
+    await this.importLines.writeDueDates(tx, dueDates);
     // Step 7: what the line pointed to when it was posted, kept for good.
     await this.keepPostingValues(tx, entry, facts.references);
     const lines = await tx.journalEntryLine.findMany({
@@ -460,12 +466,19 @@ export class JournalPostingService {
             lookup: document,
             posting: true,
           });
+    const markIssues = await this.importLines.findMarkIssues(tx, [entry]);
     return sortJournalIssues(
-      mergeDocumentInfoIssues([
-        ...entryIssues,
-        ...restatementIssues.map((issue) => ({ ...issue, severity: EJournalIssueSeverity.Error })),
-        ...numberIssues,
-      ]),
+      keepMarksOfBoxes(
+        mergeDocumentInfoIssues([
+          ...entryIssues,
+          ...restatementIssues.map((issue) => ({
+            ...issue,
+            severity: EJournalIssueSeverity.Error,
+          })),
+          ...numberIssues,
+          ...(markIssues.get(entry.id) ?? []),
+        ]),
+      ),
     );
   }
 
@@ -507,6 +520,7 @@ export class JournalPostingService {
         ...number,
         entryId: entry.id,
         origin: entry.origin,
+        documentDate: day,
         partnerIds: partnerIdsOf(entry),
       });
       notices.push(...composeRepeatedNumberNotices(repeats, number));

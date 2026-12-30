@@ -1,4 +1,5 @@
 import {
+  CATCH_UP_LAST_DAY,
   EApiErrorCode,
   EJournalIssueCode,
   EJournalIssueSeverity,
@@ -14,6 +15,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
+import { toDateColumn } from '../../database/date-column';
 import {
   composeCycle,
   composeIssuedRange,
@@ -21,11 +23,13 @@ import {
   composeOpeningLastIssued,
   formatSequenceNumber,
   INumberAsker,
+  INumberedEntry,
   INumberHolder,
   INumberingCycle,
   INumberingLookup,
   INumberingRule,
   INumberUse,
+  isNumberKept,
   readSequenceNumber,
 } from './journal-numbering.rules';
 import { LedgerCatalogService } from './ledger-catalog.service';
@@ -80,10 +84,8 @@ export interface IHeldDocumentNumber {
   postedBefore?: Date;
 }
 
-/** The number an entry of `origin` with these partners has, or wants. */
-export interface IAskedDocumentNumber extends IHeldDocumentNumber, INumberAsker {
-  origin: JournalEntryOrigin;
-}
+/** The number an entry with these partners has, or wants. */
+export interface IAskedDocumentNumber extends IHeldDocumentNumber, INumberAsker, INumberedEntry {}
 
 export interface IIssuedDocumentNumber {
   sequenceId: string;
@@ -132,16 +134,27 @@ const HELD_NUMBERS_BATCH = 200;
 /**
  * The entries that hold a document number: those in the books, and the reversed or cancelled ones
  * whose number the system gave. A number typed is free again once its entry is reversed or
- * cancelled: the one made again has it. Only entries made by hand: a payroll import or a source
- * voucher numbers its own documents (M-01).
+ * cancelled: the one made again has it. Only the entries `isNumberKept` tells.
  */
 const HOLDS_NUMBER = {
-  origin: JournalEntryOrigin.MANUAL,
-  OR: [
-    { status: JournalEntryStatus.POSTED },
+  AND: [
     {
-      status: { in: [JournalEntryStatus.REVERSED, JournalEntryStatus.CANCELLED] },
-      documentNumberSource: DocumentNumberSource.SYSTEM,
+      OR: [
+        { origin: JournalEntryOrigin.MANUAL },
+        {
+          origin: JournalEntryOrigin.ENTRY_IMPORT,
+          documentDate: { gt: toDateColumn(CATCH_UP_LAST_DAY) },
+        },
+      ],
+    },
+    {
+      OR: [
+        { status: JournalEntryStatus.POSTED },
+        {
+          status: { in: [JournalEntryStatus.REVERSED, JournalEntryStatus.CANCELLED] },
+          documentNumberSource: DocumentNumberSource.SYSTEM,
+        },
+      ],
     },
   ],
 } satisfies Prisma.JournalEntryWhereInput;
@@ -201,8 +214,9 @@ export class JournalNumberingService {
   /**
    * The issues of a document number that only the database can tell (QT-09 c, QT-10 g and i), to
    * merge with those of `findPostingIssues` and sort with `sortJournalIssues`:
-   * - a number typed on an entry made by hand that another entry in the books of the same type and
-   *   cycle carries, unless each is of other partners (`findNumberUse`): DOCUMENT_NUMBER_DUPLICATE;
+   * - a number typed on an entry `isNumberKept` tells that another one in the books of the same type
+   *   and cycle carries, unless each is of other partners (`findNumberUse`):
+   *   DOCUMENT_NUMBER_DUPLICATE;
    * - a number typed that has the shape of the sequence and is beyond its last number:
    *   DOCUMENT_NUMBER_EXCEEDS_SEQUENCE;
    * - a number the system has to give from a closed sequence: DOCUMENT_SEQUENCE_CLOSED;
@@ -230,6 +244,7 @@ export class JournalNumberingService {
     const { takenBy } = await this.findNumberUse(tx, companyId, {
       entryId: check.entryId,
       origin: check.origin,
+      documentDate,
       documentTypeId: check.documentTypeId,
       cycleKey: cycle.key,
       documentNumber: typed,
@@ -495,18 +510,19 @@ export class JournalNumberingService {
   }
 
   /**
-   * QT-09 c: who refuses the number to the entry, or whom to tell of. Only entries made by hand take
-   * part: a payroll import or a source voucher numbers its own documents (M-01). The database holds
-   * apart only the numbers the system gave (`journal_entries_system_document_number_key`): a write
-   * asks this under the lock of the books, where no other entry takes the number meanwhile.
+   * QT-09 c: who refuses the number to the entry, or whom to tell of. Only the entries `isNumberKept`
+   * tells take part. The database holds apart only the numbers the system gave to those made by hand
+   * (`journal_entries_system_document_number_key`): a write asks this under the lock of the books,
+   * where no other entry takes the number meanwhile.
    */
   async findNumberUse(
     tx: TTx,
     companyId: string,
-    { origin, partnerIds, postedPartnerIds, ...held }: IAskedDocumentNumber,
+    { origin, documentDate, partnerIds, postedPartnerIds, ...held }: IAskedDocumentNumber,
   ): Promise<INumberUse> {
-    const holders =
-      origin === JournalEntryOrigin.MANUAL ? await this.findNumberHolders(tx, companyId, held) : [];
+    const holders = isNumberKept({ origin, documentDate })
+      ? await this.findNumberHolders(tx, companyId, held)
+      : [];
     if (holders.length === 0) {
       return { takenBy: null, repeats: null };
     }

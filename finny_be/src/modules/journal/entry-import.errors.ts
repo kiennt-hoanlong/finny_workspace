@@ -46,6 +46,15 @@ export const entryImportErrors = {
       'No such import of entries at the working company',
     ),
 
+  /** MSG-CHUNG-10. `mentions`: the file, who deleted the import, their role or '', when. */
+  removed: (mentions: string[]): AppException =>
+    new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.EntryImportRemoved,
+      'The import was deleted since it was read',
+      { mentions },
+    ),
+
   /** MSG-CHUNG-04: somebody did it already, or changed what it is about. */
   stale: (): AppException =>
     new AppException(

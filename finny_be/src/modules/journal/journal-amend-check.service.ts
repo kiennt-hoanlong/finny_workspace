@@ -39,6 +39,7 @@ interface IReversedEntry {
   entryNumber: string | null;
   origin: EJournalEntryOrigin;
   postingDate: Date;
+  documentDate: Date | null;
   documentTypeId: string | null;
   documentCycleKey: string | null;
   documentNumber: string | null;
@@ -73,6 +74,7 @@ export const AMEND_TARGET_SELECT = {
       entryNumber: true,
       origin: true,
       postingDate: true,
+      documentDate: true,
       documentTypeId: true,
       documentCycleKey: true,
       documentNumber: true,
@@ -192,14 +194,15 @@ export class JournalAmendCheckService {
     companyId: string,
     original: IReversedEntry,
   ): Promise<ITakenNumber | null> {
-    const { id, entryNumber, origin, documentTypeId, documentCycleKey, documentNumber, lines } =
-      original;
+    const { id, entryNumber, origin, documentDate, lines } = original;
+    const { documentTypeId, documentCycleKey, documentNumber } = original;
     if (documentTypeId === null || documentCycleKey === null || documentNumber === null) {
       return null;
     }
     const { takenBy } = await this.numbering.findNumberUse(db, companyId, {
       entryId: id,
       origin,
+      documentDate: documentDate === null ? null : fromDateColumn(documentDate),
       documentTypeId,
       cycleKey: documentCycleKey,
       documentNumber,

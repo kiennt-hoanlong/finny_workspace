@@ -15,7 +15,7 @@ export const CASH_FLOW_SOURCE_LINE_SELECT = {
   partnerId: true,
 } satisfies Prisma.JournalEntryLineSelect;
 
-type TSavedSourceLine = Prisma.JournalEntryLineGetPayload<{
+export type TSavedSourceLine = Prisma.JournalEntryLineGetPayload<{
   select: typeof CASH_FLOW_SOURCE_LINE_SELECT;
 }>;
 

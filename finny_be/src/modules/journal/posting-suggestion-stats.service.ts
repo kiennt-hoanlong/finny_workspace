@@ -12,6 +12,9 @@ interface IStatWrite {
   at: Date;
 }
 
+/** The entries a suggestion is learnt from: made by hand, or in the old books (UC 4.17). */
+const COUNTED_ORIGINS = [EJournalEntryOrigin.Manual, EJournalEntryOrigin.EntryImport];
+
 /** What an entry does to the statistics. */
 export interface IStatChange extends IStatWrite {
   entryId: string;
@@ -57,8 +60,8 @@ const toStatEntry = ({ description, lines }: TStatEntry) => ({
  * the transaction of the write that posts, undoes or amends the entry, under the lock of the books
  * of the company: no other write of the company counts at the same time.
  *
- * Only a normal entry made by hand counts. Taking away keeps `lastUsedAt` (what it was before
- * cannot be told) and removes a pair no longer used.
+ * Only a normal entry of `COUNTED_ORIGINS` counts. Taking away keeps `lastUsedAt` (what it was
+ * before cannot be told) and removes a pair no longer used.
  */
 @Injectable()
 export class PostingSuggestionStatsService {
@@ -73,7 +76,7 @@ export class PostingSuggestionStatsService {
         companyId,
         id: { in: [...entryIds] },
         kind: EJournalEntryKind.Normal,
-        origin: EJournalEntryOrigin.Manual,
+        origin: { in: COUNTED_ORIGINS },
       },
       select: STAT_ENTRY_SELECT,
     });

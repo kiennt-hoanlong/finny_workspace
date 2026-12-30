@@ -1,13 +1,21 @@
-import { IJournalEntryImportOrigin, TJournalEntryImportMark } from '@finny/shared';
+import { IJournalEntryImportOrigin, IJournalIssue, TJournalEntryImportMark } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { fromDateColumn, toDateColumn } from '../../database/date-column';
+import { toAppliedCreditDays } from '../partners/partner-credit-days.rules';
+import { ACCOUNTS_WITH_CREDIT_DAYS, composeImportDueDate } from './entry-import-due-date.rules';
 import {
+  blocksPosting,
   canDismissMark,
   IMarkedEntry,
   isMarkStanding,
   ISavedImportMark,
+  TMarkPlace,
+  toMarkIssue,
 } from './entry-import-mark.rules';
 import { importParamsSchema } from './entry-import-saved.rules';
+import type { TSavedEntry } from './journal-entry-saved';
+import { sideOfLine } from './journal-issue.line.rules';
 
 type TTx = Prisma.TransactionClient;
 
@@ -62,6 +70,52 @@ export interface IImportedEntry extends IMarkedEntry {
   entryImportId: string | null;
 }
 
+const CREDIT_DAYS = { receivableCreditDays: true, payableCreditDays: true } as const;
+
+const termsSelectOf = (companyId: string) =>
+  ({
+    ...CREDIT_DAYS,
+    companySettings: { where: { companyId }, select: CREDIT_DAYS },
+  }) satisfies Prisma.PartnerSelect;
+
+type TTermsRow = Prisma.PartnerGetPayload<{ select: ReturnType<typeof termsSelectOf> }>;
+
+const toTerms = ({ companySettings: [setting], ...partner }: TTermsRow) =>
+  toAppliedCreditDays(setting, partner);
+
+/** Due dates given to lines that had none, by line. */
+export type TImportDueDates = ReadonlyMap<string, Date>;
+
+export const withDueDates = (entry: TSavedEntry, dueDates: TImportDueDates): TSavedEntry => ({
+  ...entry,
+  lines: entry.lines.map((line) => ({ ...line, dueDate: dueDates.get(line.id) ?? line.dueDate })),
+});
+
+/** Those of the lines of these entries. */
+export const pickDueDates = (
+  entries: readonly TSavedEntry[],
+  dueDates: TImportDueDates,
+): TImportDueDates => {
+  const lineIds = new Set(entries.flatMap(({ lines }) => lines.map(({ id }) => id)));
+  return new Map([...dueDates].filter(([lineId]) => lineIds.has(lineId)));
+};
+
+const isFromFile = ({ entryImportId, lines }: TSavedEntry): boolean =>
+  entryImportId !== null || lines.some(({ entryImportRow }) => entryImportRow !== null);
+
+/** Where the checks of a posting place a line. */
+const findPlace = ({ lines }: TSavedEntry, lineId: string | null): TMarkPlace => {
+  const index = lines.findIndex(({ id }) => id === lineId);
+  const line = lines[index];
+  if (line === undefined) {
+    return {};
+  }
+  const { pairNo } = line;
+  const side = sideOfLine({ debit: line.debit.toNumber(), credit: line.credit.toNumber() });
+  const lineNo = index + 1;
+  return pairNo === null || side === null ? { lineNo } : { lineNo, pairNo, side };
+};
+
 /** The file of a line merged into the entry; `null` for its own, and for one that is gone. */
 export const findOtherFileName = (
   line: Pick<NonNullable<TMarkRow['line']>, 'entryImport' | 'entryImportId'> | null,
@@ -100,6 +154,89 @@ export class EntryImportLinesService {
       ),
       marks: marks.filter(({ lineId }) => lineId === null || visibleLineIds.has(lineId)),
     };
+  }
+
+  /**
+   * 5a: the marks that keep drafts from being posted, by draft. A draft none of whose lines came
+   * from a file has none. In a posting, call it once the drafts are held: so are their marks.
+   */
+  async findMarkIssues(
+    db: TTx,
+    entries: readonly TSavedEntry[],
+  ): Promise<Map<string, IJournalIssue[]>> {
+    const drafts = new Map(entries.filter(isFromFile).map((entry) => [entry.id, entry]));
+    if (drafts.size === 0) {
+      return new Map();
+    }
+    const rows = await db.entryImportMark.findMany({
+      where: { journalEntryId: { in: [...drafts.keys()] }, dismissedAt: null },
+      select: { ...IMPORT_MARK_SELECT, journalEntryId: true },
+    });
+    const issues = new Map<string, IJournalIssue[]>();
+    for (const { journalEntryId, ...row } of rows) {
+      const draft = drafts.get(journalEntryId);
+      const mark = toSavedMark(row);
+      if (draft === undefined || !blocksPosting(mark) || !isMarkStanding(mark, draft)) continue;
+      const issue = toMarkIssue(mark, findPlace(draft, row.lineId));
+      issues.set(journalEntryId, [...(issues.get(journalEntryId) ?? []), issue]);
+    }
+    return issues;
+  }
+
+  /**
+   * "Hạn thanh toán của dòng nhập bù": what the lines from a file with no due date get when they are
+   * posted. The partner goes by the terms of the one it was merged into. A posting makes the
+   * checksum of the entry with them, and writes them with `writeDueDates`.
+   */
+  async findDueDates(
+    db: TTx,
+    companyId: string,
+    entries: readonly TSavedEntry[],
+  ): Promise<TImportDueDates> {
+    const entryIds = entries.filter(isFromFile).map(({ id }) => id);
+    if (entryIds.length === 0) {
+      return new Map();
+    }
+    const terms = termsSelectOf(companyId);
+    const lines = await db.journalEntryLine.findMany({
+      where: {
+        journalEntryId: { in: entryIds },
+        entryImportRow: { not: null },
+        dueDate: null,
+        account: { OR: ACCOUNTS_WITH_CREDIT_DAYS.map((code) => ({ code: { startsWith: code } })) },
+      },
+      select: {
+        id: true,
+        account: { select: { code: true } },
+        partner: { select: { ...terms, mergedInto: { select: terms } } },
+        journalEntry: { select: { postingDate: true, documentDate: true } },
+      },
+    });
+    return new Map(
+      lines.map(({ id, account, partner, journalEntry: { postingDate, documentDate } }) => {
+        const kept = partner?.mergedInto ?? partner;
+        const dueDate = composeImportDueDate({
+          accountCode: account.code,
+          postingDate: fromDateColumn(postingDate),
+          documentDate: documentDate === null ? null : fromDateColumn(documentDate),
+          terms: kept === null ? null : toTerms(kept),
+        });
+        return [id, toDateColumn(dueDate)];
+      }),
+    );
+  }
+
+  /** One statement, however many lines there are. */
+  async writeDueDates(tx: TTx, dueDates: TImportDueDates): Promise<void> {
+    if (dueDates.size === 0) {
+      return;
+    }
+    const days = [...dueDates.values()].map(fromDateColumn);
+    await tx.$executeRaw`
+      UPDATE "journal_entry_lines" AS "line"
+      SET "dueDate" = "due"."day"::date
+      FROM UNNEST(${[...dueDates.keys()]}::text[], ${days}::text[]) AS "due" ("id", "day")
+      WHERE "line"."id" = "due"."id"`;
   }
 
   private async findStandingMarks(

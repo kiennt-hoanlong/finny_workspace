@@ -16,7 +16,10 @@ import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
-/** What the catalogues said of all the drafts under their locks (data-design 5.2 step 3). */
+/**
+ * What the catalogues said of all the drafts: under their locks for a posting (data-design 5.2 step
+ * 3), as they were for whoever only asks what would keep them from it.
+ */
 export interface IBatchFacts {
   /** By id, open or not. */
   periods: ReadonlyMap<string, IPostingPeriod>;
@@ -38,23 +41,32 @@ export interface IBatchFacts {
 export class JournalBatchFactsService {
   constructor(private readonly catalog: LedgerCatalogService) {}
 
-  /** In the order of D-01: periods, accounts, fund sources, numbering rules. */
-  async lock(tx: TTx, companyId: string, drafts: readonly TSavedEntry[]): Promise<IBatchFacts> {
-    const periods = await this.catalog.lockPeriods(
-      tx,
-      companyId,
-      uniqueIds(drafts.map(({ periodId }) => periodId)),
-    );
+  /** With `lock`, in the order of D-01: periods, accounts, fund sources, numbering rules. */
+  async read(
+    tx: TTx,
+    companyId: string,
+    drafts: readonly TSavedEntry[],
+    { lock }: { lock: boolean },
+  ): Promise<IBatchFacts> {
+    const periods = lock
+      ? await this.catalog.lockPeriods(
+          tx,
+          companyId,
+          uniqueIds(drafts.map(({ periodId }) => periodId)),
+        )
+      : await this.catalog.readCompanyPeriods(tx, companyId);
     const lines = drafts.flatMap((draft) => draft.lines);
     const accounts = await this.catalog.readAccounts(
       tx,
       companyId,
       uniqueIds(lines.map(({ accountId }) => accountId)),
-      { lock: true },
+      { lock },
     );
     const cashSourceIds = uniqueIds(lines.map(({ fundSourceId }) => fundSourceId));
-    await this.catalog.lockCashSources(tx, companyId, cashSourceIds);
-    const numbering = await this.lockNumbering(tx, companyId, drafts);
+    if (lock) {
+      await this.catalog.lockCashSources(tx, companyId, cashSourceIds);
+    }
+    const numbering = await this.readNumbering(tx, companyId, drafts, { lock });
     const references = await this.catalog.readLineReferences(tx, companyId, {
       partnerIds: uniqueIds(lines.map(({ partnerId }) => partnerId)),
       employeeIds: uniqueIds(lines.map(({ employeeId }) => employeeId)),
@@ -87,11 +99,12 @@ export class JournalBatchFactsService {
     };
   }
 
-  /** Each posting date and each document asked once, all the rules held by one statement. */
-  private async lockNumbering(
+  /** Each posting date and each document asked once, all the rules read by one statement. */
+  private async readNumbering(
     tx: TTx,
     companyId: string,
     drafts: readonly TSavedEntry[],
+    { lock }: { lock: boolean },
   ): Promise<Pick<IBatchFacts, 'entryNumbering' | 'documentNumbering'>> {
     const entryAsks = new Map<string, INumberingAsk>();
     const documentAsks = new Map<string, INumberingAsk>();
@@ -108,7 +121,7 @@ export class JournalBatchFactsService {
       tx,
       companyId,
       [...entryAsks.values(), ...documentAsks.values()],
-      { lock: true },
+      { lock },
     );
     const answer = (keys: Iterable<string>, from: number): Map<string, INumberingLookup> =>
       new Map(

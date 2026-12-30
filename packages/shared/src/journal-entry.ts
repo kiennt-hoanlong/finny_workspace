@@ -240,6 +240,12 @@ export const EJournalIssueCode = {
   LineTextTooLong: 'LINE_TEXT_TOO_LONG',
   /** FIN-02 QT-37: no foreign-currency entry until the company has its default rate bank. */
   RateBankDefaultMissing: 'RATE_BANK_DEFAULT_MISSING',
+  /**
+   * UC 4.17, 5a: the file the entry comes from named something Finny could not take, and nobody has
+   * answered for it since. In place of what is said of an empty box. `field`: the box; `params.mark`:
+   * an `EEntryImportMarkCode`, whose own params are the others.
+   */
+  ImportMarkStanding: 'IMPORT_MARK_STANDING',
 } as const;
 
 export type EJournalIssueCode = (typeof EJournalIssueCode)[keyof typeof EJournalIssueCode];

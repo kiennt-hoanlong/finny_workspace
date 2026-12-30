@@ -28,6 +28,7 @@ import {
   JournalAccessService,
   seesPayroll,
 } from './journal-access.service';
+import { ORIGINS_WITH_IMPORT_FILE } from './journal-attachment.rules';
 import { journalEntryErrors } from './journal-entry.errors';
 import { PAYABLE_TO_EMPLOYEES } from './journal-payroll.rules';
 import { entrySearchSql } from './journal-search.sql';
@@ -148,7 +149,7 @@ const rowsSql = ({
         e."documentDate", e."description", e."origin", e."postedAt", e."needsMisaReexport",
         e."isClosed", e."isLeftOpen", e."isEdited", e."isOriginalChanged",
         (NOT ${hasRowSql(books.files)}
-          AND e."origin" <> ${PayrollImport}::"JournalEntryOrigin"
+          AND NOT e."origin"::text = ANY(${[...ORIGINS_WITH_IMPORT_FILE]})
           -- The rule of the company first, else the shared one; on from its day (FIN-02 QT-46).
           AND (COALESCE((
               SELECT r."attachmentRequired" AND (r."requiredSince" IS NULL

@@ -8,7 +8,7 @@ import {
   NUMBERING_PART_TOKENS,
   SUGGESTED_NUMBERING_FORMATS,
 } from '@finny/shared';
-import { NumberResetCycle } from '@prisma/client';
+import { JournalEntryOrigin, NumberResetCycle } from '@prisma/client';
 
 const SEQUENCE = NUMBERING_PART_TOKENS[ENumberingPart.Sequence];
 
@@ -274,6 +274,25 @@ const isTakenBy = (
   held.length === 0 ||
   partnerIds.length === 0 ||
   partnerIds.some((id) => held.includes(id));
+
+/** An entry, as far as its document number being kept from others goes. */
+export interface INumberedEntry {
+  origin: JournalEntryOrigin;
+  /** `YYYY-MM-DD`; `null` while it has none. */
+  documentDate: string | null;
+}
+
+/**
+ * QT-09 c: the entries whose document numbers are held against each other are those made by hand. A
+ * payroll import or a source voucher numbers its own documents (M-01), and a document of a file of
+ * the old books keeps the number it had there, whatever else has it (UC 4.17 bước 6). A draft of such
+ * a file dated after those books is as one made by hand: the sequences of Finny run by then.
+ */
+export const isNumberKept = ({ origin, documentDate }: INumberedEntry): boolean =>
+  origin === JournalEntryOrigin.MANUAL ||
+  (origin === JournalEntryOrigin.ENTRY_IMPORT &&
+    documentDate !== null &&
+    documentDate > CATCH_UP_LAST_DAY);
 
 /** Who wants a document number, as the check of repeated ones reads it. */
 export interface INumberAsker {

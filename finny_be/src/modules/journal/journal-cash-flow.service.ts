@@ -35,7 +35,11 @@ import {
   oppositeDirection,
   TCashFlowSource,
 } from './cash-flow-line.rules';
-import { CASH_FLOW_SOURCE_LINE_SELECT, toCashFlowSourceLine } from './cash-flow-source-line';
+import {
+  CASH_FLOW_SOURCE_LINE_SELECT,
+  toCashFlowSourceLine,
+  TSavedSourceLine,
+} from './cash-flow-source-line';
 import {
   applyCashFlowChoices,
   groupCashFlowParts,
@@ -111,7 +115,51 @@ export interface ICashFlowRebuild extends ICashFlowMapping {
   at: Date;
 }
 
+/** An entry posted with the others of its import. */
+export type TCashFlowPosted = { id: string } & Pick<
+  ICashFlowMapping,
+  'currencyCode' | 'templateId'
+>;
+
+/** The lines of an entry as saved, and its cash lines before they are built again. */
+interface ICashFlowContent {
+  lines: readonly TSavedSourceLine[];
+  before: ICashFlowBefore;
+}
+
+/** What the catalogues say of the money of one entry or more. */
+interface ICashFlowFacts {
+  table: ICashFlowMappingTable;
+  /** The partners that are companies of the group: `isInternalPartner`. */
+  internalIds: ReadonlySet<string>;
+  /** The line of B03 for exchange differences; `null` too when no entry has any. */
+  effectLineId: string | null;
+}
+
+/** An entry, as far as what the catalogues are asked for it goes. */
+interface ICashFlowAsk {
+  currencyCode: string;
+  lines: readonly ICashFlowSourceLine[];
+}
+
+const groupBy = <TRow>(
+  rows: readonly TRow[],
+  keyOf: (row: TRow) => string,
+): ReadonlyMap<string, TRow[]> => {
+  const groups = new Map<string, TRow[]>();
+  rows.forEach((row) => {
+    const key = keyOf(row);
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, [row]);
+    else group.push(row);
+  });
+  return groups;
+};
+
 const { Accountant, Auto } = ECashFlowIndicatorSource;
+
+/** How a posting treats what is there: nothing is chosen by it, and what was is kept. */
+const KEEP_CHOICES = { isReversal: false, choices: [], keepSavedChoices: true };
 
 /** What a group that is not split reports: chosen before, chosen now by the actor, or by nobody. */
 const composeReported = (
@@ -234,7 +282,9 @@ export class JournalCashFlowService {
     mapping: ICashFlowMapping,
     choices: readonly ICashFlowChoice[],
   ): Promise<ICashFlowLinePreview[]> {
-    const parts = await this.classifyParts(tx, companyId, lines, mapping);
+    const { currencyCode } = mapping;
+    const facts = await this.readFacts(tx, companyId, [{ currencyCode, lines }]);
+    const parts = this.classify(lines, mapping, facts);
     const groups = applyCashFlowChoices(groupCashFlowParts(parts), choices);
     const indicators = await this.catalog.readCashFlowIndicators(
       tx,
@@ -279,7 +329,67 @@ export class JournalCashFlowService {
       groups: await readCashFlowGroups(tx, { journalEntryId: entryId }),
       lines,
     };
-    const parts = await this.classifyParts(tx, companyId, lines.map(toCashFlowSourceLine), options);
+    const { currencyCode } = options;
+    const facts = await this.readFacts(tx, companyId, [
+      { currencyCode, lines: lines.map(toCashFlowSourceLine) },
+    ]);
+    const entry = { companyId, journalEntryId: entryId };
+    await this.add(tx, await this.replace(tx, entry, { lines, before }, options, facts));
+  }
+
+  /**
+   * Data-design 5.2 step 9 for the entries of an import posted together: `rebuild` for each, with one
+   * read of the lines, of the catalogues and of the cash lines there are, and one write of the new
+   * ones. Only a draft that was saved again has cash lines of before, and takes a statement of its own
+   * for each.
+   */
+  async rebuildMany(
+    tx: TTx,
+    companyId: string,
+    entries: readonly TCashFlowPosted[],
+    by: Pick<ICashFlowRebuild, 'actorId' | 'at'>,
+  ): Promise<void> {
+    const entryIds = entries.map(({ id }) => id);
+    const linesOf = groupBy(
+      await tx.journalEntryLine.findMany({
+        where: { journalEntryId: { in: entryIds } },
+        orderBy: { lineNo: 'asc' },
+        select: { ...CASH_FLOW_SOURCE_LINE_SELECT, journalEntryId: true },
+      }),
+      ({ journalEntryId }) => journalEntryId,
+    );
+    const groupsOf = groupBy(
+      await readCashFlowGroups(tx, { journalEntryId: { in: entryIds } }),
+      ({ journalEntryId }) => journalEntryId,
+    );
+    const facts = await this.readFacts(
+      tx,
+      companyId,
+      entries.map(({ id, currencyCode }) => ({
+        currencyCode,
+        lines: (linesOf.get(id) ?? []).map(toCashFlowSourceLine),
+      })),
+    );
+    const created: Prisma.CashFlowLineCreateManyInput[] = [];
+    for (const { id, currencyCode, templateId } of entries) {
+      const lines = linesOf.get(id) ?? [];
+      const content = { lines, before: { groups: groupsOf.get(id) ?? [], lines } };
+      const options = { ...by, currencyCode, templateId, ...KEEP_CHOICES };
+      const entry = { companyId, journalEntryId: id };
+      created.push(...(await this.replace(tx, entry, content, options, facts)));
+    }
+    await this.add(tx, created);
+  }
+
+  /** The cash lines of an entry made what its lines ask for. Answers the new ones, still to add. */
+  private async replace(
+    tx: TTx,
+    entry: { companyId: string; journalEntryId: string },
+    { lines, before }: ICashFlowContent,
+    options: ICashFlowRebuild,
+    facts: ICashFlowFacts,
+  ): Promise<Prisma.CashFlowLineCreateManyInput[]> {
+    const parts = this.classify(lines.map(toCashFlowSourceLine), options, facts);
     const kept = options.keepSavedChoices
       ? findKeptGroups(
           parts,
@@ -298,7 +408,16 @@ export class JournalCashFlowService {
     const saved = before.groups
       .filter(({ journalLineId }) => lineIds.has(journalLineId))
       .flatMap((group) => group.parts);
-    await this.write(tx, { companyId, journalEntryId: entryId }, saved, identifyRows(rows, saved));
+    return this.write(tx, entry, saved, identifyRows(rows, saved));
+  }
+
+  private async add(
+    tx: TTx,
+    created: readonly Prisma.CashFlowLineCreateManyInput[],
+  ): Promise<void> {
+    if (created.length > 0) {
+      await tx.cashFlowLine.createMany({ data: [...created] });
+    }
   }
 
   /**
@@ -364,26 +483,48 @@ export class JournalCashFlowService {
     }
   }
 
-  /** The parts of the cash lines, each under the line of B03 the mapping gives it, with its mark. */
-  private async classifyParts(
+  /** One read of each catalogue for all the entries asked about. */
+  private async readFacts(
     tx: TTx,
     companyId: string,
-    lines: readonly ICashFlowSourceLine[],
-    { currencyCode, templateId, isReversal }: ICashFlowMapping,
-  ): Promise<IClassifiedCashFlowPart[]> {
-    const parts = splitCashFlowParts(lines);
+    asks: readonly ICashFlowAsk[],
+  ): Promise<ICashFlowFacts> {
+    const parts = asks.flatMap(({ lines }) => splitCashFlowParts(lines));
     const table = await this.catalog.readCashFlowMappings(tx, companyId, [
       ...new Set(parts.map(({ contraAccountId }) => contraAccountId)),
     ]);
     const internalIds = await this.findInternalPartners(tx, parts);
-    const classified = parts.map((part): IClassifiedCashFlowPart => {
+    const { B03 } = EReportTemplate;
+    const effectLineId = asks.some(({ currencyCode, lines }) =>
+      hasExchangeDifference(currencyCode, lines),
+    )
+      ? await this.reportLines.findLineId(tx, B03, EXCHANGE_EFFECT_LINE_CODE)
+      : null;
+    return { table, internalIds, effectLineId };
+  }
+
+  /** The parts of the cash lines, each under the line of B03 the mapping gives it, with its mark. */
+  private classify(
+    lines: readonly ICashFlowSourceLine[],
+    { currencyCode, templateId, isReversal }: ICashFlowMapping,
+    { table, internalIds, effectLineId }: ICashFlowFacts,
+  ): IClassifiedCashFlowPart[] {
+    const classified = splitCashFlowParts(lines).map((part): IClassifiedCashFlowPart => {
       const direction = isReversal ? oppositeDirection(part.direction) : part.direction;
       const found = classifyCashFlowPart({ ...part, direction }, table, templateId);
       const isInternal = part.contraPartnerId !== null && internalIds.has(part.contraPartnerId);
       return { ...part, ...found, isInternal, isByCurrencyRule: false };
     });
     return hasExchangeDifference(currencyCode, lines)
-      ? this.placeDifferences(tx, classified, lines, table)
+      ? placeExchangeDifferences(classified, {
+          dongAloneLineNos: new Set(
+            lines.filter(({ isDongAlone }) => isDongAlone).map(({ lineNo }) => lineNo),
+          ),
+          templateRowIds: new Set(
+            table.rows.filter(({ sampleEntryId }) => sampleEntryId !== null).map(({ id }) => id),
+          ),
+          effectLineId,
+        })
       : classified;
   }
 
@@ -403,34 +544,17 @@ export class JournalCashFlowService {
     return new Set(partners.map(({ id }) => id));
   }
 
-  private async placeDifferences(
-    tx: TTx,
-    parts: readonly IClassifiedCashFlowPart[],
-    lines: readonly ICashFlowSourceLine[],
-    { rows }: ICashFlowMappingTable,
-  ): Promise<IClassifiedCashFlowPart[]> {
-    const { B03 } = EReportTemplate;
-    return placeExchangeDifferences(parts, {
-      dongAloneLineNos: new Set(
-        lines.filter(({ isDongAlone }) => isDongAlone).map(({ lineNo }) => lineNo),
-      ),
-      templateRowIds: new Set(
-        rows.filter(({ sampleEntryId }) => sampleEntryId !== null).map(({ id }) => id),
-      ),
-      effectLineId: await this.reportLines.findLineId(tx, B03, EXCHANGE_EFFECT_LINE_CODE),
-    });
-  }
-
   /**
-   * The cash lines of the entry made `rows`. Two groups may trade their numbers, and no two parts
-   * share one, so those with another one now first go past every number a line of the entry can have.
+   * The cash lines of the entry made `rows`, but for the new ones, which it answers. Two groups may
+   * trade their numbers, and no two parts share one, so those with another one now first go past every
+   * number a line of the entry can have.
    */
   private async write(
     tx: TTx,
     entry: { companyId: string; journalEntryId: string },
     saved: readonly TCashFlowGroupLine[],
     rows: readonly ICashFlowRow[],
-  ): Promise<void> {
+  ): Promise<Prisma.CashFlowLineCreateManyInput[]> {
     const rowById = new Map(rows.map((row) => [row.id, row]));
     const goneIds = saved.map(({ id }) => id).filter((id) => !rowById.has(id));
     if (goneIds.length > 0) {
@@ -456,8 +580,6 @@ export class JournalCashFlowService {
         data: { ...data, groupNo, version: { increment: 1 } },
       });
     }
-    if (created.length > 0) {
-      await tx.cashFlowLine.createMany({ data: created });
-    }
+    return created;
   }
 }

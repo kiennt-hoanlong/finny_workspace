@@ -59,6 +59,7 @@ const FACTS: IEntryImportFacts = {
     ['entry-9', { id: 'entry-9', entryNumber: null, documentNumber: 'PC00005', status: Draft }],
   ]),
   hasPayrollImport: false,
+  lastPosting: null,
 };
 
 const detailOf = (canSeePayroll: boolean, facts: Partial<IEntryImportFacts> = {}) =>

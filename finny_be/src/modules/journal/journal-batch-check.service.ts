@@ -2,8 +2,9 @@ import { EDocumentNumberSource, EJournalIssueSeverity, IJournalIssue } from '@fi
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
+import { keepMarksOfBoxes } from './entry-import-mark.rules';
 import { IBatchFacts, JournalBatchFactsService } from './journal-batch-facts.service';
-import { JournalBatchNumberingService } from './journal-batch-numbering.service';
+import { IPassedDrafts, JournalBatchNumberingService } from './journal-batch-numbering.service';
 import { IPostingBatch, typedNumberOf } from './journal-batch.rules';
 import { mergeDocumentInfoIssues } from './journal-entry-draft.rules';
 import { toLineInput, toSavedReferences, TSavedEntry } from './journal-entry-saved';
@@ -42,11 +43,30 @@ export class JournalBatchCheckService {
    */
   async check(tx: TTx, companyId: string, batch: IPostingBatch): Promise<ICheckedBatch> {
     await this.posting.assertCompanyCanPost(tx, companyId);
-    const facts = await this.facts.lock(tx, companyId, batch.drafts);
+    const facts = await this.facts.read(tx, companyId, batch.drafts, { lock: true });
+    return this.tellApart(tx, companyId, batch, facts);
+  }
+
+  /**
+   * Why each draft would be refused as things are, for whoever reads its import. It holds nothing,
+   * and what would refuse all of them at once is not asked: no draft is completed for that.
+   */
+  async findRefused(tx: TTx, companyId: string, batch: IPostingBatch): Promise<IRefusedDraft[]> {
+    const facts = await this.facts.read(tx, companyId, batch.drafts, { lock: false });
+    const { refused } = await this.tellApart(tx, companyId, batch, facts);
+    return refused;
+  }
+
+  private async tellApart(
+    tx: TTx,
+    companyId: string,
+    batch: IPostingBatch,
+    facts: IBatchFacts,
+  ): Promise<ICheckedBatch> {
     const passed: TSavedEntry[] = [];
     const refused: IRefusedDraft[] = [];
     for (const draft of batch.drafts) {
-      const issues = await this.findIssues(tx, companyId, draft, facts, batch);
+      const issues = await this.findIssues(tx, companyId, draft, facts, { batch, passed });
       if (issues.length === 0) {
         passed.push(draft);
       } else {
@@ -62,7 +82,7 @@ export class JournalBatchCheckService {
     companyId: string,
     draft: TSavedEntry,
     facts: IBatchFacts,
-    batch: IPostingBatch,
+    { batch, passed }: Omit<IPassedDrafts, 'facts'>,
   ): Promise<IJournalIssue[]> {
     const period = facts.periods.get(draft.periodId);
     if (period === undefined) {
@@ -99,20 +119,23 @@ export class JournalBatchCheckService {
       draft,
       facts.accounts,
     );
-    const numberIssues = await this.numbering.findDocumentIssues(
-      tx,
-      companyId,
-      draft,
-      facts,
+    const numberIssues = await this.numbering.findDocumentIssues(tx, companyId, draft, {
       batch,
-    );
+      passed,
+      facts,
+    });
     return sortJournalIssues(
-      mergeDocumentInfoIssues([
-        ...entryIssues,
-        ...restatementIssues.map((issue) => ({ ...issue, severity: EJournalIssueSeverity.Error })),
-        ...numberIssues,
-        ...(batch.extraIssues?.get(draft.id) ?? []),
-      ]),
+      keepMarksOfBoxes(
+        mergeDocumentInfoIssues([
+          ...entryIssues,
+          ...restatementIssues.map((issue) => ({
+            ...issue,
+            severity: EJournalIssueSeverity.Error,
+          })),
+          ...numberIssues,
+          ...(batch.extraIssues?.get(draft.id) ?? []),
+        ]),
+      ),
     );
   }
 }

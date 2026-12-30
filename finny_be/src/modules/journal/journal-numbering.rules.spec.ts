@@ -1,4 +1,4 @@
-import { NumberResetCycle } from '@prisma/client';
+import { JournalEntryOrigin, NumberResetCycle } from '@prisma/client';
 import {
   composeCycle,
   composeIssuedRange,
@@ -10,6 +10,7 @@ import {
   INumberingRule,
   INumberingRuleRow,
   INumberingYear,
+  isNumberKept,
   IVoucherTypeSuggestion,
   pickDocumentRule,
   pickEntryRule,
@@ -256,6 +257,24 @@ describe('readSequenceNumber', () => {
 
     expect(readSequenceNumber(dotted, cycle, 'P.C(27).004')).toBe(4);
     expect(readSequenceNumber(dotted, cycle, 'PxC(27)x004')).toBeNull();
+  });
+});
+
+describe('isNumberKept (QT-09 c; UC 4.17 bước 6)', () => {
+  const { MANUAL, PAYROLL_IMPORT, SOURCE_DOCUMENT, ENTRY_IMPORT } = JournalEntryOrigin;
+
+  it.each<[JournalEntryOrigin, string | null, boolean]>([
+    [MANUAL, '2025-07-05', true],
+    [MANUAL, null, true],
+    [PAYROLL_IMPORT, '2025-07-31', false],
+    [PAYROLL_IMPORT, '2027-01-05', false],
+    [SOURCE_DOCUMENT, '2027-01-05', false],
+    // The number is the one of the old books, until the document is dated after them.
+    [ENTRY_IMPORT, '2026-12-31', false],
+    [ENTRY_IMPORT, '2027-01-01', true],
+    [ENTRY_IMPORT, null, false],
+  ])('%s of %s: %s', (origin, documentDate, isKept) => {
+    expect(isNumberKept({ origin, documentDate })).toBe(isKept);
   });
 });
 

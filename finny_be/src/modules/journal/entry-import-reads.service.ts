@@ -14,6 +14,7 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { findPayrollIds, PAYROLL_LINE_WHERE } from './entry-import-known';
 import { EntryImportPayrollService } from './entry-import-payroll.service';
 import { readMergedDocuments, readSkippedDocuments } from './entry-import-saved.rules';
+import { EntryImportStateService } from './entry-import-state.service';
 import { IEntryImportCounts } from './entry-import-status.rules';
 import { entryImportErrors } from './entry-import.errors';
 import {
@@ -41,6 +42,7 @@ export class EntryImportReadsService {
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
     private readonly payroll: EntryImportPayrollService,
+    private readonly state: EntryImportStateService,
   ) {}
 
   /** Newest first, those cancelled too. */
@@ -66,6 +68,25 @@ export class EntryImportReadsService {
     );
   }
 
+  /** The import as its list has it. */
+  async readView(user: IAuthUser, id: string): Promise<IEntryImport> {
+    const row = await this.prisma.entryImport.findFirst({
+      where: { id, companyId: workingCompanyOf(user) },
+      select: ENTRY_IMPORT_SELECT,
+    });
+    if (row === null) {
+      throw entryImportErrors.notFound();
+    }
+    const counts = await this.countEntries([id]);
+    return toEntryImport(row, counts.get(id) ?? NO_ENTRIES);
+  }
+
+  async assertFound(companyId: string, id: string): Promise<void> {
+    if ((await this.prisma.entryImport.count({ where: { id, companyId } })) === 0) {
+      throw entryImportErrors.notFound();
+    }
+  }
+
   async readDetail(user: IAuthUser, id: string): Promise<IEntryImportDetail> {
     const companyId = workingCompanyOf(user);
     const row = await this.prisma.entryImport.findFirst({
@@ -79,7 +100,7 @@ export class EntryImportReadsService {
       ...readSkippedDocuments(row.skippedDocuments),
       ...readMergedDocuments(row.mergedDocuments),
     ];
-    const [counts, totals, hasPayLine, targets, hasPayrollImport, canSeePayroll] =
+    const [counts, totals, hasPayLine, targets, hasPayrollImport, lastPosting, canSeePayroll] =
       await Promise.all([
         this.countEntries([id]),
         this.prisma.journalEntry.aggregate({
@@ -92,6 +113,7 @@ export class EntryImportReadsService {
           readMergedDocuments(row.mergedDocuments).map(({ journalEntryId }) => journalEntryId),
         ),
         this.payroll.hasPayrollImport(this.prisma, companyId, id),
+        row.lastPostedAt === null ? null : this.state.findLastPosting(this.prisma, companyId, id),
         this.canSeePayroll(user, companyId),
       ]);
     return toEntryImportDetail(
@@ -102,6 +124,7 @@ export class EntryImportReadsService {
         hasPay: hasPayLine || documents.some(({ hasPay }) => hasPay),
         targets,
         hasPayrollImport,
+        lastPosting,
       },
       { canSeePayroll },
     );
@@ -114,9 +137,7 @@ export class EntryImportReadsService {
     { page = 1 }: IEntryImportPageQuery,
   ): Promise<PaginatedResult<IEntryImportListEntry>> {
     const companyId = workingCompanyOf(user);
-    if ((await this.prisma.entryImport.count({ where: { id, companyId } })) === 0) {
-      throw entryImportErrors.notFound();
-    }
+    await this.assertFound(companyId, id);
     const where = { companyId, entryImportId: id };
     const [rows, total, canSeePayroll] = await Promise.all([
       this.prisma.journalEntry.findMany({

@@ -13,7 +13,7 @@ import type {
   TEntryImportMark,
   TEntryImportReminder,
 } from './entry-import';
-import type { EEntrySide, EJournalEntryStatus } from './journal-entry';
+import type { EEntrySide, EJournalEntryStatus, IJournalIssue } from './journal-entry';
 import type { ICodedRef } from './partner';
 import type { IUserRef } from './user';
 
@@ -274,14 +274,65 @@ export interface IEntryImportDetail extends IEntryImport {
   merged: IEntryImportMergedDocument[];
   /** "Tháng này đã có lương nhập bù, kiểm để tránh ghi hai lần". */
   hasPayrollImport: boolean;
+  /** The last "Ghi sổ lần nhập" that posted anything: who, when, and what. */
   lastPostedBy: IUserRef | null;
   lastPostedAt: string | null;
+  lastPosting: IEntryImportPosting | null;
   cancelledBy: IUserRef | null;
   cancelledAt: string | null;
   cancelReason: string | null;
 }
 
-/** Query of `GET /entry-imports` and of `GET /entry-imports/:id/entries`: 50 a page. */
+/** Entry numbers that follow each other; the same one twice for a single entry. */
+export interface IEntryImportNumberRange {
+  first: string;
+  last: string;
+}
+
+/** What "Ghi sổ lần nhập" posted. */
+export interface IEntryImportPosting {
+  postedCount: number;
+  /** "Từ BT-2025-00001 đến BT-2025-00002": one a fiscal year, oldest first. */
+  entryNumbers: IEntryImportNumberRange[];
+}
+
+/**
+ * `POST /entry-imports/:id/post`: the import as the dialog showed it. Another version, or another
+ * number of drafts, means that somebody acted on it since (5c).
+ */
+export interface IPostEntryImportInput {
+  version: number;
+  draftCount: number;
+}
+
+/**
+ * Every draft that can be is posted, the others stay and `GET /entry-imports/:id/issues` says what
+ * keeps them (5a). Asked for again by whoever posted them, the same answer.
+ */
+export interface IPostedEntryImport {
+  /** As it is now: `draftCount` are those that stayed. */
+  entryImport: IEntryImport;
+  /** `null`: none of them could be posted. */
+  posting: IEntryImportPosting | null;
+}
+
+/**
+ * A row of `GET /entry-imports/:id/issues`, "Dòng cần bổ sung trước khi ghi sổ" and "Lỗi khi ghi
+ * sổ": something that keeps a draft from being posted as it is now, in the order of the file.
+ */
+export interface IEntryImportIssue {
+  /** The draft to complete. */
+  entryId: string;
+  /** The one the draft has now, whatever its file said; `null` when it lacks it. */
+  documentNumber: string | null;
+  /** The row at fault; for the whole draft, or a line typed since, the first row of its document. */
+  rowNo: number;
+  /** The file of `rowNo` when it is of another import, whose rows were added to the draft. */
+  fileName: string | null;
+  issue: IJournalIssue;
+}
+
+/** Query of the lists of `/entry-imports`: 50 a page. */
 export interface IEntryImportPageQuery {
   page?: number;
 }

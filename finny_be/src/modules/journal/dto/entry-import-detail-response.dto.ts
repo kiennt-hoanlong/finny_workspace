@@ -3,14 +3,19 @@ import {
   EJournalEntryStatus,
   IEntryImport,
   IEntryImportDetail,
+  IEntryImportIssue,
   IEntryImportListEntry,
   IEntryImportMergedDocument,
   IEntryImportMergeTarget,
+  IEntryImportNumberRange,
+  IEntryImportPosting,
   IMadeEntryImport,
+  IPostedEntryImport,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { UserRefResponseDto } from '../../partners/dto/user-ref-response.dto';
 import { EntryImportSkippedDocumentDto } from './entry-import-response.dto';
+import { JournalIssueResponseDto } from './journal-entry-response.dto';
 
 /** The DTOs below only document the routes of the imports made of catch-up entry files for Swagger. */
 
@@ -98,6 +103,51 @@ class EntryImportMergedDocumentDto implements IEntryImportMergedDocument {
   entry!: EntryImportMergeTargetDto | null;
 }
 
+class EntryImportNumberRangeDto implements IEntryImportNumberRange {
+  @ApiProperty({ example: 'BT-2025-00001' })
+  first!: string;
+
+  @ApiProperty({ example: 'BT-2025-00002' })
+  last!: string;
+}
+
+export class EntryImportPostingResponseDto implements IEntryImportPosting {
+  @ApiProperty()
+  postedCount!: number;
+
+  @ApiProperty({ type: [EntryImportNumberRangeDto], description: 'One a fiscal year' })
+  entryNumbers!: EntryImportNumberRangeDto[];
+}
+
+export class PostedEntryImportResponseDto implements IPostedEntryImport {
+  @ApiProperty({ type: EntryImportResponseDto, description: 'As it is now' })
+  entryImport!: EntryImportResponseDto;
+
+  @ApiProperty({
+    type: EntryImportPostingResponseDto,
+    nullable: true,
+    description: '`null`: no draft could be posted',
+  })
+  posting!: EntryImportPostingResponseDto | null;
+}
+
+export class EntryImportIssueResponseDto implements IEntryImportIssue {
+  @ApiProperty({ format: 'uuid' })
+  entryId!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: 'PC00008' })
+  documentNumber!: string | null;
+
+  @ApiProperty({ example: 5, description: 'The row of the file at fault' })
+  rowNo!: number;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The file, when it is another one' })
+  fileName!: string | null;
+
+  @ApiProperty({ type: JournalIssueResponseDto })
+  issue!: JournalIssueResponseDto;
+}
+
 export class EntryImportDetailResponseDto
   extends EntryImportResponseDto
   implements IEntryImportDetail
@@ -128,6 +178,9 @@ export class EntryImportDetailResponseDto
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   lastPostedAt!: string | null;
+
+  @ApiProperty({ type: EntryImportPostingResponseDto, nullable: true })
+  lastPosting!: EntryImportPostingResponseDto | null;
 
   @ApiProperty({ type: UserRefResponseDto, nullable: true })
   cancelledBy!: UserRefResponseDto | null;

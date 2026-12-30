@@ -4,8 +4,10 @@ import {
   IEntryImport,
   IEntryImportDetail,
   IEntryImportErrorFile,
+  IEntryImportIssue,
   IEntryImportListEntry,
   IMadeEntryImport,
+  IPostedEntryImport,
 } from '@finny/shared';
 import {
   Body,
@@ -31,15 +33,23 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import {
   EntryImportDetailResponseDto,
+  EntryImportIssueResponseDto,
   EntryImportListEntryResponseDto,
   EntryImportResponseDto,
   MadeEntryImportResponseDto,
+  PostedEntryImportResponseDto,
 } from './dto/entry-import-detail-response.dto';
 import { EntryImportErrorFileResponseDto } from './dto/entry-import-response.dto';
-import { CreateEntryImportDto, EntryImportPageQueryDto } from './dto/entry-import.dto';
+import {
+  CreateEntryImportDto,
+  EntryImportPageQueryDto,
+  PostEntryImportDto,
+} from './dto/entry-import.dto';
 import { EntryImportCreateService } from './entry-import-create.service';
 import { EntryImportDownloadsService } from './entry-import-downloads.service';
+import { EntryImportIssuesService } from './entry-import-issues.service';
 import { EntryImportMarksService } from './entry-import-marks.service';
+import { EntryImportPostingService } from './entry-import-posting.service';
 import { EntryImportReadsService } from './entry-import-reads.service';
 import { ApiExcelFile, toExcelResponse } from './excel-response';
 
@@ -64,6 +74,8 @@ export class EntryImportsController {
     private readonly creates: EntryImportCreateService,
     private readonly downloads: EntryImportDownloadsService,
     private readonly marks: EntryImportMarksService,
+    private readonly issues: EntryImportIssuesService,
+    private readonly postings: EntryImportPostingService,
   ) {}
 
   /** The imports of the working company, newest first. */
@@ -114,6 +126,36 @@ export class EntryImportsController {
     @Query() query: EntryImportPageQueryDto,
   ): Promise<PaginatedResult<IEntryImportListEntry>> {
     return this.reads.listEntries(user, id, query);
+  }
+
+  /** "Dòng cần bổ sung trước khi ghi sổ": what keeps its drafts from being posted, as they are. */
+  @ApiEnvelope(EntryImportIssueResponseDto, { paginated: true })
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequireAccountingPermission(Fin13, EPermissionAction.View)
+  @Get(':id/issues')
+  listIssues(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: EntryImportPageQueryDto,
+  ): Promise<PaginatedResult<IEntryImportIssue>> {
+    return this.issues.list(user, id, query);
+  }
+
+  /** "Ghi sổ lần nhập": the drafts that can be posted are, the others stay. */
+  @ApiEnvelope(PostedEntryImportResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT, HttpStatus.UNPROCESSABLE_ENTITY)
+  @HttpCode(HttpStatus.OK)
+  @Throttle(HEAVY_LIMIT)
+  @RequireAccountingPermission(Fin13, EPermissionAction.Post)
+  @Post(':id/post')
+  post(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PostEntryImportDto,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IPostedEntryImport> {
+    return this.postings.post({ user, audit, path }, id, dto);
   }
 
   /** The file as sent, for whoever may import or post; the service checks which. */

@@ -1,4 +1,11 @@
-import { ACCOUNTING_CURRENCY, EJournalEntryStatus, TEntryImportParams } from '@finny/shared';
+import {
+  ACCOUNTING_CURRENCY,
+  EJournalEntryStatus,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  IJournalIssue,
+  TEntryImportParams,
+} from '@finny/shared';
 import { EntryImportMarkCode } from '@prisma/client';
 import { takesExpenseItem, takesParty } from './entry-import-line.rules';
 import { hasDueDate } from './journal-line.rules';
@@ -105,6 +112,69 @@ export const isMarkStanding = (mark: ISavedImportMark, entry: IMarkedEntry): boo
 /** "Dòng bị đánh dấu vì hạn thanh toán sai không chặn ghi sổ": the posting works the date out. */
 export const blocksPosting = ({ code }: Pick<ISavedImportMark, 'code'>): boolean =>
   !DUE_DATE_CODES.includes(code);
+
+/** The box each mark is about, as an issue names it. */
+const BOXES: Record<EntryImportMarkCode, string> = {
+  [M.VOUCHER_TYPE_UNUSABLE]: 'documentTypeId',
+  [M.CURRENCY_UNUSABLE]: 'currencyCode',
+  [M.PARTY_UNUSABLE]: 'partnerId',
+  [M.EMPLOYEE_REQUIRED]: 'employeeId',
+  [M.FUND_SOURCE_UNUSABLE]: 'fundSourceId',
+  [M.FUND_SOURCE_OF_OTHER_ACCOUNT]: 'fundSourceId',
+  [M.FUND_SOURCE_OF_OTHER_CURRENCY]: 'fundSourceId',
+  [M.DEPARTMENT_UNUSABLE]: 'departmentId',
+  [M.EXPENSE_ITEM_UNUSABLE]: 'expenseItemId',
+  [M.DUE_DATE_INVALID]: 'dueDate',
+  [M.DUE_DATE_BEFORE_DOCUMENT_DATE]: 'dueDate',
+};
+
+/** Where the entry shows the line of a mark; nothing for one about the entry itself. */
+export type TMarkPlace = Pick<IJournalIssue, 'lineNo' | 'pairNo' | 'side'>;
+
+/** 5a: what a mark that `blocksPosting` says when the draft is posted. */
+export const toMarkIssue = (
+  { code, params }: Pick<ISavedImportMark, 'code' | 'params'>,
+  place: TMarkPlace,
+): IJournalIssue => ({
+  ...place,
+  code: EJournalIssueCode.ImportMarkStanding,
+  severity: EJournalIssueSeverity.Error,
+  field: BOXES[code],
+  params: { ...params, mark: code },
+});
+
+/** What is said of a box of a line that was left empty. */
+const EMPTY_BOX_CODES: readonly IJournalIssue['code'][] = [
+  EJournalIssueCode.LinePartyRequired,
+  EJournalIssueCode.LineFundSourceRequired,
+  EJournalIssueCode.LineDimensionRequired,
+];
+
+/** A line has one box for its partner and its employee. */
+const sameBoxOf = (field: string | undefined): string | undefined =>
+  field === 'employeeId' ? 'partnerId' : field;
+
+/**
+ * One sentence a box: a mark, which quotes what the file has there, stands for what is said of the
+ * box being empty. The rest is kept as it is.
+ */
+export const keepMarksOfBoxes = (issues: readonly IJournalIssue[]): IJournalIssue[] => {
+  const marks = issues.filter(({ code }) => code === EJournalIssueCode.ImportMarkStanding);
+  const isMarked = (field: string | undefined, lineNo?: number): boolean =>
+    marks.some((mark) => mark.lineNo === lineNo && sameBoxOf(mark.field) === sameBoxOf(field));
+  return issues.flatMap((issue): IJournalIssue[] => {
+    const { code, field, lineNo, params } = issue;
+    if (code === EJournalIssueCode.DocumentInfoMissing && Array.isArray(params?.missing)) {
+      const missing = params.missing.filter((box) => !isMarked(box));
+      return missing.length === 0 ? [] : [{ ...issue, params: { ...params, missing } }];
+    }
+    // An account of foreign cash waits for the currency of the entry.
+    const isOfCurrency =
+      code === EJournalIssueCode.LineForeignCashInDong && isMarked(BOXES[M.CURRENCY_UNUSABLE]);
+    const isOfEmptyBox = EMPTY_BOX_CODES.includes(code) && isMarked(field, lineNo);
+    return isOfCurrency || isOfEmptyBox ? [] : [issue];
+  });
+};
 
 /**
  * "Đã kiểm, bỏ dấu": where the draft may be complete as it is, so that nothing in it would ever take

@@ -10,10 +10,13 @@ import { EntryImportChecksController } from './entry-import-checks.controller';
 import { EntryImportCreateService } from './entry-import-create.service';
 import { EntryImportDownloadsService } from './entry-import-downloads.service';
 import { EntryImportFileService } from './entry-import-file.service';
+import { EntryImportIssuesService } from './entry-import-issues.service';
 import { EntryImportMarksService } from './entry-import-marks.service';
 import { EntryImportMergeService } from './entry-import-merge.service';
 import { EntryImportPlanService } from './entry-import-plan.service';
+import { EntryImportPostingService } from './entry-import-posting.service';
 import { EntryImportReadsService } from './entry-import-reads.service';
+import { EntryImportStateService } from './entry-import-state.service';
 import { EntryImportWriterService } from './entry-import-writer.service';
 import { EntryImportsController } from './entry-imports.controller';
 import { JournalModule } from './journal.module';
@@ -41,7 +44,10 @@ import { JournalModule } from './journal.module';
     EntryImportMergeService,
     EntryImportWriterService,
     EntryImportCreateService,
+    EntryImportStateService,
     EntryImportReadsService,
+    EntryImportIssuesService,
+    EntryImportPostingService,
     EntryImportDownloadsService,
     EntryImportMarksService,
   ],

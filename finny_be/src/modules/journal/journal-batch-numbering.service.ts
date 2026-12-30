@@ -1,4 +1,4 @@
-import { IJournalIssue } from '@finny/shared';
+import { EJournalIssueCode, EJournalIssueSeverity, IJournalIssue } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
@@ -14,7 +14,12 @@ import {
   typedNumberOf,
 } from './journal-batch.rules';
 import type { TSavedEntry } from './journal-entry-saved';
-import { composeCycle, INumberingCycle } from './journal-numbering.rules';
+import {
+  composeCycle,
+  composeNumberUse,
+  INumberingCycle,
+  isNumberKept,
+} from './journal-numbering.rules';
 import { IIssuedEntryNumber, JournalNumberingService } from './journal-numbering.service';
 import type { IPostingActor } from './journal-posting.service';
 import { uniqueIds } from './unique-ids';
@@ -27,12 +32,21 @@ export interface IBatchNumbers {
   document: IDocumentNumber;
 }
 
-/** The drafts of a batch that passed the checks, in its order. */
+/** The drafts of a batch that passed the checks, in its order: all of them, or those so far. */
 export interface IPassedDrafts {
   batch: IPostingBatch;
   passed: readonly TSavedEntry[];
   facts: IBatchFacts;
 }
+
+const partnerIdsOf = ({ lines }: TSavedEntry): string[] =>
+  uniqueIds(lines.map(({ partnerId }) => partnerId));
+
+const isDraftNumberKept = ({ origin, documentDate }: TSavedEntry): boolean =>
+  isNumberKept({
+    origin,
+    documentDate: documentDate === null ? null : fromDateColumn(documentDate),
+  });
 
 /** The drafts that wait for a number of one document type and cycle. */
 interface IWaitingCycle {
@@ -48,31 +62,73 @@ export class JournalBatchNumberingService {
 
   /**
    * What only the database can say against the number of a document. A number kept from a file is
-   * asked nothing: the same number there, or one beyond the sequence, is what the old books had.
+   * asked nothing: the same number there, or one beyond the sequence, is what the old books had. One
+   * dated after them is asked as any other is (`isNumberKept`). `passed`: the drafts before this one,
+   * whose numbers are not in the books yet.
    */
   async findDocumentIssues(
     tx: TTx,
     companyId: string,
     draft: TSavedEntry,
-    { documentNumbering }: IBatchFacts,
-    batch: IPostingBatch,
+    { batch, passed, facts }: IPassedDrafts,
   ): Promise<IJournalIssue[]> {
-    const lookup = documentNumbering.get(documentKeyOf(draft) ?? '');
+    const lookup = facts.documentNumbering.get(documentKeyOf(draft) ?? '');
     const { documentTypeId, documentDate } = draft;
     if (lookup === undefined || documentTypeId === null || documentDate === null) return [];
-    const isTypedAndChecked = batch.givesDocumentNumbers && typedNumberOf(draft) !== null;
+    const isTypedAndChecked =
+      typedNumberOf(draft) !== null && (batch.givesDocumentNumbers || isDraftNumberKept(draft));
     if (!isSequenceNumbered(draft, lookup, batch) && !isTypedAndChecked) return [];
-    return this.numbering.findDocumentNumberIssues(tx, companyId, {
+    const issues = await this.numbering.findDocumentNumberIssues(tx, companyId, {
       entryId: draft.id,
       origin: draft.origin,
       source: draft.documentNumberSource,
       documentTypeId,
       documentDate: fromDateColumn(documentDate),
       documentNumber: draft.documentNumber,
-      partnerIds: uniqueIds(draft.lines.map(({ partnerId }) => partnerId)),
+      partnerIds: partnerIdsOf(draft),
       lookup,
       posting: true,
     });
+    const isTold = issues.some(({ code }) => code === EJournalIssueCode.DocumentNumberDuplicate);
+    return isTold ? issues : [...issues, ...this.findRepeatsInBatch(draft, passed, facts)];
+  }
+
+  /** QT-09 c, of a number two drafts of the batch have: the first one takes it. */
+  private findRepeatsInBatch(
+    draft: TSavedEntry,
+    passed: readonly TSavedEntry[],
+    { documentNumbering }: IBatchFacts,
+  ): IJournalIssue[] {
+    const placeOf = (entry: TSavedEntry): { cycleKey: string; place: string } | null => {
+      const typed = typedNumberOf(entry);
+      const lookup = documentNumbering.get(documentKeyOf(entry) ?? '');
+      const { documentTypeId, documentDate } = entry;
+      if (typed === null || lookup === undefined || documentDate === null) return null;
+      if (!isDraftNumberKept(entry)) return null;
+      const day = fromDateColumn(documentDate);
+      const { key } = composeCycle(lookup.rule?.resetCycle ?? null, day, lookup.fiscalYear);
+      return { cycleKey: key, place: [documentTypeId, key, typed].join(':') };
+    };
+    const own = placeOf(draft);
+    if (own === null) return [];
+    const holders = passed
+      .filter((entry) => placeOf(entry)?.place === own.place)
+      .map((entry) => ({
+        entryNumber: null,
+        isGivenBySystem: false,
+        partnerIds: partnerIdsOf(entry),
+      }));
+    const { takenBy } = composeNumberUse(holders, { partnerIds: partnerIdsOf(draft) });
+    return takenBy === null
+      ? []
+      : [
+          {
+            code: EJournalIssueCode.DocumentNumberDuplicate,
+            severity: EJournalIssueSeverity.Error,
+            field: 'documentNumber',
+            params: { cycleKey: own.cycleKey },
+          },
+        ];
   }
 
   /**

@@ -6,6 +6,7 @@ import {
   IEntryImportListEntry,
   IEntryImportMergedDocument,
   IEntryImportMergeTarget,
+  IEntryImportPosting,
   IEntryImportSkippedDocument,
   IMadeEntryImport,
   TEntryImportFault,
@@ -156,11 +157,12 @@ export interface IEntryImportFacts {
   /** The entries that took merged rows, those that are left. */
   targets: ReadonlyMap<string, IEntryImportMergeTarget>;
   hasPayrollImport: boolean;
+  lastPosting: IEntryImportPosting | null;
 }
 
 export const toEntryImportDetail = (
   row: TDetailRow,
-  { counts, totalAmount, hasPay, targets, hasPayrollImport }: IEntryImportFacts,
+  { counts, totalAmount, hasPay, targets, hasPayrollImport, lastPosting }: IEntryImportFacts,
   options: IEntryViewOptions,
 ): IEntryImportDetail => {
   const payrollMasked = hasPay && !options.canSeePayroll;
@@ -179,6 +181,7 @@ export const toEntryImportDetail = (
     hasPayrollImport,
     lastPostedBy: row.lastPostedBy,
     lastPostedAt: row.lastPostedAt?.toISOString() ?? null,
+    lastPosting,
     cancelledBy: row.cancelledBy,
     cancelledAt: row.cancelledAt?.toISOString() ?? null,
     cancelReason: row.cancelReason,

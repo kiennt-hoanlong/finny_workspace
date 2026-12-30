@@ -667,6 +667,11 @@ export const EApiErrorCode = {
    * chosen to take rows, after it was read.
    */
   EntryImportStale: 'ENTRY_IMPORT_STALE',
+  /**
+   * Someone else deleted the import since it was read (MSG-CHUNG-10). `mentions`: the name of its
+   * file, then who, the role they did it by ('' when it is not known), when.
+   */
+  EntryImportRemoved: 'ENTRY_IMPORT_REMOVED',
   /** `details`: the `IMisaExportBlocker`s of `POST /misa-exports/check`, one per account. */
   MisaExportBlocked: 'MISA_EXPORT_BLOCKED',
   /** 4.7 11a: no entry of the period is closed in the MISA version. */

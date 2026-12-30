@@ -5,6 +5,7 @@ import {
   IEntryImportChoices,
   IEntryImportPageQuery,
   IEntryImportRowChoice,
+  IPostEntryImportInput,
 } from '@finny/shared';
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -111,6 +112,19 @@ export class CreateEntryImportDto implements ICreateEntryImportInput {
   @ValidateNested()
   @Type(() => EntryImportChoicesDto)
   choices!: EntryImportChoicesDto;
+}
+
+/** The body of `POST /entry-imports/:id/post`: the import as the dialog showed it. */
+export class PostEntryImportDto implements IPostEntryImportInput {
+  @ApiProperty({ minimum: 0 })
+  @IsInt()
+  @Min(0)
+  version!: number;
+
+  @ApiProperty({ minimum: 1, description: 'The drafts the dialog counted' })
+  @IsInt()
+  @Min(1)
+  draftCount!: number;
 }
 
 export class EntryImportPageQueryDto implements IEntryImportPageQuery {

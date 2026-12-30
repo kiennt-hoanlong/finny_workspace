@@ -78,13 +78,9 @@ export class JournalBatchPostingService {
     return inOrderOf(entryIds, rows);
   }
 
-  /** Why each of the drafts would be refused now. Writes nothing. */
+  /** Why each of the drafts would be refused now. Holds nothing and writes nothing. */
   async findRefused(tx: TTx, companyId: string, batch: IPostingBatch): Promise<IRefusedDraft[]> {
-    if (batch.drafts.length === 0) {
-      return [];
-    }
-    const { refused } = await this.check.check(tx, companyId, batch);
-    return refused;
+    return batch.drafts.length === 0 ? [] : this.check.findRefused(tx, companyId, batch);
   }
 
   async post(tx: TTx, actor: IPostingActor, batch: IPostingBatch): Promise<IBatchPosting> {
@@ -231,7 +227,7 @@ export class JournalBatchPostingService {
     }
   }
 
-  /** Step 9 of 5.2, for the entries that move cash: most of an import moves none. */
+  /** Step 9 of 5.2, for the entries that move cash: most of a payroll import moves none. */
   private async rebuildCashFlow(
     tx: TTx,
     { companyId, actorId, at }: IPostingActor,
@@ -241,16 +237,8 @@ export class JournalBatchPostingService {
     const withCash = drafts.filter(({ lines }) =>
       lines.some(({ accountId }) => isCashAccount(accounts.get(accountId)?.code ?? '')),
     );
-    for (const { id, currencyCode, templateId } of withCash) {
-      await this.cashFlow.rebuild(tx, companyId, id, {
-        currencyCode,
-        templateId,
-        isReversal: false,
-        choices: [],
-        keepSavedChoices: true,
-        actorId,
-        at,
-      });
+    if (withCash.length > 0) {
+      await this.cashFlow.rebuildMany(tx, companyId, withCash, { actorId, at });
     }
   }
 

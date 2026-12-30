@@ -10,6 +10,7 @@ import {
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { fromDateColumn } from '../../database/date-column';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { valuesOf } from '../audit-log/record-history.rules';
 import { ICashFlowChoice } from './journal-cash-flow.rules';
@@ -40,6 +41,7 @@ const POSTED_NUMBER_SELECT = {
   id: true,
   origin: true,
   documentTypeId: true,
+  documentDate: true,
   documentNumberSource: true,
   documentCycleKey: true,
   documentNumber: true,
@@ -209,7 +211,7 @@ export class JournalDraftRepeatService {
     companyId: string,
     { id, documentNumberSource, documentCycleKey, postedAt, lines, ...posted }: TPostedNumber,
   ): Promise<IJournalNotice[]> {
-    const { origin, documentTypeId, documentNumber } = posted;
+    const { origin, documentDate, documentTypeId, documentNumber } = posted;
     if (
       documentNumberSource === EDocumentNumberSource.System ||
       documentTypeId === null ||
@@ -224,6 +226,7 @@ export class JournalDraftRepeatService {
       ...number,
       entryId: id,
       origin,
+      documentDate: documentDate === null ? null : fromDateColumn(documentDate),
       partnerIds: uniqueIds(lines.map(({ partnerId }) => partnerId)),
       postedBefore: postedAt,
     });
