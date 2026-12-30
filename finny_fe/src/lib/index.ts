@@ -35,5 +35,7 @@ export * from './working-company';
 export * from './file-download';
 export * from './form-errors';
 export * from './workbook';
+export * from './error-rows-workbook';
+export * from './reopen-file-box';
 export * from './mention-values';
 export * from './catalog-code';

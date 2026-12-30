@@ -1,15 +1,17 @@
 {
   "breadcrumb": "Đường dẫn",
+  "record": "Lần nhập lương tháng {{month}}",
   "status": {
-    "DRAFT": "Chưa ghi sổ",
+    "DRAFT": "Nháp",
+    "PARTLY_POSTED": "Đã ghi sổ một phần",
     "POSTED": "Đã ghi sổ",
     "CANCELLED": "Đã hủy"
   },
   "list": {
     "title": "Lương nhập bù",
     "import": "Nhập bảng lương",
-    "subtitle": "{{company}} · nhập bù bảng lương các tháng từ {{from}} tới {{to}}",
-    "subtitleNoRange": "{{company}} · không có tháng lương nào cần nhập bù",
+    "subtitle": "Công ty: {{company}} · nhập bù bảng lương các tháng từ {{from}} tới {{to}}",
+    "subtitleNoRange": "Công ty: {{company}} · không có tháng lương nào cần nhập bù",
     "imports": "Các lần nhập",
     "count_one": "{{total}} lần nhập",
     "count_other": "{{total}} lần nhập",
@@ -18,14 +20,14 @@
       "file": "Tệp",
       "uploader": "Người nhập",
       "time": "Thời điểm nhập",
-      "employees": "Số nhân viên",
+      "entries": "Số bút toán",
       "status": "Trạng thái",
       "actions": "Thao tác"
     },
     "open": "Mở lần nhập bảng lương {{month}}",
     "payrollOf": "Bảng lương {{month}}",
-    "employeeCount_one": "{{total}} nhân viên",
-    "employeeCount_other": "{{total}} nhân viên",
+    "entryCount_one": "{{total}} bút toán",
+    "entryCount_other": "{{total}} bút toán",
     "empty": "Chưa có lần nhập nào",
     "emptyHint": "Bảng lương nhập bù của từng tháng sẽ hiện ở đây",
     "actions": "Thao tác",
@@ -37,25 +39,45 @@
     "month": {
       "label": "Tháng lương",
       "placeholder": "mm/yyyy",
-      "required": "Hãy nhập tháng lương",
+      "required": "Chưa chọn Tháng lương. Hãy chọn Tháng lương",
       "invalid": "Tháng lương viết theo dạng mm/yyyy, ví dụ 09/2026",
-      "outOfRange": "Tháng lương {{month}} nằm ngoài khoảng nhập bù, từ {{from}} tới {{to}}. Hãy chọn tháng trong khoảng này",
+      "outOfRange": "Tháng lương {{month}} nằm ngoài khoảng nhập bù, từ {{from}} tới {{to}}. Từ 01/2027 hãy lập bút toán lương ở Thêm bút toán",
       "taken": "Tháng {{month}} của {{company}} đã có lần nhập. Hãy xóa lần nhập chưa ghi sổ, hoặc sửa bút toán đã ghi sổ, hoặc hủy lần nhập rồi nhập lại",
       "openTaken": "Mở lần nhập đang có",
-      "periodLocked": "Kỳ {{period}} đã khóa. Hãy nhờ người có quyền Mở lại kỳ ở FIN-02 mở lại kỳ rồi nhập"
+      "periodLocked": "Kỳ {{period}} đã khóa. Hãy nhờ Kế toán trưởng mở lại kỳ rồi nhập",
+      "noPeriod": "Tháng lương {{month}} chưa thuộc kỳ kế toán nào. Hãy nhờ kế toán trưởng khai báo kỳ rồi nhập"
     },
     "file": {
-      "label": "Tệp bảng lương",
+      "label": "Tệp Excel",
       "choose": "Chọn tệp .xlsx",
-      "required": "Hãy chọn tệp bảng lương",
-      "refused_zero": "Tệp có lỗi nên chưa nhập dòng nào. Hãy sửa tệp rồi nhập lại",
-      "refused_one": "Tệp có {{count}} lỗi nên chưa nhập dòng nào. Hãy sửa tệp rồi nhập lại",
-      "refused_other": "Tệp có {{count}} lỗi nên chưa nhập dòng nào. Hãy sửa tệp rồi nhập lại"
+      "required": "Chưa chọn Tệp Excel. Hãy chọn Tệp Excel",
+      "wrongType": "Tệp {{name}} không đúng loại. Hãy chọn tệp Excel .xlsx",
+      "tooLarge": "Tệp {{name}} lớn hơn {{size}} MB. Hãy giảm dung lượng, chia thành nhiều tệp hoặc chọn tệp khác",
+      "unreadable": "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác"
     },
     "template": "Tải mẫu tệp",
+    "account": {
+      "group": "Tài khoản của bút toán lương",
+      "label": {
+        "payableAccountId": "Tài khoản lương phải trả",
+        "socialInsuranceAccountId": "Tài khoản BHXH",
+        "healthInsuranceAccountId": "Tài khoản BHYT",
+        "unemploymentInsuranceAccountId": "Tài khoản BHTN",
+        "unionFeeAccountId": "Tài khoản kinh phí công đoàn",
+        "incomeTaxAccountId": "Tài khoản thuế thu nhập cá nhân",
+        "advanceAccountId": "Tài khoản tạm ứng",
+        "otherReceivableAccountId": "Tài khoản khoản trừ khác"
+      },
+      "required": "Chưa chọn {{account}}. Hãy chọn {{account}}",
+      "unusable": "Tài khoản {{code}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng",
+      "unusableSubstitute": "Tài khoản {{code}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng, như {{substitute}}"
+    },
     "cancel": "Hủy",
     "import": "Nhập",
-    "importing": "Đang nhập…"
+    "importing": "Đang nhập…",
+    "imported_one": "Đã nhập tệp lương tháng {{month}} của {{company}}, {{total}} bút toán nháp",
+    "imported_other": "Đã nhập tệp lương tháng {{month}} của {{company}}, {{total}} bút toán nháp",
+    "importedHint": "Hãy so tổng với tệp rồi ghi sổ lần nhập"
   },
   "fileColumn": {
     "employeeCode": "Mã nhân viên",
@@ -65,31 +87,44 @@
     "employeeSocialInsurance": "BHXH nhân viên",
     "employeeHealthInsurance": "BHYT nhân viên",
     "employeeUnemploymentInsurance": "BHTN nhân viên",
-    "personalIncomeTax": "Thuế TNCN",
+    "personalIncomeTax": "Thuế thu nhập cá nhân",
     "netPay": "Thực lĩnh",
     "expenseAccount": "Tài khoản chi phí",
-    "companySocialInsurance": "BHXH công ty",
-    "companyHealthInsurance": "BHYT công ty",
-    "companyUnemploymentInsurance": "BHTN công ty",
+    "companySocialInsurance": "BHXH pháp nhân",
+    "companyHealthInsurance": "BHYT pháp nhân",
+    "companyUnemploymentInsurance": "BHTN pháp nhân",
     "unionFee": "Kinh phí công đoàn",
     "advanceDeduction": "Tạm ứng trừ lương",
     "otherDeduction": "Khoản trừ khác",
     "department": "Phòng ban"
   },
-  "filePlace": {
-    "row": "Dòng {{line}}",
-    "cell": "Dòng {{line}}, cột {{columns}}"
-  },
   "fileIssue": {
-    "TEMPLATE_MISMATCH": "Tệp không đúng mẫu. Hãy tải mẫu tệp và nhập lại",
-    "NOTHING_TO_IMPORT": "Tệp không có dòng nào nhập được: tệp trống, hoặc mọi nhân viên trong tệp đều bị bỏ qua. Hãy kiểm tra tệp rồi nhập lại",
-    "EMPLOYEE_DUPLICATE": "{{place}}: mã nhân viên {{employeeCode}} đã có ở dòng {{firstLine}}. Mỗi nhân viên một dòng",
-    "MONTH_MISMATCH": "{{place}}: tháng lương {{salaryMonth}} khác tháng đã chọn {{selectedMonth}}",
-    "NET_PAY_MISMATCH": "{{place}}: thực lĩnh {{netPay}} khác lương cộng phụ cấp trừ bảo hiểm, thuế, tạm ứng và khoản trừ khác là {{expected}}. Hãy sửa số",
-    "EXPENSE_ACCOUNT_INVALID": "{{place}}: tài khoản chi phí {{accountCode}} không dùng được. Hãy chọn tài khoản chi tiết thuộc 154, 622, 641, 642",
-    "AMOUNT_INVALID": "{{place}}: số tiền không hợp lệ. Lương phải lớn hơn 0, các khoản khác không âm và là số đồng nguyên",
-    "DEPARTMENT_REQUIRED": "{{place}}: tài khoản chi phí {{accountCode}} bắt buộc phòng ban mà ô Phòng ban để trống. Hãy điền mã phòng ban",
-    "DEPARTMENT_INVALID": "{{place}}: phòng ban {{departmentCode}} không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 FIN_Quan tri va phan quyen"
+    "NOT_ONE_SHEET": "Tệp không phải Excel một trang. Hãy tải mẫu tệp và nhập lại",
+    "COLUMNS_MISSING": "Tệp thiếu cột {{columns}}. Hãy tải mẫu tệp và nhập lại",
+    "COLUMN_REPEATED": "Tệp có hai cột {{column}}. Hãy tải mẫu tệp và nhập lại",
+    "TOO_MANY_ROWS": "Tệp có {{rowCount}} dòng, tối đa {{max}} dòng. Hãy chia thành nhiều tệp, mỗi tệp một lần nhập",
+    "NO_ROWS": "Tệp chưa có dòng dữ liệu nào. Hãy điền số liệu vào tệp mẫu rồi nhập lại"
+  },
+  "skipReason": {
+    "EMPLOYEE_CODE_MISSING": "Dòng {{line}} của tệp: chưa có mã nhân viên, đã bỏ qua. Hãy điền mã nhân viên",
+    "EMPLOYEE_NOT_FOUND": "Dòng {{line}} của tệp: mã nhân viên {{employeeCode}} không có hồ sơ ở {{company}}, đã bỏ qua. Hãy nhờ người giữ vai trò Nhân sự thêm hồ sơ nhân viên ở phần Quản trị rồi nhập lại dòng này",
+    "EMPLOYEE_DUPLICATE": "Dòng {{line}} của tệp: mã nhân viên {{employeeCode}} trùng dòng {{others}} của tệp, đã bỏ qua cả hai dòng. Mỗi nhân viên một dòng",
+    "EMPLOYEE_DUPLICATE_ROWS": "Dòng {{line}} của tệp: mã nhân viên {{employeeCode}} trùng dòng {{others}} của tệp, đã bỏ qua cả {{rowCount}} dòng. Mỗi nhân viên một dòng",
+    "EMPLOYEE_RESIGNED": "Nhân viên đã nghỉ việc trước tháng {{month}}",
+    "MONTH_MISSING": "Dòng {{line}} của tệp: chưa có tháng lương, đã bỏ qua. Hãy điền tháng lương dạng mm/yyyy",
+    "MONTH_INVALID": "Dòng {{line}} của tệp: tháng lương {{salaryMonth}} không đúng dạng mm/yyyy, đã bỏ qua. Hãy sửa tháng lương",
+    "MONTH_MISMATCH": "Dòng {{line}} của tệp: tháng lương {{salaryMonth}} khác tháng đã chọn {{selectedMonth}}, đã bỏ qua. Hãy sửa tháng lương trong tệp hoặc chọn đúng tháng",
+    "AMOUNT_INVALID": "Dòng {{line}} của tệp: cột {{column}} không hợp lệ, đã bỏ qua. Hãy nhập số đồng nguyên không âm",
+    "SALARY_INVALID": "Dòng {{line}} của tệp: cột {{column}} không hợp lệ, đã bỏ qua. Hãy nhập số đồng nguyên lớn hơn 0",
+    "AMOUNT_TOO_LONG": "Dòng {{line}} của tệp: cột {{column}} có {{digitCount}} chữ số, tối đa {{maxDigits}} chữ số. Đã bỏ qua. Hãy sửa số rồi nhập lại",
+    "NET_PAY_MISMATCH": "Dòng {{line}} của tệp: thực lĩnh {{netPay}} khác lương cộng phụ cấp trừ bảo hiểm, thuế, tạm ứng và khoản trừ khác là {{expected}}, đã bỏ qua. Hãy sửa số",
+    "NET_PAY_MISMATCH_MASKED": "Dòng {{line}} của tệp: thực lĩnh không khớp, đã bỏ qua. Hãy sửa số",
+    "EXPENSE_ACCOUNT_MISSING": "Dòng {{line}} của tệp: chưa có tài khoản chi phí, đã bỏ qua. Hãy chọn tài khoản chi phí hoặc tài sản chi tiết nhất đang dùng",
+    "EXPENSE_ACCOUNT_INVALID": "Dòng {{line}} của tệp: tài khoản chi phí {{accountCode}} không dùng được, đã bỏ qua. Hãy chọn tài khoản chi phí hoặc tài sản chi tiết nhất đang dùng"
+  },
+  "mark": {
+    "DEPARTMENT_REQUIRED": "Dòng {{line}} của tệp: tài khoản chi phí {{accountCode}} bắt buộc phòng ban mà ô Phòng ban để trống. Hãy điền mã phòng ban trước khi ghi sổ",
+    "DEPARTMENT_INVALID": "Dòng {{line}} của tệp: phòng ban {{departmentCode}} không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 trước khi ghi sổ"
   },
   "detail": {
     "crumb": "Bảng lương {{month}}",
@@ -99,6 +134,9 @@
     "skipped_one": "bỏ qua {{total}} nhân viên",
     "skipped_other": "bỏ qua {{total}} nhân viên",
     "importedAndSkipped": "{{imported}}, {{skipped}}",
+    "partlyPosted": "Đã ghi sổ {{posted}} bút toán, còn {{left}} bút toán Nháp",
+    "noDraft": "Chưa có bút toán nháp",
+    "noDraftLeft": "Nháp, không còn bút toán",
     "postedBy": "Ghi sổ bởi {{name}} lúc {{time}}",
     "cancelledBy": "Hủy bởi {{name}} lúc {{time}}",
     "cancelReason": "Lý do hủy: {{reason}}",
@@ -108,10 +146,34 @@
       "title": "Không tìm thấy lần nhập này ở {{company}}",
       "back": "Về danh sách lần nhập"
     },
-    "skippedNotice": {
-      "title_one": "{{total}} nhân viên bị bỏ qua",
-      "title_other": "{{total}} nhân viên bị bỏ qua",
-      "description": "Finny chỉ ghi sổ lương của {{imported}} nhân viên đã nhập. Sửa tệp rồi nhập lại nếu cần ghi sổ cả {{skipped}} nhân viên này"
+    "allSkipped": {
+      "title": "Tất cả {{total}} nhân viên của tệp đã bị bỏ qua, chưa có bút toán Nháp nào",
+      "hint": "Hãy sửa tệp theo lý do ở danh sách rồi nhập lại"
+    },
+    "issues": {
+      "title": "Lỗi khi ghi sổ",
+      "count_one": "{{total}} lỗi",
+      "count_other": "{{total}} lỗi",
+      "column": {
+        "entry": "Bút toán",
+        "line": "Dòng của tệp",
+        "error": "Lỗi"
+      },
+      "draft": "Nháp",
+      "draftOf": "Nháp · {{code}}",
+      "ofEmployee": "{{code}} (dòng {{line}} của tệp): {{sentence}}",
+      "ofCode": "{{code}}: {{sentence}}",
+      "ofLine": "Dòng {{line}} của tệp: {{sentence}}",
+      "unknown": "Bút toán chưa đủ điều kiện ghi sổ. Hãy mở bút toán để xem"
+    },
+    "marks": {
+      "title": "Dòng cần bổ sung trước khi ghi sổ",
+      "count_one": "{{total}} dòng",
+      "count_other": "{{total}} dòng",
+      "column": "Cần bổ sung",
+      "dismiss": "Đã kiểm, bỏ dấu",
+      "dismissing": "Đang bỏ dấu…",
+      "dismissOf": "Đã kiểm, bỏ dấu dòng {{line}} của tệp"
     },
     "skippedCard": {
       "title": "Nhân viên bị bỏ qua",
@@ -122,11 +184,11 @@
         "jobTitle": "Chức danh",
         "reason": "Lý do"
       },
-      "noCode": "Để trống",
-      "reason": {
-        "EMPLOYEE_NOT_FOUND": "Mã nhân viên không có trong danh mục nhân viên",
-        "EMPLOYEE_RESIGNED": "Nhân viên đã nghỉ việc trước tháng {{month}}"
-      }
+      "download": "Tải tệp lỗi",
+      "downloading": "Đang tải…",
+      "errorColumn": "Lỗi",
+      "sheet": "Dòng lỗi",
+      "fileFailed": "Không tạo được tệp. Hãy thử lại"
     },
     "totals": {
       "title": "Tổng theo cột của tệp",
@@ -138,86 +200,95 @@
         "employeeUnemploymentInsurance": "BHTN nhân viên",
         "personalIncomeTax": "Thuế thu nhập cá nhân",
         "netPay": "Thực lĩnh",
-        "companySocialInsurance": "BHXH công ty",
-        "companyHealthInsurance": "BHYT công ty",
-        "companyUnemploymentInsurance": "BHTN công ty",
+        "companySocialInsurance": "BHXH pháp nhân",
+        "companyHealthInsurance": "BHYT pháp nhân",
+        "companyUnemploymentInsurance": "BHTN pháp nhân",
         "unionFee": "Kinh phí công đoàn",
         "advanceDeduction": "Tạm ứng trừ lương",
         "otherDeduction": "Khoản trừ khác"
       }
     },
     "entries": {
+      "titleDraft": "Bút toán Nháp của lần nhập",
       "title": "Bút toán của lần nhập",
       "count_one": "{{total}} bút toán",
       "count_other": "{{total}} bút toán",
       "column": {
-        "entryNumber": "Số bút toán",
-        "date": "Ngày",
-        "description": "Diễn giải",
-        "total": "Tổng tiền",
+        "entryNumber": "Bút toán",
+        "employee": "Nhân viên",
+        "salary": "Lương",
+        "allowance": "Phụ cấp",
+        "employeeInsurance": "Bảo hiểm NV",
+        "personalIncomeTax": "Thuế TNCN",
+        "netPay": "Thực lĩnh",
         "status": "Trạng thái"
       },
+      "total": "Tổng",
       "noNumber": "Chưa có số",
       "open": "Mở bút toán {{name}}",
-      "masked": "Dòng lương (đã ẩn chi tiết)"
+      "employee": "{{code}} · {{name}}",
+      "masked": "Nhân viên (đã ẩn)"
     }
   },
   "action": {
+    "fileOf": "{{fileName}}, nhập lúc {{time}}",
     "post": {
       "open": "Ghi sổ lần nhập",
-      "title": "Ghi sổ lần nhập bảng lương {{month}}?",
-      "description_one": "Finny ghi sổ chi phí lương của {{count}} nhân viên vào kỳ {{month}}",
-      "description_other": "Finny ghi sổ chi phí lương của {{count}} nhân viên vào kỳ {{month}}",
-      "descriptionWithSkipped_one": "Finny ghi sổ chi phí lương của {{count}} nhân viên vào kỳ {{month}}. {{skipped}} nhân viên bị bỏ qua không được ghi sổ",
-      "descriptionWithSkipped_other": "Finny ghi sổ chi phí lương của {{count}} nhân viên vào kỳ {{month}}. {{skipped}} nhân viên bị bỏ qua không được ghi sổ",
-      "close": "Hủy",
+      "title_one": "Ghi sổ {{total}} bút toán lương tháng {{month}} của {{company}}?",
+      "title_other": "Ghi sổ {{total}} bút toán lương tháng {{month}} của {{company}}?",
+      "close": "Không",
       "confirm": "Ghi sổ",
       "pending": "Đang ghi sổ…",
-      "done_one": "Đã ghi sổ lần nhập bảng lương {{month}}: {{count}} nhân viên, từ {{first}} đến {{last}}",
-      "done_other": "Đã ghi sổ lần nhập bảng lương {{month}}: {{count}} nhân viên, từ {{first}} đến {{last}}",
-      "doneSingle": "Đã ghi sổ lần nhập bảng lương {{month}}: 1 nhân viên, số {{number}}",
-      "blocked_one": "Chưa ghi sổ được: {{count}} bút toán còn lỗi nên không bút toán nào của lần nhập được ghi sổ. Hãy mở từng bút toán để sửa",
-      "blocked_other": "Chưa ghi sổ được: {{count}} bút toán còn lỗi nên không bút toán nào của lần nhập được ghi sổ. Hãy mở từng bút toán để sửa",
-      "periodLocked": "Kỳ {{period}} đã khóa. Hãy nhờ người có quyền Mở lại kỳ ở FIN-02 mở lại kỳ rồi ghi sổ",
-      "failed": "Chưa ghi sổ được lần nhập, các bút toán giữ nguyên Nháp. Hãy thử lại sau ít phút"
+      "done_one": "Đã ghi sổ {{total}} bút toán lương tháng {{month}} của {{company}}",
+      "done_other": "Đã ghi sổ {{total}} bút toán lương tháng {{month}} của {{company}}",
+      "entryNumber": "số {{number}}",
+      "entryNumbers": "từ {{first}} đến {{last}}",
+      "documentNumber": "số chứng từ {{number}}",
+      "documentNumbers": "số chứng từ từ {{first}} đến {{last}}",
+      "numbers": "{{entries}}, {{documents}}",
+      "doneWithNumbers": "{{done}}, {{numbers}}",
+      "leftOne": "Còn 1 bút toán chưa ghi sổ, đang giữ Nháp. Hãy bổ sung theo lỗi của bút toán đó rồi ghi sổ tiếp",
+      "leftMany": "Còn {{total}} bút toán chưa ghi sổ, đang giữ Nháp. Hãy bổ sung theo lỗi của từng bút toán rồi ghi sổ tiếp",
+      "none": "Chưa ghi sổ được bút toán nào của lần nhập lương tháng {{month}}",
+      "noneHint": "Hãy bổ sung theo các lỗi ở danh sách rồi ghi sổ tiếp",
+      "periodLocked": "Kỳ {{period}} đã khóa. Hãy nhờ Kế toán trưởng mở lại kỳ rồi ghi sổ",
+      "failed": "Ghi sổ lần nhập không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
     },
     "cancel": {
       "open": "Hủy lần nhập",
-      "title": "Hủy lần nhập bảng lương {{month}}?",
-      "description_one": "Finny bỏ ghi sổ chi phí lương của {{count}} nhân viên trong kỳ {{month}}. Lần nhập chuyển sang Đã hủy",
-      "description_other": "Finny bỏ ghi sổ chi phí lương của {{count}} nhân viên trong kỳ {{month}}. Lần nhập chuyển sang Đã hủy",
-      "close": "Đóng",
+      "title": "Hủy lần nhập lương tháng {{month}}?",
+      "description": "Các bút toán của lần nhập sẽ Đã hủy, không khôi phục được",
+      "drafts_one": "{{total}} bút toán Nháp còn lại của lần nhập sẽ bị xóa hẳn",
+      "drafts_other": "{{total}} bút toán Nháp còn lại của lần nhập sẽ bị xóa hẳn",
+      "close": "Không",
       "confirm": "Hủy lần nhập",
       "pending": "Đang hủy…",
-      "done": "Đã hủy lần nhập bảng lương {{month}}",
-      "blocked_one": "Chưa hủy được: {{count}} bút toán không hủy được, chẳng hạn vì kỳ đã khóa, nên không bút toán nào của lần nhập bị hủy. Hãy mở từng bút toán để xem",
-      "blocked_other": "Chưa hủy được: {{count}} bút toán không hủy được, chẳng hạn vì kỳ đã khóa, nên không bút toán nào của lần nhập bị hủy. Hãy mở từng bút toán để xem",
-      "periodLocked": "Kỳ {{period}} đã khóa nên không bút toán nào của lần nhập bị hủy. Hãy nhờ người có quyền Mở lại kỳ ở FIN-02 mở lại kỳ rồi hủy",
+      "done_one": "Đã hủy lần nhập lương tháng {{month}} của {{company}}, {{total}} bút toán",
+      "done_other": "Đã hủy lần nhập lương tháng {{month}} của {{company}}, {{total}} bút toán",
+      "blocked_one": "Chưa hủy được: {{total}} bút toán không hủy được nên không bút toán nào của lần nhập bị hủy. Hãy mở từng bút toán để xem",
+      "blocked_other": "Chưa hủy được: {{total}} bút toán không hủy được nên không bút toán nào của lần nhập bị hủy. Hãy mở từng bút toán để xem",
+      "periodLocked": "Kỳ {{period}} đã khóa nên chưa hủy được lần nhập lương tháng {{month}}. Hãy nhờ Kế toán trưởng mở lại kỳ rồi hủy",
+      "failed": "Hủy lần nhập không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
       "reason": {
-        "label": "Lý do hủy",
-        "required": "Chưa nhập lý do hủy. Hãy nhập lý do",
-        "name": "Lý do"
+        "label": "Lý do",
+        "placeholder": "Nhập lý do",
+        "required": "Chưa nhập Lý do. Hãy nhập Lý do"
+      },
+      "issue": {
+        "entry": "Bút toán {{number}}",
+        "unnamed": "Một bút toán của lần nhập"
       }
     },
     "delete": {
       "open": "Xóa lần nhập",
-      "title": "Xóa lần nhập bảng lương {{month}}?",
-      "description_one": "Lần nhập, {{count}} bút toán nháp và tệp đã tải lên bị xóa khỏi danh sách. Không khôi phục được",
-      "description_other": "Lần nhập, {{count}} bút toán nháp và tệp đã tải lên bị xóa khỏi danh sách. Không khôi phục được",
-      "close": "Đóng",
-      "confirm": "Xóa lần nhập",
+      "title": "Xóa lần nhập lương tháng {{month}}?",
+      "description": "Các bút toán nháp chưa có số nên xóa hẳn",
+      "descriptionEmpty": "Lần nhập không có bút toán nào",
+      "close": "Không",
+      "confirm": "Xóa",
       "pending": "Đang xóa…",
-      "done": "Đã xóa lần nhập bảng lương {{month}}"
-    },
-    "error": {
-      "PAYROLL_IMPORT_STALE": "Lần nhập vừa được người khác thay đổi. Hãy xem lại rồi thử lần nữa",
-      "PAYROLL_IMPORT_NOT_DRAFT": "Lần nhập này đã ghi sổ hoặc đã hủy. Hãy xem lại trạng thái của lần nhập",
-      "PAYROLL_IMPORT_NOT_POSTED": "Lần nhập này chưa ghi sổ hoặc đã hủy nên không hủy được"
-    },
-    "issue": {
-      "employee": "Bút toán lương của {{code}}",
-      "entry": "Bút toán {{number}}",
-      "unnamed": "Một bút toán của lần nhập"
+      "done": "Đã xóa lần nhập lương tháng {{month}} của {{company}}",
+      "failed": "Xóa lần nhập không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
     }
   }
 }

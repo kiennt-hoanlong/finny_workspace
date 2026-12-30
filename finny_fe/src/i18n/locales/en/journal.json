@@ -52,7 +52,7 @@
     "PERIOD_BEFORE_FIRST": "{{date}} is before the first period on Finny ({{firstPeriod}}). Enter a date from {{firstDay}} on",
     "MISA_EXPORT_STALE": "The books changed during the export. Export again.",
     "PERIOD_LOCKING": "The accounting period is being locked, so nothing can be posted yet. Wait until the lock is done and try again",
-    "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "This entry belongs to a payroll import. Post the whole import from the Payroll import screen"
+    "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "The posting date and the document type of a payroll import entry cannot be changed. Keep both as they are"
   },
   "pagination": {
     "first": "First page",
