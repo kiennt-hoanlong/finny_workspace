@@ -151,7 +151,6 @@ export class JournalDraftRepeatService {
         id,
         companyId,
         kind: EJournalEntryKind.Normal,
-        payrollImportId: null,
         postedById: actorId,
         revisionCount: 0,
       },

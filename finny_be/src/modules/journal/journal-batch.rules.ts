@@ -66,11 +66,15 @@ export const documentKeyOf = ({
     : `${documentTypeId}:${fromDateColumn(documentDate)}`;
 
 /** The system numbers it: the number the draft may show is only the one expected. */
-const isSystemNumbered = ({ documentNumberSource }: TNumberedDraft): boolean =>
+const isSystemNumbered = ({
+  documentNumberSource,
+}: Pick<TNumberedDraft, 'documentNumberSource'>): boolean =>
   documentNumberSource === EDocumentNumberSource.System;
 
 /** A number someone typed on the draft, or the file it comes from gave: it is kept. */
-export const typedNumberOf = (draft: TNumberedDraft): string | null => {
+export const typedNumberOf = (
+  draft: Pick<TNumberedDraft, 'documentNumberSource' | 'documentNumber'>,
+): string | null => {
   const typed = draft.documentNumber?.trim() ?? '';
   return isSystemNumbered(draft) || typed === '' ? null : typed;
 };

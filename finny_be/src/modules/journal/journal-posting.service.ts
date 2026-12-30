@@ -152,8 +152,11 @@ export class JournalPostingService {
     original: IReversedOriginal | null,
   ): Promise<IPostingOutcome> {
     // Step 1: the entry row FOR UPDATE before any of its lines is read.
-    await this.ledger.lockEntries(tx, actor.companyId, [ask.id]);
-    const entry = await this.readLockedEntry(tx, actor.companyId, ask);
+    const entry = await this.lockDraft(tx, actor.companyId, ask);
+    if (entry.payrollImportId !== null) {
+      // `PayrollImportPostingService` posts it: it numbers the document, and its import follows.
+      throw journalEntryErrors.inPayrollImport();
+    }
     if (original === null && entry.kind === EJournalEntryKind.Reversal) {
       throw journalEntryErrors.reversalDraft();
     }
@@ -309,11 +312,13 @@ export class JournalPostingService {
     };
   }
 
-  private async readLockedEntry(
+  /** The draft as the caller read it, its row held FOR UPDATE, or why it is no longer. */
+  async lockDraft(
     tx: TTx,
     companyId: string,
     ask: { id: string; version: number },
   ): Promise<TSavedEntry> {
+    await this.ledger.lockEntries(tx, companyId, [ask.id]);
     const entry = await tx.journalEntry.findFirst({
       where: { id: ask.id, companyId },
       select: SAVED_ENTRY_SELECT,
@@ -326,9 +331,6 @@ export class JournalPostingService {
     }
     if (entry.version !== ask.version) {
       throw journalEntryErrors.stale();
-    }
-    if (entry.payrollImportId !== null) {
-      throw journalEntryErrors.inPayrollImport();
     }
     return entry;
   }

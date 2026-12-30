@@ -1,135 +1,205 @@
 import {
   EAuditAction,
-  EAuditModule,
   EAuditObjectType,
+  EJournalEntryStatus,
+  EJournalIssueCode,
   EPayrollImportStatus,
-  IJournalIssue,
   IPostedPayrollImport,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { fromDateColumn } from '../../database/date-column';
 import { workingCompanyOf } from '../accounts/account-reads.service';
-import { IAuditEntry } from '../audit-log/audit-log.service';
-import { IRefusedDraft } from './journal-batch-check.service';
-import { IPostedDraft, JournalBatchPostingService } from './journal-batch-posting.service';
+import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
+import { JournalBatchPostingService } from './journal-batch-posting.service';
+import { typedNumberOf } from './journal-batch.rules';
+import { journalEntryErrors } from './journal-entry.errors';
+import { JournalPostingService } from './journal-posting.service';
 import { LEDGER_BATCH_TIMEOUT_MS, LedgerWriteService } from './ledger-write.service';
+import { findMarkIssues } from './payroll-import-mark.rules';
+import { PayrollImportMarksService } from './payroll-import-marks.service';
+import {
+  composePayrollIssues,
+  describePosting,
+  readLoggedPosting,
+  TPayrollPosting,
+} from './payroll-import-posting.rules';
 import { IPayrollImportRequest, PayrollImportReadsService } from './payroll-import-reads.service';
-import { IPayrollImportActor, PayrollImportStateService } from './payroll-import-state.service';
+import {
+  ILockedPayrollImport,
+  IPayrollImportActor,
+  PayrollImportStateService,
+} from './payroll-import-state.service';
 import { payrollImportErrors } from './payroll-import.errors';
+import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
+type TPostingAnswer = Omit<IPostedPayrollImport, 'payrollImport'>;
+
+/** An import as the page that posts it read it. */
+interface IReadImport {
+  id: string;
+  version: number;
+}
+
+/** A draft of an import, as its own page read it. */
+export interface IReadImportDraft {
+  id: string;
+  version: number;
+  payrollImportId: string;
+}
+
 /**
- * Route 8.6 (UC 4.16 steps 5 to 7, data-design 5.8): every draft of an import posted at once, or
- * none.
+ * Posting the drafts of an import (UC 4.16 steps 5 to 7, data-design 5.8), all at once or one by
+ * one: each that can be is posted, the others stay drafts and say what keeps them (5a).
  */
 @Injectable()
 export class PayrollImportPostingService {
   constructor(
     private readonly ledger: LedgerWriteService,
     private readonly state: PayrollImportStateService,
+    private readonly marks: PayrollImportMarksService,
     private readonly batch: JournalBatchPostingService,
+    private readonly single: JournalPostingService,
+    private readonly auditLog: AuditLogService,
     private readonly reads: PayrollImportReadsService,
   ) {}
 
+  /** Route 8.6. */
   async post(
     { user, audit }: IPayrollImportRequest,
     id: string,
     version: number,
   ): Promise<IPostedPayrollImport> {
     const companyId = workingCompanyOf(user);
-    const entryNumbers = await this.ledger.run(
+    const answer = await this.ledger.run(
       companyId,
       { audit, timeoutMs: LEDGER_BATCH_TIMEOUT_MS },
       (tx) => this.postLocked(tx, { companyId, actorId: user.id, at: new Date() }, { id, version }),
     );
-    return { payrollImport: await this.reads.readView(user, id), entryNumbers };
+    return { payrollImport: await this.reads.readView(user, id), ...answer };
+  }
+
+  /**
+   * "Ghi sổ" on the page of one draft (5d): the document takes the next number of the import, and
+   * the import is posted from its first entry on. Refused in the words of any other draft.
+   */
+  async postDraft(
+    audit: IAuditContext,
+    actor: IPayrollImportActor,
+    { payrollImportId, ...ask }: IReadImportDraft,
+  ): Promise<void> {
+    const { companyId } = actor;
+    await this.ledger.run(companyId, { audit }, async (tx) => {
+      const locked = await this.state.find(tx, companyId, payrollImportId);
+      const draft = await this.single.lockDraft(tx, companyId, ask);
+      if (locked === null) {
+        throw new Error(`The import of the draft ${draft.id} is not there`);
+      }
+      const { posted, refused, auditEntries } = await this.batch.post(tx, actor, {
+        drafts: [draft],
+        givesDocumentNumbers: true,
+        typedElsewhere: await this.findTypedNumbers(tx, companyId, payrollImportId),
+        extraIssues: findMarkIssues(await this.marks.read(tx, companyId, payrollImportId)),
+      });
+      const posting = describePosting(posted);
+      if (posting === null) {
+        const issues = refused.flatMap((entry) => entry.issues);
+        const isLocked = issues.some(({ code }) => code === EJournalIssueCode.PeriodNotOpen);
+        throw isLocked
+          ? journalEntryErrors.periodLocked(fromDateColumn(draft.postingDate).slice(0, 7))
+          : journalEntryErrors.postBlocked(issues);
+      }
+      const importAudit = await this.state.markPosted(tx, actor, locked, posting);
+      return { result: undefined, auditEntries: [...auditEntries, importAudit] };
+    });
   }
 
   private async postLocked(
     tx: TTx,
     actor: IPayrollImportActor,
-    ask: { id: string; version: number },
-  ) {
+    ask: IReadImport,
+  ): Promise<{ result: TPostingAnswer; auditEntries: IAuditEntry[] }> {
     const { companyId } = actor;
     const locked = await this.state.lock(tx, companyId, ask.id);
-    this.state.assertDraft(locked, ask.version);
-    // By employee code, the order the numbers go in (QT-82 f).
-    const order = await tx.journalEntry.findMany({
-      where: { companyId, payrollImportId: ask.id },
-      orderBy: { payrollEmployee: { code: 'asc' } },
-      select: { id: true, payrollEmployee: { select: { code: true } } },
-    });
+    const entries = await this.state.readEntries(tx, companyId, ask.id);
     const drafts = await this.batch.lockDrafts(
       tx,
       companyId,
-      order.map(({ id }) => id),
+      entries.map(({ id }) => id),
     );
+    const isSentAgain = this.isSentAgain(locked, ask.version, actor.actorId);
+    if (!isSentAgain) {
+      if (drafts.length === 0) {
+        throw payrollImportErrors.notDraft();
+      }
+      this.state.assertAsRead(locked, ask.version);
+    }
     const { posted, refused, auditEntries } = await this.batch.post(tx, actor, {
       drafts,
       givesDocumentNumbers: true,
+      extraIssues: findMarkIssues(await this.marks.read(tx, companyId, ask.id)),
     });
-    if (refused.length > 0) {
-      const codes = new Map(order.map((entry) => [entry.id, entry.payrollEmployee?.code ?? '']));
-      throw payrollImportErrors.postBlocked(this.composeIssues(refused, codes));
+    const issues = composePayrollIssues(refused, entries);
+    const posting = describePosting(posted);
+    if (posting !== null) {
+      const importAudit = await this.state.markPosted(tx, actor, locked, posting);
+      return { result: { ...posting, issues }, auditEntries: [...auditEntries, importAudit] };
     }
-    const importAudit = await this.markImportPosted(tx, actor, ask, posted);
-    return { result: this.rangeOf(posted), auditEntries: [...auditEntries, importAudit] };
+    const postedBefore = isSentAgain ? await this.findLastPosting(tx, companyId, ask.id) : null;
+    if (postedBefore === null) {
+      throw payrollImportErrors.postBlocked(issues);
+    }
+    return { result: { ...postedBefore, issues }, auditEntries: [] };
   }
 
-  /** Each issue with the entry it is about, and the employee the entry pays. */
-  private composeIssues(
-    refused: readonly IRefusedDraft[],
-    employeeCodes: ReadonlyMap<string, string>,
-  ): IJournalIssue[] {
-    return refused.flatMap(({ id, issues }) =>
-      issues.map((issue) => ({
-        ...issue,
-        entryId: id,
-        params: { ...issue.params, employeeCode: employeeCodes.get(id) ?? '' },
-      })),
+  /**
+   * The same press sent again by whoever made it, as after an answer that never came (FIN-01 mục 6
+   * dòng 7): what it posted the first time is not posted twice, and is told again.
+   */
+  private isSentAgain(
+    { status, version, postedById }: ILockedPayrollImport,
+    readVersion: number,
+    actorId: string,
+  ): boolean {
+    return (
+      status === EPayrollImportStatus.Posted &&
+      version === readVersion + 1 &&
+      postedById === actorId
     );
   }
 
-  private async markImportPosted(
+  private async findLastPosting(
     tx: TTx,
-    { companyId, actorId, at }: IPayrollImportActor,
-    { id, version }: { id: string; version: number },
-    posted: readonly IPostedDraft[],
-  ): Promise<IAuditEntry> {
-    const moved = await tx.payrollImport.updateMany({
-      where: { id, companyId, status: EPayrollImportStatus.Draft, version },
-      data: {
-        status: EPayrollImportStatus.Posted,
-        postedById: actorId,
-        postedAt: at,
-        version: { increment: 1 },
-      },
-    });
-    if (moved.count !== 1) {
-      throw new Error(`The locked import ${id} could not be posted`);
-    }
-    return {
-      action: EAuditAction.Post,
+    companyId: string,
+    id: string,
+  ): Promise<TPayrollPosting | null> {
+    const line = await this.auditLog.findLastChange(tx, {
       objectType: EAuditObjectType.PayrollImport,
-      module: EAuditModule.Fin13,
       objectId: id,
       companyId,
-      before: { status: EPayrollImportStatus.Draft, version },
-      after: {
-        status: EPayrollImportStatus.Posted,
-        entryCount: posted.length,
-        entryNumbers: this.rangeOf(posted),
-      },
-    };
+      actions: [EAuditAction.Post],
+    });
+    return readLoggedPosting(line?.after);
   }
 
-  private rangeOf(posted: readonly IPostedDraft[]): IPostedPayrollImport['entryNumbers'] {
-    const [first] = posted;
-    const last = posted.at(-1);
-    if (first === undefined || last === undefined) {
-      throw new Error('An import to post has no entry');
-    }
-    return { first: first.entryNumber, last: last.entryNumber };
+  /** The document numbers typed on the drafts of the import: Finny gives none of them. */
+  private async findTypedNumbers(
+    tx: TTx,
+    companyId: string,
+    payrollImportId: string,
+  ): Promise<string[]> {
+    const drafts = await tx.journalEntry.findMany({
+      where: {
+        companyId,
+        payrollImportId,
+        status: EJournalEntryStatus.Draft,
+        documentNumber: { not: null },
+      },
+      select: { documentNumberSource: true, documentNumber: true },
+    });
+    return uniqueIds(drafts.map(typedNumberOf));
   }
 }

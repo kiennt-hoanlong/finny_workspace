@@ -1,40 +1,22 @@
-import { TPayrollColumnTotals } from '@finny/shared';
+import {
+  EPayrollImportAccount,
+  IPayrollImportEntryAmounts,
+  PAYROLL_IMPORT_ACCOUNT_DEFAULTS,
+  TPayrollColumnTotals,
+} from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { composeContraTexts, totalOf } from './journal-entry-draft.rules';
 import { IBalanceAccount, partyDimensionOf } from './ledger-balance.rules';
-import { IPayrollTakenRow } from './payroll-import-file.rules';
+import { formatSalaryMonth } from './payroll-import-cells';
+import { IPayrollTakenRow } from './payroll-import-row.rules';
 
-/**
- * Bảng 4.16b: where each amount goes. The accounts are the same at every company (QT-82 e). The
- * table says 334, which takes no line of its own: FIN-02 loads it with 3341 and 3348 under it, and a
- * line is written to a detail account (QT-14b). 3341 is the one for employees.
- */
-const ACCOUNT = {
-  Payable: '3341',
-  SocialInsurance: '3383',
-  HealthInsurance: '3384',
-  UnemploymentInsurance: '3386',
-  UnionFee: '3382',
-  IncomeTax: '3335',
-  Advance: '141',
-  OtherReceivable: '1388',
-} as const;
+/** An account chosen for the import, with what tells whether its lines are kept by person. */
+export type TPayrollAccount = Pick<IBalanceAccount, 'id' | 'requiresEmployee' | 'tracksPartner'> & {
+  code: string;
+};
 
-export const PAYROLL_ACCOUNT_CODES: readonly string[] = Object.values(ACCOUNT);
-
-/** What an employee owes, held back from their pay. */
-const DEDUCTION_ACCOUNT_CODES: readonly string[] = [ACCOUNT.Advance, ACCOUNT.OtherReceivable];
-
-/** An account of Bảng 4.16b, with what tells whether its lines are kept by person. */
-export type TPayrollAccount = Pick<IBalanceAccount, 'id' | 'requiresEmployee' | 'tracksPartner'>;
-
-/**
- * QT-82 e: a line of 3341 always says whose pay it is. One of a deduction does when the lines of its
- * account are kept by person; on any other account it names nobody (BA-Q-093).
- */
-const namesEmployee = (code: string, account: TPayrollAccount): boolean =>
-  code === ACCOUNT.Payable ||
-  (DEDUCTION_ACCOUNT_CODES.includes(code) && partyDimensionOf(account) !== null);
+/** One for each of the eight boxes of the form. Two boxes may hold the same account. */
+export type TPayrollAccounts = Readonly<Record<EPayrollImportAccount, TPayrollAccount>>;
 
 export interface IPayrollEntryLine {
   lineNo: number;
@@ -49,74 +31,97 @@ export interface IPayrollEntryLine {
 
 export interface IPayrollEntryDraft {
   lines: IPayrollEntryLine[];
+  /** The lines on the expense account of the row: the ones a department is asked of. */
+  expenseLineNos: number[];
   totalAmount: Prisma.Decimal;
 }
 
 /** What the lines point to besides the row itself. */
 export interface IPayrollEntryTargets {
-  /** By code: each of `PAYROLL_ACCOUNT_CODES`. */
-  accounts: ReadonlyMap<string, TPayrollAccount>;
+  accounts: TPayrollAccounts;
   /** "Lương và các khoản trích theo lương"; `null` when the catalogue has none. */
   expenseItemId: string | null;
 }
 
+const EXPENSE = 'expense';
+
+/** What a line is for: the account of a box, or the expense account of the row. */
+type TLineRole = EPayrollImportAccount | typeof EXPENSE;
+
 /** One debit and the credits against it. */
 interface IPosting {
-  debitCode: string;
-  credits: readonly (readonly [accountCode: string, amount: number])[];
+  debit: TLineRole;
+  credits: readonly (readonly [role: TLineRole, amount: number])[];
 }
 
-/** Bảng 4.16b, in its order. */
-const composePostings = (expenseCode: string, amounts: TPayrollColumnTotals): IPosting[] => [
+/** "Sinh bút toán" of UC 4.16, in its order. */
+const composePostings = (amounts: TPayrollColumnTotals): IPosting[] => [
   {
-    debitCode: expenseCode,
-    credits: [[ACCOUNT.Payable, amounts.salary + amounts.allowance]],
+    debit: EXPENSE,
+    credits: [[EPayrollImportAccount.Payable, amounts.salary + amounts.allowance]],
   },
   {
-    debitCode: ACCOUNT.Payable,
+    debit: EPayrollImportAccount.Payable,
     credits: [
-      [ACCOUNT.SocialInsurance, amounts.employeeSocialInsurance],
-      [ACCOUNT.HealthInsurance, amounts.employeeHealthInsurance],
-      [ACCOUNT.UnemploymentInsurance, amounts.employeeUnemploymentInsurance],
+      [EPayrollImportAccount.SocialInsurance, amounts.employeeSocialInsurance],
+      [EPayrollImportAccount.HealthInsurance, amounts.employeeHealthInsurance],
+      [EPayrollImportAccount.UnemploymentInsurance, amounts.employeeUnemploymentInsurance],
     ],
   },
-  { debitCode: ACCOUNT.Payable, credits: [[ACCOUNT.Advance, amounts.advanceDeduction]] },
-  { debitCode: ACCOUNT.Payable, credits: [[ACCOUNT.OtherReceivable, amounts.otherDeduction]] },
-  { debitCode: ACCOUNT.Payable, credits: [[ACCOUNT.IncomeTax, amounts.personalIncomeTax]] },
   {
-    debitCode: expenseCode,
+    debit: EPayrollImportAccount.Payable,
+    credits: [[EPayrollImportAccount.Advance, amounts.advanceDeduction]],
+  },
+  {
+    debit: EPayrollImportAccount.Payable,
+    credits: [[EPayrollImportAccount.OtherReceivable, amounts.otherDeduction]],
+  },
+  {
+    debit: EPayrollImportAccount.Payable,
+    credits: [[EPayrollImportAccount.IncomeTax, amounts.personalIncomeTax]],
+  },
+  {
+    debit: EXPENSE,
     credits: [
-      [ACCOUNT.SocialInsurance, amounts.companySocialInsurance],
-      [ACCOUNT.HealthInsurance, amounts.companyHealthInsurance],
-      [ACCOUNT.UnemploymentInsurance, amounts.companyUnemploymentInsurance],
-      [ACCOUNT.UnionFee, amounts.unionFee],
+      [EPayrollImportAccount.SocialInsurance, amounts.companySocialInsurance],
+      [EPayrollImportAccount.HealthInsurance, amounts.companyHealthInsurance],
+      [EPayrollImportAccount.UnemploymentInsurance, amounts.companyUnemploymentInsurance],
+      [EPayrollImportAccount.UnionFee, amounts.unionFee],
     ],
   },
 ];
 
 /**
- * The entry of one employee (QT-82 e, Bảng 4.16b), typed line by line: a debit then its credits, so
- * that whoever cuts it into pairs meets each group whole. An amount of 0 makes no line.
+ * The entry of one employee (QT-82 e), typed line by line: a debit then its credits, so that
+ * whoever cuts it into pairs meets each group whole. An amount of 0 makes no line. A line of any of
+ * the eight accounts names the employee when its account is kept by person or by partner ("Đối
+ * tượng trên dòng"); on any other account it names nobody.
  */
 export const composePayrollEntry = (
   { employee, expenseAccount, departmentId, amounts }: IPayrollTakenRow,
   { accounts, expenseItemId }: IPayrollEntryTargets,
 ): IPayrollEntryDraft => {
-  const sides = composePostings(expenseAccount.code, amounts).flatMap(({ debitCode, credits }) => {
+  const sides = composePostings(amounts).flatMap(({ debit, credits }) => {
     const kept = credits.filter(([, amount]) => amount > 0);
     const total = kept.reduce((sum, [, amount]) => sum + amount, 0);
     return total === 0
       ? []
       : [
-          { accountCode: debitCode, debit: total, credit: 0 },
-          ...kept.map(([accountCode, amount]) => ({ accountCode, debit: 0, credit: amount })),
+          { role: debit, debit: total, credit: 0 },
+          ...kept.map(([role, amount]) => ({ role, debit: 0, credit: amount })),
         ];
   });
-  const placed = sides.map((side, index) => ({ ...side, lineNo: index + 1, pairNo: null }));
+  const placed = sides.map(({ role, ...side }, index) => ({
+    ...side,
+    role,
+    accountCode: role === EXPENSE ? expenseAccount.code : accounts[role].code,
+    lineNo: index + 1,
+    pairNo: null,
+  }));
   const contraTexts = composeContraTexts(placed);
-  const lines = placed.map(({ accountCode, lineNo, debit, credit }, index): IPayrollEntryLine => {
+  const lines = placed.map(({ role, lineNo, debit, credit }, index): IPayrollEntryLine => {
     const line = { lineNo, debit, credit, contraAccountText: contraTexts[index] ?? '' };
-    if (accountCode === expenseAccount.code) {
+    if (role === EXPENSE) {
       return {
         ...line,
         accountId: expenseAccount.id,
@@ -125,21 +130,53 @@ export const composePayrollEntry = (
         expenseItemId,
       };
     }
-    const account = accounts.get(accountCode);
-    if (account === undefined) {
-      throw new Error(`Payroll account ${accountCode} was not looked up`);
-    }
+    const account = accounts[role];
     return {
       ...line,
       accountId: account.id,
-      employeeId: namesEmployee(accountCode, account) ? employee.id : null,
+      employeeId: partyDimensionOf(account) === null ? null : employee.id,
       departmentId: null,
       expenseItemId: null,
     };
   });
-  return { lines, totalAmount: totalOf(lines) };
+  return {
+    lines,
+    expenseLineNos: placed.filter(({ role }) => role === EXPENSE).map(({ lineNo }) => lineNo),
+    totalAmount: totalOf(lines),
+  };
 };
 
-/** "Lương tháng 07/2025 NV012". `month`: `YYYY-MM`. */
-export const composePayrollDescription = (month: string, employeeCode: string): string =>
-  `Lương tháng ${month.slice(5, 7)}/${month.slice(0, 4)} ${employeeCode}`;
+/** "Lương tháng 07/2025": it does not say whose pay it is. `month`: `YYYY-MM`. */
+export const composePayrollDescription = (month: string): string =>
+  `Lương tháng ${formatSalaryMonth(month)}`;
+
+interface IBookedLine {
+  accountCode: string;
+  debit: number;
+  credit: number;
+}
+
+/**
+ * What the entry of an import made before v0.4.0 says of its row of the file, which that import did
+ * not keep: its lines all went to the accounts the boxes now start with. The salary and the
+ * allowance are one amount there.
+ */
+export const readBookedAmounts = (lines: readonly IBookedLine[]): IPayrollImportEntryAmounts => {
+  const sumOf = (box: EPayrollImportAccount, side: 'debit' | 'credit'): number =>
+    lines
+      .filter(({ accountCode }) => accountCode === PAYROLL_IMPORT_ACCOUNT_DEFAULTS[box])
+      .reduce((sum, line) => sum + line[side], 0);
+  const heldBack = sumOf(EPayrollImportAccount.Payable, 'debit');
+  const personalIncomeTax = sumOf(EPayrollImportAccount.IncomeTax, 'credit');
+  return {
+    salary: null,
+    allowance: null,
+    employeeInsurance:
+      heldBack -
+      personalIncomeTax -
+      sumOf(EPayrollImportAccount.Advance, 'credit') -
+      sumOf(EPayrollImportAccount.OtherReceivable, 'credit'),
+    personalIncomeTax,
+    netPay: sumOf(EPayrollImportAccount.Payable, 'credit') - heldBack,
+  };
+};

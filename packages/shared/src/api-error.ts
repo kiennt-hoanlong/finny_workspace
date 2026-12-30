@@ -530,7 +530,7 @@ export const EApiErrorCode = {
   JournalEntryAmendBlocked: 'JOURNAL_ENTRY_AMEND_BLOCKED',
   /** An amendment that changes nothing (UC 4.5, 3b). */
   JournalEntryNoChange: 'JOURNAL_ENTRY_NO_CHANGE',
-  /** A draft of a payroll import is posted and deleted with the import, not alone. */
+  /** A draft of a payroll import keeps its posting date and its document type. */
   JournalEntryInPayrollImport: 'JOURNAL_ENTRY_IN_PAYROLL_IMPORT',
   /** Another write to the books of the company took too long to wait for. Nothing was saved. */
   LedgerBusy: 'LEDGER_BUSY',
@@ -618,8 +618,16 @@ export const EApiErrorCode = {
   DiscrepancyAttachmentLimit: 'DISCREPANCY_ATTACHMENT_LIMIT',
   /** No such import at the company the session works in. */
   PayrollImportNotFound: 'PAYROLL_IMPORT_NOT_FOUND',
-  /** Someone else acted on the import after it was read: the `version` sent is not the current one. */
+  /**
+   * Someone else posted or cancelled the import, or posted or deleted one of its drafts, after it
+   * was read (MSG-CHUNG-04): the `version` sent is not the current one.
+   */
   PayrollImportStale: 'PAYROLL_IMPORT_STALE',
+  /**
+   * Someone else deleted the import since it was read (MSG-CHUNG-10). `mentions`: its month,
+   * `YYYY-MM`, then who, the role they did it by ('' when it is not known), when.
+   */
+  PayrollImportRemoved: 'PAYROLL_IMPORT_REMOVED',
   /** The month has an import in force, draft or posted (UC 4.16, 2i). `mentions`: its id. */
   PayrollImportMonthTaken: 'PAYROLL_IMPORT_MONTH_TAKEN',
   /**
@@ -627,21 +635,23 @@ export const EApiErrorCode = {
    * `IAccountingCatchUpRange` holds them; none for a company without one.
    */
   PayrollImportMonthOutOfRange: 'PAYROLL_IMPORT_MONTH_OUT_OF_RANGE',
-  /** `details`: an `IPayrollFileIssue` for everything wrong with the file (QT-82 d). */
+  /** UC 4.16, 2h: no period is declared for the month. `mentions`: the month, `YYYY-MM`. */
+  PayrollImportMonthWithoutPeriod: 'PAYROLL_IMPORT_MONTH_WITHOUT_PERIOD',
+  /**
+   * An account of the form takes no line any more: it was stopped, or divided, since the form was
+   * opened. Answered inside `fieldErrors`. `mentions`: its code, then the account below it to
+   * choose instead when there is one.
+   */
+  PayrollImportAccountUnusable: 'PAYROLL_IMPORT_ACCOUNT_UNUSABLE',
+  /** UC 4.16, 2a: nothing of the file is taken in. `details`: the one `IPayrollFileIssue`. */
   PayrollImportFileInvalid: 'PAYROLL_IMPORT_FILE_INVALID',
-  /** Only an import not posted yet is deleted, and posted. */
+  /** Only an import none of whose entries was posted is deleted, and one with drafts posted. */
   PayrollImportNotDraft: 'PAYROLL_IMPORT_NOT_DRAFT',
-  /** Only a posted import is cancelled. */
+  /** Only an import posted, in part too, is cancelled. */
   PayrollImportNotPosted: 'PAYROLL_IMPORT_NOT_POSTED',
-  /**
-   * `details`: an `IJournalIssue` each, with the entry it is in (`entryId`) and the code of the
-   * employee that entry is of (`params.employeeCode`), a draft having no number to go by.
-   */
+  /** UC 4.16, 5a: no draft could be posted. `details`: as `IPostedPayrollImport.issues`. */
   PayrollImportPostBlocked: 'PAYROLL_IMPORT_POST_BLOCKED',
-  /**
-   * `details`: an `IJournalIssue` of an `EJournalBlockerCode` each, with the entry it is in
-   * (`entryId`, `params.entryNumber`).
-   */
+  /** UC 4.16, 7c. `details`: an `IJournalIssue` of an `EJournalBlockerCode` for each period locked. */
   PayrollImportCancelBlocked: 'PAYROLL_IMPORT_CANCEL_BLOCKED',
   /** `details`: the `IMisaExportBlocker`s of `POST /misa-exports/check`, one per account. */
   MisaExportBlocked: 'MISA_EXPORT_BLOCKED',

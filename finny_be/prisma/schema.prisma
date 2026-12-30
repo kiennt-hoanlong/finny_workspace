@@ -123,6 +123,7 @@ model User {
   payrollImportsCreated        PayrollImport[]                @relation("PayrollImportCreatedBy")
   payrollImportsPosted         PayrollImport[]                @relation("PayrollImportPostedBy")
   payrollImportsCancelled      PayrollImport[]                @relation("PayrollImportCancelledBy")
+  payrollMarksDismissed        PayrollImportMark[]            @relation("PayrollImportMarkDismissedBy")
   misaExports                  MisaExport[]                   @relation("MisaExportExportedBy")
   misaVersionEntriesClosed     MisaVersionEntry[]             @relation("MisaVersionEntryClosedBy")
   misaVersionEntriesEdited     MisaVersionEntry[]             @relation("MisaVersionEntryEditedBy")
@@ -2668,6 +2669,8 @@ model JournalEntry {
   integrityFindings LedgerIntegrityFinding[]
   misaExportEntries MisaExportEntry[]
   misaVersion       MisaVersionEntry?
+  payrollImportRow  PayrollImportRow?
+  payrollMarks      PayrollImportMark[]
 
   // Targets of the composite foreign keys of the lines, the cash lines and the reversals.
   @@unique([id, companyId])
@@ -2744,6 +2747,7 @@ model JournalEntryLine {
   roundingAdjusted     Boolean           @default(false)
 
   cashFlowLines CashFlowLine[]
+  payrollMark   PayrollImportMark?
 
   // DEFERRABLE INITIALLY DEFERRED in SQL: never the target of an upsert.
   @@unique([journalEntryId, lineNo])
@@ -3140,10 +3144,14 @@ model PostingSuggestionStat {
   @@map("posting_suggestion_stats")
 }
 
-/// A payroll file of a month before Finny (QT-82): one draft entry per employee, posted or
-/// cancelled together. A month has one import in force, draft or posted (partial unique index in
-/// SQL). The rows of the file are not kept: a wrong file imports nothing, a right one became
-/// entries.
+enum PayrollImportMarkCode {
+  DEPARTMENT_REQUIRED
+  DEPARTMENT_INVALID
+}
+
+/// A payroll file of a month before Finny (QT-82): one draft entry per employee, posted together or
+/// one by one. A month has one import in force, draft or posted, that took anybody in (partial
+/// unique index in SQL).
 model PayrollImport {
   id             String              @id @default(uuid())
   companyId      String
@@ -3155,13 +3163,16 @@ model PayrollImport {
   storedFileId   String
   storedFile     StoredFile          @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
   rowCount       Int
+  /// Those taken in, 0 when every row was left out. Some of their drafts may be deleted since.
   employeeCount  Int
   /// `TPayrollColumnTotals` of @finny/shared.
   columnTotals   Json
-  /// The employees of the file left out, as `IPayrollImportSkippedEmployee[]`; the count is the
-  /// length of the list (CHECK).
+  /// The employees of the file left out: two rows of one code are one.
   skippedCount   Int                 @default(0)
+  /// Only of an import made before v0.4.0, one item a skipped employee; empty since (CHECK): why a
+  /// row is left out is on the row (`PayrollImportRow`).
   skippedRows    Json                @default("[]")
+  /// Who posted entries of it last, all of them or one alone, and when.
   postedById     String?
   postedBy       User?               @relation("PayrollImportPostedBy", fields: [postedById], references: [id], onDelete: Restrict)
   postedAt       DateTime?
@@ -3169,18 +3180,65 @@ model PayrollImport {
   cancelledBy    User?               @relation("PayrollImportCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
   cancelledAt    DateTime?
   cancelReason   String?             @db.VarChar(1000)
-  /// The `Idempotency-Key` header: the same request sent again answers with this import.
+  /// The `Idempotency-Key` header with what was sent, hashed: the same request sent again answers
+  /// with this import, another file sent with the same key makes another one. The header itself on
+  /// an import made before v0.4.0.
   idempotencyKey String?             @db.VarChar(100)
+  /// Goes up with everything that changes how many of its entries are drafts.
   version        Int                 @default(0)
   createdById    String
   createdBy      User                @relation("PayrollImportCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   createdAt      DateTime            @default(now())
 
   journalEntries JournalEntry[]
+  rows           PayrollImportRow[]
 
   // NULLs never collide: binds only the imports that carry a key.
   @@unique([companyId, createdById, idempotencyKey])
   @@map("payroll_imports")
+}
+
+/// What the file of a payroll import says of one employee: the amounts their entry was made of, or
+/// why the row was left out. An import made before v0.4.0 has no rows.
+model PayrollImportRow {
+  id              String        @id @default(uuid())
+  payrollImportId String
+  payrollImport   PayrollImport @relation(fields: [payrollImportId], references: [id], onDelete: Cascade)
+  /// As Excel numbers it: the header is row 1.
+  lineNo          Int
+  /// As typed; empty when the cell is.
+  employeeCode    String
+  /// Only of a row left out, from the record of the employee.
+  jobTitle        String?
+  /// Empty for a row left out, and once its draft is deleted.
+  journalEntryId  String?       @unique
+  journalEntry    JournalEntry? @relation(fields: [journalEntryId], references: [id], onDelete: SetNull)
+  /// `TPayrollColumnTotals` of @finny/shared; empty for a row left out (CHECK).
+  amounts         Json?
+  /// `IPayrollImportSkipReason[]` of @finny/shared; empty for a row taken in (CHECK).
+  skipReasons     Json          @default("[]")
+
+  @@unique([payrollImportId, lineNo])
+  @@map("payroll_import_rows")
+}
+
+/// An expense line of a payroll draft made without its department (UC 4.16 2j, 2k). It stands until
+/// the line has one, or somebody says that it needs none.
+model PayrollImportMark {
+  id             String                @id @default(uuid())
+  journalEntryId String
+  journalEntry   JournalEntry          @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  lineId         String                @unique
+  line           JournalEntryLine      @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  code           PayrollImportMarkCode
+  /// What the sentence quotes, as `TPayrollImportParams` of @finny/shared.
+  params         Json                  @default("{}")
+  dismissedById  String?
+  dismissedBy    User?                 @relation("PayrollImportMarkDismissedBy", fields: [dismissedById], references: [id], onDelete: Restrict)
+  dismissedAt    DateTime?
+
+  @@index([journalEntryId])
+  @@map("payroll_import_marks")
 }
 
 /// One export of the general journal to MISA (FIN-02 QT-89). Numbered within the company from

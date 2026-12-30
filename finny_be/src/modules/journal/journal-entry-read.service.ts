@@ -1,6 +1,7 @@
 import {
   ECompanyStatus,
   EJournalEntryKind,
+  EJournalEntryOrigin,
   EJournalEntryRelation,
   IJournalEntry,
   IJournalEntryDetail,
@@ -112,8 +113,9 @@ export class JournalEntryReadService {
       this.hasOwnCashFlowLines(row),
     ]);
     const periodIsLocked = row.period.status === LockStatus.LOCKED;
+    const canSeePayroll = seesPayroll(access);
     return {
-      ...toJournalEntryView(named, { canSeePayroll: seesPayroll(access) }),
+      ...toJournalEntryView(named, { canSeePayroll }),
       period: {
         id: row.period.id,
         fiscalYear: row.period.fiscalYear.year,
@@ -135,6 +137,7 @@ export class JournalEntryReadService {
         kind: row.kind,
         origin: row.origin,
         held: access.held,
+        isMasked: row.origin === EJournalEntryOrigin.PayrollImport && !canSeePayroll,
         companyIsActive: row.company.status === ECompanyStatus.Active,
         periodIsLocked,
         hasOwnCashFlowLines,
