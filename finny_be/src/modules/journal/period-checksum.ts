@@ -1,5 +1,6 @@
 import { EJournalEntryStatus } from '@finny/shared';
 import { Prisma } from '@prisma/client';
+import { readInBatches } from '../../database/in-batches';
 import { computeEntryChecksum } from './journal-entry-checksum.rules';
 import { SAVED_ENTRY_SELECT } from './journal-entry-saved';
 import { computePeriodChecksum, FIRST_PERIOD_CHECKSUM } from './ledger-integrity.rules';
@@ -43,11 +44,21 @@ export const recomputePeriodChecksum = async (
     orderBy: { startDate: 'desc' },
     select: { ledgerHash: true },
   });
-  const entries = await tx.journalEntry.findMany({
+  const byNumber = { entryNumberSeq: 'asc' } as const;
+  const numbered = await tx.journalEntry.findMany({
     where: { companyId, periodId: period.id, entryNumberSeq: { not: null } },
-    orderBy: { entryNumberSeq: 'asc' },
-    select: SAVED_ENTRY_SELECT,
+    orderBy: byNumber,
+    select: { id: true },
   });
+  const entries = await readInBatches(
+    numbered.map(({ id }) => id),
+    (batch) =>
+      tx.journalEntry.findMany({
+        where: { companyId, id: { in: batch } },
+        orderBy: byNumber,
+        select: SAVED_ENTRY_SELECT,
+      }),
+  );
   return computePeriodChecksum(
     previous?.ledgerHash ?? FIRST_PERIOD_CHECKSUM,
     entries.map((entry) => ({

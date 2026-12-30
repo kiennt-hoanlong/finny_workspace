@@ -1,6 +1,7 @@
 import { EJournalEntryKind, EJournalEntryOrigin } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { readInBatches } from '../../database/in-batches';
 import { withFilePairs } from './journal-file-pairs.rules';
 import { countSuggestionStatUses, ISuggestionStatUse } from './posting-suggestion.rules';
 
@@ -76,9 +77,8 @@ export class PostingSuggestionStatsService {
     await this.applyAll(tx, { ...write, entryIds: [entryId] });
   }
 
-  /** One statement to read the entries and one or two to count them, however many they are. */
-  async applyAll(tx: TTx, { companyId, entryIds, sign, at }: IStatBatchChange): Promise<void> {
-    const entries = await tx.journalEntry.findMany({
+  private readCounted(tx: TTx, companyId: string, entryIds: string[]): Promise<TStatEntry[]> {
+    return tx.journalEntry.findMany({
       where: {
         companyId,
         id: { in: [...entryIds] },
@@ -88,6 +88,13 @@ export class PostingSuggestionStatsService {
       },
       select: STAT_ENTRY_SELECT,
     });
+  }
+
+  /** The entries are read in batches, then one or two statements count them, however many they are. */
+  async applyAll(tx: TTx, { companyId, entryIds, sign, at }: IStatBatchChange): Promise<void> {
+    const entries = await readInBatches(entryIds, (batch) =>
+      this.readCounted(tx, companyId, batch),
+    );
     const uses = countSuggestionStatUses(entries.map(toStatEntry));
     if (uses.length === 0) {
       return;

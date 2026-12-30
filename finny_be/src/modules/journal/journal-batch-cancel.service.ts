@@ -9,6 +9,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
+import { readInBatches } from '../../database/in-batches';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import { AMEND_TARGET_SELECT } from './journal-amend-check.service';
@@ -21,7 +22,7 @@ import { LedgerBalanceService } from './ledger-balance.service';
 import { LedgerCatalogService } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
-import { uniqueIds } from './unique-ids';
+import { inOrderOf, uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
@@ -95,11 +96,21 @@ export class JournalBatchCancelService {
     const { companyId } = actor;
     await this.ledger.lockEntries(tx, companyId, ask.entryIds);
     const where = { companyId, id: { in: [...ask.entryIds] } };
-    const entries = await tx.journalEntry.findMany({
+    const posted = await tx.journalEntry.findMany({
       where: { ...where, status: EJournalEntryStatus.Posted },
       orderBy: [{ fiscalYear: { startDate: 'asc' } }, { entryNumberSeq: 'asc' }],
-      select: POSTED_ENTRY_SELECT,
+      select: { id: true },
     });
+    const postedIds = posted.map(({ id }) => id);
+    const entries = inOrderOf(
+      postedIds,
+      await readInBatches(postedIds, (batch) =>
+        tx.journalEntry.findMany({
+          where: { companyId, id: { in: batch } },
+          select: POSTED_ENTRY_SELECT,
+        }),
+      ),
+    );
     const drafts = await tx.journalEntry.findMany({
       where: { ...where, status: EJournalEntryStatus.Draft },
       orderBy: { id: 'asc' },
@@ -209,10 +220,12 @@ export class JournalBatchCancelService {
     companyId: string,
     entryIds: readonly string[],
   ): Promise<ReadonlyMap<string, IJournalEntry>> {
-    const views = await tx.journalEntry.findMany({
-      where: { companyId, id: { in: [...entryIds] } },
-      select: ENTRY_VIEW_SELECT,
-    });
+    const views = await readInBatches(entryIds, (batch) =>
+      tx.journalEntry.findMany({
+        where: { companyId, id: { in: batch } },
+        select: ENTRY_VIEW_SELECT,
+      }),
+    );
     // One query for all of them: the lines go together, and back to their entries.
     const named = await this.postingNames.asPosted(
       tx,

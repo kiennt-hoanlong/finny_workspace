@@ -23,7 +23,7 @@ export const EntryMarksNotice = ({ entry }: { entry: IJournalEntryDetail }) => {
       title={t('entryMarks.title', { count: openCount, total: formatVnNumber(openCount, 0) })}
       tone="warning"
     >
-      <EntryMarkList issues={issues.filter(isOfEntry)} marks={marks.filter(isOfEntry)} />
+      <EntryMarkList issues={issues.filter(isOfEntry)} lines={[]} marks={marks.filter(isOfEntry)} />
     </Callout>
   );
 };

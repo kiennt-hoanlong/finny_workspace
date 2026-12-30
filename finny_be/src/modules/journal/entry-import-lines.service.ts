@@ -2,6 +2,7 @@ import { IJournalEntryImportOrigin, IJournalIssue, TJournalEntryImportMark } fro
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
+import { readInBatches } from '../../database/in-batches';
 import { toAppliedCreditDays } from '../partners/partner-credit-days.rules';
 import { composeImportDueDate, SOURCES_WITH_CREDIT_DAYS } from './entry-import-due-date.rules';
 import {
@@ -223,20 +224,25 @@ export class EntryImportLinesService {
       return new Map();
     }
     const terms = termsSelectOf(companyId);
-    const lines = await db.journalEntryLine.findMany({
-      where: {
-        journalEntryId: { in: entryIds },
-        OR: [{ entryImportRow: { not: null } }, { journalEntry: { entryImportId: { not: null } } }],
-        dueDate: null,
-        account: { dueDateSource: { in: SOURCES_WITH_CREDIT_DAYS } },
-      },
-      select: {
-        id: true,
-        account: { select: { dueDateSource: true } },
-        partner: { select: { ...terms, mergedInto: { select: terms } } },
-        journalEntry: { select: { postingDate: true, documentDate: true } },
-      },
-    });
+    const lines = await readInBatches(entryIds, (batch) =>
+      db.journalEntryLine.findMany({
+        where: {
+          journalEntryId: { in: batch },
+          OR: [
+            { entryImportRow: { not: null } },
+            { journalEntry: { entryImportId: { not: null } } },
+          ],
+          dueDate: null,
+          account: { dueDateSource: { in: SOURCES_WITH_CREDIT_DAYS } },
+        },
+        select: {
+          id: true,
+          account: { select: { dueDateSource: true } },
+          partner: { select: { ...terms, mergedInto: { select: terms } } },
+          journalEntry: { select: { postingDate: true, documentDate: true } },
+        },
+      }),
+    );
     return new Map(
       lines.map(({ id, account, partner, journalEntry: { postingDate, documentDate } }) => {
         const kept = partner?.mergedInto ?? partner;

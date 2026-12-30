@@ -1,12 +1,16 @@
 import { EJournalIssueCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { toInSentence } from '@/lib';
+import { toInSentence, toOwnSentence } from '@/lib';
 
 import { formatMonth } from './format';
 import { useJournalIssueText } from './issue-text';
 
-import type { IJournalEntryImportIssue, IJournalIssue } from '@finny/shared';
+import type {
+  IJournalEntryImportIssue,
+  IJournalEntryImportLine,
+  IJournalIssue,
+} from '@finny/shared';
 
 /**
  * What keeps a draft made of a catch-up file from being posted (UC 4.17, 5a), in the words of "Ghi sổ
@@ -32,13 +36,23 @@ export const useImportIssueText = () => {
   };
 };
 
-/** The same on the draft itself: "Dòng 5 của tệp: tài khoản 331 bắt buộc có đối tượng…". */
+/**
+ * The same on the draft itself: "Dòng 5 của tệp: tài khoản 331 bắt buộc có đối tượng…". A line typed
+ * in Finny since is of no row of the file: it is told of without one, under the line itself.
+ */
 export const useDraftIssueText = () => {
   const { t } = useTranslation('entryImport');
   const describe = useImportIssueText();
 
-  return ({ rowNo, fileName, issue }: IJournalEntryImportIssue): string => {
-    const sentence = toInSentence(describe(issue) ?? t('entryMarks.unknown'));
+  return (
+    { lineId, rowNo, fileName, issue }: IJournalEntryImportIssue,
+    fileLines: readonly IJournalEntryImportLine[],
+  ): string => {
+    const text = describe(issue) ?? t('entryMarks.unknown');
+    if (lineId !== null && fileLines.every((line) => line.lineId !== lineId)) {
+      return toOwnSentence(text);
+    }
+    const sentence = toInSentence(text);
     return fileName === null
       ? t('row.sentence', { rowNo, sentence })
       : t('row.sentenceOfFile', { rowNo, fileName, sentence });

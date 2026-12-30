@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { vietnamDayStart } from '../../common/jobs/daily-time';
 import { fromDateColumn } from '../../database/date-column';
+import { readInBatches } from '../../database/in-batches';
 import { PrismaService } from '../../database/prisma.service';
 import { journalEntryErrors } from './journal-entry.errors';
 import { readLedgerSnapshot } from './ledger-snapshot';
@@ -161,10 +162,12 @@ export class MisaExportReaderService {
       select: EARLIER_ROW_SELECT,
     });
     const exportedIds = earlier.map(({ journalEntryId }) => journalEntryId);
-    const rows = await tx.journalEntry.findMany({
-      where: { companyId, id: { in: uniqueIds([...closedIds, ...exportedIds]) } },
-      select: EXPORTED_ENTRY_SELECT,
-    });
+    const rows = await readInBatches(uniqueIds([...closedIds, ...exportedIds]), (batch) =>
+      tx.journalEntry.findMany({
+        where: { companyId, id: { in: batch } },
+        select: EXPORTED_ENTRY_SELECT,
+      }),
+    );
     const isClosedHere = new Set(closedIds);
     const current = inOrderOf(closedIds, rows);
     const gone = rows.filter((row) => !isClosedHere.has(row.id) && hasLeftPeriod(row));

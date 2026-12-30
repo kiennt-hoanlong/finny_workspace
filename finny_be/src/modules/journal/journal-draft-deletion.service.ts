@@ -1,6 +1,7 @@
 import { EAuditAction, EAuditModule, EAuditObjectType, EJournalEntryStatus } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { readInBatches } from '../../database/in-batches';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { IDraftActor, JournalDraftSaveService } from './journal-draft-save.service';
 import { composeEntrySnapshot, SAVED_DRAFT_SELECT, toEntryInput } from './journal-entry-saved';
@@ -36,7 +37,12 @@ export class JournalDraftDeletionService {
       status: EJournalEntryStatus.Draft,
       entryNumber: null,
     };
-    const drafts = await tx.journalEntry.findMany({ where, select: SAVED_DRAFT_SELECT });
+    const drafts = await readInBatches(entryIds, (batch) =>
+      tx.journalEntry.findMany({
+        where: { ...where, id: { in: batch } },
+        select: SAVED_DRAFT_SELECT,
+      }),
+    );
     const deleted = await tx.journalEntry.deleteMany({ where });
     if (drafts.length !== entryIds.length || deleted.count !== entryIds.length) {
       throw new Error(`Only ${deleted.count} of ${entryIds.length} locked drafts could be deleted`);
