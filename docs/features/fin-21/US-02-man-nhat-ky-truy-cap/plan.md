@@ -70,7 +70,7 @@ Dòng có chữ "cần duyệt" là chỗ chủ dự án quyết trước `/work
 - D3 (cần duyệt). Cột Bản ghi bị tác động và ô lọc 8 cần mã và tên của bản ghi, trong khi `audit_logs` chỉ lưu mã định danh nội bộ. Đề xuất: bảng mới `audit_subject_labels` (loại đối tượng, mã định danh, nhãn), do `AuditLogService.record` ghi trong cùng giao dịch theo một danh mục cách lấy nhãn của từng loại đối tượng; dòng Xóa lấy nhãn từ giá trị trước. Một lệnh bù điền nhãn cho dòng đã có. Hệ quả: chạm đường ghi của mọi phân hệ (khoảng 170 nơi gọi `record`, không sửa nơi gọi) và cùng tệp với US-01. Phương án không chọn: thêm cột vào `audit_logs`, vì trigger chỉ ghi thêm không cho điền dòng cũ và nhãn phải đổi theo tên hiển thị hiện tại.
 - D4 (cần duyệt). Sắp theo cột Pháp nhân, Người thao tác, Thao tác, Loại đối tượng là sắp theo chữ tiếng Việt hiện trên màn hình, kể cả khi giao diện đang là tiếng Anh. Cách làm: service tính thứ tự các giá trị theo tên, rồi đọc trang theo chỉ mục (cột, thời điểm) của từng giá trị. Phương án đơn giản hơn: sắp theo mã lưu trong database, thứ tự sẽ không khớp chữ người dùng thấy.
 - D5 (cần duyệt). Bảng so sánh cần tên trường và tên của bản ghi được dẫn tới (giá trị đang lưu là mã định danh) cho khoảng 55 loại đối tượng; code mới có danh mục cho sáu loại (`record-history.rules.ts`). Đề xuất: US-02 lập danh mục cho mọi loại đang có trong `EAuditObjectType`, US-04 và US-05 dùng lại. Khóa chưa có tên thì hiện khóa kỹ thuật và ghi cảnh báo ở máy chủ. Đây là phần nặng nhất của story. Phương án khác: US-02 chỉ làm các loại đặc tả nêu tên, phần còn lại chuyển US-05; khi đó màn Nhật ký có dòng hiện khóa kỹ thuật cho tới khi US-05 xong.
-- D6 (cần duyệt, cùng US-01). Giữ cách lưu của DEC-002 (số cá nhân lưu mã hóa); phần đọc giải mã rồi chỉ trả 4 chữ số cuối, dòng đã lưu ở dạng che thì trả nguyên. Dùng các hàm che đang có (`maskPersonalNumber`, `maskPartnerNumber`, `maskAccountNumber`, `maskPayrollLines`), gom vào một hàm đọc giá trị của nhật ký. Hàm này thuộc phạm vi US-01; story nào vào `develop` trước thì thêm, story sau dùng lại.
+- D6 (chủ dự án đã chốt ở US-01, 30/12/2026, theo session điều phối). Giữ cách lưu của DEC-002 (số cá nhân lưu mã hóa); phần đọc giải mã rồi chỉ trả 4 chữ số cuối, dòng đã lưu ở dạng che thì trả nguyên. Dùng các hàm che đang có (`maskPersonalNumber`, `maskPartnerNumber`, `maskAccountNumber`, `maskPayrollLines`), gom vào một hàm đọc giá trị của nhật ký. Hàm đọc dùng chung do story vào `develop` trước thêm, story sau dùng lại.
 - D7 (cần duyệt). Ngưỡng của case tải lớn (E07): 1.000.000 dòng, trang đầu dưới 1 giây, mỗi lần lọc hoặc sắp xếp dưới 2 giây, tổng số dòng đếm chính xác. Test tải lớn chạy riêng, không nằm trong bộ e2e chạy ở mỗi PR; bộ e2e thường chỉ kiểm kế hoạch truy vấn không quét cả bảng.
 - D8. Bộ lọc không nằm trên địa chỉ, trừ `seq` (để nút "Mở dòng nhật ký" của US-12 dẫn tới). Tải lại trang về mặc định của bước 1.
 - D9. Ô Mã truy vết nhận chữ, số và dấu gạch: mã đang được ghi là chuỗi 36 ký tự có dấu "-". Đặc tả ghi "Chữ và số"; báo lại ở mục "Đặc tả khác hành vi đang có".
@@ -179,12 +179,12 @@ Cơ chế dùng chung khác được dùng lại, không viết lại: `SessionG
 
 ## Câu hỏi cho BA
 
-Bảng đầy đủ đã gửi session điều phối; chưa có số issue.
+Bảng đầy đủ đã gửi session điều phối; câu 1 đến 3 chưa có số issue.
 
 1. Câu E1 hiện tại chỗ trên màn Nhật ký hay sau khi về Trang chủ như FIN-01 mục 6 dòng 11. Chặn việc 15 và các case R34, R35, R39, E43.
 2. Dòng có cột Phân hệ trống mà có giá trị sau (Khóa tạm, Xóa theo hạn lưu, Khôi phục sao lưu): ai xem được giá trị đó. Chặn case R30.
 3. Nút "Mở bản ghi" với loại đối tượng không có trang chi tiết riêng, và với bản ghi của pháp nhân khác pháp nhân đang làm việc. Không chặn phần còn lại.
-4. Ô lọc Thao tác có gồm năm thao tác đã có trong code mà Danh sách thao tác không nêu hay không, và tên tiếng Việt của chúng. Không chặn.
+4. Issue #133 ở finny-tai-lieu-ba (chung với US-01): các thao tác đã có trong code mà Danh sách thao tác không nêu. Trong lúc chờ dùng tên "Đảo bút toán", "Duyệt", "Lệch sổ", "Việc chạy hỏng"; thao tác bỏ ghi sổ không hiện ở ô lọc vì không có dòng nào. Không chặn.
 
 Đang chờ từ trước: issue #131 ở finny-tai-lieu-ba (tên tiếng Việt của loại đối tượng và của trường); trong lúc chờ lấy nhãn trên màn hình của phân hệ gốc.
 
@@ -193,7 +193,7 @@ Bảng đầy đủ đã gửi session điều phối; chưa có số issue.
 - E1 so với FIN-01 US-16: xem mục "Hành vi E1".
 - `quy-tac.md`, dòng "Số bị che": "hệ thống lưu các số này ở dạng che"; code lưu mã hóa (DEC-002). Thuộc US-01; US-02 che lúc đọc (D6).
 - Ô Mã truy vết: "Chữ và số"; mã đang ghi có dấu gạch (D9).
-- Danh sách thao tác có 19 thao tác; `EAuditAction` có thêm UNPOST, REVERSE, APPROVE, LEDGER_MISMATCH, JOB_FAILED và chưa có Đăng xuất (US-01). Theo luật không gỡ chức năng đã code, dòng của năm thao tác đó vẫn hiện ở màn Nhật ký; tên hiển thị chờ câu hỏi 4.
+- Danh sách thao tác có 19 thao tác; `EAuditAction` có thêm UNPOST, REVERSE, APPROVE, LEDGER_MISMATCH, JOB_FAILED và chưa có Đăng xuất (US-01). Theo luật không gỡ chức năng đã code, dòng của năm thao tác đó vẫn hiện ở màn Nhật ký; tên hiển thị tạm theo issue #133 (mục Câu hỏi cho BA, câu 4). Chủ dự án đã chốt ở US-01: bước duyệt yêu cầu đổi mã đối tác giữ ghi Duyệt; dòng Đăng xuất để trống Phân hệ; dòng Khóa tạm giữ gắn tài khoản như code.
 - Menu bên đang ghi "Hệ thống", thanh thẻ bên trong ghi "Quản trị"; đặc tả gọi là menu "Quản trị". Không đổi tên mục đang có.
 - UC-02 E2 (giữ kết quả lần lọc trước) khác hành vi của phần Lịch sử thay đổi sau TASK-1459; hai màn khác nhau, US-04 đối chiếu phần của mình.
 - Khung Figma của FIN-21 trong tệp `7PUbmoUj7hNky7AcbRKt8d` ghi "đã chuyển sang file Finny R0 23/12, không sửa"; chưa có mã của tệp mới.
