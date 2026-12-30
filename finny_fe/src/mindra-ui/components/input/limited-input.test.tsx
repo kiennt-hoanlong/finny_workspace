@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { LimitedInput } from './limited-input';
@@ -103,6 +103,36 @@ describe('LimitedInput', () => {
     await settle();
 
     expect(box).toHaveValue('abcde');
+    expect(screen.queryByText(CUT)).not.toBeInTheDocument();
+  });
+
+  it('counts the line breaks inside a paste, which the box turns into spaces (TASK-1571)', async () => {
+    const box = renderName();
+    await pasteInto(box, 'a\nb\r\nc\nd\n');
+
+    expect(await screen.findByText(CUT)).toBeInTheDocument();
+  });
+
+  /** What the browser does for text that comes in one go, without a paste. */
+  const insert = (box: HTMLElement, inputType: string, data: string): void => {
+    fireEvent(box, new InputEvent('beforeinput', { bubbles: true, inputType, data }));
+    const { value } = box as HTMLInputElement;
+    fireEvent.input(box, { target: { value: (value + data).slice(0, 5) } });
+  };
+
+  it.each([
+    ['dropped', 'insertFromDrop'],
+    ['put in at once by the keyboard', 'insertText'],
+  ])('says so when text %s was cut (TASK-1571)', async (_how, inputType) => {
+    const box = renderName();
+    insert(box, inputType, 'abcdefgh');
+
+    expect(box).toHaveValue('abcde');
+    expect(await screen.findByText(CUT)).toBeInTheDocument();
+    fireEvent.input(box, { target: { value: 'abcd' } });
+    expect(screen.queryByText(CUT)).not.toBeInTheDocument();
+    insert(box, inputType, 'e');
+    await settle();
     expect(screen.queryByText(CUT)).not.toBeInTheDocument();
   });
 

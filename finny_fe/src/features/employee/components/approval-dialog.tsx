@@ -19,7 +19,7 @@ import {
   Field,
   FieldError,
   FieldLabel,
-  Input,
+  LimitedInput,
   Skeleton,
 } from '@mindra-ui';
 
@@ -44,7 +44,7 @@ interface IApprovalDialogProps {
  * still be confirmed; an owner whose account is locked leaves only "Từ chối" (D3g).
  */
 export const ApprovalDialog = ({ requestId, onClose, onDecided }: IApprovalDialogProps) => {
-  const { t } = useTranslation('employee');
+  const { t } = useTranslation(['employee', 'common']);
   const refusal = useRefusalText();
   const { data: approval, error } = usePayrollApprovalQuery(requestId);
   const decided = (key: string): void => {
@@ -100,11 +100,15 @@ export const ApprovalDialog = ({ requestId, onClose, onDecided }: IApprovalDialo
             ) : null}
             <Field data-invalid={isReasonMissing}>
               <FieldLabel htmlFor="approval-reason">{t('approval.rejectReason')}</FieldLabel>
-              <Input
+              <LimitedInput
                 aria-invalid={isReasonMissing ? true : undefined}
                 id="approval-reason"
                 maxLength={PAYROLL_REJECT_REASON_MAX_LENGTH}
                 placeholder={t('approval.rejectReasonPlaceholder')}
+                cutNote={t('common:input.cut', {
+                  field: t('approval.rejectReason'),
+                  max: PAYROLL_REJECT_REASON_MAX_LENGTH,
+                })}
                 {...form.register('reason')}
               />
               <p className={cn(styles.note, 'mindra-text-xs-regular')}>

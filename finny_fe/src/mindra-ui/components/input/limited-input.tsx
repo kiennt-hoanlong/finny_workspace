@@ -19,7 +19,7 @@ interface ILimitedInputProps extends ComponentProps<'input'> {
   wrapperClassName?: string;
 }
 
-/** An input that takes at most `maxLength` characters and says when a paste was cut. */
+/** An input that takes at most `maxLength` characters and says when a longer text was cut. */
 export const LimitedInput = ({
   maxLength,
   cutNote,
@@ -32,11 +32,11 @@ export const LimitedInput = ({
   ...props
 }: ILimitedInputProps) => {
   const noteId = useId();
-  const { isCut, handlePaste, handleChange } = usePasteCut();
+  const { isCut, handlePaste, handleChange, watchInserts } = usePasteCut();
   const describedByIds = cn(describedBy, isCut && noteId) || undefined;
 
   return (
-    <div className={cn(styles.wrapper, wrapperClassName)}>
+    <div ref={watchInserts} className={cn(styles.wrapper, wrapperClassName)}>
       <div className={cn(styles.row, rowClassName)}>
         <Input
           aria-describedby={describedByIds}
