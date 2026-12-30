@@ -4,6 +4,7 @@ import { fromDateColumn } from '../../database/date-column';
 import { computeEntryChecksum, withoutImport } from './journal-entry-checksum.rules';
 import { SAVED_ENTRY_SELECT, SAVED_LINE_SELECT } from './journal-entry-saved';
 import { partyDimensionOf } from './ledger-balance.rules';
+import { pairLinesOfFile } from './misa-export-file-pairs.rules';
 import { IMisaEarlierRow, IMisaPeriodEntry } from './misa-export.rules';
 import { MISA_HEADER_SELECT, MISA_STANDING_SELECT, readMisaHeader } from './misa-version-content';
 
@@ -55,7 +56,7 @@ const LINES = {
 /** An entry with the content of both its versions, as an export reads it. */
 export const EXPORTED_ENTRY_SELECT = {
   ...SAVED_ENTRY_SELECT,
-  lines: LINES,
+  lines: { ...LINES, select: { ...LINES.select, entryImportId: true, entryImportRow: true } },
   checksum: true,
   needsMisaReexport: true,
   misaVersion: {
@@ -113,6 +114,8 @@ const readContent = (row: TExportedEntryRow) => {
   const edited = { ...original, ...readMisaHeader(misaVersion), lines };
   return {
     ...edited,
+    // That version does not keep where a line came from.
+    lines: lines.map((line) => ({ ...line, entryImportId: null, entryImportRow: null })),
     checksum: computeEntryChecksum({ ...edited, ...OF_THE_ORIGINAL }, lines.map(withoutImport)),
   };
 };
@@ -149,6 +152,12 @@ export const toPeriodEntry = (row: TExportedEntryRow): IMisaPeriodEntry => {
   ) {
     throw new Error(`Journal entry ${id} is in the books without its numbers or a checksum`);
   }
+  const lines = content.lines.map((line) => ({
+    ...line,
+    debit: line.debit.toNumber(),
+    credit: line.credit.toNumber(),
+  }));
+  const pairNos = pairLinesOfFile(lines);
   return {
     id,
     status,
@@ -160,13 +169,13 @@ export const toPeriodEntry = (row: TExportedEntryRow): IMisaPeriodEntry => {
     documentNumber,
     description: content.description,
     currencyCode: content.currencyCode,
-    lines: content.lines.map((line) => ({
+    lines: lines.map((line, index) => ({
       lineNo: line.lineNo,
-      pairNo: line.pairNo,
+      pairNo: pairNos[index] ?? null,
       accountId: line.accountId,
       accountCode: line.account.code,
-      debit: line.debit.toNumber(),
-      credit: line.credit.toNumber(),
+      debit: line.debit,
+      credit: line.credit,
       foreignAmount: line.foreignAmount,
       lineExchangeRate: line.lineExchangeRate,
       partnerId: findKeptPartner(line)?.id ?? null,
