@@ -257,7 +257,7 @@ export const cancelledJournalEntryDetailFixture: IJournalEntryDetail = {
   cancelledBy: chiefAccountant,
   cancelledAt: '2027-01-20T03:10:00.000Z',
   cancelReason: 'Hợp đồng tư vấn với Orbis đã hủy trước khi xuất hóa đơn',
-  allowedActions: [EJournalEntryAction.Print, EJournalEntryAction.Redo],
+  allowedActions: [EJournalEntryAction.Print, EJournalEntryAction.Duplicate],
 };
 
 /** "Ghi đảo" on 25/01/2027, on the ground of the contract's termination. */
