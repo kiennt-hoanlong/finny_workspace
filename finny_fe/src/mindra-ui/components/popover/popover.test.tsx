@@ -50,6 +50,25 @@ describe('Popover', () => {
     expect([afterOutside, screen.queryByRole('dialog')]).toEqual([null, null]);
   });
 
+  it('scrolls only where its content may be taller than the screen', async () => {
+    const trigger = <button type="button">Bộ lọc khác</button>;
+    const { rerender } = render(
+      <Popover isScrollable label="Bộ lọc khác" trigger={trigger}>
+        <p>Trạng thái</p>
+      </Popover>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc khác' }));
+    const dialog = screen.getByRole('dialog', { name: 'Bộ lọc khác' });
+    expect(dialog.className).toContain('scrollable');
+
+    rerender(
+      <Popover label="Bộ lọc khác" trigger={trigger}>
+        <p>Trạng thái</p>
+      </Popover>,
+    );
+    expect(dialog.className).not.toContain('scrollable');
+  });
+
   it('keeps working inside: its buttons can be pressed', async () => {
     const onViewAll = vi.fn();
     render(

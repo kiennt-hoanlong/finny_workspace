@@ -22,6 +22,7 @@ export const BookMoreFilters = ({ total, children, className }: IBookMoreFilters
   const { t } = useTranslation('journalBook');
   return (
     <Popover
+      isScrollable
       align="end"
       className={styles.morePanel}
       label={t('moreFilters.title')}

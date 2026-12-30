@@ -18,10 +18,10 @@ const FORM_BOXES = [
   'features/employee/components/resignation-dialog.tsx',
   'features/fiscal-year/components/fiscal-year-date-field.tsx',
   'features/journal-amend/components/reversal/reverse-entry-fields.tsx',
+  'features/journal-book/components/book-day-fields.tsx',
   'features/journal/components/entry-form/detail-panel.tsx',
   'features/journal/components/entry-form/general-info-card.tsx',
   'features/journal/components/entry-form/line-cells.tsx',
-  'features/ledger/components/ledger-day-fields.tsx',
   'features/numbering-rule/components/numbering-date-field.tsx',
   'features/project/components/project-open-fields.tsx',
   // Reads the text of the box itself and tells it under the box (TASK-1358).
