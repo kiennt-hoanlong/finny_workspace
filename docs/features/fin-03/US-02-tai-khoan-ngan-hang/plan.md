@@ -21,6 +21,7 @@
 | 17 | "Đã báo Tổng giám đốc" sau khi thêm, và sau khi dùng lại mà thành mặc định (TASK-1299, `c211f960`): hai lệnh ghi trả thêm `hasPostedEntry` | H11 | `dto/saved-partner-bank-account-response.dto.ts`, `partner-bank-accounts.service.ts`, `finny_fe/src/features/partner/use-partner-toast.ts` |
 | 18 | Câu hỏi trước khi ngừng dùng tài khoản và câu báo tài khoản mặc định chuyển sang đâu, UC 4.5 bước 5 (TASK-1297, `01603bcf`) | H06, H11, H12, E01, E20, E22 | `finny_fe/src/features/partner/components/deactivate-partner-bank-account-dialog.tsx`, `delete-partner-bank-account-dialog.tsx`, `bank-account-format.ts`, `use-partner-bank-account-change.ts`, `use-partner-bank-accounts.ts`, `use-partner-toast.ts`, file locale |
 | 19 | "Hiện" trong hộp "Sửa tài khoản" của đối tác cá nhân, QT-34 c (TASK-1297, `b0723a75`) | E24 | `finny_fe/src/features/partner/components/edit-partner-bank-account-dialog.tsx`, `partner-text-field.tsx`, `partner-bank-account-card.tsx`, file locale |
+| 20 | Test cho việc bỏ dấu "Mặc định" khi còn tài khoản khác đang dùng, theo BA trả lời ngày 30/12/2026; code không đổi (TASK-1297, `ab99a3cf`; câu hỏi mở 5) | E25 | `finny_be/test/partner-bank-accounts.e2e-spec.ts`, `finny_fe/src/features/partner/components/partner-bank-account-card.test.tsx` |
 
 ## Quyết định kỹ thuật
 

@@ -24,6 +24,7 @@
 | 20 | "Nhập từ Excel" mở thẳng thẻ "Dòng chờ chọn" khi còn dòng chờ, ở danh bạ, menu "…" và trang Danh mục (TASK-1297, `6f16b2a0`, `19a00adc`) | H11, H19 | `finny_fe/src/features/partner/components/partner-import-link.tsx`, `partner-list-more-menu.tsx`, `use-partner-import-tab.ts`, `import-search-params.ts`, `finny_fe/src/pages/partners-page.tsx`, `catalogs-page.tsx` |
 | 21 | Lượt đang chạy vẽ theo design; "Dòng được tự cấp mã" có chuyển trang (TASK-1297, `e0672f43`, `dda45c07`, `2c768d4d`) | H20, H21 | `finny_fe/src/features/partner/components/partner-import-progress.tsx`, `partner-import-run-table.tsx`, `partner-import-run-cards.tsx`, `partner-import-run-summary.tsx`, `partner-import-assigned-list.tsx`, `use-partner-import-runs.ts` |
 | 22 | Giữ tệp đã chọn khi qua lại hai thẻ, hỏi trước khi rời trang (TASK-1297, `770c4e16`) | E18 | `finny_fe/src/features/partner/components/partner-import-tabs.tsx`, `partner-import-runs-tab.tsx`, `use-partner-import-upload.ts` |
+| 23 | Theo BA trả lời ngày 30/12/2026: tệp lỗi đủ số với người đã tải tệp lên và người có ô Sửa; mọi lệnh đọc của trang nhập cần ô Tạo, trước đó chỉ cần ô Xem (TASK-1297, `63524540`, `427f7ee7`; câu hỏi mở 2, 4) | H09, E17, R18 | `finny_be/src/modules/partners/partner-access.service.ts` (`seesImportedNumbers`), `partner-imports.service.ts` (`findErrorRows`), `partner-imports.controller.ts` |
 
 ## Quyết định kỹ thuật
 
@@ -39,7 +40,9 @@
 - **Mã nhóm tách theo dấu phẩy, cắt khoảng trắng, đổi chữ hoa rồi mới so với danh mục** (Q13, `f3f809c`). Lý do của dòng Lỗi in mã chữ hoa, ví dụ "vt9" thành VT9.
 - **Dòng "Ngân hàng nước ngoài" không dùng được khi nhập**: tệp mẫu không có cột tên ngân hàng và mã SWIFT (QT-27.1 d), nên phần tra ngân hàng bỏ dòng này (`e350884`); từ TASK-1299 dòng như vậy vẫn thêm đối tác, chỉ bỏ tài khoản.
 - **"Dùng đối tác này" kiểm đối tác đã gộp, đã xóa trước khi kiểm gợi ý**, trả `PARTNER_MERGED` hoặc `NOT_FOUND`; trang chọn theo đối tác giữ lại hoặc bỏ chọn (F5, `1537631`).
-- **Kết quả lượt nhập che số cá nhân với mọi người trừ người tải tệp; thẻ "Dòng chờ chọn" che với mọi người** (Q31, `1537631`).
+- **Kết quả lượt nhập che số cá nhân với mọi người trừ người tải tệp; thẻ "Dòng chờ chọn" che với mọi người** (Q31, `1537631`). Riêng tệp lỗi thì người có ô Sửa cũng nhận đủ số, vì tệp dùng để sửa rồi nhập lại (BA trả lời 30/12/2026, `427f7ee7`). Bảng dòng vẫn che với người có ô Sửa: màn hình không hiện ba số đó, và QT-34 b chỉ cho xem đủ khi người dùng chủ ý bấm.
+- **Lệnh đọc của trang nhập cần ô Tạo như chính trang** (BA trả lời 30/12/2026, `63524540`). Nhờ vậy `PartnerAccessGuard` chặn luôn người giữ vai trò Quản trị, kể cả người đã tải tệp lên trước khi giữ vai trò này. `seesImportedNumbers` vẫn xét vai trò Quản trị, để quy tắc che không dựa vào ô của route.
+- **Tải tệp lỗi đủ số không ghi dòng nhật ký "Hiện"**: danh sách thao tác được ghi của FIN-21 (dòng 15) chỉ có nút "Hiện" và tệp Excel gốc của lượt nhập.
 - **Số cá nhân ở dòng Tổ chức so với danh bạ mỗi lần đọc, không lưu dấu ở dòng** (TASK-1297): một số thành của cá nhân sau lúc nhập thì vẫn che, và không phải sửa dữ liệu cũ. Dòng từng Chờ chọn còn giữ các đối tác nó khớp, nên người đó bị xóa hay bị gộp thì số vẫn che. Hai giới hạn: dòng tự kết thúc (Lỗi, Bỏ qua, Đã nhập) thì số hiện lại khi danh bạ không còn ai mang số đó; cá nhân đã gộp vào một tổ chức thì số của chính tổ chức đó bị che ở dòng khớp cả hai.
 - **"Không phải, thêm đối tác mới": kế toán chọn thì cặp thành đề xuất Từ chối không có lý do; người khác chọn thì mỗi gợi ý đang hiện thành một đề xuất chờ** (Q20, `b1647f9`).
 - **"Không phải, thêm đối tác mới" kiểm mã của dòng trước tiên** (6c, BA-Q-091, TASK-1351): mã đã có thì 409 `PARTNER_CODE_TAKEN` kèm mã, dòng vẫn Chờ chọn; trước đó dòng thành Bỏ qua. Danh sách dòng chờ trả sẵn mã đã có của từng dòng (`takenCode`), nên gợi ý là Công ty trong nhóm thì thẻ hiện ngay câu 6c thay cho câu hỏi của QT-22 d; các dòng khác để máy chủ trả lời.
@@ -59,13 +62,9 @@
 
 ## Để lại cho story sau
 
-- Lưu tệp gốc làm tệp đính kèm và nút tải lại tệp gốc (H12): chờ kho tệp đính kèm, câu hỏi mở 2.
-- Chờ BA trả lời, TASK-1297 giữ nguyên code đang có (số câu trên trang hỏi BA đợt v0.4.0):
-  - câu 15: tệp lỗi che số theo quyền Sửa hay theo người tải tệp (câu hỏi mở 4);
-  - câu 16: ai mở được trang nhập, nút "Tải tệp gốc" nằm ở đâu;
-  - câu 17: lượt nguồn Đồng bộ và bộ lọc "Nguồn" ở thẻ "Lượt nhập";
-  - câu 18: hộp "Bổ sung trước khi thêm" của dòng chờ;
-  - câu 8 (so mã số thuế theo 10 số đầu với công ty trong nhóm) và câu 19 (lưu tệp gốc) chưa có task.
+- Lưu tệp gốc làm tệp đính kèm và nút "Tải tệp gốc" (H12): chờ kho tệp đính kèm và chủ dự án giao task, câu hỏi mở 2. Khi làm: nút hiện ở lượt nguồn Excel có `hasSourceFile` với người có ô Sửa (trang đã đòi ô Tạo), và mỗi lần tải ghi một dòng nhật ký Hiện trên lượt nhập, kèm tên tệp (FIN-21, dòng 15 của danh sách thao tác).
+- Chốt giữ như code đang có, không dựng thêm ở Release 0 (30/12/2026): bộ lọc "Nguồn" ở thẻ "Lượt nhập" và hộp "Bổ sung trước khi thêm" làm cùng phần đồng bộ (FIN-04). Lượt nguồn Đồng bộ phải che số với mọi người, kể cả người chạy lượt đó (QT-34 b): `masksCellsOf`, `findRow` và `seesImportedNumbers` đang cho người tạo lượt nhập thấy đủ.
+- So mã số thuế theo 10 số đầu với công ty trong nhóm: chưa có task.
 - Test thêm ngày 2026-12-11 (`364d919`): mã cũ và mã của đối tác đã xóa đi qua đường nhập (E02), "Không phải, thêm đối tác mới" với hai gợi ý (E09), "Dùng đối tác này" với dòng có cột ngân hàng (E10), dòng ghi "Ngân hàng nước ngoài" (E11), lỗi hệ thống thật và lần khởi động lại giữa lượt (R05), nhập lại dòng không mã sau lượt Thất bại (R06).
 - Nghiệm thu P0-T19 (TASK-1129): chạy tay P0-S1 đến P0-S6 trên dev, soát từng chữ các câu báo mà UC 4.6 đòi, đổi id trong dữ liệu giả của MSW sang UUID.
 - Lượt nhập nguồn Đồng bộ và nhánh 5a: khi có FIN-04.
