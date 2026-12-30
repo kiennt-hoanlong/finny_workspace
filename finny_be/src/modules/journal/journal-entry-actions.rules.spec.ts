@@ -91,20 +91,25 @@ describe('composeAllowedActions (UC 4.7)', () => {
   });
 
   it('copies no pay for who may not see it (QT-59 d)', () => {
-    const masked = { origin: EJournalEntryOrigin.PayrollImport, isMasked: true };
-    expect(composeAllowedActions(check(masked))).toEqual([Print, EditDraft, DeleteDraft, Post]);
+    const masked = {
+      origin: EJournalEntryOrigin.PayrollImport,
+      isMasked: true,
+      hasHiddenLines: true,
+    };
+    expect(composeAllowedActions(check(masked))).toEqual([Print, DeleteDraft, Post]);
     expect(
       composeAllowedActions(check({ ...masked, status: EJournalEntryStatus.Cancelled })),
     ).toEqual([Print]);
   });
 
   it('edits no draft with lines hidden from the reader (QT-59 d)', () => {
-    const { PayrollImport, Manual } = EJournalEntryOrigin;
-    for (const over of [{ origin: PayrollImport, isMasked: true }, { origin: Manual }]) {
-      const offered = composeAllowedActions(check({ ...over, hasHiddenLines: true }));
-      expect(offered).not.toContain(EditDraft);
-      expect(offered).toEqual(expect.arrayContaining([DeleteDraft, Post]));
-    }
+    // One typed by hand with a line on 334: the entry is not about pay as a whole, and is copied.
+    expect(composeAllowedActions(check({ hasHiddenLines: true }))).toEqual([
+      Print,
+      Duplicate,
+      DeleteDraft,
+      Post,
+    ]);
   });
 
   it('offers a posted entry of an open period everything after posting', () => {

@@ -58,8 +58,7 @@
     "PERIOD_BEFORE_FIRST": "{{date}} is before the first period on Finny ({{firstPeriod}}). Enter a date from {{firstDay}} on",
     "MISA_EXPORT_STALE": "The books changed during the export. Export again.",
     "PERIOD_LOCKING": "The accounting period is being locked, so nothing can be posted yet. Wait until the lock is done and try again",
-    "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "The posting date and the document type of a payroll import entry cannot be changed. Keep both as they are",
-    "JOURNAL_ENTRY_PAID_ALREADY": "Employee {{employeeCode}} already has catch-up payroll for {{month}}, so this entry cannot be redone. Correct the payroll entry there is, or delete its draft, or cancel the posted entry, then redo this one"
+    "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "The posting date and the document type of a payroll import entry cannot be changed. Keep both as they are"
   },
   "pagination": {
     "first": "First page",
@@ -271,6 +270,8 @@
       "PAIR_INVALID": "Line {{lineNo}}: each pair needs a debit account, a credit account and an amount above 0",
       "LINE_AMOUNT_TOO_LONG": "{{field}} is a whole number of dong with at most {{max}} digits. Enter it again",
       "LINE_FOREIGN_AMOUNT_TOO_LONG": "The foreign amount has at most {{max}} digits before its decimals. Enter it again",
+      "EMPLOYEE_PAID_ALREADY": "Employee {{employeeCode}} already has catch-up payroll for {{month}} in another entry. Correct that entry, or delete or cancel it, then try again",
+      "EMPLOYEE_PAID_ALREADY_MASKED": "The employee of this entry already has catch-up payroll for {{month}} in another entry. Correct that entry, or delete or cancel it, then try again",
       "RESTATED_YEAR_NOT_ISSUED": "The financial statements of {{year}} are not issued yet, so nothing is posted through account 4211. Correct it in the books of {{year}} itself, or enter the issue date in Catalogs › Years and periods if they are issued"
     },
     "mode": {

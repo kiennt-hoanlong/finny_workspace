@@ -1,7 +1,6 @@
 import { EApiErrorCode, IJournalIssue } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from '../../common/exceptions/app.exception';
-import { IPaidMonth } from './payroll-import-paid.rules';
 
 /** The refusals of the routes of journal entries (api-catalogue section 4). */
 export const journalEntryErrors = {
@@ -80,15 +79,6 @@ export const journalEntryErrors = {
       HttpStatus.FORBIDDEN,
       EApiErrorCode.PermissionDenied,
       'The entry has lines you may not see',
-    ),
-
-  /** "Lập lại bút toán đúng" of the pay of somebody who has another for the month (UC 4.16, 2i). */
-  paidAlready: ({ employeeCode, salaryMonth }: IPaidMonth): AppException =>
-    new AppException(
-      HttpStatus.CONFLICT,
-      EApiErrorCode.JournalEntryPaidAlready,
-      'The employee has a payroll entry of the month already',
-      { mentions: [employeeCode, salaryMonth] },
     ),
 
   /** UC 4.2 step 9: every issue of severity ERROR, all at once. */

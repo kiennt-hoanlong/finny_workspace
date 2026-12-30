@@ -5,6 +5,7 @@ import {
   ECompanyRole,
   ECompanyStatus,
   EDocumentNumberSource,
+  EJournalEntryCopyKind,
   EJournalEntryKind,
   EJournalEntryStatus,
   EJournalIssueSeverity,
@@ -53,6 +54,8 @@ import {
   LedgerCatalogService,
 } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
+import { composePaidIssue } from './payroll-import-paid.rules';
+import { PayrollImportPaidService } from './payroll-import-paid.service';
 import { maskDraftIssues } from './payroll-import-posting.rules';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { uniqueIds } from './unique-ids';
@@ -128,6 +131,7 @@ export class JournalPostingService {
     private readonly postingNames: EmployeePostingNameService,
     private readonly restatement: JournalRestatementService,
     private readonly importLines: EntryImportLinesService,
+    private readonly payments: PayrollImportPaidService,
   ) {}
 
   /** The posting itself: route 2.1, and the second transaction of "Lưu và ghi sổ" (5.3). */
@@ -178,7 +182,10 @@ export class JournalPostingService {
     await this.assertCompanyCanPost(tx, actor.companyId);
     const facts = await this.lockCatalogues(tx, actor.companyId, entry);
     // Step 4: every issue at once.
-    const issues = await this.findIssues(tx, actor.companyId, entry, facts, original !== null);
+    const issues = sortJournalIssues([
+      ...(await this.findIssues(tx, actor.companyId, entry, facts, original !== null)),
+      ...(await this.findPaidIssues(tx, entry)),
+    ]);
     if (issues.length > 0) {
       throw journalEntryErrors.postBlocked(
         maskDraftIssues(issues, { canSeePayroll: !isPayHidden }),
@@ -493,6 +500,22 @@ export class JournalPostingService {
         ]),
       ),
     );
+  }
+
+  /**
+   * UC 4.16, 2i, for "Lập lại bút toán đúng": asked when it is saved, and here again. Of two saved
+   * before that was asked, neither is posted while the other is there. Nothing is held for it: this
+   * draft itself keeps anyone from paying the month once more.
+   */
+  private async findPaidIssues(
+    tx: TTx,
+    { id, companyId, copyKind }: TSavedEntry,
+  ): Promise<IJournalIssue[]> {
+    const paid =
+      copyKind === EJournalEntryCopyKind.Redo
+        ? await this.payments.findOther(tx, companyId, id, { exceptId: id })
+        : null;
+    return paid === null ? [] : [composePaidIssue(paid)];
   }
 
   /** Steps 5 and 6: the document number (QT-10), then the entry number (D-04). */

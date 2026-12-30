@@ -7,7 +7,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { hasErrorCode, toOwnSentence } from '@/lib';
+import { toOwnSentence } from '@/lib';
 import { formatIsoAsVnDate, formatVnNumber } from '@mindra-ui';
 
 import { describeMarkIssue } from './entry-import-text';
@@ -187,6 +187,14 @@ export const formatJournalIssue = (
     // UC 4.4, câu 6i (QT-24).
     case EJournalIssueCode.RestatedYearNotIssued:
       return t('entryForm.issue.RESTATED_YEAR_NOT_ISSUED', { year: asText(params.fiscalYear) });
+    // UC 4.16, câu 2i: whose pay it is goes unsaid to who may not see it (QT-59 d).
+    case EJournalIssueCode.EmployeePaidAlready: {
+      const employeeCode = asText(params.employeeCode);
+      const month = asPeriod(asText(params.salaryMonth));
+      return employeeCode
+        ? t('entryForm.issue.EMPLOYEE_PAID_ALREADY', { employeeCode, month })
+        : t('entryForm.issue.EMPLOYEE_PAID_ALREADY_MASKED', { month });
+    }
     case EJournalIssueCode.LineAccountNotPostable: {
       const substitute = asText(params.substituteCode);
       return substitute
@@ -294,16 +302,6 @@ export const formatJournalErrorCode = (
     default:
       return null;
   }
-};
-
-/**
- * "Lập lại bút toán đúng" of the pay of somebody who has another for the month (UC 4.16, 2i): who,
- * and which month. `null` for any other failure.
- */
-export const formatPaidAlready = (t: TFunction<'journal'>, error: unknown): string | null => {
-  if (!hasErrorCode(error, EApiErrorCode.JournalEntryPaidAlready)) return null;
-  const [employeeCode = '', salaryMonth = ''] = error.mentions;
-  return t('errors.JOURNAL_ENTRY_PAID_ALREADY', { employeeCode, month: formatMonth(salaryMonth) });
 };
 
 /**
