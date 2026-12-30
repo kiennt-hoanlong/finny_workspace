@@ -4,14 +4,21 @@ import path from 'node:path';
 import {
   EJournalEntryStatus,
   EPayrollFileIssueCode,
+  EPayrollImportAccount,
+  EPayrollImportColumn,
+  EPayrollImportMarkCode,
   EPayrollImportSkipReason,
   EPayrollImportStatus,
   EPermissionAction,
+  ICancelledPayrollImport,
   ICancelPayrollImportInput,
   IPayrollFileIssue,
   IPayrollImport,
   IPayrollImportDetail,
   IPayrollImportEntry,
+  IPayrollImportErrorRows,
+  IPayrollImportMark,
+  IPayrollImportSkipReason,
   IPostedPayrollImport,
   IWorkingCompany,
   PAYROLL_IMPORT_AMOUNT_COLUMNS,
@@ -28,12 +35,19 @@ import { createCompany, createUser, grantRole } from './actors';
 import { IReply } from './api';
 import { ITestApp } from './app';
 import { IClerk, registerClerk } from './journal-books';
+import { journalIssueSchema } from './journal-schemas';
 import { codedRefSchema } from './schemas';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 
-/** The answers of routes 8.1 to 8.9 against the contract of @finny/shared, as strict objects. */
+/** The answers of routes 8.1 to 8.11 against the contract of @finny/shared, as strict objects. */
 const userRefSchema = z.strictObject({ id: z.uuid(), name: z.string() });
+const paramsSchema = z.record(
+  z.string(),
+  z.union([z.string(), z.number(), z.null(), z.array(z.string())]),
+);
+const countSchema = z.number().int().nonnegative();
+const amountSchema = z.number().int().nonnegative();
 
 export const payrollImportSchema = z.strictObject({
   id: z.uuid(),
@@ -41,13 +55,30 @@ export const payrollImportSchema = z.strictObject({
   fileName: z.string(),
   createdBy: userRefSchema,
   createdAt: z.iso.datetime(),
-  employeeCount: z.number().int().positive(),
-  skippedCount: z.number().int().nonnegative(),
+  employeeCount: countSchema,
+  skippedCount: countSchema,
+  entryCount: countSchema,
+  draftCount: countSchema,
   status: z.enum(EPayrollImportStatus),
-  totalAmount: z.number().int().nonnegative().nullable(),
+  totalAmount: amountSchema.nullable(),
   payrollMasked: z.boolean(),
-  version: z.number().int().nonnegative(),
+  version: countSchema,
 }) satisfies z.ZodType<IPayrollImport>;
+
+const skipReasonSchema = z.strictObject({
+  code: z.enum(EPayrollImportSkipReason),
+  field: z.enum(EPayrollImportColumn).optional(),
+  params: paramsSchema.optional(),
+}) satisfies z.ZodType<IPayrollImportSkipReason>;
+
+const markSchema = z.strictObject({
+  entryId: z.uuid(),
+  lineNo: z.number().int().positive(),
+  employeeCode: z.string().nullable(),
+  code: z.enum(EPayrollImportMarkCode),
+  params: paramsSchema,
+  canDismiss: z.boolean(),
+}) satisfies z.ZodType<IPayrollImportMark>;
 
 export const payrollImportDetailSchema = payrollImportSchema.extend({
   columnTotals: z.record(z.enum(PAYROLL_IMPORT_AMOUNT_COLUMNS), z.number().int()).nullable(),
@@ -56,9 +87,10 @@ export const payrollImportDetailSchema = payrollImportSchema.extend({
       lineNo: z.number().int().positive(),
       employeeCode: z.string(),
       jobTitle: z.string().nullable(),
-      reason: z.enum(EPayrollImportSkipReason),
+      reasons: z.array(skipReasonSchema).min(1),
     }),
   ),
+  marks: z.array(markSchema),
   postedBy: userRefSchema.nullable(),
   postedAt: z.iso.datetime().nullable(),
   cancelledBy: userRefSchema.nullable(),
@@ -68,19 +100,52 @@ export const payrollImportDetailSchema = payrollImportSchema.extend({
 
 export const payrollImportEntrySchema = z.strictObject({
   id: z.uuid(),
+  lineNo: z.number().int().positive().nullable(),
   entryNumber: z.string().nullable(),
   postingDate: z.iso.date(),
   status: z.enum(EJournalEntryStatus),
   employee: codedRefSchema.nullable(),
   description: z.string().nullable(),
+  amounts: z
+    .strictObject({
+      salary: amountSchema.nullable(),
+      allowance: amountSchema.nullable(),
+      employeeInsurance: amountSchema,
+      personalIncomeTax: amountSchema,
+      netPay: amountSchema,
+    })
+    .nullable(),
   totalAmount: z.number().int().positive().nullable(),
   payrollMasked: z.boolean(),
 }) satisfies z.ZodType<IPayrollImportEntry>;
 
+const numberRangeSchema = z.strictObject({ first: z.string(), last: z.string() });
+
 export const postedPayrollImportSchema = z.strictObject({
   payrollImport: payrollImportSchema,
-  entryNumbers: z.strictObject({ first: z.string(), last: z.string() }),
-}) satisfies z.ZodType<IPostedPayrollImport>;
+  postedCount: z.number().int().positive(),
+  entryNumbers: numberRangeSchema,
+  documentNumbers: numberRangeSchema.nullable(),
+  issues: z.array(journalIssueSchema),
+}) satisfies z.ZodType<Omit<IPostedPayrollImport, 'issues'>>;
+
+export const cancelledPayrollImportSchema = payrollImportSchema.extend({
+  cancelledCount: countSchema,
+}) satisfies z.ZodType<ICancelledPayrollImport>;
+
+export const payrollErrorRowsSchema = z.strictObject({
+  fileName: z.string(),
+  rows: z.array(
+    z.strictObject({
+      lineNo: z.number().int().positive(),
+      cells: z.record(
+        z.enum(EPayrollImportColumn),
+        z.union([z.string(), z.number(), z.boolean(), z.null()]),
+      ),
+      reasons: z.array(skipReasonSchema).min(1),
+    }),
+  ),
+}) satisfies z.ZodType<IPayrollImportErrorRows>;
 
 /** The body of `PAYROLL_IMPORT_FILE_INVALID`. */
 export const payrollFileRefusalSchema = z.looseObject({
@@ -88,12 +153,8 @@ export const payrollFileRefusalSchema = z.looseObject({
   details: z.array(
     z.strictObject({
       code: z.enum(EPayrollFileIssueCode),
-      lineNo: z.number().int().optional(),
-      field: z.string().optional(),
-      params: z
-        .record(z.string(), z.union([z.string(), z.number(), z.null(), z.array(z.string())]))
-        .optional(),
-    }) satisfies z.ZodType<Omit<IPayrollFileIssue, 'field'>>,
+      params: paramsSchema.optional(),
+    }) satisfies z.ZodType<IPayrollFileIssue>,
   ),
 });
 
@@ -106,12 +167,12 @@ const HEADERS = [
   'BHXH nhân viên',
   'BHYT nhân viên',
   'BHTN nhân viên',
-  'Thuế TNCN',
+  'Thuế thu nhập cá nhân',
   'Thực lĩnh*',
   'Tài khoản chi phí*',
-  'BHXH công ty',
-  'BHYT công ty',
-  'BHTN công ty',
+  'BHXH pháp nhân',
+  'BHYT pháp nhân',
+  'BHTN pháp nhân',
   'Kinh phí công đoàn',
   'Tạm ứng trừ lương',
   'Khoản trừ khác',
@@ -358,6 +419,14 @@ const nextAddress = (): string => {
 
 const envelopeSchema = z.looseObject({ data: z.unknown().optional(), code: z.string().optional() });
 
+export interface IUploadOptions {
+  month?: string;
+  key?: string;
+  fileName?: string;
+  /** The boxes of the form, by account id. One left out is not sent, as by the form of before. */
+  accounts?: Partial<Record<EPayrollImportAccount, string>>;
+}
+
 /** The routes of the payroll imports, as `clerk` calls them. */
 export const payrollApi = (app: ITestApp, clerk: IClerk) => {
   const asClerk = { token: clerk.token, companyId: clerk.companyId };
@@ -370,10 +439,16 @@ export const payrollApi = (app: ITestApp, clerk: IClerk) => {
   /** `bytes: null` sends the form without a file. */
   const upload = async (
     bytes: Buffer | null,
-    { month = '2025-07', key = randomUUID(), fileName = 'luong-07-2025.xlsx' } = {},
+    {
+      month = '2025-07',
+      key = randomUUID(),
+      fileName = 'luong-07-2025.xlsx',
+      accounts = {},
+    }: IUploadOptions = {},
   ): Promise<IReply> => {
     const form = new FormData();
     form.set(PAYROLL_IMPORT_MONTH_FIELD, month);
+    Object.entries(accounts).forEach(([box, accountId]) => form.set(box, accountId));
     if (bytes !== null) {
       form.set(PAYROLL_IMPORT_FILE_FIELD, new Blob([new Uint8Array(bytes)]), fileName);
     }
@@ -389,10 +464,8 @@ export const payrollApi = (app: ITestApp, clerk: IClerk) => {
   return {
     upload,
     download,
-    create: async (
-      rows: readonly IPayrollRow[],
-      options?: Parameters<typeof upload>[1],
-    ): Promise<IReply> => upload(await composePayrollFile(rows), options),
+    create: async (rows: readonly IPayrollRow[], options?: IUploadOptions): Promise<IReply> =>
+      upload(await composePayrollFile(rows), options),
     list: (query = '') => app.api.get(`/payroll-imports${query}`, asClerk),
     read: (id: string) => app.api.get(`/payroll-imports/${id}`, asClerk),
     entries: (id: string, query = '') =>
@@ -403,5 +476,8 @@ export const payrollApi = (app: ITestApp, clerk: IClerk) => {
       app.api.delete(`/payroll-imports/${id}`, { ...asClerk, body: { version } }),
     cancel: (id: string, input: ICancelPayrollImportInput) =>
       app.api.post(`/payroll-imports/${id}/cancel`, { ...asClerk, body: input }),
+    errorRows: (id: string) => app.api.post(`/payroll-imports/${id}/error-rows`, asClerk),
+    dismissMark: (id: string, entryId: string) =>
+      app.api.post(`/payroll-imports/${id}/entries/${entryId}/dismiss-mark`, asClerk),
   };
 };

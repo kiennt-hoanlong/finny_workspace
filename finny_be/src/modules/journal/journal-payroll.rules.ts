@@ -129,7 +129,7 @@ export const maskPayrollLines = <TLine extends IMaskableLine>(
 };
 
 /** What the import itself writes: "Lương tháng 07/2025". It says nothing of who is paid. */
-const NAMELESS_PAYROLL_DESCRIPTION = /^Lương tháng (0[1-9]|1[0-2])\/\d{4}$/;
+export const NAMELESS_PAYROLL_DESCRIPTION = /^Lương tháng (0[1-9]|1[0-2])\/\d{4}$/;
 
 /**
  * The description of an entry of a payroll import may name its employee: one made before v0.4.0

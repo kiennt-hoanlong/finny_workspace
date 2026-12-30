@@ -131,7 +131,10 @@ export const EPayrollImportSkipReason = {
   EmployeeCodeMissing: 'EMPLOYEE_CODE_MISSING',
   /** 2b: no employee of the company has the code. */
   EmployeeNotFound: 'EMPLOYEE_NOT_FOUND',
-  /** 2c: none of the rows of a code is taken in. `params.lineNos`: the other ones. */
+  /**
+   * 2c: none of the rows of a code is taken in. `params.lineNos`: the other ones, the first ten of
+   * them at most. `params.rowCount`: all the rows of the code, this one too.
+   */
   EmployeeDuplicate: 'EMPLOYEE_DUPLICATE',
   /** Only of an import made before v0.4.0: gone before the month. They are taken in since. */
   EmployeeResigned: 'EMPLOYEE_RESIGNED',

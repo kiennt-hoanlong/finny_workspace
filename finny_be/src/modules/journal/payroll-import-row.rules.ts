@@ -135,11 +135,17 @@ const expectedNetPay = (amounts: TPayrollColumnTotals): number =>
   amounts.advanceDeduction -
   amounts.otherDeduction;
 
-/** `twins`: the other rows of the same code. */
+/**
+ * How many other rows of its code a row names: were all 5,000 rows of a file of one code, naming
+ * every other one would fill the memory.
+ */
+const NAMED_TWINS_MAX = 10;
+
+/** `lineNosOfCode`: every row of the same code, this one too. */
 const findEmployeeReasons = (
-  { employeeCode }: IPayrollRow,
+  { employeeCode, lineNo }: IPayrollRow,
   { employees }: IPayrollCatalogues,
-  twins: readonly number[],
+  lineNosOfCode: readonly number[],
 ): IPayrollImportSkipReason[] => {
   const field = EPayrollImportColumn.EmployeeCode;
   if (employeeCode === '') {
@@ -149,11 +155,15 @@ const findEmployeeReasons = (
   if (!employees.has(employeeCode)) {
     reasons.push({ code: EPayrollImportSkipReason.EmployeeNotFound, field });
   }
-  if (twins.length > 0) {
+  if (lineNosOfCode.length > 1) {
+    const named = lineNosOfCode.slice(0, NAMED_TWINS_MAX + 1).filter((other) => other !== lineNo);
     reasons.push({
       code: EPayrollImportSkipReason.EmployeeDuplicate,
       field,
-      params: { lineNos: twins.map(String) },
+      params: {
+        lineNos: named.slice(0, NAMED_TWINS_MAX).map(String),
+        rowCount: lineNosOfCode.length,
+      },
     });
   }
   return reasons;
@@ -259,9 +269,8 @@ export const checkPayrollRows = (
   const check: IPayrollRowCheck = { skipped: [], taken: [] };
   for (const row of rows) {
     const { lineNo, employeeCode, amounts } = row;
-    const twins = (lineNosByCode.get(employeeCode) ?? []).filter((other) => other !== lineNo);
     const reasons = [
-      ...findEmployeeReasons(row, catalogues, twins),
+      ...findEmployeeReasons(row, catalogues, lineNosByCode.get(employeeCode) ?? []),
       ...findMonthReasons(row, salaryMonth),
       ...findAmountReasons(row),
       ...findAccountReasons(row, catalogues),

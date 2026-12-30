@@ -1,0 +1,102 @@
+import { EJournalIssueCode, EJournalIssueSeverity, IJournalIssue } from '@finny/shared';
+import type { IPostedDraft } from './journal-batch-posting.service';
+import {
+  composePayrollIssues,
+  describePosting,
+  readLoggedPosting,
+} from './payroll-import-posting.rules';
+
+const postedOf = (seq: number, over: Partial<IPostedDraft> = {}): IPostedDraft => ({
+  id: `bt-${seq}`,
+  entryNumber: `BT-2025-0000${seq}`,
+  documentNumber: `PKT-2025-0000${seq}`,
+  isDocumentNumberGiven: true,
+  ...over,
+});
+
+const typed = { documentNumber: 'PC-07', isDocumentNumberGiven: false };
+
+describe('describePosting', () => {
+  it('says how many were posted, from which number to which', () => {
+    expect(describePosting([postedOf(1), postedOf(2), postedOf(3)])).toEqual({
+      postedCount: 3,
+      entryNumbers: { first: 'BT-2025-00001', last: 'BT-2025-00003' },
+      documentNumbers: { first: 'PKT-2025-00001', last: 'PKT-2025-00003' },
+    });
+  });
+
+  it('leaves out of the range a number typed on a draft', () => {
+    expect(describePosting([postedOf(1, typed), postedOf(2), postedOf(3, typed)])).toMatchObject({
+      entryNumbers: { first: 'BT-2025-00001', last: 'BT-2025-00003' },
+      documentNumbers: { first: 'PKT-2025-00002', last: 'PKT-2025-00002' },
+    });
+    expect(describePosting([postedOf(1, typed)])).toMatchObject({
+      postedCount: 1,
+      documentNumbers: null,
+    });
+  });
+
+  it('is nothing when nothing was posted', () => {
+    expect(describePosting([])).toBeNull();
+  });
+});
+
+describe('readLoggedPosting', () => {
+  const entryNumbers = { first: 'BT-2025-00001', last: 'BT-2025-00003' };
+  const documentNumbers = { first: 'PKT-2025-00001', last: 'PKT-2025-00003' };
+
+  it('reads what the import logged when it was posted', () => {
+    const after = { status: 'POSTED', entryCount: 3, entryNumbers, documentNumbers };
+    expect(readLoggedPosting(after)).toEqual({ postedCount: 3, entryNumbers, documentNumbers });
+  });
+
+  it('reads a line of before v0.4.0, which has no document number', () => {
+    expect(readLoggedPosting({ entryCount: 3, entryNumbers })).toEqual({
+      postedCount: 3,
+      entryNumbers,
+      documentNumbers: null,
+    });
+  });
+
+  it.each([[undefined], [null], [{}], [{ entryCount: 3 }]])('reads nothing in %p', (after) => {
+    expect(readLoggedPosting(after)).toBeNull();
+  });
+});
+
+describe('composePayrollIssues (5a)', () => {
+  const lacking: IJournalIssue = {
+    code: EJournalIssueCode.LineDimensionRequired,
+    severity: EJournalIssueSeverity.Error,
+    lineNo: 1,
+    field: 'departmentId',
+    params: { accountCode: '6421' },
+  };
+  const locked: IJournalIssue = {
+    code: EJournalIssueCode.PeriodNotOpen,
+    severity: EJournalIssueSeverity.Error,
+  };
+
+  it('names the draft of each issue, its employee and their row of the file', () => {
+    const entries = [
+      { id: 'bt-1', employeeCode: 'NV012', fileLineNo: 2 },
+      { id: 'bt-2', employeeCode: 'NV015', fileLineNo: null },
+    ];
+    expect(
+      composePayrollIssues(
+        [
+          { id: 'bt-1', issues: [lacking, locked] },
+          { id: 'bt-2', issues: [locked] },
+        ],
+        entries,
+      ),
+    ).toEqual([
+      {
+        ...lacking,
+        entryId: 'bt-1',
+        params: { accountCode: '6421', employeeCode: 'NV012', fileLineNo: 2 },
+      },
+      { ...locked, entryId: 'bt-1', params: { employeeCode: 'NV012', fileLineNo: 2 } },
+      { ...locked, entryId: 'bt-2', params: { employeeCode: 'NV015', fileLineNo: null } },
+    ]);
+  });
+});

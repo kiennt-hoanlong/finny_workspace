@@ -60,7 +60,7 @@ const toOffBookStatus = (status: string): TOffBookEntryStatus | undefined =>
 /**
  * Route 4.2 (UC 4.7 bước 10): the tab "Bút toán nháp và đã hủy", the entries of the working company
  * that are not in the books. Whoever may not see pay reads an entry of a payroll import without its
- * description, which names the employee (QT-59 d).
+ * description when that names the employee (QT-59 d).
  */
 @Injectable()
 export class JournalEntryListService {
