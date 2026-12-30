@@ -1,11 +1,16 @@
 import type { IPairableLine } from './journal-pairs.rules';
 
-/** A line of an entry, with the row of a file of the old books it was made from. */
-export interface IFilePairLine extends IPairableLine {
+/** The row of a file of the old books a line was made from (UC 4.17). */
+export interface IFileRow {
   /** The import of that row; `null` for a line typed in Finny, and once the import is deleted. */
   entryImportId: string | null;
   entryImportRow: number | null;
 }
+
+/** Of a line typed in Finny. */
+export const NO_FILE_ROW: IFileRow = { entryImportId: null, entryImportRow: null };
+
+export interface IFilePairLine extends IPairableLine, IFileRow {}
 
 /** One debit against one credit of the same dong. */
 const isPair = (lines: readonly IFilePairLine[]): boolean => {
@@ -18,9 +23,10 @@ const isPair = (lines: readonly IFilePairLine[]): boolean => {
 
 /**
  * An entry in a foreign currency made from a file (UC 4.17) opens line by line, so none of its lines
- * says which one it answers. The file does: each of its rows was one debit against one credit, on
- * MISA already. Told so, the export gives MISA the rows it had, each at its own rate; left to work
- * them out, it would cut every debit over all the credits.
+ * says which one it answers. The file does: "mỗi dòng của tệp sinh một cặp Nợ, Có". Left to work them
+ * out, the books would cut every debit over all the credits: a principal and its interest paid in
+ * dollars would come under one indicator, each against both accounts, and MISA would not get the rows
+ * it had, each at its own rate.
  *
  * A row counts as long as its two lines still answer each other. The other lines, those typed or
  * changed in Finny, are left without a number: together they balance, and are worked out as before.
@@ -42,4 +48,10 @@ export const pairLinesOfFile = <TLine extends IFilePairLine>(
       .flatMap((pair, index) => pair.map((line) => [line, lastPairNo + index + 1] as const)),
   );
   return lines.map((line) => pairNoOf.get(line) ?? line.pairNo);
+};
+
+/** The lines as the books split them (`splitIntoPairs`): each with the number of its pair, if any. */
+export const withFilePairs = <TLine extends IFilePairLine>(lines: readonly TLine[]): TLine[] => {
+  const pairNos = pairLinesOfFile(lines);
+  return lines.map((line, index) => ({ ...line, pairNo: pairNos[index] ?? null }));
 };

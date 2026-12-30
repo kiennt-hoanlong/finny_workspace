@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
-import { IFilePairLine, pairLinesOfFile } from './misa-export-file-pairs.rules';
+import { IFilePairLine, pairLinesOfFile, withFilePairs } from './journal-file-pairs.rules';
+import { splitIntoPairs } from './journal-pairs.rules';
 import { IMisaPairableLine, splitIntoMisaPairs } from './misa-export-pairs.rules';
 
 const lineOf = (over: Partial<IFilePairLine>): Omit<IFilePairLine, 'lineNo'> => ({
@@ -59,6 +60,24 @@ describe('pairLinesOfFile', () => {
   it('leaves out a row one line of which was deleted', () => {
     const [debit] = rowOf(2, 100);
     expect(pairNosOf([{ ...lineOf({}), ...debit }, lineOf({ credit: 100 })])).toEqual([null, null]);
+  });
+});
+
+describe('withFilePairs', () => {
+  it('has the books split an entry in dollars by its rows, not over all of its lines', () => {
+    // The principal of a loan and its interest, paid on one document.
+    const lines = withFilePairs(numbered([...rowOf(2, 25_000_000), ...rowOf(3, 1_250_000)]));
+
+    expect(splitIntoPairs(lines)).toEqual([
+      { debitLineNo: 1, creditLineNo: 2, amount: 25_000_000 },
+      { debitLineNo: 3, creditLineNo: 4, amount: 1_250_000 },
+    ]);
+  });
+
+  it('keeps everything else a line has', () => {
+    const lines = numbered(rowOf(2, 100)).map((line) => ({ ...line, accountCode: '331' }));
+
+    expect(withFilePairs(lines)).toEqual(lines.map((line) => ({ ...line, pairNo: 1 })));
   });
 });
 

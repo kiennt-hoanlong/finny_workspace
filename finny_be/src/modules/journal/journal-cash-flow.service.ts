@@ -38,7 +38,7 @@ import {
 } from './cash-flow-line.rules';
 import {
   CASH_FLOW_SOURCE_LINE_SELECT,
-  toCashFlowSourceLine,
+  toCashFlowSourceLines,
   TSavedSourceLine,
 } from './cash-flow-source-line';
 import {
@@ -329,7 +329,7 @@ export class JournalCashFlowService {
     };
     const { currencyCode } = options;
     const facts = await this.readFacts(tx, companyId, [
-      { currencyCode, lines: lines.map(toCashFlowSourceLine) },
+      { currencyCode, lines: toCashFlowSourceLines(lines) },
     ]);
     const entry = { companyId, journalEntryId: entryId };
     await this.add(tx, await this.replace(tx, entry, { lines, before }, options, facts));
@@ -365,7 +365,7 @@ export class JournalCashFlowService {
       companyId,
       entries.map(({ id, currencyCode }) => ({
         currencyCode,
-        lines: (linesOf.get(id) ?? []).map(toCashFlowSourceLine),
+        lines: toCashFlowSourceLines(linesOf.get(id) ?? []),
       })),
     );
     const created: Prisma.CashFlowLineCreateManyInput[] = [];
@@ -387,7 +387,7 @@ export class JournalCashFlowService {
     options: ICashFlowRebuild,
     facts: ICashFlowFacts,
   ): Promise<Prisma.CashFlowLineCreateManyInput[]> {
-    const parts = this.classify(lines.map(toCashFlowSourceLine), options, facts);
+    const parts = this.classify(toCashFlowSourceLines(lines), options, facts);
     const kept = options.keepSavedChoices
       ? findKeptGroups(
           parts,

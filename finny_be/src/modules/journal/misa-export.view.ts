@@ -3,8 +3,8 @@ import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { computeEntryChecksum, withoutImport } from './journal-entry-checksum.rules';
 import { SAVED_ENTRY_SELECT, SAVED_LINE_SELECT } from './journal-entry-saved';
+import { pairLinesOfFile } from './journal-file-pairs.rules';
 import { partyDimensionOf } from './ledger-balance.rules';
-import { pairLinesOfFile } from './misa-export-file-pairs.rules';
 import { IMisaEarlierRow, IMisaPeriodEntry } from './misa-export.rules';
 import { MISA_HEADER_SELECT, MISA_STANDING_SELECT, readMisaHeader } from './misa-version-content';
 

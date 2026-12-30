@@ -35,10 +35,11 @@ import {
   typePayment,
 } from './support/entry-imports';
 import { IClerk, journalApi, registerClerk } from './support/journal-books';
-import { sentBack } from './support/journal-corrections';
+import { sentBack, sentLineOf } from './support/journal-corrections';
 import { journalEntryDetailSchema, journalIssueSchema } from './support/journal-schemas';
 import { runInOrder } from './support/overlap';
 import { nightOf, runNight } from './support/reconciliation';
+import { runMigrations, SEED_MIGRATIONS } from './support/seed-catalogs';
 
 const { View, Create, Post } = EPermissionAction;
 const { Draft, Posted } = EJournalEntryStatus;
@@ -856,6 +857,99 @@ describe('Entry imports: posting the drafts (e2e)', () => {
       ).toEqual([
         [5_000_000, elsewhere.id],
         [3_000_000, null],
+      ]);
+    });
+
+    it('has each row of a document in dollars answer itself alone (QT-16, QT-78)', async () => {
+      runMigrations([SEED_MIGRATIONS.reportLines, SEED_MIGRATIONS.cashFlowMappings]);
+      const loan: TEntryCells = {
+        documentDate: '31/07/2025',
+        documentNumber: 'PC00050',
+        voucherType: 'Phiếu chi',
+        description: 'Trả gốc và lãi vay tháng 7',
+        creditAccount: '1122',
+        creditFundSource: 'VCB-USD',
+        currency: 'USD',
+      };
+      const rows: TEntryCells[] = [
+        { ...loan, debitAccount: '3411', amount: 25_000_000, foreignAmount: 1000 },
+        { ...loan, debitAccount: '635', amount: 1_250_000, foreignAmount: 50 },
+      ];
+      const asMade = await makeEntryImport(api, rows);
+      const savedAgain = await makeEntryImport(api, rows, { fileName: 'da-xem.xlsx' });
+      // Its contra accounts and its cash lines are worked out from what the form sends back.
+      const [draft] = await readEntries(savedAgain.id);
+      await save(draft, {
+        description: 'Trả gốc và lãi vay tháng 7, đã xem',
+        lines: draft?.lines.map((line) => ({
+          ...sentLineOf(line),
+          foreignAmount: line.foreignAmount,
+          rateType: line.rateType,
+        })),
+      });
+
+      for (const { id } of [asMade, savedAgain]) {
+        expect(postedOf(await postAsShown(id)).posting?.postedCount).toBe(1);
+
+        const [entry] = await readEntries(id);
+        expect(
+          entry?.lines.map(({ account, contraAccountText }) => [account.code, contraAccountText]),
+        ).toEqual([
+          ['3411', '1122'],
+          ['1122', '3411'],
+          ['635', '1122'],
+          ['1122', '635'],
+        ]);
+        expect(
+          entry?.cashFlowLines.map(({ amount, contraAccountText, indicator }) => [
+            amount,
+            contraAccountText,
+            indicator?.code,
+          ]),
+        ).toEqual([
+          [25_000_000, '3411', '34'],
+          [1_250_000, '635', '04'],
+        ]);
+      }
+      await expectSoundBooks();
+    });
+
+    it('is learnt from by its rows, also in dollars', async () => {
+      const inDollars: TEntryCells = {
+        documentDate: '05/07/2025',
+        documentNumber: 'PC00051',
+        voucherType: 'Phiếu chi',
+        description: 'Trả tiền hàng, trích lãi',
+        currency: 'USD',
+      };
+      const { id } = await makeEntryImport(api, [
+        {
+          ...inDollars,
+          debitAccount: '331',
+          debitParty: 'DT00125',
+          creditAccount: '1122',
+          creditFundSource: 'VCB-USD',
+          amount: 25_000_000,
+          foreignAmount: 1000,
+        },
+        { ...inDollars, debitAccount: '635', creditAccount: '335', amount: 300_000 },
+      ]);
+
+      await postAsShown(id);
+
+      const stats = await app.prisma.postingSuggestionStat.findMany({
+        select: {
+          debitAccount: { select: { code: true } },
+          creditAccount: { select: { code: true } },
+        },
+      });
+      expect(
+        stats
+          .map(({ debitAccount, creditAccount }) => [debitAccount.code, creditAccount.code])
+          .sort(),
+      ).toEqual([
+        ['331', '1122'],
+        ['635', '335'],
       ]);
     });
 

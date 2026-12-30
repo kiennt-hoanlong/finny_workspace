@@ -59,6 +59,25 @@ describe('splitIntoPairs (QT-16, QT-78 b)', () => {
     ]);
   });
 
+  it('splits the lines of no pair among themselves (UC 4.17)', () => {
+    expect(
+      splitIntoPairs([
+        inPair(debit(1, 70), 1),
+        inPair(credit(2, 70), 1),
+        debit(3, 60),
+        debit(4, 40),
+        credit(5, 50),
+        credit(6, 50),
+      ]),
+    ).toEqual([
+      { debitLineNo: 1, creditLineNo: 2, amount: 70 },
+      { debitLineNo: 3, creditLineNo: 5, amount: 30 },
+      { debitLineNo: 3, creditLineNo: 6, amount: 30 },
+      { debitLineNo: 4, creditLineNo: 5, amount: 20 },
+      { debitLineNo: 4, creditLineNo: 6, amount: 20 },
+    ]);
+  });
+
   it('shares in proportion when both sides have several lines', () => {
     expect(splitIntoPairs([debit(1, 600), debit(2, 400), credit(3, 500), credit(4, 500)])).toEqual([
       { debitLineNo: 1, creditLineNo: 3, amount: 300 },
@@ -173,6 +192,26 @@ describe('composeContraAccountText (QT-16)', () => {
       '6427',
       '331',
       '1331',
+    ]);
+  });
+});
+
+describe('composeContraAccountText of an entry with pairs and lines of none (UC 4.17)', () => {
+  it('names the account of the pair, and the accounts of no pair to a line of none', () => {
+    const lines = [
+      inPair(debit(1, 5, '3411'), 1),
+      inPair(credit(2, 5, '1122'), 1),
+      debit(3, 2, '6427'),
+      credit(4, 1, '1111'),
+      credit(5, 1, '331'),
+    ];
+
+    expect(lines.map((line) => composeContraAccountText(line, lines))).toEqual([
+      '1122',
+      '3411',
+      '1111, 331',
+      '6427',
+      '6427',
     ]);
   });
 });

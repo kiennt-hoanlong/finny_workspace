@@ -1,6 +1,7 @@
 import { EJournalEntryKind, EJournalEntryOrigin } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { withFilePairs } from './journal-file-pairs.rules';
 import { countSuggestionStatUses, ISuggestionStatUse } from './posting-suggestion.rules';
 
 type TTx = Prisma.TransactionClient;
@@ -38,6 +39,8 @@ const STAT_ENTRY_SELECT = {
       partnerId: true,
       partner: { select: { mergedIntoId: true } },
       expenseItemId: true,
+      entryImportId: true,
+      entryImportRow: true,
     },
   },
 } satisfies Prisma.JournalEntrySelect;
@@ -46,13 +49,15 @@ type TStatEntry = Prisma.JournalEntryGetPayload<{ select: typeof STAT_ENTRY_SELE
 
 const toStatEntry = ({ description, lines }: TStatEntry) => ({
   description,
-  lines: lines.map(({ partner, ...line }) => ({
-    ...line,
-    // A merge moved the pairs of the partner merged to the partner kept.
-    partnerId: partner?.mergedIntoId ?? line.partnerId,
-    debit: line.debit.toNumber(),
-    credit: line.credit.toNumber(),
-  })),
+  lines: withFilePairs(
+    lines.map(({ partner, ...line }) => ({
+      ...line,
+      // A merge moved the pairs of the partner merged to the partner kept.
+      partnerId: partner?.mergedIntoId ?? line.partnerId,
+      debit: line.debit.toNumber(),
+      credit: line.credit.toNumber(),
+    })),
+  ),
 });
 
 /**

@@ -1,6 +1,7 @@
 import { EJournalEntryStatus, EMergedRowsState, JOURNAL_LINES_MIN, sumDong } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { composeContraTexts, totalOf } from './journal-entry-draft.rules';
+import { IFileRow, withFilePairs } from './journal-file-pairs.rules';
 import type { IContraLine } from './journal-pairs.rules';
 
 /** What says whether an entry can do without the rows a file added to it. */
@@ -39,7 +40,7 @@ export const findMergedRowsState = (
 };
 
 /** A line of the draft the rows are taken out of. */
-export interface ITakeOutLine extends ISharedLine, IContraLine {
+export interface ITakeOutLine extends ISharedLine, IContraLine, IFileRow {
   id: string;
   contraAccountText: string;
 }
@@ -72,7 +73,7 @@ export const composeImportTakeOut = (
     return null;
   }
   const renumbered = renumber(left);
-  const contraTexts = composeContraTexts(renumbered);
+  const contraTexts = composeContraTexts(withFilePairs(renumbered));
   return {
     removedIds: lines.flatMap(({ id, entryImportId: ofImport }) =>
       ofImport === entryImportId ? [id] : [],

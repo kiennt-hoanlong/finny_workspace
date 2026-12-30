@@ -87,9 +87,6 @@ const splitByPairNo = (lines: readonly IPairableLine[]): IJournalPair[] =>
       return other ? [{ debitLineNo: lineNo, creditLineNo: other.lineNo, amount: debit }] : [];
     });
 
-const isTypedInPairs = (lines: readonly IPairableLine[]): boolean =>
-  lines.length > 0 && lines.every(({ pairNo }) => pairNo !== null);
-
 /**
  * An entry as pairs of one debit and one credit (QT-16, QT-78 b). The contra accounts, the cash
  * lines, the statistics behind the suggestions and the MISA file all read this one split, so they
@@ -100,10 +97,16 @@ const isTypedInPairs = (lines: readonly IPairableLine[]): boolean =>
  * the other side is one. With several lines on both sides the amounts are shared in proportion, in
  * the order of the lines, and the pairs of a line always add up to the line, on either side. For
  * that, the odd dong goes to the last part that still has room for it.
+ *
+ * An entry made from a file may have both (`withFilePairs`): the lines typed beside its rows balance
+ * by themselves, and are split among themselves.
  */
 export const splitIntoPairs = (lines: readonly IPairableLine[]): IJournalPair[] => {
   const ordered = [...lines].sort(byLineNo);
-  return isTypedInPairs(ordered) ? splitByPairNo(ordered) : splitByProportion(ordered);
+  return [
+    ...splitByPairNo(ordered.filter(({ pairNo }) => pairNo !== null)),
+    ...splitByProportion(ordered.filter(({ pairNo }) => pairNo === null)),
+  ];
 };
 
 export interface IContraLine extends IPairableLine {
@@ -121,8 +124,8 @@ export const joinAccountCodes = (codes: readonly string[]): string =>
 
 /**
  * The contra accounts of a line, as the ledger shows them (QT-16): of a pair, the other account;
- * otherwise every account of the other side. Part of the checksum: a change to the result needs a
- * new `CHECKSUM_VERSION`.
+ * otherwise every account of the other side that is of no pair either. Part of the checksum: a change
+ * to the result needs a new `CHECKSUM_VERSION`.
  */
 export const composeContraAccountText = (
   line: IContraLine,
@@ -130,9 +133,7 @@ export const composeContraAccountText = (
 ): string => {
   const isDebit = line.debit > 0;
   const others = lines.filter(
-    (other) =>
-      (isDebit ? other.credit > 0 : other.debit > 0) &&
-      (line.pairNo === null || other.pairNo === line.pairNo),
+    (other) => (isDebit ? other.credit > 0 : other.debit > 0) && other.pairNo === line.pairNo,
   );
   return joinAccountCodes(others.map(({ accountCode }) => accountCode));
 };
