@@ -22,12 +22,15 @@ export type TWorkbookReading =
   | { sheets: IWorkbookSheet[]; refusal: null }
   | { sheets: null; refusal: 'UNREADABLE' | 'TOO_HEAVY' };
 
-/** 10 000 rows of 19 columns take a fifth of a second, a full 10 MB one. */
+/** 10 000 rows of 19 columns take a fifth of a second, a file of 10 MB up to two. */
 const TIMEOUT_MS = 8_000;
 /** How long a file waits for the ones before it: one at a time in this process. */
 const TURN_TIMEOUT_MS = 8_000;
-/** Of the objects of the reader, and again of the bytes it holds the file in. */
-const MEMORY_LIMIT_BYTES = 512 * 1024 * 1024;
+/**
+ * Of the objects of the reader, and again of the bytes it holds the file in. Every sound file of
+ * 10 MB that was tried is read within it, by a process of up to 750 MB (docs/operations.md, mục 15).
+ */
+const MEMORY_LIMIT_BYTES = 384 * 1024 * 1024;
 
 const BYTES_PER_MB = 1024 * 1024;
 
