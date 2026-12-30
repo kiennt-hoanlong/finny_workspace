@@ -177,7 +177,7 @@ WHERE l."id" = "renamed"."id"
 
 ### Sau khi quay về bản backend trước `20261230090000_fin03_partner_imported_codes` rồi lên lại
 
-Bảng `partner_imported_codes` giữ mã của dòng nhập Excel đã chọn "Dùng đối tác này", làm mã cũ của đối tác được chọn (FIN-03 QT-22 b). Bản backend trước migration này không đọc bảng đó: trong lúc nó chạy, mã ấy có thể được đặt cho một đối tác khác, và về sau gõ mã đó vào ô tìm sẽ ra hai đối tác. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Câu lệnh chỉ đọc. Nó tìm cả đối tác đã nhận mã đó rồi đổi sang mã khác, vì mã đó khi ấy là mã cũ của cả hai; nó bỏ qua đối tác đã xoá, đối tác đã gộp và cặp đã gộp vào nhau.
+Bảng `partner_imported_codes` giữ mã của dòng nhập Excel đã chọn "Dùng đối tác này", làm mã cũ của đối tác được chọn (FIN-03 QT-22 b). Bản backend trước migration này không đọc bảng đó: trong lúc nó chạy, mã ấy có thể được đặt cho một đối tác khác, và về sau gõ mã đó vào ô tìm sẽ ra hai đối tác. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Câu lệnh chỉ đọc. Nó tìm cả đối tác đã nhận mã đó rồi đổi sang mã khác, vì mã đó khi ấy là mã cũ của cả hai. Nó bỏ qua đối tác đã xoá, mã cũ của đối tác đã gộp và cặp đã gộp vào nhau. Đối tác nhận mã đó rồi gộp vào một đối tác thứ ba thì vẫn có trong kết quả, vì gõ mã vẫn ra hai đối tác.
 
 ```sql
 SELECT kept."code", holder."code" AS "partnerWithTheOldCode",
