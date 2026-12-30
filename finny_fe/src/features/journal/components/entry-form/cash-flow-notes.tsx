@@ -7,7 +7,7 @@ import styles from './entry-lines.module.css';
 
 import type { ICashFlowIndicatorLookup, ICodedRef } from '@finny/shared';
 
-import type { ICashFlowNote } from './cash-flow-choice';
+import type { ICashFlowNote, IDroppedIndicator } from './cash-flow-choice';
 
 interface IIndicatorMenuProps {
   /** The cash line, as its sentence names it. */
@@ -57,6 +57,8 @@ const IndicatorMenu = ({ place, chosen, indicators, onChoose }: IIndicatorMenuPr
 
 interface ICashFlowNotesProps {
   notes: ICashFlowNote[];
+  /** Chosen by the author, and let go of as the lines changed. */
+  dropped: IDroppedIndicator[];
   indicators: ICashFlowIndicatorLookup[];
   /** Left out: the indicators are only told, "Sửa chỉ tiêu" changes them (UC 4.14). */
   onChoose?: (note: ICashFlowNote, indicator: ICodedRef | null) => void;
@@ -64,22 +66,24 @@ interface ICashFlowNotesProps {
 
 /**
  * Under the table (design 4.2): the cash-flow indicator of the lines of a cash account, one sentence
- * for each a line has, which the author may change before the entry is posted (field 18).
+ * for each a line has, which the author may change before the entry is posted (field 18), then those
+ * they chose that no longer stand.
  */
-export const CashFlowNotes = ({ notes, indicators, onChoose }: ICashFlowNotesProps) => {
+export const CashFlowNotes = ({ notes, dropped, indicators, onChoose }: ICashFlowNotesProps) => {
   const { t } = useTranslation('journal');
-  if (notes.length === 0) return null;
+  if (notes.length === 0 && dropped.length === 0) return null;
 
-  const getPlace = ({ row, accountCode, isPart, amount, contraAccountText }: ICashFlowNote) => {
-    const line = { lineNo: row + 1, account: accountCode };
-    return isPart
+  const getLine = ({ row, accountCode }: Pick<ICashFlowNote, 'row' | 'accountCode'>): string =>
+    t('entryForm.cashFlow.line', { lineNo: row + 1, account: accountCode });
+
+  const getPlace = (note: ICashFlowNote): string =>
+    note.isPart
       ? t('entryForm.cashFlow.part', {
-          ...line,
-          amount: formatVnNumber(amount, 0),
-          contra: contraAccountText,
+          line: getLine(note),
+          amount: formatVnNumber(note.amount, 0),
+          contra: note.contraAccountText,
         })
-      : t('entryForm.cashFlow.line', line);
-  };
+      : getLine(note);
 
   const getSentence = ({ indicator, choice }: ICashFlowNote, place: string): string => {
     if (indicator === null) return t('entryForm.cashFlow.unclassified', { place });
@@ -105,6 +109,21 @@ export const CashFlowNotes = ({ notes, indicators, onChoose }: ICashFlowNotesPro
                 place={place}
               />
             ) : null}
+          </li>
+        );
+      })}
+      {dropped.map((choice) => {
+        const { row, side, groupNo, contraAccountText, indicator } = choice;
+        return (
+          <li
+            key={`${row}-${side}-${groupNo}-${contraAccountText}`}
+            className={styles.unclassified}
+          >
+            {t('entryForm.cashFlow.dropped', {
+              line: getLine(choice),
+              indicator: formatIndicator(indicator),
+              contra: contraAccountText,
+            })}
           </li>
         );
       })}

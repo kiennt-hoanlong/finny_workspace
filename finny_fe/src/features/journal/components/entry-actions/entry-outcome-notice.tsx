@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Callout } from '@mindra-ui';
 
+import { PayHolderLink } from '../pay-holder-link';
 import styles from './entry-actions.module.css';
 import { getJournalNoticeTexts, isToldOnPage } from './post-outcome';
 import { useEntryOutcome } from './use-entry-outcome';
@@ -25,11 +26,13 @@ const RefusedNotice = ({ entry, outcome }: IRefusedNoticeProps) => {
   const { t } = useTranslation('journal');
   const describeRefused = useRefusedTexts();
   const { title, texts } = describeRefused(entry, outcome);
+  const link = <PayHolderLink issues={outcome.postResult?.issues ?? []} size="sm" />;
 
   if (texts.length === 1) {
     return (
       <Callout title={title} tone="destructive">
-        {texts[0]}
+        <p>{texts[0]}</p>
+        {link}
       </Callout>
     );
   }
@@ -40,6 +43,7 @@ const RefusedNotice = ({ entry, outcome }: IRefusedNoticeProps) => {
           <li key={text}>{text}</li>
         ))}
       </ul>
+      {link}
     </Callout>
   );
 };

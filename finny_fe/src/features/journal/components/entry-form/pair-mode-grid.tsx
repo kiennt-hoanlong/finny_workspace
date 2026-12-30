@@ -82,8 +82,8 @@ export const PairModeGrid = ({ pairs, partners, catalogs, invalidRows }: IPairMo
             credit: findAccount(pair.creditAccount?.id ?? null),
           };
           const usages = {
-            debit: getShownBoxes(pair.debitAccount, accounts.debit),
-            credit: getShownBoxes(pair.creditAccount, accounts.credit),
+            debit: getShownBoxes(pair.debitAccount, accounts.debit, pair.debit.saved),
+            credit: getShownBoxes(pair.creditAccount, accounts.credit, pair.credit.saved),
           };
           const row = (
             <EntryPairRow

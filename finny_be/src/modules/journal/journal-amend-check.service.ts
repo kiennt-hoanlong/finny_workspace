@@ -16,7 +16,6 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { JournalAccessService } from './journal-access.service';
 import {
   IAmendFacts,
-  IOriginalPay,
   IReversalPeriods,
   ITakenNumber,
   TCancelledImport,
@@ -230,12 +229,19 @@ export class JournalAmendCheckService {
     db: TTx,
     companyId: string,
     original: IReversedEntry,
-  ): Promise<IOriginalPay | null> {
+  ): Promise<IAmendFacts['paidAgain']> {
     if (payMonthOf(original) === null) {
       return null;
     }
     const paid = await this.payments.findOther(db, companyId, original.id);
-    return paid && { entryNumber: original.entryNumber, salaryMonth: paid.salaryMonth };
+    // Not whose pay it is: whoever cancels may not see that (QT-59 d).
+    return (
+      paid && {
+        entryNumber: original.entryNumber,
+        salaryMonth: paid.salaryMonth,
+        ...paid.holder,
+      }
+    );
   }
 
   /**

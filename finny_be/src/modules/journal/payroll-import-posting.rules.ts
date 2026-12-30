@@ -1,9 +1,4 @@
-import {
-  EJournalIssueCode,
-  IJournalIssue,
-  IPayrollNumberRange,
-  IPostedPayrollImport,
-} from '@finny/shared';
+import { IJournalIssue, IPayrollNumberRange, IPostedPayrollImport } from '@finny/shared';
 import { z } from 'zod';
 import type { IRefusedDraft } from './journal-batch-check.service';
 import type { IPostedDraft } from './journal-batch-posting.service';
@@ -71,26 +66,26 @@ export const readLoggedPosting = (after: unknown): TPayrollPosting | null => {
       };
 };
 
-/** What each of these issues quotes that says whose pay it is about, or where they work. */
-const NAMING_PARAMS: ReadonlyMap<string, string> = new Map([
-  [EJournalIssueCode.LineReferenceInactive, 'reference'],
-  [EJournalIssueCode.EmployeePaidAlready, 'employeeCode'],
-]);
+/** What an issue of any code quotes of the lines: whose pay it is about, or what they name. */
+const NAMING_PARAMS = ['reference', 'employeeCode'] as const;
 
 /**
- * What keeps the draft of one employee, or one made from it, as somebody who may post it is told.
- * Who may not see pay is told neither the employee nor what the lines name, such as the department
- * the file gives that employee (QT-59 d), as on the marks of the import.
+ * What keeps a draft with lines about pay, as somebody who may post it is told. Who may not see them
+ * is told neither the employee nor what the lines name, such as the department the file gives that
+ * employee (QT-59 d), as on the marks of the import.
  */
 export const maskDraftIssues = (
   issues: readonly IJournalIssue[],
   { canSeePayroll }: IEntryViewOptions,
 ): IJournalIssue[] =>
   issues.map((issue) => {
-    const named = NAMING_PARAMS.get(issue.code);
-    return canSeePayroll || named === undefined
+    const named = NAMING_PARAMS.filter((param) => issue.params?.[param] !== undefined);
+    return canSeePayroll || named.length === 0
       ? issue
-      : { ...issue, params: { ...issue.params, [named]: null } };
+      : {
+          ...issue,
+          params: { ...issue.params, ...Object.fromEntries(named.map((param) => [param, null])) },
+        };
   });
 
 /** 5a: each issue with the draft it keeps, the employee that one pays and their row of the file. */

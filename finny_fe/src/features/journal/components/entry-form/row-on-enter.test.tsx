@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EAccountDueDateSource,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -29,6 +34,16 @@ const BANK = makeAccount({
   requiresCashSource: true,
 });
 
+const PAYABLE = makeAccount({
+  id: 'a-331',
+  code: '331',
+  name: 'Phải trả cho người bán',
+  tracksPartner: true,
+  requiresDepartment: false,
+  requiresExpenseItem: false,
+  dueDateSource: EAccountDueDateSource.PaymentTermPayable,
+});
+
 /** The form of a new entry, and the times it was sent. */
 const renderForm = async () => {
   signInWith(
@@ -38,7 +53,7 @@ const renderForm = async () => {
   );
   const saves = vi.fn();
   server.use(
-    http.get('*/accounts', () => HttpResponse.json([BANK, VAT, RENT])),
+    http.get('*/accounts', () => HttpResponse.json([BANK, VAT, RENT, PAYABLE])),
     http.post('*/journal-entries', () => {
       saves();
       return HttpResponse.json({}, { status: 500 });
@@ -101,6 +116,22 @@ describe('Enter in the last cell of the last row (UC 4.2 bước 4)', () => {
     await enter('Số tiền Có dòng 2', '3000000');
 
     expect(queryRow(3)).not.toBeInTheDocument();
+  });
+
+  it('ends the due date of another row, neither sending the form nor opening the cell again', async () => {
+    const saves = await renderForm();
+    await enter('Tài khoản dòng 1', '331', /331/);
+    const name = 'Hạn thanh toán dòng 1';
+    await userEvent.click(getCell(name));
+    const box = screen.getByRole('textbox', { name });
+    await userEvent.clear(box);
+
+    await userEvent.type(box, '11/02/2027{Enter}');
+
+    expect(screen.getByRole('button', { name: `${name}: 11/02/2027` })).toHaveFocus();
+    expect(screen.queryByRole('textbox', { name })).not.toBeInTheDocument();
+    expect(queryRow(3)).not.toBeInTheDocument();
+    expect(saves).not.toHaveBeenCalled();
   });
 
   it('adds none while the list of the cell has no row to take', async () => {

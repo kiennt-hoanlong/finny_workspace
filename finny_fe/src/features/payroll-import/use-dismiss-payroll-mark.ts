@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
@@ -14,7 +14,8 @@ import type { IPayrollImportDetail, IPayrollImportMark } from '@finny/shared';
  * "Đã kiểm, bỏ dấu" (UC 4.16, 2k): the draft of a row may go without its department. The row leaves
  * the list once the import is read again, with a toast, and `onDismissed` is told its draft. Its
  * button goes along: the focus goes to the one that takes its place, or to the title of the page
- * once there is none.
+ * once there is none. That is done as the row goes, not as the answer comes: the list on screen may
+ * still be the one of before then, and a focus given back to the button would go with it.
  *
  * For the page to keep, not the list, which goes with its last row. What was refused is told in a
  * toast: there is no dialog to tell it in, and the row may be gone.
@@ -27,20 +28,30 @@ export const useDismissPayrollMark = (
   const { showToast } = useToast();
   const describe = usePayrollImportErrorText();
   const mutation = useDismissPayrollMarkMutation();
+  const { isPending } = mutation;
   const listRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const place = useRef(0);
+  /** The row whose button was pressed last, and the place of that button in the list. */
+  const pressed = useRef<{ entryId: string; place: number } | null>(null);
+  useFocusAfterSend(isPending);
 
-  const findNextButton = (): HTMLElement | null => {
+  useLayoutEffect(() => {
+    const row = pressed.current;
+    // While one is sent the buttons left are disabled: none of them takes the focus.
+    if (row === null || isPending || marks.some(({ entryId }) => entryId === row.entryId)) return;
+    pressed.current = null;
+    // Moved by the user meanwhile, it stays where it is.
+    if (document.activeElement !== document.body) return;
     const buttons = [...(listRef.current?.querySelectorAll('button') ?? [])];
-    return buttons[place.current] ?? buttons.at(-1) ?? titleRef.current;
-  };
-  useFocusAfterSend(mutation.isPending, findNextButton);
+    const next = buttons[row.place] ?? buttons.at(-1) ?? titleRef.current;
+    next?.focus({ preventScroll: true });
+  }, [marks, isPending]);
 
   const dismiss = ({ entryId, lineNo }: IPayrollImportMark): void => {
-    place.current = marks
+    const place = marks
       .filter(({ canDismiss }) => canDismiss)
       .findIndex((mark) => mark.entryId === entryId);
+    pressed.current = { entryId, place };
     mutation.mutate(
       { importId, entryId },
       {
@@ -55,7 +66,7 @@ export const useDismissPayrollMark = (
 
   return {
     dismiss,
-    isPending: mutation.isPending,
+    isPending,
     /** The draft whose mark is being taken away. */
     pendingEntryId: mutation.isPending ? mutation.variables.entryId : null,
     /** Of the card of the rows. */

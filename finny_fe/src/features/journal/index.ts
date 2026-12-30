@@ -9,6 +9,7 @@ export * from './import-issue-text';
 export * from './issue-field';
 export * from './issue-text';
 export * from './issues';
+export * from './pay-holder';
 export * from './queries';
 export * from './related-entries';
 export * from './schemas';

@@ -35,8 +35,13 @@ describe('formatCorrectionBlocker', () => {
   });
 
   it('says that the original would pay somebody twice for a month (UC 4.16, 2i)', () => {
-    expect(tell(journalAmendBlockerFixtures.originalPaidAgain)).toBe(
-      'Nhân viên của bút toán gốc BT-2025-00001 đã có bút toán lương khác của tháng 07/2025 nên không hủy được bút toán đảo. Hãy xóa hoặc hủy bút toán lương đó rồi hủy lại bút toán đảo',
+    const { originalPaidAgain } = journalAmendBlockerFixtures;
+    expect(tell(originalPaidAgain)).toBe(
+      'Nhân viên của bút toán gốc BT-2025-00001 đã có lương tháng 07/2025 ở bút toán BT-2025-00004 nên không hủy được bút toán đảo. Hãy hủy bút toán BT-2025-00004 rồi hủy lại bút toán đảo',
+    );
+    const params = { ...originalPaidAgain.params, holderNumber: null };
+    expect(tell({ ...originalPaidAgain, params })).toBe(
+      'Nhân viên của bút toán gốc BT-2025-00001 đã có lương tháng 07/2025 ở bút toán nháp ngày 31/07/2025 nên không hủy được bút toán đảo. Hãy xóa bút toán nháp đó rồi hủy lại bút toán đảo',
     );
   });
 

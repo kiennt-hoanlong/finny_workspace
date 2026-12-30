@@ -73,7 +73,7 @@ export interface IPostingActor {
 export interface IDraftToPost {
   id: string;
   version: number;
-  /** It says of someone's pay what whoever posts it may not see (`hidesPay`, QT-59 d). */
+  /** Some of its lines are hidden from whoever posts it (`hasHiddenLines`, QT-59 d). */
   isPayHidden: boolean;
 }
 

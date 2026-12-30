@@ -1,4 +1,4 @@
-import { useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 /**
  * Gives the focus back once a request has been answered. The button that sent it is disabled while
@@ -7,17 +7,11 @@ import { useEffectEvent, useLayoutEffect, useRef } from 'react';
  * the meantime, or that a field with an error has taken, stays where it is. So does the page, which
  * may just have brought the refusal on screen.
  *
- * `findNext`: what takes the focus instead when the button went with what it was about, as the
- * button of a row does with the row. Left out, nothing does.
+ * A button that goes with its row, once the list is read again, takes the focus along: whoever draws
+ * the list gives it to the next one.
  */
-export const useFocusAfterSend = (
-  isPending: boolean,
-  findNext?: () => HTMLElement | null,
-): void => {
+export const useFocusAfterSend = (isPending: boolean): void => {
   const sender = useRef<HTMLElement | null>(null);
-  const findTarget = useEffectEvent((lost: HTMLElement): HTMLElement | null =>
-    lost.isConnected ? lost : (findNext?.() ?? null),
-  );
 
   // A layout effect: it runs before the browser takes the focus off the button just disabled.
   useLayoutEffect(() => {
@@ -28,8 +22,8 @@ export const useFocusAfterSend = (
     }
     const lost = sender.current;
     sender.current = null;
-    if (lost !== null && document.activeElement === document.body) {
-      findTarget(lost)?.focus({ preventScroll: true });
+    if (lost?.isConnected && document.activeElement === document.body) {
+      lost.focus({ preventScroll: true });
     }
   }, [isPending]);
 };

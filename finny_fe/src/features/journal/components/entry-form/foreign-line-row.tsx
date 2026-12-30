@@ -8,7 +8,7 @@ import { getLineRate, isForeignLine } from './foreign-line';
 import { OffCell, RateCell, RateTypeCell } from './foreign-line-cells';
 import { AccountCell } from './line-cells';
 import { LineActionsCell, LineTailCells } from './line-row-parts';
-import { getLineUsage } from './line-usage';
+import { getShownBoxes } from './line-usage';
 import { NotDeductibleTag } from './not-deductible-tag';
 import { useRefProblems } from './use-ref-problems';
 
@@ -87,7 +87,7 @@ export const ForeignLineRow = ({
   const name = (column: string): string => t('entryForm.lines.cellOfLine', { column, lineNo });
   const isForeign = isForeignLine(line, account);
   const summary = getLineSummary(t, line);
-  const usage = getLineUsage(account);
+  const usage = getShownBoxes(line.account, account, line.saved);
   const getProblem = useRefProblems(line, usage);
 
   return (

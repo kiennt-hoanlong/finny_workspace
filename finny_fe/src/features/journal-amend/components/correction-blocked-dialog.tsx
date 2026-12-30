@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { journalEntryPath } from '@/features/journal';
+import { journalEntryPath, PayHolderLink } from '@/features/journal';
 import {
   Button,
   buttonVariants,
@@ -41,7 +41,8 @@ const useRefusalText = (
 
 /**
  * The lock box (Figma 1475:219531, 1475:219825): why "Sửa", "Hủy bút toán" or "Ghi đảo" cannot be
- * done now, and "Đóng". A draft reversal left from before v0.4.0 is one click away.
+ * done now, and "Đóng". What stands in the way is one click away: a draft reversal left from before
+ * v0.4.0, or the entry that pays the employee of the original by now.
  */
 export const CorrectionBlockedDialog = ({
   refusal,
@@ -68,6 +69,7 @@ export const CorrectionBlockedDialog = ({
             {t('blocked.openReversal')}
           </Link>
         ) : null}
+        <PayHolderLink issues={refusal.blockers} />
         <Button onClick={onClose} variant="outline">
           {t('blocked.close')}
         </Button>

@@ -1,4 +1,9 @@
-import { EJournalIssueCode, EJournalIssueSeverity, IJournalIssue } from '@finny/shared';
+import {
+  EJournalEntryStatus,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  IJournalIssue,
+} from '@finny/shared';
 import type { IPostedDraft } from './journal-batch-posting.service';
 import { composePaidIssue } from './payroll-import-paid.rules';
 import {
@@ -73,10 +78,36 @@ describe('readLoggedPosting', () => {
 
 describe('maskDraftIssues (QT-59 d)', () => {
   it('says that somebody is paid the month already, and who to those who see pay alone', () => {
-    const paid = composePaidIssue({ employeeCode: 'NV012', salaryMonth: '2025-07' });
+    const holder = {
+      holderId: 'bt-4',
+      holderStatus: EJournalEntryStatus.Draft,
+      holderNumber: null,
+      holderDate: '2025-07-31',
+    };
+    const paid = composePaidIssue({ employeeCode: 'NV012', salaryMonth: '2025-07', holder });
     expect(maskDraftIssues([paid], { canSeePayroll: true })).toEqual([paid]);
     expect(maskDraftIssues([paid], { canSeePayroll: false })).toEqual([
-      { ...paid, params: { employeeCode: null, salaryMonth: '2025-07' } },
+      { ...paid, params: { employeeCode: null, salaryMonth: '2025-07', ...holder } },
+    ]);
+  });
+
+  it.each([
+    [EJournalIssueCode.LineReferenceInactive, 'departmentId', {}],
+    [EJournalIssueCode.ProjectWithoutCustomer, 'projectId', {}],
+    [EJournalIssueCode.LineFundSourceOtherAccount, 'fundSourceId', { accountCode: '1121' }],
+  ])('names nothing a line of pay does, whatever is wrong with it: %s', (code, field, params) => {
+    const issue: IJournalIssue = {
+      code,
+      severity: EJournalIssueSeverity.Error,
+      lineNo: 1,
+      field,
+      params: { ...params, reference: 'KTX' },
+    };
+    const unnamed: IJournalIssue = { ...issue, params: { accountCode: '6421' } };
+    expect(maskDraftIssues([issue, unnamed], { canSeePayroll: true })).toEqual([issue, unnamed]);
+    expect(maskDraftIssues([issue, unnamed], { canSeePayroll: false })).toEqual([
+      { ...issue, params: { ...params, reference: null } },
+      unnamed,
     ]);
   });
 });

@@ -180,6 +180,27 @@ describe('toSavedEntryFormValues', () => {
     expect(posted.chosenCashFlowLineIds).toEqual(['jl-2']);
   });
 
+  it('keeps what the server says of each line, to tell what became of its catalogues since', () => {
+    const lines = journalEntryFixture.lines.map((line) =>
+      line.expenseItem
+        ? { ...line, isDeductible: false }
+        : { ...line, dueDate: '2027-02-11', account: PAYABLE },
+    );
+    const savedOf = (status: EJournalEntryStatus) =>
+      toSavedEntryFormValues({ ...journalEntryFixture, status, lines }).lines.map(
+        ({ saved }) => saved,
+      );
+    const cost = { dueAccountId: null, costItemId: 'ei-rent', isDeductible: false };
+    const debt = { costItemId: null, isDeductible: null };
+
+    expect(savedOf(EJournalEntryStatus.Posted)).toEqual([
+      cost,
+      { ...debt, dueAccountId: PAYABLE.id },
+    ]);
+    // A draft has to choose another account once its own takes no line.
+    expect(savedOf(EJournalEntryStatus.Draft)).toEqual([cost, { ...debt, dueAccountId: null }]);
+  });
+
   it('keeps the due date of each line, typed by line or as a pair', () => {
     const [debitDue, creditDue] = ['2027-06-30', '2027-02-11'];
     const lines = journalEntryFixture.lines.map((line, index) => ({

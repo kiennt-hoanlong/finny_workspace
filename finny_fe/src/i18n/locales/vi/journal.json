@@ -60,6 +60,10 @@
     "PERIOD_LOCKING": "Kỳ kế toán đang được khóa nên chưa ghi vào sổ được. Hãy chờ khóa kỳ xong rồi thử lại",
     "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "Bút toán của lần nhập lương không đổi được Ngày hạch toán và Loại chứng từ. Hãy giữ nguyên hai ô này"
   },
+  "payHolder": {
+    "open": "Mở bút toán {{number}}",
+    "openDraft": "Mở bút toán nháp"
+  },
   "pagination": {
     "first": "Trang đầu",
     "previous": "Trang trước",
@@ -165,10 +169,11 @@
     },
     "cashFlow": {
       "line": "Dòng {{lineNo}} ({{account}})",
-      "part": "Dòng {{lineNo}} ({{account}}), {{amount}} đ đối ứng {{contra}}",
+      "part": "{{line}}, {{amount}} đ đối ứng {{contra}}",
       "filled": "{{place}}: chỉ tiêu lưu chuyển tiền {{indicator}}, hệ thống điền theo bảng nối.",
       "chosen": "{{place}}: chỉ tiêu lưu chuyển tiền {{indicator}}, do người lập chọn.",
       "unclassified": "{{place}}: chưa phân loại chỉ tiêu lưu chuyển tiền.",
+      "dropped": "{{line}}: đã bỏ chỉ tiêu {{indicator}} mà người lập chọn cho tài khoản đối ứng {{contra}}, vì các dòng Nợ Có đã đổi. Hãy chọn lại chỉ tiêu nếu cần.",
       "change": "Đổi chỉ tiêu",
       "changeOf": "Đổi chỉ tiêu: {{place}}",
       "mapped": "Theo bảng nối"
@@ -270,8 +275,12 @@
       "PAIR_INVALID": "Dòng {{lineNo}}: mỗi cặp cần một tài khoản Nợ, một tài khoản Có và một số tiền lớn hơn 0",
       "LINE_AMOUNT_TOO_LONG": "{{field}} là số nguyên đồng, tối đa {{max}} chữ số. Hãy nhập lại",
       "LINE_FOREIGN_AMOUNT_TOO_LONG": "Số tiền nguyên tệ tối đa {{max}} chữ số phần nguyên. Hãy nhập lại",
-      "EMPLOYEE_PAID_ALREADY": "Nhân viên {{employeeCode}} đã có lương nhập bù tháng {{month}} ở bút toán khác. Hãy sửa bút toán đó, hoặc xóa hay hủy bút toán đó rồi làm lại",
-      "EMPLOYEE_PAID_ALREADY_MASKED": "Nhân viên của bút toán này đã có lương nhập bù tháng {{month}} ở bút toán khác. Hãy sửa bút toán đó, hoặc xóa hay hủy bút toán đó rồi làm lại",
+      "EMPLOYEE_PAID_ALREADY": "{{employee}} đã có lương nhập bù tháng {{month}} ở bút toán {{number}}. Hãy sửa bút toán {{number}}, hoặc hủy bút toán đó rồi làm lại",
+      "EMPLOYEE_PAID_ALREADY_DRAFT": "{{employee}} đã có lương nhập bù tháng {{month}} ở bút toán nháp ngày {{date}}. Hãy xóa bút toán nháp đó rồi làm lại",
+      "paid": {
+        "employee": "Nhân viên {{code}}",
+        "someone": "Nhân viên của bút toán này"
+      },
       "RESTATED_YEAR_NOT_ISSUED": "Năm {{year}} chưa phát hành báo cáo tài chính nên chưa ghi qua tài khoản 4211. Hãy sửa vào sổ của chính năm {{year}}, hoặc điền ngày phát hành ở Danh mục › Năm và kỳ nếu đã phát hành"
     },
     "mode": {

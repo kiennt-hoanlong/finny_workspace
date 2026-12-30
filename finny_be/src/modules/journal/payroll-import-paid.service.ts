@@ -1,16 +1,19 @@
-import {
-  EJournalEntryCopyKind,
-  EJournalEntryStatus,
-  EPayrollImportSkipReason,
-  EPayrollImportStatus,
-} from '@finny/shared';
+import { EJournalEntryCopyKind, EJournalEntryStatus, EPayrollImportStatus } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { firstOfMonth, lastOfMonth } from '../../common/rules/calendar';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { LedgerCatalogService } from './ledger-catalog.service';
-import { findPaidEmployees, IPaidMonth, TPaidReason } from './payroll-import-paid.rules';
+import {
+  findPaidEmployees,
+  findPayInForce,
+  IPaidMonth,
+  IPayEntry,
+  IPayHolder,
+  IPayrollMonthEntry,
+  TPaidReason,
+} from './payroll-import-paid.rules';
 import { toSalaryMonth } from './payroll-import.view';
 
 type TTx = Prisma.TransactionClient;
@@ -32,8 +35,6 @@ interface IPay {
 }
 
 interface IPaidQuery {
-  /** The transaction that asks; none for a check before it. */
-  db?: TTx;
   /** One employee alone. */
   employeeId?: string;
   /** An entry made again that is left out of what is counted. */
@@ -54,13 +55,23 @@ export class PayrollImportPaidService {
   /**
    * By employee id, whatever file they are of; nobody else is in it. `salaryMonth`: `YYYY-MM`.
    * Asked in the transaction that pays them, once the period of the month is held, it misses nobody:
-   * see `holdMonthOf`. `exceptId`: see `findOther`.
+   * see `holdMonthOf`.
    */
   async find(
     companyId: string,
     salaryMonth: string,
-    { db = this.prisma, employeeId, exceptId = null }: IPaidQuery = {},
+    { db = this.prisma }: { db?: TTx } = {},
   ): Promise<Map<string, TPaidReason>> {
+    return findPaidEmployees(await this.readMonth(db, companyId, salaryMonth));
+  }
+
+  /** What the payroll files of a month made, and what was made of that. */
+  private async readMonth(
+    db: TTx,
+    companyId: string,
+    salaryMonth: string,
+    { employeeId, exceptId = null }: IPaidQuery = {},
+  ): Promise<IPayrollMonthEntry[]> {
     const entries = await db.journalEntry.findMany({
       where: {
         companyId,
@@ -78,19 +89,18 @@ export class PayrollImportPaidService {
       entryIds: entries.filter(({ status }) => LEFT_THE_BOOKS.has(status)).map(({ id }) => id),
       exceptId,
     });
-    return findPaidEmployees(
-      entries.flatMap(({ id, status, payrollEmployeeId, payrollImport }) =>
-        payrollEmployeeId === null || payrollImport === null
-          ? []
-          : [
-              {
-                employeeId: payrollEmployeeId,
-                status,
-                isImportInForce: payrollImport.status !== EPayrollImportStatus.Cancelled,
-                madeAgain: madeAgain.get(id) ?? [],
-              },
-            ],
-      ),
+    return entries.flatMap(({ id, status, payrollEmployeeId, payrollImport }) =>
+      payrollEmployeeId === null || payrollImport === null
+        ? []
+        : [
+            {
+              id,
+              employeeId: payrollEmployeeId,
+              status,
+              isImportInForce: payrollImport.status !== EPayrollImportStatus.Cancelled,
+              madeAgain: madeAgain.get(id) ?? [],
+            },
+          ],
     );
   }
 
@@ -129,10 +139,27 @@ export class PayrollImportPaidService {
     }
     const { employeeId, employeeCode } = pay;
     const salaryMonth = toSalaryMonth(pay.salaryMonth);
-    const paid = await this.find(companyId, salaryMonth, { db, employeeId, exceptId });
-    return paid.get(employeeId) === EPayrollImportSkipReason.EmployeeAlreadyPaid
-      ? { employeeCode, salaryMonth }
-      : null;
+    const inForce = findPayInForce(
+      await this.readMonth(db, companyId, salaryMonth, { employeeId, exceptId }),
+    );
+    const holder = inForce === undefined ? null : await this.readHolder(db, inForce);
+    return holder && { employeeCode, salaryMonth, holder };
+  }
+
+  /** `null` for a draft deleted since it was found: it stands in nobody's way any more. */
+  private async readHolder(db: TTx, { id, status }: IPayEntry): Promise<IPayHolder | null> {
+    const entry = await db.journalEntry.findUnique({
+      where: { id },
+      select: { entryNumber: true, postingDate: true },
+    });
+    return (
+      entry && {
+        holderId: id,
+        holderStatus: status,
+        holderNumber: entry.entryNumber,
+        holderDate: fromDateColumn(entry.postingDate),
+      }
+    );
   }
 
   /**
@@ -168,12 +195,12 @@ export class PayrollImportPaidService {
     db: TTx,
     companyId: string,
     { entryIds, exceptId }: { entryIds: readonly string[]; exceptId: string | null },
-  ): Promise<ReadonlyMap<string, EJournalEntryStatus[]>> {
-    const madeAgain = new Map<string, EJournalEntryStatus[]>();
+  ): Promise<ReadonlyMap<string, IPayEntry[]>> {
+    const madeAgain = new Map<string, IPayEntry[]>();
     if (entryIds.length === 0) {
       return madeAgain;
     }
-    const rows = await db.$queryRaw<{ firstId: string; status: EJournalEntryStatus }[]>`
+    const rows = await db.$queryRaw<(IPayEntry & { firstId: string })[]>`
       WITH RECURSIVE "made" AS (
         SELECT "id", "id" AS "firstId", "status"
         FROM "journal_entries"
@@ -185,11 +212,11 @@ export class PayrollImportPaidService {
         WHERE "again"."companyId" = ${companyId}
           AND "again"."copyKind" = ${EJournalEntryCopyKind.Redo}::"JournalEntryCopyKind"
       )
-      SELECT "firstId", "status"::text FROM "made"
+      SELECT "id", "firstId", "status"::text FROM "made"
       WHERE "id" <> "firstId" AND "status" <> 'CANCELLED'
         AND "id" IS DISTINCT FROM ${exceptId}::text`;
-    rows.forEach(({ firstId, status }) => {
-      madeAgain.set(firstId, [...(madeAgain.get(firstId) ?? []), status]);
+    rows.forEach(({ firstId, ...made }) => {
+      madeAgain.set(firstId, [...(madeAgain.get(firstId) ?? []), made]);
     });
     return madeAgain;
   }

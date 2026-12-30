@@ -10,6 +10,7 @@ import {
   applyCashFlowChoices,
   groupCashFlowParts,
   ICashFlowSourceLine,
+  IClassifiedCashFlowPart,
   movesSameMoney,
   splitCashFlowParts,
 } from './journal-cash-flow.rules';
@@ -345,6 +346,42 @@ describe('groupCashFlowParts (data-design 3.6 step 3)', () => {
     // The form was shown them before the first line was added.
     expect(chosenFor(1, '331')).toEqual(['b03-07', 'b03-21']);
     expect(chosenFor(1, '133, 6427')).toEqual(['b03-07', 'b03-02']);
+  });
+
+  it('keeps an indicator on the one cash line its accounts have come to with others (QT-78 g)', () => {
+    const chosenFor = (
+      parts: readonly IClassifiedCashFlowPart[],
+      ...choices: readonly [string, string][]
+    ) =>
+      applyCashFlowChoices(
+        groupCashFlowParts(parts),
+        choices.map(([contraAccountText, indicatorId], index) => ({
+          lineNo: 3,
+          groupNo: index + 1,
+          contraAccountText,
+          indicatorId,
+        })),
+      ).map((group) => [group.contraAccountText, group.indicatorId]);
+    const taxed = [classified(1, '1331', 'b03-02'), classified(2, '6427', 'b03-02')];
+
+    expect(chosenFor(taxed, ['6427', 'b03-21'])).toEqual([['1331, 6427', 'b03-21']]);
+    // One of its accounts has left.
+    expect(chosenFor(taxed, ['331, 6427', 'b03-21'])).toEqual([['1331, 6427', 'b03-02']]);
+    // Of two that hold it, the one of its accounts alone; of two alike, neither.
+    const inGroup = { ...classified(3, '6427', 'b03-02'), isInternal: true };
+    expect(chosenFor([...taxed, inGroup], ['6427', 'b03-21'])).toEqual([
+      ['1331, 6427', 'b03-02'],
+      ['6427', 'b03-21'],
+    ]);
+    const other = { ...classified(4, '111', 'b03-02'), isInternal: true };
+    expect(chosenFor([...taxed, inGroup, other], ['6427', 'b03-21'])).toEqual([
+      ['1331, 6427', 'b03-02'],
+      ['111, 6427', 'b03-02'],
+    ]);
+    // Two that have come to one cash line: the first stands, and the form says so of the other.
+    expect(chosenFor(taxed, ['1331', 'b03-21'], ['6427', 'b03-07'])).toEqual([
+      ['1331, 6427', 'b03-21'],
+    ]);
   });
 
   it('tells apart by their number the cash lines against the same accounts (QT-78 b)', () => {

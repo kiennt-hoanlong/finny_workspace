@@ -12,6 +12,7 @@ import { formatIsoAsVnDate, formatVnNumber } from '@mindra-ui';
 
 import { describeMarkIssue } from './entry-import-text';
 import { formatForeignAmount, formatMonth } from './format';
+import { readPayHolder } from './pay-holder';
 
 import type { ICodedRef, IJournalIssue, TJournalIssueParam } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -190,10 +191,14 @@ export const formatJournalIssue = (
     // UC 4.16, câu 2i: whose pay it is goes unsaid to who may not see it (QT-59 d).
     case EJournalIssueCode.EmployeePaidAlready: {
       const employeeCode = asText(params.employeeCode);
-      const month = asPeriod(asText(params.salaryMonth));
-      return employeeCode
-        ? t('entryForm.issue.EMPLOYEE_PAID_ALREADY', { employeeCode, month })
-        : t('entryForm.issue.EMPLOYEE_PAID_ALREADY_MASKED', { month });
+      const employee = employeeCode
+        ? t('entryForm.issue.paid.employee', { code: employeeCode })
+        : t('entryForm.issue.paid.someone');
+      const paid = { employee, month: asPeriod(asText(params.salaryMonth)) };
+      const { number = '', date = '' } = readPayHolder([issue]) ?? {};
+      return number
+        ? t('entryForm.issue.EMPLOYEE_PAID_ALREADY', { ...paid, number })
+        : t('entryForm.issue.EMPLOYEE_PAID_ALREADY_DRAFT', { ...paid, date: asDay(date) });
     }
     case EJournalIssueCode.LineAccountNotPostable: {
       const substitute = asText(params.substituteCode);

@@ -5,7 +5,6 @@ import {
   EDocumentNumberSource,
   EJournalEntryKind,
   EJournalEntryStatus,
-  findChosenCashLine,
   IJournalEntryInput,
   IJournalNotice,
 } from '@finny/shared';
@@ -14,7 +13,7 @@ import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { valuesOf } from '../audit-log/record-history.rules';
-import { ICashFlowChoice } from './journal-cash-flow.rules';
+import { ICashFlowChoice, matchChoicesOfEntry } from './journal-cash-flow.rules';
 import { IDraftActor, JournalDraftSaveService } from './journal-draft-save.service';
 import { IPreparedEntry } from './journal-entry-check.service';
 import { isLastChangedBy, isSameDraft } from './journal-entry-repeat.rules';
@@ -67,21 +66,17 @@ const areChoicesOf = (
   cashLines: readonly TSavedCashLine[],
   choices: readonly ICashFlowChoice[],
 ): boolean => {
-  const composeText = (chosen: readonly (TSavedCashLine | undefined)[]): string =>
+  const composeText = (chosen: readonly TSavedCashLine[]): string =>
     chosen
-      .flatMap((cashLine) =>
-        cashLine === undefined
-          ? []
-          : [`${cashLine.journalLine.lineNo} ${cashLine.groupNo} ${cashLine.indicatorId}`],
+      .map(
+        ({ journalLine, groupNo, indicatorId }) =>
+          `${journalLine.lineNo} ${groupNo} ${indicatorId}`,
       )
       .sort()
       .join();
-  const sent = choices.map((choice) => {
-    const ofLine = cashLines.filter(({ journalLine }) => journalLine.lineNo === choice.lineNo);
-    const cashLine = findChosenCashLine(ofLine, choice);
-    // One the save found no cash line for was dropped then.
-    return cashLine && { ...cashLine, indicatorId: choice.indicatorId };
-  });
+  // One the save found no cash line for was dropped then.
+  const matched = matchChoicesOfEntry(cashLines, ({ journalLine }) => journalLine.lineNo, choices);
+  const sent = [...matched].map(([cashLine, { indicatorId }]) => ({ ...cashLine, indicatorId }));
   const saved = cashLines.filter(({ source }) => source === ECashFlowIndicatorSource.Accountant);
   return composeText(saved) === composeText(sent);
 };

@@ -188,6 +188,38 @@ describe('JournalEntryPage of a draft', () => {
     expect(within(refusal).getAllByRole('listitem')).toHaveLength(2);
   });
 
+  it('leads to the pay of the month that keeps one made again from the books (UC 4.16, 2i)', async () => {
+    refusePost({
+      code: EApiErrorCode.JournalEntryPostBlocked,
+      details: [
+        {
+          code: EJournalIssueCode.EmployeePaidAlready,
+          severity: EJournalIssueSeverity.Error,
+          params: {
+            employeeCode: 'NV012',
+            salaryMonth: '2025-07',
+            holderId: 'je-9',
+            holderStatus: EJournalEntryStatus.Draft,
+            holderNumber: null,
+            holderDate: '2025-07-31',
+          },
+        },
+      ],
+    });
+    renderDraft();
+    await pressPost();
+
+    const refusal = await screen.findByRole('alert');
+    expect(refusal).toHaveTextContent('Chưa ghi sổ được bút toán');
+    expect(refusal).toHaveTextContent(
+      'Nhân viên NV012 đã có lương nhập bù tháng 07/2025 ở bút toán nháp ngày 31/07/2025. Hãy xóa bút toán nháp đó rồi làm lại',
+    );
+    expect(within(refusal).getByRole('link', { name: 'Mở bút toán nháp' })).toHaveAttribute(
+      'href',
+      '/ledger/entries/je-9',
+    );
+  });
+
   it('marks the line and the box that kept the draft from the books (UC 4.4 6j)', async () => {
     refusePost({
       code: EApiErrorCode.JournalEntryPostBlocked,

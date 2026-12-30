@@ -1,25 +1,29 @@
 import { useMemo, useState } from 'react';
 
 import { ECatalogStatusFilter } from '@finny/shared';
-import { useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useWatch } from 'react-hook-form';
 
-import { accountListOptions, useAccountListQuery } from '@/features/account';
+import { accountListOptions } from '@/features/account';
 
 import { usePartnerTermsQuery } from '../../hooks';
 import { accountingLookupKeys, partnerTermsOptions } from '../../queries';
 import { fillInDueDates, listTermPartners, listUnsureRows } from './due-date';
 
-import type { IAccountListFilter, IAccountView, IPartnerTerms } from '@finny/shared';
+import type { IAccountView, IPartnerTerms } from '@finny/shared';
 
 import type { IDueDateFacts, TDueDateSourceOf } from './due-date';
 import type { TEntryFormApi } from './use-entry-lines';
 
 /**
  * Not the chart of the pickers: a saved line stays on its account once that one is locked, divided
- * or out of use, and its due date still comes from there.
+ * or out of use, and its due date still comes from there. `always`: a save waits for it, as it does
+ * for the days of credit (`partnerTermsOptions`), so offline it fails at once.
  */
-const WHOLE_CHART: IAccountListFilter = { status: ECatalogStatusFilter.All };
+const wholeChartOptions = queryOptions({
+  ...accountListOptions({ status: ECatalogStatusFilter.All }),
+  networkMode: 'always',
+});
 
 /**
  * What a due date that is not known waits for: the accounts, the days of credit, or a partner the
@@ -42,7 +46,7 @@ const composeSourceOf = (chart: IAccountView[] | undefined): TDueDateSourceOf =>
  */
 export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
   const queryClient = useQueryClient();
-  const chart = useAccountListQuery(WHOLE_CHART);
+  const chart = useQuery(wholeChartOptions);
   const sourceOf = useMemo(() => composeSourceOf(chart.data), [chart.data]);
   const isChartFailed = chart.isError && chart.data === undefined;
   const [isSaveStopped, setIsSaveStopped] = useState(false);
@@ -69,7 +73,7 @@ export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
   const isAnyUnknown = (): boolean =>
     partnerIds.some((id) => terms.every(({ partnerId }) => partnerId !== id));
   const getLack = (): TDueDateLack => {
-    if (isChartFailed) return 'accounts';
+    if (chart.data === undefined) return 'accounts';
     return isSuccess ? 'partner' : 'terms';
   };
 
@@ -81,10 +85,14 @@ export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
     setIsSaveStopped(false);
     // The posting works them out (UC 4.17): the draft waits for nothing.
     if (isSetOnPosting) return { sourceOf, terms: [] };
+    // Where no row has a due date to work out, whatever its account, the accounts are not waited for.
+    const isAnyDue = listTermPartners(getValues(), () => undefined).length > 0;
     // Each once: whoever pressed the button is waiting.
-    const accounts = await queryClient
-      .query({ ...accountListOptions(WHOLE_CHART), staleTime: 'static', retry: false })
-      .catch(() => undefined);
+    const accounts = isAnyDue
+      ? await queryClient
+          .query({ ...wholeChartOptions, staleTime: 'static', retry: false })
+          .catch(() => undefined)
+      : chart.data;
     const facts = { sourceOf: composeSourceOf(accounts), terms: getKnownTerms() };
     const awaited = listTermPartners(getValues(), facts.sourceOf);
     if (awaited.length > 0) {

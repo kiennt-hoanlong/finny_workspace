@@ -82,7 +82,7 @@ export const useEntryLines = (form: TEntryFormApi, values: TEntryLineFormValues[
     },
     /** "Sao chép dòng": the same row right under it, as a new line. */
     copy: (index: number): void => {
-      rows.insert(index + 1, { ...getValues(`lines.${index}`), id: undefined });
+      rows.insert(index + 1, { ...getValues(`lines.${index}`), id: undefined, saved: null });
     },
     remove: (index: number): void => {
       if (rows.fields.length > JOURNAL_LINES_MIN) rows.remove(index);

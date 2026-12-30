@@ -170,7 +170,14 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
     });
 
     it('keeps a reversal whose original would pay somebody twice for a month', () => {
-      const paidAgain = { entryNumber: 'BT-2025-00001', salaryMonth: '2025-07' };
+      const paidAgain = {
+        entryNumber: 'BT-2025-00001',
+        salaryMonth: '2025-07',
+        holderId: 'bt-4',
+        holderStatus: EJournalEntryStatus.Posted,
+        holderNumber: 'BT-2025-00004',
+        holderDate: '2025-07-31',
+      };
       expect(findCancelBlockers(facts({ paidAgain }))).toEqual([
         { code: EJournalBlockerCode.OriginalPaidAgain, severity: ERROR, params: paidAgain },
       ]);

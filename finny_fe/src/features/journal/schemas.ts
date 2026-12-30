@@ -54,6 +54,7 @@ import type {
   IPostingSuggestions,
   ISavedJournalEntry,
   IUploadedJournalFile,
+  TJournalEntryCopyLine,
 } from '@finny/shared';
 
 /** What the sentence of a finding quotes, by the names its code gives them. */
@@ -213,6 +214,20 @@ export const journalEntryPreviewSchema = z.object({
   missingAttachmentReasons: missingAttachmentReasonsSchema,
 }) satisfies z.ZodType<IJournalEntryPreview>;
 
+/**
+ * What a line of an entry has and that of a copy has not. A field added to the lines is refused by
+ * the compiler until it is said here, or given to the copies as well: left in the schema, it made
+ * every copy the server answers an unreadable one.
+ */
+const NOT_ON_A_COPY = {
+  id: true,
+  suggestedBookRate: true,
+  isDeductible: true,
+  contraAccountText: true,
+  roundingAdjusted: true,
+  payrollMasked: true,
+} as const satisfies Record<Exclude<keyof IJournalEntryLine, keyof TJournalEntryCopyLine>, true>;
+
 export const journalEntryCopySchema = journalEntrySchema
   .pick({
     postingDate: true,
@@ -228,15 +243,7 @@ export const journalEntryCopySchema = journalEntrySchema
     copiedFromEntryId: z.string(),
     copyKind: z.enum(EJournalEntryCopyKind),
     lines: z.array(
-      journalEntryLineSchema
-        .omit({
-          id: true,
-          suggestedBookRate: true,
-          contraAccountText: true,
-          roundingAdjusted: true,
-          payrollMasked: true,
-        })
-        .extend({ account: codedRefSchema.nullable() }),
+      journalEntryLineSchema.omit(NOT_ON_A_COPY).extend({ account: codedRefSchema.nullable() }),
     ),
     clearedFields: z.array(z.object({ lineNo: z.number().nullable(), field: z.string() })),
   }) satisfies z.ZodType<IJournalEntryCopy>;

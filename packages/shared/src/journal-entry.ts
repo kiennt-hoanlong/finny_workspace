@@ -150,7 +150,9 @@ export type EAccountPostingBlock = (typeof EAccountPostingBlock)[keyof typeof EA
 
 /**
  * Everything that can be wrong with an entry that is saved, posted or amended. The check goes
- * through all of them and answers the whole list at once (UC 4.4), in `details` of the error.
+ * through all of them and answers the whole list at once (UC 4.4), in `details` of the error. Any
+ * `params.reference`, the code of what a line names, is `null` too for who may not see every line of
+ * the entry (QT-59 d).
  */
 export const EJournalIssueCode = {
   /** `params.period`, `YYYY-MM` like every `params.period` (chốt 6a A4). */
@@ -211,7 +213,8 @@ export const EJournalIssueCode = {
   /**
    * UC 4.16, 2i: "Lập lại bút toán đúng" of the pay of somebody who has another for the month, a draft
    * or an entry in the books. `params.employeeCode`: `null` when the caller may not see pay (QT-59 d);
-   * `params.salaryMonth`, `YYYY-MM`.
+   * `params.salaryMonth`, `YYYY-MM`. That other entry: `params.holderId`, `params.holderStatus`,
+   * `params.holderNumber` (`null` of a draft), `params.holderDate`, its posting date.
    */
   EmployeePaidAlready: 'EMPLOYEE_PAID_ALREADY',
   /**
@@ -297,7 +300,7 @@ export const EJournalBlockerCode = {
   /**
    * Only for cancelling a reversal: its original is the pay of somebody who has another for the month
    * since, a draft or an entry in the books. `params.entryNumber`: the original;
-   * `params.salaryMonth`, `YYYY-MM`.
+   * `params.salaryMonth`, `YYYY-MM`; the other entry as in `EMPLOYEE_PAID_ALREADY`.
    */
   OriginalPaidAgain: 'ORIGINAL_PAID_AGAIN',
   /** UC 4.5 4c, at `postingDate`. `params.fiscalYear`: the year of the entry; `params.date`. */

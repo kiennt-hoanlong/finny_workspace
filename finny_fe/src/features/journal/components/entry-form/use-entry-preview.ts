@@ -1,7 +1,7 @@
 import { useDebouncedValue } from '@/lib';
 
 import { useJournalEntryPreviewQuery } from '../../hooks';
-import { getCashFlowNotes } from './cash-flow-choice';
+import { getCashFlowNotes, getDroppedIndicators } from './cash-flow-choice';
 import {
   canPreviewEntry,
   dropUnreadableDays,
@@ -10,7 +10,7 @@ import {
 } from './entry-input';
 
 import type { TEntryFormValues } from '../../form-schemas';
-import type { ICashFlowNote } from './cash-flow-choice';
+import type { ICashFlowNote, IDroppedIndicator } from './cash-flow-choice';
 import type { IEntryInputExtras } from './entry-input';
 
 /** How long the form waits after the last change before asking the server. */
@@ -24,6 +24,7 @@ export interface IEntryPreviewView {
    * not read, and of a reversal, whose lines keep those of the entry it turns around.
    */
   cashFlowNotes: ICashFlowNote[] | null;
+  droppedIndicators: IDroppedIndicator[];
   /** Field 18: the author changes the indicators, until the entry is posted. */
   canChooseIndicators: boolean;
 }
@@ -59,9 +60,11 @@ export const useEntryPreview = (
     // A pair names its other account itself: the column stays empty, as drawn.
     if (slot?.side === null) contraTexts[slot.row] = contraAccountText;
   });
+  const cashLines = data?.cashFlowLines ?? [];
   return {
     contraTexts,
-    cashFlowNotes: getCashFlowNotes(data?.cashFlowLines ?? [], values),
+    cashFlowNotes: getCashFlowNotes(cashLines, values),
+    droppedIndicators: getDroppedIndicators(cashLines, values),
     canChooseIndicators: values.chosenCashFlowLineIds === null,
   };
 };
