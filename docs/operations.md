@@ -297,6 +297,20 @@ WHERE e."payrollSourceMonth" IS NULL
   AND (s."payrollImportId" IS NOT NULL OR s."payrollSourceMonth" IS NOT NULL);
 ```
 
+Câu trên không thấy bản chép mà bút toán nguồn, một bản nháp, đã bị xóa. Bản chép lập từ migration này trở đi không cần nguồn nữa: tháng lương nằm trên chính nó. Bản chép lập trước đó thì tìm bằng câu dưới đây. Bản chép của bút toán thường cũng hiện ra, nên có dòng chưa phải là lỗi: cột `sourceOfSource` là bút toán mà bản nháp đã xóa được chép từ đó, đọc ở dòng tạo của nó trong nhật ký. Cột này dẫn tới một bút toán lương thì báo đội phát triển điền tháng lương cho bản chép.
+
+```sql
+SELECT e."id", e."entryNumber", e."copiedFromEntryId" AS "deletedSource",
+  l."after" ->> 'copiedFromEntryId' AS "sourceOfSource"
+FROM "journal_entries" AS e
+LEFT JOIN "audit_logs" AS l
+  ON l."objectType" = 'JOURNAL_ENTRY' AND l."objectId" = e."copiedFromEntryId" AND l."action" = 'CREATE'
+WHERE e."copiedFromEntryId" IS NOT NULL
+  AND e."payrollSourceMonth" IS NULL
+  AND NOT EXISTS (SELECT 1 FROM "journal_entries" AS s WHERE s."id" = e."copiedFromEntryId")
+ORDER BY e."createdAt", e."id";
+```
+
 ### Migration nạp sẵn của FIN-02
 
 Migration nạp sẵn của FIN-02 (chỉ tiêu báo cáo, dòng gắn, dòng nối: `20261223090100`, `20261223090200`) nối dữ liệu với tài khoản dùng chung theo số hiệu. Database không còn tài khoản đó thì dòng bị bỏ qua, migration vẫn chạy xong. `prisma migrate deploy` không in dòng nào bị bỏ qua; Postgres ghi mức `WARNING` vào log máy chủ. Sau lần deploy có hai migration này, xem log rồi thêm tay các dòng thiếu ở màn Chỉ tiêu báo cáo và Nối lưu chuyển tiền:

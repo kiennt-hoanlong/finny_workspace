@@ -1060,6 +1060,7 @@ describe('Journal entries: drafts (e2e)', () => {
         missingAttachmentReasons: [EMissingAttachmentReason.DocumentType],
       });
       expect(detail.allowedActions).toEqual([
+        EJournalEntryAction.Print,
         EJournalEntryAction.Duplicate,
         EJournalEntryAction.EditDraft,
         EJournalEntryAction.DeleteDraft,
