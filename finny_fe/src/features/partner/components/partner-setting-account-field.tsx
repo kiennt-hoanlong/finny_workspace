@@ -40,8 +40,9 @@ interface IPartnerSettingAccountFieldProps {
 
 /**
  * "Tài khoản phải thu", "Tài khoản phải trả" (Bảng 4.7 fields 2 and 3): any account of the company,
- * those the box takes first; "Lưu" says when another one was chosen (3a, 3b). The list is never
- * waited for: a setting is saved without touching its accounts.
+ * those the box takes first; "Lưu" says when another one was chosen (3a, 3b). Emptied, the box lets
+ * go of its account: 131 or 331 applies again. The list is never waited for: a setting is saved
+ * without touching its accounts.
  */
 export const PartnerSettingAccountField = ({
   form,
@@ -76,6 +77,9 @@ export const PartnerSettingAccountField = ({
         onValueChange={(next) => onChange(next ?? '')}
         placeholder={t(placeholder)}
         value={value === '' ? null : value}
+        onQueryChange={(text) => {
+          if (text === '') onChange('');
+        }}
         options={composeSettingAccountOptions({
           accounts,
           pattern,
