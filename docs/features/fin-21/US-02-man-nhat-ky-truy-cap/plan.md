@@ -2,7 +2,7 @@
 
 Trạng thái: chờ chủ dự án duyệt, chưa `/work`. Lập ngày 30/12/2026 trên nhánh `feature/TASK-1399/fin-21-spec-plan` bản `1b4c32c3`.
 Đặc tả đã đọc: `finny-tai-lieu-ba@9fdb4da`: `docs/r0-fin-21/02-tra-cuu-nhat-ky.md`, `01-ghi-nhat-ky.md` (bảng Dữ liệu của một dòng nhật ký), `quy-tac.md` (các mục story dẫn), `00-tong-quan.md` (Yêu cầu chung), `docs/r0-fin-04/QUY-UOC-GIAO-DIEN-CHUNG.md`, `docs/r0-fin-01.md` (mục 6 dòng 11, mục 7.1).
-File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 186 case (HAPPY 83, EDGE 47, ERROR 56), đều PENDING.
+File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 187 case (HAPPY 83, EDGE 47, ERROR 57), đều PENDING.
 
 | # | Việc | TC | File |
 | - | ---- | -- | ---- |
@@ -10,7 +10,7 @@ File TC: [TC-02-man-nhat-ky-truy-cap.md](TC-02-man-nhat-ky-truy-cap.md), 186 cas
 | 2 | Migration: cột `objectLabel` và tám chỉ mục mới trên `audit_logs` (mục "Chỉ mục database") | E07 | `finny_be/prisma/schema.prisma`, `prisma/migrations/<thời điểm>_fin21_audit_log_read/` |
 | 3 | Nhãn bản ghi bị tác động: danh mục cách lấy mã và tên theo loại đối tượng; `AuditLogService.record` điền `objectLabel` lúc ghi; dòng cũ không có nhãn thì tra tên hiện tại lúc đọc | H07, H08, E08, E16, E46, E47 | `finny_be/src/modules/audit-log/audit-subject.rules.ts` (mới), `audit-log.service.ts`, `audit-log-read.service.ts` |
 | 4 | `GET /audit-logs`: phạm vi theo pháp nhân có ô Xem FIN-21, mười ô lọc, bảy cách sắp xếp, phân trang 50 | H02, H05 đến H16, H18 đến H32, E01 đến E06, E11 đến E26, R05, R16 đến R23, R43 đến R49 | `audit-log/audit-log-read.controller.ts`, `audit-log-read.service.ts`, `audit-log-query.rules.ts`, `dto/audit-log-query.dto.ts` (đều mới) |
-| 5 | `GET /audit-logs/filter-options`: pháp nhân được xem, người dùng kèm nhãn Đã khóa, loại đối tượng đã có trong nhật ký | H19, H22, H27, R24 | cùng controller và service |
+| 5 | `GET /audit-logs/filter-options`: pháp nhân được xem, người dùng kèm nhãn Đã khóa, loại đối tượng đã có trong nhật ký | H19, H22, H27, R24, R57 | cùng controller và service |
 | 6 | `GET /audit-logs/:seq`: mọi trường trừ mã kiểm tra, bảng so sánh có tên trường và tên tham chiếu, che số, che dòng lương, ẩn giá trị theo quyền, cờ mở bản ghi | H40 đến H57, E29 đến E36, E39, E40, R25 đến R33 | `audit-log/audit-values.rules.ts`, `audit-field-catalog.ts` (mới), `record-history.rules.ts` (dùng lại) |
 | 7 | Test e2e: quyền ba tầng, không ghi dòng khi xem, một dòng Bị từ chối, không route sửa xóa, pháp nhân ngừng hoạt động | H63 đến H65, E41, R33, R37, R38, R40 đến R53 | `finny_be/test/audit-log-read.e2e-spec.ts`, `audit-log-read-access.e2e-spec.ts` (mới) |
 | 8 | Test tải lớn chạy riêng và kiểm kế hoạch truy vấn | E07 | `finny_be/test/audit-log-read-load.e2e-spec.ts` (mới) |
@@ -75,7 +75,7 @@ Dòng có chữ "cần duyệt" là chỗ chủ dự án quyết trước `/work
 - D8. Bộ lọc không nằm trên địa chỉ, trừ `seq` (để nút "Mở dòng nhật ký" của US-12 dẫn tới). Tải lại trang về mặc định của bước 1.
 - D9. Ô Mã truy vết nhận chữ, số và dấu gạch: mã đang được ghi là chuỗi 36 ký tự có dấu "-". Đặc tả ghi "Chữ và số"; báo lại ở mục "Đặc tả khác hành vi đang có".
 - D10. E1 giữ cách của FIN-01 US-16 cho tới khi BA trả lời câu hỏi 1: `PermissionGate` với câu riêng, về Trang chủ, hộp thông báo; hộp của quản trị viên có thêm liên kết "Về trang Người dùng". Xem mục "Hành vi E1".
-- D11 (cần duyệt). Ô Người thao tác liệt kê mọi tài khoản của nhóm công ty; ô Loại đối tượng liệt kê mọi loại đã có trong nhật ký, không thu hẹp theo phạm vi của người xem. Lý do: đặc tả ghi "Chọn từ danh sách người dùng" và "các loại đã có trong nhật ký". Hệ quả: kế toán Hoàn Long thấy tên người dùng của Mindra trong ô lọc, nhưng không thấy dòng của họ ở Mindra.
+- D11 (chủ dự án đã chốt, 30/12/2026). Ô Người thao tác chỉ liệt kê tài khoản thuộc pháp nhân mà người xem có ô Xem FIN-21: tài khoản đang giữ vai trò ở các pháp nhân đó, cộng tài khoản từng thao tác trên dữ liệu của các pháp nhân đó (để người đã bị gỡ vai trò hoặc đã khóa vẫn lọc được), và mục "Hệ thống". Hệ quả: dòng Dùng chung của người chỉ thuộc pháp nhân khác (ví dụ dòng Đăng nhập) vẫn hiện tên ở cột Người thao tác nhưng không chọn được ở ô lọc. Ô Loại đối tượng liệt kê mọi loại đã có trong nhật ký, không thu hẹp theo người xem.
 - D12. Theo khung Figma 1667:211141, chi tiết dòng và bảng so sánh là hai vùng nằm ngay dưới danh sách trên cùng trang, không phải hộp thoại: bấm một dòng thì dòng đó được tô và hai vùng hiện ra. Mỗi vùng đọc đủ ba trạng thái bằng `useKeptRead`. Bộ lọc dùng react-hook-form với schema zod, không phải biểu mẫu lưu dữ liệu nên không gắn `useFormLeave`.
 - D13. Migration chỉ thêm chỉ mục và một cột cho phép trống, bản backend ngay trước vẫn chạy. Bảng `audit_logs` hiện còn nhỏ nên tạo chỉ mục trong migration thường; khi bảng lớn thì theo `docs/operations.md`.
 

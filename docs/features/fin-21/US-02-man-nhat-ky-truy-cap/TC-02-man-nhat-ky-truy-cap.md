@@ -26,7 +26,7 @@ Khung Figma: tệp `7PUbmoUj7hNky7AcbRKt8d`, trang "R0 · FIN-21 v0.3.0" (1665:6
 | Phân quyền: ma trận | 3 route × 9 loại người gọi: chưa đăng nhập, đủ quyền, chỉ Xem, có Xuất thiếu Xem, không ô nào, Quản trị, pháp nhân khác, đã nghỉ việc, mật khẩu tạm | 9/9 cột sau khi gộp | R40, H63, R38, R41, R42, R43, R50, R51 |
 | Phân quyền: tầng API | Gọi thẳng từng route; thiếu ô thì 403, không có dữ liệu, đúng một dòng Bị từ chối | 3/3 route | R41, R42, R37, H65 |
 | Phân quyền: tầng giao diện | Mục menu ẩn, hiện; chữ xám của quản trị viên; mở thẳng đường dẫn; nút "Mở bản ghi" mờ | 5/5 | H60, H61, H62, R34, R35, R36, R25 |
-| Phân quyền: tầng dữ liệu | Dòng của pháp nhân khác ở danh sách, bộ lọc Pháp nhân, Số thứ tự, chi tiết, tiêu đề request, sắp xếp | 7/7 | R43, R44, R45, R46, R47, R48, R49, H19 |
+| Phân quyền: tầng dữ liệu | Dòng của pháp nhân khác ở danh sách, bộ lọc Pháp nhân, Số thứ tự, chi tiết, tiêu đề request, sắp xếp | 7/7 | R43, R44, R45, R46, R47, R48, R49, H19, R57 |
 | Phân quyền: ca riêng của Finny | Thiếu ô Xem (có ô Xuất); pháp nhân ngừng hoạt động; người đã nghỉ việc; vai trò đổi giữa phiên; ô quyền bị tắt khi đang xem. `x-company-id` lệch (409) và `@ConfirmPassword()` không áp dụng: story không có route ghi; có case tiêu đề giả không mở rộng phạm vi | 5/5 | R38, H64, R50, R52, R53, R48 |
 | Nhánh của biểu đồ | BA không vẽ biểu đồ. Bước 1 đến 5, A1 đến A4, E1 đến E5 của use case | 14/14; bước 6 chỉ nút "Mở bản ghi" | H01, H03, H37, H34, H39, R43, H46, R25, E39, R34, R06, R08, R13, R26 |
 | Câu chữ và chi tiết của yêu cầu | Bảng "Đối chiếu từng câu của đặc tả" ở dưới | Mọi dòng trong phạm vi có case | Xem bảng |
@@ -431,9 +431,10 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | E44 | UI | [Chrome] Phóng trình duyệt 75% và 150% | Không vỡ: không cuộn ngang cả trang, không đè, không cắt chữ | PENDING | |
 | E45 | UI | [Chrome] Chủ đề tối | Nhãn, chỗ tô nổi và chữ xám đủ tương phản; không còn màu viết tay | PENDING | |
 
-### Bổ sung sau khi chủ dự án duyệt D3 (30/12/2026)
+### Bổ sung sau khi chủ dự án duyệt D3, D11 (30/12/2026)
 
 | ID  | Nhánh | Điều kiện và thao tác | Kết quả mong đợi | Kết quả | Ảnh |
 | --- | ----- | --------------------- | ---------------- | ------- | --- |
 | E46 | D3, câu hỏi 5 | [e2e] Đối tác DT00125 có một dòng Sửa, rồi đổi tên, rồi có thêm một dòng Sửa | Cột Bản ghi bị tác động: dòng trước lần đổi tên hiện tên cũ, dòng đổi tên và dòng sau hiện tên mới; lọc theo mã DT00125 ra cả ba dòng | PENDING | |
 | E47 | D3 | [e2e] Dòng ghi trước story này (chưa có nhãn lưu theo dòng) của một bản ghi còn tồn tại | Cột Bản ghi bị tác động hiện mã và tên hiện tại của bản ghi; ô lọc Bản ghi bị tác động không tìm ra dòng này | PENDING | |
+| R57 | D11 | [e2e] Kế toán HL (chỉ có Xem FIN-21 ở HL) đọc danh sách của ô Người thao tác; có một người chỉ giữ vai trò ở MD, một người đã bị gỡ hết vai trò ở HL nhưng từng sửa dữ liệu của HL, một tài khoản HL đã khóa | Danh sách không có người chỉ thuộc MD; có người từng thao tác trên dữ liệu của HL và có tài khoản đã khóa kèm nhãn "Đã khóa"; gửi thẳng actorId của người chỉ thuộc MD thì chỉ ra dòng Dùng chung của người đó | PENDING | |
