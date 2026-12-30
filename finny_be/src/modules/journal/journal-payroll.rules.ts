@@ -13,11 +13,33 @@ const PAYROLL_ROLES: readonly ECompanyRole[] = [
 export const canSeePayroll = (rolesAtCompany: readonly ECompanyRole[]): boolean =>
   rolesAtCompany.some((role) => PAYROLL_ROLES.includes(role));
 
+/** The columns of an entry that `payOriginOf` reads. */
+export const PAY_ORIGIN_SELECT = {
+  origin: true,
+  reversesEntry: { select: { origin: true } },
+} as const;
+
+/** Where an entry comes from, and where the one it turns around does. */
+export interface IPayOrigin {
+  origin: EJournalEntryOrigin;
+  /** `null` for an entry that is no reversal. */
+  reversesEntry: { origin: EJournalEntryOrigin } | null;
+}
+
+/**
+ * The origin that says whether an entry is about pay (QT-59 d); every rule below is asked with it. A
+ * reversal is made by hand whatever it turns around, and names all that its original names: that of
+ * a payroll entry is hidden as the payroll entry is. No reversal is reversed in its turn.
+ */
+export const payOriginOf = ({ origin, reversesEntry }: IPayOrigin): EJournalEntryOrigin =>
+  reversesEntry?.origin ?? origin;
+
 /** The account of what is owed to employees: every line on it is about pay (QT-59 d). */
 export const PAYABLE_TO_EMPLOYEES = '334';
 
 /** What says that a line is about pay. */
 export interface IPayrollLineCheck {
+  /** `payOriginOf` its entry. */
   entryOrigin: EJournalEntryOrigin;
   accountCode: string;
   /** Its expense item is "Lương và các khoản trích theo lương" of FIN-02. */
@@ -40,6 +62,7 @@ export const isPayrollLine = ({
 /** A ledger line as far as hiding pay is concerned. */
 export interface IMaskableLine {
   entryId: string;
+  /** `payOriginOf` its entry. */
   entryOrigin: EJournalEntryOrigin;
   lineNo: number;
   account: ICodedRef;

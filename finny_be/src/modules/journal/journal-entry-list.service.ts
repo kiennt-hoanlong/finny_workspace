@@ -14,7 +14,7 @@ import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
-import { maskEntryDescription } from './journal-payroll.rules';
+import { maskEntryDescription, PAY_ORIGIN_SELECT, payOriginOf } from './journal-payroll.rules';
 import { entrySearchSql } from './journal-search.sql';
 
 const USER_REF = { select: { id: true, name: true } } as const;
@@ -22,7 +22,7 @@ const USER_REF = { select: { id: true, name: true } } as const;
 const LIST_ITEM_SELECT = {
   id: true,
   status: true,
-  origin: true,
+  ...PAY_ORIGIN_SELECT,
   entryNumber: true,
   postingDate: true,
   documentNumber: true,
@@ -123,6 +123,7 @@ const toListItem = (row: TListItemRow, canSeePayroll: boolean): IJournalEntryLis
   if (status === undefined) {
     return [];
   }
+  const origin = payOriginOf(row);
   return [
     {
       id: row.id,
@@ -131,14 +132,17 @@ const toListItem = (row: TListItemRow, canSeePayroll: boolean): IJournalEntryLis
       postingDate: fromDateColumn(row.postingDate),
       documentNumber: row.documentNumber,
       expectedDocumentNumber: row.expectedDocumentNumber,
-      description: maskEntryDescription(row, { canSeePayroll }),
+      description: maskEntryDescription(
+        { origin, description: row.description },
+        { canSeePayroll },
+      ),
       totalAmount: row.totalAmount.toNumber(),
       cancelledBy:
         row.cancelledBy === null ? null : { id: row.cancelledBy.id, name: row.cancelledBy.name },
       cancelledAt: row.cancelledAt?.toISOString() ?? null,
       cancelReason: row.cancelReason,
       needsMisaReexport: row.needsMisaReexport,
-      payrollMasked: row.origin === EJournalEntryOrigin.PayrollImport && !canSeePayroll,
+      payrollMasked: origin === EJournalEntryOrigin.PayrollImport && !canSeePayroll,
     },
   ];
 };

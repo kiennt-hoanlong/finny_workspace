@@ -266,7 +266,8 @@ export class JournalReversalService {
         status: EJournalEntryStatus.Draft,
         kind: EJournalEntryKind.Reversal,
         // A reversal is made by the user even of a payroll entry: the CHECK of `origin` ties
-        // PAYROLL_IMPORT to an import, and the reversal belongs to none (data-design 5.3).
+        // PAYROLL_IMPORT to an import, and the reversal belongs to none (data-design 5.3). The pay it
+        // tells of is hidden by the origin of its original (`payOriginOf`).
         origin: EJournalEntryOrigin.Manual,
         reversesEntryId: original.id,
         reversalBasis,

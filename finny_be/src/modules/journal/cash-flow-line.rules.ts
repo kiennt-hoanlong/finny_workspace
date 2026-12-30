@@ -121,7 +121,7 @@ export interface IPayrollCheckLine {
 /**
  * QT-59 d on a cash line: its text is the description of the line on the cash account, or of the
  * entry, and either may name whom the entry pays. Hidden when any line of the entry is about pay,
- * the way `maskPayrollLines` tells it; the amount stays (chốt 6b A2).
+ * the way `maskPayrollLines` tells it; the amount stays (chốt 6b A2). `origin`: `payOriginOf` it.
  */
 export const isPayrollEntry = (
   origin: EJournalEntryOrigin,

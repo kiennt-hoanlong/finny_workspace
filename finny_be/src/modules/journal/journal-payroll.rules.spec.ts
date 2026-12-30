@@ -5,9 +5,10 @@ import {
   isPayrollLine,
   maskEntryDescription,
   maskPayrollLines,
+  payOriginOf,
 } from './journal-payroll.rules';
 
-const { Manual, PayrollImport } = EJournalEntryOrigin;
+const { Manual, PayrollImport, SourceDocument } = EJournalEntryOrigin;
 
 interface ITestLine extends IMaskableLine {
   foreignAmount: string | null;
@@ -80,6 +81,20 @@ describe('canSeePayroll (QT-59 d)', () => {
   it('takes one such role among several', () => {
     expect(canSeePayroll([ECompanyRole.ReportViewer, ECompanyRole.Accountant])).toBe(true);
     expect(canSeePayroll([])).toBe(false);
+  });
+});
+
+describe('payOriginOf (QT-59 d)', () => {
+  it.each([
+    ['an entry made by hand', Manual, null, Manual],
+    ['an entry of a payroll import', PayrollImport, null, PayrollImport],
+    ['the reversal of an entry made by hand', Manual, Manual, Manual],
+    ['the reversal of an entry of a payroll import', Manual, PayrollImport, PayrollImport],
+    ['the reversal of an entry of another module', Manual, SourceDocument, SourceDocument],
+  ])('%s', (_case, origin, reversed, expected) => {
+    const reversesEntry = reversed === null ? null : { origin: reversed };
+
+    expect(payOriginOf({ origin, reversesEntry })).toBe(expected);
   });
 });
 

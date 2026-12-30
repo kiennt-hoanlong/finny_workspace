@@ -1,12 +1,13 @@
 import { Prisma } from '@prisma/client';
 import { LEDGER_LINE_COLUMNS, LEDGER_LINE_SELECT, TLedgerLineRow } from './account-ledger.view';
+import { PAY_ORIGIN_SELECT } from './journal-payroll.rules';
 import { MISA_MARKS_SELECT, requireMisaParts } from './misa-version-content';
 import { composeMisaStanding, readMisaMarks } from './misa-version.rules';
 
 /** What a line shows of the original of its entry, whatever was edited in the MISA version. */
 const ORIGINAL_SELECT = {
   id: true,
-  origin: true,
+  ...PAY_ORIGIN_SELECT,
   entryNumber: true,
   entryNumberSeq: true,
   status: true,

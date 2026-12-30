@@ -24,6 +24,7 @@ import { IDayRange, mergeContraAccountTexts, monthOf, readRangeAsk } from './gen
 import { canExportMisa, JournalAccessService, seesPayroll } from './journal-access.service';
 import { journalEntryErrors } from './journal-entry.errors';
 import { PAYABLE_TO_EMPLOYEES } from './journal-payroll.rules';
+import { PAY_ORIGIN } from './journal-payroll.sql';
 import { entrySearchSql } from './journal-search.sql';
 import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
 import { composeMisaStanding, IMisaMarks, MARK_OF_LABEL } from './misa-version.rules';
@@ -113,7 +114,7 @@ const rowsSql = ({
   const linesOf = ({ name, counts }: IBooksTable): Prisma.Sql => Prisma.sql`
       SELECT x."journalEntryId", x."lineNo", x."accountId", x."debit", x."credit", x."description",
         x."contraAccountText", x."employeeId",
-        (NOT ${canSeePayroll}::boolean AND (e."origin" = ${PayrollImport}::"JournalEntryOrigin"
+        (NOT ${canSeePayroll}::boolean AND (e."payOrigin" = ${PayrollImport}::"JournalEntryOrigin"
           OR x."accountId" = ANY(${facts.payrollAccountIds})
           OR COALESCE(x."expenseItemId" = ANY(${facts.payrollItemIds}), false))) AS "masked"
       FROM ${name} x JOIN "entries" e ON e."id" = x."journalEntryId"
@@ -123,7 +124,8 @@ const rowsSql = ({
   return Prisma.sql`
     WITH "scoped" AS (
       SELECT e."id", e."entryNumber", e."entryNumberSeq", e."postingDate", e."documentNumber",
-        e."documentDate", e."description", e."origin", e."postedAt", e."needsMisaReexport",
+        e."documentDate", e."description", e."postedAt", e."needsMisaReexport",
+        ${PAY_ORIGIN} AS "payOrigin",
         e."isClosed", e."isLeftOpen", e."isEdited", e."isOriginalChanged",
         (NOT ${hasRowSql(books.files)}
           AND e."origin" <> ${PayrollImport}::"JournalEntryOrigin"

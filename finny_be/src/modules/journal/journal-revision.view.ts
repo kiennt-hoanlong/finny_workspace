@@ -106,7 +106,10 @@ type TStoredSnapshot = z.infer<typeof storedSnapshotSchema>;
 export const composeRevisionSnapshot = (entry: IJournalEntry): TStoredSnapshot =>
   storedSnapshotSchema.parse({ ...entry, schemaVersion: SNAPSHOT_SCHEMA_VERSION });
 
-/** A stored snapshot as route 3.6 answers it, pay hidden from who may not see it (QT-59 d). */
+/**
+ * A stored snapshot as route 3.6 answers it, pay hidden from who may not see it (QT-59 d). `origin`:
+ * `payOriginOf` the entry.
+ */
 export const readRevisionSnapshot = (
   stored: unknown,
   entry: { id: string; origin: EJournalEntryOrigin },
