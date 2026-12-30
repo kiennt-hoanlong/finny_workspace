@@ -2,6 +2,7 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  ELedgerPartnerCode,
   ELedgerPartnerScope,
   ELedgerPartyKind,
   EPartnerStatus,
@@ -165,6 +166,27 @@ describe('SubLedgerPage', () => {
 
     expect(await rowOf('KH-03 · Thuê văn phòng tháng 1')).toBeInTheDocument();
     expect(await rowOf('Phí dịch vụ kế toán tháng 1')).toBeInTheDocument();
+  });
+
+  it('asks for its Excel file by the codes it shows (UC 4.7 bước 13)', async () => {
+    const asked: (string | null)[] = [];
+    server.use(
+      http.post('*/ledger/accounts/:accountId/export', ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get('partnerCode'));
+        return HttpResponse.json({ code: EApiErrorCode.LedgerExportEmpty }, { status: 422 });
+      }),
+    );
+    renderPage(SONG_HONG);
+    await rowOf('Cộng phát sinh');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Xuất Excel' }));
+    await waitFor(() => expect(asked).toEqual([null]));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Hiện mã đối tác' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Mã lúc ghi sổ' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Xuất Excel' }));
+
+    await waitFor(() => expect(asked).toEqual([null, ELedgerPartnerCode.Posted]));
   });
 
   it('reads the lines of a merged partner alone by its original code (UC 4.7, 4d)', async () => {

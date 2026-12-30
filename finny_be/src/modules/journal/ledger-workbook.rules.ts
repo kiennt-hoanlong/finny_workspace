@@ -1,6 +1,7 @@
 import {
   EBooksVersion,
   EEntrySide,
+  ELedgerPartnerCode,
   IAccountLedger,
   IBalanceFigures,
   IBalanceRowFigures,
@@ -131,10 +132,36 @@ const composeLedgerTitle = (
   return `${isNarrowed ? 'Sổ chi tiết' : 'Sổ cái'} tài khoản ${account.code} · ${account.name}`;
 };
 
+/**
+ * The text of a line as the screen shows it: by "Mã lúc ghi sổ", one posted under another code than
+ * its partner has now says that code first (FIN-03 UC 4.10 bước 6).
+ */
+const describeLine = (
+  { payrollMasked, description, partner }: ILedgerLine,
+  partnerCode: ELedgerPartnerCode,
+): string => {
+  if (payrollMasked) {
+    return HIDDEN_EMPLOYEES;
+  }
+  const text = description ?? '';
+  const saysCode =
+    partnerCode === ELedgerPartnerCode.Posted &&
+    partner !== null &&
+    partner.postedCode !== partner.code;
+  return saysCode ? `${partner.postedCode} · ${text}` : text;
+};
+
+/** How the screen shows the ledger. */
+interface ILedgerSheetView {
+  /** A filter narrows it: "Sổ chi tiết". */
+  isNarrowed: boolean;
+  partnerCode: ELedgerPartnerCode;
+}
+
 /** "Sổ cái", or "Sổ chi tiết" when a filter narrowed it: the lines `q` kept (UC 4.7 bước 13). */
 export const composeLedgerSheet = (
   ledger: IAccountLedger,
-  isNarrowed: boolean,
+  { isNarrowed, partnerCode }: ILedgerSheetView,
   head: ILedgerFileHead,
 ): TLedgerSheet => {
   const { account, range, lines, openingBalance, closingBalance } = ledger;
@@ -182,7 +209,7 @@ export const composeLedgerSheet = (
             ? line.entry.entryNumber
             : `${line.entry.entryNumber} · ${line.entry.documentNumber}`,
         ),
-        textCell(line.payrollMasked ? HIDDEN_EMPLOYEES : (line.description ?? '')),
+        textCell(describeLine(line, partnerCode)),
         textCell(line.contraAccountText),
         ...(showsForeign ? toForeignCells(line) : []),
         amountCell(line.debit),

@@ -32,6 +32,7 @@ import {
   TrialBalanceResponseDto,
 } from './dto/ledger-books-response.dto';
 import {
+  AccountLedgerExportQueryDto,
   AccountLedgerQueryDto,
   PartyBalanceQueryDto,
   TrialBalanceQueryDto,
@@ -107,7 +108,7 @@ export class LedgerBooksController {
   async exportLedger(
     @CurrentUser() user: IAuthUser,
     @Param('accountId', ParseUUIDPipe) accountId: string,
-    @Query() query: AccountLedgerQueryDto,
+    @Query() query: AccountLedgerExportQueryDto,
     @AuditContext() audit: IAuditContext,
   ): Promise<StreamableFile> {
     return toExcelResponse(await this.exports.exportLedger(user, accountId, query, audit));

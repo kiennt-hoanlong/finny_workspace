@@ -12,6 +12,7 @@ import { Button, Card } from '@mindra-ui';
 
 import { useAccountLedgerExport } from '../hooks';
 import { toAccountLedgerPath } from '../ledger-trace';
+import { toAccountLedgerExport } from '../search-params';
 import { useAccountLedger } from '../use-account-ledger';
 import { useExportErrorToast } from '../use-export-error-toast';
 import { AccountLedgerCard } from './account-ledger-card';
@@ -49,6 +50,7 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
   );
   const exporter = useAccountLedgerExport();
   useExportErrorToast(exporter);
+  const partnerCode = kind === 'sub' ? params.partnerCode : 'current';
   const party = ledger.data?.party?.kind === ELedgerPartyKind.Partner ? ledger.data.party : null;
   // The ledger of a merged partner is that of the partner kept, unless "Theo mã gốc" or days that
   // were all locked at the merge (QT-37): the field names the partner the ledger is of, whatever
@@ -67,7 +69,7 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
           <>
             <Button
               disabled={request === null || exporter.isExporting}
-              onClick={() => request && exporter.start(request)}
+              onClick={() => request && exporter.start(toAccountLedgerExport(request, partnerCode))}
               variant="outline"
             >
               {t('action.export')}
@@ -111,7 +113,7 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
           highlightedLineId={kind === 'sub' ? params.line : null}
           ledger={ledger}
           loading={loading}
-          partnerCode={kind === 'sub' ? params.partnerCode : 'current'}
+          partnerCode={partnerCode}
           renderError={renderError}
           context={{
             kind,

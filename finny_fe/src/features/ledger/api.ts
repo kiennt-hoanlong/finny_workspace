@@ -12,7 +12,7 @@ import type {
 
 import type { INamedFile } from '@/lib';
 
-import type { TAccountLedgerRequest } from './types';
+import type { TAccountLedgerExportRequest, TAccountLedgerRequest } from './types';
 
 const TRIAL_BALANCE_PATH = '/ledger/trial-balance';
 const PARTY_BALANCES_PATH = '/ledger/party-balances';
@@ -65,7 +65,7 @@ export const getPartyBalances = async (
 export const exportAccountLedger = async ({
   accountId,
   ...query
-}: TAccountLedgerRequest): Promise<INamedFile> =>
+}: TAccountLedgerExportRequest): Promise<INamedFile> =>
   apiNamedFileClient(
     `${accountLedgerPath(accountId)}/export${toQueryString(query)}`,
     EXPORT_REQUEST,

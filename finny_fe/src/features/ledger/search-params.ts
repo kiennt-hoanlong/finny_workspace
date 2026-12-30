@@ -1,4 +1,4 @@
-import { ELedgerPartnerScope } from '@finny/shared';
+import { ELedgerPartnerCode, ELedgerPartnerScope } from '@finny/shared';
 import { parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs';
 
 import { toVersionAsk } from '@/features/journal';
@@ -7,7 +7,7 @@ import { parseAsIsoDay } from '@/lib';
 
 import type { EBooksVersion, IAccountingOverviewPeriod, ILedgerDayRange } from '@finny/shared';
 
-import type { TAccountLedgerRequest } from './types';
+import type { TAccountLedgerExportRequest, TAccountLedgerRequest } from './types';
 
 // `version`, `fromPeriod`, `toPeriod`, `account`, `partner`, `cashSource`, `from`, `to`, `q` and
 // `line` are what the links of the other screens write: see `partyBalancesPath`,
@@ -145,3 +145,10 @@ export const toAccountLedgerRequest = (
     ...toVersionAsk(version),
   };
 };
+
+/** What "Xuất Excel" asks for: the ledger on screen, its partners by the codes it shows. */
+export const toAccountLedgerExport = (
+  request: TAccountLedgerRequest,
+  partnerCode: TPartnerCodeMode,
+): TAccountLedgerExportRequest =>
+  partnerCode === 'posted' ? { ...request, partnerCode: ELedgerPartnerCode.Posted } : request;

@@ -6,6 +6,7 @@ import {
   EDocumentNumberSource,
   EEntrySide,
   EExchangeRateType,
+  ELedgerPartnerCode,
   EPermissionAction,
   foldSearchText,
   IAccountLedger,
@@ -1123,6 +1124,23 @@ describe('Ledger books (e2e)', () => {
           },
         },
       });
+    });
+
+    it('names a partner by the code each line was posted under, when the screen does (bước 13)', async () => {
+      await postExample();
+      const { payable } = books.accounts;
+      const { songHong } = books.partners;
+      await app.prisma.partner.update({ where: { id: songHong.id }, data: { code: 'DT00250' } });
+      const path = `accounts/${payable.id}/export?${JANUARY}&partnerId=${songHong.id}`;
+
+      const now = await exportFile(path);
+      const then = await exportFile(`${path}&partnerCode=${ELedgerPartnerCode.Posted}`);
+
+      const text = 'Chi phí tư vấn tháng 1';
+      expect(now.rows.map((row) => row[2])).toContain(text);
+      expect(now.rows.map((row) => row[0])).not.toContain('Hiện mã đối tác');
+      expect(then.rows.map((row) => row[2])).toContain(`DT00150 · ${text}`);
+      expect(then.rows.find((row) => row[0] === 'Hiện mã đối tác')?.[1]).toBe('Mã lúc ghi sổ');
     });
 
     it('writes the two balance tables with their totals', async () => {

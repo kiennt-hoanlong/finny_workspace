@@ -1,5 +1,6 @@
 import {
   EBooksVersion,
+  ELedgerPartnerCode,
   ELedgerPartnerScope,
   ELedgerPartyKind,
   IAccountLedgerFilter,
@@ -93,6 +94,18 @@ export class AccountLedgerQueryDto
 
   @OptionalIdField('The lines of this fund source')
   fundSourceId?: string;
+}
+
+/** Route 5.5 of a ledger: its filters, and the codes its screen names the partners by. */
+export class AccountLedgerExportQueryDto extends AccountLedgerQueryDto {
+  @ApiPropertyOptional({
+    enum: Object.values(ELedgerPartnerCode),
+    default: ELedgerPartnerCode.Current,
+    description: 'The code a line names its partner by',
+  })
+  @IsOptional()
+  @IsIn(Object.values(ELedgerPartnerCode))
+  partnerCode?: ELedgerPartnerCode;
 }
 
 /** Route 5.2 and its export. */
