@@ -225,7 +225,20 @@ describe('FIN-01 UC 4.4: the list of users and adding one', () => {
 
     it('H66 sorts the whole list by name either way, in Vietnamese order, within the filters and pages (TASK-1569)', async () => {
       // Đ comes after D, and Ă, Â after A: the order of the Vietnamese alphabet, not of the bytes.
-      const ordered = ['Ân', 'Dương', 'Đặng', 'Em', 'Oanh', 'Ông', 'Ơn', 'Uyên', 'Ứng', 'Yến'];
+      const ordered = [
+        'An',
+        'Ăn',
+        'Ân',
+        'Dương',
+        'Đặng',
+        'Em',
+        'Oanh',
+        'Ông',
+        'Ơn',
+        'Uyên',
+        'Ứng',
+        'Yến',
+      ];
       for (const [index, name] of [...ordered].reverse().entries()) {
         const { id } = await createUser(app, {
           name: `${name} xếp`,
@@ -241,7 +254,7 @@ describe('FIN-01 UC 4.4: the list of users and adding one', () => {
       const role = `role=${ECompanyRole.Requester}`;
       const second = await list(qt, `?q=xep&${role}&sortDirection=desc&limit=4&page=2`);
       expect(second.data.map(({ name }) => name)).toEqual([...sorted].reverse().slice(4, 8));
-      expect(second.meta).toEqual({ page: 2, limit: 4, total: 10, totalPages: 3 });
+      expect(second.meta).toEqual({ page: 2, limit: 4, total: 12, totalPages: 3 });
       expect((await app.api.get('/users?sortDirection=up', { token: qt.token })).status).toBe(400);
     });
 
