@@ -369,6 +369,8 @@ describe('EntryImportPage left while a write waits (FIN-01 mục 6)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /^(Hủy lần nhập|Xóa)$/ }));
 
     await act(async () => router.navigate(LIST));
+    // The dialog says the same words: they are to come from the page the user went to.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     release();
 
     expect(
