@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { payrollImportPath, useAccountingOverviewQuery } from '@/features/journal';
-import { isApiError } from '@/lib';
+import { isApiError, useKeptRead } from '@/lib';
 
 import { usePayrollImportList } from '../use-payroll-import-list';
 import { ImportPayrollDialog } from './import-payroll-dialog';
@@ -96,7 +96,8 @@ const PayrollImportsScreen = ({
 /**
  * "Lương nhập bù" (FIN-13 UC 4.16 bước 1; Figma 1665:235078): the payroll files taken in for the
  * months the company catches up on, and the way to take another in. The months come with the
- * figures of the "Kế toán" page, so the page waits for both.
+ * figures of the "Kế toán" page, so the page waits for both. It stays, with an open dialog and what
+ * was typed in it, while either cannot be read again.
  */
 export const PayrollImportsView = ({
   loading,
@@ -104,28 +105,24 @@ export const PayrollImportsView = ({
   renderError,
 }: IPayrollImportsViewProps) => {
   const { query, setPage } = usePayrollImportList();
-  const overview = useAccountingOverviewQuery();
+  const imports = useKeptRead(query);
+  const overview = useKeptRead(useAccountingOverviewQuery());
 
-  if (query.isPending || overview.isPending) return loading;
-  if (query.isError || overview.isError) {
-    const error = query.error ?? overview.error;
-    if (isApiError(error) && error.status === FORBIDDEN) return forbidden;
-    const handleRetry = (): void => {
-      if (query.isError) void query.refetch();
-      if (overview.isError) void overview.refetch();
-    };
-    return renderError({
-      onRetry: handleRetry,
-      requestId: isApiError(error) ? error.requestId : undefined,
-    });
+  const failures = [imports, overview].flatMap(({ failure }) => failure ?? []);
+  if (failures.some(({ error }) => isApiError(error, FORBIDDEN))) return forbidden;
+  const [failure] = failures;
+  if (failure) {
+    const handleRetry = (): void => failures.forEach(({ onRetry }) => onRetry());
+    return renderError({ onRetry: handleRetry, requestId: failure.requestId });
   }
+  if (!imports.data || !overview.data) return loading;
 
   return (
     <PayrollImportsScreen
       catchUp={overview.data.catchUp}
       isStale={query.isPlaceholderData}
       onPageChange={setPage}
-      page={query.data}
+      page={imports.data}
     />
   );
 };

@@ -7,7 +7,7 @@ import {
   PAYROLL_IMPORT_ACCOUNTS,
   PAYROLL_IMPORT_MAX_FILE_BYTES,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 
@@ -183,6 +183,19 @@ describe('the "Nhập bảng lương" dialog', () => {
     await answerLeave('Ở lại');
 
     expect(dialog.getByText('bang-luong-09-2026.xlsx')).toBeInTheDocument();
+  });
+
+  it('stays, with what was typed, while the page behind it cannot be read again', async () => {
+    const { queryClient } = await renderPageSignedIn();
+    const dialog = await openDialog();
+    await userEvent.type(dialog.month(), '09/2026');
+    const fail = () => HttpResponse.json({ code: EApiErrorCode.Internal }, { status: 500 });
+    server.use(http.get(IMPORTS_URL, fail), http.get('*/accounting/overview', fail));
+
+    await act(async () => queryClient.invalidateQueries());
+
+    expect(dialog.element).toBeInTheDocument();
+    expect(dialog.month()).toHaveValue('09/2026');
   });
 
   it.each([
