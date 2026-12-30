@@ -47,6 +47,8 @@ export interface ILedgerFileHead {
 }
 
 const HIDDEN_EMPLOYEES = 'Nhân viên (đã ẩn)';
+/** Under the filters of a ledger they do not narrow (`includesHiddenPay`), as on the screen. */
+const INCLUDES_HIDDEN_PAY = 'Gồm dòng lương đã ẩn của mọi nhân viên';
 const TOTAL = 'Tổng cộng';
 
 const boldNumberCell = (value: number, format: string): Cell => ({
@@ -65,12 +67,18 @@ const momentFormat = new Intl.DateTimeFormat('en-GB', {
   timeStyle: 'short',
 });
 
-const composeHead = (title: string, { from, to }: ILedgerRange, head: ILedgerFileHead): Row[] => [
+const composeHead = (
+  title: string,
+  { from, to }: ILedgerRange,
+  head: ILedgerFileHead,
+  notes: readonly string[] = [],
+): Row[] => [
   [headerCell(title)],
   [headerCell('Pháp nhân'), textCell(head.companyName)],
   [headerCell('Khoảng thời gian'), textCell(`${formatDay(from)} đến ${formatDay(to)}`)],
   [headerCell('Version'), textCell(BOOKS_VERSION_WORDS[head.version])],
   ...head.filters.map(({ label, value }): Row => [headerCell(label), textCell(value)]),
+  ...notes.map((note): Row => [textCell(note)]),
   [headerCell('Người xuất'), textCell(head.exportedBy)],
   [headerCell('Thời điểm xuất'), textCell(momentFormat.format(head.exportedAt).replace(', ', ' '))],
   [],
@@ -206,7 +214,12 @@ export const composeLedgerSheet = (
       ...(showsStanding ? STANDING_WIDTHS : []),
     ].map((width) => ({ width })),
     data: [
-      ...composeHead(composeLedgerTitle(ledger, isNarrowed), range, head),
+      ...composeHead(
+        composeLedgerTitle(ledger, isNarrowed),
+        range,
+        head,
+        ledger.includesHiddenPay ? [INCLUDES_HIDDEN_PAY] : [],
+      ),
       [
         ...LEDGER_HEADERS,
         ...(showsForeign ? FOREIGN_LINE_HEADERS : []),

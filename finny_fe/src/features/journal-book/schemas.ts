@@ -63,6 +63,8 @@ const generalJournalMetaSchema = paginationMetaSchema.extend({
   range: z.object({ from: calendarDaySchema, to: calendarDaySchema }),
   totalDebit: z.number(),
   totalCredit: z.number(),
+  // The backend before v0.4.0 does not say it.
+  includesHiddenPay: z.boolean().default(false),
   needsMisaReexportCount: z.number(),
   companyHasEntries: z.boolean(),
   canExportMisa: z.boolean(),
@@ -127,6 +129,7 @@ export const generalJournalPrintSchema = z.object({
   ),
   totalDebit: z.number(),
   totalCredit: z.number(),
+  includesHiddenPay: z.boolean().default(false),
 }) satisfies z.ZodType<IGeneralJournalPrint>;
 
 /** `POST /journal-entries/:id/prints`. */

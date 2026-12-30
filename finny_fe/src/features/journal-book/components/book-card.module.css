@@ -17,10 +17,18 @@
 }
 
 .title,
-.summary {
+.summary,
+.notice {
   margin: 0;
 }
 
-.summary {
+.summary,
+.notice {
   color: var(--mindra-muted-foreground);
+}
+
+/* What the reader must know of the figures, between the header and the table. */
+.notice {
+  padding: var(--mindra-space-2) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
 }

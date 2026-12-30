@@ -68,6 +68,7 @@ const ledger: IAccountLedger = {
   totalDebit: 0,
   totalCredit: 35_200_000,
   closingBalance: { side: EEntrySide.Credit, amount: 155_200_000 },
+  includesHiddenPay: false,
 };
 const figures = {
   openingDebit: 0,
@@ -174,6 +175,18 @@ describe('the ledger as a file', () => {
     const file = await readBack(composeLedgerSheet({ ...ledger, lines: [masked] }, WHOLE, head));
 
     expect(file?.data[10]?.[2]).toBe('Nhân viên (đã ẩn)');
+  });
+
+  it('says under its filters when they leave the hidden pay of every employee in', async () => {
+    const saysSo = async (includesHiddenPay: boolean) => {
+      const file = await readBack(
+        composeLedgerSheet({ ...ledger, includesHiddenPay }, NARROWED, head),
+      );
+      return file?.data.slice(4, 6).map(([first]) => first);
+    };
+
+    expect(await saysSo(true)).toEqual(['Tìm kiếm', 'Gồm dòng lương đã ẩn của mọi nhân viên']);
+    expect(await saysSo(false)).toEqual(['Tìm kiếm', 'Người xuất']);
   });
 
   it.each([

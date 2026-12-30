@@ -67,6 +67,16 @@ describe('GeneralJournalPrintButton', () => {
     signInWith([], mindraFixture);
   });
 
+  it('says above its lines that the hidden pay of every employee is among them (QT-59 d)', async () => {
+    stubPrint();
+    answerWith({ includesHiddenPay: true });
+    renderButton('?employee=emp-12');
+    await pressPrint();
+
+    const notice = await screen.findByText('Gồm dòng lương đã ẩn của mọi nhân viên');
+    expect(notice.nextElementSibling).toHaveTextContent('Kỳ chưa khóa, số liệu còn thay đổi');
+  });
+
   it('S5 prints mẫu S03a-DN with every line, in the order of the book (Figma 1827:349092)', async () => {
     const print = stubPrint();
     const asked = answerWith();

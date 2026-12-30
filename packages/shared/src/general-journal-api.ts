@@ -118,6 +118,11 @@ export interface IGeneralJournalMeta extends IPaginationMeta {
   totalDebit: number;
   totalCredit: number;
   /**
+   * It has the pay lines the reader may not see of every employee, though one employee was asked
+   * for: that filter never narrows such lines (QT-59 d). The same whoever was asked for.
+   */
+  includesHiddenPay: boolean;
+  /**
    * Entries of the company marked "Cần xuất lại", cancelled ones included, whatever the filters
    * (UC 4.7, 11b).
    */

@@ -7,6 +7,7 @@
     "company": "Company: {{company}}",
     "companyScope": "Company: {{company}}, {{scope}}"
   },
+  "includesHiddenPay": "Includes the hidden pay lines of every employee",
   "tabs": {
     "label": "Books",
     "journal": "General journal",

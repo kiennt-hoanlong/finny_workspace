@@ -124,6 +124,7 @@ export const generalJournalPageFixture: IGeneralJournalPage = {
     range: { from: '2027-01-01', to: '2027-01-31' },
     totalDebit: 68_200_000,
     totalCredit: 68_200_000,
+    includesHiddenPay: false,
     needsMisaReexportCount: 0,
     companyHasEntries: true,
     canExportMisa: true,
@@ -240,6 +241,7 @@ export const generalJournalPrintFixture: IGeneralJournalPrint = {
   })),
   totalDebit: 68_200_000,
   totalCredit: 68_200_000,
+  includesHiddenPay: false,
 };
 
 /** Figma 3424:604307: "In phiếu kế toán" of the posted rent. */

@@ -40,10 +40,11 @@ const getLedgerTitle = (
 /**
  * The days of the ledger, then where its balances come from (design 4.9-02, 4.9-03, 4.9-06). "Theo
  * mã gốc" has no design: its balances are those of its own lines (UC 4.7, 4d), which the note says.
- * Nor has a ledger without balances (4a), whose note says so.
+ * Nor has a ledger without balances (4a), whose note says so. With the hidden pay of every employee
+ * in it, the balances are not those of the person it is narrowed to.
  */
 const getLedgerNote = (
-  { range, party, openingBalance }: IAccountLedger,
+  { range, party, openingBalance, includesHiddenPay }: IAccountLedger,
   isByOriginalCode: boolean,
   t: TFunction<'ledger'>,
 ): string => {
@@ -51,7 +52,7 @@ const getLedgerNote = (
   if (!openingBalance) return t('ledger.note.movementsOnly', { days });
   if (party && isByOriginalCode) return t('ledger.note.originalCode', { days });
   if (range.isFirstPeriod) return t('ledger.note.firstPeriod', { days });
-  if (party) return t('ledger.note.byParty', { days });
+  if (party && !includesHiddenPay) return t('ledger.note.byParty', { days });
   if (range.startsPeriod && range.endsPeriod) {
     return t('ledger.note.periods', {
       days,
@@ -92,7 +93,7 @@ export const AccountLedgerCard = ({
   loading,
   renderError,
 }: IAccountLedgerCardProps) => {
-  const { t } = useTranslation('ledger');
+  const { t } = useTranslation(['ledger', 'journalBook']);
 
   if (ledger.isPending) return loading;
   if (ledger.isError) {
@@ -128,6 +129,11 @@ export const AccountLedgerCard = ({
           {getLedgerNote(ledger.data, context.partnerScope === 'original', t)}
         </p>
       </div>
+      {ledger.data.includesHiddenPay ? (
+        <p className={cn(balanceStyles.cardNotice, 'mindra-text-xs-semibold')}>
+          {t('journalBook:includesHiddenPay')}
+        </p>
+      ) : null}
       <div
         className={cn(balanceStyles.tableScroll, ledger.isPlaceholderData && balanceStyles.stale)}
       >

@@ -94,6 +94,8 @@ export const accountLedgerSchema = z.object({
   totalDebit: dongSchema,
   totalCredit: dongSchema,
   closingBalance: sidedAmountSchema.nullable(),
+  // The backend before v0.4.0 does not say it.
+  includesHiddenPay: z.boolean().default(false),
 }) satisfies z.ZodType<IAccountLedger>;
 
 /** `POST /ledger/accounts/:accountId/prints`. */

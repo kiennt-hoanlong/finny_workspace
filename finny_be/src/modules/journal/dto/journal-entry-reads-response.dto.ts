@@ -269,6 +269,9 @@ export class GeneralJournalMetaDto extends PaginationMetaDto implements IGeneral
   @ApiProperty({ description: 'Of every line the filters keep' })
   totalCredit!: number;
 
+  @ApiProperty({ description: 'The person asked for does not narrow the pay hidden in it' })
+  includesHiddenPay!: boolean;
+
   @ApiProperty({ description: 'Of the whole company, cancelled entries included' })
   needsMisaReexportCount!: number;
 

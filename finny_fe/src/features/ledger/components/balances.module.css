@@ -9,13 +9,21 @@
 
 .footnote,
 .cardTitle,
-.cardNote {
+.cardNote,
+.cardNotice {
   margin: 0;
 }
 
 .footnote,
-.cardNote {
+.cardNote,
+.cardNotice {
   color: var(--mindra-muted-foreground);
+}
+
+/* What the reader must know of the figures, between the header and the table. */
+.cardNotice {
+  padding: var(--mindra-space-2) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
 }
 
 /* Figma "Tab Line" as links: the two tables are two pages. A phone scrolls the row sideways. */

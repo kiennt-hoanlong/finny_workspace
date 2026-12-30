@@ -160,6 +160,24 @@ describe('GeneralJournal', () => {
     expect(await screen.findByRole('cell', { name: 'Dòng lương (đã ẩn chi tiết)' })).toBeVisible();
   });
 
+  it('says that the hidden pay of every employee is in it, though one is asked for (QT-59 d)', async () => {
+    const everyone = 'Gồm dòng lương đã ẩn của mọi nhân viên';
+    const { unmount } = renderJournal();
+    await screen.findByRole('table');
+    expect(screen.queryByText(everyone)).not.toBeInTheDocument();
+    unmount();
+
+    const { items, meta } = generalJournalPageFixture;
+    server.use(
+      http.get('*/general-journal', () =>
+        HttpResponse.json({ items, meta: { ...meta, includesHiddenPay: true } }),
+      ),
+    );
+    renderJournal('?employee=emp-12');
+
+    expect(await screen.findByText(everyone)).toBeInTheDocument();
+  });
+
   it('says how many entries wait to be exported to MISA again (UC 4.7, 11b)', async () => {
     answerWith({
       ...generalJournalPageFixture,

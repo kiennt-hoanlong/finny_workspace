@@ -108,10 +108,13 @@ export const GeneralJournalPrintButton = () => {
         <BookPrintSheet
           head={ready.print}
           mark={t('header.form', { code: JOURNAL_FORM })}
-          notice={ready.print.hasOpenPeriod ? t('print.journal.openPeriod') : undefined}
           onDone={finish}
           orientation="portrait"
           title={t('journal.title')}
+          notices={[
+            ...(ready.print.includesHiddenPay ? [t('includesHiddenPay')] : []),
+            ...(ready.print.hasOpenPeriod ? [t('print.journal.openPeriod')] : []),
+          ]}
           scope={t('print.journal.scope', {
             from: formatIsoAsVnDate(ready.print.range.from),
             to: formatIsoAsVnDate(ready.print.range.to),

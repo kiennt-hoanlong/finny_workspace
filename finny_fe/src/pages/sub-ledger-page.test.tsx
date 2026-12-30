@@ -137,6 +137,7 @@ describe('SubLedgerPage', () => {
     expect(
       screen.getByText('01/01/2027 – 31/01/2027 · số dư lấy từ số dư theo đối tượng'),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/dòng lương đã ẩn/)).not.toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByRole('combobox', { name: 'Đối tác' })).toHaveValue(
         'DT00150 · Công ty TNHH Sông Hồng',
@@ -343,6 +344,17 @@ describe('SubLedgerPage', () => {
           'NV0012 · Nguyễn Văn An',
         ),
       );
+    });
+
+    it('says that the hidden pay of every employee is in it, not whose balances it has (QT-59 d)', async () => {
+      serveLedger({ ...subLedgerFixture, party: AN, includesHiddenPay: true });
+      renderPage(`?account=acc-331&employee=${AN.id}&${JANUARY}`);
+
+      expect(await screen.findByText('Gồm dòng lương đã ẩn của mọi nhân viên')).toBeInTheDocument();
+      expect(
+        screen.getByText('01/01/2027 – 31/01/2027 · từ đầu kỳ 01/2027 tới cuối kỳ 01/2027'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/số dư lấy từ số dư theo đối tượng/)).not.toBeInTheDocument();
     });
 
     it('shows no balance under a department: only movements and their sum (UC 4.7, 4a)', async () => {

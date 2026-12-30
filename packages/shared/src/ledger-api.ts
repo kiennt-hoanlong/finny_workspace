@@ -208,6 +208,12 @@ export interface IAccountLedger {
   totalDebit: number;
   totalCredit: number;
   closingBalance: ISidedAmount | null;
+  /**
+   * It has the pay lines the reader may not see of every employee, though an employee, a department
+   * or a project was asked for: those filters never narrow such lines (QT-59 d), nor the balances
+   * they are in. The answer is the same whoever was asked for: it does not tell whose they are.
+   */
+  includesHiddenPay: boolean;
 }
 
 /**

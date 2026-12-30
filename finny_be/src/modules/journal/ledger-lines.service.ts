@@ -51,6 +51,12 @@ const IN_THE_BOOKS = {
   status: { in: [...ON_BOOK_ENTRY_STATUSES] },
 } satisfies Prisma.JournalEntryWhereInput;
 
+/** The entries the MISA version has as their original does. */
+const FOLLOWED_IN_MISA = {
+  ...IN_THE_BOOKS,
+  NOT: { misaVersion: { isEdited: true } },
+} satisfies Prisma.JournalEntryWhereInput;
+
 /** `payOriginOf` as a condition. */
 const PAYROLL_IMPORT = {
   OR: [{ origin: EJournalEntryOrigin.PayrollImport }, { payrollSourceMonth: { not: null } }],
@@ -131,6 +137,42 @@ export class LedgerLinesService {
     return rows;
   }
 
+  /**
+   * Whether pay lines are among those of these days; without `from`, of every day until then. For a
+   * reader who may not see them: no filter by person narrows them (`composeFilters`), so the answer
+   * is the same whoever is asked for, and does not tell whose they are.
+   */
+  async holdsPay(
+    tx: TTx,
+    ask: ILedgerLinesAsk,
+    { from, to }: { from?: string; to: string },
+  ): Promise<boolean> {
+    const postingDate = {
+      lte: toDateColumn(to),
+      ...(from === undefined ? {} : { gte: toDateColumn(from) }),
+    };
+    const original = await tx.journalEntryLine.findFirst({
+      where: {
+        ...linesInBooks(ask),
+        ...(ask.version === EBooksVersion.Misa ? { journalEntry: FOLLOWED_IN_MISA } : {}),
+        AND: [...composeFilters(ask, PAYROLL_LINES), PAYROLL_LINES],
+        postingDate,
+      },
+      select: { id: true },
+    });
+    if (original !== null || ask.version !== EBooksVersion.Misa) {
+      return original !== null;
+    }
+    const edited = await tx.misaVersionLine.findFirst({
+      where: {
+        ...linesEdited(ask, postingDate),
+        AND: [...composeFilters(ask, MISA_PAYROLL_LINES), MISA_PAYROLL_LINES],
+      },
+      select: { id: true },
+    });
+    return edited !== null;
+  }
+
   /** Debit less credit of every line before `from` (QT-33: no opening balance is stored). */
   async readOpeningNet(tx: TTx, ask: ILedgerLinesAsk, from: string): Promise<number> {
     const before = toDateColumn(from);
@@ -166,7 +208,7 @@ export class LedgerLinesService {
     const followed = await tx.journalEntryLine.findMany({
       where: {
         ...linesInBooks(ask),
-        journalEntry: { ...IN_THE_BOOKS, NOT: { misaVersion: { isEdited: true } } },
+        journalEntry: FOLLOWED_IN_MISA,
         postingDate,
       },
       take: LEDGER_LINES_MAX + 1,

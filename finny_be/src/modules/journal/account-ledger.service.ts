@@ -46,6 +46,10 @@ const withoutPersonalFilters = (filter: IAccountLedgerFilter): IAccountLedgerFil
   projectId: undefined,
 });
 
+/** Whether one of the filters that never narrow the pay lines a reader may not see is on. */
+const isPersonal = ({ employeeId, departmentId, projectId }: IAccountLedgerFilter): boolean =>
+  [employeeId, departmentId, projectId].some((id) => id !== undefined);
+
 /** The partner a ledger is narrowed to, and every partner whose lines it then holds (QT-37). */
 interface IChosenPartner extends Pick<ICountedPartners, 'countedOf'> {
   party: ILedgerParty;
@@ -127,6 +131,11 @@ export class AccountLedgerService {
             rows.flatMap(({ partner }) => partner?.id ?? []),
           ));
         const named = await this.postingNames.asPosted(tx, rows);
+        // Its balances go back to the first line, so those before its days count too.
+        const { from: firstDay, to: lastDay } = range;
+        const days = openingNet === null ? { from: firstDay, to: lastDay } : { to: lastDay };
+        const includesHiddenPay =
+          !canSeePayroll && isPersonal(asked) && (await this.lines.holdsPay(tx, linesAsk, days));
         const ledger = {
           account,
           party: chosen?.party ?? employee,
@@ -138,6 +147,7 @@ export class AccountLedgerService {
             openingNet,
             q: filter.q,
           }),
+          includesHiddenPay,
         };
         const hasOpenPeriod = await this.scope.hasOpenPeriod(tx, companyId, range);
         return { ledger, filter, hasOpenPeriod };
