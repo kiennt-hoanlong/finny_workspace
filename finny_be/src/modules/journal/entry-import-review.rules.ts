@@ -14,7 +14,11 @@ import {
 import { IEntryImportChoiceIndex } from './entry-import-account.rules';
 import { IEntryImportLookupTable, sortLookupChoices } from './entry-import-choice.rules';
 import { IEntryImportDocument, IEntryImportEntry } from './entry-import-document.rules';
-import { findImportDuplicates, IEntryImportMergeContext } from './entry-import-duplicate.rules';
+import {
+  composeDuplicatesKey,
+  findImportDuplicates,
+  IEntryImportMergeContext,
+} from './entry-import-duplicate.rules';
 import { IEntryImportCalendar, postingDayOf } from './entry-import-fault.rules';
 import { IEntryImportCheckedRow, IEntryImportRowAsk } from './entry-import-row.rules';
 import type { IPostingAccount } from './ledger-catalog.service';
@@ -204,6 +208,7 @@ export const composeEntryImportReview = (
     asks: composeAsks(taken, misaAccountNames),
     matches: composeMatches(taken, misaAccountNames),
     duplicates,
+    duplicatesKey: composeDuplicatesKey(documents, context.known),
     reminders: taken
       .flatMap(({ rows, reminders }) => [...rows.flatMap((row) => row.reminders), ...reminders])
       .sort((a, b) => a.rowNo - b.rowNo),

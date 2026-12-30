@@ -258,6 +258,9 @@ class EntryImportReviewDto implements IEntryImportReview {
   @ApiProperty({ type: [EntryImportDuplicateDto] })
   duplicates!: EntryImportDuplicateDto[];
 
+  @ApiProperty({ description: 'Of the entries behind `duplicates`: for `POST /entry-imports`' })
+  duplicatesKey!: string;
+
   @ApiProperty({ type: [EntryImportReminderDto] })
   reminders!: EntryImportReminderDto[];
 

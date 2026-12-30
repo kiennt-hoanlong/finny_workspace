@@ -356,8 +356,12 @@ export const entryImportApi = (app: ITestApp, clerk: IClerk) => {
     app.api.post(`/entry-imports/checks/${checkId}/review`, { ...as(), body: choices });
   const errorRows = (checkId: string, choices: object = NO_CHOICES): Promise<IReply> =>
     app.api.post(`/entry-imports/checks/${checkId}/error-rows`, { ...as(), body: choices });
-  const create = (checkId: string, choices: object = NO_CHOICES): Promise<IReply> =>
-    app.api.post('/entry-imports', { ...as(), body: { checkId, choices } });
+  const create = (
+    checkId: string,
+    choices: object = NO_CHOICES,
+    duplicatesKey?: string,
+  ): Promise<IReply> =>
+    app.api.post('/entry-imports', { ...as(), body: { checkId, choices, duplicatesKey } });
   return {
     upload,
     review,

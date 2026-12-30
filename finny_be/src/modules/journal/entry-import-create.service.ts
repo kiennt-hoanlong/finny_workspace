@@ -34,7 +34,7 @@ export class EntryImportCreateService {
 
   async create(
     request: IJournalRequest,
-    { checkId, choices }: ICreateEntryImportInput,
+    { checkId, choices, duplicatesKey }: ICreateEntryImportInput,
   ): Promise<IMadeEntryImport> {
     const { user, audit, path } = request;
     const actor: IDraftActor = {
@@ -58,7 +58,7 @@ export class EntryImportCreateService {
           return { result: await this.answerMade(tx, file.id, actor), auditEntries: [] };
         }
         const plan = await this.plans.lock(tx, actor.companyId, rows, choices);
-        if (plan.isStale) {
+        if (plan.isStale || (duplicatesKey ?? plan.duplicatesKey) !== plan.duplicatesKey) {
           throw entryImportErrors.stale();
         }
         const { made, auditEntries } = await this.writer.write(tx, actor, file.id, plan);

@@ -1,6 +1,10 @@
 import { IEntryImportChoiceIndex } from './entry-import-account.rules';
 import { IEntryImportDocument, IEntryImportEntry } from './entry-import-document.rules';
-import { findImportDuplicates, IEntryImportMergeContext } from './entry-import-duplicate.rules';
+import {
+  composeDuplicatesKey,
+  findImportDuplicates,
+  IEntryImportMergeContext,
+} from './entry-import-duplicate.rules';
 
 /** An entry of the file whose rows go into a draft that is there (2k). */
 export interface IMergedImportEntry {
@@ -17,6 +21,8 @@ export interface IEntryImportPlan {
   skipped: IEntryImportDocument[];
   /** A draft that was chosen takes the rows no more: somebody acted on it since the check. */
   isStale: boolean;
+  /** `IEntryImportReview.duplicatesKey`, as the books are now. */
+  duplicatesKey: string;
 }
 
 const isTaken = ({ faults, openAsks }: IEntryImportDocument): boolean =>
@@ -42,5 +48,6 @@ export const planEntryImport = (
     merged,
     skipped: documents.filter((document) => !isTaken(document)),
     isStale: entries.some(({ rowNo }) => choices.mergeOf.has(rowNo)),
+    duplicatesKey: composeDuplicatesKey(documents, context.known),
   };
 };

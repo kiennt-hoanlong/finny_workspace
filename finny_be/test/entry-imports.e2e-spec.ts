@@ -163,6 +163,7 @@ describe('Entry imports: the check of a file (e2e)', () => {
         asks: [],
         matches: [sideOf('1121', EEntrySide.Credit), sideOf('331', EEntrySide.Debit)],
         duplicates: [],
+        duplicatesKey: expect.any(String) as string,
         reminders: [],
         unkeptChoices: [],
         unusedValues: [],

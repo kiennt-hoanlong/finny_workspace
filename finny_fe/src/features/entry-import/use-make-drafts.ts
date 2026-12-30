@@ -17,7 +17,7 @@ import type { ICreateEntryImportInput, IMadeEntryImport } from '@finny/shared';
 interface IMakeDraftsOptions {
   /** Runs before the import opens. */
   onMade: () => void;
-  /** Refused, as somebody acted on the file or on a draft chosen to take rows (3c, 2k). */
+  /** Refused, as somebody acted on the file, on a number of it or on a draft that takes rows (3c, 2k). */
   onOutdated: () => Promise<void>;
 }
 

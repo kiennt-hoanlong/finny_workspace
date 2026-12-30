@@ -102,7 +102,11 @@ export const useEntryCheck = (checkId: string) => {
     /** Leaving the page would lose something the user chose. */
     hasChoices: hasChosen || !isLookupSaved,
     /** What "Lập bút toán Nháp" and "Tải tệp lỗi" send: what the page says is what is made. */
-    input: { checkId, choices: { ...made, merges: confirmed } },
+    input: {
+      checkId,
+      choices: { ...made, merges: confirmed },
+      duplicatesKey: review?.duplicatesKey,
+    },
   };
 };
 

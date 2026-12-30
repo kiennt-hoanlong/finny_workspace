@@ -118,6 +118,7 @@ const reviewSchema = z.object({
   asks: z.array(accountAskSchema),
   matches: z.array(matchedAccountSchema),
   duplicates: z.array(duplicateSchema),
+  duplicatesKey: z.string(),
   reminders: z.array(findingSchema(z.enum(EEntryImportReminderCode))),
   unkeptChoices: z.array(
     z.object({

@@ -18,6 +18,7 @@ import {
   IsArray,
   IsBoolean,
   IsDefined,
+  IsHash,
   IsIn,
   IsInt,
   IsOptional,
@@ -116,6 +117,11 @@ export class CreateEntryImportDto implements ICreateEntryImportInput {
   @ValidateNested()
   @Type(() => EntryImportChoicesDto)
   choices!: EntryImportChoicesDto;
+
+  @ApiPropertyOptional({ description: 'Of the review the user saw' })
+  @IsOptional()
+  @IsHash('sha256')
+  duplicatesKey?: string;
 }
 
 /** The body of `POST /entry-imports/:id/post`: the import as the dialog showed it. */

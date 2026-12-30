@@ -667,8 +667,8 @@ export const EApiErrorCode = {
   /** No such import at the company the session works in. */
   EntryImportNotFound: 'ENTRY_IMPORT_NOT_FOUND',
   /**
-   * MSG-CHUNG-04: someone else made the import of the file, or acted on the import or on a draft
-   * chosen to take rows, after it was read.
+   * MSG-CHUNG-04: someone else made the import of the file, or an entry with a number of it, or acted
+   * on the import or on a draft chosen to take rows, after it was read.
    */
   EntryImportStale: 'ENTRY_IMPORT_STALE',
   /**

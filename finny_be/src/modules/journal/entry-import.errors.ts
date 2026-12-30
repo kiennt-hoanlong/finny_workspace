@@ -69,6 +69,6 @@ export const entryImportErrors = {
     new AppException(
       HttpStatus.CONFLICT,
       EApiErrorCode.EntryImportStale,
-      'Somebody else acted on the import, or on a draft it adds to, since it was read',
+      'Somebody else acted on the import, on a draft it adds to or on a number of its file since',
     ),
 };

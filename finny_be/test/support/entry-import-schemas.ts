@@ -111,6 +111,7 @@ export const entryImportReviewSchema = z.strictObject({
       mergedInto: z.uuid().nullable(),
     }),
   ),
+  duplicatesKey: z.string().length(64),
   reminders: z.array(findingSchema(z.enum(EEntryImportReminderCode))),
   unkeptChoices: z.array(
     z.strictObject({

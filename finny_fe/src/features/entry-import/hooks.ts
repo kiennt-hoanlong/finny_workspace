@@ -80,8 +80,8 @@ export const useEntryImportReviewQuery = (
 
 /**
  * Reads the check on screen again once "Lập bút toán Nháp" was refused as out of date: a draft chosen
- * to take rows may take none any more. The import somebody else made of the file meanwhile is not
- * opened: the refusal is told first (3c).
+ * to take rows may take none any more, or a number of the file have an entry of its own by now. The
+ * import somebody else made of the file meanwhile is not opened: the refusal is told first (3c).
  */
 export const useReadReviewAgain = (input: ICreateEntryImportInput) => {
   const queryClient = useQueryClient();

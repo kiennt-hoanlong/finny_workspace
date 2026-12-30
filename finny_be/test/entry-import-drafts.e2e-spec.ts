@@ -19,6 +19,7 @@ import { createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
+  entryImportCheckAnswerSchema,
   entryImportDetailSchema,
   entryImportErrorFileSchema,
   entryImportListEntrySchema,
@@ -301,6 +302,42 @@ describe('Entry imports: the drafts made of a file (e2e)', () => {
       expect([await app.prisma.entryImport.count(), await app.prisma.journalEntry.count()]).toEqual(
         [1, 1],
       );
+    });
+  });
+
+  describe('2k: a number that gets an entry of its own while the check is open', () => {
+    const readKey = async (checkId: string): Promise<string> => {
+      const { review } = entryImportCheckAnswerSchema.parse((await api.review(checkId)).data);
+      if (review === null) throw new Error('the file has made its import');
+      return review.duplicatesKey;
+    };
+
+    it('makes nothing until the page has told of it', async () => {
+      const colleague = entryImportApi(app, await openCashier([View, Create]));
+      const checkId = await openEntryCheck(api, [PC00001]);
+      const shown = await readKey(checkId);
+      // The same file, taken in by a colleague.
+      await makeEntryImport(colleague, [PC00001]);
+
+      const late = await api.create(checkId, NO_CHOICES, shown);
+
+      expect([late.status, late.code]).toEqual([409, EApiErrorCode.EntryImportStale]);
+      expect(await app.prisma.entryImport.count()).toBe(1);
+
+      const told = await api.create(checkId, NO_CHOICES, await readKey(checkId));
+
+      expect(told.status).toBe(201);
+      expect(await app.prisma.journalEntry.count()).toBe(2);
+    });
+
+    it('goes on when a draft the page told of was posted meanwhile', async () => {
+      const typed = await typePayment(app, books);
+      const checkId = await openEntryCheck(api, [PC00001]);
+      const shown = await readKey(checkId);
+      const { status } = await journalApi(app.api, books.accountant).post(typed.id, typed.version);
+      expect(status).toBe(200);
+
+      expect((await api.create(checkId, NO_CHOICES, shown)).status).toBe(201);
     });
   });
 

@@ -386,6 +386,7 @@ describe('EntryImportCheckPage', () => {
       expect(sent).toEqual([
         {
           checkId: 'eic-1',
+          duplicatesKey: 'key-of-pc4',
           choices: {
             misaAccounts: [],
             accounts: [],
@@ -519,6 +520,47 @@ describe('EntryImportCheckPage', () => {
         [{ rowNo: 5, journalEntryId: 'je-draft-pc4' }],
         [],
       ]);
+    });
+
+    it('makes nothing until it has told of a number taken meanwhile (2k)', async () => {
+      const [duplicate] = entryImportReviewFixture.duplicates;
+      if (!duplicate) throw new Error('the check of 07/2025 has a number of a draft');
+      const posted = { ...duplicate, drafts: [], postedEntryNumbers: ['BT-2025-00012'] };
+      let isTaken = false;
+      const sent: ICreateEntryImportInput[] = [];
+      server.use(
+        http.post(REVIEW_URL, () =>
+          HttpResponse.json({
+            entryImportId: null,
+            review: {
+              ...entryImportReviewFixture,
+              duplicates: isTaken ? [posted] : [],
+              duplicatesKey: isTaken ? 'one' : 'none',
+            },
+          }),
+        ),
+        http.post<never, ICreateEntryImportInput>(IMPORTS_URL, async ({ request }) => {
+          sent.push(await request.json());
+          if (isTaken) return HttpResponse.json(madeEntryImportFixture, { status: 201 });
+          isTaken = true;
+          return HttpResponse.json({ code: EApiErrorCode.EntryImportStale }, { status: 409 });
+        }),
+      );
+      const { router } = await renderCheck();
+
+      await userEvent.click(makeButton());
+
+      expect(await screen.findByText(DONE_BY_ANOTHER)).toBeInTheDocument();
+      expect(
+        await screen.findByText(/số chứng từ PC00004 .* bút toán BT-2025-00012 đã ghi sổ/),
+      ).toBeInTheDocument();
+
+      await userEvent.click(makeButton());
+
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/ledger/entry-imports/ei-2025-07'),
+      );
+      expect(sent.map(({ duplicatesKey }) => duplicatesKey)).toEqual(['none', 'one']);
     });
 
     describe('when the answer never came', () => {
