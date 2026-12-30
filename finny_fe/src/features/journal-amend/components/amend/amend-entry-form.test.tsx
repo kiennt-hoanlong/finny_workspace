@@ -398,6 +398,8 @@ describe('AmendEntryForm of a reversal (UC 4.5)', () => {
 
   it('dates its document the day it is posted on, and lets no one else do it', async () => {
     const sent = keepSent();
+    // Another date may move a due date: the save reads where each account takes it from.
+    server.use(http.get('*/accounts', () => HttpResponse.json([])));
     await openForm();
     const documentDate = screen.getByRole('textbox', { name: 'Ngày chứng từ' });
     expect(documentDate).toBeDisabled();
