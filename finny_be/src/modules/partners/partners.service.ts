@@ -496,9 +496,10 @@ export class PartnersService {
 
   /**
    * QT-36: the partners the list shows under these filters, "Ngày tạo" included, for "Xuất ra
-   * Excel". A code is on one line, as MISA knows a partner by it: the one of the partner kept, once it
-   * took the code of the partner merged into it. The export is a line of the audit log, with its
-   * filters and how many it held. An administrator gets a person's tax code masked (QT-34 b).
+   * Excel". A code is on one line, as MISA knows a partner by it. The code of a merged partner that
+   * the one kept took over is on the line of the partner kept, and on none when the filters leave that
+   * partner out. The export is a line of the audit log, with its filters and how many it held. An
+   * administrator gets a person's tax code masked (QT-34 b).
    */
   async exportRows(
     query: PartnerExportQueryDto,
@@ -518,23 +519,27 @@ export class PartnersService {
       }
       const found = await tx.partner.findMany({
         where: { id: { in: asked.map(({ id }) => id) }, ...LIVE_PARTNER },
-        select: PARTNER_EXPORT_SELECT,
+        select: { ...PARTNER_EXPORT_SELECT, mergedInto: { select: { code: true } } },
         orderBy: orderByCode(ESortDirection.Asc),
       });
-      const partners = found.filter(({ code }, index) => code !== found[index - 1]?.code);
+      const rows = found.flatMap(({ mergedInto, groups, taxCode, ...partner }, index) => {
+        const isRepeated = partner.code === found[index - 1]?.code;
+        if (isRepeated || partner.code === mergedInto?.code) return [];
+        return {
+          ...partner,
+          taxCode:
+            masksPersons && taxCode !== null ? maskPersonNumber(partner.kind, taxCode) : taxCode,
+          groups: groups.map(({ group }) => group),
+        };
+      });
       await this.audit.record(
         tx,
         context,
         partnerAuditEntry(EAuditAction.Export, EAuditObjectType.Partner, null, {
-          after: { filters: { ...query }, rowCount: partners.length },
+          after: { filters: { ...query }, rowCount: rows.length },
         }),
       );
-      return partners.map(({ groups, taxCode, ...partner }) => ({
-        ...partner,
-        taxCode:
-          masksPersons && taxCode !== null ? maskPersonNumber(partner.kind, taxCode) : taxCode,
-        groups: groups.map(({ group }) => group),
-      }));
+      return rows;
     });
   }
 

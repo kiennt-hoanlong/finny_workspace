@@ -905,7 +905,10 @@ describe('PartnerBankAccountCard', () => {
       await screen.findByText('Đã dùng lại tài khoản Techcombank, số cuối 0123'),
     ).toBeVisible();
     expect(screen.queryByText('Tài khoản mặc định là Techcombank, số cuối 0123')).toBeNull();
-    expect(cellTexts(await findRow('Techcombank')).slice(4, 6)).toEqual(['', 'Đang dùng']);
+    expect(cellTexts(await findRow('Techcombank')).slice(4, 6)).toEqual([
+      'Đặt làm mặc định',
+      'Đang dùng',
+    ]);
   });
 
   it('says that the CEO was told, once the partner is in the books (UC 4.5 steps 3 and 5)', async () => {
@@ -2156,7 +2159,8 @@ describe('PartnerBankAccountCard for the cells of the user (QT-19 d, e)', () => 
   /** What a row offers: its links on a desktop, the items of "…" on a tablet. */
   const readActions = async (width: number, account: string): Promise<(string | null)[]> => {
     if (width === 1440) {
-      const row = screen.getByRole('row', { name: new RegExp(account) });
+      // The cells name the row: the bank and the number, without the dot between them.
+      const row = screen.getByRole('row', { name: new RegExp(account.replace(' · ', ' ')) });
       return within(row)
         .getAllByRole('button')
         .map(({ textContent }) => textContent);
@@ -2167,9 +2171,13 @@ describe('PartnerBankAccountCard for the cells of the user (QT-19 d, e)', () => 
     return names;
   };
 
-  it.each([1440, 768])(
+  // On a desktop "Make default" stands in the column of the flag, before the links of the end.
+  it.each([
+    [1440, ['Make default', 'Edit']],
+    [768, ['Edit', 'Make default']],
+  ])(
     'offers "Add account", "Edit" and "Make default" for Update alone, at %ipx',
-    async (width) => {
+    async (width, actions) => {
       signInWith(fin03Cells(EPermissionAction.Update));
       serveAccounts([partnerBankAccountFixture, secondAccount]);
       stubViewportWidth(width);
@@ -2177,7 +2185,7 @@ describe('PartnerBankAccountCard for the cells of the user (QT-19 d, e)', () => 
 
       await findAccounts();
       expect(screen.getByRole('button', { name: 'Add account' })).toBeInTheDocument();
-      await expect(readActions(width, TCB)).resolves.toEqual(['Edit', 'Make default']);
+      await expect(readActions(width, TCB)).resolves.toEqual(actions);
     },
   );
 

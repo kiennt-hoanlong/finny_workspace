@@ -135,31 +135,67 @@ describe('FIN-03 QT-36: the directory exported for MISA', () => {
     ]);
   });
 
-  it('writes a code on one line, the one of the partner kept that took it over (QT-01)', async () => {
-    const merged = await app.prisma.partner.findFirstOrThrow({ where: { code: 'NCC-01' } });
-    const kept = await app.prisma.partner.findFirstOrThrow({ where: { code: 'NCC-05' } });
-    await app.prisma.partner.update({
-      where: { id: merged.id },
-      data: { status: EPartnerStatus.Merged, mergedIntoId: kept.id },
-    });
-    await app.prisma.partner.update({ where: { id: kept.id }, data: { code: 'NCC-01' } });
+  describe('once a partner was merged into another (QT-01)', () => {
+    /** Merges NCC-01, of January, into the partner of `keptCode`. */
+    const mergeInto = async (keptCode: string): Promise<{ keptId: string; mergedId: string }> => {
+      const { id: mergedId } = await app.prisma.partner.findFirstOrThrow({
+        where: { code: 'NCC-01' },
+      });
+      const { id: keptId } = await app.prisma.partner.findFirstOrThrow({
+        where: { code: keptCode },
+      });
+      await app.prisma.partner.update({
+        where: { id: mergedId },
+        data: { status: EPartnerStatus.Merged, mergedIntoId: keptId },
+      });
+      return { keptId, mergedId };
+    };
 
-    const rows = exportRowSchema.array().parse((await exportAs(accountant)).data);
+    /** The partner kept takes the code of the one merged into it (UC 4.10 3a). */
+    const takeOver = (keptId: string) =>
+      app.prisma.partner.update({ where: { id: keptId }, data: { code: 'NCC-01' } });
 
-    expect(rows.map(({ code, name }) => [code, name])).toEqual([['NCC-01', 'Nguyễn Văn An']]);
-    const { after } = await app.prisma.auditLog.findFirstOrThrow({
-      where: { action: EAuditAction.Export, objectType: EAuditObjectType.Partner },
+    const readLines = async (): Promise<string[][]> =>
+      exportRowSchema
+        .array()
+        .parse((await exportAs(accountant)).data)
+        .map(({ code, name }) => [code, name]);
+
+    it('writes the code on one line, the one of the partner kept that took it over', async () => {
+      const { keptId, mergedId } = await mergeInto('NCC-05');
+      await takeOver(keptId);
+
+      expect(await readLines()).toEqual([['NCC-01', 'Nguyễn Văn An']]);
+
+      const { after } = await app.prisma.auditLog.findFirstOrThrow({
+        where: { action: EAuditAction.Export, objectType: EAuditObjectType.Partner },
+      });
+      expect(after).toMatchObject({ rowCount: 1 });
+      // The list has both, the partner kept first, whichever page each is on.
+      const pages = await Promise.all(
+        [1, 2].map((page) =>
+          app.api.get(`/partners?${JANUARY}&limit=1&page=${page}`, as(accountant)),
+        ),
+      );
+      expect(
+        pages
+          .map(({ data }) => partnerListItemSchema.array().parse(data))
+          .map(([item]) => item?.id),
+      ).toEqual([keptId, mergedId]);
     });
-    expect(after).toMatchObject({ rowCount: 1 });
-    // The list has both, the partner kept first, whichever page each is on.
-    const pages = await Promise.all(
-      [1, 2].map((page) =>
-        app.api.get(`/partners?${JANUARY}&limit=1&page=${page}`, as(accountant)),
-      ),
-    );
-    expect(
-      pages.map(({ data }) => partnerListItemSchema.array().parse(data)).map(([item]) => item?.id),
-    ).toEqual([kept.id, merged.id]);
+
+    it('writes no line for the code when the partner kept that took it is of other days (d)', async () => {
+      const { keptId } = await mergeInto('KH-00');
+      // The code is still the merged partner's: the books of the month may name it.
+      expect(await readLines()).toEqual([
+        ['NCC-01', 'Cty Sao Mai'],
+        ['NCC-05', 'Nguyễn Văn An'],
+      ]);
+
+      await takeOver(keptId);
+
+      expect(await readLines()).toEqual([['NCC-05', 'Nguyễn Văn An']]);
+    });
   });
 
   it('is for the Export cell, masks a person to an administrator, and takes only real days', async () => {

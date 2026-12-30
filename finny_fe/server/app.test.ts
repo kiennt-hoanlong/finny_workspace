@@ -12,7 +12,7 @@ import {
 } from '@finny/shared';
 import { delay, http, HttpResponse } from 'msw';
 
-import { OWN_UPLOAD_HEADER } from '@/lib/endpoints';
+import { FILE_UPLOAD_PATHS, OWN_UPLOAD_HEADER } from '@/lib/endpoints';
 import { server } from '@/test-utils/msw';
 
 import { createApp } from './app';
@@ -643,15 +643,7 @@ describe('/api/backend/*', () => {
       expect(received).toEqual({ name: 'hop-dong.pdf', bytes });
     });
 
-    it.each([
-      '/fiscal-years/attachments/upload',
-      '/cash-sources/attachments/upload',
-      '/partners/attachments/upload',
-      '/approvals/attachments/upload',
-      '/accounting-regulations/attachments/upload',
-      '/balance-reconciliation/attachments/upload',
-      '/entry-imports/checks',
-    ])('reaches the backend at the upload route %s of a form that is no entry', async (route) => {
+    it.each(FILE_UPLOAD_PATHS)('reaches the backend at the upload route %s', async (route) => {
       let received: string | null = null;
       server.use(
         http.post(`${API}${route}`, async ({ request }) => {

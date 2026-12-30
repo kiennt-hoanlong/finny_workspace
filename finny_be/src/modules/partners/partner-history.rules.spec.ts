@@ -569,6 +569,7 @@ describe('partner history rules (FIN-03 UC 4.3 step 3)', () => {
       COMPANY: ['co-hl', 'co-mdr'],
       GROUP: ['g-vt', 'g-dv'],
       BANK: ['b-vcb'],
+      FILE: [],
     });
     expect(accountIds).toEqual([]);
   });
