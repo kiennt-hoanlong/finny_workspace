@@ -1,4 +1,9 @@
-import { EBooksVersion, ELedgerPartnerCode, ELedgerPartnerScope } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EBooksVersion,
+  ELedgerPartnerCode,
+  ELedgerPartnerScope,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -232,6 +237,21 @@ describe('AccountLedgerPrintButton (UC 4.7 bước 7)', () => {
     const table = await pressPrint();
 
     expect(rowsOf(table)[2]?.[2]).toBe('Nhân viên (đã ẩn)');
+  });
+
+  it('says what to narrow when the ledger has too many lines to print', async () => {
+    server.use(
+      http.post('*/ledger/accounts/:accountId/prints', () =>
+        HttpResponse.json({ code: EApiErrorCode.LedgerRangeTooWide }, { status: 422 }),
+      ),
+    );
+    renderButton();
+    await userEvent.click(await screen.findByRole('button', { name: 'In' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Sổ của khoảng ngày này có hơn 2.000 dòng. Hãy thu hẹp khoảng ngày.',
+    );
+    expect(window.print).not.toHaveBeenCalled();
   });
 
   it('waits for an account to print', async () => {

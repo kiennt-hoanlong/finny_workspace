@@ -64,7 +64,12 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
         title={kind === 'sub' ? t('subLedger.title') : t('generalLedger.title')}
         actions={
           <>
-            <AccountLedgerPrintButton kind={kind} partnerCode={partnerCode} request={request} />
+            <AccountLedgerPrintButton
+              kind={kind}
+              partnerCode={partnerCode}
+              // One with too many lines, or that cannot be read, has nothing to put on paper.
+              request={ledger.isSuccess && !ledger.isPlaceholderData ? request : null}
+            />
             <Button
               disabled={request === null || exporter.isExporting}
               onClick={() => request && exporter.start(toAccountLedgerExport(request, partnerCode))}

@@ -1,10 +1,12 @@
 import { useRef } from 'react';
 
+import { EApiErrorCode, LEDGER_LINES_MAX } from '@finny/shared';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { useBookPrint } from '@/features/journal-book';
 import { saveBlob } from '@/lib';
+import { formatVnNumber } from '@mindra-ui';
 
 import {
   exportAccountLedger,
@@ -77,18 +79,28 @@ export const useAccountLedgerExport = (): ILedgerExport<TAccountLedgerExportRequ
   useLedgerExport(exportAccountLedger);
 
 /** "In" of the ledger on screen (UC 4.7 bước 7), `q` and the codes of the partners included. */
-export const useAccountLedgerPrint = () => useBookPrint(printAccountLedger);
+export const useAccountLedgerPrint = () => {
+  const { t } = useTranslation('ledger');
+  const max = formatVnNumber(LEDGER_LINES_MAX, 0);
+  return useBookPrint(printAccountLedger, {
+    [EApiErrorCode.LedgerRangeTooWide]: t('ledger.tooWideHint', { max }),
+  });
+};
 
 /** "In" of the trial balance on screen (UC 4.8 bước 7). */
 export const useTrialBalancePrint = () => {
   const { t } = useTranslation('journalBook');
-  return useBookPrint(printTrialBalance, t('print.journal.empty'));
+  return useBookPrint(printTrialBalance, {
+    [EApiErrorCode.BookPrintEmpty]: t('print.journal.empty'),
+  });
 };
 
 /** "In" of the balances by party on screen (UC 4.8 bước 7). */
 export const usePartyBalancesPrint = () => {
   const { t } = useTranslation('journalBook');
-  return useBookPrint(printPartyBalances, t('print.journal.empty'));
+  return useBookPrint(printPartyBalances, {
+    [EApiErrorCode.BookPrintEmpty]: t('print.journal.empty'),
+  });
 };
 
 /** "Xuất Excel" of the trial balance on screen. */

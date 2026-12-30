@@ -4,7 +4,7 @@ import { BOOK_PRINT_ROWS_MAX, EApiErrorCode } from '@finny/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextWithCode, hasErrorCode } from '@/lib';
+import { getErrorTextWithCode, hasErrorCode, isApiError } from '@/lib';
 import { formatVnNumber, useToast } from '@mindra-ui';
 
 import { printCancelledEntries, printGeneralJournal, printJournalEntry } from './api';
@@ -31,12 +31,12 @@ export interface IBookPrintJob<TInput, TPrint> {
 
 /**
  * The server puts the print on record and answers what it holds; one it refused, or could not put on
- * record, does not happen, and the corner of the screen says why. `emptyText`: for a book that may
- * have nothing to print.
+ * record, does not happen, and the corner of the screen says why. `refusals`: what the book says of
+ * its own to a code, such as that it has nothing to print.
  */
 export const useBookPrint = <TInput, TPrint>(
   send: (input: TInput) => Promise<TPrint>,
-  emptyText?: string,
+  refusals: Partial<Record<EApiErrorCode, string>> = {},
 ): IBookPrintJob<TInput, TPrint> => {
   const { t } = useTranslation(['journalBook', 'common']);
   const { showToast } = useToast();
@@ -50,7 +50,8 @@ export const useBookPrint = <TInput, TPrint>(
   });
 
   const getText = (error: Error): string => {
-    if (emptyText && hasErrorCode(error, EApiErrorCode.BookPrintEmpty)) return emptyText;
+    const ownText = isApiError(error) ? refusals[error.code] : undefined;
+    if (ownText) return ownText;
     if (hasErrorCode(error, EApiErrorCode.BookPrintTooLong)) {
       return t('print.tooLong', { max: formatVnNumber(BOOK_PRINT_ROWS_MAX, 0) });
     }
@@ -78,7 +79,9 @@ export const useGeneralJournalPrint = (): IBookPrintJob<
   IGeneralJournalPrint
 > => {
   const { t } = useTranslation('journalBook');
-  return useBookPrint(printGeneralJournal, t('print.journal.empty'));
+  return useBookPrint(printGeneralJournal, {
+    [EApiErrorCode.BookPrintEmpty]: t('print.journal.empty'),
+  });
 };
 
 /** "In phiếu kế toán" of one entry (UC 4.7 bước 9). */
@@ -93,5 +96,7 @@ export const useCancelledEntriesPrint = (): IBookPrintJob<
   ICancelledEntriesPrint
 > => {
   const { t } = useTranslation('journalBook');
-  return useBookPrint(printCancelledEntries, t('print.cancelled.empty'));
+  return useBookPrint(printCancelledEntries, {
+    [EApiErrorCode.BookPrintEmpty]: t('print.cancelled.empty'),
+  });
 };
