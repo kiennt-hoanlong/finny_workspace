@@ -285,28 +285,17 @@ Chưa chạy các câu lệnh này thì bản mới vẫn bỏ qua đúng nhân 
 
 ### Sau khi quay về bản backend trước `20261230140000_fin13_payroll_source_month` rồi lên lại
 
-Từ migration này, bút toán sinh ra từ một bút toán lương nhập bù (bút toán đảo, bản "Lập lại bút toán đúng", bản "Nhân bản", kể cả bản chép của bản chép) được che với người không được xem lương từng người, như chính bút toán lương đó (FIN-13, mục "Ai thấy số liệu và dòng lương"). Cột `journal_entries.payrollSourceMonth` giữ tháng lương của bút toán lương đầu tiên. Bản backend trước đó không ghi cột này, nên bút toán đảo hoặc bản chép lập trong lúc nó chạy vẫn hiện mã nhân viên và số tiền cho mọi người có quyền Xem. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Nó chỉ điền dòng còn thiếu (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
+Không phải chạy gì. Từ migration này, bút toán sinh ra từ một bút toán lương nhập bù (bút toán đảo, bản "Lập lại bút toán đúng", bản "Nhân bản", kể cả bản chép của bản chép) được che với người không được xem lương từng người, như chính bút toán lương đó (FIN-13, mục "Ai thấy số liệu và dòng lương"). Cột `journal_entries.payrollSourceMonth` giữ tháng lương của bút toán lương đầu tiên. Bản backend trước đó không ghi cột này, nhưng database tự điền lúc thêm bút toán (trigger `journal_entries_pay_source`), nên bút toán lập trong lúc bản cũ chạy cũng được che khi bản mới lên lại. Riêng trong lúc bản cũ còn chạy thì nó chưa biết che: người có quyền Xem vẫn thấy mã nhân viên và số tiền ở các bút toán đó.
+
+Muốn kiểm thì chạy câu dưới đây trong `psql` (cách mở ở mục trên). Nó đếm bút toán sinh ra từ bút toán lương mà thiếu tháng lương, kết quả phải là 0:
 
 ```sql
-WITH RECURSIVE "made" ("id", "sourceId") AS (
-    SELECT "id", "reversesEntryId" FROM "journal_entries" WHERE "reversesEntryId" IS NOT NULL
-    UNION ALL
-    SELECT "id", "copiedFromEntryId" FROM "journal_entries" WHERE "copiedFromEntryId" IS NOT NULL
-), "about_pay" ("id", "month") AS (
-    SELECT e."id", COALESCE(e."payrollSourceMonth", p."salaryMonth")
-    FROM "journal_entries" AS e
-    LEFT JOIN "payroll_imports" AS p ON p."id" = e."payrollImportId"
-    WHERE e."payrollSourceMonth" IS NOT NULL OR e."payrollImportId" IS NOT NULL
-    UNION
-    SELECT m."id", a."month" FROM "about_pay" AS a JOIN "made" AS m ON m."sourceId" = a."id"
-)
-UPDATE "journal_entries" AS e
-SET "payrollSourceMonth" = a."month"
-FROM "about_pay" AS a
-WHERE a."id" = e."id" AND e."payrollImportId" IS NULL AND e."payrollSourceMonth" IS NULL;
+SELECT count(*)
+FROM "journal_entries" AS e
+JOIN "journal_entries" AS s ON s."id" IN (e."reversesEntryId", e."copiedFromEntryId")
+WHERE e."payrollSourceMonth" IS NULL
+  AND (s."payrollImportId" IS NOT NULL OR s."payrollSourceMonth" IS NOT NULL);
 ```
-
-Câu lệnh lần từ bút toán gốc tới bản chép. Bản chép từ một bút toán nháp đã bị xóa trong lúc bản cũ chạy thì không còn dấu để lần ra.
 
 ### Migration nạp sẵn của FIN-02
 
