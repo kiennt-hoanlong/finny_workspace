@@ -113,9 +113,10 @@ const markSchema = z.object({
 export const payrollImportDetailSchema = importFields
   .extend({
     columnTotals: columnTotalsSchema.nullable(),
-    // The backend of the release before answers without these two.
+    // The backend of the release before answers without these three.
     entryTotals: entryAmountsSchema.nullable().default(null),
     marks: z.array(markSchema).default([]),
+    hasEntryImport: z.boolean().default(false),
     skipped: z.array(skippedEmployeeSchema),
     postedBy: userRefSchema.nullable(),
     postedAt: instantSchema.nullable(),

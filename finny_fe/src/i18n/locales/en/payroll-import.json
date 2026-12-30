@@ -143,6 +143,7 @@
     "cancelReason": "Reason for cancelling: {{reason}}",
     "downloadFile": "Download {{fileName}}",
     "masked": "Amounts are hidden because you may not see individual pay",
+    "hasEntryImport": "This month already has catch-up payroll. Check, so that nothing is booked twice",
     "notFound": {
       "title": "This import was not found at {{company}}",
       "back": "Back to the imports"

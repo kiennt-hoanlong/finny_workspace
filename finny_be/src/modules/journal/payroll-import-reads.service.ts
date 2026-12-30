@@ -15,6 +15,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { findFirstMark } from './employee-posting-name.rules';
 import { EmployeePostingNameService } from './employee-posting-name.service';
+import { EntryImportPayrollService } from './entry-import-payroll.service';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
 import { IEntryViewOptions } from './journal-entry.view';
 import { findEntryMarks } from './payroll-import-mark.rules';
@@ -53,6 +54,7 @@ export class PayrollImportReadsService {
     private readonly access: JournalAccessService,
     private readonly marks: PayrollImportMarksService,
     private readonly postingNames: EmployeePostingNameService,
+    private readonly repeatedPay: EntryImportPayrollService,
   ) {}
 
   /** Route 8.1: newest first. */
@@ -99,7 +101,7 @@ export class PayrollImportReadsService {
   /** Route 8.4. */
   async readDetail(user: IAuthUser, id: string): Promise<IPayrollImportDetail> {
     const companyId = workingCompanyOf(user);
-    const [row, totals, marks, entryRows, options] = await Promise.all([
+    const [row, totals, marks, entryRows, hasEntryImport, options] = await Promise.all([
       this.prisma.payrollImport.findFirst({
         where: { id, companyId },
         select: PAYROLL_IMPORT_DETAIL_SELECT,
@@ -110,6 +112,7 @@ export class PayrollImportReadsService {
         where: { payrollImport: { id, companyId }, journalEntryId: { not: null } },
         select: { amounts: true },
       }),
+      this.repeatedPay.hasEntryImport(this.prisma, companyId, id),
       this.readOptions(user.id, companyId),
     ]);
     if (row === null) {
@@ -117,7 +120,12 @@ export class PayrollImportReadsService {
     }
     return toPayrollImportDetail(
       row,
-      { totals: totals.get(id) ?? NO_ENTRY, marks: findEntryMarks(marks), entryRows },
+      {
+        totals: totals.get(id) ?? NO_ENTRY,
+        marks: findEntryMarks(marks),
+        entryRows,
+        hasEntryImport,
+      },
       options,
     );
   }

@@ -16,10 +16,16 @@ const OWES_PAY = {
   account: { code: { startsWith: PAYABLE_TO_EMPLOYEES } },
 } satisfies Prisma.JournalEntryLineWhereInput;
 
+/** A payroll import in force: one cancelled, or left without an entry, pays nobody. */
+const PAYS_PEOPLE = {
+  status: { not: PayrollImportStatus.CANCELLED },
+  journalEntries: { some: { status: { in: IN_FORCE } } },
+} satisfies Prisma.PayrollImportWhereInput;
+
 /**
  * "Tháng này đã có lương nhập bù, kiểm để tránh ghi hai lần": the pay of a month may come from a
  * payroll file (UC 4.16) and from a file of entries (UC 4.17), and must not be written twice. It is
- * said on both pages, each time they are opened, and stops nothing.
+ * said on the pages of both imports, each time they are opened, and stops nothing.
  */
 @Injectable()
 export class EntryImportPayrollService {
@@ -45,24 +51,25 @@ export class EntryImportPayrollService {
       return false;
     }
     const found = await db.payrollImport.findFirst({
-      where: {
-        companyId,
-        salaryMonth: { in: [...months].map(toDateColumn) },
-        status: { not: PayrollImportStatus.CANCELLED },
-        journalEntries: { some: { status: { in: IN_FORCE } } },
-      },
+      where: { companyId, salaryMonth: { in: [...months].map(toDateColumn) }, ...PAYS_PEOPLE },
       select: { id: true },
     });
     return found !== null;
   }
 
   /**
-   * The other way round, for the page of a payroll import: whether an import of entries in force
-   * owes pay for a month, `YYYY-MM`. One whose rows all went into drafts that were there has no
-   * entry of its own, and is not in force.
+   * The other way round: whether an import of entries owes pay for the month of this payroll import.
+   * One whose rows all went into drafts that were there has no entry of its own, and does not count.
    */
-  async hasEntryImport(db: TTx, companyId: string, salaryMonth: string): Promise<boolean> {
-    const from = firstOfMonth(salaryMonth);
+  async hasEntryImport(db: TTx, companyId: string, payrollImportId: string): Promise<boolean> {
+    const payroll = await db.payrollImport.findFirst({
+      where: { id: payrollImportId, companyId, ...PAYS_PEOPLE },
+      select: { salaryMonth: true },
+    });
+    if (payroll === null) {
+      return false;
+    }
+    const from = fromDateColumn(payroll.salaryMonth);
     const found = await db.journalEntry.findFirst({
       where: {
         companyId,

@@ -174,6 +174,7 @@ const composeDetail = (seed: TImportSeed): IPayrollImportDetail => {
     entryTotals: toEntryAmounts(columnTotals),
     skipped: [],
     marks: [],
+    hasEntryImport: false,
     postedBy: null,
     postedAt: null,
     cancelledBy: null,

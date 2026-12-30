@@ -143,6 +143,7 @@
     "cancelReason": "Lý do hủy: {{reason}}",
     "downloadFile": "Tải tệp {{fileName}}",
     "masked": "Số tiền được ẩn vì bạn không có quyền xem lương cá nhân",
+    "hasEntryImport": "Tháng này đã có lương nhập bù, kiểm để tránh ghi hai lần",
     "notFound": {
       "title": "Không tìm thấy lần nhập này ở {{company}}",
       "back": "Về danh sách lần nhập"

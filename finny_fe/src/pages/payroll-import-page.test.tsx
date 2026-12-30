@@ -278,6 +278,24 @@ describe('PayrollImportPage', () => {
     expect(screen.queryByRole('button', { name: 'Ghi sổ lần nhập' })).not.toBeInTheDocument();
   });
 
+  it('reminds that a file of entries owes pay for the month too (UC 4.16 bước 4)', async () => {
+    const reminder = 'Tháng này đã có lương nhập bù, kiểm để tránh ghi hai lần';
+    serveImport({ ...payrollImportDraftDetailFixture, hasEntryImport: true });
+    const { unmount } = await renderImport('pi-2026-09', [View, Create, Post]);
+
+    expect(screen.getByText(reminder)).toBeInTheDocument();
+    // It stops nothing.
+    expect(screen.getByRole('button', { name: 'Ghi sổ lần nhập' })).toBeEnabled();
+    unmount();
+
+    // The backend of the release before says nothing of it.
+    const { hasEntryImport: _left, ...before } = payrollImportDraftDetailFixture;
+    server.use(http.get('*/payroll-imports/:id', () => HttpResponse.json(before)));
+    await renderImport();
+
+    expect(screen.queryByText(reminder)).not.toBeInTheDocument();
+  });
+
   it('totals each amount column of the file, in the order of the template (UC 4.16 bước 4)', async () => {
     await renderImport();
 

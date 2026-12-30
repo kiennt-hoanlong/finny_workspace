@@ -102,6 +102,7 @@ export const payrollImportDetailSchema = payrollImportSchema.extend({
     }),
   ),
   marks: z.array(markSchema),
+  hasEntryImport: z.boolean(),
   postedBy: userRefSchema.nullable(),
   postedAt: z.iso.datetime().nullable(),
   cancelledBy: userRefSchema.nullable(),
