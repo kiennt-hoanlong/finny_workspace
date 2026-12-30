@@ -60,24 +60,26 @@
     "count": "{{count}} line(s)",
     "maskedParty": "Employee (hidden)",
     "openLedger": "Open the general ledger of account {{account}} for period {{period}}",
+    "field": {
+      "DEBIT": "Debit turnover",
+      "CREDIT": "Credit turnover",
+      "CLOSING": "Closing balance",
+      "FOREIGN": "Foreign currency amounts"
+    },
     "column": {
       "period": "Period",
       "account": "Account",
       "party": "Party",
-      "storedDebit": "Stored debit",
-      "recomputedDebit": "Recomputed debit",
-      "storedCredit": "Stored credit",
-      "recomputedCredit": "Recomputed credit",
-      "storedClosing": "Stored closing",
-      "recomputedClosing": "Recomputed closing",
-      "storedBalance": "Stored balance",
-      "recomputedBalance": "Recomputed balance",
+      "mismatchedFields": "What differs",
+      "pair": "Pair",
+      "stored": "Stored",
+      "recomputed": "Recomputed",
       "difference": "Difference",
       "status": "Status",
       "resolutionStatus": "Resolution status",
       "firstRun": "First found by",
       "lastRun": "Last found by",
-      "note": "Note"
+      "note": "Resolution note"
     }
   },
   "recalculationRun": {

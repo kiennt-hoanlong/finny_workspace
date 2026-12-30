@@ -1,8 +1,10 @@
 import {
   composePermissionCode,
   EAuditModule,
+  EDiscrepancyField,
   EDiscrepancyResolution,
   EDiscrepancyStatus,
+  EEntrySide,
   EPermissionAction,
   EReconciliationRunKind,
   ERunDiscrepancyList,
@@ -84,6 +86,50 @@ const rowsOf = async (name: string): Promise<string[]> => {
     );
 };
 
+/** The rows of a line: one for each pair, the first with what is said of the whole line. */
+const rowsOfLine = (
+  subject: string[],
+  pairs: [debit: string[], credit: string[], closing: string[]],
+  last: string[],
+): string[] => {
+  const names = ['Phát sinh Nợ', 'Phát sinh Có', 'Số dư cuối kỳ'];
+  return pairs.map((amounts, index) => {
+    const isFirst = index === 0;
+    return [
+      ...(isFirst ? subject : subject.map(() => '')),
+      names[index],
+      ...amounts,
+      ...(isFirst ? last : last.map(() => '')),
+    ].join(' | ');
+  });
+};
+
+/** The line of 331 DT00150 (Figma 3424:639299), with what its last columns say. */
+const rowsOf331 = (...last: string[]): string[] =>
+  rowsOfLine(
+    ['01/2027', '331', 'DT00150', 'Phát sinh Có, Số dư cuối kỳ'],
+    [
+      ['0', '0', '0'],
+      ['35.400.000', '35.200.000', '-200.000'],
+      ['35.400.000 Có', '35.200.000 Có', '-200.000'],
+    ],
+    last,
+  );
+
+/** The figures in red of a table of lines, row by row. */
+const redFiguresOf = async (name: string): Promise<string[][]> => {
+  const table = await screen.findByRole('table', { name });
+  return within(table)
+    .getAllByRole('row')
+    .map((row) =>
+      within(row)
+        .queryAllByRole('cell')
+        .filter((cell) => cell.className.includes('mismatch'))
+        .map((cell) => cell.textContent),
+    )
+    .filter((figures) => figures.length > 0);
+};
+
 /** Bước 6: the yellow line of the run of 28/01/2027. */
 const expectOpenRunNotice = (): void => {
   const notice = screen.getByText('Lượt 28/01/2027 có 1 dòng lệch').closest('[role="status"]');
@@ -133,7 +179,7 @@ const recalculate = async (): Promise<void> => {
 };
 
 describe('ReconciliationView', () => {
-  it('opens on the newest run and its lines (Figma 736:356150)', async () => {
+  it('opens on the newest run and its lines, a row for each pair (bước 7; Figma 3424:639299)', async () => {
     signInWith(CONFIRM, mindraFixture);
     renderView();
 
@@ -150,8 +196,21 @@ describe('ReconciliationView', () => {
       'Hằng đêm | 28/01/2027 23:00 | 28/01/2027 23:05 | Hệ thống | Xong | 1',
       'Hằng đêm | 27/01/2027 23:00 | 27/01/2027 23:05 | Hệ thống | Xong | 0',
     ]);
-    expect(await rowsOf(NIGHTLY_LINES)).toEqual([
-      '01/2027 | 331 | DT00150 | 0 | 0 | 35.400.000 | 35.200.000 | 35.400.000 Có | 35.200.000 Có | -200.000 | Chưa xử lý',
+    expect(await rowsOf(NIGHTLY_LINES)).toEqual(rowsOf331('Chưa xử lý', ''));
+    const headers = within(screen.getByRole('table', { name: NIGHTLY_LINES }))
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent);
+    expect(headers).toEqual([
+      'Kỳ',
+      'Tài khoản',
+      'Đối tượng',
+      'Số bị lệch',
+      'Cặp',
+      'Số đang lưu',
+      'Số tính lại',
+      'Chênh lệch',
+      'Trạng thái',
+      'Ghi chú xử lý',
     ]);
     expectOpenRunNotice();
     expect(
@@ -235,22 +294,74 @@ describe('ReconciliationView', () => {
     expect(screen.queryByText(/^Lượt \d{2}.* có \d+ dòng lệch$/)).not.toBeInTheDocument();
   });
 
-  it('marks only the figures that differ on an open line (QT-56)', async () => {
+  it('marks only the pairs that differ (QT-56; Figma 3424:639299)', async () => {
     signInWith(CONFIRM, mindraFixture);
     renderView();
 
-    const table = await screen.findByRole('table', { name: NIGHTLY_LINES });
-    const cellsOfLine = within(within(table).getAllByRole('row')[1] as HTMLElement).getAllByRole(
-      'cell',
-    );
-    const marked = cellsOfLine.filter((cell) => cell.className.includes('mismatch'));
-    expect(marked.map((cell) => cell.textContent)).toEqual([
-      '35.400.000',
-      '35.200.000',
-      '35.400.000 Có',
-      '35.200.000 Có',
-      '-200.000',
+    expect(await redFiguresOf(NIGHTLY_LINES)).toEqual([
+      ['35.400.000', '35.200.000', '-200.000'],
+      ['35.400.000 Có', '35.200.000 Có', '-200.000'],
     ]);
+  });
+
+  it('names what differs when only an amount in a foreign currency does (QT-56 a)', async () => {
+    signInWith(CONFIRM, mindraFixture);
+    const { items, meta } = nightlyRunDetailFixture.discrepancies;
+    const line = {
+      ...items[0],
+      mismatchedFields: [EDiscrepancyField.Foreign],
+      recomputedCredit: 35_400_000,
+      recomputedClosing: { side: EEntrySide.Credit, amount: 35_400_000 },
+      differences: { debit: 0, credit: 0, closing: 0 },
+      difference: 0,
+    };
+    server.use(
+      http.get(RUN_URL, () =>
+        HttpResponse.json({
+          ...nightlyRunDetailFixture,
+          discrepancies: { items: [line], meta },
+        }),
+      ),
+    );
+    renderView();
+
+    expect(await rowsOf(NIGHTLY_LINES)).toEqual(
+      rowsOfLine(
+        ['01/2027', '331', 'DT00150', 'Số nguyên tệ'],
+        [
+          ['0', '0', '0'],
+          ['35.400.000', '35.400.000', '0'],
+          ['35.400.000 Có', '35.400.000 Có', '0'],
+        ],
+        ['Chưa xử lý', ''],
+      ),
+    );
+    expect(await redFiguresOf(NIGHTLY_LINES)).toEqual([]);
+  });
+
+  it('chooses a line by any of its three rows, all lit together, or by its period', async () => {
+    signInWith(CONFIRM, mindraFixture);
+    renderView(`?run=${earlierNightlyRunFixture.id}`);
+    const table = await screen.findByRole('table', {
+      name: 'Dòng chênh lệch của lượt 26/01/2027',
+    });
+    const chosenRows = (): number[] =>
+      within(table)
+        .getAllByRole('row')
+        .flatMap((row, index) => (row.getAttribute('aria-selected') === 'true' ? [index] : []));
+    expect(chosenRows()).toEqual([1, 2, 3]);
+
+    await userEvent.click(within(table).getByRole('cell', { name: '450.000.000 Nợ' }));
+    expect(await screen.findByText('Dòng 1121 · lệch -1.000.000')).toBeInTheDocument();
+    expect(chosenRows()).toEqual([4, 5, 6]);
+
+    await userEvent.click(
+      within(table).getAllByRole('button', { name: '01/2027' })[2] as HTMLElement,
+    );
+    expect(
+      await screen.findByText('Dòng 334 · Nhân viên (đã ẩn) · lệch -500.000'),
+    ).toBeInTheDocument();
+    expect(chosenRows()).toEqual([7, 8, 9]);
   });
 
   it('asks for the note before either button does anything (8a)', async () => {
@@ -415,9 +526,8 @@ describe('ReconciliationView', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Lượt tính lại 29/01/2027 09:12' }),
     ).toBeInTheDocument();
-    expect(await rowsOf('Dòng chênh lệch đã đóng')).toEqual([
-      '01/2027 | 331 | DT00150 | 35.400.000 Có | 35.200.000 Có | -200.000 | Đã xử lý',
-    ]);
+    expect(await rowsOf('Dòng chênh lệch đã đóng')).toEqual(rowsOf331('Đã xử lý'));
+    expect(await redFiguresOf('Dòng chênh lệch đã đóng')).toEqual([]);
     expect(screen.getByText('Đã tính lại từ sổ')).toBeInTheDocument();
     expect(screen.getByText('Nguyễn Thu Hà · 29/01/2027 09:13')).toBeInTheDocument();
   });
@@ -561,9 +671,7 @@ describe('ReconciliationView', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText('Lượt 29/01/2027 có 1 dòng lệch')).not.toBeInTheDocument();
-    expect(await rowsOf('Dòng chênh lệch còn lại')).toEqual([
-      '01/2027 | 331 | DT00150 | 35.400.000 Có | 35.200.000 Có | -200.000 | Chưa xử lý',
-    ]);
+    expect(await rowsOf('Dòng chênh lệch còn lại')).toEqual(rowsOf331('Chưa xử lý'));
     expect(screen.getByText(recalculationRunWithRemainderFixture.id)).toBeInTheDocument();
     expect(screen.queryByText('Kết quả xử lý')).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Ghi chú xử lý' })).not.toBeInTheDocument();
@@ -573,18 +681,46 @@ describe('ReconciliationView', () => {
     signInWith(CONFIRM, mindraFixture);
     renderView(`?run=${earlierNightlyRunFixture.id}`);
 
+    const note = 'Số dư theo đối tượng cộng hai lần bút toán BT-2027-00004, đã báo đội phát triển.';
     expect(await rowsOf('Dòng chênh lệch của lượt 26/01/2027')).toEqual([
-      '01/2027 | 131 | DT00087 | 12.500.000 | 12.000.000 | 0 | 0 | 12.500.000 Nợ | 12.000.000 Nợ | -500.000 | Đã xử lý',
-      '01/2027 | 1121 |  | 80.000.000 | 80.000.000 | 30.000.000 | 30.000.000 | 451.000.000 Nợ | 450.000.000 Nợ | -1.000.000 | Đã xử lý',
-      '01/2027 | 334 | Nhân viên (đã ẩn) | 0 | 0 | 18.500.000 | 18.000.000 | 18.500.000 Có | 18.000.000 Có | -500.000 | Chưa xử lý',
+      ...rowsOfLine(
+        ['01/2027', '131', 'DT00087', 'Phát sinh Nợ, Số dư cuối kỳ'],
+        [
+          ['12.500.000', '12.000.000', '-500.000'],
+          ['0', '0', '0'],
+          ['12.500.000 Nợ', '12.000.000 Nợ', '-500.000'],
+        ],
+        ['Đã xử lý', note],
+      ),
+      ...rowsOfLine(
+        ['01/2027', '1121', '', 'Số dư cuối kỳ'],
+        [
+          ['80.000.000', '80.000.000', '0'],
+          ['30.000.000', '30.000.000', '0'],
+          ['451.000.000 Nợ', '450.000.000 Nợ', '-1.000.000'],
+        ],
+        ['Đã xử lý', ''],
+      ),
+      ...rowsOfLine(
+        ['01/2027', '334', 'Nhân viên (đã ẩn)', 'Phát sinh Có, Số dư cuối kỳ'],
+        [
+          ['0', '0', '0'],
+          ['18.500.000', '18.000.000', '-500.000'],
+          ['18.500.000 Có', '18.000.000 Có', '-500.000'],
+        ],
+        ['Chưa xử lý', ''],
+      ),
+    ]);
+    // Red says which pairs differ, on a closed line as well (Figma 3424:639317).
+    expect((await redFiguresOf('Dòng chênh lệch của lượt 26/01/2027'))[0]).toEqual([
+      '12.500.000',
+      '12.000.000',
+      '-500.000',
     ]);
     expect(screen.getByText('Đã đánh dấu đã xử lý')).toBeInTheDocument();
     expect(screen.getByText('Nguyễn Thu Hà · 27/01/2027 09:05')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Số dư theo đối tượng cộng hai lần bút toán BT-2027-00004, đã báo đội phát triển.',
-      ),
-    ).toBeInTheDocument();
+    // In the column of its line, and whole in the card under the table.
+    expect(screen.getAllByText(note)).toHaveLength(2);
     expect(screen.queryByRole('textbox', { name: 'Ghi chú xử lý' })).not.toBeInTheDocument();
 
     await userEvent.click(
@@ -608,15 +744,16 @@ describe('ReconciliationView', () => {
     expect(screen.queryByRole('button', { name: 'Tính lại số dư từ sổ' })).not.toBeInTheDocument();
   });
 
-  it('lists the lines still open on the second tab (Figma 745:26818)', async () => {
+  it('lists the lines still open on the second tab, with the columns of a run (bước 6)', async () => {
     signInWith(CONFIRM, mindraFixture);
     const { router } = renderView();
 
     await userEvent.click(await screen.findByRole('tab', { name: 'Dòng chưa xử lý · 1' }));
 
-    expect(await rowsOf('Dòng chưa xử lý')).toEqual([
-      '01/2027 | 331 | DT00150 | 35.400.000 Có | 35.200.000 Có | -200.000 | Hằng đêm 28/01/2027 | Hằng đêm 28/01/2027 |  | Chưa xử lý',
-    ]);
+    expect(await rowsOf('Dòng chưa xử lý')).toEqual(
+      rowsOf331('Hằng đêm 28/01/2027', 'Hằng đêm 28/01/2027', 'Chưa xử lý', ''),
+    );
+    expect(await redFiguresOf('Dòng chưa xử lý')).toHaveLength(2);
     expect(screen.getByText('Dòng 331 · DT00150 · lệch -200.000')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Ghi chú xử lý' })).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: 'Lượt đối soát' })).not.toBeInTheDocument();
@@ -627,7 +764,7 @@ describe('ReconciliationView', () => {
     signInWith(CONFIRM, mindraFixture);
     renderView('?tab=open');
 
-    expect(await rowsOf('Dòng chưa xử lý')).toHaveLength(1);
+    expect(await rowsOf('Dòng chưa xử lý')).toHaveLength(3);
     expect(screen.getByRole('tab', { name: 'Dòng chưa xử lý · 1' })).toHaveAttribute(
       'aria-selected',
       'true',

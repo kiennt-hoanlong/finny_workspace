@@ -199,6 +199,7 @@ export const openDiscrepancyFixture: IBalanceDiscrepancy = {
   recomputedCredit: 35_200_000,
   storedClosing: { side: EEntrySide.Credit, amount: 35_400_000 },
   recomputedClosing: { side: EEntrySide.Credit, amount: 35_200_000 },
+  differences: { debit: 0, credit: -200_000, closing: -200_000 },
   difference: -200_000,
 };
 
@@ -237,6 +238,7 @@ export const manuallyResolvedDiscrepancyFixture: IBalanceDiscrepancy = {
   recomputedCredit: 0,
   storedClosing: { side: EEntrySide.Debit, amount: 12_500_000 },
   recomputedClosing: { side: EEntrySide.Debit, amount: 12_000_000 },
+  differences: { debit: -500_000, credit: 0, closing: -500_000 },
   difference: -500_000,
   status: EDiscrepancyStatus.Resolved,
   resolution: EDiscrepancyResolution.Manual,
@@ -261,6 +263,7 @@ export const autoClosedDiscrepancyFixture: IBalanceDiscrepancy = {
   recomputedCredit: 30_000_000,
   storedClosing: { side: EEntrySide.Debit, amount: 451_000_000 },
   recomputedClosing: { side: EEntrySide.Debit, amount: 450_000_000 },
+  differences: { debit: 0, credit: 0, closing: -1_000_000 },
   difference: -1_000_000,
   status: EDiscrepancyStatus.Resolved,
   resolution: EDiscrepancyResolution.Auto,
@@ -286,6 +289,7 @@ export const maskedDiscrepancyFixture: IBalanceDiscrepancy = {
   recomputedCredit: 18_000_000,
   storedClosing: { side: EEntrySide.Credit, amount: 18_500_000 },
   recomputedClosing: { side: EEntrySide.Credit, amount: 18_000_000 },
+  differences: { debit: 0, credit: -500_000, closing: -500_000 },
   difference: -500_000,
 };
 
@@ -387,8 +391,14 @@ const toSubject = ({
   account,
   party,
   payrollMasked,
+  mismatchedFields,
+  storedDebit,
+  recomputedDebit,
+  storedCredit,
+  recomputedCredit,
   storedClosing,
   recomputedClosing,
+  differences,
   difference,
   attachments,
 }: IBalanceDiscrepancy): IDiscrepancySubject => ({
@@ -396,8 +406,14 @@ const toSubject = ({
   account,
   party,
   payrollMasked,
+  mismatchedFields,
+  storedDebit,
+  recomputedDebit,
+  storedCredit,
+  recomputedCredit,
   storedClosing,
   recomputedClosing,
+  differences,
   difference,
   attachments,
 });

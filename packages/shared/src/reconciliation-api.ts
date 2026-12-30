@@ -86,7 +86,21 @@ export interface IDiscrepancyAttachment {
   byteSize: number;
 }
 
-/** What a line and a row of "Dòng chưa xử lý" both say: whose balance, and how far off it is. */
+/**
+ * "Chênh lệch" of each of the three pairs, signed: recomputed minus stored (QT-56 a). That of the
+ * closing balance is on the side of the stored figure: stored "35.400.000 Có", recomputed
+ * "35.200.000 Có" is -200000.
+ */
+export interface IDiscrepancyDifferences {
+  debit: number;
+  credit: number;
+  closing: number;
+}
+
+/**
+ * What a line and a row of "Dòng chưa xử lý" both say: whose balance, and how far off each of its
+ * three pairs is (bước 7).
+ */
 export interface IDiscrepancySubject {
   period: TDiscrepancyPeriod;
   account: ICodedRef;
@@ -97,13 +111,18 @@ export interface IDiscrepancySubject {
    * out, the figures stay.
    */
   payrollMasked: boolean;
+  /** "Số bị lệch": the pairs that differ. */
+  mismatchedFields: EDiscrepancyField[];
+  storedDebit: number;
+  recomputedDebit: number;
+  storedCredit: number;
+  recomputedCredit: number;
   storedClosing: ISidedAmount;
   recomputedClosing: ISidedAmount;
+  differences: IDiscrepancyDifferences;
   /**
-   * The one figure of the "Chênh lệch" column, signed, worked out by the server: recomputed minus
-   * stored, on the side of the stored figure (QT-56 a). Of the closing balance when it differs, else
-   * of the first pair that does, debit before credit. Stored "35.400.000 Có", recomputed
-   * "35.200.000 Có": -200000.
+   * The one difference that stands for the line in a sentence: that of the closing balance when it
+   * differs, else of the first pair that does, debit before credit.
    */
   difference: number;
   /** In the order they were attached. Empty until the line is marked with files. */
@@ -113,12 +132,6 @@ export interface IDiscrepancySubject {
 /** A line of a run: one balance the ledger does not confirm. */
 export interface IBalanceDiscrepancy extends IDiscrepancySubject {
   id: string;
-  /** The figures to mark as differing. */
-  mismatchedFields: EDiscrepancyField[];
-  storedDebit: number;
-  recomputedDebit: number;
-  storedCredit: number;
-  recomputedCredit: number;
   status: EDiscrepancyStatus;
   /** `null` while the line is open; the four fields below as well. */
   resolution: EDiscrepancyResolution | null;

@@ -60,24 +60,26 @@
     "count": "{{count}} dòng",
     "maskedParty": "Nhân viên (đã ẩn)",
     "openLedger": "Mở sổ cái tài khoản {{account}} kỳ {{period}}",
+    "field": {
+      "DEBIT": "Phát sinh Nợ",
+      "CREDIT": "Phát sinh Có",
+      "CLOSING": "Số dư cuối kỳ",
+      "FOREIGN": "Số nguyên tệ"
+    },
     "column": {
       "period": "Kỳ",
       "account": "Tài khoản",
       "party": "Đối tượng",
-      "storedDebit": "Nợ đang lưu",
-      "recomputedDebit": "Nợ tính lại",
-      "storedCredit": "Có đang lưu",
-      "recomputedCredit": "Có tính lại",
-      "storedClosing": "Dư đang lưu",
-      "recomputedClosing": "Dư tính lại",
-      "storedBalance": "Số dư đang lưu",
-      "recomputedBalance": "Số dư tính lại",
+      "mismatchedFields": "Số bị lệch",
+      "pair": "Cặp",
+      "stored": "Số đang lưu",
+      "recomputed": "Số tính lại",
       "difference": "Chênh lệch",
       "status": "Trạng thái",
       "resolutionStatus": "Trạng thái xử lý",
       "firstRun": "Lượt phát hiện đầu tiên",
       "lastRun": "Lượt gần nhất",
-      "note": "Ghi chú"
+      "note": "Ghi chú xử lý"
     }
   },
   "recalculationRun": {

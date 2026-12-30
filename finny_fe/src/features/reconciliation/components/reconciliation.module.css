@@ -108,8 +108,31 @@ div.select {
   padding: var(--mindra-space-4);
 }
 
-.clickableRow {
+.clickableRow,
+.clickableLine {
   cursor: pointer;
+}
+
+/* The three rows of a line are chosen together: a pointer over one of them lights them all. */
+.clickableLine:hover > tr[aria-selected='false'] > td {
+  background: var(--mindra-accent);
+}
+
+/* Words that may take a second row: the other columns of the table never wrap. */
+td.words {
+  min-width: 12rem;
+  white-space: normal;
+}
+
+/* Four rows of a note of up to 1.000 characters. */
+.lineNote {
+  display: -webkit-box;
+  min-width: 9rem;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
 }
 
 /* How a keyboard chooses a row: it looks like the text of the cell. */
@@ -128,7 +151,7 @@ div.select {
   outline-offset: var(--mindra-space-0-5);
 }
 
-/* A failed run (ngoại lệ 2a) and the figures that differ on an open line (QT-56) are red. */
+/* A failed run (ngoại lệ 2a) and the pairs of a line that differ (QT-56) are red. */
 .failedRow > td,
 td.mismatch {
   color: var(--mindra-destructive);

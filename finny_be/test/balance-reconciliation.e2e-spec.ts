@@ -209,6 +209,7 @@ describe('Balance reconciliation (e2e)', () => {
           recomputedCredit: 33_000_000,
           storedClosing: { side: EEntrySide.Credit, amount: 33_200_000 },
           recomputedClosing: { side: EEntrySide.Credit, amount: 33_000_000 },
+          differences: { debit: 0, credit: -200_000, closing: -200_000 },
           difference: -200_000,
           status: Open,
           resolution: null,
@@ -260,6 +261,15 @@ describe('Balance reconciliation (e2e)', () => {
       await runNight(app, nightOf(26));
 
       const group = await onlyOpen();
+      // Bước 6: a row has the three pairs of a line of a run.
+      expect(group).toMatchObject({
+        mismatchedFields: [EDiscrepancyField.Credit, EDiscrepancyField.Closing],
+        storedDebit: 0,
+        recomputedDebit: 0,
+        storedCredit: 33_200_000,
+        recomputedCredit: 33_000_000,
+        differences: { debit: 0, credit: -200_000, closing: -200_000 },
+      });
       const { data: runs } = await listRuns('?openOnly=true');
       expect(runs).toHaveLength(2);
       expect(group.lastRun.id).toBe(runs[0]?.id);
