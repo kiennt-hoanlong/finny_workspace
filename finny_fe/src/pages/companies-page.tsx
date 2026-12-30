@@ -17,6 +17,7 @@ const CompaniesContent = () => {
   const { t } = useTranslation('company');
   const canCreate = useCompanyListActionsQuery().data?.canCreate === true;
   const [isCreating, setIsCreating] = useState(false);
+  const openCreate = (): void => setIsCreating(true);
 
   return (
     <section className={styles.page}>
@@ -26,12 +27,13 @@ const CompaniesContent = () => {
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('list.title')}</h1>
         {canCreate ? (
           <div className={styles.actions}>
-            <Button onClick={() => setIsCreating(true)}>{t('list.create')}</Button>
+            <Button onClick={openCreate}>{t('list.create')}</Button>
           </div>
         ) : null}
       </header>
       <CompanyList
         loading={<ListSkeleton rows={LOADING_ROWS} />}
+        onCreate={canCreate ? openCreate : undefined}
         renderError={({ onRetry, requestId }) => (
           <ErrorState onRetry={onRetry} requestId={requestId} />
         )}

@@ -981,9 +981,56 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
       );
       await userEvent.type(await screen.findByRole('searchbox'), 'không ai');
 
-      expect(
-        await screen.findByText('Không có dòng nào khớp điều kiện tìm, lọc'),
-      ).toBeInTheDocument();
+      expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
+    });
+
+    describe('a company without any record yet (TASK-1570)', () => {
+      const answerNone = (canCreate: boolean) => ({
+        handlers: [
+          http.get('*/api/backend/employees/actions', () => HttpResponse.json({ canCreate })),
+          http.get('*/api/backend/employees', () =>
+            HttpResponse.json({
+              items: [],
+              meta: { page: 1, limit: 50, total: 0, totalPages: 0 },
+            }),
+          ),
+        ],
+      });
+      const findEmptyState = async (): Promise<HTMLElement> => {
+        const state = (await screen.findByText('Chưa có dữ liệu')).parentElement;
+        if (!state) throw new Error('No empty state');
+        return state;
+      };
+
+      it('says there is no data yet, and opens "Thêm nhân viên" (H168)', async () => {
+        renderApp('/system/employees', answerNone(true));
+
+        const add = await within(await findEmptyState()).findByRole('button', {
+          name: 'Thêm nhân viên',
+        });
+        await userEvent.click(add);
+        expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      });
+
+      it('offers no button to a viewer who may not add one, and says why (R163)', async () => {
+        renderApp('/system/employees', answerNone(false));
+
+        expect(await findEmptyState()).toHaveTextContent(/^Chưa có dữ liệu$/);
+        expect(screen.queryByRole('button', { name: 'Thêm nhân viên' })).not.toBeInTheDocument();
+        expect(
+          await screen.findByText('Chỉ người giữ vai trò Nhân sự thêm, sửa được'),
+        ).toBeInTheDocument();
+      });
+
+      it.each(['q=an', 'status=RESIGNED', 'isUnlinked=true', 'departmentId=d-1'])(
+        'takes %s for a search or a filter (E167)',
+        async (search) => {
+          renderApp(`/system/employees?${search}`, answerNone(true));
+
+          expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
+          expect(screen.queryByText('Chưa có dữ liệu')).not.toBeInTheDocument();
+        },
+      );
     });
 
     it('shows the sentence of Bảng 3.6 on the record just added (H04)', async () => {

@@ -12,7 +12,6 @@
     "create": "Thêm người dùng",
     "search": "Tìm theo họ tên hoặc email",
     "searchField": "Ô tìm",
-    "empty": "Không có dòng nào khớp điều kiện tìm, lọc",
     "total": "Tổng số: {{total}}",
     "filter": {
       "all": "Tất cả",

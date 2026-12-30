@@ -33,4 +33,6 @@ export interface IUserListProps {
   loading: ReactNode;
   /** Shown in place of the list when it cannot be loaded. */
   renderError: (props: IUserListErrorProps) => ReactNode;
+  /** Opens "Thêm người dùng"; given when the viewer may add one. */
+  onCreate?: () => void;
 }

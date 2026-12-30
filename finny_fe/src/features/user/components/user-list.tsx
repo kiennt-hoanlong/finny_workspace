@@ -2,13 +2,13 @@ import { USER_LIST_PAGE_SIZE } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { useRereadLostFilters } from '@/features/list-filter';
+import { EmptyList, useRereadLostFilters } from '@/features/list-filter';
 import { useKeptRead } from '@/lib';
-import { Card, cn, formatVnNumber, getPageRange, Pagination } from '@mindra-ui';
+import { Card, formatVnNumber, getPageRange, Pagination } from '@mindra-ui';
 
 import { useUserListParams, useUsersQuery } from '../hooks';
 import { userKeys } from '../queries';
-import { toUserListQuery } from '../search-params';
+import { isUserListFiltered, toUserListQuery } from '../search-params';
 import { UserCardList } from './user-card-list';
 import { UserTable } from './user-table';
 import styles from './user.module.css';
@@ -21,10 +21,11 @@ const PAGE_SIZES = [USER_LIST_PAGE_SIZE];
 const keepPageSize = (): void => {};
 
 /** The users of the working company (FIN-01 UC 4.4, main flow), a page at a time: the page read stays while reading it again fails. */
-export const UserList = ({ loading, renderError }: IUserListProps) => {
+export const UserList = ({ loading, renderError, onCreate }: IUserListProps) => {
   const { t } = useTranslation('user');
   const [params, setParams] = useUserListParams();
-  const { data, failure, isReading } = useKeptRead(useUsersQuery(toUserListQuery(params)));
+  const query = useUsersQuery(toUserListQuery(params));
+  const { data, failure, isReading } = useKeptRead(query);
   const rereadLostFilters = useRereadLostFilters(userKeys.filters());
   const companyName = useSessionQuery().data?.activeCompany?.name;
 
@@ -44,6 +45,8 @@ export const UserList = ({ loading, renderError }: IUserListProps) => {
   if (!data) return loading;
 
   const { items, meta } = data;
+  // An empty list kept from the filter before would be told with the sentence of the new one.
+  if (query.isPlaceholderData && meta.total === 0) return loading;
   const { from, to } = getPageRange(meta.page, USER_LIST_PAGE_SIZE, meta.total);
 
   return (
@@ -54,7 +57,11 @@ export const UserList = ({ loading, renderError }: IUserListProps) => {
           <UserCardList users={items} />
         </>
       ) : (
-        <p className={cn(styles.empty, 'mindra-text-sm-regular')}>{t('list.empty')}</p>
+        <EmptyList
+          createLabel={t('list.create')}
+          isFiltered={isUserListFiltered(params) || meta.total > 0}
+          onCreate={onCreate}
+        />
       )}
       <Pagination
         className={styles.pagination}

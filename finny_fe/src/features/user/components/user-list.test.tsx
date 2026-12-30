@@ -20,7 +20,8 @@ import type { IUserListItem } from '@finny/shared';
 
 import type { IPaginatedResponse } from '@/lib';
 
-const EMPTY_LINE = 'Không có dòng nào khớp điều kiện tìm, lọc';
+const EMPTY_LINE = 'Không tìm thấy kết quả phù hợp';
+const NO_USERS = { items: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } };
 
 /** The toolbar writes the URL; the list shows what it asks the API for. */
 const renderList = (
@@ -190,7 +191,29 @@ describe('UserList', () => {
   });
 
   it('says so when no row matches (H02)', async () => {
-    renderList('?q=zzz', { items: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } });
+    renderList('?q=zzz', NO_USERS);
+    expect(await screen.findByText(EMPTY_LINE)).toBeInTheDocument();
+  });
+
+  it('says there is no data yet when nothing is searched (E91, TASK-1570)', async () => {
+    renderList('', NO_USERS);
+    expect(await screen.findByText('Chưa có dữ liệu')).toBeInTheDocument();
+    expect(screen.queryByText(EMPTY_LINE)).not.toBeInTheDocument();
+  });
+
+  it.each(['?departmentId=d-1', '?role=ACCOUNTANT', '?status=LOCKED'])(
+    'takes %s for a filter that finds nothing (E92)',
+    async (search) => {
+      renderList(search, NO_USERS);
+      expect(await screen.findByText(EMPTY_LINE)).toBeInTheDocument();
+    },
+  );
+
+  it('never says there is no data for a page past the last one (E93)', async () => {
+    renderList('?page=9', {
+      items: [],
+      meta: { page: 9, limit: 50, total: 2, totalPages: 1 },
+    });
     expect(await screen.findByText(EMPTY_LINE)).toBeInTheDocument();
   });
 

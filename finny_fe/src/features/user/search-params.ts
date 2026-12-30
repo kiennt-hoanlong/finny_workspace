@@ -27,6 +27,10 @@ export const userListSearchParams = {
 
 export type TUserListParams = inferParserType<typeof userListSearchParams>;
 
+/** Whether the list the URL describes leaves anyone out. */
+export const isUserListFiltered = ({ q, departmentId, role, status }: TUserListParams): boolean =>
+  q.trim() !== '' || departmentId !== null || role !== null || status !== null;
+
 /** What `GET /users` is asked for the list the URL describes. */
 export const toUserListQuery = ({
   q,

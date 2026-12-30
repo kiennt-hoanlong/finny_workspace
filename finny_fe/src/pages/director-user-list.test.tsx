@@ -37,7 +37,7 @@ const { Fin01 } = EAuditModule;
 const VIEW_USERS = composePermissionCode(Fin01, EPermissionAction.View);
 const USERS = '/system/users';
 const FORBIDDEN = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
-const EMPTY = 'Không có dòng nào khớp điều kiện tìm, lọc';
+const EMPTY = 'Không tìm thấy kết quả phù hợp';
 
 /** The director of Hoàn Long, working at Mindra where no role of theirs holds a FIN-01 cell. */
 const directorAtMindra: TAuthUser = {

@@ -6,10 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import {
   AdminTabs,
-  CanWrite,
   PermissionGate,
   useIsActiveDirector,
   usePermission,
+  useWritePermission,
 } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { CreateUserDialog, UserBreadcrumb, UserList, UserListToolbar } from '@/features/user';
@@ -25,7 +25,9 @@ const UsersContent = () => {
   const company = useSessionQuery().data?.activeCompany;
   // Without the cell the list is of the administrators of every company, not of this one.
   const isOfCompany = usePermission(EAuditModule.Fin01, EPermissionAction.View);
+  const canCreate = useWritePermission(EAuditModule.Fin01, EPermissionAction.Create);
   const [isCreating, setIsCreating] = useState(false);
+  const openCreate = (): void => setIsCreating(true);
 
   return (
     <section className={styles.page}>
@@ -37,15 +39,16 @@ const UsersContent = () => {
         {company && isOfCompany ? (
           <Badge variant="secondary">{t('list.atCompany', { company: company.name })}</Badge>
         ) : null}
-        <CanWrite action={EPermissionAction.Create} module={EAuditModule.Fin01}>
-          <Button className={styles.create} onClick={() => setIsCreating(true)}>
+        {canCreate ? (
+          <Button className={styles.create} onClick={openCreate}>
             {t('list.create')}
           </Button>
-        </CanWrite>
+        ) : null}
       </header>
       <UserListToolbar />
       <UserList
         loading={<ListSkeleton rows={LOADING_ROWS} />}
+        onCreate={canCreate ? openCreate : undefined}
         renderError={({ onRetry, requestId, error }) => (
           <ErrorState error={error} onRetry={onRetry} requestId={requestId} />
         )}

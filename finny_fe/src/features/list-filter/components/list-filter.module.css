@@ -10,3 +10,22 @@
   color: color-mix(in oklch, var(--mindra-foreground) 50%, transparent);
   pointer-events: none;
 }
+
+.noMatch {
+  margin: 0;
+  padding: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-10) var(--mindra-space-4);
+  text-align: center;
+}
+
+.emptyState p {
+  margin: 0;
+}

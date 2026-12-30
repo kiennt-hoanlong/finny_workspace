@@ -52,19 +52,6 @@
 }
 
 /* No department yet (Figma 824:15104). */
-.emptyState {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--mindra-space-2);
-  padding: var(--mindra-space-10) var(--mindra-space-4);
-  text-align: center;
-}
-
-.emptyState p {
-  margin: 0;
-}
-
 .tableScroll {
   overflow-x: auto;
 }
@@ -95,12 +82,6 @@
 .search,
 .statusFilter {
   width: 100%;
-}
-
-.noMatch {
-  margin: 0;
-  padding: var(--mindra-space-4);
-  color: var(--mindra-muted-foreground);
 }
 
 /* Dialogs (Figma 736:295173, 739:97574): two columns from a tablet up, one on a phone. */

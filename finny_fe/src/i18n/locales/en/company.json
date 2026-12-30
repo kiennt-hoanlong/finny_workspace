@@ -23,7 +23,6 @@
     "count": "{{count}} legal entities · sorted by code",
     "search": "Search by code, name or tax code",
     "searchField": "The search box",
-    "noMatch": "No rows match the search and filters",
     "statusFilter": "Status",
     "allStatuses": "All statuses",
     "dualRoleCount": "{{count}} people",

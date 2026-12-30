@@ -14,8 +14,7 @@
   "filter": {
     "search": "Search by code or name",
     "searchField": "The search box",
-    "allStatuses": "All",
-    "noMatch": "No rows match the search and filters"
+    "allStatuses": "All"
   },
   "column": {
     "code": "Code",
@@ -90,7 +89,6 @@
       "HEAD": "Changed the head"
     }
   },
-  "empty": "{{company}} has no departments yet",
   "toast": {
     "saved": "Department {{code}} saved",
     "headWithoutRole": "This person does not hold the Manager role at this legal entity, so the department's requests will be approved by the CEO. The administrators have been told",
