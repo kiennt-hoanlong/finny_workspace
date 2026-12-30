@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
   EAuditAction,
@@ -5,6 +6,7 @@ import {
   EAuditObjectType,
   EBooksVersion,
   EJournalEntryStatus,
+  ELedgerPartnerCode,
   EMisaEntryState,
   EPermissionAction,
   GENERAL_JOURNAL_PAGE_SIZE,
@@ -31,16 +33,18 @@ import {
   cancelledEntriesPrintSchema,
   generalJournalLineSchema,
   generalJournalPrintSchema,
+  journalEntryPrintSchema,
 } from './support/journal-read-schemas';
-import { savedJournalEntrySchema } from './support/journal-schemas';
+import { journalEntryDetailSchema, savedJournalEntrySchema } from './support/journal-schemas';
+import { accountLedgerPrintSchema, accountLedgerSchema } from './support/ledger-schemas';
 import { editOf, misaEntryDetailSchema, misaVersionApi } from './support/misa-version';
 
 const { View, AmendPosted } = EPermissionAction;
 const MILLION = 1_000_000;
 
 /**
- * FIN-13 UC 4.7 bước 7 and 10: the prints of "Sổ Nhật ký chung" and of the cancelled entries of a
- * fiscal year, and the line "In" each leaves in the audit log (FIN-21).
+ * FIN-13 UC 4.7 bước 7, 9 and 10: the prints of "Sổ Nhật ký chung", of a ledger, of the cancelled
+ * entries of a fiscal year and of one entry, and the line "In" each leaves in the audit log (FIN-21).
  */
 describe('Prints of the books (e2e)', () => {
   let app: ITestApp;
@@ -353,6 +357,236 @@ describe('Prints of the books (e2e)', () => {
         ]);
       }
       expect(await printsOnRecord()).toEqual([]);
+    });
+  });
+
+  describe('Sổ cái, sổ chi tiết (bước 7)', () => {
+    const JANUARY = 'from=2027-01-01&to=2027-01-31';
+    const printLedger = (accountId: string, query: string, clerk?: IClerk) =>
+      send(`/ledger/accounts/${accountId}/prints?${query}`, {}, clerk);
+    const readLedgerPrint = async (accountId: string, query: string, clerk?: IClerk) => {
+      const reply = await printLedger(accountId, query, clerk);
+      expect(reply.status).toBe(200);
+      return accountLedgerPrintSchema.parse(reply.data);
+    };
+
+    it('holds the ledger on screen, names what narrows it, and says whether its period is open', async () => {
+      await post(on('2027-01-12'));
+      const { payable } = books.accounts;
+      const { id, code, name } = books.partners.songHong;
+      const query = `${JANUARY}&partnerId=${id}&q=tu%20van`;
+      const { data } = await app.api.get(`/ledger/accounts/${payable.id}?${query}`, {
+        token: books.accountant.token,
+        companyId: books.accountant.companyId,
+      });
+
+      const print = await readLedgerPrint(payable.id, query);
+
+      expect(print.ledger).toEqual(accountLedgerSchema.parse(data));
+      expect(print.ledger.lines).toHaveLength(1);
+      expect(print.filters).toEqual({
+        partner: { id, code, name },
+        employee: null,
+        department: null,
+        project: null,
+        expenseItem: null,
+        fundSource: null,
+      });
+      expect(print).toMatchObject({
+        companyName: books.company.name,
+        printedBy: 'Lê Thị Bình',
+        hasOpenPeriod: true,
+      });
+      await lock(books.january.id);
+      expect((await readLedgerPrint(payable.id, query)).hasOpenPeriod).toBe(false);
+    });
+
+    it('prints an account without a movement in the days: its balances stand (3a)', async () => {
+      await post(on('2027-01-12'));
+
+      const { ledger } = await readLedgerPrint(
+        books.accounts.payable.id,
+        'from=2027-02-01&to=2027-02-28',
+      );
+
+      expect(ledger.lines).toEqual([]);
+      expect(ledger.openingBalance?.amount).toBe(33 * MILLION);
+      expect(ledger.closingBalance).toEqual(ledger.openingBalance);
+    });
+
+    it('QT-59 d: adds up on paper the pay its reader may not see', async () => {
+      const wages: Account = await app.prisma.account.create({
+        data: {
+          code: '334',
+          name: 'Phải trả người lao động',
+          level: 1,
+          type: 'LIABILITY',
+          balanceNature: 'CREDIT',
+        },
+      });
+      await post(
+        entryOf(books, [
+          lineOf(books.accounts.expense, { debit: 50 * MILLION }),
+          lineOf(wages, { credit: 30 * MILLION }, { description: 'Lương anh An' }),
+          lineOf(wages, { credit: 20 * MILLION }, { description: 'Lương chị Bình' }),
+        ]),
+      );
+      const viewer = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View]);
+
+      const { ledger } = await readLedgerPrint(wages.id, JANUARY, viewer);
+
+      expect(
+        ledger.lines.map(({ credit, description, payrollMasked }) => [
+          credit,
+          description,
+          payrollMasked,
+        ]),
+      ).toEqual([[50 * MILLION, null, true]]);
+    });
+
+    it('leaves a line "In" in the audit log, with the filters and the codes it names partners by', async () => {
+      await post(on('2027-01-12'));
+      const { payable } = books.accounts;
+      const cashier = await registerClerk(app, books.company, CompanyRole.CASHIER, []);
+
+      const refused = await printLedger(payable.id, JANUARY, cashier);
+      const missing = await printLedger(randomUUID(), JANUARY);
+      await readLedgerPrint(payable.id, `${JANUARY}&partnerCode=${ELedgerPartnerCode.Posted}`);
+
+      expect([refused.status, missing.status]).toEqual([403, 404]);
+      expect(await printsOnRecord()).toEqual([
+        expect.objectContaining({
+          module: EAuditModule.Fin13,
+          objectType: EAuditObjectType.Screen,
+          companyId: books.company.id,
+          actorId: books.accountant.userId,
+          after: {
+            screen: 'ACCOUNT_LEDGER',
+            rowCount: 1,
+            filter: {
+              accountId: payable.id,
+              from: '2027-01-01',
+              to: '2027-01-31',
+              partnerCode: ELedgerPartnerCode.Posted,
+            },
+          },
+        }),
+      ]);
+    });
+  });
+
+  describe('Phiếu kế toán (UC 4.2 bước 10, UC 4.7 bước 9)', () => {
+    const printEntry = (id: string, body: object = {}, clerk?: IClerk) =>
+      send(`/journal-entries/${id}/prints`, body, clerk);
+    const readEntryPrint = async (id: string, body?: object, clerk?: IClerk) => {
+      const reply = await printEntry(id, body, clerk);
+      expect(reply.status).toBe(200);
+      return journalEntryPrintSchema.parse(reply.data);
+    };
+
+    it('prints an entry of any status, as its page shows it, for whoever only holds "Xem"', async () => {
+      const draft = await journalApi(app.api, books.accountant).create(on('2027-01-12'));
+      const draftId = savedJournalEntrySchema.parse(draft.data).entry.id;
+      const posted = await post(on('2027-01-12'));
+      const cancelled = await post(on('2027-01-15'));
+      await cancel(cancelled);
+      const viewer = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View]);
+
+      for (const [id, status, entryNumber] of [
+        [draftId, EJournalEntryStatus.Draft, null],
+        [posted, EJournalEntryStatus.Posted, 'BT-2027-00001'],
+        [cancelled, EJournalEntryStatus.Cancelled, 'BT-2027-00002'],
+      ] as const) {
+        const print = await readEntryPrint(id, {}, viewer);
+        const page = await journalApi(app.api, viewer).read(id);
+
+        expect(print).toMatchObject({
+          companyName: books.company.name,
+          entry: { id, status, entryNumber },
+        });
+        expect(print.entry).toEqual(journalEntryDetailSchema.parse(page.data));
+      }
+    });
+
+    it('QT-57 h: prints what the entry says in the version asked for', async () => {
+      const id = await post(on('2027-01-12'));
+      const chief = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        AmendPosted,
+      ]);
+      const misa = misaVersionApi(app, chief);
+      const detail = misaEntryDetailSchema.parse((await misa.read(id)).data);
+      const edited = await misa.edit(id, editOf(detail, { description: 'Chi phí theo MISA' }));
+      expect(edited.status).toBe(200);
+
+      const original = await readEntryPrint(id);
+      const ofMisa = await readEntryPrint(id, { version: EBooksVersion.Misa });
+
+      expect(original.entry.description).toBe('Chi phí tư vấn tháng 1');
+      expect(ofMisa.entry.description).toBe('Chi phí theo MISA');
+    });
+
+    it('QT-59 d: adds up on paper the pay its reader may not see', async () => {
+      const wages: Account = await app.prisma.account.create({
+        data: {
+          code: '334',
+          name: 'Phải trả người lao động',
+          level: 1,
+          type: 'LIABILITY',
+          balanceNature: 'CREDIT',
+        },
+      });
+      const id = await post(
+        entryOf(books, [
+          lineOf(books.accounts.expense, { debit: 50 * MILLION }),
+          lineOf(wages, { credit: 30 * MILLION }, { description: 'Lương anh An' }),
+          lineOf(wages, { credit: 20 * MILLION }, { description: 'Lương chị Bình' }),
+        ]),
+      );
+      const viewer = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View]);
+
+      const { entry } = await readEntryPrint(id, {}, viewer);
+
+      expect(
+        entry.lines.map(({ account, credit, description, payrollMasked }) => [
+          account.code,
+          credit,
+          description,
+          payrollMasked,
+        ]),
+      ).toEqual([
+        ['6427', 0, null, false],
+        ['334', 50 * MILLION, null, true],
+      ]);
+    });
+
+    it('leaves a line "In" in the audit log, and none when there is nothing to print', async () => {
+      const id = await post(on('2027-01-12'));
+      const cashier = await registerClerk(app, books.company, CompanyRole.CASHIER, []);
+
+      const missing = await printEntry(randomUUID());
+      const refused = await printEntry(id, {}, cashier);
+      await readEntryPrint(id);
+
+      expect([missing.status, missing.code]).toEqual([404, EApiErrorCode.JournalEntryNotFound]);
+      expect(refused.status).toBe(403);
+      expect(await printsOnRecord()).toEqual([
+        expect.objectContaining({
+          module: EAuditModule.Fin13,
+          objectType: EAuditObjectType.Screen,
+          companyId: books.company.id,
+          actorId: books.accountant.userId,
+          after: {
+            screen: 'JOURNAL_ENTRY',
+            rowCount: 3,
+            filter: {
+              entryId: id,
+              entryNumber: 'BT-2027-00001',
+              version: EBooksVersion.Original,
+            },
+          },
+        }),
+      ]);
     });
   });
 

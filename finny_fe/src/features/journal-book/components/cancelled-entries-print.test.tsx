@@ -108,7 +108,7 @@ describe('CancelledEntriesPrintButton', () => {
       [
         'Pháp nhân: Mindra',
         'Người in: Trần Thị Bình',
-        'In lúc 17:00 31/01/2027',
+        'In lúc 31/01/2027 17:00',
         'Năm tài chính 2027 · 2 bút toán đã hủy · không thể hiện trên sổ',
         'Người lập sổ',
         'Kế toán trưởng',

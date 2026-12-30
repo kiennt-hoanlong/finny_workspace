@@ -39,12 +39,26 @@ const { Print, Duplicate, EditDraft, DeleteDraft, Post, Amend, Cancel, Reverse, 
   EJournalEntryAction;
 
 describe('composeAllowedActions (UC 4.7)', () => {
-  it('offers a draft its edit, delete and post', () => {
-    expect(composeAllowedActions(check({}))).toEqual([Duplicate, EditDraft, DeleteDraft, Post]);
+  it('offers a draft its print, edit, delete and post', () => {
+    expect(composeAllowedActions(check({}))).toEqual([
+      Print,
+      Duplicate,
+      EditDraft,
+      DeleteDraft,
+      Post,
+    ]);
   });
+
+  it.each(Object.values(EJournalEntryStatus))(
+    'prints an entry that is %s for whoever only holds "Xem" (UC 4.7 bước 9)',
+    (status) => {
+      expect(composeAllowedActions(check({ status, held: cells() }))).toEqual([Print]);
+    },
+  );
 
   it('offers only what the cells allow', () => {
     expect(composeAllowedActions(check({ held: cells(EPermissionAction.Update) }))).toEqual([
+      Print,
       EditDraft,
     ]);
     expect(composeAllowedActions(check({ held: [] }))).toEqual([]);
@@ -52,6 +66,7 @@ describe('composeAllowedActions (UC 4.7)', () => {
 
   it('does not post on a locked period', () => {
     expect(composeAllowedActions(check({ periodIsLocked: true }))).toEqual([
+      Print,
       Duplicate,
       EditDraft,
       DeleteDraft,
@@ -60,6 +75,7 @@ describe('composeAllowedActions (UC 4.7)', () => {
 
   it('offers a draft of a payroll import what it offers any other (UC 4.16, 5d)', () => {
     expect(composeAllowedActions(check({ origin: EJournalEntryOrigin.PayrollImport }))).toEqual([
+      Print,
       Duplicate,
       EditDraft,
       DeleteDraft,
@@ -69,7 +85,7 @@ describe('composeAllowedActions (UC 4.7)', () => {
 
   it('copies no pay for who may not see it (QT-59 d)', () => {
     const masked = { origin: EJournalEntryOrigin.PayrollImport, isMasked: true };
-    expect(composeAllowedActions(check(masked))).toEqual([EditDraft, DeleteDraft, Post]);
+    expect(composeAllowedActions(check(masked))).toEqual([Print, EditDraft, DeleteDraft, Post]);
     expect(
       composeAllowedActions(check({ ...masked, status: EJournalEntryStatus.Cancelled })),
     ).toEqual([Print]);
@@ -124,6 +140,7 @@ describe('composeAllowedActions (UC 4.7)', () => {
 
   it('only deletes the draft of a reversal, left from before they were posted at once', () => {
     expect(composeAllowedActions(check({ kind: EJournalEntryKind.Reversal }))).toEqual([
+      Print,
       DeleteDraft,
     ]);
   });

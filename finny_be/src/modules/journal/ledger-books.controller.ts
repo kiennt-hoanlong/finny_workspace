@@ -2,6 +2,7 @@ import {
   EAuditModule,
   EPermissionAction,
   IAccountLedger,
+  IAccountLedgerPrint,
   IPartyBalances,
   ITrialBalance,
 } from '@finny/shared';
@@ -26,6 +27,8 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { AccountLedgerService } from './account-ledger.service';
+import { BookPrintService } from './book-print.service';
+import { AccountLedgerPrintResponseDto } from './dto/book-print.dto';
 import {
   AccountLedgerResponseDto,
   PartyBalancesResponseDto,
@@ -67,6 +70,7 @@ export class LedgerBooksController {
     private readonly ledgers: AccountLedgerService,
     private readonly tables: LedgerBalanceTablesService,
     private readonly exports: LedgerExportService,
+    private readonly prints: BookPrintService,
   ) {}
 
   /** 5.1: "Sổ cái", and "Sổ chi tiết" once a filter narrows it. */
@@ -112,6 +116,24 @@ export class LedgerBooksController {
     @AuditContext() audit: IAuditContext,
   ): Promise<StreamableFile> {
     return toExcelResponse(await this.exports.exportLedger(user, accountId, query, audit));
+  }
+
+  /**
+   * UC 4.7 bước 7: "In" of 5.1, under the filters on screen. A POST, since each leaves a line in the
+   * audit log.
+   */
+  @ApiEnvelope(AccountLedgerPrintResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.UNPROCESSABLE_ENTITY)
+  @AllowInactiveCompany()
+  @HttpCode(HttpStatus.OK)
+  @Post('accounts/:accountId/prints')
+  printLedger(
+    @CurrentUser() user: IAuthUser,
+    @Param('accountId', ParseUUIDPipe) accountId: string,
+    @Query() query: AccountLedgerExportQueryDto,
+    @AuditContext() audit: IAuditContext,
+  ): Promise<IAccountLedgerPrint> {
+    return this.prints.printLedger(user, accountId, query, audit);
   }
 
   /** 5.5, of 5.2. */

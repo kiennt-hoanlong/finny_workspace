@@ -1,8 +1,9 @@
 /**
- * FIN-13 UC 4.7 bước 7 and 10: what the routes that print answer, "Sổ Nhật ký chung" (mẫu S03a-DN)
- * and the list of the cancelled entries. A print holds every row at once, in the order of the
- * screen, and leaves a line "In" in the audit log (FIN-21). Amounts in dong are whole numbers. A day
- * is `YYYY-MM-DD`; a moment is an ISO 8601 string.
+ * FIN-13 UC 4.7 bước 7, 9 and 10: what the routes that print answer, "Sổ Nhật ký chung" (mẫu
+ * S03a-DN), "Sổ cái" and "Sổ chi tiết" (mẫu S03b-DN), the list of the cancelled entries and "Phiếu
+ * kế toán". A print holds every row at once, in the order of the screen, and leaves a line "In" in
+ * the audit log (FIN-21). Amounts in dong are whole numbers. A day is `YYYY-MM-DD`; a moment is an
+ * ISO 8601 string.
  */
 import type {
   IGeneralJournalLine,
@@ -10,6 +11,9 @@ import type {
   IGeneralJournalQuery,
   IJournalEntryListItem,
 } from './general-journal-api';
+import type { IJournalEntryDetail } from './journal-entry-detail';
+import type { IAccountLedger } from './ledger-api';
+import type { EBooksVersion } from './misa-version';
 import type { ICodedRef } from './partner';
 import type { IUserRef } from './user';
 
@@ -57,6 +61,40 @@ export interface IGeneralJournalPrint
   /** A period of these days is open: the print says that its figures may still change. */
   hasOpenPeriod: boolean;
   lines: IGeneralJournalPrintLine[];
+}
+
+/** What narrows a ledger, by code and name; `null`: what does not. */
+export interface IAccountLedgerPrintFilters {
+  partner: ICodedRef | null;
+  employee: ICodedRef | null;
+  department: ICodedRef | null;
+  project: ICodedRef | null;
+  expenseItem: ICodedRef | null;
+  fundSource: ICodedRef | null;
+}
+
+/**
+ * `POST /ledger/accounts/:accountId/prints`, under `TAccountLedgerExportQuery`: "Sổ cái", or "Sổ chi
+ * tiết" once a filter narrows it. One without a line is printed too: its balances still stand (UC
+ * 4.7, 3a).
+ */
+export interface IAccountLedgerPrint extends IBookPrintHead {
+  ledger: IAccountLedger;
+  /** Those that applied: a reader who may not see pay cannot narrow 334 to a person (QT-59 d). */
+  filters: IAccountLedgerPrintFilters;
+  /** A period of these days is open: the print says that its figures may still change. */
+  hasOpenPeriod: boolean;
+}
+
+/** `POST /journal-entries/:id/prints`: "In phiếu kế toán" of an entry, whatever its status. */
+export interface IJournalEntryPrintInput {
+  /** The version of the books whose content is printed; the original when left out. */
+  version?: EBooksVersion;
+}
+
+/** The entry as its page in that version shows it to the reader: pay hidden there is hidden here. */
+export interface IJournalEntryPrint extends IBookPrintHead {
+  entry: IJournalEntryDetail;
 }
 
 /** `POST /journal-entries/cancelled-prints`: every cancelled entry of a fiscal year. */

@@ -123,7 +123,7 @@ describe('GeneralJournalPrintButton', () => {
       [
         'Mẫu S03a-DN',
         'Người in: Trần Thị Bình',
-        'In lúc 17:00 31/01/2027',
+        'In lúc 31/01/2027 17:00',
         'Từ 01/01/2027 đến 31/01/2027 · Bộ lọc: Version gốc, tất cả tài khoản',
         'Kỳ chưa khóa, số liệu còn thay đổi',
         'Người lập sổ',

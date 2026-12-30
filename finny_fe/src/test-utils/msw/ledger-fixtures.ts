@@ -6,8 +6,11 @@ import {
   EMisaEntryState,
 } from '@finny/shared';
 
+import { bookPrintHeadFixture } from './journal-book-fixtures';
+
 import type {
   IAccountLedger,
+  IAccountLedgerPrint,
   IBalanceFigures,
   IBalanceRowFigures,
   ICodedRef,
@@ -564,6 +567,25 @@ export const findAccountLedgerFixture = (
     ? { ...ledger, lines: ledger.lines.filter((each) => matchesSearch(each, text)) }
     : ledger;
 };
+
+/** "In" of a ledger: under the filters that are named, in a period still open. */
+export const makeAccountLedgerPrint = (
+  ledger: IAccountLedger,
+  filters: Partial<IAccountLedgerPrint['filters']> = {},
+): IAccountLedgerPrint => ({
+  ...bookPrintHeadFixture,
+  ledger,
+  filters: {
+    partner: null,
+    employee: null,
+    department: null,
+    project: null,
+    expenseItem: null,
+    fundSource: ledger.fundSource,
+    ...filters,
+  },
+  hasOpenPeriod: true,
+});
 
 /** What the default handler of 5.2 answers, whatever the periods asked for. */
 export const findTrialBalanceFixture = (query: URLSearchParams): ITrialBalance =>

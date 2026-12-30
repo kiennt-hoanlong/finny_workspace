@@ -7,6 +7,7 @@ import {
   generalJournalPageSchema,
   generalJournalPrintSchema,
   journalEntryListPageSchema,
+  journalEntryPrintSchema,
   journalHistorySchema,
   ledgerIntegritySchema,
   misaExportCheckSchema,
@@ -22,6 +23,7 @@ import type {
   IGeneralJournalQuery,
   IJournalEntryListItem,
   IJournalEntryListQuery,
+  IJournalEntryPrint,
   IJournalHistoryEntry,
   ILedgerIntegrity,
   IMisaExport,
@@ -34,7 +36,11 @@ import type {
 
 import type { IPaginatedResponse } from '@/lib';
 
-import type { ICreateMisaExportVariables, IGeneralJournalPage } from './types';
+import type {
+  ICreateMisaExportVariables,
+  IGeneralJournalPage,
+  IJournalEntryPrintVariables,
+} from './types';
 
 const GENERAL_JOURNAL_PATH = '/general-journal';
 const JOURNAL_ENTRIES_PATH = '/journal-entries';
@@ -89,6 +95,16 @@ export const printCancelledEntries = async (
   apiClient(`${JOURNAL_ENTRIES_PATH}/cancelled-prints`, cancelledEntriesPrintSchema, {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+
+/** "In phiếu kế toán" (UC 4.7 bước 9): the entry as its page in that version shows it. */
+export const printJournalEntry = async ({
+  id,
+  version,
+}: IJournalEntryPrintVariables): Promise<IJournalEntryPrint> =>
+  apiClient(`${JOURNAL_ENTRIES_PATH}/${encodeURIComponent(id)}/prints`, journalEntryPrintSchema, {
+    method: 'POST',
+    body: JSON.stringify({ version }),
   });
 
 /** The tab "Bút toán nháp và đã hủy" (UC 4.7 bước 10): the entries that are not on the books. */

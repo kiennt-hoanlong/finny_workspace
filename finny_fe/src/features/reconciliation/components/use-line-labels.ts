@@ -14,6 +14,11 @@ export const useLineLabels = () => {
       if (party) return party.code;
       return payrollMasked ? t('lines.maskedParty') : '';
     },
+    /** "Số bị lệch": "Phát sinh Có, Số dư cuối kỳ". */
+    getMismatchedFields: ({
+      mismatchedFields,
+    }: Pick<IDiscrepancySubject, 'mismatchedFields'>): string =>
+      mismatchedFields.map((field) => t(`lines.field.${field}`)).join(', '),
     /** "Hằng đêm 28/01/2027". */
     getRunName: (run: IReconciliationRunRef): string =>
       t('open.run', { kind: t(`kind.${run.kind}`), day: formatRunDay(run) }),

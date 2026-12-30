@@ -1199,7 +1199,10 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       });
       const posted = await api.post(draft.id, draft.version);
 
-      expect(detail.allowedActions).toEqual([EJournalEntryAction.DeleteDraft]);
+      expect(detail.allowedActions).toEqual([
+        EJournalEntryAction.Print,
+        EJournalEntryAction.DeleteDraft,
+      ]);
       [changed, posted].forEach((reply) => {
         expect([reply.status, reply.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
       });

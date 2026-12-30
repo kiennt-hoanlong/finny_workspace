@@ -1,14 +1,10 @@
-import {
-  EDiscrepancyStatus,
-  EReconciliationRunKind,
-  EReconciliationRunStatus,
-} from '@finny/shared';
+import { EReconciliationRunKind, EReconciliationRunStatus } from '@finny/shared';
 
 import { formatMonth } from '@/features/journal';
 import { formatVnDate, formatVnDateTime } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
-import type { IBalanceDiscrepancy, IReconciliationRun, IReconciliationRunRef } from '@finny/shared';
+import type { IReconciliationRun, IReconciliationRunRef } from '@finny/shared';
 
 /** `2027-01`, as an open incident names its period, written `01/2027`. */
 export const formatIncidentPeriod = (month: string): string => formatMonth(`${month}-01`);
@@ -29,7 +25,3 @@ export const listsClosedLines = ({ kind, status, discrepancyCount }: IReconcilia
   kind === EReconciliationRunKind.Recalculation &&
   status === EReconciliationRunStatus.Done &&
   discrepancyCount === 0;
-
-/** A line that still waits for "Đánh dấu đã xử lý" or for a recalculation. */
-export const isOpenLine = ({ status }: Pick<IBalanceDiscrepancy, 'status'>): boolean =>
-  status === EDiscrepancyStatus.Open;
