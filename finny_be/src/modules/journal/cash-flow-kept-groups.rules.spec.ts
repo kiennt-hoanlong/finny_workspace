@@ -13,20 +13,13 @@ import { ICashFlowPart, IClassifiedCashFlowPart } from './journal-cash-flow.rule
 const { Accountant } = ECashFlowIndicatorSource;
 const CHOSEN = savedCashLine({ source: Accountant, indicatorId: 'b03-07' });
 
-const lineOf = (lineNo: number, accountId: string, partnerId: string | null = null) => ({
-  id: `line-${lineNo}`,
-  lineNo,
-  accountId,
-  partnerId,
-});
+const lineOf = (lineNo: number, accountId: string) => ({ id: `line-${lineNo}`, lineNo, accountId });
 
 /** Two lines out of the bank: every cash line of these cases is on one of them. */
 const CASH = [lineOf(3, 'acc-1121'), lineOf(9, 'acc-1121')];
 
 const contraLinesOf = (parts: readonly ICashFlowPart[]) =>
-  parts.map(({ contraLineNo, contraAccountId, contraPartnerId }) =>
-    lineOf(contraLineNo, contraAccountId, contraPartnerId),
-  );
+  parts.map(({ contraLineNo, contraAccountId }) => lineOf(contraLineNo, contraAccountId));
 
 /** The partners that are companies of the group. */
 const GROUP = ['hoan-long', 'mindra'];
@@ -53,7 +46,6 @@ const keptIn = (
     toCashFlowGroups(saved),
     [...contraLinesOf(before), ...CASH],
     [...contraLinesOf(parts), ...CASH],
-    isReversal,
   );
   const kept = findKeptGroups(parts, groups, isReversal);
   return parts.map((part) => kept.get(part)?.groupNo ?? null);
@@ -160,6 +152,13 @@ describe('findKeptGroups (QT-78 g)', () => {
     expect(keptIn([toAnother], [savedCashLine()], { isReversal })).toEqual([1]);
     expect(keptIn([less], [savedCashLine()], { isReversal })).toEqual([null]);
   });
+
+  it('gives money of its own in a reversal to the mapping, like that of any entry', () => {
+    const sources = [cashFlowSource({ origin: '' })];
+    const isReversal = true;
+    expect(keptIn([cashFlowPart()], [savedCashLine({ sources })], { isReversal })).toEqual([null]);
+    expect(keptIn([cashFlowPart()], [{ ...CHOSEN, sources }], { isReversal })).toEqual([1]);
+  });
 });
 
 describe('findKeptGroups with several partners on a cash line: a choice stays with its lines', () => {
@@ -181,8 +180,10 @@ describe('findKeptGroups with several partners on a cash line: a choice stays wi
       const [first = null] = partners;
       const isInternal = first !== null && GROUP.includes(first);
       const isOne = partners.every((partnerId) => partnerId === first);
+      // Each chosen by itself, one minute after the other.
+      const editedAt = new Date(Date.UTC(2027, 0, 5, 3, index));
       return savedCashLine({
-        ...(isChosen ? { source: Accountant, indicatorId: 'b03-21' } : {}),
+        ...(isChosen ? { source: Accountant, indicatorId: 'b03-21', editedAt } : {}),
         id: `cf-${index + 1}`,
         groupNo: index + 1,
         amount: new Prisma.Decimal(20_000_000 * partners.length),
@@ -354,6 +355,15 @@ describe('findKeptGroups with several partners on a cash line: a choice stays wi
       { 1: 'minh-an', 2: 'minh-an' },
       [null, 2],
     ],
+    [
+      'two new lines in place of both: one for each, and a third with the first',
+      [
+        { lines: { 1: 'minh-an' }, isChosen: true },
+        { lines: { 2: 'song-hong' }, isChosen: true },
+      ],
+      { 4: 'an-phat', 5: 'thang-long', 6: 'hai-ha' },
+      [1, 2, 1],
+    ],
   ])('one cash line for each supplier: %s', (_case, before, after, kept) => {
     expect(keptOf(before, after)).toEqual(kept);
   });
@@ -386,6 +396,98 @@ describe('findKeptGroups with several partners on a cash line: a choice stays wi
 
     expect(keptIn(less, saved, { isReversal })).toEqual([1, 1]);
     expect(keptIn([first, second], saved, { isReversal })).toEqual([1, null]);
+  });
+
+  it('keeps in a reversal where its original put the money, cut in two by the marks (QT-78 f)', () => {
+    const before = [{ lines: { 1: 'minh-an', 2: 'song-hong' } }];
+    const after = { 1: 'minh-an', 2: 'hoan-long' };
+
+    expect(keptOf(before, after)).toEqual([null, null]);
+    expect(keptOf(before, after, true)).toEqual([1, 1]);
+  });
+
+  describe('two cash lines, one for each mark, of a choice made for both', () => {
+    const chosen = {
+      source: Accountant,
+      indicatorId: 'b03-21',
+      editedById: 'accountant',
+      editedAt: new Date('2027-01-05T03:00:00Z'),
+      editReason: 'Mua tài sản cố định',
+    };
+    const before = paymentsOf({ 1: 'minh-an', 2: 'hoan-long' });
+    /** `second`: what is said otherwise of the cash line to the company of the group. */
+    const piecesOf = (second: Partial<TCashFlowGroupLine> = {}, origins: string[] = []) => [
+      savedCashLine({
+        ...chosen,
+        sources: [cashFlowSource({ origin: origins[0] ?? null })],
+      }),
+      savedCashLine({
+        ...chosen,
+        id: 'cf-2',
+        groupNo: 2,
+        contraPartnerId: 'hoan-long',
+        contraPartner: { internalCompanyId: 'hoan-long' },
+        sources: [cashFlowSource({ contraLineNo: 2, origin: origins[1] ?? null })],
+        ...second,
+      }),
+    ];
+    const together = paymentsOf({ 1: 'minh-an', 2: 'song-hong' });
+
+    it('are one again once their partners have one mark', () => {
+      expect(keptIn(before, piecesOf(), { before })).toEqual([1, 2]);
+      expect(keptIn(together, piecesOf(), { before })).toEqual([1, 1]);
+      // It goes on as the one that had that mark or, where none had, as the first.
+      const within = paymentsOf({ 1: 'mindra', 2: 'hoan-long' });
+      expect(keptIn(within, piecesOf(), { before })).toEqual([2, 2]);
+      const outside = { contraPartnerId: 'song-hong', contraPartner: { internalCompanyId: null } };
+      expect(keptIn(within, piecesOf(outside), { before })).toEqual([1, 1]);
+    });
+
+    it('stay two on two lines out of the bank, given it together', () => {
+      const elsewhere = piecesOf({
+        journalLineId: 'line-9',
+        journalLine: { lineNo: 9, pairNo: null, accountId: 'acc-1121', account: { code: '1121' } },
+      });
+      const parts = [payment(1, 'minh-an'), payment(2, 'song-hong', 9)];
+      const lines = [...contraLinesOf(parts), ...CASH];
+      const kept = findKeptGroups(
+        parts,
+        renumberGroups(toCashFlowGroups(elsewhere), lines, lines),
+        false,
+      );
+      expect([...kept.values()].map(({ key }) => key)).toEqual(['line-3:1', 'line-9:2']);
+    });
+
+    it('stay two when each is split: the parts of one add up to its money', () => {
+      const splits = piecesOf({ contraPartner: { internalCompanyId: null } }).flatMap((line) =>
+        [12_000_000, 8_000_000].map((amount, index) => ({
+          ...line,
+          id: `${line.id}-${index + 1}`,
+          partNo: index + 1,
+          amount: new Prisma.Decimal(amount),
+        })),
+      );
+      expect(keptIn(together, splits, { before })).toEqual([1, 2]);
+    });
+
+    it.each<[string, Partial<TCashFlowGroupLine>]>([
+      ['another indicator', { indicatorId: 'b03-34' }],
+      ['another reason', { editReason: 'Trả nợ vay' }],
+      ['the same one at another time', { editedAt: new Date('2027-01-06T03:00:00Z') }],
+    ])('stay two when one of them was given %s', (_case, second) => {
+      expect(keptIn(together, piecesOf(second), { before })).toEqual([1, 2]);
+    });
+
+    it('are one in a reversal only when one group of its original was cut in two', () => {
+      const isReversal = true;
+      const [ofOne, ofTwo] = [
+        ['3 1, 3 2', '3 1, 3 2'],
+        ['3 1', '3 2'],
+      ];
+      expect(keptIn(together, piecesOf({}, ofOne), { before, isReversal })).toEqual([1, 1]);
+      expect(keptIn(together, piecesOf({}, ofTwo), { before, isReversal })).toEqual([1, 2]);
+      expect(keptIn(together, piecesOf({}, ofTwo), { before })).toEqual([1, 1]);
+    });
   });
 
   it('goes beside the split of another payment, once both are to one partner', () => {
@@ -421,16 +523,16 @@ describe('findKeptGroups with several partners on a cash line: a choice stays wi
 
 describe('renumberGroups', () => {
   const cash = lineOf(3, 'acc-1121');
-  const debt = lineOf(1, 'acc-331', 'minh-an');
-  const other = lineOf(2, 'acc-331', 'song-hong');
-  const groupsOf = (...lineNos: number[]) =>
+  const debt = lineOf(1, 'acc-331');
+  const other = lineOf(2, 'acc-331');
+  /** One group for each line; `origins`: in a reversal, the lines of the original each is of. */
+  const groupsOf = (lineNos: readonly number[], origins: readonly string[] = []) =>
     toCashFlowGroups(
       lineNos.map((contraLineNo, index) =>
         savedCashLine({
           id: `cf-${index + 1}`,
           groupNo: index + 1,
-          contraPartnerId: index === 0 ? 'minh-an' : 'song-hong',
-          sources: [cashFlowSource({ contraLineNo })],
+          sources: [cashFlowSource({ contraLineNo, origin: origins[index] ?? null })],
         }),
       ),
     );
@@ -439,43 +541,41 @@ describe('renumberGroups', () => {
     const now = [
       { ...other, lineNo: 1 },
       { ...cash, lineNo: 2 },
-      { ...debt, lineNo: 4, accountId: 'acc-6427', partnerId: 'an-phat' },
+      { ...debt, lineNo: 4, accountId: 'acc-6427' },
     ];
-    expect(renumberGroups(groupsOf(1, 2), [debt, other, cash], now, false)).toMatchObject([
+    expect(renumberGroups(groupsOf([1, 2]), [debt, other, cash], now)).toMatchObject([
       { key: 'line-3:1', lineNo: 2, contraLineNos: [4] },
       { key: 'line-3:2', lineNo: 2, contraLineNos: [1] },
     ]);
-    expect(renumberGroups(groupsOf(1), [debt, cash], [cash], false)).toMatchObject([
+    expect(renumberGroups(groupsOf([1]), [debt, cash], [cash])).toMatchObject([
       { lineNo: 3, contraLineNos: [] },
     ]);
   });
 
-  it('finds those of a reversal by their partners, the numbers being those of its original', () => {
+  it('finds those of a reversal by the numbers they have in it, not in its original', () => {
     // The first line of the original was taken out of the reversal, and the others moved up.
-    const left = [debt, other, cash].map((line) => ({ ...line }));
-    expect(renumberGroups(groupsOf(2, 3), left, left, true)).toMatchObject([
-      { contraLineNos: [1] },
-      { contraLineNos: [2] },
+    const lines = [debt, other, cash];
+    expect(renumberGroups(groupsOf([1, 2], ['4 2', '4 3']), lines, lines)).toMatchObject([
+      { origin: '4 2', contraLineNos: [1] },
+      { origin: '4 3', contraLineNos: [2] },
     ]);
   });
 
-  it('finds them by their numbers in a reversal too, where the partner does not tell', () => {
-    const lines = [debt, { ...other, partnerId: 'minh-an' }, cash];
-    const twice = groupsOf(1, 2).map((group) => ({ ...group, contraPartnerId: 'minh-an' }));
-    expect(renumberGroups(twice, lines, lines, true)).toMatchObject([
-      { contraLineNos: [1] },
-      { contraLineNos: [2] },
-    ]);
-    const [several] = groupsOf(2).map((group) => ({ ...group, contraPartnerId: null }));
-    if (several === undefined) throw new Error('No group');
-    expect(renumberGroups([several], [debt, other, cash], [other, cash], true)).toMatchObject([
-      { contraLineNos: [2] },
+  it('finds them where one of the lines before them was taken out since', () => {
+    const now = [
+      { ...other, lineNo: 1 },
+      { ...cash, lineNo: 2 },
+    ];
+    const groups = groupsOf([1, 2], ['4 2', '4 3']);
+    expect(renumberGroups(groups, [debt, other, cash], now)).toMatchObject([
+      { origin: '4 2', contraLineNos: [] },
+      { origin: '4 3', contraLineNos: [1] },
     ]);
   });
 
   it('leaves out a group whose line is gone, or on another account', () => {
-    expect(renumberGroups(groupsOf(1), [debt, cash], [debt], false)).toEqual([]);
+    expect(renumberGroups(groupsOf([1]), [debt, cash], [debt])).toEqual([]);
     const moved = { ...cash, accountId: 'acc-1111' };
-    expect(renumberGroups(groupsOf(1), [debt, cash], [debt, moved], false)).toEqual([]);
+    expect(renumberGroups(groupsOf([1]), [debt, cash], [debt, moved])).toEqual([]);
   });
 });

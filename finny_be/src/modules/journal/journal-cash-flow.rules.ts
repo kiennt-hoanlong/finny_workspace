@@ -119,7 +119,7 @@ export interface IClassifiedCashFlowPart extends ICashFlowPart, ICashFlowClass {
 type TIndicator = Pick<ICashFlowClass, 'classification' | 'indicatorId'>;
 
 /** A group of before that parts of the entry stay in (`findKeptGroups`). */
-type TKeptGroup = Pick<ICashFlowLineGroup, 'key' | 'parts'>;
+type TKeptGroup = Pick<ICashFlowLineGroup, 'key' | 'origin' | 'sources' | 'parts'>;
 
 /** One cash line of `cash_flow_lines`, before it is saved. */
 export interface ICashFlowGroup {
@@ -152,6 +152,8 @@ const groupKeyOf = (part: IClassifiedCashFlowPart, kept: TKeptGroup | null): str
   return [part.cashLineNo, ...what, part.isInternal].join('|');
 };
 
+const { Accountant, Auto } = ECashFlowIndicatorSource;
+
 const compareCodes = (a: { code: string }, b: { code: string }): number => {
   if (a.code === b.code) return 0;
   return a.code < b.code ? -1 : 1;
@@ -159,7 +161,8 @@ const compareCodes = (a: { code: string }, b: { code: string }): number => {
 
 /**
  * What the mapping gives a group. It gave one indicator to every part of a group kept from before;
- * changed since, it may have several for them now, and the group goes on with the one it had.
+ * changed since, it may have several for them now, and the group goes on with the one it had. So
+ * does a group nobody chose an indicator for: kept in a reversal, it has the one of its original.
  */
 const composeAuto = (
   { classification, indicatorId }: TIndicator,
@@ -170,7 +173,7 @@ const composeAuto = (
   const isOne = parts.every(
     (part) => part.classification === classification && part.indicatorId === indicatorId,
   );
-  return isOne || before === undefined
+  return before === undefined || (isOne && before.source === Accountant)
     ? { classification, indicatorId }
     : { classification: before.autoClassification, indicatorId: before.autoIndicatorId };
 };
@@ -186,8 +189,6 @@ const composePartner = (
   isInternal || parts.every((part) => part.contraPartnerId === contraPartnerId)
     ? contraPartnerId
     : null;
-
-const { Accountant, Auto } = ECashFlowIndicatorSource;
 
 const toGroup = (
   parts: IClassifiedCashFlowPart[],

@@ -41,6 +41,7 @@ export const cashFlowSource = (over: Partial<TCashFlowSource> = {}): TCashFlowSo
   mappingRowId: null,
   mappingLabel: null,
   isByCurrencyRule: false,
+  origin: null,
   ...over,
 });
 

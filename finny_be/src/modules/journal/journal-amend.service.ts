@@ -26,7 +26,7 @@ import { toDateColumn } from '../../database/date-column';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { ICashFlowLineGroup, readCashFlowGroups } from './cash-flow-line-group';
-import { CashFlowMirrorService, TCashFlowMirrors } from './cash-flow-mirror.service';
+import { CashFlowMirrorService } from './cash-flow-mirror.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import { AMEND_TARGET_SELECT, JournalAmendCheckService } from './journal-amend-check.service';
 import {
@@ -89,13 +89,6 @@ interface IAmendActor {
   companyId: string;
   actorId: string;
   at: Date;
-}
-
-/** The cash lines of an entry as they were before its amendment, which builds them again. */
-interface ICashLinesBefore {
-  groups: readonly ICashFlowLineGroup[];
-  /** Of a reversal: which of its groups turns which one of its original around. */
-  mirrors: TCashFlowMirrors;
 }
 
 /**
@@ -235,10 +228,6 @@ export class JournalAmendService {
     // Step 6: what is shown and what an accountant chose, before anything changes.
     const before = await this.readSnapshot(tx, companyId, id);
     const groups = await readCashFlowGroups(tx, { journalEntryId: id });
-    const mirrors = await this.mirrors.findMirrors(
-      tx,
-      entry.reversesEntryId === null ? [] : [{ originalId: entry.reversesEntryId, reversalId: id }],
-    );
     // Step 7: the old lines out of the balances.
     await this.balances.applyEntries(tx, {
       companyId,
@@ -270,7 +259,7 @@ export class JournalAmendService {
     });
     await this.suggestionStats.apply(tx, { companyId, entryId: id, sign: 1, at: actor.at });
     // Step 10.
-    await this.remakeCashLines(tx, actor, { entry, amended }, { groups, mirrors });
+    await this.remakeCashLines(tx, actor, { entry, amended }, groups);
     // Step 11.
     const after = await this.readSnapshot(tx, companyId, id);
     const revisionNo = await this.revisions.record(tx, entry, {
@@ -608,13 +597,13 @@ export class JournalAmendService {
    * Step 10 (QT-78 g, M-10). An indicator chosen in the form is not taken here: an amendment changes
    * cash lines only through their own route (4.14). A reversal that still moves the money it moved
    * keeps its cash lines; one that moves other money keeps those that still turn a line of the
-   * original around (QT-78 f).
+   * original around (QT-78 f). `groups`: the cash lines before the amendment.
    */
   private async remakeCashLines(
     tx: TTx,
     { companyId, actorId, at }: IAmendActor,
     { entry, amended }: { entry: TAmendEntry; amended: TAmendEntry },
-    { groups, mirrors }: ICashLinesBefore,
+    groups: readonly ICashFlowLineGroup[],
   ): Promise<void> {
     const isReversal = amended.kind === EJournalEntryKind.Reversal;
     if (isReversal && movesSameMoney(inFormOrder(entry), inFormOrder(amended))) {
@@ -633,7 +622,7 @@ export class JournalAmendService {
     });
     const { reversesEntryId: originalId } = amended;
     if (originalId !== null) {
-      await this.mirrors.restore(tx, { originalId, reversalId: id }, mirrors);
+      await this.mirrors.restore(tx, { originalId, reversalId: id });
     }
   }
 

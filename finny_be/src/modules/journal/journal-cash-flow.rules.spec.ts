@@ -5,6 +5,7 @@ import {
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { cashFlowPart, savedCashLine, savedSplit } from '../../testing/cash-flow-group.fixtures';
+import { TCashFlowGroupLine } from './cash-flow-line-group';
 import {
   applyCashFlowChoices,
   groupCashFlowParts,
@@ -235,12 +236,15 @@ describe('groupCashFlowParts (data-design 3.6 step 3)', () => {
       contraAccountCode: '1331',
       amount: 1_000_000,
     };
+    const keptAs = (...parts: TCashFlowGroupLine[]) => ({
+      key: 'line-3:1',
+      origin: '3 1',
+      sources: [],
+      parts,
+    });
     /** Both under b03-07 when it was saved. */
     const saved = savedCashLine({ autoIndicatorId: 'b03-07', indicatorId: 'b03-07' });
-    const chosen = {
-      key: 'line-3:1',
-      parts: [{ ...saved, source: Accountant, indicatorId: '34' }],
-    };
+    const chosen = keptAs({ ...saved, source: Accountant, indicatorId: '34' });
 
     it('keeps in one group what the mapping would cut in two by now', () => {
       const parts = [{ ...expense, indicatorId: 'b03-21' }, tax];
@@ -274,13 +278,17 @@ describe('groupCashFlowParts (data-design 3.6 step 3)', () => {
       const moved = { ...expense, indicatorId: 'b03-21' };
       const auto = { classification: ECashFlowClassification.Classified, indicatorId: 'b03-21' };
 
-      // Chosen by hand, the group stays under what was chosen; else it goes where the mapping says.
       expect(groupCashFlowParts([moved], new Map([[moved, chosen]]))).toMatchObject([
         { auto, indicatorId: '34' },
       ]);
-      const byMapping = { key: 'line-3:1', parts: [saved] };
-      expect(groupCashFlowParts([moved], new Map([[moved, byMapping]]))).toMatchObject([
-        { auto, indicatorId: 'b03-21', source: Auto },
+    });
+
+    it('leaves where it was a group nobody chose an indicator for: the one its original has', () => {
+      const moved = { ...expense, indicatorId: 'b03-21' };
+      const auto = { classification: ECashFlowClassification.Classified, indicatorId: 'b03-07' };
+
+      expect(groupCashFlowParts([moved], new Map([[moved, keptAs(saved)]]))).toMatchObject([
+        { auto, ...auto, source: Auto },
       ]);
     });
 
@@ -301,7 +309,7 @@ describe('groupCashFlowParts (data-design 3.6 step 3)', () => {
     });
 
     it('hands on the parts of a split, whose indicators are theirs', () => {
-      const split = { key: 'line-3:1', parts: savedSplit([12_000_000, 8_000_000]) };
+      const split = keptAs(...savedSplit([12_000_000, 8_000_000]));
       const part = cashFlowPart();
       const [group] = groupCashFlowParts([part], new Map([[part, split]]));
       expect(group).toMatchObject({ amount: 20_000_000, source: Accountant, kept: split });

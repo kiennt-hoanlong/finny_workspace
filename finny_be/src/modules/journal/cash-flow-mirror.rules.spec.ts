@@ -5,31 +5,32 @@ const { In, Out } = ECashFlowDirection;
 const SUPPLIERS = '20000000 CLASSIFIED b03-02';
 const OTHERS = '20000000 CLASSIFIED b03-07';
 
+/** A group by a name of its own. */
+interface INamedGroup extends IMirroredGroup {
+  key: string;
+}
+
 /** A payment of the original to a supplier, the first pair of its entry. */
-const payment = (key: string, over: Partial<IMirroredGroup> = {}): IMirroredGroup => ({
+const payment = (key: string, over: Partial<IMirroredGroup> = {}): INamedGroup => ({
   key,
-  journalLineId: `line-${key}`,
   place: 1,
   cashAccountId: 'acc-1121',
   contraAccountIds: ['acc-331'],
   contraPartnerId: 'p-1',
+  isInternal: false,
   direction: Out,
   amount: 20_000_000,
   report: SUPPLIERS,
   origin: `of ${key}`,
-  parts: [{ id: `cf-${key}` }],
   ...over,
 });
 
-/** The group of the reversal that takes such a payment back. */
-const refund = (key: string, over: Partial<IMirroredGroup> = {}): IMirroredGroup =>
-  payment(key, { direction: In, ...over });
-
-/** That a group of the reversal went with it, told by the line of the entry alone. */
-const onLineOf = ({ journalLineId }: IMirroredGroup) => ({ journalLineId, parts: [] });
+/** The group of the reversal that takes such a payment back, of its own money unless said. */
+const refund = (key: string, over: Partial<IMirroredGroup> = {}): INamedGroup =>
+  payment(key, { direction: In, origin: '', ...over });
 
 /** The pairs by their keys, in the order of the reversal. */
-const keysOf = (pairs: Map<IMirroredGroup, IMirroredGroup>, reversal: readonly IMirroredGroup[]) =>
+const keysOf = (pairs: Map<INamedGroup, INamedGroup>, reversal: readonly INamedGroup[]) =>
   reversal.map((group) => [group.key, pairs.get(group)?.key]);
 
 describe('pairMirrorGroups (M-18)', () => {
@@ -90,6 +91,20 @@ describe('pairMirrorGroups (M-18)', () => {
       ['x', '1'],
       ['y', '2'],
     ]);
+    const unlike = refund('z', { place: 2, report: OTHERS });
+    expect(keysOf(pairMirrorGroups([unlike], paid.slice(0, 2)), [unlike])).toEqual([['z', '2']]);
+  });
+
+  it('pairs a group with one of the same money, though it has the other mark by now', () => {
+    const back = refund('b', { contraPartnerId: 'p-9', isInternal: true });
+    expect(keysOf(pairMirrorGroups([back], [payment('1')]), [back])).toEqual([['b', '1']]);
+  });
+
+  it('pairs groups that move the same by their mark, before what they report', () => {
+    const mark = { isInternal: true, contraPartnerId: 'p-9' };
+    const paid = [payment('1', { report: OTHERS }), payment('2', { ...mark, place: 2 })];
+    const back = refund('b', { ...mark, contraPartnerId: 'p-8', report: OTHERS });
+    expect(keysOf(pairMirrorGroups([back], paid), [back])).toEqual([['b', '2']]);
   });
 
   it('tells apart payments alike by the lines they were cut from, wherever the pair is now', () => {
@@ -100,9 +115,9 @@ describe('pairMirrorGroups (M-18)', () => {
     // The first pair was taken away, the second one is the first.
     const left = refund('b', { place: 1, origin: '4 3' });
     expect(keysOf(pairMirrorGroups([left], paid), [left])).toEqual([['b', '2']]);
-    // The lines of its own tell nothing: another pair of the reversal was cut from such ones.
+    // The original was put under another line of B03 since.
     const moved = refund('c', { place: 1, origin: '4 3', report: OTHERS });
-    expect(keysOf(pairMirrorGroups([moved], paid), [moved])).toEqual([['c', '1']]);
+    expect(keysOf(pairMirrorGroups([moved], paid), [moved])).toEqual([['c', '2']]);
   });
 
   it('gives a group of the original to one of the reversal at most', () => {
@@ -113,66 +128,65 @@ describe('pairMirrorGroups (M-18)', () => {
     ]);
   });
 
-  it('keeps together those known to go together, while their money is the same', () => {
+  it('keeps together those cut from the same lines, while their money is the same', () => {
     const paid = [payment('1', { place: 1 }), payment('2', { place: 2 })];
     // Built again by the mapping, and now the first pair.
     const left = refund('b', { place: 1 });
-    const known = new Map([['2', onLineOf(left)]]);
+    const ofSecond = { ...left, origin: 'of 2' };
 
     expect(keysOf(pairMirrorGroups([left], paid), [left])).toEqual([['b', '1']]);
-    expect(keysOf(pairMirrorGroups([left], paid, known), [left])).toEqual([['b', '2']]);
-    const resized = refund('b', { place: 1, amount: 15_000_000 });
-    expect(pairMirrorGroups([resized], paid, known).size).toBe(0);
+    expect(keysOf(pairMirrorGroups([ofSecond], paid), [ofSecond])).toEqual([['b', '2']]);
+    expect(pairMirrorGroups([{ ...ofSecond, amount: 15_000_000 }], paid).size).toBe(0);
   });
 
-  it('keeps together those known to, though the partner of another one is on it by now', () => {
+  it('keeps them together, though the partner of another one is on it by now', () => {
     const paid = [payment('1'), payment('2', { place: 2, contraPartnerId: 'p-2' })];
     const corrected = refund('b', { contraPartnerId: 'p-1' });
-    const known = new Map([['2', onLineOf(corrected)]]);
+    const ofSecond = { ...corrected, origin: 'of 2' };
 
     expect(keysOf(pairMirrorGroups([corrected], paid), [corrected])).toEqual([['b', '1']]);
-    expect(keysOf(pairMirrorGroups([corrected], paid, known), [corrected])).toEqual([['b', '2']]);
+    expect(keysOf(pairMirrorGroups([ofSecond], paid), [ofSecond])).toEqual([['b', '2']]);
   });
 
-  it('tells apart two groups of one cash line, known together, by their partners', () => {
-    const line = { journalLineId: 'line-bank' };
-    const paid = [
-      payment('1', line),
-      payment('2', { ...line, contraPartnerId: 'p-2', report: OTHERS }),
-    ];
-    const back = [
-      refund('b', { ...line, contraPartnerId: 'p-2' }),
-      refund('a', { ...line, contraPartnerId: 'p-1' }),
-    ];
-    const known = new Map(paid.map((group) => [group.key, onLineOf(group)]));
-
-    expect(keysOf(pairMirrorGroups(back, paid, known), back)).toEqual([
-      ['b', '2'],
-      ['a', '1'],
-    ]);
-  });
-
-  it('tells them apart by their own cash lines, even with the partner of the other by now', () => {
-    const line = { journalLineId: 'line-bank' };
-    const paid = [
-      payment('1', line),
-      payment('2', { ...line, contraPartnerId: 'p-2', report: OTHERS }),
-    ];
-    const known = new Map([
-      ['1', refund('a', line)],
-      ['2', refund('b', line)],
-    ]);
-    // The lines traded places, so the second payment is the first one of the reversal.
+  it('tells apart two groups alike, though the lines and the partners traded places', () => {
+    const paid = [payment('1'), payment('2', { contraPartnerId: 'p-2', report: OTHERS })];
     const backAs = (ofSecond: string, ofFirst: string) => [
-      refund('b', { ...line, contraPartnerId: ofSecond }),
-      refund('a', { ...line, contraPartnerId: ofFirst }),
+      refund('b', { contraPartnerId: ofSecond, origin: 'of 2' }),
+      refund('a', { contraPartnerId: ofFirst, origin: 'of 1' }),
     ];
 
-    [backAs('p-3', 'p-4'), backAs('p-1', 'p-2')].forEach((back) => {
-      expect(keysOf(pairMirrorGroups(back, paid, known), back)).toEqual([
+    [backAs('p-2', 'p-1'), backAs('p-3', 'p-4'), backAs('p-1', 'p-2')].forEach((back) => {
+      expect(keysOf(pairMirrorGroups(back, paid), back)).toEqual([
         ['b', '2'],
         ['a', '1'],
       ]);
     });
+  });
+
+  it('pairs money of one group with another one it is the money of by now', () => {
+    const paid = [payment('1'), payment('2', { amount: 30_000_000, report: OTHERS })];
+    // The amounts of the two lines were traded: both together still undo what the original reported.
+    const back = [
+      refund('a', { origin: 'of 1', amount: 30_000_000 }),
+      refund('b', { origin: 'of 2', report: OTHERS }),
+    ];
+    expect(keysOf(pairMirrorGroups(back, paid), back)).toEqual([
+      ['a', '2'],
+      ['b', '1'],
+    ]);
+  });
+
+  it('leaves alone other money, where a payment is there in two cash lines, one for each mark', () => {
+    const paid = [payment('1', { amount: 40_000_000 })];
+    const pieces = [
+      refund('a', { origin: 'of 1' }),
+      refund('b', { origin: 'of 1', contraPartnerId: 'p-9', isInternal: true }),
+    ];
+    const other = refund('c', { amount: 40_000_000 });
+
+    expect(pairMirrorGroups([...pieces, other], paid).size).toBe(0);
+    expect(keysOf(pairMirrorGroups(pieces.slice(1).concat(other), paid), [other])).toEqual([
+      ['c', '1'],
+    ]);
   });
 });

@@ -1,5 +1,5 @@
 import { ECashFlowIndicatorSource } from '@finny/shared';
-import { ICashFlowLineGroup } from './cash-flow-line-group';
+import { ICashFlowLineGroup, reportedBy } from './cash-flow-line-group';
 import { IClassifiedCashFlowPart } from './journal-cash-flow.rules';
 import { uniqueIds } from './unique-ids';
 
@@ -8,7 +8,6 @@ export interface IEntryLine {
   id: string;
   lineNo: number;
   accountId: string;
-  partnerId: string | null;
 }
 
 /** A group of cash lines as it was before its entry was saved again, its lines numbered as now. */
@@ -21,29 +20,12 @@ interface IEarlierGroup extends Pick<
   | 'isInternal'
   | 'direction'
   | 'amount'
+  | 'origin'
   | 'parts'
 > {
   /** The contra lines it stood for that are still in the entry, whatever they say now. */
   contraLineNos: readonly number[];
 }
-
-/**
- * Which group of a cash line one of its contra lines was in. The number of the line tells it, except
- * in a reversal: the groups there may have the numbers of its original, so the partner comes first.
- */
-const findGroupOf = (
-  { lineNo, accountId, partnerId }: IEntryLine,
-  groups: readonly ICashFlowLineGroup[],
-  isReversal: boolean,
-): ICashFlowLineGroup | undefined => {
-  const against = groups.filter(({ contraAccountIds }) => contraAccountIds.includes(accountId));
-  const ofPartner = isReversal
-    ? against.filter(({ contraPartnerId }) => contraPartnerId === partnerId)
-    : [];
-  const isNamed = ({ sourceLineNos }: ICashFlowLineGroup): boolean =>
-    sourceLineNos.includes(lineNo);
-  return ofPartner.find(isNamed) ?? ofPartner[0] ?? against.find(isNamed);
-};
 
 /**
  * The groups whose line is still there, on the same cash account, with the numbers the lines have
@@ -53,7 +35,6 @@ export const renumberGroups = (
   groups: readonly ICashFlowLineGroup[],
   linesBefore: readonly IEntryLine[],
   lines: readonly IEntryLine[],
-  isReversal: boolean,
 ): (ICashFlowLineGroup & IEarlierGroup)[] => {
   const lineById = new Map(lines.map((line) => [line.id, line]));
   return uniqueIds(groups.map(({ journalLineId }) => journalLineId)).flatMap((cashLineId) => {
@@ -65,9 +46,11 @@ export const renumberGroups = (
       ({ journalLineId, cashAccountId }) =>
         journalLineId === cashLineId && cashAccountId === cashLine.accountId,
     );
-    const contraLines = linesBefore.map((line) => ({
-      group: findGroupOf(line, ofLine, isReversal),
-      lineNo: lineById.get(line.id)?.lineNo,
+    const contraLines = linesBefore.map(({ id, lineNo }) => ({
+      group: ofLine.find(({ sources }) =>
+        sources.some(({ contraLineNo }) => contraLineNo === lineNo),
+      ),
+      lineNo: lineById.get(id)?.lineNo,
     }));
     return ofLine.map((group) => ({
       ...group,
@@ -132,7 +115,7 @@ const composeAgainst = <TGroup extends IEarlierGroup>(earlier: readonly TGroup[]
  * Which group of before each part goes on with. An indicator is chosen for money of the entry, so a
  * contra line stays in the group it was in, whoever its partner is by now. A new line adds to the
  * cash line it falls in: the one group with its mark or, of several, the one with its partner. Where
- * there is none, it stands for a line taken away.
+ * there is none, it stands for a line taken away: one new line for each group, while there is one.
  */
 const traceParts = <TGroup extends IEarlierGroup>(
   parts: readonly IClassifiedCashFlowPart[],
@@ -154,13 +137,16 @@ const traceParts = <TGroup extends IEarlierGroup>(
         : alike;
     return likely.length === 1 ? likely[0] : undefined;
   };
-  const findReplaced: TFind = (part, own) =>
-    findOpen(part, own).find(
-      (group) =>
-        !(own.get(group) ?? []).some(
+  const findReplaced: TFind = (part, own) => {
+    const isMissingFrom =
+      (byGroup: TPartsByGroup<TGroup>) =>
+      (group: TGroup): boolean =>
+        !(byGroup.get(group) ?? []).some(
           ({ contraAccountId }) => contraAccountId === part.contraAccountId,
-        ),
-    );
+        );
+    const left = findOpen(part, own).filter(isMissingFrom(own));
+    return left.find(isMissingFrom(toPartsByGroup(traced))) ?? left[0];
+  };
   const traced = new Map<IClassifiedCashFlowPart, TGroup>();
   [findOwn, findJoined, findReplaced].forEach((find) => {
     const own = toPartsByGroup(traced);
@@ -175,7 +161,8 @@ const traceParts = <TGroup extends IEarlierGroup>(
 /**
  * QT-78 g: an indicator an accountant chose for a whole group stays while the cash account and the
  * contra accounts do; a split, while the money does too, since its parts add up to it, and is still
- * one cash line. A reversal has every group from its original (QT-78 f): each is kept like a split.
+ * one cash line. A reversal takes money back from where its original put it, whoever put it there
+ * (QT-78 f): what it has of the original stays while the money does.
  */
 const isKept = (
   group: IEarlierGroup,
@@ -185,15 +172,29 @@ const isKept = (
   if (!hasItsAccounts(group, own)) {
     return false;
   }
-  if (isChosen(group) && !isSplitGroup(group)) {
-    return true;
+  if (isSplitGroup(group)) {
+    return movesItsMoney(group, own) && hasOneMark(own);
   }
-  return (isChosen(group) || isReversal) && movesItsMoney(group, own) && hasOneMark(own);
+  return isChosen(group) || (isReversal && group.origin !== '' && movesItsMoney(group, own));
 };
 
 /**
+ * What makes one cash line of the money of several groups. One goes in two when its money comes to
+ * have two marks, each with what was chosen for the whole (QT-78 b): with one mark again they are
+ * one. In a reversal, only what comes from one group of its original, which it then turns around.
+ */
+const composeIdentity = (
+  { key, lineNo, origin, parts }: IEarlierGroup,
+  isReversal: boolean,
+): string =>
+  parts.length > 1
+    ? key
+    : JSON.stringify([lineNo, isReversal ? origin : null, parts.map(reportedBy)]);
+
+/**
  * The parts of an entry saved again that stay in the group they were in, whatever the mapping makes
- * of them by now: it may have been changed since. The others are for the mapping to group.
+ * of them by now: it may have been changed since. The others are for the mapping to group. Of the
+ * groups that are one by now, the first stands for all, rather one that had the mark they all have.
  */
 export const findKeptGroups = <TGroup extends IEarlierGroup>(
   parts: readonly IClassifiedCashFlowPart[],
@@ -202,7 +203,15 @@ export const findKeptGroups = <TGroup extends IEarlierGroup>(
 ): Map<IClassifiedCashFlowPart, TGroup> => {
   const traced = traceParts(parts, earlier, isReversal);
   const ownParts = toPartsByGroup(traced);
-  return new Map(
-    [...traced].filter(([, group]) => isKept(group, ownParts.get(group) ?? [], isReversal)),
+  const kept = [...traced].flatMap(([part, group]) =>
+    isKept(group, ownParts.get(group) ?? [], isReversal)
+      ? [{ part, group, identity: `${part.isInternal} ${composeIdentity(group, isReversal)}` }]
+      : [],
   );
+  const firsts = new Map<string, TGroup>();
+  const withItsMark = kept.filter(({ part, group }) => part.isInternal === group.isInternal);
+  [...withItsMark, ...kept].forEach(({ identity, group }) => {
+    if (!firsts.has(identity)) firsts.set(identity, group);
+  });
+  return new Map(kept.map(({ part, group, identity }) => [part, firsts.get(identity) ?? group]));
 };

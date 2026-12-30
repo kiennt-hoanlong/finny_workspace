@@ -617,6 +617,20 @@ describe('Journal entries: the cash lines of an amended entry (e2e)', () => {
         ]);
         // Data-design 3.6: the cash line of before goes on as the one with its mark.
         expect(entry.cashFlowLines.map(({ id }) => id === line?.id)).toEqual([false, true]);
+
+        // The partner put back, it is the one cash line it was.
+        const again = await correct(entry, {
+          after: [
+            ['minhAn', 20_000_000],
+            ['songHong', 30_000_000],
+          ],
+          lines: [0, 1],
+        });
+        expect(again.notices).toEqual([]);
+        expect(await marksOf(posted.id)).toEqual([
+          [50_000_000, false, otherPayments.id, 'Trả nợ vay'],
+        ]);
+        expect(again.entry.cashFlowLines.map(({ id }) => id)).toEqual([line?.id]);
       });
 
       it('is given up when it is a split, which no longer is one cash line, and says so (QT-79)', async () => {

@@ -49,16 +49,14 @@ export type TCashFlowGroupLine = Prisma.CashFlowLineGetPayload<{
 
 /** A group with its parts, by number. */
 export interface ICashFlowLineGroup extends IMirroredGroup {
+  /** `cashFlowGroupKey`. */
+  key: string;
   journalEntryId: string;
+  journalLineId: string;
   lineNo: number;
   groupNo: number;
-  /** Money within the group of companies. */
-  isInternal: boolean;
-  /**
-   * The contra lines its money was cut from, by the numbers they had then: in a reversal, those of
-   * its original.
-   */
-  sourceLineNos: readonly number[];
+  /** What its money was cut from, the same for every part. */
+  sources: readonly TCashFlowSource[];
   parts: TCashFlowGroupLine[];
 }
 
@@ -95,8 +93,8 @@ export const toCashFlowGroups = (lines: readonly TCashFlowGroupLine[]): ICashFlo
             [amount.toFixed(), classification, indicatorId ?? ''].join(' '),
           )
           .join(', '),
-        origin: composeOrigin(sources),
-        sourceLineNos: sources.map(({ contraLineNo }) => contraLineNo),
+        origin: sources[0]?.origin ?? composeOrigin(sources),
+        sources,
         parts,
       };
     }),
@@ -115,6 +113,21 @@ export const readCashFlowGroups = async (
   });
   return toCashFlowGroups(lines);
 };
+
+/** What a cash line reports, and who said so, when and why (QT-79 d). */
+export type TCashFlowReported = Pick<
+  TCashFlowGroupLine,
+  'classification' | 'indicatorId' | 'source' | 'editedById' | 'editedAt' | 'editReason'
+>;
+
+export const reportedBy = (part: TCashFlowReported): TCashFlowReported => ({
+  classification: part.classification,
+  indicatorId: part.indicatorId,
+  source: part.source,
+  editedById: part.editedById,
+  editedAt: part.editedAt,
+  editReason: part.editReason,
+});
 
 /** What every part of a group shares: its line, the contra side, what the system chose. */
 export const copyOfGroup = (line: TCashFlowGroupLine): Prisma.CashFlowLineUncheckedCreateInput => ({

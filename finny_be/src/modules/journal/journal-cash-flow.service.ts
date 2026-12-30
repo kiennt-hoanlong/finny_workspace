@@ -25,9 +25,16 @@ import {
   cashFlowGroupKey,
   ICashFlowLineGroup,
   readCashFlowGroups,
+  reportedBy,
   TCashFlowGroupLine,
+  TCashFlowReported,
 } from './cash-flow-line-group';
-import { isInternalPartner, oppositeDirection, TCashFlowSource } from './cash-flow-line.rules';
+import {
+  composeTurnedSources,
+  isInternalPartner,
+  oppositeDirection,
+  TCashFlowSource,
+} from './cash-flow-line.rules';
 import { CASH_FLOW_SOURCE_LINE_SELECT, toCashFlowSourceLine } from './cash-flow-source-line';
 import {
   applyCashFlowChoices,
@@ -44,14 +51,8 @@ import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
-/** What a cash line reports, and who said so, when and why (QT-79 d). */
-type TReported = Pick<
-  TCashFlowGroupLine,
-  'classification' | 'indicatorId' | 'source' | 'editedById' | 'editedAt' | 'editReason'
->;
-
 /** The columns of a cash line a rebuild writes. */
-interface ICashFlowRowData extends TReported {
+interface ICashFlowRowData extends TCashFlowReported {
   direction: ECashFlowDirection;
   amount: number | Prisma.Decimal;
   contraAccountIds: string[];
@@ -110,22 +111,13 @@ export interface ICashFlowRebuild extends ICashFlowMapping {
   at: Date;
 }
 
-const { Accountant } = ECashFlowIndicatorSource;
-
-const reportedBy = (part: TCashFlowGroupLine): TReported => ({
-  classification: part.classification,
-  indicatorId: part.indicatorId,
-  source: part.source,
-  editedById: part.editedById,
-  editedAt: part.editedAt,
-  editReason: part.editReason,
-});
+const { Accountant, Auto } = ECashFlowIndicatorSource;
 
 /** What a group that is not split reports: chosen before, chosen now by the actor, or by nobody. */
 const composeReported = (
   { classification, indicatorId, source, kept }: ICashFlowGroup,
   { actorId, at }: Pick<ICashFlowRebuild, 'actorId' | 'at'>,
-): TReported => {
+): TCashFlowReported => {
   const [before] = kept?.parts ?? [];
   if (source === Accountant && before?.source === Accountant) {
     return reportedBy(before);
@@ -139,6 +131,25 @@ const composeReported = (
     editedAt: editor?.editedAt ?? null,
     editReason: null,
   };
+};
+
+/** What the group is cut from; in a reversal, with which group of its original it is of. */
+const composeSources = (
+  { parts, kept, source }: ICashFlowGroup,
+  isReversal: boolean,
+): TCashFlowSource[] => {
+  const own = parts.map((part): TCashFlowSource => ({
+    cashLineNo: part.cashLineNo,
+    contraLineNo: part.contraLineNo,
+    contraAccountId: part.contraAccountId,
+    amount: part.amount,
+    mappingRowId: part.mappingRowId,
+    mappingLabel: part.mappingLabel,
+    isByCurrencyRule: part.isByCurrencyRule,
+    origin: isReversal ? (kept?.origin ?? '') : null,
+  }));
+  // Kept, and chosen by nobody: it is where the system put the money of the original.
+  return kept !== null && source === Auto ? composeTurnedSources(own, kept) : own;
 };
 
 /** The cash lines of a group: one, or the parts an accountant split it into. */
@@ -155,15 +166,7 @@ const toRows = (
     contraPartnerId: group.contraPartnerId,
     autoClassification: group.auto.classification,
     autoIndicatorId: group.auto.indicatorId,
-    sources: group.parts.map((part): TCashFlowSource => ({
-      cashLineNo: part.cashLineNo,
-      contraLineNo: part.contraLineNo,
-      contraAccountId: part.contraAccountId,
-      amount: part.amount,
-      mappingRowId: part.mappingRowId,
-      mappingLabel: part.mappingLabel,
-      isByCurrencyRule: part.isByCurrencyRule,
-    })),
+    sources: composeSources(group, options.isReversal),
   };
   if (group.kept !== null && isSplitGroup(group.kept)) {
     return group.kept.parts.map((part) => ({
@@ -280,7 +283,7 @@ export class JournalCashFlowService {
     const kept = options.keepSavedChoices
       ? findKeptGroups(
           parts,
-          renumberGroups(before.groups, before.lines, lines, options.isReversal),
+          renumberGroups(before.groups, before.lines, lines),
           options.isReversal,
         )
       : new Map<IClassifiedCashFlowPart, ICashFlowLineGroup>();

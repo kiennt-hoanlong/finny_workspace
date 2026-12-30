@@ -2,8 +2,8 @@ import { EJournalEntryKind } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { copyOfGroup, ICashFlowLineGroup, readCashFlowGroups } from './cash-flow-line-group';
-import { oppositeDirection } from './cash-flow-line.rules';
-import { pairMirrorGroups, TKnownMirrors } from './cash-flow-mirror.rules';
+import { composeTurnedSources, oppositeDirection } from './cash-flow-line.rules';
+import { pairMirrorGroups } from './cash-flow-mirror.rules';
 
 type TTx = Prisma.TransactionClient;
 
@@ -64,9 +64,8 @@ export class CashFlowMirrorService {
   }
 
   /**
-   * Which group of each reversal turns which one of its original around. Read under the locks of both
-   * and before anything changes, while the two of them report the same: that tells apart the ones
-   * that move the same money.
+   * Which group of each reversal turns which one of its original around, read under the locks of both
+   * before the original changes.
    */
   async findMirrors(tx: TTx, entries: readonly IReversedPair[]): Promise<TCashFlowMirrors> {
     const sides = await this.readSides(tx, entries);
@@ -94,12 +93,11 @@ export class CashFlowMirrorService {
 
   /**
    * An amendment of a reversal built its cash lines again by the mapping: what still turns a group
-   * of the original around reports what that one does, whatever the mapping says by now. `known`:
-   * which went with which before it.
+   * of the original around reports what that one does, whatever the mapping says by now.
    */
-  async restore(tx: TTx, entries: IReversedPair, known: TKnownMirrors): Promise<void> {
+  async restore(tx: TTx, entries: IReversedPair): Promise<void> {
     for (const { original, reversal } of await this.readSides(tx, [entries])) {
-      for (const [group, turned] of pairMirrorGroups(reversal, original, known)) {
+      for (const [group, turned] of pairMirrorGroups(reversal, original)) {
         await this.turnAround(tx, group, turned);
       }
     }
@@ -134,10 +132,12 @@ export class CashFlowMirrorService {
     if (extra.length > 0) {
       await tx.cashFlowLine.deleteMany({ where: { id: { in: extra.map(({ id }) => id) } } });
     }
+    const sources = composeTurnedSources(before.sources, original);
     const ids: string[] = [];
     for (const part of original.parts) {
       const data = {
         ...copyOfGroup(part),
+        sources,
         journalEntryId: before.journalEntryId,
         journalLineId: before.journalLineId,
         groupNo: before.groupNo,
