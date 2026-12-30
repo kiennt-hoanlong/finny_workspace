@@ -22,6 +22,8 @@ export * from './currency';
 export * from './department';
 export * from './fiscal-year';
 export * from './employee';
+export * from './entry-import';
+export * from './entry-import-api';
 export * from './expense-item';
 export * from './project';
 export * from './general-journal-api';

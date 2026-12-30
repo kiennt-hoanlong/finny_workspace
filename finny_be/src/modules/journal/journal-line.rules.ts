@@ -28,7 +28,7 @@ export interface ILineRate {
 /** Bảng 4.2b row 16: the accounts whose lines have a due date, with every account under them. */
 const DUE_DATE_ACCOUNTS: readonly string[] = ['131', '331', '1388', '244', '3388'];
 
-const hasDueDate = (accountCode: string): boolean =>
+export const hasDueDate = (accountCode: string): boolean =>
   DUE_DATE_ACCOUNTS.some((prefix) => accountCode.startsWith(prefix));
 
 const blankToNull = (text: string | null): string | null => (text?.trim() ? text.trim() : null);

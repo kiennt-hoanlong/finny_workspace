@@ -1,0 +1,172 @@
+import {
+  EEntryImportAskCode,
+  IEntryImportAccountAsk,
+  IEntryImportAskRow,
+  IEntryImportDuplicate,
+  IEntryImportReview,
+  IEntryImportSkippedDocument,
+  IEntryImportUnusedValue,
+  TEntryImportMark,
+} from '@finny/shared';
+import { TMisaLookupResult } from '../misa-accounts/misa-account-lookup.rules';
+import { IEntryImportChoiceIndex } from './entry-import-account.rules';
+import { sortLookupChoices } from './entry-import-choice.rules';
+import { IEntryImportDocument, IEntryImportEntry } from './entry-import-document.rules';
+import { findImportDuplicate, TEntryImportKnownEntries } from './entry-import-duplicate.rules';
+import { IEntryImportCalendar, postingDayOf } from './entry-import-fault.rules';
+import { IEntryImportCheckedRow, IEntryImportRowAsk } from './entry-import-row.rules';
+
+/** What the page is told besides what the rows make: names, and the entries of the books. */
+export interface IEntryImportReviewContext extends IEntryImportCalendar {
+  lookup: ReadonlyMap<string, TMisaLookupResult>;
+  /** The names of the old accounts, by code. */
+  misaAccountNames: ReadonlyMap<string, string>;
+  /** The company of an own account, by its id. */
+  ownerNames: ReadonlyMap<string, string>;
+  known: TEntryImportKnownEntries;
+}
+
+/** The first and the last month of the posting days the company catches up on. */
+export const findImportMonths = (
+  documents: readonly IEntryImportDocument[],
+  { range }: Pick<IEntryImportCalendar, 'range'>,
+): Pick<IEntryImportReview, 'fromMonth' | 'toMonth'> => {
+  const months = documents
+    .flatMap(({ rows }) => rows.map(({ row }) => postingDayOf(row)))
+    .filter((day) => day !== null)
+    .filter((day) => range !== null && range.from <= day && day <= range.to)
+    .map((day) => day.slice(0, 7))
+    .sort();
+  return { fromMonth: months[0] ?? null, toMonth: months.at(-1) ?? null };
+};
+
+/** A document left out, with everything that keeps it out, row after row. */
+export const toSkippedDocument = ({
+  documentNumber,
+  rows,
+  faults,
+  openAsks,
+}: IEntryImportDocument): IEntryImportSkippedDocument => ({
+  documentNumber,
+  rowNos: rows.map(({ row }) => row.rowNo),
+  faults: [...faults, ...openAsks].sort((a, b) => a.rowNo - b.rowNo),
+});
+
+/** The rows one choice answers together: those of an old account, or of an account of the file. */
+const askKeyOf = (
+  { code, accountCode }: IEntryImportRowAsk,
+  rowNo: number,
+  index: number,
+): string => {
+  const isAskedByRow = code === EEntryImportAskCode.SameAccount || accountCode === null;
+  return JSON.stringify(isAskedByRow ? [code, rowNo, index] : [code, accountCode]);
+};
+
+const toAskRows = (
+  { row }: IEntryImportCheckedRow,
+  { sides }: IEntryImportRowAsk,
+): IEntryImportAskRow[] =>
+  sides.map(({ side, account }) => ({
+    rowNo: row.rowNo,
+    side,
+    documentNumber: row.documentNumber === '' ? null : row.documentNumber,
+    amount: Number(row.amount.value),
+    account: account === null ? null : { id: account.id, code: account.code, name: account.name },
+  }));
+
+/** "Tài khoản trong tệp": the questions of the documents that can still go in, by what asks. */
+const composeAsks = (
+  documents: readonly IEntryImportDocument[],
+  misaAccountNames: ReadonlyMap<string, string>,
+): IEntryImportAccountAsk[] => {
+  const asks = new Map<string, IEntryImportAccountAsk>();
+  for (const row of documents.flatMap(({ rows }) => rows)) {
+    for (const [index, ask] of row.asks.entries()) {
+      const { code, accountCode, suggestedCode, isAnswered } = ask;
+      const key = askKeyOf(ask, row.row.rowNo, index);
+      const found = asks.get(key);
+      if (found !== undefined) {
+        found.rows.push(...toAskRows(row, ask));
+        found.isAnswered &&= isAnswered;
+        continue;
+      }
+      const isMisaAccount = code === EEntryImportAskCode.MisaAccountUnmapped;
+      asks.set(key, {
+        code,
+        accountCode,
+        accountName: isMisaAccount ? (misaAccountNames.get(accountCode ?? '') ?? null) : null,
+        suggestedCode,
+        rows: toAskRows(row, ask),
+        isAnswered,
+      });
+    }
+  }
+  return [...asks.values()];
+};
+
+/** What is left out, a sentence for all the rows that say something in the same box. */
+const composeUnusedValues = (
+  documents: readonly IEntryImportDocument[],
+): IEntryImportUnusedValue[] => {
+  const values = new Map<string, IEntryImportUnusedValue>();
+  for (const { row, unused } of documents.flatMap(({ rows }) => rows)) {
+    for (const { column, accountCodes, value } of unused) {
+      const key = JSON.stringify([column, accountCodes]);
+      const found = values.get(key) ?? { column, accountCodes, rows: [] };
+      found.rows.push({ rowNo: row.rowNo, value });
+      values.set(key, found);
+    }
+  }
+  return [...values.values()];
+};
+
+/** The marks of an entry, a sentence once: both sides of a row can lack the same thing. */
+const composeMarks = ({ rowNo, marks, rows }: IEntryImportEntry): TEntryImportMark[] => {
+  const ofRows = rows.flatMap(({ row, lines }) => {
+    const said = lines
+      .flatMap((line) => line.marks)
+      .map(({ code, params }): [string, TEntryImportMark] => [
+        JSON.stringify([code, params]),
+        { rowNo: row.rowNo, code, params },
+      ]);
+    return [...new Map(said).values()];
+  });
+  return [...marks.map(({ code, params }) => ({ rowNo, code, params })), ...ofRows];
+};
+
+/** "Màn hình kiểm": all that the check of a file has to say, at once. */
+export const composeEntryImportReview = (
+  { id, fileName }: { id: string; fileName: string },
+  documents: readonly IEntryImportDocument[],
+  choices: IEntryImportChoiceIndex,
+  { range, periods, lookup, misaAccountNames, ownerNames, known }: IEntryImportReviewContext,
+): IEntryImportReview => {
+  const taken = documents.filter(({ faults }) => faults.length === 0);
+  const entries = taken.flatMap((document) => document.entries);
+  const duplicates = entries
+    .map((entry) => findImportDuplicate(entry, known, periods, choices))
+    .filter((duplicate): duplicate is IEntryImportDuplicate => duplicate !== null);
+  const merged = new Set(
+    duplicates.filter(({ mergedInto }) => mergedInto !== null).map(({ rowNo }) => rowNo),
+  );
+  const ready = taken.filter(({ openAsks }) => openAsks.length === 0);
+  return {
+    id,
+    fileName,
+    ...findImportMonths(documents, { range }),
+    rowCount: documents.reduce((sum, { rows }) => sum + rows.length, 0),
+    documentCount: documents.length,
+    entryCount: ready
+      .flatMap((document) => document.entries)
+      .filter(({ rowNo }) => !merged.has(rowNo)).length,
+    asks: composeAsks(taken, misaAccountNames),
+    duplicates,
+    reminders: taken
+      .flatMap(({ rows, reminders }) => [...rows.flatMap((row) => row.reminders), ...reminders])
+      .sort((a, b) => a.rowNo - b.rowNo),
+    unkeptChoices: sortLookupChoices(taken, lookup, ownerNames).unkept,
+    unusedValues: composeUnusedValues(taken),
+    marks: entries.flatMap(composeMarks).sort((a, b) => a.rowNo - b.rowNo),
+    skipped: documents.filter(({ faults }) => faults.length > 0).map(toSkippedDocument),
+  };
+};

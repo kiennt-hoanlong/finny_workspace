@@ -1,0 +1,86 @@
+import { formatDay } from '../../common/rules/calendar';
+import { TWorkbookCell } from '../../storage/workbook-reader';
+
+/** A cell of a day or of an amount. */
+export interface IReadCell {
+  /** As the user sees it in Excel; empty for an empty cell. */
+  text: string;
+  /**
+   * A day as `YYYY-MM-DD`; an amount as its plain decimals, "1000.5". `null` for an empty cell, and
+   * for one that holds anything else.
+   */
+  value: string | null;
+}
+
+/** Excel on a Mac may save accents apart from their letter; two spaces look like one. */
+export const tidyText = (text: string): string => text.normalize('NFC').replace(/\s+/g, ' ').trim();
+
+const toDayText = (day: Date): string => formatDay(day.toISOString().slice(0, 10));
+
+/** The cell as text: the number of an account may be typed as a number, and stays one of digits. */
+export const readText = (cell: TWorkbookCell | undefined): string => {
+  if (cell === null || cell === undefined) return '';
+  return tidyText(cell instanceof Date ? toDayText(cell) : String(cell));
+};
+
+/** As typed, but for the spaces around it: the number of a document is kept as MISA has it. */
+export const readTextAsTyped = (cell: TWorkbookCell | undefined): string =>
+  typeof cell === 'string' ? cell.normalize('NFC').trim() : readText(cell);
+
+const DAY_TEXT = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+
+/** dd/mm/yyyy, a day the calendar has: 31/02 is none. */
+const parseDay = (text: string): string | null => {
+  const [, day, month, year] = DAY_TEXT.exec(text) ?? [];
+  if (day === undefined || month === undefined || year === undefined) return null;
+  const date = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  // An invalid date throws in `toISOString`; one past the end of its month moves to the next.
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date) ? date : null;
+};
+
+/**
+ * A cell formatted as a day, or text written dd/mm/yyyy. A bare number is no day: Excel counts days
+ * from 1900, and what the user sees in the cell is that count.
+ */
+export const readDay = (cell: TWorkbookCell | undefined): IReadCell => {
+  const text = readText(cell);
+  return { text, value: cell instanceof Date ? cell.toISOString().slice(0, 10) : parseDay(text) };
+};
+
+/** Excel keeps this many digits of a number: what a formula leaves past them is noise. */
+const EXCEL_DIGITS = 15;
+/** A formula such as `=C2*8%` may leave this much. */
+const FLOAT_NOISE = 1e-6;
+
+const toDecimals = (value: number): string | null => {
+  if (!Number.isFinite(value)) return null;
+  const kept = Number(value.toPrecision(EXCEL_DIGITS));
+  const cents = Number(kept.toFixed(2));
+  const clean = Math.abs(kept - cents) < FLOAT_NOISE ? cents : kept;
+  if (clean < 0) return null;
+  // Past 21 digits a number is written with an exponent; its `BigInt` never is.
+  return Number.isInteger(clean) ? BigInt(clean).toString() : String(clean);
+};
+
+/** "20.000.000", "20000000", "1.000,50": dots by threes, a comma before the decimals. */
+const AMOUNT_TEXT = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?$/;
+
+const parseAmount = (text: string): string | null => {
+  const [, whole, decimals = ''] = AMOUNT_TEXT.exec(text) ?? [];
+  if (whole === undefined) return null;
+  const digits = BigInt(whole.replaceAll('.', '')).toString();
+  const kept = decimals.replace(/0+$/, '');
+  return kept === '' ? digits : `${digits}.${kept}`;
+};
+
+const numberFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 20 });
+
+/** An amount that is not negative, with every digit of it. Text is read the way Viet Nam writes it. */
+export const readAmount = (cell: TWorkbookCell | undefined): IReadCell => {
+  if (typeof cell === 'number') {
+    return { text: numberFormat.format(cell), value: toDecimals(cell) };
+  }
+  const text = readText(cell);
+  return { text, value: typeof cell === 'string' ? parseAmount(text) : null };
+};
