@@ -8,6 +8,7 @@ import {
   PartnerBreadcrumb,
   usePartnerWriteRefusalTitle,
 } from '@/features/partner';
+import { useHasUnsavedChanges } from '@/lib';
 import { cn } from '@mindra-ui';
 
 import { PartnerDetailPage } from './partner-detail-page';
@@ -26,10 +27,14 @@ import type { IPartner } from '@finny/shared';
 export const EditPartnerPage = () => {
   const { t } = useTranslation('partner');
   const refusalTitle = usePartnerWriteRefusalTitle();
+  const isTyped = useHasUnsavedChanges();
 
   const renderPage = (partner: IPartner) => {
     // UC 4.2 S2a: no form for a merged partner, whose page says why and where to do it instead.
-    if (partner.status === EPartnerStatus.Merged) return <PartnerDetailPage asked="save" />;
+    // Merged while someone types, the form keeps what they typed: "Lưu" then says the same.
+    if (partner.status === EPartnerStatus.Merged && !isTyped) {
+      return <PartnerDetailPage asked="save" />;
+    }
     return (
       <section className={styles.page}>
         <PageTitle title={t('form.editTitle')} />
