@@ -11,7 +11,7 @@ import { useDeleteMappingMutation } from '@/features/cash-flow-mapping';
 import { useDeleteCashSourceMutation } from '@/features/cash-source';
 import { useDeleteCurrencyMutation } from '@/features/currency';
 import { useDeactivateDefaultAccountMutation } from '@/features/default-account';
-import { usePostEntryImportMutation } from '@/features/entry-import';
+import { useDeleteEntryImportMutation, usePostEntryImportMutation } from '@/features/entry-import';
 import { useDeleteExpenseItemMutation } from '@/features/expense-item';
 import {
   fiscalYearDefaultsOptions,
@@ -106,6 +106,12 @@ const WRITES = [
     { id: 'x', version: 1, draftCount: 2 },
     composePostedEntryImport(entryImportDraftDetailFixture),
   ),
+  write('import of entries deleted', () => useDeleteEntryImportMutation(done), {
+    id: 'x',
+    version: 1,
+    draftCount: 2,
+    takenInCount: 0,
+  }),
   write('expense item', () => useDeleteExpenseItemMutation(done), 'x'),
   write('fiscal year', () => useDeleteFiscalYearMutation(done), ref),
   write('period', () => ({ mutate: useRefreshFiscalYears() }), undefined),

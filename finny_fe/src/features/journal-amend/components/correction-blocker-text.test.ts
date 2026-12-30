@@ -28,6 +28,12 @@ describe('formatCorrectionBlocker', () => {
     );
   });
 
+  it('names the file of entries the original left the books with (UC 4.17, 7a)', () => {
+    expect(tell(journalAmendBlockerFixtures.originalEntryImportCancelled)).toBe(
+      'Bút toán gốc BT-2025-00010 thuộc lần nhập tệp so-nhat-ky-chung-07-2025.xlsx đã hủy nên không hủy được bút toán đảo. Hãy nhập lại tệp nếu cần ghi lại',
+    );
+  });
+
   it('leaves no code without a sentence, here or among those of any entry', () => {
     const t = i18n.getFixedT('vi', 'journal');
     const silent = Object.values(EJournalBlockerCode).filter((code) => {

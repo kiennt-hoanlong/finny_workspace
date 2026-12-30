@@ -35,7 +35,7 @@ import type {
   IWorkingCompany,
 } from '@finny/shared';
 
-const { View, Create, Post } = EPermissionAction;
+const { View, Create, Post, AmendPosted } = EPermissionAction;
 
 const POST_PATH = '*/entry-imports/:id/post';
 const IMPORT_PATH = '*/entry-imports/:id';
@@ -380,35 +380,60 @@ describe('EntryImportPage actions', () => {
     });
   });
 
-  it.each([
-    ['only views the books, or takes files in', [View, Create], draft.id, mindraFixture, []],
-    [
-      'may post, of an import with drafts',
-      [View, Post],
-      draft.id,
-      mindraFixture,
-      ['Ghi sổ lần nhập'],
-    ],
-    [
-      'may post, of an import posted in part',
-      [View, Post],
-      'ei-2025-08',
-      mindraFixture,
-      ['Ghi sổ lần nhập'],
-    ],
-    ['may post, of an import with none left', [View, Post], 'ei-2025-10', mindraFixture, []],
-    ['may post, of an import cancelled', [View, Post], 'ei-2025-11', mindraFixture, []],
-    [
-      'may post, at a company not in use',
-      [View, Post],
-      draft.id,
-      { ...mindraFixture, isActive: false },
-      [],
-    ],
-  ])('offers what can be done to who %s (1a)', async (_case, actions, id, company, buttons) => {
-    await renderImport(actions, id, company);
+  it.each<{
+    who: string;
+    actions: EPermissionAction[];
+    id?: string;
+    isActive?: boolean;
+    buttons: string[];
+  }>([
+    { who: 'only views the books', actions: [View], buttons: [] },
+    { who: 'takes files in', actions: [View, Create], buttons: ['Xóa lần nhập'] },
+    { who: 'posts', actions: [View, Post], buttons: ['Ghi sổ lần nhập'] },
+    { who: 'only corrects what is posted', actions: [View, AmendPosted], buttons: [] },
+    {
+      who: 'may do it all, of an import with nothing posted',
+      actions: [View, Create, Post, AmendPosted],
+      buttons: ['Xóa lần nhập', 'Ghi sổ lần nhập'],
+    },
+    {
+      who: 'may do it all, of an import posted in part',
+      actions: [View, Create, Post, AmendPosted],
+      id: 'ei-2025-08',
+      buttons: ['Hủy lần nhập', 'Ghi sổ lần nhập'],
+    },
+    {
+      who: 'may do it all, of an import posted whole',
+      actions: [View, Create, Post, AmendPosted],
+      id: 'ei-2025-10',
+      buttons: ['Hủy lần nhập'],
+    },
+    {
+      who: 'may do it all, of an import cancelled',
+      actions: [View, Create, Post, AmendPosted],
+      id: 'ei-2025-11',
+      buttons: [],
+    },
+    {
+      who: 'may do it all, at a company not in use',
+      actions: [View, Create, Post, AmendPosted],
+      isActive: false,
+      buttons: [],
+    },
+  ])('offers its buttons to who $who (1a, Quy tắc)', async (each) => {
+    const { actions, id, isActive = true, buttons } = each;
+    await renderImport(actions, id, { ...mindraFixture, isActive });
 
     expect(listButtons()).toEqual(buttons);
+  });
+
+  it('is only deleted once it has no draft left and nothing of it was posted', async () => {
+    server.use(
+      http.get(IMPORT_PATH, () => HttpResponse.json({ ...draft, entryCount: 0, draftCount: 0 })),
+    );
+    await renderImport([View, Create, Post, AmendPosted]);
+
+    expect(listButtons()).toEqual(['Xóa lần nhập']);
   });
 
   describe('what the drafts still lack', () => {
