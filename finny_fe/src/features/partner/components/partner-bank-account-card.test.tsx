@@ -165,7 +165,7 @@ const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { sta
  * change that names a version of the account other than the one stored is a 409 RECORD_CHANGED,
  * which names who saved it and when, and saves nothing. The rows a write changes take its time as
  * their `updatedAt`: `writeTime(n)` for the nth write. Every write is kept, with its body, and
- * answered with whether an entry in the books names the partner.
+ * answered with whether an entry in the books names the partner, as `GET /partners/:id/usage` is.
  */
 const serveAccounts = (
   initial: IPartnerBankAccount[],
@@ -193,6 +193,7 @@ const serveAccounts = (
 
   server.use(
     http.get('*/banks', () => HttpResponse.json(banks)),
+    http.get('*/partners/:id/usage', () => HttpResponse.json({ hasPostedEntry })),
     http.get('*/partners/:id/bank-accounts', () =>
       HttpResponse.json([...accounts].sort(byBackendOrder)),
     ),
@@ -1392,6 +1393,43 @@ describe('PartnerBankAccountCard', () => {
 
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
     await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  describe('the reminder to call the partner (UC 4.5 step 2; 1297-q2)', () => {
+    const TITLE = 'Thêm hoặc đổi tài khoản mặc định sẽ báo ngay Tổng giám đốc';
+    const DESCRIPTION = 'Hãy gọi xác minh với đối tác qua số điện thoại đã lưu trước khi lưu';
+    const openDialogs: [string, () => Promise<void>][] = [
+      [
+        'Thêm tài khoản',
+        async () => userEvent.click(await screen.findByRole('button', { name: 'Thêm tài khoản' })),
+      ],
+      ['Sửa tài khoản', async () => chooseFromMenu(`Sửa ${VCB}`, 'Sửa')],
+    ];
+
+    it.each(openDialogs)('stands in "%s" of a partner in the books', async (name, open) => {
+      serveAccounts([partnerBankAccountFixture], { hasPostedEntry: true });
+      stubViewportWidth(1440);
+      renderCard(partnerFixture, 'vi');
+
+      await open();
+
+      const dialog = within(await screen.findByRole('dialog', { name }));
+      const reminder = await dialog.findByRole('status');
+      expect(reminder).toHaveTextContent(TITLE);
+      expect(reminder).toHaveTextContent(DESCRIPTION);
+    });
+
+    it.each(openDialogs)('is not in "%s" of another partner', async (name, open) => {
+      serveAccounts([partnerBankAccountFixture]);
+      stubViewportWidth(1440);
+      const { queryClient } = renderCard(partnerFixture, 'vi');
+
+      await open();
+
+      const dialog = within(await screen.findByRole('dialog', { name }));
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(dialog.queryByText(TITLE)).not.toBeInTheDocument();
+    });
   });
 
   describe('the question about a holder who is not the partner (UC 4.5, 3g; QT-27.1 e)', () => {

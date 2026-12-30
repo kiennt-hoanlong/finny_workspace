@@ -13,6 +13,7 @@ import { useAddPartnerBankAccountForm } from '../use-partner-bank-account-form';
 import { useBanksQuery, useCreatePartnerBankAccountMutation } from '../use-partner-bank-accounts';
 import { usePartnerToast } from '../use-partner-toast';
 import { AccountHolderQuestion } from './account-holder-question';
+import { BankAccountCeoNotice } from './bank-account-ceo-notice';
 import { BankLookup } from './bank-lookup';
 import { PartnerBankAccountDetailFields } from './partner-bank-account-detail-fields';
 import styles from './partner-bank-account-dialog.module.css';
@@ -142,6 +143,7 @@ export const AddPartnerBankAccountDialog = ({
           />
         }
       >
+        <BankAccountCeoNotice partnerId={partner.id} />
         <div className={styles.row}>
           <Field data-invalid={Boolean(bankError)}>
             <FieldLabel className={formStyles.required} htmlFor={`${id}-bank`}>

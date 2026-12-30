@@ -29,7 +29,10 @@ export const usePartnerAliasesQuery = (partnerId: string) =>
 export const usePartnerProvenanceQuery = (partnerId: string) =>
   useQuery(partnerProvenanceOptions(partnerId));
 
-/** What the edit form asks about the partner besides its fields (UC 4.2 S3a). */
+/**
+ * What the edit form (UC 4.2 S3a, S3b) and the dialogs of a bank account (UC 4.5 step 2) ask about
+ * the partner besides its fields. The backend answers whoever may edit it.
+ */
 export const usePartnerUsageQuery = (partnerId: string) => useQuery(partnerUsageOptions(partnerId));
 
 /** "Yêu cầu đổi mã" of the partner page (UC 4.3 step 1), newest first. */

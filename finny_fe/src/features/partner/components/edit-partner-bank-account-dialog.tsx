@@ -19,6 +19,7 @@ import {
 import { usePartnerNumberReveal } from '../use-partner-number-reveal';
 import { usePartnerToast } from '../use-partner-toast';
 import { AccountHolderQuestion } from './account-holder-question';
+import { BankAccountCeoNotice } from './bank-account-ceo-notice';
 import { PartnerBankAccountDetailFields } from './partner-bank-account-detail-fields';
 import styles from './partner-bank-account-dialog.module.css';
 import { PartnerFormDialogFrame } from './partner-form-dialog-frame';
@@ -113,6 +114,7 @@ export const EditPartnerBankAccountDialog = ({
         onSubmit={handleSave}
         title={t('bank.editTitle')}
       >
+        <BankAccountCeoNotice partnerId={partner.id} />
         <div className={styles.row}>
           <Field>
             <FieldLabel htmlFor={`${id}-bank`}>{t('bank.column.bank')}</FieldLabel>
