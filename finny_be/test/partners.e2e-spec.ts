@@ -11,6 +11,7 @@ import {
   IPartnerWithSavedAlias,
   ISavedPartner,
   IWorkingCompany,
+  PARTNER_TAX_CODE_MAX_LENGTH,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
 import { z } from 'zod';
@@ -27,11 +28,11 @@ import { addManyPartners, allowPartnerDirectory, partnerBody } from './support/p
 import {
   bankSchema,
   pageMetaSchema,
-  partnerBankAccountSchema,
   partnerGroupSchema,
   partnerListItemSchema,
   partnerSchema,
   partnerWithSavedAliasSchema,
+  savedPartnerBankAccountSchema,
   savedPartnerSchema,
 } from './support/schemas';
 
@@ -218,6 +219,20 @@ describe('partner directory', () => {
       const partner = await createPartner({ code: 'NCC0001', name: 'An Phát', email });
 
       expect(partner.email).toBe(email);
+    });
+
+    it('keeps a foreign tax code of exactly 20 characters (UC 4.2, acceptance row 11)', async () => {
+      const taxCode = 'GB12345678901234567A';
+      expect(taxCode).toHaveLength(PARTNER_TAX_CODE_MAX_LENGTH);
+
+      const partner = await createPartner({
+        code: 'NCC0001',
+        name: 'Mueller GmbH',
+        isForeign: true,
+        taxCode,
+      });
+
+      expect(partner.taxCode).toBe(taxCode);
     });
 
     it('tells whether a partner carries a code, or has carried it (QT-01)', async () => {
@@ -532,11 +547,11 @@ describe('partner directory', () => {
         accountNo: '0011004567890',
         accountHolder: 'CONG TY TNHH VAT TU MINH AN',
       });
-      const { id: accountId } = partnerBankAccountSchema.parse(added.data);
+      const { id: accountId } = savedPartnerBankAccountSchema.parse(added.data);
       const stopped = await patch(`/partners/${minhAn.id}/bank-accounts/${accountId}`, {
         isActive: false,
       });
-      expect(partnerBankAccountSchema.parse(stopped.data).isActive).toBe(false);
+      expect(savedPartnerBankAccountSchema.parse(stopped.data).isActive).toBe(false);
       const manager = await registerAt(app, home, [CompanyRole.MANAGER]);
       const found = async (token: string) => {
         const reply = await app.api.get('/partners?q=0011004567890', { token });
@@ -910,6 +925,44 @@ describe('partner directory', () => {
       ]);
       expect(partnerSchema.parse(foreign.data)).toMatchObject({ isForeign: true, taxCode: null });
       expect(legacyRenamed.status).toBe(200);
+    });
+
+    it('leaves a tax code missing in an edit when it was missing already (UC 4.2 Kiểm thêm 8, QT-04 a)', async () => {
+      // As a row of an Excel file adds it.
+      const { id } = await app.prisma.partner.create({
+        data: {
+          code: 'NK-01',
+          name: 'Kho bạc Nhà nước khu vực I',
+          isCustomer: true,
+          source: EPartnerSource.Excel,
+          createdById: actor.user.id,
+          updatedById: actor.user.id,
+        },
+      });
+      // The form sends every box.
+      const form = { kind: EPartnerKind.Organization, isForeign: false, taxCode: null };
+      const save = (change: object): Promise<IReply> =>
+        patch(`/partners/${id}`, { ...form, ...change });
+
+      const saved = [
+        await save({ address: '32 Cát Linh, Hà Nội' }),
+        await save({ kind: EPartnerKind.Individual }),
+        await save({ phone: '0243 123 4567' }),
+      ];
+      const wrong = await save({ taxCode: '123' });
+      const added = await save({ taxCode: '0101234567' });
+      const takenOut = await save({});
+
+      expect(saved.map(({ status }) => status)).toEqual([200, 200, 200]);
+      expect(partnerSchema.parse(saved[2]?.data)).toMatchObject({
+        address: '32 Cát Linh, Hà Nội',
+        kind: EPartnerKind.Organization,
+        taxCode: null,
+      });
+      expect(wrong.code).toBe(EApiErrorCode.PartnerTaxCodeInvalid);
+      expect(added.status).toBe(200);
+      expect(takenOut.code).toBe(EApiErrorCode.PartnerTaxCodeRequired);
+      expect(partnerSchema.parse((await get(`/partners/${id}`)).data).taxCode).toBe('0101234567');
     });
 
     // P0-T06.8: "Số giấy tờ", table 4.2 field 16.

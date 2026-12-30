@@ -10,6 +10,7 @@ import { http, HttpResponse } from 'msw';
 
 import { ApiContractError, hasErrorCode } from '@/lib';
 import {
+  partnerImportAccountNotePageFixture,
   partnerImportAssignedCodePageFixture,
   partnerImportErrorRowFixture,
   partnerImportFixture,
@@ -22,6 +23,7 @@ import {
 
 import {
   createPartnerImport,
+  getPartnerImportAccountNotes,
   getPartnerImportAssignedCodes,
   getPartnerImportById,
   getPartnerImportErrorRows,
@@ -111,6 +113,32 @@ describe('partner import API', () => {
     expect(errors).toEqual([partnerImportErrorRowFixture]);
   });
 
+  it('reads a page of the rows without their bank account, each with what was wrong (QT-28 d)', async () => {
+    const asked = captureGet(
+      '*/partner-imports/:id/account-notes',
+      partnerImportAccountNotePageFixture,
+    );
+
+    const page = await getPartnerImportAccountNotes(partnerImportFixture.id, {
+      page: 2,
+      limit: 100,
+    });
+
+    expect(asked().path).toMatch(/\/partner-imports\/pi-1\/account-notes$/);
+    expect(asked().query).toEqual({ page: '2', limit: '100' });
+    expect(page).toEqual(partnerImportAccountNotePageFixture);
+  });
+
+  it('takes a row of a backend of the release before, which says nothing of the account', async () => {
+    const { accountNote, ...before } = partnerImportErrorRowFixture;
+    server.use(http.get('*/partner-imports/:id/error-rows', () => HttpResponse.json([before])));
+
+    expect(accountNote).toBeNull();
+    expect(await getPartnerImportErrorRows(partnerImportFixture.id)).toEqual([
+      partnerImportErrorRowFixture,
+    ]);
+  });
+
   it('lists the rows waiting for a choice by import, and decides one at its own path', async () => {
     const pending = captureGet('*/partner-import-rows/pending', partnerImportPendingRowPageFixture);
     let sent: unknown;
@@ -132,8 +160,8 @@ describe('partner import API', () => {
     expect(page.items[0]?.import.fileName).toBe('DanhBaDoiTac-MISA.xlsx');
     expect(sent).toEqual([partnerImportPendingRowFixture.id, input]);
     expect(row.result).toBe(EPartnerImportRowResult.Skipped);
-    // A backend of the release before does not say what name the partner kept.
-    expect(row.savedAlias).toBeNull();
+    // A backend of the release before does not say what the partner kept of the row.
+    expect(row).toMatchObject({ savedAlias: null, savedOldCode: null });
   });
 
   it('tells a row decided by someone else first by its code', async () => {

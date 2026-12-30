@@ -13,6 +13,7 @@ import {
   partnerDuplicateSuggestionFixtures,
   partnerFixture,
   partnerGroupFixture,
+  partnerImportedCodeFixture,
   partnerMergeSuggestionFixture,
   partnerPageFixture,
   press,
@@ -319,6 +320,23 @@ const SAVES: ILateSave[] = [
       await agree('Xóa tên gọi khác Cty Thiết bị An Phú?', 'Xóa');
     },
     said: 'Đã xóa tên gọi khác Cty Thiết bị An Phú',
+  },
+  {
+    name: 'Xóa mã cũ',
+    files: ['partner/components/remove-partner-old-code-dialog.tsx'],
+    route: PARTNER,
+    permissions: fin03Cells(EPermissionAction.Update),
+    serve: () =>
+      server.use(
+        http.get('*/api/backend/partners/:id/provenance', () =>
+          HttpResponse.json({ importedFrom: null, oldCodes: [partnerImportedCodeFixture] }),
+        ),
+      ),
+    send: async () => {
+      await press('Xóa mã cũ DT00131');
+      await agree('Xóa mã cũ DT00131?', 'Xóa');
+    },
+    said: 'Đã xóa mã cũ DT00131',
   },
   {
     name: 'Sửa thiết lập theo pháp nhân',

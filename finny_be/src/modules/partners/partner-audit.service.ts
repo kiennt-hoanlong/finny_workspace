@@ -173,19 +173,24 @@ export class PartnerAuditService {
     await this.accountsChanged(tx, context, id, new Map());
   }
 
-  /** "Sửa", "ngừng dùng", "dùng lại", "gộp": what changed since `before`; nothing, no line. */
+  /**
+   * "Sửa", "ngừng dùng", "dùng lại", "gộp": what changed since `before`; nothing, no line. `reason`:
+   * why, for an edit that needs one (QT-26 a).
+   */
   async partnerChanged(
     tx: TClient,
     context: IAuditContext,
     id: string,
     before: TAuditValues,
+    reason?: string,
   ): Promise<void> {
     const change = diffAuditValues(before, await this.readPartner(tx, id));
     if (change) {
+      const after = reason === undefined ? change.after : { ...change.after, reason };
       await this.record(
         tx,
         context,
-        partnerAuditEntry(EAuditAction.Update, EAuditObjectType.Partner, id, change),
+        partnerAuditEntry(EAuditAction.Update, EAuditObjectType.Partner, id, { ...change, after }),
       );
     }
   }

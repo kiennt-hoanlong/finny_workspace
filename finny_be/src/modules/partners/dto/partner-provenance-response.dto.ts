@@ -17,7 +17,12 @@ export class PartnerImportOriginResponseDto implements IPartnerImportOrigin {
 }
 
 export class PartnerOldCodeResponseDto implements IPartnerOldCode {
-  @ApiProperty({ example: 'DT00131' })
+  @ApiProperty({
+    example: 'DT00131',
+    description:
+      'With neither link below, the code of an Excel row: the only kind ' +
+      '`POST /partners/:id/old-codes/remove` takes off',
+  })
   code!: string;
 
   @ApiProperty({

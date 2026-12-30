@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useWritePermission } from '@/features/access';
 import { Button, Callout, cn } from '@mindra-ui';
 
+import { getAddedAccountLock } from '../bank-account-format';
 import { usePartnerBankAccountChange } from '../use-partner-bank-account-change';
 import { usePartnerBankAccountsQuery } from '../use-partner-bank-accounts';
 import { AddPartnerBankAccountDialog } from './add-partner-bank-account-dialog';
@@ -19,7 +20,7 @@ import { PartnerSectionCard } from './partner-section-card';
 
 import type { IPartner, IPartnerBankAccount } from '@finny/shared';
 
-import type { IPartnerBankAccountRowActions } from '../types';
+import type { IPartnerBankAccountRowActions, TDefaultAccountLock } from '../types';
 import type { IPartnerNumberReveal } from '../use-partner-number-reveal';
 
 interface IPartnerBankAccountCardProps {
@@ -45,8 +46,8 @@ export const PartnerBankAccountCard = ({ partner, reveal }: IPartnerBankAccountC
   const canUpdate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
   const canDelete = useWritePermission(EAuditModule.Fin03, EPermissionAction.Delete);
   const addButtonRef = useRef<HTMLButtonElement>(null);
-  /** The add dialog, while open: whether the partner had no account at all as it opened. */
-  const [adding, setAdding] = useState<{ isFirstAccount: boolean } | null>(null);
+  /** The add dialog, while open: why the account added is the default anyway, as it opened. */
+  const [adding, setAdding] = useState<{ defaultLock?: TDefaultAccountLock } | null>(null);
   const [editing, setEditing] = useState<IPartnerBankAccount | null>(null);
   const [deleting, setDeleting] = useState<IPartnerBankAccount | null>(null);
   const isReadOnly = partner.status === EPartnerStatus.Merged;
@@ -56,9 +57,9 @@ export const PartnerBankAccountCard = ({ partner, reveal }: IPartnerBankAccountC
 
   const handleAdd = (): void => {
     clearError();
-    // An inactive account counts too (QT-07 b). A list still on its way, or one that failed to
-    // be read again, is not taken as empty.
-    setAdding({ isFirstAccount: accounts.isSuccess && accounts.data.length === 0 });
+    // A list still on its way, or one that failed to be read again, tells nothing: neither that
+    // the partner has no account nor that it has no default one.
+    setAdding({ defaultLock: accounts.isSuccess ? getAddedAccountLock(accounts.data) : undefined });
   };
   // The row went, and with it the button the dialog would give the focus back to. Once the
   // dialog has closed, "Thêm tài khoản" takes the focus instead of the page.
@@ -109,7 +110,7 @@ export const PartnerBankAccountCard = ({ partner, reveal }: IPartnerBankAccountC
       <p className={cn(styles.hint, 'mindra-text-xs-regular')}>{t('bank.changeNumberHint')}</p>
       {adding ? (
         <AddPartnerBankAccountDialog
-          isFirstAccount={adding.isFirstAccount}
+          defaultLock={adding.defaultLock}
           // Its row comes masked, under an "Ẩn" that would say otherwise.
           onAdded={reveal.hide}
           onClose={() => setAdding(null)}

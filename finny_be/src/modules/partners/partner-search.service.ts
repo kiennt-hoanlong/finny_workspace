@@ -62,11 +62,11 @@ const byFieldThenValue = (first: IPartnerSearchMatch, second: IPartnerSearchMatc
 /**
  * FIN-03 UC 4.1 bước 3: the words are looked for anywhere in the code, an old code, the name, the
  * short name, an alias and the tax code, whatever their case and Vietnamese marks. An old code is
- * one the partner had before a code change (3c), or the code of a partner merged into it (3b); a
- * merged partner always points at the partner that kept it, never at another merged one. Whoever
- * may edit partners also finds them by an ID number, an account number (of an account in use or
- * not), a phone and an email. A partner found only by an old code or one of these comes with what
- * matched, so the list can say why it is there.
+ * one the partner had before a code change (3c), one of an Excel row it was chosen for (QT-22 b), or
+ * the code of a partner merged into it (3b); a merged partner always points at the partner that kept
+ * it, never at another merged one. Whoever may edit partners also finds them by an ID number, an
+ * account number (of an account in use or not), a phone and an email. A partner found only by an old
+ * code or one of these comes with what matched, so the list can say why it is there.
  */
 @Injectable()
 export class PartnerSearchService {
@@ -94,6 +94,10 @@ export class PartnerSearchService {
       WHERE c."status" = ${EPartnerCodeChangeStatus.Approved}::"PartnerCodeChangeStatus"
         AND fold_search_text(c."oldCode") LIKE n."pattern"
       UNION ALL
+      SELECT p."id", ${EPartnerSearchMatchField.OldCode}, i."code", NULL, p."kind"
+      FROM "partner_imported_codes" i JOIN "partners" p ON p."id" = i."partnerId", "needle" n
+      WHERE i."removedAt" IS NULL AND fold_search_text(i."code") LIKE n."pattern"
+      UNION ALL
       SELECT p."id", ${EPartnerSearchMatchField.MergedCode}, m."code", NULL, p."kind"
       FROM "partners" m JOIN "partners" p ON p."id" = m."mergedIntoId", "needle" n
       WHERE fold_search_text(m."code") LIKE n."pattern"
@@ -105,7 +109,8 @@ export class PartnerSearchService {
 /** UNION ALL branches for the fields only whoever may edit partners searches. */
 const privateFieldsSql = (words: string): Prisma.Sql => {
   const identityNo = containing(normalizeIdentityNo(words));
-  const accountNo = containing(normalizeBankAccountNo(words));
+  // A number is often looked for as a bank statement prints it, in groups.
+  const accountNo = containing(normalizeBankAccountNo(words.replace(/\s/g, '')));
   const phone = toPhoneKey(words);
   return Prisma.sql`
     UNION ALL

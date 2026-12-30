@@ -10,9 +10,8 @@ import { hasErrorCode, isApiError } from '@/lib';
 import { getPartnerImportColumnLabelKey } from './import-columns';
 import { readPartnerImportFile } from './import-file';
 import { formatPartnerImportFileProblem } from './import-format';
-import { partnerImportSearchParams } from './import-search-params';
+import { partnerImportSearchParams, toShownPartnerImport } from './import-search-params';
 import { getCommonErrorText } from './partner-error-text';
-import { PARTNER_FILTER_ALL } from './search-params';
 import { useCreatePartnerImportMutation } from './use-partner-imports';
 
 import type { EPartnerImportColumn } from '@finny/shared';
@@ -93,12 +92,7 @@ export const usePartnerImportCreation = (): IPartnerImportCreation => {
     }
     creation.mutate(result.file, {
       onSuccess: (created) => {
-        void setParams({
-          runsPage: 1,
-          run: created.id,
-          result: PARTNER_FILTER_ALL,
-          rowsPage: 1,
-        });
+        void setParams({ runsPage: 1, ...toShownPartnerImport(created.id) });
         onSuccess();
       },
     });

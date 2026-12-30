@@ -215,7 +215,10 @@ export const EApiErrorCode = {
   RecordChanged: 'RECORD_CHANGED',
   /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the record, when. */
   RecordChangedByYou: 'RECORD_CHANGED_BY_YOU',
-  /** It was deleted since it was read (MSG-CHUNG-10). `mentions`: as `RecordChanged`. */
+  /**
+   * It was deleted since it was read (MSG-CHUNG-10). `mentions`: as `RecordChanged`, where an old
+   * code of a partner is a `PARTNER_OLD_CODE`: the log keeps its removal as a change of the partner.
+   */
   RecordRemoved: 'RECORD_REMOVED',
   /** What a button asks was just done by someone else, as a partner already stopped (MSG-CHUNG-04). */
   DoneBySomeoneElse: 'DONE_BY_SOMEONE_ELSE',
@@ -341,7 +344,10 @@ export const EApiErrorCode = {
   PartnerCodeTaken: 'PARTNER_CODE_TAKEN',
   /** `internalCompanyId` names a company that does not exist or is inactive (QT-06). */
   PartnerCompanyUnavailable: 'PARTNER_COMPANY_UNAVAILABLE',
-  /** An organization in Vietnam needs a tax code (QT-04 a). */
+  /**
+   * An organization in Vietnam needs a tax code (QT-04 a). Not one an Excel row adds, nor one that
+   * had none before the edit.
+   */
   PartnerTaxCodeRequired: 'PARTNER_TAX_CODE_REQUIRED',
   /** The tax code is not in the form QT-04 c sets for the partner's kind. */
   PartnerTaxCodeInvalid: 'PARTNER_TAX_CODE_INVALID',
@@ -374,11 +380,6 @@ export const EApiErrorCode = {
    * company.
    */
   PartnerIsProjectCustomer: 'PARTNER_IS_PROJECT_CUSTOMER',
-  /**
-   * An entry in the books names the partner: its tax code, its kind and "Nước ngoài" no longer
-   * change (UC 4.2 S3a, QT-26 a).
-   */
-  PartnerIdentityLocked: 'PARTNER_IDENTITY_LOCKED',
   /** A merge suggestion pairs a partner with itself (UC 4.9 1a). */
   PartnerMergeSamePartner: 'PARTNER_MERGE_SAME_PARTNER',
   /** The two partners differ in "Công ty trong nhóm": they cannot be merged (QT-13.1 b). */
@@ -403,6 +404,17 @@ export const EApiErrorCode = {
    * (UC 4.3 step 5). `mentions`: the alias.
    */
   PartnerAliasKept: 'PARTNER_ALIAS_KEPT',
+  /**
+   * The old code is the one a code change replaced, or of a partner merged into it: only the code of
+   * an Excel row is taken off by hand (UC 4.3 step 7). `mentions`: the code.
+   */
+  PartnerOldCodeKept: 'PARTNER_OLD_CODE_KEPT',
+  /**
+   * The partner still has a balance or a draft, at any company, on the accounts of the role that
+   * was unticked: it keeps the role (UC 4.2 S3c, QT-26 e). `details`: `IPartnerRoleHold[]`, by
+   * company.
+   */
+  PartnerRoleInUse: 'PARTNER_ROLE_IN_USE',
   /**
    * The partner has a code change waiting for approval: no second one until then. A merge does not
    * wait for it: the request of the partner merged is rejected (QT-13.6 a).

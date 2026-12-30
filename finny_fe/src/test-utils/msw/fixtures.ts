@@ -8,6 +8,7 @@ import {
   EPartnerCodeChangeStatus,
   EPartnerCodeChangeStepStatus,
   EPartnerDuplicateSignal,
+  EPartnerImportAccountFault,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
@@ -223,6 +224,32 @@ export const partnerImportAssignedRowFixture: IPartnerImportRow = {
   },
   partner: { id: 'pt-126', code: 'DT00126', name: 'Công ty CP In Hoa Sen' },
   isCodeAssigned: true,
+  accountNote: null,
+  suggestions: [],
+};
+
+/** Row 6 of the example of QT-28 d: its bank is not in the catalog, so it has no account. */
+export const partnerImportAccountNoteRowFixture: IPartnerImportRow = {
+  id: 'pir-6',
+  importId: partnerImportFixture.id,
+  rowNumber: 6,
+  result: EPartnerImportRowResult.Imported,
+  reason: null,
+  cells: {
+    [EPartnerImportColumn.Code]: 'NCC-09',
+    [EPartnerImportColumn.Name]: 'Công ty TNHH Thiết bị An Phú',
+    [EPartnerImportColumn.Kind]: 'Tổ chức',
+    [EPartnerImportColumn.IsSupplier]: 'x',
+    [EPartnerImportColumn.BankShortName]: 'ABCBANK',
+    [EPartnerImportColumn.BankAccountNo]: '19039999',
+    [EPartnerImportColumn.BankAccountHolder]: 'CONG TY TNHH THIET BI AN PHU',
+  },
+  partner: { id: 'pt-209', code: 'NCC-09', name: 'Công ty TNHH Thiết bị An Phú' },
+  isCodeAssigned: false,
+  accountNote: {
+    fault: EPartnerImportAccountFault.BankNotFound,
+    column: EPartnerImportColumn.BankShortName,
+  },
   suggestions: [],
 };
 
@@ -244,6 +271,7 @@ export const partnerImportErrorRowFixture: IPartnerImportRow = {
   },
   partner: null,
   isCodeAssigned: false,
+  accountNote: null,
   suggestions: [],
 };
 
@@ -309,6 +337,11 @@ export const partnerImportRowPageFixture: IPaginatedResponse<IPartnerImportRow> 
 export const partnerImportAssignedCodePageFixture: IPaginatedResponse<IPartnerImportRow> = {
   items: [partnerImportAssignedRowFixture],
   meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+};
+
+export const partnerImportAccountNotePageFixture: IPaginatedResponse<IPartnerImportRow> = {
+  items: [partnerImportAccountNoteRowFixture],
+  meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
 };
 
 /** The "Dòng chờ chọn" tab after the example's import. */

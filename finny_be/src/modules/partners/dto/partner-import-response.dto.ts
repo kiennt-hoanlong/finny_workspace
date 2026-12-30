@@ -1,5 +1,6 @@
 import {
   EPartnerDuplicateSignal,
+  EPartnerImportAccountFault,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
@@ -8,6 +9,7 @@ import {
   EPartnerStatus,
   IPartnerDuplicateCandidate,
   IPartnerDuplicateSuggestion,
+  IPartnerImportAccountNote,
   IPartnerImportRow,
   IPartnerImportRowReasonDetail,
   IResolvedPartnerImportRow,
@@ -107,6 +109,14 @@ export class PartnerImportRowReasonResponseDto implements IPartnerImportRowReaso
   value!: string | null;
 }
 
+export class PartnerImportAccountNoteResponseDto implements IPartnerImportAccountNote {
+  @ApiProperty({ enum: EPartnerImportAccountFault })
+  fault!: EPartnerImportAccountFault;
+
+  @ApiProperty({ enum: EPartnerImportColumn, description: 'The column at fault.' })
+  column!: EPartnerImportColumn;
+}
+
 export class PartnerDuplicateCandidateResponseDto
   extends CodedRefResponseDto
   implements IPartnerDuplicateCandidate
@@ -181,6 +191,15 @@ export class PartnerImportRowResponseDto implements IPartnerImportRow {
   isCodeAssigned!: boolean;
 
   @ApiProperty({
+    type: PartnerImportAccountNoteResponseDto,
+    nullable: true,
+    description:
+      'The partner was added without the bank account of the row, which is wrong. `null` for ' +
+      'every other row.',
+  })
+  accountNote!: PartnerImportAccountNoteResponseDto | null;
+
+  @ApiProperty({
     type: [PartnerDuplicateSuggestionResponseDto],
     description: 'A row waiting: the partners it may duplicate. Empty for the other rows.',
   })
@@ -199,6 +218,16 @@ export class ResolvedPartnerImportRowResponseDto
       'added, as when the partner carries that name already, and for the other choices.',
   })
   savedAlias!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'DT00131',
+    description:
+      'USE_EXISTING: the code of an Excel row, kept as an old code of the partner. `null` when ' +
+      'none was kept, as when a partner has that code already, and for the other choices.',
+  })
+  savedOldCode!: string | null;
 }
 
 export class PartnerImportPendingRowResponseDto

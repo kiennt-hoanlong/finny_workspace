@@ -1,4 +1,5 @@
 import {
+  EPartnerImportAccountFault,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
@@ -20,6 +21,7 @@ import {
 } from '@/test-utils';
 
 import {
+  formatPartnerImportAccountNote,
   formatPartnerImportFileProblem,
   formatPartnerImportPendingMeta,
   formatPartnerImportPendingTitle,
@@ -157,6 +159,34 @@ describe('formatPartnerImportReason', () => {
   });
 });
 
+describe('formatPartnerImportAccountNote', () => {
+  it('says why the account was not added, and where to add it (UC 4.6 step 5)', () => {
+    const { BankNotFound, InvalidAccountNo, Missing, TooLong } = EPartnerImportAccountFault;
+    const { BankShortName, BankAccountNo, BankAccountHolder, BankBranch } = EPartnerImportColumn;
+    const NEXT = 'Hãy thêm tài khoản ở trang chi tiết đối tác';
+
+    expect(
+      [
+        { fault: BankNotFound, column: BankShortName },
+        { fault: InvalidAccountNo, column: BankAccountNo },
+        { fault: Missing, column: BankShortName },
+        { fault: Missing, column: BankAccountNo },
+        { fault: Missing, column: BankAccountHolder },
+        { fault: TooLong, column: BankAccountHolder },
+        { fault: TooLong, column: BankBranch },
+      ].map((note) => formatPartnerImportAccountNote(note, t)),
+    ).toEqual([
+      `Chưa thêm tài khoản: ngân hàng không có trong danh mục. ${NEXT}`,
+      `Chưa thêm tài khoản: số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. ${NEXT}`,
+      `Chưa thêm tài khoản: thiếu Ngân hàng. ${NEXT}`,
+      `Chưa thêm tài khoản: thiếu Số tài khoản. ${NEXT}`,
+      `Chưa thêm tài khoản: thiếu Chủ tài khoản. ${NEXT}`,
+      `Chưa thêm tài khoản: Chủ tài khoản tối đa 255 ký tự. ${NEXT}`,
+      `Chưa thêm tài khoản: Chi nhánh tối đa 255 ký tự. ${NEXT}`,
+    ]);
+  });
+});
+
 describe('formatPartnerImportSuggestions', () => {
   it('names the partner the row looks like, and counts the others', () => {
     const [minhAn] = partnerImportPendingRowFixture.suggestions;
@@ -276,6 +306,22 @@ describe('why a file was not sent', () => {
         t,
       ),
     ).toBe('Ô A5 đang báo lỗi #N/A. Hãy sửa công thức hoặc giá trị ở ô này rồi tải tệp lên lại');
+  });
+
+  it('says of a file of another kind that it is one, by its name (2a, MSG-CHUNG-28)', () => {
+    expect(
+      formatPartnerImportFileProblem(
+        { file: null, problem: 'wrongType', fileName: 'DanhBa.csv' },
+        t,
+      ),
+    ).toBe('Tệp DanhBa.csv không đúng loại. Hãy chọn tệp Excel .xlsx');
+  });
+
+  it.each([
+    ['unreadable', 'Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác'],
+    ['invalidTemplate', 'Tệp không đúng mẫu. Hãy tải tệp mẫu và nhập lại'],
+  ] as const)('tells apart the other two files not taken: %s (2a)', (problem, sentence) => {
+    expect(formatPartnerImportFileProblem({ file: null, problem }, t)).toBe(sentence);
   });
 
   it('asks to choose again a file the browser no longer reads', () => {

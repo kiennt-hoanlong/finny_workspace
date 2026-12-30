@@ -7,6 +7,7 @@ import {
   getBankAccountEnding,
   getBankAccountErrorText,
   getNextDefaultBankAccount,
+  handsDefaultOn,
 } from '../bank-account-format';
 import {
   useDeletePartnerBankAccountMutation,
@@ -78,10 +79,11 @@ export const DeletePartnerBankAccountDialog = ({
     );
   };
 
+  const move = handsDefaultOn(accounts.data ?? [], account.id) ? 'delete' : undefined;
   const error = deletion.isError
     ? {
         title: t('bank.deleteFailed'),
-        text: getBankAccountErrorText(deletion.error, 'change', t, tCommon),
+        text: getBankAccountErrorText(deletion.error, 'change', t, tCommon, move),
       }
     : null;
 

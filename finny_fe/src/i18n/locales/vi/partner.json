@@ -209,10 +209,13 @@
       "saved": "Đã lưu tài khoản {{bank}}, số cuối {{digits}}",
       "deactivated": "Đã ngừng dùng tài khoản {{bank}}, số cuối {{digits}}",
       "reactivated": "Đã dùng lại tài khoản {{bank}}, số cuối {{digits}}",
+      "nowDefault": "Tài khoản mặc định là {{bank}}, số cuối {{digits}}",
+      "ceoTold": "Đã báo Tổng giám đốc",
       "deleted": "Đã xóa tài khoản {{bank}}, số cuối {{digits}}"
     },
     "settingSaved": "Đã lưu thiết lập của {{code}} tại {{company}}",
     "aliasRemoved": "Đã xóa tên gọi khác {{name}}",
+    "oldCodeRemoved": "Đã xóa mã cũ {{code}}",
     "group": {
       "added": "Đã thêm nhóm {{code}} {{name}}",
       "saved": "Đã sửa nhóm {{code}}",
@@ -249,6 +252,7 @@
     "foreignHint": "Đánh dấu thì mã số thuế không bắt buộc",
     "internal": "Đối tác là pháp nhân khác trong nhóm",
     "internalCompanyPlaceholder": "Chọn pháp nhân",
+    "reasonPlaceholder": "Nêu lý do đổi thông tin này",
     "addressPlaceholder": "Địa chỉ trên hóa đơn",
     "emailPlaceholder": "Email nhận chứng từ",
     "phonePlaceholder": "Số điện thoại",
@@ -279,8 +283,7 @@
       "internalCompanyRequired": "Chưa chọn Pháp nhân tương ứng. Hãy chọn Pháp nhân tương ứng",
       "companyUnavailable": "Pháp nhân này không còn hoạt động. Hãy chọn pháp nhân khác",
       "tooManyGroups": "Nhóm đối tác tối đa {{max}} nhóm. Hãy bỏ bớt",
-      "groupUnavailable": "Nhóm đối tác đã chọn không còn trong danh mục. Hãy chọn lại",
-      "identityLocked": "Đối tác đã có chứng từ ghi sổ nên không đổi được mã số thuế, loại đối tác và ô Nước ngoài. Nếu thông tin cũ sai, hãy thêm đối tác mới với thông tin đúng rồi gộp đối tác này vào"
+      "groupUnavailable": "Nhóm đối tác đã chọn không còn trong danh mục. Hãy chọn lại"
     }
   },
   "creditDays": {
@@ -320,6 +323,8 @@
     "useFailed": "Chưa dùng được đối tác này",
     "used": "Đã dùng {{code}}",
     "usedWithAlias": "Đã dùng {{code}}. Tên {{name}} được lưu làm tên gọi khác",
+    "usedWithOldCode": "Đã dùng {{code}}. Mã {{oldCode}} được lưu làm mã cũ",
+    "usedWithAliasAndOldCode": "Đã dùng {{code}}. Tên {{name}} được lưu làm tên gọi khác, mã {{oldCode}} được lưu làm mã cũ",
     "internal": {
       "title": "Mã số thuế này là của {{code}}, công ty trong nhóm. Đối tác mới sẽ không được đánh dấu Công ty trong nhóm. Vẫn thêm?",
       "confirm": "Vẫn thêm",
@@ -529,6 +534,20 @@
     "drafts": "Đối tác còn chứng từ chưa ghi sổ tại {{company}}",
     "elsewhere": "Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở pháp nhân khác trong nhóm"
   },
+  "roleInUse": {
+    "CUSTOMER": {
+      "BALANCE": "Đối tác còn số dư phải thu tại {{company}}: {{amount}} nên không bỏ được tư cách Khách hàng. Hãy xử lý hết trước",
+      "ADVANCE": "Đối tác còn tiền khách trả trước tại {{company}}: {{amount}} nên không bỏ được tư cách Khách hàng. Hãy xử lý hết trước",
+      "OPEN": "Đối tác còn số dư hoặc chứng từ phải thu tại {{company}} nên không bỏ được tư cách Khách hàng. Hãy xử lý hết trước",
+      "ELSEWHERE": "Đối tác còn số dư hoặc chứng từ phải thu ở pháp nhân khác trong nhóm nên không bỏ được tư cách Khách hàng. Hãy nhờ kế toán của pháp nhân đó xử lý hết trước"
+    },
+    "SUPPLIER": {
+      "BALANCE": "Đối tác còn số dư phải trả tại {{company}}: {{amount}} nên không bỏ được tư cách Nhà cung cấp. Hãy xử lý hết trước",
+      "ADVANCE": "Đối tác còn tiền trả trước cho nhà cung cấp tại {{company}}: {{amount}} nên không bỏ được tư cách Nhà cung cấp. Hãy xử lý hết trước",
+      "OPEN": "Đối tác còn số dư hoặc chứng từ phải trả tại {{company}} nên không bỏ được tư cách Nhà cung cấp. Hãy xử lý hết trước",
+      "ELSEWHERE": "Đối tác còn số dư hoặc chứng từ phải trả ở pháp nhân khác trong nhóm nên không bỏ được tư cách Nhà cung cấp. Hãy nhờ kế toán của pháp nhân đó xử lý hết trước"
+    }
+  },
   "alias": {
     "title": "Tên gọi khác",
     "note": "Gõ tên gọi khác ở ô tìm vẫn ra đối tác này",
@@ -551,6 +570,14 @@
     "removeDescription": "Từ nay gõ tên này sẽ không ra đối tác này nữa",
     "removing": "Đang xóa…",
     "removeFailed": "Chưa xóa được tên gọi khác"
+  },
+  "oldCode": {
+    "remove": "Xóa",
+    "removeOf": "Xóa mã cũ {{code}}",
+    "removeTitle": "Xóa mã cũ {{code}}?",
+    "removeDescription": "Từ nay gõ mã này sẽ không ra đối tác này nữa. Mã dùng lại được cho đối tác mới",
+    "removing": "Đang xóa…",
+    "removeFailed": "Chưa xóa được mã cũ"
   },
   "bank": {
     "title": "Tài khoản ngân hàng",
@@ -577,6 +604,12 @@
     "activate": "Dùng lại",
     "delete": "Xóa",
     "updateFailed": "Chưa cập nhật được tài khoản",
+    "rolledBack": {
+      "save": "Lưu tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "activate": "Dùng lại tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "deactivate": "Ngừng dùng tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+      "delete": "Xóa tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
+    },
     "addTitle": "Thêm tài khoản",
     "editTitle": "Sửa tài khoản",
     "addDescription": "Ngân hàng chọn từ danh mục ngân hàng. Sau khi lưu không sửa được ngân hàng và số tài khoản.",
@@ -589,12 +622,13 @@
       "loading": "Đang tải danh mục ngân hàng…"
     },
     "banksFailed": "Chưa tải được danh mục ngân hàng",
-    "accountNoHint": "Chỉ gồm chữ số, 6 đến 20 chữ số",
+    "accountNoHint": "Chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự",
     "numberLocked": "Không sửa được số tài khoản đã lưu. Hãy thêm tài khoản mới",
     "isDefault": "Mặc định",
     "isDefaultHint": "Tài khoản điền sẵn khi chi tiền; đánh dấu thì tài khoản mặc định cũ tự bỏ",
     "isDefaultInactiveHint": "Tài khoản đang ngừng dùng: dùng lại rồi mới đặt làm mặc định được",
     "isDefaultFirstHint": "Tài khoản đầu tiên của đối tác tự thành tài khoản mặc định",
+    "isDefaultMissingHint": "Đối tác chưa có tài khoản mặc định nên tài khoản này tự thành tài khoản mặc định",
     "takenTitle": "Tài khoản này đã có trong danh sách",
     "takenDescription": "Hãy kiểm tra lại ngân hàng và số tài khoản",
     "saveFailed": "Chưa lưu được tài khoản",
@@ -608,7 +642,7 @@
       "bankRequired": "Chưa chọn Ngân hàng. Hãy chọn Ngân hàng",
       "accountNoRequired": "Chưa nhập Số tài khoản. Hãy nhập Số tài khoản",
       "accountHolderRequired": "Chưa nhập Chủ tài khoản. Hãy nhập Chủ tài khoản",
-      "accountNoFormat": "Số tài khoản chỉ gồm chữ số, dài 6 đến 20 chữ số. Hãy nhập lại",
+      "accountNoFormat": "Số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy nhập lại",
       "inactive": "Tài khoản đang ngừng dùng không đặt làm mặc định được"
     }
   },
@@ -808,6 +842,7 @@
     "mergedIn": "Gộp {{partner}} vào đối tác này",
     "mergedInto": "Gộp vào {{partner}}",
     "change": "{{field}}: {{before}} thành {{after}}",
+    "dropped": "{{field}}: bỏ {{value}}",
     "fieldAt": "{{field}} tại {{company}}",
     "empty": "trống",
     "field": {
@@ -844,6 +879,8 @@
       "note": "Dòng có mã đã có trong danh bạ sẽ bị bỏ qua, không cập nhật. Muốn sửa đối tác đã có thì sửa ở trang chi tiết",
       "problem": {
         "noFile": "Chưa chọn tệp. Hãy chọn tệp Excel theo mẫu",
+        "wrongType": "Tệp {{name}} không đúng loại. Hãy chọn tệp Excel .xlsx",
+        "unreadable": "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác",
         "invalidTemplate": "Tệp không đúng mẫu. Hãy tải tệp mẫu và nhập lại",
         "tooLarge": "Tệp quá {{rows}} dòng hoặc quá {{megabytes}} MB. Hãy chia thành nhiều tệp nhỏ hơn",
         "bodyTooLarge": "Tệp có quá nhiều dữ liệu để gửi một lần. Hãy chia thành nhiều tệp nhỏ hơn",
@@ -959,6 +996,17 @@
       "more_one": "Và {{total}} dòng khác",
       "more_other": "Và {{total}} dòng khác"
     },
+    "accountNotes": {
+      "title": "Dòng chưa thêm được tài khoản ngân hàng",
+      "item": "Dòng {{row}}: {{code}} {{name}}. {{note}}",
+      "fault": {
+        "BANK_NOT_FOUND": "Chưa thêm tài khoản: ngân hàng không có trong danh mục. Hãy thêm tài khoản ở trang chi tiết đối tác",
+        "INVALID_ACCOUNT_NO": "Chưa thêm tài khoản: số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy thêm tài khoản ở trang chi tiết đối tác",
+        "MISSING": "Chưa thêm tài khoản: thiếu {{column}}. Hãy thêm tài khoản ở trang chi tiết đối tác",
+        "TOO_LONG": "Chưa thêm tài khoản: {{column}} tối đa {{max}} ký tự. Hãy thêm tài khoản ở trang chi tiết đối tác"
+      },
+      "pagination": "Chuyển trang danh sách dòng chưa thêm được tài khoản"
+    },
     "pending": {
       "title": {
         "EXCEL": "Dòng {{row}}, lượt nhập {{name}} ({{source}}, {{time}})",
@@ -1036,7 +1084,7 @@
     },
     "guide": {
       "title": "Hướng dẫn nhập đối tác từ Excel",
-      "intro": "Nhập mỗi đối tác một dòng ở trang đầu tiên, ngay dưới dòng tiêu đề. Không đổi tên cột; cột có dấu * là bắt buộc.",
+      "intro": "Nhập mỗi đối tác một dòng ở trang đầu tiên, ngay dưới dòng tiêu đề. Không đổi tên, không xóa cột; cột có dấu * là bắt buộc.",
       "limit": "Mỗi tệp tối đa {{rows}} dòng hoặc {{megabytes}} MB.",
       "existing": "Dòng có mã đã có trong danh bạ sẽ bị bỏ qua, không cập nhật. Muốn sửa đối tác đã có thì sửa ở trang chi tiết.",
       "columnHeader": "Cột",
@@ -1046,9 +1094,9 @@
         "code": "Mã đang dùng bên MISA, tối đa {{codeMax}} ký tự: chữ không dấu, chữ số và các dấu . _ -, bắt đầu bằng chữ hoặc số. Để trống thì hệ thống tự cấp mã. Ví dụ: DT00125",
         "name": "Bắt buộc. Tên đầy đủ theo đăng ký kinh doanh hoặc giấy tờ tùy thân. Ví dụ: Công ty TNHH Vật tư Minh An",
         "shortName": "Tên gọi ngắn để tìm nhanh. Ví dụ: Minh An",
-        "kind": "Bắt buộc. Gõ Tổ chức hoặc Cá nhân",
-        "isForeign": "Gõ x nếu đối tác ở nước ngoài; khi đó mã số thuế không bắt buộc",
-        "taxCode": "Bắt buộc với tổ chức trong nước. Tổ chức trong nước: 10 chữ số, hoặc dạng 0123456789-001. Cá nhân trong nước: 10 hoặc 12 chữ số. Đối tác nước ngoài: mã số thuế hoặc số đăng ký kinh doanh ở nước sở tại",
+        "kind": "Bắt buộc. Gõ Tổ chức hoặc Cá nhân; hộ kinh doanh, cá nhân kinh doanh gõ Cá nhân",
+        "isForeign": "Gõ x nếu đối tác ở nước ngoài",
+        "taxCode": "Để trống nếu chưa có, bổ sung sau bằng nút Sửa ở trang chi tiết đối tác. Tổ chức trong nước: 10 chữ số, hoặc dạng 0123456789-001. Cá nhân trong nước: 10 hoặc 12 chữ số. Đối tác nước ngoài: mã số thuế hoặc số đăng ký kinh doanh ở nước sở tại",
         "isCustomer": "Gõ x nếu bán hàng cho đối tác. Mỗi đối tác phải là khách hàng, nhà cung cấp, hoặc cả hai",
         "isSupplier": "Gõ x nếu mua hàng của đối tác",
         "address": "Địa chỉ trên hóa đơn. Ví dụ: 12 Láng Hạ, Đống Đa, Hà Nội",
@@ -1060,8 +1108,8 @@
         "identityNo": "Chỉ nhập với cá nhân: số căn cước công dân hoặc số hộ chiếu",
         "groupCodes": "Mã nhóm đối tác đang dùng, như trong danh mục. Nhiều nhóm thì cách nhau bằng dấu phẩy, tối đa {{groupsMax}} nhóm. Ví dụ: VT, XD",
         "note": "Lưu ý về đối tác. Ví dụ: Chỉ nhận chuyển khoản",
-        "bankShortName": "Tên viết tắt của ngân hàng trong nước, như trong ô chọn ngân hàng của Finny. Ví dụ: Vietcombank. Muốn thêm tài khoản thì điền đủ Ngân hàng, Số tài khoản và Chủ tài khoản. Tệp nhập không nhận tài khoản ở ngân hàng nước ngoài: tài khoản đó thêm ở trang chi tiết đối tác",
-        "bankAccountNo": "Bắt buộc khi thêm tài khoản. Chỉ gồm chữ số, từ 6 đến 20 chữ số",
+        "bankShortName": "Tên viết tắt của ngân hàng trong nước, như trong ô chọn ngân hàng của Finny. Ví dụ: Vietcombank. Muốn thêm tài khoản thì điền đủ Ngân hàng, Số tài khoản và Chủ tài khoản. Tài khoản ghi sai thì đối tác vẫn được thêm, chỉ chưa có tài khoản. Tệp nhập không nhận tài khoản ở ngân hàng nước ngoài: tài khoản đó thêm ở trang chi tiết đối tác",
+        "bankAccountNo": "Bắt buộc khi thêm tài khoản. Chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự",
         "bankAccountHolder": "Bắt buộc khi thêm tài khoản. Tên in trên tài khoản",
         "bankBranch": "Không bắt buộc. Chi nhánh mở tài khoản"
       }

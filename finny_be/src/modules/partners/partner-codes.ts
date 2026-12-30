@@ -3,12 +3,12 @@ import { Prisma } from '@prisma/client';
 
 /**
  * QT-01: of `codes`, those taken. A code is taken when another partner carries it, a merged or a
- * deleted one included, or carried it before a code change. The own old codes of `partnerId` stay
- * its own (UC 4.10 3a).
+ * deleted one included, or has it as an old code: from before a code change, or of an Excel row it
+ * was chosen for (QT-22 b). The own old codes of `partnerId` stay its own (UC 4.10 3a).
  *
- * The codes carried are read first, then those carried before: approving a code change moves a
- * code from the first to the second in one transaction, so a change approved in between is found
- * either way. The other order would miss it.
+ * The three are read in the order a code can move from one to the next, so that one moved in
+ * between is found either way: the code of a row, once taken off its partner, may be given to a new
+ * one, and approving a code change makes an old code of the one carried.
  */
 export const findTakenPartnerCodes = async (
   db: Prisma.TransactionClient,
@@ -17,6 +17,10 @@ export const findTakenPartnerCodes = async (
 ): Promise<Set<string>> => {
   // Prisma leaves out a condition whose value is `undefined`.
   const anotherPartner = partnerId === null ? undefined : { not: partnerId };
+  const keptOfRows = await db.partnerImportedCode.findMany({
+    where: { code: { in: codes }, removedAt: null, partnerId: anotherPartner },
+    select: { code: true },
+  });
   const carried = await db.partner.findMany({
     where: { code: { in: codes }, id: anotherPartner },
     select: { code: true },
@@ -30,6 +34,7 @@ export const findTakenPartnerCodes = async (
     select: { oldCode: true },
   });
   return new Set([
+    ...keptOfRows.map(({ code }) => code),
     ...carried.map(({ code }) => code),
     ...carriedBefore.map(({ oldCode }) => oldCode),
   ]);
@@ -48,9 +53,11 @@ export const isPartnerCodeTaken = async (
 
 /**
  * QT-02 c: the code a partner saved without one is given: one more than the largest `DT` code of
- * 5 digits a partner carries, or carried before a code change. Read in the transaction that
- * writes the partner; nothing is reserved (QT-02 b), so a partner saved at the same moment can be
- * given the same code, and the unique index on `partners.code` turns the second one away.
+ * 5 digits there ever was, carried by a partner or an old code of one. The code of an Excel row
+ * taken off again (UC 4.3 step 7) still counts: it is free for the partner it was meant for, by hand
+ * or by a row, so the next partner saved without a code does not get it. Read in the transaction
+ * that writes the partner; nothing is reserved (QT-02 b), so a partner saved at the same moment can
+ * be given the same code, and the unique index on `partners.code` turns the second one away.
  */
 export const nextPartnerAutoCode = async (tx: Prisma.TransactionClient): Promise<string> => {
   const rows = await tx.$queryRaw<{ largest: number | null }[]>`
@@ -60,6 +67,8 @@ export const nextPartnerAutoCode = async (tx: Prisma.TransactionClient): Promise
       UNION ALL
       SELECT "oldCode" FROM "partner_code_changes"
       WHERE "status" = 'APPROVED' AND "oldCode" ~ '^DT[0-9]{5}$'
+      UNION ALL
+      SELECT "code" FROM "partner_imported_codes" WHERE "code" ~ '^DT[0-9]{5}$'
     ) AS "codes"`;
   return formatPartnerAutoCode((rows[0]?.largest ?? 0) + 1);
 };

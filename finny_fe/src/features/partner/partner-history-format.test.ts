@@ -73,6 +73,12 @@ describe('formatHistorySummary', () => {
     expect(summarize({ changes: [change(field, before, after)] })).toBe(text);
   });
 
+  it('says which old code went, as it only ever goes (step 7)', () => {
+    expect(summarize({ changes: [change(EPartnerHistoryField.OldCode, 'DT00131', null)] })).toBe(
+      'Mã cũ: bỏ DT00131',
+    );
+  });
+
   it('names the company of a setting beside each of its fields (check 1)', () => {
     expect(
       summarize({

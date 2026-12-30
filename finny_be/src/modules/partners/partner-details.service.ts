@@ -1,13 +1,19 @@
 import {
-  EPartnerCodeChangeStatus,
   IPartnerAlias,
   IPartnerCodeChangeSummary,
   IPartnerProvenance,
+  IPartnerUsage,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
-import { composeOldCodes, findImportOrigin, IMPORT_ORIGIN_SELECT } from './partner-details.rules';
+import { PartnerEntriesService } from '../journal/partner-entries.service';
+import {
+  composeOldCodes,
+  findImportOrigin,
+  IMPORT_ORIGIN_SELECT,
+  OLD_CODE_SOURCES_SELECT,
+} from './partner-details.rules';
 import { missingPartnerError } from './partner-errors';
 import { LIVE_PARTNER } from './partner-scope';
 
@@ -43,19 +49,19 @@ const CODE_CHANGES_SELECT = {
 
 const PROVENANCE_SELECT = {
   ...IMPORT_ORIGIN_SELECT,
-  code: true,
-  codeChanges: {
-    where: { status: EPartnerCodeChangeStatus.Approved },
-    select: { id: true, oldCode: true },
-    orderBy: { submittedAt: 'desc' },
-  },
-  mergedFrom: { select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } },
+  ...OLD_CODE_SOURCES_SELECT,
 } as const satisfies Prisma.PartnerSelect;
 
-/** The sections of the page of a partner that hold neither its fields nor its settings (UC 4.3). */
+/**
+ * What the page of a partner and its edit form show or ask besides its fields and its settings
+ * (UC 4.2, 4.3).
+ */
 @Injectable()
 export class PartnerDetailsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly entries: PartnerEntriesService,
+  ) {}
 
   async findAliases(id: string): Promise<IPartnerAlias[]> {
     const partner = await this.prisma.partner.findUnique({
@@ -80,6 +86,17 @@ export class PartnerDetailsService {
       throw await missingPartnerError(this.prisma, id);
     }
     return { importedFrom: findImportOrigin(partner), oldCodes: composeOldCodes(partner) };
+  }
+
+  async findUsage(id: string): Promise<IPartnerUsage> {
+    const partner = await this.prisma.partner.findUnique({
+      where: { id, ...LIVE_PARTNER },
+      select: { id: true },
+    });
+    if (!partner) {
+      throw await missingPartnerError(this.prisma, id);
+    }
+    return { hasPostedEntry: await this.entries.hasPostedEntry(this.prisma, id) };
   }
 
   /** Every request to change its code, whoever sent it and however it ended. */

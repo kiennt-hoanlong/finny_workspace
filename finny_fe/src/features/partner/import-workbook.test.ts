@@ -69,7 +69,14 @@ describe('buildPartnerImportTemplate', () => {
     expect(guide?.sheet).toBe('Hướng dẫn');
     expect(lines).toContain('Mỗi tệp tối đa 5.000 dòng hoặc 5 MB.');
     expect(lines).toContain('Cột | Cách nhập | Số ký tự tối đa');
-    expect(lines).toContain('Loại đối tác | Bắt buộc. Gõ Tổ chức hoặc Cá nhân | ');
+    expect(lines).toContain(
+      'Loại đối tác | Bắt buộc. Gõ Tổ chức hoặc Cá nhân; hộ kinh doanh, cá nhân kinh doanh gõ Cá nhân | ',
+    );
+    // A row may go without a tax code (QT-04 a).
+    expect(lines?.find((line) => line.startsWith('Mã số thuế | '))).toContain(
+      'Để trống nếu chưa có, bổ sung sau bằng nút Sửa ở trang chi tiết đối tác',
+    );
+    expect(lines).toContain('Nước ngoài | Gõ x nếu đối tác ở nước ngoài | ');
     expect(lines).toContain(
       'Địa chỉ | Địa chỉ trên hóa đơn. Ví dụ: 12 Láng Hạ, Đống Đa, Hà Nội | 500',
     );

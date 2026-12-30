@@ -1,12 +1,16 @@
+import { EApiErrorCode, EPartnerRole, EPartnerRoleHold } from '@finny/shared';
+
 import { createI18n } from '@/i18n';
+import { ApiError } from '@/lib';
 
 import {
+  findRoleInUseText,
   formatDeactivationWarning,
   formatPartnerBalanceLabel,
   formatPartnerBalanceValue,
 } from './balance-format';
 
-import type { ICodedRef, IPartnerCompanyBalance } from '@finny/shared';
+import type { ICodedRef, IPartnerCompanyBalance, IPartnerRoleHold } from '@finny/shared';
 
 const t = createI18n('vi').getFixedT('vi', 'partner');
 const tEn = createI18n('en').getFixedT('en', 'partner');
@@ -172,5 +176,80 @@ describe('formatPartnerBalanceValue', () => {
       'Đối tác còn chứng từ chưa ghi sổ tại Hoàn Long',
     );
     expect(formatPartnerBalanceValue(elsewhere, t)).toBe(ELSEWHERE_TEXT);
+  });
+});
+
+describe('findRoleInUseText (UC 4.2 S3c)', () => {
+  const { Customer, Supplier } = EPartnerRole;
+  const { Balance, Advance, Open, Elsewhere } = EPartnerRoleHold;
+  const refuse = (details: unknown, code: EApiErrorCode = EApiErrorCode.PartnerRoleInUse) =>
+    new ApiError(409, '', { code, details });
+  const heldAt = (
+    companyName: string | null,
+    role: EPartnerRole,
+    code: EPartnerRoleHold,
+    amount: number | null = null,
+  ): IPartnerRoleHold => ({ code, role, companyName, amount });
+
+  it.each<[string, IPartnerRoleHold]>([
+    [
+      'Đối tác còn số dư phải thu tại Mindra: 12.000.000 đ nên không bỏ được tư cách Khách hàng. Hãy xử lý hết trước',
+      heldAt('Mindra', Customer, Balance, 12_000_000),
+    ],
+    [
+      'Đối tác còn tiền khách trả trước tại Mindra: 5.000.000 đ nên không bỏ được tư cách Khách hàng. Hãy xử lý hết trước',
+      heldAt('Mindra', Customer, Advance, 5_000_000),
+    ],
+    [
+      'Đối tác còn số dư hoặc chứng từ phải thu tại Mindra nên không bỏ được tư cách Khách hàng. Hãy xử lý hết trước',
+      heldAt('Mindra', Customer, Open),
+    ],
+    [
+      'Đối tác còn số dư hoặc chứng từ phải thu ở pháp nhân khác trong nhóm nên không bỏ được tư cách Khách hàng. Hãy nhờ kế toán của pháp nhân đó xử lý hết trước',
+      heldAt(null, Customer, Elsewhere),
+    ],
+    [
+      'Đối tác còn số dư phải trả tại Hoàn Long: 33.000.000 đ nên không bỏ được tư cách Nhà cung cấp. Hãy xử lý hết trước',
+      heldAt('Hoàn Long', Supplier, Balance, 33_000_000),
+    ],
+    [
+      'Đối tác còn tiền trả trước cho nhà cung cấp tại Mindra: 5.000.000 đ nên không bỏ được tư cách Nhà cung cấp. Hãy xử lý hết trước',
+      heldAt('Mindra', Supplier, Advance, 5_000_000),
+    ],
+    [
+      'Đối tác còn số dư hoặc chứng từ phải trả tại Mindra nên không bỏ được tư cách Nhà cung cấp. Hãy xử lý hết trước',
+      heldAt('Mindra', Supplier, Open),
+    ],
+    [
+      'Đối tác còn số dư hoặc chứng từ phải trả ở pháp nhân khác trong nhóm nên không bỏ được tư cách Nhà cung cấp. Hãy nhờ kế toán của pháp nhân đó xử lý hết trước',
+      heldAt(null, Supplier, Elsewhere),
+    ],
+  ])('says word for word: %s', (text, hold) => {
+    expect(findRoleInUseText(refuse([hold]), t)).toBe(text);
+  });
+
+  it('gives each company its line, in the order of the backend', () => {
+    const lines = findRoleInUseText(
+      refuse([
+        heldAt('Hoàn Long', Customer, Advance, 5_000_000),
+        heldAt('Sông Đà', Customer, Open),
+        heldAt(null, Customer, Elsewhere),
+      ]),
+      t,
+    )?.split('\n');
+
+    expect(lines).toHaveLength(3);
+    expect(lines?.map((line) => /Hoàn Long|Sông Đà|pháp nhân khác/.exec(line)?.[0])).toEqual([
+      'Hoàn Long',
+      'Sông Đà',
+      'pháp nhân khác',
+    ]);
+  });
+
+  it('leaves any other failure, and one that says nothing it can read, to the common words', () => {
+    expect(findRoleInUseText(refuse([], EApiErrorCode.PartnerMerged), t)).toBeNull();
+    expect(findRoleInUseText(refuse(undefined), t)).toBeNull();
+    expect(findRoleInUseText(refuse([{ code: 'SOMETHING_NEW' }]), t)).toBeNull();
+    expect(findRoleInUseText(new Error('offline'), t)).toBeNull();
   });
 });

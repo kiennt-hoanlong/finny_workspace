@@ -1,7 +1,10 @@
 import { useTranslation } from 'react-i18next';
 
-import { getBankAccountErrorText } from './bank-account-format';
-import { useUpdatePartnerBankAccountMutation } from './use-partner-bank-accounts';
+import { findDefaultMove, getBankAccountErrorText } from './bank-account-format';
+import {
+  usePartnerBankAccountsQuery,
+  useUpdatePartnerBankAccountMutation,
+} from './use-partner-bank-accounts';
 import { usePartnerToast } from './use-partner-toast';
 
 import type { IPartnerBankAccount, IUpdatePartnerBankAccountInput } from '@finny/shared';
@@ -24,11 +27,18 @@ export const usePartnerBankAccountChange = (partnerId: string) => {
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
   const toast = usePartnerToast();
-  const { mutate, reset, isPending, error } = useUpdatePartnerBankAccountMutation(
+  const accounts = usePartnerBankAccountsQuery(partnerId);
+  const { mutate, reset, isPending, error, variables } = useUpdatePartnerBankAccountMutation(
     (saved, { input }) => {
       toast.showBankAccountDone(getDoneAction(input), saved);
     },
   );
+
+  const describeFailure = (failure: Error): string => {
+    const move =
+      variables && findDefaultMove(accounts.data ?? [], variables.accountId, variables.input);
+    return getBankAccountErrorText(failure, 'change', t, tCommon, move);
+  };
 
   const change = (account: IPartnerBankAccount, input: IUpdatePartnerBankAccountInput): void => {
     mutate({
@@ -42,7 +52,7 @@ export const usePartnerBankAccountChange = (partnerId: string) => {
     change,
     isChanging: isPending,
     /** Why the last change failed. */
-    errorText: error ? getBankAccountErrorText(error, 'change', t, tCommon) : undefined,
+    errorText: error ? describeFailure(error) : undefined,
     /** A dialog starts another task: the failure of an earlier menu choice is old news by then. */
     clearError: (): void => {
       if (error) reset();

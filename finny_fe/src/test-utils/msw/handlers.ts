@@ -289,6 +289,7 @@ export const handlers = [
     return HttpResponse.json({ ...partnerFixture, aliases: [name], savedAlias: name });
   }),
   http.post('*/partners/:id/aliases/remove', () => HttpResponse.json(partnerFixture)),
+  http.post('*/partners/:id/old-codes/remove', () => HttpResponse.json(partnerFixture)),
   http.delete('*/partners/:id', () => new HttpResponse(null, { status: 204 })),
   http.post('*/partners/:id/reveal', () => HttpResponse.json(partnerRevealedNumbersFixture)),
   // QT-11.1: nothing is open anywhere unless a test says so.
@@ -298,6 +299,8 @@ export const handlers = [
   http.get('*/partners/:id/provenance', () =>
     HttpResponse.json({ importedFrom: null, oldCodes: [] }),
   ),
+  // UC 4.2 S3a: no entry in the books names the partner unless a test says so.
+  http.get('*/partners/:id/usage', () => HttpResponse.json({ hasPostedEntry: false })),
   http.get('*/partners/:id/code-changes', () => HttpResponse.json([])),
   http.get('*/partners/:id/history', () => HttpResponse.json(composeHistoryPage([]))),
   http.get('*/partners/:id/company-settings', () =>
@@ -308,10 +311,10 @@ export const handlers = [
   ),
   http.get('*/partners/:id/bank-accounts', () => HttpResponse.json([partnerBankAccountFixture])),
   http.post('*/partners/:id/bank-accounts', () =>
-    HttpResponse.json(partnerBankAccountFixture, { status: 201 }),
+    HttpResponse.json({ ...partnerBankAccountFixture, hasPostedEntry: false }, { status: 201 }),
   ),
   http.patch('*/partners/:id/bank-accounts/:accountId', () =>
-    HttpResponse.json(partnerBankAccountFixture),
+    HttpResponse.json({ ...partnerBankAccountFixture, hasPostedEntry: false }),
   ),
   http.delete(
     '*/partners/:id/bank-accounts/:accountId',
@@ -343,6 +346,10 @@ export const handlers = [
   http.get('*/partner-imports/:id/assigned-codes', () =>
     HttpResponse.json(partnerImportAssignedCodePageFixture),
   ),
+  // The example's rows leave out no bank account.
+  http.get('*/partner-imports/:id/account-notes', () =>
+    HttpResponse.json({ items: [], meta: { page: 1, limit: 100, total: 0, totalPages: 0 } }),
+  ),
   http.get('*/partner-imports/:id/error-rows', () =>
     HttpResponse.json([partnerImportErrorRowFixture]),
   ),
@@ -357,6 +364,7 @@ export const handlers = [
       reason: null,
       partner: { id: 'pt-131', code: 'DT00131', name: 'Cty Minh An' },
       savedAlias: null,
+      savedOldCode: null,
     }),
   ),
   http.post('*/partners/:id/code-changes', () =>

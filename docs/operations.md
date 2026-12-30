@@ -175,6 +175,22 @@ WHERE l."id" = "renamed"."id"
   );
 ```
 
+### Sau khi quay về bản backend trước `20261230090000_fin03_partner_imported_codes` rồi lên lại
+
+Bảng `partner_imported_codes` giữ mã của dòng nhập Excel đã chọn "Dùng đối tác này", làm mã cũ của đối tác được chọn (FIN-03 QT-22 b). Bản backend trước migration này không đọc bảng đó: trong lúc nó chạy, mã ấy có thể được đặt cho một đối tác khác, và về sau gõ mã đó vào ô tìm sẽ ra hai đối tác. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Câu lệnh chỉ đọc.
+
+```sql
+SELECT kept."code", holder."code" AS "partnerWithTheOldCode", taker."name" AS "partnerCarryingIt"
+FROM "partner_imported_codes" AS kept
+JOIN "partners" AS holder ON holder."id" = kept."partnerId"
+JOIN "partners" AS taker ON taker."code" = kept."code" AND taker."id" <> kept."partnerId"
+WHERE kept."removedAt" IS NULL;
+```
+
+Không ra dòng nào thì không phải làm gì. Có dòng thì mở trang chi tiết của đối tác ở cột `partnerWithTheOldCode`, bấm **Xóa** bên cạnh mã đó ở mục Mã cũ. Từ đó mã chỉ còn của đối tác đang mang nó, và lần xóa có trong nhật ký.
+
+Dòng nhập được chọn "Dùng đối tác này" trong lúc bản cũ chạy không để lại mã cũ, như các dòng đã chọn trước bản này.
+
 ### Sau khi quay về bản backend trước `20261230100000_fin13_typed_document_numbers` rồi lên lại
 
 Từ migration này, bút toán của hai đối tác khác nhau được mang cùng một số chứng từ gõ tay (FIN-13 QT-09 c), nên ràng buộc cũ của database trên số chứng từ không còn. Bản backend trước đó vẫn tự chặn số gõ tay bị trùng, nhưng lúc hệ thống cấp số thì bản đó dựa vào ràng buộc cũ: trong lúc nó chạy, hệ thống có thể cấp lại một số đã có người gõ tay. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây trong `psql` (cách mở ở mục trên) để tìm các cặp trùng đó. Câu lệnh chỉ đọc; không ra dòng nào nghĩa là không có gì phải sửa.
@@ -397,7 +413,7 @@ Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị c
 | `linked-employee-names` | hồ sơ nhân viên đã nối tài khoản mà còn họ tên cũ thì lấy họ tên của tài khoản (TASK-1419). Số dòng tùy dữ liệu; chứng từ đã ghi giữ họ tên cũ |
 | `hr-department-flag` | Bộ phận Nhân sự của Hoàn Long mang dấu Là Bộ phận Nhân sự: 0 hoặc 1 dòng |
 
-Bản có ba cột mới của tài khoản (US-13) lên mà chưa chạy lệnh thì màn Chỉ tiêu báo cáo chưa cho chọn Ngắn hạn, Dài hạn và cách lấy số từng tài khoản chi tiết. Chạy lệnh ngay sau khi deploy.
+Bản có ba cột mới của tài khoản (US-13) lên mà chưa chạy lệnh thì màn Chỉ tiêu báo cáo chưa cho chọn Ngắn hạn, Dài hạn và cách lấy số từng tài khoản chi tiết. Danh bạ đối tác cũng chưa chặn việc bỏ tư cách Khách hàng, Nhà cung cấp của đối tác còn số dư (FIN-03 QT-26 e), vì tài khoản nào là phải thu, phải trả thì đọc ở cột Nguồn ngày đến hạn. Chạy lệnh ngay sau khi deploy.
 
 **Các lệnh bên dưới viết cho môi trường `dev`**, chạy trong `~/app` trên máy chủ dev. Ở môi trường khác thì thay những phần sau, các bước và kết quả in ra giữ nguyên:
 

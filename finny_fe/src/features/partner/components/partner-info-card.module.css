@@ -27,6 +27,14 @@
   list-style: none;
 }
 
+/* "Xóa" on the line of the code. A code of 30 characters leaves it a line of its own. */
+.oldCode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mindra-space-1) var(--mindra-space-2);
+}
+
 /* In the place of a line of text. */
 .reading {
   width: 7.5rem;

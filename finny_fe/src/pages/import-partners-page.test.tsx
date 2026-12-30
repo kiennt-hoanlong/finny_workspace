@@ -23,9 +23,12 @@ import { PARTNER_IMPORT_POLL_MS } from '@/features/partner';
 import {
   hoanLongFixture,
   mindraFixture,
+  partnerImportAccountNotePageFixture,
+  partnerImportAccountNoteRowFixture,
   partnerImportAssignedCodePageFixture,
   partnerImportFailedFixture,
   partnerImportFixture,
+  partnerImportHeader,
   partnerImportPendingRowFixture,
   partnerImportPendingRowPageFixture,
   partnerImportRowPageFixture,
@@ -156,36 +159,41 @@ const answerPendingRows = (rows: IPartnerImportPendingRow[]): void => {
   );
 };
 
+/** What a partner used keeps of the row: its name and its code, or `null` for each. */
+type TKept = Pick<IResolvedPartnerImportRow, 'savedAlias' | 'savedOldCode'>;
+
+const NOTHING_KEPT: TKept = { savedAlias: null, savedOldCode: null };
+
 /** What the API makes of the row for each choice (UC 4.6 step 6). */
 const decideAs = (
   choice: TResolvePartnerImportRowInput,
   code: string,
-  savedAlias: string | null,
-): Pick<IResolvedPartnerImportRow, 'partner' | 'reason' | 'result' | 'savedAlias'> => {
+  kept: TKept,
+): Pick<IResolvedPartnerImportRow, 'partner' | 'reason' | 'result' | keyof TKept> => {
   const partner = { id: 'pt-x', code, name: 'Cty Minh An' };
   if (choice.action === EPartnerImportRowAction.CreateNew) {
-    return { result: EPartnerImportRowResult.Imported, reason: null, partner, savedAlias: null };
+    return { result: EPartnerImportRowResult.Imported, reason: null, partner, ...NOTHING_KEPT };
   }
   if (choice.action === EPartnerImportRowAction.UseExisting) {
     const reason = { code: EPartnerImportRowReason.UsedExisting, column: null, value: code };
-    return { result: EPartnerImportRowResult.Skipped, reason, partner, savedAlias };
+    return { result: EPartnerImportRowResult.Skipped, reason, partner, ...kept };
   }
   const reason = {
     code: EPartnerImportRowReason.SkippedByUser,
     column: null,
     value: choice.reason,
   };
-  return { result: EPartnerImportRowResult.Skipped, reason, partner: null, savedAlias: null };
+  return { result: EPartnerImportRowResult.Skipped, reason, partner: null, ...NOTHING_KEPT };
 };
 
 /**
  * Records the body of every choice sent, and answers with the row decided as the API does: the
- * partner `partnerCode` made or used, or the row skipped. A partner used keeps `savedAlias`, the
- * name of the row, unless it carries that name already.
+ * partner `partnerCode` made or used, or the row skipped. A partner used keeps the name of the row
+ * and its code, unless `kept` says otherwise.
  */
 const recordChoices = (
   partnerCode = 'DT00131',
-  savedAlias: string | null = 'Cty Minh An',
+  kept: TKept = { savedAlias: 'Cty Minh An', savedOldCode: 'DT00131' },
 ): unknown[] => {
   const bodies: unknown[] = [];
   server.use(
@@ -195,7 +203,7 @@ const recordChoices = (
       answerPendingRows([]);
       return HttpResponse.json({
         ...partnerImportPendingRowFixture,
-        ...decideAs(body, partnerCode, savedAlias),
+        ...decideAs(body, partnerCode, kept),
       });
     }),
   );
@@ -217,7 +225,7 @@ const runningImport = (id: string, fileName: string): IPartnerImport => ({
 /** A file of the template holding one partner. */
 const templateFile = async (name: string): Promise<File> => {
   const blob = await writeXlsxFile([
-    ['Tên đối tác *', 'Loại đối tác *'],
+    partnerImportHeader('Tên đối tác *', 'Loại đối tác *'),
     ['An Phát', 'Tổ chức'],
   ]).toBlob();
   return new File([blob], name, { type: XLSX_TYPE });
@@ -239,6 +247,27 @@ const uploadFile = async (name: string): Promise<void> => {
 /** The page a list was asked for. */
 const pageAsked = (request: Request): number =>
   Number(new URL(request.url).searchParams.get('page'));
+
+/**
+ * Two pages of rows left without their bank account, whichever import is asked for: row 100 on the
+ * first, row 200 on the second. Keeps each import and page asked for.
+ */
+const answerAccountNotePages = (): string[] => {
+  const asked: string[] = [];
+  server.use(
+    http.get('*/partner-imports/:id/account-notes', ({ params, request }) => {
+      const page = pageAsked(request);
+      asked.push(`${String(params.id)} page ${page}`);
+      return HttpResponse.json({
+        items: [
+          { ...partnerImportAccountNoteRowFixture, id: `pir-${page}`, rowNumber: page * 100 },
+        ],
+        meta: { page, limit: 100, total: 101, totalPages: 2 },
+      });
+    }),
+  );
+  return asked;
+};
 
 /** Row 5 of the example as its card names it, and an outcome that added no partner. */
 const ROW_5 = 'Row 5, import DanhBaDoiTac-MISA.xlsx (Excel, 05/01/2027 09:00)';
@@ -451,6 +480,80 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
     expect(assigned.getByText('And 2 more rows')).toBeVisible();
   });
 
+  it('lists last the partners added without the bank account of their row (UC 4.6 step 5, QT-28 d)', async () => {
+    server.use(
+      http.get('*/partner-imports/:id/account-notes', () =>
+        HttpResponse.json(partnerImportAccountNotePageFixture),
+      ),
+    );
+    renderPage('', 'vi');
+
+    const notes = await screen.findByRole('region', {
+      name: 'Dòng chưa thêm được tài khoản ngân hàng',
+    });
+    expect(
+      within(notes)
+        .getAllByRole('listitem')
+        .map(({ textContent }) => textContent),
+    ).toEqual([
+      'Dòng 6: NCC-09 Công ty TNHH Thiết bị An Phú. Chưa thêm tài khoản: ngân hàng không có trong danh mục. Hãy thêm tài khoản ở trang chi tiết đối tác',
+    ]);
+    const assigned = await screen.findByRole('region', { name: 'Dòng được tự cấp mã' });
+    expect(assigned.compareDocumentPosition(notes)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      screen.queryByRole('navigation', {
+        name: 'Chuyển trang danh sách dòng chưa thêm được tài khoản',
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says nothing of the bank accounts when every one of the file was added', async () => {
+    const view = await renderPageSignedIn();
+
+    await screen.findByRole('region', { name: 'Rows given a code by the system' });
+    await waitFor(() => expect(view.queryClient.isFetching()).toBe(0));
+
+    expect(
+      screen.queryByRole('region', { name: 'Rows whose bank account was not added' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('leads to every row left without its account, and starts over with another import', async () => {
+    const asked = answerAccountNotePages();
+    answerImports([partnerImportFixture, partnerImportFailedFixture]);
+    renderPage();
+
+    const pager = await screen.findByRole('navigation', {
+      name: 'Pages of the rows without their account',
+    });
+    expect(screen.getByText(/^Row 100: NCC-09/)).toBeVisible();
+    await userEvent.click(within(pager).getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByText(/^Row 200: NCC-09/)).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'DanhBa-bo-sung-2028.xlsx · 06/01/2027 10:30' }),
+    );
+
+    expect(await screen.findByText(/^Row 100: NCC-09/)).toBeVisible();
+    expect(asked).toEqual(['pi-1 page 1', 'pi-1 page 2', 'pi-2 page 1']);
+  });
+
+  it('keeps the rest of the result when the rows without their account cannot be read', async () => {
+    server.use(
+      http.get('*/partner-imports/:id/account-notes', () =>
+        HttpResponse.json({ code: EApiErrorCode.Internal, requestId: 'req-7' }, { status: 400 }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByText(/req-7/)).toBeVisible();
+    expect(screen.getByText('Row 1: Công ty CP In Hoa Sen, new code DT00126')).toBeVisible();
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Rows with errors, skipped or awaiting choice' }),
+      ).getAllByRole('row'),
+    ).toHaveLength(4);
+  });
+
   it('sends the rows of the file and shows the new import while it runs (S1)', async () => {
     const bodies: unknown[] = [];
     const created: IPartnerImport = {
@@ -472,7 +575,7 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
     );
     await renderPageSignedIn();
     const blob = await writeXlsxFile([
-      ['Tên đối tác *', 'Loại đối tác *', 'Là khách hàng'],
+      partnerImportHeader('Tên đối tác *', 'Loại đối tác *', 'Là khách hàng'),
       ['Công ty CP In Hoa Sen', 'Tổ chức', 'x'],
     ]).toBlob();
 
@@ -507,7 +610,7 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
     );
     await renderPageSignedIn();
     const blob = await writeXlsxFile([
-      ['Tên đối tác *', 'Loại đối tác *'],
+      partnerImportHeader('Tên đối tác *', 'Loại đối tác *'),
       ['An Phát', 'Tổ chức'],
     ]).toBlob();
 
@@ -822,24 +925,34 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     );
 
     expect(
-      await screen.findByText('Used DT00125. The name Cty Minh An is kept as another name'),
+      await screen.findByText(
+        'Used DT00125. The name Cty Minh An is kept as another name, the code DT00131 as an old code',
+      ),
     ).toBeVisible();
     expect(bodies).toEqual([{ action: EPartnerImportRowAction.UseExisting, partnerId: 'pt-125' }]);
     expect(await screen.findByText('No rows awaiting a choice')).toBeVisible();
   });
 
-  // The code of the row, DT00131, is not among what the partner keeps (BA-Q-091).
-  it.each([
-    ['Cty Minh An', 'Đã dùng DT00125. Tên Cty Minh An được lưu làm tên gọi khác'],
-    [null, 'Đã dùng DT00125'],
-  ])('says what the partner used keeps of the row: the name %s', async (savedAlias, text) => {
-    recordChoices('DT00125', savedAlias);
-    renderPage('?tab=pending', 'vi');
+  it.each<[string | null, string | null, string]>([
+    [
+      'Cty Minh An',
+      'DT00131',
+      'Đã dùng DT00125. Tên Cty Minh An được lưu làm tên gọi khác, mã DT00131 được lưu làm mã cũ',
+    ],
+    ['Cty Minh An', null, 'Đã dùng DT00125. Tên Cty Minh An được lưu làm tên gọi khác'],
+    [null, 'DT00131', 'Đã dùng DT00125. Mã DT00131 được lưu làm mã cũ'],
+    [null, null, 'Đã dùng DT00125'],
+  ])(
+    'says what the partner used keeps of the row: the name %s, the code %s (step 6)',
+    async (savedAlias, savedOldCode, text) => {
+      recordChoices('DT00125', { savedAlias, savedOldCode });
+      renderPage('?tab=pending', 'vi');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Dùng đối tác này' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Dùng đối tác này' }));
 
-    expect(await screen.findByText(text)).toBeVisible();
-  });
+      expect(await screen.findByText(text)).toBeVisible();
+    },
+  );
 
   it('adds nobody when the code of the row is taken, and the row still waits (6c)', async () => {
     server.use(
@@ -931,6 +1044,39 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
         ['Awaiting choice', '0'],
       ]),
     );
+  });
+
+  it('lists the row under its import once it was added without its bank account (QT-28 d)', async () => {
+    let isDecided = false;
+    server.use(
+      http.get('*/partner-imports/:id/account-notes', () =>
+        HttpResponse.json(
+          isDecided
+            ? partnerImportAccountNotePageFixture
+            : { items: [], meta: { page: 1, limit: 100, total: 0, totalPages: 0 } },
+        ),
+      ),
+      http.post('*/partner-import-rows/:id/resolve', () => {
+        isDecided = true;
+        return HttpResponse.json({
+          ...partnerImportPendingRowFixture,
+          ...decideAs({ action: EPartnerImportRowAction.CreateNew }, 'DT00131', NOTHING_KEPT),
+        });
+      }),
+    );
+    const { queryClient } = await renderPageSignedIn();
+    await screen.findByRole('region', { name: 'Rows given a code by the system' });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.queryByText(/^Row 6: NCC-09/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: /^Awaiting choice/ }));
+    await userEvent.click(
+      within(await findCard()).getByRole('button', { name: 'No, add a new partner' }),
+    );
+    expect(await screen.findByText(ADDED_FROM_ROW_5)).toBeVisible();
+    await userEvent.click(screen.getByRole('tab', { name: 'Imports' }));
+
+    expect(await screen.findByText(/^Row 6: NCC-09/)).toBeVisible();
   });
 
   it('asks before creating a partner with the tax code of a group company (QT-22 d)', async () => {
@@ -1097,6 +1243,29 @@ describe('ImportPartnersPage, uploading', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('lists the rows without their account from the first one, whatever page was shown before', async () => {
+    const created: IPartnerImport = {
+      ...partnerImportFixture,
+      id: 'pi-9',
+      fileName: 'DanhBa-moi.xlsx',
+    };
+    const asked = answerAccountNotePages();
+    answerImports([partnerImportFixture]);
+    server.use(
+      http.post('*/partner-imports', () => {
+        answerImports([created, partnerImportFixture]);
+        return HttpResponse.json(created, { status: 201 });
+      }),
+    );
+    await renderPageSignedIn(`?run=${partnerImportFixture.id}&accountsPage=2`);
+    expect(await screen.findByText(/^Row 200: NCC-09/)).toBeVisible();
+
+    await uploadFile('DanhBa-moi.xlsx');
+
+    expect(await screen.findByText(/^Row 100: NCC-09/)).toBeVisible();
+    expect(asked).toEqual(['pi-1 page 2', 'pi-9 page 1']);
+  });
+
   it('keeps the upload going while the other tab is shown', async () => {
     let release: (() => void) | undefined;
     const released = new Promise<void>((resolve) => {
@@ -1174,9 +1343,9 @@ describe('ImportPartnersPage, uploading', () => {
       }),
     );
     await renderPageSignedIn('', 'vi');
-    // No "Tên đối tác" column.
+    // Every column a file must have but "Mã số thuế".
     const blob = await writeXlsxFile([
-      ['Mã đối tác', 'Loại đối tác *'],
+      partnerImportHeader('Mã đối tác', 'Loại đối tác *').filter((name) => name !== 'Mã số thuế'),
       ['DT00125', 'Tổ chức'],
     ]).toBlob();
     const input = screen.getByLabelText('Tệp Excel theo mẫu');
@@ -1790,7 +1959,7 @@ describe('ImportPartnersPage, choosing for a row', () => {
           reason: { code: EPartnerImportRowReason.GroupInactive, column: null, value: 'NCC-HN' },
           partner: null,
           suggestions: [],
-          savedAlias: null,
+          ...NOTHING_KEPT,
         });
       }),
     );

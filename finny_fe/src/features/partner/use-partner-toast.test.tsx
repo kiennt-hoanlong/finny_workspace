@@ -64,6 +64,8 @@ const ON_PAGE = { isPageLeft: false };
 const PAGE_LEFT = { isPageLeft: true };
 const MISA_REMINDER = 'Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200';
 
+const notDefaultAccount = { ...partnerBankAccountFixture, isDefault: false };
+
 describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
   it.each<[string, TSay]>([
     ['Đã xuất 6 đối tác ra Excel', (toast) => toast.showExported(6)],
@@ -83,6 +85,7 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
       (toast) => toast.showUsedExisting(usedPartner('Cty Minh An')),
     ],
     ['Đã dùng DT00125', (toast) => toast.showUsedExisting(usedPartner(null))],
+    ['Đã xóa mã cũ DT00131', (toast) => toast.showOldCodeRemoved('DT00131')],
     [
       'Đã thêm tư cách Nhà cung cấp cho KH-03',
       (toast) => toast.showRoleAdded({ code: 'KH-03' }, 'supplier'),
@@ -109,7 +112,7 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
     ],
     [
       'Đã dùng lại tài khoản Vietcombank, số cuối 7890',
-      (toast) => toast.showBankAccountDone('reactivated', partnerBankAccountFixture),
+      (toast) => toast.showBankAccountDone('reactivated', notDefaultAccount),
     ],
     [
       'Đã xóa tài khoản Vietcombank, số cuối 7890',
@@ -167,6 +170,54 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
 
     expect(screen.getByText(sentence)).toBeVisible();
   });
+
+  it.each([
+    ['an account added', 'added', {}, 'Đã thêm', ''],
+    [
+      'one added to a partner in the books',
+      'added',
+      { hasPostedEntry: true },
+      'Đã thêm',
+      'Đã báo Tổng giám đốc',
+    ],
+    [
+      'one used again that became the default',
+      'reactivated',
+      {},
+      'Đã dùng lại',
+      'Tài khoản mặc định là Vietcombank, số cuối 7890',
+    ],
+    [
+      'such a one of a partner in the books',
+      'reactivated',
+      { hasPostedEntry: true },
+      'Đã dùng lại',
+      'Tài khoản mặc định là Vietcombank, số cuối 7890. Đã báo Tổng giám đốc',
+    ],
+    [
+      'one used again beside the default',
+      'reactivated',
+      { hasPostedEntry: true, isDefault: false },
+      'Đã dùng lại',
+      '',
+    ],
+    // It was the default before the save.
+    ['one saved', 'saved', { hasPostedEntry: true }, 'Đã lưu', ''],
+  ] as const)(
+    'tells under %s what came with it (UC 4.5 steps 3 and 5, QT-07 e)',
+    async (_case, action, change, done, more) => {
+      const account = { ...partnerBankAccountFixture, ...change };
+      renderWithProviders(<Say say={(toast) => toast.showBankAccountDone(action, account)} />, {
+        locale: 'vi',
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: 'say' }));
+
+      expect(screen.getByRole('status').textContent).toBe(
+        `${done} tài khoản Vietcombank, số cuối 7890${more}`,
+      );
+    },
+  );
 
   it('tells a merge, and what to do in MISA under it (UC 4.9 step 7)', async () => {
     const { decision } = partnerMergeSuggestionMergedFixture;

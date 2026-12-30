@@ -1,12 +1,10 @@
-import { useRef, useState } from 'react';
-
 import { EAuditModule, EPartnerStatus, EPermissionAction } from '@finny/shared';
-import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { useWritePermission } from '@/features/access';
 import { BREAKPOINT_QUERIES, useMediaQuery } from '@mindra-ui';
 
+import { useCardRemoval } from '../use-card-removal';
 import { usePartnerAliasesQuery } from '../use-partner-details';
 import { PartnerAliasItems } from './partner-alias-items';
 import { PartnerAliasTable } from './partner-alias-table';
@@ -31,30 +29,20 @@ export const PartnerAliasCard = ({ partner }: IPartnerAliasCardProps) => {
   const isTablet = useMediaQuery(BREAKPOINT_QUERIES.tablet);
   const query = usePartnerAliasesQuery(partner.id);
   const canUpdate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const [removing, setRemoving] = useState<IPartnerAlias | null>(null);
+  const { titleRef, removing, ask, close } = useCardRemoval<IPartnerAlias>();
   const canRemove = canUpdate && partner.status !== EPartnerStatus.Merged;
   const PartnerAliasList = isTablet ? PartnerAliasTable : PartnerAliasItems;
-
-  // The row went, and with it the button the dialog would give the focus back to. Once the dialog
-  // has closed, the title of the card takes the focus instead of the page.
-  const handleRemoved = (): void => {
-    flushSync(() => setRemoving(null));
-    titleRef.current?.focus();
-  };
 
   return (
     <PartnerSectionCard isFlush note={t('alias.note')} title={t('alias.title')} titleRef={titleRef}>
       <PartnerSectionRows emptyText={t('alias.empty')} query={query}>
-        {(aliases) => (
-          <PartnerAliasList aliases={aliases} onRemove={canRemove ? setRemoving : undefined} />
-        )}
+        {(aliases) => <PartnerAliasList aliases={aliases} onRemove={canRemove ? ask : undefined} />}
       </PartnerSectionRows>
       {removing ? (
         <RemovePartnerAliasDialog
           name={removing.name}
-          onClose={() => setRemoving(null)}
-          onRemoved={handleRemoved}
+          onClose={close}
+          onRemoved={close}
           partnerId={partner.id}
         />
       ) : null}

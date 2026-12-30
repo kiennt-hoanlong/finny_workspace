@@ -11,6 +11,7 @@ import { UpdatePartnerBankAccountDto } from './dto/update-partner-bank-account.d
 import { PartnerAuditService } from './partner-audit.service';
 import {
   IPartnerBankAccountView,
+  ISavedPartnerBankAccountView,
   PARTNER_BANK_ACCOUNT_ADDED_ORDER,
   PARTNER_BANK_ACCOUNT_ORDER,
   PARTNER_BANK_ACCOUNT_VIEW_SELECT,
@@ -146,26 +147,23 @@ export class PartnerBankAccountsService {
    * Serializable: the partner's status and accounts are read first, and the default flag moves
    * from one account to another in one transaction. Requests that make different accounts the
    * default together queue on the account that had the flag; the partial unique index keeps one
-   * default whatever happens. The partner's first account is the default, asked or not (QT-07 b);
-   * an account a merge copies is not, since a merge writes its accounts itself.
+   * default whatever happens. An account added to a partner without a default, its first one or
+   * not, is the default, asked or not (QT-07 b, e); an account a merge copies is not, since a merge
+   * writes its accounts itself.
    */
   async create(
     partnerId: string,
     { isDefault: askedDefault = false, foreignBank, ...fields }: CreatePartnerBankAccountDto,
     context: IAuditContext,
-  ): Promise<IPartnerBankAccountView> {
+  ): Promise<ISavedPartnerBankAccountView> {
     try {
       const { view, noticeIds } = await this.prisma.serializable(async (tx) => {
         const { kind, isForeign } = await this.assertPartnerTakesChanges(tx, partnerId, context);
         const bank = await foreignBankColumns(tx, fields.bankId, foreignBank, isForeign);
         const before = await this.audit.readAccounts(tx, partnerId);
         const defaultBeforeId = await findDefaultId(tx, partnerId);
-        const anyAccount = await tx.partnerBankAccount.findFirst({
-          where: { partnerId },
-          select: { id: true },
-        });
-        const isDefault = askedDefault || anyAccount === null;
-        if (isDefault && anyAccount !== null) {
+        const isDefault = askedDefault || defaultBeforeId === null;
+        if (isDefault && defaultBeforeId !== null) {
           await clearDefault(tx, partnerId);
         }
         const created = await tx.partnerBankAccount.create({
@@ -173,14 +171,12 @@ export class PartnerBankAccountsService {
           select: PARTNER_BANK_ACCOUNT_VIEW_SELECT,
         });
         await this.audit.accountsChanged(tx, context, partnerId, before);
-        return {
-          view: toAccountView(kind, created),
-          noticeIds: await this.recordNotices(tx, context, {
-            partnerId,
-            addedAccountId: created.id,
-            defaultBeforeId,
-          }),
-        };
+        const { hasPostedEntry, noticeIds: recorded } = await this.recordNotices(tx, context, {
+          partnerId,
+          addedAccountId: created.id,
+          defaultBeforeId,
+        });
+        return { view: { ...toAccountView(kind, created), hasPostedEntry }, noticeIds: recorded };
       });
       this.controlNotices.dispatch(noticeIds);
       return view;
@@ -192,14 +188,15 @@ export class PartnerBankAccountsService {
   /**
    * Serializable, as `create`. The default flag can be taken off, which leaves no default
    * (QT-27.2 d). Making an inactive account the default is refused, unless the same change makes
-   * it active again (QT-07). The default account made inactive hands the flag on (QT-07 c).
+   * it active again (QT-07). The default account made inactive hands the flag on (QT-07 c); an
+   * account made active again takes it on a partner without a default (QT-07 e), both or neither.
    */
   async update(
     partnerId: string,
     accountId: string,
     { isDefault, isActive, expectedUpdatedAt, ...fields }: UpdatePartnerBankAccountDto,
     context: IAuditContext,
-  ): Promise<IPartnerBankAccountView> {
+  ): Promise<ISavedPartnerBankAccountView> {
     try {
       const { view, noticeIds } = await this.prisma.serializable(async (tx) => {
         const { kind } = await this.assertPartnerTakesChanges(tx, partnerId, context);
@@ -222,7 +219,12 @@ export class PartnerBankAccountsService {
           await this.versions.assertAccountFresh(tx, current, sentFrom, isSaved);
         }
         if (isSaved) {
-          return { view: toAccountView(kind, current), noticeIds: [] };
+          // The same press sent again is answered alike, and tells nobody twice.
+          const isInBooks = await this.entries.hasPostedEntry(tx, partnerId);
+          return {
+            view: { ...toAccountView(kind, current), hasPostedEntry: isInBooks },
+            noticeIds: [],
+          };
         }
         const nextIsActive = isActive ?? current.isActive;
         if (isDefault === true && !nextIsActive) {
@@ -232,7 +234,9 @@ export class PartnerBankAccountsService {
             'An inactive account cannot be the default',
           );
         }
-        const nextIsDefault = nextIsActive && (isDefault ?? current.isDefault);
+        const isBackWithoutDefault = nextIsActive && !current.isActive && defaultBeforeId === null;
+        const nextIsDefault =
+          isBackWithoutDefault || (nextIsActive && (isDefault ?? current.isDefault));
         if (nextIsDefault && !current.isDefault) {
           await clearDefault(tx, partnerId);
         }
@@ -245,14 +249,12 @@ export class PartnerBankAccountsService {
           await handDefaultOn(tx, partnerId);
         }
         await this.audit.accountsChanged(tx, context, partnerId, before);
-        return {
-          view: toAccountView(kind, updated),
-          noticeIds: await this.recordNotices(tx, context, {
-            partnerId,
-            addedAccountId: null,
-            defaultBeforeId,
-          }),
-        };
+        const { hasPostedEntry, noticeIds: recorded } = await this.recordNotices(tx, context, {
+          partnerId,
+          addedAccountId: null,
+          defaultBeforeId,
+        });
+        return { view: { ...toAccountView(kind, updated), hasPostedEntry }, noticeIds: recorded };
       });
       this.controlNotices.dispatch(noticeIds);
       return view;
@@ -283,7 +285,8 @@ export class PartnerBankAccountsService {
         await handDefaultOn(tx, partnerId);
       }
       await this.audit.accountsChanged(tx, context, partnerId, before);
-      return this.recordNotices(tx, context, { partnerId, addedAccountId: null, defaultBeforeId });
+      const change = { partnerId, addedAccountId: null, defaultBeforeId };
+      return (await this.recordNotices(tx, context, change)).noticeIds;
     });
     this.controlNotices.dispatch(noticeIds);
   }
@@ -315,15 +318,17 @@ export class PartnerBankAccountsService {
     tx: Prisma.TransactionClient,
     context: IAuditContext,
     change: { partnerId: string; addedAccountId: string | null; defaultBeforeId: string | null },
-  ): Promise<string[]> {
-    if (!(await this.entries.hasPostedEntry(tx, change.partnerId))) {
-      return [];
+  ): Promise<{ hasPostedEntry: boolean; noticeIds: string[] }> {
+    const hasPostedEntry = await this.entries.hasPostedEntry(tx, change.partnerId);
+    if (!hasPostedEntry) {
+      return { hasPostedEntry, noticeIds: [] };
     }
-    return this.controlNotices.recordBankAccountChanged(tx, {
+    const noticeIds = await this.controlNotices.recordBankAccountChanged(tx, {
       ...change,
       actorId: context.actorId,
       changedAt: new Date(),
       defaultAfterId: await findDefaultId(tx, change.partnerId),
     });
+    return { hasPostedEntry, noticeIds };
   }
 }

@@ -21,6 +21,7 @@ import {
   partnerListItemSchema,
   partnerMergeSuggestionSchema,
   partnerSchema,
+  savedPartnerBankAccountSchema,
 } from './support/schemas';
 
 const revealedSchema = z.strictObject({
@@ -52,7 +53,7 @@ describe('FIN-03 QT-34: the numbers of a person shown masked, and "Hiện"', () 
       accountHolder: 'NGUYEN VAN AN',
     });
     expect(reply.status).toBe(201);
-    return partnerBankAccountSchema.parse(reply.data).accountNo;
+    return savedPartnerBankAccountSchema.parse(reply.data).accountNo;
   };
 
   const accountsOf = async (partner: IPartner): Promise<string[]> =>
