@@ -5,9 +5,10 @@ import {
   IDEMPOTENCY_KEY_HEADER,
   JOURNAL_ATTACHMENT_FILE_FIELD,
 } from '@finny/shared';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
-import { ApiContractError, ApiError } from '@/lib';
+import { STORED_FILE_UPLOAD_TIMEOUT_MS } from '@/features/stored-file';
+import { ApiContractError, ApiError, REQUEST_TIMEOUT_MS } from '@/lib';
 import {
   accountingLookupsFixture,
   bookRateFixture,
@@ -66,6 +67,10 @@ const recordRequests = () => {
 };
 
 describe('journal entry API', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('saves a new draft under its key, and changes, posts and deletes it by its version', async () => {
     const requests = recordRequests();
     const update = { ...journalEntryInputFixture, version: 1, post: true };
@@ -132,6 +137,33 @@ describe('journal entry API', () => {
     expect(type).toMatch(/^multipart\/form-data; ?boundary=/);
     expect(body).toContain(`name="${JOURNAL_ATTACHMENT_FILE_FIELD}"`);
     expect(uploaded).toEqual(uploadedJournalFileFixture);
+  });
+
+  it('waits for a file as long as the other uploads do, past the wait of any other call', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let requests = 0;
+    server.use(
+      http.post('*/journal-entries/attachments/upload', async () => {
+        requests += 1;
+        await delay('infinite');
+        return HttpResponse.json(null);
+      }),
+    );
+    let outcome: unknown = 'waiting';
+
+    const upload = uploadJournalFile(new File(['%PDF'], 'hop-dong-thue.pdf')).catch(
+      (error: unknown) => {
+        outcome = error;
+      },
+    );
+    await vi.waitFor(() => expect(requests).toBe(1));
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS * 2);
+    expect(outcome).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(STORED_FILE_UPLOAD_TIMEOUT_MS);
+    await upload;
+
+    expect(outcome).toMatchObject({ name: 'TimeoutError' });
+    expect(requests).toBe(1);
   });
 
   it('refuses an answer that is not what the contract says', async () => {
