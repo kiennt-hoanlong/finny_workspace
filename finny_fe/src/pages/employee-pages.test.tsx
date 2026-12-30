@@ -1025,6 +1025,32 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
       expect(adds).toBe(1);
     });
 
+    const answerRecordWith = (code: EApiErrorCode, status: number): RequestHandler =>
+      http.get('*/api/backend/employees/:id', () => HttpResponse.json({ code }, { status }));
+
+    it('leads home and says why for a record of a company without a role (R161, TASK-1552)', async () => {
+      const router = renderApp(RECORD, {
+        handlers: [answerRecordWith(EApiErrorCode.PermissionDenied, 403)],
+      });
+
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent(
+        'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+      );
+      expect(router.state.location.pathname).toBe('/');
+      expect(screen.queryByText('Không tìm thấy trang')).not.toBeInTheDocument();
+    });
+
+    it('says a record that does not exist is not found (R162)', async () => {
+      const router = renderApp(RECORD, {
+        handlers: [answerRecordWith(EApiErrorCode.NotFound, 404)],
+      });
+
+      expect(await screen.findByText('Không tìm thấy trang')).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(RECORD);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
     it('ignores a notice of another shape in the history state', async () => {
       renderApp(RECORD, { state: { notice: 42 } });
 

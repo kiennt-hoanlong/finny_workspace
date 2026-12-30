@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 
 import { ErrorState, ListSkeleton, NotFoundState, PageTitle } from '@/components/common';
-import { AdminTabs, PermissionGate } from '@/features/access';
+import { AdminTabs, PermissionGate, RefusedScreen } from '@/features/access';
 import {
   EmployeeBreadcrumb,
   EmployeeDetail,
@@ -16,8 +16,9 @@ import { isApiError, useKeptRead } from '@/lib';
 import styles from './user-page.module.css';
 
 /**
- * The record page (FIN-01 UC 4.8, Figma 736:295904); a record of another company is not found. The
- * record read stays, with a dialog over it, while reading it again fails.
+ * The record page (FIN-01 UC 4.8, Figma 736:295904). A record of another company is not found, or
+ * refused to whoever holds no role there (mục 6 dòng 11): the server decides and logs it. The record
+ * read stays, with a dialog over it, while reading it again fails.
  */
 const EmployeeRecord = ({ id }: { id: string }) => {
   const { t } = useTranslation('employee');
@@ -28,6 +29,7 @@ const EmployeeRecord = ({ id }: { id: string }) => {
 
   if (failure) {
     if (isApiError(failure.error, 404)) return <NotFoundState />;
+    if (isApiError(failure.error, 403)) return <RefusedScreen />;
     return <ErrorState onRetry={failure.onRetry} requestId={failure.requestId} />;
   }
   if (!employee) return <ListSkeleton rows={4} />;

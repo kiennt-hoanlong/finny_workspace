@@ -10,7 +10,16 @@ import {
 import { CompanyRole, EmployeeStatus, UserStatus } from '@prisma/client';
 import { EmployeeAccessService } from '../src/modules/employees/employee-access.service';
 import { ResignationJobService } from '../src/modules/scheduler/resignation-job.service';
-import { allow, IGroup, ISession, openSession, setUpGroup, SETUP_SAMPLE } from './support/actors';
+import {
+  allow,
+  createUser,
+  grantRole,
+  IGroup,
+  ISession,
+  openSession,
+  setUpGroup,
+  SETUP_SAMPLE,
+} from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { UNREAL_DAYS } from './support/days';
@@ -543,6 +552,40 @@ describe('Employee records (e2e)', () => {
         where: { action: EAuditAction.Rejected, objectId: qc.id },
       }),
     ).toBe(2);
+  });
+
+  it('refuses a record of a company the caller holds no role at, and logs it once (R161, TASK-1552)', async () => {
+    const accountant = await createUser(app, { defaultCompanyId: group.hoanLong.id });
+    await grantRole(app, accountant.id, group.hoanLong.id, CompanyRole.ACCOUNTANT);
+    const { token, companyId } = await openSession(app, accountant.email, {
+      companyId: group.hoanLong.id,
+    });
+    const elsewhere = await app.prisma.employee.findFirstOrThrow({
+      where: { companyId: group.mindra.id, code: 'NV004' },
+      select: { id: true, fullName: true },
+    });
+
+    const view = await app.api.get(`/employees/${elsewhere.id}`, { token });
+
+    expect([view.status, view.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
+    expect(JSON.stringify(view.body)).not.toContain(elsewhere.fullName);
+    expect(
+      await app.prisma.auditLog.count({
+        where: {
+          action: EAuditAction.Rejected,
+          objectId: elsewhere.id,
+          companyId: group.mindra.id,
+        },
+      }),
+    ).toBe(1);
+    // A record that never was stays "not found", for the same caller.
+    expect((await app.api.get(`/employees/${randomUUID()}`, { token })).status).toBe(404);
+    // A role there, whatever it opens, keeps the answer of R34: change the working company.
+    await grantRole(app, accountant.id, group.mindra.id, CompanyRole.REQUESTER);
+    const again = await openSession(app, accountant.email, { companyId });
+    expect((await app.api.get(`/employees/${elsewhere.id}`, { token: again.token })).status).toBe(
+      404,
+    );
   });
 
   it('lets a cancellation or the 00:00 job win, never a resigned record without its date (E21)', async () => {

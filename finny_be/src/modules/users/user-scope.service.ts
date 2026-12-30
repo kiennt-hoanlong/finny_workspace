@@ -141,8 +141,10 @@ export class UserScopeService {
    * company, or for an account holding a role at another company where the caller holds the View
    * cell of FIN-01 (its roles show there, UC 4.9 step 1; the review opens it, UC 4.12 step 4; the
    * actions stay those of the working company), or, without any cell, an active director for an
-   * account that holds the administrator role somewhere (QT-10a f). A refusal for lack of the cell is logged like the
-   * ones of the access guard.
+   * account that holds the administrator role somewhere (QT-10a f). With the cell, an account whose
+   * roles are all at companies where the caller holds none is refused too (mục 6 dòng 11); one the
+   * caller shares a company with is not found from here. A refusal is logged like the ones of the
+   * access guard.
    */
   async assertMayView(
     user: IAuthUser,
@@ -161,7 +163,7 @@ export class UserScopeService {
     if (viewer.isActiveDirector && (await this.isAdministrator(id))) {
       return viewer;
     }
-    if (hasView) {
+    if (hasView && !(await this.worksOnlyElsewhere(user.id, id))) {
       throw new NotFoundException('User not found');
     }
     return this.refuseView(audit, path);
@@ -209,6 +211,15 @@ export class UserScopeService {
       }
     }
     return false;
+  }
+
+  /** The account holds roles, none of them at a company where the caller holds one. */
+  private async worksOnlyElsewhere(callerId: string, id: string): Promise<boolean> {
+    const isShared = { company: { userRoles: { some: { userId: callerId } } } };
+    const found = await this.prisma.user.count({
+      where: { id, companyRoles: { some: {}, none: isShared } },
+    });
+    return found > 0;
   }
 
   async isAdministrator(id: string): Promise<boolean> {
