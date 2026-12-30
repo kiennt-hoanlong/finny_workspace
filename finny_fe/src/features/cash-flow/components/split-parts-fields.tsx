@@ -1,6 +1,7 @@
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { showOnScreen } from '@/features/journal';
 import { formatVnd } from '@/lib';
 import {
   Button,
@@ -14,49 +15,60 @@ import {
   GridRow,
 } from '@mindra-ui';
 
+import { isWrongAmount } from '../edit-values';
 import { sumParts } from '../format';
 import { readSplitMismatch } from '../issues';
 import styles from './cash-flow.module.css';
 import { SplitPartRow } from './split-part-row';
 
-import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form';
-
-import type { TEditIndicatorFormValues } from '../form-schemas';
+import type { ICashFlowSplitMismatch } from '../types';
+import type { TEditIndicatorForm } from '../use-edit-indicator';
 import type { TIndicatorChoices } from '../use-indicator-choices';
 
 interface ISplitPartsFieldsProps {
-  form: UseFormReturn<TEditIndicatorFormValues>;
-  parts: UseFieldArrayReturn<TEditIndicatorFormValues, 'parts'>;
+  edit: TEditIndicatorForm;
   indicators: TIndicatorChoices;
-  /** What the parts must add up to: the whole group. */
-  lineAmount: number;
-  /** The last refusal of route 6.3: its figures when the parts did not add up. */
-  error: Error | null;
 }
 
 /**
- * "Chia thành nhiều chỉ tiêu" (Figma 743:75811): the parts, their total, a part more, and the
- * sentence of 4a when they do not add up, checked before sending and told again by the server.
+ * What is wrong with the amounts once "Lưu" was refused, by the amounts as they are now: both 4a
+ * and 4d may hold at once, and each goes as soon as it is put right. Parts the server added up to
+ * something else are told with its figures.
  */
-export const SplitPartsFields = ({
-  form,
-  parts,
-  indicators,
-  lineAmount,
-  error,
-}: ISplitPartsFieldsProps) => {
-  const { t } = useTranslation(['cashFlow', 'common']);
+const useAmountProblems = ({ form, lineAmount, error }: TEditIndicatorForm) => {
   const values = useWatch({ control: form.control, name: 'parts' });
   const total = sumParts(values);
   const partsError = form.formState.errors.parts;
-  const isOff = Boolean(partsError?.root?.message) || Boolean(partsError?.message);
-  const figures = isOff ? { partsTotal: total, lineAmount } : readSplitMismatch(error);
-  const message = figures
-    ? t('split.mismatch', {
-        total: formatVnd(figures.partsTotal, t),
-        amount: formatVnd(figures.lineAmount, t),
-      })
-    : null;
+  const isRefused = Boolean(partsError?.root?.message) || Boolean(partsError?.message);
+  const ownMismatch: ICashFlowSplitMismatch | null =
+    isRefused && total !== lineAmount ? { partsTotal: total, lineAmount } : null;
+  return {
+    total,
+    mismatch: ownMismatch ?? readSplitMismatch(error),
+    /** The boxes to turn red, by the number of the part. */
+    wrongAmounts: values.map((part) => isRefused && isWrongAmount(part)),
+  };
+};
+
+/**
+ * "Chia thành nhiều chỉ tiêu" (Figma 1665:234397): the parts, their total, a part more, and under
+ * it what is wrong with the amounts (4a, 4d).
+ */
+export const SplitPartsFields = ({ edit, indicators }: ISplitPartsFieldsProps) => {
+  const { t } = useTranslation(['cashFlow', 'common']);
+  const { total, mismatch, wrongAmounts } = useAmountProblems(edit);
+  const problems = [
+    ...(wrongAmounts.includes(true) ? [t('split.notPositive')] : []),
+    ...(mismatch
+      ? [
+          t('split.mismatch', {
+            total: formatVnd(mismatch.partsTotal, t),
+            amount: formatVnd(mismatch.lineAmount, t),
+          }),
+        ]
+      : []),
+  ];
+  const totalClass = cn(styles.total, mismatch && styles.mismatch);
 
   return (
     <>
@@ -73,22 +85,19 @@ export const SplitPartsFields = ({
             </GridRow>
           </GridHead>
           <GridBody>
-            {parts.fields.map((field, index) => (
+            {edit.parts.map((field, index) => (
               <SplitPartRow
                 key={field.id}
-                canRemove={parts.fields.length > 1}
-                form={form}
+                edit={edit}
                 index={index}
                 indicators={indicators}
-                onRemove={() => parts.remove(index)}
+                isAmountWrong={wrongAmounts[index] === true}
               />
             ))}
             <GridRow>
               <GridCell />
-              <GridCell className={cn(styles.total, message && styles.mismatch)}>
-                {t('split.total')}
-              </GridCell>
-              <GridCell className={cn(styles.total, message && styles.mismatch)} type="number">
+              <GridCell className={totalClass}>{t('split.total')}</GridCell>
+              <GridCell className={totalClass} type="number">
                 {formatVnNumber(total, 0)}
               </GridCell>
               <GridCell />
@@ -96,19 +105,19 @@ export const SplitPartsFields = ({
           </GridBody>
         </DataGrid>
       </div>
-      <Button
-        className={styles.startButton}
-        onClick={() => parts.append({ choice: '', amount: null })}
-        type="button"
-        variant="outline"
-      >
+      <Button className={styles.startButton} onClick={edit.addPart} type="button" variant="outline">
         {t('split.add')}
       </Button>
-      {message ? (
-        <p className={cn(styles.message, styles.mismatch, 'mindra-text-sm-regular')} role="alert">
-          {message}
+      {problems.map((problem) => (
+        <p
+          key={problem}
+          ref={showOnScreen}
+          className={cn(styles.message, styles.mismatch, 'mindra-text-sm-regular')}
+          role="alert"
+        >
+          {problem}
         </p>
-      ) : null}
+      ))}
     </>
   );
 };

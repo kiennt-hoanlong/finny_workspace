@@ -66,6 +66,23 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
     expect(auditLog.findLastChange).toHaveBeenNthCalledWith(2, tx, asked);
   });
 
+  it('FIN-03 mục 6 tells of the newest save, among the lines of other records too', async () => {
+    const alias = { objectType: EAuditObjectType.PartnerAlias, actions: [EAuditAction.Delete] };
+    const asked = { ...record, alsoSavedBy: [alias] };
+    const line = (seq: number, actorName: string) => ({ seq, actorName, occurredAt: AT });
+    const tellOf = async (own: object | null, other: object | null) => {
+      auditLog.findLastChange.mockResolvedValueOnce(own).mockResolvedValueOnce(other);
+      const { mentions } = await service.describeChange(tx, asked, AT, context as never);
+      return mentions[0];
+    };
+
+    expect(await tellOf(line(3, 'Trần Thị B'), line(5, 'Lê Văn C'))).toBe('Lê Văn C');
+    expect(await tellOf(line(7, 'Trần Thị B'), line(5, 'Lê Văn C'))).toBe('Trần Thị B');
+    expect(await tellOf(line(3, 'Trần Thị B'), null)).toBe('Trần Thị B');
+    expect(await tellOf(null, null)).toBe('');
+    expect(auditLog.findLastChange).toHaveBeenNthCalledWith(2, tx, { ...alias, companyId: null });
+  });
+
   it('E41 names who deleted the record, with the values it had (MSG-CHUNG-10)', async () => {
     lastChange('other', { code: '331' });
 
@@ -79,6 +96,32 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
       tx,
       expect.objectContaining({ objectId: 'row-1', actions: [EAuditAction.Delete] }),
     );
+  });
+
+  it('FIN-03 UC 4.3 step 7 looks for a part taken off among the changes of its record', async () => {
+    lastChange('other', { oldCode: 'DT00131' });
+    const match = { before: { path: ['oldCode'], equals: 'DT00131' } };
+    const part = { ...record, part: 'PARTNER_OLD_CODE', match };
+
+    expect(await service.describeRemoval(tx, part, context as never)).toMatchObject({
+      isOwn: false,
+      values: { oldCode: 'DT00131' },
+    });
+    expect(auditLog.findLastChange).toHaveBeenCalledWith(tx, {
+      ...record,
+      companyId: null,
+      actions: [EAuditAction.Update],
+      match,
+    });
+  });
+
+  it('FIN-03 mục 6 tells a deletion the caller made from one somebody else did', async () => {
+    lastChange('me', { code: '331' });
+    const own = await service.describeRemoval(tx, record, context as never);
+    lastChange('me', { code: '331' });
+    const ofNobody = await service.describeRemoval(tx, record, { companyId: null } as never);
+
+    expect([own?.isOwn, ofNobody?.isOwn]).toEqual([true, false]);
   });
 
   it('R24 knows nothing of a record the log never saw deleted', async () => {

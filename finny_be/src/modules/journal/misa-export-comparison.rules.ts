@@ -18,9 +18,9 @@ export interface IMisaComparedEntry {
 
 export interface IMisaComparisonAsk {
   periodId: string;
-  /** In the books of the period now. */
+  /** Closed in the MISA version of the period now. */
   current: readonly IMisaEntryState[];
-  /** In an earlier export of the period, but no longer in its books: cancelled, or moved away. */
+  /** In an earlier export of the period, but no longer of it: cancelled, or closed elsewhere. */
   gone: readonly IMisaEntryState[];
   /** Every row of these entries in the earlier exports of the company. */
   earlier: readonly IMisaEarlierRow[];
@@ -39,7 +39,7 @@ const groupNewestFirst = (rows: readonly IMisaEarlierRow[]): Map<string, IMisaEa
 };
 
 /**
- * An entry still in the books, against the last export that gave its data: one that only listed it
+ * An entry closed in the period, against the last export that gave its data: one that only listed it
  * as amended left MISA with the version before. An amended entry reversed since is "Đã sửa": the
  * figures to type again matter more than the reversal, which is an entry of its own.
  */
@@ -69,7 +69,7 @@ const byPosition = (a: IMisaComparedEntry, b: IMisaComparedEntry): number =>
   a.entry.entryNumber.localeCompare(b.entry.entryNumber);
 
 /**
- * The third sheet (QT-89 j, m): what changed in the period since its entries were last exported.
+ * The second sheet (QT-89 j, m): what changed in the period since its entries were last exported.
  * `null` when the period was never exported, and the file has no such sheet. An entry amended into
  * another period is listed where it was, as amended (M-14).
  */

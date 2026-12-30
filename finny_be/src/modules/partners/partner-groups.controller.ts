@@ -3,7 +3,9 @@ import { UseGuards } from '@nestjs/common';
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
@@ -11,9 +13,10 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import { ExpectedVersionDto } from '../../common/dto/expected-version.dto';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
@@ -25,7 +28,7 @@ import { PartnerAccessGuard } from './partner-access.service';
 import { IPartnerGroupView } from './partner-group.view';
 import { PartnerGroupsService } from './partner-groups.service';
 
-/** Groups are added and edited with the Update cell of FIN-03 (QT-19 d). */
+/** Groups are added, edited and deleted with the Update cell of FIN-03 (QT-19 d, QT-35 b). */
 @ApiTags('partner-groups')
 @ApiBearerAuth()
 @ApiErrors(
@@ -67,5 +70,18 @@ export class PartnerGroupsController {
     @AuditContext() context: IAuditContext,
   ): Promise<IPartnerGroupView> {
     return this.partnerGroupsService.update(id, dto, context);
+  }
+
+  @ApiNoContentResponse()
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
+  @Delete(':id')
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() { expectedUpdatedAt }: ExpectedVersionDto,
+    @AuditContext() context: IAuditContext,
+  ): Promise<void> {
+    return this.partnerGroupsService.remove(id, expectedUpdatedAt, context);
   }
 }

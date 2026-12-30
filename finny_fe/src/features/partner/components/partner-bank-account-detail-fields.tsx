@@ -1,3 +1,7 @@
+import {
+  PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH,
+  PARTNER_BANK_BRANCH_MAX_LENGTH,
+} from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@mindra-ui';
@@ -8,6 +12,8 @@ import { PartnerTextField } from './partner-text-field';
 
 import type { UseFormRegisterReturn } from 'react-hook-form';
 
+import type { TDefaultAccountLock } from '../types';
+
 interface IPartnerBankAccountDetailFieldsProps {
   /** Prefix of the field ids, unique to the dialog. */
   id: string;
@@ -17,17 +23,15 @@ interface IPartnerBankAccountDetailFieldsProps {
   branch: UseFormRegisterReturn<'branch'>;
   branchError?: string;
   isDefault: UseFormRegisterReturn<'isDefault'>;
-  /**
-   * Why "Mặc định" cannot change, if it cannot (QT-07): an inactive account cannot be the default,
-   * and the partner's first account is the default anyway. The box is locked and its hint says why.
-   */
-  defaultLock?: 'inactive' | 'first';
+  /** Why "Mặc định" cannot change, if it cannot: the box is locked and its hint says why. */
+  defaultLock?: TDefaultAccountLock;
 }
 
 const DEFAULT_HINT_KEYS = {
   none: 'bank.isDefaultHint',
   inactive: 'bank.isDefaultInactiveHint',
   first: 'bank.isDefaultFirstHint',
+  noDefault: 'bank.isDefaultMissingHint',
 } as const;
 
 /**
@@ -56,12 +60,14 @@ export const PartnerBankAccountDetailFields = ({
         error={holderError}
         id={`${id}-holder`}
         label={t('bank.column.accountHolder')}
+        maxLength={PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH}
         {...holder}
       />
       <PartnerTextField
         error={branchError}
         id={`${id}-branch`}
         label={t('bank.column.branch')}
+        maxLength={PARTNER_BANK_BRANCH_MAX_LENGTH}
         {...branch}
       />
       <div className={styles.check}>

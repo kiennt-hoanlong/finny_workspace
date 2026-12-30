@@ -6,6 +6,7 @@ import {
   EDocumentNumberSource,
   EEntrySide,
   EExchangeRateType,
+  ELedgerPartnerCode,
   EPermissionAction,
   foldSearchText,
   IAccountLedger,
@@ -13,7 +14,6 @@ import {
   IJournalEntry,
   IJournalEntryLineInput,
   LEDGER_LINES_MAX,
-  WORKING_COMPANY_HEADER,
 } from '@finny/shared';
 import {
   Account,
@@ -24,7 +24,6 @@ import {
   ExpenseItem,
   Prisma,
 } from '@prisma/client';
-import readXlsxFile from 'read-excel-file/node';
 import { toDateColumn } from '../src/database/date-column';
 import { createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
@@ -45,6 +44,7 @@ import {
   registerClerk,
 } from './support/journal-books';
 import { savedJournalEntrySchema } from './support/journal-schemas';
+import { exportLedgerFile } from './support/ledger-files';
 import {
   accountLedgerSchema,
   partyBalancesSchema,
@@ -142,7 +142,6 @@ describe('Ledger books (e2e)', () => {
           documentDate: entry.documentDate,
           description: entry.description,
           currencyCode: entry.currencyCode,
-          exchangeRate: entry.exchangeRate,
           templateId: null,
           inputMode: entry.inputMode,
           lines: lines.map((line, index) => ({ ...line, id: entry.lines[index]?.id })),
@@ -341,26 +340,8 @@ describe('Ledger books (e2e)', () => {
     expect(ledger).toMatchObject({ totalDebit: sumOf('debit'), totalCredit: sumOf('credit') });
   };
 
-  /** Calls an export: a file cannot go through the JSON helper. */
-  const exportFile = async (path: string, clerk: IClerk = books.accountant) => {
-    const response = await fetch(`${app.baseUrl}/ledger/${path}`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${clerk.token}`,
-        [WORKING_COMPANY_HEADER]: clerk.companyId,
-        'Content-Type': 'application/json',
-      },
-      body: '{}',
-    });
-    expect(response.status).toBe(200);
-    expect(response.headers.get('content-type')).toBe(
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    );
-    const [, name = ''] =
-      /filename\*=UTF-8''(.+)$/.exec(response.headers.get('content-disposition') ?? '') ?? [];
-    const [sheet] = await readXlsxFile(Buffer.from(await response.arrayBuffer()));
-    return { fileName: decodeURIComponent(name), rows: sheet?.data ?? [] };
-  };
+  const exportFile = (path: string, clerk: IClerk = books.accountant) =>
+    exportLedgerFile(app, path, clerk);
   const exportRefused = (path: string, clerk: IClerk = books.accountant) =>
     app.api.post(`/ledger/${path}`, { token: clerk.token, companyId: clerk.companyId, body: {} });
 
@@ -568,6 +549,68 @@ describe('Ledger books (e2e)', () => {
     });
   });
 
+  describe('QT-33: the balance of a year goes on into the next', () => {
+    const received = (amount: number): IJournalEntryLineInput[] => [
+      lineOf(books.accounts.bank, { debit: amount }, { fundSourceId: books.vietcombankId }),
+      lineOf(books.accounts.payable, { credit: amount }, { partnerId: books.partners.songHong.id }),
+    ];
+    /** Money received on the last day of 2026, which the system numbers nothing in. */
+    const receive = (documentNumber: string, amount: number): Promise<IJournalEntry> =>
+      post(received(amount), {
+        postingDate: '2026-12-31',
+        documentNumberSource: EDocumentNumberSource.Manual,
+        documentNumber,
+      });
+    /** What 112 opens `period` with, in its ledger and in the trial balance, in millions. */
+    const readOpenings = async (period: AccountingPeriod) => {
+      const { bank } = books.accounts;
+      const { openingBalance } = await readLedger(bank.id, periodsOf(period));
+      const { rows } = await readTrialBalance(periodsOf(period));
+      const row = rows.find(({ account }) => account.id === bank.id);
+      return [openingBalance?.amount, row?.openingDebit].map((amount) => (amount ?? 0) / MILLION);
+    };
+
+    it('S1 opens January with December, though not locked, and follows what is done there', async () => {
+      await receive('BC-1', 500 * MILLION);
+      expect(await readOpenings(books.january)).toEqual([500, 500]);
+
+      const late = await receive('BC-2', 10 * MILLION);
+      expect(await readOpenings(books.january)).toEqual([510, 510]);
+
+      await amend(late, received(12 * MILLION));
+      expect(await readOpenings(books.january)).toEqual([512, 512]);
+
+      const mistaken = await receive('BC-3', 30 * MILLION);
+      await cancel(mistaken);
+      expect(await readOpenings(books.january)).toEqual([512, 512]);
+      // The balance goes on by itself: three entries were made, and no other.
+      expect(await app.prisma.journalEntry.count()).toBe(3);
+    });
+
+    it('opens a year only opened afterwards with what the books held by then', async () => {
+      await receive('BC-1', 500 * MILLION);
+
+      const { periods } = await app.prisma.fiscalYear.create({
+        data: {
+          companyId: books.company.id,
+          year: 2028,
+          startDate: toDateColumn('2028-01-01'),
+          endDate: toDateColumn('2028-12-31'),
+          periods: {
+            create: {
+              number: 1,
+              startDate: toDateColumn('2028-01-01'),
+              endDate: toDateColumn('2028-01-31'),
+            },
+          },
+        },
+        select: { periods: true },
+      });
+
+      expect(await Promise.all(periods.map(readOpenings))).toEqual([[500, 500]]);
+    });
+  });
+
   describe('QT-73, Bảng 3.5: the side a balance stands on', () => {
     const TAX = { type: 'LIABILITY', balanceNature: 'BOTH' } as const;
     const PROFIT = { type: 'EQUITY', balanceNature: 'CREDIT' } as const;
@@ -730,6 +773,14 @@ describe('Ledger books (e2e)', () => {
         totalDebit: 5 * MILLION,
         closingBalance: null,
       });
+      // 4a: the file has no balance either.
+      const { rows } = await exportFile(
+        `accounts/${expense.id}/export?${JANUARY}&expenseItemId=${item.id}`,
+      );
+      const texts = rows.flat();
+      expect(texts).toEqual(expect.arrayContaining(['Hạng mục chi phí', 'CP-TV Chi phí tư vấn']));
+      expect(texts).toContain('Cộng phát sinh');
+      expect(texts.filter((text) => String(text).startsWith('Số dư'))).toEqual([]);
     });
 
     it('reads and exports the ledger of a fund source out of use, under its name', async () => {
@@ -815,7 +866,6 @@ describe('Ledger books (e2e)', () => {
       });
       const inForeign = {
         foreignAmount: '2000.50',
-        lineExchangeRate: '25400',
         rateType: EExchangeRateType.Actual,
       };
       await post(
@@ -823,7 +873,7 @@ describe('Ledger books (e2e)', () => {
           lineOf(receivable, { debit: 50_812_700 }, { partnerId: songHong.id, ...inForeign }),
           lineOf(books.accounts.vat, { credit: 50_812_700 }, inForeign),
         ],
-        { currencyCode: FOREIGN, exchangeRate: '25400' },
+        { currencyCode: FOREIGN },
       );
 
       const ledger = await readLedger(group.id);
@@ -907,15 +957,19 @@ describe('Ledger books (e2e)', () => {
           employee: null,
           foreign: null,
           payrollMasked: true,
+          misa: null,
         },
       ]);
-      // Naming one of them, or their department, leaves the very same ledger.
+      // Naming one of them, or their department, leaves the very same ledger, which then says so.
       for (const filter of [
         `employeeId=${an.id}`,
         `employeeId=${binh.id}`,
         `employeeId=${an.id}&q=${encodeURIComponent(entry.entryNumber ?? '')}`,
       ]) {
-        expect(await readLedger(payable.id, `${JANUARY}&${filter}`, viewer)).toEqual(all);
+        expect(await readLedger(payable.id, `${JANUARY}&${filter}`, viewer)).toEqual({
+          ...all,
+          includesHiddenPay: true,
+        });
       }
       const byDepartment = await readLedger(
         payable.id,
@@ -926,6 +980,15 @@ describe('Ledger books (e2e)', () => {
       // The search does not say whose pay a row holds.
       const searched = await readLedger(payable.id, `${JANUARY}&q=anh%20An`, viewer);
       expect(searched.lines).toEqual([]);
+    });
+
+    it('is told in full to HR, who holds nothing but "Xem" of the books', async () => {
+      const { payable } = await postPay();
+      const hr = await registerClerk(app, books.company, CompanyRole.HR, [View]);
+
+      expect(await readLedger(payable.id, JANUARY, hr)).toEqual(
+        await readLedger(payable.id, JANUARY),
+      );
     });
 
     it('is one row on an expense account too, whatever team or project is asked for', async () => {
@@ -982,6 +1045,28 @@ describe('Ledger books (e2e)', () => {
       expect(row && inMillions(row)).toEqual([0, 0, 33, 50, 3, 20]);
     });
 
+    it('is said to be of every employee, whatever person or team is asked for', async () => {
+      const { payable, an, binh } = await postPay();
+      const { bank } = books.accounts;
+      const february = 'from=2027-02-01&to=2027-02-28';
+      const isSaid = async (accountId: string, query: string, clerk?: IClerk) =>
+        (await readLedger(accountId, query, clerk)).includesHiddenPay;
+
+      for (const { id } of [an, binh]) {
+        expect(await isSaid(payable.id, `${JANUARY}&employeeId=${id}`, viewer)).toBe(true);
+        // In February only its balances have some.
+        expect(await isSaid(payable.id, `${february}&employeeId=${id}`, viewer)).toBe(true);
+        expect(await isSaid(payable.id, `${JANUARY}&employeeId=${id}`)).toBe(false);
+      }
+      // A ledger by team has no balance, and in February no line either (4a).
+      const byTeam = `departmentId=${an.departmentId}`;
+      expect(await isSaid(payable.id, `${JANUARY}&${byTeam}`, viewer)).toBe(true);
+      expect(await isSaid(payable.id, `${february}&${byTeam}`, viewer)).toBe(false);
+      // Nobody was asked for; there is no pay on the account.
+      expect(await isSaid(payable.id, JANUARY, viewer)).toBe(false);
+      expect(await isSaid(bank.id, `${JANUARY}&employeeId=${an.id}`, viewer)).toBe(false);
+    });
+
     it('is hidden in the files too', async () => {
       const { payable, an } = await postPay();
 
@@ -1002,6 +1087,11 @@ describe('Ledger books (e2e)', () => {
         expect(rows.flat()).not.toContain(20 * MILLION);
       }
       const seen = await exportFile(`accounts/${payable.id}/export?${JANUARY}&employeeId=${an.id}`);
+      const everyone = 'Gồm dòng lương đã ẩn của mọi nhân viên';
+      expect([ledger, seen].map(({ rows }) => rows.flat().includes(everyone))).toEqual([
+        true,
+        false,
+      ]);
       expect(seen.rows).toContainEqual([
         'Nhân viên',
         'NV012 Nguyễn An',
@@ -1041,8 +1131,9 @@ describe('Ledger books (e2e)', () => {
 
       expect(fileName).toBe('Sổ chi tiết 331 (01-01-2027 đến 31-01-2027).xlsx');
       expect(rows[0]?.[0]).toBe('Sổ chi tiết 331 · DT00150 Công ty Sông Hồng');
-      expect(rows[1]?.slice(0, 2)).toEqual(['Công ty', '=HYPERLINK("http://evil","Mindra")']);
-      expect(rows[3]?.slice(0, 2)).toEqual(['Đối tác', 'DT00150 Công ty Sông Hồng']);
+      expect(rows[1]?.slice(0, 2)).toEqual(['Pháp nhân', '=HYPERLINK("http://evil","Mindra")']);
+      expect(rows[3]?.slice(0, 2)).toEqual(['Version', 'Version gốc']);
+      expect(rows[4]?.slice(0, 2)).toEqual(['Đối tác', 'DT00150 Công ty Sông Hồng']);
       const ledger = await readLedger(payable.id, query);
       expect(rows.slice(-4).map((row) => row.slice(2))).toEqual([
         ['Chi phí tư vấn tháng 1', '133, 6427', null, 35_200_000, 35_200_000],
@@ -1071,6 +1162,23 @@ describe('Ledger books (e2e)', () => {
           },
         },
       });
+    });
+
+    it('names a partner by the code each line was posted under, when the screen does (bước 13)', async () => {
+      await postExample();
+      const { payable } = books.accounts;
+      const { songHong } = books.partners;
+      await app.prisma.partner.update({ where: { id: songHong.id }, data: { code: 'DT00250' } });
+      const path = `accounts/${payable.id}/export?${JANUARY}&partnerId=${songHong.id}`;
+
+      const now = await exportFile(path);
+      const then = await exportFile(`${path}&partnerCode=${ELedgerPartnerCode.Posted}`);
+
+      const text = 'Chi phí tư vấn tháng 1';
+      expect(now.rows.map((row) => row[2])).toContain(text);
+      expect(now.rows.map((row) => row[0])).not.toContain('Hiện mã đối tác');
+      expect(then.rows.map((row) => row[2])).toContain(`DT00150 · ${text}`);
+      expect(then.rows.find((row) => row[0] === 'Hiện mã đối tác')?.[1]).toBe('Mã lúc ghi sổ');
     });
 
     it('writes the two balance tables with their totals', async () => {

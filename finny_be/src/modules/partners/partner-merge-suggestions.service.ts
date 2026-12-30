@@ -3,11 +3,13 @@ import {
   ECompanyStatus,
   EAuditAction,
   EAuditObjectType,
+  EPartnerAliasSource,
   EPartnerCodeChangeStatus,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
   EPartnerStatus,
   ICodedRef,
+  isWalkInPartner,
 } from '@finny/shared';
 import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -22,6 +24,7 @@ import { ConfirmPartnerMergeDto } from './dto/confirm-partner-merge.dto';
 import { CreatePartnerMergeSuggestionDto } from './dto/create-partner-merge-suggestion.dto';
 import { PartnerMergeSuggestionQueryDto } from './dto/partner-merge-suggestion-query.dto';
 import { RejectPartnerMergeSuggestionDto } from './dto/reject-partner-merge-suggestion.dto';
+import { PartnerAttachmentsService } from './partner-attachments.service';
 import {
   PARTNER_COMPANY_SETTING_AUDIT_SELECT,
   PartnerAuditService,
@@ -34,7 +37,7 @@ import {
   PartnerCodeChangeNoticesService,
 } from './partner-code-change-notices.service';
 import { PartnerControlNoticesService } from './partner-control-notices.service';
-import { partnerMergedError } from './partner-errors';
+import { partnerIsWalkInError, partnerMergedError } from './partner-errors';
 import { findSharedSignals } from './partner-match.rules';
 import {
   ICreatePartnerMergeSuggestionResultView,
@@ -48,8 +51,10 @@ import {
 } from './partner-merge-suggestion.view';
 import { findIdentityMismatches, findMergeRefusal, planMerge } from './partner-merge.rules';
 import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
+import { isAlreadySaved } from './partner-repeats';
 import { ACCOUNTANT_ROLES } from './partner-roles';
 import { LIVE_PARTNER } from './partner-scope';
+import { PartnerSearchService } from './partner-search.service';
 
 const { Pending, Merged, Rejected } = EPartnerMergeSuggestionStatus;
 
@@ -62,6 +67,7 @@ const MERGE_CANDIDATE_SELECT = {
   kind: true,
   createdAt: true,
   internalCompanyId: true,
+  source: true,
   isCustomer: true,
   isSupplier: true,
   shortName: true,
@@ -146,21 +152,36 @@ export class PartnerMergeSuggestionsService {
     private readonly audit: PartnerAuditService,
     private readonly entries: PartnerEntriesService,
     private readonly balances: PartnerBalancesService,
+    private readonly search: PartnerSearchService,
+    private readonly attachments: PartnerAttachmentsService,
   ) {}
 
-  /** Oldest first: the scan and the users add to the end. */
+  /**
+   * UC 4.1 step 7: those waiting oldest first, as they are to be decided; of another status, or of
+   * every one, newest first.
+   */
   async findAll(
     query: PartnerMergeSuggestionQueryDto,
   ): Promise<PaginatedResult<IPartnerMergeSuggestionSummaryView>> {
-    const where = query.status === undefined ? {} : { status: query.status };
+    const { q, status, skip, limit } = query;
+    const isOldestFirst = status === Pending;
+    const direction = isOldestFirst ? 'asc' : 'desc';
+    const list = {
+      select: MERGE_SUGGESTION_SUMMARY_SELECT,
+      orderBy: [{ createdAt: direction }, { id: direction }],
+    } satisfies Prisma.PartnerMergeSuggestionFindManyArgs;
+    if (q) {
+      const ids = await this.search.findMergeSuggestionIds(q, { status, isOldestFirst });
+      const suggestions = await this.prisma.partnerMergeSuggestion.findMany({
+        ...list,
+        where: { id: { in: ids.slice(skip, skip + limit) } },
+      });
+      return new PaginatedResult(suggestions.map(toMergeSuggestionSummaryView), ids.length, query);
+    }
+    // Prisma leaves out a condition whose value is `undefined`.
+    const where = { status };
     const [suggestions, total] = await this.prisma.$transaction([
-      this.prisma.partnerMergeSuggestion.findMany({
-        where,
-        select: MERGE_SUGGESTION_SUMMARY_SELECT,
-        skip: query.skip,
-        take: query.limit,
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      }),
+      this.prisma.partnerMergeSuggestion.findMany({ ...list, where, skip, take: limit }),
       this.prisma.partnerMergeSuggestion.count({ where }),
     ]);
     return new PaginatedResult(suggestions.map(toMergeSuggestionSummaryView), total, query);
@@ -233,10 +254,23 @@ export class PartnerMergeSuggestionsService {
     const noticeIds = await this.prisma.serializable(async (tx) => {
       const suggestion = await tx.partnerMergeSuggestion.findUnique({
         where: { id },
-        select: { status: true, firstPartnerId: true, secondPartnerId: true },
+        select: {
+          status: true,
+          firstPartnerId: true,
+          secondPartnerId: true,
+          decidedById: true,
+          keptPartnerId: true,
+          verificationNote: true,
+        },
       });
       if (!suggestion) {
         throw notFoundError();
+      }
+      // Their own merge sent again is made already (mục 6).
+      const { keepPartnerId: keptPartnerId } = dto;
+      const merge = { status: Merged, decidedById: actor.id, keptPartnerId, verificationNote };
+      if (isAlreadySaved(suggestion, merge)) {
+        return [];
       }
       if (suggestion.status !== Pending) {
         throw decidedError();
@@ -300,13 +334,20 @@ export class PartnerMergeSuggestionsService {
         data: plan.bankAccounts.map((account) => ({ ...account, partnerId: keptId })),
       });
       await tx.partnerAlias.createMany({
-        data: plan.aliases.map((alias) => ({ ...alias, partnerId: keptId, createdById: actor.id })),
+        data: plan.aliases.map((alias) => ({
+          ...alias,
+          partnerId: keptId,
+          source: EPartnerAliasSource.Merged,
+          createdById: actor.id,
+        })),
         skipDuplicates: true,
       });
       // QT-13.3 a, b: the settings of the companies that set none for the partner kept.
       await tx.partnerCompanySetting.createMany({
         data: plan.companySettings.map((setting) => ({ ...setting, partnerId: keptId })),
       });
+      // QT-13.3 a: the files too, which the partner merged still shows.
+      const copiedFiles = await this.attachments.copyAll(tx, { fromId: mergedId, toId: keptId });
       // QT-13.5: a partner merged earlier into this one now points at the partner kept.
       await tx.partner.updateMany({
         where: { mergedIntoId: mergedId },
@@ -341,7 +382,8 @@ export class PartnerMergeSuggestionsService {
           decidedAt,
           keptPartnerId: keptId,
           verificationNote,
-          movedVoucherCount: movedDrafts.movedCount,
+          movedVoucherCount: movedDrafts.movedIds.length,
+          movedEntryIds: movedDrafts.movedIds,
           mergedPartnerSnapshot: snapshot,
           misaCompanyIds,
         },
@@ -394,6 +436,7 @@ export class PartnerMergeSuggestionsService {
             after: { partnerId: keptId, name: alias.name },
           }),
         ),
+        ...copiedFiles,
         ...redirected.map((partner) =>
           partnerAuditEntry(EAuditAction.Update, Partner, partner.id, {
             before: { mergedIntoId: mergedId },
@@ -484,8 +527,18 @@ export class PartnerMergeSuggestionsService {
       return rejected.count;
     });
     if (count === 0) {
-      const found = await this.prisma.partnerMergeSuggestion.count({ where: { id } });
-      throw found === 0 ? notFoundError() : decidedError();
+      const decided = await this.prisma.partnerMergeSuggestion.findUnique({
+        where: { id },
+        select: { status: true, decidedById: true, rejectReason: true },
+      });
+      if (!decided) {
+        throw notFoundError();
+      }
+      // Their own rejection sent again is made already (mục 6).
+      const rejection = { status: Rejected, decidedById: actor.id, rejectReason: reason };
+      if (!isAlreadySaved(decided, rejection)) {
+        throw decidedError();
+      }
     }
     return this.findOne(id, actor);
   }
@@ -511,6 +564,9 @@ export class PartnerMergeSuggestionsService {
         const second = partners.find((partner) => partner.id === secondId);
         if (!first || !second) {
           throw new NotFoundException('Partner not found');
+        }
+        if (isWalkInPartner(first) || isWalkInPartner(second)) {
+          throw partnerIsWalkInError();
         }
         if (first.status === EPartnerStatus.Merged || second.status === EPartnerStatus.Merged) {
           throw partnerMergedError();

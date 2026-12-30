@@ -1,24 +1,30 @@
 import {
   EApiErrorCode,
   EPartnerImportColumn,
+  EPartnerImportRowAction,
   EPartnerImportRowReason,
   EPartnerSource,
   FOREIGN_BANK_CODE,
+  IPartnerImportAccountNote,
   IPartnerImportRowReasonDetail,
+  toPartnerMatchName,
   TPartnerImportCells,
 } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
-import { PartnerImportRowResult, Prisma } from '@prisma/client';
+import { PartnerImportRow, PartnerImportRowResult, Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
+import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
 import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
 import { IDuplicateProbe, IStoredSuggestion } from './partner-duplicates';
+import { partnerCodeTakenError } from './partner-errors';
 import {
   checkImportRow,
   IImportCatalogues,
   IImportEntry,
   splitGroupCodes,
+  TReadFlag,
 } from './partner-import-row.rules';
-import { toPartnerMatchName } from './partner-match.rules';
+import { getImportCode } from './partner-import.view';
 import { insertPartner } from './partners.service';
 
 /** A row's one result (QT-15), as it is written. */
@@ -27,6 +33,8 @@ export interface IRowOutcome {
   reason: IPartnerImportRowReasonDetail | null;
   partnerId: string | null;
   isCodeAssigned: boolean;
+  /** The partner was created without the bank account of the row (QT-28 d). */
+  accountNote: IPartnerImportAccountNote | null;
   suggestions: IStoredSuggestion[];
   /** A row left waiting: what a later import compares its rows with (UC 4.6 step 4c). */
   waiting: IImportEntry | null;
@@ -36,6 +44,7 @@ const NO_OUTCOME = {
   reason: null,
   partnerId: null,
   isCodeAssigned: false,
+  accountNote: null,
   suggestions: [],
   waiting: null,
 } as const satisfies Omit<IRowOutcome, 'result'>;
@@ -68,11 +77,16 @@ export const pendingOutcome = (
   waiting: entry,
 });
 
-export const importedOutcome = (partnerId: string, isCodeAssigned: boolean): IRowOutcome => ({
+/** The row whose `entry` became the partner `partnerId`. */
+export const importedOutcome = (
+  partnerId: string,
+  { code, bankAccount }: Pick<IImportEntry, 'code' | 'bankAccount'>,
+): IRowOutcome => ({
   ...NO_OUTCOME,
   result: PartnerImportRowResult.IMPORTED,
   partnerId,
-  isCodeAssigned,
+  isCodeAssigned: code === null,
+  accountNote: bankAccount.note,
 });
 
 /** What the outcome writes on the row, every column of a result set again. */
@@ -87,6 +101,8 @@ export const toRowData = (
     reasonValue: outcome.reason?.value ?? null,
     partnerId: outcome.partnerId,
     isCodeAssigned: outcome.isCodeAssigned,
+    accountFault: outcome.accountNote?.fault ?? null,
+    accountColumn: outcome.accountNote?.column ?? null,
     suggestions: outcome.suggestions.map(({ partnerId, signals, matchedMergedId }) => ({
       partnerId,
       signals,
@@ -104,6 +120,41 @@ export const importRowDecidedError = (): AppException =>
     EApiErrorCode.PartnerImportRowDecided,
     'The row no longer waits for a choice',
   );
+
+/** Whether `actorId` made this very choice for the row already: pressed twice, it is made once. */
+export const isRowChoiceMade = (
+  row: Pick<PartnerImportRow, 'decidedById' | 'reasonCode' | 'reasonValue' | 'partnerId'>,
+  { action, partnerId, reason }: ResolvePartnerImportRowDto,
+  actorId: string,
+): boolean => {
+  if (row.decidedById !== actorId) {
+    return false;
+  }
+  const { SkippedByUser, UsedExisting } = EPartnerImportRowReason;
+  switch (action) {
+    case EPartnerImportRowAction.Skip:
+      return row.reasonCode === SkippedByUser && row.reasonValue === (reason ?? null);
+    case EPartnerImportRowAction.UseExisting:
+      return row.reasonCode === UsedExisting && row.partnerId === partnerId;
+    // Added, or ended by a fault found when it was checked again.
+    case EPartnerImportRowAction.CreateNew:
+      return row.reasonCode !== SkippedByUser && row.reasonCode !== UsedExisting;
+  }
+};
+
+/**
+ * UC 4.6 6c, before "Không phải, thêm đối tác mới" adds the partner of a row: the code the row came
+ * with must still be free (QT-01). No other code is given in its place. A row without a code passes.
+ */
+export const assertRowCodeFree = async (
+  tx: Prisma.TransactionClient,
+  cells: TPartnerImportCells,
+): Promise<void> => {
+  const code = getImportCode(cells);
+  if (code !== '' && (await isPartnerCodeTaken(tx, code))) {
+    throw partnerCodeTakenError(code);
+  }
+};
 
 /** The banks and groups a row names, read in the transaction that checks it. */
 export const loadCatalogues = async (
@@ -139,17 +190,18 @@ export const loadCatalogues = async (
 
 /**
  * UC 4.6 step 4a and 4b: the checks of the row, then its code. A row that passes them is the
- * partner it would create; any other gets its result here.
+ * partner it would create; any other gets its result here. `readFlag` as for `checkImportRow`.
  */
 export const checkRowAgainstDirectory = async (
   tx: Prisma.TransactionClient,
   cells: TPartnerImportCells,
+  readFlag?: TReadFlag,
 ): Promise<IImportEntry | IRowOutcome> => {
-  const check = checkImportRow(cells, await loadCatalogues(tx, cells));
+  const check = checkImportRow(cells, await loadCatalogues(tx, cells), readFlag);
   if (check.reason) {
     return errorOutcome(check.reason);
   }
-  // QT-16 b: a code a partner carries, or carried before a code change, is never taken again.
+  // QT-16 b: a code a partner carries, or has as an old code, is never taken again.
   if (check.entry.code !== null && (await isPartnerCodeTaken(tx, check.entry.code))) {
     return skippedOutcome(rowReason(EPartnerImportRowReason.CodeExists));
   }
@@ -191,14 +243,15 @@ export const toDuplicateProbe = (entry: IImportEntry): IDuplicateProbe => ({
   name: entry.name,
   taxCode: entry.taxCode,
   identityNo: entry.identityNo,
-  bankAccountNo: entry.bankAccount?.accountNo ?? null,
+  bankAccountNo: entry.bankAccount.accountNo,
   phone: entry.phone,
   email: entry.email,
 });
 
 /**
  * UC 4.6 step 4e: the partner of the row, from Excel, given a code when the row had none, with
- * its bank account as the default one (QT-28 c).
+ * its bank account as the default one (QT-28 c). A wrong account is left out, and the row says so
+ * (`importedOutcome`).
  */
 export const createImportedPartner = async (
   tx: Prisma.TransactionClient,
@@ -215,9 +268,9 @@ export const createImportedPartner = async (
     },
     actorId,
   );
-  if (bankAccount) {
+  if (bankAccount.account) {
     await tx.partnerBankAccount.create({
-      data: { partnerId: partner.id, ...bankAccount, isDefault: true },
+      data: { partnerId: partner.id, ...bankAccount.account, isDefault: true },
     });
   }
   return partner;

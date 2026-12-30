@@ -1,8 +1,8 @@
-import { ILedgerAccount, ILedgerRange } from '@finny/shared';
+import { ILedgerAccount, ILedgerDayRange, ILedgerRange, takesForeignAmount } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { LockStatus, Prisma } from '@prisma/client';
 import { collectSubtree } from '../../common/rules/tree';
-import { fromDateColumn } from '../../database/date-column';
+import { fromDateColumn, toDateColumn } from '../../database/date-column';
 import { visibleAt } from '../accounts/account.view';
 import { journalEntryErrors } from './journal-entry.errors';
 import { partyDimensionOf } from './ledger-balance.rules';
@@ -20,6 +20,7 @@ const CHART_SELECT = {
   tracksPartner: true,
   tracksForeignCurrency: true,
   requiresEmployee: true,
+  requiresCashSource: true,
   balanceNature: true,
 } satisfies Prisma.AccountSelect;
 
@@ -59,6 +60,23 @@ export class LedgerScopeService {
     return composeLedgerRange(choice.days, periods);
   }
 
+  /**
+   * Whether a period of these days is not locked: their figures may still change. Read in the
+   * snapshot of the figures: read apart, a period locked since would pass them for final.
+   */
+  async hasOpenPeriod(tx: TTx, companyId: string, { from, to }: ILedgerDayRange): Promise<boolean> {
+    const openPeriod = await tx.accountingPeriod.findFirst({
+      where: {
+        companyId,
+        status: LockStatus.OPEN,
+        startDate: { lte: toDateColumn(to) },
+        endDate: { gte: toDateColumn(from) },
+      },
+      select: { id: true },
+    });
+    return openPeriod !== null;
+  }
+
   /** Every account the company sees, by code, whatever its status: a stopped one keeps its lines. */
   readChart(tx: TTx, companyId: string): Promise<TChartAccount[]> {
     return tx.account.findMany({
@@ -87,7 +105,7 @@ export class LedgerScopeService {
         code: account.code,
         name: account.name,
         tracksParty: partyDimensionOf(account) !== null,
-        tracksForeignCurrency: accounts.some(({ tracksForeignCurrency }) => tracksForeignCurrency),
+        tracksForeignCurrency: accounts.some(takesForeignAmount),
       },
       accountIds: accounts.map(({ id }) => id),
       accounts,

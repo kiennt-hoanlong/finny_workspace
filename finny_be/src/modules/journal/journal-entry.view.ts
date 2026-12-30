@@ -1,5 +1,5 @@
 import {
-  EJournalEntryOrigin,
+  EJournalEntryStatus,
   ICashFlowLine,
   ICodedRef,
   IJournalAttachment,
@@ -9,19 +9,28 @@ import {
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
+import { toIndicatorRef } from './cash-flow-line.rules';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
-import { maskEntryDescription, maskPayrollLines } from './journal-payroll.rules';
+import { isCostDeductible } from './journal-deductible.rules';
+import {
+  IPayOrigin,
+  maskDescriptionOf,
+  maskPayrollLines,
+  PAY_ORIGIN_SELECT,
+  payOriginOf,
+} from './journal-payroll.rules';
 import {
   isAttachmentRequired,
   PAYROLL_EXPENSE_ITEM_CODE,
+  PROJECT_COST_EXPENSE_ITEM_CODE,
   toAttachmentRule,
 } from './ledger-catalog.rules';
 
-const USER_REF = { select: { id: true, name: true } } as const;
+export const USER_REF = { select: { id: true, name: true } } as const;
 const CODED_REF = { select: { id: true, code: true, name: true } } as const;
 
 /** The columns of a line that the API answers, and what the masking and the label read. */
-const LINE_VIEW_SELECT = {
+export const LINE_VIEW_SELECT = {
   id: true,
   lineNo: true,
   pairNo: true,
@@ -32,9 +41,12 @@ const LINE_VIEW_SELECT = {
   employee: { select: { id: true, code: true, fullName: true } },
   employeeNameLogSeq: true,
   department: CODED_REF,
-  expenseItem: CODED_REF,
+  expenseItem: { select: { ...CODED_REF.select, isDeductible: true } },
   project: CODED_REF,
-  projectItem: CODED_REF,
+  projectItem: {
+    select: { ...CODED_REF.select, costType: { select: { isDeductible: true } } },
+  },
+  deductibleAtPosting: true,
   fundSource: CODED_REF,
   dueDate: true,
   foreignAmount: true,
@@ -53,7 +65,7 @@ export const ENTRY_VIEW_SELECT = {
   companyId: true,
   status: true,
   kind: true,
-  origin: true,
+  ...PAY_ORIGIN_SELECT,
   postingDate: true,
   documentDate: true,
   documentType: {
@@ -150,7 +162,22 @@ export interface IEntryViewOptions {
   canSeePayroll: boolean;
 }
 
-const toLine = (line: TLineViewRow): IJournalEntryLine => ({
+/** A posted line keeps what it was posted with, whatever its items say since. */
+const readDeductible = (
+  { deductibleAtPosting, expenseItem, projectItem }: TLineViewRow,
+  status: EJournalEntryStatus,
+): boolean | null => {
+  if (status !== EJournalEntryStatus.Draft || expenseItem === null) {
+    return deductibleAtPosting;
+  }
+  const { code, isDeductible } = expenseItem;
+  return isCostDeductible(
+    { isDeductible, isProjectCost: code === PROJECT_COST_EXPENSE_ITEM_CODE },
+    projectItem?.costType,
+  );
+};
+
+const toLine = (line: TLineViewRow, status: EJournalEntryStatus): IJournalEntryLine => ({
   id: line.id,
   lineNo: line.lineNo,
   pairNo: line.pairNo,
@@ -174,6 +201,7 @@ const toLine = (line: TLineViewRow): IJournalEntryLine => ({
   suggestedBookRate: formatDecimal(line.suggestedBookRate, RATE_DECIMALS),
   rateOverrideReason: line.rateOverrideReason,
   description: line.description,
+  isDeductible: readDeductible(line, status),
   contraAccountText: line.contraAccountText,
   roundingAdjusted: line.roundingAdjusted,
   payrollMasked: false,
@@ -182,18 +210,20 @@ const toLine = (line: TLineViewRow): IJournalEntryLine => ({
 /**
  * QT-59 d, D-13, through `maskPayrollLines` as every reading route: a reader who may not see pay
  * gets one line per account and side of the pay lines, standing at the first of them, without its
- * employee, its description and the dimensions the lines it adds up may not share. The lines of a
- * revision snapshot (route 3.6) go through it too.
+ * employee, its description, the dimensions the lines it adds up may not share, and its amount in a
+ * foreign currency with its rate, which are of that one line. The lines of a revision snapshot
+ * (route 3.6) go through it too.
  */
 export const maskEntryLines = (
-  entry: { id: string; origin: EJournalEntryOrigin },
+  entry: { id: string } & IPayOrigin,
   views: readonly IJournalEntryLine[],
   options: IEntryViewOptions,
 ): IJournalEntryLine[] => {
+  const entryOrigin = payOriginOf(entry);
   const lines = views.map((view) => ({
     view,
     entryId: entry.id,
-    entryOrigin: entry.origin,
+    entryOrigin,
     lineNo: view.lineNo,
     account: view.account,
     isPayrollItem: view.expenseItem?.code === PAYROLL_EXPENSE_ITEM_CODE,
@@ -219,7 +249,13 @@ export const maskEntryLines = (
         expenseItem: null,
         project: null,
         projectItem: null,
+        foreignAmount: null,
+        lineExchangeRate: null,
+        rateType: null,
+        suggestedBookRate: null,
+        rateOverrideReason: null,
         description: null,
+        isDeductible: null,
         payrollMasked: true,
       },
     ];
@@ -249,7 +285,7 @@ const toCashFlowLine = (row: TEntryViewRow['cashFlowLines'][number]): ICashFlowL
   amount: row.amount.toNumber(),
   contraAccountText: row.contraAccountText,
   classification: row.classification,
-  indicator: toCodedRef(row.indicator),
+  indicator: row.indicator && toIndicatorRef(row.indicator),
   source: row.source,
 });
 
@@ -270,6 +306,13 @@ export const composeMissingAttachmentReasons = (row: TEntryViewRow) =>
     attachedFileCount: row.attachments.length,
   });
 
+/**
+ * Whether some lines are shown to the reader as a total (QT-59 d). What they would send back holds
+ * that total in place of the lines: it is not to be saved over them.
+ */
+export const hasHiddenLines = ({ lines }: Pick<IJournalEntry, 'lines'>): boolean =>
+  lines.some(({ payrollMasked }) => payrollMasked);
+
 /** The entry as the API answers it. */
 export const toJournalEntryView = (
   row: TEntryViewRow,
@@ -285,7 +328,7 @@ export const toJournalEntryView = (
   documentNumber: row.documentNumber,
   expectedDocumentNumber: row.expectedDocumentNumber,
   documentNumberSource: row.documentNumberSource,
-  description: maskEntryDescription(row, options) ?? '',
+  description: maskDescriptionOf(row, options) ?? '',
   currencyCode: row.currencyCode,
   exchangeRate: row.exchangeRate.toFixed(RATE_DECIMALS),
   template: toCodedRef(row.template),
@@ -307,7 +350,11 @@ export const toJournalEntryView = (
   cancelledBy: toUserRef(row.cancelledBy),
   cancelledAt: row.cancelledAt?.toISOString() ?? null,
   cancelReason: row.cancelReason,
-  lines: maskEntryLines(row, row.lines.map(toLine), options),
+  lines: maskEntryLines(
+    row,
+    row.lines.map((line) => toLine(line, row.status)),
+    options,
+  ),
   attachments: row.attachments.map(toAttachment),
   cashFlowLines: row.cashFlowLines.map(toCashFlowLine),
   missingAttachmentReasons: composeMissingAttachmentReasons(row),

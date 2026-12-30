@@ -1,5 +1,5 @@
 import { EPartnerMergeSuggestionStatus } from '@finny/shared';
-import { parseAsInteger, parseAsStringLiteral } from 'nuqs';
+import { parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
 
 import { PARTNER_FILTER_ALL, PARTNER_LIST_PAGE_SIZE } from './search-params';
 
@@ -20,6 +20,7 @@ export type TPartnerMergeSuggestionStatusFilter =
  * waiting, which the URL leaves out; "every status" needs its own value for that reason.
  */
 export const partnerMergeSuggestionListSearchParams = {
+  q: parseAsString.withDefault(''),
   status: parseAsStringLiteral(PARTNER_MERGE_SUGGESTION_STATUS_FILTERS).withDefault(
     EPartnerMergeSuggestionStatus.Pending,
   ),
@@ -30,11 +31,18 @@ export type TPartnerMergeSuggestionListParams = inferParserType<
   typeof partnerMergeSuggestionListSearchParams
 >;
 
-/** Whether the list shows something other than the suggestions waiting. */
+/** Whether the list shows something other than every suggestion waiting: a search, a status. */
 export const isPartnerMergeSuggestionListFiltered = ({
+  q,
+  status,
+}: Pick<TPartnerMergeSuggestionListParams, 'q' | 'status'>): boolean =>
+  q !== '' || status !== EPartnerMergeSuggestionStatus.Pending;
+
+/** UC 4.1 step 7: those waiting come oldest first, any other list newest first. */
+export const isPartnerMergeSuggestionListOldestFirst = ({
   status,
 }: Pick<TPartnerMergeSuggestionListParams, 'status'>): boolean =>
-  status !== EPartnerMergeSuggestionStatus.Pending;
+  status === EPartnerMergeSuggestionStatus.Pending;
 
 /**
  * What `GET /partner-merge-suggestions` is asked for the list the URL describes, 50 to a page as
@@ -42,9 +50,11 @@ export const isPartnerMergeSuggestionListFiltered = ({
  * backend accepts.
  */
 export const toPartnerMergeSuggestionListQuery = ({
+  q,
   page,
   status,
 }: TPartnerMergeSuggestionListParams): IPartnerMergeSuggestionListQuery => ({
+  q: q || undefined,
   page,
   limit: PARTNER_LIST_PAGE_SIZE,
   status: status === PARTNER_FILTER_ALL ? undefined : status,

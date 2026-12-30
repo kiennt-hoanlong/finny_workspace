@@ -1,6 +1,12 @@
 import { EApiErrorCode, EPeriodLockConditionCode } from '@finny/shared';
 
-import { getNoSaveErrorText, getWriteErrorText, hasErrorCode, isApiError } from '@/lib';
+import {
+  getNoSaveErrorText,
+  getWriteErrorText,
+  hasErrorCode,
+  isApiError,
+  isFailedMidway,
+} from '@/lib';
 
 import { formatPeriodMention } from './fiscal-year-view';
 
@@ -64,17 +70,6 @@ interface IPeriodErrorTextContext {
   failedKey: TPeriodFailedKey;
 }
 
-const SERVER_ERROR = 500;
-/** A request that ran out of time may have been carried out: the common sentence says so. */
-const GATEWAY_TIMEOUT = 504;
-
-/**
- * Khóa 5a and its match for a reopening: the backend failed mid-way and undid everything. The
- * screen says so above the list (Figma 1475:266945).
- */
-export const isFailedMidway = (error: unknown): boolean =>
-  isApiError(error) && error.status >= SERVER_ERROR && error.status !== GATEWAY_TIMEOUT;
-
 const isRefusedByRole = (error: unknown): boolean =>
   hasErrorCode(error, EApiErrorCode.Forbidden, EApiErrorCode.PermissionDenied);
 
@@ -109,6 +104,7 @@ export const getPeriodErrorText = (
   if (failedKey === 'periodReopen.failed' && isRefusedByRole(error)) {
     return t('error.reopenForbidden', { company: companyName });
   }
+  // Khóa 5a and its match for a reopening: the screen says so above the list (Figma 1475:266945).
   if (isFailedMidway(error) && failedKey !== 'ledgerCheck') return t(failedKey);
   if (isFailedMidway(error) && error.requestId) {
     return tCommon('error.unexpectedWithCode', { code: error.requestId });

@@ -89,9 +89,13 @@
     width: 9rem;
   }
 
-  .total,
   .error {
     width: 3.75rem;
+  }
+
+  /* "Tổng số dòng" fits on one line. */
+  .total {
+    width: 6.75rem;
   }
 
   .imported {
@@ -100,5 +104,12 @@
 
   .skipped {
     width: 5rem;
+  }
+}
+
+/* Narrower than the 1440px of the design: "Tổng số dòng" takes two lines, to leave the file room. */
+@media (width >= 80rem) and (width < 90rem) {
+  .total {
+    width: 4.5rem;
   }
 }

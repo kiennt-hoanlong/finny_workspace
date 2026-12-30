@@ -1,0 +1,51 @@
+/* The boxes "Sửa chỉ tiêu lưu chuyển tiền" and "Gán chỉ tiêu" (Figma 1665:234292, 1665:234397,
+   1665:234517). The rule under the title runs edge to edge, so the header, the fields and the
+   buttons carry the padding instead of the dialog. */
+dialog.dialog {
+  padding: 0;
+}
+
+/* `[open]` outranks the library's rule that sets the gap. */
+dialog.dialog[open] {
+  gap: 0;
+}
+
+dialog.edit {
+  max-width: 40rem;
+}
+
+dialog.split {
+  max-width: 42.5rem;
+}
+
+dialog.bulk {
+  max-width: 35rem;
+}
+
+.header {
+  gap: var(--mindra-space-1);
+  padding: var(--mindra-dialog-padding);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+/* 20px around the fields, 16px between them. */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  min-width: 0;
+  padding: var(--mindra-dialog-padding);
+}
+
+/* 16px above and below the buttons, 20px at the sides. */
+.footer {
+  padding: var(--mindra-space-4) var(--mindra-dialog-padding);
+}
+
+/* A phone stacks the buttons, "Lưu" at the top. */
+@media (width < 48rem) {
+  .footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

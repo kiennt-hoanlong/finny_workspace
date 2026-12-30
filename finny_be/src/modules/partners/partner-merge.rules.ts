@@ -3,11 +3,13 @@ import {
   EPartnerIdentityField,
   EPartnerKind,
   EPartnerStatus,
+  normalizePartnerCode,
   normalizePartnerNameKey,
 } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
+import { composeBankAccountKey } from './partner-bank-account.rules';
 import { partnerMergedError } from './partner-errors';
 import { identityNosOf } from './partner-match.rules';
 
@@ -187,7 +189,8 @@ export const findMergeRefusal = (
       'The two partners have different tax codes or ID numbers: a verification note is needed',
     );
   }
-  if (typedCode !== merged.code) {
+  // QT-01: codes are compared whatever their case, the spaces around them left out.
+  if (normalizePartnerCode(typedCode) !== normalizePartnerCode(merged.code)) {
     return new AppException(
       HttpStatus.BAD_REQUEST,
       EApiErrorCode.PartnerMergeCodeMismatch,
@@ -196,8 +199,6 @@ export const findMergeRefusal = (
   }
   return null;
 };
-
-const accountKey = ({ bankId, accountNo }: IMergeBankAccount): string => `${bankId}/${accountNo}`;
 
 const fillEmptyFields = (kept: IMergeCandidate, merged: IMergeCandidate): IMergePlan['fill'] => {
   const fill: IMergePlan['fill'] = {};
@@ -234,14 +235,16 @@ const fillEmptyFields = (kept: IMergeCandidate, merged: IMergeCandidate): IMerge
  */
 export const planMerge = (kept: IMergeCandidate, merged: IMergeCandidate): IMergePlan => {
   const groupIds = new Set(kept.groups.map(({ groupId }) => groupId));
-  const accounts = new Set(kept.bankAccounts.map(accountKey));
+  const accounts = new Set(kept.bankAccounts.map(composeBankAccountKey));
   const settingCompanyIds = new Set(kept.companySettings.map(({ companyId }) => companyId));
   return {
     fill: fillEmptyFields(kept, merged),
     groupIds: merged.groups
       .filter(({ groupId, group }) => group.isActive && !groupIds.has(groupId))
       .map(({ groupId }) => groupId),
-    bankAccounts: merged.bankAccounts.filter((account) => !accounts.has(accountKey(account))),
+    bankAccounts: merged.bankAccounts.filter(
+      (account) => !accounts.has(composeBankAccountKey(account)),
+    ),
     aliases: findAliasesAdded(kept, merged),
     companySettings: merged.companySettings.filter(
       ({ companyId }) => !settingCompanyIds.has(companyId),

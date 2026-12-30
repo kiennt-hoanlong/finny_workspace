@@ -13,13 +13,13 @@
     "chooseFiles": "Chọn tệp",
     "approve": "Xác nhận",
     "reject": "Từ chối",
-    "withdraw": "Rút yêu cầu"
+    "withdraw": "Rút đề nghị"
   },
   "dialog": {
     "unsaved": "Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?",
     "approveQuestion": "Xác nhận thay đổi này?",
     "approveConsequence": "Thay đổi có hiệu lực ngay và không rút lại được",
-    "withdrawQuestion": "Rút yêu cầu này?",
+    "withdrawQuestion": "Rút đề nghị này?",
     "withdrawConsequence": "Thay đổi sẽ không có hiệu lực"
   },
   "send": {
@@ -120,7 +120,7 @@
   "notice": {
     "approved": "Đã xác nhận, thay đổi đã có hiệu lực",
     "rejected": "Đã từ chối thay đổi",
-    "withdrawn": "Đã rút yêu cầu"
+    "withdrawn": "Đã rút đề nghị"
   },
   "error": {
     "reasonRequired": "Chưa nhập Lý do. Hãy nhập Lý do",

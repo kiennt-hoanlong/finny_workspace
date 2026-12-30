@@ -1,35 +1,63 @@
-/* A phone (Figma 191:1103) stacks the search box and the filters at full width. */
+/* UC 4.1 step 4: the filters right under the search box, always in view. */
 .toolbar {
   display: flex;
   flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+.searchRow {
+  display: flex;
+  align-items: center;
   gap: var(--mindra-space-2);
 }
 
-/* A Select fits its text by default, so it does not stretch with the column. */
-.toolbar .filter {
+.search {
+  flex: 1;
+}
+
+/* A phone: two filters side by side; the name of a group and two days need the whole width. */
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--mindra-space-3) var(--mindra-space-2);
+}
+
+.filters .group,
+.filters .created {
+  grid-column: 1 / -1;
+}
+
+/* A Select fits its text by default, so it does not stretch with its field. */
+.filter .select {
   width: 100%;
 }
 
+/* Up to the widths of Figma 738:9643: 300px for the search, 160px, 200px and 240px for the filters.
+   They shrink before they wrap: the six of them stay on one line from a window of 1280px on. */
 @media (width >= 48rem) {
-  .toolbar {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-
-  /* 320px on a desktop, the room the filters leave on a tablet (Figma 191:1013). */
   .search {
-    flex: 1 1 10rem;
-    max-width: 20rem;
+    max-width: 18.75rem;
   }
 
-  .toolbar .filter {
-    flex: 0 0 13.75rem;
-    width: auto;
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
   }
 
-  /* "Ngày tạo: 01/01/2027 – 31/01/2027" is 300px wide (design 4.1 step 2). */
-  .created {
-    flex: 0 0 18.75rem;
+  .filters .filter {
+    flex: 1 1 8.25rem;
+    max-width: 11.25rem;
+  }
+
+  .filters .group {
+    flex-basis: 9.5rem;
+    max-width: 12.5rem;
+  }
+
+  /* "01/01/2027 – 31/01/2027" beside the calendar icon. */
+  .filters .created {
+    flex-basis: 13.5rem;
+    max-width: 15rem;
   }
 }

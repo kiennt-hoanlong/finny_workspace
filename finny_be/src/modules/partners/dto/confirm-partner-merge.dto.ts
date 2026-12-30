@@ -19,7 +19,9 @@ export class ConfirmPartnerMergeDto implements IConfirmPartnerMergeInput {
   @ApiProperty({
     maxLength: PARTNER_CODE_MAX_LENGTH,
     example: 'DT00131',
-    description: 'The code of the partner merged, as typed: it must match exactly.',
+    description:
+      'The code of the partner merged, as typed: it must match. Case and surrounding spaces do ' +
+      'not matter.',
   })
   @Transform(trimText)
   @IsString()

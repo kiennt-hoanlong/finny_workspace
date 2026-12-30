@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   EAuditModule,
   EDocumentNumberSource,
@@ -33,6 +34,7 @@ import {
   journalApi,
   lineOf,
   openJournalBooks,
+  storeEvidence,
 } from './support/journal-books';
 import { savedJournalEntrySchema } from './support/journal-schemas';
 import {
@@ -364,6 +366,39 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
     expect(await readBalances(hoanLong, january)).toEqual(ofJanuary);
   });
 
+  it('counts for the partner kept in a period opened after the merge, locked later or not', async () => {
+    const { december, january } = hoanLong;
+    const { dt00125, dt00131 } = customers;
+    await sell(hoanLong, '2026-12-10', dt00125, 30);
+    await collect(hoanLong, '2026-12-15', dt00131, 12.5);
+    await lock(hoanLong, december);
+    await mergeThroughSuggestion(app, dt00125, dt00131);
+
+    const march = await addPeriod(books.company.id, 2027, 3, ['2027-03-01', '2027-03-31']);
+    await sell(hoanLong, '2027-03-10', dt00125, 2);
+
+    const ofMarch = {
+      parties: { DT00125: [17.5, 0, 2, 0, 19.5, 0] },
+      trialBalance: [17.5, 0, 2, 0, 19.5, 0],
+    };
+    expect(await readBalances(hoanLong, march)).toEqual(ofMarch);
+    expect(await readSubLedger(hoanLong, dt00131, periodsOf(march))).toEqual({
+      party: partyOf(dt00125),
+      opening: 17.5,
+      lines: [['DT00125', 'DT00125', 2]],
+      closing: 19.5,
+    });
+
+    for (const period of [january, books.february, march]) {
+      await lock(hoanLong, period);
+    }
+    expect(await readBalances(hoanLong, march)).toEqual(ofMarch);
+    expect((await readBalances(hoanLong, december)).parties).toEqual({
+      DT00125: [0, 0, 30, 0, 30, 0],
+      DT00131: [0, 0, 0, 12.5, 0, 12.5],
+    });
+  });
+
   it('goes by the periods that the days of a sub-ledger touch', async () => {
     const { december } = hoanLong;
     const { dt00125, dt00131 } = customers;
@@ -403,6 +438,39 @@ describe('QT-37: merged partners in the books, by what was locked at the merge',
       ],
       closing: 17.5,
     });
+  });
+
+  it('comes to 0 once an entry of a period locked at the merge is reversed there', async () => {
+    const { december, january, chief } = hoanLong;
+    const { dt00125, dt00131 } = customers;
+    await sell(hoanLong, '2026-12-10', dt00131, 30);
+    const original = await app.prisma.journalEntry.findFirstOrThrow({
+      where: { companyId: books.company.id },
+      select: { id: true, version: true },
+    });
+    await lock(hoanLong, december);
+    await mergeThroughSuggestion(app, dt00125, dt00131);
+    await reopen(hoanLong, december);
+    const basis = await storeEvidence(app, books.company.id, chief.userId);
+
+    const reply = await app.api.post(`/journal-entries/${original.id}/reversal`, {
+      ...chief,
+      body: {
+        version: original.version,
+        postingDate: '2026-12-31',
+        documentNumber: 'DAO-1',
+        reversalBasis: 'Biên bản đối chiếu công nợ số 12',
+        basisFileIds: [basis.id],
+      },
+      headers: { 'Idempotency-Key': randomUUID() },
+    });
+
+    expect(reply.status).toBe(201);
+    expect(await readBalances(hoanLong, december)).toEqual({
+      parties: { DT00131: [0, 0, 30, 30, 0, 0] },
+      trialBalance: [0, 0, 30, 30, 0, 0],
+    });
+    expect((await readBalances(hoanLong, january)).parties).toEqual({});
   });
 
   it('goes by the suggestion each merge leaves, and without one shows the partner kept', async () => {

@@ -6,19 +6,19 @@ import { formatSalaryMonth } from '../format';
 
 import type { IPayrollImport } from '@finny/shared';
 
-import type { TPayrollImportAction } from '../use-payroll-import-action-problem';
+import type { TPayrollImportUndo } from '../use-payroll-import-action-problem';
 
 interface IPayrollImportRowActionsProps {
   payrollImport: IPayrollImport;
-  actions: TPayrollImportAction[];
+  actions: TPayrollImportUndo[];
   className?: string;
-  onAction: (action: TPayrollImportAction, payrollImport: IPayrollImport) => void;
+  onAction: (action: TPayrollImportUndo, payrollImport: IPayrollImport) => void;
 }
 
 /**
- * "Hủy lần nhập" or "Xóa lần nhập" from a row of the list (design 4.16 bước 7 and 8 open their
- * dialogs there; the design draws no button for it: a menu at the end of the row). Posting is
- * left to the page of the import, where its figures are checked first (bước 4 and 5).
+ * "Hủy lần nhập" or "Xóa lần nhập" from a row of the list, in a menu at its end, which the design
+ * leaves out. Posting is left to the page of the import, where its figures are checked first (UC
+ * 4.16 bước 5 and 6).
  */
 export const PayrollImportRowActions = ({
   payrollImport,

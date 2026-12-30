@@ -1,26 +1,23 @@
 import {
-  EJournalEntryOrigin,
   ELedgerPartyKind,
   IAccountLedger,
   IAccountLedgerFilter,
   ICodedRef,
   ILedgerParty,
-  LEDGER_LINES_MAX,
-  ON_BOOK_ENTRY_STATUSES,
+  ILedgerVersionAsk,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
-import { toDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { composeLedgerRows } from './account-ledger.rules';
-import { CODED_REF_SELECT, LEDGER_LINE_SELECT, toLedgerSourceLine } from './account-ledger.view';
+import { CODED_REF_SELECT, toLedgerSourceLine } from './account-ledger.view';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
 import { PAYABLE_TO_EMPLOYEES } from './journal-payroll.rules';
 import { ledgerErrors } from './ledger-books.errors';
-import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
+import { LedgerLinesService } from './ledger-lines.service';
 import { TLedgerRangeAsk } from './ledger-range.rules';
 import { LedgerScopeService } from './ledger-scope.service';
 import {
@@ -30,31 +27,17 @@ import {
 } from './partner-merge-scope.service';
 
 type TTx = Prisma.TransactionClient;
-type TLineWhere = Prisma.JournalEntryLineWhereInput;
 
 /** The query of a ledger as it arrives: `TAccountLedgerQuery` before its days are checked. */
-export type TAccountLedgerAsk = TLedgerRangeAsk & IAccountLedgerFilter;
-
-/** `isPayrollLine` as a condition (QT-59 d). */
-const PAYROLL_LINES: TLineWhere = {
-  OR: [
-    { journalEntry: { origin: EJournalEntryOrigin.PayrollImport } },
-    { account: { code: { startsWith: PAYABLE_TO_EMPLOYEES } } },
-    { expenseItem: { code: PAYROLL_EXPENSE_ITEM_CODE } },
-  ],
-};
+export type TAccountLedgerAsk = TLedgerRangeAsk & IAccountLedgerFilter & ILedgerVersionAsk;
 
 /** UC 4.7, 4a: a ledger by department, project or expense item only has movements. */
 const hasBalances = ({ departmentId, projectId, expenseItemId }: IAccountLedgerFilter): boolean =>
   departmentId === undefined && projectId === undefined && expenseItemId === undefined;
 
-/** Whether a ledger with balances is of all that its account holds. */
-const isWholeAccount = ({ partnerId, employeeId, fundSourceId }: IAccountLedgerFilter): boolean =>
-  partnerId === undefined && employeeId === undefined && fundSourceId === undefined;
-
 /**
  * What narrows a ledger of 334 for a reader who may not see pay: every line of it is a pay line,
- * which these three never narrow (`composeFilters`).
+ * which these three never narrow (`LedgerLinesService`).
  */
 const withoutPersonalFilters = (filter: IAccountLedgerFilter): IAccountLedgerFilter => ({
   ...filter,
@@ -62,6 +45,10 @@ const withoutPersonalFilters = (filter: IAccountLedgerFilter): IAccountLedgerFil
   departmentId: undefined,
   projectId: undefined,
 });
+
+/** Whether one of the filters that never narrow the pay lines a reader may not see is on. */
+const isPersonal = ({ employeeId, departmentId, projectId }: IAccountLedgerFilter): boolean =>
+  [employeeId, departmentId, projectId].some((id) => id !== undefined);
 
 /** The partner a ledger is narrowed to, and every partner whose lines it then holds (QT-37). */
 interface IChosenPartner extends Pick<ICountedPartners, 'countedOf'> {
@@ -73,11 +60,14 @@ export interface ILedgerBook {
   ledger: IAccountLedger;
   /** Those that applied: on 334, a reader who may not see pay cannot narrow it to a person. */
   filter: IAccountLedgerFilter;
+  /** A period of its days is not locked: its figures may still change. */
+  hasOpenPeriod: boolean;
 }
 
 /**
  * Route 5.1 (UC 4.7, 4.9): the ledger of an account, "Sổ cái", and "Sổ chi tiết" once a filter
- * narrows it. It is never stored: every line of the days is read from the entries in the books.
+ * narrows it. It is never stored: every line of the days is read from the entries of the version
+ * of the books asked for.
  */
 @Injectable()
 export class AccountLedgerService {
@@ -85,6 +75,7 @@ export class AccountLedgerService {
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
     private readonly scope: LedgerScopeService,
+    private readonly lines: LedgerLinesService,
     private readonly partners: PartnerMergeScopeService,
     private readonly postingNames: EmployeePostingNameService,
   ) {}
@@ -94,11 +85,11 @@ export class AccountLedgerService {
     return (await this.readBook(user, accountId, ask)).ledger;
   }
 
-  /** The ledger with the filters that narrowed it, as the head of its file names them. */
+  /** The ledger with the filters that narrowed it, as the head of its file or print names them. */
   async readBook(user: IAuthUser, accountId: string, ask: TAccountLedgerAsk): Promise<ILedgerBook> {
     const companyId = workingCompanyOf(user);
     const canSeePayroll = seesPayroll(await this.access.read(user.id, companyId));
-    const { from, to, fromPeriodId, toPeriodId, ...asked } = ask;
+    const { from, to, fromPeriodId, toPeriodId, version, ...asked } = ask;
     // One snapshot: the opening balance and the lines are of the same moment.
     return this.prisma.$transaction(
       async (tx) => {
@@ -120,36 +111,17 @@ export class AccountLedgerService {
         const chosen = await this.findPartner(tx, view, filter);
         const employee = await this.findEmployee(tx, companyId, filter);
         const fundSource = await this.findFundSource(tx, companyId, filter);
-        const where: TLineWhere = {
+        const linesAsk = {
           companyId,
-          accountId: { in: accountIds },
-          journalEntry: { status: { in: [...ON_BOOK_ENTRY_STATUSES] } },
-          AND: composeFilters(filter, chosen?.memberIds, canSeePayroll),
+          accountIds,
+          version,
+          filter,
+          partnerIds: chosen?.memberIds,
+          canSeePayroll,
         };
-        const rows = await tx.journalEntryLine.findMany({
-          where: {
-            ...where,
-            postingDate: { gte: toDateColumn(range.from), lte: toDateColumn(range.to) },
-          },
-          orderBy: [
-            { postingDate: 'asc' },
-            { journalEntry: { entryNumberSeq: 'asc' } },
-            { lineNo: 'asc' },
-          ],
-          take: LEDGER_LINES_MAX + 1,
-          select: LEDGER_LINE_SELECT,
-        });
-        if (rows.length > LEDGER_LINES_MAX) {
-          throw ledgerErrors.rangeTooWide();
-        }
+        const rows = await this.lines.read(tx, linesAsk, range);
         const openingNet = hasBalances(asked)
-          ? await this.readOpeningNet(tx, {
-              companyId,
-              accountIds,
-              from: range.from,
-              isWholeAccount: isWholeAccount(filter),
-              where,
-            })
+          ? await this.lines.readOpeningNet(tx, linesAsk, range.from)
           : null;
         const { countedOf } =
           chosen ??
@@ -159,6 +131,11 @@ export class AccountLedgerService {
             rows.flatMap(({ partner }) => partner?.id ?? []),
           ));
         const named = await this.postingNames.asPosted(tx, rows);
+        // Its balances go back to the first line, so those before its days count too.
+        const { from: firstDay, to: lastDay } = range;
+        const days = openingNet === null ? { from: firstDay, to: lastDay } : { to: lastDay };
+        const includesHiddenPay =
+          !canSeePayroll && isPersonal(asked) && (await this.lines.holdsPay(tx, linesAsk, days));
         const ledger = {
           account,
           party: chosen?.party ?? employee,
@@ -170,8 +147,10 @@ export class AccountLedgerService {
             openingNet,
             q: filter.q,
           }),
+          includesHiddenPay,
         };
-        return { ledger, filter };
+        const hasOpenPeriod = await this.scope.hasOpenPeriod(tx, companyId, range);
+        return { ledger, filter, hasOpenPeriod };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
@@ -235,75 +214,4 @@ export class AccountLedgerService {
     }
     return fundSource;
   }
-
-  /**
-   * QT-33: no opening balance is stored; what was posted before `from` adds up to it. Of the whole
-   * account, the periods that ended before are read from the balances kept for them, and only the
-   * days since then from the lines; under a filter, everything is read from the lines.
-   */
-  private async readOpeningNet(
-    tx: TTx,
-    ask: {
-      companyId: string;
-      accountIds: string[];
-      from: string;
-      isWholeAccount: boolean;
-      where: TLineWhere;
-    },
-  ): Promise<number> {
-    const { companyId, accountIds, where } = ask;
-    const from = toDateColumn(ask.from);
-    const lastWhole = ask.isWholeAccount
-      ? await tx.accountingPeriod.findFirst({
-          where: { companyId, endDate: { lt: from } },
-          orderBy: { endDate: 'desc' },
-          select: { endDate: true },
-        })
-      : null;
-    const kept =
-      lastWhole === null
-        ? null
-        : await tx.accountBalance.aggregate({
-            where: {
-              companyId,
-              accountId: { in: accountIds },
-              period: { endDate: { lte: lastWhole.endDate } },
-            },
-            _sum: { debit: true, credit: true },
-          });
-    const lines = await tx.journalEntryLine.aggregate({
-      where: {
-        ...where,
-        postingDate: { lt: from, ...(lastWhole === null ? {} : { gt: lastWhole.endDate }) },
-      },
-      _sum: { debit: true, credit: true },
-    });
-    return netOf(kept?._sum) + netOf(lines._sum);
-  }
 }
-
-const netOf = (
-  sum: { debit: Prisma.Decimal | null; credit: Prisma.Decimal | null } | undefined,
-): number => (sum?.debit?.toNumber() ?? 0) - (sum?.credit?.toNumber() ?? 0);
-
-/**
- * The filters as conditions. Employee, department and project do not narrow the pay lines a reader
- * may not see: person by person, or one team of one person after the other, the totals left would
- * tell what each is paid (QT-59 d).
- */
-const composeFilters = (
-  filter: IAccountLedgerFilter,
-  partnerIds: string[] | undefined,
-  canSeePayroll: boolean,
-): TLineWhere[] => {
-  const { employeeId, departmentId, projectId, expenseItemId, fundSourceId } = filter;
-  const conditions: TLineWhere[] = [
-    { expenseItemId, fundSourceId, partnerId: partnerIds && { in: partnerIds } },
-  ];
-  const isNarrowed = [employeeId, departmentId, projectId].some((id) => id !== undefined);
-  if (isNarrowed) {
-    const narrowed: TLineWhere = { employeeId, departmentId, projectId };
-    conditions.push(canSeePayroll ? narrowed : { OR: [narrowed, PAYROLL_LINES] });
-  }
-  return conditions;
-};

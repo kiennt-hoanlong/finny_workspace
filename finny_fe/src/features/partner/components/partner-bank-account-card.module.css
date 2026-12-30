@@ -1,24 +1,7 @@
 /* Card "Tài khoản ngân hàng" of design 4.5. The accounts run edge to edge under the header
-   rule; a notice, the empty text and the placeholders keep 16px from the card's edges. */
+   rule; the notice of a change that failed keeps 16px from the card's edges. */
 .notice {
   margin: var(--mindra-space-4);
-}
-
-.empty {
-  margin: 0;
-  padding: var(--mindra-space-4);
-  color: var(--mindra-muted-foreground);
-}
-
-.loading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mindra-space-2);
-  padding: var(--mindra-space-4);
-}
-
-.skeleton {
-  height: var(--mindra-grid-row-height);
 }
 
 /* Fixed layout: the header cells give the columns their width and a long text ends with an
@@ -54,51 +37,94 @@
   width: 3rem;
 }
 
-/* Desktop (Figma 192:4275): 150px, 170px, the holder takes the rest, 110px, 100px, 130px, and
-   100px for "Sửa ▾". */
+/* Desktop (not drawn this narrow): what the columns hold and no more, so that some 200px of the
+   994px at a width of 1280px are left to the holder. */
 @media (width >= 80rem) {
   .bank {
-    width: 9.375rem;
+    width: 7.5rem;
   }
 
   .accountNo {
-    width: 10.625rem;
+    width: 9.375rem;
   }
 
   .branch {
-    width: 6.875rem;
+    width: 5.625rem;
   }
 
-  .isDefault {
+  .status {
+    width: 7rem;
+  }
+
+  .edit,
+  .delete {
+    width: 3.75rem;
+  }
+
+  .inUse {
+    width: 6.5rem;
+  }
+}
+
+/* As wide as it is drawn (Figma 3450:606034): 140px, 160px, the holder takes the rest, 100px, 90px,
+   120px, then 70px for "Sửa", 110px for "Ngừng dùng" and 70px for "Xóa". */
+@media (width >= 90rem) {
+  .bank {
+    width: 8.75rem;
+  }
+
+  .accountNo {
+    width: 10rem;
+  }
+
+  .branch {
     width: 6.25rem;
   }
 
   .status {
-    width: 8.125rem;
+    width: 7.5rem;
   }
 
-  .actions {
-    width: 6.25rem;
+  .edit,
+  .delete {
+    width: 4.375rem;
   }
+
+  .inUse {
+    width: 6.875rem;
+  }
+}
+
+.link {
+  composes: linkText from './partner-card-rows.module.css';
+}
+
+/* "Đặt làm mặc định" takes two lines of the column of the flag. */
+.link.setDefault {
+  text-align: start;
+  white-space: normal;
+}
+
+.link.destructive {
+  color: var(--mindra-destructive);
+}
+
+.link[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* Phone (Figma 192:3540): an item per account, its text on two lines, then the badge and "…". */
 .list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  composes: list from './partner-card-rows.module.css';
 }
 
 .item {
+  composes: item from './partner-card-rows.module.css';
   display: flex;
   align-items: center;
   gap: var(--mindra-space-2);
   padding: var(--mindra-space-3) var(--mindra-space-4);
-  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
-}
-
-.item:last-child {
-  border-bottom: 0;
 }
 
 .text {

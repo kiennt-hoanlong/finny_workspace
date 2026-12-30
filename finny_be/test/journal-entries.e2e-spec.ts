@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  EAccountPostingBlock,
   EApiErrorCode,
   EAuditAction,
   EAuditObjectType,
@@ -14,7 +15,11 @@ import {
   EJournalIssueSeverity,
   EMissingAttachmentReason,
   EPermissionAction,
+  IJournalEntry,
+  IJournalEntryLineInput,
+  JOURNAL_AMOUNT_MAX,
   JOURNAL_DESCRIPTION_MAX_LENGTH,
+  JOURNAL_LINE_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINES_MAX,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
@@ -22,11 +27,12 @@ import { composeSystemAuditContext } from '../src/common/decorators/audit-contex
 import { toDateColumn } from '../src/database/date-column';
 import { LedgerWriteService } from '../src/modules/journal/ledger-write.service';
 import { RetentionJobService } from '../src/modules/scheduler/retention-job.service';
-import { createCompany } from './support/actors';
+import { createCompany, grantRole } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { UNREAL_DAYS } from './support/days';
 import {
+  addAccount,
   addJournalCatalogues,
   consultingLines,
   dropJournalCatalogues,
@@ -40,6 +46,7 @@ import {
   registerClerk,
   storeEvidence,
 } from './support/journal-books';
+import { readChangeByCaller, readChangeByOther } from './support/journal-changes';
 import {
   issuesRefusalSchema,
   journalEntryDetailSchema,
@@ -49,7 +56,7 @@ import {
 } from './support/journal-schemas';
 import { accountingOverviewSchema, mentionsSchema } from './support/schemas';
 
-const { View, Create, Update } = EPermissionAction;
+const { View, Create, Update, Delete, Post } = EPermissionAction;
 
 /**
  * FIN-13 routes 1.1 to 1.4, 1.6 and 4.3: the draft made, changed, deleted, checked, and the page
@@ -223,20 +230,131 @@ describe('Journal entries: drafts (e2e)', () => {
     });
 
     it('takes an entry of the most lines there can be, past the 100 KB of other routes', async () => {
-      const description = 'ữ'.repeat(JOURNAL_DESCRIPTION_MAX_LENGTH);
+      const description = 'ữ'.repeat(JOURNAL_LINE_DESCRIPTION_MAX_LENGTH);
       const half = JOURNAL_LINES_MAX / 2;
       const lines = Array.from({ length: half }, () => [
         lineOf(books.accounts.expense, { debit: 1_000 }, { description }),
         lineOf(books.accounts.vat, { credit: 1_000 }, { description }),
       ]).flat();
       const body = entryOf(books, lines);
-      expect(Buffer.byteLength(JSON.stringify(body))).toBeGreaterThan(900_000);
+      expect(Buffer.byteLength(JSON.stringify(body))).toBeGreaterThan(100 * 1024);
 
       const saved = await createDraft(body);
 
       expect(saved.lines).toHaveLength(JOURNAL_LINES_MAX);
       const changed = await api.update(saved.id, { ...body, version: saved.version });
       expect(changed.status).toBe(200);
+    });
+
+    it('keeps the longest texts, and every dong of the largest amounts (BA-Q-089, BA-Q-090)', async () => {
+      const description = 'ữ'.repeat(JOURNAL_DESCRIPTION_MAX_LENGTH);
+      const lines = Array.from({ length: 11 }, () => [
+        lineOf(books.accounts.expense, { debit: JOURNAL_AMOUNT_MAX }),
+        lineOf(books.accounts.vat, { credit: JOURNAL_AMOUNT_MAX }),
+      ]).flat();
+
+      const saved = await createDraft(entryOf(books, lines, { description }));
+
+      expect(saved.description).toBe(description);
+      expect(new Set(saved.lines.map(({ debit, credit }) => debit + credit))).toEqual(
+        new Set([999_999_999_999_999]),
+      );
+      const { totalAmount } = await app.prisma.journalEntry.findUniqueOrThrow({
+        where: { id: saved.id },
+        select: { totalAmount: true },
+      });
+      // Past what a number holds: added up as one, it would end in 88.
+      expect(totalAmount.toFixed()).toBe('10999999999999989');
+    });
+
+    it('refuses longer ones at their fields, all at once, and saves nothing (MSG-CHUNG-21)', async () => {
+      const amount = JOURNAL_AMOUNT_MAX + 1;
+
+      const reply = await api.create(
+        entryOf(
+          books,
+          [
+            lineOf(books.accounts.expense, { debit: amount }, { description: 'a'.repeat(256) }),
+            lineOf(books.accounts.vat, { credit: amount }),
+          ],
+          { description: 'a'.repeat(300) },
+        ),
+      );
+
+      expect(reply.status).toBe(422);
+      const refusal = issuesRefusalSchema.parse(reply.body);
+      expect(refusal.code).toBe(EApiErrorCode.JournalEntryInvalid);
+      expect(
+        refusal.details.map(({ code, lineNo, field, params }) => [code, lineNo, field, params]),
+      ).toEqual([
+        [EJournalIssueCode.EntryTextTooLong, undefined, 'description', { maxLength: 255 }],
+        [EJournalIssueCode.LineAmountTooLong, 1, 'debit', { maxDigits: 15 }],
+        [EJournalIssueCode.LineTextTooLong, 1, 'description', { maxLength: 255 }],
+        [EJournalIssueCode.LineAmountTooLong, 2, 'credit', { maxDigits: 15 }],
+      ]);
+      expect(await countEntries()).toBe(0);
+    });
+
+    it('answers a number that is no amount at all as malformed, not with an error of its own', async () => {
+      const body = entryOf(
+        books,
+        [
+          lineOf(books.accounts.expense, { debit: 1e308, credit: 1e308 }, { foreignAmount: '1' }),
+          lineOf(books.accounts.vat, { credit: 1e308 }),
+        ],
+        { currencyCode: 'USD' },
+      );
+
+      const replies = [await api.create(body), await api.validate(body)];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        [400, EApiErrorCode.ValidationFailed],
+        [400, EApiErrorCode.ValidationFailed],
+      ]);
+    });
+
+    it('keeps the due date typed where the account has a payment term, and only there', async () => {
+      const dueDate = '2027-06-30';
+      const partnerId = books.partners.songHong.id;
+      const loan = await addAccount(app, '1282', { dueDateSource: 'PAYMENT_TERM_MANUAL' });
+      const deposit = await addAccount(app, '344', {
+        type: 'LIABILITY',
+        balanceNature: 'CREDIT',
+        tracksPartner: true,
+        dueDateSource: 'PAYMENT_TERM_MANUAL',
+      });
+      const capital = await addAccount(app, '411', {
+        type: 'EQUITY',
+        balanceNature: 'CREDIT',
+        tracksPartner: true,
+      });
+
+      const body = entryOf(books, [
+        lineOf(loan, { debit: 9_000_000 }, { dueDate }),
+        lineOf(deposit, { credit: 4_000_000 }, { partnerId }),
+        lineOf(capital, { credit: 5_000_000 }, { partnerId, dueDate }),
+      ]);
+      const draft = await createDraft(body);
+      const readDueDates = async () => {
+        const { lines } = journalEntryDetailSchema.parse((await api.read(draft.id)).data);
+        return lines.map((line) => [line.account.code, line.dueDate]);
+      };
+      const kept = [
+        ['1282', dueDate],
+        ['344', null],
+        ['411', null],
+      ];
+      expect(await readDueDates()).toEqual(kept);
+
+      const changed = await api.update(draft.id, {
+        ...body,
+        description: 'Cho vay và nhận ký cược',
+        lines: body.lines.map((line, index) => ({ ...line, id: draft.lines[index]?.id })),
+        version: draft.version,
+      });
+
+      expect(changed.status).toBe(200);
+      expect(await readDueDates()).toEqual(kept);
     });
 
     it('refuses a draft with every error at once, and saves nothing (UC 4.2 step 9)', async () => {
@@ -367,7 +485,245 @@ describe('Journal entries: drafts (e2e)', () => {
         version: draft.version,
       });
       expect(stale.status).toBe(409);
-      expect(stale.code).toBe(EApiErrorCode.JournalEntryStale);
+      expect(mentionsSchema.parse(stale.body)).toMatchObject(
+        await readChangeByCaller(app, draft.id),
+      );
+    });
+
+    it('leaves an indicator with the money it was chosen for as the lines change (Bảng 4.2b row 18)', async () => {
+      const { expense, payable, bank } = books.accounts;
+      const { otherPayments } = catalogues;
+      const owed = lineOf(payable, { debit: 5_000_000 }, { partnerId: books.partners.minhAn.id });
+      const paid = (credit: number) =>
+        lineOf(bank, { credit }, { fundSourceId: books.vietcombankId });
+      // As the form was shown it at first. It sends it as it is, whatever the lines are by then.
+      const chosenOn = (lineNo: number) => ({
+        cashFlowOverrides: [
+          { lineNo, groupNo: 2, contraAccountText: '331', indicatorId: otherPayments.id },
+        ],
+      });
+      const rowsOf = ({ cashFlowLines }: IJournalEntry) =>
+        cashFlowLines.map(({ groupNo, contraAccountText, indicator }) => [
+          groupNo,
+          contraAccountText,
+          indicator?.id ?? null,
+        ]);
+      const draft = await createDraft(
+        entryOf(
+          books,
+          [lineOf(expense, { debit: 10_000_000 }), owed, paid(15_000_000)],
+          chosenOn(3),
+        ),
+      );
+      expect(rowsOf(draft)).toEqual([
+        [1, '6427', null],
+        [2, '331', otherPayments.id],
+      ]);
+      const change = async (version: number, first: IJournalEntryLineInput) => {
+        const lines = [first, paid(5_000_000)];
+        const reply = await api.update(draft.id, {
+          ...entryOf(books, lines, chosenOn(2)),
+          version,
+        });
+        expect(reply.status).toBe(200);
+        return rowsOf(savedJournalEntrySchema.parse(reply.data).entry);
+      };
+
+      expect(await change(0, owed)).toEqual([[1, '331', otherPayments.id]]);
+      expect(await change(1, lineOf(expense, { debit: 5_000_000 }))).toEqual([[1, '6427', null]]);
+    });
+
+    it('names who saved or posted the draft since, by which role and when (MSG-CHUNG-02)', async () => {
+      const draft = await createDraft();
+      const other = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        Update,
+        Post,
+      ]);
+      // The other role they hold gives no right to it: it is not the one named.
+      await grantRole(app, other.userId, books.company.id, CompanyRole.REPORT_VIEWER);
+      const theirs = journalApi(app.api, other);
+      const body = entryOf(books, consultingLines(books));
+      const refusals = async () => {
+        const replies = [
+          await api.update(draft.id, { ...body, version: draft.version }),
+          await api.remove(draft.id, draft.version),
+        ];
+        expect(replies.map(({ status }) => status)).toEqual([409, 409]);
+        return replies.map((reply) => mentionsSchema.parse(reply.body));
+      };
+
+      expect((await theirs.update(draft.id, { ...body, version: draft.version })).status).toBe(200);
+      const saved = await readChangeByOther(app, draft.id, CompanyRole.CHIEF_ACCOUNTANT);
+      expect(saved.mentions[0]).toBe('');
+      expect(await refusals()).toEqual([
+        expect.objectContaining(saved),
+        expect.objectContaining(saved),
+      ]);
+
+      expect((await theirs.post(draft.id, draft.version + 1)).status).toBe(200);
+      const posted = await readChangeByOther(app, draft.id, CompanyRole.CHIEF_ACCOUNTANT);
+      expect(posted.mentions[0]).toBe('BT-2027-00001');
+      expect(await refusals()).toEqual([
+        expect.objectContaining(posted),
+        expect.objectContaining(posted),
+      ]);
+    });
+
+    it('answers a save sent again by whoever made it, and writes it once (FIN-01 mục 6 dòng 7)', async () => {
+      const file = await storeEvidence(app, books.company.id, books.accountant.userId);
+      const draft = await createDraft();
+      const body = entryOf(books, paymentLines(books), {
+        description: '  Trả tiền Minh An ',
+        attachments: [
+          {
+            storedFileId: file.id,
+            purpose: EJournalAttachmentPurpose.Evidence,
+            fileCategory: null,
+            note: null,
+          },
+        ],
+      });
+      const readLog = () =>
+        app.prisma.auditLog.findMany({
+          where: { objectType: EAuditObjectType.JournalEntry, objectId: draft.id },
+          orderBy: { seq: 'asc' },
+          select: { action: true },
+        });
+      const saveTwice = async (over: object) => {
+        const first = await api.update(draft.id, { ...body, ...over });
+        const second = await api.update(draft.id, { ...body, ...over });
+        expect([first.status, second.status]).toEqual([200, 200]);
+        return [first, second].map(({ data }) => savedJournalEntrySchema.parse(data));
+      };
+
+      const [saved, savedAgain] = await saveTwice({ version: draft.version });
+      expect(savedAgain).toEqual(saved);
+      expect(await readLog()).toHaveLength(2);
+
+      const version = draft.version + 1;
+      const [posted, postedAgain] = await saveTwice({ version, post: true });
+      expect(posted?.entry.entryNumber).toBe('BT-2027-00001');
+      expect(postedAgain).toEqual(posted);
+      expect((await readLog()).map(({ action }) => action)).toEqual([
+        EAuditAction.Create,
+        EAuditAction.Update,
+        EAuditAction.Update,
+        EAuditAction.Post,
+      ]);
+
+      // Posted since, it is no longer the draft "Lưu nháp" saves; nor with another content.
+      const refused = [
+        await api.update(draft.id, { ...body, version }),
+        await api.update(draft.id, { ...body, version, post: true, description: 'Trả tiền' }),
+      ];
+      const change = await readChangeByCaller(app, draft.id);
+      expect(refused.map(({ status }) => status)).toEqual([409, 409]);
+      expect(refused.map((reply) => mentionsSchema.parse(reply.body))).toEqual([
+        expect.objectContaining(change),
+        expect.objectContaining(change),
+      ]);
+    });
+
+    it('asks to choose again what went out of use, but not a partner (UC 4.2 4a, 4e)', async () => {
+      const { payable } = books.accounts;
+      const draft = await createDraft(entryOf(books, paymentLines(books)));
+      const saveAsItIs = async () => {
+        const { version } = await app.prisma.journalEntry.findUniqueOrThrow({
+          where: { id: draft.id },
+          select: { version: true },
+        });
+        const lines = paymentLines(books).map((line, index) => ({
+          ...line,
+          id: draft.lines[index]?.id,
+        }));
+        return api.update(draft.id, { ...entryOf(books, lines), version });
+      };
+      await app.prisma.partner.update({
+        where: { id: books.partners.minhAn.id },
+        data: { status: 'INACTIVE' },
+      });
+
+      const kept = await saveAsItIs();
+      expect(kept.status).toBe(200);
+      expect(savedJournalEntrySchema.parse(kept.data).issues).toEqual([]);
+
+      await app.prisma.account.update({ where: { id: payable.id }, data: { status: 'INACTIVE' } });
+      await app.prisma.cashSource.update({
+        where: { id: books.vietcombankId },
+        data: { status: 'INACTIVE' },
+      });
+      await app.prisma.voucherType.update({
+        where: { id: books.voucherType.id },
+        data: { status: 'INACTIVE' },
+      });
+
+      const refused = await saveAsItIs();
+      expect(refused.status).toBe(422);
+      expect(issuesRefusalSchema.parse(refused.body).details).toEqual([
+        {
+          code: EJournalIssueCode.EntryReferenceInactive,
+          severity: EJournalIssueSeverity.Error,
+          field: 'documentTypeId',
+          params: { reference: books.voucherType.code },
+        },
+        {
+          lineNo: 1,
+          code: EJournalIssueCode.LineAccountNotPostable,
+          severity: EJournalIssueSeverity.Error,
+          field: 'accountId',
+          params: {
+            accountCode: '331',
+            reason: EAccountPostingBlock.Inactive,
+            substituteCode: null,
+          },
+        },
+        {
+          lineNo: 2,
+          code: EJournalIssueCode.LineReferenceInactive,
+          severity: EJournalIssueSeverity.Error,
+          field: 'fundSourceId',
+          params: { reference: 'VCB' },
+        },
+      ]);
+    });
+
+    it('takes a fund source of the account or of one above it, no other (UC 4.2 4f)', async () => {
+      const addCash = (code: string, parentId: string | null) =>
+        app.prisma.account.create({
+          data: {
+            code,
+            name: `Tài khoản ${code}`,
+            level: parentId === null ? 1 : 2,
+            parentId,
+            type: 'ASSET',
+            balanceNature: 'DEBIT',
+            requiresCashSource: true,
+          },
+        });
+      const dong = await addCash('1121', books.accounts.bank.id);
+      const cash = await addCash('111', null);
+      const paidFrom = (account: typeof cash) =>
+        api.create(
+          entryOf(books, [
+            lineOf(books.accounts.expense, { debit: 5_000 }),
+            lineOf(account, { credit: 5_000 }, { fundSourceId: books.vietcombankId }),
+          ]),
+        );
+
+      expect((await paidFrom(dong)).status).toBe(201);
+
+      const refused = await paidFrom(cash);
+      expect(refused.status).toBe(422);
+      expect(issuesRefusalSchema.parse(refused.body).details).toEqual([
+        {
+          lineNo: 2,
+          code: EJournalIssueCode.LineFundSourceOtherAccount,
+          severity: EJournalIssueSeverity.Error,
+          field: 'fundSourceId',
+          params: { reference: 'VCB', accountCode: '111' },
+        },
+      ]);
     });
 
     it('refuses a line of another entry, and an entry of another company with 404', async () => {
@@ -472,7 +828,9 @@ describe('Journal entries: drafts (e2e)', () => {
 
       const stale = await api.remove(draft.id, draft.version + 1);
       expect(stale.status).toBe(409);
-      expect(stale.code).toBe(EApiErrorCode.JournalEntryStale);
+      expect(mentionsSchema.parse(stale.body)).toMatchObject(
+        await readChangeByCaller(app, draft.id),
+      );
 
       const reply = await api.remove(draft.id, draft.version);
       expect(reply.status).toBe(204);
@@ -489,8 +847,41 @@ describe('Journal entries: drafts (e2e)', () => {
       ]);
       expect(logged[0]?.traceId).toBe(logged[1]?.traceId);
 
-      const gone = await api.remove(draft.id, draft.version);
-      expect(gone.status).toBe(404);
+      // Asked again by whoever deleted it: done, and logged once (FIN-01 mục 6 dòng 7).
+      expect((await api.remove(draft.id, draft.version)).status).toBe(204);
+      expect(await app.prisma.auditLog.count({ where: { action: EAuditAction.Delete } })).toBe(2);
+      expect((await api.remove(randomUUID(), 1)).status).toBe(404);
+    });
+
+    it('tells who deleted a draft that is still open elsewhere (MSG-CHUNG-10)', async () => {
+      const draft = await createDraft();
+      const clerk = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        Update,
+        Delete,
+      ]);
+      const other = journalApi(app.api, clerk);
+      expect((await other.remove(draft.id, draft.version)).status).toBe(204);
+      const { occurredAt, actor } = await app.prisma.auditLog.findFirstOrThrow({
+        where: { action: EAuditAction.Delete, objectId: draft.id },
+        select: { occurredAt: true, actor: { select: { name: true } } },
+      });
+
+      const replies = [
+        await api.remove(draft.id, draft.version),
+        await api.update(draft.id, {
+          ...entryOf(books, consultingLines(books)),
+          version: draft.version,
+        }),
+      ];
+
+      for (const { status, body } of replies) {
+        expect(status).toBe(409);
+        expect(mentionsSchema.parse(body)).toMatchObject({
+          code: EApiErrorCode.JournalEntryRemoved,
+          mentions: [actor?.name, CompanyRole.CHIEF_ACCOUNTANT, occurredAt.toISOString()],
+        });
+      }
     });
 
     it('refuses a posted entry', async () => {
@@ -500,11 +891,9 @@ describe('Journal entries: drafts (e2e)', () => {
       const refused = await api.remove(entry.id, entry.version);
 
       expect(refused.status).toBe(409);
-      expect(refused.code).toBe(EApiErrorCode.JournalEntryNotDraft);
-      expect(mentionsSchema.parse(refused.body).mentions).toEqual([
-        EJournalEntryStatus.Posted,
-        'BT-2027-00001',
-      ]);
+      const refusal = await readChangeByCaller(app, entry.id);
+      expect(refusal.mentions[0]).toBe('BT-2027-00001');
+      expect(mentionsSchema.parse(refused.body)).toMatchObject(refusal);
     });
   });
 
@@ -602,7 +991,7 @@ describe('Journal entries: drafts (e2e)', () => {
   });
 
   describe('permissions (column "Quyền" of the catalogue)', () => {
-    it('refuses whoever lacks the cell, and opens 1.4 and 1.6 to Tạo, Sửa or Sửa hủy', async () => {
+    it('refuses whoever lacks the cell; 1.4 opens to Tạo, Sửa or Sửa hủy, 1.6 to Ghi sổ too', async () => {
       const draft = await createDraft();
       const viewer = journalApi(
         app.api,
@@ -611,6 +1000,10 @@ describe('Journal entries: drafts (e2e)', () => {
       const editor = journalApi(
         app.api,
         await registerClerk(app, books.company, CompanyRole.MANAGER, [View, Update]),
+      );
+      const poster = journalApi(
+        app.api,
+        await registerClerk(app, books.company, CompanyRole.CASHIER, [View, Post]),
       );
       const body = entryOf(books, consultingLines(books));
 
@@ -624,6 +1017,10 @@ describe('Journal entries: drafts (e2e)', () => {
       expect((await editor.validate(body)).status).toBe(200);
       expect((await editor.nextNumber(books.voucherType.id, '2027-01-12')).status).toBe(200);
       expect((await editor.create(body)).status).toBe(403);
+
+      // Whoever posts may reverse: the dialog asks for the number of the reversal.
+      expect((await poster.nextNumber(books.voucherType.id, '2027-01-12')).status).toBe(200);
+      expect((await poster.validate(body)).status).toBe(403);
     });
 
     it('refuses "Lưu và ghi sổ" without Ghi sổ before saving anything', async () => {
@@ -663,6 +1060,7 @@ describe('Journal entries: drafts (e2e)', () => {
         missingAttachmentReasons: [EMissingAttachmentReason.DocumentType],
       });
       expect(detail.allowedActions).toEqual([
+        EJournalEntryAction.Print,
         EJournalEntryAction.Duplicate,
         EJournalEntryAction.EditDraft,
         EJournalEntryAction.DeleteDraft,

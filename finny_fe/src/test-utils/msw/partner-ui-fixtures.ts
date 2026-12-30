@@ -4,6 +4,8 @@ import {
   EPartnerSource,
   EPartnerStatus,
   maskPartnerNumber,
+  WALK_IN_PARTNER_CODE,
+  WALK_IN_PARTNER_NAME,
 } from '@finny/shared';
 
 import {
@@ -15,6 +17,7 @@ import {
 } from './fixtures';
 
 import type {
+  ICodedRef,
   IPartner,
   IPartnerBankAccount,
   IPartnerCompanySetting,
@@ -47,6 +50,18 @@ export const individualPartnerFixture: IPartner = {
   identityNo: maskPartnerNumber(INDIVIDUAL_NUMBERS.identityNo),
   otherIdentityNos: [maskPartnerNumber(INDIVIDUAL_NUMBERS.otherIdentityNo)],
   groups: [],
+};
+
+/** "Khách lẻ", the partner that comes with Finny (QT-37). */
+export const walkInPartnerFixture: IPartner = {
+  ...partnerFixture,
+  id: 'pt-walk-in',
+  code: WALK_IN_PARTNER_CODE,
+  name: WALK_IN_PARTNER_NAME,
+  taxCode: null,
+  isCustomer: true,
+  isSupplier: false,
+  source: EPartnerSource.Seeded,
 };
 
 /** The bank account of `individualPartnerFixture`, masked like its other numbers. */
@@ -133,6 +148,7 @@ export const mergedDuplicateSuggestionFixture: IPartnerDuplicateSuggestion = {
 /** Mindra saved its own accounts, limit and terms for `partnerFixture` (UC 4.7). */
 export const savedCompanySettingFixture: IPartnerCompanySetting = {
   company: { id: mindraFixture.id, code: mindraFixture.code, name: mindraFixture.name },
+  isCompanyActive: true,
   saved: {
     receivableAccountCode: '1311',
     payableAccountCode: '3311',
@@ -150,6 +166,15 @@ export const savedCompanySettingFixture: IPartnerCompanySetting = {
   canUpdate: true,
   updatedAt: '2027-01-15T02:00:00.000Z',
 };
+
+/** What the two boxes of accounts offer at a company (UC 4.7), by code. */
+export const settingAccountFixtures: ICodedRef[] = [
+  ['1121', 'Tiền gửi ngân hàng VND'],
+  ['131', 'Phải thu của khách hàng'],
+  ['1311', 'Phải thu khách hàng dự án'],
+  ['331', 'Phải trả cho người bán'],
+  ['3311', 'Phải trả người bán dự án'],
+].map(([code = '', name = '']) => ({ id: `acc-${code}`, code, name }));
 
 /** A company where the user may view the directory but not change it (QT-19 b). */
 export const readOnlyCompanySettingFixture: IPartnerCompanySetting = {

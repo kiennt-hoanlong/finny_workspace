@@ -15,7 +15,7 @@ describe('BookPageHeader', () => {
       { locale: 'vi' },
     );
 
-    expect(await screen.findByText('Công ty: Hoàn Long')).toBeInTheDocument();
+    expect(await screen.findByText('Pháp nhân: Hoàn Long')).toBeInTheDocument();
     const crumbs = screen.getByRole('navigation', { name: 'Đường dẫn' });
     expect(within(crumbs).getByRole('link', { name: 'Kế toán' })).toHaveAttribute(
       'href',
@@ -32,9 +32,26 @@ describe('BookPageHeader', () => {
       locale: 'vi',
     });
 
-    expect(await screen.findByText('Công ty: Hoàn Long, kỳ 01/2027')).toBeInTheDocument();
+    expect(await screen.findByText('Pháp nhân: Hoàn Long, kỳ 01/2027')).toBeInTheDocument();
     const crumbs = screen.getByRole('navigation', { name: 'Đường dẫn' });
     expect(within(crumbs).getByText('Số dư')).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByText(/^Mẫu/)).not.toBeInTheDocument();
+  });
+
+  it('makes a way of the last crumb when it names the page that holds the screen', () => {
+    renderWithProviders(
+      <BookPageHeader
+        section="Bảng lương 07/2025"
+        sectionPath="/ledger/payroll-imports/pi-1"
+        title="Chưa có số"
+      />,
+      { locale: 'vi' },
+    );
+
+    const crumbs = within(screen.getByRole('navigation', { name: 'Đường dẫn' }));
+    const crumb = crumbs.getByRole('link', { name: 'Bảng lương 07/2025' });
+    expect(crumb).toHaveAttribute('href', '/ledger/payroll-imports/pi-1');
+    // The page on screen is not the one it names.
+    expect(crumb).not.toHaveAttribute('aria-current');
   });
 });

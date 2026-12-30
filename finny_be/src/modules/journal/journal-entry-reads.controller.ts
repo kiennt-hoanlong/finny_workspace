@@ -2,17 +2,22 @@ import {
   EAuditModule,
   EPermissionAction,
   IBookRate,
+  ICancelledEntriesPrint,
   IJournalEntryCopy,
   IJournalEntryListItem,
+  IJournalEntryPrint,
   IJournalHistoryEntry,
+  IPartnerTerms,
   IPostingSuggestions,
   IUploadedJournalFile,
   JOURNAL_ATTACHMENT_FILE_FIELD,
   JOURNAL_ATTACHMENT_MAX_BYTES,
 } from '@finny/shared';
 import {
+  Body,
   Controller,
   Get,
+  HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
@@ -23,6 +28,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { AllowInactiveCompany } from '../../common/decorators/allow-inactive-company.decorator';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestPath } from '../../common/decorators/request-path.decorator';
@@ -31,11 +37,19 @@ import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { BookPrintService } from './book-print.service';
+import {
+  CancelledEntriesPrintDto,
+  CancelledEntriesPrintResponseDto,
+  JournalEntryPrintDto,
+  JournalEntryPrintResponseDto,
+} from './dto/book-print.dto';
 import {
   BookRateResponseDto,
   JournalEntryCopyResponseDto,
   JournalEntryListItemResponseDto,
   JournalHistoryEntryResponseDto,
+  PartnerTermsResponseDto,
   PostingSuggestionsResponseDto,
   UploadedJournalFileResponseDto,
 } from './dto/journal-entry-reads-response.dto';
@@ -43,6 +57,7 @@ import {
   BookRateQueryDto,
   JournalEntryCopyQueryDto,
   JournalEntryListQueryDto,
+  PartnerTermsInputDto,
   PostingSuggestionQueryDto,
 } from './dto/journal-entry-reads.dto';
 import {
@@ -53,6 +68,7 @@ import { JournalBookRateService } from './journal-book-rate.service';
 import { JournalEntryCopyService } from './journal-entry-copy.service';
 import { JournalEntryListService } from './journal-entry-list.service';
 import { JournalHistoryService } from './journal-history.service';
+import { PartnerTermsService } from './partner-terms.service';
 import { PostingSuggestionsService } from './posting-suggestions.service';
 
 const { Fin13 } = EAuditModule;
@@ -60,8 +76,8 @@ const ID_PARAM = new ParseUUIDPipe();
 
 /**
  * FIN-13 journal entries, the reads around the form and the books: the list of the entries off the
- * books (4.2), what fills the form (1.5, 1.7, 1.8), the upload of a voucher file (1.9) and the
- * history of an entry (4.4).
+ * books (4.2), what fills the form (1.5, 1.7, 1.8), the upload of a voucher file (1.9), the prints
+ * and the history of an entry (4.4).
  *
  * `JournalModule` lists this controller before `JournalEntriesController`: Express tries the routes
  * in the order they are added, and `GET /journal-entries/:id` there would otherwise take
@@ -79,9 +95,11 @@ const ID_PARAM = new ParseUUIDPipe();
 export class JournalEntryReadsController {
   constructor(
     private readonly lists: JournalEntryListService,
+    private readonly prints: BookPrintService,
     private readonly copies: JournalEntryCopyService,
     private readonly suggestions: PostingSuggestionsService,
     private readonly bookRates: JournalBookRateService,
+    private readonly partnerTerms: PartnerTermsService,
     private readonly uploads: JournalAttachmentUploadService,
     private readonly histories: JournalHistoryService,
   ) {}
@@ -95,6 +113,24 @@ export class JournalEntryReadsController {
     @Query() query: JournalEntryListQueryDto,
   ): Promise<PaginatedResult<IJournalEntryListItem>> {
     return this.lists.list(user, query);
+  }
+
+  /**
+   * UC 4.7 bước 10: "In" of the tab, the cancelled entries of a fiscal year. Each print is a line of
+   * the audit log.
+   */
+  @ApiEnvelope(CancelledEntriesPrintResponseDto)
+  @ApiErrors(HttpStatus.UNPROCESSABLE_ENTITY)
+  @HttpCode(HttpStatus.OK)
+  @RequireAccountingPermission(Fin13, EPermissionAction.View)
+  @AllowInactiveCompany()
+  @Post('cancelled-prints')
+  printCancelled(
+    @CurrentUser() user: IAuthUser,
+    @Body() dto: CancelledEntriesPrintDto,
+    @AuditContext() audit: IAuditContext,
+  ): Promise<ICancelledEntriesPrint> {
+    return this.prints.printCancelled(user, dto, audit);
   }
 
   /** 1.7: the guard checks View; the service asks for Create or Update. */
@@ -121,6 +157,24 @@ export class JournalEntryReadsController {
     @RequestPath() path: string,
   ): Promise<IBookRate> {
     return this.bookRates.readBookRate({ user, audit, path }, query);
+  }
+
+  /**
+   * The days of credit the form fills due dates in with. Nothing is saved: the partners go in the
+   * body because an entry can name hundreds. The guard checks View; the service asks for Create,
+   * Update or AmendPosted.
+   */
+  @ApiEnvelope(PartnerTermsResponseDto, { isArray: true })
+  @HttpCode(HttpStatus.OK)
+  @RequireAccountingPermission(Fin13, EPermissionAction.View)
+  @Post('partner-terms')
+  readPartnerTerms(
+    @CurrentUser() user: IAuthUser,
+    @Body() dto: PartnerTermsInputDto,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IPartnerTerms[]> {
+    return this.partnerTerms.read({ user, audit, path }, dto);
   }
 
   /**
@@ -165,6 +219,25 @@ export class JournalEntryReadsController {
     @Query() query: JournalEntryCopyQueryDto,
   ): Promise<IJournalEntryCopy> {
     return this.copies.readCopy(user, id, query.copyKind);
+  }
+
+  /**
+   * UC 4.2 bước 10, UC 4.7 bước 9: "In phiếu kế toán", of an entry of any status. Each print is a
+   * line of the audit log.
+   */
+  @ApiEnvelope(JournalEntryPrintResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @HttpCode(HttpStatus.OK)
+  @RequireAccountingPermission(Fin13, EPermissionAction.View)
+  @AllowInactiveCompany()
+  @Post(':id/prints')
+  print(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ID_PARAM) id: string,
+    @Body() dto: JournalEntryPrintDto,
+    @AuditContext() audit: IAuditContext,
+  ): Promise<IJournalEntryPrint> {
+    return this.prints.printEntry(user, id, dto, audit);
   }
 
   /** 4.4: what happened to the entry, newest first. */

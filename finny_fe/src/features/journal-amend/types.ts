@@ -20,7 +20,7 @@ export interface ICancelJournalEntryVariables {
   input: ICancelJournalEntryInput;
 }
 
-/** "Ghi sổ bút toán đảo": the original, and what the page sends. */
+/** "Ghi đảo": the original, and what the dialog sends. */
 export interface IReverseJournalEntryVariables {
   id: string;
   input: IReverseJournalEntryInput;
@@ -53,7 +53,9 @@ export interface IUpdateJournalAttachmentVariables extends IJournalAttachmentRef
 export interface IAmendCheckOptions {
   /**
    * `false`: nothing is asked until `refetch` is called, as a button does when pressed (chốt 6a
-   * A3). Left out, the check is read with the page, as the pages "Sửa" and "Đảo" need it.
+   * A3). Left out, the check is read with the page, as the page "Sửa" needs it.
    */
   enabled?: boolean;
+  /** Of the entry on screen: once it changed, the check is refused as such (UC 4.5 4b). */
+  version?: number;
 }

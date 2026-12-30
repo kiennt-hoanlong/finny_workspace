@@ -89,7 +89,7 @@ export class ProjectStatusService {
         );
       });
     } catch (error) {
-      if (isForeignKeyViolation(error, 'journal_entry_lines_project')) {
+      if (isForeignKeyViolation(error, '_lines_project')) {
         throw projectConflictError({ code: EApiErrorCode.ProjectInUse, mentions: [] });
       }
       throw error;

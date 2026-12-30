@@ -1,6 +1,6 @@
 import { useQueryStates } from 'nuqs';
 
-import { partnerImportSearchParams } from './import-search-params';
+import { getPartnerImportPath, partnerImportSearchParams } from './import-search-params';
 import { usePartnerImportPendingCountQuery } from './use-partner-imports';
 
 import type { TPartnerImportTab } from './import-search-params';
@@ -16,3 +16,7 @@ export const usePartnerImportTab = () => {
 
   return { tab, setTab, pendingCount };
 };
+
+/** Where "Nhập từ Excel" goes. It counts the rows as its label does: none until they are read. */
+export const usePartnerImportPath = (): string =>
+  getPartnerImportPath(usePartnerImportPendingCountQuery().data ?? 0);

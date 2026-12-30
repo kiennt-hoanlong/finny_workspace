@@ -1,5 +1,5 @@
 import { CashFlowEditButton } from '@/features/cash-flow';
-import { DraftEntryActions, EntryOutcomeNotice } from '@/features/journal';
+import { DraftEntryActions, EntryMarksNotice, EntryOutcomeNotice } from '@/features/journal';
 import {
   EntryAmendedNotice,
   EntryAttachAction,
@@ -19,7 +19,8 @@ export const JOURNAL_ENTRY_SLOTS: IEntryDetailSlots = {
   // UF-2: "Ghi đảo", "Hủy bút toán", "Sửa" of a posted entry, "Lập lại bút toán đúng".
   actions: [DraftEntryActions, EntryCorrectionActions],
   // UF-2: the cash flow split an amendment dropped.
-  banners: [EntryOutcomeNotice, EntryAmendedNotice],
+  // UC 4.17: what the catch-up file of a draft left out of it.
+  banners: [EntryOutcomeNotice, EntryAmendedNotice, EntryMarksNotice],
   // UF-2: "Đính kèm tệp" of a posted entry.
   attachmentActions: EntryAttachAction,
   // UF-2: "Lịch sử sửa" and "Xem bản chụp".

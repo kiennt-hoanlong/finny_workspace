@@ -31,3 +31,8 @@ export interface IJournalAttachmentRef {
   entryId: string;
   attachmentId: string;
 }
+
+export interface IJournalAttachmentDownload extends IJournalAttachmentRef {
+  /** A file of the entry in the MISA version, which may have files of its own (UC 4.18). */
+  isMisaVersion?: boolean;
+}

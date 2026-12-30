@@ -15,7 +15,7 @@ export class PartnerGroupResponseDto implements IPartnerGroupView {
   @ApiProperty()
   isActive!: boolean;
 
-  @ApiProperty({ description: 'Partners in the group, whatever their status.' })
+  @ApiProperty({ description: 'Partners in the group, active or not; the merged ones left out.' })
   partnerCount!: number;
 
   @ApiProperty({ type: String, format: 'date-time' })

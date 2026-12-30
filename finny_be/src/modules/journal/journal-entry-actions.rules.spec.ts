@@ -27,9 +27,11 @@ const check = (overrides: Partial<IActionCheck>): IActionCheck => ({
   kind: EJournalEntryKind.Normal,
   origin: EJournalEntryOrigin.Manual,
   held: ACCOUNTANT,
+  isMasked: false,
+  hasHiddenLines: false,
   companyIsActive: true,
   periodIsLocked: false,
-  hasCashFlowLines: false,
+  hasOwnCashFlowLines: false,
   ...overrides,
 });
 
@@ -37,31 +39,85 @@ const { Print, Duplicate, EditDraft, DeleteDraft, Post, Amend, Cancel, Reverse, 
   EJournalEntryAction;
 
 describe('composeAllowedActions (UC 4.7)', () => {
-  it('offers a draft its edit, delete and post', () => {
-    expect(composeAllowedActions(check({}))).toEqual([Duplicate, EditDraft, DeleteDraft, Post]);
+  it('offers a draft its print, edit, delete and post', () => {
+    expect(composeAllowedActions(check({}))).toEqual([
+      Print,
+      Duplicate,
+      EditDraft,
+      DeleteDraft,
+      Post,
+    ]);
   });
+
+  it.each(Object.values(EJournalEntryStatus))(
+    'prints an entry that is %s for whoever only holds "Xem" (UC 4.7 bước 9)',
+    (status) => {
+      expect(composeAllowedActions(check({ status, held: cells() }))).toEqual([Print]);
+    },
+  );
 
   it('offers only what the cells allow', () => {
     expect(composeAllowedActions(check({ held: cells(EPermissionAction.Update) }))).toEqual([
+      Print,
       EditDraft,
     ]);
     expect(composeAllowedActions(check({ held: [] }))).toEqual([]);
   });
 
-  it('keeps a draft of a payroll import with its import, and does not post on a locked period', () => {
-    expect(composeAllowedActions(check({ origin: EJournalEntryOrigin.PayrollImport }))).toEqual([
-      EditDraft,
-    ]);
+  it('does not post on a locked period', () => {
     expect(composeAllowedActions(check({ periodIsLocked: true }))).toEqual([
+      Print,
       Duplicate,
       EditDraft,
       DeleteDraft,
     ]);
   });
 
+  it.each([
+    // UC 4.16, 5d and UC 4.17: an entry of an import is posted and deleted on its own too.
+    ['a draft of a payroll import', EJournalEntryOrigin.PayrollImport],
+    ['a draft made of a catch-up file', EJournalEntryOrigin.EntryImport],
+  ])('offers %s what it offers any other', (_name, origin) => {
+    expect(composeAllowedActions(check({ origin }))).toEqual([
+      Print,
+      Duplicate,
+      EditDraft,
+      DeleteDraft,
+      Post,
+    ]);
+    // It is made again only once it was reversed (UC 4.7, 9f).
+    expect(composeAllowedActions(check({ origin, status: EJournalEntryStatus.Cancelled }))).toEqual(
+      [Print, Duplicate],
+    );
+  });
+
+  it('copies no pay for who may not see it (QT-59 d)', () => {
+    const masked = {
+      origin: EJournalEntryOrigin.PayrollImport,
+      isMasked: true,
+      hasHiddenLines: true,
+    };
+    expect(composeAllowedActions(check(masked))).toEqual([Print, DeleteDraft, Post]);
+    expect(
+      composeAllowedActions(check({ ...masked, status: EJournalEntryStatus.Cancelled })),
+    ).toEqual([Print]);
+  });
+
+  it('edits no draft with lines hidden from the reader (QT-59 d)', () => {
+    // One typed by hand with a line on 334: the entry is not about pay as a whole, and is copied.
+    expect(composeAllowedActions(check({ hasHiddenLines: true }))).toEqual([
+      Print,
+      Duplicate,
+      DeleteDraft,
+      Post,
+    ]);
+  });
+
   it('offers a posted entry of an open period everything after posting', () => {
     expect(
-      composeAllowedActions(check({ status: EJournalEntryStatus.Posted, hasCashFlowLines: true })),
+      composeAllowedActions(
+        check({ status: EJournalEntryStatus.Posted, hasOwnCashFlowLines: true }),
+      ),
     ).toEqual([
       Print,
       Duplicate,
@@ -76,7 +132,11 @@ describe('composeAllowedActions (UC 4.7)', () => {
   it('keeps amend, cancel and reverse on a locked period: 3.1 says why (lệ 9, UF-2)', () => {
     expect(
       composeAllowedActions(
-        check({ status: EJournalEntryStatus.Posted, periodIsLocked: true, hasCashFlowLines: true }),
+        check({
+          status: EJournalEntryStatus.Posted,
+          periodIsLocked: true,
+          hasOwnCashFlowLines: true,
+        }),
       ),
     ).toEqual([Print, Duplicate, Amend, Cancel, Reverse]);
   });
@@ -91,12 +151,19 @@ describe('composeAllowedActions (UC 4.7)', () => {
     ).toEqual([Print, Reverse]);
   });
 
-  it('neither amends, cancels nor reverses a reversal', () => {
+  it('only deletes the draft of a reversal, left from before they were posted at once', () => {
+    expect(composeAllowedActions(check({ kind: EJournalEntryKind.Reversal }))).toEqual([
+      Print,
+      DeleteDraft,
+    ]);
+  });
+
+  it('amends and cancels a reversal, and does not turn it around in its turn (UC 4.5 1d)', () => {
     expect(
       composeAllowedActions(
         check({ status: EJournalEntryStatus.Posted, kind: EJournalEntryKind.Reversal }),
       ),
-    ).toEqual([Print, EJournalEntryAction.Attach]);
+    ).toEqual([Print, Amend, Cancel, EJournalEntryAction.Attach]);
   });
 
   it('offers no write on an inactive company (FIN-01 QT-16.2)', () => {
@@ -105,30 +172,33 @@ describe('composeAllowedActions (UC 4.7)', () => {
     ).toEqual([Print]);
   });
 
-  it('offers the cash lines of a reversal to no one, those of another kind of entry as usual', () => {
-    const posted = { status: EJournalEntryStatus.Posted, hasCashFlowLines: true };
+  it('offers the cash lines of any kind of entry, while it has some of its own', () => {
+    const { Reversal, System } = EJournalEntryKind;
+    const posted = { status: EJournalEntryStatus.Posted, hasOwnCashFlowLines: true };
+    expect(composeAllowedActions(check({ ...posted, kind: System }))).toContain(
+      EJournalEntryAction.EditCashFlow,
+    );
+    expect(composeAllowedActions(check({ ...posted, kind: Reversal }))).toContain(
+      EJournalEntryAction.EditCashFlow,
+    );
     expect(
-      composeAllowedActions(check({ ...posted, kind: EJournalEntryKind.Reversal })),
+      composeAllowedActions(check({ ...posted, kind: Reversal, hasOwnCashFlowLines: false })),
     ).not.toContain(EJournalEntryAction.EditCashFlow);
-    expect(composeAllowedActions(check({ ...posted, kind: EJournalEntryKind.System }))).toContain(
-      EJournalEntryAction.EditCashFlow,
-    );
-    expect(composeAllowedActions(check({ ...posted, hasCashFlowLines: false }))).not.toContain(
-      EJournalEntryAction.EditCashFlow,
-    );
   });
 
-  it('neither amends nor reverses an entry already reversed, and redoes it', () => {
-    expect(
-      composeAllowedActions(
-        check({ status: EJournalEntryStatus.Reversed, hasCashFlowLines: true }),
-      ),
-    ).toEqual([
+  it('neither amends, cancels nor reverses an entry already reversed, and redoes it (BA-Q-100)', () => {
+    const reversed = { status: EJournalEntryStatus.Reversed, hasOwnCashFlowLines: true };
+    expect(composeAllowedActions(check(reversed))).toEqual([
       Print,
       Duplicate,
       Redo,
       EJournalEntryAction.Attach,
       EJournalEntryAction.EditCashFlow,
+    ]);
+    expect(composeAllowedActions(check({ ...reversed, periodIsLocked: true }))).toEqual([
+      Print,
+      Duplicate,
+      Redo,
     ]);
   });
 });

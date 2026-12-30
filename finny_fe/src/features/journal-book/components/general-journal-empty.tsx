@@ -20,9 +20,9 @@ interface IGeneralJournalEmptyProps {
 }
 
 /**
- * The journal without a line (UC 4.7, 8a and 8b). Three cases: the filters keep nothing (Figma
- * 1475:262038); the company has no entry at all, told as the use case words it; the days shown
- * hold no posted entry (Figma 1475:261440). "Thêm bút toán" is for whoever may create entries.
+ * The journal without a line (UC 4.7; Figma 1475:261440, 1475:262038): the company has no entry at
+ * all (8a), or none is left by the filters (8b), the period among them. "Thêm bút toán" is for
+ * whoever may create entries.
  */
 export const GeneralJournalEmpty = ({
   meta,
@@ -32,34 +32,18 @@ export const GeneralJournalEmpty = ({
   const { t } = useTranslation('journalBook');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
   const canCreate = useWritePermission(EAuditModule.Fin13, EPermissionAction.Create);
-
-  if (meta.companyHasEntries && isNarrowed) {
-    return (
-      <BookEmptyState
-        description={t('journal.empty.noMatch')}
-        icon="search"
-        title={t('journal.empty.noMatchTitle')}
-        action={
-          <Button onClick={onClearFilters} variant="outline">
-            {t('journal.empty.clearFilters')}
-          </Button>
-        }
-      />
-    );
-  }
-
   const addEntry = canCreate ? (
     <Link className={buttonVariants()} to={NEW_JOURNAL_ENTRY_PATH}>
       {t('journal.empty.addEntry')}
     </Link>
-  ) : undefined;
+  ) : null;
+
   if (!meta.companyHasEntries) {
     return (
       <BookEmptyState
         action={addEntry}
         icon="document"
-        title={t('journal.empty.title')}
-        description={
+        title={
           canCreate
             ? t('journal.empty.company', { company })
             : t('journal.empty.companyReadOnly', { company })
@@ -67,11 +51,27 @@ export const GeneralJournalEmpty = ({
       />
     );
   }
+  if (isNarrowed) {
+    return (
+      <BookEmptyState
+        icon="search"
+        title={t('common:list.noMatch')}
+        action={
+          <>
+            <Button onClick={onClearFilters} variant="outline">
+              {t('journal.empty.clearFilters')}
+            </Button>
+            {addEntry}
+          </>
+        }
+      />
+    );
+  }
   return (
     <BookEmptyState
       action={addEntry}
-      icon="document"
-      title={t('journal.empty.title')}
+      icon="search"
+      title={t('common:list.noMatch')}
       description={t('journal.empty.range', {
         range: formatDayRange(meta.range.from, meta.range.to),
       })}

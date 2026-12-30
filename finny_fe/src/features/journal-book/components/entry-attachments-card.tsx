@@ -31,10 +31,16 @@ const attachmentsNote = (
 interface IEntryAttachmentsCardProps extends IEntrySlotProps {
   /** "Đính kèm tệp" of UF-2. */
   actions?: ComponentType<IEntrySlotProps>;
+  /** `entry` is the one of the MISA version: its files are opened there. */
+  isMisaVersion?: boolean;
 }
 
 /** "Tệp đính kèm" of the page of an entry (Figma 736:291821, 4.9 bước 4 and 5). */
-export const EntryAttachmentsCard = ({ entry, actions: Actions }: IEntryAttachmentsCardProps) => {
+export const EntryAttachmentsCard = ({
+  entry,
+  actions: Actions,
+  isMisaVersion = false,
+}: IEntryAttachmentsCardProps) => {
   const { t } = useTranslation('journalBook');
   const note = attachmentsNote(entry, t);
 
@@ -50,7 +56,12 @@ export const EntryAttachmentsCard = ({ entry, actions: Actions }: IEntryAttachme
         {entry.attachments.length > 0 ? (
           <ul className={styles.list}>
             {entry.attachments.map((attachment) => (
-              <EntryAttachmentRow key={attachment.id} attachment={attachment} entryId={entry.id} />
+              <EntryAttachmentRow
+                key={attachment.id}
+                attachment={attachment}
+                entryId={entry.id}
+                isMisaVersion={isMisaVersion}
+              />
             ))}
           </ul>
         ) : (

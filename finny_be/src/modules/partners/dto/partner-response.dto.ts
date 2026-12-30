@@ -8,7 +8,12 @@ import {
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.dto';
-import { IPartnerListItemView, IPartnerView, ISavedPartnerView } from '../partner.view';
+import {
+  IPartnerListItemView,
+  IPartnerView,
+  IPartnerWithSavedAliasView,
+  ISavedPartnerView,
+} from '../partner.view';
 
 /** `IPartnerView` as a class, so Swagger can describe it. */
 export class PartnerResponseDto implements IPartnerView {
@@ -127,7 +132,8 @@ export class PartnerSearchMatchResponseDto implements IPartnerSearchMatch {
     enum: EPartnerSearchMatchField,
     description:
       'MERGED_CODE: the code of a partner merged into this one (UC 4.1 3b). OLD_CODE: a code it ' +
-      'had before a code change (3c). The rest are searched only by whoever may edit partners.',
+      'had before a code change (3c), or of an Excel row it was chosen for (QT-22 b). The rest are ' +
+      'searched only by whoever may edit partners.',
   })
   field!: EPartnerSearchMatchField;
 
@@ -175,4 +181,20 @@ export class SavedPartnerResponseDto extends PartnerResponseDto implements ISave
       'after it (QT-22 f, QT-23 b). Empty when it made none.',
   })
   createdMergeSuggestions!: PartnerSaveMergeSuggestionResponseDto[];
+}
+
+/** `IPartnerWithSavedAliasView` as a class: what "Dùng đối tác này" answers. */
+export class PartnerWithSavedAliasResponseDto
+  extends PartnerResponseDto
+  implements IPartnerWithSavedAliasView
+{
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Cty Minh An',
+    description:
+      'The name typed, added as an alias (QT-22 b). Null when it was not: the partner carries it ' +
+      'already, or it is only a word such as "Công ty TNHH".',
+  })
+  savedAlias!: string | null;
 }

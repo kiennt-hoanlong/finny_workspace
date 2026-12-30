@@ -18,6 +18,14 @@ import { JournalPage } from './journal-page';
 
 const VIEW = [composePermissionCode(EAuditModule.Fin13, EPermissionAction.View)];
 
+/** Whoever may export to MISA as well. */
+const VIEW_AND_EXPORT = [
+  ...VIEW,
+  ...[EPermissionAction.View, EPermissionAction.Export].map((action) =>
+    composePermissionCode(EAuditModule.Fin02, action),
+  ),
+];
+
 const renderPage = () =>
   renderWithProviders(<JournalPage />, { locale: 'vi', route: '/ledger/journal' });
 
@@ -39,7 +47,7 @@ describe('JournalPage', () => {
       await screen.findByRole('heading', { level: 1, name: 'Sổ Nhật ký chung' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Mẫu S03a-DN')).toBeInTheDocument();
-    expect(screen.getByText('Công ty: Mindra')).toBeInTheDocument();
+    expect(screen.getByText('Pháp nhân: Mindra')).toBeInTheDocument();
     expect(
       within(screen.getByRole('navigation', { name: 'Sổ sách' })).getByRole('link', {
         name: 'Nhật ký chung',
@@ -63,6 +71,36 @@ describe('JournalPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
 
     expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+
+  it('offers "In" to everybody who may read the journal, before "Xuất sang MISA" (Figma 1827:348282)', async () => {
+    signInWith(VIEW_AND_EXPORT, mindraFixture);
+    const { unmount } = renderPage();
+    const print = await screen.findByRole('button', { name: 'In' });
+    expect(
+      print.compareDocumentPosition(await screen.findByRole('button', { name: 'Xuất sang MISA' })),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    unmount();
+
+    signInWith(VIEW, mindraFixture);
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'In' })).toBeEnabled();
+  });
+
+  it('closes and exports the MISA version from its head, and lists the exports under the journal (Figma 1680:304637, 1665:224098)', async () => {
+    signInWith(VIEW_AND_EXPORT, mindraFixture);
+    renderWithProviders(<JournalPage />, {
+      locale: 'vi',
+      route: '/ledger/journal',
+      searchParams: '?version=MISA',
+    });
+
+    const close = await screen.findByRole('button', { name: 'Chốt version MISA' });
+    const exportButton = screen.getByRole('button', { name: 'Xuất sang MISA' });
+    expect(exportButton.compareDocumentPosition(close)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const exports = await screen.findByRole('heading', { name: 'Các lần đã xuất sang MISA' });
+    const journal = screen.getByRole('heading', { name: 'Nhật ký chung · Mindra' });
+    expect(journal.compareDocumentPosition(exports)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('warns above the tabs while an incident is open on the books (UC 4.7, 2b)', async () => {

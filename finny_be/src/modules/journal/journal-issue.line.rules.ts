@@ -4,13 +4,17 @@ import {
   EJournalIssueCode,
   EJournalIssueSeverity,
   EManualEntryControl,
+  FOREIGN_AMOUNT_MAX_DIGITS,
+  FOREIGN_AMOUNT_PATTERN,
   IJournalEntryLineInput,
+  JOURNAL_AMOUNT_MAX,
+  JOURNAL_AMOUNT_MAX_DIGITS,
 } from '@finny/shared';
 import {
   findReferenceIssues,
   IReferenceIssueCheck,
+  isKeptOnBooks,
   issueIf,
-  severityOfChoice,
   TLineIssue,
 } from './journal-issue.reference.rules';
 import { findRequirementIssues } from './journal-issue.requirement.rules';
@@ -22,15 +26,15 @@ export interface ILineIssueCheck extends IReferenceIssueCheck {
   /** `undefined`: the company sees no such account. */
   account: IPostingAccount | undefined;
   documentDate: string | null;
-  /** Made by hand and not a reversal: the level "Chặn" of an account holds (QT-68). */
+  /** Made by hand: the level "Chặn" of an account holds (QT-68). */
   isManualBlockApplied: boolean;
 }
 
 type TAmounts = Pick<IJournalEntryLineInput, 'debit' | 'credit'>;
 
-/** QT-04, QT-05: whole dong on one side, the other side at 0. */
+/** QT-04, QT-05: whole dong on one side, the other side at 0. How long the number is, is asked apart. */
 export const isLineAmountValid = ({ debit, credit }: TAmounts): boolean =>
-  [debit, credit].every((amount) => Number.isSafeInteger(amount) && amount >= 0) &&
+  [debit, credit].every((amount) => Number.isInteger(amount) && amount >= 0) &&
   debit > 0 !== credit > 0;
 
 /** `null` when the amounts do not say: both sides, or none. */
@@ -41,25 +45,56 @@ export const sideOfLine = (line: TAmounts): EEntrySide | null => {
   return line.debit > 0 ? EEntrySide.Debit : EEntrySide.Credit;
 };
 
-/** QT-14b (UC 4.2 exception 4a) and QT-68 (exception 4d). */
+/** Bảng 4.2b rows 2, 3 and 10 (BA-Q-090): the digits an amount in dong and a foreign one take. */
+const findAmountLengthIssues = ({ line }: ILineIssueCheck): TLineIssue[] => {
+  const { Error: severity } = EJournalIssueSeverity;
+  return [
+    ...(['debit', 'credit'] as const).flatMap((field) =>
+      issueIf(line[field] > JOURNAL_AMOUNT_MAX, {
+        code: EJournalIssueCode.LineAmountTooLong,
+        severity,
+        field,
+        params: { maxDigits: JOURNAL_AMOUNT_MAX_DIGITS },
+      }),
+    ),
+    ...issueIf(line.foreignAmount !== null && !FOREIGN_AMOUNT_PATTERN.test(line.foreignAmount), {
+      code: EJournalIssueCode.LineForeignAmountTooLong,
+      severity,
+      field: 'foreignAmount',
+      params: { maxDigits: FOREIGN_AMOUNT_MAX_DIGITS },
+    }),
+  ];
+};
+
+/**
+ * QT-14b (UC 4.2 exception 4a) and QT-68 (exception 4d). A line of a posted entry that keeps its
+ * account is asked neither (UC 4.5, 4a).
+ */
 const findAccountIssues = (check: ILineIssueCheck): TLineIssue[] => {
   const { account, isManualBlockApplied } = check;
-  const place = { severity: severityOfChoice(check, 'accountId'), field: 'accountId' };
-  const refuse = (accountCode: string | null, reason: EAccountPostingBlock): TLineIssue => ({
+  if (isKeptOnBooks(check, 'accountId')) {
+    return [];
+  }
+  const place = { severity: EJournalIssueSeverity.Error, field: 'accountId' };
+  const refuse = (
+    reason: EAccountPostingBlock,
+    params: Record<'accountCode' | 'substituteCode', string | null>,
+  ): TLineIssue => ({
     ...place,
     code: EJournalIssueCode.LineAccountNotPostable,
-    params: { accountCode, reason },
+    params: { ...params, reason },
   });
   if (account === undefined) {
     // No reason of FIN-02 says "not of this company": to the company it is an account not in use.
-    return [refuse(null, EAccountPostingBlock.Inactive)];
+    return [refuse(EAccountPostingBlock.Inactive, { accountCode: null, substituteCode: null })];
   }
+  const { code: accountCode, block, substituteCode } = account;
   return [
-    ...(account.block === null ? [] : [refuse(account.code, account.block)]),
+    ...(block === null ? [] : [refuse(block, { accountCode, substituteCode })]),
     ...issueIf(isManualBlockApplied && account.manualControl === EManualEntryControl.Blocked, {
       ...place,
       code: EJournalIssueCode.LineAccountManualBlocked,
-      params: { accountCode: account.code },
+      params: { accountCode },
     }),
   ];
 };
@@ -81,6 +116,7 @@ export const findLineIssues = (check: ILineIssueCheck): TLineIssue[] => {
       code: EJournalIssueCode.LineAmountInvalid,
       severity: EJournalIssueSeverity.Error,
     }),
+    ...findAmountLengthIssues(check),
     ...findAccountIssues(check),
     // Without its account nothing says what the line must name; the account is refused already.
     ...(account === undefined ? [] : findRequirementIssues({ ...check, account })),

@@ -236,6 +236,16 @@ describe('Playground', () => {
       expect(screen.getAllByRole('option')).toHaveLength(12);
     });
 
+    it('has a Select that takes several choices', async () => {
+      render(<Playground />);
+      await userEvent.click(within(getDemo()).getByRole('combobox', { name: 'Nhóm đối tác' }));
+      await userEvent.click(screen.getByRole('option', { name: 'DV Dịch vụ' }));
+      await userEvent.click(screen.getByRole('option', { name: 'TB Thiết bị' }));
+      expect(within(getDemo()).getByRole('status')).toHaveTextContent(
+        'Log: Nhóm đối tác: DV Dịch vụ, TB Thiết bị',
+      );
+    });
+
     it('has an invalid Select', () => {
       render(<Playground />);
       expect(

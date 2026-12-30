@@ -25,6 +25,7 @@ export const DraftEntriesMoreFilters = ({ year }: { year: number }) => {
 
   return (
     <Popover
+      isScrollable
       className={styles.morePanel}
       label={t('drafts.moreFilters')}
       trigger={
@@ -36,6 +37,7 @@ export const DraftEntriesMoreFilters = ({ year }: { year: number }) => {
       <Field>
         <FieldLabel htmlFor={periodId}>{t('drafts.period')}</FieldLabel>
         <Select
+          className={styles.choice}
           id={periodId}
           value={period ?? ''}
           onChange={(event) => {
@@ -53,6 +55,7 @@ export const DraftEntriesMoreFilters = ({ year }: { year: number }) => {
       <Field>
         <FieldLabel htmlFor={statusId}>{t('drafts.status')}</FieldLabel>
         <Select
+          className={styles.choice}
           id={statusId}
           value={status ?? ''}
           onChange={(event) => {

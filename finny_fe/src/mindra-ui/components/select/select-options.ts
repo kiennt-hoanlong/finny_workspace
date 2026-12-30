@@ -81,3 +81,7 @@ export const getSelectTargetIndex = (
   }
   return undefined;
 };
+
+/** The option a list opens on: the one asked for, else the first that can be chosen. */
+export const getStartIndex = (options: ISelectOptionData[], index: number): number =>
+  index < 0 ? (getSelectTargetIndex('Home', options, -1) ?? -1) : index;

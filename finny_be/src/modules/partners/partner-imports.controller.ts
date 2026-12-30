@@ -1,5 +1,5 @@
 import { EAuditModule, EPermissionAction } from '@finny/shared';
-import { IPartnerImportRow } from '@finny/shared';
+import { IPartnerImportRow, IResolvedPartnerImportRow } from '@finny/shared';
 import { Req } from '@nestjs/common';
 import { UseGuards } from '@nestjs/common';
 import {
@@ -31,6 +31,7 @@ import {
   PartnerImportPendingRowResponseDto,
   PartnerImportResponseDto,
   PartnerImportRowResponseDto,
+  ResolvedPartnerImportRowResponseDto,
 } from './dto/partner-import-response.dto';
 import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
 import {
@@ -42,8 +43,10 @@ import { IPartnerImportPendingRowView, IPartnerImportView } from './partner-impo
 import { PartnerImportsService } from './partner-imports.service';
 
 /**
- * UC 4.6. Importing and choosing for a waiting row need the Create cell of FIN-03 (QT-19 c). The
- * body of `POST /partner-imports` may be large: see `PARTNER_IMPORT_MAX_BODY_BYTES`.
+ * UC 4.6. Importing and choosing for a waiting row need the Create cell of FIN-03 (QT-19 c). So do
+ * the reads: the page "Nhập từ Excel" is for the holders of that cell alone, as the rows of a file
+ * tell of people who may not be in the directory. The body of `POST /partner-imports` may be large:
+ * see `PARTNER_IMPORT_MAX_BODY_BYTES`.
  */
 @ApiTags('partner-imports')
 @ApiBearerAuth()
@@ -72,7 +75,7 @@ export class PartnerImportsController {
   }
 
   @ApiEnvelope(PartnerImportResponseDto, { paginated: true })
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Get()
   findAll(@Query() query: PartnerImportQueryDto): Promise<PaginatedResult<IPartnerImportView>> {
     return this.imports.findAll(query);
@@ -80,7 +83,7 @@ export class PartnerImportsController {
 
   @ApiEnvelope(PartnerImportResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND)
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerImportView> {
     return this.imports.findOne(id);
@@ -88,7 +91,7 @@ export class PartnerImportsController {
 
   @ApiEnvelope(PartnerImportRowResponseDto, { paginated: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Get(':id/rows')
   findRows(
     @Param('id', ParseUUIDPipe) id: string,
@@ -100,7 +103,7 @@ export class PartnerImportsController {
 
   @ApiEnvelope(PartnerImportRowResponseDto, { paginated: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Get(':id/assigned-codes')
   findAssignedCodes(
     @Param('id', ParseUUIDPipe) id: string,
@@ -110,16 +113,32 @@ export class PartnerImportsController {
     return this.imports.findAssignedCodes(id, query, actor.id);
   }
 
-  /** Not paged: an import has at most 5000 rows. */
+  /** QT-28 d: the rows whose partner was added without the bank account they give. */
+  @ApiEnvelope(PartnerImportRowResponseDto, { paginated: true })
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
+  @Get(':id/account-notes')
+  findAccountNotes(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: PartnerImportRowQueryDto,
+    @CurrentUser() actor: IAuthUser,
+  ): Promise<PaginatedResult<IPartnerImportRow>> {
+    return this.imports.findAccountNotes(id, query, actor.id);
+  }
+
+  /**
+   * "Tải tệp lỗi" (step 7). A person's numbers come in full to who uploaded the file and to the
+   * holders of the Update cell. Not paged: an import has at most 5000 rows.
+   */
   @ApiEnvelope(PartnerImportRowResponseDto, { isArray: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Get(':id/error-rows')
   findErrorRows(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() actor: IAuthUser,
   ): Promise<IPartnerImportRow[]> {
-    return this.imports.findErrorRows(id, actor.id);
+    return this.imports.findErrorRows(id, actor);
   }
 }
 
@@ -141,7 +160,7 @@ export class PartnerImportRowsController {
   ) {}
 
   @ApiEnvelope(PartnerImportPendingRowResponseDto, { paginated: true })
-  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
   @Get('pending')
   findPending(
     @Query() query: PartnerImportPendingRowQueryDto,
@@ -150,10 +169,11 @@ export class PartnerImportRowsController {
   }
 
   /**
-   * Answers with the row decided. 409 when it no longer waits, or its partner is inactive.
+   * Answers with the row decided. 409 when it no longer waits, or its partner is inactive. Also
+   * when "Không phải, thêm đối tác mới" finds the code of the row taken: the row still waits (6c).
    * `reactivate` also needs the Delete cell: only that cell makes a partner active again (QT-22 g).
    */
-  @ApiEnvelope(PartnerImportRowResponseDto)
+  @ApiEnvelope(ResolvedPartnerImportRowResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @HttpCode(HttpStatus.OK)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Create)
@@ -164,7 +184,7 @@ export class PartnerImportRowsController {
     @CurrentUser() actor: IAuthUser,
     @Req() request: TPartnerAccessRequest,
     @AuditContext() context: IAuditContext,
-  ): Promise<IPartnerImportRow> {
+  ): Promise<IResolvedPartnerImportRow> {
     if (dto.reactivate === true) {
       await this.access.assert(request, actor, EPermissionAction.Delete);
     }

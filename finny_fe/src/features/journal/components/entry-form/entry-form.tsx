@@ -1,11 +1,13 @@
-import { ACCOUNTING_PATH } from '../../config';
+import { JOURNAL_DRAFTS_PATH } from '../../config';
 import { CreateOnlyNotice, EntryFormActions } from './entry-form-actions';
 import { JournalEntryForm } from './journal-entry-form';
 
 import type { IAccountingLookups } from '@finny/shared';
+import type { ReactNode } from 'react';
 
 import type { TEntryFormValues } from '../../form-schemas';
 import type { IAttachmentFile } from '../pickers';
+import type { TEntryLockedField } from './general-info-card';
 import type { TEntrySaveIntent, TEntrySaving } from './use-entry-save';
 
 interface IEntryFormProps {
@@ -17,9 +19,15 @@ interface IEntryFormProps {
    * before the save is done, and the edit page then closes the form while the save still leads on.
    */
   saving: TEntrySaving;
+  /** The draft it is the form of; left out for a new entry. */
+  draftId?: string;
   /** The files the draft already has. */
   initialFiles?: IAttachmentFile[];
-  /** Where "Hủy" leads: the page of the draft, or "Kế toán" for a new entry. */
+  /** Boxes kept as the draft has them. */
+  lockedFields?: readonly TEntryLockedField[];
+  /** At the top of the form: what is to be known of this draft. */
+  notice?: ReactNode;
+  /** Where "Hủy" leads: the page of the draft, or the list of drafts for a new entry. */
   cancelTo?: string;
 }
 
@@ -31,20 +39,30 @@ export const EntryForm = ({
   lookups,
   defaultValues,
   saving,
+  draftId,
   initialFiles,
-  cancelTo = ACCOUNTING_PATH,
+  lockedFields,
+  notice,
+  cancelTo = JOURNAL_DRAFTS_PATH,
 }: IEntryFormProps) => (
   <JournalEntryForm<TEntrySaveIntent>
     defaultValues={defaultValues}
+    draftId={draftId}
     initialFiles={initialFiles}
     isSaving={saving.isSaving}
+    lockedFields={lockedFields}
     lookups={lookups}
-    notice={<CreateOnlyNotice />}
     onSave={saving.save}
     saveError={saving.error}
     submitIntent="draft"
-    renderActions={({ save, isBusy }) => (
-      <EntryFormActions cancelTo={cancelTo} isBusy={isBusy} onSaveAndPost={save('post')} />
+    notice={
+      <>
+        <CreateOnlyNotice />
+        {notice}
+      </>
+    }
+    renderActions={({ save, ...waiting }) => (
+      <EntryFormActions cancelTo={cancelTo} onSaveAndPost={save('post')} {...waiting} />
     )}
   />
 );

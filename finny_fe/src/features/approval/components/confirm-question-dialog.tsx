@@ -16,7 +16,7 @@ interface IConfirmQuestionDialogProps {
   question: string;
   /** What follows, under the question. */
   consequence?: string;
-  /** Names the deed: "Ngừng dùng", "Xóa", "Xác nhận", "Rút yêu cầu". */
+  /** Names the deed: "Ngừng dùng", "Xóa", "Xác nhận", "Rút đề nghị". */
   confirmLabel: string;
   /** The way out; "Không" unless the question is about leaving typed data ("Ở lại"). */
   cancelLabel?: string;

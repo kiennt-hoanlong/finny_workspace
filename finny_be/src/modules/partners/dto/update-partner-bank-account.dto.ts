@@ -17,7 +17,11 @@ export class UpdatePartnerBankAccountDto
   )
   implements IUpdatePartnerBankAccountInput
 {
-  @ApiPropertyOptional({ description: 'An account made inactive stops being the default.' })
+  @ApiPropertyOptional({
+    description:
+      'An account made inactive stops being the default. One made active again becomes it on a ' +
+      'partner without a default.',
+  })
   @OptionalNotNull()
   @IsBoolean()
   isActive?: boolean;
@@ -25,8 +29,10 @@ export class UpdatePartnerBankAccountDto
   @ApiPropertyOptional({
     format: 'date-time',
     description:
-      'The updatedAt the page read. Someone saved the record since: 409 CHANGED_SINCE_READ, ' +
-      'nothing saved. Left out: no check.',
+      'The updatedAt the page read. Someone else saved the account since: 409 RECORD_CHANGED; ' +
+      'the caller did: 409 RECORD_CHANGED_BY_YOU, but their own save sent again is answered as ' +
+      'saved. A flag alone, moved already by someone else: 409 DONE_BY_SOMEONE_ELSE. Left out: ' +
+      'no check.',
   })
   @OptionalNotNull()
   @IsISO8601({ strict: true })

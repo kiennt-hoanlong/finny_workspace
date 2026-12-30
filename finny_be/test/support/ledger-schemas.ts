@@ -2,12 +2,16 @@ import {
   EEntrySide,
   ELedgerPartyKind,
   IAccountLedger,
+  IAccountLedgerPrint,
   IBalanceRowFigures,
   ILedgerRange,
   IPartyBalances,
+  IPartyBalancesPrint,
   ITrialBalance,
+  ITrialBalancePrint,
 } from '@finny/shared';
 import { z } from 'zod';
+import { misaStandingSchema, printHeadShape } from './journal-read-schemas';
 import { codedRefSchema } from './schemas';
 
 /**
@@ -60,17 +64,33 @@ export const accountLedgerSchema = z.strictObject({
         .strictObject({
           currencyCode: z.string(),
           amount: decimalSchema,
-          exchangeRate: decimalSchema,
+          exchangeRate: decimalSchema.nullable(),
         })
         .nullable(),
       payrollMasked: z.boolean(),
+      misa: misaStandingSchema.nullable(),
     }),
   ),
   lineCount: z.number().int().nonnegative(),
   totalDebit: dongSchema,
   totalCredit: dongSchema,
   closingBalance: sidedAmountSchema.nullable(),
+  includesHiddenPay: z.boolean(),
 }) satisfies z.ZodType<IAccountLedger>;
+
+export const accountLedgerPrintSchema = z.strictObject({
+  ...printHeadShape,
+  ledger: accountLedgerSchema,
+  filters: z.strictObject({
+    partner: codedRefSchema.nullable(),
+    employee: codedRefSchema.nullable(),
+    department: codedRefSchema.nullable(),
+    project: codedRefSchema.nullable(),
+    expenseItem: codedRefSchema.nullable(),
+    fundSource: codedRefSchema.nullable(),
+  }),
+  hasOpenPeriod: z.boolean(),
+}) satisfies z.ZodType<IAccountLedgerPrint>;
 
 const sixOf = <TFigure extends z.ZodType>(figure: TFigure) => ({
   openingDebit: figure,
@@ -107,3 +127,15 @@ export const partyBalancesSchema = z.strictObject({
   ),
   total: rowFiguresSchema,
 }) satisfies z.ZodType<IPartyBalances>;
+
+export const trialBalancePrintSchema = z.strictObject({
+  ...printHeadShape,
+  balance: trialBalanceSchema,
+  hasOpenPeriod: z.boolean(),
+}) satisfies z.ZodType<ITrialBalancePrint>;
+
+export const partyBalancesPrintSchema = z.strictObject({
+  ...printHeadShape,
+  balances: partyBalancesSchema,
+  hasOpenPeriod: z.boolean(),
+}) satisfies z.ZodType<IPartyBalancesPrint>;

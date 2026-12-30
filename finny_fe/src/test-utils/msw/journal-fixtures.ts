@@ -17,11 +17,13 @@ import {
   EMissingAttachmentReason,
   EPostingSuggestionKind,
   EReconciliationRunKind,
+  PROJECT_COST_ITEM_CODE,
 } from '@finny/shared';
 
 import type {
   IAccountingLookups,
   IAccountingOverview,
+  IBookFilterLookups,
   IBookRate,
   ICashFlowLine,
   ICreateJournalEntryInput,
@@ -71,6 +73,7 @@ const emptyCopyLine: Omit<TJournalEntryCopyLine, 'lineNo' | 'account'> = {
 const emptyLine = {
   ...emptyCopyLine,
   suggestedBookRate: null,
+  isDeductible: null,
   roundingAdjusted: false,
   payrollMasked: false,
 };
@@ -176,9 +179,7 @@ const toLineInput = (line: IJournalEntryLine): IJournalEntryLineInput => ({
   fundSourceId: line.fundSource?.id ?? null,
   dueDate: line.dueDate,
   foreignAmount: line.foreignAmount,
-  lineExchangeRate: line.lineExchangeRate,
   rateType: line.rateType,
-  rateOverrideReason: line.rateOverrideReason,
 });
 
 /** What the form sends to make `journalEntryFixture`. */
@@ -191,7 +192,6 @@ export const journalEntryInputFixture: IJournalEntryInput & ICreateJournalEntryI
   expectedDocumentNumber: journalEntryFixture.expectedDocumentNumber,
   description: journalEntryFixture.description,
   currencyCode: ACCOUNTING_CURRENCY,
-  exchangeRate: journalEntryFixture.exchangeRate,
   templateId: null,
   inputMode: EJournalEntryInputMode.Line,
   lines: [rentLine, bankLine].map(toLineInput),
@@ -325,7 +325,9 @@ export const journalEntryDetailFixture: IJournalEntryDetail = {
   needsMisaReexport: false,
   related: [],
   payrollImport: null,
+  entryImport: null,
   allowedActions: [
+    EJournalEntryAction.Print,
     EJournalEntryAction.Duplicate,
     EJournalEntryAction.EditDraft,
     EJournalEntryAction.DeleteDraft,
@@ -350,10 +352,11 @@ export const postedJournalEntryDetailFixture: IJournalEntryDetail = {
     },
   ],
   payrollImport: null,
+  entryImport: null,
   allowedActions: [EJournalEntryAction.Print, EJournalEntryAction.Duplicate],
 };
 
-/** What Mindra chooses from: dong and dollars, two bank accounts, one project with two items. */
+/** What Mindra chooses from: dong and dollars, two bank accounts, a project with two items. */
 export const accountingLookupsFixture: IAccountingLookups = {
   documentTypes: [
     { id: 'dt-pkt', code: 'PKT', name: 'Phiếu kế toán' },
@@ -389,6 +392,14 @@ export const accountingLookupsFixture: IAccountingLookups = {
       isDeductible: true,
     },
     { ...rentItem, parentId: 'ei-office', level: 2, isDeductible: true },
+    {
+      id: 'ei-project',
+      code: PROJECT_COST_ITEM_CODE,
+      name: 'Chi phí cho dự án',
+      parentId: null,
+      level: 1,
+      isDeductible: true,
+    },
   ],
   projects: [
     {
@@ -396,10 +407,11 @@ export const accountingLookupsFixture: IAccountingLookups = {
       code: 'DA001',
       name: 'Ocean Park',
       subItems: [
-        { id: 'pji-1', code: 'HM01', name: 'Thiết kế' },
-        { id: 'pji-2', code: 'HM02', name: 'Thi công' },
+        { id: 'pji-1', code: 'HM01', name: 'Thiết kế', isDeductible: true },
+        { id: 'pji-2', code: 'HM02', name: 'Thi công', isDeductible: true },
       ],
     },
+    { id: 'pj-sky', code: 'DA002', name: 'Sky Garden', subItems: [] },
   ],
   // A few lines of B03, as in the designs of "Dòng tiền": the totals are listed, never chosen.
   cashFlowIndicators: [
@@ -415,6 +427,31 @@ export const accountingLookupsFixture: IAccountingLookups = {
     { id: 'cfi-22', code: '22', name: 'Tiền thu từ thanh lý, nhượng bán TSCĐ', isTotal: false },
     { id: 'cfi-34', code: '34', name: 'Tiền trả nợ gốc vay', isTotal: false },
   ],
+};
+
+/** What the filters of the books of Mindra offer: each catalogue has a row out of use. */
+export const bookFilterLookupsFixture: IBookFilterLookups = {
+  documentTypes: [
+    { id: 'dt-pkt', code: 'PKT', name: 'Phiếu kế toán', isInUse: true },
+    { id: 'dt-old', code: 'PTC', name: 'Phiếu thu cũ', isInUse: false },
+  ],
+  departments: [
+    { id: 'd-ktoan', code: 'KT', name: 'Phòng Kế toán', isInUse: true },
+    { id: 'd-old', code: 'TKE', name: 'Phòng Thiết kế', isInUse: false },
+  ],
+  expenseItems: [
+    { id: 'ei-office', code: 'CP010', name: 'Chi phí văn phòng', isInUse: true },
+    { id: 'ei-old', code: 'CP090', name: 'Chi phí in ấn', isInUse: false },
+  ],
+  projects: [
+    { id: 'pj-ocean', code: 'DA001', name: 'Ocean Park', isInUse: true },
+    { id: 'pj-old', code: 'DA000', name: 'Hoa Lư', isInUse: false },
+  ],
+  cashSources: [
+    { ...fundSource, isInUse: true },
+    { id: 'fs-old', code: 'OLD-HL', name: 'Tiền gửi cũ', isInUse: false },
+  ],
+  authors: [{ id: 'u-kt', name: 'Nguyễn Minh Khoa' }, author],
 };
 
 export const employeeLookupFixture: IEmployeeLookup[] = [

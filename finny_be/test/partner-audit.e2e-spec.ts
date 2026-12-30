@@ -25,11 +25,11 @@ import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   bankSchema,
   createPartnerMergeSuggestionResultSchema,
-  partnerBankAccountSchema,
   partnerCodeChangeSchema,
   partnerGroupSchema,
   partnerImportSchema,
   partnerSchema,
+  savedPartnerBankAccountSchema,
 } from './support/schemas';
 
 const { Partner, PartnerAlias, PartnerBankAccount, PartnerCodeChange, PartnerGroup } =
@@ -115,7 +115,8 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
     const group = partnerGroupSchema.parse(
       (await post('/partner-groups', { code: 'VPP', name: 'Văn phòng phẩm' })).data,
     );
-    expect((await patch(`/partner-groups/${group.id}`, { name: 'VP phẩm' })).status).toBe(200);
+    const renamed = { name: 'VP phẩm', expectedUpdatedAt: group.updatedAt };
+    expect((await patch(`/partner-groups/${group.id}`, renamed)).status).toBe(200);
     const partner = await create({ code: 'KH-01', name: 'Cty Sao Mai', groupIds: [group.id] });
     const path = `/partners/${partner.id}`;
     expect((await patch(path, { name: 'Cty Sao Mai Việt Nam' })).status).toBe(200);
@@ -128,7 +129,7 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
       .array()
       .parse((await app.api.get('/banks', { token: accountant.accessToken })).data);
     const addAccount = async (accountNo: string, isDefault: boolean) =>
-      partnerBankAccountSchema.parse(
+      savedPartnerBankAccountSchema.parse(
         (
           await post(`${path}/bank-accounts`, {
             bankId: bank?.id,
@@ -192,7 +193,7 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
         branch,
       });
       expect(reply.status).toBe(201);
-      return partnerBankAccountSchema.parse(reply.data);
+      return savedPartnerBankAccountSchema.parse(reply.data);
     };
     const vietcombank = await addAccount('VCB', '0011004567890', 'Hà Nội');
     const techcombank = await addAccount('TCB', '19034567890123', null);
@@ -248,12 +249,12 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
     const reply = await post(`/partners/${mueller.id}/bank-accounts`, {
       bankId: foreign.id,
       foreignBank: { name: ' Deutsche Bank ', swiftCode: 'deut deff' },
-      accountNo: 'de89 3704 0044 0532 0130 00',
+      accountNo: 'de89370400440532013000',
       accountHolder: 'MUELLER GMBH',
     });
 
     expect(reply.status).toBe(201);
-    const account = partnerBankAccountSchema.parse(reply.data);
+    const account = savedPartnerBankAccountSchema.parse(reply.data);
     expect(await lines({ objectType: PartnerBankAccount })).toMatchObject([
       {
         action: Create,
@@ -379,7 +380,7 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
     const [bank] = bankSchema
       .array()
       .parse((await app.api.get('/banks', { token: accountant.accessToken })).data);
-    const account = partnerBankAccountSchema.parse(
+    const account = savedPartnerBankAccountSchema.parse(
       (
         await post(`/partners/${merged.id}/bank-accounts`, {
           bankId: bank?.id,
@@ -443,7 +444,7 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
             [EPartnerImportColumn.Name]: 'Công ty Hàng 2',
             [EPartnerImportColumn.Kind]: 'Tổ chức',
             [EPartnerImportColumn.TaxCode]: '0300000002',
-            [EPartnerImportColumn.IsCustomer]: 'x',
+            [EPartnerImportColumn.IsCustomer]: 'Có',
           },
         },
       ],

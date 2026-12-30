@@ -1,0 +1,15 @@
+/* Column widths of Figma 1680:304636; the longest label fits its column. */
+.state {
+  width: 6.5rem;
+}
+
+.label {
+  width: 12.5rem;
+}
+
+.labels {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mindra-space-1);
+}

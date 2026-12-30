@@ -19,6 +19,7 @@ import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
+import { detectDocumentType } from '../../storage/document-type';
 import { FileStorageService } from '../../storage/file-storage.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
@@ -29,6 +30,7 @@ import {
   DISCREPANCY_PERIOD_SELECT,
   GROUP_RUN_SELECT,
   LINE_SELECT,
+  mergeLines,
   RUN_SELECT,
   TLineRow,
   toDiscrepancy,
@@ -41,6 +43,9 @@ import { IJournalAttachmentFile } from './journal-attachments.service';
 
 const { Open } = EDiscrepancyStatus;
 
+/** Of a workbook, which a browser does not show: it saves the file. */
+const UNSHOWN_CONTENT_TYPE = 'application/octet-stream';
+
 /**
  * QT-58: the open lines of one period, account and party are one row, shown by the line of the
  * newest run. The tab counts these rows, and so does the "Kế toán" page.
@@ -52,6 +57,31 @@ const newestOpenLines = (companyId: string): Prisma.Sql => Prisma.sql`
   WHERE "open"."companyId" = ${companyId} AND "open"."status"::text = ${Open}
   ORDER BY "open"."periodId", "open"."accountId", "open"."partyKey",
     "found_by"."startedAt" DESC, "open"."id"`;
+
+/**
+ * "Che dòng lương" (UC 4.13): what someone who does not see pay gets as one row, the lines of the
+ * employees of one period and account. Each run has its own; the open ones are already one line for
+ * each employee, of whichever run is the newest.
+ */
+const EMPLOYEES_OF_A_RUN = Prisma.sql`concat_ws('|', "line"."runId", "line"."periodId", "line"."accountId")`;
+const EMPLOYEES_STILL_OPEN = Prisma.sql`concat_ws('|', "line"."periodId", "line"."accountId")`;
+
+/** Which lines a table shows, on `"line"`, and what puts those of the employees in one row. */
+interface ITableRows {
+  condition: Prisma.Sql;
+  employeesKey: Prisma.Sql;
+}
+
+const openRowsOf = (companyId: string): ITableRows => ({
+  condition: Prisma.sql`"line"."id" IN (${newestOpenLines(companyId)})`,
+  employeesKey: EMPLOYEES_STILL_OPEN,
+});
+
+/** The same value for the lines of one row. */
+const rowKeyOf = ({ employeesKey }: ITableRows, seesPay: boolean): Prisma.Sql =>
+  seesPay
+    ? Prisma.sql`"line"."id"`
+    : Prisma.sql`CASE WHEN "line"."employeeId" IS NULL THEN "line"."id" ELSE ${employeesKey} END`;
 
 /** What the screens of UC 4.13 read (routes 7.1, 7.2, 7.3 and 7.7). Reading changes nothing. */
 @Injectable()
@@ -102,12 +132,12 @@ export class BalanceReconciliationReadService {
     const companyId = workingCompanyOf(user);
     const run = await this.findRun(companyId, id);
     const seesPay = await this.seesPay(user, companyId);
-    const lines =
+    const condition =
       list === ERunDiscrepancyList.Found
         ? Prisma.sql`"line"."runId" = ${id}`
         : Prisma.sql`"line"."closedByRunId" = ${id}`;
     const [found, periods] = await Promise.all([
-      this.findLines(lines, page, seesPay),
+      this.findRows({ condition, employeesKey: EMPLOYEES_OF_A_RUN }, page, seesPay),
       this.prisma.accountingPeriod.findMany({
         where: { companyId, balanceDiscrepancies: { some: { runId: id, status: Open } } },
         orderBy: { startDate: 'asc' },
@@ -115,7 +145,7 @@ export class BalanceReconciliationReadService {
       }),
     ]);
     const { items, meta } = this.toPage(
-      found.rows.map((line) => toDiscrepancy(line, seesPay)),
+      found.rows.map((lines) => toDiscrepancy(mergeLines(lines), seesPay)),
       found.total,
       page,
     );
@@ -134,27 +164,26 @@ export class BalanceReconciliationReadService {
   ): Promise<PaginatedResult<IOpenDiscrepancyGroup>> {
     const companyId = workingCompanyOf(user);
     const seesPay = await this.seesPay(user, companyId);
-    const { rows, total } = await this.findLines(
-      Prisma.sql`"line"."id" IN (${newestOpenLines(companyId)})`,
-      page,
-      seesPay,
-    );
-    const firstRuns = await this.findFirstRuns(companyId, rows);
-    const groups = rows.map((line) =>
-      toOpenGroup(line, firstRuns.get(composeDiscrepancyKey(line)) ?? line.run, seesPay),
-    );
+    const { rows, total } = await this.findRows(openRowsOf(companyId), page, seesPay);
+    const firstRunOf = await this.findFirstRuns(companyId, rows);
+    const groups = rows.map((lines) => {
+      const row = mergeLines(lines);
+      return toOpenGroup(row, firstRunOf(lines) ?? row.run, seesPay);
+    });
     return this.toPage(groups, total, page);
   }
 
   /** What the "Kế toán" page shows: the last run that ended, and `meta.total` of route 7.3. */
-  async readOverview(companyId: string): Promise<IAccountingOverviewReconciliation> {
+  async readOverview(user: IAuthUser): Promise<IAccountingOverviewReconciliation> {
+    const companyId = workingCompanyOf(user);
+    const seesPay = await this.seesPay(user, companyId);
     const [lastRun, openDiscrepancyCount] = await Promise.all([
       this.prisma.balanceReconciliationRun.findFirst({
         where: { companyId, finishedAt: { not: null } },
         orderBy: { finishedAt: 'desc' },
         select: { kind: true, finishedAt: true },
       }),
-      this.countLines(Prisma.sql`"line"."id" IN (${newestOpenLines(companyId)})`),
+      this.countRows(openRowsOf(companyId), seesPay),
     ]);
     const finishedAt = lastRun?.finishedAt ?? null;
     return {
@@ -177,13 +206,13 @@ export class BalanceReconciliationReadService {
     const row = await this.prisma.balanceDiscrepancyAttachment.findFirst({
       where: { id: attachmentId, discrepancyId, discrepancy: { companyId } },
       select: {
-        storedFile: { select: { id: true, storageKey: true, fileName: true, contentType: true } },
+        storedFile: { select: { id: true, storageKey: true, fileName: true } },
       },
     });
     if (row === null) {
       throw reconciliationErrors.attachmentNotFound();
     }
-    const { id, storageKey, fileName, contentType } = row.storedFile;
+    const { id, storageKey, fileName } = row.storedFile;
     const bytes = await this.storage.read(storageKey);
     await this.prisma.$transaction((tx) =>
       this.auditLog.record(tx, audit, {
@@ -195,7 +224,7 @@ export class BalanceReconciliationReadService {
         after: { discrepancyId, attachmentId, fileName },
       }),
     );
-    return { bytes, fileName, contentType };
+    return { bytes, fileName, contentType: detectDocumentType(bytes) ?? UNSHOWN_CONTENT_TYPE };
   }
 
   private async findRun(companyId: string, id: string) {
@@ -210,64 +239,78 @@ export class BalanceReconciliationReadService {
   }
 
   /**
-   * A page of the lines `condition` picks (on `"line"`), with how many there are: by period, then
-   * account, the balance of the account itself before those of its parties. Someone who does not
-   * see pay gets the lines of the employees in no order that would tell whose they are.
+   * A page of the rows of a table, each with the lines it shows, and how many rows there are: by
+   * period, then account, the balance of the account itself before those of its parties. A row has
+   * one line, but that of the employees of an account for someone who does not see pay: it has them
+   * all, in no order that would tell whose they are.
    */
-  private async findLines(
-    condition: Prisma.Sql,
+  private async findRows(
+    table: ITableRows,
     page: number,
     seesPay: boolean,
-  ): Promise<{ rows: TLineRow[]; total: number }> {
-    const [ids, total] = await Promise.all([
-      this.prisma.$queryRaw<{ id: string }[]>`
-        SELECT "line"."id"
+  ): Promise<{ rows: TLineRow[][]; total: number }> {
+    const [found, total] = await Promise.all([
+      this.prisma.$queryRaw<{ lineIds: string[] }[]>`
+        SELECT array_agg("line"."id" ORDER BY "line"."id") AS "lineIds"
         FROM "balance_discrepancies" AS "line"
         JOIN "accounting_periods" AS "period" ON "period"."id" = "line"."periodId"
         JOIN "accounts" AS "account" ON "account"."id" = "line"."accountId"
         LEFT JOIN "partners" AS "partner" ON "partner"."id" = "line"."partnerId"
         LEFT JOIN "employees" AS "employee" ON "employee"."id" = "line"."employeeId"
-        WHERE ${condition}
-        ORDER BY "period"."startDate", "account"."code", "line"."partyKey" <> '-',
-          "partner"."code", ${seesPay ? Prisma.sql`"employee"."code",` : Prisma.empty} "line"."id"
+        WHERE ${table.condition}
+        GROUP BY ${rowKeyOf(table, seesPay)}
+        ORDER BY min("period"."startDate"), min("account"."code"),
+          bool_or("line"."partyKey" <> '-'), min("partner"."code"),
+          ${seesPay ? Prisma.sql`min("employee"."code"),` : Prisma.empty} min("line"."id")
         LIMIT ${ADMIN_LIST_PAGE_SIZE} OFFSET ${(page - 1) * ADMIN_LIST_PAGE_SIZE}`,
-      this.countLines(condition),
+      this.countRows(table, seesPay),
     ]);
-    const rows = await this.prisma.balanceDiscrepancy.findMany({
-      where: { id: { in: ids.map(({ id }) => id) } },
+    const lines = await this.prisma.balanceDiscrepancy.findMany({
+      where: { id: { in: found.flatMap(({ lineIds }) => lineIds) } },
       select: LINE_SELECT,
     });
-    const byId = new Map(rows.map((row) => [row.id, row]));
-    return { rows: ids.flatMap(({ id }) => byId.get(id) ?? []), total };
+    const byId = new Map(lines.map((line) => [line.id, line]));
+    const rows = found.map(({ lineIds }) => lineIds.flatMap((id) => byId.get(id) ?? []));
+    return { rows: rows.filter((row) => row.length > 0), total };
   }
 
-  private async countLines(condition: Prisma.Sql): Promise<number> {
+  private async countRows(table: ITableRows, seesPay: boolean): Promise<number> {
     const [row] = await this.prisma.$queryRaw<{ total: number }[]>`
-      SELECT count(*)::integer AS "total" FROM "balance_discrepancies" AS "line"
-      WHERE ${condition}`;
+      SELECT count(DISTINCT ${rowKeyOf(table, seesPay)})::integer AS "total"
+      FROM "balance_discrepancies" AS "line"
+      WHERE ${table.condition}`;
     return row?.total ?? 0;
   }
 
-  /** The oldest run with a line still open, for each row of the page. */
-  private async findFirstRuns(companyId: string, lines: readonly TLineRow[]) {
+  /** The oldest run with a line still open, for a row of the page. */
+  private async findFirstRuns(
+    companyId: string,
+    rows: readonly TLineRow[][],
+  ): Promise<(lines: readonly TLineRow[]) => TLineRow['run'] | undefined> {
     const open =
-      lines.length === 0
+      rows.length === 0
         ? []
         : await this.prisma.balanceDiscrepancy.findMany({
             where: {
               companyId,
               status: Open,
-              OR: lines.map(({ periodId, accountId, partyKey }) => ({
-                periodId,
-                accountId,
-                partyKey,
-              })),
+              OR: rows.flatMap(([line, ...others]) => {
+                if (line === undefined) {
+                  return [];
+                }
+                const { periodId, accountId, partyKey } = line;
+                return others.length === 0
+                  ? { periodId, accountId, partyKey }
+                  : { periodId, accountId, employeeId: { not: null } };
+              }),
             },
-            orderBy: { run: { startedAt: 'desc' } },
+            orderBy: { run: { startedAt: 'asc' } },
             select: GROUP_RUN_SELECT,
           });
-    // The last one set wins: the oldest.
-    return new Map(open.map((line) => [composeDiscrepancyKey(line), line.run]));
+    return (lines) => {
+      const keys = new Set(lines.map(composeDiscrepancyKey));
+      return open.find((line) => keys.has(composeDiscrepancyKey(line)))?.run;
+    };
   }
 
   private async seesPay(user: IAuthUser, companyId: string): Promise<boolean> {

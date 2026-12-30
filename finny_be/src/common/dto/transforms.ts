@@ -16,6 +16,10 @@ export const trimTextOrNull = ({ value }: { value: unknown }): unknown => {
   return trimmed === '' ? null : trimmed;
 };
 
+/** A key of a query string that may be given more than once: a list, even of one. */
+export const toList = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? [value] : value;
+
 /** A flag in a query string: `true` and `false` become booleans. */
 export const parseBooleanFlag = ({ value }: { value: unknown }): unknown => {
   if (value === 'true') {

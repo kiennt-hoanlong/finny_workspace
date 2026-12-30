@@ -5,55 +5,57 @@ import type { Control } from 'react-hook-form';
 import type { TEntryFormValues } from '../../form-schemas';
 
 /**
- * Everything the form holds, read again on each change: the totals, the preview and the sentences
- * of a refused save are all worked out of it.
+ * What the form holds besides its rows, read again on each change: the preview and the sentences of
+ * a refused save are worked out of it.
  */
-export const useEntryValues = (control: Control<TEntryFormValues>): TEntryFormValues => {
+export const useEntryValues = (
+  control: Control<TEntryFormValues>,
+): Omit<TEntryFormValues, 'lines' | 'pairs'> => {
   const [
     postingDate,
     documentDate,
     documentTypeId,
+    savedType,
+    isTypeStopped,
     documentNumberSource,
     documentNumber,
     description,
     currencyCode,
-    exchangeRate,
     template,
     inputMode,
-    lines,
-    pairs,
     chosenCashFlowLineIds,
+    isDueDateSetOnPosting,
   ] = useWatch({
     control,
     name: [
       'postingDate',
       'documentDate',
       'documentTypeId',
+      'savedType',
+      'isTypeStopped',
       'documentNumberSource',
       'documentNumber',
       'description',
       'currencyCode',
-      'exchangeRate',
       'template',
       'inputMode',
-      'lines',
-      'pairs',
       'chosenCashFlowLineIds',
+      'isDueDateSetOnPosting',
     ],
   });
   return {
     postingDate,
     documentDate,
     documentTypeId,
+    savedType,
+    isTypeStopped,
     documentNumberSource,
     documentNumber,
     description,
     currencyCode,
-    exchangeRate,
     template,
     inputMode,
-    lines,
-    pairs,
     chosenCashFlowLineIds,
+    isDueDateSetOnPosting,
   };
 };

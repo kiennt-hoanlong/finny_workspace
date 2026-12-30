@@ -1,8 +1,12 @@
 import {
+  EPartnerImportAccountFault,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerKind,
   IPartnerImportRowReasonDetail,
+  parseWaitingPartnerImportFlag,
+  PARTNER_CODE_MAX_LENGTH,
+  PARTNER_EMAIL_MAX_LENGTH,
   PARTNER_GROUPS_MAX,
   PARTNER_NAME_MAX_LENGTH,
   TPartnerImportCells,
@@ -23,7 +27,7 @@ const row = (change: TPartnerImportCells = {}): TPartnerImportCells => ({
   [EPartnerImportColumn.Name]: 'Công ty CP In Hoa Sen',
   [EPartnerImportColumn.Kind]: 'Tổ chức',
   [EPartnerImportColumn.TaxCode]: '0108765432',
-  [EPartnerImportColumn.IsCustomer]: 'x',
+  [EPartnerImportColumn.IsCustomer]: 'Có',
   ...change,
 });
 
@@ -49,15 +53,15 @@ describe('import row rules (UC 4.6 step 4a)', () => {
         [EPartnerImportColumn.IsForeign]: 'không',
         [EPartnerImportColumn.TaxCode]: '001085012345',
         [EPartnerImportColumn.IsCustomer]: 'Có',
-        [EPartnerImportColumn.IsSupplier]: 'x',
+        [EPartnerImportColumn.IsSupplier]: ' CÓ ',
         [EPartnerImportColumn.Email]: ' An.Nguyen@Example.com ',
         [EPartnerImportColumn.Phone]: '0912 345 678',
-        [EPartnerImportColumn.ReceivableCreditDays]: '30',
+        [EPartnerImportColumn.ReceivableCreditDays]: '030',
         [EPartnerImportColumn.PayableCreditDays]: '0',
         [EPartnerImportColumn.IdentityNo]: '0010 8501 2345',
         [EPartnerImportColumn.GroupCodes]: 'NCC-VT, KH-LE, NCC-VT,',
         [EPartnerImportColumn.BankShortName]: 'VIETCOMBANK',
-        [EPartnerImportColumn.BankAccountNo]: '0011 0045 67890',
+        [EPartnerImportColumn.BankAccountNo]: ' minhan6868 ',
         [EPartnerImportColumn.BankAccountHolder]: 'NGUYEN VAN AN',
       },
       catalogues,
@@ -82,10 +86,14 @@ describe('import row rules (UC 4.6 step 4a)', () => {
       groupIds: ['group-vt', 'group-le'],
       note: null,
       bankAccount: {
-        bankId: 'bank-vcb',
-        accountNo: '0011004567890',
-        accountHolder: 'NGUYEN VAN AN',
-        branch: null,
+        account: {
+          bankId: 'bank-vcb',
+          accountNo: 'MINHAN6868',
+          accountHolder: 'NGUYEN VAN AN',
+          branch: null,
+        },
+        note: null,
+        accountNo: 'MINHAN6868',
       },
     });
   });
@@ -94,15 +102,96 @@ describe('import row rules (UC 4.6 step 4a)', () => {
     expect(checkImportRow(row(), catalogues).entry?.code).toBeNull();
   });
 
-  it('gives the first fault in the order of the columns', () => {
-    expect(
-      reasonOf(
-        row({ [EPartnerImportColumn.Code]: 'X'.repeat(31), [EPartnerImportColumn.Name]: '' }),
-      ),
-    ).toEqual(fault(EPartnerImportRowReason.CodeTooLong, EPartnerImportColumn.Code));
-    expect(reasonOf(row({ [EPartnerImportColumn.Name]: '   ' }))).toEqual(
-      fault(Required, EPartnerImportColumn.Name),
-    );
+  describe('a row with several faults', () => {
+    const {
+      Code,
+      Name,
+      ShortName,
+      Kind,
+      IsForeign,
+      TaxCode,
+      IsCustomer,
+      IsSupplier,
+      Address,
+      Email,
+      Phone,
+      ContactName,
+      ReceivableCreditDays,
+      PayableCreditDays,
+      IdentityNo,
+      GroupCodes,
+      Note,
+    } = EPartnerImportColumn;
+    const { RoleRequired, CodeTooLong, InvalidTaxCode, GroupNotFound } = EPartnerImportRowReason;
+    const tooLong = 'A'.repeat(1001);
+
+    it('is told what is missing, then its role, then its code, before any other value (5a to 5d)', () => {
+      const cells: TPartnerImportCells = {
+        [Code]: 'X'.repeat(PARTNER_CODE_MAX_LENGTH + 1),
+        [Email]: 'ketoan@',
+      };
+      const corrections: [TPartnerImportCells, IPartnerImportRowReasonDetail][] = [
+        [{}, fault(Required, Name)],
+        [{ [Name]: 'Công ty CP In Hoa Sen' }, fault(Required, Kind)],
+        [{ [Kind]: 'Tổ chức' }, fault(RoleRequired, null)],
+        [{ [IsSupplier]: 'Có' }, fault(CodeTooLong, Code)],
+        [{ [Code]: 'NCC-01' }, fault(InvalidValue, Email)],
+      ];
+
+      for (const [correction, reason] of corrections) {
+        Object.assign(cells, correction);
+        expect(reasonOf(cells)).toEqual(reason);
+      }
+    });
+
+    it('is told the first of the values in the order of table 4.2', () => {
+      const cells: TPartnerImportCells = {
+        [Code]: 'NCC 01',
+        [Name]: tooLong,
+        [ShortName]: tooLong,
+        [Kind]: 'Hộ kinh doanh',
+        [IsForeign]: 'x',
+        [TaxCode]: '123',
+        [IsCustomer]: 'x',
+        [IsSupplier]: 'x',
+        [Address]: tooLong,
+        [Email]: 'ketoan@',
+        [Phone]: tooLong,
+        [ContactName]: tooLong,
+        [ReceivableCreditDays]: '-5',
+        [PayableCreditDays]: '12.5',
+        [IdentityNo]: 'giấy tờ?',
+        [GroupCodes]: 'VT9',
+        [Note]: tooLong,
+      };
+      const corrections: [IPartnerImportRowReasonDetail, string][] = [
+        [fault(InvalidValue, Code), 'NCC-01'],
+        [fault(TooLong, Name), 'Nguyễn Văn An'],
+        [fault(TooLong, ShortName), 'Anh An'],
+        [fault(InvalidValue, Kind), 'Cá nhân'],
+        [fault(InvalidValue, IsForeign), 'Không'],
+        [fault(InvalidTaxCode, TaxCode), '001085012345'],
+        [fault(InvalidValue, IsCustomer), 'Có'],
+        [fault(InvalidValue, IsSupplier), 'Không'],
+        [fault(TooLong, Address), '12 Láng Hạ, Hà Nội'],
+        [fault(InvalidValue, Email), 'an@example.com'],
+        [fault(TooLong, Phone), '0912 345 678'],
+        [fault(TooLong, ContactName), 'Chị Bình'],
+        [fault(InvalidValue, ReceivableCreditDays), '5'],
+        [fault(InvalidValue, PayableCreditDays), '12'],
+        [fault(InvalidValue, IdentityNo), '001085012345'],
+        [fault(GroupNotFound, GroupCodes, 'VT9'), 'KH-LE'],
+        [fault(TooLong, Note), 'Chỉ nhận chuyển khoản'],
+      ];
+
+      for (const [reason, corrected] of corrections) {
+        expect(reasonOf(cells)).toEqual(reason);
+        if (reason.column) {
+          cells[reason.column] = corrected;
+        }
+      }
+      expect(reasonOf(cells)).toBeUndefined();
+    });
   });
 
   it.each([
@@ -122,6 +211,11 @@ describe('import row rules (UC 4.6 step 4a)', () => {
       fault(InvalidValue, EPartnerImportColumn.IsSupplier),
     ],
     [
+      'an "x" for the only role, which is not a role left out',
+      { [EPartnerImportColumn.IsCustomer]: 'x' },
+      fault(InvalidValue, EPartnerImportColumn.IsCustomer),
+    ],
+    [
       'a code with a space inside',
       { [EPartnerImportColumn.Code]: 'NCC 01' },
       fault(InvalidValue, EPartnerImportColumn.Code),
@@ -137,6 +231,11 @@ describe('import row rules (UC 4.6 step 4a)', () => {
       fault(InvalidValue, EPartnerImportColumn.Email),
     ],
     [
+      'an email too long',
+      { [EPartnerImportColumn.Email]: `${'k'.repeat(PARTNER_EMAIL_MAX_LENGTH)}@congty.vn` },
+      fault(TooLong, EPartnerImportColumn.Email),
+    ],
+    [
       'credit days over 999',
       { [EPartnerImportColumn.ReceivableCreditDays]: '1000' },
       fault(InvalidValue, EPartnerImportColumn.ReceivableCreditDays),
@@ -150,25 +249,55 @@ describe('import row rules (UC 4.6 step 4a)', () => {
     expect(reasonOf(row(change))).toEqual(reason);
   });
 
+  it('takes an email as long as the form does (table 4.2, field 12)', () => {
+    const email = `${'k'.repeat(PARTNER_EMAIL_MAX_LENGTH - '@congty.vn'.length)}@congty.vn`;
+
+    expect(
+      checkImportRow(row({ [EPartnerImportColumn.Email]: email }), catalogues).entry?.email,
+    ).toBe(email);
+  });
+
   it('wants the customer or supplier role, in no column', () => {
     expect(reasonOf(row({ [EPartnerImportColumn.IsCustomer]: 'không' }))).toEqual(
       fault(EPartnerImportRowReason.RoleRequired, null),
     );
+    expect(reasonOf(row({ [EPartnerImportColumn.IsCustomer]: '' }))).toEqual(
+      fault(EPartnerImportRowReason.RoleRequired, null),
+    );
+  });
+
+  it('reads the "x" of a row that waits since an earlier release', () => {
+    const cells = row({
+      [EPartnerImportColumn.IsForeign]: '0',
+      [EPartnerImportColumn.IsCustomer]: 'x',
+      [EPartnerImportColumn.IsSupplier]: 'n',
+    });
+
+    expect(checkImportRow(cells, catalogues, parseWaitingPartnerImportFlag).entry).toMatchObject({
+      isForeign: false,
+      isCustomer: true,
+      isSupplier: false,
+    });
   });
 
   describe('the tax code (QT-04)', () => {
-    it('is required of an organization in Vietnam, in its format', () => {
-      expect(reasonOf(row({ [EPartnerImportColumn.TaxCode]: '' }))).toEqual(
-        fault(Required, EPartnerImportColumn.TaxCode),
-      );
-      expect(reasonOf(row({ [EPartnerImportColumn.TaxCode]: '010876543' }))).toEqual(
-        fault(EPartnerImportRowReason.InvalidTaxCode, EPartnerImportColumn.TaxCode),
-      );
+    it('may be missing, of an organization in Vietnam too (QT-04 a)', () => {
+      expect(
+        checkImportRow(row({ [EPartnerImportColumn.TaxCode]: ' ' }), catalogues).entry,
+      ).toMatchObject({ kind: EPartnerKind.Organization, isForeign: false, taxCode: null });
+    });
+
+    it('is in the format of an organization in Vietnam once there is one', () => {
+      for (const taxCode of ['123', '010876543', '001085012345']) {
+        expect(reasonOf(row({ [EPartnerImportColumn.TaxCode]: taxCode }))).toEqual(
+          fault(EPartnerImportRowReason.InvalidTaxCode, EPartnerImportColumn.TaxCode),
+        );
+      }
       expect(reasonOf(row({ [EPartnerImportColumn.TaxCode]: '0108765432-001' }))).toBeUndefined();
     });
 
     it('takes any text of a foreign partner, or none', () => {
-      const foreign = { [EPartnerImportColumn.IsForeign]: 'x' };
+      const foreign = { [EPartnerImportColumn.IsForeign]: 'Có' };
 
       expect(
         reasonOf(row({ ...foreign, [EPartnerImportColumn.TaxCode]: 'DE-811-907-980' })),
@@ -217,36 +346,95 @@ describe('import row rules (UC 4.6 step 4a)', () => {
     });
   });
 
-  describe('the bank account (QT-28 c)', () => {
+  describe('the bank account (QT-28 c, d)', () => {
+    const { BankShortName, BankAccountNo, BankAccountHolder, BankBranch } = EPartnerImportColumn;
+    const { BankNotFound, InvalidAccountNo, Missing, TooLong } = EPartnerImportAccountFault;
     const account = {
-      [EPartnerImportColumn.BankShortName]: 'Vietcombank',
-      [EPartnerImportColumn.BankAccountNo]: '0011004567890',
-      [EPartnerImportColumn.BankAccountHolder]: 'CONG TY CP IN HOA SEN',
+      [BankShortName]: 'Vietcombank',
+      [BankAccountNo]: '0011004567890',
+      [BankAccountHolder]: 'CONG TY CP IN HOA SEN',
+    };
+    const readAccount = (change: TPartnerImportCells) => {
+      const { entry, reason } = checkImportRow(row({ ...account, ...change }), catalogues);
+      expect(reason).toBeUndefined();
+      return entry?.bankAccount;
     };
 
-    it('is none when its four columns are empty', () => {
-      expect(checkImportRow(row(), catalogues).entry?.bankAccount).toBeNull();
+    it('is none, without a note, when its four columns are empty', () => {
+      expect(checkImportRow(row(), catalogues).entry?.bankAccount).toEqual({
+        account: null,
+        note: null,
+        accountNo: null,
+      });
     });
 
-    it('wants the bank, the number and the holder together', () => {
-      expect(reasonOf(row({ ...account, [EPartnerImportColumn.BankShortName]: '' }))).toEqual(
-        fault(Required, EPartnerImportColumn.BankShortName),
-      );
-      expect(reasonOf(row({ [EPartnerImportColumn.BankBranch]: 'Hà Nội' }))).toEqual(
-        fault(Required, EPartnerImportColumn.BankShortName),
-      );
-      expect(reasonOf(row({ ...account, [EPartnerImportColumn.BankAccountHolder]: '' }))).toEqual(
-        fault(Required, EPartnerImportColumn.BankAccountHolder),
-      );
+    it('finds the bank by its short name in any case', () => {
+      expect(readAccount({ [BankShortName]: ' VIETCOMBANK ', [BankBranch]: 'Hà Nội' })).toEqual({
+        account: {
+          bankId: 'bank-vcb',
+          accountNo: '0011004567890',
+          accountHolder: 'CONG TY CP IN HOA SEN',
+          branch: 'Hà Nội',
+        },
+        note: null,
+        accountNo: '0011004567890',
+      });
     });
 
-    it('finds the bank by its short name in any case, and checks the number', () => {
-      expect(reasonOf(row({ ...account, [EPartnerImportColumn.BankShortName]: 'ACB' }))).toEqual(
-        fault(EPartnerImportRowReason.BankNotFound, EPartnerImportColumn.BankShortName),
-      );
-      expect(reasonOf(row({ ...account, [EPartnerImportColumn.BankAccountNo]: '12-345' }))).toEqual(
-        fault(EPartnerImportRowReason.InvalidBankAccountNo, EPartnerImportColumn.BankAccountNo),
-      );
+    it.each([
+      [
+        'a bank the catalogue does not have',
+        { [BankShortName]: 'ABCBANK' },
+        BankNotFound,
+        BankShortName,
+      ],
+      ['a number with a dash', { [BankAccountNo]: '0011-0045' }, InvalidAccountNo, BankAccountNo],
+      [
+        'a number of 35 characters',
+        { [BankAccountNo]: '1'.repeat(35) },
+        InvalidAccountNo,
+        BankAccountNo,
+      ],
+      ['no bank', { [BankShortName]: '  ' }, Missing, BankShortName],
+      ['no number', { [BankAccountNo]: '' }, Missing, BankAccountNo],
+      ['no holder', { [BankAccountHolder]: '' }, Missing, BankAccountHolder],
+      ['a holder too long', { [BankAccountHolder]: 'A'.repeat(256) }, TooLong, BankAccountHolder],
+      ['a branch too long', { [BankBranch]: 'A'.repeat(256) }, TooLong, BankBranch],
+    ])(
+      'leaves the account out for %s, and keeps the partner',
+      (_case, change, faultCode, column) => {
+        expect(readAccount(change)).toMatchObject({
+          account: null,
+          note: { fault: faultCode, column },
+        });
+      },
+    );
+
+    it('says the first thing wrong: the bank, the number, then the first cell left empty', () => {
+      const wrongTwice = { [BankShortName]: 'ABCBANK', [BankAccountNo]: '12 345' };
+
+      expect(readAccount(wrongTwice)?.note).toEqual({ fault: BankNotFound, column: BankShortName });
+      expect(
+        readAccount({ [BankShortName]: '', [BankAccountNo]: '12 345', [BankAccountHolder]: '' })
+          ?.note,
+      ).toEqual({ fault: InvalidAccountNo, column: BankAccountNo });
+      expect(
+        readAccount({
+          [BankShortName]: '',
+          [BankAccountNo]: '',
+          [BankAccountHolder]: '',
+          [BankBranch]: 'Hà Nội',
+        })?.note,
+      ).toEqual({ fault: Missing, column: BankShortName });
+      expect(
+        readAccount({ [BankAccountNo]: '', [BankAccountHolder]: 'A'.repeat(256) })?.note,
+      ).toEqual({ fault: Missing, column: BankAccountNo });
+    });
+
+    it('keeps a number in the form of one for the duplicates, though its account is left out (QT-21 b)', () => {
+      expect(readAccount({ [BankShortName]: 'ABCBANK' })?.accountNo).toBe('0011004567890');
+      expect(readAccount({ [BankAccountHolder]: '' })?.accountNo).toBe('0011004567890');
+      expect(readAccount({ [BankAccountNo]: '0011-0045' })?.accountNo).toBeNull();
     });
   });
 });

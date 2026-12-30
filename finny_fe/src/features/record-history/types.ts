@@ -4,8 +4,8 @@ import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query
 import type { IPaginatedResponse } from '@/lib';
 
 /** What a feature's own `use…HistoryQuery` answers: the pages read so far. */
-export type THistoryQuery = Pick<
-  UseInfiniteQueryResult<InfiniteData<IPaginatedResponse<IRecordHistoryEntry>>>,
+export type THistoryQuery<TEntry = IRecordHistoryEntry> = Pick<
+  UseInfiniteQueryResult<InfiniteData<IPaginatedResponse<TEntry>>>,
   | 'data'
   | 'error'
   | 'fetchStatus'

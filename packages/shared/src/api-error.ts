@@ -9,6 +9,10 @@ export const EApiErrorCode = {
   ValidationFailed: 'VALIDATION_FAILED',
   Unauthenticated: 'UNAUTHENTICATED',
   Forbidden: 'FORBIDDEN',
+  /**
+   * `mentions` holds the code of the record when the page opened by an old link names one deleted
+   * since (MSG-CHUNG-11): a partner of FIN-03 so far.
+   */
   NotFound: 'NOT_FOUND',
   Conflict: 'CONFLICT',
   RateLimited: 'RATE_LIMITED',
@@ -81,6 +85,8 @@ export const EApiErrorCode = {
   // `UserLocked` (S1d, 3d), `PersonHasResignation` (QT-43.7 b) and `CannotActOnSelf` (QT-17 g) also
   // are on a company or department form.
   FieldRequired: 'FIELD_REQUIRED',
+  /** MSG-CHUNG-21: a text sent around its box, longer than the box takes. `mentions`: the most. */
+  FieldTooLong: 'FIELD_TOO_LONG',
   /** Another company has this code, whatever the case (QT-12 a). `mentions`: its code. */
   CompanyCodeTaken: 'COMPANY_CODE_TAKEN',
   /** A character other than letters without marks, digits and - _ . (UC 4.6, 4b). */
@@ -208,21 +214,23 @@ export const EApiErrorCode = {
   RoleDetailsChangedByYou: 'ROLE_DETAILS_CHANGED_BY_YOU',
 
   /**
-   * Someone saved the record after the page read it ("Hai người sửa cùng lúc", FIN-03 mục 6):
-   * the request named the `updatedAt` it read in `expectedUpdatedAt`, and nothing was saved.
-   */
-  ChangedSinceRead: 'CHANGED_SINCE_READ',
-  /**
-   * The same, for a catalogue of FIN-02, naming the record and who (FIN-01 mục 6 dòng 7,
-   * MSG-CHUNG-02). `mentions`: the kind of record (`EAuditObjectType`), what tells it from the
-   * others of its kind in two parts (the second may be ''), then who, the role they did it by
-   * ('' when it is not known), when.
+   * Someone else saved the record, of a catalogue of FIN-02 or of a partner, after the page read it
+   * (FIN-01 mục 6 dòng 7, FIN-03 mục 6, MSG-CHUNG-02): the request named the `updatedAt` it read in
+   * `expectedUpdatedAt`, and nothing was saved. `mentions`: the kind of record
+   * (`EAuditObjectType`), what tells it from the others of its kind in two parts (the second may be
+   * ''), then who, the role they did it by ('' when it is not known), when.
    */
   RecordChanged: 'RECORD_CHANGED',
   /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the record, when. */
   RecordChangedByYou: 'RECORD_CHANGED_BY_YOU',
-  /** It was deleted since it was read (MSG-CHUNG-10). `mentions`: as `RecordChanged`. */
+  /**
+   * It was deleted since it was read (MSG-CHUNG-10). `mentions`: as `RecordChanged`, where an old
+   * code of a partner is a `PARTNER_OLD_CODE`: the log keeps its removal as a change of the partner.
+   */
   RecordRemoved: 'RECORD_REMOVED',
+  /** What a button asks was just done by someone else, as a partner already stopped (MSG-CHUNG-04). */
+  DoneBySomeoneElse: 'DONE_BY_SOMEONE_ELSE',
+
   // FIN-01 employee records and payroll account requests (UC 4.8). The codes down to
   // `EmployeeIsLinked` are answered inside `fieldErrors`.
   /** 5b. `mentions`: the code, the company. */
@@ -342,21 +350,29 @@ export const EApiErrorCode = {
   PayrollOwnerLocked: 'PAYROLL_OWNER_LOCKED',
 
   // FIN-03 partner directory.
-  /** Another partner already has this code. */
+  /** Another partner already has this code. `mentions`: the code, unless Finny picked it. */
   PartnerCodeTaken: 'PARTNER_CODE_TAKEN',
   /** `internalCompanyId` names a company that does not exist or is inactive (QT-06). */
   PartnerCompanyUnavailable: 'PARTNER_COMPANY_UNAVAILABLE',
-  /** An organization in Vietnam needs a tax code (QT-04 a). */
+  /**
+   * An organization in Vietnam needs a tax code (QT-04 a). Not one an Excel row adds, nor one that
+   * had none before the edit.
+   */
   PartnerTaxCodeRequired: 'PARTNER_TAX_CODE_REQUIRED',
   /** The tax code is not in the form QT-04 c sets for the partner's kind. */
   PartnerTaxCodeInvalid: 'PARTNER_TAX_CODE_INVALID',
   /** A partner is a customer, a supplier, or both (UC 4.2 step 3). */
   PartnerRoleRequired: 'PARTNER_ROLE_REQUIRED',
-  /** Another group already has this code. */
+  /** Another group already has this code. `mentions`: the code. */
   PartnerGroupCodeTaken: 'PARTNER_GROUP_CODE_TAKEN',
+  /** Partners are in the group, so it is not deleted (QT-35 b). `mentions`: how many. */
+  PartnerGroupHasPartners: 'PARTNER_GROUP_HAS_PARTNERS',
   /** A group sent in `groupIds` does not exist or is inactive. */
   PartnerGroupUnavailable: 'PARTNER_GROUP_UNAVAILABLE',
-  /** The partner was merged into another one: it can no longer change, nor take part in a merge. */
+  /**
+   * The partner was merged into another one: it can no longer change, nor take part in a merge.
+   * `mentions`, when the partner is the one asked about: its code, the code of the partner kept.
+   */
   PartnerMerged: 'PARTNER_MERGED',
   /**
    * The partner took part in a confirmed merge, kept or merged: it is not deleted, only stopped
@@ -369,10 +385,16 @@ export const EApiErrorCode = {
    */
   PartnerHasEntries: 'PARTNER_HAS_ENTRIES',
   /**
-   * An entry in the books names the partner: its tax code, its kind and "Nước ngoài" no longer
-   * change (UC 4.2 S3a, QT-26 a).
+   * The partner is the customer of a project, of any company and in any status: it is not deleted,
+   * only stopped (UC 4.8 3f, QT-12 a). No project is named: whoever deletes may have no role at its
+   * company.
    */
-  PartnerIdentityLocked: 'PARTNER_IDENTITY_LOCKED',
+  PartnerIsProjectCustomer: 'PARTNER_IS_PROJECT_CUSTOMER',
+  /**
+   * "Khách lẻ", which every company shares, is neither deleted nor merged (QT-37 b; UC 4.8 3d,
+   * 4.9 1e).
+   */
+  PartnerIsWalkIn: 'PARTNER_IS_WALK_IN',
   /** A merge suggestion pairs a partner with itself (UC 4.9 1a). */
   PartnerMergeSamePartner: 'PARTNER_MERGE_SAME_PARTNER',
   /** The two partners differ in "Công ty trong nhóm": they cannot be merged (QT-13.1 b). */
@@ -393,6 +415,28 @@ export const EApiErrorCode = {
   /** The partner is inactive: it has to be used again before it is chosen (QT-22 g). */
   PartnerInactive: 'PARTNER_INACTIVE',
   /**
+   * The alias came with a merge or is the name the partner had before: it is not taken off by hand
+   * (UC 4.3 step 5). `mentions`: the alias.
+   */
+  PartnerAliasKept: 'PARTNER_ALIAS_KEPT',
+  /**
+   * The old code is the one a code change replaced, or of a partner merged into it: only the code of
+   * an Excel row is taken off by hand (UC 4.3 step 7). `mentions`: the code.
+   */
+  PartnerOldCodeKept: 'PARTNER_OLD_CODE_KEPT',
+  /**
+   * The partner still has a balance or a draft, at any company, on the accounts of the role that
+   * was unticked: it keeps the role (UC 4.2 S3c, QT-26 e). `details`: `IPartnerRoleHold[]`, by
+   * company.
+   */
+  PartnerRoleInUse: 'PARTNER_ROLE_IN_USE',
+  /**
+   * A warning, not a refusal (UC 4.7 3d): the partner still has a balance on an account the company
+   * stops using for it. Nothing is saved; sent again with `acknowledgeOldBalances`, the setting is.
+   * `details`: `IPartnerOldBalance[]`, the receivable account first.
+   */
+  PartnerOldBalanceLeft: 'PARTNER_OLD_BALANCE_LEFT',
+  /**
    * The partner has a code change waiting for approval: no second one until then. A merge does not
    * wait for it: the request of the partner merged is rejected (QT-13.6 a).
    */
@@ -407,6 +451,13 @@ export const EApiErrorCode = {
   PartnerBankForeignOnly: 'PARTNER_BANK_FOREIGN_ONLY',
   /** More partners match the filters than one export holds: narrow them, by "Ngày tạo" say. */
   PartnerExportTooLarge: 'PARTNER_EXPORT_TOO_LARGE',
+  /** "Dùng tệp đã có" for a file the partner holds already (FIN-21 UC-05 E5). */
+  PartnerFileAlreadyAttached: 'PARTNER_FILE_ALREADY_ATTACHED',
+  /**
+   * The upload is not the caller's, was taken by a record already or was dropped since (one nothing
+   * takes goes after a day); or the file to use again is not of the same content.
+   */
+  PartnerFileNotAttachable: 'PARTNER_FILE_NOT_ATTACHABLE',
   /**
    * FIN-02 UC 4.2 4b (MSG-CHUNG-24): the code is a shared account, or an own account of the same
    * company. `mentions`: the code.
@@ -463,8 +514,30 @@ export const EApiErrorCode = {
   // `details`, each an `IJournalIssue`.
   /** No such entry at the company the session works in. */
   JournalEntryNotFound: 'JOURNAL_ENTRY_NOT_FOUND',
-  /** Someone else saved the entry after it was read: the `version` sent is not the current one. */
+  /**
+   * Someone else saved the draft after it was read: the `version` sent is not the current one. Also
+   * of a posted entry whose files are attached, detached or described.
+   */
   JournalEntryStale: 'JOURNAL_ENTRY_STALE',
+  /**
+   * Someone changed the entry since it was read (MSG-CHUNG-02): saved or posted the draft (UC 4.2),
+   * or amended, cancelled or reversed the posted entry, which is told before anything else that
+   * refuses the correction (UC 4.5 4b). `mentions`: its entry number ('' for a draft), then who,
+   * the role they did it by ('' when it is not known), when.
+   */
+  JournalEntryChanged: 'JOURNAL_ENTRY_CHANGED',
+  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: its number or '', when. */
+  JournalEntryChangedByYou: 'JOURNAL_ENTRY_CHANGED_BY_YOU',
+  /**
+   * Someone deleted the draft since it was read (MSG-CHUNG-10). `mentions`: who, the role they did
+   * it by ('' when it is not known), when.
+   */
+  JournalEntryRemoved: 'JOURNAL_ENTRY_REMOVED',
+  /**
+   * The key of a new entry has made one of another content, and makes no second one: it is saved over
+   * by naming its version (`replacesVersion`).
+   */
+  JournalEntryAlreadyMade: 'JOURNAL_ENTRY_ALREADY_MADE',
   /** It is no longer a draft. `mentions`: its status, then its entry number. */
   JournalEntryNotDraft: 'JOURNAL_ENTRY_NOT_DRAFT',
   /** The draft cannot be saved. `details`. */
@@ -475,12 +548,7 @@ export const EApiErrorCode = {
   JournalEntryAmendBlocked: 'JOURNAL_ENTRY_AMEND_BLOCKED',
   /** An amendment that changes nothing (UC 4.5, 3b). */
   JournalEntryNoChange: 'JOURNAL_ENTRY_NO_CHANGE',
-  /**
-   * The original already has a reversal, a draft included (UC 4.5, 1e). `mentions`: the id of the
-   * reversal, for the link to it.
-   */
-  JournalEntryReversalExists: 'JOURNAL_ENTRY_REVERSAL_EXISTS',
-  /** A draft of a payroll import is posted and deleted with the import, not alone. */
+  /** A draft of a payroll import keeps its posting date and its document type. */
   JournalEntryInPayrollImport: 'JOURNAL_ENTRY_IN_PAYROLL_IMPORT',
   /** Another write to the books of the company took too long to wait for. Nothing was saved. */
   LedgerBusy: 'LEDGER_BUSY',
@@ -534,12 +602,22 @@ export const EApiErrorCode = {
   AccountNotPartyTracked: 'ACCOUNT_NOT_PARTY_TRACKED',
   /** The filters leave no line to export from a ledger or a balance table. */
   LedgerExportEmpty: 'LEDGER_EXPORT_EMPTY',
+  /** A print of the journal, or of the cancelled entries of a year, would hold no row (4.7, 10b). */
+  BookPrintEmpty: 'BOOK_PRINT_EMPTY',
+  /** A print would hold more than `BOOK_PRINT_ROWS_MAX` rows. */
+  BookPrintTooLong: 'BOOK_PRINT_TOO_LONG',
   /** The ledger of the days asked for holds more than `LEDGER_LINES_MAX` lines: narrow the days. */
   LedgerRangeTooWide: 'LEDGER_RANGE_TOO_WIDE',
   /** The cash line is gone: an amendment of its entry rebuilt the lines. */
   CashFlowLineNotFound: 'CASH_FLOW_LINE_NOT_FOUND',
-  /** Someone else changed the cash line after it was read: the `version` sent is not current. */
+  /**
+   * Someone else changed the indicator of the cash line after it was read (UC 4.14, 4c): nothing is
+   * saved. `mentions`: the number of its entry, who, the role they did it by ('' when it is not
+   * known), when.
+   */
   CashFlowLineStale: 'CASH_FLOW_LINE_STALE',
+  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the number, when. */
+  CashFlowLineChangedByYou: 'CASH_FLOW_LINE_CHANGED_BY_YOU',
   /**
    * The parts do not add up to the cash line (UC 4.14, 4a). `mentions`: what the parts add up to,
    * then the amount of the line, in dong (chốt 6b A12).
@@ -547,7 +625,7 @@ export const EApiErrorCode = {
   CashFlowSplitMismatch: 'CASH_FLOW_SPLIT_MISMATCH',
   /** The entry of the cash line is cancelled, or not posted. */
   CashFlowEntryNotPosted: 'CASH_FLOW_ENTRY_NOT_POSTED',
-  /** The indicator chosen is a total line of B03 (UC 4.14, 4b). */
+  /** The indicator chosen is a total line of B03 (UC 4.14, 4b). `mentions`: its code. */
   CashFlowIndicatorIsTotal: 'CASH_FLOW_INDICATOR_IS_TOTAL',
   /** A reversal keeps the indicators of its original (QT-78 f). */
   CashFlowEntryIsReversal: 'CASH_FLOW_ENTRY_IS_REVERSAL',
@@ -558,37 +636,93 @@ export const EApiErrorCode = {
   DiscrepancyAttachmentLimit: 'DISCREPANCY_ATTACHMENT_LIMIT',
   /** No such import at the company the session works in. */
   PayrollImportNotFound: 'PAYROLL_IMPORT_NOT_FOUND',
-  /** Someone else acted on the import after it was read: the `version` sent is not the current one. */
+  /**
+   * Someone else posted or cancelled the import, or posted or deleted one of its drafts, after it
+   * was read (MSG-CHUNG-04): the `version` sent is not the current one.
+   */
   PayrollImportStale: 'PAYROLL_IMPORT_STALE',
-  /** The month has an import in force, draft or posted (UC 4.16, 2i). `mentions`: its id. */
-  PayrollImportMonthTaken: 'PAYROLL_IMPORT_MONTH_TAKEN',
+  /**
+   * Someone else deleted the import since it was read (MSG-CHUNG-10). `mentions`: its month,
+   * `YYYY-MM`, then who, the role they did it by ('' when it is not known), when.
+   */
+  PayrollImportRemoved: 'PAYROLL_IMPORT_REMOVED',
   /**
    * UC 4.16, 1b. `mentions`: the first and the last day of the catch-up range, as
    * `IAccountingCatchUpRange` holds them; none for a company without one.
    */
   PayrollImportMonthOutOfRange: 'PAYROLL_IMPORT_MONTH_OUT_OF_RANGE',
-  /** `details`: an `IPayrollFileIssue` for everything wrong with the file (QT-82 d). */
+  /** UC 4.16, 2h: no period is declared for the month. `mentions`: the month, `YYYY-MM`. */
+  PayrollImportMonthWithoutPeriod: 'PAYROLL_IMPORT_MONTH_WITHOUT_PERIOD',
+  /**
+   * An account of the form takes no line any more: it was stopped, or divided, since the form was
+   * opened. Answered inside `fieldErrors`. `mentions`: its code, then the account below it to
+   * choose instead when there is one.
+   */
+  PayrollImportAccountUnusable: 'PAYROLL_IMPORT_ACCOUNT_UNUSABLE',
+  /** UC 4.16, 2a: nothing of the file is taken in. `details`: the one `IPayrollFileIssue`. */
   PayrollImportFileInvalid: 'PAYROLL_IMPORT_FILE_INVALID',
-  /** Only an import not posted yet is deleted, and posted. */
+  /** Only an import none of whose entries was posted is deleted, and one with drafts posted. */
   PayrollImportNotDraft: 'PAYROLL_IMPORT_NOT_DRAFT',
-  /** Only a posted import is cancelled. */
+  /** Only an import posted, in part too, is cancelled. */
   PayrollImportNotPosted: 'PAYROLL_IMPORT_NOT_POSTED',
-  /**
-   * `details`: an `IJournalIssue` each, with the entry it is in (`entryId`) and the code of the
-   * employee that entry is of (`params.employeeCode`), a draft having no number to go by.
-   */
+  /** UC 4.16, 5a: no draft could be posted. `details`: as `IPostedPayrollImport.issues`. */
   PayrollImportPostBlocked: 'PAYROLL_IMPORT_POST_BLOCKED',
-  /**
-   * `details`: an `IJournalIssue` of an `EJournalBlockerCode` each, with the entry it is in
-   * (`entryId`, `params.entryNumber`).
-   */
+  /** UC 4.16, 7c. `details`: an `IJournalIssue` of an `EJournalBlockerCode` for each period locked. */
   PayrollImportCancelBlocked: 'PAYROLL_IMPORT_CANCEL_BLOCKED',
-  /** `details`: the `IMisaExportBlocker`s of `POST /misa-exports/check`, one per account. */
-  MisaExportBlocked: 'MISA_EXPORT_BLOCKED',
+  /** UC 4.17, 2a: nothing of the file is taken in. `details`: the one `IEntryImportFileIssue`. */
+  EntryImportFileInvalid: 'ENTRY_IMPORT_FILE_INVALID',
+  /**
+   * No such check of a catch-up file at the company the session works in: the file is gone a day
+   * after it was sent, or the import made of it was deleted.
+   */
+  EntryImportCheckNotFound: 'ENTRY_IMPORT_CHECK_NOT_FOUND',
+  /** No such import at the company the session works in. */
+  EntryImportNotFound: 'ENTRY_IMPORT_NOT_FOUND',
+  /**
+   * MSG-CHUNG-04: someone else made the import of the file, or an entry with a number of it, or acted
+   * on the import or on a draft chosen to take rows, after it was read.
+   */
+  EntryImportStale: 'ENTRY_IMPORT_STALE',
+  /**
+   * Someone else deleted the import since it was read (MSG-CHUNG-10). `mentions`: the name of its
+   * file, then who, the role they did it by ('' when it is not known), when.
+   */
+  EntryImportRemoved: 'ENTRY_IMPORT_REMOVED',
+  /**
+   * UC 4.17, 7c: an entry of the import cannot be cancelled, so none is. `mentions`: the name of its
+   * file. `details`: an `IJournalIssue` of an `EJournalBlockerCode` for each period locked, then one
+   * for each entry kept in the books for another reason.
+   */
+  EntryImportCancelBlocked: 'ENTRY_IMPORT_CANCEL_BLOCKED',
+  /** 4.7 11a: no entry of the period is closed in the MISA version. */
   MisaExportNothingToExport: 'MISA_EXPORT_NOTHING_TO_EXPORT',
+  /** 4.7 11d: `onlyNew`, and every closed entry of the period is in an export already. */
   MisaExportNothingNew: 'MISA_EXPORT_NOTHING_NEW',
   /** An entry changed while the file was made: ask for the export again. */
   MisaExportStale: 'MISA_EXPORT_STALE',
+  // FIN-13 the MISA version of the books (UC 4.18 to 4.20).
+  /**
+   * 4.18 2a (MSG-CHUNG-11): the original was cancelled, so the entry is no longer in that version.
+   * `mentions`: its number.
+   */
+  MisaEntryNotFound: 'MISA_ENTRY_NOT_FOUND',
+  /**
+   * 4.18 4d, 4.19 4a, 4.20 3b (MSG-CHUNG-02): someone else changed the entry in that version, or
+   * changed its original, since it was read. `mentions`: its number, who, their role at the working
+   * company (empty when several or none), when (ISO date-time).
+   */
+  MisaEntryChanged: 'MISA_ENTRY_CHANGED',
+  /** MSG-CHUNG-03: the caller made that change. `mentions`: the number, when (ISO date-time). */
+  MisaEntryChangedByYou: 'MISA_ENTRY_CHANGED_BY_YOU',
+  /**
+   * MSG-CHUNG-04: someone else has chosen between the two contents already (4.20 3c), or has closed
+   * the entry since the list was read (4.19).
+   */
+  MisaEntryHandled: 'MISA_ENTRY_HANDLED',
+  /** The original changed after the entry was edited: UC 4.20 goes first. `mentions`: its number. */
+  MisaEntryNeedsReview: 'MISA_ENTRY_NEEDS_REVIEW',
+  /** 4.19 3a: every entry of the list was left open, or there was none. */
+  MisaClosingNothingToClose: 'MISA_CLOSING_NOTHING_TO_CLOSE',
   /** FIN-02 UC 4.3 5a: the company has this year. `mentions`: the company, the year. */
   FiscalYearTaken: 'FISCAL_YEAR_TAKEN',
   /** 5b: the start is not the day after the last year ends. `mentions`: that day, the last year. */
@@ -849,7 +983,10 @@ export const EApiErrorCode = {
   ApprovalReasonTooLong: 'APPROVAL_REASON_TOO_LONG',
   /** An evidence file this caller did not upload, or one a record already holds. */
   ApprovalFileNotAttachable: 'APPROVAL_FILE_NOT_ATTACHABLE',
-  /** FIN-01 mục 6 dòng 4: a file over 20 MB (FIN-02 4.16 3l, FIN-21 kiểm thêm #11). */
+  /**
+   * FIN-01 mục 6 dòng 4: a file over 20 MB (FIN-02 4.16 3l, FIN-21 kiểm thêm #11), or over the
+   * smaller limit of its route (FIN-13 4.17 2a: 10 MB).
+   */
   UploadFileTooLarge: 'UPLOAD_FILE_TOO_LARGE',
   /** The file storage did not keep the file (3m, FIN-21 kiểm thêm #11). */
   UploadFileNotStored: 'UPLOAD_FILE_NOT_STORED',
@@ -857,6 +994,15 @@ export const EApiErrorCode = {
   UploadFileTypeNotAllowed: 'UPLOAD_FILE_TYPE_NOT_ALLOWED',
   /** MSG-CHUNG-27: not what its name says, or it cannot be opened. */
   UploadFileInvalid: 'UPLOAD_FILE_INVALID',
+  /**
+   * A workbook to be read (FIN-13 UC 4.16 and 4.17, 2a) that Excel opens and Finny cannot read, as
+   * another program wrote it. Saved again in Excel, it can. `mentions`: the name, here and below.
+   */
+  UploadWorkbookUnreadable: 'UPLOAD_WORKBOOK_UNREADABLE',
+  /** As above, for one made too heavy to read by a cell filled in far away from its table. */
+  UploadWorkbookTooHeavy: 'UPLOAD_WORKBOOK_TOO_HEAVY',
+  /** As above, for one that a password opens. */
+  UploadWorkbookLocked: 'UPLOAD_WORKBOOK_LOCKED',
   /** UC 4.2 nhánh 1c, issue #25 câu 9: a cash source waiting for the CEO uses the account. */
   AccountUsedByPendingCashSource: 'ACCOUNT_USED_BY_PENDING_CASH_SOURCE',
   /** FIN-02 UC 4.16 3a (MSG-CHUNG-24). `mentions`: the code, the company. */

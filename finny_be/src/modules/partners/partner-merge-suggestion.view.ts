@@ -60,8 +60,12 @@ export interface ICreatePartnerMergeSuggestionResultView extends Omit<
 const CODED_REF_SELECT = { id: true, code: true, name: true } as const;
 const USER_REF_SELECT = { id: true, name: true } as const;
 
-/** A partner of a suggestion in the list. */
-const PARTNER_REF_SELECT = { ...CODED_REF_SELECT, status: true } as const;
+/** A partner of a suggestion in the list, and the company of the group it is marked as. */
+const PARTNER_REF_SELECT = {
+  ...CODED_REF_SELECT,
+  status: true,
+  internalCompany: { select: { id: true } },
+} as const;
 
 export const MERGE_SUGGESTION_SUMMARY_SELECT = {
   id: true,
@@ -113,6 +117,12 @@ const toPartnerRef = ({ id, code, name, status }: TMergeSummaryRow['firstPartner
   status,
 });
 
+/** QT-06 c: two partners of one company of the group count as one tax code. */
+const isSameCompany = (
+  { internalCompany: first }: TMergeSummaryRow['firstPartner'],
+  { internalCompany: second }: TMergeSummaryRow['secondPartner'],
+): boolean => first !== null && first.id === second?.id;
+
 /** Each field named: the row of the compare page carries more, which the list does not show. */
 export const toMergeSuggestionSummaryView = (
   row: TMergeSummaryRow,
@@ -121,6 +131,7 @@ export const toMergeSuggestionSummaryView = (
   first: toPartnerRef(row.firstPartner),
   second: toPartnerRef(row.secondPartner),
   signals: row.signals.filter(isSignal),
+  sharesInternalCompany: isSameCompany(row.firstPartner, row.secondPartner),
   origin: row.origin,
   createdBy: row.createdBy,
   createdAt: row.createdAt,

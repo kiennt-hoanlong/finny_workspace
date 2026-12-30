@@ -1,4 +1,14 @@
-import { Field, FieldError, FieldGroup, FieldLabel, Select, SelectOption } from '../../components';
+import { useState } from 'react';
+
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  MultiSelect,
+  Select,
+  SelectOption,
+} from '../../components';
 import { DemoLog, useDemoLog } from './demo-log';
 import styles from './sections.module.css';
 
@@ -9,9 +19,12 @@ const PERIODS = Array.from(
   (_, index) => `${String(index + 1).padStart(2, '0')}/2026`,
 );
 
-/** Select with its own list: plain, a disabled option, a long list, Error and disabled. */
+const GROUPS = ['VT Vật tư xây dựng', 'DV Dịch vụ', 'VC Vận chuyển', 'TB Thiết bị'];
+
+/** Select with its own list: plain, a disabled option, a long list, Error, disabled and several choices. */
 export const SelectDemo = () => {
   const [entry, log] = useDemoLog();
+  const [groups, setGroups] = useState<string[]>([]);
   const logValue = (field: string) => (event: ChangeEvent<HTMLSelectElement>) =>
     log(`${field}: ${event.target.value}`);
   return (
@@ -66,6 +79,24 @@ export const SelectDemo = () => {
             <SelectOption value="vnd">VND</SelectOption>
             <SelectOption value="usd">USD</SelectOption>
           </Select>
+        </Field>
+        <Field orientation="horizontal">
+          <FieldLabel htmlFor="demo-select-groups">Nhóm đối tác</FieldLabel>
+          <MultiSelect
+            id="demo-select-groups"
+            placeholder="Chọn nhóm"
+            value={groups}
+            onValueChange={(next) => {
+              setGroups(next);
+              log(`Nhóm đối tác: ${next.join(', ')}`);
+            }}
+          >
+            {GROUPS.map((group) => (
+              <SelectOption key={group} value={group}>
+                {group}
+              </SelectOption>
+            ))}
+          </MultiSelect>
         </Field>
       </FieldGroup>
       <DemoLog entry={entry} />

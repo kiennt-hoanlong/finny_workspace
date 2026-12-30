@@ -20,6 +20,7 @@ import {
 import { ApiProperty } from '@nestjs/swagger';
 import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.dto';
 import { DayRangeResponseDto } from './journal-entry-reads-response.dto';
+import { MisaEntryStandingResponseDto } from './misa-version-response.dto';
 
 export class SidedAmountResponseDto implements ISidedAmount {
   @ApiProperty({ enum: Object.values(EEntrySide), description: 'At 0 it says nothing' })
@@ -51,7 +52,7 @@ export class LedgerAccountResponseDto extends CodedRefResponseDto implements ILe
   @ApiProperty({ description: 'The balances by party answer for it' })
   tracksParty!: boolean;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Its lines carry an amount in a foreign currency' })
   tracksForeignCurrency!: boolean;
 }
 
@@ -86,8 +87,13 @@ export class LedgerLineForeignResponseDto implements ILedgerLineForeign {
   @ApiProperty({ example: '2000.00' })
   amount!: string;
 
-  @ApiProperty({ example: '25400.000000' })
-  exchangeRate!: string;
+  @ApiProperty({
+    type: String,
+    example: '25400.000000',
+    nullable: true,
+    description: 'The dong over the amount; null at an amount of 0',
+  })
+  exchangeRate!: string | null;
 }
 
 export class LedgerLineResponseDto implements ILedgerLine {
@@ -126,6 +132,13 @@ export class LedgerLineResponseDto implements ILedgerLine {
 
   @ApiProperty({ description: 'The pay lines of an entry, added up for who may not see pay' })
   payrollMasked!: boolean;
+
+  @ApiProperty({
+    type: MisaEntryStandingResponseDto,
+    nullable: true,
+    description: '`null` unless the query asks for the MISA version',
+  })
+  misa!: MisaEntryStandingResponseDto | null;
 }
 
 /** 5.1. */
@@ -163,6 +176,9 @@ export class AccountLedgerResponseDto implements IAccountLedger {
 
   @ApiProperty({ type: SidedAmountResponseDto, nullable: true })
   closingBalance!: SidedAmountResponseDto | null;
+
+  @ApiProperty({ description: 'The person asked for does not narrow the pay hidden in it' })
+  includesHiddenPay!: boolean;
 }
 
 export class ForeignBalanceFiguresResponseDto implements TForeignBalanceFigures {

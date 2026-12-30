@@ -1,4 +1,5 @@
 import {
+  EAccountDueDateSource,
   EAccountPostingBlock,
   EDepartmentStatus,
   EManualEntryControl,
@@ -16,7 +17,9 @@ import {
   ProjectStatus,
   ReportTemplate,
 } from '@prisma/client';
+import { collectAncestors } from '../../common/rules/tree';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
+import { findSubstituteCode } from '../accounts/account-usability.rules';
 import { composePostableIds, findAccountPostingBlock } from '../accounts/account.rules';
 import { visibleAt } from '../accounts/account.view';
 import { CashFlowMappingLookupService } from '../cash-flow-mappings/cash-flow-mapping-lookup.service';
@@ -55,7 +58,7 @@ const PERIOD_SELECT = {
   status: true,
   isPreLocked: true,
   fiscalYear: {
-    select: { id: true, year: true, status: true, fsIssuedOn: true },
+    select: { id: true, year: true, endDate: true, status: true, fsIssuedOn: true },
   },
 } satisfies Prisma.AccountingPeriodSelect;
 
@@ -70,6 +73,7 @@ export interface IPostingPeriod {
   fiscalYear: {
     id: string;
     year: number;
+    endDate: string;
     isOpen: boolean;
     /** The day its financial statements were issued; entries of the year are then kept as is. */
     statementsIssuedOn: string | null;
@@ -96,15 +100,22 @@ const ACCOUNT_SELECT = {
   requiresExpenseItem: true,
   requiresCashSource: true,
   isForeignMonetaryItem: true,
+  dueDateSource: true,
 } satisfies Prisma.AccountSelect;
+
+type TAccountRow = Prisma.AccountGetPayload<{ select: typeof ACCOUNT_SELECT }>;
 
 /** An account as posting sees it at one company. The dimensions are those it asks for today. */
 export interface IPostingAccount {
   id: string;
   code: string;
   name: string;
+  /** The accounts above it, its parent first: a fund source of one of them is its own too. */
+  parentIds: readonly string[];
   /** Why no line may be written to it, or null. */
   block: EAccountPostingBlock | null;
+  /** Blocked: the account below it to choose instead, own accounts of the company included. */
+  substituteCode: string | null;
   manualControl: EManualEntryControl;
   balanceNature: BalanceNature | null;
   tracksPartner: boolean;
@@ -115,6 +126,7 @@ export interface IPostingAccount {
   requiresExpenseItem: boolean;
   requiresCashSource: boolean;
   isForeignMonetaryItem: boolean;
+  dueDateSource: EAccountDueDateSource | null;
 }
 
 /** The ids the lines of one entry name, each list without repeats. */
@@ -172,6 +184,8 @@ export interface ILineProjectSubItem {
   status: CatalogStatus;
   /** Its cost type stopped: not named anew until it has another (FIN-02 4.15 1g). */
   costTypeStatus: ExpenseItemStatus;
+  /** Of its cost type. */
+  isDeductible: boolean;
 }
 
 export interface ILineCashSource {
@@ -242,6 +256,7 @@ const toPostingPeriod = ({ fiscalYear, ...period }: TPeriodRow): IPostingPeriod 
   fiscalYear: {
     id: fiscalYear.id,
     year: fiscalYear.year,
+    endDate: fromDateColumn(fiscalYear.endDate),
     isOpen: fiscalYear.status === LockStatus.OPEN,
     statementsIssuedOn:
       fiscalYear.fsIssuedOn === null ? null : fromDateColumn(fiscalYear.fsIssuedOn),
@@ -352,6 +367,30 @@ export class LedgerCatalogService {
     return rows.map(toPostingPeriod);
   }
 
+  /** Every period of the company, oldest first, read as `readYearPeriods` reads those of a year. */
+  async readCompanyPeriods(tx: TTx, companyId: string): Promise<IPostingPeriod[]> {
+    const rows = await tx.accountingPeriod.findMany({
+      where: { companyId },
+      orderBy: { startDate: 'asc' },
+      select: PERIOD_SELECT,
+    });
+    return rows.map(toPostingPeriod);
+  }
+
+  /**
+   * Whether the financial statements of a year of the company are still to be issued. Those of a
+   * year before the first one it keeps in Finny were issued outside it: there is no year to fill
+   * their date in. Needs no lock: a date filled in is never cleared (FIN-02 QT-87).
+   */
+  async isAwaitingStatements(tx: TTx, companyId: string, year: number): Promise<boolean> {
+    const nearest = await tx.fiscalYear.findFirst({
+      where: { companyId, year: { lte: year } },
+      orderBy: { year: 'desc' },
+      select: { year: true, fsIssuedOn: true },
+    });
+    return nearest !== null && (nearest.year < year || nearest.fsIssuedOn === null);
+  }
+
   /**
    * The accounts asked for that the company sees, by id; one it does not see is missing from the
    * map. With `lock`, nobody changes them until the transaction ends.
@@ -379,21 +418,30 @@ export class LedgerCatalogService {
       select: ACCOUNT_SELECT,
     });
     const postableIds = composePostableIds(chart, companyId);
+    const parentOf = new Map(chart.map((account) => [account.id, account.parentId]));
+    const blockOf = (account: TAccountRow): EAccountPostingBlock | null =>
+      findAccountPostingBlock({
+        isPostable: postableIds.has(account.id),
+        status: account.status,
+        postingLocked: account.postingLocked,
+      });
     const asked = new Set(accountIds);
     return new Map(
       chart
         .filter((account) => asked.has(account.id))
-        .map((account) => [
+        .map((account) => ({ account, block: blockOf(account) }))
+        .map(({ account, block }) => [
           account.id,
           {
             id: account.id,
             code: account.code,
             name: account.name,
-            block: findAccountPostingBlock({
-              isPostable: postableIds.has(account.id),
-              status: account.status,
-              postingLocked: account.postingLocked,
-            }),
+            parentIds: collectAncestors(account.id, parentOf),
+            block,
+            substituteCode:
+              block === null
+                ? null
+                : findSubstituteCode(chart, account.id, (below) => blockOf(below) === null),
             manualControl: account.manualControlLevel,
             balanceNature: account.balanceNature,
             tracksPartner: account.tracksPartner,
@@ -404,6 +452,7 @@ export class LedgerCatalogService {
             requiresExpenseItem: account.requiresExpenseItem,
             requiresCashSource: account.requiresCashSource,
             isForeignMonetaryItem: account.isForeignMonetaryItem,
+            dueDateSource: account.dueDateSource,
           },
         ]),
     );
@@ -457,7 +506,7 @@ export class LedgerCatalogService {
             projectId: true,
             code: true,
             status: true,
-            costType: { select: { status: true } },
+            costType: { select: { status: true, isDeductible: true } },
           },
         }),
         tx.cashSource.findMany({
@@ -481,10 +530,26 @@ export class LedgerCatalogService {
         projectSubItems.map(({ costType, ...subItem }) => ({
           ...subItem,
           costTypeStatus: costType.status,
+          isDeductible: costType.isDeductible,
         })),
       ),
       cashSources: byId(cashSources),
     };
+  }
+
+  /**
+   * The partner each of a list is by now: itself, or the one it was merged into since, whose is all
+   * that names it (FIN-03).
+   */
+  async readKeptPartnerIds(tx: TTx, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (ids.length === 0) {
+      return new Map();
+    }
+    const partners = await tx.partner.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, mergedIntoId: true },
+    });
+    return new Map(partners.map(({ id, mergedIntoId }) => [id, mergedIntoId ?? id]));
   }
 
   /** A voucher type with the attachment rule the company follows, or null when there is none. */

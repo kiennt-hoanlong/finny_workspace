@@ -20,3 +20,10 @@
 .description {
   color: var(--mindra-muted-foreground);
 }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--mindra-space-2);
+}

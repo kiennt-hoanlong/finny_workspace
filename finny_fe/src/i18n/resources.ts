@@ -11,6 +11,7 @@ import enCurrency from './locales/en/currency.json';
 import enDefaultAccount from './locales/en/default-account.json';
 import enDepartment from './locales/en/department.json';
 import enEmployee from './locales/en/employee.json';
+import enEntryImport from './locales/en/entry-import.json';
 import enExpenseItem from './locales/en/expense-item.json';
 import enFiscalYear from './locales/en/fiscal-year.json';
 import enJournalAmend from './locales/en/journal-amend.json';
@@ -18,6 +19,7 @@ import enJournalBook from './locales/en/journal-book.json';
 import enJournal from './locales/en/journal.json';
 import enLedger from './locales/en/ledger.json';
 import enMisaAccount from './locales/en/misa-account.json';
+import enMisaVersion from './locales/en/misa-version.json';
 import enNumberingRule from './locales/en/numbering-rule.json';
 import enPartner from './locales/en/partner.json';
 import enPayrollImport from './locales/en/payroll-import.json';
@@ -44,6 +46,7 @@ import viCurrency from './locales/vi/currency.json';
 import viDefaultAccount from './locales/vi/default-account.json';
 import viDepartment from './locales/vi/department.json';
 import viEmployee from './locales/vi/employee.json';
+import viEntryImport from './locales/vi/entry-import.json';
 import viExpenseItem from './locales/vi/expense-item.json';
 import viFiscalYear from './locales/vi/fiscal-year.json';
 import viJournalAmend from './locales/vi/journal-amend.json';
@@ -51,6 +54,7 @@ import viJournalBook from './locales/vi/journal-book.json';
 import viJournal from './locales/vi/journal.json';
 import viLedger from './locales/vi/ledger.json';
 import viMisaAccount from './locales/vi/misa-account.json';
+import viMisaVersion from './locales/vi/misa-version.json';
 import viNumberingRule from './locales/vi/numbering-rule.json';
 import viPartner from './locales/vi/partner.json';
 import viPayrollImport from './locales/vi/payroll-import.json';
@@ -84,7 +88,9 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     ledger: viLedger,
     reconciliation: viReconciliation,
     payrollImport: viPayrollImport,
+    entryImport: viEntryImport,
     journalAmend: viJournalAmend,
+    misaVersion: viMisaVersion,
     cashFlow: viCashFlow,
     fiscalYear: viFiscalYear,
     currency: viCurrency,
@@ -119,7 +125,9 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     ledger: enLedger,
     reconciliation: enReconciliation,
     payrollImport: enPayrollImport,
+    entryImport: enEntryImport,
     journalAmend: enJournalAmend,
+    misaVersion: enMisaVersion,
     cashFlow: enCashFlow,
     fiscalYear: enFiscalYear,
     currency: enCurrency,

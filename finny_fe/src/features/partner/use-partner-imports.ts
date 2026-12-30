@@ -2,10 +2,14 @@ import { useEffect, useMemo, useRef } from 'react';
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { createPartnerImport, getPartnerImportErrorRows, resolvePartnerImportRow } from './api';
+import { isApiError } from '@/lib';
+
+import { createPartnerImport, getPartnerImportErrorRows } from './api';
+import { hasPartnerImportRowsLeft } from './import-format';
 import {
   isPageOfList,
   isPartnerImportRunning,
+  partnerImportAccountNoteListOptions,
   partnerImportAssignedCodeListOptions,
   partnerImportDetailOptions,
   partnerImportKeys,
@@ -17,6 +21,7 @@ import {
 
 import type {
   IPartnerImport,
+  IPartnerImportAccountNoteQuery,
   IPartnerImportAssignedCodeQuery,
   IPartnerImportListQuery,
   IPartnerImportPendingRowQuery,
@@ -49,10 +54,10 @@ const keepPageOf =
     previousQuery && isPageOfList(previousQuery.queryKey, listKey) ? previous : undefined;
 
 /**
- * Reads again what a stopped import wrote: the imports and their rows, the rows waiting for a
- * choice and the partners. A read already on its way was asked before the stop, and TanStack would
- * hand out its answer as fresh (to a query read for the first time even when told to cancel), so
- * those reads are cancelled first.
+ * Reads again what an import wrote, once it stopped or may have: the imports and their rows, the
+ * rows waiting for a choice and the partners. A read already on its way was asked before the stop,
+ * and TanStack would hand out its answer as fresh (to a query read for the first time even when
+ * told to cancel), so those reads are cancelled first.
  */
 const readAgainAfterStop = async (queryClient: QueryClient): Promise<void> => {
   const written: readonly QueryFilters[] = [
@@ -109,8 +114,8 @@ const isFinished = (partnerImport: IPartnerImport | undefined): partnerImport is
   partnerImport !== undefined && !isPartnerImportRunning(partnerImport);
 
 /**
- * The rows an import did not write, asked for once it has finished. A page stays shown while
- * another page of the same import and result is read.
+ * The rows an import did not write, asked for once it has finished, if it left any. A page stays
+ * shown while another page of the same import and result is read.
  */
 export const usePartnerImportRowsQuery = (
   partnerImport: IPartnerImport | undefined,
@@ -119,38 +124,81 @@ export const usePartnerImportRowsQuery = (
   const options = partnerImportRowListOptions(partnerImport?.id ?? '', filter);
   return useQuery({
     ...options,
+    enabled: isFinished(partnerImport) && hasPartnerImportRowsLeft(partnerImport),
+    placeholderData: keepPageOf(options.queryKey),
+  });
+};
+
+/**
+ * "Dòng được tự cấp mã". Asked for once the import has finished; a page stays shown while another
+ * one is read.
+ */
+export const usePartnerImportAssignedCodesQuery = (
+  partnerImport: IPartnerImport | undefined,
+  filter: IPartnerImportAssignedCodeQuery,
+) => {
+  const options = partnerImportAssignedCodeListOptions(partnerImport?.id ?? '', filter);
+  return useQuery({
+    ...options,
     enabled: isFinished(partnerImport),
     placeholderData: keepPageOf(options.queryKey),
   });
 };
 
-/** "Dòng được tự cấp mã". Asked for once the import has finished. */
-export const usePartnerImportAssignedCodesQuery = (
+/**
+ * "Dòng chưa thêm được tài khoản ngân hàng". Asked for once the import has finished; a page stays
+ * shown while another one is read.
+ */
+export const usePartnerImportAccountNotesQuery = (
   partnerImport: IPartnerImport | undefined,
-  filter: IPartnerImportAssignedCodeQuery,
-) =>
-  useQuery({
-    ...partnerImportAssignedCodeListOptions(partnerImport?.id ?? '', filter),
+  filter: IPartnerImportAccountNoteQuery,
+) => {
+  const options = partnerImportAccountNoteListOptions(partnerImport?.id ?? '', filter);
+  return useQuery({
+    ...options,
     enabled: isFinished(partnerImport),
+    placeholderData: keepPageOf(options.queryKey),
   });
+};
 
 /** "Tải tệp lỗi": reads the rows of the error file afresh each time the button is pressed. */
 export const usePartnerImportErrorRowsMutation = () =>
   useMutation({ mutationFn: getPartnerImportErrorRows });
 
+/** What the page shows of a new import: a short one may stop, its rows waiting, before it is listed. */
+const UPLOADED_KEYS: readonly QueryKey[] = [
+  partnerImportKeys.lists(),
+  partnerImportKeys.pendingRows(),
+];
+
 /**
- * "Tải lên": the new import is cached as it came. The list is read again even without an answer:
- * after a timeout or a 5xx the import may have been saved all the same.
+ * "Tải lên": the new import is cached as it came. Unless the API refused the file, a failure may
+ * have come once the import was saved, as a timeout or a 5xx does, and it may have stopped by now:
+ * what it wrote is read again. The failure is told at once, before those reads end.
  */
 export const useCreatePartnerImportMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createPartnerImport,
-    onSuccess: (created) => {
+    onSuccess: async (created) => {
       queryClient.setQueryData(partnerImportKeys.detail(created.id), created);
+      await Promise.all(
+        UPLOADED_KEYS.map(async (queryKey) => queryClient.invalidateQueries({ queryKey })),
+      );
     },
-    onSettled: async () => queryClient.invalidateQueries({ queryKey: partnerImportKeys.lists() }),
+    onError: (error) => {
+      if (isApiError(error) && error.status < 500) return;
+      void readAgainAfterStop(queryClient);
+    },
   });
+};
+
+/** "Tải lại" of a file that got no answer: whatever its import wrote since is read again. */
+export const useReadPartnerImportsAgain = (): (() => void) => {
+  const queryClient = useQueryClient();
+  return () => {
+    void readAgainAfterStop(queryClient);
+  };
 };
 
 /** The "Dòng chờ chọn" tab. A page stays shown while another page of the same filter is read. */
@@ -165,20 +213,3 @@ export const usePartnerImportPendingCountQuery = () =>
     ...partnerImportPendingRowListOptions({ limit: 1 }),
     select: (page) => page.meta.total,
   });
-
-/**
- * A decision moves the counts of its import and may create a partner or an alias. A row someone
- * else decided first (`PARTNER_IMPORT_ROW_DECIDED`) leaves the list too, so both outcomes read the
- * rows again.
- */
-export const useResolvePartnerImportRowMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: resolvePartnerImportRow,
-    onSettled: async () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: partnerImportKeys.all }),
-        queryClient.invalidateQueries({ queryKey: partnerKeys.all }),
-      ]),
-  });
-};

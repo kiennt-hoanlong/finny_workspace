@@ -61,6 +61,21 @@ export const EAccountDueDateSource = {
 export type EAccountDueDateSource =
   (typeof EAccountDueDateSource)[keyof typeof EAccountDueDateSource];
 
+/** Whether the account has a due date field on its journal lines (Bảng 4.2b trường 16). */
+export const hasDueDateField = (source: EAccountDueDateSource | null): boolean =>
+  source === EAccountDueDateSource.PaymentTermReceivable ||
+  source === EAccountDueDateSource.PaymentTermPayable ||
+  source === EAccountDueDateSource.PaymentTermManual;
+
+/** Which credit-days field auto-fills the due date, or `null` for manual / no source. */
+export const dueDateCreditDaysField = (
+  source: EAccountDueDateSource | null,
+): 'receivableCreditDays' | 'payableCreditDays' | null => {
+  if (source === EAccountDueDateSource.PaymentTermReceivable) return 'receivableCreditDays';
+  if (source === EAccountDueDateSource.PaymentTermPayable) return 'payableCreditDays';
+  return null;
+};
+
 /** QT-81: how a hand-made journal line into the account is controlled, loosest first. */
 export const EManualControlLevel = {
   Free: 'FREE',
@@ -113,6 +128,35 @@ export const ACCOUNT_TRACKING_FIELDS = [
 export type TAccountTrackingField = (typeof ACCOUNT_TRACKING_FIELDS)[number];
 
 export type TAccountTracking = Record<TAccountTrackingField, boolean>;
+
+/**
+ * FIN-02, "Tài khoản gắn với nguồn tiền": a fund source in a foreign currency goes on 1112, 1122 and
+ * the accounts under them, one in dong on the rest of 111 and 112. Read by number, as it says.
+ */
+const FOREIGN_CASH_ACCOUNT_CODES: readonly string[] = ['1112', '1122'];
+
+export type TAccountCurrencyFields = Pick<
+  IAccountView,
+  'code' | 'tracksForeignCurrency' | 'requiresCashSource'
+>;
+
+/**
+ * "Theo dõi nguyên tệ" as the lines of an entry read it (FIN-13): in a foreign-currency entry a line
+ * of the account has a foreign amount beside its dong. An account of fund sources in dong has none,
+ * whatever its own box says: 1111 and 1121 came with the box on, taken from 111 and 112 (QT-08), and
+ * so does any account a company opens beside them.
+ */
+export const takesForeignAmount = ({
+  code,
+  tracksForeignCurrency,
+  requiresCashSource,
+}: TAccountCurrencyFields): boolean =>
+  tracksForeignCurrency &&
+  (!requiresCashSource || FOREIGN_CASH_ACCOUNT_CODES.some((group) => code.startsWith(group)));
+
+/** "Tài khoản tiền ngoại tệ" (FIN-13): 1112, 1122 and the accounts under them. */
+export const isForeignCashAccount = (account: TAccountCurrencyFields): boolean =>
+  account.requiresCashSource && takesForeignAmount(account);
 
 /** QT-05: digits only. */
 export const ACCOUNT_CODE_PATTERN = /^[0-9]+$/;

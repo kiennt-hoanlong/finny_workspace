@@ -9,10 +9,10 @@ import { ECompanyRole } from './permission';
 import type { EPartnerCodeChangeStatus, ICodedRef } from './partner';
 import type { IUserRef } from './user';
 
-/** Ours: the spec makes the reason required and sets no limit. */
-export const PARTNER_CODE_CHANGE_REASON_MAX_LENGTH = 500;
-/** Ours, as the reason. */
-export const PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH = 500;
+/** QT-38. */
+export const PARTNER_CODE_CHANGE_REASON_MAX_LENGTH = 1000;
+/** QT-38. */
+export const PARTNER_CODE_CHANGE_REJECT_REASON_MAX_LENGTH = 1000;
 
 /** The roles of the two steps, in their order (QT-24.2 b). */
 export const PARTNER_CODE_CHANGE_STEP_ROLES = [
@@ -63,7 +63,8 @@ export interface IPartnerCodeChangeStep {
   role: TPartnerCodeChangeStepRole;
   /**
    * The company whose holders of `role` decide: the request's company, or for the CEO step the
-   * company it passed to when the request's company had no active CEO left (QT-24.2 b).
+   * company it passed to when nobody of the request's company could decide it, except the submitter
+   * or whoever approved the step before (QT-24.2 b, d, QT-24.3 e).
    */
   company: ICodedRef;
   status: EPartnerCodeChangeStepStatus;
@@ -81,10 +82,15 @@ export interface IPartnerCodeChangeViewer {
   /** The caller sent the request, it waits, and its company is active (QT-24.1 c). */
   canWithdraw: boolean;
   /**
-   * The step the caller may approve or reject now, or `null`. A submitter never decides a step of
-   * their own request, and nobody decides both steps of one (QT-24.2 d, QT-24.3).
+   * The step the caller may approve or reject now, or `null`. The submitter, and whoever approved
+   * the chief accountant step, decide the CEO step only when nobody else can (QT-24.2 d, QT-24.3 e).
    */
   decidableRole: TPartnerCodeChangeStepRole | null;
+  /**
+   * The CEO step waits for another CEO: the caller would decide it, had they not approved the chief
+   * accountant step (QT-24.2 d). The page says so to them (UC 4.10 4d).
+   */
+  isKeptOffCeoStep: boolean;
 }
 
 /** A code change request, as its page shows it (design 4.10). */

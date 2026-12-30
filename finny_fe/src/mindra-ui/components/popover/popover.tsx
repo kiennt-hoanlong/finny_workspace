@@ -25,6 +25,8 @@ interface IPopoverProps {
   children: ReactNode;
   side?: TPopupSide;
   align?: TPopupAlign;
+  /** A panel that may be taller than the room it opens in: it stays in it, and scrolls. */
+  isScrollable?: boolean;
   /** Extra class of the panel: width and padding are the content's. */
   className?: string;
 }
@@ -75,6 +77,7 @@ export const Popover = ({
   children,
   side = 'bottom',
   align = 'start',
+  isScrollable = false,
   className,
 }: IPopoverProps) => {
   const dialogId = useId();
@@ -94,7 +97,12 @@ export const Popover = ({
         },
       })}
       {isOpen ? (
-        <PopoverPanel ref={dialogRef} className={className} id={dialogId} label={label}>
+        <PopoverPanel
+          ref={dialogRef}
+          className={cn(isScrollable && styles.scrollable, className)}
+          id={dialogId}
+          label={label}
+        >
           {children}
         </PopoverPanel>
       ) : null}

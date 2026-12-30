@@ -3,6 +3,7 @@ import {
   EAuditAction,
   EAuditObjectType,
   EPartnerKind,
+  EPartnerSearchMatchField,
   IPartner,
   IWorkingCompany,
 } from '@finny/shared';
@@ -20,6 +21,7 @@ import {
   partnerListItemSchema,
   partnerMergeSuggestionSchema,
   partnerSchema,
+  savedPartnerBankAccountSchema,
 } from './support/schemas';
 
 const revealedSchema = z.strictObject({
@@ -51,7 +53,7 @@ describe('FIN-03 QT-34: the numbers of a person shown masked, and "Hiện"', () 
       accountHolder: 'NGUYEN VAN AN',
     });
     expect(reply.status).toBe(201);
-    return partnerBankAccountSchema.parse(reply.data).accountNo;
+    return savedPartnerBankAccountSchema.parse(reply.data).accountNo;
   };
 
   const accountsOf = async (partner: IPartner): Promise<string[]> =>
@@ -105,6 +107,8 @@ describe('FIN-03 QT-34: the numbers of a person shown masked, and "Hiện"', () 
 
     expect(await addAccount(person, '0011004567890')).toBe('*********7890');
     expect(await accountsOf(person)).toEqual(['*********7890']);
+    // As FIN-01 QT-21a a: nothing of a number of four characters or fewer is left.
+    expect(await addAccount(person, '6868')).toBe('****');
     // An organization's account is shown in full, to compare when paying.
     expect(await addAccount(organization, '19033344447890')).toBe('19033344447890');
 
@@ -156,6 +160,34 @@ describe('FIN-03 QT-34: the numbers of a person shown masked, and "Hiện"', () 
     for (const full of ['001090012345', '8001234567', '0011004567890', '001090099999']) {
       expect(JSON.stringify(reply.data)).not.toContain(full);
     }
+  });
+
+  it('keeps the ID numbers of a person masked once the partner is an organization (a)', async () => {
+    // As a merge leaves it, with the number of the other partner (QT-13.3 f).
+    await app.prisma.partner.update({
+      where: { id: person.id },
+      data: { otherIdentityNos: ['079090054321'] },
+    });
+
+    const edited = await app.api.patch(`/partners/${person.id}`, {
+      ...as(accountant),
+      body: { kind: EPartnerKind.Organization, taxCode: '0101234567' },
+    });
+
+    expect(edited.status).toBe(200);
+    expect(partnerSchema.parse(edited.data)).toMatchObject({
+      taxCode: '0101234567',
+      identityNo: null,
+      otherIdentityNos: ['********4321'],
+    });
+    const found = await app.api.get('/partners?q=079090054321', as(accountant));
+    expect(partnerListItemSchema.array().parse(found.data)).toMatchObject([
+      {
+        id: person.id,
+        otherIdentityNos: ['********4321'],
+        searchMatches: [{ field: EPartnerSearchMatchField.IdentityNo, value: '********4321' }],
+      },
+    ]);
   });
 
   it("refuses a masked number sent back as a tax code, a foreign person's too (a)", async () => {

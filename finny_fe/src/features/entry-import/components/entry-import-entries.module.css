@@ -1,0 +1,11 @@
+/* Three rows' worth while the entries load. */
+.skeleton {
+  height: 6rem;
+  margin: var(--mindra-space-4);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--mindra-space-6) var(--mindra-space-4);
+  text-align: center;
+}

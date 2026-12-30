@@ -4,9 +4,10 @@
     "accounting": "Kế toán",
     "books": "Sổ sách",
     "form": "Mẫu {{code}}",
-    "company": "Công ty: {{company}}",
-    "companyScope": "Công ty: {{company}}, {{scope}}"
+    "company": "Pháp nhân: {{company}}",
+    "companyScope": "Pháp nhân: {{company}}, {{scope}}"
   },
+  "includesHiddenPay": "Gồm dòng lương đã ẩn của mọi nhân viên",
   "tabs": {
     "label": "Sổ sách",
     "journal": "Nhật ký chung",
@@ -23,6 +24,7 @@
     "title": "Sổ Nhật ký chung",
     "search": "Tìm theo số chứng từ, diễn giải",
     "period": "Khoảng thời gian",
+    "otherDays": "Khoảng ngày khác",
     "missingAttachment": "Thiếu tệp",
     "cardTitle": "Nhật ký chung · {{company}}",
     "summary": "{{range}} · {{total}} dòng phát sinh",
@@ -40,14 +42,52 @@
       "postedAt": "Ngày ghi sổ"
     },
     "empty": {
-      "title": "Chưa có bút toán đã ghi sổ",
-      "range": "Khoảng ngày {{range}} chưa có bút toán đã ghi sổ của công ty.",
+      "range": "Khoảng ngày {{range}} chưa có bút toán đã ghi sổ.",
       "company": "{{company}} chưa có bút toán nào. Hãy bấm Thêm bút toán",
-      "companyReadOnly": "{{company}} chưa có bút toán nào.",
+      "companyReadOnly": "{{company}} chưa có bút toán nào",
       "addEntry": "Thêm bút toán",
-      "noMatchTitle": "Không có dòng khớp bộ lọc",
-      "noMatch": "Hãy đổi từ khóa tìm hoặc bỏ bớt bộ lọc.",
       "clearFilters": "Bỏ lọc"
+    }
+  },
+  "days": {
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "pickFrom": "Chọn từ ngày",
+    "pickTo": "Chọn đến ngày",
+    "required": "Hãy chọn ngày",
+    "order": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Hãy chọn lại"
+  },
+  "moreFilters": {
+    "title": "Bộ lọc khác",
+    "titleOn": "Bộ lọc khác ({{total}})",
+    "status": "Trạng thái",
+    "originalStatus": "Trạng thái ở version gốc",
+    "kind": "Loại bút toán",
+    "documentType": "Loại chứng từ",
+    "account": "Tài khoản",
+    "party": "Đối tượng",
+    "createdBy": "Người lập"
+  },
+  "version": {
+    "label": "Version",
+    "value": {
+      "ORIGINAL": "Version gốc",
+      "MISA": "Version MISA"
+    }
+  },
+  "standing": {
+    "state": "Trạng thái",
+    "label": "Nhãn",
+    "none": "—",
+    "stateValue": {
+      "OPEN": "Chưa chốt",
+      "CLOSED": "Đã chốt"
+    },
+    "labelValue": {
+      "EDITED": "Đã sửa khác version gốc",
+      "LEFT_OPEN": "Để lại, chưa chốt",
+      "ORIGINAL_CHANGED": "Version gốc đã đổi, kiểm lại",
+      "NEEDS_REEXPORT": "Cần xuất lại"
     }
   },
   "status": {
@@ -73,16 +113,75 @@
     },
     "empty": {
       "title": "Không có bút toán nháp hay đã hủy",
-      "description": "Năm tài chính {{year}} không có bút toán nháp hay bút toán đã hủy.",
-      "noMatchTitle": "Không có bút toán khớp bộ lọc"
+      "description": "Năm tài chính {{year}} không có bút toán nháp hay bút toán đã hủy."
     },
     "moreFilters": "Bộ lọc khác",
     "period": "Kỳ",
     "status": "Trạng thái",
     "all": "Tất cả"
   },
+  "print": {
+    "open": "In",
+    "pending": "Đang in…",
+    "tooLong": "Bản in có hơn {{max}} dòng. Hãy thu hẹp điều kiện lọc rồi in lại",
+    "printedBy": "Người in: {{name}}",
+    "printedAt": "In lúc {{at}}",
+    "sign": "(Ký, ghi rõ họ tên)",
+    "signer": {
+      "bookkeeper": "Người lập sổ",
+      "chiefAccountant": "Kế toán trưởng",
+      "legalRepresentative": "Người đại diện theo pháp luật",
+      "preparer": "Người lập"
+    },
+    "journal": {
+      "empty": "Không có dòng nào để in. Hãy đổi điều kiện lọc",
+      "scope": "Từ {{from}} đến {{to}} · Bộ lọc: {{filters}}",
+      "openPeriod": "Kỳ chưa khóa, số liệu còn thay đổi",
+      "postingDate": "Ngày ghi sổ",
+      "filter": {
+        "allAccounts": "tất cả tài khoản",
+        "account": "tài khoản {{code}} {{name}}",
+        "search": "tìm \"{{text}}\"",
+        "missingAttachment": "thiếu tệp",
+        "status": "trạng thái {{status}}",
+        "originalStatus": "trạng thái ở version gốc {{status}}",
+        "kind": "loại bút toán {{kind}}",
+        "documentType": "loại chứng từ {{name}}",
+        "party": "đối tượng {{code}} {{name}}",
+        "createdBy": "người lập {{name}}",
+        "state": "trạng thái {{state}}",
+        "label": "nhãn {{label}}"
+      }
+    },
+    "cancelled": {
+      "title": "Bảng kê bút toán đã hủy",
+      "empty": "Không có bút toán đã hủy nào để in. Hãy chọn năm khác",
+      "scope": "Năm tài chính {{year}} · {{total}} bút toán đã hủy · không thể hiện trên sổ",
+      "total": "Tổng phát sinh"
+    },
+    "entry": {
+      "open": "In phiếu kế toán",
+      "title": "Phiếu kế toán",
+      "mark": "Mẫu: Phiếu kế toán",
+      "draft": "NHÁP – chưa ghi sổ",
+      "cancelled": "ĐÃ HỦY – không thể hiện trên sổ",
+      "number": "Số {{number}}",
+      "day": "Ngày {{day}}",
+      "fact": "{{label}}: {{value}}",
+      "none": "—",
+      "status": "Trạng thái",
+      "statusValue": {
+        "draft": "Nháp, chưa có số bút toán",
+        "reversed": "Đã bị đảo bởi {{reversal}}",
+        "cancelled": "Đã hủy, không thể hiện trên sổ"
+      },
+      "lineDescription": "Diễn giải dòng",
+      "party": "Đối tượng"
+    }
+  },
   "entry": {
     "breadcrumb": "Bút toán",
+    "payrollImport": "Bảng lương {{month}}",
     "heading": "{{number}} · {{description}}",
     "draftHeading": "Chi tiết bút toán · {{description}}",
     "draftSubtitle": "{{company}} · chưa có số bút toán",
@@ -102,8 +201,10 @@
       "cancelledBy": "Hủy bởi {{name}} lúc {{at}}.",
       "numbersKept": "Số {{entryNumber}} và {{documentNumber}} không cấp lại cho bút toán khác.",
       "numberKept": "Số {{number}} không cấp lại cho bút toán khác.",
-      "reversedTitle": "{{number}} đã bị đảo bởi {{reversal}}",
-      "redo": "Lập lại bút toán đúng: chép loại chứng từ, diễn giải, loại tiền và các dòng; ngày hạch toán, ngày chứng từ là hôm nay; số chứng từ dự kiến mới; không chép tệp."
+      "reversedTitle": "Bút toán này đã bị đảo bởi {{reversal}}",
+      "openReversal": "Mở bút toán đảo",
+      "redo": "Lập lại bút toán đúng: chép loại chứng từ, diễn giải, loại tiền và các dòng; ngày hạch toán, ngày chứng từ là hôm nay; số chứng từ dự kiến mới; không chép tệp.",
+      "reversalOf": "Bút toán đảo của {{original}}. Lý do: Quy định bắt buộc phải đảo"
     },
     "info": {
       "title": "Thông tin chung",
@@ -113,6 +214,7 @@
       "documentNumber": "Số chứng từ",
       "expectedNumber": "{{number}} (số dự kiến)",
       "kind": "Loại bút toán",
+      "currency": "Loại tiền",
       "createdBy": "Người lập",
       "updatedBy": "Người sửa sau cùng",
       "postedBy": "Người ghi sổ",
@@ -145,7 +247,7 @@
     },
     "attachments": {
       "title": "Tệp đính kèm",
-      "count": "{{total}} tệp",
+      "count": "Tệp đính kèm: {{total}}",
       "empty": "Chưa có tệp đính kèm",
       "file": "{{name}} · {{size}}",
       "kb": "{{size}} KB",
@@ -185,7 +287,7 @@
       }
     },
     "history": {
-      "label": "Lịch sử thay đổi: {{events}}.",
+      "label": "Lịch sử thay đổi",
       "event": "{{actor}} {{action}} lúc {{at}}",
       "system": "Hệ thống",
       "failed": "Lịch sử thay đổi: chưa tải được. Hãy tải lại trang",
@@ -193,36 +295,52 @@
         "CREATE": "lập",
         "UPDATE": "sửa nháp",
         "POST": "ghi sổ",
-        "AMEND_POSTED": "sửa thẳng",
+        "AMEND_POSTED": "sửa",
         "CANCEL": "hủy",
-        "REVERSE": "đảo"
+        "REVERSE": "đảo",
+        "CANCEL_REVERSAL": "hủy bút toán đảo"
       }
     }
   },
   "misa": {
     "open": "Xuất sang MISA",
     "title": "Xuất sang MISA",
-    "description": "Xuất các bút toán đã ghi sổ của kỳ ra tệp Excel để nhập vào MISA.",
+    "description": "Xuất các bút toán đã chốt của kỳ ra tệp Excel để nhập vào MISA.",
     "period": "Kỳ",
-    "periodRequired": "Hãy chọn kỳ",
-    "onlyNew": "Chỉ bút toán chưa có trong lượt xuất nào",
-    "partnerReminder": "Hãy xuất danh bạ đối tác mới trong kỳ (FIN-03) và nhập vào MISA trước khi nhập tệp này",
-    "noEntries": "Kỳ {{period}} chưa có bút toán đã ghi sổ để xuất. Hãy chọn kỳ khác",
+    "periodPlaceholder": "Chọn kỳ",
+    "periodRequired": "Chưa chọn kỳ. Hãy chọn kỳ",
+    "onlyNew": "Chỉ xuất bút toán chưa từng xuất sang MISA",
+    "onlyNewNote": "Bỏ đánh dấu thì xuất cả kỳ, gồm cả bút toán đã xuất trước đây",
+    "partnerReminder": "Kỳ này có đối tác mới chưa có trên MISA. Hãy xuất danh bạ đối tác, nhập vào MISA trước, rồi mới nhập tệp này",
+    "noEntries": "Kỳ {{period}} chưa có bút toán đã chốt để xuất. Hãy chốt version MISA của kỳ này hoặc chọn kỳ khác",
+    "nothingNew": "Kỳ {{period}} không còn bút toán đã chốt chưa xuất. Hãy bỏ đánh dấu để xuất lại cả kỳ hoặc chốt thêm bút toán",
     "cancel": "Hủy",
     "submit": "Xuất",
     "submitting": "Đang xuất",
     "close": "Đóng",
-    "blockedTitle": "Chưa xuất được sang MISA",
-    "mappingUnconfirmed": "Tài khoản {{account}} chưa xác nhận tài khoản MISA tương ứng. Hãy xác nhận ở Bảng tra tài khoản MISA cũ rồi xuất lại.",
-    "ruleMissing": "Tài khoản {{account}} chưa có quy tắc ngầm định còn hiệu lực ở ngày {{date}}. Hãy thêm quy tắc rồi xuất lại",
-    "nothingNewTitle": "Không có gì để xuất",
-    "nothingNew": "Kỳ {{period}} không còn bút toán chưa xuất. Mọi bút toán của kỳ đã xuất sang MISA trước đó. Hãy bỏ đánh dấu để xuất lại cả kỳ.",
     "catchUpTitle": "Kỳ nhập bù",
-    "catchUp": "Kỳ {{period}} là kỳ nhập bù, đã có trên MISA. Xuất lại có thể ghi trùng số trên MISA. Bạn vẫn muốn xuất?",
+    "catchUp": "Kỳ {{period}} là kỳ nhập bù, đã có trên MISA. Xuất lại có thể nhân đôi số liệu",
     "catchUpCancel": "Không",
     "catchUpConfirm": "Vẫn xuất",
-    "done": "Đã xuất sang MISA. Kỳ {{period}}: {{total}} bút toán, tệp {{file}}",
+    "failed": "Xuất sang MISA không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
+    "done": "Đã xuất sang MISA",
+    "doneDetail": "Kỳ {{period}}: {{total}} dòng bút toán, tệp {{file}}",
     "downloadFailed": "Đã xuất kỳ {{period}} nhưng tệp chưa tải về máy. Hãy bấm Tải lại tệp.",
     "retryDownload": "Tải lại tệp"
+  },
+  "misaExports": {
+    "title": "Các lần đã xuất sang MISA",
+    "total": "{{total}} lượt",
+    "column": {
+      "exportNo": "Lượt",
+      "period": "Kỳ",
+      "exportedBy": "Người xuất",
+      "exportedAt": "Thời điểm",
+      "entryCount": "Số bút toán",
+      "lineCount": "Số dòng",
+      "file": "Tệp"
+    },
+    "download": "Tải tệp {{file}}",
+    "downloaded": "Đã tải lại tệp lượt xuất ngày {{date}}"
   }
 }

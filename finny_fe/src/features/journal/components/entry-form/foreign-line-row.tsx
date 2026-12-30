@@ -1,14 +1,16 @@
-import { EEntrySide } from '@finny/shared';
+import { FOREIGN_AMOUNT_MAX_DIGITS, JOURNAL_AMOUNT_MAX_DIGITS } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { cn, GridCell, GridNumberEditCell, GridRow } from '@mindra-ui';
+import { cn, GridCell, GridDecimalEditCell, GridNumberEditCell, GridRow } from '@mindra-ui';
 
 import styles from './entry-lines.module.css';
-import { getRateTypes } from './foreign-line';
-import { DongCell, OffCell, RateTypeCell } from './foreign-line-cells';
+import { getLineRate, isForeignLine } from './foreign-line';
+import { OffCell, RateCell, RateTypeCell } from './foreign-line-cells';
 import { AccountCell } from './line-cells';
 import { LineActionsCell, LineTailCells } from './line-row-parts';
-import { getLineUsage } from './line-usage';
+import { getShownBoxes } from './line-usage';
+import { NotDeductibleTag } from './not-deductible-tag';
+import { useRefProblems } from './use-ref-problems';
 
 import type { IAccountView } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -17,12 +19,6 @@ import type { TEntryLineFormValues } from '../../form-schemas';
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { TForeignLinesApi } from './use-foreign-lines';
 import type { ILineCatalogs } from './use-line-catalogs';
-
-/** Digits of a rate with decimals: "Ghi sổ" brings an average (route 1.8). Typed rates are whole. */
-const RATE_DIGITS = 2;
-
-const getRateDigits = (rate: number | null): number =>
-  rate === null || Number.isInteger(rate) ? 0 : RATE_DIGITS;
 
 /**
  * "Chi tiết dòng" (design 4.2, USD): what the line is about, in a few words; its description when
@@ -37,6 +33,9 @@ const getLineSummary = (t: TFunction<'journal'>, line: TEntryLineFormValues): st
     line.department && t('entryForm.foreign.summary.department', { value: line.department.name }),
     line.expenseItem &&
       t('entryForm.foreign.summary.expenseItem', { value: line.expenseItem.name }),
+    line.project && t('entryForm.foreign.summary.project', { value: line.project.name }),
+    line.projectItem &&
+      t('entryForm.foreign.summary.projectItem', { value: line.projectItem.name }),
     line.fundSource && t('entryForm.foreign.summary.fundSource', { value: line.fundSource.name }),
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : line.description;
@@ -49,10 +48,12 @@ interface IForeignLineRowProps {
   catalogs: ILineCatalogs;
   lines: TEntryLinesApi;
   foreign: TForeignLinesApi;
+  onAccountChange: (account: IAccountView) => void;
   /** Digits after the decimal mark of the currency of the entry: 2 for USD, 0 for KRW. */
   foreignDigits: number;
   contraAccountText: string;
-  cashFlowText: string;
+  /** `null`: the table has no column for it. */
+  cashFlowText: string | null;
   /** The server found no indicator for the line: "Chưa phân loại". */
   isUnclassified: boolean;
   isInvalid: boolean;
@@ -61,9 +62,9 @@ interface IForeignLineRowProps {
 }
 
 /**
- * One row of the table of an entry in a foreign currency (Figma 739:58340). A line whose account
- * tracks the currency takes its foreign amount, rate type and rate, and its dong follows; the
- * others are typed in dong, their foreign boxes grey.
+ * One row of the table of an entry in a foreign currency (Figma 1665:212172). A line whose account
+ * tracks the currency takes its foreign amount and rate type beside its dong, and its rate follows;
+ * the others are in dong alone, their foreign boxes blank.
  */
 export const ForeignLineRow = ({
   index,
@@ -72,6 +73,7 @@ export const ForeignLineRow = ({
   catalogs,
   lines,
   foreign,
+  onAccountChange,
   foreignDigits,
   contraAccountText,
   cashFlowText,
@@ -83,25 +85,30 @@ export const ForeignLineRow = ({
   const { t } = useTranslation('journal');
   const lineNo = index + 1;
   const name = (column: string): string => t('entryForm.lines.cellOfLine', { column, lineNo });
-  const isForeign = line.rateType !== null;
+  const isForeign = isForeignLine(line, account);
   const summary = getLineSummary(t, line);
+  const usage = getShownBoxes(line.account, account, line.saved);
+  const getProblem = useRefProblems(line, usage);
 
   return (
     <GridRow className={cn(isInvalid && styles.invalid)}>
       <GridCell>{lineNo}</GridCell>
       <AccountCell
         label={name(t('entryForm.lines.account'))}
-        onChange={(chosen) => lines.changeAccount(index, chosen)}
+        onChange={onAccountChange}
+        problem={getProblem('account')}
+        tag={catalogs.isNotDeductible(line) ? <NotDeductibleTag /> : null}
         value={line.account}
       />
       <GridCell className={styles.summary} title={summary}>
         {summary}
       </GridCell>
       {isForeign ? (
-        <GridNumberEditCell
+        <GridDecimalEditCell
           fractionDigits={foreignDigits}
           label={name(t('entryForm.foreign.foreignAmount'))}
-          onCommit={(amount) => foreign.changeAmount(index, amount)}
+          maxDigits={FOREIGN_AMOUNT_MAX_DIGITS}
+          onCommit={(amount) => foreign.changeForeignAmount(index, amount)}
           value={line.foreignAmount}
         />
       ) : (
@@ -111,59 +118,39 @@ export const ForeignLineRow = ({
         <RateTypeCell
           label={name(t('entryForm.foreign.rateType'))}
           onChange={(rateType) => foreign.changeRateType(index, rateType)}
-          options={getRateTypes(account, line.side)}
           value={line.rateType}
         />
       ) : (
         <OffCell />
       )}
-      {isForeign ? (
-        <GridNumberEditCell
-          fractionDigits={getRateDigits(line.lineExchangeRate)}
-          label={name(t('entryForm.foreign.rate'))}
-          onCommit={(rate) => foreign.changeRate(index, rate)}
-          value={line.lineExchangeRate}
-        />
-      ) : (
-        <OffCell />
+      {isForeign ? <RateCell rate={getLineRate(line)} /> : <OffCell />}
+      <GridNumberEditCell
+        label={name(t('entryForm.lines.debit'))}
+        maxDigits={JOURNAL_AMOUNT_MAX_DIGITS}
+        onCommit={(debit) => foreign.changeDebit(index, debit)}
+        value={line.debit}
+      />
+      <GridNumberEditCell
+        label={name(t('entryForm.lines.credit'))}
+        maxDigits={JOURNAL_AMOUNT_MAX_DIGITS}
+        onCommit={(credit) => foreign.changeCredit(index, credit)}
+        value={line.credit}
+      />
+      {cashFlowText === null ? null : (
+        <GridCell
+          className={cn(styles.summary, isUnclassified && styles.unclassified)}
+          title={cashFlowText}
+        >
+          {cashFlowText}
+        </GridCell>
       )}
-      {isForeign ? (
-        [EEntrySide.Debit, EEntrySide.Credit].map((side) => (
-          <DongCell
-            key={side}
-            line={line}
-            lineNo={lineNo}
-            onSwitch={() => foreign.switchSide(index, side)}
-            side={side}
-          />
-        ))
-      ) : (
-        <>
-          <GridNumberEditCell
-            label={name(t('entryForm.lines.debit'))}
-            onCommit={(debit) => lines.change(index, { debit })}
-            value={line.debit}
-          />
-          <GridNumberEditCell
-            label={name(t('entryForm.lines.credit'))}
-            onCommit={(credit) => lines.change(index, { credit })}
-            value={line.credit}
-          />
-        </>
-      )}
-      <GridCell
-        className={cn(styles.summary, isUnclassified && styles.unclassified)}
-        title={cashFlowText}
-      >
-        {cashFlowText}
-      </GridCell>
       <LineTailCells
         catalogs={catalogs}
         index={index}
         line={line}
         lines={lines}
         onFundSourceChange={(fundSource) => foreign.changeFundSource(index, fundSource)}
-        usage={getLineUsage(account)}
+        usage={usage}
       />
       <GridCell>{contraAccountText}</GridCell>
       <LineActionsCell

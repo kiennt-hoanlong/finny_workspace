@@ -110,7 +110,13 @@ describe('LedgerCatalogService (e2e)', () => {
           startDate: '2027-02-01',
           endDate: '2027-02-28',
           isOpen: true,
-          fiscalYear: { id: year.id, year: 2027, isOpen: true, statementsIssuedOn: null },
+          fiscalYear: {
+            id: year.id,
+            year: 2027,
+            endDate: '2027-12-31',
+            isOpen: true,
+            statementsIssuedOn: null,
+          },
         },
       });
       expect(last.period?.id).toBe(periodOf(2));
@@ -225,8 +231,17 @@ describe('LedgerCatalogService (e2e)', () => {
       const accounts = await catalog.readAccounts(app.prisma, company, ids, { lock: false });
 
       expect([...accounts.keys()].sort()).toEqual(ids.slice(0, 5).sort());
-      expect(accounts.get(cash.id)?.block).toBe(EAccountPostingBlock.NotLeaf);
-      expect(accounts.get(dong.id)).toMatchObject({ code: '1111', block: null });
+      expect(accounts.get(cash.id)).toMatchObject({
+        block: EAccountPostingBlock.NotLeaf,
+        substituteCode: '1111',
+        parentIds: [],
+      });
+      expect(accounts.get(dong.id)).toMatchObject({
+        code: '1111',
+        block: null,
+        substituteCode: null,
+        parentIds: [cash.id],
+      });
       expect(accounts.get(receivable.id)).toMatchObject({
         block: null,
         balanceNature: 'BOTH',
@@ -245,7 +260,10 @@ describe('LedgerCatalogService (e2e)', () => {
       const there = await catalog.readAccounts(app.prisma, other, [shared.id], { lock: false });
 
       expect(here.get(shared.id)?.block).toBeNull();
-      expect(there.get(shared.id)?.block).toBe(EAccountPostingBlock.NotLeaf);
+      expect(there.get(shared.id)).toMatchObject({
+        block: EAccountPostingBlock.NotLeaf,
+        substituteCode: '6427',
+      });
     });
 
     it('keeps an account from being stopped until the transaction ends', async () => {
@@ -407,6 +425,7 @@ describe('LedgerCatalogService (e2e)', () => {
           code: 'TK',
           status: 'ACTIVE',
           costTypeStatus: 'ACTIVE',
+          isDeductible: true,
         },
       ]);
       expect(references.cashSources.get(cashSource.id)).toEqual({

@@ -3,34 +3,42 @@ import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
-import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
+import {
+  isForeignKeyViolation,
+  isUniqueViolation,
+  uniqueViolationFields,
+} from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { PartnerEntriesService } from '../journal/partner-entries.service';
 import { CreatePartnerBankAccountDto } from './dto/create-partner-bank-account.dto';
 import { UpdatePartnerBankAccountDto } from './dto/update-partner-bank-account.dto';
 import { PartnerAuditService } from './partner-audit.service';
+import { IBankAccountIdentity, listSameSwiftCodes } from './partner-bank-account.rules';
 import {
   IPartnerBankAccountView,
+  ISavedPartnerBankAccountView,
   PARTNER_BANK_ACCOUNT_ADDED_ORDER,
   PARTNER_BANK_ACCOUNT_ORDER,
   PARTNER_BANK_ACCOUNT_VIEW_SELECT,
   toAccountView,
 } from './partner-bank-account.view';
 import { PartnerControlNoticesService } from './partner-control-notices.service';
-import { assertUnchangedSince, partnerMergedError } from './partner-errors';
+import { isAlreadySaved, isLeftOut } from './partner-repeats';
 import { LIVE_PARTNER } from './partner-scope';
+import { PartnerVersionsService } from './partner-versions.service';
 
-const accountNotFound = (): NotFoundException => new NotFoundException('Bank account not found');
+const accountTakenError = (): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerBankAccountTaken,
+    'The partner already has this account at this bank',
+  );
 
 /** The rules the database holds for an account write, as the errors a client reads. */
 const toAccountWriteError = (error: unknown): unknown => {
   const fields = uniqueViolationFields(error);
   if (fields.includes('accountNo')) {
-    return new AppException(
-      HttpStatus.CONFLICT,
-      EApiErrorCode.PartnerBankAccountTaken,
-      'The partner already has this account at this bank',
-    );
+    return accountTakenError();
   }
   if (fields.length > 0) {
     // The index that keeps one default account: another request made another account the
@@ -45,27 +53,6 @@ const toAccountWriteError = (error: unknown): unknown => {
     return new BadRequestException('Bank not found');
   }
   return error;
-};
-
-/**
- * An account is written only on a partner that exists and was not merged away. Returns its kind,
- * which decides how the account is shown (QT-34), and whether it is marked foreign (QT-27.1 d).
- */
-const assertPartnerTakesChanges = async (
-  tx: Prisma.TransactionClient,
-  partnerId: string,
-): Promise<{ kind: EPartnerKind; isForeign: boolean }> => {
-  const partner = await tx.partner.findUnique({
-    where: { id: partnerId, ...LIVE_PARTNER },
-    select: { status: true, kind: true, isForeign: true },
-  });
-  if (!partner) {
-    throw new NotFoundException('Partner not found');
-  }
-  if (partner.status === EPartnerStatus.Merged) {
-    throw partnerMergedError();
-  }
-  return { kind: partner.kind, isForeign: partner.isForeign };
 };
 
 /**
@@ -100,6 +87,29 @@ const foreignBankColumns = async (
     );
   }
   return { foreignBankName: foreignBank.name, foreignSwiftCode: foreignBank.swiftCode };
+};
+
+/**
+ * QT-08: whether the partner has the account already. The bank and the number tell an account, and at
+ * a foreign bank the SWIFT code and the number, a code of 8 characters being the one of 11 that ends
+ * in XXX.
+ */
+const isAccountTaken = async (
+  tx: Prisma.TransactionClient,
+  partnerId: string,
+  { bankId, foreignSwiftCode, accountNo }: IBankAccountIdentity,
+): Promise<boolean> => {
+  const account = await tx.partnerBankAccount.findFirst({
+    where: {
+      partnerId,
+      accountNo,
+      ...(foreignSwiftCode === null
+        ? { bankId }
+        : { foreignSwiftCode: { in: listSameSwiftCodes(foreignSwiftCode) } }),
+    },
+    select: { id: true },
+  });
+  return account !== null;
 };
 
 /** The default flag leaves the account that had it (QT-07 a). */
@@ -143,6 +153,7 @@ export class PartnerBankAccountsService {
     private readonly audit: PartnerAuditService,
     private readonly entries: PartnerEntriesService,
     private readonly controlNotices: PartnerControlNoticesService,
+    private readonly versions: PartnerVersionsService,
   ) {}
 
   /** A merged partner still lists its accounts: the partner kept has copies of them. */
@@ -167,26 +178,29 @@ export class PartnerBankAccountsService {
    * Serializable: the partner's status and accounts are read first, and the default flag moves
    * from one account to another in one transaction. Requests that make different accounts the
    * default together queue on the account that had the flag; the partial unique index keeps one
-   * default whatever happens. The partner's first account is the default, asked or not (QT-07 b);
-   * an account a merge copies is not, since a merge writes its accounts itself.
+   * default whatever happens. An account added to a partner without a default, its first one or
+   * not, is the default, asked or not (QT-07 b, e); an account a merge copies is not, since a merge
+   * writes its accounts itself.
    */
   async create(
     partnerId: string,
     { isDefault: askedDefault = false, foreignBank, ...fields }: CreatePartnerBankAccountDto,
     context: IAuditContext,
-  ): Promise<IPartnerBankAccountView> {
+  ): Promise<ISavedPartnerBankAccountView> {
+    const { bankId, accountNo } = fields;
+    const identity = { bankId, accountNo, foreignSwiftCode: foreignBank?.swiftCode ?? null };
     try {
       const { view, noticeIds } = await this.prisma.serializable(async (tx) => {
-        const { kind, isForeign } = await assertPartnerTakesChanges(tx, partnerId);
-        const bank = await foreignBankColumns(tx, fields.bankId, foreignBank, isForeign);
+        const { kind, isForeign } = await this.assertPartnerTakesChanges(tx, partnerId, context);
+        const bank = await foreignBankColumns(tx, bankId, foreignBank, isForeign);
+        // The unique index knows only the SWIFT code as it was typed.
+        if (bank.foreignSwiftCode !== null && (await isAccountTaken(tx, partnerId, identity))) {
+          throw accountTakenError();
+        }
         const before = await this.audit.readAccounts(tx, partnerId);
         const defaultBeforeId = await findDefaultId(tx, partnerId);
-        const anyAccount = await tx.partnerBankAccount.findFirst({
-          where: { partnerId },
-          select: { id: true },
-        });
-        const isDefault = askedDefault || anyAccount === null;
-        if (isDefault && anyAccount !== null) {
+        const isDefault = askedDefault || defaultBeforeId === null;
+        if (isDefault && defaultBeforeId !== null) {
           await clearDefault(tx, partnerId);
         }
         const created = await tx.partnerBankAccount.create({
@@ -194,18 +208,22 @@ export class PartnerBankAccountsService {
           select: PARTNER_BANK_ACCOUNT_VIEW_SELECT,
         });
         await this.audit.accountsChanged(tx, context, partnerId, before);
-        return {
-          view: toAccountView(kind, created),
-          noticeIds: await this.recordNotices(tx, context, {
-            partnerId,
-            addedAccountId: created.id,
-            defaultBeforeId,
-          }),
-        };
+        const { hasPostedEntry, noticeIds: recorded } = await this.recordNotices(tx, context, {
+          partnerId,
+          addedAccountId: created.id,
+          defaultBeforeId,
+        });
+        return { view: { ...toAccountView(kind, created), hasPostedEntry }, noticeIds: recorded };
       });
       this.controlNotices.dispatch(noticeIds);
       return view;
     } catch (error) {
+      // One account added twice at once, to a partner without a default, breaks two rules, and the
+      // database names the one whose index was made first. That the partner has the account is told
+      // before that another one became the default.
+      if (isUniqueViolation(error) && (await isAccountTaken(this.prisma, partnerId, identity))) {
+        throw accountTakenError();
+      }
       throw toAccountWriteError(error);
     }
   }
@@ -213,27 +231,44 @@ export class PartnerBankAccountsService {
   /**
    * Serializable, as `create`. The default flag can be taken off, which leaves no default
    * (QT-27.2 d). Making an inactive account the default is refused, unless the same change makes
-   * it active again (QT-07). The default account made inactive hands the flag on (QT-07 c).
+   * it active again (QT-07). The default account made inactive hands the flag on (QT-07 c); an
+   * account made active again takes it on a partner without a default (QT-07 e), both or neither.
    */
   async update(
     partnerId: string,
     accountId: string,
     { isDefault, isActive, expectedUpdatedAt, ...fields }: UpdatePartnerBankAccountDto,
     context: IAuditContext,
-  ): Promise<IPartnerBankAccountView> {
+  ): Promise<ISavedPartnerBankAccountView> {
     try {
       const { view, noticeIds } = await this.prisma.serializable(async (tx) => {
-        const { kind } = await assertPartnerTakesChanges(tx, partnerId);
+        const { kind } = await this.assertPartnerTakesChanges(tx, partnerId, context);
         const before = await this.audit.readAccounts(tx, partnerId);
         const defaultBeforeId = await findDefaultId(tx, partnerId);
         const current = await tx.partnerBankAccount.findFirst({
           where: { id: accountId, partnerId },
-          select: { isDefault: true, isActive: true, updatedAt: true },
+          select: PARTNER_BANK_ACCOUNT_VIEW_SELECT,
         });
         if (!current) {
-          throw accountNotFound();
+          return this.versions.refuseMissingAccount(tx, accountId, context);
         }
-        assertUnchangedSince(current.updatedAt, expectedUpdatedAt);
+        const flags = { isDefault, isActive };
+        const isSaved = isAlreadySaved(current, { ...fields, ...flags });
+        const sentFrom = { expectedUpdatedAt, context };
+        // "Ngừng dùng", "Dùng lại" and "Đặt làm mặc định" send their flag alone.
+        if (isLeftOut(fields)) {
+          await this.versions.assertAccountMove(tx, current, flags, sentFrom);
+        } else {
+          await this.versions.assertAccountFresh(tx, current, sentFrom, isSaved);
+        }
+        if (isSaved) {
+          // The same press sent again is answered alike, and tells nobody twice.
+          const isInBooks = await this.entries.hasPostedEntry(tx, partnerId);
+          return {
+            view: { ...toAccountView(kind, current), hasPostedEntry: isInBooks },
+            noticeIds: [],
+          };
+        }
         const nextIsActive = isActive ?? current.isActive;
         if (isDefault === true && !nextIsActive) {
           throw new AppException(
@@ -242,7 +277,9 @@ export class PartnerBankAccountsService {
             'An inactive account cannot be the default',
           );
         }
-        const nextIsDefault = nextIsActive && (isDefault ?? current.isDefault);
+        const isBackWithoutDefault = nextIsActive && !current.isActive && defaultBeforeId === null;
+        const nextIsDefault =
+          isBackWithoutDefault || (nextIsActive && (isDefault ?? current.isDefault));
         if (nextIsDefault && !current.isDefault) {
           await clearDefault(tx, partnerId);
         }
@@ -255,14 +292,12 @@ export class PartnerBankAccountsService {
           await handDefaultOn(tx, partnerId);
         }
         await this.audit.accountsChanged(tx, context, partnerId, before);
-        return {
-          view: toAccountView(kind, updated),
-          noticeIds: await this.recordNotices(tx, context, {
-            partnerId,
-            addedAccountId: null,
-            defaultBeforeId,
-          }),
-        };
+        const { hasPostedEntry, noticeIds: recorded } = await this.recordNotices(tx, context, {
+          partnerId,
+          addedAccountId: null,
+          defaultBeforeId,
+        });
+        return { view: { ...toAccountView(kind, updated), hasPostedEntry }, noticeIds: recorded };
       });
       this.controlNotices.dispatch(noticeIds);
       return view;
@@ -277,7 +312,7 @@ export class PartnerBankAccountsService {
    */
   async remove(partnerId: string, accountId: string, context: IAuditContext): Promise<void> {
     const noticeIds = await this.prisma.serializable(async (tx) => {
-      await assertPartnerTakesChanges(tx, partnerId);
+      await this.assertPartnerTakesChanges(tx, partnerId, context);
       const before = await this.audit.readAccounts(tx, partnerId);
       const defaultBeforeId = await findDefaultId(tx, partnerId);
       const removed = await tx.partnerBankAccount.findFirst({
@@ -285,16 +320,40 @@ export class PartnerBankAccountsService {
         select: { isDefault: true },
       });
       if (!removed) {
-        throw accountNotFound();
+        await this.versions.assertAccountDeletedByCaller(tx, accountId, context);
+        return [];
       }
       await tx.partnerBankAccount.delete({ where: { id: accountId } });
       if (removed.isDefault) {
         await handDefaultOn(tx, partnerId);
       }
       await this.audit.accountsChanged(tx, context, partnerId, before);
-      return this.recordNotices(tx, context, { partnerId, addedAccountId: null, defaultBeforeId });
+      const change = { partnerId, addedAccountId: null, defaultBeforeId };
+      return (await this.recordNotices(tx, context, change)).noticeIds;
     });
     this.controlNotices.dispatch(noticeIds);
+  }
+
+  /**
+   * An account is written only on a partner that exists and was not merged away. Returns its kind,
+   * which decides how the account is shown (QT-34), and whether it is marked foreign (QT-27.1 d).
+   */
+  private async assertPartnerTakesChanges(
+    tx: Prisma.TransactionClient,
+    partnerId: string,
+    context: IAuditContext,
+  ): Promise<{ kind: EPartnerKind; isForeign: boolean }> {
+    const partner = await tx.partner.findUnique({
+      where: { id: partnerId, ...LIVE_PARTNER },
+      select: { status: true, kind: true, isForeign: true },
+    });
+    if (!partner) {
+      return this.versions.refuseMissingPartner(tx, partnerId, context);
+    }
+    if (partner.status === EPartnerStatus.Merged) {
+      throw await this.versions.mergedPartnerError(tx, partnerId);
+    }
+    return { kind: partner.kind, isForeign: partner.isForeign };
   }
 
   /** QT-27.3 a: the CEOs learn at once of a change to a partner that is in the books. */
@@ -302,15 +361,17 @@ export class PartnerBankAccountsService {
     tx: Prisma.TransactionClient,
     context: IAuditContext,
     change: { partnerId: string; addedAccountId: string | null; defaultBeforeId: string | null },
-  ): Promise<string[]> {
-    if (!(await this.entries.hasPostedEntry(tx, change.partnerId))) {
-      return [];
+  ): Promise<{ hasPostedEntry: boolean; noticeIds: string[] }> {
+    const hasPostedEntry = await this.entries.hasPostedEntry(tx, change.partnerId);
+    if (!hasPostedEntry) {
+      return { hasPostedEntry, noticeIds: [] };
     }
-    return this.controlNotices.recordBankAccountChanged(tx, {
+    const noticeIds = await this.controlNotices.recordBankAccountChanged(tx, {
       ...change,
       actorId: context.actorId,
       changedAt: new Date(),
       defaultAfterId: await findDefaultId(tx, change.partnerId),
     });
+    return { hasPostedEntry, noticeIds };
   }
 }

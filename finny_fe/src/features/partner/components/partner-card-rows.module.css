@@ -1,0 +1,67 @@
+/* The rows of a card of the partner page, under its header rule: a grid from a tablet up, items on
+   a phone. The cards compose these and add what is their own. */
+
+/* Fixed layout: the header cells give the columns their width, and a long value breaks into lines
+   that start level with the rest of its row. */
+.grid table {
+  table-layout: fixed;
+}
+
+.grid td {
+  padding-block: var(--mindra-space-1-5);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+/* The card draws the bottom edge. */
+.grid tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+/* A button that reads as a link, set like the text beside it. */
+.linkText {
+  height: auto;
+  padding-inline: 0;
+}
+
+/* What the columns of a grid hold, under one another on an item: the title of the column at the left,
+   the value at the right. */
+.values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  margin: 0;
+}
+
+.value {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mindra-space-3);
+}
+
+.value dt {
+  color: var(--mindra-muted-foreground);
+}
+
+.value dd {
+  min-width: 0;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: right;
+}

@@ -10,8 +10,8 @@ import { MisaAccountWritesService } from './misa-account-writes.service';
 import { MisaAccountsController } from './misa-accounts.controller';
 
 /**
- * "Bảng tra tài khoản MISA cũ" (FIN-02 UC 4.6). FIN-13 UC 4.17 imports it for
- * `MisaAccountLookupService`; nothing calls that yet.
+ * "Bảng tra tài khoản MISA cũ" (FIN-02 UC 4.6). FIN-13 UC 4.17 (`EntryImportsModule`) imports it
+ * for `MisaAccountLookupService`.
  */
 @Module({
   imports: [AuthModule, UsersModule, AuditLogModule, AccessControlModule, AccountsModule],

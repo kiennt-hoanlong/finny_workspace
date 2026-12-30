@@ -28,7 +28,7 @@ import { createCompany, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { allowPartnerDirectory, partnerBody } from './support/partners';
+import { addWalkInPartner, allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   createPartnerMergeSuggestionResultSchema,
   loginResultSchema,
@@ -148,6 +148,16 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
 
   const statusAndCode = ({ status, code }: IReply): [number, string | undefined] => [status, code];
 
+  /** The merges and rejections of a suggestion the log holds. */
+  const decisionsLoggedOf = ({ id }: IPartnerMergeSuggestion): Promise<number> =>
+    app.prisma.auditLog.count({
+      where: {
+        objectType: EAuditObjectType.PartnerMergeSuggestion,
+        objectId: id,
+        action: { in: [EAuditAction.Approve, EAuditAction.Update] },
+      },
+    });
+
   beforeAll(async () => {
     app = await startApp();
   });
@@ -220,7 +230,8 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
 
     expect(statusAndCode(typo)).toEqual([400, EApiErrorCode.PartnerMergeCodeMismatch]);
 
-    const reply = await confirm(suggestion, { keepPartnerId: kept.id, typedCode: ' DT00131 ' });
+    // Whatever its case, the spaces around it left out (UC 4.9 3c).
+    const reply = await confirm(suggestion, { keepPartnerId: kept.id, typedCode: ' dt00131 ' });
 
     expect(reply.status).toBe(200);
     expect(partnerMergeSuggestionSchema.parse(reply.data)).toMatchObject({
@@ -270,10 +281,64 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
       updatedAt: merged.updatedAt,
       bankAccounts: [{ accountNo: '0011004567890' }],
     });
+  });
 
-    const again = await confirm(suggestion, { keepPartnerId: kept.id, typedCode: 'DT00131' });
+  it('answers the same decision sent again as made, once, and only to who made it (FIN-03 mục 6)', async () => {
+    const colleague = await signInAt(hoanLong, CompanyRole.CHIEF_ACCOUNTANT);
+    const kept = await createPartner('DT00126', 'In Hoa Sen', { taxCode: '0101234567' });
+    const merged = await createPartner('DT00136', 'Công ty In Hoa Sen', { taxCode: '0109999999' });
+    const other = await createPartner('DT00150', 'In Hoa Sen Hà Nội');
+    const { suggestion } = await suggest(merged, kept);
+    const merge = {
+      keepPartnerId: kept.id,
+      typedCode: 'DT00136',
+      verificationNote: 'Gọi điện xác nhận',
+    };
 
-    expect(statusAndCode(again)).toEqual([409, EApiErrorCode.PartnerMergeSuggestionDecided]);
+    const first = await confirm(suggestion, merge);
+    const again = await confirm(suggestion, merge);
+
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(again.data).toEqual(first.data);
+    await expect(decisionsLoggedOf(suggestion)).resolves.toBe(1);
+    const others = [
+      await confirm(suggestion, merge, colleague),
+      await confirm(suggestion, { ...merge, verificationNote: 'Đã gặp đối tác' }),
+      await confirm(suggestion, { ...merge, keepPartnerId: merged.id, typedCode: 'DT00126' }),
+      await reject(suggestion, 'Hai đơn vị khác nhau'),
+    ];
+    expect(others.map(statusAndCode)).toEqual(
+      others.map(() => [409, EApiErrorCode.PartnerMergeSuggestionDecided]),
+    );
+
+    const pair = (await suggest(kept, other)).suggestion;
+    const rejections = [
+      await reject(pair, 'Hai đơn vị khác nhau'),
+      await reject(pair, '  Hai đơn vị khác nhau  '),
+    ];
+
+    expect(rejections.map(({ status }) => status)).toEqual([200, 200]);
+    expect(rejections[1]?.data).toEqual(rejections[0]?.data);
+    await expect(decisionsLoggedOf(pair)).resolves.toBe(1);
+    expect(statusAndCode(await reject(pair, 'Hai đơn vị khác nhau', colleague))).toEqual([
+      409,
+      EApiErrorCode.PartnerMergeSuggestionDecided,
+    ]);
+  });
+
+  it('makes one merge pressed twice at once a single time (FIN-03 mục 6)', async () => {
+    const kept = await createPartner('DT00125', 'Công ty TNHH Vật tư Minh An');
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      const code = `DT0013${round}`;
+      const merged = await createPartner(code, `Cty Minh An ${round}`);
+      const { suggestion } = await suggest(merged, kept);
+      const merge = { keepPartnerId: kept.id, typedCode: code };
+
+      const replies = await Promise.all([confirm(suggestion, merge), confirm(suggestion, merge)]);
+
+      expect(replies.map(({ status }) => status)).toEqual([200, 200]);
+      await expect(decisionsLoggedOf(suggestion)).resolves.toBe(1);
+    }
   });
 
   it('finds the kept partner by the code of the one merged into it, and never gives that code to a new partner (QT-14 a, b)', async () => {
@@ -564,6 +629,30 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     await expect(read(suggestion)).resolves.toMatchObject({ status: Rejected });
   });
 
+  it('tells that both partners are marked as one company of the group, one tax code (QT-06 c)', async () => {
+    const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+    const marked = { internalCompanyId: mindra.id };
+    const first = await createPartner('DT00141', 'Mindra', { ...marked, taxCode: '0108888888' });
+    const second = await createPartner('DT00142', 'Cty Phần mềm M', {
+      ...marked,
+      taxCode: '0109999999',
+    });
+    const outside = await createPartner('DT00143', 'Mindra JSC', { taxCode: '0108888888' });
+
+    const same = (await suggest(first, second)).suggestion;
+    const other = (await suggest(first, outside)).suggestion;
+
+    expect(same).toMatchObject({
+      signals: [EPartnerDuplicateSignal.TaxCode],
+      sharesInternalCompany: true,
+    });
+    expect(other.sharesInternalCompany).toBe(false);
+    const listed = z
+      .array(partnerMergeSuggestionSummarySchema)
+      .parse((await get('/partner-merge-suggestions')).data);
+    expect(listed.find(({ id }) => id === same.id)?.sharesInternalCompany).toBe(true);
+  });
+
   it('asks for a verification note when the tax codes differ, and keeps it (QT-13.2)', async () => {
     const kept = await createPartner('DT00126', 'In Hoa Sen', { taxCode: '0101234567' });
     const merged = await createPartner('DT00136', 'Công ty In Hoa Sen', { taxCode: '0109999999' });
@@ -677,6 +766,18 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     ]);
   });
 
+  it('makes no suggestion with "Khách lẻ", whichever of the pair it is (UC 4.9 1e, QT-37 b)', async () => {
+    const walkIn = await addWalkInPartner(app);
+    const other = await createPartner('DT00125', 'Khách lẻ Hà Nội');
+    const pair = (firstPartnerId: string, secondPartnerId: string) =>
+      post('/partner-merge-suggestions', { firstPartnerId, secondPartnerId });
+
+    const replies = [await pair(walkIn.id, other.id), await pair(other.id, walkIn.id)];
+
+    expect(replies.map(statusAndCode)).toEqual(Array(2).fill([409, EApiErrorCode.PartnerIsWalkIn]));
+    expect(await app.prisma.partnerMergeSuggestion.count()).toBe(0);
+  });
+
   it('refuses to confirm or reject what it cannot find or read', async () => {
     const kept = await createPartner('DT00125', 'Minh An');
     const merged = await createPartner('DT00131', 'Cty Minh An');
@@ -714,7 +815,7 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     await expect(read(suggestion)).resolves.toMatchObject({ status: Pending });
   });
 
-  it('lists the suggestions oldest first, a status and a page at a time', async () => {
+  it('lists those waiting oldest first and the others newest first, a page at a time, and finds them by a partner (UC 4.1 step 7)', async () => {
     const [a, b, c, d] = [
       await createPartner('DT00001', 'An Phát'),
       await createPartner('DT00002', 'Bình Minh'),
@@ -744,13 +845,38 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
       };
     };
 
-    await expect(list('')).resolves.toEqual({ ids: [first.id, second.id, third.id], total: 3 });
     await expect(list(`?status=${Pending}`)).resolves.toEqual({
       ids: [first.id, third.id],
       total: 2,
     });
-    await expect(list(`?status=${Rejected}`)).resolves.toEqual({ ids: [second.id], total: 1 });
-    await expect(list('?page=2&limit=2')).resolves.toEqual({ ids: [third.id], total: 3 });
+    // The step gives the order of the other statuses; every status together follows it.
+    await expect(list('')).resolves.toEqual({ ids: [third.id, second.id, first.id], total: 3 });
+    await expect(list('?page=2&limit=2')).resolves.toEqual({ ids: [first.id], total: 3 });
+    await reject(first, 'Khác nhau');
+    await expect(list(`?status=${Rejected}`)).resolves.toEqual({
+      ids: [second.id, first.id],
+      total: 2,
+    });
+
+    // `third` pairs An Phát and Bình Minh, `second` Cửu Long and Đông Á, `first` An Phát and Cửu Long.
+    const find = (words: string, more = '') => list(`?q=${encodeURIComponent(words)}${more}`);
+    await expect(find('cuu long')).resolves.toEqual({ ids: [second.id, first.id], total: 2 });
+    await expect(find(' ĐÔNG á ')).resolves.toEqual({ ids: [second.id], total: 1 });
+    await expect(find('dt00001')).resolves.toEqual({ ids: [third.id, first.id], total: 2 });
+    await expect(find('dt00001', `&status=${Pending}`)).resolves.toEqual({
+      ids: [third.id],
+      total: 1,
+    });
+    await expect(find('dt0000', '&page=2&limit=2')).resolves.toEqual({
+      ids: [first.id],
+      total: 3,
+    });
+    await expect(find('Hoa Sen')).resolves.toEqual({ ids: [], total: 0 });
+    // A wildcard of the database is a character like another.
+    await expect(find('DT%')).resolves.toEqual({ ids: [], total: 0 });
+    expect((await get(`/partner-merge-suggestions?q=${'x'.repeat(256)}`)).code).toBe(
+      EApiErrorCode.ValidationFailed,
+    );
   });
 
   it('lets one of two accountants confirming at once through, never both', async () => {

@@ -12,12 +12,12 @@ const MODES = [EJournalEntryInputMode.Line, EJournalEntryInputMode.Pair] as cons
 interface IInputModeSwitchProps {
   value: EJournalEntryInputMode;
   onChange: (mode: EJournalEntryInputMode) => void;
-  /** Rows hold something: the way to type them stays (UC 4.2 bước 4). */
-  isLocked: boolean;
+  /** Why the way to type the rows stays as it is; `null` while it can change (UC 4.2 bước 4). */
+  lockedText: string | null;
 }
 
 /** "Kiểu nhập: Từng dòng / Cặp Nợ Có" at the right of the title of the card (D7). */
-export const InputModeSwitch = ({ value, onChange, isLocked }: IInputModeSwitchProps) => {
+export const InputModeSwitch = ({ value, onChange, lockedText }: IInputModeSwitchProps) => {
   const { t } = useTranslation('journal');
   const id = useId();
   const group = (
@@ -33,7 +33,7 @@ export const InputModeSwitch = ({ value, onChange, isLocked }: IInputModeSwitchP
         <label key={mode} className={styles.modeOption}>
           <input
             checked={value === mode}
-            disabled={isLocked}
+            disabled={lockedText !== null}
             name={id}
             onChange={() => onChange(mode)}
             type="radio"
@@ -43,5 +43,5 @@ export const InputModeSwitch = ({ value, onChange, isLocked }: IInputModeSwitchP
       ))}
     </div>
   );
-  return isLocked ? <Tooltip content={t('entryForm.mode.locked')}>{group}</Tooltip> : group;
+  return lockedText ? <Tooltip content={lockedText}>{group}</Tooltip> : group;
 };

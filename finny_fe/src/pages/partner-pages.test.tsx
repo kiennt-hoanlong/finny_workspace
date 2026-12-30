@@ -1,9 +1,11 @@
 import { EApiErrorCode, EPartnerStatus, EPermissionAction, maskPartnerNumber } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
+import { APP_NAME } from '@/constants';
 import { partnerKeys } from '@/features/partner';
 import {
   fin03Cells,
@@ -46,6 +48,7 @@ const mergedPartner: IPartner = {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  onlineManager.setOnline(true);
 });
 
 describe('NewPartnerPage', () => {
@@ -126,14 +129,38 @@ describe('PartnerDetailPage', () => {
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
   });
 
+  // An old link to a partner deleted since: the backend still knows the code it had.
   it.each([
-    ['no partner has the id', 404, EApiErrorCode.NotFound],
-    ['the id is not one a partner can have', 400, EApiErrorCode.BadRequest],
-  ])('shows "not found" when %s', async (_case, status, code) => {
-    server.use(http.get('*/partners/:id', () => HttpResponse.json({ code }, { status })));
+    ['the partner was deleted', 404, EApiErrorCode.NotFound, ['DT00019'], 'Partner DT00019'],
+    ['no partner has the id', 404, EApiErrorCode.NotFound, [], 'This partner'],
+    ['the id is not one a partner can have', 400, EApiErrorCode.BadRequest, [], 'This partner'],
+  ])('says so when %s (MSG-CHUNG-11)', async (_case, status, code, mentions, subject) => {
+    server.use(http.get('*/partners/:id', () => HttpResponse.json({ code, mentions }, { status })));
     renderAt('/catalogs/partners/nope');
 
-    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', {
+        name: `${subject} was not found. Go back to the list and pick again`,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the partner list' })).toHaveAttribute(
+      'href',
+      '/catalogs/partners',
+    );
+    expect(document.title).toBe('Finny');
+  });
+
+  it('says that the connection was lost when opened offline, and shows the partner after', async () => {
+    onlineManager.setOnline(false);
+    renderAt('/catalogs/partners/pt-1');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not connect to Finny. Check the network, then press Reload',
+    );
+
+    act(() => onlineManager.setOnline(true));
+
+    expect(await screen.findByRole('heading', { level: 1, name: /^NCC0001/ })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   describe('when the server fails', () => {
@@ -175,7 +202,13 @@ describe('EditPartnerPage', () => {
     // A desktop, where "Edit" is a button of the title row.
     stubViewportWidth(1440);
     const renamed: IPartner = { ...partnerFixture, name: 'An Phat Paper JSC' };
-    server.use(http.patch('*/partners/:id', () => HttpResponse.json(renamed)));
+    server.use(
+      http.patch('*/partners/:id', () => {
+        // The page reads the partner again after the save.
+        answerPartner(renamed);
+        return HttpResponse.json(renamed);
+      }),
+    );
     const { router } = renderAt('/catalogs/partners/pt-1');
 
     await userEvent.click(await screen.findByRole('link', { name: 'Edit' }));
@@ -194,6 +227,25 @@ describe('EditPartnerPage', () => {
       await screen.findByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper JSC' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1');
+  });
+
+  it('fills the form again for another partner read before', async () => {
+    const other: IPartner = { ...partnerFixture, id: 'pt-2', code: 'NCC0002', name: 'Minh An' };
+    server.use(
+      http.get('*/partners/:id', ({ params }) =>
+        HttpResponse.json(params.id === other.id ? other : partnerFixture),
+      ),
+    );
+    const { router } = renderAt('/catalogs/partners/pt-2/edit');
+    await screen.findByDisplayValue('Minh An');
+    await act(async () => router.navigate('/catalogs/partners/pt-1/edit'));
+    await screen.findByDisplayValue('An Phat Paper Co., Ltd');
+
+    // Read before, so it shows at once: the form of the first partner may not stay under it.
+    await act(async () => router.navigate('/catalogs/partners/pt-2/edit'));
+
+    expect(await screen.findByLabelText('Partner name')).toHaveValue('Minh An');
+    expect(screen.getByLabelText('Partner code')).toHaveValue('NCC0002');
   });
 
   it('checks the save against the partner as the form was filled, not a newer read in the background', async () => {
@@ -233,7 +285,7 @@ describe('EditPartnerPage', () => {
     server.use(
       http.patch('*/partners/:id', async ({ request }) => {
         bodies.push(await request.json());
-        return HttpResponse.json({ code: EApiErrorCode.ChangedSinceRead }, { status: 409 });
+        return HttpResponse.json({ code: EApiErrorCode.RecordChanged }, { status: 409 });
       }),
     );
     answerPartner(individualPartnerFixture);
@@ -265,7 +317,7 @@ describe('EditPartnerPage', () => {
       await screen.findByText('Someone else changed this data. Reload the page'),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText('Type the whole number, without the * signs'),
+      screen.queryByText('This number still has * signs. Type the whole number'),
     ).not.toBeInTheDocument();
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).toMatchObject({
@@ -276,23 +328,81 @@ describe('EditPartnerPage', () => {
     expect(bodies[0]).not.toHaveProperty('identityNo');
   });
 
-  it('sends a merged partner back to its own page: it can no longer change', async () => {
+  it('opens no form on a merged partner, and says where to edit instead (UC 4.2 S2a)', async () => {
     answerPartner(mergedPartner);
-    const { router } = renderAt('/catalogs/partners/pt-1/edit');
+    renderAt('/catalogs/partners/pt-1/edit');
 
-    expect(await screen.findByRole('link', { name: 'Open NCC0009 An Phat Group' })).toBeVisible();
-    expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1');
+    expect(
+      await screen.findByText(
+        'Partner NCC0001 is Merged, so it cannot be edited. Do this on the partner kept, NCC0009',
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open NCC0009 An Phat Group' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Edit partner' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
-  it('shows "not found" for a partner that does not exist', async () => {
+  describe('of a partner merged while the form is open (UC 4.2 S2a)', () => {
+    const MERGED =
+      'Partner NCC0001 is Merged, so it cannot be edited. Do this on the partner kept, NCC0009';
+
+    /** The form of the partner in use, whose page reads it again once `type` is done with it. */
+    const openThenMerge = async (type: (name: HTMLElement) => Promise<void>) => {
+      answerPartner(partnerFixture);
+      const { queryClient } = renderAt('/catalogs/partners/pt-1/edit');
+      await type(await screen.findByLabelText('Partner name'));
+      answerPartner(mergedPartner);
+      await act(async () =>
+        queryClient.invalidateQueries({ queryKey: partnerKeys.detail('pt-1') }),
+      );
+    };
+
+    it('puts the form away while nothing is typed', async () => {
+      await openThenMerge(async () => undefined);
+
+      expect(await screen.findByText(MERGED)).toBeVisible();
+      expect(screen.queryByLabelText('Partner name')).not.toBeInTheDocument();
+    });
+
+    it('keeps what was typed, and tells it on "Save"', async () => {
+      server.use(
+        http.patch('*/partners/:id', () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.PartnerMerged, mentions: ['NCC0001', 'NCC0009'] },
+            { status: 409 },
+          ),
+        ),
+      );
+      await openThenMerge(async (name) => {
+        await userEvent.clear(name);
+        await userEvent.type(name, 'An Phat Paper JSC');
+      });
+
+      expect(screen.queryByText(MERGED)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(await screen.findByText(MERGED)).toBeVisible();
+      expect(screen.getByLabelText('Partner name')).toHaveValue('An Phat Paper JSC');
+    });
+  });
+
+  it('keeps the name of the app in the tab while the partner is read', async () => {
+    server.use(http.get('*/partners/:id', async () => delay('infinite')));
+    renderAt('/catalogs/partners/pt-1/edit');
+
+    await waitFor(() => expect(document.title).toBe(APP_NAME));
+  });
+
+  it('says that a partner deleted since is not there (MSG-CHUNG-11)', async () => {
     server.use(
       http.get('*/partners/:id', () =>
-        HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 }),
+        HttpResponse.json({ code: EApiErrorCode.NotFound, mentions: ['DT00019'] }, { status: 404 }),
       ),
     );
-    renderAt('/catalogs/partners/nope/edit');
+    renderAt('/catalogs/partners/pt-19/edit');
 
-    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Partner DT00019 was not found. Go back to the list and pick again'),
+    ).toBeInTheDocument();
   });
 });

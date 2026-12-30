@@ -199,17 +199,18 @@ export const openDiscrepancyFixture: IBalanceDiscrepancy = {
   recomputedCredit: 35_200_000,
   storedClosing: { side: EEntrySide.Credit, amount: 35_400_000 },
   recomputedClosing: { side: EEntrySide.Credit, amount: 35_200_000 },
+  differences: { debit: 0, credit: -200_000, closing: -200_000 },
   difference: -200_000,
 };
 
-/** Frame 4: the same line once the recalculation closed it. Nobody marked it: the run stands for it. */
+/** Frame 4: the same line once the recalculation closed it. Nobody marked it. */
 export const recalculatedDiscrepancyFixture: IBalanceDiscrepancy = {
   ...openDiscrepancyFixture,
   id: 'disc-331-recalculated',
   status: EDiscrepancyStatus.Resolved,
   resolution: EDiscrepancyResolution.Recalculation,
   resolvedAt: '2027-01-29T02:13:00.000Z',
-  closedByRun: toRunRef(recalculationRunFixture),
+  closedByRun: { ...toRunRef(recalculationRunFixture), note: RECALCULATION_NOTE },
 };
 
 /** Frame 11: the line the recalculation itself still finds. */
@@ -237,6 +238,7 @@ export const manuallyResolvedDiscrepancyFixture: IBalanceDiscrepancy = {
   recomputedCredit: 0,
   storedClosing: { side: EEntrySide.Debit, amount: 12_500_000 },
   recomputedClosing: { side: EEntrySide.Debit, amount: 12_000_000 },
+  differences: { debit: -500_000, credit: 0, closing: -500_000 },
   difference: -500_000,
   status: EDiscrepancyStatus.Resolved,
   resolution: EDiscrepancyResolution.Manual,
@@ -261,17 +263,18 @@ export const autoClosedDiscrepancyFixture: IBalanceDiscrepancy = {
   recomputedCredit: 30_000_000,
   storedClosing: { side: EEntrySide.Debit, amount: 451_000_000 },
   recomputedClosing: { side: EEntrySide.Debit, amount: 450_000_000 },
+  differences: { debit: 0, credit: 0, closing: -1_000_000 },
   difference: -1_000_000,
   status: EDiscrepancyStatus.Resolved,
   resolution: EDiscrepancyResolution.Auto,
   note: null,
   resolvedBy: null,
   resolvedAt: '2027-01-31T16:05:00.000Z',
-  closedByRun: toRunRef(closingNightlyRunFixture),
+  closedByRun: { ...toRunRef(closingNightlyRunFixture), note: null },
   attachments: [],
 };
 
-/** A13: account 334 of one employee, read by someone who does not see pay. The figures stay. */
+/** A13: the employees of account 334 as someone who does not see pay gets them, one row for all. */
 export const maskedDiscrepancyFixture: IBalanceDiscrepancy = {
   ...stillOpen,
   id: 'disc-334-masked',
@@ -286,6 +289,7 @@ export const maskedDiscrepancyFixture: IBalanceDiscrepancy = {
   recomputedCredit: 18_000_000,
   storedClosing: { side: EEntrySide.Credit, amount: 18_500_000 },
   recomputedClosing: { side: EEntrySide.Credit, amount: 18_000_000 },
+  differences: { debit: 0, credit: -500_000, closing: -500_000 },
   difference: -500_000,
 };
 
@@ -387,8 +391,14 @@ const toSubject = ({
   account,
   party,
   payrollMasked,
+  mismatchedFields,
+  storedDebit,
+  recomputedDebit,
+  storedCredit,
+  recomputedCredit,
   storedClosing,
   recomputedClosing,
+  differences,
   difference,
   attachments,
 }: IBalanceDiscrepancy): IDiscrepancySubject => ({
@@ -396,8 +406,14 @@ const toSubject = ({
   account,
   party,
   payrollMasked,
+  mismatchedFields,
+  storedDebit,
+  recomputedDebit,
+  storedCredit,
+  recomputedCredit,
   storedClosing,
   recomputedClosing,
+  differences,
   difference,
   attachments,
 });
@@ -410,7 +426,7 @@ export const openDiscrepancyGroupFixture: IOpenDiscrepancyGroup = {
   lastRun: toRunRef(nightlyRunFixture),
 };
 
-/** A row found three nights in a row, of an employee whose pay the reader does not see. */
+/** A row found three nights in a row, of the employees whose pay the reader does not see. */
 export const maskedOpenDiscrepancyGroupFixture: IOpenDiscrepancyGroup = {
   ...toSubject(maskedDiscrepancyFixture),
   discrepancyId: maskedDiscrepancyFixture.id,

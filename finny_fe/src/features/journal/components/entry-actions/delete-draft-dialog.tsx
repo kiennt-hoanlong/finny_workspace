@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { useFocusAfterSend } from '@/lib';
 import {
   Button,
   Callout,
@@ -29,6 +30,7 @@ export const DeleteDraftDialog = ({
   onCancel,
 }: IDeleteDraftDialogProps) => {
   const { t } = useTranslation('journal');
+  useFocusAfterSend(isPending);
   const handleOpenChange = (): void => {
     if (!isPending) onCancel();
   };

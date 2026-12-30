@@ -14,6 +14,7 @@ import {
   EJournalEntryStatus,
   EJournalRevisionKind,
   EMisaExportSheet,
+  EPayrollImportMarkCode,
   EPayrollImportSkipReason,
   EPayrollImportStatus,
   EReconciliationRunKind,
@@ -29,6 +30,7 @@ import {
   JournalEntry,
   JournalEntryLine,
   Partner,
+  PayrollImport,
   Prisma,
   StoredFile,
   User,
@@ -203,6 +205,20 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       },
     });
 
+  const addPayrollImport = async (salaryMonth: string): Promise<PayrollImport> =>
+    app.prisma.payrollImport.create({
+      data: {
+        companyId: books.company.id,
+        salaryMonth: day(salaryMonth),
+        status: EPayrollImportStatus.Draft,
+        storedFileId: (await storeFile()).id,
+        rowCount: 1,
+        employeeCount: 1,
+        columnTotals: {},
+        createdById: user.id,
+      },
+    });
+
   const hire = async (companyId: string): Promise<Employee> => {
     const code = randomUUID().slice(0, 8);
     const department = await app.prisma.department.create({
@@ -302,7 +318,7 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       ).resolves.toBeDefined();
     });
 
-    it('P1-S3.3 ties a reversal to the entry it undoes, once, in the same company', async () => {
+    it('P1-S3.3 ties a reversal to the entry it undoes, one in force at a time, in the same company', async () => {
       const original = await add(posted());
       const reversal = {
         kind: EJournalEntryKind.Reversal,
@@ -330,10 +346,23 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
         /journal_entries_reversesEntryId_companyId_fkey/,
       );
 
+      const first = await add(posted(reversal));
+      expect(first).toMatchObject({ reversesEntryId: original.id });
+      const again = /Unique constraint failed.*reversesEntryId/s;
+      await expect(add(posted(reversal))).rejects.toThrow(again);
+      await expect(add(draft({ ...reversal, documentDate: POSTING_DATE }))).rejects.toThrow(again);
+
+      // Cancelled, the first gave the entry back: it can be reversed again.
+      await app.prisma.journalEntry.update({
+        where: { id: first.id },
+        data: {
+          status: EJournalEntryStatus.Cancelled,
+          cancelledAt: new Date(),
+          cancelReason: 'Lập nhầm',
+        },
+      });
       await expect(add(posted(reversal))).resolves.toMatchObject({ reversesEntryId: original.id });
-      await expect(add(posted(reversal))).rejects.toThrow(
-        /Unique constraint failed.*reversesEntryId/s,
-      );
+      await expect(add(posted(reversal))).rejects.toThrow(again);
     });
 
     it('keeps when and why with a cancelled entry, and with no other', async () => {
@@ -357,19 +386,7 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
     });
 
     it('fills the columns of an origin for that origin alone', async () => {
-      const file = await storeFile();
-      const payrollImport = await app.prisma.payrollImport.create({
-        data: {
-          companyId: books.company.id,
-          salaryMonth: day('2026-11-01'),
-          status: EPayrollImportStatus.Draft,
-          storedFileId: file.id,
-          rowCount: 1,
-          employeeCount: 1,
-          columnTotals: {},
-          createdById: user.id,
-        },
-      });
+      const payrollImport = await addPayrollImport('2026-11-01');
       const employee = await hire(books.company.id);
       const ofPayroll = {
         origin: EJournalEntryOrigin.PayrollImport,
@@ -399,6 +416,9 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       await expect(add(draft({ ...ofSource, origin: EJournalEntryOrigin.Manual }))).rejects.toThrow(
         /journal_entries_origin_check/,
       );
+      await expect(add(draft({ payrollMonth: day('2026-11-01') }))).rejects.toThrow(
+        /journal_entries_payroll_month_check/,
+      );
       await expect(add(draft({ sourceModule: 'FIN-05' }))).rejects.toThrow(
         /journal_entries_source_document_check/,
       );
@@ -413,26 +433,37 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       await expect(add(draft(ofSource))).resolves.toBeDefined();
     });
 
-    it('uses a document number once among the entries made by hand that are in the books', async () => {
+    it('gives what is made from a payroll entry the month of that pay, and nothing else one (QT-59 d)', async () => {
+      const month = day('2026-11-01');
+      const pay = await add(
+        draft({
+          origin: EJournalEntryOrigin.PayrollImport,
+          payrollImportId: (await addPayrollImport('2026-11-01')).id,
+          payrollEmployeeId: (await hire(books.company.id)).id,
+        }),
+      );
+      const byHand = await add(draft());
+
+      // Written by a backend that says nothing of it: the one before a rollback does not.
+      const copy = await add(draft({ copiedFromEntryId: pay.id }));
+      const copyOfCopy = await add(draft({ copiedFromEntryId: copy.id }));
+      const other = await add(draft({ copiedFromEntryId: byHand.id }));
+      expect(
+        [pay, copy, copyOfCopy, byHand, other].map(({ payrollSourceMonth }) => payrollSourceMonth),
+      ).toEqual([null, month, month, null, null]);
+
+      await expect(add(draft({ payrollSourceMonth: month }))).rejects.toThrow(
+        /journal_entries_payroll_source_check/,
+      );
+    });
+
+    it('uses a document number the system gave once among the entries made by hand in the books', async () => {
       const number = { documentNumber: 'PKT-2027-00007' };
-      const typed = {
-        documentNumber: 'HD-0001',
-        documentNumberSource: EDocumentNumberSource.Manual,
-      };
+      const typed = { ...number, documentNumberSource: EDocumentNumberSource.Manual };
       const taken = /Unique constraint failed.*documentNumber/s;
-      const leave = (id: string, status: EJournalEntryStatus) =>
-        app.prisma.journalEntry.update({
-          where: { id },
-          data:
-            status === EJournalEntryStatus.Cancelled
-              ? { status, cancelledAt: new Date(), cancelReason: 'Lập trùng' }
-              : { status },
-        });
       const given = await add(posted(number));
-      const first = await add(posted(typed));
 
       await expect(add(posted(number))).rejects.toThrow(taken);
-      await expect(add(posted(typed))).rejects.toThrow(taken);
 
       // A draft, another numbering cycle and another company do not meet it.
       await expect(
@@ -441,11 +472,16 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       await expect(add(posted({ ...number, documentCycleKey: '2028' }))).resolves.toBeDefined();
       await expect(add(posted(number, await openBooks()))).resolves.toBeDefined();
 
-      // A number the system gave stays taken after its entry is reversed; a typed one is free again.
-      await leave(given.id, EJournalEntryStatus.Reversed);
-      await expect(add(posted(number))).rejects.toThrow(taken);
-      await leave(first.id, EJournalEntryStatus.Cancelled);
+      // Nor does a typed one, which entries of different partners share: the backend checks it.
       await expect(add(posted(typed))).resolves.toBeDefined();
+      await expect(add(posted(typed))).resolves.toBeDefined();
+
+      // The number stays taken after its entry is reversed.
+      await app.prisma.journalEntry.update({
+        where: { id: given.id },
+        data: { status: EJournalEntryStatus.Reversed },
+      });
+      await expect(add(posted(number))).rejects.toThrow(taken);
     });
 
     it('QT-18 keeps one entry in force per posting run of a source voucher', async () => {
@@ -499,17 +535,44 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       await expect(change({ status: EJournalEntryStatus.Reversed })).resolves.toMatchObject({
         status: EJournalEntryStatus.Reversed,
       });
-      await expect(change({ status: EJournalEntryStatus.Posted })).rejects.toThrow(
-        /the status cannot go from REVERSED to POSTED/,
+      const cancellation = {
+        status: EJournalEntryStatus.Cancelled,
+        cancelledAt: new Date(),
+        cancelReason: 'Lập trùng',
+      };
+      await expect(change(cancellation)).rejects.toThrow(
+        /the status cannot go from REVERSED to CANCELLED/,
       );
-      await expect(
-        change({
-          status: EJournalEntryStatus.Cancelled,
-          cancelledAt: new Date(),
-          cancelReason: 'Lập trùng',
-        }),
-      ).rejects.toThrow(/the status cannot go from REVERSED to CANCELLED/);
       await expect(app.prisma.journalEntry.count()).resolves.toBe(1);
+      await change({ status: EJournalEntryStatus.Posted });
+      await change(cancellation);
+      for (const status of [EJournalEntryStatus.Posted, EJournalEntryStatus.Reversed]) {
+        await expect(change({ status })).rejects.toThrow(/the status cannot go from CANCELLED to/);
+      }
+    });
+
+    it('gives a reversed entry back to the books only once its reversal is cancelled', async () => {
+      const original = await save(posted());
+      const reversal = await save(
+        posted({
+          kind: EJournalEntryKind.Reversal,
+          reversesEntryId: original.id,
+          reversalBasis: 'Ghi nhầm tài khoản',
+        }),
+      );
+      const move = (id: string, data: Prisma.JournalEntryUncheckedUpdateInput) =>
+        app.prisma.journalEntry.update({ where: { id }, data });
+      const restore = () => move(original.id, { status: EJournalEntryStatus.Posted });
+      await move(original.id, { status: EJournalEntryStatus.Reversed });
+
+      await expect(restore()).rejects.toThrow(/still has its reversal/);
+      await move(reversal.id, {
+        status: EJournalEntryStatus.Cancelled,
+        cancelledAt: new Date(),
+        cancelReason: 'Lập nhầm',
+      });
+
+      await expect(restore()).resolves.toMatchObject({ status: EJournalEntryStatus.Posted });
     });
 
     it('lets a draft be posted or deleted, and nothing else', async () => {
@@ -1097,37 +1160,50 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
         },
       });
 
-    it('P1-S3.5 holds one import in force per company and salary month', async () => {
-      const other = await openBooks();
-      const inForce = /Unique constraint failed.*salaryMonth/s;
-      const first = await bring(books.company.id);
+    it('P1-S3.5 pays an employee once a salary month, whatever the import', async () => {
+      const inForce = /Unique constraint failed.*payrollMonth/s;
+      const employee = await hire(books.company.id);
+      /** The pay of the employee, in an import of its own. */
+      const payOf = async (over: Partial<TEntryData> = {}): Promise<Partial<TEntryData>> => ({
+        origin: EJournalEntryOrigin.PayrollImport,
+        payrollImportId: (await bring(books.company.id)).id,
+        payrollEmployeeId: employee.id,
+        payrollMonth: day('2026-11-01'),
+        ...over,
+      });
+      const first = await save(draft(await payOf()));
+      const change = (data: Prisma.JournalEntryUncheckedUpdateInput) =>
+        app.prisma.journalEntry.update({ where: { id: first.id }, data });
 
-      await expect(bring(books.company.id)).rejects.toThrow(inForce);
+      await expect(save(draft(await payOf()))).rejects.toThrow(inForce);
+      await expect(save(posted(await payOf()))).rejects.toThrow(inForce);
 
-      await expect(bring(other.company.id)).resolves.toBeDefined();
+      const { id: payrollEmployeeId } = await hire(books.company.id);
+      await expect(save(draft(await payOf({ payrollEmployeeId })))).resolves.toBeDefined();
       await expect(
-        bring(books.company.id, { salaryMonth: day('2026-12-01') }),
+        save(draft(await payOf({ payrollMonth: day('2026-12-01') }))),
       ).resolves.toBeDefined();
-      await app.prisma.payrollImport.update({
-        where: { id: first.id },
+
+      // Reversed, it may come back to the books.
+      await change(posting());
+      await change({ status: EJournalEntryStatus.Reversed });
+      await expect(save(draft(await payOf()))).rejects.toThrow(inForce);
+
+      // Cancelled, or with its import cancelled, which empties the month, it does not.
+      await change({ payrollMonth: null });
+      const second = await save(posted(await payOf()));
+      await app.prisma.journalEntry.update({
+        where: { id: second.id },
         data: {
-          status: EPayrollImportStatus.Cancelled,
-          cancelledById: user.id,
+          status: EJournalEntryStatus.Cancelled,
           cancelledAt: new Date(),
           cancelReason: 'Sai tệp',
         },
       });
-      const second = await bring(books.company.id);
-
-      // Posted, the import still holds its month.
-      await app.prisma.payrollImport.update({
-        where: { id: second.id },
-        data: { status: EPayrollImportStatus.Posted, postedById: user.id, postedAt: new Date() },
-      });
-      await expect(bring(books.company.id)).rejects.toThrow(inForce);
+      await expect(save(draft(await payOf()))).resolves.toBeDefined();
     });
 
-    it('counts the employees it left out as its list holds them', async () => {
+    it('counts the employees it left out as its list holds them, when it has one', async () => {
       const skipped = {
         lineNo: 4,
         employeeCode: 'NV0004',
@@ -1135,9 +1211,9 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
         reason: EPayrollImportSkipReason.EmployeeNotFound,
       };
 
-      await expect(bring(books.company.id, { skippedCount: 1 })).rejects.toThrow(
-        /payroll_imports_skipped_check/,
-      );
+      await expect(
+        bring(books.company.id, { skippedCount: 2, skippedRows: [skipped] }),
+      ).rejects.toThrow(/payroll_imports_skipped_check/);
       await expect(bring(books.company.id, { skippedRows: [skipped] })).rejects.toThrow(
         /payroll_imports_skipped_check/,
       );
@@ -1148,6 +1224,78 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       await expect(
         bring(books.company.id, { skippedCount: 1, skippedRows: [skipped] }),
       ).resolves.toMatchObject({ skippedCount: 1 });
+      // Since v0.4.0 the list is in the rows of the file.
+      await expect(
+        bring(books.company.id, { salaryMonth: day('2026-12-01'), skippedCount: 1 }),
+      ).resolves.toMatchObject({ skippedRows: [] });
+    });
+
+    describe('what is kept of the rows of its file', () => {
+      const taken = { salary: 20_000_000, netPay: 20_000_000 };
+      const reasons = [{ code: EPayrollImportSkipReason.EmployeeNotFound }];
+      let importId: string;
+
+      beforeEach(async () => {
+        importId = (await bring(books.company.id)).id;
+      });
+
+      const keep = (rest: Partial<Prisma.PayrollImportRowUncheckedCreateInput>) =>
+        app.prisma.payrollImportRow.create({
+          data: { payrollImportId: importId, lineNo: 2, employeeCode: 'NV0004', ...rest },
+        });
+
+      it('is its amounts or why it was left out, once a row', async () => {
+        const check = /payroll_import_rows_taken_check/;
+        await expect(keep({})).rejects.toThrow(check);
+        await expect(keep({ amounts: taken, skipReasons: reasons })).rejects.toThrow(check);
+        await expect(keep({ amounts: taken, skipReasons: {} })).rejects.toThrow(check);
+
+        await expect(keep({ amounts: taken })).resolves.toBeDefined();
+        await expect(keep({ skipReasons: reasons })).rejects.toThrow(
+          /Unique constraint failed.*lineNo/s,
+        );
+        await expect(keep({ lineNo: 3, skipReasons: reasons })).resolves.toBeDefined();
+      });
+
+      it('names the draft of a row taken in, and stays without it once that is deleted', async () => {
+        const entry = await save(draft());
+        await expect(keep({ skipReasons: reasons, journalEntryId: entry.id })).rejects.toThrow(
+          /payroll_import_rows_entry_check/,
+        );
+
+        const row = await keep({ amounts: taken, journalEntryId: entry.id });
+        await app.prisma.journalEntry.delete({ where: { id: entry.id } });
+        await expect(
+          app.prisma.payrollImportRow.findUniqueOrThrow({ where: { id: row.id } }),
+        ).resolves.toMatchObject({ journalEntryId: null, amounts: taken });
+
+        await app.prisma.payrollImport.delete({ where: { id: importId } });
+        expect(await app.prisma.payrollImportRow.count({ where: { id: row.id } })).toBe(0);
+      });
+
+      it('says who dismissed a mark together with when, and goes with its line', async () => {
+        const entry = await save(draft());
+        const line = await app.prisma.journalEntryLine.findFirstOrThrow({
+          where: { journalEntryId: entry.id },
+        });
+        const mark = (rest: Partial<Prisma.PayrollImportMarkUncheckedCreateInput> = {}) =>
+          app.prisma.payrollImportMark.create({
+            data: {
+              journalEntryId: entry.id,
+              lineId: line.id,
+              code: EPayrollImportMarkCode.DepartmentInvalid,
+              ...rest,
+            },
+          });
+        const check = /payroll_import_marks_dismissed_check/;
+        await expect(mark({ dismissedAt: new Date() })).rejects.toThrow(check);
+        await expect(mark({ dismissedById: user.id })).rejects.toThrow(check);
+
+        const { id } = await mark({ dismissedById: user.id, dismissedAt: new Date() });
+        await expect(mark()).rejects.toThrow(/Unique constraint failed.*lineId/s);
+        await app.prisma.journalEntryLine.deleteMany({ where: { journalEntryId: entry.id } });
+        expect(await app.prisma.payrollImportMark.count({ where: { id } })).toBe(0);
+      });
     });
   });
 

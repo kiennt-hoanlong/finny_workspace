@@ -5,7 +5,7 @@ import type { IUserRef } from './user';
 export const EMisaExportSheet = {
   /** Rows to import into MISA. */
   Main: 'MAIN',
-  /** To type into MISA by hand. */
+  /** To type into MISA by hand: only in exports made before the MISA version of the books. */
   Manual: 'MANUAL',
   /** Only compared with the export before. */
   CompareOnly: 'COMPARE_ONLY',
@@ -16,32 +16,30 @@ export type EMisaExportSheet = (typeof EMisaExportSheet)[keyof typeof EMisaExpor
 /** The body of `POST /misa-exports/check` and of `POST /misa-exports`. */
 export interface IMisaExportInput {
   periodId: string;
-  /** "Chỉ bút toán chưa có trong lượt xuất nào" (QT-89 j). */
+  /** "Chỉ xuất bút toán chưa từng xuất sang MISA" (QT-89 j). */
   onlyNew: boolean;
 }
 
-/** Why a period cannot be exported as asked (UC 4.7, 11a, 11c, 11d). */
+/** Why a period cannot be exported as asked (UC 4.7, 11a, 11d). */
 export const EMisaExportBlockerCode = {
-  /** 11a: the period has no posted entry. */
+  /** 11a: no entry of the period is closed in the MISA version. */
   NoEntries: 'NO_ENTRIES',
-  /** 11d: `onlyNew`, and every entry of the period is in an export already. */
+  /** 11d: `onlyNew`, and every closed entry of the period is in an export already. */
   NothingNew: 'NOTHING_NEW',
-  /** 11c: the MISA rule of the account still waits to be confirmed (FIN-02 QT-30). */
-  AccountMappingUnconfirmed: 'ACCOUNT_MAPPING_UNCONFIRMED',
-  /** 11c: no default rule of the account is in force on a posting date (FIN-02 QT-33 a). */
-  AccountRuleMissing: 'ACCOUNT_RULE_MISSING',
 } as const;
 
 export type EMisaExportBlockerCode =
   (typeof EMisaExportBlockerCode)[keyof typeof EMisaExportBlockerCode];
 
-/** One reason, shown as one line. An account is named once per code. */
+/**
+ * `accountCode` and `postingDate` are always `null`: no account stops an export (QT-89). Only for a
+ * page opened before v0.4.0, which refuses an answer without them: the release after can leave them
+ * out.
+ */
 export interface IMisaExportBlocker {
   code: EMisaExportBlockerCode;
-  /** The account the two `ACCOUNT_*` codes are about; `null` with the other two. */
-  accountCode: string | null;
-  /** With `ACCOUNT_RULE_MISSING`: the first posting date no rule is in force on; `null` otherwise. */
-  postingDate: string | null;
+  accountCode?: null;
+  postingDate?: null;
 }
 
 /** What to ask the user about before the export goes on. It does not stop it. */
@@ -59,12 +57,18 @@ export interface IMisaExportNotice {
 
 /** `POST /misa-exports/check`: what an export of the period would find. Nothing is made. */
 export interface IMisaExportCheck {
-  /** Entries and lines the file would hold. */
   entryCount: number;
+  /** Of those entries, as the journal lists them: the file has a row for each debit and credit. */
   lineCount: number;
   /** Not empty: `POST /misa-exports` would refuse to make the export. */
   blockers: IMisaExportBlocker[];
   notices: IMisaExportNotice[];
+}
+
+/** `GET /misa-exports/new-partners?periodId=` (UC 4.7 step 11, QT-89): asked before an export. */
+export interface IMisaNewPartners {
+  /** An entry of the period names a partner added to Finny since the period began. */
+  hasNewPartners: boolean;
 }
 
 /**
@@ -78,8 +82,9 @@ export interface IMisaExport {
   periodId: string;
   onlyNew: boolean;
   entryCount: number;
+  /** As in `IMisaExportCheck`. The oldest exports hold the number of rows of their file. */
   lineCount: number;
-  /** Entries on the sheet "Nhập tay vào MISA" (QT-89 e). */
+  /** Entries to type into MISA by hand: 0 since the export reads the MISA version of the books. */
   manualEntryCount: number;
   /** Company code, period and moment of the export (QT-89 f). */
   fileName: string;

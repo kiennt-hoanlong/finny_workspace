@@ -39,4 +39,10 @@ describe('readUploadedFileName', () => {
     expect(readUploadedFileName(latin1)).toBe('xác-nhận.pdf');
     expect(readUploadedFileName('a'.repeat(300))).toHaveLength(255);
   });
+
+  it('cuts a long name before its extension (FIN-21 UC-05, field 4)', () => {
+    expect(readUploadedFileName(`${'a'.repeat(300)}.pdf`)).toBe(`${'a'.repeat(251)}.pdf`);
+    expect(readUploadedFileName(`${'a'.repeat(251)}.pdf`)).toBe(`${'a'.repeat(251)}.pdf`);
+    expect(readUploadedFileName(`a.${'b'.repeat(300)}`)).toHaveLength(255);
+  });
 });

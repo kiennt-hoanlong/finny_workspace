@@ -1,40 +1,53 @@
 import { useId } from 'react';
 
-import { EApiErrorCode } from '@finny/shared';
-import { useController } from 'react-hook-form';
+import { EApiErrorCode, isForeignBank } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { hasErrorCode } from '@/lib';
-import { Callout, Field, FieldError, FieldLabel } from '@mindra-ui';
+import { getStandingRefusal, hasErrorCode } from '@/lib';
+import { Callout } from '@mindra-ui';
 
 import { getBankAccountErrorText } from '../bank-account-format';
-import { useAddPartnerBankAccountForm } from '../use-partner-bank-account-form';
+import { useAccountHolderQuestion } from '../use-account-holder-question';
+import {
+  submitBankAccountForm,
+  useAddPartnerBankAccountForm,
+} from '../use-partner-bank-account-form';
 import { useBanksQuery, useCreatePartnerBankAccountMutation } from '../use-partner-bank-accounts';
-import { BankLookup } from './bank-lookup';
+import { usePartnerToast } from '../use-partner-toast';
+import { AccountHolderQuestion } from './account-holder-question';
+import { BankAccountBankFields } from './bank-account-bank-fields';
+import { BankAccountCeoNotice } from './bank-account-ceo-notice';
 import { PartnerBankAccountDetailFields } from './partner-bank-account-detail-fields';
-import { PartnerBankAccountDialogFrame } from './partner-bank-account-dialog-frame';
-import styles from './partner-bank-account-dialog.module.css';
-import formStyles from './partner-form.module.css';
-import { PartnerTextField } from './partner-text-field';
+import { PartnerFormDialogFrame } from './partner-form-dialog-frame';
+
+import type { IPartner } from '@finny/shared';
+
+import type { TPartnerBankAccountFormInput } from '../schemas';
+import type { TDefaultAccountLock } from '../types';
 
 interface IAddPartnerBankAccountDialogProps {
-  partnerId: string;
-  /** The partner had no account, active or not, when the dialog opened (QT-07 b). */
-  isFirstAccount: boolean;
+  partner: Pick<IPartner, 'id' | 'name' | 'aliases' | 'isForeign'>;
+  /** Why the account will be the default whatever the user ticks, as the dialog opened. */
+  defaultLock?: TDefaultAccountLock;
   onClose: () => void;
+  /** Once the account is among those of the partner. */
+  onAdded: () => void;
 }
 
-/** Error of the bank and the number when the partner has that account already: red, no text. */
+/** Error of what tells an account when the partner has that account already: red, no text. */
 const TAKEN = 'taken';
 
 interface ISaveNoticeProps {
   isTaken: boolean;
   error: Error | null;
+  /** The account was to take the flag from the default one. */
+  wasToBeDefault: boolean;
 }
 
 /** Callout above the fields: the account the partner already has, or why the save failed. */
-const SaveNotice = ({ isTaken, error }: ISaveNoticeProps) => {
+const SaveNotice = ({ isTaken, error, wasToBeDefault }: ISaveNoticeProps) => {
   const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
 
   if (isTaken) {
     return (
@@ -47,122 +60,88 @@ const SaveNotice = ({ isTaken, error }: ISaveNoticeProps) => {
   if (!error || hasErrorCode(error, EApiErrorCode.PartnerBankAccountTaken)) return null;
   return (
     <Callout title={t('bank.saveFailed')} tone="destructive">
-      {getBankAccountErrorText(error, t)}
+      {getBankAccountErrorText(error, 'save', t, tCommon, wasToBeDefault ? 'save' : undefined)}
     </Callout>
   );
 };
 
 /** Dialog "Thêm tài khoản" of design 4.5 (P0-T17-S1, P0-T17-S2). */
 export const AddPartnerBankAccountDialog = ({
-  partnerId,
-  isFirstAccount,
+  partner,
+  defaultLock,
   onClose,
+  onAdded,
 }: IAddPartnerBankAccountDialogProps) => {
   const { t } = useTranslation('partner');
+  const toast = usePartnerToast();
   const id = useId();
-  const banks = useBanksQuery();
-  const create = useCreatePartnerBankAccountMutation();
-  const {
-    control,
-    register,
-    handleSubmit,
-    setError,
-    formState: { errors },
-  } = useAddPartnerBankAccountForm(isFirstAccount);
-  // The pair is what is taken: a change to either one checks the other again.
-  const {
-    field: {
-      ref: bankRef,
-      name: bankName,
-      value: bankId,
-      onChange: onBankChange,
-      onBlur: onBankBlur,
-    },
-  } = useController({
-    control,
-    name: 'bankId',
-    rules: { deps: ['accountNo'] },
+  const { data: banks } = useBanksQuery();
+  const create = useCreatePartnerBankAccountMutation((account) => {
+    onClose();
+    onAdded();
+    toast.showBankAccountDone('added', account);
   });
+  const isDefaultAnyway = defaultLock !== undefined;
+  const form = useAddPartnerBankAccountForm({
+    isDefault: isDefaultAnyway,
+    foreignBankId: banks?.find(isForeignBank)?.id,
+  });
+  const { register, setError, formState } = form;
+  const { errors, isDirty } = formState;
 
-  const handleSave = handleSubmit((input) => {
+  const holder = useAccountHolderQuestion(partner, (input: TPartnerBankAccountFormInput) => {
     create.mutate(
-      // For a first account the box only shows what the backend does anyway (QT-07 b), from its
-      // own data. Asking for the flag would take it from an account added meanwhile elsewhere,
-      // which the list behind the dialog may not show yet.
-      { partnerId, input: isFirstAccount ? { ...input, isDefault: false } : input },
+      // Locked, the box only shows what the backend does anyway (QT-07 b, e), from its own data.
+      // Asking for the flag would take it from an account that got it meanwhile elsewhere, which
+      // the list behind the dialog may not show yet.
+      { partnerId: partner.id, input: isDefaultAnyway ? { ...input, isDefault: false } : input },
       {
-        onSuccess: onClose,
         onError: (error) => {
           if (!hasErrorCode(error, EApiErrorCode.PartnerBankAccountTaken)) return;
           setError('bankId', { type: TAKEN });
+          // Every foreign bank is the same row of the catalogue: its code tells it (QT-08).
+          if (input.foreignBank) setError('swiftCode', { type: TAKEN });
           setError('accountNo', { type: TAKEN }, { shouldFocus: true });
         },
       },
     );
   });
 
-  // Taking the same bank again changes nothing: a 409 of the pair still stands.
-  const handleBankChange = (next: string | null): void => {
-    if ((next ?? '') !== bankId) onBankChange(next ?? '');
-  };
   const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
-  const isTaken = errors.bankId?.type === TAKEN || errors.accountNo?.type === TAKEN;
-  const bankError = banks.isError ? t('bank.banksFailed') : getErrorText(errors.bankId?.message);
+  const isTaken = [errors.bankId, errors.swiftCode, errors.accountNo].some(
+    (error) => error?.type === TAKEN,
+  );
 
   return (
-    <PartnerBankAccountDialogFrame
-      description={t('bank.addDescription')}
-      isSaving={create.isPending}
-      notice={<SaveNotice error={create.error} isTaken={isTaken} />}
-      onClose={onClose}
-      onSubmit={handleSave}
-      title={t('bank.addTitle')}
-    >
-      <div className={styles.row}>
-        <Field data-invalid={Boolean(bankError)}>
-          <FieldLabel className={formStyles.required} htmlFor={`${id}-bank`}>
-            {t('bank.column.bank')}
-          </FieldLabel>
-          <BankLookup
-            ref={bankRef}
-            aria-required
-            aria-invalid={Boolean(errors.bankId)}
-            banks={banks.data ?? []}
-            id={`${id}-bank`}
-            // Never disabled: the dialog opens on this field even while the catalogue loads, and
-            // a field that loses the focus to a failed catalogue would drop it out of the dialog.
-            isError={banks.isError}
-            isLoading={banks.isPending}
-            loadingText={t('bank.lookup.loading')}
-            name={bankName}
-            onBlur={onBankBlur}
-            onValueChange={handleBankChange}
-            placeholder={t('bank.bankPlaceholder')}
-            value={bankId}
+    <>
+      <PartnerFormDialogFrame
+        description={t('bank.addDescription')}
+        isDirty={isDirty}
+        isSaving={create.isPending}
+        onClose={onClose}
+        onSubmit={submitBankAccountForm(form, holder.save)}
+        title={t('bank.addTitle')}
+        notice={
+          <SaveNotice
+            error={getStandingRefusal(formState, create.error)}
+            isTaken={isTaken}
+            wasToBeDefault={create.variables?.input.isDefault === true}
           />
-          <FieldError>{bankError}</FieldError>
-        </Field>
-        <PartnerTextField
-          isRequired
-          aria-invalid={Boolean(errors.accountNo)}
-          autoComplete="off"
-          error={getErrorText(errors.accountNo?.message)}
-          hint={t('bank.accountNoHint')}
-          id={`${id}-account-no`}
-          inputMode="numeric"
-          label={t('bank.column.accountNo')}
-          {...register('accountNo', { deps: ['bankId'] })}
+        }
+      >
+        <BankAccountCeoNotice partnerId={partner.id} />
+        <BankAccountBankFields form={form} id={id} isForeignPartner={partner.isForeign} />
+        <PartnerBankAccountDetailFields
+          branch={register('branch')}
+          branchError={getErrorText(errors.branch?.message)}
+          defaultLock={defaultLock}
+          holder={register('accountHolder')}
+          holderError={getErrorText(errors.accountHolder?.message)}
+          id={id}
+          isDefault={register('isDefault')}
         />
-      </div>
-      <PartnerBankAccountDetailFields
-        branch={register('branch')}
-        branchError={getErrorText(errors.branch?.message)}
-        defaultLock={isFirstAccount ? 'first' : undefined}
-        holder={register('accountHolder')}
-        holderError={getErrorText(errors.accountHolder?.message)}
-        id={id}
-        isDefault={register('isDefault')}
-      />
-    </PartnerBankAccountDialogFrame>
+      </PartnerFormDialogFrame>
+      <AccountHolderQuestion {...holder.question} />
+    </>
   );
 };

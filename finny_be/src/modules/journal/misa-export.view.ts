@@ -1,7 +1,12 @@
-import { ACCOUNTING_CURRENCY, EJournalEntryStatus, IMisaExport } from '@finny/shared';
+import { IMisaExport } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
-import { IMisaEarlierRow, IMisaEntryState, IMisaPeriodEntry } from './misa-export.rules';
+import { computeEntryChecksum, withoutImport } from './journal-entry-checksum.rules';
+import { SAVED_ENTRY_SELECT, SAVED_LINE_SELECT } from './journal-entry-saved';
+import { pairLinesOfFile } from './journal-file-pairs.rules';
+import { partyDimensionOf } from './ledger-balance.rules';
+import { IMisaEarlierRow, IMisaPeriodEntry } from './misa-export.rules';
+import { MISA_HEADER_SELECT, MISA_STANDING_SELECT, readMisaHeader } from './misa-version-content';
 
 export const MISA_EXPORT_SELECT = {
   id: true,
@@ -26,87 +31,156 @@ export const toMisaExport = ({
   exportedAt: exportedAt.toISOString(),
 });
 
-export const ENTRY_STATE_SELECT = {
+/** What moves with any change of an entry, in the original books or in their MISA version. */
+export const READ_STATE_SELECT = {
   id: true,
-  entryNumber: true,
-  entryNumberSeq: true,
-  postingDate: true,
   status: true,
   checksum: true,
-  needsMisaReexport: true,
+  misaVersion: { select: { version: true, originalChanges: true, isClosed: true } },
 } satisfies Prisma.JournalEntrySelect;
 
-type TEntryStateRow = Prisma.JournalEntryGetPayload<{ select: typeof ENTRY_STATE_SELECT }>;
+export type TMisaReadState = Prisma.JournalEntryGetPayload<{ select: typeof READ_STATE_SELECT }>;
 
-/** An entry that has left draft has a number and a checksum: the database holds to it. */
-export const toEntryState = ({
-  id,
-  entryNumber,
-  entryNumberSeq,
-  postingDate,
-  status,
-  checksum,
-}: TEntryStateRow): IMisaEntryState => {
-  if (entryNumber === null || entryNumberSeq === null || checksum === null) {
-    throw new Error(`Journal entry ${id} is in the books without a number or a checksum`);
-  }
-  return {
-    id,
-    entryNumber,
-    entryNumberSeq,
-    postingDate: fromDateColumn(postingDate),
-    status,
-    checksum,
-  };
-};
+const PARTNER_SELECT = { code: true } satisfies Prisma.PartnerSelect;
 
-const PARTNER_SELECT = { id: true, code: true } satisfies Prisma.PartnerSelect;
+const LINES = {
+  orderBy: { lineNo: 'asc' },
+  select: {
+    ...SAVED_LINE_SELECT,
+    entryImportRow: true,
+    account: { select: { code: true, tracksPartner: true, requiresEmployee: true } },
+    partner: { select: { ...PARTNER_SELECT, mergedInto: { select: PARTNER_SELECT } } },
+    employee: { select: { code: true } },
+  },
+} satisfies Prisma.JournalEntry$linesArgs;
 
-export const PERIOD_ENTRY_SELECT = {
-  ...ENTRY_STATE_SELECT,
-  documentDate: true,
-  description: true,
-  currencyCode: true,
-  lines: {
-    orderBy: { lineNo: 'asc' },
-    select: {
-      lineNo: true,
-      pairNo: true,
-      accountId: true,
-      account: { select: { code: true } },
-      debit: true,
-      credit: true,
-      partner: { select: { ...PARTNER_SELECT, mergedInto: { select: PARTNER_SELECT } } },
-      departmentId: true,
-      expenseItemId: true,
-      foreignAmount: true,
-      description: true,
-    },
+/** An entry with the content of both its versions, as an export reads it. */
+export const EXPORTED_ENTRY_SELECT = {
+  ...SAVED_ENTRY_SELECT,
+  lines: { ...LINES, select: { ...LINES.select, entryImportId: true } },
+  checksum: true,
+  needsMisaReexport: true,
+  misaVersion: {
+    select: { ...MISA_STANDING_SELECT.misaVersion.select, ...MISA_HEADER_SELECT, lines: LINES },
   },
 } satisfies Prisma.JournalEntrySelect;
 
-type TPeriodEntryRow = Prisma.JournalEntryGetPayload<{ select: typeof PERIOD_ENTRY_SELECT }>;
+export type TExportedEntryRow = Prisma.JournalEntryGetPayload<{
+  select: typeof EXPORTED_ENTRY_SELECT;
+}>;
 
-export const toPeriodEntry = (row: TPeriodEntryRow): IMisaPeriodEntry => {
-  const state = toEntryState(row);
+export const toReadState = ({
+  id,
+  status,
+  checksum,
+  misaVersion,
+}: TExportedEntryRow): TMisaReadState => ({
+  id,
+  status,
+  checksum,
+  misaVersion:
+    misaVersion === null
+      ? null
+      : {
+          version: misaVersion.version,
+          originalChanges: misaVersion.originalChanges,
+          isClosed: misaVersion.isClosed,
+        },
+});
+
+/** The columns an amendment of the original changes and the MISA version has none of its own for. */
+const OF_THE_ORIGINAL = {
+  fiscalYearId: '',
+  documentNumberSource: '',
+  documentSequenceId: null,
+  documentCycleKey: null,
+  exchangeRate: new Prisma.Decimal(0),
+  templateId: null,
+  revisionCount: 0,
+  postedById: null,
+  postedAt: null,
+};
+
+/**
+ * The entry as the MISA version has it. Its checksum tells one export of it from the next: that of
+ * the original until someone edits the entry there, then one of what the edit holds. The original
+ * may be amended and the edit kept over it (UC 4.20): what MISA was given is still right.
+ */
+const readContent = (row: TExportedEntryRow) => {
+  const { misaVersion, ...original } = row;
+  if (misaVersion?.isEdited !== true) {
+    return original;
+  }
+  const { lines } = misaVersion;
+  const edited = { ...original, ...readMisaHeader(misaVersion), lines };
   return {
-    ...state,
-    documentDate: row.documentDate === null ? state.postingDate : fromDateColumn(row.documentDate),
-    description: row.description,
-    lines: row.lines.map(({ account, partner, debit, credit, foreignAmount, ...line }) => {
-      // QT-89 c, FIN-03 QT-13.7: the partner a merged one went into, on MISA as here.
-      const kept = partner?.mergedInto ?? partner;
-      return {
-        ...line,
-        accountCode: account.code,
-        debit: debit.toNumber(),
-        credit: credit.toNumber(),
-        partnerId: kept?.id ?? null,
-        partnerCode: kept?.code ?? null,
-        // A line without a foreign amount is in dong, in whatever currency its entry is (QT-15 g).
-        currencyCode: foreignAmount === null ? ACCOUNTING_CURRENCY : row.currencyCode,
-      };
-    }),
+    ...edited,
+    // That version keeps the row a line came from, not of which file.
+    lines: lines.map((line) => ({ ...line, entryImportId: null })),
+    checksum: computeEntryChecksum({ ...edited, ...OF_THE_ORIGINAL }, lines.map(withoutImport)),
+  };
+};
+
+type TExportedLine = TExportedEntryRow['lines'][number];
+
+/** QT-89, FIN-03 QT-13.7: the partner a merged one went into, on MISA as here. */
+const findKeptPartner = ({ partner }: Pick<TExportedLine, 'partner'>) =>
+  partner?.mergedInto ?? partner;
+
+/**
+ * "Đối tượng": the partner or the employee of the line. One that names both goes by whom its
+ * account is kept for, as the balances by party do: an advance is owed by the person.
+ */
+const pickPartyCode = (line: Pick<TExportedLine, 'account' | 'partner' | 'employee'>) => {
+  const [partner, employee] = [findKeptPartner(line), line.employee];
+  const party =
+    partyDimensionOf(line.account) === 'EMPLOYEE' ? (employee ?? partner) : (partner ?? employee);
+  return party?.code ?? null;
+};
+
+/**
+ * An entry that has left draft has its numbers and a checksum: the database, and the edit in the
+ * MISA version, hold to it.
+ */
+export const toPeriodEntry = (row: TExportedEntryRow): IMisaPeriodEntry => {
+  const { id, status, entryNumber, entryNumberSeq, checksum, documentNumber, ...content } =
+    readContent(row);
+  if (
+    entryNumber === null ||
+    entryNumberSeq === null ||
+    checksum === null ||
+    documentNumber === null
+  ) {
+    throw new Error(`Journal entry ${id} is in the books without its numbers or a checksum`);
+  }
+  const lines = content.lines.map((line) => ({
+    ...line,
+    debit: line.debit.toNumber(),
+    credit: line.credit.toNumber(),
+  }));
+  const pairNos = pairLinesOfFile(lines);
+  return {
+    id,
+    status,
+    entryNumber,
+    entryNumberSeq,
+    checksum,
+    postingDate: fromDateColumn(content.postingDate),
+    documentDate: fromDateColumn(content.documentDate ?? content.postingDate),
+    documentNumber,
+    description: content.description,
+    currencyCode: content.currencyCode,
+    lines: lines.map((line, index) => ({
+      lineNo: line.lineNo,
+      pairNo: pairNos[index] ?? null,
+      accountCode: line.account.code,
+      debit: line.debit,
+      credit: line.credit,
+      foreignAmount: line.foreignAmount,
+      lineExchangeRate: line.lineExchangeRate,
+      partyCode: pickPartyCode(line),
+      description: line.description,
+    })),
   };
 };
 
@@ -125,9 +199,3 @@ export const toEarlierRow = ({
   ...row,
   ...misaExport,
 });
-
-/** What a status and a checksum say together: the entry is still the one that was read. */
-export const isSameState = (
-  a: { status: EJournalEntryStatus; checksum: string | null },
-  b: { status: EJournalEntryStatus; checksum: string | null },
-): boolean => a.status === b.status && a.checksum === b.checksum;

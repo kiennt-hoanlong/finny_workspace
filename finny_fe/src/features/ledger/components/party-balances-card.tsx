@@ -1,52 +1,54 @@
 import { useTranslation } from 'react-i18next';
 
+import { useSessionQuery } from '@/features/auth';
+import { formatMonthRange } from '@/features/journal';
 import { BookEmptyState } from '@/features/journal-book';
 import { Card, cn, DataGrid } from '@mindra-ui';
 
-import { formatMonthRange } from '../balance-trace';
 import styles from './balances.module.css';
 import { PartyBalancesHead, PartyBalancesTable } from './party-balances-table';
 
-import type { IPartyBalances } from '@finny/shared';
+import type { EBooksVersion, IPartyBalances } from '@finny/shared';
 
-/** The header row over the empty state: what to choose to get a table (Figma 745:26615). */
-const EmptyPartyTable = () => {
-  const { t } = useTranslation('ledger');
-  return (
-    <>
-      <div className={styles.tableScroll}>
-        <DataGrid className={styles.table}>
-          <PartyBalancesHead />
-        </DataGrid>
-      </div>
-      <BookEmptyState
-        description={t('partyBalances.emptyHint')}
-        icon="document"
-        title={t('partyBalances.emptyTitle')}
-      />
-    </>
-  );
-};
+/** The header row over the reason there is no row under it (Figma 745:26615). */
+const EmptyPartyTable = ({ title, description }: { title: string; description?: string }) => (
+  <>
+    <div className={styles.tableScroll}>
+      <DataGrid className={styles.table}>
+        <PartyBalancesHead />
+      </DataGrid>
+    </div>
+    <BookEmptyState description={description} icon="document" title={title} />
+  </>
+);
 
 /**
  * The card while there is no table: no account chosen yet, or one that keeps no balance by party
- * (UC 4.8, 5b).
+ * (UC 4.8, 5b). It says what to choose.
  */
-export const PartyBalancesPlaceholder = () => (
-  <Card className={styles.card}>
-    <EmptyPartyTable />
-  </Card>
-);
+export const PartyBalancesPlaceholder = () => {
+  const { t } = useTranslation('ledger');
+  return (
+    <Card className={styles.card}>
+      <EmptyPartyTable
+        description={t('partyBalances.emptyHint')}
+        title={t('partyBalances.emptyTitle')}
+      />
+    </Card>
+  );
+};
 
 interface IPartyBalancesCardProps {
   balances: IPartyBalances;
   /** The table is of the filters before the ones just chosen, whose table is loading. */
   isStale: boolean;
+  version: EBooksVersion;
 }
 
 /** The card of the table: the account in its title, the periods and QT-35 in its note. */
-export const PartyBalancesCard = ({ balances, isStale }: IPartyBalancesCardProps) => {
+export const PartyBalancesCard = ({ balances, isStale, version }: IPartyBalancesCardProps) => {
   const { t } = useTranslation('ledger');
+  const company = useSessionQuery().data?.activeCompany?.name ?? '';
   const { account, range, rows } = balances;
 
   return (
@@ -63,10 +65,10 @@ export const PartyBalancesCard = ({ balances, isStale }: IPartyBalancesCardProps
         </p>
       </div>
       {rows.length === 0 ? (
-        <EmptyPartyTable />
+        <EmptyPartyTable title={t('balances.empty', { company })} />
       ) : (
         <div className={cn(styles.tableScroll, isStale && styles.stale)}>
-          <PartyBalancesTable balances={balances} />
+          <PartyBalancesTable balances={balances} version={version} />
         </div>
       )}
     </Card>

@@ -1,4 +1,9 @@
-import { EEntrySide, ISidedAmount } from '@finny/shared';
+import {
+  EDiscrepancyResolution,
+  EEntrySide,
+  IDiscrepancyDifferences,
+  ISidedAmount,
+} from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import {
   IDailyTime,
@@ -7,7 +12,7 @@ import {
   vietnamDayStart,
 } from '../../common/jobs/daily-time';
 import { calendarDateOf } from '../../common/rules/calendar';
-import { IComparedBalance } from './balance-comparison.rules';
+import { composeDiscrepancyKey, IComparedBalance } from './balance-comparison.rules';
 
 /** FIN-13 system-jobs: the nightly comparison and check are due at 23:00, in Viet Nam time. */
 export const NIGHTLY_CHECK_TIME: IDailyTime = { hour: 23, minute: 0 };
@@ -40,6 +45,67 @@ export const composeStartedRange = (
   ...(to === undefined ? {} : { lt: vietnamDayEnd(to) }),
 });
 
+/** What someone sends with "Đánh dấu đã xử lý", and who sends it. */
+export interface IMarking {
+  actorId: string;
+  /** As it is kept: trimmed. */
+  note: string;
+  storedFileIds: readonly string[];
+}
+
+/** What is kept on a line that was closed, whoever or whatever closed it. */
+export interface IClosedLine {
+  resolution: string | null;
+  resolvedById: string | null;
+  note: string | null;
+  attachments: readonly { storedFileId: string }[];
+}
+
+/**
+ * FIN-01 mục 6, dòng 7: the same person sends the same note and files again, by a second press or
+ * after an answer that never came. That is the marking already made. Another note or other files,
+ * or a line closed by anyone or anything else, is not.
+ */
+export const isSameMarking = (
+  { resolution, resolvedById, note, attachments }: IClosedLine,
+  marking: IMarking,
+): boolean => {
+  const sent = new Set(marking.storedFileIds);
+  return (
+    resolution === EDiscrepancyResolution.Manual &&
+    resolvedById === marking.actorId &&
+    note === marking.note &&
+    attachments.length === sent.size &&
+    attachments.every(({ storedFileId }) => sent.has(storedFileId))
+  );
+};
+
+/** What a line is about, in whatever run found it. */
+export interface IDiscrepancyBalance {
+  periodId: string;
+  accountId: string;
+  partyKey: string;
+  employeeId: string | null;
+}
+
+/** In place of the party of an employee, for someone who does not see pay. */
+const EVERY_EMPLOYEE = 'E';
+
+/**
+ * How many rows of "Dòng chưa xử lý" these lines are: one for each period, account and party, however
+ * many runs found it. The employees of an account are one for someone who does not see pay (UC 4.13,
+ * "Che dòng lương").
+ */
+export const countOpenRows = (lines: readonly IDiscrepancyBalance[], seesPay: boolean): number =>
+  new Set(
+    lines.map(({ employeeId, partyKey, ...balance }) =>
+      composeDiscrepancyKey({
+        ...balance,
+        partyKey: employeeId === null || seesPay ? partyKey : EVERY_EMPLOYEE,
+      }),
+    ),
+  ).size;
+
 /** A closing balance as it is kept, positive on the debit side. 0 is on neither: `DEBIT` stands. */
 export const toSidedAmount = (signed: Prisma.Decimal): ISidedAmount => ({
   side: signed.isNegative() && !signed.isZero() ? EEntrySide.Credit : EEntrySide.Debit,
@@ -47,17 +113,30 @@ export const toSidedAmount = (signed: Prisma.Decimal): ISidedAmount => ({
 });
 
 /**
- * QT-56 a, "Chênh lệch": recomputed minus stored, on the side of the stored figure. Of the closing
- * balance when it differs, else of the first pair that does, debit before credit; 0 when only the
- * amounts in a foreign currency differ. A stored balance of 0 has no side: that of the ledger
- * counts, so that a balance nobody kept reads as missing money, whichever its side.
+ * QT-56 a, "Chênh lệch" of each pair: recomputed minus stored, the closing balance on the side of
+ * the stored figure. A stored balance of 0 has no side: that of the ledger counts, so that a balance
+ * nobody kept reads as missing money, whichever its side.
  */
-export const computeDifference = ({ debit, credit, closing }: IComparedBalance): number => {
-  if (!closing.stored.equals(closing.recomputed)) {
-    const side = closing.stored.isZero() ? closing.recomputed : closing.stored;
-    const difference = closing.recomputed.minus(closing.stored);
-    return (side.isNegative() ? difference.negated() : difference).toNumber();
-  }
-  const pair = debit.stored.equals(debit.recomputed) ? credit : debit;
-  return pair.recomputed.minus(pair.stored).toNumber();
+export const computeDifferences = ({
+  debit,
+  credit,
+  closing,
+}: IComparedBalance): IDiscrepancyDifferences => {
+  const side = closing.stored.isZero() ? closing.recomputed : closing.stored;
+  const difference = closing.recomputed.minus(closing.stored);
+  const isTurned = side.isNegative() && !difference.isZero();
+  return {
+    debit: debit.recomputed.minus(debit.stored).toNumber(),
+    credit: credit.recomputed.minus(credit.stored).toNumber(),
+    closing: (isTurned ? difference.negated() : difference).toNumber(),
+  };
+};
+
+/**
+ * The one difference that stands for a line: of the closing balance when it differs, else of the
+ * first pair that does, debit before credit; 0 when only the amounts in a foreign currency differ.
+ */
+export const computeDifference = (balance: IComparedBalance): number => {
+  const { debit, credit, closing } = computeDifferences(balance);
+  return [closing, debit, credit].find((difference) => difference !== 0) ?? 0;
 };

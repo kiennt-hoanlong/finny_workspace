@@ -19,11 +19,33 @@
   cursor: pointer;
 }
 
+/* "Từ ngày" and "Đến ngày", under the row: they have their labels above them. */
+.days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mindra-space-3);
+}
+
+.days .day {
+  inline-size: 100%;
+}
+
 @media (width >= 48rem) {
   .toolbar {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
+  }
+
+  /* As wide as those of the ledgers. */
+  .days .day {
+    inline-size: 9.375rem;
+  }
+
+  /* At the end of the row (Figma 3424:604283). */
+  .more {
+    margin-inline-start: auto;
   }
 
   /* 320px and 220px on a desktop (Figma 738:45410, 1475:254875). */
@@ -35,6 +57,11 @@
   .toolbar .select {
     flex: 0 0 13.75rem;
     width: auto;
+  }
+
+  /* 160px (Figma 1680:304636). */
+  .toolbar .version {
+    flex-basis: 10rem;
   }
 
   .mark {
@@ -49,4 +76,9 @@
   gap: var(--mindra-space-3);
   width: 20rem;
   padding: var(--mindra-space-3);
+}
+
+/* A select follows its longest option; here every box is as wide as the panel (Figma 3424:604285). */
+.morePanel .choice {
+  width: 100%;
 }

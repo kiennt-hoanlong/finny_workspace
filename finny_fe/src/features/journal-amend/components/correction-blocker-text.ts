@@ -1,6 +1,7 @@
 import { EJournalBlockerCode } from '@finny/shared';
 
-import { formatMonth } from '@/features/journal';
+import { formatMonth, readPayHolder } from '@/features/journal';
+import { formatIsoAsVnDate } from '@mindra-ui';
 
 import type { IJournalIssue, TJournalIssueParam } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -14,22 +15,17 @@ const asText = (param: TJournalIssueParam | undefined): string =>
 /** `2027-01`, as route 3.1 sends a period (chốt 6a A4), the way the books write it: `01/2027`. */
 const asPeriod = (period: string): string => (period ? formatMonth(`${period}-01`) : '');
 
-/** QT-63 c: the cycle the document number was given in, `2027` or `2027-01`. */
-const sayOtherCycle = (t: TFunction<'journalAmend'>, cycleKey: string): string =>
-  cycleKey.includes('-')
-    ? t('blocker.DOCUMENT_DATE_OTHER_MONTH', { month: asPeriod(cycleKey) })
-    : t('blocker.DOCUMENT_DATE_OTHER_YEAR', { year: cycleKey });
-
 /**
- * The sentence of one reason a correction cannot be made now (UC 4.5, 1b, 1c, 1e, 1f; the rest are
- * written in plan P6-T03 §6.2), or of a date an amendment cannot take (QT-63). `null` for any other
- * code: the caller then says it as any other issue of an entry.
+ * The sentence of one reason a correction cannot be made now (UC 4.5, 1b, 1c, 1f; the rest are
+ * written in plan P6-T03 §6.2), or of the year a reversal must stay in (QT-24.1). `null` for any
+ * other code: the caller then says it as any other issue of an entry.
  */
 export const formatCorrectionBlocker = (
   t: TFunction<'journalAmend'>,
-  { code, params = {} }: IJournalIssue,
+  issue: IJournalIssue,
   { correction, entryNumber }: { correction: TCorrection; entryNumber: string },
 ): string | null => {
+  const { code, params = {} } = issue;
   const verb = t(`verb.${correction}`);
   switch (code) {
     case EJournalBlockerCode.PeriodLocked:
@@ -43,6 +39,8 @@ export const formatCorrectionBlocker = (
         year: asText(params.fiscalYear),
         period: asPeriod(asText(params.lastPeriod)),
       });
+    case EJournalBlockerCode.ReversalDateOtherFiscalYear:
+      return t('blocker.REVERSAL_DATE_OTHER_FISCAL_YEAR', { year: asText(params.fiscalYear) });
     case EJournalBlockerCode.StatusNotPosted:
       return t('blocker.STATUS_NOT_POSTED', { verb });
     case EJournalBlockerCode.KindNotNormal:
@@ -51,23 +49,42 @@ export const formatCorrectionBlocker = (
       return t('blocker.HAS_SOURCE_DOCUMENT');
     case EJournalBlockerCode.LineReferenced:
       return t('blocker.LINE_REFERENCED', { verb });
-    case EJournalBlockerCode.PostingDateOtherFiscalYear:
-      return t('blocker.POSTING_DATE_OTHER_FISCAL_YEAR', { year: asText(params.fiscalYear) });
-    case EJournalBlockerCode.DocumentDateOtherCycle:
-      return sayOtherCycle(t, asText(params.cycleKey));
+    // Of a reversal to cancel, the last four: `entryNumber` is the entry it turns around.
+    case EJournalBlockerCode.OriginalNumberTaken:
+      return t('blocker.ORIGINAL_NUMBER_TAKEN', {
+        entryNumber: asText(params.entryNumber),
+        documentNumber: asText(params.documentNumber),
+        holderNumber: asText(params.holderNumber),
+      });
+    case EJournalBlockerCode.OriginalImportCancelled:
+      return t('blocker.ORIGINAL_IMPORT_CANCELLED', {
+        entryNumber: asText(params.entryNumber),
+        period: asPeriod(asText(params.salaryMonth)),
+      });
+    case EJournalBlockerCode.OriginalEntryImportCancelled:
+      return t('blocker.ORIGINAL_ENTRY_IMPORT_CANCELLED', {
+        entryNumber: asText(params.entryNumber),
+        fileName: asText(params.fileName),
+      });
+    case EJournalBlockerCode.OriginalPaidAgain: {
+      const { number = '', date = '' } = readPayHolder([issue]) ?? {};
+      const paid = {
+        entryNumber: asText(params.entryNumber),
+        period: asPeriod(asText(params.salaryMonth)),
+      };
+      return number
+        ? t('blocker.ORIGINAL_PAID_AGAIN', { ...paid, holderNumber: number })
+        : t('blocker.ORIGINAL_PAID_AGAIN_DRAFT', {
+            ...paid,
+            date: date ? formatIsoAsVnDate(date) : '',
+          });
+    }
     default:
       return null;
   }
 };
 
-/**
- * The amendment was refused for its dates alone (QT-63 a, c): the server names the box, and the user
- * can still correct it. Any other reason is about the entry itself.
- */
-export const areFormBlockers = (blockers: IJournalIssue[]): boolean =>
-  blockers.every(({ field }) => field !== undefined);
-
-/** The draft reversal a blocker points at (UC 4.5, 1e), for the link to it. */
+/** The draft of a reversal left from before v0.4.0 a blocker points at, for the link to it. */
 export const readPendingReversalId = (blockers: IJournalIssue[]): string | null => {
   const pending = blockers.find(({ code }) => code === EJournalBlockerCode.PendingReversalDraft);
   const id = pending?.params?.reversalEntryId;

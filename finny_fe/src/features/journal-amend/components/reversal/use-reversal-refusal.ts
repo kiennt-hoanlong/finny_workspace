@@ -1,66 +1,76 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, JOURNAL_REVERSAL_BASIS_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { readJournalIssues, useJournalIssueText } from '@/features/journal';
-import { getFieldErrors, hasErrorCode } from '@/lib';
+import { readJournalIssues } from '@/features/journal';
+import { pickDrawnFieldErrors } from '@/lib';
+import { formatVnNumber } from '@mindra-ui';
 
-import { readExistingReversalId } from '../../issues';
 import { useCorrectionErrorText } from '../use-correction-error-text';
+import { useCorrectionIssueText } from '../use-correction-issue-text';
 
-/** The boxes of the page the server may name in a refusal (route 3.4). */
+import type { IReverseJournalEntryInput } from '@finny/shared';
+
+import type { TDrawnFieldErrors } from '@/lib';
+
+/** The boxes of the dialog the server may name in a refusal (route 3.4). */
 const REVERSAL_FIELDS = ['postingDate', 'reversalBasis', 'basisFileIds', 'documentNumber'] as const;
 
 export type TReversalField = (typeof REVERSAL_FIELDS)[number];
 
 export type TReversalFieldTexts = Partial<Record<TReversalField, string>>;
 
-const isReversalField = (field: string): field is TReversalField =>
+const isReversalField = (field: string | undefined): field is TReversalField =>
   REVERSAL_FIELDS.some((known) => known === field);
 
-/** A box left empty, said as the page says it before sending. */
-const EMPTY_FIELD_KEYS = {
-  postingDate: 'reverse.postingDateRequired',
-  reversalBasis: 'reverse.basisRequired',
-  basisFileIds: 'reverse.filesRequired',
-  documentNumber: 'reverse.documentNumberRequired',
-} as const;
+/** What the dialog checks before it sends, said the same way when the server finds it. */
+const DRAWN_FIELD_ERRORS: TDrawnFieldErrors<TReversalField> = {
+  reversalBasis: {
+    [EApiErrorCode.FieldRequired]: 'journalAmend:reverse.basisRequired',
+    [EApiErrorCode.FieldTooLong]: 'common:input.tooLong',
+  },
+  basisFileIds: { [EApiErrorCode.FieldRequired]: 'journal:entryForm.attachments.basisRequired' },
+  documentNumber: { [EApiErrorCode.FieldRequired]: 'journalAmend:reverse.documentNumberRequired' },
+};
+
+interface ISentReversal {
+  error: Error | null;
+  /** What was sent, until "Ghi đảo" is pressed again. */
+  sent: IReverseJournalEntryInput | undefined;
+}
 
 /**
- * What a refused "Ghi sổ bút toán đảo" says, and where: a sentence under each box the server named
- * (`FIELDS_REJECTED`, `JOURNAL_ENTRY_INVALID`), the reasons of the lock box
- * (`JOURNAL_ENTRY_AMEND_BLOCKED`), the reversal made already (`JOURNAL_ENTRY_REVERSAL_EXISTS`), or
- * one sentence above the cards for anything else.
+ * What a refused "Ghi đảo" says, and where: a sentence under each box the server named, or one above
+ * them for anything else, as when the last open period was locked after the check (1f).
  */
-export const useReversalRefusal = (error: Error | null) => {
+export const useReversalRefusal = ({ error, sent }: ISentReversal, entryNumber: string) => {
   const { t } = useTranslation('journalAmend');
-  const describe = useJournalIssueText();
-  const sayError = useCorrectionErrorText();
-
-  const fieldTexts: TReversalFieldTexts = {};
-  getFieldErrors(error).forEach(({ field }) => {
-    if (isReversalField(field)) fieldTexts[field] = t(EMPTY_FIELD_KEYS[field]);
+  const sayError = useCorrectionErrorText('reverse');
+  const sayIssue = useCorrectionIssueText({
+    correction: 'reverse',
+    entryNumber,
+    documentNumber: sent?.documentNumber,
   });
-  // An issue of no box of the page is said above the cards.
+  const fieldTexts: TReversalFieldTexts = {};
   const looseTexts: string[] = [];
-  if (hasErrorCode(error, EApiErrorCode.JournalEntryInvalid)) {
-    readJournalIssues(error).forEach((issue) => {
-      const text = describe(issue) ?? t('reverse.fieldRefused');
-      if (issue.field && isReversalField(issue.field)) fieldTexts[issue.field] = text;
-      else looseTexts.push(text);
-    });
-  }
 
-  const blockers = hasErrorCode(error, EApiErrorCode.JournalEntryAmendBlocked)
-    ? readJournalIssues(error)
-    : null;
-  const existingReversalId = readExistingReversalId(error);
-  const isPlaced =
-    looseTexts.length === 0 &&
-    (Object.keys(fieldTexts).length > 0 || blockers !== null || existingReversalId !== null);
+  pickDrawnFieldErrors(error, DRAWN_FIELD_ERRORS).forEach(({ field, key }) => {
+    const max = formatVnNumber(JOURNAL_REVERSAL_BASIS_MAX_LENGTH, 0);
+    fieldTexts[field] = t(key, { field: t('reverse.basis'), max });
+  });
+  readJournalIssues(error).forEach((issue) => {
+    if (isReversalField(issue.field)) fieldTexts[issue.field] ??= sayIssue(issue);
+    else looseTexts.push(sayIssue(issue));
+  });
+  const isPlaced = looseTexts.length === 0 && Object.keys(fieldTexts).length > 0;
   return {
-    fieldTexts,
-    blockers,
-    existingReversalId,
+    /** The sentence under a box stands while the box holds what was sent. */
+    fieldTextOf: (
+      field: TReversalField,
+      current: Pick<IReverseJournalEntryInput, TReversalField>,
+    ): string | undefined =>
+      JSON.stringify(current[field]) === JSON.stringify(sent?.[field])
+        ? fieldTexts[field]
+        : undefined,
     problem: isPlaced ? null : looseTexts.join(' ') || sayError(error),
   };
 };

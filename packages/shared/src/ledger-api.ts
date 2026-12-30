@@ -8,6 +8,7 @@
  * exports and answers the Excel file itself, named in its `Content-Disposition` header.
  */
 import type { ISidedAmount } from './journal-entry';
+import type { EBooksVersion, IMisaEntryStanding } from './misa-version';
 import type { ICodedRef } from './partner';
 
 /** Who a balance by party is kept for (QT-35). */
@@ -31,6 +32,16 @@ export const ELedgerPartnerScope = {
 } as const;
 
 export type ELedgerPartnerScope = (typeof ELedgerPartnerScope)[keyof typeof ELedgerPartnerScope];
+
+/** "Hiện mã đối tác" of "Sổ chi tiết" (UC 4.7 bước 4): the code a line names its partner by. */
+export const ELedgerPartnerCode = {
+  /** "Mã hiện tại". */
+  Current: 'CURRENT',
+  /** "Mã lúc ghi sổ": the one it was posted under. */
+  Posted: 'POSTED',
+} as const;
+
+export type ELedgerPartnerCode = (typeof ELedgerPartnerCode)[keyof typeof ELedgerPartnerCode];
 
 /** The ledger of an account is not paged: it answers every line of its days, up to this many. */
 export const LEDGER_LINES_MAX = 2_000;
@@ -68,6 +79,12 @@ export interface ILedgerRange extends ILedgerDayRange {
   previousRange: ILedgerDayRange | null;
 }
 
+/** The box "Version" above a ledger or a balance table (UC 4.7 bước 14, UC 4.8 bước 1). */
+export interface ILedgerVersionAsk {
+  /** The original books when left out. */
+  version?: EBooksVersion;
+}
+
 /** An account as the title of its ledger names it. */
 export interface ILedgerAccount extends ICodedRef {
   /** It keeps balances by partner or by employee: the balances by party answer for it. */
@@ -100,7 +117,15 @@ export interface IAccountLedgerFilter {
 }
 
 /** The query of `GET /ledger/accounts/:accountId`: two days or two periods, then the filters. */
-export type TAccountLedgerQuery = (ILedgerDayRange | ILedgerPeriodRange) & IAccountLedgerFilter;
+export type TAccountLedgerQuery = (ILedgerDayRange | ILedgerPeriodRange) &
+  IAccountLedgerFilter &
+  ILedgerVersionAsk;
+
+/**
+ * The query of the Excel file of a ledger (UC 4.7 bước 13): that of the ledger on screen, and the code
+ * it names the partners by. `CURRENT` when left out.
+ */
+export type TAccountLedgerExportQuery = TAccountLedgerQuery & { partnerCode?: ELedgerPartnerCode };
 
 /** The partner of a line, under both of its codes (FIN-03 UC 4.10 bước 6). */
 export interface ILedgerLinePartner extends ICodedRef {
@@ -119,7 +144,8 @@ export interface ILedgerLineEntry {
 export interface ILedgerLineForeign {
   currencyCode: string;
   amount: string;
-  exchangeRate: string;
+  /** `null` on a line of dong alone, such as a revaluation: its foreign amount is 0. */
+  exchangeRate: string | null;
 }
 
 export interface ILedgerLine {
@@ -149,6 +175,8 @@ export interface ILedgerLine {
    * see pay (QT-59 d): no description, no employee. The screen writes "Nhân viên (đã ẩn)".
    */
   payrollMasked: boolean;
+  /** How the entry stands in the MISA version; `null` when the ledger is that of the original. */
+  misa: IMisaEntryStanding | null;
 }
 
 /**
@@ -180,6 +208,12 @@ export interface IAccountLedger {
   totalDebit: number;
   totalCredit: number;
   closingBalance: ISidedAmount | null;
+  /**
+   * It has the pay lines the reader may not see of every employee, though an employee, a department
+   * or a project was asked for: those filters never narrow such lines (QT-59 d), nor the balances
+   * they are in. The answer is the same whoever was asked for: it does not tell whose they are.
+   */
+  includesHiddenPay: boolean;
 }
 
 /**
@@ -205,7 +239,7 @@ export interface IBalanceRowFigures extends IBalanceFigures {
   foreign: TForeignBalanceFigures | null;
 }
 
-export interface ITrialBalanceQuery extends ILedgerPeriodRange {
+export interface ITrialBalanceQuery extends ILedgerPeriodRange, ILedgerVersionAsk {
   /** Adds the figures in that currency to every row. The figures in dong stay of all currencies. */
   currencyCode?: string;
   /** "Hiện tài khoản không có số" (UC 4.8, 2a). Off when left out. */
@@ -236,7 +270,7 @@ export interface ITrialBalance {
   total: IBalanceRowFigures;
 }
 
-export interface IPartyBalanceQuery extends ILedgerPeriodRange {
+export interface IPartyBalanceQuery extends ILedgerPeriodRange, ILedgerVersionAsk {
   accountId: string;
   /** Left out: every party the account keeps balances for. */
   partyKind?: ELedgerPartyKind;

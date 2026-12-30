@@ -1,7 +1,8 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
+import { REQUEST_TIMEOUT_MS } from '@/lib';
 import { partnerExportRowFixture, renderWithProviders, server } from '@/test-utils';
 
 import { PartnerExportButton } from './components/partner-export-button';
@@ -44,6 +45,17 @@ const DoubleStart = () => {
   );
 };
 
+/** "Xuất ra Excel" with the reason the page shows over the list. */
+const ExportWithReason = () => {
+  const partnerExport = usePartnerExport();
+  return (
+    <>
+      <PartnerExportButton partnerExport={partnerExport} />
+      <p>{partnerExport.errorText}</p>
+    </>
+  );
+};
+
 /** The search box and "Xuất ra Excel" of the list page. */
 const SearchAndExport = () => {
   const partnerExport = usePartnerExport();
@@ -57,7 +69,21 @@ const SearchAndExport = () => {
 
 describe('usePartnerExport', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.clearAllMocks();
+  });
+
+  it('says that the export failed when the browser stops waiting for the rows (6b)', async () => {
+    server.use(http.post('*/partners/export', async () => delay('infinite')));
+    renderWithProviders(<ExportWithReason />);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export to Excel' }));
+    await act(async () => vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS));
+    vi.useRealTimers();
+
+    // Not the sentence of a write, which may have gone through: the rows were only read.
+    expect(await screen.findByText('The export failed. Try again')).toBeInTheDocument();
   });
 
   it('takes the search just typed, before the list has searched for it (QT-36 a)', async () => {

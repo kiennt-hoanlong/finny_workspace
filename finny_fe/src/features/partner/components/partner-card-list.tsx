@@ -13,6 +13,8 @@ import type { IPartnerListItem } from '@finny/shared';
 
 interface IPartnerCardListProps {
   partners: IPartnerListItem[];
+  /** The list of the merged partners: each with the partner kept (4a). */
+  isMergedList: boolean;
   className?: string;
 }
 
@@ -20,7 +22,7 @@ interface IPartnerCardListProps {
  * Rows of design 4.1 on a phone (Figma 191:1122): one item per partner instead of a grid row.
  * Under the summary, why the search found the partner, if by something the item does not show.
  */
-export const PartnerCardList = ({ partners, className }: IPartnerCardListProps) => {
+export const PartnerCardList = ({ partners, isMergedList, className }: IPartnerCardListProps) => {
   const { t } = useTranslation('partner');
 
   return (
@@ -37,6 +39,14 @@ export const PartnerCardList = ({ partners, className }: IPartnerCardListProps) 
             <p className={cn(styles.summary, 'mindra-text-xs-regular')}>
               {formatPartnerSummary(partner, t)}
             </p>
+            {isMergedList && partner.mergedInto ? (
+              <p className={cn(styles.summary, 'mindra-text-xs-regular')}>
+                {t('list.keptPartner', {
+                  code: partner.mergedInto.code,
+                  name: partner.mergedInto.name,
+                })}
+              </p>
+            ) : null}
             <PartnerSearchMatches matches={partner.searchMatches} />
           </div>
           <PartnerStatusBadge status={partner.status} />

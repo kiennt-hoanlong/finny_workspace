@@ -1,0 +1,11 @@
+/* The table of a change: three columns of the same width, with a border of its own. */
+.grid {
+  composes: grid from './partner-card-rows.module.css';
+  overflow: hidden;
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+}
+
+.hidden {
+  margin: 0;
+}

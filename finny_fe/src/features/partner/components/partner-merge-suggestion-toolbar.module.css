@@ -1,0 +1,19 @@
+/* As on the partner list: the search first, 300px wide from a tablet up. The status filter has its
+   label above the box, so the two boxes meet at the bottom. */
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+@media (width >= 48rem) {
+  .toolbar {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: var(--mindra-space-2);
+  }
+
+  .search {
+    max-width: 18.75rem;
+  }
+}

@@ -4,6 +4,7 @@ import { formatVnDateTime } from '@/lib';
 import { cn, formatVnNumber } from '@mindra-ui';
 
 import { getPartnerImportName } from '../import-format';
+import { isPartnerImportRunning } from '../queries';
 import { PartnerImportStatusBadge } from './partner-import-badges';
 import styles from './partner-import-run-cards.module.css';
 
@@ -34,12 +35,14 @@ export const PartnerImportRunCards = ({
           getPartnerImportName(run),
           formatVnDateTime(new Date(run.createdAt)),
         ].join(' · ');
-        const summary = t('import.runs.summary', {
-          uploader: run.createdBy?.name ?? t('import.runs.system'),
-          rows: t('import.runs.rowCount', {
-            count: run.totalRows,
-            total: formatVnNumber(run.totalRows, 0),
-          }),
+        const uploader = run.createdBy?.name ?? t('import.runs.system');
+        const rows = t('import.runs.rowCount', {
+          count: run.totalRows,
+          total: formatVnNumber(run.totalRows, 0),
+        });
+        const counts = {
+          uploader,
+          rows,
           imported: formatVnNumber(run.importedCount, 0),
           errors: t('import.runs.errorCount', {
             count: run.errorCount,
@@ -47,7 +50,11 @@ export const PartnerImportRunCards = ({
           }),
           skipped: formatVnNumber(run.skippedCount, 0),
           pending: formatVnNumber(run.pendingCount, 0),
-        });
+        };
+        // As the table: no result is counted while rows are still to be read.
+        const summary = isPartnerImportRunning(run)
+          ? [uploader, rows].join(' · ')
+          : t('import.runs.summary', counts);
         return (
           <li key={run.id}>
             <button

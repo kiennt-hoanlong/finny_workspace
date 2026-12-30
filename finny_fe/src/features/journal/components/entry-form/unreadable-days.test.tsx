@@ -1,5 +1,6 @@
 import {
   composePermissionCode,
+  EAccountDueDateSource,
   EAuditModule,
   EExchangeRateType,
   EJournalEntryInputMode,
@@ -12,6 +13,7 @@ import { http, HttpResponse } from 'msw';
 import {
   dayInvalidText,
   expectDayRefused,
+  foreignCashAccountFixture,
   journalEntryDetailFixture,
   journalEntryPreviewFixture,
   makeAccount,
@@ -41,10 +43,12 @@ const PAYABLE = makeAccount({
   tracksForeignCurrency: true,
   requiresDepartment: false,
   requiresExpenseItem: false,
+  dueDateSource: EAccountDueDateSource.PaymentTermPayable,
 });
 const ACCOUNTS = [
   makeAccount({ id: 'acc-6427', code: '6427', name: 'Chi phí', requiresDepartment: false }),
   PAYABLE,
+  foreignCashAccountFixture,
 ];
 
 /** A draft whose line 2 owes a partner, with its due date. */
@@ -69,17 +73,24 @@ const pairDraft: IJournalEntryDetail = {
   lines: draft.lines.map((line) => ({ ...line, pairNo: 1 })),
 };
 
-/** A partner with 30 days of credit: it brings a due date to a line of 331 that has none. */
+/** A partner with 30 days of credit: it brings a due date to a line of 331 that never had one. */
 const serveCreditor = () => {
-  const creditor = { ...partnerFixture, payableCreditDays: 30, searchMatches: [] };
+  const creditor = { ...partnerFixture, searchMatches: [] };
+  const terms = { partnerId: creditor.id, receivableCreditDays: null, payableCreditDays: 30 };
   server.use(
     http.get('*/partners', () => HttpResponse.json({ ...partnerPageFixture, items: [creditor] })),
+    http.post('*/journal-entries/partner-terms', () => HttpResponse.json([terms])),
   );
 };
 
 const pickCreditor = async (picker: HTMLElement) => {
   await userEvent.type(picker, 'An Phat');
   await userEvent.click(await screen.findByRole('option', { name: /An Phat/ }));
+};
+
+const pickCreditorOfLine2 = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: /^Đối tác dòng 2:/ }));
+  await pickCreditor(screen.getByRole('combobox', { name: 'Đối tác dòng 2' }));
 };
 
 const renderDraft = async (entry: IJournalEntryDetail = draft) => {
@@ -116,7 +127,6 @@ const renderDraft = async (entry: IJournalEntryDetail = draft) => {
       entryId={entry.id}
       loading={<p>loading form</p>}
       renderError={() => <p>failed</p>}
-      renderLines={() => null}
     />,
     { locale: 'vi', route: `/ledger/entries/${entry.id}/edit` },
   );
@@ -211,17 +221,23 @@ describe('a journal entry with a day that does not exist (FIN-02 US-02, MSG-CHUN
     expect(sent).toEqual([]);
   });
 
-  it.each([
-    ['keeps the due date typed', WRONG, WRONG],
-    ['fills an empty one', '', '11/02/2027'],
-  ])('E35 a partner chosen on a line %s', async (_case, typed, shown) => {
+  it('E35 a partner chosen on a line keeps the due date typed', async () => {
     await renderDraft();
     serveCreditor();
-    await typeDueDateInCell(2, typed);
-    await userEvent.click(screen.getByRole('button', { name: /^Đối tác dòng 2:/ }));
-    await pickCreditor(screen.getByRole('combobox', { name: 'Đối tác dòng 2' }));
+    await typeDueDateInCell(2, WRONG);
+    await pickCreditorOfLine2();
 
-    expect(screen.getByRole('button', { name: `${DUE} dòng 2: ${shown}` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `${DUE} dòng 2: ${WRONG}` })).toBeInTheDocument();
+  });
+
+  it('E35 a partner chosen on a line fills in one that was never there', async () => {
+    await renderDraft({ ...draft, lines: draft.lines.map((line) => ({ ...line, dueDate: null })) });
+    serveCreditor();
+    await pickCreditorOfLine2();
+
+    expect(
+      await screen.findByRole('button', { name: `${DUE} dòng 2: 11/02/2027` }),
+    ).toBeInTheDocument();
   });
 
   it('E35 the same for the partner of a pair', async () => {
@@ -266,23 +282,27 @@ describe('a journal entry with a day that does not exist (FIN-02 US-02, MSG-CHUN
   });
 
   it('E35 asks no "Ghi sổ" rate for a posting date that does not exist', async () => {
-    const fundSource = { id: 'fs-vcb', code: 'VCB01', name: 'Vietcombank' };
+    const { id, code, name } = foreignCashAccountFixture;
+    const paidInDollars = {
+      account: { id, code, name },
+      fundSource: { id: 'fs-vcb-usd', code: 'VCB02', name: 'Vietcombank USD' },
+      foreignAmount: '100',
+      rateType: EExchangeRateType.Book,
+    };
     const { asked } = await renderDraft({
       ...draft,
       currencyCode: 'USD',
-      lines: draft.lines.map((line) => ({
-        ...line,
-        fundSource,
-        foreignAmount: '100',
-        lineExchangeRate: '25000',
-        rateType: EExchangeRateType.Book,
-      })),
+      lines: draft.lines.map((line) => (line.credit > 0 ? { ...line, ...paidInDollars } : line)),
     });
+    const getRateDays = () =>
+      asked
+        .filter((url) => url.includes('book-rate'))
+        .map((url) => new URL(url).searchParams.get('postingDate'));
+    await waitFor(() => expect(getRateDays()).toEqual([draft.postingDate]));
+
     await retypeDay(box(POSTING), WRONG);
-    expect(asked.filter((url) => url.includes('book-rate'))).toEqual([]);
+    expect(getRateDays()).toEqual([draft.postingDate]);
     await retypeDay(box(POSTING), '20/01/2027');
-    await waitFor(() =>
-      expect(asked.some((url) => url.includes('postingDate=2027-01-20'))).toBe(true),
-    );
+    await waitFor(() => expect(getRateDays()).toEqual([draft.postingDate, '2027-01-20']));
   });
 });

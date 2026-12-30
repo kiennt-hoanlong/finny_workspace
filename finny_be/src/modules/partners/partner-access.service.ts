@@ -76,16 +76,27 @@ export class PartnerAccessService {
   }
 
   /**
-   * UC 4.1 bước 3: whoever may edit partners at the working company also finds them by an ID
-   * number, a bank account, a phone or an email. An administrator only sees a person's numbers
-   * masked (QT-34 b), so does not search by them.
+   * Whoever may edit partners at the working company may see a person's numbers in full (QT-34 b),
+   * so also finds partners by them, by a phone or an email (UC 4.1 bước 3). An administrator only
+   * sees them masked.
    */
-  async searchesPrivateFields(user: IAuthUser): Promise<boolean> {
+  async seesPrivateFields(user: IAuthUser): Promise<boolean> {
     const held = await this.permissions.findHeld(user.id, user.activeCompanyId);
     return (
       hasPermission(held, EAuditModule.Fin03, EPermissionAction.Update) &&
       !(await this.isAdministrator(user.id))
     );
+  }
+
+  /**
+   * UC 4.6 step 7: who gets a person's numbers as typed in the error file of an import, to correct
+   * its rows and send them again. Who uploaded the file has those numbers already, so needs no
+   * Update cell; an administrator gets them masked, whoever uploaded it.
+   */
+  async seesImportedNumbers(user: IAuthUser, uploaderId: string | null): Promise<boolean> {
+    return user.id === uploaderId
+      ? !(await this.isAdministrator(user.id))
+      : this.seesPrivateFields(user);
   }
 
   /**

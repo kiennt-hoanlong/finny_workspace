@@ -1,24 +1,35 @@
-import { ACCOUNTING_CURRENCY, EJournalEntryInputMode } from '@finny/shared';
+import {
+  ACCOUNTING_CURRENCY,
+  EJournalEntryInputMode,
+  FOREIGN_AMOUNT_DECIMALS,
+} from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { Button, cn } from '@mindra-ui';
 
 import { isBlankEntryLine, isBlankEntryPair } from '../../form-schemas';
+import { chooseIndicator } from './cash-flow-choice';
+import { CashFlowNotes } from './cash-flow-notes';
+import { DueDateNote } from './due-date-note';
 import { EntryCard } from './entry-card';
 import styles from './entry-lines.module.css';
 import { ForeignLineGrid } from './foreign-line-grid';
+import { ForeignNotes } from './foreign-notes';
 import { InputModeSwitch } from './input-mode-switch';
 import { LineModeGrid } from './line-mode-grid';
 import { PairModeGrid } from './pair-mode-grid';
 import { useLineCatalogs } from './use-line-catalogs';
 
-import type { IAccountingLookups } from '@finny/shared';
+import type { IAccountingLookups, ICodedRef } from '@finny/shared';
 
+import type { ICashFlowNote } from './cash-flow-choice';
+import type { TDueDatesApi } from './use-due-dates';
 import type { IEntryFormReport } from './use-entry-form-report';
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { TEntryPairsApi } from './use-entry-pairs';
 import type { IEntryPreviewView } from './use-entry-preview';
 import type { TForeignLinesApi } from './use-foreign-lines';
+import type { TLinePartnersApi } from './use-line-partners';
 
 interface IEntryLinesCardProps {
   mode: EJournalEntryInputMode;
@@ -26,14 +37,13 @@ interface IEntryLinesCardProps {
   lines: TEntryLinesApi;
   pairs: TEntryPairsApi;
   foreign: TForeignLinesApi;
+  partners: TLinePartnersApi;
+  dueDates: Pick<TDueDatesApi, 'isFailed' | 'lack' | 'askAgain'>;
   lookups: IAccountingLookups;
   currencyCode: string;
   preview: IEntryPreviewView;
   report: Pick<IEntryFormReport, 'invalidRows' | 'lineTexts'>;
 }
-
-/** Digits of a foreign amount when the currency is not in the list: those of USD. */
-const FOREIGN_DIGITS = 2;
 
 /**
  * Card "Các dòng Nợ Có" of design 4.2: the way to type the rows, their table, then "Thêm dòng" and
@@ -45,6 +55,8 @@ export const EntryLinesCard = ({
   lines,
   pairs,
   foreign,
+  partners,
+  dueDates,
   lookups,
   currencyCode,
   preview,
@@ -52,26 +64,52 @@ export const EntryLinesCard = ({
 }: IEntryLinesCardProps) => {
   const { t } = useTranslation('journal');
   const catalogs = useLineCatalogs(lookups, currencyCode);
+  const dongCatalogs = useLineCatalogs(lookups, ACCOUNTING_CURRENCY);
   const isPairMode = mode === EJournalEntryInputMode.Pair;
   const isForeign = currencyCode !== ACCOUNTING_CURRENCY;
+  const { cashFlowNotes } = preview;
   const hasRows = isPairMode
     ? pairs.values.some((pair) => !isBlankEntryPair(pair))
     : lines.values.some((line) => !isBlankEntryLine(line));
-  const foreignDigits =
-    lookups.currencies.find(({ code }) => code === currencyCode)?.decimals ?? FOREIGN_DIGITS;
+  const currency = lookups.currencies.find(({ code }) => code === currencyCode);
+  // A line keeps two decimals at most, also of a currency that has three.
+  const foreignDigits = Math.min(
+    currency?.decimals ?? FOREIGN_AMOUNT_DECIMALS,
+    FOREIGN_AMOUNT_DECIMALS,
+  );
+
+  const getLockedModeText = (): string | null => {
+    if (isForeign) return t('entryForm.mode.foreign');
+    return hasRows ? t('entryForm.mode.locked') : null;
+  };
+
+  const changeIndicator = (note: ICashFlowNote, indicator: ICodedRef | null): void => {
+    const patch = { cashFlowChoices: chooseIndicator(note, indicator) };
+    if (note.side === null) lines.change(note.row, patch);
+    else pairs.changeSide(note.row, note.side, patch);
+  };
 
   const renderTable = () => {
     if (isPairMode) {
-      return <PairModeGrid catalogs={catalogs} invalidRows={report.invalidRows} pairs={pairs} />;
+      return (
+        <PairModeGrid
+          catalogs={catalogs}
+          invalidRows={report.invalidRows}
+          pairs={pairs}
+          partners={partners}
+        />
+      );
     }
     if (isForeign) {
       return (
         <ForeignLineGrid
           catalogs={catalogs}
+          dongCatalogs={dongCatalogs}
           foreign={foreign}
           foreignDigits={foreignDigits}
           invalidRows={report.invalidRows}
           lines={lines}
+          partners={partners}
           preview={preview}
         />
       );
@@ -82,6 +120,7 @@ export const EntryLinesCard = ({
         contraTexts={preview.contraTexts}
         invalidRows={report.invalidRows}
         lines={lines}
+        partners={partners}
       />
     );
   };
@@ -90,13 +129,7 @@ export const EntryLinesCard = ({
     <EntryCard
       title={t('entryForm.lines.title')}
       aside={
-        isForeign ? (
-          <p className={cn(styles.notes, 'mindra-text-xs-regular')}>
-            {t('entryForm.foreign.mode', { currency: currencyCode })}
-          </p>
-        ) : (
-          <InputModeSwitch isLocked={hasRows} onChange={onModeChange} value={mode} />
-        )
+        <InputModeSwitch lockedText={getLockedModeText()} onChange={onModeChange} value={mode} />
       }
     >
       <div className={styles.body}>
@@ -111,11 +144,9 @@ export const EntryLinesCard = ({
             </p>
           ) : null}
           {isForeign && !isPairMode ? (
-            <div className={cn(styles.notes, 'mindra-text-xs-regular')}>
-              <p>{t('entryForm.foreign.note')}</p>
-              <p>{t('entryForm.foreign.cashFlowNote')}</p>
-            </div>
+            <ForeignNotes foreign={foreign} hasCashFlow={cashFlowNotes !== null} />
           ) : null}
+          <DueDateNote dueDates={dueDates} />
           {report.lineTexts.length > 0 ? (
             <ul className={cn(styles.problems, 'mindra-text-xs-regular')} role="alert">
               {report.lineTexts.map((text) => (
@@ -123,24 +154,12 @@ export const EntryLinesCard = ({
               ))}
             </ul>
           ) : null}
-          {preview.cashFlowNotes.length > 0 ? (
-            <ul className={cn(styles.notes, 'mindra-text-xs-regular')}>
-              {preview.cashFlowNotes.map(({ row, accountCode, indicator }) => (
-                <li key={`${row}-${accountCode}`}>
-                  {indicator
-                    ? t('entryForm.lines.cashFlow', {
-                        lineNo: row + 1,
-                        account: accountCode,
-                        indicator: `${indicator.code} ${indicator.name}`,
-                      })
-                    : t('entryForm.lines.cashFlowUnclassified', {
-                        lineNo: row + 1,
-                        account: accountCode,
-                      })}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <CashFlowNotes
+            dropped={preview.droppedIndicators}
+            indicators={lookups.cashFlowIndicators}
+            notes={cashFlowNotes ?? []}
+            onChoose={preview.canChooseIndicators ? changeIndicator : undefined}
+          />
         </div>
       </div>
     </EntryCard>

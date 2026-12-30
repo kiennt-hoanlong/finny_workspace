@@ -43,26 +43,24 @@ describe('a foreign-currency entry with several issues at once (UC 4.4: all in o
     documentNumberSource: EDocumentNumberSource.Manual,
     documentNumber: null,
     lines: [
-      // Paying a supplier at a book rate typed over the one suggested, with no reason.
       line({
         accountId: 'acc-331',
         debit: 2_540_000,
         partnerId: 'partner-stopped',
         dueDate: '2026-07-01',
         foreignAmount: '100.00',
-        lineExchangeRate: '25400',
         rateType: EExchangeRateType.Book,
-        suggestedBookRate: '25000',
       }),
-      // No rate, no fund source, and a kind of rate a bank account in dollars cannot take.
+      // No fund source, no kind of rate, and one dong too many.
+      line({ accountId: 'acc-1122', credit: 2_000_001, foreignAmount: '80.00' }),
+      // Dollars without their dong: nothing says at what rate.
       line({
-        accountId: 'acc-1122',
-        credit: 2_000_000,
-        foreignAmount: '80.00',
-        rateType: EExchangeRateType.Advance,
+        accountId: 'acc-331',
+        partnerId: 'partner',
+        foreignAmount: '20.00',
+        rateType: EExchangeRateType.Actual,
       }),
-      // No kind of rate, and one dong too many.
-      line({ accountId: 'acc-515', credit: 540_001 }),
+      line({ accountId: 'acc-515', credit: 540_000 }),
     ],
   };
   const expected = (severityOfWarnings: EJournalIssueSeverity): IJournalIssue[] => [
@@ -80,7 +78,6 @@ describe('a foreign-currency entry with several issues at once (UC 4.4: all in o
       params: { reference: 'KH002' },
     },
     { lineNo: 1, code: C.LineDueDateBeforeDocumentDate, severity: ERROR, field: 'dueDate' },
-    { lineNo: 1, code: C.BookRateReasonRequired, severity: ERROR, field: 'rateOverrideReason' },
     {
       lineNo: 2,
       code: C.LineFundSourceRequired,
@@ -91,23 +88,16 @@ describe('a foreign-currency entry with several issues at once (UC 4.4: all in o
     {
       lineNo: 2,
       code: C.LineDimensionRequired,
-      severity: ERROR,
-      field: 'lineExchangeRate',
-      params: { dimension: EJournalLineDimension.LineRate, accountCode: '1122' },
-    },
-    {
-      lineNo: 2,
-      code: C.LineRateTypeWrongSide,
-      severity: ERROR,
-      field: 'rateType',
-      params: { rateType: EExchangeRateType.Advance },
-    },
-    {
-      lineNo: 3,
-      code: C.LineDimensionRequired,
       severity: severityOfWarnings,
       field: 'rateType',
-      params: { dimension: EJournalLineDimension.RateType, accountCode: '515' },
+      params: { dimension: EJournalLineDimension.RateType, accountCode: '1122' },
+    },
+    // In place of `LINE_AMOUNT_INVALID` (UC 4.2, 5a).
+    {
+      lineNo: 3,
+      code: C.LineDongMissing,
+      severity: ERROR,
+      params: { accountCode: '331', foreignAmount: '20.00', currencyCode: 'USD' },
     },
   ];
 
@@ -118,6 +108,23 @@ describe('a foreign-currency entry with several issues at once (UC 4.4: all in o
   it('refuses the posting for every one of them', () => {
     expect(findPostingIssues(issueCheck({ entry }))).toEqual(expected(ERROR));
   });
+});
+
+it('still refuses a foreign line with both sides filled as a wrong amount (UC 4.2, 9e)', () => {
+  const both = line({
+    accountId: 'acc-1122',
+    debit: 500_000,
+    credit: 500_000,
+    fundSourceId: 'fund-usd',
+    foreignAmount: '20.00',
+    rateType: EExchangeRateType.Actual,
+  });
+  const entry: TIssueEntry = { ...CLEAN_ENTRY, currencyCode: 'USD', lines: [both, both] };
+
+  expect(findDraftIssues(issueCheck({ entry })).map(({ code }) => code)).toEqual([
+    C.LineAmountInvalid,
+    C.LineAmountInvalid,
+  ]);
 });
 
 it('places an issue of a pair at its half (UC 4.2 step 4)', () => {

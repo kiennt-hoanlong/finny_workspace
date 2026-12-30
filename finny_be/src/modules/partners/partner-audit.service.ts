@@ -18,7 +18,7 @@ export type TAuditValues = Record<string, unknown>;
  * What the log keeps of a partner: its fields and its groups. Its aliases and bank accounts have
  * lines of their own.
  */
-const PARTNER_AUDIT_SELECT = {
+export const PARTNER_AUDIT_SELECT = {
   code: true,
   name: true,
   shortName: true,
@@ -43,7 +43,8 @@ const PARTNER_AUDIT_SELECT = {
   groups: { select: { groupId: true }, orderBy: { groupId: 'asc' } },
 } as const satisfies Prisma.PartnerSelect;
 
-const BANK_ACCOUNT_AUDIT_SELECT = {
+/** What the log keeps of a bank account, with the partner it belongs to. */
+export const BANK_ACCOUNT_AUDIT_SELECT = {
   id: true,
   bankId: true,
   foreignBankName: true,
@@ -65,6 +66,8 @@ export const PARTNER_COMPANY_SETTING_AUDIT_SELECT = {
   receivableCreditDays: true,
   payableCreditDays: true,
 } as const satisfies Prisma.PartnerCompanySettingSelect;
+
+type TPartnerAuditRow = Prisma.PartnerGetPayload<{ select: typeof PARTNER_AUDIT_SELECT }>;
 
 type TSettingAuditRow = Prisma.PartnerCompanySettingGetPayload<{
   select: typeof PARTNER_COMPANY_SETTING_AUDIT_SELECT;
@@ -88,6 +91,17 @@ export const toSettingAuditValues = (setting: TSettingAuditRow): TAuditValues =>
  */
 export const auditTaxCode = (kind: EPartnerKind, taxCode: string | null): TAuditValues =>
   kind === EPartnerKind.Individual ? { personalTaxCode: taxCode } : { taxCode };
+
+/** What the log keeps of a partner, with its groups by id. */
+export const toPartnerAuditValues = ({
+  groups,
+  taxCode,
+  ...fields
+}: TPartnerAuditRow): TAuditValues => ({
+  ...fields,
+  ...auditTaxCode(fields.kind, taxCode),
+  groupIds: groups.map(({ groupId }) => groupId),
+});
 
 /** The fields whose value changed, before and after; `null` when none did. */
 export const diffAuditValues = (
@@ -149,15 +163,9 @@ export class PartnerAuditService {
   }
 
   async readPartner(tx: TClient, id: string): Promise<TAuditValues> {
-    const { groups, taxCode, ...fields } = await tx.partner.findUniqueOrThrow({
-      where: { id },
-      select: PARTNER_AUDIT_SELECT,
-    });
-    return {
-      ...fields,
-      ...auditTaxCode(fields.kind, taxCode),
-      groupIds: groups.map(({ groupId }) => groupId),
-    };
+    return toPartnerAuditValues(
+      await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_AUDIT_SELECT }),
+    );
   }
 
   /** "Thêm": the partner as it was saved, with the account an import gives it. */
@@ -172,19 +180,24 @@ export class PartnerAuditService {
     await this.accountsChanged(tx, context, id, new Map());
   }
 
-  /** "Sửa", "ngừng dùng", "dùng lại", "gộp": what changed since `before`; nothing, no line. */
+  /**
+   * "Sửa", "ngừng dùng", "dùng lại", "gộp": what changed since `before`; nothing, no line. `reason`:
+   * why, for an edit that needs one (QT-26 a).
+   */
   async partnerChanged(
     tx: TClient,
     context: IAuditContext,
     id: string,
     before: TAuditValues,
+    reason?: string,
   ): Promise<void> {
     const change = diffAuditValues(before, await this.readPartner(tx, id));
     if (change) {
+      const after = reason === undefined ? change.after : { ...change.after, reason };
       await this.record(
         tx,
         context,
-        partnerAuditEntry(EAuditAction.Update, EAuditObjectType.Partner, id, change),
+        partnerAuditEntry(EAuditAction.Update, EAuditObjectType.Partner, id, { ...change, after }),
       );
     }
   }

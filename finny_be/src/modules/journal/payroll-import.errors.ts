@@ -1,12 +1,12 @@
 import {
   EApiErrorCode,
-  EPayrollFileIssueCode,
   IAccountingCatchUpRange,
   IJournalIssue,
   IPayrollFileIssue,
 } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException, IAppExceptionDetails } from '../../common/exceptions/app.exception';
+import type { TXlsxRefusal } from '../../storage/workbook-refusal';
 
 const conflict = (
   code: EApiErrorCode,
@@ -20,11 +20,6 @@ const unprocessable = (
   details?: IAppExceptionDetails,
 ): AppException => new AppException(HttpStatus.UNPROCESSABLE_ENTITY, code, message, details);
 
-const fileInvalid = (issues: IPayrollFileIssue[]): AppException =>
-  unprocessable(EApiErrorCode.PayrollImportFileInvalid, 'The payroll file cannot be imported', {
-    details: issues,
-  });
-
 /** The refusals of the payroll imports (UC 4.16). */
 export const payrollImportErrors = {
   /** Also for an import of another company: whether it exists there is not told (FIN-01 QT-08). */
@@ -35,11 +30,17 @@ export const payrollImportErrors = {
       'No such payroll import at the working company',
     ),
 
+  /** MSG-CHUNG-10. `mentions`: the month, who deleted the import, their role or '', when. */
+  removed: (mentions: string[]): AppException =>
+    conflict(EApiErrorCode.PayrollImportRemoved, 'The import was deleted since it was read', {
+      mentions,
+    }),
+
   stale: (): AppException =>
     conflict(EApiErrorCode.PayrollImportStale, 'The import was changed since it was read'),
 
   notDraft: (): AppException =>
-    conflict(EApiErrorCode.PayrollImportNotDraft, 'The import is posted or cancelled already'),
+    conflict(EApiErrorCode.PayrollImportNotDraft, 'The import has no draft left for this'),
 
   notPosted: (): AppException =>
     conflict(EApiErrorCode.PayrollImportNotPosted, 'Only a posted import is cancelled'),
@@ -52,35 +53,41 @@ export const payrollImportErrors = {
       { mentions: range === null ? [] : [range.from, range.to] },
     ),
 
-  /** 2i. */
-  monthTaken: (importId: string): AppException =>
-    conflict(
-      EApiErrorCode.PayrollImportMonthTaken,
-      'The salary month has an import in force already',
-      { mentions: [importId] },
+  /** 2h: no fiscal year of the company has it. `month`: `YYYY-MM`. */
+  monthWithoutPeriod: (month: string): AppException =>
+    unprocessable(
+      EApiErrorCode.PayrollImportMonthWithoutPeriod,
+      'No period is declared for the salary month',
+      { mentions: [month] },
     ),
 
-  /** 2b to 2k: everything wrong with the file. */
-  fileInvalid,
+  /** 2a, MSG-CHUNG-28 and 27: not an Excel file, or one that cannot be read. */
+  fileRefused: (code: TXlsxRefusal, fileName: string): AppException =>
+    new AppException(HttpStatus.BAD_REQUEST, code, 'The file is not taken here', {
+      mentions: [fileName],
+    }),
 
-  /** 2a. */
-  templateMismatch: (): AppException =>
-    fileInvalid([{ code: EPayrollFileIssueCode.TemplateMismatch }]),
-
-  /** FIN-02 loads these accounts for everyone: without them nothing in the file can be corrected. */
-  accountsMissing: (codes: readonly string[]): AppException =>
-    conflict(
-      EApiErrorCode.Conflict,
-      `The chart of accounts of the company has no account ${codes.join(', ')}`,
+  /** Nothing is said of the file: it could not be looked at, and is to be sent again. */
+  fileNotRead: (): AppException =>
+    new AppException(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      EApiErrorCode.UploadFileNotStored,
+      'The file was not stored',
     ),
 
-  /** 5a: every issue of every entry, each with its `entryId`. */
+  /** 2a: a workbook that is not the template filled in. */
+  fileInvalid: (issue: IPayrollFileIssue): AppException =>
+    unprocessable(EApiErrorCode.PayrollImportFileInvalid, 'The payroll file cannot be imported', {
+      details: [issue],
+    }),
+
+  /** 5a: no draft could be posted. Every issue of every one, each with its `entryId`. */
   postBlocked: (issues: IJournalIssue[]): AppException =>
-    unprocessable(EApiErrorCode.PayrollImportPostBlocked, 'The import cannot be posted', {
+    unprocessable(EApiErrorCode.PayrollImportPostBlocked, 'No draft of the import can be posted', {
       details: issues,
     }),
 
-  /** 7a. */
+  /** 7c. */
   cancelBlocked: (blockers: IJournalIssue[]): AppException =>
     conflict(EApiErrorCode.PayrollImportCancelBlocked, 'The import cannot be cancelled now', {
       details: blockers,

@@ -34,7 +34,7 @@ interface ICashFlowRowProps {
   edit?: { isSelected: boolean; onToggle: () => void; onOpen: () => void };
 }
 
-/** One cash line (Figma 743:75624); the entry number opens the entry. */
+/** One cash line (Figma 1709:199488); the entry number opens the entry. */
 export const CashFlowRow = ({ line, edit }: ICashFlowRowProps) => {
   const { t } = useTranslation('cashFlow');
   const { entryNumber } = line.entry;

@@ -15,8 +15,9 @@ import { z } from 'zod';
 import {
   AUTH_ENDPOINTS,
   BACKEND_PROXY_PATH,
+  FILE_UPLOAD_PATHS,
   OWN_UPLOAD_HEADER,
-  PROFILE_ENDPOINTS,
+  OWN_UPLOAD_PATHS,
 } from '@/lib/endpoints';
 
 import {
@@ -27,6 +28,7 @@ import {
   relayResponse,
   requestBackend,
 } from './backend-request';
+import { env } from './env';
 import { respondWithError } from './request-context';
 import { ACCESS_TOKEN_COOKIE } from './session-cookies';
 
@@ -112,20 +114,6 @@ export const limitBackendBody = bodyLimit({
   },
 });
 
-/** The routes that take a file, as a `multipart/form-data` body. Every other write is JSON. */
-const FILE_UPLOAD_PATHS = [
-  '/journal-entries/attachments/upload',
-  '/fiscal-years/attachments/upload',
-  '/cash-sources/attachments/upload',
-  '/companies/attachments/upload',
-  '/approvals/attachments/upload',
-  '/payroll-imports',
-  '/accounting-regulations/attachments/upload',
-];
-
-/** Uploads for the caller's own record: taken from someone with no working company too. */
-const OWN_UPLOAD_PATHS: readonly string[] = [PROFILE_ENDPOINTS.payrollDocuments];
-
 /**
  * A page of another site can post a form with files but cannot add the working company header, so
  * asking for it keeps such a post out, as asking for JSON does on the other routes. An upload for
@@ -136,6 +124,16 @@ const isFileUpload = (request: Request, path: string): boolean => {
   if (OWN_UPLOAD_PATHS.includes(path)) return request.headers.has(OWN_UPLOAD_HEADER);
   return FILE_UPLOAD_PATHS.includes(path) && request.headers.has(WORKING_COMPANY_HEADER);
 };
+
+/** The imports of catch-up entries (UC 4.17) and of payroll (UC 4.16). */
+const LONG_RUNNING_PATHS = ['/entry-imports', '/payroll-imports'];
+
+/**
+ * Whether the backend may take longer over the route than over the others: a file of 10,000 rows is
+ * read, checked, and made into entries or posted in one go. Its page waits as long.
+ */
+const isLongRunning = (path: string): boolean =>
+  LONG_RUNNING_PATHS.some((base) => path === base || path.startsWith(`${base}/`));
 
 /**
  * Same-origin pass-through to the backend: adds `Authorization: Bearer` from the httpOnly
@@ -168,6 +166,7 @@ export const forwardToBackend = async (context: TAppContext): Promise<Response> 
     // Bytes, not text: a file would not survive being read as text.
     body: isMutation ? await context.req.arrayBuffer() : undefined,
     accessToken: getCookie(context, ACCESS_TOKEN_COOKIE),
+    timeoutMs: isLongRunning(path) ? env.BACKEND_LONG_TIMEOUT_MS : undefined,
     ...readRequestOrigin(context),
   });
   return relayResponse(upstream);

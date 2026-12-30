@@ -1,5 +1,6 @@
 import {
   EPartnerDuplicateSignal,
+  EPartnerImportAccountFault,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
@@ -8,8 +9,10 @@ import {
   EPartnerStatus,
   IPartnerDuplicateCandidate,
   IPartnerDuplicateSuggestion,
+  IPartnerImportAccountNote,
   IPartnerImportRow,
   IPartnerImportRowReasonDetail,
+  IResolvedPartnerImportRow,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { CodedRefResponseDto } from '../../../common/swagger/coded-ref-response.dto';
@@ -19,6 +22,7 @@ import {
   IPartnerImportView,
 } from '../partner-import.view';
 import { PartnerImportCellsDto } from './create-partner-import.dto';
+import { PartnerSaveMergeSuggestionResponseDto } from './partner-response.dto';
 import { UserRefResponseDto } from './user-ref-response.dto';
 
 /** The view types below as classes, so Swagger can describe them. */
@@ -106,6 +110,14 @@ export class PartnerImportRowReasonResponseDto implements IPartnerImportRowReaso
   value!: string | null;
 }
 
+export class PartnerImportAccountNoteResponseDto implements IPartnerImportAccountNote {
+  @ApiProperty({ enum: EPartnerImportAccountFault })
+  fault!: EPartnerImportAccountFault;
+
+  @ApiProperty({ enum: EPartnerImportColumn, description: 'The column at fault.' })
+  column!: EPartnerImportColumn;
+}
+
 export class PartnerDuplicateCandidateResponseDto
   extends CodedRefResponseDto
   implements IPartnerDuplicateCandidate
@@ -180,10 +192,52 @@ export class PartnerImportRowResponseDto implements IPartnerImportRow {
   isCodeAssigned!: boolean;
 
   @ApiProperty({
+    type: PartnerImportAccountNoteResponseDto,
+    nullable: true,
+    description:
+      'The partner was added without the bank account of the row, which is wrong. `null` for ' +
+      'every other row.',
+  })
+  accountNote!: PartnerImportAccountNoteResponseDto | null;
+
+  @ApiProperty({
     type: [PartnerDuplicateSuggestionResponseDto],
     description: 'A row waiting: the partners it may duplicate. Empty for the other rows.',
   })
   suggestions!: PartnerDuplicateSuggestionResponseDto[];
+}
+
+export class ResolvedPartnerImportRowResponseDto
+  extends PartnerImportRowResponseDto
+  implements IResolvedPartnerImportRow
+{
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'USE_EXISTING: the name of the row, added as an alias of the partner. `null` when none was ' +
+      'added, as when the partner carries that name already, and for the other choices.',
+  })
+  savedAlias!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'DT00131',
+    description:
+      'USE_EXISTING: the code of an Excel row, kept as an old code of the partner. `null` when ' +
+      'none was kept, as when a partner has that code already, and for the other choices.',
+  })
+  savedOldCode!: string | null;
+
+  @ApiProperty({
+    type: [PartnerSaveMergeSuggestionResponseDto],
+    description:
+      'CREATE_NEW: the merge suggestions left for an accountant, one for each partner the row ' +
+      'suggested (QT-22 f). Empty when an accountant chose, when the row ended in error, and for ' +
+      'the other choices.',
+  })
+  createdMergeSuggestions!: PartnerSaveMergeSuggestionResponseDto[];
 }
 
 export class PartnerImportPendingRowResponseDto
@@ -192,4 +246,13 @@ export class PartnerImportPendingRowResponseDto
 {
   @ApiProperty({ type: PartnerImportRefResponseDto })
   import!: PartnerImportRefResponseDto;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The code the row came with, once a partner has it (QT-01): CREATE_NEW then answers ' +
+      '`PARTNER_CODE_TAKEN`. `null` while it is free, and for a row without a code.',
+  })
+  takenCode!: string | null;
 }

@@ -1,0 +1,4 @@
+.list {
+  composes: list from './partner-import-assigned-list.module.css';
+  overflow-wrap: anywhere;
+}

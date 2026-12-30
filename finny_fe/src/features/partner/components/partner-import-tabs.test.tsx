@@ -201,6 +201,20 @@ describe('PartnerImportTabs', () => {
     expect(bodies).toEqual([]);
   });
 
+  it('keeps the file chosen after the other tab', async () => {
+    renderTabs();
+    await userEvent.upload(
+      await screen.findByLabelText('Excel file made from the template'),
+      new File(['x'], 'DanhBa.xlsx', { type: XLSX_TYPE }),
+    );
+
+    await goToTab(/^Awaiting choice/);
+    expect(screen.queryByText('DanhBa.xlsx')).not.toBeInTheDocument();
+    await goToTab(/^Imports/);
+
+    expect(screen.getByText('DanhBa.xlsx')).toBeVisible();
+  });
+
   it('shows an import picked at once from the list, and reads its result out', async () => {
     let answerDetail = () => {};
     const isAnswered = new Promise<void>((resolve) => {
@@ -238,7 +252,7 @@ describe('PartnerImportTabs', () => {
   it('takes the focus to why the error file could not be made, wherever it shows', async () => {
     server.use(
       http.get('*/partner-imports/:id/error-rows', () =>
-        HttpResponse.json({ message: 'Internal' }, { status: 500 }),
+        HttpResponse.json({ message: 'Internal', requestId: 'req-rows' }, { status: 500 }),
       ),
     );
     renderTabs();
@@ -250,7 +264,7 @@ describe('PartnerImportTabs', () => {
     );
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Something went wrong. Please try again.');
+    expect(alert).toHaveTextContent('The system ran into an error, reference code req-rows.');
     expect(alert.closest('[tabindex="-1"]')).toHaveFocus();
   });
 
@@ -528,7 +542,7 @@ describe('PartnerImportTabs', () => {
   });
 
   describe('a choice that comes back once the user moved on', () => {
-    it('drops what was done once the next page is shown, and leaves the focus there', async () => {
+    it('tells what was done in the corner once the next page is shown, and leaves the focus there', async () => {
       const answer = holdAnswer();
       answerPendingPages();
       server.use(
@@ -544,7 +558,7 @@ describe('PartnerImportTabs', () => {
       );
       const view = renderTabs('?tab=pending');
       const card = within(await screen.findByRole('region', { name: CARD_ROW_5 }));
-      await userEvent.click(await card.findByRole('button', { name: 'No, create a new one' }));
+      await userEvent.click(await card.findByRole('button', { name: 'No, add a new partner' }));
       const next = within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('button', {
         name: 'Next page',
       });
@@ -559,7 +573,9 @@ describe('PartnerImportTabs', () => {
       await waitFor(() => {
         expect(view.queryClient.isFetching()).toBe(0);
       });
-      expect(screen.queryByText(/^Row 5\b/)).not.toBeInTheDocument();
+      expect(
+        screen.getByText('Partner DT00131 added from row 5 of the import DanhBaDoiTac-MISA.xlsx'),
+      ).toBeVisible();
       expect(next).toHaveFocus();
     });
 
@@ -580,7 +596,7 @@ describe('PartnerImportTabs', () => {
       );
       const view = renderTabs('?tab=pending');
       const card = within(await screen.findByRole('region', { name: CARD_ROW_5 }));
-      await userEvent.click(await card.findByRole('button', { name: 'No, create a new one' }));
+      await userEvent.click(await card.findByRole('button', { name: 'No, add a new partner' }));
       await userEvent.click(screen.getByRole('combobox', { name: 'Source' }));
       await userEvent.click(screen.getByRole('option', { name: 'Source: Sync' }));
       expect(await screen.findByText('No rows awaiting a choice')).toBeVisible();

@@ -4,8 +4,12 @@ import {
   EAuditModule,
   ECompanyRole,
   EPartnerKind,
+  EPartnerSource,
   EPermissionAction,
+  WALK_IN_PARTNER_CODE,
+  WALK_IN_PARTNER_NAME,
 } from '@finny/shared';
+import { Partner } from '@prisma/client';
 import { ITestApp } from './app';
 
 /**
@@ -20,6 +24,45 @@ export const partnerBody = (body: Record<string, unknown>): Record<string, unkno
     : { isForeign: true }),
   ...body,
 });
+
+interface IManyPartners {
+  count: number;
+  /** The codes are this and five digits, from 0. */
+  prefix: string;
+  /** The names are this and the same number. */
+  name: string;
+  actorId: string;
+}
+
+/** Adds customers in number, past the API: what a full directory answers. */
+export const addManyPartners = async (
+  app: ITestApp,
+  { count, prefix, name, actorId }: IManyPartners,
+): Promise<void> => {
+  // In pieces, under the limit of parameters of one statement.
+  for (let start = 0; start < count; start += 5_000) {
+    await app.prisma.partner.createMany({
+      data: Array.from({ length: Math.min(5_000, count - start) }, (_, index) => ({
+        code: `${prefix}${String(start + index).padStart(5, '0')}`,
+        name: `${name} ${start + index}`,
+        isCustomer: true,
+        createdById: actorId,
+        updatedById: actorId,
+      })),
+    });
+  }
+};
+
+/** "Khách lẻ" as `node dist/seed-update.js` loads it (QT-37): by nobody, past the API. */
+export const addWalkInPartner = ({ prisma }: ITestApp): Promise<Partner> =>
+  prisma.partner.create({
+    data: {
+      code: WALK_IN_PARTNER_CODE,
+      name: WALK_IN_PARTNER_NAME,
+      isCustomer: true,
+      source: EPartnerSource.Seeded,
+    },
+  });
 
 type TExtraCells = Partial<Record<ECompanyRole, readonly EPermissionAction[]>>;
 

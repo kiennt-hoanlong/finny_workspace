@@ -7,20 +7,18 @@ import { uploadedFileSchema } from './schemas';
 import { isRefusedForItself, UploadConnectionLostError } from './upload-rules';
 
 import type { IUploadedStoredFile } from '@finny/shared';
+import type { z } from 'zod';
 
-/**
- * Keeps a file in the store through the upload route of a module (FIN-13 model:
- * `POST <module>/attachments/upload`), as multipart/form-data, and answers its `storedFileId`. The form that takes it sends that id when
- * it is saved: only a file uploaded for that module, at the working company, is taken.
- */
-export const uploadFile = async (
+/** `uploadFile`, for a module that says more of the file kept: `schema` reads its answer. */
+export const uploadFileAs = async <TSchema extends z.ZodType>(
   path: string,
+  schema: TSchema,
   file: File,
   headers?: Record<string, string>,
-): Promise<IUploadedStoredFile> => {
+): Promise<z.output<TSchema>> => {
   const body = new FormData();
   body.set(STORED_FILE_FIELD, file);
-  return apiClient(path, uploadedFileSchema, {
+  return apiClient(path, schema, {
     method: 'POST',
     body,
     headers,
@@ -43,3 +41,15 @@ export const uploadFile = async (
     throw error;
   });
 };
+
+/**
+ * Keeps a file in the store through the upload route of a module (FIN-13 model:
+ * `POST <module>/attachments/upload`), as multipart/form-data, and answers its `storedFileId`. The
+ * form that takes it sends that id when it is saved: only a file uploaded for that module, at the
+ * working company, is taken.
+ */
+export const uploadFile = async (
+  path: string,
+  file: File,
+  headers?: Record<string, string>,
+): Promise<IUploadedStoredFile> => uploadFileAs(path, uploadedFileSchema, file, headers);

@@ -1,16 +1,11 @@
-import {
-  EApiErrorCode,
-  ELedgerCheckType,
-  EReconciliationRunKind,
-  EReconciliationRunStatus,
-} from '@finny/shared';
+import { EApiErrorCode, EReconciliationRunKind, EReconciliationRunStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { formatMonth } from '@/features/journal';
 import { getErrorTextKey, hasErrorCode } from '@/lib';
 
-import { formatIncidentPeriod, formatMoment, formatRunDay } from '../format';
+import { formatIncidentPeriod, formatMoment } from '../format';
+import { useLineLabels } from './use-line-labels';
 
 import type { IReconciliationRun, IReconciliationRunDetail } from '@finny/shared';
 
@@ -27,19 +22,17 @@ export interface IScreenCallout {
 /** `2027-01`, as an open incident names its period. */
 const INCIDENT_MONTH = /^\d{4}-\d{2}$/;
 
-const isCheckType = (value: string | undefined): value is ELedgerCheckType =>
-  Object.values(ELedgerCheckType).some((type) => type === value);
-
 /**
- * The one notice at the top of the screen (Figma 385:1426), by what matters most: why a
- * recalculation was refused (11a, QT-76 f), then the recalculation this screen started while it
- * runs or once it failed (11b), then what the run on screen says (bước 1, 12, 12a).
+ * The notice of a recalculation at the top of the screen, by what matters most: why one was refused
+ * (10a, 11a), then the one this screen started while it runs or once it failed (11b), then what the
+ * recalculation on screen says (bước 12, 12a). The run with open lines is told by `OpenRunNotice`.
  */
 export const useScreenCallout = (
   { error, watchedRun }: Pick<TRecalculation, 'error' | 'watchedRun'>,
   run: IReconciliationRunDetail | undefined,
 ): IScreenCallout | null => {
   const { t } = useTranslation(['reconciliation', 'journal', 'common']);
+  const { getClosingNote } = useLineLabels();
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
 
   const ofRefusal = (): IScreenCallout => {
@@ -48,11 +41,12 @@ export const useScreenCallout = (
     }
     const title = t('callout.blocked.title');
     if (hasErrorCode(error, EApiErrorCode.LedgerIncidentOpen)) {
-      const [check, month] = error.mentions;
-      const isNamed = isCheckType(check) && month !== undefined && INCIDENT_MONTH.test(month);
-      const body = isNamed
-        ? t(`callout.blocked.${check}`, { company, period: formatIncidentPeriod(month) })
-        : t('callout.blocked.other', { company });
+      // The incident of the earliest period; one tied to no period names none (11a).
+      const [, month] = error.mentions;
+      const body =
+        month !== undefined && INCIDENT_MONTH.test(month)
+          ? t('callout.blocked.inPeriod', { company, period: formatIncidentPeriod(month) })
+          : t('callout.blocked.body', { company });
       return { tone: 'destructive', title, body };
     }
     const body = hasErrorCode(error, EApiErrorCode.LedgerBusy)
@@ -94,32 +88,16 @@ export const useScreenCallout = (
       body: t('callout.recalculated.body', {
         time: formatMoment(done.startedAt),
         count: done.closedDiscrepancyCount,
+        note: getClosingNote(done),
       }),
-    };
-  };
-
-  const ofRun = (shown: IReconciliationRunDetail): IScreenCallout | null => {
-    if (shown.kind === EReconciliationRunKind.Recalculation) {
-      return shown.status === EReconciliationRunStatus.Done
-        ? ofDoneRecalculation(shown)
-        : ofRecalculation(shown);
-    }
-    if (shown.openDiscrepancyCount === 0) return null;
-    const periods = shown.openPeriods.map(({ startDate }) => formatMonth(startDate)).join(', ');
-    return {
-      tone: 'warning',
-      title: t('callout.found.title', {
-        day: formatRunDay(shown),
-        count: shown.discrepancyCount ?? shown.openDiscrepancyCount,
-      }),
-      body: [t('callout.found.notified'), periods ? t('callout.found.periods', { periods }) : '']
-        .filter(Boolean)
-        .join(' '),
     };
   };
 
   if (error) return ofRefusal();
   const watching = watchedRun ? ofRecalculation(watchedRun) : null;
   if (watching) return watching;
-  return run ? ofRun(run) : null;
+  if (run?.kind !== EReconciliationRunKind.Recalculation) return null;
+  return run.status === EReconciliationRunStatus.Done
+    ? ofDoneRecalculation(run)
+    : ofRecalculation(run);
 };

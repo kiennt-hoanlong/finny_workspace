@@ -1,6 +1,7 @@
 import {
   ECashFlowIndicatorSource,
   ECompanyStatus,
+  EJournalEntryKind,
   EJournalEntryStatus,
   ICashFlowLineDetail,
   ICashFlowLineView,
@@ -13,9 +14,12 @@ import { fromDateColumn } from '../../database/date-column';
 import {
   canEditCashFlowLine,
   composeAssignmentBasis,
+  isInternalPartner,
   isPayrollEntry,
   readCashFlowSources,
+  toIndicatorRef,
 } from './cash-flow-line.rules';
+import { PAY_ORIGIN_SELECT, payOriginOf } from './journal-payroll.rules';
 import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
 
 const CODED_REF = { select: { id: true, code: true, name: true } } as const;
@@ -46,7 +50,9 @@ export const CASH_FLOW_LINE_VIEW_SELECT = {
       description: true,
       status: true,
       kind: true,
-      origin: true,
+      revisionCount: true,
+      reversesEntryId: true,
+      ...PAY_ORIGIN_SELECT,
       company: { select: { status: true } },
       period: { select: { id: true, startDate: true, endDate: true, status: true } },
       // M-18: a change on a reversed entry is made on its reversal too, in the period of that one.
@@ -83,7 +89,9 @@ export const CASH_FLOW_PART_SELECT = {
   indicator: CODED_REF,
 } satisfies Prisma.CashFlowLineSelect;
 
-type TViewRow = Prisma.CashFlowLineGetPayload<{ select: typeof CASH_FLOW_LINE_VIEW_SELECT }>;
+export type TCashFlowLineViewRow = Prisma.CashFlowLineGetPayload<{
+  select: typeof CASH_FLOW_LINE_VIEW_SELECT;
+}>;
 type TDetailRow = Prisma.CashFlowLineGetPayload<{ select: typeof CASH_FLOW_LINE_DETAIL_SELECT }>;
 type TPartRow = Prisma.CashFlowLineGetPayload<{ select: typeof CASH_FLOW_PART_SELECT }>;
 
@@ -91,6 +99,8 @@ type TPartRow = Prisma.CashFlowLineGetPayload<{ select: typeof CASH_FLOW_PART_SE
 export interface ICashFlowViewOptions {
   /** QT-59 d: the reader sees what each person is paid. */
   canSeePayroll: boolean;
+  /** `CashFlowMirrorService.findOwnLines` of the entries of the rows. */
+  ownLines: ReadonlySet<string>;
 }
 
 const toCodedRef = (row: { id: string; code: string; name: string }): ICodedRef => ({
@@ -125,7 +135,7 @@ const numberOf = (entry: { id: string; entryNumber: string | null }): string => 
 
 /** Route 6.1: a row of "Dòng tiền" (chốt 6b A2, A3). */
 export const toCashFlowLineView = (
-  row: TViewRow,
+  row: TCashFlowLineViewRow,
   options: ICashFlowViewOptions,
 ): ICashFlowLineView => {
   const entry = row.journalEntry;
@@ -133,7 +143,7 @@ export const toCashFlowLineView = (
   const payrollMasked =
     !options.canSeePayroll &&
     isPayrollEntry(
-      entry.origin,
+      payOriginOf(entry),
       entry.lines.map((line) => ({
         accountCode: line.account.code,
         isPayrollItem: line.expenseItem?.code === PAYROLL_EXPENSE_ITEM_CODE,
@@ -152,14 +162,14 @@ export const toCashFlowLineView = (
     direction: row.direction,
     amount: row.amount.toNumber(),
     classification: row.classification,
-    indicator: toNullableCodedRef(row.indicator),
+    indicator: row.indicator && toIndicatorRef(row.indicator),
     source: row.source,
-    // QT-78 h, Bảng 4.14 row 9: worked out when read, the partner may be tied to a company later.
-    isInternal: row.contraPartner !== null && row.contraPartner.internalCompanyId !== null,
+    // Bảng 4.14 row 9.
+    isInternal: isInternalPartner(row.contraPartner),
     period: toCashFlowPeriod(entry.period),
     canEdit: canEditCashFlowLine({
       status: entry.status,
-      kind: entry.kind,
+      isOfOriginal: entry.kind === EJournalEntryKind.Reversal && !options.ownLines.has(row.id),
       periodIsOpen: entry.period.status === LockStatus.OPEN,
       reversalPeriodIsOpen:
         reversal === undefined ? null : reversal.period.status === LockStatus.OPEN,
@@ -175,7 +185,7 @@ const toPart = (row: TPartRow): TCashFlowPart => ({
   partNo: row.partNo,
   amount: row.amount.toNumber(),
   classification: row.classification,
-  indicator: toNullableCodedRef(row.indicator),
+  indicator: row.indicator && toIndicatorRef(row.indicator),
 });
 
 /** Route 6.5 (chốt 6b A4, A5): the row, why it has its indicator, and every part of its group. */
@@ -190,7 +200,7 @@ export const toCashFlowLineDetail = (
     ...toCashFlowLineView(row, options),
     assignment: {
       classification: row.autoClassification,
-      indicator: toNullableCodedRef(row.autoIndicator),
+      indicator: row.autoIndicator && toIndicatorRef(row.autoIndicator),
       ...composeAssignmentBasis(readCashFlowSources(row.sources), row.journalEntry.origin),
     },
     editedBy:

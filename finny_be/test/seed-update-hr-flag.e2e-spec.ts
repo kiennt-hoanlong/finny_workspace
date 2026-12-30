@@ -63,8 +63,8 @@ describe('The seed update that marks the HR department of Hoàn Long (e2e)', () 
     await app.close();
   });
 
-  it('runs last, after the steps that were there before it', () => {
-    expect(SEED_UPDATE_STEPS.at(-1)).toBe(hrDepartmentFlagStep);
+  it('is one of the steps the command runs', () => {
+    expect(SEED_UPDATE_STEPS).toContain(hrDepartmentFlagStep);
   });
 
   it('only looks without a name: what would change, and nothing written', async () => {

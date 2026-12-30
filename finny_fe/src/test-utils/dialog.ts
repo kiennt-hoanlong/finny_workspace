@@ -1,3 +1,6 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
 /**
  * Escape while a modal dialog is open asks the browser to close it, which fires `cancel` on it.
  * A key a listener has handled (`preventDefault`) asks nothing, so this decides once every
@@ -42,4 +45,12 @@ export const focusAsOpened = (dialog: HTMLElement): HTMLElement => {
   if (!first) throw new Error('The dialog has no control to put the cursor in');
   first.focus();
   return first;
+};
+
+/** Answers MSG-CHUNG-37, which asks before what was typed or chosen is lost. */
+export const answerLeaveQuestion = async (answer: 'Ở lại' | 'Vẫn rời đi'): Promise<void> => {
+  const question = await screen.findByRole('dialog', {
+    name: 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?',
+  });
+  await userEvent.click(within(question).getByRole('button', { name: answer }));
 };

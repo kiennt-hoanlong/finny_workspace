@@ -14,7 +14,7 @@ import {
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, UserStatus } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
@@ -22,6 +22,7 @@ import { isUniqueViolation, uniqueViolationFields } from '../../database/prisma-
 import { PrismaService } from '../../database/prisma.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { PartnerEntriesService } from '../journal/partner-entries.service';
+import { ACTIVE_USER_WHERE } from '../users/active-user';
 import { CreatePartnerCodeChangeDto } from './dto/create-partner-code-change.dto';
 import {
   ApprovePartnerCodeChangeDto,
@@ -35,11 +36,13 @@ import {
 import {
   areCodeChangeStepsDone,
   findCodeChangeViewerRights,
+  findLastResortMarks,
   findWaitingStepDeciderIds,
   ICodeChangeDeciders,
   ICodeChangeFacts,
   isCodeChangeStepRole,
   resolveCodeChangeSteps,
+  toFallbackOrder,
 } from './partner-code-change.rules';
 import {
   CODE_CHANGE_SELECT,
@@ -53,9 +56,11 @@ import {
 } from './partner-code-change.view';
 import { isPartnerCodeTaken } from './partner-codes';
 import { PartnerControlNoticesService } from './partner-control-notices.service';
-import { partnerCodeTakenError, partnerMergedError } from './partner-errors';
+import { partnerCodeTakenError } from './partner-errors';
 import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
+import { isAlreadySaved } from './partner-repeats';
 import { LIVE_PARTNER } from './partner-scope';
+import { PartnerVersionsService } from './partner-versions.service';
 
 const { Pending, Approved, Rejected, Withdrawn } = EPartnerCodeChangeStatus;
 
@@ -118,13 +123,6 @@ const requireWorkingCompany = (user: IAuthUser): string => {
   return user.activeCompanyId;
 };
 
-/** The root company (Hoàn Long) first, then the others by code (QT-24.2 b). */
-const toFallbackOrder = (companies: (ICodeChangeCompany & { isRoot: boolean })[]): string[] =>
-  companies
-    .filter(({ status }) => status === ECompanyStatus.Active)
-    .sort((first, second) => Number(second.isRoot) - Number(first.isRoot))
-    .map(({ id }) => id);
-
 /** A request as `viewerId` sees it: its steps, and what they may do to it now. */
 const presentCodeChange = (
   row: TCodeChangeRow,
@@ -156,6 +154,7 @@ export class PartnerCodeChangesService {
     private readonly misaReminders: PartnerMisaRemindersService,
     private readonly audit: PartnerAuditService,
     private readonly entries: PartnerEntriesService,
+    private readonly versions: PartnerVersionsService,
   ) {}
 
   async findOne(id: string, viewer: IAuthUser): Promise<IPartnerCodeChangeView> {
@@ -247,6 +246,7 @@ export class PartnerCodeChangesService {
     context: IAuditContext,
   ): Promise<IPartnerCodeChangeView> {
     const companyId = requireWorkingCompany(actor);
+    const request = { submittedById: actor.id, newCode, reason };
     let sent: { id: string; noticeIds: string[] };
     try {
       sent = await this.prisma.serializable(async (tx) => {
@@ -256,17 +256,17 @@ export class PartnerCodeChangesService {
           select: { code: true, status: true },
         });
         if (!partner) {
-          throw new NotFoundException('Partner not found');
+          return this.versions.refuseMissingPartner(tx, partnerId, context);
         }
         if (partner.status === EPartnerStatus.Merged) {
-          throw partnerMergedError();
+          throw await this.versions.mergedPartnerError(tx, partnerId);
         }
-        const waiting = await tx.partnerCodeChange.count({ where: { partnerId, status: Pending } });
-        if (waiting > 0) {
-          throw pendingError();
+        const waitingId = await this.findSentAlready(tx, partnerId, request);
+        if (waitingId !== null) {
+          return { id: waitingId, noticeIds: [] };
         }
         if (newCode === partner.code || (await isPartnerCodeTaken(tx, newCode, partnerId))) {
-          throw partnerCodeTakenError();
+          throw partnerCodeTakenError(newCode);
         }
         const change = await tx.partnerCodeChange.create({
           data: {
@@ -302,7 +302,14 @@ export class PartnerCodeChangesService {
         return { id: change.id, noticeIds };
       });
     } catch (error) {
-      throw isUniqueViolation(error) ? pendingError() : error;
+      if (!isUniqueViolation(error)) {
+        throw error;
+      }
+      const waitingId = await this.findSentAlready(this.prisma, partnerId, request);
+      if (waitingId === null) {
+        throw pendingError();
+      }
+      sent = { id: waitingId, noticeIds: [] };
     }
     this.notices.dispatch(sent.noticeIds);
     return this.findOne(sent.id, actor);
@@ -353,6 +360,10 @@ export class PartnerCodeChangesService {
       if (change.submittedById !== actor.id) {
         throw permissionError('Only the submitter withdraws a code change request');
       }
+      // Only the submitter gets here: their own withdrawal sent again is done (mục 6).
+      if (change.status === Withdrawn) {
+        return;
+      }
       if (change.status !== Pending) {
         throw decidedError();
       }
@@ -375,7 +386,8 @@ export class PartnerCodeChangesService {
   /**
    * `role` is the step the caller saw waiting: another step waiting by then answers
    * `PARTNER_CODE_CHANGE_DECIDED`, so a page left open never decides the step after it. A
-   * rejection carries its reason; an approval, `null`.
+   * rejection carries its reason; an approval, `null`. The caller's own decision sent again is
+   * taken already, and changes nothing (mục 6).
    */
   private async decide(
     id: string,
@@ -384,6 +396,7 @@ export class PartnerCodeChangesService {
     actor: IAuthUser,
     context: IAuditContext,
   ): Promise<void> {
+    const decision = { changeId: id, approverRole: role, decidedById: actor.id, rejectReason };
     let noticeIds: string[];
     try {
       noticeIds = await this.prisma.serializable(async (tx) => {
@@ -393,6 +406,9 @@ export class PartnerCodeChangesService {
         });
         if (!row) {
           throw notFoundError();
+        }
+        if (await this.isDecisionTaken(tx, decision)) {
+          return [];
         }
         if (row.status !== Pending) {
           throw decidedError();
@@ -410,21 +426,18 @@ export class PartnerCodeChangesService {
         const rights = findCodeChangeViewerRights(facts, steps, actor.id, deciders, true);
         if (rights.decidableRole !== role) {
           throw permissionError(
-            'Only a holder of the role of the step, at its company, decides it: never the submitter, ' +
-              'never one person both steps',
+            'Only a holder of the role of the step, at its company, decides it; the submitter, or ' +
+              'whoever approved the step before, only when nobody else can',
           );
         }
         const decidedAt = new Date();
         const isApproved = rejectReason === null;
         await tx.partnerCodeChangeApproval.create({
           data: {
-            changeId: id,
-            approverRole: role,
+            ...decision,
             decision: isApproved
               ? EPartnerCodeChangeDecision.Approved
               : EPartnerCodeChangeDecision.Rejected,
-            rejectReason,
-            decidedById: actor.id,
             decidedAt,
             companyId: waiting.companyId,
           },
@@ -447,8 +460,8 @@ export class PartnerCodeChangesService {
           // UC 4.10 4a: the submitter learns the outcome.
           return this.notices.recordRejected(tx, [row], rejectReason);
         }
-        const decision = { role, isApproved, companyId: waiting.companyId, decidedById: actor.id };
-        const decided: ICodeChangeFacts = { ...facts, decisions: [...facts.decisions, decision] };
+        const step = { role, isApproved, companyId: waiting.companyId, decidedById: actor.id };
+        const decided: ICodeChangeFacts = { ...facts, decisions: [...facts.decisions, step] };
         const after = resolveCodeChangeSteps(decided, deciders);
         const isDone = areCodeChangeStepsDone(after);
         await this.audit.record(
@@ -458,7 +471,11 @@ export class PartnerCodeChangesService {
             EAuditAction.Approve,
             row,
             { status: Pending },
-            { status: isDone ? Approved : Pending, role },
+            {
+              status: isDone ? Approved : Pending,
+              role,
+              ...findLastResortMarks(facts, actor.id),
+            },
           ),
         );
         if (isDone) {
@@ -467,7 +484,14 @@ export class PartnerCodeChangesService {
         return this.tellWaitingStep(tx, row, decided, deciders, decidedAt);
       });
     } catch (error) {
-      throw toDecideError(error);
+      if (!isUniqueViolation(error)) {
+        throw error;
+      }
+      // The index on the request and the role: the step was decided at the same moment.
+      if (!(await this.isDecisionTaken(this.prisma, decision))) {
+        throw decidedError();
+      }
+      return;
     }
     this.notices.dispatch(noticeIds);
   }
@@ -511,13 +535,20 @@ export class PartnerCodeChangesService {
   ): Promise<string[]> {
     // Another partner may have taken the code since the request was sent.
     if (await isPartnerCodeTaken(tx, row.newCode, row.partner.id)) {
-      throw partnerCodeTakenError();
+      throw partnerCodeTakenError(row.newCode);
     }
     const before = await this.audit.readPartner(tx, row.partner.id);
-    await tx.partner.update({
-      where: { id: row.partner.id },
-      data: { code: row.newCode, updatedById: actorId },
-    });
+    try {
+      await tx.partner.update({
+        where: { id: row.partner.id },
+        data: { code: row.newCode, updatedById: actorId },
+      });
+    } catch (error) {
+      // Taken by a partner saved since the line above asked.
+      throw uniqueViolationFields(error).includes('code')
+        ? partnerCodeTakenError(row.newCode)
+        : error;
+    }
     // QT-25 d: every company with entries of the partner, else the request's own.
     const usingCompanyIds = await this.entries.findCompaniesUsing(tx, [row.partner.id]);
     const misaCompanyIds = usingCompanyIds.length > 0 ? usingCompanyIds : [row.approverCompanyId];
@@ -544,11 +575,38 @@ export class PartnerCodeChangesService {
     return [...controlIds, ...misaIds];
   }
 
+  /**
+   * The partner's request that waits, when it is the one sent now by the same person: pressed twice,
+   * it is sent once (mục 6). `null`: none waits. Any other one waiting refuses.
+   */
+  private async findSentAlready(
+    client: TClient,
+    partnerId: string,
+    request: { submittedById: string; newCode: string; reason: string },
+  ): Promise<string | null> {
+    const waiting = await client.partnerCodeChange.findFirst({
+      where: { partnerId, status: Pending },
+      select: { id: true, submittedById: true, newCode: true, reason: true },
+    });
+    if (waiting && !isAlreadySaved(waiting, request)) {
+      throw pendingError();
+    }
+    return waiting && waiting.id;
+  }
+
+  /** Whether the caller took this very decision already: sent again, it changes nothing. */
+  private async isDecisionTaken(
+    client: TClient,
+    decision: Prisma.PartnerCodeChangeApprovalWhereInput,
+  ): Promise<boolean> {
+    return (await client.partnerCodeChangeApproval.count({ where: decision })) > 0;
+  }
+
   private async present(row: TCodeChangeRow, viewer: IAuthUser): Promise<IPartnerCodeChangeView> {
     return presentCodeChange(row, viewer.id, await this.loadDeciders(this.prisma));
   }
 
-  /** Every company, and every active holder of the roles of the steps: a handful of rows. */
+  /** Every company, and every holder of the roles of the steps who is active (FIN-01 QT-10 b, c). */
   async loadDeciders(client: TClient): Promise<IDecidersContext> {
     const companies = await client.company.findMany({
       select: { id: true, code: true, name: true, status: true, parentCompanyId: true },
@@ -557,7 +615,7 @@ export class PartnerCodeChangesService {
     const holders = await client.userCompanyRole.findMany({
       where: {
         role: { in: [...PARTNER_CODE_CHANGE_STEP_ROLES] },
-        user: { status: UserStatus.ACTIVE },
+        user: ACTIVE_USER_WHERE,
       },
       select: { userId: true, companyId: true, role: true },
     });
@@ -567,8 +625,13 @@ export class PartnerCodeChangesService {
         holders: holders.flatMap(({ userId, companyId, role }) =>
           isCodeChangeStepRole(role) ? [{ userId, companyId, role }] : [],
         ),
+        // By code, as read: the order of the companies after the root one.
         fallbackCompanyIds: toFallbackOrder(
-          companies.map((company) => ({ ...company, isRoot: company.parentCompanyId === null })),
+          companies.map(({ id, status, parentCompanyId }) => ({
+            id,
+            isRoot: parentCompanyId === null,
+            isActive: status === ECompanyStatus.Active,
+          })),
         ),
       },
       companyOf: (companyId: string): ICodedRef => {
@@ -609,14 +672,3 @@ export class PartnerCodeChangesService {
     }
   }
 }
-
-/**
- * The indexes behind a decision, as the errors a client reads: a second decision on the step hits
- * the one on the request and the role, the new code taken by another partner the one on the code.
- */
-const toDecideError = (error: unknown): unknown => {
-  if (!isUniqueViolation(error)) {
-    return error;
-  }
-  return uniqueViolationFields(error).includes('code') ? partnerCodeTakenError() : decidedError();
-};

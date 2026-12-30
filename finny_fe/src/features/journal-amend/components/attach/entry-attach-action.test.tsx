@@ -1,5 +1,5 @@
 import { EJournalAttachmentPurpose, EJournalEntryAction } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
@@ -68,13 +68,31 @@ describe('EntryAttachAction', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đính kèm' }));
 
-    expect(
-      await within(dialog).findByText('Bạn chưa chọn tệp. Hãy chọn tệp rồi bấm Đính kèm'),
-    ).toBeVisible();
-    expect(
-      within(dialog).getByText('Bạn chưa nhập lý do. Hãy nhập lý do rồi bấm Đính kèm'),
-    ).toBeVisible();
+    expect(await within(dialog).findByText('Chưa chọn Tệp. Hãy chọn Tệp')).toBeVisible();
+    expect(within(dialog).getByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeVisible();
     expect(sent).toBe(0);
+  });
+
+  it('cuts a reason pasted past 500 characters, and takes none longer (MSG-CHUNG-20, 21)', async () => {
+    renderAction();
+    const dialog = await openDialog();
+    const reason = within(dialog).getByRole('textbox', { name: 'Lý do' });
+
+    await userEvent.click(reason);
+    await userEvent.paste('a'.repeat(600));
+
+    expect(
+      await within(dialog).findByText(
+        'Lý do tối đa 500 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+      ),
+    ).toBeVisible();
+    expect(reason).toHaveValue('a'.repeat(500));
+
+    // Past what the box takes, as a script would put it there.
+    fireEvent.change(reason, { target: { value: 'a'.repeat(501) } });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Đính kèm' }));
+
+    expect(await within(dialog).findByText('Lý do tối đa 500 ký tự. Hãy rút gọn')).toBeVisible();
   });
 
   it('attaches the files as evidence with the reason, then closes', async () => {
@@ -118,6 +136,10 @@ describe('EntryAttachAction', () => {
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Lý do' }), REASON);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đính kèm' }));
 
-    expect(await within(dialog).findByText(/^Kỳ 01\/2027 đã khóa/)).toBeVisible();
+    expect(
+      await within(dialog).findByText(
+        'Kỳ 01/2027 đã khóa nên không đính kèm được tệp. Hãy nhờ Kế toán trưởng mở lại kỳ rồi đính kèm',
+      ),
+    ).toBeVisible();
   });
 });

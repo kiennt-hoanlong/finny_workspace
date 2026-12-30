@@ -1,8 +1,9 @@
-import { ELedgerPartnerScope } from '@finny/shared';
+import { EBooksVersion, ELedgerPartnerScope } from '@finny/shared';
 
 import {
   accountLedgerSearchParams,
-  movePeriodRange,
+  isPeriodRangeOrdered,
+  NO_SUB_LEDGER_FILTERS,
   resolveLedgerDays,
   resolvePeriodRange,
   toAccountLedgerRequest,
@@ -55,12 +56,12 @@ describe('resolvePeriodRange', () => {
     ).toEqual({ from: FEBRUARY, to: FEBRUARY });
   });
 
-  it('swaps two ends given the wrong way round', () => {
+  it('leaves two ends given the wrong way round as they are: the screen refuses them', () => {
     const asked = { fromPeriod: FEBRUARY.id, toPeriod: DECEMBER.id };
 
     expect(resolvePeriodRange(PERIODS, JANUARY.id, asked)).toEqual({
-      from: DECEMBER,
-      to: FEBRUARY,
+      from: FEBRUARY,
+      to: DECEMBER,
     });
   });
 
@@ -69,29 +70,13 @@ describe('resolvePeriodRange', () => {
   });
 });
 
-describe('movePeriodRange', () => {
-  const range = { from: JANUARY, to: JANUARY };
-
-  it('moves one end and leaves the other when they stay in order', () => {
-    expect(movePeriodRange(range, 'from', DECEMBER)).toEqual({
-      fromPeriod: DECEMBER.id,
-      toPeriod: JANUARY.id,
-    });
-    expect(movePeriodRange(range, 'to', FEBRUARY)).toEqual({
-      fromPeriod: JANUARY.id,
-      toPeriod: FEBRUARY.id,
-    });
-  });
-
-  it('brings the other end along when the order would break', () => {
-    expect(movePeriodRange(range, 'from', FEBRUARY)).toEqual({
-      fromPeriod: FEBRUARY.id,
-      toPeriod: FEBRUARY.id,
-    });
-    expect(movePeriodRange(range, 'to', DECEMBER)).toEqual({
-      fromPeriod: DECEMBER.id,
-      toPeriod: DECEMBER.id,
-    });
+describe('isPeriodRangeOrdered', () => {
+  it('takes one period, or a first one before the last (UC 4.8, 1a)', () => {
+    expect([
+      isPeriodRangeOrdered({ from: JANUARY, to: JANUARY }),
+      isPeriodRangeOrdered({ from: DECEMBER, to: JANUARY }),
+      isPeriodRangeOrdered({ from: JANUARY, to: DECEMBER }),
+    ]).toEqual([true, true, false]);
   });
 });
 
@@ -149,42 +134,73 @@ describe('the days of a ledger in the address', () => {
 
 describe('toAccountLedgerRequest', () => {
   const DAYS = { from: '2027-01-01', to: '2027-01-31' };
-  const PAYABLES = { account: 'acc-331', partner: 'pt-150', cashSource: null };
+  const WHOLE = {
+    version: EBooksVersion.Original,
+    account: 'acc-331',
+    q: '',
+    filters: NO_SUB_LEDGER_FILTERS,
+    partnerScope: 'kept' as const,
+  };
+  const PAYABLES = { ...WHOLE, filters: { ...NO_SUB_LEDGER_FILTERS, partner: 'pt-150' } };
 
   it('asks for nothing until there is an account and days', () => {
-    expect(
-      toAccountLedgerRequest({ ...PAYABLES, account: null, q: '', partnerScope: 'kept' }, DAYS),
-    ).toBeNull();
-    expect(toAccountLedgerRequest({ ...PAYABLES, q: '', partnerScope: 'kept' }, null)).toBeNull();
+    expect(toAccountLedgerRequest({ ...PAYABLES, account: null }, DAYS)).toBeNull();
+    expect(toAccountLedgerRequest(PAYABLES, null)).toBeNull();
   });
 
   it('sends the search trimmed and the partner, and leaves out what is empty', () => {
-    expect(
-      toAccountLedgerRequest({ ...PAYABLES, q: '  ', partner: null, partnerScope: 'kept' }, DAYS),
-    ).toEqual({ accountId: 'acc-331', ...DAYS });
-    expect(
-      toAccountLedgerRequest({ ...PAYABLES, q: ' Minh An ', partnerScope: 'kept' }, DAYS),
-    ).toEqual({ accountId: 'acc-331', ...DAYS, q: 'Minh An', partnerId: 'pt-150' });
+    expect(toAccountLedgerRequest({ ...WHOLE, q: '  ' }, DAYS)).toEqual({
+      accountId: 'acc-331',
+      ...DAYS,
+    });
+    expect(toAccountLedgerRequest({ ...PAYABLES, q: ' Minh An ' }, DAYS)).toEqual({
+      accountId: 'acc-331',
+      ...DAYS,
+      q: 'Minh An',
+      partnerId: 'pt-150',
+    });
   });
 
   it('asks for the lines of that very partner by original code, and only with a partner', () => {
-    expect(toAccountLedgerRequest({ ...PAYABLES, q: '', partnerScope: 'original' }, DAYS)).toEqual({
+    expect(toAccountLedgerRequest({ ...PAYABLES, partnerScope: 'original' }, DAYS)).toEqual({
       accountId: 'acc-331',
       ...DAYS,
       partnerId: 'pt-150',
       partnerScope: ELedgerPartnerScope.OriginalOnly,
     });
-    expect(
-      toAccountLedgerRequest({ ...PAYABLES, q: '', partner: null, partnerScope: 'original' }, DAYS),
-    ).toEqual({ accountId: 'acc-331', ...DAYS });
+    expect(toAccountLedgerRequest({ ...WHOLE, partnerScope: 'original' }, DAYS)).toEqual({
+      accountId: 'acc-331',
+      ...DAYS,
+    });
   });
 
-  it('asks for the lines of one cash source', () => {
-    expect(
-      toAccountLedgerRequest(
-        { ...PAYABLES, q: '', partner: null, partnerScope: 'kept', cashSource: 'fs-vcb' },
-        DAYS,
-      ),
-    ).toEqual({ accountId: 'acc-331', ...DAYS, fundSourceId: 'fs-vcb' });
+  it('asks by each filter of "Sổ chi tiết" under the name the server has for it (UC 4.7 bước 4)', () => {
+    const filters = {
+      partner: null,
+      employee: 'emp-12',
+      department: 'd-ktoan',
+      project: 'pj-ocean',
+      expenseItem: 'ei-office',
+      cashSource: 'fs-vcb',
+    };
+
+    expect(toAccountLedgerRequest({ ...WHOLE, filters }, DAYS)).toEqual({
+      accountId: 'acc-331',
+      ...DAYS,
+      employeeId: 'emp-12',
+      departmentId: 'd-ktoan',
+      projectId: 'pj-ocean',
+      expenseItemId: 'ei-office',
+      fundSourceId: 'fs-vcb',
+    });
+  });
+
+  it('asks for the MISA version of the books by name, and for the original one by none', () => {
+    expect(toAccountLedgerRequest({ ...WHOLE, version: EBooksVersion.Misa }, DAYS)).toEqual({
+      accountId: 'acc-331',
+      ...DAYS,
+      version: EBooksVersion.Misa,
+    });
+    expect(toAccountLedgerRequest(WHOLE, DAYS)).toEqual({ accountId: 'acc-331', ...DAYS });
   });
 });

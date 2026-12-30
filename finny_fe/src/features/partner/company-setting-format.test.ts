@@ -11,9 +11,11 @@ import {
   toPartnerCompanySettingFormValues,
 } from './company-setting-format';
 
-const t = createI18n('vi').getFixedT('vi', 'partner');
+const i18n = createI18n('vi');
+const t = i18n.getFixedT('vi', 'partner');
 
-const refusal = (status: number, code: EApiErrorCode) => new ApiError(status, '', { code });
+const refusal = (status: number, code: EApiErrorCode, mentions?: string[]) =>
+  new ApiError(status, '', { code, mentions });
 
 describe('formatCompanySettingCompany', () => {
   it('marks a company that saved nothing of its own (UC 4.7 step 1)', () => {
@@ -21,6 +23,17 @@ describe('formatCompanySettingCompany', () => {
       'Hoàn Long · mặc định',
     );
     expect(formatCompanySettingCompany(savedCompanySettingFixture, t)).toBe('Mindra');
+  });
+
+  it('says that a company stopped, whether it saved something or not (UC 4.7 step 1)', () => {
+    const stopped = { isCompanyActive: false, canUpdate: false };
+
+    expect(formatCompanySettingCompany({ ...savedCompanySettingFixture, ...stopped }, t)).toBe(
+      'Mindra (ngừng hoạt động)',
+    );
+    expect(formatCompanySettingCompany({ ...partnerCompanySettingFixture, ...stopped }, t)).toBe(
+      'Hoàn Long (ngừng hoạt động) · mặc định',
+    );
   });
 });
 
@@ -80,30 +93,38 @@ describe('toPartnerCompanySettingFormValues', () => {
 });
 
 describe('getCompanySettingErrorText', () => {
+  const tCommon = i18n.getFixedT('vi', 'common');
+  const textOf = (error: unknown) => getCompanySettingErrorText(error, 'Mindra', t, tCommon);
+
   it('names the company of the row when it has stopped (409)', () => {
-    expect(
-      getCompanySettingErrorText(refusal(409, EApiErrorCode.CompanyInactive), 'Mindra', t),
-    ).toBe('Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại');
+    expect(textOf(refusal(409, EApiErrorCode.CompanyInactive))).toBe(
+      'Mindra đang ngừng hoạt động nên chỉ xem được. Hãy chờ pháp nhân hoạt động lại',
+    );
   });
 
   it('leaves an inactive working company (403) to the common words', () => {
-    expect(
-      getCompanySettingErrorText(refusal(403, EApiErrorCode.CompanyInactive), 'Mindra', t),
-    ).toBe('Công ty đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.');
+    expect(textOf(refusal(403, EApiErrorCode.CompanyInactive))).toBe(
+      'Pháp nhân đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.',
+    );
   });
 
-  it('says the partner was merged', () => {
-    expect(getCompanySettingErrorText(refusal(409, EApiErrorCode.PartnerMerged), 'Mindra', t)).toBe(
-      'Đối tác này đã gộp vào đối tác khác nên không sửa được',
+  it('sends the user to the partner kept once theirs is merged (MSG-CHUNG-05)', () => {
+    const error = refusal(409, EApiErrorCode.PartnerMerged, ['DT00131', 'DT00125']);
+
+    expect(textOf(error)).toBe(
+      'Đối tác DT00131 đang ở trạng thái Đã gộp nên không sửa được. Hãy làm việc này ở đối tác giữ lại DT00125',
     );
   });
 
   it('gives the common words to any other failure', () => {
-    expect(
-      getCompanySettingErrorText(refusal(403, EApiErrorCode.PermissionDenied), 'Mindra', t),
-    ).toBe('Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên');
-    expect(getCompanySettingErrorText(new NetworkError(), 'Mindra', t)).toBe(
-      'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.',
+    expect(textOf(refusal(403, EApiErrorCode.PermissionDenied))).toBe(
+      'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+    );
+  });
+
+  it('says nothing was saved when the connection drops on "Lưu" (MSG-CHUNG-34)', () => {
+    expect(textOf(new NetworkError())).toBe(
+      'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
     );
   });
 });

@@ -10,7 +10,7 @@ import { PayrollSectionCard } from './payroll-section-card';
 
 import type { IPaginationMeta, IPayrollImport } from '@finny/shared';
 
-import type { TPayrollImportAction } from '../use-payroll-import-action-problem';
+import type { TPayrollImportUndo } from '../use-payroll-import-action-problem';
 
 interface IPayrollImportListProps {
   imports: IPayrollImport[];
@@ -19,13 +19,13 @@ interface IPayrollImportListProps {
   isStale: boolean;
   onPageChange: (page: number) => void;
   /** "Hủy lần nhập" or "Xóa lần nhập" chosen in the menu of a row. */
-  onAction: (action: TPayrollImportAction, payrollImport: IPayrollImport) => void;
+  onAction: (action: TPayrollImportUndo, payrollImport: IPayrollImport) => void;
 }
 
 /**
  * The "Các lần nhập" card of design 4.16 bước 1, newest import first: a grid from a tablet up, one
- * item an import on a phone, which acts on an import from its page. The pager shows once the imports no longer fit one page, and on a
- * page other than the first.
+ * item an import on a phone, which acts on an import from its page. The pager shows once the
+ * imports no longer fit one page, and on a page other than the first.
  */
 export const PayrollImportList = ({
   imports,

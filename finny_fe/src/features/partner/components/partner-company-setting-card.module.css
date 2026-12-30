@@ -1,25 +1,5 @@
 /* Card "Thiết lập theo pháp nhân" of design 4.7. The rows run edge to edge under the header
-   rule; a notice, the empty text and the placeholders keep 16px from the card's edges. */
-.notice {
-  margin: var(--mindra-space-4);
-}
-
-.empty {
-  margin: 0;
-  padding: var(--mindra-space-4);
-  color: var(--mindra-muted-foreground);
-}
-
-.loading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mindra-space-2);
-  padding: var(--mindra-space-4);
-}
-
-.skeleton {
-  height: var(--mindra-grid-row-height);
-}
+   rule. */
 
 /* Fixed layout: the header cells give the columns their width and a long company name ends with
    an ellipsis. A long title wraps rather than spill into the next column. */
@@ -46,17 +26,16 @@
   background: var(--mindra-selection);
 }
 
-/* "Sửa": link text set like the cell's other text, as "Sửa ▾" of the bank rows is. */
+/* "Sửa". */
 .edit {
-  height: auto;
-  padding-inline: 0;
+  composes: linkText from './partner-card-rows.module.css';
 }
 
 /* Tablet (not drawn): the company takes the rest, each value keeps room for what it holds and
    its title wraps. */
 .receivableAccountCode,
 .payableAccountCode {
-  width: 4.5rem;
+  width: 5.5rem;
 }
 
 .creditLimit {
@@ -72,12 +51,30 @@
   width: 3.5rem;
 }
 
-/* Desktop (design 4.7 and 4.8): the company takes the rest, 110px for each account, 150px for
-   the limit, 190px for each term and 80px for "Sửa". */
+/* Desktop (not drawn this narrow): the company keeps some 300px of the 994px at a width of 1280px,
+   and the titles take two lines. */
 @media (width >= 80rem) {
   .receivableAccountCode,
   .payableAccountCode {
     width: 6.875rem;
+  }
+
+  .receivableCreditDays,
+  .payableCreditDays {
+    width: 8.75rem;
+  }
+
+  .actions {
+    width: 4rem;
+  }
+}
+
+/* As drawn (Figma 3450:606034): the company takes the rest, 140px for each account, 150px for the
+   limit, 190px for each term and 80px for "Sửa". */
+@media (width >= 90rem) {
+  .receivableAccountCode,
+  .payableAccountCode {
+    width: 8.75rem;
   }
 
   .creditLimit {
@@ -96,21 +93,15 @@
 
 /* Phone (not drawn): an item per company, its name and "Sửa", then each value under its title. */
 .list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  composes: list from './partner-card-rows.module.css';
 }
 
 .item {
+  composes: item from './partner-card-rows.module.css';
   display: flex;
   flex-direction: column;
   gap: var(--mindra-space-2);
   padding: var(--mindra-space-3) var(--mindra-space-4);
-  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
-}
-
-.item:last-child {
-  border-bottom: 0;
 }
 
 .itemHeader {
@@ -127,24 +118,9 @@
 }
 
 .values {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mindra-space-1);
-  margin: 0;
+  composes: values from './partner-card-rows.module.css';
 }
 
 .value {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--mindra-space-3);
-}
-
-.value dt {
-  color: var(--mindra-muted-foreground);
-}
-
-.value dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+  composes: value from './partner-card-rows.module.css';
 }

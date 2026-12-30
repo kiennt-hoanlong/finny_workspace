@@ -4,7 +4,8 @@
     "tabs": "Tables of the Balances page",
     "scope": "period {{period}}",
     "noPeriodTitle": "No accounting period yet",
-    "noPeriodHint": "The company has no accounting period on Finny yet, so there are no balances to show."
+    "noPeriodHint": "The company has no accounting period on Finny yet, so there are no balances to show.",
+    "empty": "{{company}} has no figures in the chosen periods"
   },
   "action": {
     "export": "Export to Excel",
@@ -13,10 +14,24 @@
   "export": {
     "empty": "There is no line to export. Change the filters"
   },
+  "print": {
+    "filter": {
+      "partner": "partner {{code}} {{name}}",
+      "originalCode": "by original code",
+      "employee": "employee {{code}} {{name}}",
+      "department": "department {{code}} {{name}}",
+      "project": "project {{code}} {{name}}",
+      "expenseItem": "expense item {{code}} {{name}}",
+      "cashSource": "cash source {{code}} {{name}}",
+      "postedCode": "partner codes when posted",
+      "includeZero": "accounts without figures shown"
+    }
+  },
   "filter": {
     "inline": "{{label}}: {{value}}",
     "fromPeriod": "From period",
     "toPeriod": "To period",
+    "periodsOrder": "The first period must be on or before the last period. Choose again",
     "currency": "Currency",
     "allCurrencies": "All",
     "account": "Account",
@@ -24,23 +39,20 @@
     "search": "Search by document number, description",
     "partner": "Partner",
     "choosePartner": "Choose a partner",
+    "employee": "Employee",
+    "department": "Department",
+    "project": "Project",
+    "expenseItem": "Expense item",
     "cashSource": "Cash source",
-    "allCashSources": "All",
-    "unlistedCashSource": "Cash source not in the list",
     "partnerCode": "Partner code shown",
     "partnerCodeMode": {
       "current": "Current code",
       "posted": "Code when posted"
-    },
-    "fromDay": "From",
-    "toDay": "To",
-    "pickFromDay": "Pick the first day",
-    "pickToDay": "Pick the last day",
-    "dayRequired": "Choose a day",
-    "daysOrder": "The first day must be on or before the last day. Choose again"
+    }
   },
   "column": {
     "account": "Account",
+    "accountName": "Account name",
     "party": "Party",
     "openingDebit": "Opening debit",
     "openingCredit": "Opening credit",
@@ -58,8 +70,7 @@
     "noteWithZero": "Click a figure to trace it",
     "byParty": "View by party",
     "toggle": "Account {{account}}",
-    "emptyTitle": "No figures yet",
-    "emptyHint": "No account has a balance or a movement in the chosen periods. Turn on \"Show accounts without figures\" to see every account."
+    "emptyHint": "Turn on \"Show accounts without figures\" to see every account."
   },
   "partyBalances": {
     "title": "Balances by party",
@@ -87,6 +98,9 @@
       "entry": "Entry number, document number",
       "description": "Description",
       "contraAccount": "Contra account",
+      "currency": "Currency",
+      "foreignAmount": "Foreign amount",
+      "rate": "Rate",
       "debit": "Debit",
       "credit": "Credit",
       "balance": "Balance"
@@ -97,14 +111,14 @@
     "balanceUntil": "Balance at the end of {{day}}",
     "totals": "Total movements",
     "noLines": "No movements in the period",
-    "noMatch": "No line matches the search",
     "postedCode": "{{code}} · {{description}}",
     "firstPeriod": "First period: the opening balance is 0",
     "note": {
       "periods": "{{days}} · from the start of {{from}} to the end of {{to}}",
       "firstPeriod": "{{days}} · first period",
       "byParty": "{{days}} · balances from the balances by party",
-      "originalCode": "{{days}} · by original code, not under the partner kept"
+      "originalCode": "{{days}} · by original code, not under the partner kept",
+      "movementsOnly": "{{days}} · movements only, no balance"
     },
     "chooseTitle": "No account chosen",
     "chooseHint": "Choose an account to see its ledger.",
@@ -115,6 +129,10 @@
     "partyNotFoundTitle": "Account or partner not found",
     "partyNotFoundHint": "The company has no such account or partner. Choose again in the filters.",
     "cashSourceNotFoundTitle": "Account or cash source not found",
-    "cashSourceNotFoundHint": "The company has no such account or cash source. Choose again in the filters."
+    "cashSourceNotFoundHint": "The company has no such account or cash source. Choose again in the filters.",
+    "employeeNotFoundTitle": "Account or employee not found",
+    "employeeNotFoundHint": "The company has no such account or employee. Choose again in the filters.",
+    "filterNotFoundTitle": "Account or filter not found",
+    "filterNotFoundHint": "The company does not have this account or one of the filters. Choose again in the filters."
   }
 }

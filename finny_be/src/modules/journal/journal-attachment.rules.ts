@@ -20,6 +20,15 @@ export interface IAttachmentCheck {
 }
 
 /**
+ * The entries of an import: its file stays with the import, where fewer people may open it (QT-82 i;
+ * UC 4.17, "Tệp Excel").
+ */
+export const ORIGINS_WITH_IMPORT_FILE: readonly EJournalEntryOrigin[] = [
+  EJournalEntryOrigin.PayrollImport,
+  EJournalEntryOrigin.EntryImport,
+];
+
+/**
  * Why an entry should have a file and has none (QT-11, QT-68, QT-70); empty when all is well. It
  * never stops a posting: it puts the label "Thiếu tệp" on the entry. Worked out when the entry is
  * read, since FIN-02 may stop asking for the file (QT-11 e).
@@ -30,8 +39,7 @@ export const findMissingAttachmentReasons = ({
   lines,
   attachedFileCount,
 }: IAttachmentCheck): EMissingAttachmentReason[] => {
-  // The file of a payroll import stays with the import, where fewer people may open it (QT-82 i).
-  if (attachedFileCount > 0 || origin === EJournalEntryOrigin.PayrollImport) return [];
+  if (attachedFileCount > 0 || ORIGINS_WITH_IMPORT_FILE.includes(origin)) return [];
 
   const reasons: EMissingAttachmentReason[] = [];
   if (isFileAskedByDocumentType) reasons.push(EMissingAttachmentReason.DocumentType);

@@ -7,29 +7,11 @@ import { http, HttpResponse } from 'msw';
 
 import { LOGIN_PATH } from '@/features/auth';
 import {
-  ACCOUNTING_PATH,
-  CASH_FLOW_PATH,
-  GENERAL_LEDGER_PATH,
-  JOURNAL_DRAFTS_PATH,
-  JOURNAL_ENTRY_AMEND_ROUTE,
-  JOURNAL_ENTRY_EDIT_ROUTE,
-  JOURNAL_ENTRY_REVERSE_ROUTE,
-  JOURNAL_ENTRY_ROUTE,
-  JOURNAL_PATH,
-  NEW_JOURNAL_ENTRY_PATH,
-  PARTY_BALANCES_PATH,
-  PAYROLL_IMPORT_ROUTE,
-  PAYROLL_IMPORTS_PATH,
-  RECONCILIATION_PATH,
-  SUB_LEDGER_PATH,
-  TRIAL_BALANCE_PATH,
-} from '@/features/journal';
-import { PARTNERS_PATH } from '@/features/partner';
-import {
   FIN01_LEADS_AWAY,
   FIN02_FORMS,
   FIN02_UNAPPLIED_YEAR,
   FIN02_VOUCHER_TYPE,
+  FIN03_LEADS_AWAY,
   makeAccount,
   makeFiscalYear,
   makeMonthlyPeriods,
@@ -609,35 +591,6 @@ describe('what keeps its own way (US-04 E58)', () => {
 /** The pages outside `LeaveGuard`, and why. Any other page is under it, whoever adds it. */
 const UNGUARDED: Record<string, string[]> = {
   'has nothing to lose: nobody is signed in': [LOGIN_PATH],
-  // Their forms are known to hold unsaved input, but do not let go of it before they lead away.
-  'FIN-03, until its forms call `release`': [
-    PARTNERS_PATH,
-    `${PARTNERS_PATH}/new`,
-    `${PARTNERS_PATH}/import`,
-    `${PARTNERS_PATH}/merge-suggestions`,
-    `${PARTNERS_PATH}/merge-suggestions/:suggestionId`,
-    `${PARTNERS_PATH}/:id`,
-    `${PARTNERS_PATH}/:id/edit`,
-    `${PARTNERS_PATH}/code-changes/:changeId`,
-  ],
-  'FIN-13, until its forms call `release`': [
-    ACCOUNTING_PATH,
-    CASH_FLOW_PATH,
-    GENERAL_LEDGER_PATH,
-    JOURNAL_DRAFTS_PATH,
-    JOURNAL_ENTRY_AMEND_ROUTE,
-    JOURNAL_ENTRY_EDIT_ROUTE,
-    JOURNAL_ENTRY_REVERSE_ROUTE,
-    JOURNAL_ENTRY_ROUTE,
-    JOURNAL_PATH,
-    NEW_JOURNAL_ENTRY_PATH,
-    PARTY_BALANCES_PATH,
-    PAYROLL_IMPORT_ROUTE,
-    PAYROLL_IMPORTS_PATH,
-    RECONCILIATION_PATH,
-    SUB_LEDGER_PATH,
-    TRIAL_BALANCE_PATH,
-  ],
 };
 
 describe('every page of the app (US-08 E61, E82)', () => {
@@ -668,7 +621,7 @@ describe('every page of the app (US-08 E61, E82)', () => {
 });
 
 describe('a save that opens another page (US-08 E82)', () => {
-  it.each(FIN01_LEADS_AWAY)(
+  it.each([...FIN01_LEADS_AWAY, ...FIN03_LEADS_AWAY])(
     '$name: goes there, never held back',
     async ({ route, permissions, user, serve, fill, save, lands, focuses }) => {
       serve?.();

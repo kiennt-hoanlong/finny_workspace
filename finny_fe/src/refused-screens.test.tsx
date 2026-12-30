@@ -25,6 +25,7 @@ import { RouterProvider } from 'react-router/dom';
 
 import { APP_PATHS } from '@/constants';
 import { authKeys } from '@/features/auth';
+import { JOURNAL_ENTRY_REVERSE_ROUTE, journalEntryPath } from '@/features/journal';
 import { PARTNER_IMPORT_POLL_MS } from '@/features/partner';
 import { I18nProvider } from '@/i18n';
 import { beginWorkingCompanyChange } from '@/lib';
@@ -49,7 +50,7 @@ import type { ILoginNotice, IScreenCheckInput } from '@finny/shared';
 import type { RouteObject } from 'react-router';
 
 const { Fin01, Fin01Hr, Fin02, Fin03, Fin13, Fin21 } = EAuditModule;
-const { View, Create, Update, Post, AmendPosted } = EPermissionAction;
+const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 const NO_PERMISSION = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
 const ID = '3f0f7a52-6f0e-4d0a-9a49-0d7f7a1c0b11';
 const view = (module: EAuditModule): string => composePermissionCode(module, View);
@@ -94,6 +95,10 @@ const OPEN_PAGES = [
 ];
 /** The server decides on it, and logs its own refusal (QT-10a). */
 const ACCOUNT_PAGE = `${APP_PATHS.users}/${ID}`;
+/** An address a page had before: what is refused, and reported, is the page it leads to. */
+const LEADS_ON: ReadonlyMap<string, string> = new Map([
+  [JOURNAL_ENTRY_REVERSE_ROUTE.replace(':entryId', ID), journalEntryPath(ID)],
+]);
 
 let calls: string[] = [];
 let checks: IScreenCheckInput[] = [];
@@ -436,9 +441,9 @@ describe('every page that needs a cell (FIN-01 mục 6 dòng 11, QT-34 h)', () =
       await app.settle();
 
       expect(checks).toHaveLength(1);
-      expect(checks[0]?.path).toBe(path);
+      expect(checks[0]?.path).toBe(LEADS_ON.get(path) ?? path);
       const pageReads = calls.filter((call) =>
-        /^GET \/(accounts|accounting|cash|currencies|default|expense|fiscal|general|journal|ledger|misa|numbering|partners|partner-(import|merge)|payroll-imports|projects|report|sample|trial|voucher|balance)/.test(
+        /^(GET|POST) \/(accounts|accounting|cash|currencies|default|entry-imports|expense|fiscal|general|journal|ledger|misa|numbering|partners|partner-(import|merge)|payroll-imports|projects|report|sample|trial|voucher|balance)/.test(
           call,
         ),
       );
@@ -450,7 +455,7 @@ describe('every page that needs a cell (FIN-01 mục 6 dòng 11, QT-34 h)', () =
 describe('a page the server refuses to read, open by a session read before (QT-33 d, FIN-03 4b)', () => {
   /** Every cell a page of the app asks for. */
   const ALL_CELLS = [Fin01, Fin01Hr, Fin02, Fin03, Fin13].flatMap((module) =>
-    [View, Create, Update, Post, AmendPosted].map((action) =>
+    [View, Create, Update, Delete, Post, AmendPosted].map((action) =>
       composePermissionCode(module, action),
     ),
   );
@@ -471,6 +476,11 @@ describe('a page the server refuses to read, open by a session read before (QT-3
         if (pathname.endsWith('/approvals/access')) return HttpResponse.json({ isVisible: false });
         // Asked by the frame, of everyone.
         if (pathname.includes('/me/')) return HttpResponse.json({}, { status: 404 });
+        isRefused = true;
+        return refuse();
+      }),
+      // The check of a file of entries is read by sending the choices made on its page.
+      http.post('*/api/backend/entry-imports/checks/:id/review', () => {
         isRefused = true;
         return refuse();
       }),
@@ -627,7 +637,7 @@ describe('a page the server refuses to read, open by a session read before (QT-3
 
   it.each([
     [APP_PATHS.journalEntryNew, /Diễn giải/],
-    [`${APP_PATHS.journalEntries}/${ID}/amend`, 'Lý do sửa'],
+    [`${APP_PATHS.journalEntries}/${ID}/amend`, 'Lý do'],
   ])(
     'keeps what was typed at %s when the page is read again elsewhere (E18)',
     async (path, label) => {
@@ -796,6 +806,9 @@ describe('a page the server refuses to read, open by a session read before (QT-3
 
   it.each([
     `${APP_PATHS.partners}/${ID}/edit`,
+    `${APP_PATHS.partners}/${ID}/change-code`,
+    `${APP_PATHS.partners}/${ID}/deactivate`,
+    `${APP_PATHS.partners}/${ID}/delete`,
     APP_PATHS.journalEntryNew,
     `${APP_PATHS.journalEntries}/${ID}/amend`,
   ])('keeps the form page %s when another tab moved the session (UC 4.3, 3b)', async (path) => {
@@ -851,12 +864,14 @@ describe('a page that needs another cell than View', () => {
   it.each([
     [`${APP_PATHS.partners}/new`, Fin03, Create],
     [`${APP_PATHS.partners}/${ID}/edit`, Fin03, Update],
+    [`${APP_PATHS.partners}/${ID}/change-code`, Fin03, Update],
+    [`${APP_PATHS.partners}/${ID}/deactivate`, Fin03, Delete],
+    [`${APP_PATHS.partners}/${ID}/delete`, Fin03, Delete],
     [`${APP_PATHS.partners}/import`, Fin03, Create],
     [`${APP_PATHS.voucherTypes}/new`, Fin02, Create],
     [APP_PATHS.journalEntryNew, Fin13, Create],
     [`${entry}/edit`, Fin13, Update],
     [`${entry}/amend`, Fin13, AmendPosted],
-    [`${entry}/reverse`, Fin13, Post],
   ])(
     'closes %s to who may only view, in the common words (H04, H06, E15)',
     async (path, module, action) => {

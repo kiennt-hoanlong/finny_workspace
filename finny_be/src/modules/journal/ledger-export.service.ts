@@ -2,9 +2,13 @@ import {
   EAuditAction,
   EAuditModule,
   EAuditObjectType,
+  EBooksVersion,
+  ELedgerPartnerCode,
   ELedgerPartnerScope,
   ELedgerPartyKind,
-  ILedgerParty,
+  IAccountLedgerFilter,
+  IAccountLedgerPrintFilters,
+  ICodedRef,
   IPartyBalanceQuery,
   ITrialBalanceQuery,
 } from '@finny/shared';
@@ -15,10 +19,12 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { AccountLedgerService, ILedgerBook, TAccountLedgerAsk } from './account-ledger.service';
+import { AccountLedgerService, TAccountLedgerAsk } from './account-ledger.service';
+import { readBookIssuer } from './book-issuer';
 import { IExcelFile } from './excel-response';
 import { LedgerBalanceTablesService } from './ledger-balance-tables.service';
 import { ledgerErrors } from './ledger-books.errors';
+import { readLedgerFilterNames } from './ledger-filter-names';
 import {
   composeLedgerSheet,
   composePartyBalancesSheet,
@@ -45,7 +51,8 @@ const PARTY_KIND_LABELS: Readonly<Record<ELedgerPartyKind, string>> = {
   [ELedgerPartyKind.Employee]: 'Nhân viên',
 };
 
-const CODED_REF = { code: true, name: true } as const;
+/** What the file of a ledger is asked for: the ledger, and the codes it names the partners by. */
+type TLedgerExportAsk = TAccountLedgerAsk & { partnerCode?: ELedgerPartnerCode };
 
 /**
  * Routes 5.5 (QT-38): the Excel file of a ledger or of a balance table. Each is written from the
@@ -64,23 +71,24 @@ export class LedgerExportService {
   async exportLedger(
     user: IAuthUser,
     accountId: string,
-    ask: TAccountLedgerAsk,
+    { partnerCode = ELedgerPartnerCode.Current, ...ask }: TLedgerExportAsk,
     audit: IAuditContext,
   ): Promise<IExcelFile> {
     const book = await this.ledgers.readBook(user, accountId, ask);
     const { ledger, filter } = book;
-    const labels = await this.readFilterLabels(workingCompanyOf(user), book);
+    const names = await readLedgerFilterNames(this.prisma, workingCompanyOf(user), book);
     // The search only hides lines: a ledger is "Sổ chi tiết" by its other filters.
     const isNarrowed = Object.entries(filter).some(
       ([name, value]) => name !== 'q' && name !== 'partnerScope' && value !== undefined,
     );
     return this.write(user, audit, {
       fileName: ledgerFileNames.ledger(ledger, isNarrowed),
-      filters: labels,
-      toSheet: (head) => composeLedgerSheet(ledger, isNarrowed, head),
+      version: ask.version,
+      filters: [...labelsOfLedger(names, filter), ...labelsOfPartnerCode(partnerCode)],
+      toSheet: (head) => composeLedgerSheet(ledger, { isNarrowed, partnerCode }, head),
       record: {
         screen: 'ACCOUNT_LEDGER',
-        filter: { accountId, ...ask },
+        filter: { accountId, ...ask, partnerCode },
         rowCount: ledger.lines.length,
       },
     });
@@ -94,6 +102,7 @@ export class LedgerExportService {
     const table = await this.tables.readTrialBalance(user, query);
     return this.write(user, audit, {
       fileName: ledgerFileNames.trialBalance(table),
+      version: query.version,
       filters: labelsOfTable(query),
       toSheet: (head) => composeTrialBalanceSheet(table, query.currencyCode, head),
       record: { screen: 'TRIAL_BALANCE', filter: { ...query }, rowCount: table.rows.length },
@@ -108,6 +117,7 @@ export class LedgerExportService {
     const table = await this.tables.readPartyBalances(user, query);
     return this.write(user, audit, {
       fileName: ledgerFileNames.partyBalances(table),
+      version: query.version,
       filters: labelsOfTable(query),
       toSheet: (head) => composePartyBalancesSheet(table, query.currencyCode, head),
       record: { screen: 'PARTY_BALANCES', filter: { ...query }, rowCount: table.rows.length },
@@ -119,6 +129,7 @@ export class LedgerExportService {
     audit: IAuditContext,
     file: {
       fileName: string;
+      version: EBooksVersion | undefined;
       filters: readonly IFilterLabel[];
       toSheet: (head: ILedgerFileHead) => TLedgerSheet;
       record: IExportRecord;
@@ -127,15 +138,12 @@ export class LedgerExportService {
     if (file.record.rowCount === 0) {
       throw ledgerErrors.exportEmpty();
     }
-    const companyId = workingCompanyOf(user);
-    const [company, exporter] = await Promise.all([
-      this.prisma.company.findUniqueOrThrow({ where: { id: companyId }, select: { name: true } }),
-      this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { name: true } }),
-    ]);
+    const { companyId, companyName, userName } = await readBookIssuer(this.prisma, user);
     const sheet = file.toSheet({
-      companyName: company.name,
+      companyName,
+      version: file.version ?? EBooksVersion.Original,
       filters: file.filters,
-      exportedBy: exporter.name,
+      exportedBy: userName,
       exportedAt: new Date(),
     });
     const bytes = await writeXlsxFile([sheet]).toBuffer();
@@ -151,57 +159,34 @@ export class LedgerExportService {
     );
     return { fileName: file.fileName, bytes };
   }
-
-  /** The filters of a ledger by code and name, those of the company only. */
-  private async readFilterLabels(
-    companyId: string,
-    { ledger, filter }: ILedgerBook,
-  ): Promise<IFilterLabel[]> {
-    const { q, partnerId, partnerScope, employeeId, departmentId } = filter;
-    const { projectId, expenseItemId } = filter;
-    const [employee, department, project, expenseItem] = await Promise.all([
-      employeeId === undefined
-        ? null
-        : this.prisma.employee.findFirst({
-            where: { id: employeeId, companyId },
-            select: { code: true, fullName: true },
-          }),
-      departmentId === undefined
-        ? null
-        : this.prisma.department.findFirst({
-            where: { id: departmentId, companyId },
-            select: CODED_REF,
-          }),
-      projectId === undefined
-        ? null
-        : this.prisma.project.findFirst({
-            where: { id: projectId, companyId },
-            select: CODED_REF,
-          }),
-      expenseItemId === undefined
-        ? null
-        : this.prisma.expenseItem.findUnique({ where: { id: expenseItemId }, select: CODED_REF }),
-    ]);
-    const partner = partnerId === undefined ? null : ledger.party;
-    return [
-      ...labelOf('Đối tác', partner),
-      ...labelsOfPartnerScope(partner === null ? undefined : partnerScope),
-      ...labelOf('Nhân viên', employee && { code: employee.code, name: employee.fullName }),
-      ...labelOf('Phòng ban', department),
-      ...labelOf('Dự án', project),
-      ...labelOf('Hạng mục chi phí', expenseItem),
-      ...labelOf('Nguồn tiền', ledger.fundSource),
-      ...(q === undefined || q === '' ? [] : [{ label: 'Tìm kiếm', value: q }]),
-    ];
-  }
 }
 
-const labelOf = (label: string, ref: Pick<ILedgerParty, 'code' | 'name'> | null): IFilterLabel[] =>
+/** The filters of a ledger by code and name, in the order of the screen. */
+const labelsOfLedger = (
+  { partner, employee, department, project, expenseItem, fundSource }: IAccountLedgerPrintFilters,
+  { q, partnerScope }: IAccountLedgerFilter,
+): IFilterLabel[] => [
+  ...labelOf('Đối tác', partner),
+  ...labelsOfPartnerScope(partner === null ? undefined : partnerScope),
+  ...labelOf('Nhân viên', employee),
+  ...labelOf('Phòng ban', department),
+  ...labelOf('Dự án', project),
+  ...labelOf('Hạng mục chi phí', expenseItem),
+  ...labelOf('Nguồn tiền', fundSource),
+  ...(q === undefined || q === '' ? [] : [{ label: 'Tìm kiếm', value: q }]),
+];
+
+const labelOf = (label: string, ref: ICodedRef | null): IFilterLabel[] =>
   ref === null ? [] : [{ label, value: `${ref.code} ${ref.name}` }];
 
 const labelsOfPartnerScope = (scope: ELedgerPartnerScope | undefined): IFilterLabel[] =>
   scope === ELedgerPartnerScope.OriginalOnly
     ? [{ label: 'Đối tác bị gộp', value: 'Theo mã gốc' }]
+    : [];
+
+const labelsOfPartnerCode = (partnerCode: ELedgerPartnerCode): IFilterLabel[] =>
+  partnerCode === ELedgerPartnerCode.Posted
+    ? [{ label: 'Hiện mã đối tác', value: 'Mã lúc ghi sổ' }]
     : [];
 
 const labelsOfTable = ({

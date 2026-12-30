@@ -1,5 +1,6 @@
 import {
   composeSuggestionStatKeys,
+  countSuggestionStatUses,
   IStatLine,
   matchesKeywords,
   normalizeSuggestionText,
@@ -100,6 +101,38 @@ describe('composeSuggestionStatKeys (data-design 3.14)', () => {
         creditAccountId: '112',
       }),
     ]);
+  });
+});
+
+describe('countSuggestionStatUses (data-design 5.8)', () => {
+  const rent = (month: number, over: Partial<IStatLine> = {}) => ({
+    description: `Thuê văn phòng tháng ${month}`,
+    lines: [line(1, '6427', { debit: 30 }, over), line(2, '331', { credit: 30 }, over)],
+  });
+
+  it('adds up the entries of a batch that use one row', () => {
+    const uses = countSuggestionStatUses([
+      rent(1),
+      rent(2),
+      rent(3, { partnerId: 'partner' }),
+      { description: 'Tiền điện', lines: rent(4).lines },
+    ]);
+
+    expect(
+      uses.map(({ normalizedDescription, dimensionKey, useCount }) => [
+        normalizedDescription,
+        dimensionKey,
+        useCount,
+      ]),
+    ).toEqual([
+      ['thue van phong thang', '-:-', 2],
+      ['thue van phong thang', 'partner:-', 1],
+      ['tien dien', '-:-', 1],
+    ]);
+  });
+
+  it('counts nothing for no entry', () => {
+    expect(countSuggestionStatUses([])).toEqual([]);
   });
 });
 

@@ -1,3 +1,8 @@
+/* A role still in use is refused with a line per company (UC 4.2 S3c). */
+.refusal {
+  white-space: pre-line;
+}
+
 /* Design 4.2 (Figma 383:23708): rows 16px apart; a phone stacks every field. */
 .fields,
 .checks {
@@ -25,6 +30,17 @@
   align-items: center;
   gap: var(--mindra-space-1);
   width: fit-content;
+}
+
+/* A box and, on its right, what goes with it: the box takes the room left. */
+.box {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.box > input {
+  flex: 1;
 }
 
 .hint {

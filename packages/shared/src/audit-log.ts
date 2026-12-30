@@ -74,6 +74,8 @@ export const EAuditObjectType = {
   PartnerMergeSuggestion: 'PARTNER_MERGE_SUGGESTION',
   /** FIN-03: what one company sets for a partner (UC 4.7). */
   PartnerCompanySetting: 'PARTNER_COMPANY_SETTING',
+  /** FIN-03: a file attached to a partner ("Liên kết tệp", FIN-21 UC-05). */
+  PartnerAttachment: 'PARTNER_ATTACHMENT',
   /** FIN-02: an account of the chart (UC 4.2). */
   Account: 'ACCOUNT',
   /** FIN-13: a journal entry with its lines. */
@@ -90,8 +92,14 @@ export const EAuditObjectType = {
   DocumentNumberSequence: 'DOCUMENT_NUMBER_SEQUENCE',
   /** FIN-13: a payroll file of a month before Finny (QT-82). */
   PayrollImport: 'PAYROLL_IMPORT',
+  /** FIN-13: a file of the entries of the old MISA books (UC 4.17). */
+  EntryImport: 'ENTRY_IMPORT',
   /** FIN-13: an export of the general journal to MISA. */
   MisaExport: 'MISA_EXPORT',
+  /** FIN-13: an entry in the MISA version of the books (UC 4.18, 4.20). */
+  MisaVersionEntry: 'MISA_VERSION_ENTRY',
+  /** FIN-13: a period closed in the MISA version of the books (UC 4.19). */
+  MisaVersion: 'MISA_VERSION',
   /** FIN-02: a fiscal year with its periods (UC 4.3). */
   FiscalYear: 'FISCAL_YEAR',
   /** FIN-02: a period locked, reopened or checked (UC 4.4). */

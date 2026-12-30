@@ -14,7 +14,28 @@ export interface IEntryOutcome {
   notices: IJournalNotice[];
   /** Only after "Lưu và ghi sổ". */
   postResult: IJournalPostResult | null;
+  /** Why "Ghi sổ" on the page of a draft failed, when the code of `postResult` does not tell. */
+  failure?: string | null;
+  /** No answer came: the entry may be posted all the same. */
+  isAnswerLost?: boolean;
+  /** What tells a refusal that is over (`useEntryOutcome`). */
+  foundOn?: IEntryReading;
 }
+
+/**
+ * This load of the page: another one after F5, which keeps the `location.state`. Read once, as a
+ * browser may work it out again from the clock of the machine each time it is asked.
+ */
+export const PAGE_LOAD = performance.timeOrigin;
+
+/** What the page showed when something was found of its entry. */
+export interface IEntryReading {
+  version: number;
+  /** `PAGE_LOAD`, when it was found. */
+  pageLoad: number;
+}
+
+export const noteReading = (version: number): IEntryReading => ({ version, pageLoad: PAGE_LOAD });
 
 /** The `location.state` of the page of an entry opened right after the form saved it. */
 export interface IEntryOutcomeState {
@@ -22,13 +43,10 @@ export interface IEntryOutcomeState {
 }
 
 export const toEntryOutcomeState = ({
+  entry,
   issues,
   notices,
   postResult,
-}: ISavedJournalEntry): IEntryOutcomeState => ({ entryOutcome: { issues, notices, postResult } });
-
-/** The sentence of the toast: UC 4.2 bước 10, and bước 4 and 5 of "Lưu và ghi sổ". */
-export const getSavedToastKey = ({ postResult }: Pick<ISavedJournalEntry, 'postResult'>) => {
-  if (postResult === null) return 'entryForm.saved';
-  return postResult.posted ? 'entryForm.posted' : 'entryForm.savedNotPosted';
-};
+}: ISavedJournalEntry): IEntryOutcomeState => ({
+  entryOutcome: { issues, notices, postResult, foundOn: noteReading(entry.version) },
+});

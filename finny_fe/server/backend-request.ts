@@ -41,12 +41,14 @@ export const readRequestOrigin = (context: TAppContext): IRequestOrigin => ({
 
 interface IBackendRequestInit extends RequestInit, IRequestOrigin {
   accessToken?: string;
+  /** How long this one call may take. Left out: BACKEND_TIMEOUT_MS. */
+  timeoutMs?: number;
 }
 
 /**
  * Server → backend call with the Bearer token, the browser's address and the request id. Every
  * call to the backend goes through here. Unreachable backend → 502, no answer within
- * BACKEND_TIMEOUT_MS → 504, both in the backend's error shape.
+ * BACKEND_TIMEOUT_MS (or its own `timeoutMs`) → 504, both in the backend's error shape.
  *
  * A 504 does not say whether the backend carried the request out: it may still finish it. So a
  * write that timed out is never sent again from here.
@@ -55,7 +57,7 @@ export const requestBackend = async (
   path: string,
   init: IBackendRequestInit,
 ): Promise<Response> => {
-  const { accessToken, clientIp, userAgent, requestId, ...requestInit } = init;
+  const { accessToken, clientIp, userAgent, requestId, timeoutMs, ...requestInit } = init;
   const headers = withJsonHeaders(requestInit);
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   // Set, never appended or copied from the browser: the backend trusts this header from us.
@@ -69,7 +71,7 @@ export const requestBackend = async (
       ...requestInit,
       headers,
       cache: 'no-store',
-      signal: AbortSignal.timeout(env.BACKEND_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs ?? env.BACKEND_TIMEOUT_MS),
     });
   } catch (error) {
     const timedOut = isTimeout(error);

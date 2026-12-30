@@ -1,11 +1,18 @@
-import { EPartnerKind, EPartnerSource, EPartnerStatus } from '@finny/shared';
-import { screen, within } from '@testing-library/react';
+import { EPartnerStatus, EPermissionAction } from '@finny/shared';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
 
-import { partnerFixture, renderWithProviders, stubViewportWidth } from '@/test-utils';
+import { RequireAuth } from '@/features/auth';
+import {
+  fin03Cells,
+  partnerFixture,
+  renderWithProviders,
+  signInWith,
+  stubViewportWidth,
+} from '@/test-utils';
 
 import { PartnerDetailHeader } from './partner-detail-header';
-import { PartnerInfoCard } from './partner-info-card';
 import { PartnerMergedNotice } from './partner-merged-notice';
 
 import type { IPartner } from '@finny/shared';
@@ -17,11 +24,6 @@ const mergedPartner: IPartner = {
   status: EPartnerStatus.Merged,
   mergedInto: { id: 'pt-9', code: 'NCC0009', name: 'An Phat Group' },
 };
-
-/** The value shown under `label` in the "General information" card. */
-const getValueOf = (label: string): string | null =>
-  within(screen.getByRole('region', { name: 'General information' })).getByText(label)
-    .nextElementSibling?.textContent ?? null;
 
 /** Two actions as the screens that own them would add them: one folds first, one stays longer. */
 const makeOtherActions = () => {
@@ -59,13 +61,36 @@ const makeDisabledActions = () => {
 const getMenuItemNames = (): (string | null)[] =>
   screen.getAllByRole('menuitem').map((item) => item.textContent);
 
+/**
+ * The header as the partner page shows it: under `RequireAuth`, so the cells of the user are read
+ * before it shows.
+ */
+const renderHeader = async (
+  partner: IPartner = partnerFixture,
+  actions?: TPartnerDetailAction[],
+) => {
+  const view = renderWithProviders(
+    <Routes>
+      <Route element={<RequireAuth />}>
+        <Route element={<PartnerDetailHeader actions={actions} partner={partner} />} path="*" />
+      </Route>
+    </Routes>,
+  );
+  await screen.findByRole('heading', { level: 1 });
+  return view;
+};
+
 describe('PartnerDetailHeader', () => {
+  beforeEach(() => {
+    signInWith(fin03Cells(EPermissionAction.Update));
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('titles the page with the code and the name, and shows the status', () => {
-    renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
+  it('titles the page with the code and the name, and shows the status', async () => {
+    await renderHeader();
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'NCC0001 An Phat Paper Co., Ltd' }),
@@ -73,9 +98,9 @@ describe('PartnerDetailHeader', () => {
     expect(screen.getByText('In use')).toBeInTheDocument();
   });
 
-  it('leads to the edit screen from a button on a desktop (P0-T06-S3)', () => {
+  it('leads to the edit screen from a button on a desktop (P0-T06-S3)', async () => {
     stubViewportWidth(1440);
-    renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
+    await renderHeader();
 
     expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
       'href',
@@ -86,7 +111,7 @@ describe('PartnerDetailHeader', () => {
 
   it('leads to the edit screen from the "…" menu below a desktop (P0-T06-S3)', async () => {
     stubViewportWidth(1024);
-    const { router } = renderWithProviders(<PartnerDetailHeader partner={partnerFixture} />);
+    const { router } = await renderHeader();
 
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
@@ -95,10 +120,22 @@ describe('PartnerDetailHeader', () => {
     expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1/edit');
   });
 
-  it('offers no action for a merged partner', () => {
+  it.each([1440, 1024])(
+    'offers no "Edit" to a user without the Update cell, at %ipx (QT-19 d)',
+    async (width) => {
+      signInWith(fin03Cells());
+      stubViewportWidth(width);
+      await renderHeader();
+
+      expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('offers no action for a merged partner', async () => {
     stubViewportWidth(1440);
     const { actions } = makeOtherActions();
-    renderWithProviders(<PartnerDetailHeader actions={actions} partner={mergedPartner} />);
+    await renderHeader(mergedPartner, actions);
 
     expect(screen.getByText('Merged')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
@@ -110,7 +147,7 @@ describe('PartnerDetailHeader', () => {
     it('shows each one as a button on a desktop', async () => {
       stubViewportWidth(1440);
       const { actions, changeCode } = makeOtherActions();
-      renderWithProviders(<PartnerDetailHeader actions={actions} partner={partnerFixture} />);
+      await renderHeader(partnerFixture, actions);
 
       expect(screen.getByRole('link', { name: 'Edit' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
@@ -123,7 +160,7 @@ describe('PartnerDetailHeader', () => {
     it('keeps a tablet action as a button and folds the others into "…" on a tablet', async () => {
       stubViewportWidth(1024);
       const { actions, changeCode } = makeOtherActions();
-      renderWithProviders(<PartnerDetailHeader actions={actions} partner={partnerFixture} />);
+      await renderHeader(partnerFixture, actions);
 
       expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Change code' })).not.toBeInTheDocument();
@@ -137,7 +174,7 @@ describe('PartnerDetailHeader', () => {
     it('folds every action into "…" on a phone, in the order given', async () => {
       stubViewportWidth(375);
       const { actions, remove } = makeOtherActions();
-      renderWithProviders(<PartnerDetailHeader actions={actions} partner={partnerFixture} />);
+      await renderHeader(partnerFixture, actions);
 
       expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
@@ -150,9 +187,7 @@ describe('PartnerDetailHeader', () => {
     it('shows a disabled action as a disabled button on a desktop, even one with a link', async () => {
       stubViewportWidth(1440);
       const { actions, changeCode } = makeDisabledActions();
-      const { router } = renderWithProviders(
-        <PartnerDetailHeader actions={actions} partner={partnerFixture} />,
-      );
+      const { router } = await renderHeader(partnerFixture, actions);
 
       expect(screen.getByRole('link', { name: 'Edit' })).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Suggest merge' })).not.toBeInTheDocument();
@@ -168,9 +203,7 @@ describe('PartnerDetailHeader', () => {
     it('greys out a disabled action in "…" and runs nothing from it', async () => {
       stubViewportWidth(375);
       const { actions, changeCode } = makeDisabledActions();
-      const { router } = renderWithProviders(
-        <PartnerDetailHeader actions={actions} partner={partnerFixture} />,
-      );
+      const { router } = await renderHeader(partnerFixture, actions);
 
       await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
       expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeEnabled();
@@ -185,115 +218,13 @@ describe('PartnerDetailHeader', () => {
   });
 });
 
-describe('PartnerInfoCard', () => {
-  it('shows what the partner has, in the order of the design (P0-T06-S3, P0-T21-S4)', () => {
-    const partner: IPartner = {
-      ...partnerFixture,
-      shortName: 'An Phat',
-      isCustomer: true,
-      address: '12 Lang Ha, Dong Da, Ha Noi',
-      phone: '0243 123 4567',
-      email: 'ketoan@anphat.test',
-      contactName: 'Nguyen Thi Lan',
-      payableCreditDays: 45,
-      aliases: ['An Phat Group', 'Giay An Phat'],
-    };
-    renderWithProviders(<PartnerInfoCard partner={partner} />);
-
-    const card = screen.getByRole('region', { name: 'General information' });
-    expect(
-      within(card)
-        .getAllByRole('term')
-        .map((term) => term.textContent),
-    ).toEqual([
-      'Partner code',
-      'Partner name',
-      'Short name',
-      'Partner type',
-      'Tax code',
-      'Roles',
-      'Group company',
-      'Address',
-      'Email',
-      'Phone',
-      'Contact person',
-      'Default credit days',
-      'Other names',
-    ]);
-    expect(getValueOf('Partner code')).toBe('NCC0001');
-    expect(getValueOf('Partner name')).toBe('An Phat Paper Co., Ltd');
-    expect(getValueOf('Short name')).toBe('An Phat');
-    expect(getValueOf('Partner type')).toBe('Organization');
-    expect(getValueOf('Tax code')).toBe('0101234567');
-    expect(getValueOf('Roles')).toBe('Customer, Supplier');
-    expect(getValueOf('Group company')).toBe('No');
-    expect(getValueOf('Address')).toBe('12 Lang Ha, Dong Da, Ha Noi');
-    expect(getValueOf('Email')).toBe('ketoan@anphat.test');
-    expect(getValueOf('Phone')).toBe('0243 123 4567');
-    expect(getValueOf('Contact person')).toBe('Nguyen Thi Lan');
-    // UC 4.3: "Phải thu: trống · Phải trả: 45".
-    expect(getValueOf('Default credit days')).toBe('Receivable: none · Payable: 45');
-    expect(getValueOf('Other names')).toBe('An Phat Group, Giay An Phat');
-  });
-
-  it('tells in its header how the partner came into the directory (P0-T21-S4)', () => {
-    const { unmount } = renderWithProviders(<PartnerInfoCard partner={partnerFixture} />);
-
-    expect(screen.getByText('Source: Manual entry')).toBeInTheDocument();
-    unmount();
-
-    renderWithProviders(
-      <PartnerInfoCard partner={{ ...partnerFixture, source: EPartnerSource.Excel }} />,
-    );
-    expect(screen.getByText('Source: Excel import')).toBeInTheDocument();
-  });
-
-  it('says "None" where the partner has nothing', () => {
-    const partner: IPartner = {
-      ...partnerFixture,
-      kind: EPartnerKind.Individual,
-      isSupplier: false,
-      taxCode: null,
-    };
-    renderWithProviders(<PartnerInfoCard partner={partner} />);
-
-    expect(getValueOf('Short name')).toBe('None');
-    expect(getValueOf('Partner type')).toBe('Individual');
-    expect(getValueOf('Tax code')).toBe('None');
-    expect(getValueOf('Roles')).toBe('None');
-    expect(getValueOf('Address')).toBe('None');
-    expect(getValueOf('Email')).toBe('None');
-    expect(getValueOf('Phone')).toBe('None');
-    expect(getValueOf('Contact person')).toBe('None');
-    expect(getValueOf('Default credit days')).toBe('Receivable: none · Payable: none');
-    expect(getValueOf('Other names')).toBe('None');
-  });
-
-  it('tells a term of 0 days from no term (table 4.2)', () => {
-    renderWithProviders(
-      <PartnerInfoCard
-        partner={{ ...partnerFixture, receivableCreditDays: 0, payableCreditDays: null }}
-      />,
-    );
-
-    expect(getValueOf('Default credit days')).toBe('Receivable: 0 · Payable: none');
-  });
-
-  it('names the company of the group a partner stands for', () => {
-    const partner: IPartner = {
-      ...partnerFixture,
-      internalCompany: { id: 'co-2', code: 'MD', name: 'Mindra' },
-    };
-    renderWithProviders(<PartnerInfoCard partner={partner} />);
-
-    expect(getValueOf('Group company')).toBe('Mindra');
-  });
-});
-
 describe('PartnerMergedNotice', () => {
   it('leads to the partner that was kept', () => {
     renderWithProviders(
-      <PartnerMergedNotice mergedInto={{ id: 'pt-9', code: 'NCC0009', name: 'An Phat Group' }} />,
+      <PartnerMergedNotice
+        code="NCC0001"
+        mergedInto={{ id: 'pt-9', code: 'NCC0009', name: 'An Phat Group' }}
+      />,
     );
 
     expect(
@@ -308,6 +239,7 @@ describe('PartnerMergedNotice', () => {
   it('says it in the words of UC 4.3 1a', () => {
     renderWithProviders(
       <PartnerMergedNotice
+        code="DT00131"
         mergedInto={{ id: 'pt-125', code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' }}
       />,
       { locale: 'vi' },

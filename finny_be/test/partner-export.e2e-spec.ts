@@ -3,6 +3,7 @@ import {
   EAuditAction,
   EAuditObjectType,
   EPartnerKind,
+  EPartnerStatus,
   IWorkingCompany,
   PARTNER_EXPORT_MAX_ROWS,
 } from '@finny/shared';
@@ -12,7 +13,7 @@ import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { allowPartnerDirectory, partnerBody } from './support/partners';
+import { addManyPartners, allowPartnerDirectory, partnerBody } from './support/partners';
 import { partnerGroupSchema, partnerListItemSchema, partnerSchema } from './support/schemas';
 
 const exportRowSchema = z.strictObject({
@@ -134,6 +135,69 @@ describe('FIN-03 QT-36: the directory exported for MISA', () => {
     ]);
   });
 
+  describe('once a partner was merged into another (QT-01)', () => {
+    /** Merges NCC-01, of January, into the partner of `keptCode`. */
+    const mergeInto = async (keptCode: string): Promise<{ keptId: string; mergedId: string }> => {
+      const { id: mergedId } = await app.prisma.partner.findFirstOrThrow({
+        where: { code: 'NCC-01' },
+      });
+      const { id: keptId } = await app.prisma.partner.findFirstOrThrow({
+        where: { code: keptCode },
+      });
+      await app.prisma.partner.update({
+        where: { id: mergedId },
+        data: { status: EPartnerStatus.Merged, mergedIntoId: keptId },
+      });
+      return { keptId, mergedId };
+    };
+
+    /** The partner kept takes the code of the one merged into it (UC 4.10 3a). */
+    const takeOver = (keptId: string) =>
+      app.prisma.partner.update({ where: { id: keptId }, data: { code: 'NCC-01' } });
+
+    const readLines = async (): Promise<string[][]> =>
+      exportRowSchema
+        .array()
+        .parse((await exportAs(accountant)).data)
+        .map(({ code, name }) => [code, name]);
+
+    it('writes the code on one line, the one of the partner kept that took it over', async () => {
+      const { keptId, mergedId } = await mergeInto('NCC-05');
+      await takeOver(keptId);
+
+      expect(await readLines()).toEqual([['NCC-01', 'Nguyễn Văn An']]);
+
+      const { after } = await app.prisma.auditLog.findFirstOrThrow({
+        where: { action: EAuditAction.Export, objectType: EAuditObjectType.Partner },
+      });
+      expect(after).toMatchObject({ rowCount: 1 });
+      // The list has both, the partner kept first, whichever page each is on.
+      const pages = await Promise.all(
+        [1, 2].map((page) =>
+          app.api.get(`/partners?${JANUARY}&limit=1&page=${page}`, as(accountant)),
+        ),
+      );
+      expect(
+        pages
+          .map(({ data }) => partnerListItemSchema.array().parse(data))
+          .map(([item]) => item?.id),
+      ).toEqual([keptId, mergedId]);
+    });
+
+    it('writes no line for the code when the partner kept that took it is of other days (d)', async () => {
+      const { keptId } = await mergeInto('KH-00');
+      // The code is still the merged partner's: the books of the month may name it.
+      expect(await readLines()).toEqual([
+        ['NCC-01', 'Cty Sao Mai'],
+        ['NCC-05', 'Nguyễn Văn An'],
+      ]);
+
+      await takeOver(keptId);
+
+      expect(await readLines()).toEqual([['NCC-05', 'Nguyễn Văn An']]);
+    });
+  });
+
   it('is for the Export cell, masks a person to an administrator, and takes only real days', async () => {
     const manager = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);
     const administrator = await registerAt(app, hoanLong, [
@@ -153,20 +217,8 @@ describe('FIN-03 QT-36: the directory exported for MISA', () => {
 
   it(`exports at most ${PARTNER_EXPORT_MAX_ROWS} partners, and logs no export it refuses (Q27)`, async () => {
     const exports = () => app.prisma.auditLog.count({ where: { action: EAuditAction.Export } });
-    const addPartners = async (count: number, prefix: string): Promise<void> => {
-      // In pieces, under the limit of parameters of one statement.
-      for (let start = 0; start < count; start += 5_000) {
-        await app.prisma.partner.createMany({
-          data: Array.from({ length: Math.min(5_000, count - start) }, (_, index) => ({
-            code: `${prefix}${String(start + index).padStart(5, '0')}`,
-            name: `Đối tác ${start + index}`,
-            isCustomer: true,
-            createdById: accountant.user.id,
-            updatedById: accountant.user.id,
-          })),
-        });
-      }
-    };
+    const addPartners = (count: number, prefix: string): Promise<void> =>
+      addManyPartners(app, { count, prefix, name: 'Đối tác', actorId: accountant.user.id });
     // The four partners of every test, and as many more as an export takes.
     await addPartners(PARTNER_EXPORT_MAX_ROWS - 4, 'SL');
 

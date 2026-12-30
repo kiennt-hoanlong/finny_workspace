@@ -53,7 +53,7 @@ export const PartnerMergeSuggestDialog = ({
   } = useForm<TPartnerMergeSuggestValues, unknown, ICreatePartnerMergeSuggestionInput>({
     resolver: zodResolver(schema),
     defaultValues: { secondPartnerId: '' },
-    // The page's own partner is refused as soon as it is picked (1a), not on "Tạo đề xuất".
+    // The page's own partner is refused as soon as it is picked (1a), not on "Thêm đề xuất".
     mode: 'onChange',
   });
   const {
@@ -75,7 +75,7 @@ export const PartnerMergeSuggestDialog = ({
         </DialogTitle>
         <DialogDescription>{t('merge.suggest.description')}</DialogDescription>
       </DialogHeader>
-      {/* The buttons sit in the dialog's footer, outside the form: "Tạo đề xuất" names it in
+      {/* The buttons sit in the dialog's footer, outside the form: "Thêm đề xuất" names it in
           `form`. */}
       <form noValidate className={styles.body} id={formId} onSubmit={handleSubmit(creation.create)}>
         <PartnerMergePicker
@@ -87,7 +87,7 @@ export const PartnerMergeSuggestDialog = ({
           onPick={handlePick}
           value={pickedId}
         />
-        {/* "Tạo đề xuất" is held while sending, so the focus would fall back to the dialog: the
+        {/* "Thêm đề xuất" is held while sending, so the focus would fall back to the dialog: the
             failure takes it. */}
         {creation.error ? <PartnerMergeErrorCallout title={creation.error} /> : null}
       </form>

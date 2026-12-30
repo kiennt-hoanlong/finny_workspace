@@ -17,7 +17,7 @@ import {
 } from './partner-duplicate-pairs';
 import { PARTNER_MATCH_SELECT, PartnerNameIndex } from './partner-duplicates';
 import { identityNosOf, toEmailKey, toPhoneKey } from './partner-match.rules';
-import { LIVE_PARTNER } from './partner-scope';
+import { MATCHED_PARTNER } from './partner-scope';
 
 const { Pending, Rejected } = EPartnerMergeSuggestionStatus;
 
@@ -33,13 +33,13 @@ interface ISuggestedPair {
   pair: IDuplicatePair;
 }
 
-/** The partners a scan pairs: neither merged nor deleted. */
-const NOT_MERGED = {
+/** The partners a scan pairs: neither merged nor deleted, nor "Khách lẻ" (QT-23 b). */
+const SCANNED = {
   status: { not: EPartnerStatus.Merged },
-  ...LIVE_PARTNER,
+  ...MATCHED_PARTNER,
 } satisfies Prisma.PartnerWhereInput;
 
-/** A pair a person rejected, or an accountant answered "Không phải, tạo mới" for (QT-23 d). */
+/** QT-23 d: a person rejected it, or an accountant answered "Không phải, thêm đối tác mới". */
 const REMEMBERED = {
   status: Rejected,
   decidedById: { not: null },
@@ -87,21 +87,21 @@ export class PartnerDuplicateScanService implements OnModuleInit {
 
   /** Every pair of partners not merged. Answers with the number of suggestions made. */
   async scanAll(isStopping: () => boolean = () => false): Promise<number> {
-    const partners = await this.prisma.partner.findMany({ where: NOT_MERGED, select: SCAN_SELECT });
+    const partners = await this.prisma.partner.findMany({ where: SCANNED, select: SCAN_SELECT });
     return (await this.save(findDuplicatePairs(partners), isStopping)).length;
   }
 
   /** The pairs of one partner, after it was edited. Answers with the suggestions made. */
   async scanPartner(partnerId: string): Promise<IPartnerSaveMergeSuggestion[]> {
     const partner = await this.prisma.partner.findFirst({
-      where: { id: partnerId, ...NOT_MERGED },
+      where: { id: partnerId, ...SCANNED },
       select: SCAN_SELECT,
     });
     if (!partner) {
       return [];
     }
     const candidates = await this.prisma.partner.findMany({
-      where: { id: { in: await this.findCandidateIds(partner) }, ...NOT_MERGED },
+      where: { id: { in: await this.findCandidateIds(partner) }, ...SCANNED },
       select: SCAN_SELECT,
     });
     const suggested = await this.save(

@@ -1,7 +1,9 @@
 import { EApiErrorCode } from '@finny/shared';
 
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { hasErrorCode } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
+
+import { getPartnerErrorText } from './partner-error-text';
 
 import type {
   IPartnerAppliedSetting,
@@ -15,7 +17,11 @@ import type { TPartnerCompanySettingFormValues } from './schemas';
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
 
-/** Bảng 4.7 field 4: the credit limit takes at most 2 decimals (`PARTNER_CREDIT_LIMIT_PATTERN`). */
+/**
+ * The decimals a credit limit may show. One saved now is whole đồng (UC 4.7 3e), but one saved
+ * before v0.4.0 may have decimals, and the box takes them as typed for "Lưu" to refuse: dropped in
+ * silence, "1.000,5" would read as 10.005.
+ */
 export const CREDIT_LIMIT_FRACTION_DIGITS = 2;
 
 /** The status of a refusal that names the row's own company: it stopped (UC 4.7 precondition). */
@@ -55,14 +61,22 @@ export const PARTNER_COMPANY_SETTING_COLUMNS: readonly IPartnerCompanySettingCol
   },
 ];
 
-/** A row's company, "Hoàn Long · mặc định" while it saved nothing of its own (UC 4.7 step 1). */
+/**
+ * A row's company: "Hoàn Long · mặc định" while it saved nothing of its own, and
+ * "Mindra (ngừng hoạt động)" once it stopped (UC 4.7 step 1).
+ */
 export const formatCompanySettingCompany = (
-  { company, saved }: IPartnerCompanySetting,
+  { company, isCompanyActive, saved }: IPartnerCompanySetting,
   t: TTranslate,
-): string => (saved ? company.name : [company.name, t('companySetting.defaultMark')].join(' · '));
+): string => {
+  const name = isCompanyActive
+    ? company.name
+    : t('companySetting.inactiveCompany', { company: company.name });
+  return saved ? name : [name, t('companySetting.defaultMark')].join(' · ');
+};
 
 /** A credit limit in the vi-VN form: "500.000.000", and "1.234,50" when it has decimals. */
-const formatCreditLimit = (amount: string): string => {
+export const formatCreditLimit = (amount: string): string => {
   const value = Number(amount);
   return formatVnNumber(value, Number.isInteger(value) ? 0 : CREDIT_LIMIT_FRACTION_DIGITS);
 };
@@ -97,17 +111,15 @@ export const toPartnerCompanySettingFormValues = (
 });
 
 /**
- * Why "Lưu" of the dialog failed. A 409 COMPANY_INACTIVE names the row's company, which stopped
- * meanwhile; as a 403 it is the working company, which the common words cover.
+ * Why "Lưu" of the dialog failed. A 409 COMPANY_INACTIVE is about `company`, the row's own, which
+ * stopped meanwhile; as a 403 it is the working company, which the common words cover.
  */
 export const getCompanySettingErrorText = (
   error: unknown,
   company: string,
   t: TTranslate,
-): string => {
-  if (hasErrorCode(error, EApiErrorCode.CompanyInactive) && error.status === CONFLICT) {
-    return t('company.inactiveNotice', { ns: 'common', company });
-  }
-  if (hasErrorCode(error, EApiErrorCode.PartnerMerged)) return t('form.error.merged');
-  return t(getErrorTextKey(error), { ns: 'common' });
-};
+  tCommon: TFunction<'common'>,
+): string =>
+  hasErrorCode(error, EApiErrorCode.CompanyInactive) && error.status === CONFLICT
+    ? tCommon('company.inactiveNotice', { company })
+    : getPartnerErrorText(error, 'save', t, tCommon);

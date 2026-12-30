@@ -22,6 +22,7 @@ import {
   partnerMergeSuggestionMismatchFixture,
   partnerMergeSuggestionRejectedFixture,
   partnerMergeSuggestionSeenByOtherFixture,
+  passMillisecond,
   renderWithProviders,
   server,
   sessionUserFixture,
@@ -41,7 +42,7 @@ const TAX_CODE_WARNING =
   'Hai đối tác có mã số thuế khác nhau. Hãy xác minh và ghi nội dung xác minh trước khi gộp';
 const BLOCKED_TITLE =
   'Hai đối tác khác nhau ở ô Công ty trong nhóm hoặc Pháp nhân tương ứng nên không gộp được';
-const SUGGESTED_KEEP = 'Hệ thống chọn sẵn vì được tạo trước';
+const SUGGESTED_KEEP = 'Hệ thống chọn sẵn vì được thêm trước';
 const CHOOSE_KEEP = 'Chọn làm đối tác giữ lại';
 const SELECTED = 'Đang chọn';
 const FORBIDDEN = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
@@ -71,12 +72,14 @@ const expectNoDecision = (): void => {
 };
 
 /**
- * The compare page on the path the router gives it, under the error boundary of the app. In
- * Vietnamese by default: the tests quote design 4.9.
+ * The compare page on the path the router gives it, under the error boundary of the app, beside the
+ * list and the page of a partner it leads to. In Vietnamese by default: the tests quote design 4.9.
  */
 const renderAt = (route: string, locale: TLocale = 'vi') =>
   renderWithProviders(
     <Routes>
+      <Route element={null} path="catalogs/partners/merge-suggestions" />
+      <Route element={null} path="catalogs/partners/:id" />
       <Route
         element={<PartnerMergeSuggestionPage />}
         path="catalogs/partners/merge-suggestions/:suggestionId"
@@ -125,6 +128,8 @@ interface ICommandHandling {
   gate?: Promise<unknown>;
   /** The suggestion as read from the answer on: what the page finds when it reads it again. */
   after?: IPartnerMergeSuggestion;
+  /** Holds that reading until it resolves. */
+  reading?: Promise<unknown>;
 }
 
 /** A gate for `handleCommand`: the answer waits until `open` is called. */
@@ -136,7 +141,7 @@ const createGate = () => {
 /** Takes over `command` on any suggestion, and gives the bodies it is sent. */
 const handleCommand = (
   command: TCommand,
-  { answer, gate, after }: ICommandHandling = {},
+  { answer, gate, after, reading }: ICommandHandling = {},
 ): unknown[] => {
   const bodies: unknown[] = [];
   let isAnswered = false;
@@ -150,9 +155,11 @@ const handleCommand = (
   );
   if (after) {
     server.use(
-      http.get(`*/partner-merge-suggestions/${after.id}`, () =>
-        isAnswered ? HttpResponse.json(after) : undefined,
-      ),
+      http.get(`*/partner-merge-suggestions/${after.id}`, async () => {
+        if (!isAnswered) return undefined;
+        await reading;
+        return HttpResponse.json(after);
+      }),
     );
   }
   return bodies;
@@ -178,21 +185,51 @@ const confirmWith = async (code: string): Promise<void> => {
   await userEvent.click(screen.getByRole('button', { name: 'Confirm merge' }));
 };
 
-/** Opens the dialog "Not the same party", types `reason`, then clicks "Save". */
+const REJECT = 'Reject the suggestion';
+const REJECT_DIALOG = 'Reject the merge suggestion';
+
+/** Opens the dialog of "Not the same party", types `reason`, then rejects. */
 const rejectWith = async (reason: string): Promise<void> => {
   await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
   await userEvent.type(screen.getByLabelText('Reason'), reason);
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await userEvent.click(screen.getByRole('button', { name: REJECT }));
 };
 
+type TRouter = ReturnType<typeof renderAt>['router'];
+
+/** A merge that went through opens "Lịch sử gộp" of the partner kept (UC 4.9 step 7). */
+const expectLedTo = async (router: TRouter, keptId: string): Promise<void> =>
+  waitFor(() =>
+    expect(router.state.location).toMatchObject({
+      pathname: `/catalogs/partners/${keptId}`,
+      hash: '#merge-history',
+    }),
+  );
+
+/** What the corner of the screen says of pms-1 rejected (UC 4.9 3a). */
+const REJECTED =
+  'DT00131 and DT00125 are recorded as two partners. The system will not suggest this pair again by itself';
 const CHANGED_BY_OTHERS = 'Someone else changed this data. Reload the page';
+const DECIDED_BY_OTHERS = 'Someone else has just done this. Reload the page';
 const UNEXPECTED = 'Something went wrong. Please try again.';
+/** 4a: said once the suggestion was read again, and still waits. */
+const NOTHING_CHANGED = 'The merge failed and nothing changed. Try again';
 
 /** pms-1 as read once someone else merged it first. */
 const mergedByOthers: IPartnerMergeSuggestion = {
   ...partnerMergeSuggestionMergedFixture,
   id: 'pms-1',
 };
+
+/** The same, decided by the user of the page. */
+const byViewer = (suggestion: IPartnerMergeSuggestion): IPartnerMergeSuggestion => ({
+  ...suggestion,
+  decision: suggestion.decision && {
+    ...suggestion.decision,
+    decidedBy: { id: sessionUserFixture.id, name: sessionUserFixture.name },
+  },
+});
+const MISA_REMINDER = /^Remember to merge them in the MISA/;
 
 describe('PartnerMergeSuggestionPage', () => {
   it('compares the two partners for an accountant, keeping the one the system chose (design 4.9, S4)', async () => {
@@ -228,7 +265,10 @@ describe('PartnerMergeSuggestionPage', () => {
       within(impact).getByText('Dòng công nợ chỉ hiện với Kế toán, Kế toán trưởng'),
     ).toBeInTheDocument();
     expect(
-      within(impact).getByText(/^Bút toán điều chỉnh, hủy cho chứng từ đã ghi sổ/),
+      within(impact).getByText(
+        'Bút toán đã ghi sổ của đối tác bị gộp vẫn mang mã cũ cho tới khi bạn sửa ô đối tác. ' +
+          'Hãy sửa, hủy bút toán cần sửa trước khi gộp; sửa sau khi gộp thì chọn đối tác giữ lại ở ô đối tác',
+      ),
     ).toBeInTheDocument();
 
     expect(getCard('Xác nhận')).toBeInTheDocument();
@@ -623,11 +663,18 @@ describe('PartnerMergeSuggestionPage', () => {
         balances: [
           {
             company: { id: hoanLongFixture.id, code: hoanLongFixture.code, name: 'Hoàn Long' },
+            hasBalance: true,
             receivable: 15_000_000,
             payable: 0,
             unpostedVoucherCount: 2,
           },
-          { company: null, receivable: null, payable: null, unpostedVoucherCount: null },
+          {
+            company: null,
+            hasBalance: null,
+            receivable: null,
+            payable: null,
+            unpostedVoucherCount: null,
+          },
         ],
       },
       second: {
@@ -645,7 +692,7 @@ describe('PartnerMergeSuggestionPage', () => {
       'Phải thu 15.000.000 đ · 2 chứng từ chưa ghi sổ',
     );
     expect(getValueOf(minhAn, 'Công nợ hiện tại')).toBe(
-      'Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở công ty khác trong nhóm',
+      'Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở pháp nhân khác trong nhóm',
     );
     const vatTu = getCard('DT00125 Công ty TNHH Vật tư Minh An');
     expect(within(vatTu).getByText('Vietcombank · 0011004567890')).toBeInTheDocument();
@@ -655,7 +702,7 @@ describe('PartnerMergeSuggestionPage', () => {
   it('says what was merged into what, without the choice (plan §1.5)', async () => {
     await openSuggestion('pms-4');
 
-    expect(screen.getByText('Đã gộp')).toBeInTheDocument();
+    expect(screen.getByText('Đã xác nhận')).toBeInTheDocument();
     const outcome = screen.getByRole('status');
     expect(outcome).toHaveTextContent('Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ');
     expect(
@@ -692,7 +739,7 @@ describe('PartnerMergeSuggestionPage', () => {
     });
     await openSuggestion('pms-4');
 
-    expect(screen.getByText('Đã gộp')).toBeInTheDocument();
+    expect(screen.getByText('Đã xác nhận')).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
@@ -902,33 +949,32 @@ describe('PartnerMergeSuggestionPage', () => {
   });
 
   describe('confirming the merge (P0-T10.5)', () => {
-    it('merges, staying on the page, and reminds of MISA once (P0-T10-S1)', async () => {
+    it('US-04 H20 merges, then opens "Lịch sử gộp" of the partner kept (P0-T10-S1)', async () => {
       const bodies = handleCommand('confirm');
       const { router } = await openSuggestion('pms-1');
 
       await userEvent.type(screen.getByLabelText('Gõ mã đối tác bị gộp để xác nhận'), 'dt00131');
       await userEvent.click(screen.getByRole('button', { name: 'Xác nhận gộp' }));
 
-      const outcome = await screen.findByRole('status');
-      expect(outcome).toHaveTextContent(
-        'Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ',
-      );
-      expect(outcome).toHaveTextContent('Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125');
-      expect(
-        within(outcome).getByRole('link', { name: 'Mở DT00125 Công ty TNHH Vật tư Minh An' }),
-      ).toHaveAttribute('href', '/catalogs/partners/pt-125');
-      await waitFor(() => expect(outcome).toHaveFocus());
-      expect(screen.getByText('Đã gộp')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Xác nhận gộp' })).not.toBeInTheDocument();
-      expectNoDecision();
+      await expectLedTo(router, 'pt-125');
+      // What the page of the partner kept reminds of MISA with (QT-13.7 c).
+      expect(router.state.location.state).toMatchObject({
+        mergeDone: {
+          merged: { code: 'DT00131' },
+          kept: { code: 'DT00125' },
+          misaCompanies: [{ name: 'Hoàn Long' }],
+        },
+      });
+      const toast = screen.getByRole('status');
+      expect(toast).toHaveTextContent('Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ');
+      expect(toast).toHaveTextContent('Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125');
       // The code typed, as the API takes it; no note, the identities matching.
       expect(bodies).toStrictEqual([{ keepPartnerId: 'pt-125', typedCode: 'DT00131' }]);
-      expect(router.state.location.pathname).toBe(`${SUGGESTIONS_PATH}/pms-1`);
     });
 
     it('asks for the code of the other partner once the partner kept is switched (3c)', async () => {
       const bodies = handleCommand('confirm');
-      await openSuggestion('pms-1', 'en');
+      const { router } = await openSuggestion('pms-1', 'en');
       await userEvent.click(within(getCard('DT00131 Cty Minh An')).getByText('Keep this partner'));
 
       await confirmWith('DT00131');
@@ -939,13 +985,13 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.clear(screen.getByLabelText(CODE_LABEL));
       await confirmWith('DT00125');
 
-      expect(await screen.findByText('Merged')).toBeInTheDocument();
+      await expectLedTo(router, 'pt-131');
       expect(bodies).toStrictEqual([{ keepPartnerId: 'pt-131', typedCode: 'DT00125' }]);
     });
 
     it('sends the verification note, trimmed, when the tax codes differ (2a, 3b)', async () => {
       const bodies = handleCommand('confirm');
-      await openSuggestion('pms-2', 'en');
+      const { router } = await openSuggestion('pms-2', 'en');
 
       await confirmWith('DT00136');
 
@@ -955,7 +1001,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.type(screen.getByLabelText('Verification note'), '  Đã gọi điện xác minh  ');
       await userEvent.click(screen.getByRole('button', { name: 'Confirm merge' }));
 
-      expect(await screen.findByText('Merged')).toBeInTheDocument();
+      await expectLedTo(router, 'pt-126');
       expect(bodies).toStrictEqual([
         { keepPartnerId: 'pt-126', typedCode: 'DT00136', verificationNote: 'Đã gọi điện xác minh' },
       ]);
@@ -970,7 +1016,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
 
       expect(confirm).toBeDisabled();
-      expect(screen.getByRole('dialog', { name: 'Not the same party' })).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: REJECT_DIALOG })).toBeInTheDocument();
       expect(bodies).toHaveLength(0);
     });
 
@@ -982,12 +1028,105 @@ describe('PartnerMergeSuggestionPage', () => {
 
       const card = getCard('Confirm');
       const failure = await within(card).findByRole('alert');
-      expect(failure).toHaveTextContent('The merge failed and nothing changed. Try again');
+      await waitFor(() => expect(failure).toHaveTextContent(NOTHING_CHANGED));
       expectFocusAround(failure);
       expect(screen.getByLabelText(CODE_LABEL)).toHaveValue('DT00131');
       expect(within(card).getByRole('button', { name: 'Confirm merge' })).toBeEnabled();
       expect(within(card).getByRole('button', { name: 'Not the same party' })).toBeEnabled();
       expect(screen.getByText('Pending')).toBeInTheDocument();
+    });
+
+    it('does not say that nothing changed before the suggestion is read again (4a)', async () => {
+      handleCommand('confirm', {
+        answer: () => {
+          server.use(
+            http.get('*/partner-merge-suggestions/pms-1', refusal(EApiErrorCode.Internal, 500)),
+          );
+          return refusal(EApiErrorCode.Internal, 500)();
+        },
+      });
+      const { queryClient } = await openSuggestion('pms-1', 'en');
+
+      await confirmWith('DT00131');
+
+      const card = getCard('Confirm');
+      expect(await within(card).findByRole('alert')).toHaveTextContent(UNEXPECTED);
+      expect(screen.queryByText(/nothing changed/)).not.toBeInTheDocument();
+
+      answerSuggestion(partnerMergeSuggestionFixture);
+      await act(async () => queryClient.refetchQueries({ type: 'active' }));
+      await waitFor(() =>
+        expect(within(card).getByRole('alert')).toHaveTextContent(/nothing changed/),
+      );
+    });
+
+    it('tells the failure at once, but goes by no reading older than it (4a)', async () => {
+      const merge = createGate();
+      const reading = createGate();
+      handleCommand('confirm', {
+        answer: refusal(EApiErrorCode.Internal, 500),
+        gate: merge.promise,
+        after: partnerMergeSuggestionFixture,
+        reading: reading.promise,
+      });
+      const { queryClient } = await openSuggestion('pms-1', 'en');
+      await confirmWith('DT00131');
+      expect(await screen.findByRole('button', { name: 'Merging…' })).toBeDisabled();
+      await act(async () => queryClient.refetchQueries({ type: 'active' }));
+      await passMillisecond();
+
+      merge.open();
+
+      const card = getCard('Confirm');
+      expect(await within(card).findByRole('alert')).toHaveTextContent(UNEXPECTED);
+      expect(within(card).getByRole('button', { name: 'Confirm merge' })).toBeEnabled();
+      reading.open();
+      await waitFor(() =>
+        expect(within(card).getByRole('alert')).toHaveTextContent(NOTHING_CHANGED),
+      );
+    });
+
+    it('tells a merge that went through all the same as any other, MISA included', async () => {
+      handleCommand('confirm', {
+        answer: refusal(EApiErrorCode.Internal, 500),
+        after: byViewer(mergedByOthers),
+      });
+      await openSuggestion('pms-1', 'en');
+
+      await confirmWith('DT00131');
+
+      const outcome = await screen.findByRole('status');
+      expect(outcome).toHaveTextContent('Merged DT00131 into DT00125, moved 0 unposted vouchers');
+      expect(within(outcome).getByText(MISA_REMINDER)).toBeInTheDocument();
+      await waitFor(() => expect(outcome).toHaveFocus());
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('leaves the reminder of MISA to who merged the pair while the merge broke down', async () => {
+      handleCommand('confirm', {
+        answer: refusal(EApiErrorCode.Internal, 500),
+        after: mergedByOthers,
+      });
+      await openSuggestion('pms-1', 'en');
+
+      await confirmWith('DT00131');
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Merged DT00131 into DT00125');
+      expect(screen.queryByText(MISA_REMINDER)).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('drops why the merge failed once the card refuses the code typed itself (3c)', async () => {
+      handleCommand('confirm', { answer: refusal(EApiErrorCode.Internal, 500) });
+      await openSuggestion('pms-1', 'en');
+      await confirmWith('DT00131');
+      expect(await screen.findByText(/^The merge failed/)).toBeInTheDocument();
+
+      await userEvent.clear(screen.getByLabelText(CODE_LABEL));
+      await confirmWith('DT00130');
+
+      expect(await screen.findByText(/^This is not the code/)).toBeInTheDocument();
+      expect(screen.queryByText(/^The merge failed/)).not.toBeInTheDocument();
     });
 
     it.each([
@@ -1000,11 +1139,13 @@ describe('PartnerMergeSuggestionPage', () => {
       { answer: () => HttpResponse.json({}), text: UNEXPECTED, on: 'an answer of the wrong shape' },
     ])('does not say nothing changed on $on', async ({ answer, text }) => {
       handleCommand('confirm', { answer });
-      await openSuggestion('pms-1', 'en');
+      const { queryClient } = await openSuggestion('pms-1', 'en');
 
       await confirmWith('DT00131');
 
-      expect(await within(getCard('Confirm')).findByRole('alert')).toHaveTextContent(text);
+      const failure = await within(getCard('Confirm')).findByRole('alert');
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(failure).toHaveTextContent(text);
       expect(screen.queryByText(/nothing changed/)).not.toBeInTheDocument();
     });
 
@@ -1017,10 +1158,10 @@ describe('PartnerMergeSuggestionPage', () => {
 
       await confirmWith('DT00131');
 
-      const failure = await screen.findByRole('alert');
-      expect(failure).toHaveTextContent(CHANGED_BY_OTHERS);
+      expect(await screen.findByText('Confirmed')).toBeInTheDocument();
+      const failure = screen.getByRole('alert');
+      expect(failure).toHaveTextContent(DECIDED_BY_OTHERS);
       expectFocusAround(failure);
-      expect(screen.getByText('Merged')).toBeInTheDocument();
       expect(screen.getByRole('status')).toHaveTextContent(
         'Merged DT00131 into DT00125, moved 0 unposted vouchers',
       );
@@ -1038,7 +1179,10 @@ describe('PartnerMergeSuggestionPage', () => {
 
       await confirmWith('DT00131');
 
-      const failure = await screen.findByRole('alert');
+      await waitFor(() =>
+        expect(screen.queryByRole('region', { name: 'Confirm' })).not.toBeInTheDocument(),
+      );
+      const failure = screen.getByRole('alert');
       expect(failure).toHaveTextContent(
         'You do not have permission to do this. Contact your administrator',
       );
@@ -1057,8 +1201,8 @@ describe('PartnerMergeSuggestionPage', () => {
 
       await confirmWith('DT00131');
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(CHANGED_BY_OTHERS);
-      const outcome = screen.getByRole('status');
+      const outcome = await screen.findByRole('status');
+      expect(screen.getByRole('alert')).toHaveTextContent(CHANGED_BY_OTHERS);
       expect(outcome).toHaveTextContent('The partner was merged into DT00125');
       expect(
         within(outcome).getByRole('link', { name: 'Open DT00125 Công ty TNHH Vật tư Minh An' }),
@@ -1079,10 +1223,31 @@ describe('PartnerMergeSuggestionPage', () => {
 
       await confirmWith('DT00131');
 
-      expect(await within(getCard('Confirm')).findByRole('alert')).toHaveTextContent(
-        'This is not the code of the partner being merged. Type DT00199',
+      const failure = await within(getCard('Confirm')).findByRole('alert');
+      await waitFor(() =>
+        expect(failure).toHaveTextContent(
+          'This is not the code of the partner being merged. Type DT00199',
+        ),
       );
       expect(screen.getByLabelText(CODE_LABEL)).toHaveValue('');
+    });
+
+    it.each([
+      EApiErrorCode.PartnerMergeCodeMismatch,
+      EApiErrorCode.PartnerMergeVerificationRequired,
+    ])('says that the pair changed after %s, until the card shows how (3b, 3c)', async (code) => {
+      handleCommand('confirm', {
+        answer: refusal(code, 400),
+        after: partnerMergeSuggestionFixture,
+        reading: createGate().promise,
+      });
+      await openSuggestion('pms-1', 'en');
+
+      await confirmWith('DT00131');
+
+      expect(await within(getCard('Confirm')).findByRole('alert')).toHaveTextContent(
+        CHANGED_BY_OTHERS,
+      );
     });
 
     it('asks for the verification note when the server finds the identities differ (3b)', async () => {
@@ -1098,10 +1263,10 @@ describe('PartnerMergeSuggestionPage', () => {
       await confirmWith('DT00131');
 
       const card = getCard('Confirm');
-      expect(await within(card).findByRole('alert')).toHaveTextContent(
+      expect(await within(card).findByLabelText('Verification note')).toBeInTheDocument();
+      expect(within(card).getByRole('alert')).toHaveTextContent(
         'Enter a verification note before merging',
       );
-      expect(within(card).getByLabelText('Verification note')).toBeInTheDocument();
     });
 
     it('locks the merge when the server finds the pair differs in group company (2c)', async () => {
@@ -1117,13 +1282,15 @@ describe('PartnerMergeSuggestionPage', () => {
       expect(await within(card).findByRole('alert')).toHaveTextContent(
         'The two partners differ in Group company or Matching legal entity, so they cannot be merged. Make them the same before merging',
       );
-      expect(within(card).getByRole('button', { name: 'Confirm merge' })).toBeDisabled();
+      await waitFor(() =>
+        expect(within(card).getByRole('button', { name: 'Confirm merge' })).toBeDisabled(),
+      );
     });
 
     it('sends one merge on a double click, saying it is on its way', async () => {
       const gate = createGate();
       const bodies = handleCommand('confirm', { gate: gate.promise });
-      await openSuggestion('pms-1', 'en');
+      const { router } = await openSuggestion('pms-1', 'en');
       await userEvent.type(screen.getByLabelText(CODE_LABEL), 'DT00131');
 
       await userEvent.setup().dblClick(screen.getByRole('button', { name: 'Confirm merge' }));
@@ -1131,7 +1298,7 @@ describe('PartnerMergeSuggestionPage', () => {
       expect(await screen.findByRole('button', { name: 'Merging…' })).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Not the same party' })).toBeDisabled();
       gate.open();
-      expect(await screen.findByText('Merged')).toBeInTheDocument();
+      await expectLedTo(router, 'pt-125');
       expect(bodies).toHaveLength(1);
     });
 
@@ -1158,9 +1325,8 @@ describe('PartnerMergeSuggestionPage', () => {
       ).toBe('Cty Minh An');
       expect(screen.getByLabelText(CODE_LABEL)).toHaveValue('DT00131');
       gate.open();
-      expect(await within(getCard('Confirm')).findByRole('alert')).toHaveTextContent(
-        'The merge failed and nothing changed. Try again',
-      );
+      const failure = await within(getCard('Confirm')).findByRole('alert');
+      await waitFor(() => expect(failure).toHaveTextContent(NOTHING_CHANGED));
       expect(screen.getByLabelText(CODE_LABEL)).toHaveValue('DT00131');
       expect(within(minhAn).getByRole('radio')).toBeEnabled();
       expect(bodies).toStrictEqual([{ keepPartnerId: 'pt-125', typedCode: 'DT00131' }]);
@@ -1173,19 +1339,20 @@ describe('PartnerMergeSuggestionPage', () => {
     const isDialogOpen = (): boolean => document.querySelector('dialog[open]') !== null;
 
     /** On pms-1: a rejection fails after its dialog closed, and the card says why. */
-    const failRejectionAfterClosing = async (): Promise<void> => {
+    const failRejectionAfterClosing = async (): Promise<TRouter> => {
       const gate = createGate();
       handleCommand('reject', { answer: refusal(EApiErrorCode.Internal, 500), gate: gate.promise });
-      await openSuggestion('pms-1', 'en');
+      const { router } = await openSuggestion('pms-1', 'en');
       await rejectWith('Two companies, one trading name');
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'No' }));
       gate.open();
       expect(await within(getCard('Confirm')).findByRole('alert')).toHaveTextContent(UNEXPECTED);
+      return router;
     };
 
-    it('rejects with a reason and shows it, focused (P0-T10-S2)', async () => {
+    it('rejects with a reason, says so and goes back to the list (UC 4.9 3a, P0-T10-S2)', async () => {
       const bodies = handleCommand('reject');
-      await openSuggestion('pms-1', 'en');
+      const { router } = await openSuggestion('pms-1', 'en');
 
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
       expect(isDialogOpen()).toBe(true);
@@ -1193,15 +1360,11 @@ describe('PartnerMergeSuggestionPage', () => {
         screen.getByLabelText('Reason'),
         'Hai công ty khác nhau, trùng tên giao dịch',
       );
-      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await userEvent.click(screen.getByRole('button', { name: REJECT }));
 
-      const outcome = await screen.findByRole('status');
-      expect(outcome).toHaveTextContent('Reason for rejecting');
-      expect(outcome).toHaveTextContent('Hai công ty khác nhau, trùng tên giao dịch');
-      await waitFor(() => expect(outcome).toHaveFocus());
+      expect(await screen.findByText(REJECTED)).toBeVisible();
+      await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTIONS_PATH));
       expect(isDialogOpen()).toBe(false);
-      expect(screen.getByText('Rejected')).toBeInTheDocument();
-      expect(screen.queryByRole('region', { name: 'Confirm' })).not.toBeInTheDocument();
       expect(bodies).toStrictEqual([{ reason: 'Hai công ty khác nhau, trùng tên giao dịch' }]);
     });
 
@@ -1210,13 +1373,13 @@ describe('PartnerMergeSuggestionPage', () => {
       await openSuggestion('pms-1', 'en');
 
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Enter the reason for rejecting')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: REJECT }));
+      expect(await screen.findByText('Reason is missing. Enter Reason')).toBeInTheDocument();
       // Again from an empty dialog: the error of the first try is gone with it.
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'No' }));
       await rejectWith('   ');
 
-      expect(await screen.findByText('Enter the reason for rejecting')).toBeInTheDocument();
+      expect(await screen.findByText('Reason is missing. Enter Reason')).toBeInTheDocument();
       expect(isDialogOpen()).toBe(true);
       expect(bodies).toHaveLength(0);
     });
@@ -1227,18 +1390,37 @@ describe('PartnerMergeSuggestionPage', () => {
 
       await rejectWith('Two companies, one trading name');
 
-      const dialog = screen.getByRole('dialog', { name: 'Not the same party' });
+      const dialog = screen.getByRole('dialog', { name: REJECT_DIALOG });
       const failure = await within(dialog).findByRole('alert');
       expect(failure).toHaveTextContent(UNEXPECTED);
       expectFocusAround(failure);
       // Told once, where it happened: the card behind the dialog does not say it too.
       expect(within(getCard('Confirm')).queryByRole('alert')).not.toBeInTheDocument();
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
       expect(screen.queryByText(UNEXPECTED)).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
       expect(
-        within(screen.getByRole('dialog', { name: 'Not the same party' })).queryByRole('alert'),
+        within(screen.getByRole('dialog', { name: REJECT_DIALOG })).queryByRole('alert'),
       ).not.toBeInTheDocument();
+    });
+
+    it('gives the code to look a failure up by (MSG-CHUNG-33)', async () => {
+      handleCommand('reject', {
+        answer: () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.Internal, message: 'Boom', requestId: 'req-4f2a' },
+            { status: 500 },
+          ),
+      });
+      await openSuggestion('pms-1');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Không phải một đối tượng' }));
+      await userEvent.type(screen.getByLabelText('Lý do'), 'Hai công ty khác nhau');
+      await userEvent.click(screen.getByRole('button', { name: 'Từ chối đề xuất' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Hệ thống gặp lỗi, mã tra cứu req-4f2a. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+      );
     });
 
     it('shows in the card, focused, why a rejection failed after the dialog closed', async () => {
@@ -1247,7 +1429,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await openSuggestion('pms-1', 'en');
 
       await rejectWith('Two companies, one trading name');
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'No' }));
 
       const card = getCard('Confirm');
       expect(within(card).getByRole('button', { name: 'Confirm merge' })).toBeDisabled();
@@ -1266,52 +1448,63 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
 
       // The card told the failure: the new try starts without it, in the dialog or anywhere else.
-      const dialog = screen.getByRole('dialog', { name: 'Not the same party' });
+      const dialog = screen.getByRole('dialog', { name: REJECT_DIALOG });
       expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.queryByText(UNEXPECTED)).not.toBeInTheDocument();
     });
 
     it('drops a rejection that failed once it closed when the merge goes through', async () => {
-      await failRejectionAfterClosing();
+      const router = await failRejectionAfterClosing();
 
       await confirmWith('DT00131');
 
-      const outcome = await screen.findByRole('status');
-      expect(outcome).toHaveTextContent('Merged DT00131 into DT00125');
-      await waitFor(() => expect(outcome).toHaveFocus());
+      await expectLedTo(router, 'pt-125');
+      expect(screen.getByRole('status')).toHaveTextContent('Merged DT00131 into DT00125');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('shows a rejection that went through after the dialog closed, focused', async () => {
+    it('goes back to the list too when the dialog closed before the rejection went through', async () => {
       const gate = createGate();
       handleCommand('reject', { gate: gate.promise });
-      await openSuggestion('pms-1', 'en');
+      const { router } = await openSuggestion('pms-1', 'en');
 
       await rejectWith('Two companies, one trading name');
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'No' }));
+      expect(router.state.location.pathname).toBe(`${SUGGESTIONS_PATH}/pms-1`);
       gate.open();
 
-      const outcome = await screen.findByRole('status');
-      expect(outcome).toHaveTextContent('Two companies, one trading name');
-      await waitFor(() => expect(outcome).toHaveFocus());
-      expect(screen.getByText('Rejected')).toBeInTheDocument();
-      expect(screen.queryByRole('region', { name: 'Confirm' })).not.toBeInTheDocument();
+      expect(await screen.findByText(REJECTED)).toBeVisible();
+      await waitFor(() => expect(router.state.location.pathname).toBe(SUGGESTIONS_PATH));
     });
 
     it('drops a merge that failed once the suggestion is rejected', async () => {
+      const gate = createGate();
       handleCommand('confirm', { answer: refusal(EApiErrorCode.Internal, 500) });
-      handleCommand('reject');
+      handleCommand('reject', { gate: gate.promise });
       await openSuggestion('pms-1', 'en');
       await confirmWith('DT00131');
-      expect(await within(getCard('Confirm')).findByRole('alert')).toHaveTextContent(
-        'The merge failed and nothing changed. Try again',
-      );
+      expect(await screen.findByText(NOTHING_CHANGED)).toBeInTheDocument();
 
       await rejectWith('Two companies, one trading name');
 
-      const outcome = await screen.findByRole('status');
-      expect(outcome).toHaveTextContent('Two companies, one trading name');
-      await waitFor(() => expect(outcome).toHaveFocus());
+      // Gone as the rejection is sent, not only with the page.
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+      expect(getCard('Confirm')).toBeInTheDocument();
+      gate.open();
+      expect(await screen.findByText(REJECTED)).toBeVisible();
+    });
+
+    it('shows the suggestion rejected, with no failure, when that went through all the same', async () => {
+      handleCommand('reject', {
+        answer: refusal(EApiErrorCode.Internal, 500),
+        after: byViewer({ ...partnerMergeSuggestionRejectedFixture, id: 'pms-1' }),
+      });
+      await openSuggestion('pms-1', 'en');
+
+      await rejectWith('Two companies, one trading name');
+
+      expect(await screen.findByText('Rejected')).toBeInTheDocument();
+      expect(isDialogOpen()).toBe(false);
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
@@ -1324,11 +1517,11 @@ describe('PartnerMergeSuggestionPage', () => {
 
       await rejectWith('Two companies, one trading name');
 
-      const failure = await screen.findByRole('alert');
-      expect(failure).toHaveTextContent(CHANGED_BY_OTHERS);
-      expectFocusAround(failure);
+      expect(await screen.findByText('Confirmed')).toBeInTheDocument();
       expect(isDialogOpen()).toBe(false);
-      expect(screen.getByText('Merged')).toBeInTheDocument();
+      const failure = screen.getByRole('alert');
+      expect(failure).toHaveTextContent(DECIDED_BY_OTHERS);
+      expectFocusAround(failure);
     });
 
     it('does not open the dialog again by itself when the card comes back', async () => {
@@ -1338,10 +1531,10 @@ describe('PartnerMergeSuggestionPage', () => {
       });
       const { queryClient } = await openSuggestion('pms-1', 'en');
       await rejectWith('Two companies, one trading name');
-      expect(await screen.findByRole('alert')).toHaveTextContent(
+      await waitFor(() => expect(isDialogOpen()).toBe(false));
+      expect(screen.getByRole('alert')).toHaveTextContent(
         'You do not have permission to do this. Contact your administrator',
       );
-      expect(isDialogOpen()).toBe(false);
       // The role is given back meanwhile: the page reads the suggestion again.
       answerSuggestion(partnerMergeSuggestionFixture);
 
@@ -1360,18 +1553,18 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Not the same party' }));
       await userEvent.type(screen.getByLabelText('Reason'), 'Two companies, one trading name');
 
-      await userEvent.setup().dblClick(screen.getByRole('button', { name: 'Save' }));
+      await userEvent.setup().dblClick(screen.getByRole('button', { name: REJECT }));
 
       expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
       gate.open();
-      expect(await screen.findByText('Rejected')).toBeInTheDocument();
+      expect(await screen.findByText(REJECTED)).toBeInTheDocument();
       expect(bodies).toHaveLength(1);
     });
 
     it('opens no dialog on a click right after the merge is sent', async () => {
       const gate = createGate();
       const bodies = handleCommand('confirm', { gate: gate.promise });
-      await openSuggestion('pms-1', 'en');
+      const { router } = await openSuggestion('pms-1', 'en');
       await userEvent.type(screen.getByLabelText(CODE_LABEL), 'DT00131');
 
       // The second click lands before the page learns that the merge is on its way, while "Not the
@@ -1384,15 +1577,16 @@ describe('PartnerMergeSuggestionPage', () => {
       expect(await screen.findByRole('button', { name: 'Merging…' })).toBeDisabled();
       expect(isDialogOpen()).toBe(false);
       gate.open();
-      expect(await screen.findByText('Merged')).toBeInTheDocument();
+      await expectLedTo(router, 'pt-125');
       expect(bodies).toHaveLength(1);
     });
   });
 
-  describe('opened by "Tạo đề xuất" for a pair already waiting (S2-T8, UC 4.9 1d)', () => {
+  describe('opened by "Thêm đề xuất" for a pair already waiting (S2-T8, UC 4.9 1d)', () => {
     const EXISTING = { mergeSuggestionNotice: 'existing' };
     const EXISTING_TO_DECIDE = 'Cặp này đã có đề xuất gộp đang chờ xác nhận. Hãy xử lý đề xuất đó';
-    const EXISTING_TO_WAIT = 'Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận';
+    const EXISTING_TO_WAIT =
+      'Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận. Hãy chờ kế toán xử lý';
 
     /**
      * The compare page as the dialog "Đề xuất gộp" opens it, from the page of DT00131: the
@@ -1449,7 +1643,7 @@ describe('PartnerMergeSuggestionPage', () => {
     it('says nothing of it once the suggestion is decided', async () => {
       await openFromSuggestDialog('pms-4', EXISTING);
 
-      expect(screen.getByText('Đã gộp')).toBeInTheDocument();
+      expect(screen.getByText('Đã xác nhận')).toBeInTheDocument();
       expect(screen.queryByText(EXISTING_TO_DECIDE)).not.toBeInTheDocument();
       expect(screen.queryByText(EXISTING_TO_WAIT)).not.toBeInTheDocument();
     });

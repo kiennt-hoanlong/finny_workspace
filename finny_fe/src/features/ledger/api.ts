@@ -1,18 +1,28 @@
 import { apiClient, apiNamedFileClient } from '@/lib';
 
-import { accountLedgerSchema, partyBalancesSchema, trialBalanceSchema } from './schemas';
+import {
+  accountLedgerPrintSchema,
+  accountLedgerSchema,
+  partyBalancesPrintSchema,
+  partyBalancesSchema,
+  trialBalancePrintSchema,
+  trialBalanceSchema,
+} from './schemas';
 
 import type {
   IAccountLedger,
+  IAccountLedgerPrint,
   IPartyBalanceQuery,
   IPartyBalances,
+  IPartyBalancesPrint,
   ITrialBalance,
+  ITrialBalancePrint,
   ITrialBalanceQuery,
 } from '@finny/shared';
 
 import type { INamedFile } from '@/lib';
 
-import type { TAccountLedgerRequest } from './types';
+import type { TAccountLedgerExportRequest, TAccountLedgerRequest } from './types';
 
 const TRIAL_BALANCE_PATH = '/ledger/trial-balance';
 const PARTY_BALANCES_PATH = '/ledger/party-balances';
@@ -29,7 +39,7 @@ const toQueryString = (query: Record<string, string | boolean | undefined>): str
 };
 
 /**
- * An export takes the filters of its table in the query string, as the table itself does. The
+ * An export or a print takes the filters of its table in the query string, as the table itself does. The
  * body is empty JSON: this app's server only passes on a write that says it is JSON.
  */
 const EXPORT_REQUEST = { method: 'POST', body: '{}' } satisfies RequestInit;
@@ -59,13 +69,40 @@ export const getPartyBalances = async (
     signal,
   });
 
+// "In" (UC 4.7 bước 7, UC 4.8 bước 7): a ledger or a table under the filters on screen. Each print is
+// a line of the audit log, so a failed call is never sent again on its own.
+
+export const printAccountLedger = async ({
+  accountId,
+  ...query
+}: TAccountLedgerExportRequest): Promise<IAccountLedgerPrint> =>
+  apiClient(
+    `${accountLedgerPath(accountId)}/prints${toQueryString(query)}`,
+    accountLedgerPrintSchema,
+    EXPORT_REQUEST,
+  );
+
+export const printTrialBalance = async (query: ITrialBalanceQuery): Promise<ITrialBalancePrint> =>
+  apiClient(
+    `${TRIAL_BALANCE_PATH}/prints${toQueryString({ ...query })}`,
+    trialBalancePrintSchema,
+    EXPORT_REQUEST,
+  );
+
+export const printPartyBalances = async (query: IPartyBalanceQuery): Promise<IPartyBalancesPrint> =>
+  apiClient(
+    `${PARTY_BALANCES_PATH}/prints${toQueryString({ ...query })}`,
+    partyBalancesPrintSchema,
+    EXPORT_REQUEST,
+  );
+
 // 5.5: the Excel file of a table under the filters on screen. The server writes the file, names
 // it and logs the export, so a failed call is never sent again on its own.
 
 export const exportAccountLedger = async ({
   accountId,
   ...query
-}: TAccountLedgerRequest): Promise<INamedFile> =>
+}: TAccountLedgerExportRequest): Promise<INamedFile> =>
   apiNamedFileClient(
     `${accountLedgerPath(accountId)}/export${toQueryString(query)}`,
     EXPORT_REQUEST,

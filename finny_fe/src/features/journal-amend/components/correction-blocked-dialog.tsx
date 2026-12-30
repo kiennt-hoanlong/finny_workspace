@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { journalEntryPath, useJournalIssueText } from '@/features/journal';
+import { journalEntryPath, PayHolderLink } from '@/features/journal';
 import {
   Button,
   buttonVariants,
@@ -13,9 +13,10 @@ import {
   LockIcon,
 } from '@mindra-ui';
 
-import { formatCorrectionBlocker, readPendingReversalId } from './correction-blocker-text';
+import { readPendingReversalId } from './correction-blocker-text';
 import styles from './correction.module.css';
 import { useCorrectionErrorText } from './use-correction-error-text';
+import { useCorrectionIssueText } from './use-correction-issue-text';
 
 import type { ICorrectionRefusal } from './use-correction-gate';
 
@@ -25,27 +26,23 @@ interface ICorrectionBlockedDialogProps {
   onClose: () => void;
 }
 
-/** One sentence for each reason the server gave, in its order, or the one of the failure. */
-const useRefusalTexts = (
+/** The reason the server gave, one at a time (UC 4.5: 1b, then 1c), or the failure to ask it. */
+const useRefusalText = (
   { correction, blockers, error }: ICorrectionRefusal,
   entryNumber: string,
-) => {
+): string => {
   const { t } = useTranslation('journalAmend');
-  const describe = useJournalIssueText();
+  const sayIssue = useCorrectionIssueText({ correction, entryNumber });
   const sayError = useCorrectionErrorText();
-  const texts = blockers.map(
-    (blocker) =>
-      formatCorrectionBlocker(t, blocker, { correction, entryNumber }) ??
-      describe(blocker) ??
-      t('blocker.unknown', { verb: t(`verb.${correction}`) }),
-  );
-  if (texts.length > 0) return texts;
-  return [sayError(error) ?? t('blocker.unknown', { verb: t(`verb.${correction}`) })];
+  const [blocker] = blockers;
+  if (blocker) return sayIssue(blocker);
+  return sayError(error) ?? t('blocker.unknown', { verb: t(`verb.${correction}`) });
 };
 
 /**
  * The lock box (Figma 1475:219531, 1475:219825): why "Sửa", "Hủy bút toán" or "Ghi đảo" cannot be
- * done now, and "Đóng". A reversal waiting as a draft (UC 4.5, 1e) is one click away.
+ * done now, and "Đóng". What stands in the way is one click away: a draft reversal left from before
+ * v0.4.0, or the entry that pays the employee of the original by now.
  */
 export const CorrectionBlockedDialog = ({
   refusal,
@@ -53,7 +50,7 @@ export const CorrectionBlockedDialog = ({
   onClose,
 }: ICorrectionBlockedDialogProps) => {
   const { t } = useTranslation('journalAmend');
-  const texts = useRefusalTexts(refusal, entryNumber);
+  const text = useRefusalText(refusal, entryNumber);
   const pendingReversalId = readPendingReversalId(refusal.blockers);
 
   return (
@@ -61,11 +58,7 @@ export const CorrectionBlockedDialog = ({
       <DialogHeader>
         <LockIcon className={styles.lock} size={20} />
         <DialogTitle>{t(`blocked.title.${refusal.correction}`)}</DialogTitle>
-        <DialogDescription className={styles.reasons}>
-          {texts.map((text) => (
-            <span key={text}>{text}</span>
-          ))}
-        </DialogDescription>
+        <DialogDescription>{text}</DialogDescription>
       </DialogHeader>
       <DialogFooter className={styles.footer}>
         {pendingReversalId ? (
@@ -76,6 +69,7 @@ export const CorrectionBlockedDialog = ({
             {t('blocked.openReversal')}
           </Link>
         ) : null}
+        <PayHolderLink issues={refusal.blockers} />
         <Button onClick={onClose} variant="outline">
           {t('blocked.close')}
         </Button>

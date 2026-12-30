@@ -1,12 +1,16 @@
 import { IUpdatePartnerGroupInput } from '@finny/shared';
-import { ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiPropertyOptional, IntersectionType, PartialType, PickType } from '@nestjs/swagger';
 import { IsBoolean } from 'class-validator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
+import { ExpectedVersionDto } from '../../../common/dto/expected-version.dto';
 import { CreatePartnerGroupDto } from './create-partner-group.dto';
 
-/** Every field may be left out; none of them takes `null`. */
+/** The name or the flag may be left out; neither takes `null`. A code sent along is refused. */
 export class UpdatePartnerGroupDto
-  extends PartialType(CreatePartnerGroupDto, { skipNullProperties: false })
+  extends IntersectionType(
+    PartialType(PickType(CreatePartnerGroupDto, ['name']), { skipNullProperties: false }),
+    ExpectedVersionDto,
+  )
   implements IUpdatePartnerGroupInput
 {
   @ApiPropertyOptional({

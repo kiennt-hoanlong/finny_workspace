@@ -104,6 +104,18 @@ describe('useDismiss', () => {
     expect(isNotPrevented).toBe(false);
   });
 
+  it('stays open on an Escape that a control inside took for itself', () => {
+    const onDismiss = vi.fn();
+    render(
+      // A Lookup does so to close its list.
+      <div onKeyDown={(event) => event.preventDefault()} role="presentation">
+        <Harness isOpen onDismiss={onDismiss} />
+      </div>,
+    );
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Trong menu' }), { key: 'Escape' });
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+
   it('leaves Escape to the popup opened last, then to the one under it', () => {
     const onDismiss = vi.fn();
     const { rerender } = render(<NestedHarness isInnerOpen={false} onDismiss={onDismiss} />);

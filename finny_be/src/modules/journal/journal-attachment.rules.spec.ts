@@ -58,6 +58,15 @@ describe('isMissingAttachment (QT-11, QT-68, QT-70)', () => {
       },
       [],
     ],
+    [
+      'an entry of a file of the old books, whatever asks for it (UC 4.17)',
+      {
+        origin: EJournalEntryOrigin.EntryImport,
+        isFileAskedByDocumentType: true,
+        lines: [SENSITIVE_LINE, CONTRACT_LINE],
+      },
+      [],
+    ],
   ])('%s', (_case, overrides, reasons) => {
     const check = compose(overrides);
 

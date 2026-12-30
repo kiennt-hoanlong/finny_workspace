@@ -7,6 +7,7 @@ import { useReconciliationRunsQuery } from '../hooks';
 import { toRunListQuery } from '../search-params';
 import { useReconciliationParams } from '../use-reconciliation-params';
 import { useRunDetail } from '../use-run-detail';
+import { OpenRunNotice } from './open-run-notice';
 import styles from './reconciliation.module.css';
 import { RunDetail } from './run-detail';
 import { RunFilters } from './run-filters';
@@ -22,8 +23,9 @@ interface IRunsTabProps extends IScreenStates {
 }
 
 /**
- * The tab "Lượt đối soát" (Figma 736:356150, 745:27015): the notice, the filters, the runs, then
- * the run chosen. Without `run` in the URL the newest run of the list is the one chosen.
+ * The tab "Lượt đối soát" (Figma 1665:232935, 1665:233177): what a recalculation says, the filters,
+ * the yellow line of a run with open lines, the runs, then the run chosen. Without `run` in the URL
+ * the newest run of the list is the one chosen.
  */
 export const RunsTab = ({ loading, renderError, recalculation }: IRunsTabProps) => {
   const { t } = useTranslation('reconciliation');
@@ -51,6 +53,7 @@ export const RunsTab = ({ loading, renderError, recalculation }: IRunsTabProps) 
     <>
       <ScreenCallout recalculation={recalculation} run={detail.run} />
       <RunFilters />
+      <OpenRunNotice shownRun={detail.run} />
       {runsQuery.isPending ? loading : null}
       {runsQuery.isError ? renderError(toErrorStateProps(runsQuery.error, retryRuns)) : null}
       {runsQuery.data ? (

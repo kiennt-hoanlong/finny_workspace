@@ -53,7 +53,7 @@ describe('PartnerMergeSuggestionsLabel', () => {
     answerSuggestions(countPage(1234));
     renderWithProviders(<PartnerMergeSuggestionsLabel />, { locale: 'vi' });
 
-    expect(await screen.findByText('Đề xuất gộp (1.234)')).toBeInTheDocument();
+    expect(await screen.findByText('Danh sách đề xuất gộp (1.234)')).toBeInTheDocument();
   });
 
   it('shows the plain title while counting', async () => {

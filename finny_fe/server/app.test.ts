@@ -12,7 +12,7 @@ import {
 } from '@finny/shared';
 import { delay, http, HttpResponse } from 'msw';
 
-import { OWN_UPLOAD_HEADER } from '@/lib/endpoints';
+import { FILE_UPLOAD_PATHS, OWN_UPLOAD_HEADER } from '@/lib/endpoints';
 import { server } from '@/test-utils/msw';
 
 import { createApp } from './app';
@@ -22,6 +22,8 @@ vi.mock('./logger', () => ({ logger: { error: vi.fn() } }));
 const app = createApp();
 const API = process.env.API_URL;
 const COMPANY_ID = '0b9f4a52-6c1d-4e7a-9a3b-2f5d8c7e1a90';
+/** Past the BACKEND_TIMEOUT_MS of the tests, and far from what the long routes may take. */
+const LATE_ANSWER_MS = 600;
 const user = {
   id: 'u-1',
   name: 'Demo',
@@ -518,6 +520,24 @@ describe('/api/backend/*', () => {
     });
   });
 
+  it('waits longer for the two catch-up imports than for the other routes', async () => {
+    const answerLate = async () => {
+      await delay(LATE_ANSWER_MS);
+      return HttpResponse.json({ success: true, data: {} });
+    };
+    server.use(
+      http.post(`${API}/entry-imports/checks/:id/review`, answerLate),
+      http.post(`${API}/payroll-imports/:id/post`, answerLate),
+      http.post(`${API}/entry-imports-other`, answerLate),
+    );
+    const responses = await Promise.all([
+      post('/api/backend/entry-imports/checks/1/review'),
+      post('/api/backend/payroll-imports/1/post'),
+      post('/api/backend/entry-imports-other'),
+    ]);
+    expect(responses.map(({ status }) => status)).toEqual([200, 200, 504]);
+  });
+
   it.each(['/api/backend/auth/login', '/api/backend/AUTH/login', '/api/backend/%61uth/refresh'])(
     'does not expose the session endpoints of the backend (%s)',
     async (path) => {
@@ -623,12 +643,7 @@ describe('/api/backend/*', () => {
       expect(received).toEqual({ name: 'hop-dong.pdf', bytes });
     });
 
-    it.each([
-      '/fiscal-years/attachments/upload',
-      '/cash-sources/attachments/upload',
-      '/approvals/attachments/upload',
-      '/accounting-regulations/attachments/upload',
-    ])('reaches the backend at the upload route %s of a FIN-02 or FIN-21 form', async (route) => {
+    it.each(FILE_UPLOAD_PATHS)('reaches the backend at the upload route %s', async (route) => {
       let received: string | null = null;
       server.use(
         http.post(`${API}${route}`, async ({ request }) => {

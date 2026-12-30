@@ -5,7 +5,7 @@ import { formatVnDate } from '@/lib';
 import { cn, DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
 
 import { getPartnerMergeSuggestionPath } from '../config';
-import { formatPartnerLabel, formatPartnerMergeBasis } from '../format';
+import { formatPartnerLabel, formatPartnerMergeSignals } from '../format';
 import { PartnerMergeSuggestionStatusBadge } from './partner-merge-suggestion-status-badge';
 import styles from './partner-merge-suggestion-table.module.css';
 
@@ -36,7 +36,7 @@ const PartnerMergeSuggestionTableRow = ({
   const path = getPartnerMergeSuggestionPath(suggestion.id);
   const first = formatPartnerLabel(suggestion.first);
   const second = formatPartnerLabel(suggestion.second);
-  const basis = formatPartnerMergeBasis(suggestion, t);
+  const basis = formatPartnerMergeSignals(suggestion, t);
   const origin = t(`merge.origin.${suggestion.origin}`);
   // Nobody: the system scan made it (plan §1.5).
   const createdBy =

@@ -1,17 +1,17 @@
 import { EAuditModule, EPartnerStatus, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
-import { Navigate } from 'react-router';
 
 import { PageTitle } from '@/components/common';
 import { PermissionGate } from '@/features/access';
 import {
   EditPartnerForm,
-  getPartnerPath,
   PartnerBreadcrumb,
   usePartnerWriteRefusalTitle,
 } from '@/features/partner';
+import { useHasUnsavedChanges } from '@/lib';
 import { cn } from '@mindra-ui';
 
+import { PartnerDetailPage } from './partner-detail-page';
 import { PartnerLoader } from './partner-loader';
 import styles from './partner-page.module.css';
 
@@ -27,31 +27,31 @@ import type { IPartner } from '@finny/shared';
 export const EditPartnerPage = () => {
   const { t } = useTranslation('partner');
   const refusalTitle = usePartnerWriteRefusalTitle();
+  const isTyped = useHasUnsavedChanges();
 
   const renderPage = (partner: IPartner) => {
-    // A merged partner can no longer change: its own page says where it went.
-    if (partner.status === EPartnerStatus.Merged) {
-      return <Navigate replace to={getPartnerPath(partner.id)} />;
+    // UC 4.2 S2a: no form for a merged partner, whose page says why and where to do it instead.
+    // Merged while someone types, the form keeps what they typed: "Lưu" then says the same.
+    if (partner.status === EPartnerStatus.Merged && !isTyped) {
+      return <PartnerDetailPage asked="save" />;
     }
     return (
       <section className={styles.page}>
+        <PageTitle title={t('form.editTitle')} />
         <PartnerBreadcrumb current={t('form.editTitle')} />
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{t('form.editTitle')}</h1>
-        <EditPartnerForm partner={partner} />
+        <EditPartnerForm key={partner.id} partner={partner} />
       </section>
     );
   };
 
   return (
-    <>
-      <PageTitle title={t('form.editTitle')} />
-      <PermissionGate
-        action={EPermissionAction.Update}
-        module={EAuditModule.Fin03}
-        refusalTitle={refusalTitle}
-      >
-        <PartnerLoader>{renderPage}</PartnerLoader>
-      </PermissionGate>
-    </>
+    <PermissionGate
+      action={EPermissionAction.Update}
+      module={EAuditModule.Fin03}
+      refusalTitle={refusalTitle}
+    >
+      <PartnerLoader>{renderPage}</PartnerLoader>
+    </PermissionGate>
   );
 };

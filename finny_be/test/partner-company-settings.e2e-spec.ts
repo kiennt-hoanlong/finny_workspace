@@ -15,6 +15,7 @@ import { createCompany, grantRole, ICompanyActor, registerAt } from './support/a
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { addAccount } from './support/journal-books';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   createPartnerMergeSuggestionResultSchema,
@@ -32,6 +33,7 @@ const valuesSchema = z.strictObject({
 
 const settingSchema = z.strictObject({
   company: z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() }),
+  isCompanyActive: z.boolean(),
   saved: valuesSchema.nullable(),
   updatedAt: z.iso.datetime().nullable(),
   applied: valuesSchema.extend({
@@ -121,6 +123,29 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     ]);
   });
 
+  it('offers the accounts in use at the company of the row, to who may save it (Bảng 4.7)', async () => {
+    await addAccount(app, '331', { type: 'LIABILITY' });
+    const { id: receivableId } = await addAccount(app, '131', {});
+    const ownBy = ({ id }: IWorkingCompany) => ({
+      level: 2,
+      parent: { connect: { id: receivableId } },
+      company: { connect: { id } },
+    });
+    await addAccount(app, '1311', ownBy(mindra));
+    await addAccount(app, '1312', ownBy(hoanLong));
+    await addAccount(app, '1388', { status: 'INACTIVE' });
+    const accountsAt = (actor: ICompanyActor, { id }: IWorkingCompany) =>
+      app.api.get(`/partners/${partner.id}/company-settings/${id}/accounts`, as(actor));
+
+    const offered = z
+      .array(z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() }))
+      .parse((await accountsAt(director, mindra)).data);
+
+    expect(offered.map(({ code }) => code)).toEqual(['131', '1311', '331']);
+    // A manager there, who may not save the row.
+    expect((await accountsAt(director, hoanLong)).code).toBe(EApiErrorCode.PermissionDenied);
+  });
+
   it('saves the setting of a company with the cell held there, and logs it (UC 4.7)', async () => {
     const reply = await put(director, mindra, {
       receivableAccountCode: '1311',
@@ -131,6 +156,7 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     expect(reply.status).toBe(200);
     expect(settingSchema.parse(reply.data)).toEqual({
       company: { id: mindra.id, code: 'MD', name: 'Công ty Mindra' },
+      isCompanyActive: true,
       updatedAt: expect.any(String) as string,
       saved: {
         receivableAccountCode: '1311',
@@ -156,7 +182,7 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
       (
         await put(director, mindra, {
           receivableAccountCode: '1311',
-          creditLimit: '500000000.00',
+          creditLimit: '0500000000',
           receivableCreditDays: 45,
         })
       ).status,
@@ -206,6 +232,7 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
       payableCreditDays: null,
     };
     expect((await put(director, mindra, saved)).status).toBe(200);
+    const other = await create({ code: 'DT00141', name: 'Công ty Giấy An Phát' });
     await app.prisma.company.update({
       where: { id: mindra.id },
       data: { status: ECompanyStatus.Inactive },
@@ -215,9 +242,10 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     const refused = await put(director, mindra, { ...saved, receivableCreditDays: 60 });
 
     expect(rows).toMatchObject([
-      { company: { code: 'HL' }, saved: null, canUpdate: false },
+      { company: { code: 'HL' }, isCompanyActive: true, saved: null, canUpdate: false },
       {
         company: { code: 'MD' },
+        isCompanyActive: false,
         saved,
         applied: { ...saved, payableAccountCode: '331' },
         canUpdate: false,
@@ -225,6 +253,11 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     ]);
     expect([refused.status, refused.code]).toEqual([409, EApiErrorCode.CompanyInactive]);
     expect(await settingsOf(director)).toEqual(rows);
+    // Its row is there as well when it never saved anything (step 1).
+    expect(await settingsOf(director, other)).toMatchObject([
+      { company: { code: 'HL' }, isCompanyActive: true },
+      { company: { code: 'MD' }, isCompanyActive: false, saved: null, canUpdate: false },
+    ]);
   });
 
   it('saves nothing over a setting someone saved after the page read it (FIN-03 mục 6)', async () => {
@@ -238,7 +271,7 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
     });
 
     expect(first.status).toBe(200);
-    expect([second.status, second.code]).toEqual([409, EApiErrorCode.ChangedSinceRead]);
+    expect([second.status, second.code]).toEqual([409, EApiErrorCode.RecordChangedByYou]);
     const saved = settingSchema.parse(first.data);
     expect(saved.saved?.creditLimit).toBe('1000');
     const emptied = await put(accountant, hoanLong, { expectedUpdatedAt: saved.updatedAt });
@@ -248,7 +281,7 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
       creditLimit: '3000',
       expectedUpdatedAt: saved.updatedAt,
     });
-    expect([again.status, again.code]).toEqual([409, EApiErrorCode.ChangedSinceRead]);
+    expect([again.status, again.code]).toEqual([409, EApiErrorCode.RecordChangedByYou]);
     // Left out, nothing is checked.
     expect((await put(accountant, hoanLong, { creditLimit: '4000' })).status).toBe(200);
     await expect(settingsOf(accountant)).resolves.toMatchObject([
@@ -265,10 +298,15 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
         { receivableAccountCode: '331' },
         { payableAccountCode: '1311' },
         { creditLimit: '-1' },
-        { creditLimit: '1.234' },
+        { creditLimit: '1000.5' },
+        { creditLimit: '1000000000000000' },
         { payableCreditDays: -1 },
+        { payableCreditDays: 1.5 },
       ]),
-    ).toEqual([400, 400, 400, 400, 400]);
+    ).toEqual([400, 400, 400, 400, 400, 400, 400]);
+    // UC 4.7 3e: whole đồng, 15 digits at most.
+    const largest = await put(accountant, hoanLong, { creditLimit: '999999999999999' });
+    expect(settingSchema.parse(largest.data).saved?.creditLimit).toBe('999999999999999');
     const administrator = await registerAt(app, hoanLong, [
       CompanyRole.ACCOUNTANT,
       CompanyRole.COMPANY_ADMIN,

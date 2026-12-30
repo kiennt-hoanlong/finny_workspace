@@ -6,7 +6,7 @@ import type {
   IUpdateCashFlowLineInput,
 } from '@finny/shared';
 
-/** One page of "Dòng tiền", with what the whole period still has to classify. */
+/** One page of "Dòng tiền", with what each of its periods still has to classify. */
 export interface ICashFlowLinePage {
   items: ICashFlowLineView[];
   meta: ICashFlowLineListMeta;

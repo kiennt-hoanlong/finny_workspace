@@ -12,25 +12,33 @@ import { BadRequestException, HttpStatus, Injectable, Logger } from '@nestjs/com
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
-import { findDocumentRefusal } from '../../storage/document-check';
+import { findDocumentRefusal, IDocumentCheckOptions } from '../../storage/document-check';
 import { IUploadedFile, UploadedFilesService } from '../../storage/uploaded-files.service';
 import { PermissionsService } from '../access-control/permissions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { readUploadedFileName } from './upload-too-large.interceptor';
 
-/** What a route uploads for: the purpose of its files, and the module whose writers may. */
-export interface IUploadTarget {
+/**
+ * What a route uploads for: the purpose of its files, the module whose writers may, and which files
+ * it takes.
+ */
+export interface IUploadTarget extends IDocumentCheckOptions {
   purpose: EStoredFilePurpose;
   /** `null`: any signed-in user, the route that attaches the file checking its own module. */
   module: EAuditModule | null;
   /** Only a PDF or a photo that can be opened (FIN-02 mục 2.3 dòng 17). */
   isDocument?: boolean;
+  /** Its files belong to no company: every one of them sees those of a partner (FIN-21 UC-05 step 5). */
+  isShared?: boolean;
 }
 
 /**
- * The upload routes of FIN-02 and FIN-21 (`POST /fiscal-years/attachments/upload`,
- * `/cash-sources/attachments/upload`, `/approvals/attachments/upload`), on the FIN-13 model: a route a module, its files kept for the working
- * company and for its purpose, so a record takes only files uploaded for it (FIN-21 QT-22).
+ * The upload routes of FIN-02, FIN-03, FIN-21 and the reconciliation of FIN-13
+ * (`POST /fiscal-years/attachments/upload`, `/cash-sources/attachments/upload`,
+ * `/partners/attachments/upload`, `/approvals/attachments/upload`,
+ * `/balance-reconciliation/attachments/upload`), on the FIN-13 model: a route a module, its files
+ * kept for the working company, unless they are shared, and for its purpose, so a record takes only
+ * files uploaded for it (FIN-21 QT-22).
  */
 @Injectable()
 export class FileUploadsService {
@@ -56,10 +64,14 @@ export class FileUploadsService {
       await this.assertMayWrite(user, target.module, request);
     }
     if (target.isDocument) {
-      await this.assertDocument(fileName, file.buffer);
+      await this.assertDocument(fileName, file.buffer, target);
     }
     return this.files.upload(
-      { uploadedById: user.id, companyId: user.activeCompanyId, purpose: target.purpose },
+      {
+        uploadedById: user.id,
+        companyId: target.isShared ? null : user.activeCompanyId,
+        purpose: target.purpose,
+      },
       { fileName, bytes: file.buffer },
     );
   }
@@ -68,10 +80,14 @@ export class FileUploadsService {
    * MSG-CHUNG-28, 27: refused before it is kept anywhere. The routes of FIN-01 that keep their files
    * themselves ask it too.
    */
-  async assertDocument(fileName: string, bytes: Buffer): Promise<void> {
+  async assertDocument(
+    fileName: string,
+    bytes: Buffer,
+    options?: IDocumentCheckOptions,
+  ): Promise<void> {
     let refusal: EApiErrorCode | null;
     try {
-      refusal = await findDocumentRefusal(fileName, bytes);
+      refusal = await findDocumentRefusal(fileName, bytes, options);
     } catch (error) {
       this.logger.error({ err: error }, 'An uploaded file could not be checked');
       throw new AppException(

@@ -357,6 +357,20 @@ describe('Select', () => {
     });
   });
 
+  describe('open from the start', () => {
+    it('shows its list on the first option that can be chosen when none is', () => {
+      render(
+        <Select shouldOpenOnMount aria-label="Trạng thái" defaultValue="">
+          <SelectOption disabled value="locked">
+            Đã khoá
+          </SelectOption>
+          <SelectOption value="posted">Đã ghi sổ</SelectOption>
+        </Select>,
+      );
+      expect(getActiveOption()).toHaveTextContent('Đã ghi sổ');
+    });
+  });
+
   describe('controlled', () => {
     const ControlledSelect = () => {
       const [value, setValue] = useState('draft');

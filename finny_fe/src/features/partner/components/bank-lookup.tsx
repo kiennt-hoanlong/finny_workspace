@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn, Lookup, normalizeSearchText } from '@mindra-ui';
 
+import { holdEnterOfOpenList } from '../lookup-enter';
 import styles from './bank-lookup.module.css';
 
 import type { IBank } from '@finny/shared';
@@ -114,10 +115,7 @@ export const BankLookup = ({
   );
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-    // Enter in an open list that has no row to take (the catalogue still loads, or nothing
-    // matches) would send the form. The lookup has taken Enter itself when a row was there.
-    const isOpen = event.currentTarget.getAttribute('aria-expanded') === 'true';
-    if (event.key === 'Enter' && isOpen && !event.defaultPrevented) event.preventDefault();
+    holdEnterOfOpenList(event);
     onKeyDown?.(event);
   };
 

@@ -1,7 +1,22 @@
-.body {
+/* 800px wide in Figma 1665:224913. */
+.dialog {
+  max-width: 50rem;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-dialog-gap);
+}
+
+.fields {
   display: flex;
   flex-direction: column;
   gap: var(--mindra-space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .required::after {
@@ -22,17 +37,16 @@
   width: fit-content;
 }
 
+.note,
 .reminder {
+  margin: 0;
+}
+
+.note {
   color: var(--mindra-muted-foreground);
 }
 
-.lock {
-  color: var(--mindra-muted-foreground);
-}
-
-/* One reason a line (11c). */
-.lines {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mindra-space-1);
+/* Red in Figma 1823:71302, though it stops nothing. */
+.reminder {
+  color: var(--mindra-destructive);
 }

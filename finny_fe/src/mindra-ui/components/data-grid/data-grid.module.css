@@ -134,6 +134,13 @@
   cursor: text;
 }
 
+/* A cell to fill in: the red of an invalid field. */
+.problem,
+.row:hover > .problem {
+  background: color-mix(in oklch, var(--mindra-destructive) 10%, transparent);
+  box-shadow: inset 0 0 0 var(--mindra-border-width-1) var(--mindra-destructive);
+}
+
 .editing,
 .row:hover > .editing {
   background: var(--mindra-background);
@@ -149,6 +156,21 @@
   outline: none;
   background: transparent;
   box-shadow: none;
+}
+
+/* What is said of the text of a cell, under it: "phần thừa đã bị cắt". */
+.cellNote {
+  margin: 0;
+  padding: 0 var(--mindra-grid-cell-padding-x) var(--mindra-space-1);
+  color: var(--mindra-destructive);
+  font-size: var(--mindra-font-size-xs);
+  line-height: var(--mindra-font-line-height-xs);
+  white-space: normal;
+}
+
+/* A label under the text of a cell, such as a `Badge`. */
+.cellTag {
+  padding: 0 var(--mindra-grid-cell-padding-x) var(--mindra-space-1);
 }
 
 /* Tree cells: Figma "Tree Cell". */

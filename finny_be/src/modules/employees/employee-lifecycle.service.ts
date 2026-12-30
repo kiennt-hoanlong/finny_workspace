@@ -379,8 +379,8 @@ export class EmployeeLifecycleService {
   }
 
   /**
-   * X1a: whether the books name the record, by the relations of the record itself. Every one of them
-   * has a foreign key that refuses the delete.
+   * X1a: whether the books name the record, in either version, by the relations of the record
+   * itself. Every one of them has a foreign key that refuses the delete.
    */
   private async hasEntries(
     tx: Prisma.TransactionClient,
@@ -392,6 +392,7 @@ export class EmployeeLifecycleService {
       where: { id },
       select: {
         journalEntryLines: first,
+        misaVersionLines: first,
         payrollJournalEntries: first,
         accountPartyBalances: first,
         balanceDiscrepancies: first,

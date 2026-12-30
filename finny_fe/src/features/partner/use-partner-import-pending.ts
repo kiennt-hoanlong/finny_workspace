@@ -3,6 +3,8 @@ import { useRef, useState } from 'react';
 import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 
+import { useIsMounted } from '@/lib';
+
 import {
   getPartnerImportDecision,
   getPartnerImportResolveErrorText,
@@ -15,12 +17,13 @@ import {
 } from './import-search-params';
 import { PARTNER_FILTER_ALL } from './search-params';
 import { isPastLastPage, usePageWithinRange } from './use-page-within-range';
+import { useResolvePartnerImportRowMutation } from './use-partner-import-resolve';
 import {
   usePartnerImportPendingRowsQuery,
   usePartnerImportQuery,
   usePartnerImportsQuery,
-  useResolvePartnerImportRowMutation,
 } from './use-partner-imports';
+import { usePartnerToast } from './use-partner-toast';
 
 import type { IPartnerImportPendingRow, TResolvePartnerImportRowInput } from '@finny/shared';
 
@@ -41,8 +44,9 @@ export type TPartnerImportRowResolver = (
 
 /**
  * The "Dòng chờ chọn" tab (UC 4.6 step 6): the rows waiting for a choice, narrowed by source and
- * by import, and the choice sent for one of them. One choice is sent at a time; its outcome
- * stays above the cards, as the row it was for leaves the list.
+ * by import, and the choice sent for one of them, one at a time. What a choice did is told in the
+ * corner of the screen, wherever the user is by then. A row that added no partner, or that someone
+ * else decided first, is told above the cards: it left the list.
  */
 export const usePartnerImportPending = () => {
   const { t } = useTranslation('partner');
@@ -62,12 +66,18 @@ export const usePartnerImportPending = () => {
     hasPending: true,
   });
   const picked = usePartnerImportQuery(params.pendingRun || undefined);
-  const resolution = useResolvePartnerImportRowMutation();
+  const { showImportRowDecided } = usePartnerToast();
+  const isMounted = useIsMounted();
+  // Counts the lists the user moved to: what comes back for a choice made in an earlier one is not
+  // told above the cards of this one, and the focus stays where the user is.
+  const moves = useRef(0);
+  const madeAt = useRef(0);
+  const isListLeft = () => !isMounted() || madeAt.current !== moves.current;
+  const resolution = useResolvePartnerImportRowMutation((saved) => {
+    showImportRowDecided(saved, { isListLeft: isListLeft() });
+  });
   const [decided, setDecided] = useState<IPartnerImportDecided | null>(null);
   const [failedRow, setFailedRow] = useState<IPartnerImportPendingRow>();
-  // Counts the lists the user moved to: what comes back for a choice made in an earlier one is
-  // dropped, as moving on drops an outcome already shown, and the focus stays where the user is.
-  const moves = useRef(0);
 
   const decision = decided ? getPartnerImportDecision(decided, t) : null;
   const errorText =
@@ -95,17 +105,17 @@ export const usePartnerImportPending = () => {
   const resolve: TPartnerImportRowResolver = (row, input, callbacks) => {
     setDecided(null);
     setFailedRow(undefined);
-    const made = moves.current;
+    madeAt.current = moves.current;
     resolution.mutate(
-      { id: row.id, input },
+      { row, input },
       {
         onSuccess: (saved) => {
-          if (made !== moves.current) return;
-          setDecided({ row: saved, run: row.import, action: input.action });
+          if (isListLeft()) return;
+          setDecided(saved);
           callbacks?.onSuccess?.();
         },
         onError: (error) => {
-          if (made !== moves.current) return;
+          if (isListLeft()) return;
           setFailedRow(row);
           callbacks?.onError?.(error);
         },
@@ -138,7 +148,8 @@ export const usePartnerImportPending = () => {
     },
     resolve,
     isResolving: resolution.isPending,
-    decision,
+    decidedRowId: decided?.row.id,
+    notAddedText: decision?.tone === 'warning' ? decision.text : '',
     errorRowId: failedRow?.id,
     errorText,
     lostErrorText: isErrorLost ? errorText : '',

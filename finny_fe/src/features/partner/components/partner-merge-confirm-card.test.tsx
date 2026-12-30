@@ -16,6 +16,7 @@ type TCardProps = ComponentProps<typeof PartnerMergeConfirmCard>;
 
 const renderCard = (props: Partial<TCardProps> = {}, locale: TLocale = 'en') => {
   const onConfirm = vi.fn<TCardProps['onConfirm']>();
+  const onInvalid = vi.fn<TCardProps['onInvalid']>();
   const onReject = vi.fn<TCardProps['onReject']>();
   renderWithProviders(
     <PartnerMergeConfirmCard
@@ -23,12 +24,13 @@ const renderCard = (props: Partial<TCardProps> = {}, locale: TLocale = 'en') => 
       mergedCode="DT00131"
       needsVerification={false}
       onConfirm={onConfirm}
+      onInvalid={onInvalid}
       onReject={onReject}
       {...props}
     />,
     { locale },
   );
-  return { onConfirm, onReject };
+  return { onConfirm, onInvalid, onReject };
 };
 
 /** The page while the card is open: the partner kept is switched, or the identities match again. */
@@ -49,6 +51,7 @@ const ChangingCard = ({ onConfirm }: Pick<TCardProps, 'onConfirm'>) => {
         mergedCode={mergedCode}
         needsVerification={needsVerification}
         onConfirm={onConfirm}
+        onInvalid={vi.fn()}
         onReject={vi.fn()}
       />
     </>
@@ -66,6 +69,7 @@ const FailingCard = () => {
       mergedCode="DT00131"
       needsVerification={false}
       onConfirm={() => setError('The merge failed and nothing changed. Try again')}
+      onInvalid={vi.fn()}
       onReject={vi.fn()}
     />
   );
@@ -86,7 +90,10 @@ describe('PartnerMergeConfirmCard', () => {
   });
 
   it('asks for the note and the right code, word for word (exceptions 3b, 3c)', async () => {
-    const { onConfirm } = renderCard({ mergedCode: 'DT00136', needsVerification: true }, 'vi');
+    const { onConfirm, onInvalid } = renderCard(
+      { mergedCode: 'DT00136', needsVerification: true },
+      'vi',
+    );
 
     await userEvent.type(screen.getByLabelText('Gõ mã đối tác bị gộp để xác nhận'), 'DT00135');
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận gộp' }));
@@ -104,6 +111,7 @@ describe('PartnerMergeConfirmCard', () => {
       'true',
     );
     expect(onConfirm).not.toHaveBeenCalled();
+    expect(onInvalid).toHaveBeenCalledOnce();
   });
 
   it('asks for a note of more than spaces, even with the right code (3b)', async () => {
@@ -137,16 +145,25 @@ describe('PartnerMergeConfirmCard', () => {
     );
   });
 
-  it('does not merge with a verification note longer than the box allows', async () => {
-    const { onConfirm } = renderCard({ mergedCode: 'DT00136', needsVerification: true });
+  it('cuts a verification note pasted longer than the box allows, and says so (QT-38)', async () => {
+    const { onConfirm } = renderCard({ mergedCode: 'DT00136', needsVerification: true }, 'vi');
 
-    await userEvent.click(screen.getByLabelText('Verification note'));
+    await userEvent.click(screen.getByLabelText('Nội dung xác minh'));
     await userEvent.paste('x'.repeat(PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH + 1));
-    await userEvent.type(screen.getByLabelText(CODE_LABEL), 'DT00136');
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm merge' }));
 
-    expect(await screen.findByText('This is longer than the box allows')).toBeInTheDocument();
-    expect(onConfirm).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText(
+        'Nội dung xác minh tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Gõ mã đối tác bị gộp để xác nhận'), 'DT00136');
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận gộp' }));
+    await waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledWith({
+        typedCode: 'DT00136',
+        verificationNote: 'x'.repeat(PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH),
+      });
+    });
   });
 
   it('clears the code typed but keeps the note when the partner kept is switched', async () => {

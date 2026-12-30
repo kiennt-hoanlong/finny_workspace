@@ -67,6 +67,24 @@ beforeAll(() => {
 });
 
 describe('AccountPicker', () => {
+  it.each([
+    ['cannot be read', () => new HttpResponse(null, { status: 500 })],
+    ['has it no more', () => HttpResponse.json([PAYABLE])],
+  ])('shows the account its holder has when the list %s', async (_case, answer) => {
+    server.use(http.get('*/accounts', answer));
+    renderWithProviders(
+      <AccountPicker
+        aria-label="Tài khoản"
+        onValueChange={vi.fn()}
+        selected={{ id: RENT.id, code: RENT.code, name: RENT.name }}
+        value={RENT.id}
+      />,
+      { locale: 'vi' },
+    );
+
+    await waitFor(() => expect(getField()).toHaveValue('6427 · Chi phí dịch vụ mua ngoài'));
+  });
+
   it('shows the account chosen by its number and name', async () => {
     serveAccounts();
     renderWithProviders(<Harness initial="a-331" />, { locale: 'vi' });
@@ -141,11 +159,16 @@ describe('AccountPicker', () => {
   it('says so when no account matches, and why when the chart could not be read', async () => {
     serveAccounts();
     const { unmount } = renderWithProviders(<Harness />, { locale: 'vi' });
-    await userEvent.type(getField(), '999');
-    const nothing = await screen.findByText(
-      'Không tìm thấy tài khoản phù hợp. Hãy thử từ khóa khác',
-    );
-    expect(nothing).toBeInTheDocument();
+    await userEvent.type(getField(), '1129');
+    // UC 4.2, câu 4a: a number is quoted, words are not.
+    expect(
+      await screen.findByText('Không tìm thấy tài khoản 1129. Hãy thử số hiệu khác'),
+    ).toBeInTheDocument();
+    await userEvent.clear(getField());
+    await userEvent.type(getField(), 'hang hoa');
+    expect(
+      await screen.findByText('Không tìm thấy tài khoản phù hợp. Hãy thử từ khóa khác'),
+    ).toBeInTheDocument();
     unmount();
 
     server.use(http.get('*/accounts', () => HttpResponse.error()));

@@ -29,7 +29,7 @@ Mọi response đi qua một trong hai hình dạng, khai ở `packages/shared/s
 
 - **`code`** (`EApiErrorCode`, khai ở `packages/shared/src/api-error.ts`) là thứ để code rẽ nhánh. Không rẽ nhánh theo `message`, và hạn chế rẽ theo `statusCode`: nhiều quy tắc dùng chung một status.
 - **`message`** là tiếng Anh, dành cho log và lập trình viên. Frontend không hiện nó cho người dùng mà đổi `code` sang khoá i18n.
-- **`errors`** chỉ có khi `code` là `VALIDATION_FAILED`: dữ liệu sai kiểu, quá độ dài, có trường lạ (`ValidationPipe`). Mỗi phần tử là một câu tiếng Anh, không để rẽ nhánh.
+- **`errors`** chỉ có khi `code` là `VALIDATION_FAILED`: dữ liệu sai kiểu, quá độ dài, có trường lạ (`ValidationPipe`). Mỗi phần tử là một câu tiếng Anh, không để rẽ nhánh. Ô chữ mà người dùng phải đọc được câu "<Tên ô> tối đa N ký tự" (MSG-CHUNG-21) thì service tự kiểm bằng `requireText` và trả `FIELD_TOO_LONG` trong `fieldErrors`; ô của bút toán thì trả trong `details`.
 - **`fieldErrors`** chỉ có khi `code` là `FIELDS_REJECTED` (400): một biểu mẫu vi phạm quy tắc nghiệp vụ, mọi trường sai được báo cùng lúc. Mỗi phần tử là `{ field, code, mentions }`: `field` là khoá trong body, `code` là mã của quy tắc (`FIELD_REQUIRED`, `COMPANY_CODE_TAKEN`...), `mentions` là những gì câu báo nhắc tới (có thể rỗng). Backend tạo bằng `fieldsRejected([...])` trong `common/exceptions/fields-rejected.ts`; frontend gắn từng câu vào đúng ô.
 - **`mentions`** ở cấp ngoài cùng: những gì câu báo của một lời từ chối nhắc tới (tên, mã), theo thứ tự hiện. Chỉ có ở các mã mà comment trong `api-error.ts` ghi rõ. Backend truyền qua tham số cuối của `AppException`: `new AppException(status, code, message, { mentions })`.
 - **`details`**: mọi điều sai của một yêu cầu, báo cùng lúc, khi danh sách không gắn được vào từng ô như `fieldErrors` (dòng của bút toán, dòng của tệp nhập). Chỉ có ở các mã mà comment trong `api-error.ts` ghi rõ. Mỗi phần tử có `code` riêng của lời từ chối đó (không thuộc `EApiErrorCode`) cùng những gì câu báo cần; kiểu khai trong `@finny/shared`, ví dụ `IJournalIssue`. Backend truyền qua tham số cuối của `AppException`: `{ details }`. Frontend đọc `error.details` bằng schema zod của feature biết mã đó, rồi đổi từng `code` sang khoá i18n.
@@ -87,12 +87,12 @@ Với `prisma.serializable`:
 Với `LedgerWriteService.run`:
 
 - Hai quy tắc đầu của `prisma.serializable` vẫn áp dụng: chỉ dùng `tx`, callback có thể chạy lại. Callback trả `{ result, auditEntries, noticeIds }`; hàm tự ghi nhật ký ở cuối transaction và gửi thông báo sau khi commit.
-- Thứ tự khóa cố định cho mọi phân hệ: sổ của công ty → bút toán (theo id) → kỳ (theo ngày) → tài khoản, nguồn tiền, quy tắc đánh số (theo id) → dãy số → dòng đếm của nhật ký.
+- Thứ tự khóa cố định cho mọi phân hệ: sổ của công ty → bút toán (theo id) → kỳ (theo ngày) → tài khoản, nguồn tiền, quy tắc đánh số (theo id) → dãy số → dòng đếm của nhật ký. Lập Nháp từ tệp bút toán nhập bù không giữ sổ mà giữ một khóa riêng của công ty, cũng trước bút toán (`LedgerWriteService.lockEntryImports`): hai lượt lập đi nối nhau, ghi sổ không phải chờ.
 - Khóa dòng tường minh (`FOR UPDATE`, `FOR SHARE`) trên dữ liệu của sổ chỉ viết trong service này và trong `LedgerCatalogService` (kỳ, tài khoản, nguồn tiền). Mọi kiểm tra trạng thái (kỳ đang mở, tài khoản còn dùng) đọc trên chính dòng vừa khóa.
 - FIN-13 đọc danh mục của phân hệ khác (kỳ, tài khoản, đối tác, nhân viên, hạng mục, dự án, nguồn tiền, loại chứng từ) qua `LedgerCatalogService`, không tự viết câu truy vấn vào các bảng đó ở service ghi sổ.
 - Chờ khóa quá 5 giây, khóa chéo quá 3 lần, hoặc chạy quá giờ: trả `409 LEDGER_BUSY`, không lưu gì. Trùng unique index làm hỏng cả transaction nên bắt ở ngoài `run`.
 
-**Lệnh ghi có thể đến hai lần** (bấm đúp, hoặc phía gọi gửi lại sau khi hết thời gian chờ). Repo chưa có cơ chế idempotency chung. Endpoint nào mà chạy hai lần gây hậu quả (tạo đơn, trừ tiền) thì nhận một khoá do phía gọi sinh (header `Idempotency-Key`), lưu khoá đó vào cột có unique index, và lần thứ hai trả lại kết quả của lần đầu.
+**Lệnh ghi có thể đến hai lần** (bấm đúp, hoặc phía gọi gửi lại sau khi hết thời gian chờ). Repo chưa có cơ chế idempotency chung. Endpoint nào mà chạy hai lần gây hậu quả (tạo đơn, trừ tiền) thì nhận một khoá do phía gọi sinh (header `Idempotency-Key`), lưu khoá đó vào cột có unique index. Lần thứ hai cùng nội dung thì trả lại kết quả của lần đầu. Khác nội dung thì không trả kết quả cũ như thể đã lưu: hoặc backend trộn nội dung vào khoá trước khi lưu, nên nội dung khác là một yêu cầu khác (`PayrollImportCreateService`), hoặc backend so nội dung, từ chối bằng một mã lỗi, và phía gọi gửi lại kèm phiên bản nó biết của bản ghi đã có để lưu tiếp vào bản ghi đó (`JournalDraftRepeatService`, `useSaveNewEntry`).
 
 ### Phiên đăng nhập
 
@@ -289,7 +289,7 @@ return <div>{canEdit ? <EditButton /> : null}</div>;
 
 ### Server của frontend (`server/`)
 
-- Mọi lời gọi sang backend đi qua `requestBackend`: nó gắn Bearer token, IP của trình duyệt và request id, và đặt thời gian chờ `BACKEND_TIMEOUT_MS`. Quá thời gian thì trả 504, không gọi lại.
+- Mọi lời gọi sang backend đi qua `requestBackend`: nó gắn Bearer token, IP của trình duyệt và request id, và đặt thời gian chờ `BACKEND_TIMEOUT_MS` (route làm việc lâu dùng `BACKEND_LONG_TIMEOUT_MS`, danh sách ở `isLongRunning` trong `server/backend-proxy.ts`). Quá thời gian thì trả 504, không gọi lại.
 - Lỗi do chính server này trả dùng `respondWithError`, để trình duyệt đọc mọi lỗi theo cùng một hình dạng. Lỗi của backend được chuyển tiếp nguyên vẹn.
 - Token chỉ nằm trong cookie httpOnly và trong `server/`. Không trả token về trình duyệt.
 - Route nào dùng token trong cookie thay cho người gọi thì đặt `refuseOtherUser` (`server/session-user.ts`) trước hàm xử lý, và trước khi đọc thân yêu cầu. Nó so `x-session-user` với người dùng trong mọi cookie token của chính yêu cầu đó; khác thì 409, không gọi backend, không đụng cookie. Yêu cầu không có header thì đi qua. Đăng nhập và đăng xuất không so: hai việc này phải chạy được dù cookie là của ai **(test)**.

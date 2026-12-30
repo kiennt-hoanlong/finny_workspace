@@ -7,6 +7,8 @@ export interface IPayrollTemplateColumn {
   column: EPayrollImportColumn;
   /** The name the file is read by. The template adds `*` to it when the cell is required. */
   header: string;
+  /** Its name in the template given before v0.4.0: a file made from that one is still read. */
+  oldHeader?: string;
   isRequired?: boolean;
 }
 
@@ -19,12 +21,28 @@ export const PAYROLL_TEMPLATE_COLUMNS: readonly IPayrollTemplateColumn[] = [
   { column: EPayrollImportColumn.EmployeeSocialInsurance, header: 'BHXH nhân viên' },
   { column: EPayrollImportColumn.EmployeeHealthInsurance, header: 'BHYT nhân viên' },
   { column: EPayrollImportColumn.EmployeeUnemploymentInsurance, header: 'BHTN nhân viên' },
-  { column: EPayrollImportColumn.PersonalIncomeTax, header: 'Thuế TNCN' },
+  {
+    column: EPayrollImportColumn.PersonalIncomeTax,
+    header: 'Thuế thu nhập cá nhân',
+    oldHeader: 'Thuế TNCN',
+  },
   { column: EPayrollImportColumn.NetPay, header: 'Thực lĩnh', isRequired: true },
   { column: EPayrollImportColumn.ExpenseAccount, header: 'Tài khoản chi phí', isRequired: true },
-  { column: EPayrollImportColumn.CompanySocialInsurance, header: 'BHXH công ty' },
-  { column: EPayrollImportColumn.CompanyHealthInsurance, header: 'BHYT công ty' },
-  { column: EPayrollImportColumn.CompanyUnemploymentInsurance, header: 'BHTN công ty' },
+  {
+    column: EPayrollImportColumn.CompanySocialInsurance,
+    header: 'BHXH pháp nhân',
+    oldHeader: 'BHXH công ty',
+  },
+  {
+    column: EPayrollImportColumn.CompanyHealthInsurance,
+    header: 'BHYT pháp nhân',
+    oldHeader: 'BHYT công ty',
+  },
+  {
+    column: EPayrollImportColumn.CompanyUnemploymentInsurance,
+    header: 'BHTN pháp nhân',
+    oldHeader: 'BHTN công ty',
+  },
   { column: EPayrollImportColumn.UnionFee, header: 'Kinh phí công đoàn' },
   { column: EPayrollImportColumn.AdvanceDeduction, header: 'Tạm ứng trừ lương' },
   { column: EPayrollImportColumn.OtherDeduction, header: 'Khoản trừ khác' },

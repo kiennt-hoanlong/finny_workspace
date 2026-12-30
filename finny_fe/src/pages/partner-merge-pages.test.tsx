@@ -35,7 +35,7 @@ const FORBIDDEN = 'You do not have permission to do this. Contact your administr
  * The merge pages on the paths the router gives them, inside the layout of the directory that
  * checks FIN-03 View. What they write to the search params stays, as in a browser.
  */
-const renderAt = (route: string) =>
+const renderAt = (route: string, searchParams?: string) =>
   renderWithProviders(
     <Routes>
       <Route element={<RequireAuth />}>
@@ -46,7 +46,7 @@ const renderAt = (route: string) =>
         </Route>
       </Route>
     </Routes>,
-    { route, hasUrlMemory: true },
+    { route, searchParams, hasUrlMemory: true },
   );
 
 /** The MSW session user holds no permission; a test that needs one signs in again with it. */
@@ -95,6 +95,16 @@ beforeEach(() => {
 });
 
 describe('PartnerMergeSuggestionsPage', () => {
+  it.each(['?status=REJECTED', '?status=MERGED', '?status=all'])(
+    'says that the list at "%s" is sorted the other way (UC 4.1 step 7)',
+    async (searchParams) => {
+      renderAt('/catalogs/partners/merge-suggestions', searchParams);
+
+      expect(await screen.findByText('Newest first')).toBeInTheDocument();
+      expect(screen.queryByText('Oldest first')).not.toBeInTheDocument();
+    },
+  );
+
   it('shows its title, how it is sorted and the way back to the partner list', async () => {
     renderAt('/catalogs/partners/merge-suggestions');
 
@@ -102,6 +112,9 @@ describe('PartnerMergeSuggestionsPage', () => {
       await screen.findByRole('heading', { level: 1, name: 'Merge suggestions' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Oldest first')).toBeInTheDocument();
+    expect(
+      screen.getByRole('searchbox', { name: 'Search by partner code or name' }),
+    ).toBeInTheDocument();
     const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(breadcrumb).getByRole('link', { name: 'Partner directory' })).toHaveAttribute(
       'href',

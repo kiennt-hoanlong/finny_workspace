@@ -1,6 +1,7 @@
 import {
-  EJournalEntryOrigin,
+  EJournalEntryStatus,
   GENERAL_JOURNAL_PAGE_SIZE,
+  ICancelledEntryPrintRow,
   IJournalEntryListItem,
   IJournalEntryListQuery,
   OFF_BOOK_ENTRY_STATUSES,
@@ -14,7 +15,7 @@ import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
-import { maskEntryDescription } from './journal-payroll.rules';
+import { hidesPay, maskDescriptionOf, PAY_ORIGIN_SELECT } from './journal-payroll.rules';
 import { entrySearchSql } from './journal-search.sql';
 
 const USER_REF = { select: { id: true, name: true } } as const;
@@ -22,7 +23,7 @@ const USER_REF = { select: { id: true, name: true } } as const;
 const LIST_ITEM_SELECT = {
   id: true,
   status: true,
-  origin: true,
+  ...PAY_ORIGIN_SELECT,
   entryNumber: true,
   postingDate: true,
   documentNumber: true,
@@ -38,18 +39,17 @@ const LIST_ITEM_SELECT = {
 type TListItemRow = Prisma.JournalEntryGetPayload<{ select: typeof LIST_ITEM_SELECT }>;
 
 /**
- * Catalogue 4.2: the entries with a number first, by number, then the drafts by posting date. Of
- * the two statuses of this list only a cancelled entry has a number (CHECK
- * journal_entries_status_check), and Postgres orders an enum as it was declared, DRAFT first and
- * CANCELLED last: `status` descending puts the numbered ones first. A number counts within its
- * fiscal year.
+ * UC 4.7 bước 10: the drafts, which have no number, on top and the newest posting date first, then
+ * the cancelled entries by number. Of the two statuses of this list only a cancelled entry has a
+ * number (CHECK journal_entries_status_check), and Postgres orders an enum as it was declared, DRAFT
+ * first and CANCELLED last. A number counts within its fiscal year.
  */
 const LIST_ORDER: Prisma.JournalEntryOrderByWithRelationInput[] = [
-  { status: 'desc' },
-  { fiscalYear: { startDate: 'asc' } },
+  { status: 'asc' },
+  { fiscalYear: { startDate: 'desc' } },
   { entryNumberSeq: 'asc' },
-  { postingDate: 'asc' },
-  { createdAt: 'asc' },
+  { postingDate: 'desc' },
+  { createdAt: 'desc' },
   { id: 'asc' },
 ];
 
@@ -59,7 +59,7 @@ const toOffBookStatus = (status: string): TOffBookEntryStatus | undefined =>
 /**
  * Route 4.2 (UC 4.7 bước 10): the tab "Bút toán nháp và đã hủy", the entries of the working company
  * that are not in the books. Whoever may not see pay reads an entry of a payroll import without its
- * description, which names the employee (QT-59 d).
+ * description when that names the employee (QT-59 d).
  */
 @Injectable()
 export class JournalEntryListService {
@@ -102,6 +102,43 @@ export class JournalEntryListService {
     );
   }
 
+  /**
+   * The cancelled entries of a fiscal year in the order of the tab, for their print (bước 10), or
+   * the first `limit` of them.
+   */
+  async readCancelled(
+    user: IAuthUser,
+    fiscalYear: number,
+    limit: number,
+  ): Promise<ICancelledEntryPrintRow[]> {
+    const companyId = workingCompanyOf(user);
+    const canSeePayroll = seesPayroll(await this.access.read(user.id, companyId));
+    const rows = await this.prisma.journalEntry.findMany({
+      where: {
+        companyId,
+        status: EJournalEntryStatus.Cancelled,
+        fiscalYear: { is: { year: fiscalYear } },
+      },
+      orderBy: LIST_ORDER,
+      take: limit,
+      select: { ...LIST_ITEM_SELECT, documentType: { select: { name: true } } },
+    });
+    return rows.flatMap(({ documentType, ...row }) =>
+      toListItem(row, canSeePayroll).map((entry) => ({
+        id: entry.id,
+        entryNumber: entry.entryNumber,
+        postingDate: entry.postingDate,
+        documentTypeName: documentType?.name ?? null,
+        documentNumber: entry.documentNumber,
+        description: entry.description,
+        totalAmount: entry.totalAmount,
+        cancelledBy: entry.cancelledBy,
+        cancelledAt: entry.cancelledAt,
+        cancelReason: entry.cancelReason,
+      })),
+    );
+  }
+
   /** The entries the words find among those of the list: few, the books are not among them. */
   private async search(
     companyId: string,
@@ -131,14 +168,14 @@ const toListItem = (row: TListItemRow, canSeePayroll: boolean): IJournalEntryLis
       postingDate: fromDateColumn(row.postingDate),
       documentNumber: row.documentNumber,
       expectedDocumentNumber: row.expectedDocumentNumber,
-      description: maskEntryDescription(row, { canSeePayroll }),
+      description: maskDescriptionOf(row, { canSeePayroll }),
       totalAmount: row.totalAmount.toNumber(),
       cancelledBy:
         row.cancelledBy === null ? null : { id: row.cancelledBy.id, name: row.cancelledBy.name },
       cancelledAt: row.cancelledAt?.toISOString() ?? null,
       cancelReason: row.cancelReason,
       needsMisaReexport: row.needsMisaReexport,
-      payrollMasked: row.origin === EJournalEntryOrigin.PayrollImport && !canSeePayroll,
+      payrollMasked: hidesPay(row, { canSeePayroll }),
     },
   ];
 };

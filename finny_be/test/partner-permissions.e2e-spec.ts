@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  composePermissionCode,
   EApiErrorCode,
   EAuditAction,
   EAuditModule,
@@ -24,16 +25,29 @@ import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   bankSchema,
   loginResultSchema,
-  partnerBankAccountSchema,
   partnerGroupSchema,
   partnerListItemSchema,
   partnerSchema,
+  partnerWithSavedAliasSchema,
+  savedPartnerBankAccountSchema,
   sessionUserSchema,
 } from './support/schemas';
 
-const { Create, Update, View } = EPermissionAction;
+const { Create, Delete, Update, View } = EPermissionAction;
 
 type TCall = [method: 'get' | 'post' | 'patch' | 'delete', path: string, body?: object];
+
+const importPath = `/partner-imports/${randomUUID()}`;
+/** What the page "Nhập từ Excel" reads (UC 4.6), of an import that does not exist. */
+const IMPORT_READS: TCall[] = [
+  ['get', '/partner-imports'],
+  ['get', '/partner-import-rows/pending'],
+  ['get', importPath],
+  ['get', `${importPath}/rows`],
+  ['get', `${importPath}/assigned-codes`],
+  ['get', `${importPath}/account-notes`],
+  ['get', `${importPath}/error-rows`],
+];
 
 describe('FIN-03 QT-19: who may do what on the directory', () => {
   let app: ITestApp;
@@ -82,7 +96,7 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
         .data,
     );
     const [bank] = bankSchema.array().parse((await call(accountant, ['get', '/banks'])).data);
-    account = partnerBankAccountSchema.parse(
+    account = savedPartnerBankAccountSchema.parse(
       (
         await call(accountant, [
           'post',
@@ -116,23 +130,25 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
 
   it('lets a role with View only read, and refuses each write with the cell it needs (QT-19 c to e)', async () => {
     const manager = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);
-    const writes: TCall[] = [
-      ['post', '/partners', partnerBody({ code: null, name: 'Mới' })],
-      ['post', '/partners/duplicate-suggestions', { name: 'Minh An' }],
-      ['patch', `/partners/${partner.id}`, { name: 'Tên mới' }],
-      ['post', `/partners/${partner.id}/aliases`, { name: 'Minh An' }],
-      ['post', '/partner-groups', { code: 'IN', name: 'In ấn' }],
-      ['patch', `/partner-groups/${group.id}`, { name: 'Văn phòng' }],
-      ['post', `/partners/${partner.id}/bank-accounts`, { accountNo: '1', accountHolder: 'A' }],
-      ['delete', `/partners/${partner.id}/bank-accounts/${account.id}`],
-      ['post', `/partners/${partner.id}/code-changes`, { newCode: 'NCC-01', reason: 'Khớp MISA' }],
-      ['post', '/partner-imports', { fileName: 'DanhBa.xlsx', rows: [] }],
-      ['post', `/partner-import-rows/${randomUUID()}/resolve`, { action: 'SKIP' }],
-      [
-        'post',
-        '/partner-merge-suggestions',
-        { firstPartnerId: partner.id, secondPartnerId: randomUUID() },
-      ],
+    const accountPath = `/partners/${partner.id}/bank-accounts`;
+    const codeChange = { newCode: 'NCC-01', reason: 'Khớp MISA' };
+    const pair = { firstPartnerId: partner.id, secondPartnerId: randomUUID() };
+    const writes: [cell: EPermissionAction, call: TCall][] = [
+      [Create, ['post', '/partners', partnerBody({ code: null, name: 'Mới' })]],
+      [Create, ['post', '/partners/duplicate-suggestions', { name: 'Minh An' }]],
+      // A read only the "Thêm đối tác" form needs.
+      [Create, ['get', '/partners/code-check?code=NCC-01']],
+      [Update, ['patch', `/partners/${partner.id}`, { name: 'Tên mới' }]],
+      [Create, ['post', `/partners/${partner.id}/aliases`, { name: 'Minh An' }]],
+      [Update, ['post', '/partner-groups', { code: 'IN', name: 'In ấn' }]],
+      [Update, ['patch', `/partner-groups/${group.id}`, { name: 'Văn phòng' }]],
+      [Update, ['delete', `/partner-groups/${group.id}`]],
+      [Update, ['post', accountPath, { accountNo: '1', accountHolder: 'A' }]],
+      [Delete, ['delete', `${accountPath}/${account.id}`]],
+      [Update, ['post', `/partners/${partner.id}/code-changes`, codeChange]],
+      [Create, ['post', '/partner-imports', { fileName: 'DanhBa.xlsx', rows: [] }]],
+      [Create, ['post', `/partner-import-rows/${randomUUID()}/resolve`, { action: 'SKIP' }]],
+      [Create, ['post', '/partner-merge-suggestions', pair]],
     ];
 
     const reads = await statusesOf(manager, [
@@ -142,15 +158,18 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
       ['get', `/partners/${partner.id}/bank-accounts`],
       ['get', '/internal-companies'],
       ['get', '/partner-merge-suggestions'],
-      ['get', '/partner-imports'],
-      ['get', '/partner-import-rows/pending'],
     ]);
-    const refused = await statusesOf(manager, writes);
+    const refused = await statusesOf(
+      manager,
+      writes.map(([, write]) => write),
+    );
 
-    expect(reads).toEqual(Array(8).fill(200));
+    expect(reads).toEqual(Array(6).fill(200));
     expect(refused).toEqual(Array(writes.length).fill(403));
     const logged = await rejections();
-    expect(logged).toHaveLength(writes.length);
+    expect(logged.map(({ after }) => after)).toMatchObject(
+      writes.map(([cell]) => ({ attempted: composePermissionCode(EAuditModule.Fin03, cell) })),
+    );
     expect(logged[0]).toEqual({
       actorId: manager.user.id,
       companyId: hoanLong.id,
@@ -160,6 +179,36 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
         reason: EAuditRejectionReason.MissingPermission,
       },
     });
+  });
+
+  it('reads imports to the Create cell alone, not to Update, nor to an administrator (UC 4.6, QT-19 c)', async () => {
+    const manager = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);
+    // Holds the Update cell: it shows the numbers of an error file in full, but opens no import.
+    const requester = await registerAt(app, hoanLong, [CompanyRole.REQUESTER]);
+    const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+    const administrator = await registerAt(app, hoanLong, [CompanyRole.ACCOUNTANT]);
+    await grantRole(app, administrator.user.id, mindra.id, CompanyRole.COMPANY_ADMIN);
+
+    const read = await statusesOf(accountant, IMPORT_READS);
+    const refused = [
+      await statusesOf(manager, IMPORT_READS),
+      await statusesOf(requester, IMPORT_READS),
+      await statusesOf(administrator, IMPORT_READS),
+    ];
+
+    expect(read).toEqual([200, 200, 404, 404, 404, 404, 404]);
+    const allRefused = IMPORT_READS.map(() => 403);
+    expect(refused).toEqual([allRefused, allRefused, allRefused]);
+    const linesOf = (as: ICompanyActor, reason: EAuditRejectionReason) =>
+      IMPORT_READS.map(([, path]) => ({
+        actorId: as.user.id,
+        after: { path: `/api/v1${path}`, attempted: 'FIN-03.create', reason },
+      }));
+    expect(await rejections()).toMatchObject([
+      ...linesOf(manager, EAuditRejectionReason.MissingPermission),
+      ...linesOf(requester, EAuditRejectionReason.MissingPermission),
+      ...linesOf(administrator, EAuditRejectionReason.AdministratorRole),
+    ]);
   });
 
   it('needs the Delete cell to deactivate or use again, the Update cell to edit (QT-19 d, e)', async () => {
@@ -201,7 +250,10 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
     const edited = await call(manager, ['patch', `/partners/${partner.id}`, { name: 'Minh An' }]);
 
     expect(kept.status).toBe(200);
-    expect(partnerSchema.parse(kept.data).aliases).toEqual(['Minh An']);
+    expect(partnerWithSavedAliasSchema.parse(kept.data)).toMatchObject({
+      aliases: ['Minh An'],
+      savedAlias: 'Minh An',
+    });
     expect([edited.status, edited.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
   });
 

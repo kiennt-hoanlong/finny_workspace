@@ -4,9 +4,11 @@ import { ApiError, NetworkError } from '@/lib';
 
 import {
   findFileRefusal,
+  findWorkbookRefusal,
   getLostFile,
   getUploadRefusal,
   isDocumentFile,
+  isDocumentOrWorkbookFile,
   isFileTooLarge,
   UploadConnectionLostError,
 } from './upload-rules';
@@ -34,6 +36,16 @@ describe('isDocumentFile (FIN-02 mục 2.3 dòng 17)', () => {
   });
 });
 
+describe('isDocumentOrWorkbookFile (FIN-13 Bảng 4.13, "Tệp đính kèm")', () => {
+  it.each(['a.pdf', 'anh.JPG', 'sao-ke.xlsx', 'SAO-KE.XLS'])('takes %s', (name) => {
+    expect(isDocumentOrWorkbookFile(new File(['x'], name))).toBe(true);
+  });
+
+  it.each(['bien-ban.docx', 'sao-ke.csv', 'sao-ke.xlsm', 'xls'])('not %s', (name) => {
+    expect(isDocumentOrWorkbookFile(new File(['x'], name))).toBe(false);
+  });
+});
+
 describe('findFileRefusal', () => {
   const invalid = new ApiError(400, 'x', {
     code: EApiErrorCode.UploadFileInvalid,
@@ -51,6 +63,23 @@ describe('findFileRefusal', () => {
   it('is not about a file the store did not keep', () => {
     const notStored = new ApiError(503, 'x', { code: EApiErrorCode.UploadFileNotStored });
     expect(findFileRefusal(notStored, new File(['x'], 'a.pdf'))).toBeNull();
+  });
+});
+
+describe('findWorkbookRefusal (FIN-13 UC 4.16 and 4.17, 2a)', () => {
+  it.each([
+    [EApiErrorCode.UploadWorkbookUnreadable, EApiErrorCode.UploadWorkbookUnreadable],
+    [EApiErrorCode.UploadWorkbookTooHeavy, EApiErrorCode.UploadWorkbookTooHeavy],
+    [EApiErrorCode.UploadWorkbookLocked, EApiErrorCode.UploadWorkbookLocked],
+    // Not a sound workbook: it goes by the sentence of any file (MSG-CHUNG-27).
+    [EApiErrorCode.UploadFileInvalid, null],
+  ])('makes of %s: %s', (code, refusal) => {
+    expect(findWorkbookRefusal(new ApiError(400, 'x', { code }))).toBe(refusal);
+  });
+
+  it('is about no failure without an answer', () => {
+    expect(findWorkbookRefusal(new NetworkError(new TypeError('x')))).toBeNull();
+    expect(findWorkbookRefusal(null)).toBeNull();
   });
 });
 

@@ -12,6 +12,7 @@ describe('the steps the command runs', () => {
       'misa-lookup-23-12',
       'linked-employee-names',
       'hr-department-flag',
+      'walk-in-partner',
     ]);
   });
 });

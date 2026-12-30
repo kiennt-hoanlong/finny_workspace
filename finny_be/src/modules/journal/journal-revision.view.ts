@@ -4,13 +4,12 @@ import {
   ECashFlowIndicatorSource,
   EExchangeRateType,
   EJournalAttachmentPurpose,
-  EJournalEntryOrigin,
   IJournalEntry,
   TJournalRevisionSnapshot,
 } from '@finny/shared';
 import { z } from 'zod';
 import { IEntryViewOptions, maskEntryLines } from './journal-entry.view';
-import { maskEntryDescription } from './journal-payroll.rules';
+import { IPayOrigin, maskDescriptionOf } from './journal-payroll.rules';
 
 /**
  * Data-design 3.5: the shape `before` and `after` of `journal_entry_revisions` are written in. A
@@ -41,6 +40,8 @@ const lineSchema = z.object({
   suggestedBookRate: z.string().nullable(),
   rateOverrideReason: z.string().nullable(),
   description: z.string().nullable(),
+  // Not in the snapshots of before v0.4.0.
+  isDeductible: z.boolean().nullable().default(null),
   contraAccountText: z.string(),
   roundingAdjusted: z.boolean(),
   payrollMasked: z.boolean(),
@@ -106,18 +107,20 @@ type TStoredSnapshot = z.infer<typeof storedSnapshotSchema>;
 export const composeRevisionSnapshot = (entry: IJournalEntry): TStoredSnapshot =>
   storedSnapshotSchema.parse({ ...entry, schemaVersion: SNAPSHOT_SCHEMA_VERSION });
 
+/** A stored snapshot with every pay line shown, as the version it was written with, then without it. */
+export const parseRevisionSnapshot = (stored: unknown): TJournalRevisionSnapshot =>
+  snapshotSchema.parse(storedSnapshotSchema.parse(stored));
+
 /** A stored snapshot as route 3.6 answers it, pay hidden from who may not see it (QT-59 d). */
 export const readRevisionSnapshot = (
   stored: unknown,
-  entry: { id: string; origin: EJournalEntryOrigin },
+  entry: { id: string } & IPayOrigin,
   options: IEntryViewOptions,
 ): TJournalRevisionSnapshot => {
-  // Read as the version it was written with, then without that version.
-  const snapshot = snapshotSchema.parse(storedSnapshotSchema.parse(stored));
+  const snapshot = parseRevisionSnapshot(stored);
   return {
     ...snapshot,
-    description:
-      maskEntryDescription({ ...entry, description: snapshot.description }, options) ?? '',
+    description: maskDescriptionOf({ ...entry, description: snapshot.description }, options) ?? '',
     lines: maskEntryLines(entry, snapshot.lines, options),
   };
 };

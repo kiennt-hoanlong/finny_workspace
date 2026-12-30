@@ -111,6 +111,16 @@ export class LedgerWriteService {
     return rows.map(({ id }) => id);
   }
 
+  /**
+   * Of two files of entries made into drafts at once in a company, the second waits here, then finds
+   * the numbers the first one took (UC 4.17, 2k). A lock of its own: a posting does not wait for the
+   * drafts of 10,000 rows, as it would behind the books. Taken before any entry.
+   */
+  async lockEntryImports(tx: Prisma.TransactionClient, companyId: string): Promise<void> {
+    const key = `entry-imports:${companyId}`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+  }
+
   private async runWithRetry<TResult>(
     companyId: string,
     options: ILedgerWriteOptions,

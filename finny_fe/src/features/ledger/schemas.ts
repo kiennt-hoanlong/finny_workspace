@@ -1,10 +1,12 @@
 import { EEntrySide, ELedgerPartyKind } from '@finny/shared';
 import { z } from 'zod';
 
+import { bookPrintHeadShape, misaStandingSchema } from '@/features/journal-book';
 import { codedRefSchema } from '@/lib';
 
 import type {
   IAccountLedger,
+  IAccountLedgerPrint,
   IBalanceRowFigures,
   ILedgerAccount,
   ILedgerDayRange,
@@ -12,14 +14,19 @@ import type {
   ILedgerParty,
   ILedgerRange,
   IPartyBalances,
+  IPartyBalancesPrint,
   ISidedAmount,
   ITrialBalance,
+  ITrialBalancePrint,
 } from '@finny/shared';
 
 /** `YYYY-MM-DD`. */
 const calendarDaySchema = z.iso.date();
-/** Dong: a whole number, never negative. The side of an amount is told apart from its size. */
-const dongSchema = z.number().int().nonnegative();
+/**
+ * Dong: a whole number, never negative. The side of an amount is told apart from its size. Zod's
+ * `.int()` stops at 2^53, which ten amounts of 15 digits add up past.
+ */
+const dongSchema = z.number().nonnegative().refine(Number.isInteger);
 /** An amount in a foreign currency, or a rate: a decimal string, so that no digit is lost. */
 const decimalSchema = z.string().regex(/^\d+(\.\d+)?$/);
 
@@ -65,9 +72,14 @@ const ledgerLineSchema = z.object({
   partner: codedRefSchema.extend({ postedCode: z.string() }).nullable(),
   employee: codedRefSchema.nullable(),
   foreign: z
-    .object({ currencyCode: z.string(), amount: decimalSchema, exchangeRate: decimalSchema })
+    .object({
+      currencyCode: z.string(),
+      amount: decimalSchema,
+      exchangeRate: decimalSchema.nullable(),
+    })
     .nullable(),
   payrollMasked: z.boolean(),
+  misa: misaStandingSchema.nullable().default(null),
 }) satisfies z.ZodType<ILedgerLine>;
 
 /** 5.1 `GET /ledger/accounts/:accountId`. */
@@ -82,7 +94,24 @@ export const accountLedgerSchema = z.object({
   totalDebit: dongSchema,
   totalCredit: dongSchema,
   closingBalance: sidedAmountSchema.nullable(),
+  // The backend before v0.4.0 does not say it.
+  includesHiddenPay: z.boolean().default(false),
 }) satisfies z.ZodType<IAccountLedger>;
+
+/** `POST /ledger/accounts/:accountId/prints`. */
+export const accountLedgerPrintSchema = z.object({
+  ...bookPrintHeadShape,
+  ledger: accountLedgerSchema,
+  filters: z.object({
+    partner: codedRefSchema.nullable(),
+    employee: codedRefSchema.nullable(),
+    department: codedRefSchema.nullable(),
+    project: codedRefSchema.nullable(),
+    expenseItem: codedRefSchema.nullable(),
+    fundSource: codedRefSchema.nullable(),
+  }),
+  hasOpenPeriod: z.boolean(),
+}) satisfies z.ZodType<IAccountLedgerPrint>;
 
 /** The six figures of a row of a balance table, each read with `figure`. */
 const composeSixFigures = <TFigure extends z.ZodType>(figure: TFigure) => ({
@@ -125,3 +154,17 @@ export const partyBalancesSchema = z.object({
   ),
   total: balanceRowFiguresSchema,
 }) satisfies z.ZodType<IPartyBalances>;
+
+/** `POST /ledger/trial-balance/prints`. */
+export const trialBalancePrintSchema = z.object({
+  ...bookPrintHeadShape,
+  balance: trialBalanceSchema,
+  hasOpenPeriod: z.boolean(),
+}) satisfies z.ZodType<ITrialBalancePrint>;
+
+/** `POST /ledger/party-balances/prints`. */
+export const partyBalancesPrintSchema = z.object({
+  ...bookPrintHeadShape,
+  balances: partyBalancesSchema,
+  hasOpenPeriod: z.boolean(),
+}) satisfies z.ZodType<IPartyBalancesPrint>;

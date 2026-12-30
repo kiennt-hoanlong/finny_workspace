@@ -1,6 +1,7 @@
 import {
   DISCREPANCY_ATTACHMENT_MAX_COUNT,
   EApiErrorCode,
+  EBooksVersion,
   EDiscrepancyStatus,
   EPartnerImportRowResult,
   EPartnerImportStatus,
@@ -15,6 +16,20 @@ import {
   splitCashFlowLinesFixture,
   updatedCashFlowLineFixture,
 } from './cash-flow-fixtures';
+import {
+  composeCancelledEntryImport,
+  composeEntryImportEntryPage,
+  composeEntryImportIssuePage,
+  composeEntryImportReview,
+  composePostedEntryImport,
+  entryImportCheckRefFixture,
+  entryImportDetailFixtures,
+  entryImportErrorFileFixture,
+  entryImportFileFixture,
+  entryImportPageFixture,
+  entryImportTemplateFixture,
+  madeEntryImportFixture,
+} from './entry-import-fixtures';
 import {
   bankFixture,
   companyCreateOptionsFixture,
@@ -58,7 +73,7 @@ import {
   userLockResultFixture,
   userPageFixture,
 } from './fixtures';
-import { roleHistoryFixture, userHistoryFixture } from './history-fixtures';
+import { composeHistoryPage, roleHistoryFixture, userHistoryFixture } from './history-fixtures';
 import {
   amendedJournalEntryFixture,
   cancelledJournalEntryDetailFixture,
@@ -71,8 +86,11 @@ import {
   updatedContractAttachmentFixture,
 } from './journal-amend-fixtures';
 import {
+  cancelledEntriesPrintFixture,
   generalJournalPageFixture,
+  generalJournalPrintFixture,
   journalEntryListPageFixture,
+  journalEntryPrintFixture,
   journalHistoryFixture,
   ledgerIntegrityFixture,
   MISA_EXPORT_FILE_TYPE,
@@ -80,10 +98,12 @@ import {
   misaExportFileFixture,
   misaExportFixture,
   misaExportPageFixture,
+  misaNewPartnersFixture,
 } from './journal-book-fixtures';
 import {
   accountingLookupsFixture,
   accountingOverviewFixture,
+  bookFilterLookupsFixture,
   bookRateFixture,
   employeeLookupFixture,
   journalEntryCopyFixture,
@@ -103,9 +123,25 @@ import {
   findTrialBalanceFixture,
   isTooWideLedgerQuery,
   ledgerExportFileNameFixture,
+  makeAccountLedgerPrint,
+  makePartyBalancesPrint,
+  makeTrialBalancePrint,
   partyBalancesExportFileNameFixture,
   trialBalanceExportFileNameFixture,
 } from './ledger-fixtures';
+import {
+  editedMisaEntryDetailFixture,
+  misaClosingResultFixture,
+  misaEntryDetailFixture,
+  misaEntryTakenFixture,
+  misaGeneralJournalPageFixture,
+  misaOpenEntriesFixture,
+} from './misa-version-fixtures';
+import {
+  partnerAttachmentFixtures,
+  partnerMergeSnapshotFixture,
+  uploadedPartnerFileFixture,
+} from './partner-detail-fixtures';
 import {
   partnerMergeSuggestionFixture,
   partnerMergeSuggestionFixtures,
@@ -113,14 +149,17 @@ import {
   toMergedSuggestion,
   toRejectedSuggestion,
 } from './partner-merge-fixtures';
+import { settingAccountFixtures } from './partner-ui-fixtures';
 import {
   composePayrollImportEntryPage,
   payrollImportDetailFixtures,
+  payrollImportErrorRowsFixture,
   payrollImportFileFixture,
   payrollImportFixture,
   payrollImportPageFixture,
   payrollImportTemplateFixture,
   toCancelledPayrollImport,
+  toPayrollImport,
   toPostedPayrollImport,
 } from './payroll-import-fixtures';
 import {
@@ -142,13 +181,15 @@ import {
 import type {
   ECompanyRole,
   IConfirmPartnerMergeInput,
+  IEntryImportChoices,
+  IEntryImportDetail,
   IPartnerMergeSuggestion,
   IPartyBalances,
   IPayrollImportDetail,
   IRejectPartnerMergeSuggestionInput,
   IResolveDiscrepancyInput,
 } from '@finny/shared';
-import type { JsonBodyType } from 'msw';
+import type { DefaultBodyType, JsonBodyType } from 'msw';
 
 const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 });
 
@@ -207,6 +248,14 @@ const answerPayrollImport = (
     : HttpResponse.json({ code: EApiErrorCode.PayrollImportNotFound }, { status: 404 });
 };
 
+/** The same for an import of entries. */
+const answerEntryImport = (id: string, answer: (detail: IEntryImportDetail) => JsonBodyType) => {
+  const detail = entryImportDetailFixtures.find((each) => each.id === id);
+  return detail
+    ? HttpResponse.json(answer(detail))
+    : HttpResponse.json({ code: EApiErrorCode.EntryImportNotFound }, { status: 404 });
+};
+
 const XLSX = {
   headers: {
     'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -228,10 +277,10 @@ const excelFile = (fileName: string) =>
 
 const readQuery = (request: Request): URLSearchParams => new URL(request.url).searchParams;
 
-/** 5.3 and its export: `answer` for an account with balances by party, a refusal for any other. */
-const answerPartyBalances = (
+/** 5.3, its export and its print: `answer` for an account with balances by party, or a refusal. */
+const answerPartyBalances = <TBody extends DefaultBodyType>(
   request: Request,
-  answer: (balances: IPartyBalances) => HttpResponse<ArrayBuffer | IPartyBalances>,
+  answer: (balances: IPartyBalances) => HttpResponse<TBody>,
 ) => {
   const query = readQuery(request);
   const balances = findPartyBalancesFixture(query);
@@ -249,8 +298,9 @@ const lockUser = () => HttpResponse.json(userLockResultFixture);
 export const handlers = [
   // FIN-21 UC 4.9 bước 4: nobody takes part in a request to the CEO unless a test says so.
   http.get('*/approvals/access', () => HttpResponse.json({ isVisible: false })),
-  // The upload routes of FIN-02 and FIN-21 (FIN-13 model): the file kept, as the store names it.
-  ...['cash-sources', 'fiscal-years', 'approvals'].map((module) =>
+  // The upload routes of FIN-02, FIN-21 and the reconciliation (FIN-13 model): the file kept, as
+  // the store names it.
+  ...['cash-sources', 'fiscal-years', 'approvals', 'balance-reconciliation'].map((module) =>
     http.post(`*/api/backend/${module}/attachments/upload`, () =>
       HttpResponse.json(
         { storedFileId: 'f-up', fileName: 'tep.pdf', byteSize: 3, duplicateOf: null },
@@ -258,7 +308,17 @@ export const handlers = [
       ),
     ),
   ),
+  http.post('*/api/backend/partners/attachments/upload', () =>
+    HttpResponse.json(uploadedPartnerFileFixture, { status: 201 }),
+  ),
   http.get('*/partners', () => HttpResponse.json(partnerPageFixture)),
+  // Before `*/partners/:id`, which would take `code-check` for an id. Every code is free.
+  http.get('*/partners/code-check', ({ request }) =>
+    HttpResponse.json({
+      code: new URL(request.url).searchParams.get('code'),
+      isTaken: false,
+    }),
+  ),
   http.get('*/partners/:id', () => HttpResponse.json(partnerFixture)),
   http.post('*/partners', () => HttpResponse.json(partnerFixture, { status: 201 })),
   http.patch('*/partners/:id', () => HttpResponse.json(partnerFixture)),
@@ -266,22 +326,55 @@ export const handlers = [
   http.post('*/partners/duplicate-suggestions', () =>
     HttpResponse.json(partnerDuplicateSuggestionFixtures),
   ),
-  http.post('*/partners/:id/aliases', () => HttpResponse.json(partnerFixture)),
+  http.post('*/partners/:id/aliases', async ({ request }) => {
+    const { name } = (await request.json()) as { name: string };
+    return HttpResponse.json({ ...partnerFixture, aliases: [name], savedAlias: name });
+  }),
   http.post('*/partners/:id/aliases/remove', () => HttpResponse.json(partnerFixture)),
+  http.post('*/partners/:id/old-codes/remove', () => HttpResponse.json(partnerFixture)),
   http.delete('*/partners/:id', () => new HttpResponse(null, { status: 204 })),
   http.post('*/partners/:id/reveal', () => HttpResponse.json(partnerRevealedNumbersFixture)),
+  // QT-11.1: nothing is open anywhere unless a test says so.
+  http.get('*/partners/:id/balances', () => HttpResponse.json([])),
+  // The sections of the partner page (UC 4.3) hold nothing unless a test says so.
+  http.get('*/partners/:id/aliases', () => HttpResponse.json([])),
+  http.get('*/partners/:id/provenance', () =>
+    HttpResponse.json({ importedFrom: null, oldCodes: [] }),
+  ),
+  // UC 4.2 S3a: no entry in the books names the partner unless a test says so.
+  http.get('*/partners/:id/usage', () => HttpResponse.json({ hasPostedEntry: false })),
+  http.get('*/partners/:id/code-changes', () => HttpResponse.json([])),
+  http.get('*/partners/:id/attachments', () => HttpResponse.json([])),
+  http.post('*/partners/:id/attachments', () =>
+    HttpResponse.json(partnerAttachmentFixtures[0], { status: 201 }),
+  ),
+  http.put('*/partners/:id/attachments/:attachmentId', () =>
+    HttpResponse.json(partnerAttachmentFixtures[0]),
+  ),
+  http.delete(
+    '*/partners/:id/attachments/:attachmentId',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
+  http.get('*/partners/:id/merges', () => HttpResponse.json([])),
+  http.get('*/partners/:id/merges/:mergeId/snapshot', () =>
+    HttpResponse.json(partnerMergeSnapshotFixture),
+  ),
+  http.get('*/partners/:id/history', () => HttpResponse.json(composeHistoryPage([]))),
   http.get('*/partners/:id/company-settings', () =>
     HttpResponse.json([partnerCompanySettingFixture]),
+  ),
+  http.get('*/partners/:id/company-settings/:companyId/accounts', () =>
+    HttpResponse.json(settingAccountFixtures),
   ),
   http.put('*/partners/:id/company-settings/:companyId', () =>
     HttpResponse.json(partnerCompanySettingFixture),
   ),
   http.get('*/partners/:id/bank-accounts', () => HttpResponse.json([partnerBankAccountFixture])),
   http.post('*/partners/:id/bank-accounts', () =>
-    HttpResponse.json(partnerBankAccountFixture, { status: 201 }),
+    HttpResponse.json({ ...partnerBankAccountFixture, hasPostedEntry: false }, { status: 201 }),
   ),
   http.patch('*/partners/:id/bank-accounts/:accountId', () =>
-    HttpResponse.json(partnerBankAccountFixture),
+    HttpResponse.json({ ...partnerBankAccountFixture, hasPostedEntry: false }),
   ),
   http.delete(
     '*/partners/:id/bank-accounts/:accountId',
@@ -292,6 +385,7 @@ export const handlers = [
   http.get('*/partner-groups', () => HttpResponse.json(partnerGroupPageFixture)),
   http.post('*/partner-groups', () => HttpResponse.json(partnerGroupFixture, { status: 201 })),
   http.patch('*/partner-groups/:id', () => HttpResponse.json(partnerGroupFixture)),
+  http.delete('*/partner-groups/:id', () => new HttpResponse(null, { status: 204 })),
   http.get('*/partner-imports', () => HttpResponse.json(partnerImportPageFixture)),
   // The rows are saved and wait for their turn: the counts are still 0.
   http.post('*/partner-imports', () =>
@@ -312,19 +406,26 @@ export const handlers = [
   http.get('*/partner-imports/:id/assigned-codes', () =>
     HttpResponse.json(partnerImportAssignedCodePageFixture),
   ),
+  // The example's rows leave out no bank account.
+  http.get('*/partner-imports/:id/account-notes', () =>
+    HttpResponse.json({ items: [], meta: { page: 1, limit: 100, total: 0, totalPages: 0 } }),
+  ),
   http.get('*/partner-imports/:id/error-rows', () =>
     HttpResponse.json([partnerImportErrorRowFixture]),
   ),
   http.get('*/partner-import-rows/pending', () =>
     HttpResponse.json(partnerImportPendingRowPageFixture),
   ),
-  // "Không phải, tạo mới" on row 5 of the example: the row creates DT00131.
+  // "Không phải, thêm đối tác mới" on row 5 of the example: the row creates DT00131.
   http.post('*/partner-import-rows/:id/resolve', () =>
     HttpResponse.json({
       ...partnerImportPendingRowFixture,
       result: EPartnerImportRowResult.Imported,
       reason: null,
       partner: { id: 'pt-131', code: 'DT00131', name: 'Cty Minh An' },
+      savedAlias: null,
+      savedOldCode: null,
+      createdMergeSuggestions: [],
     }),
   ),
   http.post('*/partners/:id/code-changes', () =>
@@ -476,6 +577,12 @@ export const handlers = [
     answerPayrollImport(params.id, composePayrollImportEntryPage),
   ),
   http.get('*/payroll-imports/:id/file', () => new HttpResponse(payrollImportFileFixture, XLSX)),
+  http.post('*/payroll-imports/:id/error-rows', () =>
+    HttpResponse.json(payrollImportErrorRowsFixture),
+  ),
+  http.post<{ id: string }>('*/payroll-imports/:id/entries/:entryId/dismiss-mark', ({ params }) =>
+    answerPayrollImport(params.id, toPayrollImport),
+  ),
   // The commands answer with the import of the path, in the state each one leads to.
   http.post<{ id: string }>('*/payroll-imports/:id/post', ({ params }) =>
     answerPayrollImport(params.id, toPostedPayrollImport),
@@ -484,6 +591,40 @@ export const handlers = [
   http.post<{ id: string }>('*/payroll-imports/:id/cancel', ({ params }) =>
     answerPayrollImport(params.id, toCancelledPayrollImport),
   ),
+  http.get('*/entry-imports', () => HttpResponse.json(entryImportPageFixture)),
+  // Before `*/entry-imports/:id`, which would take `template` for an id.
+  http.get('*/entry-imports/template', () => new HttpResponse(entryImportTemplateFixture, XLSX)),
+  // The file of 07/2025, first checked, then made into drafts.
+  http.post('*/entry-imports/checks', () =>
+    HttpResponse.json(entryImportCheckRefFixture, { status: 201 }),
+  ),
+  http.post<{ id: string }, IEntryImportChoices>(
+    '*/entry-imports/checks/:id/review',
+    async ({ request }) => HttpResponse.json(composeEntryImportReview(await request.json())),
+  ),
+  http.post('*/entry-imports/checks/:id/error-rows', () =>
+    HttpResponse.json(entryImportErrorFileFixture),
+  ),
+  http.post('*/entry-imports', () => HttpResponse.json(madeEntryImportFixture, { status: 201 })),
+  http.post('*/entry-imports/marks/:id/dismiss', () => new HttpResponse(null, { status: 204 })),
+  http.get<{ id: string }>('*/entry-imports/:id', ({ params }) =>
+    answerEntryImport(params.id, (detail) => detail),
+  ),
+  http.get<{ id: string }>('*/entry-imports/:id/entries', ({ params }) =>
+    answerEntryImport(params.id, composeEntryImportEntryPage),
+  ),
+  http.get<{ id: string }>('*/entry-imports/:id/issues', ({ params }) =>
+    answerEntryImport(params.id, composeEntryImportIssuePage),
+  ),
+  http.post<{ id: string }>('*/entry-imports/:id/post', ({ params }) =>
+    answerEntryImport(params.id, composePostedEntryImport),
+  ),
+  http.post<{ id: string }>('*/entry-imports/:id/cancel', ({ params }) =>
+    answerEntryImport(params.id, composeCancelledEntryImport),
+  ),
+  http.delete('*/entry-imports/:id', () => new HttpResponse(null, { status: 204 })),
+  http.get('*/entry-imports/:id/file', () => new HttpResponse(entryImportFileFixture, XLSX)),
+  http.get('*/entry-imports/:id/error-rows', () => HttpResponse.json(entryImportErrorFileFixture)),
   // The ledger and the balance tables (FIN-13 G5). Each answers by what the request asks for: see
   // `ledger-fixtures.ts` for the account, the days and the filters each variant takes.
   http.get<{ accountId: string }>('*/ledger/accounts/:accountId', ({ params, request }) => {
@@ -499,15 +640,25 @@ export const handlers = [
       ? excelFile(ledgerExportFileNameFixture)
       : refuseLedger(EApiErrorCode.LedgerExportEmpty);
   }),
+  http.post<{ accountId: string }>('*/ledger/accounts/:accountId/prints', ({ params, request }) => {
+    const ledger = findAccountLedgerFixture(params.accountId, readQuery(request));
+    return ledger ? HttpResponse.json(makeAccountLedgerPrint(ledger)) : notFound();
+  }),
   http.get('*/ledger/trial-balance', ({ request }) =>
     HttpResponse.json(findTrialBalanceFixture(readQuery(request))),
   ),
   http.post('*/ledger/trial-balance/export', () => excelFile(trialBalanceExportFileNameFixture)),
+  http.post('*/ledger/trial-balance/prints', ({ request }) =>
+    HttpResponse.json(makeTrialBalancePrint(findTrialBalanceFixture(readQuery(request)))),
+  ),
   http.get('*/ledger/party-balances', ({ request }) =>
     answerPartyBalances(request, (balances) => HttpResponse.json(balances)),
   ),
   http.post('*/ledger/party-balances/export', ({ request }) =>
     answerPartyBalances(request, () => excelFile(partyBalancesExportFileNameFixture)),
+  ),
+  http.post('*/ledger/party-balances/prints', ({ request }) =>
+    answerPartyBalances(request, (balances) => HttpResponse.json(makePartyBalancesPrint(balances))),
   ),
   http.post('*/journal-entries', () =>
     HttpResponse.json(savedJournalEntryFixture, { status: 201 }),
@@ -524,6 +675,7 @@ export const handlers = [
     HttpResponse.json(postingSuggestionsFixture),
   ),
   http.get('*/journal-entries/book-rate', () => HttpResponse.json(bookRateFixture)),
+  http.post('*/journal-entries/partner-terms', () => HttpResponse.json([])),
   http.get('*/journal-entries/:id/attachments/:attachmentId/file', () =>
     HttpResponse.arrayBuffer(new TextEncoder().encode('%PDF-1.7').buffer, {
       headers: { 'content-type': 'application/pdf' },
@@ -533,7 +685,13 @@ export const handlers = [
   http.get('*/journal-entries/:id', () => HttpResponse.json(journalEntryDetailFixture)),
   http.get('*/accounting/overview', () => HttpResponse.json(accountingOverviewFixture)),
   http.get('*/accounting/lookups', () => HttpResponse.json(accountingLookupsFixture)),
-  http.get('*/accounting/lookups/employees', () => HttpResponse.json(employeeLookupFixture)),
+  http.get('*/accounting/lookups/book-filters', () => HttpResponse.json(bookFilterLookupsFixture)),
+  http.get('*/accounting/lookups/employees', ({ request }) => {
+    const id = readQuery(request).get('id');
+    return HttpResponse.json(
+      employeeLookupFixture.filter((employee) => id === null || employee.id === id),
+    );
+  }),
   http.post('*/journal-entries/attachments/upload', () =>
     HttpResponse.json(uploadedJournalFileFixture, { status: 201 }),
   ),
@@ -558,9 +716,18 @@ export const handlers = [
     ({ params }) => discrepancyAttachment(params.id, params.attachmentId),
   ),
   // FIN-13 UC 4.7: the general journal, its other tab, the export to MISA and the incident notice.
-  http.get('*/general-journal', () => HttpResponse.json(generalJournalPageFixture)),
+  http.get('*/general-journal', ({ request }) => {
+    const isMisa = new URL(request.url).searchParams.get('version') === EBooksVersion.Misa;
+    return HttpResponse.json(isMisa ? misaGeneralJournalPageFixture : generalJournalPageFixture);
+  }),
+  http.post('*/general-journal/prints', () => HttpResponse.json(generalJournalPrintFixture)),
   http.get('*/journal-entries', () => HttpResponse.json(journalEntryListPageFixture)),
+  http.post('*/journal-entries/cancelled-prints', () =>
+    HttpResponse.json(cancelledEntriesPrintFixture),
+  ),
+  http.post('*/journal-entries/:id/prints', () => HttpResponse.json(journalEntryPrintFixture)),
   http.get('*/journal-entries/:id/history', () => HttpResponse.json(journalHistoryFixture)),
+  http.get('*/misa-exports/new-partners', () => HttpResponse.json(misaNewPartnersFixture)),
   http.post('*/misa-exports/check', () => HttpResponse.json(misaExportCheckFixture)),
   http.post('*/misa-exports', () => HttpResponse.json(misaExportFixture, { status: 201 })),
   http.get('*/misa-exports', () => HttpResponse.json(misaExportPageFixture)),
@@ -594,6 +761,26 @@ export const handlers = [
   http.patch('*/journal-entries/:id/attachments/:attachmentId', () =>
     HttpResponse.json(updatedContractAttachmentFixture),
   ),
+  // FIN-13 UC 4.18, UC 4.20: BT-2027-00001 in the MISA version of the books.
+  http.get('*/journal-entries/:id/misa-version', () => HttpResponse.json(misaEntryDetailFixture)),
+  http.put('*/journal-entries/:id/misa-version', () =>
+    HttpResponse.json(editedMisaEntryDetailFixture),
+  ),
+  http.post('*/journal-entries/:id/misa-version/keep', () =>
+    HttpResponse.json({ ...editedMisaEntryDetailFixture, version: 3, originalChanges: 1 }),
+  ),
+  http.post('*/journal-entries/:id/misa-version/take-original', () =>
+    HttpResponse.json(misaEntryTakenFixture),
+  ),
+  http.get('*/journal-entries/:id/misa-version/history', () => HttpResponse.json([])),
+  http.get('*/journal-entries/:id/misa-version/attachments/:attachmentId/file', () =>
+    HttpResponse.arrayBuffer(new TextEncoder().encode('%PDF-1.7').buffer, {
+      headers: { 'content-type': 'application/pdf' },
+    }),
+  ),
+  // FIN-13 UC 4.19: closing the MISA version of January 2027.
+  http.get('*/misa-closings/open-entries', () => HttpResponse.json(misaOpenEntriesFixture)),
+  http.post('*/misa-closings', () => HttpResponse.json(misaClosingResultFixture)),
   // FIN-13 UC 4.14: "Dòng tiền" of January 2027 at Hoàn Long.
   http.get('*/cash-flow-lines', () => HttpResponse.json(cashFlowLinePageFixture)),
   http.post('*/cash-flow-lines/bulk-assign', () =>

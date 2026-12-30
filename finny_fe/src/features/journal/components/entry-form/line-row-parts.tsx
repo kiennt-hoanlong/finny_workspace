@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next';
 
-import { GridCell } from '@mindra-ui';
+import { formatDayText, GridCell } from '@mindra-ui';
 
 import styles from './entry-lines.module.css';
 import { CatalogCell, DueDateCell, EmployeeCell } from './line-cells';
 import { DetailToggle, RemoveRowAction } from './row-actions';
+import { useRefProblems } from './use-ref-problems';
 
 import type { ICodedRef } from '@finny/shared';
 
@@ -33,6 +34,7 @@ export const LineTailCells = ({
   onFundSourceChange = (fundSource) => lines.change(index, { fundSource }),
 }: ILineTailCellsProps) => {
   const { t } = useTranslation('journal');
+  const getProblem = useRefProblems(line, usage);
   const name = (column: string): string =>
     t('entryForm.lines.cellOfLine', { column, lineNo: index + 1 });
   return (
@@ -41,6 +43,7 @@ export const LineTailCells = ({
         <EmployeeCell
           label={name(t('entryForm.lines.employee'))}
           onChange={(employee) => lines.change(index, { employee })}
+          problem={getProblem('employee')}
           value={line.employee}
         />
       ) : (
@@ -50,7 +53,8 @@ export const LineTailCells = ({
         <CatalogCell
           label={name(t('entryForm.lines.fundSource'))}
           onChange={onFundSourceChange}
-          options={catalogs.fundSources}
+          options={catalogs.getFundSources(line.account?.code ?? '')}
+          problem={getProblem('fundSource')}
           value={line.fundSource}
         />
       ) : (
@@ -63,7 +67,8 @@ export const LineTailCells = ({
           value={line.dueDate}
         />
       ) : (
-        <GridCell />
+        // Of a draft whose account takes no line any more, as the other cells show theirs.
+        <GridCell>{formatDayText(line.dueDate)}</GridCell>
       )}
     </>
   );

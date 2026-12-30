@@ -1,10 +1,12 @@
+import { EPartnerStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { isApiError } from '@/lib';
 import { Card, cn, formatVnNumber } from '@mindra-ui';
 
-import { usePartnerListParams, usePartnersQuery } from '../hooks';
 import { isPartnerListFiltered, toPartnerListQuery } from '../search-params';
+import { isPastLastPage, usePageWithinRange } from '../use-page-within-range';
+import { usePartnerListParams, usePartnersQuery } from '../use-partner-list';
 import { PartnerCardList } from './partner-card-list';
 import { PartnerListEmpty } from './partner-list-empty';
 import { PartnerListFooter } from './partner-list-footer';
@@ -16,7 +18,7 @@ import type { IPartnerListSlots } from '../types';
 
 /**
  * Result card of design 4.1 (Figma 191:853) and the line under it. `loading` stands in while the
- * first page loads, `renderError` in place of the card.
+ * first page loads, or the last page in place of one past it; `renderError` in place of the card.
  */
 export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
   const { t } = useTranslation('partner');
@@ -26,14 +28,12 @@ export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
   const handleRetry = (): void => {
     void query.refetch();
   };
-  const handleClearFilters = (): void => {
-    void setParams(null);
-  };
   const handleChangePage = (page: number): void => {
     void setParams({ page });
   };
+  usePageWithinRange(query, handleChangePage);
 
-  if (query.isPending) return loading;
+  if (query.isPending || isPastLastPage(query.data?.meta)) return loading;
   if (query.isError) {
     const requestId = isApiError(query.error) ? query.error.requestId : undefined;
     return renderError({ onRetry: handleRetry, requestId });
@@ -46,19 +46,13 @@ export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
     ? t('list.matchCount', { count: meta.total, total, q })
     : t('list.count', { count: meta.total, total });
   const hasRows = items.length > 0;
-  // A page past the last one also comes back empty: the way out is the same.
-  const isNarrowed = isPartnerListFiltered(params) || meta.total > 0;
-  const emptyText = isNarrowed ? t('list.noMatch') : t('list.empty');
-  // 3a: no partner matches the search. Past the last page of a search, partners do match.
-  const isNotFound = q !== '' && meta.total === 0;
-  const renderEmpty = () =>
-    isNotFound ? (
-      <PartnerListNotFound onClearFilters={handleClearFilters} />
+  const isMergedList = params.status === EPartnerStatus.Merged;
+  // Until the answer to a cleared filter comes, what is on screen is still what the filter found.
+  const empty =
+    isPartnerListFiltered(params) || query.isPlaceholderData ? (
+      <PartnerListNotFound />
     ) : (
-      <PartnerListEmpty
-        message={emptyText}
-        onClearFilters={isNarrowed ? handleClearFilters : undefined}
-      />
+      <PartnerListEmpty message={t('list.empty')} />
     );
 
   return (
@@ -66,15 +60,21 @@ export const PartnerList = ({ loading, renderError }: IPartnerListSlots) => {
       <Card aria-busy={query.isFetching} className={styles.card}>
         <div className={styles.header}>
           <h2 className={cn(styles.count, 'mindra-text-base-semibold')}>{countText}</h2>
-          <p className={cn(styles.hint, 'mindra-text-xs-regular')}>{t('list.searchHint')}</p>
+          <p className={cn(styles.hint, 'mindra-text-xs-regular')}>
+            {isMergedList ? t('list.mergedHint') : t('list.searchHint')}
+          </p>
         </div>
         {hasRows ? (
           <>
-            <PartnerTable className={styles.table} partners={items} />
-            <PartnerCardList className={styles.cards} partners={items} />
+            <PartnerTable className={styles.table} isMergedList={isMergedList} partners={items} />
+            <PartnerCardList
+              className={styles.cards}
+              isMergedList={isMergedList}
+              partners={items}
+            />
           </>
         ) : (
-          renderEmpty()
+          empty
         )}
       </Card>
       {hasRows ? <PartnerListFooter meta={meta} onPageChange={handleChangePage} /> : null}

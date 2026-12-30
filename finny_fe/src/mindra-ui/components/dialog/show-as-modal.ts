@@ -18,6 +18,11 @@ const isFocusLost = (): boolean => {
   );
 };
 
+/** Gives the focus back to what opened a modal, unless something on screen has it already. */
+export const giveFocusBack = (opener: Element | null): void => {
+  if (opener instanceof HTMLElement && isFocusLost()) opener.focus({ preventScroll: true });
+};
+
 /**
  * Ref callback that opens a native <dialog> as a modal: focus stays inside, Escape fires
  * `cancel`, and closing (on unmount) returns the focus to the element that opened it. Two closed at
@@ -38,9 +43,7 @@ export const showAsModal = (node: HTMLDialogElement | null) => {
       missedOpener ??= opener;
       return;
     }
-    if (missedOpener instanceof HTMLElement && isFocusLost()) {
-      missedOpener.focus({ preventScroll: true });
-    }
+    giveFocusBack(missedOpener);
     missedOpener = null;
   };
 };

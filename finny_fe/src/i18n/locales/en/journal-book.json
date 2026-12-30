@@ -7,6 +7,7 @@
     "company": "Company: {{company}}",
     "companyScope": "Company: {{company}}, {{scope}}"
   },
+  "includesHiddenPay": "Includes the hidden pay lines of every employee",
   "tabs": {
     "label": "Books",
     "journal": "General journal",
@@ -23,6 +24,7 @@
     "title": "General journal",
     "search": "Search by document number, description",
     "period": "Date range",
+    "otherDays": "Other dates",
     "missingAttachment": "Missing file",
     "cardTitle": "General journal · {{company}}",
     "summary": "{{range}} · lines: {{total}}",
@@ -40,14 +42,52 @@
       "postedAt": "Posted on"
     },
     "empty": {
-      "title": "No posted entries yet",
-      "range": "The days {{range}} have no posted entry of the company.",
+      "range": "The days {{range}} have no posted entry.",
       "company": "{{company}} has no entry yet. Press Add entry",
-      "companyReadOnly": "{{company}} has no entry yet.",
+      "companyReadOnly": "{{company}} has no entry yet",
       "addEntry": "Add entry",
-      "noMatchTitle": "No line matches the filters",
-      "noMatch": "Change the search text or remove some filters.",
       "clearFilters": "Clear filters"
+    }
+  },
+  "days": {
+    "from": "From",
+    "to": "To",
+    "pickFrom": "Pick the first day",
+    "pickTo": "Pick the last day",
+    "required": "Choose a day",
+    "order": "The first day must be on or before the last day. Choose again"
+  },
+  "moreFilters": {
+    "title": "More filters",
+    "titleOn": "More filters ({{total}})",
+    "status": "Status",
+    "originalStatus": "Status in the original version",
+    "kind": "Entry type",
+    "documentType": "Document type",
+    "account": "Account",
+    "party": "Party",
+    "createdBy": "Created by"
+  },
+  "version": {
+    "label": "Version",
+    "value": {
+      "ORIGINAL": "Original version",
+      "MISA": "MISA version"
+    }
+  },
+  "standing": {
+    "state": "Status",
+    "label": "Labels",
+    "none": "—",
+    "stateValue": {
+      "OPEN": "Not closed",
+      "CLOSED": "Closed"
+    },
+    "labelValue": {
+      "EDITED": "Edited, differs from the original",
+      "LEFT_OPEN": "Left open",
+      "ORIGINAL_CHANGED": "Original changed, check again",
+      "NEEDS_REEXPORT": "Export again"
     }
   },
   "status": {
@@ -73,16 +113,75 @@
     },
     "empty": {
       "title": "No draft or cancelled entry",
-      "description": "Fiscal year {{year}} has no draft and no cancelled entry.",
-      "noMatchTitle": "No entry matches the filters"
+      "description": "Fiscal year {{year}} has no draft and no cancelled entry."
     },
     "moreFilters": "More filters",
     "period": "Period",
     "status": "Status",
     "all": "All"
   },
+  "print": {
+    "open": "Print",
+    "pending": "Printing…",
+    "tooLong": "The print has more than {{max}} lines. Narrow the filters, then print again",
+    "printedBy": "Printed by: {{name}}",
+    "printedAt": "Printed at {{at}}",
+    "sign": "(Signature, full name)",
+    "signer": {
+      "bookkeeper": "Bookkeeper",
+      "chiefAccountant": "Chief accountant",
+      "legalRepresentative": "Legal representative",
+      "preparer": "Prepared by"
+    },
+    "journal": {
+      "empty": "There is no line to print. Change the filters",
+      "scope": "From {{from}} to {{to}} · Filters: {{filters}}",
+      "openPeriod": "The period is not locked; figures may still change",
+      "postingDate": "Posting date",
+      "filter": {
+        "allAccounts": "all accounts",
+        "account": "account {{code}} {{name}}",
+        "search": "search \"{{text}}\"",
+        "missingAttachment": "missing file",
+        "status": "status {{status}}",
+        "originalStatus": "status in the original version {{status}}",
+        "kind": "entry type {{kind}}",
+        "documentType": "document type {{name}}",
+        "party": "party {{code}} {{name}}",
+        "createdBy": "created by {{name}}",
+        "state": "status {{state}}",
+        "label": "label {{label}}"
+      }
+    },
+    "cancelled": {
+      "title": "List of cancelled entries",
+      "empty": "There is no cancelled entry to print. Choose another year",
+      "scope": "Fiscal year {{year}} · cancelled entries: {{total}} · not shown on the books",
+      "total": "Total amount"
+    },
+    "entry": {
+      "open": "Print voucher",
+      "title": "Accounting voucher",
+      "mark": "Form: Accounting voucher",
+      "draft": "DRAFT – not posted",
+      "cancelled": "CANCELLED – not shown on the books",
+      "number": "No. {{number}}",
+      "day": "Date {{day}}",
+      "fact": "{{label}}: {{value}}",
+      "none": "—",
+      "status": "Status",
+      "statusValue": {
+        "draft": "Draft, no entry number yet",
+        "reversed": "Reversed by {{reversal}}",
+        "cancelled": "Cancelled, not shown on the books"
+      },
+      "lineDescription": "Line description",
+      "party": "Party"
+    }
+  },
   "entry": {
     "breadcrumb": "Entry",
+    "payrollImport": "Payroll {{month}}",
     "heading": "{{number}} · {{description}}",
     "draftHeading": "Entry details · {{description}}",
     "draftSubtitle": "{{company}} · no entry number yet",
@@ -102,8 +201,10 @@
       "cancelledBy": "Cancelled by {{name}} at {{at}}.",
       "numbersKept": "Numbers {{entryNumber}} and {{documentNumber}} are not given to another entry.",
       "numberKept": "Number {{number}} is not given to another entry.",
-      "reversedTitle": "{{number}} was reversed by {{reversal}}",
-      "redo": "Redo the right entry: copies the document type, description, currency and lines; posting and document dates are today; a new expected document number; files are not copied."
+      "reversedTitle": "This entry was reversed by {{reversal}}",
+      "openReversal": "Open the reversal",
+      "redo": "Redo the right entry: copies the document type, description, currency and lines; posting and document dates are today; a new expected document number; files are not copied.",
+      "reversalOf": "Reversal of {{original}}. Reason: Reversal required by regulation"
     },
     "info": {
       "title": "General information",
@@ -113,6 +214,7 @@
       "documentNumber": "Document number",
       "expectedNumber": "{{number}} (expected)",
       "kind": "Entry type",
+      "currency": "Currency",
       "createdBy": "Created by",
       "updatedBy": "Last edited by",
       "postedBy": "Posted by",
@@ -145,7 +247,7 @@
     },
     "attachments": {
       "title": "Attachments",
-      "count": "Files: {{total}}",
+      "count": "Attachments: {{total}}",
       "empty": "No attachments yet",
       "file": "{{name}} · {{size}}",
       "kb": "{{size}} KB",
@@ -185,7 +287,7 @@
       }
     },
     "history": {
-      "label": "Change history: {{events}}.",
+      "label": "Change history",
       "event": "{{actor}} {{action}} at {{at}}",
       "system": "The system",
       "failed": "Change history: could not be loaded. Reload the page",
@@ -195,34 +297,50 @@
         "POST": "posted",
         "AMEND_POSTED": "amended",
         "CANCEL": "cancelled",
-        "REVERSE": "reversed"
+        "REVERSE": "reversed",
+        "CANCEL_REVERSAL": "cancelled the reversal"
       }
     }
   },
   "misa": {
     "open": "Export to MISA",
     "title": "Export to MISA",
-    "description": "Export the posted entries of a period to an Excel file to import into MISA.",
+    "description": "Export the closed entries of a period to an Excel file to import into MISA.",
     "period": "Period",
-    "periodRequired": "Choose a period",
-    "onlyNew": "Only entries not in any export yet",
-    "partnerReminder": "Export the new partners of the period (FIN-03) and import them into MISA before importing this file",
-    "noEntries": "Period {{period}} has no posted entry to export. Choose another period",
+    "periodPlaceholder": "Choose a period",
+    "periodRequired": "No period chosen. Choose a period",
+    "onlyNew": "Only entries never exported to MISA",
+    "onlyNewNote": "Cleared, the whole period is exported, with the entries exported before",
+    "partnerReminder": "This period has new partners MISA does not have yet. Export the partner directory and import it into MISA first, then import this file",
+    "noEntries": "Period {{period}} has no closed entry to export. Close the MISA version of this period or choose another one",
+    "nothingNew": "Period {{period}} has no closed entry left to export. Clear the checkbox to export the whole period again, or close more entries",
     "cancel": "Cancel",
     "submit": "Export",
     "submitting": "Exporting",
     "close": "Close",
-    "blockedTitle": "Cannot export to MISA yet",
-    "mappingUnconfirmed": "Account {{account}} has no confirmed MISA account. Confirm it in the table of old MISA accounts, then export again.",
-    "ruleMissing": "Account {{account}} has no default rule in force on {{date}}. Add a rule, then export again",
-    "nothingNewTitle": "Nothing to export",
-    "nothingNew": "Period {{period}} has no entry left to export. Every entry of the period was exported to MISA before. Clear the checkbox to export the whole period again.",
     "catchUpTitle": "Catch-up period",
-    "catchUp": "Period {{period}} is a catch-up period, already in MISA. Exporting it again may enter the amounts twice in MISA. Export anyway?",
+    "catchUp": "Period {{period}} is a catch-up period, already in MISA. Exporting it again may double the figures",
     "catchUpCancel": "No",
     "catchUpConfirm": "Export anyway",
-    "done": "Exported to MISA. Period {{period}}, entries: {{total}}, file {{file}}",
+    "failed": "Nothing was exported to MISA and nothing has changed. Try again",
+    "done": "Exported to MISA",
+    "doneDetail": "Period {{period}}, entry lines: {{total}}, file {{file}}",
     "downloadFailed": "Period {{period}} was exported but its file did not arrive. Press Download again.",
     "retryDownload": "Download again"
+  },
+  "misaExports": {
+    "title": "Exports to MISA",
+    "total": "Exports: {{total}}",
+    "column": {
+      "exportNo": "No.",
+      "period": "Period",
+      "exportedBy": "Exported by",
+      "exportedAt": "Exported at",
+      "entryCount": "Entries",
+      "lineCount": "Lines",
+      "file": "File"
+    },
+    "download": "Download {{file}}",
+    "downloaded": "Downloaded the file of the export of {{date}} again"
   }
 }

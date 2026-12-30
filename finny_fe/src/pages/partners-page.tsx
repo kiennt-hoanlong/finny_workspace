@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -6,18 +8,18 @@ import { ErrorState, ListSkeleton, PageTitle } from '@/components/common';
 import { APP_PATHS } from '@/constants';
 import { Can, CanWrite } from '@/features/access';
 import {
-  IMPORT_PARTNERS_PATH,
   NEW_PARTNER_PATH,
   PARTNER_MERGE_SUGGESTIONS_PATH,
   PartnerExportButton,
-  PartnerImportLabel,
+  PartnerGroupDialog,
+  PartnerImportLink,
   PartnerList,
   PartnerListMoreMenu,
   PartnerListToolbar,
   PartnerMergeSuggestionsLabel,
   usePartnerExport,
 } from '@/features/partner';
-import { buttonVariants, Callout, cn } from '@mindra-ui';
+import { Button, buttonVariants, Callout, cn } from '@mindra-ui';
 
 import styles from './partners-page.module.css';
 
@@ -27,8 +29,11 @@ const LOADING_ROWS = 5;
 /** FIN-03 design 4.1 "Xem danh sách và tìm đối tác" (Figma 191:780). */
 export const PartnersPage = () => {
   const { t } = useTranslation('partner');
-  // One export for the title row's button and the phone's "…" item, and one place for its error.
+  // One export for the title row's button and the item of the "…" menu, and one place for its error.
   const partnerExport = usePartnerExport();
+  const [isGroupsOpen, setIsGroupsOpen] = useState(false);
+
+  const handleOpenGroups = (): void => setIsGroupsOpen(true);
 
   return (
     <section className={styles.page}>
@@ -54,19 +59,21 @@ export const PartnersPage = () => {
             <PartnerMergeSuggestionsLabel />
           </Link>
         </Can>
+        <CanWrite action={EPermissionAction.Update} module={EAuditModule.Fin03}>
+          <Button className={styles.groups} onClick={handleOpenGroups} variant="outline">
+            {t('group.title')}
+          </Button>
+        </CanWrite>
         <CanWrite action={EPermissionAction.Export} module={EAuditModule.Fin03}>
           <PartnerExportButton className={styles.export} partnerExport={partnerExport} />
         </CanWrite>
         <CanWrite action={EPermissionAction.Create} module={EAuditModule.Fin03}>
-          <Link
+          <PartnerImportLink
             className={buttonVariants({ variant: 'outline', className: styles.import })}
-            to={IMPORT_PARTNERS_PATH}
-          >
-            <PartnerImportLabel />
-          </Link>
+          />
         </CanWrite>
         <div className={styles.more}>
-          <PartnerListMoreMenu partnerExport={partnerExport} />
+          <PartnerListMoreMenu onOpenGroups={handleOpenGroups} partnerExport={partnerExport} />
         </div>
         <CanWrite action={EPermissionAction.Create} module={EAuditModule.Fin03}>
           <Link className={buttonVariants({ className: styles.create })} to={NEW_PARTNER_PATH}>
@@ -75,7 +82,7 @@ export const PartnersPage = () => {
         </CanWrite>
         <p className={cn(styles.subtitle, 'mindra-text-sm-regular')}>{t('list.subtitle')}</p>
       </header>
-      {/* The waiting sign of a phone, whose "…" menu closes once "Xuất ra Excel" is chosen. */}
+      {/* The waiting sign of a phone or a tablet, whose "…" menu closes once "Xuất ra Excel" is chosen. */}
       {partnerExport.isExporting ? (
         <Callout className={styles.exporting} title={t('list.exporting')} tone="info" />
       ) : null}
@@ -89,6 +96,7 @@ export const PartnersPage = () => {
           <ErrorState onRetry={onRetry} requestId={requestId} />
         )}
       />
+      {isGroupsOpen ? <PartnerGroupDialog onClose={() => setIsGroupsOpen(false)} /> : null}
     </section>
   );
 };

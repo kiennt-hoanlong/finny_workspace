@@ -1,7 +1,16 @@
-import { EEntrySide, ELedgerPartyKind } from '@finny/shared';
+import {
+  EBooksVersion,
+  EEntrySide,
+  ELedgerPartyKind,
+  EMisaEntryLabel,
+  EMisaEntryState,
+} from '@finny/shared';
+
+import { bookPrintHeadFixture } from './journal-book-fixtures';
 
 import type {
   IAccountLedger,
+  IAccountLedgerPrint,
   IBalanceFigures,
   IBalanceRowFigures,
   ICodedRef,
@@ -11,10 +20,13 @@ import type {
   ILedgerLineEntry,
   ILedgerParty,
   ILedgerRange,
+  IMisaEntryStanding,
   IPartyBalanceRow,
   IPartyBalances,
+  IPartyBalancesPrint,
   ISidedAmount,
   ITrialBalance,
+  ITrialBalancePrint,
   ITrialBalanceRow,
 } from '@finny/shared';
 
@@ -100,6 +112,7 @@ const line = (
   employee: null,
   foreign: null,
   payrollMasked: false,
+  misa: null,
   ...given,
 });
 
@@ -160,6 +173,7 @@ export const accountLedgerFixture: IAccountLedger = {
   totalDebit: 25_000_000,
   totalCredit: 35_200_000,
   closingBalance: credit(130_200_000),
+  includesHiddenPay: false,
 };
 
 /**
@@ -178,6 +192,7 @@ export const subLedgerFixture: IAccountLedger = {
   lineCount: 2,
   totalDebit: 0,
   closingBalance: credit(35_200_000),
+  includesHiddenPay: false,
 };
 
 /** Design 4.7 "Sổ cái không phát sinh" (UC 4.7, 3a): no line, and the two balances still show. */
@@ -192,6 +207,7 @@ export const emptyAccountLedgerFixture: IAccountLedger = {
   totalDebit: 0,
   totalCredit: 0,
   closingBalance: debit(300_000_000),
+  includesHiddenPay: false,
 };
 
 /** The cash ledger of the whole period: what the 111 row of the trial balance opens. */
@@ -209,6 +225,7 @@ export const cashLedgerFixture: IAccountLedger = {
   totalDebit: 4_000_000,
   totalCredit: 4_000_000,
   closingBalance: debit(50_000_000),
+  includesHiddenPay: false,
 };
 
 /**
@@ -229,6 +246,7 @@ export const midPeriodAccountLedgerFixture: IAccountLedger = {
   lineCount: 1,
   totalDebit: 0,
   closingBalance: debit(46_000_000),
+  includesHiddenPay: false,
 };
 
 /** Design 4.9-06: 07/2025, the first period of the company. Nothing comes before: it opens at 0. */
@@ -251,6 +269,7 @@ export const firstPeriodAccountLedgerFixture: IAccountLedger = {
   totalDebit: 20_000_000,
   totalCredit: 0,
   closingBalance: debit(20_000_000),
+  includesHiddenPay: false,
 };
 
 const march = period('2027-03-01', '2027-03-31', { from: '2027-02-01', to: '2027-02-28' });
@@ -279,6 +298,7 @@ export const maskedPayrollLedgerFixture: IAccountLedger = {
   totalDebit: 0,
   totalCredit: 420_000_000,
   closingBalance: credit(420_000_000),
+  includesHiddenPay: false,
 };
 
 /** Every ledger the default handler of 5.1 knows; the first of an account is its default. */
@@ -291,6 +311,21 @@ export const accountLedgerFixtures: IAccountLedger[] = [
   firstPeriodAccountLedgerFixture,
   maskedPayrollLedgerFixture,
 ];
+
+/** Where the entries above stand in the MISA version; the others are closed, with no label. */
+const STANDINGS: Partial<Record<string, IMisaEntryStanding>> = {
+  [rentLine.entry.id]: { state: EMisaEntryState.Open, labels: [EMisaEntryLabel.Edited] },
+  [serviceFeeLine.entry.id]: { state: EMisaEntryState.Open, labels: [EMisaEntryLabel.LeftOpen] },
+};
+
+/** The same ledger in the MISA version of the books (UC 4.7 bước 14). */
+const toMisaVersion = (ledger: IAccountLedger): IAccountLedger => ({
+  ...ledger,
+  lines: ledger.lines.map((each) => ({
+    ...each,
+    misa: STANDINGS[each.entry.id] ?? { state: EMisaEntryState.Closed, labels: [] },
+  })),
+});
 
 const NO_FIGURES: IBalanceRowFigures = {
   openingDebit: 0,
@@ -517,8 +552,9 @@ const matchesSearch = ({ entry: of, description }: ILedgerLine, text: string): b
 
 /**
  * What the default handler of 5.1 answers: the ledger of the account, the party and the fund source
- * asked for, the one that starts on the day asked for when there is one. `q` hides lines and leaves the
- * balances and the totals alone. `null`: an account, or a party of it, the fixtures do not know.
+ * asked for, the one that starts on the day asked for when there is one, in the version asked for.
+ * `q` hides lines and leaves the balances and the totals alone. `null`: an account, or a party of
+ * it, the fixtures do not know.
  */
 export const findAccountLedgerFixture = (
   accountId: string,
@@ -532,13 +568,47 @@ export const findAccountLedgerFixture = (
       (ledger.fundSource?.id ?? null) === query.get('fundSourceId'),
   );
   const from = query.get('from') ?? PERIOD_START[query.get('fromPeriodId') ?? ''];
-  const ledger = ofAccount.find(({ range }) => range.from === from) ?? ofAccount[0];
-  if (!ledger) return null;
+  const found = ofAccount.find(({ range }) => range.from === from) ?? ofAccount[0];
+  if (!found) return null;
+  const ledger = query.get('version') === EBooksVersion.Misa ? toMisaVersion(found) : found;
   const text = query.get('q')?.toLowerCase();
   return text
     ? { ...ledger, lines: ledger.lines.filter((each) => matchesSearch(each, text)) }
     : ledger;
 };
+
+/** "In" of a ledger: under the filters that are named, in a period still open. */
+export const makeAccountLedgerPrint = (
+  ledger: IAccountLedger,
+  filters: Partial<IAccountLedgerPrint['filters']> = {},
+): IAccountLedgerPrint => ({
+  ...bookPrintHeadFixture,
+  ledger,
+  filters: {
+    partner: null,
+    employee: null,
+    department: null,
+    project: null,
+    expenseItem: null,
+    fundSource: ledger.fundSource,
+    ...filters,
+  },
+  hasOpenPeriod: true,
+});
+
+/** "In" of the trial balance, of a period still open. */
+export const makeTrialBalancePrint = (balance: ITrialBalance): ITrialBalancePrint => ({
+  ...bookPrintHeadFixture,
+  balance,
+  hasOpenPeriod: true,
+});
+
+/** "In" of the balances by party, of a period still open. */
+export const makePartyBalancesPrint = (balances: IPartyBalances): IPartyBalancesPrint => ({
+  ...bookPrintHeadFixture,
+  balances,
+  hasOpenPeriod: true,
+});
 
 /** What the default handler of 5.2 answers, whatever the periods asked for. */
 export const findTrialBalanceFixture = (query: URLSearchParams): ITrialBalance =>

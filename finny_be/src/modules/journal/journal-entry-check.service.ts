@@ -6,26 +6,31 @@ import {
   IJournalEntryInput,
   IJournalEntryLineInput,
   IJournalIssue,
+  takesForeignAmount,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
+import { ISavedBookRates } from './journal-book-rate.rules';
+import { JournalBookRateService } from './journal-book-rate.service';
 import { ICashFlowSourceLine } from './journal-cash-flow.rules';
 import {
-  applyRounding,
   composeContraTexts,
-  findEntryRateIssues,
   mergeDocumentInfoIssues,
   normalizeEntryHeader,
   totalOf,
 } from './journal-entry-draft.rules';
 import { journalEntryErrors } from './journal-entry.errors';
-import { IReversalOriginal } from './journal-issue.entry.rules';
-import { TLineReferenceValues } from './journal-issue.reference.rules';
+import { movesDongAlone } from './journal-exchange-difference.rules';
+import { IFileRow, NO_FILE_ROW, withFilePairs } from './journal-file-pairs.rules';
+import { readFileRows } from './journal-file-rows';
+import { ISavedReferences } from './journal-issue.reference.rules';
 import { findDraftIssues, sortJournalIssues } from './journal-issue.rules';
-import { IJournalLineContext, normalizeLine } from './journal-line.rules';
+import { findTextIssues } from './journal-issue.text.rules';
+import { IJournalLineContext, ILineRate, normalizeLine } from './journal-line.rules';
 import { JournalNumberingService } from './journal-numbering.service';
+import { JournalRestatementService } from './journal-restatement.service';
 import { isAttachmentRequired } from './ledger-catalog.rules';
 import {
   ILineReferences,
@@ -38,15 +43,11 @@ import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
-/** A line as it is saved: normalized, rounded, with its contra accounts (UC 4.2 step 5). */
-export interface IPreparedLine extends IJournalEntryLineInput {
+/** A line as it is saved: normalized, with its rate and its contra accounts (UC 4.2 step 5). */
+export interface IPreparedLine extends IJournalEntryLineInput, ILineRate {
   lineNo: number;
   contraAccountText: string;
-  roundingAdjusted: boolean;
-  /**
-   * The book rate of the fund source (UC 4.2 step 5). Not worked out until route 1.8 is written:
-   * left empty, and no reason is asked for a rate typed over it (ruling of 18/12).
-   */
+  /** The book rate its dong were filled in at; the accountant may type over the dong. */
   suggestedBookRate: string | null;
 }
 
@@ -54,13 +55,15 @@ export interface IPreparedLine extends IJournalEntryLineInput {
 export interface IPreparedEntry {
   header: IJournalEntryInput;
   lines: IPreparedLine[];
+  /** By line: the row of a file it goes by, which its pair is told from (UC 4.17). */
+  fileRows: IFileRow[];
   period: TPeriodLookup;
   accounts: ReadonlyMap<string, IPostingAccount>;
   references: ILineReferences;
   voucherType: IPostingVoucherType | null;
   /** Sorted by `sortJournalIssues`. ERROR refuses the save; WARNING goes back with the draft. */
   issues: IJournalIssue[];
-  totalAmount: number;
+  totalAmount: Prisma.Decimal;
   missingAttachmentReasons: EMissingAttachmentReason[];
 }
 
@@ -69,9 +72,12 @@ export interface IPrepareOptions {
   /** The saved entry, left out of the duplicate check of the document number. */
   entryId: string | null;
   origin: EJournalEntryOrigin;
-  reversalOf: IReversalOriginal | null;
-  /** By line id: what each saved line pointed to (data-design 5.1 step 2). */
-  savedLines?: ReadonlyMap<string, TLineReferenceValues>;
+  /** What the saved entry points to (data-design 5.1 step 2). */
+  saved?: ISavedReferences;
+  /** What the saved entry had its dong filled in at. */
+  savedBookRates?: ISavedBookRates;
+  /** Of an entry in the books: the partners on its lines (`INumberAsker`). */
+  postedPartnerIds?: readonly string[];
   /**
    * Saving: the periods to hold FOR SHARE with the one of the posting date, oldest first (the
    * period the draft was saved in, when its date changes). `null` checks without a lock.
@@ -90,6 +96,8 @@ export class JournalEntryCheckService {
   constructor(
     private readonly catalog: LedgerCatalogService,
     private readonly numbering: JournalNumberingService,
+    private readonly bookRates: JournalBookRateService,
+    private readonly restatement: JournalRestatementService,
   ) {}
 
   async prepare(
@@ -99,7 +107,6 @@ export class JournalEntryCheckService {
     options: IPrepareOptions,
   ): Promise<IPreparedEntry> {
     const header = normalizeEntryHeader(input);
-    await this.assertCurrency(tx, header.currencyCode);
     await this.assertTemplate(tx, header.templateId, { lock: options.lockPeriodIds !== null });
     const period = await this.readPeriod(tx, companyId, header.postingDate, options.lockPeriodIds);
     const accounts = await this.catalog.readAccounts(
@@ -121,7 +128,23 @@ export class JournalEntryCheckService {
       header.documentTypeId === null
         ? null
         : await this.catalog.findVoucherType(tx, companyId, header.documentTypeId);
-    const lines = this.prepareLines(header, accounts, references);
+    const fileRows = await readFileRows(
+      tx,
+      companyId,
+      header.lines.map(({ id, debit }) => ({ id, isDebit: debit > 0 })),
+    );
+    const composed = this.composeLines(header, fileRows, accounts, references);
+    const bookRates = await this.bookRates.suggest(
+      tx,
+      companyId,
+      { postingDate: header.postingDate, excludeEntryId: options.entryId ?? undefined },
+      composed,
+      { accounts, saved: options.savedBookRates },
+    );
+    const lines = composed.map((line, index) => ({
+      ...line,
+      suggestedBookRate: bookRates[index] ?? null,
+    }));
     const issues = await this.findIssues(tx, companyId, header, lines, options, {
       period,
       accounts,
@@ -131,6 +154,7 @@ export class JournalEntryCheckService {
     return {
       header,
       lines,
+      fileRows,
       period,
       accounts,
       references,
@@ -154,22 +178,22 @@ export class JournalEntryCheckService {
 
   /** The lines as the cash lines read them. */
   toCashFlowSource(prepared: IPreparedEntry): ICashFlowSourceLine[] {
-    return prepared.lines.map((line) => ({
-      lineNo: line.lineNo,
-      pairNo: line.pairNo,
-      accountId: line.accountId,
-      accountCode: prepared.accounts.get(line.accountId)?.code ?? '',
-      debit: line.debit,
-      credit: line.credit,
-      partnerId: line.partnerId,
-    }));
-  }
-
-  /** The table takes no entry in a currency the catalogue does not have in use. */
-  private async assertCurrency(tx: TTx, currencyCode: string): Promise<void> {
-    if (!(await this.catalog.isCurrencyActive(tx, currencyCode))) {
-      throw journalEntryErrors.rejected(`currencyCode: ${currencyCode} is not a currency in use`);
-    }
+    return withFilePairs(
+      prepared.lines.map((line, index) => {
+        const account = prepared.accounts.get(line.accountId);
+        return {
+          lineNo: line.lineNo,
+          pairNo: line.pairNo,
+          accountId: line.accountId,
+          accountCode: account?.code ?? '',
+          debit: line.debit,
+          credit: line.credit,
+          partnerId: line.partnerId,
+          isDongAlone: movesDongAlone({ account, foreignAmount: line.foreignAmount }),
+          ...(prepared.fileRows[index] ?? NO_FILE_ROW),
+        };
+      }),
+    );
   }
 
   /**
@@ -222,11 +246,12 @@ export class JournalEntryCheckService {
     return { period, issue: null };
   }
 
-  private prepareLines(
+  private composeLines(
     header: IJournalEntryInput,
+    fileRows: readonly IFileRow[],
     accounts: ReadonlyMap<string, IPostingAccount>,
     references: ILineReferences,
-  ): IPreparedLine[] {
+  ): Omit<IPreparedLine, 'suggestedBookRate'>[] {
     const contextOf = (line: IJournalEntryLineInput): IJournalLineContext => {
       const account = accounts.get(line.accountId);
       const fundSource =
@@ -235,28 +260,30 @@ export class JournalEntryCheckService {
         line.expenseItemId === null ? undefined : references.expenseItems.get(line.expenseItemId);
       return {
         entryCurrency: header.currencyCode,
-        accountCode: account?.code ?? '',
-        tracksForeignCurrency: account?.tracksForeignCurrency ?? false,
+        tracksForeignCurrency: account !== undefined && takesForeignAmount(account),
         tracksFundSource: account?.requiresCashSource ?? false,
         fundSourceCurrency: fundSource?.currencyCode ?? null,
         isProjectCost: expenseItem?.isProjectCost ?? false,
+        dueDateSource: account?.dueDateSource ?? null,
       };
     };
-    const rounded = applyRounding(header.lines.map((line) => normalizeLine(line, contextOf(line))));
+    const lines = header.lines.map((line) => normalizeLine(line, contextOf(line)));
     const contraTexts = composeContraTexts(
-      rounded.map((line, index) => ({
-        lineNo: index + 1,
-        pairNo: line.pairNo,
-        debit: line.debit,
-        credit: line.credit,
-        accountCode: accounts.get(line.accountId)?.code ?? '',
-      })),
+      withFilePairs(
+        lines.map((line, index) => ({
+          lineNo: index + 1,
+          pairNo: line.pairNo,
+          debit: line.debit,
+          credit: line.credit,
+          accountCode: accounts.get(line.accountId)?.code ?? '',
+          ...(fileRows[index] ?? NO_FILE_ROW),
+        })),
+      ),
     );
-    return rounded.map((line, index) => ({
+    return lines.map((line, index) => ({
       ...line,
       lineNo: index + 1,
       contraAccountText: contraTexts[index] ?? '',
-      suggestedBookRate: null,
     }));
   }
 
@@ -270,20 +297,25 @@ export class JournalEntryCheckService {
   ): Promise<IJournalIssue[]> {
     const firstPeriodStart = await this.findFirstPeriodStart(tx, companyId);
     const draftIssues = findDraftIssues({
-      // `suggestedBookRate` is null: nothing is compared with a rate not worked out.
       entry: { ...header, lines },
       origin: options.origin,
-      reversalOf: options.reversalOf,
+      isReversal: false,
       period: facts.period,
       firstPeriodStart,
       accounts: facts.accounts,
       references: facts.references,
       voucherType: facts.voucherType,
-      savedLines: options.savedLines,
+      isCurrencyActive: await this.catalog.isCurrencyActive(tx, header.currencyCode),
+      saved: options.saved,
     });
     const numberIssues = await this.findDocumentNumberIssues(tx, companyId, header, options, facts);
     return sortJournalIssues(
-      mergeDocumentInfoIssues([...draftIssues, ...findEntryRateIssues(header), ...numberIssues]),
+      mergeDocumentInfoIssues([
+        ...draftIssues,
+        ...findTextIssues(header),
+        ...(await this.restatement.findIssues(tx, companyId, header, facts.accounts)),
+        ...numberIssues,
+      ]),
     );
   }
 
@@ -316,6 +348,8 @@ export class JournalEntryCheckService {
       documentDate,
       documentNumber:
         header.documentNumberSource === EDocumentNumberSource.Manual ? header.documentNumber : null,
+      partnerIds: uniqueIds(header.lines.map(({ partnerId }) => partnerId)),
+      postedPartnerIds: options.postedPartnerIds,
       lookup,
       posting: false,
     });

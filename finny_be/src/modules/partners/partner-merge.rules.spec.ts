@@ -109,6 +109,13 @@ describe('partner merge rules (QT-13)', () => {
       expect(refusal?.code).toBe(code);
     });
 
+    it.each([' dt00131 ', 'Dt00131', 'DT00131 '])(
+      'takes the code typed as %j, whatever its case and the spaces around it (QT-01)',
+      (typedCode) => {
+        expect(findMergeRefusal(kept, merged, confirmation(typedCode))).toBeNull();
+      },
+    );
+
     it('lets different tax codes merge with a verification note', () => {
       const first = candidate('DT00126', { taxCode: '0101234567' });
       const second = candidate('DT00136', { taxCode: '0109999999' });
@@ -223,6 +230,21 @@ describe('partner merge rules (QT-13)', () => {
 
       expect(plan.groupIds).toEqual(['ncc']);
       expect(plan.bankAccounts).toEqual([account('vcb', '002', false), account('tcb', '001')]);
+    });
+
+    it('tells the accounts of foreign banks apart by their SWIFT codes (QT-08)', () => {
+      const abroad = (foreignSwiftCode: string): IMergeBankAccount => ({
+        ...account('foreign', 'DE89370400440532013000'),
+        foreignBankName: 'Deutsche Bank',
+        foreignSwiftCode,
+      });
+
+      const plan = planMerge(
+        { ...kept, bankAccounts: [abroad('DEUTDEFFXXX')] },
+        { ...merged, bankAccounts: [abroad('DEUTDEFF'), abroad('COBADEFF')] },
+      );
+
+      expect(plan.bankAccounts).toEqual([abroad('COBADEFF')]);
     });
   });
 

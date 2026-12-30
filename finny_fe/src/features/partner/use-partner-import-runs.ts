@@ -5,11 +5,12 @@ import {
   PARTNER_IMPORT_PAGE_SIZE,
   partnerImportSearchParams,
   toPartnerImportRowQuery,
+  toShownPartnerImport,
 } from './import-search-params';
-import { PARTNER_FILTER_ALL } from './search-params';
 import { isPastLastPage, usePageWithinRange } from './use-page-within-range';
 import { usePartnerImportWorkbook } from './use-partner-import-workbook';
 import {
+  usePartnerImportAccountNotesQuery,
   usePartnerImportAssignedCodesQuery,
   usePartnerImportErrorRowsMutation,
   usePartnerImportQuery,
@@ -43,9 +44,8 @@ export const usePartnerImportRuns = () => {
     void setParams({ runsPage: page });
   });
 
-  /** Shows another import under the list, with all the rows it did not write. */
   const show = (id: string, runsPage = params.runsPage) => {
-    void setParams({ runsPage, run: id, result: PARTNER_FILTER_ALL, rowsPage: 1 });
+    void setParams({ runsPage, ...toShownPartnerImport(id) });
   };
 
   const downloadErrors = (target: IPartnerImport) => {
@@ -72,8 +72,9 @@ export const usePartnerImportRuns = () => {
 
 /**
  * What the import shown under the list found, once it has finished: the rows it did not write,
- * narrowed by the result filter, and the codes it gave. Narrowing or paging the rows writes the
- * import into the URL, so a newer import listed first does not take its place and its filter.
+ * narrowed by the result filter, the codes it gave, and the rows whose bank account it left out.
+ * Narrowing or paging a list writes the import into the URL, so a newer import listed first does
+ * not take its place and its filter.
  */
 export const usePartnerImportRunRows = (run: IPartnerImport) => {
   const [params, setParams] = useQueryStates(partnerImportSearchParams);
@@ -83,14 +84,27 @@ export const usePartnerImportRunRows = (run: IPartnerImport) => {
     ...toPartnerImportRowQuery(params.result),
   });
   const assigned = usePartnerImportAssignedCodesQuery(run, {
+    page: params.assignedPage,
+    limit: PARTNER_IMPORT_MAX_PAGE_SIZE,
+  });
+  const accountNotes = usePartnerImportAccountNotesQuery(run, {
+    page: params.accountsPage,
     limit: PARTNER_IMPORT_MAX_PAGE_SIZE,
   });
 
   const setRowsPage = (page: number) => {
     void setParams({ run: run.id, rowsPage: page });
   };
+  const setAssignedPage = (page: number) => {
+    void setParams({ run: run.id, assignedPage: page });
+  };
+  const setAccountNotesPage = (page: number) => {
+    void setParams({ run: run.id, accountsPage: page });
+  };
 
   usePageWithinRange(rows, setRowsPage);
+  usePageWithinRange(assigned, setAssignedPage);
+  usePageWithinRange(accountNotes, setAccountNotesPage);
 
   return {
     filter: params.result,
@@ -101,5 +115,8 @@ export const usePartnerImportRunRows = (run: IPartnerImport) => {
     isPastLast: isPastLastPage(rows.data?.meta),
     setRowsPage,
     assigned,
+    setAssignedPage,
+    accountNotes,
+    setAccountNotesPage,
   };
 };

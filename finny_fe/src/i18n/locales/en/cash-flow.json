@@ -7,16 +7,18 @@
   "callout": {
     "lockedTitle": "Indicators cannot be changed",
     "unclassifiedTitle_one": "Period {{period}} still has {{count}} unclassified cash line, totalling {{amount}}. Assign indicators before locking the period",
-    "unclassifiedTitle_other": "Period {{period}} still has {{count}} unclassified cash lines, totalling {{amount}}. Assign indicators before locking the period",
-    "unclassifiedHint": "Press Change indicator on the rows with the amber label."
+    "unclassifiedTitle_other": "Period {{period}} still has {{count}} unclassified cash lines, totalling {{amount}}. Assign indicators before locking the period"
   },
   "errors": {
-    "PERIOD_LOCKED": "Period {{period}} is locked, so its indicators cannot be changed. Reopen the period if they need changing.",
-    "CASH_FLOW_LINE_STALE": "Someone else has just changed the indicator of this cash line. Reload, then change it",
-    "CASH_FLOW_LINE_NOT_FOUND": "This cash line no longer exists: its entry has just been changed. The list has been reloaded",
+    "PERIOD_LOCKED": "Period {{period}} is locked, so its indicators cannot be changed. Ask the chief accountant to reopen the period, then change them",
+    "CASH_FLOW_LINE_NOT_FOUND": "This cash line no longer exists: its entry has just been changed. Reload the page to see the latest version",
     "CASH_FLOW_ENTRY_NOT_POSTED": "The entry of this cash line is cancelled or not posted, so its indicator cannot be changed",
     "CASH_FLOW_ENTRY_IS_REVERSAL": "This is a reversing entry. Change the indicator on the original entry",
-    "CASH_FLOW_INDICATOR_IS_TOTAL": "An indicator chosen is a total line. Choose a detail indicator"
+    "CASH_FLOW_INDICATOR_IS_TOTAL": "An indicator chosen is a total line. Choose a detail indicator",
+    "undone": {
+      "edit": "The indicator was not changed and no data has changed. Try again",
+      "bulk": "The indicator was not assigned and no data has changed. Try again"
+    }
   },
   "filters": {
     "period": "Period",
@@ -40,17 +42,15 @@
   },
   "card": {
     "title": "Cash lines of {{period}}",
-    "count_one": "{{count}} line",
-    "count_other": "{{count}} lines",
+    "count_one": "{{count}} cash line of {{period}}",
+    "count_other": "{{count}} cash lines of {{period}}",
     "selected_one": "{{count}} line selected",
     "selected_other": "{{count}} lines selected",
     "selectedLocked_one": "{{count}} line selected · period {{period}} is locked",
     "selectedLocked_other": "{{count}} lines selected · period {{period}} is locked",
-    "empty": "Period {{period}} has no cash lines",
+    "empty": "The chosen period has no cash lines",
     "emptyHint": "Cash lines appear when an entry with cash account 111, 112 or 113 is posted.",
-    "emptyFiltered": "No cash line matches the filters",
-    "emptyFilteredHint": "Remove some of the filters.",
-    "footnote": "Change indicator and the row ticks show only to users who may post, while the period is open. Press an entry number to open the entry."
+    "footnote": "Change indicator and the row ticks show only to users who may post. Lines of a locked period have no Change indicator. Press an entry number to open the entry."
   },
   "table": {
     "label": "Cash lines",
@@ -74,23 +74,25 @@
   "edit": {
     "open": "Change indicator",
     "title": "Change cash flow indicator",
-    "description": "Changing the indicator changes no amount and needs no unposting",
+    "description": "Changing the indicator changes no amount",
     "splitDescription": "Split a cash line across several indicators; the parts add up to the cash line",
     "line": "Cash line",
     "lineNo": "Line {{lineNo}}",
     "lineIn": "{{entry}} · Cash in {{amount}} · Debit {{account}}, contra {{contra}}",
     "lineOut": "{{entry}} · Cash out {{amount}} · Credit {{account}}, contra {{contra}}",
+    "record": "The indicator of the cash line of {{entry}}",
     "current": "Current indicator",
     "newIndicator": "New indicator",
     "amount": "Amount",
     "split": "Split across several indicators",
     "totalChosen": "Indicator {{code}} is a total line. Choose a detail indicator",
-    "saved": "Indicator changed"
+    "saved": "Cash flow indicator changed"
   },
   "assignment": {
     "line": "{{current}} · {{why}}",
     "MAPPING": "mapping row {{labels}} matched",
     "MODULE": "set by the module",
+    "FOREIGN_CURRENCY": "set by the foreign currency rule",
     "NO_MATCH": "no mapping row matched",
     "edited": "changed by {{name}} at {{at}}",
     "editedWithReason": "changed by {{name}} at {{at}}: {{reason}}"
@@ -102,49 +104,47 @@
     "amount": "Amount",
     "total": "Total of the parts",
     "add": "Add part",
-    "remove": "Remove",
+    "remove": "Remove part",
     "removeOf": "Remove part {{part}}",
     "indicatorOf": "Indicator of part {{part}}",
     "amountOf": "Amount of part {{part}}",
-    "mismatch": "The parts total {{total}}, not the cash line amount of {{amount}}. Correct the amounts of the parts"
+    "mismatch": "The parts total {{total}}, not the cash line amount of {{amount}}. Correct the amounts of the parts",
+    "notPositive": "The amount of each part must be above 0. Correct the amounts of the parts"
   },
   "bulk": {
     "open": "Assign indicator to selected lines",
     "title": "Assign indicator to selected lines",
-    "description_one": "{{count}} cash line · lines of a locked period are skipped",
-    "description_other": "{{count}} cash lines · lines of a locked period are skipped",
+    "hasLocked_one": "{{count}} line selected. Lines of a locked period are skipped",
+    "hasLocked_other": "{{count}} lines selected. Lines of a locked period are skipped",
     "indicator": "Indicator",
     "done_one": "Indicator assigned to {{count}} line",
     "done_other": "Indicator assigned to {{count}} lines",
-    "skipped": {
-      "PERIOD_LOCKED_one": "{{count}} line of a locked period skipped",
-      "PERIOD_LOCKED_other": "{{count}} lines of a locked period skipped",
-      "CASH_FLOW_LINE_STALE_one": "{{count}} line just changed by someone else skipped",
-      "CASH_FLOW_LINE_STALE_other": "{{count}} lines just changed by someone else skipped",
-      "CASH_FLOW_LINE_NOT_FOUND_one": "{{count}} line that no longer exists skipped",
-      "CASH_FLOW_LINE_NOT_FOUND_other": "{{count}} lines that no longer exist skipped",
-      "CASH_FLOW_ENTRY_IS_REVERSAL_one": "{{count}} line of a reversing entry skipped; change it on the original entry",
-      "CASH_FLOW_ENTRY_IS_REVERSAL_other": "{{count}} lines of reversing entries skipped; change them on the original entries",
-      "CASH_FLOW_ENTRY_NOT_POSTED_one": "{{count}} line of a cancelled or unposted entry skipped",
-      "CASH_FLOW_ENTRY_NOT_POSTED_other": "{{count}} lines of cancelled or unposted entries skipped"
+    "skipped_one": "{{count}} line skipped",
+    "skipped_other": "{{count}} lines skipped",
+    "skippedLocked_one": "{{count}} line of a locked period skipped",
+    "skippedLocked_other": "{{count}} lines of a locked period skipped",
+    "skippedLine": {
+      "PERIOD_LOCKED": "{{entry}} belongs to locked period {{period}} and keeps its indicator",
+      "CASH_FLOW_LINE_STALE": "{{entry}} has just been changed by someone else and keeps its indicator",
+      "CASH_FLOW_LINE_NOT_FOUND": "A cash line chosen no longer exists: its entry has just been changed",
+      "CASH_FLOW_ENTRY_IS_REVERSAL": "{{entry}} is a reversing entry: change the indicator on the original entry",
+      "CASH_FLOW_ENTRY_NOT_POSTED": "{{entry}} is cancelled or not posted and keeps its indicator"
     },
-    "lockedLine": "{{entry}} belongs to locked period {{period}} and keeps its indicator",
-    "more_one": "And {{count}} more line of a locked period",
-    "more_other": "And {{count}} more lines of a locked period"
+    "changedByYou": "{{entry}} has just been changed by you in another browser tab and keeps its indicator",
+    "more_one": "And {{count}} more entry",
+    "more_other": "And {{count}} more entries"
   },
   "form": {
     "choose": "Choose an indicator",
-    "choiceRequired": "Choose an indicator",
-    "amountRequired": "Enter an amount above 0",
+    "notChosen": "{{field}} is not chosen. Choose {{field}}",
     "reason": "Reason",
     "reasonPlaceholder": "Add a reason if needed",
-    "reasonTooLong": "The reason is at most {{max}} characters",
+    "cancel": "Cancel",
     "close": "Close",
     "save": "Save",
     "saving": "Saving…"
   },
   "forbidden": {
-    "title": "Not allowed",
-    "description": "You are not allowed to do this. Contact your administrator."
+    "title": "Not allowed"
   }
 }

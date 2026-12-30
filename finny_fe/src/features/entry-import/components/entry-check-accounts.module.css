@@ -1,0 +1,98 @@
+/* Narrower than its columns, the table scrolls in its card: the name is never squeezed out. */
+.scroll {
+  overflow-x: auto;
+}
+
+/* Fixed layout: the header cells give the columns their width and the name takes the rest. */
+.grid table {
+  min-width: 61rem;
+  table-layout: fixed;
+}
+
+.grid th,
+.grid td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The boxes stand 5px off the borders of their row (Figma 1665:236077: 44px a row). */
+.grid td {
+  padding-block: var(--mindra-space-1-5);
+}
+
+/* The card around the grid draws the bottom edge. */
+.grid tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+.code {
+  width: 7.5rem;
+}
+
+.rows {
+  width: 6rem;
+}
+
+.account {
+  width: 17.5rem;
+}
+
+/* Over the 224px drawn: "Tài khoản Finny không dùng được" is longer than the marks of the design. */
+.status {
+  width: 15rem;
+}
+
+/* Figma, drawn 1440px wide: 170px, the name, 110px, 350px. */
+@media (width >= 90rem) {
+  .code {
+    width: 10.625rem;
+  }
+
+  .rows {
+    width: 6.875rem;
+  }
+
+  .account {
+    width: 21.875rem;
+  }
+}
+
+.sentence {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.toggle {
+  margin-inline-end: calc(-1 * var(--mindra-space-2));
+}
+
+.chevron {
+  width: var(--mindra-space-4);
+  height: var(--mindra-space-4);
+}
+
+.side + .side {
+  margin-top: var(--mindra-space-1-5);
+}
+
+/* The rows of an opened line, a shade under it. */
+.row > td {
+  background: var(--mindra-muted);
+}
+
+.indented {
+  padding-inline-start: var(--mindra-space-6);
+}
+
+.save {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1-5);
+}
+
+.saveLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  width: fit-content;
+}

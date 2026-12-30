@@ -8,6 +8,21 @@
   min-width: 64rem;
 }
 
+/* The three columns of a foreign currency come on top (Figma 1823:72143). Two classes: above the
+   width of the table in dong. */
+.foreign.foreign {
+  min-width: 86rem;
+}
+
+/* So does the old account of a catch-up file. */
+.withMisaAccounts.withMisaAccounts {
+  min-width: 72.75rem;
+}
+
+.withMisaAccounts.foreign.foreign {
+  min-width: 94.75rem;
+}
+
 .lineNo {
   width: 3.75rem;
 }
@@ -20,10 +35,29 @@
   width: 8.25rem;
 }
 
+.rateType {
+  width: 6.25rem;
+}
+
+.rate {
+  width: 7.5rem;
+}
+
 .dueDate {
   width: 7.5rem;
 }
 
-.contra {
+.contra,
+.misaAccount {
   width: 8.75rem;
+}
+
+/* "Không được trừ khi tính thuế", under the expense item as on the form. */
+.tag {
+  padding-block-end: var(--mindra-space-1);
+}
+
+/* A line the posting was refused for: the red text of the form (Figma 743:109814). */
+.refused > td {
+  color: var(--mindra-destructive);
 }

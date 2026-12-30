@@ -8,10 +8,10 @@ import type { EPartnerStatus, ICodedRef, IPartner, IPartnerBankAccount } from '.
 import type { EPartnerDuplicateSignal } from './partner-duplicate';
 import type { IUserRef } from './user';
 
-/** Ours: the spec makes the reason required and sets no limit. */
-export const PARTNER_MERGE_REJECT_REASON_MAX_LENGTH = 500;
-/** Ours, as the reason. */
-export const PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH = 500;
+/** QT-38. */
+export const PARTNER_MERGE_REJECT_REASON_MAX_LENGTH = 1000;
+/** QT-38. */
+export const PARTNER_MERGE_VERIFICATION_NOTE_MAX_LENGTH = 1000;
 
 export const EPartnerMergeSuggestionStatus = {
   /** "Chờ xác nhận". */
@@ -32,9 +32,9 @@ export const EPartnerMergeSuggestionOrigin = {
   /** "Đề xuất gộp" on a partner's page. */
   UserSuggested: 'USER_SUGGESTED',
   /**
-   * Someone chose "Không phải, tạo mới" beside a duplicate hint. Someone not an accountant leaves
-   * it waiting (QT-22 f); an accountant's choice remembers the pair at once (e): the suggestion is
-   * then REJECTED by them, without a reason.
+   * Someone chose "Không phải, thêm đối tác mới" beside a duplicate hint. Someone not an accountant
+   * leaves it waiting (QT-22 f); an accountant's choice remembers the pair at once (e): the
+   * suggestion is then REJECTED by them, without a reason.
    */
   CreatedDespiteHint: 'CREATED_DESPITE_HINT',
 } as const;
@@ -66,10 +66,15 @@ export interface IPartnerMergeSuggestionSummary {
   first: IPartnerMergeSuggestionPartnerRef;
   second: IPartnerMergeSuggestionPartnerRef;
   /**
-   * The QT-21 signals the pair shared when the suggestion was made, strongest first. It may be
-   * empty for a pair a user put together: "Căn cứ" then follows `origin`.
+   * The QT-21 signals the pair shared when the suggestion was made, strongest first. Empty for a
+   * pair a user put together that shares none: the column "Căn cứ" is then blank (UC 4.9 step 1).
    */
   signals: EPartnerDuplicateSignal[];
+  /**
+   * Both partners are marked as the same company of the group, which counts as one tax code
+   * (QT-06 c): "Căn cứ" says so beside that signal.
+   */
+  sharesInternalCompany: boolean;
   origin: EPartnerMergeSuggestionOrigin;
   /** `null`: the system scan. */
   createdBy: IUserRef | null;
@@ -78,17 +83,19 @@ export interface IPartnerMergeSuggestionSummary {
 }
 
 /**
- * What a partner has open at one of our companies: a line of "Công nợ hiện tại" (QT-11.1 b, c).
- * The amounts show only where the caller holds the accountant or chief accountant role; elsewhere
- * the line names the company alone. The companies where the caller holds no role come as a single
- * line without a company: "Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở công ty khác trong
- * nhóm".
+ * What a partner has open at one of our companies: a line of "Công nợ hiện tại", and of the warning
+ * of "Ngừng dùng" (QT-11.1 b, c). The amounts show only where the caller holds the accountant or
+ * chief accountant role; with another role the line names the company, and whether a balance or only
+ * drafts are open there. The companies where the caller holds no role come as a single line without
+ * a company: "Đối tác còn công nợ hoặc chứng từ chưa ghi sổ ở pháp nhân khác trong nhóm".
  */
 export interface IPartnerCompanyBalance {
   company: ICodedRef | null;
-  /** VND the partner owes the company (account 131); `null` where hidden. */
+  /** A balance is open there, not only drafts; `null` without a company. */
+  hasBalance: boolean | null;
+  /** VND, the accounts where the partner stands on the debit side, together; `null` where hidden. */
   receivable: number | null;
-  /** VND the company owes the partner (account 331); `null` where hidden. */
+  /** VND, the accounts where it stands on the credit side, never set off; `null` where hidden. */
   payable: number | null;
   /** Vouchers with the partner not posted yet; `null` where hidden. */
   unpostedVoucherCount: number | null;
@@ -130,7 +137,7 @@ export interface IPartnerMergeDecision {
   decidedAt: string;
   /**
    * Rejected by a person: the reason (QT-23 d). `null` also when an accountant chose "Không phải,
-   * tạo mới", origin CREATED_DESPITE_HINT: the pair was remembered without one (QT-22 e).
+   * thêm đối tác mới", origin CREATED_DESPITE_HINT: the pair was remembered without one (QT-22 e).
    */
   rejectReason: string | null;
   /** Rejected by the system: the partner kept by that other merge, "Đối tác đã gộp vào DT00125". */
@@ -176,10 +183,15 @@ export interface IPartnerMergeSuggestion extends Omit<
   viewer: IPartnerMergeSuggestionViewer;
 }
 
-/** `GET /partner-merge-suggestions`: oldest first. */
+/**
+ * `GET /partner-merge-suggestions`: those waiting oldest first; of another status, or of every one,
+ * newest first (UC 4.1 step 7).
+ */
 export interface IPartnerMergeSuggestionListQuery {
   page?: number;
   limit?: number;
+  /** Part of the code or the name of either partner, its case and Vietnamese marks ignored. */
+  q?: string;
   /** Left out: every status. */
   status?: EPartnerMergeSuggestionStatus;
 }

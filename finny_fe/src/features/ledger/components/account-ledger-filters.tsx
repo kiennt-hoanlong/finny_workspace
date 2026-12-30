@@ -3,28 +3,27 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AccountPicker, PartnerPicker } from '@/features/journal';
-import { BookSearchInput } from '@/features/journal-book';
+import { BookDayFields, BookSearchInput } from '@/features/journal-book';
 import { cn, Field, FieldLabel } from '@mindra-ui';
 
 import { PARTNER_CODE_MODES } from '../search-params';
 import styles from './account-ledger.module.css';
 import { FilterSelect } from './balance-filter-fields';
-import { CashSourceFilter } from './cash-source-filter';
-import { LedgerDayFields } from './ledger-day-fields';
+import { BooksVersionField } from './books-version-field';
+import { SubLedgerMoreFilters } from './sub-ledger-more-filters';
 
-import type { ICodedRef, ILedgerDayRange } from '@finny/shared';
+import type { EBooksVersion, ICodedRef, ILedgerDayRange } from '@finny/shared';
 
 import type { TAccountLedgerKind } from '../ledger-trace';
-import type { TPartnerCodeMode, TPartnerScope } from '../search-params';
+import type { TPartnerCodeMode, TPartnerScope, TSubLedgerFilters } from '../search-params';
 
 /** A change of the filters. Every change forgets the row a trace brought out. */
-export interface IAccountLedgerPatch {
+export interface IAccountLedgerPatch extends Partial<TSubLedgerFilters> {
   q?: string | null;
+  version?: EBooksVersion;
   account?: string | null;
-  partner?: string | null;
   partnerCode?: TPartnerCodeMode;
   partnerScope?: TPartnerScope;
-  cashSource?: string | null;
   from?: string;
   to?: string;
   line?: null;
@@ -33,37 +32,33 @@ export interface IAccountLedgerPatch {
 interface IAccountLedgerFiltersProps {
   kind: TAccountLedgerKind;
   q: string;
+  version: EBooksVersion;
   accountId: string | null;
-  partnerId: string | null;
+  /** Those of the address; on "Sổ cái" none. The partner is the one the ledger is of. */
+  filters: TSubLedgerFilters;
   /** The partner of the ledger on screen, so the field shows it without asking again. */
   partner: ICodedRef | null;
   partnerCode: TPartnerCodeMode;
   partnerScope: TPartnerScope;
-  cashSourceId: string | null;
-  /** The cash source of the ledger on screen, one out of use too. */
-  cashSource: ICodedRef | null;
-  isLoading: boolean;
   days: ILedgerDayRange;
   onChange: (patch: IAccountLedgerPatch) => void;
 }
 
 /**
  * The filter row of a ledger (design 4.7 "Sổ cái không phát sinh", 4.9-03): the search, then the
- * labelled fields. "Sổ chi tiết" adds the partner, with "Theo mã gốc" in its list (UC 4.7, 4d), and
- * which of its codes the rows show, then the cash source. A cash source has one account: another
- * account forgets it.
+ * labelled fields, the version of the books first. "Sổ chi tiết" adds the partner, with "Theo mã
+ * gốc" in its list (UC 4.7, 4d), and which of its codes the rows show, then "Bộ lọc khác" at the
+ * end. A cash source has one account: another account forgets it.
  */
 export const AccountLedgerFilters = ({
   kind,
   q,
+  version,
   accountId,
-  partnerId,
+  filters,
   partner,
   partnerCode,
   partnerScope,
-  cashSourceId,
-  cashSource,
-  isLoading,
   days,
   onChange,
 }: IAccountLedgerFiltersProps) => {
@@ -79,6 +74,11 @@ export const AccountLedgerFilters = ({
         label={t('filter.search')}
         onSearch={(text) => change({ q: text || null })}
         value={q}
+      />
+      <BooksVersionField
+        className={styles.version}
+        onVersionChange={(chosen) => change({ version: chosen })}
+        version={version}
       />
       <Field className={styles.account}>
         <FieldLabel htmlFor={accountFieldId}>{t('filter.account')}</FieldLabel>
@@ -100,7 +100,7 @@ export const AccountLedgerFilters = ({
               onValueChange={(id) => change({ partner: id })}
               placeholder={t('filter.choosePartner')}
               selected={partner}
-              value={partnerId}
+              value={filters.partner}
               originalCode={{
                 isOn: partnerScope === 'original',
                 onChange: (isOn) => change({ partnerScope: isOn ? 'original' : 'kept' }),
@@ -119,16 +119,10 @@ export const AccountLedgerFilters = ({
               text: t(`filter.partnerCodeMode.${mode}`),
             }))}
           />
-          <CashSourceFilter
-            className={styles.cashSource}
-            isLoading={isLoading}
-            onChange={(id) => change({ cashSource: id })}
-            selected={cashSource}
-            value={cashSourceId}
-          />
         </>
       ) : null}
-      <LedgerDayFields days={days} onChange={(next) => change(next)} />
+      <BookDayFields className={styles.day} days={days} onChange={(next) => change(next)} />
+      {kind === 'sub' ? <SubLedgerMoreFilters filters={filters} onChange={change} /> : null}
     </div>
   );
 };

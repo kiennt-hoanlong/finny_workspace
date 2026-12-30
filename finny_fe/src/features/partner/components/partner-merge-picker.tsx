@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
+import { isWalkInPartner, PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey, useDebouncedValue } from '@/lib';
+import { getErrorTextWithCode, useDebouncedValue } from '@/lib';
 import { Badge, cn, Field, FieldError, FieldLabel, Lookup } from '@mindra-ui';
 
 import { formatPartnerMergeCandidate } from '../format';
-import { usePartnersQuery } from '../hooks';
 import { PARTNER_SEARCH_DEBOUNCE_MS } from '../search-params';
+import { usePartnersQuery } from '../use-partner-list';
 import formStyles from './partner-form.module.css';
 import styles from './partner-merge-picker.module.css';
 
@@ -39,8 +39,8 @@ const toOption = ({ id, code, name }: IPartner): ILookupOption => ({ value: id, 
 /**
  * Field "Đối tác thứ hai" of design 4.9 Bước 2 (Figma 739:109436), and the card of the partner
  * picked under it (739:109450). The server searches (UC 4.1 step 3) once typing pauses, merged
- * partners left out (1b). The page's own partner stays in the list: the form refuses it once
- * picked (1a), and no card shows then.
+ * partners left out (1b), and "Khách lẻ" here (1e). The page's own partner stays in the list: the
+ * form refuses it once picked (1a), and no card shows then.
  */
 export const PartnerMergePicker = ({
   id,
@@ -63,7 +63,7 @@ export const PartnerMergePicker = ({
     isMerged: false,
     limit: PARTNER_PICKER_LIMIT,
   });
-  const results = search.data?.items ?? [];
+  const results = (search.data?.items ?? []).filter((partner) => !isWalkInPartner(partner));
   // Rows of an earlier search do not answer what is typed now.
   const isLoading = search.isPending || search.isPlaceholderData || query !== debounced;
   const resultIds = new Set(results.map((partner) => partner.id));
@@ -74,9 +74,11 @@ export const PartnerMergePicker = ({
   const options = (isLoading ? pickedOnly : listed).map(toOption);
   // The server matched the rows on more than their code and name: none of them is hidden.
   const isListed: TLookupFilter = (option) => !isLoading && resultIds.has(option.value);
-  const emptyText = search.error
-    ? t(getErrorTextKey(search.error), { ns: 'common' })
-    : t('merge.suggest.noResult');
+  const getSearchErrorText = (searchError: Error): string => {
+    const { key, code } = getErrorTextWithCode(searchError);
+    return t(key, { ns: 'common', code });
+  };
+  const emptyText = search.error ? getSearchErrorText(search.error) : t('merge.suggest.noResult');
   const hintId = `${id}-hint`;
 
   // The lookup drops what was typed each time its list closes (a pick, Escape, a press on its ▾

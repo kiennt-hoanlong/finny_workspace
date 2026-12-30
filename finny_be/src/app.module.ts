@@ -30,6 +30,7 @@ import { EmployeesModule } from './modules/employees/employees.module';
 import { ExpenseItemsModule } from './modules/expense-items/expense-items.module';
 import { FiscalYearsModule } from './modules/fiscal-years/fiscal-years.module';
 import { HealthModule } from './modules/health/health.module';
+import { EntryImportsModule } from './modules/journal/entry-imports.module';
 import { JournalModule } from './modules/journal/journal.module';
 import { MisaAccountsModule } from './modules/misa-accounts/misa-accounts.module';
 import { NumberingRulesModule } from './modules/numbering-rules/numbering-rules.module';
@@ -120,6 +121,7 @@ import { RedisModule } from './redis/redis.module';
     SchedulerModule,
     PartnersModule,
     JournalModule,
+    EntryImportsModule,
     RolesModule,
     AccessReviewModule,
     BanksModule,

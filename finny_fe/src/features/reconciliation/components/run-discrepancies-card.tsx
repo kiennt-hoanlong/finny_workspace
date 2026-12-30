@@ -1,24 +1,14 @@
-import { EDiscrepancyField } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { BookPager, formatMonth, useBalanceFormat } from '@/features/journal';
-import {
-  Card,
-  cn,
-  DataGrid,
-  GridBody,
-  GridCell,
-  GridHead,
-  GridHeaderCell,
-  GridRow,
-} from '@mindra-ui';
+import { BookPager } from '@/features/journal';
+import { Card } from '@mindra-ui';
 
-import { formatAmount, formatRunDay, isOpenLine } from '../format';
-import { AccountLink } from './account-link';
+import { formatRunDay } from '../format';
 import { CardHead } from './card-head';
+import { DiscrepancyGrid } from './discrepancy-grid';
+import { LineNote } from './line-note';
 import styles from './reconciliation.module.css';
 import { LineStatusBadge } from './status-badges';
-import { useLineLabels } from './use-line-labels';
 
 import type {
   IBalanceDiscrepancy,
@@ -26,20 +16,12 @@ import type {
   IReconciliationRunRef,
 } from '@finny/shared';
 
-/** Header of each column, in the order of Figma 736:356150. `true`: a column of amounts. */
-const COLUMNS = [
-  ['period', false],
-  ['account', false],
-  ['party', false],
-  ['storedDebit', true],
-  ['recomputedDebit', true],
-  ['storedCredit', true],
-  ['recomputedCredit', true],
-  ['storedClosing', true],
-  ['recomputedClosing', true],
-  ['difference', true],
-  ['status', false],
-] as const;
+import type { IDiscrepancyColumn } from './discrepancy-rows';
+
+const COLUMNS: IDiscrepancyColumn<IBalanceDiscrepancy>[] = [
+  { name: 'status', render: ({ status }) => <LineStatusBadge status={status} /> },
+  { name: 'note', render: (line) => <LineNote line={line} /> },
+];
 
 interface IRunDiscrepanciesCardProps {
   run: IReconciliationRunRef;
@@ -51,9 +33,8 @@ interface IRunDiscrepanciesCardProps {
 }
 
 /**
- * "Dòng chênh lệch của lượt …" (Figma 736:356150): the three pairs of each line a nightly or a
- * period-lock run found. The figures that differ are red while the line is open (QT-56); the
- * difference is the signed one the server computed.
+ * "Dòng chênh lệch của lượt …" (Figma 3424:639299): the lines a nightly or a period-lock run found,
+ * with how each was closed. The pairs that differ stay red once the line is closed (3424:639317).
  */
 export const RunDiscrepanciesCard = ({
   run,
@@ -63,76 +44,20 @@ export const RunDiscrepanciesCard = ({
   onPageChange,
 }: IRunDiscrepanciesCardProps) => {
   const { t } = useTranslation('reconciliation');
-  const formatBalance = useBalanceFormat();
-  const { getParty } = useLineLabels();
   const title = t('lines.title', { day: formatRunDay(run) });
-
-  /** The class of an amount: red when its pair is one that differs on an open line. */
-  const markOf = (line: IBalanceDiscrepancy, field?: EDiscrepancyField): string | undefined => {
-    const differs = field === undefined || line.mismatchedFields.includes(field);
-    return cn(isOpenLine(line) && differs && styles.mismatch);
-  };
 
   return (
     <Card className={styles.listCard}>
       <CardHead aside={t('lines.pairs')} title={title} />
-      <div className={styles.scroll}>
-        <DataGrid aria-label={title}>
-          <GridHead>
-            <GridRow>
-              {COLUMNS.map(([column, isAmount]) => (
-                <GridHeaderCell key={column} type={isAmount ? 'number' : 'text'}>
-                  {t(`lines.column.${column}`)}
-                </GridHeaderCell>
-              ))}
-            </GridRow>
-          </GridHead>
-          <GridBody>
-            {lines.items.map((line) => (
-              <GridRow
-                key={line.id}
-                className={styles.clickableRow}
-                isSelected={line.id === selectedLineId}
-                onClick={() => onSelect(line.id)}
-              >
-                <GridCell>
-                  <button className={styles.rowButton} type="button">
-                    {formatMonth(line.period.startDate)}
-                  </button>
-                </GridCell>
-                <GridCell type="link">
-                  <AccountLink account={line.account} period={line.period} />
-                </GridCell>
-                <GridCell title={line.party?.name}>{getParty(line)}</GridCell>
-                <GridCell className={markOf(line, EDiscrepancyField.Debit)} type="number">
-                  {formatAmount(line.storedDebit)}
-                </GridCell>
-                <GridCell className={markOf(line, EDiscrepancyField.Debit)} type="number">
-                  {formatAmount(line.recomputedDebit)}
-                </GridCell>
-                <GridCell className={markOf(line, EDiscrepancyField.Credit)} type="number">
-                  {formatAmount(line.storedCredit)}
-                </GridCell>
-                <GridCell className={markOf(line, EDiscrepancyField.Credit)} type="number">
-                  {formatAmount(line.recomputedCredit)}
-                </GridCell>
-                <GridCell className={markOf(line, EDiscrepancyField.Closing)} type="number">
-                  {formatBalance(line.storedClosing)}
-                </GridCell>
-                <GridCell className={markOf(line, EDiscrepancyField.Closing)} type="number">
-                  {formatBalance(line.recomputedClosing)}
-                </GridCell>
-                <GridCell className={markOf(line)} type="number">
-                  {formatAmount(line.difference)}
-                </GridCell>
-                <GridCell type="status">
-                  <LineStatusBadge status={line.status} />
-                </GridCell>
-              </GridRow>
-            ))}
-          </GridBody>
-        </DataGrid>
-      </div>
+      <DiscrepancyGrid
+        marksMismatch
+        columns={COLUMNS}
+        getId={({ id }) => id}
+        label={title}
+        lines={lines.items}
+        onSelect={onSelect}
+        selectedId={selectedLineId}
+      />
       {lines.meta.totalPages > 1 ? (
         <BookPager meta={lines.meta} onPageChange={onPageChange} />
       ) : null}

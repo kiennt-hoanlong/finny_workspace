@@ -1,7 +1,12 @@
 import { createContext, use } from 'react';
 
-/** A result (`success`) or a refusal (`destructive`), as the Figma frames draw them. */
-export type TToastTone = 'success' | 'destructive';
+import type { RefCallback } from 'react';
+
+/**
+ * A result (`success`), one that went through in part (`warning`) or a refusal (`destructive`), as the
+ * Figma frames draw them.
+ */
+export type TToastTone = 'success' | 'warning' | 'destructive';
 
 export interface IToastContext {
   /**
@@ -12,6 +17,9 @@ export interface IToastContext {
 }
 
 export const ToastContext = createContext<IToastContext | null>(null);
+
+/** Ref callback of `ToastOutlet`: lends its element to the sentences while it is in the page. */
+export const ToastOutletContext = createContext<RefCallback<HTMLElement>>(() => undefined);
 
 export const useToast = (): IToastContext => {
   const context = use(ToastContext);

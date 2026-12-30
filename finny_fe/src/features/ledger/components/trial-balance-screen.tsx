@@ -1,21 +1,26 @@
 import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 
-import { useAccountingOverviewQuery } from '@/features/journal';
-import { BookEmptyState } from '@/features/journal-book';
+import { useSessionQuery } from '@/features/auth';
+import { formatMonthRange, toVersionAsk, useAccountingOverviewQuery } from '@/features/journal';
+import { BookEmptyState, BooksVersionSelect } from '@/features/journal-book';
 import { Button, Card, cn, Switch } from '@mindra-ui';
 
-import { formatMonthRange } from '../balance-trace';
 import { useTrialBalanceExport, useTrialBalanceQuery } from '../hooks';
-import { resolvePeriodRange, trialBalanceSearchParams } from '../search-params';
+import {
+  isPeriodRangeOrdered,
+  resolvePeriodRange,
+  trialBalanceSearchParams,
+} from '../search-params';
 import { useExportErrorToast } from '../use-export-error-toast';
 import { CurrencySelect, PeriodRangeSelects } from './balance-filter-fields';
 import { BalancesFrame } from './balances-frame';
 import styles from './balances.module.css';
 import { LedgerFailure } from './ledger-failure';
+import { TrialBalancePrintButton } from './trial-balance-print';
 import { TrialBalanceTable } from './trial-balance-table';
 
-import type { IAccountingOverview, ITrialBalanceQuery } from '@finny/shared';
+import type { EBooksVersion, IAccountingOverview, ITrialBalanceQuery } from '@finny/shared';
 
 import type { IPeriodRange } from '../search-params';
 import type { ILedgerScreenSlots } from './ledger-failure';
@@ -23,11 +28,19 @@ import type { ILedgerScreenSlots } from './ledger-failure';
 interface ITrialBalanceCardProps extends ILedgerScreenSlots {
   query: ITrialBalanceQuery;
   range: IPeriodRange;
+  version: EBooksVersion;
 }
 
 /** The card of the table: its title, what the figures are, then the rows once they are here. */
-const TrialBalanceCard = ({ query, range, loading, renderError }: ITrialBalanceCardProps) => {
+const TrialBalanceCard = ({
+  query,
+  range,
+  version,
+  loading,
+  renderError,
+}: ITrialBalanceCardProps) => {
   const { t } = useTranslation('ledger');
+  const company = useSessionQuery().data?.activeCompany?.name ?? '';
   const balance = useTrialBalanceQuery(query);
 
   if (balance.isPending) return loading;
@@ -49,13 +62,13 @@ const TrialBalanceCard = ({ query, range, loading, renderError }: ITrialBalanceC
       </div>
       {balance.data.rows.length === 0 ? (
         <BookEmptyState
-          description={t('trialBalance.emptyHint')}
+          description={query.includeZero ? undefined : t('trialBalance.emptyHint')}
           icon="document"
-          title={t('trialBalance.emptyTitle')}
+          title={t('balances.empty', { company })}
         />
       ) : (
         <div className={cn(styles.tableScroll, balance.isPlaceholderData && styles.stale)}>
-          <TrialBalanceTable balance={balance.data} range={range} />
+          <TrialBalanceTable balance={balance.data} range={range} version={version} />
         </div>
       )}
     </Card>
@@ -73,35 +86,50 @@ const TrialBalanceView = ({ overview, loading, renderError }: ITrialBalanceViewP
   const range = resolvePeriodRange(overview.periods, overview.currentPeriodId, params);
   const exporter = useTrialBalanceExport();
   useExportErrorToast(exporter);
-  const query: ITrialBalanceQuery | null = range && {
-    fromPeriodId: range.from.id,
-    toPeriodId: range.to.id,
-    ...(params.zero ? { includeZero: true } : {}),
-  };
+  const query: ITrialBalanceQuery | null =
+    range && isPeriodRangeOrdered(range)
+      ? {
+          fromPeriodId: range.from.id,
+          toPeriodId: range.to.id,
+          ...(params.zero ? { includeZero: true } : {}),
+          ...toVersionAsk(params.version),
+        }
+      : null;
 
   return (
     <BalancesFrame
       range={range}
+      version={params.version}
       actions={
-        <Button
-          disabled={query === null || exporter.isExporting}
-          onClick={() => query && exporter.start(query)}
-          variant="outline"
-        >
-          {t('action.export')}
-        </Button>
+        <>
+          <TrialBalancePrintButton query={query} />
+          <Button
+            disabled={query === null || exporter.isExporting}
+            onClick={() => query && exporter.start(query)}
+            variant="outline"
+          >
+            {t('action.export')}
+          </Button>
+        </>
       }
       scope={
-        range
+        range && query
           ? t('balances.scope', {
               period: formatMonthRange(range.from.startDate, range.to.startDate),
             })
           : undefined
       }
     >
-      {range && query ? (
+      {range ? (
         <>
           <div className={styles.filters}>
+            <BooksVersionSelect
+              className={styles.versionSelect}
+              value={params.version}
+              onVersionChange={(version) => {
+                void setParams({ version });
+              }}
+            />
             <PeriodRangeSelects
               isInline
               periods={overview.periods}
@@ -121,12 +149,15 @@ const TrialBalanceView = ({ overview, loading, renderError }: ITrialBalanceViewP
             />
             {t('trialBalance.includeZero')}
           </label>
-          <TrialBalanceCard
-            loading={loading}
-            query={query}
-            range={range}
-            renderError={renderError}
-          />
+          {query ? (
+            <TrialBalanceCard
+              loading={loading}
+              query={query}
+              range={range}
+              renderError={renderError}
+              version={params.version}
+            />
+          ) : null}
         </>
       ) : (
         <Card className={styles.card}>
@@ -143,8 +174,9 @@ const TrialBalanceView = ({ overview, loading, renderError }: ITrialBalanceViewP
 
 /**
  * "Kế toán › Số dư", tab "Bảng cân đối số phát sinh" (UC 4.8 bước 1 to 4; Figma 736:337366). The
- * periods come from the address, the current one when it names none. A refusal of the backend
- * shows the sentence of FIN-13 mục 2.1 in the page's place.
+ * periods come from the address, the current one when it names none; given the wrong way round they
+ * show no table (1a). A refusal of the backend shows the sentence of FIN-13 mục 2.1 in the page's
+ * place.
  */
 export const TrialBalanceScreen = ({ loading, renderError }: ILedgerScreenSlots) => {
   const overview = useAccountingOverviewQuery();

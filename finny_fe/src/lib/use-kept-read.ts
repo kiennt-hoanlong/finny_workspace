@@ -14,7 +14,7 @@ import type { IKeptRead, IKeptReadOptions } from './kept-read';
  * failure. A screen looks at nothing else of its query: no `isError`, no `throw`.
  */
 export const useKeptRead = <T>(
-  query: UseQueryResult<T>,
+  query: Pick<UseQueryResult<T>, 'data' | 'error' | 'fetchStatus' | 'refetch'>,
   options?: IKeptReadOptions,
 ): IKeptRead<T> => {
   const { refetch } = query;

@@ -20,7 +20,7 @@ user_story:
     - "Thêm nguồn tiền: ô tài khoản kế toán gợi ý nhóm 111, 112 trước, ô người giữ quỹ điền sẵn Kế toán trưởng và chỉ có người đủ điều kiện theo đánh dấu Được kiêm nhiệm; chặn đúng câu ở 3a đến 3e, 3g đến 3m (trùng số tài khoản ở công ty khác chỉ nhắc, thiếu tệp ngân hàng vẫn lưu); qua kiểm thì mở hộp gửi chung, gửi xong nguồn tiền Chờ xác nhận, chưa chọn được, Tổng giám đốc nhận một thông báo kiểm soát (bước 2, 3, QT-59, QT-60, QT-80, QT-83, QT-84 g)"
     - "Sửa nguồn tiền lưu ngay và gửi thông báo kiểm soát; nguồn tiền đã được xác nhận thì năm ô loại nguồn, ngân hàng, số tài khoản, loại tiền, tài khoản kế toán bị khóa với câu Sửa 1a; đổi mức tồn quỹ tối đa thì người giữ quỹ nhận tin (luồng sửa bước 1, Sửa 1a, QT-59 f, h, QT-80 g)"
     - "Đổi người giữ quỹ, ngừng dùng, dùng lại tạo đề nghị chờ Tổng giám đốc, nguồn tiền giữ trạng thái cũ tới khi xác nhận; trong lúc chờ các nút Sửa, Đổi người giữ quỹ, Ngừng dùng, Dùng lại, Xóa mờ và lệnh gửi thẳng bị chặn; người đề nghị rút được khi chưa ai quyết; xóa nguồn tiền chưa được dùng sau khi hỏi xác nhận (luồng sửa bước 2 đến 4, 2a, Rút đề nghị 2b, FIN-21 1a, 1d, QT-83, QT-93 f)"
-    - "Màn hình Quản trị › Xác nhận của Tổng giám đốc hiện với người giữ vai trò Tổng giám đốc ở bất kỳ công ty nào và người đã gửi đề nghị, liệt kê ở mọi công ty các đề nghị người đó quyết được và đề nghị của chính họ, đề nghị chờ ở trên; chi tiết theo Bảng 4.9b; chỉ người quyết định thấy Xác nhận, Từ chối, chỉ người đề nghị thấy Rút yêu cầu (FIN-21 4.9 bước 4, 5, 4a, 6c, 6e)"
+    - "Màn hình Quản trị › Xác nhận của Tổng giám đốc hiện với người giữ vai trò Tổng giám đốc ở bất kỳ công ty nào và người đã gửi đề nghị, liệt kê ở mọi công ty các đề nghị người đó quyết được và đề nghị của chính họ, đề nghị chờ ở trên; chi tiết theo Bảng 4.9b; chỉ người quyết định thấy Xác nhận, Từ chối, chỉ người đề nghị thấy Rút đề nghị (FIN-21 4.9 bước 4, 5, 4a, 6c, 6e)"
     - "Người quyết định là Tổng giám đốc đang hoạt động của công ty, khác người đề nghị; công ty không có thì theo thứ tự thay ở FIN-01; người đề nghị là người duy nhất quyết được thì chuyển Tổng giám đốc công ty khác, không còn ai thì không tạo đề nghị (FIN-21 1b, 1c, QT-36.1, QT-36.3, QT-83 d)"
     - "Xác nhận kiểm lại người đề nghị và người giữ quỹ rồi ghi thay đổi, trạng thái và nhật ký cùng một lần lưu; từ chối bắt buộc ý kiến; hai lần bấm cùng lúc chỉ một lần có hiệu lực; người đề nghị nhận tin kết quả, người giữ quỹ mới và cũ nhận tin giao và bàn giao quỹ; lần tạo bị từ chối hoặc rút thì nguồn tiền rời danh mục và mã dùng lại được (FIN-21 bước 6, 7, 6a, 6b, 6f, QT-37.2, QT-59 j, QT-80 g)"
     - "Đề nghị chờ quá 5 ngày thì người quyết định nhận nhắc lại, rồi cứ 5 ngày một lần; công ty ngừng hoạt động thì không nhắc (FIN-21 3a, QT-83 f, QT-38.2)"
@@ -87,7 +87,7 @@ user_story:
     Why it matters: dòng 28 chỉ ghi người nhận là người đề nghị đổi; QT-84 g chỉ nói về thông báo kiểm soát.
     Best guess: vẫn gửi. Dev làm theo cách này.
 
-Last synced: 2026-12-24
+Last synced: 2026-12-30 (TASK-1297: nút "Rút đề nghị" ở màn Xác nhận của Tổng giám đốc, BA-Q-098). Trước đó: 2026-12-24
 19. **(non-blocking, 29/12/2026, chưa tạo issue) Câu báo dữ liệu vừa được người khác đổi hoặc xóa gọi loại tiền, nguồn tiền là gì.**
     Why it matters: tên này đứng đầu câu MSG-CHUNG-02, MSG-CHUNG-10 và giữa câu MSG-CHUNG-03; FIN-01 mục 6 dòng 7 không nêu cách gọi từng danh mục.
     Best guess: "Loại tiền USD", "Nguồn tiền VCB-HL"; giữa câu thì viết thường chữ đầu. Dev làm theo cách này; chữ nằm ở một nhóm `recordName` của `common.json`.

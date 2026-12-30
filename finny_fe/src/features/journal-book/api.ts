@@ -3,30 +3,44 @@ import { GENERAL_JOURNAL_SEARCH_MAX_LENGTH, IDEMPOTENCY_KEY_HEADER } from '@finn
 import { apiClient, apiFileClient } from '@/lib';
 
 import {
+  cancelledEntriesPrintSchema,
   generalJournalPageSchema,
+  generalJournalPrintSchema,
   journalEntryListPageSchema,
+  journalEntryPrintSchema,
   journalHistorySchema,
   ledgerIntegritySchema,
   misaExportCheckSchema,
   misaExportPageSchema,
   misaExportSchema,
+  misaNewPartnersSchema,
 } from './schemas';
 
 import type {
+  ICancelledEntriesPrint,
+  ICancelledEntriesPrintInput,
+  IGeneralJournalPrint,
   IGeneralJournalQuery,
   IJournalEntryListItem,
   IJournalEntryListQuery,
+  IJournalEntryPrint,
   IJournalHistoryEntry,
   ILedgerIntegrity,
   IMisaExport,
   IMisaExportCheck,
   IMisaExportInput,
   IMisaExportListQuery,
+  IMisaNewPartners,
+  TGeneralJournalPrintInput,
 } from '@finny/shared';
 
 import type { IPaginatedResponse } from '@/lib';
 
-import type { ICreateMisaExportVariables, IGeneralJournalPage } from './types';
+import type {
+  ICreateMisaExportVariables,
+  IGeneralJournalPage,
+  IJournalEntryPrintVariables,
+} from './types';
 
 const GENERAL_JOURNAL_PATH = '/general-journal';
 const JOURNAL_ENTRIES_PATH = '/journal-entries';
@@ -39,15 +53,19 @@ type TQueryValue = string | number | boolean | undefined;
  * A filter left out, empty or `false` is not sent: a mark that is off asks for every row. The
  * search text goes trimmed, and cut to what the backend takes.
  */
-const toQueryString = ({ q, ...filters }: Record<string, TQueryValue>): string => {
+const pickFilters = ({ q, ...filters }: Record<string, TQueryValue>): [string, TQueryValue][] => {
   const params: Record<string, TQueryValue> = {
     ...filters,
     q: typeof q === 'string' ? q.trim().slice(0, GENERAL_JOURNAL_SEARCH_MAX_LENGTH) : undefined,
   };
+  return Object.entries(params).filter(
+    ([, value]) => value !== undefined && value !== '' && value !== false,
+  );
+};
+
+const toQueryString = (params: Record<string, TQueryValue>): string => {
   const query = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== '' && value !== false) query.set(key, String(value));
-  });
+  pickFilters(params).forEach(([key, value]) => query.set(key, String(value)));
   const text = query.toString();
   return text ? `?${text}` : '';
 };
@@ -61,6 +79,34 @@ export const getGeneralJournal = async (
 ): Promise<IGeneralJournalPage> =>
   apiClient(`${GENERAL_JOURNAL_PATH}${toQueryString({ ...query })}`, generalJournalPageSchema);
 
+/** "In" of the journal (UC 4.7 bước 7): every line the filters keep. Each is a line of the audit log. */
+export const printGeneralJournal = async (
+  input: TGeneralJournalPrintInput,
+): Promise<IGeneralJournalPrint> =>
+  apiClient(`${GENERAL_JOURNAL_PATH}/prints`, generalJournalPrintSchema, {
+    method: 'POST',
+    body: JSON.stringify(Object.fromEntries(pickFilters({ ...input }))),
+  });
+
+/** "In" of the other tab (bước 10): the cancelled entries of a fiscal year. */
+export const printCancelledEntries = async (
+  input: ICancelledEntriesPrintInput,
+): Promise<ICancelledEntriesPrint> =>
+  apiClient(`${JOURNAL_ENTRIES_PATH}/cancelled-prints`, cancelledEntriesPrintSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+/** "In phiếu kế toán" (UC 4.7 bước 9): the entry as its page in that version shows it. */
+export const printJournalEntry = async ({
+  id,
+  version,
+}: IJournalEntryPrintVariables): Promise<IJournalEntryPrint> =>
+  apiClient(`${JOURNAL_ENTRIES_PATH}/${encodeURIComponent(id)}/prints`, journalEntryPrintSchema, {
+    method: 'POST',
+    body: JSON.stringify({ version }),
+  });
+
 /** The tab "Bút toán nháp và đã hủy" (UC 4.7 bước 10): the entries that are not on the books. */
 export const getJournalEntryList = async (
   query: IJournalEntryListQuery,
@@ -70,6 +116,13 @@ export const getJournalEntryList = async (
 /** "Lịch sử thay đổi" of one entry, newest first (FIN-21 QT-12). */
 export const getJournalEntryHistory = async (id: string): Promise<IJournalHistoryEntry[]> =>
   apiClient(`${JOURNAL_ENTRIES_PATH}/${encodeURIComponent(id)}/history`, journalHistorySchema);
+
+/** Whether MISA has to get partners of the period before the file (UC 4.7 bước 11). */
+export const getMisaNewPartners = async (periodId: string): Promise<IMisaNewPartners> =>
+  apiClient(
+    `${MISA_EXPORTS_PATH}/new-partners${toQueryString({ periodId })}`,
+    misaNewPartnersSchema,
+  );
 
 /** What an export of the period would find. Nothing is made, so asking twice is harmless. */
 export const checkMisaExport = async (input: IMisaExportInput): Promise<IMisaExportCheck> =>
@@ -89,7 +142,7 @@ export const createMisaExport = async ({
     body: JSON.stringify(input),
   });
 
-/** The exports of the company, newest first, for "Nối tài khoản MISA" (FIN-02 QT-89 k). */
+/** "Các lần đã xuất sang MISA": the exports of the company, newest first (FIN-02 QT-89). */
 export const getMisaExports = async (
   query: IMisaExportListQuery,
 ): Promise<IPaginatedResponse<IMisaExport>> =>

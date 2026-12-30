@@ -9,7 +9,10 @@ import { PartnerMergeSuggestionStatusBadge } from './partner-merge-suggestion-st
 import type { IPartnerMergeSuggestion } from '@finny/shared';
 
 interface IPartnerMergeSuggestionHeaderProps {
-  suggestion: Pick<IPartnerMergeSuggestion, 'status' | 'signals' | 'origin'>;
+  suggestion: Pick<
+    IPartnerMergeSuggestion,
+    'status' | 'signals' | 'sharesInternalCompany' | 'origin'
+  >;
 }
 
 /**

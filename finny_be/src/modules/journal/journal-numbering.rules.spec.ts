@@ -1,13 +1,16 @@
-import { NumberResetCycle } from '@prisma/client';
+import { JournalEntryOrigin, NumberResetCycle } from '@prisma/client';
 import {
   composeCycle,
   composeIssuedRange,
+  composeNumberUse,
   composeOpeningLastIssued,
   DEFAULT_ENTRY_NUMBERING,
   formatSequenceNumber,
+  INumberHolder,
   INumberingRule,
   INumberingRuleRow,
   INumberingYear,
+  isNumberKept,
   IVoucherTypeSuggestion,
   pickDocumentRule,
   pickEntryRule,
@@ -254,6 +257,77 @@ describe('readSequenceNumber', () => {
 
     expect(readSequenceNumber(dotted, cycle, 'P.C(27).004')).toBe(4);
     expect(readSequenceNumber(dotted, cycle, 'PxC(27)x004')).toBeNull();
+  });
+});
+
+describe('isNumberKept (QT-09 c; UC 4.17 bước 6)', () => {
+  const { MANUAL, PAYROLL_IMPORT, SOURCE_DOCUMENT, ENTRY_IMPORT } = JournalEntryOrigin;
+
+  it.each<[JournalEntryOrigin, string | null, boolean]>([
+    [MANUAL, '2025-07-05', true],
+    [MANUAL, null, true],
+    [PAYROLL_IMPORT, '2025-07-31', false],
+    [PAYROLL_IMPORT, '2027-01-05', false],
+    [SOURCE_DOCUMENT, '2027-01-05', false],
+    // The number is the one of the old books, until the document is dated after them.
+    [ENTRY_IMPORT, '2026-12-31', false],
+    [ENTRY_IMPORT, '2027-01-01', true],
+    [ENTRY_IMPORT, null, false],
+  ])('%s of %s: %s', (origin, documentDate, isKept) => {
+    expect(isNumberKept({ origin, documentDate })).toBe(isKept);
+  });
+});
+
+describe('composeNumberUse (QT-09 c, Bảng 3.4)', () => {
+  const holderOf = (
+    entryNumber: string,
+    partnerIds: string[],
+    over: Partial<INumberHolder> = {},
+  ): INumberHolder => ({ entryNumber, partnerIds, isGivenBySystem: false, ...over });
+
+  it.each<[string, INumberHolder, string[]]>([
+    ['of an entry with one of its partners', holderOf('BT-1', ['a', 'b']), ['c', 'b']],
+    ['when it names no partner itself', holderOf('BT-1', ['a']), []],
+    ['of an entry that names no partner', holderOf('BT-1', []), ['a']],
+    ['when neither names one', holderOf('BT-1', []), []],
+    [
+      'the system gave, whatever the partners',
+      holderOf('BT-1', ['a'], { isGivenBySystem: true }),
+      ['b'],
+    ],
+  ])('refuses an entry the number %s', (_name, holder, partnerIds) => {
+    expect(composeNumberUse([holder], { partnerIds })).toEqual({ takenBy: holder, repeats: null });
+  });
+
+  it('lets entries of other partners have the number, and tells of the last one posted', () => {
+    const last = holderOf('BT-9', ['b']);
+
+    expect(composeNumberUse([last, holderOf('BT-7', ['a'])], { partnerIds: ['c'] })).toEqual({
+      takenBy: null,
+      repeats: last,
+    });
+    expect(composeNumberUse([], { partnerIds: ['c'] })).toEqual({ takenBy: null, repeats: null });
+  });
+
+  it('finds the one that refuses behind others of other partners', () => {
+    const taker = holderOf('BT-7', ['a']);
+
+    expect(composeNumberUse([holderOf('BT-9', ['b']), taker], { partnerIds: ['a'] })).toEqual({
+      takenBy: taker,
+      repeats: null,
+    });
+  });
+
+  it('holds an amendment to the partners it brings, not to one it had the number beside', () => {
+    const merged = holderOf('BT-7', ['a']);
+    const other = holderOf('BT-9', ['b']);
+    const amend = (partnerIds: string[]) =>
+      composeNumberUse([other, merged], { partnerIds, postedPartnerIds: ['a'] }).takenBy;
+
+    expect(amend(['a'])).toBeNull();
+    expect(amend(['a', 'c'])).toBeNull();
+    expect(amend(['a', 'b'])).toBe(other);
+    expect(amend([])).toBe(other);
   });
 });
 

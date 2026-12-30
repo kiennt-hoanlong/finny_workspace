@@ -30,9 +30,9 @@ export const PayrollImportCards = ({ imports, className }: IPayrollImportCardsPr
           item.fileName,
           item.createdBy.name,
           formatVnDateTime(new Date(item.createdAt)),
-          t('list.employeeCount', {
-            count: item.employeeCount,
-            total: formatVnNumber(item.employeeCount, 0),
+          t('list.entryCount', {
+            count: item.entryCount,
+            total: formatVnNumber(item.entryCount, 0),
           }),
         ].join(' · ');
         return (
@@ -44,7 +44,7 @@ export const PayrollImportCards = ({ imports, className }: IPayrollImportCardsPr
                 </span>
                 <span className={cn(styles.summary, 'mindra-text-xs-regular')}>{summary}</span>
               </span>
-              <PayrollImportStatusBadge status={item.status} />
+              <PayrollImportStatusBadge payrollImport={item} />
             </Link>
           </li>
         );

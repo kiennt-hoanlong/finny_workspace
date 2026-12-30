@@ -1,4 +1,4 @@
-import { EJournalIssueCode } from '@finny/shared';
+import { CATCH_UP_LAST_DAY, EJournalIssueCode } from '@finny/shared';
 import { fromDateColumn } from '../../database/date-column';
 
 /**
@@ -42,6 +42,15 @@ export const pickPostingPeriod = <TPeriod extends { isPreLocked: boolean }>({
     issue: isBeforeFirst ? EJournalIssueCode.PeriodBeforeFirst : EJournalIssueCode.PeriodNotFound,
   };
 };
+
+/**
+ * A fiscal year whose every month is entered after the fact (UC 4.16, 4.17): it ends by
+ * `CATCH_UP_LAST_DAY`. Its financial statements were issued before its books came to Finny, so their
+ * date keeps none of its entries: only a locked period does. A year that ends later is not one, even
+ * when it starts among those months.
+ */
+export const isCatchUpYear = ({ endDate }: { endDate: string }): boolean =>
+  endDate <= CATCH_UP_LAST_DAY;
 
 export interface IAttachmentRule {
   /** Null for the rule every company shares. */

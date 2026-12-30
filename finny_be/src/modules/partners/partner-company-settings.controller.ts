@@ -1,4 +1,4 @@
-import { EAuditModule, EPermissionAction, IPartnerCompanySetting } from '@finny/shared';
+import { EAuditModule, EPermissionAction, ICodedRef, IPartnerCompanySetting } from '@finny/shared';
 import {
   Body,
   Controller,
@@ -17,6 +17,7 @@ import { RequirePermission } from '../../common/decorators/require-permission.de
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
+import { CodedRefResponseDto } from '../../common/swagger/coded-ref-response.dto';
 import { PartnerCompanySettingResponseDto } from './dto/partner-company-setting-response.dto';
 import { UpdatePartnerCompanySettingDto } from './dto/update-partner-company-setting.dto';
 import {
@@ -58,7 +59,23 @@ export class PartnerCompanySettingsController {
     return this.settingsService.findAll(id, user);
   }
 
-  /** UC 4.7: the Update cell at the company of the row; an administrator never. */
+  /** What the two account boxes offer (Bảng 4.7): for who may save the row, whoever the partner. */
+  @ApiEnvelope(CodedRefResponseDto, { isArray: true })
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @Get(':companyId/accounts')
+  async findAccounts(
+    @Param('companyId', ParseUUIDPipe) companyId: string,
+    @Req() request: TPartnerAccessRequest,
+    @CurrentUser() user: IAuthUser,
+  ): Promise<ICodedRef[]> {
+    await this.access.assert(request, user, EPermissionAction.Update, companyId);
+    return this.settingsService.findAccounts(companyId);
+  }
+
+  /**
+   * UC 4.7: the Update cell at the company of the row; an administrator never. 409
+   * PARTNER_OLD_BALANCE_LEFT asks first (3d): sent again with `acknowledgeOldBalances`, it saves.
+   */
   @ApiEnvelope(PartnerCompanySettingResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)

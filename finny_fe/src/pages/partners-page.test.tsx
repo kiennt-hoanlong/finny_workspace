@@ -1,5 +1,5 @@
 import { EApiErrorCode, EPermissionAction } from '@finny/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -12,6 +12,7 @@ import {
   renderWithProviders,
   server,
   signInWith,
+  stubModalDialogs,
 } from '@/test-utils';
 
 import { PartnersPage } from './partners-page';
@@ -167,9 +168,75 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
 
     await waitFor(() => expect(writer.toFile).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Exporting…');
+    // The title row's button reads the same words: the sign over the list is the one announced.
+    const isWaiting = () =>
+      screen.queryAllByRole('status').some(({ textContent }) => textContent === 'Exporting…');
+    expect(isWaiting()).toBe(true);
     save();
-    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+    await waitFor(() => expect(isWaiting()).toBe(false));
+  });
+
+  it('says how many partners the file holds, once it is saved', async () => {
+    answerExport(() => HttpResponse.json([partnerExportRowFixture, partnerExportRowFixture]));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: EXPORT }));
+
+    expect(await screen.findByText('Exported 2 partners to Excel')).toBeInTheDocument();
+    expect(writer.toFile).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with no partner under the filters (6a)', () => {
+    const NOTHING = 'No partner to export';
+    beforeEach(() => {
+      server.use(
+        http.get('*/partners', () =>
+          HttpResponse.json({ items: [], meta: { page: 1, limit: 50, total: 0, totalPages: 0 } }),
+        ),
+      );
+    });
+
+    it('dims the button, whose tooltip says why, and asks for no file', async () => {
+      const queries = answerExport();
+      renderPage('?q=zzz');
+      expect(await screen.findByText('No matching results')).toBeInTheDocument();
+
+      const button = screen.getByRole('button', { name: EXPORT });
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription(NOTHING);
+      await userEvent.hover(button);
+      expect(screen.getByRole('tooltip')).toHaveTextContent(NOTHING);
+      await userEvent.click(button);
+
+      expect(queries).toEqual([]);
+    });
+
+    it('holds the item of the "…" menu, within reach of the keys, with the reason under it', async () => {
+      const queries = answerExport();
+      renderPage('?q=zzz');
+      expect(await screen.findByText('No matching results')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+
+      const item = screen.getByRole('menuitem', { name: new RegExp(`^${EXPORT}`) });
+      expect(item).toHaveAttribute('aria-disabled', 'true');
+      expect(within(item).getByText(NOTHING)).toBeVisible();
+      await userEvent.keyboard('e');
+      expect(item).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+      expect(item).toBeInTheDocument();
+      expect(queries).toEqual([]);
+    });
+  });
+
+  it('saves no file when the last partner left the list since it was read', async () => {
+    answerExport(() => HttpResponse.json([]));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: EXPORT }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No partner to export');
+    expect(writer.writeXlsxFile).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -196,6 +263,20 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
     expect(screen.getByRole('button', { name: EXPORT })).toBeEnabled();
   });
 
+  it.each([
+    ['the server failed', () => HttpResponse.json({ requestId: 'req-export' }, { status: 500 })],
+    ['the connection was lost', () => HttpResponse.error()],
+  ])('says the export failed when %s (6b)', async (_failure, answer) => {
+    answerExport(answer);
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: EXPORT }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/^The export failed\. Try again$/);
+    expect(writer.writeXlsxFile).not.toHaveBeenCalled();
+  });
+
   it('says so when the file could not be written, and sends nothing again by itself', async () => {
     const queries = answerExport();
     writer.toFile.mockRejectedValueOnce(new Error('No space left on the device'));
@@ -203,9 +284,7 @@ describe('PartnersPage, "Xuất ra Excel"', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: EXPORT }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The file could not be created. Try again',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^The export failed\. Try again$/);
     expect(queries).toHaveLength(1);
 
     await userEvent.click(screen.getByRole('button', { name: EXPORT }));
@@ -273,6 +352,47 @@ describe('PartnersPage, the buttons of the title row for the cells of the user',
   });
 });
 
+describe('PartnersPage, "Nhóm đối tác" (QT-35 b)', () => {
+  const GROUPS = 'Partner groups';
+
+  beforeAll(stubModalDialogs);
+
+  it('opens the groups from the title row, for a user who may update partners', async () => {
+    signInWith(fin03Cells(EPermissionAction.Update));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: GROUPS }));
+    const dialog = screen.getByRole('dialog', { name: GROUPS });
+    expect(await within(dialog).findByRole('row', { name: /^VPP/ })).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens them from the "…" menu of a phone too', async () => {
+    signInWith(fin03Cells(EPermissionAction.Update));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: GROUPS }));
+
+    expect(await screen.findByRole('dialog', { name: GROUPS })).toBeVisible();
+  });
+
+  it.each([
+    { who: 'may not update partners', actions: [EPermissionAction.Create], isActive: true },
+    { who: 'works at an inactive company', actions: [EPermissionAction.Update], isActive: false },
+  ])('leaves the button and the menu item out for a user who $who', async (user) => {
+    signInWith(fin03Cells(...user.actions), { ...hoanLongFixture, isActive: user.isActive });
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+
+    expect(screen.queryByRole('button', { name: GROUPS })).not.toBeInTheDocument();
+    expect(menuItemNames()).not.toContain(GROUPS);
+  });
+});
+
 describe('PartnersPage, the way to the Excel import (QT-19 c)', () => {
   const findTitle = () => screen.findByRole('heading', { level: 1, name: 'Partner directory' });
 
@@ -282,7 +402,7 @@ describe('PartnersPage, the way to the Excel import (QT-19 c)', () => {
 
     expect(
       await screen.findByRole('link', { name: 'Import from Excel (1 row awaiting a choice)' }),
-    ).toHaveAttribute('href', '/catalogs/partners/import');
+    ).toHaveAttribute('href', '/catalogs/partners/import?tab=pending');
     expect(screen.getByRole('button', { name: 'More actions' })).toBeVisible();
   });
 

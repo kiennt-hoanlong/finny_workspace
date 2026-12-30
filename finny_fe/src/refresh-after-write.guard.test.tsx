@@ -11,6 +11,12 @@ import { useDeleteMappingMutation } from '@/features/cash-flow-mapping';
 import { useDeleteCashSourceMutation } from '@/features/cash-source';
 import { useDeleteCurrencyMutation } from '@/features/currency';
 import { useDeactivateDefaultAccountMutation } from '@/features/default-account';
+import {
+  useCancelEntryImportMutation,
+  useCreateEntryImportMutation,
+  useDeleteEntryImportMutation,
+  usePostEntryImportMutation,
+} from '@/features/entry-import';
 import { useDeleteExpenseItemMutation } from '@/features/expense-item';
 import {
   fiscalYearDefaultsOptions,
@@ -24,7 +30,13 @@ import {
 } from '@/features/journal';
 import { useDetachJournalFileMutation } from '@/features/journal-amend';
 import { useUpdateMisaAccountMutation } from '@/features/misa-account';
+import {
+  misaOpenEntriesOptions,
+  useCloseMisaPeriodMutation,
+  useKeepMisaEntryMutation,
+} from '@/features/misa-version';
 import { useDeleteNumberingMutation } from '@/features/numbering-rule';
+import { useDeletePartnerGroupMutation } from '@/features/partner';
 import {
   useDeletePayrollImportMutation,
   usePostPayrollImportMutation,
@@ -35,10 +47,17 @@ import { useDeleteSampleEntryMutation } from '@/features/sample-entry';
 import { useDeleteVoucherTypeMutation } from '@/features/voucher-type';
 import { refreshAfterWrite } from '@/lib';
 import {
+  composeCancelledEntryImport,
+  composePostedEntryImport,
+  entryImportDraftDetailFixture,
+  entryImportPartlyPostedDetailFixture,
   journalEntryNoAttachmentsFixture,
+  madeEntryImportFixture,
   makeApprovalRequest,
   makeDefaultAccount,
   makeMisaAccount,
+  misaClosingResultFixture,
+  misaEntryDetailFixture,
   postedPayrollImportFixture,
   server,
 } from '@/test-utils';
@@ -89,6 +108,42 @@ const WRITES = [
     ref,
     makeDefaultAccount(),
   ),
+  write(
+    'import of entries',
+    () => usePostEntryImportMutation(done),
+    { id: 'x', version: 1, draftCount: 2, takenInCount: 0 },
+    composePostedEntryImport(entryImportDraftDetailFixture),
+  ),
+  write('import of entries deleted', () => useDeleteEntryImportMutation(done), {
+    id: 'x',
+    version: 1,
+    draftCount: 2,
+    takenInCount: 0,
+    keptInCount: 0,
+  }),
+  write(
+    'import of entries made',
+    () => useCreateEntryImportMutation(done),
+    {
+      checkId: 'x',
+      choices: { misaAccounts: [], accounts: [], rows: [], merges: [], isLookupSaved: true },
+    },
+    madeEntryImportFixture,
+  ),
+  write(
+    'import of entries cancelled',
+    () => useCancelEntryImportMutation(done),
+    {
+      id: 'x',
+      version: 1,
+      draftCount: 1,
+      postedCount: 2,
+      takenInCount: 0,
+      keptInCount: 0,
+      reason: 'r',
+    },
+    composeCancelledEntryImport(entryImportPartlyPostedDetailFixture),
+  ),
   write('expense item', () => useDeleteExpenseItemMutation(done), 'x'),
   write('fiscal year', () => useDeleteFiscalYearMutation(done), ref),
   write('period', () => ({ mutate: useRefreshFiscalYears() }), undefined),
@@ -105,6 +160,18 @@ const WRITES = [
     { id: 'x', input: { ...ref, finnyAccountId: 'a' } },
     makeMisaAccount(),
   ),
+  write(
+    'entry of the MISA version',
+    () => useKeepMisaEntryMutation({ onDone: done }),
+    { id: 'x', read: { version: 1, originalChanges: 1 } },
+    misaEntryDetailFixture,
+  ),
+  write(
+    'closing of the MISA version',
+    () => useCloseMisaPeriodMutation({ onDone: done }),
+    { periodId: 'x', entries: [] },
+    misaClosingResultFixture,
+  ),
   write('numbering rule', () => useDeleteNumberingMutation(done), 'x', numberingRow),
   write(
     'payroll import',
@@ -112,6 +179,7 @@ const WRITES = [
     { id: 'x', version: 1 },
     postedPayrollImportFixture,
   ),
+  write('partner group', () => useDeletePartnerGroupMutation(done), { id: 'x', updatedAt: '' }),
   write('payroll import deleted', () => useDeletePayrollImportMutation(), { id: 'x', version: 1 }),
   write('project', () => useDeleteProjectMutation(done), ref),
   write('report line', () => useDeleteReportLineAccountMutation(done), { ...ref, lineId: 'l' }),
@@ -144,6 +212,7 @@ const KEPT: {
   { name: 'E44 the session check of a page', options: pageCheckOptions('visit') },
   { name: 'E44 the quiet session check', options: quietCheckOptions('visit') },
   { name: 'the defaults of the form of a year', options: fiscalYearDefaultsOptions() },
+  { name: 'the entries a closing is ticked on', options: misaOpenEntriesOptions('x') },
 ];
 
 describe('what a write leaves stale (FIN-02 US-08)', () => {
@@ -160,7 +229,7 @@ describe('what a write leaves stale (FIN-02 US-08)', () => {
 
   it('R57, E51 a refused write reads nothing of another feature again', async () => {
     const refused = vi.fn(() =>
-      HttpResponse.json({ code: EApiErrorCode.JournalEntryStale }, { status: 409 }),
+      HttpResponse.json({ code: EApiErrorCode.JournalEntryChanged }, { status: 409 }),
     );
     server.use(http.all('*/api/backend/*', refused));
     const queryClient = send(() => {
