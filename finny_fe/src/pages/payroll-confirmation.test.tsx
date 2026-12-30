@@ -1,4 +1,4 @@
-import { CONFIRM_PASSWORD_HEADER, EApiErrorCode } from '@finny/shared';
+import { CONFIRM_PASSWORD_HEADER, EApiErrorCode, EPayrollRequestKind } from '@finny/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -23,6 +23,13 @@ const API = '*/api/backend/payroll-requests';
 const TITLE = 'Xác nhận đề nghị đổi tài khoản nhận lương';
 const CONFIRMED = 'Đã xác nhận đề nghị đổi tài khoản nhận lương của NV012';
 const NO_LONGER_CONFIRMER = 'Bạn không còn là người xác nhận của đề nghị này. Hãy tải lại trang';
+const HOLDER_DIFFERS = 'Lưu ý: tên chủ tài khoản khác họ tên nhân viên trên hồ sơ';
+
+const proposed = {
+  bank: { id: 'bank-tcb', code: 'TCB', name: 'Techcombank' },
+  accountNo: '1903456789012',
+  holder: 'DANG THU TRANG',
+};
 
 const refuse = (status: number, code: EApiErrorCode) =>
   HttpResponse.json({ code, message: code }, { status });
@@ -54,7 +61,7 @@ const serve = (
   return calls;
 };
 
-const openDialog = async () => {
+const openDialog = async (shownNumber = proposed.accountNo) => {
   window.history.replaceState(null, '', '/system/payroll-approvals');
   stubViewportWidth(1440);
   const queryClient = new QueryClient({
@@ -70,7 +77,7 @@ const openDialog = async () => {
   );
   await userEvent.click(await screen.findByRole('button', { name: 'NV012 Đặng Thu Trang' }));
   const dialog = within(await screen.findByRole('dialog', { name: TITLE }));
-  await dialog.findByText('1903456789012');
+  await dialog.findByText(shownNumber);
   return dialog;
 };
 
@@ -116,6 +123,18 @@ describe('the confirmation dialog of a payroll account request (UC 4.8, confirmi
 
     await waitFor(() => expect(tab.location.assign).toHaveBeenCalledTimes(1));
     expect(opened).toEqual(['req-1']);
+  });
+
+  it('marks a request without its bank document "Thiếu tệp", with nothing to open, still to confirm (TASK-1489, H133)', async () => {
+    serve({ documentName: '', isMissingFile: true });
+    const dialog = await openDialog();
+
+    expect(dialog.getByText('Thiếu tệp')).toBeVisible();
+    expect(dialog.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Không',
+      'Từ chối',
+      'Xác nhận',
+    ]);
   });
 
   it('checks first, then asks for the password once and confirms (H64)', async () => {
@@ -291,5 +310,59 @@ describe('the confirmation dialog of a payroll account request (UC 4.8, confirmi
     expect(
       dialog.getByText('Lưu ý: số tài khoản mới đang là tài khoản nhận lương của NV004 tại Mindra'),
     ).toBeVisible();
+  });
+
+  it.each([
+    ['another person', 'NGUYEN VAN KHAC'],
+    ['one name less', 'DANG TRANG'],
+  ])(
+    'notes a holder whose name is not the one of the record, %s, and still confirms (TASK-1496)',
+    async (_, holder) => {
+      serve({ proposed: { ...proposed, holder } });
+      const dialog = await openDialog();
+
+      expect(dialog.getByText(HOLDER_DIFFERS)).toBeVisible();
+      expect(dialog.getByRole('button', { name: 'Xác nhận' })).toBeEnabled();
+    },
+  );
+
+  it.each(['DANG THU TRANG', '  đặng  thu trang ', 'Đặng Thu Trang'.normalize('NFD')])(
+    'takes "%s" for the name of the record: accents, capitals and extra spaces do not count (TASK-1496)',
+    async (holder) => {
+      serve({ proposed: { ...proposed, holder } });
+      const dialog = await openDialog();
+
+      expect(dialog.queryByText(HOLDER_DIFFERS)).not.toBeInTheDocument();
+    },
+  );
+
+  it('says when the account linked to the record last changed, on one line (TASK-1498)', async () => {
+    serve({ linkChangedAt: '2026-12-29T04:27:00.000Z' });
+    const dialog = await openDialog();
+
+    expect(dialog.getAllByText(/tài khoản người dùng nối/).map((line) => line.textContent)).toEqual(
+      ['Lưu ý: hồ sơ này vừa đổi tài khoản người dùng nối lúc 11:27 29/12/2026'],
+    );
+    expect(dialog.getByRole('button', { name: 'Xác nhận' })).toBeEnabled();
+  });
+
+  it('has no note on the holder nor on the link when there is nothing to say (TASK-1496, TASK-1498)', async () => {
+    serve({ proposed: { ...proposed, holder: 'DANG THU TRANG' } });
+    const dialog = await openDialog();
+
+    expect(dialog.queryByText(/^Lưu ý:/)).not.toBeInTheDocument();
+  });
+
+  it('notes the link but no holder on a request to remove the account (TASK-1496, TASK-1498)', async () => {
+    serve({
+      kind: EPayrollRequestKind.Remove,
+      proposed: null,
+      linkChangedAt: '2026-12-29T04:27:00.000Z',
+    });
+    const dialog = await openDialog('*********6543');
+
+    expect(dialog.getAllByText(/^Lưu ý:/).map((line) => line.textContent)).toEqual([
+      'Lưu ý: hồ sơ này vừa đổi tài khoản người dùng nối lúc 11:27 29/12/2026',
+    ]);
   });
 });

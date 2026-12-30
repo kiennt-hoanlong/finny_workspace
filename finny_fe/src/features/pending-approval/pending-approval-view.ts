@@ -30,16 +30,17 @@ const nameCompaniesAs =
   ({ id, name, isActive }) => ({ id, name: findCompanyName({ id, name }, companies), isActive });
 
 const toPayrollApproval = (
-  { id, company, employee, submittedBy, submittedAt, daysWaiting }: IPendingApprovalRow,
+  { company, submittedAt, ...row }: IPendingApprovalRow,
   nameCompany: TNameCompany,
 ): IPendingPayrollApproval => ({
-  kind: EPendingApprovalKind.PayrollAccount,
-  id,
+  id: row.id,
   company: nameCompany(company),
-  submittedBy,
+  submittedBy: row.submittedBy,
   submittedAt: new Date(submittedAt),
-  daysWaiting,
-  employee,
+  daysWaiting: row.daysWaiting,
+  employee: row.employee,
+  isMissingFile: row.isMissingFile,
+  kind: EPendingApprovalKind.PayrollAccount,
 });
 
 const toCodeChangeApproval = (
@@ -84,11 +85,13 @@ export const mergePendingApprovals = ({
 
 export const filterPendingApprovals = (
   rows: TPendingApproval[],
-  { kind, companyId }: IPendingApprovalFilter,
+  { kind, companyId, isMissingFile }: IPendingApprovalFilter,
 ): TPendingApproval[] =>
   rows.filter(
     (row) =>
-      (kind === null || row.kind === kind) && (companyId === null || row.company.id === companyId),
+      (kind === null || row.kind === kind) &&
+      (companyId === null || row.company.id === companyId) &&
+      (!isMissingFile || (row.kind === EPendingApprovalKind.PayrollAccount && row.isMissingFile)),
   );
 
 /** The companies the rows belong to, each one once. */

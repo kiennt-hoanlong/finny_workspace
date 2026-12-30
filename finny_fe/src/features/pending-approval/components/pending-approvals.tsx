@@ -22,7 +22,7 @@ import { PendingApprovalsTable } from './pending-approvals-table';
 export const PendingApprovals = () => {
   const { t } = useTranslation('pendingApproval');
   const { rows, failedSources } = usePendingApprovals();
-  const [{ kind, companyId }] = usePendingApprovalParams();
+  const [{ kind, companyId, missingFile }] = usePendingApprovalParams();
   /** The request on screen, by its id. */
   const { dialog: openId, open, close, finish } = useOpenDialog<string>();
   const [notice, setNotice] = useState<string | null>(null);
@@ -32,9 +32,13 @@ export const PendingApprovals = () => {
   const isComplete = failedSources.length === 0;
   const companies = getApprovalCompanies(rows);
   // A company of the address with nothing waiting is not one to filter by.
-  const filter = { kind, companyId: companies.find(({ id }) => id === companyId)?.id ?? null };
+  const filter = {
+    kind,
+    companyId: companies.find(({ id }) => id === companyId)?.id ?? null,
+    isMissingFile: missingFile,
+  };
   const shown = filterPendingApprovals(rows, filter);
-  const isFiltered = filter.kind !== null || filter.companyId !== null;
+  const isFiltered = filter.kind !== null || filter.companyId !== null || filter.isMissingFile;
 
   return (
     <>

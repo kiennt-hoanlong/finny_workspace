@@ -2,8 +2,8 @@ import {
   EAuditModule,
   EAuditObjectType,
   EAuditRejectionReason,
-  EPayrollRequestStatus,
   IApproverStatus,
+  IPayrollRequestFilter,
   IPayrollRequestRow,
   ISubmittedPayrollRequest,
   IUploadedStoredFile,
@@ -79,11 +79,11 @@ export class MyPayrollRequestsService {
   async findForRecord(
     user: IAuthUser,
     employeeId: string,
-    status: EPayrollRequestStatus | undefined,
+    filter: IPayrollRequestFilter,
     attempt: IAttempt,
   ): Promise<IPayrollRequestRow[]> {
     await this.assertOwnRecord(user.id, employeeId, attempt);
-    return this.reads.findForOwnRecord(user, employeeId, status);
+    return this.reads.findForOwnRecord(user, employeeId, filter);
   }
 
   findApproverStatus(user: IAuthUser): Promise<IApproverStatus> {

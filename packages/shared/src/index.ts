@@ -56,6 +56,7 @@ export * from './record-history';
 export * from './report-line';
 export * from './report-line-rules';
 export * from './role-admin';
+export * from './role-conflict';
 export * from './sample-entry';
 export * from './stored-file';
 export * from './text';

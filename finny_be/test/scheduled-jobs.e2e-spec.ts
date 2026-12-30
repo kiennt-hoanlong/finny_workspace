@@ -449,7 +449,12 @@ describe('Scheduled jobs (e2e)', () => {
     const back = await app.api.post(`/employees/${qc.id}/rehire`, {
       token: hr.token,
       companyId: hr.companyId,
-      body: { date: null, isResignationMistaken: true, citizenId: null },
+      body: {
+        date: null,
+        isResignationMistaken: true,
+        citizenId: null,
+        acknowledged: ['RESIGNATION_MISTAKEN'],
+      },
     });
     expect(back.status).toBe(200);
 
@@ -551,7 +556,12 @@ describe('Scheduled jobs (e2e)', () => {
     await app.api.post(`/employees/${qc.id}/rehire`, {
       token: hr.token,
       companyId: hr.companyId,
-      body: { date: null, isResignationMistaken: true, citizenId: null },
+      body: {
+        date: null,
+        isResignationMistaken: true,
+        citizenId: null,
+        acknowledged: ['RESIGNATION_MISTAKEN'],
+      },
     });
     expect(
       (await app.prisma.employee.findUniqueOrThrow({ where: { id: qc.id } }))

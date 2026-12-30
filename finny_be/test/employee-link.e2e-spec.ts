@@ -1,4 +1,4 @@
-import { EApiErrorCode, EPayrollRequestStatus } from '@finny/shared';
+import { EApiErrorCode, ECompanyRole, EPayrollRequestStatus } from '@finny/shared';
 import { CompanyRole, EmployeeStatus, User, UserStatus } from '@prisma/client';
 import {
   createEmployee,
@@ -7,6 +7,7 @@ import {
   IGroup,
   ISession,
   openSession,
+  PASSWORD,
   setUpGroup,
   SETUP_SAMPLE,
 } from './support/actors';
@@ -152,6 +153,32 @@ describe('The account linked to an employee record (e2e)', () => {
 
       expect(replies.map(({ status }) => status).sort()).toEqual([200, 400]);
       expect(await app.prisma.employee.count({ where: { userId: person.id } })).toBe(1);
+    });
+
+    it('never gives an accounting role to an account unlinked at the same moment (QT-11a, QT-45.1 e, TASK-1506)', async () => {
+      await createEmployee(app, person.id, group.mindra.id);
+      const { id } = await recordOf(person, group.mindra.id);
+      const admin = await openSession(app, group.people.administrator.email);
+
+      const [assigned, unlinked] = await Promise.all([
+        app.api.post(`/users/${person.id}/company-roles/${group.mindra.id}`, {
+          ...admin,
+          body: { roles: [ECompanyRole.Accountant] },
+          confirmPassword: PASSWORD,
+        }),
+        link(hrAtMindra, id, null),
+      ]);
+
+      const isHeld = (await app.prisma.userCompanyRole.count({ where: { userId: person.id } })) > 0;
+      expect((await accountOf(id)) !== null).toBe(isHeld);
+      expect([assigned.status, unlinked.status]).toEqual(isHeld ? [204, 400] : [409, 200]);
+      if (isHeld) {
+        expect(refusalOf(unlinked)).toEqual(
+          refused(EApiErrorCode.EmployeeLinkLastWorkingRecord, ['Kế toán']),
+        );
+      } else {
+        expect(assigned.code).toBe(EApiErrorCode.RoleNeedsEmployeeRecord);
+      }
     });
   });
 

@@ -15,7 +15,8 @@
   "filterKind": "Loại",
   "filterCompany": "Pháp nhân",
   "menuCount": "Đề nghị chờ tôi duyệt ({{count}})",
-  "noMatch": "Không có dòng nào khớp điều kiện tìm, lọc",
+  "noMatch": "Không tìm thấy kết quả phù hợp",
+  "missingFile": "Thiếu tệp",
   "filterAll": "Tất cả",
   "kindName": {
     "payroll-account": "Đổi tài khoản nhận lương",

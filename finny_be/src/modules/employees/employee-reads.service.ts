@@ -133,10 +133,7 @@ export class EmployeeReadsService {
     const [row, caller, pending] = await Promise.all([
       this.prisma.employee.findFirst({
         where: { id, companyId },
-        select: {
-          ...EMPLOYEE_SELECT,
-          user: { select: { ...EMPLOYEE_SELECT.user.select, status: true } },
-        },
+        select: EMPLOYEE_SELECT,
       }),
       this.access.findCaller(user, companyId),
       findPending(this.prisma, id),

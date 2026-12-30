@@ -26,7 +26,7 @@ export class AccountCashUseService {
   ): Promise<IAccountCashSource[]> {
     const sources = await tx.cashSource.findMany({
       where: { accountId, companyId },
-      select: { id: true, code: true, companyId: true, status: true },
+      select: { id: true, code: true, name: true, companyId: true, status: true },
       orderBy: { code: 'asc' },
     });
     if (sources.length === 0) {

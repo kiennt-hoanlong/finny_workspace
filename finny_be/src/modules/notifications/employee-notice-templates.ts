@@ -1,14 +1,17 @@
 import { z } from 'zod';
 import { formatDay } from '../../common/rules/calendar';
 import { IMailMessage } from '../../mail/mail-transport';
+import { TASK_SUBJECT } from './cash-notice-templates';
 import {
   ENotificationKind,
   ICompanyLostLastHolderNotice,
   IJobFailedNotice,
+  ILeaverAdvanceNotice,
   IMonthlyReportNotice,
   IPayrollAccountChangedNotice,
   IPayrollAccountDuplicateNotice,
   IResignationControlNotice,
+  IResignationMistakenNotice,
   IResignationRecordedNotice,
 } from './notification-kinds';
 
@@ -50,6 +53,17 @@ const resignationControlSchema = z.object({
   lastDay: calendarDay,
   at: isoMoment,
 }) satisfies z.ZodType<IResignationControlNotice>;
+
+const leaverAdvanceSchema = z.object({
+  employeeCode: z.string(),
+  employeeName: z.string(),
+  lastDay: calendarDay,
+}) satisfies z.ZodType<ILeaverAdvanceNotice>;
+
+const resignationMistakenSchema = z.object({
+  employeeName: z.string(),
+  lastDay: calendarDay,
+}) satisfies z.ZodType<IResignationMistakenNotice>;
 
 const payrollDuplicateSchema = z.object({
   actor: z.string(),
@@ -137,6 +151,20 @@ export const composeEmployeeMail = (
         notice,
         `ghi nghỉ việc cho ${notice.employeeCode} ${notice.employeeName} tại ${notice.companyName}, ngày làm việc cuối cùng ${formatDay(notice.lastDay)},`,
       );
+    }
+    case ENotificationKind.LeaverAdvance: {
+      const notice = leaverAdvanceSchema.parse(payload);
+      return {
+        subject: TASK_SUBJECT,
+        text: `${notice.employeeCode} ${notice.employeeName} nghỉ việc, ngày làm việc cuối cùng ${formatDay(notice.lastDay)}, còn khoản tạm ứng chưa hoàn. Hãy thu hồi trước khi trả lương cuối. Hãy xem số dư tạm ứng ở sổ chi tiết theo đối tượng`,
+      };
+    }
+    case ENotificationKind.ResignationMistaken: {
+      const notice = resignationMistakenSchema.parse(payload);
+      return {
+        subject: TASK_SUBJECT,
+        text: `Ngày nghỉ việc ${formatDay(notice.lastDay)} của ${notice.employeeName} bị ghi nhầm và đã được bỏ. Hãy mở khóa tài khoản và gán lại vai trò nếu đã gỡ`,
+      };
     }
     case ENotificationKind.PayrollAccountDuplicateControl: {
       const notice = payrollDuplicateSchema.parse(payload);

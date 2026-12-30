@@ -12,20 +12,22 @@ import { DefaultAccountReadsService } from '../default-accounts/default-account-
 import { SampleEntryReadsService } from '../sample-entries/sample-entry-reads.service';
 import { composeAccountEntry } from './account-audit';
 import { AccountBalanceService } from './account-balance.service';
-import { findCashSourceUse, IAccountCashUse } from './account-cash-use.rules';
+import { findPendingCashUse, IAccountCashUse } from './account-cash-use.rules';
 import { AccountCashUseService } from './account-cash-use.service';
-import { findDefaultAccountUse, findSampleEntryUse } from './account-catalog-use.rules';
+import { findCatalogueUses, findDefaultAccountUse } from './account-catalog-use.rules';
 import {
   accountHasActiveChildrenError,
   accountInUseError,
   accountParentNotActiveError,
   accountStatusChangedError,
+  accountUsedByCataloguesError,
 } from './account-errors';
-import { findExpenseItemUse } from './account-expense-use.rules';
 import { ACCOUNT_OTHER_USES, isAccountUsedElsewhere } from './account-other-use.rules';
 import { AccountReadsService, workingCompanyOf } from './account-reads.service';
 import { AccountVersionsService } from './account-versions.service';
 import { IAccountViewRow, TAccountRow } from './account.view';
+
+const WAITING_SOURCE = 'A cash source waiting for the CEO uses the account';
 
 const throwUse = (use: IAccountCashUse | null, message: string): void => {
   if (use) {
@@ -66,9 +68,7 @@ export class AccountStatusService {
       if (activeChildren > 0) {
         throw accountHasActiveChildrenError();
       }
-      await this.assertNoCashSourceUse(tx, account, user, true);
-      await this.assertNoExpenseItemUse(tx, account);
-      await this.assertNoCatalogUse(tx, account, user);
+      await this.assertNoCatalogueUse(tx, account, user);
       await this.moveStatus(tx, account, ECatalogStatus.Active, ECatalogStatus.Inactive, context);
     });
     return this.reads.findOne(user, id);
@@ -103,7 +103,7 @@ export class AccountStatusService {
         if ((await tx.account.count({ where: { parentId: id } })) > 0) {
           throw accountInUseError();
         }
-        await this.assertNoCashSourceUse(tx, account, user, false);
+        await this.assertNoPendingCashSource(tx, account, user);
         await tx.account.delete({ where: { id } });
         await this.auditLog.record(
           tx,
@@ -119,24 +119,48 @@ export class AccountStatusService {
     }
   }
 
-  /** UC 4.2 nhánh 1c, issue #19: the cash sources pointing at the account, at any company. */
-  private async assertNoCashSourceUse(
+  /**
+   * 1c: every entry in use of the expense items, sample entries and cash sources together, then the
+   * default accounts, then the cash sources that only wait for the CEO.
+   */
+  private async assertNoCatalogueUse(
     tx: Prisma.TransactionClient,
     account: TAccountRow,
     user: IAuthUser,
-    isDeactivation: boolean,
+  ): Promise<void> {
+    const expenseItems = await tx.expenseItem.findMany({
+      where: { suggestedAccountId: account.id },
+      select: { code: true, name: true, status: true },
+      orderBy: { code: 'asc' },
+    });
+    const sampleEntries = await this.sampleEntries.findUsingAccount(tx, account.id);
+    const cashSources = await this.cashUse.findSources(tx, account.id);
+    const seen = await this.cashUse.findVisibleCompanies(tx, user.id);
+    const uses = findCatalogueUses({ expenseItems, sampleEntries, cashSources }, seen);
+    if (uses.length > 0) {
+      throw accountUsedByCataloguesError(account.code, uses);
+    }
+    const rows = await this.defaultAccounts.findUsingAccount(tx, account.id);
+    throwUse(findDefaultAccountUse(account.code, rows, seen), 'A default account uses the account');
+    throwUse(findPendingCashUse(account.code, cashSources, seen, true), WAITING_SOURCE);
+  }
+
+  /** 3b, asked after 3a: used anywhere else, the account is not freed by the CEO's decision. */
+  private async assertNoPendingCashSource(
+    tx: Prisma.TransactionClient,
+    account: TAccountRow,
+    user: IAuthUser,
   ): Promise<void> {
     const sources = await this.cashUse.findSources(tx, account.id);
     if (sources.length === 0) {
       return;
     }
     const seen = await this.cashUse.findVisibleCompanies(tx, user.id);
-    const use = findCashSourceUse(account.code, sources, seen, isDeactivation);
-    // 3b is asked after 3a: used anywhere else, the account is not freed by the CEO's decision.
-    if (use && !isDeactivation && (await this.isUsedElsewhere(tx, account.id))) {
+    const use = findPendingCashUse(account.code, sources, seen, false);
+    if (use && (await this.isUsedElsewhere(tx, account.id))) {
       throw accountInUseError();
     }
-    throwUse(use, 'A cash source uses the account');
+    throwUse(use, WAITING_SOURCE);
   }
 
   private async isUsedElsewhere(tx: Prisma.TransactionClient, id: string): Promise<boolean> {
@@ -145,37 +169,6 @@ export class AccountStatusService {
       select: { _count: { select: ACCOUNT_OTHER_USES } },
     });
     return isAccountUsedElsewhere(_count);
-  }
-
-  /** UC 4.2 nhánh 1c: the expense items suggesting the account. */
-  private async assertNoExpenseItemUse(
-    tx: Prisma.TransactionClient,
-    account: TAccountRow,
-  ): Promise<void> {
-    const items = await tx.expenseItem.findMany({
-      where: { suggestedAccountId: account.id },
-      select: { code: true, status: true },
-      orderBy: { code: 'asc' },
-    });
-    const use = findExpenseItemUse(account.code, items);
-    if (use) {
-      throw new AppException(HttpStatus.CONFLICT, use.code, 'An expense item uses the account', {
-        mentions: use.mentions,
-      });
-    }
-  }
-
-  /** UC 4.2 nhánh 1c: the sample entries and default account rows using the account. */
-  private async assertNoCatalogUse(
-    tx: Prisma.TransactionClient,
-    account: TAccountRow,
-    user: IAuthUser,
-  ): Promise<void> {
-    const entries = await this.sampleEntries.findUsingAccount(tx, account.id);
-    throwUse(findSampleEntryUse(account.code, entries), 'A sample entry uses the account');
-    const rows = await this.defaultAccounts.findUsingAccount(tx, account.id);
-    const seen = await this.cashUse.findVisibleCompanies(tx, user.id);
-    throwUse(findDefaultAccountUse(account.code, rows, seen), 'A default account uses the account');
   }
 
   /** R20, R21: an account not in `from` is refused, and nothing is logged. */
