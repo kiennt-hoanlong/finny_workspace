@@ -7,7 +7,17 @@ import {
 } from '@finny/shared';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsInt, IsISO8601, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
+import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 import { trimTextOrNull } from '../../../common/dto/transforms';
 
 /**
@@ -96,4 +106,9 @@ export class UpdatePartnerCompanySettingDto implements TUpdatePartnerCompanySett
   @IsOptional()
   @IsISO8601({ strict: true })
   expectedUpdatedAt?: string | null;
+
+  @ApiPropertyOptional({ description: 'Sent again after the 3d warning was answered "Vẫn lưu"' })
+  @OptionalNotNull()
+  @IsBoolean()
+  acknowledgeOldBalances?: boolean;
 }

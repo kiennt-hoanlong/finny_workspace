@@ -810,6 +810,18 @@
       "payable": "Để trống thì dùng 331",
       "empty": "Trống"
     },
+    "accounts": {
+      "code": "Số hiệu",
+      "name": "Tên tài khoản",
+      "suggested": "Gợi ý",
+      "empty": "Không có tài khoản phù hợp",
+      "loading": "Đang tải danh mục tài khoản…",
+      "failed": "Chưa tải được danh mục tài khoản"
+    },
+    "oldBalance": {
+      "question": "Đối tác còn số dư ở tài khoản {{from}}. Chứng từ thu, trả cho khoản cũ cần chọn lại {{from}}, hoặc lập bút toán chuyển số dư sang {{to}}",
+      "saveAnyway": "Vẫn lưu"
+    },
     "daysOverrideHint": "Ghi đè {{days}} ngày mặc định của đối tác",
     "saveFailed": "Chưa lưu được thiết lập",
     "error": {

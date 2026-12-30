@@ -1,4 +1,4 @@
-import { EApiErrorCode, IPartnerRoleHold } from '@finny/shared';
+import { EApiErrorCode, IPartnerOldBalance, IPartnerRoleHold } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -68,6 +68,15 @@ export const partnerRoleInUseError = (holds: IPartnerRoleHold[]): AppException =
     EApiErrorCode.PartnerRoleInUse,
     'The partner still has something open under the role',
     { details: holds },
+  );
+
+/** UC 4.7 3d: asks before an account with a balance is left; "Vẫn lưu" sends the setting again. */
+export const partnerOldBalanceLeftError = (left: IPartnerOldBalance[]): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerOldBalanceLeft,
+    'The partner still has a balance on an account the company stops using for it',
+    { details: left },
   );
 
 /**

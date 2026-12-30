@@ -15,6 +15,7 @@ import {
 } from './fixtures';
 
 import type {
+  ICodedRef,
   IPartner,
   IPartnerBankAccount,
   IPartnerCompanySetting,
@@ -151,6 +152,15 @@ export const savedCompanySettingFixture: IPartnerCompanySetting = {
   canUpdate: true,
   updatedAt: '2027-01-15T02:00:00.000Z',
 };
+
+/** What the two boxes of accounts offer at a company (UC 4.7), by code. */
+export const settingAccountFixtures: ICodedRef[] = [
+  ['1121', 'Tiền gửi ngân hàng VND'],
+  ['131', 'Phải thu của khách hàng'],
+  ['1311', 'Phải thu khách hàng dự án'],
+  ['331', 'Phải trả cho người bán'],
+  ['3311', 'Phải trả người bán dự án'],
+].map(([code = '', name = '']) => ({ id: `acc-${code}`, code, name }));
 
 /** A company where the user may view the directory but not change it (QT-19 b). */
 export const readOnlyCompanySettingFixture: IPartnerCompanySetting = {

@@ -25,6 +25,8 @@ user_story:
     - "Phần Thiết lập theo pháp nhân có mỗi công ty một dòng ở những công ty người dùng có ô Xem, với giá trị đang áp dụng theo QT-09, QT-10 và ghi chú 'mặc định' khi công ty chưa có thiết lập; công ty đang ngừng hoạt động vẫn có dòng, kèm chữ '(ngừng hoạt động)'; nút 'Sửa' chỉ có ở dòng của công ty người dùng có ô Sửa (4.7 bước 1, điều kiện trước, QT-19 b)"
     - "Lưu thiết lập của một công ty theo Bảng 4.7 và ghi nhật ký giá trị trước, sau; lưu lại đúng giá trị cũ không ghi nhật ký; bỏ trống hết thì công ty về giá trị mặc định (4.7 bước 2, 3, QT-18; Q28)"
     - "Tài khoản phải thu không phải 131 hay tài khoản con của 131, tài khoản phải trả không phải 331 hay tài khoản con của 331, hạn mức hoặc số ngày được nợ âm, hạn mức không phải số nguyên đồng hay quá 15 chữ số thì không lưu và hiện câu 3a, 3b, 3c, 3e đúng từng chữ, câu nêu tên ô (4.7 3a, 3b, 3c, 3e)"
+    - "Ô Tài khoản phải thu, Tài khoản phải trả chọn trong mọi tài khoản đang dùng của pháp nhân ở dòng đang sửa; 131 (hoặc 331) và tài khoản con đứng đầu dưới nhãn 'Gợi ý'. Tài khoản đã lưu mà nay ngừng dùng vẫn nằm trong ô cho tới khi đổi (4.7 bước 2, Bảng 4.7)"
+    - "Đổi tài khoản phải thu hoặc phải trả mà đối tác còn số dư ở tài khoản cũ tại pháp nhân đó thì hỏi câu 3d với nút 'Không' và 'Vẫn lưu', không chặn; đổi cả hai mà còn số dư ở cả hai thì nêu cả hai câu. Số dư của đối tác đã gộp vào cũng tính; số dư nằm sẵn ở tài khoản mới thì không hỏi (4.7 3d, QT-10 b)"
     - "Không sửa được thiết lập ở công ty đã ngừng hoạt động hay của đối tác Đã gộp; dòng của công ty đã ngừng không có nút 'Sửa' (4.7 bước 1, điều kiện trước)"
     - "Gộp chép sang đối tác giữ lại thiết lập theo pháp nhân ở công ty nó chưa có, giữ nguyên thiết lập nó đã có; gộp hai cá nhân khác số giấy tờ thì số của bên bị gộp thành số giấy tờ khác của bên giữ lại, dùng khi gợi ý trùng và hiện dạng che (QT-13.3 a b f)"
     - "Hộp tạo nhanh 'Thêm đối tác' điền sẵn từ khóa vào ô tên; tư cách chọn sẵn theo Nguồn ngày đến hạn của tài khoản trên dòng: tự tính theo số ngày Phải thu là Khách hàng, tự tính theo số ngày Phải trả là Nhà cung cấp, tài khoản khác không chọn sẵn; người dùng đổi được (4.4 bước 2, 3, QT-33 a c)"
@@ -37,16 +39,8 @@ user_story:
 
 ## Open questions for PO
 
-1. **(non-blocking) Cảnh báo 3d của UC 4.7 (đổi tài khoản phải thu, phải trả khi còn số dư ở tài khoản cũ) chưa làm: có cần trước khi dùng thật không?**
-   Why it matters: đổi 131 sang 1311 mà không có câu nhắc thì khoản cũ còn nằm ở 131. FIN-13 đã có số dư nên làm được; ba luật khác từng chờ chứng từ (1a, 3a, 3f của UC 4.8) đã có, còn 3c không còn trong đặc tả v0.4.0.
-   Best guess: làm ở một task riêng, dùng số dư theo đối tượng của FIN-13 (Q30 của plan FIN-03).
-
-2. **(non-blocking) Xoá đối tác giữ dòng của đối tác để giữ mã, chỉ xoá trắng thông tin liên hệ: cách này có đủ khi đối tác cá nhân yêu cầu xoá dữ liệu cá nhân không?**
+1. **(non-blocking) Xoá đối tác giữ dòng của đối tác để giữ mã, chỉ xoá trắng thông tin liên hệ: cách này có đủ khi đối tác cá nhân yêu cầu xoá dữ liệu cá nhân không?**
    Why it matters: dòng còn giữ mã và tên để mã không bị cấp lại (QT-12 d) và để báo cáo ngoại lệ vẫn hiện "đã xóa ngày …" (QT-32 e).
    Best guess: xoá mềm; xoá trắng số giấy tờ, địa chỉ, điện thoại, email, người liên hệ, ghi chú, và mã số thuế khi đối tác là cá nhân; giữ mã và tên (Q23 của plan FIN-03).
 
-3. **(non-blocking) Ô Tài khoản phải thu, Tài khoản phải trả nhận mã tài khoản gõ tay cho tới khi FIN-02 có bảng tài khoản: có chấp nhận ở giai đoạn 0 không?**
-   Why it matters: spec cho chọn trong mọi tài khoản với nhóm "Gợi ý"; chưa có bảng tài khoản thì chưa kiểm được 1311 có thật và đang dùng ở công ty đó.
-   Best guess: nhận 131, 331 hoặc tài khoản con, lưu dạng chữ; đổi sang chọn tài khoản khi FIN-02 có bảng (Q28 của plan FIN-03).
-
-Last synced: 2026-12-30 (TASK-1300: chặn xoá 3f). Trước đó: 2026-12-29 (TASK-1296, TASK-1397: thiết lập theo pháp nhân theo UC 4.7 bản v0.4.0). Trước đó: 2026-12-29 (TASK-1300: cảnh báo 1a khi ngừng dùng; TASK-1297: hộp tạo nhanh và câu hỏi thêm tư cách theo UC 4.4 bản v0.4.0; TASK-1296: nút và thẻ đã gắn vào trang chi tiết). Trước đó: 2026-12-10 (PR #34, #39: xoá đối tác xoá cả thiết lập; tên gọi khác chỉ cần ô Tạo)
+Last synced: 2026-12-30 (TASK-1300: chặn xoá 3f; cảnh báo 3d và danh sách tài khoản của UC 4.7). Trước đó: 2026-12-29 (TASK-1296, TASK-1397: thiết lập theo pháp nhân theo UC 4.7 bản v0.4.0). Trước đó: 2026-12-29 (TASK-1300: cảnh báo 1a khi ngừng dùng; TASK-1297: hộp tạo nhanh và câu hỏi thêm tư cách theo UC 4.4 bản v0.4.0; TASK-1296: nút và thẻ đã gắn vào trang chi tiết). Trước đó: 2026-12-10 (PR #34, #39: xoá đối tác xoá cả thiết lập; tên gọi khác chỉ cần ô Tạo)

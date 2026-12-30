@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { LeaveFormQuestion } from '@/features/approval';
+import { ConfirmQuestionDialog, LeaveFormQuestion } from '@/features/approval';
 import { getStandingRefusal, useFocusAfterSend, useFormLeave, useHoldEscape } from '@/lib';
 import {
   Button,
@@ -15,9 +15,10 @@ import {
 import { getCompanySettingErrorText } from '../company-setting-format';
 import {
   usePartnerCompanySettingForm,
-  useUpdatePartnerCompanySettingMutation,
+  usePartnerSettingAccountsQuery,
 } from '../use-partner-company-settings';
 import { usePartnerToast } from '../use-partner-toast';
+import { useSaveCompanySetting } from '../use-save-company-setting';
 import styles from './edit-partner-company-setting-dialog.module.css';
 import { PartnerCompanySettingFields } from './partner-company-setting-fields';
 
@@ -35,7 +36,7 @@ interface IEditPartnerCompanySettingDialogProps {
  * partner. "Lưu" sends the five values together, as the PUT replaces the whole row. When it
  * fails, the dialog stays open with what was typed and says why; while it runs, neither "Hủy"
  * nor Escape closes it, as the request cannot be called back. Closing it once something was typed
- * asks first (MSG-CHUNG-37).
+ * asks first (MSG-CHUNG-37), and so does leaving an account with a balance on it (3d).
  */
 export const EditPartnerCompanySettingDialog = ({
   partner,
@@ -45,13 +46,15 @@ export const EditPartnerCompanySettingDialog = ({
   const { t } = useTranslation('partner');
   const { t: tCommon } = useTranslation('common');
   const toast = usePartnerToast();
-  const update = useUpdatePartnerCompanySettingMutation(({ company }) => {
+  const { id: companyId, name: companyName } = setting.company;
+  const { data, isPending, isError } = usePartnerSettingAccountsQuery(partner.id, companyId);
+  const saving = useSaveCompanySetting(({ company }) => {
     onClose();
     toast.showSettingSaved(partner, company);
   });
   const form = usePartnerCompanySettingForm(setting.saved);
   const leaving = useFormLeave({ isDirty: form.formState.isDirty, onClose });
-  const isSaving = update.isPending;
+  const { isSaving } = saving;
   useHoldEscape(isSaving);
   useFocusAfterSend(isSaving);
 
@@ -59,9 +62,9 @@ export const EditPartnerCompanySettingDialog = ({
   // had saved nothing (the server then checks that it still has not): someone else's save since
   // is refused, and nothing is saved.
   const handleSave = form.handleSubmit((input) => {
-    update.mutate({
+    saving.save({
       partnerId: partner.id,
-      companyId: setting.company.id,
+      companyId,
       input: { ...input, expectedUpdatedAt: setting.updatedAt },
     });
   });
@@ -69,10 +72,13 @@ export const EditPartnerCompanySettingDialog = ({
     if (!isSaving) leaving.requestClose();
   };
 
-  const refusal = getStandingRefusal(form.formState, update.error);
+  const refusal = getStandingRefusal(form.formState, saving.error);
   const errorText = refusal
-    ? getCompanySettingErrorText(refusal, setting.company.name, t, tCommon)
+    ? getCompanySettingErrorText(refusal, companyName, t, tCommon)
     : undefined;
+  const [question = '', ...others] = saving.oldBalances.map(({ from, to }) =>
+    t('companySetting.oldBalance.question', { from, to }),
+  );
 
   return (
     <>
@@ -89,7 +95,8 @@ export const EditPartnerCompanySettingDialog = ({
               </Callout>
             ) : null}
             <PartnerCompanySettingFields
-              company={setting.company.name}
+              accounts={{ accounts: data ?? [], isPending, isError }}
+              company={companyName}
               defaults={partner}
               form={form}
             />
@@ -110,6 +117,15 @@ export const EditPartnerCompanySettingDialog = ({
         </form>
       </Dialog>
       <LeaveFormQuestion {...leaving.question} />
+      <ConfirmQuestionDialog
+        confirmLabel={t('companySetting.oldBalance.saveAnyway')}
+        consequence={others.join(' ')}
+        isOpen={question !== ''}
+        isPending={isSaving}
+        onCancel={saving.keepAccounts}
+        onConfirm={saving.saveAnyway}
+        question={question}
+      />
     </>
   );
 };

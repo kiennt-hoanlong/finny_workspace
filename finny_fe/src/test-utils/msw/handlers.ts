@@ -139,6 +139,7 @@ import {
   toMergedSuggestion,
   toRejectedSuggestion,
 } from './partner-merge-fixtures';
+import { settingAccountFixtures } from './partner-ui-fixtures';
 import {
   composePayrollImportEntryPage,
   payrollImportDetailFixtures,
@@ -333,6 +334,9 @@ export const handlers = [
   http.get('*/partners/:id/history', () => HttpResponse.json(composeHistoryPage([]))),
   http.get('*/partners/:id/company-settings', () =>
     HttpResponse.json([partnerCompanySettingFixture]),
+  ),
+  http.get('*/partners/:id/company-settings/:companyId/accounts', () =>
+    HttpResponse.json(settingAccountFixtures),
   ),
   http.put('*/partners/:id/company-settings/:companyId', () =>
     HttpResponse.json(partnerCompanySettingFixture),

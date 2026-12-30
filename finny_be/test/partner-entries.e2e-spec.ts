@@ -24,6 +24,7 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
+  addAccount,
   addJournalCatalogues,
   consultingLines,
   dropJournalCatalogues,
@@ -49,6 +50,7 @@ import {
   partnerCompanyBalanceSchema,
   partnerHistoryPageSchema,
   partnerMergeSuggestionSchema,
+  partnerOldBalanceLeftSchema,
   partnerRoleInUseSchema,
   partnerSchema,
   partnerUsageSchema,
@@ -64,7 +66,8 @@ const HIDDEN = { receivable: null, payable: null, unpostedVoucherCount: null };
 /**
  * The rules of FIN-03 that ask FIN-13 which entries name a partner: deleting (QT-12 a), merging
  * (QT-13.3 a, QT-13.7 c), what is open at each company (QT-11.1), the identity of a partner in the
- * books (QT-26 a), the roles something is open under (QT-26 e) and its bank accounts (QT-27.3).
+ * books (QT-26 a), the roles something is open under (QT-26 e), the accounts a company stops using
+ * for it (UC 4.7 3d) and its bank accounts (QT-27.3).
  */
 describe('Partners and the entries that name them (e2e)', () => {
   let app: ITestApp;
@@ -978,6 +981,84 @@ describe('Partners and the entries that name them (e2e)', () => {
         { code: Balance, role: Customer, companyName: 'Hoàn Long', amount: 9_000_000 },
       ]);
       await expect(rolesOf(partner)).resolves.toEqual({ isCustomer: true, isSupplier: true });
+    });
+  });
+
+  describe('the account a company stops using for a partner (UC 4.7 3d)', () => {
+    const { Customer, Supplier } = EPartnerRole;
+
+    const saveSetting = (partner: { id: string }, body: object): Promise<IReply> =>
+      app.api.put(`/partners/${partner.id}/company-settings/${books.company.id}`, {
+        ...as(),
+        body,
+      });
+
+    /** What the question names, each with the account it asks to move to. */
+    const leftOf = (reply: IReply): [EPartnerRole, string, string][] => {
+      expect(reply.status).toBe(409);
+      const { details } = partnerOldBalanceLeftSchema.parse(reply.body);
+      return details.map(({ code, from, to }) => [code, from, to]);
+    };
+
+    const savedSettings = () => app.prisma.partnerCompanySetting.count();
+
+    it('is asked about while there is a balance on it, and left once told to', async () => {
+      const { songHong } = books.partners;
+      await save(consultingLines(books), true);
+
+      const asked = await saveSetting(songHong, { payableAccountCode: '3311' });
+
+      expect(leftOf(asked)).toEqual([[Supplier, '331', '3311']]);
+      expect(await savedSettings()).toBe(0);
+      const accepted = await saveSetting(songHong, {
+        payableAccountCode: '3311',
+        acknowledgeOldBalances: true,
+      });
+      expect(accepted.status).toBe(200);
+      expect(await savedSettings()).toBe(1);
+      // Back to 331, where the balance is: nothing is left on 3311.
+      expect((await saveSetting(songHong, {})).status).toBe(200);
+    });
+
+    it('is left without a word when nothing is on it, or the account stays', async () => {
+      const { minhAn, songHong } = books.partners;
+      await save(consultingLines(books), true);
+      await save(paymentLines(books), false);
+
+      // The balance is on 331, the receivable side is another matter.
+      expect((await saveSetting(songHong, { receivableAccountCode: '1311' })).status).toBe(200);
+      expect(
+        (await saveSetting(songHong, { payableAccountCode: '331', payableCreditDays: 45 })).status,
+      ).toBe(200);
+      // A draft is in no balance.
+      expect((await saveSetting(minhAn, { payableAccountCode: '3311' })).status).toBe(200);
+    });
+
+    it('counts what a partner merged into it left, and names both sides at once', async () => {
+      const { minhAn, songHong } = books.partners;
+      const receivable = await addAccount(app, '131', {
+        balanceNature: 'BOTH',
+        tracksPartner: true,
+      });
+      await save(consultingLines(books), true);
+      await save(
+        [
+          lineOf(receivable, { debit: 9_000_000 }, { partnerId: songHong.id }),
+          lineOf(books.accounts.expense, { credit: 9_000_000 }),
+        ],
+        true,
+      );
+      await merge(minhAn, songHong);
+
+      const asked = await saveSetting(minhAn, {
+        receivableAccountCode: '1311',
+        payableAccountCode: '3311',
+      });
+
+      expect(leftOf(asked)).toEqual([
+        [Customer, '131', '1311'],
+        [Supplier, '331', '3311'],
+      ]);
     });
   });
 

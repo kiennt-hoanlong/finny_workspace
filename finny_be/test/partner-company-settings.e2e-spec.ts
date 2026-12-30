@@ -15,6 +15,7 @@ import { createCompany, grantRole, ICompanyActor, registerAt } from './support/a
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
+import { addAccount } from './support/journal-books';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   createPartnerMergeSuggestionResultSchema,
@@ -120,6 +121,24 @@ describe('FIN-03 UC 4.7: what each company sets for a partner', () => {
       { company: { code: 'HL' }, ...defaults, canUpdate: false },
       { company: { code: 'MD' }, ...defaults, canUpdate: true },
     ]);
+  });
+
+  it('offers the accounts in use at the company of the row, to who may save it (Bảng 4.7)', async () => {
+    await addAccount(app, '331', { type: 'LIABILITY' });
+    await addAccount(app, '131', {});
+    await addAccount(app, '1311', { company: { connect: { id: mindra.id } } });
+    await addAccount(app, '1312', { company: { connect: { id: hoanLong.id } } });
+    await addAccount(app, '1388', { status: 'INACTIVE' });
+    const accountsAt = (actor: ICompanyActor, { id }: IWorkingCompany) =>
+      app.api.get(`/partners/${partner.id}/company-settings/${id}/accounts`, as(actor));
+
+    const offered = z
+      .array(z.strictObject({ id: z.uuid(), code: z.string(), name: z.string() }))
+      .parse((await accountsAt(director, mindra)).data);
+
+    expect(offered.map(({ code }) => code)).toEqual(['131', '1311', '331']);
+    // A manager there, who may not save the row.
+    expect((await accountsAt(director, hoanLong)).code).toBe(EApiErrorCode.PermissionDenied);
   });
 
   it('saves the setting of a company with the cell held there, and logs it (UC 4.7)', async () => {

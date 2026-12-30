@@ -810,6 +810,18 @@
       "payable": "Leave empty to use 331",
       "empty": "Empty"
     },
+    "accounts": {
+      "code": "Code",
+      "name": "Account name",
+      "suggested": "Suggested",
+      "empty": "No matching account",
+      "loading": "Loading the accounts…",
+      "failed": "The accounts could not be loaded"
+    },
+    "oldBalance": {
+      "question": "The partner still has a balance on account {{from}}. Vouchers that settle it need {{from}} chosen again, or an entry that moves the balance to {{to}}",
+      "saveAnyway": "Save anyway"
+    },
     "daysOverrideHint": "Overrides the partner's default of {{days}} days",
     "saveFailed": "The settings were not saved",
     "error": {

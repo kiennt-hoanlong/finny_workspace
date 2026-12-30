@@ -1,4 +1,5 @@
 import {
+  ECatalogStatus,
   ECompanyStatus,
   EApiErrorCode,
   EAuditAction,
@@ -7,9 +8,11 @@ import {
   EPartnerStatus,
   EPermissionAction,
   hasPermission,
+  ICodedRef,
   IPartnerAppliedSetting,
   IPartnerCompanySetting,
   IPartnerCompanySettingValues,
+  IPartnerOldBalance,
 } from '@finny/shared';
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -18,9 +21,10 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { PermissionsService } from '../access-control/permissions.service';
+import { PartnerEntriesService } from '../journal/partner-entries.service';
 import { UpdatePartnerCompanySettingDto } from './dto/update-partner-company-setting.dto';
 import { PartnerAccessService } from './partner-access.service';
-import { toAppliedAccountCodes } from './partner-account.rules';
+import { findAccountMoves, isLeftBehind, toAppliedAccountCodes } from './partner-account.rules';
 import {
   diffAuditValues,
   PARTNER_COMPANY_SETTING_AUDIT_SELECT,
@@ -29,6 +33,7 @@ import {
   toSettingAuditValues,
 } from './partner-audit.service';
 import { TCreditDays, toAppliedCreditDays } from './partner-credit-days.rules';
+import { partnerOldBalanceLeftError } from './partner-errors';
 import { isAlreadySaved } from './partner-repeats';
 import { LIVE_PARTNER } from './partner-scope';
 import { PartnerVersionsService } from './partner-versions.service';
@@ -81,6 +86,7 @@ export class PartnerCompanySettingsService {
     private readonly access: PartnerAccessService,
     private readonly audit: PartnerAuditService,
     private readonly versions: PartnerVersionsService,
+    private readonly entries: PartnerEntriesService,
   ) {}
 
   /**
@@ -129,10 +135,22 @@ export class PartnerCompanySettingsService {
   }
 
   /**
+   * Bảng 4.7 fields 2 and 3: the accounts to choose from at the company, by code: those in use of the
+   * whole group and its own. One that others were opened under may be chosen too (3a, 3b).
+   */
+  async findAccounts(companyId: string): Promise<ICodedRef[]> {
+    return this.prisma.account.findMany({
+      where: { status: ECatalogStatus.Active, OR: [{ companyId: null }, { companyId }] },
+      orderBy: { code: 'asc' },
+      select: { id: true, code: true, name: true },
+    });
+  }
+
+  /**
    * UC 4.7: what the company sets for the partner, once the caller's cell at that company is
    * checked (QT-19 b). A field left out takes the default; every field empty removes the setting.
-   * It applies to vouchers posted after it is saved (QT-10 b). Release 0 has no balances, so
-   * there is nothing to warn about (3d).
+   * It applies to vouchers posted after it is saved (QT-10 b): leaving an account the partner has a
+   * balance on is asked about first (3d).
    */
   async update(
     partnerId: string,
@@ -198,6 +216,10 @@ export class PartnerCompanySettingsService {
       if (isSaved) {
         return present(before);
       }
+      if (dto.acknowledgeOldBalances !== true) {
+        const moves = findAccountMoves(before, values);
+        await this.assertNothingLeft(tx, { partnerId, companyId }, moves);
+      }
       const entry = (
         action: EAuditAction,
         id: string,
@@ -236,5 +258,21 @@ export class PartnerCompanySettingsService {
       }
       return present(after);
     });
+  }
+
+  /** 3d. The books are read only when an account changes. */
+  private async assertNothingLeft(
+    tx: Prisma.TransactionClient,
+    place: { partnerId: string; companyId: string },
+    moves: readonly IPartnerOldBalance[],
+  ): Promise<void> {
+    if (moves.length === 0) {
+      return;
+    }
+    const openAccountCodes = await this.entries.findOpenAccountCodes(tx, place);
+    const left = moves.filter((move) => isLeftBehind(move, openAccountCodes));
+    if (left.length > 0) {
+      throw partnerOldBalanceLeftError(left);
+    }
   }
 }

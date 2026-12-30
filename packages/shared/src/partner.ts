@@ -746,6 +746,18 @@ export interface IPartnerAppliedSetting extends IPartnerCompanySettingValues {
   payableAccountCode: string;
 }
 
+/**
+ * One of the `details` of `PARTNER_OLD_BALANCE_LEFT`: an account the company stops using for the
+ * partner while there is a balance on it (UC 4.7 3d).
+ */
+export interface IPartnerOldBalance extends IApiErrorDetail {
+  /** `CUSTOMER`: the receivable account. `SUPPLIER`: the payable one. */
+  code: EPartnerRole;
+  /** The account left, such as `131`, and the one used from now on, such as `1311`. */
+  from: string;
+  to: string;
+}
+
 /** Body of `PUT /partners/:id/company-settings/:companyId`: a field left out is `null`. */
 export type TUpdatePartnerCompanySettingInput = Partial<IPartnerCompanySettingValues> & {
   /**
@@ -753,6 +765,8 @@ export type TUpdatePartnerCompanySettingInput = Partial<IPartnerCompanySettingVa
    * `IUpdatePartnerInput.expectedUpdatedAt`. Left out, nothing is checked.
    */
   expectedUpdatedAt?: string | null;
+  /** "Vẫn lưu" of 3d: sent again after `PARTNER_OLD_BALANCE_LEFT`. */
+  acknowledgeOldBalances?: boolean;
 };
 
 /**

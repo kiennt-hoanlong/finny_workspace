@@ -28,6 +28,7 @@ import {
   getPartnerMergeSuggestions,
   getPartnerProvenance,
   getPartners,
+  getPartnerSettingAccounts,
   getPartnerUsage,
   getPendingPartnerCodeChange,
 } from './api';
@@ -56,6 +57,8 @@ export const partnerKeys = {
   balances: (id: string) => [...partnerKeys.all, 'balances', id] as const,
   bankAccounts: (id: string) => [...partnerKeys.all, 'bank-accounts', id] as const,
   companySettings: (id: string) => [...partnerKeys.all, 'company-settings', id] as const,
+  settingAccounts: (id: string, companyId: string) =>
+    [...partnerKeys.all, 'setting-accounts', id, companyId] as const,
   /** Under the partner's keys: whatever is done to the partner reads it again. */
   pendingCodeChange: (id: string) => [...partnerKeys.all, 'pending-code-change', id] as const,
   codeChanges: (id: string) => [...partnerKeys.all, 'code-changes', id] as const,
@@ -167,6 +170,12 @@ export const partnerCompanySettingListOptions = (partnerId: string) =>
   queryOptions({
     queryKey: partnerKeys.companySettings(partnerId),
     queryFn: async () => getPartnerCompanySettings(partnerId),
+  });
+
+export const partnerSettingAccountListOptions = (partnerId: string, companyId: string) =>
+  queryOptions({
+    queryKey: partnerKeys.settingAccounts(partnerId, companyId),
+    queryFn: async () => getPartnerSettingAccounts(partnerId, companyId),
   });
 
 /** How often an import that has not finished is read again. */

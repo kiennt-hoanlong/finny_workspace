@@ -32,6 +32,7 @@ import {
   partnerProvenanceSchema,
   partnerRevealedNumbersSchema,
   partnerSchema,
+  partnerSettingAccountListSchema,
   partnerUsageSchema,
   partnerWithSavedAliasSchema,
   pendingPartnerCodeChangeSchema,
@@ -358,6 +359,16 @@ export const getPartnerCompanySettings = async (
   partnerId: string,
 ): Promise<IPartnerCompanySetting[]> =>
   apiClient(companySettingsPath(partnerId), partnerCompanySettingListSchema);
+
+/** UC 4.7: the accounts in use at the company, for whoever may save its row. */
+export const getPartnerSettingAccounts = async (
+  partnerId: string,
+  companyId: string,
+): Promise<ICodedRef[]> =>
+  apiClient(
+    `${companySettingsPath(partnerId)}/${encodeURIComponent(companyId)}/accounts`,
+    partnerSettingAccountListSchema,
+  );
 
 /** UC 4.7 "Lưu": a field left empty takes the default; every field empty, all of them. */
 export const updatePartnerCompanySetting = async ({

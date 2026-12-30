@@ -108,6 +108,7 @@ import {
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
   IPartnerProvenance,
+  IPartnerOldBalance,
   IPartnerRoleHold,
   IPartnerSaveMergeSuggestion,
   IPartnerSearchMatch,
@@ -580,6 +581,13 @@ export const partnerRoleInUseSchema = z.looseObject({
     }),
   ),
 }) satisfies z.ZodType<{ details: IPartnerRoleHold[] }>;
+
+export const partnerOldBalanceLeftSchema = z.looseObject({
+  code: z.literal(EApiErrorCode.PartnerOldBalanceLeft),
+  details: z.array(
+    z.strictObject({ code: z.enum(EPartnerRole), from: z.string(), to: z.string() }),
+  ),
+}) satisfies z.ZodType<{ details: IPartnerOldBalance[] }>;
 
 /** An error answer read only for its code: errors with nothing to name carry no `mentions`. */
 export const errorCodeSchema = z.looseObject({ code: z.string() });

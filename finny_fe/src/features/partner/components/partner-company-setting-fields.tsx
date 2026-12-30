@@ -9,11 +9,13 @@ import { DecimalInput, Field, FieldError, FieldLabel } from '@mindra-ui';
 import { CREDIT_LIMIT_FRACTION_DIGITS } from '../company-setting-format';
 import { filterTypedDays } from '../typed-days';
 import styles from './edit-partner-company-setting-dialog.module.css';
+import { PartnerSettingAccountField } from './partner-setting-account-field';
 import { PartnerTextField } from './partner-text-field';
 
 import type { IPartner } from '@finny/shared';
 
 import type { TPartnerCompanySettingFormApi } from '../use-partner-company-settings';
+import type { ISettingAccountList } from './partner-setting-account-field';
 
 interface IPartnerCreditLimitFieldProps {
   control: TPartnerCompanySettingFormApi['control'];
@@ -109,27 +111,24 @@ interface IPartnerCompanySettingFieldsProps {
   company: string;
   /** The partner's own terms, which an empty box of days falls back to (QT-09). */
   defaults: Pick<IPartner, 'receivableCreditDays' | 'payableCreditDays'>;
+  /** What the two boxes of accounts offer. */
+  accounts: ISettingAccountList;
 }
 
-/**
- * The fields of Bảng 4.7 in the order of design 4.7. The accounts are text boxes, not the
- * drawn lists: there is no chart of accounts to choose from yet (FIN-02).
- */
+/** The fields of Bảng 4.7 in the order of design 4.7. */
 export const PartnerCompanySettingFields = ({
   form,
   company,
   defaults,
+  accounts,
 }: IPartnerCompanySettingFieldsProps) => {
   const { t } = useTranslation('partner');
   const id = useId();
   const {
     control,
-    register,
     formState: { errors },
   } = form;
-
-  /** Messages of the schema are i18n keys with their namespace. */
-  const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
+  const limitMessage = errors.creditLimit?.message;
 
   return (
     <div className={styles.fields}>
@@ -141,27 +140,21 @@ export const PartnerCompanySettingFields = ({
         id={`${id}-company`}
         label={t('companySetting.field.company')}
       />
-      <PartnerTextField
-        autoComplete="off"
-        error={getErrorText(errors.receivableAccountCode?.message)}
+      <PartnerSettingAccountField
+        form={form}
         id={`${id}-receivable`}
-        inputMode="numeric"
-        label={t('companySetting.field.receivableAccount')}
-        placeholder={t('companySetting.placeholder.receivable')}
-        {...register('receivableAccountCode')}
+        list={accounts}
+        name="receivableAccountCode"
       />
-      <PartnerTextField
-        autoComplete="off"
-        error={getErrorText(errors.payableAccountCode?.message)}
+      <PartnerSettingAccountField
+        form={form}
         id={`${id}-payable`}
-        inputMode="numeric"
-        label={t('companySetting.field.payableAccount')}
-        placeholder={t('companySetting.placeholder.payable')}
-        {...register('payableAccountCode')}
+        list={accounts}
+        name="payableAccountCode"
       />
       <PartnerCreditLimitField
         control={control}
-        error={getErrorText(errors.creditLimit?.message)}
+        error={limitMessage ? t(limitMessage) : undefined}
         id={`${id}-limit`}
       />
       <CompanyCreditDaysField

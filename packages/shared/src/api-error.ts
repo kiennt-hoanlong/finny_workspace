@@ -426,6 +426,12 @@ export const EApiErrorCode = {
    */
   PartnerRoleInUse: 'PARTNER_ROLE_IN_USE',
   /**
+   * A warning, not a refusal (UC 4.7 3d): the partner still has a balance on an account the company
+   * stops using for it. Nothing is saved; sent again with `acknowledgeOldBalances`, the setting is.
+   * `details`: `IPartnerOldBalance[]`, the receivable account first.
+   */
+  PartnerOldBalanceLeft: 'PARTNER_OLD_BALANCE_LEFT',
+  /**
    * The partner has a code change waiting for approval: no second one until then. A merge does not
    * wait for it: the request of the partner merged is rejected (QT-13.6 a).
    */

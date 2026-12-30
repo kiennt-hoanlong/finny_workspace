@@ -184,6 +184,26 @@ export class PartnerEntriesService {
       HAVING BOOL_OR("isDraft" OR "net" <> 0)`;
   }
 
+  /**
+   * FIN-03 UC 4.7 3d: the codes of the accounts the partner has a balance on at a company. As in
+   * `findExposures`, what the partners merged into it left is its own.
+   */
+  async findOpenAccountCodes(
+    tx: TTx,
+    { partnerId, companyId }: { partnerId: string; companyId: string },
+  ): Promise<string[]> {
+    const accounts = await tx.$queryRaw<{ code: string }[]>`
+      SELECT a."code"
+      FROM (${this.ownersOf([partnerId])}) o
+      JOIN "account_party_balances" b ON b."partnerId" = o."id"
+      JOIN "accounts" a ON a."id" = b."accountId" AND a."tracksPartner"
+      WHERE b."companyId" = ${companyId}
+      GROUP BY a."id", a."code"
+      HAVING SUM(b."debit" - b."credit") <> 0
+      ORDER BY a."code"`;
+    return accounts.map(({ code }) => code);
+  }
+
   /** The drafts of each partner and its entries in the books (FIN-03 UC 4.9 step 2). */
   async countByType(tx: TTx, partnerIds: readonly string[]): Promise<IPartnerEntryCount[]> {
     return tx.$queryRaw<IPartnerEntryCount[]>`

@@ -96,6 +96,7 @@ import type {
   IPartnerListItem,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
+  IPartnerOldBalance,
   IPartnerProvenance,
   IPartnerRevealedNumbers,
   IPartnerRoleHold,
@@ -1019,6 +1020,14 @@ export const partnerCompanySettingSchema = z.object({
 }) satisfies z.ZodType<IPartnerCompanySetting>;
 
 export const partnerCompanySettingListSchema = z.array(partnerCompanySettingSchema);
+
+/** What the two boxes of accounts offer at a company (Bảng 4.7 fields 2 and 3). */
+export const partnerSettingAccountListSchema = z.array(codedRefSchema);
+
+/** The `details` of `PARTNER_OLD_BALANCE_LEFT` (UC 4.7 3d). */
+export const partnerOldBalancesSchema = z.array(
+  z.object({ code: z.enum(EPartnerRole), from: z.string(), to: z.string() }),
+) satisfies z.ZodType<IPartnerOldBalance[]>;
 
 const COMPANY_SETTING_ERROR = 'partner:companySetting.error';
 

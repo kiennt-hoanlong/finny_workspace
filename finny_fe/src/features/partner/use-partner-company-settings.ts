@@ -8,7 +8,11 @@ import { hasErrorCode } from '@/lib';
 import { updatePartnerCompanySetting } from './api';
 import { toPartnerCompanySettingFormValues } from './company-setting-format';
 import { isPartnerRemoved } from './partner-error-text';
-import { partnerCompanySettingListOptions, partnerKeys } from './queries';
+import {
+  partnerCompanySettingListOptions,
+  partnerKeys,
+  partnerSettingAccountListOptions,
+} from './queries';
 import { partnerCompanySettingFormSchema } from './schemas';
 
 import type { IPartnerCompanySetting, IPartnerCompanySettingValues } from '@finny/shared';
@@ -18,6 +22,10 @@ import type { TPartnerCompanySettingFormValues } from './schemas';
 /** "Thiết lập theo pháp nhân" of the partner page (UC 4.3 step 2). */
 export const usePartnerCompanySettingsQuery = (partnerId: string) =>
   useQuery(partnerCompanySettingListOptions(partnerId));
+
+/** What the two boxes of accounts of UC 4.7 offer at a company. */
+export const usePartnerSettingAccountsQuery = (partnerId: string, companyId: string) =>
+  useQuery(partnerSettingAccountListOptions(partnerId, companyId));
 
 /**
  * UC 4.7 "Lưu". The rows are read again whether it worked or not: a 409 (the partner merged, the

@@ -2,6 +2,7 @@ import {
   EApiErrorCode,
   EAuditObjectType,
   ECompanyRole,
+  EPartnerRole,
   EPartnerStatus,
   EPermissionAction,
 } from '@finny/shared';
@@ -30,6 +31,7 @@ import type {
   IPartner,
   IPartnerCompanySetting,
   IPartnerCompanySettingValues,
+  IPartnerOldBalance,
   TUpdatePartnerCompanySettingInput,
 } from '@finny/shared';
 
@@ -156,6 +158,14 @@ const openDialog = async (company: string) => {
   return screen.findByRole('dialog', { name: 'Edit the settings per company' });
 };
 
+/** Picks an account out of the list of a box. */
+const choose = async (box: HTMLElement, code: string): Promise<void> => {
+  await userEvent.clear(box);
+  await userEvent.type(box, code);
+  const list = await screen.findByRole('listbox');
+  await userEvent.click(within(list).getByRole('option', { name: new RegExp(`^${code} `) }));
+};
+
 const save = async (dialog: HTMLElement) =>
   userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
@@ -164,6 +174,7 @@ const waitForDialogToClose = async () =>
 
 beforeAll(() => {
   stubModalDialogs();
+  Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterEach(() => {
@@ -258,8 +269,8 @@ describe('PartnerCompanySettingCard', () => {
     expect(payableDays).toHaveAccessibleDescription('Ghi đè 30 ngày mặc định của đối tác');
     expect(receivableDays).not.toHaveAccessibleDescription();
 
-    await userEvent.type(receivable, '1121');
-    await userEvent.type(payable, '1311');
+    await choose(receivable, '1121');
+    await choose(payable, '1311');
     await userEvent.type(limit, '-5');
     await userEvent.type(receivableDays, '-1');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
@@ -352,6 +363,102 @@ describe('PartnerCompanySettingCard', () => {
     // The dialog waits for the rows to be read again before it closes.
     expect(cellTexts(await findRow('Mindra')).at(5)).toBe('60');
     expect(screen.getByText('The settings of NCC0001 at Mindra were saved')).toBeVisible();
+  });
+
+  it('offers every account of the company, those the box takes first (UC 4.7 bước 2)', async () => {
+    const puts = serveSettings([mindraRow]);
+    signInWith(fin03Cells(EPermissionAction.Update));
+    stubViewportWidth(1440);
+    renderCard(supplier, 'vi');
+    await userEvent.click(await screen.findByRole('button', { name: 'Sửa thiết lập tại Mindra' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa thiết lập theo pháp nhân' });
+
+    await userEvent.click(within(dialog).getByLabelText('Tài khoản phải trả'));
+
+    const list = await screen.findByRole('listbox');
+    await waitFor(() => expect(within(list).getAllByRole('option')).toHaveLength(5));
+    expect(list).toHaveTextContent(
+      'Gợi ý331Phải trả cho người bán3311Phải trả người bán dự án1121Tiền gửi ngân hàng VND',
+    );
+    await userEvent.click(within(list).getByRole('option', { name: /^331 / }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitForDialogToClose();
+    expect(puts.map(({ body }) => body.payableAccountCode)).toEqual(['331']);
+  });
+
+  describe('leaving an account the partner has a balance on (UC 4.7 3d)', () => {
+    const LEFT_131 =
+      'Đối tác còn số dư ở tài khoản 131. Chứng từ thu, trả cho khoản cũ cần chọn lại 131, hoặc lập bút toán chuyển số dư sang 1311';
+    const LEFT_331 =
+      'Đối tác còn số dư ở tài khoản 331. Chứng từ thu, trả cho khoản cũ cần chọn lại 331, hoặc lập bút toán chuyển số dư sang 3311';
+
+    /** Asks about `details` until it is told to save anyway, and keeps what it was sent. */
+    const askAbout = (details: IPartnerOldBalance[]) => {
+      const sent: TUpdatePartnerCompanySettingInput[] = [];
+      server.use(
+        http.get('*/partners/:id/company-settings', () => HttpResponse.json([hoanLongRow])),
+        http.put('*/partners/:id/company-settings/:companyId', async ({ request }) => {
+          const body = (await request.json()) as TUpdatePartnerCompanySettingInput;
+          sent.push(body);
+          return body.acknowledgeOldBalances
+            ? HttpResponse.json(hoanLongRow)
+            : HttpResponse.json(
+                { code: EApiErrorCode.PartnerOldBalanceLeft, details },
+                { status: 409 },
+              );
+        }),
+      );
+      return sent;
+    };
+
+    const openInVietnamese = async (): Promise<HTMLElement> => {
+      signInWith(fin03Cells(EPermissionAction.Update));
+      stubViewportWidth(1440);
+      renderCard(supplier, 'vi');
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Sửa thiết lập tại Hoàn Long' }),
+      );
+      return screen.findByRole('dialog', { name: 'Sửa thiết lập theo pháp nhân' });
+    };
+
+    it('asks first: "Không" goes back to what was chosen, "Vẫn lưu" saves it', async () => {
+      const sent = askAbout([{ code: EPartnerRole.Customer, from: '131', to: '1311' }]);
+      const dialog = await openInVietnamese();
+      const receivable = within(dialog).getByLabelText('Tài khoản phải thu');
+      await choose(receivable, '1311');
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+      const question = await screen.findByRole('dialog', { name: LEFT_131 });
+      await userEvent.click(within(question).getByRole('button', { name: 'Không' }));
+
+      expect(screen.queryByRole('dialog', { name: LEFT_131 })).not.toBeInTheDocument();
+      expect(receivable).toHaveValue('1311');
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+      const again = await screen.findByRole('dialog', { name: LEFT_131 });
+      await userEvent.click(within(again).getByRole('button', { name: 'Vẫn lưu' }));
+
+      await waitForDialogToClose();
+      expect(sent.map((body) => body.acknowledgeOldBalances)).toEqual([undefined, undefined, true]);
+      expect(sent[2]).toMatchObject({ receivableAccountCode: '1311', expectedUpdatedAt: null });
+    });
+
+    it('names both accounts when both are left', async () => {
+      askAbout([
+        { code: EPartnerRole.Customer, from: '131', to: '1311' },
+        { code: EPartnerRole.Supplier, from: '331', to: '3311' },
+      ]);
+      const dialog = await openInVietnamese();
+      await choose(within(dialog).getByLabelText('Tài khoản phải thu'), '1311');
+      await choose(within(dialog).getByLabelText('Tài khoản phải trả'), '3311');
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+      expect(await screen.findByRole('dialog', { name: LEFT_131 })).toHaveAccessibleDescription(
+        LEFT_331,
+      );
+    });
   });
 
   it('reads "500.000.000" typed in the limit as 500000000', async () => {
