@@ -403,17 +403,11 @@ describe('partner bank accounts', () => {
 
   it('lists the default account, then those in use, then the others, each as they were added (UC 4.5 step 1)', async () => {
     const partner = await createPartner('NCC0001');
-    const added = [];
-    for (const accountNo of [
-      '1000000001',
-      '1000000002',
-      '1000000003',
-      '1000000004',
-      '1000000005',
-    ]) {
-      added.push(await addAccount(partner, accountNo));
-    }
-    const [first, second, , fourth] = added;
+    const first = await addAccount(partner, '1000000001');
+    const second = await addAccount(partner, '1000000002');
+    await addAccount(partner, '1000000003');
+    const fourth = await addAccount(partner, '1000000004');
+    await addAccount(partner, '1000000005');
     await patch(accountPath(partner, fourth), { isDefault: true });
     await patch(accountPath(partner, second), { isActive: false });
     await patch(accountPath(partner, first), { isActive: false });
