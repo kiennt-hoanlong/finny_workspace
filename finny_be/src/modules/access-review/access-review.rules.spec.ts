@@ -266,9 +266,55 @@ describe('filterReviewRows (UC 4.12, step 2)', () => {
     expect(filterReviewRows(rows, { role: ECompanyRole.Manager })).toHaveLength(1);
     expect(filterReviewRows(rows, { accountStatus: EReviewAccountStatus.Locked })).toHaveLength(1);
     expect(filterReviewRows(rows, { onlyAttention: true }).map((row) => row.notes[0])).toEqual([
-      EAttentionNote.LockedWithRoles,
       EAttentionNote.MissingCitizenId,
     ]);
+  });
+
+  describe('a locked account among the rows that need attention (TASK-1520)', () => {
+    const onlyAttention = (input: Partial<IReviewInput>) =>
+      filterReviewRows(composeReviewRows(compose(input)), { onlyAttention: true });
+    const locked = { status: EReviewAccountStatus.Locked };
+    const cashierToo = [ECompanyRole.Accountant, ECompanyRole.Cashier].map((role) => ({
+      userId: 'u1',
+      companyId: 'hl',
+      role,
+      assignedByName: null,
+      assignedAt: NOW,
+    }));
+
+    it.each([
+      ['with a record', {}, {}],
+      ['without a record', { hasEmployeeRecord: false }, {}],
+      ['holding a dual-role pair', {}, { assignments: cashierToo }],
+    ])('is not there, %s, though its row says so without the filter', (_case, held, input) => {
+      const accounts = [account({ ...locked, ...held })];
+      expect(onlyAttention({ ...input, accounts })).toEqual([]);
+      notesOf(compose({ ...input, accounts })).forEach((notes) =>
+        expect(notes).toContain(EAttentionNote.LockedWithRoles),
+      );
+    });
+
+    it('stays when its owner has resigned: the note is about the resignation (QT-43.4)', () => {
+      const accounts = [account({ ...locked, isResigned: true })];
+      expect(onlyAttention({ accounts }).map(({ notes }) => notes)).toEqual([
+        [EAttentionNote.ResignedWithRoles],
+      ]);
+    });
+
+    it('leaves the row about its cash source, which is not about the account (QT-37.3 e)', () => {
+      const custodianships = [
+        {
+          sourceId: 's1',
+          companyId: 'hl',
+          custodianUserId: 'u1',
+          label: 'TM-HL',
+          isEligible: false,
+        },
+      ];
+      expect(
+        onlyAttention({ accounts: [account(locked)], custodianships }).map(({ key }) => key),
+      ).toEqual(['cash-source:s1']);
+    });
   });
 
   it.each([
