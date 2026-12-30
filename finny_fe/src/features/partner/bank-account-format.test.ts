@@ -7,7 +7,9 @@ import { partnerBankAccountFixture } from '@/test-utils';
 import {
   describeBankAccountLoss,
   findDefaultMove,
+  formatBankAccount,
   getAddedAccountLock,
+  getBankAccountBankLabel,
   getBankAccountEnding,
   getBankAccountErrorText,
   getNextDefaultBankAccount,
@@ -44,6 +46,10 @@ describe('getBankAccountEnding', () => {
     expect(t('bank.deleteTitle', getBankAccountEnding(account))).toBe(
       'Xóa tài khoản Deutsche Bank, số cuối 3000?',
     );
+    expect(formatBankAccount(account)).toBe('Deutsche Bank · DE89370400440532013000');
+    // The table and "Sửa tài khoản" add its SWIFT code (1297-q5).
+    expect(getBankAccountBankLabel(account)).toBe('Deutsche Bank (DEUTDEFF)');
+    expect(getBankAccountBankLabel(partnerBankAccountFixture)).toBe('Vietcombank');
   });
 });
 

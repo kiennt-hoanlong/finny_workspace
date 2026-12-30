@@ -231,6 +231,21 @@ describe('partner merge rules (QT-13)', () => {
       expect(plan.groupIds).toEqual(['ncc']);
       expect(plan.bankAccounts).toEqual([account('vcb', '002', false), account('tcb', '001')]);
     });
+
+    it('tells the accounts of foreign banks apart by their SWIFT codes (QT-08)', () => {
+      const abroad = (foreignSwiftCode: string): IMergeBankAccount => ({
+        ...account('foreign', 'DE89370400440532013000'),
+        foreignBankName: 'Deutsche Bank',
+        foreignSwiftCode,
+      });
+
+      const plan = planMerge(
+        { ...kept, bankAccounts: [abroad('DEUTDEFFXXX')] },
+        { ...merged, bankAccounts: [abroad('DEUTDEFF'), abroad('COBADEFF')] },
+      );
+
+      expect(plan.bankAccounts).toEqual([abroad('COBADEFF')]);
+    });
   });
 
   describe('findAliasesAdded', () => {

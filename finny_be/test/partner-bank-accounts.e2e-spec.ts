@@ -241,6 +241,54 @@ describe('partner bank accounts', () => {
       expect(await app.prisma.partnerBankAccount.count()).toBe(0);
     });
 
+    it('tells accounts of one number apart by their SWIFT codes, DEUTDEFFXXX being DEUTDEFF (QT-08)', async () => {
+      const partner = await createPartner('NCC0001', { isForeign: true });
+      const addAt = (swiftCode: string) =>
+        post(
+          accountsPath(partner),
+          foreignBody({ foreignBank: { name: 'Deutsche Bank', swiftCode } }),
+        );
+
+      const replies = [
+        await addAt('DEUTDEFF'),
+        await addAt('DEUTDEFFXXX'),
+        await addAt('COBADEFFXXX'),
+        await addAt('COBADEFF'),
+        // Another branch of the first one.
+        await addAt('DEUTDEFF500'),
+        await addAt('DEUTDEFF500'),
+      ];
+
+      const taken = [409, EApiErrorCode.PartnerBankAccountTaken];
+      const added = [201, undefined];
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        added,
+        taken,
+        added,
+        taken,
+        added,
+        taken,
+      ]);
+      expect(await listAccounts(partner)).toHaveLength(3);
+    });
+
+    it('keeps one account when both ways to write its SWIFT code are added at once', async () => {
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const partner = await createPartner(`NCC000${round}`, { isForeign: true });
+        const replies = await Promise.all(
+          ['DEUTDEFF', 'DEUTDEFFXXX'].map((swiftCode) =>
+            post(
+              accountsPath(partner),
+              foreignBody({ foreignBank: { name: 'Deutsche Bank', swiftCode } }),
+            ),
+          ),
+        );
+
+        expect(replies.map(({ status }) => status).toSorted((a, b) => a - b)).toEqual([201, 409]);
+        expect(await listAccounts(partner)).toHaveLength(1);
+      }
+    });
+
     it('moves the account with the bank typed in when its partner is merged', async () => {
       const kept = await createPartner('NCC0001', { isForeign: true });
       const merged = await createPartner('NCC0002', { isForeign: true });

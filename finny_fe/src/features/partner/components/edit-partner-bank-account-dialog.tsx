@@ -7,6 +7,7 @@ import { Callout, Field, FieldLabel, Select, SelectOption, ToastOutlet } from '@
 
 import {
   findDefaultMove,
+  getBankAccountBankLabel,
   getBankAccountErrorText,
   revealBankAccount,
 } from '../bank-account-format';
@@ -125,7 +126,9 @@ export const EditPartnerBankAccountDialog = ({
               defaultValue={account.bank.id}
               id={`${id}-bank`}
             >
-              <SelectOption value={account.bank.id}>{account.bank.shortName}</SelectOption>
+              <SelectOption value={account.bank.id}>
+                {getBankAccountBankLabel(account)}
+              </SelectOption>
             </Select>
           </Field>
           <PartnerTextField

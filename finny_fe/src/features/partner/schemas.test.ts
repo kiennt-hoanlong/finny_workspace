@@ -11,9 +11,9 @@ import {
 } from '@finny/shared';
 
 import {
+  composePartnerBankAccountFormSchema,
   createPartnerMergeSuggestSchema,
   editPartnerFormSchema,
-  partnerBankAccountFormSchema,
   partnerCompanySettingFormSchema,
   partnerCompanySettingSchema,
   partnerFormSchema,
@@ -407,9 +407,13 @@ describe('createPartnerMergeSuggestSchema', () => {
   });
 });
 
-describe('partnerBankAccountFormSchema', () => {
+describe('composePartnerBankAccountFormSchema', () => {
+  const FOREIGN_BANK_ID = 'bk-foreign';
+  const schema = composePartnerBankAccountFormSchema(FOREIGN_BANK_ID);
   const EMPTY_ACCOUNT: TPartnerBankAccountFormValues = {
     bankId: '',
+    foreignBankName: '',
+    swiftCode: '',
     accountNo: '',
     accountHolder: '',
     branch: '',
@@ -424,7 +428,7 @@ describe('partnerBankAccountFormSchema', () => {
 
   /** The first message of each field, as the dialog "Thêm tài khoản" shows them. */
   const getAccountMessages = (values: TPartnerBankAccountFormValues): Record<string, string> => {
-    const result = partnerBankAccountFormSchema.safeParse(values);
+    const result = schema.safeParse(values);
     const issues = result.success ? [] : result.error.issues;
     return Object.fromEntries(
       issues.toReversed().map((issue) => [issue.path.join('.'), issue.message]),
@@ -453,8 +457,48 @@ describe('partnerBankAccountFormSchema', () => {
     ['DE89370400440532013000', 'DE89370400440532013000'],
     ['1'.repeat(34), '1'.repeat(34)],
   ])('sends %j as %s, as the backend stores it (QT-27.1 b)', (accountNo, stored) => {
-    expect(partnerBankAccountFormSchema.parse({ ...ACCOUNT, accountNo })).toMatchObject({
+    expect(schema.parse({ ...ACCOUNT, accountNo })).toMatchObject({
       accountNo: stored,
+    });
+  });
+
+  describe('at "Ngân hàng nước ngoài" (QT-27.1 d)', () => {
+    const ABROAD: TPartnerBankAccountFormValues = {
+      ...ACCOUNT,
+      bankId: FOREIGN_BANK_ID,
+      foreignBankName: ' Deutsche Bank ',
+      swiftCode: 'deut deff',
+      accountNo: 'DE89370400440532013000',
+    };
+
+    it('sends the bank typed in, its SWIFT code as the backend stores it', () => {
+      const input = schema.parse(ABROAD);
+
+      expect(input.foreignBank).toEqual({ name: 'Deutsche Bank', swiftCode: 'DEUTDEFF' });
+      expect(input).not.toHaveProperty('foreignBankName');
+      expect(input).not.toHaveProperty('swiftCode');
+    });
+
+    it('names each of the two left empty (UC 4.5, 3e)', () => {
+      expect(getAccountMessages({ ...ABROAD, foreignBankName: ' ', swiftCode: ' ' })).toEqual({
+        foreignBankName: 'partner:bank.error.foreignBankNameRequired',
+        swiftCode: 'partner:bank.error.swiftCodeRequired',
+      });
+    });
+
+    it.each(['DEUTDE', 'DEUTDEFF5', 'DEUTDEFF5000', 'DEUT-DEFF', 'ĐEUTDEFF'])(
+      'refuses %j as a SWIFT code (UC 4.5, 3f)',
+      (swiftCode) => {
+        expect(getAccountMessages({ ...ABROAD, swiftCode })).toEqual({
+          swiftCode: 'partner:bank.error.swiftCodeFormat',
+        });
+      },
+    );
+
+    it('neither checks nor sends the two once another bank is picked', () => {
+      const values = { ...ABROAD, bankId: 'bk-1', foreignBankName: '', swiftCode: 'DEUT' };
+
+      expect(schema.parse(values)).not.toHaveProperty('foreignBank');
     });
   });
 });

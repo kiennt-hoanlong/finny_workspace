@@ -623,6 +623,12 @@
       "loading": "Đang tải danh mục ngân hàng…"
     },
     "banksFailed": "Chưa tải được danh mục ngân hàng",
+    "foreign": {
+      "name": "Tên ngân hàng",
+      "namePlaceholder": "Nhập tên ngân hàng",
+      "swiftCode": "Mã SWIFT",
+      "swiftCodePlaceholder": "Nhập mã SWIFT"
+    },
     "accountNoHint": "Chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự",
     "numberLocked": "Không sửa được số tài khoản đã lưu. Hãy thêm tài khoản mới",
     "isDefault": "Mặc định",
@@ -653,6 +659,9 @@
     "deleteFailed": "Chưa xóa được tài khoản",
     "error": {
       "bankRequired": "Chưa chọn Ngân hàng. Hãy chọn Ngân hàng",
+      "foreignBankNameRequired": "Chưa nhập Tên ngân hàng. Hãy nhập Tên ngân hàng",
+      "swiftCodeRequired": "Chưa nhập Mã SWIFT. Hãy nhập Mã SWIFT",
+      "swiftCodeFormat": "Mã SWIFT gồm 8 hoặc 11 ký tự chữ và số. Hãy nhập lại",
       "accountNoRequired": "Chưa nhập Số tài khoản. Hãy nhập Số tài khoản",
       "accountHolderRequired": "Chưa nhập Chủ tài khoản. Hãy nhập Chủ tài khoản",
       "accountNoFormat": "Số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy nhập lại",

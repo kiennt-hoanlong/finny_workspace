@@ -29,7 +29,9 @@ user_story:
     - "Tài khoản mặc định bị ngừng dùng hoặc bị xoá thì tài khoản đang dùng được thêm sớm nhất tự thành mặc định; không còn tài khoản đang dùng thì đối tác không có tài khoản mặc định; ngừng dùng xong mà cờ chuyển thì câu báo có thêm dòng 'Tài khoản mặc định chuyển sang Techcombank, số cuối 0123' (bước 5, 5a, 6b, QT-07 c d)"
     - "Lưu, ngừng dùng, xoá hoặc dùng lại tài khoản kèm chuyển cờ mặc định mà máy chủ lỗi giữa chừng thì không dữ liệu nào đổi, màn hình hiện đúng câu của lệnh đó, ví dụ 'Ngừng dùng tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại' (3h, MSG-CHUNG-36)"
     - "Người không có ô Sửa không thấy 'Thêm tài khoản', 'Sửa'; người không có ô Xoá không thấy 'Ngừng dùng', 'Dùng lại', 'Xóa'; công ty đang làm việc ngừng hoạt động thì không có nút nào; gọi thẳng máy chủ khi thiếu ô thì bị từ chối và có một dòng nhật ký Bị từ chối (1a, QT-19 c d e, QT-27.1 a, FIN-01 QT-16.2)"
-    - "Đối tác Nước ngoài chọn được 'Ngân hàng nước ngoài', nhập Tên ngân hàng, Mã SWIFT; thiếu thì hiện câu 3e; hai ô này khoá sau khi lưu; đối tác trong nước không chọn được dòng này (QT-27.1 d, 3c, 3e, Bảng 4.5 dòng 1a; máy chủ đã làm, hộp thoại chưa có hai ô)"
+    - "Đối tác Nước ngoài chọn được 'Ngân hàng nước ngoài', nhập Tên ngân hàng, Mã SWIFT; thiếu thì hiện câu 3e; hai ô này khoá sau khi lưu; đối tác trong nước không chọn được dòng này (QT-27.1 d, 3c, 3e, 3f, Bảng 4.5 dòng 1a)"
+    - "Tài khoản ở 'Ngân hàng nước ngoài' so trùng theo Mã SWIFT và số tài khoản; mã 11 ký tự có đuôi XXX coi như mã 8 ký tự (3a, QT-08; câu hỏi mở 8)"
+    - "Tài khoản ở 'Ngân hàng nước ngoài' hiện tên ngân hàng đã gõ ở mọi chỗ; bảng tài khoản và hộp 'Sửa tài khoản' kèm mã SWIFT, ví dụ 'Deutsche Bank (DEUTDEFF)' (câu hỏi mở 9)"
     - "Số tài khoản của đối tác cá nhân hiện dạng che, chỉ 4 số cuối; của tổ chức hiện đủ; người có ô Sửa bấm 'Hiện' ở đầu thẻ thì xem đủ, bấm 'Ẩn' thì che lại; hộp 'Sửa tài khoản' luôn mở ra với số che, dù trang phía sau đang hiện đủ, và có nút 'Hiện' riêng; mỗi lần bấm 'Hiện' ghi một dòng nhật ký (QT-34 a b c d)"
     - "Mọi lần thêm, sửa, đổi mặc định, ngừng dùng, dùng lại, xoá tài khoản ghi nhật ký; nhật ký không có số tài khoản ở dạng rõ (QT-18)"
     - "Hai người sửa cùng một tài khoản: người lưu sau nhận câu nêu tài khoản, ai đổi, vai trò, lúc đổi (MSG-CHUNG-02), không lưu gì (mục 6 của examples-and-nfr.md)"
@@ -39,7 +41,7 @@ user_story:
 ## Open questions for PO
 
 1. **(đã làm ở máy chủ 2026-12-10) Có làm dòng "Ngân hàng nước ngoài" ở giai đoạn 0 không (QT-27.1 d, QT-31 a)?**
-   Trả lời: có, làm theo spec. Máy chủ đã làm ở PR #40: danh mục có dòng này, tài khoản lưu tên ngân hàng và mã SWIFT. Hộp thoại chưa có hai ô Tên ngân hàng, Mã SWIFT; chưa task nào của v0.4.0 nêu.
+   Trả lời: có, làm theo spec. Máy chủ đã làm ở PR #40: danh mục có dòng này, tài khoản lưu tên ngân hàng và mã SWIFT. Hộp thoại có hai ô Tên ngân hàng, Mã SWIFT từ TASK-1297.
 
 2. **(non-blocking) Thêm lại đúng một tài khoản đang Ngừng dùng thì có cần câu báo riêng chỉ tới "Dùng lại" không?**
    Why it matters: hiện hộp thoại báo câu 3a "Tài khoản này đã có trong danh sách. Hãy kiểm tra lại ngân hàng và số tài khoản", dù người dùng gõ đúng; spec bắt câu 3a đúng từng chữ nên đổi câu cần BA quyết.
@@ -63,4 +65,10 @@ user_story:
 7. **(đã quyết 2026-12-30, câu `1297-q2`) Hộp "Sửa tài khoản" có hiện dòng nhắc gọi đối tác xác minh như hộp "Thêm tài khoản" không?**
    Trả lời: có. Hộp này cũng đổi được tài khoản mặc định và Tổng giám đốc cũng nhận tin.
 
-Last synced: 2026-12-30 (TASK-1297: dòng nhắc ở bước 2). Trước đó: 2026-12-30 (TASK-1297: 3g). Trước đó: 2026-12-30 (TASK-1297, theo BA trả lời ngày 30/12/2026: bỏ dấu "Mặc định"). Trước đó: 2026-12-30 (TASK-1297: câu hỏi trước khi ngừng dùng, câu báo tài khoản mặc định chuyển sang đâu, "Hiện" trong hộp "Sửa tài khoản"). Trước đó: 2026-12-30 (TASK-1299: số tài khoản có chữ cái, tài khoản mặc định khi đang không có, câu khi lưu không thành công, "Đã báo Tổng giám đốc"). Trước đó: 2026-12-29 (TASK-1296: quy ước chung của FIN-03; TASK-1397: nút "Hiện"); 2026-12-10 (PR #34, #39, #40: ẩn nút theo ô quyền đã xong; máy chủ nhận "Ngân hàng nước ngoài" và chặn lưu đè)
+8. **(đã quyết 2026-12-30, câu `1297-q4`) Mã SWIFT 8 ký tự và 11 ký tự của cùng một ngân hàng có tính là một khi so trùng tài khoản không?**
+   Trả lời: tính là một khi mã 11 ký tự có đuôi XXX (hội sở). Mã chi nhánh khác, ví dụ DEUTDEFF500, là ngân hàng khác.
+
+9. **(đã quyết 2026-12-30, câu `1297-q5`) Tài khoản ở ngân hàng nước ngoài hiện tên kế toán đã gõ hay hiện chữ "Ngân hàng nước ngoài"?**
+   Trả lời: mọi chỗ hiện tên đã gõ; bảng tài khoản và hộp "Sửa tài khoản" kèm mã SWIFT.
+
+Last synced: 2026-12-30 (TASK-1297: 3e, 3f, QT-08 ở ngân hàng nước ngoài). Trước đó: 2026-12-30 (TASK-1297: dòng nhắc ở bước 2). Trước đó: 2026-12-30 (TASK-1297: 3g). Trước đó: 2026-12-30 (TASK-1297, theo BA trả lời ngày 30/12/2026: bỏ dấu "Mặc định"). Trước đó: 2026-12-30 (TASK-1297: câu hỏi trước khi ngừng dùng, câu báo tài khoản mặc định chuyển sang đâu, "Hiện" trong hộp "Sửa tài khoản"). Trước đó: 2026-12-30 (TASK-1299: số tài khoản có chữ cái, tài khoản mặc định khi đang không có, câu khi lưu không thành công, "Đã báo Tổng giám đốc"). Trước đó: 2026-12-29 (TASK-1296: quy ước chung của FIN-03; TASK-1397: nút "Hiện"); 2026-12-10 (PR #34, #39, #40: ẩn nút theo ô quyền đã xong; máy chủ nhận "Ngân hàng nước ngoài" và chặn lưu đè)

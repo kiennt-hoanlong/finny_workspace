@@ -24,6 +24,15 @@ type TTranslate = TFunction<'partner'>;
 export const getBankAccountBankName = (account: IPartnerBankAccount): string =>
   account.foreignBank === null ? account.bank.shortName : account.foreignBank.name;
 
+/**
+ * The bank in the table of accounts and in "Sửa tài khoản": the one typed in with its SWIFT code,
+ * "Deutsche Bank (DEUTDEFF)", which the accountant checks before paying abroad (1297-q5).
+ */
+export const getBankAccountBankLabel = (account: IPartnerBankAccount): string => {
+  const bankName = getBankAccountBankName(account);
+  return account.foreignBank === null ? bankName : `${bankName} (${account.foreignBank.swiftCode})`;
+};
+
 /** How a row, a menu and the merge page name an account: "Vietcombank · 0011004567890". */
 export const formatBankAccount = (account: IPartnerBankAccount): string =>
   `${getBankAccountBankName(account)} · ${account.accountNo}`;

@@ -623,6 +623,12 @@
       "loading": "Loading the bank catalogue…"
     },
     "banksFailed": "The bank catalogue could not be loaded",
+    "foreign": {
+      "name": "Bank name",
+      "namePlaceholder": "Enter the bank name",
+      "swiftCode": "SWIFT code",
+      "swiftCodePlaceholder": "Enter the SWIFT code"
+    },
     "accountNoHint": "Letters without marks and digits, at most 34 of them",
     "numberLocked": "A saved account number cannot change. Add a new account",
     "isDefault": "Default",
@@ -653,6 +659,9 @@
     "deleteFailed": "The account was not deleted",
     "error": {
       "bankRequired": "The bank is missing. Pick it",
+      "foreignBankNameRequired": "The bank name is missing. Enter it",
+      "swiftCodeRequired": "The SWIFT code is missing. Enter it",
+      "swiftCodeFormat": "A SWIFT code has 8 or 11 letters and digits. Type it again",
       "accountNoRequired": "The account number is missing. Enter it",
       "accountHolderRequired": "The account holder is missing. Enter it",
       "accountNoFormat": "An account number has letters without marks and digits only, at most 34 of them. Type it again",

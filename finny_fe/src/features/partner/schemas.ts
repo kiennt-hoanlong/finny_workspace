@@ -29,6 +29,7 @@ import {
   normalizeBankAccountNo,
   normalizeIdentityNo,
   normalizePartnerCode,
+  normalizeSwiftCode,
   normalizeTaxCode,
   PARTNER_ADDRESS_MAX_LENGTH,
   PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH,
@@ -43,6 +44,7 @@ import {
   PARTNER_CREDIT_DAYS_MAX,
   PARTNER_CREDIT_LIMIT_PATTERN,
   PARTNER_EMAIL_MAX_LENGTH,
+  PARTNER_FOREIGN_BANK_NAME_MAX_LENGTH,
   PARTNER_GROUP_CODE_MAX_LENGTH,
   PARTNER_GROUP_NAME_MAX_LENGTH,
   PARTNER_GROUPS_MAX,
@@ -60,6 +62,7 @@ import {
   PARTNER_TAX_CODE_MAX_LENGTH,
   PARTNER_UPDATE_REASON_MAX_LENGTH,
   partnerTaxCodeProblem,
+  SWIFT_CODE_PATTERN,
 } from '@finny/shared';
 import { z } from 'zod';
 
@@ -825,14 +828,12 @@ export type TPartnerFormValues = z.input<typeof partnerFormSchema>;
  */
 export type TPartnerFormInput = z.output<typeof partnerFormSchema>;
 
-/**
- * Dialog "Thêm tài khoản" of design 4.5. The number leaves in upper case, as the backend stores it;
- * a wrong one is neither cut nor put right (UC 4.5, 3c). The holder is required, as the design
- * marks it. A required field left empty is named in its message (UC 4.5, 3b), as the partner form
- * names its own.
- */
-export const partnerBankAccountFormSchema = z.object({
+/** The boxes of dialog "Thêm tài khoản" (table 4.5). */
+const partnerBankAccountFields = z.object({
   bankId: z.string().min(1, { error: 'partner:bank.error.bankRequired' }),
+  /** "Tên ngân hàng", "Mã SWIFT": there at "Ngân hàng nước ngoài" only (field 1a). */
+  foreignBankName: z.string().trim().max(PARTNER_FOREIGN_BANK_NAME_MAX_LENGTH, { error: TOO_LONG }),
+  swiftCode: z.string().overwrite(normalizeSwiftCode),
   accountNo: z
     .string()
     .overwrite(normalizeBankAccountNo)
@@ -845,16 +846,51 @@ export const partnerBankAccountFormSchema = z.object({
     .max(PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH, { error: TOO_LONG }),
   branch: optionalText(PARTNER_BANK_BRANCH_MAX_LENGTH),
   isDefault: z.boolean(),
-}) satisfies z.ZodType<ICreatePartnerBankAccountInput>;
+});
 
-export type TPartnerBankAccountFormValues = z.input<typeof partnerBankAccountFormSchema>;
-export type TPartnerBankAccountFormInput = z.output<typeof partnerBankAccountFormSchema>;
+/** What is wrong with "Mã SWIFT" (UC 4.5, 3e and 3f), `undefined` when nothing is. */
+const getSwiftCodeMessage = (swiftCode: string): string | undefined => {
+  if (!swiftCode) return 'partner:bank.error.swiftCodeRequired';
+  return SWIFT_CODE_PATTERN.test(swiftCode) ? undefined : 'partner:bank.error.swiftCodeFormat';
+};
+
+/**
+ * Dialog "Thêm tài khoản" of design 4.5. The number leaves in upper case, as the backend stores it;
+ * a wrong one is neither cut nor put right (UC 4.5, 3c). The holder is required, as the design
+ * marks it. A required field left empty is named in its message (UC 4.5, 3b), as the partner form
+ * names its own. `foreignBankId`: the row "Ngân hàng nước ngoài" of the bank catalogue, once it is
+ * read. An account there names its bank and the SWIFT code itself (QT-27.1 d); typed before another
+ * bank was picked, the two stay behind.
+ */
+export const composePartnerBankAccountFormSchema = (foreignBankId?: string) =>
+  partnerBankAccountFields
+    .superRefine(({ bankId, foreignBankName, swiftCode }, ctx) => {
+      if (bankId !== foreignBankId) return;
+      const addIssue = (path: string, message: string | undefined): void => {
+        if (message) ctx.addIssue({ code: 'custom', path: [path], message });
+      };
+      if (!foreignBankName) {
+        addIssue('foreignBankName', 'partner:bank.error.foreignBankNameRequired');
+      }
+      addIssue('swiftCode', getSwiftCodeMessage(swiftCode));
+    })
+    .transform(({ foreignBankName, swiftCode, ...fields }) => ({
+      ...fields,
+      ...(fields.bankId === foreignBankId
+        ? { foreignBank: { name: foreignBankName, swiftCode } }
+        : {}),
+    })) satisfies z.ZodType<ICreatePartnerBankAccountInput>;
+
+type TPartnerBankAccountFormSchema = ReturnType<typeof composePartnerBankAccountFormSchema>;
+
+export type TPartnerBankAccountFormValues = z.input<TPartnerBankAccountFormSchema>;
+export type TPartnerBankAccountFormInput = z.output<TPartnerBankAccountFormSchema>;
 
 /**
  * "Sửa tài khoản": the bank and the number do not change, so the form leaves them out. The holder
  * may not be cleared, even on an old account saved without one.
  */
-export const partnerBankAccountEditFormSchema = partnerBankAccountFormSchema.pick({
+export const partnerBankAccountEditFormSchema = partnerBankAccountFields.pick({
   accountHolder: true,
   branch: true,
   isDefault: true,

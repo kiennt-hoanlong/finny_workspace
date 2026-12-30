@@ -4,6 +4,7 @@ import {
   ECompanyRole,
   EPartnerStatus,
   EPermissionAction,
+  FOREIGN_BANK_CODE,
 } from '@finny/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -81,8 +82,15 @@ const cbBank: IBank = {
   shortName: 'CBBank',
   swiftCode: 'GTBAVNVX',
 };
-/** The catalogue as `GET /banks` gives it: in the order of the short names. */
-const banks = [agribank, cbBank, techcombank, vietCapitalBank, bankFixture, woori];
+const abroad: IBank = {
+  id: 'bk-foreign',
+  code: FOREIGN_BANK_CODE,
+  name: 'Ngân hàng nước ngoài',
+  shortName: 'Ngân hàng nước ngoài',
+  swiftCode: null,
+};
+/** The catalogue as `GET /banks` gives it: in the order of the short names, that one last. */
+const banks = [agribank, cbBank, techcombank, vietCapitalBank, bankFixture, woori, abroad];
 
 /** "B" of P0-T17-S3: a second account of the partner, not the default, saved with no holder. */
 const secondAccount: IPartnerBankAccount = {
@@ -159,7 +167,8 @@ const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { sta
 
 /**
  * The partner's accounts kept as the backend keeps them and in its order: a bank and number taken
- * twice is a 409, and an account that is gone is a 404. One default at most, and an active one
+ * twice (abroad, a SWIFT code and number) is a 409, and an account that is gone is a 404. One
+ * default at most, and an active one
  * (QT-07): an account added or used again while there is none becomes it, ticked or not; a default
  * deleted or taken out of use hands the flag to the active account added first, or to none. A
  * change that names a version of the account other than the one stored is a 409 RECORD_CHANGED,
@@ -201,7 +210,10 @@ const serveAccounts = (
       const body = (await request.json()) as ICreatePartnerBankAccountInput;
       writes.push({ method: 'POST', body });
       const isTaken = accounts.some(
-        (account) => account.bank.id === body.bankId && account.accountNo === body.accountNo,
+        (account) =>
+          account.bank.id === body.bankId &&
+          account.foreignBank?.swiftCode === body.foreignBank?.swiftCode &&
+          account.accountNo === body.accountNo,
       );
       if (isTaken) {
         return HttpResponse.json({ code: EApiErrorCode.PartnerBankAccountTaken }, { status: 409 });
@@ -210,6 +222,7 @@ const serveAccounts = (
         ...partnerBankAccountFixture,
         id: `pba-new-${writes.length}`,
         bank: banks.find((bank) => bank.id === body.bankId) ?? bankFixture,
+        foreignBank: body.foreignBank ?? null,
         accountNo: body.accountNo,
         accountHolder: body.accountHolder,
         branch: body.branch ?? null,
@@ -1393,6 +1406,154 @@ describe('PartnerBankAccountCard', () => {
 
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
     await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  describe('"Ngân hàng nước ngoài" (QT-27.1 d; UC 4.5, 3e, 3f)', () => {
+    const orbis: IPartner = { ...partnerFixture, name: 'Orbis GmbH', isForeign: true };
+    const IBAN = 'DE89370400440532013000';
+    const findAddDialog = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Thêm tài khoản' }));
+      return screen.findByRole('dialog', { name: 'Thêm tài khoản' });
+    };
+    const pickBank = async (dialog: HTMLElement, name: RegExp) => {
+      await userEvent.click(within(dialog).getByRole('combobox', { name: 'Ngân hàng' }));
+      await userEvent.click(await screen.findByRole('option', { name }));
+    };
+    const press = async (dialog: HTMLElement) =>
+      userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+
+    it('takes the name and the SWIFT code of the bank, then shows them with the account', async () => {
+      const writes = serveAccounts([]);
+      stubViewportWidth(1440);
+      renderCard(orbis, 'vi');
+      const dialog = await findAddDialog();
+      const form = within(dialog);
+      expect(form.queryByLabelText('Mã SWIFT')).not.toBeInTheDocument();
+
+      await pickBank(dialog, /^Ngân hàng nước ngoài/);
+      await userEvent.type(form.getByLabelText('Số tài khoản'), IBAN);
+      await userEvent.type(form.getByLabelText('Chủ tài khoản'), 'ORBIS GMBH');
+      await press(dialog);
+
+      const bankName = form.getByLabelText('Tên ngân hàng');
+      const swiftCode = form.getByLabelText('Mã SWIFT');
+      expect(
+        await form.findByText('Chưa nhập Tên ngân hàng. Hãy nhập Tên ngân hàng'),
+      ).toBeInTheDocument();
+      expect(form.getByText('Chưa nhập Mã SWIFT. Hãy nhập Mã SWIFT')).toBeInTheDocument();
+      expect(bankName).toHaveFocus();
+      expect(bankName).toBeRequired();
+      expect(swiftCode).toBeRequired();
+
+      await userEvent.type(bankName, 'Deutsche Bank');
+      await userEvent.type(swiftCode, 'DEUTDE');
+      expect(
+        await form.findByText('Mã SWIFT gồm 8 hoặc 11 ký tự chữ và số. Hãy nhập lại'),
+      ).toBeInTheDocument();
+      await press(dialog);
+      expect(swiftCode).toHaveFocus();
+      expect(writes).toEqual([]);
+
+      await userEvent.type(swiftCode, 'ff');
+      await press(dialog);
+
+      await waitForDialogToClose();
+      expect(writes).toEqual([
+        {
+          method: 'POST',
+          body: {
+            bankId: abroad.id,
+            foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDEFF' },
+            accountNo: IBAN,
+            accountHolder: 'ORBIS GMBH',
+            branch: null,
+            isDefault: false,
+          },
+        },
+      ]);
+      expect(
+        await screen.findByText('Đã thêm tài khoản Deutsche Bank, số cuối 3000'),
+      ).toBeVisible();
+      expect(bankColumn()).toEqual(['Deutsche Bank (DEUTDEFF)']);
+      await chooseFromMenu(`Sửa Deutsche Bank · ${IBAN}`, 'Sửa');
+      const editing = within(await screen.findByRole('dialog', { name: 'Sửa tài khoản' }));
+      const locked = editing.getByRole('combobox', { name: 'Ngân hàng' });
+      expect(locked).toBeDisabled();
+      expect(locked).toHaveTextContent('Deutsche Bank (DEUTDEFF)');
+    });
+
+    it('marks the bank, the SWIFT code and the number of an account it has already (3a)', async () => {
+      serveAccounts([
+        {
+          ...partnerBankAccountFixture,
+          bank: abroad,
+          foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDEFF' },
+          accountNo: IBAN,
+        },
+      ]);
+      stubViewportWidth(1440);
+      renderCard(orbis, 'vi');
+      const dialog = await findAddDialog();
+      const form = within(dialog);
+      await pickBank(dialog, /^Ngân hàng nước ngoài/);
+      await userEvent.type(form.getByLabelText('Tên ngân hàng'), 'Deutsche Bank');
+      await userEvent.type(form.getByLabelText('Mã SWIFT'), 'DEUTDEFF');
+      await userEvent.type(form.getByLabelText('Số tài khoản'), IBAN);
+      await userEvent.type(form.getByLabelText('Chủ tài khoản'), 'ORBIS GMBH');
+      await press(dialog);
+
+      expect(await form.findByRole('alert')).toHaveTextContent(
+        'Tài khoản này đã có trong danh sách',
+      );
+      const boxes = [
+        form.getByRole('combobox', { name: 'Ngân hàng' }),
+        form.getByLabelText('Mã SWIFT'),
+        form.getByLabelText('Số tài khoản'),
+      ];
+      boxes.forEach((box) => expect(box).toBeInvalid());
+
+      // The account of another bank: every mark goes.
+      await userEvent.type(form.getByLabelText('Mã SWIFT'), '500');
+      await waitFor(() => expect(form.queryByRole('alert')).not.toBeInTheDocument());
+      boxes.forEach((box) => expect(box).toBeValid());
+    });
+
+    it('leaves the two boxes behind once a bank of the catalogue is picked', async () => {
+      const writes = serveAccounts([]);
+      stubViewportWidth(1440);
+      renderCard(orbis, 'vi');
+      const dialog = await findAddDialog();
+      const form = within(dialog);
+      await pickBank(dialog, /^Ngân hàng nước ngoài/);
+      await userEvent.type(form.getByLabelText('Tên ngân hàng'), 'Deutsche Bank');
+
+      await pickBank(dialog, /^Vietcombank/);
+      expect(form.queryByLabelText('Tên ngân hàng')).not.toBeInTheDocument();
+      await userEvent.type(form.getByLabelText('Số tài khoản'), '0011004567890');
+      await userEvent.type(form.getByLabelText('Chủ tài khoản'), 'ORBIS GMBH');
+      await press(dialog);
+
+      await waitForDialogToClose();
+      expect(writes).toHaveLength(1);
+      expect(writes[0]).not.toHaveProperty('body.foreignBank');
+    });
+
+    it('is not among the banks of a partner not marked "Nước ngoài"', async () => {
+      serveAccounts([]);
+      stubViewportWidth(1440);
+      renderCard(partnerFixture, 'vi');
+      const dialog = await findAddDialog();
+
+      await userEvent.type(
+        within(dialog).getByRole('combobox', { name: 'Ngân hàng' }),
+        'nuoc ngoai',
+      );
+
+      expect(
+        await screen.findByText('Không tìm thấy ngân hàng phù hợp. Hãy thử từ khóa khác'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    });
   });
 
   describe('the reminder to call the partner (UC 4.5 step 2; 1297-q2)', () => {

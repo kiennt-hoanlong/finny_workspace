@@ -1110,7 +1110,9 @@ model PartnerBankAccount {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  @@unique([partnerId, bankId, accountNo])
+  /// A partner has an account once (QT-08): two partial unique indexes, which only the migration can
+  /// say, on the bank and the number, and at "Ngân hàng nước ngoài" on the SWIFT code and the number.
+  @@index([partnerId])
   @@index([bankId])
   @@map("partner_bank_accounts")
 }

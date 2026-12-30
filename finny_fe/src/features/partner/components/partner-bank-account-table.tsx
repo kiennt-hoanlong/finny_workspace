@@ -10,7 +10,12 @@ import {
   GridRow,
 } from '@mindra-ui';
 
-import { formatBankAccount, getBankAccountStatus, revealBankAccount } from '../bank-account-format';
+import {
+  formatBankAccount,
+  getBankAccountBankLabel,
+  getBankAccountStatus,
+  revealBankAccount,
+} from '../bank-account-format';
 import styles from './partner-bank-account-card.module.css';
 import {
   PartnerBankAccountMenuItems,
@@ -72,10 +77,11 @@ const PartnerBankAccountRow = ({
 }: IPartnerBankAccountRowProps) => {
   const { t } = useTranslation('partner');
   const { accountNo } = revealBankAccount(account, revealed);
+  const bank = getBankAccountBankLabel(account);
 
   return (
     <GridRow>
-      <GridCell title={account.bank.shortName}>{account.bank.shortName}</GridCell>
+      <GridCell title={bank}>{bank}</GridCell>
       <GridCell title={accountNo}>{accountNo}</GridCell>
       {isWide ? (
         <>
