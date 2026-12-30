@@ -1,0 +1,4 @@
+/* Under the sentence of a notice, which has no gap of its own. */
+.inNotice {
+  margin-top: var(--mindra-space-2);
+}

@@ -26,7 +26,7 @@ const RefusedNotice = ({ entry, outcome }: IRefusedNoticeProps) => {
   const { t } = useTranslation('journal');
   const describeRefused = useRefusedTexts();
   const { title, texts } = describeRefused(entry, outcome);
-  const link = <PayHolderLink issues={outcome.postResult?.issues ?? []} size="sm" />;
+  const link = <PayHolderLink isInNotice issues={outcome.postResult?.issues ?? []} />;
 
   if (texts.length === 1) {
     return (

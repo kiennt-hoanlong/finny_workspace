@@ -53,7 +53,7 @@ export const CancelEntryDialog = ({ entry, onClose }: ICancelEntryDialogProps) =
           {form.problem ? (
             <Callout title={t('cancel.failed')} tone="destructive">
               <p>{form.problem}</p>
-              <PayHolderLink issues={form.issues} size="sm" />
+              <PayHolderLink isInNotice issues={form.issues} />
             </Callout>
           ) : null}
           <ReasonField
