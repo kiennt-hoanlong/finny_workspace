@@ -32,7 +32,7 @@ Số case: 70, đều PENDING. HAPPY 28, EDGE 22, ERROR 20. Theo nhóm: Chức n
 | Phân quyền | Tầng dữ liệu: số bị che với cả người có quyền thấy đủ; phiên của người khác; dòng của người không làm việc ở pháp nhân nào | 4/4 | H27, H28, E15, R05 |
 | Phân quyền | Ca riêng của Finny: pháp nhân Ngừng hoạt động, `x-company-id` lệch, người đã nghỉ việc hoặc bị khóa, vai trò đổi giữa phiên, kiêm nhiệm. Thiếu ô View và `@ConfirmPassword()` không áp dụng: Đăng xuất không cần ô quyền, không hỏi mật khẩu | 5/5 | E02, E03, E04, E05, R04 |
 | Nhánh | Nhánh của biểu đồ luồng của BA: kiểm tra nghiệp vụ không đạt và là lần Bị từ chối; không đạt và không ghi dòng; đạt và ghi được; đạt và không ghi được | 4/4 | H01, H10, H11, R01, R07, R11 |
-| Đối chiếu từng câu | Câu chữ và chi tiết của yêu cầu: 121 dòng ở mục Đối chiếu từng câu của đặc tả | 121/121 dòng có case, quyết định chờ duyệt hoặc story nhận | Xem mục đó |
+| Đối chiếu từng câu | Câu chữ và chi tiết của yêu cầu: 121 dòng ở mục Đối chiếu từng câu của đặc tả | 121/121 dòng có case, quyết định đã duyệt hoặc story nhận | Xem mục đó |
 | Ma trận trang × cách tới | Điều hướng: sau Đăng xuất về trang Đăng nhập; Back sau Đăng xuất; Đăng xuất gặp E1 thì ở lại màn đang mở | 3/3 | H02, E01, R02 |
 | Bàn phím | Bàn phím và tiêu điểm: không có. Story không thêm biểu mẫu, hộp thoại, nút | — | — |
 | Bảng thay đổi × thao tác kế tiếp | Trạng thái đổi khi trang đang mở: phiên kết thúc ở tab khác rồi Lưu; vai trò đổi rồi Đăng xuất; pháp nhân đổi ở tab khác rồi Đăng xuất; pháp nhân Ngừng hoạt động rồi Đăng xuất | 4/4 | E02, E03, E04, E11 |
@@ -62,10 +62,8 @@ Số case: 70, đều PENDING. HAPPY 28, EDGE 22, ERROR 20. Theo nhóm: Chức n
 | Ngoài phạm vi | Lần tự đăng nhập khi mở Finny trong Lark | — | FIN-04 (TASK-1404) |
 | Ngoài phạm vi | Tải tệp Excel gốc của lượt nhập đối tác (STT 15) | — | FIN-03, chưa có story nhận; đã báo session điều phối |
 | Ngoài phạm vi | Trình duyệt Edge, Safari | — | Chủ dự án chỉ cam kết Chrome |
-| Câu hỏi mở | Năm thao tác có trong code mà Danh sách thao tác không nêu hiện tên gì; bước duyệt yêu cầu đổi mã đối tác ghi Duyệt hay Sửa | — | Đã gửi session điều phối, chờ thành issue |
-| Câu hỏi mở | Dòng Đăng xuất có ghi Phân hệ không | — | Đã gửi session điều phối; trong lúc chờ để trống như Đăng nhập (H01) |
-| Câu hỏi mở | Dòng Khóa tạm có gắn tài khoản bị khóa làm bản ghi bị tác động không | — | Đã gửi session điều phối; trong lúc chờ giữ như code (H05) |
-| Câu hỏi mở | Sáu quyết định kỹ thuật chờ chủ dự án duyệt (plan.md, mục Quyết định kỹ thuật): H26, R02 và câu 104, 114 của bảng đối chiếu phụ thuộc | — | Chờ duyệt |
+| Câu hỏi mở | Năm thao tác có trong code mà Danh sách thao tác không nêu hiện tên gì (bước duyệt yêu cầu đổi mã đối tác giữ ghi Duyệt) | — | Chủ dự án duyệt hỏi BA ngày 30/12/2026; chờ session điều phối tạo issue. Không chặn: tên hiển thị thuộc US-02 |
+| Đã chốt | Chủ dự án duyệt ngày 30/12/2026, không hỏi BA: dòng Đăng xuất để trống Phân hệ; dòng Khóa tạm giữ gắn tài khoản bị khóa; tám quyết định kỹ thuật ở plan.md | — | H01, H05, H26, R02 |
 
 ## Đối chiếu từng câu của đặc tả
 
@@ -161,7 +159,7 @@ Mỗi câu, mỗi vế trong phạm vi một dòng. Câu thuộc story khác ghi
 | 86 | quy-tac.md, STT 24 | "Người dùng bấm 'Đăng xuất' ở FIN-01." | H01, E07 |
 | 87 | quy-tac.md, STT 24 | "Dòng Dùng chung, không có bản ghi bị tác động, không vào báo cáo ngoại lệ hằng tháng." | H01; báo cáo ngoại lệ: US-14 |
 | 88 | quy-tac.md, STT 25 | "In hoặc tải bản để in một chứng từ, sổ, báo cáo." (Giá trị sau: "Tên bản in, điều kiện lọc") | H08; báo cáo ngoại lệ: US-15 |
-| 89 | quy-tac.md, sau bảng | "Việc chưa có thao tác riêng trong danh sách thì ghi bằng thao tác Thêm, Sửa hoặc Xóa trên bản ghi bị đổi." | H23; yêu cầu đổi mã: plan.md, quyết định 5 |
+| 89 | quy-tac.md, sau bảng | "Việc chưa có thao tác riêng trong danh sách thì ghi bằng thao tác Thêm, Sửa hoặc Xóa trên bản ghi bị đổi." | H23; yêu cầu đổi mã giữ ghi Duyệt: plan.md, quyết định 5 |
 | 90 | quy-tac.md, sau bảng | "Sửa bút toán đã ghi sổ, đổi chính sách và xác nhận chênh lệch đã có thao tác riêng ở dòng 23, 10, 11, nên không ghi bằng Sửa" | H13, H14, H15 |
 | 91 | quy-tac.md, Nội dung của một dòng, Mỗi bản ghi một dòng | "Một lần thao tác tác động nhiều bản ghi thì sinh nhiều dòng. Các dòng này mang cùng một mã truy vết." | H19 |
 | 92 | quy-tac.md, Lưu cùng thao tác | "Thao tác không thành công thì không có dòng nhật ký." | R07, R08 |
@@ -176,7 +174,7 @@ Mỗi câu, mỗi vế trong phạm vi một dòng. Câu thuộc story khác ghi
 | 101 | quy-tac.md, Người thao tác | "Thao tác do hệ thống tự chạy không có người thao tác, màn hình hiện 'Hệ thống'." | H20; màn hình: US-02 |
 | 102 | quy-tac.md, Người chạy lệnh dựng sẵn hoặc khôi phục sao lưu | "Dòng do lệnh quản trị dựng sẵn ở FIN-01 hoặc Khôi phục sao lưu ghi thêm họ tên người chạy, số và ngày văn bản" | H22 |
 | 103 | quy-tac.md, Bản ghi bị tác động | "Loại đối tượng bị tác động phải là một loại dữ liệu có thật trong Finny." | E17, R09 |
-| 104 | quy-tac.md, Bản ghi bị tác động | "Khi ghi, hệ thống kiểm tra bản ghi bị tác động có tồn tại." | Không có case: plan.md, quyết định 6, chờ duyệt |
+| 104 | quy-tac.md, Bản ghi bị tác động | "Khi ghi, hệ thống kiểm tra bản ghi bị tác động có tồn tại." | Không có case: không thêm bước kiểm tra, plan.md, quyết định 6 (chủ dự án duyệt 30/12/2026) |
 | 105 | quy-tac.md, Bản ghi bị tác động | "Dòng Đăng nhập và dòng Bị từ chối không cần bản ghi bị tác động." | H03, H10 |
 | 106 | quy-tac.md, Bản ghi bị tác động | "Khi một bản ghi bị xóa, các dòng nhật ký của nó vẫn giữ nguyên. Dòng nhật ký Xóa giữ toàn bộ giá trị trước khi xóa." | Hồi quy H08 của TC-01 FIN-01 |
 | 107 | quy-tac.md, Không ghi mật khẩu | "Giá trị trước và giá trị sau không bao giờ chứa mật khẩu, mã phiên đăng nhập hay thông tin xác thực của kết nối." | H04, E20 |
@@ -186,7 +184,7 @@ Mỗi câu, mỗi vế trong phạm vi một dòng. Câu thuộc story khác ghi
 | 111 | quy-tac.md, Số bị che | "Số của đối tác loại Cá nhân: số giấy tờ (kể cả số giấy tờ khác), mã số thuế, số tài khoản ngân hàng, theo FIN-03." | H25, E19, E21 |
 | 112 | quy-tac.md, Số bị che | "Số tài khoản của nguồn tiền ngân hàng, theo FIN-02." | H25, H26, E18 |
 | 113 | quy-tac.md, Số bị che | "Việc che áp dụng cả trên màn hình, ở phần Lịch sử thay đổi và trong tệp xuất." | H28; màn Nhật ký: US-02; tệp xuất: US-03 |
-| 114 | quy-tac.md, Số bị che | "Khi ghi dòng, hệ thống lưu các số này ở dạng che (chỉ 4 chữ số cuối) trong giá trị trước và giá trị sau, như FIN-01, FIN-02 và FIN-03." | H26: lưu mã hóa thay cho lưu dạng che, plan.md, quyết định 1, chờ duyệt |
+| 114 | quy-tac.md, Số bị che | "Khi ghi dòng, hệ thống lưu các số này ở dạng che (chỉ 4 chữ số cuối) trong giá trị trước và giá trị sau, như FIN-01, FIN-02 và FIN-03." | H26: lưu mã hóa thay cho lưu dạng che, plan.md, quyết định 1 (chủ dự án duyệt 30/12/2026) |
 | 115 | quy-tac.md, Số bị che | "Hệ thống che cả khi người đổi có quyền thấy đủ số." | H27 |
 | 116 | quy-tac.md, Số bị che | "Ví dụ: số tài khoản nguồn tiền đổi từ 0011009876543 sang 0011001234567, nhật ký ghi '*********6543' và '*********4567'." | H25, H26 |
 | 117 | quy-tac.md, Số bị che | "Nhật ký không có nút 'Hiện' với bất kỳ ai." | H27; màn hình: US-02 |

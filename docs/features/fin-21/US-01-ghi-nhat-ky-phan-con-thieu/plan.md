@@ -34,7 +34,7 @@ Nguồn: `quy-tac.md@9fdb4da`, mục Danh sách thao tác được ghi nhật k�
 | STT | Thao tác | `EAuditAction` | Nơi ghi hiện có | Kết luận | Việc hoặc nơi nhận |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | Thêm | `CREATE` | 61 chỗ ở mọi module FIN-01, FIN-02, FIN-03, FIN-13; tên gọi khác của đối tác ghi `PARTNER_ALIAS` | Đã có | Hồi quy |
-| 2 | Sửa | `UPDATE` | 115 chỗ | Đã có. Lệch: duyệt một bước của yêu cầu đổi mã đối tác đang ghi `APPROVE`, đặc tả ghi Sửa (bảng Việc trên yêu cầu) | Quyết định kỹ thuật 5, câu hỏi BA 1 |
+| 2 | Sửa | `UPDATE` | 115 chỗ | Đã có. Lệch: duyệt một bước của yêu cầu đổi mã đối tác đang ghi `APPROVE`, đặc tả ghi Sửa (bảng Việc trên yêu cầu) | Giữ ghi Duyệt (quyết định kỹ thuật 5) |
 | 3 | Xóa | `DELETE` | 39 chỗ; tên gọi khác ghi `PARTNER_ALIAS` | Đã có | Hồi quy |
 | 4 | Ghi sổ | `POST` | `journal/journal-posting-audit.ts:51`, `journal/payroll-import-posting.service.ts:596` | Đã có | H17 |
 | 6 | Hủy | `CANCEL` | `journal/journal-amend.service.ts:332`, `payroll-import-removal.service.ts:234`, `payroll-import-state.service.ts:104` | Đã có | H17 |
@@ -49,7 +49,7 @@ Nguồn: `quy-tac.md@9fdb4da`, mục Danh sách thao tác được ghi nhật k�
 | 16 | Bị từ chối | `REJECTED` | `AuditLogService.recordRejection`, 27 nơi gọi | Đã có | H10, H11, E15, R06 |
 | 17 | Khôi phục sao lưu | `BACKUP_RESTORE` | Không có nơi ghi | Phần chưa có code | US-13 |
 | 18 | Khóa khẩn | `EMERGENCY_LOCK` | `users/user-locks.service.ts:150` | Đã có | Hồi quy |
-| 19 | Khóa tạm | `TEMP_LOCK` | `auth/temporary-lock.service.ts:71`, loại đối tượng `USER` | Đã có. Lệch nhỏ: dòng gắn bản ghi là tài khoản khi email khớp một người dùng, đặc tả xếp Khóa tạm vào dòng không gắn bản ghi | Câu hỏi BA 3; giữ nguyên trong lúc chờ |
+| 19 | Khóa tạm | `TEMP_LOCK` | `auth/temporary-lock.service.ts:71`, loại đối tượng `USER` | Đã có. Lệch nhỏ: dòng gắn bản ghi là tài khoản khi email khớp một người dùng, đặc tả xếp Khóa tạm vào dòng không gắn bản ghi | Giữ như code (chủ dự án duyệt 30/12/2026) |
 | 23 | Sửa bút toán đã ghi sổ | `AMEND_POSTED` | `journal/journal-amend.service.ts:248` | Đã có | H13, R08 |
 | 24 | Đăng xuất | Chưa có | `auth.service.ts:275` kết thúc phiên, không ghi nhật ký | Còn thiếu | Việc 1 |
 | 25 | In | `PRINT` | Không có nơi ghi. Bản in rà soát quyền đang ghi `EXPORT` (`access-review.service.ts:77`) | Còn thiếu | Việc 3. In báo cáo ngoại lệ: US-15 |
@@ -63,7 +63,7 @@ Việc trên tệp (A6) và việc trên yêu cầu xác nhận (A8) ghi bằng 
 | Gửi, quyết định yêu cầu xác nhận | `approvals/approvals.service.ts`, loại đối tượng `APPROVAL_REQUEST` | Đã có | US-11 đối chiếu chi tiết |
 | Gửi, duyệt, từ chối, rút yêu cầu đổi mã đối tác | `partners/partner-code-changes.service.ts`, loại đối tượng `PARTNER_CODE_CHANGE` | Đã có; bước duyệt ghi `APPROVE` | Quyết định kỹ thuật 5 |
 
-Giá trị của `EAuditAction` có trong code mà đặc tả mới không nhắc: `UNPOST` (không nơi ghi), `REVERSE` (`journal-posting.service.ts:283`), `APPROVE` (`partner-code-changes.service.ts:458`, `partner-merge-suggestions.service.ts:416`), `LEDGER_MISMATCH` (`period-history.service.ts`), `JOB_FAILED` (`job-failure.service.ts:52`, `monthly-report-job.service.ts:92`). Giữ nguyên, không gỡ. Tên hiển thị: câu hỏi BA 1.
+Giá trị của `EAuditAction` có trong code mà đặc tả mới không nhắc: `UNPOST` (không nơi ghi), `REVERSE` (`journal-posting.service.ts:283`), `APPROVE` (`partner-code-changes.service.ts:458`, `partner-merge-suggestions.service.ts:416`), `LEDGER_MISMATCH` (`period-history.service.ts`), `JOB_FAILED` (`job-failure.service.ts:52`, `monthly-report-job.service.ts:92`). Giữ nguyên, không gỡ. Tên hiển thị: một câu hỏi BA đã được chủ dự án duyệt ngày 30/12/2026, chờ session điều phối tạo issue; không chặn story này vì tên hiển thị thuộc US-02.
 
 ## 3. Bảng đối chiếu: Dữ liệu của một dòng nhật ký
 
@@ -91,18 +91,18 @@ Nguồn: `01-ghi-nhat-ky.md@9fdb4da`, mục Thông tin lưu. Cột của bảng 
 
 ## 4. Quyết định kỹ thuật
 
-Các dòng có chữ "Cần duyệt" chờ chủ dự án.
+Chủ dự án đã duyệt cả tám dòng ngày 30/12/2026.
 
 | # | Quyết định | Lý do | Trạng thái |
 | --- | --- | --- | --- |
-| 1 | Số cá nhân tiếp tục lưu đủ và mã hóa trong nhật ký (DEC-002), che 4 chữ số cuối ở lúc đọc bằng một hàm dùng chung. Đặc tả ghi "Khi ghi dòng, hệ thống lưu các số này ở dạng che (chỉ 4 chữ số cuối)" | Dòng đã ghi không sửa được, nên đổi cách lưu chỉ áp cho dòng mới và tạo hai dạng dữ liệu. Kết quả người dùng thấy giống đặc tả: không màn hình, lịch sử hay tệp xuất nào có số đủ, không có nút Hiện. Cách che dùng lại hàm đang có (`maskPersonalNumber`, `maskAccountNumber`) | Cần duyệt (story đã nêu ở `feasibility.gaps`) |
-| 2 | Dòng cũ không đổi: Đăng nhập cũ mang `SESSION`, bản in cũ mang `EXPORT`, dòng xuất cũ mang loại bản ghi, dòng nguồn tiền cũ có số tài khoản dạng rõ. Không viết migration sửa dữ liệu nhật ký. Nơi hiển thị nhận cả hai dạng; hàm đọc che cả giá trị rõ | Trigger chỉ ghi thêm và chuỗi mã kiểm tra không cho sửa dòng. Số tài khoản nguồn tiền dạng rõ vẫn nằm trong database ở các dòng cũ: rủi ro ghi ở mục 9 | Cần duyệt |
-| 3 | Đăng xuất gặp lỗi ghi nhật ký: backend hủy cả việc kết thúc phiên và trả `AUDIT_LOG_WRITE_FAILED`; máy chủ frontend không xóa cookie; màn hình hiện câu E1, người dùng vẫn ở trong Finny và bấm lại được. Hiện tại `useLogoutMutation` rời phiên ở `onSettled`, tức cả khi lỗi | Theo E1: "Hệ thống hủy toàn bộ thao tác, dữ liệu không đổi". Phương án khác: vẫn cho rời phiên để người dùng không bị giữ lại, chấp nhận thiếu một dòng Đăng xuất | Cần duyệt: đề xuất làm theo E1 |
+| 1 | Số cá nhân tiếp tục lưu đủ và mã hóa trong nhật ký (DEC-002), che 4 chữ số cuối ở lúc đọc bằng một hàm dùng chung. Đặc tả ghi "Khi ghi dòng, hệ thống lưu các số này ở dạng che (chỉ 4 chữ số cuối)" | Dòng đã ghi không sửa được, nên đổi cách lưu chỉ áp cho dòng mới và tạo hai dạng dữ liệu. Kết quả người dùng thấy giống đặc tả: không màn hình, lịch sử hay tệp xuất nào có số đủ, không có nút Hiện. Cách che dùng lại hàm đang có (`maskPersonalNumber`, `maskAccountNumber`) | Chủ dự án duyệt 30/12/2026: theo đề xuất |
+| 2 | Dòng cũ không đổi: Đăng nhập cũ mang `SESSION`, bản in cũ mang `EXPORT`, dòng xuất cũ mang loại bản ghi, dòng nguồn tiền cũ có số tài khoản dạng rõ. Không viết migration sửa dữ liệu nhật ký. Nơi hiển thị nhận cả hai dạng; hàm đọc che cả giá trị rõ | Trigger chỉ ghi thêm và chuỗi mã kiểm tra không cho sửa dòng. Số tài khoản nguồn tiền dạng rõ vẫn nằm trong database ở các dòng cũ: rủi ro ghi ở mục 9 | Chủ dự án duyệt 30/12/2026 |
+| 3 | Đăng xuất gặp lỗi ghi nhật ký: backend hủy cả việc kết thúc phiên và trả `AUDIT_LOG_WRITE_FAILED`; máy chủ frontend không xóa cookie; màn hình hiện câu E1, người dùng vẫn ở trong Finny và bấm lại được. Hiện tại `useLogoutMutation` rời phiên ở `onSettled`, tức cả khi lỗi | Theo E1: "Hệ thống hủy toàn bộ thao tác, dữ liệu không đổi". Phương án khác: vẫn cho rời phiên để người dùng không bị giữ lại, chấp nhận thiếu một dòng Đăng xuất | Chủ dự án duyệt 30/12/2026: làm theo E1 |
 | 4 | Tên màn hình của dòng Xuất, In lưu ở `after.screen` bằng một khóa của enum `EAuditScreen` (`@finny/shared`); loại đối tượng là `SCREEN`. Dòng Bị từ chối không gắn bản ghi tiếp tục lưu đường dẫn ở `after.path` | Cột `objectType` giới hạn trong `EAuditObjectType`; tên hiển thị đổi theo ngôn ngữ nên không lưu chữ tiếng Việt. US-02 đổi khóa và đường dẫn thành tên màn hình | Dev quyết, báo để biết |
-| 5 | Bước duyệt yêu cầu đổi mã đối tác đang ghi `APPROVE`; đặc tả ghi "Duyệt, từ chối, rút yêu cầu đổi mã đối tác: Sửa". Đề xuất chưa đổi ở story này, chờ BA trả lời câu hỏi 1 | Đổi tên thao tác chạm lịch sử yêu cầu đổi mã và test của FIN-03; `APPROVE` còn dùng cho đề xuất gộp đối tác, đặc tả không nêu | Cần duyệt cùng câu hỏi BA 1 |
-| 6 | Không thêm bước đọc database để kiểm tra bản ghi bị tác động có tồn tại ở `record`. Đặc tả: "Khi ghi, hệ thống kiểm tra bản ghi bị tác động có tồn tại" | Mỗi nơi gọi ghi dòng nhật ký trong cùng transaction với chính bản ghi đó; loại đối tượng đã được kiểm với danh sách. Thêm một lần đọc cho mỗi dòng làm mọi lệnh ghi chậm hơn và dòng Xóa ghi sau khi xóa thì không kiểm được | Cần duyệt |
-| 7 | Dòng Đăng xuất để trống Phân hệ và Pháp nhân liên quan, như dòng Đăng nhập | Đặc tả chỉ nêu "phân hệ và bản ghi bị tác động: trống khi đăng nhập"; đăng xuất cùng loại | Dev quyết; câu hỏi BA 2 để xác nhận |
-| 8 | Việc 5 sửa một dòng ở `purgeBefore`, đoạn code mà US-13 (anh Trung Kiên) cũng làm tiếp. US-01 chỉ đổi loại đối tượng của dòng nhật ký, không đổi cách xóa | Tiêu chí thứ ba của story nêu Xóa theo hạn lưu; `out_of_scope` lại giao xóa theo hạn lưu cho US-13 | Cần session điều phối xác nhận ai sửa dòng này |
+| 5 | Bước duyệt yêu cầu đổi mã đối tác đang ghi `APPROVE`; đặc tả ghi "Duyệt, từ chối, rút yêu cầu đổi mã đối tác: Sửa". Giữ như code đang có | Đổi tên thao tác chạm lịch sử yêu cầu đổi mã và test của FIN-03; `APPROVE` còn dùng cho đề xuất gộp đối tác, đặc tả không nêu | Chủ dự án duyệt 30/12/2026: giữ ghi Duyệt (`APPROVE`), không đổi sang Sửa; BA được hỏi tên hiển thị ở câu hỏi 1 |
+| 6 | Không thêm bước đọc database để kiểm tra bản ghi bị tác động có tồn tại ở `record`. Đặc tả: "Khi ghi, hệ thống kiểm tra bản ghi bị tác động có tồn tại" | Mỗi nơi gọi ghi dòng nhật ký trong cùng transaction với chính bản ghi đó; loại đối tượng đã được kiểm với danh sách. Thêm một lần đọc cho mỗi dòng làm mọi lệnh ghi chậm hơn và dòng Xóa ghi sau khi xóa thì không kiểm được | Chủ dự án duyệt 30/12/2026: không thêm bước kiểm tra |
+| 7 | Dòng Đăng xuất để trống Phân hệ và Pháp nhân liên quan, như dòng Đăng nhập | Đặc tả chỉ nêu "phân hệ và bản ghi bị tác động: trống khi đăng nhập"; đăng xuất cùng loại | Chủ dự án duyệt 30/12/2026: để trống, không hỏi BA |
+| 8 | Việc 5 sửa một dòng ở `purgeBefore`, đoạn code mà US-13 (anh Trung Kiên) cũng làm tiếp. US-01 chỉ đổi loại đối tượng của dòng nhật ký, không đổi cách xóa | Tiêu chí thứ ba của story nêu Xóa theo hạn lưu; `out_of_scope` lại giao xóa theo hạn lưu cho US-13 | Chủ dự án duyệt 30/12/2026: US-01 sửa dòng này |
 
 ## 5. Bug QC và hành vi đang có trên cùng màn
 
@@ -110,12 +110,12 @@ Theo `rules/spec-source.md`, mục Task cũ và bug QC đã sửa. Tìm bằng t
 
 | Bug QC | Đã sửa hành vi gì | Commit | Ở story này |
 | --- | --- | --- | --- |
-| TASK-1341 Đăng xuất: không hiện thông báo phiên đã kết thúc khi bấm Back sau khi đăng xuất | `useLogoutMutation` ghi nhớ phiên đã kết thúc ở `onSettled` rồi mới rời phiên | `7a5205c8` (case ở TC-13 FIN-01) | Việc 8 chạm đúng đoạn này. Đăng xuất thành công giữ nguyên (E01). Đăng xuất gặp E1 thì không ghi nhớ phiên kết thúc: theo E1 của đặc tả mới, chờ duyệt quyết định 3 |
+| TASK-1341 Đăng xuất: không hiện thông báo phiên đã kết thúc khi bấm Back sau khi đăng xuất | `useLogoutMutation` ghi nhớ phiên đã kết thúc ở `onSettled` rồi mới rời phiên | `7a5205c8` (case ở TC-13 FIN-01) | Việc 8 chạm đúng đoạn này. Đăng xuất thành công giữ nguyên (E01). Đăng xuất gặp E1 thì không ghi nhớ phiên kết thúc: theo E1 của đặc tả mới, chủ dự án duyệt quyết định 3 ngày 30/12/2026 |
 | TASK-1522 Rà soát quyền: bản in thiếu ngày giờ in và người in, thừa mục ngoài bảng | Bản in chỉ gồm bảng, có thời điểm và người in | `98412a7a` | Việc 3 chỉ đổi thao tác của dòng nhật ký từ Xuất sang In, không đổi nội dung bản in; chạy lại test của bug |
 | TASK-1416 Chi tiết người dùng: không hiện thẻ Lịch sử thay đổi | Thẻ hiện lại | Xem TC-06 FIN-01 | Việc 7 đổi nơi đặt đoạn che; chạy lại case (H28) |
 | TASK-1459 Lịch sử thay đổi hồ sơ nhân viên: vẫn lọc khi khoảng ngày không hợp lệ | Bỏ bộ lọc ngày khi từ ngày sau đến ngày | `d278ad42` | Không chạm; chạy lại cùng H28 |
 
-Không bản sửa bug QC nào bị đặc tả mới đảo lại, trừ điểm chờ duyệt ở TASK-1341. Hành vi đang có khác, không đến từ bug QC:
+Không bản sửa bug QC nào bị đặc tả mới đảo lại, trừ một điểm ở TASK-1341 mà chủ dự án đã duyệt theo E1 (quyết định kỹ thuật 3). Hành vi đang có khác, không đến từ bug QC:
 
 | Hành vi đang có | Nguồn | Đặc tả mới | Xử lý |
 | --- | --- | --- | --- |
@@ -200,6 +200,6 @@ Không tự sửa tệp story; báo session điều phối.
 
 ## 11. Ước lượng
 
-Một session `/work` kèm `/release`, như `index.md` đã ghi. Thêm tối đa một session nếu chủ dự án chọn đổi `APPROVE` thành Sửa ở story này (chạm lịch sử và test của FIN-03), hoặc nếu việc 4 làm vỡ nhiều test e2e hơn Bảng ảnh hưởng.
+Một session `/work` kèm `/release`, như `index.md` đã ghi. Thêm tối đa một session nếu việc 4 làm vỡ nhiều test e2e hơn Bảng ảnh hưởng.
 
 Trước khi báo xong: `pnpm lint`, `pnpm prettier`, `pnpm type-check`, `pnpm test` ở `finny_be`; `pnpm test:ci`, `pnpm i18n:check` ở `finny_fe`; `pnpm --filter finny-be test:e2e` vì story sửa auth.
