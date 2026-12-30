@@ -57,8 +57,9 @@ const toStatEntry = ({ description, lines }: TStatEntry) => ({
  * the transaction of the write that posts, undoes or amends the entry, under the lock of the books
  * of the company: no other write of the company counts at the same time.
  *
- * Only a normal entry made by hand counts. Taking away keeps `lastUsedAt` (what it was before
- * cannot be told) and removes a pair no longer used.
+ * Only a normal entry made by hand counts, and none made from a payroll entry: what is typed on it
+ * may say whose pay it is (QT-59 d), and whoever types the same words is given what it holds. Taking
+ * away keeps `lastUsedAt` (what it was before cannot be told) and removes a pair no longer used.
  */
 @Injectable()
 export class PostingSuggestionStatsService {
@@ -74,6 +75,7 @@ export class PostingSuggestionStatsService {
         id: { in: [...entryIds] },
         kind: EJournalEntryKind.Normal,
         origin: EJournalEntryOrigin.Manual,
+        payrollSourceMonth: null,
       },
       select: STAT_ENTRY_SELECT,
     });

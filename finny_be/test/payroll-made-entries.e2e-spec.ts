@@ -11,6 +11,7 @@ import {
   IJournalEntry,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
+import { z } from 'zod';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
@@ -24,6 +25,7 @@ import {
 import { correctionsApi, reversedSchema } from './support/journal-corrections';
 import {
   generalJournalLineSchema,
+  generalJournalMetaSchema,
   journalEntryCopySchema,
   journalEntryListItemSchema,
 } from './support/journal-read-schemas';
@@ -32,7 +34,9 @@ import {
   journalEntryDetailSchema,
   savedJournalEntrySchema,
 } from './support/journal-schemas';
+import { exportLedgerFile } from './support/ledger-files';
 import { accountLedgerSchema } from './support/ledger-schemas';
+import { editOf, misaEntryDetailSchema, misaVersionApi } from './support/misa-version';
 import { payrollBench } from './support/payroll-bench';
 import {
   addPayrollCatalogues,
@@ -51,11 +55,23 @@ const { Duplicate, Redo } = EJournalEntryCopyKind;
 
 const DAYS = 'from=2025-07-01&to=2025-08-31';
 
+/** What the tests make from the payroll entry is in the books on this day, and nothing else is. */
+const MADE_ON = '2025-08-31';
+/** What stands between the two is there the day before. */
+const DAY_BEFORE = '2025-08-30';
+const THAT_DAY = `from=${MADE_ON}&to=${MADE_ON}`;
+
 /** The code of the employee: it is in their name too, and in every description typed here. */
 const WHOSE_PAY = NV012.code;
 
 /** What the payroll import writes, which names nobody. */
 const NAMELESS = 'Lương tháng 07/2025';
+
+const generalJournalSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.array(generalJournalLineSchema),
+  meta: generalJournalMetaSchema,
+});
 
 /** The accounts besides 334 that hold what is about the pay of the payroll entry. */
 const HELD_BACK_ON = ['141', '1388', '3383'];
@@ -108,11 +124,15 @@ describe('What is made from a payroll entry (e2e)', () => {
   const versionOf = async (id: string): Promise<number> =>
     (await app.prisma.journalEntry.findUniqueOrThrow({ where: { id } })).version;
 
-  const reverse = async (id: string, documentNumber = 'PKT-D01'): Promise<IJournalEntry> => {
+  const reverse = async (
+    id: string,
+    documentNumber = 'PKT-D01',
+    postingDate = MADE_ON,
+  ): Promise<IJournalEntry> => {
     const basis = await storeEvidence(app, books.company.id, books.accountant.userId);
     const reply = await corrections().reverse(id, {
       version: await versionOf(id),
-      postingDate: '2025-08-31',
+      postingDate,
       reversalBasis: 'Biên bản số 12',
       basisFileIds: [basis.id],
       documentNumber,
@@ -136,8 +156,8 @@ describe('What is made from a payroll entry (e2e)', () => {
     ];
     return {
       ...entryOf({ voucherType: catalogues.documentType }, lines, {
-        postingDate: '2025-08-31',
-        documentDate: '2025-08-31',
+        postingDate: MADE_ON,
+        documentDate: MADE_ON,
         documentNumberSource: EDocumentNumberSource.Manual,
         documentNumber,
         description: `Trừ lại tạm ứng của ${WHOSE_PAY}`,
@@ -158,13 +178,13 @@ describe('What is made from a payroll entry (e2e)', () => {
     return entry;
   };
 
-  /** Each in the books in August. */
+  /** Each in the books on `MADE_ON`, on its own. */
   const MADE: readonly (readonly [string, () => Promise<IJournalEntry>])[] = [
     ['its reversal', () => reverse(payrollEntryId)],
     [
       'it made again',
       async () => {
-        await reverse(payrollEntryId);
+        await reverse(payrollEntryId, 'PKT-D01', DAY_BEFORE);
         return copy(payrollEntryId, 'PKT-C01', { copyKind: Redo });
       },
     ],
@@ -180,7 +200,11 @@ describe('What is made from a payroll entry (e2e)', () => {
     ],
     [
       'the reversal of a duplicate',
-      async () => reverse((await copy(payrollEntryId, 'PKT-C01')).id, 'PKT-D02'),
+      async () => {
+        const dayBefore = { postingDate: DAY_BEFORE, documentDate: DAY_BEFORE };
+        const { id } = await copy(payrollEntryId, 'PKT-C01', dayBefore);
+        return reverse(id, 'PKT-D02');
+      },
     ],
   ];
 
@@ -229,15 +253,22 @@ describe('What is made from a payroll entry (e2e)', () => {
   describe.each(MADE)('%s', (_what, make) => {
     it('names the employee to who sees pay alone, on its page and in the books of both versions', async () => {
       const { id } = await make();
+      const inTheBooks = [
+        ...inBothVersions(`/general-journal?${THAT_DAY}`),
+        ...inBothVersions(`/ledger/accounts/${accountOf('141').id}?${THAT_DAY}`),
+      ];
       const paths = [
         `/journal-entries/${id}`,
         `/journal-entries/${id}/misa-version`,
-        ...inBothVersions(`/general-journal?${DAYS}`),
-        ...inBothVersions(`/ledger/accounts/${accountOf('141').id}?${DAYS}`),
+        ...inTheBooks,
       ];
 
       expect(await readWhoIsTold(paths)).toEqual(onlyTheAccountant(paths));
       expect((await readPage(id, viewer)).description).toBe(NAMELESS);
+      // The entry is there for them all the same.
+      for (const path of inTheBooks) {
+        expect(JSON.stringify((await get(path, viewer)).body)).toContain(id);
+      }
     });
 
     it('is not found by the name of the employee', async () => {
@@ -318,6 +349,76 @@ describe('What is made from a payroll entry (e2e)', () => {
         ]);
       }
     }
+  });
+
+  it('adds up to the same totals for both, and names nobody in the file of a ledger', async () => {
+    await reverse(payrollEntryId, 'PKT-D01', DAY_BEFORE);
+    await copy(payrollEntryId, 'PKT-C01');
+
+    for (const path of inBothVersions(`/general-journal?${DAYS}`)) {
+      const totalsFor = async (clerk: IClerk) => {
+        const { meta } = generalJournalSchema.parse((await get(path, clerk)).body);
+        return [meta.totalDebit, meta.totalCredit];
+      };
+      expect(await totalsFor(viewer)).toEqual(await totalsFor(books.accountant));
+    }
+
+    for (const code of ['3341', ...HELD_BACK_ON]) {
+      for (const path of inBothVersions(`/ledger/accounts/${accountOf(code).id}?${DAYS}`)) {
+        const totalsFor = async (clerk: IClerk) => {
+          const ledger = accountLedgerSchema.parse((await get(path, clerk)).data);
+          return [ledger.totalDebit, ledger.totalCredit, ledger.closingBalance];
+        };
+        expect([path, await totalsFor(viewer)]).toEqual([path, await totalsFor(books.accountant)]);
+      }
+    }
+
+    for (const path of inBothVersions(`accounts/${accountOf('141').id}/export?${THAT_DAY}`)) {
+      const namesOf = async (clerk: IClerk) =>
+        JSON.stringify((await exportLedgerFile(app, path, clerk)).rows).includes(WHOSE_PAY);
+      expect([path, await namesOf(viewer), await namesOf(books.accountant)]).toEqual([
+        path,
+        false,
+        true,
+      ]);
+    }
+  });
+
+  it('names nobody once it is changed at the MISA version', async () => {
+    const { id } = await copy(payrollEntryId, 'PKT-C01');
+    const misa = misaVersionApi(app, books.accountant);
+    const read = misaEntryDetailSchema.parse((await misa.read(id)).data);
+    const form = editOf(read, { description: `Sửa lại lương của ${WHOSE_PAY}` });
+    const lines = form.entry.lines.map((line) => ({ ...line, description: `Của ${WHOSE_PAY}` }));
+    const changed = await misa.edit(id, { ...form, entry: { ...form.entry, lines } });
+    expect(changed.status).toBe(200);
+
+    const paths = [
+      `/journal-entries/${id}/misa-version`,
+      `/general-journal?${THAT_DAY}&version=${EBooksVersion.Misa}`,
+      `/ledger/accounts/${accountOf('141').id}?${THAT_DAY}&version=${EBooksVersion.Misa}`,
+    ];
+    expect(await readWhoIsTold(paths)).toEqual(onlyTheAccountant(paths));
+    const shown = misaEntryDetailSchema.parse((await misaVersionApi(app, viewer).read(id)).data);
+    expect(shown.entry.description).toBe(NAMELESS);
+    expect(shown.entry.lines.map(({ description }) => description)).toEqual([null, null]);
+  });
+
+  it('teaches the suggestions nothing, which who types the same words would be given', async () => {
+    const countTaught = () => app.prisma.postingSuggestionStat.count();
+    const { id } = await copy(payrollEntryId, 'PKT-C01');
+    expect(await countTaught()).toBe(0);
+
+    const { status } = await corrections().cancel(id, {
+      version: await versionOf(id),
+      reason: 'Lập nhầm bút toán',
+    });
+    expect(status).toBe(200);
+    expect(await countTaught()).toBe(0);
+
+    // The same entry typed by hand does.
+    await copy(payrollEntryId, 'PKT-C02', { copiedFromEntryId: undefined, copyKind: undefined });
+    expect(await countTaught()).toBeGreaterThan(0);
   });
 
   it('names nobody while it is a draft', async () => {
