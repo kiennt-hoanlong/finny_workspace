@@ -1,4 +1,4 @@
-import { EAuditModule, EPermissionAction } from '@finny/shared';
+import { EApiErrorCode, EAuditModule, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 
@@ -11,7 +11,7 @@ import {
   useArrivalNotice,
   useEmployeeQuery,
 } from '@/features/employee';
-import { isApiError, useKeptRead } from '@/lib';
+import { hasErrorCode, isApiError, useKeptRead } from '@/lib';
 
 import styles from './user-page.module.css';
 
@@ -29,7 +29,9 @@ const EmployeeRecord = ({ id }: { id: string }) => {
 
   if (failure) {
     if (isApiError(failure.error, 404)) return <NotFoundState />;
-    if (isApiError(failure.error, 403)) return <RefusedScreen />;
+    if (hasErrorCode(failure.error, EApiErrorCode.PermissionDenied, EApiErrorCode.Forbidden)) {
+      return <RefusedScreen />;
+    }
     return <ErrorState onRetry={failure.onRetry} requestId={failure.requestId} />;
   }
   if (!employee) return <ListSkeleton rows={4} />;

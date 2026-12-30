@@ -631,11 +631,16 @@ describe('FIN-01 UC 4.5 step 7: the change history of a user', () => {
       expect((await read(atMindra, admin.id)).status).toBe(403);
     });
 
-    it('R25, R27: an account out of reach is not found, as its page; so is an unknown id', async () => {
+    it('R25, R27: an account out of reach is refused, as its page; an unknown id is not found', async () => {
       const elsewhere = group.people.ceoHoanLong.id;
 
-      expect((await app.api.get(`/users/${elsewhere}`, { token: xb.token })).status).toBe(404);
-      expect((await read(xb, elsewhere)).status).toBe(404);
+      const replies = [
+        await app.api.get(`/users/${elsewhere}`, { token: xb.token }),
+        await read(xb, elsewhere),
+      ];
+      expect(replies.map(({ status, code }) => [status, code])).toEqual(
+        replies.map(() => [403, EApiErrorCode.PermissionDenied]),
+      );
       expect((await read(qt, randomUUID())).status).toBe(404);
       expect((await read(qt, 'abc')).status).toBe(400);
     });
