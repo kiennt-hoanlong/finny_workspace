@@ -258,6 +258,13 @@ describe('Scheduled jobs (e2e)', () => {
     const [purge] = lines;
     const { lastDeletedHash } = purge?.after as { lastDeletedHash: string };
     expect(purge?.action).toBe(EAuditAction.RetentionPurge);
+    // The kind of data removed (FIN-21, table 4.1 row 6), by the system on its schedule.
+    expect(purge).toMatchObject({
+      objectType: EAuditObjectType.AuditLog,
+      actorId: null,
+      source: EAuditSource.Schedule,
+      before: null,
+    });
     const chain: IAuditLine[] = lines.map((line) => ({
       ...line,
       action: line.action as EAuditAction,

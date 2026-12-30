@@ -62,7 +62,7 @@ Số case: 70, đều PENDING. HAPPY 28, EDGE 22, ERROR 20. Theo nhóm: Chức n
 | Ngoài phạm vi | Lần tự đăng nhập khi mở Finny trong Lark | — | FIN-04 (TASK-1404) |
 | Ngoài phạm vi | Tải tệp Excel gốc của lượt nhập đối tác (STT 15) | — | FIN-03, chưa có story nhận; đã báo session điều phối |
 | Ngoài phạm vi | Trình duyệt Edge, Safari | — | Chủ dự án chỉ cam kết Chrome |
-| Câu hỏi mở | Năm thao tác có trong code mà Danh sách thao tác không nêu hiện tên gì (bước duyệt yêu cầu đổi mã đối tác giữ ghi Duyệt) | — | Chủ dự án duyệt hỏi BA ngày 30/12/2026; chờ session điều phối tạo issue. Không chặn: tên hiển thị thuộc US-02 |
+| Câu hỏi mở | Năm thao tác có trong code mà Danh sách thao tác không nêu hiện tên gì (bước duyệt yêu cầu đổi mã đối tác giữ ghi Duyệt) | — | issue #133 ở finny-tai-lieu-ba. Không chặn: tên hiển thị thuộc US-02 |
 | Đã chốt | Chủ dự án duyệt ngày 30/12/2026, không hỏi BA: dòng Đăng xuất để trống Phân hệ; dòng Khóa tạm giữ gắn tài khoản bị khóa; tám quyết định kỹ thuật ở plan.md | — | H01, H05, H26, R02 |
 
 ## Đối chiếu từng câu của đặc tả

@@ -23,6 +23,7 @@ import { PartnersService } from '../src/modules/partners/partners.service';
 import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
+import { breakAuditLog, repairAuditLog } from './support/audit-log';
 import { resetDatabase } from './support/database';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
@@ -106,6 +107,31 @@ describe('partner directory', () => {
   });
 
   describe('partners', () => {
+    it('FIN-21 US-01 R11 saves no partner when its audit line cannot be written (E1)', async () => {
+      const partners = await app.prisma.partner.count();
+      const logged = await app.prisma.auditLog.count();
+      await breakAuditLog(app);
+
+      const reply = await post(
+        '/partners',
+        partnerBody({ code: 'NCC0009', name: 'Công ty TNHH Giấy An Phát', isSupplier: true }),
+      ).finally(() => repairAuditLog(app));
+
+      expect([reply.status, reply.code]).toEqual([500, EApiErrorCode.AuditLogWriteFailed]);
+      expect(await app.prisma.partner.count()).toBe(partners);
+      expect(await app.prisma.auditLog.count()).toBe(logged);
+    });
+
+    it('FIN-21 US-01 R08 logs nothing, not even a refusal, for a partner that fails its checks', async () => {
+      const logged = await app.prisma.auditLog.count();
+
+      const reply = await post('/partners', partnerBody({ code: 'NCC0010', isSupplier: true }));
+
+      expect(reply.status).toBeGreaterThanOrEqual(400);
+      expect(reply.status).toBeLessThan(500);
+      expect(await app.prisma.auditLog.count()).toBe(logged);
+    });
+
     // P0-S1 of the FIN-03 plan.
     it('creates a supplier in a group, lists it, and refuses its code a second time', async () => {
       const vpp = await createGroup('VPP', 'Văn phòng phẩm');

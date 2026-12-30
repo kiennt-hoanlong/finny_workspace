@@ -384,6 +384,15 @@ describe('FIN-02 UC 4.16 and FIN-21 UC 4.9: cash sources and the CEO', () => {
         select: { actorId: true, companyId: true, objectType: true, objectId: true, after: true },
       });
 
+    it('FIN-21 US-01 H26 keeps the account number out of the log in a readable form', async () => {
+      await send(ktt);
+
+      const [{ lines } = { lines: '' }] = await app.prisma.$queryRaw<{ lines: string }[]>`
+        SELECT json_agg(l)::text AS lines FROM "audit_logs" l`;
+      expect(lines).toContain('accountNumber');
+      expect(lines).not.toContain('0071000123456');
+    });
+
     it('E111 writes one line of the log at each press, without the number', async () => {
       const source = sourceOf(await send(ktt));
 

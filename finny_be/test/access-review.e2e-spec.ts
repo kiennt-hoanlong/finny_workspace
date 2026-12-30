@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import {
   EApiErrorCode,
   EAttentionNote,
+  EAuditAction,
+  EAuditObjectType,
+  EAuditScreen,
   ECompanyRole,
   ECompanyStatus,
   ELoginAttemptResult,
@@ -292,10 +295,19 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       });
 
       expect(reply.status).toBe(204);
-      const printed = await app.prisma.auditLog.count({
-        where: { objectType: 'SCREEN', after: { path: ['screen'], equals: 'access-review' } },
+      // "In", not "Xuất" (FIN-21, row 25 of the logged actions).
+      const printed = await app.prisma.auditLog.findMany({
+        where: { after: { path: ['screen'], equals: EAuditScreen.AccessReview } },
       });
-      expect(printed).toBe(1);
+      expect(printed).toMatchObject([
+        {
+          action: EAuditAction.Print,
+          objectType: EAuditObjectType.Screen,
+          objectId: null,
+          before: null,
+          after: { companyId: group.mindra.id, onlyAttention: false },
+        },
+      ]);
     });
   });
 

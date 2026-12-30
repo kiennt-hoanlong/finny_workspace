@@ -21,6 +21,7 @@ export const authKeys = {
   lostVisit: ['auth', 'lost-visit'] as const,
   companies: ['auth', 'companies'] as const,
   switchCompany: ['auth', 'switch-company'] as const,
+  logout: ['auth', 'logout'] as const,
   sessionEnd: ['auth', 'session-end'] as const,
   sessionUserChanged: ['auth', 'session-user-changed'] as const,
   /** The checks a page waits for before it opens, one for each time it is opened. */

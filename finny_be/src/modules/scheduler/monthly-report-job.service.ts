@@ -12,6 +12,7 @@ import {
   composeReportLines,
   findInactiveAccounts,
   IReportedLine,
+  NOT_REPORTED_ACTIONS,
   reportedMonthOf,
 } from './monthly-report.rules';
 import { composeAttentionLines, IAttention, readValues } from './report-change.rules';
@@ -96,7 +97,7 @@ export class MonthlyReportJobService {
     const lines = await this.prisma.auditLog.findMany({
       where: {
         occurredAt: { gte: from, lt: to },
-        action: { not: EAuditAction.Login },
+        action: { notIn: [...NOT_REPORTED_ACTIONS] },
         OR: about,
       },
       orderBy: { seq: 'asc' },

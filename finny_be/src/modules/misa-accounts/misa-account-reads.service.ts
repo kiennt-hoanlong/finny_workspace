@@ -1,7 +1,7 @@
 import {
   EAuditAction,
   EAuditModule,
-  EAuditObjectType,
+  EAuditScreen,
   filterMisaAccounts,
   IMisaAccount,
   IMisaAccountExport,
@@ -13,6 +13,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { composeScreenEntry } from '../audit-log/screen-entry';
 import { WorkingCompanyService } from '../auth/working-company.service';
 import { UsersService } from '../users/users.service';
 import { misaAccountRefusal } from './misa-account-errors';
@@ -62,13 +63,15 @@ export class MisaAccountReadsService {
   ): Promise<void> {
     const rows = await this.findExportRows(filter);
     await this.prisma.$transaction((tx) =>
-      this.auditLog.record(tx, context, {
-        action: EAuditAction.Export,
-        module: EAuditModule.Fin02,
-        objectType: EAuditObjectType.MisaAccount,
-        companyId: workingCompanyOf(user),
-        after: { filter: { ...filter }, count: rows.length },
-      }),
+      this.auditLog.record(
+        tx,
+        context,
+        composeScreenEntry(EAuditAction.Export, EAuditScreen.MisaAccounts, {
+          module: EAuditModule.Fin02,
+          companyId: workingCompanyOf(user),
+          after: { filter: { ...filter }, count: rows.length },
+        }),
+      ),
     );
   }
 
