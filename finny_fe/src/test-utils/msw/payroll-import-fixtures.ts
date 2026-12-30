@@ -660,6 +660,13 @@ export const payrollImportRefusalFixtures = {
   },
   /** 8.3: not an Excel file, whatever its name says. */
   fileUnreadable: { status: 400, body: { code: EApiErrorCode.UploadFileInvalid, mentions: [] } },
+  /** 8.3: sound workbooks, which Finny cannot read. */
+  fileOfAnotherProgram: {
+    status: 400,
+    body: { code: EApiErrorCode.UploadWorkbookUnreadable, mentions: [] },
+  },
+  fileTooHeavy: { status: 400, body: { code: EApiErrorCode.UploadWorkbookTooHeavy, mentions: [] } },
+  fileLocked: { status: 400, body: { code: EApiErrorCode.UploadWorkbookLocked, mentions: [] } },
   fileTypeNotAllowed: {
     status: 400,
     body: { code: EApiErrorCode.UploadFileTypeNotAllowed, mentions: ['bang-luong.pdf'] },

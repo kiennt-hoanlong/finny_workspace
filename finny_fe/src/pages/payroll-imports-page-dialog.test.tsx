@@ -293,6 +293,21 @@ describe('the "Nhập bảng lương" dialog', () => {
       'Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác',
     ],
     [
+      'another program wrote in a way of its own (1307-q4)',
+      payrollImportRefusalFixtures.fileOfAnotherProgram,
+      'Finny không đọc được tệp này. Hãy mở tệp bằng Excel, lưu lại dạng .xlsx rồi chọn lại',
+    ],
+    [
+      'has cells far away from the table',
+      payrollImportRefusalFixtures.fileTooHeavy,
+      'Tệp có dòng hoặc cột thừa ở quá xa bảng số liệu nên Finny không đọc được. Hãy xóa các dòng, cột đó, lưu tệp rồi chọn lại',
+    ],
+    [
+      'asks for a password',
+      payrollImportRefusalFixtures.fileLocked,
+      'Tệp đang đặt mật khẩu nên Finny không đọc được. Hãy bỏ mật khẩu, lưu tệp rồi chọn lại',
+    ],
+    [
       'is of another kind',
       payrollImportRefusalFixtures.fileTypeNotAllowed,
       'Tệp bang-luong-09-2026.xlsx không đúng loại. Hãy chọn tệp Excel .xlsx',

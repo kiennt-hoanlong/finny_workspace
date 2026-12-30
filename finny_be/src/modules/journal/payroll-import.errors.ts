@@ -6,6 +6,7 @@ import {
 } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { AppException, IAppExceptionDetails } from '../../common/exceptions/app.exception';
+import type { TXlsxRefusal } from '../../storage/workbook-refusal';
 
 const conflict = (
   code: EApiErrorCode,
@@ -68,11 +69,8 @@ export const payrollImportErrors = {
       { mentions: [importId] },
     ),
 
-  /** 2a, MSG-CHUNG-28 and 27: not an Excel file, or one that cannot be opened. */
-  fileRefused: (
-    code: typeof EApiErrorCode.UploadFileTypeNotAllowed | typeof EApiErrorCode.UploadFileInvalid,
-    fileName: string,
-  ): AppException =>
+  /** 2a, MSG-CHUNG-28 and 27: not an Excel file, or one that cannot be read. */
+  fileRefused: (code: TXlsxRefusal, fileName: string): AppException =>
     new AppException(HttpStatus.BAD_REQUEST, code, 'The file is not taken here', {
       mentions: [fileName],
     }),

@@ -5,15 +5,9 @@ import { useSessionQuery } from '@/features/auth';
 import { formatJournalErrorCode, formatMonth, readLockedPeriod } from '@/features/journal';
 import { getErrorTextKey, hasErrorCode, isApiError, isSaveLost } from '@/lib';
 
-import { formatFileIssue } from './file-text';
-import { PAYROLL_FILE_MAX_MB } from './form-schemas';
+import { formatFileRefusal } from './file-text';
 import { formatSalaryMonth } from './format';
-import {
-  readCatchUpRange,
-  readMonthTakenImportId,
-  readPayrollAccountErrors,
-  readPayrollFileIssue,
-} from './issues';
+import { readCatchUpRange, readMonthTakenImportId, readPayrollAccountErrors } from './issues';
 
 import type { EPayrollImportAccount, IAccountingCatchUpRange } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -30,8 +24,6 @@ export interface IImportPayrollProblem {
   /** About none of the boxes: told above them. */
   noticeText?: string;
 }
-
-const PAYLOAD_TOO_LARGE = 413;
 
 type TImportText = TFunction<'payrollImport'>;
 
@@ -68,23 +60,6 @@ const describeMonthRefusal = (
     return { monthText: t('dialog.month.periodLocked', { period }) };
   }
   return null;
-};
-
-/** 2a: what keeps the file from being taken in at all. */
-const describeFileRefusal = (t: TImportText, error: Error, { name }: File): string | null => {
-  if (hasErrorCode(error, EApiErrorCode.UploadFileTypeNotAllowed)) {
-    return t('dialog.file.wrongType', { name });
-  }
-  if (hasErrorCode(error, EApiErrorCode.UploadFileInvalid)) return t('dialog.file.unreadable');
-  // A proxy in between may refuse it first, in words of its own.
-  if (
-    hasErrorCode(error, EApiErrorCode.UploadFileTooLarge) ||
-    isApiError(error, PAYLOAD_TOO_LARGE)
-  ) {
-    return t('dialog.file.tooLarge', { name, size: PAYROLL_FILE_MAX_MB });
-  }
-  const issue = readPayrollFileIssue(error);
-  return issue && formatFileIssue(t, issue);
 };
 
 /** 1b: a box left empty, or an account that was stopped or divided since the dialog opened. */
@@ -134,7 +109,7 @@ export const useImportPayrollProblem = ({
   // MSG-CHUNG-35: the file did not get through. One that ran out of time may have: said above all.
   const fileText = isSaveLost(error)
     ? tCommon('error.connectionLost')
-    : describeFileRefusal(t, error, upload.file);
+    : formatFileRefusal(t, error, upload.file);
   if (fileText) return { fileText };
   const accountTexts = describeAccountRefusals(t, error);
   if (accountTexts) return { accountTexts };

@@ -191,3 +191,13 @@ export const isXlsWhole = (bytes: Buffer): boolean => {
   const othersBytes = startOf(tableCount + 1);
   return sheetsBytes <= bytes.length - othersBytes && !asksForPassword(bytes, sheetsAt);
 };
+
+/** Where Office since 2007 keeps a document that a password opens, in the file it had before. */
+const LOCKED_STREAM = 'ENCRYPTEDPACKAGE';
+
+/**
+ * Whether bytes are a document of Office 2007 or later that a password opens. Of which program it
+ * is, a workbook or not, cannot be told without the password.
+ */
+export const isPackageLocked = (bytes: Buffer): boolean =>
+  startsWith(bytes, 0, COMPOUND_FILE) && findStream(bytes, LOCKED_STREAM) !== undefined;

@@ -1,10 +1,10 @@
-import { EApiErrorCode, EStoredFilePurpose, readFileExtension } from '@finny/shared';
+import { EApiErrorCode, EStoredFilePurpose } from '@finny/shared';
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import readXlsxFile from 'read-excel-file/node';
 import { PrismaService } from '../../database/prisma.service';
 import { FileStorageService } from '../../storage/file-storage.service';
 import { UploadedFilesService } from '../../storage/uploaded-files.service';
-import { isXlsxWhole } from '../../storage/workbook-check';
+import { findXlsxRefusal } from '../../storage/workbook-refusal';
 import { TSheetCell } from './payroll-import-cells';
 import { IPayrollSheetRow, readPayrollSheet } from './payroll-import-file.rules';
 import { payrollImportErrors } from './payroll-import.errors';
@@ -35,12 +35,13 @@ export class PayrollImportFileService {
 
   /** The rows of a file just sent; one that is not the template filled in is refused (2a). */
   async readSent({ fileName, bytes }: IPayrollFile): Promise<IPayrollSheetRow[]> {
-    if (readFileExtension(fileName) !== 'xlsx') {
-      throw payrollImportErrors.fileRefused(EApiErrorCode.UploadFileTypeNotAllowed, fileName);
+    const refusal = findXlsxRefusal(fileName, bytes);
+    if (refusal !== null) {
+      throw payrollImportErrors.fileRefused(refusal, fileName);
     }
-    const sheets = isXlsxWhole(bytes) ? await this.readSheets(bytes) : null;
+    const sheets = await this.readSheets(bytes);
     if (sheets === null) {
-      throw payrollImportErrors.fileRefused(EApiErrorCode.UploadFileInvalid, fileName);
+      throw payrollImportErrors.fileRefused(EApiErrorCode.UploadWorkbookUnreadable, fileName);
     }
     const { rows, issue } = readPayrollSheet(sheets);
     if (rows === null) {
@@ -92,8 +93,8 @@ export class PayrollImportFileService {
   }
 
   /**
-   * `null` for bytes that are no workbook: the library throws in many ways on them, and all mean the
-   * same here. It answers an empty cell for one Excel shows an error in, such as #N/A.
+   * `null` for a workbook the library cannot read: it throws in many ways, and all mean the same
+   * here. It answers an empty cell for one Excel shows an error in, such as #N/A.
    */
   private async readSheets(bytes: Buffer): Promise<TPayrollSheet[] | null> {
     return readXlsxFile(bytes).catch(() => null);

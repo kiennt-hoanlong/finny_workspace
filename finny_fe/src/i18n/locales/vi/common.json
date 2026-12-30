@@ -311,5 +311,10 @@
   },
   "list": {
     "noMatch": "Không tìm thấy kết quả phù hợp"
+  },
+  "workbook": {
+    "UPLOAD_WORKBOOK_UNREADABLE": "Finny không đọc được tệp này. Hãy mở tệp bằng Excel, lưu lại dạng .xlsx rồi chọn lại",
+    "UPLOAD_WORKBOOK_TOO_HEAVY": "Tệp có dòng hoặc cột thừa ở quá xa bảng số liệu nên Finny không đọc được. Hãy xóa các dòng, cột đó, lưu tệp rồi chọn lại",
+    "UPLOAD_WORKBOOK_LOCKED": "Tệp đang đặt mật khẩu nên Finny không đọc được. Hãy bỏ mật khẩu, lưu tệp rồi chọn lại"
   }
 }

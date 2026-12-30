@@ -51,8 +51,8 @@ interface ICancelledImport {
  * The import row: held while it is acted on, and moved to its next status.
  *
  * An import is posted from its first entry on. How far it is ("Đã ghi sổ một phần") is told by its
- * drafts, counted when it is read; what else the status should follow is still to be settled (câu 7
- * of the questions of v0.4.0).
+ * drafts, counted when it is read; what else the status should follow is still to be settled
+ * (1307-q2).
  */
 @Injectable()
 export class PayrollImportStateService {
