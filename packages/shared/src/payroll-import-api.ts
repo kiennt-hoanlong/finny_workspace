@@ -182,7 +182,9 @@ export interface IPayrollImportSkippedEmployee {
 export const EPayrollImportMarkCode = {
   /** 2j: the expense account asks for a department and the cell is empty. `params.accountCode`. */
   DepartmentRequired: 'DEPARTMENT_REQUIRED',
-  /** 2k: no department in use has the code. `params.departmentCode`. */
+  /**
+   * 2k: no department in use has the code. `params.departmentCode`, left out when `payrollMasked`.
+   */
   DepartmentInvalid: 'DEPARTMENT_INVALID',
 } as const;
 

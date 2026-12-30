@@ -124,7 +124,8 @@
   },
   "mark": {
     "DEPARTMENT_REQUIRED": "Dòng {{line}} của tệp: tài khoản chi phí {{accountCode}} bắt buộc phòng ban mà ô Phòng ban để trống. Hãy điền mã phòng ban trước khi ghi sổ",
-    "DEPARTMENT_INVALID": "Dòng {{line}} của tệp: phòng ban {{departmentCode}} không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 trước khi ghi sổ"
+    "DEPARTMENT_INVALID": "Dòng {{line}} của tệp: phòng ban {{departmentCode}} không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 trước khi ghi sổ",
+    "DEPARTMENT_INVALID_MASKED": "Dòng {{line}} của tệp: phòng ban không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 trước khi ghi sổ"
   },
   "detail": {
     "crumb": "Bảng lương {{month}}",
