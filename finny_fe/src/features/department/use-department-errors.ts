@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { getFieldErrors, pickDrawnFieldErrors } from '@/lib';
+import { findStaleRecordText, getFieldErrors, pickDrawnFieldErrors } from '@/lib';
 import { formatIsoAsVnDate } from '@mindra-ui';
 
 import { DEPARTMENT_DRAWN_ERRORS, getDepartmentSaveErrorKey } from './format';
@@ -16,6 +16,7 @@ import type { TDepartmentFormApi } from './use-department-form';
  */
 export const useDepartmentErrors = (form: TDepartmentFormApi, error: unknown) => {
   const { t } = useTranslation(['department', 'common']);
+  const { t: tCommon } = useTranslation('common');
   const removedText = useDepartmentRemovedText();
   const saveErrorKey = getDepartmentSaveErrorKey(error);
 
@@ -42,7 +43,10 @@ export const useDepartmentErrors = (form: TDepartmentFormApi, error: unknown) =>
         place,
       });
     },
-    saveErrorText: removedText(error) ?? (saveErrorKey && t(saveErrorKey)),
+    saveErrorText:
+      removedText(error) ??
+      findStaleRecordText(error, tCommon) ??
+      (saveErrorKey && t(saveErrorKey)),
   };
 };
 

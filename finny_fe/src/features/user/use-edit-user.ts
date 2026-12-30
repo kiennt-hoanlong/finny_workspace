@@ -9,7 +9,7 @@ import {
   PASSWORD_REFUSAL_CODES,
   useSessionQuery,
 } from '@/features/auth';
-import { formatClockTime, hasErrorCode, refreshAfterWrite } from '@/lib';
+import { findStaleRecordText, formatClockTime, hasErrorCode, refreshAfterWrite } from '@/lib';
 
 import { updateUser } from './api';
 import {
@@ -38,6 +38,7 @@ export const useEditUser = (
   { onSaved, onDone }: { onSaved: (notices: IUserNotice[]) => void; onDone: () => void },
 ) => {
   const { t, i18n } = useTranslation('user');
+  const { t: tCommon } = useTranslation('common');
   const queryClient = useQueryClient();
   const password = useRef<string | undefined>(undefined);
   // The version the form was filled from: the account may be read again while it is open, and a
@@ -72,8 +73,9 @@ export const useEditUser = (
   const isEmailTaken = hasErrorCode(error, EApiErrorCode.EmailTaken);
   const getErrorText = (): string | undefined => {
     if (!error || isEmailTaken) return undefined;
-    if (!hasErrorCode(error, ...PASSWORD_REFUSAL_CODES))
-      return t(getUserSaveErrorTextKey(error), { company });
+    if (!hasErrorCode(error, ...PASSWORD_REFUSAL_CODES)) {
+      return findStaleRecordText(error, tCommon) ?? t(getUserSaveErrorTextKey(error), { company });
+    }
     const { key, lockedUntil, failedAttempts } = getPasswordConfirmationErrorText(
       error,
       submittedAt,

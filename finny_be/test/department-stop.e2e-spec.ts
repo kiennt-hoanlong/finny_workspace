@@ -139,7 +139,7 @@ describe('FIN-01 UC 4.7: stopping a department (e2e)', () => {
       expect(await app.prisma.auditLog.count()).toBe(lines);
     });
 
-    it('US-07 R64 answers 5a, 5c and a department already stopped, before any question', async () => {
+    it('US-07 R64 answers 5a and 5c before any question, and lets whoever stopped it press again', async () => {
       await addEmployee();
       expect(refusalOf(await check())).toEqual(
         refusedWith({ code: EDepartmentStaffIssue.ActiveEmployees, count: 1 }),
@@ -148,7 +148,7 @@ describe('FIN-01 UC 4.7: stopping a department (e2e)', () => {
       const child = await created({ code: 'KT3', parentId: parent });
       expect((await check(parent)).code).toBe(EApiErrorCode.DepartmentHasActiveChildren);
       await stop(child);
-      expect((await check(child)).code).toBe(EApiErrorCode.DepartmentChanged);
+      expect((await check(child)).status).toBe(204);
     });
 
     it('US-07 E63 checks again when the answer comes: someone was hired meanwhile', async () => {

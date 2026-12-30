@@ -41,6 +41,7 @@ type TAskedAbout = { kind: 'role'; role: ECompanyRole } | { kind: 'cancel' };
 /** The screen while one role is shown; another role is another screen, its changes dropped. */
 const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScreenProps) => {
   const { t } = useTranslation(['role', 'common']);
+  const { t: tCommon } = useTranslation('common');
   const { nameOf } = useRoleNames();
   const roleName = nameOf(summary.role, summary.name);
   const company = useSessionQuery().data?.activeCompany;
@@ -118,7 +119,7 @@ const RoleMatrixScreen = ({ page, summary, onSelect, onRetry }: IRoleMatrixScree
         <Callout
           tone="destructive"
           title={
-            composeMatrixRefusalText(editor.previewError, t) ??
+            composeMatrixRefusalText(editor.previewError, t, tCommon) ??
             t(getErrorTextKey(editor.previewError), { ns: 'common' })
           }
         />

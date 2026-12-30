@@ -10,12 +10,12 @@ import { useToast } from '@mindra-ui';
 import {
   composeCompanyFieldErrorText,
   EDIT_COMPANY_DRAWN_ERRORS,
-  getCompanySaveErrorKey,
   toEditCompanyFormValues,
   toUpdateCompanyInput,
 } from './format';
 import { useUpdateCompanyMutation } from './hooks';
 import { composeEditCompanyFormSchema } from './schemas';
+import { useCompanySaveErrorText } from './use-company-save-error-text';
 
 import type { ICompanyDetail } from '@finny/shared';
 
@@ -24,7 +24,7 @@ import type { TEditCompanyFormInput, TEditCompanyFormValues } from './schemas';
 /**
  * The form of "Sửa pháp nhân" (FIN-01 UC 4.6, edit flow): filled with `company`, saved with the
  * `updatedAt` it was opened with. A refused field shows its sentence of UC 4.6 under it; any other
- * refusal shows above the fields (`saveErrorKey`). A save closes it with `onSaved` and a toast
+ * refusal shows above the fields (`saveErrorText`). A save closes it with `onSaved` and a toast
  * (Figma 822:12494).
  */
 export const useEditCompany = (company: ICompanyDetail, onSaved: () => void) => {
@@ -38,6 +38,7 @@ export const useEditCompany = (company: ICompanyDetail, onSaved: () => void) => 
   });
   const { mutate, isPending, error, variables } = useUpdateCompanyMutation();
   const { showToast } = useToast();
+  const saveErrorText = useCompanySaveErrorText();
 
   const save = ({ evidenceFile, ...input }: TEditCompanyFormInput): void =>
     mutate(
@@ -69,7 +70,7 @@ export const useEditCompany = (company: ICompanyDetail, onSaved: () => void) => 
     isSaving: isPending,
     errorText,
     evidenceFailure: { error, file: variables?.evidenceFile ?? null },
-    saveErrorKey: getCompanySaveErrorKey(error),
+    saveErrorText: saveErrorText(error),
   };
 };
 

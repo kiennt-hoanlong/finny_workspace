@@ -16,8 +16,9 @@ import {
   useToast,
 } from '@mindra-ui';
 
-import { formatCompanyRef, getCompanySaveErrorKey } from '../format';
+import { formatCompanyRef } from '../format';
 import { useAddEvidenceMutation } from '../hooks';
+import { useCompanySaveErrorText } from '../use-company-save-error-text';
 import { CompanyEvidenceField } from './company-evidence-field';
 import styles from './company.module.css';
 
@@ -42,7 +43,7 @@ const UploadEvidenceContent = ({
   const [file, setFile] = useState<File | null>(null);
   const leaving = useFormLeave({ isDirty: file !== null, onClose });
   const { mutate, isPending, error, variables } = useAddEvidenceMutation();
-  const saveErrorKey = getCompanySaveErrorKey(error);
+  const saveErrorText = useCompanySaveErrorText()(error);
 
   const handleSave = (): void => {
     if (!file) return;
@@ -65,8 +66,8 @@ const UploadEvidenceContent = ({
           {t('evidence.uploadDescription', { company: formatCompanyRef(company) })}
         </DialogDescription>
       </DialogHeader>
-      {saveErrorKey ? (
-        <Callout className={styles.wrapText} title={t(saveErrorKey)} tone="destructive" />
+      {saveErrorText ? (
+        <Callout className={styles.wrapText} title={saveErrorText} tone="destructive" />
       ) : null}
       <p className={cn(styles.cardNote, 'mindra-text-xs-regular')}>{t('evidence.uploadNote')}</p>
       <CompanyEvidenceField

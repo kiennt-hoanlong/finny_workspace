@@ -8,11 +8,9 @@ const conflict = (code: EApiErrorCode, message: string, mentions?: string[]): Ap
 
 /** The refusals of FIN-01 UC 4.7 that are not about one field of the form. */
 export const departmentRefusal = {
-  changed: () =>
-    conflict(
-      EApiErrorCode.DepartmentChanged,
-      'Someone else changed this department. Reload the page.',
-    ),
+  /** MSG-CHUNG-04. */
+  statusChanged: () =>
+    conflict(EApiErrorCode.DepartmentStatusChanged, 'Someone else has just done this'),
   /** MSG-CHUNG-10. */
   removed: (mentions: string[]) =>
     conflict(EApiErrorCode.DepartmentRemoved, 'The department was deleted', mentions),

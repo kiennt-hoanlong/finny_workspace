@@ -440,6 +440,12 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
     expect(screen.queryByText(/đang là trưởng phòng/)).not.toBeInTheDocument();
     expect(bodies).toHaveLength(2);
     expect(bodies[1]).toMatchObject({ acknowledged: [EApiErrorCode.ResignationDateFar] });
+    // Both name the reading the dialog opened on: the backend cannot refuse an old one otherwise.
+    const { updatedAt } = employeeDetailFixture;
+    expect(bodies).toEqual([
+      expect.objectContaining({ updatedAt }),
+      expect.objectContaining({ updatedAt }),
+    ]);
   });
 
   describe('the questions before a resignation is saved (US-09 H140 to H142)', () => {
@@ -623,6 +629,9 @@ describe('employee pages (FIN-01 UC 4.8)', () => {
         undefined,
         [EApiErrorCode.RehireTakesEffect],
       ]);
+      bodies.forEach((body) =>
+        expect(body).toMatchObject({ updatedAt: employeeDetailFixture.updatedAt }),
+      );
     });
 
     const BACK =

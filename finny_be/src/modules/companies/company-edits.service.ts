@@ -15,6 +15,7 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { displayCompanyName } from '../../common/rules/company-name';
 import { PrismaService } from '../../database/prisma.service';
+import { RecordVersionsService, TWriteVerdict } from '../access-control/record-versions.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { ControlRecipientsService } from '../notifications/control-recipients.service';
 import {
@@ -24,7 +25,7 @@ import {
 } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { UsersService } from '../users/users.service';
-import { composeCompanyEntry } from './company-audit';
+import { composeCompanyEntry, composeCompanyRecord } from './company-audit';
 import {
   checkChiefAccountant,
   checkLegalRepresentative,
@@ -51,6 +52,7 @@ import { UpdateCompanyDto } from './dto/update-company.dto';
 
 const CURRENT_SELECT = {
   ...STORED_SELECT,
+  code: true,
   updatedAt: true,
   chiefAccountant: { select: { name: true } },
   legalRep: { select: { name: true } },
@@ -95,6 +97,7 @@ export class CompanyEditsService {
     private readonly controlRecipients: ControlRecipientsService,
     private readonly auditLog: AuditLogService,
     private readonly evidences: CompanyEvidenceUploadsService,
+    private readonly versions: RecordVersionsService,
   ) {}
 
   /**
@@ -145,8 +148,8 @@ export class CompanyEditsService {
     if (current.status === ECompanyStatus.Inactive) {
       throw companyRefusal.inactive();
     }
-    if (current.updatedAt.getTime() !== new Date(dto.updatedAt).getTime()) {
-      throw companyRefusal.changed();
+    if ((await this.checkVersion(tx, id, current, dto, writer.audit)) === 'repeat') {
+      return [];
     }
     const evidenceErrors = checkEvidenceMarked(dto);
     if (evidenceErrors.length > 0) {
@@ -170,6 +173,31 @@ export class CompanyEditsService {
             fileName,
           })),
         ];
+  }
+
+  /** FIN-01 mục 6 dòng 7; the evidence of a save sent again was taken by the first one. */
+  private async checkVersion(
+    tx: Prisma.TransactionClient,
+    id: string,
+    current: TCurrent,
+    dto: UpdateCompanyDto,
+    audit: IAuditContext,
+  ): Promise<TWriteVerdict> {
+    const { evidenceFileId } = dto;
+    const isUnchanged = findChangedCompanyFields(current, dto).size === 0;
+    const isAttached =
+      !!evidenceFileId && (await this.evidences.isAttachedByCaller(tx, id, evidenceFileId, audit));
+    // A file alone does not touch the company, so its version cannot tell.
+    if (isUnchanged && isAttached) {
+      return 'repeat';
+    }
+    return this.versions.assertFresh(
+      tx,
+      composeCompanyRecord({ ...current, id }),
+      dto.updatedAt,
+      audit,
+      isUnchanged && !evidenceFileId,
+    );
   }
 
   /** Writes the changed fields, with their audit line; answers the notices they send. */
@@ -208,7 +236,8 @@ export class CompanyEditsService {
       data: after,
     });
     if (count === 0) {
-      throw companyRefusal.changed();
+      // Not reached by two saves at once: the serializable transaction of the later runs again.
+      throw new Error('The company changed inside the transaction that read it');
     }
     const companyName = displayCompanyName(dto);
     const noticeIds = [

@@ -147,7 +147,7 @@ describe('the matrix of a role saved while the user goes on (TC-08 E100)', () =>
         sent.push(body);
         if (sent.length === 1) await first.promise;
         if (body.version !== matrix.version) {
-          return HttpResponse.json({ code: 'ROLE_CHANGED' }, { status: 409 });
+          return HttpResponse.json({ code: 'RECORD_CHANGED' }, { status: 409 });
         }
         matrix.version += 1;
         matrix.isOn = true;

@@ -21,7 +21,6 @@ import type { IUserDetail } from '@finny/shared';
 const NAME = userDetailFixture.name;
 const EMAIL_LOCKED =
   'Email của người giữ vai trò này chỉ đổi được theo văn bản của Tổng giám đốc. Hãy gửi văn bản cho đội phát triển';
-const CHANGED = 'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang';
 const PASSWORD = 'Mật khẩu hiện tại';
 
 interface ISentSave {
@@ -399,13 +398,26 @@ describe('EditUserDialog', () => {
     expect(saves[0]?.password).toBeNull();
   });
 
-  it('refuses a save over someone else’s newer save (E03)', async () => {
-    answerSave(() => HttpResponse.json({ code: EApiErrorCode.UserChanged }, { status: 409 }));
+  it.each([
+    [
+      'someone else’s newer save (E03, MSG-CHUNG-02)',
+      EApiErrorCode.RecordChanged,
+      ['USER', 'Phạm Thị Lan', '', 'Trần Thị B', 'COMPANY_ADMIN', '2026-12-30T04:40:00.000Z'],
+      'Người dùng Phạm Thị Lan đã được Trần Thị B, Quản trị, đổi lúc 11:40 30/12/2026. Hãy tải lại trang để xem bản mới nhất',
+    ],
+    [
+      'the editor’s own save in another tab (MSG-CHUNG-03)',
+      EApiErrorCode.RecordChangedByYou,
+      ['USER', 'Phạm Thị Lan', '', '2026-12-30T04:40:00.000Z'],
+      'Bạn vừa đổi người dùng Phạm Thị Lan ở thẻ trình duyệt khác lúc 11:40 30/12/2026. Hãy tải lại trang để xem bản mới nhất',
+    ],
+  ])('refuses a save over %s', async (_case, code, mentions, sentence) => {
+    answerSave(() => HttpResponse.json({ code, mentions }, { status: 409 }));
     const { onSaved, onClose } = renderDialog();
     await retype('Họ và tên', 'Phạm Thị Lan');
     await save();
 
-    expect(await screen.findByText(CHANGED)).toBeInTheDocument();
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
     expect(onSaved).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });

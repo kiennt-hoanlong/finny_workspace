@@ -17,6 +17,15 @@ export type TEmployeeDialog =
   | 'changeRehire'
   | 'cancelRehire';
 
+/**
+ * The dialog on screen, with `updatedAt` of the record it was opened on: the page may read the record
+ * again behind it, and a step taken on the older reading is for the backend to refuse.
+ */
+export interface IOpenedEmployeeDialog {
+  kind: TEmployeeDialog;
+  updatedAt: string;
+}
+
 interface IEmployeeActionsProps {
   employee: IEmployeeDetail;
   onOpen: (dialog: TEmployeeDialog) => void;

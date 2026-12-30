@@ -15,6 +15,7 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { UNREAL_DAYS } from './support/days';
 import { expectHistoryInTwenties } from './support/history';
+import { versionOf } from './support/versions';
 
 const CITIZEN_ID = '001190012345';
 
@@ -114,7 +115,7 @@ describe('Employee records (e2e)', () => {
     const hr = await hrAtMindra();
     const as = { token: hr.token, companyId: hr.companyId };
     const resign = (date: unknown) =>
-      app.api.post(`/employees/${id}/resignation`, { ...as, body: { date } });
+      app.api.post(`/employees/${id}/resignation`, { ...as, body: { date, updatedAt } });
 
     for (const day of [...UNREAL_DAYS, '']) {
       const replies = [
@@ -126,7 +127,7 @@ describe('Employee records (e2e)', () => {
         await resign(day),
         await app.api.post(`/employees/${id}/rehire`, {
           ...as,
-          body: { date: day, isResignationMistaken: false, citizenId: null },
+          body: { date: day, isResignationMistaken: false, citizenId: null, updatedAt },
         }),
       ];
       expect([day, ...replies.map(({ status }) => status)]).toEqual([day, 400, 400, 400, 400]);
@@ -247,7 +248,7 @@ describe('Employee records (e2e)', () => {
     expect(reply.status).toBe(403);
   });
 
-  it('refuses a save over a newer one (E78, EMPLOYEE_CHANGED)', async () => {
+  it('refuses a save over a newer one of the same person (E78, MSG-CHUNG-03)', async () => {
     const { id, updatedAt } = (await createAs()).data as { id: string; updatedAt: string };
     const hr = await hrAtMindra();
     const save = (jobTitle: string) =>
@@ -258,7 +259,7 @@ describe('Employee records (e2e)', () => {
       });
 
     expect((await save('Một')).status).toBe(200);
-    expect((await save('Hai')).code).toBe(EApiErrorCode.EmployeeChanged);
+    expect((await save('Hai')).code).toBe(EApiErrorCode.RecordChangedByYou);
 
     const { jobTitle } = await app.prisma.employee.findUniqueOrThrow({
       where: { id },
@@ -496,22 +497,22 @@ describe('Employee records (e2e)', () => {
   });
 
   it('refuses every step that does not fit a working record without a date (R29)', async () => {
-    const { id } = (await createAs()).data as { id: string };
+    const { id, updatedAt } = (await createAs()).data as { id: string; updatedAt: string };
     const hr = await hrAtMindra();
     const send = { token: hr.token, companyId: hr.companyId };
-    const date = { date: '2027-03-01', acknowledged: [] };
-    const back = { date: '2027-03-01', isResignationMistaken: false, citizenId: null };
+    const date = { date: '2027-03-01', acknowledged: [], updatedAt };
+    const back = { date: '2027-03-01', isResignationMistaken: false, citizenId: null, updatedAt };
 
     const replies = await Promise.all([
       app.api.patch(`/employees/${id}/resignation`, { ...send, body: date }),
-      app.api.delete(`/employees/${id}/resignation`, send),
+      app.api.delete(`/employees/${id}/resignation?updatedAt=${updatedAt}`, send),
       app.api.post(`/employees/${id}/rehire`, { ...send, body: back }),
       app.api.post(`/employees/${id}/rehire`, {
         ...send,
         body: { ...back, date: null, isResignationMistaken: true },
       }),
       app.api.patch(`/employees/${id}/rehire`, { ...send, body: back }),
-      app.api.delete(`/employees/${id}/rehire`, send),
+      app.api.delete(`/employees/${id}/rehire?updatedAt=${updatedAt}`, send),
     ]);
 
     expect(replies.map(({ code }) => code)).toEqual(
@@ -551,9 +552,13 @@ describe('Employee records (e2e)', () => {
       data: { resignationDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) },
     });
     const hr = await hrAtMindra();
+    const updatedAt = await versionOf(app, 'employee', id);
 
     await Promise.all([
-      app.api.delete(`/employees/${id}/resignation`, { token: hr.token, companyId: hr.companyId }),
+      app.api.delete(`/employees/${id}/resignation?updatedAt=${updatedAt}`, {
+        token: hr.token,
+        companyId: hr.companyId,
+      }),
       app.get(ResignationJobService).run(),
     ]);
 
@@ -598,25 +603,24 @@ describe('Employee records (e2e)', () => {
     expect(deleted === 0).not.toBe(linked === 1);
   });
 
-  it('names who deleted a record meanwhile, on every write to it (R82, MSG-CHUNG-10)', async () => {
+  it('names who deleted a record meanwhile, on every other write to it (R82, MSG-CHUNG-10)', async () => {
     const { id, updatedAt } = (await createAs()).data as { id: string; updatedAt: string };
     const hr = await hrAtMindra();
     const send = { token: hr.token, companyId: hr.companyId };
     const gone = `/employees/${id}?acknowledged=EMPLOYEE_DELETE_IRREVERSIBLE`;
     expect((await app.api.delete(gone, send)).status).toBe(204);
 
-    const date = { date: '2027-01-20', acknowledged: [] };
-    const back = { date: '2027-02-01', isResignationMistaken: false, citizenId: null };
+    const date = { date: '2027-01-20', acknowledged: [], updatedAt };
+    const back = { date: '2027-02-01', isResignationMistaken: false, citizenId: null, updatedAt };
     const writes = () => [
       app.api.patch(`/employees/${id}`, {
         ...send,
         body: { ...newRecord(), code: undefined, updatedAt },
       }),
       app.api.post(`/employees/${id}/resignation`, { ...send, body: date }),
-      app.api.delete(`/employees/${id}/resignation`, send),
+      app.api.delete(`/employees/${id}/resignation?updatedAt=${updatedAt}`, send),
       app.api.post(`/employees/${id}/rehire`, { ...send, body: back }),
-      app.api.delete(`/employees/${id}/rehire`, send),
-      app.api.delete(gone, send),
+      app.api.delete(`/employees/${id}/rehire?updatedAt=${updatedAt}`, send),
     ];
     const expectNamed = async (): Promise<void> => {
       for (const reply of await Promise.all(writes())) {
@@ -632,11 +636,16 @@ describe('Employee records (e2e)', () => {
     const look = jest.spyOn(app.get(EmployeeAccessService), 'assertWritable').mockResolvedValue();
     try {
       await expectNamed();
-      expect(look).toHaveBeenCalledTimes(6);
+      expect(look).toHaveBeenCalledTimes(5);
     } finally {
       look.mockRestore();
     }
     expect((await app.api.get(`/employees/${id}`, send)).status).toBe(404);
+    // "Xóa" sent again by whoever deleted it: done, once.
+    expect((await app.api.delete(gone, send)).status).toBe(204);
+    expect(
+      await app.prisma.auditLog.count({ where: { objectId: id, action: EAuditAction.Delete } }),
+    ).toBe(1);
   });
 
   it('finds nothing for a record of another company, there or deleted, or that never was (R83)', async () => {

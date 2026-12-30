@@ -355,21 +355,33 @@ describe('RolesPage', () => {
       expect(cellBox(grid, 'Tạo', 'Danh bạ đối tác')).toBeChecked();
     });
 
-    const REFUSALS: [string, string][] = [
+    const SAVED_AT = '2026-12-30T04:40:00.000Z';
+    const REFUSALS: [code: string, text: string, mentions?: string[]][] = [
       [EApiErrorCode.OwnRoleCellForbidden, OWN_ROLE],
       [
         EApiErrorCode.ViewCellRequired,
         'Phân hệ này còn quyền khác đang bật. Hãy tắt các quyền đó trước khi tắt quyền Xem',
       ],
       [EApiErrorCode.CellHardLocked, 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên'],
-      [EApiErrorCode.RoleChanged, 'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang'],
+      [
+        EApiErrorCode.RecordChanged,
+        'Ma trận quyền của vai trò Quản lý đã được Trần Thị B, Quản trị, đổi lúc 11:40 30/12/2026. Hãy tải lại trang để xem bản mới nhất',
+        ['ROLE_PERMISSION', 'Quản lý', '', 'Trần Thị B', 'COMPANY_ADMIN', SAVED_AT],
+      ],
+      [
+        EApiErrorCode.RecordChangedByYou,
+        'Bạn vừa đổi ma trận quyền của vai trò Quản lý ở thẻ trình duyệt khác lúc 11:40 30/12/2026. Hãy tải lại trang để xem bản mới nhất',
+        ['ROLE_PERMISSION', 'Quản lý', '', SAVED_AT],
+      ],
       [EApiErrorCode.CellNotInCatalogue, 'Đã có lỗi xảy ra. Vui lòng thử lại.'],
     ];
-    const refuseWith = (code: string) => () =>
-      HttpResponse.json({ success: false, code, message: 'refused' }, { status: 409 });
+    const refuseWith =
+      (code: string, mentions: string[] = []) =>
+      () =>
+        HttpResponse.json({ success: false, code, message: 'refused', mentions }, { status: 409 });
 
-    it.each(REFUSALS)('says the refusal %s of the summary (E124)', async (code, text) => {
-      server.use(http.post('*/api/backend/roles/:role/matrix/preview', refuseWith(code)));
+    it.each(REFUSALS)('says the refusal %s of the summary (E124)', async (code, text, mentions) => {
+      server.use(http.post('*/api/backend/roles/:role/matrix/preview', refuseWith(code, mentions)));
       await renderPage();
       const grid = await selectRole('Quản lý');
       await userEvent.click(cellBox(grid, 'Tạo', 'Danh bạ đối tác'));
@@ -380,8 +392,8 @@ describe('RolesPage', () => {
 
     it.each(REFUSALS)(
       'says the refusal %s of the save, in the dialog (E124)',
-      async (code, text) => {
-        server.use(http.put('*/api/backend/roles/:role/matrix', refuseWith(code)));
+      async (code, text, mentions) => {
+        server.use(http.put('*/api/backend/roles/:role/matrix', refuseWith(code, mentions)));
         await renderPage();
         const grid = await selectRole('Quản lý');
         await userEvent.click(cellBox(grid, 'Tạo', 'Danh bạ đối tác'));
@@ -669,7 +681,7 @@ describe('RolesPage', () => {
           matrix.sentVersions.push(version);
           if (version !== matrix.version) {
             return HttpResponse.json(
-              { success: false, code: EApiErrorCode.RoleChanged, message: 'changed' },
+              { success: false, code: EApiErrorCode.RecordChanged, message: 'changed' },
               { status: 409 },
             );
           }

@@ -41,6 +41,8 @@ interface IRehireDialogProps {
   isChange: boolean;
   /** Opened by "Sửa ngày nghỉ ghi nhầm": it is the title, and the box is ticked (kiểm 21). */
   isMistaken: boolean;
+  /** `updatedAt` of the record the dialog was opened on. */
+  updatedAt: string;
   onClose: () => void;
   /** The return date saved; `null` for a mistaken resignation. The record is as saved. */
   onSaved: (date: string | null, saved: IRehireRecorded) => void;
@@ -55,6 +57,7 @@ export const RehireDialog = ({
   employee,
   isChange,
   isMistaken,
+  updatedAt,
   onClose,
   onSaved,
 }: IRehireDialogProps) => {
@@ -86,8 +89,12 @@ export const RehireDialog = ({
           {
             id: employee.id,
             isChange,
-            // The backend release before this one refuses the field, and asks nothing.
-            input: acknowledged.length > 0 ? { ...input, acknowledged } : input,
+            input: {
+              ...input,
+              updatedAt,
+              // Left out until something is accepted.
+              ...(acknowledged.length > 0 && { acknowledged }),
+            },
           },
           {
             onSuccess: (saved) => onSaved(input.isResignationMistaken ? null : input.date, saved),

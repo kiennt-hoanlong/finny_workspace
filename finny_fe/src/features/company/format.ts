@@ -164,8 +164,8 @@ export const getEvidenceErrorKey = (error: unknown): string | undefined =>
   )?.[1];
 
 /**
- * What to say above the fields of a company dialog for a refusal that is not about one field: an
- * edit saved by someone else in between, a missing permission, a failure. `undefined` when every
+ * What to say above the fields of a company dialog for a refusal that is not about one field: a
+ * missing permission, a failure; `useCompanySaveErrorText` adds a save made in between. `undefined` when every
  * refused field, the evidence file among them, has its sentence.
  */
 export const getCompanySaveErrorKey = (error: unknown): string | undefined => {
@@ -175,7 +175,6 @@ export const getCompanySaveErrorKey = (error: unknown): string | undefined => {
       ? undefined
       : 'common:error.unexpected';
   }
-  if (hasErrorCode(error, EApiErrorCode.CompanyChanged)) return 'common:error.changedSinceRead';
   return isSaveLost(error) ? 'common:error.notSaved' : `common:${getErrorTextKey(error)}`;
 };
 
@@ -185,7 +184,7 @@ const STATUS_REFUSAL_KEYS: [EApiErrorCode, string][] = [
   [EApiErrorCode.CompanyHasActiveSubsidiaries, 'company:toast.hasActiveSubsidiaries'],
   [EApiErrorCode.CompanyParentInactive, 'company:toast.parentInactive'],
   [EApiErrorCode.CompanyHasNoActiveAdministrator, 'company:toast.noActiveAdministrator'],
-  [EApiErrorCode.CompanyChanged, 'common:error.changedSinceRead'],
+  [EApiErrorCode.CompanyStatusChanged, 'common:error.doneBySomeoneElse'],
 ];
 
 /** The key (with its namespace) of the red toast for a refused change of status. */

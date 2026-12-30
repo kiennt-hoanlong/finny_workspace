@@ -183,8 +183,8 @@ describe('department page, UC 4.7 as specified', () => {
       ['5c', STAFF_LEFT, EMPLOYEES_LEFT],
       [
         'a stop by someone else',
-        { code: EApiErrorCode.DepartmentChanged },
-        'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
+        { code: EApiErrorCode.DepartmentStatusChanged },
+        'Việc này vừa được người khác làm. Hãy tải lại trang',
       ],
     ])('US-07 R64 says %s at once, without asking', async (_case, body, sentence) => {
       const calls = recordCalls();
@@ -283,7 +283,7 @@ describe('department page, UC 4.7 as specified', () => {
               }
             : row,
         );
-        refuse(path, { code: EApiErrorCode.DepartmentChanged });
+        refuse(path, { code: EApiErrorCode.DepartmentStatusChanged });
         server.use(
           http.get('*/api/backend/departments', () =>
             HttpResponse.json({ canCreate: true, rows: stopped }),
