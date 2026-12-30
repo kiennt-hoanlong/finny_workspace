@@ -20,6 +20,7 @@ import styles from './entry-lines.module.css';
 import { EntryPairRow } from './entry-pair-row';
 import { getPanelBoxes, getShownBoxes } from './line-usage';
 import { showRowDetail } from './show-on-screen';
+import { useRowOnEnter } from './use-row-on-enter';
 
 import type { TEntryPairsApi } from './use-entry-pairs';
 import type { ILineCatalogs } from './use-line-catalogs';
@@ -53,6 +54,7 @@ export const PairModeGrid = ({ pairs, partners, catalogs, invalidRows }: IPairMo
   const { t } = useTranslation('journal');
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const rowOnEnter = useRowOnEnter(pairs.values.length, pairs.addOnEnter);
   const total = sumDong(pairs.values.map((pair) => pair.amount ?? 0));
   const totalText = formatVnNumber(total, 0);
 
@@ -69,7 +71,7 @@ export const PairModeGrid = ({ pairs, partners, catalogs, invalidRows }: IPairMo
           <GridHeaderCell aria-label={t('entryForm.lines.actions')} />
         </GridRow>
       </GridHead>
-      <GridBody>
+      <GridBody {...rowOnEnter}>
         {pairs.values.flatMap((pair, index) => {
           const key = pairs.keys[index] ?? String(index);
           const isDetailOpen = openKey === key;

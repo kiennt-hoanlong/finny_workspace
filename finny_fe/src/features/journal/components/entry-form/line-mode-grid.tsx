@@ -22,6 +22,7 @@ import { getLineTotals } from './line-totals';
 import { getShownBoxes, isProjectCost } from './line-usage';
 import { ProjectFields } from './project-fields';
 import { showRowDetail } from './show-on-screen';
+import { useRowOnEnter } from './use-row-on-enter';
 
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { IEntryPreviewView } from './use-entry-preview';
@@ -68,6 +69,7 @@ export const LineModeGrid = ({
   const { t } = useTranslation('journal');
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const rowOnEnter = useRowOnEnter(lines.values.length, lines.addOnEnter);
 
   const { debit, credit, difference } = getLineTotals(lines.values);
 
@@ -87,7 +89,7 @@ export const LineModeGrid = ({
           <GridHeaderCell aria-label={t('entryForm.lines.actions')} />
         </GridRow>
       </GridHead>
-      <GridBody>
+      <GridBody {...rowOnEnter}>
         {lines.values.flatMap((line, index) => {
           const key = lines.keys[index] ?? String(index);
           const isDetailOpen = openKey === key;
