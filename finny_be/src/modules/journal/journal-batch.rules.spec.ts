@@ -58,7 +58,18 @@ describe('the number of a document in a batch', () => {
     // QT-10 k: no rule before 2027. Without a number of Finny's the draft is refused, not numbered.
     expect(isSequenceNumbered(draftOf(System, null), caughtUp, gives)).toBe(false);
     expect(isSequenceNumbered(draftOf(System, null), caughtUp, keeps)).toBe(true);
-    expect(isSequenceNumbered(draftOf(Manual, null), covered, gives)).toBe(false);
+  });
+
+  it('comes from it too for a pay whose document was moved to a day a rule numbers', () => {
+    const covered = { rule: DEFAULT_ENTRY_NUMBERING };
+    const gives = { givesDocumentNumbers: true };
+    expect(isSequenceNumbered(draftOf(Manual, null), covered, gives)).toBe(true);
+    expect(isSequenceNumbered(draftOf(Manual, null), { rule: null }, gives)).toBe(false);
+    expect(isSequenceNumbered(draftOf(Manual, 'PC-07'), covered, gives)).toBe(false);
+    // A file that gives its own numbers and left this one out: the draft is refused.
+    expect(
+      isSequenceNumbered(draftOf(Manual, null), covered, { givesDocumentNumbers: false }),
+    ).toBe(false);
   });
 
   it('goes on from the last one, passing over those typed', () => {

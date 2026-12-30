@@ -82,13 +82,18 @@ export const typedNumberOf = (
 
 /**
  * Whether the number comes from a sequence of FIN-02, as that of any other entry does. A day no rule
- * numbers has none (QT-10 k): a batch that gives numbers gives one of Finny's there.
+ * numbers has none (QT-10 k): a batch that gives numbers gives one of Finny's there. On a day a rule
+ * numbers it gives none of its own: whoever moved the document of a pay there has one of the
+ * sequence, or the next entry made by hand would take the same number.
  */
 export const isSequenceNumbered = (
   draft: TNumberedDraft,
   { rule }: Pick<INumberingLookup, 'rule'>,
   { givesDocumentNumbers }: Pick<IPostingBatch, 'givesDocumentNumbers'>,
-): boolean => isSystemNumbered(draft) && (rule !== null || !givesDocumentNumbers);
+): boolean =>
+  isSystemNumbered(draft)
+    ? rule !== null || !givesDocumentNumbers
+    : rule !== null && givesDocumentNumbers && typedNumberOf(draft) === null;
 
 /**
  * `count` document numbers of a cycle after `lastSeq`, one after the other, passing over the ones
