@@ -85,6 +85,13 @@ const CODE_CHANGED = {
   reminder: 'Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200',
 };
 
+/** Row 5 of an import, which waits for a choice: every choice is answered as DT00131. */
+const WAITING_ROW = {
+  files: ['partner/use-partner-import-pending.ts'],
+  route: `${PARTNERS}/import?tab=pending`,
+  permissions: fin03Cells(EPermissionAction.Create),
+};
+
 /** Agrees in the question `title` asks. One that reads first is another dialog while it does. */
 const agree = async (title: string, answer: string): Promise<void> => {
   const button = await waitFor(() =>
@@ -119,6 +126,29 @@ const SAVES: ILateSave[] = [
       await press('Dùng đối tác này');
     },
     said: 'Đã dùng NCC0001. Tên Minh An được lưu làm tên gọi khác',
+  },
+  {
+    ...WAITING_ROW,
+    name: 'Dùng đối tác này, dòng chờ chọn',
+    send: async () => press('Dùng đối tác này'),
+    said: 'Đã dùng DT00131',
+  },
+  {
+    ...WAITING_ROW,
+    name: 'Không phải, thêm đối tác mới, dòng chờ chọn',
+    send: async () => press('Không phải, thêm đối tác mới'),
+    said: 'Đã thêm đối tác DT00131 từ dòng 5 của lượt nhập DanhBaDoiTac-MISA.xlsx',
+  },
+  {
+    ...WAITING_ROW,
+    name: 'Bỏ qua dòng chờ chọn',
+    send: async () => {
+      await press('Bỏ qua dòng này');
+      const dialog = within(await screen.findByRole('dialog', { name: 'Bỏ qua dòng 5?' }));
+      await userEvent.type(dialog.getByLabelText('Lý do'), 'Ngừng giao dịch');
+      await userEvent.click(dialog.getByRole('button', { name: 'Bỏ qua dòng' }));
+    },
+    said: 'Đã bỏ qua dòng 5 của lượt nhập DanhBaDoiTac-MISA.xlsx',
   },
   {
     name: 'Thêm nhóm đối tác',

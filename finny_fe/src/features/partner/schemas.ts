@@ -142,12 +142,14 @@ export const partnerSchema = z.object({
   updatedAt: z.string(),
 }) satisfies z.ZodType<IPartner>;
 
-/**
- * What a create or an edit answers (`ISavedPartner`). A backend deployed before the list answers
- * without it: read as no suggestion made.
- */
+/** A backend deployed before the list answers without it: read as no suggestion made. */
+const createdMergeSuggestionsSchema = z
+  .array(z.object({ id: z.string(), other: codedRefSchema }))
+  .default([]);
+
+/** What a create or an edit answers (`ISavedPartner`). */
 export const savedPartnerSchema = partnerSchema.extend({
-  createdMergeSuggestions: z.array(z.object({ id: z.string(), other: codedRefSchema })).default([]),
+  createdMergeSuggestions: createdMergeSuggestionsSchema,
 }) satisfies z.ZodType<ISavedPartner>;
 
 /**
@@ -327,6 +329,7 @@ export const partnerImportRowListSchema = z.array(partnerImportRowSchema);
 export const resolvedPartnerImportRowSchema = partnerImportRowSchema.extend({
   savedAlias: z.string().nullable().default(null),
   savedOldCode: z.string().nullable().default(null),
+  createdMergeSuggestions: createdMergeSuggestionsSchema,
 }) satisfies z.ZodType<IResolvedPartnerImportRow>;
 
 export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({

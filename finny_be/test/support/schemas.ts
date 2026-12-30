@@ -909,6 +909,7 @@ export const partnerImportRowSchema = z.strictObject({
 export const resolvedPartnerImportRowSchema = partnerImportRowSchema.extend({
   savedAlias: z.string().nullable(),
   savedOldCode: z.string().nullable(),
+  createdMergeSuggestions: z.array(partnerSaveMergeSuggestionSchema),
 }) satisfies z.ZodType<IResolvedPartnerImportRow>;
 
 export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({

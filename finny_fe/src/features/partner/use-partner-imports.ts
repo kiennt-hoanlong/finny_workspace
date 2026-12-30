@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { createPartnerImport, getPartnerImportErrorRows, resolvePartnerImportRow } from './api';
+import { createPartnerImport, getPartnerImportErrorRows } from './api';
 import {
   isPageOfList,
   isPartnerImportRunning,
@@ -189,20 +189,3 @@ export const usePartnerImportPendingCountQuery = () =>
     ...partnerImportPendingRowListOptions({ limit: 1 }),
     select: (page) => page.meta.total,
   });
-
-/**
- * A decision moves the counts of its import and may create a partner, or leave one another name and
- * an old code. A row someone else decided first (`PARTNER_IMPORT_ROW_DECIDED`) leaves the list too,
- * so both outcomes read the rows again.
- */
-export const useResolvePartnerImportRowMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: resolvePartnerImportRow,
-    onSettled: async () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: partnerImportKeys.all }),
-        queryClient.invalidateQueries({ queryKey: partnerKeys.all }),
-      ]),
-  });
-};

@@ -45,6 +45,7 @@ import {
   pageMetaSchema,
   partnerBankAccountSchema,
   partnerCodeChangeSchema,
+  partnerGroupSchema,
   partnerImportPendingRowSchema,
   partnerImportRowSchema,
   partnerImportSchema,
@@ -62,6 +63,7 @@ const ROUNDS = 3;
 const { Imported, Error: InError, Skipped, Pending } = EPartnerImportRowResult;
 const { Code, Name, Kind, IsForeign, TaxCode, IsCustomer, IsSupplier, IdentityNo, Note } =
   EPartnerImportColumn;
+const { GroupCodes } = EPartnerImportColumn;
 const { BankShortName, BankAccountNo, BankAccountHolder, BankBranch } = EPartnerImportColumn;
 
 interface ISignedIn {
@@ -857,6 +859,11 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
       status: EPartnerMergeSuggestionStatus.Pending,
       createdById: clerk.id,
     });
+    // The answer names it, for "Đã tạo đề xuất gộp để kế toán xem lại" (step 6).
+    const { id, code, name } = minhAn;
+    expect(row.createdMergeSuggestions).toEqual([
+      { id: waitingSuggestion.id, other: { id, code, name } },
+    ]);
 
     const byAccountant = await pendingRowOf(
       (
@@ -873,8 +880,10 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     );
 
     expect(remembered.status).toBe(200);
+    const rememberedRow = resolvedPartnerImportRowSchema.parse(remembered.data);
+    expect(rememberedRow.createdMergeSuggestions).toEqual([]);
     const pair = await app.prisma.partnerMergeSuggestion.findFirstOrThrow({
-      where: { firstPartnerId: resolvedPartnerImportRowSchema.parse(remembered.data).partner?.id },
+      where: { firstPartnerId: rememberedRow.partner?.id },
     });
     expect(pair).toMatchObject({
       status: EPartnerMergeSuggestionStatus.Rejected,
@@ -908,6 +917,10 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
       result: Imported,
       partner: { code: 'DT00127', name: 'Cty Minh An' },
     });
+    expect(row.createdMergeSuggestions.map(({ other }) => other.code)).toEqual([
+      'DT00125',
+      'DT00126',
+    ]);
     const partner = partnerSchema.parse((await get(`/partners/${row.partner?.id}`)).data);
     expect(partner.source).toBe(EPartnerSource.Excel);
     // Every suggestion, whatever its status: two, both waiting for an accountant, so neither pair
@@ -1060,6 +1073,70 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     expect(partnerSchema.parse((await get(`/partners/${minhAn.id}`)).data).aliases).toEqual([
       'Cty Minh An',
     ]);
+  });
+
+  it('names the suggestions a choice left when it is sent again, whatever was decided of them since, and those of no other choice (QT-22 f, FIN-03 mục 6)', async () => {
+    const createNew = { action: EPartnerImportRowAction.CreateNew };
+    const waiting = await pendingRowOf((await runImport([minhAnRow()])).id);
+    const first = await resolve(waiting, createNew);
+    const { partner, createdMergeSuggestions } = resolvedPartnerImportRowSchema.parse(first.data);
+    const [suggestion] = createdMergeSuggestions;
+    const rejected = await post(
+      `/partner-merge-suggestions/${suggestion?.id}/reject`,
+      { reason: 'Hai công ty khác nhau' },
+      accountant,
+    );
+    expect(rejected.status).toBe(200);
+    // Made on the partner's own page, by the same person: no part of the choice.
+    const other = await createPartner('DT00150', 'Minh An Phát');
+    const suggested = await post(
+      '/partner-merge-suggestions',
+      { firstPartnerId: partner?.id, secondPartnerId: other.id },
+      clerk,
+    );
+    expect(suggested.status).toBe(201);
+
+    expect((await resolve(waiting, createNew)).data).toEqual(first.data);
+
+    // Another row, used for the partner that choice added.
+    const later = await pendingRowOf((await runImport([minhAnRow()])).id);
+    const useExisting = { action: EPartnerImportRowAction.UseExisting, partnerId: partner?.id };
+    for (const reply of [await resolve(later, useExisting), await resolve(later, useExisting)]) {
+      expect(resolvedPartnerImportRowSchema.parse(reply.data)).toMatchObject({
+        partner: { id: partner?.id },
+        createdMergeSuggestions: [],
+      });
+    }
+  });
+
+  it('ends a waiting row in Lỗi, with no partner and no suggestion, once its group is stopped (QT-22 e, QT-35 e)', async () => {
+    const group = partnerGroupSchema.parse(
+      (await post('/partner-groups', { code: 'VT', name: 'Vật tư' }, accountant)).data,
+    );
+    const waiting = await pendingRowOf(
+      (await runImport([minhAnRow(1, { [GroupCodes]: 'VT' })])).id,
+    );
+    const stopped = await app.api.patch(`/partner-groups/${group.id}`, {
+      token: accountant.token,
+      companyId: accountant.companyId,
+      body: { expectedUpdatedAt: group.updatedAt, isActive: false },
+    });
+    expect(stopped.status).toBe(200);
+    const before = await partnerCount();
+    const createNew = { action: EPartnerImportRowAction.CreateNew };
+
+    // Sent twice: the second one is answered as the first.
+    for (const reply of [await resolve(waiting, createNew), await resolve(waiting, createNew)]) {
+      expect(resolvedPartnerImportRowSchema.parse(reply.data)).toMatchObject({
+        result: InError,
+        reason: { code: EPartnerImportRowReason.GroupInactive, column: GroupCodes, value: 'VT' },
+        partner: null,
+        createdMergeSuggestions: [],
+      });
+    }
+    expect(await partnerCount()).toBe(before);
+    expect(await app.prisma.partnerMergeSuggestion.count()).toBe(0);
+    expect(await waitFor(waiting.importId)).toMatchObject({ pendingCount: 0, errorCount: 1 });
   });
 
   it('makes one choice pressed twice at once a single time (FIN-03 mục 6)', async () => {

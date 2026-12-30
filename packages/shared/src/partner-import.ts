@@ -7,7 +7,7 @@
 import { EPartnerKind } from './partner';
 import { foldSearchText } from './text';
 
-import type { ICodedRef } from './partner';
+import type { ICodedRef, IPartnerSaveMergeSuggestion } from './partner';
 import type { IPartnerDuplicateSuggestion } from './partner-duplicate';
 import type { IUserRef } from './user';
 
@@ -349,8 +349,8 @@ export type TResolvePartnerImportRowInput =
     };
 
 /**
- * What `POST /partner-import-rows/:id/resolve` answers: the row decided, and what "Dùng đối tác
- * này" kept of it for the partner, for the message after it (QT-22 b).
+ * What `POST /partner-import-rows/:id/resolve` answers: the row decided, and what the choice did
+ * beside it, for the message after it.
  */
 export interface IResolvedPartnerImportRow extends IPartnerImportRow {
   /**
@@ -363,6 +363,12 @@ export interface IResolvedPartnerImportRow extends IPartnerImportRow {
    * a code or of a sync, and when a partner has the code already, this one or another (QT-01).
    */
   savedOldCode: string | null;
+  /**
+   * The merge suggestions "Không phải, thêm đối tác mới" left for an accountant, one for each
+   * partner the row suggested (QT-22 f). Empty when an accountant chose, whose pairs are remembered
+   * instead (e), when the row ended in error, and for the other two buttons.
+   */
+  createdMergeSuggestions: IPartnerSaveMergeSuggestion[];
 }
 
 /** The form in which a word of a cell is compared: "Tổ  chức" and "to chuc" are the same word. */

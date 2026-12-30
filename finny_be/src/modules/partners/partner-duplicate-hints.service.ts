@@ -38,12 +38,6 @@ const toProbe = ({
   email: email ?? null,
 });
 
-/** The dialog's pairs, read with the code that names the other partner of a suggestion. */
-const PAIRED_SELECT = {
-  ...PARTNER_MATCH_SELECT,
-  code: true,
-} as const satisfies Prisma.PartnerSelect;
-
 /** QT-21, QT-22 on the "Thêm đối tác" form: the suggestions and "Không phải, thêm đối tác mới". */
 @Injectable()
 export class PartnerDuplicateHintsService {
@@ -77,12 +71,12 @@ export class PartnerDuplicateHintsService {
     });
     const named = await tx.partner.findMany({
       where: { id: { in: [...notDuplicateOfIds] }, ...LIVE_PARTNER },
-      select: PAIRED_SELECT,
+      select: PARTNER_MATCH_SELECT,
     });
     const keptIds = named.flatMap(({ mergedIntoId }) => (mergedIntoId ? [mergedIntoId] : []));
     const kept = await tx.partner.findMany({
       where: { id: { in: keptIds } },
-      select: PAIRED_SELECT,
+      select: PARTNER_MATCH_SELECT,
     });
     const byId = new Map([...named, ...kept].map((partner) => [partner.id, partner]));
     const pairs = new Map<string, ReturnType<typeof findSharedSignals>>();
@@ -96,15 +90,11 @@ export class PartnerDuplicateHintsService {
         pairs.set(other.id, signals);
       }
     }
-    const waiting = await saveCreatedDespiteHint(
+    return saveCreatedDespiteHint(
       tx,
       partnerId,
       [...pairs].map(([otherId, signals]) => ({ partnerId: otherId, signals })),
       { id: actor.id, isAccountant: await isAccountant(tx, actor) },
     );
-    return waiting.flatMap(({ id, partnerId: otherId }) => {
-      const other = byId.get(otherId);
-      return other ? [{ id, other: { id: other.id, code: other.code, name: other.name } }] : [];
-    });
   }
 }

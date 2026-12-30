@@ -1053,6 +1053,7 @@
           "EXCEL": "Partner {{code}} added from row {{row}} of the import {{name}}",
           "SYNC": "Partner {{code}} added from row {{row}} of the sync {{name}}"
         },
+        "mergeSuggested": "A merge suggestion was made for an accountant to review",
         "SKIP": {
           "EXCEL": "Row {{row}} of the import {{name}} skipped",
           "SYNC": "Row {{row}} of the sync {{name}} skipped"

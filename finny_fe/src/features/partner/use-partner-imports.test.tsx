@@ -3,7 +3,6 @@ import { useState } from 'react';
 import {
   EApiErrorCode,
   EPartnerImportColumn,
-  EPartnerImportRowAction,
   EPartnerImportRowResult,
   EPartnerImportSource,
   EPartnerImportStatus,
@@ -11,12 +10,11 @@ import {
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 
-import { beginWorkingCompanyChange, hasErrorCode, makeQueryClient } from '@/lib';
+import { beginWorkingCompanyChange, makeQueryClient } from '@/lib';
 import {
   partnerImportErrorRowFixture,
   partnerImportFixture,
   partnerImportPageFixture,
-  partnerImportPendingRowFixture,
   partnerImportPendingRowPageFixture,
   partnerImportRowPageFixture,
   partnerPageFixture,
@@ -33,7 +31,6 @@ import {
   usePartnerImportQuery,
   usePartnerImportRowsQuery,
   usePartnerImportsQuery,
-  useResolvePartnerImportRowMutation,
 } from './use-partner-imports';
 import { usePartnersQuery } from './use-partner-list';
 
@@ -69,27 +66,6 @@ const ImportProbe = () => {
       <dt>pending</dt>
       <dd>{pending.data}</dd>
     </dl>
-  );
-};
-
-const ResolveProbe = () => {
-  const pending = usePartnerImportPendingCountQuery();
-  const resolve = useResolvePartnerImportRowMutation();
-  const onClick = () =>
-    resolve.mutate({
-      id: partnerImportPendingRowFixture.id,
-      input: { action: EPartnerImportRowAction.CreateNew },
-    });
-  return (
-    <>
-      <p>{pending.data}</p>
-      <button onClick={onClick} type="button">
-        resolve
-      </button>
-      <p role="alert">
-        {hasErrorCode(resolve.error, EApiErrorCode.PartnerImportRowDecided) ? 'decided' : ''}
-      </p>
-    </>
   );
 };
 
@@ -423,25 +399,6 @@ describe('partner import hooks', () => {
     await screen.findByText(EPartnerImportStatus.Completed);
     expect(rowReadsWhileRunning).toBe(0);
     await screen.findByText(String(partnerImportRowPageFixture.items.length));
-    await waitFor(() => expect(pendingReads()).toBe(2));
-  });
-
-  it('reads the rows waiting again after a decision, even one someone else made first', async () => {
-    const pendingReads = countGets(
-      '*/partner-import-rows/pending',
-      () => partnerImportPendingRowPageFixture,
-    );
-    server.use(
-      http.post('*/partner-import-rows/:id/resolve', () =>
-        HttpResponse.json({ code: EApiErrorCode.PartnerImportRowDecided }, { status: 409 }),
-      ),
-    );
-
-    renderWithProviders(<ResolveProbe />);
-    await waitFor(() => expect(pendingReads()).toBe(1));
-    fireEvent.click(screen.getByRole('button', { name: 'resolve' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('decided');
     await waitFor(() => expect(pendingReads()).toBe(2));
   });
 

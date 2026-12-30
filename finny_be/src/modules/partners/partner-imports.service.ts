@@ -33,7 +33,7 @@ import {
 import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
 import { PartnerAuditService, partnerAuditEntry } from './partner-audit.service';
 import { isPartnerCodeTaken } from './partner-codes';
-import { saveCreatedDespiteHint } from './partner-duplicates';
+import { findCreatedDespiteHint, saveCreatedDespiteHint } from './partner-duplicates';
 import { partnerInactiveError, partnerMergedError } from './partner-errors';
 import {
   assertRowCodeFree,
@@ -67,7 +67,7 @@ import { carriesName } from './partner-match.rules';
 import { isAccountant } from './partner-roles';
 import { LIVE_PARTNER } from './partner-scope';
 
-const { PENDING, ERROR } = PartnerImportRowResult;
+const { PENDING, ERROR, IMPORTED } = PartnerImportRowResult;
 const AUTO_CODE_ATTEMPTS = 5;
 const ROW_ORDER = {
   rowNumber: 'asc',
@@ -97,11 +97,17 @@ interface IDecision {
   decidedAt: Date;
 }
 
-/** What a choice kept of the row for the partner, told in the message after it (QT-22 b). */
-type TKeptOfRow = Omit<IResolvedPartnerImportRow, keyof IPartnerImportRow>;
+/**
+ * What a choice did beside the row, told in the message after it: what "Dùng đối tác này" kept of
+ * the row for the partner (QT-22 b), or the suggestions "Không phải, thêm đối tác mới" left (f).
+ */
+type TDoneByChoice = Omit<IResolvedPartnerImportRow, keyof IPartnerImportRow>;
 
-/** Only "Dùng đối tác này" keeps something. */
-const NOTHING_KEPT: TKeptOfRow = { savedAlias: null, savedOldCode: null };
+const NOTHING_MORE: TDoneByChoice = {
+  savedAlias: null,
+  savedOldCode: null,
+  createdMergeSuggestions: [],
+};
 
 /**
  * UC 4.6: imports of partners from Excel; the controllers check who may (QT-19 c). The rows are
@@ -307,8 +313,8 @@ export class PartnerImportsService {
     actor: IAuthUser,
     context: IAuditContext,
   ): Promise<IResolvedPartnerImportRow> {
-    const kept = await this.decide(id, input, actor, context);
-    return { ...(await this.findRow(id, actor.id)), ...kept };
+    const done = await this.decide(id, input, actor, context);
+    return { ...(await this.findRow(id, actor.id)), ...done };
   }
 
   /**
@@ -322,7 +328,7 @@ export class PartnerImportsService {
     input: ResolvePartnerImportRowDto,
     actor: IAuthUser,
     context: IAuditContext,
-  ): Promise<TKeptOfRow> {
+  ): Promise<TDoneByChoice> {
     for (let attempt = 1; ; attempt += 1) {
       try {
         return await this.prisma.serializable(async (tx) => {
@@ -350,7 +356,7 @@ export class PartnerImportsService {
             if (!isRowChoiceMade(row, input, actor.id)) {
               throw importRowDecidedError();
             }
-            return this.findKept(tx, row);
+            return this.findDone(tx, row);
           }
           const decision = { decidedById: actor.id, decidedAt: new Date() };
           return this.decideRow(tx, row, input, actor, decision, context);
@@ -371,16 +377,15 @@ export class PartnerImportsService {
     actor: IAuthUser,
     decision: IDecision,
     context: IAuditContext,
-  ): Promise<TKeptOfRow> {
+  ): Promise<TDoneByChoice> {
     switch (input.action) {
       case EPartnerImportRowAction.UseExisting:
         return this.useExisting(tx, row, input, decision, context);
       case EPartnerImportRowAction.CreateNew:
-        await this.createNew(tx, row, actor, decision, context);
-        return NOTHING_KEPT;
+        return this.createNew(tx, row, actor, decision, context);
       case EPartnerImportRowAction.Skip:
         await this.skip(tx, row, input.reason ?? null, decision, context);
-        return NOTHING_KEPT;
+        return NOTHING_MORE;
     }
   }
 
@@ -418,7 +423,7 @@ export class PartnerImportsService {
     { partnerId, reactivate }: ResolvePartnerImportRowDto,
     decision: IDecision,
     context: IAuditContext,
-  ): Promise<TKeptOfRow> {
+  ): Promise<TDoneByChoice> {
     if (partnerId === undefined) {
       throw new BadRequestException('The partner is not one the row suggests');
     }
@@ -484,11 +489,11 @@ export class PartnerImportsService {
         }),
       );
     }
-    return { savedAlias: isSaved ? name : null, savedOldCode };
+    return { ...NOTHING_MORE, savedAlias: isSaved ? name : null, savedOldCode };
   }
 
   /**
-   * Whether the name was added, at the moment of the choice (`findKept` reads it back by that). Of
+   * Whether the name was added, at the moment of the choice (`findDone` reads it back by that). Of
    * two people adding one name at once, the second is tried again from the start and finds the name
    * carried; the unique index would leave it out here too.
    */
@@ -556,34 +561,40 @@ export class PartnerImportsService {
     actor: IAuthUser,
     decision: IDecision,
     context: IAuditContext,
-  ): Promise<void> {
+  ): Promise<TDoneByChoice> {
     const cells = toImportCells(row.cells);
     await assertRowCodeFree(tx, cells);
     const entry = await checkRowAgainstDirectory(tx, cells, parseWaitingPartnerImportFlag);
     if (isRowOutcome(entry)) {
-      return this.writeDecision(tx, row.id, entry, decision);
+      await this.writeDecision(tx, row.id, entry, decision);
+      return NOTHING_MORE;
     }
     const shown = (await SuggestionReader.load(tx, [row])).read(row.suggestions);
     const partner = await createImportedPartner(tx, entry, actor.id);
     await this.audit.partnerCreated(tx, context, partner.id);
     await this.writeDecision(tx, row.id, importedOutcome(partner.id, entry), decision);
-    await saveCreatedDespiteHint(
+    const createdMergeSuggestions = await saveCreatedDespiteHint(
       tx,
       partner.id,
       shown.map(({ partner: suggested, signals }) => ({ partnerId: suggested.id, signals })),
       { id: actor.id, isAccountant: await isAccountant(tx, actor) },
     );
+    return { ...NOTHING_MORE, createdMergeSuggestions };
   }
 
-  /** What the choice kept, for the answer to the same choice sent again: what it saved is there. */
-  private async findKept(
+  /** What the choice did, for the answer to the same choice sent again: what it saved is there. */
+  private async findDone(
     tx: Prisma.TransactionClient,
-    row: Pick<PartnerImportRow, 'cells' | 'partnerId' | 'decidedById' | 'decidedAt'> &
+    row: Pick<PartnerImportRow, 'result' | 'cells' | 'partnerId' | 'decidedById' | 'decidedAt'> &
       Pick<IWaitingRow, 'import'>,
-  ): Promise<TKeptOfRow> {
+  ): Promise<TDoneByChoice> {
     const { partnerId, decidedById, decidedAt } = row;
     if (!partnerId || !decidedById || !decidedAt) {
-      return NOTHING_KEPT;
+      return NOTHING_MORE;
+    }
+    if (row.result === IMPORTED) {
+      const createdMergeSuggestions = await findCreatedDespiteHint(tx, partnerId, decidedById);
+      return { ...NOTHING_MORE, createdMergeSuggestions };
     }
     const name = getRowName(row);
     const code = getFileCode(row);
@@ -595,6 +606,7 @@ export class PartnerImportsService {
       where: { ...byThisChoice, code, removedAt: null },
     });
     return {
+      ...NOTHING_MORE,
       savedAlias: aliasCount > 0 ? name : null,
       savedOldCode: codeCount > 0 ? code : null,
     };

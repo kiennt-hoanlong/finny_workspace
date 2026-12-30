@@ -1053,6 +1053,7 @@
           "EXCEL": "Đã thêm đối tác {{code}} từ dòng {{row}} của lượt nhập {{name}}",
           "SYNC": "Đã thêm đối tác {{code}} từ dòng {{row}} của lượt đồng bộ {{name}}"
         },
+        "mergeSuggested": "Đã tạo đề xuất gộp để kế toán xem lại",
         "SKIP": {
           "EXCEL": "Đã bỏ qua dòng {{row}} của lượt nhập {{name}}",
           "SYNC": "Đã bỏ qua dòng {{row}} của lượt đồng bộ {{name}}"

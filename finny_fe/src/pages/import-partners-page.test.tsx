@@ -21,6 +21,7 @@ import writeXlsxFile from 'write-excel-file/browser';
 import { authKeys, useSessionQuery, useSwitchCompanyMutation } from '@/features/auth';
 import { PARTNER_IMPORT_POLL_MS } from '@/features/partner';
 import {
+  findToast,
   hoanLongFixture,
   mindraFixture,
   partnerImportAccountNotePageFixture,
@@ -47,6 +48,7 @@ import type {
   IPartnerDuplicateSuggestion,
   IPartnerImport,
   IPartnerImportPendingRow,
+  IPartnerImportRow,
   IResolvedPartnerImportRow,
   TResolvePartnerImportRowInput,
 } from '@finny/shared';
@@ -69,9 +71,11 @@ const renderPage = (searchParams = '', locale: 'en' | 'vi' = 'en') =>
       <Route
         path="catalogs/partners/import"
         element={
-          <AfterSession>
-            <ImportPartnersPage />
-          </AfterSession>
+          <main>
+            <AfterSession>
+              <ImportPartnersPage />
+            </AfterSession>
+          </main>
         }
       />
     </Routes>,
@@ -159,41 +163,56 @@ const answerPendingRows = (rows: IPartnerImportPendingRow[]): void => {
   );
 };
 
-/** What a partner used keeps of the row: its name and its code, or `null` for each. */
-type TKept = Pick<IResolvedPartnerImportRow, 'savedAlias' | 'savedOldCode'>;
+/** What a choice did beside the row: the name and the code a partner used keeps of it, or the
+ * merge suggestions left for an accountant. */
+type TDone = Omit<IResolvedPartnerImportRow, keyof IPartnerImportRow>;
 
-const NOTHING_KEPT: TKept = { savedAlias: null, savedOldCode: null };
+const NOTHING_MORE: TDone = { savedAlias: null, savedOldCode: null, createdMergeSuggestions: [] };
 
 /** What the API makes of the row for each choice (UC 4.6 step 6). */
 const decideAs = (
   choice: TResolvePartnerImportRowInput,
   code: string,
-  kept: TKept,
-): Pick<IResolvedPartnerImportRow, 'partner' | 'reason' | 'result' | keyof TKept> => {
+  done: Partial<TDone>,
+): Pick<IResolvedPartnerImportRow, 'partner' | 'reason' | 'result' | keyof TDone> => {
   const partner = { id: 'pt-x', code, name: 'Cty Minh An' };
   if (choice.action === EPartnerImportRowAction.CreateNew) {
-    return { result: EPartnerImportRowResult.Imported, reason: null, partner, ...NOTHING_KEPT };
+    const { createdMergeSuggestions = [] } = done;
+    return {
+      result: EPartnerImportRowResult.Imported,
+      reason: null,
+      partner,
+      ...NOTHING_MORE,
+      createdMergeSuggestions,
+    };
   }
   if (choice.action === EPartnerImportRowAction.UseExisting) {
     const reason = { code: EPartnerImportRowReason.UsedExisting, column: null, value: code };
-    return { result: EPartnerImportRowResult.Skipped, reason, partner, ...kept };
+    return {
+      result: EPartnerImportRowResult.Skipped,
+      reason,
+      partner,
+      ...NOTHING_MORE,
+      ...done,
+      createdMergeSuggestions: [],
+    };
   }
   const reason = {
     code: EPartnerImportRowReason.SkippedByUser,
     column: null,
     value: choice.reason,
   };
-  return { result: EPartnerImportRowResult.Skipped, reason, partner: null, ...NOTHING_KEPT };
+  return { result: EPartnerImportRowResult.Skipped, reason, partner: null, ...NOTHING_MORE };
 };
 
 /**
  * Records the body of every choice sent, and answers with the row decided as the API does: the
  * partner `partnerCode` made or used, or the row skipped. A partner used keeps the name of the row
- * and its code, unless `kept` says otherwise.
+ * and its code, and one made leaves no merge suggestion, unless `done` says otherwise.
  */
 const recordChoices = (
   partnerCode = 'DT00131',
-  kept: TKept = { savedAlias: 'Cty Minh An', savedOldCode: 'DT00131' },
+  done: Partial<TDone> = { savedAlias: 'Cty Minh An', savedOldCode: 'DT00131' },
 ): unknown[] => {
   const bodies: unknown[] = [];
   server.use(
@@ -203,7 +222,7 @@ const recordChoices = (
       answerPendingRows([]);
       return HttpResponse.json({
         ...partnerImportPendingRowFixture,
-        ...decideAs(body, partnerCode, kept),
+        ...decideAs(body, partnerCode, done),
       });
     }),
   );
@@ -276,6 +295,15 @@ const ROW_5 = 'Row 5, import DanhBaDoiTac-MISA.xlsx (Excel, 05/01/2027 09:00)';
 const ADDED_FROM_ROW_5 = 'Partner DT00131 added from row 5 of the import DanhBaDoiTac-MISA.xlsx';
 
 const findCard = async () => screen.findByRole('region', { name: ROW_5 });
+
+/** Row 5 checked again as a partner was to be added from it: its group was stopped meanwhile. */
+const ENDED_IN_ERROR = {
+  result: EPartnerImportRowResult.Error,
+  reason: { code: EPartnerImportRowReason.GroupInactive, column: null, value: 'NCC-HN' },
+  partner: null,
+  suggestions: [],
+};
+const ROW_5_ENDED_IN_ERROR = `${ROW_5} added no partner and moved to Error. Reason: Partner group NCC-HN is inactive. Use another group or make it active again before importing`;
 
 /** MSG-CHUNG-33, with the code to look the failure up by. */
 const composeUnexpected = (requestId: string): string =>
@@ -916,7 +944,7 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     expect(card.getAllByText(/^(MST |Tax code )?\*{6}4567$/).length).toBeGreaterThan(0);
   });
 
-  it('uses the partner picked, and says so once the row has left the list', async () => {
+  it('uses the partner picked, and says so in the corner as the row leaves the list', async () => {
     const bodies = recordChoices('DT00125');
     renderPage('?tab=pending');
 
@@ -925,7 +953,7 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     );
 
     expect(
-      await screen.findByText(
+      await findToast(
         'Used DT00125. The name Cty Minh An is kept as another name, the code DT00131 as an old code',
       ),
     ).toBeVisible();
@@ -950,7 +978,7 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
 
       await userEvent.click(await screen.findByRole('button', { name: 'Dùng đối tác này' }));
 
-      expect(await screen.findByText(text)).toBeVisible();
+      expect(await findToast(text)).toBeVisible();
     },
   );
 
@@ -994,8 +1022,32 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
       within(await findCard()).getByRole('button', { name: 'No, add a new partner' }),
     );
 
-    expect(await screen.findByText(ADDED_FROM_ROW_5)).toBeVisible();
+    expect(await findToast(ADDED_FROM_ROW_5)).toBeVisible();
     expect(bodies).toEqual([{ action: EPartnerImportRowAction.CreateNew }]);
+  });
+
+  it.each([
+    [
+      'tells whoever is no accountant that the pairs wait for one',
+      ['DT00125', 'DT00126'],
+      'Đã tạo đề xuất gộp để kế toán xem lại',
+    ],
+    ['tells nothing more when an accountant added the partner', [], ''],
+  ])('%s (step 6, QT-22 f)', async (_case, others, more) => {
+    const createdMergeSuggestions = others.map((code) => ({
+      id: `pms-${code}`,
+      other: { id: `pt-${code}`, code, name: code },
+    }));
+    recordChoices('DT00126', { createdMergeSuggestions });
+    renderPage('?tab=pending', 'vi');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Không phải, thêm đối tác mới' }),
+    );
+
+    const added = 'Đã thêm đối tác DT00126 từ dòng 5 của lượt nhập DanhBaDoiTac-MISA.xlsx';
+    const told = (await findToast(added)).closest('[role="status"]');
+    expect(told?.textContent).toBe(`${added}${more}`);
   });
 
   it('counts 0 rows awaiting and 3 imported once row 5 creates a partner (S3)', async () => {
@@ -1031,7 +1083,7 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
       within(await findCard()).getByRole('button', { name: 'No, add a new partner' }),
     );
 
-    expect(await screen.findByText(ADDED_FROM_ROW_5)).toBeVisible();
+    expect(await findToast(ADDED_FROM_ROW_5)).toBeVisible();
     expect(await screen.findByText('No rows awaiting a choice')).toBeVisible();
     expect(await screen.findByRole('tab', { name: 'Awaiting choice · 0' })).toBeVisible();
     await userEvent.click(screen.getByRole('tab', { name: 'Imports' }));
@@ -1060,7 +1112,7 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
         isDecided = true;
         return HttpResponse.json({
           ...partnerImportPendingRowFixture,
-          ...decideAs({ action: EPartnerImportRowAction.CreateNew }, 'DT00131', NOTHING_KEPT),
+          ...decideAs({ action: EPartnerImportRowAction.CreateNew }, 'DT00131', NOTHING_MORE),
         });
       }),
     );
@@ -1073,7 +1125,7 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     await userEvent.click(
       within(await findCard()).getByRole('button', { name: 'No, add a new partner' }),
     );
-    expect(await screen.findByText(ADDED_FROM_ROW_5)).toBeVisible();
+    expect(await findToast(ADDED_FROM_ROW_5)).toBeVisible();
     await userEvent.click(screen.getByRole('tab', { name: 'Imports' }));
 
     expect(await screen.findByText(/^Row 6: NCC-09/)).toBeVisible();
@@ -1105,9 +1157,7 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     await userEvent.type(dialog.getByLabelText('Reason'), ' Đã ngừng giao dịch ');
     await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
 
-    expect(
-      await screen.findByText('Row 5 of the import DanhBaDoiTac-MISA.xlsx skipped'),
-    ).toBeVisible();
+    expect(await findToast('Row 5 of the import DanhBaDoiTac-MISA.xlsx skipped')).toBeVisible();
     expect(bodies).toEqual([
       { action: EPartnerImportRowAction.Skip, reason: 'Đã ngừng giao dịch' },
     ]);
@@ -1126,6 +1176,8 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
       'Partner DT00125 is inactive. Ask an accountant to make it active again',
     );
     expect(bodies).toEqual([]);
+    // The row stays, and still counts as waiting.
+    expect(screen.getByRole('tab', { name: 'Awaiting choice · 1' })).toBeVisible();
   });
 
   it('uses an inactive partner again once an accountant confirms (QT-22 g)', async () => {
@@ -1214,9 +1266,33 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
       within(await findCard()).getByRole('button', { name: 'Use this partner' }),
     );
 
-    expect(
-      await screen.findByText('Someone else has just done this. Reload the page'),
-    ).toBeVisible();
+    // Told at once on the card, then above the list once that is read again without the row.
+    await waitFor(() => expect(screen.getByText('No rows awaiting a choice')).toBeVisible());
+    const told = screen.getByText('Someone else has just done this. Reload the page');
+    expect(told.closest('[role="alert"]')).toHaveFocus();
+  });
+
+  it('says why a choice was refused before the rows are read again', async () => {
+    server.use(
+      http.post('*/partner-import-rows/:id/resolve', () =>
+        HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
+      ),
+    );
+    const { queryClient } = renderPage('?tab=pending');
+    const card = within(await findCard());
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    server.use(http.get('*/partner-import-rows/pending', async () => delay('infinite')));
+
+    await userEvent.click(card.getByRole('button', { name: 'Skip this row' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Reason'), 'Đã ngừng giao dịch');
+    await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'You do not have permission to do this. Contact your administrator',
+    );
+    expect(dialog.getByRole('button', { name: 'Skip row' })).toBeEnabled();
+    expect(queryClient.isFetching()).toBeGreaterThan(0);
   });
 });
 
@@ -1864,17 +1940,98 @@ describe('ImportPartnersPage, choosing for a row', () => {
     });
   });
 
-  it('moves the focus to what was done, as the row leaves the list', async () => {
-    recordChoices('DT00125');
+  it.each(['Use this partner', 'No, add a new partner'])(
+    'gives the focus to the rows left once "%s" took one of them away',
+    async (name) => {
+      recordChoices();
+      renderPage('?tab=pending');
+
+      await userEvent.click(within(await findCard()).getByRole('button', { name }));
+
+      await waitFor(() =>
+        expect(screen.getByRole('group', { name: 'Awaiting choice' })).toHaveFocus(),
+      );
+      expect(screen.queryByRole('region', { name: ROW_5 })).not.toBeInTheDocument();
+    },
+  );
+
+  it('gives the focus to the rows left once the dialog that skipped one is closed', async () => {
+    recordChoices();
     renderPage('?tab=pending');
+    await userEvent.click(within(await findCard()).getByRole('button', { name: 'Skip this row' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Reason'), 'Đã ngừng giao dịch');
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('group', { name: 'Awaiting choice' })).toHaveFocus(),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('gives the focus to the page before, once the last row of a page was decided', async () => {
+    const [row] = partnerImportPendingRowPageFixture.items;
+    if (!row) throw new Error('The fixtures hold a pending row');
+    const rowsOf = (page: number) => (page === 1 ? [{ ...row, id: 'pir-1', rowNumber: 1 }] : []);
+    let isDecided = false;
+    server.use(
+      http.get('*/partner-import-rows/pending', ({ request }) => {
+        const page = pageAsked(request);
+        const items = page === 2 && !isDecided ? [row] : rowsOf(page);
+        const totalPages = isDecided ? 1 : 2;
+        return HttpResponse.json({ items, meta: { page, limit: 10, total: 11, totalPages } });
+      }),
+      http.post('*/partner-import-rows/:id/resolve', () => {
+        isDecided = true;
+        return HttpResponse.json({
+          ...partnerImportPendingRowFixture,
+          ...decideAs({ action: EPartnerImportRowAction.CreateNew }, 'DT00131', NOTHING_MORE),
+        });
+      }),
+    );
+    renderPage('?tab=pending&pendingPage=2');
 
     await userEvent.click(
-      within(await findCard()).getByRole('button', { name: 'Use this partner' }),
+      within(await findCard()).getByRole('button', { name: 'No, add a new partner' }),
     );
 
-    const done = await screen.findByText(/^Used DT00125\./);
-    await waitFor(() => expect(done.closest('[tabindex="-1"]')).toHaveFocus());
+    expect(await screen.findByRole('region', { name: /^Row 1, import/ })).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByRole('group', { name: 'Awaiting choice' })).toHaveFocus(),
+    );
   });
+
+  it.each([
+    ['a partner added', {}, ADDED_FROM_ROW_5],
+    ['a row that added none', ENDED_IN_ERROR, ROW_5_ENDED_IN_ERROR],
+  ])(
+    'tells %s though the user has moved to another list, and leaves the focus with them',
+    async (_case, decided, sentence) => {
+      const { promise, resolve } = Promise.withResolvers<undefined>();
+      server.use(
+        http.post('*/partner-import-rows/:id/resolve', async () => {
+          await promise;
+          answerPendingRows([]);
+          return HttpResponse.json({
+            ...partnerImportPendingRowFixture,
+            ...decideAs({ action: EPartnerImportRowAction.CreateNew }, 'DT00131', NOTHING_MORE),
+            ...decided,
+          });
+        }),
+      );
+      renderPage('?tab=pending');
+      await userEvent.click(
+        within(await findCard()).getByRole('button', { name: 'No, add a new partner' }),
+      );
+      await selectOption('Source', 'Source: Sync');
+      act(() => resolve(undefined));
+
+      expect(await findToast(sentence)).toBeVisible();
+      expect(await screen.findByText('No rows awaiting a choice')).toBeVisible();
+      expect(screen.getByRole('combobox', { name: 'Source' })).toHaveFocus();
+    },
+  );
 
   it('keeps the skip dialog open, with the reason typed, when the row could not be skipped', async () => {
     server.use(
@@ -1973,11 +2130,8 @@ describe('ImportPartnersPage, choosing for a row', () => {
         answerPendingRows([]);
         return HttpResponse.json({
           ...partnerImportPendingRowFixture,
-          result: EPartnerImportRowResult.Error,
-          reason: { code: EPartnerImportRowReason.GroupInactive, column: null, value: 'NCC-HN' },
-          partner: null,
-          suggestions: [],
-          ...NOTHING_KEPT,
+          ...NOTHING_MORE,
+          ...ENDED_IN_ERROR,
         });
       }),
     );
@@ -1987,11 +2141,10 @@ describe('ImportPartnersPage, choosing for a row', () => {
       within(await findCard()).getByRole('button', { name: 'No, add a new partner' }),
     );
 
-    expect(
-      await screen.findByText(
-        `${ROW_5} added no partner and moved to Error. Reason: Partner group NCC-HN is inactive. Use another group or make it active again before importing`,
-      ),
-    ).toBeVisible();
+    // It stays above the cards, with its reason, and is not told in the corner of the screen.
+    const told = await screen.findByText(ROW_5_ENDED_IN_ERROR);
+    expect(screen.getByRole('main')).toContainElement(told);
+    await waitFor(() => expect(told.closest('[role="status"]')).toHaveFocus());
     expect(screen.queryByText(/ added from row /)).not.toBeInTheDocument();
   });
 

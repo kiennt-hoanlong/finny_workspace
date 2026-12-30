@@ -2,6 +2,7 @@ import {
   EPartnerDuplicateSignal,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
+  IPartnerSaveMergeSuggestion,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { isWithin, toEmailKey, toPartnerMatchName, toPhoneKey } from './partner-match.rules';
@@ -210,11 +211,29 @@ export const findDuplicateSuggestions = async (
   );
 };
 
-/** A suggestion left waiting, and the partner it pairs the created one with. */
-export interface IWaitingSuggestion {
-  id: string;
-  partnerId: string;
-}
+/**
+ * The suggestions `createdById` left for an accountant by adding `partnerId` beside suggestions
+ * (QT-22 f), in the order of the codes: whatever an accountant decided of them since, so that a
+ * choice sent again is answered as it was. An accountant leaves none: theirs are rejected by
+ * themselves (e).
+ */
+export const findCreatedDespiteHint = async (
+  tx: Prisma.TransactionClient,
+  partnerId: string,
+  createdById: string,
+): Promise<IPartnerSaveMergeSuggestion[]> => {
+  const left = await tx.partnerMergeSuggestion.findMany({
+    where: {
+      firstPartnerId: partnerId,
+      origin: EPartnerMergeSuggestionOrigin.CreatedDespiteHint,
+      createdById,
+      OR: [{ decidedById: null }, { decidedById: { not: createdById } }],
+    },
+    orderBy: { secondPartner: { code: 'asc' } },
+    select: { id: true, secondPartner: { select: { id: true, code: true, name: true } } },
+  });
+  return left.map(({ id, secondPartner }) => ({ id, other: secondPartner }));
+};
 
 /**
  * "Không phải, thêm đối tác mới" beside suggestions, written in the transaction that created
@@ -227,7 +246,7 @@ export const saveCreatedDespiteHint = async (
   partnerId: string,
   suggestions: readonly Pick<IStoredSuggestion, 'partnerId' | 'signals'>[],
   actor: { id: string; isAccountant: boolean },
-): Promise<IWaitingSuggestion[]> => {
+): Promise<IPartnerSaveMergeSuggestion[]> => {
   if (suggestions.length === 0) {
     return [];
   }
@@ -238,7 +257,7 @@ export const saveCreatedDespiteHint = async (
         decidedAt: new Date(),
       }
     : {};
-  const saved = await tx.partnerMergeSuggestion.createManyAndReturn({
+  await tx.partnerMergeSuggestion.createMany({
     data: suggestions.map(({ partnerId: suggestedId, signals }) => ({
       firstPartnerId: partnerId,
       secondPartnerId: suggestedId,
@@ -247,9 +266,6 @@ export const saveCreatedDespiteHint = async (
       createdById: actor.id,
       ...remembered,
     })),
-    select: { id: true, secondPartnerId: true },
   });
-  return actor.isAccountant
-    ? []
-    : saved.map(({ id, secondPartnerId }) => ({ id, partnerId: secondPartnerId }));
+  return findCreatedDespiteHint(tx, partnerId, actor.id);
 };

@@ -6,6 +6,7 @@ import { formatVnNumber, useToast } from '@mindra-ui';
 import { getBankAccountEnding } from './bank-account-format';
 import { formatCodeChangeMisaReminder, formatCodeChangeStepActor } from './code-change-format';
 import { formatPartnerMergeOutcome, formatUsedPartner } from './format';
+import { getPartnerImportDecision } from './import-pending';
 
 import type {
   ICodedRef,
@@ -20,6 +21,7 @@ import type {
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
 
+import type { IPartnerImportDecided } from './import-pending';
 import type { TPartnerRole } from './types';
 
 type TPartnerCode = Pick<IPartner, 'code'>;
@@ -45,6 +47,18 @@ export const usePartnerToast = () => {
     },
     /** QT-22 b: used in place of a new one. */
     showUsedExisting: (used: IPartnerWithSavedAlias): void => showToast(formatUsedPartner(used, t)),
+    /**
+     * UC 4.6 step 6. A row that added no partner is told above the cards, where its reason stays;
+     * here only once the user has left them.
+     */
+    showImportRowDecided: (
+      decided: IPartnerImportDecided,
+      { isListLeft }: { isListLeft: boolean },
+    ): void => {
+      const { tone, text, more } = getPartnerImportDecision(decided, t);
+      if (tone === 'success') showToast(text, tone, more);
+      else if (isListLeft) showToast(text, 'destructive');
+    },
     /** QT-33 d: the role the account of the journal line asks for. */
     showRoleAdded: ({ code }: TPartnerCode, role: TPartnerRole): void =>
       showDone('roleAdded', { code, role: t(`role.${role}`) }),

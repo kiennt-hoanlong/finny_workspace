@@ -1,4 +1,11 @@
-import { ECompanyRole, EPartnerCodeChangeStepStatus } from '@finny/shared';
+import {
+  ECompanyRole,
+  EPartnerCodeChangeStepStatus,
+  EPartnerImportColumn,
+  EPartnerImportRowAction,
+  EPartnerImportRowReason,
+  EPartnerImportRowResult,
+} from '@finny/shared';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -7,13 +14,20 @@ import {
   partnerCodeChangeApprovedFixture,
   partnerCodeChangeFixture,
   partnerFixture,
+  partnerImportFixture,
+  partnerImportPendingRowFixture,
   partnerMergeSuggestionMergedFixture,
   renderWithProviders,
 } from '@/test-utils';
 
 import { usePartnerToast } from './use-partner-toast';
 
-import type { IPartnerCodeChange, IPartnerWithSavedAlias, ISavedPartner } from '@finny/shared';
+import type {
+  IPartnerCodeChange,
+  IPartnerWithSavedAlias,
+  IResolvedPartnerImportRow,
+  ISavedPartner,
+} from '@finny/shared';
 
 type TSay = (toast: ReturnType<typeof usePartnerToast>) => void;
 
@@ -35,6 +49,21 @@ const savePartner = (others: string[] = []): ISavedPartner => ({
     other: { id: `pt-${code}`, code, name: code },
   })),
 });
+
+/** Row 5 of the example as a choice answers with it: DT00126 was added, unless told otherwise. */
+const rowDecided = (
+  change: Partial<IResolvedPartnerImportRow> = {},
+): IResolvedPartnerImportRow => ({
+  ...partnerImportPendingRowFixture,
+  result: EPartnerImportRowResult.Imported,
+  reason: null,
+  partner: { id: 'pt-126', code: 'DT00126', name: 'Cty Minh An' },
+  savedAlias: null,
+  savedOldCode: null,
+  createdMergeSuggestions: [],
+  ...change,
+});
+const { CreateNew, Skip, UseExisting } = EPartnerImportRowAction;
 
 /** The partner DT00125 as "Dùng đối tác này" answers with it. */
 const usedPartner = (savedAlias: string | null): IPartnerWithSavedAlias => ({
@@ -243,6 +272,80 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
       );
     },
   );
+
+  it.each([
+    [
+      'a partner added',
+      CreateNew,
+      {},
+      'Đã thêm đối tác DT00126 từ dòng 5 của lượt nhập DanhBaDoiTac-MISA.xlsx',
+    ],
+    [
+      'one added beside its suggestions by whoever is no accountant',
+      CreateNew,
+      { createdMergeSuggestions: savePartner(['DT00125', 'DT00127']).createdMergeSuggestions },
+      'Đã thêm đối tác DT00126 từ dòng 5 của lượt nhập DanhBaDoiTac-MISA.xlsx' +
+        'Đã tạo đề xuất gộp để kế toán xem lại',
+    ],
+    [
+      'a partner used',
+      UseExisting,
+      { result: EPartnerImportRowResult.Skipped, savedAlias: 'Cty Minh An' },
+      'Đã dùng DT00126. Tên Cty Minh An được lưu làm tên gọi khác',
+    ],
+    [
+      'a row skipped',
+      Skip,
+      { result: EPartnerImportRowResult.Skipped, partner: null },
+      'Đã bỏ qua dòng 5 của lượt nhập DanhBaDoiTac-MISA.xlsx',
+    ],
+  ])(
+    'tells what became of a row of an import: %s (UC 4.6 step 6)',
+    async (_case, action, change, sentence) => {
+      const decided = { action, run: partnerImportFixture, row: rowDecided(change) };
+      renderWithProviders(
+        <Say say={(toast) => toast.showImportRowDecided(decided, { isListLeft: false })} />,
+        { locale: 'vi' },
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'say' }));
+
+      expect(screen.getByRole('status').textContent).toBe(sentence);
+    },
+  );
+
+  it.each([
+    ['leaves a row that added no partner to the cards it waited in', false, []],
+    [
+      'tells a row that added no partner once its cards were left',
+      true,
+      [
+        'Dòng 5, lượt nhập DanhBaDoiTac-MISA.xlsx (Excel, 05/01/2027 09:00) ' +
+          'không thêm được đối tác và chuyển sang Lỗi. Lý do: Nhóm đối tác VT đang ngừng dùng. ' +
+          'Hãy ghi nhóm khác hoặc dùng lại nhóm trước khi nhập',
+      ],
+    ],
+  ])('%s', async (_case, isListLeft, sentences) => {
+    const row = rowDecided({
+      result: EPartnerImportRowResult.Error,
+      reason: {
+        code: EPartnerImportRowReason.GroupInactive,
+        column: EPartnerImportColumn.GroupCodes,
+        value: 'VT',
+      },
+      partner: null,
+    });
+    const decided = { action: CreateNew, run: partnerImportFixture, row };
+    renderWithProviders(
+      <Say say={(toast) => toast.showImportRowDecided(decided, { isListLeft })} />,
+      { locale: 'vi' },
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'say' }));
+
+    expect(screen.queryAllByRole('alert').map(({ textContent }) => textContent)).toEqual(sentences);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
 
   it('tells a merge, and what to do in MISA under it (UC 4.9 step 7)', async () => {
     const { decision } = partnerMergeSuggestionMergedFixture;

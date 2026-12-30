@@ -364,6 +364,7 @@ export const handlers = [
       partner: { id: 'pt-131', code: 'DT00131', name: 'Cty Minh An' },
       savedAlias: null,
       savedOldCode: null,
+      createdMergeSuggestions: [],
     }),
   ),
   http.post('*/partners/:id/code-changes', () =>
