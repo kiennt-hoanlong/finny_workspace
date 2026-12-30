@@ -1,15 +1,39 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
+import { ECatalogStatusFilter } from '@finny/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useWatch } from 'react-hook-form';
+
+import { accountListOptions, useAccountListQuery } from '@/features/account';
 
 import { usePartnerTermsQuery } from '../../hooks';
 import { accountingLookupKeys, partnerTermsOptions } from '../../queries';
 import { fillInDueDates, listTermPartners, listUnsureRows } from './due-date';
 
-import type { IPartnerTerms } from '@finny/shared';
+import type { IAccountListFilter, IAccountView, IPartnerTerms } from '@finny/shared';
 
+import type { IDueDateFacts, TDueDateSourceOf } from './due-date';
 import type { TEntryFormApi } from './use-entry-lines';
+
+/**
+ * Not the chart of the pickers: a saved line stays on its account once that one is locked, divided
+ * or out of use, and its due date still comes from there.
+ */
+const WHOLE_CHART: IAccountListFilter = { status: ECatalogStatusFilter.All };
+
+/**
+ * What a due date that is not known waits for: the accounts, the days of credit, or a partner the
+ * answer leaves out, deleted since, for whom asking again will not help.
+ */
+export type TDueDateLack = 'accounts' | 'terms' | 'partner';
+
+const composeSourceOf = (chart: IAccountView[] | undefined): TDueDateSourceOf => {
+  const sources = chart && new Map(chart.map(({ id, dueDateSource }) => [id, dueDateSource]));
+  return (accountId) => {
+    if (accountId === null) return null;
+    return sources && (sources.get(accountId) ?? null);
+  };
+};
 
 /**
  * The rows with the due dates the system fills in (UC 4.2, field 16). They are worked out each time,
@@ -17,12 +41,15 @@ import type { TEntryFormApi } from './use-entry-lines';
  */
 export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
   const queryClient = useQueryClient();
+  const chart = useAccountListQuery(WHOLE_CHART);
+  const sourceOf = useMemo(() => composeSourceOf(chart.data), [chart.data]);
+  const isChartFailed = chart.isError && chart.data === undefined;
   const [isSaveStopped, setIsSaveStopped] = useState(false);
   const [documentDate, inputMode, lines, pairs] = useWatch({
     control,
     name: ['documentDate', 'inputMode', 'lines', 'pairs'],
   });
-  const partnerIds = listTermPartners({ documentDate, lines, pairs });
+  const partnerIds = listTermPartners({ documentDate, lines, pairs }, sourceOf);
   const { data = [], isError, isFetching, isSuccess, refetch } = usePartnerTermsQuery(partnerIds);
 
   /**
@@ -35,25 +62,33 @@ export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
       .flatMap(([, read]) => read ?? []);
 
   const terms = [...getKnownTerms(), ...data];
-  const rows = fillInDueDates({ documentDate, lines, pairs }, terms);
+  const rows = fillInDueDates({ documentDate, lines, pairs }, { sourceOf, terms });
   const isAnyUnknown = (): boolean =>
     partnerIds.some((id) => terms.every(({ partnerId }) => partnerId !== id));
+  const getLack = (): TDueDateLack => {
+    if (isChartFailed) return 'accounts';
+    return isSuccess ? 'partner' : 'terms';
+  };
 
   /**
-   * Before a save: the days of credit the rows need, those known when the others cannot be read.
-   * `null` when nothing is to be sent, for the sake of `unsureRows`: also where the answer leaves
-   * out a partner deleted since.
+   * Before a save: what `fillInDueDates` needs, or as much of it as can be read. `null` when nothing
+   * is to be sent, for the sake of `unsureRows`.
    */
-  const settle = async (): Promise<IPartnerTerms[] | null> => {
+  const settle = async (): Promise<IDueDateFacts | null> => {
     setIsSaveStopped(false);
-    const awaited = listTermPartners(getValues());
-    if (awaited.length === 0) return [];
-    // Once: whoever pressed the button is waiting.
-    const read = await queryClient
-      .query({ ...partnerTermsOptions(awaited), retry: false })
-      .catch((): IPartnerTerms[] => []);
-    const known = [...getKnownTerms(), ...read];
-    if (listUnsureRows(getValues(), known).length === 0) return known;
+    // Each once: whoever pressed the button is waiting.
+    const accounts = await queryClient
+      .query({ ...accountListOptions(WHOLE_CHART), staleTime: 'static', retry: false })
+      .catch(() => undefined);
+    const facts = { sourceOf: composeSourceOf(accounts), terms: getKnownTerms() };
+    const awaited = listTermPartners(getValues(), facts.sourceOf);
+    if (awaited.length > 0) {
+      const read = await queryClient
+        .query({ ...partnerTermsOptions(awaited), retry: false })
+        .catch((): IPartnerTerms[] => []);
+      facts.terms = [...getKnownTerms(), ...read];
+    }
+    if (listUnsureRows(getValues(), facts).length === 0) return facts;
     setIsSaveStopped(true);
     return null;
   };
@@ -61,19 +96,18 @@ export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
   return {
     lines: rows.lines,
     pairs: rows.pairs,
-    /** The due dates that wait for the answer stay blank: to be typed, or asked for again. */
-    isFailed: isError && !isFetching && isAnyUnknown(),
-    /**
-     * The rows, from 0, a save stopped for: until the days of credit are known, or the due date is
-     * typed, theirs may be of what the row was before.
-     */
+    /** The due dates that wait for an answer stay blank: to be typed, or asked for again. */
+    isFailed: isChartFailed
+      ? !chart.isFetching && partnerIds.length > 0
+      : isError && !isFetching && isAnyUnknown(),
+    /** The rows, from 0, a save stopped for: until what they lack is read, or the date is typed. */
     unsureRows: isSaveStopped
-      ? listUnsureRows({ documentDate, inputMode, lines, pairs }, terms)
+      ? listUnsureRows({ documentDate, inputMode, lines, pairs }, { sourceOf, terms })
       : [],
-    /** Those rows wait for a partner the answer leaves out, deleted since: asking again won't help. */
-    isPartnerGone: isSuccess,
+    lack: getLack(),
     askAgain: (): void => {
-      void refetch();
+      // The days of credit are asked for with it: they wait for the accounts.
+      void (isChartFailed ? chart.refetch() : refetch());
     },
     settle,
   };

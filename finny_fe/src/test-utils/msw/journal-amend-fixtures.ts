@@ -57,6 +57,7 @@ const baseLine: Omit<IJournalEntryLine, 'id' | 'lineNo' | 'account' | 'contraAcc
   suggestedBookRate: null,
   rateOverrideReason: null,
   description: null,
+  isDeductible: null,
   roundingAdjusted: false,
   payrollMasked: false,
 };
@@ -160,6 +161,11 @@ export const journalAmendBlockerFixtures = {
     entryNumber: 'BT-2025-00001',
     salaryMonth: '2025-07',
   }),
+  /** Of a reversal: cancelled, it would pay somebody twice, whose entry was made again since. */
+  originalPaidAgain: blocker(EJournalBlockerCode.OriginalPaidAgain, {
+    entryNumber: 'BT-2025-00001',
+    salaryMonth: '2025-07',
+  }),
 } satisfies Record<string, IJournalIssue>;
 
 const allowed = { allowed: true, blockers: [] };
@@ -257,7 +263,7 @@ export const cancelledJournalEntryDetailFixture: IJournalEntryDetail = {
   cancelledBy: chiefAccountant,
   cancelledAt: '2027-01-20T03:10:00.000Z',
   cancelReason: 'Hợp đồng tư vấn với Orbis đã hủy trước khi xuất hóa đơn',
-  allowedActions: [EJournalEntryAction.Print, EJournalEntryAction.Redo],
+  allowedActions: [EJournalEntryAction.Print, EJournalEntryAction.Duplicate],
 };
 
 /** "Ghi đảo" on 25/01/2027, on the ground of the contract's termination. */

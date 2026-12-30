@@ -240,23 +240,48 @@ ORDER BY e."companyId", e."entryNumber", l."lineNo";
 
 Câu thứ nhất có dòng thì báo kế toán mở từng nháp đó ở thẻ **Bút toán nháp và đã hủy** của Sổ Nhật ký chung rồi xóa; bản mới không cho ghi sổ nháp của lần nhập đã hủy. Câu thứ hai có dòng thì báo kế toán mở bút toán đó: cần phòng ban thì sửa bút toán để điền, không cần thì để nguyên.
 
-Lần nhập do bản mới lập mà bản cũ mở ra thì chỉ có số nhân viên bị bỏ qua, không có danh sách, và phần nháp còn lại không ghi sổ tiếp được; bản mới chạy lại thì đủ. Lần nhập lập trong lúc bản cũ chạy thì bản mới đọc như các lần nhập trước đó: cột Lương và Phụ cấp hiện dấu gạch ngang, không phải sửa gì.
+Lần nhập do bản mới lập mà bản cũ mở ra thì chỉ có số nhân viên bị bỏ qua, không có danh sách, và phần nháp còn lại không ghi sổ tiếp được; bản mới chạy lại thì đủ. Riêng lần nhập không nhận được nhân viên nào thì bản cũ báo lỗi hệ thống (500) khi bấm ghi sổ, và coi tháng lương đó đã có lần nhập nên từ chối tệp mới: xóa lần nhập đó rồi nhập lại. Lần nhập lập trong lúc bản cũ chạy thì bản mới đọc như các lần nhập trước đó: cột Lương và Phụ cấp hiện dấu gạch ngang, không phải sửa gì.
 
 Khi chỉ quay một app về bản cũ bằng tay thì quay cả hai: hộp nhập bảng lương của bản mới gửi thêm tám ô tài khoản, bản backend cũ không biết các ô đó nên từ chối cả yêu cầu.
 
 ### Sau khi quay về bản backend trước `20261230130100_fin13_payroll_month_by_employee` rồi lên lại
 
-Từ migration này, một tháng được nhập nhiều tệp lương, mỗi nhân viên có một bút toán lương còn hiệu lực trong tháng (FIN-13 4.16, ngoại lệ 2i). Cột `journal_entries.payrollMonth` giữ tháng lương của từng bút toán, để trống khi lần nhập đã hủy; ràng buộc của database trên cột này chặn hai người cùng nhập một nhân viên một lúc. Bản backend trước đó không ghi cột này. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Nó chỉ đổi dòng đang sai (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
+Từ migration này, một tháng được nhập nhiều tệp lương, mỗi nhân viên có một bút toán lương còn hiệu lực trong tháng (FIN-13 4.16, ngoại lệ 2i). Cột `journal_entries.payrollMonth` giữ tháng lương của từng bút toán, để trống khi lần nhập đã hủy; ràng buộc của database trên cột này chặn hai người cùng nhập một nhân viên một lúc. Bản backend trước đó không ghi cột này. Sau khi bản mới chạy lại, chạy lần lượt ba câu lệnh dưới đây trong `psql` (cách mở ở mục trên). Hai câu `UPDATE` chỉ đổi dòng đang sai (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
+
+Câu thứ nhất bỏ tháng ở các lần nhập mà bản cũ đã hủy. Câu này phải chạy trước câu thứ ba, vì lần nhập thay cho nó có thể có cùng nhân viên:
 
 ```sql
 UPDATE "journal_entries" AS e
-SET "payrollMonth" = CASE WHEN p."status" <> 'CANCELLED' THEN p."salaryMonth" END
+SET "payrollMonth" = NULL
 FROM "payroll_imports" AS p
-WHERE p."id" = e."payrollImportId"
-  AND e."payrollMonth" IS DISTINCT FROM CASE WHEN p."status" <> 'CANCELLED' THEN p."salaryMonth" END;
+WHERE p."id" = e."payrollImportId" AND p."status" = 'CANCELLED' AND e."payrollMonth" IS NOT NULL;
 ```
 
-Chưa chạy câu lệnh này thì bản mới vẫn bỏ qua đúng nhân viên đã có lương, vì phép kiểm đọc tháng của lần nhập. Chỉ có một việc bị kẹt cho tới khi chạy xong: nhân viên còn nháp hoặc bút toán đã bị đảo trong một lần nhập mà bản cũ đã hủy thì nhập lại sẽ báo lỗi.
+Câu thứ hai chỉ đọc: tìm nhân viên có hai bút toán lương còn hiệu lực trong một tháng, do hai người nhập cùng lúc trong khi bản cũ chạy:
+
+```sql
+SELECT e."companyId", to_char(p."salaryMonth", 'MM/YYYY') AS "salaryMonth", n."code" AS "employeeCode",
+  array_agg(COALESCE(e."entryNumber", 'nháp ' || e."id") ORDER BY e."createdAt") AS "entries"
+FROM "journal_entries" AS e
+JOIN "payroll_imports" AS p ON p."id" = e."payrollImportId" AND p."status" <> 'CANCELLED'
+JOIN "employees" AS n ON n."id" = e."payrollEmployeeId"
+WHERE e."status" <> 'CANCELLED'
+GROUP BY e."companyId", p."salaryMonth", n."code"
+HAVING count(*) > 1
+ORDER BY e."companyId", p."salaryMonth", n."code";
+```
+
+Có dòng nào thì báo kế toán giữ một bút toán của nhân viên đó, xóa hoặc hủy các bút toán còn lại, rồi mới chạy câu thứ ba. Còn dòng nào mà vẫn chạy thì câu thứ ba báo lỗi `duplicate key` và không sửa gì.
+
+```sql
+UPDATE "journal_entries" AS e
+SET "payrollMonth" = p."salaryMonth"
+FROM "payroll_imports" AS p
+WHERE p."id" = e."payrollImportId" AND p."status" <> 'CANCELLED'
+  AND e."payrollMonth" IS DISTINCT FROM p."salaryMonth";
+```
+
+Chưa chạy các câu lệnh này thì bản mới vẫn bỏ qua đúng nhân viên đã có lương, vì phép kiểm đọc tháng của lần nhập. Chỉ có một việc bị kẹt cho tới khi chạy xong: nhân viên còn nháp hoặc bút toán đã bị đảo trong một lần nhập mà bản cũ đã hủy thì nhập lại sẽ báo lỗi.
 
 ### Sau khi quay về bản backend trước `20261230140000_fin13_payroll_source_month` rồi lên lại
 
@@ -487,6 +512,8 @@ Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị c
 | `hr-department-flag` | Bộ phận Nhân sự của Hoàn Long mang dấu Là Bộ phận Nhân sự: 0 hoặc 1 dòng |
 
 Bản có ba cột mới của tài khoản (US-13) lên mà chưa chạy lệnh thì màn Chỉ tiêu báo cáo chưa cho chọn Ngắn hạn, Dài hạn và cách lấy số từng tài khoản chi tiết. Danh bạ đối tác cũng chưa chặn việc bỏ tư cách Khách hàng, Nhà cung cấp của đối tác còn số dư (FIN-03 QT-26 e), vì tài khoản nào là phải thu, phải trả thì đọc ở cột Nguồn ngày đến hạn. Chạy lệnh ngay sau khi deploy.
+
+Bản đọc Nguồn ngày đến hạn ở màn bút toán (TASK-1305) lên mà chưa chạy lệnh thì không dòng nào có ô Hạn thanh toán, kể cả dòng 131, 331. Ai lưu lại một bút toán đang có hạn trong lúc đó thì hạn đã lưu mất, và chạy lệnh sau không lấy lại được. Lệnh đã có từ bản US-13, nên ở môi trường đang chạy bản đó thì chạy lệnh **trước** khi deploy bản này.
 
 **Các lệnh bên dưới viết cho môi trường `dev`**, chạy trong `~/app` trên máy chủ dev. Ở môi trường khác thì thay những phần sau, các bước và kết quả in ra giữ nguyên:
 

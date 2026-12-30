@@ -1,9 +1,11 @@
 import {
   EApiErrorCode,
   EAuditAction,
+  EJournalEntryCopyKind,
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
+  EJournalIssueCode,
   EPermissionAction,
   IApiErrorDetail,
   ICreateJournalEntryInput,
@@ -45,8 +47,11 @@ import {
   TSavedEntry,
 } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
+import { hasHiddenLines } from './journal-entry.view';
 import { hidesPay, PAY_MONTH_SELECT, PAY_ORIGIN_SELECT, payMonthOf } from './journal-payroll.rules';
 import { JournalPostingService } from './journal-posting.service';
+import { composePaidIssue } from './payroll-import-paid.rules';
+import { PayrollImportPaidService } from './payroll-import-paid.service';
 import { PayrollImportPostingService } from './payroll-import-posting.service';
 import { PayrollImportStateService } from './payroll-import-state.service';
 
@@ -61,6 +66,10 @@ export interface IDraftRequest {
 }
 
 const isJournalIssue = (detail: IApiErrorDetail): detail is IJournalIssue => 'severity' in detail;
+
+const isPaidAlready = (error: unknown): boolean =>
+  error instanceof AppException &&
+  (error.details ?? []).some(({ code }) => code === EJournalIssueCode.EmployeePaidAlready);
 
 /** What came of the posting that was asked for, and what it told. */
 interface IPostOutcome {
@@ -90,6 +99,7 @@ export class JournalDraftService {
     private readonly deletion: JournalDraftDeletionService,
     private readonly payrollPosting: PayrollImportPostingService,
     private readonly payrollState: PayrollImportStateService,
+    private readonly payments: PayrollImportPaidService,
   ) {}
 
   async create(
@@ -117,9 +127,10 @@ export class JournalDraftService {
     const companyId = workingCompanyOf(user);
     const access = await this.readAccess(request, companyId, input.post === true);
     const actor: IDraftActor = { companyId, actorId: user.id, at: new Date() };
-    const saved = await this.save.inTransaction(audit, (tx) =>
-      this.updateInside(tx, actor, id, input),
-    );
+    const saved = await this.save.inTransaction(audit, async (tx) => {
+      await this.assertSeesEveryLine(tx, companyId, access, { id, version: input.version });
+      return this.updateInside(tx, actor, id, input);
+    });
     return this.answerSaved(audit, actor, access, saved, input);
   }
 
@@ -243,10 +254,12 @@ export class JournalDraftService {
         this.createInside(tx, actor, input, idempotencyKey),
       );
     } catch (error) {
-      // Two requests with the same key at once: the second one finds what the first made.
-      const made = isUniqueViolation(error)
-        ? await this.saveOverMade(audit, actor, input, idempotencyKey)
-        : null;
+      // Two requests with the same key at once: the second one finds what the first made, by that key
+      // or as the pay it may not make twice.
+      const made =
+        isUniqueViolation(error) || isPaidAlready(error)
+          ? await this.saveOverMade(audit, actor, input, idempotencyKey)
+          : null;
       if (made === null) throw error;
       return made;
     }
@@ -259,6 +272,7 @@ export class JournalDraftService {
     idempotencyKey: string | null,
   ): Promise<{ result: ISavedDraft; auditEntries: IAuditEntry[] }> {
     const payrollSourceMonth = await this.holdCopySource(tx, actor.companyId, input);
+    await this.assertPaidOnce(tx, actor.companyId, input);
     const prepared = await this.save.prepare(tx, actor.companyId, input, {
       entryId: null,
       origin: EJournalEntryOrigin.Manual,
@@ -427,6 +441,26 @@ export class JournalDraftService {
   }
 
   /**
+   * QT-59 d: the form of whoever may not see pay holds a total in place of the lines hidden from
+   * them, and saving it would lose those lines. A version never changes what it holds, and the save
+   * goes over the one it names: nothing is held here. Any other version is left for the save to tell.
+   */
+  private async assertSeesEveryLine(
+    tx: TTx,
+    companyId: string,
+    access: IJournalAccess,
+    { id, version }: IReadDraft,
+  ): Promise<void> {
+    if (seesPayroll(access)) {
+      return;
+    }
+    const draft = await this.read.findView(tx, companyId, id, { canSeePayroll: false });
+    if (draft !== null && draft.version === version && hasHiddenLines(draft)) {
+      throw journalEntryErrors.linesHidden();
+    }
+  }
+
+  /**
    * QT-77: a copy names an entry of the same company, and says which kind of copy it is. That entry
    * is held until the copy is saved: a draft deleted meanwhile would no longer tell what pay the copy
    * is about, which is the answer (`payMonthOf`).
@@ -461,6 +495,26 @@ export class JournalDraftService {
   }
 
   /**
+   * UC 4.16, 2i: "Lập lại bút toán đúng" pays nobody twice for a month. Another file may pay the
+   * employee since, someone may have made the entry again already, or it is back in the books from
+   * its reversal.
+   */
+  private async assertPaidOnce(
+    tx: TTx,
+    companyId: string,
+    { copiedFromEntryId, copyKind }: ICreateJournalEntryInput,
+  ): Promise<void> {
+    if (copiedFromEntryId === undefined || copyKind !== EJournalEntryCopyKind.Redo) {
+      return;
+    }
+    await this.payments.holdMonthOf(tx, companyId, copiedFromEntryId);
+    const paid = await this.payments.findOther(tx, companyId, copiedFromEntryId);
+    if (paid !== null) {
+      throw journalEntryErrors.invalid([composePaidIssue(paid)]);
+    }
+  }
+
+  /**
    * Why the conditional write touched no row: the draft was saved, posted or deleted since the page
    * read it, by whom and when (UC 4.2, MSG-CHUNG-02, 03, 10).
    */
@@ -484,14 +538,19 @@ export class JournalDraftService {
     draft: IReadDraft,
   ): Promise<IJournalNotice[]> {
     const { companyId, actorId } = actor;
-    // An entry never changes hands between imports: what is read here holds under the locks.
-    const row = await this.prisma.journalEntry.findFirst({
-      where: { id: draft.id, companyId },
-      select: { payrollImportId: true },
-    });
+    // An entry never changes hands between imports, nor what pay it is about: what is read here
+    // holds under the locks.
+    const [row, access] = await Promise.all([
+      this.prisma.journalEntry.findFirst({
+        where: { id: draft.id, companyId },
+        select: { payrollImportId: true, ...PAY_ORIGIN_SELECT },
+      }),
+      this.access.read(actorId, companyId),
+    ]);
     const payrollImportId = row?.payrollImportId ?? null;
     if (payrollImportId === null) {
-      return this.posting.post(companyId, draft, audit, actorId);
+      const isPayHidden = row !== null && hidesPay(row, { canSeePayroll: seesPayroll(access) });
+      return this.posting.post(companyId, { ...draft, isPayHidden }, audit, actorId);
     }
     await this.payrollPosting.postDraft(audit, actor, { ...draft, payrollImportId });
     return [];

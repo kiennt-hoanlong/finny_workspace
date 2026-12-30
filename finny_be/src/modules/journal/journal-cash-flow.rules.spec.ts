@@ -319,8 +319,9 @@ describe('groupCashFlowParts (data-design 3.6 step 3)', () => {
   it('keeps the indicator the author chose on a group still there (QT-79)', () => {
     const groups = groupCashFlowParts([classified(1, '6427', null)]);
     const [chosen] = applyCashFlowChoices(groups, [
-      { lineNo: 3, groupNo: 1, indicatorId: 'b03-07' },
-      { lineNo: 3, groupNo: 9, indicatorId: 'b03-02' },
+      { lineNo: 3, groupNo: 1, contraAccountText: '6427', indicatorId: 'b03-07' },
+      { lineNo: 3, groupNo: 9, contraAccountText: '331', indicatorId: 'b03-02' },
+      { lineNo: 1, groupNo: 1, contraAccountText: '6427', indicatorId: 'b03-02' },
     ]);
     expect(chosen).toMatchObject({
       classification: ECashFlowClassification.Classified,
@@ -330,9 +331,42 @@ describe('groupCashFlowParts (data-design 3.6 step 3)', () => {
     });
   });
 
+  it('leaves an indicator with the accounts it was chosen for, whatever their number now', () => {
+    const groups = groupCashFlowParts([
+      classified(1, '6427', 'b03-07'),
+      classified(2, '331', 'b03-02'),
+    ]);
+    const chosenFor = (groupNo: number, contraAccountText: string) =>
+      applyCashFlowChoices(groups, [
+        { lineNo: 3, groupNo, contraAccountText, indicatorId: 'b03-21' },
+      ]).map(({ indicatorId }) => indicatorId);
+
+    expect(chosenFor(2, '331')).toEqual(['b03-07', 'b03-21']);
+    // The form was shown them before the first line was added.
+    expect(chosenFor(1, '331')).toEqual(['b03-07', 'b03-21']);
+    expect(chosenFor(1, '133, 6427')).toEqual(['b03-07', 'b03-02']);
+  });
+
+  it('tells apart by their number the cash lines against the same accounts (QT-78 b)', () => {
+    const groups = groupCashFlowParts([
+      classified(1, '331', 'b03-02'),
+      { ...classified(2, '331', 'b03-02'), isInternal: true },
+    ]);
+    const chosenFor = (groupNo: number) =>
+      applyCashFlowChoices(groups, [
+        { lineNo: 3, groupNo, contraAccountText: '331', indicatorId: 'b03-21' },
+      ]).map(({ indicatorId }) => indicatorId);
+
+    expect(chosenFor(1)).toEqual(['b03-21', 'b03-02']);
+    expect(chosenFor(2)).toEqual(['b03-02', 'b03-21']);
+    expect(chosenFor(3)).toEqual(['b03-02', 'b03-02']);
+  });
+
   it('keeps "Không tính" chosen on a posted entry as the accountant chose it (QT-79)', () => {
     const groups = groupCashFlowParts([classified(1, '6427', 'b03-07')]);
-    const [chosen] = applyCashFlowChoices(groups, [{ lineNo: 3, groupNo: 1, indicatorId: null }]);
+    const [chosen] = applyCashFlowChoices(groups, [
+      { lineNo: 3, groupNo: 1, contraAccountText: '6427', indicatorId: null },
+    ]);
     expect(chosen).toMatchObject({
       classification: ECashFlowClassification.Excluded,
       indicatorId: null,

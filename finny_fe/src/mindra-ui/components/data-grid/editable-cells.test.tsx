@@ -277,6 +277,28 @@ describe('editable grid cells', () => {
     ]);
   });
 
+  it('describes a cell by the label under it, shown or being edited', async () => {
+    render(
+      <InTable>
+        <GridCustomEditCell display="Tiền phạt" label="Hạng mục" tag={<span>Không được trừ</span>}>
+          {() => <input aria-label="Hạng mục" />}
+        </GridCustomEditCell>
+        <GridCustomEditCell display="KT" label="Phòng ban" tag={null}>
+          {() => <input aria-label="Phòng ban" />}
+        </GridCustomEditCell>
+      </InTable>,
+    );
+
+    const cell = screen.getByRole('button', { name: 'Hạng mục: Tiền phạt' });
+    expect(cell).toHaveAccessibleDescription('Không được trừ');
+    expect(screen.getByRole('button', { name: /^Phòng ban/ })).not.toHaveAccessibleDescription();
+
+    await userEvent.click(cell);
+
+    expect(screen.getByRole('textbox', { name: 'Hạng mục' })).toBeInTheDocument();
+    expect(screen.getByText('Không được trừ')).toBeInTheDocument();
+  });
+
   it('says what is wrong with a cell in its name and its tooltip', () => {
     render(
       <InTable>

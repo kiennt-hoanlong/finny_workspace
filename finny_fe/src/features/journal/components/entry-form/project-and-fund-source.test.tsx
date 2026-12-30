@@ -53,6 +53,20 @@ const cashSource = {
   account: { id: 'a-1111', code: '1111', name: 'Tiền Việt Nam' },
 };
 
+/** Neither a fine nor what "Thi công" of Ocean Park costs is deductible. */
+const FINE = {
+  id: 'ei-fine',
+  code: 'CP099',
+  name: 'Tiền phạt',
+  parentId: null,
+  level: 1,
+  isDeductible: false,
+};
+const PROJECTS = accountingLookupsFixture.projects.map((project) => ({
+  ...project,
+  subItems: project.subItems.map((item) => ({ ...item, isDeductible: item.code !== 'HM02' })),
+}));
+
 /** The chart and the lists, and what each save sent. */
 const serve = () => {
   const sent: ICreateJournalEntryInput[] = [];
@@ -62,6 +76,8 @@ const serve = () => {
       HttpResponse.json({
         ...accountingLookupsFixture,
         cashSources: [...accountingLookupsFixture.cashSources, cashSource],
+        expenseItems: [...accountingLookupsFixture.expenseItems, FINE],
+        projects: PROJECTS,
       }),
     ),
     http.post('*/journal-entries', async ({ request }) => {
@@ -221,6 +237,63 @@ describe('"Dự án", "Hạng mục con" of a line (UC 4.2, field 7)', () => {
         'Hạng mục chi phí: Chi phí cho dự án · Dự án: Ocean Park · Hạng mục con: Thiết kế',
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe('"Không được trừ khi tính thuế" on a line (UC 4.2, field 8)', () => {
+  const TAG = 'Không được trừ khi tính thuế';
+  const getCell = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}:`) });
+
+  it('is under an expense item that is not deductible, as long as the line has it', async () => {
+    await renderForm();
+    await pickCell('Tài khoản dòng 1', '6427');
+
+    await pickCell('Hạng mục chi phí dòng 1', 'CP099');
+    expect(getCell('Hạng mục chi phí dòng 1')).toHaveAccessibleDescription(TAG);
+
+    await pickCell('Hạng mục chi phí dòng 1', 'CP012');
+    expect(screen.queryByText(TAG)).not.toBeInTheDocument();
+  });
+
+  it('goes by the sub-item for a cost of a project, and says nothing before one is chosen', async () => {
+    await renderForm();
+    await pickCell('Tài khoản dòng 1', '154');
+    await pickCell('Hạng mục chi phí dòng 1', 'CP-DUAN');
+    await choose('Dự án', 'DA001');
+    expect(screen.queryByText(TAG)).not.toBeInTheDocument();
+
+    await choose('Hạng mục con', 'HM02');
+    expect(getCell('Hạng mục chi phí dòng 1')).toHaveAccessibleDescription(TAG);
+
+    await choose('Hạng mục con', 'HM01');
+    expect(screen.queryByText(TAG)).not.toBeInTheDocument();
+  });
+
+  it('stands at the account of the side of a pair, and at the item in its details', async () => {
+    await renderForm();
+    await userEvent.click(screen.getByRole('radio', { name: 'Cặp Nợ Có' }));
+    await pickCell('Tài khoản Nợ dòng 1', '6427');
+    await pickCell('Tài khoản Có dòng 1', '1121');
+    await userEvent.click(screen.getByRole('button', { name: 'Chi tiết dòng 1' }));
+
+    await choose('Hạng mục chi phí', 'CP099');
+
+    expect(getCell('Tài khoản Nợ dòng 1')).toHaveAccessibleDescription(TAG);
+    expect(getCell('Tài khoản Có dòng 1')).not.toHaveAccessibleDescription();
+    const debit = screen.getByRole('region', { name: 'Chi tiết bên Nợ' });
+    expect(within(debit).getByText(TAG)).toBeInTheDocument();
+  });
+
+  it('stands at the account of a line of an entry in a foreign currency', async () => {
+    await renderForm();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Loại tiền' }));
+    await userEvent.click(screen.getByRole('option', { name: /USD/ }));
+    await pickCell('Tài khoản dòng 1', '6427');
+    await userEvent.click(screen.getByRole('button', { name: 'Chi tiết dòng 1' }));
+
+    await choose('Hạng mục chi phí', 'CP099');
+
+    expect(getCell('Tài khoản dòng 1')).toHaveAccessibleDescription(TAG);
   });
 });
 

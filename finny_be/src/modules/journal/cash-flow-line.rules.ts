@@ -5,8 +5,10 @@ import {
   ECashFlowSkipReason,
   EJournalEntryOrigin,
   EJournalEntryStatus,
+  getReportLineTitle,
   ICashFlowIndicatorChoice,
   ICashFlowLineRef,
+  ICodedRef,
 } from '@finny/shared';
 import { z } from 'zod';
 import { isPayrollLine } from './journal-payroll.rules';
@@ -55,6 +57,16 @@ export const findCashFlowEditRefusal = (facts: ICashFlowEditFacts): TCashFlowEdi
 export const canEditCashFlowLine = (
   facts: ICashFlowEditFacts & { companyIsActive: boolean },
 ): boolean => facts.companyIsActive && findCashFlowEditRefusal(facts) === null;
+
+/**
+ * An indicator as the screens name it, "02 Tiền chi trả cho người cung cấp" (design 4.2, 4.14):
+ * without the number its line has on the printed B03, "2. Tiền chi trả…".
+ */
+export const toIndicatorRef = ({ id, code, name }: ICodedRef): ICodedRef => ({
+  id,
+  code,
+  name: getReportLineTitle(name),
+});
 
 /** QT-79: an indicator goes with `CLASSIFIED` and with nothing else; "Không tính" has none. */
 export const isChoiceComplete = ({ classification, indicatorId }: ICashFlowIndicatorChoice) =>

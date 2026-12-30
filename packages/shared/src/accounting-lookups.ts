@@ -38,9 +38,14 @@ export interface IExpenseItemLookup extends ICodedRef {
   isDeductible: boolean;
 }
 
+export interface IProjectSubItemLookup extends ICodedRef {
+  /** Of its cost type, which says it for a line of "Chi phí cho dự án" (UC 4.2, field 8). */
+  isDeductible: boolean;
+}
+
 export interface IProjectLookup extends ICodedRef {
   /** "Hạng mục con" of the project. */
-  subItems: ICodedRef[];
+  subItems: IProjectSubItemLookup[];
 }
 
 /** "Chỉ tiêu lưu chuyển tiền": a line of the B03 statement (FIN-02 QT-90 b), as code and name. */

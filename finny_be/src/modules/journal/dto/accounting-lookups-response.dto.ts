@@ -10,6 +10,7 @@ import {
   IEmployeeLookup,
   IExpenseItemLookup,
   IProjectLookup,
+  IProjectSubItemLookup,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { UserRefResponseDto } from '../../partners/dto/user-ref-response.dto';
@@ -61,9 +62,17 @@ export class ExpenseItemLookupDto extends AccountingCodedRefDto implements IExpe
   isDeductible!: boolean;
 }
 
+export class ProjectSubItemLookupDto
+  extends AccountingCodedRefDto
+  implements IProjectSubItemLookup
+{
+  @ApiProperty({ description: 'Of its cost type' })
+  isDeductible!: boolean;
+}
+
 export class ProjectLookupDto extends AccountingCodedRefDto implements IProjectLookup {
-  @ApiProperty({ type: AccountingCodedRefDto, isArray: true })
-  subItems!: AccountingCodedRefDto[];
+  @ApiProperty({ type: ProjectSubItemLookupDto, isArray: true })
+  subItems!: ProjectSubItemLookupDto[];
 }
 
 export class CashFlowIndicatorLookupDto

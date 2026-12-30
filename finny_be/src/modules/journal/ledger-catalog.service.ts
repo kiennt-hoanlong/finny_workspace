@@ -1,4 +1,5 @@
 import {
+  EAccountDueDateSource,
   EAccountPostingBlock,
   EDepartmentStatus,
   EManualEntryControl,
@@ -99,6 +100,7 @@ const ACCOUNT_SELECT = {
   requiresExpenseItem: true,
   requiresCashSource: true,
   isForeignMonetaryItem: true,
+  dueDateSource: true,
 } satisfies Prisma.AccountSelect;
 
 type TAccountRow = Prisma.AccountGetPayload<{ select: typeof ACCOUNT_SELECT }>;
@@ -124,6 +126,7 @@ export interface IPostingAccount {
   requiresExpenseItem: boolean;
   requiresCashSource: boolean;
   isForeignMonetaryItem: boolean;
+  dueDateSource: EAccountDueDateSource | null;
 }
 
 /** The ids the lines of one entry name, each list without repeats. */
@@ -181,6 +184,8 @@ export interface ILineProjectSubItem {
   status: CatalogStatus;
   /** Its cost type stopped: not named anew until it has another (FIN-02 4.15 1g). */
   costTypeStatus: ExpenseItemStatus;
+  /** Of its cost type. */
+  isDeductible: boolean;
 }
 
 export interface ILineCashSource {
@@ -447,6 +452,7 @@ export class LedgerCatalogService {
             requiresExpenseItem: account.requiresExpenseItem,
             requiresCashSource: account.requiresCashSource,
             isForeignMonetaryItem: account.isForeignMonetaryItem,
+            dueDateSource: account.dueDateSource,
           },
         ]),
     );
@@ -500,7 +506,7 @@ export class LedgerCatalogService {
             projectId: true,
             code: true,
             status: true,
-            costType: { select: { status: true } },
+            costType: { select: { status: true, isDeductible: true } },
           },
         }),
         tx.cashSource.findMany({
@@ -524,6 +530,7 @@ export class LedgerCatalogService {
         projectSubItems.map(({ costType, ...subItem }) => ({
           ...subItem,
           costTypeStatus: costType.status,
+          isDeductible: costType.isDeductible,
         })),
       ),
       cashSources: byId(cashSources),

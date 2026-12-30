@@ -278,6 +278,29 @@ describe('Journal entries: a reversal amended or cancelled (e2e)', () => {
       },
     );
 
+    it('is moved past a due date it took over, but not past one typed on it (9j)', async () => {
+      const lines = consultingLines(books).map((line) =>
+        line.partnerId === null ? line : { ...line, dueDate: '2027-02-08' },
+      );
+      const reversal = await reverse(await postEntry(lines));
+
+      const { entry } = await amendAs(reversal, {
+        postingDate: '2027-02-10',
+        documentDate: '2027-02-10',
+      });
+      expect(entry.lines.map(({ dueDate }) => dueDate)).toEqual([null, null, '2027-02-08']);
+
+      const typed = sentBack(entry).lines.map((line) =>
+        line.dueDate === null ? line : { ...line, dueDate: '2027-02-09' },
+      );
+      expect(await issuesOf(entry, { lines: typed })).toEqual([
+        expect.objectContaining({
+          code: EJournalIssueCode.LineDueDateBeforeDocumentDate,
+          lineNo: 3,
+        }),
+      ]);
+    });
+
     it('keeps a file as the basis it was attached as; one is replaced, the last not taken away', async () => {
       const reversal = await reverse(await postEntry(consultingLines(books)));
       const [basis] = reversal.attachments;

@@ -207,6 +207,12 @@ export const EJournalIssueCode = {
    */
   RestatedYearNotIssued: 'RESTATED_YEAR_NOT_ISSUED',
   /**
+   * UC 4.16, 2i: "Lập lại bút toán đúng" of the pay of somebody who has another for the month, a draft
+   * or an entry in the books. `params.employeeCode`: `null` when the caller may not see pay (QT-59 d);
+   * `params.salaryMonth`, `YYYY-MM`.
+   */
+  EmployeePaidAlready: 'EMPLOYEE_PAID_ALREADY',
+  /**
    * `params.accountCode`, `params.reason`: an `EAccountPostingBlock`. `params.substituteCode`: the
    * account below it to choose instead, `null` when there is none (MSG-CHUNG-54).
    */
@@ -275,6 +281,12 @@ export const EJournalBlockerCode = {
    * `YYYY-MM`.
    */
   OriginalImportCancelled: 'ORIGINAL_IMPORT_CANCELLED',
+  /**
+   * Only for cancelling a reversal: its original is the pay of somebody who has another for the month
+   * since, a draft or an entry in the books. `params.entryNumber`: the original;
+   * `params.salaryMonth`, `YYYY-MM`.
+   */
+  OriginalPaidAgain: 'ORIGINAL_PAID_AGAIN',
   /** UC 4.5 4c, at `postingDate`. `params.fiscalYear`: the year of the entry; `params.date`. */
   PostingDateOtherFiscalYear: 'POSTING_DATE_OTHER_FISCAL_YEAR',
   /**

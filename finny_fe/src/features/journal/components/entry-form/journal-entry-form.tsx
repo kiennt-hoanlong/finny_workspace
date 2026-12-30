@@ -163,16 +163,16 @@ export const JournalEntryForm = <TIntent extends string>({
     await form.handleSubmit(async () => {
       if (!isExtraRight || lacksBasis) return;
       await foreign.settle();
-      const terms = await dueDates.settle();
+      const dueDateFacts = await dueDates.settle();
       // The form can be left while the save waits; what was filled in meanwhile is checked too.
-      if (terms === null || !isMounted() || !(await form.trigger())) return;
+      if (dueDateFacts === null || !isMounted() || !(await form.trigger())) return;
       const typed = form.getValues();
       // Only the rows of the way chosen are sent, so only those are moved up.
       const rows =
         typed.inputMode === EJournalEntryInputMode.Pair
           ? { pairs: pairs.compact() }
           : { lines: lines.compact() };
-      const filled = fillInDueDates({ ...typed, ...rows }, terms);
+      const filled = fillInDueDates({ ...typed, ...rows }, dueDateFacts);
       onSave(toJournalEntryInput(filled, extras), intent, release);
     })();
   };

@@ -56,6 +56,7 @@ const REFERENCES: ILineReferences = {
     code: 'HM01',
     status: CatalogStatus.ACTIVE,
     costTypeStatus: ExpenseItemStatus.ACTIVE,
+    isDeductible: true,
   }),
   cashSources: byId({
     id: 'fund',
@@ -106,25 +107,22 @@ describe('isCopyAllowed (QT-77)', () => {
     },
   );
 
-  it('makes an entry again only once it was reversed or cancelled', () => {
-    expect(isCopyAllowed(Redo, source(Reversed))).toBe(true);
-    expect(isCopyAllowed(Redo, source(Cancelled))).toBe(true);
-    expect(isCopyAllowed(Redo, source(Posted))).toBe(false);
-    expect(isCopyAllowed(Redo, source(Draft))).toBe(false);
-  });
-
-  it('makes one of a payroll import again as any other (UC 4.16)', () => {
-    const { PayrollImport } = EJournalEntryOrigin;
-    expect(isCopyAllowed(Redo, source(Cancelled, { origin: PayrollImport }))).toBe(true);
-    expect(isCopyAllowed(Redo, source(Posted, { origin: PayrollImport }))).toBe(false);
-  });
+  it.each([EJournalEntryOrigin.Manual, EJournalEntryOrigin.PayrollImport])(
+    'makes an entry of %s again only once it was reversed (UC 4.7, 9a, 9f)',
+    (origin) => {
+      const canRedo = [Draft, Posted, Reversed, Cancelled].filter((status) =>
+        isCopyAllowed(Redo, source(status, { origin })),
+      );
+      expect(canRedo).toEqual([Reversed]);
+    },
+  );
 
   it('copies neither a reversal nor an entry of a source document', () => {
     expect(isCopyAllowed(Duplicate, source(Posted, { kind: EJournalEntryKind.Reversal }))).toBe(
       false,
     );
     expect(
-      isCopyAllowed(Redo, source(Cancelled, { origin: EJournalEntryOrigin.SourceDocument })),
+      isCopyAllowed(Redo, source(Reversed, { origin: EJournalEntryOrigin.SourceDocument })),
     ).toBe(false);
   });
 });

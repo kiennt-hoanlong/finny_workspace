@@ -41,6 +41,7 @@ import { findBookRateOverrides } from './journal-book-rate.rules';
 import { movesSameMoney } from './journal-cash-flow.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { JournalCorrectionRepeatService } from './journal-correction-repeat.service';
+import { findDeductible } from './journal-deductible.rules';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
 import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { IPreparedEntry, JournalEntryCheckService } from './journal-entry-check.service';
@@ -67,6 +68,7 @@ import { LedgerBalanceService } from './ledger-balance.service';
 import { IPostingAccount, IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
 import { findKeptEarlyDueLines, inFormOrder } from './misa-version-edit.rules';
+import { PayrollImportPaidService } from './payroll-import-paid.service';
 import { PayrollImportStateService } from './payroll-import-state.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { uniqueIds } from './unique-ids';
@@ -132,6 +134,7 @@ export class JournalAmendService {
     private readonly reads: JournalEntryReadService,
     private readonly suggestionStats: PostingSuggestionStatsService,
     private readonly payrollImports: PayrollImportStateService,
+    private readonly payments: PayrollImportPaidService,
     private readonly postingNames: EmployeePostingNameService,
     private readonly reversals: JournalReversalService,
   ) {}
@@ -336,11 +339,17 @@ export class JournalAmendService {
   ): Promise<IAuditEntry[]> {
     const { companyId } = actor;
     const { version } = input;
+    await this.payrollImports.holdOf(tx, companyId, id);
     const entry = await this.lockEntry(tx, companyId, id);
     if (isSameCancellation(entry, actor.actorId, input)) {
       return [];
     }
     await this.changes.assertUnchanged(tx, entry, version, actor.actorId);
+    // The month of the pay a reversal gives back, before the period of the reversal, which is no
+    // earlier: oldest first, as everyone holds them.
+    if (entry.reversesEntry !== null) {
+      await this.payments.holdMonthOf(tx, companyId, entry.reversesEntry.id);
+    }
     const [period] = await this.catalog.lockPeriods(tx, companyId, [entry.periodId]);
     const facts = await this.amendCheck.readFacts(tx, companyId, entry, period ?? null);
     const blockers = findCancelBlockers(facts);
@@ -510,9 +519,12 @@ export class JournalAmendService {
       lockPeriodIds: [entry.periodId],
       attachedFileCount: candidate.attachments.length,
     });
+    const isReversal = entry.kind === EJournalEntryKind.Reversal;
     const found = findAmendIssues(prepared.issues, {
-      isReversal: entry.kind === EJournalEntryKind.Reversal,
-      keptEarlyDueLines: findKeptEarlyDueLines(prepared.lines, toEntryInput(entry)),
+      isReversal,
+      keptEarlyDueLines: findKeptEarlyDueLines(prepared.lines, toEntryInput(entry), {
+        isReversal,
+      }),
     });
     const issues = mergeAmendIssues(limits, found);
     if (issues.length > 0) {
@@ -563,7 +575,7 @@ export class JournalAmendService {
       select: { id: true, lineNo: true },
     });
     const idByNo = new Map(written.map(({ id, lineNo }) => [lineNo, id]));
-    const { partners, expenseItems } = prepared.references;
+    const { partners } = prepared.references;
     const nameChanges = await this.postingNames.findLastChanges(
       tx,
       prepared.lines.map(({ employeeId }) => employeeId),
@@ -573,16 +585,18 @@ export class JournalAmendService {
       const lineId = idByNo.get(line.lineNo);
       if (lineId === undefined) continue;
       const isNewPartner = old === undefined || old.partnerId !== line.partnerId;
-      const isNewItem = old === undefined || old.expenseItemId !== line.expenseItemId;
+      const isNewItem =
+        old === undefined ||
+        old.expenseItemId !== line.expenseItemId ||
+        old.projectItemId !== line.projectItemId;
       const isNewEmployee = old === undefined || old.employeeId !== line.employeeId;
       if (!isNewPartner && !isNewItem && !isNewEmployee) continue;
       const partner = line.partnerId === null ? undefined : partners.get(line.partnerId);
-      const item = line.expenseItemId === null ? undefined : expenseItems.get(line.expenseItemId);
       await tx.journalEntryLine.update({
         where: { id: lineId },
         data: {
           ...(isNewPartner ? { partnerCodeAtPosting: partner?.code ?? null } : {}),
-          ...(isNewItem ? { deductibleAtPosting: item?.isDeductible ?? null } : {}),
+          ...(isNewItem ? { deductibleAtPosting: findDeductible(line, prepared.references) } : {}),
           ...(isNewEmployee
             ? {
                 employeeNameLogSeq:

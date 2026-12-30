@@ -1,4 +1,4 @@
-import { EJournalEntryInputMode } from '@finny/shared';
+import { EAccountDueDateSource, EJournalEntryInputMode } from '@finny/shared';
 
 import { EMPTY_ENTRY_LINE, EMPTY_ENTRY_PAIR } from '../../form-schemas';
 import {
@@ -12,6 +12,7 @@ import {
 import type { ICodedRef } from '@finny/shared';
 
 import type { TEntryLineFormValues } from '../../form-schemas';
+import type { TDueDateSourceOf } from './due-date';
 
 const PAYABLE = { id: 'a-331', code: '331', name: 'Phải trả người bán' };
 const RECEIVABLE = { id: 'a-1311', code: '1311', name: 'Phải thu khách hàng' };
@@ -36,6 +37,16 @@ const TERMS = [
 ];
 const DAY = '2027-01-12';
 
+const SOURCES = new Map<string, EAccountDueDateSource | null>([
+  [PAYABLE.id, EAccountDueDateSource.PaymentTermPayable],
+  [RECEIVABLE.id, EAccountDueDateSource.PaymentTermReceivable],
+  [OTHER_PAYABLE.id, EAccountDueDateSource.PaymentTermManual],
+  [RENT.id, null],
+]);
+const sourceOf: TDueDateSourceOf = (id) => (id === null ? null : (SOURCES.get(id) ?? null));
+/** While the chart is not read. */
+const unread: TDueDateSourceOf = (id) => (id === null ? null : undefined);
+
 const makeLine = (patch: Partial<TEntryLineFormValues>): TEntryLineFormValues => ({
   ...EMPTY_ENTRY_LINE,
   account: PAYABLE,
@@ -54,7 +65,9 @@ const makeRows = (lines: TEntryLineFormValues[], documentDate: string | null = D
 });
 
 const getDueDates = (lines: TEntryLineFormValues[], documentDate?: string | null, terms = TERMS) =>
-  fillInDueDates(makeRows(lines, documentDate), terms).lines.map(({ dueDate }) => dueDate);
+  fillInDueDates(makeRows(lines, documentDate), { sourceOf, terms }).lines.map(
+    ({ dueDate }) => dueDate,
+  );
 
 describe('fillInDueDates (UC 4.2, field 16)', () => {
   it('fills in the document date plus the days of credit of the side the account is on', () => {
@@ -111,6 +124,23 @@ describe('fillInDueDates (UC 4.2, field 16)', () => {
     ]);
   });
 
+  it('goes by where FIN-02 says it comes from, not by the number of the account', () => {
+    const paid = { ...OTHER_PAYABLE, id: 'a-3389', code: '3389' };
+    SOURCES.set(paid.id, EAccountDueDateSource.PaymentTermPayable);
+
+    expect(getDueDates([makeLine({ account: paid })])).toEqual(['2027-02-26']);
+  });
+
+  it('takes nothing away while the chart is not read', () => {
+    const rows = makeRows([makeLine({}), makeDatedLine('2027-02-26')], '2027-01-20');
+    const facts = { sourceOf: unread, terms: TERMS };
+
+    expect(fillInDueDates(rows, facts).lines.map(({ dueDate }) => dueDate)).toEqual([
+      null,
+      '2027-02-26',
+    ]);
+  });
+
   it('takes nothing away while the days of credit are not known', () => {
     const lines = [makeLine({}), makeDatedLine('2027-02-26'), makeDatedLine('2027-04-30')];
 
@@ -127,7 +157,8 @@ describe('fillInDueDates (UC 4.2, field 16)', () => {
       credit: side,
     };
 
-    const [filled] = fillInDueDates({ ...makeRows([]), pairs: [pair] }, TERMS).pairs;
+    const rows = { ...makeRows([]), pairs: [pair] };
+    const [filled] = fillInDueDates(rows, { sourceOf, terms: TERMS }).pairs;
 
     expect(filled?.debit.dueDate).toBe('2027-01-27');
     expect(filled?.credit.dueDate).toBe('2027-02-26');
@@ -136,7 +167,7 @@ describe('fillInDueDates (UC 4.2, field 16)', () => {
 
 describe('listTermPartners', () => {
   const list = (lines: TEntryLineFormValues[], documentDate?: string) =>
-    listTermPartners(makeRows(lines, documentDate));
+    listTermPartners(makeRows(lines, documentDate), sourceOf);
 
   it('names each partner the due dates wait for once, in one order', () => {
     const lines = [makeLine({ partner: MINH_AN }), makeLine({}), makeLine({ account: RECEIVABLE })];
@@ -157,6 +188,12 @@ describe('listTermPartners', () => {
     expect(list([makeDatedLine('2027-02-26', { account: RENT })])).toEqual(['p-1']);
   });
 
+  it('names those of any account until the chart is read', () => {
+    const lines = [makeLine({ account: RENT }), makeLine({ account: null, partner: MINH_AN })];
+
+    expect(listTermPartners(makeRows(lines), unread)).toEqual(['p-1']);
+  });
+
   it('names those of both sides of a pair', () => {
     const makeSide = (partner: ICodedRef) => ({ ...EMPTY_ENTRY_PAIR.debit, partner });
     const pair = {
@@ -167,7 +204,7 @@ describe('listTermPartners', () => {
       credit: makeSide(SONG_HONG),
     };
 
-    expect(listTermPartners({ ...makeRows([]), pairs: [pair] })).toEqual(['p-1', 'p-2']);
+    expect(listTermPartners({ ...makeRows([]), pairs: [pair] }, sourceOf)).toEqual(['p-1', 'p-2']);
   });
 });
 
@@ -175,12 +212,30 @@ describe('listUnsureRows', () => {
   const LINE = EJournalEntryInputMode.Line;
   const changed = makeDatedLine('2027-02-26', { partner: MINH_AN });
   const list = (lines: TEntryLineFormValues[], terms = TERMS) =>
-    listUnsureRows({ ...makeRows(lines), inputMode: LINE }, terms);
+    listUnsureRows({ ...makeRows(lines), inputMode: LINE }, { sourceOf, terms });
 
   it('names a changed row while the days of credit it was dated with are not known', () => {
     expect(list([makeLine({}), changed], [])).toEqual([1]);
     expect(list([makeLine({}), changed], TERMS.slice(1))).toEqual([1]);
     expect(list([makeLine({}), changed], TERMS.slice(0, 1))).toEqual([]);
+  });
+
+  it('names every row that may have a payment term, until the chart is read', () => {
+    const ofNobody = getDueDateBasis({ partner: null }, PAYABLE, DAY);
+    const rows = [
+      changed,
+      // Filled in by nobody yet: a row just typed, or copied.
+      makeLine({}),
+      makeDatedLine(null, { partner: MINH_AN }),
+      makeDatedLine(null, { dueDateBasis: ofNobody }),
+      // Known all the same: typed before the row had a partner, none to be dated for, as it was.
+      makeDatedLine('2027-04-30', { dueDateBasis: ofNobody }),
+      makeLine({ partner: null }),
+      makeDatedLine('2027-02-26'),
+    ];
+    const facts = { sourceOf: unread, terms: TERMS };
+
+    expect(listUnsureRows({ ...makeRows(rows), inputMode: LINE }, facts)).toEqual([0, 1, 2, 3]);
   });
 
   it('names none that is as it was dated, has no due date, or never had a term', () => {
@@ -211,8 +266,10 @@ describe('listUnsureRows', () => {
     };
     const rows = { ...makeRows([changed]), pairs: [EMPTY_ENTRY_PAIR, EMPTY_ENTRY_PAIR, pair] };
 
-    expect(listUnsureRows({ ...rows, inputMode: EJournalEntryInputMode.Pair }, [])).toEqual([2]);
-    expect(listUnsureRows({ ...rows, inputMode: LINE }, [])).toEqual([0]);
+    const facts = { sourceOf, terms: [] };
+
+    expect(listUnsureRows({ ...rows, inputMode: EJournalEntryInputMode.Pair }, facts)).toEqual([2]);
+    expect(listUnsureRows({ ...rows, inputMode: LINE }, facts)).toEqual([0]);
   });
 });
 

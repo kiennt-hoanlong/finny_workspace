@@ -73,6 +73,14 @@ export const journalEntryErrors = {
       'A draft of a payroll import goes with its import',
     ),
 
+  /** Whoever would put a total in place of the lines hidden from them (`hasHiddenLines`). */
+  linesHidden: (): AppException =>
+    new AppException(
+      HttpStatus.FORBIDDEN,
+      EApiErrorCode.PermissionDenied,
+      'The entry has lines you may not see',
+    ),
+
   /** UC 4.2 step 9: every issue of severity ERROR, all at once. */
   invalid: (issues: IJournalIssue[]): AppException =>
     new AppException(

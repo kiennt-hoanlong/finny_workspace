@@ -90,6 +90,22 @@ describe('JournalEntryDetail', () => {
     expect(screen.getByText('Tổng Nợ bằng tổng Có')).toBeInTheDocument();
   });
 
+  it('says of a line that its cost is not deductible (FIN-02, "Dấu được trừ")', () => {
+    const [rent, ...others] = postedJournalEntryDetailFixture.lines;
+    if (!rent) throw new Error('the fixture has lines');
+    renderDetail({
+      ...postedJournalEntryDetailFixture,
+      lines: [{ ...rent, isDeductible: false }, ...others],
+    });
+
+    const tag = 'Không được trừ khi tính thuế';
+    const [first, second] = [1, 2].map((row) =>
+      within(nth(within(linesTable()).getAllByRole('row'), row)),
+    );
+    expect(first?.getByText(tag)).toBeInTheDocument();
+    expect(second?.queryByText(tag)).not.toBeInTheDocument();
+  });
+
   it('sits under the payroll import that made it, a way back to it (UC 4.16, 5d)', () => {
     renderDetail({
       ...journalEntryDetailFixture,

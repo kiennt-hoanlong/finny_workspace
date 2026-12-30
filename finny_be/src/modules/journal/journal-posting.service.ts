@@ -5,6 +5,7 @@ import {
   ECompanyRole,
   ECompanyStatus,
   EDocumentNumberSource,
+  EJournalEntryCopyKind,
   EJournalEntryKind,
   EJournalEntryStatus,
   EJournalIssueSeverity,
@@ -21,6 +22,7 @@ import { IAuditEntry } from '../audit-log/audit-log.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
+import { findDeductible } from './journal-deductible.rules';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
 import { mergeDocumentInfoIssues } from './journal-entry-draft.rules';
 import {
@@ -50,6 +52,9 @@ import {
   LedgerCatalogService,
 } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
+import { composePaidIssue } from './payroll-import-paid.rules';
+import { PayrollImportPaidService } from './payroll-import-paid.service';
+import { maskDraftIssues } from './payroll-import-posting.rules';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { uniqueIds } from './unique-ids';
 
@@ -60,6 +65,14 @@ export interface IPostingActor {
   companyId: string;
   actorId: string;
   at: Date;
+}
+
+/** A draft to post, at the version its page read. */
+export interface IDraftToPost {
+  id: string;
+  version: number;
+  /** It says of someone's pay what whoever posts it may not see (`hidesPay`, QT-59 d). */
+  isPayHidden: boolean;
 }
 
 /** What the catalogues said of the entry under the locks of step 3. */
@@ -115,12 +128,13 @@ export class JournalPostingService {
     private readonly reversalNotice: JournalReversalNoticeService,
     private readonly postingNames: EmployeePostingNameService,
     private readonly restatement: JournalRestatementService,
+    private readonly payments: PayrollImportPaidService,
   ) {}
 
   /** The posting itself: route 2.1, and the second transaction of "Lưu và ghi sổ" (5.3). */
   async post(
     companyId: string,
-    ask: { id: string; version: number },
+    ask: IDraftToPost,
     audit: IAuditContext,
     actorId: string,
   ): Promise<IJournalNotice[]> {
@@ -141,14 +155,15 @@ export class JournalPostingService {
     reversal: { id: string; version: number },
     original: IReversedOriginal,
   ): Promise<IPostingOutcome> {
-    return this.postLocked(tx, actor, reversal, original);
+    // Reversing takes the right to post, which only the accountants hold: they see pay.
+    return this.postLocked(tx, actor, { ...reversal, isPayHidden: false }, original);
   }
 
   /** `original`: the one a reversal turns around; `null` for any other entry. */
   private async postLocked(
     tx: TTx,
     actor: IPostingActor,
-    ask: { id: string; version: number },
+    { isPayHidden, ...ask }: IDraftToPost,
     original: IReversedOriginal | null,
   ): Promise<IPostingOutcome> {
     // Step 1: the entry row FOR UPDATE before any of its lines is read.
@@ -164,9 +179,14 @@ export class JournalPostingService {
     await this.assertCompanyCanPost(tx, actor.companyId);
     const facts = await this.lockCatalogues(tx, actor.companyId, entry);
     // Step 4: every issue at once.
-    const issues = await this.findIssues(tx, actor.companyId, entry, facts, original !== null);
+    const issues = sortJournalIssues([
+      ...(await this.findIssues(tx, actor.companyId, entry, facts, original !== null)),
+      ...(await this.findPaidIssues(tx, entry)),
+    ]);
     if (issues.length > 0) {
-      throw journalEntryErrors.postBlocked(issues);
+      throw journalEntryErrors.postBlocked(
+        maskDraftIssues(issues, { canSeePayroll: !isPayHidden }),
+      );
     }
     const numbers = await this.giveNumbers(tx, actor, entry, facts.numbering);
     // Step 7: what the line pointed to when it was posted, kept for good.
@@ -469,6 +489,22 @@ export class JournalPostingService {
     );
   }
 
+  /**
+   * UC 4.16, 2i, for "Lập lại bút toán đúng": asked when it is saved, and here again. Of two saved
+   * before that was asked, neither is posted while the other is there. Nothing is held for it: this
+   * draft itself keeps anyone from paying the month once more.
+   */
+  private async findPaidIssues(
+    tx: TTx,
+    { id, companyId, copyKind }: TSavedEntry,
+  ): Promise<IJournalIssue[]> {
+    const paid =
+      copyKind === EJournalEntryCopyKind.Redo
+        ? await this.payments.findOther(tx, companyId, id, { exceptId: id })
+        : null;
+    return paid === null ? [] : [composePaidIssue(paid)];
+  }
+
   /** Steps 5 and 6: the document number (QT-10), then the entry number (D-04). */
   private async giveNumbers(
     tx: TTx,
@@ -553,7 +589,7 @@ export class JournalPostingService {
         where: { id: line.id },
         data: {
           partnerCodeAtPosting: partner?.code ?? null,
-          deductibleAtPosting: item?.isDeductible ?? null,
+          deductibleAtPosting: findDeductible(line, references),
           employeeNameLogSeq: nameLogSeq ?? null,
         },
       });

@@ -1,8 +1,8 @@
-import { PROJECT_COST_ITEM_CODE } from '@finny/shared';
+import { dueDateCreditDaysField, hasDueDateField, PROJECT_COST_ITEM_CODE } from '@finny/shared';
 
 import { readIsoDate } from '@mindra-ui';
 
-import type { IAccountView, ICodedRef } from '@finny/shared';
+import type { EAccountDueDateSource, IAccountView, ICodedRef } from '@finny/shared';
 
 import type { TEntrySideFormValues } from '../../form-schemas';
 
@@ -43,7 +43,8 @@ const takesExpenseItem = (account: IAccountView): boolean =>
 
 /**
  * QT-12 to QT-14a: who the amount is of is a partner or an employee, so an account that tracks
- * partners takes both; the due date goes with them. A row without an account uses nothing yet.
+ * partners takes both. The due date goes by a source of its own: 411 has partners and no due date,
+ * 1282 a due date and no partner. A row without an account uses nothing yet.
  */
 export const getLineUsage = (account: IAccountView | undefined): ILineUsage =>
   account
@@ -53,7 +54,7 @@ export const getLineUsage = (account: IAccountView | undefined): ILineUsage =>
         department: account.requiresDepartment,
         expenseItem: takesExpenseItem(account),
         fundSource: account.requiresCashSource,
-        dueDate: account.tracksPartner,
+        dueDate: hasDueDateField(account.dueDateSource),
       }
     : NO_USAGE;
 
@@ -99,11 +100,6 @@ export const keepUsedBoxes = <TLine extends TEntrySideFormValues>(
     dueDateBasis: usage.dueDate ? line.dueDateBasis : null,
   });
 
-/** Accounts whose due date is filled from the days of credit of the partner (Bảng 4.2b row 16). */
-export const RECEIVABLE_PREFIX = '131';
-/** Accounts payable to suppliers. */
-export const PAYABLE_PREFIX = '331';
-
 interface ICreditDays {
   receivableCreditDays: number | null;
   payableCreditDays: number | null;
@@ -116,21 +112,18 @@ const addDays = (day: string, days: number): string => {
 };
 
 /**
- * The due date a partner brings to a row of 131 or 331: the document date plus the days the
- * partner is given. `null` without a real document date, where the partner sets no term, or the row
- * is of another account.
+ * The due date a partner brings to a row whose account auto-fills from credit days: the document
+ * date plus the days the partner is given. `null` for manual, no source, no term, or without a real
+ * document date.
  */
 export const getDueDateOfPartner = (
-  accountCode: string,
+  dueDateSource: EAccountDueDateSource | null,
   documentDate: string | null,
   partner: ICreditDays,
 ): string | null => {
-  const getDays = (): number | null => {
-    if (accountCode.startsWith(RECEIVABLE_PREFIX)) return partner.receivableCreditDays;
-    if (accountCode.startsWith(PAYABLE_PREFIX)) return partner.payableCreditDays;
-    return null;
-  };
-  const days = getDays();
+  const field = dueDateCreditDaysField(dueDateSource);
+  if (field === null) return null;
+  const days = partner[field];
   const firstDay = readIsoDate(documentDate);
   return firstDay === null || days === null ? null : addDays(firstDay, days);
 };

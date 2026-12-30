@@ -5,6 +5,7 @@ import {
   EDocumentNumberSource,
   EJournalEntryKind,
   EJournalEntryStatus,
+  findChosenCashLine,
   IJournalEntryInput,
   IJournalNotice,
 } from '@finny/shared';
@@ -49,12 +50,39 @@ const POSTED_NUMBER_SELECT = {
 
 type TPostedNumber = Prisma.JournalEntryGetPayload<{ select: typeof POSTED_NUMBER_SELECT }>;
 
-/** The indicators chosen by hand, in whatever order they come. */
-const composeChoices = (choices: readonly ICashFlowChoice[]): string =>
-  choices
-    .map(({ lineNo, groupNo, indicatorId }) => `${lineNo} ${groupNo} ${indicatorId}`)
-    .sort()
-    .join();
+const SAVED_CASH_LINE_SELECT = {
+  groupNo: true,
+  contraAccountText: true,
+  indicatorId: true,
+  source: true,
+  journalLine: { select: { lineNo: true } },
+} satisfies Prisma.CashFlowLineSelect;
+
+type TSavedCashLine = Prisma.CashFlowLineGetPayload<{ select: typeof SAVED_CASH_LINE_SELECT }>;
+
+/** Whether the indicators chosen by hand, as a save left them, are those sent, in any order. */
+const areChoicesOf = (
+  cashLines: readonly TSavedCashLine[],
+  choices: readonly ICashFlowChoice[],
+): boolean => {
+  const composeText = (chosen: readonly (TSavedCashLine | undefined)[]): string =>
+    chosen
+      .flatMap((cashLine) =>
+        cashLine === undefined
+          ? []
+          : [`${cashLine.journalLine.lineNo} ${cashLine.groupNo} ${cashLine.indicatorId}`],
+      )
+      .sort()
+      .join();
+  const sent = choices.map((choice) => {
+    const ofLine = cashLines.filter(({ journalLine }) => journalLine.lineNo === choice.lineNo);
+    const cashLine = findChosenCashLine(ofLine, choice);
+    // One the save found no cash line for was dropped then.
+    return cashLine && { ...cashLine, indicatorId: choice.indicatorId };
+  });
+  const saved = cashLines.filter(({ source }) => source === ECashFlowIndicatorSource.Accountant);
+  return composeText(saved) === composeText(sent);
+};
 
 /** A draft as a save leaves it, or as the same save sent again finds it. */
 export interface ISavedDraft {
@@ -100,10 +128,7 @@ export class JournalDraftRepeatService {
       where: { id, companyId, updatedById: actorId, kind: EJournalEntryKind.Normal },
       select: {
         ...SAVED_DRAFT_SELECT,
-        cashFlowLines: {
-          where: { source: ECashFlowIndicatorSource.Accountant },
-          select: { groupNo: true, indicatorId: true, journalLine: { select: { lineNo: true } } },
-        },
+        cashFlowLines: { select: SAVED_CASH_LINE_SELECT },
       },
     });
     if (saved === null) {
@@ -114,12 +139,8 @@ export class JournalDraftRepeatService {
       return null;
     }
     const { cashFlowOverrides: choices } = input;
-    const savedChoices = saved.cashFlowLines.map(({ journalLine, ...choice }) => ({
-      ...choice,
-      ...journalLine,
-    }));
     const isChosenOnBooks = isPosted && choices.length === 0;
-    if (!isChosenOnBooks && composeChoices(savedChoices) !== composeChoices(choices)) {
+    if (!isChosenOnBooks && !areChoicesOf(saved.cashFlowLines, choices)) {
       return null;
     }
     const prepared = await this.save.compose(tx, companyId, input, {

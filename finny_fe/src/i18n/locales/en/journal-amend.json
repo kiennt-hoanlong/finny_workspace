@@ -31,6 +31,7 @@
     "LINE_REFERENCED": "Another module uses a line of this entry, so you cannot {{verb}}",
     "ORIGINAL_NUMBER_TAKEN": "Document number {{documentNumber}} of the original entry {{entryNumber}} is now used by entry {{holderNumber}}, so the reversal cannot be cancelled. Cancel entry {{holderNumber}}, then cancel the reversal again",
     "ORIGINAL_IMPORT_CANCELLED": "The original entry {{entryNumber}} belongs to the payroll import of {{period}}, which was cancelled, so the reversal cannot be cancelled. Import the payroll file of {{period}} again if it still has to be recorded",
+    "ORIGINAL_PAID_AGAIN": "The employee of the original entry {{entryNumber}} has another payroll entry for {{period}}, so the reversal cannot be cancelled. Delete or cancel that payroll entry, then cancel the reversal again",
     "unknown": "You cannot {{verb}} right now. Reload the page and try again"
   },
   "undone": {

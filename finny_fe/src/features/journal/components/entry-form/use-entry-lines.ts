@@ -5,7 +5,7 @@ import { EMPTY_ENTRY_LINE } from '../../form-schemas';
 import { getDueDateBasis, noteTypedDueDate } from './due-date';
 import { compactEntryLines } from './entry-input';
 import { isTypeKeptOnAccount, patchLine } from './foreign-line';
-import { dropStrayProject, getLineUsage, keepUsedBoxes } from './line-usage';
+import { dropStrayProject, getLineUsage, isProjectCost, keepUsedBoxes } from './line-usage';
 import { settleStoppedRefs } from './stopped-refs';
 
 import type { IAccountView, ICodedRef } from '@finny/shared';
@@ -41,14 +41,20 @@ export const useEntryLines = (form: TEntryFormApi, values: TEntryLineFormValues[
     values,
     canRemove: rows.fields.length > JOURNAL_LINES_MIN,
     change,
-    /** UC 4.2 bước 5: the boxes the new account does not use are emptied. */
+    /**
+     * UC 4.2 bước 5: the boxes the new account does not use are emptied, and the system fills the
+     * cash-flow indicators in again.
+     */
     changeAccount: (index: number, account: IAccountView): void => {
       const { id, code, name } = account;
       const line = getValues(`lines.${index}`);
-      const kept = keepUsedBoxes(line, getLineUsage(account));
-      const isRateTypeChosen =
-        line.account?.id === id ? line.isRateTypeChosen : isTypeKeptOnAccount(line);
-      const patch = { ...kept, account: { id, code, name }, isRateTypeChosen };
+      const isSame = line.account?.id === id;
+      const patch = {
+        ...keepUsedBoxes(line, getLineUsage(account)),
+        account: { id, code, name },
+        isRateTypeChosen: isSame ? line.isRateTypeChosen : isTypeKeptOnAccount(line),
+        cashFlowChoices: isSame ? line.cashFlowChoices : [],
+      };
       const currency = { account, currencyCode: getValues('currencyCode') };
       change(index, patchLine(getValues('lines'), index, patch, currency));
     },
@@ -58,6 +64,16 @@ export const useEntryLines = (form: TEntryFormApi, values: TEntryLineFormValues[
       }),
     add: (): void => {
       rows.append({ ...EMPTY_ENTRY_LINE });
+    },
+    /**
+     * Enter in the last cell of the last row. Not once that chose "Chi phí cho dự án": the project
+     * is asked for under the row.
+     */
+    addOnEnter: (): boolean => {
+      const last = getValues('lines').at(-1);
+      if (last && isProjectCost(last.expenseItem) && last.project === null) return false;
+      rows.append({ ...EMPTY_ENTRY_LINE });
+      return true;
     },
     /** Sets a whole row; one past the last is added. */
     put: (index: number, line: TEntryLineFormValues): void => {

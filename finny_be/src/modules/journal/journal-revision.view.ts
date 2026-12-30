@@ -40,6 +40,8 @@ const lineSchema = z.object({
   suggestedBookRate: z.string().nullable(),
   rateOverrideReason: z.string().nullable(),
   description: z.string().nullable(),
+  // Not in the snapshots of before v0.4.0.
+  isDeductible: z.boolean().nullable().default(null),
   contraAccountText: z.string(),
   roundingAdjusted: z.boolean(),
   payrollMasked: z.boolean(),

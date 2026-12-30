@@ -331,6 +331,42 @@ describe('NewEntryForm', () => {
     expect(getRow(2).className).toMatch(/invalid/);
   });
 
+  it('says who is paid for the month already when a pay is made again (UC 4.16, 2i)', async () => {
+    signInWith(fin13(EPermissionAction.Create));
+    serve();
+    server.use(
+      http.post('*/journal-entries', () =>
+        HttpResponse.json(
+          {
+            code: EApiErrorCode.JournalEntryInvalid,
+            details: [
+              {
+                code: EJournalIssueCode.EmployeePaidAlready,
+                severity: EJournalIssueSeverity.Error,
+                params: { employeeCode: 'NV012', salaryMonth: '2025-07' },
+              },
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderForm();
+    await screen.findByRole('textbox', { name: 'Số chứng từ' });
+    await pickAccount(1, '6427');
+    await typeAmount('Số tiền Nợ', 1, '3000000');
+    await pickAccount(2, '1121');
+    await typeAmount('Số tiền Có', 2, '3000000');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    expect(await screen.findByText('Chưa lưu được bút toán')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Nhân viên NV012 đã có lương nhập bù tháng 07/2025 ở bút toán khác. Hãy sửa bút toán đó, hoặc xóa hay hủy bút toán đó rồi làm lại',
+      ),
+    ).toBeInTheDocument();
+  });
+
   describe('sent again with another content, after a save whose answer never came', () => {
     /** The first save makes a draft and is lost; `saveOver` answers the one over that draft. */
     const saveTwice = async (saveOver: () => Response) => {

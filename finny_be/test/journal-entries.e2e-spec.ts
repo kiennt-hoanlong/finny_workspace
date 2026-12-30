@@ -15,6 +15,8 @@ import {
   EJournalIssueSeverity,
   EMissingAttachmentReason,
   EPermissionAction,
+  IJournalEntry,
+  IJournalEntryLineInput,
   JOURNAL_AMOUNT_MAX,
   JOURNAL_DESCRIPTION_MAX_LENGTH,
   JOURNAL_LINE_DESCRIPTION_MAX_LENGTH,
@@ -30,6 +32,7 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { UNREAL_DAYS } from './support/days';
 import {
+  addAccount,
   addJournalCatalogues,
   consultingLines,
   dropJournalCatalogues,
@@ -310,6 +313,50 @@ describe('Journal entries: drafts (e2e)', () => {
       ]);
     });
 
+    it('keeps the due date typed where the account has a payment term, and only there', async () => {
+      const dueDate = '2027-06-30';
+      const partnerId = books.partners.songHong.id;
+      const loan = await addAccount(app, '1282', { dueDateSource: 'PAYMENT_TERM_MANUAL' });
+      const deposit = await addAccount(app, '344', {
+        type: 'LIABILITY',
+        balanceNature: 'CREDIT',
+        tracksPartner: true,
+        dueDateSource: 'PAYMENT_TERM_MANUAL',
+      });
+      const capital = await addAccount(app, '411', {
+        type: 'EQUITY',
+        balanceNature: 'CREDIT',
+        tracksPartner: true,
+      });
+
+      const body = entryOf(books, [
+        lineOf(loan, { debit: 9_000_000 }, { dueDate }),
+        lineOf(deposit, { credit: 4_000_000 }, { partnerId }),
+        lineOf(capital, { credit: 5_000_000 }, { partnerId, dueDate }),
+      ]);
+      const draft = await createDraft(body);
+      const readDueDates = async () => {
+        const { lines } = journalEntryDetailSchema.parse((await api.read(draft.id)).data);
+        return lines.map((line) => [line.account.code, line.dueDate]);
+      };
+      const kept = [
+        ['1282', dueDate],
+        ['344', null],
+        ['411', null],
+      ];
+      expect(await readDueDates()).toEqual(kept);
+
+      const changed = await api.update(draft.id, {
+        ...body,
+        description: 'Cho vay và nhận ký cược',
+        lines: body.lines.map((line, index) => ({ ...line, id: draft.lines[index]?.id })),
+        version: draft.version,
+      });
+
+      expect(changed.status).toBe(200);
+      expect(await readDueDates()).toEqual(kept);
+    });
+
     it('refuses a draft with every error at once, and saves nothing (UC 4.2 step 9)', async () => {
       await app.prisma.partner.update({
         where: { id: books.partners.minhAn.id },
@@ -441,6 +488,49 @@ describe('Journal entries: drafts (e2e)', () => {
       expect(mentionsSchema.parse(stale.body)).toMatchObject(
         await readChangeByCaller(app, draft.id),
       );
+    });
+
+    it('leaves an indicator with the money it was chosen for as the lines change (Bảng 4.2b row 18)', async () => {
+      const { expense, payable, bank } = books.accounts;
+      const { otherPayments } = catalogues;
+      const owed = lineOf(payable, { debit: 5_000_000 }, { partnerId: books.partners.minhAn.id });
+      const paid = (credit: number) =>
+        lineOf(bank, { credit }, { fundSourceId: books.vietcombankId });
+      // As the form was shown it at first. It sends it as it is, whatever the lines are by then.
+      const chosenOn = (lineNo: number) => ({
+        cashFlowOverrides: [
+          { lineNo, groupNo: 2, contraAccountText: '331', indicatorId: otherPayments.id },
+        ],
+      });
+      const rowsOf = ({ cashFlowLines }: IJournalEntry) =>
+        cashFlowLines.map(({ groupNo, contraAccountText, indicator }) => [
+          groupNo,
+          contraAccountText,
+          indicator?.id ?? null,
+        ]);
+      const draft = await createDraft(
+        entryOf(
+          books,
+          [lineOf(expense, { debit: 10_000_000 }), owed, paid(15_000_000)],
+          chosenOn(3),
+        ),
+      );
+      expect(rowsOf(draft)).toEqual([
+        [1, '6427', null],
+        [2, '331', otherPayments.id],
+      ]);
+      const change = async (version: number, first: IJournalEntryLineInput) => {
+        const lines = [first, paid(5_000_000)];
+        const reply = await api.update(draft.id, {
+          ...entryOf(books, lines, chosenOn(2)),
+          version,
+        });
+        expect(reply.status).toBe(200);
+        return rowsOf(savedJournalEntrySchema.parse(reply.data).entry);
+      };
+
+      expect(await change(0, owed)).toEqual([[1, '331', otherPayments.id]]);
+      expect(await change(1, lineOf(expense, { debit: 5_000_000 }))).toEqual([[1, '6427', null]]);
     });
 
     it('names who saved or posted the draft since, by which role and when (MSG-CHUNG-02)', async () => {

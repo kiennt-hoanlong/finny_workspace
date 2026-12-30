@@ -267,11 +267,18 @@ describe('FIN-13 UC 4.2: what the entry form chooses from', () => {
       expect(
         lookups.projects.map(({ code, subItems }) => ({
           code,
-          subItems: subItems.map((item) => item.code),
+          subItems: subItems.map((item) => [item.code, item.isDeductible]),
         })),
       ).toEqual([
         { code: 'DA-01', subItems: [] },
-        { code: 'DA-02', subItems: ['HM-01', 'HM-02'] },
+        // As their cost type, "Thuê văn phòng".
+        {
+          code: 'DA-02',
+          subItems: [
+            ['HM-01', false],
+            ['HM-02', false],
+          ],
+        },
       ]);
     });
 
@@ -286,7 +293,8 @@ describe('FIN-13 UC 4.2: what the entry form chooses from', () => {
         data: [
           { template: 'B03', ...line('20', 'Lưu chuyển tiền thuần từ HĐKD', 9920, true) },
           { template: 'B03', ...line('07', 'Tiền chi khác cho hoạt động kinh doanh', 9907) },
-          { template: 'B03', ...line('02', 'Tiền chi trả cho người cung cấp', 9902) },
+          // As FIN-02 loads it: the screens leave the number out.
+          { template: 'B03', ...line('02', '2. Tiền chi trả cho người cung cấp', 9902) },
           // Of another statement: not an indicator of cash flow.
           { template: 'B01', ...line('110', 'Tiền và các khoản tương đương tiền', 9910) },
         ],

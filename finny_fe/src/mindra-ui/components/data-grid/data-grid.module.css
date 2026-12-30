@@ -168,6 +168,11 @@
   white-space: normal;
 }
 
+/* A label under the text of a cell, such as a `Badge`. */
+.cellTag {
+  padding: 0 var(--mindra-grid-cell-padding-x) var(--mindra-space-1);
+}
+
 /* Tree cells: Figma "Tree Cell". */
 
 .treeNode {

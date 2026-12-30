@@ -3,6 +3,7 @@ import {
   EDocumentNumberSource,
   EExchangeRateType,
   EJournalEntryInputMode,
+  EJournalEntryStatus,
   JOURNAL_LINES_MIN,
 } from '@finny/shared';
 
@@ -18,6 +19,7 @@ import { getDueDateBasis } from './due-date';
 import { JOURNAL_PAIRS_MIN } from './entry-input';
 
 import type {
+  ICashFlowLine,
   IClearedJournalField,
   IJournalEntry,
   IJournalEntryCopy,
@@ -25,6 +27,7 @@ import type {
 } from '@finny/shared';
 
 import type {
+  TCashFlowChoice,
   TEntryFormValues,
   TEntryLineFormValues,
   TEntryPairFormValues,
@@ -34,7 +37,8 @@ import type {
 import type { IAttachmentFile } from '../pickers';
 
 /** A line as the form is filled from: of a copy, or of a saved draft with its `id`. */
-type TSourceLine = TJournalEntryCopyLine & { id?: string; stoppedRefs: TLineRef[] };
+type TSourceLine = TJournalEntryCopyLine &
+  Pick<TEntryLineFormValues, 'id' | 'cashFlowChoices' | 'stoppedRefs'>;
 
 /** What the form is filled from: a copy, or a saved draft. */
 type TEntrySource = Pick<
@@ -47,9 +51,11 @@ type TEntrySource = Pick<
   | 'template'
   | 'inputMode'
 > & {
-  lines: Omit<TSourceLine, 'stoppedRefs'>[];
+  lines: Omit<TSourceLine, 'cashFlowChoices' | 'stoppedRefs'>[];
   /** Of a copy: a saved draft keeps what it names. */
   clearedFields?: IClearedJournalField[];
+  /** Of a draft: the ones its author chose the indicator of are chosen on the form. */
+  cashFlowLines?: ICashFlowLine[];
 };
 
 /** A sub-item went with its project: another project has others, so only the project is asked for. */
@@ -58,6 +64,13 @@ const toStoppedRefs = (cleared: IClearedJournalField[], lineNo: number): TLineRe
   const refs = LINE_REFS.filter((ref) => fields.includes(`${ref}Id`));
   return refs.includes('project') ? refs.filter((ref) => ref !== 'projectItem') : refs;
 };
+
+const toCashFlowChoices = (cashFlowLines: ICashFlowLine[], lineNo: number): TCashFlowChoice[] =>
+  cashFlowLines
+    .filter((line) => line.lineNo === lineNo && line.source === ECashFlowIndicatorSource.Accountant)
+    .flatMap(({ groupNo, contraAccountText, indicator }) =>
+      indicator ? [{ groupNo, contraAccountText, indicator }] : [],
+    );
 
 /** A copy takes the due dates of a new entry (quy-tac, "Nhân bản bút toán"): it brings none. */
 const toDueDate = (line: TSourceLine, documentDate: string | null) =>
@@ -78,6 +91,7 @@ const toSide = (
         project: line.project,
         projectItem: line.projectItem,
         fundSource: line.fundSource,
+        cashFlowChoices: line.cashFlowChoices,
         stoppedRefs: line.stoppedRefs,
         ...toDueDate(line, documentDate),
       }
@@ -137,9 +151,13 @@ const fill = <TRow>(rows: TRow[], fewest: number, empty: TRow): TRow[] => [
  * number is the system's again: a copy takes a number of its own.
  */
 export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
-  const { clearedFields = [] } = source;
+  const { clearedFields = [], cashFlowLines = [] } = source;
   const lines = source.lines
-    .map((line) => ({ ...line, stoppedRefs: toStoppedRefs(clearedFields, line.lineNo) }))
+    .map((line) => ({
+      ...line,
+      cashFlowChoices: toCashFlowChoices(cashFlowLines, line.lineNo),
+      stoppedRefs: toStoppedRefs(clearedFields, line.lineNo),
+    }))
     .sort((one, other) => one.lineNo - other.lineNo);
   const isPair = source.inputMode === EJournalEntryInputMode.Pair;
   const { documentDate } = source;
@@ -160,7 +178,7 @@ export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
     inputMode: source.inputMode,
     lines: fill(lineRows, JOURNAL_LINES_MIN, EMPTY_ENTRY_LINE),
     pairs: fill(isPair ? toPairRows(lines, documentDate) : [], JOURNAL_PAIRS_MIN, EMPTY_ENTRY_PAIR),
-    chosenCashFlowLineIds: [],
+    chosenCashFlowLineIds: null,
   };
 };
 
@@ -177,12 +195,15 @@ const getChosenCashFlowLineIds = ({ lines, cashFlowLines }: IJournalEntry): stri
  * sửa thẳng). In the way it was typed, its lines keeping their ids, with its number. The number of
  * the system shows only where it is locked: elsewhere the form shows the one it expects.
  */
-export const toSavedEntryFormValues = (entry: IJournalEntry): TEntryFormValues => ({
-  ...toEntryFormValues(entry),
-  documentNumberSource: entry.documentNumberSource,
-  documentNumber: entry.documentNumber ?? '',
-  chosenCashFlowLineIds: getChosenCashFlowLineIds(entry),
-});
+export const toSavedEntryFormValues = (entry: IJournalEntry): TEntryFormValues => {
+  const isDraft = entry.status === EJournalEntryStatus.Draft;
+  return {
+    ...toEntryFormValues({ ...entry, cashFlowLines: isDraft ? entry.cashFlowLines : [] }),
+    documentNumberSource: entry.documentNumberSource,
+    documentNumber: entry.documentNumber ?? '',
+    chosenCashFlowLineIds: isDraft ? null : getChosenCashFlowLineIds(entry),
+  };
+};
 
 /** The files a saved entry has, as the box of "Tệp đính kèm" starts with them (A6). */
 export const toAttachmentFiles = ({

@@ -18,7 +18,7 @@ import {
   IUpdateJournalEntryInput,
   PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH,
 } from '@finny/shared';
-import { CompanyRole, Prisma } from '@prisma/client';
+import { CompanyRole, JournalEntryKind, JournalEntryStatus, Prisma } from '@prisma/client';
 import writeXlsxFile from 'write-excel-file/node';
 import { z } from 'zod';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
@@ -27,6 +27,7 @@ import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
 import { composeEmployeeEntry } from '../src/modules/employees/employee-store';
 import { FileStorageService } from '../src/storage/file-storage.service';
 import { createCompany, grantRole } from './support/actors';
+import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { composeCompoundFile, composeWorkbookZip } from './support/documents';
@@ -596,10 +597,10 @@ describe('Payroll imports (e2e)', () => {
     /** What another file that pays NV012 alone is told: nothing when it does. */
     const reasonOfAnother = async () => leftOutOf((await bench.importRows([NV012])).id);
 
-    /** "Lập lại bút toán đúng" on the page of an entry, left as a draft. */
-    const makeAgain = async (entryId: string, documentNumber: string) => {
+    /** What the form of "Lập lại bút toán đúng" sends for an entry. */
+    const composeAgain = async (entryId: string, documentNumber: string) => {
       const { lines } = await bench.entryDetail(entryId);
-      const reply = await bench.journal.create({
+      return {
         ...entryOf(
           { voucherType: catalogues.documentType },
           // What the expense and NV012 are entered at first.
@@ -613,10 +614,55 @@ describe('Payroll imports (e2e)', () => {
         ),
         copiedFromEntryId: entryId,
         copyKind: EJournalEntryCopyKind.Redo,
-      });
+      };
+    };
+
+    /** "Lập lại bút toán đúng" on the page of an entry, left as a draft. */
+    const makeAgain = async (entryId: string, documentNumber: string) => {
+      const reply = await bench.journal.create(await composeAgain(entryId, documentNumber));
       expect(reply.status).toBe(201);
       return savedJournalEntrySchema.parse(reply.data).entry;
     };
+
+    /** The entry of NV012, reversed on its own, whose import is cancelled or not. */
+    const reversePaid = async ({ isImportCancelled = false } = {}) => {
+      const paid = await bench.importRows([NV012]);
+      await bench.postImport(paid);
+      const entryId = await bench.firstEntryId(paid.id);
+      const reversal = await bench.reverseEntry(entryId);
+      if (isImportCancelled) {
+        const reply = await api.cancel(paid.id, { version: 1, reason: 'Nhầm tệp' });
+        expect(reply.status).toBe(200);
+      }
+      return { entryId, reversal };
+    };
+
+    /** Refused, when it is saved or when it is posted, for the other pay of the month alone. */
+    const expectPaidAlready = (
+      reply: IReply,
+      code: EApiErrorCode = EApiErrorCode.JournalEntryInvalid,
+    ) => {
+      expect([reply.status, reply.code]).toEqual([422, code]);
+      expect(issuesRefusalSchema.parse(reply.body).details).toEqual([
+        {
+          code: EJournalIssueCode.EmployeePaidAlready,
+          severity: 'ERROR',
+          params: { employeeCode: 'NV012', salaryMonth: '2025-07' },
+        },
+      ]);
+    };
+
+    const holdJuly = (tx: Prisma.TransactionClient) =>
+      tx.$queryRaw`SELECT 1 FROM "accounting_periods" WHERE "id" = ${books.july.id} FOR UPDATE`;
+
+    /** The entries that pay somebody in July, or will once they are posted. */
+    const countInForce = () =>
+      app.prisma.journalEntry.count({
+        where: {
+          kind: JournalEntryKind.NORMAL,
+          status: { in: [JournalEntryStatus.DRAFT, JournalEntryStatus.POSTED] },
+        },
+      });
 
     it('leaves out who has a draft or an entry in the books, and takes the others in', async () => {
       const first = await bench.importRows([NV012]);
@@ -670,17 +716,165 @@ describe('Payroll imports (e2e)', () => {
       const again = await makeAgain(entryId, 'PKT-L01');
       expect(await reasonOfAnother()).toEqual([['NV012', EmployeeAlreadyPaid]]);
 
-      // Wrong in its turn: what counts is what was made last.
+      // Wrong in its turn, and cancelled: the first one is still to be made again.
       expect((await bench.journal.post(again.id, again.version)).status).toBe(200);
       expect((await bench.cancelEntry(again.id)).status).toBe(200);
       expect(await reasonOfAnother()).toEqual([['NV012', EntryReversed]]);
-      const last = await makeAgain(again.id, 'PKT-L02');
+      const last = await makeAgain(entryId, 'PKT-L02');
       expect(await reasonOfAnother()).toEqual([['NV012', EmployeeAlreadyPaid]]);
 
       expect((await bench.journal.remove(last.id, last.version)).status).toBe(204);
       expect(await reasonOfAnother()).toEqual([['NV012', EntryReversed]]);
       expect((await bench.cancelEntry(reversal.id)).status).toBe(200);
       expect(await reasonOfAnother()).toEqual([['NV012', EmployeeAlreadyPaid]]);
+    });
+
+    it('asks again for what an entry was made again as, once that is reversed too', async () => {
+      const paid = await bench.importRows([NV012]);
+      await bench.postImport(paid);
+      const entryId = await bench.firstEntryId(paid.id);
+      await bench.reverseEntry(entryId);
+      const again = await makeAgain(entryId, 'PKT-L01');
+      expect((await bench.journal.post(again.id, again.version)).status).toBe(200);
+      const reversal = await bench.reverseEntry(again.id, 'PKT-D02');
+      expect(await reasonOfAnother()).toEqual([['NV012', EntryReversed]]);
+
+      // What it would come back to the books as.
+      expect((await bench.cancelEntry(reversal.id)).status).toBe(200);
+      expect(await reasonOfAnother()).toEqual([['NV012', EmployeeAlreadyPaid]]);
+    });
+
+    it('makes no pay again for who has another one, by a file or made again before', async () => {
+      const { entryId } = await reversePaid({ isImportCancelled: true });
+      const other = await bench.importRows([NV012]);
+      expect(other.employeeCount).toBe(1);
+      const input = await composeAgain(entryId, 'PKT-L01');
+      expectPaidAlready(await bench.journal.create(input));
+      await bench.postImport(other);
+      expectPaidAlready(await bench.journal.create(input));
+
+      expect((await bench.cancelEntry(await bench.firstEntryId(other.id))).status).toBe(200);
+      const again = await makeAgain(entryId, 'PKT-L01');
+      expectPaidAlready(await bench.journal.create(await composeAgain(entryId, 'PKT-L02')));
+      expect((await bench.journal.remove(again.id, again.version)).status).toBe(204);
+      await makeAgain(entryId, 'PKT-L02');
+      expect(await countInForce()).toBe(1);
+    });
+
+    it("duplicates the pay of a month as often as asked: it is nobody's until it is typed over", async () => {
+      const paid = await bench.importRows([NV012]);
+      const input = await composeAgain(await bench.firstEntryId(paid.id), 'PKT-L01');
+      const copyKind = EJournalEntryCopyKind.Duplicate;
+      expect((await bench.journal.create({ ...input, copyKind })).status).toBe(201);
+      expectPaidAlready(await bench.journal.create(input));
+    });
+
+    it('posts neither of two made again of one entry, saved before that was asked', async () => {
+      const { entryId } = await reversePaid();
+      const again = await makeAgain(entryId, 'PKT-L01');
+      const input = await composeAgain(entryId, 'PKT-L02');
+      // Nothing asks it of a duplicate: this one becomes what was saved then.
+      const reply = await bench.journal.create({
+        ...input,
+        copyKind: EJournalEntryCopyKind.Duplicate,
+      });
+      const { id, version } = savedJournalEntrySchema.parse(reply.data).entry;
+      await app.prisma.journalEntry.update({
+        where: { id },
+        data: { copyKind: EJournalEntryCopyKind.Redo },
+      });
+
+      const refused = EApiErrorCode.JournalEntryPostBlocked;
+      expectPaidAlready(await bench.journal.post(id, version), refused);
+      expectPaidAlready(await bench.journal.post(again.id, again.version), refused);
+      expect((await bench.journal.remove(id, version)).status).toBe(204);
+      expect((await bench.journal.post(again.id, again.version)).status).toBe(200);
+      expect(await countInForce()).toBe(1);
+    });
+
+    it('keeps a reversal while what was made again of its original is there', async () => {
+      const { entryId, reversal } = await reversePaid();
+      const again = await makeAgain(entryId, 'PKT-L01');
+      const blocked = [
+        {
+          code: EJournalBlockerCode.OriginalPaidAgain,
+          severity: 'ERROR',
+          params: { entryNumber: 'BT-2025-00001', salaryMonth: '2025-07' },
+        },
+      ];
+      const check = await bench.corrections.check(reversal.id);
+      expect(amendCheckSchema.parse(check.data)).toMatchObject({
+        amend: { allowed: true, blockers: [] },
+        cancel: { allowed: false, blockers: blocked },
+      });
+      const reply = await bench.cancelEntry(reversal.id);
+      expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.JournalEntryAmendBlocked]);
+      expect(issuesRefusalSchema.parse(reply.body).details).toEqual(blocked);
+
+      expect((await bench.journal.remove(again.id, again.version)).status).toBe(204);
+      expect((await bench.cancelEntry(reversal.id)).status).toBe(200);
+      expect((await bench.entryDetail(entryId)).status).toBe(EJournalEntryStatus.Posted);
+    });
+
+    it('pays once when a file is imported while a pay is made again, whichever comes first', async () => {
+      const { entryId } = await reversePaid({ isImportCancelled: true });
+      const input = await composeAgain(entryId, 'PKT-L01');
+      const importAgain = () => api.create([NV012]);
+      const redo = () => bench.journal.create(input);
+
+      // The file finds nobody paid, then waits for the period with the other one.
+      const [made, refused] = await runInOrder(app, holdJuly, importAgain, redo);
+      const imported = payrollImportSchema.parse(made.data);
+      expect(imported.employeeCount).toBe(1);
+      expectPaidAlready(refused);
+      expect(await countInForce()).toBe(1);
+
+      expect((await api.remove(imported.id, imported.version)).status).toBe(204);
+      const [again, late] = await runInOrder(app, holdJuly, redo, importAgain);
+      expect(again.status).toBe(201);
+      expect(await leftOutOf(payrollImportSchema.parse(late.data).id)).toEqual([
+        ['NV012', EmployeeAlreadyPaid],
+      ]);
+      expect(await countInForce()).toBe(1);
+    });
+
+    it('pays once when an entry is made again twice, or its reversal cancelled, at the same time', async () => {
+      const { entryId, reversal } = await reversePaid();
+      const [first, second] = await Promise.all(
+        ['PKT-L01', 'PKT-L02'].map((number) => composeAgain(entryId, number)),
+      );
+      const [made, refused] = await runInOrder(
+        app,
+        holdJuly,
+        () => bench.journal.create(first ?? {}),
+        () => bench.journal.create(second ?? {}),
+      );
+      expect(made.status).toBe(201);
+      expectPaidAlready(refused);
+
+      const { id, version } = savedJournalEntrySchema.parse(made.data).entry;
+      expect((await bench.journal.remove(id, version)).status).toBe(204);
+      const [cancelled, late] = await runInOrder(
+        app,
+        holdJuly,
+        () => bench.cancelEntry(reversal.id),
+        () => bench.journal.create(second ?? {}),
+      );
+      expect(cancelled.status).toBe(200);
+      expectPaidAlready(late);
+      expect(await countInForce()).toBe(1);
+    });
+
+    it('answers the same draft to the same "Lập lại" sent twice at once, or later', async () => {
+      const { entryId } = await reversePaid();
+      const input = await composeAgain(entryId, 'PKT-L01');
+      const key = randomUUID();
+      const send = () => bench.journal.create(input, key);
+      const replies = [...(await runInOrder(app, holdJuly, send, send)), await send()];
+      expect(replies.map(({ status }) => status)).toEqual([201, 201, 201]);
+      const ids = replies.map(({ data }) => savedJournalEntrySchema.parse(data).entry.id);
+      expect(new Set(ids).size).toBe(1);
+      expect(await countInForce()).toBe(1);
     });
 
     it('takes everyone in again once their import is cancelled, whose entry was reversed too', async () => {
@@ -713,6 +907,31 @@ describe('Payroll imports (e2e)', () => {
       expect(await leftOutOf(both?.id ?? '')).toEqual([]);
       expect(await app.prisma.journalEntry.count()).toBe(3);
       expect(await app.prisma.storedFile.count()).toBe(2);
+    });
+
+    it('takes the employees of two files that name them the other way round, in one of them', async () => {
+      const colleague = payrollApi(
+        app,
+        await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [View, Create]),
+      );
+      const letGo = await holdRows(
+        app,
+        (tx) =>
+          tx.$queryRaw`SELECT 1 FROM "accounting_periods" WHERE "id" = ${books.july.id} FOR UPDATE`,
+      );
+      const creating = Promise.all([
+        api.create([NV012, NV015, NV020]),
+        colleague.create([NV020, NV015, NV012]),
+      ]);
+      await waitForBlocked(app, 2);
+      await letGo();
+
+      // Neither is cut short: one of them waits for the other, then leaves everyone out.
+      const replies = await creating;
+      expect(replies.map(({ status }) => status)).toEqual([201, 201]);
+      const counts = replies.map(({ data }) => payrollImportSchema.parse(data).employeeCount);
+      expect(counts.sort()).toEqual([0, 3]);
+      expect(await app.prisma.journalEntry.count()).toBe(3);
     });
 
     it('answers the same import to the same request sent again, at once or later', async () => {

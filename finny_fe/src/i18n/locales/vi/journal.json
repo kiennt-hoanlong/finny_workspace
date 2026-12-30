@@ -131,12 +131,14 @@
       "partner": "Đối tác",
       "department": "Phòng ban",
       "expenseItem": "Hạng mục chi phí",
+      "notDeductible": "Không được trừ khi tính thuế",
       "project": "Dự án",
       "projectItem": "Hạng mục con",
       "employee": "Nhân viên",
       "fundSource": "Nguồn tiền",
       "dueDate": "Hạn thanh toán",
       "dueDateFailed": "Chưa lấy được số ngày được nợ của đối tác. Hãy nhập hạn thanh toán hoặc bấm Thử lại",
+      "dueDateAccountsFailed": "Chưa đọc được danh mục tài khoản nên chưa tính được hạn thanh toán. Hãy bấm Thử lại",
       "contraAccount": "Tài khoản đối ứng",
       "actions": "Thao tác",
       "cellOfLine": "{{column}} dòng {{lineNo}}",
@@ -153,9 +155,17 @@
       "lineDescription": "Diễn giải dòng",
       "total": "Tổng",
       "difference": "Chênh lệch Nợ Có: {{amount}}",
-      "add": "Thêm dòng",
-      "cashFlow": "Dòng {{lineNo}} ({{account}}): chỉ tiêu lưu chuyển tiền {{indicator}}, hệ thống điền theo bảng ánh xạ.",
-      "cashFlowUnclassified": "Dòng {{lineNo}} ({{account}}): chưa phân loại chỉ tiêu lưu chuyển tiền."
+      "add": "Thêm dòng"
+    },
+    "cashFlow": {
+      "line": "Dòng {{lineNo}} ({{account}})",
+      "part": "Dòng {{lineNo}} ({{account}}), {{amount}} đ đối ứng {{contra}}",
+      "filled": "{{place}}: chỉ tiêu lưu chuyển tiền {{indicator}}, hệ thống điền theo bảng nối.",
+      "chosen": "{{place}}: chỉ tiêu lưu chuyển tiền {{indicator}}, do người lập chọn.",
+      "unclassified": "{{place}}: chưa phân loại chỉ tiêu lưu chuyển tiền.",
+      "change": "Đổi chỉ tiêu",
+      "changeOf": "Đổi chỉ tiêu: {{place}}",
+      "mapped": "Theo bảng nối"
     },
     "attachments": {
       "title": "Tệp đính kèm",
@@ -193,6 +203,7 @@
       "debitAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Nợ. Hãy chọn Tài khoản Nợ",
       "creditAccountRequired": "Dòng {{lineNo}}: chưa chọn Tài khoản Có. Hãy chọn Tài khoản Có",
       "dueDateUnsure": "Dòng {{lineNo}}: chưa lấy được số ngày được nợ của đối tác để tính lại hạn thanh toán. Hãy nhập hạn thanh toán hoặc bấm Thử lại",
+      "dueDateAccountsUnread": "Dòng {{lineNo}}: chưa đọc được danh mục tài khoản nên chưa tính được hạn thanh toán. Hãy bấm Thử lại",
       "dueDatePartnerGone": "Dòng {{lineNo}}: đối tác trước đó đã bị xóa nên không tính lại được hạn thanh toán. Hãy nhập hạn thanh toán",
       "ofLine": "Dòng {{lineNo}}: {{sentence}}"
     },
@@ -253,6 +264,8 @@
       "PAIR_INVALID": "Dòng {{lineNo}}: mỗi cặp cần một tài khoản Nợ, một tài khoản Có và một số tiền lớn hơn 0",
       "LINE_AMOUNT_TOO_LONG": "{{field}} là số nguyên đồng, tối đa {{max}} chữ số. Hãy nhập lại",
       "LINE_FOREIGN_AMOUNT_TOO_LONG": "Số tiền nguyên tệ tối đa {{max}} chữ số phần nguyên. Hãy nhập lại",
+      "EMPLOYEE_PAID_ALREADY": "Nhân viên {{employeeCode}} đã có lương nhập bù tháng {{month}} ở bút toán khác. Hãy sửa bút toán đó, hoặc xóa hay hủy bút toán đó rồi làm lại",
+      "EMPLOYEE_PAID_ALREADY_MASKED": "Nhân viên của bút toán này đã có lương nhập bù tháng {{month}} ở bút toán khác. Hãy sửa bút toán đó, hoặc xóa hay hủy bút toán đó rồi làm lại",
       "RESTATED_YEAR_NOT_ISSUED": "Năm {{year}} chưa phát hành báo cáo tài chính nên chưa ghi qua tài khoản 4211. Hãy sửa vào sổ của chính năm {{year}}, hoặc điền ngày phát hành ở Danh mục › Năm và kỳ nếu đã phát hành"
     },
     "mode": {
@@ -289,7 +302,8 @@
       "body": "Bút toán không còn là nháp, hoặc bạn không có quyền sửa nháp này.",
       "back": "Mở bút toán",
       "posted": "Bút toán đã được ghi sổ với số {{entryNumber}}. Mở bút toán để xem.",
-      "reversal": "Đây là bút toán đảo Nháp lập từ trước, chỉ xem và xóa được. Mở bút toán để xóa rồi ghi đảo lại bút toán gốc."
+      "reversal": "Đây là bút toán đảo Nháp lập từ trước, chỉ xem và xóa được. Mở bút toán để xóa rồi ghi đảo lại bút toán gốc.",
+      "payrollMasked": "Bút toán có dòng lương bạn không được xem nên bạn không sửa được. Hãy nhờ người được xem lương sửa bút toán này."
     },
     "foreign": {
       "lineDetail": "Chi tiết dòng",
@@ -317,7 +331,7 @@
         "projectItem": "Hạng mục con: {{value}}",
         "fundSource": "Nguồn tiền: {{value}}"
       },
-      "cashFlowNote": "Hệ thống điền chỉ tiêu theo bảng ánh xạ khi dòng đủ tài khoản và tài khoản đối ứng. Chưa khớp thì hiện Chưa phân loại màu vàng, vẫn ghi sổ được."
+      "cashFlowNote": "Hệ thống điền chỉ tiêu theo bảng nối khi dòng đủ tài khoản và tài khoản đối ứng. Chưa khớp thì hiện Chưa phân loại màu vàng, vẫn ghi sổ được."
     }
   },
   "entryActions": {

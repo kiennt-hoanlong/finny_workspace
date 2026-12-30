@@ -1,14 +1,11 @@
 import {
-  EApiErrorCode,
   ECompanyStatus,
   EPermissionAction,
-  IJournalEntryDetail,
   IMisaEntryDetail,
   IMisaEntryHistoryLine,
 } from '@finny/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { AppException } from '../../common/exceptions/app.exception';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
@@ -20,7 +17,7 @@ import {
 } from './journal-access.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
 import { journalEntryErrors } from './journal-entry.errors';
-import { toJournalEntryView } from './journal-entry.view';
+import { hasHiddenLines, toJournalEntryView } from './journal-entry.view';
 import { MISA_DETAIL_SELECT, TMisaDetailRow, toMisaDetailRow } from './misa-version-content';
 import { findMisaSteps } from './misa-version-log';
 import { misaVersionErrors } from './misa-version.errors';
@@ -31,9 +28,6 @@ import {
   originalChangesOf,
   readMisaMarks,
 } from './misa-version.rules';
-
-const isPayHidden = ({ lines }: Pick<IJournalEntryDetail, 'lines'>): boolean =>
-  lines.some(({ payrollMasked }) => payrollMasked);
 
 /** An entry of the working company in the MISA version of the books, as the API shows it. */
 @Injectable()
@@ -85,12 +79,8 @@ export class MisaVersionReadService {
   /** Refuses the edit of whoever would put a total in place of the lines hidden from them. */
   async assertSeesEveryLine(user: IAuthUser, id: string): Promise<void> {
     const { detail } = await this.findDetail(user, id);
-    if (detail !== null && isPayHidden(detail.entry)) {
-      throw new AppException(
-        HttpStatus.FORBIDDEN,
-        EApiErrorCode.PermissionDenied,
-        'The entry has lines you may not see',
-      );
+    if (detail !== null && hasHiddenLines(detail.entry)) {
+      throw journalEntryErrors.linesHidden();
     }
   }
 
@@ -136,7 +126,7 @@ export class MisaVersionReadService {
         canWrite:
           company.status === ECompanyStatus.Active &&
           holdsJournalCell(access, EPermissionAction.AmendPosted),
-        isPayHidden: isPayHidden(shown),
+        isPayHidden: hasHiddenLines(shown),
       }),
     };
   }

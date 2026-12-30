@@ -131,12 +131,14 @@
       "partner": "Partner",
       "department": "Department",
       "expenseItem": "Expense item",
+      "notDeductible": "Not deductible for tax",
       "project": "Project",
       "projectItem": "Sub item",
       "employee": "Employee",
       "fundSource": "Fund source",
       "dueDate": "Due date",
       "dueDateFailed": "Could not read the days of credit of the partner. Enter the due date or press Try again",
+      "dueDateAccountsFailed": "Could not read the chart of accounts, so due dates are not worked out. Press Retry",
       "contraAccount": "Contra account",
       "actions": "Actions",
       "cellOfLine": "{{column}}, line {{lineNo}}",
@@ -153,9 +155,17 @@
       "lineDescription": "Line description",
       "total": "Total",
       "difference": "Debit and credit difference: {{amount}}",
-      "add": "Add line",
-      "cashFlow": "Line {{lineNo}} ({{account}}): cash-flow indicator {{indicator}}, filled in by the system from the mapping table.",
-      "cashFlowUnclassified": "Line {{lineNo}} ({{account}}): the cash-flow indicator is not classified yet."
+      "add": "Add line"
+    },
+    "cashFlow": {
+      "line": "Line {{lineNo}} ({{account}})",
+      "part": "Line {{lineNo}} ({{account}}), {{amount}} đ against {{contra}}",
+      "filled": "{{place}}: cash-flow indicator {{indicator}}, filled in by the system from the mapping table.",
+      "chosen": "{{place}}: cash-flow indicator {{indicator}}, chosen by hand.",
+      "unclassified": "{{place}}: the cash-flow indicator is not classified yet.",
+      "change": "Change indicator",
+      "changeOf": "Change indicator: {{place}}",
+      "mapped": "From the mapping table"
     },
     "attachments": {
       "title": "Attachments",
@@ -193,6 +203,7 @@
       "debitAccountRequired": "Line {{lineNo}}: the debit account is missing. Pick it",
       "creditAccountRequired": "Line {{lineNo}}: the credit account is missing. Pick it",
       "dueDateUnsure": "Line {{lineNo}}: could not read the days of credit of the partner to work the due date out again. Enter the due date or press Try again",
+      "dueDateAccountsUnread": "Line {{lineNo}}: could not read the chart of accounts, so its due date is not worked out. Press Retry",
       "dueDatePartnerGone": "Line {{lineNo}}: the partner it had was deleted, so the due date cannot be worked out again. Enter the due date",
       "ofLine": "Line {{lineNo}}: {{sentence}}"
     },
@@ -253,6 +264,8 @@
       "PAIR_INVALID": "Line {{lineNo}}: each pair needs a debit account, a credit account and an amount above 0",
       "LINE_AMOUNT_TOO_LONG": "{{field}} is a whole number of dong with at most {{max}} digits. Enter it again",
       "LINE_FOREIGN_AMOUNT_TOO_LONG": "The foreign amount has at most {{max}} digits before its decimals. Enter it again",
+      "EMPLOYEE_PAID_ALREADY": "Employee {{employeeCode}} already has catch-up payroll for {{month}} in another entry. Correct that entry, or delete or cancel it, then try again",
+      "EMPLOYEE_PAID_ALREADY_MASKED": "The employee of this entry already has catch-up payroll for {{month}} in another entry. Correct that entry, or delete or cancel it, then try again",
       "RESTATED_YEAR_NOT_ISSUED": "The financial statements of {{year}} are not issued yet, so nothing is posted through account 4211. Correct it in the books of {{year}} itself, or enter the issue date in Catalogs › Years and periods if they are issued"
     },
     "mode": {
@@ -289,7 +302,8 @@
       "body": "The entry is no longer a draft, or you may not edit this draft.",
       "back": "Open the entry",
       "posted": "The entry has been posted as {{entryNumber}}. Open it to see it.",
-      "reversal": "This is a draft reversal from before: it can only be read and deleted. Open it to delete it, then reverse the original entry again."
+      "reversal": "This is a draft reversal from before: it can only be read and deleted. Open it to delete it, then reverse the original entry again.",
+      "payrollMasked": "The entry has payroll lines you may not see, so you cannot edit it. Ask someone who may see payroll to edit it."
     },
     "foreign": {
       "lineDetail": "Line detail",

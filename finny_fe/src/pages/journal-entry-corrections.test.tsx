@@ -133,7 +133,9 @@ describe('UF-2 once the entry read again has changed', () => {
 
     expect(await screen.findByText('Đã hủy bút toán BT-2027-00005')).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Lập lại bút toán đúng' })).toBeVisible();
+    // UC 4.7, 9f: it is only printed and duplicated.
+    expect(await screen.findByRole('link', { name: 'Nhân bản' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Lập lại bút toán đúng' })).not.toBeInTheDocument();
   });
 
   it('opens the entry again after an amendment that took "Sửa" away', async () => {

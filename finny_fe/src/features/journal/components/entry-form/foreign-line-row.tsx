@@ -9,6 +9,7 @@ import { OffCell, RateCell, RateTypeCell } from './foreign-line-cells';
 import { AccountCell } from './line-cells';
 import { LineActionsCell, LineTailCells } from './line-row-parts';
 import { getLineUsage } from './line-usage';
+import { NotDeductibleTag } from './not-deductible-tag';
 import { useRefProblems } from './use-ref-problems';
 
 import type { IAccountView } from '@finny/shared';
@@ -96,6 +97,7 @@ export const ForeignLineRow = ({
         label={name(t('entryForm.lines.account'))}
         onChange={onAccountChange}
         problem={getProblem('account')}
+        tag={catalogs.isNotDeductible(line) ? <NotDeductibleTag /> : null}
         value={line.account}
       />
       <GridCell className={styles.summary} title={summary}>

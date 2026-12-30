@@ -38,6 +38,7 @@ const ACCOUNT: IPostingAccount = {
   requiresExpenseItem: false,
   requiresCashSource: false,
   isForeignMonetaryItem: false,
+  dueDateSource: null,
 };
 
 const LINE: IJournalEntryLineInput = {
@@ -72,9 +73,7 @@ const REFERENCES: ILineReferences = {
 interface ICase {
   line?: Partial<IJournalEntryLineInput>;
   account?: Partial<IPostingAccount> | null;
-  check?: Partial<
-    Pick<ILineIssueCheck, 'documentDate' | 'isManualBlockApplied' | 'savedLine' | 'isDraft'>
-  >;
+  check?: Partial<Omit<ILineIssueCheck, 'line' | 'account' | 'references'>>;
 }
 
 const find = ({ line, account, check }: ICase = {}): TLineIssue[] =>

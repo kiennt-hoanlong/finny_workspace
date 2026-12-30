@@ -48,16 +48,25 @@ export const useEntryPairs = (form: TEntryFormApi, values: TEntryPairFormValues[
     canRemove: rows.fields.length > JOURNAL_PAIRS_MIN,
     change,
     changeSide,
-    /** The boxes of the side the new account does not use are emptied. */
-    changeAccount: (index: number, side: TPairSide, account: IAccountView): void =>
+    /** As for a line: `useEntryLines`. */
+    changeAccount: (index: number, side: TPairSide, account: IAccountView): void => {
+      const pair = getValues(`pairs.${index}`);
+      const kept = keepUsedBoxes(pair[side], getLineUsage(account));
+      const isSame = pair[ACCOUNT_OF_SIDE[side]]?.id === account.id;
       change(index, {
         [ACCOUNT_OF_SIDE[side]]: toRef(account),
-        [side]: keepUsedBoxes(getValues(`pairs.${index}.${side}`), getLineUsage(account)),
-      }),
+        [side]: isSame ? kept : { ...kept, cashFlowChoices: [] },
+      });
+    },
     changePartner: (index: number, side: TPairSide, partner: ICodedRef | null): void =>
       changeSide(index, side, { partner: partner ? toRef(partner) : null }),
     add: (): void => {
       rows.append({ ...EMPTY_ENTRY_PAIR });
+    },
+    /** Enter in the last cell of the last row. */
+    addOnEnter: (): boolean => {
+      rows.append({ ...EMPTY_ENTRY_PAIR });
+      return true;
     },
     /** Sets a whole pair; one past the last is added. */
     put: (index: number, pair: TEntryPairFormValues): void => {

@@ -17,6 +17,7 @@ import {
   isInternalPartner,
   isPayrollEntry,
   readCashFlowSources,
+  toIndicatorRef,
 } from './cash-flow-line.rules';
 import { PAY_ORIGIN_SELECT, payOriginOf } from './journal-payroll.rules';
 import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
@@ -161,7 +162,7 @@ export const toCashFlowLineView = (
     direction: row.direction,
     amount: row.amount.toNumber(),
     classification: row.classification,
-    indicator: toNullableCodedRef(row.indicator),
+    indicator: row.indicator && toIndicatorRef(row.indicator),
     source: row.source,
     // Bảng 4.14 row 9.
     isInternal: isInternalPartner(row.contraPartner),
@@ -184,7 +185,7 @@ const toPart = (row: TPartRow): TCashFlowPart => ({
   partNo: row.partNo,
   amount: row.amount.toNumber(),
   classification: row.classification,
-  indicator: toNullableCodedRef(row.indicator),
+  indicator: row.indicator && toIndicatorRef(row.indicator),
 });
 
 /** Route 6.5 (chốt 6b A4, A5): the row, why it has its indicator, and every part of its group. */
@@ -199,7 +200,7 @@ export const toCashFlowLineDetail = (
     ...toCashFlowLineView(row, options),
     assignment: {
       classification: row.autoClassification,
-      indicator: toNullableCodedRef(row.autoIndicator),
+      indicator: row.autoIndicator && toIndicatorRef(row.autoIndicator),
       ...composeAssignmentBasis(readCashFlowSources(row.sources), row.journalEntry.origin),
     },
     editedBy:

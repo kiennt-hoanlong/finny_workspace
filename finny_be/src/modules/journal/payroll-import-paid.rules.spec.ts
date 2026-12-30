@@ -8,7 +8,7 @@ const entry = (over: Partial<IPayrollMonthEntry> = {}): IPayrollMonthEntry => ({
   employeeId: 'nv012',
   status: Posted,
   isImportInForce: true,
-  isMadeAgain: false,
+  madeAgain: [],
   ...over,
 });
 
@@ -35,7 +35,13 @@ describe('findPaidEmployees (UC 4.16, 2i; 1307-q1)', () => {
     ['cancelled', { status: Cancelled }],
     ['reversed, of an import cancelled since', { status: Reversed, isImportInForce: false }],
   ])('counts what one %s was made again as', (_case, over) => {
-    expect(reasonOf(entry({ ...over, isMadeAgain: true }))).toBe(EmployeeAlreadyPaid);
+    const reasonFor = (...madeAgain: EJournalEntryStatus[]) =>
+      reasonOf(entry({ ...over, madeAgain }));
+    expect(reasonFor(Draft)).toBe(EmployeeAlreadyPaid);
+    expect(reasonFor(Posted)).toBe(EmployeeAlreadyPaid);
+    // It comes back to the books when its own reversal is cancelled.
+    expect(reasonFor(Reversed)).toBe(EntryReversed);
+    expect(reasonFor(Reversed, Draft)).toBe(EmployeeAlreadyPaid);
   });
 
   it('tells of the entry that counts, in whatever order they come', () => {

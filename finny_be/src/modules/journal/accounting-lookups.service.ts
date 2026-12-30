@@ -26,6 +26,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { escapeLikePattern } from '../../database/prisma-filters';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
+import { toIndicatorRef } from './cash-flow-line.rules';
 
 const CODED_REF = { id: true, code: true, name: true } as const;
 const BY_CODE = { code: 'asc' } as const;
@@ -214,20 +215,21 @@ export class AccountingLookupsService {
    * The lines of B03 (FIN-02 QT-90 b), shared by the group and loaded by the system: the totals too,
    * so that a filter or a total met in a list still reads by its name (FIN-13 chốt 6b A6).
    */
-  private findCashFlowIndicators(): Promise<ICashFlowIndicatorLookup[]> {
-    return this.prisma.reportLine.findMany({
+  private async findCashFlowIndicators(): Promise<ICashFlowIndicatorLookup[]> {
+    const lines = await this.prisma.reportLine.findMany({
       where: { template: ReportTemplate.B03 },
       orderBy: BY_CODE,
       select: { ...CODED_REF, isTotal: true },
     });
+    return lines.map((line) => ({ ...toIndicatorRef(line), isTotal: line.isTotal }));
   }
 
   /**
    * FIN-02 QT-40 b, c, QT-57 b: projects in progress with a customer, each with its sub items in
    * use whose cost type is in use (4.15 1g).
    */
-  private findProjects(companyId: string): Promise<IProjectLookup[]> {
-    return this.prisma.project.findMany({
+  private async findProjects(companyId: string): Promise<IProjectLookup[]> {
+    const projects = await this.prisma.project.findMany({
       where: { companyId, status: ProjectStatus.IN_PROGRESS, customerPartnerId: { not: null } },
       orderBy: BY_CODE,
       select: {
@@ -235,9 +237,13 @@ export class AccountingLookupsService {
         subItems: {
           where: { status: CatalogStatus.ACTIVE, costType: { status: ExpenseItemStatus.ACTIVE } },
           orderBy: BY_CODE,
-          select: CODED_REF,
+          select: { ...CODED_REF, costType: { select: { isDeductible: true } } },
         },
       },
     });
+    return projects.map(({ subItems, ...project }) => ({
+      ...project,
+      subItems: subItems.map(({ costType, ...subItem }) => ({ ...subItem, ...costType })),
+    }));
   }
 }

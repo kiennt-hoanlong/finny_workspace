@@ -29,3 +29,25 @@ export const ECashFlowIndicatorSource = {
 
 export type ECashFlowIndicatorSource =
   (typeof ECashFlowIndicatorSource)[keyof typeof ECashFlowIndicatorSource];
+
+/** What tells a cash line from the others of its line of the entry. */
+export interface ICashLinePlace {
+  groupNo: number;
+  /** The accounts of its other side, such as "331, 3411" (QT-16). */
+  contraAccountText: string;
+}
+
+/**
+ * The cash line an indicator was chosen for, among those the same line of the entry has now. The
+ * choice stays with its accounts (QT-78 g), whatever number their cash line has come to: the lines
+ * may have changed since the form was shown it. `undefined` once none is against them.
+ */
+export const findChosenCashLine = <TCashLine extends ICashLinePlace>(
+  cashLines: readonly TCashLine[],
+  { groupNo, contraAccountText }: ICashLinePlace,
+): TCashLine | undefined => {
+  const against = cashLines.filter((cashLine) => cashLine.contraAccountText === contraAccountText);
+  const sameNumber = against.find((cashLine) => cashLine.groupNo === groupNo);
+  // Two of them differ only by "Nội bộ": without the number nothing says which.
+  return sameNumber ?? (against.length === 1 ? against[0] : undefined);
+};

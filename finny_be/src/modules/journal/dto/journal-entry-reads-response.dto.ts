@@ -32,6 +32,7 @@ export class JournalEntryCopyLineResponseDto
     'id',
     'account',
     'suggestedBookRate',
+    'isDeductible',
     'contraAccountText',
     'roundingAdjusted',
     'payrollMasked',

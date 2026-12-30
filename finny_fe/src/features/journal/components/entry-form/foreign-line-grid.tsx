@@ -15,11 +15,13 @@ import {
 } from '@mindra-ui';
 
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
+import { formatIndicator } from './cash-flow-choice';
 import styles from './entry-lines.module.css';
 import { isForeignLine } from './foreign-line';
 import { ForeignLineDetail } from './foreign-line-detail';
 import { ForeignLineRow } from './foreign-line-row';
 import { getLineTotals } from './line-totals';
+import { useRowOnEnter } from './use-row-on-enter';
 
 import type { TEntryLinesApi } from './use-entry-lines';
 import type { IEntryPreviewView } from './use-entry-preview';
@@ -78,19 +80,22 @@ export const ForeignLineGrid = ({
   const { t } = useTranslation('journal');
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const rowOnEnter = useRowOnEnter(lines.values.length, lines.addOnEnter);
 
   const { debit, credit, difference } = getLineTotals(lines.values);
   const { cashFlowNotes } = preview;
   const headers = cashFlowNotes ? HEADERS : HEADERS.filter(([key]) => key !== CASH_FLOW_KEY);
   // "Dòng" before them, the row actions after.
   const columnCount = headers.length + 2;
+  /** Every indicator of the line: the sentences under the table tell the money of each. */
   const getCashFlowText = (row: number): string | null => {
     if (!cashFlowNotes) return null;
-    const note = cashFlowNotes.find((item) => item.row === row);
-    if (!note) return '';
-    return note.indicator
-      ? `${note.indicator.code} ${note.indicator.name}`
-      : t('entryForm.foreign.unclassified');
+    const texts = cashFlowNotes
+      .filter((note) => note.row === row)
+      .map(({ indicator }) =>
+        indicator ? formatIndicator(indicator) : t('entryForm.foreign.unclassified'),
+      );
+    return [...new Set(texts)].join('; ');
   };
   const isUnclassified = (row: number): boolean =>
     (cashFlowNotes ?? []).some((item) => item.row === row && item.indicator === null);
@@ -108,7 +113,7 @@ export const ForeignLineGrid = ({
           <GridHeaderCell aria-label={t('entryForm.lines.actions')} />
         </GridRow>
       </GridHead>
-      <GridBody>
+      <GridBody {...rowOnEnter}>
         {lines.values.map((line, index) => {
           const key = lines.keys[index] ?? String(index);
           const isDetailOpen = openKey === key;
