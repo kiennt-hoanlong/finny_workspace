@@ -5,7 +5,7 @@ import { EMPTY_ENTRY_LINE } from '../../form-schemas';
 import { getDueDateBasis, noteTypedDueDate } from './due-date';
 import { compactEntryLines } from './entry-input';
 import { isTypeKeptOnAccount, patchLine } from './foreign-line';
-import { dropStrayProject, getLineUsage, keepUsedBoxes } from './line-usage';
+import { dropStrayProject, getLineUsage, isProjectCost, keepUsedBoxes } from './line-usage';
 import { settleStoppedRefs } from './stopped-refs';
 
 import type { IAccountView, ICodedRef } from '@finny/shared';
@@ -58,6 +58,16 @@ export const useEntryLines = (form: TEntryFormApi, values: TEntryLineFormValues[
       }),
     add: (): void => {
       rows.append({ ...EMPTY_ENTRY_LINE });
+    },
+    /**
+     * Enter in the last cell of the last row. Not once that chose "Chi phí cho dự án": the project
+     * is asked for under the row.
+     */
+    addOnEnter: (): boolean => {
+      const last = getValues('lines').at(-1);
+      if (last && isProjectCost(last.expenseItem) && last.project === null) return false;
+      rows.append({ ...EMPTY_ENTRY_LINE });
+      return true;
     },
     /** Sets a whole row; one past the last is added. */
     put: (index: number, line: TEntryLineFormValues): void => {

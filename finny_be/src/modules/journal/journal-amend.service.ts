@@ -42,6 +42,7 @@ import { findBookRateOverrides } from './journal-book-rate.rules';
 import { movesSameMoney } from './journal-cash-flow.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { JournalCorrectionRepeatService } from './journal-correction-repeat.service';
+import { findDeductible } from './journal-deductible.rules';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
 import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { IPreparedEntry, JournalEntryCheckService } from './journal-entry-check.service';
@@ -571,7 +572,7 @@ export class JournalAmendService {
       select: { id: true, lineNo: true },
     });
     const idByNo = new Map(written.map(({ id, lineNo }) => [lineNo, id]));
-    const { partners, expenseItems } = prepared.references;
+    const { partners } = prepared.references;
     const nameChanges = await this.postingNames.findLastChanges(
       tx,
       prepared.lines.map(({ employeeId }) => employeeId),
@@ -581,16 +582,18 @@ export class JournalAmendService {
       const lineId = idByNo.get(line.lineNo);
       if (lineId === undefined) continue;
       const isNewPartner = old === undefined || old.partnerId !== line.partnerId;
-      const isNewItem = old === undefined || old.expenseItemId !== line.expenseItemId;
+      const isNewItem =
+        old === undefined ||
+        old.expenseItemId !== line.expenseItemId ||
+        old.projectItemId !== line.projectItemId;
       const isNewEmployee = old === undefined || old.employeeId !== line.employeeId;
       if (!isNewPartner && !isNewItem && !isNewEmployee) continue;
       const partner = line.partnerId === null ? undefined : partners.get(line.partnerId);
-      const item = line.expenseItemId === null ? undefined : expenseItems.get(line.expenseItemId);
       await tx.journalEntryLine.update({
         where: { id: lineId },
         data: {
           ...(isNewPartner ? { partnerCodeAtPosting: partner?.code ?? null } : {}),
-          ...(isNewItem ? { deductibleAtPosting: item?.isDeductible ?? null } : {}),
+          ...(isNewItem ? { deductibleAtPosting: findDeductible(line, prepared.references) } : {}),
           ...(isNewEmployee
             ? {
                 employeeNameLogSeq:

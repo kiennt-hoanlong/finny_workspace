@@ -184,6 +184,8 @@ export interface ILineProjectSubItem {
   status: CatalogStatus;
   /** Its cost type stopped: not named anew until it has another (FIN-02 4.15 1g). */
   costTypeStatus: ExpenseItemStatus;
+  /** Of its cost type. */
+  isDeductible: boolean;
 }
 
 export interface ILineCashSource {
@@ -504,7 +506,7 @@ export class LedgerCatalogService {
             projectId: true,
             code: true,
             status: true,
-            costType: { select: { status: true } },
+            costType: { select: { status: true, isDeductible: true } },
           },
         }),
         tx.cashSource.findMany({
@@ -528,6 +530,7 @@ export class LedgerCatalogService {
         projectSubItems.map(({ costType, ...subItem }) => ({
           ...subItem,
           costTypeStatus: costType.status,
+          isDeductible: costType.isDeductible,
         })),
       ),
       cashSources: byId(cashSources),

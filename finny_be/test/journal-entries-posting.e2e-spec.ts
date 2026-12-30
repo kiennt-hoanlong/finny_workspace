@@ -34,15 +34,17 @@ import {
   paymentLines,
   registerClerk,
 } from './support/journal-books';
+import { correctionsApi, sentBack } from './support/journal-corrections';
 import {
   issuesRefusalSchema,
   journalEntryDetailSchema,
   postedJournalEntrySchema,
   savedJournalEntrySchema,
 } from './support/journal-schemas';
+import { addProjectCost } from './support/project-costs';
 import { mentionsSchema } from './support/schemas';
 
-const { View, Create, Update, Post } = EPermissionAction;
+const { View, Create, Update, Post, AmendPosted } = EPermissionAction;
 
 const dong = (amount: number): Prisma.Decimal => new Prisma.Decimal(amount);
 
@@ -159,6 +161,48 @@ describe('Journal entries: posting (e2e)', () => {
         sensitiveAccounts: [],
       },
     });
+  });
+
+  it('keeps whether each cost is deductible: that of a project, as its sub-item says (4.2 field 8)', async () => {
+    const { item, project, subItem } = await addProjectCost(
+      app,
+      { companyId: books.company.id, userId: books.accountant.userId },
+      { isDeductible: false },
+    );
+    const { expense, payable } = books.accounts;
+    const ofProject = { expenseItemId: item.id, projectId: project.id };
+    const linesOf = (projectItemId: string | null) => [
+      lineOf(expense, { debit: 2_000_000 }, { ...ofProject, projectItemId: subItem.id }),
+      lineOf(expense, { debit: 1_000_000 }, { ...ofProject, projectItemId }),
+      lineOf(payable, { credit: 3_000_000 }, { partnerId: books.partners.songHong.id }),
+    ];
+    const readKept = async (journalEntryId: string) =>
+      (
+        await app.prisma.journalEntryLine.findMany({
+          where: { journalEntryId },
+          orderBy: { lineNo: 'asc' },
+          select: { deductibleAtPosting: true },
+        })
+      ).map(({ deductibleAtPosting }) => deductibleAtPosting);
+
+    const reply = await api.create({ ...entryOf(books, linesOf(null)), post: true });
+    const { entry } = savedJournalEntrySchema.parse(reply.data);
+    // Without a sub-item nothing says it yet, whatever "Chi phí cho dự án" itself has.
+    expect(await readKept(entry.id)).toEqual([false, null, null]);
+
+    const corrector = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+      View,
+      AmendPosted,
+    ]);
+    const amended = await correctionsApi(app.api, corrector).amend(entry.id, {
+      version: entry.version,
+      reason: 'Thiếu hạng mục con',
+      entry: sentBack(entry, {
+        lines: linesOf(subItem.id).map((line, index) => ({ ...line, id: entry.lines[index]?.id })),
+      }),
+    });
+    expect(amended.status).toBe(200);
+    expect(await readKept(entry.id)).toEqual([false, false, null]);
   });
 
   it('P1-S2: posting a saved draft gives BT-2027-00002, leaves 112 at 780.000.000, one cash line out', async () => {

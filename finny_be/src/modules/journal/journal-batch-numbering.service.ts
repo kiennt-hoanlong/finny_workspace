@@ -1,4 +1,9 @@
-import { EJournalIssueCode, EJournalIssueSeverity, IJournalIssue } from '@finny/shared';
+import {
+  EDocumentNumberSource,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  IJournalIssue,
+} from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
@@ -77,11 +82,12 @@ export class JournalBatchNumberingService {
     if (lookup === undefined || documentTypeId === null || documentDate === null) return [];
     const isTypedAndChecked =
       typedNumberOf(draft) !== null && (batch.givesDocumentNumbers || isDraftNumberKept(draft));
-    if (!isSequenceNumbered(draft, lookup, batch) && !isTypedAndChecked) return [];
+    const isOfSequence = isSequenceNumbered(draft, lookup, batch);
+    if (!isOfSequence && !isTypedAndChecked) return [];
     const issues = await this.numbering.findDocumentNumberIssues(tx, companyId, {
       entryId: draft.id,
       origin: draft.origin,
-      source: draft.documentNumberSource,
+      source: isOfSequence ? EDocumentNumberSource.System : draft.documentNumberSource,
       documentTypeId,
       documentDate: fromDateColumn(documentDate),
       documentNumber: draft.documentNumber,

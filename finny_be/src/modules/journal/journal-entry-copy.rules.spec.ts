@@ -56,6 +56,7 @@ const REFERENCES: ILineReferences = {
     code: 'HM01',
     status: CatalogStatus.ACTIVE,
     costTypeStatus: ExpenseItemStatus.ACTIVE,
+    isDeductible: true,
   }),
   cashSources: byId({
     id: 'fund',

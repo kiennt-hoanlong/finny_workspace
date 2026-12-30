@@ -52,6 +52,7 @@ const EditableCellFrame = ({
   const descriptions = [note ? noteId : undefined, tag ? tagId : undefined].filter(Boolean);
   return (
     <td
+      data-editable=""
       className={cn(
         styles.cell,
         styles[type],

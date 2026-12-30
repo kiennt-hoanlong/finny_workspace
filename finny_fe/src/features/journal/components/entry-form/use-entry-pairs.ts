@@ -59,6 +59,11 @@ export const useEntryPairs = (form: TEntryFormApi, values: TEntryPairFormValues[
     add: (): void => {
       rows.append({ ...EMPTY_ENTRY_PAIR });
     },
+    /** Enter in the last cell of the last row. */
+    addOnEnter: (): boolean => {
+      rows.append({ ...EMPTY_ENTRY_PAIR });
+      return true;
+    },
     /** Sets a whole pair; one past the last is added. */
     put: (index: number, pair: TEntryPairFormValues): void => {
       if (index < rows.fields.length) change(index, pair);

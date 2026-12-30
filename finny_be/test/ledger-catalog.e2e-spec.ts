@@ -425,6 +425,7 @@ describe('LedgerCatalogService (e2e)', () => {
           code: 'TK',
           status: 'ACTIVE',
           costTypeStatus: 'ACTIVE',
+          isDeductible: true,
         },
       ]);
       expect(references.cashSources.get(cashSource.id)).toEqual({

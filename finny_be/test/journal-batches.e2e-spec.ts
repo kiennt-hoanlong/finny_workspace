@@ -42,6 +42,7 @@ import {
   payrollImportEntrySchema,
   payrollImportSchema,
 } from './support/payroll-imports';
+import { addProjectCost } from './support/project-costs';
 import { nightOf, runNight } from './support/reconciliation';
 
 const audit = composeSystemAuditContext(EAuditSource.Schedule);
@@ -114,22 +115,22 @@ describe('Journal batches (e2e)', () => {
     return savedJournalEntrySchema.parse(reply.data).entry.id;
   };
 
-  const openJanuary2026 = async () => {
-    const year = await app.prisma.fiscalYear.create({
+  const openJanuary = async (year: number) => {
+    const { id } = await app.prisma.fiscalYear.create({
       data: {
         companyId: books.company.id,
-        year: 2026,
-        startDate: toDateColumn('2026-01-01'),
-        endDate: toDateColumn('2026-12-31'),
+        year,
+        startDate: toDateColumn(`${year}-01-01`),
+        endDate: toDateColumn(`${year}-12-31`),
       },
     });
     await app.prisma.accountingPeriod.create({
       data: {
         companyId: books.company.id,
-        fiscalYearId: year.id,
+        fiscalYearId: id,
         number: 1,
-        startDate: toDateColumn('2026-01-01'),
-        endDate: toDateColumn('2026-01-31'),
+        startDate: toDateColumn(`${year}-01-01`),
+        endDate: toDateColumn(`${year}-01-31`),
       },
     });
   };
@@ -207,7 +208,7 @@ describe('Journal batches (e2e)', () => {
 
   describe('posting', () => {
     it('posts the drafts that pass, their numbers following each other in each year', async () => {
-      await openJanuary2026();
+      await openJanuary(2026);
       const august = await save('2025-08-31');
       const refused = await save('2025-07-31', { lines: nobodysLines() });
       const january = await save('2026-01-31');
@@ -258,6 +259,41 @@ describe('Journal batches (e2e)', () => {
       ]);
     });
 
+    it('keeps what the sub-item of a project says of its cost, as the checksum does', async () => {
+      const { item, project, subItem } = await addProjectCost(
+        app,
+        { companyId: books.company.id, userId: books.accountant.userId },
+        { isDeductible: false },
+      );
+      const ofProject = { expenseItemId: item.id, projectId: project.id };
+      const id = await save('2025-07-31', {
+        lines: [
+          lineOf(
+            accountOf('3383'),
+            { debit: 600_000 },
+            { ...ofProject, projectItemId: subItem.id },
+          ),
+          lineOf(accountOf('3383'), { debit: 400_000 }, ofProject),
+          lineOf(accountOf('3384'), { credit: 1_000_000 }),
+        ],
+      });
+
+      expect((await postBatch([id])).posted).toHaveLength(1);
+
+      const lines = await app.prisma.journalEntryLine.findMany({
+        where: { journalEntryId: id },
+        orderBy: { lineNo: 'asc' },
+        select: { deductibleAtPosting: true },
+      });
+      expect(lines.map(({ deductibleAtPosting }) => deductibleAtPosting)).toEqual([
+        false,
+        null,
+        null,
+      ]);
+      await runNight(app, nightOf(25));
+      expect(await app.prisma.ledgerIntegrityFinding.count()).toBe(0);
+    });
+
     it('passes over the numbers typed on the drafts, in the batch or out of it', async () => {
       const typed = await save('2025-07-31', { documentNumber: 'PKT-2025-00002' });
       const first = await save('2025-07-31');
@@ -277,6 +313,27 @@ describe('Journal batches (e2e)', () => {
         ['PKT-2025-00001', true],
         ['PKT-2025-00002', false],
         ['PKT-2025-00004', true],
+      ]);
+    });
+
+    it('gives a document dated since 2027 the next number of its sequence, as any other (QT-10)', async () => {
+      await openJanuary(2027);
+      const byHand = () =>
+        save('2027-01-05', { documentNumberSource: EDocumentNumberSource.System, post: true });
+      const before = await byHand();
+      const moved = await save('2025-07-31', { documentDate: '2027-01-05' });
+
+      const { posted } = await postBatch([moved]);
+      const after = await byHand();
+
+      expect(posted).toMatchObject([
+        { id: moved, entryNumber: 'BT-2025-00001', documentNumber: 'PKT-2027-00002' },
+      ]);
+      const { Posted } = EJournalEntryStatus;
+      expect(await numbersOf([before, moved, after])).toEqual([
+        [Posted, 'BT-2027-00001', 'PKT-2027-00001'],
+        [Posted, 'BT-2025-00001', 'PKT-2027-00002'],
+        [Posted, 'BT-2027-00002', 'PKT-2027-00003'],
       ]);
     });
 
