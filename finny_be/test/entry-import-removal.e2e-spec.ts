@@ -102,15 +102,25 @@ describe('Entry imports: taking a whole import back (e2e)', () => {
 
   /** What the dialog of the page says of the import as it is now. */
   const shownOf = async (id: string) => {
-    const { version, draftCount, postedCount, takenIn } = await readImport(id);
-    return { version, draftCount, postedCount, takenInCount: takenIn.length };
+    const { version, draftCount, postedCount, takenIn, merged } = await readImport(id);
+    const keptIn = merged.flatMap(({ entry, rowsState }) =>
+      entry !== null && rowsState === EMergedRowsState.Kept ? [entry.id] : [],
+    );
+    return {
+      version,
+      draftCount,
+      postedCount,
+      takenInCount: takenIn.length,
+      keptInCount: new Set(keptIn).size,
+    };
   };
 
-  const toDelete = ({ version, draftCount, takenInCount }: IDeleteEntryImportInput) => ({
+  const toDelete = ({
     version,
     draftCount,
     takenInCount,
-  });
+    keptInCount,
+  }: IDeleteEntryImportInput) => ({ version, draftCount, takenInCount, keptInCount });
 
   const removeAsShown = async (id: string, by = api): Promise<IReply> =>
     by.remove(id, toDelete(await shownOf(id)));
@@ -124,8 +134,8 @@ describe('Entry imports: taking a whole import back (e2e)', () => {
   };
 
   const postImport = async (id: string): Promise<void> => {
-    const { version, draftCount } = await readImport(id);
-    const reply = await api.post(id, { version, draftCount });
+    const { version, draftCount, takenIn } = await readImport(id);
+    const reply = await api.post(id, { version, draftCount, takenInCount: takenIn.length });
     if (reply.status !== 200) throw new Error(`the posting answered ${reply.status}`);
   };
 
@@ -203,9 +213,10 @@ describe('Entry imports: taking a whole import back (e2e)', () => {
       const drafts = await readEntries(id);
       const { storedFileId } = await app.prisma.entryImport.findUniqueOrThrow({ where: { id } });
 
-      expect((await api.remove(id, { version: 0, draftCount: 2, takenInCount: 0 })).status).toBe(
-        204,
-      );
+      expect(
+        (await api.remove(id, { version: 0, draftCount: 2, takenInCount: 0, keptInCount: 0 }))
+          .status,
+      ).toBe(204);
 
       expect(await app.prisma.journalEntry.count()).toBe(0);
       expect([(await api.read(id)).status, (await api.list()).data]).toEqual([404, []]);
@@ -388,6 +399,19 @@ describe('Entry imports: taking a whole import back (e2e)', () => {
       expect((await removeAsShown(added.id)).status).toBe(204);
       expect(await readEntry(target.id)).toMatchObject({ status: Draft });
       await expectSoundBooks();
+    });
+
+    it('do not stay behind without the question saying so', async () => {
+      const typed = await typePayment(app, books);
+      const { id } = await makeEntryImport(api, [PC00001], into(typed));
+      const shown = toDelete(await shownOf(id));
+      // Somebody posts the draft while the question is open: the rows are in the books from now on.
+      expect((await journal.post(typed.id, typed.version + 1)).status).toBe(200);
+
+      const unaware = await api.remove(id, shown);
+
+      expect([unaware.status, unaware.code]).toEqual([409, EApiErrorCode.EntryImportStale]);
+      expect((await removeAsShown(id)).status).toBe(204);
     });
 
     it('of another file go with its drafts, once the question said so (1426-q6)', async () => {
@@ -680,6 +704,23 @@ describe('Entry imports: taking a whole import back (e2e)', () => {
       expect(await readEntry(typed.id)).toMatchObject({ totalAmount: 5_000_000 });
     });
 
+    it('leave it posted while an entry in the books has rows of its file', async () => {
+      const typed = await typePayment(app, books);
+      const { id } = await makeEntryImport(api, [PC00001, SALE], into(typed));
+      await postImport(id);
+      expect((await journal.post(typed.id, typed.version + 1)).status).toBe(200);
+
+      await cancelAlone(await entryOfFile(id, 0), 'Trùng hóa đơn');
+
+      expect((await readImport(id)).status).toBe(EEntryImportStatus.Posted);
+      expect(cancelledOf(await cancelAsShown(id)).cancelledCount).toBe(0);
+      expect((await readAudit(EAuditAction.Cancel)).at(-1)).toMatchObject({
+        objectType: EAuditObjectType.EntryImport,
+        after: { keptIn: ['BT-2025-00002'] },
+      });
+      expect(await readEntry(typed.id)).toMatchObject({ status: Posted, totalAmount: 25_000_000 });
+    });
+
     it('leave an import nothing of which was posted a draft one, with none left too', async () => {
       const { id } = await makeEntryImport(api, [PC00001]);
       const draft = await entryOfFile(id, 0);
@@ -744,7 +785,7 @@ describe('Entry imports: taking a whole import back (e2e)', () => {
       const [posting, removal] = await runInOrder(
         app,
         hold(id),
-        () => api.post(id, { version: 0, draftCount: 2 }),
+        () => api.post(id, { version: 0, draftCount: 2, takenInCount: 0 }),
         () => colleague.remove(id, shown),
       );
 

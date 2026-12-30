@@ -1,6 +1,7 @@
 import {
   ADMIN_LIST_PAGE_SIZE,
   EJournalEntryStatus,
+  EMergedRowsState,
   IEntryImport,
   IEntryImportDetail,
   IEntryImportListEntry,
@@ -13,7 +14,7 @@ import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
-import { findPayrollIds, PAYROLL_LINE_WHERE } from './entry-import-known';
+import { ENTRIES_WITH_ROWS_OF, findPayrollIds, PAYROLL_LINE_WHERE } from './entry-import-known';
 import { EntryImportPayrollService } from './entry-import-payroll.service';
 import { readMergedDocuments, readSkippedDocuments } from './entry-import-saved.rules';
 import { EntryImportStateService } from './entry-import-state.service';
@@ -164,6 +165,20 @@ export class EntryImportReadsService {
     );
   }
 
+  /**
+   * The entries of another making that keep the rows of the import when it is deleted or cancelled:
+   * the `KEPT` of `merged`. Of a draft it changes the moment somebody posts it.
+   */
+  async countKeptIn(db: TTx, companyId: string, id: string): Promise<number> {
+    const holders = await db.journalEntry.findMany({
+      where: { companyId, ...ENTRIES_WITH_ROWS_OF(id) },
+      select: MERGE_TARGET_SELECT,
+    });
+    return holders.filter(
+      (holder) => toMergeTargetView(holder, id).rowsState === EMergedRowsState.Kept,
+    ).length;
+  }
+
   /** In the order of the file. */
   async listEntries(
     user: IAuthUser,
@@ -196,7 +211,8 @@ export class EntryImportReadsService {
     );
   }
 
-  private async canSeePayroll(user: IAuthUser, companyId: string): Promise<boolean> {
+  /** QT-59 d: whether they see what each person is paid. */
+  async canSeePayroll(user: IAuthUser, companyId: string): Promise<boolean> {
     return seesPayroll(await this.access.read(user.id, companyId));
   }
 

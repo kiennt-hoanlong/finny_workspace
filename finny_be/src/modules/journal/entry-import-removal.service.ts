@@ -230,7 +230,8 @@ export class EntryImportRemovalService {
       version === ask.version &&
       counts.draftCount === ask.draftCount &&
       (ask.postedCount === undefined || counts.postedCount === ask.postedCount) &&
-      takenIn.length === ask.takenInCount;
+      takenIn.length === ask.takenInCount &&
+      (await this.reads.countKeptIn(tx, companyId, id)) === ask.keptInCount;
     if (!isAsAsked) {
       throw entryImportErrors.stale();
     }

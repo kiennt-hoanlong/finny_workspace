@@ -59,7 +59,7 @@ export const EntryImportActions = ({ detail, onHeld }: IEntryImportActionsProps)
       ))}
       {open === 'post' ? (
         <PostEntryImportDialog
-          entryImport={detail}
+          detail={detail}
           onClose={close}
           onHeld={handleHeld}
           onPosted={backToList}

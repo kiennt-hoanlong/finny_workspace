@@ -65,7 +65,12 @@ export class EntryImportPostingService {
       return { result: await this.state.findLastPosting(tx, companyId, id), auditEntries: [] };
     }
     const drafts = await this.lockDrafts(tx, companyId, id);
-    if (locked.version !== ask.version || drafts.length !== ask.draftCount) {
+    const takenIn = await this.reads.findTakenIn(tx, id);
+    const isAsAsked =
+      locked.version === ask.version &&
+      drafts.length === ask.draftCount &&
+      takenIn.length === ask.takenInCount;
+    if (!isAsAsked) {
       throw entryImportErrors.stale();
     }
     const dueDates = await this.lines.findDueDates(tx, companyId, drafts);

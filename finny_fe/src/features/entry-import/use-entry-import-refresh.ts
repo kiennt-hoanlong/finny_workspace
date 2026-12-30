@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 import { EApiErrorCode } from '@finny/shared';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -13,12 +15,27 @@ import { entryImportKeys } from './queries';
  * deleted since is read when a page next asks: now, its page would say that it is not there in
  * place of who deleted it.
  *
+ * An answer that never came may be of a write still going on: they are read once more when the dialog
+ * it was sent from closes, by when a large file is done.
+ *
  * `goneId`: the import that was deleted, which is not read again.
  */
 export const useEntryImportRefresh = () => {
   const queryClient = useQueryClient();
+  const isInDoubt = useRef(false);
+
+  useEffect(
+    () => () => {
+      if (!isInDoubt.current) return;
+      void queryClient.invalidateQueries({ queryKey: entryImportKeys.all });
+      void queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
+    },
+    [queryClient],
+  );
+
   return {
     refresh: async (goneId?: string): Promise<void> => {
+      isInDoubt.current = false;
       const gone = goneId === undefined ? undefined : entryImportKeys.detail(goneId);
       await refreshAfterWrite(queryClient, [entryImportKeys.all, journalEntryKeys.all], gone);
     },
@@ -28,7 +45,8 @@ export const useEntryImportRefresh = () => {
         EApiErrorCode.EntryImportRemoved,
         EApiErrorCode.EntryImportNotFound,
       );
-      const isOutdated = hasErrorCode(error, EApiErrorCode.EntryImportStale) || isAnswerLost(error);
+      isInDoubt.current = isAnswerLost(error);
+      const isOutdated = hasErrorCode(error, EApiErrorCode.EntryImportStale) || isInDoubt.current;
       if (!isGone && !isOutdated) return;
       const refetchType = isGone ? 'none' : 'active';
       void queryClient.invalidateQueries({ queryKey: entryImportKeys.all, refetchType });

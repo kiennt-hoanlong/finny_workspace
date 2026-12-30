@@ -116,8 +116,10 @@ ALTER TABLE "entry_imports" ADD CONSTRAINT "entry_imports_months_check"
     CHECK (num_nulls("fromMonth", "toMonth") IN (0, 2) AND "fromMonth" <= "toMonth");
 ALTER TABLE "entry_imports" ADD CONSTRAINT "entry_imports_posted_check"
     CHECK (num_nulls("lastPostedById", "lastPostedAt") IN (0, 2));
+-- No reason: it was cancelled with its last draft, which was deleted (1307-q2).
 ALTER TABLE "entry_imports" ADD CONSTRAINT "entry_imports_cancelled_check"
-    CHECK (num_nulls("cancelledById", "cancelledAt", "cancelReason") IN (0, 3));
+    CHECK (num_nulls("cancelledById", "cancelledAt") IN (0, 2)
+        AND ("cancelReason" IS NULL OR "cancelledAt" IS NOT NULL));
 ALTER TABLE "entry_imports" ADD CONSTRAINT "entry_imports_documents_check"
     CHECK (jsonb_typeof("skippedDocuments") = 'array' AND jsonb_typeof("mergedDocuments") = 'array');
 ALTER TABLE "entry_import_marks" ADD CONSTRAINT "entry_import_marks_dismissed_check"

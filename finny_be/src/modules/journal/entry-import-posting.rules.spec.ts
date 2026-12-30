@@ -93,13 +93,15 @@ describe('composeImportIssues (5a)', () => {
       { id: 'l6', entryImportRow: 3 },
     ],
   };
-  const FILES = new Map([['l6', 'so-nhat-ky-chung-08-2025.xlsx']]);
+  const CONTEXT = {
+    fileNames: new Map([['l6', 'so-nhat-ky-chung-08-2025.xlsx']]),
+    hiddenLineIds: new Set<string>(),
+  };
 
   const placesOf = (issues: IJournalIssue[]) =>
-    composeImportIssues([{ id: 'draft-1', issues }], [DRAFT], FILES).map(({ rowNo, fileName }) => [
-      rowNo,
-      fileName,
-    ]);
+    composeImportIssues([{ id: 'draft-1', issues }], [DRAFT], CONTEXT).map(
+      ({ rowNo, fileName }) => [rowNo, fileName],
+    );
 
   it('points at the row of the line at fault', () => {
     expect(placesOf([issueOf({ lineNo: 1 }), issueOf({ lineNo: 4 })])).toEqual([
@@ -131,6 +133,31 @@ describe('composeImportIssues (5a)', () => {
     expect(placesOf([issueOf({ lineNo: 1 }), other])).toHaveLength(2);
   });
 
+  it('tells what a line about pay lacks, and not whom the file names there (QT-59 d)', () => {
+    const { ImportMarkStanding, LineReferenceInactive } = EJournalIssueCode;
+    const mark = { mark: 'DEPARTMENT_UNUSABLE', departmentCode: 'KTX' };
+    const reference = { accountCode: '6421', reference: 'KTX' };
+    const issues = [1, 3].flatMap((lineNo) => [
+      issueOf({ lineNo }),
+      issueOf({ lineNo, code: ImportMarkStanding, params: mark }),
+      issueOf({ lineNo, code: LineReferenceInactive, params: reference }),
+    ]);
+
+    const rows = composeImportIssues([{ id: 'draft-1', issues }], [DRAFT], {
+      ...CONTEXT,
+      hiddenLineIds: new Set(['l1']),
+    });
+
+    expect(rows.map(({ rowNo, issue: { params } }) => [rowNo, params])).toEqual([
+      [5, issueOf({}).params],
+      [5, {}],
+      [5, { ...reference, reference: null }],
+      [6, issueOf({}).params],
+      [6, mark],
+      [6, reference],
+    ]);
+  });
+
   it('keeps the order of the file, and names each draft as it is now', () => {
     const later = { ...DRAFT, id: 'draft-2', documentNumber: null, entryImportRow: 9, lines: [] };
 
@@ -140,7 +167,7 @@ describe('composeImportIssues (5a)', () => {
         { id: 'draft-1', issues: [issueOf({ lineNo: 1 })] },
       ],
       [DRAFT, later],
-      FILES,
+      CONTEXT,
     );
 
     expect(

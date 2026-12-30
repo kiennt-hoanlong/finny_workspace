@@ -203,8 +203,8 @@ export class EntryImportStateService {
   }
 
   /**
-   * Whether nothing is left of it to cancel. Rows of its file that are still in the draft of another
-   * making are: "Hủy lần nhập" is there to take them out.
+   * Whether nothing is left of it. Rows of its file in an entry of another making are, in the books
+   * too: "Hủy lần nhập" is there to take them out, and to say where they stay.
    */
   private async isUndone(
     tx: TTx,
@@ -219,7 +219,11 @@ export class EntryImportStateService {
       return false;
     }
     const withRows = await tx.journalEntry.count({
-      where: { companyId, status: EJournalEntryStatus.Draft, ...ENTRIES_WITH_ROWS_OF(id) },
+      where: {
+        companyId,
+        status: { not: EJournalEntryStatus.Cancelled },
+        ...ENTRIES_WITH_ROWS_OF(id),
+      },
     });
     return withRows === 0;
   }

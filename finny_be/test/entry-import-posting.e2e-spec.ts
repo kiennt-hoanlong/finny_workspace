@@ -89,8 +89,8 @@ describe('Entry imports: posting the drafts (e2e)', () => {
 
   /** "Ghi sổ lần nhập" on the page of the import as it is now. */
   const postAsShown = async (id: string, poster = api): Promise<IReply> => {
-    const { version, draftCount } = await readImport(id);
-    return poster.post(id, { version, draftCount });
+    const { version, draftCount, takenIn } = await readImport(id);
+    return poster.post(id, { version, draftCount, takenInCount: takenIn.length });
   };
 
   const postedOf = ({ status, data, body }: IReply) => {
@@ -189,7 +189,7 @@ describe('Entry imports: posting the drafts (e2e)', () => {
     it('posts every draft by its posting date, under the numbers of the file (S6)', async () => {
       const { id } = await makeEntryImport(api, [SALE, PC00001]);
 
-      const reply = await api.post(id, { version: 0, draftCount: 2 });
+      const reply = await api.post(id, { version: 0, draftCount: 2, takenInCount: 0 });
 
       const entryNumbers = [{ first: 'BT-2025-00001', last: 'BT-2025-00002' }];
       expect(postedOf(reply)).toMatchObject({
@@ -370,7 +370,7 @@ describe('Entry imports: posting the drafts (e2e)', () => {
         app,
         await registerClerk(app, await createCompany(app), CompanyRole.ACCOUNTANT, [View, Post]),
       );
-      const shown = { version: 0, draftCount: 1 };
+      const shown = { version: 0, draftCount: 1, takenInCount: 0 };
 
       const replies = [
         await creator.post(id, shown),
@@ -384,6 +384,28 @@ describe('Entry imports: posting the drafts (e2e)', () => {
         [404, EApiErrorCode.EntryImportNotFound],
       ]);
       expect((await numbersOf(id))[0]?.[2]).toBe(Draft);
+    });
+
+    it('names nobody of a line about pay to who may not see it (QT-59 d)', async () => {
+      const cashier = await registerClerk(app, books.company, CompanyRole.CASHIER, [View]);
+      const { id } = await makeEntryImport(api, [
+        { ...RENT, department: 'KTX', expenseItem: 'Lương và các khoản trích theo lương' },
+        { ...RENT, documentNumber: 'PC00009', department: 'KTY' },
+      ]);
+      const paramsFor = async (reader: TEntryImportApi) =>
+        entryImportIssueSchema
+          .array()
+          .parse((await reader.issues(id)).data)
+          .map(({ rowNo, issue }) => [rowNo, issue.params?.departmentCode]);
+
+      expect(await paramsFor(api)).toEqual([
+        [2, 'KTX'],
+        [3, 'KTY'],
+      ]);
+      expect(await paramsFor(entryImportApi(app, cashier))).toEqual([
+        [2, undefined],
+        [3, 'KTY'],
+      ]);
     });
 
     it('lists what is missing 50 a page', async () => {
@@ -404,7 +426,7 @@ describe('Entry imports: posting the drafts (e2e)', () => {
     it('tells whoever posted it the same again, and anyone else that it was done', async () => {
       const { id } = await makeEntryImport(api, [PC00001, RENT]);
       const colleague = entryImportApi(app, await openPoster());
-      const shown = { version: 0, draftCount: 2 };
+      const shown = { version: 0, draftCount: 2, takenInCount: 0 };
 
       const first = postedOf(await api.post(id, shown));
       const again = postedOf(await api.post(id, shown));
@@ -423,12 +445,29 @@ describe('Entry imports: posting the drafts (e2e)', () => {
       const [payment] = await readEntries(id);
       await journal.remove(payment?.id ?? '', payment?.version ?? 0);
 
-      const reply = await api.post(id, { version: 0, draftCount: 2 });
+      const reply = await api.post(id, { version: 0, draftCount: 2, takenInCount: 0 });
 
       expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.EntryImportStale]);
-      expect(postedOf(await api.post(id, { version: 0, draftCount: 1 })).posting?.postedCount).toBe(
-        1,
-      );
+      expect(
+        postedOf(await api.post(id, { version: 0, draftCount: 1, takenInCount: 0 })).posting
+          ?.postedCount,
+      ).toBe(1);
+    });
+
+    it('says so when rows of another file were added to a draft since', async () => {
+      const { id } = await makeEntryImport(api, [PC00001]);
+      const [draft] = await readEntries(id);
+      const shown = { version: 0, draftCount: 1, takenInCount: 0 };
+      await makeEntryImport(api, [{ ...PC00001, amount: 2_000_000 }], {
+        fileName: 'bo-sung.xlsx',
+        merges: [{ rowNo: 2, journalEntryId: draft?.id ?? '' }],
+      });
+
+      const unaware = await api.post(id, shown);
+
+      expect([unaware.status, unaware.code]).toEqual([409, EApiErrorCode.EntryImportStale]);
+      expect(postedOf(await postAsShown(id)).posting?.postedCount).toBe(1);
+      expect((await readEntries(id)).map(({ totalAmount }) => totalAmount)).toEqual([22_000_000]);
     });
 
     /** The books of the company, which every posting waits for. */
@@ -446,7 +485,7 @@ describe('Entry imports: posting the drafts (e2e)', () => {
     it('posts once when two people press at once', async () => {
       const { id } = await makeEntryImport(api, [PC00001, SALE]);
       const colleague = entryImportApi(app, await openPoster());
-      const shown = { version: 0, draftCount: 2 };
+      const shown = { version: 0, draftCount: 2, takenInCount: 0 };
 
       const [first, second] = await runInOrder(
         app,
@@ -471,7 +510,7 @@ describe('Entry imports: posting the drafts (e2e)', () => {
       const made = await makeEntryImport(api, [PC00001, SALE]);
       const [payment] = await readEntries(made.id);
       const alone = () => journal.post(payment?.id ?? '', payment?.version ?? 0);
-      const whole = () => api.post(made.id, { version: 0, draftCount: 2 });
+      const whole = () => api.post(made.id, { version: 0, draftCount: 2, takenInCount: 0 });
 
       const [single, late] = await runInOrder(app, await holdBooks(), alone, whole);
 
@@ -488,7 +527,7 @@ describe('Entry imports: posting the drafts (e2e)', () => {
       const [first, after] = await runInOrder(
         app,
         await holdBooks(),
-        () => api.post(other.id, { version: 0, draftCount: 2 }),
+        () => api.post(other.id, { version: 0, draftCount: 2, takenInCount: 0 }),
         () => colleague.post(draft?.id ?? '', draft?.version ?? 0),
       );
 

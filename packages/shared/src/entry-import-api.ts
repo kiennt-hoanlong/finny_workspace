@@ -350,11 +350,13 @@ export interface IEntryImportPosting {
 
 /**
  * `POST /entry-imports/:id/post`: the import as the dialog showed it. Another version, or another
- * number of drafts, means that somebody acted on it since (5c).
+ * number of drafts or of documents, means that somebody acted on it since (5c).
  */
 export interface IPostEntryImportInput {
   version: number;
   draftCount: number;
+  /** How many documents of other files its entries had taken (`takenIn`): they are posted too. */
+  takenInCount: number;
 }
 
 /**
@@ -377,6 +379,8 @@ export interface IDeleteEntryImportInput {
   draftCount: number;
   /** How many documents of other files the dialog said would go with it (`takenIn`). */
   takenInCount: number;
+  /** How many entries keep the rows of its file (`KEPT` in `merged`): the dialog names them. */
+  keptInCount: number;
 }
 
 /** The reason of "Hủy lần nhập", kept with every entry cancelled. */

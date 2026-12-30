@@ -7,6 +7,7 @@ import { useSessionQuery } from '@/features/auth';
 import { hasErrorCode, isUndoneWrite, useIsMounted } from '@/lib';
 import { useToast } from '@mindra-ui';
 
+import { countKeptIn } from './shared-rows-text';
 import { useEntryImportErrorText } from './use-entry-import-error-text';
 import { useDeleteEntryImportMutation } from './use-entry-import-writes';
 
@@ -31,6 +32,7 @@ export const useDeleteEntryImport = (detail: IEntryImportDetail, onDeleted: () =
     version,
     draftCount,
     takenInCount: takenIn.length,
+    keptInCount: countKeptIn(detail),
   });
 
   const finish = (): void => {

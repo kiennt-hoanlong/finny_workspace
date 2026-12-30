@@ -10,7 +10,7 @@ import { composePostedText } from './posted-text';
 import { useEntryImportErrorText } from './use-entry-import-error-text';
 import { usePostEntryImportMutation } from './use-entry-import-writes';
 
-import type { IEntryImport } from '@finny/shared';
+import type { IEntryImportDetail } from '@finny/shared';
 
 import type { IEntryPostOutcome, IPostEntryImportVariables } from './types';
 
@@ -27,7 +27,7 @@ interface IPostEntryImportOptions {
  * toast names the numbers given once no draft is left, or once the page was left.
  */
 export const usePostEntryImport = (
-  { id, version, draftCount }: IEntryImport,
+  { id, version, draftCount, takenIn }: IEntryImportDetail,
   { onPosted, onHeld }: IPostEntryImportOptions,
 ) => {
   const { t } = useTranslation('entryImport');
@@ -35,7 +35,12 @@ export const usePostEntryImport = (
   const { showToast } = useToast();
   const isMounted = useIsMounted();
   const describeError = useEntryImportErrorText();
-  const [asked] = useState<IPostEntryImportVariables>({ id, version, draftCount });
+  const [asked] = useState<IPostEntryImportVariables>({
+    id,
+    version,
+    draftCount,
+    takenInCount: takenIn.length,
+  });
 
   const mutation = usePostEntryImportMutation(({ entryImport, posting }) => {
     const isWhole = posting !== null && entryImport.draftCount === 0;

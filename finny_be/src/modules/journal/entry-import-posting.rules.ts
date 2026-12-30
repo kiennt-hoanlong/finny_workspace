@@ -1,4 +1,5 @@
 import {
+  EJournalIssueCode,
   IEntryImportIssue,
   IEntryImportNumberRange,
   IEntryImportPosting,
@@ -76,27 +77,48 @@ const findRowPlace = (
     : { rowNo: line.entryImportRow, fileName: fileNames.get(line.id) ?? null };
 };
 
+/**
+ * QT-59 d: what is wrong with a line about pay, as a reader who sees nobody's may be told: not whom
+ * the file names there, nor their department.
+ */
+const hidePay = (issue: IJournalIssue): IJournalIssue => {
+  if (issue.code === EJournalIssueCode.ImportMarkStanding) {
+    return { ...issue, params: {} };
+  }
+  return issue.code === EJournalIssueCode.LineReferenceInactive
+    ? { ...issue, params: { ...issue.params, reference: null } }
+    : issue;
+};
+
+/** What the reader of the issues may be told, and where the lines come from. */
+export interface IImportIssueContext {
+  /** By line, those of the lines that came from another file. */
+  fileNames: ReadonlyMap<string, string>;
+  /** The lines about pay; none when the reader sees it. */
+  hiddenLineIds: ReadonlySet<string>;
+}
+
 /** The sentences name the row, not the line of the draft: the same one of its two lines is one. */
 const composeKey = ({ entryId, rowNo, fileName, issue }: IEntryImportIssue): string =>
   JSON.stringify([entryId, rowNo, fileName, issue.code, issue.field ?? '', issue.params ?? {}]);
 
-/**
- * 5a: what keeps each draft from being posted, in the order of the file. `fileNames`: by line, those
- * of the lines that came from another file.
- */
+/** 5a: what keeps each draft from being posted, in the order of the file. */
 export const composeImportIssues = (
   refused: readonly IRefusedDraft[],
   drafts: readonly TIssueDraft[],
-  fileNames: ReadonlyMap<string, string>,
+  { fileNames, hiddenLineIds }: IImportIssueContext,
 ): IEntryImportIssue[] => {
   const issuesOf = new Map(refused.map(({ id, issues }) => [id, issues]));
   const rows = drafts.flatMap((draft) =>
-    (issuesOf.get(draft.id) ?? []).map((issue): IEntryImportIssue => ({
-      entryId: draft.id,
-      documentNumber: draft.documentNumber,
-      ...findRowPlace(draft, issue, fileNames),
-      issue,
-    })),
+    (issuesOf.get(draft.id) ?? []).map((issue): IEntryImportIssue => {
+      const lineId = issue.lineNo === undefined ? undefined : draft.lines[issue.lineNo - 1]?.id;
+      return {
+        entryId: draft.id,
+        documentNumber: draft.documentNumber,
+        ...findRowPlace(draft, issue, fileNames),
+        issue: lineId !== undefined && hiddenLineIds.has(lineId) ? hidePay(issue) : issue,
+      };
+    }),
   );
   return [...new Map(rows.map((row) => [composeKey(row), row])).values()];
 };

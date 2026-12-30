@@ -16,6 +16,7 @@ import { formatVnNumber, useToast } from '@mindra-ui';
 
 import { cancelEntryImportSchema } from './form-schemas';
 import { countOf } from './format';
+import { countKeptIn } from './shared-rows-text';
 import { useEntryImportErrorText } from './use-entry-import-error-text';
 import { useCancelEntryImportMutation } from './use-entry-import-writes';
 
@@ -54,6 +55,7 @@ export const useCancelEntryImportForm = (detail: IEntryImportDetail, onCancelled
     draftCount,
     postedCount,
     takenInCount: takenIn.length,
+    keptInCount: countKeptIn(detail),
   });
   const mutation = useCancelEntryImportMutation(({ cancelledCount }) => {
     showToast(t('action.cancel.done', { ...countOf(cancelledCount), fileName, company }));

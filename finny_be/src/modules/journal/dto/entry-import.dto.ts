@@ -127,6 +127,11 @@ export class PostEntryImportDto implements IPostEntryImportInput {
   @IsInt()
   @Min(1)
   draftCount!: number;
+
+  @ApiProperty({ minimum: 0, description: 'The documents of other files in its entries' })
+  @IsInt()
+  @Min(0)
+  takenInCount!: number;
 }
 
 /** The body of `DELETE /entry-imports/:id`: the import as the dialog showed it. */
@@ -143,6 +148,11 @@ export class DeleteEntryImportDto implements IDeleteEntryImportInput {
   @IsInt()
   @Min(0)
   takenInCount!: number;
+
+  @ApiProperty({ minimum: 0, description: 'The entries told to keep the rows of its file' })
+  @IsInt()
+  @Min(0)
+  keptInCount!: number;
 }
 
 /** The body of `POST /entry-imports/:id/cancel`. */

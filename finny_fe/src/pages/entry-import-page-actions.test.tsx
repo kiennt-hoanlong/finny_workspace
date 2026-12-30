@@ -156,7 +156,7 @@ describe('EntryImportPage actions', () => {
 
     expect(await screen.findByText('Đã ghi sổ 2 bút toán nhập bù của Mindra')).toBeInTheDocument();
     expect(screen.getByText('từ BT-2025-00004 đến BT-2025-00005')).toBeInTheDocument();
-    expect(bodies).toEqual([{ version: 1, draftCount: 2 }]);
+    expect(bodies).toEqual([{ version: 1, draftCount: 2, takenInCount: 0 }]);
     await waitFor(() => expect(router.state.location.pathname).toBe(LIST));
   });
 
@@ -301,7 +301,7 @@ describe('EntryImportPage actions', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'Việc này vừa được người khác làm. Hãy tải lại trang',
     );
-    expect(bodies).toEqual([{ version: 1, draftCount: 2 }]);
+    expect(bodies).toEqual([{ version: 1, draftCount: 2, takenInCount: 0 }]);
   });
 
   it('says who deleted the import meanwhile, and leaves it on screen (UC 4.17, 5c)', async () => {
@@ -377,6 +377,22 @@ describe('EntryImportPage actions', () => {
       );
       expect(router.state.location.pathname).toBe(`${LIST}/${draft.id}`);
       expect(bodies).toHaveLength(1);
+    });
+
+    it('reads the import once more when the dialog closes, by when a large file is done', async () => {
+      servePosting({ answer: noAnswer, after: {} });
+      await renderImport();
+      const dialog = await postImport();
+      await within(dialog).findByRole('alert');
+      server.use(
+        http.get(IMPORT_PATH, () => HttpResponse.json({ ...draft, ...after, lastPosting })),
+      );
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Không' }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Ghi sổ lần nhập' })).not.toBeInTheDocument(),
+      );
     });
   });
 

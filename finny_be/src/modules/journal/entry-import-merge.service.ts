@@ -3,13 +3,14 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { IAuditEntry } from '../audit-log/audit-log.service';
+import { readCashFlowGroups } from './cash-flow-line-group';
 import { composeImportMerge } from './entry-import-draft.rules';
 import { ENTRIES_WITH_ROWS_OF } from './entry-import-known';
 import { toImportLineRows } from './entry-import-line-rows';
 import { IMergedImportEntry } from './entry-import-plan.rules';
 import { IEntryImportCheckedRow } from './entry-import-row.rules';
 import { composeImportTakeOut } from './entry-import-take-out.rules';
-import { JournalCashFlowService } from './journal-cash-flow.service';
+import { ICashFlowBefore, JournalCashFlowService } from './journal-cash-flow.service';
 import { IDraftActor, JournalDraftSaveService } from './journal-draft-save.service';
 import { composeEntrySnapshot, SAVED_ENTRY_SELECT, toEntryInput } from './journal-entry-saved';
 
@@ -121,7 +122,7 @@ export class EntryImportMergeService {
     });
     await tx.journalEntryLine.createMany({ data: added.lines });
     await tx.entryImportMark.createMany({ data: added.marks });
-    return this.saveChanged(tx, actor, target, change.totalAmount);
+    return this.saveChanged(tx, actor, target, { totalAmount: change.totalAmount });
   }
 
   /** The entries, other than its own, that have rows of the import: to be held with its own. */
@@ -171,20 +172,28 @@ export class EntryImportMergeService {
     if (change === null) {
       return null;
     }
+    // The lines left are numbered again: what was chosen for their cash goes by those of before.
+    const before: ICashFlowBefore = {
+      groups: await readCashFlowGroups(tx, { journalEntryId: target.id }),
+      lines: target.lines,
+    };
     // Their marks and their cash lines go with them.
     await tx.journalEntryLine.deleteMany({ where: { id: { in: change.removedIds } } });
     for (const { id, ...place } of change.changed) {
       await tx.journalEntryLine.update({ where: { id }, data: place });
     }
-    return this.saveChanged(tx, actor, target, change.totalAmount);
+    return this.saveChanged(tx, actor, target, { totalAmount: change.totalAmount, before });
   }
 
-  /** The draft once its lines are written: its total, its version, its cash lines and its log. */
+  /**
+   * The draft once its lines are written: its total, its version, its cash lines and its log.
+   * `before`: the cash lines and the lines before them, when any was numbered again.
+   */
   private async saveChanged(
     tx: TTx,
     actor: IDraftActor,
     target: TTargetRow,
-    totalAmount: Prisma.Decimal,
+    { totalAmount, before }: { totalAmount: Prisma.Decimal; before?: ICashFlowBefore },
   ): Promise<IAuditEntry> {
     const { id } = target;
     const saved = await tx.journalEntry.update({
@@ -192,7 +201,7 @@ export class EntryImportMergeService {
       data: { totalAmount, version: { increment: 1 }, updatedById: actor.actorId },
       select: SAVED_ENTRY_SELECT,
     });
-    await this.rebuildCashFlow(tx, actor, target);
+    await this.rebuildCashFlow(tx, actor, target, before);
     return this.drafts.composeAuditEntry(EAuditAction.Update, actor, id, {
       before: composeEntrySnapshot(toEntryInput(target), target.totalAmount.toNumber()),
       after: composeEntrySnapshot(toEntryInput(saved), saved.totalAmount.toNumber()),
@@ -207,6 +216,7 @@ export class EntryImportMergeService {
     tx: TTx,
     { companyId, actorId, at }: IDraftActor,
     { id, origin, currencyCode, templateId, _count }: TCashFlowTarget,
+    before?: ICashFlowBefore,
   ): Promise<void> {
     if (origin !== EJournalEntryOrigin.Manual && _count.cashFlowLines === 0) {
       return;
@@ -217,6 +227,7 @@ export class EntryImportMergeService {
       isReversal: false,
       choices: [],
       keepSavedChoices: true,
+      before,
       actorId,
       at,
     });

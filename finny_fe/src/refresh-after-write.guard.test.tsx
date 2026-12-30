@@ -103,7 +103,7 @@ const WRITES = [
   write(
     'import of entries',
     () => usePostEntryImportMutation(done),
-    { id: 'x', version: 1, draftCount: 2 },
+    { id: 'x', version: 1, draftCount: 2, takenInCount: 0 },
     composePostedEntryImport(entryImportDraftDetailFixture),
   ),
   write('import of entries deleted', () => useDeleteEntryImportMutation(done), {
@@ -111,6 +111,7 @@ const WRITES = [
     version: 1,
     draftCount: 2,
     takenInCount: 0,
+    keptInCount: 0,
   }),
   write('expense item', () => useDeleteExpenseItemMutation(done), 'x'),
   write('fiscal year', () => useDeleteFiscalYearMutation(done), ref),

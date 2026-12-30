@@ -2,7 +2,7 @@ import { EJournalEntryStatus, EMergedRowsState } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 
-import { composeSharedRowSentences, nameMergeTarget } from './shared-rows-text';
+import { composeSharedRowSentences, countKeptIn, nameMergeTarget } from './shared-rows-text';
 
 import type { IEntryImportMergedDocument, IEntryImportMergeTarget } from '@finny/shared';
 
@@ -36,6 +36,23 @@ describe('nameMergeTarget', () => {
     );
     expect(nameMergeTarget(t, target())).toBe('Nháp · PC00004');
     expect(nameMergeTarget(t, target({ documentNumber: null }))).toBe('Nháp · Chưa có số');
+  });
+});
+
+describe('countKeptIn', () => {
+  it('counts each entry that keeps rows once, as the server does', () => {
+    const posted = target({ id: 'je-2', status: Posted });
+    expect(
+      countKeptIn({
+        merged: [
+          merged(posted, Kept),
+          merged(posted, Kept),
+          merged(target({ id: 'je-3', status: Cancelled }), Kept),
+          merged(target(), Removable),
+          merged(null, TakenOut),
+        ],
+      }),
+    ).toBe(2);
   });
 });
 

@@ -42,6 +42,17 @@ const composeTakenIn = (
   });
 };
 
+/**
+ * How many entries keep rows of this file when its import goes, as the server counts them: one posted
+ * since is told of before anything is done.
+ */
+export const countKeptIn = ({ merged }: Pick<IEntryImportDetail, 'merged'>): number =>
+  new Set(
+    merged.flatMap(({ entry, rowsState }) =>
+      entry && rowsState === EMergedRowsState.Kept ? [entry.id] : [],
+    ),
+  ).size;
+
 /** One out of the books already has nothing of the file to keep. */
 const isInUse = ({ status }: IEntryImportMergeTarget): boolean =>
   status === EJournalEntryStatus.Draft || status === EJournalEntryStatus.Posted;

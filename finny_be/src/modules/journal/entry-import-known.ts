@@ -40,6 +40,18 @@ export const findPayrollIds = async (db: TTx, ids: readonly string[]): Promise<S
   return new Set(lines.map(({ journalEntryId }) => journalEntryId));
 };
 
+/** The lines about pay of these entries. */
+export const findPayrollLineIds = async (
+  db: TTx,
+  entryIds: readonly string[],
+): Promise<Set<string>> => {
+  const lines = await db.journalEntryLine.findMany({
+    where: { journalEntryId: { in: [...entryIds] }, ...PAYROLL_LINE_WHERE },
+    select: { id: true },
+  });
+  return new Set(lines.map(({ id }) => id));
+};
+
 const toKnownEntry = (row: TKnownRow, isAmountHidden: boolean): IEntryImportKnownEntry | null =>
   row.documentTypeId === null || row.documentDate === null
     ? null

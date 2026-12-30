@@ -6,12 +6,12 @@ import { countOf } from '../format';
 import { usePostEntryImport } from '../use-post-entry-import';
 import { EntryConfirmDialog } from './entry-confirm-dialog';
 
-import type { IEntryImport } from '@finny/shared';
+import type { IEntryImportDetail } from '@finny/shared';
 
 import type { IEntryPostOutcome } from '../types';
 
 interface IPostEntryImportDialogProps {
-  entryImport: IEntryImport;
+  detail: IEntryImportDetail;
   onClose: () => void;
   /** Every draft was posted. */
   onPosted: () => void;
@@ -25,14 +25,14 @@ interface IPostEntryImportDialogProps {
  * its button and waits.
  */
 export const PostEntryImportDialog = ({
-  entryImport,
+  detail,
   onClose,
   onPosted,
   onHeld,
 }: IPostEntryImportDialogProps) => {
   const { t } = useTranslation('entryImport');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
-  const { askedCount, post, isPending, problemText } = usePostEntryImport(entryImport, {
+  const { askedCount, post, isPending, problemText } = usePostEntryImport(detail, {
     onPosted,
     onHeld,
   });

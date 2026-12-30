@@ -115,7 +115,7 @@ describe('EntryImportPage "Xóa lần nhập" (UC 4.17, 5b)', () => {
     expect(
       await screen.findByText('Đã xóa lần nhập tệp so-nhat-ky-chung-07-2025.xlsx của Mindra'),
     ).toBeInTheDocument();
-    expect(bodies).toEqual([{ version: 1, draftCount: 2, takenInCount: 0 }]);
+    expect(bodies).toEqual([{ version: 1, draftCount: 2, takenInCount: 0, keptInCount: 0 }]);
     await waitFor(() => expect(router.state.location.pathname).toBe(LIST));
     // "Back" does not lead to the page of an import that is no more.
     expect(router.state.historyAction).toBe('REPLACE');
@@ -161,7 +161,7 @@ describe('EntryImportPage "Xóa lần nhập" (UC 4.17, 5b)', () => {
     expect(dialog).toHaveTextContent(
       'Các dòng của tệp đã gộp vào bút toán BT-2025-00012 vẫn giữ nguyên',
     );
-    await waitFor(() => expect(bodies).toMatchObject([{ takenInCount: 1 }]));
+    await waitFor(() => expect(bodies).toMatchObject([{ takenInCount: 1, keptInCount: 1 }]));
   });
 
   it.each([
@@ -232,7 +232,14 @@ describe('EntryImportPage "Hủy lần nhập" (UC 4.17, 7a)', () => {
       ),
     ).toBeInTheDocument();
     expect(bodies).toEqual([
-      { version: 2, draftCount: 1, postedCount: 2, takenInCount: 0, reason: 'Nhập nhầm tệp' },
+      {
+        version: 2,
+        draftCount: 1,
+        postedCount: 2,
+        takenInCount: 0,
+        keptInCount: 0,
+        reason: 'Nhập nhầm tệp',
+      },
     ]);
     await waitFor(() => expect(router.state.location.pathname).toBe(LIST));
   });
