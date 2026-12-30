@@ -3,6 +3,8 @@ import {
   EDocumentNumberSource,
   EExchangeRateType,
   EJournalEntryInputMode,
+  EJournalEntryOrigin,
+  EJournalEntryStatus,
   JOURNAL_LINES_MIN,
 } from '@finny/shared';
 
@@ -161,6 +163,7 @@ export const toEntryFormValues = (source: TEntrySource): TEntryFormValues => {
     lines: fill(lineRows, JOURNAL_LINES_MIN, EMPTY_ENTRY_LINE),
     pairs: fill(isPair ? toPairRows(lines, documentDate) : [], JOURNAL_PAIRS_MIN, EMPTY_ENTRY_PAIR),
     chosenCashFlowLineIds: [],
+    isDueDateSetOnPosting: false,
   };
 };
 
@@ -182,6 +185,8 @@ export const toSavedEntryFormValues = (entry: IJournalEntry): TEntryFormValues =
   documentNumberSource: entry.documentNumberSource,
   documentNumber: entry.documentNumber ?? '',
   chosenCashFlowLineIds: getChosenCashFlowLineIds(entry),
+  isDueDateSetOnPosting:
+    entry.origin === EJournalEntryOrigin.EntryImport && entry.status === EJournalEntryStatus.Draft,
 });
 
 /** The files a saved entry has, as the box of "Tệp đính kèm" starts with them (A6). */

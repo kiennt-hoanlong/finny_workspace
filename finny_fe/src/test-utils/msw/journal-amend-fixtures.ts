@@ -120,6 +120,7 @@ export const orbisJournalEntryDetailFixture: IJournalEntryDetail = {
   needsMisaReexport: false,
   related: [],
   payrollImport: null,
+  entryImport: null,
   allowedActions: [
     EJournalEntryAction.Print,
     EJournalEntryAction.Duplicate,
@@ -347,6 +348,7 @@ export const orbisReversalDetailFixture: IJournalEntryDetail = {
     },
   ],
   payrollImport: null,
+  entryImport: null,
   allowedActions: [
     EJournalEntryAction.Print,
     EJournalEntryAction.Amend,

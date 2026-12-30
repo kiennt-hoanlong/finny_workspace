@@ -47,6 +47,7 @@ export const EntryLinesCard = ({
       </div>
       <EntryLinesTable
         currencyCode={entry.currencyCode}
+        importOrigin={isMisaVersion ? null : entry.entryImport}
         lines={entry.lines}
         markedLineId={markedLineId}
         refusedLineNos={refusedLineNos}

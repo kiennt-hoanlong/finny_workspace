@@ -14,6 +14,7 @@ import {
   GridRow,
 } from '@mindra-ui';
 
+import { EntryMarksRow, useRowMarks } from '../entry-marks';
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
 import { DetailPanel } from './detail-panel';
 import styles from './entry-lines.module.css';
@@ -52,6 +53,7 @@ interface IPairModeGridProps {
 export const PairModeGrid = ({ pairs, partners, catalogs, invalidRows }: IPairModeGridProps) => {
   const { t } = useTranslation('journal');
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
+  const marksOf = useRowMarks();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const total = sumDong(pairs.values.map((pair) => pair.amount ?? 0));
   const totalText = formatVnNumber(total, 0);
@@ -99,9 +101,17 @@ export const PairModeGrid = ({ pairs, partners, catalogs, invalidRows }: IPairMo
               }}
             />
           );
-          if (!isDetailOpen) return [row];
+          const marks = (
+            <EntryMarksRow
+              key={`${key}-marks`}
+              marks={marksOf(pair.debitLineId, pair.creditLineId)}
+              span={COLUMN_COUNT}
+            />
+          );
+          if (!isDetailOpen) return [row, marks];
           return [
             row,
+            marks,
             <GridRow key={`${key}-detail`}>
               <GridCell colSpan={COLUMN_COUNT}>
                 <div ref={showRowDetail} className={styles.sides}>

@@ -1,7 +1,9 @@
+import { Fragment } from 'react';
+
 import { ACCOUNTING_CURRENCY, sumDong } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { formatForeignAmount, formatRate } from '@/features/journal';
+import { EntryMarksRow, formatForeignAmount, formatRate } from '@/features/journal';
 import {
   cn,
   DataGrid,
@@ -18,7 +20,7 @@ import {
 import { formatBookAmount } from '../format';
 import styles from './entry-lines-table.module.css';
 
-import type { IJournalEntryLine } from '@finny/shared';
+import type { IJournalEntryImportOrigin, IJournalEntryLine } from '@finny/shared';
 
 /** Brings the line a trace came for into view, in the middle of the screen. */
 const showOnScreen = (row: HTMLTableRowElement | null): void => {
@@ -47,10 +49,18 @@ interface IEntryLineRowProps {
   isMarked: boolean;
   isRefused: boolean;
   isForeign: boolean;
+  /** The account its row had in the old books; `undefined` where no line of the entry has one. */
+  misaAccountCode: string | null | undefined;
 }
 
 /** One line, read only. A partner shows its code as drawn, the name in its tooltip. */
-const EntryLineRow = ({ line, isMarked, isRefused, isForeign }: IEntryLineRowProps) => {
+const EntryLineRow = ({
+  line,
+  isMarked,
+  isRefused,
+  isForeign,
+  misaAccountCode,
+}: IEntryLineRowProps) => {
   const { t } = useTranslation('journalBook');
 
   return (
@@ -74,12 +84,17 @@ const EntryLineRow = ({ line, isMarked, isRefused, isForeign }: IEntryLineRowPro
       <GridCell>{line.fundSource?.name}</GridCell>
       <GridCell>{line.dueDate ? formatIsoAsVnDate(line.dueDate) : null}</GridCell>
       <GridCell>{line.contraAccountText}</GridCell>
+      {misaAccountCode === undefined ? null : <GridCell>{misaAccountCode}</GridCell>}
     </GridRow>
   );
 };
 
+/** Those of an entry in dong that came from no file. */
+const COLUMN_COUNT = 11;
 /** "Số nguyên tệ", "Loại tỷ giá", "Tỷ giá". */
 const FOREIGN_COLUMN_COUNT = 3;
+
+const NO_IMPORT: IJournalEntryImportOrigin = { lines: [], marks: [] };
 
 interface IEntryLinesTableProps {
   lines: readonly IJournalEntryLine[];
@@ -89,6 +104,8 @@ interface IEntryLinesTableProps {
   markedLineId?: string | null;
   /** The lines a posting was refused for: their text is red, as on the form. */
   refusedLineNos?: readonly number[];
+  /** What its lines have from catch-up files (UC 4.17): one column more, the marks under them. */
+  importOrigin?: IJournalEntryImportOrigin | null;
 }
 
 /**
@@ -101,15 +118,28 @@ export const EntryLinesTable = ({
   currencyCode,
   markedLineId,
   refusedLineNos = [],
+  importOrigin,
 }: IEntryLinesTableProps) => {
-  const { t } = useTranslation(['journalBook', 'journal']);
+  const { t } = useTranslation(['journalBook', 'journal', 'entryImport']);
   const isForeign = currencyCode !== ACCOUNTING_CURRENCY;
   const totalDebit = sumDong(lines.map(({ debit }) => debit));
   const totalCredit = sumDong(lines.map(({ credit }) => credit));
+  const { lines: importedLines, marks } = importOrigin ?? NO_IMPORT;
+  const hasMisaAccounts = importedLines.some(({ misaAccountCode }) => misaAccountCode !== null);
+  const columnCount =
+    COLUMN_COUNT + (isForeign ? FOREIGN_COLUMN_COUNT : 0) + (hasMisaAccounts ? 1 : 0);
+  const getMisaAccount = (id: string): string | null =>
+    importedLines.find(({ lineId }) => lineId === id)?.misaAccountCode ?? null;
 
   return (
     <div className={styles.scroll}>
-      <DataGrid className={cn(styles.grid, isForeign && styles.foreign)}>
+      <DataGrid
+        className={cn(
+          styles.grid,
+          isForeign && styles.foreign,
+          hasMisaAccounts && styles.withMisaAccounts,
+        )}
+      >
         <GridHead>
           <GridRow>
             <GridHeaderCell className={styles.lineNo}>
@@ -148,17 +178,28 @@ export const EntryLinesTable = ({
             <GridHeaderCell className={styles.contra}>
               {t('entry.lines.column.contraAccount')}
             </GridHeaderCell>
+            {hasMisaAccounts ? (
+              <GridHeaderCell className={styles.misaAccount}>
+                {t('entryImport:entryMarks.misaAccount')}
+              </GridHeaderCell>
+            ) : null}
           </GridRow>
         </GridHead>
         <GridBody>
           {lines.map((line) => (
-            <EntryLineRow
-              key={line.id}
-              isForeign={isForeign}
-              isMarked={line.id === markedLineId}
-              isRefused={refusedLineNos.includes(line.lineNo)}
-              line={line}
-            />
+            <Fragment key={line.id}>
+              <EntryLineRow
+                isForeign={isForeign}
+                isMarked={line.id === markedLineId}
+                isRefused={refusedLineNos.includes(line.lineNo)}
+                line={line}
+                misaAccountCode={hasMisaAccounts ? getMisaAccount(line.id) : undefined}
+              />
+              <EntryMarksRow
+                marks={marks.filter(({ lineId }) => lineId === line.id)}
+                span={columnCount}
+              />
+            </Fragment>
           ))}
         </GridBody>
         <GridFoot>
@@ -179,6 +220,7 @@ export const EntryLinesTable = ({
             <GridCell />
             <GridCell />
             <GridCell />
+            {hasMisaAccounts ? <GridCell /> : null}
           </GridRow>
         </GridFoot>
       </DataGrid>

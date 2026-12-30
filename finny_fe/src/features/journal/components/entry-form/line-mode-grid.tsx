@@ -14,6 +14,7 @@ import {
   GridRow,
 } from '@mindra-ui';
 
+import { EntryMarksRow, useRowMarks } from '../entry-marks';
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
 import { EntryLineRow } from './entry-line-row';
 import styles from './entry-lines.module.css';
@@ -67,6 +68,7 @@ export const LineModeGrid = ({
 }: ILineModeGridProps) => {
   const { t } = useTranslation('journal');
   const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
+  const marksOf = useRowMarks();
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const { debit, credit, difference } = getLineTotals(lines.values);
@@ -114,9 +116,13 @@ export const LineModeGrid = ({
               )}
             />
           );
-          if (!isDetailOpen) return [row];
+          const marks = (
+            <EntryMarksRow key={`${key}-marks`} marks={marksOf(line.id)} span={COLUMN_COUNT} />
+          );
+          if (!isDetailOpen) return [row, marks];
           return [
             row,
+            marks,
             <GridRow key={`${key}-detail`}>
               <GridCell colSpan={COLUMN_COUNT}>
                 <div ref={showRowDetail} className={styles.detail}>

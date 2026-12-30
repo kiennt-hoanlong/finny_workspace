@@ -11,6 +11,7 @@ import { hasErrorCode, isAnswerLost, refreshAfterWrite } from '@/lib';
 
 import {
   deleteJournalEntry,
+  dismissImportMark,
   downloadJournalAttachment,
   postJournalEntry,
   updateJournalEntry,
@@ -159,6 +160,10 @@ export const useDeleteJournalEntryMutation = (onDone?: () => void) => {
     onError: useJournalEntryRefresh().onError,
   });
 };
+
+/** Takes the mark of a file off a draft, which stays as it is: a form open on it still saves. */
+export const useDismissImportMarkMutation = () =>
+  useMutation({ mutationFn: dismissImportMark, ...useJournalEntryRefresh() });
 
 interface IPostingAnswers {
   onPosted: (posted: IPostedJournalEntry) => void;

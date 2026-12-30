@@ -50,6 +50,7 @@ import type {
 const JOURNAL_ENTRIES_PATH = '/journal-entries';
 const ACCOUNTING_OVERVIEW_PATH = '/accounting/overview';
 const ACCOUNTING_LOOKUPS_PATH = '/accounting/lookups';
+const ENTRY_IMPORT_MARKS_PATH = '/entry-imports/marks';
 
 const entryPath = (id: string): string => `${JOURNAL_ENTRIES_PATH}/${encodeURIComponent(id)}`;
 
@@ -88,6 +89,14 @@ export const deleteJournalEntry = async ({ id, version }: IJournalEntryRef): Pro
     method: 'DELETE',
     body: JSON.stringify({ version }),
   });
+
+/** "Đã kiểm, bỏ dấu" (UC 4.17): the draft may be complete without what its file did not give. */
+export const dismissImportMark = async (markId: string): Promise<void> =>
+  apiClient(
+    `${ENTRY_IMPORT_MARKS_PATH}/${encodeURIComponent(markId)}/dismiss`,
+    emptyResponseSchema,
+    { method: 'POST' },
+  );
 
 export const postJournalEntry = async ({
   id,

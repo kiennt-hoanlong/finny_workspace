@@ -45,9 +45,6 @@ export const useMakeDrafts = () => {
 
   const getProblemText = (error: Error): string => {
     if (isConnectionLost(error)) return t('common:error.connectionLost');
-    if (hasErrorCode(error, EApiErrorCode.EntryImportStale)) {
-      return t('common:error.doneBySomeoneElse');
-    }
     if (hasErrorCode(error, EApiErrorCode.EntryImportCheckNotFound)) {
       return t('entryImport:check.gone');
     }

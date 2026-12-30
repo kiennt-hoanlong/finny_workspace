@@ -323,6 +323,7 @@ export const journalEntryDetailFixture: IJournalEntryDetail = {
   needsMisaReexport: false,
   related: [],
   payrollImport: null,
+  entryImport: null,
   allowedActions: [
     EJournalEntryAction.Duplicate,
     EJournalEntryAction.EditDraft,
@@ -348,6 +349,7 @@ export const postedJournalEntryDetailFixture: IJournalEntryDetail = {
     },
   ],
   payrollImport: null,
+  entryImport: null,
   allowedActions: [EJournalEntryAction.Print, EJournalEntryAction.Duplicate],
 };
 

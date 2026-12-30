@@ -15,6 +15,8 @@ export const OUTDATED_ENTRY_CODES: readonly EApiErrorCode[] = [
   EApiErrorCode.JournalEntryStale,
   EApiErrorCode.JournalEntryNotDraft,
   EApiErrorCode.JournalEntryNotFound,
+  // The mark of a file went with its line, or with the draft.
+  EApiErrorCode.EntryImportStale,
 ];
 
 /** A draft has no number to be named by. */

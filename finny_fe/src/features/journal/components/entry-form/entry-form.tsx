@@ -3,6 +3,7 @@ import { CreateOnlyNotice, EntryFormActions } from './entry-form-actions';
 import { JournalEntryForm } from './journal-entry-form';
 
 import type { IAccountingLookups } from '@finny/shared';
+import type { ReactNode } from 'react';
 
 import type { TEntryFormValues } from '../../form-schemas';
 import type { IAttachmentFile } from '../pickers';
@@ -22,6 +23,8 @@ interface IEntryFormProps {
   initialFiles?: IAttachmentFile[];
   /** Boxes kept as the draft has them. */
   lockedFields?: readonly TEntryLockedField[];
+  /** At the top of the form: what is to be known of this draft. */
+  notice?: ReactNode;
   /** Where "Hủy" leads: the page of the draft, or the list of drafts for a new entry. */
   cancelTo?: string;
 }
@@ -36,6 +39,7 @@ export const EntryForm = ({
   saving,
   initialFiles,
   lockedFields,
+  notice,
   cancelTo = JOURNAL_DRAFTS_PATH,
 }: IEntryFormProps) => (
   <JournalEntryForm<TEntrySaveIntent>
@@ -44,10 +48,15 @@ export const EntryForm = ({
     isSaving={saving.isSaving}
     lockedFields={lockedFields}
     lookups={lookups}
-    notice={<CreateOnlyNotice />}
     onSave={saving.save}
     saveError={saving.error}
     submitIntent="draft"
+    notice={
+      <>
+        <CreateOnlyNotice />
+        {notice}
+      </>
+    }
     renderActions={({ save, ...waiting }) => (
       <EntryFormActions cancelTo={cancelTo} onSaveAndPost={save('post')} {...waiting} />
     )}

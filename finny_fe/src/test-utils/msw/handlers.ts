@@ -17,6 +17,17 @@ import {
   updatedCashFlowLineFixture,
 } from './cash-flow-fixtures';
 import {
+  composeEntryImportEntryPage,
+  composeEntryImportReview,
+  entryImportCheckRefFixture,
+  entryImportDetailFixtures,
+  entryImportErrorFileFixture,
+  entryImportFileFixture,
+  entryImportPageFixture,
+  entryImportTemplateFixture,
+  madeEntryImportFixture,
+} from './entry-import-fixtures';
+import {
   bankFixture,
   companyCreateOptionsFixture,
   companyDetailFixture,
@@ -154,6 +165,8 @@ import {
 import type {
   ECompanyRole,
   IConfirmPartnerMergeInput,
+  IEntryImportChoices,
+  IEntryImportDetail,
   IPartnerMergeSuggestion,
   IPartyBalances,
   IPayrollImportDetail,
@@ -217,6 +230,14 @@ const answerPayrollImport = (
   return detail
     ? HttpResponse.json(answer(detail))
     : HttpResponse.json({ code: EApiErrorCode.PayrollImportNotFound }, { status: 404 });
+};
+
+/** The same for an import of entries. */
+const answerEntryImport = (id: string, answer: (detail: IEntryImportDetail) => JsonBodyType) => {
+  const detail = entryImportDetailFixtures.find((each) => each.id === id);
+  return detail
+    ? HttpResponse.json(answer(detail))
+    : HttpResponse.json({ code: EApiErrorCode.EntryImportNotFound }, { status: 404 });
 };
 
 const XLSX = {
@@ -524,6 +545,30 @@ export const handlers = [
   http.post<{ id: string }>('*/payroll-imports/:id/cancel', ({ params }) =>
     answerPayrollImport(params.id, toCancelledPayrollImport),
   ),
+  http.get('*/entry-imports', () => HttpResponse.json(entryImportPageFixture)),
+  // Before `*/entry-imports/:id`, which would take `template` for an id.
+  http.get('*/entry-imports/template', () => new HttpResponse(entryImportTemplateFixture, XLSX)),
+  // The file of 07/2025, first checked, then made into drafts.
+  http.post('*/entry-imports/checks', () =>
+    HttpResponse.json(entryImportCheckRefFixture, { status: 201 }),
+  ),
+  http.post<{ id: string }, IEntryImportChoices>(
+    '*/entry-imports/checks/:id/review',
+    async ({ request }) => HttpResponse.json(composeEntryImportReview(await request.json())),
+  ),
+  http.post('*/entry-imports/checks/:id/error-rows', () =>
+    HttpResponse.json(entryImportErrorFileFixture),
+  ),
+  http.post('*/entry-imports', () => HttpResponse.json(madeEntryImportFixture, { status: 201 })),
+  http.post('*/entry-imports/marks/:id/dismiss', () => new HttpResponse(null, { status: 204 })),
+  http.get<{ id: string }>('*/entry-imports/:id', ({ params }) =>
+    answerEntryImport(params.id, (detail) => detail),
+  ),
+  http.get<{ id: string }>('*/entry-imports/:id/entries', ({ params }) =>
+    answerEntryImport(params.id, composeEntryImportEntryPage),
+  ),
+  http.get('*/entry-imports/:id/file', () => new HttpResponse(entryImportFileFixture, XLSX)),
+  http.get('*/entry-imports/:id/error-rows', () => HttpResponse.json(entryImportErrorFileFixture)),
   // The ledger and the balance tables (FIN-13 G5). Each answers by what the request asks for: see
   // `ledger-fixtures.ts` for the account, the days and the filters each variant takes.
   http.get<{ accountId: string }>('*/ledger/accounts/:accountId', ({ params, request }) => {

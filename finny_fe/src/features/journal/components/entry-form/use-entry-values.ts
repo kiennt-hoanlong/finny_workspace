@@ -24,6 +24,7 @@ export const useEntryValues = (
     template,
     inputMode,
     chosenCashFlowLineIds,
+    isDueDateSetOnPosting,
   ] = useWatch({
     control,
     name: [
@@ -39,6 +40,7 @@ export const useEntryValues = (
       'template',
       'inputMode',
       'chosenCashFlowLineIds',
+      'isDueDateSetOnPosting',
     ],
   });
   return {
@@ -54,5 +56,6 @@ export const useEntryValues = (
     template,
     inputMode,
     chosenCashFlowLineIds,
+    isDueDateSetOnPosting,
   };
 };

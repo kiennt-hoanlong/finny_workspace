@@ -9,7 +9,7 @@ import type { TDueDateBasis, TEntryFormValues, TEntrySideFormValues } from '../.
 /** A row of "Từng dòng", or a side of a pair. */
 type TDueDateRow = Pick<TEntrySideFormValues, 'dueDate' | 'dueDateBasis' | 'partner'>;
 
-type TDueDateRows = Pick<TEntryFormValues, 'documentDate' | 'lines' | 'pairs'>;
+export type TDueDateRows = Pick<TEntryFormValues, 'documentDate' | 'lines' | 'pairs'>;
 
 type TTermsByPartner = ReadonlyMap<string, IPartnerTerms>;
 

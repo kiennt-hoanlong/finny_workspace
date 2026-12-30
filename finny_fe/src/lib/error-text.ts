@@ -38,6 +38,7 @@ const TEXT_BY_CODE: Partial<Record<EApiErrorCode, TErrorTextKey>> = {
   [EApiErrorCode.JournalEntryStale]: 'error.changedSinceRead',
   [EApiErrorCode.RoleDetailsChanged]: 'error.changedSinceRead',
   [EApiErrorCode.DoneBySomeoneElse]: 'error.doneBySomeoneElse',
+  [EApiErrorCode.EntryImportStale]: 'error.doneBySomeoneElse',
   [EApiErrorCode.UpstreamUnavailable]: 'error.unavailable',
   [EApiErrorCode.AuditLogWriteFailed]: 'error.auditLogWriteFailed',
   [EApiErrorCode.LedgerBusy]: 'error.ledgerBusy',

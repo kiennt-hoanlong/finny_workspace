@@ -235,6 +235,11 @@ export const entryFormSchema = z
      * form does not say of them that the system fills the indicator in.
      */
     chosenCashFlowLineIds: z.array(z.string()),
+    /**
+     * Of a draft made of a catch-up file: a due date left empty is worked out as the draft is posted,
+     * from the posting date and not from the document date, so the form fills none in (UC 4.17).
+     */
+    isDueDateSetOnPosting: z.boolean(),
   })
   .superRefine(({ inputMode, lines, pairs }, ctx) => {
     const refuse = (path: (string | number)[], message: string): void => {
@@ -300,4 +305,5 @@ export const getNewEntryFormValues = (today = getVnTodayIso()): TEntryFormValues
   lines: Array.from({ length: JOURNAL_LINES_MIN }, () => ({ ...EMPTY_ENTRY_LINE })),
   pairs: Array.from({ length: NEW_PAIR_ROWS }, () => ({ ...EMPTY_ENTRY_PAIR })),
   chosenCashFlowLineIds: [],
+  isDueDateSetOnPosting: false,
 });
