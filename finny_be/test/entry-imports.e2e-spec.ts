@@ -146,6 +146,12 @@ describe('Entry imports: the check of a file (e2e)', () => {
         purpose: StoredFilePurpose.ENTRY_IMPORT,
         attachedAt: null,
       });
+      const sideOf = (code: string, side: EEntrySide) => ({
+        misaAccountCode: code,
+        accountName: expect.any(String) as string,
+        account: { id: accountIdOf(code), code, name: books.accounts.get(code)?.name },
+        rows: [{ rowNo: 2, side, documentNumber: 'PC00001', amount: 20_000_000, account: null }],
+      });
       expect(await readReview(id)).toEqual({
         id,
         fileName,
@@ -155,6 +161,7 @@ describe('Entry imports: the check of a file (e2e)', () => {
         documentCount: 1,
         entryCount: 1,
         asks: [],
+        matches: [sideOf('1121', EEntrySide.Credit), sideOf('331', EEntrySide.Debit)],
         duplicates: [],
         reminders: [],
         unkeptChoices: [],
@@ -502,6 +509,7 @@ describe('Entry imports: the check of a file (e2e)', () => {
           accountCode: '333',
           accountName: 'Thuế và các khoản phải nộp Nhà nước',
           suggestedCode: null,
+          account: null,
           rows: [
             {
               rowNo: 3,
@@ -521,8 +529,46 @@ describe('Entry imports: the check of a file (e2e)', () => {
 
       expect(after).toMatchObject({ entryCount: 1, unkeptChoices: [] });
       expect(after.asks).toMatchObject([
-        { isAnswered: true, rows: [{ account: { code: '33311', name: 'Thuế GTGT đầu ra' } }] },
+        {
+          isAnswered: true,
+          account: { code: '33311', name: 'Thuế GTGT đầu ra' },
+          rows: [{ account: null }],
+        },
       ]);
+    });
+
+    it('take another one than that of the lookup table for this import alone (1426-q1)', async () => {
+      const misaAccounts = [{ misaAccountCode: '331', accountId: accountIdOf('3388') }];
+      const checkId = await openCheck([PC00001]);
+
+      const { matches, unkeptChoices } = await readReview(checkId, { misaAccounts });
+      const made = await api.create(checkId, { ...NO_CHOICES, misaAccounts });
+
+      expect(
+        matches.map(({ misaAccountCode, account }) => [misaAccountCode, account.code]),
+      ).toEqual([
+        ['1121', '1121'],
+        ['331', '3388'],
+      ]);
+      expect(unkeptChoices).toEqual([
+        {
+          reason: EEntryImportUnkeptReason.LookupKept,
+          misaAccountCode: '331',
+          accountCode: '3388',
+          companyName: null,
+        },
+      ]);
+      expect(made.status).toBe(201);
+      const lines = await app.prisma.journalEntryLine.findMany({
+        orderBy: { lineNo: 'asc' },
+        select: { misaAccountCode: true, account: { select: { code: true } } },
+      });
+      expect(lines.map(({ misaAccountCode, account }) => [misaAccountCode, account.code])).toEqual([
+        ['331', '3388'],
+        ['1121', '1121'],
+      ]);
+      const kept = await app.prisma.misaAccount.findUniqueOrThrow({ where: { code: '331' } });
+      expect(kept.finnyAccountId).toBe(accountIdOf('331'));
     });
 
     it('S7: ask again for a Finny account no line takes, naming the first under it that does', async () => {

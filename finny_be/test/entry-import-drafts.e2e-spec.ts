@@ -216,7 +216,7 @@ describe('Entry imports: the drafts made of a file (e2e)', () => {
     });
 
     it('leaves the lookup as it was for a choice "Lưu vào bảng tra" is unticked of', async () => {
-      await makeEntryImport(api, HD00001, { ...chooseVat(), unsavedMisaAccounts: ['333'] });
+      await makeEntryImport(api, HD00001, { ...chooseVat(), isLookupSaved: false });
 
       expect(await lookedUp('333')).toBeNull();
     });

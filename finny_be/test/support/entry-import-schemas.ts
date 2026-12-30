@@ -52,6 +52,16 @@ const skippedDocumentSchema = z.strictObject({
   totalAmount: z.number().int().positive().nullable(),
 }) satisfies z.ZodType<IEntryImportSkippedDocument>;
 
+const askRowsSchema = z.array(
+  z.strictObject({
+    rowNo: rowNoSchema,
+    side: z.enum(EEntrySide),
+    documentNumber: z.string().nullable(),
+    amount: z.number().int().positive(),
+    account: codedRefSchema.nullable(),
+  }),
+);
+
 export const entryImportReviewSchema = z.strictObject({
   id: z.uuid(),
   fileName: z.string(),
@@ -66,16 +76,17 @@ export const entryImportReviewSchema = z.strictObject({
       accountCode: z.string().nullable(),
       accountName: z.string().nullable(),
       suggestedCode: z.string().nullable(),
-      rows: z.array(
-        z.strictObject({
-          rowNo: rowNoSchema,
-          side: z.enum(EEntrySide),
-          documentNumber: z.string().nullable(),
-          amount: z.number().int().positive(),
-          account: codedRefSchema.nullable(),
-        }),
-      ),
+      account: codedRefSchema.nullable(),
+      rows: askRowsSchema,
       isAnswered: z.boolean(),
+    }),
+  ),
+  matches: z.array(
+    z.strictObject({
+      misaAccountCode: z.string().min(1),
+      accountName: z.string().nullable(),
+      account: codedRefSchema,
+      rows: askRowsSchema,
     }),
   ),
   duplicates: z.array(

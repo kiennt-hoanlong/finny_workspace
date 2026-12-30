@@ -106,7 +106,7 @@ export const NO_CHOICES: IEntryImportChoices = {
   accounts: [],
   rows: [],
   merges: [],
-  unsavedMisaAccounts: [],
+  isLookupSaved: true,
 };
 
 /** Mindra as it catches up: on Finny since July 2025, with whoever and whatever its files name. */
