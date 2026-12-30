@@ -48,7 +48,7 @@ export const useEntryCheck = (checkId: string) => {
 
   /** What was just chosen is shown at once, and what it comes to once the file is checked again. */
   const accountLines = useMemo(() => {
-    const lines = review ? composeAccountLines(review) : [];
+    const lines = review ? composeAccountLines(review, accounts) : [];
     return isWeighing ? lines.map((line) => withPendingChoices(line, accounts)) : lines;
   }, [review, isWeighing, accounts]);
 

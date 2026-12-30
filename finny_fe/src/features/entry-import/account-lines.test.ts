@@ -58,6 +58,14 @@ describe('composeAccountLines', () => {
     ]);
   });
 
+  it('tells a matched account from one chosen in its place for this import', () => {
+    const isFromLookup = (choices = NO_ACCOUNT_CHOICES) =>
+      composeAccountLines({ asks: [], matches: [bank] }, choices)[0]?.isFromLookup;
+    const chosen = withChoice(NO_ACCOUNT_CHOICES, { misaAccountCode: '1121' }, ref('1111'));
+
+    expect([isFromLookup(), isFromLookup(chosen)]).toEqual([true, false]);
+  });
+
   it('chooses for an account of the file by its own code, and row by row for the two others', () => {
     const lines = composeAccountLines({
       asks: [

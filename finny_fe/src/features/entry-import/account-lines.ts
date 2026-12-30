@@ -1,6 +1,6 @@
 import { EEntryImportAskCode } from '@finny/shared';
 
-import { findChosen } from './account-choices';
+import { findChosen, NO_ACCOUNT_CHOICES } from './account-choices';
 
 import type {
   ICodedRef,
@@ -14,8 +14,10 @@ import type { TAccountChoices, TAccountPlace } from './account-choices';
 /** A line of "Tài khoản trong tệp" (design 4.17 bước 3). */
 export interface IAccountLine {
   key: string;
-  /** Why it is asked about; `null` for one the lookup table has an account for ("Đã khớp"). */
+  /** Why it is asked about; `null` for one the lookup table has an account for. */
   ask: EEntryImportAskCode | null;
+  /** Its account is that of the lookup table ("Đã khớp"): nobody chose one here ("Đã chọn"). */
+  isFromLookup: boolean;
   /** As the file has it; `null` for an empty old account. */
   code: string | null;
   /** Of an old account, in the lookup table. */
@@ -46,6 +48,7 @@ const toAskLine = (ask: IEntryImportAccountAsk, index: number): IAccountLine => 
   return {
     key: `${code}:${accountCode ?? ''}:${row}`,
     ask: code,
+    isFromLookup: false,
     code: accountCode,
     name: accountName,
     suggestedCode,
@@ -57,14 +60,15 @@ const toAskLine = (ask: IEntryImportAccountAsk, index: number): IAccountLine => 
 };
 
 /** What waits for an account first, then what the lookup table answers (1426-q1). */
-export const composeAccountLines = ({
-  asks,
-  matches,
-}: Pick<IEntryImportReview, 'asks' | 'matches'>): IAccountLine[] => [
+export const composeAccountLines = (
+  { asks, matches }: Pick<IEntryImportReview, 'asks' | 'matches'>,
+  choices: TAccountChoices = NO_ACCOUNT_CHOICES,
+): IAccountLine[] => [
   ...asks.map(toAskLine),
   ...matches.map(({ misaAccountCode, accountName, account, rows }): IAccountLine => ({
     key: `matched:${misaAccountCode}`,
     ask: null,
+    isFromLookup: !findChosen(choices, { misaAccountCode }),
     code: misaAccountCode,
     name: accountName,
     suggestedCode: null,

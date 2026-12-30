@@ -204,7 +204,7 @@ describe('EntryImportCheckPage "Tài khoản trong tệp" (UC 4.17 bước 3; Fi
 
     expect(card).toHaveTextContent('2 tài khoản');
     expect(within(card).getAllByRole('row')[0]).toHaveTextContent(
-      'Tài khoản trong tệpTên trong tệpSố dòngTài khoản FinnyTrạng thái',
+      'Tài khoản trong tệpTên tài khoản MISA cũSố dòngTài khoản FinnyTrạng thái',
     );
     expect(linesOf(card)).toEqual([
       '6422Chi phí quản lý doanh nghiệpDòng 2–3 của tệp: tài khoản MISA cũ 6422 chưa đổi được sang tài khoản Finny. Hãy chọn tài khoản Finny2Chưa có tài khoản Finny',
@@ -227,7 +227,8 @@ describe('EntryImportCheckPage "Tài khoản trong tệp" (UC 4.17 bước 3; Fi
 
     await choose('Tài khoản Finny của 6422', '6427');
 
-    await waitFor(() => expect(within(card).getAllByText('Đã khớp')).toHaveLength(2));
+    await waitFor(() => expect(within(card).getByText('Đã chọn')).toBeInTheDocument());
+    expect(within(card).getByText('Đã khớp')).toBeInTheDocument();
     await waitFor(() => expect(makeButton()).toBeEnabled());
     expect(asked.at(-1)?.misaAccounts).toEqual([{ misaAccountCode: '6422', accountId: 'a-6427' }]);
     expect(box('Tài khoản Finny của 6422')).toHaveValue('6427 · Chi phí dịch vụ mua ngoài');
@@ -261,9 +262,10 @@ describe('EntryImportCheckPage "Tài khoản trong tệp" (UC 4.17 bước 3; Fi
   });
 
   it('gives a matched account another one for this import, and says that the table is kept', async () => {
-    const { asked } = await renderCheck();
+    const { asked, card } = await renderCheck();
 
     await choose('Tài khoản Finny của 1121', '1111');
+    await waitFor(() => expect(linesOf(card)[1]).toBe('1121Tiền Việt Nam2Đã chọn'));
 
     expect(
       await screen.findByText(
@@ -407,18 +409,18 @@ describe('EntryImportCheckPage "Tài khoản trong tệp" (UC 4.17 bước 3; Fi
       ],
     }));
     expect(linesOf(card)).toEqual([
-      '1121Dòng 5 của tệp: tài khoản Nợ và tài khoản Có cùng là 1121. Hãy chọn lại một trong hai tài khoản1Bên NợBên CóCần chọn lại',
-      'Để trốngDòng 6 của tệp: tài khoản MISA cũ bên Có để trống. Hãy chọn tài khoản Finny1Chưa có tài khoản Finny',
+      '1121Dòng 5 của tệp: tài khoản Nợ và tài khoản Có cùng là 1121. Hãy chọn lại một trong hai tài khoản1Bên NợBên CóNợ và Có cùng tài khoản',
+      'Để trốngDòng 6 của tệp: tài khoản MISA cũ bên Có để trống. Hãy chọn tài khoản Finny1Để trống ở tệp',
     ]);
     // Each kind of line is told apart, by the mark it has.
     expect(screen.getAllByRole('status').map((notice) => notice.textContent)).toEqual([
-      '1 tài khoản trong tệp chưa có tài khoản FinnyChọn tài khoản Finny cho các dòng có nhãn Chưa có tài khoản Finny rồi bấm Lập bút toán Nháp',
-      '1 dòng của tệp có tài khoản Nợ và tài khoản Có trùng nhauChọn lại một trong hai tài khoản ở các dòng có nhãn Cần chọn lại rồi bấm Lập bút toán Nháp',
+      '1 tài khoản trong tệp chưa có tài khoản FinnyChọn tài khoản Finny cho các dòng có nhãn Để trống ở tệp rồi bấm Lập bút toán Nháp',
+      '1 dòng của tệp có tài khoản Nợ và tài khoản Có trùng nhauChọn lại một trong hai tài khoản ở các dòng có nhãn Nợ và Có cùng tài khoản rồi bấm Lập bút toán Nháp',
     ]);
 
     await choose('Tài khoản Finny của dòng 5, bên Nợ', '1111');
 
-    await waitFor(() => expect(within(card).getByText('Đã khớp')).toBeInTheDocument());
+    await waitFor(() => expect(within(card).getByText('Đã chọn')).toBeInTheDocument());
     expect(asked.at(-1)?.rows).toEqual([{ rowNo: 5, side: Debit, accountId: 'a-1111' }]);
   });
 });

@@ -24,6 +24,7 @@ import { SkippedDocuments } from './skipped-documents';
 
 import type { IEntryImportReview } from '@finny/shared';
 
+import type { IAccountLine } from '../account-lines';
 import type { IReadSlots } from '../types';
 import type { TEntryCheck } from '../use-entry-check';
 
@@ -52,8 +53,9 @@ const EntryCheckScreen = ({ review, check, release }: IEntryCheckScreenProps) =>
   const isLocked = !canMake || drafts.isMaking;
 
   const waiting = accountLines.filter(({ isAnswered }) => !isAnswered);
-  const sameAccounts = waiting.filter(({ ask }) => ask === EEntryImportAskCode.SameAccount).length;
-  const openAccounts = waiting.length - sameAccounts;
+  const isSame = ({ ask }: IAccountLine): boolean => ask === EEntryImportAskCode.SameAccount;
+  const same = waiting.filter(isSame);
+  const open = waiting.filter((line) => !isSame(line));
 
   const context = useMemo(() => ({ t: tImport, company }), [tImport, company]);
   const reminders = useMemo(() => composeReminderSentences(review, context), [review, context]);
@@ -79,9 +81,9 @@ const EntryCheckScreen = ({ review, check, release }: IEntryCheckScreenProps) =>
         isBusy={isWeighing || drafts.isMaking}
         isMaking={drafts.isMaking}
         onMake={() => drafts.make(input)}
-        openAccounts={openAccounts}
+        openAccounts={open.length}
         review={review}
-        sameAccounts={sameAccounts}
+        sameAccounts={same.length}
       />
       {drafts.problemText ? (
         <Callout title={drafts.problemText} tone="destructive">
@@ -92,11 +94,7 @@ const EntryCheckScreen = ({ review, check, release }: IEntryCheckScreenProps) =>
           ) : null}
         </Callout>
       ) : null}
-      <EntryCheckAccountNotices
-        canChoose={canMake}
-        openAccounts={openAccounts}
-        sameAccounts={sameAccounts}
-      />
+      <EntryCheckAccountNotices canChoose={canMake} open={open} same={same} />
       <EntryCheckAccounts
         accountLines={accountLines}
         chooseAccount={chooseAccount}
