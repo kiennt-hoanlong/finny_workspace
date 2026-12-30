@@ -324,14 +324,13 @@ const bankColumn = () =>
     .slice(1)
     .map((row) => cellTexts(row)[0]);
 
-/** Opens the menu of a row: "Sửa ▾" on a desktop, "…" below it. */
-const openMenu = async (name: string) =>
-  userEvent.click(await screen.findByRole('button', { name }));
+/** Opens "…" of an account, on a tablet or a phone. */
+const openMenu = async (account: string) =>
+  userEvent.click(await screen.findByRole('button', { name: `Actions for ${account}` }));
 
-const chooseFromMenu = async (menuName: string, item: string) => {
-  await openMenu(menuName);
-  await userEvent.click(screen.getByRole('menuitem', { name: item }));
-};
+/** Presses a link of an account's row on a desktop. */
+const chooseInRow = async (account: string, action: string) =>
+  userEvent.click(await screen.findByRole('button', { name: `${action} ${account}` }));
 
 const menuItemNames = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
 
@@ -360,9 +359,9 @@ const save = async (dialog: HTMLElement) =>
 const waitForDialogToClose = async () =>
   waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-/** "Ngừng dùng" of the menu of an account: the question it asks first. */
-const askToStop = async (menuName: string, item = 'Stop using') => {
-  await chooseFromMenu(menuName, item);
+/** "Ngừng dùng" of an account: the question it asks first. */
+const askToStop = async (account: string, action = 'Stop using') => {
+  await chooseInRow(account, action);
   return screen.findByRole('dialog');
 };
 
@@ -386,7 +385,7 @@ describe('PartnerBankAccountCard', () => {
     signInWith(fin03Cells(EPermissionAction.Update, EPermissionAction.Delete));
   });
 
-  it('lists the accounts in seven columns on a desktop', async () => {
+  it('US-02 H13 lists the accounts on a desktop with a link for each thing to do (Figma 3450:606034)', async () => {
     serveAccounts([partnerBankAccountFixture]);
     stubViewportWidth(1440);
     renderCard();
@@ -397,11 +396,19 @@ describe('PartnerBankAccountCard', () => {
     ).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Add account' })).toBeInTheDocument();
     const row = await findRow('Vietcombank');
-    ['Bank', 'Account number', 'Account holder', 'Branch', 'Default', 'Status', 'Actions'].forEach(
-      (name) => {
-        expect(screen.getByRole('columnheader', { name })).toBeInTheDocument();
-      },
-    );
+    expect(screen.getAllByRole('columnheader').map(({ textContent }) => textContent)).toEqual([
+      'Bank',
+      'Account number',
+      'Account holder',
+      'Branch',
+      'Default',
+      'Status',
+      '',
+      '',
+      '',
+    ]);
+    expect(screen.getAllByRole('columnheader', { name: 'Actions' })).toHaveLength(3);
+    // The only account has the flag: no column for "Make default".
     expect(cellTexts(row)).toEqual([
       'Vietcombank',
       '0011004567890',
@@ -410,8 +417,32 @@ describe('PartnerBankAccountCard', () => {
       'Yes',
       'In use',
       'Edit',
+      'Stop using',
+      'Delete',
     ]);
     expect(within(row).getByRole('button', { name: `Edit ${VCB}` })).toBeInTheDocument();
+  });
+
+  it('US-02 H13 has a column of "Make default" while an account may take the flag', async () => {
+    serveAccounts([
+      partnerBankAccountFixture,
+      secondAccount,
+      { ...secondAccount, id: 'pba-3', accountNo: '0099', isActive: false },
+    ]);
+    stubViewportWidth(1440);
+    renderCard();
+
+    await findRow('Vietcombank');
+    expect(
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => cellTexts(row).slice(6)),
+    ).toEqual([
+      ['Edit', '', 'Stop using', 'Delete'],
+      ['Edit', 'Make default', 'Stop using', 'Delete'],
+      ['Edit', '', 'Use again', 'Delete'],
+    ]);
   });
 
   it('keeps four columns and a "…" on a tablet', async () => {
@@ -443,7 +474,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(width);
     renderCard();
 
-    await openMenu(`Actions for ${TCB}`);
+    await openMenu(TCB);
 
     expect(menuItemNames()).toEqual(['Edit', 'Make default', 'Stop using', 'Delete']);
   });
@@ -487,7 +518,7 @@ describe('PartnerBankAccountCard', () => {
       http.get('*/partners/:id/bank-accounts', () => HttpResponse.json({}, { status: 500 })),
     );
 
-    await chooseFromMenu(`Edit ${TCB}`, 'Make default');
+    await chooseInRow(TCB, 'Make default');
 
     expect(await screen.findByRole('button', { name: 'Reload' })).toBeInTheDocument();
     expect(bankColumn()).toEqual(['Vietcombank', 'Techcombank']);
@@ -751,10 +782,13 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await chooseFromMenu(`Edit ${TCB}`, 'Make default');
+    await chooseInRow(TCB, 'Make default');
 
+    // The link pressed goes: the keyboard goes on from "Edit" of the row, through the change too.
+    expect(screen.getByRole('button', { name: `Edit ${TCB}` })).toHaveFocus();
     const techcombankRow = await findRow('Techcombank');
     await waitFor(() => expect(cellTexts(techcombankRow)[4]).toBe('Yes'));
+    expect(screen.getByRole('button', { name: `Edit ${TCB}` })).toHaveFocus();
     expect(cellTexts(await findRow('Vietcombank'))[4]).toBe('');
     expect(bankColumn()).toEqual(['Techcombank', 'Vietcombank']);
     expect(screen.getByText('The Techcombank account ending in 0123 was saved')).toBeVisible();
@@ -773,7 +807,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await agreeToStop(await askToStop(`Edit ${VCB}`));
+    await agreeToStop(await askToStop(VCB));
 
     await waitForDialogToClose();
     const row = await findRow('Vietcombank');
@@ -788,11 +822,11 @@ describe('PartnerBankAccountCard', () => {
     expect(
       screen.getByText('The default moved to the Techcombank account ending in 0123'),
     ).toBeVisible();
-    await openMenu(`Edit ${VCB}`);
-    expect(screen.queryByRole('menuitem', { name: 'Make default' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Use again' }));
+    expect(screen.queryByRole('button', { name: `Make default ${VCB}` })).not.toBeInTheDocument();
+    await chooseInRow(VCB, 'Use again');
 
     await waitFor(() => expect(cellTexts(row)[5]).toBe('In use'));
+    expect(screen.getByRole('button', { name: `Stop using ${VCB}` })).toHaveFocus();
     expect(
       await screen.findByText('The Vietcombank account ending in 7890 is in use again'),
     ).toBeVisible();
@@ -856,7 +890,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard(partnerFixture, 'vi');
 
-    await chooseFromMenu(`Sửa ${VCB}`, 'Dùng lại');
+    await chooseInRow(VCB, 'Dùng lại');
 
     expect(
       await screen.findByText('Đã dùng lại tài khoản Vietcombank, số cuối 7890'),
@@ -865,7 +899,7 @@ describe('PartnerBankAccountCard', () => {
     expect(cellTexts(await findRow('Vietcombank')).slice(4, 6)).toEqual(['Có', 'Đang dùng']);
 
     // The partner has a default now: the next one used again leaves it there.
-    await chooseFromMenu(`Sửa ${TCB}`, 'Dùng lại');
+    await chooseInRow(TCB, 'Dùng lại');
 
     expect(
       await screen.findByText('Đã dùng lại tài khoản Techcombank, số cuối 0123'),
@@ -879,7 +913,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await chooseFromMenu(`Edit ${TCB}`, 'Use again');
+    await chooseInRow(TCB, 'Use again');
 
     expect(
       await screen.findByText(
@@ -938,7 +972,7 @@ describe('PartnerBankAccountCard', () => {
     renderCard(partnerFixture, 'vi');
     const before = cellTexts(await findRow('Vietcombank'));
 
-    await chooseFromMenu(`Sửa ${VCB}`, item);
+    await chooseInRow(VCB, item);
 
     const callout = await screen.findByRole('alert');
     expect(callout).toHaveTextContent(`Chưa cập nhật được tài khoản${reason}`);
@@ -951,7 +985,7 @@ describe('PartnerBankAccountCard', () => {
 
     /** Opens the question about Vietcombank in Vietnamese, then agrees. */
     const stopVietcombank = async () =>
-      agreeToStop(await askToStop(`Sửa ${VCB}`, 'Ngừng dùng'), 'Ngừng dùng');
+      agreeToStop(await askToStop(VCB, 'Ngừng dùng'), 'Ngừng dùng');
 
     it.each([
       {
@@ -981,7 +1015,7 @@ describe('PartnerBankAccountCard', () => {
       stubViewportWidth(1440);
       renderCard(partnerFixture, 'vi');
 
-      const dialog = await askToStop(`Sửa ${VCB}`, 'Ngừng dùng');
+      const dialog = await askToStop(VCB, 'Ngừng dùng');
 
       expect(dialog).toHaveAccessibleName(TITLE);
       expect(dialog).toHaveAccessibleDescription(description);
@@ -999,7 +1033,7 @@ describe('PartnerBankAccountCard', () => {
       serveAccounts([partnerBankAccountFixture, secondAccount, thirdAccount], inBooks);
       stubViewportWidth(1440);
       renderCard(partnerFixture, 'vi');
-      const dialog = await askToStop(`Sửa ${VCB}`, 'Ngừng dùng');
+      const dialog = await askToStop(VCB, 'Ngừng dùng');
       expect(dialog).toHaveAccessibleDescription(/Techcombank, số cuối 0123 sẽ thành/);
       // Someone else stops using Techcombank before the user agrees.
       const left = [partnerBankAccountFixture, { ...secondAccount, isActive: false }, thirdAccount];
@@ -1106,7 +1140,7 @@ describe('PartnerBankAccountCard', () => {
       {
         dialogName: 'Edit account',
         open: async () => {
-          await chooseFromMenu(`Edit ${AGRIBANK}`, 'Edit');
+          await chooseInRow(AGRIBANK, 'Edit');
           return screen.findByRole('dialog', { name: 'Edit account' });
         },
       },
@@ -1128,16 +1162,16 @@ describe('PartnerBankAccountCard', () => {
     it.each([
       {
         account: 'the default, which hands its flag on',
-        menu: `Edit ${VCB}`,
+        row: VCB,
         reason: 'The account was not deleted and nothing changed. Please try again',
       },
-      { account: 'another account', menu: `Edit ${TCB}`, reason: UNEXPECTED },
-    ])('says in the question why $account was not deleted', async ({ menu, reason }) => {
+      { account: 'another account', row: TCB, reason: UNEXPECTED },
+    ])('says in the question why $account was not deleted', async ({ row, reason }) => {
       serveAccounts([partnerBankAccountFixture, secondAccount]);
       breakWrites();
       stubViewportWidth(1440);
       renderCard();
-      await chooseFromMenu(menu, 'Delete');
+      await chooseInRow(row, 'Delete');
       const dialog = await screen.findByRole('dialog');
 
       await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -1153,7 +1187,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await chooseFromMenu(`Edit ${TCB}`, 'Edit');
+    await chooseInRow(TCB, 'Edit');
 
     const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
     const bank = within(dialog).getByRole('combobox', { name: 'Bank' });
@@ -1195,7 +1229,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await chooseFromMenu(`Edit ${TCB}`, 'Edit');
+    await chooseInRow(TCB, 'Edit');
     const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
     await userEvent.type(within(dialog).getByLabelText('Account holder'), 'An Phat Paper');
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Default' }));
@@ -1224,7 +1258,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await chooseFromMenu(`Edit ${VCB}`, 'Edit');
+    await chooseInRow(VCB, 'Edit');
     const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
     const box = within(dialog).getByRole('checkbox', { name: 'Default' });
     expect(box).toBeChecked();
@@ -1248,7 +1282,7 @@ describe('PartnerBankAccountCard', () => {
     serveAccounts([partnerBankAccountFixture, secondAccount]);
     stubViewportWidth(1440);
     renderCard();
-    await chooseFromMenu(`Edit ${TCB}`, 'Edit');
+    await chooseInRow(TCB, 'Edit');
     let dialog = await screen.findByRole('dialog', { name: 'Edit account' });
     // Meanwhile someone else gives the account a holder; this page read it before.
     const theirs: IPartnerBankAccount = {
@@ -1286,7 +1320,7 @@ describe('PartnerBankAccountCard', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Leave anyway' }));
     await waitForDialogToClose();
-    await chooseFromMenu(`Edit ${TCB}`, 'Edit');
+    await chooseInRow(TCB, 'Edit');
     dialog = await screen.findByRole('dialog', { name: 'Edit account' });
     expect(within(dialog).getByLabelText('Account holder')).toHaveValue('Techcom Co');
     await save(dialog);
@@ -1330,7 +1364,7 @@ describe('PartnerBankAccountCard', () => {
     server.use(http.patch('*/partners/:id/bank-accounts/:accountId', async () => answer.promise));
     stubViewportWidth(1440);
     renderCard();
-    await chooseFromMenu(`Edit ${VCB}`, 'Edit');
+    await chooseInRow(VCB, 'Edit');
     const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
     await save(dialog);
 
@@ -1375,7 +1409,7 @@ describe('PartnerBankAccountCard', () => {
     );
     stubViewportWidth(1440);
     renderCard();
-    await chooseFromMenu(`Edit ${VCB}`, 'Edit');
+    await chooseInRow(VCB, 'Edit');
     const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
     await save(dialog);
     expect(await within(dialog).findByText('The account was not saved')).toBeInTheDocument();
@@ -1400,7 +1434,7 @@ describe('PartnerBankAccountCard', () => {
     );
     stubViewportWidth(1440);
     renderCard();
-    await chooseFromMenu(`Edit ${VCB}`, row.item);
+    await chooseInRow(VCB, row.item);
     const dialog = await screen.findByRole('dialog', { name: row.title });
     const button = within(dialog).getByRole('button', { name: row.button });
 
@@ -1477,7 +1511,7 @@ describe('PartnerBankAccountCard', () => {
         await screen.findByText('Đã thêm tài khoản Deutsche Bank, số cuối 3000'),
       ).toBeVisible();
       expect(bankColumn()).toEqual(['Deutsche Bank (DEUTDEFF)']);
-      await chooseFromMenu(`Sửa Deutsche Bank · ${IBAN}`, 'Sửa');
+      await chooseInRow(`Deutsche Bank · ${IBAN}`, 'Sửa');
       const editing = within(await screen.findByRole('dialog', { name: 'Sửa tài khoản' }));
       const locked = editing.getByRole('combobox', { name: 'Ngân hàng' });
       expect(locked).toBeDisabled();
@@ -1566,7 +1600,7 @@ describe('PartnerBankAccountCard', () => {
         'Thêm tài khoản',
         async () => userEvent.click(await screen.findByRole('button', { name: 'Thêm tài khoản' })),
       ],
-      ['Sửa tài khoản', async () => chooseFromMenu(`Sửa ${VCB}`, 'Sửa')],
+      ['Sửa tài khoản', async () => chooseInRow(VCB, 'Sửa')],
     ];
 
     it.each(openDialogs)('stands in "%s" of a partner in the books', async (name, open) => {
@@ -1669,7 +1703,7 @@ describe('PartnerBankAccountCard', () => {
       stubViewportWidth(1440);
       renderCard(minhAn, 'vi');
       const openEdit = async () => {
-        await chooseFromMenu(`Sửa ${VCB}`, 'Sửa');
+        await chooseInRow(VCB, 'Sửa');
         return within(await screen.findByRole('dialog', { name: 'Sửa tài khoản' }));
       };
 
@@ -1697,7 +1731,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await chooseFromMenu(`Edit ${TCB}`, 'Edit');
+    await chooseInRow(TCB, 'Edit');
 
     const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
     const box = within(dialog).getByRole('checkbox', { name: 'Default' });
@@ -1713,7 +1747,7 @@ describe('PartnerBankAccountCard', () => {
     renderCard();
 
     // The question names the account by its bank and the last 4 digits (UC 4.5, step 6).
-    await chooseFromMenu(`Edit ${TCB}`, 'Delete');
+    await chooseInRow(TCB, 'Delete');
     let dialog = await screen.findByRole('dialog', {
       name: 'Delete the Techcombank account ending in 0123?',
     });
@@ -1727,7 +1761,7 @@ describe('PartnerBankAccountCard', () => {
     expect(writes).toEqual([]);
 
     // The default goes to the active account added first, and the question names it (QT-07 c).
-    await chooseFromMenu(`Edit ${VCB}`, 'Delete');
+    await chooseInRow(VCB, 'Delete');
     dialog = await screen.findByRole('dialog', {
       name: 'Delete the Vietcombank account ending in 7890?',
     });
@@ -1753,7 +1787,7 @@ describe('PartnerBankAccountCard', () => {
     renderCard();
 
     const vietcombankQuestion = 'Delete the Vietcombank account ending in 7890?';
-    await chooseFromMenu(`Edit ${VCB}`, 'Delete');
+    await chooseInRow(VCB, 'Delete');
     let dialog = await screen.findByRole('dialog', { name: vietcombankQuestion });
     // Techcombank was added before Agribank, but it is out of use.
     expect(dialog).toHaveAccessibleDescription(
@@ -1762,9 +1796,9 @@ describe('PartnerBankAccountCard', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
     await waitForDialogToClose();
 
-    await agreeToStop(await askToStop(`Edit ${AGRIBANK}`));
+    await agreeToStop(await askToStop(AGRIBANK));
     await waitForDialogToClose();
-    await chooseFromMenu(`Edit ${VCB}`, 'Delete');
+    await chooseInRow(VCB, 'Delete');
     dialog = await screen.findByRole('dialog', { name: vietcombankQuestion });
     expect(dialog).toHaveAccessibleDescription(
       'This cannot be undone. The partner will have no default account left',
@@ -1776,7 +1810,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard(individualPartnerFixture);
 
-    await chooseFromMenu(`Edit Vietcombank · ${individualBankAccountFixture.accountNo}`, 'Delete');
+    await chooseInRow(`Vietcombank · ${individualBankAccountFixture.accountNo}`, 'Delete');
 
     expect(
       await screen.findByRole('dialog', { name: 'Delete the Vietcombank account ending in 7654?' }),
@@ -1791,7 +1825,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await chooseFromMenu(`Edit ${TCB}`, 'Delete');
+    await chooseInRow(TCB, 'Delete');
     const dialog = await screen.findByRole('dialog', {
       name: 'Delete the Techcombank account ending in 0123?',
     });
@@ -1823,7 +1857,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await chooseFromMenu(`Edit ${TCB}`, 'Delete');
+    await chooseInRow(TCB, 'Delete');
     const dialog = await screen.findByRole('dialog', {
       name: 'Delete the Techcombank account ending in 0123?',
     });
@@ -1841,7 +1875,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await chooseFromMenu(`Edit ${TCB}`, 'Delete');
+    await chooseInRow(TCB, 'Delete');
     const dialog = await screen.findByRole('dialog', {
       name: 'Delete the Techcombank account ending in 0123?',
     });
@@ -1905,7 +1939,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await chooseFromMenu(`Edit ${TCB}`, 'Make default');
+    await chooseInRow(TCB, 'Make default');
 
     const callout = await screen.findByRole('alert');
     expect(callout).toHaveTextContent('The account was not updated');
@@ -1923,7 +1957,7 @@ describe('PartnerBankAccountCard', () => {
       { ...secondAccount, isActive: false, updatedAt: '2026-06-01T00:00:00.000Z' },
     ]);
 
-    const dialog = await askToStop(`Edit ${TCB}`);
+    const dialog = await askToStop(TCB);
     await agreeToStop(dialog);
 
     // The later click learns who was first (MSG-CHUNG-02), and the list shows their change. Sent
@@ -1946,7 +1980,7 @@ describe('PartnerBankAccountCard', () => {
     ]);
   });
 
-  it('keeps "Edit" and "Stop using" until a change from the menu has read the accounts again', async () => {
+  it('keeps "Edit" and "Stop using" until a change of a row has read the accounts again', async () => {
     const writes = serveAccounts([partnerBankAccountFixture, secondAccount]);
     stubViewportWidth(1440);
     renderCard();
@@ -1955,18 +1989,22 @@ describe('PartnerBankAccountCard', () => {
     const reread = Promise.withResolvers<undefined>();
     server.use(http.get('*/partners/:id/bank-accounts', async () => reread.promise));
 
-    await chooseFromMenu(`Edit ${TCB}`, 'Make default');
+    await chooseInRow(TCB, 'Make default');
 
     // Vietcombank gives the flag up, so the version on screen is on its way out: a dialog opened
     // on it would save against it and be refused, as if someone else had changed the account.
-    await openMenu(`Edit ${VCB}`);
-    expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeDisabled();
-    expect(screen.getByRole('menuitem', { name: 'Stop using' })).toBeDisabled();
-    await userEvent.keyboard('{Escape}');
+    const edit = screen.getByRole('button', { name: `Edit ${VCB}` });
+    const stop = screen.getByRole('button', { name: `Stop using ${VCB}` });
+    [edit, stop].forEach((link) => {
+      expect(link).toHaveAttribute('aria-disabled', 'true');
+    });
+    await userEvent.click(edit);
+    await userEvent.click(stop);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     reread.resolve(undefined);
     await waitFor(() => expect(bankColumn()).toEqual(['Techcombank', 'Vietcombank']));
 
-    await chooseFromMenu(`Edit ${VCB}`, 'Edit');
+    await chooseInRow(VCB, 'Edit');
     const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
     await save(dialog);
     await waitForDialogToClose();
@@ -1983,13 +2021,13 @@ describe('PartnerBankAccountCard', () => {
 
   it.each([
     { dialog: 'Add account', open: openAddDialog },
-    { dialog: 'Edit account', open: async () => chooseFromMenu(`Edit ${VCB}`, 'Edit') },
-    { dialog: 'the question of "Stop using"', open: async () => askToStop(`Edit ${VCB}`) },
+    { dialog: 'Edit account', open: async () => chooseInRow(VCB, 'Edit') },
+    { dialog: 'the question of "Stop using"', open: async () => askToStop(VCB) },
     {
       dialog: 'the question of "Delete"',
-      open: async () => chooseFromMenu(`Edit ${VCB}`, 'Delete'),
+      open: async () => chooseInRow(VCB, 'Delete'),
     },
-  ])('clears a failed menu choice once $dialog opens', async ({ open }) => {
+  ])('clears a change that failed once $dialog opens', async ({ open }) => {
     serveAccounts([partnerBankAccountFixture, secondAccount]);
     server.use(
       http.patch('*/partners/:id/bank-accounts/:accountId', () =>
@@ -1999,7 +2037,7 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await chooseFromMenu(`Edit ${TCB}`, 'Make default');
+    await chooseInRow(TCB, 'Make default');
     expect(await screen.findByText('The account was not updated')).toBeInTheDocument();
     await open();
 
@@ -2053,7 +2091,7 @@ describe('PartnerBankAccountCard', () => {
     await closeDialog(dialog);
 
     // 4a.
-    await chooseFromMenu(`Sửa ${VCB}`, 'Sửa');
+    await chooseInRow(VCB, 'Sửa');
     dialog = await screen.findByRole('dialog', { name: 'Sửa tài khoản' });
     const locked = 'Không sửa được số tài khoản đã lưu. Hãy thêm tài khoản mới';
     expect(within(dialog).getByRole('combobox', { name: 'Ngân hàng' })).toHaveAccessibleDescription(
@@ -2063,7 +2101,7 @@ describe('PartnerBankAccountCard', () => {
     await closeDialog(dialog);
 
     // Step 6.
-    await chooseFromMenu(`Sửa ${VCB}`, 'Xóa');
+    await chooseInRow(VCB, 'Xóa');
     dialog = await screen.findByRole('dialog', {
       name: 'Xóa tài khoản Vietcombank, số cuối 7890?',
     });
@@ -2115,37 +2153,46 @@ describe('PartnerBankAccountCard for the cells of the user (QT-19 d, e)', () => 
     },
   );
 
-  it.each([
-    [1440, `Edit ${TCB}`],
-    [768, `Actions for ${TCB}`],
-  ])(
+  /** What a row offers: its links on a desktop, the items of "…" on a tablet. */
+  const readActions = async (width: number, account: string): Promise<(string | null)[]> => {
+    if (width === 1440) {
+      const row = screen.getByRole('row', { name: new RegExp(account) });
+      return within(row)
+        .getAllByRole('button')
+        .map(({ textContent }) => textContent);
+    }
+    await openMenu(account);
+    const names = menuItemNames();
+    await userEvent.keyboard('{Escape}');
+    return names;
+  };
+
+  it.each([1440, 768])(
     'offers "Add account", "Edit" and "Make default" for Update alone, at %ipx',
-    async (width, menuName) => {
+    async (width) => {
       signInWith(fin03Cells(EPermissionAction.Update));
       serveAccounts([partnerBankAccountFixture, secondAccount]);
       stubViewportWidth(width);
       renderCard();
 
-      expect(await screen.findByRole('button', { name: 'Add account' })).toBeInTheDocument();
-      await openMenu(menuName);
-      expect(menuItemNames()).toEqual(['Edit', 'Make default']);
+      await findAccounts();
+      expect(screen.getByRole('button', { name: 'Add account' })).toBeInTheDocument();
+      await expect(readActions(width, TCB)).resolves.toEqual(['Edit', 'Make default']);
     },
   );
 
-  it('offers "Stop using", "Use again" and "Delete" for Delete alone, behind "…" on a desktop too', async () => {
+  it.each([1440, 768])('offers the rest for Delete alone, at %ipx', async (width) => {
     signInWith(fin03Cells(EPermissionAction.Delete));
     serveAccounts([partnerBankAccountFixture, { ...secondAccount, isActive: false }]);
-    stubViewportWidth(1440);
+    stubViewportWidth(width);
     renderCard();
 
-    await openMenu(`Actions for ${VCB}`);
-    expect(menuItemNames()).toEqual(['Stop using', 'Delete']);
-    await userEvent.keyboard('{Escape}');
-    await openMenu(`Actions for ${TCB}`);
-    expect(menuItemNames()).toEqual(['Use again', 'Delete']);
-    // No "Sửa", not even on the button that opens the menu (UC 4.5, 1a).
+    await findAccounts();
+    await expect(readActions(width, VCB)).resolves.toEqual(['Stop using', 'Delete']);
+    await expect(readActions(width, TCB)).resolves.toEqual(['Use again', 'Delete']);
+    // No "Sửa" (UC 4.5, 1a).
     expect(screen.queryByRole('button', { name: 'Add account' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit/ })).not.toBeInTheDocument();
     // The hint stays for this user too, as the spec has it always (QT-27.2 b: "luôn có").
     expect(screen.getByText(CHANGE_NUMBER_HINT)).toBeInTheDocument();
   });
@@ -2197,7 +2244,7 @@ describe('PartnerBankAccountCard when the backend refuses a user it shows the bu
 
   it('says so in "Edit account", which stays open', async () => {
     renderCard();
-    await chooseFromMenu(`Edit ${VCB}`, 'Edit');
+    await chooseInRow(VCB, 'Edit');
     const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
     await save(dialog);
 
@@ -2208,7 +2255,7 @@ describe('PartnerBankAccountCard when the backend refuses a user it shows the bu
 
   it('says so in the question of "Delete", which stays open', async () => {
     renderCard();
-    await chooseFromMenu(`Edit ${TCB}`, 'Delete');
+    await chooseInRow(TCB, 'Delete');
     const dialog = await screen.findByRole('dialog', {
       name: 'Delete the Techcombank account ending in 0123?',
     });
@@ -2221,7 +2268,7 @@ describe('PartnerBankAccountCard when the backend refuses a user it shows the bu
 
   it('says so in the question of "Stop using", which stays open', async () => {
     renderCard();
-    const dialog = await askToStop(`Edit ${TCB}`);
+    const dialog = await askToStop(TCB);
     await agreeToStop(dialog);
 
     const callout = await within(dialog).findByRole('alert');
@@ -2231,7 +2278,7 @@ describe('PartnerBankAccountCard when the backend refuses a user it shows the bu
 
   it('says so above the accounts after "Make default"', async () => {
     renderCard();
-    await chooseFromMenu(`Edit ${TCB}`, 'Make default');
+    await chooseInRow(TCB, 'Make default');
 
     const callout = await screen.findByRole('alert');
     expect(callout).toHaveTextContent('The account was not updated');

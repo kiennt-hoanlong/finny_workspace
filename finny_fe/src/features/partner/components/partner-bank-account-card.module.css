@@ -37,32 +37,47 @@
   width: 3rem;
 }
 
-/* Desktop (Figma 192:4275): 150px, 170px, the holder takes the rest, 110px, 100px, 130px, and
-   100px for "Sửa ▾". */
+/* Desktop (Figma 3450:606034): 140px, 160px, the holder takes the rest, 100px, 90px and 120px. */
 @media (width >= 80rem) {
   .bank {
-    width: 9.375rem;
+    width: 8.75rem;
   }
 
   .accountNo {
-    width: 10.625rem;
+    width: 10rem;
   }
 
   .branch {
-    width: 6.875rem;
-  }
-
-  .isDefault {
     width: 6.25rem;
   }
+}
 
-  .status {
-    width: 8.125rem;
-  }
+/* Then the links: 70px for "Sửa", 110px for "Ngừng dùng" and 70px for "Xóa". "Đặt làm mặc định",
+   which is not drawn, takes 140px while an account may be the default. */
+.edit,
+.delete {
+  width: 4.375rem;
+}
 
-  .actions {
-    width: 6.25rem;
-  }
+.setDefault {
+  width: 8.75rem;
+}
+
+.inUse {
+  width: 6.875rem;
+}
+
+.link {
+  composes: linkText from './partner-card-rows.module.css';
+}
+
+.link.destructive {
+  color: var(--mindra-destructive);
+}
+
+.link[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* Phone (Figma 192:3540): an item per account, its text on two lines, then the badge and "…". */

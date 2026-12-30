@@ -26,6 +26,7 @@
 | 22 | Dòng nhắc gọi xác minh ở hai hộp thoại thêm, sửa của đối tác đã có chứng từ ghi sổ, bước 2 (TASK-1297) | E13 | `finny_fe/src/features/partner/components/bank-account-ceo-notice.tsx`, file locale |
 | 23 | "Ngân hàng nước ngoài" ở màn hình, 3e, 3f (TASK-1297): hai ô Tên ngân hàng, Mã SWIFT, dòng này chỉ có với đối tác Nước ngoài, tên gõ tay kèm mã SWIFT ở bảng và hộp "Sửa". Máy chủ so trùng theo mã SWIFT và số | E16, E18, E28, R13, R20 | `finny_fe/src/features/partner/components/bank-account-bank-fields.tsx`, `use-partner-bank-account-form.ts`, `schemas.ts`, `bank-account-format.ts`; `finny_be/src/modules/partners/partner-bank-account.rules.ts`, `partner-bank-accounts.service.ts`, `partner-merge.rules.ts`, migration `20261230120100_fin03_foreign_bank_account_key` |
 | 24 | Thứ tự bảng tài khoản, bước 1 (TASK-1297): Ngừng dùng ở cuối | E29 | `finny_be/src/modules/partners/partner-bank-account.view.ts` (`PARTNER_BANK_ACCOUNT_ORDER`) |
+| 25 | Trên máy tính, menu "Sửa ▾" của mỗi dòng thành các liên kết theo quyền (Figma v0.5.0 `3450:606034`, L14; TASK-1297). "Đặt làm mặc định" không có trong hình, giữ thành liên kết thứ tư | H01, H04, H13, E18 | `finny_fe/src/features/partner/components/partner-bank-account-links.tsx`, `partner-bank-account-table.tsx`, `bank-account-format.ts` (`getBankAccountLinks`) |
 
 ## Quyết định kỹ thuật
 
@@ -45,7 +46,7 @@
 - **Trang của đối tác Đã gộp vẫn liệt kê tài khoản của nó, kể cả trạng thái "Đang dùng" (Q17)**.
 - **Màn hình đọc lại danh sách khi lệnh ghi lỗi, vì danh sách có thể đã cũ; gặp `PARTNER_MERGED` thì đọc lại đối tác** (`ecb4beb`).
 - **Khi ô "Mặc định" bị khoá ở trạng thái đánh dấu, màn hình gửi `isDefault: false`, để máy chủ quyết theo dữ liệu mới nhất**: ô chỉ hiện việc máy chủ sẽ làm (comment ở `add-partner-bank-account-dialog.tsx`).
-- **Mỗi dòng có menu "Sửa ▾" theo Figma; máy tính bảng và điện thoại dùng nút "…"** (Q-C1 của plan P0-T21).
+- **Mỗi dòng có các liên kết theo Figma v0.5.0 trên máy tính; máy tính bảng và điện thoại dùng nút "…"** (Q-C1 của plan P0-T21), làm cùng việc và chờ nhau như nhau. Khi một lệnh đang gửi, liên kết dùng `aria-disabled` thay cho `disabled` để không mất con trỏ bàn phím.
 - **Thông báo kiểm soát gửi trong cùng giao dịch với lệnh ghi, khi đối tác đã có chứng từ ghi sổ ở bất kỳ pháp nhân nào** (`partner-control-notices.service.ts`). Lệnh gửi lại y hệt không gửi thêm tin nhưng trả lời giống lần đầu, để câu báo giống nhau.
 - **"… không thành công, dữ liệu chưa thay đổi" (MSG-CHUNG-36) chỉ dùng khi lệnh đổi cờ của hai tài khoản hoặc dùng lại kèm nhận cờ; lệnh chỉ đổi một bản ghi thì hiện mã tra cứu (MSG-CHUNG-33)** (TASK-1299). Quá thời gian chờ thì giữ câu quá thời gian chờ, vì lệnh có thể đã chạy xong.
 - **"Đã báo Tổng giám đốc" không hiện sau "Lưu", "Xóa"** dù máy chủ có gửi tin khi cờ mặc định chuyển: UC 4.5 chỉ nêu câu này ở bước 3 và bước 5. Sau "Ngừng dùng" thì có, khi cờ mặc định chuyển sang tài khoản khác (TASK-1297).

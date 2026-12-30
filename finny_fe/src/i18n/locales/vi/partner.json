@@ -608,7 +608,7 @@
     "yes": "Có",
     "defaultMark": "mặc định",
     "edit": "Sửa",
-    "editOf": "Sửa {{account}}",
+    "actionOf": "{{action}} {{account}}",
     "moreOf": "Thao tác với {{account}}",
     "setDefault": "Đặt làm mặc định",
     "deactivate": "Ngừng dùng",

@@ -608,7 +608,7 @@
     "yes": "Yes",
     "defaultMark": "default",
     "edit": "Edit",
-    "editOf": "Edit {{account}}",
+    "actionOf": "{{action}} {{account}}",
     "moreOf": "Actions for {{account}}",
     "setDefault": "Make default",
     "deactivate": "Stop using",

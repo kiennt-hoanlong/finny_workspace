@@ -107,7 +107,7 @@ export type TPartnerBankAccountMenuChange = { isDefault: true } | { isActive: tr
  * What the menu of an account row does (design 4.5): "Sửa", "Ngừng dùng" and "Xóa" open a dialog,
  * the other items send their change at once. Each item shows only to a user who may use it
  * (QT-19 d, e). A merged partner's accounts have no menu, nor do those of a user who may use no
- * item.
+ * item. A desktop has a link for each item instead of the menu (Figma 3450:606034).
  */
 export interface IPartnerBankAccountRowActions {
   /** "Sửa" and "Đặt làm mặc định": the Update cell, at an active working company. */
@@ -125,6 +125,9 @@ export interface IPartnerBankAccountRowActions {
   onDeactivate: (account: IPartnerBankAccount) => void;
   onDelete: (account: IPartnerBankAccount) => void;
 }
+
+/** A column of links at the end of the accounts on a desktop. `inUse`: "Ngừng dùng" or "Dùng lại". */
+export type TPartnerBankAccountLink = 'edit' | 'setDefault' | 'inUse' | 'delete';
 
 /** One file of a partner: both ids are in its path. */
 export interface IPartnerAttachmentRef {

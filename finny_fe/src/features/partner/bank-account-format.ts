@@ -12,7 +12,12 @@ import type {
 import type { TFunction } from 'i18next';
 
 import type { TPartnerCommand } from './partner-error-text';
-import type { TDefaultAccountLock, TDefaultAccountMove } from './types';
+import type {
+  IPartnerBankAccountRowActions,
+  TDefaultAccountLock,
+  TDefaultAccountMove,
+  TPartnerBankAccountLink,
+} from './types';
 
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
@@ -76,6 +81,23 @@ export const getNextDefaultBankAccount = (
  */
 export const hasDefaultBankAccount = (accounts: IPartnerBankAccount[]): boolean =>
   accounts.some(({ isDefault }) => isDefault);
+
+/** Only an account in use can become the default. */
+export const canBecomeDefault = ({ isActive, isDefault }: IPartnerBankAccount): boolean =>
+  isActive && !isDefault;
+
+/**
+ * The columns of links at the end of the accounts, by the cells the user holds (QT-19 d, e): the one
+ * of "Đặt làm mặc định", which Figma does not draw, is there while an account may take the flag.
+ */
+export const getBankAccountLinks = (
+  accounts: IPartnerBankAccount[],
+  { canUpdate, canDelete }: Pick<IPartnerBankAccountRowActions, 'canUpdate' | 'canDelete'>,
+): TPartnerBankAccountLink[] => [
+  ...(canUpdate ? (['edit'] as const) : []),
+  ...(canUpdate && accounts.some(canBecomeDefault) ? (['setDefault'] as const) : []),
+  ...(canDelete ? (['inUse', 'delete'] as const) : []),
+];
 
 /** Whether the account, taken out of use or deleted, hands the default flag on (QT-07 c). */
 export const handsDefaultOn = (accounts: IPartnerBankAccount[], accountId: string): boolean => {

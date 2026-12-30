@@ -78,12 +78,11 @@ const getCard = (name: string): HTMLElement => screen.getByRole('region', { name
 const getToggles = (card: string, word: 'Hiện' | 'Ẩn'): HTMLElement[] =>
   within(getCard(card)).queryAllByRole('button', { name: new RegExp(`^${word}`) });
 
-/** "Sửa" in the menu of the one account the partner has, and the dialog it opens. */
+/** "Sửa" of the one account the partner has, and the dialog it opens. */
 const openEditAccount = async (): Promise<HTMLElement> => {
   await userEvent.click(
     within(getCard('Tài khoản ngân hàng')).getByRole('button', { name: /^Sửa Vietcombank/ }),
   );
-  await userEvent.click(screen.getByRole('menuitem', { name: 'Sửa' }));
   return screen.getByRole('dialog', { name: 'Sửa tài khoản' });
 };
 

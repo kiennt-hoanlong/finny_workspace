@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { IconButton, Menu, MenuItem, MenuSeparator, MoreHorizontalIcon } from '@mindra-ui';
 
-import { formatBankAccount } from '../bank-account-format';
+import { canBecomeDefault, formatBankAccount } from '../bank-account-format';
 
 import type { IPartnerBankAccount } from '@finny/shared';
 
@@ -14,15 +14,14 @@ interface IPartnerBankAccountMenuProps {
 }
 
 /**
- * Items of an account's menu (design 4.5), the same behind "Sửa ▾" and behind "…" (Q-C1), each
- * for the user who holds its cell (QT-19 d, e). Only an account in use can become the default.
- * While a change from the menu is on its way, "Sửa" and "Ngừng dùng" wait too: their dialogs save
- * against the version of the row they open on, which that change may be about to replace.
+ * Items of an account's menu (design 4.5), each for the user who holds its cell (QT-19 d, e). While a
+ * change from the menu is on its way, "Sửa" and "Ngừng dùng" wait too: their dialogs save against the
+ * version of the row they open on, which that change may be about to replace.
  */
-export const PartnerBankAccountMenuItems = ({ account, actions }: IPartnerBankAccountMenuProps) => {
+const PartnerBankAccountMenuItems = ({ account, actions }: IPartnerBankAccountMenuProps) => {
   const { t } = useTranslation('partner');
   const { canUpdate, canDelete, isBusy, onEdit, onChange, onDeactivate, onDelete } = actions;
-  const canBeDefault = canUpdate && account.isActive && !account.isDefault;
+  const canBeDefault = canUpdate && canBecomeDefault(account);
 
   return (
     <>

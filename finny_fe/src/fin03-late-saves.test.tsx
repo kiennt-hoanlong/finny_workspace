@@ -5,7 +5,6 @@ import { http, HttpResponse } from 'msw';
 
 import {
   bankFixture,
-  chooseInRow,
   fillNewPartner,
   FIN03_LEADS_AWAY,
   fin03Cells,
@@ -20,6 +19,7 @@ import {
   partnerMergeSuggestionFixture,
   partnerPageFixture,
   press,
+  pressInRow,
   refuseConsoleErrors,
   renderFin02App,
   server,
@@ -322,7 +322,7 @@ const SAVES: ILateSave[] = [
     route: PARTNER,
     permissions: fin03Cells(EPermissionAction.Update),
     send: async () => {
-      await chooseInRow(/Vietcombank/, 'Sửa');
+      await pressInRow(/Vietcombank/, /^Sửa/);
       await agree('Sửa tài khoản', 'Lưu');
     },
     said: 'Đã lưu tài khoản Vietcombank, số cuối 7890',
@@ -349,7 +349,7 @@ const SAVES: ILateSave[] = [
         ),
       ),
     send: async () => {
-      await chooseInRow(/Vietcombank/, 'Ngừng dùng');
+      await pressInRow(/Vietcombank/, /^Ngừng dùng/);
       await agree('Ngừng dùng tài khoản Vietcombank, số cuối 7890?', 'Ngừng dùng');
     },
     said: 'Đã ngừng dùng tài khoản Vietcombank, số cuối 7890',
@@ -366,7 +366,7 @@ const SAVES: ILateSave[] = [
           HttpResponse.json([{ ...partnerBankAccountFixture, isActive: false, isDefault: false }]),
         ),
       ),
-    send: async () => chooseInRow(/Vietcombank/, 'Dùng lại'),
+    send: async () => pressInRow(/Vietcombank/, /^Dùng lại/),
     said: 'Đã dùng lại tài khoản Vietcombank, số cuối 7890',
   },
   {
@@ -375,7 +375,7 @@ const SAVES: ILateSave[] = [
     route: PARTNER,
     permissions: fin03Cells(EPermissionAction.Update, EPermissionAction.Delete),
     send: async () => {
-      await chooseInRow(/Vietcombank/, 'Xóa');
+      await pressInRow(/Vietcombank/, /^Xóa/);
       await agree('Xóa tài khoản Vietcombank, số cuối 7890?', 'Xóa');
     },
     said: 'Đã xóa tài khoản Vietcombank, số cuối 7890',
