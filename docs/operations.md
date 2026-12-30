@@ -204,6 +204,29 @@ Không ra dòng nào thì không phải làm gì. Có dòng thì mở trang chi 
 
 Dòng nhập được chọn "Dùng đối tác này" trong lúc bản cũ chạy không để lại mã cũ, như các dòng đã chọn trước bản này.
 
+### Sau khi quay về bản backend trước `20261230120400_fin03_merge_moved_entries` rồi lên lại
+
+Cột `partner_merge_suggestions.movedEntryIds` ghi những bút toán nháp mà mỗi lần gộp đối tác đã chuyển sang đối tác giữ lại; "Xem bản chụp" ở thẻ Lịch sử gộp đọc cột này (FIN-03 4.3 bước 6). Bản backend trước migration này không ghi cột đó: lần gộp được xác nhận trong lúc nó chạy chỉ có số chứng từ đã chuyển, và bản chụp báo các chứng từ ấy "không hiện ở đây vì đã xóa hoặc thuộc pháp nhân bạn không có quyền Xem", dù chúng vẫn còn. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Đây là câu của chính migration, chỉ thêm điều kiện cuối: nó tìm lại các bút toán từ nhật ký cho những lần gộp còn trống cột này. Lần gộp không chuyển bút toán nào thì không bị đụng tới, `UPDATE 0` nghĩa là không có gì phải sửa, và chạy nhiều lần cũng không sao.
+
+```sql
+UPDATE "partner_merge_suggestions" AS s
+SET "movedEntryIds" = moved."entryIds"
+FROM (
+  SELECT m."objectId" AS "suggestionId", array_agg(e."objectId" ORDER BY e."seq") AS "entryIds"
+  FROM "audit_logs" AS m
+  JOIN "audit_logs" AS e ON e."traceId" = m."traceId"
+  WHERE m."objectType" = 'PARTNER_MERGE_SUGGESTION'
+    AND m."action" = 'APPROVE'
+    AND e."objectType" = 'JOURNAL_ENTRY'
+    AND e."action" = 'UPDATE'
+    AND e."before" ->> 'partnerId' = m."after" ->> 'mergedPartnerId'
+    AND e."after" ->> 'partnerId' = m."after" ->> 'keptPartnerId'
+  GROUP BY m."objectId"
+) AS moved
+WHERE s."id" = moved."suggestionId"
+  AND cardinality(s."movedEntryIds") = 0;
+```
+
 ### Sau khi quay về bản backend trước `20261230100000_fin13_typed_document_numbers` rồi lên lại
 
 Từ migration này, bút toán của hai đối tác khác nhau được mang cùng một số chứng từ gõ tay (FIN-13 QT-09 c), nên ràng buộc cũ của database trên số chứng từ không còn. Bản backend trước đó vẫn tự chặn số gõ tay bị trùng, nhưng lúc hệ thống cấp số thì bản đó dựa vào ràng buộc cũ: trong lúc nó chạy, hệ thống có thể cấp lại một số đã có người gõ tay. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây trong `psql` (cách mở ở mục trên) để tìm các cặp trùng đó. Câu lệnh chỉ đọc; không ra dòng nào nghĩa là không có gì phải sửa.

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PrismaClient } from '@prisma/client';
@@ -24,6 +24,18 @@ const deploy = (prismaDir: string): void => {
     ['migrate', 'deploy', '--schema', path.join(prismaDir, 'schema.prisma')],
     { cwd: ROOT, env: { ...process.env, DATABASE_URL: composeUrl() }, stdio: 'pipe' },
   );
+};
+
+/** The statement of docs/operations.md mục 5, as an operator runs it after a rollback. */
+const readRefillStatement = (): string => {
+  const document = readFileSync(path.join(ROOT, '../docs/operations.md'), 'utf8');
+  const statement = [...document.matchAll(/```sql\n([\s\S]*?)```/g)]
+    .map(([, sql]) => sql ?? '')
+    .find((sql) => sql.includes('"movedEntryIds"'));
+  if (!statement) {
+    throw new Error('docs/operations.md has no statement about "movedEntryIds"');
+  }
+  return statement;
 };
 
 describe('US-04 R16: the migration that says which vouchers each merge moved', () => {
@@ -128,6 +140,21 @@ describe('US-04 R16: the migration that says which vouchers each merge moved', (
       { id: 'b-none', movedEntryIds: [] },
       { id: 'c-waiting', movedEntryIds: [] },
       { id: 'd-old-backend', movedEntryIds: [] },
+    ]);
+
+    // That backend merges the pair too: an operator fills its list once the new one is back.
+    await insertMove('t-4', 'je-7', 'p-4', 'p-3');
+    await insertMerge('t-4', 'd-old-backend', 'p-4', 'p-3');
+    const statement = readRefillStatement();
+    const first = await prisma.$executeRawUnsafe(statement);
+    const again = await prisma.$executeRawUnsafe(statement);
+
+    expect([first, again]).toEqual([1, 0]);
+    expect(await readMoved()).toEqual([
+      { id: 'a-two', movedEntryIds: ['je-9', 'je-1'] },
+      { id: 'b-none', movedEntryIds: [] },
+      { id: 'c-waiting', movedEntryIds: [] },
+      { id: 'd-old-backend', movedEntryIds: ['je-7'] },
     ]);
   }, 120_000);
 });
