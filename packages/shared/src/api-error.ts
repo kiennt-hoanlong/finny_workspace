@@ -628,8 +628,6 @@ export const EApiErrorCode = {
    * `YYYY-MM`, then who, the role they did it by ('' when it is not known), when.
    */
   PayrollImportRemoved: 'PAYROLL_IMPORT_REMOVED',
-  /** The month has an import in force, draft or posted (UC 4.16, 2i). `mentions`: its id. */
-  PayrollImportMonthTaken: 'PAYROLL_IMPORT_MONTH_TAKEN',
   /**
    * UC 4.16, 1b. `mentions`: the first and the last day of the catch-up range, as
    * `IAccountingCatchUpRange` holds them; none for a company without one.

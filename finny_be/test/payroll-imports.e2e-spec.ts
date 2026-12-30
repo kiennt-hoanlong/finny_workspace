@@ -7,6 +7,7 @@ import {
   EAuditSource,
   EDocumentNumberSource,
   EJournalBlockerCode,
+  EJournalEntryCopyKind,
   EJournalEntryStatus,
   EJournalIssueCode,
   EPayrollFileIssueCode,
@@ -29,8 +30,8 @@ import { createCompany, grantRole } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { composeCompoundFile, composeWorkbookZip } from './support/documents';
-import { IClerk, journalApi, lineOf, registerClerk } from './support/journal-books';
-import { amendCheckSchema } from './support/journal-corrections';
+import { entryOf, IClerk, journalApi, lineOf, registerClerk } from './support/journal-books';
+import { amendCheckSchema, sentLineOf } from './support/journal-corrections';
 import {
   issuesRefusalSchema,
   journalEntryDetailSchema,
@@ -563,7 +564,7 @@ describe('Payroll imports (e2e)', () => {
       expect((await bench.postImport(draft)).postedCount).toBe(3);
     });
 
-    it('keeps an import that takes nobody in, which holds no month, for its rows to be read', async () => {
+    it('keeps an import that takes nobody in, for its rows to be read', async () => {
       const { id, version, ...nobody } = await bench.importRows([{ ...NV012, code: 'NV099' }]);
       expect(nobody).toMatchObject({
         employeeCount: 0,
@@ -582,30 +583,134 @@ describe('Payroll imports (e2e)', () => {
     });
   });
 
-  describe('one import a month (2i)', () => {
-    it('refuses a second one while the first is a draft or posted', async () => {
-      const first = await bench.importRows();
-      const again = await api.create([NV012]);
-      expect([again.status, again.code]).toEqual([409, EApiErrorCode.PayrollImportMonthTaken]);
-      expect(mentionsSchema.parse(again.body).mentions).toEqual([first.id]);
+  describe('an employee paid once a month (2i, 1307-q1)', () => {
+    const { EmployeeAlreadyPaid, EntryReversed } = EPayrollImportSkipReason;
+
+    /** Whom an import left out, and why. */
+    const leftOutOf = async (id: string) =>
+      (await bench.readImport(id)).skipped.map(({ employeeCode, reasons }) => [
+        employeeCode,
+        ...reasons.map(({ code }) => code),
+      ]);
+
+    /** What another file that pays NV012 alone is told: nothing when it does. */
+    const reasonOfAnother = async () => leftOutOf((await bench.importRows([NV012])).id);
+
+    /** "Lập lại bút toán đúng" on the page of an entry, left as a draft. */
+    const makeAgain = async (entryId: string, documentNumber: string) => {
+      const { lines } = await bench.entryDetail(entryId);
+      const reply = await bench.journal.create({
+        ...entryOf(
+          { voucherType: catalogues.documentType },
+          // What the expense and NV012 are entered at first.
+          lines.slice(0, 2).map((line) => ({ ...sentLineOf(line), id: undefined })),
+          {
+            postingDate: '2025-07-31',
+            documentDate: '2025-07-31',
+            documentNumberSource: EDocumentNumberSource.Manual,
+            documentNumber,
+          },
+        ),
+        copiedFromEntryId: entryId,
+        copyKind: EJournalEntryCopyKind.Redo,
+      });
+      expect(reply.status).toBe(201);
+      return savedJournalEntrySchema.parse(reply.data).entry;
+    };
+
+    it('leaves out who has a draft or an entry in the books, and takes the others in', async () => {
+      const first = await bench.importRows([NV012]);
+      const second = await bench.importRows();
+      expect(second).toMatchObject({ employeeCount: 2, skippedCount: 1, entryCount: 2 });
+      const { skipped } = await bench.readImport(second.id);
+      expect(skipped).toEqual([
+        {
+          lineNo: 2,
+          employeeCode: 'NV012',
+          jobTitle: 'Kế toán viên',
+          reasons: [{ code: EmployeeAlreadyPaid, field: 'employeeCode' }],
+        },
+      ]);
+
       await bench.postImport(first);
-      expect((await api.create([NV012])).code).toBe(EApiErrorCode.PayrollImportMonthTaken);
-      expect(await app.prisma.storedFile.count()).toBe(1);
+      await bench.postImport(second);
+      const third = await bench.importRows();
+      expect(third).toMatchObject({ employeeCount: 0, skippedCount: 3 });
+      expect(await leftOutOf(third.id)).toEqual(
+        ['NV012', 'NV015', 'NV020'].map((code) => [code, EmployeeAlreadyPaid]),
+      );
+      expect(await bench.creditOf('3341')).toBe(43_945_000);
+
+      const august = await bench.importRows([{ ...NV012, month: '08/2025' }], '2025-08');
+      expect(august.employeeCount).toBe(1);
     });
 
-    it('lets one of two people who import it at the same time through', async () => {
+    it('takes in again whose entry was deleted, or cancelled, on its own', async () => {
+      const first = await bench.importRows([NV012, NV015]);
+      const draft = await bench.entryDetail(await bench.firstEntryId(first.id));
+      expect((await bench.journal.remove(draft.id, draft.version)).status).toBe(204);
+      const second = await bench.importRows([NV012, NV020]);
+      expect(second.employeeCount).toBe(2);
+
+      await bench.postImport(second);
+      expect((await bench.cancelEntry(await bench.firstEntryId(second.id))).status).toBe(200);
+      expect((await bench.readImport(second.id)).status).toBe(EPayrollImportStatus.Posted);
+      expect(await reasonOfAnother()).toEqual([]);
+    });
+
+    it('asks for a reversed entry to be made again, and counts what that made', async () => {
+      const paid = await bench.importRows([NV012]);
+      await bench.postImport(paid);
+      const entryId = await bench.firstEntryId(paid.id);
+      const reversal = await bench.reverseEntry(entryId);
+      expect(await reasonOfAnother()).toEqual([['NV012', EntryReversed]]);
+
+      const again = await makeAgain(entryId, 'PKT-L01');
+      expect(await reasonOfAnother()).toEqual([['NV012', EmployeeAlreadyPaid]]);
+
+      // Wrong in its turn: what counts is what was made last.
+      expect((await bench.journal.post(again.id, again.version)).status).toBe(200);
+      expect((await bench.cancelEntry(again.id)).status).toBe(200);
+      expect(await reasonOfAnother()).toEqual([['NV012', EntryReversed]]);
+      const last = await makeAgain(again.id, 'PKT-L02');
+      expect(await reasonOfAnother()).toEqual([['NV012', EmployeeAlreadyPaid]]);
+
+      expect((await bench.journal.remove(last.id, last.version)).status).toBe(204);
+      expect(await reasonOfAnother()).toEqual([['NV012', EntryReversed]]);
+      expect((await bench.cancelEntry(reversal.id)).status).toBe(200);
+      expect(await reasonOfAnother()).toEqual([['NV012', EmployeeAlreadyPaid]]);
+    });
+
+    it('takes everyone in again once their import is cancelled, whose entry was reversed too', async () => {
+      const first = await bench.importRows();
+      await bench.postImport(first);
+      await bench.reverseEntry(await bench.firstEntryId(first.id));
+      expect((await api.cancel(first.id, { version: 1, reason: 'Nhầm tệp' })).status).toBe(200);
+      expect((await bench.importRows()).employeeCount).toBe(3);
+    });
+
+    it('pays an employee of two files once when both are imported at the same time', async () => {
       const colleague = payrollApi(
         app,
         await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [View, Create]),
       );
-      const replies = await Promise.all([api.create(JULY), colleague.create(JULY)]);
-      expect(replies.map(({ status }) => status).sort()).toEqual([201, 409]);
-      expect(replies.find(({ status }) => status === 409)?.code).toBe(
-        EApiErrorCode.PayrollImportMonthTaken,
+      // Each finds nobody paid, then waits for the period before it saves.
+      const letGo = await holdRows(
+        app,
+        (tx) =>
+          tx.$queryRaw`SELECT 1 FROM "accounting_periods" WHERE "id" = ${books.july.id} FOR UPDATE`,
       );
-      expect(await app.prisma.payrollImport.count()).toBe(1);
+      const creating = Promise.all([api.create([NV012, NV015]), colleague.create([NV015, NV020])]);
+      await waitForBlocked(app, 2);
+      await letGo();
+
+      const made = (await creating).map(({ data }) => payrollImportSchema.parse(data));
+      const [one, both] = made.sort((a, b) => a.employeeCount - b.employeeCount);
+      expect([one?.employeeCount, both?.employeeCount]).toEqual([1, 2]);
+      expect(await leftOutOf(one?.id ?? '')).toEqual([['NV015', EmployeeAlreadyPaid]]);
+      expect(await leftOutOf(both?.id ?? '')).toEqual([]);
       expect(await app.prisma.journalEntry.count()).toBe(3);
-      expect(await app.prisma.storedFile.count()).toBe(1);
+      expect(await app.prisma.storedFile.count()).toBe(2);
     });
 
     it('answers the same import to the same request sent again, at once or later', async () => {

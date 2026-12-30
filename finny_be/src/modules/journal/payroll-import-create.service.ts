@@ -10,8 +10,8 @@ import { Injectable } from '@nestjs/common';
 import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { firstOfMonth, lastOfMonth } from '../../common/rules/calendar';
-import { fromDateColumn, toDateColumn } from '../../database/date-column';
-import { isUniqueViolation } from '../../database/prisma-errors';
+import { fromDateColumn } from '../../database/date-column';
+import { isUniqueViolation, uniqueViolationFields } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { IUploadedFile } from '../../storage/uploaded-files.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
@@ -26,6 +26,7 @@ import {
 } from './payroll-import-accounts.service';
 import { PayrollImportCheckService } from './payroll-import-check.service';
 import { TPayrollAccounts } from './payroll-import-entry.rules';
+import { IPayrollSheetRow } from './payroll-import-file.rules';
 import { IPayrollFile, PayrollImportFileService } from './payroll-import-file.service';
 import { IPayrollImportRequest, PayrollImportReadsService } from './payroll-import-reads.service';
 import {
@@ -50,6 +51,12 @@ interface IPayrollForm {
   file: IPayrollFile;
   accounts: TPayrollAccounts;
 }
+
+/** What is saved, but for the rows, checked each time a save is tried. */
+type TUncheckedPlan = Omit<IPayrollImportPlan, 'content'>;
+
+/** Each try but the first follows another file of the month, saved meanwhile. */
+const MAX_ATTEMPTS = 3;
 
 /**
  * The key of the form with what it sends, hashed: the same press again is the same import, and
@@ -102,12 +109,10 @@ export class PayrollImportCreateService {
     }
     const { salaryMonth, accounts } = form;
     const periodId = await this.findMonthPeriod(companyId, salaryMonth);
-    await this.assertMonthFree(companyId, salaryMonth);
     const rows = await this.files.readSent(form.file);
-    const content = await this.check.check(companyId, salaryMonth, rows);
     const file = await this.files.keep({ uploadedById: actorId, companyId }, form.file);
-    const plan = { salaryMonth, periodId, accounts, content, file, requestKey };
-    return this.reads.readView(user, await this.saveOnce(audit, actor, plan));
+    const plan = { salaryMonth, periodId, accounts, file, requestKey };
+    return this.reads.readView(user, await this.saveOnce(audit, actor, plan, rows));
   }
 
   /** 1b, 1c: what the form lacks, all at once. */
@@ -173,49 +178,49 @@ export class PayrollImportCreateService {
     return period.id;
   }
 
-  /**
-   * 2i, for a whole month: one that has an import in force takes no other. One that took nobody in
-   * holds no month. The unique index of the table holds to both; this says which import it is.
-   */
-  private async assertMonthFree(companyId: string, salaryMonth: string): Promise<void> {
-    const inForce = await this.prisma.payrollImport.findFirst({
-      where: {
-        companyId,
-        salaryMonth: toDateColumn(firstOfMonth(salaryMonth)),
-        status: { in: [EPayrollImportStatus.Draft, EPayrollImportStatus.Posted] },
-        employeeCount: { gt: 0 },
-      },
-      select: { id: true },
-    });
-    if (inForce !== null) {
-      throw payrollImportErrors.monthTaken(inForce.id);
-    }
-  }
-
-  /** The file goes when no import is made of it, or another request made the import first. */
+  /** The file goes when no import is made of it, or the same request sent at once made it first. */
   private async saveOnce(
     audit: IAuditContext,
     actor: IPayrollImportActor,
-    plan: IPayrollImportPlan,
+    plan: TUncheckedPlan,
+    rows: readonly IPayrollSheetRow[],
   ): Promise<string> {
     let importId: string | null = null;
     try {
-      importId = await this.drafts.inTransaction(audit, (tx) => this.saves.save(tx, actor, plan), {
-        timeoutMs: LEDGER_BATCH_TIMEOUT_MS,
-      });
+      importId = await this.checkAndSave(audit, actor, plan, rows);
       return importId;
     } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      // This very request was sent twice at once, or someone imported the month meanwhile.
-      const made = await this.findMade(actor, plan.requestKey);
-      if (made === null) {
-        await this.assertMonthFree(actor.companyId, plan.salaryMonth);
-        throw error;
-      }
+      const made = isUniqueViolation(error) ? await this.findMade(actor, plan.requestKey) : null;
+      if (made === null) throw error;
       return made;
     } finally {
       if (importId === null) {
         await this.files.discard(plan.file);
+      }
+    }
+  }
+
+  /**
+   * Someone may take an employee of the file in for the month between the check and the save (2i): the
+   * unique index refuses the import, and the rows are checked again, which leaves that employee out.
+   */
+  private async checkAndSave(
+    audit: IAuditContext,
+    actor: IPayrollImportActor,
+    plan: TUncheckedPlan,
+    rows: readonly IPayrollSheetRow[],
+  ): Promise<string> {
+    for (let attempt = 1; ; attempt += 1) {
+      const content = await this.check.check(actor.companyId, plan.salaryMonth, rows);
+      try {
+        return await this.drafts.inTransaction(
+          audit,
+          (tx) => this.saves.save(tx, actor, { ...plan, content }),
+          { timeoutMs: LEDGER_BATCH_TIMEOUT_MS },
+        );
+      } catch (error) {
+        const isPaidMeanwhile = uniqueViolationFields(error).includes('payrollMonth');
+        if (!isPaidMeanwhile || attempt === MAX_ATTEMPTS) throw error;
       }
     }
   }

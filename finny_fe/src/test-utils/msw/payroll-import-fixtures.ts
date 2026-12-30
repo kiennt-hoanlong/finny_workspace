@@ -696,14 +696,6 @@ export const payrollImportRefusalFixtures = {
       ],
     },
   },
-  /** 8.3: 12/2026 has its import already. */
-  monthTaken: {
-    status: 409,
-    body: {
-      code: EApiErrorCode.PayrollImportMonthTaken,
-      mentions: [payrollImportPostedDetailFixture.id],
-    },
-  },
   /** 8.3: 02/2027 is after the last month to catch up on. */
   monthOutOfRange: {
     status: 422,

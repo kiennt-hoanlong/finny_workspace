@@ -43,7 +43,11 @@ const accountOf = (code: string, requiresDepartment: boolean) =>
   [code, { id: `id-${code}`, code, requiresDepartment }] as const;
 
 const catalogues: IPayrollCatalogues = {
-  employees: new Map([employeeOf('NV012'), employeeOf('NV015'), employeeOf('NV016')]),
+  employees: new Map(['NV012', 'NV015', 'NV031', 'NV032'].map(employeeOf)),
+  paid: new Map([
+    ['id-NV031', EPayrollImportSkipReason.EmployeeAlreadyPaid],
+    ['id-NV032', EPayrollImportSkipReason.EntryReversed],
+  ]),
   expenseAccounts: new Map([accountOf('6421', false), accountOf('6411', true)]),
   departmentIds: new Map([['KT', 'id-KT']]),
 };
@@ -65,6 +69,8 @@ const {
   EmployeeCodeMissing,
   EmployeeNotFound,
   EmployeeDuplicate,
+  EmployeeAlreadyPaid,
+  EntryReversed,
   MonthMissing,
   MonthInvalid,
   MonthMismatch,
@@ -124,6 +130,16 @@ describe('the rows of a payroll file (QT-82 d)', () => {
       'its code is in other letters',
       { employeeCode: 'nv012' },
       { code: EmployeeNotFound, field: 'employeeCode' },
+    ],
+    [
+      'its employee has pay of the month already (2i)',
+      { employeeCode: 'NV031' },
+      { code: EmployeeAlreadyPaid, field: 'employeeCode' },
+    ],
+    [
+      'the entry of its employee was reversed (2i)',
+      { employeeCode: 'NV032' },
+      { code: EntryReversed, field: 'employeeCode' },
     ],
     ['its month is empty', { salaryMonth: null }, { code: MonthMissing, field: 'salaryMonth' }],
     [

@@ -42,8 +42,6 @@
       "required": "No Payroll month chosen. Choose the Payroll month",
       "invalid": "Write the payroll month as mm/yyyy, for example 09/2026",
       "outOfRange": "Payroll month {{month}} is outside the catch-up range, from {{from}} to {{to}}. From 01/2027 on, create the payroll entry in Add entry",
-      "taken": "{{month}} of {{company}} already has an import. Delete the import that is not posted, or edit the posted entries, or cancel the import and import again",
-      "openTaken": "Open the existing import",
       "periodLocked": "Period {{period}} is locked. Ask the chief accountant to reopen it, then import",
       "noPeriod": "Payroll month {{month}} is in no accounting period yet. Ask the chief accountant to declare the period, then import"
     },
@@ -111,6 +109,8 @@
     "EMPLOYEE_DUPLICATE": "Row {{line}} of the file: employee code {{employeeCode}} is also on row {{others}} of the file, both rows skipped. One row per employee",
     "EMPLOYEE_DUPLICATE_ROWS": "Row {{line}} of the file: employee code {{employeeCode}} is also on rows {{others}} of the file, all {{rowCount}} rows skipped. One row per employee",
     "EMPLOYEE_RESIGNED": "The employee left before {{month}}",
+    "EMPLOYEE_ALREADY_PAID": "Row {{line}} of the file: employee {{employeeCode}} already has catch-up payroll for {{month}}, skipped. Delete the import that is not posted, or correct the posted entry, or cancel the import and import again",
+    "ENTRY_REVERSED": "Row {{line}} of the file: the payroll entry of employee {{employeeCode}} for {{month}} was reversed, skipped. Open that entry and choose Redo the correct entry",
     "MONTH_MISSING": "Row {{line}} of the file: no payroll month, skipped. Enter the payroll month as mm/yyyy",
     "MONTH_INVALID": "Row {{line}} of the file: payroll month {{salaryMonth}} is not written as mm/yyyy, skipped. Correct the payroll month",
     "MONTH_MISMATCH": "Row {{line}} of the file: payroll month {{salaryMonth}} differs from the chosen month {{selectedMonth}}, skipped. Correct the month in the file or choose the right month",

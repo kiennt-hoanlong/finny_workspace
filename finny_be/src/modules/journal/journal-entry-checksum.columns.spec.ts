@@ -43,6 +43,7 @@ const ENTRY: JournalEntry = {
   cancelReason: null,
   needsMisaReexport: false,
   payrollImportId: null,
+  payrollMonth: null,
   payrollEmployeeId: null,
   sourceModule: null,
   sourceDocumentType: null,
@@ -90,9 +91,10 @@ const LINE: JournalEntryLine = {
 
 /**
  * The columns of an entry the checksum leaves out (QT-31 e): its id, the status and the
- * cancellation, who changed it last and when, and what is ours rather than the entry's. A column
- * goes on this list only after deciding that changing it must not make the nightly check
- * (QT-31 f) report the entry.
+ * cancellation, who changed it last and when, and what is ours rather than the entry's: the month it
+ * is the pay of repeats what its import says, until that import is cancelled. A column goes on this
+ * list only after deciding that changing it must not make the nightly check (QT-31 f) report the
+ * entry.
  */
 const ENTRY_COLUMNS_LEFT_OUT = [
   'id',
@@ -104,6 +106,7 @@ const ENTRY_COLUMNS_LEFT_OUT = [
   'updatedAt',
   'version',
   'needsMisaReexport',
+  'payrollMonth',
   'expectedDocumentNumber',
   'idempotencyKey',
   'checksum',

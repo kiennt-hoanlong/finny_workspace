@@ -9,6 +9,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { visibleAt } from '../accounts/account.view';
 import { LedgerCatalogService } from './ledger-catalog.service';
 import { IPayrollSheetRow } from './payroll-import-file.rules';
+import { PayrollImportPaidService } from './payroll-import-paid.service';
 import {
   checkPayrollRows,
   IPayrollCatalogues,
@@ -37,7 +38,7 @@ const codesOf = (rows: readonly IPayrollRow[], read: (row: IPayrollRow) => strin
 
 /**
  * Checks the rows of a payroll file outside any transaction (data-design 5.8): nothing is saved. What
- * may change before the save (the period, the month taken by someone else) is checked again there;
+ * may change before the save (the period, an employee paid by someone else's file) is found there;
  * an account locked meanwhile is found when the import is posted. Codes are matched as they are
  * written: "nv012" is not NV012.
  */
@@ -46,6 +47,7 @@ export class PayrollImportCheckService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalog: LedgerCatalogService,
+    private readonly payments: PayrollImportPaidService,
   ) {}
 
   async check(
@@ -54,13 +56,15 @@ export class PayrollImportCheckService {
     sheetRows: readonly IPayrollSheetRow[],
   ): Promise<IPayrollFileContent> {
     const rows = sheetRows.map(readPayrollRow);
-    const [employees, expenseAccounts, departmentIds] = await Promise.all([
+    const [employees, paid, expenseAccounts, departmentIds] = await Promise.all([
       this.findEmployees(companyId, rows),
+      this.payments.find(companyId, salaryMonth),
       this.findExpenseAccounts(companyId, rows),
       this.findDepartmentIds(companyId, rows),
     ]);
     const { taken, skipped } = checkPayrollRows(rows, salaryMonth, {
       employees,
+      paid,
       expenseAccounts,
       departmentIds,
     });

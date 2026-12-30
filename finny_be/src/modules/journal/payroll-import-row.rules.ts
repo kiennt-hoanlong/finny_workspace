@@ -12,6 +12,7 @@ import {
 } from '@finny/shared';
 import { readAmount, readMonth, readText, TSheetCell } from './payroll-import-cells';
 import { IPayrollSheetRow } from './payroll-import-file.rules';
+import { TPaidReason } from './payroll-import-paid.rules';
 
 /** A row of the file, its cells read but nothing looked up yet. */
 export interface IPayrollRow {
@@ -44,6 +45,8 @@ export interface IPayrollExpenseAccount {
 /** What the codes of the file name at the company, by code. */
 export interface IPayrollCatalogues {
   employees: ReadonlyMap<string, IPayrollEmployee>;
+  /** Who has pay of the month already, by employee id (2i). */
+  paid: ReadonlyMap<string, TPaidReason>;
   /** Only the ones a line of expense may be written to. */
   expenseAccounts: ReadonlyMap<string, IPayrollExpenseAccount>;
   /** The ids of the departments in use. */
@@ -144,7 +147,7 @@ const NAMED_TWINS_MAX = 10;
 /** `lineNosOfCode`: every row of the same code, this one too. */
 const findEmployeeReasons = (
   { employeeCode, lineNo }: IPayrollRow,
-  { employees }: IPayrollCatalogues,
+  { employees, paid }: IPayrollCatalogues,
   lineNosOfCode: readonly number[],
 ): IPayrollImportSkipReason[] => {
   const field = EPayrollImportColumn.EmployeeCode;
@@ -152,7 +155,8 @@ const findEmployeeReasons = (
     return [{ code: EPayrollImportSkipReason.EmployeeCodeMissing, field }];
   }
   const reasons: IPayrollImportSkipReason[] = [];
-  if (!employees.has(employeeCode)) {
+  const employee = employees.get(employeeCode);
+  if (employee === undefined) {
     reasons.push({ code: EPayrollImportSkipReason.EmployeeNotFound, field });
   }
   if (lineNosOfCode.length > 1) {
@@ -165,6 +169,10 @@ const findEmployeeReasons = (
         rowCount: lineNosOfCode.length,
       },
     });
+  }
+  const paidReason = employee === undefined ? undefined : paid.get(employee.id);
+  if (paidReason !== undefined) {
+    reasons.push({ code: paidReason, field });
   }
   return reasons;
 };

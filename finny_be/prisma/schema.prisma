@@ -2643,6 +2643,9 @@ model JournalEntry {
   needsMisaReexport      Boolean                 @default(false)
   payrollImportId        String?
   payrollImport          PayrollImport?          @relation(fields: [payrollImportId], references: [id], onDelete: Restrict)
+  /// The month it is the pay of, as its import has it. An employee has one entry of a month in force,
+  /// not cancelled (partial unique index in SQL). Empty once its import is cancelled.
+  payrollMonth           DateTime?               @db.Date
   payrollEmployeeId      String?
   payrollEmployee        Employee?               @relation("JournalEntryPayrollEmployee", fields: [payrollEmployeeId], references: [id], onDelete: Restrict)
   /// From Release 1: the voucher of another module the entry was made from, and the posting run of
@@ -3150,8 +3153,8 @@ enum PayrollImportMarkCode {
 }
 
 /// A payroll file of a month before Finny (QT-82): one draft entry per employee, posted together or
-/// one by one. A month has one import in force, draft or posted, that took anybody in (partial
-/// unique index in SQL).
+/// one by one. A month may have several: an employee has one entry of it in force
+/// (`JournalEntry.payrollMonth`).
 model PayrollImport {
   id             String              @id @default(uuid())
   companyId      String

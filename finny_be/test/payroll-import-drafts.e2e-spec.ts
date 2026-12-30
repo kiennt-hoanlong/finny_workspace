@@ -196,7 +196,11 @@ describe('The drafts of a payroll import (e2e)', () => {
         key,
         accounts: { otherReceivableAccountId: bench.accountOf('141').id },
       });
-      expect([another.status, another.code]).toEqual([409, EApiErrorCode.PayrollImportMonthTaken]);
+      // Everyone in the file is paid by the first one.
+      expect(payrollImportSchema.parse(another.data)).toMatchObject({
+        employeeCount: 0,
+        skippedCount: 3,
+      });
 
       await bench.postImport(first);
       expect((await bench.api.cancel(first.id, { version: 1, reason: 'Nhầm tệp' })).status).toBe(

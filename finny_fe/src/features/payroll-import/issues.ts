@@ -66,13 +66,6 @@ export const readPayrollAccountErrors = (error: unknown): IPayrollAccountError[]
   });
 };
 
-/**
- * The import that holds the month already (`PAYROLL_IMPORT_MONTH_TAKEN`), for the link to it.
- * `null` for any other failure.
- */
-export const readMonthTakenImportId = (error: unknown): string | null =>
-  hasErrorCode(error, EApiErrorCode.PayrollImportMonthTaken) ? (error.mentions[0] ?? null) : null;
-
 const catchUpRangeSchema = z.tuple([z.iso.date(), z.iso.date()]);
 
 /**

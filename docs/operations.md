@@ -242,6 +242,20 @@ Lần nhập do bản mới lập mà bản cũ mở ra thì chỉ có số nhâ
 
 Khi chỉ quay một app về bản cũ bằng tay thì quay cả hai: hộp nhập bảng lương của bản mới gửi thêm tám ô tài khoản, bản backend cũ không biết các ô đó nên từ chối cả yêu cầu.
 
+### Sau khi quay về bản backend trước `20261230130100_fin13_payroll_month_by_employee` rồi lên lại
+
+Từ migration này, một tháng được nhập nhiều tệp lương, mỗi nhân viên có một bút toán lương còn hiệu lực trong tháng (FIN-13 4.16, ngoại lệ 2i). Cột `journal_entries.payrollMonth` giữ tháng lương của từng bút toán, để trống khi lần nhập đã hủy; ràng buộc của database trên cột này chặn hai người cùng nhập một nhân viên một lúc. Bản backend trước đó không ghi cột này. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Nó chỉ đổi dòng đang sai (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
+
+```sql
+UPDATE "journal_entries" AS e
+SET "payrollMonth" = CASE WHEN p."status" <> 'CANCELLED' THEN p."salaryMonth" END
+FROM "payroll_imports" AS p
+WHERE p."id" = e."payrollImportId"
+  AND e."payrollMonth" IS DISTINCT FROM CASE WHEN p."status" <> 'CANCELLED' THEN p."salaryMonth" END;
+```
+
+Chưa chạy câu lệnh này thì bản mới vẫn bỏ qua đúng nhân viên đã có lương, vì phép kiểm đọc tháng của lần nhập. Chỉ có một việc bị kẹt cho tới khi chạy xong: nhân viên còn nháp hoặc bút toán đã bị đảo trong một lần nhập mà bản cũ đã hủy thì nhập lại sẽ báo lỗi.
+
 ### Migration nạp sẵn của FIN-02
 
 Migration nạp sẵn của FIN-02 (chỉ tiêu báo cáo, dòng gắn, dòng nối: `20261223090100`, `20261223090200`) nối dữ liệu với tài khoản dùng chung theo số hiệu. Database không còn tài khoản đó thì dòng bị bỏ qua, migration vẫn chạy xong. `prisma migrate deploy` không in dòng nào bị bỏ qua; Postgres ghi mức `WARNING` vào log máy chủ. Sau lần deploy có hai migration này, xem log rồi thêm tay các dòng thiếu ở màn Chỉ tiêu báo cáo và Nối lưu chuyển tiền:

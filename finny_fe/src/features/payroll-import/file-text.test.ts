@@ -47,7 +47,7 @@ describe('formatFileIssue (UC 4.16, 2a)', () => {
   });
 });
 
-describe('formatSkipReason (UC 4.16, 2b to 2g)', () => {
+describe('formatSkipReason (UC 4.16, 2b to 2g, 2i)', () => {
   const context = { company: 'Mindra', salaryMonth: '2025-07' };
   const tell = (reason: IPayrollImportSkipReason, row = { lineNo: 2, employeeCode: 'NV012' }) =>
     formatSkipReason(t, row, reason, context);
@@ -64,6 +64,14 @@ describe('formatSkipReason (UC 4.16, 2b to 2g)', () => {
     [
       { code: EPayrollImportSkipReason.EmployeeResigned },
       'Nhân viên đã nghỉ việc trước tháng 07/2025',
+    ],
+    [
+      { code: EPayrollImportSkipReason.EmployeeAlreadyPaid },
+      'Dòng 2 của tệp: nhân viên NV012 đã có lương nhập bù tháng 07/2025, đã bỏ qua. Hãy xóa lần nhập chưa ghi sổ, hoặc sửa bút toán đã ghi sổ, hoặc hủy lần nhập rồi nhập lại',
+    ],
+    [
+      { code: EPayrollImportSkipReason.EntryReversed },
+      'Dòng 2 của tệp: bút toán lương tháng 07/2025 của nhân viên NV012 đã bị đảo, đã bỏ qua. Hãy mở bút toán đó và bấm Lập lại bút toán đúng',
     ],
     [
       { code: EPayrollImportSkipReason.MonthMissing },

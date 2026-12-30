@@ -140,7 +140,6 @@ export const useImportPayrollForm = ({
     /** The file did not get through: it is chosen again, never sent again on its own. */
     isLost: isSaveLost(mutation.error),
     monthText: monthMessage ? t(monthMessage, quoted) : problem?.monthText,
-    takenImportId: monthMessage ? null : (problem?.takenImportId ?? null),
     fileText: fileMessage ? t(fileMessage, quoted) : problem?.fileText,
     accountTextOf,
     noticeText: problem?.noticeText,

@@ -101,6 +101,7 @@ import { PayrollImportDownloadsService } from './payroll-import-downloads.servic
 import { PayrollImportFileService } from './payroll-import-file.service';
 import { PayrollImportMarkDismissalService } from './payroll-import-mark-dismissal.service';
 import { PayrollImportMarksService } from './payroll-import-marks.service';
+import { PayrollImportPaidService } from './payroll-import-paid.service';
 import { PayrollImportPostingService } from './payroll-import-posting.service';
 import { PayrollImportReadsService } from './payroll-import-reads.service';
 import { PayrollImportRemovalService } from './payroll-import-removal.service';
@@ -222,6 +223,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     PayrollImportFileService,
     PayrollImportDownloadsService,
     PayrollImportAccountsService,
+    PayrollImportPaidService,
     PayrollImportCheckService,
     PayrollImportSaveService,
     PayrollImportCreateService,

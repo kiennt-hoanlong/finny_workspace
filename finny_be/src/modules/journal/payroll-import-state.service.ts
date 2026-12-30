@@ -210,7 +210,11 @@ export class PayrollImportStateService {
     };
   }
 
-  /** QT-82 g: the month can be imported again from here on. */
+  /**
+   * QT-82 g: another file can pay its employees from here on, those whose entry was reversed too: with
+   * its import cancelled, a reversed entry never comes back to the books. In SQL, as nobody who has
+   * one of the entries open is to be told it changed.
+   */
   async cancel(
     tx: TTx,
     { companyId, actorId, at }: IPayrollImportActor,
@@ -229,6 +233,9 @@ export class PayrollImportStateService {
     if (moved.count !== 1) {
       throw new Error(`The payroll import ${id} could not be cancelled`);
     }
+    await tx.$executeRaw`
+      UPDATE "journal_entries" SET "payrollMonth" = NULL
+      WHERE "companyId" = ${companyId} AND "payrollImportId" = ${id}`;
     return {
       action: EAuditAction.Cancel,
       objectType: EAuditObjectType.PayrollImport,

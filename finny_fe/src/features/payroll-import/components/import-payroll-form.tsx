@@ -1,21 +1,11 @@
 import { useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
-import { payrollImportPath, showOnScreen } from '@/features/journal';
+import { showOnScreen } from '@/features/journal';
 import { WorkbookFileBox } from '@/features/stored-file';
 import { reopenFileBox, useFocusAfterSend } from '@/lib';
-import {
-  Button,
-  Callout,
-  cn,
-  DialogFooter,
-  Field,
-  FieldError,
-  FieldLabel,
-  Input,
-} from '@mindra-ui';
+import { Button, Callout, DialogFooter, Field, FieldError, FieldLabel, Input } from '@mindra-ui';
 
 import { useImportPayrollForm } from '../use-import-payroll-form';
 import { usePayrollTemplateDownload } from '../use-payroll-template-download';
@@ -80,14 +70,6 @@ export const ImportPayrollForm = ({ onCancel, ...options }: IImportPayrollFormPr
           <FieldError ref={showOnScreen} id={monthErrorId}>
             {form.monthText}
           </FieldError>
-          {form.takenImportId ? (
-            <Link
-              className={cn(styles.link, 'mindra-text-sm-medium')}
-              to={payrollImportPath(form.takenImportId)}
-            >
-              {t('payrollImport:dialog.month.openTaken')}
-            </Link>
-          ) : null}
         </Field>
         <Field>
           <FieldLabel className={styles.required} htmlFor={fileId}>

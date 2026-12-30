@@ -446,22 +446,6 @@ describe('the "Nhập bảng lương" dialog', () => {
     expect(dialog.account('Tài khoản tạm ứng')).toHaveValue('1388 · Phải thu khác');
   });
 
-  it('leads to the import that holds the month already (UC 4.16, 2i)', async () => {
-    refuseUploadWith(payrollImportRefusalFixtures.monthTaken);
-    await renderPageSignedIn();
-
-    const dialog = await importPayroll('12/2026');
-
-    expect(await dialog.findByRole('alert')).toHaveTextContent(
-      'Tháng 12/2026 của Mindra đã có lần nhập. Hãy xóa lần nhập chưa ghi sổ, hoặc sửa bút toán đã ghi sổ, hoặc hủy lần nhập rồi nhập lại',
-    );
-    expect(dialog.getByRole('link', { name: 'Mở lần nhập đang có' })).toHaveAttribute(
-      'href',
-      '/ledger/payroll-imports/pi-2026-12',
-    );
-    expect(dialog.month()).toBeInvalid();
-  });
-
   it.each([
     [
       'is locked (UC 4.16, 2h)',
