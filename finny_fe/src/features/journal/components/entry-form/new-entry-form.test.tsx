@@ -331,6 +331,33 @@ describe('NewEntryForm', () => {
     expect(getRow(2).className).toMatch(/invalid/);
   });
 
+  it('says who is paid for the month already when a pay is made again (UC 4.16, 2i)', async () => {
+    signInWith(fin13(EPermissionAction.Create));
+    serve();
+    server.use(
+      http.post('*/journal-entries', () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.JournalEntryPaidAlready, mentions: ['NV012', '2025-07'] },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderForm();
+    await screen.findByRole('textbox', { name: 'Số chứng từ' });
+    await pickAccount(1, '6427');
+    await typeAmount('Số tiền Nợ', 1, '3000000');
+    await pickAccount(2, '1121');
+    await typeAmount('Số tiền Có', 2, '3000000');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    expect(await screen.findByText('Chưa lưu được bút toán')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Nhân viên NV012 đã có lương nhập bù tháng 07/2025 nên không lập lại được bút toán này. Hãy sửa bút toán lương đang có, hoặc xóa bút toán nháp, hoặc hủy bút toán đã ghi sổ rồi lập lại',
+      ),
+    ).toBeInTheDocument();
+  });
+
   describe('sent again with another content, after a save whose answer never came', () => {
     /** The first save makes a draft and is lost; `saveOver` answers the one over that draft. */
     const saveTwice = async (saveOver: () => Response) => {

@@ -1,6 +1,7 @@
 import {
   EApiErrorCode,
   EAuditAction,
+  EJournalEntryCopyKind,
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
@@ -48,6 +49,7 @@ import {
 import { journalEntryErrors } from './journal-entry.errors';
 import { hidesPay, PAY_MONTH_SELECT, PAY_ORIGIN_SELECT, payMonthOf } from './journal-payroll.rules';
 import { JournalPostingService } from './journal-posting.service';
+import { PayrollImportPaidService } from './payroll-import-paid.service';
 import { PayrollImportPostingService } from './payroll-import-posting.service';
 import { PayrollImportStateService } from './payroll-import-state.service';
 
@@ -62,6 +64,9 @@ export interface IDraftRequest {
 }
 
 const isJournalIssue = (detail: IApiErrorDetail): detail is IJournalIssue => 'severity' in detail;
+
+const isPaidAlready = (error: unknown): boolean =>
+  error instanceof AppException && error.code === EApiErrorCode.JournalEntryPaidAlready;
 
 /** What came of the posting that was asked for, and what it told. */
 interface IPostOutcome {
@@ -92,6 +97,7 @@ export class JournalDraftService {
     private readonly payrollPosting: PayrollImportPostingService,
     private readonly payrollState: PayrollImportStateService,
     private readonly entryImports: EntryImportStateService,
+    private readonly payments: PayrollImportPaidService,
   ) {}
 
   async create(
@@ -255,10 +261,12 @@ export class JournalDraftService {
         this.createInside(tx, actor, input, idempotencyKey),
       );
     } catch (error) {
-      // Two requests with the same key at once: the second one finds what the first made.
-      const made = isUniqueViolation(error)
-        ? await this.saveOverMade(audit, actor, input, idempotencyKey)
-        : null;
+      // Two requests with the same key at once: the second one finds what the first made, by that key
+      // or as the pay it may not make twice.
+      const made =
+        isUniqueViolation(error) || isPaidAlready(error)
+          ? await this.saveOverMade(audit, actor, input, idempotencyKey)
+          : null;
       if (made === null) throw error;
       return made;
     }
@@ -271,6 +279,7 @@ export class JournalDraftService {
     idempotencyKey: string | null,
   ): Promise<{ result: ISavedDraft; auditEntries: IAuditEntry[] }> {
     const payrollSourceMonth = await this.holdCopySource(tx, actor.companyId, input);
+    await this.assertPaidOnce(tx, actor.companyId, input);
     const prepared = await this.save.prepare(tx, actor.companyId, input, {
       entryId: null,
       origin: EJournalEntryOrigin.Manual,
@@ -470,6 +479,26 @@ export class JournalDraftService {
         select: PAY_MONTH_SELECT,
       }),
     );
+  }
+
+  /**
+   * UC 4.16, 2i: "Lập lại bút toán đúng" pays nobody twice for a month. Another file may pay the
+   * employee since, someone may have made the entry again already, or it is back in the books from
+   * its reversal.
+   */
+  private async assertPaidOnce(
+    tx: TTx,
+    companyId: string,
+    { copiedFromEntryId, copyKind }: ICreateJournalEntryInput,
+  ): Promise<void> {
+    if (copiedFromEntryId === undefined || copyKind !== EJournalEntryCopyKind.Redo) {
+      return;
+    }
+    await this.payments.holdMonthOf(tx, companyId, copiedFromEntryId);
+    const paid = await this.payments.findOther(tx, companyId, copiedFromEntryId);
+    if (paid !== null) {
+      throw journalEntryErrors.paidAlready(paid);
+    }
   }
 
   /**

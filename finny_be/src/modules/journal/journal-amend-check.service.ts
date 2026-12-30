@@ -16,6 +16,7 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { JournalAccessService } from './journal-access.service';
 import {
   IAmendFacts,
+  IOriginalPay,
   IReversalPeriods,
   ITakenNumber,
   TCancelledImport,
@@ -24,7 +25,9 @@ import {
 import { JournalEntryChangesService } from './journal-entry-changes.service';
 import { journalEntryErrors } from './journal-entry.errors';
 import { JournalNumberingService } from './journal-numbering.service';
+import { payMonthOf } from './journal-payroll.rules';
 import { IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
+import { PayrollImportPaidService } from './payroll-import-paid.service';
 import { toSalaryMonth } from './payroll-import.view';
 import { uniqueIds } from './unique-ids';
 
@@ -46,6 +49,7 @@ interface IReversedEntry {
   lines: { partnerId: string | null }[];
   payrollImport: { status: EPayrollImportStatus; salaryMonth: Date } | null;
   entryImport: { cancelledAt: Date | null; storedFile: { fileName: string } } | null;
+  payrollSourceMonth: Date | null;
 }
 
 /** What the blockers of route 3.1 read of the entry itself. */
@@ -82,6 +86,7 @@ export const AMEND_TARGET_SELECT = {
       lines: { select: { partnerId: true } },
       payrollImport: { select: { status: true, salaryMonth: true } },
       entryImport: { select: { cancelledAt: true, storedFile: { select: { fileName: true } } } },
+      payrollSourceMonth: true,
     },
   },
 } satisfies Prisma.JournalEntrySelect;
@@ -110,6 +115,7 @@ export class JournalAmendCheckService {
     private readonly catalog: LedgerCatalogService,
     private readonly numbering: JournalNumberingService,
     private readonly changes: JournalEntryChangesService,
+    private readonly payments: PayrollImportPaidService,
   ) {}
 
   /**
@@ -159,7 +165,7 @@ export class JournalAmendCheckService {
     entry: IAmendTarget,
     lockedPeriod: IPostingPeriod | null,
   ): Promise<IAmendFacts> {
-    const [yearPeriods, pendingReversal, takenNumber] = await Promise.all([
+    const [yearPeriods, pendingReversal, takenNumber, paidAgain] = await Promise.all([
       this.catalog.readYearPeriods(db, companyId, entry.fiscalYearId),
       db.journalEntry.findFirst({
         where: { companyId, reversesEntryId: entry.id, status: EJournalEntryStatus.Draft },
@@ -168,6 +174,7 @@ export class JournalAmendCheckService {
       entry.reversesEntry === null
         ? null
         : this.findTakenNumber(db, companyId, entry.reversesEntry),
+      entry.reversesEntry === null ? null : this.findPaidAgain(db, companyId, entry.reversesEntry),
     ]);
     const period = lockedPeriod ?? yearPeriods.find(({ id }) => id === entry.periodId);
     if (period === undefined) {
@@ -184,6 +191,7 @@ export class JournalAmendCheckService {
       takenNumber,
       cancelledImport:
         entry.reversesEntry === null ? null : findCancelledImport(entry.reversesEntry),
+      paidAgain,
       pendingReversalId: pendingReversal?.id ?? null,
       yearPeriods,
       reversalPeriods: await this.readReversalPeriods(db, companyId, period, yearPeriods),
@@ -215,6 +223,19 @@ export class JournalAmendCheckService {
       partnerIds: uniqueIds(lines.map(({ partnerId }) => partnerId)),
     });
     return takenBy && { documentNumber, entryNumber, holderNumber: takenBy.entryNumber };
+  }
+
+  /** A cancellation reads this once it holds the month (`holdMonthOf`): nobody is paid meanwhile. */
+  private async findPaidAgain(
+    db: TTx,
+    companyId: string,
+    original: IReversedEntry,
+  ): Promise<IOriginalPay | null> {
+    if (payMonthOf(original) === null) {
+      return null;
+    }
+    const paid = await this.payments.findOther(db, companyId, original.id);
+    return paid && { entryNumber: original.entryNumber, salaryMonth: paid.salaryMonth };
   }
 
   /**

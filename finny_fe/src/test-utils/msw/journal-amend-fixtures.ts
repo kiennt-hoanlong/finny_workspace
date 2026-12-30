@@ -167,6 +167,11 @@ export const journalAmendBlockerFixtures = {
     entryNumber: 'BT-2025-00010',
     fileName: 'so-nhat-ky-chung-07-2025.xlsx',
   }),
+  /** Of a reversal: cancelled, it would pay somebody twice, whose entry was made again since. */
+  originalPaidAgain: blocker(EJournalBlockerCode.OriginalPaidAgain, {
+    entryNumber: 'BT-2025-00001',
+    salaryMonth: '2025-07',
+  }),
 } satisfies Record<string, IJournalIssue>;
 
 const allowed = { allowed: true, blockers: [] };

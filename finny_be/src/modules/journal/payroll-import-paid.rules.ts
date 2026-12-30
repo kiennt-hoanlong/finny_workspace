@@ -5,6 +5,13 @@ export type TPaidReason =
   | typeof EPayrollImportSkipReason.EmployeeAlreadyPaid
   | typeof EPayrollImportSkipReason.EntryReversed;
 
+/** Somebody has the pay of a month already. */
+export interface IPaidMonth {
+  employeeCode: string;
+  /** `YYYY-MM`. */
+  salaryMonth: string;
+}
+
 /** An entry the payroll files of a month made for an employee, whatever became of it. */
 export interface IPayrollMonthEntry {
   employeeId: string;

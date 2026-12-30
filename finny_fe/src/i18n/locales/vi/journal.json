@@ -58,7 +58,8 @@
     "PERIOD_BEFORE_FIRST": "Ngày {{date}} nằm trước kỳ đầu tiên dùng Finny ({{firstPeriod}}). Hãy nhập ngày từ {{firstDay}} trở đi",
     "MISA_EXPORT_STALE": "Sổ vừa có thay đổi trong lúc xuất. Hãy bấm xuất lại.",
     "PERIOD_LOCKING": "Kỳ kế toán đang được khóa nên chưa ghi vào sổ được. Hãy chờ khóa kỳ xong rồi thử lại",
-    "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "Bút toán của lần nhập lương không đổi được Ngày hạch toán và Loại chứng từ. Hãy giữ nguyên hai ô này"
+    "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "Bút toán của lần nhập lương không đổi được Ngày hạch toán và Loại chứng từ. Hãy giữ nguyên hai ô này",
+    "JOURNAL_ENTRY_PAID_ALREADY": "Nhân viên {{employeeCode}} đã có lương nhập bù tháng {{month}} nên không lập lại được bút toán này. Hãy sửa bút toán lương đang có, hoặc xóa bút toán nháp, hoặc hủy bút toán đã ghi sổ rồi lập lại"
   },
   "pagination": {
     "first": "Trang đầu",

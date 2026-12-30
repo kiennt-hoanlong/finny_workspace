@@ -34,6 +34,12 @@ describe('formatCorrectionBlocker', () => {
     );
   });
 
+  it('says that the original would pay somebody twice for a month (UC 4.16, 2i)', () => {
+    expect(tell(journalAmendBlockerFixtures.originalPaidAgain)).toBe(
+      'Nhân viên của bút toán gốc BT-2025-00001 đã có bút toán lương khác của tháng 07/2025 nên không hủy được bút toán đảo. Hãy xóa hoặc hủy bút toán lương đó rồi hủy lại bút toán đảo',
+    );
+  });
+
   it('leaves no code without a sentence, here or among those of any entry', () => {
     const t = i18n.getFixedT('vi', 'journal');
     const silent = Object.values(EJournalBlockerCode).filter((code) => {

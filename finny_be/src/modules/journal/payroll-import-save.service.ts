@@ -27,6 +27,7 @@ import {
   TPayrollAccounts,
 } from './payroll-import-entry.rules';
 import { IKeptPayrollFile } from './payroll-import-file.service';
+import { PayrollImportPaidService } from './payroll-import-paid.service';
 import { countSkippedEmployees, IPayrollTakenRow } from './payroll-import-row.rules';
 import { IPayrollImportActor } from './payroll-import-state.service';
 
@@ -59,6 +60,9 @@ export const assertPeriodOpen = ({ isOpen, startDate }: IPostingPeriod): void =>
   }
 };
 
+/** Somebody the file pays got paid for the month since its rows were checked: they are read again. */
+export class EmployeePaidMeanwhileError extends Error {}
+
 /**
  * What an import writes (data-design 5.8), inside the transaction of `PayrollImportCreateService`:
  * the period held open, then the import, a draft per employee taken in, and what the file says of
@@ -66,7 +70,10 @@ export const assertPeriodOpen = ({ isOpen, startDate }: IPostingPeriod): void =>
  */
 @Injectable()
 export class PayrollImportSaveService {
-  constructor(private readonly catalog: LedgerCatalogService) {}
+  constructor(
+    private readonly catalog: LedgerCatalogService,
+    private readonly payments: PayrollImportPaidService,
+  ) {}
 
   /** Answers the id of the import. */
   async save(
@@ -81,6 +88,11 @@ export class PayrollImportSaveService {
       throw new Error(`The period ${plan.periodId} is not of its company`);
     }
     assertPeriodOpen(period);
+    // Now that the period is held: "Lập lại" waits for it before it pays somebody (`holdMonthOf`).
+    const paid = await this.payments.find(companyId, salaryMonth, { db: tx });
+    if (content.taken.some(({ employee }) => paid.has(employee.id))) {
+      throw new EmployeePaidMeanwhileError();
+    }
     await tx.storedFile.update({ where: { id: file.id }, data: { attachedAt: at } });
     const counts = {
       employeeCount: content.taken.length,

@@ -69,6 +69,7 @@ import { LedgerBalanceService } from './ledger-balance.service';
 import { IPostingAccount, IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 import { LedgerWriteService } from './ledger-write.service';
 import { findKeptEarlyDueLines, inFormOrder } from './misa-version-edit.rules';
+import { PayrollImportPaidService } from './payroll-import-paid.service';
 import { PayrollImportStateService } from './payroll-import-state.service';
 import { PostingSuggestionStatsService } from './posting-suggestion-stats.service';
 import { uniqueIds } from './unique-ids';
@@ -135,6 +136,7 @@ export class JournalAmendService {
     private readonly suggestionStats: PostingSuggestionStatsService,
     private readonly payrollImports: PayrollImportStateService,
     private readonly entryImports: EntryImportStateService,
+    private readonly payments: PayrollImportPaidService,
     private readonly postingNames: EmployeePostingNameService,
     private readonly reversals: JournalReversalService,
   ) {}
@@ -345,6 +347,11 @@ export class JournalAmendService {
       return [];
     }
     await this.changes.assertUnchanged(tx, entry, version, actor.actorId);
+    // The month of the pay a reversal gives back, before the period of the reversal, which is no
+    // earlier: oldest first, as everyone holds them.
+    if (entry.reversesEntry !== null) {
+      await this.payments.holdMonthOf(tx, companyId, entry.reversesEntry.id);
+    }
     const [period] = await this.catalog.lockPeriods(tx, companyId, [entry.periodId]);
     const facts = await this.amendCheck.readFacts(tx, companyId, entry, period ?? null);
     const blockers = findCancelBlockers(facts);
