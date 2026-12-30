@@ -1,5 +1,6 @@
 import {
   composePermissionCode,
+  EAccountDueDateSource,
   EAccountType,
   EAuditModule,
   EPermissionAction,
@@ -39,6 +40,10 @@ const makeDebtAccount = (code: string, type: EAccountType, tracksPartner = true)
     tracksForeignCurrency: true,
     requiresDepartment: false,
     requiresExpenseItem: false,
+    dueDateSource:
+      type === EAccountType.Asset
+        ? EAccountDueDateSource.PaymentTermReceivable
+        : EAccountDueDateSource.PaymentTermPayable,
   });
 const RECEIVABLE = makeDebtAccount('131', EAccountType.Asset);
 const PAYABLE = makeDebtAccount('331', EAccountType.Liability);

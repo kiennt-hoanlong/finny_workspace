@@ -35,6 +35,7 @@ import { tieToCompany } from './support/cash-flow-groups';
 import { resetDatabase } from './support/database';
 import { UNREAL_DAYS } from './support/days';
 import {
+  addAccount,
   addJournalCatalogues,
   consultingLines,
   dropJournalCatalogues,
@@ -970,6 +971,39 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       const second = await g3.reverse(entry.id, reversalOf(original, basis.id));
       expect(second.status).toBe(409);
       expect(mentionsSchema.parse(second.body)).toMatchObject(await changedByCorrector(entry.id));
+    });
+
+    it('keeps the due date of a line when amended, then when reversed past that day (9j)', async () => {
+      const dueDate = '2027-01-20';
+      const loan = await addAccount(app, '1282', { dueDateSource: 'PAYMENT_TERM_MANUAL' });
+      const loanLines = (amount: number) => [
+        lineOf(loan, { debit: amount }, { dueDate }),
+        lineOf(books.accounts.bank, { credit: amount }, { fundSourceId: books.vietcombankId }),
+      ];
+      const entry = await postEntry(loanLines(9_000_000));
+
+      const amended = await g3.amend(entry.id, {
+        version: entry.version,
+        reason: 'Gõ nhầm số tiền',
+        entry: amendedOf(entry, loanLines(8_000_000)),
+      });
+
+      expect(amended.status).toBe(200);
+      const current = journalEntryDetailSchema.parse((await api.read(entry.id)).data);
+      expect(current.lines).toMatchObject([{ debit: 8_000_000, dueDate }, { dueDate: null }]);
+      const basis = await storeEvidence(app, books.company.id, corrector.userId);
+
+      const reply = await g3.reverse(entry.id, reversalOf(current, basis.id));
+
+      const reversed = reversedSchema.parse(reply.data);
+      expect(reversed.postResult).toEqual({ posted: true, code: null, issues: [] });
+      expect(reversed.entry).toMatchObject({
+        documentDate: '2027-02-05',
+        lines: [
+          { debit: 0, credit: 8_000_000, dueDate },
+          { debit: 8_000_000, credit: 0, dueDate: null },
+        ],
+      });
     });
 
     it('tells the director once a reversal is posted, and only once (Bảng 3.1 row 3)', async () => {

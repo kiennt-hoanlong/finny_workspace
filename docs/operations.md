@@ -463,6 +463,8 @@ Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị c
 
 Bản có ba cột mới của tài khoản (US-13) lên mà chưa chạy lệnh thì màn Chỉ tiêu báo cáo chưa cho chọn Ngắn hạn, Dài hạn và cách lấy số từng tài khoản chi tiết. Danh bạ đối tác cũng chưa chặn việc bỏ tư cách Khách hàng, Nhà cung cấp của đối tác còn số dư (FIN-03 QT-26 e), vì tài khoản nào là phải thu, phải trả thì đọc ở cột Nguồn ngày đến hạn. Chạy lệnh ngay sau khi deploy.
 
+Bản đọc Nguồn ngày đến hạn ở màn bút toán (TASK-1305) lên mà chưa chạy lệnh thì không dòng nào có ô Hạn thanh toán, kể cả dòng 131, 331. Ai lưu lại một bút toán đang có hạn trong lúc đó thì hạn đã lưu mất, và chạy lệnh sau không lấy lại được. Lệnh đã có từ bản US-13, nên ở môi trường đang chạy bản đó thì chạy lệnh **trước** khi deploy bản này.
+
 **Các lệnh bên dưới viết cho môi trường `dev`**, chạy trong `~/app` trên máy chủ dev. Ở môi trường khác thì thay những phần sau, các bước và kết quả in ra giữ nguyên:
 
 | Môi trường | Lệnh chạy thử | Sao lưu trước khi ghi |

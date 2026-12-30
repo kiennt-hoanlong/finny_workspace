@@ -156,6 +156,29 @@ describe('toSavedEntryFormValues', () => {
     expect(numbered.lines.map(({ id }) => id)).toEqual(['jl-1', 'jl-2']);
   });
 
+  it('keeps the due date of each line, typed by line or as a pair', () => {
+    const [debitDue, creditDue] = ['2027-06-30', '2027-02-11'];
+    const lines = journalEntryFixture.lines.map((line, index) => ({
+      ...line,
+      pairNo: 1,
+      dueDate: index === 0 ? debitDue : creditDue,
+    }));
+    const byLine = toSavedEntryFormValues({ ...journalEntryFixture, lines });
+    const byPair = toSavedEntryFormValues({
+      ...journalEntryFixture,
+      inputMode: EJournalEntryInputMode.Pair,
+      lines,
+    });
+
+    expect(byLine.lines.map(({ dueDate }) => dueDate)).toEqual([debitDue, creditDue]);
+    expect(byPair.pairs).toEqual([
+      expect.objectContaining({
+        debit: expect.objectContaining({ dueDate: debitDue }),
+        credit: expect.objectContaining({ dueDate: creditDue }),
+      }),
+    ]);
+  });
+
   it('keeps the number the system gave a posted entry, and its files (UF-2, sửa thẳng)', () => {
     const posted = {
       ...journalEntryFixture,

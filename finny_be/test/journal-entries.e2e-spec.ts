@@ -30,6 +30,7 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { UNREAL_DAYS } from './support/days';
 import {
+  addAccount,
   addJournalCatalogues,
   consultingLines,
   dropJournalCatalogues,
@@ -308,6 +309,50 @@ describe('Journal entries: drafts (e2e)', () => {
         [400, EApiErrorCode.ValidationFailed],
         [400, EApiErrorCode.ValidationFailed],
       ]);
+    });
+
+    it('keeps the due date typed where the account has a payment term, and only there', async () => {
+      const dueDate = '2027-06-30';
+      const partnerId = books.partners.songHong.id;
+      const loan = await addAccount(app, '1282', { dueDateSource: 'PAYMENT_TERM_MANUAL' });
+      const deposit = await addAccount(app, '344', {
+        type: 'LIABILITY',
+        balanceNature: 'CREDIT',
+        tracksPartner: true,
+        dueDateSource: 'PAYMENT_TERM_MANUAL',
+      });
+      const capital = await addAccount(app, '411', {
+        type: 'EQUITY',
+        balanceNature: 'CREDIT',
+        tracksPartner: true,
+      });
+
+      const body = entryOf(books, [
+        lineOf(loan, { debit: 9_000_000 }, { dueDate }),
+        lineOf(deposit, { credit: 4_000_000 }, { partnerId }),
+        lineOf(capital, { credit: 5_000_000 }, { partnerId, dueDate }),
+      ]);
+      const draft = await createDraft(body);
+      const readDueDates = async () => {
+        const { lines } = journalEntryDetailSchema.parse((await api.read(draft.id)).data);
+        return lines.map((line) => [line.account.code, line.dueDate]);
+      };
+      const kept = [
+        ['1282', dueDate],
+        ['344', null],
+        ['411', null],
+      ];
+      expect(await readDueDates()).toEqual(kept);
+
+      const changed = await api.update(draft.id, {
+        ...body,
+        description: 'Cho vay và nhận ký cược',
+        lines: body.lines.map((line, index) => ({ ...line, id: draft.lines[index]?.id })),
+        version: draft.version,
+      });
+
+      expect(changed.status).toBe(200);
+      expect(await readDueDates()).toEqual(kept);
     });
 
     it('refuses a draft with every error at once, and saves nothing (UC 4.2 step 9)', async () => {

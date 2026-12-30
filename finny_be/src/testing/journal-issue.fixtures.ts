@@ -31,6 +31,7 @@ export const account = (code: string, flags: Partial<IPostingAccount> = {}): IPo
   requiresExpenseItem: false,
   requiresCashSource: false,
   isForeignMonetaryItem: false,
+  dueDateSource: null,
   ...flags,
 });
 

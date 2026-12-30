@@ -119,7 +119,12 @@ export const dropJournalCatalogues = async (
   }
 };
 
-const addAccount = (app: ITestApp, code: string, flags: Partial<Prisma.AccountCreateInput>) =>
+/** A shared account, an asset with nothing asked of its lines but what `flags` say. */
+export const addAccount = (
+  app: ITestApp,
+  code: string,
+  flags: Partial<Prisma.AccountCreateInput>,
+): Promise<Account> =>
   app.prisma.account.create({
     data: {
       code,
@@ -214,6 +219,7 @@ export const openJournalBooks = async (
       type: 'LIABILITY',
       balanceNature: 'BOTH',
       tracksPartner: true,
+      dueDateSource: 'PAYMENT_TERM_PAYABLE',
     }),
     bank: await addAccount(app, '112', {
       requiresCashSource: true,

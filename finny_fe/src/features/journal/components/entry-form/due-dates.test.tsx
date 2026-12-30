@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EAccountDueDateSource,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -24,7 +29,7 @@ import { NewEntryForm } from './new-entry-form';
 
 import type { ICreateJournalEntryInput, IJournalEntryDetail, IPartnerTerms } from '@finny/shared';
 
-const makeDebtAccount = (code: string) =>
+const makeDebtAccount = (code: string, dueDateSource: EAccountDueDateSource) =>
   makeAccount({
     id: `a-${code}`,
     code,
@@ -32,9 +37,10 @@ const makeDebtAccount = (code: string) =>
     tracksPartner: true,
     requiresDepartment: false,
     requiresExpenseItem: false,
+    dueDateSource,
   });
-const PAYABLE = makeDebtAccount('331');
-const RECEIVABLE = makeDebtAccount('1311');
+const PAYABLE = makeDebtAccount('331', EAccountDueDateSource.PaymentTermPayable);
+const RECEIVABLE = makeDebtAccount('1311', EAccountDueDateSource.PaymentTermReceivable);
 const RENT = makeAccount({
   id: 'a-6427',
   code: '6427',
