@@ -149,7 +149,10 @@ export const DueDateCell = ({ label, value, onChange }: IDueDateCellProps) => {
           pickerLabel={t('entryForm.general.pickDate')}
           value={value}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') close(true);
+            if (event.key !== 'Enter') return;
+            // Enter in a box sends the form otherwise, or opens the cell again once it has closed.
+            event.preventDefault();
+            close(true);
           }}
         />
       )}

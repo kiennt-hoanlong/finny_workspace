@@ -31,8 +31,8 @@ const CORRECTIONS = [
 
 /**
  * The title row of a posted entry (UC 4.5): "Ghi đảo (quy định bắt buộc)", "Hủy bút toán", "Sửa",
- * each one the server allows; of a reversed or cancelled one, "Lập lại bút toán đúng" (Figma
- * 738:44145), which opens the form filled from it.
+ * each one the server allows; of a reversed one, "Lập lại bút toán đúng" (Figma 738:44145), which
+ * opens the form filled from it.
  */
 export const EntryCorrectionActions = ({ entry }: { entry: IJournalEntryDetail }) => {
   const { t } = useTranslation('journalAmend');
