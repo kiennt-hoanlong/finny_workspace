@@ -13,6 +13,7 @@ export const HELD_BY_NO_RECORD_WHERE = {
   balanceDiscrepancyAttachments: { none: {} },
   payrollImports: { none: {} },
   misaExports: { none: {} },
+  partnerAttachments: { none: {} },
 } as const satisfies Prisma.StoredFileWhereInput;
 
 /**

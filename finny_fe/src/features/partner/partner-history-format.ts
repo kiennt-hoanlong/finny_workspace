@@ -58,6 +58,8 @@ const FIELD_LABELS = {
   [EPartnerHistoryField.CreditLimit]: 'companySetting.field.creditLimit',
   [EPartnerHistoryField.ReceivableCreditDays]: 'companySetting.field.receivableCreditDays',
   [EPartnerHistoryField.PayableCreditDays]: 'companySetting.field.payableCreditDays',
+  [EPartnerHistoryField.FileName]: 'attachment.column.name',
+  [EPartnerHistoryField.FileCategory]: 'attachment.column.category',
 } as const satisfies Record<EPartnerHistoryField, string>;
 
 /** The fields whose value is not shown as the API sends it. */
@@ -68,6 +70,7 @@ const VALUE_FORMATS: Partial<
   [EPartnerHistoryField.Source]: (source, t) => t(`source.${source}`),
   [EPartnerHistoryField.Status]: (status, t) => t(`status.${status}`),
   [EPartnerHistoryField.CreditLimit]: (amount) => formatCreditLimit(amount),
+  [EPartnerHistoryField.FileCategory]: (category, t) => t(`attachment.category.${category}`),
 };
 
 /** One side of a change in words; `emptyText` says what an empty one reads. */
@@ -88,7 +91,8 @@ const formatValue = (
 
 /**
  * The record of the page a change was on: "Tài khoản ngân hàng 0011004567890", "Tên gọi khác Cty
- * An Phú", "Thiết lập theo pháp nhân tại Mindra". `null` for the partner itself.
+ * An Phú", "Tệp đính kèm: GiayPhepKD-MinhAn.pdf", "Thiết lập theo pháp nhân tại Mindra". `null` for
+ * the partner itself.
  */
 export const formatHistorySubject = (
   { subject, subjectName, companyName }: IPartnerHistoryEntry,
@@ -168,7 +172,7 @@ export const formatHistorySummary = (
       ? formatCreation(importName, changes, t)
       : formatChanges(changes, null, t);
   }
-  if (act !== EPartnerHistoryAct.Update) return record;
+  if (act !== EPartnerHistoryAct.Update && act !== EPartnerHistoryAct.UpdateFile) return record;
   const changed = formatChanges(changes, companyName, t);
   // The field of a setting names its company already.
   return subject === EPartnerHistorySubject.CompanySetting ? changed : `${record} · ${changed}`;

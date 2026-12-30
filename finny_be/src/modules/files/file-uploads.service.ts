@@ -28,14 +28,17 @@ export interface IUploadTarget extends IDocumentCheckOptions {
   module: EAuditModule | null;
   /** Only a PDF or a photo that can be opened (FIN-02 mục 2.3 dòng 17). */
   isDocument?: boolean;
+  /** Its files belong to no company: every one of them sees those of a partner (FIN-21 UC-05 step 5). */
+  isShared?: boolean;
 }
 
 /**
- * The upload routes of FIN-02, FIN-21 and the reconciliation of FIN-13
+ * The upload routes of FIN-02, FIN-03, FIN-21 and the reconciliation of FIN-13
  * (`POST /fiscal-years/attachments/upload`, `/cash-sources/attachments/upload`,
- * `/approvals/attachments/upload`, `/balance-reconciliation/attachments/upload`), on the FIN-13
- * model: a route a module, its files kept for the working company and for its purpose, so a record
- * takes only files uploaded for it (FIN-21 QT-22).
+ * `/partners/attachments/upload`, `/approvals/attachments/upload`,
+ * `/balance-reconciliation/attachments/upload`), on the FIN-13 model: a route a module, its files
+ * kept for the working company, unless they are shared, and for its purpose, so a record takes only
+ * files uploaded for it (FIN-21 QT-22).
  */
 @Injectable()
 export class FileUploadsService {
@@ -64,7 +67,11 @@ export class FileUploadsService {
       await this.assertDocument(fileName, file.buffer, target);
     }
     return this.files.upload(
-      { uploadedById: user.id, companyId: user.activeCompanyId, purpose: target.purpose },
+      {
+        uploadedById: user.id,
+        companyId: target.isShared ? null : user.activeCompanyId,
+        purpose: target.purpose,
+      },
       { fileName, bytes: file.buffer },
     );
   }

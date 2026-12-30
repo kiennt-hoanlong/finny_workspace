@@ -74,6 +74,8 @@ export const EAuditObjectType = {
   PartnerMergeSuggestion: 'PARTNER_MERGE_SUGGESTION',
   /** FIN-03: what one company sets for a partner (UC 4.7). */
   PartnerCompanySetting: 'PARTNER_COMPANY_SETTING',
+  /** FIN-03: a file attached to a partner ("Liên kết tệp", FIN-21 UC-05). */
+  PartnerAttachment: 'PARTNER_ATTACHMENT',
   /** FIN-02: an account of the chart (UC 4.2). */
   Account: 'ACCOUNT',
   /** FIN-13: a journal entry with its lines. */

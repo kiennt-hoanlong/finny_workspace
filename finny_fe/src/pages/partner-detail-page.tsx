@@ -3,6 +3,7 @@ import {
   DeactivatePartnerDialog,
   DeletePartnerDialog,
   PartnerAliasCard,
+  PartnerAttachmentCard,
   PartnerBankAccountCard,
   PartnerBreadcrumb,
   PartnerCodeChangeDialog,
@@ -83,6 +84,7 @@ const PartnerDetail = ({ partner, asked }: IPartnerDetailProps) => {
       <PartnerAliasCard partner={partner} />
       <PartnerBankAccountCard partner={partner} reveal={reveal} />
       <PartnerCompanySettingCard partner={partner} />
+      <PartnerAttachmentCard partner={partner} />
       <PartnerHistoryCard partnerId={partner.id} />
       {changeCode.isDialogOpen ? (
         <PartnerCodeChangeDialog
@@ -120,8 +122,8 @@ const PartnerDetail = ({ partner, asked }: IPartnerDetailProps) => {
 
 /**
  * FIN-03 design 4.3 "Xem chi tiết đối tác" (Figma 383:23724), with the bank accounts of design
- * 4.5, the settings per company of 4.7, "Ngừng dùng" and "Xóa" of 4.8, "Đề xuất gộp" of 4.9 and
- * "Đổi mã" of 4.10.
+ * 4.5, the settings per company of 4.7, the files of FIN-21 UC-05 to UC-07, "Ngừng dùng" and "Xóa" of
+ * 4.8, "Đề xuất gộp" of 4.9 and "Đổi mã" of 4.10.
  */
 export const PartnerDetailPage = ({ asked }: IPartnerDetailPageProps) => {
   const renderPage = (partner: IPartner) => (

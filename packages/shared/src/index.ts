@@ -40,6 +40,7 @@ export * from './misa-version';
 export * from './numbering';
 export * from './numbering-rule';
 export * from './partner';
+export * from './partner-attachment';
 export * from './partner-code-change';
 export * from './partner-details';
 export * from './partner-duplicate';

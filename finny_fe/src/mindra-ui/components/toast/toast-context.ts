@@ -2,8 +2,11 @@ import { createContext, use } from 'react';
 
 import type { RefCallback } from 'react';
 
-/** A result (`success`) or a refusal (`destructive`), as the Figma frames draw them. */
-export type TToastTone = 'success' | 'destructive';
+/**
+ * A result (`success`), one that went through in part (`warning`) or a refusal (`destructive`), as the
+ * Figma frames draw them.
+ */
+export type TToastTone = 'success' | 'warning' | 'destructive';
 
 export interface IToastContext {
   /**

@@ -119,6 +119,7 @@ describe('The sections of the partner page (UC 4.3, design 4.3)', () => {
       'Tên gọi khác',
       'Tài khoản ngân hàng',
       'Thiết lập theo pháp nhân',
+      'Tệp đính kèm (0)',
       'Lịch sử thay đổi',
     ]);
   });

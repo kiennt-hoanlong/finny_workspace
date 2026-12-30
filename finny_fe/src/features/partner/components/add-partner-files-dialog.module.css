@@ -1,0 +1,48 @@
+/* "Thêm tệp" (Figma 1665:294705): the files one under the other, 16px apart. The dialog around them:
+   `partner-form-dialog`. */
+.drafts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draft {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-3);
+}
+
+/* 54px high, the file between its icon and "Bỏ". */
+.box {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+  min-width: 0;
+  padding: var(--mindra-space-3);
+  border: var(--mindra-border-width-1) solid var(--mindra-border);
+  border-radius: var(--mindra-radius-md);
+}
+
+.refused {
+  border-color: var(--mindra-destructive);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sending {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.choose {
+  align-self: flex-start;
+}

@@ -445,6 +445,13 @@ export const EApiErrorCode = {
   PartnerBankForeignOnly: 'PARTNER_BANK_FOREIGN_ONLY',
   /** More partners match the filters than one export holds: narrow them, by "Ngày tạo" say. */
   PartnerExportTooLarge: 'PARTNER_EXPORT_TOO_LARGE',
+  /** "Dùng tệp đã có" for a file the partner holds already (FIN-21 UC-05 E5). */
+  PartnerFileAlreadyAttached: 'PARTNER_FILE_ALREADY_ATTACHED',
+  /**
+   * The upload is not the caller's, was taken by a record already or was dropped since (one nothing
+   * takes goes after a day); or the file to use again is not of the same content.
+   */
+  PartnerFileNotAttachable: 'PARTNER_FILE_NOT_ATTACHABLE',
   /**
    * FIN-02 UC 4.2 4b (MSG-CHUNG-24): the code is a shared account, or an own account of the same
    * company. `mentions`: the code.

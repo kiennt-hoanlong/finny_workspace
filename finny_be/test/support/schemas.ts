@@ -17,6 +17,7 @@ import {
   ECompanyStatus,
   EDepartmentStaffIssue,
   EDepartmentStatus,
+  EFileRecordKind,
   ELastHolderKind,
   ELockStatus,
   ELoginNotice,
@@ -48,6 +49,7 @@ import {
   EReconciliationRunKind,
   ERecordHistoryChange,
   ERecordHistoryField,
+  ERecordFileCategory,
   EUserAccountStatus,
   EUserRole,
   EUserStandingKind,
@@ -89,6 +91,10 @@ import {
   IPartner,
   IPendingApprovalRow,
   IPartnerAlias,
+  TFileRecord,
+  IUploadedPartnerFile,
+  IPartnerAttachment,
+  IFileRecords,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
@@ -677,6 +683,53 @@ export const partnerAliasSchema = z.strictObject({
   createdBy: userRefSchema,
   createdAt: z.iso.datetime(),
 }) satisfies z.ZodType<IPartnerAlias>;
+
+const fileRecordSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal(EFileRecordKind.Partner),
+    id: z.string(),
+    code: z.string(),
+    name: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal(EFileRecordKind.JournalEntry),
+    id: z.string(),
+    number: z.string().nullable(),
+    postingDate: z.iso.date(),
+    companyName: z.string(),
+  }),
+]) satisfies z.ZodType<TFileRecord>;
+
+export const fileRecordsSchema = z.strictObject({
+  records: z.array(fileRecordSchema),
+  hiddenCount: z.number(),
+}) satisfies z.ZodType<IFileRecords>;
+
+export const partnerAttachmentSchema = z.strictObject({
+  id: z.string(),
+  fileName: z.string(),
+  sizeBytes: z.number(),
+  category: z.enum(ERecordFileCategory).nullable(),
+  note: z.string().nullable(),
+  uploadedBy: userRefSchema,
+  uploadedAt: z.iso.datetime(),
+  recordCount: z.number(),
+  updatedAt: z.iso.datetime(),
+}) satisfies z.ZodType<IPartnerAttachment>;
+
+export const uploadedPartnerFileSchema = z.strictObject({
+  storedFileId: z.string(),
+  fileName: z.string(),
+  byteSize: z.number(),
+  duplicateOf: z
+    .strictObject({
+      storedFileId: z.string(),
+      fileName: z.string(),
+      uploadedAt: z.iso.datetime(),
+      records: z.array(fileRecordSchema),
+    })
+    .nullable(),
+}) satisfies z.ZodType<IUploadedPartnerFile>;
 
 export const partnerProvenanceSchema = z.strictObject({
   importedFrom: z

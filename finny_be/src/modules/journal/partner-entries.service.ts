@@ -48,6 +48,15 @@ export interface IPartnerEntryCount {
   count: number;
 }
 
+/** An entry a file is attached to. */
+export interface IFileEntry {
+  id: string;
+  /** Its own number, else the one of its voucher; a draft the system is to number has neither. */
+  number: string | null;
+  postingDate: Date;
+  company: { name: string; shortName: string | null };
+}
+
 export interface IMovePartnerDrafts {
   /** The partner merged. */
   fromId: string;
@@ -204,6 +213,42 @@ export class PartnerEntriesService {
     return Prisma.sql`
       SELECT "id", COALESCE("mergedIntoId", "id") AS "partnerId" FROM "partners"
       WHERE "id" = ANY(${ids}::text[]) OR "mergedIntoId" = ANY(${ids}::text[])`;
+  }
+
+  /** How many entries each of these files is attached to; a file that none holds is left out. */
+  async countByFile(tx: TTx, storedFileIds: readonly string[]): Promise<Map<string, number>> {
+    const counts = await tx.journalEntryAttachment.groupBy({
+      by: ['storedFileId'],
+      where: { storedFileId: { in: [...storedFileIds] }, detachedAt: null },
+      _count: { _all: true },
+    });
+    return new Map(counts.map(({ storedFileId, _count }) => [storedFileId, _count._all]));
+  }
+
+  /** The entries of these companies a file is attached to (FIN-21 UC-05 A2, UC-06 step 4). */
+  async findOfFile(
+    tx: TTx,
+    storedFileId: string,
+    companyIds: readonly string[],
+  ): Promise<IFileEntry[]> {
+    const entries = await tx.journalEntry.findMany({
+      where: {
+        companyId: { in: [...companyIds] },
+        attachments: { some: { storedFileId, detachedAt: null } },
+      },
+      orderBy: [{ postingDate: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        entryNumber: true,
+        documentNumber: true,
+        postingDate: true,
+        company: { select: { name: true, shortName: true } },
+      },
+    });
+    return entries.map(({ entryNumber, documentNumber, ...entry }) => ({
+      ...entry,
+      number: entryNumber ?? documentNumber,
+    }));
   }
 
   /**

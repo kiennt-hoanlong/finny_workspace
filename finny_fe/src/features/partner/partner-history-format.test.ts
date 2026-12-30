@@ -5,6 +5,7 @@ import {
   EPartnerKind,
   EPartnerSource,
   EPartnerStatus,
+  ERecordFileCategory,
 } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
@@ -26,8 +27,8 @@ const change = composePartnerHistoryChange;
 const summarize = (overrides: Partial<IPartnerHistoryEntry>): string =>
   formatHistorySummary(composePartnerHistoryEntry(overrides), t, tCommon);
 
-const { Create, Delete, Merge, Update } = EPartnerHistoryAct;
-const { Alias, BankAccount, CompanySetting } = EPartnerHistorySubject;
+const { AttachFile, Create, Delete, Merge, Update, UpdateFile } = EPartnerHistoryAct;
+const { Alias, Attachment, BankAccount, CompanySetting } = EPartnerHistorySubject;
 
 describe('formatHistorySummary', () => {
   it('writes each field with its value before and after (UC 4.3 step 3, check 2)', () => {
@@ -112,6 +113,26 @@ describe('formatHistorySummary', () => {
     expect(summarize({ act: Delete, subject: Alias, subjectName: alias, changes: removed })).toBe(
       'Tên gọi khác Cty Thiết bị An Phú',
     );
+  });
+
+  it('names a file attached or taken off, and says what an edit of it changed', () => {
+    const file = { subject: Attachment, subjectName: 'GiayPhepKD-MinhAn.pdf' };
+    const { BusinessLicense, Other } = ERecordFileCategory;
+    const attached = [
+      change(EPartnerHistoryField.FileName, null, 'GiayPhepKD-MinhAn.pdf'),
+      change(EPartnerHistoryField.FileCategory, null, Other),
+    ];
+
+    expect(summarize({ ...file, act: AttachFile, changes: attached })).toBe(
+      'Tệp đính kèm: GiayPhepKD-MinhAn.pdf',
+    );
+    expect(
+      summarize({
+        ...file,
+        act: UpdateFile,
+        changes: [change(EPartnerHistoryField.FileCategory, Other, BusinessLicense)],
+      }),
+    ).toBe('Tệp đính kèm: GiayPhepKD-MinhAn.pdf · Loại hồ sơ: Khác thành Giấy phép kinh doanh');
   });
 
   it('names the bank account an edit was on', () => {

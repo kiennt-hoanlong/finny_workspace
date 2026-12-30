@@ -10,6 +10,7 @@ import {
   FIN03_LEADS_AWAY,
   fin03Cells,
   partnerAliasFixtures,
+  partnerAttachmentFixtures,
   partnerBankAccountFixture,
   partnerCodeChangeFixture,
   partnerDuplicateSuggestionFixtures,
@@ -98,6 +99,19 @@ const agree = async (title: string, answer: string): Promise<void> => {
     within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: answer }),
   );
   await userEvent.click(button);
+};
+
+const CONTACTS = 'DanhSachLienHe.xlsx';
+/** A partner with files, whose writes the server answers with one of them. */
+const FILES_OF_PARTNER = {
+  route: PARTNER,
+  permissions: fin03Cells(EPermissionAction.Update),
+  serve: () =>
+    server.use(
+      http.get('*/api/backend/partners/:id/attachments', () =>
+        HttpResponse.json(partnerAttachmentFixtures),
+      ),
+    ),
 };
 
 const SAVES: ILateSave[] = [
@@ -415,6 +429,27 @@ const SAVES: ILateSave[] = [
     },
     said: 'Đã lưu thiết lập của NCC0001 tại Hoàn Long',
   },
+  {
+    ...FILES_OF_PARTNER,
+    name: 'Sửa thông tin tệp',
+    files: ['partner/use-partner-attachment-form.ts'],
+    send: async () => {
+      await press(`Sửa thông tin tệp ${CONTACTS}`);
+      await userEvent.type(await screen.findByLabelText('Ghi chú'), 'Danh bạ người liên hệ');
+      await press('Lưu');
+    },
+    said: 'Đã lưu thông tin tệp',
+  },
+  {
+    ...FILES_OF_PARTNER,
+    name: 'Gỡ tệp',
+    files: ['partner/components/remove-partner-attachment-dialog.tsx'],
+    send: async () => {
+      await press(`Gỡ tệp ${CONTACTS}`);
+      await agree('Gỡ tệp khỏi đối tác', 'Gỡ');
+    },
+    said: 'Đã gỡ tệp khỏi đối tác',
+  },
 ];
 
 /** Every write waits for the call of the function given; the common handlers answer it then. */
@@ -481,6 +516,33 @@ describe('a write of FIN-03 answered once its page was left (FIN-01 mục 6 dòn
     await expectTold(row);
     expect(router.state.location.pathname).toBe(CATALOGS);
     expect(held).toHaveLength(1);
+  });
+
+  // Two files, two requests each: the sending goes on after the first one is answered.
+  it('Thêm tệp: sends every file, and tells how many went through', async () => {
+    const { held, answer } = holdWrites();
+    const { router } = renderFin02App({
+      routes,
+      route: PARTNER,
+      history: [CATALOGS],
+      permissions: fin03Cells(EPermissionAction.Update),
+    });
+    await press('Thêm tệp');
+    await userEvent.upload(screen.getByLabelText('Chọn tệp', { selector: 'input' }), [
+      new File(['a'], 'GiayPhepKD.pdf'),
+      new File(['bb'], 'HopDongKhung.pdf'),
+    ]);
+    await press('Tải lên');
+    await waitFor(() => expect(held).toHaveLength(1));
+    const page = screen.getByRole('heading', { level: 1 });
+
+    await leave(async () => router.navigate(-1));
+    await waitFor(() => expect(page).not.toBeInTheDocument());
+    answer();
+
+    await expectTold({ said: 'Đã đính kèm 2 tệp' });
+    expect(held).toHaveLength(4);
+    expect(router.state.location.pathname).toBe(CATALOGS);
   });
 
   // The card goes once it decided, and the question with it: the user leaves without a word.

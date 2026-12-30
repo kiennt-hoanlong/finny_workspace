@@ -46,6 +46,7 @@ import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
 import { RemovePartnerOldCodeDto } from './dto/remove-partner-old-code.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
 import { PartnerAccessService } from './partner-access.service';
+import { PartnerAttachmentsService } from './partner-attachments.service';
 import {
   auditTaxCode,
   PARTNER_COMPANY_SETTING_AUDIT_SELECT,
@@ -388,6 +389,7 @@ export class PartnersService {
     private readonly versions: PartnerVersionsService,
     private readonly balances: PartnerBalancesService,
     private readonly projectCustomers: ProjectCustomersService,
+    private readonly attachments: PartnerAttachmentsService,
   ) {}
 
   async findAll(
@@ -951,9 +953,10 @@ export class PartnersService {
    * (3a), then a project it is the customer of (3f), then a confirmed merge (3b) keep it from
    * deletion: the first one is told.
    * What goes with it: its bank accounts, its settings at each company, aliases and group
-   * memberships (step 3, QT-20 c), and its merge suggestions waiting or rejected, which hold its
-   * remembered pairs (QT-12 c). A code change waiting is rejected and its submitter told. The row
-   * stays, its contact details cleared, to hold its codes (QT-12 d).
+   * memberships (step 3, QT-20 c), its links to files, which stay in the store, and its merge
+   * suggestions waiting or rejected, which hold its remembered pairs (QT-12 c). A code change waiting
+   * is rejected and its submitter told. The row stays, its contact details cleared, to hold its codes
+   * (QT-12 d).
    * Serializable: what is checked is read first, and an error undoes all of it (4a).
    */
   async remove(id: string, actorId: string, context: IAuditContext): Promise<void> {
@@ -995,6 +998,7 @@ export class PartnersService {
       await tx.partnerCompanySetting.deleteMany({ where: { partnerId: id } });
       await tx.partnerAlias.deleteMany({ where: { partnerId: id } });
       await tx.partnerGroupMember.deleteMany({ where: { partnerId: id } });
+      const removedFiles = await this.attachments.removeAll(tx, id);
       await tx.partnerMergeSuggestion.deleteMany({
         where: {
           status: { not: EPartnerMergeSuggestionStatus.Merged },
@@ -1026,18 +1030,18 @@ export class PartnersService {
         },
       });
       const { aliases, bankAccounts, companySettings, groups, taxCode, ...fields } = partner;
-      // The requests closed with it, as a person rejecting them would leave them.
-      await this.audit.record(
-        tx,
-        context,
-        waitingChanges.map((change) =>
+      // The requests closed with it, as a person rejecting them would leave them; then its files, a
+      // line each (FIN-21, "Nhật ký của việc trên tệp").
+      await this.audit.record(tx, context, [
+        ...waitingChanges.map((change) =>
           partnerAuditEntry(EAuditAction.Update, EAuditObjectType.PartnerCodeChange, change.id, {
             companyId: change.approverCompanyId,
             before: { status: EPartnerCodeChangeStatus.Pending },
             after: { status: EPartnerCodeChangeStatus.Rejected, reason: PARTNER_DELETED_REASON },
           }),
         ),
-      );
+        ...removedFiles,
+      ]);
       await this.audit.record(tx, context, {
         action: EAuditAction.Delete,
         objectType: EAuditObjectType.Partner,

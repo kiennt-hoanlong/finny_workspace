@@ -188,7 +188,10 @@
       "deactivate": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không ngừng dùng được. Hãy làm việc này ở đối tác giữ lại {{kept}}",
       "delete": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không xóa được. Hãy làm việc này ở đối tác giữ lại {{kept}}",
       "changeCode": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không đổi mã được. Hãy làm việc này ở đối tác giữ lại {{kept}}",
-      "use": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không dùng được. Hãy dùng đối tác giữ lại {{kept}}"
+      "use": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không dùng được. Hãy dùng đối tác giữ lại {{kept}}",
+      "addFile": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không thêm tệp được. Hãy làm việc này ở đối tác giữ lại {{kept}}",
+      "editFile": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không sửa được thông tin tệp. Hãy làm việc này ở đối tác giữ lại {{kept}}",
+      "removeFile": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không gỡ tệp được. Hãy làm việc này ở đối tác giữ lại {{kept}}"
     }
   },
   "toast": {
@@ -218,6 +221,10 @@
     "settingSaved": "Đã lưu thiết lập của {{code}} tại {{company}}",
     "aliasRemoved": "Đã xóa tên gọi khác {{name}}",
     "oldCodeRemoved": "Đã xóa mã cũ {{code}}",
+    "filesAttached": "Đã đính kèm {{attached}} tệp",
+    "filesAttachedInPart": "Đã đính kèm {{attached}} tệp. {{failed}} tệp không tải được",
+    "fileSaved": "Đã lưu thông tin tệp",
+    "fileRemoved": "Đã gỡ tệp khỏi đối tác",
     "group": {
       "added": "Đã thêm nhóm {{code}} {{name}}",
       "saved": "Đã sửa nhóm {{code}}",
@@ -848,6 +855,85 @@
       "limitFormat": "Hạn mức công nợ là số nguyên đồng, tối đa 15 chữ số. Hãy nhập lại"
     }
   },
+  "attachment": {
+    "title": "Tệp đính kèm",
+    "titleCount": "Tệp đính kèm ({{total}})",
+    "empty": "Chưa có tệp đính kèm",
+    "column": {
+      "name": "Tên tệp",
+      "category": "Loại hồ sơ",
+      "note": "Ghi chú",
+      "size": "Dung lượng",
+      "upload": "Người tải lên và ngày",
+      "retention": "Hạn lưu trữ",
+      "actions": "Thao tác"
+    },
+    "category": {
+      "INVOICE": "Hóa đơn",
+      "CONTRACT": "Hợp đồng",
+      "CONTRACT_APPENDIX": "Phụ lục hợp đồng",
+      "MINUTES": "Biên bản",
+      "BANK_STATEMENT": "Sao kê ngân hàng",
+      "PAYMENT_ORDER": "Ủy nhiệm chi",
+      "RECEIPT": "Vé, biên lai",
+      "SCHEDULE": "Bảng kê",
+      "PAYROLL_SUMMARY": "Bảng lương tổng hợp",
+      "OFFICIAL_LETTER": "Công văn",
+      "BUSINESS_LICENSE": "Giấy phép kinh doanh",
+      "PERSONAL_DOCUMENT": "Giấy tờ cá nhân",
+      "OTHER": "Khác"
+    },
+    "noCategory": "Chọn loại hồ sơ",
+    "notePlaceholder": "Nhập ghi chú",
+    "payrollNote": "Chỉ gắn bảng lương tổng hợp, không gắn bảng có lương từng người",
+    "size": {
+      "kb": "{{size}} KB",
+      "mb": "{{size}} MB"
+    },
+    "fileAndSize": "{{name}} · {{size}}",
+    "uploadedBy": "{{name}}, {{day}}",
+    "keptForGood": "Vĩnh viễn",
+    "retentionOf": "Hạn lưu trữ: {{retention}}",
+    "heldBy": "Đang gắn với {{total}} bản ghi",
+    "hiddenRecords": "và {{total}} bản ghi bạn không có quyền xem",
+    "draftEntry": "Bút toán nháp ngày {{day}}",
+    "download": "Tải về",
+    "downloadOf": "Tải về {{name}}",
+    "edit": "Sửa",
+    "editOf": "Sửa thông tin tệp {{name}}",
+    "saveFailed": "Chưa lưu được thông tin tệp",
+    "remove": "Gỡ",
+    "removeOf": "Gỡ tệp {{name}}",
+    "removeTitle": "Gỡ tệp khỏi đối tác",
+    "removeDescription": "Gỡ tệp {{name}} khỏi đối tác này? Tệp vẫn được giữ trong kho tệp",
+    "removing": "Đang gỡ…",
+    "removeFailed": "Chưa gỡ được tệp",
+    "add": {
+      "title": "Thêm tệp",
+      "description": "Chọn loại hồ sơ cho từng tệp, ghi chú nếu cần",
+      "file": "Tệp",
+      "choose": "Chọn tệp",
+      "drop": "Bỏ",
+      "dropOf": "Bỏ tệp {{name}}",
+      "sending": "Đang tải tệp lên…",
+      "submit": "Tải lên",
+      "submitting": "Đang xử lý…"
+    },
+    "duplicate": {
+      "title": "Tệp đã có trong kho tệp",
+      "description": "Tệp có nội dung giống tệp {{name}} đã tải lên ngày {{day}}",
+      "heldBy": "Đang gắn với:",
+      "skip": "Bỏ qua tệp này",
+      "upload": "Vẫn tải lên",
+      "reuse": "Dùng tệp đã có"
+    },
+    "error": {
+      "tooLarge": "Tệp {{name}} lớn hơn {{size}} MB. Hãy giảm dung lượng, chia thành nhiều tệp hoặc chọn tệp khác",
+      "repeated": "Tệp {{kept}} và tệp {{name}} có nội dung giống nhau. Hệ thống chỉ tải lên tệp {{kept}}",
+      "alreadyAttached": "Tệp này đã được đính kèm. Hãy chọn tệp khác",
+      "notStored": "Tải tệp không thành công. Hãy thử lại"
+    }
+  },
   "history": {
     "title": "Lịch sử thay đổi",
     "note": "Lấy từ nhật ký truy cập, mới nhất ở trên",
@@ -860,12 +946,16 @@
       "CREATE": "Thêm",
       "UPDATE": "Sửa",
       "DELETE": "Xóa",
-      "MERGE": "Gộp"
+      "MERGE": "Gộp",
+      "ATTACH_FILE": "Gắn tệp",
+      "UPDATE_FILE": "Sửa tệp",
+      "DETACH_FILE": "Gỡ tệp"
     },
     "subject": {
       "BANK_ACCOUNT": "Tài khoản ngân hàng {{name}}",
       "ALIAS": "Tên gọi khác {{name}}",
-      "COMPANY_SETTING": "Thiết lập theo pháp nhân tại {{company}}"
+      "COMPANY_SETTING": "Thiết lập theo pháp nhân tại {{company}}",
+      "ATTACHMENT": "Tệp đính kèm: {{name}}"
     },
     "created": "Thêm đối tác, nguồn {{source}}",
     "mergedIn": "Gộp {{partner}} vào đối tác này",

@@ -1,6 +1,7 @@
 import {
   changesPartnerIdentity,
   ECompanyRole,
+  EFileRecordKind,
   EPartnerAliasSource,
   EPartnerCodeChangeSkipReason,
   EPartnerCodeChangeStatus,
@@ -25,6 +26,7 @@ import {
   EPartnerSource,
   EPartnerStatus,
   EPartnerTaxCodeProblem,
+  ERecordFileCategory,
   isMaskedPartnerNumber,
   isWalkInPartner,
   normalizeBankAccountNo,
@@ -63,10 +65,12 @@ import {
   PARTNER_TAX_CODE_MAX_LENGTH,
   PARTNER_UPDATE_REASON_MAX_LENGTH,
   partnerTaxCodeProblem,
+  RECORD_FILE_NOTE_MAX_LENGTH,
   SWIFT_CODE_PATTERN,
 } from '@finny/shared';
 import { z } from 'zod';
 
+import { uploadedFileSchema } from '@/features/stored-file';
 import { codedRefSchema, paginatedSchema, userRefSchema } from '@/lib';
 
 import type {
@@ -78,9 +82,11 @@ import type {
   ICreatePartnerInput,
   ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
+  IFileRecords,
   IPartner,
   IPartnerAlias,
   IPartnerAppliedSetting,
+  IPartnerAttachment,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
@@ -112,6 +118,8 @@ import type {
   ISavedPartner,
   ISavedPartnerBankAccount,
   IUpdatePartnerBankAccountInput,
+  IUploadedPartnerFile,
+  TFileRecord,
   TPartnerImportCells,
   TUpdatePartnerCompanySettingInput,
 } from '@finny/shared';
@@ -415,6 +423,56 @@ export const partnerAliasListSchema = z.array(
     createdAt: z.string(),
   }),
 ) satisfies z.ZodType<IPartnerAlias[]>;
+
+/** A record that holds a file: a partner, or an entry of a company whose books the user views. */
+const fileRecordSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal(EFileRecordKind.Partner),
+    id: z.string(),
+    code: z.string(),
+    name: z.string(),
+  }),
+  z.object({
+    kind: z.literal(EFileRecordKind.JournalEntry),
+    id: z.string(),
+    number: z.string().nullable(),
+    postingDate: z.string(),
+    companyName: z.string(),
+  }),
+]) satisfies z.ZodType<TFileRecord>;
+
+/** A row of "Tệp đính kèm" of the partner page. */
+export const partnerAttachmentSchema = z.object({
+  id: z.string(),
+  fileName: z.string(),
+  sizeBytes: z.number(),
+  category: z.enum(ERecordFileCategory).nullable(),
+  note: z.string().nullable(),
+  uploadedBy: userRefSchema,
+  uploadedAt: z.string(),
+  recordCount: z.number(),
+  updatedAt: z.string(),
+}) satisfies z.ZodType<IPartnerAttachment>;
+
+export const partnerAttachmentListSchema = z.array(partnerAttachmentSchema);
+
+/** "Đang gắn với N bản ghi", opened. */
+export const fileRecordsSchema = z.object({
+  records: z.array(fileRecordSchema),
+  hiddenCount: z.number(),
+}) satisfies z.ZodType<IFileRecords>;
+
+/** The answer of the upload route of the partners, with the file of the same content kept already. */
+export const uploadedPartnerFileSchema = uploadedFileSchema.extend({
+  duplicateOf: z
+    .object({
+      storedFileId: z.string(),
+      fileName: z.string(),
+      uploadedAt: z.string(),
+      records: z.array(fileRecordSchema),
+    })
+    .nullable(),
+}) satisfies z.ZodType<IUploadedPartnerFile>;
 
 /** "Nguồn tạo" and "Mã cũ" of the partner page. */
 export const partnerProvenanceSchema = z.object({
@@ -1133,3 +1191,25 @@ export const partnerImportSkipSchema = z.object({
 });
 
 export type TPartnerImportSkipValues = z.input<typeof partnerImportSkipSchema>;
+
+/**
+ * "Loại hồ sơ" and "Ghi chú" of a file, in "Thêm tệp" and in a row of "Tệp đính kèm" (FIN-21 UC-05).
+ * Neither has to be filled in.
+ */
+export const partnerFileDescriptionFormSchema = z.object({
+  category: z
+    .union([z.literal(''), z.enum(ERecordFileCategory)])
+    .transform((value) => value || null),
+  note: optionalText(RECORD_FILE_NOTE_MAX_LENGTH),
+});
+
+export type TPartnerFileDescriptionFormValues = z.input<typeof partnerFileDescriptionFormSchema>;
+export type TPartnerFileDescriptionInput = z.output<typeof partnerFileDescriptionFormSchema>;
+
+/** "Thêm tệp": the files chosen, with what is said of each. */
+export const addPartnerFilesFormSchema = z.object({
+  files: z.array(partnerFileDescriptionFormSchema.extend({ file: z.instanceof(File) })),
+});
+
+export type TAddPartnerFilesFormValues = z.input<typeof addPartnerFilesFormSchema>;
+export type TAddPartnerFilesInput = z.output<typeof addPartnerFilesFormSchema>;

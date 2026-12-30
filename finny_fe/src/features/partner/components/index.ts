@@ -4,6 +4,7 @@ export * from './delete-partner-dialog';
 export * from './edit-partner-company-setting-dialog';
 export * from './edit-partner-form';
 export * from './partner-alias-card';
+export * from './partner-attachment-card';
 export * from './partner-bank-account-card';
 export * from './partner-breadcrumb';
 export * from './partner-code-change-dialog';

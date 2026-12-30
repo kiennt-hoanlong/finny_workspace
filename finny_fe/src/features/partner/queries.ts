@@ -8,6 +8,8 @@ import {
   getBanks,
   getInternalCompanies,
   getPartnerAliases,
+  getPartnerAttachmentRecords,
+  getPartnerAttachments,
   getPartnerBalances,
   getPartnerBankAccounts,
   getPartnerById,
@@ -46,7 +48,7 @@ import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
 
 import type { IHistoryRange } from '@/lib';
 
-import type { TPartnerGroupFilter } from './types';
+import type { IPartnerAttachmentRef, TPartnerGroupFilter } from './types';
 
 export const partnerKeys = {
   all: ['partners'] as const,
@@ -60,6 +62,9 @@ export const partnerKeys = {
   pendingCodeChange: (id: string) => [...partnerKeys.all, 'pending-code-change', id] as const,
   codeChanges: (id: string) => [...partnerKeys.all, 'code-changes', id] as const,
   aliases: (id: string) => [...partnerKeys.all, 'aliases', id] as const,
+  attachments: (id: string) => [...partnerKeys.all, 'attachments', id] as const,
+  attachmentRecords: ({ partnerId, attachmentId }: IPartnerAttachmentRef) =>
+    [...partnerKeys.attachments(partnerId), 'records', attachmentId] as const,
   provenance: (id: string) => [...partnerKeys.all, 'provenance', id] as const,
   usage: (id: string) => [...partnerKeys.all, 'usage', id] as const,
   histories: (id: string) => [...partnerKeys.all, 'history', id] as const,
@@ -100,6 +105,22 @@ export const partnerAliasListOptions = (id: string) =>
   queryOptions({
     queryKey: partnerKeys.aliases(id),
     queryFn: async () => getPartnerAliases(id),
+    staleTime: 0,
+  });
+
+/** Others attach files to it, and a merge brings some. */
+export const partnerAttachmentListOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.attachments(id),
+    queryFn: async () => getPartnerAttachments(id),
+    staleTime: 0,
+  });
+
+/** Read each time it is opened: entries take a file and let it go on other pages. */
+export const partnerAttachmentRecordsOptions = (attachment: IPartnerAttachmentRef) =>
+  queryOptions({
+    queryKey: partnerKeys.attachmentRecords(attachment),
+    queryFn: async () => getPartnerAttachmentRecords(attachment),
     staleTime: 0,
   });
 

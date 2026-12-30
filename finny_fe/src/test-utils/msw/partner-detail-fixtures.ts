@@ -1,19 +1,23 @@
 import {
+  EFileRecordKind,
   EPartnerAliasSource,
   EPartnerCodeChangeStatus,
   EPartnerHistoryAct,
   EPartnerHistoryField,
   EPartnerHistorySubject,
   EPartnerSource,
+  ERecordFileCategory,
 } from '@finny/shared';
 
 import type {
   IPartnerAlias,
+  IPartnerAttachment,
   IPartnerCodeChangeSummary,
   IPartnerHistoryChange,
   IPartnerHistoryEntry,
   IPartnerOldCode,
   IPartnerProvenance,
+  IUploadedPartnerFile,
   IUserRef,
 } from '@finny/shared';
 
@@ -166,3 +170,59 @@ export const partnerHistoryFixtures: IPartnerHistoryEntry[] = [
     ],
   }),
 ];
+
+/**
+ * "Tệp đính kèm" as FIN-21 draws it (Figma 3358:120589): a contract other records hold too, and a
+ * licence with nothing said of it.
+ */
+export const partnerAttachmentFixtures: IPartnerAttachment[] = [
+  {
+    id: 'pat-1',
+    fileName: 'HopDongKhung-MinhAn.pdf',
+    sizeBytes: 1_258_291,
+    category: ERecordFileCategory.Contract,
+    note: 'Hợp đồng khung mua vật tư năm 2027',
+    uploadedBy: chiefAccountant,
+    uploadedAt: '2027-01-05T02:20:00.000Z',
+    recordCount: 3,
+    updatedAt: '2027-01-05T02:20:00.000Z',
+  },
+  {
+    id: 'pat-2',
+    fileName: 'DanhSachLienHe.xlsx',
+    sizeBytes: 430_080,
+    category: null,
+    note: null,
+    uploadedBy: accountant,
+    uploadedAt: '2027-01-06T08:00:00.000Z',
+    recordCount: 1,
+    updatedAt: '2027-01-06T08:00:00.000Z',
+  },
+];
+
+/** What `POST /partners/attachments/upload` answers for a file the store did not have. */
+export const uploadedPartnerFileFixture: IUploadedPartnerFile = {
+  storedFileId: 'f-new',
+  fileName: 'GiayPhepKD-MinhAn.pdf',
+  byteSize: 420,
+  duplicateOf: null,
+};
+
+/** The same, for a file of the content of one an entry holds (FIN-21 UC-05 A2). */
+export const duplicatePartnerFileFixture: IUploadedPartnerFile = {
+  ...uploadedPartnerFileFixture,
+  duplicateOf: {
+    storedFileId: 'f-old',
+    fileName: 'HD-0001234.pdf',
+    uploadedAt: '2027-01-06T01:12:00.000Z',
+    records: [
+      {
+        kind: EFileRecordKind.JournalEntry,
+        id: 'je-12',
+        number: 'BT-2027-00012',
+        postingDate: '2027-01-06',
+        companyName: 'Hoàn Long',
+      },
+    ],
+  },
+};

@@ -95,6 +95,15 @@ export const usePartnerToast = () => {
     showAliasRemoved: (name: string): void => showDone('aliasRemoved', { name }),
     /** UC 4.3 step 7. */
     showOldCodeRemoved: (code: string): void => showDone('oldCodeRemoved', { code }),
+    /** FIN-21 UC-05 step 8. `failed`: how many of the files chosen were not attached. */
+    showFilesAttached: (attached: number, failed: number): void =>
+      failed > 0
+        ? showToast(t('toast.filesAttachedInPart', { attached, failed }), 'warning')
+        : showToast(t('toast.filesAttached', { attached })),
+    /** FIN-21 UC-05 A3. */
+    showFileSaved: (): void => showDone('fileSaved', {}),
+    /** FIN-21 UC-07 A1. */
+    showFileRemoved: (): void => showDone('fileRemoved', {}),
     /** UC 4.1 step 6: how many partners the file holds. */
     showExported: (count: number): void =>
       showToast(t('toast.exported', { count, total: formatVnNumber(count, 0) })),

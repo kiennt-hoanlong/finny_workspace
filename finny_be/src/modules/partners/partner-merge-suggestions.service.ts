@@ -24,6 +24,7 @@ import { ConfirmPartnerMergeDto } from './dto/confirm-partner-merge.dto';
 import { CreatePartnerMergeSuggestionDto } from './dto/create-partner-merge-suggestion.dto';
 import { PartnerMergeSuggestionQueryDto } from './dto/partner-merge-suggestion-query.dto';
 import { RejectPartnerMergeSuggestionDto } from './dto/reject-partner-merge-suggestion.dto';
+import { PartnerAttachmentsService } from './partner-attachments.service';
 import {
   PARTNER_COMPANY_SETTING_AUDIT_SELECT,
   PartnerAuditService,
@@ -152,6 +153,7 @@ export class PartnerMergeSuggestionsService {
     private readonly entries: PartnerEntriesService,
     private readonly balances: PartnerBalancesService,
     private readonly search: PartnerSearchService,
+    private readonly attachments: PartnerAttachmentsService,
   ) {}
 
   /**
@@ -344,6 +346,8 @@ export class PartnerMergeSuggestionsService {
       await tx.partnerCompanySetting.createMany({
         data: plan.companySettings.map((setting) => ({ ...setting, partnerId: keptId })),
       });
+      // QT-13.3 a: the files too, which the partner merged still shows.
+      const copiedFiles = await this.attachments.copyAll(tx, { fromId: mergedId, toId: keptId });
       // QT-13.5: a partner merged earlier into this one now points at the partner kept.
       await tx.partner.updateMany({
         where: { mergedIntoId: mergedId },
@@ -431,6 +435,7 @@ export class PartnerMergeSuggestionsService {
             after: { partnerId: keptId, name: alias.name },
           }),
         ),
+        ...copiedFiles,
         ...redirected.map((partner) =>
           partnerAuditEntry(EAuditAction.Update, Partner, partner.id, {
             before: { mergedIntoId: mergedId },

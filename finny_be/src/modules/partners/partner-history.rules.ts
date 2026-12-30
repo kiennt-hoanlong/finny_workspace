@@ -12,6 +12,7 @@ import {
   TRecordHistoryValue,
 } from '@finny/shared';
 import { IHistoryLine, toValue, valuesOf } from '../audit-log/record-history.rules';
+import { PARTNER_ATTACHMENT_AUDIT_SELECT } from './partner-attachment.view';
 import {
   BANK_ACCOUNT_AUDIT_SELECT,
   PARTNER_AUDIT_SELECT,
@@ -22,7 +23,7 @@ import { maskPersonNumber } from './partner.view';
 type TStored = Record<string, unknown>;
 
 /** The kinds of record a stored value points to by id. */
-export type TPartnerReference = 'PARTNER' | 'COMPANY' | 'GROUP' | 'BANK';
+export type TPartnerReference = 'PARTNER' | 'COMPANY' | 'GROUP' | 'BANK' | 'FILE';
 
 /** One audit line about the partner or a record of its page, with the name of who acted. */
 export interface IPartnerHistoryLine extends IHistoryLine {
@@ -104,8 +105,14 @@ const kindOfLine = (
 const idsOf = (value: unknown): string[] =>
   (Array.isArray(value) ? value : [value]).filter((id): id is string => typeof id === 'string');
 
-const { Partner, PartnerAlias, PartnerBankAccount, PartnerCompanySetting, PartnerMergeSuggestion } =
-  EAuditObjectType;
+const {
+  Partner,
+  PartnerAlias,
+  PartnerAttachment,
+  PartnerBankAccount,
+  PartnerCompanySetting,
+  PartnerMergeSuggestion,
+} = EAuditObjectType;
 
 /**
  * The fields of each kind of line, in the order of its form (Bảng 4.2, 4.5, 4.7). The types ask for
@@ -161,6 +168,15 @@ const SETTING_RULES = {
   IFieldRule
 >;
 
+const ATTACHMENT_RULES = {
+  storedFileId: { field: EPartnerHistoryField.FileName, reference: 'FILE' },
+  category: { field: EPartnerHistoryField.FileCategory },
+  note: { field: EPartnerHistoryField.Note },
+} as const satisfies Record<
+  Exclude<keyof typeof PARTNER_ATTACHMENT_AUDIT_SELECT, 'id' | 'partnerId'>,
+  IFieldRule
+>;
+
 /** The line of a confirmed merge, on the partner kept. */
 const MERGE_RULES = {
   mergedPartnerId: { field: EPartnerHistoryField.MergedPartner, reference: 'PARTNER' },
@@ -188,6 +204,7 @@ const LINE_KINDS: Readonly<Record<string, ILineKind | undefined>> = {
     subject: EPartnerHistorySubject.CompanySetting,
     rules: SETTING_RULES,
   },
+  [PartnerAttachment]: { subject: EPartnerHistorySubject.Attachment, rules: ATTACHMENT_RULES },
 };
 
 const kindOf = ({ objectType }: IPartnerHistoryLine): ILineKind => {
@@ -246,6 +263,10 @@ const showValue = (
       )
     : show(value, page);
 
+/** An update of a file also names the file, which is the same before and after. */
+const isUnchanged = (key: string, before: TStored, after: TStored): boolean =>
+  key in before && key in after && before[key] === after[key];
+
 /** The fields a line holds, in the order of `rules`: an update holds those that changed. */
 const composeChanges = (
   rules: ILineKind['rules'],
@@ -257,7 +278,7 @@ const composeChanges = (
     if (rule.field === EPartnerHistoryField.TaxCode) {
       return composeTaxCodeChange(before, after, page);
     }
-    return key in before || key in after
+    return (key in before || key in after) && !isUnchanged(key, before, after)
       ? [
           {
             field: rule.field,
@@ -268,7 +289,15 @@ const composeChanges = (
       : [];
   });
 
+const FILE_ACTS: Readonly<Partial<Record<string, EPartnerHistoryAct>>> = {
+  [EAuditAction.Create]: EPartnerHistoryAct.AttachFile,
+  [EAuditAction.Delete]: EPartnerHistoryAct.DetachFile,
+};
+
 const actOf = ({ action, objectType }: IPartnerHistoryLine, after: TStored): EPartnerHistoryAct => {
+  if (objectType === PartnerAttachment) {
+    return FILE_ACTS[action] ?? EPartnerHistoryAct.UpdateFile;
+  }
   if (objectType === PartnerMergeSuggestion || after.status === EPartnerStatus.Merged) {
     return EPartnerHistoryAct.Merge;
   }
@@ -288,8 +317,17 @@ const storedAccountNo = (line: IPartnerHistoryLine): string | null => {
   return typeof accountNo === 'string' ? accountNo : null;
 };
 
-/** The child record a line is about, by name: an account by its number, an alias by itself. */
+/**
+ * The child record a line is about, by name: an account by its number, an alias by itself, a file by
+ * its name.
+ */
 const nameSubject = (line: IPartnerHistoryLine, page: TLinePage): string | null => {
+  if (line.objectType === PartnerAttachment) {
+    const [fileId = ''] = [line.after, line.before].flatMap((values) =>
+      idsOf(valuesOf(values).storedFileId),
+    );
+    return page.names.FILE.get(fileId) ?? null;
+  }
   if (line.objectType === PartnerAlias) {
     const name = valuesOf(line.after).name ?? valuesOf(line.before).name;
     return typeof name === 'string' ? name : null;
@@ -352,6 +390,7 @@ export const collectPartnerHistoryReferences = (
     COMPANY: new Set(),
     GROUP: new Set(),
     BANK: new Set(),
+    FILE: new Set(),
   };
   const accountIds = new Set<string>();
   for (const line of lines) {
@@ -375,6 +414,7 @@ export const collectPartnerHistoryReferences = (
       COMPANY: [...ids.COMPANY],
       GROUP: [...ids.GROUP],
       BANK: [...ids.BANK],
+      FILE: [...ids.FILE],
     },
     accountIds: [...accountIds],
   };

@@ -1,9 +1,12 @@
 import type {
   IAccountView,
+  IAttachPartnerFileInput,
   ICreatePartnerBankAccountInput,
+  IPartnerAttachment,
   IPartnerBankAccount,
   IPartnerGroup,
   IPartnerGroupListQuery,
+  IUpdatePartnerAttachmentInput,
   IUpdatePartnerBankAccountInput,
   TUpdatePartnerCompanySettingInput,
 } from '@finny/shared';
@@ -121,6 +124,34 @@ export interface IPartnerBankAccountRowActions {
   onChange: (account: IPartnerBankAccount, change: TPartnerBankAccountMenuChange) => void;
   onDeactivate: (account: IPartnerBankAccount) => void;
   onDelete: (account: IPartnerBankAccount) => void;
+}
+
+/** One file of a partner: both ids are in its path. */
+export interface IPartnerAttachmentRef {
+  partnerId: string;
+  attachmentId: string;
+}
+
+export interface IAttachPartnerFileVariables {
+  partnerId: string;
+  input: IAttachPartnerFileInput;
+}
+
+export interface IUpdatePartnerAttachmentVariables extends IPartnerAttachmentRef {
+  input: IUpdatePartnerAttachmentInput;
+}
+
+/** What a row of "Tệp đính kèm" does besides opening and saving its file (FIN-21 UC-05 to UC-07). */
+export interface IPartnerAttachmentRowActions {
+  /** "Sửa" and "Gỡ": the Update cell, at an active working company, on a partner not merged. */
+  canChange: boolean;
+  /** The row being edited: one at a time. */
+  editingId: string | null;
+  onEdit: (attachment: IPartnerAttachment) => void;
+  onEditClose: (attachmentId: string) => void;
+  onRemove: (attachment: IPartnerAttachment) => void;
+  /** "Đang gắn với N bản ghi". */
+  onShowRecords: (attachment: IPartnerAttachment) => void;
 }
 
 /** "Lưu" of the dialog "Sửa thiết lập theo pháp nhân" (UC 4.7): the row of one company. */

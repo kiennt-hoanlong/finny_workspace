@@ -83,6 +83,7 @@ model User {
   partnerCodeChangeApprovals PartnerCodeChangeApproval[]
   partnerAliases             PartnerAlias[]
   partnerImportedCodes       PartnerImportedCode[]
+  partnerFilesAttached       PartnerAttachment[]
   partnerMergesSuggested     PartnerMergeSuggestion[]    @relation("PartnerMergeSuggestionCreatedBy")
   partnerMergesDecided       PartnerMergeSuggestion[]    @relation("PartnerMergeSuggestionDecidedBy")
   partnerImports             PartnerImport[]
@@ -699,6 +700,9 @@ model StoredFile {
   misaExports                   MisaExport[]
   misaVersionAttachments        MisaVersionAttachment[]
 
+  // FIN-03. A file of a partner names no company: it is shared by all of them.
+  partnerAttachments PartnerAttachment[]
+
   @@index([uploadedAt])
   @@index([companyId, contentHash])
   @@map("stored_files")
@@ -967,6 +971,8 @@ model Partner {
   importedCodes   PartnerImportedCode[]
   /// UC 4.7: what each company sets for the partner.
   companySettings PartnerCompanySetting[]
+  /// "Tệp đính kèm". A merged partner keeps its own, which the partner kept has too (QT-13.3 a).
+  attachments     PartnerAttachment[]
 
   mergeSuggestionsAsFirst  PartnerMergeSuggestion[] @relation("PartnerMergeSuggestionFirst")
   mergeSuggestionsAsSecond PartnerMergeSuggestion[] @relation("PartnerMergeSuggestionSecond")
@@ -1089,6 +1095,28 @@ model PartnerImportedCode {
 
   @@index([partnerId])
   @@map("partner_imported_codes")
+}
+
+/// A file of a partner ("Tệp đính kèm", FIN-21 UC-05 to UC-07). The row goes when the file is taken
+/// off the partner; the file stays in the store.
+model PartnerAttachment {
+  id           String     @id @default(uuid())
+  partnerId    String
+  partner      Partner    @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  storedFileId String
+  storedFile   StoredFile @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  /// An `ERecordFileCategory` ("Loại hồ sơ").
+  category     String?    @db.VarChar(60)
+  note         String?    @db.VarChar(1000)
+  /// Who attached it, and when: a merge copies both to the partner kept (QT-13.3 a).
+  attachedById String
+  attachedBy   User       @relation(fields: [attachedById], references: [id], onDelete: Restrict)
+  attachedAt   DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([partnerId, storedFileId])
+  @@index([storedFileId])
+  @@map("partner_attachments")
 }
 
 model PartnerBankAccount {
@@ -2574,6 +2602,7 @@ enum StoredFilePurpose {
   CASH_SOURCE_CONFIRMATION
   APPROVAL_EVIDENCE
   ACCOUNTING_REGULATION
+  PARTNER_DOCUMENT
 }
 
 /// A journal entry ("bút toán"). A draft has no number and may be deleted. Once posted it keeps its

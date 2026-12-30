@@ -76,6 +76,7 @@
     "PARTNER_OLD_CODE": "The old code {{name}}",
     "PARTNER_BANK_ACCOUNT": "The {{name}} account ending in {{detail}}",
     "PARTNER_COMPANY_SETTING": "The settings row of {{name}} at {{detail}}",
+    "PARTNER_ATTACHMENT": "File {{name}}",
     "PARTNER_GROUP": "Partner group {{name}}"
   },
   "notFound": {

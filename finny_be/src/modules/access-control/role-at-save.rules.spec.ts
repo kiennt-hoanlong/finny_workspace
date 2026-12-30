@@ -152,6 +152,7 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
     const { Create, Update, Delete, Approve } = EAuditAction;
     const {
       PartnerAlias,
+      PartnerAttachment,
       PartnerBankAccount,
       PartnerCompanySetting,
       PartnerGroup,
@@ -168,6 +169,9 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
       needed(PartnerCompanySetting, Update),
       needed(PartnerCompanySetting, Delete),
       needed(PartnerAlias, Delete),
+      needed(PartnerAttachment, Create),
+      needed(PartnerAttachment, Update),
+      needed(PartnerAttachment, Delete),
       needed(PartnerMergeSuggestion, Approve),
       needed(PartnerGroup, Create),
       needed(PartnerGroup, Update),

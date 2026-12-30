@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next';
 
 import { useDownloadJournalAttachmentMutation } from '@/features/journal';
+import { toFileSize } from '@/features/stored-file';
 import { getErrorTextKey, showBlob } from '@/lib';
 import { Button, cn, useToast } from '@mindra-ui';
 
-import { toFileSize } from '../format';
 import styles from './entry-attachments-card.module.css';
 
 import type { IJournalAttachment } from '@finny/shared';

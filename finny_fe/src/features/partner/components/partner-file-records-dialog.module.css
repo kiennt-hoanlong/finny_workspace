@@ -1,0 +1,24 @@
+/* A contract may be attached to many entries: the list scrolls between the title and "Đóng". */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.list > li,
+.fileName {
+  overflow-wrap: anywhere;
+}
+
+.company {
+  color: var(--mindra-muted-foreground);
+}
+
+.skeleton {
+  height: var(--mindra-grid-row-height);
+}

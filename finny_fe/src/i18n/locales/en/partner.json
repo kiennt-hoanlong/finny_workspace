@@ -188,7 +188,10 @@
       "deactivate": "Partner {{code}} is Merged, so it cannot be stopped. Do this on the partner kept, {{kept}}",
       "delete": "Partner {{code}} is Merged, so it cannot be deleted. Do this on the partner kept, {{kept}}",
       "changeCode": "Partner {{code}} is Merged, so its code cannot be changed. Do this on the partner kept, {{kept}}",
-      "use": "Partner {{code}} is Merged, so it cannot be used. Use the partner kept, {{kept}}"
+      "use": "Partner {{code}} is Merged, so it cannot be used. Use the partner kept, {{kept}}",
+      "addFile": "Partner {{code}} is Merged, so no file can be added. Do this on the partner kept, {{kept}}",
+      "editFile": "Partner {{code}} is Merged, so the file details cannot be edited. Do this on the partner kept, {{kept}}",
+      "removeFile": "Partner {{code}} is Merged, so the file cannot be taken off. Do this on the partner kept, {{kept}}"
     }
   },
   "toast": {
@@ -218,6 +221,10 @@
     "settingSaved": "The settings of {{code}} at {{company}} were saved",
     "aliasRemoved": "Other name {{name}} deleted",
     "oldCodeRemoved": "Old code {{code}} deleted",
+    "filesAttached": "Files attached: {{attached}}",
+    "filesAttachedInPart": "Files attached: {{attached}}. Files not uploaded: {{failed}}",
+    "fileSaved": "File details saved",
+    "fileRemoved": "File taken off the partner",
     "group": {
       "added": "Group {{code}} {{name}} added",
       "saved": "Group {{code}} saved",
@@ -848,6 +855,85 @@
       "limitFormat": "The credit limit is a whole amount in dong, at most 15 digits. Enter it again"
     }
   },
+  "attachment": {
+    "title": "Attachments",
+    "titleCount": "Attachments ({{total}})",
+    "empty": "No attachment yet",
+    "column": {
+      "name": "File name",
+      "category": "Document type",
+      "note": "Note",
+      "size": "Size",
+      "upload": "Uploaded by and on",
+      "retention": "Kept until",
+      "actions": "Actions"
+    },
+    "category": {
+      "INVOICE": "Invoice",
+      "CONTRACT": "Contract",
+      "CONTRACT_APPENDIX": "Contract appendix",
+      "MINUTES": "Minutes",
+      "BANK_STATEMENT": "Bank statement",
+      "PAYMENT_ORDER": "Payment order",
+      "RECEIPT": "Ticket, receipt",
+      "SCHEDULE": "Schedule",
+      "PAYROLL_SUMMARY": "Payroll summary",
+      "OFFICIAL_LETTER": "Official letter",
+      "BUSINESS_LICENSE": "Business licence",
+      "PERSONAL_DOCUMENT": "Personal document",
+      "OTHER": "Other"
+    },
+    "noCategory": "Choose a document type",
+    "notePlaceholder": "Type a note",
+    "payrollNote": "Attach the payroll summary only, not a sheet with the pay of each person",
+    "size": {
+      "kb": "{{size}} KB",
+      "mb": "{{size}} MB"
+    },
+    "fileAndSize": "{{name}} · {{size}}",
+    "uploadedBy": "{{name}}, {{day}}",
+    "keptForGood": "For good",
+    "retentionOf": "Kept until: {{retention}}",
+    "heldBy": "Attached to {{total}} records",
+    "hiddenRecords": "and {{total}} records you may not view",
+    "draftEntry": "Draft entry of {{day}}",
+    "download": "Download",
+    "downloadOf": "Download {{name}}",
+    "edit": "Edit",
+    "editOf": "Edit the details of {{name}}",
+    "saveFailed": "The file details were not saved",
+    "remove": "Take off",
+    "removeOf": "Take off {{name}}",
+    "removeTitle": "Take the file off the partner",
+    "removeDescription": "Take {{name}} off this partner? The file stays in the file store",
+    "removing": "Taking off…",
+    "removeFailed": "The file was not taken off",
+    "add": {
+      "title": "Add files",
+      "description": "Choose a document type for each file, with a note if needed",
+      "file": "File",
+      "choose": "Choose files",
+      "drop": "Remove",
+      "dropOf": "Remove {{name}}",
+      "sending": "Uploading the file…",
+      "submit": "Upload",
+      "submitting": "Processing…"
+    },
+    "duplicate": {
+      "title": "The file is already in the file store",
+      "description": "The file has the same content as {{name}}, uploaded on {{day}}",
+      "heldBy": "Attached to:",
+      "skip": "Skip this file",
+      "upload": "Upload anyway",
+      "reuse": "Use the existing file"
+    },
+    "error": {
+      "tooLarge": "{{name}} is larger than {{size}} MB. Make it smaller, split it into several files or choose another file",
+      "repeated": "{{kept}} and {{name}} have the same content. Only {{kept}} is uploaded",
+      "alreadyAttached": "This file is already attached. Choose another file",
+      "notStored": "The file was not uploaded. Try again"
+    }
+  },
   "history": {
     "title": "Change history",
     "note": "From the access log, newest first",
@@ -860,12 +946,16 @@
       "CREATE": "Add",
       "UPDATE": "Edit",
       "DELETE": "Delete",
-      "MERGE": "Merge"
+      "MERGE": "Merge",
+      "ATTACH_FILE": "Attach a file",
+      "UPDATE_FILE": "Edit a file",
+      "DETACH_FILE": "Take off a file"
     },
     "subject": {
       "BANK_ACCOUNT": "Bank account {{name}}",
       "ALIAS": "Other name {{name}}",
-      "COMPANY_SETTING": "Settings at {{company}}"
+      "COMPANY_SETTING": "Settings at {{company}}",
+      "ATTACHMENT": "Attachment: {{name}}"
     },
     "created": "Partner added, source {{source}}",
     "mergedIn": "{{partner}} merged into this partner",

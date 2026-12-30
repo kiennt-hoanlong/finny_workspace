@@ -12,7 +12,7 @@ const VALUE: ApiPropertyOptions = {
   oneOf: [{ type: 'string' }, { type: 'boolean' }],
   nullable: true,
   description:
-    'A related record by its name as it is now; a number of a person by its last 4 digits; a kind, a source and a status as their enum. Null: empty',
+    'A related record by its name as it is now; a number of a person by its last 4 digits; a kind, a source, a status and the category of a file as their enum. Null: empty',
 };
 
 /** A field that changed (table "Trường", "Trước", "Sau" of UC 4.3). */
@@ -47,7 +47,8 @@ export class PartnerHistoryEntryResponseDto implements IPartnerHistoryEntry {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'The number of the bank account, or the alias; null for the others',
+    description:
+      'The number of the bank account, the alias, or the name of the file; null for the others',
   })
   subjectName!: string | null;
 
