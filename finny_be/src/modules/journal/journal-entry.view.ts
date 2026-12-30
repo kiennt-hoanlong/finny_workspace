@@ -10,6 +10,7 @@ import {
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
+import { toIndicatorRef } from './cash-flow-line.rules';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
 import { isCostDeductible } from './journal-deductible.rules';
 import { maskEntryDescription, maskPayrollLines } from './journal-payroll.rules';
@@ -272,7 +273,7 @@ const toCashFlowLine = (row: TEntryViewRow['cashFlowLines'][number]): ICashFlowL
   amount: row.amount.toNumber(),
   contraAccountText: row.contraAccountText,
   classification: row.classification,
-  indicator: toCodedRef(row.indicator),
+  indicator: row.indicator && toIndicatorRef(row.indicator),
   source: row.source,
 });
 

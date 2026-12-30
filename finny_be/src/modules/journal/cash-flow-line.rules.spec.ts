@@ -18,6 +18,7 @@ import {
   oppositeDirection,
   readCashFlowSources,
   TCashFlowSource,
+  toIndicatorRef,
 } from './cash-flow-line.rules';
 
 const facts = (overrides: Partial<ICashFlowEditFacts>): ICashFlowEditFacts => ({
@@ -73,6 +74,15 @@ describe('findCashFlowEditRefusal (data-design 5.7)', () => {
   it('offers no line of an inactive company', () => {
     expect(canEditCashFlowLine({ ...facts({}), companyIsActive: true })).toBe(true);
     expect(canEditCashFlowLine({ ...facts({}), companyIsActive: false })).toBe(false);
+  });
+});
+
+describe('toIndicatorRef', () => {
+  it('leaves out the number the line has on the printed statement', () => {
+    const line = { id: 'b03-02', code: '02', name: '2. Tiền chi trả cho người cung cấp' };
+    expect(toIndicatorRef(line)).toEqual({ ...line, name: 'Tiền chi trả cho người cung cấp' });
+    const opening = { id: 'b03-60', code: '60', name: 'Tiền và tương đương tiền đầu kỳ' };
+    expect(toIndicatorRef(opening)).toEqual(opening);
   });
 });
 

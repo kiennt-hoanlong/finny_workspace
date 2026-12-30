@@ -34,6 +34,7 @@ import {
   isInternalPartner,
   oppositeDirection,
   TCashFlowSource,
+  toIndicatorRef,
 } from './cash-flow-line.rules';
 import { CASH_FLOW_SOURCE_LINE_SELECT, toCashFlowSourceLine } from './cash-flow-source-line';
 import {
@@ -250,10 +251,7 @@ export class JournalCashFlowService {
         amount: group.amount,
         contraAccountText: group.contraAccountText,
         classification: group.classification,
-        indicator:
-          indicator === undefined
-            ? null
-            : { id: indicator.id, code: indicator.code, name: indicator.name },
+        indicator: indicator === undefined ? null : toIndicatorRef(indicator),
         source: group.source,
       };
     });
