@@ -67,7 +67,7 @@
     "statusFilter": "Trạng thái",
     "filterValue": "{{label}}: {{value}}",
     "all": "Tất cả",
-    "empty": "Chưa có đề nghị nào",
+    "empty": "Hồ sơ chưa có đề nghị nào",
     "noMatch": "Không tìm thấy kết quả phù hợp",
     "missingFile": "Thiếu tệp",
     "submittedAt": "Ngày gửi",

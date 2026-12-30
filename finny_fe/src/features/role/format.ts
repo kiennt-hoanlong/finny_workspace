@@ -1,7 +1,6 @@
 import {
   composePermissionCode,
   EApiErrorCode,
-  ECompanyRole,
   EPermissionAction,
   hasCell,
   ROLE_SEEDED_DESCRIPTIONS,
@@ -12,27 +11,16 @@ import { formatVnDate, formatVnMomentText, hasErrorCode, isApiError } from '@/li
 
 import { MATRIX_ACTIONS } from './config';
 
-import type { EAuditModule, IRoleCellChange, IRoleMatrixCell, IRoleOption } from '@finny/shared';
+import type { EAuditModule, ECompanyRole, IRoleCellChange, IRoleMatrixCell } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
 import type { TCellChanges, TCellKey } from './types';
 
 /**
- * Refusals the design has no sentence for yet (plan.md, "Chờ design"): the dialog says nothing
- * of them, as the owner decided.
+ * Refusals of the matrix the design has no sentence for yet (plan.md, "Chờ design"): the dialog says
+ * nothing of them, as the owner decided. Those of UC 4.9 have theirs in `change-format.ts`.
  */
 const REFUSALS_WITHOUT_DESIGN: EApiErrorCode[] = [
-  EApiErrorCode.RoleAlreadyAssigned,
-  EApiErrorCode.RolePairForbidden,
-  EApiErrorCode.AdministratorExtraRoleForbidden,
-  EApiErrorCode.AdministratorExtraRoleNeedsDualRoles,
-  EApiErrorCode.DualRoleConfirmationRequired,
-  EApiErrorCode.RoleSelfAssignment,
-  EApiErrorCode.CeoRoleNotAssignable,
-  EApiErrorCode.LastHolder,
-  EApiErrorCode.RoleHolderIsChiefAccountant,
-  EApiErrorCode.DepartmentHeadConfirmationRequired,
-  EApiErrorCode.RoleNotAssigned,
   EApiErrorCode.RoleChanged,
   EApiErrorCode.ViewCellRequired,
   EApiErrorCode.CellHardLocked,
@@ -99,35 +87,6 @@ export const formatRoleDate = (iso: string): string => formatVnDate(new Date(iso
 const LIST_SEPARATOR = ', ';
 
 export const joinNames = (names: readonly string[]): string => names.join(LIST_SEPARATOR);
-
-const ACCOUNTING_ROLES: readonly ECompanyRole[] = [
-  ECompanyRole.Accountant,
-  ECompanyRole.ChiefAccountant,
-];
-
-/**
- * The roles of a dual-role question (3d): the accounting roles it names, and Cashier. `null` for
- * the administrator's question (3g), which has no design yet.
- */
-export const findDualRolePair = (
-  error: unknown,
-  options: IRoleOption[],
-  sayRole: (role: ECompanyRole) => string,
-): { accounting: string; cashier: string } | null => {
-  if (!hasErrorCode(error, EApiErrorCode.DualRoleConfirmationRequired)) return null;
-  const mentions = getErrorMentions(error);
-  const accounting = mentions.flatMap((name) =>
-    options.flatMap((option) =>
-      option.name === name && ACCOUNTING_ROLES.includes(option.role) ? [option.role] : [],
-    ),
-  );
-  const isAccountingPair = mentions.length > 0 && accounting.length === mentions.length;
-  if (!isAccountingPair || !options.some(({ role }) => role === ECompanyRole.Cashier)) return null;
-  return {
-    accounting: joinNames(accounting.map(sayRole)),
-    cashier: sayRole(ECompanyRole.Cashier),
-  };
-};
 
 export const composeCellKey = (module: EAuditModule, action: EPermissionAction): TCellKey =>
   composePermissionCode(module, action);

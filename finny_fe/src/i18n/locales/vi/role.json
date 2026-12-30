@@ -52,7 +52,8 @@
     "remove": "Gỡ",
     "removeLabel": "Gỡ vai trò {{role}}",
     "assign": "Gán vai trò",
-    "selfAssign": "Bạn không tự gán vai trò cho chính mình được. Hãy nhờ quản trị viên khác"
+    "selfAssign": "Bạn không tự gán vai trò cho chính mình được. Hãy nhờ quản trị viên khác",
+    "administratorExtras": "Quản trị viên chỉ được giữ thêm Quản lý và Người lập phiếu"
   },
   "assign": {
     "title": "Gán vai trò tại {{company}}",
@@ -63,27 +64,63 @@
     "block": {
       "ASSIGNED": "Đã gán",
       "FORBIDDEN_PAIR": "Cặp vai trò bị cấm",
-      "CEO": "Không gán trên màn hình"
+      "CEO": "Không gán trên màn hình",
+      "EMPLOYEE_NOT_LINKED": "Chưa nối hồ sơ nhân viên"
     },
     "cancel": "Hủy",
     "save": "Lưu",
     "resigned": "{{name}} đã có ngày nghỉ việc {{date}} tại {{company}}. Hãy hủy ngày nghỉ việc hoặc chờ người này làm việc lại rồi mới gán vai trò",
     "notSaved": "Chưa lưu vai trò nào.",
-    "done": "Đã gán vai trò {{roles}} cho {{name}} tại {{company}}",
-    "doneDetail": "Người này đã bị đăng xuất khỏi mọi thiết bị; lần đăng nhập sau dùng vai trò mới.",
+    "done": "Đã gán vai trò {{roles}} cho {{name}} tại {{company}}. Người này đã bị đăng xuất khỏi mọi thiết bị",
     "dualRole": {
       "title": "Được kiêm nhiệm",
-      "question": "Pháp nhân này được phép cho một người giữ cả hai việc {{accounting}} và {{cashier}}, vì công ty nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Vẫn gán?",
+      "question": "Pháp nhân này được phép cho một người giữ cả hai việc {{accounting}} và {{cashier}}, vì pháp nhân nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Người này sẽ bị đăng xuất khỏi mọi thiết bị. Vẫn gán?",
       "cancel": "Không",
-      "confirm": "Vẫn gán"
+      "confirm": "Vẫn gán",
+      "administratorQuestion": "Pháp nhân này được phép cho quản trị viên giữ thêm việc {{roles}}, vì pháp nhân nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Người này sẽ bị đăng xuất khỏi mọi thiết bị. Vẫn gán?"
+    },
+    "error": {
+      "assigned": "Vai trò {{role}} đã được gán cho {{name}} tại {{company}}. Hãy tải lại trang",
+      "pairWithDirector": "Không gán được vì một người không được vừa là {{accounting}} vừa là {{other}} (kiểm soát nội bộ của Finny). Hãy chọn vai trò khác",
+      "pairWithCashier": "Không gán được vì một người không được vừa là {{accounting}} vừa là {{other}} (Luật Kế toán). Hãy chọn vai trò khác",
+      "administratorExtra": "Không gán được vì quản trị viên chỉ được giữ thêm Quản lý và Người lập phiếu. Hãy chọn vai trò khác",
+      "notDualRole": "Pháp nhân này chưa đánh dấu Được kiêm nhiệm. Quản trị viên chỉ được giữ thêm vai trò Quản lý và Người lập phiếu khi pháp nhân đã đánh dấu. Hãy chọn vai trò khác",
+      "director": "Quản trị viên không gán được vai trò Tổng giám đốc. Hãy báo Tổng giám đốc Hoàn Long ký văn bản để đội phát triển gán",
+      "locked": "Tài khoản này đã bị khóa nên không gán được vai trò. Hãy mở khóa trước",
+      "noEmployeeRecord": "Tài khoản này chưa nối hồ sơ nhân viên nào. Hãy nhờ bộ phận Nhân sự thêm hoặc nối hồ sơ trước khi gán vai trò {{roles}}",
+      "failed": "Gán vai trò không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
     }
   },
   "remove": {
     "title": "Gỡ vai trò",
     "deed": "Gỡ vai trò {{role}}",
-    "question": "Gỡ vai trò {{role}} của {{name}} tại {{company}}? Người này sẽ bị đăng xuất khỏi mọi thiết bị",
-    "submit": "Gỡ",
-    "done": "Đã gỡ vai trò {{role}} của {{name}} tại {{company}}"
+    "question": {
+      "plain": {
+        "other": "Gỡ vai trò {{role}} của {{name}} tại {{company}}? Người này sẽ bị đăng xuất khỏi mọi thiết bị",
+        "own": "Gỡ vai trò {{role}} của {{name}} tại {{company}}? Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Tiếp tục?"
+      },
+      "head": {
+        "other": "{{name}} đang là trưởng phòng của {{departments}}. Sau khi gỡ, phiếu mới của các phòng ban này do Tổng giám đốc duyệt; phiếu đang chờ người này duyệt cần Tổng giám đốc chuyển người duyệt. Người này sẽ bị đăng xuất khỏi mọi thiết bị. Vẫn gỡ?",
+        "own": "{{name}} đang là trưởng phòng của {{departments}}. Sau khi gỡ, phiếu mới của các phòng ban này do Tổng giám đốc duyệt; phiếu đang chờ người này duyệt cần Tổng giám đốc chuyển người duyệt. Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Vẫn gỡ?"
+      }
+    },
+    "submit": {
+      "plain": {
+        "other": "Gỡ",
+        "own": "Đồng ý"
+      },
+      "head": {
+        "other": "Vẫn gỡ",
+        "own": "Vẫn gỡ"
+      }
+    },
+    "done": "Đã gỡ vai trò {{role}} của {{name}} tại {{company}}",
+    "error": {
+      "lastAdministrator": "{{name}} là quản trị viên duy nhất của {{company}}. Hãy gán vai trò Quản trị cho người khác trước khi gỡ",
+      "lastDirector": "Đây là người giữ vai trò Tổng giám đốc đang hoạt động cuối cùng của pháp nhân. Hãy nhờ đội phát triển gán vai trò Tổng giám đốc cho người khác theo văn bản trước",
+      "chiefAccountant": "{{name}} đang là kế toán trưởng của {{company}}. Hãy chọn kế toán trưởng khác ở màn hình Khai báo pháp nhân trước khi gỡ vai trò",
+      "failed": "Gỡ vai trò không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
+    }
   },
   "endSessions": {
     "action": "Kết thúc tất cả phiên",

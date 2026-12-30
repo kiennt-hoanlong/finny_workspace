@@ -3,6 +3,7 @@ import {
   canOpenDocument,
   checkPayrollRequestFields,
   chooseConfirmer,
+  findRecentLinkChange,
   IConfirmerFacts,
   isMissingFile,
   isUsualConfirmer,
@@ -382,5 +383,22 @@ describe('isMissingFile (QT-44.2 f, TASK-1489)', () => {
     const employee = { personalDataErasedAt: new Date('2038-01-01T00:00:00Z') };
 
     expect(isMissingFile({ documentId: null, employee })).toBe(false);
+  });
+});
+
+describe('findRecentLinkChange (QT-44.7b f, TASK-1498)', () => {
+  const now = new Date('2027-04-05T02:15:00Z');
+
+  it('gives a change of the last 90 days, the first moment of them included', () => {
+    const today = new Date('2027-04-05T02:00:00Z');
+    const oldest = new Date('2027-01-05T02:15:00Z');
+
+    expect(findRecentLinkChange(today, now)).toEqual(today);
+    expect(findRecentLinkChange(oldest, now)).toEqual(oldest);
+  });
+
+  it('gives nothing for an older change, nor for a record whose account never changed', () => {
+    expect(findRecentLinkChange(new Date('2027-01-05T02:14:59Z'), now)).toBeNull();
+    expect(findRecentLinkChange(null, now)).toBeNull();
   });
 });

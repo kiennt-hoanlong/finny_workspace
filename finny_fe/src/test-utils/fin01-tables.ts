@@ -373,7 +373,7 @@ const FORMS: Omit<IAppForm, 'permissions'>[] = [
   {
     // TC-08 H54.
     name: 'Gán vai trò',
-    files: ['role/components/assign-roles-dialog.tsx'],
+    files: ['role/use-assign-roles-form.ts'],
     route: `/system/users/${userDetailFixture.id}`,
     open: async () => press('Gán vai trò'),
     change: async (form) =>

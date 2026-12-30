@@ -109,12 +109,12 @@ export const payrollApprovalFixture: IPayrollApproval = {
   current: {
     bank: { id: 'bank-vcb', code: 'VCB', name: 'Vietcombank' },
     accountNo: '*********6543',
-    holder: 'PHAM THI LAN',
+    holder: 'DANG THU TRANG',
   },
   proposed: {
     bank: { id: 'bank-tcb', code: 'TCB', name: 'Techcombank' },
     accountNo: '1903456789012',
-    holder: 'PHAM THI LAN',
+    holder: 'DANG THU TRANG',
   },
   reason: 'Đổi sang ngân hàng gần nhà',
   submittedBy: 'Đặng Thu Trang',
@@ -122,5 +122,6 @@ export const payrollApprovalFixture: IPayrollApproval = {
   documentName: 'Giay-xac-nhan-TK.pdf',
   isMissingFile: false,
   inUseBy: null,
+  linkChangedAt: null,
   isOwnerLocked: false,
 };

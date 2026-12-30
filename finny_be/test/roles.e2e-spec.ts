@@ -10,6 +10,7 @@ import {
   EPermissionAction,
   ERecordHistoryChange,
   ERecordHistoryField,
+  ERoleOptionBlock,
 } from '@finny/shared';
 import { CompanyRole, OutboxStatus, SessionEndReason, UserStatus } from '@prisma/client';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
@@ -20,6 +21,7 @@ import { NotificationsService } from '../src/modules/notifications/notifications
 import {
   allow,
   createCompany,
+  createEmployee,
   grantRole,
   IGroup,
   ISession,
@@ -31,6 +33,7 @@ import {
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import {
+  companyRolesListSchema,
   recordHistoryPageSchema,
   roleMatrixPageSchema,
   roleMatrixSavedSchema,
@@ -209,6 +212,62 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
 
       expect(reply.code).toBe(EApiErrorCode.RoleHolderResigned);
       expect(reply.body).toMatchObject({ mentions: ['2027-01-20', 'Mindra'] });
+    });
+
+    describe('an account linked to no working employee record (3j, QT-45.1 e, TASK-1506)', () => {
+      const unlink = (userId: string) =>
+        app.prisma.employee.updateMany({ where: { userId }, data: { userId: null } });
+      const send = (roles: ECompanyRole[]) =>
+        app.api.post(rolesUrl(group.people.qcHead.id, group.mindra.id), {
+          token: qt.token,
+          companyId: qt.companyId,
+          body: { roles },
+        });
+      const optionsAtMindra = async () => {
+        const reply = await app.api.get(`/users/${group.people.qcHead.id}/company-roles`, {
+          token: qt.token,
+          companyId: qt.companyId,
+        });
+        const blocks = companyRolesListSchema.parse(reply.data);
+        return blocks.find(({ companyId }) => companyId === group.mindra.id)?.options ?? [];
+      };
+      const greyed = async () =>
+        (await optionsAtMindra())
+          .filter(({ block }) => block === ERoleOptionBlock.EmployeeNotLinked)
+          .map(({ role }) => role);
+
+      it('is refused the four roles before any password, the whole save with them', async () => {
+        const qc = group.people.qcHead;
+        await unlink(qc.id);
+
+        const reply = await send([ECompanyRole.ReportViewer, ECompanyRole.Hr]);
+
+        expect(reply.status).toBe(409);
+        expect(reply.code).toBe(EApiErrorCode.RoleNeedsEmployeeRecord);
+        expect(reply.body).toMatchObject({ mentions: ['Nhân sự'] });
+        expect(await holds(qc.id, group.mindra.id, CompanyRole.REPORT_VIEWER)).toBe(false);
+        expect(await greyed()).toEqual([
+          ECompanyRole.Accountant,
+          ECompanyRole.ChiefAccountant,
+          ECompanyRole.Cashier,
+          ECompanyRole.Hr,
+        ]);
+        // Someone from outside may still view the figures (QT-02 d).
+        expect((await send([ECompanyRole.ReportViewer])).code).toBe(
+          EApiErrorCode.PasswordConfirmationRequired,
+        );
+      });
+
+      it('may hold them with a working record at another company of the group', async () => {
+        const qc = group.people.qcHead;
+        await unlink(qc.id);
+        await createEmployee(app, qc.id, group.hoanLong.id);
+
+        expect((await send([ECompanyRole.Hr])).code).toBe(
+          EApiErrorCode.PasswordConfirmationRequired,
+        );
+        expect(await greyed()).toEqual([]);
+      });
     });
 
     it('refuses a role to a locked account (QT-11a d)', async () => {
@@ -423,6 +482,22 @@ describe('FIN-01 UC 4.9 and 4.11: roles and the permission matrix', () => {
         where: { userId: qc.id, endReason: SessionEndReason.ROLE_CHANGED },
       });
       expect(ended).toBe(1);
+    });
+
+    it('asks again before a department head stops being Manager, then removes it once confirmed (G2d, E14, TASK-1510)', async () => {
+      const qc = group.people.qcHead;
+      const url = removeUrl(qc.id, group.mindra.id, ECompanyRole.Manager);
+      const caller = { token: qt.token, companyId: qt.companyId };
+
+      const first = await app.api.delete(url, caller);
+      expect(first.status).toBe(409);
+      expect(first.code).toBe(EApiErrorCode.DepartmentHeadConfirmationRequired);
+      expect(first.body).toMatchObject({ mentions: ['Bộ phận QC'] });
+      expect(await holds(qc.id, group.mindra.id, CompanyRole.MANAGER)).toBe(true);
+
+      const second = await app.api.delete(`${url}?isDepartmentHeadConfirmed=true`, caller);
+      expect(second.status).toBe(204);
+      expect(await holds(qc.id, group.mindra.id, CompanyRole.MANAGER)).toBe(false);
     });
 
     it('refuses to remove the last active administrator of a company (G1b, R09)', async () => {

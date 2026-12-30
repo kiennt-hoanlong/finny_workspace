@@ -25,4 +25,10 @@ describe('payroll requests read from the backend of the release before (docs/ope
       false,
     ]);
   });
+
+  it('reads an approval without the last change of the linked account as having none (TASK-1498)', () => {
+    const { linkChangedAt: _linkChangedAt, ...older } = payrollApprovalFixture;
+
+    expect(payrollApprovalSchema.parse(older).linkChangedAt).toBeNull();
+  });
 });

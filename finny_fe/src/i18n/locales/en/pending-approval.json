@@ -15,7 +15,7 @@
   "filterKind": "Kind",
   "filterCompany": "Legal entity",
   "menuCount": "Requests waiting for me ({{count}})",
-  "noMatch": "No rows match the search and filters",
+  "noMatch": "No matching results",
   "missingFile": "File missing",
   "filterAll": "All",
   "kindName": {

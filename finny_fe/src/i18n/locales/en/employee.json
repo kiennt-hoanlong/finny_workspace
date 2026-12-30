@@ -112,8 +112,7 @@
     "CEO": "CEO"
   },
   "requests": {
-    "title": "Payroll account requests",
-    "empty": "No requests yet"
+    "title": "Payroll account requests"
   },
   "form": {
     "createTitle": "Add employee",
@@ -201,7 +200,9 @@
     "submittedBy": "Sent by",
     "reason": "Reason",
     "document": "Bank document",
+    "holderDiffers": "Note: the account holder is not named as the employee on the record",
     "inUse": "Note: the new account number is the payroll account of {{code}} at {{company}}",
+    "linkChanged": "Note: the user account linked to this record was last changed at {{time}}",
     "checkTitle": "Check it against the bank document the employee gave",
     "checkDetail": "Confirm asks for your password again. Reject needs a reason.",
     "rejectReason": "Reason",

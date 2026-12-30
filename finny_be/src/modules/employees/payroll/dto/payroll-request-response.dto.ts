@@ -188,6 +188,15 @@ export class PayrollApprovalResponseDto implements IPayrollApproval {
   })
   inUseBy!: PayrollAccountUserResponseDto | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'QT-44.7b f: when the account linked to the record was last changed or removed, in the last 90 days',
+  })
+  linkChangedAt!: string | null;
+
   @ApiProperty({ description: 'D3g: only "Từ chối" is left' })
   isOwnerLocked!: boolean;
 }

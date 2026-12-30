@@ -65,6 +65,10 @@ export const PASSWORD_REFUSAL_CODES: EApiErrorCode[] = [
   ...LOCK_CODES,
 ];
 
+/** Whether a failure is about the password typed again: another one, or a later try, may pass. */
+export const isPasswordRefusal = (error: unknown): boolean =>
+  hasErrorCode(error, ...PASSWORD_REFUSAL_CODES, EApiErrorCode.PasswordConfirmationRequired);
+
 /** What the dialog that asks for the password again says about a refusal (FIN-01 UC 4.2, 2f). */
 export const getPasswordConfirmationErrorText = (
   error: unknown,

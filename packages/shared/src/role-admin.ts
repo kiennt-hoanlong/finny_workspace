@@ -1,4 +1,5 @@
 import { EAuditModule } from './audit-log';
+import type { IRoleConflict } from './role-conflict';
 import {
   composePermissionCode,
   ECompanyRole,
@@ -324,11 +325,13 @@ export interface IAssignedRole {
   canRemove: boolean;
 }
 
-/** Why a role is greyed out in the "Gán vai trò" dialog (3a, 3b, 3h). */
+/** Why a role is greyed out in the "Gán vai trò" dialog (3a, 3b, 3h, 3j). */
 export const ERoleOptionBlock = {
   Assigned: 'ASSIGNED',
   ForbiddenPair: 'FORBIDDEN_PAIR',
   Ceo: 'CEO',
+  /** The account has no working employee record, which the role needs (QT-45.1 e). */
+  EmployeeNotLinked: 'EMPLOYEE_NOT_LINKED',
 } as const;
 
 export type ERoleOptionBlock = (typeof ERoleOptionBlock)[keyof typeof ERoleOptionBlock];
@@ -337,6 +340,11 @@ export interface IRoleOption {
   role: ECompanyRole;
   name: string;
   block: ERoleOptionBlock | null;
+  /**
+   * What choosing this role alone meets, counting the roles held at every company; `null` when it is
+   * free or greyed out. The dialog adds what the roles chosen with it meet (`findRoleConflict`).
+   */
+  conflict: IRoleConflict | null;
 }
 
 /** Why a company block has no "Gán vai trò" button (3e, 3f, and the missing cell). */

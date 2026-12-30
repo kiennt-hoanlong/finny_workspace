@@ -112,8 +112,7 @@
     "CEO": "Tổng giám đốc"
   },
   "requests": {
-    "title": "Đề nghị đổi tài khoản nhận lương",
-    "empty": "Chưa có đề nghị nào"
+    "title": "Đề nghị đổi tài khoản nhận lương"
   },
   "form": {
     "createTitle": "Thêm nhân viên",
@@ -201,7 +200,9 @@
     "submittedBy": "Người gửi",
     "reason": "Lý do đổi",
     "document": "Giấy tờ ngân hàng",
+    "holderDiffers": "Lưu ý: tên chủ tài khoản khác họ tên nhân viên trên hồ sơ",
     "inUse": "Lưu ý: số tài khoản mới đang là tài khoản nhận lương của {{code}} tại {{company}}",
+    "linkChanged": "Lưu ý: hồ sơ này vừa đổi tài khoản người dùng nối lúc {{time}}",
     "checkTitle": "Hãy đối chiếu với giấy tờ ngân hàng nhân viên đưa",
     "checkDetail": "Bấm Xác nhận sẽ hỏi lại mật khẩu. Bấm Từ chối phải nhập lý do.",
     "rejectReason": "Lý do",

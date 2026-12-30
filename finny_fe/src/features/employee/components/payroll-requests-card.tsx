@@ -39,9 +39,9 @@ export const PayrollRequestsCard = ({ employeeId }: { employeeId: string }) => {
     if (rows.length > 0) return <PayrollRequestsTable rows={rows} />;
     return (
       <p className={cn(styles.empty, 'mindra-text-sm-regular')}>
-        {isPayrollRequestFiltered(filter)
-          ? t('requests.noMatch', { ns: 'payrollRequest' })
-          : t('requests.empty')}
+        {t(isPayrollRequestFiltered(filter) ? 'requests.noMatch' : 'requests.empty', {
+          ns: 'payrollRequest',
+        })}
       </p>
     );
   };

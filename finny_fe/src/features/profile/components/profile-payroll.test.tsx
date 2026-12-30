@@ -160,7 +160,7 @@ describe('the payroll account block of "Hồ sơ của tôi" (UC 4.2 H1a, H1b)',
 
     expect(buttonNames()).toEqual(['Đề nghị đổi', 'Đề nghị bỏ']);
     expect(card().getByText('*********6543')).toBeInTheDocument();
-    expect(await card().findByText('Chưa có đề nghị nào')).toBeInTheDocument();
+    expect(await card().findByText('Hồ sơ chưa có đề nghị nào')).toBeInTheDocument();
     expect(card().queryByText(/hãy đưa giấy tờ ngân hàng cho bộ phận Nhân sự/)).toBeNull();
   });
 

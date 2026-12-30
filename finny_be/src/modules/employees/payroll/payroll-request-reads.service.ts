@@ -37,7 +37,12 @@ import {
   findOwnerIds,
   MISSING_FILE_WHERE,
 } from './payroll-request-store';
-import { canOpenDocument, isMissingFile, resolveConfirmers } from './payroll-request.rules';
+import {
+  canOpenDocument,
+  findRecentLinkChange,
+  isMissingFile,
+  resolveConfirmers,
+} from './payroll-request.rules';
 
 /** What reading a request leaves in the audit log: no change, a look at full numbers. */
 const lookedAt = (
@@ -320,6 +325,9 @@ export class PayrollRequestReadsService {
       documentName: full.document?.fileName ?? '',
       isMissingFile: isMissingFile(request),
       inUseBy: inUse && { code: inUse.code, companyName: displayCompanyName(inUse.company) },
+      linkChangedAt:
+        findRecentLinkChange(request.employee.formerUserUnlinkedAt, new Date())?.toISOString() ??
+        null,
       isOwnerLocked: isOwnerLocked(request),
     };
   }
