@@ -22,8 +22,14 @@ import { IPostingPeriod } from './ledger-catalog.service';
 
 const { Error: ERROR, Warning: WARNING } = EJournalIssueSeverity;
 
-const year = { id: 'fy-2027', year: 2027, isOpen: true, statementsIssuedOn: null };
-const nextYear = { ...year, id: 'fy-2028', year: 2028 };
+const year = {
+  id: 'fy-2027',
+  year: 2027,
+  endDate: '2027-12-31',
+  isOpen: true,
+  statementsIssuedOn: null,
+};
+const nextYear = { ...year, id: 'fy-2028', year: 2028, endDate: '2028-12-31' };
 
 const periodOf = (month: number, isOpen = true, fiscalYear = year): IPostingPeriod => {
   const mm = String(month).padStart(2, '0');
@@ -85,6 +91,34 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
           },
         ],
         [{ code: EJournalBlockerCode.HasSourceDocument, severity: ERROR }],
+      ]);
+    });
+
+    it('does not mind the financial statements of a year entered after the fact (UC 4.16)', () => {
+      const issuedIn = (over: Partial<IPostingPeriod['fiscalYear']>, isOpen = true) =>
+        facts({
+          period: {
+            ...january,
+            isOpen,
+            fiscalYear: { ...year, statementsIssuedOn: '2026-03-31', ...over },
+          },
+        });
+      const caughtUp = { id: 'fy-2025', year: 2025, endDate: '2025-12-31' };
+      const last = { id: 'fy-2026', year: 2026, endDate: '2026-12-31' };
+      // From 01/07/2026 to 30/06/2027: it is kept as the work happens from 01/2027 on.
+      const across = { id: 'fy-2026', year: 2026, endDate: '2027-06-30' };
+
+      expect(findAmendBlockers(issuedIn(caughtUp))).toEqual([]);
+      expect(findAmendBlockers(issuedIn(last))).toEqual([]);
+      expect(findAmendBlockers(issuedIn(caughtUp, false))).toEqual([
+        expect.objectContaining({ code: EJournalBlockerCode.PeriodLocked }),
+      ]);
+      expect(findAmendBlockers(issuedIn(across))).toEqual([
+        {
+          code: EJournalBlockerCode.FinancialStatementsIssued,
+          severity: ERROR,
+          params: { fiscalYear: 2026 },
+        },
       ]);
     });
 
