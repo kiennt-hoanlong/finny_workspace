@@ -3,13 +3,17 @@ import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
-import { isForeignKeyViolation, uniqueViolationFields } from '../../database/prisma-errors';
+import {
+  isForeignKeyViolation,
+  isUniqueViolation,
+  uniqueViolationFields,
+} from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { PartnerEntriesService } from '../journal/partner-entries.service';
 import { CreatePartnerBankAccountDto } from './dto/create-partner-bank-account.dto';
 import { UpdatePartnerBankAccountDto } from './dto/update-partner-bank-account.dto';
 import { PartnerAuditService } from './partner-audit.service';
-import { listSameSwiftCodes } from './partner-bank-account.rules';
+import { IBankAccountIdentity, listSameSwiftCodes } from './partner-bank-account.rules';
 import {
   IPartnerBankAccountView,
   ISavedPartnerBankAccountView,
@@ -86,23 +90,26 @@ const foreignBankColumns = async (
 };
 
 /**
- * QT-08: at a foreign bank the SWIFT code and the number tell an account, and a code of 8 characters
- * is the one of 11 that ends in XXX. The unique index knows only the code as it was typed; two
- * accounts added at once meet in the serializable transaction.
+ * QT-08: whether the partner has the account already. The bank and the number tell an account, and at
+ * a foreign bank the SWIFT code and the number, a code of 8 characters being the one of 11 that ends
+ * in XXX.
  */
-const assertForeignAccountFree = async (
+const isAccountTaken = async (
   tx: Prisma.TransactionClient,
   partnerId: string,
-  swiftCode: string,
-  accountNo: string,
-): Promise<void> => {
-  const taken = await tx.partnerBankAccount.findFirst({
-    where: { partnerId, accountNo, foreignSwiftCode: { in: listSameSwiftCodes(swiftCode) } },
+  { bankId, foreignSwiftCode, accountNo }: IBankAccountIdentity,
+): Promise<boolean> => {
+  const account = await tx.partnerBankAccount.findFirst({
+    where: {
+      partnerId,
+      accountNo,
+      ...(foreignSwiftCode === null
+        ? { bankId }
+        : { foreignSwiftCode: { in: listSameSwiftCodes(foreignSwiftCode) } }),
+    },
     select: { id: true },
   });
-  if (taken) {
-    throw accountTakenError();
-  }
+  return account !== null;
 };
 
 /** The default flag leaves the account that had it (QT-07 a). */
@@ -180,12 +187,15 @@ export class PartnerBankAccountsService {
     { isDefault: askedDefault = false, foreignBank, ...fields }: CreatePartnerBankAccountDto,
     context: IAuditContext,
   ): Promise<ISavedPartnerBankAccountView> {
+    const { bankId, accountNo } = fields;
+    const identity = { bankId, accountNo, foreignSwiftCode: foreignBank?.swiftCode ?? null };
     try {
       const { view, noticeIds } = await this.prisma.serializable(async (tx) => {
         const { kind, isForeign } = await this.assertPartnerTakesChanges(tx, partnerId, context);
-        const bank = await foreignBankColumns(tx, fields.bankId, foreignBank, isForeign);
-        if (bank.foreignSwiftCode !== null) {
-          await assertForeignAccountFree(tx, partnerId, bank.foreignSwiftCode, fields.accountNo);
+        const bank = await foreignBankColumns(tx, bankId, foreignBank, isForeign);
+        // The unique index knows only the SWIFT code as it was typed.
+        if (bank.foreignSwiftCode !== null && (await isAccountTaken(tx, partnerId, identity))) {
+          throw accountTakenError();
         }
         const before = await this.audit.readAccounts(tx, partnerId);
         const defaultBeforeId = await findDefaultId(tx, partnerId);
@@ -208,6 +218,12 @@ export class PartnerBankAccountsService {
       this.controlNotices.dispatch(noticeIds);
       return view;
     } catch (error) {
+      // One account added twice at once, to a partner without a default, breaks two rules, and the
+      // database names the one whose index was made first. That the partner has the account is told
+      // before that another one became the default.
+      if (isUniqueViolation(error) && (await isAccountTaken(this.prisma, partnerId, identity))) {
+        throw accountTakenError();
+      }
       throw toAccountWriteError(error);
     }
   }
