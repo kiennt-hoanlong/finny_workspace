@@ -1,4 +1,4 @@
-import { ACCOUNTING_CURRENCY, IMisaExport } from '@finny/shared';
+import { IMisaExport } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { computeEntryChecksum } from './journal-entry-checksum.rules';
@@ -40,7 +40,7 @@ export const READ_STATE_SELECT = {
 
 export type TMisaReadState = Prisma.JournalEntryGetPayload<{ select: typeof READ_STATE_SELECT }>;
 
-const PARTNER_SELECT = { id: true, code: true } satisfies Prisma.PartnerSelect;
+const PARTNER_SELECT = { code: true } satisfies Prisma.PartnerSelect;
 
 const LINES = {
   orderBy: { lineNo: 'asc' },
@@ -160,17 +160,12 @@ export const toPeriodEntry = (row: TExportedEntryRow): IMisaPeriodEntry => {
     lines: content.lines.map((line) => ({
       lineNo: line.lineNo,
       pairNo: line.pairNo,
-      accountId: line.accountId,
       accountCode: line.account.code,
       debit: line.debit.toNumber(),
       credit: line.credit.toNumber(),
       foreignAmount: line.foreignAmount,
       lineExchangeRate: line.lineExchangeRate,
-      partnerId: findKeptPartner(line)?.id ?? null,
       partyCode: pickPartyCode(line),
-      departmentId: line.departmentId,
-      expenseItemId: line.expenseItemId,
-      currencyCode: line.foreignAmount === null ? ACCOUNTING_CURRENCY : content.currencyCode,
       description: line.description,
     })),
   };

@@ -72,7 +72,6 @@ import { MisaExportReaderService } from './misa-export-reader.service';
 import { MisaExportWriterService } from './misa-export-writer.service';
 import { MisaExportsController } from './misa-exports.controller';
 import { MisaExportsService } from './misa-exports.service';
-import { MisaRuleCatalogService } from './misa-rule-catalog.service';
 import { MisaVersionChangesService } from './misa-version-changes.service';
 import { MisaVersionEditService } from './misa-version-edit.service';
 import { MisaVersionFilesService } from './misa-version-files.service';
@@ -176,7 +175,6 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     AccountLedgerService,
     LedgerBalanceTablesService,
     LedgerExportService,
-    MisaRuleCatalogService,
     MisaExportReaderService,
     MisaExportWriterService,
     MisaExportsService,

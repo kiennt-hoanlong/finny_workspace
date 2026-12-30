@@ -79,7 +79,7 @@ Phần đặc tả FIN-02 có nhắc nhưng không làm ở FIN-02, vì không c
 | --- | --- |
 | Bảng bộ đếm số chứng từ (trước gọi là `number_sequences`) và hàm cấp số, kể cả tạo quy tắc đang dùng gợi ý ở lần cấp số đầu tiên | UC 4.17 bước 7, QT-73, QT-74 a đến c |
 | Số thứ tự nối tiếp số đã cấp khi quy tắc cũ và mới đều Không đánh lại | QT-73 d |
-| Xuất Sổ Nhật ký chung sang MISA của FIN-13 còn đổi số hiệu tài khoản theo `misa_mapping_rules` (đặc tả cũ). Đặc tả bản d246e9e giữ số hiệu như trên version MISA và không dùng bảng tra. User chốt không sửa ở story 11 (23/12/2026). Khi FIN-13 sửa xong thì bỏ được bảng `misa_mapping_rules` và hai cột `parentId`, `status` của `misa_accounts` | QT-89 c, QT-27 c; UC 4.6 kiểm thêm 14 |
+| Xuất Sổ Nhật ký chung sang MISA của FIN-13 giữ số hiệu tài khoản như trên version MISA và không còn đọc `misa_mapping_rules` (TASK-1304, TASK-1308). Còn lại: bỏ bảng `misa_mapping_rules`, `misa_export_rules` và hai cột `parentId`, `status` của `misa_accounts` ở một bản phát hành sau, vì bản backend trước còn đọc | QT-89 c, QT-27 c; UC 4.6 kiểm thêm 14 |
 
 ### Chờ màn nhập bút toán nhập bù (FIN-13 4.17)
 

@@ -21,16 +21,11 @@ export class MisaExportBlockerDto implements IMisaExportBlocker {
   @ApiProperty({ enum: Object.values(EMisaExportBlockerCode) })
   code!: EMisaExportBlockerCode;
 
-  @ApiProperty({ type: String, nullable: true, example: '3386' })
-  accountCode!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Always null' })
+  accountCode!: null;
 
-  @ApiProperty({
-    type: String,
-    format: 'date',
-    nullable: true,
-    description: 'With `ACCOUNT_RULE_MISSING`: the first posting date without a rule',
-  })
-  postingDate!: string | null;
+  @ApiProperty({ type: String, format: 'date', nullable: true, description: 'Always null' })
+  postingDate!: null;
 }
 
 export class MisaExportNoticeDto implements IMisaExportNotice {

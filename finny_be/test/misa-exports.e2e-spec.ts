@@ -46,7 +46,6 @@ import {
   addMisaRule,
   dropMisaAccounts,
   misaApi,
-  misaBlockedSchema,
   misaExportCheckSchema,
   misaExportSchema,
   misaNewPartnersSchema,
@@ -55,8 +54,7 @@ import { editOf, misaEntryDetailSchema, misaVersionApi, readOf } from './support
 
 const { View, Create, Update, Delete, Post, AmendPosted, Export } = EPermissionAction;
 const { Fin02 } = EAuditModule;
-const { AccountRuleMissing, AccountMappingUnconfirmed, NoEntries, NothingNew } =
-  EMisaExportBlockerCode;
+const { NoEntries, NothingNew } = EMisaExportBlockerCode;
 
 const MAIN = 'Chứng từ nghiệp vụ khác';
 const COMPARISON = 'Thay đổi so với lần xuất trước';
@@ -264,10 +262,6 @@ describe('Export of the general journal to MISA (e2e)', () => {
     ]);
     chiefMisa = misaApi(app, chief);
     january = { periodId: books.january.id, onlyNew: false };
-    await addMisaRule(app, books.accounts.expense, '6422');
-    await addMisaRule(app, books.accounts.vat, '1331');
-    await addMisaRule(app, books.accounts.payable, '331');
-    await addMisaRule(app, books.accounts.bank, '1121');
   });
 
   afterEach(() => {
@@ -528,8 +522,6 @@ describe('Export of the general journal to MISA (e2e)', () => {
       });
       const advance = await addAccount('141', { requiresEmployee: true, tracksPartner: true });
       const claim = await addAccount('1388', { tracksPartner: true });
-      await addMisaRule(app, advance, '141');
-      await addMisaRule(app, claim, '1388');
       const { songHong, minhAn } = books.partners;
       const both = { employeeId, partnerId: minhAn.id };
       await post([
@@ -563,9 +555,6 @@ describe('Export of the general journal to MISA (e2e)', () => {
       });
       const loss = await addAccount('635', { type: 'EXPENSE' });
       const gain = await addAccount('515', { type: 'REVENUE' });
-      await addMisaRule(app, dollarBank, '1122');
-      await addMisaRule(app, loss, '635');
-      await addMisaRule(app, gain, '515');
       const dollars = (foreignAmount: string) => ({
         foreignAmount,
         rateType: EExchangeRateType.Actual,
@@ -801,11 +790,9 @@ describe('Export of the general journal to MISA (e2e)', () => {
   });
 
   describe('what stops an export', () => {
-    const expectRefused = async (input: IMisaExportInput, code: string) => {
-      const reply = await chiefMisa.create(input);
-      expect(reply).toMatchObject({ status: 422, code });
+    const expectRefused = async (input: IMisaExportInput, code: string): Promise<void> => {
+      expect(await chiefMisa.create(input)).toMatchObject({ status: 422, code });
       expect(await countFiles()).toBe(await app.prisma.misaExport.count());
-      return reply;
     };
 
     it('11a: a period with nothing closed: a draft, a cancelled entry, one left open', async () => {
@@ -826,35 +813,26 @@ describe('Export of the general journal to MISA (e2e)', () => {
       await expectRefused(january, EApiErrorCode.MisaExportNothingToExport);
     });
 
-    it('11c: every account of the closed entries not settled, once, by what it waits for', async () => {
+    it('not an account without a rule of FIN-02, nor one whose rule nobody confirmed (QT-89)', async () => {
       const accrued = await addAccount('3386');
       const investment = await addAccount('221');
       const ended = await addAccount('344');
-      // One without a rule of its own goes by those of the account above it.
-      const child = await addAccount('64278', { parentId: books.accounts.expense.id, level: 2 });
-      await addMisaRule(app, accrued, '3386', { choiceStatus: EMisaChoiceStatus.NotChosen });
-      // UC 4.6 acceptance test 1: a condition alone is no default.
-      await addMisaRule(app, investment, '221', { isDefault: false, currencyCode: 'VND' });
-      await addMisaRule(app, ended, '344', { effectiveTo: day('2027-01-14') });
+      await addMisaRule(app, accrued, '3385', { choiceStatus: EMisaChoiceStatus.NotChosen });
+      await addMisaRule(app, ended, '3441', { effectiveTo: day('2027-01-11') });
       await post(against(accrued, 1_000_000));
-      await post(against(accrued, 2_000_000));
-      await post(against(investment, 1_000_000), { postingDate: '2027-01-20' });
-      await post(against(investment, 1_000_000), { postingDate: '2027-01-15' });
-      await post(against(ended, 1_000_000), { postingDate: '2027-01-14' });
-      await post(against(ended, 1_000_000), { postingDate: '2027-01-15' });
-      await post(against(child, 1_000_000));
+      await post(against(investment, 1_000_000));
+      await post(against(ended, 1_000_000));
       await closeAll();
-      await post(against(await addAccount('335'), 1_000_000));
-      const blockers = [
-        { code: AccountRuleMissing, accountCode: '221', postingDate: '2027-01-15' },
-        { code: AccountMappingUnconfirmed, accountCode: '3386', postingDate: null },
-        { code: AccountRuleMissing, accountCode: '344', postingDate: '2027-01-15' },
-      ];
 
-      expect((await check()).blockers).toEqual(blockers);
-      const reply = await expectRefused(january, EApiErrorCode.MisaExportBlocked);
-      expect(misaBlockedSchema.parse(reply.body).details).toEqual(blockers);
-      expect(await app.prisma.misaExport.count()).toBe(0);
+      expect((await check()).blockers).toEqual([]);
+      const { main } = await readFile(await exportAs(chief));
+
+      // The accounts of the MISA version, not those of the rules.
+      expect(main.map((row) => [row[COLUMN.debit], row[COLUMN.credit]])).toEqual([
+        ['3386', '133'],
+        ['221', '133'],
+        ['344', '133'],
+      ]);
     });
 
     it('11d: only new entries asked for, and none of the closed ones is', async () => {
@@ -1163,20 +1141,6 @@ describe('Export of the general journal to MISA (e2e)', () => {
         expect((await readFile(made)).main.map((row) => row[COLUMN.amount])).toEqual([1_200_000]);
       },
     );
-
-    it('refuses with MISA_EXPORT_STALE when a rule changed after the reading', async () => {
-      await post(serviceLines(1_000_000));
-      await closeAll();
-      duringNextExport(() =>
-        addMisaRule(app, books.accounts.expense, '6421', { companyId: books.company.id }),
-      );
-
-      expect(await chiefMisa.create(january)).toMatchObject({
-        status: 409,
-        code: EApiErrorCode.MisaExportStale,
-      });
-      expect(await app.prisma.misaExport.count()).toBe(0);
-    });
 
     it('answers the same export to the same Idempotency-Key, one after the other and at once', async () => {
       await post(serviceLines(1_000_000));

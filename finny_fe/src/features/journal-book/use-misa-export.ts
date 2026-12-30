@@ -53,24 +53,13 @@ export const useMisaExport = (onDone: (made: IMisaExport) => void) => {
     );
   };
 
-  // The books changed after the check: what a new check finds is shown, nothing is made.
-  const recheck = (input: IMisaExportInput): void => {
-    check.mutate(input, {
-      onSuccess: (result) => {
-        setStep(stepOfMisaCheck(result, input) ?? MISA_FORM_STEP);
-      },
-      onError: showError,
-    });
-  };
-
   const make = (input: IMisaExportInput): void => {
     create.mutate(input, {
       onSuccess: save,
       onError: (error) => {
         const { periodId } = input;
         const { NoEntries, NothingNew } = EMisaExportBlockerCode;
-        if (hasErrorCode(error, EApiErrorCode.MisaExportBlocked)) recheck(input);
-        else if (hasErrorCode(error, EApiErrorCode.MisaExportNothingToExport)) {
+        if (hasErrorCode(error, EApiErrorCode.MisaExportNothingToExport)) {
           setStep(nothingFoundStep({ code: NoEntries, periodId }));
         } else if (hasErrorCode(error, EApiErrorCode.MisaExportNothingNew)) {
           setStep(nothingFoundStep({ code: NothingNew, periodId }));

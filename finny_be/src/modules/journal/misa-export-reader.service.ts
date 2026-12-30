@@ -5,7 +5,6 @@ import { vietnamDayStart } from '../../common/jobs/daily-time';
 import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { journalEntryErrors } from './journal-entry.errors';
-import { LedgerScopeService } from './ledger-scope.service';
 import { readLedgerSnapshot } from './ledger-snapshot';
 import { compareWithEarlier, IMisaComparedEntry } from './misa-export-comparison.rules';
 import {
@@ -25,8 +24,6 @@ import {
   toPeriodEntry,
   toReadState,
 } from './misa-export.view';
-import { createMisaRulePicker, IMisaMappingRule } from './misa-mapping.rules';
-import { MisaRuleCatalogService } from './misa-rule-catalog.service';
 import { isInMisaVersion, readMisaMarks } from './misa-version.rules';
 import { findMisaPeriodIds, findMisaPeriodPartnerIds } from './misa-version.sql';
 import { inOrderOf, uniqueIds } from './unique-ids';
@@ -46,8 +43,6 @@ export interface IMisaExportReading {
   states: TMisaReadState[];
   /** The entries read that wear "Cần xuất lại". */
   flaggedIds: ReadonlySet<string>;
-  /** The mapping as read, every rule the company sees. */
-  rules: IMisaMappingRule[];
 }
 
 const PERIOD_SELECT = {
@@ -83,11 +78,7 @@ const hasLeftPeriod = (row: TExportedEntryRow): boolean =>
 /** What the check (4.9) and the export (4.10) read, in one snapshot of the books (D-18). */
 @Injectable()
 export class MisaExportReaderService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly scope: LedgerScopeService,
-    private readonly mapping: MisaRuleCatalogService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   read(companyId: string, input: IMisaExportInput): Promise<IMisaExportReading> {
     return readLedgerSnapshot(this.prisma, (tx) => this.readInside(tx, companyId, input));
@@ -121,8 +112,6 @@ export class MisaExportReaderService {
   ): Promise<IMisaExportReading> {
     const period = await this.readPeriod(tx, companyId, periodId);
     const { entries, gone, earlier, ...books } = await this.readBooks(tx, { companyId, period });
-    const rules = await this.mapping.readRules(tx, companyId);
-    const chart = await this.scope.readChart(tx, companyId);
     return {
       companyCode: period.company.code,
       period: {
@@ -135,14 +124,9 @@ export class MisaExportReaderService {
         entries,
         onlyNew,
         firstExportNos: composeFirstExportNos(earlier),
-        pickRule: createMisaRulePicker(
-          rules,
-          new Map(chart.map(({ id, parentId }) => [id, parentId])),
-        ),
       }),
       comparison: compareWithEarlier({ periodId, current: entries, gone, earlier }),
       ...books,
-      rules,
     };
   }
 

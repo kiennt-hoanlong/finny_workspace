@@ -11,7 +11,6 @@ import {
   ledgerIntegrityFixture,
   ledgerIntegrityIncidentFixture,
   MISA_EXPORT_FILE_TYPE,
-  misaExportCheckAccountsFixture,
   misaExportCheckCatchUpFixture,
   misaExportCheckFixture,
   misaExportCheckNoEntriesFixture,
@@ -146,7 +145,7 @@ describe('journal book API', () => {
   it('passes on why an export is refused, as its code', async () => {
     server.use(
       http.post('*/misa-exports', () =>
-        HttpResponse.json({ code: EApiErrorCode.MisaExportBlocked }, { status: 422 }),
+        HttpResponse.json({ code: EApiErrorCode.MisaExportNothingNew }, { status: 422 }),
       ),
     );
 
@@ -154,7 +153,7 @@ describe('journal book API', () => {
       (reason: unknown) => reason,
     );
 
-    expect(hasErrorCode(error, EApiErrorCode.MisaExportBlocked)).toBe(true);
+    expect(hasErrorCode(error, EApiErrorCode.MisaExportNothingNew)).toBe(true);
   });
 
   it.each([
@@ -174,7 +173,6 @@ describe('journal book fixtures', () => {
     ['the company has no entry', generalJournalPageSchema, generalJournalNoEntriesPageFixture],
     ['the period has no entry', misaExportCheckSchema, misaExportCheckNoEntriesFixture],
     ['nothing is new', misaExportCheckSchema, misaExportCheckNothingNewFixture],
-    ['accounts are not ready', misaExportCheckSchema, misaExportCheckAccountsFixture],
     ['the period was entered late', misaExportCheckSchema, misaExportCheckCatchUpFixture],
     ['an incident is open', ledgerIntegritySchema, ledgerIntegrityIncidentFixture],
   ])('is what the contract says when %s', (_case, schema, fixture) => {
