@@ -36,15 +36,23 @@ import {
   journalEntryPrintSchema,
 } from './support/journal-read-schemas';
 import { journalEntryDetailSchema, savedJournalEntrySchema } from './support/journal-schemas';
-import { accountLedgerPrintSchema, accountLedgerSchema } from './support/ledger-schemas';
+import {
+  accountLedgerPrintSchema,
+  accountLedgerSchema,
+  partyBalancesPrintSchema,
+  partyBalancesSchema,
+  trialBalancePrintSchema,
+  trialBalanceSchema,
+} from './support/ledger-schemas';
 import { editOf, misaEntryDetailSchema, misaVersionApi } from './support/misa-version';
 
 const { View, AmendPosted } = EPermissionAction;
 const MILLION = 1_000_000;
 
 /**
- * FIN-13 UC 4.7 bước 7, 9 and 10: the prints of "Sổ Nhật ký chung", of a ledger, of the cancelled
- * entries of a fiscal year and of one entry, and the line "In" each leaves in the audit log (FIN-21).
+ * FIN-13 UC 4.7 bước 7, 9 and 10, UC 4.8 bước 7: the prints of "Sổ Nhật ký chung", of a ledger, of the
+ * two tables of balances, of the cancelled entries of a fiscal year and of one entry, and the line
+ * "In" each leaves in the audit log (FIN-21).
  */
 describe('Prints of the books (e2e)', () => {
   let app: ITestApp;
@@ -475,6 +483,171 @@ describe('Prints of the books (e2e)', () => {
     });
   });
 
+  describe('Bảng cân đối số phát sinh, Số dư theo đối tượng (UC 4.8 bước 7)', () => {
+    const periodOf = ({ id }: { id: string }) => `fromPeriodId=${id}&toPeriodId=${id}`;
+    const readScreen = async (path: string, clerk: IClerk = books.accountant) => {
+      const { token, companyId } = clerk;
+      return (await app.api.get(`/ledger/${path}`, { token, companyId })).data;
+    };
+    const readTrialPrint = async (query: string, clerk?: IClerk) => {
+      const reply = await send(`/ledger/trial-balance/prints?${query}`, {}, clerk);
+      expect(reply.status).toBe(200);
+      return trialBalancePrintSchema.parse(reply.data);
+    };
+    const readPartyPrint = async (query: string, clerk?: IClerk) => {
+      const reply = await send(`/ledger/party-balances/prints?${query}`, {}, clerk);
+      expect(reply.status).toBe(200);
+      return partyBalancesPrintSchema.parse(reply.data);
+    };
+
+    it('holds the table on screen, and says whether its period is open', async () => {
+      await post(on('2027-01-12'));
+      const january = periodOf(books.january);
+      const ofPayable = `accountId=${books.accounts.payable.id}&${january}`;
+
+      const trial = await readTrialPrint(`${january}&includeZero=true`);
+      const parties = await readPartyPrint(ofPayable);
+
+      expect(trial.balance).toEqual(
+        trialBalanceSchema.parse(await readScreen(`trial-balance?${january}&includeZero=true`)),
+      );
+      expect(trial.balance.rows.length).toBeGreaterThan(0);
+      expect(parties.balances).toEqual(
+        partyBalancesSchema.parse(await readScreen(`party-balances?${ofPayable}`)),
+      );
+      expect(parties.balances.rows.map(({ party }) => party?.code)).toEqual([
+        books.partners.songHong.code,
+      ]);
+      const head = { companyName: books.company.name, printedBy: 'Lê Thị Bình' };
+      expect([trial, parties]).toEqual([
+        expect.objectContaining({ ...head, hasOpenPeriod: true }),
+        expect.objectContaining({ ...head, hasOpenPeriod: true }),
+      ]);
+
+      await lock(books.january.id);
+      expect((await readTrialPrint(january)).hasOpenPeriod).toBe(false);
+      expect((await readPartyPrint(ofPayable)).hasOpenPeriod).toBe(false);
+      // One period of the range is enough.
+      const { january: first, february: last } = books;
+      const bothMonths = `fromPeriodId=${first.id}&toPeriodId=${last.id}`;
+      expect((await readTrialPrint(bothMonths)).hasOpenPeriod).toBe(true);
+    });
+
+    it('QT-57 h: prints the version asked for', async () => {
+      const { expense, payable } = books.accounts;
+      const id = await post(on('2027-01-12'));
+      const chief = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        AmendPosted,
+      ]);
+      const misa = misaVersionApi(app, chief);
+      const detail = misaEntryDetailSchema.parse((await misa.read(id)).data);
+      const lines = [
+        lineOf(expense, { debit: 40 * MILLION }),
+        lineOf(payable, { credit: 40 * MILLION }, { partnerId: books.partners.songHong.id }),
+      ];
+      expect((await misa.edit(id, editOf(detail, { lines }))).status).toBe(200);
+
+      /** What 331 owes at the end of the period, on each of the two prints. */
+      const readOwed = async (version: EBooksVersion) => {
+        const query = `${periodOf(books.january)}&version=${version}`;
+        const { balance } = await readTrialPrint(query);
+        const { balances } = await readPartyPrint(`accountId=${payable.id}&${query}`);
+        const row = balance.rows.find(({ account }) => account.id === payable.id);
+        return [row?.closingCredit, balances.total.closingCredit];
+      };
+
+      expect(await readOwed(EBooksVersion.Original)).toEqual([33 * MILLION, 33 * MILLION]);
+      expect(await readOwed(EBooksVersion.Misa)).toEqual([40 * MILLION, 40 * MILLION]);
+    });
+
+    it('QT-59 d: has one row for the employees, for who may not see pay', async () => {
+      const wages: Account = await app.prisma.account.create({
+        data: {
+          code: '3341',
+          name: 'Phải trả công nhân viên',
+          level: 1,
+          type: 'LIABILITY',
+          balanceNature: 'CREDIT',
+          requiresEmployee: true,
+        },
+      });
+      const department = await app.prisma.department.create({
+        data: { companyId: books.company.id, code: 'KTX', name: 'Kế toán' },
+      });
+      const hire = (code: string, fullName: string) =>
+        app.prisma.employee.create({
+          data: { companyId: books.company.id, departmentId: department.id, code, fullName },
+        });
+      const an = await hire('NV901', 'Nguyễn An');
+      const binh = await hire('NV902', 'Lê Bình');
+      await post(
+        entryOf(books, [
+          lineOf(books.accounts.expense, { debit: 50 * MILLION }),
+          lineOf(wages, { credit: 30 * MILLION }, { employeeId: an.id }),
+          lineOf(wages, { credit: 20 * MILLION }, { employeeId: binh.id }),
+        ]),
+      );
+      const viewer = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View]);
+      const query = `accountId=${wages.id}&${periodOf(books.january)}`;
+
+      const { balances } = await readPartyPrint(query, viewer);
+
+      expect(balances.rows).toEqual([
+        expect.objectContaining({
+          party: null,
+          payrollMasked: true,
+          closingCredit: 50 * MILLION,
+        }),
+      ]);
+      expect(balances.total.closingCredit).toBe(50 * MILLION);
+      const seen = await readPartyPrint(query);
+      expect(seen.balances.rows.map(({ party }) => party?.code)).toEqual(['NV901', 'NV902']);
+    });
+
+    it('leaves a line "In" in the audit log, and none when there is nothing to print', async () => {
+      const january = periodOf(books.january);
+      const cashier = await registerClerk(app, books.company, CompanyRole.CASHIER, []);
+
+      const empty = await send(`/ledger/trial-balance/prints?${january}`, {});
+      expect([empty.status, empty.code]).toEqual([422, EApiErrorCode.BookPrintEmpty]);
+      await post(on('2027-01-12'));
+      const refused = await send(`/ledger/trial-balance/prints?${january}`, {}, cashier);
+      expect(refused.status).toBe(403);
+      const untracked = `accountId=${books.accounts.expense.id}&${january}`;
+      const notTracked = await send(`/ledger/party-balances/prints?${untracked}`, {});
+      expect([notTracked.status, notTracked.code]).toEqual([
+        422,
+        EApiErrorCode.AccountNotPartyTracked,
+      ]);
+      expect(await printsOnRecord()).toEqual([]);
+
+      const { balance } = await readTrialPrint(`${january}&includeZero=true`);
+      const { payable } = books.accounts;
+      await readPartyPrint(`accountId=${payable.id}&${january}`);
+
+      const periods = { fromPeriodId: books.january.id, toPeriodId: books.january.id };
+      expect((await printsOnRecord()).map(({ actorId, after }) => [actorId, after])).toEqual([
+        [
+          books.accountant.userId,
+          {
+            screen: 'TRIAL_BALANCE',
+            rowCount: balance.rows.length,
+            filter: { ...periods, includeZero: true },
+          },
+        ],
+        [
+          books.accountant.userId,
+          {
+            screen: 'PARTY_BALANCES',
+            rowCount: 1,
+            filter: { ...periods, accountId: payable.id },
+          },
+        ],
+      ]);
+    });
+  });
+
   describe('Phiếu kế toán (UC 4.2 bước 10, UC 4.7 bước 9)', () => {
     const printEntry = (id: string, body: object = {}, clerk?: IClerk) =>
       send(`/journal-entries/${id}/prints`, body, clerk);
@@ -674,6 +847,10 @@ describe('Prints of the books (e2e)', () => {
 
     expect((await readJournalPrint({ periodId: books.january.id }, viewer)).lines).toHaveLength(3);
     expect((await readCancelledPrint(2027, viewer)).entries).toHaveLength(1);
+    const { id } = books.january;
+    const january = `fromPeriodId=${id}&toPeriodId=${id}`;
+    const table = await send(`/ledger/trial-balance/prints?${january}`, {}, viewer);
+    expect(table.status).toBe(200);
   });
 
   it('is refused to whoever does not see the journal', async () => {

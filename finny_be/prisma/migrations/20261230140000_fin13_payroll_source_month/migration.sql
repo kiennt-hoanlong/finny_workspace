@@ -4,8 +4,8 @@
 -- "Lương tháng 07/2025", with the lines of an account in one. It is kept on the entry itself, since
 -- the draft it was copied from may be deleted.
 --
--- The backend before this one keeps working: it leaves the new column empty. docs/operations.md says
--- what to run after a rollback to it.
+-- The backend before this one keeps working: it does not know the new column, which the database fills
+-- in by itself (the trigger below).
 
 -- AlterTable
 ALTER TABLE "journal_entries" ADD COLUMN "payrollSourceMonth" DATE;
@@ -39,3 +39,26 @@ ALTER TABLE "journal_entries" ADD CONSTRAINT "journal_entries_payroll_source_che
     CHECK ("payrollSourceMonth" IS NULL
         OR "reversesEntryId" IS NOT NULL
         OR "copiedFromEntryId" IS NOT NULL);
+
+-- What is made from an entry about pay is about that pay, whether or not what writes it says so. The
+-- backend of now does; the one before it, running again after a rollback, does not, and neither
+-- may a way of making entries that comes later.
+CREATE FUNCTION "journal_entries_pay_source"() RETURNS trigger AS $$
+BEGIN
+    IF NEW."payrollSourceMonth" IS NULL AND NEW."payrollImportId" IS NULL THEN
+        NEW."payrollSourceMonth" := (
+            SELECT max(COALESCE("source"."payrollSourceMonth", "import"."salaryMonth"))
+            FROM "journal_entries" AS "source"
+            LEFT JOIN "payroll_imports" AS "import" ON "import"."id" = "source"."payrollImportId"
+            WHERE "source"."id" IN (NEW."reversesEntryId", NEW."copiedFromEntryId")
+        );
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER "journal_entries_pay_source"
+    BEFORE INSERT ON "journal_entries"
+    FOR EACH ROW
+    WHEN (NEW."reversesEntryId" IS NOT NULL OR NEW."copiedFromEntryId" IS NOT NULL)
+    EXECUTE FUNCTION "journal_entries_pay_source"();

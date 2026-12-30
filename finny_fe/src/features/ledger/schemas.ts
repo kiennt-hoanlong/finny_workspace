@@ -14,8 +14,10 @@ import type {
   ILedgerParty,
   ILedgerRange,
   IPartyBalances,
+  IPartyBalancesPrint,
   ISidedAmount,
   ITrialBalance,
+  ITrialBalancePrint,
 } from '@finny/shared';
 
 /** `YYYY-MM-DD`. */
@@ -150,3 +152,17 @@ export const partyBalancesSchema = z.object({
   ),
   total: balanceRowFiguresSchema,
 }) satisfies z.ZodType<IPartyBalances>;
+
+/** `POST /ledger/trial-balance/prints`. */
+export const trialBalancePrintSchema = z.object({
+  ...bookPrintHeadShape,
+  balance: trialBalanceSchema,
+  hasOpenPeriod: z.boolean(),
+}) satisfies z.ZodType<ITrialBalancePrint>;
+
+/** `POST /ledger/party-balances/prints`. */
+export const partyBalancesPrintSchema = z.object({
+  ...bookPrintHeadShape,
+  balances: partyBalancesSchema,
+  hasOpenPeriod: z.boolean(),
+}) satisfies z.ZodType<IPartyBalancesPrint>;

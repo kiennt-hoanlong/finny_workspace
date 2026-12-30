@@ -23,7 +23,8 @@
       "project": "project {{code}} {{name}}",
       "expenseItem": "expense item {{code}} {{name}}",
       "cashSource": "cash source {{code}} {{name}}",
-      "postedCode": "partner codes when posted"
+      "postedCode": "partner codes when posted",
+      "includeZero": "accounts without figures shown"
     }
   },
   "filter": {
@@ -51,6 +52,7 @@
   },
   "column": {
     "account": "Account",
+    "accountName": "Account name",
     "party": "Party",
     "openingDebit": "Opening debit",
     "openingCredit": "Opening credit",

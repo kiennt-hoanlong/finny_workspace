@@ -23,8 +23,10 @@ import type {
   IMisaEntryStanding,
   IPartyBalanceRow,
   IPartyBalances,
+  IPartyBalancesPrint,
   ISidedAmount,
   ITrialBalance,
+  ITrialBalancePrint,
   ITrialBalanceRow,
 } from '@finny/shared';
 
@@ -584,6 +586,20 @@ export const makeAccountLedgerPrint = (
     fundSource: ledger.fundSource,
     ...filters,
   },
+  hasOpenPeriod: true,
+});
+
+/** "In" of the trial balance, of a period still open. */
+export const makeTrialBalancePrint = (balance: ITrialBalance): ITrialBalancePrint => ({
+  ...bookPrintHeadFixture,
+  balance,
+  hasOpenPeriod: true,
+});
+
+/** "In" of the balances by party, of a period still open. */
+export const makePartyBalancesPrint = (balances: IPartyBalances): IPartyBalancesPrint => ({
+  ...bookPrintHeadFixture,
+  balances,
   hasOpenPeriod: true,
 });
 

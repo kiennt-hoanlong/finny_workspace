@@ -6,7 +6,9 @@ import {
   IBalanceRowFigures,
   ILedgerRange,
   IPartyBalances,
+  IPartyBalancesPrint,
   ITrialBalance,
+  ITrialBalancePrint,
 } from '@finny/shared';
 import { z } from 'zod';
 import { misaStandingSchema, printHeadShape } from './journal-read-schemas';
@@ -124,3 +126,15 @@ export const partyBalancesSchema = z.strictObject({
   ),
   total: rowFiguresSchema,
 }) satisfies z.ZodType<IPartyBalances>;
+
+export const trialBalancePrintSchema = z.strictObject({
+  ...printHeadShape,
+  balance: trialBalanceSchema,
+  hasOpenPeriod: z.boolean(),
+}) satisfies z.ZodType<ITrialBalancePrint>;
+
+export const partyBalancesPrintSchema = z.strictObject({
+  ...printHeadShape,
+  balances: partyBalancesSchema,
+  hasOpenPeriod: z.boolean(),
+}) satisfies z.ZodType<IPartyBalancesPrint>;

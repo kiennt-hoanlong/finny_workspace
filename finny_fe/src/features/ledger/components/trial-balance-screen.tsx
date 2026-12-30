@@ -17,6 +17,7 @@ import { CurrencySelect, PeriodRangeSelects } from './balance-filter-fields';
 import { BalancesFrame } from './balances-frame';
 import styles from './balances.module.css';
 import { LedgerFailure } from './ledger-failure';
+import { TrialBalancePrintButton } from './trial-balance-print';
 import { TrialBalanceTable } from './trial-balance-table';
 
 import type { EBooksVersion, IAccountingOverview, ITrialBalanceQuery } from '@finny/shared';
@@ -100,13 +101,16 @@ const TrialBalanceView = ({ overview, loading, renderError }: ITrialBalanceViewP
       range={range}
       version={params.version}
       actions={
-        <Button
-          disabled={query === null || exporter.isExporting}
-          onClick={() => query && exporter.start(query)}
-          variant="outline"
-        >
-          {t('action.export')}
-        </Button>
+        <>
+          <TrialBalancePrintButton query={query} />
+          <Button
+            disabled={query === null || exporter.isExporting}
+            onClick={() => query && exporter.start(query)}
+            variant="outline"
+          >
+            {t('action.export')}
+          </Button>
+        </>
       }
       scope={
         range && query

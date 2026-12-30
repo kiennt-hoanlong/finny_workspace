@@ -30,6 +30,7 @@ import {
   JournalEntry,
   JournalEntryLine,
   Partner,
+  PayrollImport,
   Prisma,
   StoredFile,
   User,
@@ -204,6 +205,20 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       },
     });
 
+  const addPayrollImport = async (salaryMonth: string): Promise<PayrollImport> =>
+    app.prisma.payrollImport.create({
+      data: {
+        companyId: books.company.id,
+        salaryMonth: day(salaryMonth),
+        status: EPayrollImportStatus.Draft,
+        storedFileId: (await storeFile()).id,
+        rowCount: 1,
+        employeeCount: 1,
+        columnTotals: {},
+        createdById: user.id,
+      },
+    });
+
   const hire = async (companyId: string): Promise<Employee> => {
     const code = randomUUID().slice(0, 8);
     const department = await app.prisma.department.create({
@@ -371,19 +386,7 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
     });
 
     it('fills the columns of an origin for that origin alone', async () => {
-      const file = await storeFile();
-      const payrollImport = await app.prisma.payrollImport.create({
-        data: {
-          companyId: books.company.id,
-          salaryMonth: day('2026-11-01'),
-          status: EPayrollImportStatus.Draft,
-          storedFileId: file.id,
-          rowCount: 1,
-          employeeCount: 1,
-          columnTotals: {},
-          createdById: user.id,
-        },
-      });
+      const payrollImport = await addPayrollImport('2026-11-01');
       const employee = await hire(books.company.id);
       const ofPayroll = {
         origin: EJournalEntryOrigin.PayrollImport,
@@ -428,6 +431,30 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
         /Unique constraint failed.*payrollImportId.*payrollEmployeeId/s,
       );
       await expect(add(draft(ofSource))).resolves.toBeDefined();
+    });
+
+    it('gives what is made from a payroll entry the month of that pay, and nothing else one (QT-59 d)', async () => {
+      const month = day('2026-11-01');
+      const pay = await add(
+        draft({
+          origin: EJournalEntryOrigin.PayrollImport,
+          payrollImportId: (await addPayrollImport('2026-11-01')).id,
+          payrollEmployeeId: (await hire(books.company.id)).id,
+        }),
+      );
+      const byHand = await add(draft());
+
+      // Written by a backend that says nothing of it: the one before a rollback does not.
+      const copy = await add(draft({ copiedFromEntryId: pay.id }));
+      const copyOfCopy = await add(draft({ copiedFromEntryId: copy.id }));
+      const other = await add(draft({ copiedFromEntryId: byHand.id }));
+      expect(
+        [pay, copy, copyOfCopy, byHand, other].map(({ payrollSourceMonth }) => payrollSourceMonth),
+      ).toEqual([null, month, month, null, null]);
+
+      await expect(add(draft({ payrollSourceMonth: month }))).rejects.toThrow(
+        /journal_entries_payroll_source_check/,
+      );
     });
 
     it('uses a document number the system gave once among the entries made by hand in the books', async () => {

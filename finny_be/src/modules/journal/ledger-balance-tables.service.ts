@@ -68,6 +68,13 @@ interface IPartyUnits {
   parties: ILedgerParty[];
 }
 
+/** A table of balances as its print holds it (UC 4.8 bước 7). */
+export interface ITableToPrint<TTable> {
+  table: TTable;
+  /** A period of its days is not locked: its figures may still change. */
+  hasOpenPeriod: boolean;
+}
+
 /** The currency whose figures a table adds; dong is what every table is in already. */
 const foreignCurrencyOf = (currencyCode: string | undefined): string | null =>
   currencyCode === undefined || currencyCode === ACCOUNTING_CURRENCY ? null : currencyCode;
@@ -89,64 +96,110 @@ export class LedgerBalanceTablesService {
 
   readTrialBalance(user: IAuthUser, query: ITrialBalanceQuery): Promise<ITrialBalance> {
     const companyId = workingCompanyOf(user);
-    const currencyCode = foreignCurrencyOf(query.currencyCode);
-    return this.inSnapshot(async (tx) => {
-      const range = await this.scope.readRange(tx, companyId, periodsOf(query));
-      const chart = await this.scope.readChart(tx, companyId);
-      const { units } = await this.readUnits(
-        tx,
-        { companyId, accounts: chart, range, version: query.version },
-        ELedgerPartnerScope.MergedIntoKept,
-        currencyCode,
-      );
-      const accounts = chart.map(({ status, ...account }) => ({
-        ...account,
-        isActive: status === CatalogStatus.ACTIVE,
-      }));
-      return {
-        range,
-        ...composeTrialBalance(accounts, units, {
-          showsForeign: currencyCode !== null,
-          includeZero: query.includeZero === true,
-        }),
-      };
-    });
+    return this.inSnapshot((tx) => this.composeTrialTable(tx, companyId, query));
   }
 
   async readPartyBalances(user: IAuthUser, query: IPartyBalanceQuery): Promise<IPartyBalances> {
     const companyId = workingCompanyOf(user);
-    const currencyCode = foreignCurrencyOf(query.currencyCode);
     const canSeePayroll = seesPayroll(await this.access.read(user.id, companyId));
-    return this.inSnapshot(async (tx) => {
-      const range = await this.scope.readRange(tx, companyId, periodsOf(query));
-      const { account, accountIds, accounts } = await this.scope.readAccount(
+    return this.inSnapshot((tx) => this.composePartyTable(tx, companyId, query, canSeePayroll));
+  }
+
+  readTrialBalanceToPrint(
+    user: IAuthUser,
+    query: ITrialBalanceQuery,
+  ): Promise<ITableToPrint<ITrialBalance>> {
+    const companyId = workingCompanyOf(user);
+    return this.inSnapshot(async (tx) =>
+      this.toPrint(tx, companyId, await this.composeTrialTable(tx, companyId, query)),
+    );
+  }
+
+  async readPartyBalancesToPrint(
+    user: IAuthUser,
+    query: IPartyBalanceQuery,
+  ): Promise<ITableToPrint<IPartyBalances>> {
+    const companyId = workingCompanyOf(user);
+    const canSeePayroll = seesPayroll(await this.access.read(user.id, companyId));
+    return this.inSnapshot(async (tx) =>
+      this.toPrint(
         tx,
         companyId,
-        query.accountId,
-      );
-      if (!account.tracksParty) {
-        throw ledgerErrors.notPartyTracked(account.code);
-      }
-      const { units, parties } = await this.readUnits(
-        tx,
-        { companyId, accountIds, accounts, range, version: query.version },
-        query.partnerScope ?? ELedgerPartnerScope.MergedIntoKept,
-        currencyCode,
-      );
-      return {
-        account,
-        range,
-        ...composePartyBalances(
-          { accounts, units, parties },
-          {
-            showsForeign: currencyCode !== null,
-            includeZero: query.includeZero === true,
-            hidesEmployees: !canSeePayroll,
-            partyKind: query.partyKind,
-          },
-        ),
-      };
-    });
+        await this.composePartyTable(tx, companyId, query, canSeePayroll),
+      ),
+    );
+  }
+
+  private async toPrint<TTable extends { range: ILedgerRange }>(
+    tx: TTx,
+    companyId: string,
+    table: TTable,
+  ): Promise<ITableToPrint<TTable>> {
+    return { table, hasOpenPeriod: await this.scope.hasOpenPeriod(tx, companyId, table.range) };
+  }
+
+  private async composeTrialTable(
+    tx: TTx,
+    companyId: string,
+    query: ITrialBalanceQuery,
+  ): Promise<ITrialBalance> {
+    const currencyCode = foreignCurrencyOf(query.currencyCode);
+    const range = await this.scope.readRange(tx, companyId, periodsOf(query));
+    const chart = await this.scope.readChart(tx, companyId);
+    const { units } = await this.readUnits(
+      tx,
+      { companyId, accounts: chart, range, version: query.version },
+      ELedgerPartnerScope.MergedIntoKept,
+      currencyCode,
+    );
+    const accounts = chart.map(({ status, ...account }) => ({
+      ...account,
+      isActive: status === CatalogStatus.ACTIVE,
+    }));
+    return {
+      range,
+      ...composeTrialBalance(accounts, units, {
+        showsForeign: currencyCode !== null,
+        includeZero: query.includeZero === true,
+      }),
+    };
+  }
+
+  private async composePartyTable(
+    tx: TTx,
+    companyId: string,
+    query: IPartyBalanceQuery,
+    canSeePayroll: boolean,
+  ): Promise<IPartyBalances> {
+    const currencyCode = foreignCurrencyOf(query.currencyCode);
+    const range = await this.scope.readRange(tx, companyId, periodsOf(query));
+    const { account, accountIds, accounts } = await this.scope.readAccount(
+      tx,
+      companyId,
+      query.accountId,
+    );
+    if (!account.tracksParty) {
+      throw ledgerErrors.notPartyTracked(account.code);
+    }
+    const { units, parties } = await this.readUnits(
+      tx,
+      { companyId, accountIds, accounts, range, version: query.version },
+      query.partnerScope ?? ELedgerPartnerScope.MergedIntoKept,
+      currencyCode,
+    );
+    return {
+      account,
+      range,
+      ...composePartyBalances(
+        { accounts, units, parties },
+        {
+          showsForeign: currencyCode !== null,
+          includeZero: query.includeZero === true,
+          hidesEmployees: !canSeePayroll,
+          partyKind: query.partyKind,
+        },
+      ),
+    };
   }
 
   /** The balances by account and those by party are read at the same moment. */
