@@ -1,6 +1,7 @@
 import { EJournalEntryStatus } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { readInBatches } from '../../database/in-batches';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { isCashAccount } from '../cash-flow-mappings/cash-flow-mapping.rules';
 import { EmployeePostingNameService } from './employee-posting-name.service';
@@ -71,10 +72,12 @@ export class JournalBatchPostingService {
     entryIds: readonly string[],
   ): Promise<TSavedEntry[]> {
     await this.ledger.lockEntries(tx, companyId, entryIds);
-    const rows = await tx.journalEntry.findMany({
-      where: { companyId, id: { in: [...entryIds] }, status: EJournalEntryStatus.Draft },
-      select: SAVED_ENTRY_SELECT,
-    });
+    const rows = await readInBatches(entryIds, (batch) =>
+      tx.journalEntry.findMany({
+        where: { companyId, id: { in: batch }, status: EJournalEntryStatus.Draft },
+        select: SAVED_ENTRY_SELECT,
+      }),
+    );
     return inOrderOf(entryIds, rows);
   }
 

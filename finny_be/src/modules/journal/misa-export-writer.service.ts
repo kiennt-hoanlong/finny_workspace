@@ -14,6 +14,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import writeXlsxFile from 'write-excel-file/node';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { readInBatches } from '../../database/in-batches';
 import { PrismaService } from '../../database/prisma.service';
 import { FileStorageService } from '../../storage/file-storage.service';
 import { XLSX_CONTENT_TYPE } from './excel-response';
@@ -221,10 +222,12 @@ export class MisaExportWriterService {
   ): Promise<void> {
     const ids = states.map(({ id }) => id);
     await this.ledger.lockEntries(tx, companyId, ids);
-    const rows = await tx.journalEntry.findMany({
-      where: { companyId, id: { in: ids } },
-      select: READ_STATE_SELECT,
-    });
+    const rows = await readInBatches(ids, (batch) =>
+      tx.journalEntry.findMany({
+        where: { companyId, id: { in: batch } },
+        select: READ_STATE_SELECT,
+      }),
+    );
     if (!isDeepStrictEqual(inOrderOf(ids, rows), states)) {
       throw misaExportErrors.stale();
     }

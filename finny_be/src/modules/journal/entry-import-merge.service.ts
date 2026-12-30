@@ -2,6 +2,7 @@ import { EAuditAction, EJournalEntryOrigin, EJournalEntryStatus } from '@finny/s
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
+import { readInBatches } from '../../database/in-batches';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { readCashFlowGroups } from './cash-flow-line-group';
 import { composeImportMerge } from './entry-import-draft.rules';
@@ -83,11 +84,7 @@ export class EntryImportMergeService {
     { entryImportId, merged }: { entryImportId: string; merged: readonly IMergedImportEntry[] },
   ): Promise<IAuditEntry[]> {
     const rowsOf = gatherByTarget(merged);
-    const targets = await tx.journalEntry.findMany({
-      where: { id: { in: [...rowsOf.keys()] }, companyId: actor.companyId },
-      orderBy: { id: 'asc' },
-      select: TARGET_SELECT,
-    });
+    const targets = await this.readTargets(tx, actor, [...rowsOf.keys()]);
     const auditEntries: IAuditEntry[] = [];
     for (const target of targets) {
       const rows = rowsOf.get(target.id) ?? [];
@@ -138,11 +135,8 @@ export class EntryImportMergeService {
    * them (d11 b).
    */
   async takeOut(tx: TTx, actor: IDraftActor, entryImportId: string): Promise<ITakenOutRows> {
-    const targets = await tx.journalEntry.findMany({
-      where: { companyId: actor.companyId, ...ENTRIES_WITH_ROWS_OF(entryImportId) },
-      orderBy: { id: 'asc' },
-      select: TARGET_SELECT,
-    });
+    const holderIds = await this.findHolderIds(tx, actor.companyId, entryImportId);
+    const targets = await this.readTargets(tx, actor, holderIds);
     const auditEntries: IAuditEntry[] = [];
     const keptIn: string[] = [];
     for (const target of targets) {
@@ -157,6 +151,21 @@ export class EntryImportMergeService {
       }
     }
     return { auditEntries, keptIn };
+  }
+
+  /** In the order of their ids, as they are locked. */
+  private readTargets(
+    tx: TTx,
+    { companyId }: IDraftActor,
+    ids: readonly string[],
+  ): Promise<TTargetRow[]> {
+    return readInBatches([...ids].sort(), (batch) =>
+      tx.journalEntry.findMany({
+        where: { companyId, id: { in: batch } },
+        orderBy: { id: 'asc' },
+        select: TARGET_SELECT,
+      }),
+    );
   }
 
   /** `null`: the rows stay. */

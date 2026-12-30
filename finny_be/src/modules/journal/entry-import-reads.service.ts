@@ -12,6 +12,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { readInBatches } from '../../database/in-batches';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { ENTRIES_WITH_ROWS_OF, findPayrollIds } from './entry-import-known';
@@ -28,6 +29,7 @@ import {
   IMergeTargetView,
   MERGE_TARGET_SELECT,
   NO_ENTRIES,
+  TMergeTargetRow,
   toEntryImport,
   toEntryImportDetail,
   toEntryImportListEntry,
@@ -171,10 +173,15 @@ export class EntryImportReadsService {
    * the `KEPT` of `merged`. Of a draft it changes the moment somebody posts it.
    */
   async countKeptIn(db: TTx, companyId: string, id: string): Promise<number> {
-    const holders = await db.journalEntry.findMany({
+    const found = await db.journalEntry.findMany({
       where: { companyId, ...ENTRIES_WITH_ROWS_OF(id) },
-      select: MERGE_TARGET_SELECT,
+      select: { id: true },
     });
+    const holders = await this.readTargets(
+      db,
+      companyId,
+      found.map((holder) => holder.id),
+    );
     return holders.filter(
       (holder) => toMergeTargetView(holder, id).rowsState === EMergedRowsState.Kept,
     ).length;
@@ -253,10 +260,20 @@ export class EntryImportReadsService {
     entryImportId: string,
     ids: readonly string[],
   ): Promise<Map<string, IMergeTargetView>> {
-    const rows = await this.prisma.journalEntry.findMany({
-      where: { companyId, id: { in: [...ids] } },
-      select: MERGE_TARGET_SELECT,
-    });
+    const rows = await this.readTargets(this.prisma, companyId, ids);
     return new Map(rows.map((row) => [row.id, toMergeTargetView(row, entryImportId)]));
+  }
+
+  private readTargets(
+    db: TTx,
+    companyId: string,
+    ids: readonly string[],
+  ): Promise<TMergeTargetRow[]> {
+    return readInBatches(ids, (batch) =>
+      db.journalEntry.findMany({
+        where: { companyId, id: { in: batch } },
+        select: MERGE_TARGET_SELECT,
+      }),
+    );
   }
 }

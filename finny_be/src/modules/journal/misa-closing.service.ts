@@ -11,6 +11,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
+import { readInBatches } from '../../database/in-batches';
 import { PrismaService } from '../../database/prisma.service';
 import { IJournalRequest, JournalAccessService } from './journal-access.service';
 import { journalEntryErrors } from './journal-entry.errors';
@@ -21,6 +22,7 @@ import {
   MISA_CLOSING_SELECT,
   readMisaClosing,
   readMisaEntryDay,
+  TMisaClosingRow,
   toMisaOpenEntry,
 } from './misa-closing.view';
 import { MisaVersionChangesService } from './misa-version-changes.service';
@@ -71,11 +73,7 @@ export class MisaClosingService {
     return readLedgerSnapshot(this.prisma, async (tx) => {
       const period = await this.readPeriod(tx, companyId, periodId);
       const ids = await findMisaPeriodIds(tx, { companyId, ...period, isClosed: false });
-      const rows = await tx.journalEntry.findMany({
-        where: { companyId, id: { in: ids } },
-        select: MISA_CLOSING_SELECT,
-      });
-      return inOrderOf(ids, rows).map(toMisaOpenEntry);
+      return (await this.readEntries(tx, companyId, ids)).map(toMisaOpenEntry);
     });
   }
 
@@ -148,15 +146,7 @@ export class MisaClosingService {
   ): Promise<IHeldEntry[]> {
     const asked = new Map(entries.map((entry) => [entry.id, entry]));
     await this.ledger.lockEntries(tx, companyId, [...asked.keys()]);
-    const rows = await tx.journalEntry.findMany({
-      where: {
-        companyId,
-        id: { in: [...asked.keys()] },
-        status: { not: EJournalEntryStatus.Draft },
-      },
-      orderBy: { entryNumber: 'asc' },
-      select: MISA_CLOSING_SELECT,
-    });
+    const rows = await this.readByNumber(tx, companyId, [...asked.keys()]);
     const held = rows.flatMap((row) => {
       const entry = asked.get(row.id);
       if (entry === undefined) {
@@ -182,12 +172,41 @@ export class MisaClosingService {
   ): Promise<Pick<IHeldEntry, 'row' | 'entryNumber'>[]> {
     const onList = new Set(idsOf(listed));
     const ids = await findMisaPeriodIds(tx, { companyId, ...period, isClosed: false });
-    const rows = await tx.journalEntry.findMany({
-      where: { companyId, id: { in: ids.filter((id) => !onList.has(id)) } },
-      orderBy: { entryNumber: 'asc' },
-      select: MISA_CLOSING_SELECT,
-    });
+    const unlisted = ids.filter((id) => !onList.has(id));
+    const rows = await this.readByNumber(tx, companyId, unlisted);
     return rows.map((row) => ({ row, entryNumber: readMisaEntryDay(row).entryNumber }));
+  }
+
+  private async readByNumber(
+    tx: TTx,
+    companyId: string,
+    ids: readonly string[],
+  ): Promise<TMisaClosingRow[]> {
+    const numbered = await tx.journalEntry.findMany({
+      where: { companyId, id: { in: [...ids] }, status: { not: EJournalEntryStatus.Draft } },
+      orderBy: { entryNumber: 'asc' },
+      select: { id: true },
+    });
+    return this.readEntries(
+      tx,
+      companyId,
+      numbered.map(({ id }) => id),
+    );
+  }
+
+  /** In the order given. A period may have `MISA_CLOSING_ENTRIES_MAX` of them. */
+  private async readEntries(
+    tx: TTx,
+    companyId: string,
+    ids: readonly string[],
+  ): Promise<TMisaClosingRow[]> {
+    const rows = await readInBatches(ids, (batch) =>
+      tx.journalEntry.findMany({
+        where: { companyId, id: { in: batch } },
+        select: MISA_CLOSING_SELECT,
+      }),
+    );
+    return inOrderOf(ids, rows);
   }
 
   /** The list is that of one period: an entry elsewhere was never on it. */

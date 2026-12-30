@@ -81,7 +81,7 @@ type TMadeRow = Prisma.EntryImportGetPayload<{ select: typeof MADE_ENTRY_IMPORT_
 type TImportRow = Prisma.EntryImportGetPayload<{ select: typeof ENTRY_IMPORT_SELECT }>;
 type TDetailRow = Prisma.EntryImportGetPayload<{ select: typeof ENTRY_IMPORT_DETAIL_SELECT }>;
 type TEntryRow = Prisma.JournalEntryGetPayload<{ select: typeof ENTRY_IMPORT_ENTRY_SELECT }>;
-type TMergeTargetRow = Prisma.JournalEntryGetPayload<{ select: typeof MERGE_TARGET_SELECT }>;
+export type TMergeTargetRow = Prisma.JournalEntryGetPayload<{ select: typeof MERGE_TARGET_SELECT }>;
 
 export const toMadeEntryImport = (row: TMadeRow): IMadeEntryImport => ({
   id: row.id,
