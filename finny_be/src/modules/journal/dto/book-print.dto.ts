@@ -13,6 +13,8 @@ import {
   IGeneralJournalPrintLine,
   IJournalEntryPrint,
   IJournalEntryPrintInput,
+  IPartyBalancesPrint,
+  ITrialBalancePrint,
   TGeneralJournalPrintInput,
 } from '@finny/shared';
 import { ApiProperty, OmitType, PickType } from '@nestjs/swagger';
@@ -26,7 +28,11 @@ import {
 } from './journal-entry-reads-response.dto';
 import { BooksVersionField, GeneralJournalQueryDto } from './journal-entry-reads.dto';
 import { JournalEntryDetailResponseDto } from './journal-entry-response.dto';
-import { AccountLedgerResponseDto } from './ledger-books-response.dto';
+import {
+  AccountLedgerResponseDto,
+  PartyBalancesResponseDto,
+  TrialBalanceResponseDto,
+} from './ledger-books-response.dto';
 
 /** The filters of route 4.1 without its page: a print holds every row. */
 export class GeneralJournalPrintDto
@@ -145,6 +151,28 @@ export class AccountLedgerPrintResponseDto
   filters!: AccountLedgerPrintFiltersDto;
 
   @ApiProperty({ description: 'A period of these days is not locked' })
+  hasOpenPeriod!: boolean;
+}
+
+export class TrialBalancePrintResponseDto
+  extends BookPrintHeadResponseDto
+  implements ITrialBalancePrint
+{
+  @ApiProperty({ type: TrialBalanceResponseDto })
+  balance!: TrialBalanceResponseDto;
+
+  @ApiProperty({ description: 'A period of the table is not locked' })
+  hasOpenPeriod!: boolean;
+}
+
+export class PartyBalancesPrintResponseDto
+  extends BookPrintHeadResponseDto
+  implements IPartyBalancesPrint
+{
+  @ApiProperty({ type: PartyBalancesResponseDto })
+  balances!: PartyBalancesResponseDto;
+
+  @ApiProperty({ description: 'A period of the table is not locked' })
   hasOpenPeriod!: boolean;
 }
 

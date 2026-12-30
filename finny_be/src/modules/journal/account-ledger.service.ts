@@ -7,9 +7,8 @@ import {
   ILedgerVersionAsk,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { LockStatus, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
-import { toDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { composeLedgerRows } from './account-ledger.rules';
@@ -140,17 +139,8 @@ export class AccountLedgerService {
             q: filter.q,
           }),
         };
-        // In the snapshot: read apart, a period locked since would pass these lines for final.
-        const openPeriod = await tx.accountingPeriod.findFirst({
-          where: {
-            companyId,
-            status: LockStatus.OPEN,
-            startDate: { lte: toDateColumn(range.to) },
-            endDate: { gte: toDateColumn(range.from) },
-          },
-          select: { id: true },
-        });
-        return { ledger, filter, hasOpenPeriod: openPeriod !== null };
+        const hasOpenPeriod = await this.scope.hasOpenPeriod(tx, companyId, range);
+        return { ledger, filter, hasOpenPeriod };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );

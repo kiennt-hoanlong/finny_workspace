@@ -307,6 +307,7 @@ describe('TrialBalancePage', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.getByText('Pháp nhân: Mindra')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'In' })).toBeDisabled();
     // The other tab opens on the same two periods, and refuses them too.
     expect(screen.getByRole('link', { name: 'Số dư theo đối tượng' })).toHaveAttribute(
       'href',
@@ -331,6 +332,27 @@ describe('TrialBalancePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Xuất Excel' }));
 
     await vi.waitFor(() => expect(saved).toEqual([trialBalanceExportFileNameFixture]));
+  });
+
+  it('prints the table under the filters on screen, from the button before "Xuất Excel" (bước 7)', async () => {
+    vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const asked: string[] = [];
+    server.use(
+      http.post('*/ledger/trial-balance/prints', ({ request }) => {
+        asked.push(new URL(request.url).search);
+      }),
+    );
+    renderPage('?zero=true&version=MISA');
+    await rowOf('331');
+
+    const print = screen.getByRole('button', { name: 'In' });
+    expect(print.nextElementSibling).toBe(screen.getByRole('button', { name: 'Xuất Excel' }));
+    await userEvent.click(print);
+
+    await vi.waitFor(() => expect(window.print).toHaveBeenCalledTimes(1));
+    expect(asked).toEqual([
+      '?fromPeriodId=ap-2027-01&toPeriodId=ap-2027-01&includeZero=true&version=MISA',
+    ]);
   });
 
   it('says so in a toast when there is no line to export (5.4)', async () => {

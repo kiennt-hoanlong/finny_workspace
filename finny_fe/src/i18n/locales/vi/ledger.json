@@ -23,7 +23,8 @@
       "project": "dự án {{code}} {{name}}",
       "expenseItem": "hạng mục chi phí {{code}} {{name}}",
       "cashSource": "nguồn tiền {{code}} {{name}}",
-      "postedCode": "hiện mã đối tác lúc ghi sổ"
+      "postedCode": "hiện mã đối tác lúc ghi sổ",
+      "includeZero": "hiện tài khoản không có số"
     }
   },
   "filter": {
@@ -51,6 +52,7 @@
   },
   "column": {
     "account": "Tài khoản",
+    "accountName": "Tên tài khoản",
     "party": "Đối tượng",
     "openingDebit": "Dư Nợ đầu kỳ",
     "openingCredit": "Dư Có đầu kỳ",

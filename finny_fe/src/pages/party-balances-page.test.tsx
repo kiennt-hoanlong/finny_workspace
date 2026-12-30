@@ -115,6 +115,7 @@ describe('PartyBalancesPage', () => {
     expect(field).toHaveAttribute('placeholder', 'Chọn tài khoản');
     expect(screen.getByRole('combobox', { name: 'Từ kỳ' })).toHaveTextContent('01/2027');
     expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'In' })).toBeDisabled();
     expect(screen.getAllByRole('columnheader')).toHaveLength(7);
     expect(requests()).toBe(0);
   });
@@ -355,6 +356,25 @@ describe('PartyBalancesPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Xuất Excel' }));
 
     await vi.waitFor(() => expect(saved).toEqual([partyBalancesExportFileNameFixture]));
+  });
+
+  it('prints the table on screen, from the button before "Xuất Excel" (UC 4.8 bước 7)', async () => {
+    vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const asked: string[] = [];
+    server.use(
+      http.post('*/ledger/party-balances/prints', ({ request }) => {
+        asked.push(new URL(request.url).search);
+      }),
+    );
+    renderPage(`?account=acc-331&${JANUARY}`);
+    await rowOf('Tổng cộng');
+
+    const print = screen.getByRole('button', { name: 'In' });
+    expect(print.nextElementSibling).toBe(screen.getByRole('button', { name: 'Xuất Excel' }));
+    await userEvent.click(print);
+
+    await vi.waitFor(() => expect(window.print).toHaveBeenCalledTimes(1));
+    expect(asked).toEqual(['?accountId=acc-331&fromPeriodId=ap-2027-01&toPeriodId=ap-2027-01']);
   });
 
   it('shows the refusal of FIN-13 in the page, without the cell or when the backend refuses', async () => {

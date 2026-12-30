@@ -1,9 +1,9 @@
 /**
- * FIN-13 UC 4.7 bước 7, 9 and 10: what the routes that print answer, "Sổ Nhật ký chung" (mẫu
- * S03a-DN), "Sổ cái" and "Sổ chi tiết" (mẫu S03b-DN), the list of the cancelled entries and "Phiếu
- * kế toán". A print holds every row at once, in the order of the screen, and leaves a line "In" in
- * the audit log (FIN-21). Amounts in dong are whole numbers. A day is `YYYY-MM-DD`; a moment is an
- * ISO 8601 string.
+ * FIN-13 UC 4.7 bước 7, 9 and 10, UC 4.8 bước 7: what the routes that print answer, "Sổ Nhật ký
+ * chung" (mẫu S03a-DN), "Sổ cái" and "Sổ chi tiết" (mẫu S03b-DN), "Bảng cân đối số phát sinh", "Số
+ * dư theo đối tượng", the list of the cancelled entries and "Phiếu kế toán". A print holds every row
+ * at once, in the order of the screen, and leaves a line "In" in the audit log (FIN-21). Amounts in
+ * dong are whole numbers. A day is `YYYY-MM-DD`; a moment is an ISO 8601 string.
  */
 import type {
   IGeneralJournalLine,
@@ -12,7 +12,7 @@ import type {
   IJournalEntryListItem,
 } from './general-journal-api';
 import type { IJournalEntryDetail } from './journal-entry-detail';
-import type { IAccountLedger } from './ledger-api';
+import type { IAccountLedger, IPartyBalances, ITrialBalance } from './ledger-api';
 import type { EBooksVersion } from './misa-version';
 import type { ICodedRef } from './partner';
 import type { IUserRef } from './user';
@@ -83,6 +83,24 @@ export interface IAccountLedgerPrint extends IBookPrintHead {
   /** Those that applied: a reader who may not see pay cannot narrow 334 to a person (QT-59 d). */
   filters: IAccountLedgerPrintFilters;
   /** A period of these days is open: the print says that its figures may still change. */
+  hasOpenPeriod: boolean;
+}
+
+/**
+ * `POST /ledger/trial-balance/prints`, under `ITrialBalanceQuery` (UC 4.8 bước 7). Every account of the
+ * table is on it, those folded under their parent on screen too, as in its Excel file.
+ */
+export interface ITrialBalancePrint extends IBookPrintHead {
+  balance: ITrialBalance;
+  /** A period of the table is open: the print says that its figures may still change. */
+  hasOpenPeriod: boolean;
+}
+
+/** `POST /ledger/party-balances/prints`, under `IPartyBalanceQuery` (UC 4.8 bước 7). */
+export interface IPartyBalancesPrint extends IBookPrintHead {
+  /** As the screen has them: the employees are one row for a reader who may not see pay (QT-59 d). */
+  balances: IPartyBalances;
+  /** A period of the table is open: the print says that its figures may still change. */
   hasOpenPeriod: boolean;
 }
 

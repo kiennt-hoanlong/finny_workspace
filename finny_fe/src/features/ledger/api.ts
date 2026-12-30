@@ -3,7 +3,9 @@ import { apiClient, apiNamedFileClient } from '@/lib';
 import {
   accountLedgerPrintSchema,
   accountLedgerSchema,
+  partyBalancesPrintSchema,
   partyBalancesSchema,
+  trialBalancePrintSchema,
   trialBalanceSchema,
 } from './schemas';
 
@@ -12,7 +14,9 @@ import type {
   IAccountLedgerPrint,
   IPartyBalanceQuery,
   IPartyBalances,
+  IPartyBalancesPrint,
   ITrialBalance,
+  ITrialBalancePrint,
   ITrialBalanceQuery,
 } from '@finny/shared';
 
@@ -65,10 +69,9 @@ export const getPartyBalances = async (
     signal,
   });
 
-/**
- * "In" of a ledger (UC 4.7 bước 7): under the filters on screen, which it names. Each print is a line
- * of the audit log, so a failed call is never sent again on its own.
- */
+// "In" (UC 4.7 bước 7, UC 4.8 bước 7): a ledger or a table under the filters on screen. Each print is
+// a line of the audit log, so a failed call is never sent again on its own.
+
 export const printAccountLedger = async ({
   accountId,
   ...query
@@ -76,6 +79,20 @@ export const printAccountLedger = async ({
   apiClient(
     `${accountLedgerPath(accountId)}/prints${toQueryString(query)}`,
     accountLedgerPrintSchema,
+    EXPORT_REQUEST,
+  );
+
+export const printTrialBalance = async (query: ITrialBalanceQuery): Promise<ITrialBalancePrint> =>
+  apiClient(
+    `${TRIAL_BALANCE_PATH}/prints${toQueryString({ ...query })}`,
+    trialBalancePrintSchema,
+    EXPORT_REQUEST,
+  );
+
+export const printPartyBalances = async (query: IPartyBalanceQuery): Promise<IPartyBalancesPrint> =>
+  apiClient(
+    `${PARTY_BALANCES_PATH}/prints${toQueryString({ ...query })}`,
+    partyBalancesPrintSchema,
     EXPORT_REQUEST,
   );
 

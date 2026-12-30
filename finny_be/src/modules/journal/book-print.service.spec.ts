@@ -8,6 +8,7 @@ import { BookPrintService } from './book-print.service';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalEntryListService } from './journal-entry-list.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
+import { LedgerBalanceTablesService } from './ledger-balance-tables.service';
 import { MisaVersionReadService } from './misa-version-read.service';
 
 const ROW: ICancelledEntryPrintRow = {
@@ -36,6 +37,7 @@ describe('BookPrintService (UC 4.7 bước 7, 10)', () => {
     prisma as unknown as PrismaService,
     { readWhole: jest.fn() } as unknown as GeneralJournalService,
     { readBook: jest.fn() } as unknown as AccountLedgerService,
+    { readTrialBalanceToPrint: jest.fn() } as unknown as LedgerBalanceTablesService,
     { readCancelled } as unknown as JournalEntryListService,
     { readDetail: jest.fn() } as unknown as JournalEntryReadService,
     { readDetail: jest.fn() } as unknown as MisaVersionReadService,

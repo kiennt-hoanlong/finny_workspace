@@ -15,6 +15,10 @@ import {
   IGeneralJournalPrintLine,
   IJournalEntryPrint,
   IJournalEntryPrintInput,
+  IPartyBalanceQuery,
+  IPartyBalancesPrint,
+  ITrialBalancePrint,
+  ITrialBalanceQuery,
   TGeneralJournalPrintInput,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
@@ -30,6 +34,7 @@ import { readBookIssuer } from './book-issuer';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalEntryListService } from './journal-entry-list.service';
 import { JournalEntryReadService } from './journal-entry-read.service';
+import { LedgerBalanceTablesService } from './ledger-balance-tables.service';
 import { ledgerErrors } from './ledger-books.errors';
 import { readLedgerFilterNames } from './ledger-filter-names';
 import { MisaVersionReadService } from './misa-version-read.service';
@@ -45,9 +50,10 @@ interface IPrintRecord {
 const ROWS_READ = BOOK_PRINT_ROWS_MAX + 1;
 
 /**
- * UC 4.7 bước 7, 9 and 10: the prints of "Sổ Nhật ký chung", of a ledger, of the cancelled entries
- * and of one entry, for whoever holds "Xem". Each is read as its screen is, so pay hidden there is
- * hidden on paper (QT-59 d), and leaves a line "In" in the audit log (FIN-21).
+ * UC 4.7 bước 7, 9 and 10, UC 4.8 bước 7: the prints of "Sổ Nhật ký chung", of a ledger, of the two
+ * tables of balances, of the cancelled entries and of one entry, for whoever holds "Xem". Each is
+ * read as its screen is, so pay hidden there is hidden on paper (QT-59 d), and leaves a line "In" in
+ * the audit log (FIN-21).
  */
 @Injectable()
 export class BookPrintService {
@@ -55,6 +61,7 @@ export class BookPrintService {
     private readonly prisma: PrismaService,
     private readonly journal: GeneralJournalService,
     private readonly ledgers: AccountLedgerService,
+    private readonly tables: LedgerBalanceTablesService,
     private readonly lists: JournalEntryListService,
     private readonly entries: JournalEntryReadService,
     private readonly misaEntries: MisaVersionReadService,
@@ -93,6 +100,34 @@ export class BookPrintService {
       rowCount: ledger.lines.length,
     });
     return { ...head, ledger, filters, hasOpenPeriod };
+  }
+
+  async printTrialBalance(
+    user: IAuthUser,
+    query: ITrialBalanceQuery,
+    audit: IAuditContext,
+  ): Promise<ITrialBalancePrint> {
+    const { table, hasOpenPeriod } = await this.tables.readTrialBalanceToPrint(user, query);
+    const head = await this.release(user, audit, {
+      screen: 'TRIAL_BALANCE',
+      filter: { ...query },
+      rowCount: table.rows.length,
+    });
+    return { ...head, balance: table, hasOpenPeriod };
+  }
+
+  async printPartyBalances(
+    user: IAuthUser,
+    query: IPartyBalanceQuery,
+    audit: IAuditContext,
+  ): Promise<IPartyBalancesPrint> {
+    const { table, hasOpenPeriod } = await this.tables.readPartyBalancesToPrint(user, query);
+    const head = await this.release(user, audit, {
+      screen: 'PARTY_BALANCES',
+      filter: { ...query },
+      rowCount: table.rows.length,
+    });
+    return { ...head, balances: table, hasOpenPeriod };
   }
 
   async printCancelled(

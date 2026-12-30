@@ -15,6 +15,7 @@ import {
 } from '@mindra-ui';
 
 import { BALANCE_COLUMNS, getTraceDays } from '../balance-trace';
+import { getPartyRowKey, getPartyText } from '../party-texts';
 import styles from './balances.module.css';
 import { FigureCell } from './figure-cell';
 
@@ -32,26 +33,17 @@ const getPartyFilter = ({
   return party.kind === ELedgerPartyKind.Partner ? { partner: party.id } : { employee: party.id };
 };
 
-const getRowKey = ({ party, payrollMasked }: IPartyBalanceRow): string => {
-  if (party) return `${party.kind}-${party.id}`;
-  return payrollMasked ? 'masked' : 'none';
-};
-
 interface IPartyCellProps {
   row: IPartyBalanceRow;
   /** The sub-ledger of the party over the periods of the table; `null` when there is none. */
   to: string | null;
 }
 
-/**
- * Who the row is of: "DT00125 Công ty TNHH Vật tư Minh An". A reader who does not see pay gets
- * one row for every employee, without a name (QT-59 d).
- */
-const PartyCell = ({ row: { party, payrollMasked }, to }: IPartyCellProps) => {
+/** Who the row is of, by name when it has one to show. */
+const PartyCell = ({ row, to }: IPartyCellProps) => {
   const { t } = useTranslation('ledger');
-  if (payrollMasked) return <GridCell>{t('payrollMasked')}</GridCell>;
-  if (!party) return <GridCell>{t('partyBalances.noParty')}</GridCell>;
-  const text = t('partyBalances.party', { code: party.code, name: party.name });
+  const text = getPartyText(row, t);
+  if (!row.party || row.payrollMasked) return <GridCell>{text}</GridCell>;
   return (
     <GridCell className={styles.wrap}>
       {to === null ? (
@@ -109,7 +101,7 @@ export const PartyBalancesTable = ({ balances, version }: IPartyBalancesTablePro
       <PartyBalancesHead />
       <GridBody>
         {balances.rows.map((row) => (
-          <GridRow key={getRowKey(row)}>
+          <GridRow key={getPartyRowKey(row)}>
             <PartyCell row={row} to={getLedgerPath(row)} />
             {BALANCE_COLUMNS.map((column) => (
               <FigureCell key={column} amount={row[column]} to={getLedgerPath(row, column)} />

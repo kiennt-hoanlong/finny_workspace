@@ -21,6 +21,7 @@ import { LedgerFailure } from './ledger-failure';
 import { LedgerNotFound } from './ledger-not-found';
 import { PartyBalancesCard, PartyBalancesPlaceholder } from './party-balances-card';
 import { PartyBalancesFilters } from './party-balances-filters';
+import { PartyBalancesPrintButton } from './party-balances-print';
 
 import type { EBooksVersion, IAccountingOverview, IPartyBalanceQuery } from '@finny/shared';
 
@@ -98,6 +99,7 @@ const PartyBalancesView = ({ overview, loading, renderError }: IPartyBalancesVie
       version={params.version}
       actions={
         <>
+          <PartyBalancesPrintButton query={shown ? query : null} />
           <Button
             disabled={shown === null || exporter.isExporting}
             onClick={() => query && exporter.start(query)}

@@ -110,6 +110,8 @@ import {
   isTooWideLedgerQuery,
   ledgerExportFileNameFixture,
   makeAccountLedgerPrint,
+  makePartyBalancesPrint,
+  makeTrialBalancePrint,
   partyBalancesExportFileNameFixture,
   trialBalanceExportFileNameFixture,
 } from './ledger-fixtures';
@@ -165,7 +167,7 @@ import type {
   IRejectPartnerMergeSuggestionInput,
   IResolveDiscrepancyInput,
 } from '@finny/shared';
-import type { JsonBodyType } from 'msw';
+import type { DefaultBodyType, JsonBodyType } from 'msw';
 
 const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 });
 
@@ -245,10 +247,10 @@ const excelFile = (fileName: string) =>
 
 const readQuery = (request: Request): URLSearchParams => new URL(request.url).searchParams;
 
-/** 5.3 and its export: `answer` for an account with balances by party, a refusal for any other. */
-const answerPartyBalances = (
+/** 5.3, its export and its print: `answer` for an account with balances by party, or a refusal. */
+const answerPartyBalances = <TBody extends DefaultBodyType>(
   request: Request,
-  answer: (balances: IPartyBalances) => HttpResponse<ArrayBuffer | IPartyBalances>,
+  answer: (balances: IPartyBalances) => HttpResponse<TBody>,
 ) => {
   const query = readQuery(request);
   const balances = findPartyBalancesFixture(query);
@@ -558,11 +560,17 @@ export const handlers = [
     HttpResponse.json(findTrialBalanceFixture(readQuery(request))),
   ),
   http.post('*/ledger/trial-balance/export', () => excelFile(trialBalanceExportFileNameFixture)),
+  http.post('*/ledger/trial-balance/prints', ({ request }) =>
+    HttpResponse.json(makeTrialBalancePrint(findTrialBalanceFixture(readQuery(request)))),
+  ),
   http.get('*/ledger/party-balances', ({ request }) =>
     answerPartyBalances(request, (balances) => HttpResponse.json(balances)),
   ),
   http.post('*/ledger/party-balances/export', ({ request }) =>
     answerPartyBalances(request, () => excelFile(partyBalancesExportFileNameFixture)),
+  ),
+  http.post('*/ledger/party-balances/prints', ({ request }) =>
+    answerPartyBalances(request, (balances) => HttpResponse.json(makePartyBalancesPrint(balances))),
   ),
   http.post('*/journal-entries', () =>
     HttpResponse.json(savedJournalEntryFixture, { status: 201 }),
