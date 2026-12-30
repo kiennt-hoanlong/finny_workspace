@@ -7,6 +7,7 @@ import {
   FOREIGN_BANK_CODE,
   IPartnerImportAccountNote,
   IPartnerImportRowReasonDetail,
+  toPartnerMatchName,
   TPartnerImportCells,
 } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
@@ -21,9 +22,9 @@ import {
   IImportCatalogues,
   IImportEntry,
   splitGroupCodes,
+  TReadFlag,
 } from './partner-import-row.rules';
 import { getImportCode } from './partner-import.view';
-import { toPartnerMatchName } from './partner-match.rules';
 import { insertPartner } from './partners.service';
 
 /** A row's one result (QT-15), as it is written. */
@@ -189,13 +190,14 @@ export const loadCatalogues = async (
 
 /**
  * UC 4.6 step 4a and 4b: the checks of the row, then its code. A row that passes them is the
- * partner it would create; any other gets its result here.
+ * partner it would create; any other gets its result here. `readFlag` as for `checkImportRow`.
  */
 export const checkRowAgainstDirectory = async (
   tx: Prisma.TransactionClient,
   cells: TPartnerImportCells,
+  readFlag?: TReadFlag,
 ): Promise<IImportEntry | IRowOutcome> => {
-  const check = checkImportRow(cells, await loadCatalogues(tx, cells));
+  const check = checkImportRow(cells, await loadCatalogues(tx, cells), readFlag);
   if (check.reason) {
     return errorOutcome(check.reason);
   }

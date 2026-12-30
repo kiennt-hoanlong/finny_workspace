@@ -1,6 +1,7 @@
 import {
   EPartnerCodeChangeStatus,
   EPartnerKind,
+  EPartnerMergeSuggestionStatus,
   EPartnerSearchMatchField,
   IPartnerSearchMatch,
   maskPartnerNumber,
@@ -66,7 +67,9 @@ const byFieldThenValue = (first: IPartnerSearchMatch, second: IPartnerSearchMatc
  * the code of a partner merged into it (3b); a merged partner always points at the partner that kept
  * it, never at another merged one. Whoever may edit partners also finds them by an ID number, an
  * account number (of an account in use or not), a phone and an email. A partner found only by an old
- * code or one of these comes with what matched, so the list can say why it is there.
+ * code or one of these comes with what matched, so the list can say why it is there. A code the
+ * partner kept took over from the one merged into it finds the partner kept alone (QT-01), but in
+ * the list of the merged ones (4a).
  */
 @Injectable()
 export class PartnerSearchService {
@@ -74,13 +77,16 @@ export class PartnerSearchService {
 
   async find(
     words: string,
-    { withPrivateFields }: { withPrivateFields: boolean },
+    { withPrivateFields, amongMerged }: { withPrivateFields: boolean; amongMerged: boolean },
   ): Promise<IPartnerSearch> {
     const rows = await this.prisma.$queryRaw<IFoundRow[]>`
       WITH "needle" AS (SELECT fold_search_text(${containing(words)}) AS "pattern")
       SELECT p."id", NULL::text AS "field", NULL::text AS "value", NULL::text AS "bankName", p."kind"
       FROM "partners" p, "needle" n
-      WHERE fold_search_text(p."code") LIKE n."pattern"
+      WHERE (
+          fold_search_text(p."code") LIKE n."pattern"
+          ${amongMerged ? Prisma.empty : NOT_TAKEN_OVER}
+        )
         OR fold_search_text(p."name") LIKE n."pattern"
         OR fold_search_text(p."shortName") LIKE n."pattern"
         OR fold_search_text(p."taxCode") LIKE n."pattern"
@@ -104,7 +110,42 @@ export class PartnerSearchService {
       ${withPrivateFields ? privateFieldsSql(words) : Prisma.empty}`;
     return toSearch(rows);
   }
+
+  /**
+   * UC 4.1 step 7: the merge suggestions of which either partner has the words in its code or its
+   * name, whatever their case and Vietnamese marks, in the order of the list.
+   */
+  async findMergeSuggestionIds(
+    words: string,
+    { status, isOldestFirst }: { status?: EPartnerMergeSuggestionStatus; isOldestFirst: boolean },
+  ): Promise<string[]> {
+    const direction = isOldestFirst ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      WITH "needle" AS (SELECT fold_search_text(${containing(words)}) AS "pattern")
+      SELECT s."id"
+      FROM "partner_merge_suggestions" s
+        JOIN "partners" f ON f."id" = s."firstPartnerId"
+        JOIN "partners" o ON o."id" = s."secondPartnerId", "needle" n
+      WHERE (
+          fold_search_text(f."code") LIKE n."pattern"
+          OR fold_search_text(f."name") LIKE n."pattern"
+          OR fold_search_text(o."code") LIKE n."pattern"
+          OR fold_search_text(o."name") LIKE n."pattern"
+        )
+        ${
+          status === undefined
+            ? Prisma.empty
+            : Prisma.sql`AND s."status" = ${status}::"PartnerMergeSuggestionStatus"`
+        }
+      ORDER BY s."createdAt" ${direction}, s."id" ${direction}`;
+    return rows.map(({ id }) => id);
+  }
 }
+
+/** Not a merged partner whose code the partner kept has taken since (UC 4.10 3a). */
+const NOT_TAKEN_OVER = Prisma.sql`AND NOT EXISTS (
+  SELECT 1 FROM "partners" k WHERE k."id" = p."mergedIntoId" AND k."code" = p."code"
+)`;
 
 /** UNION ALL branches for the fields only whoever may edit partners searches. */
 const privateFieldsSql = (words: string): Prisma.Sql => {

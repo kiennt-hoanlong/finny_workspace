@@ -22,5 +22,8 @@ export const getEditPartnerPath = (id: string): string => `${getPartnerPath(id)}
 export const getPartnerCodeChangePath = (id: string): string =>
   `${PARTNERS_PATH}/code-changes/${encodeURIComponent(id)}`;
 
+/** Points at "Lịch sử gộp" of a partner's page, where a merge just done leads (UC 4.9 step 7). */
+export const PARTNER_MERGE_HISTORY_HASH = '#merge-history';
+
 /** Points at the row of a request in "Yêu cầu đổi mã" of its partner's page (UC 4.3 step 1). */
 export const getPartnerCodeChangeHash = (id: string): string => `#code-change-${id}`;

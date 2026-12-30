@@ -7,6 +7,7 @@ import {
   EPartnerDuplicateSignal,
   EPartnerKind,
   EPartnerMergeSuggestionStatus,
+  EPartnerSource,
   EPartnerStatus,
   EPermissionAction,
   IPartner,
@@ -20,7 +21,7 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { mergeThroughSuggestion } from './support/merge';
-import { allowPartnerDirectory, partnerBody } from './support/partners';
+import { addWalkInPartner, allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   bankSchema,
   createPartnerMergeSuggestionResultSchema,
@@ -259,6 +260,22 @@ describe('FIN-03 UC 4.8: deleting a partner, and removing an alias', () => {
     });
     // An account number is kept encrypted in the log (FIN-21 QT-34).
     expect(JSON.stringify(lines)).not.toContain('0011004567890');
+  });
+
+  it('keeps "Khách lẻ", though nothing names it: it is only stopped (3d, QT-37 b)', async () => {
+    const { id } = await addWalkInPartner(app);
+    const walkIn = partnerSchema.parse((await app.api.get(`/partners/${id}`, as(accountant))).data);
+    expect(walkIn).toMatchObject({ code: 'KHACH-LE', source: EPartnerSource.Seeded });
+
+    const refused = await remove(walkIn);
+
+    expect([refused.status, refused.code]).toEqual([409, EApiErrorCode.PartnerIsWalkIn]);
+    const stopped = await app.api.patch(`/partners/${id}`, {
+      ...as(accountant),
+      body: { status: EPartnerStatus.Inactive },
+    });
+    expect(stopped.status).toBe(200);
+    expect((await remove(walkIn)).code).toBe(EApiErrorCode.PartnerIsWalkIn);
   });
 
   it('keeps the partners of a confirmed merge, kept or merged (3b)', async () => {

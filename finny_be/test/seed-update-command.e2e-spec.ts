@@ -23,8 +23,9 @@ const CHANGES = {
   'linked-employee-names': 0,
   // The group of the suite is set up with the mark already on its HR department.
   'hr-department-flag': 0,
+  'walk-in-partner': 1,
 };
-const TOTAL = 111;
+const TOTAL = 112;
 /** One line a row, but for the 29 lines of 24 sample entries. */
 const LOG_LINES = TOTAL - 5;
 const LAST_LINE = 'Kiểm lại: chạy thử lần nữa, phải báo không còn gì để đổi.';

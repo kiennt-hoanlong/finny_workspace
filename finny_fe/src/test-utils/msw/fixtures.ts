@@ -220,7 +220,7 @@ export const partnerImportAssignedRowFixture: IPartnerImportRow = {
     [EPartnerImportColumn.Name]: 'Công ty CP In Hoa Sen',
     [EPartnerImportColumn.Kind]: 'Tổ chức',
     [EPartnerImportColumn.TaxCode]: '0108765432',
-    [EPartnerImportColumn.IsCustomer]: 'x',
+    [EPartnerImportColumn.IsCustomer]: 'Có',
   },
   partner: { id: 'pt-126', code: 'DT00126', name: 'Công ty CP In Hoa Sen' },
   isCodeAssigned: true,
@@ -239,7 +239,7 @@ export const partnerImportAccountNoteRowFixture: IPartnerImportRow = {
     [EPartnerImportColumn.Code]: 'NCC-09',
     [EPartnerImportColumn.Name]: 'Công ty TNHH Thiết bị An Phú',
     [EPartnerImportColumn.Kind]: 'Tổ chức',
-    [EPartnerImportColumn.IsSupplier]: 'x',
+    [EPartnerImportColumn.IsSupplier]: 'Có',
     [EPartnerImportColumn.BankShortName]: 'ABCBANK',
     [EPartnerImportColumn.BankAccountNo]: '19039999',
     [EPartnerImportColumn.BankAccountHolder]: 'CONG TY TNHH THIET BI AN PHU',
@@ -267,7 +267,7 @@ export const partnerImportErrorRowFixture: IPartnerImportRow = {
   cells: {
     [EPartnerImportColumn.Code]: 'DT00128',
     [EPartnerImportColumn.Kind]: 'Tổ chức',
-    [EPartnerImportColumn.IsSupplier]: 'x',
+    [EPartnerImportColumn.IsSupplier]: 'Có',
   },
   partner: null,
   isCodeAssigned: false,
@@ -286,7 +286,7 @@ export const partnerImportSkippedRowFixture: IPartnerImportRow = {
     [EPartnerImportColumn.Code]: 'DT00125',
     [EPartnerImportColumn.Name]: 'Minh An',
     [EPartnerImportColumn.Kind]: 'Tổ chức',
-    [EPartnerImportColumn.IsSupplier]: 'x',
+    [EPartnerImportColumn.IsSupplier]: 'Có',
   },
 };
 
@@ -319,7 +319,7 @@ export const partnerImportPendingRowFixture: IPartnerImportRow = {
     [EPartnerImportColumn.Name]: 'Cty Minh An',
     [EPartnerImportColumn.Kind]: 'Tổ chức',
     [EPartnerImportColumn.TaxCode]: '0101234567',
-    [EPartnerImportColumn.IsSupplier]: 'x',
+    [EPartnerImportColumn.IsSupplier]: 'Có',
   },
   suggestions: partnerDuplicateSuggestionFixtures,
 };

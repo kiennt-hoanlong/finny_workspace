@@ -20,7 +20,7 @@ import {
 } from '@/test-utils';
 
 import { PartnerMergeSuggestionList } from './partner-merge-suggestion-list';
-import { PartnerMergeSuggestionStatusFilter } from './partner-merge-suggestion-status-filter';
+import { PartnerMergeSuggestionToolbar } from './partner-merge-suggestion-toolbar';
 
 import type { IPaginationMeta, IPartnerMergeSuggestionSummary } from '@finny/shared';
 
@@ -55,7 +55,7 @@ const answerSuggestions = (page: TSuggestionPage): URLSearchParams[] => {
   return requests;
 };
 
-/** The filter writes the URL, kept in `urls`; the list shows what it asks the API for. */
+/** The toolbar writes the URL, kept in `urls`; the list shows what it asks the API for. */
 const renderSuggestions = ({
   searchParams = '',
   locale,
@@ -63,7 +63,7 @@ const renderSuggestions = ({
   const urls: string[] = [];
   const result = renderWithProviders(
     <>
-      <PartnerMergeSuggestionStatusFilter />
+      <PartnerMergeSuggestionToolbar />
       <PartnerMergeSuggestionList
         loading={<p>loading suggestions</p>}
         renderError={({ onRetry, requestId }) => (
@@ -201,6 +201,57 @@ describe('PartnerMergeSuggestionList', () => {
     ).toBeInTheDocument();
   });
 
+  it('says that a pair is one company of the group, and leaves the basis of a pair without a signal blank (UC 4.9 step 1)', async () => {
+    const suggestion = {
+      ...toMergeSuggestionSummary(partnerMergeSuggestionFixture),
+      origin: EPartnerMergeSuggestionOrigin.UserSuggested,
+    };
+    answerSuggestions(
+      pageOf([
+        {
+          ...suggestion,
+          signals: [EPartnerDuplicateSignal.TaxCode, EPartnerDuplicateSignal.SimilarName],
+          sharesInternalCompany: true,
+        },
+        {
+          ...toMergeSuggestionSummary(partnerMergeSuggestionBlockedFixture),
+          origin: EPartnerMergeSuggestionOrigin.UserSuggested,
+          signals: [],
+        },
+      ]),
+    );
+    renderSuggestions({ locale: 'vi' });
+
+    await screen.findByRole('table');
+    expect(getCellTexts(getRow('DT00131 Cty Minh An'))[2]).toBe(
+      'Mã số thuế (cùng Pháp nhân tương ứng), Tên gần giống',
+    );
+    expect(getCellTexts(getRow('DT00142 Mindra'))[2]).toBe('');
+    // On a phone the day stands alone.
+    expect(within(screen.getByRole('list')).getByText('16/01/2027')).toBeInTheDocument();
+  });
+
+  it('searches both partners by code or name, from page 1, and keeps the search in the URL', async () => {
+    const requests = answerSuggestions(waitingPage);
+    const { urls } = renderSuggestions({ searchParams: '?page=2' });
+    await screen.findByRole('table');
+    const box = screen.getByRole('searchbox', { name: 'Search by partner code or name' });
+
+    await userEvent.type(box, 'minh an');
+
+    await waitFor(() => expect(requests.at(-1)?.get('q')).toBe('minh an'));
+    expect(requests.at(-1)?.get('page')).toBe('1');
+    expect(requests.at(-1)?.get('status')).toBe(EPartnerMergeSuggestionStatus.Pending);
+    expect(new URLSearchParams(urls.at(-1)).get('q')).toBe('minh an');
+
+    // Another status keeps the search.
+    await chooseStatus('Rejected');
+    await waitFor(() =>
+      expect(requests.at(-1)?.get('status')).toBe(EPartnerMergeSuggestionStatus.Rejected),
+    );
+    expect(requests.at(-1)?.get('q')).toBe('minh an');
+  });
+
   it('names the system as the maker of a suggestion from the scan, on the day in Vietnam', async () => {
     answerSuggestions(pageOf([toMergeSuggestionSummary(partnerMergeSuggestionBlockedFixture)]));
     renderSuggestions();
@@ -232,7 +283,7 @@ describe('PartnerMergeSuggestionList', () => {
 
     const table = await screen.findByRole('table');
     const pending = within(table).getByText('Pending');
-    const merged = within(table).getByText('Merged');
+    const merged = within(table).getByText('Confirmed');
     const rejected = within(table).getByText('Rejected');
     expect(pending.className).not.toBe(merged.className);
     expect(merged.className).toBe(rejected.className);
@@ -297,7 +348,7 @@ describe('PartnerMergeSuggestionList', () => {
     await screen.findByRole('table');
     expect(requests[0]?.get('page')).toBe('2');
 
-    await chooseStatus('Merged');
+    await chooseStatus('Confirmed');
 
     await waitFor(() =>
       expect(requests.at(-1)?.get('status')).toBe(EPartnerMergeSuggestionStatus.Merged),
@@ -312,7 +363,7 @@ describe('PartnerMergeSuggestionList', () => {
     );
     renderSuggestions({ searchParams: '?status=MERGED' });
 
-    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Merged');
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Confirmed');
     await screen.findByRole('table');
     expect(requests[0]?.get('status')).toBe(EPartnerMergeSuggestionStatus.Merged);
   });
@@ -330,6 +381,7 @@ describe('PartnerMergeSuggestionList', () => {
 
   it.each([
     ['', 'Không có đề xuất gộp nào đang chờ xác nhận'],
+    ['?q=hoa+sen', 'Không tìm thấy kết quả phù hợp'],
     ['?status=REJECTED', 'Không tìm thấy kết quả phù hợp'],
   ])('is empty at "%s" in the words of the spec: %s', async (searchParams, sentence) => {
     answerSuggestions(emptyPage);
@@ -350,6 +402,18 @@ describe('PartnerMergeSuggestionList', () => {
     await waitFor(() =>
       expect(requests.at(-1)?.get('status')).toBe(EPartnerMergeSuggestionStatus.Pending),
     );
+    expect(urls.at(-1)).toBe('');
+  });
+
+  it('empties the search box too when the filters are cleared', async () => {
+    answerSuggestions(emptyPage);
+    const { urls } = renderSuggestions({ searchParams: '?q=hoa+sen' });
+    const box = screen.getByRole('searchbox', { name: 'Search by partner code or name' });
+    expect(box).toHaveValue('hoa sen');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));
+
+    await waitFor(() => expect(box).toHaveValue(''));
     expect(urls.at(-1)).toBe('');
   });
 

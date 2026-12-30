@@ -29,6 +29,7 @@ import {
   maskPartnerNumber,
   PARTNER_IMPORT_CELL_MAX_LENGTH,
   PARTNER_IMPORT_MAX_BODY_BYTES,
+  PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
   TPartnerImportCells,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
@@ -40,11 +41,13 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
+  fieldsRejectedSchema,
   loginResultSchema,
   mentionsSchema,
   pageMetaSchema,
   partnerBankAccountSchema,
   partnerCodeChangeSchema,
+  partnerGroupSchema,
   partnerImportPendingRowSchema,
   partnerImportRowSchema,
   partnerImportSchema,
@@ -62,6 +65,7 @@ const ROUNDS = 3;
 const { Imported, Error: InError, Skipped, Pending } = EPartnerImportRowResult;
 const { Code, Name, Kind, IsForeign, TaxCode, IsCustomer, IsSupplier, IdentityNo, Note } =
   EPartnerImportColumn;
+const { GroupCodes } = EPartnerImportColumn;
 const { BankShortName, BankAccountNo, BankAccountHolder, BankBranch } = EPartnerImportColumn;
 
 interface ISignedIn {
@@ -87,7 +91,7 @@ const organizationRow = (
     [Name]: `Công ty Hàng ${rowNumber}`,
     [Kind]: 'Tổ chức',
     [TaxCode]: `0300000${String(rowNumber).padStart(3, '0')}`,
-    [IsCustomer]: 'x',
+    [IsCustomer]: 'Có',
     ...change,
   },
 });
@@ -99,7 +103,7 @@ const minhAnRow = (rowNumber = 1, change: TPartnerImportCells = {}): IPartnerImp
     [Name]: 'Cty Minh An',
     [Kind]: 'Tổ chức',
     [TaxCode]: '0101234567',
-    [IsSupplier]: 'x',
+    [IsSupplier]: 'Có',
     ...change,
   },
 });
@@ -121,6 +125,9 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     return { id: user.id, token: session.accessToken, companyId: company.id };
   };
 
+  /** Another requester who may import: did not upload what `clerk` did, and may not edit partners. */
+  const signInOtherClerk = (): Promise<ISignedIn> => signInAt(hoanLong, CompanyRole.REQUESTER);
+
   const get = (path: string, as: ISignedIn = clerk): Promise<IReply> =>
     app.api.get(path, { token: as.token });
   const post = (path: string, body: object, as: ISignedIn = clerk): Promise<IReply> =>
@@ -134,6 +141,14 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     const reply = await post('/partners', partnerBody({ code, name, ...body }));
     expect(reply.status).toBe(201);
     return partnerSchema.parse(reply.data);
+  };
+
+  /** The default account of the partner, at Techcombank: the number of a row is compared with it. */
+  const addAccount = async ({ id: partnerId, name }: IPartner, accountNo: string) => {
+    const bank = await app.prisma.bank.findFirstOrThrow({ where: { shortName: 'Techcombank' } });
+    await app.prisma.partnerBankAccount.create({
+      data: { partnerId, bankId: bank.id, accountNo, accountHolder: name, isDefault: true },
+    });
   };
 
   const upload = (rows: IPartnerImportRowInput[], as: ISignedIn = clerk): Promise<IReply> =>
@@ -336,7 +351,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     const file = Array.from({ length: 120 }, (_, index) => organizationRow(index + 1));
     file[36] = {
       rowNumber: 37,
-      cells: { [Code]: 'NK037', [Kind]: 'Tổ chức', [TaxCode]: '0300000037', [IsCustomer]: 'x' },
+      cells: { [Code]: 'NK037', [Kind]: 'Tổ chức', [TaxCode]: '0300000037', [IsCustomer]: 'Có' },
     };
     file[87] = organizationRow(88, { [Code]: 'NK012' });
     file[49] = minhAnRow(50);
@@ -384,7 +399,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     ]);
     expect(await partnerCount()).toBe(1 + 117);
     expect(
-      await app.prisma.partner.findUniqueOrThrow({
+      await app.prisma.partner.findFirstOrThrow({
         where: { code: 'NK012' },
         select: { name: true, source: true },
       }),
@@ -440,7 +455,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
         reason: { code: EPartnerImportRowReason.InvalidTaxCode, column: TaxCode },
       },
     ]);
-    expect(await app.prisma.partner.findUniqueOrThrow({ where: { code: 'NK001' } })).toMatchObject({
+    expect(await app.prisma.partner.findFirstOrThrow({ where: { code: 'NK001' } })).toMatchObject({
       kind: EPartnerKind.Organization,
       isForeign: false,
       taxCode: null,
@@ -460,9 +475,43 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
       result: Imported,
       partner: { code: 'DT00126' },
     });
-    expect(
-      await app.prisma.partner.findUniqueOrThrow({ where: { code: 'DT00126' } }),
-    ).toMatchObject({ name: 'Cty Minh An', taxCode: null });
+    expect(await app.prisma.partner.findFirstOrThrow({ where: { code: 'DT00126' } })).toMatchObject(
+      { name: 'Cty Minh An', taxCode: null },
+    );
+  });
+
+  it('tells a row with several faults the first group of them, and an "x" as neither Có nor Không (UC 4.6 step 1, step 4)', async () => {
+    const done = await runImport([
+      organizationRow(1, { [Code]: 'NK 001', [Name]: '', [IsCustomer]: '' }),
+      organizationRow(2, { [Code]: 'N'.repeat(31), [IsCustomer]: 'Không' }),
+      organizationRow(3, { [Code]: 'N'.repeat(31), [IsCustomer]: 'x' }),
+      organizationRow(4, { [IsCustomer]: 'x' }),
+    ]);
+
+    expect(done).toMatchObject({ importedCount: 0, errorCount: 4 });
+    const { Required, RoleRequired, CodeTooLong, InvalidValue } = EPartnerImportRowReason;
+    expect((await rowsOf(done.id)).map(({ reason }) => reason)).toEqual([
+      { code: Required, column: Name, value: null },
+      { code: RoleRequired, column: null, value: null },
+      { code: CodeTooLong, column: Code, value: null },
+      { code: InvalidValue, column: IsCustomer, value: null },
+    ]);
+  });
+
+  it('adds a row waiting since the release that took "x" for Có', async () => {
+    const waiting = await pendingRowOf((await runImport([minhAnRow()])).id);
+    await app.prisma.partnerImportRow.update({
+      where: { id: waiting.id },
+      data: { cells: { ...waiting.cells, [IsSupplier]: 'x', [IsForeign]: '0' } },
+    });
+
+    const added = await resolve(waiting, { action: EPartnerImportRowAction.CreateNew });
+
+    expect(added.status).toBe(200);
+    expect(resolvedPartnerImportRowSchema.parse(added.data).result).toBe(Imported);
+    expect(await app.prisma.partner.findFirstOrThrow({ where: { code: 'DT00126' } })).toMatchObject(
+      { isCustomer: false, isSupplier: true, isForeign: false },
+    );
   });
 
   it('gives a row without a code the next DT code, and its bank account as the default one', async () => {
@@ -483,7 +532,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
           [Name]: 'Công ty CP In Hoa Sen',
           [Kind]: 'Tổ chức',
           [TaxCode]: '0108765432',
-          [IsCustomer]: 'x',
+          [IsCustomer]: 'Có',
           [EPartnerImportColumn.BankShortName]: 'VIETCOMBANK',
           [EPartnerImportColumn.BankAccountNo]: 'minhan6868',
           [EPartnerImportColumn.BankAccountHolder]: 'CONG TY CP IN HOA SEN',
@@ -516,7 +565,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     ]);
     const [printer, person] = await Promise.all(
       ['DT00126', 'DT00127'].map((code) =>
-        app.prisma.partner.findUniqueOrThrow({ where: { code } }),
+        app.prisma.partner.findFirstOrThrow({ where: { code } }),
       ),
     );
     expect(person).toMatchObject({ kind: EPartnerKind.Individual, identityNo: '001085012345' });
@@ -542,7 +591,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
         [Code]: code,
         [Name]: name,
         [IsCustomer]: '',
-        [IsSupplier]: 'x',
+        [IsSupplier]: 'Có',
         [BankShortName]: 'Techcombank',
         [BankAccountHolder]: 'NGUYEN VAN GIAM DOC',
         ...change,
@@ -601,8 +650,8 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
           [Code]: 'NN001',
           [Name]: 'Mueller GmbH',
           [Kind]: 'Tổ chức',
-          [IsForeign]: 'x',
-          [IsSupplier]: 'x',
+          [IsForeign]: 'Có',
+          [IsSupplier]: 'Có',
           [BankShortName]: 'Ngân hàng nước ngoài',
           [BankAccountNo]: 'DE89370400440532013000',
           [BankAccountHolder]: 'MUELLER GMBH',
@@ -672,16 +721,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
   });
 
   it('asks about the partner paid at the number of a row, though the account of the row is wrong (QT-21 b)', async () => {
-    const bank = await app.prisma.bank.findFirstOrThrow({ where: { shortName: 'Techcombank' } });
-    await app.prisma.partnerBankAccount.create({
-      data: {
-        partnerId: minhAn.id,
-        bankId: bank.id,
-        accountNo: '19036868686868',
-        accountHolder: 'CONG TY TNHH VAT TU MINH AN',
-        isDefault: true,
-      },
-    });
+    await addAccount(minhAn, '19036868686868');
 
     const waiting = await pendingRowOf(
       (
@@ -709,7 +749,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
           [Code]: 'CN001',
           [Name]: 'Trần Thị Bình',
           [Kind]: 'Cá nhân',
-          [IsSupplier]: 'x',
+          [IsSupplier]: 'Có',
           [BankShortName]: 'ABCBANK',
           [BankAccountNo]: '0021000987654',
           [BankAccountHolder]: 'TRAN THI BINH',
@@ -823,6 +863,11 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
       status: EPartnerMergeSuggestionStatus.Pending,
       createdById: clerk.id,
     });
+    // The answer names it, for "Đã tạo đề xuất gộp để kế toán xem lại" (step 6).
+    const { id, code, name } = minhAn;
+    expect(row.createdMergeSuggestions).toEqual([
+      { id: waitingSuggestion.id, other: { id, code, name } },
+    ]);
 
     const byAccountant = await pendingRowOf(
       (
@@ -839,8 +884,10 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     );
 
     expect(remembered.status).toBe(200);
+    const rememberedRow = resolvedPartnerImportRowSchema.parse(remembered.data);
+    expect(rememberedRow.createdMergeSuggestions).toEqual([]);
     const pair = await app.prisma.partnerMergeSuggestion.findFirstOrThrow({
-      where: { firstPartnerId: resolvedPartnerImportRowSchema.parse(remembered.data).partner?.id },
+      where: { firstPartnerId: rememberedRow.partner?.id },
     });
     expect(pair).toMatchObject({
       status: EPartnerMergeSuggestionStatus.Rejected,
@@ -874,6 +921,10 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
       result: Imported,
       partner: { code: 'DT00127', name: 'Cty Minh An' },
     });
+    expect(row.createdMergeSuggestions.map(({ other }) => other.code)).toEqual([
+      'DT00125',
+      'DT00126',
+    ]);
     const partner = partnerSchema.parse((await get(`/partners/${row.partner?.id}`)).data);
     expect(partner.source).toBe(EPartnerSource.Excel);
     // Every suggestion, whatever its status: two, both waiting for an accountant, so neither pair
@@ -985,6 +1036,28 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     }
   });
 
+  it('makes one of two different choices pressed at the same moment (FIN-03 mục 6)', async () => {
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      const name = `Minh An ${round}`;
+      const waiting = await pendingRowOf((await runImport([minhAnRow(1, { [Name]: name })])).id);
+
+      const [used, skipped] = await Promise.all([
+        resolve(
+          waiting,
+          { action: EPartnerImportRowAction.UseExisting, partnerId: minhAn.id },
+          accountant,
+        ),
+        resolve(waiting, { action: EPartnerImportRowAction.Skip, reason: 'Dòng trùng' }, clerk),
+      ]);
+
+      expect([used.status, skipped.status].sort()).toEqual([200, 409]);
+      expect([used.code, skipped.code]).toContain(EApiErrorCode.PartnerImportRowDecided);
+      // The partner keeps the name of the row only when the row was used for it (QT-22 b).
+      const { aliases } = partnerSchema.parse((await get(`/partners/${minhAn.id}`)).data);
+      expect(aliases.includes(name)).toBe(used.status === 200);
+    }
+  });
+
   it('answers the same choice sent again as made, once, and only to who made it (FIN-03 mục 6)', async () => {
     const choices = [
       { action: EPartnerImportRowAction.UseExisting, partnerId: minhAn.id },
@@ -1028,6 +1101,70 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     ]);
   });
 
+  it('names the suggestions a choice left when it is sent again, whatever was decided of them since, and those of no other choice (QT-22 f, FIN-03 mục 6)', async () => {
+    const createNew = { action: EPartnerImportRowAction.CreateNew };
+    const waiting = await pendingRowOf((await runImport([minhAnRow()])).id);
+    const first = await resolve(waiting, createNew);
+    const { partner, createdMergeSuggestions } = resolvedPartnerImportRowSchema.parse(first.data);
+    const [suggestion] = createdMergeSuggestions;
+    const rejected = await post(
+      `/partner-merge-suggestions/${suggestion?.id}/reject`,
+      { reason: 'Hai công ty khác nhau' },
+      accountant,
+    );
+    expect(rejected.status).toBe(200);
+    // Made on the partner's own page, by the same person: no part of the choice.
+    const other = await createPartner('DT00150', 'Minh An Phát');
+    const suggested = await post(
+      '/partner-merge-suggestions',
+      { firstPartnerId: partner?.id, secondPartnerId: other.id },
+      clerk,
+    );
+    expect(suggested.status).toBe(201);
+
+    expect((await resolve(waiting, createNew)).data).toEqual(first.data);
+
+    // Another row, used for the partner that choice added.
+    const later = await pendingRowOf((await runImport([minhAnRow()])).id);
+    const useExisting = { action: EPartnerImportRowAction.UseExisting, partnerId: partner?.id };
+    for (const reply of [await resolve(later, useExisting), await resolve(later, useExisting)]) {
+      expect(resolvedPartnerImportRowSchema.parse(reply.data)).toMatchObject({
+        partner: { id: partner?.id },
+        createdMergeSuggestions: [],
+      });
+    }
+  });
+
+  it('ends a waiting row in Lỗi, with no partner and no suggestion, once its group is stopped (QT-22 e, QT-35 e)', async () => {
+    const group = partnerGroupSchema.parse(
+      (await post('/partner-groups', { code: 'VT', name: 'Vật tư' }, accountant)).data,
+    );
+    const waiting = await pendingRowOf(
+      (await runImport([minhAnRow(1, { [GroupCodes]: 'VT' })])).id,
+    );
+    const stopped = await app.api.patch(`/partner-groups/${group.id}`, {
+      token: accountant.token,
+      companyId: accountant.companyId,
+      body: { expectedUpdatedAt: group.updatedAt, isActive: false },
+    });
+    expect(stopped.status).toBe(200);
+    const before = await partnerCount();
+    const createNew = { action: EPartnerImportRowAction.CreateNew };
+
+    // Sent twice: the second one is answered as the first.
+    for (const reply of [await resolve(waiting, createNew), await resolve(waiting, createNew)]) {
+      expect(resolvedPartnerImportRowSchema.parse(reply.data)).toMatchObject({
+        result: InError,
+        reason: { code: EPartnerImportRowReason.GroupInactive, column: GroupCodes, value: 'VT' },
+        partner: null,
+        createdMergeSuggestions: [],
+      });
+    }
+    expect(await partnerCount()).toBe(before);
+    expect(await app.prisma.partnerMergeSuggestion.count()).toBe(0);
+    expect(await waitFor(waiting.importId)).toMatchObject({ pendingCount: 0, errorCount: 1 });
+  });
+
   it('makes one choice pressed twice at once a single time (FIN-03 mục 6)', async () => {
     for (let round = 1; round <= ROUNDS; round += 1) {
       const waiting = await pendingRowOf(
@@ -1042,6 +1179,34 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
       expect(replies[1]?.data).toEqual(replies[0]?.data);
       expect(await partnerCount()).toBe(before + 1);
     }
+  });
+
+  it('skips a row with a reason of 1 to 1.000 characters; without one the row still waits (UC 4.6 6a, 6b)', async () => {
+    const waiting = await pendingRowOf((await runImport([minhAnRow()])).id);
+    const skip = (reason?: string) =>
+      resolve(waiting, { action: EPartnerImportRowAction.Skip, reason });
+    // Three bytes each: the limit counts characters.
+    const longest = 'ệ'.repeat(PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH);
+    const missing = { field: 'reason', code: EApiErrorCode.FieldRequired, mentions: [] };
+    const tooLong = { field: 'reason', code: EApiErrorCode.FieldTooLong, mentions: ['1000'] };
+
+    for (const [reason, refusal] of [
+      [undefined, missing],
+      ['   ', missing],
+      [`${longest}ệ`, tooLong],
+    ] as const) {
+      const refused = await skip(reason);
+      expect(refused.status).toBe(400);
+      expect(fieldsRejectedSchema.parse(refused.body).fieldErrors).toEqual([refusal]);
+    }
+    expect(await pendingRowOf(waiting.importId)).toEqual(waiting);
+
+    const saved = await skip(` ${longest} `);
+    expect(resolvedPartnerImportRowSchema.parse(saved.data)).toMatchObject({
+      result: Skipped,
+      reason: { code: EPartnerImportRowReason.SkippedByUser, value: longest },
+      partner: null,
+    });
   });
 
   it('adds no partner for a row whose code is taken, and the row still waits (UC 4.6 6c, BA-Q-091)', async () => {
@@ -1380,7 +1545,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
           [Kind]: 'Cá nhân',
           [TaxCode]: '001085012345',
           [IdentityNo]: '001085012345',
-          [IsCustomer]: 'x',
+          [IsCustomer]: 'Có',
         },
       },
     ]);
@@ -1393,33 +1558,274 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     expect((await pendingRowOf(done.id)).cells[TaxCode]).toBe('001085012345');
   });
 
-  it('shows the cells of an import as typed only to who uploaded the file (QT-34 a, b)', async () => {
+  it('masks the numbers the row of an organization shares with a person, and no other (QT-34 a, d)', async () => {
+    const taxCode = '8001234567';
+    const accountNo = '0021000987654';
+    await addAccount(
+      await createPartner('NCC-05', 'Nguyễn Văn An', { kind: EPartnerKind.Individual, taxCode }),
+      accountNo,
+    );
+    const account = { [BankShortName]: 'Techcombank', [BankAccountHolder]: 'CONG TY HANG' };
     const done = await runImport([
-      {
-        rowNumber: 1,
-        cells: {
-          [Name]: 'Trần Thị Bình',
-          [Kind]: 'Cá nhân',
-          [TaxCode]: 'AB12345',
-          [IdentityNo]: '001090054321',
-          [IsCustomer]: 'x',
-        },
-      },
+      organizationRow(1, { ...account, [BankAccountNo]: accountNo }),
+      organizationRow(2, { ...account, [BankAccountNo]: '19036868686868', [TaxCode]: taxCode }),
+      // Its tax code is the one of DT00125, an organization.
+      minhAnRow(3, { ...account, [BankAccountNo]: accountNo }),
     ]);
-    const rowsAs = async (path: string, as: ISignedIn): Promise<IPartnerImportRow[]> => {
-      const reply = await get(`/partner-imports/${done.id}/${path}`, as);
-      expect(reply.status).toBe(200);
+    const numbersOf = (rows: IPartnerImportRow[]) =>
+      rows.map(({ cells }) => [cells[TaxCode], cells[BankAccountNo]]);
+    const rowsFor = async (viewer: ISignedIn): Promise<IPartnerImportRow[]> => {
+      const reply = await get(`/partner-imports/${done.id}/rows`, viewer);
       return z.array(partnerImportRowSchema).parse(reply.data);
     };
+    const masked = [
+      ['0300000001', maskPartnerNumber(accountNo)],
+      [maskPartnerNumber(taxCode), '19036868686868'],
+      ['0101234567', maskPartnerNumber(accountNo)],
+    ];
 
-    const [own] = await rowsAs('error-rows', clerk);
-    const [errorRow] = await rowsAs('error-rows', accountant);
-    const [listed] = await rowsAs('rows', accountant);
+    expect(numbersOf(await tabRowsOf(done.id))).toEqual(masked);
+    expect(numbersOf(await rowsFor(accountant))).toEqual(masked);
+    // Who uploaded the file reads what they typed.
+    expect(numbersOf(await rowsFor(clerk))).toEqual([
+      ['0300000001', accountNo],
+      [taxCode, '19036868686868'],
+      ['0101234567', accountNo],
+    ]);
+  });
 
-    expect(own?.cells).toMatchObject({ [TaxCode]: 'AB12345', [IdentityNo]: '001090054321' });
-    for (const row of [errorRow, listed]) {
-      expect(row?.cells).toMatchObject({ [TaxCode]: '***2345', [IdentityNo]: '********4321' });
-    }
+  it('keeps a number shared with a person masked in the error file, once its row ended there (QT-34 a)', async () => {
+    const accountNo = '0021000987654';
+    await addAccount(
+      await createPartner('NCC-05', 'Nguyễn Văn An', { kind: EPartnerKind.Individual }),
+      accountNo,
+    );
+    const group = partnerGroupSchema.parse(
+      (await post('/partner-groups', { code: 'VT', name: 'Vật tư' }, accountant)).data,
+    );
+    const waiting = await pendingRowOf(
+      (
+        await runImport([
+          organizationRow(1, {
+            [GroupCodes]: 'VT',
+            [BankShortName]: 'Techcombank',
+            [BankAccountNo]: accountNo,
+            [BankAccountHolder]: 'CONG TY HANG 1',
+          }),
+        ])
+      ).id,
+    );
+    // The row can no longer be added: the choice ends it in Lỗi (QT-35 e).
+    await app.prisma.partnerGroup.update({ where: { id: group.id }, data: { isActive: false } });
+    const ended = await resolve(waiting, { action: EPartnerImportRowAction.CreateNew }, accountant);
+    const numberInFileOf = async (viewer: ISignedIn): Promise<string | undefined> => {
+      const reply = await get(`/partner-imports/${waiting.importId}/error-rows`, viewer);
+      return z.array(partnerImportRowSchema).parse(reply.data)[0]?.cells[BankAccountNo];
+    };
+
+    expect(resolvedPartnerImportRowSchema.parse(ended.data)).toMatchObject({
+      result: InError,
+      cells: { [BankAccountNo]: maskPartnerNumber(accountNo) },
+    });
+    expect(await numberInFileOf(await signInOtherClerk())).toBe(maskPartnerNumber(accountNo));
+    expect(await numberInFileOf(clerk)).toBe(accountNo);
+  });
+
+  it('masks the number of a person in a row of an organization that ended before it was compared (QT-34 a)', async () => {
+    const identityNo = '001090054321';
+    const otherIdentityNo = '012345678';
+    const accountNo = '0021000987654';
+    const inGroups = '0021 0009 87654';
+    const person = await createPartner('NCC-05', 'Nguyễn Văn An', {
+      kind: EPartnerKind.Individual,
+      identityNo,
+    });
+    // What a merge leaves of the partner merged away (QT-13.3 f).
+    await app.prisma.partner.update({
+      where: { id: person.id },
+      data: { otherIdentityNos: [otherIdentityNo] },
+    });
+    await addAccount(person, accountNo);
+    const done = await runImport([
+      // Skipped: its code is taken.
+      organizationRow(1, { [Code]: minhAn.code, [BankAccountNo]: accountNo }),
+      // In error, as the last one: an ID number is no tax code of an organization.
+      organizationRow(2, { [TaxCode]: identityNo }),
+      // Imported without its account: the number has spaces.
+      organizationRow(3, {
+        [BankShortName]: 'Techcombank',
+        [BankAccountNo]: inGroups,
+        [BankAccountHolder]: 'CONG TY HANG 3',
+      }),
+      organizationRow(4, { [TaxCode]: otherIdentityNo }),
+    ]);
+    const numbersOf = async (path: string, viewer: ISignedIn) => {
+      const reply = await get(`/partner-imports/${done.id}/${path}`, viewer);
+      return z
+        .array(partnerImportRowSchema)
+        .parse(reply.data)
+        .map(({ rowNumber, cells }) => [rowNumber, cells[TaxCode], cells[BankAccountNo]]);
+    };
+    const inError = [
+      [2, maskPartnerNumber(identityNo), undefined],
+      [4, maskPartnerNumber(otherIdentityNo), undefined],
+    ];
+
+    expect(await numbersOf('rows', accountant)).toEqual([
+      [1, '0300000001', maskPartnerNumber(accountNo)],
+      ...inError,
+    ]);
+    expect(await numbersOf('error-rows', await signInOtherClerk())).toEqual(inError);
+    expect(await numbersOf('account-notes', accountant)).toEqual([
+      [3, '0300000003', maskPartnerNumber(inGroups)],
+    ]);
+    // Who uploaded the file reads what they typed.
+    expect(await numbersOf('rows', clerk)).toEqual([
+      [1, '0300000001', accountNo],
+      [2, identityNo, undefined],
+      [4, otherIdentityNo, undefined],
+    ]);
+    expect(await numbersOf('account-notes', clerk)).toEqual([[3, '0300000003', inGroups]]);
+  });
+
+  it('keeps the number of a person masked once they are deleted while the row waits (QT-34 a)', async () => {
+    const accountNo = '0021000987654';
+    const person = await createPartner('NCC-05', 'Nguyễn Văn An', {
+      kind: EPartnerKind.Individual,
+    });
+    await addAccount(person, accountNo);
+    const done = await runImport([organizationRow(1, { [BankAccountNo]: accountNo })]);
+    const cells = { [BankAccountNo]: maskPartnerNumber(accountNo) };
+    expect(await tabRowsOf(done.id)).toMatchObject([
+      { cells, suggestions: [{ partner: { id: person.id } }] },
+    ]);
+
+    // Its account goes with it: the directory no longer has the number.
+    await deletePartner(person);
+
+    expect(await tabRowsOf(done.id)).toMatchObject([{ cells, suggestions: [] }]);
+  });
+
+  it('masks the numbers of a row that says neither kind, as those of a person (QT-34 a)', async () => {
+    const cells = {
+      [Name]: 'Trần Thị Bình',
+      [TaxCode]: '8001234567',
+      [IdentityNo]: '001090054321',
+      [IsCustomer]: 'Có',
+      [BankAccountNo]: '0021000987654',
+    };
+    const done = await runImport([
+      { rowNumber: 1, cells: { ...cells, [Kind]: 'Cá nhân KD' } },
+      { rowNumber: 2, cells },
+      // An organization, in error for its tax code: its numbers are no person's (QT-34 d).
+      organizationRow(3, { [TaxCode]: 'AB12345', [BankAccountNo]: '19036868686868' }),
+    ]);
+    const numbersInFileOf = async (viewer: ISignedIn) => {
+      const reply = await get(`/partner-imports/${done.id}/error-rows`, viewer);
+      return z
+        .array(partnerImportRowSchema)
+        .parse(reply.data)
+        .map((row) => [row.cells[TaxCode], row.cells[IdentityNo], row.cells[BankAccountNo]]);
+    };
+    const typed = ['8001234567', '001090054321', '0021000987654'];
+    const masked = typed.map(maskPartnerNumber);
+    const ofOrganization = ['AB12345', undefined, '19036868686868'];
+
+    expect(await numbersInFileOf(await signInOtherClerk())).toEqual([
+      masked,
+      masked,
+      ofOrganization,
+    ]);
+    expect(await numbersInFileOf(clerk)).toEqual([typed, typed, ofOrganization]);
+  });
+
+  it('names the merged partner a row matched, merged before the row was checked or since (QT-21 f)', async () => {
+    const taxCode = '8001234567';
+    const person = await createPartner('DT00131', 'Nguyễn Văn An', {
+      kind: EPartnerKind.Individual,
+      taxCode,
+    });
+    const checkedBefore = await runImport([organizationRow(1, { [TaxCode]: taxCode })]);
+    await app.prisma.partner.update({
+      where: { id: person.id },
+      data: { status: EPartnerStatus.Merged, mergedIntoId: minhAn.id },
+    });
+    const shown = {
+      // The number of the person it was, though the partner kept is an organization (QT-34 a).
+      cells: { [TaxCode]: maskPartnerNumber(taxCode) },
+      suggestions: [
+        {
+          partner: { id: minhAn.id },
+          signals: [EPartnerDuplicateSignal.TaxCode],
+          matchedMerged: { id: person.id, code: 'DT00131', name: 'Nguyễn Văn An' },
+        },
+      ],
+    };
+
+    expect(await tabRowsOf(checkedBefore.id)).toMatchObject([shown]);
+    // Skipped, so that the next file is not told the partner waits already.
+    await resolve(await pendingRowOf(checkedBefore.id), {
+      action: EPartnerImportRowAction.Skip,
+      reason: 'Nhập lại bằng tệp mới',
+    });
+    const checkedAfter = await runImport([organizationRow(2, { [TaxCode]: taxCode })]);
+    expect(await tabRowsOf(checkedAfter.id)).toMatchObject([shown]);
+  });
+
+  describe('with a person in error (UC 4.6 step 7, QT-34 a, b)', () => {
+    const uploadPersonInError = (): Promise<IPartnerImport> =>
+      runImport([
+        {
+          rowNumber: 1,
+          cells: {
+            [Name]: 'Trần Thị Bình',
+            [Kind]: 'Cá nhân',
+            [TaxCode]: 'AB12345',
+            [IdentityNo]: '001090054321',
+            [IsCustomer]: 'Có',
+            [BankShortName]: 'Techcombank',
+            [BankAccountNo]: '0021000987654',
+            [BankAccountHolder]: 'TRAN THI BINH',
+          },
+        },
+      ]);
+
+    it('gives the error file as typed to who uploaded it and to who may edit partners, the list of rows to the first alone', async () => {
+      const done = await uploadPersonInError();
+      const numbersFor = async (path: string, viewer: ISignedIn) => {
+        const reply = await get(`/partner-imports/${done.id}/${path}`, viewer);
+        expect(reply.status).toBe(200);
+        return z
+          .array(partnerImportRowSchema)
+          .parse(reply.data)
+          .map(({ cells }) => [cells[TaxCode], cells[IdentityNo], cells[BankAccountNo]]);
+      };
+      const typed = [['AB12345', '001090054321', '0021000987654']];
+      const masked = [['***2345', '********4321', '*********7654']];
+      const otherClerk = await signInOtherClerk();
+
+      expect(await numbersFor('error-rows', clerk)).toEqual(typed);
+      expect(await numbersFor('error-rows', accountant)).toEqual(typed);
+      expect(await numbersFor('error-rows', otherClerk)).toEqual(masked);
+      expect(await numbersFor('rows', clerk)).toEqual(typed);
+      expect(await numbersFor('rows', accountant)).toEqual(masked);
+      expect(await numbersFor('rows', otherClerk)).toEqual(masked);
+    });
+
+    it('gives nothing of it to who uploaded it, once they are an administrator', async () => {
+      const done = await uploadPersonInError();
+      const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+      await grantRole(app, clerk.id, mindra.id, CompanyRole.COMPANY_ADMIN);
+
+      const replies = [
+        await get(`/partner-imports/${done.id}/error-rows`),
+        await get(`/partner-imports/${done.id}/rows`),
+      ];
+
+      expect(replies.map(({ status, code }) => [status, code])).toEqual(
+        Array(replies.length).fill([403, EApiErrorCode.PermissionDenied]),
+      );
+    });
   });
 
   it('answers a partner merged or deleted since the rows were read with the codes the page explains', async () => {
@@ -1499,7 +1905,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
           [Name]: 'Công ty CP In Hoa Sen',
           [Kind]: 'Tổ chức',
           [TaxCode]: '0108765432',
-          [IsCustomer]: 'x',
+          [IsCustomer]: 'Có',
         },
       },
       organizationRow(3),

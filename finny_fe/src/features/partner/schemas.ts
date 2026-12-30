@@ -1,6 +1,7 @@
 import {
   changesPartnerIdentity,
   ECompanyRole,
+  EFileRecordKind,
   EPartnerAliasSource,
   EPartnerCodeChangeSkipReason,
   EPartnerCodeChangeStatus,
@@ -25,10 +26,13 @@ import {
   EPartnerSource,
   EPartnerStatus,
   EPartnerTaxCodeProblem,
+  ERecordFileCategory,
   isMaskedPartnerNumber,
+  isWalkInPartner,
   normalizeBankAccountNo,
   normalizeIdentityNo,
   normalizePartnerCode,
+  normalizeSwiftCode,
   normalizeTaxCode,
   PARTNER_ADDRESS_MAX_LENGTH,
   PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH,
@@ -43,6 +47,7 @@ import {
   PARTNER_CREDIT_DAYS_MAX,
   PARTNER_CREDIT_LIMIT_PATTERN,
   PARTNER_EMAIL_MAX_LENGTH,
+  PARTNER_FOREIGN_BANK_NAME_MAX_LENGTH,
   PARTNER_GROUP_CODE_MAX_LENGTH,
   PARTNER_GROUP_NAME_MAX_LENGTH,
   PARTNER_GROUPS_MAX,
@@ -60,9 +65,12 @@ import {
   PARTNER_TAX_CODE_MAX_LENGTH,
   PARTNER_UPDATE_REASON_MAX_LENGTH,
   partnerTaxCodeProblem,
+  RECORD_FILE_NOTE_MAX_LENGTH,
+  SWIFT_CODE_PATTERN,
 } from '@finny/shared';
 import { z } from 'zod';
 
+import { uploadedFileSchema } from '@/features/stored-file';
 import { codedRefSchema, paginatedSchema, userRefSchema } from '@/lib';
 
 import type {
@@ -74,9 +82,11 @@ import type {
   ICreatePartnerInput,
   ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
+  IFileRecords,
   IPartner,
   IPartnerAlias,
   IPartnerAppliedSetting,
+  IPartnerAttachment,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
@@ -94,6 +104,8 @@ import type {
   IPartnerImportPendingRow,
   IPartnerImportRow,
   IPartnerListItem,
+  IPartnerMerge,
+  IPartnerMergeSnapshot,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
   IPartnerOldBalance,
@@ -109,6 +121,8 @@ import type {
   ISavedPartner,
   ISavedPartnerBankAccount,
   IUpdatePartnerBankAccountInput,
+  IUploadedPartnerFile,
+  TFileRecord,
   TPartnerImportCells,
   TUpdatePartnerCompanySettingInput,
 } from '@finny/shared';
@@ -143,12 +157,14 @@ export const partnerSchema = z.object({
   updatedAt: z.string(),
 }) satisfies z.ZodType<IPartner>;
 
-/**
- * What a create or an edit answers (`ISavedPartner`). A backend deployed before the list answers
- * without it: read as no suggestion made.
- */
+/** A backend deployed before the list answers without it: read as no suggestion made. */
+const createdMergeSuggestionsSchema = z
+  .array(z.object({ id: z.string(), other: codedRefSchema }))
+  .default([]);
+
+/** What a create or an edit answers (`ISavedPartner`). */
 export const savedPartnerSchema = partnerSchema.extend({
-  createdMergeSuggestions: z.array(z.object({ id: z.string(), other: codedRefSchema })).default([]),
+  createdMergeSuggestions: createdMergeSuggestionsSchema,
 }) satisfies z.ZodType<ISavedPartner>;
 
 /**
@@ -328,6 +344,7 @@ export const partnerImportRowListSchema = z.array(partnerImportRowSchema);
 export const resolvedPartnerImportRowSchema = partnerImportRowSchema.extend({
   savedAlias: z.string().nullable().default(null),
   savedOldCode: z.string().nullable().default(null),
+  createdMergeSuggestions: createdMergeSuggestionsSchema,
 }) satisfies z.ZodType<IResolvedPartnerImportRow>;
 
 export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({
@@ -410,6 +427,56 @@ export const partnerAliasListSchema = z.array(
   }),
 ) satisfies z.ZodType<IPartnerAlias[]>;
 
+/** A record that holds a file: a partner, or an entry of a company whose books the user views. */
+const fileRecordSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal(EFileRecordKind.Partner),
+    id: z.string(),
+    code: z.string(),
+    name: z.string(),
+  }),
+  z.object({
+    kind: z.literal(EFileRecordKind.JournalEntry),
+    id: z.string(),
+    number: z.string().nullable(),
+    postingDate: z.string(),
+    companyName: z.string(),
+  }),
+]) satisfies z.ZodType<TFileRecord>;
+
+/** A row of "Tệp đính kèm" of the partner page. */
+export const partnerAttachmentSchema = z.object({
+  id: z.string(),
+  fileName: z.string(),
+  sizeBytes: z.number(),
+  category: z.enum(ERecordFileCategory).nullable(),
+  note: z.string().nullable(),
+  uploadedBy: userRefSchema,
+  uploadedAt: z.string(),
+  recordCount: z.number(),
+  updatedAt: z.string(),
+}) satisfies z.ZodType<IPartnerAttachment>;
+
+export const partnerAttachmentListSchema = z.array(partnerAttachmentSchema);
+
+/** "Đang gắn với N bản ghi", opened. */
+export const fileRecordsSchema = z.object({
+  records: z.array(fileRecordSchema),
+  hiddenCount: z.number(),
+}) satisfies z.ZodType<IFileRecords>;
+
+/** The answer of the upload route of the partners, with the file of the same content kept already. */
+export const uploadedPartnerFileSchema = uploadedFileSchema.extend({
+  duplicateOf: z
+    .object({
+      storedFileId: z.string(),
+      fileName: z.string(),
+      uploadedAt: z.string(),
+      records: z.array(fileRecordSchema),
+    })
+    .nullable(),
+}) satisfies z.ZodType<IUploadedPartnerFile>;
+
 /** "Nguồn tạo" and "Mã cũ" of the partner page. */
 export const partnerProvenanceSchema = z.object({
   importedFrom: z.object({ id: z.string(), name: z.string(), createdAt: z.string() }).nullable(),
@@ -475,6 +542,8 @@ export const partnerMergeSuggestionSummarySchema = z.object({
   first: partnerMergeSuggestionPartnerRefSchema,
   second: partnerMergeSuggestionPartnerRefSchema,
   signals: z.array(z.enum(EPartnerDuplicateSignal)),
+  // A backend one release behind does not send it.
+  sharesInternalCompany: z.boolean().default(false),
   origin: z.enum(EPartnerMergeSuggestionOrigin),
   createdBy: userRefSchema.nullable(),
   createdAt: z.string(),
@@ -529,6 +598,37 @@ export const partnerMergeSuggestionSchema = partnerMergeSuggestionSummarySchema.
   viewer: z.object({ canDecide: z.boolean() }),
 }) satisfies z.ZodType<IPartnerMergeSuggestion>;
 
+/** "Lịch sử gộp" of the partner page (UC 4.3 step 6). */
+export const partnerMergeListSchema = z.array(
+  partnerMergeSuggestionSummarySchema
+    .pick({ id: true, signals: true, sharesInternalCompany: true, origin: true })
+    .extend({
+      mergedAt: z.string(),
+      merged: codedRefSchema,
+      kept: codedRefSchema,
+      confirmedBy: userRefSchema.nullable(),
+      verificationNote: z.string().nullable(),
+      movedVoucherCount: z.number(),
+    }),
+) satisfies z.ZodType<IPartnerMerge[]>;
+
+/** "Xem bản chụp" of one of them. */
+export const partnerMergeSnapshotSchema = z.object({
+  partner: partnerSchema,
+  bankAccounts: z.array(partnerBankAccountSchema),
+  vouchers: z.array(
+    z.object({
+      id: z.string(),
+      voucherType: z.string().nullable(),
+      number: z.string().nullable(),
+      postingDate: z.string(),
+      amount: z.number(),
+      companyName: z.string(),
+    }),
+  ),
+  unlistedVoucherCount: z.number(),
+}) satisfies z.ZodType<IPartnerMergeSnapshot>;
+
 export const createPartnerMergeSuggestionResultSchema = z.object({
   suggestion: partnerMergeSuggestionSchema,
   isExisting: z.boolean(),
@@ -562,18 +662,18 @@ interface ICreditDaysMessages {
   tooMany: string;
 }
 
-const RECEIVABLE_DAYS: ICreditDaysMessages = {
+export const RECEIVABLE_DAYS: ICreditDaysMessages = {
   negative: 'partner:creditDays.error.receivableNegative',
   tooMany: 'partner:creditDays.error.receivableTooMany',
 };
 
-const PAYABLE_DAYS: ICreditDaysMessages = {
+export const PAYABLE_DAYS: ICreditDaysMessages = {
   negative: 'partner:creditDays.error.payableNegative',
   tooMany: 'partner:creditDays.error.payableTooMany',
 };
 
 /** What is wrong with a number of days (UC 4.2 5d, UC 4.7 3c), `undefined` when nothing is. */
-const getCreditDaysMessage = (
+export const getCreditDaysMessage = (
   value: string,
   { negative, tooMany }: ICreditDaysMessages,
 ): string | undefined => {
@@ -618,35 +718,44 @@ interface IPartnerFormMasks {
 
 /** The boxes the books know a partner by, as the form holds them. */
 interface IIdentityOfForm {
+  name: string;
   kind: EPartnerKind;
   isForeign: boolean;
   taxCode: string;
 }
 
-type TSavedIdentity = Pick<IPartner, 'kind' | 'isForeign' | 'taxCode'>;
+type TSavedIdentity = Pick<IPartner, 'name' | 'kind' | 'isForeign' | 'taxCode'>;
 
 /**
- * Whether the form changes what the books know the saved partner by (QT-26 a). A masked tax code
+ * Whether the form changes what the books know the saved partner by (QT-26 a, b). A masked tax code
  * left as it came is the saved one.
  */
 export const changesSavedIdentity = (
   saved: TSavedIdentity,
-  { kind, isForeign, taxCode }: IIdentityOfForm,
+  { name, kind, isForeign, taxCode }: IIdentityOfForm,
 ): boolean =>
-  changesPartnerIdentity(saved, { kind, isForeign, taxCode: normalizeTaxCode(taxCode) || null });
+  changesPartnerIdentity(saved, {
+    name: name.trim(),
+    kind,
+    isForeign,
+    taxCode: normalizeTaxCode(taxCode) || null,
+  });
 
 /** What "edit" checks otherwise than "add": it reads the partner the form was filled from. */
 interface IPartnerFormRules {
   masks: IPartnerFormMasks;
   /** The partner had no tax code: an organization in Vietnam goes on without one (QT-04 a). */
   mayLackTaxCode: boolean;
-  /** Whether the edit takes a reason ("Lý do", QT-26 a). */
+  /** "Khách lẻ": its tax code is not checked (QT-04 d). */
+  isWalkIn: boolean;
+  /** Whether the edit takes a reason ("Lý do", QT-26 a, b). */
   needsReason: (form: IIdentityOfForm) => boolean;
 }
 
 const NEW_PARTNER_RULES: IPartnerFormRules = {
   masks: { taxCode: null, identityNo: null },
   mayLackTaxCode: false,
+  isWalkIn: false,
   needsReason: () => false,
 };
 
@@ -660,9 +769,9 @@ const toMask = (saved: string | null): string | null =>
  */
 const getTaxCodeMessage = (
   { kind, isForeign, taxCode }: IIdentityOfForm,
-  { masks, mayLackTaxCode }: IPartnerFormRules,
+  { masks, mayLackTaxCode, isWalkIn }: IPartnerFormRules,
 ): string | undefined => {
-  if (taxCode === masks.taxCode) return undefined;
+  if (isWalkIn || taxCode === masks.taxCode) return undefined;
   if (isMaskedPartnerNumber(taxCode)) return MASKED_NUMBER;
   const problem = partnerTaxCodeProblem({
     kind,
@@ -793,15 +902,16 @@ export const partnerFormSchema = composePartnerFormSchema(NEW_PARTNER_RULES);
  * they came they are valid, and `toUpdatePartnerInput` leaves them out of the body, so the saved
  * numbers stay; typed over, they must be whole numbers again. A tax code box that came empty may
  * stay empty (QT-04 a). `isInBooks`: an entry in the books names the partner, so some changes take
- * a reason (QT-26 a).
+ * a reason (QT-26 a, b).
  */
 export const editPartnerFormSchema = (
-  saved: TSavedIdentity & Pick<IPartner, 'identityNo'>,
+  saved: TSavedIdentity & Pick<IPartner, 'identityNo' | 'source'>,
   isInBooks: boolean,
 ) =>
   composePartnerFormSchema({
     masks: { taxCode: toMask(saved.taxCode), identityNo: toMask(saved.identityNo) },
     mayLackTaxCode: saved.taxCode === null,
+    isWalkIn: isWalkInPartner(saved),
     needsReason: (form) => isInBooks && changesSavedIdentity(saved, form),
   });
 
@@ -817,14 +927,12 @@ export type TPartnerFormValues = z.input<typeof partnerFormSchema>;
  */
 export type TPartnerFormInput = z.output<typeof partnerFormSchema>;
 
-/**
- * Dialog "Thêm tài khoản" of design 4.5. The number leaves in upper case, as the backend stores it;
- * a wrong one is neither cut nor put right (UC 4.5, 3c). The holder is required, as the design
- * marks it. A required field left empty is named in its message (UC 4.5, 3b), as the partner form
- * names its own.
- */
-export const partnerBankAccountFormSchema = z.object({
+/** The boxes of dialog "Thêm tài khoản" (table 4.5). */
+const partnerBankAccountFields = z.object({
   bankId: z.string().min(1, { error: 'partner:bank.error.bankRequired' }),
+  /** "Tên ngân hàng", "Mã SWIFT": there at "Ngân hàng nước ngoài" only (field 1a). */
+  foreignBankName: z.string().trim().max(PARTNER_FOREIGN_BANK_NAME_MAX_LENGTH, { error: TOO_LONG }),
+  swiftCode: z.string().overwrite(normalizeSwiftCode),
   accountNo: z
     .string()
     .overwrite(normalizeBankAccountNo)
@@ -837,16 +945,51 @@ export const partnerBankAccountFormSchema = z.object({
     .max(PARTNER_BANK_ACCOUNT_HOLDER_MAX_LENGTH, { error: TOO_LONG }),
   branch: optionalText(PARTNER_BANK_BRANCH_MAX_LENGTH),
   isDefault: z.boolean(),
-}) satisfies z.ZodType<ICreatePartnerBankAccountInput>;
+});
 
-export type TPartnerBankAccountFormValues = z.input<typeof partnerBankAccountFormSchema>;
-export type TPartnerBankAccountFormInput = z.output<typeof partnerBankAccountFormSchema>;
+/** What is wrong with "Mã SWIFT" (UC 4.5, 3e and 3f), `undefined` when nothing is. */
+const getSwiftCodeMessage = (swiftCode: string): string | undefined => {
+  if (!swiftCode) return 'partner:bank.error.swiftCodeRequired';
+  return SWIFT_CODE_PATTERN.test(swiftCode) ? undefined : 'partner:bank.error.swiftCodeFormat';
+};
+
+/**
+ * Dialog "Thêm tài khoản" of design 4.5. The number leaves in upper case, as the backend stores it;
+ * a wrong one is neither cut nor put right (UC 4.5, 3c). The holder is required, as the design
+ * marks it. A required field left empty is named in its message (UC 4.5, 3b), as the partner form
+ * names its own. `foreignBankId`: the row "Ngân hàng nước ngoài" of the bank catalogue, once it is
+ * read. An account there names its bank and the SWIFT code itself (QT-27.1 d); typed before another
+ * bank was picked, the two stay behind.
+ */
+export const composePartnerBankAccountFormSchema = (foreignBankId?: string) =>
+  partnerBankAccountFields
+    .superRefine(({ bankId, foreignBankName, swiftCode }, ctx) => {
+      if (bankId !== foreignBankId) return;
+      const addIssue = (path: string, message: string | undefined): void => {
+        if (message) ctx.addIssue({ code: 'custom', path: [path], message });
+      };
+      if (!foreignBankName) {
+        addIssue('foreignBankName', 'partner:bank.error.foreignBankNameRequired');
+      }
+      addIssue('swiftCode', getSwiftCodeMessage(swiftCode));
+    })
+    .transform(({ foreignBankName, swiftCode, ...fields }) => ({
+      ...fields,
+      ...(fields.bankId === foreignBankId
+        ? { foreignBank: { name: foreignBankName, swiftCode } }
+        : {}),
+    })) satisfies z.ZodType<ICreatePartnerBankAccountInput>;
+
+type TPartnerBankAccountFormSchema = ReturnType<typeof composePartnerBankAccountFormSchema>;
+
+export type TPartnerBankAccountFormValues = z.input<TPartnerBankAccountFormSchema>;
+export type TPartnerBankAccountFormInput = z.output<TPartnerBankAccountFormSchema>;
 
 /**
  * "Sửa tài khoản": the bank and the number do not change, so the form leaves them out. The holder
  * may not be cleared, even on an old account saved without one.
  */
-export const partnerBankAccountEditFormSchema = partnerBankAccountFormSchema.pick({
+export const partnerBankAccountEditFormSchema = partnerBankAccountFields.pick({
   accountHolder: true,
   branch: true,
   isDefault: true,
@@ -996,6 +1139,14 @@ export const partnerMergeLandingStateSchema = z.object({
 
 export type TPartnerMergeLandingState = z.infer<typeof partnerMergeLandingStateSchema>;
 
+/**
+ * The router navigation state of the page of a partner opened by the merge that kept it (UC 4.9
+ * step 7): what the merge did, for the page to remind of MISA.
+ */
+export const partnerMergeDoneStateSchema = z.object({ mergeDone: partnerMergeDecisionSchema });
+
+export type TPartnerMergeDoneState = z.infer<typeof partnerMergeDoneStateSchema>;
+
 const partnerCompanySettingValuesSchema = z.object({
   receivableAccountCode: z.string().nullable(),
   payableAccountCode: z.string().nullable(),
@@ -1090,3 +1241,25 @@ export const partnerImportSkipSchema = z.object({
 });
 
 export type TPartnerImportSkipValues = z.input<typeof partnerImportSkipSchema>;
+
+/**
+ * "Loại hồ sơ" and "Ghi chú" of a file, in "Thêm tệp" and in a row of "Tệp đính kèm" (FIN-21 UC-05).
+ * Neither has to be filled in.
+ */
+export const partnerFileDescriptionFormSchema = z.object({
+  category: z
+    .union([z.literal(''), z.enum(ERecordFileCategory)])
+    .transform((value) => value || null),
+  note: optionalText(RECORD_FILE_NOTE_MAX_LENGTH),
+});
+
+export type TPartnerFileDescriptionFormValues = z.input<typeof partnerFileDescriptionFormSchema>;
+export type TPartnerFileDescriptionInput = z.output<typeof partnerFileDescriptionFormSchema>;
+
+/** "Thêm tệp": the files chosen, with what is said of each. */
+export const addPartnerFilesFormSchema = z.object({
+  files: z.array(partnerFileDescriptionFormSchema.extend({ file: z.instanceof(File) })),
+});
+
+export type TAddPartnerFilesFormValues = z.input<typeof addPartnerFilesFormSchema>;
+export type TAddPartnerFilesInput = z.output<typeof addPartnerFilesFormSchema>;

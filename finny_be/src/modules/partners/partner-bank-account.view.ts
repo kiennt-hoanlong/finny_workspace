@@ -37,9 +37,13 @@ export const PARTNER_BANK_ACCOUNT_VIEW_SELECT = {
 export const PARTNER_BANK_ACCOUNT_ADDED_ORDER: Prisma.PartnerBankAccountOrderByWithRelationInput[] =
   [{ createdAt: 'asc' }, { accountNo: 'asc' }, { id: 'asc' }];
 
-/** The default account first, then the others in the order they were added. */
+/**
+ * UC 4.5 step 1: the default account first, then those in use, the ones no longer in use last, each
+ * in the order they were added.
+ */
 export const PARTNER_BANK_ACCOUNT_ORDER: Prisma.PartnerBankAccountOrderByWithRelationInput[] = [
   { isDefault: 'desc' },
+  { isActive: 'desc' },
   ...PARTNER_BANK_ACCOUNT_ADDED_ORDER,
 ];
 

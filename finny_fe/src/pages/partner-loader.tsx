@@ -41,7 +41,14 @@ export const PartnerLoader = ({ children }: IPartnerLoaderProps) => {
   const { data: partner, error, isPending } = usePartnerQuery(id);
 
   // Offline, it says that the connection was lost.
-  if (isPending) return <ListSkeleton rows={LOADING_ROWS} />;
+  if (isPending) {
+    return (
+      <>
+        <PageTitle />
+        <ListSkeleton rows={LOADING_ROWS} />
+      </>
+    );
+  }
   // BAD_REQUEST: the id in the URL is not a UUID, so no such partner can exist.
   if (hasErrorCode(error, EApiErrorCode.NotFound, EApiErrorCode.BadRequest)) {
     return <PartnerNotFound code={error.mentions[0]} />;

@@ -95,7 +95,7 @@ const textOf = (cells: TPartnerImportCells, column: EPartnerImportColumn): strin
   return text === '' ? null : text;
 };
 
-/** Thrown inside `checkImportRow` to stop at the first fault, in the order of the columns. */
+/** Thrown inside `checkImportRow` to stop at the first fault, in the order it gives. */
 class RowFault extends Error {
   constructor(readonly reason: IPartnerImportRowReasonDetail) {
     super(reason.code);
@@ -108,50 +108,72 @@ const fault = (
   value: string | null = null,
 ): RowFault => new RowFault({ code, column, value });
 
-const limited = (
-  cells: TPartnerImportCells,
-  column: EPartnerImportColumn,
-  maxLength: number,
-): string | null => {
+const required = (cells: TPartnerImportCells, column: EPartnerImportColumn): string => {
   const text = textOf(cells, column);
-  if (text !== null && text.length > maxLength) {
-    throw fault(EPartnerImportRowReason.TooLong, column);
-  }
-  return text;
-};
-
-const required = (
-  cells: TPartnerImportCells,
-  column: EPartnerImportColumn,
-  maxLength: number,
-): string => {
-  const text = limited(cells, column, maxLength);
   if (text === null) {
     throw fault(EPartnerImportRowReason.Required, column);
   }
   return text;
 };
 
-const flag = (cells: TPartnerImportCells, column: EPartnerImportColumn): boolean => {
-  const value = parsePartnerImportFlag(cells[column]);
+const checkLength = (text: string, column: EPartnerImportColumn, maxLength: number): void => {
+  if (text.length > maxLength) {
+    throw fault(EPartnerImportRowReason.TooLong, column);
+  }
+};
+
+const limited = (
+  cells: TPartnerImportCells,
+  column: EPartnerImportColumn,
+  maxLength: number,
+): string | null => {
+  const text = textOf(cells, column);
+  if (text !== null) {
+    checkLength(text, column, maxLength);
+  }
+  return text;
+};
+
+/** Reads a yes/no cell; `null` is text that is neither. */
+export type TReadFlag = typeof parsePartnerImportFlag;
+
+const flag = (
+  cells: TPartnerImportCells,
+  column: EPartnerImportColumn,
+  readFlag: TReadFlag,
+): boolean => {
+  const value = readFlag(cells[column]);
   if (value === null) {
     throw fault(EPartnerImportRowReason.InvalidValue, column);
   }
   return value;
 };
 
+/**
+ * UC 4.2 5b (QT-03): neither role is given. A cell with another word than yes or no is not one
+ * left empty: what it holds is told among the values of 5d.
+ */
+const checkRole = (cells: TPartnerImportCells, readFlag: TReadFlag): void => {
+  const roles = [EPartnerImportColumn.IsCustomer, EPartnerImportColumn.IsSupplier];
+  if (roles.every((column) => readFlag(cells[column]) === false)) {
+    throw fault(EPartnerImportRowReason.RoleRequired);
+  }
+};
+
+/** Whole days, as the form takes them: "030" is 30, "12.5" and "-5" are refused. */
 const creditDays = (cells: TPartnerImportCells, column: EPartnerImportColumn): number | null => {
   const text = textOf(cells, column);
   if (text === null) {
     return null;
   }
-  const days = /^\d{1,4}$/.test(text) ? Number(text) : Number.NaN;
+  const days = /^\d+$/.test(text) ? Number(text) : Number.NaN;
   if (!(days <= PARTNER_CREDIT_DAYS_MAX)) {
     throw fault(EPartnerImportRowReason.InvalidValue, column);
   }
   return days;
 };
 
+/** The code in its stored form, once it is no longer than one may be (UC 4.2 5c). */
 const readCode = (cells: TPartnerImportCells): string | null => {
   const text = textOf(cells, EPartnerImportColumn.Code);
   if (text === null) {
@@ -161,17 +183,18 @@ const readCode = (cells: TPartnerImportCells): string | null => {
   if (code.length > PARTNER_CODE_MAX_LENGTH) {
     throw fault(EPartnerImportRowReason.CodeTooLong, EPartnerImportColumn.Code);
   }
-  if (!PARTNER_CODE_PATTERN.test(code)) {
-    throw fault(EPartnerImportRowReason.InvalidValue, EPartnerImportColumn.Code);
-  }
   return code;
 };
 
-const readKind = (cells: TPartnerImportCells): EPartnerKind => {
-  if (textOf(cells, EPartnerImportColumn.Kind) === null) {
-    throw fault(EPartnerImportRowReason.Required, EPartnerImportColumn.Kind);
+/** QT-02 a, one of the values of 5d. */
+const checkCodeCharacters = (code: string | null): void => {
+  if (code !== null && !PARTNER_CODE_PATTERN.test(code)) {
+    throw fault(EPartnerImportRowReason.InvalidValue, EPartnerImportColumn.Code);
   }
-  const kind = parsePartnerImportKind(cells[EPartnerImportColumn.Kind]);
+};
+
+const readKind = (text: string): EPartnerKind => {
+  const kind = parsePartnerImportKind(text);
   if (kind === null) {
     throw fault(EPartnerImportRowReason.InvalidValue, EPartnerImportColumn.Kind);
   }
@@ -308,26 +331,32 @@ const readBankAccount = (
 };
 
 /**
- * UC 4.6 step 4a: the checks of the partner form (UC 4.2 steps 5a to 5d) and of the group column,
- * in the order of the template's columns. The first fault is the row's reason. The bank columns
- * make none (QT-28 d).
+ * UC 4.6 step 4a: the checks of the partner form and of the group column. The first fault is the
+ * row's reason, in the order the form gives them (UC 4.2 step 5): what is missing (5a), the role
+ * (5b), a code too long (5c), then the values their columns cannot take (5d), each group in the
+ * order of table 4.2. The bank columns make no fault (QT-28 d).
+ *
+ * A row that already waits for a choice is read with `parseWaitingPartnerImportFlag`.
  */
 export const checkImportRow = (
   cells: TPartnerImportCells,
   catalogues: IImportCatalogues,
+  readFlag: TReadFlag = parsePartnerImportFlag,
 ): TImportRowCheck => {
   try {
+    const name = required(cells, EPartnerImportColumn.Name);
+    const kindText = required(cells, EPartnerImportColumn.Kind);
+    checkRole(cells, readFlag);
     const code = readCode(cells);
-    const name = required(cells, EPartnerImportColumn.Name, PARTNER_NAME_MAX_LENGTH);
+
+    checkCodeCharacters(code);
+    checkLength(name, EPartnerImportColumn.Name, PARTNER_NAME_MAX_LENGTH);
     const shortName = limited(cells, EPartnerImportColumn.ShortName, PARTNER_SHORT_NAME_MAX_LENGTH);
-    const kind = readKind(cells);
-    const isForeign = flag(cells, EPartnerImportColumn.IsForeign);
+    const kind = readKind(kindText);
+    const isForeign = flag(cells, EPartnerImportColumn.IsForeign, readFlag);
     const taxCode = readTaxCode(cells, kind, isForeign);
-    const isCustomer = flag(cells, EPartnerImportColumn.IsCustomer);
-    const isSupplier = flag(cells, EPartnerImportColumn.IsSupplier);
-    if (!isCustomer && !isSupplier) {
-      throw fault(EPartnerImportRowReason.RoleRequired);
-    }
+    const isCustomer = flag(cells, EPartnerImportColumn.IsCustomer, readFlag);
+    const isSupplier = flag(cells, EPartnerImportColumn.IsSupplier, readFlag);
     const entry: IImportEntry = {
       code,
       name,

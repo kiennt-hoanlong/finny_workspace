@@ -54,9 +54,10 @@ const PartnerOldCode = ({ oldCode, onRemove }: IPartnerOldCodeProps) => {
       {code}
       <Button
         aria-label={t('oldCode.removeOf', { code })}
+        className={styles.remove}
         onClick={() => onRemove(code)}
         size="sm"
-        variant="outline"
+        variant="link"
       >
         {t('oldCode.remove')}
       </Button>

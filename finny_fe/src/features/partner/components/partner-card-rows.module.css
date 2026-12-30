@@ -32,3 +32,36 @@
 .item:last-child {
   border-bottom: 0;
 }
+
+/* A button that reads as a link, set like the text beside it. */
+.linkText {
+  height: auto;
+  padding-inline: 0;
+}
+
+/* What the columns of a grid hold, under one another on an item: the title of the column at the left,
+   the value at the right. */
+.values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  margin: 0;
+}
+
+.value {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mindra-space-3);
+}
+
+.value dt {
+  color: var(--mindra-muted-foreground);
+}
+
+.value dd {
+  min-width: 0;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: right;
+}

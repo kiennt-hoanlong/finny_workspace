@@ -28,7 +28,7 @@ import { createCompany, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { allowPartnerDirectory, partnerBody } from './support/partners';
+import { addWalkInPartner, allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   createPartnerMergeSuggestionResultSchema,
   loginResultSchema,
@@ -629,6 +629,30 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     await expect(read(suggestion)).resolves.toMatchObject({ status: Rejected });
   });
 
+  it('tells that both partners are marked as one company of the group, one tax code (QT-06 c)', async () => {
+    const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+    const marked = { internalCompanyId: mindra.id };
+    const first = await createPartner('DT00141', 'Mindra', { ...marked, taxCode: '0108888888' });
+    const second = await createPartner('DT00142', 'Cty Phần mềm M', {
+      ...marked,
+      taxCode: '0109999999',
+    });
+    const outside = await createPartner('DT00143', 'Mindra JSC', { taxCode: '0108888888' });
+
+    const same = (await suggest(first, second)).suggestion;
+    const other = (await suggest(first, outside)).suggestion;
+
+    expect(same).toMatchObject({
+      signals: [EPartnerDuplicateSignal.TaxCode],
+      sharesInternalCompany: true,
+    });
+    expect(other.sharesInternalCompany).toBe(false);
+    const listed = z
+      .array(partnerMergeSuggestionSummarySchema)
+      .parse((await get('/partner-merge-suggestions')).data);
+    expect(listed.find(({ id }) => id === same.id)?.sharesInternalCompany).toBe(true);
+  });
+
   it('asks for a verification note when the tax codes differ, and keeps it (QT-13.2)', async () => {
     const kept = await createPartner('DT00126', 'In Hoa Sen', { taxCode: '0101234567' });
     const merged = await createPartner('DT00136', 'Công ty In Hoa Sen', { taxCode: '0109999999' });
@@ -742,6 +766,18 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     ]);
   });
 
+  it('makes no suggestion with "Khách lẻ", whichever of the pair it is (UC 4.9 1e, QT-37 b)', async () => {
+    const walkIn = await addWalkInPartner(app);
+    const other = await createPartner('DT00125', 'Khách lẻ Hà Nội');
+    const pair = (firstPartnerId: string, secondPartnerId: string) =>
+      post('/partner-merge-suggestions', { firstPartnerId, secondPartnerId });
+
+    const replies = [await pair(walkIn.id, other.id), await pair(other.id, walkIn.id)];
+
+    expect(replies.map(statusAndCode)).toEqual(Array(2).fill([409, EApiErrorCode.PartnerIsWalkIn]));
+    expect(await app.prisma.partnerMergeSuggestion.count()).toBe(0);
+  });
+
   it('refuses to confirm or reject what it cannot find or read', async () => {
     const kept = await createPartner('DT00125', 'Minh An');
     const merged = await createPartner('DT00131', 'Cty Minh An');
@@ -779,7 +815,7 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
     await expect(read(suggestion)).resolves.toMatchObject({ status: Pending });
   });
 
-  it('lists the suggestions oldest first, a status and a page at a time', async () => {
+  it('lists those waiting oldest first and the others newest first, a page at a time, and finds them by a partner (UC 4.1 step 7)', async () => {
     const [a, b, c, d] = [
       await createPartner('DT00001', 'An Phát'),
       await createPartner('DT00002', 'Bình Minh'),
@@ -809,13 +845,38 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
       };
     };
 
-    await expect(list('')).resolves.toEqual({ ids: [first.id, second.id, third.id], total: 3 });
     await expect(list(`?status=${Pending}`)).resolves.toEqual({
       ids: [first.id, third.id],
       total: 2,
     });
-    await expect(list(`?status=${Rejected}`)).resolves.toEqual({ ids: [second.id], total: 1 });
-    await expect(list('?page=2&limit=2')).resolves.toEqual({ ids: [third.id], total: 3 });
+    // The step gives the order of the other statuses; every status together follows it.
+    await expect(list('')).resolves.toEqual({ ids: [third.id, second.id, first.id], total: 3 });
+    await expect(list('?page=2&limit=2')).resolves.toEqual({ ids: [first.id], total: 3 });
+    await reject(first, 'Khác nhau');
+    await expect(list(`?status=${Rejected}`)).resolves.toEqual({
+      ids: [second.id, first.id],
+      total: 2,
+    });
+
+    // `third` pairs An Phát and Bình Minh, `second` Cửu Long and Đông Á, `first` An Phát and Cửu Long.
+    const find = (words: string, more = '') => list(`?q=${encodeURIComponent(words)}${more}`);
+    await expect(find('cuu long')).resolves.toEqual({ ids: [second.id, first.id], total: 2 });
+    await expect(find(' ĐÔNG á ')).resolves.toEqual({ ids: [second.id], total: 1 });
+    await expect(find('dt00001')).resolves.toEqual({ ids: [third.id, first.id], total: 2 });
+    await expect(find('dt00001', `&status=${Pending}`)).resolves.toEqual({
+      ids: [third.id],
+      total: 1,
+    });
+    await expect(find('dt0000', '&page=2&limit=2')).resolves.toEqual({
+      ids: [first.id],
+      total: 3,
+    });
+    await expect(find('Hoa Sen')).resolves.toEqual({ ids: [], total: 0 });
+    // A wildcard of the database is a character like another.
+    await expect(find('DT%')).resolves.toEqual({ ids: [], total: 0 });
+    expect((await get(`/partner-merge-suggestions?q=${'x'.repeat(256)}`)).code).toBe(
+      EApiErrorCode.ValidationFailed,
+    );
   });
 
   it('lets one of two accountants confirming at once through, never both', async () => {

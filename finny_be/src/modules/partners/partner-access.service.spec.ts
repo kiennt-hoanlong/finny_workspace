@@ -69,4 +69,39 @@ describe('PartnerAccessService (QT-19)', () => {
     );
     await expect(access.assert(request, user, View)).resolves.toBeUndefined();
   });
+
+  // The administrator who uploaded the file is told apart here alone: the routes of an import
+  // refuse them before the numbers are read.
+  it.each([
+    { who: 'who uploaded the file, without the Update cell', uploaderId: 'user-1', sees: true },
+    { who: 'who may edit partners', uploaderId: 'user-2', canUpdate: true, sees: true },
+    { who: 'anybody else', uploaderId: 'user-2', sees: false },
+    { who: 'anybody else, of an import nobody uploaded', uploaderId: null, sees: false },
+    {
+      who: 'an administrator who uploaded the file',
+      uploaderId: 'user-1',
+      canUpdate: true,
+      isAdministrator: true,
+      sees: false,
+    },
+    {
+      who: 'an administrator who may edit partners by another role',
+      uploaderId: 'user-2',
+      canUpdate: true,
+      isAdministrator: true,
+      sees: false,
+    },
+  ])(
+    'gives the numbers of the error file of an import as typed to $who: $sees (UC 4.6 step 7, QT-34 b)',
+    async ({ uploaderId, canUpdate = false, isAdministrator = false, sees }) => {
+      permissions.findHeld.mockResolvedValue([
+        'FIN-03.view',
+        'FIN-03.create',
+        ...(canUpdate ? ['FIN-03.update'] : []),
+      ]);
+      prisma.userCompanyRole.count.mockResolvedValue(isAdministrator ? 1 : 0);
+
+      await expect(access.seesImportedNumbers(user, uploaderId)).resolves.toBe(sees);
+    },
+  );
 });

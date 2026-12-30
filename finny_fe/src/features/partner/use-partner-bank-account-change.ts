@@ -7,21 +7,15 @@ import {
 } from './use-partner-bank-accounts';
 import { usePartnerToast } from './use-partner-toast';
 
-import type { IPartnerBankAccount, IUpdatePartnerBankAccountInput } from '@finny/shared';
+import type { IPartnerBankAccount } from '@finny/shared';
 
-/** What the change did, as `toast.bank` words it. */
-const getDoneAction = ({
-  isActive,
-}: IUpdatePartnerBankAccountInput): 'saved' | 'reactivated' | 'deactivated' => {
-  if (isActive === undefined) return 'saved';
-  return isActive ? 'reactivated' : 'deactivated';
-};
+import type { TPartnerBankAccountMenuChange } from './types';
 
 /**
- * "Đặt làm mặc định", "Ngừng dùng" and "Dùng lại" of an account's menu (UC 4.5), which send their
- * change at once. They name the version of the row they were chosen on: once the account was saved
- * since, the change is refused (409) and the list is read again, rather than the later click
- * winning unseen.
+ * "Đặt làm mặc định" and "Dùng lại" of an account's menu (UC 4.5), which send their change at once;
+ * "Ngừng dùng" asks first. They name the version of the row they were chosen on: once the account
+ * was saved since, the change is refused (409) and the list is read again, rather than the later
+ * click winning unseen.
  */
 export const usePartnerBankAccountChange = (partnerId: string) => {
   const { t } = useTranslation('partner');
@@ -30,7 +24,7 @@ export const usePartnerBankAccountChange = (partnerId: string) => {
   const accounts = usePartnerBankAccountsQuery(partnerId);
   const { mutate, reset, isPending, error, variables } = useUpdatePartnerBankAccountMutation(
     (saved, { input }) => {
-      toast.showBankAccountDone(getDoneAction(input), saved);
+      toast.showBankAccountDone(input.isActive ? 'reactivated' : 'saved', saved);
     },
   );
 
@@ -40,7 +34,7 @@ export const usePartnerBankAccountChange = (partnerId: string) => {
     return getBankAccountErrorText(failure, 'change', t, tCommon, move);
   };
 
-  const change = (account: IPartnerBankAccount, input: IUpdatePartnerBankAccountInput): void => {
+  const change = (account: IPartnerBankAccount, input: TPartnerBankAccountMenuChange): void => {
     mutate({
       partnerId,
       accountId: account.id,

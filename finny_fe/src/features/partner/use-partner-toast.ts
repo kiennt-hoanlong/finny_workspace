@@ -6,6 +6,7 @@ import { formatVnNumber, useToast } from '@mindra-ui';
 import { getBankAccountEnding } from './bank-account-format';
 import { formatCodeChangeMisaReminder, formatCodeChangeStepActor } from './code-change-format';
 import { formatPartnerMergeOutcome, formatUsedPartner } from './format';
+import { getPartnerImportDecision } from './import-pending';
 
 import type {
   ICodedRef,
@@ -20,6 +21,7 @@ import type {
   TPartnerCodeChangeStepRole,
 } from '@finny/shared';
 
+import type { IPartnerImportDecided } from './import-pending';
 import type { TPartnerRole } from './types';
 
 type TPartnerCode = Pick<IPartner, 'code'>;
@@ -45,6 +47,18 @@ export const usePartnerToast = () => {
     },
     /** QT-22 b: used in place of a new one. */
     showUsedExisting: (used: IPartnerWithSavedAlias): void => showToast(formatUsedPartner(used, t)),
+    /**
+     * UC 4.6 step 6. A row that added no partner is told above the cards, where its reason stays;
+     * here only once the user has left them.
+     */
+    showImportRowDecided: (
+      decided: IPartnerImportDecided,
+      { isListLeft }: { isListLeft: boolean },
+    ): void => {
+      const { tone, text, more } = getPartnerImportDecision(decided, t);
+      if (tone === 'success') showToast(text, tone, more);
+      else if (isListLeft) showToast(text, 'destructive');
+    },
     /** QT-33 d: the role the account of the journal line asks for. */
     showRoleAdded: ({ code }: TPartnerCode, role: TPartnerRole): void =>
       showDone('roleAdded', { code, role: t(`role.${role}`) }),
@@ -55,20 +69,23 @@ export const usePartnerToast = () => {
     showReactivated: ({ code }: TPartnerCode): void => showDone('reactivated', { code }),
     showDeleted: ({ code }: TPartnerCode): void => showDone('deleted', { code }),
     /**
-     * `action`: a key of `toast.bank`. An account used again that comes back as the default has
-     * just become it (UC 4.5 step 5, QT-07 e): none out of use is. The CEOs are told of that, and
-     * of an account added, once the partner is in the books (step 3, QT-27.3 a).
+     * `action`: a key of `toast.bank`. `newDefault`: the account the flag went to by itself, as the
+     * default was taken out of use (UC 4.5 step 5, QT-07 c). An account used again that comes back
+     * as the default has just become it (QT-07 e): none out of use is. The CEOs are told of either,
+     * and of an account added, once the partner is in the books (steps 3 and 5, QT-27.3 a, c).
      */
     showBankAccountDone: (
       action: 'added' | 'saved' | 'deactivated' | 'reactivated' | 'deleted',
       account: IPartnerBankAccount & Partial<IPartnerUsage>,
+      newDefault?: IPartnerBankAccount,
     ): void => {
       const ending = getBankAccountEnding(account);
       const becameDefault = action === 'reactivated' && account.isDefault;
-      const isCeoTold = account.hasPostedEntry === true && (action === 'added' || becameDefault);
+      const isForCeo = action === 'added' || becameDefault || newDefault !== undefined;
       const more = [
+        ...(newDefault ? [t('toast.bank.defaultMoved', getBankAccountEnding(newDefault))] : []),
         ...(becameDefault ? [t('toast.bank.nowDefault', ending)] : []),
-        ...(isCeoTold ? [t('toast.bank.ceoTold')] : []),
+        ...(isForCeo && account.hasPostedEntry ? [t('toast.bank.ceoTold')] : []),
       ];
       showDone(`bank.${action}`, ending, more.join('. '));
     },
@@ -78,6 +95,15 @@ export const usePartnerToast = () => {
     showAliasRemoved: (name: string): void => showDone('aliasRemoved', { name }),
     /** UC 4.3 step 7. */
     showOldCodeRemoved: (code: string): void => showDone('oldCodeRemoved', { code }),
+    /** FIN-21 UC-05 step 8. `failed`: how many of the files chosen were not attached. */
+    showFilesAttached: (attached: number, failed: number): void =>
+      failed > 0
+        ? showToast(t('toast.filesAttachedInPart', { attached, failed }), 'warning')
+        : showToast(t('toast.filesAttached', { attached })),
+    /** FIN-21 UC-05 A3. */
+    showFileSaved: (): void => showDone('fileSaved', {}),
+    /** FIN-21 UC-07 A1. */
+    showFileRemoved: (): void => showDone('fileRemoved', {}),
     /** UC 4.1 step 6: how many partners the file holds. */
     showExported: (count: number): void =>
       showToast(t('toast.exported', { count, total: formatVnNumber(count, 0) })),
@@ -91,7 +117,7 @@ export const usePartnerToast = () => {
     /** UC 4.9 step 1: the pair now waits for an accountant. */
     showMergeSuggested: (first: TPartnerCode, second: TPartnerCode): void =>
       showDone('mergeSuggested', { first: first.code, second: second.code }),
-    /** UC 4.9 step 7, with the reminder about MISA (QT-13.7 c): for whoever left the page. */
+    /** UC 4.9 step 7, with the reminder about MISA (QT-13.7 c). */
     showMerged: (decision: IPartnerMergeDecision): void => {
       const outcome = formatPartnerMergeOutcome(decision, decision.misaCompanies, t);
       if (outcome) showToast(outcome.merged, 'success', outcome.misaReminder);

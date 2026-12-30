@@ -390,6 +390,11 @@ export const EApiErrorCode = {
    * company.
    */
   PartnerIsProjectCustomer: 'PARTNER_IS_PROJECT_CUSTOMER',
+  /**
+   * "Khách lẻ", which every company shares, is neither deleted nor merged (QT-37 b; UC 4.8 3d,
+   * 4.9 1e).
+   */
+  PartnerIsWalkIn: 'PARTNER_IS_WALK_IN',
   /** A merge suggestion pairs a partner with itself (UC 4.9 1a). */
   PartnerMergeSamePartner: 'PARTNER_MERGE_SAME_PARTNER',
   /** The two partners differ in "Công ty trong nhóm": they cannot be merged (QT-13.1 b). */
@@ -446,6 +451,13 @@ export const EApiErrorCode = {
   PartnerBankForeignOnly: 'PARTNER_BANK_FOREIGN_ONLY',
   /** More partners match the filters than one export holds: narrow them, by "Ngày tạo" say. */
   PartnerExportTooLarge: 'PARTNER_EXPORT_TOO_LARGE',
+  /** "Dùng tệp đã có" for a file the partner holds already (FIN-21 UC-05 E5). */
+  PartnerFileAlreadyAttached: 'PARTNER_FILE_ALREADY_ATTACHED',
+  /**
+   * The upload is not the caller's, was taken by a record already or was dropped since (one nothing
+   * takes goes after a day); or the file to use again is not of the same content.
+   */
+  PartnerFileNotAttachable: 'PARTNER_FILE_NOT_ATTACHABLE',
   /**
    * FIN-02 UC 4.2 4b (MSG-CHUNG-24): the code is a shared account, or an own account of the same
    * company. `mentions`: the code.

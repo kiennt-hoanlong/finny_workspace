@@ -16,9 +16,11 @@
   color: var(--mindra-muted-foreground);
 }
 
+/* A note or an address from an Excel file may hold several lines. */
 .value {
   margin: 0;
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 @media (width >= 48rem) {

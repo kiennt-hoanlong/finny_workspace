@@ -7,6 +7,7 @@ import {
   EPartnerKind,
   EPartnerSource,
   EPartnerStatus,
+  ERecordFileCategory,
 } from '@finny/shared';
 import {
   collectPartnerHistoryReferences,
@@ -18,6 +19,7 @@ import {
 const {
   Partner,
   PartnerAlias,
+  PartnerAttachment,
   PartnerBankAccount,
   PartnerCodeChange,
   PartnerCompanySetting,
@@ -59,6 +61,7 @@ const page = (overrides: Partial<IPartnerHistoryPage> = {}): IPartnerHistoryPage
       ['g-dv', 'DV Dịch vụ'],
     ]),
     BANK: new Map([['b-vcb', 'Vietcombank']]),
+    FILE: new Map([['f-khung', 'HopDongKhung-MinhAn.pdf']]),
   },
   accountNos: new Map(),
   viewedCompanyIds: new Set(['co-hl', 'co-mdr']),
@@ -400,6 +403,62 @@ describe('partner history rules (FIN-03 UC 4.3 step 3)', () => {
     it('has no name when the log no longer says the number', () => {
       const edit = line({ ...account, before: { isActive: true }, after: { isActive: false } });
       expect(toPartnerHistoryEntry(edit, page()).subjectName).toBeNull();
+    });
+  });
+
+  describe('a file', () => {
+    const file = { objectType: PartnerAttachment, objectId: 'pat-1' };
+    const link = { partnerId: 'pt-125', storedFileId: 'f-khung' };
+    const said = { ...link, category: ERecordFileCategory.Contract, note: null };
+
+    it('is named when it is attached and taken off, with what was said of it', () => {
+      const attached = toPartnerHistoryEntry(
+        line({ ...file, action: EAuditAction.Create, after: said }),
+        page(),
+      );
+      const takenOff = toPartnerHistoryEntry(
+        line({ ...file, action: EAuditAction.Delete, before: said }),
+        page(),
+      );
+
+      expect(attached).toMatchObject({
+        act: EPartnerHistoryAct.AttachFile,
+        subject: EPartnerHistorySubject.Attachment,
+        subjectName: 'HopDongKhung-MinhAn.pdf',
+        changes: [
+          { field: EPartnerHistoryField.FileName, before: null, after: 'HopDongKhung-MinhAn.pdf' },
+          {
+            field: EPartnerHistoryField.FileCategory,
+            before: null,
+            after: ERecordFileCategory.Contract,
+          },
+        ],
+      });
+      expect(takenOff).toMatchObject({
+        act: EPartnerHistoryAct.DetachFile,
+        subjectName: 'HopDongKhung-MinhAn.pdf',
+      });
+    });
+
+    it('says of an edit what changed, not the file, which both sides name', () => {
+      const edit = line({
+        ...file,
+        before: { ...link, note: null },
+        after: { ...link, note: 'Hợp đồng khung mua vật tư năm 2027' },
+      });
+
+      expect(collectPartnerHistoryReferences([edit]).ids.FILE).toEqual(['f-khung']);
+      expect(toPartnerHistoryEntry(edit, page())).toMatchObject({
+        act: EPartnerHistoryAct.UpdateFile,
+        subjectName: 'HopDongKhung-MinhAn.pdf',
+        changes: [
+          {
+            field: EPartnerHistoryField.Note,
+            before: null,
+            after: 'Hợp đồng khung mua vật tư năm 2027',
+          },
+        ],
+      });
     });
   });
 

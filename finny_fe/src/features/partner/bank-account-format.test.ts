@@ -5,10 +5,14 @@ import { ApiError } from '@/lib';
 import { partnerBankAccountFixture } from '@/test-utils';
 
 import {
+  describeBankAccountLoss,
   findDefaultMove,
+  formatBankAccount,
   getAddedAccountLock,
+  getBankAccountBankLabel,
   getBankAccountEnding,
   getBankAccountErrorText,
+  getNextDefaultBankAccount,
 } from './bank-account-format';
 
 const i18n = createI18n('vi');
@@ -41,6 +45,45 @@ describe('getBankAccountEnding', () => {
 
     expect(t('bank.deleteTitle', getBankAccountEnding(account))).toBe(
       'Xóa tài khoản Deutsche Bank, số cuối 3000?',
+    );
+    expect(formatBankAccount(account)).toBe('Deutsche Bank · DE89370400440532013000');
+    // The table and "Sửa tài khoản" add its SWIFT code (1297-q5).
+    expect(getBankAccountBankLabel(account)).toBe('Deutsche Bank (DEUTDEFF)');
+    expect(getBankAccountBankLabel(partnerBankAccountFixture)).toBe('Vietcombank');
+  });
+});
+
+describe('getNextDefaultBankAccount (QT-07 c, d)', () => {
+  const account = partnerBankAccountFixture;
+  const second = { ...account, id: 'pba-2', isDefault: false };
+  const third = { ...second, id: 'pba-3' };
+  const stopped = { ...account, isActive: false, isDefault: false };
+
+  it.each([
+    ['the active account added first', [account, { ...second, isActive: false }, third], 'pba-3'],
+    ['the one that took the flag', [{ ...third, isDefault: true }, stopped, second], 'pba-3'],
+    ['none, once no other is in use', [stopped, { ...second, isActive: false }], undefined],
+  ])('is %s', (_case, accounts, next) => {
+    expect(getNextDefaultBankAccount(accounts, account)?.id).toBe(next);
+  });
+});
+
+describe('describeBankAccountLoss', () => {
+  const other = { ...partnerBankAccountFixture, id: 'pba-2', accountNo: '4999', isDefault: false };
+
+  it('goes by the accounts as read now, not as they were when the menu opened', () => {
+    const opened = partnerBankAccountFixture;
+    const now = [
+      { ...other, isDefault: true },
+      { ...opened, isDefault: false },
+    ];
+
+    expect(describeBankAccountLoss('deactivate', opened, [opened, other], t)).toBe(
+      'Tài khoản sẽ không chọn được trên chứng từ mới. ' +
+        'Vietcombank, số cuối 4999 sẽ thành tài khoản mặc định',
+    );
+    expect(describeBankAccountLoss('deactivate', opened, now, t)).toBe(
+      'Tài khoản sẽ không chọn được trên chứng từ mới',
     );
   });
 });

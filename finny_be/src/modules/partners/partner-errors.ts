@@ -52,6 +52,22 @@ export const partnerAliasKeptError = (name: string): AppException =>
     { mentions: [name] },
   );
 
+/** FIN-21 UC-05 E5: a partner holds a file once. */
+export const partnerFileAlreadyAttachedError = (): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerFileAlreadyAttached,
+    'The partner already holds this file',
+  );
+
+/** FIN-21 QT-22: only its uploader attaches a file, once, and one never attached goes after a day. */
+export const partnerFileNotAttachableError = (): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerFileNotAttachable,
+    'The file is not one the caller uploaded for a partner, or was taken already',
+  );
+
 /** UC 4.3 step 7: the code before a code change, or of a partner merged into it, stays. */
 export const partnerOldCodeKeptError = (code: string): AppException =>
   new AppException(
@@ -107,6 +123,14 @@ export const partnerGroupHasPartnersError = (partnerCount: number): AppException
     EApiErrorCode.PartnerGroupHasPartners,
     `${partnerCount} partners are in the group, so it cannot be deleted`,
     { mentions: [String(partnerCount)] },
+  );
+
+/** QT-37 b (UC 4.8 3d, 4.9 1e): "Khách lẻ" is neither deleted nor merged. */
+export const partnerIsWalkInError = (): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerIsWalkIn,
+    '"Khách lẻ" is shared by every company: it is neither deleted nor merged',
   );
 
 /** UC 4.8 3a: a partner that entries name is only stopped. */

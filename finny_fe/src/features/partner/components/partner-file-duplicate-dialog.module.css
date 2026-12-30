@@ -1,0 +1,43 @@
+/* Figma 1665:294722: 560px wide, a rule under the title as "Thêm tệp" has, whose place it takes. */
+dialog.dialog {
+  max-width: 35rem;
+  padding: 0;
+}
+
+/* `[open]` outranks the library's rule that sets the gap. */
+dialog.dialog[open] {
+  gap: 0;
+}
+
+.header {
+  composes: header from './partner-form-dialog.module.css';
+}
+
+/* The label at the left, the records at the right, one under the other. */
+.records {
+  display: flex;
+  gap: var(--mindra-space-4);
+  justify-content: space-between;
+  max-height: 40vh;
+  padding: var(--mindra-dialog-padding) var(--mindra-dialog-padding) 0;
+  overflow-y: auto;
+}
+
+.label {
+  flex: none;
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: var(--mindra-font-weight-medium);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.footer {
+  composes: footer from './partner-form-dialog.module.css';
+}

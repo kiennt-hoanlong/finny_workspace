@@ -38,6 +38,38 @@ const Page = ({ isNested }: { isNested: boolean }) => {
   );
 };
 
+/** A list whose rows a save sorts anew, each with the button that opens the dialog. */
+const SortedList = () => {
+  const [names, setNames] = useState(['Vietcombank', 'Techcombank']);
+  const [isOpen, setIsOpen] = useState(false);
+  const save = (): void => {
+    setNames(names.toReversed());
+    setIsOpen(false);
+  };
+  return (
+    <>
+      <ul>
+        {names.map((name) => (
+          <li key={name}>
+            <button onClick={() => setIsOpen(true)} type="button">
+              {name}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {/* Taken out by its parent, it closes before the rows move. */}
+      {isOpen ? (
+        <Dialog open onOpenChange={setIsOpen}>
+          <DialogTitle>Edit</DialogTitle>
+          <button onClick={save} type="button">
+            Save
+          </button>
+        </Dialog>
+      ) : null}
+    </>
+  );
+};
+
 /**
  * jsdom has no modal dialog: stand in for the browser. showModal/close toggle `open`, and
  * Escape fires `cancel` on the open dialog, as browsers do.
@@ -168,6 +200,23 @@ describe('Dialog', () => {
 
     expect(onOpenChange).not.toHaveBeenCalled();
   });
+});
+
+describe('a dialog that closes as the list behind it is sorted anew', () => {
+  it.each(['Vietcombank', 'Techcombank'])(
+    'gives the focus back to the row it was opened from: %s',
+    async (name) => {
+      render(<SortedList />);
+      await userEvent.click(screen.getByRole('button', { name }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
+        'Techcombank',
+        'Vietcombank',
+      ]);
+      expect(screen.getByRole('button', { name })).toHaveFocus();
+    },
+  );
 });
 
 describe('two dialogs closed at once', () => {

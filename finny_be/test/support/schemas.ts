@@ -22,6 +22,7 @@ import {
   ECompanyStatus,
   EDepartmentStaffIssue,
   EDepartmentStatus,
+  EFileRecordKind,
   ELastHolderKind,
   ELockStatus,
   ELoginNotice,
@@ -53,6 +54,7 @@ import {
   EReconciliationRunKind,
   ERecordHistoryChange,
   ERecordHistoryField,
+  ERecordFileCategory,
   EUserAccountStatus,
   EUserRole,
   EUserStandingKind,
@@ -95,6 +97,10 @@ import {
   IPartner,
   IPendingApprovalRow,
   IPartnerAlias,
+  TFileRecord,
+  IUploadedPartnerFile,
+  IPartnerAttachment,
+  IFileRecords,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
@@ -106,6 +112,8 @@ import {
   IPartnerImportPendingRow,
   IPartnerImportRow,
   IPartnerListItem,
+  IPartnerMerge,
+  IPartnerMergeSnapshot,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
   IPartnerProvenance,
@@ -287,10 +295,11 @@ export const partnerBankAccountSchema = z.strictObject({
   foreignBank: z
     .strictObject({ name: z.string().min(1), swiftCode: z.string().regex(SWIFT_CODE_PATTERN) })
     .nullable(),
-  // The account of a person comes back masked but for its last 4 characters (QT-34 a).
+  // The account of a person comes back masked but for its last 4 characters, and whole when it has no
+  // more than 4 (QT-34 a, FIN-01 QT-21a a).
   accountNo: z.union([
     z.string().regex(PARTNER_BANK_ACCOUNT_NO_PATTERN),
-    z.string().regex(/^\*{1,30}[A-Z0-9]{4}$/),
+    z.string().regex(/^(\*{1,30}[A-Z0-9]{4}|\*{1,4})$/),
   ]),
   accountHolder: z.string().nullable(),
   branch: z.string().nullable(),
@@ -319,6 +328,7 @@ const mergeSuggestionStatusSchema = z.enum([
 const mergeSuggestionSummaryFields = {
   id: z.uuid(),
   signals: z.array(z.enum(EPartnerDuplicateSignal)),
+  sharesInternalCompany: z.boolean(),
   origin: z.enum(EPartnerMergeSuggestionOrigin),
   createdBy: userRefSchema.nullable(),
   createdAt: z.iso.datetime(),
@@ -374,6 +384,36 @@ export const partnerMergeSuggestionSchema = z.strictObject({
     .nullable(),
   viewer: z.strictObject({ canDecide: z.boolean() }),
 }) satisfies z.ZodType<IPartnerMergeSuggestion>;
+
+/** A row of "Lịch sử gộp" (UC 4.3 step 6). */
+export const partnerMergeSchema = z.strictObject({
+  id: z.uuid(),
+  mergedAt: z.iso.datetime(),
+  merged: codedRefSchema,
+  kept: codedRefSchema,
+  signals: z.array(z.enum(EPartnerDuplicateSignal)),
+  sharesInternalCompany: z.boolean(),
+  origin: z.enum(EPartnerMergeSuggestionOrigin),
+  confirmedBy: userRefSchema.nullable(),
+  verificationNote: z.string().nullable(),
+  movedVoucherCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<IPartnerMerge>;
+
+export const partnerMergeSnapshotSchema = z.strictObject({
+  partner: partnerSchema,
+  bankAccounts: z.array(partnerBankAccountSchema),
+  vouchers: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      voucherType: z.string().nullable(),
+      number: z.string().nullable(),
+      postingDate: z.iso.date(),
+      amount: z.number(),
+      companyName: z.string(),
+    }),
+  ),
+  unlistedVoucherCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<IPartnerMergeSnapshot>;
 
 export const createPartnerMergeSuggestionResultSchema = z.strictObject({
   suggestion: partnerMergeSuggestionSchema,
@@ -698,6 +738,53 @@ export const partnerAliasSchema = z.strictObject({
   createdAt: z.iso.datetime(),
 }) satisfies z.ZodType<IPartnerAlias>;
 
+const fileRecordSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal(EFileRecordKind.Partner),
+    id: z.string(),
+    code: z.string(),
+    name: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal(EFileRecordKind.JournalEntry),
+    id: z.string(),
+    number: z.string().nullable(),
+    postingDate: z.iso.date(),
+    companyName: z.string(),
+  }),
+]) satisfies z.ZodType<TFileRecord>;
+
+export const fileRecordsSchema = z.strictObject({
+  records: z.array(fileRecordSchema),
+  hiddenCount: z.number(),
+}) satisfies z.ZodType<IFileRecords>;
+
+export const partnerAttachmentSchema = z.strictObject({
+  id: z.string(),
+  fileName: z.string(),
+  sizeBytes: z.number(),
+  category: z.enum(ERecordFileCategory).nullable(),
+  note: z.string().nullable(),
+  uploadedBy: userRefSchema,
+  uploadedAt: z.iso.datetime(),
+  recordCount: z.number(),
+  updatedAt: z.iso.datetime(),
+}) satisfies z.ZodType<IPartnerAttachment>;
+
+export const uploadedPartnerFileSchema = z.strictObject({
+  storedFileId: z.string(),
+  fileName: z.string(),
+  byteSize: z.number(),
+  duplicateOf: z
+    .strictObject({
+      storedFileId: z.string(),
+      fileName: z.string(),
+      uploadedAt: z.iso.datetime(),
+      records: z.array(fileRecordSchema),
+    })
+    .nullable(),
+}) satisfies z.ZodType<IUploadedPartnerFile>;
+
 export const partnerProvenanceSchema = z.strictObject({
   importedFrom: z
     .strictObject({ id: z.string(), name: z.string(), createdAt: z.iso.datetime() })
@@ -990,6 +1077,7 @@ export const partnerImportRowSchema = z.strictObject({
 export const resolvedPartnerImportRowSchema = partnerImportRowSchema.extend({
   savedAlias: z.string().nullable(),
   savedOldCode: z.string().nullable(),
+  createdMergeSuggestions: z.array(partnerSaveMergeSuggestionSchema),
 }) satisfies z.ZodType<IResolvedPartnerImportRow>;
 
 export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useFocusAfterSend } from '@/lib';
 import { Callout, Card, cn } from '@mindra-ui';
 
+import { useFocusAfterRowLeft } from '../use-focus-after-row-left';
 import { usePartnerImportPending } from '../use-partner-import-pending';
 import { PartnerImportOutcome } from './partner-import-outcome';
 import { PartnerImportPendingCard } from './partner-import-pending-card';
@@ -15,9 +16,9 @@ import type { IPartnerListSlots } from '../types';
 
 /**
  * The "Dòng chờ chọn" tab of design 4.6 (UC 4.6 step 6): the rows that look like a partner
- * already in the directory, each with its suggestions and its three buttons. The outcome of the
- * last choice stays above the cards, as the row it was for leaves the list, and takes the focus
- * the row's card had.
+ * already in the directory, each with its suggestions and its three buttons. A row decided leaves
+ * the list with the focus its card had: the cards take it, or the frame above them that tells why
+ * no partner was added, or that someone else decided first.
  */
 export const PartnerImportPendingTab = ({ loading, renderError }: IPartnerListSlots) => {
   const { t } = useTranslation('partner');
@@ -28,6 +29,7 @@ export const PartnerImportPendingTab = ({ loading, renderError }: IPartnerListSl
   const isStale = view.rows.isPlaceholderData;
   // For the buttons of a row as well as for the dialog of "Bỏ qua dòng này" on top of it.
   useFocusAfterSend(view.isResolving);
+  const cardsRef = useFocusAfterRowLeft(view.decidedRowId, page?.items);
 
   return (
     <div className={styles.tab}>
@@ -41,13 +43,7 @@ export const PartnerImportPendingTab = ({ loading, renderError }: IPartnerListSl
       <Callout title={t('import.pending.rememberTitle')} tone="info">
         {t('import.pending.rememberNote')}
       </Callout>
-      {view.decision ? (
-        <PartnerImportOutcome
-          key={view.decision.rowId}
-          title={view.decision.text}
-          tone={view.decision.tone}
-        />
-      ) : null}
+      {view.notAddedText ? <PartnerImportOutcome title={view.notAddedText} tone="warning" /> : null}
       {view.lostErrorText ? (
         <PartnerImportOutcome title={view.lostErrorText} tone="destructive" />
       ) : null}
@@ -58,7 +54,14 @@ export const PartnerImportPendingTab = ({ loading, renderError }: IPartnerListSl
         renderError={renderError}
       />
       {page ? (
-        <div className={cn(styles.cards, isStale && styles.stale)} inert={isStale}>
+        <div
+          ref={cardsRef}
+          aria-label={t('import.tabs.pending')}
+          className={cn(styles.cards, isStale && styles.stale)}
+          inert={isStale}
+          role="group"
+          tabIndex={-1}
+        >
           {page.items.length === 0 ? (
             <Card className={styles.empty}>
               <p className={cn(styles.emptyTitle, 'mindra-text-sm-medium')}>

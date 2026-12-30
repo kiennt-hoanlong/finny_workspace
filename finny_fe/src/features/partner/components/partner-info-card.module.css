@@ -7,11 +7,6 @@
   text-decoration: underline;
 }
 
-/* A note from an Excel file may hold several lines. */
-.note {
-  white-space: pre-line;
-}
-
 /* A masked number, "Hiện" on a line of its own under it. */
 .number {
   display: flex;
@@ -33,6 +28,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mindra-space-1) var(--mindra-space-2);
+}
+
+.remove {
+  composes: linkText from './partner-card-rows.module.css';
 }
 
 /* In the place of a line of text. */

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@mindra-ui';
 
 import { formatPartnerBalanceLabel, formatPartnerBalanceValue } from '../balance-format';
-import { formatBankAccount } from '../bank-account-format';
+import { formatMergeBankAccounts } from '../bank-account-format';
 import { formatPartnerLabel, formatPartnerRoles } from '../format';
 import styles from './partner-merge-card.module.css';
 import { PartnerSectionCard } from './partner-section-card';
@@ -54,11 +54,6 @@ export const PartnerMergeSideCard = ({
   const internalCompany = partner.internalCompany
     ? t('merge.compare.internalCompanyYes', { company: partner.internalCompany.name })
     : t('detail.notInternal');
-  const accounts = bankAccounts.map((account) =>
-    account.isActive
-      ? formatBankAccount(account)
-      : t('merge.compare.inactiveAccount', { account: formatBankAccount(account) }),
-  );
   // Nothing open at any company: one line, at the company the user works in (design 4.9).
   const balanceRows: IPartnerMergeSideRow[] =
     balances.length > 0
@@ -92,7 +87,10 @@ export const PartnerMergeSideCard = ({
       isMismatch: isInternalCompanyMismatch,
     },
     { label: t('field.address'), lines: toLines(partner.address) },
-    { label: t('merge.compare.bankAccounts'), lines: accounts },
+    {
+      label: t('merge.compare.bankAccounts'),
+      lines: formatMergeBankAccounts(bankAccounts, t),
+    },
     ...balanceRows,
   ];
 

@@ -12,7 +12,12 @@ import type {
 import type { TFunction } from 'i18next';
 
 import type { TPartnerCommand } from './partner-error-text';
-import type { TDefaultAccountLock, TDefaultAccountMove } from './types';
+import type {
+  IPartnerBankAccountRowActions,
+  TDefaultAccountLock,
+  TDefaultAccountMove,
+  TPartnerBankAccountLink,
+} from './types';
 
 /** `t` of `useTranslation('partner')`. */
 type TTranslate = TFunction<'partner'>;
@@ -24,13 +29,30 @@ type TTranslate = TFunction<'partner'>;
 export const getBankAccountBankName = (account: IPartnerBankAccount): string =>
   account.foreignBank === null ? account.bank.shortName : account.foreignBank.name;
 
+/**
+ * The bank in the table of accounts and in "Sửa tài khoản": the one typed in with its SWIFT code,
+ * "Deutsche Bank (DEUTDEFF)", which the accountant checks before paying abroad (1297-q5).
+ */
+export const getBankAccountBankLabel = (account: IPartnerBankAccount): string => {
+  const bankName = getBankAccountBankName(account);
+  return account.foreignBank === null ? bankName : `${bankName} (${account.foreignBank.swiftCode})`;
+};
+
 /** How a row, a menu and the merge page name an account: "Vietcombank · 0011004567890". */
 export const formatBankAccount = (account: IPartnerBankAccount): string =>
   `${getBankAccountBankName(account)} · ${account.accountNo}`;
 
+/** The accounts of a partner to merge, or merged: one out of use says so. */
+export const formatMergeBankAccounts = (accounts: IPartnerBankAccount[], t: TTranslate): string[] =>
+  accounts.map((account) =>
+    account.isActive
+      ? formatBankAccount(account)
+      : t('merge.compare.inactiveAccount', { account: formatBankAccount(account) }),
+  );
+
 /**
- * An account as its row shows it: with its number in full while "Hiện" shows the numbers of a person
- * (QT-34 b). Only the row: a dialog opened from it has the masked number again (QT-34 c).
+ * An account with its number in full while the "Hiện" beside it shows the numbers of a person
+ * (QT-34 b). A dialog opened from its row has the masked number again (QT-34 c).
  */
 export const revealBankAccount = (
   account: IPartnerBankAccount,
@@ -42,9 +64,10 @@ export const revealBankAccount = (
 
 /**
  * The account that takes the default flag once `account`, the default, is deleted or made inactive:
- * the active account added first (QT-07 c). `accounts` is the list as the API gives it, the default
- * first and then the others in the order they were added, which is the backend's order too.
- * `undefined` when no other account is active: the partner is left without a default (QT-07 d).
+ * the active account added first (QT-07 c). `accounts` is the list as the API gives it: the default
+ * first, then those in use in the order they were added, the others last. Read again after that, the
+ * list starts with the account that took the flag, so it is the one given then. `undefined` when no
+ * other account is active: the partner is left without a default (QT-07 d).
  */
 export const getNextDefaultBankAccount = (
   accounts: IPartnerBankAccount[],
@@ -58,6 +81,23 @@ export const getNextDefaultBankAccount = (
  */
 export const hasDefaultBankAccount = (accounts: IPartnerBankAccount[]): boolean =>
   accounts.some(({ isDefault }) => isDefault);
+
+/** Only an account in use can become the default. */
+export const canBecomeDefault = ({ isActive, isDefault }: IPartnerBankAccount): boolean =>
+  isActive && !isDefault;
+
+/**
+ * The columns of links at the end of the accounts, by the cells the user holds (QT-19 d, e): the one
+ * of "Đặt làm mặc định", which Figma does not draw, is there while an account may take the flag.
+ */
+export const getBankAccountLinks = (
+  accounts: IPartnerBankAccount[],
+  { canUpdate, canDelete }: Pick<IPartnerBankAccountRowActions, 'canUpdate' | 'canDelete'>,
+): TPartnerBankAccountLink[] => [
+  ...(canUpdate ? (['edit'] as const) : []),
+  ...(canUpdate && accounts.some(canBecomeDefault) ? (['setDefault'] as const) : []),
+  ...(canDelete ? (['inUse', 'delete'] as const) : []),
+];
 
 /** Whether the account, taken out of use or deleted, hands the default flag on (QT-07 c). */
 export const handsDefaultOn = (accounts: IPartnerBankAccount[], accountId: string): boolean => {
@@ -144,3 +184,23 @@ export const getBankAccountEnding = (account: IPartnerBankAccount) => ({
   bank: getBankAccountBankName(account),
   digits: account.accountNo.slice(-BANK_ACCOUNT_ENDING_DIGITS),
 });
+
+/**
+ * What the question of "Ngừng dùng" or "Xóa" says under its title: what becomes of the account and,
+ * of the default one, which account takes its flag, or that none is left to (UC 4.5, steps 5 and 6;
+ * QT-07 c, d). `accounts` is the list behind the question.
+ */
+export const describeBankAccountLoss = (
+  command: 'deactivate' | 'delete',
+  account: IPartnerBankAccount,
+  accounts: IPartnerBankAccount[],
+  t: TTranslate,
+): string => {
+  // The list may have moved the flag since the menu was opened.
+  const current = accounts.find(({ id }) => id === account.id) ?? account;
+  if (!current.isDefault) return t(`bank.${command}Description`);
+  const next = getNextDefaultBankAccount(accounts, current);
+  return next
+    ? t(`bank.${command}DefaultMoves`, getBankAccountEnding(next))
+    : t(`bank.${command}LastDefault`);
+};

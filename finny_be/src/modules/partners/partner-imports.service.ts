@@ -8,7 +8,9 @@ import {
   IPartnerImportRow,
   IResolvedPartnerImportRow,
   normalizePartnerNameKey,
+  parseWaitingPartnerImportFlag,
   PARTNER_IMPORT_REVIEW_RESULTS,
+  PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
@@ -19,6 +21,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
+import { requireText } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { uniqueViolationFields } from '../../database/prisma-errors';
@@ -30,9 +33,10 @@ import {
   PartnerImportRowQueryDto,
 } from './dto/partner-import-query.dto';
 import { ResolvePartnerImportRowDto } from './dto/resolve-partner-import-row.dto';
+import { PartnerAccessService } from './partner-access.service';
 import { PartnerAuditService, partnerAuditEntry } from './partner-audit.service';
 import { isPartnerCodeTaken } from './partner-codes';
-import { saveCreatedDespiteHint } from './partner-duplicates';
+import { findCreatedDespiteHint, saveCreatedDespiteHint } from './partner-duplicates';
 import { partnerInactiveError, partnerMergedError } from './partner-errors';
 import {
   assertRowCodeFree,
@@ -54,19 +58,19 @@ import {
   IPartnerImportPendingRowView,
   IPartnerImportView,
   loadPartnerImportPendingRowViews,
+  loadPartnerImportRowView,
   PARTNER_IMPORT_PENDING_ROW_SELECT,
   PARTNER_IMPORT_ROW_SELECT,
   PARTNER_IMPORT_SELECT,
   SuggestionReader,
   toImportCells,
-  toPartnerImportRowView,
   toPartnerImportView,
 } from './partner-import.view';
 import { carriesName } from './partner-match.rules';
 import { isAccountant } from './partner-roles';
 import { LIVE_PARTNER } from './partner-scope';
 
-const { PENDING, ERROR } = PartnerImportRowResult;
+const { PENDING, ERROR, IMPORTED } = PartnerImportRowResult;
 const AUTO_CODE_ATTEMPTS = 5;
 const ROW_ORDER = {
   rowNumber: 'asc',
@@ -96,11 +100,17 @@ interface IDecision {
   decidedAt: Date;
 }
 
-/** What a choice kept of the row for the partner, told in the message after it (QT-22 b). */
-type TKeptOfRow = Omit<IResolvedPartnerImportRow, keyof IPartnerImportRow>;
+/**
+ * What a choice did beside the row, told in the message after it: what "Dùng đối tác này" kept of
+ * the row for the partner (QT-22 b), or the suggestions "Không phải, thêm đối tác mới" left (f).
+ */
+type TDoneByChoice = Omit<IResolvedPartnerImportRow, keyof IPartnerImportRow>;
 
-/** Only "Dùng đối tác này" keeps something. */
-const NOTHING_KEPT: TKeptOfRow = { savedAlias: null, savedOldCode: null };
+const NOTHING_MORE: TDoneByChoice = {
+  savedAlias: null,
+  savedOldCode: null,
+  createdMergeSuggestions: [],
+};
 
 /**
  * UC 4.6: imports of partners from Excel; the controllers check who may (QT-19 c). The rows are
@@ -112,6 +122,7 @@ export class PartnerImportsService {
     private readonly prisma: PrismaService,
     private readonly runner: PartnerImportRunner,
     private readonly audit: PartnerAuditService,
+    private readonly access: PartnerAccessService,
   ) {}
 
   /** UC 4.6 step 2: the import and its rows are saved, waiting; the rows are checked after. */
@@ -250,8 +261,12 @@ export class PartnerImportsService {
     );
   }
 
-  /** The error file: the rows in error, and the rows a failed import never reached (3a). */
-  async findErrorRows(id: string, viewerId: string): Promise<IPartnerImportRow[]> {
+  /**
+   * The error file: the rows in error, and the rows a failed import never reached (3a). It is sent
+   * again once corrected, so whoever `seesImportedNumbers` gets a person's numbers as typed; anyone
+   * else gets them masked.
+   */
+  async findErrorRows(id: string, viewer: IAuthUser): Promise<IPartnerImportRow[]> {
     const record = await this.prisma.partnerImport.findUnique({
       where: { id },
       select: { status: true, createdById: true },
@@ -265,9 +280,9 @@ export class PartnerImportsService {
       orderBy: ROW_ORDER,
       select: PARTNER_IMPORT_ROW_SELECT,
     });
-    const suggestions = await SuggestionReader.load(this.prisma, []);
-    const masksCells = record.createdById !== viewerId;
-    return rows.map((row) => toPartnerImportRowView(row, suggestions, masksCells));
+    const masksCells = !(await this.access.seesImportedNumbers(viewer, record.createdById));
+    const toView = await loadPartnerImportRowView(this.prisma, rows, masksCells);
+    return rows.map((row) => toView(row));
   }
 
   /** "Dòng chờ chọn": the rows of every import that wait, newest import first. */
@@ -299,15 +314,21 @@ export class PartnerImportsService {
     });
   }
 
-  /** UC 4.6 step 6: one of the three buttons of a row waiting. Answers with the row decided. */
+  /**
+   * UC 4.6 step 6: one of the three buttons of a row waiting. Answers with the row decided. "Bỏ qua
+   * dòng này" without its reason, or with one too long, is refused at the field (6a, 6b).
+   */
   async resolve(
     id: string,
     input: ResolvePartnerImportRowDto,
     actor: IAuthUser,
     context: IAuditContext,
   ): Promise<IResolvedPartnerImportRow> {
-    const kept = await this.decide(id, input, actor, context);
-    return { ...(await this.findRow(id, actor.id)), ...kept };
+    if (input.action === EPartnerImportRowAction.Skip) {
+      requireText('reason', input.reason, PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH);
+    }
+    const done = await this.decide(id, input, actor, context);
+    return { ...(await this.findRow(id, actor.id)), ...done };
   }
 
   /**
@@ -321,7 +342,7 @@ export class PartnerImportsService {
     input: ResolvePartnerImportRowDto,
     actor: IAuthUser,
     context: IAuditContext,
-  ): Promise<TKeptOfRow> {
+  ): Promise<TDoneByChoice> {
     for (let attempt = 1; ; attempt += 1) {
       try {
         return await this.prisma.serializable(async (tx) => {
@@ -349,7 +370,7 @@ export class PartnerImportsService {
             if (!isRowChoiceMade(row, input, actor.id)) {
               throw importRowDecidedError();
             }
-            return this.findKept(tx, row);
+            return this.findDone(tx, row);
           }
           const decision = { decidedById: actor.id, decidedAt: new Date() };
           return this.decideRow(tx, row, input, actor, decision, context);
@@ -370,16 +391,15 @@ export class PartnerImportsService {
     actor: IAuthUser,
     decision: IDecision,
     context: IAuditContext,
-  ): Promise<TKeptOfRow> {
+  ): Promise<TDoneByChoice> {
     switch (input.action) {
       case EPartnerImportRowAction.UseExisting:
         return this.useExisting(tx, row, input, decision, context);
       case EPartnerImportRowAction.CreateNew:
-        await this.createNew(tx, row, actor, decision, context);
-        return NOTHING_KEPT;
+        return this.createNew(tx, row, actor, decision, context);
       case EPartnerImportRowAction.Skip:
         await this.skip(tx, row, input.reason ?? null, decision, context);
-        return NOTHING_KEPT;
+        return NOTHING_MORE;
     }
   }
 
@@ -417,7 +437,7 @@ export class PartnerImportsService {
     { partnerId, reactivate }: ResolvePartnerImportRowDto,
     decision: IDecision,
     context: IAuditContext,
-  ): Promise<TKeptOfRow> {
+  ): Promise<TDoneByChoice> {
     if (partnerId === undefined) {
       throw new BadRequestException('The partner is not one the row suggests');
     }
@@ -483,11 +503,11 @@ export class PartnerImportsService {
         }),
       );
     }
-    return { savedAlias: isSaved ? name : null, savedOldCode };
+    return { ...NOTHING_MORE, savedAlias: isSaved ? name : null, savedOldCode };
   }
 
   /**
-   * Whether the name was added, at the moment of the choice (`findKept` reads it back by that). Of
+   * Whether the name was added, at the moment of the choice (`findDone` reads it back by that). Of
    * two people adding one name at once, the second is tried again from the start and finds the name
    * carried; the unique index would leave it out here too.
    */
@@ -555,34 +575,40 @@ export class PartnerImportsService {
     actor: IAuthUser,
     decision: IDecision,
     context: IAuditContext,
-  ): Promise<void> {
+  ): Promise<TDoneByChoice> {
     const cells = toImportCells(row.cells);
     await assertRowCodeFree(tx, cells);
-    const entry = await checkRowAgainstDirectory(tx, cells);
+    const entry = await checkRowAgainstDirectory(tx, cells, parseWaitingPartnerImportFlag);
     if (isRowOutcome(entry)) {
-      return this.writeDecision(tx, row.id, entry, decision);
+      await this.writeDecision(tx, row.id, entry, decision);
+      return NOTHING_MORE;
     }
     const shown = (await SuggestionReader.load(tx, [row])).read(row.suggestions);
     const partner = await createImportedPartner(tx, entry, actor.id);
     await this.audit.partnerCreated(tx, context, partner.id);
     await this.writeDecision(tx, row.id, importedOutcome(partner.id, entry), decision);
-    await saveCreatedDespiteHint(
+    const createdMergeSuggestions = await saveCreatedDespiteHint(
       tx,
       partner.id,
       shown.map(({ partner: suggested, signals }) => ({ partnerId: suggested.id, signals })),
       { id: actor.id, isAccountant: await isAccountant(tx, actor) },
     );
+    return { ...NOTHING_MORE, createdMergeSuggestions };
   }
 
-  /** What the choice kept, for the answer to the same choice sent again: what it saved is there. */
-  private async findKept(
+  /** What the choice did, for the answer to the same choice sent again: what it saved is there. */
+  private async findDone(
     tx: Prisma.TransactionClient,
-    row: Pick<PartnerImportRow, 'cells' | 'partnerId' | 'decidedById' | 'decidedAt'> &
+    row: Pick<PartnerImportRow, 'result' | 'cells' | 'partnerId' | 'decidedById' | 'decidedAt'> &
       Pick<IWaitingRow, 'import'>,
-  ): Promise<TKeptOfRow> {
+  ): Promise<TDoneByChoice> {
     const { partnerId, decidedById, decidedAt } = row;
     if (!partnerId || !decidedById || !decidedAt) {
-      return NOTHING_KEPT;
+      return NOTHING_MORE;
+    }
+    if (row.result === IMPORTED) {
+      const createdMergeSuggestions = await findCreatedDespiteHint(tx, partnerId, decidedById);
+      return { ...NOTHING_MORE, createdMergeSuggestions };
     }
     const name = getRowName(row);
     const code = getFileCode(row);
@@ -594,6 +620,7 @@ export class PartnerImportsService {
       where: { ...byThisChoice, code, removedAt: null },
     });
     return {
+      ...NOTHING_MORE,
       savedAlias: aliasCount > 0 ? name : null,
       savedOldCode: codeCount > 0 ? code : null,
     };
@@ -628,8 +655,9 @@ export class PartnerImportsService {
       where: { id },
       select: { ...PARTNER_IMPORT_ROW_SELECT, import: { select: { createdById: true } } },
     });
-    const suggestions = await SuggestionReader.load(this.prisma, [row]);
-    return toPartnerImportRowView(row, suggestions, row.import.createdById !== viewerId);
+    const masksCells = row.import.createdById !== viewerId;
+    const toView = await loadPartnerImportRowView(this.prisma, [row], masksCells);
+    return toView(row);
   }
 
   private async findRowPage(
@@ -647,18 +675,18 @@ export class PartnerImportsService {
       }),
       this.prisma.partnerImportRow.count({ where }),
     ]);
-    const suggestions = await SuggestionReader.load(this.prisma, rows);
+    const toView = await loadPartnerImportRowView(this.prisma, rows, masksCells);
     return new PaginatedResult(
-      rows.map((row) => toPartnerImportRowView(row, suggestions, masksCells)),
+      rows.map((row) => toView(row)),
       total,
       { page, limit },
     );
   }
 
   /**
-   * Whether `viewerId` reads an individual's numbers in the import's rows masked, as anyone but
-   * who uploaded the file does (QT-34 a, b). The uploader reads them as typed, to fix them in the
-   * error file (UC 4.6 step 7): the file was theirs.
+   * Whether `viewerId` reads a person's numbers masked in the lists of the import's rows, as anyone
+   * but who uploaded the file does (QT-34 a, b): the file was theirs. The Update cell shows them in
+   * the error file alone (`findErrorRows`).
    */
   private async masksCellsOf(id: string, viewerId: string): Promise<boolean> {
     const record = await this.prisma.partnerImport.findUnique({

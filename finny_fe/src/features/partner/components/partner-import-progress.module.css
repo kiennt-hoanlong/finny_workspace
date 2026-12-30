@@ -1,0 +1,40 @@
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+}
+
+/* The track; the browsers draw the part read through elements of their own. */
+.bar {
+  width: 100%;
+  height: var(--mindra-space-2);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--mindra-radius-full);
+  background: var(--mindra-muted);
+  appearance: none;
+}
+
+.bar::-webkit-progress-bar {
+  background: var(--mindra-muted);
+}
+
+.bar::-webkit-progress-value {
+  border-radius: var(--mindra-radius-full);
+  background: var(--mindra-primary);
+}
+
+.bar::-moz-progress-bar {
+  border-radius: var(--mindra-radius-full);
+  background: var(--mindra-primary);
+}
+
+.blocks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mindra-space-3);
+}
+
+.block {
+  height: var(--mindra-space-3);
+}

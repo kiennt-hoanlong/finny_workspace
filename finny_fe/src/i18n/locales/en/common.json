@@ -37,7 +37,7 @@
     "requestId": "Request ID: {{id}}",
     "timeout": "The server took too long to answer. Your action may have gone through: check before you try again.",
     "network": "Could not reach the server. Check your connection and try again.",
-    "rateLimited": "Too many requests. Please try again in a few minutes.",
+    "rateLimited": "Too many requests. Please try again in a few minutes",
     "forbidden": "You do not have permission to do this. Contact your administrator",
     "companyInactive": "The company you work in is inactive. You can view, but not change anything.",
     "unavailable": "The service is temporarily unavailable. Please try again later.",
@@ -76,6 +76,7 @@
     "PARTNER_OLD_CODE": "The old code {{name}}",
     "PARTNER_BANK_ACCOUNT": "The {{name}} account ending in {{detail}}",
     "PARTNER_COMPANY_SETTING": "The settings row of {{name}} at {{detail}}",
+    "PARTNER_ATTACHMENT": "File {{name}}",
     "PARTNER_GROUP": "Partner group {{name}}"
   },
   "notFound": {

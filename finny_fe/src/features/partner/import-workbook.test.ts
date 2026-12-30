@@ -76,7 +76,9 @@ describe('buildPartnerImportTemplate', () => {
     expect(lines?.find((line) => line.startsWith('Mã số thuế | '))).toContain(
       'Để trống nếu chưa có, bổ sung sau bằng nút Sửa ở trang chi tiết đối tác',
     );
-    expect(lines).toContain('Nước ngoài | Gõ x nếu đối tác ở nước ngoài | ');
+    expect(lines).toContain(
+      'Nước ngoài | Gõ Có nếu đối tác ở nước ngoài. Gõ Không hoặc để trống nếu ở trong nước | ',
+    );
     expect(lines).toContain(
       'Địa chỉ | Địa chỉ trên hóa đơn. Ví dụ: 12 Láng Hạ, Đống Đa, Hà Nội | 500',
     );

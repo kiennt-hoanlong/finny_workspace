@@ -179,17 +179,30 @@ WHERE l."id" = "renamed"."id"
 
 ### Sau khi quay về bản backend trước `20261230090000_fin03_partner_imported_codes` rồi lên lại
 
-Bảng `partner_imported_codes` giữ mã của dòng nhập Excel đã chọn "Dùng đối tác này", làm mã cũ của đối tác được chọn (FIN-03 QT-22 b). Bản backend trước migration này không đọc bảng đó: trong lúc nó chạy, mã ấy có thể được đặt cho một đối tác khác, và về sau gõ mã đó vào ô tìm sẽ ra hai đối tác. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Câu lệnh chỉ đọc.
+Bảng `partner_imported_codes` giữ mã của dòng nhập Excel đã chọn "Dùng đối tác này", làm mã cũ của đối tác được chọn (FIN-03 QT-22 b). Bản backend trước migration này không đọc bảng đó: trong lúc nó chạy, mã ấy có thể được đặt cho một đối tác khác, và về sau gõ mã đó vào ô tìm sẽ ra hai đối tác. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Câu lệnh chỉ đọc. Nó tìm cả đối tác đã nhận mã đó rồi đổi sang mã khác, vì mã đó khi ấy là mã cũ của cả hai. Nó bỏ qua đối tác đã xoá, mã cũ của đối tác đã gộp và cặp đã gộp vào nhau. Đối tác nhận mã đó rồi gộp vào một đối tác thứ ba thì vẫn có trong kết quả, vì gõ mã vẫn ra hai đối tác.
 
 ```sql
-SELECT kept."code", holder."code" AS "partnerWithTheOldCode", taker."name" AS "partnerCarryingIt"
+SELECT kept."code", holder."code" AS "partnerWithTheOldCode",
+       taker."code" AS "otherPartner", taker."name" AS "otherPartnerName"
 FROM "partner_imported_codes" AS kept
-JOIN "partners" AS holder ON holder."id" = kept."partnerId"
-JOIN "partners" AS taker ON taker."code" = kept."code" AND taker."id" <> kept."partnerId"
+JOIN "partners" AS holder
+  ON holder."id" = kept."partnerId"
+ AND holder."deletedAt" IS NULL AND holder."status" <> 'MERGED'
+JOIN "partners" AS taker
+  ON taker."id" <> holder."id"
+ AND taker."deletedAt" IS NULL AND taker."mergedIntoId" IS DISTINCT FROM holder."id"
+ AND (
+   taker."code" = kept."code"
+   OR EXISTS (
+     SELECT 1 FROM "partner_code_changes" AS change
+     WHERE change."partnerId" = taker."id"
+       AND change."status" = 'APPROVED' AND change."oldCode" = kept."code"
+   )
+ )
 WHERE kept."removedAt" IS NULL;
 ```
 
-Không ra dòng nào thì không phải làm gì. Có dòng thì mở trang chi tiết của đối tác ở cột `partnerWithTheOldCode`, bấm **Xóa** bên cạnh mã đó ở mục Mã cũ. Từ đó mã chỉ còn của đối tác đang mang nó, và lần xóa có trong nhật ký.
+Không ra dòng nào thì không phải làm gì. Có dòng thì mở trang chi tiết của đối tác ở cột `partnerWithTheOldCode`, bấm **Xóa** bên cạnh mã đó ở mục Mã cũ. Từ đó mã chỉ còn của đối tác ở cột `otherPartner`, và lần xoá có trong nhật ký.
 
 Dòng nhập được chọn "Dùng đối tác này" trong lúc bản cũ chạy không để lại mã cũ, như các dòng đã chọn trước bản này.
 
@@ -512,7 +525,7 @@ Danh mục nạp sẵn (loại chứng từ, tài khoản...) do migration ghi v
 
 Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị cũ, dòng nào đúng rồi thì để yên. Người dùng vẫn dùng Finny bình thường trong lúc lệnh chạy; ai đang mở biểu mẫu sửa dòng gắn, nghiệp vụ mẫu hoặc dòng tra mà lệnh vừa đổi thì bấm Lưu sẽ nhận câu dữ liệu đã đổi, phải tải lại.
 
-**Lệnh làm gì:** chín bước, theo thứ tự.
+**Lệnh làm gì:** mười bước, theo thứ tự.
 
 | Bước | Đổi gì (trên database chưa ai sửa) |
 | --- | --- |
@@ -525,6 +538,7 @@ Chạy thừa không hại gì: lệnh chỉ đổi dòng còn mang giá trị c
 | `misa-lookup-23-12` | tài khoản Finny của bảng tra tài khoản MISA cũ: 7 dòng (lần chạy thử đầu tiên chỉ báo 5, xem bước 2) |
 | `linked-employee-names` | hồ sơ nhân viên đã nối tài khoản mà còn họ tên cũ thì lấy họ tên của tài khoản (TASK-1419). Số dòng tùy dữ liệu; chứng từ đã ghi giữ họ tên cũ |
 | `hr-department-flag` | Bộ phận Nhân sự của Hoàn Long mang dấu Là Bộ phận Nhân sự: 0 hoặc 1 dòng |
+| `walk-in-partner` | thêm đối tác dùng chung Khách lẻ, mã KHACH-LE, nguồn tạo Nạp sẵn (FIN-03 QT-37, TASK-1297): 1 dòng. Đã có người tự thêm mã này thì lệnh giữ nguyên và báo |
 
 Bản có ba cột mới của tài khoản (US-13) lên mà chưa chạy lệnh thì màn Chỉ tiêu báo cáo chưa cho chọn Ngắn hạn, Dài hạn và cách lấy số từng tài khoản chi tiết. Danh bạ đối tác cũng chưa chặn việc bỏ tư cách Khách hàng, Nhà cung cấp của đối tác còn số dư (FIN-03 QT-26 e), vì tài khoản nào là phải thu, phải trả thì đọc ở cột Nguồn ngày đến hạn. Chạy lệnh ngay sau khi deploy.
 
@@ -552,29 +566,29 @@ Kết quả in ra có dạng:
 ```
 CHẠY THỬ: chỉ xem, không ghi gì vào database.
 
-Bước 1/9: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
+Bước 1/10: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
   Sẽ đổi: Loại chứng từ PCT, ô Mẫu tự thiết kế: Không -> Có
 
-Bước 2/9: account-attributes. Kỳ hạn, Lấy số từng tài khoản chi tiết, Nguồn ngày đến hạn của tài khoản
+Bước 2/10: account-attributes. Kỳ hạn, Lấy số từng tài khoản chi tiết, Nguồn ngày đến hạn của tài khoản
   Sẽ đổi: Tài khoản 1281, Kỳ hạn: Không tách -> Tách, có Tương đương tiền; Nguồn ngày đến hạn: trống -> Danh sách tiền gửi có kỳ hạn
   ... (32 dòng nữa)
 
-Bước 3/9: account-chart-23-12. Tính chất số dư của 1381, 1383, 3381, 3387; thêm 5112, 5118, 215121, 215122
+Bước 3/10: account-chart-23-12. Tính chất số dư của 1381, 1383, 3381, 3387; thêm 5112, 5118, 215121, 215122
   Sẽ đổi: Tài khoản 1381, Tính chất số dư: Lưỡng tính -> Dư Nợ
   ... (7 dòng nữa)
   Lưu ý: Kiểm trùng số hiệu: 5112, 5118, 215121, 215122 chưa trùng tài khoản nào
 
 ... (bước 4 đến 6)
 
-Bước 7/9: misa-lookup-23-12. Tài khoản Finny của bảng tra tài khoản MISA cũ
+Bước 7/10: misa-lookup-23-12. Tài khoản Finny của bảng tra tài khoản MISA cũ
   Sẽ đổi: Tài khoản MISA cũ 334, Tài khoản Finny: trống -> 3341
   ... (4 dòng nữa)
   Không tìm thấy: Tài khoản 5112, đích của dòng tra tài khoản MISA cũ 5112 (bước account-chart-23-12 thêm tài khoản này)
   Không tìm thấy: Tài khoản 5118, đích của dòng tra tài khoản MISA cũ 5118 (bước account-chart-23-12 thêm tài khoản này)
 
-... (bước 8 và 9)
+... (bước 8 đến 10)
 
-TỔNG KẾT: sẽ đổi 109 dòng, giữ nguyên 0 dòng người dùng đã sửa, 0 dòng đã đúng, 2 dòng không tìm thấy, 0 dòng chưa đổi được. Chưa ghi gì. Muốn ghi: chạy lại lệnh này, thêm --apply --run-by "<họ tên người chạy>".
+TỔNG KẾT: sẽ đổi 110 dòng, giữ nguyên 0 dòng người dùng đã sửa, 0 dòng đã đúng, 2 dòng không tìm thấy, 0 dòng chưa đổi được. Chưa ghi gì. Muốn ghi: chạy lại lệnh này, thêm --apply --run-by "<họ tên người chạy>".
 ```
 
 ### Bước 2: đọc kết quả
@@ -609,7 +623,7 @@ Các dòng `Sẽ đổi` nay ghi là `Đã đổi`. Mỗi dòng được đổi 
 Chạy thử lần nữa (bước 1). Tổng kết phải ghi `không còn gì để đổi`:
 
 ```
-Bước 1/9: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
+Bước 1/10: pct-custom-form. Phiếu chuyển tiền (PCT) là mẫu tự thiết kế
   Đã đúng: Loại chứng từ PCT, ô Mẫu tự thiết kế đã là Có
 
 ... (bước 2 đến 9, mỗi dòng Đã đúng)

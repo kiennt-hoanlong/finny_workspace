@@ -9,6 +9,7 @@ import {
 import { HttpStatus } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
+import { composeBankAccountKey } from './partner-bank-account.rules';
 import { partnerMergedError } from './partner-errors';
 import { identityNosOf } from './partner-match.rules';
 
@@ -199,8 +200,6 @@ export const findMergeRefusal = (
   return null;
 };
 
-const accountKey = ({ bankId, accountNo }: IMergeBankAccount): string => `${bankId}/${accountNo}`;
-
 const fillEmptyFields = (kept: IMergeCandidate, merged: IMergeCandidate): IMergePlan['fill'] => {
   const fill: IMergePlan['fill'] = {};
   for (const field of FILLED_FIELDS) {
@@ -236,14 +235,16 @@ const fillEmptyFields = (kept: IMergeCandidate, merged: IMergeCandidate): IMerge
  */
 export const planMerge = (kept: IMergeCandidate, merged: IMergeCandidate): IMergePlan => {
   const groupIds = new Set(kept.groups.map(({ groupId }) => groupId));
-  const accounts = new Set(kept.bankAccounts.map(accountKey));
+  const accounts = new Set(kept.bankAccounts.map(composeBankAccountKey));
   const settingCompanyIds = new Set(kept.companySettings.map(({ companyId }) => companyId));
   return {
     fill: fillEmptyFields(kept, merged),
     groupIds: merged.groups
       .filter(({ groupId, group }) => group.isActive && !groupIds.has(groupId))
       .map(({ groupId }) => groupId),
-    bankAccounts: merged.bankAccounts.filter((account) => !accounts.has(accountKey(account))),
+    bankAccounts: merged.bankAccounts.filter(
+      (account) => !accounts.has(composeBankAccountKey(account)),
+    ),
     aliases: findAliasesAdded(kept, merged),
     companySettings: merged.companySettings.filter(
       ({ companyId }) => !settingCompanyIds.has(companyId),

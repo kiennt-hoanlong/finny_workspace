@@ -11,14 +11,14 @@ import {
 import { isPartnerRemoved } from './partner-error-text';
 import { bankListOptions, partnerBankAccountListOptions, partnerKeys } from './queries';
 
-import type { ISavedPartnerBankAccount } from '@finny/shared';
+import type { IPartnerBankAccount, ISavedPartnerBankAccount } from '@finny/shared';
 
 import type { IUpdatePartnerBankAccountVariables } from './types';
 
 /** The bank catalogue, for the bank picker of an account. */
 export const useBanksQuery = () => useQuery(bankListOptions);
 
-/** The accounts of a partner, the default one first. */
+/** The accounts of a partner, the default one first and those no longer in use last. */
 export const usePartnerBankAccountsQuery = (partnerId: string) =>
   useQuery(partnerBankAccountListOptions(partnerId));
 
@@ -43,12 +43,14 @@ const useRefreshBankAccounts = () => {
 
 /**
  * A write to one account of a partner. `onDone` comes last, even once the page was left
- * (`useUpdatePartnerMutation`). It does not wait for the history of the partner. What a failed one
- * reads again is not waited for either: the refusal is told at once.
+ * (`useUpdatePartnerMutation`), with the partner's accounts as read again after the write; nobody
+ * reads them again for a page that was left, so it then gets them as they were before. It does not
+ * wait for the history of the partner. What a failed one reads again is not waited for either: the
+ * refusal is told at once.
  */
 const useBankAccountWrite = <TVariables extends { partnerId: string }, TWritten>(
   mutationFn: (variables: TVariables) => Promise<TWritten>,
-  onDone: (written: TWritten, sent: TVariables) => void,
+  onDone: (written: TWritten, sent: TVariables, accounts: IPartnerBankAccount[]) => void,
 ) => {
   const queryClient = useQueryClient();
   const refresh = useRefreshBankAccounts();
@@ -57,7 +59,8 @@ const useBankAccountWrite = <TVariables extends { partnerId: string }, TWritten>
     onSuccess: async (written, sent) => {
       void queryClient.invalidateQueries({ queryKey: partnerKeys.histories(sent.partnerId) });
       await refresh(null, sent);
-      onDone(written, sent);
+      const { queryKey } = partnerBankAccountListOptions(sent.partnerId);
+      onDone(written, sent, queryClient.getQueryData(queryKey) ?? []);
     },
     onError: (error, sent) => {
       void refresh(error, sent);
@@ -70,7 +73,11 @@ export const useCreatePartnerBankAccountMutation = (
 ) => useBankAccountWrite(createPartnerBankAccount, onDone);
 
 export const useUpdatePartnerBankAccountMutation = (
-  onDone: (saved: ISavedPartnerBankAccount, sent: IUpdatePartnerBankAccountVariables) => void,
+  onDone: (
+    saved: ISavedPartnerBankAccount,
+    sent: IUpdatePartnerBankAccountVariables,
+    accounts: IPartnerBankAccount[],
+  ) => void,
 ) => useBankAccountWrite(updatePartnerBankAccount, onDone);
 
 export const useDeletePartnerBankAccountMutation = (onDone: () => void) =>

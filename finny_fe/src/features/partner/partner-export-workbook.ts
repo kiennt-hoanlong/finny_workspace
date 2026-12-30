@@ -1,5 +1,3 @@
-import { PARTNER_IMPORT_FLAG_WORDS } from '@finny/shared';
-
 import { headerCell, textCell } from '@/lib';
 
 import type { IPartnerExportRow } from '@finny/shared';
@@ -19,13 +17,11 @@ interface IPartnerExportColumn {
   toCell: (row: IPartnerExportRow, t: TTranslate) => Cell;
 }
 
-/** A "yes" of the role columns: the first word Finny's own import reads as yes. */
-const FLAG_MARK = PARTNER_IMPORT_FLAG_WORDS.yes[0];
-
 /** QT-35 d: the groups of a partner as their codes, separated by commas. */
 const GROUP_SEPARATOR = ',';
 
-const flagCell = (isSet: boolean): Cell => (isSet ? FLAG_MARK : null);
+/** "Có" for a role the partner has: a word Finny's own import reads as yes (UC 4.6 step 1). */
+const flagCell = (isSet: boolean, t: TTranslate): Cell => (isSet ? t('detail.yes') : null);
 
 /**
  * QT-36 b: the columns of the MISA template of customers and suppliers, in the order the rule
@@ -40,8 +36,8 @@ export const PARTNER_EXPORT_COLUMNS: readonly IPartnerExportColumn[] = [
   { key: 'address', width: 40, toCell: (row) => row.address },
   { key: 'phone', width: 18, toCell: (row) => textCell(row.phone) },
   { key: 'email', width: 28, toCell: (row) => row.email },
-  { key: 'isCustomer', width: 16, toCell: (row) => flagCell(row.isCustomer) },
-  { key: 'isSupplier', width: 18, toCell: (row) => flagCell(row.isSupplier) },
+  { key: 'isCustomer', width: 16, toCell: (row, t) => flagCell(row.isCustomer, t) },
+  { key: 'isSupplier', width: 18, toCell: (row, t) => flagCell(row.isSupplier, t) },
   {
     key: 'groups',
     width: 18,

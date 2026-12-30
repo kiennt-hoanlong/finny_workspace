@@ -80,7 +80,7 @@ const save = async () => userEvent.click(screen.getByRole('button', { name: 'Sav
 /** Every message on the screen: under a box, or in the callout of a failed save. */
 const listMessages = () => screen.queryAllByRole('alert').map(({ textContent }) => textContent);
 
-const MASKED_NUMBER = 'Type the whole number, without the * signs';
+const MASKED_NUMBER = 'This number still has * signs. Type the whole number';
 const TAX_CODE_FORMAT =
   'The tax code is not in a valid form. Type 10 digits or the form 0123456789-001 for an ' +
   'organization, 10 or 12 digits for an individual';
@@ -575,7 +575,7 @@ describe('EditPartnerForm', () => {
     expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled();
   });
 
-  describe('"Lý do" of a partner in the books (UC 4.2 S3a, QT-26 a)', () => {
+  describe('"Lý do" of a partner in the books (UC 4.2 S3a, S3b; QT-26 a, b)', () => {
     /** Answers whether an entry in the books names the partner. */
     const answerUsage = (hasPostedEntry: boolean) => {
       server.use(http.get('*/partners/:id/usage', () => HttpResponse.json({ hasPostedEntry })));
@@ -611,6 +611,37 @@ describe('EditPartnerForm', () => {
       expect(updates[0]).toMatchObject({
         body: { taxCode: '0102468135', reason: 'Sửa mã số thuế nhập sai' },
       });
+    });
+
+    it('asks why the name changes too, and has the aliases read again (S3b, QT-26 c)', async () => {
+      answerUsage(true);
+      const updates = answerUpdates();
+      const { queryClient, router } = renderWithProviders(
+        <EditPartnerForm partner={partnerFixture} />,
+        { locale: 'vi' },
+      );
+      queryClient.setQueryData(partnerKeys.aliases('pt-1'), []);
+      const press = async () => userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+      const name = screen.getByLabelText('Tên đối tác');
+
+      await userEvent.type(name, ' Moi');
+      expect(await screen.findByLabelText('Lý do')).toBeRequired();
+      await userEvent.type(name, '{Backspace}{Backspace}{Backspace}{Backspace}');
+      expect(screen.queryByLabelText('Lý do')).not.toBeInTheDocument();
+
+      await userEvent.type(name, ' Moi');
+      await press();
+      await waitFor(() => expect(listMessages()).toEqual(['Chưa nhập Lý do. Hãy nhập Lý do']));
+      expect(updates).toEqual([]);
+
+      const reason = 'Đổi tên theo giấy chứng nhận đăng ký doanh nghiệp mới';
+      await userEvent.type(screen.getByLabelText('Lý do'), reason);
+      await press();
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
+      expect(updates).toHaveLength(1);
+      expect(updates[0]).toMatchObject({ body: { name: `${partnerFixture.name} Moi`, reason } });
+      expect(queryClient.getQueryState(partnerKeys.aliases('pt-1'))?.isInvalidated).toBe(true);
     });
 
     it('stands as long as the type or "Nước ngoài" is changed, and keeps what was typed', async () => {

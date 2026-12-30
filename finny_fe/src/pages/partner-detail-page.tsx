@@ -3,6 +3,7 @@ import {
   DeactivatePartnerDialog,
   DeletePartnerDialog,
   PartnerAliasCard,
+  PartnerAttachmentCard,
   PartnerBankAccountCard,
   PartnerBreadcrumb,
   PartnerCodeChangeDialog,
@@ -14,6 +15,8 @@ import {
   PartnerInactiveNotice,
   PartnerInfoCard,
   PartnerMergedNotice,
+  PartnerMergeDoneNotice,
+  PartnerMergeHistoryCard,
   PartnerMergeSuggestDialog,
   PartnerPendingCodeChangeNotice,
   usePartnerCodeChangeAction,
@@ -29,12 +32,17 @@ import styles from './partner-page.module.css';
 
 import type { IPartner } from '@finny/shared';
 
+import type { TPartnerAddressCommand } from '@/features/partner';
+
 interface IPartnerDetailPageProps {
-  /** The address asks for "Đổi mã": its dialog opens by itself, unless it cannot (UC 4.10). */
-  isChangingCode?: boolean;
+  /**
+   * What the address asks for: its dialog opens by itself, unless it cannot. The page of a merged
+   * partner says why not. "Sửa" (`save`) has a page of its own, which hands a merged partner here.
+   */
+  asked?: TPartnerAddressCommand;
 }
 
-interface IPartnerDetailProps extends Required<IPartnerDetailPageProps> {
+interface IPartnerDetailProps extends IPartnerDetailPageProps {
   partner: IPartner;
 }
 
@@ -42,11 +50,11 @@ interface IPartnerDetailProps extends Required<IPartnerDetailPageProps> {
  * The page once the partner is here. "Đổi mã" opens the send dialog of design 4.10, "Đề xuất gộp"
  * the dialog of design 4.9 Bước 2, "Ngừng dùng" and "Xóa" the questions of design 4.8.
  */
-const PartnerDetail = ({ partner, isChangingCode }: IPartnerDetailProps) => {
-  const changeCode = usePartnerCodeChangeAction(partner, isChangingCode);
-  const suggestMerge = usePartnerMergeSuggestAction();
-  const status = usePartnerStatusAction(partner);
-  const deletion = usePartnerDeleteAction(partner);
+const PartnerDetail = ({ partner, asked }: IPartnerDetailProps) => {
+  const changeCode = usePartnerCodeChangeAction(partner, asked === 'changeCode');
+  const suggestMerge = usePartnerMergeSuggestAction(partner);
+  const status = usePartnerStatusAction(partner, asked === 'deactivate');
+  const deletion = usePartnerDeleteAction(partner, asked === 'delete');
   const reveal = usePartnerNumberReveal(partner);
 
   if (changeCode.isSettling) return <Skeleton aria-busy="true" className={styles.skeleton} />;
@@ -63,10 +71,11 @@ const PartnerDetail = ({ partner, isChangingCode }: IPartnerDetailProps) => {
           ...deletion.actions,
         ]}
       />
+      <PartnerMergeDoneNotice />
       {deletion.block ? <PartnerDeleteBlockedNotice block={deletion.block} /> : null}
       <PartnerPendingCodeChangeNotice partnerId={partner.id} />
       {partner.mergedInto ? (
-        <PartnerMergedNotice mergedInto={partner.mergedInto} refusal={changeCode.refusal} />
+        <PartnerMergedNotice asked={asked} code={partner.code} mergedInto={partner.mergedInto} />
       ) : null}
       <PartnerInactiveNotice
         activateError={status.activateError}
@@ -78,6 +87,8 @@ const PartnerDetail = ({ partner, isChangingCode }: IPartnerDetailProps) => {
       <PartnerAliasCard partner={partner} />
       <PartnerBankAccountCard partner={partner} reveal={reveal} />
       <PartnerCompanySettingCard partner={partner} />
+      <PartnerAttachmentCard partner={partner} />
+      <PartnerMergeHistoryCard partnerId={partner.id} />
       <PartnerHistoryCard partnerId={partner.id} />
       {changeCode.isDialogOpen ? (
         <PartnerCodeChangeDialog
@@ -115,12 +126,12 @@ const PartnerDetail = ({ partner, isChangingCode }: IPartnerDetailProps) => {
 
 /**
  * FIN-03 design 4.3 "Xem chi tiết đối tác" (Figma 383:23724), with the bank accounts of design
- * 4.5, the settings per company of 4.7, "Ngừng dùng" and "Xóa" of 4.8, "Đề xuất gộp" of 4.9 and
- * "Đổi mã" of 4.10.
+ * 4.5, the settings per company of 4.7, the files of FIN-21 UC-05 to UC-07, "Ngừng dùng" and "Xóa" of
+ * 4.8, "Đề xuất gộp" of 4.9 and "Đổi mã" of 4.10.
  */
-export const PartnerDetailPage = ({ isChangingCode = false }: IPartnerDetailPageProps) => {
+export const PartnerDetailPage = ({ asked }: IPartnerDetailPageProps) => {
   const renderPage = (partner: IPartner) => (
-    <PartnerDetail key={partner.id} isChangingCode={isChangingCode} partner={partner} />
+    <PartnerDetail key={partner.id} asked={asked} partner={partner} />
   );
 
   return <PartnerLoader>{renderPage}</PartnerLoader>;

@@ -21,6 +21,8 @@ interface IPartnerSectionCardProps {
    * and takes neither clicks nor the focus, so nothing is done to a row about to leave.
    */
   isStale?: boolean;
+  /** The card stands in a dialog, whose title is the heading over it. */
+  isInDialog?: boolean;
   children: ReactNode;
 }
 
@@ -36,21 +38,23 @@ export const PartnerSectionCard = ({
   actions,
   isFlush = false,
   isStale = false,
+  isInDialog = false,
   children,
 }: IPartnerSectionCardProps) => {
   const titleId = useId();
+  const Heading = isInDialog ? 'h3' : 'h2';
 
   return (
     <Card aria-labelledby={titleId} className={styles.card} role="region">
       <div className={styles.header}>
-        <h2
+        <Heading
           ref={titleRef}
           className={cn(styles.title, 'mindra-text-base-semibold')}
           id={titleId}
           tabIndex={titleRef ? -1 : undefined}
         >
           {title}
-        </h2>
+        </Heading>
         {note ? <p className={cn(styles.note, 'mindra-text-xs-regular')}>{note}</p> : null}
         {actions ? <div className={styles.actions}>{actions}</div> : null}
       </div>

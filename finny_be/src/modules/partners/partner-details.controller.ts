@@ -26,11 +26,17 @@ import { RecordHistoryQueryDto } from '../audit-log/dto/record-history-query.dto
 import { PartnerAliasResponseDto } from './dto/partner-alias-response.dto';
 import { PartnerCodeChangeSummaryResponseDto } from './dto/partner-code-change-summary-response.dto';
 import { PartnerHistoryEntryResponseDto } from './dto/partner-history-response.dto';
+import {
+  PartnerMergeResponseDto,
+  PartnerMergeSnapshotResponseDto,
+} from './dto/partner-merge-history-response.dto';
 import { PartnerProvenanceResponseDto } from './dto/partner-provenance-response.dto';
 import { PartnerUsageResponseDto } from './dto/partner-usage-response.dto';
 import { PartnerAccessGuard } from './partner-access.service';
 import { PartnerDetailsService } from './partner-details.service';
 import { PartnerHistoryService } from './partner-history.service';
+import { PartnerMergeHistoryService } from './partner-merge-history.service';
+import { IPartnerMergeSnapshotView, IPartnerMergeView } from './partner-merge-history.view';
 
 /**
  * What the page of a partner shows besides the partner itself (UC 4.3), read section by section, and
@@ -51,6 +57,7 @@ export class PartnerDetailsController {
   constructor(
     private readonly details: PartnerDetailsService,
     private readonly history: PartnerHistoryService,
+    private readonly merges: PartnerMergeHistoryService,
   ) {}
 
   /** "Tên gọi khác", newest first. */
@@ -83,6 +90,26 @@ export class PartnerDetailsController {
   @Get('code-changes')
   findCodeChanges(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerCodeChangeSummary[]> {
     return this.details.findCodeChanges(id);
+  }
+
+  /** "Lịch sử gộp" (step 6), newest first: the merges the partner took part in. */
+  @ApiEnvelope(PartnerMergeResponseDto, { isArray: true })
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @Get('merges')
+  findMerges(@Param('id', ParseUUIDPipe) id: string): Promise<IPartnerMergeView[]> {
+    return this.merges.findAll(id);
+  }
+
+  /** "Xem bản chụp" of one of them. */
+  @ApiEnvelope(PartnerMergeSnapshotResponseDto)
+  @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
+  @Get('merges/:mergeId/snapshot')
+  findMergeSnapshot(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('mergeId', ParseUUIDPipe) mergeId: string,
+    @CurrentUser() user: IAuthUser,
+  ): Promise<IPartnerMergeSnapshotView> {
+    return this.merges.findSnapshot(id, mergeId, user);
   }
 
   @ApiEnvelope(PartnerHistoryEntryResponseDto, { paginated: true })

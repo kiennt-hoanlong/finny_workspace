@@ -21,8 +21,8 @@ import type { TPartnerDetailAction } from './types';
  * why. A request just sent opens on its own page.
  *
  * `isAsked`: the address of the page is the one of "Đổi mã". The dialog opens by itself wherever
- * the button would open it; a merged partner gets the `refusal` of UC 4.10 3e instead. The page
- * waits while `isSettling`, so that the dialog never opens over something the user has begun.
+ * the button would open it; `PartnerMergedNotice` refuses it to a merged partner (UC 4.10 3e). The
+ * page waits while `isSettling`, so that the dialog never opens over something the user has begun.
  */
 export const usePartnerCodeChangeAction = (partner: IPartner, isAsked: boolean) => {
   const { t } = useTranslation('partner');
@@ -34,8 +34,7 @@ export const usePartnerCodeChangeAction = (partner: IPartner, isAsked: boolean) 
   );
   /** `null` while the address asks for the dialog and it is not known yet whether a request waits. */
   const [isDialogOpen, setIsDialogOpen] = useState<boolean | null>(isAsked ? null : false);
-  const { code, mergedInto } = partner;
-  const canChange = canSend && !mergedInto;
+  const canChange = canSend && !partner.mergedInto;
   // Settled once: a request that someone else sends later does not close what the user fills in.
   if (isDialogOpen === null && (!canChange || isFetchedAfterMount)) {
     setIsDialogOpen(canChange && !pendingChange);
@@ -68,9 +67,5 @@ export const usePartnerCodeChangeAction = (partner: IPartner, isAsked: boolean) 
     isDialogOpen: isDialogOpen === true,
     closeDialog,
     openSentChange,
-    refusal:
-      isAsked && mergedInto
-        ? t('record.merged.changeCode', { code, kept: mergedInto.code })
-        : undefined,
   };
 };

@@ -1,0 +1,43 @@
+/* A dialog that is only read (Figma 3426:1090778, 3427:693444): 760px wide. The rule under the title
+   runs edge to edge, so the header, the content and the button carry the padding instead of the
+   dialog. */
+dialog.dialog {
+  max-width: 47.5rem;
+  padding: 0;
+}
+
+/* `[open]` outranks the library's rule that sets the gap. */
+dialog.dialog[open] {
+  gap: 0;
+}
+
+.header {
+  gap: var(--mindra-space-1);
+  padding: var(--mindra-dialog-padding);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+/* The other name or the account in it may be long, without a space. */
+.details {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* What it shows scrolls between the title and "Đóng". */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-4);
+  min-height: 0;
+  padding: var(--mindra-dialog-padding) var(--mindra-dialog-padding) 0;
+  overflow-y: auto;
+}
+
+/* The cards of a snapshot keep their height: the dialog scrolls instead. */
+.body > * {
+  flex: none;
+}
+
+.footer {
+  padding: var(--mindra-space-4) var(--mindra-dialog-padding);
+}

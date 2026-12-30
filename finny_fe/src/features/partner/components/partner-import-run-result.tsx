@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { hasPartnerImportErrorFile } from '../import-format';
+import { hasPartnerImportErrorFile, hasPartnerImportRowsLeft } from '../import-format';
 import { isPartnerImportRunning } from '../queries';
 import { usePartnerImportRunRows } from '../use-partner-import-runs';
 import { PartnerImportAccountNoteList } from './partner-import-account-note-list';
@@ -23,7 +23,8 @@ interface IPartnerImportRunResultProps extends IPartnerListSlots {
 
 /**
  * The import picked in the list (design 4.6, step 1): its counts, then, once it has finished,
- * the rows it did not write, the codes it gave, and the partners it added without their account.
+ * the rows it did not write, if any, the codes it gave, and the partners it added without their
+ * account.
  */
 export const PartnerImportRunResult = ({
   run,
@@ -34,7 +35,8 @@ export const PartnerImportRunResult = ({
 }: IPartnerImportRunResultProps) => {
   const { t } = useTranslation('partner');
   const view = usePartnerImportRunRows(run);
-  const rows = view.isPastLast ? undefined : view.rows.data;
+  const hasRowsLeft = hasPartnerImportRowsLeft(run);
+  const rows = hasRowsLeft && !view.isPastLast ? view.rows.data : undefined;
   const assigned = view.assigned.data;
   const accountNotes = view.accountNotes.data;
   const handleDownloadErrors = hasPartnerImportErrorFile(run)
@@ -47,13 +49,17 @@ export const PartnerImportRunResult = ({
 
   return (
     <PartnerImportRunSummary run={run}>
-      <PartnerImportResultFilter onChange={view.setFilter} value={view.filter} />
-      <PartnerImportQueryState
-        isPastLast={view.isPastLast}
-        loading={loading}
-        query={view.rows}
-        renderError={renderError}
-      />
+      {hasRowsLeft ? (
+        <>
+          <PartnerImportResultFilter onChange={view.setFilter} value={view.filter} />
+          <PartnerImportQueryState
+            isPastLast={view.isPastLast}
+            loading={loading}
+            query={view.rows}
+            renderError={renderError}
+          />
+        </>
+      ) : null}
       {rows ? (
         <>
           <PartnerImportRowList
@@ -71,10 +77,17 @@ export const PartnerImportRunResult = ({
       ) : null}
       <PartnerImportQueryState loading={null} query={view.assigned} renderError={renderError} />
       {assigned && assigned.items.length > 0 ? (
-        <PartnerImportAssignedList
-          more={assigned.meta.total - assigned.items.length}
-          rows={assigned.items}
-        />
+        <>
+          <PartnerImportAssignedList
+            isStale={view.assigned.isPlaceholderData}
+            rows={assigned.items}
+          />
+          <PartnerPager
+            label={t('import.assigned.pagination')}
+            meta={assigned.meta}
+            onPageChange={view.setAssignedPage}
+          />
+        </>
       ) : null}
       <PartnerImportQueryState loading={null} query={view.accountNotes} renderError={renderError} />
       {accountNotes && accountNotes.items.length > 0 ? (

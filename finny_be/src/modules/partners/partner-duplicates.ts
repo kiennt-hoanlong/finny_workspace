@@ -1,11 +1,14 @@
 import {
+  areCloseMatchNames,
   EPartnerDuplicateSignal,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
+  IPartnerSaveMergeSuggestion,
+  toPartnerMatchName,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
-import { isWithin, toEmailKey, toPartnerMatchName, toPhoneKey } from './partner-match.rules';
-import { LIVE_PARTNER } from './partner-scope';
+import { toEmailKey, toPhoneKey } from './partner-match.rules';
+import { MATCHED_PARTNER } from './partner-scope';
 
 /** What QT-21 compares of a partner being typed in: on the form, or in a row of an import. */
 export interface IDuplicateProbe {
@@ -60,7 +63,7 @@ export class PartnerNameIndex {
   static async load(db: Prisma.TransactionClient): Promise<PartnerNameIndex> {
     const index = new PartnerNameIndex();
     const partners = await db.partner.findMany({
-      where: LIVE_PARTNER,
+      where: MATCHED_PARTNER,
       select: { id: true, name: true },
     });
     const aliases = await db.partnerAlias.findMany({ select: { partnerId: true, name: true } });
@@ -95,7 +98,7 @@ export class PartnerNameIndex {
       const partners = this.partnersByName.get(other) ?? new Set<string>();
       if (other === matchName) {
         partners.forEach((id) => same.add(id));
-      } else if (isWithin(matchName, other) || isWithin(other, matchName)) {
+      } else if (areCloseMatchNames(matchName, other)) {
         partners.forEach((id) => similar.add(id));
       }
     }
@@ -181,10 +184,12 @@ export const findDuplicateSuggestions = async (
     return [];
   }
 
-  // A deleted partner is no duplicate: a partner like it is suggested again (UC 4.8 step 4).
+  // A deleted partner is no duplicate: a partner like it is suggested again (UC 4.8 step 4). Nor is
+  // "Khách lẻ" (QT-37 e).
   const matched = await tx.partner.findMany({
-    where: { id: { in: [...signalsByPartner.keys()] }, ...LIVE_PARTNER },
+    where: { id: { in: [...signalsByPartner.keys()] }, ...MATCHED_PARTNER },
     select: { id: true, mergedIntoId: true },
+    orderBy: { code: 'asc' },
   });
   const shown = new Map<string, IStoredSuggestion>();
   for (const { id, mergedIntoId } of matched) {
@@ -192,7 +197,8 @@ export const findDuplicateSuggestions = async (
     const suggestion = shown.get(partnerId) ?? { partnerId, signals: [], matchedMergedId: null };
     const signals = new Set([...suggestion.signals, ...(signalsByPartner.get(id) ?? [])]);
     suggestion.signals = [...signals].sort((first, second) => strength(first) - strength(second));
-    suggestion.matchedMergedId = mergedIntoId === null ? suggestion.matchedMergedId : id;
+    // Of two partners merged into it, the first by code, whichever the database reads first.
+    suggestion.matchedMergedId ??= mergedIntoId === null ? null : id;
     shown.set(partnerId, suggestion);
   }
   const shownPartners = await tx.partner.findMany({
@@ -210,11 +216,29 @@ export const findDuplicateSuggestions = async (
   );
 };
 
-/** A suggestion left waiting, and the partner it pairs the created one with. */
-export interface IWaitingSuggestion {
-  id: string;
-  partnerId: string;
-}
+/**
+ * The suggestions `createdById` left for an accountant by adding `partnerId` beside suggestions
+ * (QT-22 f), in the order of the codes: whatever an accountant decided of them since, so that a
+ * choice sent again is answered as it was. An accountant leaves none: theirs are rejected by
+ * themselves (e).
+ */
+export const findCreatedDespiteHint = async (
+  tx: Prisma.TransactionClient,
+  partnerId: string,
+  createdById: string,
+): Promise<IPartnerSaveMergeSuggestion[]> => {
+  const left = await tx.partnerMergeSuggestion.findMany({
+    where: {
+      firstPartnerId: partnerId,
+      origin: EPartnerMergeSuggestionOrigin.CreatedDespiteHint,
+      createdById,
+      OR: [{ decidedById: null }, { decidedById: { not: createdById } }],
+    },
+    orderBy: { secondPartner: { code: 'asc' } },
+    select: { id: true, secondPartner: { select: { id: true, code: true, name: true } } },
+  });
+  return left.map(({ id, secondPartner }) => ({ id, other: secondPartner }));
+};
 
 /**
  * "Không phải, thêm đối tác mới" beside suggestions, written in the transaction that created
@@ -227,7 +251,7 @@ export const saveCreatedDespiteHint = async (
   partnerId: string,
   suggestions: readonly Pick<IStoredSuggestion, 'partnerId' | 'signals'>[],
   actor: { id: string; isAccountant: boolean },
-): Promise<IWaitingSuggestion[]> => {
+): Promise<IPartnerSaveMergeSuggestion[]> => {
   if (suggestions.length === 0) {
     return [];
   }
@@ -238,7 +262,7 @@ export const saveCreatedDespiteHint = async (
         decidedAt: new Date(),
       }
     : {};
-  const saved = await tx.partnerMergeSuggestion.createManyAndReturn({
+  await tx.partnerMergeSuggestion.createMany({
     data: suggestions.map(({ partnerId: suggestedId, signals }) => ({
       firstPartnerId: partnerId,
       secondPartnerId: suggestedId,
@@ -247,9 +271,6 @@ export const saveCreatedDespiteHint = async (
       createdById: actor.id,
       ...remembered,
     })),
-    select: { id: true, secondPartnerId: true },
   });
-  return actor.isAccountant
-    ? []
-    : saved.map(({ id, secondPartnerId }) => ({ id, partnerId: secondPartnerId }));
+  return findCreatedDespiteHint(tx, partnerId, actor.id);
 };

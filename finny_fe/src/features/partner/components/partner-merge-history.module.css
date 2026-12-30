@@ -1,0 +1,70 @@
+/* Card "Lịch sử gộp" of design 4.3 (Figma 3426:1085199): the verification note takes what the other
+   columns leave: 140, 120, 120, 150, 140, 150 and 130px. */
+.grid {
+  composes: grid from './partner-card-rows.module.css';
+}
+
+.mergedAt,
+.confirmedBy {
+  width: 8.75rem;
+}
+
+.partner {
+  width: 7.5rem;
+}
+
+.basis,
+.movedVouchers {
+  width: 9.375rem;
+}
+
+.snapshot {
+  width: 8.125rem;
+}
+
+/* "Xem bản chụp". */
+.open {
+  composes: linkText from './partner-card-rows.module.css';
+}
+
+/* Tablet and phone (not drawn): an item per merge, its time and "Xem bản chụp", then each value under
+   the title of its column. */
+.list {
+  composes: list from './partner-card-rows.module.css';
+}
+
+.item {
+  composes: item from './partner-card-rows.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-2);
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+}
+
+.itemHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--mindra-space-2);
+}
+
+.title {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.values {
+  composes: values from './partner-card-rows.module.css';
+}
+
+.value {
+  composes: value from './partner-card-rows.module.css';
+}
+
+.link {
+  color: var(--mindra-primary);
+}
+
+.link:hover {
+  text-decoration: underline;
+}

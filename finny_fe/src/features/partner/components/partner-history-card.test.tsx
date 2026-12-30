@@ -1,4 +1,4 @@
-import { EApiErrorCode, EPartnerHistoryField } from '@finny/shared';
+import { EApiErrorCode, EPartnerHistoryField, EPartnerHistorySubject } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -64,7 +64,7 @@ describe('PartnerHistoryCard (UC 4.3 step 3, design 4.3)', () => {
 
     await expect(readRows()).resolves.toEqual([
       ['12/01/2027 10:00', 'Kế toán trưởng', 'Gộp', 'Gộp DT00131 Cty Minh An vào đối tác này'],
-      ['08/01/2027 14:15', 'Kế toán viên', 'Thêm', 'Tên gọi khác Cty Thiết bị An Phú'],
+      ['08/01/2027 14:15', 'Kế toán viên', 'Thêm', 'Tên gọi khác: Cty Thiết bị An Phú'],
       [
         '07/01/2027 09:30',
         'Kế toán trưởng',
@@ -91,7 +91,7 @@ describe('PartnerHistoryCard (UC 4.3 step 3, design 4.3)', () => {
         .map(({ textContent }) => textContent),
     ).toEqual(['Thời điểm', 'Người thao tác', 'Thao tác', 'Trường đã đổi']);
     expect(screen.getByRole('region', { name: 'Lịch sử thay đổi' })).toHaveTextContent(
-      'Lấy từ nhật ký truy cập, mới nhất ở trên',
+      'Mới nhất ở trên',
     );
   });
 
@@ -118,15 +118,34 @@ describe('PartnerHistoryCard (UC 4.3 step 3, design 4.3)', () => {
     serveHistory(partnerHistoryFixtures);
     renderCard();
 
-    await userEvent.click(await screen.findByText('Tên gọi khác Cty Thiết bị An Phú'));
+    await userEvent.click(await screen.findByText('Tên gọi khác: Cty Thiết bị An Phú'));
 
     const dialog = await screen.findByRole('dialog', { name: 'Thay đổi lúc 14:15 08/01/2027' });
     // The record is named: "Thêm" alone would not say what was added.
     expect(
-      within(dialog).getByText('Kế toán viên · Thêm · Tên gọi khác Cty Thiết bị An Phú'),
+      within(dialog).getByText('Kế toán viên · Thêm · Tên gọi khác: Cty Thiết bị An Phú'),
     ).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('names the company of a setting in the field, not under the title (Figma 3427:693444)', async () => {
+    serveHistory([
+      composePartnerHistoryEntry({
+        subject: EPartnerHistorySubject.CompanySetting,
+        companyName: 'Mindra',
+        changes: [composePartnerHistoryChange(EPartnerHistoryField.PayableCreditDays, '30', '45')],
+      }),
+    ]);
+    renderCard();
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Xem thay đổi/ }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Kế toán trưởng · Sửa')).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('row')[1]).toHaveTextContent(
+      'Số ngày được nợ phải trả tại Mindra3045',
+    );
   });
 
   it('says in the place of the values why they are not shown (MSG-CHUNG-56, check 6)', async () => {
@@ -138,6 +157,9 @@ describe('PartnerHistoryCard (UC 4.3 step 3, design 4.3)', () => {
     );
 
     const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText('Kế toán trưởng · Sửa · Thiết lập theo pháp nhân tại Hoàn Long'),
+    ).toBeInTheDocument();
     expect(within(dialog).getByText(HIDDEN_VALUES)).toBeInTheDocument();
     expect(within(dialog).queryByRole('table')).not.toBeInTheDocument();
   });

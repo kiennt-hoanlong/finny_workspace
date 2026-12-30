@@ -120,7 +120,7 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
 
     expect(screen.getByText(/Nguyễn Văn Long/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Xác nhận' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Rút yêu cầu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rút đề nghị' })).not.toBeInTheDocument();
   });
 
   it('H40 asks twice, then for the password, then confirms', async () => {
@@ -261,14 +261,14 @@ describe('Quản trị › Xác nhận của Tổng giám đốc (FIN-21 UC 4.9)
     );
     await openDetail('VCB-HL');
     expect(screen.queryByRole('button', { name: 'Xác nhận' })).not.toBeInTheDocument();
-    await press('Rút yêu cầu');
-    const question = screen.getByRole('dialog', { name: 'Rút yêu cầu này?' });
+    await press('Rút đề nghị');
+    const question = screen.getByRole('dialog', { name: 'Rút đề nghị này?' });
     expect(question).toHaveTextContent('Thay đổi sẽ không có hiệu lực');
-    await press('Rút yêu cầu', question);
+    await press('Rút đề nghị', question);
 
-    expect(await screen.findByText('Đã rút yêu cầu')).toBeInTheDocument();
+    expect(await screen.findByText('Đã rút đề nghị')).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Rút yêu cầu' })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('button', { name: 'Rút đề nghị' })).not.toBeInTheDocument(),
     );
   });
 

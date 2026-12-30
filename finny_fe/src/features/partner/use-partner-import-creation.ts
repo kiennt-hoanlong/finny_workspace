@@ -5,14 +5,14 @@ import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 
 import { LOCALES } from '@/i18n';
-import { hasErrorCode, isApiError } from '@/lib';
+import { hasErrorCode, isApiError, isConnectionLost, isSaveLost } from '@/lib';
 
 import { getPartnerImportColumnLabelKey } from './import-columns';
 import { readPartnerImportFile } from './import-file';
 import { formatPartnerImportFileProblem } from './import-format';
 import { partnerImportSearchParams, toShownPartnerImport } from './import-search-params';
 import { getCommonErrorText } from './partner-error-text';
-import { useCreatePartnerImportMutation } from './use-partner-imports';
+import { useCreatePartnerImportMutation, useReadPartnerImportsAgain } from './use-partner-imports';
 
 import type { EPartnerImportColumn } from '@finny/shared';
 import type { i18n as II18n, TFunction } from 'i18next';
@@ -36,8 +36,12 @@ export interface IPartnerImportCreation {
   problemText?: string;
   /** The problem is in the file, which the card marks: not a refusal for another reason. */
   isFileProblem: boolean;
+  /** Finny gave no answer to the last file (MSG-CHUNG-35): the card says so, with "Tải lại". */
+  isLost: boolean;
   /** Another file was chosen: the reason the last one was refused no longer applies. */
   clearProblem: () => void;
+  /** The import of a file that got no answer may have been made all the same: the page tells. */
+  readImportsAgain: () => void;
 }
 
 const READ_FAILED: TPartnerImportFileFailure = { file: null, problem: 'readFailed' };
@@ -74,16 +78,30 @@ export const usePartnerImportCreation = (): IPartnerImportCreation => {
   const { t, i18n } = useTranslation('partner');
   const [, setParams] = useQueryStates(partnerImportSearchParams);
   const creation = useCreatePartnerImportMutation();
+  const readImportsAgain = useReadPartnerImportsAgain();
   const [isReading, setIsReading] = useState(false);
   // What reading the last file found; the API's answer is the mutation's.
   const [failure, setFailure] = useState<TPartnerImportFileFailure | null>(null);
+  // The reader is fetched with the first file: without a connection it gets no answer either.
+  const [isReaderLost, setIsReaderLost] = useState(false);
   const isBusy = isReading || creation.isPending;
+  const isLost = isReaderLost || isSaveLost(creation.error);
+
+  const clearProblem = (): void => {
+    setFailure(null);
+    setIsReaderLost(false);
+    creation.reset();
+  };
 
   const upload = async (file: File, { onSuccess, onFileLost }: IPartnerImportUploadCallbacks) => {
-    setFailure(null);
-    creation.reset();
+    clearProblem();
     setIsReading(true);
-    const result = await readPartnerImportFile(file, getHeaderTexts(i18n)).catch(() => READ_FAILED);
+    const result = await readPartnerImportFile(file, getHeaderTexts(i18n)).catch(
+      (error: unknown) => {
+        setIsReaderLost(isConnectionLost(error));
+        return READ_FAILED;
+      },
+    );
     setIsReading(false);
     if (result.problem) {
       if (result.problem === 'fileChanged') onFileLost();
@@ -104,13 +122,12 @@ export const usePartnerImportCreation = (): IPartnerImportCreation => {
   return {
     upload,
     isBusy,
-    problemText: failureText ?? refusalText,
-    // A reader that could not be loaded, as when the network drops, says nothing against the file.
+    problemText: isLost ? undefined : (failureText ?? refusalText),
+    // A reader that failed says nothing against the file.
     isFileProblem:
       (failure !== null && failure.problem !== 'readFailed') || isTooLarge(creation.error),
-    clearProblem: () => {
-      setFailure(null);
-      creation.reset();
-    },
+    isLost,
+    clearProblem,
+    readImportsAgain,
   };
 };

@@ -10,6 +10,8 @@ import {
   partnerCodeChangeListOptions,
   partnerHistoryOptions,
   partnerKeys,
+  partnerMergeListOptions,
+  partnerMergeSnapshotOptions,
   partnerProvenanceOptions,
   partnerUsageOptions,
 } from './queries';
@@ -19,7 +21,7 @@ import type { QueryKey } from '@tanstack/react-query';
 
 import type { IHistoryRange } from '@/lib';
 
-import type { IUpdateVariables } from './types';
+import type { IPartnerMergeRef, IUpdateVariables } from './types';
 
 /** "Tên gọi khác" of the partner page (UC 4.3 step 5), newest first. */
 export const usePartnerAliasesQuery = (partnerId: string) =>
@@ -29,12 +31,23 @@ export const usePartnerAliasesQuery = (partnerId: string) =>
 export const usePartnerProvenanceQuery = (partnerId: string) =>
   useQuery(partnerProvenanceOptions(partnerId));
 
-/** What the edit form asks about the partner besides its fields (UC 4.2 S3a). */
+/**
+ * What the edit form (UC 4.2 S3a, S3b) and the dialogs of a bank account (UC 4.5 step 2) ask about
+ * the partner besides its fields. The backend answers whoever may edit it.
+ */
 export const usePartnerUsageQuery = (partnerId: string) => useQuery(partnerUsageOptions(partnerId));
 
 /** "Yêu cầu đổi mã" of the partner page (UC 4.3 step 1), newest first. */
 export const usePartnerCodeChangesQuery = (partnerId: string) =>
   useQuery(partnerCodeChangeListOptions(partnerId));
+
+/** "Lịch sử gộp" of the partner page (UC 4.3 step 6), newest first. */
+export const usePartnerMergesQuery = (partnerId: string) =>
+  useQuery(partnerMergeListOptions(partnerId));
+
+/** "Xem bản chụp" of one of them. */
+export const usePartnerMergeSnapshotQuery = (merge: IPartnerMergeRef) =>
+  useQuery(partnerMergeSnapshotOptions(merge));
 
 /** "Lịch sử thay đổi" of the partner page (UC 4.3 step 3), 20 changes at a time. */
 export const usePartnerHistoryQuery = (partnerId: string, range: IHistoryRange) =>

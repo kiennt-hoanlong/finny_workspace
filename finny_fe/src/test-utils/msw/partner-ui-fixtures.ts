@@ -4,6 +4,8 @@ import {
   EPartnerSource,
   EPartnerStatus,
   maskPartnerNumber,
+  WALK_IN_PARTNER_CODE,
+  WALK_IN_PARTNER_NAME,
 } from '@finny/shared';
 
 import {
@@ -48,6 +50,18 @@ export const individualPartnerFixture: IPartner = {
   identityNo: maskPartnerNumber(INDIVIDUAL_NUMBERS.identityNo),
   otherIdentityNos: [maskPartnerNumber(INDIVIDUAL_NUMBERS.otherIdentityNo)],
   groups: [],
+};
+
+/** "Khách lẻ", the partner that comes with Finny (QT-37). */
+export const walkInPartnerFixture: IPartner = {
+  ...partnerFixture,
+  id: 'pt-walk-in',
+  code: WALK_IN_PARTNER_CODE,
+  name: WALK_IN_PARTNER_NAME,
+  taxCode: null,
+  isCustomer: true,
+  isSupplier: false,
+  source: EPartnerSource.Seeded,
 };
 
 /** The bank account of `individualPartnerFixture`, masked like its other numbers. */

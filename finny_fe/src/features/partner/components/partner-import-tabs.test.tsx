@@ -201,6 +201,20 @@ describe('PartnerImportTabs', () => {
     expect(bodies).toEqual([]);
   });
 
+  it('keeps the file chosen after the other tab', async () => {
+    renderTabs();
+    await userEvent.upload(
+      await screen.findByLabelText('Excel file made from the template'),
+      new File(['x'], 'DanhBa.xlsx', { type: XLSX_TYPE }),
+    );
+
+    await goToTab(/^Awaiting choice/);
+    expect(screen.queryByText('DanhBa.xlsx')).not.toBeInTheDocument();
+    await goToTab(/^Imports/);
+
+    expect(screen.getByText('DanhBa.xlsx')).toBeVisible();
+  });
+
   it('shows an import picked at once from the list, and reads its result out', async () => {
     let answerDetail = () => {};
     const isAnswered = new Promise<void>((resolve) => {
@@ -528,7 +542,7 @@ describe('PartnerImportTabs', () => {
   });
 
   describe('a choice that comes back once the user moved on', () => {
-    it('drops what was done once the next page is shown, and leaves the focus there', async () => {
+    it('tells what was done in the corner once the next page is shown, and leaves the focus there', async () => {
       const answer = holdAnswer();
       answerPendingPages();
       server.use(
@@ -559,7 +573,9 @@ describe('PartnerImportTabs', () => {
       await waitFor(() => {
         expect(view.queryClient.isFetching()).toBe(0);
       });
-      expect(screen.queryByText(/^Row 5\b/)).not.toBeInTheDocument();
+      expect(
+        screen.getByText('Partner DT00131 added from row 5 of the import DanhBaDoiTac-MISA.xlsx'),
+      ).toBeVisible();
       expect(next).toHaveFocus();
     });
 

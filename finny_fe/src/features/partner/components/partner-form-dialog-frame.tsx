@@ -4,6 +4,7 @@ import { LeaveFormQuestion } from '@/features/approval';
 import { useFocusAfterSend, useFormLeave, useHoldEscape } from '@/lib';
 import {
   Button,
+  cn,
   Dialog,
   DialogDescription,
   DialogFooter,
@@ -32,6 +33,10 @@ interface IPartnerFormDialogFrameProps {
   /** The button that saves, "Lưu" when left out, and what it says while the request runs. */
   submitLabel?: string;
   submittingLabel?: string;
+  /** There is nothing to save yet, or saving again could only be refused as the last time. */
+  isSubmitDisabled?: boolean;
+  /** 560px, as "Thêm tệp" of FIN-21 is drawn (Figma 1665:294705). */
+  isNarrow?: boolean;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
   onClose: () => void;
   children: ReactNode;
@@ -52,6 +57,8 @@ export const PartnerFormDialogFrame = ({
   isSaving,
   submitLabel,
   submittingLabel,
+  isSubmitDisabled = false,
+  isNarrow = false,
   onSubmit,
   onClose,
   children,
@@ -67,7 +74,11 @@ export const PartnerFormDialogFrame = ({
 
   return (
     <>
-      <Dialog className={styles.dialog} onOpenChange={handleOpenChange} open={isOpen}>
+      <Dialog
+        className={cn(styles.dialog, isNarrow && styles.narrow)}
+        onOpenChange={handleOpenChange}
+        open={isOpen}
+      >
         <DialogHeader className={styles.header}>
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -86,7 +97,7 @@ export const PartnerFormDialogFrame = ({
             >
               {t('form.cancel')}
             </Button>
-            <Button disabled={isSaving} type="submit">
+            <Button disabled={isSaving || isSubmitDisabled} type="submit">
               {isSaving ? (submittingLabel ?? t('form.saving')) : (submitLabel ?? t('form.save'))}
             </Button>
           </DialogFooter>

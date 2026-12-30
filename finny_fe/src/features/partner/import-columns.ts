@@ -6,6 +6,7 @@ import {
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_EMAIL_MAX_LENGTH,
+  PARTNER_IDENTITY_NO_MAX_LENGTH,
   PARTNER_IMPORT_MAX_FILE_BYTES,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_NOTE_MAX_LENGTH,
@@ -21,8 +22,10 @@ import {
 
 const BYTES_PER_MEGABYTE = 1024 * 1024;
 
+export const toMegabytes = (bytes: number): number => bytes / BYTES_PER_MEGABYTE;
+
 /** UC 4.6 2b names the size limit in megabytes. */
-export const PARTNER_IMPORT_MAX_FILE_MEGABYTES = PARTNER_IMPORT_MAX_FILE_BYTES / BYTES_PER_MEGABYTE;
+export const PARTNER_IMPORT_MAX_FILE_MEGABYTES = toMegabytes(PARTNER_IMPORT_MAX_FILE_BYTES);
 
 /** The header row is looked for this far down: a title above the table does not hide it. */
 export const PARTNER_IMPORT_HEADER_SCAN_ROWS = 10;
@@ -112,7 +115,13 @@ export const PARTNER_IMPORT_COLUMNS = [
   },
   { key: EPartnerImportColumn.ReceivableCreditDays, isRequired: false, width: 16 },
   { key: EPartnerImportColumn.PayableCreditDays, isRequired: false, width: 16 },
-  { key: EPartnerImportColumn.IdentityNo, isRequired: false, width: 18, isDigitText: true },
+  {
+    key: EPartnerImportColumn.IdentityNo,
+    isRequired: false,
+    width: 18,
+    maxLength: PARTNER_IDENTITY_NO_MAX_LENGTH,
+    isDigitText: true,
+  },
   { key: EPartnerImportColumn.GroupCodes, isRequired: false, width: 18 },
   {
     key: EPartnerImportColumn.Note,

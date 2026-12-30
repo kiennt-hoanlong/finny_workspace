@@ -50,7 +50,7 @@ export const useRejectApprovalMutation = (onDone: (decided: IApprovalRequest) =>
   });
 };
 
-/** "Rút yêu cầu" (4a) here, "Rút đề nghị" on the screen of the module. */
+/** "Rút đề nghị" (4a), here as on the screen of the module (BA-Q-098). */
 export const useWithdrawApprovalMutation = (onDone: (withdrawn: IApprovalRequest) => void) => {
   const refresh = useRefreshApprovals();
   return useMutation({

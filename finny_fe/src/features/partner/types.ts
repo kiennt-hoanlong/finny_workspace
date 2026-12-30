@@ -1,9 +1,12 @@
 import type {
   IAccountView,
+  IAttachPartnerFileInput,
   ICreatePartnerBankAccountInput,
+  IPartnerAttachment,
   IPartnerBankAccount,
   IPartnerGroup,
   IPartnerGroupListQuery,
+  IUpdatePartnerAttachmentInput,
   IUpdatePartnerBankAccountInput,
   TUpdatePartnerCompanySettingInput,
 } from '@finny/shared';
@@ -92,9 +95,19 @@ export type TPartnerDetailAction = {
 } & ({ to: string } | { onSelect: () => void });
 
 /**
- * What the menu of an account row does (design 4.5): "Sửa" and "Xóa" open a dialog, the other
- * items send their change at once. Each item shows only to a user who may use it (QT-19 d, e).
- * A merged partner's accounts have no menu, nor do those of a user who may use no item.
+ * What the address of a partner's page asks for besides showing the partner: "Sửa", "Đổi mã", "Ngừng
+ * dùng" or "Xóa", each by the name its refusal has in `record.merged` (MSG-CHUNG-05).
+ */
+export type TPartnerAddressCommand = 'save' | 'changeCode' | 'deactivate' | 'delete';
+
+/** What an item of an account's menu sends at once: "Đặt làm mặc định", or "Dùng lại". */
+export type TPartnerBankAccountMenuChange = { isDefault: true } | { isActive: true };
+
+/**
+ * What the menu of an account row does (design 4.5): "Sửa", "Ngừng dùng" and "Xóa" open a dialog,
+ * the other items send their change at once. Each item shows only to a user who may use it
+ * (QT-19 d, e). A merged partner's accounts have no menu, nor do those of a user who may use no
+ * item. A desktop has a link for each item instead of the menu (Figma 3450:606034).
  */
 export interface IPartnerBankAccountRowActions {
   /** "Sửa" and "Đặt làm mặc định": the Update cell, at an active working company. */
@@ -103,12 +116,58 @@ export interface IPartnerBankAccountRowActions {
   canDelete: boolean;
   /**
    * A change from the menu is on its way, until the list is read again after it: the items that
-   * send one wait for it, and so does "Sửa", whose dialog saves against the row's version.
+   * send one wait for it, and so do "Sửa" and "Ngừng dùng", whose dialogs save against the row's
+   * version.
    */
   isBusy: boolean;
   onEdit: (account: IPartnerBankAccount) => void;
-  onUpdate: (account: IPartnerBankAccount, input: IUpdatePartnerBankAccountInput) => void;
+  onChange: (account: IPartnerBankAccount, change: TPartnerBankAccountMenuChange) => void;
+  onDeactivate: (account: IPartnerBankAccount) => void;
   onDelete: (account: IPartnerBankAccount) => void;
+}
+
+/** A column of links at the end of the accounts on a desktop. `inUse`: "Ngừng dùng" or "Dùng lại". */
+export type TPartnerBankAccountLink = 'edit' | 'setDefault' | 'inUse' | 'delete';
+
+/** One file of a partner: both ids are in its path. */
+export interface IPartnerAttachmentRef {
+  partnerId: string;
+  attachmentId: string;
+}
+
+/** One merge on the page of either partner that took part in it: both ids are in its path. */
+export interface IPartnerMergeRef {
+  partnerId: string;
+  mergeId: string;
+}
+
+/** A field of a partner under its title, unique in its list. */
+export interface IPartnerField {
+  label: string;
+  /** Without one, "—" stands for it. */
+  value: ReactNode;
+}
+
+export interface IAttachPartnerFileVariables {
+  partnerId: string;
+  input: IAttachPartnerFileInput;
+}
+
+export interface IUpdatePartnerAttachmentVariables extends IPartnerAttachmentRef {
+  input: IUpdatePartnerAttachmentInput;
+}
+
+/** What a row of "Tệp đính kèm" does besides opening and saving its file (FIN-21 UC-05 to UC-07). */
+export interface IPartnerAttachmentRowActions {
+  /** "Sửa" and "Gỡ": the Update cell, at an active working company, on a partner not merged. */
+  canChange: boolean;
+  /** The row being edited: one at a time. */
+  editingId: string | null;
+  onEdit: (attachment: IPartnerAttachment) => void;
+  onEditClose: (attachmentId: string) => void;
+  onRemove: (attachment: IPartnerAttachment) => void;
+  /** "Đang gắn với N bản ghi". */
+  onShowRecords: (attachment: IPartnerAttachment) => void;
 }
 
 /** "Lưu" of the dialog "Sửa thiết lập theo pháp nhân" (UC 4.7): the row of one company. */

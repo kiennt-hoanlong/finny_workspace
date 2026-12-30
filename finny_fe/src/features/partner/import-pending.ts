@@ -10,8 +10,20 @@ import {
 } from './import-format';
 import { getCommonErrorText } from './partner-error-text';
 
-import type { IPartnerImport, IResolvedPartnerImportRow, TPartnerImportRef } from '@finny/shared';
+import type {
+  IPartnerImport,
+  IPartnerImportPendingRow,
+  IResolvedPartnerImportRow,
+  TPartnerImportRef,
+  TResolvePartnerImportRowInput,
+} from '@finny/shared';
 import type { TFunction } from 'i18next';
+
+/** The choice made for a row waiting for one. */
+export interface IPartnerImportChoice {
+  row: IPartnerImportPendingRow;
+  input: TResolvePartnerImportRowInput;
+}
 
 /** A choice saved, kept as data: its words are made at each render, so they follow the language. */
 export interface IPartnerImportDecided {
@@ -21,12 +33,15 @@ export interface IPartnerImportDecided {
   action: EPartnerImportRowAction;
 }
 
-/** What became of a row once its choice was saved, told above the cards. */
+/** What became of a row once its choice was saved. */
 export interface IPartnerImportDecision {
-  /** The row decided: the next decision is told anew, even in the same words. */
-  rowId: string;
   text: string;
-  /** `warning`: "Không phải, thêm đối tác mới" added no partner. */
+  /** What else came of it: the merge suggestions left for an accountant (QT-22 f). */
+  more?: string;
+  /**
+   * `success` is told in the corner of the screen. `warning`: "Không phải, thêm đối tác mới" added
+   * no partner; that is told above the cards, where the reason stays.
+   */
   tone: 'success' | 'warning';
 }
 
@@ -61,7 +76,6 @@ export const getPartnerImportDecision = (
   const result = row.result ?? EPartnerImportRowResult.Error;
   if (action === EPartnerImportRowAction.CreateNew && result !== EPartnerImportRowResult.Imported) {
     return {
-      rowId: row.id,
       tone: 'warning',
       text: t('import.pending.done.notCreated', {
         title: formatPartnerImportPendingTitle(row.rowNumber, run, t),
@@ -70,15 +84,20 @@ export const getPartnerImportDecision = (
       }),
     };
   }
-  return { rowId: row.id, tone: 'success', text: describeDone(decided, t) };
+  return {
+    tone: 'success',
+    text: describeDone(decided, t),
+    more:
+      row.createdMergeSuggestions.length > 0 ? t('import.pending.done.mergeSuggested') : undefined,
+  };
 };
 
 /**
  * Why a choice was not saved. `PARTNER_INACTIVE` says nothing here: the card asks to use the
  * partner again instead (QT-22 g). `PARTNER_CODE_TAKEN` is the code of the row, which still waits
  * (UC 4.6 6c). `PARTNER_MERGED` and, for "Dùng đối tác này", `NOT_FOUND` are
- * a partner merged or deleted since the rows were read: the suggestions are read again before
- * the error is told, so the user picks again among them rather than reloading the page.
+ * a partner merged or deleted since the rows were read: the suggestions are read again as the
+ * error is told, so the user picks again among them rather than reloading the page.
  */
 export const getPartnerImportResolveErrorText = (
   error: unknown,

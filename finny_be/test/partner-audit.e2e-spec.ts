@@ -444,7 +444,7 @@ describe('FIN-03 QT-18: every operation on partners is logged, before and after'
             [EPartnerImportColumn.Name]: 'Công ty Hàng 2',
             [EPartnerImportColumn.Kind]: 'Tổ chức',
             [EPartnerImportColumn.TaxCode]: '0300000002',
-            [EPartnerImportColumn.IsCustomer]: 'x',
+            [EPartnerImportColumn.IsCustomer]: 'Có',
           },
         },
       ],

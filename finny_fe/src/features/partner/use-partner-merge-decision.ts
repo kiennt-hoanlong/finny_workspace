@@ -7,7 +7,11 @@ import { useNavigate } from 'react-router';
 import { useSessionQuery } from '@/features/auth';
 import { isLeaveAsked, releaseUnsavedChanges, useIsMounted } from '@/lib';
 
-import { PARTNER_MERGE_SUGGESTIONS_PATH } from './config';
+import {
+  getPartnerPath,
+  PARTNER_MERGE_HISTORY_HASH,
+  PARTNER_MERGE_SUGGESTIONS_PATH,
+} from './config';
 import { getPartnerMergeErrorText, isMergeChangedByOthers } from './format';
 import {
   useConfirmPartnerMergeMutation,
@@ -18,7 +22,7 @@ import { usePartnerToast } from './use-partner-toast';
 import type { ICodedRef, IPartnerMergeSuggestion } from '@finny/shared';
 
 import type { TPartnerMergeCommand } from './format';
-import type { TPartnerMergeConfirmInput } from './schemas';
+import type { TPartnerMergeConfirmInput, TPartnerMergeDoneState } from './schemas';
 
 interface IPartnerMergeDecisionOptions {
   suggestion: IPartnerMergeSuggestion;
@@ -50,11 +54,11 @@ interface IPartnerMergeDecisionState {
   cardError?: string;
   pageError?: string;
   /**
-   * The companies of the MISA reminder (QT-13.7 c), of this page's own merge: shown once, to the
-   * accountant who merged. Empty for a merge seen afterwards.
+   * The companies of the MISA reminder (QT-13.7 c), for a merge of this page that went through though
+   * its answer was lost. Empty for a merge seen afterwards.
    */
   misaCompanies: ICodedRef[];
-  /** This page merged the two partners: the outcome takes the focus. */
+  /** That merge of this page: the outcome takes the focus. */
   isDecidedHere: boolean;
   /** "Xác nhận gộp", with what the card checked. */
   confirm: (input: TPartnerMergeConfirmInput) => void;
@@ -71,10 +75,10 @@ interface IPartnerMergeDecisionState {
 /**
  * Confirming and rejecting a merge suggestion on its compare page (UC 4.9 steps 5 to 7, design 4.9
  * steps 4 to 7). One command at a time, none sent again on its own: a click on a command on its
- * way does nothing. After a merge the page stays: the answer turns it into the suggestion decided,
- * which says what the merge did. A rejection goes back to the list (3a). Once the page was left, or
- * while the user is asked about leaving it, either only says in the corner of the screen that it is
- * done: the user goes where they were going.
+ * way does nothing. A merge leads to "Lịch sử gộp" of the partner kept, whose page reminds of MISA
+ * (step 7), a rejection back to the list (3a). Once the page was left, or while the user is asked
+ * about leaving it, either only says in the corner of the screen that it is done: the user goes where
+ * they were going. A merge whose answer was lost shows here, once the suggestion is read again.
  */
 export const usePartnerMergeDecision = ({
   suggestion,
@@ -87,8 +91,16 @@ export const usePartnerMergeDecision = ({
   const userId = useSessionQuery().data?.id;
   const isMounted = useIsMounted();
   const isPageLeft = (): boolean => !isMounted() || isLeaveAsked();
-  const confirmation = useConfirmPartnerMergeMutation((merged) => {
-    if (merged.decision && isPageLeft()) toast.showMerged(merged.decision);
+  const confirmation = useConfirmPartnerMergeMutation(({ decision: mergeDone }) => {
+    if (!mergeDone?.kept) return;
+    toast.showMerged(mergeDone);
+    if (isPageLeft()) return;
+    // The card holds the code typed to merge the pair: nothing is left to confirm.
+    releaseUnsavedChanges();
+    void navigate(
+      { pathname: getPartnerPath(mergeDone.kept.id), hash: PARTNER_MERGE_HISTORY_HASH },
+      { state: { mergeDone } satisfies TPartnerMergeDoneState },
+    );
   });
   const rejection = useRejectPartnerMergeSuggestionMutation((rejected) => {
     toast.showMergeRejected(rejected.first.partner, rejected.second.partner);
@@ -137,7 +149,7 @@ export const usePartnerMergeDecision = ({
     confirmation.isError &&
     status === EPartnerMergeSuggestionStatus.Merged &&
     decision?.decidedBy?.id === userId;
-  const ownMerge = confirmation.data ?? (isMergedAnyway ? suggestion : undefined);
+  const ownDecision = isMergedAnyway ? decision : null;
 
   return {
     showCard,
@@ -149,8 +161,8 @@ export const usePartnerMergeDecision = ({
     dialogError: isRejectOpen ? rejectError : undefined,
     cardError: showCard ? outsideDialogError : undefined,
     pageError: showCard ? undefined : outsideDialogError,
-    misaCompanies: ownMerge?.decision?.misaCompanies ?? [],
-    isDecidedHere: ownMerge !== undefined,
+    misaCompanies: ownDecision?.misaCompanies ?? [],
+    isDecidedHere: ownDecision !== null,
     confirm: (input) => {
       if (isSending.current) return;
       isSending.current = true;

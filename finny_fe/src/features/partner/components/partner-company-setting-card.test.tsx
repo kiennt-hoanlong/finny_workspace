@@ -232,8 +232,8 @@ describe('PartnerCompanySettingCard', () => {
     const edit = await screen.findByRole('button', { name: 'Sửa thiết lập tại Hoàn Long' });
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
       'Pháp nhân',
-      'TK phải thu',
-      'TK phải trả',
+      'Tài khoản phải thu',
+      'Tài khoản phải trả',
       'Hạn mức công nợ',
       'Số ngày được nợ phải thu',
       'Số ngày được nợ phải trả',

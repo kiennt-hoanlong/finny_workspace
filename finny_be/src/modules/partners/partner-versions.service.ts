@@ -19,6 +19,7 @@ import {
 } from '../access-control/record-versions.service';
 import { IRecordRemoval, ISharedRecord } from '../access-control/stale-record.service';
 import { valuesOf } from '../audit-log/record-history.rules';
+import { TPartnerAttachmentRow } from './partner-attachment.view';
 import { getLastDigits, PARTNER_BANK_ACCOUNT_VIEW_SELECT } from './partner-bank-account.view';
 import { partnerMergedError } from './partner-errors';
 
@@ -68,6 +69,11 @@ const accountRecord = (id: string): ISharedRecord => ({
   objectId: id,
 });
 
+const attachmentRecord = (id: string): ISharedRecord => ({
+  objectType: EAuditObjectType.PartnerAttachment,
+  objectId: id,
+});
+
 /** The lines that took an alias off the partner. */
 const aliasRemovals = (partnerId: string) => ({
   objectType: EAuditObjectType.PartnerAlias,
@@ -95,6 +101,12 @@ const toVersionedAccount = (row: TAccountVersion): IVersionedRecord => ({
   updatedAt: row.updatedAt,
 });
 
+const toVersionedAttachment = (row: TPartnerAttachmentRow): IVersionedRecord => ({
+  ...attachmentRecord(row.id),
+  names: [row.storedFile.fileName],
+  updatedAt: row.updatedAt,
+});
+
 const toVersionedSetting = ({ partner, company, row }: ISettingVersion): IVersionedRecord => ({
   objectType: EAuditObjectType.PartnerCompanySetting,
   companyId: company.id,
@@ -117,8 +129,8 @@ const doneBySomeoneElseError = (): AppException =>
   );
 
 /**
- * "Hai người sửa cùng lúc" and "Bấm một nút hai lần" (FIN-03 mục 6) for a partner, a bank account
- * and what a company sets for a partner. Asked in the serializable transaction that writes.
+ * "Hai người sửa cùng lúc" and "Bấm một nút hai lần" (FIN-03 mục 6) for a partner, a bank account, a
+ * file and what a company sets for a partner. Asked in the serializable transaction that writes.
  */
 @Injectable()
 export class PartnerVersionsService {
@@ -198,6 +210,16 @@ export class PartnerVersionsService {
     return this.assertFresh(tx, toVersionedSetting(setting), write, isSameAsSent);
   }
 
+  /** For "Loại hồ sơ" and "Ghi chú" of a file. */
+  assertAttachmentFresh(
+    tx: TClient,
+    row: TPartnerAttachmentRow,
+    write: IPageWrite,
+    isSameAsSent: boolean,
+  ): Promise<void> {
+    return this.assertFresh(tx, toVersionedAttachment(row), write, isSameAsSent);
+  }
+
   /** A partner that is not there: who deleted it (MSG-CHUNG-10), or not found. */
   async refuseMissingPartner(tx: TClient, id: string, context: IAuditContext): Promise<never> {
     await this.isPartnerGone(tx, id, context, false);
@@ -227,6 +249,21 @@ export class PartnerVersionsService {
   ): Promise<void> {
     if (!(await this.isAccountGone(tx, id, context, true))) {
       throw new NotFoundException('Bank account not found');
+    }
+  }
+
+  async refuseMissingAttachment(tx: TClient, id: string, context: IAuditContext): Promise<never> {
+    await this.isAttachmentGone(tx, id, context, false);
+    throw new NotFoundException('The partner has no such file');
+  }
+
+  async assertAttachmentRemovedByCaller(
+    tx: TClient,
+    id: string,
+    context: IAuditContext,
+  ): Promise<void> {
+    if (!(await this.isAttachmentGone(tx, id, context, true))) {
+      throw new NotFoundException('The partner has no such file');
     }
   }
 
@@ -333,6 +370,25 @@ export class PartnerVersionsService {
     const settled = await this.versions.settleMissing(tx, accountRecord(id), context, {
       isDelete,
       namesOf: (removal) => this.nameDeletedAccount(tx, removal),
+    });
+    return settled !== null;
+  }
+
+  private async isAttachmentGone(
+    tx: TClient,
+    id: string,
+    context: IAuditContext,
+    isDelete: boolean,
+  ): Promise<boolean> {
+    const settled = await this.versions.settleMissing(tx, attachmentRecord(id), context, {
+      isDelete,
+      namesOf: async (removal) => {
+        const file = await tx.storedFile.findUnique({
+          where: { id: readLoggedText(removal, 'storedFileId') },
+          select: { fileName: true },
+        });
+        return [file?.fileName ?? ''];
+      },
     });
     return settled !== null;
   }

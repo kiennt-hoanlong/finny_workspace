@@ -14,8 +14,8 @@ import type { ICodedRef, IPartnerMergeSuggestion } from '@finny/shared';
 interface IPartnerMergeOutcomeProps {
   suggestion: Pick<IPartnerMergeSuggestion, 'status' | 'decision'>;
   /**
-   * Our companies whose MISA still lists the two partners, from the answer to the merge this
-   * page sent: the reminder shows once, to the accountant who merged (QT-13.7 c).
+   * Our companies whose MISA still lists the two partners, for a merge this page sent whose answer
+   * was lost: the reminder shows once, to the accountant who merged (QT-13.7 c).
    */
   misaCompanies?: ICodedRef[];
   /**

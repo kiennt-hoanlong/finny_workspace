@@ -37,6 +37,18 @@ const { Create, Delete, Update, View } = EPermissionAction;
 
 type TCall = [method: 'get' | 'post' | 'patch' | 'delete', path: string, body?: object];
 
+const importPath = `/partner-imports/${randomUUID()}`;
+/** What the page "Nhập từ Excel" reads (UC 4.6), of an import that does not exist. */
+const IMPORT_READS: TCall[] = [
+  ['get', '/partner-imports'],
+  ['get', '/partner-import-rows/pending'],
+  ['get', importPath],
+  ['get', `${importPath}/rows`],
+  ['get', `${importPath}/assigned-codes`],
+  ['get', `${importPath}/account-notes`],
+  ['get', `${importPath}/error-rows`],
+];
+
 describe('FIN-03 QT-19: who may do what on the directory', () => {
   let app: ITestApp;
   let hoanLong: IWorkingCompany;
@@ -146,15 +158,13 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
       ['get', `/partners/${partner.id}/bank-accounts`],
       ['get', '/internal-companies'],
       ['get', '/partner-merge-suggestions'],
-      ['get', '/partner-imports'],
-      ['get', '/partner-import-rows/pending'],
     ]);
     const refused = await statusesOf(
       manager,
       writes.map(([, write]) => write),
     );
 
-    expect(reads).toEqual(Array(8).fill(200));
+    expect(reads).toEqual(Array(6).fill(200));
     expect(refused).toEqual(Array(writes.length).fill(403));
     const logged = await rejections();
     expect(logged.map(({ after }) => after)).toMatchObject(
@@ -169,6 +179,36 @@ describe('FIN-03 QT-19: who may do what on the directory', () => {
         reason: EAuditRejectionReason.MissingPermission,
       },
     });
+  });
+
+  it('reads imports to the Create cell alone, not to Update, nor to an administrator (UC 4.6, QT-19 c)', async () => {
+    const manager = await registerAt(app, hoanLong, [CompanyRole.MANAGER]);
+    // Holds the Update cell: it shows the numbers of an error file in full, but opens no import.
+    const requester = await registerAt(app, hoanLong, [CompanyRole.REQUESTER]);
+    const mindra = await createCompany(app, { code: 'MDR', name: 'Công ty Mindra' });
+    const administrator = await registerAt(app, hoanLong, [CompanyRole.ACCOUNTANT]);
+    await grantRole(app, administrator.user.id, mindra.id, CompanyRole.COMPANY_ADMIN);
+
+    const read = await statusesOf(accountant, IMPORT_READS);
+    const refused = [
+      await statusesOf(manager, IMPORT_READS),
+      await statusesOf(requester, IMPORT_READS),
+      await statusesOf(administrator, IMPORT_READS),
+    ];
+
+    expect(read).toEqual([200, 200, 404, 404, 404, 404, 404]);
+    const allRefused = IMPORT_READS.map(() => 403);
+    expect(refused).toEqual([allRefused, allRefused, allRefused]);
+    const linesOf = (as: ICompanyActor, reason: EAuditRejectionReason) =>
+      IMPORT_READS.map(([, path]) => ({
+        actorId: as.user.id,
+        after: { path: `/api/v1${path}`, attempted: 'FIN-03.create', reason },
+      }));
+    expect(await rejections()).toMatchObject([
+      ...linesOf(manager, EAuditRejectionReason.MissingPermission),
+      ...linesOf(requester, EAuditRejectionReason.MissingPermission),
+      ...linesOf(administrator, EAuditRejectionReason.AdministratorRole),
+    ]);
   });
 
   it('needs the Delete cell to deactivate or use again, the Update cell to edit (QT-19 d, e)', async () => {

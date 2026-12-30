@@ -5,14 +5,15 @@ import {
   EPartnerKind,
   EPartnerSource,
   EPartnerStatus,
+  ERecordFileCategory,
 } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { composePartnerHistoryChange, composePartnerHistoryEntry } from '@/test-utils';
 
 import {
+  formatComparedRecord,
   formatHistoryComparison,
-  formatHistorySubject,
   formatHistorySummary,
 } from './partner-history-format';
 
@@ -26,8 +27,8 @@ const change = composePartnerHistoryChange;
 const summarize = (overrides: Partial<IPartnerHistoryEntry>): string =>
   formatHistorySummary(composePartnerHistoryEntry(overrides), t, tCommon);
 
-const { Create, Delete, Merge, Update } = EPartnerHistoryAct;
-const { Alias, BankAccount, CompanySetting } = EPartnerHistorySubject;
+const { AttachFile, Create, Delete, Merge, Update, UpdateFile } = EPartnerHistoryAct;
+const { Alias, Attachment, BankAccount, CompanySetting } = EPartnerHistorySubject;
 
 describe('formatHistorySummary', () => {
   it('writes each field with its value before and after (UC 4.3 step 3, check 2)', () => {
@@ -106,12 +107,32 @@ describe('formatHistorySummary', () => {
     const alias = 'Cty Thiết bị An Phú';
     const added = [change(EPartnerHistoryField.Alias, null, alias)];
     expect(summarize({ act: Create, subject: Alias, subjectName: alias, changes: added })).toBe(
-      'Tên gọi khác Cty Thiết bị An Phú',
+      'Tên gọi khác: Cty Thiết bị An Phú',
     );
     const removed = [change(EPartnerHistoryField.Alias, alias, null)];
     expect(summarize({ act: Delete, subject: Alias, subjectName: alias, changes: removed })).toBe(
-      'Tên gọi khác Cty Thiết bị An Phú',
+      'Tên gọi khác: Cty Thiết bị An Phú',
     );
+  });
+
+  it('names a file attached or taken off, and says what an edit of it changed', () => {
+    const file = { subject: Attachment, subjectName: 'GiayPhepKD-MinhAn.pdf' };
+    const { BusinessLicense, Other } = ERecordFileCategory;
+    const attached = [
+      change(EPartnerHistoryField.FileName, null, 'GiayPhepKD-MinhAn.pdf'),
+      change(EPartnerHistoryField.FileCategory, null, Other),
+    ];
+
+    expect(summarize({ ...file, act: AttachFile, changes: attached })).toBe(
+      'Tệp đính kèm: GiayPhepKD-MinhAn.pdf',
+    );
+    expect(
+      summarize({
+        ...file,
+        act: UpdateFile,
+        changes: [change(EPartnerHistoryField.FileCategory, Other, BusinessLicense)],
+      }),
+    ).toBe('Tệp đính kèm: GiayPhepKD-MinhAn.pdf · Loại hồ sơ: Khác thành Giấy phép kinh doanh');
   });
 
   it('names the bank account an edit was on', () => {
@@ -152,25 +173,43 @@ describe('formatHistorySummary', () => {
   });
 });
 
-describe('formatHistorySubject', () => {
+describe('formatComparedRecord', () => {
+  const nameRecord = (overrides: Partial<IPartnerHistoryEntry> = {}): string | null =>
+    formatComparedRecord(composePartnerHistoryEntry(overrides), t);
+
   it('names the record of the page a change was on, and none for the partner itself', () => {
-    expect(formatHistorySubject(composePartnerHistoryEntry(), t)).toBeNull();
-    expect(
-      formatHistorySubject(
-        composePartnerHistoryEntry({ subject: CompanySetting, companyName: 'Mindra' }),
-        t,
-      ),
-    ).toBe('Thiết lập theo pháp nhân tại Mindra');
-    // The log no longer has the number of an account deleted long ago.
-    expect(formatHistorySubject(composePartnerHistoryEntry({ subject: BankAccount }), t)).toBe(
-      'Tài khoản ngân hàng',
+    expect(nameRecord()).toBeNull();
+    expect(nameRecord({ subject: Alias, subjectName: 'Cty An Phú' })).toBe(
+      'Tên gọi khác: Cty An Phú',
     );
+    // The log no longer has the number of an account deleted long ago.
+    expect(nameRecord({ subject: BankAccount })).toBe('Tài khoản ngân hàng');
+  });
+
+  it('leaves the company of a setting to its fields, unless their values are hidden', () => {
+    const setting = { subject: CompanySetting, companyName: 'Mindra' };
+
+    expect(nameRecord({ ...setting, changes: [] })).toBeNull();
+    expect(nameRecord({ ...setting, changes: null })).toBe('Thiết lập theo pháp nhân tại Mindra');
   });
 });
 
 describe('formatHistoryComparison', () => {
+  const ofPartner = { companyName: null };
+
+  it('says at which company a field of a setting is (Figma 3427:693444)', () => {
+    const [line] = formatHistoryComparison(
+      { companyName: 'Mindra' },
+      [change(EPartnerHistoryField.PayableCreditDays, '30', '45')],
+      t,
+    );
+
+    expect(line?.label).toBe('Số ngày được nợ phải trả tại Mindra');
+  });
+
   it('gives a line per field, "—" for the side that is empty', () => {
     const lines = formatHistoryComparison(
+      ofPartner,
       [
         change(EPartnerHistoryField.Phone, null, '0243 110 4010'),
         change(EPartnerHistoryField.IsDefault, true, false),
@@ -186,6 +225,7 @@ describe('formatHistoryComparison', () => {
 
   it('has a name for every field the API may send', () => {
     const lines = formatHistoryComparison(
+      ofPartner,
       Object.values(EPartnerHistoryField).map((field) => change(field, null, null)),
       t,
     );

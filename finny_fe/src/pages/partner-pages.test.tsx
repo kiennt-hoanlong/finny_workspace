@@ -2,9 +2,10 @@ import { EApiErrorCode, EPartnerStatus, EPermissionAction, maskPartnerNumber } f
 import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
+import { APP_NAME } from '@/constants';
 import { partnerKeys } from '@/features/partner';
 import {
   fin03Cells,
@@ -310,7 +311,7 @@ describe('EditPartnerPage', () => {
       await screen.findByText('Someone else changed this data. Reload the page'),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText('Type the whole number, without the * signs'),
+      screen.queryByText('This number still has * signs. Type the whole number'),
     ).not.toBeInTheDocument();
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).toMatchObject({
@@ -321,13 +322,69 @@ describe('EditPartnerPage', () => {
     expect(bodies[0]).not.toHaveProperty('identityNo');
   });
 
-  it('sends a merged partner back to its own page: it can no longer change', async () => {
+  it('opens no form on a merged partner, and says where to edit instead (UC 4.2 S2a)', async () => {
     answerPartner(mergedPartner);
-    const { router } = renderAt('/catalogs/partners/pt-1/edit');
+    renderAt('/catalogs/partners/pt-1/edit');
 
-    expect(await screen.findByRole('link', { name: 'Open NCC0009 An Phat Group' })).toBeVisible();
-    expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1');
+    expect(
+      await screen.findByText(
+        'Partner NCC0001 is Merged, so it cannot be edited. Do this on the partner kept, NCC0009',
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open NCC0009 An Phat Group' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Edit partner' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  });
+
+  describe('of a partner merged while the form is open (UC 4.2 S2a)', () => {
+    const MERGED =
+      'Partner NCC0001 is Merged, so it cannot be edited. Do this on the partner kept, NCC0009';
+
+    /** The form of the partner in use, whose page reads it again once `type` is done with it. */
+    const openThenMerge = async (type: (name: HTMLElement) => Promise<void>) => {
+      answerPartner(partnerFixture);
+      const { queryClient } = renderAt('/catalogs/partners/pt-1/edit');
+      await type(await screen.findByLabelText('Partner name'));
+      answerPartner(mergedPartner);
+      await act(async () =>
+        queryClient.invalidateQueries({ queryKey: partnerKeys.detail('pt-1') }),
+      );
+    };
+
+    it('puts the form away while nothing is typed', async () => {
+      await openThenMerge(async () => undefined);
+
+      expect(await screen.findByText(MERGED)).toBeVisible();
+      expect(screen.queryByLabelText('Partner name')).not.toBeInTheDocument();
+    });
+
+    it('keeps what was typed, and tells it on "Save"', async () => {
+      server.use(
+        http.patch('*/partners/:id', () =>
+          HttpResponse.json(
+            { code: EApiErrorCode.PartnerMerged, mentions: ['NCC0001', 'NCC0009'] },
+            { status: 409 },
+          ),
+        ),
+      );
+      await openThenMerge(async (name) => {
+        await userEvent.clear(name);
+        await userEvent.type(name, 'An Phat Paper JSC');
+      });
+
+      expect(screen.queryByText(MERGED)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(await screen.findByText(MERGED)).toBeVisible();
+      expect(screen.getByLabelText('Partner name')).toHaveValue('An Phat Paper JSC');
+    });
+  });
+
+  it('keeps the name of the app in the tab while the partner is read', async () => {
+    server.use(http.get('*/partners/:id', async () => delay('infinite')));
+    renderAt('/catalogs/partners/pt-1/edit');
+
+    await waitFor(() => expect(document.title).toBe(APP_NAME));
   });
 
   it('says that a partner deleted since is not there (MSG-CHUNG-11)', async () => {

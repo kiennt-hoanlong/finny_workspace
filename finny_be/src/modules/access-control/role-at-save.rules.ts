@@ -51,13 +51,14 @@ const CELL_ACTIONS: Partial<Record<string, EPermissionAction>> = {
 
 /**
  * What belongs to a partner is edited with it (FIN-03 QT-19): adding a bank account, setting or
- * emptying what a company sets, taking a name off, merging another partner into it. The groups
- * partners are in are added and deleted by that cell too (d).
+ * emptying what a company sets, taking a name off, attaching a file and taking one off, merging
+ * another partner into it. The groups partners are in are added and deleted by that cell too (d).
  */
 const PARTNER_EDITS: Partial<Record<string, readonly string[]>> = {
   [EAuditObjectType.PartnerBankAccount]: [EAuditAction.Create],
   [EAuditObjectType.PartnerCompanySetting]: [EAuditAction.Create, EAuditAction.Delete],
   [EAuditObjectType.PartnerAlias]: [EAuditAction.Delete],
+  [EAuditObjectType.PartnerAttachment]: [EAuditAction.Create, EAuditAction.Delete],
   [EAuditObjectType.PartnerMergeSuggestion]: [EAuditAction.Approve],
   [EAuditObjectType.PartnerGroup]: [EAuditAction.Create, EAuditAction.Delete],
 };

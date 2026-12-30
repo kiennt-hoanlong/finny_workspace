@@ -19,6 +19,7 @@ const LIST = '/catalogs/partners';
 const NEW = `${LIST}/new`;
 const PARTNER = `${LIST}/pt-1`;
 const EDIT = `${PARTNER}/edit`;
+const IMPORT = `${LIST}/import`;
 const TYPED = 'Công ty CP In Hoa Sen';
 
 const { View, Create, Update } = EPermissionAction;
@@ -139,6 +140,27 @@ describe('leaving a form of the partner directory with typed data (FIN-03 mục 
 
     expect(path()).toBe(PARTNER);
     expect(screen.getByLabelText('Mã mới')).toHaveValue('DT00200');
+
+    await goBack();
+    await answer('Vẫn rời đi');
+    await waitFor(() => expect(path()).toBe(LIST));
+  });
+
+  it('asks before a file chosen on "Nhập từ Excel" is lost, but not between its two tabs', async () => {
+    const { path, goBack } = await openFromList(IMPORT);
+    await userEvent.upload(
+      await screen.findByLabelText('Tệp Excel theo mẫu'),
+      new File(['x'], 'DanhBa.xlsx'),
+    );
+
+    await userEvent.click(screen.getByRole('tab', { name: /^Dòng chờ chọn/ }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Lượt nhập' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await clickHome();
+    await answer('Ở lại');
+    expect(path()).toBe(IMPORT);
+    expect(screen.getByText('DanhBa.xlsx')).toBeVisible();
 
     await goBack();
     await answer('Vẫn rời đi');

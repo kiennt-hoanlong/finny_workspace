@@ -14,7 +14,8 @@ import {
   stubViewportWidth,
 } from '@/test-utils';
 
-import { ChangePartnerCodePage } from './change-partner-code-page';
+import { EditPartnerPage } from './edit-partner-page';
+import { PartnerCommandPage } from './partner-command-page';
 import { PartnerDetailPage } from './partner-detail-page';
 import { RouteError } from './route-error';
 
@@ -45,7 +46,19 @@ const openPage = async (partner: IPartner, action = '') => {
   const result = renderWithProviders(
     <Routes>
       <Route element={<PartnerDetailPage />} path="catalogs/partners/:id" />
-      <Route element={<ChangePartnerCodePage />} path="catalogs/partners/:id/change-code" />
+      <Route element={<EditPartnerPage />} path="catalogs/partners/:id/edit" />
+      <Route
+        element={<PartnerCommandPage command="changeCode" />}
+        path="catalogs/partners/:id/change-code"
+      />
+      <Route
+        element={<PartnerCommandPage command="deactivate" />}
+        path="catalogs/partners/:id/deactivate"
+      />
+      <Route
+        element={<PartnerCommandPage command="delete" />}
+        path="catalogs/partners/:id/delete"
+      />
     </Routes>,
     {
       route: `/catalogs/partners/${partner.id}${action}`,
@@ -66,6 +79,7 @@ const queryAction = (name: string): HTMLElement | null =>
   screen.queryByRole('button', { name }) ?? screen.queryByRole('link', { name });
 
 afterEach(() => {
+  server.events.removeAllListeners();
   vi.unstubAllGlobals();
 });
 
@@ -86,21 +100,40 @@ describe('The page of a merged partner (UC 4.3, 1a)', () => {
     expect(screen.queryAllByRole('button', { name: /^Thao tác với/ })).toHaveLength(0);
   });
 
-  it('refuses what the address of "Đổi mã" asks for, and leads to the partner kept (UC 4.10 3e)', async () => {
+  it.each([
+    ['/edit', 'không sửa được', 'UC 4.2 S2a'],
+    ['/deactivate', 'không ngừng dùng được', 'UC 4.8 3e'],
+    ['/delete', 'không xóa được', 'UC 4.8 3e'],
+    ['/change-code', 'không đổi mã được', 'UC 4.10 3e'],
+  ])('refuses what %s asks for, and leads to the partner kept', async (address, refused) => {
     stubViewportWidth(1440);
-    await openPage({ ...partnerMergedFixture, code: 'DT00131' }, '/change-code');
+    const writes: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method !== 'GET') writes.push(`${request.method} ${request.url}`);
+    });
+    const { router } = await openPage({ ...partnerMergedFixture, code: 'DT00131' }, address);
 
     expect(
       screen.getByText(
-        'Đối tác DT00131 đang ở trạng thái Đã gộp nên không đổi mã được. ' +
+        `Đối tác DT00131 đang ở trạng thái Đã gộp nên ${refused}. ` +
           'Hãy làm việc này ở đối tác giữ lại DT00125',
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Mở DT00125 Công ty TNHH Vật tư Minh An' }),
     ).toHaveAttribute('href', '/catalogs/partners/pt-125');
+    // Said once: not beside the sentence of the page opened to be read.
+    expect(screen.queryByText(/^Đối tác này đã gộp vào/)).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(queryAction('Đổi mã')).toBeNull();
+    expect(queryAction('Lưu')).toBeNull();
+    ACTIONS.forEach((name) => {
+      expect(queryAction(name), name).toBeNull();
+    });
+    expect(document.title).toContain('DT00131');
+    expect(router.state.location.pathname).toBe(
+      `/catalogs/partners/${partnerFixture.id}${address}`,
+    );
+    expect(writes).toEqual([]);
   });
 
   it('offers the actions to the same user on a partner in use', async () => {

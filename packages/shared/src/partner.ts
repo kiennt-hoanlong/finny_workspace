@@ -7,6 +7,7 @@
 
 import { EAccountDueDateSource } from './account';
 import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
+import { maskPersonalNumber } from './employee';
 import { EPermissionAction } from './permission';
 
 import type { IApiErrorDetail } from './api-response';
@@ -61,6 +62,8 @@ export const EPartnerSource = {
   Excel: 'EXCEL',
   /** "Tạo nhanh": created from the partner picker of a voucher (UC 4.4). */
   QuickCreate: 'QUICK_CREATE',
+  /** "Nạp sẵn": it came with Finny. Only "Khách lẻ" did (QT-37): `isWalkInPartner`. */
+  Seeded: 'SEEDED',
 } as const;
 
 export type EPartnerSource = (typeof EPartnerSource)[keyof typeof EPartnerSource];
@@ -159,6 +162,14 @@ export interface IPartnerRoleHold extends IApiErrorDetail {
  * Nobody is asked to give it another role (QT-37 e).
  */
 export const WALK_IN_PARTNER_CODE = 'KHACH-LE';
+export const WALK_IN_PARTNER_NAME = 'Khách lẻ';
+
+/**
+ * QT-37 b, e: "Khách lẻ" is neither merged nor deleted, and is no duplicate of anyone. Its tax code
+ * is not checked (QT-04 d). Told by its source, which nothing changes.
+ */
+export const isWalkInPartner = ({ source }: { source: EPartnerSource }): boolean =>
+  source === EPartnerSource.Seeded;
 
 /** Groups one partner can be in. */
 export const PARTNER_GROUPS_MAX = 20;
@@ -207,11 +218,10 @@ export const PARTNER_TYPED_CODE_PATTERN = CASH_SOURCE_CODE_PATTERN;
 export const normalizePartnerCode = (value: string): string => value.trim().toUpperCase();
 
 /**
- * QT-02 b: a partner saved without a code is given `DT` and 5 digits, one more than the largest
- * such code any partner has carried (QT-02 c). Customers and suppliers share the one sequence.
+ * QT-02 b, g: a partner saved without a code is given `DT` and 5 digits, one more than the largest
+ * such code any partner has carried (QT-02 c), and 6 digits once DT99999 was given. Customers and
+ * suppliers share the one sequence.
  */
-export const PARTNER_AUTO_CODE_PATTERN = /^DT\d{5}$/;
-
 export const formatPartnerAutoCode = (sequence: number): string =>
   `DT${String(sequence).padStart(5, '0')}`;
 
@@ -275,14 +285,16 @@ export const partnerTaxCodeProblem = ({
   return pattern.test(taxCode) ? null : EPartnerTaxCodeProblem.Invalid;
 };
 
-/** What the books name a partner by besides its name and its code (QT-26 a). */
-type TPartnerIdentity = Pick<IPartner, 'kind' | 'isForeign' | 'taxCode'>;
+/** What the books know a partner by besides its code (QT-26 a, b). */
+type TPartnerIdentity = Pick<IPartner, 'name' | 'kind' | 'isForeign' | 'taxCode'>;
 
 /**
- * QT-26 a: whether an edit changes the kind, "Nước ngoài" or the tax code of a partner. One in the
- * books needs a reason for it. Adding a tax code still missing changes nothing the books hold.
+ * QT-26 a, b: whether an edit changes the name, the kind, "Nước ngoài" or the tax code of a partner.
+ * One in the books needs a reason for it. Adding a tax code still missing changes nothing the books
+ * hold.
  */
 export const changesPartnerIdentity = (saved: TPartnerIdentity, next: TPartnerIdentity): boolean =>
+  next.name !== saved.name ||
   next.kind !== saved.kind ||
   next.isForeign !== saved.isForeign ||
   (saved.taxCode !== null && next.taxCode !== saved.taxCode);
@@ -294,11 +306,10 @@ export const normalizeIdentityNo = (value: string): string =>
   value.replace(/\s/g, '').toUpperCase();
 
 /**
- * QT-34 a: an individual's numbers (tax code, ID number, bank account) show only their last 4
- * characters, the rest replaced by `*`. A number of 4 characters or fewer shows as it is.
+ * QT-34 a: an individual's numbers (tax code, ID number, bank account) are masked as FIN-01 masks a
+ * person's: only the last 4 characters show, and none of a number of 4 characters or fewer.
  */
-export const maskPartnerNumber = (value: string): string =>
-  value.length <= 4 ? value : `${'*'.repeat(value.length - 4)}${value.slice(-4)}`;
+export const maskPartnerNumber = (value: string): string => maskPersonalNumber(value);
 
 /**
  * The form in which two names of a partner are compared: Unicode NFC, trimmed, inner spaces
@@ -492,9 +503,10 @@ export interface IUpdatePartnerInput extends Partial<
 > {
   status?: TPartnerEditableStatus;
   /**
-   * "Lý do" (QT-26 a): required when an entry in the books names the partner
+   * "Lý do" (QT-26 a, b): required when an entry in the books names the partner
    * (`IPartnerUsage.hasPostedEntry`) and the edit `changesPartnerIdentity`; read for nothing else.
-   * Missing, blank or over `PARTNER_UPDATE_REASON_MAX_LENGTH`: `FIELDS_REJECTED`.
+   * Missing, blank or over `PARTNER_UPDATE_REASON_MAX_LENGTH`: `FIELDS_REJECTED`. The name such a
+   * partner had stays one of its aliases (`EPartnerAliasSource.Renamed`).
    */
   reason?: string;
   /**
@@ -631,7 +643,10 @@ export interface IPartnerForeignBank {
   swiftCode: string;
 }
 
-/** A bank account of a partner. `GET /partners/:id/bank-accounts` lists the default one first. */
+/**
+ * A bank account of a partner. `GET /partners/:id/bank-accounts` lists the default one first and
+ * those no longer in use last.
+ */
 export interface IPartnerBankAccount {
   id: string;
   bank: IBank;

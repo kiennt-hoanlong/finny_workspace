@@ -22,14 +22,44 @@ export const EStoredFilePurpose = {
   AccountingRegulation: 'ACCOUNTING_REGULATION',
   /** The Excel file of a catch-up entry import (UC 4.17). Kept with the import, never attached. */
   EntryImport: 'ENTRY_IMPORT',
+  /** FIN-21 UC-05: a file of a partner, shared by every company. */
+  PartnerDocument: 'PARTNER_DOCUMENT',
 } as const;
 
 export type EStoredFilePurpose = (typeof EStoredFilePurpose)[keyof typeof EStoredFilePurpose];
 
+/**
+ * "Loại hồ sơ" of a file attached to a record (FIN-21 UC-05, "Thông tin lưu" row 2), in the order of
+ * its list. The list comes with Finny and nobody edits it.
+ */
+export const ERecordFileCategory = {
+  Invoice: 'INVOICE',
+  Contract: 'CONTRACT',
+  ContractAppendix: 'CONTRACT_APPENDIX',
+  Minutes: 'MINUTES',
+  BankStatement: 'BANK_STATEMENT',
+  PaymentOrder: 'PAYMENT_ORDER',
+  Receipt: 'RECEIPT',
+  Schedule: 'SCHEDULE',
+  PayrollSummary: 'PAYROLL_SUMMARY',
+  OfficialLetter: 'OFFICIAL_LETTER',
+  BusinessLicense: 'BUSINESS_LICENSE',
+  PersonalDocument: 'PERSONAL_DOCUMENT',
+  Other: 'OTHER',
+} as const;
+
+export type ERecordFileCategory = (typeof ERecordFileCategory)[keyof typeof ERecordFileCategory];
+
+/** "Ghi chú" of a file attached to a record (FIN-21 UC-05, "Thông tin lưu" row 3). */
+export const RECORD_FILE_NOTE_MAX_LENGTH = 1000;
+
 /** FIN-01 mục 6 dòng 4: 20 x 1.048.576 bytes. */
 export const UPLOAD_FILE_MAX_BYTES = 20 * 1024 * 1024;
 
-/** The files a document of FIN-02 may be (mục 2.3 dòng 17), by the end of their names. */
+/**
+ * The files a document of FIN-02 may be (mục 2.3 dòng 17), by the end of their names. They are the
+ * ones the browser shows, too: a click opens them in a new tab (FIN-21 UC-06 step 2).
+ */
 const DOCUMENT_EXTENSIONS: readonly string[] = ['pdf', 'jpg', 'jpeg', 'png'];
 
 /** "HOP-DONG.PDF" gives "pdf"; `null` for a name that ends in none. */

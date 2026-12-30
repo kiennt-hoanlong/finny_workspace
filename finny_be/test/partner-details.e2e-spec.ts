@@ -407,7 +407,7 @@ describe('FIN-03 UC 4.3: the sections of the page of a partner', () => {
     it('names the import a partner came from, and none for a partner a row was linked to', async () => {
       const cells = {
         [EPartnerImportColumn.Kind]: 'Tổ chức',
-        [EPartnerImportColumn.IsCustomer]: 'x',
+        [EPartnerImportColumn.IsCustomer]: 'Có',
       };
       const existing = await create({ code: 'NCC-01', name: 'Cty Hà An' });
       const uploaded = partnerImportSchema.parse(
@@ -435,7 +435,7 @@ describe('FIN-03 UC 4.3: the sections of the page of a partner', () => {
       for (let attempt = 0; attempt < 200 && !(await isCompleted()); attempt += 1) {
         await pause(50);
       }
-      const imported = await app.prisma.partner.findUniqueOrThrow({ where: { code: 'NK002' } });
+      const imported = await app.prisma.partner.findFirstOrThrow({ where: { code: 'NK002' } });
       // As a sync run would, for a partner already in the directory.
       await app.prisma.partnerImportRow.create({
         data: {

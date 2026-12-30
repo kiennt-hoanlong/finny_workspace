@@ -3,7 +3,6 @@ import { useState } from 'react';
 import {
   EApiErrorCode,
   EPartnerImportColumn,
-  EPartnerImportRowAction,
   EPartnerImportRowResult,
   EPartnerImportSource,
   EPartnerImportStatus,
@@ -11,12 +10,11 @@ import {
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 
-import { beginWorkingCompanyChange, hasErrorCode, makeQueryClient } from '@/lib';
+import { beginWorkingCompanyChange, makeQueryClient } from '@/lib';
 import {
   partnerImportErrorRowFixture,
   partnerImportFixture,
   partnerImportPageFixture,
-  partnerImportPendingRowFixture,
   partnerImportPendingRowPageFixture,
   partnerImportRowPageFixture,
   partnerPageFixture,
@@ -33,7 +31,6 @@ import {
   usePartnerImportQuery,
   usePartnerImportRowsQuery,
   usePartnerImportsQuery,
-  useResolvePartnerImportRowMutation,
 } from './use-partner-imports';
 import { usePartnersQuery } from './use-partner-list';
 
@@ -72,27 +69,6 @@ const ImportProbe = () => {
   );
 };
 
-const ResolveProbe = () => {
-  const pending = usePartnerImportPendingCountQuery();
-  const resolve = useResolvePartnerImportRowMutation();
-  const onClick = () =>
-    resolve.mutate({
-      id: partnerImportPendingRowFixture.id,
-      input: { action: EPartnerImportRowAction.CreateNew },
-    });
-  return (
-    <>
-      <p>{pending.data}</p>
-      <button onClick={onClick} type="button">
-        resolve
-      </button>
-      <p role="alert">
-        {hasErrorCode(resolve.error, EApiErrorCode.PartnerImportRowDecided) ? 'decided' : ''}
-      </p>
-    </>
-  );
-};
-
 /** Only the list of imports watches them: no page shows one on its own. */
 const ListProbe = () => {
   const imports = usePartnerImportsQuery({});
@@ -109,6 +85,7 @@ const ListProbe = () => {
 
 const UploadProbe = () => {
   const imports = usePartnerImportsQuery({});
+  const pending = usePartnerImportPendingCountQuery();
   const upload = useCreatePartnerImportMutation();
   const onClick = () =>
     upload.mutate({
@@ -118,10 +95,11 @@ const UploadProbe = () => {
   return (
     <>
       <p>{`imports ${imports.data?.meta.total}`}</p>
+      <p>{`pending ${pending.data}`}</p>
       <button onClick={onClick} type="button">
         upload
       </button>
-      <p role="alert">{upload.isError ? 'failed' : ''}</p>
+      <p role="status">{upload.isError ? 'failed' : 'not failed'}</p>
     </>
   );
 };
@@ -426,25 +404,6 @@ describe('partner import hooks', () => {
     await waitFor(() => expect(pendingReads()).toBe(2));
   });
 
-  it('reads the rows waiting again after a decision, even one someone else made first', async () => {
-    const pendingReads = countGets(
-      '*/partner-import-rows/pending',
-      () => partnerImportPendingRowPageFixture,
-    );
-    server.use(
-      http.post('*/partner-import-rows/:id/resolve', () =>
-        HttpResponse.json({ code: EApiErrorCode.PartnerImportRowDecided }, { status: 409 }),
-      ),
-    );
-
-    renderWithProviders(<ResolveProbe />);
-    await waitFor(() => expect(pendingReads()).toBe(1));
-    fireEvent.click(screen.getByRole('button', { name: 'resolve' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('decided');
-    await waitFor(() => expect(pendingReads()).toBe(2));
-  });
-
   it('reads the rows waiting and the partners again when an import of the list stops', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const statuses = [EPartnerImportStatus.Processing, EPartnerImportStatus.Completed];
@@ -549,16 +508,76 @@ describe('partner import hooks', () => {
     expect(screen.getByText('rows 3')).toBeInTheDocument();
   });
 
-  it('reads the imports again when an upload gets no answer', async () => {
-    countGets('*/partner-imports', (count) => withTotal(partnerImportPageFixture, count));
-    server.use(http.post('*/partner-imports', () => HttpResponse.json({}, { status: 503 })));
+  it.each([
+    [
+      'gets no answer: it may have been saved, and have stopped, all the same',
+      () => HttpResponse.json({}, { status: 503 }),
+      /^failed$/,
+    ],
+    [
+      'is taken: a short import may stop before the list shows it running',
+      () => HttpResponse.json(partnerImportFixture, { status: 201 }),
+      /^not failed$/,
+    ],
+  ])(
+    'reads the imports and the rows waiting again when an upload %s',
+    async (_case, answer, told) => {
+      countGets('*/partner-imports', (count) => withTotal(partnerImportPageFixture, count));
+      countGets('*/partner-import-rows/pending', (count) =>
+        withTotal(partnerImportPendingRowPageFixture, count),
+      );
+      server.use(http.post('*/partner-imports', answer));
+
+      renderWithProviders(<UploadProbe />);
+      await screen.findByText('imports 1');
+      await screen.findByText('pending 1');
+      fireEvent.click(screen.getByRole('button', { name: 'upload' }));
+
+      await screen.findByText('imports 2');
+      await screen.findByText('pending 2');
+      expect(screen.getByRole('status')).toHaveTextContent(told);
+    },
+  );
+
+  it('reads nothing again when an upload is refused: no import was made', async () => {
+    const importReads = countGets('*/partner-imports', () => partnerImportPageFixture);
+    const pendingReads = countGets(
+      '*/partner-import-rows/pending',
+      () => partnerImportPendingRowPageFixture,
+    );
+    server.use(
+      http.post('*/partner-imports', () =>
+        HttpResponse.json({ code: EApiErrorCode.PartnerImportTooLarge }, { status: 413 }),
+      ),
+    );
 
     renderWithProviders(<UploadProbe />);
-    await screen.findByText('imports 1');
+    await screen.findByText(/^imports \d/);
+    await screen.findByText(/^pending \d/);
     fireEvent.click(screen.getByRole('button', { name: 'upload' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('failed');
-    await screen.findByText('imports 2');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^failed$/));
+    await act(async () => delay(50));
+    expect([importReads(), pendingReads()]).toEqual([1, 1]);
+  });
+
+  it('tells a failed upload before the imports are read again', async () => {
+    let reads = 0;
+    server.use(
+      http.get('*/partner-imports', async () => {
+        reads += 1;
+        if (reads > 1) await delay('infinite');
+        return HttpResponse.json(partnerImportPageFixture);
+      }),
+      http.post('*/partner-imports', () => HttpResponse.json({}, { status: 503 })),
+    );
+
+    renderWithProviders(<UploadProbe />);
+    await screen.findByText(/^imports \d/);
+    fireEvent.click(screen.getByRole('button', { name: 'upload' }));
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^failed$/));
+    expect(reads).toBe(2);
   });
 
   it('reads the rows of the error file afresh each time it is asked for', async () => {

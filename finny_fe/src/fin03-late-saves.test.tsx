@@ -4,11 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
-  chooseInRow,
+  bankFixture,
   fillNewPartner,
   FIN03_LEADS_AWAY,
   fin03Cells,
   partnerAliasFixtures,
+  partnerAttachmentFixtures,
+  partnerBankAccountFixture,
   partnerCodeChangeFixture,
   partnerDuplicateSuggestionFixtures,
   partnerFixture,
@@ -17,6 +19,7 @@ import {
   partnerMergeSuggestionFixture,
   partnerPageFixture,
   press,
+  pressInRow,
   refuseConsoleErrors,
   renderFin02App,
   server,
@@ -37,16 +40,24 @@ interface ILateSave extends IAppRow {
   send: () => Promise<void>;
   /** What the corner of the screen says once it went through. */
   said: string;
-  /** What it reminds of under that, for the page that no longer can. */
+  /** What it says under that: what else came of the write, or what the page would remind of. */
   reminder?: string;
 }
 
-const SAID_BY_FORM: Record<string, string> = {
-  'Thêm đối tác': 'Đã thêm đối tác NCC0001',
-  'Sửa đối tác': 'Đã lưu đối tác NCC0001',
-  'Từ chối đề xuất gộp':
+const REJECTED = {
+  said:
     'Đã ghi DT00131 và DT00125 không phải một đối tượng. ' +
     'Hệ thống sẽ không tự đề xuất cặp này nữa',
+};
+const MERGED = {
+  said: 'Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ',
+  reminder: 'Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125',
+};
+const SAID_BY_FORM: Record<string, Pick<ILateSave, 'said' | 'reminder'>> = {
+  'Thêm đối tác': { said: 'Đã thêm đối tác NCC0001' },
+  'Sửa đối tác': { said: 'Đã lưu đối tác NCC0001' },
+  'Xác nhận gộp': MERGED,
+  'Từ chối đề xuất gộp': REJECTED,
 };
 
 const { first, second } = partnerMergeSuggestionFixture;
@@ -61,10 +72,6 @@ const PARTNER = `${PARTNERS}/${partnerFixture.id}`;
 const confirmMerge = async (): Promise<void> => {
   await userEvent.type(await screen.findByLabelText(CODE_TO_CONFIRM), 'DT00131');
   await press('Xác nhận gộp');
-};
-const MERGED = {
-  said: 'Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ',
-  reminder: 'Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125',
 };
 
 /** The other request, `pcc-1`, waits for the test user too: at its last step. */
@@ -83,12 +90,32 @@ const CODE_CHANGED = {
   reminder: 'Nhớ đổi mã này bên MISA của Hoàn Long: DT00126 thành DT00200',
 };
 
+/** Row 5 of an import, which waits for a choice: every choice is answered as DT00131. */
+const WAITING_ROW = {
+  files: ['partner/use-partner-import-pending.ts'],
+  route: `${PARTNERS}/import?tab=pending`,
+  permissions: fin03Cells(EPermissionAction.Create),
+};
+
 /** Agrees in the question `title` asks. One that reads first is another dialog while it does. */
 const agree = async (title: string, answer: string): Promise<void> => {
   const button = await waitFor(() =>
     within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: answer }),
   );
   await userEvent.click(button);
+};
+
+const CONTACTS = 'DanhSachLienHe.xlsx';
+/** A partner with files, whose writes the server answers with one of them. */
+const FILES_OF_PARTNER = {
+  route: PARTNER,
+  permissions: fin03Cells(EPermissionAction.Update),
+  serve: () =>
+    server.use(
+      http.get('*/api/backend/partners/:id/attachments', () =>
+        HttpResponse.json(partnerAttachmentFixtures),
+      ),
+    ),
 };
 
 const SAVES: ILateSave[] = [
@@ -98,7 +125,7 @@ const SAVES: ILateSave[] = [
       await fill();
       await save();
     },
-    said: SAID_BY_FORM[row.name] ?? '',
+    ...(SAID_BY_FORM[row.name] ?? { said: '' }),
   })),
   {
     name: 'Dùng đối tác này',
@@ -117,6 +144,29 @@ const SAVES: ILateSave[] = [
       await press('Dùng đối tác này');
     },
     said: 'Đã dùng NCC0001. Tên Minh An được lưu làm tên gọi khác',
+  },
+  {
+    ...WAITING_ROW,
+    name: 'Dùng đối tác này, dòng chờ chọn',
+    send: async () => press('Dùng đối tác này'),
+    said: 'Đã dùng DT00131',
+  },
+  {
+    ...WAITING_ROW,
+    name: 'Không phải, thêm đối tác mới, dòng chờ chọn',
+    send: async () => press('Không phải, thêm đối tác mới'),
+    said: 'Đã thêm đối tác DT00131 từ dòng 5 của lượt nhập DanhBaDoiTac-MISA.xlsx',
+  },
+  {
+    ...WAITING_ROW,
+    name: 'Bỏ qua dòng chờ chọn',
+    send: async () => {
+      await press('Bỏ qua dòng này');
+      const dialog = within(await screen.findByRole('dialog', { name: 'Bỏ qua dòng 5?' }));
+      await userEvent.type(dialog.getByLabelText('Lý do'), 'Ngừng giao dịch');
+      await userEvent.click(dialog.getByRole('button', { name: 'Bỏ qua dòng này' }));
+    },
+    said: 'Đã bỏ qua dòng 5 của lượt nhập DanhBaDoiTac-MISA.xlsx',
   },
   {
     name: 'Thêm nhóm đối tác',
@@ -178,14 +228,6 @@ const SAVES: ILateSave[] = [
       await press('Thêm đề xuất');
     },
     said: 'Đã thêm đề xuất gộp DT00131 với DT00125. Kế toán sẽ xem và quyết',
-  },
-  {
-    name: 'Xác nhận gộp',
-    files: ['partner/use-partner-merge-decision.ts'],
-    route: MERGE,
-    permissions: fin03Cells(),
-    send: confirmMerge,
-    ...MERGED,
   },
   {
     name: 'Rút đề nghị đổi mã',
@@ -269,7 +311,7 @@ const SAVES: ILateSave[] = [
       await userEvent.click(dialog.getByRole('combobox', { name: 'Ngân hàng' }));
       await userEvent.click(await screen.findByRole('option', { name: /^Vietcombank/ }));
       await userEvent.type(dialog.getByLabelText('Số tài khoản'), '0011004567890');
-      await userEvent.type(dialog.getByLabelText('Chủ tài khoản'), 'Giấy An Phát');
+      await userEvent.type(dialog.getByLabelText('Chủ tài khoản'), 'An Phat Paper');
       await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
     },
     said: 'Đã thêm tài khoản Vietcombank, số cuối 7890',
@@ -280,18 +322,52 @@ const SAVES: ILateSave[] = [
     route: PARTNER,
     permissions: fin03Cells(EPermissionAction.Update),
     send: async () => {
-      await chooseInRow(/Vietcombank/, 'Sửa');
+      await pressInRow(/Vietcombank/, /^Sửa/);
       await agree('Sửa tài khoản', 'Lưu');
     },
     said: 'Đã lưu tài khoản Vietcombank, số cuối 7890',
   },
   {
     name: 'Ngừng dùng tài khoản',
+    files: ['partner/components/deactivate-partner-bank-account-dialog.tsx'],
+    route: PARTNER,
+    permissions: fin03Cells(EPermissionAction.Update, EPermissionAction.Delete),
+    // The page goes before the accounts could be read again: they still tell which one is next.
+    serve: () =>
+      server.use(
+        http.get('*/api/backend/partners/:id/bank-accounts', () =>
+          HttpResponse.json([
+            partnerBankAccountFixture,
+            {
+              ...partnerBankAccountFixture,
+              id: 'pba-2',
+              bank: { ...bankFixture, id: 'bk-2', shortName: 'Techcombank' },
+              accountNo: '19034567894999',
+              isDefault: false,
+            },
+          ]),
+        ),
+      ),
+    send: async () => {
+      await pressInRow(/Vietcombank/, /^Ngừng dùng/);
+      await agree('Ngừng dùng tài khoản Vietcombank, số cuối 7890?', 'Ngừng dùng');
+    },
+    said: 'Đã ngừng dùng tài khoản Vietcombank, số cuối 7890',
+    reminder: 'Tài khoản mặc định chuyển sang Techcombank, số cuối 4999',
+  },
+  {
+    name: 'Dùng lại tài khoản',
     files: ['partner/use-partner-bank-account-change.ts'],
     route: PARTNER,
     permissions: fin03Cells(EPermissionAction.Update, EPermissionAction.Delete),
-    send: async () => chooseInRow(/Vietcombank/, 'Ngừng dùng'),
-    said: 'Đã ngừng dùng tài khoản Vietcombank, số cuối 7890',
+    serve: () =>
+      server.use(
+        http.get('*/api/backend/partners/:id/bank-accounts', () =>
+          HttpResponse.json([{ ...partnerBankAccountFixture, isActive: false, isDefault: false }]),
+        ),
+      ),
+    send: async () => pressInRow(/Vietcombank/, /^Dùng lại/),
+    said: 'Đã dùng lại tài khoản Vietcombank, số cuối 7890',
   },
   {
     name: 'Xóa tài khoản',
@@ -299,7 +375,7 @@ const SAVES: ILateSave[] = [
     route: PARTNER,
     permissions: fin03Cells(EPermissionAction.Update, EPermissionAction.Delete),
     send: async () => {
-      await chooseInRow(/Vietcombank/, 'Xóa');
+      await pressInRow(/Vietcombank/, /^Xóa/);
       await agree('Xóa tài khoản Vietcombank, số cuối 7890?', 'Xóa');
     },
     said: 'Đã xóa tài khoản Vietcombank, số cuối 7890',
@@ -348,6 +424,27 @@ const SAVES: ILateSave[] = [
       await agree('Sửa thiết lập theo pháp nhân', 'Lưu');
     },
     said: 'Đã lưu thiết lập của NCC0001 tại Hoàn Long',
+  },
+  {
+    ...FILES_OF_PARTNER,
+    name: 'Sửa thông tin tệp',
+    files: ['partner/use-partner-attachment-form.ts'],
+    send: async () => {
+      await press(`Sửa thông tin tệp ${CONTACTS}`);
+      await userEvent.type(await screen.findByLabelText('Ghi chú'), 'Danh bạ người liên hệ');
+      await press('Lưu');
+    },
+    said: 'Đã lưu thông tin tệp',
+  },
+  {
+    ...FILES_OF_PARTNER,
+    name: 'Gỡ tệp',
+    files: ['partner/components/remove-partner-attachment-dialog.tsx'],
+    send: async () => {
+      await press(`Gỡ tệp ${CONTACTS}`);
+      await agree('Gỡ tệp khỏi đối tác', 'Gỡ');
+    },
+    said: 'Đã gỡ tệp khỏi đối tác',
   },
 ];
 
@@ -417,6 +514,33 @@ describe('a write of FIN-03 answered once its page was left (FIN-01 mục 6 dòn
     expect(held).toHaveLength(1);
   });
 
+  // Two files, two requests each: the sending goes on after the first one is answered.
+  it('Thêm tệp: sends every file, and tells how many went through', async () => {
+    const { held, answer } = holdWrites();
+    const { router } = renderFin02App({
+      routes,
+      route: PARTNER,
+      history: [CATALOGS],
+      permissions: fin03Cells(EPermissionAction.Update),
+    });
+    await press('Thêm tệp');
+    await userEvent.upload(screen.getByLabelText('Chọn tệp', { selector: 'input' }), [
+      new File(['a'], 'GiayPhepKD.pdf'),
+      new File(['bb'], 'HopDongKhung.pdf'),
+    ]);
+    await press('Tải lên');
+    await waitFor(() => expect(held).toHaveLength(1));
+    const page = screen.getByRole('heading', { level: 1 });
+
+    await leave(async () => router.navigate(-1));
+    await waitFor(() => expect(page).not.toBeInTheDocument());
+    answer();
+
+    await expectTold({ said: 'Đã đính kèm 2 tệp' });
+    expect(held).toHaveLength(4);
+    expect(router.state.location.pathname).toBe(CATALOGS);
+  });
+
   // The card goes once it decided, and the question with it: the user leaves without a word.
   it.each<Pick<ILateSave, 'name' | 'route' | 'serve' | 'send' | 'said' | 'reminder'>>([
     { name: 'Xác nhận gộp', route: MERGE, send: confirmMerge, ...MERGED },
@@ -429,7 +553,7 @@ describe('a write of FIN-03 answered once its page was left (FIN-01 mục 6 dòn
         await userEvent.type(screen.getByLabelText('Lý do'), 'Hai công ty khác nhau');
         await press('Từ chối đề xuất');
       },
-      said: SAID_BY_FORM['Từ chối đề xuất gộp'] ?? '',
+      ...REJECTED,
     },
     {
       name: 'Duyệt đổi mã, bước cuối',

@@ -11,6 +11,7 @@ import { getAddedAccountLock } from '../bank-account-format';
 import { usePartnerBankAccountChange } from '../use-partner-bank-account-change';
 import { usePartnerBankAccountsQuery } from '../use-partner-bank-accounts';
 import { AddPartnerBankAccountDialog } from './add-partner-bank-account-dialog';
+import { DeactivatePartnerBankAccountDialog } from './deactivate-partner-bank-account-dialog';
 import { DeletePartnerBankAccountDialog } from './delete-partner-bank-account-dialog';
 import { EditPartnerBankAccountDialog } from './edit-partner-bank-account-dialog';
 import styles from './partner-bank-account-card.module.css';
@@ -49,6 +50,7 @@ export const PartnerBankAccountCard = ({ partner, reveal }: IPartnerBankAccountC
   /** The add dialog, while open: why the account added is the default anyway, as it opened. */
   const [adding, setAdding] = useState<{ defaultLock?: TDefaultAccountLock } | null>(null);
   const [editing, setEditing] = useState<IPartnerBankAccount | null>(null);
+  const [deactivating, setDeactivating] = useState<IPartnerBankAccount | null>(null);
   const [deleting, setDeleting] = useState<IPartnerBankAccount | null>(null);
   const isReadOnly = partner.status === EPartnerStatus.Merged;
   const canAdd = !isReadOnly && canUpdate;
@@ -75,7 +77,11 @@ export const PartnerBankAccountCard = ({ partner, reveal }: IPartnerBankAccountC
       clearError();
       setEditing(account);
     },
-    onUpdate: change,
+    onChange: change,
+    onDeactivate: (account) => {
+      clearError();
+      setDeactivating(account);
+    },
     onDelete: (account) => {
       clearError();
       setDeleting(account);
@@ -121,6 +127,13 @@ export const PartnerBankAccountCard = ({ partner, reveal }: IPartnerBankAccountC
         <EditPartnerBankAccountDialog
           account={editing}
           onClose={() => setEditing(null)}
+          partner={partner}
+        />
+      ) : null}
+      {deactivating ? (
+        <DeactivatePartnerBankAccountDialog
+          account={deactivating}
+          onClose={() => setDeactivating(null)}
           partnerId={partner.id}
         />
       ) : null}

@@ -241,6 +241,54 @@ describe('partner bank accounts', () => {
       expect(await app.prisma.partnerBankAccount.count()).toBe(0);
     });
 
+    it('tells accounts of one number apart by their SWIFT codes, DEUTDEFFXXX being DEUTDEFF (QT-08)', async () => {
+      const partner = await createPartner('NCC0001', { isForeign: true });
+      const addAt = (swiftCode: string) =>
+        post(
+          accountsPath(partner),
+          foreignBody({ foreignBank: { name: 'Deutsche Bank', swiftCode } }),
+        );
+
+      const replies = [
+        await addAt('DEUTDEFF'),
+        await addAt('DEUTDEFFXXX'),
+        await addAt('COBADEFFXXX'),
+        await addAt('COBADEFF'),
+        // Another branch of the first one.
+        await addAt('DEUTDEFF500'),
+        await addAt('DEUTDEFF500'),
+      ];
+
+      const taken = [409, EApiErrorCode.PartnerBankAccountTaken];
+      const added = [201, undefined];
+      expect(replies.map(({ status, code }) => [status, code])).toEqual([
+        added,
+        taken,
+        added,
+        taken,
+        added,
+        taken,
+      ]);
+      expect(await listAccounts(partner)).toHaveLength(3);
+    });
+
+    it('keeps one account when both ways to write its SWIFT code are added at once', async () => {
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const partner = await createPartner(`NCC000${round}`, { isForeign: true });
+        const replies = await Promise.all(
+          ['DEUTDEFF', 'DEUTDEFFXXX'].map((swiftCode) =>
+            post(
+              accountsPath(partner),
+              foreignBody({ foreignBank: { name: 'Deutsche Bank', swiftCode } }),
+            ),
+          ),
+        );
+
+        expect(replies.map(({ status }) => status).toSorted((a, b) => a - b)).toEqual([201, 409]);
+        expect(await listAccounts(partner)).toHaveLength(1);
+      }
+    });
+
     it('moves the account with the bank typed in when its partner is merged', async () => {
       const kept = await createPartner('NCC0001', { isForeign: true });
       const merged = await createPartner('NCC0002', { isForeign: true });
@@ -353,6 +401,26 @@ describe('partner bank accounts', () => {
     expect(await numbersOf(partner)).toEqual(['1000000002*', '1000000001', '1000000003']);
   });
 
+  it('lists the default account, then those in use, then the others, each as they were added (UC 4.5 step 1)', async () => {
+    const partner = await createPartner('NCC0001');
+    const first = await addAccount(partner, '1000000001');
+    const second = await addAccount(partner, '1000000002');
+    await addAccount(partner, '1000000003');
+    const fourth = await addAccount(partner, '1000000004');
+    await addAccount(partner, '1000000005');
+    await patch(accountPath(partner, fourth), { isDefault: true });
+    await patch(accountPath(partner, second), { isActive: false });
+    await patch(accountPath(partner, first), { isActive: false });
+
+    expect(await numbersOf(partner)).toEqual([
+      '1000000004*',
+      '1000000003',
+      '1000000005',
+      '1000000001',
+      '1000000002',
+    ]);
+  });
+
   it('hands the flag of the default account made inactive to the active account added first, and makes no inactive account the default (QT-07 c)', async () => {
     const partner = await createPartner('NCC0001');
     const account = await addAccount(partner, '1000000001');
@@ -382,7 +450,7 @@ describe('partner bank accounts', () => {
       isActive: true,
       isDefault: true,
     });
-    expect(await numbersOf(partner)).toEqual(['1000000001*', '1000000002', '1000000003']);
+    expect(await numbersOf(partner)).toEqual(['1000000001*', '1000000003', '1000000002']);
   });
 
   it('leaves no default when no account is active, and lets the default flag be taken off (QT-07 d, QT-27.2 d)', async () => {
@@ -404,6 +472,19 @@ describe('partner bank accounts', () => {
       [unflagged, edited].map(({ data }) => savedPartnerBankAccountSchema.parse(data).isDefault),
     ).toEqual([false, false]);
     expect(await numbersOf(partner)).toEqual(['1000000001']);
+  });
+
+  it('takes the default flag off without handing it to the other account in use (UC 4.5 step 4)', async () => {
+    const partner = await createPartner('NCC0001');
+    const theDefault = await addAccount(partner, '1000000001');
+    await addAccount(partner, '1000000002');
+    const before = await numbersOf(partner);
+
+    const unflagged = await patch(accountPath(partner, theDefault), { isDefault: false });
+
+    expect(before).toEqual(['1000000001*', '1000000002']);
+    expect(unflagged.status).toBe(200);
+    expect(await numbersOf(partner)).toEqual(['1000000001', '1000000002']);
   });
 
   describe('on a partner without a default account (QT-07 e)', () => {
@@ -430,9 +511,9 @@ describe('partner bank accounts', () => {
       expect([added.isDefault, next.isDefault]).toEqual([true, false]);
       expect(await numbersOf(partner)).toEqual([
         '1000000003*',
+        '1000000004',
         '1000000001',
         '1000000002',
-        '1000000004',
       ]);
     });
 

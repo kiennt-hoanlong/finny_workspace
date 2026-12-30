@@ -1,0 +1,128 @@
+/* Card "Tệp đính kèm" of design 4.3 (Figma 3426:1085198): the name takes what the other columns
+   leave: 160, 100, 100, 200, 110 and 200px. */
+.grid {
+  composes: grid from './partner-card-rows.module.css';
+}
+
+.category {
+  width: 10rem;
+}
+
+.note,
+.size {
+  width: 6.25rem;
+}
+
+.upload {
+  width: 12.5rem;
+}
+
+.retention {
+  width: 6.875rem;
+}
+
+.actionsColumn {
+  width: 12.5rem;
+}
+
+/* The icons keep the row as low as one without them. */
+.grid .actions {
+  padding-block: 0;
+  vertical-align: middle;
+}
+
+/* 12px and 16px around the boxes of a row being edited, on the grey of the header row. */
+.grid .editing {
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+}
+
+.editing,
+.grid tr:hover > .editing {
+  background: var(--mindra-table-header);
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-1);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* The name is a link to the eye: it opens the file. */
+.open {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mindra-primary);
+  overflow-wrap: anywhere;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open:hover {
+  text-decoration: underline;
+}
+
+.open:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* "Đang gắn với 3 bản ghi": a label that can be pressed. */
+.records {
+  padding: var(--mindra-space-0-5) var(--mindra-space-1-5);
+  border: 0;
+  border-radius: var(--mindra-radius-sm);
+  background: var(--mindra-secondary);
+  color: var(--mindra-secondary-foreground);
+  cursor: pointer;
+}
+
+.records:hover {
+  text-decoration: underline;
+}
+
+.open:focus-visible,
+.records:focus-visible {
+  outline: 3px solid color-mix(in oklch, var(--mindra-ring) 50%, transparent);
+  outline-offset: 1px;
+}
+
+.buttons {
+  display: flex;
+  flex: none;
+  gap: var(--mindra-space-1-5);
+}
+
+/* The file leaves the partner: red, as the other removals of the page are. */
+.remove {
+  color: var(--mindra-destructive);
+}
+
+/* Tablet and phone (not drawn): an item per file, what the columns hold on lines under its name. */
+.list {
+  composes: list from './partner-card-rows.module.css';
+}
+
+.item {
+  composes: item from './partner-card-rows.module.css';
+  display: flex;
+  gap: var(--mindra-space-2);
+  align-items: flex-start;
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+}
+
+.text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  min-width: 0;
+}
+
+.details {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+  overflow-wrap: anywhere;
+}

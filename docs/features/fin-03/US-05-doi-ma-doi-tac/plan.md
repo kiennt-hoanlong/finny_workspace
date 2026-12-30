@@ -15,6 +15,7 @@
 | 11 | Nút, hộp hỏi "Rút đề nghị" thay "Rút yêu cầu", và câu "Đã rút đề nghị đổi mã ..." ở góc màn hình khi rút xong (TASK-1380, BA-Q-103; trước đó màn hình không báo gì sau khi rút) | H14, R14 | `finny_fe/src/features/partner/use-partner-code-change-commands.ts`, `partner.json` của mọi ngôn ngữ |
 | 12 | Người duyệt bước Tổng giám đốc khi không còn ai khác (4g), bước Kế toán trưởng chuyển đi cả khi Tổng giám đốc gửi, dấu cho báo cáo ngoại lệ (TASK-1298, phần máy chủ) | E04, E18 đến E24, R17, R18 | `partner-code-change.rules.ts`, `partner-code-changes.service.ts`, `partner-code-change-reminders.service.ts` |
 | 13 | Màn hình theo đặc tả v0.4.0 (TASK-1298): câu 4d, 6b, 6c, câu mã đã bị dùng nêu mã, câu MSG-CHUNG-09; đường dẫn `:id/change-code` mở thẳng hộp "Đổi mã", đối tác Đã gộp thì hiện câu 3e; người rời trang khi đang duyệt hay rút vẫn nghe kết quả, kèm lời nhắc MISA; lỗi hiện ngay, duyệt xong mà mất trả lời thì vẫn ra kết quả; đang gửi một lệnh thì khóa các lệnh khác | E25 đến E33, R06, R12 | `packages/shared/src/partner-code-change.ts` (`isKeptOffCeoStep`), `finny_fe/src/features/partner/code-change-format.ts`, `use-partner-code-change-action.ts`, `use-partner-code-change-commands.ts`, `use-partner-toast.ts`, `components/partner-code-change-notices.tsx`, `components/partner-merged-notice.tsx`, `finny_fe/src/pages/change-partner-code-page.tsx`, `finny_fe/src/partner-routes.tsx` |
+| 14 | Lấy lại mã của đối tác đã gộp vào nó, cả mã cũ của nó (TASK-1297, K-18 việc 1) | R03 | migration `20261230120000_fin03_code_of_a_merged_partner`, `partner-codes.ts`, `partner-search.service.ts`, `partners.service.ts` |
 
 ## Quyết định kỹ thuật
 
@@ -30,6 +31,7 @@
 - **Nhắc (Q22)**: mỗi "Số ngày nhắc lại" của công ty của yêu cầu (FIN-02, mặc định 5), tính theo ngày lịch giờ Việt Nam; sau hai lần nhắc, bước Kế toán trưởng chuyển sang Tổng giám đốc; vẫn nhắc Tổng giám đốc; tin qua email, đường dẫn cần `WEB_APP_URL`. Bước đang không có ai duyệt được thì không ghi lời nhắc nào, nên người vừa được giao vai trò được nhắc ở lần chạy 08:00 kế tiếp với tổng số ngày bước đã chờ, rồi mỗi "Số ngày nhắc lại" một lần (TASK-1298).
 - **Tổng giám đốc gửi thì bước Kế toán trưởng cũng chuyển sau hai lần nhắc** (QT-24.3 e, TASK-1298): bước Tổng giám đốc khi đó không bỏ qua nữa mà sang Tổng giám đốc khác, hết người khác thì về người gửi. Trước đó (`f1f3859`) bước này được nhắc tiếp vì đặc tả cũ chưa nói. Công ty ngừng hoạt động thì không nhắc; việc nhắc lỡ nhiều ngày chỉ gửi một lời nhắc (`f1f3859`).
 - **Mã cũ thuộc đối tác (QT-01)**: tìm theo mã cũ vẫn ra đối tác; không đối tác nào khác lấy được, kể cả khi thêm mới; lần duyệt cuối kiểm lại mã mới còn trống (`d14fcce`).
+- **Mã của đối tác đã gộp thuộc về đối tác giữ lại (QT-01 ngoại lệ thứ nhất, TASK-1297)**: `findTakenPartnerCodes` coi mã đang mang và mã cũ của các đối tác đã gộp vào nó là của chính nó. Hai đối tác khi đó mang chung một mã, nên unique index của `partners.code` chỉ tính các đối tác chưa gộp (`status <> 'MERGED'`); không ai khác lấy được mã của đối tác Đã gộp là do bước kiểm trong giao dịch serializable. Ô tìm bỏ đối tác Đã gộp khi mã của nó đã về đối tác giữ lại, trừ khi danh sách đang lọc Đã gộp.
 - **Thông báo kiểm soát gửi mọi Tổng giám đốc đang hoạt động, mỗi người một tin, kể cả người duyệt, chỉ khi mã có hiệu lực (Q24)**.
 - **Tin nhắc đổi mã bên MISA (QT-25 d, e)**: gửi người gửi và Kế toán trưởng của từng công ty cần nhắc, chọn theo FIN-04 QT-44; mỗi người một tin, không nhắc lại. Người gửi đã bị khóa không nhận tin nào, kể cả tin bị từ chối (QT-24.1 e).
 - **Nhật ký (Q25)**: duyệt ghi `APPROVE`, từ chối và rút ghi `UPDATE`; lần chuyển bước trong lúc chờ, sau hai lần nhắc hay vì người giữ vai trò thay đổi, ghi với nguồn là việc theo lịch. Chuyển ngay lúc gửi hoặc ngay khi bước trước vừa được duyệt thì không có dòng nhật ký, chỉ có lượt ở `partner_code_change_turns`.
@@ -46,6 +48,5 @@
 
 - Nghiệm thu trên dev (TASK-1129); tin gửi email thật chưa kiểm ở máy.
 - Câu tin nêu vai trò người duyệt và cách đếm mốc ngày nhắc của đặc tả v0.4.0: TASK-1301.
-- Lấy lại mã của đối tác đã gộp vào nó (UC 4.10 bước 3a, Q19).
 - Test thêm ngày 2026-12-11 (`364d919`): tin báo người gửi khi Kế toán trưởng hay Tổng giám đốc từ chối (4a, 5a); mã của đối tác đã xóa, mã dài quá 30 ký tự và mã của đối tác đã gộp ở lệnh đổi mã (R02, R03).
 - Tin Lark khi nối FIN-04; sổ chi tiết in theo mã tại thời điểm ghi (FIN-13).

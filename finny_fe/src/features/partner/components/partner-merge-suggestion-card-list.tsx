@@ -5,7 +5,7 @@ import { formatVnDate } from '@/lib';
 import { cn } from '@mindra-ui';
 
 import { getPartnerMergeSuggestionPath } from '../config';
-import { formatPartnerLabel, formatPartnerMergeBasis } from '../format';
+import { formatPartnerLabel, formatPartnerMergeSignals } from '../format';
 import styles from './partner-merge-suggestion-card-list.module.css';
 import { PartnerMergeSuggestionStatusBadge } from './partner-merge-suggestion-status-badge';
 
@@ -26,8 +26,12 @@ const PartnerMergeSuggestionCard = ({
   suggestion: IPartnerMergeSuggestionSummary;
 }) => {
   const { t } = useTranslation('partner');
-  const basis = formatPartnerMergeBasis(suggestion, t);
-  const createdAt = formatVnDate(new Date(suggestion.createdAt));
+  const summary = [
+    formatPartnerMergeSignals(suggestion, t),
+    formatVnDate(new Date(suggestion.createdAt)),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <li className={styles.item}>
@@ -41,9 +45,7 @@ const PartnerMergeSuggestionCard = ({
         <p className={cn(styles.line, 'mindra-text-sm-regular')}>
           {formatPartnerLabel(suggestion.second)}
         </p>
-        <p className={cn(styles.line, styles.summary, 'mindra-text-xs-regular')}>
-          {basis} · {createdAt}
-        </p>
+        <p className={cn(styles.line, styles.summary, 'mindra-text-xs-regular')}>{summary}</p>
       </div>
       <PartnerMergeSuggestionStatusBadge status={suggestion.status} />
     </li>

@@ -3,7 +3,7 @@ import {
   EPartnerImportRowReason,
   EPartnerImportSource,
   EPartnerImportStatus,
-  parsePartnerImportFlag,
+  parseWaitingPartnerImportFlag,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CREDIT_DAYS_MAX,
   PARTNER_GROUPS_MAX,
@@ -17,8 +17,10 @@ import {
   getPartnerImportColumnLabelKey,
   getPartnerImportColumnMaxLength,
   PARTNER_IMPORT_MAX_FILE_MEGABYTES,
+  toMegabytes,
 } from './import-columns';
 import { isPartnerImportRunning } from './queries';
+import { getCreditDaysMessage, PAYABLE_DAYS, RECEIVABLE_DAYS } from './schemas';
 
 import type {
   IPartnerDuplicateSuggestion,
@@ -42,6 +44,23 @@ export const getPartnerImportName = ({
   externalSystem,
 }: Pick<IPartnerImport, 'source' | 'fileName' | 'externalSystem'>): string =>
   (source === EPartnerImportSource.Excel ? fileName : externalSystem) ?? '';
+
+/** How many rows an import has, and how many of them ended with each result. */
+type TPartnerImportCount =
+  'totalRows' | 'importedCount' | 'errorCount' | 'skippedCount' | 'pendingCount';
+
+/**
+ * A count in the list of imports (design 4.6, step 24): "—" while the import runs, as rows are still
+ * to be read. How many it has is known from the start.
+ */
+export const formatPartnerImportCount = (
+  run: IPartnerImport,
+  count: TPartnerImportCount,
+  t: TTranslate,
+): string =>
+  count !== 'totalRows' && isPartnerImportRunning(run)
+    ? t('companySetting.none')
+    : formatVnNumber(run[count], 0);
 
 /**
  * The limits of a file, for the sentences that name them. The type is left to inference: `t`
@@ -67,13 +86,42 @@ export const hasPartnerImportErrorFile = (
   !isPartnerImportRunning(run) &&
   (run.errorCount > 0 || run.status === EPartnerImportStatus.Failed);
 
-/** Why a file was not sent (UC 4.6, 2a to 2c), naming the file or the cell when one is the cause. */
+/**
+ * Whether the import left rows to look at: in error, skipped or awaiting a choice. One that wrote every
+ * row has none, so neither their list nor its filter shows (Figma 3466:563650). A failed one keeps
+ * both: it counts the rows it read, and never read the others.
+ */
+export const hasPartnerImportRowsLeft = ({
+  status,
+  errorCount,
+  skippedCount,
+  pendingCount,
+}: Pick<IPartnerImport, 'status' | 'errorCount' | 'skippedCount' | 'pendingCount'>): boolean =>
+  status !== EPartnerImportStatus.Completed || errorCount + skippedCount + pendingCount > 0;
+
+/** "6" or "5,3". Rounded up: a file just over the limit does not read as the limit itself. */
+const formatMegabytes = (bytes: number): string =>
+  formatVnNumber(Math.ceil(toMegabytes(bytes) * 10) / 10, 1, 0);
+
+/** Why a file was not sent (UC 4.6, 2a to 2c), naming what in the file is the cause. */
 export const formatPartnerImportFileProblem = (
   failure: TPartnerImportFileFailure,
   t: TTranslate,
 ): string => {
   if (failure.problem === 'wrongType')
     return t('import.upload.problem.wrongType', { name: failure.fileName });
+  if (failure.problem === 'tooManyRows') {
+    return t('import.upload.problem.tooManyRows', {
+      rows: formatVnNumber(failure.rows, 0),
+      max: formatVnNumber(PARTNER_IMPORT_MAX_ROWS, 0),
+    });
+  }
+  if (failure.problem === 'tooHeavy') {
+    return t('import.upload.problem.tooHeavy', {
+      megabytes: formatMegabytes(failure.bytes),
+      max: PARTNER_IMPORT_MAX_FILE_MEGABYTES,
+    });
+  }
   if (failure.problem === 'numberCell') {
     return t('import.upload.problem.numberCell', {
       cell: failure.cell,
@@ -93,12 +141,42 @@ export const formatPartnerImportFileProblem = (
 const isPickedColumn = (column: EPartnerImportColumn | null): boolean =>
   column === EPartnerImportColumn.Kind || column === EPartnerImportColumn.BankShortName;
 
+/** The columns whose wrong values all read the same: as the form words them, or UC 4.6 step 1. */
+const INVALID_VALUE_TEXTS: Partial<Record<EPartnerImportColumn, string>> = {
+  [EPartnerImportColumn.Code]: 'form.error.codeFormat',
+  [EPartnerImportColumn.Kind]: 'import.rows.invalid.kind',
+  [EPartnerImportColumn.IsForeign]: 'import.rows.invalid.flag',
+  [EPartnerImportColumn.IsCustomer]: 'import.rows.invalid.flag',
+  [EPartnerImportColumn.IsSupplier]: 'import.rows.invalid.flag',
+  [EPartnerImportColumn.Email]: 'common:validation.email',
+  [EPartnerImportColumn.IdentityNo]: 'form.error.identityNoFormat',
+};
+
+/**
+ * The sentence for a value its column cannot take. A number of days is read again to tell one
+ * below zero from one with a fraction (UC 4.2 5d). Without a sentence of its own, the column is
+ * named and the guide sheet says the rest.
+ */
+const getInvalidValueTextKey = (
+  column: EPartnerImportColumn | null,
+  cells: IPartnerImportRow['cells'],
+): string => {
+  const anyText = `import.rows.reason.${EPartnerImportRowReason.InvalidValue}`;
+  if (!column) return anyText;
+  const text = cells[column]?.trim() ?? '';
+  if (column === EPartnerImportColumn.ReceivableCreditDays)
+    return getCreditDaysMessage(text, RECEIVABLE_DAYS) ?? anyText;
+  if (column === EPartnerImportColumn.PayableCreditDays)
+    return getCreditDaysMessage(text, PAYABLE_DAYS) ?? anyText;
+  return INVALID_VALUE_TEXTS[column] ?? anyText;
+};
+
 /**
  * Why a row was not imported, as the sentence the use case gives (UC 4.6 step 4). A row a failed
  * import never reached has no reason of its own and says so.
  */
 export const formatPartnerImportReason = (
-  { result, reason }: Pick<IPartnerImportRow, 'result' | 'reason'>,
+  { result, reason, cells }: Pick<IPartnerImportRow, 'result' | 'reason' | 'cells'>,
   t: TTranslate,
 ): string => {
   if (!reason) return result ? '' : t('import.rows.reason.NOT_PROCESSED');
@@ -109,6 +187,11 @@ export const formatPartnerImportReason = (
     return t('import.rows.tooLong', { column, max: formatVnNumber(maxLength, 0) });
   if (reason.code === EPartnerImportRowReason.Required && isPickedColumn(reason.column))
     return t('import.rows.notPicked', { column });
+  if (reason.code === EPartnerImportRowReason.InvalidValue)
+    return t(getInvalidValueTextKey(reason.column, cells), {
+      column,
+      max: PARTNER_CREDIT_DAYS_MAX,
+    });
   return t(`import.rows.reason.${reason.code}`, {
     column,
     value: reason.value ?? '',
@@ -182,8 +265,8 @@ export const formatPartnerImportPendingMeta = (
       })
     : '';
   const roles = [
-    parsePartnerImportFlag(cells.isCustomer) ? t('role.customer') : '',
-    parsePartnerImportFlag(cells.isSupplier) ? t('role.supplier') : '',
+    parseWaitingPartnerImportFlag(cells.isCustomer) ? t('role.customer') : '',
+    parseWaitingPartnerImportFlag(cells.isSupplier) ? t('role.supplier') : '',
   ].filter(Boolean);
   return [code, roles.join(', ')].filter(Boolean).join(' · ');
 };

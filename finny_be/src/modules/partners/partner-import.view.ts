@@ -12,14 +12,13 @@ import {
   IPartnerImportRow,
   maskPartnerNumber,
   normalizePartnerCode,
-  parsePartnerImportKind,
   TPartnerImportCells,
   TPartnerImportRef,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { findTakenPartnerCodes } from './partner-codes';
 import { IStoredSuggestion } from './partner-duplicates';
-import { LIVE_PARTNER } from './partner-scope';
+import { findPersonalNumbers, maskPersonalNumbers } from './partner-import-numbers';
 
 /** The views below before they are written as JSON, where the dates become strings. */
 export interface IPartnerImportView extends Omit<IPartnerImport, 'createdAt'> {
@@ -141,27 +140,6 @@ export const toStoredSuggestions = (value: Prisma.JsonValue): IStoredSuggestion[
   return suggestions;
 };
 
-/** QT-34 a: an individual's numbers, which a row shows masked but to who uploaded the file. */
-const MASKED_COLUMNS = [
-  EPartnerImportColumn.TaxCode,
-  EPartnerImportColumn.IdentityNo,
-  EPartnerImportColumn.BankAccountNo,
-] as const;
-
-const maskCells = (cells: TPartnerImportCells): TPartnerImportCells => {
-  if (parsePartnerImportKind(cells[EPartnerImportColumn.Kind]) !== EPartnerKind.Individual) {
-    return cells;
-  }
-  const masked = { ...cells };
-  for (const column of MASKED_COLUMNS) {
-    const text = masked[column];
-    if (text !== undefined) {
-      masked[column] = maskPartnerNumber(text);
-    }
-  }
-  return masked;
-};
-
 const DUPLICATE_CANDIDATE_SELECT = {
   ...CODED_REF_SELECT,
   taxCode: true,
@@ -170,6 +148,7 @@ const DUPLICATE_CANDIDATE_SELECT = {
   kind: true,
   internalCompanyId: true,
   mergedIntoId: true,
+  deletedAt: true,
 } as const satisfies Prisma.PartnerSelect;
 
 type TDuplicateCandidate = Prisma.PartnerGetPayload<{ select: typeof DUPLICATE_CANDIDATE_SELECT }>;
@@ -179,8 +158,9 @@ export class SuggestionReader {
   private constructor(private readonly partners: ReadonlyMap<string, TDuplicateCandidate>) {}
 
   /**
-   * Reads the partners the suggestions name, and those they were merged into since the rows were
-   * checked: a merge moves a partner's rows to the partner kept, so that one is shown (QT-21 f).
+   * Reads the partners the suggestions name, the merged ones they were matched by included, and
+   * those they were merged into since the rows were checked: a merge moves a partner's rows to the
+   * partner kept, so that one is shown, with the merged one it stands for (QT-21 f).
    */
   static load(
     db: Prisma.TransactionClient,
@@ -197,10 +177,16 @@ export class SuggestionReader {
     db: Prisma.TransactionClient,
     lists: readonly (readonly IStoredSuggestion[])[],
   ): Promise<SuggestionReader> {
-    const ids = new Set(lists.flatMap((list) => list.map(({ partnerId }) => partnerId)));
-    // A partner deleted since the row was checked is no longer offered.
+    const ids = new Set(
+      lists
+        .flat()
+        .flatMap(({ partnerId, matchedMergedId }) =>
+          matchedMergedId === null ? [partnerId] : [partnerId, matchedMergedId],
+        ),
+    );
+    // One deleted since is read too: the row still holds the number it matched (`individualSignals`).
     const found = await db.partner.findMany({
-      where: { id: { in: [...ids] }, ...LIVE_PARTNER },
+      where: { id: { in: [...ids] } },
       select: DUPLICATE_CANDIDATE_SELECT,
     });
     const keptIds = found.flatMap(({ mergedIntoId }) =>
@@ -228,7 +214,8 @@ export class SuggestionReader {
       const partner = suggested?.mergedIntoId
         ? this.partners.get(suggested.mergedIntoId)
         : suggested;
-      if (!suggested || !partner) {
+      // A partner deleted since the row was checked is no longer offered.
+      if (!suggested || suggested.deletedAt !== null || !partner) {
         continue;
       }
       const mergedId = matchedMergedId ?? (partner === suggested ? null : suggested.id);
@@ -256,6 +243,20 @@ export class SuggestionReader {
     return [...shown.values()];
   }
 
+  /** The signals by which the suggestions a row keeps match an individual, deleted since or not. */
+  individualSignals(value: Prisma.JsonValue): Set<EPartnerDuplicateSignal> {
+    const isIndividual = (id: string | null): boolean =>
+      id !== null && this.partners.get(id)?.kind === EPartnerKind.Individual;
+    return new Set(
+      toStoredSuggestions(value)
+        .filter(
+          ({ partnerId, matchedMergedId }) =>
+            isIndividual(partnerId) || isIndividual(matchedMergedId),
+        )
+        .flatMap(({ signals }) => signals),
+    );
+  }
+
   /** The ids of the partners a row's suggestions show now: what "Dùng đối tác này" may pick. */
   shownIds(value: Prisma.JsonValue): string[] {
     return this.read(value).map(({ partner }) => partner.id);
@@ -275,53 +276,72 @@ const toAccountNote = ({
 };
 
 /**
- * A row of an import. With `masksCells`, an individual's numbers come masked (QT-34 a, b): the
- * "Dòng chờ chọn" tab shows them so to everyone, the other routes to all but who uploaded the file.
+ * How rows of an import are shown, with what that takes read once for them all: the partners they
+ * may duplicate and, with `masksCells`, the numbers of a person they hold. Those come masked (QT-34
+ * a, b): the "Dòng chờ chọn" tab shows them so to everyone, the other lists to all but who uploaded
+ * the file, the error file to all but them and who may edit partners.
  */
-export const toPartnerImportRowView = (
-  row: TPartnerImportRowRecord,
-  suggestions: SuggestionReader,
+export const loadPartnerImportRowView = async (
+  db: Prisma.TransactionClient,
+  rows: readonly TPartnerImportRowRecord[],
   masksCells: boolean,
-): IPartnerImportRow => {
-  const reasonCode = oneOf(EPartnerImportRowReason, row.reasonCode);
-  const cells = toImportCells(row.cells);
-  return {
-    id: row.id,
-    importId: row.importId,
-    rowNumber: row.rowNumber,
-    result: row.result,
-    reason:
-      reasonCode === null
-        ? null
-        : {
-            code: reasonCode,
-            column: oneOf(EPartnerImportColumn, row.reasonColumn),
-            value: row.reasonValue,
-          },
-    cells: masksCells ? maskCells(cells) : cells,
-    partner: row.partner,
-    isCodeAssigned: row.isCodeAssigned,
-    accountNote: toAccountNote(row),
-    suggestions:
-      row.result === EPartnerImportRowResult.Pending ? suggestions.read(row.suggestions) : [],
+): Promise<(row: TPartnerImportRowRecord) => IPartnerImportRow> => {
+  const suggestions = await SuggestionReader.load(db, rows);
+  const personalNumbers = masksCells
+    ? await findPersonalNumbers(
+        db,
+        rows.map(({ cells }) => toImportCells(cells)),
+      )
+    : null;
+  return (row) => {
+    const reasonCode = oneOf(EPartnerImportRowReason, row.reasonCode);
+    const cells = toImportCells(row.cells);
+    return {
+      id: row.id,
+      importId: row.importId,
+      rowNumber: row.rowNumber,
+      result: row.result,
+      reason:
+        reasonCode === null
+          ? null
+          : {
+              code: reasonCode,
+              column: oneOf(EPartnerImportColumn, row.reasonColumn),
+              value: row.reasonValue,
+            },
+      cells:
+        personalNumbers === null
+          ? cells
+          : maskPersonalNumbers(
+              cells,
+              personalNumbers,
+              // Read whatever the result of the row: once decided, it keeps what it matched.
+              suggestions.individualSignals(row.suggestions),
+            ),
+      partner: row.partner,
+      isCodeAssigned: row.isCodeAssigned,
+      accountNote: toAccountNote(row),
+      suggestions:
+        row.result === EPartnerImportRowResult.Pending ? suggestions.read(row.suggestions) : [],
+    };
   };
 };
 
 /**
  * The rows of the "Dòng chờ chọn" tab, with the partners they may duplicate and the codes taken
- * as the directory is now. An individual's numbers come masked (QT-34 a).
+ * as the directory is now. A person's numbers come masked (QT-34 a).
  */
 export const loadPartnerImportPendingRowViews = async (
   db: Prisma.TransactionClient,
   rows: (TPartnerImportRowRecord & { import: IPartnerImportRefView })[],
 ): Promise<IPartnerImportPendingRowView[]> => {
-  const suggestions = await SuggestionReader.load(db, rows);
+  const toView = await loadPartnerImportRowView(db, rows, true);
   const codes = new Map(rows.map(({ id, cells }) => [id, getImportCode(toImportCells(cells))]));
   const takenCodes = await findTakenPartnerCodes(db, [...codes.values()]);
   return rows.map((row) => {
     const code = codes.get(row.id) ?? '';
     return {
-      ...toPartnerImportRowView(row, suggestions, true),
+      ...toView(row),
       import: row.import,
       takenCode: takenCodes.has(code) ? code : null,
     };

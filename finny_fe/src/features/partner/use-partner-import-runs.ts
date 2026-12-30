@@ -84,6 +84,7 @@ export const usePartnerImportRunRows = (run: IPartnerImport) => {
     ...toPartnerImportRowQuery(params.result),
   });
   const assigned = usePartnerImportAssignedCodesQuery(run, {
+    page: params.assignedPage,
     limit: PARTNER_IMPORT_MAX_PAGE_SIZE,
   });
   const accountNotes = usePartnerImportAccountNotesQuery(run, {
@@ -94,11 +95,15 @@ export const usePartnerImportRunRows = (run: IPartnerImport) => {
   const setRowsPage = (page: number) => {
     void setParams({ run: run.id, rowsPage: page });
   };
+  const setAssignedPage = (page: number) => {
+    void setParams({ run: run.id, assignedPage: page });
+  };
   const setAccountNotesPage = (page: number) => {
     void setParams({ run: run.id, accountsPage: page });
   };
 
   usePageWithinRange(rows, setRowsPage);
+  usePageWithinRange(assigned, setAssignedPage);
   usePageWithinRange(accountNotes, setAccountNotesPage);
 
   return {
@@ -110,6 +115,7 @@ export const usePartnerImportRunRows = (run: IPartnerImport) => {
     isPastLast: isPastLastPage(rows.data?.meta),
     setRowsPage,
     assigned,
+    setAssignedPage,
     accountNotes,
     setAccountNotesPage,
   };

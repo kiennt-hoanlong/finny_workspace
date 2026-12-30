@@ -7,10 +7,20 @@ import type { TFunction } from 'i18next';
 
 /**
  * What was asked of a partner: MSG-CHUNG-05 names it when the partner is already merged. `change`:
- * something that belongs to the partner, changed from a menu rather than by "Lưu".
+ * something that belongs to the partner, changed from a menu rather than by "Lưu". Its files have
+ * words of their own (FIN-21 UC-05 E9, E10; UC-07 E1).
  */
 export type TPartnerCommand =
-  'save' | 'change' | 'activate' | 'deactivate' | 'delete' | 'changeCode' | 'use';
+  | 'save'
+  | 'change'
+  | 'activate'
+  | 'deactivate'
+  | 'delete'
+  | 'changeCode'
+  | 'use'
+  | 'addFile'
+  | 'editFile'
+  | 'removeFile';
 
 /** MSG-CHUNG-05: the partner was merged meanwhile, and the partner kept is where to do it now. */
 const findMergedText = (
@@ -48,7 +58,9 @@ export const getPartnerErrorText = (
     return tCommon('error.changedSinceRead');
   }
   // MSG-CHUNG-34 is about what was typed and about "Lưu".
-  if (command === 'save' && isSaveLost(error)) return tCommon('error.notSaved');
+  if ((command === 'save' || command === 'editFile') && isSaveLost(error)) {
+    return tCommon('error.notSaved');
+  }
   const { key, code } = getErrorTextWithCode(error);
   // UC 4.8 4a: the deletion itself failed, and the server undid it whole. Not said after a timeout,
   // when the partner may well be gone.

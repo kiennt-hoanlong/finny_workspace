@@ -1,19 +1,29 @@
 import {
+  EFileRecordKind,
   EPartnerAliasSource,
   EPartnerCodeChangeStatus,
+  EPartnerDuplicateSignal,
   EPartnerHistoryAct,
   EPartnerHistoryField,
   EPartnerHistorySubject,
+  EPartnerMergeSuggestionOrigin,
   EPartnerSource,
+  ERecordFileCategory,
 } from '@finny/shared';
+
+import { partnerMergeSuggestionFixture } from './partner-merge-fixtures';
 
 import type {
   IPartnerAlias,
+  IPartnerAttachment,
   IPartnerCodeChangeSummary,
   IPartnerHistoryChange,
   IPartnerHistoryEntry,
+  IPartnerMerge,
+  IPartnerMergeSnapshot,
   IPartnerOldCode,
   IPartnerProvenance,
+  IUploadedPartnerFile,
   IUserRef,
 } from '@finny/shared';
 
@@ -88,6 +98,65 @@ export const partnerCodeChangeSummaryFixtures: IPartnerCodeChangeSummary[] = [
     status: EPartnerCodeChangeStatus.Approved,
   },
 ];
+
+const ctyMinhAn = partnerMergeSuggestionFixture.first.partner;
+const vatTuMinhAn = { id: 'pt-125', code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' };
+
+/**
+ * "Lịch sử gộp" of DT00125, newest first: the merge drawn (Figma 3426:1085199), then one of a pair a
+ * user put together that shared nothing, whose identities differed.
+ */
+export const partnerMergeFixtures: IPartnerMerge[] = [
+  {
+    id: 'pms-1',
+    mergedAt: '2027-01-12T03:00:00.000Z',
+    merged: { id: ctyMinhAn.id, code: ctyMinhAn.code, name: ctyMinhAn.name },
+    kept: vatTuMinhAn,
+    signals: [EPartnerDuplicateSignal.TaxCode, EPartnerDuplicateSignal.SimilarName],
+    sharesInternalCompany: false,
+    origin: EPartnerMergeSuggestionOrigin.SystemScan,
+    confirmedBy: chiefAccountant,
+    verificationNote: null,
+    movedVoucherCount: 2,
+  },
+  {
+    id: 'pms-0',
+    mergedAt: '2027-01-09T07:30:00.000Z',
+    merged: { id: 'pt-119', code: 'DT00119', name: 'Vật tư MA' },
+    kept: vatTuMinhAn,
+    signals: [],
+    sharesInternalCompany: false,
+    origin: EPartnerMergeSuggestionOrigin.UserSuggested,
+    confirmedBy: accountant,
+    verificationNote: 'Đã gọi điện xác minh hai mã là một công ty',
+    movedVoucherCount: 0,
+  },
+];
+
+/** "Xem bản chụp" of the merge drawn (Figma 3426:1090778). */
+export const partnerMergeSnapshotFixture: IPartnerMergeSnapshot = {
+  partner: ctyMinhAn,
+  bankAccounts: [],
+  vouchers: [
+    {
+      id: 'je-21',
+      voucherType: 'Phiếu kế toán',
+      number: 'BT-2027-00021',
+      postingDate: '2027-01-11',
+      amount: 20_000_000,
+      companyName: 'Hoàn Long',
+    },
+    {
+      id: 'je-22',
+      voucherType: null,
+      number: null,
+      postingDate: '2027-01-11',
+      amount: 24_000_000,
+      companyName: 'Hoàn Long',
+    },
+  ],
+  unlistedVoucherCount: 0,
+};
 
 /** A field that changed. */
 export const composePartnerHistoryChange = (
@@ -166,3 +235,59 @@ export const partnerHistoryFixtures: IPartnerHistoryEntry[] = [
     ],
   }),
 ];
+
+/**
+ * "Tệp đính kèm" as FIN-21 draws it (Figma 3358:120589): a contract other records hold too, and a
+ * licence with nothing said of it.
+ */
+export const partnerAttachmentFixtures: IPartnerAttachment[] = [
+  {
+    id: 'pat-1',
+    fileName: 'HopDongKhung-MinhAn.pdf',
+    sizeBytes: 1_258_291,
+    category: ERecordFileCategory.Contract,
+    note: 'Hợp đồng khung mua vật tư năm 2027',
+    uploadedBy: chiefAccountant,
+    uploadedAt: '2027-01-05T02:20:00.000Z',
+    recordCount: 3,
+    updatedAt: '2027-01-05T02:20:00.000Z',
+  },
+  {
+    id: 'pat-2',
+    fileName: 'DanhSachLienHe.xlsx',
+    sizeBytes: 430_080,
+    category: null,
+    note: null,
+    uploadedBy: accountant,
+    uploadedAt: '2027-01-06T08:00:00.000Z',
+    recordCount: 1,
+    updatedAt: '2027-01-06T08:00:00.000Z',
+  },
+];
+
+/** What `POST /partners/attachments/upload` answers for a file the store did not have. */
+export const uploadedPartnerFileFixture: IUploadedPartnerFile = {
+  storedFileId: 'f-new',
+  fileName: 'GiayPhepKD-MinhAn.pdf',
+  byteSize: 420,
+  duplicateOf: null,
+};
+
+/** The same, for a file of the content of one an entry holds (FIN-21 UC-05 A2). */
+export const duplicatePartnerFileFixture: IUploadedPartnerFile = {
+  ...uploadedPartnerFileFixture,
+  duplicateOf: {
+    storedFileId: 'f-old',
+    fileName: 'HD-0001234.pdf',
+    uploadedAt: '2027-01-06T01:12:00.000Z',
+    records: [
+      {
+        kind: EFileRecordKind.JournalEntry,
+        id: 'je-12',
+        number: 'BT-2027-00012',
+        postingDate: '2027-01-06',
+        companyName: 'Hoàn Long',
+      },
+    ],
+  },
+};

@@ -149,7 +149,8 @@
   "source": {
     "MANUAL": "Nhập tay",
     "EXCEL": "Nhập Excel",
-    "QUICK_CREATE": "Tạo nhanh"
+    "QUICK_CREATE": "Tạo nhanh",
+    "SEEDED": "Nạp sẵn"
   },
   "field": {
     "code": "Mã đối tác",
@@ -187,7 +188,10 @@
       "deactivate": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không ngừng dùng được. Hãy làm việc này ở đối tác giữ lại {{kept}}",
       "delete": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không xóa được. Hãy làm việc này ở đối tác giữ lại {{kept}}",
       "changeCode": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không đổi mã được. Hãy làm việc này ở đối tác giữ lại {{kept}}",
-      "use": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không dùng được. Hãy dùng đối tác giữ lại {{kept}}"
+      "use": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không dùng được. Hãy dùng đối tác giữ lại {{kept}}",
+      "addFile": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không thêm tệp được. Hãy làm việc này ở đối tác giữ lại {{kept}}",
+      "editFile": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không sửa được thông tin tệp. Hãy làm việc này ở đối tác giữ lại {{kept}}",
+      "removeFile": "Đối tác {{code}} đang ở trạng thái Đã gộp nên không gỡ tệp được. Hãy làm việc này ở đối tác giữ lại {{kept}}"
     }
   },
   "toast": {
@@ -208,6 +212,7 @@
       "added": "Đã thêm tài khoản {{bank}}, số cuối {{digits}}",
       "saved": "Đã lưu tài khoản {{bank}}, số cuối {{digits}}",
       "deactivated": "Đã ngừng dùng tài khoản {{bank}}, số cuối {{digits}}",
+      "defaultMoved": "Tài khoản mặc định chuyển sang {{bank}}, số cuối {{digits}}",
       "reactivated": "Đã dùng lại tài khoản {{bank}}, số cuối {{digits}}",
       "nowDefault": "Tài khoản mặc định là {{bank}}, số cuối {{digits}}",
       "ceoTold": "Đã báo Tổng giám đốc",
@@ -216,6 +221,10 @@
     "settingSaved": "Đã lưu thiết lập của {{code}} tại {{company}}",
     "aliasRemoved": "Đã xóa tên gọi khác {{name}}",
     "oldCodeRemoved": "Đã xóa mã cũ {{code}}",
+    "filesAttached": "Đã đính kèm {{attached}} tệp",
+    "filesAttachedInPart": "Đã đính kèm {{attached}} tệp. {{failed}} tệp không tải được",
+    "fileSaved": "Đã lưu thông tin tệp",
+    "fileRemoved": "Đã gỡ tệp khỏi đối tác",
     "group": {
       "added": "Đã thêm nhóm {{code}} {{name}}",
       "saved": "Đã sửa nhóm {{code}}",
@@ -270,7 +279,7 @@
     "saving": "Đang lưu…",
     "saveFailed": "Chưa lưu được đối tác",
     "error": {
-      "tooLong": "Nội dung dài quá giới hạn của ô này",
+      "tooLong": "Nội dung dài quá giới hạn của ô này. Hãy rút gọn",
       "codeTooLong": "Mã đối tác tối đa {{max}} ký tự. Hãy rút gọn",
       "codeFormat": "Mã đối tác chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
       "codeTaken": "Mã đối tác {{code}} đã có. Hãy nhập mã đối tác khác",
@@ -278,7 +287,7 @@
       "taxCodeFormat": "Mã số thuế không đúng định dạng. Hãy nhập 10 chữ số hoặc dạng 0123456789-001 với tổ chức, 10 hoặc 12 chữ số với cá nhân",
       "taxCodeRequired": "Chưa nhập Mã số thuế. Hãy nhập Mã số thuế",
       "identityNoFormat": "Số giấy tờ chỉ gồm chữ số và chữ không dấu",
-      "maskedNumber": "Hãy nhập đủ số, không để dấu *",
+      "maskedNumber": "Số này còn dấu *. Hãy nhập đủ số",
       "roleRequired": "Chưa chọn tư cách. Hãy chọn Là khách hàng, Là nhà cung cấp hoặc cả hai",
       "internalCompanyRequired": "Chưa chọn Pháp nhân tương ứng. Hãy chọn Pháp nhân tương ứng",
       "companyUnavailable": "Pháp nhân này không còn hoạt động. Hãy chọn pháp nhân khác",
@@ -506,7 +515,9 @@
       "used": "Đối tác đã được dùng nên không xóa được",
       "projectCustomer": "Đối tác đang là khách hàng của dự án nên không xóa được",
       "inMerge": "Đối tác đã tham gia một lần gộp đã xác nhận nên không xóa được",
-      "hint": "Hãy ngừng dùng đối tác này"
+      "walkIn": "Khách lẻ là đối tác dùng chung nên không xóa được",
+      "hint": "Hãy ngừng dùng đối tác này",
+      "walkInHint": "Hãy ngừng dùng nếu không cần"
     },
     "infoTitle": "Thông tin chung",
     "reveal": "Hiện",
@@ -597,7 +608,7 @@
     "yes": "Có",
     "defaultMark": "mặc định",
     "edit": "Sửa",
-    "editOf": "Sửa {{account}}",
+    "actionOf": "{{action}} {{account}}",
     "moreOf": "Thao tác với {{account}}",
     "setDefault": "Đặt làm mặc định",
     "deactivate": "Ngừng dùng",
@@ -618,10 +629,16 @@
       "shortName": "Tên viết tắt",
       "name": "Tên đầy đủ",
       "swiftCode": "Mã SWIFT",
-      "empty": "Không có ngân hàng nào khớp",
+      "empty": "Không tìm thấy ngân hàng phù hợp. Hãy thử từ khóa khác",
       "loading": "Đang tải danh mục ngân hàng…"
     },
     "banksFailed": "Chưa tải được danh mục ngân hàng",
+    "foreign": {
+      "name": "Tên ngân hàng",
+      "namePlaceholder": "Nhập tên ngân hàng",
+      "swiftCode": "Mã SWIFT",
+      "swiftCodePlaceholder": "Nhập mã SWIFT"
+    },
     "accountNoHint": "Chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự",
     "numberLocked": "Không sửa được số tài khoản đã lưu. Hãy thêm tài khoản mới",
     "isDefault": "Mặc định",
@@ -632,6 +649,18 @@
     "takenTitle": "Tài khoản này đã có trong danh sách",
     "takenDescription": "Hãy kiểm tra lại ngân hàng và số tài khoản",
     "saveFailed": "Chưa lưu được tài khoản",
+    "ceoNotice": {
+      "title": "Thêm hoặc đổi tài khoản mặc định sẽ báo ngay Tổng giám đốc",
+      "description": "Hãy gọi xác minh với đối tác qua số điện thoại đã lưu trước khi lưu"
+    },
+    "holderQuestion": {
+      "question": "Chủ tài khoản khác tên đối tác. Hãy gọi xác minh với đối tác qua số điện thoại đã lưu trước khi lưu",
+      "save": "Vẫn lưu"
+    },
+    "deactivateTitle": "Ngừng dùng tài khoản {{bank}}, số cuối {{digits}}?",
+    "deactivateDescription": "Tài khoản sẽ không chọn được trên chứng từ mới",
+    "deactivateDefaultMoves": "Tài khoản sẽ không chọn được trên chứng từ mới. {{bank}}, số cuối {{digits}} sẽ thành tài khoản mặc định",
+    "deactivateLastDefault": "Tài khoản sẽ không chọn được trên chứng từ mới. Đối tác sẽ không còn tài khoản mặc định",
     "deleteTitle": "Xóa tài khoản {{bank}}, số cuối {{digits}}?",
     "deleteDescription": "Việc này không hoàn tác được",
     "deleteDefaultMoves": "Việc này không hoàn tác được. Tài khoản mặc định sẽ chuyển sang {{bank}}, số cuối {{digits}}",
@@ -640,6 +669,9 @@
     "deleteFailed": "Chưa xóa được tài khoản",
     "error": {
       "bankRequired": "Chưa chọn Ngân hàng. Hãy chọn Ngân hàng",
+      "foreignBankNameRequired": "Chưa nhập Tên ngân hàng. Hãy nhập Tên ngân hàng",
+      "swiftCodeRequired": "Chưa nhập Mã SWIFT. Hãy nhập Mã SWIFT",
+      "swiftCodeFormat": "Mã SWIFT gồm 8 hoặc 11 ký tự chữ và số. Hãy nhập lại",
       "accountNoRequired": "Chưa nhập Số tài khoản. Hãy nhập Số tài khoản",
       "accountHolderRequired": "Chưa nhập Chủ tài khoản. Hãy nhập Chủ tài khoản",
       "accountNoFormat": "Số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy nhập lại",
@@ -656,13 +688,14 @@
     "entry": "Danh sách đề xuất gộp",
     "entryCount": "Danh sách đề xuất gộp ({{total}})",
     "oldestFirst": "Cũ nhất ở trên",
+    "newestFirst": "Mới nhất ở trên",
     "firstPartner": "Đối tác thứ nhất",
     "secondPartner": "Đối tác thứ hai",
     "basis": "Căn cứ: {{bases}}",
     "selected": "Đang chọn",
     "status": {
       "PENDING": "Chờ xác nhận",
-      "MERGED": "Đã gộp",
+      "MERGED": "Đã xác nhận",
       "REJECTED": "Từ chối"
     },
     "signal": {
@@ -674,6 +707,7 @@
       "PHONE": "Trùng điện thoại",
       "EMAIL": "Trùng email"
     },
+    "sameInternalCompany": "Mã số thuế (cùng Pháp nhân tương ứng)",
     "basisByOrigin": {
       "SYSTEM_SCAN": "Hệ thống tự rà",
       "USER_SUGGESTED": "Người dùng đề xuất",
@@ -685,6 +719,7 @@
       "CREATED_DESPITE_HINT": "Thêm đối tác mới dù có gợi ý trùng"
     },
     "list": {
+      "search": "Tìm theo mã hoặc tên đối tác",
       "count_one": "{{total}} đề xuất",
       "count_other": "{{total}} đề xuất",
       "deciderHint": "Chỉ Kế toán, Kế toán trưởng thấy nút xác nhận",
@@ -770,11 +805,47 @@
       "taxCodeValue": "Mã số thuế {{value}}",
       "partnerRequired": "Chưa chọn Đối tác thứ hai. Hãy chọn Đối tác thứ hai",
       "samePartner": "Hai đối tác trùng nhau. Hãy chọn một đối tác khác",
+      "walkIn": "Khách lẻ là đối tác dùng chung nên không gộp được. Hãy chọn đối tác khác",
       "submit": "Thêm đề xuất"
     },
     "existing": {
       "canDecide": "Cặp này đã có đề xuất gộp đang chờ xác nhận. Hãy xử lý đề xuất đó",
       "waiting": "Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận. Hãy chờ kế toán xử lý"
+    }
+  },
+  "mergeHistory": {
+    "title": "Lịch sử gộp",
+    "column": {
+      "mergedAt": "Thời điểm",
+      "merged": "Đối tác bị gộp",
+      "kept": "Đối tác giữ lại",
+      "basis": "Căn cứ",
+      "confirmedBy": "Người xác nhận",
+      "verificationNote": "Nội dung xác minh",
+      "movedVouchers": "Chứng từ đã chuyển",
+      "snapshot": "Bản chụp"
+    },
+    "openSnapshot": "Xem bản chụp",
+    "openSnapshotOf": "Xem bản chụp lần gộp {{merged}} vào {{kept}}",
+    "snapshot": {
+      "title": "Bản chụp lần gộp",
+      "details": "{{merged}} gộp vào {{kept}} · {{time}} · chỉ đọc",
+      "data": "Dữ liệu {{code}} lúc gộp"
+    },
+    "voucher": {
+      "title": "Chứng từ chưa ghi sổ đã chuyển sang {{code}}",
+      "count_one": "{{total}} bút toán nháp",
+      "count_other": "{{total}} bút toán nháp",
+      "none": "Không có chứng từ nào được chuyển",
+      "unlisted_one": "{{total}} chứng từ không hiện ở đây vì đã xóa hoặc thuộc pháp nhân bạn không có quyền Xem",
+      "unlisted_other": "{{total}} chứng từ không hiện ở đây vì đã xóa hoặc thuộc pháp nhân bạn không có quyền Xem",
+      "column": {
+        "type": "Loại chứng từ",
+        "number": "Số chứng từ",
+        "date": "Ngày",
+        "amount": "Số tiền",
+        "company": "Pháp nhân"
+      }
     }
   },
   "companySetting": {
@@ -783,8 +854,8 @@
     "empty": "Không có pháp nhân nào bạn có quyền Xem",
     "column": {
       "company": "Pháp nhân",
-      "receivableAccount": "TK phải thu",
-      "payableAccount": "TK phải trả",
+      "receivableAccount": "Tài khoản phải thu",
+      "payableAccount": "Tài khoản phải trả",
       "creditLimit": "Hạn mức công nợ",
       "receivableCreditDays": "Số ngày được nợ phải thu",
       "payableCreditDays": "Số ngày được nợ phải trả",
@@ -831,9 +902,88 @@
       "limitFormat": "Hạn mức công nợ là số nguyên đồng, tối đa 15 chữ số. Hãy nhập lại"
     }
   },
+  "attachment": {
+    "title": "Tệp đính kèm",
+    "titleCount": "Tệp đính kèm ({{total}})",
+    "empty": "Chưa có tệp đính kèm",
+    "column": {
+      "name": "Tên tệp",
+      "category": "Loại hồ sơ",
+      "note": "Ghi chú",
+      "size": "Dung lượng",
+      "upload": "Người tải lên và ngày",
+      "retention": "Hạn lưu trữ",
+      "actions": "Thao tác"
+    },
+    "category": {
+      "INVOICE": "Hóa đơn",
+      "CONTRACT": "Hợp đồng",
+      "CONTRACT_APPENDIX": "Phụ lục hợp đồng",
+      "MINUTES": "Biên bản",
+      "BANK_STATEMENT": "Sao kê ngân hàng",
+      "PAYMENT_ORDER": "Ủy nhiệm chi",
+      "RECEIPT": "Vé, biên lai",
+      "SCHEDULE": "Bảng kê",
+      "PAYROLL_SUMMARY": "Bảng lương tổng hợp",
+      "OFFICIAL_LETTER": "Công văn",
+      "BUSINESS_LICENSE": "Giấy phép kinh doanh",
+      "PERSONAL_DOCUMENT": "Giấy tờ cá nhân",
+      "OTHER": "Khác"
+    },
+    "noCategory": "Chọn loại hồ sơ",
+    "notePlaceholder": "Nhập ghi chú",
+    "payrollNote": "Chỉ gắn bảng lương tổng hợp, không gắn bảng có lương từng người",
+    "size": {
+      "kb": "{{size}} KB",
+      "mb": "{{size}} MB"
+    },
+    "fileAndSize": "{{name}} · {{size}}",
+    "uploadedBy": "{{name}}, {{day}}",
+    "keptForGood": "Vĩnh viễn",
+    "retentionOf": "Hạn lưu trữ: {{retention}}",
+    "heldBy": "Đang gắn với {{total}} bản ghi",
+    "hiddenRecords": "và {{total}} bản ghi bạn không có quyền xem",
+    "draftEntry": "Bút toán nháp ngày {{day}}",
+    "download": "Tải về",
+    "downloadOf": "Tải về {{name}}",
+    "edit": "Sửa",
+    "editOf": "Sửa thông tin tệp {{name}}",
+    "saveFailed": "Chưa lưu được thông tin tệp",
+    "remove": "Gỡ",
+    "removeOf": "Gỡ tệp {{name}}",
+    "removeTitle": "Gỡ tệp khỏi đối tác",
+    "removeDescription": "Gỡ tệp {{name}} khỏi đối tác này? Tệp vẫn được giữ trong kho tệp",
+    "removing": "Đang gỡ…",
+    "removeFailed": "Chưa gỡ được tệp",
+    "add": {
+      "title": "Thêm tệp",
+      "description": "Chọn loại hồ sơ cho từng tệp, ghi chú nếu cần",
+      "file": "Tệp",
+      "choose": "Chọn tệp",
+      "drop": "Bỏ",
+      "dropOf": "Bỏ tệp {{name}}",
+      "sending": "Đang tải tệp lên…",
+      "submit": "Tải lên",
+      "submitting": "Đang xử lý…"
+    },
+    "duplicate": {
+      "title": "Tệp đã có trong kho tệp",
+      "description": "Tệp có nội dung giống tệp {{name}} đã tải lên ngày {{day}}",
+      "heldBy": "Đang gắn với:",
+      "skip": "Bỏ qua tệp này",
+      "upload": "Vẫn tải lên",
+      "reuse": "Dùng tệp đã có"
+    },
+    "error": {
+      "tooLarge": "Tệp {{name}} lớn hơn {{size}} MB. Hãy giảm dung lượng, chia thành nhiều tệp hoặc chọn tệp khác",
+      "repeated": "Tệp {{kept}} và tệp {{name}} có nội dung giống nhau. Hệ thống chỉ tải lên tệp {{kept}}",
+      "alreadyAttached": "Tệp này đã được đính kèm. Hãy chọn tệp khác",
+      "notStored": "Tải tệp không thành công. Hãy thử lại"
+    }
+  },
   "history": {
     "title": "Lịch sử thay đổi",
-    "note": "Lấy từ nhật ký truy cập, mới nhất ở trên",
+    "note": "Mới nhất ở trên",
     "column": {
       "act": "Thao tác",
       "changes": "Trường đã đổi",
@@ -843,12 +993,16 @@
       "CREATE": "Thêm",
       "UPDATE": "Sửa",
       "DELETE": "Xóa",
-      "MERGE": "Gộp"
+      "MERGE": "Gộp",
+      "ATTACH_FILE": "Gắn tệp",
+      "UPDATE_FILE": "Sửa tệp",
+      "DETACH_FILE": "Gỡ tệp"
     },
     "subject": {
       "BANK_ACCOUNT": "Tài khoản ngân hàng {{name}}",
-      "ALIAS": "Tên gọi khác {{name}}",
-      "COMPANY_SETTING": "Thiết lập theo pháp nhân tại {{company}}"
+      "ALIAS": "Tên gọi khác: {{name}}",
+      "COMPANY_SETTING": "Thiết lập theo pháp nhân tại {{company}}",
+      "ATTACHMENT": "Tệp đính kèm: {{name}}"
     },
     "created": "Thêm đối tác, nguồn {{source}}",
     "mergedIn": "Gộp {{partner}} vào đối tác này",
@@ -894,9 +1048,10 @@
         "wrongType": "Tệp {{name}} không đúng loại. Hãy chọn tệp Excel .xlsx",
         "unreadable": "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác",
         "invalidTemplate": "Tệp không đúng mẫu. Hãy tải tệp mẫu và nhập lại",
-        "tooLarge": "Tệp quá {{rows}} dòng hoặc quá {{megabytes}} MB. Hãy chia thành nhiều tệp nhỏ hơn",
+        "tooManyRows": "Tệp có {{rows}} dòng, tối đa {{max}} dòng. Hãy chia thành nhiều tệp, mỗi tệp một lần nhập",
+        "tooHeavy": "Tệp nặng {{megabytes}} MB, tối đa {{max}} MB. Hãy chia thành nhiều tệp, mỗi tệp một lần nhập",
         "bodyTooLarge": "Tệp có quá nhiều dữ liệu để gửi một lần. Hãy chia thành nhiều tệp nhỏ hơn",
-        "noRows": "Tệp chưa có dòng dữ liệu nào. Hãy nhập ít nhất một dòng",
+        "noRows": "Tệp không có dòng dữ liệu nào. Hãy nhập ít nhất một đối tác",
         "readFailed": "Không đọc được tệp. Hãy thử lại",
         "fileChanged": "Tệp đã thay đổi hoặc không còn ở chỗ cũ sau khi chọn. Hãy chọn lại tệp",
         "numberCell": "Ô {{cell}} (cột {{column}}) là số hoặc ngày nên Excel có thể đã đổi giá trị, như bỏ số 0 ở đầu. Hãy định dạng cột này là Text rồi gõ lại",
@@ -923,7 +1078,7 @@
         "file": "Tệp hoặc hệ thống, thời điểm",
         "uploader": "Người tải",
         "status": "Trạng thái",
-        "total": "Tổng",
+        "total": "Tổng số dòng",
         "imported": "Thành công",
         "error": "Lỗi",
         "skipped": "Bỏ qua",
@@ -951,6 +1106,7 @@
       "skipped": "Bỏ qua",
       "pending": "Chờ chọn",
       "running": "Hệ thống đang đọc từng dòng. Kết quả tự hiện khi xong",
+      "progress": "Số dòng đã đọc",
       "stopped": "Dừng ở dòng {{row}} của {{last}}",
       "failedTitle": "Lượt nhập {{name}} thất bại ở dòng {{row}}. Hãy tải lại tệp",
       "failedNote": "Các dòng đã chạy trước dòng {{row}} vẫn giữ kết quả. Tải tệp lỗi để xem dòng nào chưa nhập.",
@@ -994,6 +1150,10 @@
       "suggestionMore": "{{partner}} và {{more}} đối tác khác",
       "notPicked": "Chưa chọn {{column}}. Hãy chọn {{column}}",
       "tooLong": "{{column}} tối đa {{max}} ký tự. Hãy rút gọn",
+      "invalid": {
+        "kind": "Loại đối tác không hợp lệ. Hãy nhập Tổ chức hoặc Cá nhân",
+        "flag": "{{column}} không hợp lệ. Hãy nhập Có hoặc Không"
+      },
       "result": {
         "IMPORTED": "Đã nhập",
         "ERROR": "Lỗi",
@@ -1005,8 +1165,7 @@
     "assigned": {
       "title": "Dòng được tự cấp mã",
       "item": "Dòng {{row}}: {{name}}, mã mới {{code}}",
-      "more_one": "Và {{total}} dòng khác",
-      "more_other": "Và {{total}} dòng khác"
+      "pagination": "Chuyển trang danh sách dòng được tự cấp mã"
     },
     "accountNotes": {
       "title": "Dòng chưa thêm được tài khoản ngân hàng",
@@ -1048,13 +1207,14 @@
         "title": "Bỏ qua dòng {{row}}?",
         "description": "Hệ thống không thêm đối tác, không lưu tên gọi khác và ghi lý do vào nhật ký.",
         "placeholder": "Ví dụ: Đối tác đã ngừng giao dịch",
-        "confirm": "Bỏ qua dòng"
+        "confirm": "Bỏ qua dòng này"
       },
       "done": {
         "CREATE_NEW": {
           "EXCEL": "Đã thêm đối tác {{code}} từ dòng {{row}} của lượt nhập {{name}}",
           "SYNC": "Đã thêm đối tác {{code}} từ dòng {{row}} của lượt đồng bộ {{name}}"
         },
+        "mergeSuggested": "Đã tạo đề xuất gộp để kế toán xem lại",
         "SKIP": {
           "EXCEL": "Đã bỏ qua dòng {{row}} của lượt nhập {{name}}",
           "SYNC": "Đã bỏ qua dòng {{row}} của lượt đồng bộ {{name}}"
@@ -1107,10 +1267,10 @@
         "name": "Bắt buộc. Tên đầy đủ theo đăng ký kinh doanh hoặc giấy tờ tùy thân. Ví dụ: Công ty TNHH Vật tư Minh An",
         "shortName": "Tên gọi ngắn để tìm nhanh. Ví dụ: Minh An",
         "kind": "Bắt buộc. Gõ Tổ chức hoặc Cá nhân; hộ kinh doanh, cá nhân kinh doanh gõ Cá nhân",
-        "isForeign": "Gõ x nếu đối tác ở nước ngoài",
+        "isForeign": "Gõ Có nếu đối tác ở nước ngoài. Gõ Không hoặc để trống nếu ở trong nước",
         "taxCode": "Để trống nếu chưa có, bổ sung sau bằng nút Sửa ở trang chi tiết đối tác. Tổ chức trong nước: 10 chữ số, hoặc dạng 0123456789-001. Cá nhân trong nước: 10 hoặc 12 chữ số. Đối tác nước ngoài: mã số thuế hoặc số đăng ký kinh doanh ở nước sở tại",
-        "isCustomer": "Gõ x nếu bán hàng cho đối tác. Mỗi đối tác phải là khách hàng, nhà cung cấp, hoặc cả hai",
-        "isSupplier": "Gõ x nếu mua hàng của đối tác",
+        "isCustomer": "Gõ Có nếu bán hàng cho đối tác, gõ Không hoặc để trống nếu không bán. Mỗi đối tác phải là khách hàng, nhà cung cấp, hoặc cả hai",
+        "isSupplier": "Gõ Có nếu mua hàng của đối tác, gõ Không hoặc để trống nếu không mua",
         "address": "Địa chỉ trên hóa đơn. Ví dụ: 12 Láng Hạ, Đống Đa, Hà Nội",
         "email": "Một địa chỉ email hợp lệ, nhận chứng từ và đối chiếu công nợ",
         "phone": "Số điện thoại. Ví dụ: 0243 123 4567",

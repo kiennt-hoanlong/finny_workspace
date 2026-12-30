@@ -20,7 +20,7 @@ import { createCompany, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { allowPartnerDirectory, partnerBody } from './support/partners';
+import { addWalkInPartner, allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   loginResultSchema,
   partnerDuplicateSuggestionSchema,
@@ -187,6 +187,42 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
     ]);
   });
 
+  it('offers the partner kept for one merged into it, and names the merged one (QT-21 f)', async () => {
+    const merged = await createPartner('DT00131', 'Hà Thành', { taxCode: '0109999999' });
+    await app.prisma.partner.update({
+      where: { id: merged.id },
+      data: { status: EPartnerStatus.Merged, mergedIntoId: minhAn.id },
+    });
+
+    const reply = await post('/partners/duplicate-suggestions', {
+      name: 'Đông Đô',
+      taxCode: '0109999999',
+    });
+
+    expect(z.array(partnerDuplicateSuggestionSchema).parse(reply.data)).toMatchObject([
+      { partner: refOf(minhAn), signals: [TaxCode], matchedMerged: refOf(merged) },
+    ]);
+  });
+
+  it('names the first by code of two merged partners one number matches (QT-21 f)', async () => {
+    for (const code of ['DT00132', 'DT00131']) {
+      const { id } = await createPartner(code, 'Hà Thành', { taxCode: '0109999999' });
+      await app.prisma.partner.update({
+        where: { id },
+        data: { status: EPartnerStatus.Merged, mergedIntoId: minhAn.id },
+      });
+    }
+
+    const reply = await post('/partners/duplicate-suggestions', {
+      name: 'Đông Đô',
+      taxCode: '0109999999',
+    });
+
+    expect(z.array(partnerDuplicateSuggestionSchema).parse(reply.data)).toMatchObject([
+      { partner: refOf(minhAn), signals: [TaxCode], matchedMerged: { code: 'DT00131' } },
+    ]);
+  });
+
   it('suggests a merge when someone not an accountant creates despite the hint (QT-22 f)', async () => {
     const created = await createPartner(null, 'Cty Minh An', {
       taxCode: '0101234567',
@@ -296,6 +332,38 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
       EPartnerSource.QuickCreate,
       EPartnerSource.QuickCreate,
     ]);
+  });
+
+  it('takes "Khách lẻ" for a duplicate of nobody, typed in or scanned (QT-21 a, QT-23 b, QT-37 e)', async () => {
+    const walkIn = await addWalkInPartner(app);
+    // What a user added to it since.
+    await app.prisma.partner.update({
+      where: { id: walkIn.id },
+      data: { phone: '024 3888 0002', email: 'banle@hoanlong.vn' },
+    });
+    const alike = { name: 'Khách lẻ', phone: '024.3888.0002', email: 'banle@hoanlong.vn' };
+
+    const hints = await post('/partners/duplicate-suggestions', alike);
+    expect(hints.status).toBe(200);
+    expect(partnerDuplicateSuggestionSchema.array().parse(hints.data)).toEqual([]);
+
+    const { name, ...contact } = alike;
+    const created = await createPartner('DT00130', name, {
+      ...contact,
+      // As the dialog would send it, had it shown "Khách lẻ".
+      notDuplicateOfIds: [walkIn.id],
+    });
+    expect(created.createdMergeSuggestions).toEqual([]);
+
+    expect(await scan()).toBe(0);
+    const edited = await app.api.patch(`/partners/${walkIn.id}`, {
+      token: accountant.token,
+      companyId: accountant.companyId,
+      body: { note: 'Bán lẻ thu tiền ngay' },
+    });
+    expect(edited.status).toBe(200);
+    expect(savedPartnerSchema.parse(edited.data).createdMergeSuggestions).toEqual([]);
+    expect(await app.prisma.partnerMergeSuggestion.count()).toBe(0);
   });
 
   it('scans every pair at night, each once, never a remembered or waiting pair (QT-23)', async () => {

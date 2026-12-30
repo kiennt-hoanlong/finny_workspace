@@ -30,6 +30,7 @@ export const PARTNER_SOURCE_FILTERS = [
   EPartnerSource.Manual,
   EPartnerSource.QuickCreate,
   EPartnerSource.Excel,
+  EPartnerSource.Seeded,
 ] as const;
 
 /** "Công ty trong nhóm" (QT-06): the partners that are one of our own companies, or the others. */

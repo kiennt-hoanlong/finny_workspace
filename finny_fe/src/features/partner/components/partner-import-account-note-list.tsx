@@ -15,9 +15,8 @@ interface IPartnerImportAccountNoteListProps {
 }
 
 /**
- * "Dòng chưa thêm được tài khoản ngân hàng" (UC 4.6 step 5, QT-28 d): the partners an import added
- * without the bank account of their row, each with what was wrong with it. The design does not draw
- * this card: it looks like "Dòng được tự cấp mã", the list above it.
+ * "Dòng chưa thêm được tài khoản ngân hàng" (UC 4.6 step 5, QT-28 d; Figma 3466:563650): the partners
+ * an import added without the bank account of their row, each with what was wrong with it.
  */
 export const PartnerImportAccountNoteList = ({
   rows,

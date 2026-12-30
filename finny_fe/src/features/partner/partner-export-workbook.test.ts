@@ -1,4 +1,4 @@
-import { EPartnerKind, maskPartnerNumber } from '@finny/shared';
+import { EPartnerKind, maskPartnerNumber, parsePartnerImportFlag } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 
@@ -11,6 +11,7 @@ import {
 import type { IPartnerExportRow } from '@finny/shared';
 
 const t = createI18n('vi').getFixedT('vi', 'partner');
+const tEn = createI18n('en').getFixedT('en', 'partner');
 
 /** What a cell shows: a plain value, or the value of a styled cell. */
 const getText = (cell: unknown): unknown =>
@@ -46,8 +47,8 @@ const person: IPartnerExportRow = {
   groups: [],
 };
 
-const buildSheet = (rows: IPartnerExportRow[]) => {
-  const [sheet, ...others] = buildPartnerExportSheets(rows, t);
+const buildSheet = (rows: IPartnerExportRow[], translate = t) => {
+  const [sheet, ...others] = buildPartnerExportSheets(rows, translate);
   expect(others).toHaveLength(0);
   if (!sheet) throw new Error('The export writes a sheet');
   return sheet;
@@ -78,7 +79,7 @@ describe('buildPartnerExportSheets', () => {
     expect(sheet.data[0]?.[0]).toMatchObject({ fontWeight: 'bold' });
   });
 
-  it('writes a partner per row: its kind in words, an "x" per role, its group codes', () => {
+  it('writes a partner per row: its kind in words, "Có" per role, its group codes', () => {
     const sheet = buildSheet([organization, person]);
 
     expect(sheet.data.slice(1).map((row) => row.map(getText))).toEqual([
@@ -90,12 +91,32 @@ describe('buildPartnerExportSheets', () => {
         '12 Lê Lợi, Hoàn Kiếm, Hà Nội',
         '0243 123 4567',
         'ketoan@minhan.vn',
-        'x',
-        'x',
+        'Có',
+        'Có',
         'VPP,VT',
       ],
-      ['DT00130', 'Nguyễn Văn An', 'Cá nhân', '******5678', null, undefined, null, null, 'x', null],
+      [
+        'DT00130',
+        'Nguyễn Văn An',
+        'Cá nhân',
+        '******5678',
+        null,
+        undefined,
+        null,
+        null,
+        'Có',
+        null,
+      ],
     ]);
+  });
+
+  it('writes a role in a word the import reads as yes, in both languages (UC 4.6 step 1)', () => {
+    [t, tEn].forEach((translate) => {
+      const [, row] = buildSheet([person], translate).data;
+      const role = getText(row?.[columnIndex('isSupplier')]);
+
+      expect(parsePartnerImportFlag(String(role))).toBe(true);
+    });
   });
 
   it('keeps the code, the tax code and the phone as text, empty cells included', () => {

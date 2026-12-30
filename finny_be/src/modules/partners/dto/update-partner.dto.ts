@@ -39,9 +39,10 @@ export class UpdatePartnerDto
     maxLength: PARTNER_UPDATE_REASON_MAX_LENGTH,
     example: 'Sửa mã số thuế nhập sai',
     description:
-      'QT-26 a: required to change the kind, isForeign or the tax code of a partner that an entry ' +
-      'in the books names (GET /partners/:id/usage), except to add a tax code still missing. ' +
-      'Logged with the change. Missing or too long: 400 FIELDS_REJECTED.',
+      'QT-26 a, b: required to change the name, the kind, isForeign or the tax code of a partner ' +
+      'that an entry in the books names (GET /partners/:id/usage), except to add a tax code still ' +
+      'missing. Logged with the change; the name it had is kept as an alias. Missing or too long: ' +
+      '400 FIELDS_REJECTED.',
   })
   @Transform(trimText)
   @IsOptional()

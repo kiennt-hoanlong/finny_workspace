@@ -24,7 +24,12 @@ import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { addManyPartners, allowPartnerDirectory, partnerBody } from './support/partners';
+import {
+  addManyPartners,
+  addWalkInPartner,
+  allowPartnerDirectory,
+  partnerBody,
+} from './support/partners';
 import {
   bankSchema,
   pageMetaSchema,
@@ -840,6 +845,31 @@ describe('partner directory', () => {
       expect(long.code).toBe('X'.repeat(30));
     });
 
+    it('goes on with 6 digits after DT99999, never giving one twice (QT-02 c, g)', async () => {
+      await createPartner({ code: 'DT99999', name: 'Mã cuối cùng có 5 chữ số' });
+
+      const first = await createPartner({ name: 'Mã đầu tiên có 6 chữ số' });
+      const second = await createPartner({ name: 'Mã kế tiếp' });
+      await app.prisma.partner.update({
+        where: { id: second.id },
+        data: { deletedAt: new Date() },
+      });
+      const third = await createPartner({ name: 'Sau khi xóa mã lớn nhất' });
+
+      expect([first.code, second.code, third.code]).toEqual(['DT100000', 'DT100001', 'DT100002']);
+    });
+
+    it('leaves a typed code of 6 digits or more out until DT99999 was given (QT-02 c)', async () => {
+      await createPartner({ code: 'DT00007', name: 'Năm chữ số' });
+      await createPartner({ code: 'DT250000', name: 'Mã MISA có 6 chữ số' });
+      // Too long for a number of the database: read as text, never as a number.
+      await createPartner({ code: `DT${'9'.repeat(28)}`, name: 'Mã MISA có 30 ký tự' });
+
+      const next = await createPartner({ name: 'Không gửi mã' });
+
+      expect(next.code).toBe('DT00008');
+    });
+
     it('gives partners saved together different codes', async () => {
       for (let round = 1; round <= ROUNDS; round += 1) {
         const replies = await Promise.all(
@@ -850,6 +880,20 @@ describe('partner directory', () => {
       }
       const codes = await app.prisma.partner.findMany({ select: { code: true } });
       expect(new Set(codes.map(({ code }) => code)).size).toBe(ROUNDS * 3);
+    });
+
+    it('leaves the tax code of "Khách lẻ" unchecked, and finds it by its source (QT-04 d, QT-17)', async () => {
+      const walkIn = await addWalkInPartner(app);
+      await createPartner({ code: 'KH0001', name: 'Khách quen' });
+
+      const edited = await patch(`/partners/${walkIn.id}`, { taxCode: '123', isForeign: false });
+
+      expect(edited.status).toBe(200);
+      expect(savedPartnerSchema.parse(edited.data).taxCode).toBe('123');
+      await expect(listPartners(`?source=${EPartnerSource.Seeded}`)).resolves.toEqual({
+        codes: ['KHACH-LE'],
+        total: 1,
+      });
     });
 
     // P0-T06.8: B3 of UF-1, QT-04; B9.

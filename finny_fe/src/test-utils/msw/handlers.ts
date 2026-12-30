@@ -134,6 +134,11 @@ import {
   misaOpenEntriesFixture,
 } from './misa-version-fixtures';
 import {
+  partnerAttachmentFixtures,
+  partnerMergeSnapshotFixture,
+  uploadedPartnerFileFixture,
+} from './partner-detail-fixtures';
+import {
   partnerMergeSuggestionFixture,
   partnerMergeSuggestionFixtures,
   partnerMergeSuggestionPageFixture,
@@ -299,6 +304,9 @@ export const handlers = [
       ),
     ),
   ),
+  http.post('*/api/backend/partners/attachments/upload', () =>
+    HttpResponse.json(uploadedPartnerFileFixture, { status: 201 }),
+  ),
   http.get('*/partners', () => HttpResponse.json(partnerPageFixture)),
   // Before `*/partners/:id`, which would take `code-check` for an id. Every code is free.
   http.get('*/partners/code-check', ({ request }) =>
@@ -332,6 +340,21 @@ export const handlers = [
   // UC 4.2 S3a: no entry in the books names the partner unless a test says so.
   http.get('*/partners/:id/usage', () => HttpResponse.json({ hasPostedEntry: false })),
   http.get('*/partners/:id/code-changes', () => HttpResponse.json([])),
+  http.get('*/partners/:id/attachments', () => HttpResponse.json([])),
+  http.post('*/partners/:id/attachments', () =>
+    HttpResponse.json(partnerAttachmentFixtures[0], { status: 201 }),
+  ),
+  http.put('*/partners/:id/attachments/:attachmentId', () =>
+    HttpResponse.json(partnerAttachmentFixtures[0]),
+  ),
+  http.delete(
+    '*/partners/:id/attachments/:attachmentId',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
+  http.get('*/partners/:id/merges', () => HttpResponse.json([])),
+  http.get('*/partners/:id/merges/:mergeId/snapshot', () =>
+    HttpResponse.json(partnerMergeSnapshotFixture),
+  ),
   http.get('*/partners/:id/history', () => HttpResponse.json(composeHistoryPage([]))),
   http.get('*/partners/:id/company-settings', () =>
     HttpResponse.json([partnerCompanySettingFixture]),
@@ -398,6 +421,7 @@ export const handlers = [
       partner: { id: 'pt-131', code: 'DT00131', name: 'Cty Minh An' },
       savedAlias: null,
       savedOldCode: null,
+      createdMergeSuggestions: [],
     }),
   ),
   http.post('*/partners/:id/code-changes', () =>

@@ -50,7 +50,7 @@ import type { ILoginNotice, IScreenCheckInput } from '@finny/shared';
 import type { RouteObject } from 'react-router';
 
 const { Fin01, Fin01Hr, Fin02, Fin03, Fin13, Fin21 } = EAuditModule;
-const { View, Create, Update, Post, AmendPosted } = EPermissionAction;
+const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 const NO_PERMISSION = 'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên';
 const ID = '3f0f7a52-6f0e-4d0a-9a49-0d7f7a1c0b11';
 const view = (module: EAuditModule): string => composePermissionCode(module, View);
@@ -455,7 +455,7 @@ describe('every page that needs a cell (FIN-01 mục 6 dòng 11, QT-34 h)', () =
 describe('a page the server refuses to read, open by a session read before (QT-33 d, FIN-03 4b)', () => {
   /** Every cell a page of the app asks for. */
   const ALL_CELLS = [Fin01, Fin01Hr, Fin02, Fin03, Fin13].flatMap((module) =>
-    [View, Create, Update, Post, AmendPosted].map((action) =>
+    [View, Create, Update, Delete, Post, AmendPosted].map((action) =>
       composePermissionCode(module, action),
     ),
   );
@@ -807,6 +807,8 @@ describe('a page the server refuses to read, open by a session read before (QT-3
   it.each([
     `${APP_PATHS.partners}/${ID}/edit`,
     `${APP_PATHS.partners}/${ID}/change-code`,
+    `${APP_PATHS.partners}/${ID}/deactivate`,
+    `${APP_PATHS.partners}/${ID}/delete`,
     APP_PATHS.journalEntryNew,
     `${APP_PATHS.journalEntries}/${ID}/amend`,
   ])('keeps the form page %s when another tab moved the session (UC 4.3, 3b)', async (path) => {
@@ -863,6 +865,8 @@ describe('a page that needs another cell than View', () => {
     [`${APP_PATHS.partners}/new`, Fin03, Create],
     [`${APP_PATHS.partners}/${ID}/edit`, Fin03, Update],
     [`${APP_PATHS.partners}/${ID}/change-code`, Fin03, Update],
+    [`${APP_PATHS.partners}/${ID}/deactivate`, Fin03, Delete],
+    [`${APP_PATHS.partners}/${ID}/delete`, Fin03, Delete],
     [`${APP_PATHS.partners}/import`, Fin03, Create],
     [`${APP_PATHS.voucherTypes}/new`, Fin02, Create],
     [APP_PATHS.journalEntryNew, Fin13, Create],

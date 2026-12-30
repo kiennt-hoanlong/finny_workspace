@@ -41,8 +41,9 @@ export const PARTNER_IMPORT_MAX_PAGE_SIZE = 100;
 
 /**
  * URL state of the import page. "Lượt nhập": the page of imports, the import shown under the
- * list (none shows the newest), which of its rows are listed, and the page of those without their
- * bank account. "Dòng chờ chọn": the source and the import the rows are narrowed to, and the page.
+ * list (none shows the newest), which of its rows are listed, and the page of its rows, of those
+ * given a code and of those without their bank account. "Dòng chờ chọn": the source and the import
+ * the rows are narrowed to, and the page.
  */
 export const partnerImportSearchParams = {
   tab: parseAsStringLiteral(PARTNER_IMPORT_TABS).withDefault('runs'),
@@ -50,6 +51,7 @@ export const partnerImportSearchParams = {
   run: parseAsString.withDefault(''),
   result: parseAsStringLiteral(PARTNER_IMPORT_REVIEW_FILTERS).withDefault(PARTNER_FILTER_ALL),
   rowsPage: parseAsInteger.withDefault(1),
+  assignedPage: parseAsInteger.withDefault(1),
   accountsPage: parseAsInteger.withDefault(1),
   pendingSource: parseAsStringLiteral(PARTNER_IMPORT_SOURCE_FILTERS).withDefault(
     PARTNER_FILTER_ALL,
@@ -63,14 +65,22 @@ export type TPartnerImportParams = inferParserType<typeof partnerImportSearchPar
 /** Another import under the list: all the rows it did not write, each of its lists from the start. */
 export const toShownPartnerImport = (
   run: string,
-): Pick<TPartnerImportParams, 'run' | 'result' | 'rowsPage' | 'accountsPage'> => ({
+): Pick<TPartnerImportParams, 'run' | 'result' | 'rowsPage' | 'assignedPage' | 'accountsPage'> => ({
   run,
   result: PARTNER_FILTER_ALL,
   rowsPage: 1,
+  assignedPage: 1,
   accountsPage: 1,
 });
 
 const serializePartnerImport = createSerializer(partnerImportSearchParams);
+
+/**
+ * Where "Nhập từ Excel" goes (UC 4.6, sync step 7): straight to the rows waiting for a choice, or to
+ * the imports when none waits.
+ */
+export const getPartnerImportPath = (pendingCount: number): string =>
+  serializePartnerImport(IMPORT_PARTNERS_PATH, { tab: pendingCount > 0 ? 'pending' : 'runs' });
 
 /** The import page with the result of one import under the list, whatever page lists it. */
 export const getPartnerImportRunPath = (run: string): string =>

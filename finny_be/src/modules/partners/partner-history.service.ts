@@ -35,6 +35,7 @@ const VIEW_PARTNERS = composePermissionCode(EAuditModule.Fin03, EPermissionActio
 const {
   Partner,
   PartnerAlias,
+  PartnerAttachment,
   PartnerBankAccount,
   PartnerCompanySetting,
   PartnerGroup,
@@ -49,6 +50,7 @@ const CHILDREN_SELECT = {
   bankAccounts: { select: { id: true } },
   aliases: { select: { id: true } },
   companySettings: { select: { id: true } },
+  attachments: { select: { id: true } },
 } as const satisfies Prisma.PartnerSelect;
 
 const CODED_SELECT = { id: true, code: true, name: true } as const;
@@ -64,7 +66,9 @@ const nameCoded = (
  */
 export const composeLoggedChildrenQuery = (partnerId: string): Prisma.Sql => Prisma.sql`
   SELECT DISTINCT "objectId" FROM "audit_logs"
-  WHERE "objectType" IN ('PARTNER_BANK_ACCOUNT', 'PARTNER_ALIAS', 'PARTNER_COMPANY_SETTING')
+  WHERE "objectType" IN (
+      'PARTNER_BANK_ACCOUNT', 'PARTNER_ALIAS', 'PARTNER_COMPANY_SETTING', 'PARTNER_ATTACHMENT'
+    )
     AND COALESCE("after" ->> 'partnerId', "before" ->> 'partnerId') = ${partnerId}
     AND "objectId" IS NOT NULL`;
 
@@ -94,7 +98,12 @@ export class PartnerHistoryService {
     if (!partner) {
       throw await missingPartnerError(this.prisma, id);
     }
-    const children = [...partner.bankAccounts, ...partner.aliases, ...partner.companySettings];
+    const children = [
+      ...partner.bankAccounts,
+      ...partner.aliases,
+      ...partner.companySettings,
+      ...partner.attachments,
+    ];
     const where = {
       OR: await this.linesOf(
         id,
@@ -148,7 +157,9 @@ export class PartnerHistoryService {
     return [
       { objectType: Partner, objectId: id, action: { in: CHANGES } },
       {
-        objectType: { in: [PartnerBankAccount, PartnerAlias, PartnerCompanySetting] },
+        objectType: {
+          in: [PartnerBankAccount, PartnerAlias, PartnerCompanySetting, PartnerAttachment],
+        },
         objectId: { in: [...new Set([...childIds, ...(await this.findLoggedChildIds(id))])] },
         action: { in: CHANGES },
       },
@@ -213,7 +224,7 @@ export class PartnerHistoryService {
   private async findNames(
     ids: IPartnerHistoryReferences['ids'],
   ): Promise<IPartnerHistoryPage['names']> {
-    const [partners, companies, groups, banks] = await Promise.all([
+    const [partners, companies, groups, banks, files] = await Promise.all([
       this.prisma.partner.findMany({ where: { id: { in: ids.PARTNER } }, select: CODED_SELECT }),
       this.prisma.company.findMany({
         where: { id: { in: ids.COMPANY } },
@@ -224,12 +235,17 @@ export class PartnerHistoryService {
         where: { id: { in: ids.BANK } },
         select: { id: true, shortName: true },
       }),
+      this.prisma.storedFile.findMany({
+        where: { id: { in: ids.FILE } },
+        select: { id: true, fileName: true },
+      }),
     ]);
     return {
       PARTNER: nameCoded(partners),
       COMPANY: new Map(companies.map((company) => [company.id, displayCompanyName(company)])),
       GROUP: nameCoded(groups),
       BANK: new Map(banks.map(({ id, shortName }) => [id, shortName])),
+      FILE: new Map(files.map(({ id, fileName }) => [id, fileName])),
     };
   }
 

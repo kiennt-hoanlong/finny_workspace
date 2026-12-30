@@ -107,6 +107,8 @@ describe('FIN-03 QT-34: the numbers of a person shown masked, and "Hiện"', () 
 
     expect(await addAccount(person, '0011004567890')).toBe('*********7890');
     expect(await accountsOf(person)).toEqual(['*********7890']);
+    // As FIN-01 QT-21a a: nothing of a number of four characters or fewer is left.
+    expect(await addAccount(person, '6868')).toBe('****');
     // An organization's account is shown in full, to compare when paying.
     expect(await addAccount(organization, '19033344447890')).toBe('19033344447890');
 

@@ -12,6 +12,8 @@ export const EPartnerHistorySubject = {
   Alias: 'ALIAS',
   /** A row of "Thiết lập theo pháp nhân": `companyName` says whose. */
   CompanySetting: 'COMPANY_SETTING',
+  /** A file of "Tệp đính kèm". */
+  Attachment: 'ATTACHMENT',
 } as const;
 
 export type EPartnerHistorySubject =
@@ -23,6 +25,10 @@ export const EPartnerHistoryAct = {
   Delete: 'DELETE',
   /** A merge: another partner into this one (`MERGED_PARTNER`), or this one into the kept one. */
   Merge: 'MERGE',
+  // A file, in the words of FIN-21 ("Nhật ký của việc trên tệp"): "Gắn tệp", "Sửa tệp", "Gỡ tệp".
+  AttachFile: 'ATTACH_FILE',
+  UpdateFile: 'UPDATE_FILE',
+  DetachFile: 'DETACH_FILE',
 } as const;
 
 export type EPartnerHistoryAct = (typeof EPartnerHistoryAct)[keyof typeof EPartnerHistoryAct];
@@ -78,14 +84,18 @@ export const EPartnerHistoryField = {
   CreditLimit: 'CREDIT_LIMIT',
   ReceivableCreditDays: 'RECEIVABLE_CREDIT_DAYS',
   PayableCreditDays: 'PAYABLE_CREDIT_DAYS',
+  // A file; its note is a `NOTE` as the partner's is.
+  FileName: 'FILE_NAME',
+  /** An `ERecordFileCategory`. */
+  FileCategory: 'FILE_CATEGORY',
 } as const;
 
 export type EPartnerHistoryField = (typeof EPartnerHistoryField)[keyof typeof EPartnerHistoryField];
 
 /**
  * A field that changed. A related record is written `code name`, a company and a bank by name, all
- * as they are now; a number of a person by its last 4 digits (QT-34 a); a kind, a source and a
- * status as their enum; a credit limit as a decimal in đồng. `null`: empty.
+ * as they are now; a number of a person by its last 4 digits (QT-34 a); a kind, a source, a status
+ * and the category of a file as their enum; a credit limit as a decimal in đồng. `null`: empty.
  */
 export interface IPartnerHistoryChange {
   field: EPartnerHistoryField;
@@ -101,7 +111,10 @@ export interface IPartnerHistoryEntry {
   actorName: string | null;
   act: EPartnerHistoryAct;
   subject: EPartnerHistorySubject;
-  /** The number of the bank account, or the alias. `null` for the partner and for a setting. */
+  /**
+   * The number of the bank account, the alias, or the name of the file. `null` for the partner and
+   * for a setting.
+   */
   subjectName: string | null;
   /** For a setting: the company, by its name as it is now. */
   companyName: string | null;

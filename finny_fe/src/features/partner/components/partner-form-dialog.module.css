@@ -5,6 +5,10 @@ dialog.dialog {
   padding: 0;
 }
 
+dialog.narrow {
+  max-width: 35rem;
+}
+
 /* `[open]` outranks the library's rule that sets the gap. */
 dialog.dialog[open] {
   gap: 0;

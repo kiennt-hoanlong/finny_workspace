@@ -1,32 +1,27 @@
 import { useTranslation } from 'react-i18next';
 
-import {
-  DataGrid,
-  GridActionsCell,
-  GridBody,
-  GridCell,
-  GridHead,
-  GridHeaderCell,
-  GridRow,
-} from '@mindra-ui';
+import { DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
 
-import { formatBankAccount, getBankAccountStatus, revealBankAccount } from '../bank-account-format';
-import styles from './partner-bank-account-card.module.css';
 import {
-  PartnerBankAccountMenuItems,
-  PartnerBankAccountMoreMenu,
-} from './partner-bank-account-menu';
+  getBankAccountBankLabel,
+  getBankAccountLinks,
+  getBankAccountStatus,
+  revealBankAccount,
+} from '../bank-account-format';
+import styles from './partner-bank-account-card.module.css';
+import { PartnerBankAccountLinks } from './partner-bank-account-links';
+import { PartnerBankAccountMoreMenu } from './partner-bank-account-menu';
 import { PartnerStatusBadge } from './partner-status-badge';
 
 import type { IPartnerBankAccount, IPartnerRevealedNumbers } from '@finny/shared';
 
-import type { IPartnerBankAccountRowActions } from '../types';
+import type { IPartnerBankAccountRowActions, TPartnerBankAccountLink } from '../types';
 
 interface IPartnerBankAccountTableProps {
   accounts: IPartnerBankAccount[];
-  /** Left out when the menu would be empty, as for a merged partner: no column for it. */
+  /** Left out when the user may do nothing, as on a merged partner: no column for it. */
   actions?: IPartnerBankAccountRowActions;
-  /** A desktop: every column, and "Sửa ▾" opens the menu. A tablet: four columns and "…". */
+  /** A desktop: every column, then one for each link. A tablet: four columns and "…". */
   isWide: boolean;
   /** The numbers of a person's accounts in full, while "Hiện" shows them (QT-34 b). */
   revealed: IPartnerRevealedNumbers | null;
@@ -34,48 +29,23 @@ interface IPartnerBankAccountTableProps {
 
 interface IPartnerBankAccountRowProps extends Omit<IPartnerBankAccountTableProps, 'accounts'> {
   account: IPartnerBankAccount;
+  links: TPartnerBankAccountLink[];
 }
-
-/**
- * The last cell of a row: "Sửa ▾" as the desktop grid of design 4.5 has it, "…" on a tablet. A
- * user without the Update cell sees no "Sửa" (UC 4.5, 1a), so "…" opens the menu for them.
- */
-const PartnerBankAccountActionsCell = ({
-  account,
-  actions,
-  isWide,
-}: Required<Omit<IPartnerBankAccountRowProps, 'revealed'>>) => {
-  const { t } = useTranslation('partner');
-
-  if (!isWide || !actions.canUpdate) {
-    return (
-      <GridCell type="actions">
-        <PartnerBankAccountMoreMenu account={account} actions={actions} />
-      </GridCell>
-    );
-  }
-  return (
-    <GridActionsCell
-      label={t('bank.edit')}
-      menuLabel={t('bank.editOf', { account: formatBankAccount(account) })}
-    >
-      <PartnerBankAccountMenuItems account={account} actions={actions} />
-    </GridActionsCell>
-  );
-};
 
 const PartnerBankAccountRow = ({
   account,
   actions,
+  links,
   isWide,
   revealed,
 }: IPartnerBankAccountRowProps) => {
   const { t } = useTranslation('partner');
   const { accountNo } = revealBankAccount(account, revealed);
+  const bank = getBankAccountBankLabel(account);
 
   return (
     <GridRow>
-      <GridCell title={account.bank.shortName}>{account.bank.shortName}</GridCell>
+      <GridCell title={bank}>{bank}</GridCell>
       <GridCell title={accountNo}>{accountNo}</GridCell>
       {isWide ? (
         <>
@@ -87,14 +57,19 @@ const PartnerBankAccountRow = ({
       <GridCell type="status">
         <PartnerStatusBadge status={getBankAccountStatus(account)} />
       </GridCell>
-      {actions ? (
-        <PartnerBankAccountActionsCell account={account} actions={actions} isWide={isWide} />
+      {actions && isWide ? (
+        <PartnerBankAccountLinks account={account} actions={actions} links={links} />
+      ) : null}
+      {actions && !isWide ? (
+        <GridCell type="actions">
+          <PartnerBankAccountMoreMenu account={account} actions={actions} />
+        </GridCell>
       ) : null}
     </GridRow>
   );
 };
 
-/** Accounts of design 4.5 on a desktop (Figma 192:4275) and on a tablet (Figma 192:3341). */
+/** Accounts of design 4.5 on a desktop (Figma 3450:606034) and on a tablet (Figma 192:3341). */
 export const PartnerBankAccountTable = ({
   accounts,
   actions,
@@ -102,6 +77,7 @@ export const PartnerBankAccountTable = ({
   revealed,
 }: IPartnerBankAccountTableProps) => {
   const { t } = useTranslation('partner');
+  const links = actions && isWide ? getBankAccountLinks(accounts, actions) : [];
 
   return (
     <DataGrid className={styles.grid}>
@@ -117,7 +93,14 @@ export const PartnerBankAccountTable = ({
           ) : null}
           <GridHeaderCell className={styles.isDefault}>{t('bank.column.isDefault')}</GridHeaderCell>
           <GridHeaderCell className={styles.status}>{t('bank.column.status')}</GridHeaderCell>
-          {actions ? (
+          {links.map((link) => (
+            <GridHeaderCell
+              key={link}
+              aria-label={t('bank.column.actions')}
+              className={styles[link]}
+            />
+          ))}
+          {actions && !isWide ? (
             <GridHeaderCell aria-label={t('bank.column.actions')} className={styles.actions} />
           ) : null}
         </GridRow>
@@ -129,6 +112,7 @@ export const PartnerBankAccountTable = ({
             account={account}
             actions={actions}
             isWide={isWide}
+            links={links}
             revealed={revealed}
           />
         ))}

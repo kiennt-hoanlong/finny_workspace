@@ -9,6 +9,7 @@ import { PartnerEntriesService } from '../journal/partner-entries.service';
 import { CreatePartnerBankAccountDto } from './dto/create-partner-bank-account.dto';
 import { UpdatePartnerBankAccountDto } from './dto/update-partner-bank-account.dto';
 import { PartnerAuditService } from './partner-audit.service';
+import { listSameSwiftCodes } from './partner-bank-account.rules';
 import {
   IPartnerBankAccountView,
   ISavedPartnerBankAccountView,
@@ -22,15 +23,18 @@ import { isAlreadySaved, isLeftOut } from './partner-repeats';
 import { LIVE_PARTNER } from './partner-scope';
 import { PartnerVersionsService } from './partner-versions.service';
 
+const accountTakenError = (): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerBankAccountTaken,
+    'The partner already has this account at this bank',
+  );
+
 /** The rules the database holds for an account write, as the errors a client reads. */
 const toAccountWriteError = (error: unknown): unknown => {
   const fields = uniqueViolationFields(error);
   if (fields.includes('accountNo')) {
-    return new AppException(
-      HttpStatus.CONFLICT,
-      EApiErrorCode.PartnerBankAccountTaken,
-      'The partner already has this account at this bank',
-    );
+    return accountTakenError();
   }
   if (fields.length > 0) {
     // The index that keeps one default account: another request made another account the
@@ -79,6 +83,26 @@ const foreignBankColumns = async (
     );
   }
   return { foreignBankName: foreignBank.name, foreignSwiftCode: foreignBank.swiftCode };
+};
+
+/**
+ * QT-08: at a foreign bank the SWIFT code and the number tell an account, and a code of 8 characters
+ * is the one of 11 that ends in XXX. The unique index knows only the code as it was typed; two
+ * accounts added at once meet in the serializable transaction.
+ */
+const assertForeignAccountFree = async (
+  tx: Prisma.TransactionClient,
+  partnerId: string,
+  swiftCode: string,
+  accountNo: string,
+): Promise<void> => {
+  const taken = await tx.partnerBankAccount.findFirst({
+    where: { partnerId, accountNo, foreignSwiftCode: { in: listSameSwiftCodes(swiftCode) } },
+    select: { id: true },
+  });
+  if (taken) {
+    throw accountTakenError();
+  }
 };
 
 /** The default flag leaves the account that had it (QT-07 a). */
@@ -160,6 +184,9 @@ export class PartnerBankAccountsService {
       const { view, noticeIds } = await this.prisma.serializable(async (tx) => {
         const { kind, isForeign } = await this.assertPartnerTakesChanges(tx, partnerId, context);
         const bank = await foreignBankColumns(tx, fields.bankId, foreignBank, isForeign);
+        if (bank.foreignSwiftCode !== null) {
+          await assertForeignAccountFree(tx, partnerId, bank.foreignSwiftCode, fields.accountNo);
+        }
         const before = await this.audit.readAccounts(tx, partnerId);
         const defaultBeforeId = await findDefaultId(tx, partnerId);
         const isDefault = askedDefault || defaultBeforeId === null;

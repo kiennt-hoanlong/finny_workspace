@@ -1,12 +1,22 @@
 import { PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 
-import { apiClient, composeHistoryQuery, emptyResponseSchema, withExpectedVersion } from '@/lib';
+import { uploadFileAs } from '@/features/stored-file';
+import {
+  apiClient,
+  apiFileClient,
+  composeHistoryQuery,
+  emptyResponseSchema,
+  withExpectedVersion,
+} from '@/lib';
 
 import {
   bankListSchema,
   createPartnerMergeSuggestionResultSchema,
+  fileRecordsSchema,
   internalCompanyListSchema,
   partnerAliasListSchema,
+  partnerAttachmentListSchema,
+  partnerAttachmentSchema,
   partnerBankAccountListSchema,
   partnerCodeChangeListSchema,
   partnerCodeChangePreviewSchema,
@@ -26,6 +36,8 @@ import {
   partnerImportRowListSchema,
   partnerImportRowPageSchema,
   partnerImportSchema,
+  partnerMergeListSchema,
+  partnerMergeSnapshotSchema,
   partnerMergeSuggestionPageSchema,
   partnerMergeSuggestionSchema,
   partnerPageSchema,
@@ -39,6 +51,7 @@ import {
   resolvedPartnerImportRowSchema,
   savedPartnerBankAccountSchema,
   savedPartnerSchema,
+  uploadedPartnerFileSchema,
 } from './schemas';
 
 import type {
@@ -53,9 +66,11 @@ import type {
   ICreatePartnerInput,
   ICreatePartnerMergeSuggestionInput,
   ICreatePartnerMergeSuggestionResult,
+  IFileRecords,
   IFindPartnerDuplicatesInput,
   IPartner,
   IPartnerAlias,
+  IPartnerAttachment,
   IPartnerBankAccount,
   IPartnerCodeChange,
   IPartnerCodeChangePreview,
@@ -78,6 +93,8 @@ import type {
   IPartnerImportRowQuery,
   IPartnerListItem,
   IPartnerListQuery,
+  IPartnerMerge,
+  IPartnerMergeSnapshot,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionListQuery,
   IPartnerMergeSuggestionSummary,
@@ -94,6 +111,7 @@ import type {
   ISavedPartnerBankAccount,
   IUpdatePartnerGroupInput,
   IUpdatePartnerInput,
+  IUploadedPartnerFile,
   TPartnerExportQuery,
   TResolvePartnerImportRowInput,
 } from '@finny/shared';
@@ -101,8 +119,12 @@ import type {
 import type { IHistoryPage, IHistoryRange, IPaginatedResponse } from '@/lib';
 
 import type {
+  IAttachPartnerFileVariables,
   ICreatePartnerBankAccountVariables,
+  IPartnerAttachmentRef,
   IPartnerBankAccountRef,
+  IPartnerMergeRef,
+  IUpdatePartnerAttachmentVariables,
   IUpdatePartnerBankAccountVariables,
   IUpdatePartnerCompanySettingVariables,
   IUpdateVariables,
@@ -261,6 +283,20 @@ export const getPartnerUsage = async (id: string): Promise<IPartnerUsage> =>
 export const getPartnerCodeChanges = async (id: string): Promise<IPartnerCodeChangeSummary[]> =>
   apiClient(`/partners/${encodeURIComponent(id)}/code-changes`, partnerCodeChangeSummaryListSchema);
 
+/** "Lịch sử gộp" (UC 4.3 step 6): the merges the partner took part in, newest first. */
+export const getPartnerMerges = async (id: string): Promise<IPartnerMerge[]> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/merges`, partnerMergeListSchema);
+
+/** "Xem bản chụp" of a merge: the partner merged as it was, and the vouchers that moved. */
+export const getPartnerMergeSnapshot = async ({
+  partnerId,
+  mergeId,
+}: IPartnerMergeRef): Promise<IPartnerMergeSnapshot> =>
+  apiClient(
+    `/partners/${encodeURIComponent(partnerId)}/merges/${encodeURIComponent(mergeId)}/snapshot`,
+    partnerMergeSnapshotSchema,
+  );
+
 /** "Lịch sử thay đổi" (UC 4.3 step 3). */
 export const getPartnerHistory = async (
   id: string,
@@ -381,6 +417,54 @@ export const updatePartnerCompanySetting = async ({
     partnerCompanySettingSchema,
     { method: 'PUT', body: JSON.stringify(input) },
   );
+
+const attachmentsPath = (partnerId: string): string =>
+  `/partners/${encodeURIComponent(partnerId)}/attachments`;
+
+const attachmentPath = ({ partnerId, attachmentId }: IPartnerAttachmentRef): string =>
+  `${attachmentsPath(partnerId)}/${encodeURIComponent(attachmentId)}`;
+
+/** "Tệp đính kèm" (FIN-21 UC-06), in the order the files were attached. */
+export const getPartnerAttachments = async (partnerId: string): Promise<IPartnerAttachment[]> =>
+  apiClient(attachmentsPath(partnerId), partnerAttachmentListSchema);
+
+/**
+ * Keeps a file for a partner, any kind up to 20 MB, not attached to it yet. `duplicateOf`: a file of
+ * the same content a voucher or a partner took already (FIN-21 UC-05 A2).
+ */
+export const uploadPartnerFile = async (file: File): Promise<IUploadedPartnerFile> =>
+  uploadFileAs('/partners/attachments/upload', uploadedPartnerFileSchema, file);
+
+export const attachPartnerFile = async ({
+  partnerId,
+  input,
+}: IAttachPartnerFileVariables): Promise<IPartnerAttachment> =>
+  apiClient(attachmentsPath(partnerId), partnerAttachmentSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+export const updatePartnerAttachment = async ({
+  input,
+  ...attachment
+}: IUpdatePartnerAttachmentVariables): Promise<IPartnerAttachment> =>
+  apiClient(attachmentPath(attachment), partnerAttachmentSchema, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+
+/** "Gỡ": off this partner, the file stays in the store (FIN-21 UC-07). */
+export const removePartnerAttachment = async (attachment: IPartnerAttachmentRef): Promise<void> =>
+  apiClient(attachmentPath(attachment), emptyResponseSchema, { method: 'DELETE' });
+
+/** The file itself: a PDF or a photo comes as one, any other kind only to be saved. */
+export const getPartnerAttachmentFile = async (attachment: IPartnerAttachmentRef): Promise<Blob> =>
+  apiFileClient(`${attachmentPath(attachment)}/file`);
+
+/** The records that hold the file (FIN-21 UC-06 step 4). */
+export const getPartnerAttachmentRecords = async (
+  attachment: IPartnerAttachmentRef,
+): Promise<IFileRecords> => apiClient(`${attachmentPath(attachment)}/records`, fileRecordsSchema);
 
 const importPath = (id: string): string => `/partner-imports/${encodeURIComponent(id)}`;
 
@@ -519,7 +603,7 @@ export const withdrawPartnerCodeChange = async (id: string): Promise<IPartnerCod
 const mergeSuggestionPath = (id: string): string =>
   `/partner-merge-suggestions/${encodeURIComponent(id)}`;
 
-/** "Đề xuất gộp", oldest first; `status` left out lists them all. */
+/** "Đề xuất gộp"; `status` left out lists them all. */
 export const getPartnerMergeSuggestions = async (
   filter: IPartnerMergeSuggestionListQuery,
 ): Promise<IPaginatedResponse<IPartnerMergeSuggestionSummary>> =>

@@ -18,7 +18,7 @@ type TPartnerTextFieldProps = Omit<ComponentProps<typeof Input>, 'id'> & {
   isInvalid?: boolean;
   /** Class of the field as a whole, e.g. its place in the grid. */
   fieldClassName?: string;
-  /** Put on the right of a box that has a `maxLength`, e.g. "Hiện" of a masked number. */
+  /** Put on the right of the box, e.g. "Hiện" of a masked number. */
   suffix?: ReactNode;
 };
 
@@ -56,7 +56,10 @@ export const PartnerTextField = ({
         {label}
       </FieldLabel>
       {maxLength === undefined ? (
-        <Input {...boxProps} />
+        <div className={styles.box}>
+          <Input {...boxProps} />
+          {suffix}
+        </div>
       ) : (
         <LimitedInput
           cutNote={t('input.cut', { field: label, max: formatVnNumber(maxLength, 0) })}

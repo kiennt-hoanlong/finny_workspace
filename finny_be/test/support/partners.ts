@@ -4,8 +4,12 @@ import {
   EAuditModule,
   ECompanyRole,
   EPartnerKind,
+  EPartnerSource,
   EPermissionAction,
+  WALK_IN_PARTNER_CODE,
+  WALK_IN_PARTNER_NAME,
 } from '@finny/shared';
+import { Partner } from '@prisma/client';
 import { ITestApp } from './app';
 
 /**
@@ -48,6 +52,17 @@ export const addManyPartners = async (
     });
   }
 };
+
+/** "Khách lẻ" as `node dist/seed-update.js` loads it (QT-37): by nobody, past the API. */
+export const addWalkInPartner = ({ prisma }: ITestApp): Promise<Partner> =>
+  prisma.partner.create({
+    data: {
+      code: WALK_IN_PARTNER_CODE,
+      name: WALK_IN_PARTNER_NAME,
+      isCustomer: true,
+      source: EPartnerSource.Seeded,
+    },
+  });
 
 type TExtraCells = Partial<Record<ECompanyRole, readonly EPermissionAction[]>>;
 

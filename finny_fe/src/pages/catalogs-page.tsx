@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { PageTitle } from '@/components/common';
+import { APP_PATHS } from '@/constants';
 import {
   RefusedScreen,
   ResignedScreenReport,
@@ -11,11 +12,27 @@ import {
   useWasOpen,
 } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
+import { PartnerImportLink } from '@/features/partner';
 import { Card, cn } from '@mindra-ui';
 
 import styles from './catalogs-page.module.css';
 
-import type { ICatalogGroup } from '@/constants';
+import type { ICatalogEntry, ICatalogGroup } from '@/constants';
+
+/** FIN-03 UC 4.6: the import opens the tab its button in the directory opens. */
+const CatalogEntry = ({ entry }: { entry: ICatalogEntry }) => {
+  const { t } = useTranslation('common');
+  const className = cn(styles.entry, 'mindra-text-sm-regular');
+  const label = t(entry.labelKey);
+
+  if (entry.path === APP_PATHS.partnerImport)
+    return <PartnerImportLink className={className}>{label}</PartnerImportLink>;
+  return (
+    <Link className={className} to={entry.path}>
+      {label}
+    </Link>
+  );
+};
 
 const CatalogGroup = ({ group }: { group: ICatalogGroup }) => {
   const { t } = useTranslation('common');
@@ -29,9 +46,7 @@ const CatalogGroup = ({ group }: { group: ICatalogGroup }) => {
       <ul className={styles.entries}>
         {group.entries.map((entry) => (
           <li key={entry.id}>
-            <Link className={cn(styles.entry, 'mindra-text-sm-regular')} to={entry.path}>
-              {t(entry.labelKey)}
-            </Link>
+            <CatalogEntry entry={entry} />
           </li>
         ))}
       </ul>

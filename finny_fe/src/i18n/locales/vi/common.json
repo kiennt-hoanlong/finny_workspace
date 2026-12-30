@@ -37,7 +37,7 @@
     "requestId": "Mã yêu cầu: {{id}}",
     "timeout": "Máy chủ phản hồi quá lâu. Thao tác có thể đã được thực hiện: hãy kiểm tra lại trước khi thử lần nữa.",
     "network": "Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.",
-    "rateLimited": "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
+    "rateLimited": "Bạn thao tác quá nhanh. Hãy thử lại sau ít phút",
     "forbidden": "Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên",
     "companyInactive": "Pháp nhân đang làm việc đã ngừng hoạt động. Bạn chỉ xem được, không ghi được.",
     "unavailable": "Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau.",
@@ -76,6 +76,7 @@
     "PARTNER_OLD_CODE": "Mã cũ {{name}}",
     "PARTNER_BANK_ACCOUNT": "Tài khoản {{name}}, số cuối {{detail}}",
     "PARTNER_COMPANY_SETTING": "Thiết lập của {{name}} tại {{detail}}",
+    "PARTNER_ATTACHMENT": "Tệp {{name}}",
     "PARTNER_GROUP": "Nhóm đối tác {{name}}"
   },
   "notFound": {

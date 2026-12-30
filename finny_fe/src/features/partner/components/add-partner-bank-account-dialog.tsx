@@ -1,29 +1,32 @@
 import { useId } from 'react';
 
-import { EApiErrorCode } from '@finny/shared';
-import { useController } from 'react-hook-form';
+import { EApiErrorCode, isForeignBank } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { getStandingRefusal, hasErrorCode } from '@/lib';
-import { Callout, Field, FieldError, FieldLabel } from '@mindra-ui';
+import { Callout } from '@mindra-ui';
 
 import { getBankAccountErrorText } from '../bank-account-format';
-import { useAddPartnerBankAccountForm } from '../use-partner-bank-account-form';
+import { useAccountHolderQuestion } from '../use-account-holder-question';
+import {
+  submitBankAccountForm,
+  useAddPartnerBankAccountForm,
+} from '../use-partner-bank-account-form';
 import { useBanksQuery, useCreatePartnerBankAccountMutation } from '../use-partner-bank-accounts';
 import { usePartnerToast } from '../use-partner-toast';
-import { BankLookup } from './bank-lookup';
+import { AccountHolderQuestion } from './account-holder-question';
+import { BankAccountBankFields } from './bank-account-bank-fields';
+import { BankAccountCeoNotice } from './bank-account-ceo-notice';
 import { PartnerBankAccountDetailFields } from './partner-bank-account-detail-fields';
-import styles from './partner-bank-account-dialog.module.css';
 import { PartnerFormDialogFrame } from './partner-form-dialog-frame';
-import formStyles from './partner-form.module.css';
-import { PartnerTextField } from './partner-text-field';
 
 import type { IPartner } from '@finny/shared';
 
+import type { TPartnerBankAccountFormInput } from '../schemas';
 import type { TDefaultAccountLock } from '../types';
 
 interface IAddPartnerBankAccountDialogProps {
-  partner: Pick<IPartner, 'id' | 'code'>;
+  partner: Pick<IPartner, 'id' | 'name' | 'aliases' | 'isForeign'>;
   /** Why the account will be the default whatever the user ticks, as the dialog opened. */
   defaultLock?: TDefaultAccountLock;
   onClose: () => void;
@@ -31,7 +34,7 @@ interface IAddPartnerBankAccountDialogProps {
   onAdded: () => void;
 }
 
-/** Error of the bank and the number when the partner has that account already: red, no text. */
+/** Error of what tells an account when the partner has that account already: red, no text. */
 const TAKEN = 'taken';
 
 interface ISaveNoticeProps {
@@ -72,32 +75,21 @@ export const AddPartnerBankAccountDialog = ({
   const { t } = useTranslation('partner');
   const toast = usePartnerToast();
   const id = useId();
-  const banks = useBanksQuery();
+  const { data: banks } = useBanksQuery();
   const create = useCreatePartnerBankAccountMutation((account) => {
     onClose();
     onAdded();
     toast.showBankAccountDone('added', account);
   });
   const isDefaultAnyway = defaultLock !== undefined;
-  const { control, register, handleSubmit, setError, formState } =
-    useAddPartnerBankAccountForm(isDefaultAnyway);
-  const { errors, isDirty } = formState;
-  // The pair is what is taken: a change to either one checks the other again.
-  const {
-    field: {
-      ref: bankRef,
-      name: bankName,
-      value: bankId,
-      onChange: onBankChange,
-      onBlur: onBankBlur,
-    },
-  } = useController({
-    control,
-    name: 'bankId',
-    rules: { deps: ['accountNo'] },
+  const form = useAddPartnerBankAccountForm({
+    isDefault: isDefaultAnyway,
+    foreignBankId: banks?.find(isForeignBank)?.id,
   });
+  const { register, setError, formState } = form;
+  const { errors, isDirty } = formState;
 
-  const handleSave = handleSubmit((input) => {
+  const holder = useAccountHolderQuestion(partner, (input: TPartnerBankAccountFormInput) => {
     create.mutate(
       // Locked, the box only shows what the backend does anyway (QT-07 b, e), from its own data.
       // Asking for the flag would take it from an account that got it meanwhile elsewhere, which
@@ -107,82 +99,49 @@ export const AddPartnerBankAccountDialog = ({
         onError: (error) => {
           if (!hasErrorCode(error, EApiErrorCode.PartnerBankAccountTaken)) return;
           setError('bankId', { type: TAKEN });
+          // Every foreign bank is the same row of the catalogue: its code tells it (QT-08).
+          if (input.foreignBank) setError('swiftCode', { type: TAKEN });
           setError('accountNo', { type: TAKEN }, { shouldFocus: true });
         },
       },
     );
   });
 
-  // Taking the same bank again changes nothing: a 409 of the pair still stands.
-  const handleBankChange = (next: string | null): void => {
-    if ((next ?? '') !== bankId) onBankChange(next ?? '');
-  };
   const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
-  const isTaken = errors.bankId?.type === TAKEN || errors.accountNo?.type === TAKEN;
-  const bankError = banks.isError ? t('bank.banksFailed') : getErrorText(errors.bankId?.message);
+  const isTaken = [errors.bankId, errors.swiftCode, errors.accountNo].some(
+    (error) => error?.type === TAKEN,
+  );
 
   return (
-    <PartnerFormDialogFrame
-      description={t('bank.addDescription')}
-      isDirty={isDirty}
-      isSaving={create.isPending}
-      onClose={onClose}
-      onSubmit={handleSave}
-      title={t('bank.addTitle')}
-      notice={
-        <SaveNotice
-          error={getStandingRefusal(formState, create.error)}
-          isTaken={isTaken}
-          wasToBeDefault={create.variables?.input.isDefault === true}
-        />
-      }
-    >
-      <div className={styles.row}>
-        <Field data-invalid={Boolean(bankError)}>
-          <FieldLabel className={formStyles.required} htmlFor={`${id}-bank`}>
-            {t('bank.column.bank')}
-          </FieldLabel>
-          <BankLookup
-            ref={bankRef}
-            aria-required
-            aria-invalid={Boolean(errors.bankId)}
-            banks={banks.data ?? []}
-            id={`${id}-bank`}
-            // Never disabled: the dialog opens on this field even while the catalogue loads, and
-            // a field that loses the focus to a failed catalogue would drop it out of the dialog.
-            isError={banks.isError}
-            isLoading={banks.isPending}
-            loadingText={t('bank.lookup.loading')}
-            name={bankName}
-            onBlur={onBankBlur}
-            onValueChange={handleBankChange}
-            placeholder={t('bank.bankPlaceholder')}
-            value={bankId}
+    <>
+      <PartnerFormDialogFrame
+        description={t('bank.addDescription')}
+        isDirty={isDirty}
+        isSaving={create.isPending}
+        onClose={onClose}
+        onSubmit={submitBankAccountForm(form, holder.save)}
+        title={t('bank.addTitle')}
+        notice={
+          <SaveNotice
+            error={getStandingRefusal(formState, create.error)}
+            isTaken={isTaken}
+            wasToBeDefault={create.variables?.input.isDefault === true}
           />
-          <FieldError>{bankError}</FieldError>
-        </Field>
-        <PartnerTextField
-          isRequired
-          aria-invalid={Boolean(errors.accountNo)}
-          autoComplete="off"
-          error={getErrorText(errors.accountNo?.message)}
-          hint={t('bank.accountNoHint')}
-          id={`${id}-account-no`}
-          label={t('bank.column.accountNo')}
-          // No `maxLength`: a number too long stays as it was typed or pasted, and "Lưu" says so
-          // (UC 4.5, 3c). Cut short, it would be the number of another account.
-          {...register('accountNo', { deps: ['bankId'] })}
+        }
+      >
+        <BankAccountCeoNotice partnerId={partner.id} />
+        <BankAccountBankFields form={form} id={id} isForeignPartner={partner.isForeign} />
+        <PartnerBankAccountDetailFields
+          branch={register('branch')}
+          branchError={getErrorText(errors.branch?.message)}
+          defaultLock={defaultLock}
+          holder={register('accountHolder')}
+          holderError={getErrorText(errors.accountHolder?.message)}
+          id={id}
+          isDefault={register('isDefault')}
         />
-      </div>
-      <PartnerBankAccountDetailFields
-        branch={register('branch')}
-        branchError={getErrorText(errors.branch?.message)}
-        defaultLock={defaultLock}
-        holder={register('accountHolder')}
-        holderError={getErrorText(errors.accountHolder?.message)}
-        id={id}
-        isDefault={register('isDefault')}
-      />
-    </PartnerFormDialogFrame>
+      </PartnerFormDialogFrame>
+      <AccountHolderQuestion {...holder.question} />
+    </>
   );
 };

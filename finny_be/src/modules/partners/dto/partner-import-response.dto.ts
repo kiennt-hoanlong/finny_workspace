@@ -22,6 +22,7 @@ import {
   IPartnerImportView,
 } from '../partner-import.view';
 import { PartnerImportCellsDto } from './create-partner-import.dto';
+import { PartnerSaveMergeSuggestionResponseDto } from './partner-response.dto';
 import { UserRefResponseDto } from './user-ref-response.dto';
 
 /** The view types below as classes, so Swagger can describe them. */
@@ -228,6 +229,15 @@ export class ResolvedPartnerImportRowResponseDto
       'none was kept, as when a partner has that code already, and for the other choices.',
   })
   savedOldCode!: string | null;
+
+  @ApiProperty({
+    type: [PartnerSaveMergeSuggestionResponseDto],
+    description:
+      'CREATE_NEW: the merge suggestions left for an accountant, one for each partner the row ' +
+      'suggested (QT-22 f). Empty when an accountant chose, when the row ended in error, and for ' +
+      'the other choices.',
+  })
+  createdMergeSuggestions!: PartnerSaveMergeSuggestionResponseDto[];
 }
 
 export class PartnerImportPendingRowResponseDto

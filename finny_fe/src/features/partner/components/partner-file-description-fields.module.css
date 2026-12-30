@@ -1,0 +1,18 @@
+/* "Loại hồ sơ" 220px, "Ghi chú" the rest (Figma 1665:294705); a phone stacks them. */
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mindra-space-3);
+}
+
+/* A Select fits its text by default: here it fills its column like the box beside it. */
+.select {
+  width: 100%;
+}
+
+@media (width >= 48rem) {
+  .fields {
+    grid-template-columns: 13.75rem minmax(0, 1fr);
+    align-items: start;
+  }
+}

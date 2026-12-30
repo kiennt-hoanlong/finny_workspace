@@ -1,14 +1,18 @@
 import { Module } from '@nestjs/common';
 import { CryptoModule } from '../../common/crypto/crypto.module';
 import { ScheduledJobsModule } from '../../common/jobs/scheduled-jobs.module';
+import { StorageModule } from '../../storage/storage.module';
 import { AccessControlModule } from '../access-control/access-control.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { ControlSettingValuesModule } from '../control-settings/control-setting-values.module';
+import { FilesModule } from '../files/files.module';
 import { JournalModule } from '../journal/journal.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ProjectsModule } from '../projects/projects.module';
 import { InternalCompaniesController } from './internal-companies.controller';
 import { PartnerAccessService } from './partner-access.service';
+import { PartnerAttachmentsController } from './partner-attachments.controller';
+import { PartnerAttachmentsService } from './partner-attachments.service';
 import { PartnerAuditService } from './partner-audit.service';
 import { PartnerBalancesService } from './partner-balances.service';
 import { PartnerBankAccountsController } from './partner-bank-accounts.controller';
@@ -27,6 +31,7 @@ import { PartnerDetailsController } from './partner-details.controller';
 import { PartnerDetailsService } from './partner-details.service';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
+import { PartnerFileRecordsService } from './partner-file-records.service';
 import { PartnerGroupsController } from './partner-groups.controller';
 import { PartnerGroupsService } from './partner-groups.service';
 import { PartnerHistoryService } from './partner-history.service';
@@ -37,6 +42,7 @@ import {
 } from './partner-imports.controller';
 import { PartnerImportsService } from './partner-imports.service';
 import { PartnerLinksService } from './partner-links.service';
+import { PartnerMergeHistoryService } from './partner-merge-history.service';
 import { PartnerMergeSuggestionsController } from './partner-merge-suggestions.controller';
 import { PartnerMergeSuggestionsService } from './partner-merge-suggestions.service';
 import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
@@ -50,6 +56,8 @@ import { PartnersService } from './partners.service';
   imports: [
     CryptoModule,
     ScheduledJobsModule,
+    StorageModule,
+    FilesModule,
     AccessControlModule,
     AuditLogModule,
     JournalModule,
@@ -60,6 +68,7 @@ import { PartnersService } from './partners.service';
   controllers: [
     PartnersController,
     PartnerDetailsController,
+    PartnerAttachmentsController,
     PartnerGroupsController,
     PartnerBankAccountsController,
     PartnerCompanySettingsController,
@@ -74,7 +83,10 @@ import { PartnersService } from './partners.service';
     PartnersService,
     PartnerGroupsService,
     PartnerDetailsService,
+    PartnerAttachmentsService,
+    PartnerFileRecordsService,
     PartnerHistoryService,
+    PartnerMergeHistoryService,
     PartnerBalancesService,
     PartnerBankAccountsService,
     PartnerCompanySettingsService,

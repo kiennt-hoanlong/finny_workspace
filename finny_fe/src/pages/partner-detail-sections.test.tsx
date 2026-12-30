@@ -11,8 +11,11 @@ import {
   individualPartnerFixture,
   individualRevealedNumbersFixture,
   partnerAliasFixtures,
+  partnerBankAccountFixture,
   partnerCodeChangeSummaryFixtures,
   partnerFixture,
+  partnerMergeFixtures,
+  partnerMergeSuggestionMergedFixture,
   partnerProvenanceFixture,
   renderWithProviders,
   server,
@@ -40,6 +43,7 @@ const serve = (partner: IPartner, accounts: IPartnerBankAccount[]): void => {
       HttpResponse.json(partnerCodeChangeSummaryFixtures),
     ),
     http.get('*/partners/:id/bank-accounts', () => HttpResponse.json(accounts)),
+    http.get('*/partners/:id/merges', () => HttpResponse.json(partnerMergeFixtures)),
   );
 };
 
@@ -73,6 +77,14 @@ const getCard = (name: string): HTMLElement => screen.getByRole('region', { name
 /** "Hiện" or "Ẩn" of `card`, whatever number it stands by. */
 const getToggles = (card: string, word: 'Hiện' | 'Ẩn'): HTMLElement[] =>
   within(getCard(card)).queryAllByRole('button', { name: new RegExp(`^${word}`) });
+
+/** "Sửa" of the one account the partner has, and the dialog it opens. */
+const openEditAccount = async (): Promise<HTMLElement> => {
+  await userEvent.click(
+    within(getCard('Tài khoản ngân hàng')).getByRole('button', { name: /^Sửa Vietcombank/ }),
+  );
+  return screen.getByRole('dialog', { name: 'Sửa tài khoản' });
+};
 
 /** Counts what the backend was asked to show: each is a line of its log. */
 const countReveals = (): string[] => {
@@ -109,8 +121,29 @@ describe('The sections of the partner page (UC 4.3, design 4.3)', () => {
       'Tên gọi khác',
       'Tài khoản ngân hàng',
       'Thiết lập theo pháp nhân',
+      'Tệp đính kèm (0)',
+      'Lịch sử gộp',
       'Lịch sử thay đổi',
     ]);
+  });
+
+  it('US-04 H20 remind of MISA under the title once a merge has led here, never from a link', async () => {
+    const reminder = 'Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125';
+    const { router } = await openPage(partnerFixture);
+    expect(screen.queryByText(reminder)).not.toBeInTheDocument();
+
+    const { pathname } = router.state.location;
+    await act(async () =>
+      router.navigate(
+        { pathname, hash: '#merge-history' },
+        { state: { mergeDone: partnerMergeSuggestionMergedFixture.decision } },
+      ),
+    );
+
+    expect(screen.getByText(reminder)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Lịch sử gộp' })).toHaveFocus();
+    await act(async () => router.navigate({ pathname, hash: '#merge-history' }));
+    expect(screen.queryByText(reminder)).not.toBeInTheDocument();
   });
 
   it('lead from an old code to its request, on the same page', async () => {
@@ -153,20 +186,51 @@ describe('"Hiện" of the numbers of a person (QT-34 b)', () => {
     expect(asked).toEqual([individualPartnerFixture.id]);
   });
 
-  it('keeps the account masked in the dialogs its row opens (QT-34 c)', async () => {
-    countReveals();
+  it('masks the account again in "Sửa tài khoản", with a "Hiện" that counts by itself (QT-34 c)', async () => {
+    const asked = countReveals();
     await openPage(individualPartnerFixture);
     await userEvent.click(screen.getByRole('button', { name: 'Hiện Số tài khoản' }));
-    const row = within(getCard('Tài khoản ngân hàng')).getByRole('row', { name: /Vietcombank/ });
+    const accounts = within(getCard('Tài khoản ngân hàng'));
+    const row = accounts.getByRole('row', { name: /Vietcombank/ });
     await waitFor(() => expect(row).toHaveTextContent(ACCOUNT_NO));
 
-    await userEvent.click(
-      within(row).getByRole('button', { name: `Sửa Vietcombank · ${MASKED_ACCOUNT_NO}` }),
-    );
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Sửa' }));
+    const dialog = within(await openEditAccount());
+    const number = dialog.getByLabelText('Số tài khoản');
+    expect(number).toHaveValue(MASKED_ACCOUNT_NO);
+    // Not "Hiện", which comes before it: a key pressed there would write a line of the log.
+    await waitFor(() => expect(dialog.getByLabelText('Chủ tài khoản')).toHaveFocus());
 
-    const dialog = screen.getByRole('dialog', { name: 'Sửa tài khoản' });
-    expect(within(dialog).getByLabelText('Số tài khoản')).toHaveValue(MASKED_ACCOUNT_NO);
+    await userEvent.click(dialog.getByRole('button', { name: 'Hiện Số tài khoản' }));
+    await waitFor(() => expect(number).toHaveValue(ACCOUNT_NO));
+    expect(number).toBeDisabled();
+    expect(asked).toEqual([individualPartnerFixture.id, individualPartnerFixture.id]);
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Ẩn Số tài khoản' }));
+    expect(number).toHaveValue(MASKED_ACCOUNT_NO);
+    expect(row).toHaveTextContent(ACCOUNT_NO);
+    expect(asked).toHaveLength(2);
+  });
+
+  it('says over "Sửa tài khoản" why the number could not be shown', async () => {
+    await openPage(individualPartnerFixture);
+    const dialog = within(await openEditAccount());
+    server.use(http.post('*/partners/:id/reveal', () => HttpResponse.error()));
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Hiện Số tài khoản' }));
+
+    expect(
+      await dialog.findByText('Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.'),
+    ).toBeInTheDocument();
+    expect(dialog.getByLabelText('Số tài khoản')).toHaveValue(MASKED_ACCOUNT_NO);
+  });
+
+  it('is not in "Sửa tài khoản" of an organization, whose number shows in full (QT-34 d)', async () => {
+    await openPage(partnerFixture, { accounts: [partnerBankAccountFixture] });
+
+    const dialog = within(await openEditAccount());
+
+    expect(dialog.getByLabelText('Số tài khoản')).toHaveValue(partnerBankAccountFixture.accountNo);
+    expect(dialog.queryByRole('button', { name: /^Hiện/ })).not.toBeInTheDocument();
   });
 
   it('masks them all again once an account was added, its number too (QT-34 c)', async () => {

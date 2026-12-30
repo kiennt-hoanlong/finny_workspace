@@ -8,6 +8,8 @@ import {
   getBanks,
   getInternalCompanies,
   getPartnerAliases,
+  getPartnerAttachmentRecords,
+  getPartnerAttachments,
   getPartnerBalances,
   getPartnerBankAccounts,
   getPartnerById,
@@ -24,6 +26,8 @@ import {
   getPartnerImportPendingRows,
   getPartnerImportRows,
   getPartnerImports,
+  getPartnerMerges,
+  getPartnerMergeSnapshot,
   getPartnerMergeSuggestionById,
   getPartnerMergeSuggestions,
   getPartnerProvenance,
@@ -47,7 +51,7 @@ import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
 
 import type { IHistoryRange } from '@/lib';
 
-import type { TPartnerGroupFilter } from './types';
+import type { IPartnerAttachmentRef, IPartnerMergeRef, TPartnerGroupFilter } from './types';
 
 export const partnerKeys = {
   all: ['partners'] as const,
@@ -63,8 +67,14 @@ export const partnerKeys = {
   pendingCodeChange: (id: string) => [...partnerKeys.all, 'pending-code-change', id] as const,
   codeChanges: (id: string) => [...partnerKeys.all, 'code-changes', id] as const,
   aliases: (id: string) => [...partnerKeys.all, 'aliases', id] as const,
+  attachments: (id: string) => [...partnerKeys.all, 'attachments', id] as const,
+  attachmentRecords: ({ partnerId, attachmentId }: IPartnerAttachmentRef) =>
+    [...partnerKeys.attachments(partnerId), 'records', attachmentId] as const,
   provenance: (id: string) => [...partnerKeys.all, 'provenance', id] as const,
   usage: (id: string) => [...partnerKeys.all, 'usage', id] as const,
+  merges: (id: string) => [...partnerKeys.all, 'merges', id] as const,
+  mergeSnapshot: ({ partnerId, mergeId }: IPartnerMergeRef) =>
+    [...partnerKeys.merges(partnerId), 'snapshot', mergeId] as const,
   histories: (id: string) => [...partnerKeys.all, 'history', id] as const,
   history: (id: string, range: IHistoryRange) => [...partnerKeys.histories(id), range] as const,
 };
@@ -106,6 +116,22 @@ export const partnerAliasListOptions = (id: string) =>
     staleTime: 0,
   });
 
+/** Others attach files to it, and a merge brings some. */
+export const partnerAttachmentListOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.attachments(id),
+    queryFn: async () => getPartnerAttachments(id),
+    staleTime: 0,
+  });
+
+/** Read each time it is opened: entries take a file and let it go on other pages. */
+export const partnerAttachmentRecordsOptions = (attachment: IPartnerAttachmentRef) =>
+  queryOptions({
+    queryKey: partnerKeys.attachmentRecords(attachment),
+    queryFn: async () => getPartnerAttachmentRecords(attachment),
+    staleTime: 0,
+  });
+
 /** A code change, a merge and an import leave the partner an old code, on pages of their own. */
 export const partnerProvenanceOptions = (id: string) =>
   queryOptions({
@@ -127,6 +153,22 @@ export const partnerCodeChangeListOptions = (id: string) =>
   queryOptions({
     queryKey: partnerKeys.codeChanges(id),
     queryFn: async () => getPartnerCodeChanges(id),
+    staleTime: 0,
+  });
+
+/** Accountants merge partners on other pages. */
+export const partnerMergeListOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.merges(id),
+    queryFn: async () => getPartnerMerges(id),
+    staleTime: 0,
+  });
+
+/** Read each time it is opened: the vouchers moved are posted, or deleted, since. */
+export const partnerMergeSnapshotOptions = (merge: IPartnerMergeRef) =>
+  queryOptions({
+    queryKey: partnerKeys.mergeSnapshot(merge),
+    queryFn: async () => getPartnerMergeSnapshot(merge),
     staleTime: 0,
   });
 
