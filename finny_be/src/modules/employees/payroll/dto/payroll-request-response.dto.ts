@@ -197,6 +197,15 @@ export class PayrollApprovalResponseDto implements IPayrollApproval {
   })
   linkChangedAt!: string | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      "QT-44.7b e: when someone else last changed the email of the sender's account, in the 90 days before the request",
+  })
+  senderEmailChangedAt!: string | null;
+
   @ApiProperty({ description: 'D3g: only "Từ chối" is left' })
   isOwnerLocked!: boolean;
 }

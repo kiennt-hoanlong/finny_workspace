@@ -189,6 +189,8 @@ export interface IPayrollApproval {
   inUseBy: { code: string; companyName: string } | null;
   /** When the account linked to the record was last changed or removed, in 90 days (QT-44.7b f). */
   linkChangedAt: string | null;
+  /** When someone else last changed the sender's email, in the 90 days before (QT-44.7b e). */
+  senderEmailChangedAt: string | null;
   /** D3g (QT-44.9 f): the account of the record's owner is locked, so only "Từ chối" is left. */
   isOwnerLocked: boolean;
 }

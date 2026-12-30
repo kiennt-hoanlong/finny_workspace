@@ -346,6 +346,18 @@ describe('the confirmation dialog of a payroll account request (UC 4.8, confirmi
     expect(dialog.getByRole('button', { name: 'Xác nhận' })).toBeEnabled();
   });
 
+  it("says when an administrator last changed the sender's email, and still lets it through (TASK-1532)", async () => {
+    serve({ senderEmailChangedAt: '2026-12-30T04:46:00.000Z' });
+    const dialog = await openDialog();
+
+    expect(
+      dialog.getByText(
+        'Lưu ý: tài khoản của nhân viên vừa được quản trị viên đổi email lúc 11:46 30/12/2026',
+      ),
+    ).toBeVisible();
+    expect(dialog.getByRole('button', { name: 'Xác nhận' })).toBeEnabled();
+  });
+
   it('has no note on the holder nor on the link when there is nothing to say (TASK-1496, TASK-1498)', async () => {
     serve({ proposed: { ...proposed, holder: 'DANG THU TRANG' } });
     const dialog = await openDialog();

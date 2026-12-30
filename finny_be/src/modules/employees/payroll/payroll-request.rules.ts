@@ -9,7 +9,7 @@ import {
 import { fieldError } from '../../../common/exceptions/fields-rejected';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** How far back QT-44.7b f and QT-44.8 look for the accounts of a record and their addresses. */
+/** How far back QT-44.7b e f and QT-44.8 look for the accounts of a record and their addresses. */
 const OWNER_HISTORY_DAYS = 90;
 
 /** The first moment of the 90 days that end at `at`. */

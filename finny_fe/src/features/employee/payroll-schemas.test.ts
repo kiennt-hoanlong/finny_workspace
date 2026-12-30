@@ -31,4 +31,10 @@ describe('payroll requests read from the backend of the release before (docs/ope
 
     expect(payrollApprovalSchema.parse(older).linkChangedAt).toBeNull();
   });
+
+  it("reads an approval without the change of the sender's email as having none (TASK-1532)", () => {
+    const { senderEmailChangedAt: _senderEmailChangedAt, ...older } = payrollApprovalFixture;
+
+    expect(payrollApprovalSchema.parse(older).senderEmailChangedAt).toBeNull();
+  });
 });

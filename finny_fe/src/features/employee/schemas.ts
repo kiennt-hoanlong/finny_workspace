@@ -166,8 +166,9 @@ export const payrollApprovalSchema = z.object({
   // Likewise: see `pendingApprovalsSchema`.
   isMissingFile: z.boolean().default(false),
   inUseBy: z.object({ code: z.string(), companyName: z.string() }).nullable(),
-  // A backend from before the field says nothing of the link: no note.
+  // A backend from before these two fields says nothing of the link nor the email: no note.
   linkChangedAt: z.string().nullable().default(null),
+  senderEmailChangedAt: z.string().nullable().default(null),
   isOwnerLocked: z.boolean(),
 }) satisfies z.ZodType<IPayrollApproval>;
 

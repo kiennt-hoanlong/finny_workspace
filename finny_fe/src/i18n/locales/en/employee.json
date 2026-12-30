@@ -203,6 +203,7 @@
     "holderDiffers": "Note: the account holder is not named as the employee on the record",
     "inUse": "Note: the new account number is the payroll account of {{code}} at {{company}}",
     "linkChanged": "Note: the user account linked to this record was last changed at {{time}}",
+    "senderEmailChanged": "Note: an administrator changed the email of the employee's account at {{time}}",
     "checkTitle": "Check it against the bank document the employee gave",
     "checkDetail": "Confirm asks for your password again. Reject needs a reason.",
     "rejectReason": "Reason",
