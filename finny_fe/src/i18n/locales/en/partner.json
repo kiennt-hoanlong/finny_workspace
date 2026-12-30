@@ -1003,8 +1003,7 @@
     "assigned": {
       "title": "Rows given a code by the system",
       "item": "Row {{row}}: {{name}}, new code {{code}}",
-      "more_one": "And {{total}} more row",
-      "more_other": "And {{total}} more rows"
+      "pagination": "Pages of the rows given a code"
     },
     "accountNotes": {
       "title": "Rows whose bank account was not added",

@@ -293,22 +293,6 @@ describe('PartnerImportAssignedList', () => {
       'Row 1: Công ty CP In Hoa Sen, new code DT00126',
     );
   });
-
-  it('counts the rows past the page it lists', () => {
-    renderWithProviders(
-      <PartnerImportAssignedList more={120} rows={[partnerImportAssignedRowFixture]} />,
-    );
-
-    expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('And 120 more rows');
-  });
-
-  it('counts one row past the page as one row', () => {
-    renderWithProviders(
-      <PartnerImportAssignedList more={1} rows={[partnerImportAssignedRowFixture]} />,
-    );
-
-    expect(screen.getAllByRole('listitem')[1]).toHaveTextContent(/^And 1 more row$/);
-  });
 });
 
 describe('PartnerImportAccountNoteList', () => {

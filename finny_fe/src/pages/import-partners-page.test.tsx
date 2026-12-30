@@ -26,7 +26,7 @@ import {
   mindraFixture,
   partnerImportAccountNotePageFixture,
   partnerImportAccountNoteRowFixture,
-  partnerImportAssignedCodePageFixture,
+  partnerImportAssignedRowFixture,
   partnerImportFailedFixture,
   partnerImportFixture,
   partnerImportHeader,
@@ -268,25 +268,30 @@ const pageAsked = (request: Request): number =>
   Number(new URL(request.url).searchParams.get('page'));
 
 /**
- * Two pages of rows left without their bank account, whichever import is asked for: row 100 on the
- * first, row 200 on the second. Keeps each import and page asked for.
+ * Two pages of a list of rows, whichever import is asked for: `row` as row 100 on the first, as row
+ * 200 on the second. Keeps each import and page asked for.
  */
-const answerAccountNotePages = (): string[] => {
+const answerTwoPagesOf = (
+  list: 'assigned-codes' | 'account-notes',
+  row: IPartnerImportRow,
+): string[] => {
   const asked: string[] = [];
   server.use(
-    http.get('*/partner-imports/:id/account-notes', ({ params, request }) => {
+    http.get(`*/partner-imports/:id/${list}`, ({ params, request }) => {
       const page = pageAsked(request);
       asked.push(`${String(params.id)} page ${page}`);
       return HttpResponse.json({
-        items: [
-          { ...partnerImportAccountNoteRowFixture, id: `pir-${page}`, rowNumber: page * 100 },
-        ],
+        items: [{ ...row, id: `pir-${page}`, rowNumber: page * 100 }],
         meta: { page, limit: 100, total: 101, totalPages: 2 },
       });
     }),
   );
   return asked;
 };
+
+/** Two pages of the rows left without their bank account. */
+const answerAccountNotePages = (): string[] =>
+  answerTwoPagesOf('account-notes', partnerImportAccountNoteRowFixture);
 
 /** Row 5 of the example as its card names it, and an outcome that added no partner. */
 const ROW_5 = 'Row 5, import DanhBaDoiTac-MISA.xlsx (Excel, 05/01/2027 09:00)';
@@ -489,23 +494,25 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('says how many more rows were given a code than the list holds', async () => {
-    // The API lists one page of the codes given, and counts them all.
-    server.use(
-      http.get('*/partner-imports/:id/assigned-codes', () =>
-        HttpResponse.json({
-          ...partnerImportAssignedCodePageFixture,
-          meta: { page: 1, limit: 100, total: 3, totalPages: 1 },
-        }),
-      ),
-    );
+  it('leads to every row given a code, and starts over with another import (UC 4.6 step 5)', async () => {
+    const asked = answerTwoPagesOf('assigned-codes', partnerImportAssignedRowFixture);
+    answerImports([partnerImportFixture, partnerImportFailedFixture]);
     renderPage();
 
-    const assigned = within(
-      await screen.findByRole('region', { name: 'Rows given a code by the system' }),
+    const pager = await screen.findByRole('navigation', { name: 'Pages of the rows given a code' });
+    expect(screen.getByText('Row 100: Công ty CP In Hoa Sen, new code DT00126')).toBeVisible();
+    await userEvent.click(within(pager).getByRole('button', { name: 'Next page' }));
+    expect(
+      await screen.findByText('Row 200: Công ty CP In Hoa Sen, new code DT00126'),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'DanhBa-bo-sung-2028.xlsx · 06/01/2027 10:30' }),
     );
-    expect(assigned.getByText('Row 1: Công ty CP In Hoa Sen, new code DT00126')).toBeVisible();
-    expect(assigned.getByText('And 2 more rows')).toBeVisible();
+
+    expect(
+      await screen.findByText('Row 100: Công ty CP In Hoa Sen, new code DT00126'),
+    ).toBeVisible();
+    expect(asked).toEqual(['pi-1 page 1', 'pi-1 page 2', 'pi-2 page 1']);
   });
 
   it('lists last the partners added without the bank account of their row (UC 4.6 step 5, QT-28 d)', async () => {

@@ -71,10 +71,17 @@ export const PartnerImportRunResult = ({
       ) : null}
       <PartnerImportQueryState loading={null} query={view.assigned} renderError={renderError} />
       {assigned && assigned.items.length > 0 ? (
-        <PartnerImportAssignedList
-          more={assigned.meta.total - assigned.items.length}
-          rows={assigned.items}
-        />
+        <>
+          <PartnerImportAssignedList
+            isStale={view.assigned.isPlaceholderData}
+            rows={assigned.items}
+          />
+          <PartnerPager
+            label={t('import.assigned.pagination')}
+            meta={assigned.meta}
+            onPageChange={view.setAssignedPage}
+          />
+        </>
       ) : null}
       <PartnerImportQueryState loading={null} query={view.accountNotes} renderError={renderError} />
       {accountNotes && accountNotes.items.length > 0 ? (

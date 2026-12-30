@@ -126,15 +126,21 @@ export const usePartnerImportRowsQuery = (
   });
 };
 
-/** "Dòng được tự cấp mã". Asked for once the import has finished. */
+/**
+ * "Dòng được tự cấp mã". Asked for once the import has finished; a page stays shown while another
+ * one is read.
+ */
 export const usePartnerImportAssignedCodesQuery = (
   partnerImport: IPartnerImport | undefined,
   filter: IPartnerImportAssignedCodeQuery,
-) =>
-  useQuery({
-    ...partnerImportAssignedCodeListOptions(partnerImport?.id ?? '', filter),
+) => {
+  const options = partnerImportAssignedCodeListOptions(partnerImport?.id ?? '', filter);
+  return useQuery({
+    ...options,
     enabled: isFinished(partnerImport),
+    placeholderData: keepPageOf(options.queryKey),
   });
+};
 
 /**
  * "Dòng chưa thêm được tài khoản ngân hàng". Asked for once the import has finished; a page stays

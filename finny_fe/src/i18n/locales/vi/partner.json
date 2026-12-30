@@ -1003,8 +1003,7 @@
     "assigned": {
       "title": "Dòng được tự cấp mã",
       "item": "Dòng {{row}}: {{name}}, mã mới {{code}}",
-      "more_one": "Và {{total}} dòng khác",
-      "more_other": "Và {{total}} dòng khác"
+      "pagination": "Chuyển trang danh sách dòng được tự cấp mã"
     },
     "accountNotes": {
       "title": "Dòng chưa thêm được tài khoản ngân hàng",
