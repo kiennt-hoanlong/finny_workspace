@@ -1,20 +1,24 @@
 import {
+  EEntryImportAskCode,
   EEntryImportColumn,
   EEntryImportFaultCode,
   EEntryImportMarkCode,
   EEntryImportMergeRefusal,
   EEntryImportReminderCode,
+  EEntryImportUnkeptReason,
   EEntrySide,
 } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 
 import {
+  composeAskSentence,
   composeDuplicateSentences,
   composeFaultSentence,
   composeMarkSentences,
   composeReminderSentences,
   composeSkippedSentences,
+  composeUnkeptSentences,
   isMergeOffered,
 } from './sentences';
 
@@ -23,6 +27,8 @@ import type {
   IEntryImportDuplicateDraft,
   TEntryImportFault,
 } from '@finny/shared';
+
+import type { IAccountLine } from './account-lines';
 
 const t = createI18n('vi').getFixedT('vi', 'entryImport');
 const context = { t, company: 'Mindra' };
@@ -308,14 +314,6 @@ describe('composeReminderSentences', () => {
 
     const sentences = composeReminderSentences(
       {
-        id: 'eic-1',
-        fileName: 'so-nhat-ky-chung-07-2025.xlsx',
-        fromMonth: '2025-07',
-        toMonth: '2025-07',
-        rowCount: 9,
-        documentCount: 9,
-        entryCount: 9,
-        asks: [],
         duplicates: [
           duplicateOf({ rowNo: 8, postedEntryNumbers: ['BT-2025-00012'] }),
           duplicateOf({ rowNo: 9, drafts: [draftOfNumber()] }),
@@ -347,7 +345,6 @@ describe('composeReminderSentences', () => {
             params: { accountCode: '6428', misaAccountCode: '6427' },
           },
         ],
-        unkeptChoices: [],
         unusedValues: [
           {
             column: EEntryImportColumn.Department,
@@ -365,8 +362,6 @@ describe('composeReminderSentences', () => {
             rows: [{ rowNo: 4, value: '1000' }],
           },
         ],
-        marks: [],
-        skipped: [],
       },
       context,
     );
@@ -379,6 +374,128 @@ describe('composeReminderSentences', () => {
       'Dòng 5 của tệp: số chứng từ PC00005 có loại chứng từ Phiếu thu, khác dòng 4 của tệp là để trống. Hệ thống tạo hai bút toán riêng. Hãy kiểm lại loại chứng từ của dòng 4 và dòng 5 nếu nhập nhầm',
       'Dòng 7 của tệp: số chứng từ PC00006 có ngày chứng từ 05/07/2025, khác dòng 6 của tệp là 06/07/2025. Hệ thống tạo hai bút toán riêng. Hãy kiểm lại ngày chứng từ của dòng 6 và dòng 7 nếu nhập nhầm',
       'Dòng 8 của tệp: số chứng từ PC00004 của Phiếu chi năm 2025 đã có ở Mindra, bút toán BT-2025-00012 đã ghi sổ. Hệ thống tạo bút toán riêng. Hãy kiểm lại số chứng từ nếu nhập trùng',
+    ]);
+  });
+});
+
+describe('composeAskSentence', () => {
+  const { Debit, Credit } = EEntrySide;
+  const rowOf = (rowNo: number, side: EEntrySide = Debit) => ({
+    rowNo,
+    side,
+    documentNumber: 'PC00001',
+    amount: 5_000_000,
+    account: null,
+  });
+  const line = (over: Partial<IAccountLine>): IAccountLine => ({
+    key: 'line',
+    ask: EEntryImportAskCode.MisaAccountUnmapped,
+    code: '6422',
+    name: null,
+    suggestedCode: null,
+    place: null,
+    account: null,
+    rows: [rowOf(2)],
+    isAnswered: false,
+    ...over,
+  });
+  const { MisaAccountMissing, AccountUnusable, SameAccount } = EEntryImportAskCode;
+
+  it.each<[string, Partial<IAccountLine>, string]>([
+    [
+      'an old account without a Finny one (2e)',
+      {},
+      'Dòng 2 của tệp: tài khoản MISA cũ 6422 chưa đổi được sang tài khoản Finny. Hãy chọn tài khoản Finny',
+    ],
+    [
+      'an empty old account (2e)',
+      { ask: MisaAccountMissing, code: null },
+      'Dòng 2 của tệp: tài khoản MISA cũ bên Nợ để trống. Hãy chọn tài khoản Finny',
+    ],
+    [
+      'an empty old account on the credit side (2e)',
+      { ask: MisaAccountMissing, code: null, rows: [rowOf(2, Credit)] },
+      'Dòng 2 của tệp: tài khoản MISA cũ bên Có để trống. Hãy chọn tài khoản Finny',
+    ],
+    [
+      'an account of the file no line takes (2g)',
+      { ask: AccountUnusable, code: '112', suggestedCode: '1121' },
+      'Dòng 2 của tệp: tài khoản Finny 112 không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng, như 1121',
+    ],
+    [
+      'one with no account to suggest (2g)',
+      { ask: AccountUnusable, code: '64171' },
+      'Dòng 2 của tệp: tài khoản Finny 64171 không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng',
+    ],
+    [
+      'one account on both sides (2h)',
+      { ask: SameAccount, code: '1121', rows: [rowOf(2), rowOf(2, Credit)] },
+      'Dòng 2 của tệp: tài khoản Nợ và tài khoản Có cùng là 1121. Hãy chọn lại một trong hai tài khoản',
+    ],
+  ])('tells %s', (_case, over, sentence) => {
+    expect(composeAskSentence(line(over), t)).toBe(sentence);
+  });
+
+  it('names the rows of a line together, and counts those past the first twenty', () => {
+    expect(composeAskSentence(line({ rows: [2, 3, 4, 7].map((no) => rowOf(no)) }), t)).toMatch(
+      /^Dòng 2–4, 7 của tệp: /,
+    );
+    const many = Array.from({ length: 32 }, (_, index) => rowOf(index + 2));
+    expect(composeAskSentence(line({ rows: many }), t)).toMatch(
+      /^Dòng 2–21 và 12 dòng khác của tệp: /,
+    );
+  });
+
+  it('has nothing to say of an account the lookup table answers', () => {
+    expect(composeAskSentence(line({ ask: null }), t)).toBeNull();
+  });
+});
+
+describe('composeUnkeptSentences', () => {
+  it('says why a choice is for this import alone (2s, 1426-q1, 1426-q2)', () => {
+    const { OwnAccount, CodeUnknown, ChoicesDiffer, LookupKept } = EEntryImportUnkeptReason;
+    const base = { misaAccountCode: '6422', accountCode: '64171', companyName: null };
+    expect(
+      composeUnkeptSentences(
+        [
+          { ...base, reason: OwnAccount, companyName: 'Hoàn Long' },
+          { ...base, reason: CodeUnknown },
+          { ...base, reason: ChoicesDiffer, accountCode: null },
+          { ...base, reason: LookupKept, misaAccountCode: '1121', accountCode: '1111' },
+        ],
+        t,
+      ),
+    ).toEqual([
+      'Tài khoản 64171 là tài khoản riêng của Hoàn Long nên không lưu vào bảng tra. Lựa chọn chỉ dùng cho lần nhập này',
+      'Tài khoản MISA cũ 6422 không có trong bảng tra nên không lưu được. Lựa chọn chỉ dùng cho lần nhập này',
+      'Các dòng của tài khoản MISA cũ 6422 chọn tài khoản Finny khác nhau nên không lưu vào bảng tra. Lựa chọn chỉ dùng cho lần nhập này',
+      'Bảng tra đã có tài khoản Finny cho tài khoản MISA cũ 1121 nên không ghi đè. Lựa chọn 1111 chỉ dùng cho lần nhập này',
+    ]);
+  });
+});
+
+describe('composeReminderSentences of a cell both sides take (1426-q5)', () => {
+  it('asks to correct the draft when the two sides differ', () => {
+    const accounts = { debitAccountCode: '6427', creditAccountCode: '6417' };
+    const review = {
+      duplicates: [],
+      reminders: [
+        {
+          rowNo: 2,
+          code: EEntryImportReminderCode.DepartmentOnBothSides,
+          params: { ...accounts, departmentCode: 'KT' },
+        },
+        {
+          rowNo: 3,
+          code: EEntryImportReminderCode.ExpenseItemOnBothSides,
+          params: { ...accounts, name: 'Thuê văn phòng' },
+        },
+      ],
+      unusedValues: [],
+    };
+    expect(composeReminderSentences(review, context).map(({ text }) => text)).toEqual([
+      'Dòng 2 của tệp: bên Nợ 6427 và bên Có 6417 cùng nhận phòng ban KT. Hãy sửa ở bút toán Nháp nếu hai bên khác nhau',
+      'Dòng 3 của tệp: bên Nợ 6427 và bên Có 6417 cùng nhận hạng mục chi phí Thuê văn phòng. Hãy sửa ở bút toán Nháp nếu hai bên khác nhau',
     ]);
   });
 });

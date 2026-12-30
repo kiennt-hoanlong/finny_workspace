@@ -4,6 +4,7 @@ import {
   EAuditModule,
   EEntryImportFaultCode,
   EEntryImportMergeRefusal,
+  EEntrySide,
   EPermissionAction,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -140,10 +141,27 @@ describe('EntryImportCheckPage', () => {
       accountCode: '6422',
       accountName: null,
       suggestedCode: null,
-      rows: [],
+      account: null,
+      rows: [
+        {
+          rowNo: 2,
+          side: EEntrySide.Debit,
+          documentNumber: 'PC00001',
+          amount: 5_000_000,
+          account: null,
+        },
+      ],
       isAnswered: false,
     };
-    answerReview({ asks: [ask, { ...ask, accountCode: '6423' }, { ...ask, isAnswered: true }] });
+    const chosen = { id: 'a-6427', code: '6427', name: 'Chi phí dịch vụ mua ngoài' };
+    server.use(http.get('*/accounts', () => HttpResponse.json([])));
+    answerReview({
+      asks: [
+        ask,
+        { ...ask, accountCode: '6423' },
+        { ...ask, accountCode: '6424', account: chosen, isAnswered: true },
+      ],
+    });
     await renderCheck();
 
     expect(
@@ -323,7 +341,7 @@ describe('EntryImportCheckPage', () => {
             accounts: [],
             rows: [],
             merges: [{ rowNo: 5, journalEntryId: 'je-draft-pc4' }],
-            unsavedMisaAccounts: [],
+            isLookupSaved: true,
           },
         },
       ]);
