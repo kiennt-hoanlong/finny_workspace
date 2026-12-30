@@ -83,7 +83,8 @@ const findAccountNotes = (
 ): EAttentionNote[] => {
   const notes: EAttentionNote[] = [];
   const isActive = account.status === EReviewAccountStatus.Active;
-  if (!account.hasEmployeeRecord) {
+  // QT-02 c: locking an outsider's account ends this note; the one about its roles remains (QT-10).
+  if (isActive && !account.hasEmployeeRecord) {
     notes.push(EAttentionNote.NoEmployeeRecord);
   }
   if (isActive && dayNumber(now) - dayNumber(account.lastSeenAt) > INACTIVE_DAYS) {

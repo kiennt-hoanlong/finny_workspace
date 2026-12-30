@@ -83,6 +83,11 @@ describe('composeReviewRows (FIN-01 UC 4.12, steps 1 and 3)', () => {
     ]);
   });
 
+  it('keeps a locked account without an employee record to the locked note (QT-02 c, TASK-1520)', () => {
+    const locked = account({ hasEmployeeRecord: false, status: EReviewAccountStatus.Locked });
+    expect(notesOf(compose({ accounts: [locked] }))).toEqual([[EAttentionNote.LockedWithRoles]]);
+  });
+
   it('counts 90 days from the last login: day 90 no note, day 91 a note (QT-46.6, kiểm thêm 5)', () => {
     const at = (iso: string) =>
       compose({

@@ -3,7 +3,7 @@ import { ECompanyRole } from './permission';
 
 /** The notes of "Rà soát quyền" that mark a row for attention (FIN-01 UC 4.12, step 3). */
 export const EAttentionNote = {
-  /** The account holds a role and is linked to no employee record (QT-02 c). */
+  /** An account not locked holds a role and is linked to no employee record (QT-02 c). */
   NoEmployeeRecord: 'NO_EMPLOYEE_RECORD',
   /** Dual roles allowed with no evidence file, or the newest one older than 12 months (QT-36c). */
   DualRoleNotReviewed: 'DUAL_ROLE_NOT_REVIEWED',

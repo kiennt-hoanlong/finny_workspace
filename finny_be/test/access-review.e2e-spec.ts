@@ -105,6 +105,23 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       expect(ofQc.every(({ notes }) => notes.includes(EAttentionNote.LockedWithRoles))).toBe(true);
     });
 
+    it('drops the note about the employee record once the account is locked (QT-02 c, TASK-1520)', async () => {
+      const outsider = await createUser(app, { name: 'Kiểm toán viên' });
+      await grantRole(app, outsider.id, group.hoanLong.id, CompanyRole.REPORT_VIEWER);
+      const notes = async () =>
+        (await rowsOf(qt, '&onlyAttention=true'))
+          .filter(({ userId }) => userId === outsider.id)
+          .map((row) => row.notes);
+      expect(await notes()).toEqual([[EAttentionNote.NoEmployeeRecord]]);
+
+      await app.prisma.user.update({
+        where: { id: outsider.id },
+        data: { status: UserStatus.LOCKED },
+      });
+
+      expect(await notes()).toEqual([[EAttentionNote.LockedWithRoles]]);
+    });
+
     it('marks an ordinary record without a citizen id, a prior leaver only once back at work (US-09 H58, H59)', async () => {
       const id = await addPriorLeaver(app, group);
       const labels = async (): Promise<string[]> =>
