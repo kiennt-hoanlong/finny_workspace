@@ -28,7 +28,7 @@ import {
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
 import { Account, AccountingPeriod, CompanyRole, VoucherType } from '@prisma/client';
-import writeXlsxFile from 'write-excel-file/node';
+import writeXlsxFile, { CellObject } from 'write-excel-file/node';
 import { z } from 'zod';
 import { toDateColumn } from '../../src/database/date-column';
 import { parseCsv, toSeedAccounts } from '../../src/modules/accounts/account-seed.rules';
@@ -186,7 +186,8 @@ export interface IPayrollRow {
   code: string;
   month: string;
   salary: number | string;
-  allowance: number;
+  /** An object for a formula. */
+  allowance: number | CellObject;
   /** BHXH, BHYT, BHTN held back from the employee. */
   employeeInsurance: readonly [number, number, number];
   tax: number;
@@ -256,7 +257,7 @@ export const composePayrollFile = (rows: readonly IPayrollRow[]): Promise<Buffer
             row.advance,
             row.otherDeduction,
             row.department,
-          ].map((value) => (value === null ? null : { value })),
+          ].map((value) => (typeof value === 'object' ? value : { value })),
         ),
       ],
     },

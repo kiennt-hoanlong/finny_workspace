@@ -1,6 +1,6 @@
 import { EApiErrorCode, readFileExtension } from '@finny/shared';
 import { isPackageLocked, isXlsxWhole } from './workbook-check';
-import type { TWorkbookFailure } from './workbook-reader';
+import { IWorkbookSheet, readWorkbook, TWorkbookFailure } from './workbook-reader';
 
 /** Why an .xlsx file sent to be read is not: the last two only the reading itself can tell. */
 export type TXlsxRefusal =
@@ -27,8 +27,28 @@ export const findXlsxRefusal = (fileName: string, bytes: Buffer): TXlsxRefusal |
     : EApiErrorCode.UploadFileInvalid;
 };
 
-/** The refusal of a file that `findXlsxRefusal` let through and `readWorkbook` got no sheets of. */
-export const READING_REFUSALS = {
+const READING_REFUSALS = {
   UNREADABLE: EApiErrorCode.UploadWorkbookUnreadable,
   TOO_HEAVY: EApiErrorCode.UploadWorkbookTooHeavy,
 } as const satisfies Record<TWorkbookFailure, TXlsxRefusal>;
+
+export type TSentWorkbook =
+  { sheets: IWorkbookSheet[]; refusal: null } | { sheets: null; refusal: TXlsxRefusal };
+
+/**
+ * The sheets of a file just sent, or the code it is refused with. Rejects as `readWorkbook` does,
+ * which says nothing of the file.
+ */
+export const readSentWorkbook = async (
+  { fileName, bytes }: { fileName: string; bytes: Buffer },
+  limits: Parameters<typeof readWorkbook>[1],
+): Promise<TSentWorkbook> => {
+  const refusal = findXlsxRefusal(fileName, bytes);
+  if (refusal !== null) {
+    return { sheets: null, refusal };
+  }
+  const reading = await readWorkbook(bytes, limits);
+  return reading.sheets === null
+    ? { sheets: null, refusal: READING_REFUSALS[reading.refusal] }
+    : reading;
+};

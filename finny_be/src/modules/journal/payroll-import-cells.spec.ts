@@ -20,6 +20,8 @@ describe('the cells of a payroll file', () => {
     [new Date(Number.NaN), ''],
     [null, ''],
     [undefined, ''],
+    [{ error: '#N/A' }, '#N/A'],
+    [{ error: '' }, ''],
   ])('reads %p as the text %p', (cell, text) => {
     expect(readText(cell)).toBe(text);
   });
@@ -36,6 +38,7 @@ describe('the cells of a payroll file', () => {
     ['07/25', null],
     [45_839, null],
     [null, null],
+    [{ error: '#N/A' }, null],
   ])('reads %p as the month %p', (cell, month) => {
     expect(readMonth(cell)).toBe(month);
   });
@@ -73,6 +76,9 @@ describe('the cells of a payroll file', () => {
     [true],
     [JULY],
     [Number.POSITIVE_INFINITY],
+    // Not 0, as an empty cell is.
+    [{ error: '#N/A' }],
+    [{ error: '' }],
   ])('takes %p as no amount', (cell) => {
     expect(readAmount(cell)).toEqual({ dong: null, digitCount: null });
   });
@@ -92,6 +98,7 @@ describe('the cells of a payroll file', () => {
     [false, false],
     [null, null],
     [undefined, null],
+    [{ error: '#N/A' }, '#N/A'],
   ])('sends %p back as %p, for the file of the rows left out', (cell, plain) => {
     expect(toPlainCell(cell)).toBe(plain);
   });

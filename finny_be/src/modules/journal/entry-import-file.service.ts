@@ -12,8 +12,8 @@ import {
   IUploadedFile,
   UploadedFilesService,
 } from '../../storage/uploaded-files.service';
-import { readWorkbook, TWorkbookReading } from '../../storage/workbook-reader';
-import { findXlsxRefusal, READING_REFUSALS } from '../../storage/workbook-refusal';
+import { readWorkbook } from '../../storage/workbook-reader';
+import { readSentWorkbook } from '../../storage/workbook-refusal';
 import { readUploadedFileName } from '../files/upload-too-large.interceptor';
 import {
   ENTRY_IMPORT_ROWS_READ,
@@ -21,6 +21,8 @@ import {
   readEntryImportRows,
 } from './entry-import-file.rules';
 import { entryImportErrors } from './entry-import.errors';
+
+const LIMITS = { maxFilledRows: ENTRY_IMPORT_ROWS_READ };
 
 /** A file kept to be checked. */
 export interface IKeptEntryFile extends IEntryImportCheckRef {
@@ -83,7 +85,10 @@ export class EntryImportFileService {
 
   async readRows({ id }: IEntryImportCheckRef): Promise<IEntryImportRow[]> {
     const { bytes } = await this.files.read(id);
-    const reading = await this.read(bytes);
+    const reading = await readWorkbook(bytes, LIMITS).catch((error: unknown) => {
+      this.logUnread(error);
+      return null;
+    });
     const rows = reading?.sheets ? readEntryImportRows(reading.sheets).rows : null;
     if (rows === null) {
       // It was read when it was sent: it is not the file that is wrong now.
@@ -93,30 +98,23 @@ export class EntryImportFileService {
   }
 
   private async assertReadable(fileName: string, bytes: Buffer): Promise<void> {
-    const refusal = findXlsxRefusal(fileName, bytes);
-    if (refusal !== null) {
+    const { sheets, refusal } = await readSentWorkbook({ fileName, bytes }, LIMITS).catch(
+      (error: unknown) => {
+        this.logUnread(error);
+        throw entryImportErrors.fileNotRead();
+      },
+    );
+    if (sheets === null) {
       throw entryImportErrors.fileRefused(refusal, fileName);
     }
-    const reading = await this.read(bytes);
-    if (reading === null) {
-      throw entryImportErrors.fileNotRead();
-    }
-    if (reading.sheets === null) {
-      throw entryImportErrors.fileRefused(READING_REFUSALS[reading.refusal], fileName);
-    }
-    const { issue } = readEntryImportRows(reading.sheets);
+    const { issue } = readEntryImportRows(sheets);
     if (issue !== null) {
       throw entryImportErrors.fileInvalid(issue);
     }
   }
 
-  /** `null` when the file could not be looked at, which says nothing of it. */
-  private async read(bytes: Buffer): Promise<TWorkbookReading | null> {
-    try {
-      return await readWorkbook(bytes, { maxFilledRows: ENTRY_IMPORT_ROWS_READ });
-    } catch (error) {
-      this.logger.error({ err: error }, 'A file of catch-up entries could not be read');
-      return null;
-    }
+  /** It could not be looked at, which says nothing of the file. */
+  private logUnread(error: unknown): void {
+    this.logger.error({ err: error }, 'A file of catch-up entries could not be read');
   }
 }

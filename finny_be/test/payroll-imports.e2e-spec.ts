@@ -61,6 +61,7 @@ import {
 } from './support/payroll-imports';
 import { nightOf, runNight } from './support/reconciliation';
 import { fieldsRejectedSchema, mentionsSchema } from './support/schemas';
+import { SWELLING_WORKBOOK } from './support/workbooks';
 
 const { View, Create, Update, Post, AmendPosted } = EPermissionAction;
 const { Fin13 } = EAuditModule;
@@ -398,6 +399,13 @@ describe('Payroll imports (e2e)', () => {
         EApiErrorCode.UploadWorkbookLocked,
       ],
       [
+        'a workbook made to swell',
+        'luong.xlsx',
+        SWELLING_WORKBOOK,
+        400,
+        EApiErrorCode.UploadWorkbookTooHeavy,
+      ],
+      [
         'an old Excel file',
         'luong.xls',
         Buffer.from('x'),
@@ -534,6 +542,22 @@ describe('Payroll imports (e2e)', () => {
             skippedCount: 3,
           },
         }),
+      ]);
+    });
+
+    it('takes a formula nobody has worked out for no amount, not for 0', async () => {
+      const { id, employeeCount } = await bench.importRows([
+        NV012,
+        { ...NV020, allowance: { value: '2*500000', type: 'Formula' } },
+      ]);
+
+      expect(employeeCount).toBe(1);
+      expect((await bench.readImport(id)).skipped).toMatchObject([
+        {
+          lineNo: 3,
+          employeeCode: 'NV020',
+          reasons: [{ code: EPayrollImportSkipReason.AmountInvalid, field: 'allowance' }],
+        },
       ]);
     });
 

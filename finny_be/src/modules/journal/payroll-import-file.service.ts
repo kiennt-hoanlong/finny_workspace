@@ -1,12 +1,11 @@
-import { EApiErrorCode, EStoredFilePurpose } from '@finny/shared';
+import { EStoredFilePurpose } from '@finny/shared';
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import readXlsxFile from 'read-excel-file/node';
 import { PrismaService } from '../../database/prisma.service';
 import { FileStorageService } from '../../storage/file-storage.service';
 import { UploadedFilesService } from '../../storage/uploaded-files.service';
-import { findXlsxRefusal } from '../../storage/workbook-refusal';
-import { TSheetCell } from './payroll-import-cells';
-import { IPayrollSheetRow, readPayrollSheet } from './payroll-import-file.rules';
+import { readWorkbook } from '../../storage/workbook-reader';
+import { readSentWorkbook } from '../../storage/workbook-refusal';
+import { IPayrollSheetRow, PAYROLL_ROWS_READ, readPayrollSheet } from './payroll-import-file.rules';
 import { payrollImportErrors } from './payroll-import.errors';
 
 /** A file as the form sends it, its name read. */
@@ -20,7 +19,7 @@ export interface IKeptPayrollFile {
   fileName: string;
 }
 
-type TPayrollSheet = { data: readonly (readonly TSheetCell[])[] };
+const LIMITS = { maxFilledRows: PAYROLL_ROWS_READ };
 
 /** The Excel files of the payroll imports (UC 4.16, QT-82 i): read, and kept with their import. */
 @Injectable()
@@ -34,14 +33,13 @@ export class PayrollImportFileService {
   ) {}
 
   /** The rows of a file just sent; one that is not the template filled in is refused (2a). */
-  async readSent({ fileName, bytes }: IPayrollFile): Promise<IPayrollSheetRow[]> {
-    const refusal = findXlsxRefusal(fileName, bytes);
-    if (refusal !== null) {
-      throw payrollImportErrors.fileRefused(refusal, fileName);
-    }
-    const sheets = await this.readSheets(bytes);
+  async readSent(file: IPayrollFile): Promise<IPayrollSheetRow[]> {
+    const { sheets, refusal } = await readSentWorkbook(file, LIMITS).catch((error: unknown) => {
+      this.logUnread(error);
+      throw payrollImportErrors.fileNotRead();
+    });
     if (sheets === null) {
-      throw payrollImportErrors.fileRefused(EApiErrorCode.UploadWorkbookUnreadable, fileName);
+      throw payrollImportErrors.fileRefused(refusal, file.fileName);
     }
     const { rows, issue } = readPayrollSheet(sheets);
     if (rows === null) {
@@ -53,8 +51,11 @@ export class PayrollImportFileService {
   /** The rows of the file an import was made of. */
   async readKept(storedFileId: string): Promise<IPayrollSheetRow[]> {
     const { bytes } = await this.files.read(storedFileId);
-    const sheets = await this.readSheets(bytes);
-    const rows = sheets === null ? null : readPayrollSheet(sheets).rows;
+    const reading = await readWorkbook(bytes, LIMITS).catch((error: unknown) => {
+      this.logUnread(error);
+      return null;
+    });
+    const rows = reading?.sheets ? readPayrollSheet(reading.sheets).rows : null;
     if (rows === null) {
       // It was read when it was sent: it is not the file that is wrong now.
       throw new ServiceUnavailableException('The file cannot be read now');
@@ -92,11 +93,8 @@ export class PayrollImportFileService {
     }
   }
 
-  /**
-   * `null` for a workbook the library cannot read: it throws in many ways, and all mean the same
-   * here. It answers an empty cell for one Excel shows an error in, such as #N/A.
-   */
-  private async readSheets(bytes: Buffer): Promise<TPayrollSheet[] | null> {
-    return readXlsxFile(bytes).catch(() => null);
+  /** It could not be looked at, which says nothing of the file. */
+  private logUnread(error: unknown): void {
+    this.logger.error({ err: error }, 'A payroll file could not be read');
   }
 }

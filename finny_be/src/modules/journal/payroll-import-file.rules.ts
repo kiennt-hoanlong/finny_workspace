@@ -4,6 +4,7 @@ import {
   IPayrollFileIssue,
   PAYROLL_IMPORT_MAX_ROWS,
 } from '@finny/shared';
+import { IWorkbookSheet, isBrokenCell } from '../../storage/workbook-reader';
 import { readText, tidyText, TSheetCell } from './payroll-import-cells';
 import { PAYROLL_TEMPLATE_COLUMNS } from './payroll-import-template';
 
@@ -54,17 +55,29 @@ const placeColumns = (header: TSheetRow) => {
 };
 
 /**
+ * What the reader is asked to hand over: the most a file may have, and room for the rows that turn
+ * out to be empty ones, such as a row number filled down past the last employee.
+ */
+export const PAYROLL_ROWS_READ = 5 * PAYROLL_IMPORT_MAX_ROWS;
+
+/**
  * The rows of a payroll file, or why it is not the template (UC 4.16, 2a). A row that says nothing
  * under the columns of the template is no row, whatever the user keeps beside them.
  */
 export const readPayrollSheet = (
-  sheets: readonly { data: readonly TSheetRow[] }[],
+  sheets: readonly Pick<IWorkbookSheet, 'filledRowCount' | 'rows'>[],
 ): TPayrollSheetReading => {
   const [sheet] = sheets;
   if (sheet === undefined || sheets.length !== 1) {
     return refuse({ code: EPayrollFileIssueCode.NotOneSheet });
   }
-  const [header = [], ...body] = sheet.data;
+  if (sheet.rows === null) {
+    return refuse({
+      code: EPayrollFileIssueCode.TooManyRows,
+      params: { rowCount: sheet.filledRowCount - 1 },
+    });
+  }
+  const [header = [], ...body] = sheet.rows;
   const { places, repeated } = placeColumns(header);
   const twice = PAYROLL_TEMPLATE_COLUMNS.find(({ column }) => repeated.has(column));
   if (twice !== undefined) {
@@ -83,7 +96,9 @@ export const readPayrollSheet = (
   const indexes = [...places.values()];
   const rows = body
     .map((cells, index) => ({ cells, lineNo: index + 2 }))
-    .filter(({ cells }) => indexes.some((index) => readText(cells[index]) !== ''))
+    .filter(({ cells }) =>
+      indexes.some((index) => isBrokenCell(cells[index]) || readText(cells[index]) !== ''),
+    )
     .map(({ cells, lineNo }): IPayrollSheetRow => ({
       lineNo,
       cellOf: (column) => cells[places.get(column) ?? -1],
