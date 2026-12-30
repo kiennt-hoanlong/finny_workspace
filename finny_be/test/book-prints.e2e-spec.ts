@@ -699,6 +699,33 @@ describe('Prints of the books (e2e)', () => {
       expect(ofMisa.entry.description).toBe('Chi phí theo MISA');
     });
 
+    it('prints what was edited in the MISA version once its original is cancelled (UC 4.20)', async () => {
+      const id = await post(on('2027-01-12'));
+      const chief = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        AmendPosted,
+      ]);
+      const misa = misaVersionApi(app, chief);
+      const detail = misaEntryDetailSchema.parse((await misa.read(id)).data);
+      const edited = await misa.edit(id, editOf(detail, { description: 'Chi phí theo MISA' }));
+      expect(edited.status).toBe(200);
+      await cancel(id);
+
+      const { entry } = await readEntryPrint(id, { version: EBooksVersion.Misa });
+
+      // It is on the books of that version; the status is the one of its original.
+      expect(entry).toMatchObject({
+        status: EJournalEntryStatus.Cancelled,
+        description: 'Chi phí theo MISA',
+        cancelReason: 'Ghi trùng',
+      });
+      const inBooks = await readJournalPrint({
+        periodId: books.january.id,
+        version: EBooksVersion.Misa,
+      });
+      expect(new Set(inBooks.lines.map(({ entryId }) => entryId))).toEqual(new Set([id]));
+    });
+
     it('QT-59 d: adds up on paper the pay its reader may not see', async () => {
       const wages: Account = await app.prisma.account.create({
         data: {

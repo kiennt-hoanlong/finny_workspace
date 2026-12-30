@@ -147,6 +147,30 @@ describe('EntryPrintButton (UC 4.2 bước 10, UC 4.7 bước 9)', () => {
     ).toEqual([]);
   });
 
+  it('says of the original that it is cancelled, on the paper of the MISA version (UC 4.20)', async () => {
+    stubPrint();
+    await printEntry(
+      {
+        ...postedJournalEntryDetailFixture,
+        status: EJournalEntryStatus.Cancelled,
+        cancelledBy: { id: 'u-kt', name: 'Nguyễn Minh Khoa' },
+        cancelledAt: '2027-01-20T02:30:00.000Z',
+        cancelReason: 'Ghi trùng hóa đơn',
+      },
+      EBooksVersion.Misa,
+    );
+
+    expect(
+      missingOf([
+        'Số PKT-2027-00001 · Ngày 12/01/2027 · Version MISA',
+        'Version gốc: Đã hủy · Người hủy: Nguyễn Minh Khoa · Thời điểm hủy: 20/01/2027 09:30',
+        'Lý do hủy: Ghi trùng hóa đơn',
+      ]),
+    ).toEqual([]);
+    // It was edited there, and stays on the books of that version.
+    expect(screen.queryByText(/không thể hiện trên sổ/)).not.toBeInTheDocument();
+  });
+
   it('names the entry that reversed one', async () => {
     stubPrint();
     await printEntry({
