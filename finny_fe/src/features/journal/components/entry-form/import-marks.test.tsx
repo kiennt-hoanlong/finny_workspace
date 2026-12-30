@@ -100,6 +100,34 @@ describe('the form of a draft made of a catch-up file (UC 4.17)', () => {
     expect(findRow(table, empty)).toBe(findRow(table, /^21121/) + 1);
   });
 
+  it('says what a line typed since lacks without a row of the file, which has it', async () => {
+    const { entryImport } = importedDraftDetailFixture;
+    const table = await renderDraft({
+      ...importedDraftDetailFixture,
+      entryImport: entryImport && {
+        ...entryImport,
+        lines: entryImport.lines.filter(({ lineId }) => lineId !== 'jl-2'),
+        marks: [],
+        issues: [
+          {
+            lineId: 'jl-2',
+            rowNo: 3,
+            fileName: null,
+            issue: {
+              code: EJournalIssueCode.LineFundSourceRequired,
+              severity: EJournalIssueSeverity.Error,
+              lineNo: 2,
+              params: { accountCode: '1121' },
+            },
+          },
+        ],
+      },
+    });
+
+    const empty = /^Tài khoản 1121 bắt buộc có nguồn tiền\. Hãy chọn nguồn tiền$/;
+    expect(findRow(table, empty)).toBe(findRow(table, /^21121/) + 1);
+  });
+
   it('keeps them with their lines: a copy of a line has none, and the next moves down', async () => {
     const table = await renderDraft(importedDraftDetailFixture);
 

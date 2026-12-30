@@ -48,7 +48,7 @@ const EntryMark = ({ mark }: { mark: TJournalEntryImportMark }) => {
  * What a draft still lacks of its catch-up file (UC 4.17, 2m to 2r), a sentence each: what the file
  * got wrong, then what it left empty. Nothing without either.
  */
-export const EntryMarkList = ({ marks, issues }: TEntryGaps) => {
+export const EntryMarkList = ({ marks, issues, lines }: TEntryGaps) => {
   const tellIssue = useDraftIssueText();
   if (marks.length + issues.length === 0) return null;
 
@@ -58,7 +58,7 @@ export const EntryMarkList = ({ marks, issues }: TEntryGaps) => {
         <EntryMark key={mark.id} mark={mark} />
       ))}
       {issues.map((issue) => {
-        const sentence = tellIssue(issue);
+        const sentence = tellIssue(issue, lines);
         return (
           <li key={sentence} className={styles.mark}>
             {sentence}

@@ -26,7 +26,7 @@ const COLUMN_COUNT = 11;
 /** "Số nguyên tệ", "Loại tỷ giá", "Tỷ giá". */
 const FOREIGN_COLUMN_COUNT = 3;
 
-const NO_IMPORT: IJournalEntryImportOrigin = { ...NO_GAPS, lines: [], openCount: 0 };
+const NO_IMPORT: IJournalEntryImportOrigin = { ...NO_GAPS, openCount: 0 };
 
 interface IEntryLinesTableProps {
   lines: readonly IJournalEntryLine[];
