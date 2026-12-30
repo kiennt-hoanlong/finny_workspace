@@ -1,5 +1,6 @@
 import { IncomingMessage } from 'node:http';
 import {
+  ENTRY_IMPORT_MAX_BODY_BYTES,
   JOURNAL_ENTRY_MAX_BODY_BYTES,
   MISA_CLOSING_MAX_BODY_BYTES,
   PARTNER_IMPORT_MAX_BODY_BYTES,
@@ -15,6 +16,8 @@ const JOURNAL_ENTRIES_PATH = '/api/v1/journal-entries';
 const SAMPLE_ENTRIES_PATH = '/api/v1/sample-entries';
 /** "Chốt version MISA": every entry of a period. */
 const MISA_CLOSINGS_PATH = '/api/v1/misa-closings';
+/** The check of a catch-up file, and what is made of it: the accounts chosen for its rows. */
+const ENTRY_IMPORTS_PATH = '/api/v1/entry-imports';
 
 const JSON_MEDIA_TYPE = /^application\/(?:[\w.-]+\+)?json\b/i;
 
@@ -44,11 +47,16 @@ export const isSampleEntryWrite = (request: TRequestLine): boolean =>
 export const isMisaClosing = (request: TRequestLine): boolean =>
   isAtOrUnder(request, MISA_CLOSINGS_PATH);
 
+/** Whether the request may carry the choices of a check, up to `ENTRY_IMPORT_ROW_CHOICES_MAX`. */
+export const isEntryImportWrite = (request: TRequestLine): boolean =>
+  isAtOrUnder(request, ENTRY_IMPORTS_PATH);
+
 const LARGE_BODIES = [
   { isLarge: isPartnerImportUpload, limit: PARTNER_IMPORT_MAX_BODY_BYTES },
   { isLarge: isJournalEntryWrite, limit: JOURNAL_ENTRY_MAX_BODY_BYTES },
   { isLarge: isSampleEntryWrite, limit: SAMPLE_ENTRY_MAX_BODY_BYTES },
   { isLarge: isMisaClosing, limit: MISA_CLOSING_MAX_BODY_BYTES },
+  { isLarge: isEntryImportWrite, limit: ENTRY_IMPORT_MAX_BODY_BYTES },
 ] as const;
 
 /**

@@ -94,6 +94,25 @@ export class JournalAccessService {
   }
 
   /**
+   * Refuses, and logs it as `assertAnyCell` does, whoever may not see what people are paid: for a
+   * view that cannot leave it out (QT-59 d).
+   */
+  async assertSeesPayroll(
+    access: IJournalAccess,
+    audit: IAuditContext,
+    path: string,
+  ): Promise<void> {
+    if (seesPayroll(access)) {
+      return;
+    }
+    throw await this.composeRefusal(
+      audit,
+      { path, attempted: composePermissionCode(EAuditModule.Fin13, EPermissionAction.View) },
+      'This says what people are paid, which you may not see',
+    );
+  }
+
+  /**
    * What the guard of the routes of the MISA version does not check: it asks for "Xuất dữ liệu" of
    * FIN-02 only (`canExportMisa`). Refuses and logs as `assertAnyCell` does. Answers the working
    * company.

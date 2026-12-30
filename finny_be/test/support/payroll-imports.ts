@@ -251,7 +251,7 @@ const CHART_FILE = path.join(__dirname, '../../prisma/seed-data/nap-san-tai-khoa
  * The chart FIN-02 loads for everyone, which the reset takes away. A chart made up here would hide
  * what the real one refuses: 334 takes no line, its child 3341 does.
  */
-const addStandardChart = async (app: ITestApp): Promise<void> => {
+export const addStandardChart = async (app: ITestApp): Promise<void> => {
   const { accounts } = toSeedAccounts(parseCsv(readFileSync(CHART_FILE, 'utf8')));
   const ids = new Map(accounts.map(({ code }) => [code, randomUUID()]));
   await app.prisma.account.createMany({

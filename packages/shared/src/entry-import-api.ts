@@ -45,8 +45,10 @@ export interface IEntryImportChoices {
   merges: { rowNo: number; journalEntryId: string }[];
 }
 
-/** The rows of a file, so of any list the choices hold: two sides each. */
+/** The most any list of the choices holds: the two sides of every row of a file. */
 export const ENTRY_IMPORT_ROW_CHOICES_MAX = 20_000;
+/** A row choice is some 80 characters of JSON. */
+export const ENTRY_IMPORT_MAX_BODY_BYTES = 2 * 1024 * 1024;
 
 /** One side of a row that waits for its account. */
 export interface IEntryImportAskRow {

@@ -15,8 +15,9 @@ export const readUploadedFileName = (name: string): string =>
   Buffer.from(name, 'latin1').toString('utf8').slice(0, UPLOAD_FILE_NAME_MAX_LENGTH);
 
 /**
- * Multer stops reading a file at 20 MB + 1 byte with a 413. Placed before `FileInterceptor`, this
- * gives that refusal its code, so the form names the file over 20 MB (FIN-02 4.16 3l).
+ * Multer stops reading a file one byte over the limit of its route with a 413. Placed before
+ * `FileInterceptor`, this gives that refusal its code, so the form names the file that is over
+ * (FIN-02 4.16 3l: 20 MB; FIN-13 4.17 2a: 10 MB).
  */
 @Injectable()
 export class UploadTooLargeInterceptor implements NestInterceptor {
@@ -30,7 +31,7 @@ export class UploadTooLargeInterceptor implements NestInterceptor {
               ? new AppException(
                   HttpStatus.PAYLOAD_TOO_LARGE,
                   EApiErrorCode.UploadFileTooLarge,
-                  'The file is over 20 MB',
+                  'The file is over the limit of its route',
                 )
               : error,
           ),

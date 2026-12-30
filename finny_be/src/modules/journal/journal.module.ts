@@ -215,6 +215,7 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     CatalogueUsageService,
     DocumentSequenceLockService,
     PeriodLockService,
+    JournalAccessService,
   ],
 })
 export class JournalModule {}

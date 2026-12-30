@@ -623,6 +623,13 @@ export const EApiErrorCode = {
    * (`entryId`, `params.entryNumber`).
    */
   PayrollImportCancelBlocked: 'PAYROLL_IMPORT_CANCEL_BLOCKED',
+  /** UC 4.17, 2a: nothing of the file is taken in. `details`: the one `IEntryImportFileIssue`. */
+  EntryImportFileInvalid: 'ENTRY_IMPORT_FILE_INVALID',
+  /**
+   * No such check of a catch-up file at the company the session works in: the file is gone a day
+   * after it was sent, or the import made of it was deleted.
+   */
+  EntryImportCheckNotFound: 'ENTRY_IMPORT_CHECK_NOT_FOUND',
   /** `details`: the `IMisaExportBlocker`s of `POST /misa-exports/check`, one per account. */
   MisaExportBlocked: 'MISA_EXPORT_BLOCKED',
   /** 4.7 11a: no entry of the period is closed in the MISA version. */
@@ -913,7 +920,10 @@ export const EApiErrorCode = {
   ApprovalReasonTooLong: 'APPROVAL_REASON_TOO_LONG',
   /** An evidence file this caller did not upload, or one a record already holds. */
   ApprovalFileNotAttachable: 'APPROVAL_FILE_NOT_ATTACHABLE',
-  /** FIN-01 mục 6 dòng 4: a file over 20 MB (FIN-02 4.16 3l, FIN-21 kiểm thêm #11). */
+  /**
+   * FIN-01 mục 6 dòng 4: a file over 20 MB (FIN-02 4.16 3l, FIN-21 kiểm thêm #11), or over the
+   * smaller limit of its route (FIN-13 4.17 2a: 10 MB).
+   */
   UploadFileTooLarge: 'UPLOAD_FILE_TOO_LARGE',
   /** The file storage did not keep the file (3m, FIN-21 kiểm thêm #11). */
   UploadFileNotStored: 'UPLOAD_FILE_NOT_STORED',
