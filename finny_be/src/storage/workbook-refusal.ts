@@ -1,5 +1,6 @@
 import { EApiErrorCode, readFileExtension } from '@finny/shared';
 import { isPackageLocked, isXlsxWhole } from './workbook-check';
+import type { TWorkbookFailure } from './workbook-reader';
 
 /** Why an .xlsx file sent to be read is not: the last two only the reading itself can tell. */
 export type TXlsxRefusal =
@@ -25,3 +26,9 @@ export const findXlsxRefusal = (fileName: string, bytes: Buffer): TXlsxRefusal |
     ? EApiErrorCode.UploadWorkbookLocked
     : EApiErrorCode.UploadFileInvalid;
 };
+
+/** The refusal of a file that `findXlsxRefusal` let through and `readWorkbook` got no sheets of. */
+export const READING_REFUSALS = {
+  UNREADABLE: EApiErrorCode.UploadWorkbookUnreadable,
+  TOO_HEAVY: EApiErrorCode.UploadWorkbookTooHeavy,
+} as const satisfies Record<TWorkbookFailure, TXlsxRefusal>;

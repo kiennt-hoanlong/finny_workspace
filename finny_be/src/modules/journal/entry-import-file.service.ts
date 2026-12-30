@@ -3,7 +3,6 @@ import {
   ENTRY_IMPORT_FILE_FIELD,
   EStoredFilePurpose,
   IEntryImportCheckRef,
-  readFileExtension,
 } from '@finny/shared';
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { fieldError, fieldsRejected } from '../../common/exceptions/fields-rejected';
@@ -13,8 +12,8 @@ import {
   IUploadedFile,
   UploadedFilesService,
 } from '../../storage/uploaded-files.service';
-import { isXlsxWhole } from '../../storage/workbook-check';
 import { readWorkbook, TWorkbookReading } from '../../storage/workbook-reader';
+import { findXlsxRefusal, READING_REFUSALS } from '../../storage/workbook-refusal';
 import { readUploadedFileName } from '../files/upload-too-large.interceptor';
 import {
   ENTRY_IMPORT_ROWS_READ,
@@ -94,15 +93,16 @@ export class EntryImportFileService {
   }
 
   private async assertReadable(fileName: string, bytes: Buffer): Promise<void> {
-    if (readFileExtension(fileName) !== 'xlsx') {
-      throw entryImportErrors.fileRefused(EApiErrorCode.UploadFileTypeNotAllowed, fileName);
+    const refusal = findXlsxRefusal(fileName, bytes);
+    if (refusal !== null) {
+      throw entryImportErrors.fileRefused(refusal, fileName);
     }
-    const reading = isXlsxWhole(bytes) ? await this.read(bytes) : { sheets: null };
+    const reading = await this.read(bytes);
     if (reading === null) {
       throw entryImportErrors.fileNotRead();
     }
     if (reading.sheets === null) {
-      throw entryImportErrors.fileRefused(EApiErrorCode.UploadFileInvalid, fileName);
+      throw entryImportErrors.fileRefused(READING_REFUSALS[reading.refusal], fileName);
     }
     const { issue } = readEntryImportRows(reading.sheets);
     if (issue !== null) {

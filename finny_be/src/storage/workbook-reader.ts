@@ -29,9 +29,10 @@ export interface IWorkbookSheet {
  * `UNREADABLE`: not an Excel file, or a broken one. `TOO_HEAVY`: stopped, it took too long or too
  * much memory.
  */
+export type TWorkbookFailure = 'UNREADABLE' | 'TOO_HEAVY';
+
 export type TWorkbookReading =
-  | { sheets: IWorkbookSheet[]; refusal: null }
-  | { sheets: null; refusal: 'UNREADABLE' | 'TOO_HEAVY' };
+  { sheets: IWorkbookSheet[]; refusal: null } | { sheets: null; refusal: TWorkbookFailure };
 
 /** 10 000 rows of 19 columns take a fifth of a second, a file of 10 MB up to two. */
 const TIMEOUT_MS = 8_000;

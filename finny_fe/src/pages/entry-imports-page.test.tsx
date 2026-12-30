@@ -383,6 +383,24 @@ describe('EntryImportsPage', () => {
       },
       {
         status: 400,
+        code: EApiErrorCode.UploadWorkbookUnreadable,
+        sentence:
+          'Finny không đọc được tệp này. Hãy mở tệp bằng Excel, lưu lại dạng .xlsx rồi chọn lại',
+      },
+      {
+        status: 400,
+        code: EApiErrorCode.UploadWorkbookTooHeavy,
+        sentence:
+          'Tệp có dòng hoặc cột thừa ở quá xa bảng số liệu nên Finny không đọc được. Hãy xóa các dòng, cột đó, lưu tệp rồi chọn lại',
+      },
+      {
+        status: 400,
+        code: EApiErrorCode.UploadWorkbookLocked,
+        sentence:
+          'Tệp đang đặt mật khẩu nên Finny không đọc được. Hãy bỏ mật khẩu, lưu tệp rồi chọn lại',
+      },
+      {
+        status: 400,
         code: EApiErrorCode.UploadFileTypeNotAllowed,
         sentence: `Tệp ${FILE_NAME} không đúng loại. Hãy chọn tệp Excel`,
       },

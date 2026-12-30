@@ -27,7 +27,7 @@ import { readWorkbook } from '../src/storage/workbook-reader';
 import { createCompany } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { BLANK_PDF } from './support/documents';
+import { BLANK_PDF, composeCompoundFile, composeWorkbookZip } from './support/documents';
 import {
   entryFileRefusalSchema,
   entryImportCheckAnswerSchema,
@@ -205,7 +205,20 @@ describe('Entry imports: the check of a file (e2e)', () => {
     it.each([
       ['of another type', EApiErrorCode.UploadFileTypeNotAllowed, 'so-nhat-ky.pdf', BLANK_PDF],
       ['of another type under its name', EApiErrorCode.UploadFileInvalid, 'a.xlsx', BLANK_PDF],
-      ['made to swell', EApiErrorCode.UploadFileInvalid, 'a.xlsx', SWELLING_WORKBOOK],
+      ['of old Excel', EApiErrorCode.UploadFileTypeNotAllowed, 'a.xls', Buffer.from('x')],
+      ['made to swell', EApiErrorCode.UploadWorkbookTooHeavy, 'a.xlsx', SWELLING_WORKBOOK],
+      [
+        'without its sheets',
+        EApiErrorCode.UploadWorkbookUnreadable,
+        'a.xlsx',
+        composeWorkbookZip('xlsx'),
+      ],
+      [
+        'a password opens',
+        EApiErrorCode.UploadWorkbookLocked,
+        'a.xlsx',
+        composeCompoundFile('EncryptedPackage'),
+      ],
     ])('is refused when it is one %s, and kept nowhere (2a)', async (_what, code, name, bytes) => {
       const reply = await api.upload(bytes, name);
 

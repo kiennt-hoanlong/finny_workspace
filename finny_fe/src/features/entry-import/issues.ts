@@ -1,6 +1,7 @@
 import { EApiErrorCode, EEntryImportFileIssueCode, ENTRY_IMPORT_MAX_ROWS } from '@finny/shared';
 
 import { formatFindingParams } from '@/features/journal';
+import { findWorkbookRefusal } from '@/features/stored-file';
 import { hasErrorCode, isAnswerLost, isConnectionLost } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
@@ -43,6 +44,8 @@ export const formatEntryFileProblem = (
   if (hasErrorCode(error, EApiErrorCode.UploadFileTooLarge))
     return t('file.tooLarge', { fileName });
   if (hasErrorCode(error, EApiErrorCode.UploadFileInvalid)) return t('file.unsafe');
+  const workbookRefusal = findWorkbookRefusal(error);
+  if (workbookRefusal) return t(`common:workbook.${workbookRefusal}`);
   // Nothing is made of a file yet: one whose answer came too late may be sent again.
   const isUploadFailed =
     hasErrorCode(error, EApiErrorCode.UploadFileNotStored) ||
