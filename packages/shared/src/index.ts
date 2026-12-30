@@ -47,6 +47,7 @@ export * from './partner-duplicate';
 export * from './partner-history';
 export * from './partner-import';
 export * from './partner-match';
+export * from './partner-merge-history';
 export * from './partner-merge-suggestion';
 export * from './payroll-account-request';
 export * from './payroll-import';

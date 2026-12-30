@@ -37,6 +37,14 @@ export const getBankAccountBankLabel = (account: IPartnerBankAccount): string =>
 export const formatBankAccount = (account: IPartnerBankAccount): string =>
   `${getBankAccountBankName(account)} · ${account.accountNo}`;
 
+/** The accounts of a partner to merge, or merged: one out of use says so. */
+export const formatMergeBankAccounts = (accounts: IPartnerBankAccount[], t: TTranslate): string[] =>
+  accounts.map((account) =>
+    account.isActive
+      ? formatBankAccount(account)
+      : t('merge.compare.inactiveAccount', { account: formatBankAccount(account) }),
+  );
+
 /**
  * An account with its number in full while the "Hiện" beside it shows the numbers of a person
  * (QT-34 b). A dialog opened from its row has the masked number again (QT-34 c).

@@ -26,6 +26,8 @@ import {
   getPartnerImportPendingRows,
   getPartnerImportRows,
   getPartnerImports,
+  getPartnerMerges,
+  getPartnerMergeSnapshot,
   getPartnerMergeSuggestionById,
   getPartnerMergeSuggestions,
   getPartnerProvenance,
@@ -48,7 +50,7 @@ import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
 
 import type { IHistoryRange } from '@/lib';
 
-import type { IPartnerAttachmentRef, TPartnerGroupFilter } from './types';
+import type { IPartnerAttachmentRef, IPartnerMergeRef, TPartnerGroupFilter } from './types';
 
 export const partnerKeys = {
   all: ['partners'] as const,
@@ -67,6 +69,9 @@ export const partnerKeys = {
     [...partnerKeys.attachments(partnerId), 'records', attachmentId] as const,
   provenance: (id: string) => [...partnerKeys.all, 'provenance', id] as const,
   usage: (id: string) => [...partnerKeys.all, 'usage', id] as const,
+  merges: (id: string) => [...partnerKeys.all, 'merges', id] as const,
+  mergeSnapshot: ({ partnerId, mergeId }: IPartnerMergeRef) =>
+    [...partnerKeys.merges(partnerId), 'snapshot', mergeId] as const,
   histories: (id: string) => [...partnerKeys.all, 'history', id] as const,
   history: (id: string, range: IHistoryRange) => [...partnerKeys.histories(id), range] as const,
 };
@@ -145,6 +150,22 @@ export const partnerCodeChangeListOptions = (id: string) =>
   queryOptions({
     queryKey: partnerKeys.codeChanges(id),
     queryFn: async () => getPartnerCodeChanges(id),
+    staleTime: 0,
+  });
+
+/** Accountants merge partners on other pages. */
+export const partnerMergeListOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.merges(id),
+    queryFn: async () => getPartnerMerges(id),
+    staleTime: 0,
+  });
+
+/** Read each time it is opened: the vouchers moved are posted, or deleted, since. */
+export const partnerMergeSnapshotOptions = (merge: IPartnerMergeRef) =>
+  queryOptions({
+    queryKey: partnerKeys.mergeSnapshot(merge),
+    queryFn: async () => getPartnerMergeSnapshot(merge),
     staleTime: 0,
   });
 

@@ -132,6 +132,19 @@ export interface IPartnerAttachmentRef {
   attachmentId: string;
 }
 
+/** One merge on the page of either partner that took part in it: both ids are in its path. */
+export interface IPartnerMergeRef {
+  partnerId: string;
+  mergeId: string;
+}
+
+/** A field of a partner under its title, unique in its list. */
+export interface IPartnerField {
+  label: string;
+  /** Without one, "—" stands for it. */
+  value: ReactNode;
+}
+
 export interface IAttachPartnerFileVariables {
   partnerId: string;
   input: IAttachPartnerFileInput;

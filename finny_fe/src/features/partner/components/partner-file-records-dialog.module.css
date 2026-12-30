@@ -18,7 +18,3 @@
 .company {
   color: var(--mindra-muted-foreground);
 }
-
-.skeleton {
-  height: var(--mindra-grid-row-height);
-}

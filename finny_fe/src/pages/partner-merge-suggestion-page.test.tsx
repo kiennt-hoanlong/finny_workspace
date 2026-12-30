@@ -73,12 +73,13 @@ const expectNoDecision = (): void => {
 
 /**
  * The compare page on the path the router gives it, under the error boundary of the app, beside the
- * list it goes back to. In Vietnamese by default: the tests quote design 4.9.
+ * list and the page of a partner it leads to. In Vietnamese by default: the tests quote design 4.9.
  */
 const renderAt = (route: string, locale: TLocale = 'vi') =>
   renderWithProviders(
     <Routes>
       <Route element={null} path="catalogs/partners/merge-suggestions" />
+      <Route element={null} path="catalogs/partners/:id" />
       <Route
         element={<PartnerMergeSuggestionPage />}
         path="catalogs/partners/merge-suggestions/:suggestionId"
@@ -193,6 +194,17 @@ const rejectWith = async (reason: string): Promise<void> => {
   await userEvent.type(screen.getByLabelText('Reason'), reason);
   await userEvent.click(screen.getByRole('button', { name: REJECT }));
 };
+
+type TRouter = ReturnType<typeof renderAt>['router'];
+
+/** A merge that went through opens "Lịch sử gộp" of the partner kept (UC 4.9 step 7). */
+const expectLedTo = async (router: TRouter, keptId: string): Promise<void> =>
+  waitFor(() =>
+    expect(router.state.location).toMatchObject({
+      pathname: `/catalogs/partners/${keptId}`,
+      hash: '#merge-history',
+    }),
+  );
 
 /** What the corner of the screen says of pms-1 rejected (UC 4.9 3a). */
 const REJECTED =
@@ -937,33 +949,32 @@ describe('PartnerMergeSuggestionPage', () => {
   });
 
   describe('confirming the merge (P0-T10.5)', () => {
-    it('merges, staying on the page, and reminds of MISA once (P0-T10-S1)', async () => {
+    it('US-04 H20 merges, then opens "Lịch sử gộp" of the partner kept (P0-T10-S1)', async () => {
       const bodies = handleCommand('confirm');
       const { router } = await openSuggestion('pms-1');
 
       await userEvent.type(screen.getByLabelText('Gõ mã đối tác bị gộp để xác nhận'), 'dt00131');
       await userEvent.click(screen.getByRole('button', { name: 'Xác nhận gộp' }));
 
-      const outcome = await screen.findByRole('status');
-      expect(outcome).toHaveTextContent(
-        'Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ',
-      );
-      expect(outcome).toHaveTextContent('Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125');
-      expect(
-        within(outcome).getByRole('link', { name: 'Mở DT00125 Công ty TNHH Vật tư Minh An' }),
-      ).toHaveAttribute('href', '/catalogs/partners/pt-125');
-      await waitFor(() => expect(outcome).toHaveFocus());
-      expect(screen.getByText('Đã xác nhận')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Xác nhận gộp' })).not.toBeInTheDocument();
-      expectNoDecision();
+      await expectLedTo(router, 'pt-125');
+      // What the page of the partner kept reminds of MISA with (QT-13.7 c).
+      expect(router.state.location.state).toMatchObject({
+        mergeDone: {
+          merged: { code: 'DT00131' },
+          kept: { code: 'DT00125' },
+          misaCompanies: [{ name: 'Hoàn Long' }],
+        },
+      });
+      const toast = screen.getByRole('status');
+      expect(toast).toHaveTextContent('Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ');
+      expect(toast).toHaveTextContent('Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125');
       // The code typed, as the API takes it; no note, the identities matching.
       expect(bodies).toStrictEqual([{ keepPartnerId: 'pt-125', typedCode: 'DT00131' }]);
-      expect(router.state.location.pathname).toBe(`${SUGGESTIONS_PATH}/pms-1`);
     });
 
     it('asks for the code of the other partner once the partner kept is switched (3c)', async () => {
       const bodies = handleCommand('confirm');
-      await openSuggestion('pms-1', 'en');
+      const { router } = await openSuggestion('pms-1', 'en');
       await userEvent.click(within(getCard('DT00131 Cty Minh An')).getByText('Keep this partner'));
 
       await confirmWith('DT00131');
@@ -974,13 +985,13 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.clear(screen.getByLabelText(CODE_LABEL));
       await confirmWith('DT00125');
 
-      expect(await screen.findByText('Confirmed')).toBeInTheDocument();
+      await expectLedTo(router, 'pt-131');
       expect(bodies).toStrictEqual([{ keepPartnerId: 'pt-131', typedCode: 'DT00125' }]);
     });
 
     it('sends the verification note, trimmed, when the tax codes differ (2a, 3b)', async () => {
       const bodies = handleCommand('confirm');
-      await openSuggestion('pms-2', 'en');
+      const { router } = await openSuggestion('pms-2', 'en');
 
       await confirmWith('DT00136');
 
@@ -990,7 +1001,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await userEvent.type(screen.getByLabelText('Verification note'), '  Đã gọi điện xác minh  ');
       await userEvent.click(screen.getByRole('button', { name: 'Confirm merge' }));
 
-      expect(await screen.findByText('Confirmed')).toBeInTheDocument();
+      await expectLedTo(router, 'pt-126');
       expect(bodies).toStrictEqual([
         { keepPartnerId: 'pt-126', typedCode: 'DT00136', verificationNote: 'Đã gọi điện xác minh' },
       ]);
@@ -1279,7 +1290,7 @@ describe('PartnerMergeSuggestionPage', () => {
     it('sends one merge on a double click, saying it is on its way', async () => {
       const gate = createGate();
       const bodies = handleCommand('confirm', { gate: gate.promise });
-      await openSuggestion('pms-1', 'en');
+      const { router } = await openSuggestion('pms-1', 'en');
       await userEvent.type(screen.getByLabelText(CODE_LABEL), 'DT00131');
 
       await userEvent.setup().dblClick(screen.getByRole('button', { name: 'Confirm merge' }));
@@ -1287,7 +1298,7 @@ describe('PartnerMergeSuggestionPage', () => {
       expect(await screen.findByRole('button', { name: 'Merging…' })).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Not the same party' })).toBeDisabled();
       gate.open();
-      expect(await screen.findByText('Confirmed')).toBeInTheDocument();
+      await expectLedTo(router, 'pt-125');
       expect(bodies).toHaveLength(1);
     });
 
@@ -1328,14 +1339,15 @@ describe('PartnerMergeSuggestionPage', () => {
     const isDialogOpen = (): boolean => document.querySelector('dialog[open]') !== null;
 
     /** On pms-1: a rejection fails after its dialog closed, and the card says why. */
-    const failRejectionAfterClosing = async (): Promise<void> => {
+    const failRejectionAfterClosing = async (): Promise<TRouter> => {
       const gate = createGate();
       handleCommand('reject', { answer: refusal(EApiErrorCode.Internal, 500), gate: gate.promise });
-      await openSuggestion('pms-1', 'en');
+      const { router } = await openSuggestion('pms-1', 'en');
       await rejectWith('Two companies, one trading name');
       await userEvent.click(screen.getByRole('button', { name: 'No' }));
       gate.open();
       expect(await within(getCard('Confirm')).findByRole('alert')).toHaveTextContent(UNEXPECTED);
+      return router;
     };
 
     it('rejects with a reason, says so and goes back to the list (UC 4.9 3a, P0-T10-S2)', async () => {
@@ -1442,13 +1454,12 @@ describe('PartnerMergeSuggestionPage', () => {
     });
 
     it('drops a rejection that failed once it closed when the merge goes through', async () => {
-      await failRejectionAfterClosing();
+      const router = await failRejectionAfterClosing();
 
       await confirmWith('DT00131');
 
-      const outcome = await screen.findByRole('status');
-      expect(outcome).toHaveTextContent('Merged DT00131 into DT00125');
-      await waitFor(() => expect(outcome).toHaveFocus());
+      await expectLedTo(router, 'pt-125');
+      expect(screen.getByRole('status')).toHaveTextContent('Merged DT00131 into DT00125');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
@@ -1553,7 +1564,7 @@ describe('PartnerMergeSuggestionPage', () => {
     it('opens no dialog on a click right after the merge is sent', async () => {
       const gate = createGate();
       const bodies = handleCommand('confirm', { gate: gate.promise });
-      await openSuggestion('pms-1', 'en');
+      const { router } = await openSuggestion('pms-1', 'en');
       await userEvent.type(screen.getByLabelText(CODE_LABEL), 'DT00131');
 
       // The second click lands before the page learns that the merge is on its way, while "Not the
@@ -1566,7 +1577,7 @@ describe('PartnerMergeSuggestionPage', () => {
       expect(await screen.findByRole('button', { name: 'Merging…' })).toBeDisabled();
       expect(isDialogOpen()).toBe(false);
       gate.open();
-      expect(await screen.findByText('Confirmed')).toBeInTheDocument();
+      await expectLedTo(router, 'pt-125');
       expect(bodies).toHaveLength(1);
     });
   });

@@ -2,12 +2,16 @@ import {
   EFileRecordKind,
   EPartnerAliasSource,
   EPartnerCodeChangeStatus,
+  EPartnerDuplicateSignal,
   EPartnerHistoryAct,
   EPartnerHistoryField,
   EPartnerHistorySubject,
+  EPartnerMergeSuggestionOrigin,
   EPartnerSource,
   ERecordFileCategory,
 } from '@finny/shared';
+
+import { partnerMergeSuggestionFixture } from './partner-merge-fixtures';
 
 import type {
   IPartnerAlias,
@@ -15,6 +19,8 @@ import type {
   IPartnerCodeChangeSummary,
   IPartnerHistoryChange,
   IPartnerHistoryEntry,
+  IPartnerMerge,
+  IPartnerMergeSnapshot,
   IPartnerOldCode,
   IPartnerProvenance,
   IUploadedPartnerFile,
@@ -92,6 +98,65 @@ export const partnerCodeChangeSummaryFixtures: IPartnerCodeChangeSummary[] = [
     status: EPartnerCodeChangeStatus.Approved,
   },
 ];
+
+const ctyMinhAn = partnerMergeSuggestionFixture.first.partner;
+const vatTuMinhAn = { id: 'pt-125', code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' };
+
+/**
+ * "Lịch sử gộp" of DT00125, newest first: the merge drawn (Figma 3426:1085199), then one of a pair a
+ * user put together that shared nothing, whose identities differed.
+ */
+export const partnerMergeFixtures: IPartnerMerge[] = [
+  {
+    id: 'pms-1',
+    mergedAt: '2027-01-12T03:00:00.000Z',
+    merged: { id: ctyMinhAn.id, code: ctyMinhAn.code, name: ctyMinhAn.name },
+    kept: vatTuMinhAn,
+    signals: [EPartnerDuplicateSignal.TaxCode, EPartnerDuplicateSignal.SimilarName],
+    sharesInternalCompany: false,
+    origin: EPartnerMergeSuggestionOrigin.SystemScan,
+    confirmedBy: chiefAccountant,
+    verificationNote: null,
+    movedVoucherCount: 2,
+  },
+  {
+    id: 'pms-0',
+    mergedAt: '2027-01-09T07:30:00.000Z',
+    merged: { id: 'pt-119', code: 'DT00119', name: 'Vật tư MA' },
+    kept: vatTuMinhAn,
+    signals: [],
+    sharesInternalCompany: false,
+    origin: EPartnerMergeSuggestionOrigin.UserSuggested,
+    confirmedBy: accountant,
+    verificationNote: 'Đã gọi điện xác minh hai mã là một công ty',
+    movedVoucherCount: 0,
+  },
+];
+
+/** "Xem bản chụp" of the merge drawn (Figma 3426:1090778). */
+export const partnerMergeSnapshotFixture: IPartnerMergeSnapshot = {
+  partner: ctyMinhAn,
+  bankAccounts: [],
+  vouchers: [
+    {
+      id: 'je-21',
+      voucherType: 'Phiếu kế toán',
+      number: 'BT-2027-00021',
+      postingDate: '2027-01-11',
+      amount: 20_000_000,
+      companyName: 'Hoàn Long',
+    },
+    {
+      id: 'je-22',
+      voucherType: null,
+      number: null,
+      postingDate: '2027-01-11',
+      amount: 24_000_000,
+      companyName: 'Hoàn Long',
+    },
+  ],
+  unlistedVoucherCount: 0,
+};
 
 /** A field that changed. */
 export const composePartnerHistoryChange = (

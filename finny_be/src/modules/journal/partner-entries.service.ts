@@ -57,6 +57,17 @@ export interface IFileEntry {
   company: { name: string; shortName: string | null };
 }
 
+/** A draft a merge moved, as it stands now: one posted since has a number. */
+export interface IMovedEntry {
+  id: string;
+  /** `null`: the entry has none yet. */
+  documentTypeName: string | null;
+  number: string | null;
+  postingDate: Date;
+  amount: number;
+  company: { name: string; shortName: string | null };
+}
+
 export interface IMovePartnerDrafts {
   /** The partner merged. */
   fromId: string;
@@ -260,7 +271,7 @@ export class PartnerEntriesService {
   async moveDrafts(
     tx: TTx,
     { fromId, toId, actorId }: IMovePartnerDrafts,
-  ): Promise<{ movedCount: number; auditEntries: IAuditEntry[] }> {
+  ): Promise<{ movedIds: string[]; auditEntries: IAuditEntry[] }> {
     const drafts = await tx.$queryRaw<{ id: string; companyId: string }[]>`
       SELECT e."id", e."companyId" FROM "journal_entries" e
       WHERE e."status" = 'DRAFT' AND EXISTS (
@@ -287,7 +298,7 @@ export class PartnerEntriesService {
     }
     await this.moveSuggestions(tx, fromId, toId);
     return {
-      movedCount: drafts.length,
+      movedIds: ids,
       auditEntries: drafts.map(({ id, companyId }) => ({
         action: EAuditAction.Update,
         objectType: EAuditObjectType.JournalEntry,
@@ -298,6 +309,36 @@ export class PartnerEntriesService {
         after: { partnerId: toId },
       })),
     };
+  }
+
+  /** Of the entries a merge moved, those of these companies that are still there. */
+  async findMoved(
+    tx: TTx,
+    entryIds: readonly string[],
+    companyIds: readonly string[],
+  ): Promise<IMovedEntry[]> {
+    const entries = await tx.journalEntry.findMany({
+      where: { id: { in: [...entryIds] }, companyId: { in: [...companyIds] } },
+      orderBy: [{ postingDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        documentType: { select: { name: true } },
+        entryNumber: true,
+        documentNumber: true,
+        expectedDocumentNumber: true,
+        postingDate: true,
+        totalAmount: true,
+        company: { select: { name: true, shortName: true } },
+      },
+    });
+    return entries.map((entry) => ({
+      id: entry.id,
+      documentTypeName: entry.documentType?.name ?? null,
+      number: entry.entryNumber ?? entry.documentNumber ?? entry.expectedDocumentNumber,
+      postingDate: entry.postingDate,
+      amount: entry.totalAmount.toNumber(),
+      company: entry.company,
+    }));
   }
 
   /** A pair both partners had is counted once, with the uses of the two. */

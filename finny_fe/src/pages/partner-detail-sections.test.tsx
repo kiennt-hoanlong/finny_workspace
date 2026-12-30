@@ -14,6 +14,8 @@ import {
   partnerBankAccountFixture,
   partnerCodeChangeSummaryFixtures,
   partnerFixture,
+  partnerMergeFixtures,
+  partnerMergeSuggestionMergedFixture,
   partnerProvenanceFixture,
   renderWithProviders,
   server,
@@ -41,6 +43,7 @@ const serve = (partner: IPartner, accounts: IPartnerBankAccount[]): void => {
       HttpResponse.json(partnerCodeChangeSummaryFixtures),
     ),
     http.get('*/partners/:id/bank-accounts', () => HttpResponse.json(accounts)),
+    http.get('*/partners/:id/merges', () => HttpResponse.json(partnerMergeFixtures)),
   );
 };
 
@@ -120,8 +123,28 @@ describe('The sections of the partner page (UC 4.3, design 4.3)', () => {
       'Tài khoản ngân hàng',
       'Thiết lập theo pháp nhân',
       'Tệp đính kèm (0)',
+      'Lịch sử gộp',
       'Lịch sử thay đổi',
     ]);
+  });
+
+  it('US-04 H20 remind of MISA under the title once a merge has led here, never from a link', async () => {
+    const reminder = 'Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125';
+    const { router } = await openPage(partnerFixture);
+    expect(screen.queryByText(reminder)).not.toBeInTheDocument();
+
+    const { pathname } = router.state.location;
+    await act(async () =>
+      router.navigate(
+        { pathname, hash: '#merge-history' },
+        { state: { mergeDone: partnerMergeSuggestionMergedFixture.decision } },
+      ),
+    );
+
+    expect(screen.getByText(reminder)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Lịch sử gộp' })).toHaveFocus();
+    await act(async () => router.navigate({ pathname, hash: '#merge-history' }));
+    expect(screen.queryByText(reminder)).not.toBeInTheDocument();
   });
 
   it('lead from an old code to its request, on the same page', async () => {

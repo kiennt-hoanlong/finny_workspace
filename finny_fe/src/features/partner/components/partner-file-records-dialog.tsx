@@ -1,9 +1,6 @@
 import { EFileRecordKind } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { ReadFailure } from '@/features/approval';
-import { useReadFailureText } from '@/features/list-filter';
-import { getReadError } from '@/lib';
 import {
   Button,
   cn,
@@ -12,11 +9,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Skeleton,
 } from '@mindra-ui';
 
 import { formatFileRecord } from '../attachment-format';
 import { usePartnerAttachmentRecordsQuery } from '../use-partner-attachments';
+import { PartnerDialogRead } from './partner-dialog-read';
 import styles from './partner-file-records-dialog.module.css';
 
 import type { IFileRecords, IPartnerAttachment } from '@finny/shared';
@@ -57,18 +54,7 @@ export const PartnerFileRecordsDialog = ({
   onClose,
 }: IPartnerFileRecordsDialogProps) => {
   const { t } = useTranslation('partner');
-  const getFailureText = useReadFailureText();
   const query = usePartnerAttachmentRecordsQuery({ partnerId, attachmentId: id });
-  const error = getReadError(query);
-
-  const handleRetry = (): void => {
-    void query.refetch();
-  };
-  const reading = error ? (
-    <ReadFailure describeError={getFailureText} error={error} onRetry={handleRetry} />
-  ) : (
-    <Skeleton aria-busy="true" className={styles.skeleton} />
-  );
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -76,7 +62,9 @@ export const PartnerFileRecordsDialog = ({
         <DialogTitle>{t('attachment.heldBy', { total: recordCount })}</DialogTitle>
         <DialogDescription className={styles.fileName}>{fileName}</DialogDescription>
       </DialogHeader>
-      {query.data ? <FileRecordList {...query.data} /> : reading}
+      <PartnerDialogRead query={query}>
+        {(records) => <FileRecordList {...records} />}
+      </PartnerDialogRead>
       <DialogFooter>
         <Button onClick={onClose} variant="outline">
           {t('history.close')}

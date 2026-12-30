@@ -106,6 +106,8 @@ import {
   IPartnerImportPendingRow,
   IPartnerImportRow,
   IPartnerListItem,
+  IPartnerMerge,
+  IPartnerMergeSnapshot,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
   IPartnerProvenance,
@@ -367,6 +369,36 @@ export const partnerMergeSuggestionSchema = z.strictObject({
     .nullable(),
   viewer: z.strictObject({ canDecide: z.boolean() }),
 }) satisfies z.ZodType<IPartnerMergeSuggestion>;
+
+/** A row of "Lịch sử gộp" (UC 4.3 step 6). */
+export const partnerMergeSchema = z.strictObject({
+  id: z.uuid(),
+  mergedAt: z.iso.datetime(),
+  merged: codedRefSchema,
+  kept: codedRefSchema,
+  signals: z.array(z.enum(EPartnerDuplicateSignal)),
+  sharesInternalCompany: z.boolean(),
+  origin: z.enum(EPartnerMergeSuggestionOrigin),
+  confirmedBy: userRefSchema.nullable(),
+  verificationNote: z.string().nullable(),
+  movedVoucherCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<IPartnerMerge>;
+
+export const partnerMergeSnapshotSchema = z.strictObject({
+  partner: partnerSchema,
+  bankAccounts: z.array(partnerBankAccountSchema),
+  vouchers: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      voucherType: z.string().nullable(),
+      number: z.string().nullable(),
+      postingDate: z.iso.date(),
+      amount: z.number(),
+      companyName: z.string(),
+    }),
+  ),
+  unlistedVoucherCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<IPartnerMergeSnapshot>;
 
 export const createPartnerMergeSuggestionResultSchema = z.strictObject({
   suggestion: partnerMergeSuggestionSchema,

@@ -101,24 +101,9 @@
 }
 
 .values {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mindra-space-1);
-  margin: 0;
+  composes: values from './partner-card-rows.module.css';
 }
 
 .value {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--mindra-space-3);
-}
-
-.value dt {
-  color: var(--mindra-muted-foreground);
-}
-
-.value dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+  composes: value from './partner-card-rows.module.css';
 }

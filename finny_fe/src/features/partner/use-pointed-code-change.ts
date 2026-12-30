@@ -1,8 +1,7 @@
-import { useEffect, useRef } from 'react';
-
 import { useLocation } from 'react-router';
 
 import { getPartnerCodeChangeHash } from './config';
+import { usePointedRef } from './use-pointed-ref';
 
 import type { IPartnerCodeChangeSummary } from '@finny/shared';
 import type { RefObject } from 'react';
@@ -16,23 +15,16 @@ export interface IPointedCodeChange {
 
 /**
  * Takes the reader to a request in "Yêu cầu đổi mã" when the address points at it, as an old code of
- * the partner does (UC 4.3 step 1). Pressing that code once more leads there once more, though the
- * address stays the same: `key` is new. The card asks, not its rows: they come anew when the window
+ * the partner does (UC 4.3 step 1). The card asks, not its rows: they come anew when the window
  * turns from a grid to a phone, which must not take the reader away from what they read since.
  */
 export const usePointedCodeChange = (
   changes: readonly IPartnerCodeChangeSummary[] | undefined,
 ): IPointedCodeChange => {
-  const { hash, key } = useLocation();
-  const linkRef = useRef<HTMLAnchorElement>(null);
+  const { hash } = useLocation();
   const pointed = changes?.find((change) => hash === getPartnerCodeChangeHash(change.id));
   const id = pointed?.id ?? null;
-
-  useEffect(() => {
-    if (id === null) return;
-    linkRef.current?.focus({ preventScroll: true });
-    linkRef.current?.scrollIntoView?.({ block: 'center' });
-  }, [id, key]);
+  const linkRef = usePointedRef<HTMLAnchorElement>(id);
 
   return { id, linkRef };
 };

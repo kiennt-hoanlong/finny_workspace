@@ -117,7 +117,7 @@ export const usePartnerToast = () => {
     /** UC 4.9 step 1: the pair now waits for an accountant. */
     showMergeSuggested: (first: TPartnerCode, second: TPartnerCode): void =>
       showDone('mergeSuggested', { first: first.code, second: second.code }),
-    /** UC 4.9 step 7, with the reminder about MISA (QT-13.7 c): for whoever left the page. */
+    /** UC 4.9 step 7, with the reminder about MISA (QT-13.7 c). */
     showMerged: (decision: IPartnerMergeDecision): void => {
       const outcome = formatPartnerMergeOutcome(decision, decision.misaCompanies, t);
       if (outcome) showToast(outcome.merged, 'success', outcome.misaReminder);

@@ -7,11 +7,6 @@
   text-decoration: underline;
 }
 
-/* A note from an Excel file may hold several lines. */
-.note {
-  white-space: pre-line;
-}
-
 /* A masked number, "Hiện" on a line of its own under it. */
 .number {
   display: flex;

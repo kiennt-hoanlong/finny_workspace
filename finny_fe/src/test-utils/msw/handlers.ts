@@ -116,7 +116,11 @@ import {
   misaGeneralJournalPageFixture,
   misaOpenEntriesFixture,
 } from './misa-version-fixtures';
-import { partnerAttachmentFixtures, uploadedPartnerFileFixture } from './partner-detail-fixtures';
+import {
+  partnerAttachmentFixtures,
+  partnerMergeSnapshotFixture,
+  uploadedPartnerFileFixture,
+} from './partner-detail-fixtures';
 import {
   partnerMergeSuggestionFixture,
   partnerMergeSuggestionFixtures,
@@ -316,6 +320,10 @@ export const handlers = [
   http.delete(
     '*/partners/:id/attachments/:attachmentId',
     () => new HttpResponse(null, { status: 204 }),
+  ),
+  http.get('*/partners/:id/merges', () => HttpResponse.json([])),
+  http.get('*/partners/:id/merges/:mergeId/snapshot', () =>
+    HttpResponse.json(partnerMergeSnapshotFixture),
   ),
   http.get('*/partners/:id/history', () => HttpResponse.json(composeHistoryPage([]))),
   http.get('*/partners/:id/company-settings', () =>

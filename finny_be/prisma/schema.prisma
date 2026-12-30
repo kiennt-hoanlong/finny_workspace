@@ -1327,6 +1327,9 @@ model PartnerMergeSuggestion {
   verificationNote      String?
   /// MERGED: the draft entries moved to the partner kept (QT-13.3 a).
   movedVoucherCount     Int?
+  /// MERGED: those entries, for "Lịch sử gộp" (UC 4.3 step 6). No foreign key: a draft may be deleted
+  /// since. Empty on a merge the release before confirmed.
+  movedEntryIds         String[]                     @default([])
   /// MERGED: the partner merged and its bank accounts as they were ("bản chụp dữ liệu", QT-14 e).
   mergedPartnerSnapshot Json?
   /// MERGED: the companies named in the MISA reminder (QT-13.7 c).

@@ -104,6 +104,8 @@ import type {
   IPartnerImportPendingRow,
   IPartnerImportRow,
   IPartnerListItem,
+  IPartnerMerge,
+  IPartnerMergeSnapshot,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
   IPartnerProvenance,
@@ -594,6 +596,37 @@ export const partnerMergeSuggestionSchema = partnerMergeSuggestionSummarySchema.
   decision: partnerMergeDecisionSchema.nullable(),
   viewer: z.object({ canDecide: z.boolean() }),
 }) satisfies z.ZodType<IPartnerMergeSuggestion>;
+
+/** "Lịch sử gộp" of the partner page (UC 4.3 step 6). */
+export const partnerMergeListSchema = z.array(
+  partnerMergeSuggestionSummarySchema
+    .pick({ id: true, signals: true, sharesInternalCompany: true, origin: true })
+    .extend({
+      mergedAt: z.string(),
+      merged: codedRefSchema,
+      kept: codedRefSchema,
+      confirmedBy: userRefSchema.nullable(),
+      verificationNote: z.string().nullable(),
+      movedVoucherCount: z.number(),
+    }),
+) satisfies z.ZodType<IPartnerMerge[]>;
+
+/** "Xem bản chụp" of one of them. */
+export const partnerMergeSnapshotSchema = z.object({
+  partner: partnerSchema,
+  bankAccounts: z.array(partnerBankAccountSchema),
+  vouchers: z.array(
+    z.object({
+      id: z.string(),
+      voucherType: z.string().nullable(),
+      number: z.string().nullable(),
+      postingDate: z.string(),
+      amount: z.number(),
+      companyName: z.string(),
+    }),
+  ),
+  unlistedVoucherCount: z.number(),
+}) satisfies z.ZodType<IPartnerMergeSnapshot>;
 
 export const createPartnerMergeSuggestionResultSchema = z.object({
   suggestion: partnerMergeSuggestionSchema,
@@ -1104,6 +1137,14 @@ export const partnerMergeLandingStateSchema = z.object({
 });
 
 export type TPartnerMergeLandingState = z.infer<typeof partnerMergeLandingStateSchema>;
+
+/**
+ * The router navigation state of the page of a partner opened by the merge that kept it (UC 4.9
+ * step 7): what the merge did, for the page to remind of MISA.
+ */
+export const partnerMergeDoneStateSchema = z.object({ mergeDone: partnerMergeDecisionSchema });
+
+export type TPartnerMergeDoneState = z.infer<typeof partnerMergeDoneStateSchema>;
 
 const partnerCompanySettingValuesSchema = z.object({
   receivableAccountCode: z.string().nullable(),

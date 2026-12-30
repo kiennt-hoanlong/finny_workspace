@@ -15,6 +15,8 @@ import {
   PartnerInactiveNotice,
   PartnerInfoCard,
   PartnerMergedNotice,
+  PartnerMergeDoneNotice,
+  PartnerMergeHistoryCard,
   PartnerMergeSuggestDialog,
   PartnerPendingCodeChangeNotice,
   usePartnerCodeChangeAction,
@@ -69,6 +71,7 @@ const PartnerDetail = ({ partner, asked }: IPartnerDetailProps) => {
           ...deletion.actions,
         ]}
       />
+      <PartnerMergeDoneNotice />
       {deletion.block ? <PartnerDeleteBlockedNotice block={deletion.block} /> : null}
       <PartnerPendingCodeChangeNotice partnerId={partner.id} />
       {partner.mergedInto ? (
@@ -85,6 +88,7 @@ const PartnerDetail = ({ partner, asked }: IPartnerDetailProps) => {
       <PartnerBankAccountCard partner={partner} reveal={reveal} />
       <PartnerCompanySettingCard partner={partner} />
       <PartnerAttachmentCard partner={partner} />
+      <PartnerMergeHistoryCard partnerId={partner.id} />
       <PartnerHistoryCard partnerId={partner.id} />
       {changeCode.isDialogOpen ? (
         <PartnerCodeChangeDialog

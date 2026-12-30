@@ -1,0 +1,48 @@
+/* The vouchers of "Bản chụp lần gộp" (Figma 3426:1090778): 140, 150, 110 and 120px, the amount takes
+   the rest. */
+.grid {
+  composes: grid from './partner-card-rows.module.css';
+}
+
+.type {
+  width: 8.75rem;
+}
+
+.number {
+  width: 9.375rem;
+}
+
+.date {
+  width: 6.875rem;
+}
+
+.company {
+  width: 7.5rem;
+}
+
+/* Phone (not drawn): an item per voucher. */
+.list {
+  composes: list from './partner-card-rows.module.css';
+}
+
+.item {
+  composes: item from './partner-card-rows.module.css';
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+}
+
+.title,
+.details {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.details {
+  color: var(--mindra-muted-foreground);
+}
+
+/* That none moved, or that some are not listed. */
+.line {
+  margin: 0;
+  padding: var(--mindra-space-3) var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}

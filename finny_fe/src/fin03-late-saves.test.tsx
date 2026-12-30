@@ -44,12 +44,20 @@ interface ILateSave extends IAppRow {
   reminder?: string;
 }
 
-const SAID_BY_FORM: Record<string, string> = {
-  'Thêm đối tác': 'Đã thêm đối tác NCC0001',
-  'Sửa đối tác': 'Đã lưu đối tác NCC0001',
-  'Từ chối đề xuất gộp':
+const REJECTED = {
+  said:
     'Đã ghi DT00131 và DT00125 không phải một đối tượng. ' +
     'Hệ thống sẽ không tự đề xuất cặp này nữa',
+};
+const MERGED = {
+  said: 'Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ',
+  reminder: 'Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125',
+};
+const SAID_BY_FORM: Record<string, Pick<ILateSave, 'said' | 'reminder'>> = {
+  'Thêm đối tác': { said: 'Đã thêm đối tác NCC0001' },
+  'Sửa đối tác': { said: 'Đã lưu đối tác NCC0001' },
+  'Xác nhận gộp': MERGED,
+  'Từ chối đề xuất gộp': REJECTED,
 };
 
 const { first, second } = partnerMergeSuggestionFixture;
@@ -64,10 +72,6 @@ const PARTNER = `${PARTNERS}/${partnerFixture.id}`;
 const confirmMerge = async (): Promise<void> => {
   await userEvent.type(await screen.findByLabelText(CODE_TO_CONFIRM), 'DT00131');
   await press('Xác nhận gộp');
-};
-const MERGED = {
-  said: 'Đã gộp DT00131 vào DT00125, chuyển 0 chứng từ chưa ghi sổ',
-  reminder: 'Nhớ gộp bên MISA của Hoàn Long: DT00131 vào DT00125',
 };
 
 /** The other request, `pcc-1`, waits for the test user too: at its last step. */
@@ -121,7 +125,7 @@ const SAVES: ILateSave[] = [
       await fill();
       await save();
     },
-    said: SAID_BY_FORM[row.name] ?? '',
+    ...(SAID_BY_FORM[row.name] ?? { said: '' }),
   })),
   {
     name: 'Dùng đối tác này',
@@ -224,14 +228,6 @@ const SAVES: ILateSave[] = [
       await press('Thêm đề xuất');
     },
     said: 'Đã thêm đề xuất gộp DT00131 với DT00125. Kế toán sẽ xem và quyết',
-  },
-  {
-    name: 'Xác nhận gộp',
-    files: ['partner/use-partner-merge-decision.ts'],
-    route: MERGE,
-    permissions: fin03Cells(),
-    send: confirmMerge,
-    ...MERGED,
   },
   {
     name: 'Rút đề nghị đổi mã',
@@ -557,7 +553,7 @@ describe('a write of FIN-03 answered once its page was left (FIN-01 mục 6 dòn
         await userEvent.type(screen.getByLabelText('Lý do'), 'Hai công ty khác nhau');
         await press('Từ chối đề xuất');
       },
-      said: SAID_BY_FORM['Từ chối đề xuất gộp'] ?? '',
+      ...REJECTED,
     },
     {
       name: 'Duyệt đổi mã, bước cuối',

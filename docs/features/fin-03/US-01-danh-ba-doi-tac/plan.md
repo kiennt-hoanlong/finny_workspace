@@ -78,7 +78,6 @@
 
 ## Để lại cho story sau
 
-- Phần Lịch sử gộp (UC 4.3 bước 6; dữ liệu đã có ở `PartnerMergeSuggestion`): design có vẽ, chưa có task.
 - Tệp đính kèm bị hỏng (FIN-21 UC-06 bước 6, E3): nhãn "Không đọc được", "Gắn bản sao", tin cho Kế toán trưởng. Tệp của bút toán cũng chưa có, nên làm cùng Kho tệp (FIN-21 UC-08). Hiện mở không được thì hiện câu lỗi chung.
 - Tải tệp lên bút toán chưa so với tệp của đối tác (FIN-21, "So mã kiểm tra tệp": tệp dùng chung): `journal-attachment-upload.service.ts` chỉ so tệp cùng loại của bút toán.
 - Test thêm ngày 2026-12-11 (`364d919`, `8d3fc44`): tìm theo số tài khoản Ngừng dùng (`partner-search.service.ts` không lọc tài khoản đang dùng, đúng UC 4.1 bước 3); giới hạn 20 gợi ý trùng.

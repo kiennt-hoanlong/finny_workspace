@@ -36,6 +36,8 @@ import {
   partnerImportRowListSchema,
   partnerImportRowPageSchema,
   partnerImportSchema,
+  partnerMergeListSchema,
+  partnerMergeSnapshotSchema,
   partnerMergeSuggestionPageSchema,
   partnerMergeSuggestionSchema,
   partnerPageSchema,
@@ -90,6 +92,8 @@ import type {
   IPartnerImportRowQuery,
   IPartnerListItem,
   IPartnerListQuery,
+  IPartnerMerge,
+  IPartnerMergeSnapshot,
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionListQuery,
   IPartnerMergeSuggestionSummary,
@@ -118,6 +122,7 @@ import type {
   ICreatePartnerBankAccountVariables,
   IPartnerAttachmentRef,
   IPartnerBankAccountRef,
+  IPartnerMergeRef,
   IUpdatePartnerAttachmentVariables,
   IUpdatePartnerBankAccountVariables,
   IUpdatePartnerCompanySettingVariables,
@@ -276,6 +281,20 @@ export const getPartnerUsage = async (id: string): Promise<IPartnerUsage> =>
 /** "Yêu cầu đổi mã" (UC 4.3 step 1): every request to change the partner's code, newest first. */
 export const getPartnerCodeChanges = async (id: string): Promise<IPartnerCodeChangeSummary[]> =>
   apiClient(`/partners/${encodeURIComponent(id)}/code-changes`, partnerCodeChangeSummaryListSchema);
+
+/** "Lịch sử gộp" (UC 4.3 step 6): the merges the partner took part in, newest first. */
+export const getPartnerMerges = async (id: string): Promise<IPartnerMerge[]> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/merges`, partnerMergeListSchema);
+
+/** "Xem bản chụp" of a merge: the partner merged as it was, and the vouchers that moved. */
+export const getPartnerMergeSnapshot = async ({
+  partnerId,
+  mergeId,
+}: IPartnerMergeRef): Promise<IPartnerMergeSnapshot> =>
+  apiClient(
+    `/partners/${encodeURIComponent(partnerId)}/merges/${encodeURIComponent(mergeId)}/snapshot`,
+    partnerMergeSnapshotSchema,
+  );
 
 /** "Lịch sử thay đổi" (UC 4.3 step 3). */
 export const getPartnerHistory = async (

@@ -813,6 +813,41 @@
       "waiting": "This pair already has a merge suggestion waiting for an accountant to confirm. Please wait for them to handle it"
     }
   },
+  "mergeHistory": {
+    "title": "Merge history",
+    "column": {
+      "mergedAt": "Time",
+      "merged": "Partner merged",
+      "kept": "Partner kept",
+      "basis": "Basis",
+      "confirmedBy": "Confirmed by",
+      "verificationNote": "Verification note",
+      "movedVouchers": "Vouchers moved",
+      "snapshot": "Snapshot"
+    },
+    "openSnapshot": "View snapshot",
+    "openSnapshotOf": "View the snapshot of merging {{merged}} into {{kept}}",
+    "snapshot": {
+      "title": "Snapshot of the merge",
+      "details": "{{merged}} merged into {{kept}} · {{time}} · read only",
+      "data": "{{code}} as it was merged"
+    },
+    "voucher": {
+      "title": "Unposted vouchers moved to {{code}}",
+      "count_one": "{{total}} draft entry",
+      "count_other": "{{total}} draft entries",
+      "none": "No voucher moved",
+      "unlisted_one": "{{total}} voucher is not listed here: it was deleted, or belongs to a company you have no View right at",
+      "unlisted_other": "{{total}} vouchers are not listed here: they were deleted, or belong to companies you have no View right at",
+      "column": {
+        "type": "Voucher type",
+        "number": "Voucher number",
+        "date": "Date",
+        "amount": "Amount",
+        "company": "Company"
+      }
+    }
+  },
   "companySetting": {
     "title": "Settings per company",
     "note": "Only the companies you can view",

@@ -42,6 +42,7 @@ import {
 } from './partner-imports.controller';
 import { PartnerImportsService } from './partner-imports.service';
 import { PartnerLinksService } from './partner-links.service';
+import { PartnerMergeHistoryService } from './partner-merge-history.service';
 import { PartnerMergeSuggestionsController } from './partner-merge-suggestions.controller';
 import { PartnerMergeSuggestionsService } from './partner-merge-suggestions.service';
 import { PartnerMisaRemindersService } from './partner-misa-reminders.service';
@@ -85,6 +86,7 @@ import { PartnersService } from './partners.service';
     PartnerAttachmentsService,
     PartnerFileRecordsService,
     PartnerHistoryService,
+    PartnerMergeHistoryService,
     PartnerBalancesService,
     PartnerBankAccountsService,
     PartnerCompanySettingsService,

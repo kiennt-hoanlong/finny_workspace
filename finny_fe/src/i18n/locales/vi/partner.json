@@ -813,6 +813,41 @@
       "waiting": "Cặp này đã có đề xuất gộp đang chờ kế toán xác nhận. Hãy chờ kế toán xử lý"
     }
   },
+  "mergeHistory": {
+    "title": "Lịch sử gộp",
+    "column": {
+      "mergedAt": "Thời điểm",
+      "merged": "Đối tác bị gộp",
+      "kept": "Đối tác giữ lại",
+      "basis": "Căn cứ",
+      "confirmedBy": "Người xác nhận",
+      "verificationNote": "Nội dung xác minh",
+      "movedVouchers": "Chứng từ đã chuyển",
+      "snapshot": "Bản chụp"
+    },
+    "openSnapshot": "Xem bản chụp",
+    "openSnapshotOf": "Xem bản chụp lần gộp {{merged}} vào {{kept}}",
+    "snapshot": {
+      "title": "Bản chụp lần gộp",
+      "details": "{{merged}} gộp vào {{kept}} · {{time}} · chỉ đọc",
+      "data": "Dữ liệu {{code}} lúc gộp"
+    },
+    "voucher": {
+      "title": "Chứng từ chưa ghi sổ đã chuyển sang {{code}}",
+      "count_one": "{{total}} bút toán nháp",
+      "count_other": "{{total}} bút toán nháp",
+      "none": "Không có chứng từ nào được chuyển",
+      "unlisted_one": "{{total}} chứng từ không hiện ở đây vì đã xóa hoặc thuộc pháp nhân bạn không có quyền Xem",
+      "unlisted_other": "{{total}} chứng từ không hiện ở đây vì đã xóa hoặc thuộc pháp nhân bạn không có quyền Xem",
+      "column": {
+        "type": "Loại chứng từ",
+        "number": "Số chứng từ",
+        "date": "Ngày",
+        "amount": "Số tiền",
+        "company": "Pháp nhân"
+      }
+    }
+  },
   "companySetting": {
     "title": "Thiết lập theo pháp nhân",
     "note": "Chỉ hiện pháp nhân bạn có quyền Xem",
