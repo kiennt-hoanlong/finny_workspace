@@ -314,13 +314,48 @@ describe('PayrollImportPage actions', () => {
     expect(reads).toBe(2);
   });
 
+  it.each([
+    ['Hủy lần nhập', 'pi-2026-12', async () => cancelImport()],
+    [
+      'Xóa lần nhập',
+      'pi-2026-09',
+      async () => {
+        const dialog = await openDialog('Xóa lần nhập');
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }));
+        return dialog;
+      },
+    ],
+  ])('reads it again too after a "%s" with no answer in time', async (_action, id, send) => {
+    const noAnswer = { status: 504, body: {} };
+    refuse('post', CANCEL_PATH, noAnswer);
+    refuse('delete', IMPORT_PATH, noAnswer);
+    await renderImport(id, [View, Create, AmendPosted]);
+    let reads = 0;
+    server.use(
+      http.get(IMPORT_PATH, () => {
+        reads += 1;
+        return undefined;
+      }),
+    );
+
+    const dialog = await send();
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Thao tác có thể đã được thực hiện: hãy kiểm tra lại',
+    );
+    expect(reads).toBe(0);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Không' }));
+    await waitFor(() => expect(reads).toBe(1));
+  });
+
   it('posts the drafts left of an import posted in part (UC 4.16, 5a)', async () => {
     const bodies = recordBodies('post', POST_PATH);
     const { router } = await renderImport('pi-2026-11', [View, Post]);
 
-    const dialog = await postImport();
-
+    const dialog = await openDialog('Ghi sổ lần nhập');
     expect(dialog).toHaveAccessibleName('Ghi sổ 2 bút toán lương tháng 11/2026 của Mindra?');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ghi sổ' }));
+
     expect(
       await screen.findByText('Đã ghi sổ 2 bút toán lương tháng 11/2026 của Mindra'),
     ).toBeInTheDocument();
@@ -405,12 +440,13 @@ describe('PayrollImportPage actions', () => {
 
   it('says who deleted the import meanwhile, and leaves it on screen (UC 4.16, 5c)', async () => {
     refuse('post', POST_PATH, payrollImportRefusalFixtures.removed);
-    await renderImport('pi-2026-09', [View, Post]);
-    refuse('delete', IMPORT_PATH, payrollImportRefusalFixtures.removed);
+    const { queryClient } = await renderImport('pi-2026-09', [View, Post]);
+    let isReadAgain = false;
     server.use(
-      http.get(IMPORT_PATH, () =>
-        HttpResponse.json({ code: EApiErrorCode.PayrollImportNotFound }, { status: 404 }),
-      ),
+      http.get(IMPORT_PATH, () => {
+        isReadAgain = true;
+        return HttpResponse.json({ code: EApiErrorCode.PayrollImportNotFound }, { status: 404 });
+      }),
     );
 
     const dialog = await postImport();
@@ -418,6 +454,10 @@ describe('PayrollImportPage actions', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'Lần nhập lương tháng 09/2026 đã được Lê Minh Châu, Kế toán trưởng, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
     );
+    // Read again and not found: what was on screen stays.
+    await waitFor(() => expect(isReadAgain).toBe(true));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(dialog).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 1, name: 'Bảng lương 09/2026 — kết quả nhập' }),
     ).toBeInTheDocument();
@@ -511,11 +551,13 @@ describe('PayrollImportPage actions', () => {
   it('warns that the drafts left go for good with an import posted in part (UC 4.16, 7a)', async () => {
     await renderImport('pi-2026-11', [View, AmendPosted]);
 
-    const dialog = await cancelImport();
-
+    const dialog = await openDialog('Hủy lần nhập');
     expect(
       within(dialog).getByText('2 bút toán Nháp còn lại của lần nhập sẽ bị xóa hẳn'),
     ).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Lý do' }), 'Sai tệp');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy lần nhập' }));
+
     // Those cancelled, not those deleted with them.
     expect(
       await screen.findByText('Đã hủy lần nhập lương tháng 11/2026 của Mindra, 16 bút toán'),
