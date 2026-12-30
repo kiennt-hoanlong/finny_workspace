@@ -1,7 +1,7 @@
 import { EJournalEntryStatus } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { readInBatches } from '../../database/in-batches';
+import { inBatches, readInBatches } from '../../database/in-batches';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { isCashAccount } from '../cash-flow-mappings/cash-flow-mapping.rules';
 import { EmployeePostingNameService } from './employee-posting-name.service';
@@ -247,9 +247,9 @@ export class JournalBatchPostingService {
     const withCash = drafts.filter(({ lines }) =>
       lines.some(({ accountId }) => isCashAccount(accounts.get(accountId)?.code ?? '')),
     );
-    if (withCash.length > 0) {
-      await this.cashFlow.rebuildMany(tx, companyId, withCash, { actorId, at });
-    }
+    await inBatches(withCash, (batch) =>
+      this.cashFlow.rebuildMany(tx, companyId, batch, { actorId, at }),
+    );
   }
 
   /** Data-design section 6: a line per entry, as a single posting leaves. */

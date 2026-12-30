@@ -37,6 +37,7 @@ import {
 } from './entry-import.view';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
 import { PAYROLL_LINES } from './ledger-lines.service';
+import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
@@ -159,12 +160,30 @@ export class EntryImportReadsService {
       distinct: ['journalEntryId', 'entryImportId'],
       orderBy: [{ journalEntry: { entryImportRow: 'asc' } }, { lineNo: 'asc' }],
       select: {
-        journalEntry: { select: { documentNumber: true } },
+        journalEntryId: true,
         entryImport: { select: { storedFile: { select: { fileName: true } } } },
       },
     });
-    return lines.flatMap(({ journalEntry: { documentNumber }, entryImport }) =>
-      entryImport === null ? [] : [{ documentNumber, fileName: entryImport.storedFile.fileName }],
+    const holders = await readInBatches(
+      uniqueIds(lines.map(({ journalEntryId }) => journalEntryId)),
+      (batch) =>
+        db.journalEntry.findMany({
+          where: { id: { in: batch } },
+          select: { id: true, documentNumber: true },
+        }),
+    );
+    const numberOf = new Map(
+      holders.map(({ id: entryId, documentNumber }) => [entryId, documentNumber]),
+    );
+    return lines.flatMap(({ journalEntryId, entryImport }) =>
+      entryImport === null
+        ? []
+        : [
+            {
+              documentNumber: numberOf.get(journalEntryId) ?? null,
+              fileName: entryImport.storedFile.fileName,
+            },
+          ],
     );
   }
 
