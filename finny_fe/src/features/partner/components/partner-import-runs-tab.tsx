@@ -16,11 +16,11 @@ import { PartnerImportUploadCard } from './partner-import-upload-card';
 import { PartnerPager } from './partner-pager';
 
 import type { IPartnerListSlots } from '../types';
-import type { IPartnerImportCreation } from '../use-partner-import-creation';
+import type { TPartnerImportUpload } from '../use-partner-import-upload';
 
 interface IPartnerImportRunsTabProps extends IPartnerListSlots {
-  /** "Tải lên", held above the tabs so that a file on its way outlives this tab. */
-  creation: IPartnerImportCreation;
+  /** "Tải lên", held above the tabs so that the file, chosen or on its way, outlives this tab. */
+  upload: TPartnerImportUpload;
 }
 
 /**
@@ -29,7 +29,7 @@ interface IPartnerImportRunsTabProps extends IPartnerListSlots {
  * partners, as while the working company is inactive.
  */
 export const PartnerImportRunsTab = ({
-  creation,
+  upload,
   loading,
   renderError,
 }: IPartnerImportRunsTabProps) => {
@@ -44,7 +44,7 @@ export const PartnerImportRunsTab = ({
   return (
     <div className={styles.tab}>
       <CanWrite action={EPermissionAction.Create} module={EAuditModule.Fin03}>
-        <PartnerImportUploadCard creation={creation} />
+        <PartnerImportUploadCard upload={upload} />
       </CanWrite>
       <PartnerImportQueryState
         isPastLast={view.isPastLast}

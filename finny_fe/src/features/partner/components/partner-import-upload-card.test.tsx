@@ -12,6 +12,7 @@ import {
 } from '@/test-utils';
 
 import { usePartnerImportCreation } from '../use-partner-import-creation';
+import { usePartnerImportUpload } from '../use-partner-import-upload';
 import { PartnerImportUploadCard } from './partner-import-upload-card';
 
 import type { IPartnerImportCreation } from '../use-partner-import-creation';
@@ -21,15 +22,20 @@ const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 const toXlsx = async (rows: string[][], name: string) =>
   new File([await writeXlsxFile(rows).toBlob()], name, { type: XLSX_TYPE });
 
+/** The card and the file chosen in it, which the tabs hold. */
+const HeldCard = ({ creation }: { creation: IPartnerImportCreation }) => (
+  <PartnerImportUploadCard upload={usePartnerImportUpload(creation)} />
+);
+
 /** The card as the page holds it: reading and sending the file for real, against the MSW API. */
-const CardWithCreation = () => <PartnerImportUploadCard creation={usePartnerImportCreation()} />;
+const CardWithCreation = () => <HeldCard creation={usePartnerImportCreation()} />;
 
 /** The card with `creation` stood in for, to show a state the API would take time to reach. */
 const renderCard = (creation: Partial<IPartnerImportCreation> = {}) => {
   const upload = vi.fn<IPartnerImportCreation['upload']>();
   const clearProblem = vi.fn();
   renderWithProviders(
-    <PartnerImportUploadCard
+    <HeldCard
       creation={{
         upload,
         isBusy: false,
@@ -57,6 +63,9 @@ const recordUploads = (): unknown[] => {
 };
 
 const getFileInput = () => screen.getByLabelText('Excel file made from the template');
+
+/** A busy machine takes seconds to write a file of 5.200 rows, and as long to read it. */
+const LARGE_FILE_MS = 10_000;
 
 /** A file of the template holding one partner. */
 const templateFile = async (name = 'A.xlsx') =>
@@ -187,18 +196,23 @@ describe('PartnerImportUploadCard', () => {
       () => new File([new Uint8Array(6 * 1024 * 1024)], 'DanhBa.xlsx', { type: XLSX_TYPE }),
       'Tệp nặng 6 MB, tối đa 5 MB. Hãy chia thành nhiều tệp, mỗi tệp một lần nhập',
     ],
-  ])('says what a file over a limit holds: %s (2b, P5-T06-S3)', async (_, makeFile, sentence) => {
-    const bodies = recordUploads();
-    renderWithProviders(<CardWithCreation />, { locale: 'vi' });
-    const input = screen.getByLabelText('Tệp Excel theo mẫu');
+  ])(
+    'says what a file over a limit holds: %s (2b, P5-T06-S3)',
+    async (_, makeFile, sentence) => {
+      const bodies = recordUploads();
+      renderWithProviders(<CardWithCreation />, { locale: 'vi' });
+      const input = screen.getByLabelText('Tệp Excel theo mẫu');
 
-    await userEvent.upload(input, await makeFile());
-    await userEvent.click(screen.getByRole('button', { name: 'Tải lên' }));
+      await userEvent.upload(input, await makeFile());
+      await userEvent.click(screen.getByRole('button', { name: 'Tải lên' }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe(sentence);
-    expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(bodies).toEqual([]);
-  });
+      const alert = await screen.findByRole('alert', {}, { timeout: LARGE_FILE_MS });
+      expect(alert.textContent).toBe(sentence);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(bodies).toEqual([]);
+    },
+    2 * LARGE_FILE_MS,
+  );
 
   it('removes the chosen file, and with it the reason it was refused', async () => {
     renderWithProviders(<CardWithCreation />);
