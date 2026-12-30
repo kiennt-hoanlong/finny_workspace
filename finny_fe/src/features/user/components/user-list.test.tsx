@@ -104,6 +104,42 @@ describe('UserList', () => {
     expect(screen.getByText('1 – 2')).toBeInTheDocument();
   });
 
+  it('sorts by name up, then down, from page 1 with the filters kept (H66, TASK-1569)', async () => {
+    const requests = renderList('?q=an&page=2&status=ACTIVE');
+    await findNameLink();
+    const header = screen.getByRole('columnheader', { name: 'Họ và tên' });
+    const press = async (): Promise<void> =>
+      userEvent.click(within(header).getByRole('button', { name: 'Họ và tên' }));
+    expect(header).not.toHaveAttribute('aria-sort');
+    expect(requests.at(-1)?.has('sortDirection')).toBe(false);
+
+    await press();
+    expect(header).toHaveAttribute('aria-sort', 'ascending');
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(Object.fromEntries(requests[1] ?? [])).toEqual({
+      q: 'an',
+      page: '1',
+      limit: '50',
+      status: EUserAccountStatus.Active,
+      sortDirection: 'asc',
+    });
+
+    await press();
+    expect(header).toHaveAttribute('aria-sort', 'descending');
+    await waitFor(() => expect(requests.at(-1)?.get('sortDirection')).toBe('desc'));
+    await press();
+    expect(header).toHaveAttribute('aria-sort', 'ascending');
+  });
+
+  it('keeps the order when a filter changes (H67)', async () => {
+    const requests = renderList('?sortDirection=desc');
+    await findNameLink();
+    await chooseOption('Lọc theo trạng thái', 'Trạng thái: Đã khóa');
+
+    await waitFor(() => expect(requests.at(-1)?.get('status')).toBe(EUserAccountStatus.Locked));
+    expect(requests.at(-1)?.get('sortDirection')).toBe('desc');
+  });
+
   it('says who never logged in, and names each status (H58)', async () => {
     renderList();
     const row = (await findNameLink('Thành Be')).closest('tr');

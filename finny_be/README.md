@@ -76,7 +76,7 @@ Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Ch�
 | `GET /api/v1/auth/companies`, `POST /api/v1/auth/active-company` `{ companyId }` | đã đăng nhập |
 | `POST /api/v1/auth/change-password` `{ currentPassword, newPassword }` | đã đăng nhập, kể cả bằng mật khẩu tạm. Đổi xong thì mọi phiên kết thúc |
 | `GET /api/v1/me/profile`, `PATCH /api/v1/me/profile` `{ phone, defaultCompanyId }`, `DELETE /api/v1/me/sessions/:id` | đã đăng nhập, không cần ô quyền nào |
-| `GET /api/v1/users?page=&limit=&q=&departmentId=&role=&status=` (`limit` tối đa 50), `GET /api/v1/users/filters` | ô Xem của FIN-01, hoặc Tổng giám đốc đang hoạt động: chỉ các tài khoản giữ vai trò Quản trị |
+| `GET /api/v1/users?page=&limit=&q=&departmentId=&role=&status=&sortDirection=` (`limit` tối đa 50, `sortDirection` là `asc` hoặc `desc` theo họ tên), `GET /api/v1/users/filters` | ô Xem của FIN-01, hoặc Tổng giám đốc đang hoạt động: chỉ các tài khoản giữ vai trò Quản trị |
 | `GET /api/v1/users/:id` | ô Xem của FIN-01, hoặc Tổng giám đốc đang hoạt động xem tài khoản quản trị viên |
 | `POST /api/v1/users` `{ email, name, phone }` | ô Tạo của FIN-01 |
 | `PATCH /api/v1/users/:id` `{ email, name, phone, defaultCompanyId, updatedAt }` | ô Sửa của FIN-01; đổi email của người khác thì kèm mật khẩu hỏi lại |
