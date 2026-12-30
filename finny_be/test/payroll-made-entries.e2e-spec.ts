@@ -395,10 +395,14 @@ describe('What is made from a payroll entry (e2e)', () => {
     });
   });
 
-  it('is told what keeps a draft copied from it, not whom nor which department it names', async () => {
+  it.each([
+    ['copied from it', {}],
+    ['typed by hand, with a line on 334', { copiedFromEntryId: undefined, copyKind: undefined }],
+  ])('tells what keeps a draft from the books, not what it names: %s', async (_what, over) => {
     const { lines } = await formOfCopy(payrollEntryId, 'PKT-C01');
     const { departmentId } = books;
     const { id, version } = await copy(payrollEntryId, 'PKT-C01', {
+      ...over,
       post: false,
       lines: lines.map((line) => ({ ...line, departmentId })),
     });

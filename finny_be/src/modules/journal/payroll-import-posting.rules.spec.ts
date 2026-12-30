@@ -90,6 +90,26 @@ describe('maskDraftIssues (QT-59 d)', () => {
       { ...paid, params: { employeeCode: null, salaryMonth: '2025-07', ...holder } },
     ]);
   });
+
+  it.each([
+    [EJournalIssueCode.LineReferenceInactive, 'departmentId', {}],
+    [EJournalIssueCode.ProjectWithoutCustomer, 'projectId', {}],
+    [EJournalIssueCode.LineFundSourceOtherAccount, 'fundSourceId', { accountCode: '1121' }],
+  ])('names nothing a line of pay does, whatever is wrong with it: %s', (code, field, params) => {
+    const issue: IJournalIssue = {
+      code,
+      severity: EJournalIssueSeverity.Error,
+      lineNo: 1,
+      field,
+      params: { ...params, reference: 'KTX' },
+    };
+    const unnamed: IJournalIssue = { ...issue, params: { accountCode: '6421' } };
+    expect(maskDraftIssues([issue, unnamed], { canSeePayroll: true })).toEqual([issue, unnamed]);
+    expect(maskDraftIssues([issue, unnamed], { canSeePayroll: false })).toEqual([
+      { ...issue, params: { ...params, reference: null } },
+      unnamed,
+    ]);
+  });
 });
 
 describe('composePayrollIssues (5a)', () => {

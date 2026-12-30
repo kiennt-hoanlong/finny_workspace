@@ -9,6 +9,7 @@ import {
   EPermissionAction,
   IApiErrorDetail,
   ICreateJournalEntryInput,
+  IJournalEntry,
   IJournalEntryInput,
   IJournalIssue,
   IJournalNotice,
@@ -451,13 +452,24 @@ export class JournalDraftService {
     access: IJournalAccess,
     { id, version }: IReadDraft,
   ): Promise<void> {
-    if (seesPayroll(access)) {
-      return;
-    }
-    const draft = await this.read.findView(tx, companyId, id, { canSeePayroll: false });
-    if (draft !== null && draft.version === version && hasHiddenLines(draft)) {
+    const draft = await this.findWithHiddenLines(tx, companyId, access, id);
+    if (draft?.version === version) {
       throw journalEntryErrors.linesHidden();
     }
+  }
+
+  /** The draft as the caller reads it, some of its lines a total; `null` when they see them all. */
+  private async findWithHiddenLines(
+    db: TTx,
+    companyId: string,
+    access: IJournalAccess,
+    id: string,
+  ): Promise<IJournalEntry | null> {
+    if (seesPayroll(access)) {
+      return null;
+    }
+    const draft = await this.read.findView(db, companyId, id, { canSeePayroll: false });
+    return draft !== null && hasHiddenLines(draft) ? draft : null;
   }
 
   /**
@@ -538,19 +550,20 @@ export class JournalDraftService {
     draft: IReadDraft,
   ): Promise<IJournalNotice[]> {
     const { companyId, actorId } = actor;
-    // An entry never changes hands between imports, nor what pay it is about: what is read here
-    // holds under the locks.
+    // An entry never changes hands between imports: what is read here holds under the locks. So do
+    // its lines, of the version that is posted.
     const [row, access] = await Promise.all([
       this.prisma.journalEntry.findFirst({
         where: { id: draft.id, companyId },
-        select: { payrollImportId: true, ...PAY_ORIGIN_SELECT },
+        select: { payrollImportId: true },
       }),
       this.access.read(actorId, companyId),
     ]);
     const payrollImportId = row?.payrollImportId ?? null;
     if (payrollImportId === null) {
-      const isPayHidden = row !== null && hidesPay(row, { canSeePayroll: seesPayroll(access) });
-      return this.posting.post(companyId, { ...draft, isPayHidden }, audit, actorId);
+      const hidden = await this.findWithHiddenLines(this.prisma, companyId, access, draft.id);
+      const ask = { ...draft, isPayHidden: hidden !== null };
+      return this.posting.post(companyId, ask, audit, actorId);
     }
     await this.payrollPosting.postDraft(audit, actor, { ...draft, payrollImportId });
     return [];
