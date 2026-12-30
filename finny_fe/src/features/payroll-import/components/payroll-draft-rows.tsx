@@ -7,7 +7,7 @@ import { cn, DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } f
 import styles from './payroll-draft-rows.module.css';
 import { PayrollSectionCard } from './payroll-section-card';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 /** A draft of the import, and what is to be put right in it before it is posted. */
 export interface IPayrollDraftRow {
@@ -24,6 +24,7 @@ export interface IPayrollDraftRow {
 }
 
 interface IPayrollDraftRowsProps {
+  ref?: Ref<HTMLDivElement>;
   title: string;
   /** "1 lỗi", "2 dòng". */
   note: string;
@@ -36,7 +37,7 @@ interface IPayrollDraftRowsProps {
  * The card of the drafts that cannot be posted as they are ("Lỗi khi ghi sổ" of design 4.16, Figma
  * 1680:308792): the draft, its row of the file, what is wrong. The draft opens on its own page.
  */
-export const PayrollDraftRows = ({ title, note, textLabel, rows }: IPayrollDraftRowsProps) => {
+export const PayrollDraftRows = ({ ref, title, note, textLabel, rows }: IPayrollDraftRowsProps) => {
   const { t } = useTranslation(['payrollImport', 'common']);
   const nameOf = ({ employeeCode }: IPayrollDraftRow): string =>
     employeeCode
@@ -44,7 +45,7 @@ export const PayrollDraftRows = ({ title, note, textLabel, rows }: IPayrollDraft
       : t('payrollImport:detail.issues.draft');
 
   return (
-    <PayrollSectionCard note={note} title={title}>
+    <PayrollSectionCard ref={ref} note={note} title={title}>
       <DataGrid className={styles.grid}>
         <GridHead>
           <GridRow>

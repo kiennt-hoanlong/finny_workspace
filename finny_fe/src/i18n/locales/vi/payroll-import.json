@@ -174,7 +174,8 @@
       "column": "Cần bổ sung",
       "dismiss": "Đã kiểm, bỏ dấu",
       "dismissing": "Đang bỏ dấu…",
-      "dismissOf": "Đã kiểm, bỏ dấu dòng {{line}} của tệp"
+      "dismissOf": "Đã kiểm, bỏ dấu dòng {{line}} của tệp",
+      "dismissed": "Đã bỏ dấu dòng {{line}} của tệp"
     },
     "skippedCard": {
       "title": "Nhân viên bị bỏ qua",
@@ -227,6 +228,7 @@
       "total": "Tổng",
       "noNumber": "Chưa có số",
       "open": "Mở bút toán {{name}}",
+      "openUnnumbered": "Chưa có số, mở bút toán {{name}}",
       "employee": "{{code}} · {{name}}",
       "masked": "Nhân viên (đã ẩn)"
     }

@@ -46,7 +46,7 @@ const ImportProbe = () => {
   const post = usePostPayrollImportMutation();
   const cancel = useCancelPayrollImportMutation();
   const remove = useDeletePayrollImportMutation();
-  const dismiss = useDismissPayrollMarkMutation(() => undefined);
+  const dismiss = useDismissPayrollMarkMutation();
   const isReady = list.isSuccess && detail.isSuccess && overview.isSuccess;
   const actions = {
     import: () => create.mutate(upload),

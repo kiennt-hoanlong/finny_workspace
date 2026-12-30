@@ -174,7 +174,8 @@
       "column": "To complete",
       "dismiss": "Checked, clear the mark",
       "dismissing": "Clearing…",
-      "dismissOf": "Checked, clear the mark of row {{line}} of the file"
+      "dismissOf": "Checked, clear the mark of row {{line}} of the file",
+      "dismissed": "Mark of row {{line}} of the file cleared"
     },
     "skippedCard": {
       "title": "Skipped employees",
@@ -227,6 +228,7 @@
       "total": "Total",
       "noNumber": "Not numbered",
       "open": "Open entry {{name}}",
+      "openUnnumbered": "Not numbered, open entry {{name}}",
       "employee": "{{code}} · {{name}}",
       "masked": "Employee (hidden)"
     }

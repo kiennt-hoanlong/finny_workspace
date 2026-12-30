@@ -41,6 +41,7 @@ const PayrollImportEntryRow = ({ entry }: { entry: IPayrollImportEntry }) => {
   const { t } = useTranslation(['payrollImport', 'common']);
   const navigate = useNavigate();
   const { employee, amounts, entryNumber, payrollMasked, status } = entry;
+  const isNumbered = entryNumber !== null;
   const path = journalEntryPath(entry.id);
   const name = employee
     ? t('payrollImport:detail.entries.employee', { code: employee.code, name: employee.name })
@@ -58,10 +59,14 @@ const PayrollImportEntryRow = ({ entry }: { entry: IPayrollImportEntry }) => {
     <GridRow onClick={open}>
       <GridCell>
         <Link
-          aria-label={t('payrollImport:detail.entries.open', { name: entryNumber ?? name })}
-          className={cn(styles.open, entryNumber === null && styles.unnumbered)}
+          className={cn(styles.open, !isNumbered && styles.unnumbered)}
           onClick={keepFromRow}
           to={path}
+          aria-label={
+            isNumbered
+              ? t('payrollImport:detail.entries.open', { name: entryNumber })
+              : t('payrollImport:detail.entries.openUnnumbered', { name })
+          }
         >
           {entryNumber ?? t('payrollImport:detail.entries.noNumber')}
         </Link>

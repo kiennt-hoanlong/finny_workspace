@@ -251,9 +251,9 @@ describe('PayrollImportPage actions', () => {
     await waitFor(() => expect(within(card).getAllByRole('link')).toHaveLength(1));
     expect(within(card).getByRole('link', { name: 'Nháp · NV-0003' })).toBeInTheDocument();
     expect(card).toHaveTextContent('1 lỗi');
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Còn 2 bút toán chưa ghi sổ, đang giữ Nháp',
-    );
+    const [notice, toast] = screen.getAllByRole('status');
+    expect(notice).toHaveTextContent('Còn 2 bút toán chưa ghi sổ, đang giữ Nháp');
+    expect(toast).toHaveTextContent('Đã bỏ dấu dòng 8 của tệp');
   });
 
   it('has nothing left to put right once the last mark is taken off (UC 4.16, 2k)', async () => {
@@ -273,8 +273,10 @@ describe('PayrollImportPage actions', () => {
     expect(
       screen.queryByRole('region', { name: 'Dòng cần bổ sung trước khi ghi sổ' }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // The notice of the posting is gone too: the toast is the one thing told.
+    expect(screen.getByRole('status')).toHaveTextContent('Đã bỏ dấu dòng 8 của tệp');
     expect(listButtons()).toEqual(['Ghi sổ lần nhập']);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
   it('reads the import again once the dialog of a lost answer is closed, and not before', async () => {

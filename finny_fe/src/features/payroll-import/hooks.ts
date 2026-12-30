@@ -89,19 +89,14 @@ export const usePostPayrollImportMutation = () => {
 };
 
 /**
- * "Đã kiểm, bỏ dấu" on a row that has no department and may go without one. `onDone` runs once the
- * import is read again. It lives here, not in `mutate`: the list goes with its last row, and
- * TanStack drops the callbacks of `mutate` once the component that called it is gone. There is no
- * dialog to close: an answer that never came has the import read at once.
+ * "Đã kiểm, bỏ dấu" on a row that has no department and may go without one. There is no dialog to
+ * close: an answer that never came has the import read at once.
  */
-export const useDismissPayrollMarkMutation = (onDone: (entryId: string) => void) => {
-  const { onSuccess: refresh, onError: refreshWhenOutdated, readAgain } = usePayrollImportRefresh();
+export const useDismissPayrollMarkMutation = () => {
+  const { onSuccess, onError: refreshWhenOutdated, readAgain } = usePayrollImportRefresh();
   return useMutation({
     mutationFn: dismissPayrollImportMark,
-    onSuccess: async (_payrollImport, { entryId }) => {
-      await refresh();
-      onDone(entryId);
-    },
+    onSuccess,
     onError: (error) => {
       if (isAnswerLost(error)) readAgain();
       else refreshWhenOutdated(error);
