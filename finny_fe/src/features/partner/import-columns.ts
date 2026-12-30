@@ -6,6 +6,7 @@ import {
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_EMAIL_MAX_LENGTH,
+  PARTNER_IDENTITY_NO_MAX_LENGTH,
   PARTNER_IMPORT_MAX_FILE_BYTES,
   PARTNER_NAME_MAX_LENGTH,
   PARTNER_NOTE_MAX_LENGTH,
@@ -114,7 +115,13 @@ export const PARTNER_IMPORT_COLUMNS = [
   },
   { key: EPartnerImportColumn.ReceivableCreditDays, isRequired: false, width: 16 },
   { key: EPartnerImportColumn.PayableCreditDays, isRequired: false, width: 16 },
-  { key: EPartnerImportColumn.IdentityNo, isRequired: false, width: 18, isDigitText: true },
+  {
+    key: EPartnerImportColumn.IdentityNo,
+    isRequired: false,
+    width: 18,
+    maxLength: PARTNER_IDENTITY_NO_MAX_LENGTH,
+    isDigitText: true,
+  },
   { key: EPartnerImportColumn.GroupCodes, isRequired: false, width: 18 },
   {
     key: EPartnerImportColumn.Note,

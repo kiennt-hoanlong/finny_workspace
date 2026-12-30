@@ -91,7 +91,7 @@ export const EPartnerImportColumn = {
   IdentityNo: 'identityNo',
   /**
    * Group codes, separated by commas (QT-35 d). Each code is trimmed and counted once, empty
-   * pieces are left out, and a code is matched as the catalogue writes it, case included.
+   * pieces are left out, and a code is matched whatever its case.
    */
   GroupCodes: 'groupCodes',
   Note: 'note',
@@ -368,11 +368,19 @@ export interface IResolvedPartnerImportRow extends IPartnerImportRow {
 /** The form in which a word of a cell is compared: "Tổ  chức" and "to chuc" are the same word. */
 export const foldPartnerImportWord = foldSearchText;
 
-/** The words a yes/no column takes, folded. The template's instruction sheet lists them. */
+type TFlagWords = Record<'yes' | 'no', readonly string[]>;
+
+/** The words a yes/no column takes, folded (UC 4.6 step 1): "Có" or "Không". */
 export const PARTNER_IMPORT_FLAG_WORDS = {
-  yes: ['x', 'co', 'yes', 'y', '1', 'true'],
-  no: ['khong', 'no', 'n', '0', 'false'],
-} as const satisfies Record<'yes' | 'no', readonly string[]>;
+  yes: ['co', 'yes'],
+  no: ['khong', 'no'],
+} as const satisfies TFlagWords;
+
+/** The other words these columns took in earlier releases: a row stored then may still wait. */
+const FORMER_FLAG_WORDS = {
+  yes: ['x', 'y', '1', 'true'],
+  no: ['n', '0', 'false'],
+} as const satisfies TFlagWords;
 
 /** The words the kind column takes, folded. */
 export const PARTNER_IMPORT_KIND_WORDS = {
@@ -382,12 +390,22 @@ export const PARTNER_IMPORT_KIND_WORDS = {
 
 const isWordOf = (words: readonly string[], value: string): boolean => words.includes(value);
 
-/** A yes/no cell: an empty cell is no; `null` is text that is neither (`INVALID_VALUE`). */
-export const parsePartnerImportFlag = (text: string | undefined): boolean | null => {
+const readFlag = (text: string | undefined, { yes, no }: TFlagWords): boolean | null => {
   const word = foldPartnerImportWord(text ?? '');
-  if (word === '' || isWordOf(PARTNER_IMPORT_FLAG_WORDS.no, word)) return false;
-  return isWordOf(PARTNER_IMPORT_FLAG_WORDS.yes, word) ? true : null;
+  if (word === '' || isWordOf(no, word)) return false;
+  return isWordOf(yes, word) ? true : null;
 };
+
+/** A yes/no cell of a file: an empty cell is no; `null` is any other text (`INVALID_VALUE`). */
+export const parsePartnerImportFlag = (text: string | undefined): boolean | null =>
+  readFlag(text, PARTNER_IMPORT_FLAG_WORDS);
+
+/**
+ * A yes/no cell of a row that already waits for a choice: it passed the check of its day, so it
+ * keeps what it said then, "x" for yes included.
+ */
+export const parseWaitingPartnerImportFlag = (text: string | undefined): boolean | null =>
+  parsePartnerImportFlag(text) ?? readFlag(text, FORMER_FLAG_WORDS);
 
 /** The kind cell: `null` when it is empty or not a kind. */
 export const parsePartnerImportKind = (text: string | undefined): EPartnerKind | null => {

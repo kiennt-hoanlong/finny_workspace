@@ -3,7 +3,7 @@ import {
   EPartnerImportRowReason,
   EPartnerImportSource,
   EPartnerImportStatus,
-  parsePartnerImportFlag,
+  parseWaitingPartnerImportFlag,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CREDIT_DAYS_MAX,
   PARTNER_GROUPS_MAX,
@@ -20,6 +20,7 @@ import {
   toMegabytes,
 } from './import-columns';
 import { isPartnerImportRunning } from './queries';
+import { getCreditDaysMessage, PAYABLE_DAYS, RECEIVABLE_DAYS } from './schemas';
 
 import type {
   IPartnerDuplicateSuggestion,
@@ -110,12 +111,42 @@ export const formatPartnerImportFileProblem = (
 const isPickedColumn = (column: EPartnerImportColumn | null): boolean =>
   column === EPartnerImportColumn.Kind || column === EPartnerImportColumn.BankShortName;
 
+/** The columns whose wrong values all read the same: as the form words them, or UC 4.6 step 1. */
+const INVALID_VALUE_TEXTS: Partial<Record<EPartnerImportColumn, string>> = {
+  [EPartnerImportColumn.Code]: 'form.error.codeFormat',
+  [EPartnerImportColumn.Kind]: 'import.rows.invalid.kind',
+  [EPartnerImportColumn.IsForeign]: 'import.rows.invalid.flag',
+  [EPartnerImportColumn.IsCustomer]: 'import.rows.invalid.flag',
+  [EPartnerImportColumn.IsSupplier]: 'import.rows.invalid.flag',
+  [EPartnerImportColumn.Email]: 'common:validation.email',
+  [EPartnerImportColumn.IdentityNo]: 'form.error.identityNoFormat',
+};
+
+/**
+ * The sentence for a value its column cannot take. A number of days is read again to tell one
+ * below zero from one with a fraction (UC 4.2 5d). Without a sentence of its own, the column is
+ * named and the guide sheet says the rest.
+ */
+const getInvalidValueTextKey = (
+  column: EPartnerImportColumn | null,
+  cells: IPartnerImportRow['cells'],
+): string => {
+  const anyText = `import.rows.reason.${EPartnerImportRowReason.InvalidValue}`;
+  if (!column) return anyText;
+  const text = cells[column]?.trim() ?? '';
+  if (column === EPartnerImportColumn.ReceivableCreditDays)
+    return getCreditDaysMessage(text, RECEIVABLE_DAYS) ?? anyText;
+  if (column === EPartnerImportColumn.PayableCreditDays)
+    return getCreditDaysMessage(text, PAYABLE_DAYS) ?? anyText;
+  return INVALID_VALUE_TEXTS[column] ?? anyText;
+};
+
 /**
  * Why a row was not imported, as the sentence the use case gives (UC 4.6 step 4). A row a failed
  * import never reached has no reason of its own and says so.
  */
 export const formatPartnerImportReason = (
-  { result, reason }: Pick<IPartnerImportRow, 'result' | 'reason'>,
+  { result, reason, cells }: Pick<IPartnerImportRow, 'result' | 'reason' | 'cells'>,
   t: TTranslate,
 ): string => {
   if (!reason) return result ? '' : t('import.rows.reason.NOT_PROCESSED');
@@ -126,6 +157,11 @@ export const formatPartnerImportReason = (
     return t('import.rows.tooLong', { column, max: formatVnNumber(maxLength, 0) });
   if (reason.code === EPartnerImportRowReason.Required && isPickedColumn(reason.column))
     return t('import.rows.notPicked', { column });
+  if (reason.code === EPartnerImportRowReason.InvalidValue)
+    return t(getInvalidValueTextKey(reason.column, cells), {
+      column,
+      max: PARTNER_CREDIT_DAYS_MAX,
+    });
   return t(`import.rows.reason.${reason.code}`, {
     column,
     value: reason.value ?? '',
@@ -199,8 +235,8 @@ export const formatPartnerImportPendingMeta = (
       })
     : '';
   const roles = [
-    parsePartnerImportFlag(cells.isCustomer) ? t('role.customer') : '',
-    parsePartnerImportFlag(cells.isSupplier) ? t('role.supplier') : '',
+    parseWaitingPartnerImportFlag(cells.isCustomer) ? t('role.customer') : '',
+    parseWaitingPartnerImportFlag(cells.isSupplier) ? t('role.supplier') : '',
   ].filter(Boolean);
   return [code, roles.join(', ')].filter(Boolean).join(' · ');
 };

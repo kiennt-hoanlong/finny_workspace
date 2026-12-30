@@ -988,6 +988,10 @@
       "suggestionMore": "{{partner}} and {{more}} more",
       "notPicked": "{{column}} is missing. Pick it",
       "tooLong": "{{column}} can hold up to {{max}} characters. Shorten it",
+      "invalid": {
+        "kind": "The value in Partner type is not valid. Enter Organization or Individual",
+        "flag": "The value in {{column}} is not valid. Enter Yes or No"
+      },
       "result": {
         "IMPORTED": "Imported",
         "ERROR": "Error",
@@ -1101,10 +1105,10 @@
         "name": "Required. The full name on the business registration or identity document",
         "shortName": "A short name to find the partner quickly",
         "kind": "Required. Type Organization or Individual; a household business or a sole trader is an Individual",
-        "isForeign": "Type x for a partner abroad",
+        "isForeign": "Type Yes for a partner abroad. Type No or leave it empty for a domestic one",
         "taxCode": "Leave it empty when there is none yet, and add it later with Edit on the partner's detail page. Domestic organization: 10 digits, or the form 0123456789-001. Domestic individual: 10 or 12 digits. Foreign partner: the tax or business registration number of its country",
-        "isCustomer": "Type x if you sell to the partner. Every partner is a customer, a supplier, or both",
-        "isSupplier": "Type x if you buy from the partner",
+        "isCustomer": "Type Yes if you sell to the partner; type No or leave it empty if you do not. Every partner is a customer, a supplier, or both",
+        "isSupplier": "Type Yes if you buy from the partner; type No or leave it empty if you do not",
         "address": "The address printed on invoices",
         "email": "One valid email address, for vouchers and balance confirmations",
         "phone": "Phone number. Example: 0243 123 4567",

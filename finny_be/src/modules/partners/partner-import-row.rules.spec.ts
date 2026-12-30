@@ -4,6 +4,8 @@ import {
   EPartnerImportRowReason,
   EPartnerKind,
   IPartnerImportRowReasonDetail,
+  parseWaitingPartnerImportFlag,
+  PARTNER_CODE_MAX_LENGTH,
   PARTNER_EMAIL_MAX_LENGTH,
   PARTNER_GROUPS_MAX,
   PARTNER_NAME_MAX_LENGTH,
@@ -25,7 +27,7 @@ const row = (change: TPartnerImportCells = {}): TPartnerImportCells => ({
   [EPartnerImportColumn.Name]: 'Công ty CP In Hoa Sen',
   [EPartnerImportColumn.Kind]: 'Tổ chức',
   [EPartnerImportColumn.TaxCode]: '0108765432',
-  [EPartnerImportColumn.IsCustomer]: 'x',
+  [EPartnerImportColumn.IsCustomer]: 'Có',
   ...change,
 });
 
@@ -51,10 +53,10 @@ describe('import row rules (UC 4.6 step 4a)', () => {
         [EPartnerImportColumn.IsForeign]: 'không',
         [EPartnerImportColumn.TaxCode]: '001085012345',
         [EPartnerImportColumn.IsCustomer]: 'Có',
-        [EPartnerImportColumn.IsSupplier]: 'x',
+        [EPartnerImportColumn.IsSupplier]: ' CÓ ',
         [EPartnerImportColumn.Email]: ' An.Nguyen@Example.com ',
         [EPartnerImportColumn.Phone]: '0912 345 678',
-        [EPartnerImportColumn.ReceivableCreditDays]: '30',
+        [EPartnerImportColumn.ReceivableCreditDays]: '030',
         [EPartnerImportColumn.PayableCreditDays]: '0',
         [EPartnerImportColumn.IdentityNo]: '0010 8501 2345',
         [EPartnerImportColumn.GroupCodes]: 'NCC-VT, KH-LE, NCC-VT,',
@@ -100,15 +102,96 @@ describe('import row rules (UC 4.6 step 4a)', () => {
     expect(checkImportRow(row(), catalogues).entry?.code).toBeNull();
   });
 
-  it('gives the first fault in the order of the columns', () => {
-    expect(
-      reasonOf(
-        row({ [EPartnerImportColumn.Code]: 'X'.repeat(31), [EPartnerImportColumn.Name]: '' }),
-      ),
-    ).toEqual(fault(EPartnerImportRowReason.CodeTooLong, EPartnerImportColumn.Code));
-    expect(reasonOf(row({ [EPartnerImportColumn.Name]: '   ' }))).toEqual(
-      fault(Required, EPartnerImportColumn.Name),
-    );
+  describe('a row with several faults', () => {
+    const {
+      Code,
+      Name,
+      ShortName,
+      Kind,
+      IsForeign,
+      TaxCode,
+      IsCustomer,
+      IsSupplier,
+      Address,
+      Email,
+      Phone,
+      ContactName,
+      ReceivableCreditDays,
+      PayableCreditDays,
+      IdentityNo,
+      GroupCodes,
+      Note,
+    } = EPartnerImportColumn;
+    const { RoleRequired, CodeTooLong, InvalidTaxCode, GroupNotFound } = EPartnerImportRowReason;
+    const tooLong = 'A'.repeat(1001);
+
+    it('is told what is missing, then its role, then its code, before any other value (5a to 5d)', () => {
+      const cells: TPartnerImportCells = {
+        [Code]: 'X'.repeat(PARTNER_CODE_MAX_LENGTH + 1),
+        [Email]: 'ketoan@',
+      };
+      const corrections: [TPartnerImportCells, IPartnerImportRowReasonDetail][] = [
+        [{}, fault(Required, Name)],
+        [{ [Name]: 'Công ty CP In Hoa Sen' }, fault(Required, Kind)],
+        [{ [Kind]: 'Tổ chức' }, fault(RoleRequired, null)],
+        [{ [IsSupplier]: 'Có' }, fault(CodeTooLong, Code)],
+        [{ [Code]: 'NCC-01' }, fault(InvalidValue, Email)],
+      ];
+
+      for (const [correction, reason] of corrections) {
+        Object.assign(cells, correction);
+        expect(reasonOf(cells)).toEqual(reason);
+      }
+    });
+
+    it('is told the first of the values in the order of table 4.2', () => {
+      const cells: TPartnerImportCells = {
+        [Code]: 'NCC 01',
+        [Name]: tooLong,
+        [ShortName]: tooLong,
+        [Kind]: 'Hộ kinh doanh',
+        [IsForeign]: 'x',
+        [TaxCode]: '123',
+        [IsCustomer]: 'x',
+        [IsSupplier]: 'x',
+        [Address]: tooLong,
+        [Email]: 'ketoan@',
+        [Phone]: tooLong,
+        [ContactName]: tooLong,
+        [ReceivableCreditDays]: '-5',
+        [PayableCreditDays]: '12.5',
+        [IdentityNo]: 'giấy tờ?',
+        [GroupCodes]: 'VT9',
+        [Note]: tooLong,
+      };
+      const corrections: [IPartnerImportRowReasonDetail, string][] = [
+        [fault(InvalidValue, Code), 'NCC-01'],
+        [fault(TooLong, Name), 'Nguyễn Văn An'],
+        [fault(TooLong, ShortName), 'Anh An'],
+        [fault(InvalidValue, Kind), 'Cá nhân'],
+        [fault(InvalidValue, IsForeign), 'Không'],
+        [fault(InvalidTaxCode, TaxCode), '001085012345'],
+        [fault(InvalidValue, IsCustomer), 'Có'],
+        [fault(InvalidValue, IsSupplier), 'Không'],
+        [fault(TooLong, Address), '12 Láng Hạ, Hà Nội'],
+        [fault(InvalidValue, Email), 'an@example.com'],
+        [fault(TooLong, Phone), '0912 345 678'],
+        [fault(TooLong, ContactName), 'Chị Bình'],
+        [fault(InvalidValue, ReceivableCreditDays), '5'],
+        [fault(InvalidValue, PayableCreditDays), '12'],
+        [fault(InvalidValue, IdentityNo), '001085012345'],
+        [fault(GroupNotFound, GroupCodes, 'VT9'), 'KH-LE'],
+        [fault(TooLong, Note), 'Chỉ nhận chuyển khoản'],
+      ];
+
+      for (const [reason, corrected] of corrections) {
+        expect(reasonOf(cells)).toEqual(reason);
+        if (reason.column) {
+          cells[reason.column] = corrected;
+        }
+      }
+      expect(reasonOf(cells)).toBeUndefined();
+    });
   });
 
   it.each([
@@ -126,6 +209,11 @@ describe('import row rules (UC 4.6 step 4a)', () => {
       'a yes/no cell with another word',
       { [EPartnerImportColumn.IsSupplier]: 'có thể' },
       fault(InvalidValue, EPartnerImportColumn.IsSupplier),
+    ],
+    [
+      'an "x" for the only role, which is not a role left out',
+      { [EPartnerImportColumn.IsCustomer]: 'x' },
+      fault(InvalidValue, EPartnerImportColumn.IsCustomer),
     ],
     [
       'a code with a space inside',
@@ -173,6 +261,23 @@ describe('import row rules (UC 4.6 step 4a)', () => {
     expect(reasonOf(row({ [EPartnerImportColumn.IsCustomer]: 'không' }))).toEqual(
       fault(EPartnerImportRowReason.RoleRequired, null),
     );
+    expect(reasonOf(row({ [EPartnerImportColumn.IsCustomer]: '' }))).toEqual(
+      fault(EPartnerImportRowReason.RoleRequired, null),
+    );
+  });
+
+  it('reads the "x" of a row that waits since an earlier release', () => {
+    const cells = row({
+      [EPartnerImportColumn.IsForeign]: '0',
+      [EPartnerImportColumn.IsCustomer]: 'x',
+      [EPartnerImportColumn.IsSupplier]: 'n',
+    });
+
+    expect(checkImportRow(cells, catalogues, parseWaitingPartnerImportFlag).entry).toMatchObject({
+      isForeign: false,
+      isCustomer: true,
+      isSupplier: false,
+    });
   });
 
   describe('the tax code (QT-04)', () => {
@@ -192,7 +297,7 @@ describe('import row rules (UC 4.6 step 4a)', () => {
     });
 
     it('takes any text of a foreign partner, or none', () => {
-      const foreign = { [EPartnerImportColumn.IsForeign]: 'x' };
+      const foreign = { [EPartnerImportColumn.IsForeign]: 'Có' };
 
       expect(
         reasonOf(row({ ...foreign, [EPartnerImportColumn.TaxCode]: 'DE-811-907-980' })),

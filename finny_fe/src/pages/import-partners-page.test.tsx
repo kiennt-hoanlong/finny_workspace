@@ -323,11 +323,11 @@ const exampleFile = async (): Promise<File> => {
       'Là khách hàng',
       'Là nhà cung cấp',
     ],
-    [null, 'Công ty CP In Hoa Sen', 'Tổ chức', '0108765432', 'x', null],
-    ['DT00127', 'Nguyễn Văn Bình', 'Cá nhân', null, 'x', null],
-    ['DT00128', null, 'Tổ chức', null, null, 'x'],
-    ['DT00125', 'Minh An', 'Tổ chức', null, null, 'x'],
-    ['DT00131', 'Cty Minh An', 'Tổ chức', '0101234567', null, 'x'],
+    [null, 'Công ty CP In Hoa Sen', 'Tổ chức', '0108765432', 'Có', null],
+    ['DT00127', 'Nguyễn Văn Bình', 'Cá nhân', null, 'Có', null],
+    ['DT00128', null, 'Tổ chức', null, null, 'Có'],
+    ['DT00125', 'Minh An', 'Tổ chức', null, null, 'Có'],
+    ['DT00131', 'Cty Minh An', 'Tổ chức', '0101234567', null, 'Có'],
   ]).toBlob();
   return new File([blob], 'DanhBaDoiTac-MISA.xlsx', { type: XLSX_TYPE });
 };
@@ -576,7 +576,7 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
     await renderPageSignedIn();
     const blob = await writeXlsxFile([
       partnerImportHeader('Tên đối tác *', 'Loại đối tác *', 'Là khách hàng'),
-      ['Công ty CP In Hoa Sen', 'Tổ chức', 'x'],
+      ['Công ty CP In Hoa Sen', 'Tổ chức', 'Có'],
     ]).toBlob();
 
     await userEvent.upload(
@@ -595,7 +595,7 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
         rows: [
           {
             rowNumber: 1,
-            cells: { name: 'Công ty CP In Hoa Sen', kind: 'Tổ chức', isCustomer: 'x' },
+            cells: { name: 'Công ty CP In Hoa Sen', kind: 'Tổ chức', isCustomer: 'Có' },
           },
         ],
       },

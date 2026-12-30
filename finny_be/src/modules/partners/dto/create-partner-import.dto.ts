@@ -36,6 +36,8 @@ const Cell = (description?: string): PropertyDecorator =>
     MaxLength(PARTNER_IMPORT_CELL_MAX_LENGTH),
   );
 
+const YES_OR_NO = '"Có" or "Không"; empty is "Không".';
+
 /**
  * A row's cells under the names of the template's columns, as typed: the server reads the types
  * (UC 4.6 step 4a), so a value it cannot take is the row's error, not the request's.
@@ -53,16 +55,16 @@ export class PartnerImportCellsDto implements TPartnerImportCells {
   @Cell('"Tổ chức" or "Cá nhân".')
   kind?: string;
 
-  @Cell('Yes/no columns take "x", "có", "không" and the like; empty is no.')
+  @Cell(YES_OR_NO)
   isForeign?: string;
 
   @Cell()
   taxCode?: string;
 
-  @Cell()
+  @Cell(YES_OR_NO)
   isCustomer?: string;
 
-  @Cell()
+  @Cell(YES_OR_NO)
   isSupplier?: string;
 
   @Cell()

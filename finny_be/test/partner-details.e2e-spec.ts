@@ -407,7 +407,7 @@ describe('FIN-03 UC 4.3: the sections of the page of a partner', () => {
     it('names the import a partner came from, and none for a partner a row was linked to', async () => {
       const cells = {
         [EPartnerImportColumn.Kind]: 'Tổ chức',
-        [EPartnerImportColumn.IsCustomer]: 'x',
+        [EPartnerImportColumn.IsCustomer]: 'Có',
       };
       const existing = await create({ code: 'NCC-01', name: 'Cty Hà An' });
       const uploaded = partnerImportSchema.parse(

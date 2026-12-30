@@ -87,7 +87,7 @@ const organizationRow = (
     [Name]: `Công ty Hàng ${rowNumber}`,
     [Kind]: 'Tổ chức',
     [TaxCode]: `0300000${String(rowNumber).padStart(3, '0')}`,
-    [IsCustomer]: 'x',
+    [IsCustomer]: 'Có',
     ...change,
   },
 });
@@ -99,7 +99,7 @@ const minhAnRow = (rowNumber = 1, change: TPartnerImportCells = {}): IPartnerImp
     [Name]: 'Cty Minh An',
     [Kind]: 'Tổ chức',
     [TaxCode]: '0101234567',
-    [IsSupplier]: 'x',
+    [IsSupplier]: 'Có',
     ...change,
   },
 });
@@ -336,7 +336,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     const file = Array.from({ length: 120 }, (_, index) => organizationRow(index + 1));
     file[36] = {
       rowNumber: 37,
-      cells: { [Code]: 'NK037', [Kind]: 'Tổ chức', [TaxCode]: '0300000037', [IsCustomer]: 'x' },
+      cells: { [Code]: 'NK037', [Kind]: 'Tổ chức', [TaxCode]: '0300000037', [IsCustomer]: 'Có' },
     };
     file[87] = organizationRow(88, { [Code]: 'NK012' });
     file[49] = minhAnRow(50);
@@ -465,6 +465,40 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     ).toMatchObject({ name: 'Cty Minh An', taxCode: null });
   });
 
+  it('tells a row with several faults the first group of them, and an "x" as neither Có nor Không (UC 4.6 step 1, step 4)', async () => {
+    const done = await runImport([
+      organizationRow(1, { [Code]: 'NK 001', [Name]: '', [IsCustomer]: '' }),
+      organizationRow(2, { [Code]: 'N'.repeat(31), [IsCustomer]: 'Không' }),
+      organizationRow(3, { [Code]: 'N'.repeat(31), [IsCustomer]: 'x' }),
+      organizationRow(4, { [IsCustomer]: 'x' }),
+    ]);
+
+    expect(done).toMatchObject({ importedCount: 0, errorCount: 4 });
+    const { Required, RoleRequired, CodeTooLong, InvalidValue } = EPartnerImportRowReason;
+    expect((await rowsOf(done.id)).map(({ reason }) => reason)).toEqual([
+      { code: Required, column: Name, value: null },
+      { code: RoleRequired, column: null, value: null },
+      { code: CodeTooLong, column: Code, value: null },
+      { code: InvalidValue, column: IsCustomer, value: null },
+    ]);
+  });
+
+  it('adds a row waiting since the release that took "x" for Có', async () => {
+    const waiting = await pendingRowOf((await runImport([minhAnRow()])).id);
+    await app.prisma.partnerImportRow.update({
+      where: { id: waiting.id },
+      data: { cells: { ...waiting.cells, [IsSupplier]: 'x', [IsForeign]: '0' } },
+    });
+
+    const added = await resolve(waiting, { action: EPartnerImportRowAction.CreateNew });
+
+    expect(added.status).toBe(200);
+    expect(resolvedPartnerImportRowSchema.parse(added.data).result).toBe(Imported);
+    expect(
+      await app.prisma.partner.findUniqueOrThrow({ where: { code: 'DT00126' } }),
+    ).toMatchObject({ isCustomer: false, isSupplier: true, isForeign: false });
+  });
+
   it('gives a row without a code the next DT code, and its bank account as the default one', async () => {
     // A migration loads the banks; the row is made here only if that list ever leaves it out.
     const bank = await app.prisma.bank.upsert({
@@ -483,7 +517,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
           [Name]: 'Công ty CP In Hoa Sen',
           [Kind]: 'Tổ chức',
           [TaxCode]: '0108765432',
-          [IsCustomer]: 'x',
+          [IsCustomer]: 'Có',
           [EPartnerImportColumn.BankShortName]: 'VIETCOMBANK',
           [EPartnerImportColumn.BankAccountNo]: 'minhan6868',
           [EPartnerImportColumn.BankAccountHolder]: 'CONG TY CP IN HOA SEN',
@@ -542,7 +576,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
         [Code]: code,
         [Name]: name,
         [IsCustomer]: '',
-        [IsSupplier]: 'x',
+        [IsSupplier]: 'Có',
         [BankShortName]: 'Techcombank',
         [BankAccountHolder]: 'NGUYEN VAN GIAM DOC',
         ...change,
@@ -601,8 +635,8 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
           [Code]: 'NN001',
           [Name]: 'Mueller GmbH',
           [Kind]: 'Tổ chức',
-          [IsForeign]: 'x',
-          [IsSupplier]: 'x',
+          [IsForeign]: 'Có',
+          [IsSupplier]: 'Có',
           [BankShortName]: 'Ngân hàng nước ngoài',
           [BankAccountNo]: 'DE89370400440532013000',
           [BankAccountHolder]: 'MUELLER GMBH',
@@ -709,7 +743,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
           [Code]: 'CN001',
           [Name]: 'Trần Thị Bình',
           [Kind]: 'Cá nhân',
-          [IsSupplier]: 'x',
+          [IsSupplier]: 'Có',
           [BankShortName]: 'ABCBANK',
           [BankAccountNo]: '0021000987654',
           [BankAccountHolder]: 'TRAN THI BINH',
@@ -1380,7 +1414,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
           [Kind]: 'Cá nhân',
           [TaxCode]: '001085012345',
           [IdentityNo]: '001085012345',
-          [IsCustomer]: 'x',
+          [IsCustomer]: 'Có',
         },
       },
     ]);
@@ -1402,7 +1436,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
           [Kind]: 'Cá nhân',
           [TaxCode]: 'AB12345',
           [IdentityNo]: '001090054321',
-          [IsCustomer]: 'x',
+          [IsCustomer]: 'Có',
         },
       },
     ]);
@@ -1499,7 +1533,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
           [Name]: 'Công ty CP In Hoa Sen',
           [Kind]: 'Tổ chức',
           [TaxCode]: '0108765432',
-          [IsCustomer]: 'x',
+          [IsCustomer]: 'Có',
         },
       },
       organizationRow(3),

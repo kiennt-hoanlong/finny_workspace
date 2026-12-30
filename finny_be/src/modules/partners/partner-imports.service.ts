@@ -8,6 +8,7 @@ import {
   IPartnerImportRow,
   IResolvedPartnerImportRow,
   normalizePartnerNameKey,
+  parseWaitingPartnerImportFlag,
   PARTNER_IMPORT_REVIEW_RESULTS,
 } from '@finny/shared';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
@@ -558,7 +559,7 @@ export class PartnerImportsService {
   ): Promise<void> {
     const cells = toImportCells(row.cells);
     await assertRowCodeFree(tx, cells);
-    const entry = await checkRowAgainstDirectory(tx, cells);
+    const entry = await checkRowAgainstDirectory(tx, cells, parseWaitingPartnerImportFlag);
     if (isRowOutcome(entry)) {
       return this.writeDecision(tx, row.id, entry, decision);
     }

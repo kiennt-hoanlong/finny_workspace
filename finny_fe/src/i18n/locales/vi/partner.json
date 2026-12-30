@@ -988,6 +988,10 @@
       "suggestionMore": "{{partner}} và {{more}} đối tác khác",
       "notPicked": "Chưa chọn {{column}}. Hãy chọn {{column}}",
       "tooLong": "{{column}} tối đa {{max}} ký tự. Hãy rút gọn",
+      "invalid": {
+        "kind": "Loại đối tác không hợp lệ. Hãy nhập Tổ chức hoặc Cá nhân",
+        "flag": "{{column}} không hợp lệ. Hãy nhập Có hoặc Không"
+      },
       "result": {
         "IMPORTED": "Đã nhập",
         "ERROR": "Lỗi",
@@ -1101,10 +1105,10 @@
         "name": "Bắt buộc. Tên đầy đủ theo đăng ký kinh doanh hoặc giấy tờ tùy thân. Ví dụ: Công ty TNHH Vật tư Minh An",
         "shortName": "Tên gọi ngắn để tìm nhanh. Ví dụ: Minh An",
         "kind": "Bắt buộc. Gõ Tổ chức hoặc Cá nhân; hộ kinh doanh, cá nhân kinh doanh gõ Cá nhân",
-        "isForeign": "Gõ x nếu đối tác ở nước ngoài",
+        "isForeign": "Gõ Có nếu đối tác ở nước ngoài. Gõ Không hoặc để trống nếu ở trong nước",
         "taxCode": "Để trống nếu chưa có, bổ sung sau bằng nút Sửa ở trang chi tiết đối tác. Tổ chức trong nước: 10 chữ số, hoặc dạng 0123456789-001. Cá nhân trong nước: 10 hoặc 12 chữ số. Đối tác nước ngoài: mã số thuế hoặc số đăng ký kinh doanh ở nước sở tại",
-        "isCustomer": "Gõ x nếu bán hàng cho đối tác. Mỗi đối tác phải là khách hàng, nhà cung cấp, hoặc cả hai",
-        "isSupplier": "Gõ x nếu mua hàng của đối tác",
+        "isCustomer": "Gõ Có nếu bán hàng cho đối tác, gõ Không hoặc để trống nếu không bán. Mỗi đối tác phải là khách hàng, nhà cung cấp, hoặc cả hai",
+        "isSupplier": "Gõ Có nếu mua hàng của đối tác, gõ Không hoặc để trống nếu không mua",
         "address": "Địa chỉ trên hóa đơn. Ví dụ: 12 Láng Hạ, Đống Đa, Hà Nội",
         "email": "Một địa chỉ email hợp lệ, nhận chứng từ và đối chiếu công nợ",
         "phone": "Số điện thoại. Ví dụ: 0243 123 4567",

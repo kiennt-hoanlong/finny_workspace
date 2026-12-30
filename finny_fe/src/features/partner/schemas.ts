@@ -561,18 +561,18 @@ interface ICreditDaysMessages {
   tooMany: string;
 }
 
-const RECEIVABLE_DAYS: ICreditDaysMessages = {
+export const RECEIVABLE_DAYS: ICreditDaysMessages = {
   negative: 'partner:creditDays.error.receivableNegative',
   tooMany: 'partner:creditDays.error.receivableTooMany',
 };
 
-const PAYABLE_DAYS: ICreditDaysMessages = {
+export const PAYABLE_DAYS: ICreditDaysMessages = {
   negative: 'partner:creditDays.error.payableNegative',
   tooMany: 'partner:creditDays.error.payableTooMany',
 };
 
 /** What is wrong with a number of days (UC 4.2 5d, UC 4.7 3c), `undefined` when nothing is. */
-const getCreditDaysMessage = (
+export const getCreditDaysMessage = (
   value: string,
   { negative, tooMany }: ICreditDaysMessages,
 ): string | undefined => {

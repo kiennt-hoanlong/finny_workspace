@@ -64,9 +64,9 @@ describe('readPartnerImportFile', () => {
   it('reads the rows under the header, numbered from it, empty rows counted but not sent', async () => {
     const file = await toXlsx([
       HEADER,
-      [null, 'Công ty CP In Hoa Sen', 'Tổ chức', '0312345678', 'x'],
+      [null, 'Công ty CP In Hoa Sen', 'Tổ chức', '0312345678', 'Có'],
       [null, null, null, null, null],
-      ['DT00128', null, 'Tổ chức', null, 'x'],
+      ['DT00128', null, 'Tổ chức', null, 'Có'],
     ]);
 
     const result = await readPartnerImportFile(file, headers);
@@ -82,10 +82,10 @@ describe('readPartnerImportFile', () => {
               name: 'Công ty CP In Hoa Sen',
               kind: 'Tổ chức',
               taxCode: '0312345678',
-              isSupplier: 'x',
+              isSupplier: 'Có',
             },
           },
-          { rowNumber: 3, cells: { code: 'DT00128', kind: 'Tổ chức', isSupplier: 'x' } },
+          { rowNumber: 3, cells: { code: 'DT00128', kind: 'Tổ chức', isSupplier: 'Có' } },
         ],
       },
     });
@@ -162,7 +162,7 @@ describe('readPartnerImportFile', () => {
   it('reads a file that has only the columns every file must have', async () => {
     const file = await toXlsx([
       PARTNER_IMPORT_FILE_HEADERS,
-      ['DT00131', 'Cty Minh An', 'Tổ chức', null, 'x', null],
+      ['DT00131', 'Cty Minh An', 'Tổ chức', null, 'Có', null],
     ]);
 
     expect(await readPartnerImportFile(file, headers)).toMatchObject({
@@ -171,7 +171,7 @@ describe('readPartnerImportFile', () => {
         rows: [
           {
             rowNumber: 1,
-            cells: { code: 'DT00131', name: 'Cty Minh An', kind: 'Tổ chức', isSupplier: 'x' },
+            cells: { code: 'DT00131', name: 'Cty Minh An', kind: 'Tổ chức', isSupplier: 'Có' },
           },
         ],
       },
@@ -181,7 +181,7 @@ describe('readPartnerImportFile', () => {
   it.each(['DanhBa.csv', 'DanhBa.xls', 'DanhBa.xlsx.pdf', 'xlsx'])(
     'refuses "%s" by its name, whatever it holds (2a, MSG-CHUNG-28)',
     async (name) => {
-      const file = await toXlsx([HEADER, [null, 'Minh An', 'Tổ chức', null, 'x']], name);
+      const file = await toXlsx([HEADER, [null, 'Minh An', 'Tổ chức', null, 'Có']], name);
 
       expect(await readPartnerImportFile(file, headers)).toEqual({
         file: null,
@@ -192,7 +192,7 @@ describe('readPartnerImportFile', () => {
   );
 
   it('takes the end of the name in any case', async () => {
-    const file = await toXlsx([HEADER, [null, 'Minh An', 'Tổ chức', null, 'x']], 'DANHBA.XLSX');
+    const file = await toXlsx([HEADER, [null, 'Minh An', 'Tổ chức', null, 'Có']], 'DANHBA.XLSX');
 
     expect(await readPartnerImportFile(file, headers)).toMatchObject({ problem: null });
   });
@@ -224,7 +224,7 @@ describe('readPartnerImportFile', () => {
   });
 
   it('refuses a workbook cut short on its way as not valid (2a, MSG-CHUNG-27)', async () => {
-    const whole = await toXlsx([HEADER, [null, 'Minh An', 'Tổ chức', null, 'x']]);
+    const whole = await toXlsx([HEADER, [null, 'Minh An', 'Tổ chức', null, 'Có']]);
     const file = new File([whole.slice(0, whole.size / 2)], 'DanhBa.xlsx', { type: XLSX_TYPE });
 
     expect(await readPartnerImportFile(file, headers)).toEqual({
@@ -311,7 +311,7 @@ describe('readPartnerImportFile', () => {
 
 describe('readPartnerImportFile, on cells Excel changed', () => {
   it('refuses a tax code kept as a number, naming its cell: its leading zero is gone', async () => {
-    const file = await toXlsx([HEADER, [null, 'Minh An', 'Tổ chức', 101234567, 'x']]);
+    const file = await toXlsx([HEADER, [null, 'Minh An', 'Tổ chức', 101234567, 'Có']]);
 
     expect(await readPartnerImportFile(file, headers)).toEqual({
       file: null,

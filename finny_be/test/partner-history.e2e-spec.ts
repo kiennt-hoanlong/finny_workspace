@@ -458,7 +458,7 @@ describe('FIN-03 UC 4.3 step 3: "Lịch sử thay đổi" of a partner', () => {
                 [EPartnerImportColumn.Name]: 'Công ty Hàng 2',
                 [EPartnerImportColumn.Kind]: 'Tổ chức',
                 [EPartnerImportColumn.TaxCode]: '0300000002',
-                [EPartnerImportColumn.IsCustomer]: 'x',
+                [EPartnerImportColumn.IsCustomer]: 'Có',
               },
             },
           ],
