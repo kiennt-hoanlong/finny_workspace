@@ -151,10 +151,9 @@ describe('EntryImportPage', () => {
       await screen.findByRole('region', { name: 'Bút toán Nháp của lần nhập' }),
     ).findByRole('table');
 
-    expect(within(table).getByRole('link', { name: 'Mở bút toán PC00001' })).toHaveAttribute(
-      'href',
-      '/ledger/entries/je-ei-2025-07-1',
-    );
+    expect(
+      within(table).getByRole('link', { name: 'Chưa có số, mở bút toán PC00001' }),
+    ).toHaveAttribute('href', '/ledger/entries/je-ei-2025-07-1');
 
     await userEvent.click(within(table).getByText('Chi tiền thuê văn phòng đợt 2'));
 

@@ -44,6 +44,17 @@ const withoutCurrencyMark = ({
   },
 });
 
+const withEveryMarkDismissible = ({
+  entryImport,
+  ...entry
+}: IJournalEntryDetail): IJournalEntryDetail => ({
+  ...entry,
+  entryImport: entryImport && {
+    ...entryImport,
+    marks: entryImport.marks.map((mark) => ({ ...mark, canBeDismissed: true })),
+  },
+});
+
 /** The page of `entry` to who may do `actions`; the answer to later reads can be changed. */
 const renderEntry = async (
   entry: IJournalEntryDetail = importedDraftDetailFixture,
@@ -132,6 +143,26 @@ describe('the marks of a draft made of a catch-up file (UC 4.17, "Đánh dấu d
       await waitFor(() => expect(screen.queryByText(CURRENCY)).not.toBeInTheDocument());
       expect(dismissed).toEqual(['eim-currency']);
       expect(screen.getByText(NOTICE)).toHaveTextContent('Bút toán còn 2 chỗ');
+      expect(await screen.findByText('Đã bỏ dấu dòng 3 của tệp')).toBeInTheDocument();
+      // No other mark can be taken off: the keyboard goes on from the title, not from the top.
+      expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    });
+
+    it('goes on to the next mark that can be taken off', async () => {
+      const entry = withEveryMarkDismissible(importedDraftDetailFixture);
+      const read = await renderEntry(entry);
+      server.use(
+        http.post('*/entry-imports/marks/:id/dismiss', () => {
+          read.entry = withoutCurrencyMark(entry);
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: DISMISS_CURRENCY }));
+
+      await waitFor(() => expect(screen.queryByText(CURRENCY)).not.toBeInTheDocument());
+      const next = screen.getByRole('button', { name: `Đã kiểm, bỏ dấu: ${DEPARTMENT}` });
+      await waitFor(() => expect(next).toHaveFocus());
     });
 
     it('is for who may edit entries', async () => {

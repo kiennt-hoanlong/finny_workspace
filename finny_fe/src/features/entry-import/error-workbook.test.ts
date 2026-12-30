@@ -26,7 +26,10 @@ const file: IEntryImportErrorFile = {
   ],
   rows: [
     { rowNo: 3, cells: cellsOf({ 'Số chứng từ': 'PC00003', 'Số tiền': 0 }) },
-    { rowNo: 4, cells: cellsOf({ 'Số chứng từ': 'PC00003', 'Số tiền': 5_000_000 }) },
+    {
+      rowNo: 4,
+      cells: cellsOf({ 'Số chứng từ': 'PC00003', 'Tài khoản Nợ': 6427, 'Số tiền': 5_000_000 }),
+    },
   ],
 };
 
@@ -57,11 +60,17 @@ describe('buildErrorWorkbook ("Tải tệp lỗi")', () => {
     expect(valuesOf(rows[1] ?? []).at(-1)).toBe('');
   });
 
-  it('keeps an amount a number, for the user to go on with', () => {
-    const amountAt = ENTRY_IMPORT_TEMPLATE_COLUMNS.findIndex(
-      ({ header: name }) => name === 'Số tiền',
-    );
+  const cellAt = (row: (typeof rows)[number] | undefined, name: string) =>
+    row?.[ENTRY_IMPORT_TEMPLATE_COLUMNS.findIndex(({ header: other }) => other === name)];
 
-    expect(rows[1]?.[amountAt]).toMatchObject({ value: 5_000_000, type: Number });
+  it('keeps an amount a number, for the user to go on with', () => {
+    const [, second] = rows;
+
+    expect(cellAt(second, 'Số tiền')).toEqual({ value: 5_000_000, type: Number, format: '#,##0' });
+    expect(cellAt(second, 'Số tiền nguyên tệ')).toEqual({ type: Number, format: '#,##0' });
+  });
+
+  it('does not cut the digits of an account by thousands', () => {
+    expect(cellAt(rows[1], 'Tài khoản Nợ')).toEqual({ value: 6427, type: Number });
   });
 });

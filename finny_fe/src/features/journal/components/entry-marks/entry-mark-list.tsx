@@ -8,6 +8,7 @@ import { Button, cn } from '@mindra-ui';
 import { useEntryImportMarkText } from '../../entry-import-text';
 import styles from './entry-marks.module.css';
 import { useDismissImportMark } from './use-dismiss-import-mark';
+import { useFocusAfterDismissal } from './use-focus-after-dismissal';
 
 import type { TJournalEntryImportMark } from '@finny/shared';
 
@@ -15,8 +16,9 @@ import type { TJournalEntryImportMark } from '@finny/shared';
 const EntryMark = ({ mark }: { mark: TJournalEntryImportMark }) => {
   const { t } = useTranslation('entryImport');
   const tellMark = useEntryImportMarkText();
-  const { dismiss, isPending } = useDismissImportMark();
+  const { dismiss, isPending } = useDismissImportMark(mark);
   useFocusAfterSend(isPending);
+  const buttonRef = useFocusAfterDismissal(isPending);
   const sentence = tellMark(mark);
 
   return (
@@ -25,9 +27,11 @@ const EntryMark = ({ mark }: { mark: TJournalEntryImportMark }) => {
       {mark.canBeDismissed ? (
         <CanWrite action={EPermissionAction.Update} module={EAuditModule.Fin13}>
           <Button
+            ref={buttonRef}
+            data-dismiss-mark
             aria-label={t('entryMarks.dismissOf', { sentence })}
             disabled={isPending}
-            onClick={() => dismiss(mark.id)}
+            onClick={dismiss}
             size="sm"
             variant="outline"
           >

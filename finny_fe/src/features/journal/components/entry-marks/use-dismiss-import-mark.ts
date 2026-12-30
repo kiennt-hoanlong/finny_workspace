@@ -6,14 +6,27 @@ import { useToast } from '@mindra-ui';
 import { OUTDATED_ENTRY_CODES } from '../../entry-change-text';
 import { useDismissImportMarkMutation } from '../../hooks';
 
+import type { TJournalEntryImportMark } from '@finny/shared';
+
 /**
- * "Đã kiểm, bỏ dấu" (UC 4.17): the mark goes once the entry is read again. What was refused is told
- * in a toast, as the line of the mark may be gone.
+ * "Đã kiểm, bỏ dấu" (UC 4.17): the mark goes once the entry is read again, with a toast. What was
+ * refused is told in one too, as the line of the mark may be gone.
  */
-export const useDismissImportMark = () => {
+export const useDismissImportMark = ({
+  id,
+  rowNo,
+  fileName,
+}: Pick<TJournalEntryImportMark, 'id' | 'rowNo' | 'fileName'>) => {
   const { t } = useTranslation('common');
+  const { t: tImport } = useTranslation('entryImport');
   const { showToast } = useToast();
-  const { mutate, isPending } = useDismissImportMarkMutation();
+  const { mutate, isPending } = useDismissImportMarkMutation(() =>
+    showToast(
+      fileName === null
+        ? tImport('entryMarks.dismissed', { rowNo })
+        : tImport('entryMarks.dismissedOfFile', { rowNo, fileName }),
+    ),
+  );
 
   const describe = (error: Error): string =>
     hasErrorCode(error, ...OUTDATED_ENTRY_CODES)
@@ -21,8 +34,8 @@ export const useDismissImportMark = () => {
       : getNoSaveErrorText(error, t, (other) => getWriteErrorText(other, t));
 
   return {
-    dismiss: (markId: string): void =>
-      mutate(markId, { onError: (error) => showToast(describe(error), 'destructive') }),
+    dismiss: (): void =>
+      mutate(id, { onError: (error) => showToast(describe(error), 'destructive') }),
     isPending,
   };
 };

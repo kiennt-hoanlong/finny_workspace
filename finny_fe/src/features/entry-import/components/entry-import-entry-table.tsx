@@ -34,7 +34,6 @@ const EntryImportEntryRow = ({ entry }: { entry: IEntryImportListEntry }) => {
   const navigate = useNavigate();
   const { entryNumber, documentNumber, description, totalAmount } = entry;
   const path = journalEntryPath(entry.id);
-  const name = entryNumber ?? documentNumber ?? description;
   const open = (): void => {
     void navigate(path);
   };
@@ -43,10 +42,14 @@ const EntryImportEntryRow = ({ entry }: { entry: IEntryImportListEntry }) => {
     <GridRow onClick={open}>
       <GridCell>
         <Link
-          aria-label={t('detail.entries.open', { name })}
           className={styles.open}
           onClick={keepFromRow}
           to={path}
+          aria-label={
+            entryNumber === null
+              ? t('detail.entries.openUnnumbered', { name: documentNumber ?? description })
+              : t('detail.entries.open', { name: entryNumber })
+          }
         >
           {entryNumber ?? t('detail.entries.noNumber')}
         </Link>

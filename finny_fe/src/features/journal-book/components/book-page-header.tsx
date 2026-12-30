@@ -69,7 +69,9 @@ export const BookPageHeader = ({
         )}
       </nav>
       <div className={styles.titleRow}>
-        <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{title}</h1>
+        <h1 className={cn(styles.title, 'mindra-text-xl-semibold')} tabIndex={-1}>
+          {title}
+        </h1>
         {formCode ? <Badge variant="outline">{t('header.form', { code: formCode })}</Badge> : null}
         {badges}
         {actions ? <div className={styles.actions}>{actions}</div> : null}

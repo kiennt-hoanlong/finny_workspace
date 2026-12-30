@@ -38,7 +38,9 @@ export const EntryFormHeader = ({ title, crumb }: { title: string; crumb?: strin
           {crumb ?? t('entryForm.crumb')}
         </span>
       </nav>
-      <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{title}</h1>
+      <h1 className={cn(styles.title, 'mindra-text-xl-semibold')} tabIndex={-1}>
+        {title}
+      </h1>
     </header>
   );
 };

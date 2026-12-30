@@ -162,8 +162,8 @@ export const useDeleteJournalEntryMutation = (onDone?: () => void) => {
 };
 
 /** Takes the mark of a file off a draft, which stays as it is: a form open on it still saves. */
-export const useDismissImportMarkMutation = () =>
-  useMutation({ mutationFn: dismissImportMark, ...useJournalEntryRefresh() });
+export const useDismissImportMarkMutation = (onDone?: () => void) =>
+  useMutation({ mutationFn: dismissImportMark, ...useJournalEntryRefresh(onDone) });
 
 interface IPostingAnswers {
   onPosted: (posted: IPostedJournalEntry) => void;

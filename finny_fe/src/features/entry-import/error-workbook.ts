@@ -1,4 +1,4 @@
-import { ENTRY_IMPORT_TEMPLATE_COLUMNS } from '@finny/shared';
+import { EEntryImportColumn, ENTRY_IMPORT_TEMPLATE_COLUMNS } from '@finny/shared';
 
 import { buildErrorRowsWorkbook } from '@/lib';
 
@@ -11,10 +11,16 @@ import type { TWorkbookSheet } from '@/lib';
 
 import type { IRowSentence } from './types';
 
+const AMOUNT_COLUMNS: readonly EEntryImportColumn[] = [
+  EEntryImportColumn.Amount,
+  EEntryImportColumn.ForeignAmount,
+];
+
 /** The headers of the template, so that the file corrected can be taken in as it is. */
 const COLUMNS = ENTRY_IMPORT_TEMPLATE_COLUMNS.map(({ column, header, isRequired }) => ({
   key: column,
   header: isRequired ? `${header}*` : header,
+  isAmount: AMOUNT_COLUMNS.includes(column),
 }));
 
 /** The cells come in the order of the template. */

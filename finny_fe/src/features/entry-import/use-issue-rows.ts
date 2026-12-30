@@ -34,6 +34,8 @@ export const useIssueRows = (issues: readonly IEntryImportIssue[]): IIssueRow[] 
     if (code === EJournalIssueCode.PeriodNotOpen && typeof params?.period === 'string') {
       return t('detail.issues.periodLocked', { period: formatMonth(`${params.period}-01`) });
     }
+    // Its sentence starts with the number of the line in the entry, beside that of the file.
+    if (code === EJournalIssueCode.LineAmountInvalid) return t('detail.issues.lineAmount');
     const context = documentNumber === null ? {} : { documentNumber };
     const text = describe(issue, context) ?? t('detail.issues.unknown');
     const ofLine = tJournal('entryForm.error.ofLine', { lineNo, sentence: '' });

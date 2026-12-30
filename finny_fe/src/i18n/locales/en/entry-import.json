@@ -251,6 +251,8 @@
     "title_other": "The entry still lacks {{total}} things from the imported file",
     "dismiss": "Checked, remove the mark",
     "dismissOf": "Checked, remove the mark: {{sentence}}",
+    "dismissed": "Mark removed from row {{rowNo}} of the file",
+    "dismissedOfFile": "Mark removed from row {{rowNo}} of the file {{fileName}}",
     "misaAccount": "Old MISA account"
   },
   "detail": {
@@ -274,6 +276,7 @@
       "draft": "Draft · {{number}}",
       "ofDocument": "Document {{documentNumber}} (row {{rowNo}} of the file): {{sentence}}",
       "ofDocumentOfFile": "Document {{documentNumber}} (row {{rowNo}} of {{fileName}}): {{sentence}}",
+      "lineAmount": "The entry has a line that is not right. Enter either a debit or a credit, greater than 0",
       "periodLocked": "Period {{period}} is locked. Ask the chief accountant to reopen it, then post again",
       "unknown": "The entry cannot be posted yet. Open it to see why",
       "column": {
@@ -306,6 +309,7 @@
       },
       "noNumber": "No number yet",
       "open": "Open entry {{name}}",
+      "openUnnumbered": "No number yet, open entry {{name}}",
       "total": "Total",
       "sides": "Total debit {{total}} · Total credit {{total}}",
       "empty": "The import has no entry"

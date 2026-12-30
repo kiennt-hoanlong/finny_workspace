@@ -493,6 +493,21 @@ describe('EntryImportPage actions', () => {
       ]);
     });
 
+    it('does not put the number of a line of the entry beside the row of the file', async () => {
+      const amount = issue({
+        documentNumber: 'PC00001',
+        rowNo: 2,
+        issue: { code: EJournalIssueCode.LineAmountInvalid, severity, lineNo: 3 },
+      });
+      server.use(http.get(ISSUES_PATH, () => HttpResponse.json(composeIssues([amount]))));
+      await renderImport([View]);
+
+      const card = await screen.findByRole('region', { name: 'Dòng cần bổ sung trước khi ghi sổ' });
+      expect(card).toHaveTextContent(
+        'Chứng từ PC00001 (dòng 2 của tệp): bút toán có dòng chưa đúng. Hãy nhập một bên Nợ hoặc Có, số tiền lớn hơn 0',
+      );
+    });
+
     it('is why, once some of the import is posted', async () => {
       await renderImport([View], 'ei-2025-08');
 
