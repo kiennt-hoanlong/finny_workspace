@@ -208,11 +208,10 @@ export const PARTNER_TYPED_CODE_PATTERN = CASH_SOURCE_CODE_PATTERN;
 export const normalizePartnerCode = (value: string): string => value.trim().toUpperCase();
 
 /**
- * QT-02 b: a partner saved without a code is given `DT` and 5 digits, one more than the largest
- * such code any partner has carried (QT-02 c). Customers and suppliers share the one sequence.
+ * QT-02 b, g: a partner saved without a code is given `DT` and 5 digits, one more than the largest
+ * such code any partner has carried (QT-02 c), and 6 digits once DT99999 was given. Customers and
+ * suppliers share the one sequence.
  */
-export const PARTNER_AUTO_CODE_PATTERN = /^DT\d{5}$/;
-
 export const formatPartnerAutoCode = (sequence: number): string =>
   `DT${String(sequence).padStart(5, '0')}`;
 
