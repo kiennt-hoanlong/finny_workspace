@@ -85,8 +85,9 @@ describe('composeAllowedActions (UC 4.7)', () => {
       DeleteDraft,
       Post,
     ]);
+    // Once cancelled it is only duplicated (UC 4.7, 9f).
     expect(composeAllowedActions(check({ origin, status: EJournalEntryStatus.Cancelled }))).toEqual(
-      [Print, Duplicate, Redo],
+      [Print, Duplicate],
     );
   });
 
