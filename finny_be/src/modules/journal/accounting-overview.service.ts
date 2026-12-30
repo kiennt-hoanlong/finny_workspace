@@ -37,7 +37,7 @@ export class AccountingOverviewService {
       this.findPeriods(companyId),
       this.findFirstPeriodStart(companyId),
       this.prisma.journalEntry.count({ where: { companyId, status: EJournalEntryStatus.Draft } }),
-      this.reconciliation.readOverview(companyId),
+      this.reconciliation.readOverview(user),
       this.prisma.payrollImport.count({ where: { companyId } }),
       this.prisma.entryImport.count({ where: { companyId } }),
     ]);

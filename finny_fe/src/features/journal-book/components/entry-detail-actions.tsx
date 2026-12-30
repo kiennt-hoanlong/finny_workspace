@@ -6,6 +6,7 @@ import { copyJournalEntryPath } from '@/features/journal';
 import { Button, buttonVariants } from '@mindra-ui';
 
 import { useTraceBack } from '../use-trace-back';
+import { EntryPrintButton } from './entry-print';
 import { slotKey } from './slot-key';
 
 import type { ComponentType } from 'react';
@@ -18,9 +19,9 @@ interface IEntryDetailActionsProps extends IEntrySlotProps {
 }
 
 /**
- * The buttons of the title row (plan §4.4): "Nhân bản" when the server allows it, then the buttons
- * of the other flows, then "Quay lại" on a page a trace opened. "In phiếu kế toán" waits for the
- * design of the print (lệ 8).
+ * The buttons of the title row (plan §4.4; Figma 3424:606248): "In phiếu kế toán" and "Nhân bản" when
+ * the server allows them, then the buttons of the other flows, then "Quay lại" on a page a trace
+ * opened.
  */
 export const EntryDetailActions = ({ entry, actions = [] }: IEntryDetailActionsProps) => {
   const { t } = useTranslation('journalBook');
@@ -28,6 +29,9 @@ export const EntryDetailActions = ({ entry, actions = [] }: IEntryDetailActionsP
 
   return (
     <>
+      {entry.allowedActions.includes(EJournalEntryAction.Print) ? (
+        <EntryPrintButton entryId={entry.id} />
+      ) : null}
       {entry.allowedActions.includes(EJournalEntryAction.Duplicate) ? (
         <Link
           className={buttonVariants({ variant: 'outline' })}

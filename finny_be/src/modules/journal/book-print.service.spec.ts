@@ -3,9 +3,12 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { AccountLedgerService } from './account-ledger.service';
 import { BookPrintService } from './book-print.service';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalEntryListService } from './journal-entry-list.service';
+import { JournalEntryReadService } from './journal-entry-read.service';
+import { MisaVersionReadService } from './misa-version-read.service';
 
 const ROW: ICancelledEntryPrintRow = {
   id: 'bt-14',
@@ -32,7 +35,10 @@ describe('BookPrintService (UC 4.7 bước 7, 10)', () => {
   const service = new BookPrintService(
     prisma as unknown as PrismaService,
     { readWhole: jest.fn() } as unknown as GeneralJournalService,
+    { readBook: jest.fn() } as unknown as AccountLedgerService,
     { readCancelled } as unknown as JournalEntryListService,
+    { readDetail: jest.fn() } as unknown as JournalEntryReadService,
+    { readDetail: jest.fn() } as unknown as MisaVersionReadService,
     { record } as unknown as AuditLogService,
   );
   const user = { id: 'kt', activeCompanyId: 'mdr' } as IAuthUser;

@@ -5,6 +5,7 @@ import {
   ICancelledEntriesPrint,
   IJournalEntryCopy,
   IJournalEntryListItem,
+  IJournalEntryPrint,
   IJournalHistoryEntry,
   IPartnerTerms,
   IPostingSuggestions,
@@ -37,7 +38,12 @@ import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { BookPrintService } from './book-print.service';
-import { CancelledEntriesPrintDto, CancelledEntriesPrintResponseDto } from './dto/book-print.dto';
+import {
+  CancelledEntriesPrintDto,
+  CancelledEntriesPrintResponseDto,
+  JournalEntryPrintDto,
+  JournalEntryPrintResponseDto,
+} from './dto/book-print.dto';
 import {
   BookRateResponseDto,
   JournalEntryCopyResponseDto,
@@ -70,8 +76,8 @@ const ID_PARAM = new ParseUUIDPipe();
 
 /**
  * FIN-13 journal entries, the reads around the form and the books: the list of the entries off the
- * books (4.2), what fills the form (1.5, 1.7, 1.8), the upload of a voucher file (1.9) and the
- * history of an entry (4.4).
+ * books (4.2), what fills the form (1.5, 1.7, 1.8), the upload of a voucher file (1.9), the prints
+ * and the history of an entry (4.4).
  *
  * `JournalModule` lists this controller before `JournalEntriesController`: Express tries the routes
  * in the order they are added, and `GET /journal-entries/:id` there would otherwise take
@@ -213,6 +219,25 @@ export class JournalEntryReadsController {
     @Query() query: JournalEntryCopyQueryDto,
   ): Promise<IJournalEntryCopy> {
     return this.copies.readCopy(user, id, query.copyKind);
+  }
+
+  /**
+   * UC 4.2 bước 10, UC 4.7 bước 9: "In phiếu kế toán", of an entry of any status. Each print is a
+   * line of the audit log.
+   */
+  @ApiEnvelope(JournalEntryPrintResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @HttpCode(HttpStatus.OK)
+  @RequireAccountingPermission(Fin13, EPermissionAction.View)
+  @AllowInactiveCompany()
+  @Post(':id/prints')
+  print(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ID_PARAM) id: string,
+    @Body() dto: JournalEntryPrintDto,
+    @AuditContext() audit: IAuditContext,
+  ): Promise<IJournalEntryPrint> {
+    return this.prints.printEntry(user, id, dto, audit);
   }
 
   /** 4.4: what happened to the entry, newest first. */

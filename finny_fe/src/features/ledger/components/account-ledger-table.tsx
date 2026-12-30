@@ -2,17 +2,9 @@ import { EBooksVersion } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { MisaStandingHeaderCells } from '@/features/journal-book';
-import {
-  cn,
-  DataGrid,
-  formatIsoAsVnDate,
-  GridBody,
-  GridCell,
-  GridHead,
-  GridHeaderCell,
-  GridRow,
-} from '@mindra-ui';
+import { cn, DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
 
+import { getOpeningLabel } from '../ledger-texts';
 import {
   hasBalances,
   hasForeignColumns,
@@ -54,7 +46,6 @@ export const AccountLedgerTable = ({
   highlightedLineId,
 }: IAccountLedgerTableProps) => {
   const { t } = useTranslation('ledger');
-  const { range } = ledger;
   const hasForeign = hasForeignColumns(ledger);
   const hasBalance = hasBalances(ledger);
   // Told by the filter, not by the lines: a ledger without any has the columns too.
@@ -112,11 +103,7 @@ export const AccountLedgerTable = ({
           <GridRow>
             <GridCell />
             <GridCell />
-            <GridCell className={balanceStyles.wrap}>
-              {range.startsPeriod || !range.previousRange
-                ? t('ledger.opening')
-                : t('ledger.balanceUntil', { day: formatIsoAsVnDate(range.previousRange.to) })}
-            </GridCell>
+            <GridCell className={balanceStyles.wrap}>{getOpeningLabel(ledger, t)}</GridCell>
             <LedgerBlankCells ledger={ledger} />
             <GridCell />
             <GridCell />

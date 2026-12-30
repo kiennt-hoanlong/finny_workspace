@@ -2,9 +2,15 @@ import { useRef } from 'react';
 
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 
+import { useBookPrint } from '@/features/journal-book';
 import { saveBlob } from '@/lib';
 
-import { exportAccountLedger, exportPartyBalances, exportTrialBalance } from './api';
+import {
+  exportAccountLedger,
+  exportPartyBalances,
+  exportTrialBalance,
+  printAccountLedger,
+} from './api';
 import { accountLedgerOptions, partyBalancesOptions, trialBalanceOptions } from './queries';
 
 import type { IPartyBalanceQuery, ITrialBalanceQuery } from '@finny/shared';
@@ -66,6 +72,9 @@ const useLedgerExport = <TFilter>(
 /** "Xuất Excel" of the ledger on screen, `q` and the codes of the partners included. */
 export const useAccountLedgerExport = (): ILedgerExport<TAccountLedgerExportRequest> =>
   useLedgerExport(exportAccountLedger);
+
+/** "In" of the ledger on screen (UC 4.7 bước 7), `q` and the codes of the partners included. */
+export const useAccountLedgerPrint = () => useBookPrint(printAccountLedger);
 
 /** "Xuất Excel" of the trial balance on screen. */
 export const useTrialBalanceExport = (): ILedgerExport<ITrialBalanceQuery> =>

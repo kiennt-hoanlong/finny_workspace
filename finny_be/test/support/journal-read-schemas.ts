@@ -13,6 +13,7 @@ import {
   IGeneralJournalPrint,
   IJournalEntryCopy,
   IJournalEntryListItem,
+  IJournalEntryPrint,
   IJournalHistoryEntry,
   IMisaEntryStanding,
   IPartnerTerms,
@@ -21,6 +22,7 @@ import {
   OFF_BOOK_ENTRY_STATUSES,
 } from '@finny/shared';
 import { z } from 'zod';
+import { journalEntryDetailSchema } from './journal-schemas';
 import { codedRefSchema, pageMetaSchema } from './schemas';
 
 /**
@@ -164,7 +166,7 @@ export const journalEntryListItemSchema = z.strictObject({
   payrollMasked: z.boolean(),
 }) satisfies z.ZodType<IJournalEntryListItem>;
 
-const printHeadShape = {
+export const printHeadShape = {
   companyName: z.string(),
   printedBy: z.string(),
   printedAt: momentSchema,
@@ -197,6 +199,11 @@ export const generalJournalPrintSchema = z.strictObject({
   totalDebit: z.number().int(),
   totalCredit: z.number().int(),
 }) satisfies z.ZodType<IGeneralJournalPrint>;
+
+export const journalEntryPrintSchema = z.strictObject({
+  ...printHeadShape,
+  entry: journalEntryDetailSchema,
+}) satisfies z.ZodType<IJournalEntryPrint>;
 
 export const cancelledEntriesPrintSchema = z.strictObject({
   ...printHeadShape,

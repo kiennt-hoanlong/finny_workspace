@@ -129,7 +129,8 @@
     "signer": {
       "bookkeeper": "Người lập sổ",
       "chiefAccountant": "Kế toán trưởng",
-      "legalRepresentative": "Người đại diện theo pháp luật"
+      "legalRepresentative": "Người đại diện theo pháp luật",
+      "preparer": "Người lập"
     },
     "journal": {
       "empty": "Không có dòng nào để in. Hãy đổi điều kiện lọc",
@@ -156,6 +157,25 @@
       "empty": "Không có bút toán đã hủy nào để in. Hãy chọn năm khác",
       "scope": "Năm tài chính {{year}} · {{total}} bút toán đã hủy · không thể hiện trên sổ",
       "total": "Tổng phát sinh"
+    },
+    "entry": {
+      "open": "In phiếu kế toán",
+      "title": "Phiếu kế toán",
+      "mark": "Mẫu: Phiếu kế toán",
+      "draft": "NHÁP – chưa ghi sổ",
+      "cancelled": "ĐÃ HỦY – không thể hiện trên sổ",
+      "number": "Số {{number}}",
+      "day": "Ngày {{day}}",
+      "fact": "{{label}}: {{value}}",
+      "none": "—",
+      "status": "Trạng thái",
+      "statusValue": {
+        "draft": "Nháp, chưa có số bút toán",
+        "reversed": "Đã bị đảo bởi {{reversal}}",
+        "cancelled": "Đã hủy, không thể hiện trên sổ"
+      },
+      "lineDescription": "Diễn giải dòng",
+      "party": "Đối tượng"
     }
   },
   "entry": {

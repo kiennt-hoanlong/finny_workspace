@@ -7,14 +7,17 @@ import { useTranslation } from 'react-i18next';
 import { getErrorTextWithCode, hasErrorCode } from '@/lib';
 import { formatVnNumber, useToast } from '@mindra-ui';
 
-import { printCancelledEntries, printGeneralJournal } from './api';
+import { printCancelledEntries, printGeneralJournal, printJournalEntry } from './api';
 
 import type {
   ICancelledEntriesPrint,
   ICancelledEntriesPrintInput,
   IGeneralJournalPrint,
+  IJournalEntryPrint,
   TGeneralJournalPrintInput,
 } from '@finny/shared';
+
+import type { IJournalEntryPrintVariables } from './types';
 
 /** "In" of one book, as its button drives it. */
 export interface IBookPrintJob<TInput, TPrint> {
@@ -28,11 +31,12 @@ export interface IBookPrintJob<TInput, TPrint> {
 
 /**
  * The server puts the print on record and answers what it holds; one it refused, or could not put on
- * record, does not happen, and the corner of the screen says why. `emptyText`: nothing to print.
+ * record, does not happen, and the corner of the screen says why. `emptyText`: for a book that may
+ * have nothing to print.
  */
-const useBookPrint = <TInput, TPrint>(
+export const useBookPrint = <TInput, TPrint>(
   send: (input: TInput) => Promise<TPrint>,
-  emptyText: string,
+  emptyText?: string,
 ): IBookPrintJob<TInput, TPrint> => {
   const { t } = useTranslation(['journalBook', 'common']);
   const { showToast } = useToast();
@@ -46,7 +50,7 @@ const useBookPrint = <TInput, TPrint>(
   });
 
   const getText = (error: Error): string => {
-    if (hasErrorCode(error, EApiErrorCode.BookPrintEmpty)) return emptyText;
+    if (emptyText && hasErrorCode(error, EApiErrorCode.BookPrintEmpty)) return emptyText;
     if (hasErrorCode(error, EApiErrorCode.BookPrintTooLong)) {
       return t('print.tooLong', { max: formatVnNumber(BOOK_PRINT_ROWS_MAX, 0) });
     }
@@ -76,6 +80,12 @@ export const useGeneralJournalPrint = (): IBookPrintJob<
   const { t } = useTranslation('journalBook');
   return useBookPrint(printGeneralJournal, t('print.journal.empty'));
 };
+
+/** "In phiếu kế toán" of one entry (UC 4.7 bước 9). */
+export const useJournalEntryPrint = (): IBookPrintJob<
+  IJournalEntryPrintVariables,
+  IJournalEntryPrint
+> => useBookPrint(printJournalEntry);
 
 /** "In" of the cancelled entries of a fiscal year (UC 4.7 bước 10, 10b). */
 export const useCancelledEntriesPrint = (): IBookPrintJob<

@@ -12,7 +12,7 @@ import {
   IResolveDiscrepancyInput,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { Prisma, StoredFilePurpose } from '@prisma/client';
+import { BalanceDiscrepancy, Prisma, StoredFilePurpose } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { requireText } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
@@ -21,7 +21,8 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { reconciliationErrors } from './balance-reconciliation.errors';
 import { computeDifference, IMarking, isSameMarking } from './balance-reconciliation.rules';
-import { TDiscrepancyFigures, toComparedBalance } from './balance-reconciliation.view';
+import { toComparedBalance } from './balance-reconciliation.view';
+import { JournalAccessService, seesPayroll } from './journal-access.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
 import { journalEntryErrors } from './journal-entry.errors';
 import { LedgerCheckNoticesService } from './ledger-check-notices.service';
@@ -30,6 +31,8 @@ import { LedgerWriteService } from './ledger-write.service';
 
 const MARKED_LINE_SELECT = {
   id: true,
+  runId: true,
+  partyKey: true,
   storedDebit: true,
   recomputedDebit: true,
   storedCredit: true,
@@ -38,14 +41,40 @@ const MARKED_LINE_SELECT = {
   recomputedClosing: true,
 } satisfies Prisma.BalanceDiscrepancySelect;
 
-type TMarkedLine = { id: string } & TDiscrepancyFigures;
+type TMarkedLine = Pick<BalanceDiscrepancy, keyof typeof MARKED_LINE_SELECT>;
 
 /** The balance a line is about: its lines in every run are one row on the screen. */
 const BALANCE_SELECT = {
   periodId: true,
   accountId: true,
   partyKey: true,
+  employeeId: true,
 } satisfies Prisma.BalanceDiscrepancySelect;
+
+type TMarkedBalance = Pick<BalanceDiscrepancy, keyof typeof BALANCE_SELECT>;
+
+/**
+ * The lines behind the row a line is in. Someone who does not see pay has one row for the employees
+ * of an account: marking it closes them all, never one of them (UC 4.13, "Che dòng lương").
+ */
+const linesOfRow = (
+  { periodId, accountId, partyKey, employeeId }: TMarkedBalance,
+  seesPay: boolean,
+): Prisma.BalanceDiscrepancyWhereInput =>
+  employeeId !== null && !seesPay
+    ? { periodId, accountId, employeeId: { not: null } }
+    : { periodId, accountId, partyKey };
+
+/** A run has one row for them: what whoever marked it sees closed, not how many employees. */
+const countRows = (lines: readonly { runId: string }[]): number =>
+  new Set(lines.map(({ runId }) => runId)).size;
+
+/** The line named by whoever marks its row. */
+interface IMarkedRow {
+  companyId: string;
+  lineId: string;
+  seesPay: boolean;
+}
 
 const isAlreadyResolved = (error: unknown): boolean =>
   error instanceof AppException && error.code === EApiErrorCode.DiscrepancyAlreadyResolved;
@@ -58,11 +87,12 @@ export class BalanceDiscrepancyResolveService {
     private readonly ledger: LedgerWriteService,
     private readonly drafts: JournalDraftWriterService,
     private readonly notices: LedgerCheckNoticesService,
+    private readonly access: JournalAccessService,
   ) {}
 
   /**
-   * Closes the lines of the balance named, once: the same person who sends the same marking again
-   * is answered as the first time, and nothing is written again (`isSameMarking`).
+   * Closes the lines of the row named, once: the same person who sends the same marking again is
+   * answered as the first time, and nothing is written again (`isSameMarking`).
    */
   async resolve(
     user: IAuthUser,
@@ -78,13 +108,13 @@ export class BalanceDiscrepancyResolveService {
       throw reconciliationErrors.attachmentLimit();
     }
     const marking: IMarking = { actorId: user.id, note, storedFileIds };
+    const seesPay = seesPayroll(await this.access.read(user.id, companyId));
+    const row: IMarkedRow = { companyId, lineId: id, seesPay };
     try {
-      return await this.closeLines(companyId, id, marking, audit, clock);
+      return await this.closeLines(row, marking, audit, clock);
     } catch (error) {
       // Read once the refusal undid all of it: of two presses at once, the first is committed.
-      const repeated = isAlreadyResolved(error)
-        ? await this.findRepeated(companyId, id, marking)
-        : null;
+      const repeated = isAlreadyResolved(error) ? await this.findRepeated(row, marking) : null;
       if (repeated === null) {
         throw error;
       }
@@ -94,12 +124,11 @@ export class BalanceDiscrepancyResolveService {
 
   /** The marking `marking` repeats, by what it closed; `null` when it repeats none. */
   private async findRepeated(
-    companyId: string,
-    id: string,
+    { companyId, lineId, seesPay }: IMarkedRow,
     marking: IMarking,
   ): Promise<IResolvedDiscrepancies | null> {
     const line = await this.prisma.balanceDiscrepancy.findFirst({
-      where: { id, companyId },
+      where: { id: lineId, companyId },
       select: {
         ...BALANCE_SELECT,
         resolution: true,
@@ -112,23 +141,23 @@ export class BalanceDiscrepancyResolveService {
     if (line === null || !isSameMarking(line, marking)) {
       return null;
     }
-    const { periodId, accountId, partyKey, resolvedById, resolvedAt } = line;
+    const { resolvedById, resolvedAt } = line;
     // One marking gives every line it closes the same moment.
-    const closedCount = await this.prisma.balanceDiscrepancy.count({
-      where: { companyId, periodId, accountId, partyKey, resolvedById, resolvedAt },
+    const closed = await this.prisma.balanceDiscrepancy.findMany({
+      where: { companyId, ...linesOfRow(line, seesPay), resolvedById, resolvedAt },
+      select: { runId: true },
     });
-    return { closedCount };
+    return { closedCount: countRows(closed) };
   }
 
   /**
-   * Closes every open line of the period, account and party of the line named, whichever run found
-   * it: they are one row on the screen. The files go with each line closed, since each is read on
-   * its own later. Only lines still open are closed, by one statement: a run or another person who
-   * was first leaves nothing to close, and the marking is refused whole (pair 9).
+   * Closes every open line behind the row of the line named, whichever run found it. The files go
+   * with each line closed, since each is read on its own later. Only lines still open are closed, by
+   * one statement: a run or another person who was first leaves nothing to close, and the marking is
+   * refused whole (pair 9). It is one marking, with one notice, however many lines it closes.
    */
   private closeLines(
-    companyId: string,
-    id: string,
+    { companyId, lineId, seesPay }: IMarkedRow,
     { actorId, note, storedFileIds }: IMarking,
     audit: IAuditContext,
     clock: TClock,
@@ -143,13 +172,13 @@ export class BalanceDiscrepancyResolveService {
         throw journalEntryErrors.companyInactive();
       }
       const line = await tx.balanceDiscrepancy.findFirst({
-        where: { id, companyId },
+        where: { id: lineId, companyId },
         select: { ...BALANCE_SELECT, run: { select: { startedAt: true } } },
       });
       if (line === null) {
         throw reconciliationErrors.discrepancyNotFound();
       }
-      const { periodId, accountId, partyKey } = line;
+      const { periodId, accountId } = line;
       const at = clock();
       await this.drafts.takeOwnFiles(
         tx,
@@ -158,7 +187,7 @@ export class BalanceDiscrepancyResolveService {
         { actorId, at, purpose: StoredFilePurpose.RECONCILIATION_EVIDENCE },
       );
       const closed: TMarkedLine[] = await tx.balanceDiscrepancy.updateManyAndReturn({
-        where: { companyId, periodId, accountId, partyKey, status: EDiscrepancyStatus.Open },
+        where: { companyId, ...linesOfRow(line, seesPay), status: EDiscrepancyStatus.Open },
         data: {
           status: EDiscrepancyStatus.Resolved,
           resolution: EDiscrepancyResolution.Manual,
@@ -168,7 +197,7 @@ export class BalanceDiscrepancyResolveService {
         },
         select: MARKED_LINE_SELECT,
       });
-      if (!closed.some((marked) => marked.id === id)) {
+      if (!closed.some(({ id }) => id === lineId)) {
         throw reconciliationErrors.discrepancyAlreadyResolved();
       }
       await tx.balanceDiscrepancyAttachment.createMany({
@@ -182,7 +211,7 @@ export class BalanceDiscrepancyResolveService {
         ),
       });
       return {
-        result: { closedCount: closed.length },
+        result: { closedCount: countRows(closed) },
         auditEntries: closed.map((marked) => ({
           action: EAuditAction.ConfirmDifference,
           objectType: EAuditObjectType.BalanceDiscrepancy,
@@ -196,7 +225,7 @@ export class BalanceDiscrepancyResolveService {
             note,
             periodId,
             accountId,
-            partyKey,
+            partyKey: marked.partyKey,
             difference: computeDifference(toComparedBalance(marked)),
             storedFileIds,
           },

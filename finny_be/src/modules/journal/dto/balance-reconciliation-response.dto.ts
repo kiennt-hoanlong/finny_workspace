@@ -10,7 +10,9 @@ import {
   EReconciliationRunStatus,
   IBalanceDiscrepancy,
   IBalanceDiscrepancyPage,
+  IClosingRunRef,
   IDiscrepancyAttachment,
+  IDiscrepancyDifferences,
   IDiscrepancySubject,
   ILedgerIncident,
   ILedgerIntegrity,
@@ -42,6 +44,11 @@ export class ReconciliationRunRefDto implements IReconciliationRunRef {
 
   @ApiProperty({ type: UserRefResponseDto, nullable: true })
   triggeredBy!: UserRefResponseDto | null;
+}
+
+export class ClosingRunRefDto extends ReconciliationRunRefDto implements IClosingRunRef {
+  @ApiProperty({ type: String, nullable: true, description: 'The cause, of a recalculation' })
+  note!: string | null;
 }
 
 export class ReconciliationRunResponseDto
@@ -99,6 +106,17 @@ export class DiscrepancyAttachmentDto implements IDiscrepancyAttachment {
   byteSize!: number;
 }
 
+export class DiscrepancyDifferencesDto implements IDiscrepancyDifferences {
+  @ApiProperty()
+  debit!: number;
+
+  @ApiProperty()
+  credit!: number;
+
+  @ApiProperty({ description: 'On the side of the stored figure' })
+  closing!: number;
+}
+
 export class DiscrepancySubjectDto implements IDiscrepancySubject {
   @ApiProperty({ type: DiscrepancyPeriodDto })
   period!: DiscrepancyPeriodDto;
@@ -111,23 +129,6 @@ export class DiscrepancySubjectDto implements IDiscrepancySubject {
 
   @ApiProperty()
   payrollMasked!: boolean;
-
-  @ApiProperty({ type: SidedAmountDto })
-  storedClosing!: SidedAmountDto;
-
-  @ApiProperty({ type: SidedAmountDto })
-  recomputedClosing!: SidedAmountDto;
-
-  @ApiProperty({ description: 'Signed: recomputed minus stored, on the side of the stored figure' })
-  difference!: number;
-
-  @ApiProperty({ type: [DiscrepancyAttachmentDto] })
-  attachments!: DiscrepancyAttachmentDto[];
-}
-
-export class BalanceDiscrepancyDto extends DiscrepancySubjectDto implements IBalanceDiscrepancy {
-  @ApiProperty({ format: 'uuid' })
-  id!: string;
 
   @ApiProperty({ enum: Object.values(EDiscrepancyField), isArray: true })
   mismatchedFields!: EDiscrepancyField[];
@@ -144,6 +145,29 @@ export class BalanceDiscrepancyDto extends DiscrepancySubjectDto implements IBal
   @ApiProperty()
   recomputedCredit!: number;
 
+  @ApiProperty({ type: SidedAmountDto })
+  storedClosing!: SidedAmountDto;
+
+  @ApiProperty({ type: SidedAmountDto })
+  recomputedClosing!: SidedAmountDto;
+
+  @ApiProperty({
+    type: DiscrepancyDifferencesDto,
+    description: 'Signed: recomputed minus stored, for each pair',
+  })
+  differences!: DiscrepancyDifferencesDto;
+
+  @ApiProperty({ description: 'Of the closing balance when it differs, else of the first pair' })
+  difference!: number;
+
+  @ApiProperty({ type: [DiscrepancyAttachmentDto] })
+  attachments!: DiscrepancyAttachmentDto[];
+}
+
+export class BalanceDiscrepancyDto extends DiscrepancySubjectDto implements IBalanceDiscrepancy {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
   @ApiProperty({ enum: Object.values(EDiscrepancyStatus) })
   status!: EDiscrepancyStatus;
 
@@ -159,8 +183,8 @@ export class BalanceDiscrepancyDto extends DiscrepancySubjectDto implements IBal
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   resolvedAt!: string | null;
 
-  @ApiProperty({ type: ReconciliationRunRefDto, nullable: true })
-  closedByRun!: ReconciliationRunRefDto | null;
+  @ApiProperty({ type: ClosingRunRefDto, nullable: true })
+  closedByRun!: ClosingRunRefDto | null;
 }
 
 export class BalanceDiscrepancyPageDto implements IBalanceDiscrepancyPage {

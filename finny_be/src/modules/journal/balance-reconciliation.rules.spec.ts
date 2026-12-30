@@ -5,6 +5,7 @@ import {
   composeNightlyDay,
   composeStartedRange,
   computeDifference,
+  computeDifferences,
   IClosedLine,
   IMarking,
   isSameMarking,
@@ -77,6 +78,35 @@ describe('toSidedAmount', () => {
     expect(toSidedAmount(new Prisma.Decimal(12))).toEqual({ side: EEntrySide.Debit, amount: 12 });
     expect(toSidedAmount(new Prisma.Decimal(-12))).toEqual({ side: EEntrySide.Credit, amount: 12 });
     expect(toSidedAmount(new Prisma.Decimal(-0))).toEqual({ side: EEntrySide.Debit, amount: 0 });
+  });
+});
+
+describe('computeDifferences (QT-56 a, "Chênh lệch" of each pair)', () => {
+  it('is recomputed minus stored, the closing balance on the side of the stored figure', () => {
+    expect(
+      computeDifferences({
+        debit: pair(30, 20),
+        credit: pair(35_400_000, 35_200_000),
+        closing: pair(-35_400_000, -35_200_000),
+      }),
+    ).toEqual({ debit: -10, credit: -200_000, closing: -200_000 });
+    // From "100 Có" to "80 Nợ".
+    expect(computeDifferences({ debit: EQUAL, credit: EQUAL, closing: pair(-100, 80) })).toEqual({
+      debit: 0,
+      credit: 0,
+      closing: -180,
+    });
+  });
+
+  it('takes the side of the ledger when nothing is kept', () => {
+    expect(
+      computeDifferences({ debit: EQUAL, credit: pair(0, 50), closing: pair(0, -50) }),
+    ).toEqual({ debit: 0, credit: 50, closing: 50 });
+  });
+
+  it('is a plain 0 for a pair that agrees, on either side', () => {
+    const agreeing = computeDifferences({ debit: EQUAL, credit: EQUAL, closing: pair(-10, -10) });
+    expect(Object.values(agreeing).every((difference) => Object.is(difference, 0))).toBe(true);
   });
 });
 

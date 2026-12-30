@@ -13,6 +13,7 @@ import { codedRefSchema, paginatedSchema, userRefSchema } from '@/lib';
 
 import type {
   IBalanceDiscrepancy,
+  IClosingRunRef,
   IDiscrepancyAttachment,
   IDiscrepancySubject,
   ILedgerParty,
@@ -39,6 +40,10 @@ const runRefSchema = z.object({
   startedAt: momentSchema,
   triggeredBy: userRefSchema.nullable(),
 }) satisfies z.ZodType<IReconciliationRunRef>;
+
+const closingRunRefSchema = runRefSchema.extend({
+  note: z.string().nullable(),
+}) satisfies z.ZodType<IClosingRunRef>;
 
 /** A row of the list of runs, and what "Tính lại số dư từ sổ" answers at once. */
 export const reconciliationRunSchema = runRefSchema.extend({
@@ -72,25 +77,26 @@ const subjectSchema = z.object({
   account: codedRefSchema,
   party: partySchema.nullable(),
   payrollMasked: z.boolean(),
+  mismatchedFields: z.array(z.enum(EDiscrepancyField)),
+  storedDebit: z.number(),
+  recomputedDebit: z.number(),
+  storedCredit: z.number(),
+  recomputedCredit: z.number(),
   storedClosing: sidedAmountSchema,
   recomputedClosing: sidedAmountSchema,
+  differences: z.object({ debit: z.number(), credit: z.number(), closing: z.number() }),
   difference: z.number(),
   attachments: z.array(attachmentSchema),
 }) satisfies z.ZodType<IDiscrepancySubject>;
 
 const balanceDiscrepancySchema = subjectSchema.extend({
   id: z.string(),
-  mismatchedFields: z.array(z.enum(EDiscrepancyField)),
-  storedDebit: z.number(),
-  recomputedDebit: z.number(),
-  storedCredit: z.number(),
-  recomputedCredit: z.number(),
   status: z.enum(EDiscrepancyStatus),
   resolution: z.enum(EDiscrepancyResolution).nullable(),
   note: z.string().nullable(),
   resolvedBy: userRefSchema.nullable(),
   resolvedAt: momentSchema.nullable(),
-  closedByRun: runRefSchema.nullable(),
+  closedByRun: closingRunRefSchema.nullable(),
 }) satisfies z.ZodType<IBalanceDiscrepancy>;
 
 /** A run with one page of the lines asked for: the ones it found, or the ones it closed. */

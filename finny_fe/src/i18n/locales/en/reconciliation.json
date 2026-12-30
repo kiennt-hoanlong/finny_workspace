@@ -60,24 +60,26 @@
     "count": "{{count}} line(s)",
     "maskedParty": "Employee (hidden)",
     "openLedger": "Open the general ledger of account {{account}} for period {{period}}",
+    "field": {
+      "DEBIT": "Debit turnover",
+      "CREDIT": "Credit turnover",
+      "CLOSING": "Closing balance",
+      "FOREIGN": "Foreign currency amounts"
+    },
     "column": {
       "period": "Period",
       "account": "Account",
       "party": "Party",
-      "storedDebit": "Stored debit",
-      "recomputedDebit": "Recomputed debit",
-      "storedCredit": "Stored credit",
-      "recomputedCredit": "Recomputed credit",
-      "storedClosing": "Stored closing",
-      "recomputedClosing": "Recomputed closing",
-      "storedBalance": "Stored balance",
-      "recomputedBalance": "Recomputed balance",
+      "mismatchedFields": "What differs",
+      "pair": "Pair",
+      "stored": "Stored",
+      "recomputed": "Recomputed",
       "difference": "Difference",
       "status": "Status",
       "resolutionStatus": "Resolution status",
       "firstRun": "First found by",
       "lastRun": "Last found by",
-      "note": "Note"
+      "note": "Resolution note"
     }
   },
   "recalculationRun": {
@@ -118,9 +120,10 @@
     "resolver": "Resolved by",
     "note": "Resolution note",
     "by": "{{name}} · {{time}}",
-    "MANUAL": "Marked as resolved",
-    "RECALCULATION": "Recalculated from the books",
-    "AUTO": "Closed by itself: a later run no longer differs",
+    "nobody": "—",
+    "marked": "Marked as resolved",
+    "recalculated": "Recalculated from the books: {{note}}",
+    "autoClosed": "Closed by itself: the run {{run}} no longer differs",
     "files": "Evidence files",
     "download": "Download {{name}}"
   },
@@ -133,7 +136,7 @@
   "callout": {
     "recalculated": {
       "title": "Balances of {{company}} were recalculated from the books, 0 lines differ",
-      "body": "The recalculation run of {{time}} closed {{count}} discrepancy line(s) with the note \"Recalculated from the books\". The cause is on the run."
+      "body": "The recalculation run of {{time}} closed {{count}} discrepancy line(s) with the note \"{{note}}\". The cause is on the run."
     },
     "remaining": {
       "title": "Recalculated, but {{count}} line(s) still differ",

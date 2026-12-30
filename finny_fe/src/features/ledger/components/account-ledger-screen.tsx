@@ -10,6 +10,7 @@ import {
 } from '@/features/journal-book';
 import { Button, Card } from '@mindra-ui';
 
+import { LEDGER_FORM } from '../config';
 import { useAccountLedgerExport } from '../hooks';
 import { toAccountLedgerPath } from '../ledger-trace';
 import { toAccountLedgerExport } from '../search-params';
@@ -17,6 +18,7 @@ import { useAccountLedger } from '../use-account-ledger';
 import { useExportErrorToast } from '../use-export-error-toast';
 import { AccountLedgerCard } from './account-ledger-card';
 import { AccountLedgerFilters } from './account-ledger-filters';
+import { AccountLedgerPrintButton } from './account-ledger-print';
 import balanceStyles from './balances.module.css';
 import { LedgerBackButton } from './ledger-back-button';
 import { LedgerFailure } from './ledger-failure';
@@ -25,9 +27,6 @@ import type { IAccountingOverview } from '@finny/shared';
 
 import type { TAccountLedgerKind } from '../ledger-trace';
 import type { ILedgerScreenSlots } from './ledger-failure';
-
-/** The form of Thông tư 99 both ledgers follow, as the design marks them. */
-const LEDGER_FORM = 'S03b-DN';
 
 /** The body of the card while there is no ledger to ask for. */
 const LedgerPrompt = ({ title, description }: { title: string; description: string }) => (
@@ -65,6 +64,7 @@ const AccountLedgerView = ({ kind, overview, loading, renderError }: IAccountLed
         title={kind === 'sub' ? t('subLedger.title') : t('generalLedger.title')}
         actions={
           <>
+            <AccountLedgerPrintButton kind={kind} partnerCode={partnerCode} request={request} />
             <Button
               disabled={request === null || exporter.isExporting}
               onClick={() => request && exporter.start(toAccountLedgerExport(request, partnerCode))}

@@ -60,24 +60,26 @@
     "count": "{{count}} dòng",
     "maskedParty": "Nhân viên (đã ẩn)",
     "openLedger": "Mở sổ cái tài khoản {{account}} kỳ {{period}}",
+    "field": {
+      "DEBIT": "Phát sinh Nợ",
+      "CREDIT": "Phát sinh Có",
+      "CLOSING": "Số dư cuối kỳ",
+      "FOREIGN": "Số nguyên tệ"
+    },
     "column": {
       "period": "Kỳ",
       "account": "Tài khoản",
       "party": "Đối tượng",
-      "storedDebit": "Nợ đang lưu",
-      "recomputedDebit": "Nợ tính lại",
-      "storedCredit": "Có đang lưu",
-      "recomputedCredit": "Có tính lại",
-      "storedClosing": "Dư đang lưu",
-      "recomputedClosing": "Dư tính lại",
-      "storedBalance": "Số dư đang lưu",
-      "recomputedBalance": "Số dư tính lại",
+      "mismatchedFields": "Số bị lệch",
+      "pair": "Cặp",
+      "stored": "Số đang lưu",
+      "recomputed": "Số tính lại",
       "difference": "Chênh lệch",
       "status": "Trạng thái",
       "resolutionStatus": "Trạng thái xử lý",
       "firstRun": "Lượt phát hiện đầu tiên",
       "lastRun": "Lượt gần nhất",
-      "note": "Ghi chú"
+      "note": "Ghi chú xử lý"
     }
   },
   "recalculationRun": {
@@ -118,9 +120,10 @@
     "resolver": "Người xử lý",
     "note": "Ghi chú xử lý",
     "by": "{{name}} · {{time}}",
-    "MANUAL": "Đã đánh dấu đã xử lý",
-    "RECALCULATION": "Đã tính lại từ sổ",
-    "AUTO": "Tự đóng vì lượt sau không còn lệch",
+    "nobody": "—",
+    "marked": "Đã đánh dấu đã xử lý",
+    "recalculated": "Đã tính lại từ sổ: {{note}}",
+    "autoClosed": "Tự đóng vì lượt {{run}} không còn lệch",
     "files": "Tệp bằng chứng",
     "download": "Tải tệp {{name}}"
   },
@@ -133,7 +136,7 @@
   "callout": {
     "recalculated": {
       "title": "Đã tính lại số dư từ sổ của {{company}}, còn 0 dòng lệch",
-      "body": "Lượt tính lại {{time}} đã đóng {{count}} dòng chênh lệch với ghi chú \"Đã tính lại từ sổ\". Nguyên nhân ghi ở lượt."
+      "body": "Lượt tính lại {{time}} đã đóng {{count}} dòng chênh lệch với ghi chú \"{{note}}\". Nguyên nhân ghi ở lượt."
     },
     "remaining": {
       "title": "Đã tính lại nhưng vẫn còn {{count}} dòng lệch",

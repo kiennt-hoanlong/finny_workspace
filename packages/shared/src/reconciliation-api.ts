@@ -51,12 +51,24 @@ export interface IReconciliationRunRef {
   triggeredBy: IUserRef | null;
 }
 
+/** The run that closed a line: its note on the line is made from this. */
+export interface IClosingRunRef extends IReconciliationRunRef {
+  /**
+   * "Ghi chú nguyên nhân" of a recalculation: its lines are closed with "Đã tính lại từ sổ: …"
+   * (bước 11). `null` for a run that no longer found the line, whose name is the note.
+   */
+  note: string | null;
+}
+
 /** One row of `GET /balance-reconciliation/runs`, newest first. */
 export interface IReconciliationRun extends IReconciliationRunRef {
   status: EReconciliationRunStatus;
   /** `null` while the run goes on. */
   finishedAt: string | null;
-  /** The lines the run found. `null` until it is done: a run that failed counted none. */
+  /**
+   * The lines the run found, as its notices count them: each employee is one, also for a caller who
+   * has them in one row. `null` until it is done: a run that failed counted none.
+   */
   discrepancyCount: number | null;
   /** Of those lines, the ones nobody has resolved. */
   openDiscrepancyCount: number;
@@ -86,24 +98,44 @@ export interface IDiscrepancyAttachment {
   byteSize: number;
 }
 
-/** What a line and a row of "Dòng chưa xử lý" both say: whose balance, and how far off it is. */
+/**
+ * "Chênh lệch" of each of the three pairs, signed: recomputed minus stored (QT-56 a). That of the
+ * closing balance is on the side of the stored figure: stored "35.400.000 Có", recomputed
+ * "35.200.000 Có" is -200000.
+ */
+export interface IDiscrepancyDifferences {
+  debit: number;
+  credit: number;
+  closing: number;
+}
+
+/**
+ * What a line and a row of "Dòng chưa xử lý" both say: whose balance, and how far off each of its
+ * three pairs is (bước 7).
+ */
 export interface IDiscrepancySubject {
   period: TDiscrepancyPeriod;
   account: ICodedRef;
   /** `null` for the balance of the account itself, and when `payrollMasked`. */
   party: ILedgerParty | null;
   /**
-   * The balance is of an employee and the caller does not see pay (QT-59 d): who it is of is left
-   * out, the figures stay.
+   * The balance is of an employee and the caller does not see pay (QT-59 d). Who it is of is left
+   * out, and the employees of one period and account are one row: what their lines add up to, pair by
+   * pair, open while one of them is ("Che dòng lương").
    */
   payrollMasked: boolean;
+  /** "Số bị lệch": the pairs that differ. */
+  mismatchedFields: EDiscrepancyField[];
+  storedDebit: number;
+  recomputedDebit: number;
+  storedCredit: number;
+  recomputedCredit: number;
   storedClosing: ISidedAmount;
   recomputedClosing: ISidedAmount;
+  differences: IDiscrepancyDifferences;
   /**
-   * The one figure of the "Chênh lệch" column, signed, worked out by the server: recomputed minus
-   * stored, on the side of the stored figure (QT-56 a). Of the closing balance when it differs, else
-   * of the first pair that does, debit before credit. Stored "35.400.000 Có", recomputed
-   * "35.200.000 Có": -200000.
+   * The one difference that stands for the line in a sentence: that of the closing balance when it
+   * differs, else of the first pair that does, debit before credit.
    */
   difference: number;
   /** In the order they were attached. Empty until the line is marked with files. */
@@ -113,22 +145,16 @@ export interface IDiscrepancySubject {
 /** A line of a run: one balance the ledger does not confirm. */
 export interface IBalanceDiscrepancy extends IDiscrepancySubject {
   id: string;
-  /** The figures to mark as differing. */
-  mismatchedFields: EDiscrepancyField[];
-  storedDebit: number;
-  recomputedDebit: number;
-  storedCredit: number;
-  recomputedCredit: number;
   status: EDiscrepancyStatus;
   /** `null` while the line is open; the four fields below as well. */
   resolution: EDiscrepancyResolution | null;
   /** What the person who marked it wrote. `null` for a line a run closed: `closedByRun` tells. */
   note: string | null;
-  /** Who marked it. `null` for a line a run closed: `closedByRun.triggeredBy` stands for it. */
+  /** Who marked it. `null` for a line a run closed: nobody handled that one. */
   resolvedBy: IUserRef | null;
   resolvedAt: string | null;
   /** The recalculation that closed it, or the run that no longer found it. */
-  closedByRun: IReconciliationRunRef | null;
+  closedByRun: IClosingRunRef | null;
 }
 
 export interface IBalanceDiscrepancyPage {
@@ -161,7 +187,10 @@ export interface IReconciliationRunDetail extends IReconciliationRun {
  * number on the tab, and the count of the "Kế toán" page.
  */
 export interface IOpenDiscrepancyGroup extends IDiscrepancySubject {
-  /** The newest line of the group: its figures are the ones shown, and `resolve` takes its id. */
+  /**
+   * The newest line of the group: its figures are the ones shown, and `resolve` takes its id. Of the
+   * employees in one row (`payrollMasked`), the line that stands for them all.
+   */
   discrepancyId: string;
   firstRun: IReconciliationRunRef;
   lastRun: IReconciliationRunRef;
@@ -173,7 +202,8 @@ export interface IOpenDiscrepancyListQuery {
 
 /**
  * `POST /balance-reconciliation/discrepancies/:id/resolve` (QT-58 a). Closes every open line of the
- * same period, account and party.
+ * same period, account and party; for a caller who does not see pay, those of every employee when
+ * the line is of one.
  */
 export interface IResolveDiscrepancyInput {
   /** Required, at most `DISCREPANCY_NOTE_MAX_LENGTH`. */
@@ -183,7 +213,7 @@ export interface IResolveDiscrepancyInput {
 }
 
 export interface IResolvedDiscrepancies {
-  /** How many lines the marking closed. */
+  /** How many rows the marking closed: one for each run that has a line of it. */
   closedCount: number;
 }
 

@@ -327,6 +327,7 @@ export const journalEntryDetailFixture: IJournalEntryDetail = {
   payrollImport: null,
   entryImport: null,
   allowedActions: [
+    EJournalEntryAction.Print,
     EJournalEntryAction.Duplicate,
     EJournalEntryAction.EditDraft,
     EJournalEntryAction.DeleteDraft,

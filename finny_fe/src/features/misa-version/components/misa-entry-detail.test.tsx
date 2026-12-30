@@ -148,6 +148,8 @@ describe('MisaEntryDetail (UC 4.18 bước 2)', () => {
 
   it('has no button for whoever may only look (UC 4.18, 3a)', async () => {
     await renderDetail({ ...editedMisaEntryDetailFixture, allowedActions: [] });
+    // Whoever reads the entry prints it (UC 4.7 bước 9; Figma 3424:641189).
+    expect(screen.getByRole('button', { name: 'In phiếu kế toán' })).toBeEnabled();
 
     expect(await screen.findByText('Pháp nhân: Mindra · Version MISA')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Sửa' })).not.toBeInTheDocument();

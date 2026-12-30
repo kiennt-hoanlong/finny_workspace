@@ -129,7 +129,8 @@
     "signer": {
       "bookkeeper": "Bookkeeper",
       "chiefAccountant": "Chief accountant",
-      "legalRepresentative": "Legal representative"
+      "legalRepresentative": "Legal representative",
+      "preparer": "Prepared by"
     },
     "journal": {
       "empty": "There is no line to print. Change the filters",
@@ -156,6 +157,25 @@
       "empty": "There is no cancelled entry to print. Choose another year",
       "scope": "Fiscal year {{year}} · cancelled entries: {{total}} · not shown on the books",
       "total": "Total amount"
+    },
+    "entry": {
+      "open": "Print voucher",
+      "title": "Accounting voucher",
+      "mark": "Form: Accounting voucher",
+      "draft": "DRAFT – not posted",
+      "cancelled": "CANCELLED – not shown on the books",
+      "number": "No. {{number}}",
+      "day": "Date {{day}}",
+      "fact": "{{label}}: {{value}}",
+      "none": "—",
+      "status": "Status",
+      "statusValue": {
+        "draft": "Draft, no entry number yet",
+        "reversed": "Reversed by {{reversal}}",
+        "cancelled": "Cancelled, not shown on the books"
+      },
+      "lineDescription": "Line description",
+      "party": "Party"
     }
   },
   "entry": {

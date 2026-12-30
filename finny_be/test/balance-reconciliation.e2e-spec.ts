@@ -209,6 +209,7 @@ describe('Balance reconciliation (e2e)', () => {
           recomputedCredit: 33_000_000,
           storedClosing: { side: EEntrySide.Credit, amount: 33_200_000 },
           recomputedClosing: { side: EEntrySide.Credit, amount: 33_000_000 },
+          differences: { debit: 0, credit: -200_000, closing: -200_000 },
           difference: -200_000,
           status: Open,
           resolution: null,
@@ -260,6 +261,15 @@ describe('Balance reconciliation (e2e)', () => {
       await runNight(app, nightOf(26));
 
       const group = await onlyOpen();
+      // Bước 6: a row has the three pairs of a line of a run.
+      expect(group).toMatchObject({
+        mismatchedFields: [EDiscrepancyField.Credit, EDiscrepancyField.Closing],
+        storedDebit: 0,
+        recomputedDebit: 0,
+        storedCredit: 33_200_000,
+        recomputedCredit: 33_000_000,
+        differences: { debit: 0, credit: -200_000, closing: -200_000 },
+      });
       const { data: runs } = await listRuns('?openOnly=true');
       expect(runs).toHaveLength(2);
       expect(group.lastRun.id).toBe(runs[0]?.id);
@@ -323,6 +333,7 @@ describe('Balance reconciliation (e2e)', () => {
             kind: Nightly,
             startedAt: nightOf(26).toISOString(),
             triggeredBy: null,
+            note: null,
           },
         }),
       ]);
@@ -452,6 +463,217 @@ describe('Balance reconciliation (e2e)', () => {
         ]);
       },
     );
+  });
+
+  describe('the employees of an account, for someone who does not see pay ("Che dòng lương")', () => {
+    let viewer: IClerk;
+    let asViewer: ReturnType<typeof reconciliationApi>;
+
+    /** What is kept of three people on 3341, that no entry stands behind, next to a line of 331. */
+    beforeEach(async () => {
+      const { company, january } = books;
+      await postConsulting(app, books);
+      await skewPayable(app, books, 200_000);
+      const department = await app.prisma.department.create({
+        data: { companyId: company.id, code: 'KT', name: 'Kế toán' },
+      });
+      const payable = await app.prisma.account.create({
+        data: {
+          code: '3341',
+          name: 'Phải trả công nhân viên',
+          level: 1,
+          type: 'LIABILITY',
+          balanceNature: 'CREDIT',
+          requiresEmployee: true,
+        },
+      });
+      const people = [
+        { code: 'NV001', fullName: 'Trần An', debit: 0, credit: 30_000_000 },
+        { code: 'NV002', fullName: 'Lê Bình', debit: 0, credit: 25_000_000 },
+        // Both turnovers are off, and the closing balance is not.
+        { code: 'NV003', fullName: 'Vũ Chi', debit: 5_000_000, credit: 5_000_000 },
+      ];
+      for (const { code, fullName, debit, credit } of people) {
+        const employee = await app.prisma.employee.create({
+          data: { companyId: company.id, departmentId: department.id, code, fullName },
+        });
+        await app.prisma.accountPartyBalance.create({
+          data: {
+            companyId: company.id,
+            periodId: january.id,
+            accountId: payable.id,
+            currencyCode: ACCOUNTING_CURRENCY,
+            employeeId: employee.id,
+            partyKey: `E:${employee.id}`,
+            debit,
+            credit,
+          },
+        });
+      }
+      viewer = await registerClerk(app, company, CompanyRole.REPORT_VIEWER, [
+        View,
+        ConfirmDifference,
+      ]);
+      asViewer = reconciliationApi(app, viewer);
+    });
+
+    const readAsViewer = async (runId: string, query = '') => {
+      const reply = await asViewer.readRun(runId, query);
+      expect(reply.status).toBe(200);
+      return runDetailSchema.parse(reply.data);
+    };
+
+    /** The one row of 3341 on "Dòng chưa xử lý", as the viewer gets it. */
+    const openRowOfPay = async () => {
+      const { data } = openPageSchema.parse((await asViewer.listOpen()).body);
+      const rows = data.filter(({ account }) => account.code === '3341');
+      const [row] = rows;
+      if (row === undefined || rows.length > 1) {
+        throw new Error(`There are ${rows.length} rows of 3341`);
+      }
+      return row;
+    };
+
+    it('is one row that adds up their lines, in a run and among the open ones', async () => {
+      await runNight(app, nightOf(26));
+
+      const run = await newestRun();
+      expect(run.discrepancies.items.map(({ party }) => party?.code ?? null)).toEqual([
+        null,
+        'NV001',
+        'NV002',
+        'NV003',
+      ]);
+      const added = {
+        account: expect.objectContaining({ code: '3341' }) as unknown,
+        party: null,
+        payrollMasked: true,
+        mismatchedFields: [
+          EDiscrepancyField.Debit,
+          EDiscrepancyField.Credit,
+          EDiscrepancyField.Closing,
+        ],
+        storedDebit: 5_000_000,
+        recomputedDebit: 0,
+        storedCredit: 60_000_000,
+        recomputedCredit: 0,
+        storedClosing: { side: EEntrySide.Credit, amount: 55_000_000 },
+        recomputedClosing: { side: EEntrySide.Debit, amount: 0 },
+        differences: { debit: -5_000_000, credit: -60_000_000, closing: -55_000_000 },
+        difference: -55_000_000,
+      };
+      const seen = await readAsViewer(run.id);
+      expect(seen.discrepancies.items).toEqual([
+        expect.objectContaining({
+          account: expect.objectContaining({ code: '331' }) as unknown,
+          payrollMasked: false,
+        }),
+        expect.objectContaining({ ...added, status: Open }),
+      ]);
+      expect(seen.discrepancies.meta.total).toBe(2);
+      // What the run found is what its notices say, whoever reads it.
+      expect([run.discrepancyCount, seen.discrepancyCount]).toEqual([4, 4]);
+
+      const open = await asViewer.listOpen();
+      const { data, meta } = openPageSchema.parse(open.body);
+      expect(data[1]).toMatchObject(added);
+      expect(meta.total).toBe(2);
+      expect(JSON.stringify(open.body)).not.toMatch(/NV00|Trần An|Lê Bình|Vũ Chi/);
+      // The "Kế toán" page counts what the tab does, for each of the two.
+      const { reconciliation } = accountingOverviewSchema.parse(
+        (await asViewer.readOverview()).data,
+      );
+      expect(reconciliation.openDiscrepancyCount).toBe(2);
+      expect((await readOverview()).openDiscrepancyCount).toBe(4);
+    });
+
+    it('is closed whole by one marking, with one notice, its note and its files in common', async () => {
+      await runNight(app, nightOf(25));
+      await runNight(app, nightOf(26));
+      const ofAn = (await listOpen()).data.find(({ party }) => party?.code === 'NV001');
+      const first = await api.resolve(ofAn?.discrepancyId ?? '', resolveBody({ note: 'Của An' }));
+      expect(resolvedSchema.parse(first.data)).toEqual({ closedCount: 2 });
+
+      // One of the three is closed: what is left of the row waits, and the run still shows it all.
+      const row = await openRowOfPay();
+      expect(row).toMatchObject({
+        storedCredit: 30_000_000,
+        storedClosing: { side: EEntrySide.Credit, amount: 25_000_000 },
+        firstRun: { startedAt: nightOf(25).toISOString() },
+        lastRun: { startedAt: nightOf(26).toISOString() },
+      });
+      const { id: runId } = row.lastRun;
+      expect((await readAsViewer(runId)).discrepancies.items[1]).toMatchObject({
+        id: row.discrepancyId,
+        storedCredit: 60_000_000,
+        status: Open,
+        note: null,
+      });
+      const noticeCount = (await readNotices(app, ceoId)).length;
+      const file = await storeProof(viewer.userId);
+
+      const marking = resolveBody({ storedFileIds: [file.id] });
+      const reply = await asViewer.resolve(row.discrepancyId, marking);
+
+      // Two rows, one for each night: not how many people are behind them.
+      expect(reply.status).toBe(200);
+      expect(resolvedSchema.parse(reply.data)).toEqual({ closedCount: 2 });
+      const again = await asViewer.resolve(row.discrepancyId, marking);
+      expect([again.status, again.data]).toEqual([200, reply.data]);
+      const closed = await app.prisma.balanceDiscrepancy.findMany({
+        where: { companyId: books.company.id, resolvedById: viewer.userId },
+        include: { attachments: true },
+      });
+      expect(closed).toHaveLength(4);
+      expect(new Set(closed.map(({ resolvedAt }) => resolvedAt?.getTime())).size).toBe(1);
+      expect(closed.map(({ note, attachments }) => [note, attachments.length])).toEqual(
+        Array.from({ length: 4 }, () => [NOTE, 1]),
+      );
+      expect((await readNotices(app, ceoId)).length).toBe(noticeCount + 1);
+      const logged = await app.prisma.auditLog.findMany({
+        where: { actorId: viewer.userId, action: EAuditAction.ConfirmDifference },
+      });
+      expect(new Set(logged.map(({ objectId }) => objectId))).toEqual(
+        new Set(closed.map(({ id }) => id)),
+      );
+      // All closed: the row says how the last of them was.
+      expect((await readAsViewer(runId)).discrepancies.items[1]).toMatchObject({
+        status: Resolved,
+        resolution: EDiscrepancyResolution.Manual,
+        note: NOTE,
+        resolvedBy: { id: viewer.userId },
+        attachments: [{ byteSize: expect.any(Number) as unknown }],
+      });
+      expect((await listOpen()).data.map(({ account }) => account.code)).toEqual(['331']);
+    });
+
+    it('is not marked when the line that stands for it was just closed by someone else (8i)', async () => {
+      await runNight(app, nightOf(26));
+      const { discrepancyId } = await openRowOfPay();
+      expect((await api.resolve(discrepancyId, resolveBody())).status).toBe(200);
+
+      const late = await asViewer.resolve(discrepancyId, resolveBody());
+
+      expect([late.status, late.code]).toEqual([409, EApiErrorCode.DiscrepancyAlreadyResolved]);
+      expect((await openRowOfPay()).discrepancyId).not.toBe(discrepancyId);
+    });
+
+    it('is one row for each run that found them, among what a recalculation closed', async () => {
+      await runNight(app, nightOf(25));
+      await runNight(app, nightOf(26));
+      const { id } = runSchema.parse((await api.recalculate({ note: NOTE })).data);
+      expect(await waitForEnd(id)).toMatchObject({ status: Done, closedDiscrepancyCount: 8 });
+
+      expect((await readRun(id, '?list=CLOSED')).discrepancies.meta.total).toBe(8);
+      const { items, meta } = (await readAsViewer(id, '?list=CLOSED')).discrepancies;
+      expect(meta.total).toBe(4);
+      expect(items.map(({ account, storedCredit }) => [account.code, storedCredit])).toEqual([
+        ['331', 33_200_000],
+        ['331', 33_200_000],
+        ['3341', 60_000_000],
+        ['3341', 60_000_000],
+      ]);
+    });
   });
 
   describe('while others write (pair 8)', () => {
@@ -874,7 +1096,8 @@ describe('Balance reconciliation (e2e)', () => {
         resolution: EDiscrepancyResolution.Recalculation,
         note: null,
         resolvedBy: null,
-        closedByRun: { id: started.id, triggeredBy: { id: chief.userId } },
+        // The note of the line is "Đã tính lại từ sổ:" and this cause (bước 11).
+        closedByRun: { id: started.id, triggeredBy: { id: chief.userId }, note: NOTE },
       });
       const audit = await app.prisma.auditLog.findMany({
         where: { objectType: EAuditObjectType.BalanceReconciliationRun, objectId: started.id },

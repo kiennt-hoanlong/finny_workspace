@@ -14,6 +14,18 @@
   "export": {
     "empty": "There is no line to export. Change the filters"
   },
+  "print": {
+    "filter": {
+      "partner": "partner {{code}} {{name}}",
+      "originalCode": "by original code",
+      "employee": "employee {{code}} {{name}}",
+      "department": "department {{code}} {{name}}",
+      "project": "project {{code}} {{name}}",
+      "expenseItem": "expense item {{code}} {{name}}",
+      "cashSource": "cash source {{code}} {{name}}",
+      "postedCode": "partner codes when posted"
+    }
+  },
   "filter": {
     "inline": "{{label}}: {{value}}",
     "fromPeriod": "From period",

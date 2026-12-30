@@ -5,6 +5,7 @@ import { useSessionQuery } from '@/features/auth';
 import { getErrorTextKey, hasErrorCode } from '@/lib';
 
 import { formatIncidentPeriod, formatMoment } from '../format';
+import { useLineLabels } from './use-line-labels';
 
 import type { IReconciliationRun, IReconciliationRunDetail } from '@finny/shared';
 
@@ -31,6 +32,7 @@ export const useScreenCallout = (
   run: IReconciliationRunDetail | undefined,
 ): IScreenCallout | null => {
   const { t } = useTranslation(['reconciliation', 'journal', 'common']);
+  const { getClosingNote } = useLineLabels();
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
 
   const ofRefusal = (): IScreenCallout => {
@@ -86,6 +88,7 @@ export const useScreenCallout = (
       body: t('callout.recalculated.body', {
         time: formatMoment(done.startedAt),
         count: done.closedDiscrepancyCount,
+        note: getClosingNote(done),
       }),
     };
   };

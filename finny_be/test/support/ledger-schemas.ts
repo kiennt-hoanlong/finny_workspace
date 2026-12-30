@@ -2,13 +2,14 @@ import {
   EEntrySide,
   ELedgerPartyKind,
   IAccountLedger,
+  IAccountLedgerPrint,
   IBalanceRowFigures,
   ILedgerRange,
   IPartyBalances,
   ITrialBalance,
 } from '@finny/shared';
 import { z } from 'zod';
-import { misaStandingSchema } from './journal-read-schemas';
+import { misaStandingSchema, printHeadShape } from './journal-read-schemas';
 import { codedRefSchema } from './schemas';
 
 /**
@@ -73,6 +74,20 @@ export const accountLedgerSchema = z.strictObject({
   totalCredit: dongSchema,
   closingBalance: sidedAmountSchema.nullable(),
 }) satisfies z.ZodType<IAccountLedger>;
+
+export const accountLedgerPrintSchema = z.strictObject({
+  ...printHeadShape,
+  ledger: accountLedgerSchema,
+  filters: z.strictObject({
+    partner: codedRefSchema.nullable(),
+    employee: codedRefSchema.nullable(),
+    department: codedRefSchema.nullable(),
+    project: codedRefSchema.nullable(),
+    expenseItem: codedRefSchema.nullable(),
+    fundSource: codedRefSchema.nullable(),
+  }),
+  hasOpenPeriod: z.boolean(),
+}) satisfies z.ZodType<IAccountLedgerPrint>;
 
 const sixOf = <TFigure extends z.ZodType>(figure: TFigure) => ({
   openingDebit: figure,
