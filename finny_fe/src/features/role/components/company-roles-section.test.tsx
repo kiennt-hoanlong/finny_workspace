@@ -743,4 +743,20 @@ describe('CompanyRolesSection', () => {
       await dialog.findByText('Mật khẩu không đúng. Hãy nhập lại mật khẩu của bạn'),
     ).toBeInTheDocument();
   });
+
+  it('asks G1a in the words for oneself, with "Đồng ý" (H09, TASK-1507)', async () => {
+    const { requests } = renderSection([
+      { ...companyRolesFixture, options: [], assignBlock: EAssignBlock.Self },
+    ]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Gỡ vai trò Quản lý' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Gỡ vai trò' }));
+    expect(
+      dialog.getByText(
+        `Gỡ vai trò Quản lý của ${NAME} tại Mindra? Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Tiếp tục?`,
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Đồng ý' }));
+
+    await waitFor(() => expect(requests).toHaveLength(1));
+  });
 });

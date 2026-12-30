@@ -94,8 +94,18 @@
   "remove": {
     "title": "Gỡ vai trò",
     "deed": "Gỡ vai trò {{role}}",
-    "question": "Gỡ vai trò {{role}} của {{name}} tại {{company}}? Người này sẽ bị đăng xuất khỏi mọi thiết bị",
-    "submit": "Gỡ",
+    "question": {
+      "plain": {
+        "other": "Gỡ vai trò {{role}} của {{name}} tại {{company}}? Người này sẽ bị đăng xuất khỏi mọi thiết bị",
+        "own": "Gỡ vai trò {{role}} của {{name}} tại {{company}}? Bạn sẽ bị đăng xuất khỏi mọi thiết bị. Tiếp tục?"
+      }
+    },
+    "submit": {
+      "plain": {
+        "other": "Gỡ",
+        "own": "Đồng ý"
+      }
+    },
     "done": "Đã gỡ vai trò {{role}} của {{name}} tại {{company}}"
   },
   "endSessions": {

@@ -94,8 +94,18 @@
   "remove": {
     "title": "Remove role",
     "deed": "Remove the role {{role}}",
-    "question": "Remove the role {{role}} of {{name}} at {{company}}? This person will be signed out on every device",
-    "submit": "Remove",
+    "question": {
+      "plain": {
+        "other": "Remove the role {{role}} of {{name}} at {{company}}? This person will be signed out on every device",
+        "own": "Remove the role {{role}} of {{name}} at {{company}}? You will be signed out on every device. Continue?"
+      }
+    },
+    "submit": {
+      "plain": {
+        "other": "Remove",
+        "own": "Agree"
+      }
+    },
     "done": "Removed the role {{role}} of {{name}} at {{company}}"
   },
   "endSessions": {
