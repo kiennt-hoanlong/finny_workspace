@@ -629,6 +629,8 @@ describe('Payroll imports (e2e)', () => {
           employeeCode: 'NV012',
           jobTitle: 'Kế toán viên',
           reasons: [{ code: EmployeeAlreadyPaid, field: 'employeeCode' }],
+          // For a tab opened before v0.4.0, which knows two reasons.
+          reason: EPayrollImportSkipReason.EmployeeNotFound,
         },
       ]);
 

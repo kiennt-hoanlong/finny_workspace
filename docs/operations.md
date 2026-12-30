@@ -101,6 +101,8 @@ Không sửa file migration đã merge. Cần đổi thì viết migration mới
 
 Trường mới trong response cũng theo tinh thần này: backend và frontend không lên cùng một lúc, nên schema của frontend đặt giá trị mặc định cho trường mà bản backend trước chưa trả. Ví dụ `isActiveDirector` của phiên (FIN-01 QT-10a f) thiếu thì coi là `false`: Tổng giám đốc chưa có lối vào danh sách Người dùng cho tới khi cả hai app đã lên, còn lại chạy như trước. Vì vậy không cần deploy theo thứ tự nào.
 
+Ngoại lệ đã có: từ migration `20261230130000_fin13_payroll_by_employee`, web cần backend cùng bản. Hộp "Nhập bảng lương" gửi thêm tám ô tài khoản mà backend trước đó từ chối, nên mọi lần nhập đều lỗi. Hai app lên trong một lần deploy thì không phải làm gì. Đưa từng app lên bằng tay thì backend trước, web sau. Thẻ trình duyệt mở từ trước lần deploy đó vẫn mở được lần nhập, nhưng ghi lý do bỏ qua theo hai lý do của bản cũ và báo đã ghi sổ đủ cả khi còn bút toán nháp: nhắc người dùng tải lại trang.
+
 ### Sau khi quay về bản backend trước `20261227090000_fin01_emergency_lock_flag` rồi lên lại
 
 Cột `users.isEmergencyLocked` cho biết lần khóa hiện tại có phải khóa khẩn của Tổng giám đốc hay không; tài khoản bị khóa khẩn chỉ mở được bằng [lệnh quản trị theo văn bản](#14-lệnh-quản-trị-theo-văn-bản) (FIN-01 QT-10a e). Bản backend trước migration này không biết cột đó: trong lúc nó chạy, một lần khóa khẩn không được đánh dấu, và dấu cũ có thể còn trên tài khoản đã mở hoặc đã khóa lại bằng tay. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần. Nó tính lại dấu từ nhật ký, chỉ đổi dòng đang sai (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.

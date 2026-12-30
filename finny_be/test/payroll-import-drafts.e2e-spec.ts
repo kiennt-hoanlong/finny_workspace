@@ -816,7 +816,7 @@ describe('The drafts of a payroll import (e2e)', () => {
       const masked = payrollImportEntrySchema.array().parse((await viewer.entries(id)).data);
       expect(masked).toMatchObject([{ employee: null, description: null, amounts: null }]);
       expect(payrollImportDetailSchema.parse((await viewer.read(id)).data).skipped).toEqual([
-        { ...left, reasons: [{ code: EmployeeResigned }] },
+        { ...left, reasons: [{ code: EmployeeResigned }], reason: EmployeeResigned },
       ]);
 
       expect((await bench.postImport({ id, version: 0 })).postedCount).toBe(1);

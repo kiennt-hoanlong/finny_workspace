@@ -98,6 +98,7 @@ export const payrollImportDetailSchema = payrollImportSchema.extend({
       employeeCode: z.string(),
       jobTitle: z.string().nullable(),
       reasons: z.array(skipReasonSchema).min(1),
+      reason: z.enum(EPayrollImportSkipReason),
     }),
   ),
   marks: z.array(markSchema),

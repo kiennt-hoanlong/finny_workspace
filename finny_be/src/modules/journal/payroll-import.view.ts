@@ -133,6 +133,24 @@ export const readSkippedRows = ({
     .map(({ reason, ...row }) => ({ ...row, reasons: [{ code: reason }] })),
 ];
 
+/** All that the web before v0.4.0 has words for. */
+const REASONS_OF_OLD_TABS: readonly EPayrollImportSkipReason[] = [
+  EPayrollImportSkipReason.EmployeeNotFound,
+  EPayrollImportSkipReason.EmployeeResigned,
+];
+
+/**
+ * A tab opened before v0.4.0 takes one reason a row, of the two it knows, and shows no import
+ * without it. A row left out for anything else goes under the first of them there, until the tab is
+ * loaded again.
+ */
+const addReasonOfOldTabs = (row: IPayrollImportSkippedEmployee): IPayrollImportSkippedEmployee => ({
+  ...row,
+  reason:
+    row.reasons.find(({ code }) => REASONS_OF_OLD_TABS.includes(code))?.code ??
+    EPayrollImportSkipReason.EmployeeNotFound,
+});
+
 /** 1a: who may not see pay is told that the net pay does not match, not the two amounts. */
 const maskSkippedRow = (row: IPayrollImportSkippedEmployee): IPayrollImportSkippedEmployee => ({
   ...row,
@@ -209,7 +227,7 @@ export const toPayrollImportDetail = (
 ): IPayrollImportDetail => {
   const { canSeePayroll } = options;
   const { totals, marks } = parts;
-  const skipped = readSkippedRows(row);
+  const skipped = readSkippedRows(row).map(addReasonOfOldTabs);
   return {
     ...toPayrollImport(row, totals, options),
     columnTotals: canSeePayroll ? columnTotalsSchema.parse(row.columnTotals) : null,
