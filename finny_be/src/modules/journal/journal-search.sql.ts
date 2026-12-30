@@ -1,11 +1,15 @@
 import { EJournalEntryOrigin } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { escapeLikePattern } from '../../database/prisma-filters';
+import { NAMELESS_PAYROLL_DESCRIPTION } from './journal-payroll.rules';
 
 /** What the search box of the books looks in, besides the description. */
 export interface IEntrySearch {
   words: string;
-  /** QT-59 d: whoever may not see pay does not find an entry of a payroll import by its description. */
+  /**
+   * QT-59 d: whoever may not see pay finds an entry of a payroll import by its description only when
+   * they read it too (`maskEntryDescription`).
+   */
   canSeePayroll: boolean;
   /** The number a draft expects (4.2), which an entry in the books no longer has. */
   withExpectedNumber: boolean;
@@ -27,7 +31,8 @@ export const entrySearchSql = ({
   const description = canSeePayroll
     ? holds('e."description"')
     : Prisma.sql`(${holds('e."description"')}
-        AND e."origin" <> ${EJournalEntryOrigin.PayrollImport}::"JournalEntryOrigin")`;
+        AND (e."origin" <> ${EJournalEntryOrigin.PayrollImport}::"JournalEntryOrigin"
+          OR e."description" ~ ${NAMELESS_PAYROLL_DESCRIPTION.source}))`;
   return Prisma.sql`(${holds('e."entryNumber"')}
     OR ${holds('e."documentNumber"')}
     ${withExpectedNumber ? Prisma.sql`OR ${holds('e."expectedDocumentNumber"')}` : Prisma.empty}

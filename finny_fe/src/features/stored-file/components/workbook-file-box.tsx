@@ -1,16 +1,18 @@
-import { useTranslation } from 'react-i18next';
+import { cn, UploadIcon } from '@mindra-ui';
 
-import { cn } from '@mindra-ui';
-
-import { PAYROLL_FILE_ACCEPT } from '../form-schemas';
-import styles from './payroll-file-field.module.css';
+import styles from './workbook-file-box.module.css';
 
 import type { ChangeEvent } from 'react';
 
-interface IPayrollFileFieldProps {
-  /** Id of the file input, which the field label points at. */
+/** What a browser offers in the file dialog. */
+const WORKBOOK_ACCEPT = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+interface IWorkbookFileBoxProps {
+  /** Id of the file input: the label of the field points at it, and `reopenFileBox` opens it. */
   id: string;
   file: File | null;
+  /** In the box until a file is chosen. */
+  placeholder: string;
   /** Id of the message that says what is wrong with the file; none while nothing is. */
   errorId: string | undefined;
   isInvalid: boolean;
@@ -19,20 +21,19 @@ interface IPayrollFileFieldProps {
 }
 
 /**
- * "Tệp bảng lương" of design 4.16 bước 2: a box like a text field that holds the name of the file
- * chosen. A click, or Space on the box, opens the browser's file dialog; choosing again replaces
- * the file.
+ * "Tệp Excel" of an import of FIN-13 (design 4.16): a box like a text field that holds the name of
+ * the file chosen. A click, or Space on the box, opens the browser's file dialog; choosing again
+ * replaces the file.
  */
-export const PayrollFileField = ({
+export const WorkbookFileBox = ({
   id,
   file,
+  placeholder,
   errorId,
   isInvalid,
   isDisabled,
   onChoose,
-}: IPayrollFileFieldProps) => {
-  const { t } = useTranslation('payrollImport');
-
+}: IWorkbookFileBoxProps) => {
   const handleChange = (event: ChangeEvent<HTMLInputElement>): void => {
     const input = event.currentTarget;
     onChoose(input.files?.[0] ?? null);
@@ -44,7 +45,7 @@ export const PayrollFileField = ({
     <div className={styles.picker}>
       <input
         aria-required
-        accept={PAYROLL_FILE_ACCEPT}
+        accept={WORKBOOK_ACCEPT}
         aria-describedby={errorId}
         aria-invalid={isInvalid}
         className={styles.input}
@@ -57,12 +58,13 @@ export const PayrollFileField = ({
         className={cn(styles.box, isInvalid && styles.invalid, isDisabled && styles.disabled)}
         htmlFor={id}
       >
+        <UploadIcon className={styles.icon} />
         {file ? (
           <span className={styles.name} title={file.name}>
             {file.name}
           </span>
         ) : (
-          <span className={cn(styles.name, styles.placeholder)}>{t('dialog.file.choose')}</span>
+          <span className={cn(styles.name, styles.placeholder)}>{placeholder}</span>
         )}
       </label>
     </div>

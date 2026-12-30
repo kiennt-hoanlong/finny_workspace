@@ -96,11 +96,17 @@ import { MisaVersionController } from './misa-version.controller';
 import { PartnerEntriesService } from './partner-entries.service';
 import { PartnerMergeScopeService } from './partner-merge-scope.service';
 import { PartnerTermsService } from './partner-terms.service';
+import { PayrollImportAccountsService } from './payroll-import-accounts.service';
 import { PayrollImportCheckService } from './payroll-import-check.service';
 import { PayrollImportCreateService } from './payroll-import-create.service';
+import { PayrollImportDownloadsService } from './payroll-import-downloads.service';
+import { PayrollImportFileService } from './payroll-import-file.service';
+import { PayrollImportMarkDismissalService } from './payroll-import-mark-dismissal.service';
+import { PayrollImportMarksService } from './payroll-import-marks.service';
 import { PayrollImportPostingService } from './payroll-import-posting.service';
 import { PayrollImportReadsService } from './payroll-import-reads.service';
 import { PayrollImportRemovalService } from './payroll-import-removal.service';
+import { PayrollImportSaveService } from './payroll-import-save.service';
 import { PayrollImportStateService } from './payroll-import-state.service';
 import { PayrollImportsController } from './payroll-imports.controller';
 import { PeriodLockService } from './period-lock.service';
@@ -215,9 +221,15 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     MisaVersionFilesService,
     MisaClosingService,
     PayrollImportStateService,
+    PayrollImportMarksService,
     PayrollImportReadsService,
+    PayrollImportFileService,
+    PayrollImportDownloadsService,
+    PayrollImportAccountsService,
     PayrollImportCheckService,
+    PayrollImportSaveService,
     PayrollImportCreateService,
+    PayrollImportMarkDismissalService,
     PayrollImportPostingService,
     PayrollImportRemovalService,
     CatalogueUsageService,

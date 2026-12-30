@@ -15,6 +15,14 @@ import { useEntrySave } from './use-entry-save';
 import type { IAccountingLookups, IJournalEntryDetail } from '@finny/shared';
 import type { TFunction } from 'i18next';
 
+import type { TEntryLockedField } from './general-info-card';
+
+/**
+ * The draft of a payroll import stays in the month of its import, and a "Phiếu kế toán": the server
+ * refuses another posting date or document type (`JOURNAL_ENTRY_IN_PAYROLL_IMPORT`).
+ */
+const PAYROLL_LOCKED_FIELDS: readonly TEntryLockedField[] = ['postingDate', 'documentTypeId'];
+
 /**
  * G2 mục 6: an entry posted meanwhile says the number it was given. A reversal left as a draft from
  * before v0.4.0 can only be read and deleted: a reversal is posted at once now.
@@ -71,6 +79,7 @@ export const DraftEntryForm = ({ entry, lookups }: IDraftEntryFormProps) => {
       cancelTo={entryPath}
       defaultValues={toSavedEntryFormValues(filledFrom)}
       initialFiles={toAttachmentFiles(filledFrom)}
+      lockedFields={filledFrom.payrollImport ? PAYROLL_LOCKED_FIELDS : undefined}
       lookups={lookups}
       saving={saving}
     />

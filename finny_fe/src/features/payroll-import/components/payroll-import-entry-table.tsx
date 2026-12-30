@@ -6,10 +6,10 @@ import { EntryStatusBadge } from '@/features/journal-book';
 import {
   cn,
   DataGrid,
-  formatIsoAsVnDate,
   formatVnNumber,
   GridBody,
   GridCell,
+  GridFoot,
   GridHead,
   GridHeaderCell,
   GridRow,
@@ -17,75 +17,111 @@ import {
 
 import styles from './payroll-import-entry-table.module.css';
 
-import type { IPayrollImportEntry } from '@finny/shared';
+import type { IPayrollImportEntry, IPayrollImportEntryAmounts } from '@finny/shared';
 import type { MouseEvent } from 'react';
+
+/** The amounts of design 4.16 bước 3, in its order, and the narrowest screen each is shown on. */
+const AMOUNT_COLUMNS: readonly { key: keyof IPayrollImportEntryAmounts; from?: string }[] = [
+  { key: 'salary', from: styles.fromTablet },
+  { key: 'allowance', from: styles.fromDesktop },
+  { key: 'employeeInsurance', from: styles.fromDesktop },
+  { key: 'personalIncomeTax', from: styles.fromDesktop },
+  { key: 'netPay' },
+];
 
 /** The row would open the entry a second time. */
 const keepFromRow = (event: MouseEvent): void => event.stopPropagation();
 
 /**
- * One entry of an import. A draft has no number until the import is posted (QT-82 f). Who may not
- * see what people are paid gets neither the description, which names the employee, nor the amount
- * (QT-59 d).
+ * One entry of an import. A draft has no number until it is posted (QT-82 f). Who may not see what
+ * each person is paid gets neither the employee nor an amount (1a); of an entry made before v0.4.0
+ * the salary and the allowance were not kept apart, which a dash says.
  */
 const PayrollImportEntryRow = ({ entry }: { entry: IPayrollImportEntry }) => {
-  const { t } = useTranslation('payrollImport');
+  const { t } = useTranslation(['payrollImport', 'common']);
   const navigate = useNavigate();
+  const { employee, amounts, entryNumber, payrollMasked, status } = entry;
   const path = journalEntryPath(entry.id);
-  const description = entry.description ?? t('detail.entries.masked');
+  const name = employee
+    ? t('payrollImport:detail.entries.employee', { code: employee.code, name: employee.name })
+    : t('payrollImport:detail.entries.masked');
   const open = (): void => {
     void navigate(path);
+  };
+  const formatAmount = (key: keyof IPayrollImportEntryAmounts): string => {
+    if (payrollMasked) return '';
+    const amount = amounts?.[key] ?? null;
+    return amount === null ? t('common:unnamed') : formatVnNumber(amount, 0);
   };
 
   return (
     <GridRow onClick={open}>
       <GridCell>
         <Link
-          aria-label={t('detail.entries.open', { name: entry.entryNumber ?? description })}
-          className={cn(styles.open, entry.entryNumber === null && styles.unnumbered)}
+          aria-label={t('payrollImport:detail.entries.open', { name: entryNumber ?? name })}
+          className={cn(styles.open, entryNumber === null && styles.unnumbered)}
           onClick={keepFromRow}
           to={path}
         >
-          {entry.entryNumber ?? t('detail.entries.noNumber')}
+          {entryNumber ?? t('payrollImport:detail.entries.noNumber')}
         </Link>
       </GridCell>
-      <GridCell className={styles.fromTablet}>{formatIsoAsVnDate(entry.postingDate)}</GridCell>
-      <GridCell>{description}</GridCell>
-      <GridCell type="number">
-        {entry.totalAmount === null ? null : formatVnNumber(entry.totalAmount, 0)}
-      </GridCell>
+      <GridCell>{name}</GridCell>
+      {AMOUNT_COLUMNS.map(({ key, from }) => (
+        <GridCell key={key} className={from} type="number">
+          {formatAmount(key)}
+        </GridCell>
+      ))}
       <GridCell className={styles.fromTablet} type="status">
-        <EntryStatusBadge status={entry.status} />
+        <EntryStatusBadge status={status} />
       </GridCell>
     </GridRow>
   );
 };
 
+interface IPayrollImportEntryTableProps {
+  /** One page of them. */
+  entries: IPayrollImportEntry[];
+  /** "3 bút toán", of the whole import. */
+  totalLabel: string;
+  /** Of the whole import; `null` for who may not see what each person is paid. */
+  totals: IPayrollImportEntryAmounts | null;
+}
+
 /**
- * The entries of an import: number, day, description, debit total, status. The whole row opens
- * the entry; the number is the link the keyboard and screen readers go by. A phone leaves the day
- * out, as it is the last day of the salary month on every row, and the status, which the import
- * gives as a whole above unless one entry was amended on its own.
+ * The entries of an import (design 4.16 bước 3): number, employee, the amounts of their row of the
+ * file, status, then what they add up to, to hold against the file. The whole row opens the entry;
+ * the number is the link the keyboard and screen readers go by. A phone keeps the net pay of the
+ * amounts, a tablet the salary too.
  */
-export const PayrollImportEntryTable = ({ entries }: { entries: IPayrollImportEntry[] }) => {
-  const { t } = useTranslation('payrollImport');
+export const PayrollImportEntryTable = ({
+  entries,
+  totalLabel,
+  totals,
+}: IPayrollImportEntryTableProps) => {
+  const { t } = useTranslation(['payrollImport', 'common']);
+  const formatTotal = (amount: number | null): string =>
+    amount === null ? t('common:unnamed') : formatVnNumber(amount, 0);
 
   return (
     <DataGrid className={styles.grid}>
       <GridHead>
         <GridRow>
           <GridHeaderCell className={styles.number}>
-            {t('detail.entries.column.entryNumber')}
+            {t('payrollImport:detail.entries.column.entryNumber')}
           </GridHeaderCell>
-          <GridHeaderCell className={cn(styles.date, styles.fromTablet)}>
-            {t('detail.entries.column.date')}
-          </GridHeaderCell>
-          <GridHeaderCell>{t('detail.entries.column.description')}</GridHeaderCell>
-          <GridHeaderCell className={styles.total} type="number">
-            {t('detail.entries.column.total')}
-          </GridHeaderCell>
+          <GridHeaderCell>{t('payrollImport:detail.entries.column.employee')}</GridHeaderCell>
+          {AMOUNT_COLUMNS.map(({ key, from }) => (
+            <GridHeaderCell
+              key={key}
+              className={cn(styles.amount, styles[key], from)}
+              type="number"
+            >
+              {t(`payrollImport:detail.entries.column.${key}`)}
+            </GridHeaderCell>
+          ))}
           <GridHeaderCell className={cn(styles.status, styles.fromTablet)}>
-            {t('detail.entries.column.status')}
+            {t('payrollImport:detail.entries.column.status')}
           </GridHeaderCell>
         </GridRow>
       </GridHead>
@@ -94,6 +130,20 @@ export const PayrollImportEntryTable = ({ entries }: { entries: IPayrollImportEn
           <PayrollImportEntryRow key={entry.id} entry={entry} />
         ))}
       </GridBody>
+      {totals ? (
+        <GridFoot>
+          <GridRow className={styles.total}>
+            <GridCell>{t('payrollImport:detail.entries.total')}</GridCell>
+            <GridCell>{totalLabel}</GridCell>
+            {AMOUNT_COLUMNS.map(({ key, from }) => (
+              <GridCell key={key} className={from} type="number">
+                {formatTotal(totals[key])}
+              </GridCell>
+            ))}
+            <GridCell className={styles.fromTablet} />
+          </GridRow>
+        </GridFoot>
+      ) : null}
     </DataGrid>
   );
 };

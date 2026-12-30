@@ -1,8 +1,10 @@
+import { PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { useToast } from '@mindra-ui';
+import { useSessionQuery } from '@/features/auth';
+import { formatVnNumber, useToast } from '@mindra-ui';
 
 import { cancelPayrollImportSchema } from './form-schemas';
 import { formatSalaryMonth } from './format';
@@ -24,20 +26,28 @@ export const useCancelPayrollImportForm = (
 ) => {
   const { t } = useTranslation('payrollImport');
   const { showToast } = useToast();
+  const company = useSessionQuery().data?.activeCompany?.name ?? '';
   const mutation = useCancelPayrollImportMutation();
-  const problem = usePayrollImportActionProblem('cancel', mutation.error);
+  const problem = usePayrollImportActionProblem('cancel', mutation.error, payrollImport);
   const form = useForm<TCancelPayrollImportValues>({
     resolver: zodResolver(cancelPayrollImportSchema),
     defaultValues: { reason: '' },
   });
+  const reasonMessage = form.formState.errors.reason?.message;
 
   const submit = form.handleSubmit(({ reason }) => {
     const { id, version } = payrollImport;
     mutation.mutate(
       { id, version, reason },
       {
-        onSuccess: (cancelled) => {
-          showToast(t('action.cancel.done', { month: formatSalaryMonth(cancelled.salaryMonth) }));
+        onSuccess: ({ salaryMonth, cancelledCount }) => {
+          const done = t('action.cancel.done', {
+            count: cancelledCount,
+            total: formatVnNumber(cancelledCount, 0),
+            month: formatSalaryMonth(salaryMonth),
+            company,
+          });
+          showToast(done);
           onCancelled();
         },
       },
@@ -46,7 +56,12 @@ export const useCancelPayrollImportForm = (
 
   return {
     reasonInput: form.register('reason'),
-    reasonError: form.formState.errors.reason?.message,
+    reasonText: reasonMessage
+      ? t(reasonMessage, {
+          field: t('action.cancel.reason.label'),
+          max: formatVnNumber(PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH, 0),
+        })
+      : undefined,
     submit,
     isPending: mutation.isPending,
     problem,

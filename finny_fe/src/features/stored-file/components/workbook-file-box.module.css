@@ -12,19 +12,24 @@
   white-space: nowrap;
 }
 
-/* Design 4.16 bước 2 draws the field as a text box on the muted fill: nothing is typed in it. */
 .box {
   display: flex;
   align-items: center;
+  gap: var(--mindra-space-2);
   height: var(--mindra-input-height);
   padding-inline: var(--mindra-input-padding-x);
   border: var(--mindra-input-border-width) solid var(--mindra-input);
   border-radius: var(--mindra-input-radius);
-  background: var(--mindra-muted);
+  background: var(--mindra-background);
   color: var(--mindra-foreground);
   font-size: var(--mindra-input-font-size);
   line-height: var(--mindra-font-line-height-sm);
   cursor: pointer;
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--mindra-muted-foreground);
 }
 
 .invalid {
@@ -32,6 +37,7 @@
 }
 
 .disabled {
+  background: var(--mindra-muted);
   color: var(--mindra-muted-foreground);
   cursor: not-allowed;
 }

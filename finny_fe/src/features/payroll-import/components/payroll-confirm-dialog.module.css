@@ -5,11 +5,17 @@
   gap: var(--mindra-dialog-gap);
 }
 
-/* The sign of design 4.16 bước 8: 24px, red, above the title. */
-.warning {
-  width: var(--mindra-space-6);
-  height: var(--mindra-space-6);
-  color: var(--mindra-destructive);
+.consequences {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+}
+
+/* A file name is one long word. */
+.note {
+  margin: 0;
+  color: var(--mindra-muted-foreground);
+  overflow-wrap: anywhere;
 }
 
 /* A phone stacks the buttons, the one that goes on at the top. */

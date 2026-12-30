@@ -1,0 +1,82 @@
+import { IJournalIssue, IPayrollNumberRange, IPostedPayrollImport } from '@finny/shared';
+import { z } from 'zod';
+import type { IRefusedDraft } from './journal-batch-check.service';
+import type { IPostedDraft } from './journal-batch-posting.service';
+
+/** An entry of an import, by employee code: the order the numbers go in (QT-82 f). */
+export interface IPayrollImportEntryRef {
+  id: string;
+  employeeCode: string;
+  /** Its row of the file; `null` for an import made before v0.4.0. */
+  fileLineNo: number | null;
+}
+
+/** What a posting did, and with which numbers. */
+export type TPayrollPosting = Pick<
+  IPostedPayrollImport,
+  'postedCount' | 'entryNumbers' | 'documentNumbers'
+>;
+
+const rangeOf = (numbers: readonly string[]): IPayrollNumberRange | null => {
+  const [first] = numbers;
+  const last = numbers.at(-1);
+  return first === undefined || last === undefined ? null : { first, last };
+};
+
+/**
+ * `null` when nothing was posted. A document number typed on a draft beforehand is in no range: it
+ * does not follow the others.
+ */
+export const describePosting = (posted: readonly IPostedDraft[]): TPayrollPosting | null => {
+  const entryNumbers = rangeOf(posted.map(({ entryNumber }) => entryNumber));
+  return entryNumbers === null
+    ? null
+    : {
+        postedCount: posted.length,
+        entryNumbers,
+        documentNumbers: rangeOf(
+          posted
+            .filter(({ isDocumentNumberGiven }) => isDocumentNumberGiven)
+            .map(({ documentNumber }) => documentNumber),
+        ),
+      };
+};
+
+const rangeSchema = z.object({ first: z.string(), last: z.string() });
+const loggedPostingSchema = z.object({
+  entryCount: z.number(),
+  entryNumbers: rangeSchema,
+  documentNumbers: rangeSchema.nullish(),
+});
+
+/** The posting as the log of the import keeps it (`PayrollImportStateService.markPosted`). */
+export const readLoggedPosting = (after: unknown): TPayrollPosting | null => {
+  const { data } = loggedPostingSchema.safeParse(after);
+  return data === undefined
+    ? null
+    : {
+        postedCount: data.entryCount,
+        entryNumbers: data.entryNumbers,
+        documentNumbers: data.documentNumbers ?? null,
+      };
+};
+
+/** 5a: each issue with the draft it keeps, the employee that one pays and their row of the file. */
+export const composePayrollIssues = (
+  refused: readonly IRefusedDraft[],
+  entries: readonly IPayrollImportEntryRef[],
+): IJournalIssue[] => {
+  const refs = new Map(entries.map((entry) => [entry.id, entry]));
+  return refused.flatMap(({ id, issues }) => {
+    const ref = refs.get(id);
+    const params = {
+      employeeCode: ref?.employeeCode ?? '',
+      fileLineNo: ref?.fileLineNo ?? null,
+    };
+    return issues.map((issue) => ({
+      ...issue,
+      entryId: id,
+      params: { ...issue.params, ...params },
+    }));
+  });
+};

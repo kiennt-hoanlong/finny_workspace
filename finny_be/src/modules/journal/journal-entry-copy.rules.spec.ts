@@ -97,11 +97,14 @@ describe('isCopyAllowed (QT-77)', () => {
     ...over,
   });
 
-  it('duplicates an entry made by hand in any status', () => {
-    [Draft, Posted, Reversed, Cancelled].forEach((status) => {
-      expect(isCopyAllowed(Duplicate, source(status))).toBe(true);
-    });
-  });
+  it.each([EJournalEntryOrigin.Manual, EJournalEntryOrigin.PayrollImport])(
+    'duplicates an entry of %s in any status',
+    (origin) => {
+      [Draft, Posted, Reversed, Cancelled].forEach((status) => {
+        expect(isCopyAllowed(Duplicate, source(status, { origin }))).toBe(true);
+      });
+    },
+  );
 
   it('makes an entry again only once it was reversed or cancelled', () => {
     expect(isCopyAllowed(Redo, source(Reversed))).toBe(true);
@@ -117,12 +120,18 @@ describe('isCopyAllowed (QT-77)', () => {
     expect(isCopyAllowed(Redo, source(Posted, imported))).toBe(false);
   });
 
-  it('copies neither a reversal nor an entry of a payroll import', () => {
+  it('makes one of a payroll import again as any other (UC 4.16)', () => {
+    const { PayrollImport } = EJournalEntryOrigin;
+    expect(isCopyAllowed(Redo, source(Cancelled, { origin: PayrollImport }))).toBe(true);
+    expect(isCopyAllowed(Redo, source(Posted, { origin: PayrollImport }))).toBe(false);
+  });
+
+  it('copies neither a reversal nor an entry of a source document', () => {
     expect(isCopyAllowed(Duplicate, source(Posted, { kind: EJournalEntryKind.Reversal }))).toBe(
       false,
     );
     expect(
-      isCopyAllowed(Redo, source(Cancelled, { origin: EJournalEntryOrigin.PayrollImport })),
+      isCopyAllowed(Redo, source(Cancelled, { origin: EJournalEntryOrigin.SourceDocument })),
     ).toBe(false);
   });
 });

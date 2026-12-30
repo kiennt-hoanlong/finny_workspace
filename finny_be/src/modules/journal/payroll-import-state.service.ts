@@ -7,7 +7,12 @@ import {
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { IAuditEntry } from '../audit-log/audit-log.service';
+import { AppException } from '../../common/exceptions/app.exception';
+import { PermissionsService } from '../access-control/permissions.service';
+import { AuditLogService, IAuditEntry } from '../audit-log/audit-log.service';
+import { describeChangeActor } from '../audit-log/change-actor';
+import { valuesOf } from '../audit-log/record-history.rules';
+import { IPayrollImportEntryRef, TPayrollPosting } from './payroll-import-posting.rules';
 import { payrollImportErrors } from './payroll-import.errors';
 import { toSalaryMonth } from './payroll-import.view';
 
@@ -29,16 +34,38 @@ export interface ILockedPayrollImport {
   fileName: string;
   employeeCount: number;
   skippedCount: number;
+  /** Who posted entries of it last. */
+  postedById: string | null;
+  cancelledById: string | null;
+  cancelReason: string | null;
 }
 
-/** The import row: held while it is acted on, and moved to its next status. */
+interface ICancelledImport {
+  id: string;
+  reason: string;
+  /** The entries this very action cancelled, not those cancelled or reversed before it. */
+  cancelledEntryCount: number;
+}
+
+/**
+ * The import row: held while it is acted on, and moved to its next status.
+ *
+ * An import is posted from its first entry on. How far it is ("Đã ghi sổ một phần") is told by its
+ * drafts, counted when it is read; what else the status should follow is still to be settled (câu 7
+ * of the questions of v0.4.0).
+ */
 @Injectable()
 export class PayrollImportStateService {
+  constructor(
+    private readonly auditLog: AuditLogService,
+    private readonly permissions: PermissionsService,
+  ) {}
+
   /**
    * The row FOR UPDATE, before any of its entries is locked, then read: of two people who act on
-   * one import, the second waits here and finds what the first one did.
+   * one import, the second waits here and finds what the first one did. `null`: it is not there.
    */
-  async lock(tx: TTx, companyId: string, id: string): Promise<ILockedPayrollImport> {
+  async find(tx: TTx, companyId: string, id: string): Promise<ILockedPayrollImport | null> {
     await tx.$queryRaw`
       SELECT "id" FROM "payroll_imports"
       WHERE "id" = ${id} AND "companyId" = ${companyId}
@@ -53,39 +80,143 @@ export class PayrollImportStateService {
         storedFile: { select: { fileName: true } },
         employeeCount: true,
         skippedCount: true,
+        postedById: true,
+        cancelledById: true,
+        cancelReason: true,
       },
     });
     if (row === null) {
-      throw payrollImportErrors.notFound();
+      return null;
     }
     const { salaryMonth, storedFile, ...rest } = row;
     return { ...rest, salaryMonth: toSalaryMonth(salaryMonth), fileName: storedFile.fileName };
   }
 
+  /** As `find`, for whoever needs it to be there: one deleted since says who did it, and when. */
+  async lock(tx: TTx, companyId: string, id: string): Promise<ILockedPayrollImport> {
+    const locked = await this.find(tx, companyId, id);
+    if (locked === null) {
+      const removal = await this.findRemoval(tx, companyId, id);
+      throw removal?.refusal ?? payrollImportErrors.notFound();
+    }
+    return locked;
+  }
+
+  /** Who deleted an import that is not there (MSG-CHUNG-10); `null` when nobody of the company did. */
+  async findRemoval(
+    tx: TTx,
+    companyId: string,
+    id: string,
+  ): Promise<{ actorId: string | null; refusal: AppException } | null> {
+    const line = await this.auditLog.findLastChange(tx, {
+      objectType: EAuditObjectType.PayrollImport,
+      objectId: id,
+      companyId,
+      actions: [EAuditAction.Delete],
+    });
+    if (line === null) {
+      return null;
+    }
+    const { salaryMonth } = valuesOf(line.before);
+    const who = await describeChangeActor(line, line.occurredAt, (change) =>
+      this.permissions.findRoleOfChange(tx, change),
+    );
+    const month = typeof salaryMonth === 'string' ? salaryMonth : '';
+    return { actorId: line.actorId, refusal: payrollImportErrors.removed([month, ...who]) };
+  }
+
   /** The status first: an import someone else posted has another version too, and says why. */
-  assertDraft({ status, version }: ILockedPayrollImport, readVersion: number): void {
-    if (status !== EPayrollImportStatus.Draft) {
+  assertDraft(locked: ILockedPayrollImport, readVersion: number): void {
+    if (locked.status !== EPayrollImportStatus.Draft) {
       throw payrollImportErrors.notDraft();
     }
+    this.assertAsRead(locked, readVersion);
+  }
+
+  assertPosted(locked: ILockedPayrollImport, readVersion: number): void {
+    if (locked.status !== EPayrollImportStatus.Posted) {
+      throw payrollImportErrors.notPosted();
+    }
+    this.assertAsRead(locked, readVersion);
+  }
+
+  assertAsRead({ version }: ILockedPayrollImport, readVersion: number): void {
     if (version !== readVersion) {
       throw payrollImportErrors.stale();
     }
   }
 
-  assertPosted({ status, version }: ILockedPayrollImport, readVersion: number): void {
-    if (status !== EPayrollImportStatus.Posted) {
-      throw payrollImportErrors.notPosted();
+  /** Every entry of the import, whatever became of it. */
+  async readEntries(
+    tx: TTx,
+    companyId: string,
+    payrollImportId: string,
+  ): Promise<IPayrollImportEntryRef[]> {
+    const rows = await tx.journalEntry.findMany({
+      where: { companyId, payrollImportId },
+      orderBy: { payrollEmployee: { code: 'asc' } },
+      select: {
+        id: true,
+        payrollEmployee: { select: { code: true } },
+        payrollImportRow: { select: { lineNo: true } },
+      },
+    });
+    return rows.map(({ id, payrollEmployee, payrollImportRow }) => ({
+      id,
+      employeeCode: payrollEmployee?.code ?? '',
+      fileLineNo: payrollImportRow?.lineNo ?? null,
+    }));
+  }
+
+  /** Entries of the import went into the books, all of its drafts or some of them. */
+  async markPosted(
+    tx: TTx,
+    { companyId, actorId, at }: IPayrollImportActor,
+    { id, status, version }: Pick<ILockedPayrollImport, 'id' | 'status' | 'version'>,
+    posting: TPayrollPosting,
+  ): Promise<IAuditEntry> {
+    const moved = await tx.payrollImport.updateMany({
+      where: { id, companyId, status, version },
+      data: {
+        status: EPayrollImportStatus.Posted,
+        postedById: actorId,
+        postedAt: at,
+        version: { increment: 1 },
+      },
+    });
+    if (moved.count !== 1) {
+      throw new Error(`The locked import ${id} could not be posted`);
     }
-    if (version !== readVersion) {
-      throw payrollImportErrors.stale();
-    }
+    const { postedCount, entryNumbers, documentNumbers } = posting;
+    return {
+      action: EAuditAction.Post,
+      objectType: EAuditObjectType.PayrollImport,
+      module: EAuditModule.Fin13,
+      objectId: id,
+      companyId,
+      before: { status, version },
+      after: {
+        status: EPayrollImportStatus.Posted,
+        entryCount: postedCount,
+        entryNumbers,
+        documentNumbers,
+      },
+    };
+  }
+
+  /** One of its drafts went on its own: whoever read the import before no longer knows it. */
+  async touch(tx: TTx, companyId: string, id: string): Promise<void> {
+    await tx.payrollImport.updateMany({
+      where: { id, companyId },
+      data: { version: { increment: 1 } },
+    });
   }
 
   /** QT-82 g: the month can be imported again from here on. */
   async cancel(
     tx: TTx,
     { companyId, actorId, at }: IPayrollImportActor,
-    { id, reason, cancelledEntryCount }: ICancelledPayrollImport,
+    { id, reason, cancelledEntryCount }: ICancelledImport,
   ): Promise<IAuditEntry> {
     const moved = await tx.payrollImport.updateMany({
       where: { id, companyId, status: EPayrollImportStatus.Posted },
@@ -113,8 +244,8 @@ export class PayrollImportStateService {
 
   /**
    * Data-design 3.15: an entry of a posted import was cancelled on its own. When it was the last
-   * one in the books, the import goes with it, so that the month can be imported again. Under the
-   * lock of the books, which every such cancellation holds.
+   * one in the books and no draft is left to post, the import goes with it, so that the month can be
+   * imported again. Under the lock of the books, which every such cancellation holds.
    */
   async cancelWhenEmpty(
     tx: TTx,
@@ -125,16 +256,9 @@ export class PayrollImportStateService {
       where: {
         companyId: actor.companyId,
         payrollImportId: id,
-        status: EJournalEntryStatus.Posted,
+        status: { in: [EJournalEntryStatus.Posted, EJournalEntryStatus.Draft] },
       },
     });
     return left > 0 ? [] : [await this.cancel(tx, actor, { id, reason, cancelledEntryCount: 1 })];
   }
-}
-
-interface ICancelledPayrollImport {
-  id: string;
-  reason: string;
-  /** The entries this very action cancelled, not those cancelled or reversed before it. */
-  cancelledEntryCount: number;
 }

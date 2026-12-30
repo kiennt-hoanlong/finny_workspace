@@ -8,42 +8,42 @@ import {
   EDocumentNumberSource,
   EJournalBlockerCode,
   EJournalEntryStatus,
+  EJournalIssueCode,
   EPayrollFileIssueCode,
   EPayrollImportSkipReason,
   EPayrollImportStatus,
   EPermissionAction,
-  IJournalEntry,
-  IPayrollImport,
   IUpdateJournalEntryInput,
   PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
+import writeXlsxFile from 'write-excel-file/node';
 import { z } from 'zod';
 import { composeSystemAuditContext } from '../src/common/decorators/audit-context.decorator';
 import { toDateColumn } from '../src/database/date-column';
 import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
 import { composeEmployeeEntry } from '../src/modules/employees/employee-store';
-import { BalanceComparisonService } from '../src/modules/journal/balance-comparison.service';
 import { FileStorageService } from '../src/storage/file-storage.service';
 import { createCompany, grantRole } from './support/actors';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { IClerk, journalApi, lineOf, registerClerk, storeEvidence } from './support/journal-books';
-import { amendCheckSchema, correctionsApi, reversedSchema } from './support/journal-corrections';
+import { IClerk, journalApi, lineOf, registerClerk } from './support/journal-books';
+import { amendCheckSchema } from './support/journal-corrections';
 import {
   issuesRefusalSchema,
   journalEntryDetailSchema,
   savedJournalEntrySchema,
 } from './support/journal-schemas';
 import { holdRows, runInOrder, waitForBlocked } from './support/overlap';
+import { JULY, payrollBench } from './support/payroll-bench';
 import {
   addEmployees,
   addPayrollCatalogues,
+  cancelledPayrollImportSchema,
   composePayrollFile,
   dropPayrollCatalogues,
   IPayrollBooks,
   IPayrollCatalogues,
-  IPayrollRow,
   NV012,
   NV015,
   NV020,
@@ -61,15 +61,16 @@ import { fieldsRejectedSchema, mentionsSchema } from './support/schemas';
 const { View, Create, Update, Post, AmendPosted } = EPermissionAction;
 const { Fin13 } = EAuditModule;
 
-const JULY: readonly IPayrollRow[] = [NV012, NV015, NV020];
-
-/** FIN-13 UC 4.16, routes 8.1 to 8.9: the payroll files of the months Finny catches up on. */
+/**
+ * FIN-13 UC 4.16, routes 8.1 to 8.9: the payroll files of the months Finny catches up on. What
+ * becomes of each draft on its own: `payroll-import-drafts.e2e-spec.ts`.
+ */
 describe('Payroll imports (e2e)', () => {
   let app: ITestApp;
   let catalogues: IPayrollCatalogues;
   let books: IPayrollBooks;
+  let bench: ReturnType<typeof payrollBench>;
   let api: ReturnType<typeof payrollApi>;
-  let journal: ReturnType<typeof journalApi>;
 
   beforeAll(async () => {
     app = await startApp();
@@ -85,91 +86,21 @@ describe('Payroll imports (e2e)', () => {
   beforeEach(async () => {
     await resetDatabase(app.prisma);
     books = await openPayrollBooks(app);
-    api = payrollApi(app, books.accountant);
-    journal = journalApi(app.api, books.accountant);
+    bench = payrollBench(app, books);
+    ({ api } = bench);
   });
-
-  const importRows = async (
-    rows: readonly IPayrollRow[] = JULY,
-    month = '2025-07',
-  ): Promise<IPayrollImport> => {
-    const reply = await api.create(rows, { month });
-    if (reply.status !== 201) {
-      throw new Error(`the import answered ${reply.status}: ${JSON.stringify(reply.body)}`);
-    }
-    return payrollImportSchema.parse(reply.data);
-  };
-
-  const postImport = async ({ id, version }: IPayrollImport) => {
-    const reply = await api.post(id, version);
-    if (reply.status !== 200) {
-      throw new Error(`the posting answered ${reply.status}: ${JSON.stringify(reply.body)}`);
-    }
-    return postedPayrollImportSchema.parse(reply.data);
-  };
-
-  const readImport = async (id: string) =>
-    payrollImportDetailSchema.parse((await api.read(id)).data);
-
-  const entriesOf = async (id: string) =>
-    payrollImportEntrySchema.array().parse((await api.entries(id)).data);
-
-  const entryDetail = async (id: string) =>
-    journalEntryDetailSchema.parse((await journal.read(id)).data);
-
-  /** The first entry of the import, by employee code: the one of NV012. */
-  const firstEntryId = async (importId: string): Promise<string> => {
-    const [first] = await entriesOf(importId);
-    if (first === undefined) throw new Error('the import has no entry');
-    return first.id;
-  };
-
-  const accountOf = (code: string) => {
-    const account = books.accounts.get(code);
-    if (account === undefined) throw new Error(`no account ${code}`);
-    return account;
-  };
-
-  /** What the books say an account has moved by, credit less debit. */
-  const creditOf = async (code: string): Promise<number> => {
-    const { _sum } = await app.prisma.accountBalance.aggregate({
-      where: { companyId: books.company.id, accountId: accountOf(code).id },
-      _sum: { debit: true, credit: true },
-    });
-    return (_sum.credit?.toNumber() ?? 0) - (_sum.debit?.toNumber() ?? 0);
-  };
-
-  /** Every balance the ledger does not confirm. */
-  const compareBalances = () =>
-    app.prisma.$transaction((tx) =>
-      app
-        .get(BalanceComparisonService)
-        .compare(tx, { companyId: books.company.id, day: '2025-08-31' }),
-    );
-
-  const auditsOf = (objectType: EAuditObjectType, action: EAuditAction) =>
-    app.prisma.auditLog.findMany({ where: { objectType, action }, orderBy: { seq: 'asc' } });
-
-  const lockJuly = () =>
-    app.prisma.accountingPeriod.update({
-      where: { id: books.july.id },
-      data: { status: 'LOCKED' },
-    });
-
-  const corrections = () => correctionsApi(app.api, books.accountant);
-
-  const lockAccount = (code: string) =>
-    app.prisma.account.update({ where: { id: accountOf(code).id }, data: { status: 'INACTIVE' } });
 
   describe('P5-S1: from the file to the books', () => {
     it('makes a draft per employee, then posts them all with consecutive numbers', async () => {
-      const draft = await importRows([NV020, NV012, NV015]);
+      const draft = await bench.importRows([NV020, NV012, NV015]);
       expect(draft).toMatchObject({
         salaryMonth: '2025-07',
         fileName: 'luong-07-2025.xlsx',
         createdBy: { id: books.accountant.userId },
         employeeCount: 3,
         skippedCount: 0,
+        entryCount: 3,
+        draftCount: 3,
         status: EPayrollImportStatus.Draft,
         totalAmount: 65_100_000,
         payrollMasked: false,
@@ -177,17 +108,25 @@ describe('Payroll imports (e2e)', () => {
       });
 
       // By employee code, whatever the order of the file.
-      const drafts = await entriesOf(draft.id);
+      const drafts = await bench.entriesOf(draft.id);
       expect(drafts.map(({ employee }) => employee?.code)).toEqual(['NV012', 'NV015', 'NV020']);
       expect(drafts[0]).toMatchObject({
+        lineNo: 3,
         entryNumber: null,
         postingDate: '2025-07-31',
         status: EJournalEntryStatus.Draft,
-        description: 'Lương tháng 07/2025 NV012',
+        description: 'Lương tháng 07/2025',
+        amounts: {
+          salary: 20_000_000,
+          allowance: 2_000_000,
+          employeeInsurance: 2_100_000,
+          personalIncomeTax: 120_000,
+          netPay: 19_780_000,
+        },
         totalAmount: 28_920_000,
       });
 
-      const nv012 = await entryDetail(await firstEntryId(draft.id));
+      const nv012 = await bench.entryDetail(await bench.firstEntryId(draft.id));
       expect(
         nv012.lines.map(({ account, debit, credit, employee, department, expenseItem }) => [
           account.code,
@@ -220,13 +159,21 @@ describe('Payroll imports (e2e)', () => {
         missingAttachmentReasons: [],
       });
 
-      const posted = await postImport(draft);
+      const posted = await bench.postImport(draft);
       expect(posted).toMatchObject({
-        payrollImport: { status: EPayrollImportStatus.Posted, version: 1 },
+        payrollImport: {
+          status: EPayrollImportStatus.Posted,
+          version: 1,
+          entryCount: 3,
+          draftCount: 0,
+        },
+        postedCount: 3,
         entryNumbers: { first: 'BT-2025-00001', last: 'BT-2025-00003' },
+        documentNumbers: { first: 'PKT-2025-00001', last: 'PKT-2025-00003' },
+        issues: [],
       });
       expect(
-        (await entriesOf(draft.id)).map(({ employee, entryNumber }) => [
+        (await bench.entriesOf(draft.id)).map(({ employee, entryNumber }) => [
           employee?.code,
           entryNumber,
         ]),
@@ -235,26 +182,34 @@ describe('Payroll imports (e2e)', () => {
         ['NV015', 'BT-2025-00002'],
         ['NV020', 'BT-2025-00003'],
       ]);
-      expect(await creditOf('3341')).toBe(43_945_000);
-      expect(await creditOf('3335')).toBe(120_000);
-      expect(await entryDetail(nv012.id)).toMatchObject({
+      expect(await bench.creditOf('3341')).toBe(43_945_000);
+      expect(await bench.creditOf('3335')).toBe(120_000);
+      expect(await bench.entryDetail(nv012.id)).toMatchObject({
         documentNumber: 'PKT-2025-00001',
         postedBy: { id: books.accountant.userId },
         missingAttachmentReasons: [],
       });
-      expect(await readImport(draft.id)).toMatchObject({
+      expect(await bench.readImport(draft.id)).toMatchObject({
         columnTotals: { salary: 47_000_000, netPay: 43_945_000, unionFee: 940_000 },
+        entryTotals: {
+          salary: 47_000_000,
+          allowance: 2_000_000,
+          employeeInsurance: 4_935_000,
+          personalIncomeTax: 120_000,
+          netPay: 43_945_000,
+        },
         skipped: [],
+        marks: [],
         postedBy: { id: books.accountant.userId },
         cancelledAt: null,
       });
     });
 
     it('leaves the checksum a check of the books finds again, and one audit line an entry', async () => {
-      const { id } = await importRows();
-      await postImport(await readImport(id));
+      const { id } = await bench.importRows();
+      await bench.postImport(await bench.readImport(id));
 
-      const audits = await auditsOf(EAuditObjectType.JournalEntry, EAuditAction.Post);
+      const audits = await bench.auditsOf(EAuditObjectType.JournalEntry, EAuditAction.Post);
       expect(audits.map(({ after }) => after)).toEqual([
         expect.objectContaining({
           entryNumber: 'BT-2025-00001',
@@ -268,11 +223,16 @@ describe('Payroll imports (e2e)', () => {
       ]);
       // Nobody's pay is in the log: it holds no figure, only texts.
       expect(JSON.stringify(audits.map(({ after }) => after))).not.toMatch(/:\d/);
-      const [importAudit] = await auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Post);
+      const [importAudit] = await bench.auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Post);
       expect(importAudit).toMatchObject({
         objectId: id,
         module: Fin13,
-        after: { entryCount: 3, entryNumbers: { first: 'BT-2025-00001', last: 'BT-2025-00003' } },
+        after: {
+          status: EPayrollImportStatus.Posted,
+          entryCount: 3,
+          entryNumbers: { first: 'BT-2025-00001', last: 'BT-2025-00003' },
+          documentNumbers: { first: 'PKT-2025-00001', last: 'PKT-2025-00003' },
+        },
       });
 
       // The nightly check finds each checksum as it was written, and every balance added up.
@@ -282,15 +242,15 @@ describe('Payroll imports (e2e)', () => {
       });
       expect(run).toMatchObject({ status: 'DONE', entriesChecked: 3 });
       expect(await app.prisma.ledgerIntegrityFinding.count()).toBe(0);
-      expect(await compareBalances()).toEqual([]);
+      expect(await bench.compareBalances()).toEqual([]);
     });
 
     it('writes the advance and the other deduction to 141 and 1388 with the employee', async () => {
-      const { id } = await importRows([
+      const { id } = await bench.importRows([
         { ...NV012, advance: 1_000_000, otherDeduction: 200_000, netPay: 18_580_000 },
       ]);
-      await postImport(await readImport(id));
-      const { lines } = await entryDetail(await firstEntryId(id));
+      await bench.postImport(await bench.readImport(id));
+      const { lines } = await bench.entryDetail(await bench.firstEntryId(id));
       expect(
         lines
           .filter(({ account }) => ['141', '1388'].includes(account.code))
@@ -299,10 +259,10 @@ describe('Payroll imports (e2e)', () => {
         ['141', 1_000_000, 'NV012'],
         ['1388', 200_000, 'NV012'],
       ]);
-      expect(await creditOf('3341')).toBe(18_580_000);
+      expect(await bench.creditOf('3341')).toBe(18_580_000);
       // QT-12 a: 1388 names the employee where it has no partner, so its balance is that person's.
       const owed = await app.prisma.accountPartyBalance.findMany({
-        where: { accountId: { in: [accountOf('141').id, accountOf('1388').id] } },
+        where: { accountId: { in: [bench.accountOf('141').id, bench.accountOf('1388').id] } },
         select: { credit: true, partnerId: true, employee: { select: { code: true } } },
         orderBy: { credit: 'asc' },
       });
@@ -310,19 +270,19 @@ describe('Payroll imports (e2e)', () => {
         { partnerId: null, employee: { code: 'NV012' }, credit: 200_000 },
         { partnerId: null, employee: { code: 'NV012' }, credit: 1_000_000 },
       ]);
-      expect(await compareBalances()).toEqual([]);
+      expect(await bench.compareBalances()).toEqual([]);
     });
 
     it('leaves the employee off a deduction whose account keeps nobody (BA-Q-093)', async () => {
       await app.prisma.account.update({
-        where: { id: accountOf('141').id },
+        where: { id: bench.accountOf('141').id },
         data: { requiresEmployee: false, tracksPartner: false },
       });
-      const { id } = await importRows([
+      const { id } = await bench.importRows([
         { ...NV012, advance: 1_000_000, otherDeduction: 200_000, netPay: 18_580_000 },
       ]);
-      await postImport(await readImport(id));
-      const { lines } = await entryDetail(await firstEntryId(id));
+      await bench.postImport(await bench.readImport(id));
+      const { lines } = await bench.entryDetail(await bench.firstEntryId(id));
       const employeesOn = (code: string) =>
         lines
           .filter(({ account }) => account.code === code)
@@ -331,20 +291,22 @@ describe('Payroll imports (e2e)', () => {
       expect(employeesOn('1388')).toEqual(['NV012']);
       expect(new Set(employeesOn('3341'))).toEqual(new Set(['NV012']));
       // The books still take the amount: only the balance by person goes without it.
-      expect(await creditOf('141')).toBe(1_000_000);
+      expect(await bench.creditOf('141')).toBe(1_000_000);
       const keptByPerson = await app.prisma.accountPartyBalance.count({
-        where: { accountId: accountOf('141').id },
+        where: { accountId: bench.accountOf('141').id },
       });
       expect(keptByPerson).toBe(0);
-      expect(await compareBalances()).toEqual([]);
+      expect(await bench.compareBalances()).toEqual([]);
     });
 
     it('counts the document numbers on from the last import of the year', async () => {
-      await postImport(await importRows());
+      await bench.postImport(await bench.importRows());
       const august = JULY.map((row) => ({ ...row, month: '08/2025' }));
-      const { payrollImport, entryNumbers } = await postImport(await importRows(august, '2025-08'));
+      const { payrollImport, entryNumbers } = await bench.postImport(
+        await bench.importRows(august, '2025-08'),
+      );
       expect(entryNumbers).toEqual({ first: 'BT-2025-00004', last: 'BT-2025-00006' });
-      expect(await entryDetail(await firstEntryId(payrollImport.id))).toMatchObject({
+      expect(await bench.entryDetail(await bench.firstEntryId(payrollImport.id))).toMatchObject({
         documentNumber: 'PKT-2025-00004',
         postingDate: '2025-08-31',
       });
@@ -358,7 +320,7 @@ describe('Payroll imports (e2e)', () => {
     });
 
     it('counts the imports on the overview', async () => {
-      await importRows();
+      await bench.importRows();
       const overview = await app.api.get('/accounting/overview', {
         token: books.accountant.token,
         companyId: books.company.id,
@@ -375,7 +337,7 @@ describe('Payroll imports (e2e)', () => {
       const reply = await api.upload(template);
       expect(reply.status).toBe(422);
       expect(payrollFileRefusalSchema.parse(reply.body).details).toEqual([
-        { code: EPayrollFileIssueCode.NothingToImport },
+        { code: EPayrollFileIssueCode.NoRows },
       ]);
     });
 
@@ -392,7 +354,7 @@ describe('Payroll imports (e2e)', () => {
       const response = await payrollApi(app, poster).download(`${id}/file`);
       expect(response.status).toBe(200);
       expect(Buffer.from(await response.arrayBuffer()).equals(bytes)).toBe(true);
-      expect(await auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Export)).toEqual([
+      expect(await bench.auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Export)).toEqual([
         expect.objectContaining({ objectId: id, actorId: poster.userId }),
       ]);
 
@@ -408,49 +370,45 @@ describe('Payroll imports (e2e)', () => {
       expect(await app.prisma.storedFile.count()).toBe(0);
     };
 
-    it('names everything wrong in every row and saves nothing', async () => {
-      const reply = await api.create([
-        { ...NV012, month: '06/2025', netPay: 1 },
-        { ...NV012, salary: 'hai mươi triệu', account: '334' },
-        { ...NV015, department: null },
-        { ...NV020, department: 'XX' },
-      ]);
-      expect([reply.status, reply.code]).toEqual([422, EApiErrorCode.PayrollImportFileInvalid]);
-      expect(
-        payrollFileRefusalSchema
-          .parse(reply.body)
-          .details.map(({ code, lineNo, field }) => [code, lineNo, field]),
-      ).toEqual([
-        [EPayrollFileIssueCode.MonthMismatch, 2, 'salaryMonth'],
-        [EPayrollFileIssueCode.NetPayMismatch, 2, 'netPay'],
-        [EPayrollFileIssueCode.EmployeeDuplicate, 3, 'employeeCode'],
-        [EPayrollFileIssueCode.AmountInvalid, 3, 'salary'],
-        [EPayrollFileIssueCode.ExpenseAccountInvalid, 3, 'expenseAccount'],
-        [EPayrollFileIssueCode.DepartmentRequired, 4, 'department'],
-        [EPayrollFileIssueCode.DepartmentInvalid, 5, 'department'],
-      ]);
+    it.each([
+      [
+        'no workbook',
+        'luong.xlsx',
+        Buffer.from('not a workbook'),
+        400,
+        EApiErrorCode.UploadFileInvalid,
+      ],
+      ['an empty file', 'luong.xlsx', Buffer.alloc(0), 400, EApiErrorCode.UploadFileInvalid],
+      [
+        'an old Excel file',
+        'luong.xls',
+        Buffer.from('x'),
+        400,
+        EApiErrorCode.UploadFileTypeNotAllowed,
+      ],
+      [
+        'a file over 5 MB',
+        'luong.xlsx',
+        Buffer.alloc(5 * 1024 * 1024 + 1),
+        413,
+        EApiErrorCode.UploadFileTooLarge,
+      ],
+    ])('takes nothing of %s (2a)', async (_case, fileName, bytes, status, code) => {
+      const reply = await api.upload(bytes, { fileName });
+      expect([reply.status, reply.code]).toEqual([status, code]);
       await expectNothingSaved();
     });
 
-    it('takes a locked expense account for no account', async () => {
-      await lockAccount('6421');
-      const reply = await api.create([NV012]);
-      expect(payrollFileRefusalSchema.parse(reply.body).details).toEqual([
-        expect.objectContaining({ code: EPayrollFileIssueCode.ExpenseAccountInvalid, lineNo: 2 }),
-      ]);
-    });
-
-    it('refuses what is not the template, and a file over 5 MB, the same way', async () => {
-      const mismatch = [{ code: EPayrollFileIssueCode.TemplateMismatch }];
-      for (const bytes of [
-        Buffer.from('not a workbook'),
-        Buffer.alloc(0),
-        Buffer.alloc(5 * 1024 * 1024 + 1),
-      ]) {
-        const reply = await api.upload(bytes);
-        expect(reply.status).toBe(422);
-        expect(payrollFileRefusalSchema.parse(reply.body).details).toEqual(mismatch);
-      }
+    it('names the columns a workbook lacks, and takes nothing of it (2a)', async () => {
+      const bytes = await writeXlsxFile([
+        { sheet: 'Lương', data: [[{ value: 'Mã nhân viên' }], [{ value: 'NV012' }]] },
+      ]).toBuffer();
+      const reply = await api.upload(bytes);
+      expect([reply.status, reply.code]).toEqual([422, EApiErrorCode.PayrollImportFileInvalid]);
+      const [issue, ...others] = payrollFileRefusalSchema.parse(reply.body).details;
+      expect(issue?.code).toBe(EPayrollFileIssueCode.ColumnsMissing);
+      expect(issue?.params?.columns).toHaveLength(16);
+      expect(others).toEqual([]);
       await expectNothingSaved();
     });
 
@@ -473,53 +431,148 @@ describe('Payroll imports (e2e)', () => {
     });
 
     it('refuses a locked month before it reads the file (2h)', async () => {
-      await lockJuly();
+      await bench.lockJuly();
       const reply = await api.create(JULY);
       expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.PeriodLocked]);
       await expectNothingSaved();
     });
 
-    it('leaves out who has no record or was gone, and says who (M-23)', async () => {
+    it('refuses a month no fiscal year of the company has (2h)', async () => {
+      const reply = await api.create(JULY, { month: '2026-03' });
+      expect([reply.status, reply.code]).toEqual([
+        422,
+        EApiErrorCode.PayrollImportMonthWithoutPeriod,
+      ]);
+      expect(mentionsSchema.parse(reply.body).mentions).toEqual(['2026-03']);
+      await expectNothingSaved();
+    });
+  });
+
+  describe('a row that cannot be booked (QT-82 d)', () => {
+    it('leaves its employee out, says everything wrong with it, and takes the others in', async () => {
+      const { id, ...counts } = await bench.importRows([
+        { ...NV012, code: 'NV099', month: '06/2025', netPay: 1 },
+        NV012,
+        { ...NV015, salary: 'hai mươi triệu', account: '334' },
+        NV020,
+        NV020,
+      ]);
+      expect(counts).toMatchObject({
+        employeeCount: 1,
+        // NV020 is there twice, and counts once.
+        skippedCount: 3,
+        entryCount: 1,
+        totalAmount: 28_920_000,
+      });
+      const { skipped, columnTotals } = await bench.readImport(id);
+      expect(
+        skipped.map(({ lineNo, employeeCode, jobTitle, reasons }) => [
+          lineNo,
+          employeeCode,
+          jobTitle,
+          reasons.map(({ code, field }) => [code, field]),
+        ]),
+      ).toEqual([
+        [
+          2,
+          'NV099',
+          null,
+          [
+            [EPayrollImportSkipReason.EmployeeNotFound, 'employeeCode'],
+            [EPayrollImportSkipReason.MonthMismatch, 'salaryMonth'],
+            [EPayrollImportSkipReason.NetPayMismatch, 'netPay'],
+          ],
+        ],
+        [
+          4,
+          'NV015',
+          'Kế toán viên',
+          [
+            [EPayrollImportSkipReason.AmountInvalid, 'salary'],
+            [EPayrollImportSkipReason.ExpenseAccountInvalid, 'expenseAccount'],
+          ],
+        ],
+        [
+          5,
+          'NV020',
+          'Kế toán viên',
+          [[EPayrollImportSkipReason.EmployeeDuplicate, 'employeeCode']],
+        ],
+        [
+          6,
+          'NV020',
+          'Kế toán viên',
+          [[EPayrollImportSkipReason.EmployeeDuplicate, 'employeeCode']],
+        ],
+      ]);
+      expect(columnTotals?.salary).toBe(20_000_000);
+      expect(await bench.auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Create)).toEqual([
+        expect.objectContaining({
+          after: {
+            salaryMonth: '2025-07',
+            status: EPayrollImportStatus.Draft,
+            fileName: 'luong-07-2025.xlsx',
+            employeeCount: 1,
+            skippedCount: 3,
+          },
+        }),
+      ]);
+    });
+
+    it('takes a locked expense account for no account', async () => {
+      await bench.lockAccount('6421');
+      const { id, employeeCount } = await bench.importRows([NV012, { ...NV015, account: '6411' }]);
+      expect(employeeCount).toBe(1);
+      expect((await bench.readImport(id)).skipped).toEqual([
+        expect.objectContaining({
+          lineNo: 2,
+          reasons: [
+            {
+              code: EPayrollImportSkipReason.ExpenseAccountInvalid,
+              field: 'expenseAccount',
+              params: { accountCode: '6421' },
+            },
+          ],
+        }),
+      ]);
+    });
+
+    it('takes in the pay of somebody who left before the month', async () => {
       await app.prisma.employee.update({
         where: { companyId_code: { companyId: books.company.id, code: 'NV020' } },
         data: { resignationDate: toDateColumn('2025-06-30'), status: 'RESIGNED' },
       });
-      const { id, employeeCount, skippedCount, totalAmount } = await importRows([
-        NV012,
-        { ...NV015, code: 'NV099' },
-        NV020,
-      ]);
-      expect({ employeeCount, skippedCount, totalAmount }).toEqual({
-        employeeCount: 1,
-        skippedCount: 2,
-        totalAmount: 28_920_000,
+      const draft = await bench.importRows();
+      expect(draft).toMatchObject({ employeeCount: 3, skippedCount: 0 });
+      expect((await bench.postImport(draft)).postedCount).toBe(3);
+    });
+
+    it('keeps an import that takes nobody in, which holds no month, for its rows to be read', async () => {
+      const { id, version, ...nobody } = await bench.importRows([{ ...NV012, code: 'NV099' }]);
+      expect(nobody).toMatchObject({
+        employeeCount: 0,
+        skippedCount: 1,
+        entryCount: 0,
+        draftCount: 0,
+        totalAmount: 0,
       });
-      const { skipped, columnTotals } = await readImport(id);
-      expect(skipped).toEqual([
-        {
-          lineNo: 3,
-          employeeCode: 'NV099',
-          jobTitle: null,
-          reason: EPayrollImportSkipReason.EmployeeNotFound,
-        },
-        {
-          lineNo: 4,
-          employeeCode: 'NV020',
-          jobTitle: 'Kế toán viên',
-          reason: EPayrollImportSkipReason.EmployeeResigned,
-        },
-      ]);
-      expect(columnTotals?.salary).toBe(20_000_000);
+      expect((await bench.readImport(id)).columnTotals?.salary).toBe(0);
+      expect((await api.post(id, version)).code).toBe(EApiErrorCode.PayrollImportNotDraft);
+
+      const good = await bench.importRows();
+      expect(good.employeeCount).toBe(3);
+      expect((await api.remove(id, version)).status).toBe(204);
+      expect((await bench.readImport(good.id)).entryCount).toBe(3);
     });
   });
 
   describe('one import a month (2i)', () => {
     it('refuses a second one while the first is a draft or posted', async () => {
-      const first = await importRows();
+      const first = await bench.importRows();
       const again = await api.create([NV012]);
       expect([again.status, again.code]).toEqual([409, EApiErrorCode.PayrollImportMonthTaken]);
       expect(mentionsSchema.parse(again.body).mentions).toEqual([first.id]);
-      await postImport(first);
+      await bench.postImport(first);
       expect((await api.create([NV012])).code).toBe(EApiErrorCode.PayrollImportMonthTaken);
       expect(await app.prisma.storedFile.count()).toBe(1);
     });
@@ -578,48 +631,28 @@ describe('Payroll imports (e2e)', () => {
       const expenseItemId = detail.lines.find(({ expenseItem }) => expenseItem !== null)
         ?.expenseItem?.id;
       return {
-        version: detail.version,
-        postingDate: detail.postingDate,
-        documentDate: detail.documentDate,
-        documentTypeId: detail.documentType?.id ?? null,
-        documentNumberSource: detail.documentNumberSource,
-        documentNumber: detail.documentNumber,
-        expectedDocumentNumber: null,
-        description: detail.description,
-        currencyCode: detail.currencyCode,
-        templateId: null,
-        inputMode: detail.inputMode,
+        ...bench.formOf(detail),
         lines: [
           lineOf(
-            accountOf('6421'),
+            bench.accountOf('6421'),
             { debit: 15_000_000 },
             { departmentId: books.departmentId, expenseItemId: expenseItemId ?? null },
           ),
-          lineOf(accountOf('3341'), { credit: 15_000_000 }, { employeeId: employeeId ?? null }),
+          lineOf(
+            bench.accountOf('3341'),
+            { credit: 15_000_000 },
+            { employeeId: employeeId ?? null },
+          ),
         ],
-        attachments: [],
-        cashFlowOverrides: [],
         ...over,
       };
     };
 
-    it('are not posted nor deleted one by one, but may be corrected', async () => {
-      const { id } = await importRows();
-      const entryId = await firstEntryId(id);
-      const { version } = await entryDetail(entryId);
-      expect((await journal.post(entryId, version)).code).toBe(
-        EApiErrorCode.JournalEntryInPayrollImport,
-      );
-      expect((await journal.remove(entryId, version)).code).toBe(
-        EApiErrorCode.JournalEntryInPayrollImport,
-      );
-    });
-
     it('keep the document number typed on one, the others numbered around it', async () => {
-      const { id } = await importRows();
-      const [, second] = await entriesOf(id);
-      const detail = await entryDetail(second?.id ?? '');
-      const saved = await journal.update(
+      const { id } = await bench.importRows();
+      const [, second] = await bench.entriesOf(id);
+      const detail = await bench.entryDetail(second?.id ?? '');
+      const saved = await bench.journal.update(
         detail.id,
         correctionOf(detail, {
           documentNumberSource: EDocumentNumberSource.Manual,
@@ -628,9 +661,9 @@ describe('Payroll imports (e2e)', () => {
       );
       expect(saved.status).toBe(200);
       expect(savedJournalEntrySchema.parse(saved.data).entry.totalAmount).toBe(15_000_000);
-      expect((await readImport(id)).totalAmount).toBe(28_920_000 + 15_000_000 + 16_080_000);
+      expect((await bench.readImport(id)).totalAmount).toBe(28_920_000 + 15_000_000 + 16_080_000);
 
-      await postImport(await readImport(id));
+      await bench.postImport(await bench.readImport(id));
       const numbers = await app.prisma.journalEntry.findMany({
         where: { payrollImportId: id },
         orderBy: { entryNumberSeq: 'asc' },
@@ -641,7 +674,7 @@ describe('Payroll imports (e2e)', () => {
         'PKT-2025-00002',
         'PKT-2025-00003',
       ]);
-      const audits = await auditsOf(EAuditObjectType.JournalEntry, EAuditAction.Post);
+      const audits = await bench.auditsOf(EAuditObjectType.JournalEntry, EAuditAction.Post);
       expect(audits.map(({ after }) => after)).toEqual([
         expect.objectContaining({ manualDocumentNumber: null }),
         expect.objectContaining({
@@ -655,8 +688,8 @@ describe('Payroll imports (e2e)', () => {
     });
 
     it('answer a correction sent again as the first, without the pay for who may not see it', async () => {
-      const { id } = await importRows();
-      const detail = await entryDetail(await firstEntryId(id));
+      const { id } = await bench.importRows();
+      const detail = await bench.entryDetail(await bench.firstEntryId(id));
       const correct = async (clerk: IClerk, version: number) => {
         const reply = await journalApi(app.api, clerk).update(
           detail.id,
@@ -681,56 +714,91 @@ describe('Payroll imports (e2e)', () => {
   });
 
   describe('posting (8.6)', () => {
-    it('posts nothing when one entry cannot be, and names the entries', async () => {
-      const draft = await importRows();
-      await lockAccount('3335');
+    it('is refused when no draft can be posted, and spends no number', async () => {
+      const draft = await bench.importRows();
+      await bench.lockAccount('3341');
       const reply = await api.post(draft.id, draft.version);
       expect([reply.status, reply.code]).toEqual([422, EApiErrorCode.PayrollImportPostBlocked]);
       const { details } = issuesRefusalSchema.parse(reply.body);
-      expect(details).toEqual([
-        expect.objectContaining({
-          entryId: await firstEntryId(draft.id),
-          params: expect.objectContaining({ employeeCode: 'NV012' }) as unknown,
-        }),
-      ]);
-      expect(await app.prisma.journalEntry.count({ where: { status: 'POSTED' } })).toBe(0);
-      expect(await creditOf('3341')).toBe(0);
+      const entries = await bench.entriesOf(draft.id);
+      expect(new Set(details.map(({ entryId }) => entryId))).toEqual(
+        new Set(entries.map(({ id }) => id)),
+      );
+      expect(details[0]?.params).toMatchObject({ employeeCode: 'NV012', fileLineNo: 2 });
+      expect(await bench.readImport(draft.id)).toMatchObject({
+        status: EPayrollImportStatus.Draft,
+        version: draft.version,
+        draftCount: 3,
+      });
+      expect(await bench.creditOf('3341')).toBe(0);
 
-      // No number was spent on it.
       await app.prisma.account.update({
-        where: { id: accountOf('3335').id },
+        where: { id: bench.accountOf('3341').id },
         data: { status: 'ACTIVE' },
       });
-      expect((await postImport(draft)).entryNumbers.first).toBe('BT-2025-00001');
+      expect((await bench.postImport(draft)).entryNumbers.first).toBe('BT-2025-00001');
     });
 
-    it('refuses a period locked since the import', async () => {
-      const draft = await importRows();
-      await lockJuly();
+    it('says of each draft that its period was locked since the import (QT-02)', async () => {
+      const draft = await bench.importRows();
+      await bench.lockJuly();
       const reply = await api.post(draft.id, draft.version);
-      expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.PeriodLocked]);
+      expect([reply.status, reply.code]).toEqual([422, EApiErrorCode.PayrollImportPostBlocked]);
+      expect(
+        issuesRefusalSchema
+          .parse(reply.body)
+          .details.map(({ code, params }) => [code, params?.employeeCode]),
+      ).toEqual([
+        [EJournalIssueCode.PeriodNotOpen, 'NV012'],
+        [EJournalIssueCode.PeriodNotOpen, 'NV015'],
+        [EJournalIssueCode.PeriodNotOpen, 'NV020'],
+      ]);
     });
 
-    it('posts once when two people press the button together', async () => {
-      const draft = await importRows();
+    const holdImport = (id: string) => (tx: Prisma.TransactionClient) =>
+      tx.$queryRaw`SELECT 1 FROM "payroll_imports" WHERE "id" = ${id} FOR UPDATE`;
+
+    it('posts once when two people press the button together (5c)', async () => {
+      const draft = await bench.importRows();
+      const colleague = payrollApi(
+        app,
+        await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [View, Post]),
+      );
       const [first, second] = await runInOrder(
         app,
-        (tx) => tx.$queryRaw`SELECT 1 FROM "payroll_imports" WHERE "id" = ${draft.id} FOR UPDATE`,
+        holdImport(draft.id),
+        () => api.post(draft.id, draft.version),
+        () => colleague.post(draft.id, draft.version),
+      );
+      expect(first.status).toBe(200);
+      expect([second.status, second.code]).toEqual([409, EApiErrorCode.PayrollImportNotDraft]);
+      expect(await bench.creditOf('3341')).toBe(43_945_000);
+    });
+
+    it('answers the same to the same press sent again, at once or later', async () => {
+      const draft = await bench.importRows();
+      const [first, second] = await runInOrder(
+        app,
+        holdImport(draft.id),
         () => api.post(draft.id, draft.version),
         () => api.post(draft.id, draft.version),
       );
       expect(first.status).toBe(200);
-      expect([second.status, second.code]).toEqual([409, EApiErrorCode.PayrollImportNotDraft]);
-      expect(await creditOf('3341')).toBe(43_945_000);
+      const answer = postedPayrollImportSchema.parse(first.data);
+      expect(answer.postedCount).toBe(3);
+      expect(postedPayrollImportSchema.parse(second.data)).toEqual(answer);
+      expect(postedPayrollImportSchema.parse((await api.post(draft.id, 0)).data)).toEqual(answer);
+      expect(await bench.creditOf('3341')).toBe(43_945_000);
+      expect(await bench.auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Post)).toHaveLength(
+        1,
+      );
     });
 
     it('takes turns with someone deleting the import', async () => {
-      const draft = await importRows();
-      const hold = (tx: Prisma.TransactionClient) =>
-        tx.$queryRaw`SELECT 1 FROM "payroll_imports" WHERE "id" = ${draft.id} FOR UPDATE`;
+      const draft = await bench.importRows();
       const [posted, removed] = await runInOrder(
         app,
-        hold,
+        holdImport(draft.id),
         () => api.post(draft.id, draft.version),
         () => api.remove(draft.id, draft.version),
       );
@@ -740,7 +808,7 @@ describe('Payroll imports (e2e)', () => {
     });
 
     it('refuses a version read before', async () => {
-      const draft = await importRows();
+      const draft = await bench.importRows();
       const reply = await api.post(draft.id, draft.version + 1);
       expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.PayrollImportStale]);
     });
@@ -755,10 +823,12 @@ describe('Payroll imports (e2e)', () => {
         { companyId: books.company.id, departmentId: books.departmentId },
         codes,
       );
-      const draft = await importRows([...codes].reverse().map((code) => ({ ...NV012, code })));
+      const draft = await bench.importRows(
+        [...codes].reverse().map((code) => ({ ...NV012, code })),
+      );
       expect(draft.employeeCount).toBe(5_000);
 
-      const { entryNumbers } = await postImport(draft);
+      const { entryNumbers } = await bench.postImport(draft);
       expect(entryNumbers).toEqual({ first: 'BT-2025-00001', last: 'BT-2025-05000' });
       const posted = await app.prisma.journalEntry.findMany({
         where: { payrollImportId: draft.id, status: 'POSTED' },
@@ -767,17 +837,17 @@ describe('Payroll imports (e2e)', () => {
       });
       expect(posted.map(({ payrollEmployee }) => payrollEmployee?.code)).toEqual(codes);
       expect(posted.at(-1)?.documentNumber).toBe('PKT-2025-05000');
-      expect(await creditOf('3341')).toBe(5_000 * NV012.netPay);
+      expect(await bench.creditOf('3341')).toBe(5_000 * NV012.netPay);
 
       const cancelled = await api.cancel(draft.id, { version: 1, reason: 'Nhầm tệp' });
       expect(cancelled.status).toBe(200);
-      expect(await creditOf('3341')).toBe(0);
+      expect(await bench.creditOf('3341')).toBe(0);
     }, 180_000);
   });
 
   describe('deleting an import not posted (8.7)', () => {
     it('deletes its drafts and keeps the file, which a document once held must be', async () => {
-      const { id, version } = await importRows();
+      const { id, version } = await bench.importRows();
       expect((await api.remove(id, version)).status).toBe(204);
       expect(await app.prisma.payrollImport.count()).toBe(0);
       expect(await app.prisma.journalEntry.count()).toBe(0);
@@ -785,17 +855,51 @@ describe('Payroll imports (e2e)', () => {
       expect(file?.attachedAt).not.toBeNull();
       const kept = await app.get(FileStorageService).read(file?.storageKey ?? '');
       expect(kept.length).toBeGreaterThan(0);
-      expect(await auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Delete)).toEqual([
+      expect(await bench.auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Delete)).toEqual([
         expect.objectContaining({ objectId: id }),
       ]);
+      // Each draft has a line of its own.
+      expect(await bench.auditsOf(EAuditObjectType.JournalEntry, EAuditAction.Delete)).toHaveLength(
+        3,
+      );
       expect((await api.read(id)).status).toBe(404);
-      await importRows();
+      await bench.importRows();
+    });
+
+    it('is done for whoever deleted it, and tells anyone else who did (MSG-CHUNG-10)', async () => {
+      const { id, version } = await bench.importRows();
+      expect((await api.remove(id, version)).status).toBe(204);
+      expect((await api.remove(id, version)).status).toBe(204);
+      expect(
+        await bench.auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Delete),
+      ).toHaveLength(1);
+
+      const colleague = payrollApi(
+        app,
+        await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [View, Create, Post]),
+      );
+      const { name } = await app.prisma.user.findUniqueOrThrow({
+        where: { id: books.accountant.userId },
+      });
+      for (const reply of [
+        await colleague.post(id, version),
+        await colleague.remove(id, version),
+      ]) {
+        expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.PayrollImportRemoved]);
+        expect(mentionsSchema.parse(reply.body).mentions).toEqual([
+          '2025-07',
+          name,
+          CompanyRole.ACCOUNTANT,
+          expect.any(String),
+        ]);
+      }
+      expect((await colleague.remove(randomUUID(), 0)).status).toBe(404);
     });
 
     it('refuses a stale version and a posted import', async () => {
-      const draft = await importRows();
+      const draft = await bench.importRows();
       expect((await api.remove(draft.id, 5)).code).toBe(EApiErrorCode.PayrollImportStale);
-      await postImport(draft);
+      await bench.postImport(draft);
       expect((await api.remove(draft.id, 1)).code).toBe(EApiErrorCode.PayrollImportNotDraft);
       expect(await app.prisma.journalEntry.count()).toBe(3);
     });
@@ -807,31 +911,34 @@ describe('Payroll imports (e2e)', () => {
     it('cancels every entry, empties the books and frees the month', async () => {
       // As long as the box takes: the import, its entries and their revisions all keep it.
       const longest = 'ữ'.repeat(PAYROLL_IMPORT_CANCEL_REASON_MAX_LENGTH);
-      const draft = await importRows();
-      await postImport(draft);
+      const draft = await bench.importRows();
+      await bench.postImport(draft);
       const reply = await api.cancel(draft.id, { version: 1, reason: longest });
       expect(reply.status).toBe(200);
-      expect(payrollImportSchema.parse(reply.data)).toMatchObject({
+      expect(cancelledPayrollImportSchema.parse(reply.data)).toMatchObject({
         status: EPayrollImportStatus.Cancelled,
         version: 2,
         totalAmount: 65_100_000,
+        cancelledCount: 3,
       });
-      expect(await readImport(draft.id)).toMatchObject({
+      expect(await bench.readImport(draft.id)).toMatchObject({
         cancelledBy: { id: books.accountant.userId },
         cancelReason: longest,
       });
-      expect((await entriesOf(draft.id)).map(({ status }) => status)).toEqual([
+      expect((await bench.entriesOf(draft.id)).map(({ status }) => status)).toEqual([
         EJournalEntryStatus.Cancelled,
         EJournalEntryStatus.Cancelled,
         EJournalEntryStatus.Cancelled,
       ]);
       for (const code of ['3341', '3335', '3383', '6421']) {
-        expect(await creditOf(code)).toBe(0);
+        expect(await bench.creditOf(code)).toBe(0);
       }
       const revisions = await app.prisma.journalEntryRevision.findMany();
       expect(revisions).toHaveLength(3);
-      expect(await auditsOf(EAuditObjectType.JournalEntry, EAuditAction.Cancel)).toHaveLength(3);
-      expect(await auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Cancel)).toEqual([
+      expect(await bench.auditsOf(EAuditObjectType.JournalEntry, EAuditAction.Cancel)).toHaveLength(
+        3,
+      );
+      expect(await bench.auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Cancel)).toEqual([
         expect.objectContaining({
           objectId: draft.id,
           after: {
@@ -843,11 +950,11 @@ describe('Payroll imports (e2e)', () => {
       ]);
 
       // The numbers of the cancelled entries are not given again.
-      const { entryNumbers, payrollImport } = await postImport(await importRows());
+      const { entryNumbers, payrollImport } = await bench.postImport(await bench.importRows());
       expect(entryNumbers.first).toBe('BT-2025-00004');
-      expect((await entryDetail(await firstEntryId(payrollImport.id))).documentNumber).toBe(
-        'PKT-2025-00004',
-      );
+      expect(
+        (await bench.entryDetail(await bench.firstEntryId(payrollImport.id))).documentNumber,
+      ).toBe('PKT-2025-00004');
     });
 
     it('names each person as on the day the import was posted, in its list, on the entry and in what a cancellation keeps (US-06 E56)', async () => {
@@ -866,14 +973,14 @@ describe('Payroll imports (e2e)', () => {
         });
       };
       const nameInList = async (): Promise<string | undefined> =>
-        (await entriesOf(draft.id))[0]?.employee?.name;
+        (await bench.entriesOf(draft.id))[0]?.employee?.name;
       await rename(record.fullName, 'Tên lúc ghi');
-      const draft = await importRows();
-      await postImport(draft);
+      const draft = await bench.importRows();
+      await bench.postImport(draft);
       await rename('Tên lúc ghi', 'Tên về sau');
 
       expect(await nameInList()).toBe('Tên lúc ghi');
-      const entryId = await firstEntryId(draft.id);
+      const entryId = await bench.firstEntryId(draft.id);
       const lines = await app.prisma.journalEntryLine.findMany({
         where: { journalEntryId: entryId, employeeId: record.id },
         select: { id: true, employeeNameLogSeq: true },
@@ -891,7 +998,9 @@ describe('Payroll imports (e2e)', () => {
         expect(await nameInList()).toBe('Tên lúc ghi');
         await mark(employeeNameLogSeq);
       }
-      const named = (await entryDetail(entryId)).lines.flatMap(({ employee }) => employee ?? []);
+      const named = (await bench.entryDetail(entryId)).lines.flatMap(
+        ({ employee }) => employee ?? [],
+      );
       expect(new Set(named.map(({ name }) => name))).toEqual(new Set(['Tên lúc ghi']));
       expect((await api.cancel(draft.id, { version: 1, reason })).status).toBe(200);
       const revision = await app.prisma.journalEntryRevision.findFirstOrThrow({
@@ -901,57 +1010,53 @@ describe('Payroll imports (e2e)', () => {
       expect(JSON.stringify(revision.before)).not.toContain('Tên về sau');
       expect(await nameInList()).toBe('Tên lúc ghi');
       // A draft of the next import goes by today's name.
-      const next = await importRows();
-      expect((await entriesOf(next.id))[0]?.employee?.name).toBe('Tên về sau');
+      const next = await bench.importRows();
+      expect((await bench.entriesOf(next.id))[0]?.employee?.name).toBe('Tên về sau');
     });
 
-    /** The entry turned around on its own, in August. */
-    const reverseEntry = async (entryId: string): Promise<IJournalEntry> => {
-      const basis = await storeEvidence(app, books.company.id, books.accountant.userId);
-      const reply = await corrections().reverse(entryId, {
-        version: (await entryDetail(entryId)).version,
-        postingDate: '2025-08-31',
-        reversalBasis: 'Biên bản số 12',
-        basisFileIds: [basis.id],
-        documentNumber: 'PKT-D01',
+    it('P5-T02-S2: passes over the entries reversed or cancelled meanwhile (7a)', async () => {
+      const draft = await bench.importRows();
+      await bench.postImport(draft);
+      const [first, second] = await bench.entriesOf(draft.id);
+      await bench.reverseEntry(first?.id ?? '');
+      expect((await bench.cancelEntry(second?.id ?? '')).status).toBe(200);
+
+      const reply = await api.cancel(draft.id, { version: 1, reason });
+      expect(cancelledPayrollImportSchema.parse(reply.data)).toMatchObject({
+        status: EPayrollImportStatus.Cancelled,
+        cancelledCount: 1,
       });
-      expect(reply.status).toBe(201);
-      return reversedSchema.parse(reply.data).entry;
-    };
-
-    const cancelEntry = async (id: string) =>
-      corrections().cancel(id, {
-        version: (await entryDetail(id)).version,
-        reason: 'Đảo nhầm bút toán',
-      });
-
-    it('passes over an entry reversed meanwhile', async () => {
-      const draft = await importRows();
-      await postImport(draft);
-      await reverseEntry(await firstEntryId(draft.id));
-
-      expect((await api.cancel(draft.id, { version: 1, reason })).status).toBe(200);
-      expect((await entriesOf(draft.id)).map(({ status }) => status)).toEqual([
+      expect((await bench.entriesOf(draft.id)).map(({ status }) => status)).toEqual([
         EJournalEntryStatus.Reversed,
         EJournalEntryStatus.Cancelled,
         EJournalEntryStatus.Cancelled,
       ]);
-      expect(await creditOf('3341')).toBe(0);
-      expect(await compareBalances()).toEqual([]);
+      const reasons = await app.prisma.journalEntry.findMany({
+        where: { payrollImportId: draft.id },
+        orderBy: { entryNumberSeq: 'asc' },
+        select: { cancelReason: true },
+      });
+      expect(reasons.map(({ cancelReason }) => cancelReason)).toEqual([
+        null,
+        'Đảo nhầm bút toán',
+        reason,
+      ]);
+      expect(await bench.creditOf('3341')).toBe(0);
+      expect(await bench.compareBalances()).toEqual([]);
     });
 
     it('takes an entry back from its reversal while it is in force, and no longer once cancelled', async () => {
-      const draft = await importRows();
-      await postImport(draft);
-      const owed = await creditOf('3341');
-      const entryId = await firstEntryId(draft.id);
+      const draft = await bench.importRows();
+      await bench.postImport(draft);
+      const owed = await bench.creditOf('3341');
+      const entryId = await bench.firstEntryId(draft.id);
 
-      const undone = await reverseEntry(entryId);
-      expect((await cancelEntry(undone.id)).status).toBe(200);
-      expect((await entryDetail(entryId)).status).toBe(EJournalEntryStatus.Posted);
-      expect(await creditOf('3341')).toBe(owed);
+      const undone = await bench.reverseEntry(entryId);
+      expect((await bench.cancelEntry(undone.id)).status).toBe(200);
+      expect((await bench.entryDetail(entryId)).status).toBe(EJournalEntryStatus.Posted);
+      expect(await bench.creditOf('3341')).toBe(owed);
 
-      const reversal = await reverseEntry(entryId);
+      const reversal = await bench.reverseEntry(entryId);
       expect((await api.cancel(draft.id, { version: 1, reason })).status).toBe(200);
       const blocked = [
         {
@@ -960,50 +1065,80 @@ describe('Payroll imports (e2e)', () => {
           params: { entryNumber: 'BT-2025-00001', salaryMonth: '2025-07' },
         },
       ];
-      const check = await corrections().check(reversal.id);
+      const check = await bench.corrections.check(reversal.id);
       expect(amendCheckSchema.parse(check.data)).toMatchObject({
         amend: { allowed: true, blockers: [] },
         cancel: { allowed: false, blockers: blocked },
       });
       const refuseToCancel = async () => {
-        const reply = await cancelEntry(reversal.id);
+        const reply = await bench.cancelEntry(reversal.id);
         expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.JournalEntryAmendBlocked]);
         expect(issuesRefusalSchema.parse(reply.body).details).toEqual(blocked);
       };
       await refuseToCancel();
-      expect(await creditOf('3341')).toBe(0);
+      expect(await bench.creditOf('3341')).toBe(0);
 
       // Imported again: what is owed to NV012 is in the books once.
-      await postImport(await importRows());
+      await bench.postImport(await bench.importRows());
       await refuseToCancel();
-      expect((await entryDetail(entryId)).status).toBe(EJournalEntryStatus.Reversed);
-      expect(await creditOf('3341')).toBe(owed);
-      expect(await compareBalances()).toEqual([]);
+      expect((await bench.entryDetail(entryId)).status).toBe(EJournalEntryStatus.Reversed);
+      expect(await bench.creditOf('3341')).toBe(owed);
+      expect(await bench.compareBalances()).toEqual([]);
     });
 
-    it('is blocked by a locked period, for every entry', async () => {
-      const draft = await importRows();
-      await postImport(draft);
-      await lockJuly();
+    it('P5-T02-S1: is not kept by the statements of a year caught up on (7e)', async () => {
+      await app.prisma.fiscalYear.updateMany({
+        where: { companyId: books.company.id, year: 2025 },
+        data: { fsIssuedOn: toDateColumn('2026-03-20') },
+      });
+      const draft = await bench.importRows();
+      await bench.postImport(draft);
+      expect((await api.cancel(draft.id, { version: 1, reason })).status).toBe(200);
+      expect(await bench.creditOf('3341')).toBe(0);
+    });
+
+    it('answers the same to the same press sent again, and to nobody else', async () => {
+      const draft = await bench.importRows();
+      await bench.postImport(draft);
+      const first = await api.cancel(draft.id, { version: 1, reason });
+      const answer = cancelledPayrollImportSchema.parse(first.data);
+      const again = await api.cancel(draft.id, { version: 1, reason });
+      expect(cancelledPayrollImportSchema.parse(again.data)).toEqual(answer);
+      expect(
+        await bench.auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Cancel),
+      ).toHaveLength(1);
+
+      const other = await api.cancel(draft.id, { version: 1, reason: 'Nhầm tệp' });
+      expect([other.status, other.code]).toEqual([409, EApiErrorCode.PayrollImportNotPosted]);
+      const colleague = payrollApi(
+        app,
+        await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [View, AmendPosted]),
+      );
+      expect((await colleague.cancel(draft.id, { version: 1, reason })).code).toBe(
+        EApiErrorCode.PayrollImportNotPosted,
+      );
+    });
+
+    it('is blocked by a locked period, said once (7c)', async () => {
+      const draft = await bench.importRows();
+      await bench.postImport(draft);
+      await bench.lockJuly();
       const reply = await api.cancel(draft.id, { version: 1, reason });
       expect(reply.code).toBe(EApiErrorCode.PayrollImportCancelBlocked);
       expect(
         issuesRefusalSchema
           .parse(reply.body)
-          .details.map(({ code, params }) => [code, params?.period, params?.entryNumber]),
-      ).toEqual([
-        [EJournalBlockerCode.PeriodLocked, '2025-07', 'BT-2025-00001'],
-        [EJournalBlockerCode.PeriodLocked, '2025-07', 'BT-2025-00002'],
-        [EJournalBlockerCode.PeriodLocked, '2025-07', 'BT-2025-00003'],
-      ]);
+          .details.map(({ code, entryId, params }) => [code, entryId, params]),
+      ).toEqual([[EJournalBlockerCode.PeriodLocked, undefined, { period: '2025-07' }]]);
+      expect((await bench.readImport(draft.id)).status).toBe(EPayrollImportStatus.Posted);
     });
 
     it('asks why, for a posted import read as it is', async () => {
-      const draft = await importRows();
+      const draft = await bench.importRows();
       expect((await api.cancel(draft.id, { version: 0, reason })).code).toBe(
         EApiErrorCode.PayrollImportNotPosted,
       );
-      await postImport(draft);
+      await bench.postImport(draft);
       const errorsOf = async (text: string) => {
         const reply = await api.cancel(draft.id, { version: 1, reason: text });
         expect(reply.status).toBe(400);
@@ -1021,69 +1156,78 @@ describe('Payroll imports (e2e)', () => {
     });
 
     it('takes the import along with the last entry cancelled on its own', async () => {
-      const draft = await importRows([NV012, NV015]);
-      await postImport(draft);
-      const entries = await entriesOf(draft.id);
-      const cancelEntry = async (id: string) => {
-        const { version } = await entryDetail(id);
-        const reply = await app.api.post(`/journal-entries/${id}/cancel`, {
-          token: books.accountant.token,
-          companyId: books.company.id,
-          body: { version, reason },
-        });
-        expect(reply.status).toBe(200);
-      };
-      await cancelEntry(entries[0]?.id ?? '');
-      expect((await readImport(draft.id)).status).toBe(EPayrollImportStatus.Posted);
-      await cancelEntry(entries[1]?.id ?? '');
-      expect(await readImport(draft.id)).toMatchObject({
+      const draft = await bench.importRows([NV012, NV015]);
+      await bench.postImport(draft);
+      const [first, last] = await bench.entriesOf(draft.id);
+      expect((await bench.cancelEntry(first?.id ?? '', reason)).status).toBe(200);
+      expect((await bench.readImport(draft.id)).status).toBe(EPayrollImportStatus.Posted);
+      expect((await bench.cancelEntry(last?.id ?? '', reason)).status).toBe(200);
+      expect(await bench.readImport(draft.id)).toMatchObject({
         status: EPayrollImportStatus.Cancelled,
         cancelReason: reason,
         version: 2,
       });
-      expect(await auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Cancel)).toHaveLength(1);
-      await importRows();
+      expect(
+        await bench.auditsOf(EAuditObjectType.PayrollImport, EAuditAction.Cancel),
+      ).toHaveLength(1);
+      await bench.importRows();
     });
 
     it('takes turns with an entry cancelled on its own at the same time', async () => {
-      const draft = await importRows([NV012]);
-      await postImport(draft);
-      const entryId = await firstEntryId(draft.id);
-      const { version } = await entryDetail(entryId);
+      const draft = await bench.importRows([NV012]);
+      await bench.postImport(draft);
+      const entryId = await bench.firstEntryId(draft.id);
+      const { version } = await bench.entryDetail(entryId);
       const [single, whole] = await runInOrder(
         app,
         (tx) =>
           tx.$queryRaw`SELECT 1 FROM "ledger_states" WHERE "companyId" = ${books.company.id} FOR UPDATE`,
-        () =>
-          app.api.post(`/journal-entries/${entryId}/cancel`, {
-            token: books.accountant.token,
-            companyId: books.company.id,
-            body: { version, reason },
-          }),
-        () => api.cancel(draft.id, { version: 1, reason }),
+        () => bench.corrections.cancel(entryId, { version, reason }),
+        () => api.cancel(draft.id, { version: 1, reason: 'Nhầm tệp' }),
       );
       expect(single.status).toBe(200);
       expect(whole.code).toBe(EApiErrorCode.PayrollImportNotPosted);
-      expect(await creditOf('3341')).toBe(0);
+      expect(await bench.creditOf('3341')).toBe(0);
     });
   });
 
   describe('who sees and does what', () => {
     it('hides whose pay it is and how much from someone who only views (QT-59 d)', async () => {
-      const { id } = await importRows();
+      const { id } = await bench.importRows([
+        NV012,
+        { ...NV015, department: null },
+        { ...NV020, netPay: 1 },
+      ]);
       const viewer = payrollApi(
         app,
         await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View]),
       );
       const detail = payrollImportDetailSchema.parse((await viewer.read(id)).data);
-      expect(detail).toMatchObject({ totalAmount: null, columnTotals: null, payrollMasked: true });
-      expect(detail.employeeCount).toBe(3);
+      expect(detail).toMatchObject({
+        employeeCount: 2,
+        totalAmount: null,
+        columnTotals: null,
+        entryTotals: null,
+        payrollMasked: true,
+        // 1a: who was left out and why, without the amounts.
+        skipped: [
+          {
+            lineNo: 4,
+            employeeCode: 'NV020',
+            reasons: [{ code: EPayrollImportSkipReason.NetPayMismatch, field: 'netPay' }],
+          },
+        ],
+        marks: [{ lineNo: 3, employeeCode: null }],
+      });
+      expect(JSON.stringify(detail.skipped)).not.toContain('10740000');
       const entries = payrollImportEntrySchema.array().parse((await viewer.entries(id)).data);
-      expect(entries).toHaveLength(3);
+      expect(entries).toHaveLength(2);
       for (const entry of entries) {
         expect(entry).toMatchObject({
           employee: null,
-          description: null,
+          // The one an import writes names nobody.
+          description: 'Lương tháng 07/2025',
+          amounts: null,
           totalAmount: null,
           payrollMasked: true,
         });
@@ -1091,7 +1235,7 @@ describe('Payroll imports (e2e)', () => {
     });
 
     it('asks for the cell of each step', async () => {
-      const draft = await importRows();
+      const draft = await bench.importRows();
       const viewer = payrollApi(
         app,
         await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View]),
@@ -1101,17 +1245,20 @@ describe('Payroll imports (e2e)', () => {
         await viewer.post(draft.id, 0),
         await viewer.remove(draft.id, 0),
         await viewer.cancel(draft.id, { version: 0, reason: 'x' }),
+        await viewer.errorRows(draft.id),
+        await viewer.dismissMark(draft.id, await bench.firstEntryId(draft.id)),
       ];
-      expect(replies.map(({ status }) => status)).toEqual([403, 403, 403, 403]);
+      expect(replies.map(({ status }) => status)).toEqual([403, 403, 403, 403, 403, 403]);
       expect((await viewer.download('template')).status).toBe(403);
     });
 
     it('tells nothing of an import of another company', async () => {
-      const { id } = await importRows();
+      const { id } = await bench.importRows();
       const other = await createCompany(app);
       const stranger = await registerClerk(app, other, CompanyRole.CHIEF_ACCOUNTANT, [
         View,
         Create,
+        Update,
         Post,
         AmendPosted,
       ]);
@@ -1122,8 +1269,11 @@ describe('Payroll imports (e2e)', () => {
         await theirs.entries(id),
         await theirs.remove(id, 0),
         await theirs.cancel(id, { version: 0, reason: 'x' }),
+        await theirs.post(id, 0),
+        await theirs.errorRows(id),
+        await theirs.dismissMark(id, await bench.firstEntryId(id)),
       ];
-      expect(replies.map(({ status }) => status)).toEqual([404, 404, 404, 404]);
+      expect(replies.map(({ status }) => status)).toEqual([404, 404, 404, 404, 404, 404, 404]);
       expect((await theirs.download(`${id}/file`)).status).toBe(404);
     });
   });

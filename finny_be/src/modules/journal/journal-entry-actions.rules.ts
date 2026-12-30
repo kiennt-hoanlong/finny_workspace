@@ -17,6 +17,8 @@ export interface IActionCheck {
   origin: EJournalEntryOrigin;
   /** The cells the reader holds at the company of the entry. */
   held: readonly string[];
+  /** The reader may not see what this entry says one person is paid (QT-59 d). */
+  isMasked: boolean;
   companyIsActive: boolean;
   /** The period of the posting date is locked (QT-02). */
   periodIsLocked: boolean;
@@ -32,10 +34,10 @@ const { Draft, Posted, Reversed } = EJournalEntryStatus;
  * offered there. The page adds nothing of its own.
  *
  * - Print: an entry in the books.
- * - Duplicate, redo (QT-77): what `isCopyAllowed` says of the entry.
- * - Edit, delete, post a draft: a draft of a payroll import is posted and deleted with the import;
- *   posting is not offered on a locked period. The draft of a reversal, left from before v0.4.0
- *   made them posted at once, is only deleted.
+ * - Duplicate, redo (QT-77): what `isCopyAllowed` says of the entry, for whoever sees all of it.
+ * - Edit, delete, post a draft: one of a payroll import too, on its own (UC 4.16, 5d); posting is
+ *   not offered on a locked period. The draft of a reversal, left from before v0.4.0 made them
+ *   posted at once, is only deleted.
  * - Amend, cancel (QT-19, QT-28): a posted entry, whatever its kind (UC 4.5 1d). Reverse (QT-21): a
  *   posted entry of the normal kind; a reversal is cancelled instead. Only the cell, the status, the
  *   kind and the company count (chốt 18/12 lệ 9, ngoại lệ UF-2): a locked period, a year whose
@@ -46,14 +48,13 @@ const { Draft, Posted, Reversed } = EJournalEntryStatus;
  *   those a reversal has of its original (data-design 5.7).
  */
 export const composeAllowedActions = (check: IActionCheck): EJournalEntryAction[] => {
-  const { status, kind, origin, held, companyIsActive, periodIsLocked } = check;
+  const { status, kind, held, companyIsActive, periodIsLocked } = check;
   const can = (action: EPermissionAction): boolean =>
     hasPermission(held, EAuditModule.Fin13, action);
   const canWrite = (action: EPermissionAction): boolean => companyIsActive && can(action);
   const canCopy = (copyKind: EJournalEntryCopyKind): boolean =>
-    isCopyAllowed(copyKind, check) && canWrite(EPermissionAction.Create);
+    isCopyAllowed(copyKind, check) && !check.isMasked && canWrite(EPermissionAction.Create);
   const isNormal = kind === EJournalEntryKind.Normal;
-  const isPayroll = origin === EJournalEntryOrigin.PayrollImport;
   const isInBooks = status !== Draft;
   const isEditableDraft = status === Draft && kind !== EJournalEntryKind.Reversal;
   const isPosted = status === Posted;
@@ -63,10 +64,9 @@ export const composeAllowedActions = (check: IActionCheck): EJournalEntryAction[
     [EJournalEntryAction.Print]: isInBooks && can(EPermissionAction.View),
     [EJournalEntryAction.Duplicate]: canCopy(EJournalEntryCopyKind.Duplicate),
     [EJournalEntryAction.EditDraft]: isEditableDraft && canWrite(EPermissionAction.Update),
-    [EJournalEntryAction.DeleteDraft]:
-      status === Draft && !isPayroll && canWrite(EPermissionAction.Delete),
+    [EJournalEntryAction.DeleteDraft]: status === Draft && canWrite(EPermissionAction.Delete),
     [EJournalEntryAction.Post]:
-      isEditableDraft && !isPayroll && !periodIsLocked && canWrite(EPermissionAction.Post),
+      isEditableDraft && !periodIsLocked && canWrite(EPermissionAction.Post),
     [EJournalEntryAction.Amend]: isPosted && canWrite(EPermissionAction.AmendPosted),
     [EJournalEntryAction.Cancel]: isPosted && canWrite(EPermissionAction.AmendPosted),
     [EJournalEntryAction.Reverse]: isPosted && isNormal && canWrite(EPermissionAction.Post),

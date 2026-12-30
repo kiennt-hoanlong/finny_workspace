@@ -9,7 +9,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Two lines in the first cell: without this they touch the borders of the row. */
+/* A reason takes two lines (design 4.16 bước 3): 8px keep them off the borders of the row. */
 .grid td {
   padding-block: var(--mindra-space-2);
 }
@@ -19,30 +19,49 @@
   border-bottom: 0;
 }
 
-/* The row of the file, under the code. */
-.line {
-  display: block;
+.reason {
+  margin: 0;
 }
 
-.muted {
-  color: var(--mindra-muted-foreground);
+/* Two things wrong with a row: a little apart, so that each reads as a sentence of its own. */
+.reason + .reason {
+  margin-top: var(--mindra-space-1);
 }
 
-/* A phone: 96px, 104px, the reason takes the rest. */
+/* Why "Tải tệp lỗi" saved nothing, under its button. */
+.failed {
+  margin: 0;
+  padding: var(--mindra-space-2) var(--mindra-space-4);
+  border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+  color: var(--mindra-destructive);
+}
+
+/* A phone: 96px, the reason takes the rest. */
 .code {
   width: 6rem;
 }
 
-.jobTitle {
-  width: 6.5rem;
+.fromTablet {
+  display: none;
 }
 
-/* From a tablet (design 4.16 bước 4): 160px, 260px, the reason takes the rest. */
+/* From a tablet: 160px, 144px, the reason takes the rest. */
 @media (width >= 48rem) {
+  .fromTablet {
+    display: table-cell;
+  }
+
   .code {
     width: 10rem;
   }
 
+  .jobTitle {
+    width: 9rem;
+  }
+}
+
+/* Desktop (design 4.16 bước 3): 160px, 260px, the reason takes the rest. */
+@media (width >= 80rem) {
   .jobTitle {
     width: 16.25rem;
   }

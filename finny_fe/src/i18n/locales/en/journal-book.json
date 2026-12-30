@@ -136,6 +136,7 @@
   },
   "entry": {
     "breadcrumb": "Entry",
+    "payrollImport": "Payroll {{month}}",
     "heading": "{{number}} · {{description}}",
     "draftHeading": "Entry details · {{description}}",
     "draftSubtitle": "{{company}} · no entry number yet",

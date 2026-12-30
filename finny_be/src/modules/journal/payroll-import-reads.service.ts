@@ -1,9 +1,6 @@
 import {
   ADMIN_LIST_PAGE_SIZE,
-  EAuditAction,
-  EAuditModule,
-  EAuditObjectType,
-  EPermissionAction,
+  EJournalEntryStatus,
   IPayrollImport,
   IPayrollImportDetail,
   IPayrollImportEntry,
@@ -15,23 +12,22 @@ import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
-import { FileStorageService } from '../../storage/file-storage.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
-import { AuditLogService } from '../audit-log/audit-log.service';
 import { findFirstMark } from './employee-posting-name.rules';
 import { EmployeePostingNameService } from './employee-posting-name.service';
-import { IExcelFile } from './excel-response';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
 import { IEntryViewOptions } from './journal-entry.view';
+import { findEntryMarks } from './payroll-import-mark.rules';
+import { PayrollImportMarksService } from './payroll-import-marks.service';
 import { payrollImportErrors } from './payroll-import.errors';
 import {
+  IPayrollEntryTotals,
   PAYROLL_IMPORT_DETAIL_SELECT,
   PAYROLL_IMPORT_ENTRY_SELECT,
   PAYROLL_IMPORT_SELECT,
   toPayrollImport,
   toPayrollImportDetail,
   toPayrollImportEntry,
-  toSalaryMonth,
 } from './payroll-import.view';
 
 /** Who asks, and the route, for the log of a refusal. */
@@ -46,14 +42,16 @@ const pageOf = (page: number) => ({
   take: ADMIN_LIST_PAGE_SIZE,
 });
 
-/** Routes 8.1, 8.4, 8.5 and 8.9: the payroll imports of the working company (UC 4.16). */
+/** Of an import that took nobody in, or whose drafts were all deleted. */
+const NO_ENTRY: IPayrollEntryTotals = { entryCount: 0, draftCount: 0, totalAmount: 0 };
+
+/** Routes 8.1, 8.4 and 8.9: the payroll imports of the working company (UC 4.16). */
 @Injectable()
 export class PayrollImportReadsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: JournalAccessService,
-    private readonly storage: FileStorageService,
-    private readonly auditLog: AuditLogService,
+    private readonly marks: PayrollImportMarksService,
     private readonly postingNames: EmployeePostingNameService,
   ) {}
 
@@ -75,7 +73,7 @@ export class PayrollImportReadsService {
     ]);
     const totals = await this.sumEntries(rows.map(({ id }) => id));
     return new PaginatedResult(
-      rows.map((row) => toPayrollImport(row, totals.get(row.id) ?? 0, options)),
+      rows.map((row) => toPayrollImport(row, totals.get(row.id) ?? NO_ENTRY, options)),
       total,
       { page, limit: ADMIN_LIST_PAGE_SIZE },
     );
@@ -95,24 +93,33 @@ export class PayrollImportReadsService {
     if (row === null) {
       throw payrollImportErrors.notFound();
     }
-    return toPayrollImport(row, totals.get(id) ?? 0, options);
+    return toPayrollImport(row, totals.get(id) ?? NO_ENTRY, options);
   }
 
   /** Route 8.4. */
   async readDetail(user: IAuthUser, id: string): Promise<IPayrollImportDetail> {
     const companyId = workingCompanyOf(user);
-    const [row, totals, options] = await Promise.all([
+    const [row, totals, marks, entryRows, options] = await Promise.all([
       this.prisma.payrollImport.findFirst({
         where: { id, companyId },
         select: PAYROLL_IMPORT_DETAIL_SELECT,
       }),
       this.sumEntries([id]),
+      this.marks.read(this.prisma, companyId, id),
+      this.prisma.payrollImportRow.findMany({
+        where: { payrollImport: { id, companyId }, journalEntryId: { not: null } },
+        select: { amounts: true },
+      }),
       this.readOptions(user, companyId),
     ]);
     if (row === null) {
       throw payrollImportErrors.notFound();
     }
-    return toPayrollImportDetail(row, totals.get(id) ?? 0, options);
+    return toPayrollImportDetail(
+      row,
+      { totals: totals.get(id) ?? NO_ENTRY, marks: findEntryMarks(marks), entryRows },
+      options,
+    );
   }
 
   /** Route 8.9: by employee code, the order the numbers are given in. */
@@ -159,55 +166,30 @@ export class PayrollImportReadsService {
     );
   }
 
-  /**
-   * Route 8.5 (QT-82 i): the file as uploaded, for whoever may import or post. It holds everyone's
-   * pay, so each time it is opened is logged (QT-59).
-   */
-  async openFile({ user, audit, path }: IPayrollImportRequest, id: string): Promise<IExcelFile> {
-    const companyId = workingCompanyOf(user);
-    await this.access.assertAnyCell(
-      await this.access.read(user.id, companyId),
-      [EPermissionAction.Create, EPermissionAction.Post],
-      audit,
-      path,
-    );
-    const row = await this.prisma.payrollImport.findFirst({
-      where: { id, companyId },
-      select: { salaryMonth: true, storedFile: { select: { storageKey: true, fileName: true } } },
-    });
-    if (row === null) {
-      throw payrollImportErrors.notFound();
-    }
-    const { storageKey, fileName } = row.storedFile;
-    const bytes = await this.storage.read(storageKey);
-    await this.prisma.$transaction((tx) =>
-      this.auditLog.record(tx, audit, {
-        action: EAuditAction.Export,
-        objectType: EAuditObjectType.PayrollImport,
-        module: EAuditModule.Fin13,
-        objectId: id,
-        companyId,
-        after: { salaryMonth: toSalaryMonth(row.salaryMonth), fileName },
-      }),
-    );
-    return { fileName, bytes };
-  }
-
   private async readOptions(user: IAuthUser, companyId: string): Promise<IEntryViewOptions> {
     return { canSeePayroll: seesPayroll(await this.access.read(user.id, companyId)) };
   }
 
-  /** The debit total of the entries of each import, whatever their status is by now. */
-  private async sumEntries(importIds: readonly string[]): Promise<Map<string, number>> {
-    const sums = await this.prisma.journalEntry.groupBy({
-      by: ['payrollImportId'],
+  /** By import id: every entry counts, whatever its status is by now. */
+  private async sumEntries(
+    importIds: readonly string[],
+  ): Promise<Map<string, IPayrollEntryTotals>> {
+    const groups = await this.prisma.journalEntry.groupBy({
+      by: ['payrollImportId', 'status'],
       where: { payrollImportId: { in: [...importIds] } },
+      _count: { _all: true },
       _sum: { totalAmount: true },
     });
-    return new Map(
-      sums.flatMap(({ payrollImportId, _sum: { totalAmount } }) =>
-        payrollImportId === null ? [] : [[payrollImportId, totalAmount?.toNumber() ?? 0]],
-      ),
-    );
+    const totals = new Map<string, IPayrollEntryTotals>();
+    for (const { payrollImportId, status, _count: count, _sum: sum } of groups) {
+      if (payrollImportId === null) continue;
+      const { entryCount, draftCount, totalAmount } = totals.get(payrollImportId) ?? NO_ENTRY;
+      totals.set(payrollImportId, {
+        entryCount: entryCount + count._all,
+        draftCount: draftCount + (status === EJournalEntryStatus.Draft ? count._all : 0),
+        totalAmount: totalAmount + (sum.totalAmount?.toNumber() ?? 0),
+      });
+    }
+    return totals;
   }
 }

@@ -165,13 +165,22 @@ describe('maskPayrollLines (QT-59 d, D-13)', () => {
 });
 
 describe('maskEntryDescription', () => {
-  it('hides the one of a payroll import, which names its employee', () => {
-    const entry = { origin: PayrollImport, description: 'Lương tháng 07/2025 NV012' };
+  it.each(['Lương tháng 07/2025 NV012', 'Lương tháng 07/2025 của Nguyễn Thị Hoa'])(
+    'hides one of a payroll import that may name its employee: %s',
+    (description) => {
+      const entry = { origin: PayrollImport, description };
 
-    expect(maskEntryDescription(entry, { canSeePayroll: false })).toBeNull();
-    expect(maskEntryDescription(entry, { canSeePayroll: true })).toBe(entry.description);
-    expect(maskEntryDescription({ ...entry, origin: Manual }, { canSeePayroll: false })).toBe(
-      entry.description,
-    );
+      expect(maskEntryDescription(entry, { canSeePayroll: false })).toBeNull();
+      expect(maskEntryDescription(entry, { canSeePayroll: true })).toBe(description);
+      expect(maskEntryDescription({ ...entry, origin: Manual }, { canSeePayroll: false })).toBe(
+        description,
+      );
+    },
+  );
+
+  it('shows everyone the one the import writes, which names nobody', () => {
+    const entry = { origin: PayrollImport, description: 'Lương tháng 07/2025' };
+
+    expect(maskEntryDescription(entry, { canSeePayroll: false })).toBe(entry.description);
   });
 });

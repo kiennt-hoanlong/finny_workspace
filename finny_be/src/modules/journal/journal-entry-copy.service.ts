@@ -1,5 +1,6 @@
 import {
   EJournalEntryCopyKind,
+  EJournalEntryOrigin,
   IClearedJournalField,
   ICodedRef,
   IJournalEntryCopy,
@@ -85,10 +86,13 @@ export class JournalEntryCopyService {
     if (row === null) {
       throw journalEntryErrors.notFound();
     }
-    if (!isCopyAllowed(copyKind, row)) {
+    const canSeePayroll = seesPayroll(access);
+    // QT-59 d: the copy of a payroll entry would lose what the caller may not read of it.
+    const isMasked = row.origin === EJournalEntryOrigin.PayrollImport && !canSeePayroll;
+    if (isMasked || !isCopyAllowed(copyKind, row)) {
       throw journalEntryErrors.rejected(`copyKind: this entry cannot be copied as ${copyKind}`);
     }
-    const entry = toJournalEntryView(row, { canSeePayroll: seesPayroll(access) });
+    const entry = toJournalEntryView(row, { canSeePayroll });
     const lines = entry.lines.map(toCopiedLine);
     const [references, accounts, documentTypeInUse, templateInUse] = await Promise.all([
       this.catalog.readLineReferences(this.prisma, companyId, {

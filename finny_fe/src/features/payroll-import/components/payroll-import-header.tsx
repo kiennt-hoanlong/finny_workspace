@@ -10,12 +10,20 @@ import { PayrollImportSummary } from './payroll-import-summary';
 
 import type { IPayrollImportDetail } from '@finny/shared';
 
+import type { IPayrollPostOutcome } from '../types';
+
+interface IPayrollImportHeaderProps {
+  detail: IPayrollImportDetail;
+  /** "Ghi sổ lần nhập" left drafts behind: what the page is to tell. */
+  onHeld: (outcome: IPayrollPostOutcome) => void;
+}
+
 /**
- * The top of the page of one import (design 4.16 bước 4): the breadcrumb, "Bảng lương 09/2026 —
+ * The top of the page of one import (design 4.16 bước 3): the breadcrumb, "Bảng lương 07/2025 —
  * kết quả nhập" with what can be done to the import at the end of its row, then the file, how
  * many employees it gave and where the import stands.
  */
-export const PayrollImportHeader = ({ detail }: { detail: IPayrollImportDetail }) => {
+export const PayrollImportHeader = ({ detail, onHeld }: IPayrollImportHeaderProps) => {
   const { t } = useTranslation('payrollImport');
   const month = formatSalaryMonth(detail.salaryMonth);
 
@@ -26,7 +34,7 @@ export const PayrollImportHeader = ({ detail }: { detail: IPayrollImportDetail }
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>
           {t('detail.title', { month })}
         </h1>
-        <PayrollImportActions payrollImport={detail} />
+        <PayrollImportActions onHeld={onHeld} payrollImport={detail} />
       </header>
       <PayrollImportSummary detail={detail} />
     </>

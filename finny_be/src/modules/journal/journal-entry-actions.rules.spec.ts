@@ -27,6 +27,7 @@ const check = (overrides: Partial<IActionCheck>): IActionCheck => ({
   kind: EJournalEntryKind.Normal,
   origin: EJournalEntryOrigin.Manual,
   held: ACCOUNTANT,
+  isMasked: false,
   companyIsActive: true,
   periodIsLocked: false,
   hasOwnCashFlowLines: false,
@@ -48,10 +49,7 @@ describe('composeAllowedActions (UC 4.7)', () => {
     expect(composeAllowedActions(check({ held: [] }))).toEqual([]);
   });
 
-  it('keeps a draft of a payroll import with its import, and does not post on a locked period', () => {
-    expect(composeAllowedActions(check({ origin: EJournalEntryOrigin.PayrollImport }))).toEqual([
-      EditDraft,
-    ]);
+  it('does not post on a locked period', () => {
     expect(composeAllowedActions(check({ periodIsLocked: true }))).toEqual([
       Duplicate,
       EditDraft,
@@ -59,17 +57,28 @@ describe('composeAllowedActions (UC 4.7)', () => {
     ]);
   });
 
-  it('offers an entry made of a catch-up file what one made by hand has (UC 4.17)', () => {
-    const imported = { origin: EJournalEntryOrigin.EntryImport };
-    expect(composeAllowedActions(check(imported))).toEqual([
+  it.each([
+    // UC 4.16, 5d and UC 4.17: an entry of an import is posted and deleted on its own too.
+    ['a draft of a payroll import', EJournalEntryOrigin.PayrollImport],
+    ['a draft made of a catch-up file', EJournalEntryOrigin.EntryImport],
+  ])('offers %s what it offers any other', (_name, origin) => {
+    expect(composeAllowedActions(check({ origin }))).toEqual([
       Duplicate,
       EditDraft,
       DeleteDraft,
       Post,
     ]);
+    expect(composeAllowedActions(check({ origin, status: EJournalEntryStatus.Cancelled }))).toEqual(
+      [Print, Duplicate, Redo],
+    );
+  });
+
+  it('copies no pay for who may not see it (QT-59 d)', () => {
+    const masked = { origin: EJournalEntryOrigin.PayrollImport, isMasked: true };
+    expect(composeAllowedActions(check(masked))).toEqual([EditDraft, DeleteDraft, Post]);
     expect(
-      composeAllowedActions(check({ ...imported, status: EJournalEntryStatus.Cancelled })),
-    ).toEqual([Print, Duplicate, Redo]);
+      composeAllowedActions(check({ ...masked, status: EJournalEntryStatus.Cancelled })),
+    ).toEqual([Print]);
   });
 
   it('offers a posted entry of an open period everything after posting', () => {

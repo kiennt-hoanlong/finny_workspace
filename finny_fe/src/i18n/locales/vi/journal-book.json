@@ -136,6 +136,7 @@
   },
   "entry": {
     "breadcrumb": "Bút toán",
+    "payrollImport": "Bảng lương {{month}}",
     "heading": "{{number}} · {{description}}",
     "draftHeading": "Chi tiết bút toán · {{description}}",
     "draftSubtitle": "{{company}} · chưa có số bút toán",

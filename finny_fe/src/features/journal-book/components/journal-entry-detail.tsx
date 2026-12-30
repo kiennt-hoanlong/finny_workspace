@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { useRefusedPlaces } from '@/features/journal';
+import { formatMonth, payrollImportPath, useRefusedPlaces } from '@/features/journal';
 
 import { useJournalEntryParams } from '../use-journal-entry-params';
 import { BookPageHeader } from './book-page-header';
@@ -34,6 +34,14 @@ export const JournalEntryDetail = ({ entry, slots = {} }: IJournalEntryDetailPro
   const [{ line }] = useJournalEntryParams();
   const refused = useRefusedPlaces(entry);
   const { banners = [], revisions: Revisions } = slots;
+  // An entry of a payroll import sits under it (Figma of 4.16): its month, and the way back to it.
+  const { payrollImport } = entry;
+  const holder = payrollImport
+    ? {
+        section: t('entry.payrollImport', { month: formatMonth(payrollImport.salaryMonth) }),
+        sectionPath: payrollImportPath(payrollImport.id),
+      }
+    : { section: t('entry.breadcrumb') };
   // A draft has no number yet: its title and line say so, as its design draws them.
   const title = entry.entryNumber
     ? t('entry.heading', { number: entry.entryNumber, description: entry.description })
@@ -45,9 +53,9 @@ export const JournalEntryDetail = ({ entry, slots = {} }: IJournalEntryDetailPro
       <BookPageHeader
         actions={<EntryDetailActions actions={slots.actions} entry={entry} />}
         badges={<EntryBadges entry={entry} />}
-        section={t('entry.breadcrumb')}
         subtitle={subtitle}
         title={title}
+        {...holder}
       />
       <EntryBanners entry={entry} />
       {banners.map((Banner) => (
