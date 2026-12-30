@@ -7,6 +7,7 @@
 
 import { EAccountDueDateSource } from './account';
 import { CASH_SOURCE_CODE_PATTERN } from './cash-source';
+import { maskPersonalNumber } from './employee';
 import { EPermissionAction } from './permission';
 
 import type { IApiErrorDetail } from './api-response';
@@ -294,11 +295,10 @@ export const normalizeIdentityNo = (value: string): string =>
   value.replace(/\s/g, '').toUpperCase();
 
 /**
- * QT-34 a: an individual's numbers (tax code, ID number, bank account) show only their last 4
- * characters, the rest replaced by `*`. A number of 4 characters or fewer shows as it is.
+ * QT-34 a: an individual's numbers (tax code, ID number, bank account) are masked as FIN-01 masks a
+ * person's: only the last 4 characters show, and none of a number of 4 characters or fewer.
  */
-export const maskPartnerNumber = (value: string): string =>
-  value.length <= 4 ? value : `${'*'.repeat(value.length - 4)}${value.slice(-4)}`;
+export const maskPartnerNumber = (value: string): string => maskPersonalNumber(value);
 
 /**
  * The form in which two names of a partner are compared: Unicode NFC, trimmed, inner spaces

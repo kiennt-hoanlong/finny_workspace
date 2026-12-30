@@ -1,19 +1,10 @@
 import { EPartnerImportRowAction, PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH } from '@finny/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsBoolean,
-  IsEnum,
-  IsOptional,
-  IsString,
-  IsUUID,
-  MaxLength,
-  MinLength,
-  ValidateIf,
-} from 'class-validator';
+import { IsBoolean, IsEnum, IsOptional, IsString, IsUUID, ValidateIf } from 'class-validator';
 import { trimText } from '../../../common/dto/transforms';
 
-const { UseExisting, Skip } = EPartnerImportRowAction;
+const { UseExisting } = EPartnerImportRowAction;
 
 /** One of the three buttons of a row waiting for a choice (UC 4.6 step 6). */
 export class ResolvePartnerImportRowDto {
@@ -38,14 +29,14 @@ export class ResolvePartnerImportRowDto {
   @IsBoolean()
   reactivate?: boolean;
 
+  // The service words a missing or too long one at the field (UC 4.6 6a, 6b).
   @ApiPropertyOptional({
     maxLength: PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
-    description: 'SKIP: why the row is left out, required.',
+    description:
+      'SKIP: why the row is left out, required. Missing or too long: 400 FIELDS_REJECTED.',
   })
-  @ValidateIf((input: ResolvePartnerImportRowDto) => input.action === Skip)
   @Transform(trimText)
+  @IsOptional()
   @IsString()
-  @MinLength(1)
-  @MaxLength(PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH)
   reason?: string;
 }

@@ -10,6 +10,7 @@ import {
   normalizePartnerNameKey,
   parseWaitingPartnerImportFlag,
   PARTNER_IMPORT_REVIEW_RESULTS,
+  PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
 } from '@finny/shared';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
@@ -20,6 +21,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
+import { requireText } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { uniqueViolationFields } from '../../database/prisma-errors';
@@ -272,7 +274,7 @@ export class PartnerImportsService {
       orderBy: ROW_ORDER,
       select: PARTNER_IMPORT_ROW_SELECT,
     });
-    const suggestions = await SuggestionReader.load(this.prisma, []);
+    const suggestions = await SuggestionReader.load(this.prisma, rows);
     const masksCells = record.createdById !== viewerId;
     return rows.map((row) => toPartnerImportRowView(row, suggestions, masksCells));
   }
@@ -306,13 +308,19 @@ export class PartnerImportsService {
     });
   }
 
-  /** UC 4.6 step 6: one of the three buttons of a row waiting. Answers with the row decided. */
+  /**
+   * UC 4.6 step 6: one of the three buttons of a row waiting. Answers with the row decided. "Bỏ qua
+   * dòng này" without its reason, or with one too long, is refused at the field (6a, 6b).
+   */
   async resolve(
     id: string,
     input: ResolvePartnerImportRowDto,
     actor: IAuthUser,
     context: IAuditContext,
   ): Promise<IResolvedPartnerImportRow> {
+    if (input.action === EPartnerImportRowAction.Skip) {
+      requireText('reason', input.reason, PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH);
+    }
     const done = await this.decide(id, input, actor, context);
     return { ...(await this.findRow(id, actor.id)), ...done };
   }
@@ -669,9 +677,9 @@ export class PartnerImportsService {
   }
 
   /**
-   * Whether `viewerId` reads an individual's numbers in the import's rows masked, as anyone but
-   * who uploaded the file does (QT-34 a, b). The uploader reads them as typed, to fix them in the
-   * error file (UC 4.6 step 7): the file was theirs.
+   * Whether `viewerId` reads a person's numbers in the import's rows masked, as anyone but who
+   * uploaded the file does (QT-34 a, b). The uploader reads them as typed, to fix them in the error
+   * file (UC 4.6 step 7): the file was theirs.
    */
   private async masksCellsOf(id: string, viewerId: string): Promise<boolean> {
     const record = await this.prisma.partnerImport.findUnique({

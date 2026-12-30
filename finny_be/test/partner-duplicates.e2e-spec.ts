@@ -187,6 +187,23 @@ describe('FIN-03 QT-21 to QT-23: duplicate hints and the duplicate scan', () => 
     ]);
   });
 
+  it('offers the partner kept for one merged into it, and names the merged one (QT-21 f)', async () => {
+    const merged = await createPartner('DT00131', 'Hà Thành', { taxCode: '0109999999' });
+    await app.prisma.partner.update({
+      where: { id: merged.id },
+      data: { status: EPartnerStatus.Merged, mergedIntoId: minhAn.id },
+    });
+
+    const reply = await post('/partners/duplicate-suggestions', {
+      name: 'Đông Đô',
+      taxCode: '0109999999',
+    });
+
+    expect(z.array(partnerDuplicateSuggestionSchema).parse(reply.data)).toMatchObject([
+      { partner: refOf(minhAn), signals: [TaxCode], matchedMerged: refOf(merged) },
+    ]);
+  });
+
   it('suggests a merge when someone not an accountant creates despite the hint (QT-22 f)', async () => {
     const created = await createPartner(null, 'Cty Minh An', {
       taxCode: '0101234567',

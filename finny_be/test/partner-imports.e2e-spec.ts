@@ -29,6 +29,7 @@ import {
   maskPartnerNumber,
   PARTNER_IMPORT_CELL_MAX_LENGTH,
   PARTNER_IMPORT_MAX_BODY_BYTES,
+  PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH,
   TPartnerImportCells,
 } from '@finny/shared';
 import { CompanyRole } from '@prisma/client';
@@ -40,6 +41,7 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { allowPartnerDirectory, partnerBody } from './support/partners';
 import {
+  fieldsRejectedSchema,
   loginResultSchema,
   mentionsSchema,
   pageMetaSchema,
@@ -136,6 +138,14 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     const reply = await post('/partners', partnerBody({ code, name, ...body }));
     expect(reply.status).toBe(201);
     return partnerSchema.parse(reply.data);
+  };
+
+  /** The default account of the partner, at Techcombank: the number of a row is compared with it. */
+  const addAccount = async ({ id: partnerId, name }: IPartner, accountNo: string) => {
+    const bank = await app.prisma.bank.findFirstOrThrow({ where: { shortName: 'Techcombank' } });
+    await app.prisma.partnerBankAccount.create({
+      data: { partnerId, bankId: bank.id, accountNo, accountHolder: name, isDefault: true },
+    });
   };
 
   const upload = (rows: IPartnerImportRowInput[], as: ISignedIn = clerk): Promise<IReply> =>
@@ -708,16 +718,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
   });
 
   it('asks about the partner paid at the number of a row, though the account of the row is wrong (QT-21 b)', async () => {
-    const bank = await app.prisma.bank.findFirstOrThrow({ where: { shortName: 'Techcombank' } });
-    await app.prisma.partnerBankAccount.create({
-      data: {
-        partnerId: minhAn.id,
-        bankId: bank.id,
-        accountNo: '19036868686868',
-        accountHolder: 'CONG TY TNHH VAT TU MINH AN',
-        isDefault: true,
-      },
-    });
+    await addAccount(minhAn, '19036868686868');
 
     const waiting = await pendingRowOf(
       (
@@ -1155,6 +1156,34 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     }
   });
 
+  it('skips a row with a reason of 1 to 1.000 characters; without one the row still waits (UC 4.6 6a, 6b)', async () => {
+    const waiting = await pendingRowOf((await runImport([minhAnRow()])).id);
+    const skip = (reason?: string) =>
+      resolve(waiting, { action: EPartnerImportRowAction.Skip, reason });
+    // Three bytes each: the limit counts characters.
+    const longest = 'ệ'.repeat(PARTNER_IMPORT_SKIP_REASON_MAX_LENGTH);
+    const missing = { field: 'reason', code: EApiErrorCode.FieldRequired, mentions: [] };
+    const tooLong = { field: 'reason', code: EApiErrorCode.FieldTooLong, mentions: ['1000'] };
+
+    for (const [reason, refusal] of [
+      [undefined, missing],
+      ['   ', missing],
+      [`${longest}ệ`, tooLong],
+    ] as const) {
+      const refused = await skip(reason);
+      expect(refused.status).toBe(400);
+      expect(fieldsRejectedSchema.parse(refused.body).fieldErrors).toEqual([refusal]);
+    }
+    expect(await pendingRowOf(waiting.importId)).toEqual(waiting);
+
+    const saved = await skip(` ${longest} `);
+    expect(resolvedPartnerImportRowSchema.parse(saved.data)).toMatchObject({
+      result: Skipped,
+      reason: { code: EPartnerImportRowReason.SkippedByUser, value: longest },
+      partner: null,
+    });
+  });
+
   it('adds no partner for a row whose code is taken, and the row still waits (UC 4.6 6c, BA-Q-091)', async () => {
     const codes = ['MA-1', 'MA-2', 'MA-3', 'MA-4'];
     const done = await runImport([
@@ -1502,6 +1531,141 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     expect(row?.import).toMatchObject({ id: done.id, source: EPartnerImportSource.Excel });
     expect(row?.suggestions[0]?.partner.taxCode).toBe('********2345');
     expect((await pendingRowOf(done.id)).cells[TaxCode]).toBe('001085012345');
+  });
+
+  it('masks the numbers the row of an organization shares with a person, and no other (QT-34 a, d)', async () => {
+    const taxCode = '8001234567';
+    const accountNo = '0021000987654';
+    await addAccount(
+      await createPartner('NCC-05', 'Nguyễn Văn An', { kind: EPartnerKind.Individual, taxCode }),
+      accountNo,
+    );
+    const account = { [BankShortName]: 'Techcombank', [BankAccountHolder]: 'CONG TY HANG' };
+    const done = await runImport([
+      organizationRow(1, { ...account, [BankAccountNo]: accountNo }),
+      organizationRow(2, { ...account, [BankAccountNo]: '19036868686868', [TaxCode]: taxCode }),
+      // Its tax code is the one of DT00125, an organization.
+      minhAnRow(3, { ...account, [BankAccountNo]: accountNo }),
+    ]);
+    const numbersOf = (rows: IPartnerImportRow[]) =>
+      rows.map(({ cells }) => [cells[TaxCode], cells[BankAccountNo]]);
+    const rowsFor = async (viewer: ISignedIn): Promise<IPartnerImportRow[]> => {
+      const reply = await get(`/partner-imports/${done.id}/rows`, viewer);
+      return z.array(partnerImportRowSchema).parse(reply.data);
+    };
+    const masked = [
+      ['0300000001', maskPartnerNumber(accountNo)],
+      [maskPartnerNumber(taxCode), '19036868686868'],
+      ['0101234567', maskPartnerNumber(accountNo)],
+    ];
+
+    expect(numbersOf(await tabRowsOf(done.id))).toEqual(masked);
+    expect(numbersOf(await rowsFor(accountant))).toEqual(masked);
+    // Who uploaded the file reads what they typed.
+    expect(numbersOf(await rowsFor(clerk))).toEqual([
+      ['0300000001', accountNo],
+      [taxCode, '19036868686868'],
+      ['0101234567', accountNo],
+    ]);
+  });
+
+  it('keeps a number shared with a person masked in the error file, once its row ended there (QT-34 a)', async () => {
+    const accountNo = '0021000987654';
+    await addAccount(
+      await createPartner('NCC-05', 'Nguyễn Văn An', { kind: EPartnerKind.Individual }),
+      accountNo,
+    );
+    const group = partnerGroupSchema.parse(
+      (await post('/partner-groups', { code: 'VT', name: 'Vật tư' }, accountant)).data,
+    );
+    const waiting = await pendingRowOf(
+      (
+        await runImport([
+          organizationRow(1, {
+            [GroupCodes]: 'VT',
+            [BankShortName]: 'Techcombank',
+            [BankAccountNo]: accountNo,
+            [BankAccountHolder]: 'CONG TY HANG 1',
+          }),
+        ])
+      ).id,
+    );
+    // The row can no longer be added: the choice ends it in Lỗi (QT-35 e).
+    await app.prisma.partnerGroup.update({ where: { id: group.id }, data: { isActive: false } });
+    const ended = await resolve(waiting, { action: EPartnerImportRowAction.CreateNew }, accountant);
+    const numberInFileOf = async (viewer: ISignedIn): Promise<string | undefined> => {
+      const reply = await get(`/partner-imports/${waiting.importId}/error-rows`, viewer);
+      return z.array(partnerImportRowSchema).parse(reply.data)[0]?.cells[BankAccountNo];
+    };
+
+    expect(resolvedPartnerImportRowSchema.parse(ended.data)).toMatchObject({
+      result: InError,
+      cells: { [BankAccountNo]: maskPartnerNumber(accountNo) },
+    });
+    expect(await numberInFileOf(accountant)).toBe(maskPartnerNumber(accountNo));
+    expect(await numberInFileOf(clerk)).toBe(accountNo);
+  });
+
+  it('masks the numbers of a row that says neither kind, as those of a person (QT-34 a)', async () => {
+    const cells = {
+      [Name]: 'Trần Thị Bình',
+      [TaxCode]: '8001234567',
+      [IdentityNo]: '001090054321',
+      [IsCustomer]: 'Có',
+      [BankAccountNo]: '0021000987654',
+    };
+    const done = await runImport([
+      { rowNumber: 1, cells: { ...cells, [Kind]: 'Cá nhân KD' } },
+      { rowNumber: 2, cells },
+      // An organization, in error for its tax code: its numbers are no person's (QT-34 d).
+      organizationRow(3, { [TaxCode]: 'AB12345', [BankAccountNo]: '19036868686868' }),
+    ]);
+    const numbersInFileOf = async (viewer: ISignedIn) => {
+      const reply = await get(`/partner-imports/${done.id}/error-rows`, viewer);
+      return z
+        .array(partnerImportRowSchema)
+        .parse(reply.data)
+        .map((row) => [row.cells[TaxCode], row.cells[IdentityNo], row.cells[BankAccountNo]]);
+    };
+    const typed = ['8001234567', '001090054321', '0021000987654'];
+    const masked = typed.map(maskPartnerNumber);
+    const ofOrganization = ['AB12345', undefined, '19036868686868'];
+
+    expect(await numbersInFileOf(accountant)).toEqual([masked, masked, ofOrganization]);
+    expect(await numbersInFileOf(clerk)).toEqual([typed, typed, ofOrganization]);
+  });
+
+  it('names the merged partner a row matched, merged before the row was checked or since (QT-21 f)', async () => {
+    const taxCode = '8001234567';
+    const person = await createPartner('DT00131', 'Nguyễn Văn An', {
+      kind: EPartnerKind.Individual,
+      taxCode,
+    });
+    const checkedBefore = await runImport([organizationRow(1, { [TaxCode]: taxCode })]);
+    await app.prisma.partner.update({
+      where: { id: person.id },
+      data: { status: EPartnerStatus.Merged, mergedIntoId: minhAn.id },
+    });
+    const shown = {
+      // The number of the person it was, though the partner kept is an organization (QT-34 a).
+      cells: { [TaxCode]: maskPartnerNumber(taxCode) },
+      suggestions: [
+        {
+          partner: { id: minhAn.id },
+          signals: [EPartnerDuplicateSignal.TaxCode],
+          matchedMerged: { id: person.id, code: 'DT00131', name: 'Nguyễn Văn An' },
+        },
+      ],
+    };
+
+    expect(await tabRowsOf(checkedBefore.id)).toMatchObject([shown]);
+    // Skipped, so that the next file is not told the partner waits already.
+    await resolve(await pendingRowOf(checkedBefore.id), {
+      action: EPartnerImportRowAction.Skip,
+      reason: 'Nhập lại bằng tệp mới',
+    });
+    const checkedAfter = await runImport([organizationRow(2, { [TaxCode]: taxCode })]);
+    expect(await tabRowsOf(checkedAfter.id)).toMatchObject([shown]);
   });
 
   it('shows the cells of an import as typed only to who uploaded the file (QT-34 a, b)', async () => {

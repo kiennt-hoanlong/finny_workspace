@@ -141,21 +141,28 @@ export const toStoredSuggestions = (value: Prisma.JsonValue): IStoredSuggestion[
   return suggestions;
 };
 
-/** QT-34 a: an individual's numbers, which a row shows masked but to who uploaded the file. */
-const MASKED_COLUMNS = [
-  EPartnerImportColumn.TaxCode,
-  EPartnerImportColumn.IdentityNo,
-  EPartnerImportColumn.BankAccountNo,
+/** QT-34 a: the numbers masked once they are a person's, and the signal each is compared by. */
+const PERSONAL_NUMBERS = [
+  { column: EPartnerImportColumn.TaxCode, signal: EPartnerDuplicateSignal.TaxCode },
+  { column: EPartnerImportColumn.IdentityNo, signal: EPartnerDuplicateSignal.IdentityNo },
+  { column: EPartnerImportColumn.BankAccountNo, signal: EPartnerDuplicateSignal.BankAccount },
 ] as const;
 
-const maskCells = (cells: TPartnerImportCells): TPartnerImportCells => {
-  if (parsePartnerImportKind(cells[EPartnerImportColumn.Kind]) !== EPartnerKind.Individual) {
-    return cells;
-  }
+/**
+ * The cells with a person's numbers masked. Those of an organization show as typed, but the ones it
+ * shares with an individual (`individualSignals`): "Khớp theo" says whose they are. A row that says
+ * neither kind may be a person's, so its numbers are masked too.
+ */
+const maskCells = (
+  cells: TPartnerImportCells,
+  individualSignals: ReadonlySet<EPartnerDuplicateSignal>,
+): TPartnerImportCells => {
+  const kind = parsePartnerImportKind(cells[EPartnerImportColumn.Kind]);
   const masked = { ...cells };
-  for (const column of MASKED_COLUMNS) {
+  for (const { column, signal } of PERSONAL_NUMBERS) {
     const text = masked[column];
-    if (text !== undefined) {
+    const isPersonal = kind !== EPartnerKind.Organization || individualSignals.has(signal);
+    if (text !== undefined && isPersonal) {
       masked[column] = maskPartnerNumber(text);
     }
   }
@@ -179,8 +186,9 @@ export class SuggestionReader {
   private constructor(private readonly partners: ReadonlyMap<string, TDuplicateCandidate>) {}
 
   /**
-   * Reads the partners the suggestions name, and those they were merged into since the rows were
-   * checked: a merge moves a partner's rows to the partner kept, so that one is shown (QT-21 f).
+   * Reads the partners the suggestions name, the merged ones they were matched by included, and
+   * those they were merged into since the rows were checked: a merge moves a partner's rows to the
+   * partner kept, so that one is shown, with the merged one it stands for (QT-21 f).
    */
   static load(
     db: Prisma.TransactionClient,
@@ -197,7 +205,13 @@ export class SuggestionReader {
     db: Prisma.TransactionClient,
     lists: readonly (readonly IStoredSuggestion[])[],
   ): Promise<SuggestionReader> {
-    const ids = new Set(lists.flatMap((list) => list.map(({ partnerId }) => partnerId)));
+    const ids = new Set(
+      lists
+        .flat()
+        .flatMap(({ partnerId, matchedMergedId }) =>
+          matchedMergedId === null ? [partnerId] : [partnerId, matchedMergedId],
+        ),
+    );
     // A partner deleted since the row was checked is no longer offered.
     const found = await db.partner.findMany({
       where: { id: { in: [...ids] }, ...LIVE_PARTNER },
@@ -256,6 +270,20 @@ export class SuggestionReader {
     return [...shown.values()];
   }
 
+  /** The signals by which the suggestions a row keeps match an individual (QT-34 a). */
+  individualSignals(value: Prisma.JsonValue): Set<EPartnerDuplicateSignal> {
+    const isIndividual = (id: string | null): boolean =>
+      id !== null && this.partners.get(id)?.kind === EPartnerKind.Individual;
+    return new Set(
+      toStoredSuggestions(value)
+        .filter(
+          ({ partnerId, matchedMergedId }) =>
+            isIndividual(partnerId) || isIndividual(matchedMergedId),
+        )
+        .flatMap(({ signals }) => signals),
+    );
+  }
+
   /** The ids of the partners a row's suggestions show now: what "Dùng đối tác này" may pick. */
   shownIds(value: Prisma.JsonValue): string[] {
     return this.read(value).map(({ partner }) => partner.id);
@@ -275,8 +303,9 @@ const toAccountNote = ({
 };
 
 /**
- * A row of an import. With `masksCells`, an individual's numbers come masked (QT-34 a, b): the
- * "Dòng chờ chọn" tab shows them so to everyone, the other routes to all but who uploaded the file.
+ * A row of an import. With `masksCells`, a person's numbers come masked (QT-34 a, b): the "Dòng chờ
+ * chọn" tab shows them so to everyone, the other routes to all but who uploaded the file.
+ * `suggestions` is read for the row whatever its result: once it is decided it keeps what it matched.
  */
 export const toPartnerImportRowView = (
   row: TPartnerImportRowRecord,
@@ -298,7 +327,7 @@ export const toPartnerImportRowView = (
             column: oneOf(EPartnerImportColumn, row.reasonColumn),
             value: row.reasonValue,
           },
-    cells: masksCells ? maskCells(cells) : cells,
+    cells: masksCells ? maskCells(cells, suggestions.individualSignals(row.suggestions)) : cells,
     partner: row.partner,
     isCodeAssigned: row.isCodeAssigned,
     accountNote: toAccountNote(row),
@@ -309,7 +338,7 @@ export const toPartnerImportRowView = (
 
 /**
  * The rows of the "Dòng chờ chọn" tab, with the partners they may duplicate and the codes taken
- * as the directory is now. An individual's numbers come masked (QT-34 a).
+ * as the directory is now. A person's numbers come masked (QT-34 a).
  */
 export const loadPartnerImportPendingRowViews = async (
   db: Prisma.TransactionClient,

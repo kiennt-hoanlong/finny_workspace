@@ -244,7 +244,12 @@ export interface IPartnerImportRow {
   result: EPartnerImportRowResult | null;
   /** `null` for a row Imported, and a row not reached. */
   reason: IPartnerImportRowReasonDetail | null;
-  /** As sent. On the "Dòng chờ chọn" tab the numbers of an individual come masked (QT-34 a). */
+  /**
+   * As sent, to who uploaded the file. Anyone else, and everyone on the "Dòng chờ chọn" tab, reads a
+   * person's numbers masked (QT-34 a): the tax code, ID number and account number of a row that does
+   * not say it is an organization, and those of an organization that an individual of the directory
+   * has too.
+   */
   cells: TPartnerImportCells;
   /** The partner the row created, or the one chosen for it. */
   partner: ICodedRef | null;
