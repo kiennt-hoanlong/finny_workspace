@@ -5,7 +5,6 @@ import {
   Button,
   cn,
   DataGrid,
-  formatVnNumber,
   GridBody,
   GridCell,
   GridHead,
@@ -13,7 +12,11 @@ import {
   GridRow,
 } from '@mindra-ui';
 
-import { getPartnerImportName, hasPartnerImportErrorFile } from '../import-format';
+import {
+  formatPartnerImportCount,
+  getPartnerImportName,
+  hasPartnerImportErrorFile,
+} from '../import-format';
 import { PartnerImportStatusBadge } from './partner-import-badges';
 import styles from './partner-import-run-table.module.css';
 
@@ -141,7 +144,7 @@ export const PartnerImportRunTable = ({
               </GridCell>
               {COUNT_COLUMNS.map(({ key, field, isWideOnly }) => (
                 <GridCell key={key} className={cn(isWideOnly && styles.wideOnly)} type="number">
-                  {formatVnNumber(run[field], 0)}
+                  {formatPartnerImportCount(run, field, t)}
                 </GridCell>
               ))}
               <PartnerImportRunFiles

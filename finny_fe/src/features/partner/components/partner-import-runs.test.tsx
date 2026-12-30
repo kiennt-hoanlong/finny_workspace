@@ -42,6 +42,16 @@ const syncRun: IPartnerImport = {
 
 const failedRun = partnerImportFailedFixture;
 
+/** The import of the example with two of its five rows read (design 4.6, step 24). */
+const processingRun: IPartnerImport = {
+  ...excelRun,
+  status: EPartnerImportStatus.Processing,
+  importedCount: 1,
+  errorCount: 1,
+  skippedCount: 0,
+  pendingCount: 0,
+};
+
 const reviewRows = partnerImportRowPageFixture.items;
 
 const renderRuns = (runs: IPartnerImport[], selectedId = '', isDownloadingErrors = false) => {
@@ -147,6 +157,15 @@ describe('PartnerImportRunList', () => {
     );
   });
 
+  it('counts no result of an import still running, only its rows (design 4.6, step 24)', () => {
+    renderRuns([processingRun]);
+
+    expect(within(screen.getByRole('table')).getAllByRole('row')[1]).toHaveTextContent(
+      'ExcelDanhBaDoiTac-MISA.xlsx · 05/01/2027 09:00Kế toán trưởngProcessing5————',
+    );
+    expect(screen.getByRole('list')).toHaveTextContent(/Kế toán trưởng · 5 rowsProcessing$/);
+  });
+
   it('says how to start when nothing was imported yet', () => {
     renderRuns([]);
 
@@ -174,12 +193,17 @@ describe('PartnerImportRunSummary', () => {
     expect(screen.getByText('Stopped at row 3 of 10')).toBeVisible();
   });
 
-  it('says the result is on its way while the import runs', () => {
-    renderWithProviders(
-      <PartnerImportRunSummary run={{ ...excelRun, status: EPartnerImportStatus.Processing }} />,
-    );
+  it('shows how many rows were read in place of the counts while the import runs (design 4.6, step 24)', () => {
+    renderWithProviders(<PartnerImportRunSummary run={processingRun} />);
 
-    expect(screen.getAllByText('Processing')[0]).toBeVisible();
+    expect(screen.getByText('Processing')).toBeVisible();
+    expect(
+      screen.getByText('The system is reading the rows. The result appears when it is done'),
+    ).toBeVisible();
+    const progress = screen.getByRole('progressbar', { name: 'Rows read' });
+    expect(progress).toHaveAttribute('value', '2');
+    expect(progress).toHaveAttribute('max', '5');
+    expect(screen.queryAllByRole('term')).toEqual([]);
     expect(screen.getByRole('region', { name: 'Import DanhBaDoiTac-MISA.xlsx' })).toHaveAttribute(
       'aria-busy',
       'true',

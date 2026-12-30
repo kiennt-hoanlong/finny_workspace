@@ -45,6 +45,23 @@ export const getPartnerImportName = ({
 }: Pick<IPartnerImport, 'source' | 'fileName' | 'externalSystem'>): string =>
   (source === EPartnerImportSource.Excel ? fileName : externalSystem) ?? '';
 
+/** How many rows an import has, and how many of them ended with each result. */
+type TPartnerImportCount =
+  'totalRows' | 'importedCount' | 'errorCount' | 'skippedCount' | 'pendingCount';
+
+/**
+ * A count in the list of imports (design 4.6, step 24): "—" while the import runs, as rows are still
+ * to be read. How many it has is known from the start.
+ */
+export const formatPartnerImportCount = (
+  run: IPartnerImport,
+  count: TPartnerImportCount,
+  t: TTranslate,
+): string =>
+  count !== 'totalRows' && isPartnerImportRunning(run)
+    ? t('companySetting.none')
+    : formatVnNumber(run[count], 0);
+
 /**
  * The limits of a file, for the sentences that name them. The type is left to inference: `t`
  * takes an object type as the values of a sentence, not an interface.

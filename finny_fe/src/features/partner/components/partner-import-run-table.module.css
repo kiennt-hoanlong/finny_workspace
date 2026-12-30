@@ -89,16 +89,23 @@
     width: 9rem;
   }
 
-  .total,
   .error {
     width: 3.75rem;
   }
 
+  .total,
   .imported {
     width: 6.25rem;
   }
 
   .skipped {
     width: 5rem;
+  }
+}
+
+/* Narrower than the 1440px of the design: "Tổng số dòng" takes two lines, to leave the file room. */
+@media (width >= 80rem) and (width < 90rem) {
+  .total {
+    width: 4.5rem;
   }
 }
