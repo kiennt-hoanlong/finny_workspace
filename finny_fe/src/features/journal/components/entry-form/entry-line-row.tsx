@@ -7,6 +7,7 @@ import styles from './entry-lines.module.css';
 import { AccountCell, CatalogCell, PartnerCell } from './line-cells';
 import { LineActionsCell, LineTailCells } from './line-row-parts';
 import { isProjectCost } from './line-usage';
+import { NotDeductibleTag } from './not-deductible-tag';
 import { useRefProblems } from './use-ref-problems';
 
 import type { IAccountView, ICodedRef } from '@finny/shared';
@@ -107,6 +108,7 @@ export const EntryLineRow = ({
           onChange={changeExpenseItem}
           options={catalogs.expenseItems}
           problem={getProblem('expenseItem')}
+          tag={catalogs.isNotDeductible(line) ? <NotDeductibleTag /> : null}
           value={line.expenseItem}
         />
       ) : (

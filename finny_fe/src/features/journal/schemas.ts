@@ -376,7 +376,12 @@ export const accountingLookupsSchema = z.object({
       isDeductible: z.boolean(),
     }),
   ),
-  projects: z.array(codedRefSchema.extend({ subItems: z.array(codedRefSchema) })),
+  projects: z.array(
+    codedRefSchema.extend({
+      // The backend of the release before does not say it: nothing is marked then.
+      subItems: z.array(codedRefSchema.extend({ isDeductible: z.boolean().default(true) })),
+    }),
+  ),
   cashFlowIndicators: z.array(codedRefSchema.extend({ isTotal: z.boolean() })),
 }) satisfies z.ZodType<IAccountingLookups>;
 

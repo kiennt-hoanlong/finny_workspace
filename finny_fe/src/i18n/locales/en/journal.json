@@ -124,6 +124,7 @@
       "partner": "Partner",
       "department": "Department",
       "expenseItem": "Expense item",
+      "notDeductible": "Not deductible for tax",
       "project": "Project",
       "projectItem": "Sub item",
       "employee": "Employee",

@@ -9,6 +9,7 @@ import { CatalogLookup, EmployeeLookup } from './catalog-lookups';
 import formStyles from './entry-form.module.css';
 import styles from './entry-lines.module.css';
 import { isAskedFor, isProjectCost } from './line-usage';
+import { NotDeductibleTag } from './not-deductible-tag';
 import { ProjectFields } from './project-fields';
 import { useRefProblems } from './use-ref-problems';
 
@@ -139,6 +140,9 @@ export const DetailPanel = ({
               {t(`entryForm.lines.${box}`)}
             </FieldLabel>
             {renderBox(box)}
+            {box === 'expenseItem' && catalogs.isNotDeductible(values) ? (
+              <NotDeductibleTag />
+            ) : null}
             <FieldError id={getErrorId(box)}>{getProblem(box)}</FieldError>
           </Field>
           {box === 'expenseItem' && isProjectCost(values.expenseItem) ? (

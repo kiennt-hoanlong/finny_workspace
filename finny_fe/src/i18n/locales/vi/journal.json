@@ -124,6 +124,7 @@
       "partner": "Đối tác",
       "department": "Phòng ban",
       "expenseItem": "Hạng mục chi phí",
+      "notDeductible": "Không được trừ khi tính thuế",
       "project": "Dự án",
       "projectItem": "Hạng mục con",
       "employee": "Nhân viên",

@@ -7,6 +7,7 @@ import { AccountPicker, PartnerPicker, POSTING_ACCOUNT_FILTER } from '../pickers
 import { CatalogLookup, EmployeeLookup } from './catalog-lookups';
 
 import type { IAccountView, ICodedRef } from '@finny/shared';
+import type { ReactNode } from 'react';
 
 import type { ILookupOption } from '@mindra-ui';
 
@@ -24,9 +25,20 @@ interface ICellProps<TValue> extends ICellBaseProps {
   onChange: (value: TValue) => void;
 }
 
+interface ITaggedCellProps<TValue> extends ICellProps<TValue> {
+  /** What is said of the line under the text of the cell. */
+  tag?: ReactNode;
+}
+
 /** "Tài khoản": the accounts that take a line (UC 4.2 4a). The cell shows the number. */
-export const AccountCell = ({ label, value, onChange, problem }: ICellProps<IAccountView>) => (
-  <GridCustomEditCell display={value?.code ?? ''} label={label} problem={problem}>
+export const AccountCell = ({
+  label,
+  value,
+  onChange,
+  problem,
+  tag,
+}: ITaggedCellProps<IAccountView>) => (
+  <GridCustomEditCell display={value?.code ?? ''} label={label} problem={problem} tag={tag}>
     {({ className, close }) => (
       <AccountPicker
         aria-label={label}
@@ -75,13 +87,20 @@ export const PartnerCell = ({ label, value, box, problem }: IPartnerCellProps) =
   </GridCustomEditCell>
 );
 
-interface ICatalogCellProps extends ICellProps<ICodedRef | null> {
+interface ICatalogCellProps extends ITaggedCellProps<ICodedRef | null> {
   options: ILookupOption[];
 }
 
 /** A cell that chooses a row of a short catalogue by code or name. The cell shows the name. */
-export const CatalogCell = ({ label, value, onChange, options, problem }: ICatalogCellProps) => (
-  <GridCustomEditCell display={value?.name ?? ''} label={label} problem={problem}>
+export const CatalogCell = ({
+  label,
+  value,
+  onChange,
+  options,
+  problem,
+  tag,
+}: ICatalogCellProps) => (
+  <GridCustomEditCell display={value?.name ?? ''} label={label} problem={problem} tag={tag}>
     {({ className, close }) => (
       <CatalogLookup
         className={className}
