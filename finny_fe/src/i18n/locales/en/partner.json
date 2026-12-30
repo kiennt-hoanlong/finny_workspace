@@ -633,6 +633,10 @@
     "takenTitle": "This account is already on the list",
     "takenDescription": "Check the bank and the account number",
     "saveFailed": "The account was not saved",
+    "holderQuestion": {
+      "question": "The account holder is not the partner. Call the partner on the saved phone number to check before saving",
+      "save": "Save anyway"
+    },
     "deactivateTitle": "Stop using the {{bank}} account ending in {{digits}}?",
     "deactivateDescription": "It can no longer be picked on new vouchers",
     "deactivateDefaultMoves": "It can no longer be picked on new vouchers. The {{bank}} account ending in {{digits}} becomes the default",

@@ -7,6 +7,7 @@ import {
   FOREIGN_BANK_CODE,
   IPartnerImportAccountNote,
   IPartnerImportRowReasonDetail,
+  toPartnerMatchName,
   TPartnerImportCells,
 } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
@@ -24,7 +25,6 @@ import {
   TReadFlag,
 } from './partner-import-row.rules';
 import { getImportCode } from './partner-import.view';
-import { toPartnerMatchName } from './partner-match.rules';
 import { insertPartner } from './partners.service';
 
 /** A row's one result (QT-15), as it is written. */

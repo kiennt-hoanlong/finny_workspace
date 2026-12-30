@@ -1,11 +1,13 @@
 import {
+  areCloseMatchNames,
   EPartnerDuplicateSignal,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
   IPartnerSaveMergeSuggestion,
+  toPartnerMatchName,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
-import { isWithin, toEmailKey, toPartnerMatchName, toPhoneKey } from './partner-match.rules';
+import { toEmailKey, toPhoneKey } from './partner-match.rules';
 import { LIVE_PARTNER } from './partner-scope';
 
 /** What QT-21 compares of a partner being typed in: on the form, or in a row of an import. */
@@ -96,7 +98,7 @@ export class PartnerNameIndex {
       const partners = this.partnersByName.get(other) ?? new Set<string>();
       if (other === matchName) {
         partners.forEach((id) => same.add(id));
-      } else if (isWithin(matchName, other) || isWithin(other, matchName)) {
+      } else if (areCloseMatchNames(matchName, other)) {
         partners.forEach((id) => similar.add(id));
       }
     }

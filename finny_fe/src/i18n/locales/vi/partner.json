@@ -633,6 +633,10 @@
     "takenTitle": "Tài khoản này đã có trong danh sách",
     "takenDescription": "Hãy kiểm tra lại ngân hàng và số tài khoản",
     "saveFailed": "Chưa lưu được tài khoản",
+    "holderQuestion": {
+      "question": "Chủ tài khoản khác tên đối tác. Hãy gọi xác minh với đối tác qua số điện thoại đã lưu trước khi lưu",
+      "save": "Vẫn lưu"
+    },
     "deactivateTitle": "Ngừng dùng tài khoản {{bank}}, số cuối {{digits}}?",
     "deactivateDescription": "Tài khoản sẽ không chọn được trên chứng từ mới",
     "deactivateDefaultMoves": "Tài khoản sẽ không chọn được trên chứng từ mới. {{bank}}, số cuối {{digits}} sẽ thành tài khoản mặc định",

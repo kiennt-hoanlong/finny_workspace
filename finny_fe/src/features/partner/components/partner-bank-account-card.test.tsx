@@ -324,9 +324,12 @@ const openAddDialog = async () => {
   return screen.findByRole('dialog', { name: 'Add account' });
 };
 
+/** The partner as its bank writes it: "Lưu" asks nothing about it (UC 4.5, 3g). */
+const HOLDER = 'AN PHAT PAPER CO., LTD';
+
 const fillAccount = async (
   dialog: HTMLElement,
-  { number = '0011004567890', holder = 'CONG TY TNHH GIAY AN PHAT' } = {},
+  { number = '0011004567890', holder = HOLDER } = {},
 ) => {
   await userEvent.click(within(dialog).getByRole('combobox', { name: 'Bank' }));
   // The catalogue may still be on its way.
@@ -517,7 +520,7 @@ describe('PartnerBankAccountCard', () => {
         body: {
           bankId: 'bk-1',
           accountNo: '0011004567890',
-          accountHolder: 'CONG TY TNHH GIAY AN PHAT',
+          accountHolder: HOLDER,
           branch: null,
           // The backend makes the first account the default by itself.
           isDefault: false,
@@ -570,10 +573,7 @@ describe('PartnerBankAccountCard', () => {
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Bank' }));
     await userEvent.click(await screen.findByRole('option', { name: /^Techcombank/ }));
     await userEvent.type(within(dialog).getByLabelText('Account number'), '19034567890123');
-    await userEvent.type(
-      within(dialog).getByLabelText('Account holder'),
-      'CONG TY TNHH GIAY AN PHAT',
-    );
+    await userEvent.type(within(dialog).getByLabelText('Account holder'), HOLDER);
     await save(dialog);
 
     await waitForDialogToClose();
@@ -1157,7 +1157,7 @@ describe('PartnerBankAccountCard', () => {
     expect(
       await within(dialog).findByText('The account holder is missing. Enter it'),
     ).toBeInTheDocument();
-    await userEvent.type(within(dialog).getByLabelText('Account holder'), '  Ky Thuat Co  ');
+    await userEvent.type(within(dialog).getByLabelText('Account holder'), '  An Phat Paper  ');
     await save(dialog);
 
     await waitForDialogToClose();
@@ -1166,7 +1166,7 @@ describe('PartnerBankAccountCard', () => {
         method: 'PATCH',
         accountId: 'pba-2',
         body: {
-          accountHolder: 'Ky Thuat Co',
+          accountHolder: 'An Phat Paper',
           branch: 'Hoan Kiem',
           expectedUpdatedAt: secondAccount.updatedAt,
         },
@@ -1181,7 +1181,7 @@ describe('PartnerBankAccountCard', () => {
 
     await chooseFromMenu(`Edit ${TCB}`, 'Edit');
     const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
-    await userEvent.type(within(dialog).getByLabelText('Account holder'), 'Ky Thuat Co');
+    await userEvent.type(within(dialog).getByLabelText('Account holder'), 'An Phat Paper');
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Default' }));
     await save(dialog);
 
@@ -1194,7 +1194,7 @@ describe('PartnerBankAccountCard', () => {
         method: 'PATCH',
         accountId: 'pba-2',
         body: {
-          accountHolder: 'Ky Thuat Co',
+          accountHolder: 'An Phat Paper',
           branch: 'Hoan Kiem',
           isDefault: true,
           expectedUpdatedAt: secondAccount.updatedAt,
@@ -1242,7 +1242,7 @@ describe('PartnerBankAccountCard', () => {
     };
     const writes = serveAccounts([partnerBankAccountFixture, theirs]);
 
-    await userEvent.type(within(dialog).getByLabelText('Account holder'), 'Ky Thuat Co');
+    await userEvent.type(within(dialog).getByLabelText('Account holder'), 'An Phat Paper');
     await save(dialog);
 
     // Nothing is saved over theirs (examples-and-nfr, row 6): the dialog says so and keeps what
@@ -1250,7 +1250,7 @@ describe('PartnerBankAccountCard', () => {
     const callout = await within(dialog).findByRole('alert');
     expect(callout).toHaveTextContent('The account was not saved');
     expect(callout).toHaveTextContent(CHANGED_BY_OTHER);
-    expect(within(dialog).getByLabelText('Account holder')).toHaveValue('Ky Thuat Co');
+    expect(within(dialog).getByLabelText('Account holder')).toHaveValue('An Phat Paper');
     await waitFor(() =>
       expect(cellTexts(screen.getByRole('row', { name: /Techcombank/ }))[2]).toBe('Techcom Co'),
     );
@@ -1259,7 +1259,7 @@ describe('PartnerBankAccountCard', () => {
         method: 'PATCH',
         accountId: 'pba-2',
         body: {
-          accountHolder: 'Ky Thuat Co',
+          accountHolder: 'An Phat Paper',
           branch: 'Hoan Kiem',
           expectedUpdatedAt: secondAccount.updatedAt,
         },
@@ -1392,6 +1392,103 @@ describe('PartnerBankAccountCard', () => {
 
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
     await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  describe('the question about a holder who is not the partner (UC 4.5, 3g; QT-27.1 e)', () => {
+    const QUESTION =
+      'Chủ tài khoản khác tên đối tác. Hãy gọi xác minh với đối tác qua số điện thoại đã lưu trước khi lưu';
+    const minhAn: IPartner = {
+      ...partnerFixture,
+      name: 'Công ty TNHH Vật tư Minh An',
+      aliases: ['Thiết bị An Phú'],
+    };
+    const queryQuestion = () => screen.queryByRole('dialog', { name: QUESTION });
+    const answer = async (button: string) =>
+      userEvent.click(
+        within(await screen.findByRole('dialog', { name: QUESTION })).getByRole('button', {
+          name: button,
+        }),
+      );
+
+    /** "Thêm tài khoản" filled in and "Lưu" pressed. */
+    const add = async (holder: string) => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Thêm tài khoản' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Thêm tài khoản' });
+      await userEvent.click(within(dialog).getByRole('combobox', { name: 'Ngân hàng' }));
+      await userEvent.click(await screen.findByRole('option', { name: /^Vietcombank/ }));
+      await userEvent.type(within(dialog).getByLabelText('Số tài khoản'), '0011004567890');
+      await userEvent.type(within(dialog).getByLabelText('Chủ tài khoản'), holder);
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+      return dialog;
+    };
+
+    it('goes back with what was typed on "Không", and saves once on "Vẫn lưu"', async () => {
+      const writes = serveAccounts([]);
+      stubViewportWidth(1440);
+      renderCard(minhAn, 'vi');
+
+      const dialog = await add('NGUYEN VAN A');
+      await answer('Không');
+
+      await waitFor(() => expect(queryQuestion()).not.toBeInTheDocument());
+      expect(within(dialog).getByLabelText('Chủ tài khoản')).toHaveValue('NGUYEN VAN A');
+      expect(within(dialog).getByLabelText('Số tài khoản')).toHaveValue('0011004567890');
+      expect(writes).toEqual([]);
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+      await answer('Vẫn lưu');
+
+      await waitForDialogToClose();
+      expect(await screen.findByText('Đã thêm tài khoản Vietcombank, số cuối 7890')).toBeVisible();
+      expect(writes).toEqual([
+        {
+          method: 'POST',
+          body: expect.objectContaining({ accountHolder: 'NGUYEN VAN A' }),
+        },
+      ]);
+    });
+
+    it.each([
+      ['its name', 'CONG TY TNHH VAT TU MINH AN'],
+      ['a name close to it', 'Cty Minh An'],
+      ['an alias', 'CONG TY THIET BI AN PHU'],
+    ])('is not asked for %s', async (_name, holder) => {
+      const writes = serveAccounts([]);
+      stubViewportWidth(1440);
+      renderCard(minhAn, 'vi');
+
+      await add(holder);
+
+      await waitForDialogToClose();
+      expect(writes).toHaveLength(1);
+    });
+
+    it('is asked in "Sửa tài khoản" of a holder just changed, not of the one saved (1297-q3)', async () => {
+      const writes = serveAccounts([{ ...partnerBankAccountFixture, accountHolder: 'AN BINH' }]);
+      stubViewportWidth(1440);
+      renderCard(minhAn, 'vi');
+      const openEdit = async () => {
+        await chooseFromMenu(`Sửa ${VCB}`, 'Sửa');
+        return within(await screen.findByRole('dialog', { name: 'Sửa tài khoản' }));
+      };
+
+      let dialog = await openEdit();
+      await userEvent.type(dialog.getByLabelText('Chi nhánh'), 'Hà Nội');
+      await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+      await waitForDialogToClose();
+      expect(writes).toHaveLength(1);
+
+      dialog = await openEdit();
+      const holder = dialog.getByLabelText('Chủ tài khoản');
+      await userEvent.clear(holder);
+      await userEvent.type(holder, 'NGUYEN VAN A');
+      await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+      await answer('Vẫn lưu');
+
+      await waitForDialogToClose();
+      expect(writes).toHaveLength(2);
+      expect(writes[1]).toMatchObject({ body: { accountHolder: 'NGUYEN VAN A' } });
+    });
   });
 
   it('locks "Default" for an inactive account and says why', async () => {

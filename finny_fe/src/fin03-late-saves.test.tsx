@@ -301,7 +301,7 @@ const SAVES: ILateSave[] = [
       await userEvent.click(dialog.getByRole('combobox', { name: 'Ngân hàng' }));
       await userEvent.click(await screen.findByRole('option', { name: /^Vietcombank/ }));
       await userEvent.type(dialog.getByLabelText('Số tài khoản'), '0011004567890');
-      await userEvent.type(dialog.getByLabelText('Chủ tài khoản'), 'Giấy An Phát');
+      await userEvent.type(dialog.getByLabelText('Chủ tài khoản'), 'An Phat Paper');
       await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
     },
     said: 'Đã thêm tài khoản Vietcombank, số cuối 7890',

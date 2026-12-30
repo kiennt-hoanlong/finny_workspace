@@ -10,6 +10,7 @@ import {
   getBankAccountErrorText,
   revealBankAccount,
 } from '../bank-account-format';
+import { useAccountHolderQuestion } from '../use-account-holder-question';
 import { useEditPartnerBankAccountForm } from '../use-partner-bank-account-form';
 import {
   usePartnerBankAccountsQuery,
@@ -17,6 +18,7 @@ import {
 } from '../use-partner-bank-accounts';
 import { usePartnerNumberReveal } from '../use-partner-number-reveal';
 import { usePartnerToast } from '../use-partner-toast';
+import { AccountHolderQuestion } from './account-holder-question';
 import { PartnerBankAccountDetailFields } from './partner-bank-account-detail-fields';
 import styles from './partner-bank-account-dialog.module.css';
 import { PartnerFormDialogFrame } from './partner-form-dialog-frame';
@@ -28,7 +30,7 @@ import type { IPartner, IPartnerBankAccount, IUpdatePartnerBankAccountInput } fr
 import type { TPartnerBankAccountEditFormInput } from '../schemas';
 
 interface IEditPartnerBankAccountDialogProps {
-  partner: Pick<IPartner, 'id' | 'kind' | 'updatedAt'>;
+  partner: Pick<IPartner, 'id' | 'kind' | 'name' | 'aliases' | 'updatedAt'>;
   account: IPartnerBankAccount;
   onClose: () => void;
 }
@@ -81,13 +83,18 @@ export const EditPartnerBankAccountDialog = ({
   // and each showing is a line of the log.
   useEffect(() => setFocus('accountHolder'), [setFocus]);
 
-  const handleSave = handleSubmit((values) => {
-    update.mutate({
-      partnerId: partner.id,
-      accountId: account.id,
-      input: toUpdateInput(values, account),
-    });
-  });
+  const holder = useAccountHolderQuestion(
+    partner,
+    (values: TPartnerBankAccountEditFormInput) => {
+      update.mutate({
+        partnerId: partner.id,
+        accountId: account.id,
+        input: toUpdateInput(values, account),
+      });
+    },
+    account.accountHolder,
+  );
+  const handleSave = handleSubmit(holder.save);
 
   const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
   const notice = refusal ? (
@@ -97,51 +104,54 @@ export const EditPartnerBankAccountDialog = ({
   ) : null;
 
   return (
-    <PartnerFormDialogFrame
-      isDirty={isDirty}
-      isSaving={update.isPending}
-      notice={notice}
-      onClose={onClose}
-      onSubmit={handleSave}
-      title={t('bank.editTitle')}
-    >
-      <div className={styles.row}>
-        <Field>
-          <FieldLabel htmlFor={`${id}-bank`}>{t('bank.column.bank')}</FieldLabel>
-          <Select
+    <>
+      <PartnerFormDialogFrame
+        isDirty={isDirty}
+        isSaving={update.isPending}
+        notice={notice}
+        onClose={onClose}
+        onSubmit={handleSave}
+        title={t('bank.editTitle')}
+      >
+        <div className={styles.row}>
+          <Field>
+            <FieldLabel htmlFor={`${id}-bank`}>{t('bank.column.bank')}</FieldLabel>
+            <Select
+              disabled
+              aria-describedby={numberHintId}
+              className={styles.select}
+              defaultValue={account.bank.id}
+              id={`${id}-bank`}
+            >
+              <SelectOption value={account.bank.id}>{account.bank.shortName}</SelectOption>
+            </Select>
+          </Field>
+          <PartnerTextField
             disabled
-            aria-describedby={numberHintId}
-            className={styles.select}
-            defaultValue={account.bank.id}
-            id={`${id}-bank`}
-          >
-            <SelectOption value={account.bank.id}>{account.bank.shortName}</SelectOption>
-          </Select>
-        </Field>
-        <PartnerTextField
-          disabled
-          hint={t('bank.numberLocked')}
-          id={numberId}
-          label={t('bank.column.accountNo')}
-          value={revealBankAccount(account, reveal.shown).accountNo}
-          suffix={
-            reveal.canReveal ? (
-              <PartnerRevealButton field={t('bank.column.accountNo')} reveal={reveal} size="md" />
-            ) : null
-          }
+            hint={t('bank.numberLocked')}
+            id={numberId}
+            label={t('bank.column.accountNo')}
+            value={revealBankAccount(account, reveal.shown).accountNo}
+            suffix={
+              reveal.canReveal ? (
+                <PartnerRevealButton field={t('bank.column.accountNo')} reveal={reveal} size="md" />
+              ) : null
+            }
+          />
+        </div>
+        <PartnerBankAccountDetailFields
+          branch={register('branch')}
+          branchError={getErrorText(errors.branch?.message)}
+          defaultLock={account.isActive ? undefined : 'inactive'}
+          holder={register('accountHolder')}
+          holderError={getErrorText(errors.accountHolder?.message)}
+          id={id}
+          isDefault={register('isDefault')}
         />
-      </div>
-      <PartnerBankAccountDetailFields
-        branch={register('branch')}
-        branchError={getErrorText(errors.branch?.message)}
-        defaultLock={account.isActive ? undefined : 'inactive'}
-        holder={register('accountHolder')}
-        holderError={getErrorText(errors.accountHolder?.message)}
-        id={id}
-        isDefault={register('isDefault')}
-      />
-      {/* Why the number could not be shown, over the dialog, which stays open. */}
-      <ToastOutlet />
-    </PartnerFormDialogFrame>
+        {/* Why the number could not be shown, over the dialog, which stays open. */}
+        <ToastOutlet />
+      </PartnerFormDialogFrame>
+      <AccountHolderQuestion {...holder.question} />
+    </>
   );
 };

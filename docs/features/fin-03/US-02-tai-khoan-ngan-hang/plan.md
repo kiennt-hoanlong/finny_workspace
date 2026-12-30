@@ -22,6 +22,7 @@
 | 18 | Câu hỏi trước khi ngừng dùng tài khoản và câu báo tài khoản mặc định chuyển sang đâu, UC 4.5 bước 5 (TASK-1297, `01603bcf`) | H06, H11, H12, E01, E20, E22 | `finny_fe/src/features/partner/components/deactivate-partner-bank-account-dialog.tsx`, `delete-partner-bank-account-dialog.tsx`, `bank-account-format.ts`, `use-partner-bank-account-change.ts`, `use-partner-bank-accounts.ts`, `use-partner-toast.ts`, file locale |
 | 19 | "Hiện" trong hộp "Sửa tài khoản" của đối tác cá nhân, QT-34 c (TASK-1297, `b0723a75`) | E24 | `finny_fe/src/features/partner/components/edit-partner-bank-account-dialog.tsx`, `partner-text-field.tsx`, `partner-bank-account-card.tsx`, file locale |
 | 20 | Test cho việc bỏ dấu "Mặc định" khi còn tài khoản khác đang dùng, theo BA trả lời ngày 30/12/2026; code không đổi (TASK-1297, `ab99a3cf`; câu hỏi mở 5) | E25 | `finny_be/test/partner-bank-accounts.e2e-spec.ts`, `finny_fe/src/features/partner/components/partner-bank-account-card.test.tsx` |
+| 21 | Câu hỏi khi chủ tài khoản khác tên đối tác, 3g (TASK-1297). Phép so "tên chuẩn hóa" chuyển từ máy chủ sang gói dùng chung để màn hình dùng cùng một bản | H05, E26, E27 | `packages/shared/src/partner-match.ts` (`isHeldByPartner`); `finny_fe/src/features/partner/use-account-holder-question.ts`, `components/account-holder-question.tsx`, hai hộp thoại thêm, sửa; `finny_be/src/modules/partners/partner-match.rules.spec.ts` |
 
 ## Quyết định kỹ thuật
 
@@ -47,12 +48,13 @@
 - **"Đã báo Tổng giám đốc" không hiện sau "Lưu", "Xóa"** dù máy chủ có gửi tin khi cờ mặc định chuyển: UC 4.5 chỉ nêu câu này ở bước 3 và bước 5. Sau "Ngừng dùng" thì có, khi cờ mặc định chuyển sang tài khoản khác (TASK-1297).
 - **Câu báo sau khi ngừng dùng đọc tài khoản mặc định mới từ danh sách đọc lại sau lệnh, không đoán từ danh sách cũ** (TASK-1297): câu hỏi trước đó nêu tài khoản *sẽ* thành mặc định theo danh sách đang hiện, còn câu báo nói việc máy chủ đã làm.
 - **Hộp "Sửa tài khoản" luôn mở ra với số che, kể cả khi trang phía sau đang hiện đủ** (TASK-1297): hộp có "Hiện" riêng, mỗi lần bấm ghi một dòng nhật ký. Con trỏ ở ô Chủ tài khoản vì ô Số tài khoản không sửa được.
+- **Câu hỏi 3g chỉ có ở màn hình** (TASK-1297): đặc tả cho lưu sau khi hỏi, nên máy chủ không từ chối và không đòi cờ xác nhận. Màn hình so với tên và tên gọi khác của đối tác đang hiện.
 
 ## Để lại cho story sau
 
 - Màn hình cho "Ngân hàng nước ngoài" chưa có: hai ô Tên ngân hàng, Mã SWIFT, câu 3e, khoá hai ô ở "Sửa" (R13). Ô chọn ngân hàng đưa dòng này ra với mọi đối tác, chọn nó thì chỉ nhận câu lỗi chung (R20). Cột Ngân hàng của bảng ghi "Ngân hàng nước ngoài" thay vì tên gõ tay (E18).
 - Khoá ô Chủ tài khoản và chặn xoá tài khoản đã dùng trên chứng từ (R12): chưa có gì nối chứng từ với tài khoản của đối tác.
-- Ba chỗ của UC 4.5 chưa có trong code và chưa task nào nêu: dòng nhắc xác minh ở bước 2 (E13), câu hỏi khi chủ tài khoản khác tên đối tác (3g, QT-27.1 e), tài khoản Ngừng dùng đứng cuối bảng (bước 1).
+- Hai chỗ của UC 4.5 chưa có trong code và chưa task nào nêu: dòng nhắc xác minh ở bước 2 (E13), tài khoản Ngừng dùng đứng cuối bảng (bước 1).
 - Báo cáo ngoại lệ hằng tháng thuộc FIN-21 (QT-27.3 b).
 - Thêm lại đúng một tài khoản đang Ngừng dùng thì báo câu 3a: chờ PO xác nhận (câu hỏi 2 của story).
 - Test thêm ngày 2026-12-11 (`364d919`): Thu ngân đọc danh mục (E11), nhật ký khi sửa, ngừng dùng, dùng lại tài khoản (E14), nhật ký ghi tên ngân hàng gõ tay (E17), Quản trị gọi route tài khoản (R11), thông báo gộp ghi tên gõ tay (US-04 H14). Còn thiếu: tên gõ tay trên màn hình (E18).
