@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { hasErrorCode } from '@/lib';
 
 import {
+  describeBankAccountLoss,
   getBankAccountEnding,
   getBankAccountErrorText,
-  getNextDefaultBankAccount,
   handsDefaultOn,
 } from '../bank-account-format';
 import {
@@ -17,7 +17,6 @@ import { usePartnerToast } from '../use-partner-toast';
 import { PartnerConfirmDialog } from './partner-confirm-dialog';
 
 import type { IPartnerBankAccount } from '@finny/shared';
-import type { TFunction } from 'i18next';
 
 interface IDeletePartnerBankAccountDialogProps {
   partnerId: string;
@@ -26,25 +25,6 @@ interface IDeletePartnerBankAccountDialogProps {
   /** The account is gone: deleted now, or already. */
   onDeleted: () => void;
 }
-
-/**
- * What deleting does besides: the default account hands its flag to the active account added
- * first, named as the question names an account, or leaves the partner without one (QT-07 c, d).
- * `accounts` is the list behind the dialog.
- */
-const getDeleteDescription = (
-  account: IPartnerBankAccount,
-  accounts: IPartnerBankAccount[],
-  t: TFunction<'partner'>,
-): string => {
-  // The list may have moved the flag since the menu was opened.
-  const current = accounts.find((other) => other.id === account.id) ?? account;
-  if (!current.isDefault) return t('bank.deleteDescription');
-  const next = getNextDefaultBankAccount(accounts, current);
-  return next
-    ? t('bank.deleteDefaultMoves', getBankAccountEnding(next))
-    : t('bank.deleteLastDefault');
-};
 
 /**
  * "Xóa" of an account's menu (UC 4.5, step 6): "Xóa tài khoản Vietcombank, số cuối 7890? Việc này
@@ -91,7 +71,7 @@ export const DeletePartnerBankAccountDialog = ({
     <PartnerConfirmDialog
       cancelLabel={t('detail.confirmNo')}
       confirmLabel={t('bank.delete')}
-      description={getDeleteDescription(account, accounts.data ?? [], t)}
+      description={describeBankAccountLoss('delete', account, accounts.data ?? [], t)}
       error={error}
       isPending={deletion.isPending}
       onCancel={onClose}

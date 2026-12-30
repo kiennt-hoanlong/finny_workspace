@@ -203,6 +203,9 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
     ],
     // It was the default before the save.
     ['one saved', 'saved', { hasPostedEntry: true }, 'Đã lưu', ''],
+    // No other account took the flag, or none was told of here.
+    ['one taken out of use', 'deactivated', { hasPostedEntry: true }, 'Đã ngừng dùng', ''],
+    ['one deleted', 'deleted', { hasPostedEntry: true }, 'Đã xóa', ''],
   ] as const)(
     'tells under %s what came with it (UC 4.5 steps 3 and 5, QT-07 e)',
     async (_case, action, change, done, more) => {
@@ -215,6 +218,28 @@ describe('usePartnerToast: the sentences of FIN-03, word for word', () => {
 
       expect(screen.getByRole('status').textContent).toBe(
         `${done} tài khoản Vietcombank, số cuối 7890${more}`,
+      );
+    },
+  );
+
+  it.each([
+    ['', {}],
+    ['. Đã báo Tổng giám đốc', { hasPostedEntry: true }],
+  ])(
+    'tells where the default went from one taken out of use (UC 4.5 step 5)%s',
+    async (more, change) => {
+      const stopped = { ...partnerBankAccountFixture, ...change };
+      const next = { ...partnerBankAccountFixture, id: 'pba-2', accountNo: '19034567894999' };
+      renderWithProviders(
+        <Say say={(toast) => toast.showBankAccountDone('deactivated', stopped, next)} />,
+        { locale: 'vi' },
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'say' }));
+
+      expect(screen.getByRole('status').textContent).toBe(
+        'Đã ngừng dùng tài khoản Vietcombank, số cuối 7890' +
+          `Tài khoản mặc định chuyển sang Vietcombank, số cuối 4999${more}`,
       );
     },
   );

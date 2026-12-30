@@ -341,6 +341,16 @@ const save = async (dialog: HTMLElement) =>
 const waitForDialogToClose = async () =>
   waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
+/** "Ngừng dùng" of the menu of an account: the question it asks first. */
+const askToStop = async (menuName: string, item = 'Stop using') => {
+  await chooseFromMenu(menuName, item);
+  return screen.findByRole('dialog');
+};
+
+/** The answer to that question that stops the account. */
+const agreeToStop = async (dialog: HTMLElement, button = 'Stop using') =>
+  userEvent.click(within(dialog).getByRole('button', { name: button }));
+
 beforeAll(() => {
   stubModalDialogs();
   // jsdom has no scrollIntoView, which the bank lookup calls to keep its active row in sight.
@@ -747,10 +757,11 @@ describe('PartnerBankAccountCard', () => {
     stubViewportWidth(1440);
     renderCard();
 
-    await chooseFromMenu(`Edit ${VCB}`, 'Stop using');
+    await agreeToStop(await askToStop(`Edit ${VCB}`));
 
+    await waitForDialogToClose();
     const row = await findRow('Vietcombank');
-    await waitFor(() => expect(cellTexts(row)[5]).toBe('Inactive'));
+    expect(cellTexts(row)[5]).toBe('Inactive');
     expect(
       await screen.findByText('The Vietcombank account ending in 7890 is no longer in use'),
     ).toBeVisible();
@@ -758,6 +769,9 @@ describe('PartnerBankAccountCard', () => {
     // (QT-07 c).
     expect(cellTexts(row)[4]).toBe('');
     expect(cellTexts(await findRow('Techcombank'))[4]).toBe('Yes');
+    expect(
+      screen.getByText('The default moved to the Techcombank account ending in 0123'),
+    ).toBeVisible();
     await openMenu(`Edit ${VCB}`);
     expect(screen.queryByRole('menuitem', { name: 'Make default' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Use again' }));
@@ -885,30 +899,6 @@ describe('PartnerBankAccountCard', () => {
       reason: UNEXPECTED_VI,
     },
     {
-      failure: '"Ngừng dùng" of the default, another account taking over (UC 4.5, 3h)',
-      account: partnerBankAccountFixture,
-      others: [secondAccount],
-      item: 'Ngừng dùng',
-      status: 500,
-      reason: 'Ngừng dùng tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
-    },
-    {
-      failure: '"Ngừng dùng" of the only account in use (MSG-CHUNG-33)',
-      account: partnerBankAccountFixture,
-      others: [{ ...secondAccount, isActive: false }],
-      item: 'Ngừng dùng',
-      status: 500,
-      reason: UNEXPECTED_VI,
-    },
-    {
-      failure: '"Ngừng dùng" of a partner without a default (MSG-CHUNG-33)',
-      account: { ...partnerBankAccountFixture, isDefault: false },
-      others: [],
-      item: 'Ngừng dùng',
-      status: 500,
-      reason: UNEXPECTED_VI,
-    },
-    {
       failure: '"Đặt làm mặc định" beside another default (UC 4.5, 3h)',
       account: { ...partnerBankAccountFixture, isDefault: false },
       others: [{ ...secondAccount, isDefault: true }],
@@ -937,6 +927,141 @@ describe('PartnerBankAccountCard', () => {
     const callout = await screen.findByRole('alert');
     expect(callout).toHaveTextContent(`Chưa cập nhật được tài khoản${reason}`);
     expect(cellTexts(await findRow('Vietcombank'))).toEqual(before);
+  });
+
+  describe('the question of "Ngừng dùng" (UC 4.5 step 5, MSG-CHUNG-40)', () => {
+    const TITLE = 'Ngừng dùng tài khoản Vietcombank, số cuối 7890?';
+    const STOPPED = 'Đã ngừng dùng tài khoản Vietcombank, số cuối 7890';
+
+    /** Opens the question about Vietcombank in Vietnamese, then agrees. */
+    const stopVietcombank = async () =>
+      agreeToStop(await askToStop(`Sửa ${VCB}`, 'Ngừng dùng'), 'Ngừng dùng');
+
+    it.each([
+      {
+        account: 'the default, which names the account that takes its flag',
+        accounts: [partnerBankAccountFixture, secondAccount, thirdAccount],
+        description:
+          'Tài khoản sẽ không chọn được trên chứng từ mới. ' +
+          'Techcombank, số cuối 0123 sẽ thành tài khoản mặc định',
+      },
+      {
+        account: 'the default, the only one in use',
+        accounts: [partnerBankAccountFixture, { ...secondAccount, isActive: false }],
+        description:
+          'Tài khoản sẽ không chọn được trên chứng từ mới. ' +
+          'Đối tác sẽ không còn tài khoản mặc định',
+      },
+      {
+        account: 'an account that is not the default',
+        accounts: [
+          { ...secondAccount, isDefault: true },
+          { ...partnerBankAccountFixture, isDefault: false },
+        ],
+        description: 'Tài khoản sẽ không chọn được trên chứng từ mới',
+      },
+    ])('asks about $account, and sends nothing on "Không"', async ({ accounts, description }) => {
+      const writes = serveAccounts(accounts);
+      stubViewportWidth(1440);
+      renderCard(partnerFixture, 'vi');
+
+      const dialog = await askToStop(`Sửa ${VCB}`, 'Ngừng dùng');
+
+      expect(dialog).toHaveAccessibleName(TITLE);
+      expect(dialog).toHaveAccessibleDescription(description);
+      // Not one of the red buttons of FIN-03: "Dùng lại" undoes it.
+      expect(within(dialog).getByRole('button', { name: 'Ngừng dùng' })).toHaveClass(
+        ...buttonVariants({ variant: 'default' }).split(' '),
+      );
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Không' }));
+      await waitForDialogToClose();
+      expect(writes).toEqual([]);
+    });
+
+    it('tells where the default went from the accounts read again, and that the CEO was told', async () => {
+      const inBooks = { hasPostedEntry: true };
+      serveAccounts([partnerBankAccountFixture, secondAccount, thirdAccount], inBooks);
+      stubViewportWidth(1440);
+      renderCard(partnerFixture, 'vi');
+      const dialog = await askToStop(`Sửa ${VCB}`, 'Ngừng dùng');
+      expect(dialog).toHaveAccessibleDescription(/Techcombank, số cuối 0123 sẽ thành/);
+      // Someone else stops using Techcombank before the user agrees.
+      const left = [partnerBankAccountFixture, { ...secondAccount, isActive: false }, thirdAccount];
+      serveAccounts(left, inBooks);
+
+      await agreeToStop(dialog, 'Ngừng dùng');
+
+      const moved = 'Tài khoản mặc định chuyển sang Agribank, số cuối 4567. Đã báo Tổng giám đốc';
+      expect(await screen.findByText(moved)).toBeVisible();
+      expect(screen.getByText(STOPPED)).toBeVisible();
+      expect(cellTexts(await findRow('Agribank'))[4]).toBe('Có');
+    });
+
+    it.each([
+      {
+        name: 'no account is left to be the default',
+        accounts: [partnerBankAccountFixture, { ...secondAccount, isActive: false }],
+      },
+      {
+        name: 'another account is the default',
+        accounts: [
+          { ...secondAccount, isDefault: true },
+          { ...partnerBankAccountFixture, isDefault: false },
+        ],
+      },
+    ])('says no more than that it is done when $name', async ({ accounts }) => {
+      serveAccounts(accounts, { hasPostedEntry: true });
+      stubViewportWidth(1440);
+      renderCard(partnerFixture, 'vi');
+
+      await stopVietcombank();
+
+      expect((await screen.findByText(STOPPED)).closest('[role="status"]')).toHaveTextContent(
+        new RegExp(`^${STOPPED}$`),
+      );
+    });
+
+    it.each([
+      {
+        failure: 'another account was to be the default (3h)',
+        accounts: [partnerBankAccountFixture, secondAccount],
+        status: 500,
+        reason: 'Ngừng dùng tài khoản không thành công, dữ liệu chưa thay đổi. Hãy thử lại',
+      },
+      {
+        failure: 'none was left to be the default (MSG-CHUNG-33)',
+        accounts: [partnerBankAccountFixture, { ...secondAccount, isActive: false }],
+        status: 500,
+        reason: UNEXPECTED_VI,
+      },
+      {
+        failure: 'it was not the default (MSG-CHUNG-33)',
+        accounts: [{ ...partnerBankAccountFixture, isDefault: false }],
+        status: 500,
+        reason: UNEXPECTED_VI,
+      },
+      {
+        // It may have been carried out all the same: nothing says that the data did not change.
+        failure: 'it was not answered in time',
+        accounts: [partnerBankAccountFixture, secondAccount],
+        status: 504,
+        reason: createI18n('vi').t('error.timeout', { ns: 'common' }),
+      },
+    ])('stays open to say why it failed: $failure', async ({ accounts, status, reason }) => {
+      serveAccounts(accounts);
+      breakWrites(status);
+      stubViewportWidth(1440);
+      renderCard(partnerFixture, 'vi');
+
+      await stopVietcombank();
+
+      const dialog = screen.getByRole('dialog', { name: TITLE });
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        `Chưa cập nhật được tài khoản${reason}`,
+      );
+      expect(within(dialog).getByRole('button', { name: 'Ngừng dùng' })).toBeEnabled();
+      expect(cellTexts(await findRow('Vietcombank'))[5]).toBe('Đang dùng');
+    });
   });
 
   describe('a dialog whose save or deletion broke half way (UC 4.5, 3h)', () => {
@@ -1314,9 +1439,8 @@ describe('PartnerBankAccountCard', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
     await waitForDialogToClose();
 
-    await chooseFromMenu(`Edit ${AGRIBANK}`, 'Stop using');
-    const agribankRow = await findRow('Agribank');
-    await waitFor(() => expect(cellTexts(agribankRow)[5]).toBe('Inactive'));
+    await agreeToStop(await askToStop(`Edit ${AGRIBANK}`));
+    await waitForDialogToClose();
     await chooseFromMenu(`Edit ${VCB}`, 'Delete');
     dialog = await screen.findByRole('dialog', { name: vietcombankQuestion });
     expect(dialog).toHaveAccessibleDescription(
@@ -1476,12 +1600,17 @@ describe('PartnerBankAccountCard', () => {
       { ...secondAccount, isActive: false, updatedAt: '2026-06-01T00:00:00.000Z' },
     ]);
 
-    await chooseFromMenu(`Edit ${TCB}`, 'Stop using');
+    const dialog = await askToStop(`Edit ${TCB}`);
+    await agreeToStop(dialog);
 
-    // The later click learns who was first (MSG-CHUNG-02), and the list shows their change.
-    const callout = await screen.findByRole('alert');
+    // The later click learns who was first (MSG-CHUNG-02), and the list shows their change. Sent
+    // again, it could only be refused again.
+    const callout = await within(dialog).findByRole('alert');
     expect(callout).toHaveTextContent('The account was not updated');
     expect(callout).toHaveTextContent(CHANGED_BY_OTHER);
+    expect(within(dialog).getByRole('button', { name: 'Stop using' })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
+    await waitForDialogToClose();
     await waitFor(() =>
       expect(cellTexts(screen.getByRole('row', { name: /Techcombank/ }))[5]).toBe('Inactive'),
     );
@@ -1494,7 +1623,7 @@ describe('PartnerBankAccountCard', () => {
     ]);
   });
 
-  it('keeps "Edit" until a change from the menu has read the accounts again', async () => {
+  it('keeps "Edit" and "Stop using" until a change from the menu has read the accounts again', async () => {
     const writes = serveAccounts([partnerBankAccountFixture, secondAccount]);
     stubViewportWidth(1440);
     renderCard();
@@ -1509,6 +1638,7 @@ describe('PartnerBankAccountCard', () => {
     // on it would save against it and be refused, as if someone else had changed the account.
     await openMenu(`Edit ${VCB}`);
     expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeDisabled();
+    expect(screen.getByRole('menuitem', { name: 'Stop using' })).toBeDisabled();
     await userEvent.keyboard('{Escape}');
     reread.resolve(undefined);
     await waitFor(() => expect(bankColumn()).toEqual(['Techcombank', 'Vietcombank']));
@@ -1528,7 +1658,15 @@ describe('PartnerBankAccountCard', () => {
     });
   });
 
-  it('clears a failed menu choice once a dialog opens', async () => {
+  it.each([
+    { dialog: 'Add account', open: openAddDialog },
+    { dialog: 'Edit account', open: async () => chooseFromMenu(`Edit ${VCB}`, 'Edit') },
+    { dialog: 'the question of "Stop using"', open: async () => askToStop(`Edit ${VCB}`) },
+    {
+      dialog: 'the question of "Delete"',
+      open: async () => chooseFromMenu(`Edit ${VCB}`, 'Delete'),
+    },
+  ])('clears a failed menu choice once $dialog opens', async ({ open }) => {
     serveAccounts([partnerBankAccountFixture, secondAccount]);
     server.use(
       http.patch('*/partners/:id/bank-accounts/:accountId', () =>
@@ -1540,8 +1678,9 @@ describe('PartnerBankAccountCard', () => {
 
     await chooseFromMenu(`Edit ${TCB}`, 'Make default');
     expect(await screen.findByText('The account was not updated')).toBeInTheDocument();
-    await openAddDialog();
+    await open();
 
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.queryByText('The account was not updated')).not.toBeInTheDocument();
   });
 
@@ -1757,9 +1896,19 @@ describe('PartnerBankAccountCard when the backend refuses a user it shows the bu
     expect(callout).toHaveTextContent(NO_PERMISSION);
   });
 
-  it.each(['Make default', 'Stop using'])('says so above the accounts after "%s"', async (item) => {
+  it('says so in the question of "Stop using", which stays open', async () => {
     renderCard();
-    await chooseFromMenu(`Edit ${TCB}`, item);
+    const dialog = await askToStop(`Edit ${TCB}`);
+    await agreeToStop(dialog);
+
+    const callout = await within(dialog).findByRole('alert');
+    expect(callout).toHaveTextContent('The account was not updated');
+    expect(callout).toHaveTextContent(NO_PERMISSION);
+  });
+
+  it('says so above the accounts after "Make default"', async () => {
+    renderCard();
+    await chooseFromMenu(`Edit ${TCB}`, 'Make default');
 
     const callout = await screen.findByRole('alert');
     expect(callout).toHaveTextContent('The account was not updated');

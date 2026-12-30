@@ -97,10 +97,14 @@ export type TPartnerDetailAction = {
  */
 export type TPartnerAddressCommand = 'save' | 'changeCode' | 'deactivate' | 'delete';
 
+/** What an item of an account's menu sends at once: "Đặt làm mặc định", or "Dùng lại". */
+export type TPartnerBankAccountMenuChange = { isDefault: true } | { isActive: true };
+
 /**
- * What the menu of an account row does (design 4.5): "Sửa" and "Xóa" open a dialog, the other
- * items send their change at once. Each item shows only to a user who may use it (QT-19 d, e).
- * A merged partner's accounts have no menu, nor do those of a user who may use no item.
+ * What the menu of an account row does (design 4.5): "Sửa", "Ngừng dùng" and "Xóa" open a dialog,
+ * the other items send their change at once. Each item shows only to a user who may use it
+ * (QT-19 d, e). A merged partner's accounts have no menu, nor do those of a user who may use no
+ * item.
  */
 export interface IPartnerBankAccountRowActions {
   /** "Sửa" and "Đặt làm mặc định": the Update cell, at an active working company. */
@@ -109,11 +113,13 @@ export interface IPartnerBankAccountRowActions {
   canDelete: boolean;
   /**
    * A change from the menu is on its way, until the list is read again after it: the items that
-   * send one wait for it, and so does "Sửa", whose dialog saves against the row's version.
+   * send one wait for it, and so do "Sửa" and "Ngừng dùng", whose dialogs save against the row's
+   * version.
    */
   isBusy: boolean;
   onEdit: (account: IPartnerBankAccount) => void;
-  onUpdate: (account: IPartnerBankAccount, input: IUpdatePartnerBankAccountInput) => void;
+  onChange: (account: IPartnerBankAccount, change: TPartnerBankAccountMenuChange) => void;
+  onDeactivate: (account: IPartnerBankAccount) => void;
   onDelete: (account: IPartnerBankAccount) => void;
 }
 

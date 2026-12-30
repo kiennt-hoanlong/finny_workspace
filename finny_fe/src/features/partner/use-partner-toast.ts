@@ -55,20 +55,23 @@ export const usePartnerToast = () => {
     showReactivated: ({ code }: TPartnerCode): void => showDone('reactivated', { code }),
     showDeleted: ({ code }: TPartnerCode): void => showDone('deleted', { code }),
     /**
-     * `action`: a key of `toast.bank`. An account used again that comes back as the default has
-     * just become it (UC 4.5 step 5, QT-07 e): none out of use is. The CEOs are told of that, and
-     * of an account added, once the partner is in the books (step 3, QT-27.3 a).
+     * `action`: a key of `toast.bank`. `newDefault`: the account the flag went to by itself, as the
+     * default was taken out of use (UC 4.5 step 5, QT-07 c). An account used again that comes back
+     * as the default has just become it (QT-07 e): none out of use is. The CEOs are told of either,
+     * and of an account added, once the partner is in the books (steps 3 and 5, QT-27.3 a, c).
      */
     showBankAccountDone: (
       action: 'added' | 'saved' | 'deactivated' | 'reactivated' | 'deleted',
       account: IPartnerBankAccount & Partial<IPartnerUsage>,
+      newDefault?: IPartnerBankAccount,
     ): void => {
       const ending = getBankAccountEnding(account);
       const becameDefault = action === 'reactivated' && account.isDefault;
-      const isCeoTold = account.hasPostedEntry === true && (action === 'added' || becameDefault);
+      const isForCeo = action === 'added' || becameDefault || newDefault !== undefined;
       const more = [
+        ...(newDefault ? [t('toast.bank.defaultMoved', getBankAccountEnding(newDefault))] : []),
         ...(becameDefault ? [t('toast.bank.nowDefault', ending)] : []),
-        ...(isCeoTold ? [t('toast.bank.ceoTold')] : []),
+        ...(isForCeo && account.hasPostedEntry ? [t('toast.bank.ceoTold')] : []),
       ];
       showDone(`bank.${action}`, ending, more.join('. '));
     },

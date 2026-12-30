@@ -4,11 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  bankFixture,
   chooseInRow,
   fillNewPartner,
   FIN03_LEADS_AWAY,
   fin03Cells,
   partnerAliasFixtures,
+  partnerBankAccountFixture,
   partnerCodeChangeFixture,
   partnerDuplicateSuggestionFixtures,
   partnerFixture,
@@ -37,7 +39,7 @@ interface ILateSave extends IAppRow {
   send: () => Promise<void>;
   /** What the corner of the screen says once it went through. */
   said: string;
-  /** What it reminds of under that, for the page that no longer can. */
+  /** What it says under that: what else came of the write, or what the page would remind of. */
   reminder?: string;
 }
 
@@ -287,11 +289,45 @@ const SAVES: ILateSave[] = [
   },
   {
     name: 'Ngừng dùng tài khoản',
+    files: ['partner/components/deactivate-partner-bank-account-dialog.tsx'],
+    route: PARTNER,
+    permissions: fin03Cells(EPermissionAction.Update, EPermissionAction.Delete),
+    // The page goes before the accounts could be read again: they still tell which one is next.
+    serve: () =>
+      server.use(
+        http.get('*/api/backend/partners/:id/bank-accounts', () =>
+          HttpResponse.json([
+            partnerBankAccountFixture,
+            {
+              ...partnerBankAccountFixture,
+              id: 'pba-2',
+              bank: { ...bankFixture, id: 'bk-2', shortName: 'Techcombank' },
+              accountNo: '19034567894999',
+              isDefault: false,
+            },
+          ]),
+        ),
+      ),
+    send: async () => {
+      await chooseInRow(/Vietcombank/, 'Ngừng dùng');
+      await agree('Ngừng dùng tài khoản Vietcombank, số cuối 7890?', 'Ngừng dùng');
+    },
+    said: 'Đã ngừng dùng tài khoản Vietcombank, số cuối 7890',
+    reminder: 'Tài khoản mặc định chuyển sang Techcombank, số cuối 4999',
+  },
+  {
+    name: 'Dùng lại tài khoản',
     files: ['partner/use-partner-bank-account-change.ts'],
     route: PARTNER,
     permissions: fin03Cells(EPermissionAction.Update, EPermissionAction.Delete),
-    send: async () => chooseInRow(/Vietcombank/, 'Ngừng dùng'),
-    said: 'Đã ngừng dùng tài khoản Vietcombank, số cuối 7890',
+    serve: () =>
+      server.use(
+        http.get('*/api/backend/partners/:id/bank-accounts', () =>
+          HttpResponse.json([{ ...partnerBankAccountFixture, isActive: false, isDefault: false }]),
+        ),
+      ),
+    send: async () => chooseInRow(/Vietcombank/, 'Dùng lại'),
+    said: 'Đã dùng lại tài khoản Vietcombank, số cuối 7890',
   },
   {
     name: 'Xóa tài khoản',

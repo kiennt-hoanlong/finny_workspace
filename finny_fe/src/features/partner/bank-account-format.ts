@@ -43,8 +43,9 @@ export const revealBankAccount = (
 /**
  * The account that takes the default flag once `account`, the default, is deleted or made inactive:
  * the active account added first (QT-07 c). `accounts` is the list as the API gives it, the default
- * first and then the others in the order they were added, which is the backend's order too.
- * `undefined` when no other account is active: the partner is left without a default (QT-07 d).
+ * first and then the others in the order they were added, which is the backend's order too. Read
+ * again after that, the list starts with the account that took the flag, so it is the one given
+ * then. `undefined` when no other account is active: the partner is left without a default (QT-07 d).
  */
 export const getNextDefaultBankAccount = (
   accounts: IPartnerBankAccount[],
@@ -144,3 +145,23 @@ export const getBankAccountEnding = (account: IPartnerBankAccount) => ({
   bank: getBankAccountBankName(account),
   digits: account.accountNo.slice(-BANK_ACCOUNT_ENDING_DIGITS),
 });
+
+/**
+ * What the question of "Ngừng dùng" or "Xóa" says under its title: what becomes of the account and,
+ * of the default one, which account takes its flag, or that none is left to (UC 4.5, steps 5 and 6;
+ * QT-07 c, d). `accounts` is the list behind the question.
+ */
+export const describeBankAccountLoss = (
+  command: 'deactivate' | 'delete',
+  account: IPartnerBankAccount,
+  accounts: IPartnerBankAccount[],
+  t: TTranslate,
+): string => {
+  // The list may have moved the flag since the menu was opened.
+  const current = accounts.find(({ id }) => id === account.id) ?? account;
+  if (!current.isDefault) return t(`bank.${command}Description`);
+  const next = getNextDefaultBankAccount(accounts, current);
+  return next
+    ? t(`bank.${command}DefaultMoves`, getBankAccountEnding(next))
+    : t(`bank.${command}LastDefault`);
+};
