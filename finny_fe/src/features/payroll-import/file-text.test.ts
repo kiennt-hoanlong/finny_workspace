@@ -119,10 +119,10 @@ describe('formatSkipReason (UC 4.16, 2b to 2g)', () => {
     const code = EPayrollImportSkipReason.EmployeeDuplicate;
     const say = (others: string, both: string): string =>
       `Dòng 2 của tệp: mã nhân viên NV012 trùng dòng ${others} của tệp, đã bỏ qua cả ${both} dòng. Mỗi nhân viên một dòng`;
-    const firstTen = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    const firstTen = ['3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
 
-    expect(tell({ code, params: { lineNos: [5], rowCount: 2 } })).toBe(say('5', 'hai'));
-    expect(tell({ code, params: { lineNos: [5, 9], rowCount: 3 } })).toBe(say('5, 9', '3'));
+    expect(tell({ code, params: { lineNos: ['5'], rowCount: 2 } })).toBe(say('5', 'hai'));
+    expect(tell({ code, params: { lineNos: ['5', '9'], rowCount: 3 } })).toBe(say('5, 9', '3'));
     // The backend names ten rows at most.
     expect(tell({ code, params: { lineNos: firstTen, rowCount: 13 } })).toBe(
       say('3, 4, 5, 6, 7, 8, 9, 10, 11, 12, …', '13'),
