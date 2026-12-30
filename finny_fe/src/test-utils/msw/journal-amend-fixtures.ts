@@ -57,6 +57,7 @@ const baseLine: Omit<IJournalEntryLine, 'id' | 'lineNo' | 'account' | 'contraAcc
   suggestedBookRate: null,
   rateOverrideReason: null,
   description: null,
+  isDeductible: null,
   roundingAdjusted: false,
   payrollMasked: false,
 };

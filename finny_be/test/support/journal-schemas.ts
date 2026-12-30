@@ -73,6 +73,7 @@ const lineSchema = z.strictObject({
   suggestedBookRate: z.string().nullable(),
   rateOverrideReason: z.string().nullable(),
   description: z.string().nullable(),
+  isDeductible: z.boolean().nullable(),
   contraAccountText: z.string(),
   roundingAdjusted: z.boolean(),
   payrollMasked: z.boolean(),

@@ -155,6 +155,12 @@ export interface IJournalEntryLine {
   /** Only on lines saved while the rate was typed: why it was not the book rate. */
   rateOverrideReason: string | null;
   description: string | null;
+  /**
+   * Whether its cost is deductible (FIN-02, "Dấu được trừ"): what it was when the entry was posted;
+   * what its expense item, or the cost type of its sub-item, says now on a draft. `null` for a line
+   * that is no cost.
+   */
+  isDeductible: boolean | null;
   /** The accounts of the other side, such as "1121, 331" (QT-16). */
   contraAccountText: string;
   /** Only on lines saved while the dong were worked out: this one took the odd dong. */
@@ -306,6 +312,7 @@ export type TJournalEntryCopyLine = Omit<
   | 'id'
   | 'account'
   | 'suggestedBookRate'
+  | 'isDeductible'
   | 'contraAccountText'
   | 'roundingAdjusted'
   | 'payrollMasked'

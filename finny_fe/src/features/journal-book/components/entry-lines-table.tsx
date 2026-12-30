@@ -1,7 +1,7 @@
 import { ACCOUNTING_CURRENCY, sumDong } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { formatForeignAmount, formatRate } from '@/features/journal';
+import { formatForeignAmount, formatRate, NotDeductibleTag } from '@/features/journal';
 import {
   cn,
   DataGrid,
@@ -67,7 +67,14 @@ const EntryLineRow = ({ line, isMarked, isRefused, isForeign }: IEntryLineRowPro
       <GridCell type="number">{formatBookAmount(line.credit)}</GridCell>
       <GridCell title={line.partner?.name}>{line.partner?.code}</GridCell>
       <GridCell>{line.department?.name}</GridCell>
-      <GridCell>{line.expenseItem?.name}</GridCell>
+      <GridCell>
+        {line.expenseItem?.name}
+        {line.isDeductible === false ? (
+          <div className={styles.tag}>
+            <NotDeductibleTag />
+          </div>
+        ) : null}
+      </GridCell>
       <GridCell>
         {line.payrollMasked ? t('entry.lines.maskedEmployee') : line.employee?.name}
       </GridCell>

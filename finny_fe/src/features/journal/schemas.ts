@@ -97,6 +97,7 @@ export const journalEntryLineSchema = z.object({
   suggestedBookRate: z.string().nullable(),
   rateOverrideReason: z.string().nullable(),
   description: z.string().nullable(),
+  isDeductible: z.boolean().nullable(),
   contraAccountText: z.string(),
   roundingAdjusted: z.boolean(),
   payrollMasked: z.boolean(),
