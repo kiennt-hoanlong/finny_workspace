@@ -4,6 +4,7 @@ import {
   EAuditObjectType,
   EReviewAccountStatus,
   IAccessReviewFilters,
+  IAccessReviewPrintout,
   IAccessReviewQuery,
   IAccessReviewRow,
 } from '@finny/shared';
@@ -57,6 +58,12 @@ export class AccessReviewService {
       })),
       roles: [...names].map(([role, name]) => ({ role, name })),
     };
+  }
+
+  /** Step 5: what a print shows, every row at once, as of the time it carries. */
+  async findPrintout(user: IAuthUser, query: IAccessReviewQuery): Promise<IAccessReviewPrintout> {
+    const printedAt = new Date().toISOString();
+    return { printedAt, rows: await this.findRows(user, query) };
   }
 
   /** Step 5: a print is logged, with the filters it was made under. */

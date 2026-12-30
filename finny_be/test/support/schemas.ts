@@ -687,6 +687,11 @@ export const accessReviewRowSchema = z.strictObject({
   notes: z.array(z.string()),
 });
 
+export const accessReviewPrintoutSchema = z.strictObject({
+  printedAt: z.iso.datetime(),
+  rows: z.array(accessReviewRowSchema),
+});
+
 export const reviewSessionSchema = z.strictObject({
   id: z.uuid(),
   userId: z.uuid(),

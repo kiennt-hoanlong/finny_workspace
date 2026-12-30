@@ -27,6 +27,7 @@ import { resetDatabase } from './support/database';
 import { addPriorLeaver } from './support/prior-leavers';
 import { createEmployed, rehire, resign } from './support/resigned';
 import {
+  accessReviewPrintoutSchema,
   accessReviewRowSchema,
   pageMetaSchema,
   reviewLoginAttemptSchema,
@@ -211,6 +212,55 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       const page = await app.api.get(`/users/${outsider.id}`, { token: qt.token });
 
       expect(page.status).toBe(404);
+    });
+
+    describe('printing (step 5, TASK-1522)', () => {
+      const printoutOf = async (session: ISession, query: Record<string, string> = {}) => {
+        const reply = await app.api.get(
+          `/access-review/printout?${new URLSearchParams(query).toString()}`,
+          { token: session.token },
+        );
+        expect(reply.status).toBe(200);
+        return accessReviewPrintoutSchema.parse(reply.data);
+      };
+
+      it('gives every row in the order of the table, past the 50 of a page', async () => {
+        for (let count = 0; count < 45; count += 1) {
+          const user = await createUser(app, { name: `Người ${count}` });
+          await grantRole(app, user.id, group.mindra.id, CompanyRole.REQUESTER);
+        }
+
+        const { rows } = await printoutOf(qt);
+
+        expect(rows.length).toBeGreaterThan(50);
+        expect(rows.slice(0, 50)).toEqual(await rowsOf(qt));
+        expect(rows.slice(50)).toEqual(await rowsOf(qt, '&page=2'));
+      });
+
+      it('keeps to the search and the filters', async () => {
+        const query = { companyId: group.mindra.id, q: 'qc', onlyAttention: 'false' };
+        const { rows } = await printoutOf(qt, query);
+
+        expect(rows.length).toBeGreaterThan(0);
+        expect(rows).toEqual(await rowsOf(qt, `&${new URLSearchParams(query).toString()}`));
+      });
+
+      it('keeps to the companies the viewer reviews (QT-33)', async () => {
+        const director = await openSession(app, group.people.directorMindra.email);
+
+        const { rows } = await printoutOf(director);
+
+        expect(rows.length).toBeGreaterThan(0);
+        expect(rows.every(({ companyId }) => companyId === group.mindra.id)).toBe(true);
+      });
+
+      it('refuses someone without the View cell of FIN-01', async () => {
+        const qc = await openSession(app, group.people.qcHead.email);
+
+        const reply = await app.api.get('/access-review/printout', { token: qc.token });
+
+        expect(reply.status).toBe(403);
+      });
     });
 
     it('logs a print (H25)', async () => {

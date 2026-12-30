@@ -6,7 +6,7 @@ import { Card, cn, FileCheckIcon } from '@mindra-ui';
 
 import { useAccessReviewParams, useAccessReviewQuery } from '../hooks';
 import { accessReviewKeys } from '../queries';
-import { getEmptyReviewTextKey, toAccessReviewQuery } from '../search-params';
+import { getEmptyReviewTextKey, toAccessReviewFilter, toAccessReviewQuery } from '../search-params';
 import { AccessReviewCardList } from './access-review-card-list';
 import { AccessReviewTable } from './access-review-table';
 import styles from './access-review.module.css';
@@ -40,7 +40,7 @@ export const AccessReviewList = ({ loading, renderError }: IReviewListProps) => 
   const { items, meta } = data;
   // An empty list kept from the filter before would be told with the sentence of the new one.
   if (query.isPlaceholderData && meta.total === 0) return loading;
-  const emptyTextKey = getEmptyReviewTextKey(params);
+  const emptyTextKey = getEmptyReviewTextKey(toAccessReviewFilter(params));
 
   return (
     <Card aria-busy={isReading} className={styles.listCard}>

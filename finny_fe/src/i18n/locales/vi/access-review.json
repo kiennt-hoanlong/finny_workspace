@@ -13,6 +13,11 @@
     "title": "Rà soát quyền",
     "description": "Mỗi dòng là một lần gán vai trò. Bấm vào một dòng để mở trang người dùng và chỉnh vai trò.",
     "print": "In",
+    "printout": {
+      "label": "Bản in Rà soát quyền",
+      "printedAt": "In lúc {{time}}",
+      "printedBy": "Người in: {{name}}"
+    },
     "search": "Tìm theo họ tên hoặc email",
     "searchField": "Ô tìm",
     "empty": "Chưa có dữ liệu",

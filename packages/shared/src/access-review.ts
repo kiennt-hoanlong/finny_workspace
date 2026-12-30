@@ -65,6 +65,12 @@ export interface IAccessReviewQuery {
   limit?: number;
 }
 
+/** "In" (UC 4.12, step 5): every row the search and the filters keep, read at one moment. */
+export interface IAccessReviewPrintout {
+  printedAt: string;
+  rows: IAccessReviewRow[];
+}
+
 export interface IAccessReviewFilters {
   companies: { id: string; name: string }[];
   roles: { role: ECompanyRole; name: string }[];

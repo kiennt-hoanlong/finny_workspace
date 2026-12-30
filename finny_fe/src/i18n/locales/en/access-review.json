@@ -13,6 +13,11 @@
     "title": "Access review",
     "description": "Each row is one role assignment. Click a row to open the user page and change the roles.",
     "print": "Print",
+    "printout": {
+      "label": "Access review printout",
+      "printedAt": "Printed at {{time}}",
+      "printedBy": "Printed by: {{name}}"
+    },
     "search": "Search by name or email",
     "searchField": "The search box",
     "empty": "No data yet",

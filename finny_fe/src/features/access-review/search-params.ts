@@ -59,11 +59,16 @@ export const toAccessReviewQuery = (params: TAccessReviewParams): IAccessReviewQ
  * What to say of a review without a row, a key of `accessReview` (Bảng 3.8; 3a). "Nothing needs
  * attention" is no answer to a search: it would be said of a name nobody has.
  */
-export const getEmptyReviewTextKey = (params: TAccessReviewParams) => {
-  const { q, onlyAttention, ...filters } = toAccessReviewFilter(params);
+export const getEmptyReviewTextKey = ({
+  q,
+  onlyAttention,
+  companyId,
+  role,
+  accountStatus,
+}: IAccessReviewQuery) => {
   if (q) return 'review.noMatch';
   if (onlyAttention) return 'review.attention.empty';
-  return Object.values(filters).some(Boolean) ? 'review.noMatch' : 'review.empty';
+  return companyId || role || accountStatus ? 'review.noMatch' : 'review.empty';
 };
 
 /**
