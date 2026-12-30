@@ -265,6 +265,24 @@ export const EAccountBalanceLeft = {
 
 export type EAccountBalanceLeft = (typeof EAccountBalanceLeft)[keyof typeof EAccountBalanceLeft];
 
+/** UC 4.2 nhánh 1c: the catalogues whose entries in use keep an account in use, in this order. */
+export const EAccountCatalogue = {
+  ExpenseItem: 'EXPENSE_ITEM',
+  SampleEntry: 'SAMPLE_ENTRY',
+  CashSource: 'CASH_SOURCE',
+} as const;
+
+export type EAccountCatalogue = (typeof EAccountCatalogue)[keyof typeof EAccountCatalogue];
+
+/** The entries of one catalogue that use an account: one of the `details` of 1c. */
+export interface IAccountCatalogueUse extends IApiErrorDetail {
+  code: EAccountCatalogue;
+  /** All of them, those of a company the user does not view included. */
+  count: number;
+  /** Only those the user may view. */
+  entries: { code: string; name: string }[];
+}
+
 /** Why an account is not put out of use (QT-10): the `details` of `ACCOUNT_HAS_BALANCE`. */
 export interface IAccountBalanceRefusal extends IApiErrorDetail {
   code: EAccountBalanceLeft;

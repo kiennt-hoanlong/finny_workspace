@@ -266,6 +266,8 @@ describe('The role named in a "changed since read" refusal (e2e)', () => {
     const ktt2 = await newcomer([CHIEF_ACCOUNTANT]);
     await save(ktt2);
     await removeRole(ktt2, ECompanyRole.ChiefAccountant);
+    // An accounting role needs a working employee record (QT-45.1 e).
+    await createEmployee(app, ktt2.user.id, group.hoanLong.id);
     await assignRole(ktt2, ECompanyRole.Accountant);
 
     expect(await namedRole()).toBe(CHIEF_ACCOUNTANT);
@@ -349,6 +351,8 @@ describe('The role named in a "changed since read" refusal (e2e)', () => {
   it('E151 leaves out a role given after the save', async () => {
     const ktt2 = await newcomer([CHIEF_ACCOUNTANT]);
     await save(ktt2);
+    // An accounting role needs a working employee record (QT-45.1 e).
+    await createEmployee(app, ktt2.user.id, group.hoanLong.id);
     await assignRole(ktt2, ECompanyRole.Accountant);
 
     expect(await namedRole()).toBe(CHIEF_ACCOUNTANT);

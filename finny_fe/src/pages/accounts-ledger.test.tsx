@@ -1,4 +1,4 @@
-import { EAccountBalanceLeft, EApiErrorCode } from '@finny/shared';
+import { EAccountBalanceLeft, EAccountCatalogue, EApiErrorCode } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -120,6 +120,51 @@ describe('Hệ thống tài khoản, tài khoản đã có bút toán (FIN-02 UC
       expect(await within(form).findByText(text)).toBeInTheDocument();
       expect(screen.queryByText(ASKED)).not.toBeInTheDocument();
     });
+  });
+
+  it('H87 1c BA-Q-094 lists under the sentence what keeps the account in use', async () => {
+    server.use(
+      http.post('*/api/backend/accounts/:id/deactivate', () =>
+        HttpResponse.json(
+          {
+            code: EApiErrorCode.AccountUsedByCatalogues,
+            message: 'refused',
+            mentions: ['6427'],
+            details: [
+              {
+                code: EAccountCatalogue.SampleEntry,
+                count: 1,
+                entries: [{ code: 'NV005', name: 'Trả lương' }],
+              },
+              {
+                code: EAccountCatalogue.CashSource,
+                count: 2,
+                entries: [{ code: 'VCB-HL', name: 'Vietcombank' }],
+              },
+            ],
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    await press('Ngừng dùng', await renderChart());
+    const dialog = await screen.findByRole('dialog', { name: 'Ngừng dùng tài khoản 6427?' });
+    await press('Ngừng dùng', dialog);
+
+    expect(
+      await within(dialog).findByText(
+        'Tài khoản 6427 đang được dùng ở 1 nghiệp vụ mẫu, 2 nguồn tiền. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Nghiệp vụ mẫu NV005 Trả lương',
+      'Nguồn tiền VCB-HL Vietcombank',
+      '1 nguồn tiền của pháp nhân khác',
+    ]);
   });
 
   describe('putting an account with a balance out of use (1a)', () => {

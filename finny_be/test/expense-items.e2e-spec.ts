@@ -435,8 +435,11 @@ describe('FIN-02 UC 4.8, 4.9: expense items', () => {
     );
     await act(ktt, item.id, 'activate');
     const refused = await stop();
-    expect(codeOf(refused)).toBe(EApiErrorCode.AccountUsedByExpenseItem);
-    expect(mentionsOf(refused)).toEqual(['6427', 'VP-THUE']);
+    expect(codeOf(refused)).toBe(EApiErrorCode.AccountUsedByCatalogues);
+    expect(mentionsOf(refused)).toEqual(['6427']);
+    expect(refused.body).toMatchObject({
+      details: [{ code: 'EXPENSE_ITEM', count: 1, entries: [{ code: 'VP-THUE' }] }],
+    });
 
     await act(ktt, item.id, 'deactivate');
     expect((await stop()).status).toBe(200);

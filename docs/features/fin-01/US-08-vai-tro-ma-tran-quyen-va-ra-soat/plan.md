@@ -36,9 +36,9 @@
 Phần không có design thì ghi lại và không dựng; backend vẫn làm đủ, kiểm bằng unit test và e2e. Đối chiếu lại từng khung Figma khi dựng màn hình; thấy thêm chỗ thiếu thì ghi vào đây.
 
 - Hộp sửa tên, mô tả vai trò (S1a, S1b, Bảng 4.11e): không có khung; chỉ qua API (H17, E21, R18).
-- Câu báo lỗi trong hộp Gán vai trò ngoài 3i (3b, 3c, 3e, 3g nhánh không đánh dấu, 3h, R08): Figma chỉ vẽ khung lỗi của 3i. Phần lớn đã được chặn trước trên màn hình (vai trò mờ, không có nút); riêng 3c, 3g và lần gán gộp vi phạm thì máy chủ từ chối mà hộp không báo gì.
-- Hộp hỏi lại 3g (quản trị viên giữ thêm Quản lý, Người lập phiếu) và G2d (gỡ Quản lý của trưởng phòng): chưa có khung; lần gán hoặc gỡ cần hỏi lại này không làm được trên màn hình, chỉ qua API. Hộp hỏi 3d (Được kiêm nhiệm với Thủ quỹ) có khung ở Figma 736:264859 nên đã dựng.
-- Câu báo lỗi khi gỡ (G1b, G2a, G2c): chưa thấy khung; máy chủ từ chối, hộp gỡ không báo gì.
+- **Đã làm ngày 30/12/2026 (TASK-1499 đến TASK-1510), theo chữ của đặc tả.** Trước đó: Câu báo lỗi trong hộp Gán vai trò ngoài 3i (3b, 3c, 3e, 3g nhánh không đánh dấu, 3h, R08): Figma chỉ vẽ khung lỗi của 3i. Phần lớn đã được chặn trước trên màn hình (vai trò mờ, không có nút); riêng 3c, 3g và lần gán gộp vi phạm thì máy chủ từ chối mà hộp không báo gì.
+- **Đã làm ngày 30/12/2026 (TASK-1499 đến TASK-1510), theo chữ của đặc tả.** Trước đó: Hộp hỏi lại 3g (quản trị viên giữ thêm Quản lý, Người lập phiếu) và G2d (gỡ Quản lý của trưởng phòng): chưa có khung; lần gán hoặc gỡ cần hỏi lại này không làm được trên màn hình, chỉ qua API. Hộp hỏi 3d (Được kiêm nhiệm với Thủ quỹ) có khung ở Figma 736:264859 nên đã dựng.
+- **Đã làm ngày 30/12/2026 (TASK-1499 đến TASK-1510), theo chữ của đặc tả.** Trước đó: Câu báo lỗi khi gỡ (G1b, G2a, G2c): chưa thấy khung; máy chủ từ chối, hộp gỡ không báo gì.
 
 Rà soát quyền và Phiên đăng nhập (đối chiếu Figma 736:300616, 739:108402, 736:309190, 739:105164, 736:309861, 736:310692 và bản tablet, điện thoại):
 

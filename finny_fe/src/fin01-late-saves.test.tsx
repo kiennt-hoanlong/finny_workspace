@@ -233,7 +233,10 @@ describe('a change of the roles of a user, answered late (TC-08)', () => {
     openAccount();
     const first = await openAssign(companyRolesFixture.companyCode, /^Gán vai trò tại Mindra$/);
     await userEvent.click(roleBox(first));
-    const answer = await confirmSlowly(first);
+    await press('Lưu', first);
+    const password = await findDialog('Xác nhận bằng mật khẩu');
+    const answer = await confirmSlowly(password);
+    await press('Đóng', password);
     await press('Hủy', first);
     await press('Vẫn rời đi', await findDialog(LEAVE));
     const second = await openAssign(
@@ -245,7 +248,7 @@ describe('a change of the roles of a user, answered late (TC-08)', () => {
     answer(null);
 
     expect(
-      await screen.findByText(/^Đã gán vai trò Xem báo cáo cho .* tại Mindra$/),
+      await screen.findByText(/^Đã gán vai trò Xem báo cáo cho .* tại Mindra\. Người này/),
     ).toBeInTheDocument();
     await settleHistory();
     expect(second).toBeInTheDocument();

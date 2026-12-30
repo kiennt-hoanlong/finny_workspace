@@ -53,13 +53,16 @@ export const RESIGNATION_WARNING_DAYS = 90;
  */
 export const normalizePersonalNumber = (value: string): string => value.replace(/[\s-]/g, '');
 
-/** How many digits a masked number keeps (QT-21a). */
+/** How many characters a masked number keeps (QT-21a). */
 export const MASKED_VISIBLE_DIGITS = 4;
 
-/** `0011009876543` reads `*********6543`; a value of four digits or fewer stays as it is. */
+/**
+ * QT-21a a: `0011009876543` reads `*********6543` and `MINHAN6868` reads `******6868`; nothing of a
+ * value of four characters or fewer is left.
+ */
 export const maskPersonalNumber = (value: string): string =>
   value.length <= MASKED_VISIBLE_DIGITS
-    ? value
+    ? '*'.repeat(value.length)
     : `${'*'.repeat(value.length - MASKED_VISIBLE_DIGITS)}${value.slice(-MASKED_VISIBLE_DIGITS)}`;
 
 /** A person in a list: an account or an employee record, with what tells them apart. */
@@ -142,7 +145,7 @@ export interface IEmployeeDetail {
   code: string;
   fullName: string;
   /** The linked account. Its phone number is changed there, never on the record (Bảng 3.0). */
-  user: { id: string; email: string; phone: string | null } | null;
+  user: { id: string; email: string; phone: string | null; isLocked: boolean } | null;
   department: ICodedRef;
   jobTitle: string | null;
   manager: IEmployeeRef | null;
@@ -242,6 +245,7 @@ export const EEmployeeWarning = {
   ResignationReminders: EApiErrorCode.ResignationReminders,
   ResignationTakesEffect: EApiErrorCode.ResignationTakesEffect,
   RehireTakesEffect: EApiErrorCode.RehireTakesEffect,
+  ResignationMistaken: EApiErrorCode.ResignationMistaken,
   DeleteIrreversible: EApiErrorCode.EmployeeDeleteIrreversible,
 } as const;
 
@@ -249,6 +253,8 @@ export type EEmployeeWarning = (typeof EEmployeeWarning)[keyof typeof EEmployeeW
 
 /** What HR is reminded of before a resignation is saved (step 2), in the order shown. */
 export const EResignationReminder = {
+  /** The person still owes an advance (QT-23.3). The amount is never told. No `mentions`. */
+  AdvanceOutstanding: 'ADVANCE_OUTSTANDING',
   /** `mentions`: the names of the departments the person heads. */
   DepartmentHead: 'DEPARTMENT_HEAD',
   /** The person is the last active administrator of the company (QT-43.2c). `mentions`: its name. */
@@ -283,6 +289,12 @@ export interface IRehireInput {
   citizenId: string | null;
   /** Left out: nothing accepted yet. */
   acknowledged?: EEmployeeWarning[];
+}
+
+/** The answer of `POST` and `PATCH /employees/:id/rehire`: the record as it is now. */
+export interface IRehireRecorded extends IEmployeeDetail {
+  /** An administrator of the company was sent the notice of a mistaken date (QT-23.4a d). */
+  isAdministratorTold: boolean;
 }
 
 /** `GET /employees/form-options`: what the add form chooses from. */

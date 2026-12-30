@@ -6,7 +6,7 @@ import { fieldError, fieldsRejected } from '../../../common/exceptions/fields-re
 import { PrismaService } from '../../../database/prisma.service';
 import { BANK_DOCUMENT_FOLDER, FileStorageService } from '../../../storage/file-storage.service';
 import { NEVER_ATTACHED_FILE_WHERE } from '../../../storage/unattached-file';
-import { checkBankDocument } from './bank-document.rules';
+import { checkBankDocument, TBankDocumentCheck } from './bank-document.rules';
 
 /** An uploaded file as multer hands it over, kept in memory. */
 export interface IUploadedFile {
@@ -27,6 +27,13 @@ export const documentTooLarge = (): AppException =>
     'The file is over 20 MB',
   );
 
+const documentNotStored = (): AppException =>
+  new AppException(
+    HttpStatus.SERVICE_UNAVAILABLE,
+    EApiErrorCode.UploadFileNotStored,
+    'The file was not stored',
+  );
+
 /**
  * The bank documents of payroll requests (QT-44.2 f): uploaded first, attached to one request when
  * it is sent. Only the uploader attaches it, once; one left unattached is removed at 02:00.
@@ -41,15 +48,15 @@ export class BankDocumentsService {
   ) {}
 
   /**
-   * Đ2h: a PDF or a photo of 20 MB at most, its name and its content agreeing. A storage that
-   * fails leaves no row, and the form keeps what was typed.
+   * Đ2h: a PDF or a photo of 20 MB at most, its name and its content agreeing, that opens without a
+   * password. A storage that fails leaves no row, and the form keeps what was typed.
    */
   async upload(userId: string, file: IUploadedFile | undefined): Promise<IUploadedStoredFile> {
     if (!file) {
       throw fieldsRejected([fieldError('file', EApiErrorCode.BankDocumentRequired)]);
     }
     const fileName = readFileName(file.originalname);
-    const checked = checkBankDocument(fileName, file.buffer, file.size);
+    const checked = await this.check(fileName, file);
     if ('refusal' in checked) {
       throw checked.refusal === EApiErrorCode.UploadFileTooLarge
         ? documentTooLarge()
@@ -119,11 +126,17 @@ export class BankDocumentsService {
       return await this.storage.save(bytes, BANK_DOCUMENT_FOLDER);
     } catch (error) {
       this.logger.error({ err: error }, 'The file storage did not keep a bank document');
-      throw new AppException(
-        HttpStatus.SERVICE_UNAVAILABLE,
-        EApiErrorCode.UploadFileNotStored,
-        'The file was not stored',
-      );
+      throw documentNotStored();
+    }
+  }
+
+  /** A check that breaks says nothing of the file: "Tải tệp không thành công" (MSG-CHUNG-31). */
+  private async check(fileName: string, file: IUploadedFile): Promise<TBankDocumentCheck> {
+    try {
+      return await checkBankDocument(fileName, file.buffer, file.size);
+    } catch (error) {
+      this.logger.error({ err: error }, 'A bank document could not be checked');
+      throw documentNotStored();
     }
   }
 }

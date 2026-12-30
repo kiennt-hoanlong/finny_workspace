@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 interface IPasswordMutationOptions<TVariables, TData> {
   mutationFn: (variables: TVariables, password: string) => Promise<TData>;
   onSuccess?: (data: TData, variables: TVariables) => void;
+  onError?: (error: unknown) => void;
 }
 
 /**
@@ -15,6 +16,7 @@ interface IPasswordMutationOptions<TVariables, TData> {
 export const usePasswordMutation = <TVariables, TData>({
   mutationFn,
   onSuccess,
+  onError,
 }: IPasswordMutationOptions<TVariables, TData>) => {
   const password = useRef('');
   const { mutate, reset, error, isPending, submittedAt } = useMutation({
@@ -23,6 +25,7 @@ export const usePasswordMutation = <TVariables, TData>({
       password.current = '';
     },
     onSuccess,
+    onError,
   });
 
   return {

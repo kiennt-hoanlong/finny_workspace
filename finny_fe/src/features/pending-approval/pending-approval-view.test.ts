@@ -141,7 +141,7 @@ describe('mergePendingApprovals', () => {
 describe('filterPendingApprovals', () => {
   const rows = merge([makePayroll({ id: 'pay-mdr' })], [makeCodeChange({ id: 'code-hl' })]);
   const shown = (kind: TPendingApprovalKind | null, companyId: string | null) =>
-    filterPendingApprovals(rows, { kind, companyId }).map(({ id }) => id);
+    filterPendingApprovals(rows, { kind, companyId, isMissingFile: false }).map(({ id }) => id);
 
   it('keeps every row without a filter', () => {
     expect(shown(null, null)).toEqual(['pay-mdr', 'code-hl']);
@@ -151,6 +151,16 @@ describe('filterPendingApprovals', () => {
     expect(shown(EPendingApprovalKind.PartnerCode, null)).toEqual(['code-hl']);
     expect(shown(null, mindraFixture.id)).toEqual(['pay-mdr']);
     expect(shown(EPendingApprovalKind.PartnerCode, mindraFixture.id)).toEqual([]);
+  });
+
+  it('keeps only the payroll requests without a document under "Thiếu tệp" (TASK-1489, H134)', () => {
+    const marked = merge(
+      [makePayroll({ id: 'pay-1', isMissingFile: true }), makePayroll({ id: 'pay-2' })],
+      [makeCodeChange()],
+    );
+    const filter = { kind: null, companyId: null, isMissingFile: true };
+
+    expect(filterPendingApprovals(marked, filter).map(({ id }) => id)).toEqual(['pay-1']);
   });
 });
 

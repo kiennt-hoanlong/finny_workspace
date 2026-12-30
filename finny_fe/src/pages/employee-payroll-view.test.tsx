@@ -189,6 +189,40 @@ describe('"Nhân viên" only shows the payroll account requests (UC 4.8, 2a, 2b)
     expect(opened).toEqual(['req-1']);
   });
 
+  it('marks the requests without a document "Thiếu tệp" and filters by it (TASK-1489, H132, E132)', async () => {
+    const missing = {
+      ...payrollRequestRowFixture,
+      id: 'req-3',
+      documentName: null,
+      canOpenDocument: false,
+      isMissingFile: true,
+    };
+    const queries: string[] = [];
+    renderApp(RECORD);
+    server.use(
+      http.get(`${EMPLOYEES}/:id/payroll-requests`, ({ request }) => {
+        const { search } = new URL(request.url);
+        queries.push(search);
+        if (search.includes('status')) return HttpResponse.json([]);
+        return HttpResponse.json(search ? [missing] : [missing, payrollRequestRowFixture]);
+      }),
+    );
+    const page = await main();
+
+    const table = within(await page.findByRole('table'));
+    expect(table.getAllByText('Thiếu tệp')).toHaveLength(1);
+    expect(table.getAllByRole('button', { name: /^Mở/ })).toHaveLength(1);
+    await userEvent.click(page.getByRole('checkbox', { name: 'Thiếu tệp' }));
+    await waitFor(() =>
+      expect(within(page.getByRole('table')).getAllByRole('row')).toHaveLength(2),
+    );
+    await userEvent.click(page.getByRole('combobox', { name: 'Trạng thái' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Trạng thái: Từ chối' }));
+
+    expect(await page.findByText('Không tìm thấy kết quả phù hợp')).toBeVisible();
+    expect(queries).toEqual(['', '?isMissingFile=true', '?status=REJECTED&isMissingFile=true']);
+  });
+
   it('adds a record without a payroll account and without asking for the password (H69)', async () => {
     const sent: { body: unknown; password: string | null }[] = [];
     server.use(

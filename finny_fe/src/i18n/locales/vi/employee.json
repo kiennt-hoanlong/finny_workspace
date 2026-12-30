@@ -40,6 +40,7 @@
     "changeResignation": "Sửa ngày nghỉ việc",
     "cancelResignation": "Hủy nghỉ việc",
     "rehire": "Làm việc lại",
+    "bringBack": "Đưa về",
     "markMistaken": "Sửa ngày nghỉ ghi nhầm",
     "changeRehire": "Sửa ngày làm việc lại",
     "cancelRehire": "Hủy làm việc lại",
@@ -111,8 +112,7 @@
     "CEO": "Tổng giám đốc"
   },
   "requests": {
-    "title": "Đề nghị đổi tài khoản nhận lương",
-    "empty": "Chưa có đề nghị nào"
+    "title": "Đề nghị đổi tài khoản nhận lương"
   },
   "form": {
     "createTitle": "Thêm nhân viên",
@@ -200,7 +200,9 @@
     "submittedBy": "Người gửi",
     "reason": "Lý do đổi",
     "document": "Giấy tờ ngân hàng",
+    "holderDiffers": "Lưu ý: tên chủ tài khoản khác họ tên nhân viên trên hồ sơ",
     "inUse": "Lưu ý: số tài khoản mới đang là tài khoản nhận lương của {{code}} tại {{company}}",
+    "linkChanged": "Lưu ý: hồ sơ này vừa đổi tài khoản người dùng nối lúc {{time}}",
     "checkTitle": "Hãy đối chiếu với giấy tờ ngân hàng nhân viên đưa",
     "checkDetail": "Bấm Xác nhận sẽ hỏi lại mật khẩu. Bấm Từ chối phải nhập lý do.",
     "rejectReason": "Lý do",
@@ -215,7 +217,9 @@
     "resignationCancelled": "Đã hủy ngày nghỉ việc của {{code}}",
     "rehireSaved": "Đã lưu ngày làm việc lại {{date}} của {{code}}",
     "rehireCancelled": "Đã hủy làm việc lại của {{code}}",
-    "backToWork": "Đã đưa {{code}} về Đang làm việc",
+    "backToWork": "Đã đưa {{code}} về Đang làm việc. Nếu người này vẫn nghỉ, hãy ghi nhận lại ngày nghỉ đúng",
+    "backToWorkLocked": "Đã đưa {{code}} về Đang làm việc. Nếu người này vẫn nghỉ, hãy ghi nhận lại ngày nghỉ đúng. Tài khoản vẫn khóa",
+    "backToWorkTold": "Đã đưa {{code}} về Đang làm việc. Nếu người này vẫn nghỉ, hãy ghi nhận lại ngày nghỉ đúng. Tài khoản vẫn khóa, đã báo quản trị viên",
     "deleted": "Đã xóa hồ sơ nhân viên {{code}}",
     "approved": "Đã xác nhận đề nghị {{kind}} tài khoản nhận lương của {{code}}",
     "rejected": "Đã từ chối đề nghị {{kind}} tài khoản nhận lương của {{code}}"
@@ -225,9 +229,11 @@
     "RESIGNATION_TAKES_EFFECT": "Hồ sơ {{code}} sẽ chuyển Đã nghỉ việc lúc 00:00 ngày {{day}}. Tài khoản {{name}} chỉ bị khóa khi người này không còn hồ sơ Đang làm việc nào khác. Cần khóa ngay thì báo quản trị viên",
     "RESIGNATION_TAKES_EFFECT_UNLINKED": "Hồ sơ {{code}} sẽ chuyển Đã nghỉ việc lúc 00:00 ngày {{day}}. Cần khóa ngay thì báo quản trị viên",
     "EMPLOYEE_DELETE_IRREVERSIBLE": "Xóa hồ sơ {{code}} {{name}} tại {{company}}? Việc này không hoàn tác được",
-    "REHIRE_TAKES_EFFECT": "Cho {{code}} làm việc lại từ hôm nay? Hồ sơ chuyển Đang làm việc ngay"
+    "REHIRE_TAKES_EFFECT": "Cho {{code}} làm việc lại từ hôm nay? Hồ sơ chuyển Đang làm việc ngay",
+    "RESIGNATION_MISTAKEN": "Đưa hồ sơ {{code}} về Đang làm việc? Ngày nghỉ việc {{date}} sẽ bị xóa"
   },
   "reminder": {
+    "ADVANCE_OUTSTANDING": "Nhân viên còn khoản tạm ứng chưa trả lại pháp nhân. Nếu vẫn ghi nhận, hệ thống sẽ báo kế toán",
     "DEPARTMENT_HEAD": "Người này đang là trưởng phòng {{mention}}. Hãy chọn trưởng phòng mới",
     "LAST_ADMINISTRATOR": "{{mention}} sẽ không còn quản trị viên đang hoạt động. Hãy báo Tổng giám đốc",
     "LAST_CEO": "{{mention}} sẽ không còn Tổng giám đốc đang hoạt động. Hãy báo quản trị viên"
@@ -241,7 +247,7 @@
     "CITIZEN_ID_INVALID": "Số CCCD không hợp lệ. Hãy nhập đúng 12 chữ số",
     "SOCIAL_INSURANCE_NO_INVALID": "Số sổ BHXH không hợp lệ. Hãy nhập đúng 10 chữ số",
     "PERSONAL_TAX_CODE_INVALID": "Mã số thuế cá nhân phải có 10 hoặc 12 chữ số. Hãy nhập lại",
-    "BANK_ACCOUNT_NO_INVALID": "Số tài khoản không hợp lệ. Hãy nhập từ 6 đến 20 chữ số",
+    "BANK_ACCOUNT_NO_INVALID": "Số tài khoản chỉ gồm chữ không dấu và chữ số, tối đa 34 ký tự. Hãy nhập lại",
     "EMPLOYEE_DATE_YEAR_INVALID": "{{label}} có năm không hợp lý. Hãy kiểm tra lại năm",
     "PRIOR_LEAVER_DATE_TOO_LATE": "Chỉ thêm hồ sơ đã nghỉ việc cho người nghỉ trước {{adoptionDate}}. Hãy thêm như hồ sơ thường rồi ghi nhận nghỉ việc",
     "EMPLOYEE_MANAGER_SELF": "Quản lý trực tiếp không được là chính nhân viên này. Hãy chọn người khác",

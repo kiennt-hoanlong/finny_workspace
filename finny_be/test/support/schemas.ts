@@ -8,7 +8,12 @@ import {
   EBalanceNature,
   ECashSourceKind,
   ECatalogStatus,
+  EAssignBlock,
   ECompanyRole,
+  ERoleOptionBlock,
+  ICompanyRoles,
+  IRoleConflict,
+  ROLE_CONFLICT_CODES,
   ECompanyStatus,
   EDepartmentStaffIssue,
   EDepartmentStatus,
@@ -369,6 +374,7 @@ export const pendingApprovalRowSchema = z.strictObject({
   submittedBy: z.string(),
   submittedAt: z.iso.datetime(),
   daysWaiting: z.number().int(),
+  isMissingFile: z.boolean(),
 }) satisfies z.ZodType<IPendingApprovalRow>;
 
 const codeChangeCompanySchema = codedRefSchema.extend({ isActive: z.boolean() });
@@ -817,6 +823,40 @@ export const reviewLoginAttemptSchema = z.strictObject({
 });
 
 export const sessionsEndedSchema = z.strictObject({ endedCount: z.number().int() });
+
+const roleConflictSchema = z.strictObject({
+  code: z.enum(ROLE_CONFLICT_CODES),
+  roles: z.array(z.enum(ECompanyRole)),
+}) satisfies z.ZodType<IRoleConflict>;
+
+export const companyRolesListSchema = z.array(
+  z.strictObject({
+    companyId: z.uuid(),
+    companyCode: z.string(),
+    companyName: z.string(),
+    isCompanyActive: z.boolean(),
+    isDualRoleAllowed: z.boolean(),
+    roles: z.array(
+      z.strictObject({
+        role: z.enum(ECompanyRole),
+        name: z.string(),
+        assignedByName: z.string().nullable(),
+        assignedAt: z.string(),
+        headOfDepartmentNames: z.array(z.string()),
+        canRemove: z.boolean(),
+      }),
+    ),
+    options: z.array(
+      z.strictObject({
+        role: z.enum(ECompanyRole),
+        name: z.string(),
+        block: z.enum(ERoleOptionBlock).nullable(),
+        conflict: roleConflictSchema.nullable(),
+      }),
+    ),
+    assignBlock: z.enum(EAssignBlock).nullable(),
+  }),
+) satisfies z.ZodType<ICompanyRoles[]>;
 
 export const roleMatrixSavedSchema = z.strictObject({
   switchedOnCount: z.number().int(),

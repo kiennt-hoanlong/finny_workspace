@@ -1,26 +1,72 @@
-import { EApiErrorCode, ECatalogStatus, EEntryLineRole } from '@finny/shared';
-import { findDefaultAccountUse, findSampleEntryUse } from './account-catalog-use.rules';
+import {
+  EAccountCatalogue,
+  EApiErrorCode,
+  ECatalogStatus,
+  EEntryLineRole,
+  EExpenseItemStatus,
+} from '@finny/shared';
+import { CashSourceStatus } from '@prisma/client';
+import { findCatalogueUses, findDefaultAccountUse } from './account-catalog-use.rules';
 
 const { Active, Inactive } = ECatalogStatus;
 const HL = 'company-hl';
 const CX = 'company-cx';
 
-describe('findSampleEntryUse (UC 4.2 nhánh 1c)', () => {
-  it('H19 names the active entries using the account', () => {
+describe('findCatalogueUses (UC 4.2 nhánh 1c, BA-Q-094)', () => {
+  const entry = <TStatus>(code: string, status: TStatus) => ({ code, name: `Tên ${code}`, status });
+  const named = (code: string) => ({ code, name: `Tên ${code}` });
+  const source = (code: string, companyId: string, status: CashSourceStatus) => ({
+    ...entry(code, status),
+    companyId,
+    hasPendingReactivation: false,
+  });
+  const nothing = { expenseItems: [], sampleEntries: [], cashSources: [] };
+
+  it('H87 gives every kind at once: expense items, sample entries, cash sources', () => {
     expect(
-      findSampleEntryUse('6427', [
-        { code: 'NV060', status: Active },
-        { code: 'NV062', status: Inactive },
-        { code: 'NV014', status: Active },
-      ]),
-    ).toEqual({
-      code: EApiErrorCode.AccountUsedBySampleEntry,
-      mentions: ['6427', 'NV060', 'NV014'],
-    });
+      findCatalogueUses(
+        {
+          cashSources: [source('VCB-HL', HL, CashSourceStatus.ACTIVE)],
+          sampleEntries: [entry('NV104', Active), entry('NV105', Active)],
+          expenseItems: [entry('VP-THUE', EExpenseItemStatus.Active)],
+        },
+        new Set([HL]),
+      ),
+    ).toEqual([
+      { code: EAccountCatalogue.ExpenseItem, count: 1, entries: [named('VP-THUE')] },
+      { code: EAccountCatalogue.SampleEntry, count: 2, entries: [named('NV104'), named('NV105')] },
+      { code: EAccountCatalogue.CashSource, count: 1, entries: [named('VCB-HL')] },
+    ]);
   });
 
-  it('E23 lets an account only stopped entries use be stopped', () => {
-    expect(findSampleEntryUse('6427', [{ code: 'NV062', status: Inactive }])).toBeNull();
+  it('R97 counts a cash source of a company the viewer does not see, without its name', () => {
+    const cashSources = [
+      source('VCB-CX', CX, CashSourceStatus.ACTIVE),
+      source('VCB-HL', HL, CashSourceStatus.ACTIVE),
+    ];
+
+    expect(findCatalogueUses({ ...nothing, cashSources }, new Set([HL]))).toEqual([
+      { code: EAccountCatalogue.CashSource, count: 2, entries: [named('VCB-HL')] },
+    ]);
+  });
+
+  it('H20, E23 finds nothing in entries out of use or waiting', () => {
+    expect(
+      findCatalogueUses(
+        {
+          expenseItems: [
+            entry('VP-CU', EExpenseItemStatus.Inactive),
+            entry('VP-DIEN', EExpenseItemStatus.NotActivated),
+          ],
+          sampleEntries: [entry('NV062', Inactive)],
+          cashSources: [
+            source('TM-HL', HL, CashSourceStatus.INACTIVE),
+            source('VCB9-HL', HL, CashSourceStatus.PENDING),
+          ],
+        },
+        new Set([HL]),
+      ),
+    ).toEqual([]);
   });
 });
 

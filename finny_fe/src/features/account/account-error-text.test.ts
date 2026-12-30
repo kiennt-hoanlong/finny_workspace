@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EAccountCatalogue, EApiErrorCode } from '@finny/shared';
 
 import { createI18n } from '@/i18n';
 import { ApiError } from '@/lib';
@@ -6,12 +6,22 @@ import { WRITE_ERROR_CASES } from '@/test-utils';
 
 import { getAccountErrorText } from './account-error-text';
 
+import type { IAccountCatalogueUse } from '@finny/shared';
+
+const { CashSource, ExpenseItem, SampleEntry } = EAccountCatalogue;
+
 const i18n = createI18n('vi');
 const t = i18n.getFixedT('vi', 'account');
 const tCommon = i18n.getFixedT('vi', 'common');
 
 const refusal = (status: number, code: string, mentions: string[] = []): ApiError =>
   new ApiError(status, 'English', { code, mentions });
+
+const use = (code: EAccountCatalogue, count: number, ...codes: string[]): IAccountCatalogueUse => ({
+  code,
+  count,
+  entries: codes.map((entry) => ({ code: entry, name: `Tên ${entry}` })),
+});
 
 const textOf = (error: unknown, isAdministrator = false): string =>
   getAccountErrorText(error, { t, tCommon, companyName: 'Mindra', isAdministrator });
@@ -44,29 +54,45 @@ describe('getAccountErrorText', () => {
     );
   });
 
-  it('FIN-02 R80, R81: 1c names the cash sources, or counts those the viewer may not see', () => {
-    expect(textOf(refusal(409, EApiErrorCode.AccountUsedByCashSource, ['1121', 'VCB-HL']))).toBe(
-      'Tài khoản 1121 đang được dùng ở nguồn tiền VCB-HL. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
-    );
-    expect(textOf(refusal(409, EApiErrorCode.AccountUsedByCashSource, ['1121', '2']))).toBe(
-      'Tài khoản 1121 đang được dùng ở 2 nguồn tiền. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
-    );
-  });
+  it.each([
+    [
+      'H89 one entry is named',
+      [use(SampleEntry, 1, 'NV005')],
+      'nghiệp vụ mẫu NV005. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
+    ],
+    [
+      'US-06 R54 one item is named',
+      [use(ExpenseItem, 1, 'VP-THUE')],
+      'hạng mục chi phí VP-THUE. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
+    ],
+    [
+      'H87 several are counted by kind',
+      [use(SampleEntry, 1, 'NV005'), use(CashSource, 1, 'VCB-HL')],
+      '1 nghiệp vụ mẫu, 1 nguồn tiền. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
+    ],
+    [
+      'E76 several of one kind are counted too',
+      [use(ExpenseItem, 2, 'VP-THUE', 'VP-DIEN')],
+      '2 hạng mục chi phí. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
+    ],
+    [
+      'US-03 R80 one cash source is named, and is only stopped',
+      [use(CashSource, 1, 'VCB-HL')],
+      'nguồn tiền VCB-HL. Hãy ngừng dùng các nguồn tiền đó trước',
+    ],
+    [
+      'US-03 R81 cash sources the viewer may not see are counted',
+      [use(CashSource, 2)],
+      '2 nguồn tiền. Hãy ngừng dùng các nguồn tiền đó trước',
+    ],
+  ])('1c BA-Q-094 %s', (_case, details, rest) => {
+    const error = new ApiError(409, 'English', {
+      code: EApiErrorCode.AccountUsedByCatalogues,
+      mentions: ['1121'],
+      details,
+    });
 
-  it('FIN-02 US-06 R54: 1c names the active expense items that suggest the account', () => {
-    expect(
-      textOf(refusal(409, EApiErrorCode.AccountUsedByExpenseItem, ['6427', 'VP-THUE', 'VP-DIEN'])),
-    ).toBe(
-      'Tài khoản 6427 đang được dùng ở hạng mục chi phí VP-THUE, VP-DIEN. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
-    );
-  });
-
-  it('FIN-02 US-09 H19: 1c names the active sample entries that use the account', () => {
-    expect(
-      textOf(refusal(409, EApiErrorCode.AccountUsedBySampleEntry, ['6427', 'NV060', 'NV014'])),
-    ).toBe(
-      'Tài khoản 6427 đang được dùng ở nghiệp vụ mẫu NV060, NV014. Hãy đổi tài khoản hoặc ngừng dùng các mục đó trước',
-    );
+    expect(textOf(error)).toBe(`Tài khoản 1121 đang được dùng ở ${rest}`);
   });
 
   it('FIN-02 US-09 H20: 1c names the default account rows, a blank voucher type as any type', () => {

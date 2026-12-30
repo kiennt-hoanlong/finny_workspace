@@ -4,7 +4,10 @@ import {
   ERoleOptionBlock,
   IAssignedRole,
   ICompanyRoles,
+  IRoleConflict,
   IRoleOption,
+  ROLE_CONFLICT_CODES,
+  TRoleConflictCode,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -30,6 +33,14 @@ export class AssignedRoleResponseDto implements IAssignedRole {
   canRemove!: boolean;
 }
 
+export class RoleConflictResponseDto implements IRoleConflict {
+  @ApiProperty({ enum: ROLE_CONFLICT_CODES })
+  code!: TRoleConflictCode;
+
+  @ApiProperty({ enum: ECompanyRole, isArray: true })
+  roles!: ECompanyRole[];
+}
+
 export class RoleOptionResponseDto implements IRoleOption {
   @ApiProperty({ enum: ECompanyRole })
   role!: ECompanyRole;
@@ -39,6 +50,9 @@ export class RoleOptionResponseDto implements IRoleOption {
 
   @ApiProperty({ enum: ERoleOptionBlock, nullable: true })
   block!: ERoleOptionBlock | null;
+
+  @ApiProperty({ type: RoleConflictResponseDto, nullable: true })
+  conflict!: RoleConflictResponseDto | null;
 }
 
 export class CompanyRolesResponseDto implements ICompanyRoles {

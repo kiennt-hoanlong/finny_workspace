@@ -8,10 +8,11 @@ import {
   PROFILE_ENDPOINTS,
 } from '@/lib';
 
+import { toPayrollRequestQuery } from './payroll-request-filter';
 import { payrollRequestRowsSchema, submittedPayrollRequestSchema } from './schemas';
 
 import type {
-  EPayrollRequestStatus,
+  IPayrollRequestFilter,
   IPayrollRequestRow,
   ISubmitPayrollRequestInput,
   ISubmittedPayrollRequest,
@@ -47,14 +48,13 @@ export const submitPayrollRequest = async ({
     headers: composeConfirmPasswordHeaders(password),
   });
 
-/** Sending 5: every request of one of the user's own records, newest first. */
+/** Sending 5: the requests of one of the user's own records the filter keeps, newest first. */
 export const getMyPayrollRequests = async (
   employeeId: string,
-  status: EPayrollRequestStatus | '',
+  filter: IPayrollRequestFilter,
   signal?: AbortSignal,
 ): Promise<IPayrollRequestRow[]> => {
-  const query = new URLSearchParams({ employeeId });
-  if (status) query.set('status', status);
+  const query = new URLSearchParams({ employeeId, ...toPayrollRequestQuery(filter) });
   return apiClient(`${REQUESTS}?${query.toString()}`, payrollRequestRowsSchema, { signal });
 };
 
