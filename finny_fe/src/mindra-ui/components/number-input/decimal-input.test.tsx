@@ -109,6 +109,25 @@ describe('DecimalInput', () => {
       expect(onValueChange).toHaveBeenLastCalledWith('12505');
     });
 
+    it.each([
+      ['5,00', 0, '30000', 2, '305.000', 3, '3051000'],
+      ['7.5', 2, '1234.56', 5, '1.2347,55', 8, '12347.51'],
+    ] as const)(
+      'leaves the caret behind %s, where a paste leaves it, not at the end',
+      async (text, fractionDigits, value, at, shown, caret, typedOn) => {
+        const onValueChange = vi.fn();
+        render(<Box fractionDigits={fractionDigits} onValueChange={onValueChange} value={value} />);
+        await userEvent.click(getAmount());
+        getAmount().setSelectionRange(at, at);
+        await userEvent.paste(text);
+        expect(getAmount()).toHaveValue(shown);
+        expect(getAmount().selectionStart).toBe(caret);
+
+        await userEvent.keyboard('1');
+        expect(onValueChange).toHaveBeenLastCalledWith(typedOn);
+      },
+    );
+
     it('keeps its sign where a negative amount is allowed', async () => {
       const onValueChange = vi.fn();
       render(<Box allowNegative onValueChange={onValueChange} value={null} />);

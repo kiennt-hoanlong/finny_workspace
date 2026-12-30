@@ -592,7 +592,7 @@ describe('Balance reconciliation (e2e)', () => {
       await runNight(app, nightOf(26));
       const ofAn = (await listOpen()).data.find(({ party }) => party?.code === 'NV001');
       const first = await api.resolve(ofAn?.discrepancyId ?? '', resolveBody({ note: 'Của An' }));
-      expect(resolvedSchema.parse(first.data)).toEqual({ closedCount: 2 });
+      expect(resolvedSchema.parse(first.data)).toEqual({ closedCount: 1 });
 
       // One of the three is closed: what is left of the row waits, and the run still shows it all.
       const row = await openRowOfPay();
@@ -615,9 +615,9 @@ describe('Balance reconciliation (e2e)', () => {
       const marking = resolveBody({ storedFileIds: [file.id] });
       const reply = await asViewer.resolve(row.discrepancyId, marking);
 
-      // Two rows, one for each night: not how many people are behind them.
+      // The one row marked: not how many nights found it, nor how many people are behind it.
       expect(reply.status).toBe(200);
-      expect(resolvedSchema.parse(reply.data)).toEqual({ closedCount: 2 });
+      expect(resolvedSchema.parse(reply.data)).toEqual({ closedCount: 1 });
       const again = await asViewer.resolve(row.discrepancyId, marking);
       expect([again.status, again.data]).toEqual([200, reply.data]);
       const closed = await app.prisma.balanceDiscrepancy.findMany({
@@ -761,7 +761,8 @@ describe('Balance reconciliation (e2e)', () => {
       const reply = await api.resolve(discrepancyId, resolveBody({ storedFileIds }));
 
       expect(reply.status).toBe(200);
-      expect(resolvedSchema.parse(reply.data)).toEqual({ closedCount: 2 });
+      // One row of the tab, though two nights found it.
+      expect(resolvedSchema.parse(reply.data)).toEqual({ closedCount: 1 });
       expect((await listOpen()).meta.total).toBe(0);
       expect((await readOverview()).openDiscrepancyCount).toBe(0);
       for (const runId of [lastRun.id, firstRun.id]) {
@@ -855,9 +856,9 @@ describe('Balance reconciliation (e2e)', () => {
       const kept = await readKept();
       const again = await api.resolve(discrepancyId, { ...body, note: `  ${NOTE} ` });
 
-      expect(resolvedSchema.parse(first.data)).toEqual({ closedCount: 2 });
+      expect(resolvedSchema.parse(first.data)).toEqual({ closedCount: 1 });
       expect(again.status).toBe(200);
-      expect(resolvedSchema.parse(again.data)).toEqual({ closedCount: 2 });
+      expect(resolvedSchema.parse(again.data)).toEqual({ closedCount: 1 });
       expect(await readKept()).toEqual(kept);
       const withoutFile = await api.resolve(discrepancyId, resolveBody());
       expect(withoutFile.code).toBe(EApiErrorCode.DiscrepancyAlreadyResolved);

@@ -20,7 +20,12 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { reconciliationErrors } from './balance-reconciliation.errors';
-import { computeDifference, IMarking, isSameMarking } from './balance-reconciliation.rules';
+import {
+  computeDifference,
+  countOpenRows,
+  IMarking,
+  isSameMarking,
+} from './balance-reconciliation.rules';
 import { toComparedBalance } from './balance-reconciliation.view';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
@@ -28,20 +33,6 @@ import { journalEntryErrors } from './journal-entry.errors';
 import { LedgerCheckNoticesService } from './ledger-check-notices.service';
 import { systemClock, TClock } from './ledger-check-runs.service';
 import { LedgerWriteService } from './ledger-write.service';
-
-const MARKED_LINE_SELECT = {
-  id: true,
-  runId: true,
-  partyKey: true,
-  storedDebit: true,
-  recomputedDebit: true,
-  storedCredit: true,
-  recomputedCredit: true,
-  storedClosing: true,
-  recomputedClosing: true,
-} satisfies Prisma.BalanceDiscrepancySelect;
-
-type TMarkedLine = Pick<BalanceDiscrepancy, keyof typeof MARKED_LINE_SELECT>;
 
 /** The balance a line is about: its lines in every run are one row on the screen. */
 const BALANCE_SELECT = {
@@ -52,6 +43,19 @@ const BALANCE_SELECT = {
 } satisfies Prisma.BalanceDiscrepancySelect;
 
 type TMarkedBalance = Pick<BalanceDiscrepancy, keyof typeof BALANCE_SELECT>;
+
+const MARKED_LINE_SELECT = {
+  id: true,
+  ...BALANCE_SELECT,
+  storedDebit: true,
+  recomputedDebit: true,
+  storedCredit: true,
+  recomputedCredit: true,
+  storedClosing: true,
+  recomputedClosing: true,
+} satisfies Prisma.BalanceDiscrepancySelect;
+
+type TMarkedLine = Pick<BalanceDiscrepancy, keyof typeof MARKED_LINE_SELECT>;
 
 /**
  * The lines behind the row a line is in. Someone who does not see pay has one row for the employees
@@ -64,10 +68,6 @@ const linesOfRow = (
   employeeId !== null && !seesPay
     ? { periodId, accountId, employeeId: { not: null } }
     : { periodId, accountId, partyKey };
-
-/** A run has one row for them: what whoever marked it sees closed, not how many employees. */
-const countRows = (lines: readonly { runId: string }[]): number =>
-  new Set(lines.map(({ runId }) => runId)).size;
 
 /** The line named by whoever marks its row. */
 interface IMarkedRow {
@@ -145,9 +145,9 @@ export class BalanceDiscrepancyResolveService {
     // One marking gives every line it closes the same moment.
     const closed = await this.prisma.balanceDiscrepancy.findMany({
       where: { companyId, ...linesOfRow(line, seesPay), resolvedById, resolvedAt },
-      select: { runId: true },
+      select: BALANCE_SELECT,
     });
-    return { closedCount: countRows(closed) };
+    return { closedCount: countOpenRows(closed, seesPay) };
   }
 
   /**
@@ -211,7 +211,7 @@ export class BalanceDiscrepancyResolveService {
         ),
       });
       return {
-        result: { closedCount: countRows(closed) },
+        result: { closedCount: countOpenRows(closed, seesPay) },
         auditEntries: closed.map((marked) => ({
           action: EAuditAction.ConfirmDifference,
           objectType: EAuditObjectType.BalanceDiscrepancy,

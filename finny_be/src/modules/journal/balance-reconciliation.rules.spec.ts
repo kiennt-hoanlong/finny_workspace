@@ -6,7 +6,9 @@ import {
   composeStartedRange,
   computeDifference,
   computeDifferences,
+  countOpenRows,
   IClosedLine,
+  IDiscrepancyBalance,
   IMarking,
   isSameMarking,
   toSidedAmount,
@@ -70,6 +72,38 @@ describe('isSameMarking', () => {
     ['nobody yet', lineOf({ resolution: null, resolvedById: null, note: null, attachments: [] })],
   ])('is not a line closed by %s', (_name, line) => {
     expect(isSameMarking(line, sent)).toBe(false);
+  });
+});
+
+describe('countOpenRows (UC 4.13 bước 8, "1 dòng lệch")', () => {
+  const lineOf = (over: Partial<IDiscrepancyBalance> = {}): IDiscrepancyBalance => ({
+    periodId: 'january',
+    accountId: '331',
+    partyKey: '-',
+    employeeId: null,
+    ...over,
+  });
+  const ofEmployee = (employeeId: string) =>
+    lineOf({ accountId: '3341', partyKey: `E:${employeeId}`, employeeId });
+
+  it('counts a balance once, however many runs found it', () => {
+    expect(countOpenRows([lineOf(), lineOf(), lineOf(), lineOf()], true)).toBe(1);
+  });
+
+  it('counts each period, account and party on its own', () => {
+    const lines = [
+      lineOf(),
+      lineOf({ periodId: 'february' }),
+      lineOf({ accountId: '131' }),
+      lineOf({ partyKey: 'P:minh-an' }),
+    ];
+    expect([countOpenRows(lines, true), countOpenRows(lines, false)]).toEqual([4, 4]);
+  });
+
+  it('counts the employees of an account as the one row whoever does not see pay has', () => {
+    const night = [lineOf({ accountId: '3341' }), ofEmployee('an'), ofEmployee('binh')];
+    const lines = [...night, ...night];
+    expect([countOpenRows(lines, true), countOpenRows(lines, false)]).toEqual([3, 2]);
   });
 });
 
