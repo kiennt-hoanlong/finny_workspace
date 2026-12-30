@@ -112,8 +112,7 @@
     "CEO": "CEO"
   },
   "requests": {
-    "title": "Payroll account requests",
-    "empty": "No requests yet"
+    "title": "Payroll account requests"
   },
   "form": {
     "createTitle": "Add employee",

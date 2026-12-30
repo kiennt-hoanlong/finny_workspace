@@ -112,8 +112,7 @@
     "CEO": "Tổng giám đốc"
   },
   "requests": {
-    "title": "Đề nghị đổi tài khoản nhận lương",
-    "empty": "Chưa có đề nghị nào"
+    "title": "Đề nghị đổi tài khoản nhận lương"
   },
   "form": {
     "createTitle": "Thêm nhân viên",

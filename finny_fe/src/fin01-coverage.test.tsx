@@ -528,11 +528,11 @@ describe('a list or a question that could not be read', () => {
       openPage(EMPLOYEE);
 
       expect(await screen.findByText(said)).toBeInTheDocument();
-      expect(screen.queryByText('Chưa có đề nghị nào')).not.toBeInTheDocument();
+      expect(screen.queryByText('Hồ sơ chưa có đề nghị nào')).not.toBeInTheDocument();
 
       answerReads({ '/employees/:id/payroll-requests': [] });
       await press('Tải lại');
-      expect(await screen.findByText('Chưa có đề nghị nào')).toBeInTheDocument();
+      expect(await screen.findByText('Hồ sơ chưa có đề nghị nào')).toBeInTheDocument();
     },
   );
 
@@ -556,7 +556,7 @@ describe('a list or a question that could not be read', () => {
       employeeDetailFixture,
       '/employees/:id/payroll-requests',
       [],
-      'Chưa có đề nghị nào',
+      'Hồ sơ chưa có đề nghị nào',
     ],
     [
       'the requests of the profile',
@@ -565,7 +565,7 @@ describe('a list or a question that could not be read', () => {
       myProfileFixture,
       '/me/payroll-requests',
       [],
-      'Chưa có đề nghị nào',
+      'Hồ sơ chưa có đề nghị nào',
     ],
     [
       'the roles of a user',

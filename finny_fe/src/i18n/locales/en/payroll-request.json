@@ -67,7 +67,7 @@
     "statusFilter": "Status",
     "filterValue": "{{label}}: {{value}}",
     "all": "All",
-    "empty": "No requests yet",
+    "empty": "This record has no requests yet",
     "noMatch": "No matching results",
     "missingFile": "File missing",
     "submittedAt": "Sent on",
