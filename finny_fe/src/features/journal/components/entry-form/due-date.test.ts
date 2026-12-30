@@ -220,13 +220,22 @@ describe('listUnsureRows', () => {
     expect(list([makeLine({}), changed], TERMS.slice(0, 1))).toEqual([]);
   });
 
-  it('names a changed row until the chart is read, unless it had no partner to be dated for', () => {
-    const typed = makeDatedLine('2027-04-30', {
-      dueDateBasis: getDueDateBasis({ partner: null }, PAYABLE, DAY),
-    });
-    const rows = { ...makeRows([changed, typed]), inputMode: LINE };
+  it('names every row that may have a payment term, until the chart is read', () => {
+    const ofNobody = getDueDateBasis({ partner: null }, PAYABLE, DAY);
+    const rows = [
+      changed,
+      // Filled in by nobody yet: a row just typed, or copied.
+      makeLine({}),
+      makeDatedLine(null, { partner: MINH_AN }),
+      makeDatedLine(null, { dueDateBasis: ofNobody }),
+      // Known all the same: typed before the row had a partner, none to be dated for, as it was.
+      makeDatedLine('2027-04-30', { dueDateBasis: ofNobody }),
+      makeLine({ partner: null }),
+      makeDatedLine('2027-02-26'),
+    ];
+    const facts = { sourceOf: unread, terms: TERMS };
 
-    expect(listUnsureRows(rows, { sourceOf: unread, terms: TERMS })).toEqual([0]);
+    expect(listUnsureRows({ ...makeRows(rows), inputMode: LINE }, facts)).toEqual([0, 1, 2, 3]);
   });
 
   it('names none that is as it was dated, has no due date, or never had a term', () => {

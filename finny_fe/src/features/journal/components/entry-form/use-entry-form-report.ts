@@ -20,7 +20,7 @@ import type { FieldErrors } from 'react-hook-form';
 
 import type { TEntryFormValues } from '../../form-schemas';
 import type { TEntryFieldName } from '../../issue-field';
-import type { TDueDatesApi } from './use-due-dates';
+import type { TDueDateLack, TDueDatesApi } from './use-due-dates';
 
 /** Where a refused save is said: under a box, under the table, or in the notice above the table. */
 export interface IEntryFormReport {
@@ -41,6 +41,13 @@ const DESCRIPTION_TOO_LONG: IJournalIssue = {
   params: { maxLength: JOURNAL_DESCRIPTION_MAX_LENGTH },
 };
 
+/** Why the due date of a row is not known, by what it waits for. */
+const UNSURE_KEYS = {
+  accounts: 'entryForm.error.dueDateAccountsUnread',
+  terms: 'entryForm.error.dueDateUnsure',
+  partner: 'entryForm.error.dueDatePartnerGone',
+} as const satisfies Record<TDueDateLack, string>;
+
 interface IEntryFormReportInput {
   errors: FieldErrors<TEntryFormValues>;
   /** Why the last save was refused, if it was. */
@@ -51,7 +58,7 @@ interface IEntryFormReportInput {
   /** Of the rows of the way chosen, in order. */
   rowKeys: string[];
   /** The rows, from 0, a save stopped for because of their due date, and why. */
-  dueDates: Pick<TDueDatesApi, 'unsureRows' | 'isPartnerGone'>;
+  dueDates: Pick<TDueDatesApi, 'unsureRows' | 'lack'>;
   /** The entry is in the books: what it lacks is said for "Lưu", not for posting it. */
   isAmendment: boolean;
 }
@@ -104,14 +111,11 @@ export const useEntryFormReport = ({
     fieldTexts.documentDate = t(errors.documentDate.message, { field });
   }
   if (errors.description) fieldTexts.description = tell(DESCRIPTION_TOO_LONG) ?? undefined;
-  const unsureKey = dueDates.isPartnerGone
-    ? 'entryForm.error.dueDatePartnerGone'
-    : 'entryForm.error.dueDateUnsure';
   const stoppedRows = [
     ...refusedRows,
     ...dueDates.unsureRows.map((row) => ({
       row,
-      text: t(unsureKey, { lineNo: row + 1 }),
+      text: t(UNSURE_KEYS[dueDates.lack], { lineNo: row + 1 }),
     })),
   ];
   const lineTexts = stoppedRows.flatMap(({ text }) => text ?? []);

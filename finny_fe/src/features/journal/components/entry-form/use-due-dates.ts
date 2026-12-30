@@ -21,6 +21,12 @@ import type { TEntryFormApi } from './use-entry-lines';
  */
 const WHOLE_CHART: IAccountListFilter = { status: ECatalogStatusFilter.All };
 
+/**
+ * What a due date that is not known waits for: the accounts, the days of credit, or a partner the
+ * answer leaves out, deleted since, for whom asking again will not help.
+ */
+export type TDueDateLack = 'accounts' | 'terms' | 'partner';
+
 const composeSourceOf = (chart: IAccountView[] | undefined): TDueDateSourceOf => {
   const sources = chart && new Map(chart.map(({ id, dueDateSource }) => [id, dueDateSource]));
   return (accountId) => {
@@ -62,11 +68,14 @@ export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
   const rows = fillInDueDates({ documentDate, lines, pairs }, { sourceOf, terms });
   const isAnyUnknown = (): boolean =>
     partnerIds.some((id) => terms.every(({ partnerId }) => partnerId !== id));
+  const getLack = (): TDueDateLack => {
+    if (isChartFailed) return 'accounts';
+    return isSuccess ? 'partner' : 'terms';
+  };
 
   /**
    * Before a save: what `fillInDueDates` needs, or as much of it as can be read. `null` when nothing
-   * is to be sent, for the sake of `unsureRows`: also where the answer leaves out a partner deleted
-   * since.
+   * is to be sent, for the sake of `unsureRows`.
    */
   const settle = async (): Promise<IDueDateFacts | null> => {
     setIsSaveStopped(false);
@@ -96,15 +105,11 @@ export const useDueDates = ({ control, getValues }: TEntryFormApi) => {
     isFailed: isChartFailed
       ? !chart.isFetching && partnerIds.length > 0
       : isError && !isFetching && isAnyUnknown(),
-    /**
-     * The rows, from 0, a save stopped for: until the days of credit are known, or the due date is
-     * typed, theirs may be of what the row was before.
-     */
+    /** The rows, from 0, a save stopped for: until what they lack is read, or the date is typed. */
     unsureRows: isSaveStopped
       ? listUnsureRows({ documentDate, inputMode, lines, pairs }, { sourceOf, terms })
       : [],
-    /** Those rows wait for a partner the answer leaves out, deleted since: asking again won't help. */
-    isPartnerGone: isSuccess && !isChartFailed,
+    lack: getLack(),
     askAgain: (): void => {
       // The days of credit are asked for with it: they wait for the accounts.
       void (isChartFailed ? chart.refetch() : refetch());

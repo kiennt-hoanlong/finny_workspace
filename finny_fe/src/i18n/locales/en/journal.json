@@ -131,6 +131,7 @@
       "fundSource": "Fund source",
       "dueDate": "Due date",
       "dueDateFailed": "Could not read the days of credit of the partner. Enter the due date or press Try again",
+      "dueDateAccountsFailed": "Could not read the chart of accounts, so due dates are not worked out. Press Retry",
       "contraAccount": "Contra account",
       "actions": "Actions",
       "cellOfLine": "{{column}}, line {{lineNo}}",
@@ -195,6 +196,7 @@
       "debitAccountRequired": "Line {{lineNo}}: the debit account is missing. Pick it",
       "creditAccountRequired": "Line {{lineNo}}: the credit account is missing. Pick it",
       "dueDateUnsure": "Line {{lineNo}}: could not read the days of credit of the partner to work the due date out again. Enter the due date or press Try again",
+      "dueDateAccountsUnread": "Line {{lineNo}}: could not read the chart of accounts, so its due date is not worked out. Press Retry",
       "dueDatePartnerGone": "Line {{lineNo}}: the partner it had was deleted, so the due date cannot be worked out again. Enter the due date",
       "ofLine": "Line {{lineNo}}: {{sentence}}"
     },
