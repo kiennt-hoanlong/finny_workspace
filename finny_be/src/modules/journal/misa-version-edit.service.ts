@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import { JournalCorrectionRepeatService } from './journal-correction-repeat.service';
+import { findDeductible } from './journal-deductible.rules';
 import { JournalDraftWriterService, toLineColumns } from './journal-draft-writer.service';
 import { IPreparedEntry, JournalEntryCheckService } from './journal-entry-check.service';
 import { planLineChanges } from './journal-entry-draft.rules';
@@ -161,7 +162,7 @@ export class MisaVersionEditService {
     });
     await tx.misaVersionLine.deleteMany({ where: { journalEntryId: id } });
     const old = new Map(before.lines.map((line) => [line.id, line]));
-    const { partners, expenseItems } = references;
+    const { partners } = references;
     const nameChanges = await this.postingNames.findLastChanges(
       tx,
       lines.map(({ employeeId }) => employeeId),
@@ -170,7 +171,6 @@ export class MisaVersionEditService {
       data: lines.map((line) => {
         const kept = line.id === undefined ? undefined : old.get(line.id);
         const partner = line.partnerId === null ? undefined : partners.get(line.partnerId);
-        const item = line.expenseItemId === null ? undefined : expenseItems.get(line.expenseItemId);
         return {
           ...toLineColumns(line),
           journalEntryId: id,
@@ -181,9 +181,11 @@ export class MisaVersionEditService {
               ? kept.partnerCodeAtPosting
               : (partner?.code ?? null),
           deductibleAtPosting:
-            kept !== undefined && kept.expenseItemId === line.expenseItemId
+            kept !== undefined &&
+            kept.expenseItemId === line.expenseItemId &&
+            kept.projectItemId === line.projectItemId
               ? kept.deductibleAtPosting
-              : (item?.isDeductible ?? null),
+              : findDeductible(line, references),
           employeeNameLogSeq:
             kept !== undefined && kept.employeeId === line.employeeId
               ? kept.employeeNameLogSeq

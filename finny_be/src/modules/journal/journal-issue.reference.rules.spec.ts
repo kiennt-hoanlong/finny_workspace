@@ -44,7 +44,7 @@ const subItem = (
   code: string,
   status: CatalogStatus,
   costTypeStatus: ExpenseItemStatus = ExpenseItemStatus.ACTIVE,
-) => ({ id, projectId: 'project', code, status, costTypeStatus });
+) => ({ id, projectId: 'project', code, status, costTypeStatus, isDeductible: true });
 
 const fund = (id: string, code: string, status: CashSourceStatus) => ({
   id,

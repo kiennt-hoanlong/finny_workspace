@@ -112,15 +112,29 @@ describe('splitIntoNumberRuns (D-04)', () => {
 describe('postingValuesOf (QT-05, QT-13)', () => {
   const catalogues = {
     partners: new Map([['sh', { code: 'DT00150' }]]),
-    expenseItems: new Map([['tv', { isDeductible: false }]]),
+    expenseItems: new Map([
+      ['tv', { isDeductible: false, isProjectCost: false }],
+      ['duan', { isDeductible: true, isProjectCost: true }],
+    ]),
+    projectSubItems: new Map([['qt', { isDeductible: false }]]),
   };
 
   it('keeps the code of the partner and whether the cost counts, as they stand', () => {
-    expect(postingValuesOf({ partnerId: 'sh', expenseItemId: 'tv' }, catalogues)).toEqual({
+    const valuesOf = (
+      partnerId: string | null,
+      expenseItemId: string | null,
+      projectItemId: string | null = null,
+    ) => postingValuesOf({ partnerId, expenseItemId, projectItemId }, catalogues);
+
+    expect(valuesOf('sh', 'tv')).toEqual({
       partnerCodeAtPosting: 'DT00150',
       deductibleAtPosting: false,
     });
-    expect(postingValuesOf({ partnerId: null, expenseItemId: null }, catalogues)).toEqual({
+    expect(valuesOf(null, 'duan', 'qt')).toEqual({
+      partnerCodeAtPosting: null,
+      deductibleAtPosting: false,
+    });
+    expect(valuesOf(null, null)).toEqual({
       partnerCodeAtPosting: null,
       deductibleAtPosting: null,
     });

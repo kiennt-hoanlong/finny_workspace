@@ -150,12 +150,12 @@ export class JournalBatchPostingService {
   /**
    * QT-05, QT-13, as `postingValuesOf` gave them to the checksums, and the name of each employee
    * (FIN-01 QT-21 l), which the checksums leave out: one statement for all the partners, one for the
-   * items and one for the names.
+   * expense items, one for the sub-items of projects and one for the names.
    */
   private async keepPostingValues(
     tx: TTx,
     drafts: readonly TSavedEntry[],
-    { references: { partners, expenseItems } }: IBatchFacts,
+    { references: { partners, expenseItems, projectSubItems } }: IBatchFacts,
   ): Promise<void> {
     const entryIds = drafts.map(({ id }) => id);
     if (partners.size > 0) {
@@ -167,15 +167,27 @@ export class JournalBatchPostingService {
         WHERE "line"."journalEntryId" = ANY(${entryIds}::text[])
           AND "line"."partnerId" = "partner"."id"`;
     }
-    if (expenseItems.size > 0) {
-      const flags = [...expenseItems.values()].map(({ isDeductible }) => isDeductible);
+    // Only a line of "Chi phí cho dự án" names a sub-item, which then speaks for its cost.
+    const ownItems = [...expenseItems.values()].filter(({ isProjectCost }) => !isProjectCost);
+    if (ownItems.length > 0) {
+      const flags = ownItems.map(({ isDeductible }) => isDeductible);
       await tx.$executeRaw`
         UPDATE "journal_entry_lines" AS "line"
         SET "deductibleAtPosting" = "item"."isDeductible"
-        FROM UNNEST(${[...expenseItems.keys()]}::text[], ${flags}::boolean[])
+        FROM UNNEST(${ownItems.map(({ id }) => id)}::text[], ${flags}::boolean[])
           AS "item" ("id", "isDeductible")
         WHERE "line"."journalEntryId" = ANY(${entryIds}::text[])
           AND "line"."expenseItemId" = "item"."id"`;
+    }
+    if (projectSubItems.size > 0) {
+      const flags = [...projectSubItems.values()].map(({ isDeductible }) => isDeductible);
+      await tx.$executeRaw`
+        UPDATE "journal_entry_lines" AS "line"
+        SET "deductibleAtPosting" = "item"."isDeductible"
+        FROM UNNEST(${[...projectSubItems.keys()]}::text[], ${flags}::boolean[])
+          AS "item" ("id", "isDeductible")
+        WHERE "line"."journalEntryId" = ANY(${entryIds}::text[])
+          AND "line"."projectItemId" = "item"."id"`;
     }
     const nameChanges = await this.postingNames.findLastChanges(
       tx,

@@ -42,6 +42,7 @@ import {
   payrollImportEntrySchema,
   payrollImportSchema,
 } from './support/payroll-imports';
+import { addProjectCost } from './support/project-costs';
 import { nightOf, runNight } from './support/reconciliation';
 
 const audit = composeSystemAuditContext(EAuditSource.Schedule);
@@ -256,6 +257,41 @@ describe('Journal batches (e2e)', () => {
       expect((await postBatch([refused])).posted).toEqual([
         { id: refused, entryNumber: 'BT-2025-00003', documentNumber: 'PKT-2025-00003', ...given },
       ]);
+    });
+
+    it('keeps what the sub-item of a project says of its cost, as the checksum does', async () => {
+      const { item, project, subItem } = await addProjectCost(
+        app,
+        { companyId: books.company.id, userId: books.accountant.userId },
+        { isDeductible: false },
+      );
+      const ofProject = { expenseItemId: item.id, projectId: project.id };
+      const id = await save('2025-07-31', {
+        lines: [
+          lineOf(
+            accountOf('3383'),
+            { debit: 600_000 },
+            { ...ofProject, projectItemId: subItem.id },
+          ),
+          lineOf(accountOf('3383'), { debit: 400_000 }, ofProject),
+          lineOf(accountOf('3384'), { credit: 1_000_000 }),
+        ],
+      });
+
+      expect((await postBatch([id])).posted).toHaveLength(1);
+
+      const lines = await app.prisma.journalEntryLine.findMany({
+        where: { journalEntryId: id },
+        orderBy: { lineNo: 'asc' },
+        select: { deductibleAtPosting: true },
+      });
+      expect(lines.map(({ deductibleAtPosting }) => deductibleAtPosting)).toEqual([
+        false,
+        null,
+        null,
+      ]);
+      await runNight(app, nightOf(25));
+      expect(await app.prisma.ledgerIntegrityFinding.count()).toBe(0);
     });
 
     it('passes over the numbers typed on the drafts, in the batch or out of it', async () => {

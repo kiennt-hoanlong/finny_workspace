@@ -21,6 +21,7 @@ import { IAuditEntry } from '../audit-log/audit-log.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
 import { JournalCashFlowService } from './journal-cash-flow.service';
+import { findDeductible } from './journal-deductible.rules';
 import { CHECKSUM_VERSION, computeEntryChecksum } from './journal-entry-checksum.rules';
 import { mergeDocumentInfoIssues } from './journal-entry-draft.rules';
 import {
@@ -553,7 +554,7 @@ export class JournalPostingService {
         where: { id: line.id },
         data: {
           partnerCodeAtPosting: partner?.code ?? null,
-          deductibleAtPosting: item?.isDeductible ?? null,
+          deductibleAtPosting: findDeductible(line, references),
           employeeNameLogSeq: nameLogSeq ?? null,
         },
       });

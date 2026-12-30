@@ -7,6 +7,7 @@ import {
   NUMBERING_PART_TOKENS,
 } from '@finny/shared';
 import { fromDateColumn } from '../../database/date-column';
+import { findDeductible, ICostCatalogues, ICostLine } from './journal-deductible.rules';
 import type { TSavedEntry } from './journal-entry-saved';
 import { formatSequenceNumber, INumberingCycle, INumberingLookup } from './journal-numbering.rules';
 
@@ -146,19 +147,17 @@ export const splitIntoNumberRuns = <TDraft>(
 };
 
 /** What the catalogues say, by id, of what a line keeps when it is posted. */
-interface ILinePostingValues {
+interface ILinePostingValues extends ICostCatalogues {
   partners: ReadonlyMap<string, { code: string }>;
-  expenseItems: ReadonlyMap<string, { isDeductible: boolean }>;
 }
 
 /** What a line pointed to when it was posted: the code of its partner, whether its cost counts. */
 export const postingValuesOf = (
-  { partnerId, expenseItemId }: Pick<TSavedEntry['lines'][number], 'partnerId' | 'expenseItemId'>,
-  { partners, expenseItems }: ILinePostingValues,
+  { partnerId, ...cost }: Pick<TSavedEntry['lines'][number], 'partnerId'> & ICostLine,
+  { partners, ...catalogues }: ILinePostingValues,
 ) => ({
   partnerCodeAtPosting: (partnerId === null ? undefined : partners.get(partnerId))?.code ?? null,
-  deductibleAtPosting:
-    (expenseItemId === null ? undefined : expenseItems.get(expenseItemId))?.isDeductible ?? null,
+  deductibleAtPosting: findDeductible(cost, catalogues),
 });
 
 /** An entry to cancel, and what keeps it in the books. */
