@@ -24,6 +24,7 @@ import { resetDatabase } from './support/database';
 import { BLANK_PDF, composePdf } from './support/documents';
 import {
   addJournalCatalogues,
+  addSupplier,
   consultingLines,
   dropJournalCatalogues,
   entryOf,
@@ -38,6 +39,7 @@ import { savedJournalEntrySchema } from './support/journal-schemas';
 import { mergeThroughSuggestion } from './support/merge';
 import { allowPartnerDirectory } from './support/partners';
 import {
+  createPartnerMergeSuggestionResultSchema,
   fileRecordsSchema,
   mentionsSchema,
   partnerAttachmentSchema,
@@ -52,6 +54,9 @@ const { PartnerAttachment, StoredFile } = EAuditObjectType;
 const CONTRACT_PDF = composePdf(['<< /Title (Hop dong khung) >>']);
 
 const NOTHING_SAID = { category: null, note: null };
+
+/** Several rounds of a race: one lucky ordering must not be what makes a test pass. */
+const ROUNDS = 5;
 
 describe('FIN-21 UC-05 to UC-07: the files of a partner', () => {
   let app: ITestApp;
@@ -271,6 +276,76 @@ describe('FIN-21 UC-05 to UC-07: the files of a partner', () => {
       expect(refused.status).toBe(409);
       expect(refused.code).toBe(EApiErrorCode.PartnerFileNotAttachable);
       expect(await linesAbout(PartnerAttachment)).toHaveLength(1);
+    });
+
+    it('puts an upload on one partner only, whichever of two sent at once comes first', async () => {
+      const { songHong } = books.partners;
+
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const { storedFileId } = await uploaded(`hop-dong-${round}.pdf`, CONTRACT_PDF);
+        const replies = await Promise.all([
+          attach(minhAn, { storedFileId }),
+          attach(songHong, { storedFileId }),
+        ]);
+
+        expect(replies.map(({ status }) => status).sort()).toEqual([201, 409]);
+        expect(replies.find(({ status }) => status === 409)?.code).toBe(
+          EApiErrorCode.PartnerFileNotAttachable,
+        );
+        await expect(app.prisma.partnerAttachment.count({ where: { storedFileId } })).resolves.toBe(
+          1,
+        );
+      }
+    });
+
+    it('attaches a file once for a press sent twice at the same moment, with one line of the log', async () => {
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const { storedFileId } = await uploaded(`hop-dong-${round}.pdf`, CONTRACT_PDF);
+        const replies = await Promise.all([
+          attach(minhAn, { storedFileId }),
+          attach(minhAn, { storedFileId }),
+        ]);
+
+        expect(replies.map(({ status }) => status)).toEqual([201, 201]);
+        const ids = replies.map(({ data }) => partnerAttachmentSchema.parse(data).id);
+        expect(new Set(ids).size).toBe(1);
+      }
+      expect(await linesAbout(PartnerAttachment)).toHaveLength(ROUNDS);
+    });
+
+    it('loses no file attached while the partner is merged: the partner kept has it, or it is refused', async () => {
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const kept = await addSupplier(app, clerk, `DT0050${round}`, `Công ty Giữ Lại ${round}`);
+        const merged = await addSupplier(app, clerk, `DT0060${round}`, `Công ty Bị Gộp ${round}`);
+        const { storedFileId } = await uploaded(`hop-dong-${round}.pdf`, CONTRACT_PDF);
+        const suggested = await app.api.post('/partner-merge-suggestions', {
+          ...as(clerk),
+          body: { firstPartnerId: merged.id, secondPartnerId: kept.id },
+        });
+        const { id } = createPartnerMergeSuggestionResultSchema.parse(suggested.data).suggestion;
+
+        const [reply, merge] = await Promise.all([
+          attach(merged, { storedFileId }),
+          app.api.post(`/partner-merge-suggestions/${id}/confirm`, {
+            ...as(clerk),
+            body: { keepPartnerId: kept.id, typedCode: merged.code },
+          }),
+        ]);
+
+        expect(merge.status).toBe(200);
+        const holders = await app.prisma.partnerAttachment.findMany({
+          where: { storedFileId },
+          select: { partnerId: true },
+        });
+        if (reply.status === 201) {
+          expect(new Set(holders.map(({ partnerId }) => partnerId))).toEqual(
+            new Set([kept.id, merged.id]),
+          );
+        } else {
+          expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.PartnerMerged]);
+          expect(holders).toEqual([]);
+        }
+      }
     });
 
     it('refuses a kind of record that is not listed, and a note too long', async () => {

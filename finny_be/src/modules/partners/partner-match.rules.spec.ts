@@ -58,7 +58,16 @@ describe('partner match rules (QT-21)', () => {
       const partner = { name: 'Công ty CP Thương mại Dịch vụ', aliases: [] };
 
       expect(isHeldByPartner('CONG TY CP THUONG MAI DICH VU', partner)).toBe(true);
+      expect(isHeldByPartner('CONG TY TNHH', partner)).toBe(false);
       expect(isHeldByPartner('MINH AN', partner)).toBe(false);
+    });
+
+    it('compares names of another alphabet whole', () => {
+      const partner = { name: 'Газпром', aliases: ['Gazprom PJSC'] };
+
+      expect(isHeldByPartner('ГАЗПРОМ', partner)).toBe(true);
+      expect(isHeldByPartner('Роснефть', partner)).toBe(false);
+      expect(isHeldByPartner('GAZPROM', partner)).toBe(true);
     });
   });
 

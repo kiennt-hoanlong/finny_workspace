@@ -672,6 +672,11 @@ describe('editPartnerFormSchema', () => {
         },
       ],
       [
+        'a name from Excel on two lines, which its box shows on one',
+        editPartnerFormSchema({ ...SAVED, name: 'Công ty TNHH\nGiấy An Phát' }, true),
+        { ...VALUES, name: 'Công ty TNHH Giấy An Phát', address: '12 Tràng Tiền, Hà Nội' },
+      ],
+      [
         'a tax code still missing',
         editPartnerFormSchema({ ...SAVED, taxCode: null }, true),
         VALUES,

@@ -837,36 +837,42 @@ describe('FIN-03 UC 4.10: partner code changes', () => {
       expect(await codeOf(merged)).toBe('KH-03');
     });
 
+    /** What the search box finds for a code, with why each partner is there. */
+    const found = async (code: string, filter = '') =>
+      z
+        .array(partnerListItemSchema)
+        .parse((await get(`/partners?q=${code}${filter}`, accountant)).data)
+        .map(({ id, searchMatches }) => ({ id, searchMatches }));
+
     it('leaves the code to find the partner kept alone, but in the list of the merged ones (UC 4.1 4a)', async () => {
-      const found = async (filter: string) =>
-        z
-          .array(partnerListItemSchema)
-          .parse((await get(`/partners?q=KH-03${filter}`, accountant)).data)
-          .map(({ id, searchMatches }) => ({ id, searchMatches }));
       await mergeThroughSuggestion(app, kept, merged);
       await changeCode(kept, 'KH-03');
 
-      expect(await found('')).toEqual([{ id: kept.id, searchMatches: [] }]);
-      expect(await found('&status=MERGED')).toEqual([{ id: merged.id, searchMatches: [] }]);
+      expect(await found('KH-03')).toEqual([{ id: kept.id, searchMatches: [] }]);
+      expect(await found('KH-03', '&status=MERGED')).toEqual([
+        { id: merged.id, searchMatches: [] },
+      ]);
     });
 
-    it('goes through for its old codes too, of a code change or of a file', async () => {
+    it('goes through for its old codes too, of a code change or of a file, which then find the partner kept alone', async () => {
       await changeCode(merged, 'KH-04');
       await app.prisma.partnerImportedCode.create({
         data: { code: 'MISA-03', partnerId: merged.id, createdById: accountant.id },
       });
-      await mergeThroughSuggestion(app, kept, merged);
+      await mergeThroughSuggestion(app, kept, { ...merged, code: 'KH-04' });
 
       for (const oldCode of ['KH-03', 'MISA-03']) {
         expect(statusAndCode(await sendReply(other, oldCode, accountant))).toEqual(taken);
+        expect((await found(oldCode)).map(({ id }) => id)).toEqual([merged.id]);
         await changeCode(kept, oldCode);
+        expect(await found(oldCode)).toEqual([{ id: kept.id, searchMatches: [] }]);
       }
     });
 
     it('goes through for the last one kept, once the partner that took the code is merged in turn (QT-13.5)', async () => {
       await mergeThroughSuggestion(app, kept, merged);
       await changeCode(kept, 'KH-03');
-      await mergeThroughSuggestion(app, other, kept);
+      await mergeThroughSuggestion(app, other, { ...kept, code: 'KH-03' });
 
       await changeCode(other, 'KH-03');
 

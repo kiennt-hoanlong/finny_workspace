@@ -646,6 +646,7 @@ describe('/api/backend/*', () => {
     it.each([
       '/fiscal-years/attachments/upload',
       '/cash-sources/attachments/upload',
+      '/partners/attachments/upload',
       '/approvals/attachments/upload',
       '/accounting-regulations/attachments/upload',
       '/balance-reconciliation/attachments/upload',

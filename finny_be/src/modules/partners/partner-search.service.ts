@@ -68,8 +68,8 @@ const byFieldThenValue = (first: IPartnerSearchMatch, second: IPartnerSearchMatc
  * it, never at another merged one. Whoever may edit partners also finds them by an ID number, an
  * account number (of an account in use or not), a phone and an email. A partner found only by an old
  * code or one of these comes with what matched, so the list can say why it is there. A code the
- * partner kept took over from the one merged into it finds the partner kept alone (QT-01), but in
- * the list of the merged ones (4a).
+ * partner kept took over from the one merged into it, its present code or an old one, finds the
+ * partner kept alone (QT-01), but in the list of the merged ones (4a).
  */
 @Injectable()
 export class PartnerSearchService {
@@ -79,13 +79,15 @@ export class PartnerSearchService {
     words: string,
     { withPrivateFields, amongMerged }: { withPrivateFields: boolean; amongMerged: boolean },
   ): Promise<IPartnerSearch> {
+    const unlessTakenOver = (code: Prisma.Sql): Prisma.Sql =>
+      amongMerged ? Prisma.empty : notTakenOver(code);
     const rows = await this.prisma.$queryRaw<IFoundRow[]>`
       WITH "needle" AS (SELECT fold_search_text(${containing(words)}) AS "pattern")
       SELECT p."id", NULL::text AS "field", NULL::text AS "value", NULL::text AS "bankName", p."kind"
       FROM "partners" p, "needle" n
       WHERE (
           fold_search_text(p."code") LIKE n."pattern"
-          ${amongMerged ? Prisma.empty : NOT_TAKEN_OVER}
+          ${unlessTakenOver(Prisma.sql`p."code"`)}
         )
         OR fold_search_text(p."name") LIKE n."pattern"
         OR fold_search_text(p."shortName") LIKE n."pattern"
@@ -99,10 +101,12 @@ export class PartnerSearchService {
       FROM "partner_code_changes" c JOIN "partners" p ON p."id" = c."partnerId", "needle" n
       WHERE c."status" = ${EPartnerCodeChangeStatus.Approved}::"PartnerCodeChangeStatus"
         AND fold_search_text(c."oldCode") LIKE n."pattern"
+        ${unlessTakenOver(Prisma.sql`c."oldCode"`)}
       UNION ALL
       SELECT p."id", ${EPartnerSearchMatchField.OldCode}, i."code", NULL, p."kind"
       FROM "partner_imported_codes" i JOIN "partners" p ON p."id" = i."partnerId", "needle" n
       WHERE i."removedAt" IS NULL AND fold_search_text(i."code") LIKE n."pattern"
+        ${unlessTakenOver(Prisma.sql`i."code"`)}
       UNION ALL
       SELECT p."id", ${EPartnerSearchMatchField.MergedCode}, m."code", NULL, p."kind"
       FROM "partners" m JOIN "partners" p ON p."id" = m."mergedIntoId", "needle" n
@@ -142,9 +146,9 @@ export class PartnerSearchService {
   }
 }
 
-/** Not a merged partner whose code the partner kept has taken since (UC 4.10 3a). */
-const NOT_TAKEN_OVER = Prisma.sql`AND NOT EXISTS (
-  SELECT 1 FROM "partners" k WHERE k."id" = p."mergedIntoId" AND k."code" = p."code"
+/** Not a code of a merged partner that the partner kept has taken since (UC 4.10 3a). */
+const notTakenOver = (code: Prisma.Sql): Prisma.Sql => Prisma.sql`AND NOT EXISTS (
+  SELECT 1 FROM "partners" k WHERE k."id" = p."mergedIntoId" AND k."code" = ${code}
 )`;
 
 /** UNION ALL branches for the fields only whoever may edit partners searches. */

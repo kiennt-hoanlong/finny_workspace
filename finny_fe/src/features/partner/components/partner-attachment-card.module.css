@@ -1,28 +1,55 @@
-/* Card "Tệp đính kèm" of design 4.3 (Figma 3426:1085198): the name takes what the other columns
-   leave: 160, 100, 100, 200, 110 and 200px. */
+/* Card "Tệp đính kèm" of design 4.3. The name takes what the other columns leave. A desktop narrower
+   than the one drawn gives them what they hold and no more, their titles on two lines. */
 .grid {
   composes: grid from './partner-card-rows.module.css';
 }
 
-.category {
-  width: 10rem;
+.grid th {
+  white-space: normal;
 }
 
-.note,
-.size {
+.category {
+  width: 8rem;
+}
+
+.note {
   width: 6.25rem;
 }
 
+.size {
+  width: 5.5rem;
+}
+
 .upload {
-  width: 12.5rem;
+  width: 9.5rem;
 }
 
 .retention {
-  width: 6.875rem;
+  width: 5.5rem;
 }
 
 .actionsColumn {
-  width: 12.5rem;
+  width: 8rem;
+}
+
+/* As drawn (Figma 3426:1085198): 160, 100, 100, 200, 110 and 200px. */
+@media (width >= 90rem) {
+  .category {
+    width: 10rem;
+  }
+
+  .size {
+    width: 6.25rem;
+  }
+
+  .upload,
+  .actionsColumn {
+    width: 12.5rem;
+  }
+
+  .retention {
+    width: 6.875rem;
+  }
 }
 
 /* The icons keep the row as low as one without them. */

@@ -3,6 +3,7 @@ import {
   EAuditAction,
   EAuditObjectType,
   EPartnerKind,
+  EPartnerStatus,
   IWorkingCompany,
   PARTNER_EXPORT_MAX_ROWS,
 } from '@finny/shared';
@@ -132,6 +133,33 @@ describe('FIN-03 QT-36: the directory exported for MISA', () => {
         after: { filters: { createdFrom: '2027-01-01', createdTo: '2027-01-31' }, rowCount: 2 },
       },
     ]);
+  });
+
+  it('writes a code on one line, the one of the partner kept that took it over (QT-01)', async () => {
+    const merged = await app.prisma.partner.findFirstOrThrow({ where: { code: 'NCC-01' } });
+    const kept = await app.prisma.partner.findFirstOrThrow({ where: { code: 'NCC-05' } });
+    await app.prisma.partner.update({
+      where: { id: merged.id },
+      data: { status: EPartnerStatus.Merged, mergedIntoId: kept.id },
+    });
+    await app.prisma.partner.update({ where: { id: kept.id }, data: { code: 'NCC-01' } });
+
+    const rows = exportRowSchema.array().parse((await exportAs(accountant)).data);
+
+    expect(rows.map(({ code, name }) => [code, name])).toEqual([['NCC-01', 'Nguyễn Văn An']]);
+    const { after } = await app.prisma.auditLog.findFirstOrThrow({
+      where: { action: EAuditAction.Export, objectType: EAuditObjectType.Partner },
+    });
+    expect(after).toMatchObject({ rowCount: 1 });
+    // The list has both, the partner kept first, whichever page each is on.
+    const pages = await Promise.all(
+      [1, 2].map((page) =>
+        app.api.get(`/partners?${JANUARY}&limit=1&page=${page}`, as(accountant)),
+      ),
+    );
+    expect(
+      pages.map(({ data }) => partnerListItemSchema.array().parse(data)).map(([item]) => item?.id),
+    ).toEqual([kept.id, merged.id]);
   });
 
   it('is for the Export cell, masks a person to an administrator, and takes only real days', async () => {

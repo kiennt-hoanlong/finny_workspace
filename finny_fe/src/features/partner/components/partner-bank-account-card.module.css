@@ -37,8 +37,38 @@
   width: 3rem;
 }
 
-/* Desktop (Figma 3450:606034): 140px, 160px, the holder takes the rest, 100px, 90px and 120px. */
+/* Desktop (not drawn this narrow): what the columns hold and no more, so that some 200px of the
+   994px at a width of 1280px are left to the holder. */
 @media (width >= 80rem) {
+  .bank {
+    width: 7.5rem;
+  }
+
+  .accountNo {
+    width: 9.375rem;
+  }
+
+  .branch {
+    width: 5.625rem;
+  }
+
+  .status {
+    width: 7rem;
+  }
+
+  .edit,
+  .delete {
+    width: 3.75rem;
+  }
+
+  .inUse {
+    width: 6.5rem;
+  }
+}
+
+/* As wide as it is drawn (Figma 3450:606034): 140px, 160px, the holder takes the rest, 100px, 90px,
+   120px, then 70px for "Sửa", 110px for "Ngừng dùng" and 70px for "Xóa". */
+@media (width >= 90rem) {
   .bank {
     width: 8.75rem;
   }
@@ -50,25 +80,29 @@
   .branch {
     width: 6.25rem;
   }
-}
 
-/* Then the links: 70px for "Sửa", 110px for "Ngừng dùng" and 70px for "Xóa". "Đặt làm mặc định",
-   which is not drawn, takes 140px while an account may be the default. */
-.edit,
-.delete {
-  width: 4.375rem;
-}
+  .status {
+    width: 7.5rem;
+  }
 
-.setDefault {
-  width: 8.75rem;
-}
+  .edit,
+  .delete {
+    width: 4.375rem;
+  }
 
-.inUse {
-  width: 6.875rem;
+  .inUse {
+    width: 6.875rem;
+  }
 }
 
 .link {
   composes: linkText from './partner-card-rows.module.css';
+}
+
+/* "Đặt làm mặc định" takes two lines of the column of the flag. */
+.link.setDefault {
+  text-align: start;
+  white-space: normal;
 }
 
 .link.destructive {

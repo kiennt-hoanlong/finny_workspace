@@ -38,21 +38,24 @@ export const PartnerAttachmentCard = ({ partner }: IPartnerAttachmentCardProps) 
   const canUpdate = useWritePermission(EAuditModule.Fin03, EPermissionAction.Update);
   const { titleRef, removing, ask, close } = useCardRemoval<IPartnerAttachment>();
   const [isAdding, setIsAdding] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [askedId, setAskedId] = useState<string | null>(null);
   const [recordsOf, setRecordsOf] = useState<IPartnerAttachment | null>(null);
   const canChange = canUpdate && partner.status !== EPartnerStatus.Merged;
+  // Somebody took that file off meanwhile: its row went, and "Sửa" of the others is free again.
+  const isListed = query.data?.some(({ id }) => id === askedId) ?? false;
+  const editingId = isListed ? askedId : null;
   const total = query.data?.length;
   const PartnerAttachmentList = isDesktop ? PartnerAttachmentTable : PartnerAttachmentItems;
 
   // The form went, and with it the button pressed: the keyboard goes on from "Sửa" of the row.
   const handleEditClose = (id: string): void => {
-    flushSync(() => setEditingId(null));
+    flushSync(() => setAskedId(null));
     document.getElementById(getAttachmentEditId(id))?.focus();
   };
   const actions: IPartnerAttachmentRowActions = {
     canChange,
     editingId,
-    onEdit: ({ id }) => setEditingId(id),
+    onEdit: ({ id }) => setAskedId(id),
     onEditClose: handleEditClose,
     onRemove: ask,
     onShowRecords: setRecordsOf,

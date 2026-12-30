@@ -1,15 +1,21 @@
+import { useRef } from 'react';
+
 import { useTranslation } from 'react-i18next';
 
 import { DataGrid, GridBody, GridCell, GridHead, GridHeaderCell, GridRow } from '@mindra-ui';
 
 import {
+  canBecomeDefault,
   getBankAccountBankLabel,
   getBankAccountLinks,
   getBankAccountStatus,
   revealBankAccount,
 } from '../bank-account-format';
 import styles from './partner-bank-account-card.module.css';
-import { PartnerBankAccountLinks } from './partner-bank-account-links';
+import {
+  PartnerBankAccountDefaultLink,
+  PartnerBankAccountLinks,
+} from './partner-bank-account-links';
 import { PartnerBankAccountMoreMenu } from './partner-bank-account-menu';
 import { PartnerStatusBadge } from './partner-status-badge';
 
@@ -40,8 +46,10 @@ const PartnerBankAccountRow = ({
   revealed,
 }: IPartnerBankAccountRowProps) => {
   const { t } = useTranslation('partner');
+  const editRef = useRef<HTMLButtonElement>(null);
   const { accountNo } = revealBankAccount(account, revealed);
   const bank = getBankAccountBankLabel(account);
+  const canSetDefault = isWide && actions?.canUpdate === true && canBecomeDefault(account);
 
   return (
     <GridRow>
@@ -53,12 +61,22 @@ const PartnerBankAccountRow = ({
           <GridCell title={account.branch ?? undefined}>{account.branch}</GridCell>
         </>
       ) : null}
-      <GridCell>{account.isDefault ? t('bank.yes') : null}</GridCell>
+      <GridCell>
+        {account.isDefault ? t('bank.yes') : null}
+        {canSetDefault ? (
+          <PartnerBankAccountDefaultLink account={account} actions={actions} editRef={editRef} />
+        ) : null}
+      </GridCell>
       <GridCell type="status">
         <PartnerStatusBadge status={getBankAccountStatus(account)} />
       </GridCell>
       {actions && isWide ? (
-        <PartnerBankAccountLinks account={account} actions={actions} links={links} />
+        <PartnerBankAccountLinks
+          account={account}
+          actions={actions}
+          editRef={editRef}
+          links={links}
+        />
       ) : null}
       {actions && !isWide ? (
         <GridCell type="actions">
@@ -77,7 +95,7 @@ export const PartnerBankAccountTable = ({
   revealed,
 }: IPartnerBankAccountTableProps) => {
   const { t } = useTranslation('partner');
-  const links = actions && isWide ? getBankAccountLinks(accounts, actions) : [];
+  const links = actions && isWide ? getBankAccountLinks(actions) : [];
 
   return (
     <DataGrid className={styles.grid}>

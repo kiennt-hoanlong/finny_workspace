@@ -9,6 +9,8 @@ import {
 import { getErrorTextKey, getErrorTextWithCode, hasErrorCode, isApiError } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
+import { toBoxText } from './box-text';
+
 import type {
   ICodedRef,
   IFindPartnerDuplicatesInput,
@@ -315,17 +317,6 @@ export const toFindPartnerDuplicatesInput = ({
   phone,
   email,
 });
-
-/**
- * A saved text as a box of one line holds it. A text that came from Excel may have line breaks: the
- * box would drop them and run the words together, so each one is a space.
- */
-const toBoxText = (saved: string | null): string =>
-  (saved ?? '')
-    .split(/[\r\n]+/)
-    .map((line) => line.trim())
-    .filter((line) => line !== '')
-    .join(' ');
 
 /**
  * A saved partner as the form holds it: a field without a value is an empty text box. The

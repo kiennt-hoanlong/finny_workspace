@@ -1,3 +1,4 @@
+import { extname } from 'node:path';
 import { EApiErrorCode, UPLOAD_FILE_NAME_MAX_LENGTH } from '@finny/shared';
 import {
   CallHandler,
@@ -10,9 +11,17 @@ import {
 import { catchError, Observable, throwError } from 'rxjs';
 import { AppException } from '../../common/exceptions/app.exception';
 
-/** Multer reads the name as latin1; browsers send it as UTF-8. */
-export const readUploadedFileName = (name: string): string =>
-  Buffer.from(name, 'latin1').toString('utf8').slice(0, UPLOAD_FILE_NAME_MAX_LENGTH);
+/**
+ * Multer reads the name as latin1; browsers send it as UTF-8. A name over 255 characters is cut before
+ * its extension, which stays (FIN-21 UC-05, field 4).
+ */
+export const readUploadedFileName = (name: string): string => {
+  const read = Buffer.from(name, 'latin1').toString('utf8');
+  const extension = extname(read);
+  const room = Math.max(0, UPLOAD_FILE_NAME_MAX_LENGTH - extension.length);
+  const stem = read.slice(0, read.length - extension.length).slice(0, room);
+  return `${stem}${extension}`.slice(0, UPLOAD_FILE_NAME_MAX_LENGTH);
+};
 
 /**
  * Multer stops reading a file one byte over the limit of its route with a 413. Placed before

@@ -27,6 +27,8 @@ import type { IPartnerAttachment } from '@finny/shared';
 
 const CONTRACT = 'HopDongKhung-MinhAn.pdf';
 const CONTACTS = 'DanhSachLienHe.xlsx';
+/** The last cell of a row: what its three icons say when pointed at. */
+const ICONS = 'Tải vềSửaGỡ';
 
 interface IWrites {
   edits: unknown[];
@@ -143,9 +145,9 @@ describe('PartnerAttachmentCard (UC 4.3 step 1, FIN-21 UC-05 to UC-07)', () => {
         '1,2 MB',
         'Kế toán trưởng, 05/01/2027',
         'Vĩnh viễn',
-        '',
+        ICONS,
       ],
-      [CONTACTS, '', '', '420 KB', 'Kế toán viên, 06/01/2027', 'Vĩnh viễn', ''],
+      [CONTACTS, '', '', '420 KB', 'Kế toán viên, 06/01/2027', 'Vĩnh viễn', ICONS],
     ]);
   });
 
@@ -237,6 +239,28 @@ describe('opening a file (FIN-21 UC-06)', () => {
     await userEvent.click(screen.getByRole('button', { name: `Tải về ${CONTRACT}` }));
 
     await waitFor(() => expect(handed).toEqual({ saved: [CONTRACT], shown: [] }));
+  });
+
+  it('gives the new tab its file, though the row was turned into boxes meanwhile', async () => {
+    const handed = watchBrowser();
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    server.use(
+      http.get('*/partners/:id/attachments/:attachmentId/file', async () => {
+        await promise;
+        return HttpResponse.arrayBuffer(new TextEncoder().encode('%PDF-1.7').buffer, {
+          headers: { 'Content-Type': 'application/pdf' },
+        });
+      }),
+    );
+    serveFiles();
+    await openCard();
+
+    await userEvent.click(screen.getByRole('button', { name: CONTRACT }));
+    await userEvent.click(screen.getByRole('button', { name: `Sửa thông tin tệp ${CONTRACT}` }));
+    expect(screen.queryByRole('button', { name: CONTRACT })).not.toBeInTheDocument();
+    resolve(undefined);
+
+    await waitFor(() => expect(handed.shown).toEqual(['blob:file-1']));
   });
 
   it('lists the records that hold the file, those the user may not view only counted', async () => {
@@ -332,6 +356,39 @@ describe('editing a file (FIN-21 UC-05 A3)', () => {
     await startEdit();
 
     expect(screen.getByRole('button', { name: `Sửa thông tin tệp ${CONTACTS}` })).toBeDisabled();
+  });
+
+  it('says who took the file off first, and frees "Sửa" of the others (UC-07 E1)', async () => {
+    serveFiles();
+    await openCard();
+    server.use(
+      http.put('*/partners/:id/attachments/:attachmentId', () => {
+        // The list read again after the refusal has it no more.
+        serveFiles(partnerAttachmentFixtures.slice(1));
+        return HttpResponse.json(
+          {
+            message: 'Refused',
+            code: EApiErrorCode.RecordRemoved,
+            mentions: [
+              EAuditObjectType.PartnerAttachment,
+              CONTRACT,
+              '',
+              'Lê Thu',
+              '',
+              '2027-01-07T02:00:00.000Z',
+            ],
+          },
+          { status: 409 },
+        );
+      }),
+    );
+
+    await userEvent.type(await startEdit(), ' (bản sao)');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(screen.queryByLabelText('Ghi chú')).not.toBeInTheDocument());
+    expect(screen.getByText(/^Tệp HopDongKhung-MinhAn\.pdf .*Lê Thu/)).toBeVisible();
+    expect(screen.getByRole('button', { name: `Sửa thông tin tệp ${CONTACTS}` })).toBeEnabled();
   });
 
   it('warns of what a payroll summary may hold', async () => {

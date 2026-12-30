@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { EApiErrorCode } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -42,7 +42,8 @@ interface IAddPartnerFilesOptions {
  * one after the other. The dialog closes once what could be sent is on the partner; a file that did
  * not go through keeps it open, with why, and only the files left are sent by the next press. Left
  * in the meantime, the sending goes on to its end and tells it, as every save does (FIN-01 mục 6 dòng
- * 19 g); a file the store has already is then left out, as nobody is there to be asked about it.
+ * 19 g); a file the store has already is then left out, as nobody is there to be asked about it, or to
+ * answer what was just asked.
  */
 export const useAddPartnerFiles = ({ partnerId, onClose }: IAddPartnerFilesOptions) => {
   const toast = usePartnerToast();
@@ -61,6 +62,9 @@ export const useAddPartnerFiles = ({ partnerId, onClose }: IAddPartnerFilesOptio
   const [sendingFile, setSendingFile] = useState<File | null>(null);
   const [question, setQuestion] = useState<IDuplicateQuestion | null>(null);
   const listsRead = useRef(0);
+  const waitingAnswer = useRef<IDuplicateQuestion['answer'] | null>(null);
+
+  useEffect(() => () => waitingAnswer.current?.('skip'), []);
 
   /** The list just changed: its files are compared anew, and the last reading is the one shown. */
   const compareFiles = async (): Promise<void> => {
@@ -73,13 +77,13 @@ export const useAddPartnerFiles = ({ partnerId, onClose }: IAddPartnerFilesOptio
   const ask = async (duplicate: IPartnerFileDuplicate): Promise<TDuplicateAnswer> => {
     if (!isMounted()) return 'skip';
     return new Promise((resolve) => {
-      setQuestion({
-        duplicate,
-        answer: (chosen) => {
-          setQuestion(null);
-          resolve(chosen);
-        },
-      });
+      const answer = (chosen: TDuplicateAnswer): void => {
+        waitingAnswer.current = null;
+        setQuestion(null);
+        resolve(chosen);
+      };
+      waitingAnswer.current = answer;
+      setQuestion({ duplicate, answer });
     });
   };
 

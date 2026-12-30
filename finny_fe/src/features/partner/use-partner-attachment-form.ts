@@ -1,8 +1,12 @@
+import { EApiErrorCode } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 
-import { getStandingRefusal, useFormLeave } from '@/lib';
+import { getStandingRefusal, hasErrorCode, useFormLeave } from '@/lib';
+import { useToast } from '@mindra-ui';
 
+import { getPartnerErrorText } from './partner-error-text';
 import { partnerFileDescriptionFormSchema } from './schemas';
 import { useUpdatePartnerAttachmentMutation } from './use-partner-attachments';
 import { usePartnerToast } from './use-partner-toast';
@@ -24,7 +28,10 @@ export const usePartnerAttachmentForm = ({
   attachment: { id, category, note, updatedAt },
   onClose,
 }: IPartnerAttachmentFormOptions) => {
+  const { t } = useTranslation('partner');
+  const { t: tCommon } = useTranslation('common');
   const toast = usePartnerToast();
+  const { showToast } = useToast();
   const form = useForm<TPartnerFileDescriptionFormValues, unknown, TPartnerFileDescriptionInput>({
     resolver: zodResolver(partnerFileDescriptionFormSchema),
     defaultValues: { category: category ?? '', note: note ?? '' },
@@ -35,16 +42,20 @@ export const usePartnerAttachmentForm = ({
     onClose();
     toast.showFileSaved();
   });
+  /** The file was taken off first: the row goes with its boxes, so the corner says why. */
+  const tellRemoved = (error: Error): void => {
+    if (!hasErrorCode(error, EApiErrorCode.RecordRemoved)) return;
+    showToast(getPartnerErrorText(error, 'editFile', t, tCommon), 'destructive');
+  };
 
   return {
     form,
     leaving,
     submit: form.handleSubmit((values) =>
-      update.mutate({
-        partnerId,
-        attachmentId: id,
-        input: { ...values, expectedUpdatedAt: updatedAt },
-      }),
+      update.mutate(
+        { partnerId, attachmentId: id, input: { ...values, expectedUpdatedAt: updatedAt } },
+        { onError: tellRemoved },
+      ),
     ),
     isSaving: update.isPending,
     error: getStandingRefusal(form.formState, update.error),

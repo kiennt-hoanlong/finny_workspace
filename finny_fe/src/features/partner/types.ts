@@ -127,7 +127,7 @@ export interface IPartnerBankAccountRowActions {
 }
 
 /** A column of links at the end of the accounts on a desktop. `inUse`: "Ngừng dùng" or "Dùng lại". */
-export type TPartnerBankAccountLink = 'edit' | 'setDefault' | 'inUse' | 'delete';
+export type TPartnerBankAccountLink = 'edit' | 'inUse' | 'delete';
 
 /** One file of a partner: both ids are in its path. */
 export interface IPartnerAttachmentRef {
