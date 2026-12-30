@@ -199,7 +199,7 @@ export const computeEntryChecksum = (
   return createHash('sha256').update(JSON.stringify(form), 'utf8').digest('hex');
 };
 
-/** A line that says nothing of the file it came from, as one of the MISA version never does. */
+/** A line that says nothing of the file it came from, which the MISA version does not keep whole. */
 export const withoutImport = <TLine extends IContentLine>(line: TLine): TLine & IChecksumLine => ({
   ...line,
   entryImportRow: null,
@@ -227,7 +227,7 @@ const composeContentChecksum = (entry: TComparedEntry): string =>
 /**
  * UC 4.5, 3b: an amendment that changes nothing. The rates are left out, being worked out of the
  * amounts: an entry posted while they were typed is still the same entry when it is sent back. So
- * is where a line came from: the MISA version of an entry does not keep it.
+ * is where a line came from: the MISA version of an entry does not keep it whole.
  */
 export const isSameContent = (entry: TComparedEntry, amended: TComparedEntry): boolean =>
   composeContentChecksum(entry) === composeContentChecksum(amended);

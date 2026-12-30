@@ -3506,6 +3506,8 @@ model MisaVersionLine {
   contraAccountText    String
   dueDate              DateTime?         @db.Date
   roundingAdjusted     Boolean           @default(false)
+  /// As on `journal_entry_lines`, but not of which file: two lines of one row answer each other.
+  entryImportRow       Int?
 
   @@unique([journalEntryId, lineNo])
   @@index([companyId, accountId])

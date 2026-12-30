@@ -9,12 +9,14 @@ import {
   EJournalIssueCode,
   EPermissionAction,
   IEntryImportDetail,
+  IJournalEntry,
   IJournalEntryDetail,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { toDateColumn } from '../src/database/date-column';
 import { BalanceComparisonService } from '../src/modules/journal/balance-comparison.service';
+import { EXPORTED_ENTRY_SELECT, toPeriodEntry } from '../src/modules/journal/misa-export.view';
 import { createCompany } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
@@ -35,13 +37,20 @@ import {
   TEntryImportApi,
   typePayment,
 } from './support/entry-imports';
-import { IClerk, journalApi, lineOf, registerClerk } from './support/journal-books';
-import { sentBack, sentLineOf } from './support/journal-corrections';
+import { IClerk, journalApi, lineOf, registerClerk, storeEvidence } from './support/journal-books';
+import {
+  amendedSchema,
+  correctionsApi,
+  reversedSchema,
+  sentBack,
+  sentLineOf,
+} from './support/journal-corrections';
 import {
   journalEntryDetailSchema,
   journalEntryPreviewSchema,
   journalIssueSchema,
 } from './support/journal-schemas';
+import { editOf, misaEntryDetailSchema, misaVersionApi } from './support/misa-version';
 import { runInOrder } from './support/overlap';
 import { nightOf, runNight } from './support/reconciliation';
 import { runMigrations, SEED_MIGRATIONS } from './support/seed-catalogs';
@@ -79,6 +88,14 @@ const LOAN: readonly TEntryCells[] = [
   currency: 'USD',
   ...row,
 }));
+
+/** By line of `LOAN` in the books: a row is a debit, then its credit. */
+const LOAN_CONTRAS = ['1122', '3411', '1122', '635'];
+/** Amount, contra accounts, line of B03. */
+const LOAN_FLOWS = [
+  [25_000_000, '3411', '34'],
+  [1_250_000, '635', '04'],
+];
 
 const refusalSchema = z.looseObject({ code: z.string(), details: z.array(journalIssueSchema) });
 
@@ -148,8 +165,11 @@ describe('Entry imports: posting the drafts (e2e)', () => {
     return entry;
   };
 
+  const contraTextsOf = ({ lines }: Pick<IJournalEntry, 'lines'>): string[] =>
+    lines.map(({ contraAccountText }) => contraAccountText);
+
   /** Amount, contra accounts, line of B03. */
-  const flowsOf = ({ cashFlowLines }: IJournalEntryDetail) =>
+  const flowsOf = ({ cashFlowLines }: Pick<IJournalEntry, 'cashFlowLines'>) =>
     cashFlowLines.map(({ amount, contraAccountText, indicator }) => [
       amount,
       contraAccountText,
@@ -174,7 +194,7 @@ describe('Entry imports: posting the drafts (e2e)', () => {
   });
 
   /** The lines of an entry in dollars, as its form sends them. */
-  const sentInDollars = ({ lines }: IJournalEntryDetail) =>
+  const sentInDollars = ({ lines }: Pick<IJournalEntry, 'lines'>) =>
     lines.map((line) => ({
       ...sentLineOf(line),
       foreignAmount: line.foreignAmount,
@@ -935,7 +955,6 @@ describe('Entry imports: posting the drafts (e2e)', () => {
 
     it('has each row of a document in dollars answer itself alone (QT-16, QT-78)', async () => {
       runMigrations([SEED_MIGRATIONS.reportLines, SEED_MIGRATIONS.cashFlowMappings]);
-      const contraTexts = ['1122', '3411', '1122', '635'];
       const asMade = await makeEntryImport(api, LOAN);
       const savedAgain = await makeEntryImport(api, LOAN, { fileName: 'da-xem.xlsx' });
       // Its contra accounts and its cash lines are worked out from what the form sends back.
@@ -944,7 +963,7 @@ describe('Entry imports: posting the drafts (e2e)', () => {
       const shown = journalEntryPreviewSchema.parse(
         (await journal.validate({ ...typedOver(draft, typed), entryId: draft.id })).data,
       );
-      expect(shown.lines.map(({ contraAccountText }) => contraAccountText)).toEqual(contraTexts);
+      expect(shown.lines.map(({ contraAccountText }) => contraAccountText)).toEqual(LOAN_CONTRAS);
       expect(shown.cashFlowLines.map(({ indicator }) => indicator?.code)).toEqual(['34', '04']);
       await save(draft, typed);
 
@@ -952,11 +971,8 @@ describe('Entry imports: posting the drafts (e2e)', () => {
         expect(postedOf(await postAsShown(id)).posting?.postedCount).toBe(1);
 
         const entry = await readOnlyEntry(id);
-        expect(entry.lines.map(({ contraAccountText }) => contraAccountText)).toEqual(contraTexts);
-        expect(flowsOf(entry)).toEqual([
-          [25_000_000, '3411', '34'],
-          [1_250_000, '635', '04'],
-        ]);
+        expect(contraTextsOf(entry)).toEqual(LOAN_CONTRAS);
+        expect(flowsOf(entry)).toEqual(LOAN_FLOWS);
       }
       await expectSoundBooks();
     });
@@ -995,6 +1011,74 @@ describe('Entry imports: posting the drafts (e2e)', () => {
         // Beside another account, 635 goes with it (QT-78 b, case 2).
         [2_000_000, '242', '02'],
       ]);
+    });
+
+    it('is turned around row by row, and stays so once its reversal is amended (QT-78 f)', async () => {
+      runMigrations([SEED_MIGRATIONS.reportLines, SEED_MIGRATIONS.cashFlowMappings]);
+      const { id } = await makeEntryImport(api, LOAN);
+      await postAsShown(id);
+      const { id: originalId, version } = await readOnlyEntry(id);
+      const corrections = correctionsApi(app.api, books.accountant);
+      const basis = await storeEvidence(app, books.company.id, books.accountant.userId);
+      const reply = await corrections.reverse(originalId, {
+        version,
+        postingDate: '2025-08-31',
+        reversalBasis: 'Biên bản số 12',
+        basisFileIds: [basis.id],
+        documentNumber: 'PKT-D01',
+      });
+      const reversal = reversedSchema.parse(reply.data).entry;
+      const amend = (entry: IJournalEntry, over: object = {}): Promise<IReply> =>
+        corrections.amend(entry.id, {
+          version: entry.version,
+          reason: 'Sửa theo biên bản',
+          entry: sentBack(entry, { lines: sentInDollars(entry), ...over }),
+        });
+      const amendAs = async (entry: IJournalEntry, over: object): Promise<IJournalEntry> =>
+        amendedSchema.parse((await amend(entry, over)).data).entry;
+
+      // The form sent back as it was opened: there is nothing to save (3b).
+      const same = await amend(reversal);
+      expect([same.status, same.code]).toEqual([422, EApiErrorCode.JournalEntryNoChange]);
+
+      const described = await amendAs(reversal, { description: 'Đảo khoản trả gốc và lãi vay' });
+      const [principal, ...others] = sentInDollars(described);
+      // Another partner: the cash lines are worked out again.
+      const named = await amendAs(described, {
+        lines: [{ ...principal, partnerId: books.partnerIds.get('DT00200') }, ...others],
+      });
+
+      for (const entry of [reversal, described, named]) {
+        expect(contraTextsOf(entry)).toEqual(LOAN_CONTRAS);
+        expect(flowsOf(entry)).toEqual(LOAN_FLOWS);
+      }
+      await expectSoundBooks();
+    });
+
+    it('keeps its rows apart through each edit in the MISA version (UC 4.18)', async () => {
+      const { id } = await makeEntryImport(api, LOAN);
+      await postAsShown(id);
+      const { id: entryId } = await readOnlyEntry(id);
+      const misa = misaVersionApi(app, books.accountant);
+      const edit = async (over: Parameters<typeof editOf>[1]): Promise<IReply> => {
+        const shown = misaEntryDetailSchema.parse((await misa.read(entryId)).data);
+        return misa.edit(entryId, editOf(shown, over));
+      };
+
+      // An edit makes the lines of that version anew: the second one starts from those.
+      for (const description of ['Trả nợ vay, theo MISA', 'Trả nợ vay, theo MISA lần hai']) {
+        const { entry } = misaEntryDetailSchema.parse((await edit({ description })).data);
+        expect([entry.description, contraTextsOf(entry)]).toEqual([description, LOAN_CONTRAS]);
+      }
+      const same = await edit({});
+      expect([same.status, same.code]).toEqual([422, EApiErrorCode.JournalEntryNoChange]);
+
+      // And a row of the file is a row of the file for MISA still.
+      const exported = await app.prisma.journalEntry.findUniqueOrThrow({
+        where: { id: entryId },
+        select: EXPORTED_ENTRY_SELECT,
+      });
+      expect(toPeriodEntry(exported).lines.map(({ pairNo }) => pairNo)).toEqual([1, 1, 2, 2]);
     });
 
     it('is learnt from by its rows, also in dollars', async () => {

@@ -7,7 +7,7 @@ export interface IFileRow {
   entryImportRow: number | null;
 }
 
-/** Of a line typed in Finny. */
+/** Of a line typed in Finny, and of one nobody can tell the row of. */
 export const NO_FILE_ROW: IFileRow = { entryImportId: null, entryImportRow: null };
 
 export interface IFilePairLine extends IPairableLine, IFileRow {}
@@ -54,4 +54,26 @@ export const pairLinesOfFile = <TLine extends IFilePairLine>(
 export const withFilePairs = <TLine extends IFilePairLine>(lines: readonly TLine[]): TLine[] => {
   const pairNos = pairLinesOfFile(lines);
   return lines.map((line, index) => ({ ...line, pairNo: pairNos[index] ?? null }));
+};
+
+/** A line by the side it stands on. */
+export interface ISidedLine {
+  isDebit: boolean;
+}
+
+/**
+ * The rows the lines of a reversal go by: each turns around the line of its number (QT-21), and
+ * answers the one that line answers. Once a line was added to the reversal or taken out of it, the
+ * numbers no longer say which is which, and its lines are split as typed ones.
+ */
+export const mirrorFileRows = (
+  lines: readonly ISidedLine[],
+  original: readonly (ISidedLine & IFileRow)[],
+): IFileRow[] => {
+  const isWhole =
+    lines.length === original.length &&
+    original.every(({ isDebit }, index) => lines[index]?.isDebit === !isDebit);
+  return isWhole
+    ? original.map(({ entryImportId, entryImportRow }) => ({ entryImportId, entryImportRow }))
+    : lines.map(() => NO_FILE_ROW);
 };

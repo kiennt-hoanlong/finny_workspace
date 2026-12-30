@@ -135,7 +135,7 @@ export class MisaVersionEditService {
     tx: TTx,
     { row, actor }: IMisaTarget,
     before: TMisaSavedEntry,
-    { header, lines, references, totalAmount }: IPreparedEntry,
+    { header, lines, fileRows, references, totalAmount }: IPreparedEntry,
   ): Promise<void> {
     const { documentDate, documentTypeId, documentNumber } = header;
     if (documentDate === null || documentTypeId === null || documentNumber === null) {
@@ -171,13 +171,15 @@ export class MisaVersionEditService {
       lines.map(({ employeeId }) => employeeId),
     );
     await tx.misaVersionLine.createMany({
-      data: lines.map((line) => {
+      data: lines.map((line, index) => {
         const kept = line.id === undefined ? undefined : old.get(line.id);
         const partner = line.partnerId === null ? undefined : partners.get(line.partnerId);
         return {
           ...toLineColumns(line),
           journalEntryId: id,
           companyId,
+          // The next edit pairs the lines by it again: each edit makes them anew.
+          entryImportRow: fileRows[index]?.entryImportRow ?? null,
           // What a line pointed to when posted stays as it was then (QT-05, QT-13, FIN-01 QT-21 l).
           partnerCodeAtPosting:
             kept !== undefined && kept.partnerId === line.partnerId
