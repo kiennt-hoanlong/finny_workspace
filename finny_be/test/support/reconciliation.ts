@@ -66,8 +66,18 @@ const subjectSchema = z.strictObject({
   account: codedRefSchema,
   party: codedRefSchema.extend({ kind: z.enum(ELedgerPartyKind) }).nullable(),
   payrollMasked: z.boolean(),
+  mismatchedFields: z.array(z.enum(EDiscrepancyField)),
+  storedDebit: z.number().int(),
+  recomputedDebit: z.number().int(),
+  storedCredit: z.number().int(),
+  recomputedCredit: z.number().int(),
   storedClosing: sidedAmountSchema,
   recomputedClosing: sidedAmountSchema,
+  differences: z.strictObject({
+    debit: z.number().int(),
+    credit: z.number().int(),
+    closing: z.number().int(),
+  }),
   difference: z.number().int(),
   attachments: z.array(
     z.strictObject({ id: z.uuid(), fileName: z.string(), byteSize: z.number().int() }),
@@ -76,11 +86,6 @@ const subjectSchema = z.strictObject({
 
 const lineSchema = subjectSchema.extend({
   id: z.uuid(),
-  mismatchedFields: z.array(z.enum(EDiscrepancyField)),
-  storedDebit: z.number().int(),
-  recomputedDebit: z.number().int(),
-  storedCredit: z.number().int(),
-  recomputedCredit: z.number().int(),
   status: z.enum(EDiscrepancyStatus),
   resolution: z.enum(EDiscrepancyResolution).nullable(),
   note: z.string().nullable(),

@@ -1,11 +1,12 @@
 import { EEntrySide, ELedgerPartyKind } from '@finny/shared';
 import { z } from 'zod';
 
-import { misaStandingSchema } from '@/features/journal-book';
+import { bookPrintHeadShape, misaStandingSchema } from '@/features/journal-book';
 import { codedRefSchema } from '@/lib';
 
 import type {
   IAccountLedger,
+  IAccountLedgerPrint,
   IBalanceRowFigures,
   ILedgerAccount,
   ILedgerDayRange,
@@ -92,6 +93,21 @@ export const accountLedgerSchema = z.object({
   totalCredit: dongSchema,
   closingBalance: sidedAmountSchema.nullable(),
 }) satisfies z.ZodType<IAccountLedger>;
+
+/** `POST /ledger/accounts/:accountId/prints`. */
+export const accountLedgerPrintSchema = z.object({
+  ...bookPrintHeadShape,
+  ledger: accountLedgerSchema,
+  filters: z.object({
+    partner: codedRefSchema.nullable(),
+    employee: codedRefSchema.nullable(),
+    department: codedRefSchema.nullable(),
+    project: codedRefSchema.nullable(),
+    expenseItem: codedRefSchema.nullable(),
+    fundSource: codedRefSchema.nullable(),
+  }),
+  hasOpenPeriod: z.boolean(),
+}) satisfies z.ZodType<IAccountLedgerPrint>;
 
 /** The six figures of a row of a balance table, each read with `figure`. */
 const composeSixFigures = <TFigure extends z.ZodType>(figure: TFigure) => ({

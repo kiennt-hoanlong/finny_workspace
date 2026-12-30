@@ -6,6 +6,7 @@ export * from './queries';
 export * from './schemas';
 export { booksVersionParser } from './search-params';
 export type * from './types';
+export { useBookPrint } from './use-book-prints';
 export * from './use-journal-entry-params';
 export * from './use-misa-periods';
 export * from './use-trace-back';

@@ -15,7 +15,11 @@ import {
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { IComparedBalance } from './balance-comparison.rules';
-import { computeDifference, toSidedAmount } from './balance-reconciliation.rules';
+import {
+  computeDifference,
+  computeDifferences,
+  toSidedAmount,
+} from './balance-reconciliation.rules';
 
 export const DISCREPANCY_PERIOD_SELECT = {
   id: true,
@@ -153,16 +157,27 @@ const toParty = ({ partner, employee }: TLineRow): ILedgerParty | null => {
 const isPayrollMasked = (line: TLineRow, seesPay: boolean): boolean =>
   !seesPay && line.employee !== null;
 
+/** In the order of the enum, whatever order the column has them in. */
+const toFields = (fields: readonly string[]): EDiscrepancyField[] =>
+  Object.values(EDiscrepancyField).filter((field) => fields.includes(field));
+
 const toSubject = (line: TLineRow, seesPay: boolean): IDiscrepancySubject => {
   const payrollMasked = isPayrollMasked(line, seesPay);
+  const balance = toComparedBalance(line);
   return {
     period: toDiscrepancyPeriod(line.period),
     account: line.account,
     party: payrollMasked ? null : toParty(line),
     payrollMasked,
+    mismatchedFields: toFields(line.mismatchedFields),
+    storedDebit: line.storedDebit.toNumber(),
+    recomputedDebit: line.recomputedDebit.toNumber(),
+    storedCredit: line.storedCredit.toNumber(),
+    recomputedCredit: line.recomputedCredit.toNumber(),
     storedClosing: toSidedAmount(line.storedClosing),
     recomputedClosing: toSidedAmount(line.recomputedClosing),
-    difference: computeDifference(toComparedBalance(line)),
+    differences: computeDifferences(balance),
+    difference: computeDifference(balance),
     attachments: line.attachments.map(({ id, storedFile }) => ({
       id,
       fileName: storedFile.fileName,
@@ -171,18 +186,9 @@ const toSubject = (line: TLineRow, seesPay: boolean): IDiscrepancySubject => {
   };
 };
 
-/** In the order of the enum, whatever order the column has them in. */
-const toFields = (fields: readonly string[]): EDiscrepancyField[] =>
-  Object.values(EDiscrepancyField).filter((field) => fields.includes(field));
-
 export const toDiscrepancy = (line: TLineRow, seesPay: boolean): IBalanceDiscrepancy => ({
   ...toSubject(line, seesPay),
   id: line.id,
-  mismatchedFields: toFields(line.mismatchedFields),
-  storedDebit: line.storedDebit.toNumber(),
-  recomputedDebit: line.recomputedDebit.toNumber(),
-  storedCredit: line.storedCredit.toNumber(),
-  recomputedCredit: line.recomputedCredit.toNumber(),
   status: line.status,
   resolution: line.resolution,
   note: line.note,

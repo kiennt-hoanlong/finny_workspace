@@ -7,8 +7,9 @@ import {
   ILedgerVersionAsk,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { LockStatus, Prisma } from '@prisma/client';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { toDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { composeLedgerRows } from './account-ledger.rules';
@@ -56,6 +57,8 @@ export interface ILedgerBook {
   ledger: IAccountLedger;
   /** Those that applied: on 334, a reader who may not see pay cannot narrow it to a person. */
   filter: IAccountLedgerFilter;
+  /** A period of its days is not locked: its figures may still change. */
+  hasOpenPeriod: boolean;
 }
 
 /**
@@ -79,7 +82,7 @@ export class AccountLedgerService {
     return (await this.readBook(user, accountId, ask)).ledger;
   }
 
-  /** The ledger with the filters that narrowed it, as the head of its file names them. */
+  /** The ledger with the filters that narrowed it, as the head of its file or print names them. */
   async readBook(user: IAuthUser, accountId: string, ask: TAccountLedgerAsk): Promise<ILedgerBook> {
     const companyId = workingCompanyOf(user);
     const canSeePayroll = seesPayroll(await this.access.read(user.id, companyId));
@@ -137,7 +140,17 @@ export class AccountLedgerService {
             q: filter.q,
           }),
         };
-        return { ledger, filter };
+        // In the snapshot: read apart, a period locked since would pass these lines for final.
+        const openPeriod = await tx.accountingPeriod.findFirst({
+          where: {
+            companyId,
+            status: LockStatus.OPEN,
+            startDate: { lte: toDateColumn(range.to) },
+            endDate: { gte: toDateColumn(range.from) },
+          },
+          select: { id: true },
+        });
+        return { ledger, filter, hasOpenPeriod: openPeriod !== null };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );

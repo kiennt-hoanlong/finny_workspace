@@ -538,12 +538,6 @@ export const EApiErrorCode = {
   JournalEntryNoChange: 'JOURNAL_ENTRY_NO_CHANGE',
   /** A draft of a payroll import keeps its posting date and its document type. */
   JournalEntryInPayrollImport: 'JOURNAL_ENTRY_IN_PAYROLL_IMPORT',
-  /**
-   * "Lập lại bút toán đúng" of a pay whose employee has another for the month already, a draft or an
-   * entry in the books: one is enough (UC 4.16, 2i). `mentions`: the employee code, the month,
-   * `YYYY-MM`.
-   */
-  JournalEntryPaidAlready: 'JOURNAL_ENTRY_PAID_ALREADY',
   /** Another write to the books of the company took too long to wait for. Nothing was saved. */
   LedgerBusy: 'LEDGER_BUSY',
   /** A tampering incident is open (QT-31 f). `mentions`: the kind of check, the period. */

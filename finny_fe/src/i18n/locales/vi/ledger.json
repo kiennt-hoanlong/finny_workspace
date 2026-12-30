@@ -14,6 +14,18 @@
   "export": {
     "empty": "Không có dòng nào để xuất. Hãy đổi điều kiện lọc"
   },
+  "print": {
+    "filter": {
+      "partner": "đối tác {{code}} {{name}}",
+      "originalCode": "theo mã gốc",
+      "employee": "nhân viên {{code}} {{name}}",
+      "department": "phòng ban {{code}} {{name}}",
+      "project": "dự án {{code}} {{name}}",
+      "expenseItem": "hạng mục chi phí {{code}} {{name}}",
+      "cashSource": "nguồn tiền {{code}} {{name}}",
+      "postedCode": "hiện mã đối tác lúc ghi sổ"
+    }
+  },
   "filter": {
     "inline": "{{label}}: {{value}}",
     "fromPeriod": "Từ kỳ",

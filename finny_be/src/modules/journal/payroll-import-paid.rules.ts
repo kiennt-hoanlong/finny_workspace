@@ -1,4 +1,10 @@
-import { EJournalEntryStatus, EPayrollImportSkipReason } from '@finny/shared';
+import {
+  EJournalEntryStatus,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  EPayrollImportSkipReason,
+  IJournalIssue,
+} from '@finny/shared';
 
 /** Why another file of the month does not pay an employee again (2i). */
 export type TPaidReason =
@@ -11,6 +17,13 @@ export interface IPaidMonth {
   /** `YYYY-MM`. */
   salaryMonth: string;
 }
+
+/** 2i, of an entry made again: neither saved nor posted beside the other pay of the month. */
+export const composePaidIssue = ({ employeeCode, salaryMonth }: IPaidMonth): IJournalIssue => ({
+  code: EJournalIssueCode.EmployeePaidAlready,
+  severity: EJournalIssueSeverity.Error,
+  params: { employeeCode, salaryMonth },
+});
 
 /** An entry the payroll files of a month made for an employee, whatever became of it. */
 export interface IPayrollMonthEntry {

@@ -251,6 +251,17 @@ describe('JournalEntryDetail', () => {
     expect(screen.queryByRole('heading', { name: 'Bút toán liên quan' })).not.toBeInTheDocument();
   });
 
+  it('offers "In phiếu kế toán" before "Nhân bản" when the server allows it (UC 4.7 bước 9)', () => {
+    const { unmount } = renderDetail(journalEntryDetailFixture);
+    const print = screen.getByRole('button', { name: 'In phiếu kế toán' });
+    const duplicate = screen.getByRole('link', { name: 'Nhân bản' });
+    expect(print.compareDocumentPosition(duplicate)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    unmount();
+
+    renderDetail({ ...journalEntryDetailFixture, allowedActions: [EJournalEntryAction.Duplicate] });
+    expect(screen.queryByRole('button', { name: 'In phiếu kế toán' })).not.toBeInTheDocument();
+  });
+
   it('says a cancelled entry is off the books and keeps its numbers (Figma 1475:218960)', () => {
     renderDetail({
       ...postedJournalEntryDetailFixture,

@@ -1,4 +1,9 @@
-import { EDiscrepancyResolution, EEntrySide, ISidedAmount } from '@finny/shared';
+import {
+  EDiscrepancyResolution,
+  EEntrySide,
+  IDiscrepancyDifferences,
+  ISidedAmount,
+} from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import {
   IDailyTime,
@@ -82,17 +87,30 @@ export const toSidedAmount = (signed: Prisma.Decimal): ISidedAmount => ({
 });
 
 /**
- * QT-56 a, "Chênh lệch": recomputed minus stored, on the side of the stored figure. Of the closing
- * balance when it differs, else of the first pair that does, debit before credit; 0 when only the
- * amounts in a foreign currency differ. A stored balance of 0 has no side: that of the ledger
- * counts, so that a balance nobody kept reads as missing money, whichever its side.
+ * QT-56 a, "Chênh lệch" of each pair: recomputed minus stored, the closing balance on the side of
+ * the stored figure. A stored balance of 0 has no side: that of the ledger counts, so that a balance
+ * nobody kept reads as missing money, whichever its side.
  */
-export const computeDifference = ({ debit, credit, closing }: IComparedBalance): number => {
-  if (!closing.stored.equals(closing.recomputed)) {
-    const side = closing.stored.isZero() ? closing.recomputed : closing.stored;
-    const difference = closing.recomputed.minus(closing.stored);
-    return (side.isNegative() ? difference.negated() : difference).toNumber();
-  }
-  const pair = debit.stored.equals(debit.recomputed) ? credit : debit;
-  return pair.recomputed.minus(pair.stored).toNumber();
+export const computeDifferences = ({
+  debit,
+  credit,
+  closing,
+}: IComparedBalance): IDiscrepancyDifferences => {
+  const side = closing.stored.isZero() ? closing.recomputed : closing.stored;
+  const difference = closing.recomputed.minus(closing.stored);
+  const isTurned = side.isNegative() && !difference.isZero();
+  return {
+    debit: debit.recomputed.minus(debit.stored).toNumber(),
+    credit: credit.recomputed.minus(credit.stored).toNumber(),
+    closing: (isTurned ? difference.negated() : difference).toNumber(),
+  };
+};
+
+/**
+ * The one difference that stands for a line: of the closing balance when it differs, else of the
+ * first pair that does, debit before credit; 0 when only the amounts in a foreign currency differ.
+ */
+export const computeDifference = (balance: IComparedBalance): number => {
+  const { debit, credit, closing } = computeDifferences(balance);
+  return [closing, debit, credit].find((difference) => difference !== 0) ?? 0;
 };

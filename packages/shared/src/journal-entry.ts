@@ -209,6 +209,12 @@ export const EJournalIssueCode = {
    */
   RestatedYearNotIssued: 'RESTATED_YEAR_NOT_ISSUED',
   /**
+   * UC 4.16, 2i: "Lập lại bút toán đúng" of the pay of somebody who has another for the month, a draft
+   * or an entry in the books. `params.employeeCode`: `null` when the caller may not see pay (QT-59 d);
+   * `params.salaryMonth`, `YYYY-MM`.
+   */
+  EmployeePaidAlready: 'EMPLOYEE_PAID_ALREADY',
+  /**
    * `params.accountCode`, `params.reason`: an `EAccountPostingBlock`. `params.substituteCode`: the
    * account below it to choose instead, `null` when there is none (MSG-CHUNG-54).
    */

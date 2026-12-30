@@ -8,6 +8,8 @@ import {
   GENERAL_JOURNAL_PAGE_SIZE,
 } from '@finny/shared';
 
+import { postedJournalEntryDetailFixture } from './journal-fixtures';
+
 import type {
   IBookPrintHead,
   ICancelledEntriesPrint,
@@ -15,6 +17,7 @@ import type {
   IGeneralJournalLine,
   IGeneralJournalPrint,
   IJournalEntryListItem,
+  IJournalEntryPrint,
   IJournalHistoryEntry,
   ILedgerIntegrity,
   IMisaExport,
@@ -211,7 +214,8 @@ export const journalEntryListPageFixture: IPaginatedResponse<IJournalEntryListIt
   meta: { page: 1, limit: GENERAL_JOURNAL_PAGE_SIZE, total: 4, totalPages: 1 },
 };
 
-const printHead: IBookPrintHead = {
+/** Who printed, and when, on every print of the fixtures. */
+export const bookPrintHeadFixture: IBookPrintHead = {
   companyName: 'Mindra',
   printedBy: accountant.name,
   printedAt: '2027-01-31T10:00:00.000Z',
@@ -219,7 +223,7 @@ const printHead: IBookPrintHead = {
 
 /** Figma 1827:349092: "In" of the journal above, whose period is still open. */
 export const generalJournalPrintFixture: IGeneralJournalPrint = {
-  ...printHead,
+  ...bookPrintHeadFixture,
   range: { from: '2027-01-01', to: '2027-01-31' },
   filters: { account: null, documentType: null, partner: null, employee: null, createdBy: null },
   hasOpenPeriod: true,
@@ -238,9 +242,15 @@ export const generalJournalPrintFixture: IGeneralJournalPrint = {
   totalCredit: 68_200_000,
 };
 
+/** Figma 3424:604307: "In phiếu kế toán" of the posted rent. */
+export const journalEntryPrintFixture: IJournalEntryPrint = {
+  ...bookPrintHeadFixture,
+  entry: postedJournalEntryDetailFixture,
+};
+
 /** Figma 1827:349973: "In" of the other tab, the two cancelled entries of 2027 by number. */
 export const cancelledEntriesPrintFixture: ICancelledEntriesPrint = {
-  ...printHead,
+  ...bookPrintHeadFixture,
   fiscalYear: 2027,
   entries: journalEntryListFixtures
     .filter(({ status }) => status === EJournalEntryStatus.Cancelled)

@@ -53,6 +53,11 @@
   text-align: end;
 }
 
+.stamp {
+  margin-top: var(--mindra-space-4);
+  color: var(--mindra-muted-foreground);
+}
+
 .title {
   margin-top: var(--mindra-space-4);
   text-align: center;
@@ -69,6 +74,15 @@
 .notice {
   margin-top: var(--mindra-space-3);
   color: var(--mindra-muted-foreground);
+}
+
+/* What is said of the entry, one line for each. */
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mindra-space-1) / 2);
+  margin-top: var(--mindra-space-3);
+  overflow-wrap: anywhere;
 }
 
 /* Its head comes back on every page; a row stays whole. A text breaks rather than overflows; a

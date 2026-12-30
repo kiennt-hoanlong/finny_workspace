@@ -90,6 +90,7 @@ import {
   generalJournalPageFixture,
   generalJournalPrintFixture,
   journalEntryListPageFixture,
+  journalEntryPrintFixture,
   journalHistoryFixture,
   ledgerIntegrityFixture,
   MISA_EXPORT_FILE_TYPE,
@@ -122,6 +123,7 @@ import {
   findTrialBalanceFixture,
   isTooWideLedgerQuery,
   ledgerExportFileNameFixture,
+  makeAccountLedgerPrint,
   partyBalancesExportFileNameFixture,
   trialBalanceExportFileNameFixture,
 } from './ledger-fixtures';
@@ -612,6 +614,10 @@ export const handlers = [
       ? excelFile(ledgerExportFileNameFixture)
       : refuseLedger(EApiErrorCode.LedgerExportEmpty);
   }),
+  http.post<{ accountId: string }>('*/ledger/accounts/:accountId/prints', ({ params, request }) => {
+    const ledger = findAccountLedgerFixture(params.accountId, readQuery(request));
+    return ledger ? HttpResponse.json(makeAccountLedgerPrint(ledger)) : notFound();
+  }),
   http.get('*/ledger/trial-balance', ({ request }) =>
     HttpResponse.json(findTrialBalanceFixture(readQuery(request))),
   ),
@@ -687,6 +693,7 @@ export const handlers = [
   http.post('*/journal-entries/cancelled-prints', () =>
     HttpResponse.json(cancelledEntriesPrintFixture),
   ),
+  http.post('*/journal-entries/:id/prints', () => HttpResponse.json(journalEntryPrintFixture)),
   http.get('*/journal-entries/:id/history', () => HttpResponse.json(journalHistoryFixture)),
   http.get('*/misa-exports/new-partners', () => HttpResponse.json(misaNewPartnersFixture)),
   http.post('*/misa-exports/check', () => HttpResponse.json(misaExportCheckFixture)),

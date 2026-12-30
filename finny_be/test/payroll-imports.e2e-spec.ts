@@ -637,9 +637,19 @@ describe('Payroll imports (e2e)', () => {
       return { entryId, reversal };
     };
 
-    const expectPaidAlready = (reply: IReply) => {
-      expect([reply.status, reply.code]).toEqual([409, EApiErrorCode.JournalEntryPaidAlready]);
-      expect(mentionsSchema.parse(reply.body).mentions).toEqual(['NV012', '2025-07']);
+    /** Refused, when it is saved or when it is posted, for the other pay of the month alone. */
+    const expectPaidAlready = (
+      reply: IReply,
+      code: EApiErrorCode = EApiErrorCode.JournalEntryInvalid,
+    ) => {
+      expect([reply.status, reply.code]).toEqual([422, code]);
+      expect(issuesRefusalSchema.parse(reply.body).details).toEqual([
+        {
+          code: EJournalIssueCode.EmployeePaidAlready,
+          severity: 'ERROR',
+          params: { employeeCode: 'NV012', salaryMonth: '2025-07' },
+        },
+      ]);
     };
 
     const holdJuly = (tx: Prisma.TransactionClient) =>
@@ -757,6 +767,29 @@ describe('Payroll imports (e2e)', () => {
       const copyKind = EJournalEntryCopyKind.Duplicate;
       expect((await bench.journal.create({ ...input, copyKind })).status).toBe(201);
       expectPaidAlready(await bench.journal.create(input));
+    });
+
+    it('posts neither of two made again of one entry, saved before that was asked', async () => {
+      const { entryId } = await reversePaid();
+      const again = await makeAgain(entryId, 'PKT-L01');
+      const input = await composeAgain(entryId, 'PKT-L02');
+      // Nothing asks it of a duplicate: this one becomes what was saved then.
+      const reply = await bench.journal.create({
+        ...input,
+        copyKind: EJournalEntryCopyKind.Duplicate,
+      });
+      const { id, version } = savedJournalEntrySchema.parse(reply.data).entry;
+      await app.prisma.journalEntry.update({
+        where: { id },
+        data: { copyKind: EJournalEntryCopyKind.Redo },
+      });
+
+      const refused = EApiErrorCode.JournalEntryPostBlocked;
+      expectPaidAlready(await bench.journal.post(id, version), refused);
+      expectPaidAlready(await bench.journal.post(again.id, again.version), refused);
+      expect((await bench.journal.remove(id, version)).status).toBe(204);
+      expect((await bench.journal.post(again.id, again.version)).status).toBe(200);
+      expect(await countInForce()).toBe(1);
     });
 
     it('keeps a reversal while what was made again of its original is there', async () => {

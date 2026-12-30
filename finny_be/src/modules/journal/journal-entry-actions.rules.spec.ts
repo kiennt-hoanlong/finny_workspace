@@ -39,12 +39,26 @@ const { Print, Duplicate, EditDraft, DeleteDraft, Post, Amend, Cancel, Reverse, 
   EJournalEntryAction;
 
 describe('composeAllowedActions (UC 4.7)', () => {
-  it('offers a draft its edit, delete and post', () => {
-    expect(composeAllowedActions(check({}))).toEqual([Duplicate, EditDraft, DeleteDraft, Post]);
+  it('offers a draft its print, edit, delete and post', () => {
+    expect(composeAllowedActions(check({}))).toEqual([
+      Print,
+      Duplicate,
+      EditDraft,
+      DeleteDraft,
+      Post,
+    ]);
   });
+
+  it.each(Object.values(EJournalEntryStatus))(
+    'prints an entry that is %s for whoever only holds "Xem" (UC 4.7 bước 9)',
+    (status) => {
+      expect(composeAllowedActions(check({ status, held: cells() }))).toEqual([Print]);
+    },
+  );
 
   it('offers only what the cells allow', () => {
     expect(composeAllowedActions(check({ held: cells(EPermissionAction.Update) }))).toEqual([
+      Print,
       EditDraft,
     ]);
     expect(composeAllowedActions(check({ held: [] }))).toEqual([]);
@@ -52,6 +66,7 @@ describe('composeAllowedActions (UC 4.7)', () => {
 
   it('does not post on a locked period', () => {
     expect(composeAllowedActions(check({ periodIsLocked: true }))).toEqual([
+      Print,
       Duplicate,
       EditDraft,
       DeleteDraft,
@@ -64,31 +79,38 @@ describe('composeAllowedActions (UC 4.7)', () => {
     ['a draft made of a catch-up file', EJournalEntryOrigin.EntryImport],
   ])('offers %s what it offers any other', (_name, origin) => {
     expect(composeAllowedActions(check({ origin }))).toEqual([
+      Print,
       Duplicate,
       EditDraft,
       DeleteDraft,
       Post,
     ]);
+    // It is made again only once it was reversed (UC 4.7, 9f).
     expect(composeAllowedActions(check({ origin, status: EJournalEntryStatus.Cancelled }))).toEqual(
-      [Print, Duplicate, Redo],
+      [Print, Duplicate],
     );
   });
 
   it('copies no pay for who may not see it (QT-59 d)', () => {
-    const masked = { origin: EJournalEntryOrigin.PayrollImport, isMasked: true };
-    expect(composeAllowedActions(check(masked))).toEqual([EditDraft, DeleteDraft, Post]);
+    const masked = {
+      origin: EJournalEntryOrigin.PayrollImport,
+      isMasked: true,
+      hasHiddenLines: true,
+    };
+    expect(composeAllowedActions(check(masked))).toEqual([Print, DeleteDraft, Post]);
     expect(
       composeAllowedActions(check({ ...masked, status: EJournalEntryStatus.Cancelled })),
     ).toEqual([Print]);
   });
 
   it('edits no draft with lines hidden from the reader (QT-59 d)', () => {
-    const { PayrollImport, Manual } = EJournalEntryOrigin;
-    for (const over of [{ origin: PayrollImport, isMasked: true }, { origin: Manual }]) {
-      const offered = composeAllowedActions(check({ ...over, hasHiddenLines: true }));
-      expect(offered).not.toContain(EditDraft);
-      expect(offered).toEqual(expect.arrayContaining([DeleteDraft, Post]));
-    }
+    // One typed by hand with a line on 334: the entry is not about pay as a whole, and is copied.
+    expect(composeAllowedActions(check({ hasHiddenLines: true }))).toEqual([
+      Print,
+      Duplicate,
+      DeleteDraft,
+      Post,
+    ]);
   });
 
   it('offers a posted entry of an open period everything after posting', () => {
@@ -131,6 +153,7 @@ describe('composeAllowedActions (UC 4.7)', () => {
 
   it('only deletes the draft of a reversal, left from before they were posted at once', () => {
     expect(composeAllowedActions(check({ kind: EJournalEntryKind.Reversal }))).toEqual([
+      Print,
       DeleteDraft,
     ]);
   });
