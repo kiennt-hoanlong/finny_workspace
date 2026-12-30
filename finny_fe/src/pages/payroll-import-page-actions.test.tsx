@@ -17,6 +17,8 @@ import {
   payrollImportDraftDetailFixture,
   payrollImportLockedPeriodIssueFixtures,
   payrollImportNobodyDetailFixture,
+  payrollImportPartlyPostedDetailFixture,
+  payrollImportPostIssueFixtures,
   payrollImportRefusalFixtures,
   postedPayrollImportFixture,
   renderWithProviders,
@@ -26,12 +28,13 @@ import {
 
 import { PayrollImportPage } from './payroll-import-page';
 
-import type { IPayrollImport } from '@finny/shared';
+import type { IPayrollImport, IPayrollImportMark } from '@finny/shared';
 
-const { View, Create, Post, AmendPosted } = EPermissionAction;
+const { View, Create, Update, Post, AmendPosted } = EPermissionAction;
 
 const POST_PATH = '*/payroll-imports/:id/post';
 const CANCEL_PATH = '*/payroll-imports/:id/cancel';
+const DISMISS_PATH = '*/payroll-imports/:id/entries/:entryId/dismiss-mark';
 const IMPORT_PATH = '*/payroll-imports/:id';
 
 const cells = (...actions: EPermissionAction[]) =>
@@ -123,6 +126,38 @@ const servePosting = (
   );
 };
 
+/** The two drafts "Ghi sổ lần nhập" leaves of 09/2026, as "Dòng cần bổ sung" lists them. */
+const SEPTEMBER_MARKS: IPayrollImportMark[] = payrollImportPartlyPostedDetailFixture.marks.map(
+  (mark) => ({ ...mark, entryId: mark.entryId.replace('2026-11', '2026-09') }),
+);
+
+/** 09/2026 is posted but for the drafts of `marks`, each marked until "Đã kiểm, bỏ dấu" is pressed. */
+const servePostingBesides = (marks: IPayrollImportMark[]): void => {
+  const { payrollImport, ...posting } = partlyPostedPayrollImportFixture;
+  const after = { ...payrollImport, draftCount: marks.length };
+  const isLeft = (id: unknown): boolean => marks.some(({ entryId }) => entryId === id);
+  const issues = payrollImportPostIssueFixtures.filter(({ entryId }) => isLeft(entryId));
+  const dismissed = new Set<unknown>();
+  let isPosted = false;
+  server.use(
+    http.post(POST_PATH, () => {
+      isPosted = true;
+      return HttpResponse.json({ ...posting, payrollImport: after, issues });
+    }),
+    http.post(DISMISS_PATH, ({ params }) => {
+      dismissed.add(params.entryId);
+      return HttpResponse.json(after);
+    }),
+    http.get(IMPORT_PATH, () =>
+      HttpResponse.json({
+        ...payrollImportDraftDetailFixture,
+        ...(isPosted ? after : {}),
+        marks: marks.filter(({ entryId }) => !dismissed.has(entryId)),
+      }),
+    ),
+  );
+};
+
 describe('PayrollImportPage actions', () => {
   it('posts every draft as design 4.16 bước 5 to 7 draw it, then shows the list', async () => {
     const bodies = recordBodies('post', POST_PATH);
@@ -201,6 +236,45 @@ describe('PayrollImportPage actions', () => {
     );
     // What was posted can only be cancelled, what is left can be posted.
     expect(listButtons()).toEqual(['Hủy lần nhập', 'Ghi sổ lần nhập']);
+  });
+
+  it('tells no more of the department of a draft once its mark is taken off (UC 4.16, 2k)', async () => {
+    servePostingBesides(SEPTEMBER_MARKS);
+    await renderImport('pi-2026-09', [View, Update, Post]);
+    await postImport();
+    const card = await screen.findByRole('region', { name: 'Lỗi khi ghi sổ' });
+    expect(within(card).getAllByRole('link')).toHaveLength(2);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Đã kiểm, bỏ dấu dòng 8 của tệp' }));
+
+    // What keeps the other draft is still to be put right.
+    await waitFor(() => expect(within(card).getAllByRole('link')).toHaveLength(1));
+    expect(within(card).getByRole('link', { name: 'Nháp · NV-0003' })).toBeInTheDocument();
+    expect(card).toHaveTextContent('1 lỗi');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Còn 2 bút toán chưa ghi sổ, đang giữ Nháp',
+    );
+  });
+
+  it('has nothing left to put right once the last mark is taken off (UC 4.16, 2k)', async () => {
+    servePostingBesides(SEPTEMBER_MARKS.filter(({ canDismiss }) => canDismiss));
+    await renderImport('pi-2026-09', [View, Update, Post]);
+    await postImport();
+    await screen.findByRole('region', { name: 'Lỗi khi ghi sổ' });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Còn 1 bút toán chưa ghi sổ, đang giữ Nháp',
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Đã kiểm, bỏ dấu dòng 8 của tệp' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Lỗi khi ghi sổ' })).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByRole('region', { name: 'Dòng cần bổ sung trước khi ghi sổ' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(listButtons()).toEqual(['Ghi sổ lần nhập']);
   });
 
   it('posts the drafts left of an import posted in part (UC 4.16, 5a)', async () => {

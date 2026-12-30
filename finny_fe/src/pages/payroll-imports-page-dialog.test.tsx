@@ -69,9 +69,10 @@ const renderPageSignedIn = async () => {
 /** Opens the dialog and waits for the accounts its boxes are filled in with. */
 const openDialog = async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Nhập bảng lương' }));
-  const element = await screen.findByRole('dialog', { name: 'Nhập bảng lương' });
+  // Until they are read another dialog stands in its place, under the same name.
+  await screen.findByRole('textbox', { name: 'Tháng lương' });
+  const element = screen.getByRole('dialog', { name: 'Nhập bảng lương' });
   const dialog = within(element);
-  await dialog.findByRole('textbox', { name: 'Tháng lương' });
   return {
     ...dialog,
     element,
@@ -148,6 +149,68 @@ describe('the "Nhập bảng lương" dialog', () => {
 
     const reopened = await openDialog();
     expect(reopened.account('Tài khoản tạm ứng')).toHaveValue('141 · Tạm ứng');
+  });
+
+  it.each([
+    [
+      'the server failed',
+      () =>
+        HttpResponse.json({ code: EApiErrorCode.Internal, requestId: 'req-4f2a' }, { status: 500 }),
+      'Hệ thống gặp lỗi, mã tra cứu req-4f2a. Hãy thử lại hoặc gửi mã này cho quản trị viên',
+    ],
+    [
+      'they are not for this user to see',
+      () => HttpResponse.json({ code: EApiErrorCode.PermissionDenied }, { status: 403 }),
+      'Bạn không có quyền làm việc này. Hãy liên hệ quản trị viên',
+    ],
+    [
+      'the connection was lost (MSG-CHUNG-35)',
+      () => HttpResponse.error(),
+      'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại',
+    ],
+  ])(
+    'says why the accounts could not be read when %s, and draws its boxes once they are',
+    async (_case, refuse, sentence) => {
+      let reads = 0;
+      let answer: () => Response = refuse;
+      server.use(
+        http.get('*/accounts', () => {
+          reads += 1;
+          return answer();
+        }),
+      );
+      await renderPageSignedIn();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Nhập bảng lương' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(sentence);
+      const waiting = within(screen.getByRole('dialog', { name: 'Nhập bảng lương' }));
+      expect(waiting.queryByRole('textbox')).not.toBeInTheDocument();
+      expect(waiting.queryByRole('combobox')).not.toBeInTheDocument();
+      // A box on screen would read them again, fail, go, come back and read them again.
+      expect(reads).toBe(1);
+
+      answer = () => HttpResponse.json(payrollAccountFixtures);
+      await userEvent.click(waiting.getByRole('button', { name: 'Tải lại' }));
+
+      expect(await screen.findByRole('combobox', { name: 'Tài khoản BHXH' })).toHaveValue(
+        '3383 · Bảo hiểm xã hội',
+      );
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it('closes while the accounts cannot be read, and reads them when it opens again', async () => {
+    server.use(http.get('*/accounts', () => HttpResponse.error(), { once: true }));
+    await renderPageSignedIn();
+    await userEvent.click(screen.getByRole('button', { name: 'Nhập bảng lương' }));
+    await screen.findByRole('alert');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const dialog = await openDialog();
+    expect(dialog.account('Tài khoản BHXH')).toHaveValue('3383 · Bảo hiểm xã hội');
   });
 
   it('leaves the box of a divided account empty, for the one under it to be chosen (S3)', async () => {

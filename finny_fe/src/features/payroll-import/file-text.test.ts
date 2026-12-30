@@ -176,4 +176,16 @@ describe('formatImportMark (UC 4.16, 2j and 2k)', () => {
       'Dòng 3 của tệp: phòng ban KTX không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 trước khi ghi sổ',
     );
   });
+
+  it('names no department to who may not see what each person is paid (QT-59 d)', () => {
+    expect(
+      formatImportMark(t, {
+        lineNo: 3,
+        code: EPayrollImportMarkCode.DepartmentInvalid,
+        params: {},
+      }),
+    ).toBe(
+      'Dòng 3 của tệp: phòng ban không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 trước khi ghi sổ',
+    );
+  });
 });

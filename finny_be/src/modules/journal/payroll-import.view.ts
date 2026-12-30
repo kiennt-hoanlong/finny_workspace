@@ -1,6 +1,7 @@
 import {
   EJournalEntryOrigin,
   EPayrollImportColumn,
+  EPayrollImportMarkCode,
   EPayrollImportSkipReason,
   IPayrollImport,
   IPayrollImportDetail,
@@ -142,6 +143,16 @@ const maskSkippedRow = (row: IPayrollImportSkippedEmployee): IPayrollImportSkipp
   ),
 });
 
+/**
+ * QT-59 d: a mark leads to its draft, which is one person's pay. Who may not see pay is told neither
+ * whose it is nor the department the file gives them.
+ */
+const maskMark = ({ params, ...mark }: IPayrollImportMark): IPayrollImportMark => ({
+  ...mark,
+  employeeCode: null,
+  params: mark.code === EPayrollImportMarkCode.DepartmentInvalid ? {} : params,
+});
+
 export const toPayrollImport = (
   row: TImportRow,
   { entryCount, draftCount, totalAmount }: IPayrollEntryTotals,
@@ -204,8 +215,7 @@ export const toPayrollImportDetail = (
     columnTotals: canSeePayroll ? columnTotalsSchema.parse(row.columnTotals) : null,
     entryTotals: canSeePayroll ? sumEntryRows(row, parts) : null,
     skipped: canSeePayroll ? skipped : skipped.map(maskSkippedRow),
-    // QT-59 d: a mark leads to its draft, which is one person's pay.
-    marks: canSeePayroll ? marks : marks.map((mark) => ({ ...mark, employeeCode: null })),
+    marks: canSeePayroll ? marks : marks.map(maskMark),
     postedBy: row.postedBy,
     postedAt: row.postedAt?.toISOString() ?? null,
     cancelledBy: row.cancelledBy,

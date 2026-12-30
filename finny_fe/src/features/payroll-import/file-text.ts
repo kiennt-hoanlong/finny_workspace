@@ -2,6 +2,7 @@ import {
   EApiErrorCode,
   EPayrollFileIssueCode,
   EPayrollImportColumn,
+  EPayrollImportMarkCode,
   EPayrollImportSkipReason,
   PAYROLL_IMPORT_MAX_ROWS,
   SALARY_MONTH_PATTERN,
@@ -178,9 +179,15 @@ export const formatSkipReason = (
 export const formatImportMark = (
   t: TFunction<'payrollImport'>,
   { lineNo, code, params }: Pick<IPayrollImportMark, 'lineNo' | 'code' | 'params'>,
-): string =>
-  t(`mark.${code}`, {
-    line: String(lineNo),
+): string => {
+  const line = String(lineNo);
+  // Who may not see what each person is paid is not sent the department the file gives them.
+  if (code === EPayrollImportMarkCode.DepartmentInvalid && params.departmentCode === undefined) {
+    return t('mark.DEPARTMENT_INVALID_MASKED', { line });
+  }
+  return t(`mark.${code}`, {
+    line,
     accountCode: toText(params.accountCode),
     departmentCode: toText(params.departmentCode),
   });
+};

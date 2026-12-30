@@ -36,7 +36,7 @@ describe('pickDefaultAccounts', () => {
     });
   });
 
-  it('leaves every box empty while the chart could not be read', () => {
+  it('leaves every box empty for a chart that has none of them', () => {
     expect(new Set(Object.values(pickDefaultAccounts([])))).toEqual(new Set([null]));
   });
 });

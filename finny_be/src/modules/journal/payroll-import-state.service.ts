@@ -171,13 +171,14 @@ export class PayrollImportStateService {
   /**
    * Entries of the import went into the books, all of its drafts or some of them. One cancelled stays
    * so: the backend before v0.4.0 leaves its drafts there when it cancels an import posted in part
-   * (docs/operations.md, section 5).
+   * (docs/operations.md, section 5). `entryId`: the draft posted on its own page (5d), which the log
+   * names to tell it from a press of "Ghi sổ lần nhập".
    */
   async markPosted(
     tx: TTx,
     { companyId, actorId, at }: IPayrollImportActor,
     { id, status, version }: Pick<ILockedPayrollImport, 'id' | 'status' | 'version'>,
-    posting: TPayrollPosting,
+    { entryId, ...posting }: TPayrollPosting & { entryId?: string },
   ): Promise<IAuditEntry> {
     if (status === EPayrollImportStatus.Cancelled) {
       throw payrollImportErrors.notDraft();
@@ -207,6 +208,7 @@ export class PayrollImportStateService {
         entryCount: postedCount,
         entryNumbers,
         documentNumbers,
+        ...(entryId === undefined ? {} : { entryId }),
       },
     };
   }

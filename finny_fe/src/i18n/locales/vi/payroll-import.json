@@ -10,8 +10,8 @@
   "list": {
     "title": "Lương nhập bù",
     "import": "Nhập bảng lương",
-    "subtitle": "Công ty: {{company}} · nhập bù bảng lương các tháng từ {{from}} tới {{to}}",
-    "subtitleNoRange": "Công ty: {{company}} · không có tháng lương nào cần nhập bù",
+    "subtitle": "Pháp nhân: {{company}} · nhập bù bảng lương các tháng từ {{from}} tới {{to}}",
+    "subtitleNoRange": "Pháp nhân: {{company}} · không có tháng lương nào cần nhập bù",
     "imports": "Các lần nhập",
     "count_one": "{{total}} lần nhập",
     "count_other": "{{total}} lần nhập",
@@ -124,7 +124,8 @@
   },
   "mark": {
     "DEPARTMENT_REQUIRED": "Dòng {{line}} của tệp: tài khoản chi phí {{accountCode}} bắt buộc phòng ban mà ô Phòng ban để trống. Hãy điền mã phòng ban trước khi ghi sổ",
-    "DEPARTMENT_INVALID": "Dòng {{line}} của tệp: phòng ban {{departmentCode}} không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 trước khi ghi sổ"
+    "DEPARTMENT_INVALID": "Dòng {{line}} của tệp: phòng ban {{departmentCode}} không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 trước khi ghi sổ",
+    "DEPARTMENT_INVALID_MASKED": "Dòng {{line}} của tệp: phòng ban không dùng được. Hãy điền mã phòng ban đang dùng ở FIN-01 trước khi ghi sổ"
   },
   "detail": {
     "crumb": "Bảng lương {{month}}",

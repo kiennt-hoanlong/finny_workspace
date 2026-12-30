@@ -10,6 +10,7 @@ import {
   EJournalEntryStatus,
   EJournalIssueCode,
   EPayrollFileIssueCode,
+  EPayrollImportMarkCode,
   EPayrollImportSkipReason,
   EPayrollImportStatus,
   EPermissionAction,
@@ -609,13 +610,12 @@ describe('Payroll imports (e2e)', () => {
 
     it('answers the same import to the same request sent again, at once or later', async () => {
       const key = randomUUID();
-      const replies = await Promise.all([
-        api.create(JULY, { key }),
-        api.create(JULY, { key }),
-        api.create(JULY, { key }),
-      ]);
+      // The same bytes: a workbook written again carries another time, and is another file.
+      const bytes = await composePayrollFile(JULY);
+      const send = () => api.upload(bytes, { key });
+      const replies = await Promise.all([send(), send(), send()]);
       expect(replies.map(({ status }) => status)).toEqual([201, 201, 201]);
-      const later = await api.create(JULY, { key });
+      const later = await send();
       const ids = [...replies, later].map(({ data }) => payrollImportSchema.parse(data).id);
       expect(new Set(ids).size).toBe(1);
       expect(await app.prisma.payrollImport.count()).toBe(1);
@@ -1209,7 +1209,7 @@ describe('Payroll imports (e2e)', () => {
   describe('who sees and does what', () => {
     it('hides whose pay it is and how much from someone who only views (QT-59 d)', async () => {
       const { id } = await bench.importRows([
-        NV012,
+        { ...NV012, account: '154', department: 'KTX' },
         { ...NV015, department: null },
         { ...NV020, netPay: 1 },
       ]);
@@ -1232,9 +1232,20 @@ describe('Payroll imports (e2e)', () => {
             reasons: [{ code: EPayrollImportSkipReason.NetPayMismatch, field: 'netPay' }],
           },
         ],
-        marks: [{ lineNo: 3, employeeCode: null }],
       });
       expect(JSON.stringify(detail.skipped)).not.toContain('10740000');
+      // Each leads to one person's pay: neither whose it is nor the department of the file.
+      expect(
+        detail.marks.map(({ lineNo, employeeCode, code, params }) => [
+          lineNo,
+          employeeCode,
+          code,
+          params,
+        ]),
+      ).toEqual([
+        [2, null, EPayrollImportMarkCode.DepartmentInvalid, {}],
+        [3, null, EPayrollImportMarkCode.DepartmentRequired, { accountCode: '6421' }],
+      ]);
       const entries = payrollImportEntrySchema.array().parse((await viewer.entries(id)).data);
       expect(entries).toHaveLength(2);
       for (const entry of entries) {

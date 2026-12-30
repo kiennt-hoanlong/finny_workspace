@@ -1,8 +1,11 @@
 import { useTranslation } from 'react-i18next';
 
+import { useAccountListQuery } from '@/features/account';
+import { ReadGateDialog } from '@/features/approval';
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '@/features/journal';
-import { useHoldEscape } from '@/lib';
-import { Dialog, DialogDescription, DialogHeader, DialogTitle, Skeleton } from '@mindra-ui';
+import { useReadFailureText } from '@/features/list-filter';
+import { useHoldEscape, useKeptRead } from '@/lib';
+import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@mindra-ui';
 
 import { pickDefaultAccounts } from '../default-accounts';
 import { useCreatePayrollImportMutation } from '../hooks';
@@ -19,18 +22,10 @@ interface IImportPayrollDialogProps {
   onImported: (payrollImport: IPayrollImport) => void;
 }
 
-/**
- * Dialog "Nhập bảng lương" (design 4.16 bước 2, Figma 1665:235168): 640px wide, a rule under the
- * title. It stays open while the file is sent, which cannot be called back, and on a refusal. The
- * boxes wait for the accounts they are filled in with.
- */
-export const ImportPayrollDialog = ({
-  catchUp,
-  onClose,
-  onImported,
-}: IImportPayrollDialogProps) => {
+/** The dialog with its boxes, once the accounts they are filled in with are read. */
+const ImportPayrollFormDialog = ({ catchUp, onClose, onImported }: IImportPayrollDialogProps) => {
   const { t } = useTranslation('payrollImport');
-  const { options, isLoading } = useAccountOptions(POSTING_ACCOUNT_FILTER);
+  const { options } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const mutation = useCreatePayrollImportMutation();
   useHoldEscape(mutation.isPending);
   const handleOpenChange = (): void => {
@@ -43,17 +38,39 @@ export const ImportPayrollDialog = ({
         <DialogTitle>{t('dialog.title')}</DialogTitle>
         <DialogDescription>{t('dialog.description')}</DialogDescription>
       </DialogHeader>
-      {isLoading ? (
-        <Skeleton aria-busy="true" className={styles.skeleton} />
-      ) : (
-        <ImportPayrollForm
-          accounts={pickDefaultAccounts(options)}
-          catchUp={catchUp}
-          mutation={mutation}
-          onCancel={onClose}
-          onImported={onImported}
-        />
-      )}
+      <ImportPayrollForm
+        accounts={pickDefaultAccounts(options)}
+        catchUp={catchUp}
+        mutation={mutation}
+        onCancel={onClose}
+        onImported={onImported}
+      />
     </Dialog>
+  );
+};
+
+/**
+ * Dialog "Nhập bảng lương" (design 4.16 bước 2, Figma 1665:235168): 640px wide, a rule under the
+ * title. It stays open while the file is sent, which cannot be called back, and on a refusal.
+ *
+ * `ReadGateDialog` stands there until the accounts are read. No box may come on screen before: each
+ * reads the accounts that failed once more, and waiting for that read takes the form away again.
+ */
+export const ImportPayrollDialog = (props: IImportPayrollDialogProps) => {
+  const { t } = useTranslation('payrollImport');
+  const describeFailure = useReadFailureText();
+  const accounts = useKeptRead(useAccountListQuery(POSTING_ACCOUNT_FILTER), {
+    isKeptWhenRefused: true,
+  });
+  if (accounts.data) return <ImportPayrollFormDialog {...props} />;
+  const { onClose } = props;
+  return (
+    <ReadGateDialog
+      closeLabel={t('dialog.cancel')}
+      describeError={describeFailure}
+      onClose={onClose}
+      reads={[accounts]}
+      title={t('dialog.title')}
+    />
   );
 };

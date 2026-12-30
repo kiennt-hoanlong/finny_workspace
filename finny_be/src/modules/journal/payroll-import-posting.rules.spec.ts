@@ -58,6 +58,12 @@ describe('readLoggedPosting', () => {
     });
   });
 
+  it('leaves a draft posted on its own page to that page', () => {
+    const after = { status: 'POSTED', entryCount: 1, entryNumbers, documentNumbers };
+    expect(readLoggedPosting(after)).not.toBeNull();
+    expect(readLoggedPosting({ ...after, entryId: 'bt-1' })).toBeNull();
+  });
+
   it.each([[undefined], [null], [{}], [{ entryCount: 3 }]])('reads nothing in %p', (after) => {
     expect(readLoggedPosting(after)).toBeNull();
   });

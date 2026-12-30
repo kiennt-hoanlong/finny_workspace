@@ -11,15 +11,21 @@ import { PayrollDraftRows } from './payroll-draft-rows';
 
 import type { IPayrollImportDetail, IPayrollImportMark } from '@finny/shared';
 
+interface IPayrollImportMarksProps {
+  detail: IPayrollImportDetail;
+  /** The draft that may go without its department from now on. */
+  onDismissed: (entryId: string) => void;
+}
+
 /**
  * "Dòng cần bổ sung trước khi ghi sổ" (UC 4.16, 2j and 2k), which the design leaves out: the rows
  * taken in without a department they need, or with one that cannot be used, until their drafts have
  * one. A row that may go without is told so with "Đã kiểm, bỏ dấu", for Sửa of FIN-13.
  */
-export const PayrollImportMarks = ({ detail }: { detail: IPayrollImportDetail }) => {
+export const PayrollImportMarks = ({ detail, onDismissed }: IPayrollImportMarksProps) => {
   const { t } = useTranslation('payrollImport');
   const canUpdate = useWritePermission(EAuditModule.Fin13, EPermissionAction.Update);
-  const { dismiss, isPending, pendingEntryId } = useDismissPayrollMark(detail.id);
+  const { dismiss, isPending, pendingEntryId } = useDismissPayrollMark(detail.id, onDismissed);
   useFocusAfterSend(isPending);
   const { marks } = detail;
 

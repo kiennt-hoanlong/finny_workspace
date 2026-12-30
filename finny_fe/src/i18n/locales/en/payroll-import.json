@@ -124,7 +124,8 @@
   },
   "mark": {
     "DEPARTMENT_REQUIRED": "Row {{line}} of the file: expense account {{accountCode}} requires a department and the Department cell is empty. Enter a department code before posting",
-    "DEPARTMENT_INVALID": "Row {{line}} of the file: department {{departmentCode}} cannot be used. Enter the code of a department in use in FIN-01 before posting"
+    "DEPARTMENT_INVALID": "Row {{line}} of the file: department {{departmentCode}} cannot be used. Enter the code of a department in use in FIN-01 before posting",
+    "DEPARTMENT_INVALID_MASKED": "Row {{line}} of the file: the department cannot be used. Enter the code of a department in use in FIN-01 before posting"
   },
   "detail": {
     "crumb": "Payroll {{month}}",
