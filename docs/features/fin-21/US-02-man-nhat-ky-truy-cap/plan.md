@@ -179,16 +179,16 @@ Cơ chế dùng chung khác được dùng lại, không viết lại: `SessionG
 
 ## Câu hỏi cho BA
 
-Bảng đầy đủ đã gửi session điều phối; câu 2, 3 chưa có số issue, chờ chủ dự án duyệt.
+Bảng đầy đủ đã gửi session điều phối.
 
 1. Issue #134 ở finny-tai-lieu-ba: câu E1 hiện tại chỗ trên màn Nhật ký hay sau khi về Trang chủ như FIN-01 mục 6 dòng 11. Trong lúc chờ làm theo đề xuất A (về Trang chủ rồi hiện hộp, hộp của quản trị viên có liên kết "Về trang Người dùng"). Liên quan việc 15 và các case R34, R35, R39, E43.
-2. Dòng có cột Phân hệ trống mà có giá trị sau (Khóa tạm, Xóa theo hạn lưu, Khôi phục sao lưu): ai xem được giá trị đó. Chặn case R30.
-3. Nút "Mở bản ghi" với loại đối tượng không có trang chi tiết riêng, và với bản ghi của pháp nhân khác pháp nhân đang làm việc. Không chặn phần còn lại.
+2. Issue #135 ở finny-tai-lieu-ba: dòng có cột Phân hệ trống mà có giá trị sau (Xóa theo hạn lưu, Khôi phục sao lưu) thì ai xem được giá trị đó. Trong lúc chờ làm theo lựa chọn A (mọi người có Xem FIN-21); case R30 ghi theo A.
+3. Issue #136 ở finny-tai-lieu-ba: nút "Mở bản ghi" với loại đối tượng không có trang chi tiết riêng, và với bản ghi của pháp nhân khác pháp nhân đang làm việc. Trong lúc chờ làm theo đề xuất A: bản ghi con mở trang của bản ghi cha, loại không có trang thì không hiện nút; bản ghi của pháp nhân khác thì nút mờ kèm câu A3 khi thiếu quyền Xem ở pháp nhân đó.
 4. Issue #133 ở finny-tai-lieu-ba (chung với US-01): các thao tác đã có trong code mà Danh sách thao tác không nêu. Trong lúc chờ dùng tên "Đảo bút toán", "Duyệt", "Lệch sổ", "Việc chạy hỏng"; thao tác bỏ ghi sổ không hiện ở ô lọc vì không có dòng nào. Không chặn.
 
 5. Cột Bản ghi bị tác động: chủ dự án chốt mỗi dòng giữ tên lúc ghi (D3), khác câu "hiện tên hiển thị hiện tại" của `quy-tac.md`; gửi BA xác nhận. Chưa có số issue.
 
-Chủ dự án đã duyệt hỏi BA câu 2, 3 và 5 (30/12/2026).
+Câu 5 chưa tạo issue: chờ chủ dự án xác nhận có hỏi BA hay không.
 
 Đang chờ từ trước: issue #131 ở finny-tai-lieu-ba (tên tiếng Việt của loại đối tượng và của trường); trong lúc chờ lấy nhãn trên màn hình của phân hệ gốc.
 

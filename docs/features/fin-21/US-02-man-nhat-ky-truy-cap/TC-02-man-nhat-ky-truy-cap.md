@@ -16,7 +16,7 @@ Khung Figma: tệp `7PUbmoUj7hNky7AcbRKt8d`, trang "R0 · FIN-21 v0.3.0" (1665:6
 | Trường nhập: phân vùng | Mười ô lọc; tham số sort, direction, page, limit | 10/10 ô có vùng hợp lệ; vùng sai: trống, sai định dạng, sai kiểu, hoa thường, có dấu, ký tự đại diện, giá trị ngoài danh sách | H18 đến H31, E13, E14, E19, E17, E24, R23, R05 |
 | Biên | Khoảng ngày theo giờ Việt Nam (đầu ngày, cuối ngày); Mã truy vết 64 và 65; Bản ghi 100 và 101; Số thứ tự 0, 1 chữ số thừa, 18 và 19 chữ số; trang 50, 51; limit 100, 101 | 12/12 biên | E02, E03, E12, R20, E18, R21, R14, E23, R22, H09, E05, E06 |
 | Bảng quyết định | Ô Số thứ tự có số hay không × ô ngày hợp lệ, trống, sai, ngược | 6/6 cột | H30, E21, E22, E25, R06, R08 |
-| Bảng quyết định | Xem giá trị trước, sau: có Xem ở phân hệ của dòng hay không × dòng của pháp nhân hay Dùng chung × FIN-01-HR | 5/6 cột; cột Phân hệ trống là câu hỏi mở | H39, R26, R27, R28, R29, R30 |
+| Bảng quyết định | Xem giá trị trước, sau: có Xem ở phân hệ của dòng hay không × dòng của pháp nhân hay Dùng chung × FIN-01-HR | 6/6 cột; cột Phân hệ trống theo lựa chọn A của issue #135 | H39, R26, R27, R28, R29, R30 |
 | Bảng quyết định | Nút "Mở bản ghi": có quyền, thiếu quyền, bản ghi đã xóa, dòng không gắn bản ghi | 4/4 cột; loại đối tượng không có trang riêng là câu hỏi mở | H56, R25, E39, E40 |
 | Thực thể có vòng đời | Không có: dòng nhật ký không có trạng thái và không sửa được; story chỉ đọc. Ô cấm duy nhất là sửa, xóa dòng | 1/1 ô cấm | R33, H51 |
 | Mốc thời gian | "Hôm nay" và 7 ngày theo giờ Việt Nam; nửa đêm Việt Nam so với UTC; Thời điểm chính xác đến giây | 4/4 | H01, E04, E02, E03, H03 |
@@ -56,8 +56,8 @@ Khung Figma: tệp `7PUbmoUj7hNky7AcbRKt8d`, trang "R0 · FIN-21 v0.3.0" (1665:6
 | Ngoài phạm vi | Nơi ghi dòng nhật ký, thao tác Đăng xuất, giá trị lưu ở dạng che | — | US-01-ghi-nhat-ky-phan-con-thieu |
 | Ngoài phạm vi | Trình duyệt Edge, Safari; email; tin Lark | — | Chủ dự án chốt 30/12/2026; US-16-tin-lark-cua-fin-21 |
 | Câu hỏi mở | 1. Issue #134: câu E1 hiện tại chỗ hay sau khi về Trang chủ như FIN-01 dòng 11 | — | Chờ trả lời; R34, R35, E43 giữ cách của US-16 |
-| Câu hỏi mở | 2. Dòng có cột Phân hệ trống: ai xem được giá trị sau | — | Chờ trả lời; R30 |
-| Câu hỏi mở | 3. "Mở bản ghi" với loại đối tượng không có trang chi tiết riêng, và với bản ghi của pháp nhân khác pháp nhân đang làm việc | — | Chờ trả lời; chưa có case |
+| Câu hỏi mở | 2. Issue #135: dòng có cột Phân hệ trống thì ai xem được giá trị sau | — | Chờ trả lời; R30 làm theo lựa chọn A |
+| Câu hỏi mở | 3. Issue #136: "Mở bản ghi" với loại đối tượng không có trang chi tiết riêng, và với bản ghi của pháp nhân khác pháp nhân đang làm việc | — | Chờ trả lời; chưa có case |
 | Câu hỏi mở | 5. Cột Bản ghi bị tác động giữ tên lúc ghi (chủ dự án chốt) hay hiện tên hiện tại như câu chữ đặc tả | — | Chờ trả lời; E46 |
 | Câu hỏi mở | 4. Issue #133: ô Thao tác có gồm các thao tác đã có trong code mà Danh sách thao tác không nêu | — | Chờ trả lời; H26 kiểm phần danh sách của đặc tả |
 | Câu hỏi mở | Issue #131: tên tiếng Việt của loại đối tượng và của trường | — | Trong lúc chờ lấy nhãn trên màn hình của phân hệ gốc; H45, H72 |
@@ -364,7 +364,7 @@ Nguồn viết tắt: UC-02 là `finny-tai-lieu-ba/docs/r0-fin-21/02-tra-cuu-nha
 | R27 | QT-11 a | [e2e] Người có Xem FIN-21 ở HL và MD, có Xem FIN-13 ở HL, không có ở MD; đang làm việc ở HL, mở dòng Ghi sổ của MD | Giá trị trước, sau bị ẩn, hiện câu MSG-CHUNG-56 (quyền xét tại pháp nhân của dòng) | PENDING | |
 | R28 | QT-11 a | [e2e] Cùng người, dòng Sửa đối tác (Dùng chung): mở khi đang làm việc ở pháp nhân có Xem FIN-03, rồi ở pháp nhân không có | Lần đầu thấy giá trị; lần sau bị ẩn kèm câu MSG-CHUNG-56 (dòng Dùng chung xét tại pháp nhân đang làm việc) | PENDING | |
 | R29 | QT-11 b | [e2e] Người có Xem FIN-01, không có Xem FIN-01-HR mở dòng Sửa hồ sơ nhân viên | Giá trị trước, sau bị ẩn kèm câu MSG-CHUNG-56 | PENDING | |
-| R30 | Câu hỏi 2 | [e2e] Mở dòng có cột Phân hệ trống và có giá trị sau (Khóa tạm, Xóa theo hạn lưu) | Chờ trả lời câu hỏi 2: chưa ghi kết quả mong đợi | PENDING | |
+| R30 | Câu hỏi 2 | [e2e] Mở dòng có cột Phân hệ trống và có giá trị sau (Khóa tạm, Xóa theo hạn lưu) | Người có Xem FIN-21 thấy giá trị sau của dòng (làm theo lựa chọn A trong lúc chờ issue #135) | PENDING | |
 | R31 | YC chung 7 | [FE] Lần đọc chi tiết lỗi mạng | Trong vùng chi tiết hiện câu MSG-CHUNG-35 kèm "Tải lại"; danh sách phía sau còn nguyên | PENDING | |
 | R32 | Bảo mật | [e2e] GET /audit-logs/:seq với số không có dòng nào | 404 | PENDING | |
 | R33 | QT-06 | [e2e] KTT, TGĐ, quản trị viên gửi PUT, PATCH, DELETE tới /audit-logs/:seq và POST tới /audit-logs | 404 hoặc 405 cho từng lời gọi; dòng nhật ký giữ nguyên; chuỗi mã kiểm tra không đổi | PENDING | |
