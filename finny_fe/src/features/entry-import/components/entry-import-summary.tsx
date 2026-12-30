@@ -23,12 +23,15 @@ const composeCounts = (
   return t('detail.takenAndLeftOut', { taken, leftOut });
 };
 
-/** Posted in part, it says how much is left. */
+/**
+ * Posted in part, it says how much is left. With none of them in the books any more, as each was
+ * cancelled by itself, it has no number to give and says the status alone (1307-q2).
+ */
 const composeStatus = (
   { status, postedCount, draftCount }: IEntryImportDetail,
   t: TFunction<'entryImport'>,
 ): string =>
-  status === EEntryImportStatus.PartlyPosted
+  status === EEntryImportStatus.PartlyPosted && postedCount > 0
     ? t('detail.partlyPosted', {
         posted: formatVnNumber(postedCount, 0),
         draft: formatVnNumber(draftCount, 0),
