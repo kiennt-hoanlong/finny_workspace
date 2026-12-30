@@ -8,6 +8,21 @@ import {
 } from '@finny/shared';
 import { fieldError } from '../../../common/exceptions/fields-rejected';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How far back QT-44.7b f and QT-44.8 look for the accounts of a record and their addresses. */
+const OWNER_HISTORY_DAYS = 90;
+
+/** The first moment of the 90 days that end at `at`. */
+export const findOwnerHistoryStart = (at: Date): Date =>
+  new Date(at.getTime() - OWNER_HISTORY_DAYS * DAY_MS);
+
+/**
+ * QT-44.7b f: when the account linked to a record was last changed or removed, for the note of the
+ * confirmation dialog; `null` when that is more than 90 days ago or never happened.
+ */
+export const findRecentLinkChange = (unlinkedAt: Date | null, now: Date): Date | null =>
+  unlinkedAt !== null && unlinkedAt >= findOwnerHistoryStart(now) ? unlinkedAt : null;
+
 const isBlank = (value: string | null | undefined): boolean => !value?.trim();
 
 /** An active company of the group, as the order of QT-44.5 d reads it. */

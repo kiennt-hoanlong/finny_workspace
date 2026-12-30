@@ -187,6 +187,8 @@ export interface IPayrollApproval {
   isMissingFile: boolean;
   /** The new number is the payroll account of a record of another person (QT-44.7b a). */
   inUseBy: { code: string; companyName: string } | null;
+  /** When the account linked to the record was last changed or removed, in 90 days (QT-44.7b f). */
+  linkChangedAt: string | null;
   /** D3g (QT-44.9 f): the account of the record's owner is locked, so only "Từ chối" is left. */
   isOwnerLocked: boolean;
 }

@@ -27,7 +27,11 @@ import {
   findConfirmerDirectory,
   findOwnerIds,
 } from './payroll-request-store';
-import { IConfirmerChoice, resolveConfirmers } from './payroll-request.rules';
+import {
+  findOwnerHistoryStart,
+  IConfirmerChoice,
+  resolveConfirmers,
+} from './payroll-request.rules';
 
 const conflict = (code: EApiErrorCode, message: string): AppException =>
   new AppException(HttpStatus.CONFLICT, code, message);
@@ -37,10 +41,6 @@ const confirmerNoLongerValid = (): AppException =>
     EApiErrorCode.PayrollConfirmerNoLongerValid,
     'You are not, or no longer, a confirmer of this request',
   );
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** QT-44.8 b: the owner hears of a change at every address used in the last 90 days. */
-const MAIL_HISTORY_DAYS = 90;
 
 export const REQUEST_SELECT = {
   id: true,
@@ -392,7 +392,7 @@ export class PayrollRequestDecisionsService {
     request: TRequestRow,
     at: Date,
   ): Promise<string[]> {
-    const since = new Date(at.getTime() - MAIL_HISTORY_DAYS * DAY_MS);
+    const since = findOwnerHistoryStart(at);
     const { employee } = request;
     const ownerId =
       employee.userId ??

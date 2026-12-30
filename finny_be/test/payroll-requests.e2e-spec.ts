@@ -6,9 +6,11 @@ import {
   EPayrollRequestKind,
   EPayrollRequestStatus,
 } from '@finny/shared';
-import { CompanyRole } from '@prisma/client';
+import { CompanyRole, User } from '@prisma/client';
 import { z } from 'zod';
 import {
+  createEmployee,
+  createUser,
   grantRole,
   IGroup,
   openSession,
@@ -115,6 +117,86 @@ describe('Payroll account requests (e2e)', () => {
         ({ to, text }) => to === SETUP_SAMPLE.people.qcHead.email && text.includes('*********9012'),
       ),
     );
+  });
+
+  describe('the account linked to the record changed (QT-44.7b f, TASK-1498)', () => {
+    const linkTo = async (userId: string | null): Promise<void> => {
+      const record = await app.prisma.employee.findUniqueOrThrow({ where: { id: linkedRecordId } });
+      const reply = await app.api.patch(`/employees/${linkedRecordId}`, {
+        ...(await hrAtMindra()),
+        body: {
+          fullName: record.fullName,
+          userId,
+          departmentId: record.departmentId,
+          jobTitle: null,
+          managerId: null,
+          citizenId: '001190012345',
+          hireDate: null,
+          updatedAt: record.updatedAt.toISOString(),
+        },
+      });
+      expect(reply.status).toBe(200);
+    };
+    const linkChangedAtOf = async (id: string): Promise<unknown> => {
+      const { token } = await confirmer();
+      const dialog = await app.api.get(`/payroll-requests/${id}`, { token });
+      expect(dialog.status).toBe(200);
+      return (dialog.data as { linkChangedAt: unknown }).linkChangedAt;
+    };
+    const unlinkedAt = async (): Promise<Date | null> =>
+      (await app.prisma.employee.findUniqueOrThrow({ where: { id: linkedRecordId } }))
+        .formerUserUnlinkedAt;
+
+    let first: User;
+    let second: User;
+    let linkedRecordId: string;
+
+    beforeEach(async () => {
+      [first, second] = await Promise.all([
+        createUser(app, { name: 'Test Người đề nghị' }),
+        createUser(app, { name: 'Test Thủ kho' }),
+      ]);
+      await createEmployee(app, first.id, group.mindra.id);
+      const record = await app.prisma.employee.findFirstOrThrow({ where: { userId: first.id } });
+      linkedRecordId = record.id;
+    });
+
+    it('says nothing while the first account linked is still the one', async () => {
+      const id = await sendRequestAs(app, first.email, linkedRecordId);
+
+      expect(await linkChangedAtOf(id)).toBeNull();
+    });
+
+    it('gives the moment of the last change only', async () => {
+      await linkTo(second.id);
+      const earlier = await unlinkedAt();
+      await linkTo(first.id);
+      const last = await unlinkedAt();
+      const id = await sendRequestAs(app, first.email, linkedRecordId);
+
+      expect(last?.getTime()).toBeGreaterThan(earlier?.getTime() ?? Infinity);
+      expect(await linkChangedAtOf(id)).toBe(last?.toISOString());
+    });
+
+    it('gives the moment the account was removed when another is linked later', async () => {
+      await linkTo(null);
+      const removedAt = await unlinkedAt();
+      await linkTo(second.id);
+      const id = await sendRequestAs(app, second.email, linkedRecordId);
+
+      expect(await linkChangedAtOf(id)).toBe(removedAt?.toISOString());
+    });
+
+    it('no longer says it after 90 days', async () => {
+      await linkTo(second.id);
+      const id = await sendRequestAs(app, second.email, linkedRecordId);
+      await app.prisma.employee.update({
+        where: { id: linkedRecordId },
+        data: { formerUserUnlinkedAt: new Date(Date.now() - 91 * 24 * 60 * 60 * 1000) },
+      });
+
+      expect(await linkChangedAtOf(id)).toBeNull();
+    });
   });
 
   it('lets one of two approvals through (E37, D3b)', async () => {
