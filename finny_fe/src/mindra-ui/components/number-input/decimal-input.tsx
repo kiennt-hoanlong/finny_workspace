@@ -10,7 +10,7 @@ import {
 import { Input } from '../input';
 import styles from './number-input.module.css';
 
-import type { ChangeEvent, ClipboardEvent, ComponentProps } from 'react';
+import type { ChangeEvent, ClipboardEvent, ComponentProps, SyntheticEvent } from 'react';
 
 import type { INumberFormatOptions } from '../../utils';
 
@@ -52,34 +52,46 @@ const isTyped = ({ nativeEvent, target }: ChangeEvent<HTMLInputElement>, text: s
   return nativeEvent.inputType === 'insertText' && nativeEvent.data?.length === 1;
 };
 
-/** Puts back the text the field held before the character just typed, the caret where it was. */
-const takeBack = (event: ChangeEvent<HTMLInputElement>, text: string): void => {
-  const field = event.target;
-  const added = field.value.length - text.length;
-  const caret = (field.selectionStart ?? field.value.length) - added;
+/** What the field is to hold, and where its caret is then: React leaves both when it draws them. */
+interface ICaretText {
+  text: string;
+  caret: number;
+}
+
+const putText = (event: SyntheticEvent<HTMLInputElement>, { text, caret }: ICaretText): void => {
+  const field = event.currentTarget;
   // Not `setRangeText`: React would not see it, and would miss the same digit typed again.
   field.value = text;
   field.setSelectionRange(caret, caret);
 };
 
+/** Puts back the text the field held before the character just typed, the caret where it was. */
+const takeBack = (event: ChangeEvent<HTMLInputElement>, text: string): void => {
+  const { value, selectionStart } = event.currentTarget;
+  const added = value.length - text.length;
+  putText(event, { text, caret: (selectionStart ?? value.length) - added });
+};
+
 /**
- * The text of the field with the number being pasted, written as the field writes numbers. Null
- * when the browser can put it in as it is: typed, that text reads the same.
+ * The text of the field with the number being pasted, written as the field writes numbers, and the
+ * caret behind that number, where a paste leaves it. Null when the browser can put it in as it is:
+ * typed, that text reads the same.
  */
 const readPaste = (
   { currentTarget: field, clipboardData, defaultPrevented }: ClipboardEvent<HTMLInputElement>,
   options: INumberFormatOptions,
-): string | null => {
+): ICaretText | null => {
   const pasted = clipboardData.getData('text');
   const decimal = parsePastedDecimal(pasted, options);
   if (decimal === null || decimal === parseVnDecimal(pasted, options)) return null;
   if (defaultPrevented || field.readOnly || field.disabled) return null;
   const { value, selectionStart, selectionEnd, maxLength } = field;
-  const before = value.slice(0, selectionStart ?? 0);
+  const upToCaret = `${value.slice(0, selectionStart ?? 0)}${formatVnDecimal(decimal, 0)}`;
   const after = value.slice(selectionEnd ?? value.length);
-  const text = sanitizeNumberText(`${before}${formatVnDecimal(decimal, 0)}${after}`, options);
+  const text = sanitizeNumberText(`${upToCaret}${after}`, options);
   // Past the limit of the field, the browser cuts the paste as it does any other.
-  return maxLength !== -1 && text.length > maxLength ? null : text;
+  if (maxLength !== -1 && text.length > maxLength) return null;
+  return { text, caret: sanitizeNumberText(upToCaret, options).length };
 };
 
 /**
@@ -130,7 +142,8 @@ export const DecimalInput = ({
         const next = readPaste(event, options);
         if (next === null) return;
         event.preventDefault();
-        change(next);
+        putText(event, next);
+        change(next.text);
       }}
       {...props}
     />
