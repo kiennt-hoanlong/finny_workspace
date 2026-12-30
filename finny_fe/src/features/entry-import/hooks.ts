@@ -16,6 +16,7 @@ import {
   downloadEntryImportTemplate,
   getEntryImportCheckErrorRows,
   getEntryImportErrorRows,
+  reviewEntryImportCheck,
 } from './api';
 import {
   entryImportDetailOptions,
@@ -66,6 +67,21 @@ export const useEntryImportIssuesQuery = (id: string, query: IEntryImportPageQue
  */
 export const useEntryImportReviewQuery = (input: ICreateEntryImportInput) =>
   useQuery({ ...entryImportReviewOptions(input), placeholderData: keepPreviousData });
+
+/**
+ * Reads the check on screen again once "Lập bút toán Nháp" was refused as out of date: a draft chosen
+ * to take rows may take none any more. The import somebody else made of the file meanwhile is not
+ * opened: the refusal is told first (3c).
+ */
+export const useReadReviewAgain = (input: ICreateEntryImportInput) => {
+  const queryClient = useQueryClient();
+  return async (): Promise<void> => {
+    const found = await reviewEntryImportCheck(input).catch(() => null);
+    if (found?.entryImportId === null) {
+      queryClient.setQueryData(entryImportReviewOptions(input).queryKey, found);
+    }
+  };
+};
 
 /** "Nhập": keeps the file and answers the id of its check. Nothing is made of it yet. */
 export const useCheckEntryImportFileMutation = () =>

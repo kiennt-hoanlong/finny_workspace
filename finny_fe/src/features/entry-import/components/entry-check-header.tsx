@@ -16,6 +16,8 @@ interface IEntryCheckHeaderProps {
   review: IEntryImportReview;
   /** The lines of "Tài khoản trong tệp" that still wait for one. */
   openAccounts: number;
+  /** The rows with one account on both sides (2h). */
+  sameAccounts: number;
   /** Until the page shows what the last choice makes, and while the drafts are being made. */
   isBusy: boolean;
   isMaking: boolean;
@@ -31,6 +33,7 @@ interface IEntryCheckHeaderProps {
 export const EntryCheckHeader = ({
   review,
   openAccounts,
+  sameAccounts,
   isBusy,
   isMaking,
   onMake,
@@ -43,7 +46,9 @@ export const EntryCheckHeader = ({
       documents: t('documents', countOf(review.documentCount)),
       rows: t('rows', countOf(review.rowCount)),
     }),
-    openAccounts === 0 ? t('check.noOpenAccount') : t('check.openAccounts', countOf(openAccounts)),
+    openAccounts > 0 ? t('check.openAccounts', countOf(openAccounts)) : null,
+    sameAccounts > 0 ? t('check.sameAccounts', countOf(sameAccounts)) : null,
+    openAccounts + sameAccounts === 0 ? t('check.noOpenAccount') : null,
   ];
 
   return (

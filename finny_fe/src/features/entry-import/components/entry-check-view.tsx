@@ -1,18 +1,19 @@
 import { useMemo } from 'react';
 
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, EAuditModule, EEntryImportAskCode, EPermissionAction } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
 
+import { useWritePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { entryImportPath } from '@/features/journal';
-import { hasErrorCode, isApiError, useUnsavedChanges } from '@/lib';
+import { hasErrorCode, isApiError, useFocusAfterSend, useUnsavedChanges } from '@/lib';
 import { Button, Callout } from '@mindra-ui';
 
-import { countOf } from '../format';
 import { composeMarkSentences, composeReminderSentences, isMergeOffered } from '../sentences';
 import { useEntryCheck } from '../use-entry-check';
 import { useMakeDrafts } from '../use-make-drafts';
+import { EntryCheckAccountNotices } from './entry-check-account-notices';
 import { EntryCheckAccounts } from './entry-check-accounts';
 import { EntryCheckDuplicates } from './entry-check-duplicates';
 import { EntryCheckHeader } from './entry-check-header';
@@ -31,22 +32,28 @@ const FORBIDDEN = 403;
 interface IEntryCheckScreenProps {
   review: IEntryImportReview;
   check: TEntryCheck;
+  /** What was chosen is in the drafts: nothing asks before it is left any more. */
+  release: () => void;
 }
 
 /**
  * What the file would make (UC 4.17 bước 3): its accounts, with what is still to be chosen said over
  * them, the numbers a draft has already, then what is only told, what the drafts will lack and the
- * documents left out.
+ * documents left out. Who may not make the drafts reads it, and chooses nothing.
  */
-const EntryCheckScreen = ({ review, check }: IEntryCheckScreenProps) => {
+const EntryCheckScreen = ({ review, check, release }: IEntryCheckScreenProps) => {
   const { t } = useTranslation(['entryImport', 'common']);
   const { t: tImport } = useTranslation('entryImport');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
-  // Made, the drafts have what was chosen: until then, leaving asks first (FIN-01 mục 6 dòng 19 g).
-  const release = useUnsavedChanges(check.hasChoices);
-  const drafts = useMakeDrafts(release);
+  const canMake = useWritePermission(EAuditModule.Fin13, EPermissionAction.Create);
+  const drafts = useMakeDrafts({ onMade: release, onOutdated: check.readAgain });
+  useFocusAfterSend(drafts.isMaking);
   const { input, isWeighing, accountLines } = check;
-  const openAccounts = accountLines.filter(({ isAnswered }) => !isAnswered).length;
+  const isLocked = !canMake || drafts.isMaking;
+
+  const waiting = accountLines.filter(({ isAnswered }) => !isAnswered);
+  const sameAccounts = waiting.filter(({ ask }) => ask === EEntryImportAskCode.SameAccount).length;
+  const openAccounts = waiting.length - sameAccounts;
 
   const context = useMemo(() => ({ t: tImport, company }), [tImport, company]);
   const reminders = useMemo(() => composeReminderSentences(review, context), [review, context]);
@@ -55,6 +62,15 @@ const EntryCheckScreen = ({ review, check }: IEntryCheckScreenProps) => {
   const handleReload = (): void => {
     drafts.forgetProblem();
     check.retry();
+  };
+  // What was refused was made of the choices before.
+  const chooseAccount: TEntryCheck['chooseAccount'] = (place, account) => {
+    drafts.forgetProblem();
+    check.chooseAccount(place, account);
+  };
+  const chooseMerge: TEntryCheck['chooseMerge'] = (rowNo, journalEntryId) => {
+    drafts.forgetProblem();
+    check.chooseMerge(rowNo, journalEntryId);
   };
 
   return (
@@ -65,6 +81,7 @@ const EntryCheckScreen = ({ review, check }: IEntryCheckScreenProps) => {
         onMake={() => drafts.make(input)}
         openAccounts={openAccounts}
         review={review}
+        sameAccounts={sameAccounts}
       />
       {drafts.problemText ? (
         <Callout title={drafts.problemText} tone="destructive">
@@ -75,22 +92,23 @@ const EntryCheckScreen = ({ review, check }: IEntryCheckScreenProps) => {
           ) : null}
         </Callout>
       ) : null}
-      {openAccounts > 0 ? (
-        <Callout title={t('entryImport:check.openAccounts', countOf(openAccounts))} tone="warning">
-          {t('entryImport:check.openAccountsHint')}
-        </Callout>
-      ) : null}
+      <EntryCheckAccountNotices
+        canChoose={canMake}
+        openAccounts={openAccounts}
+        sameAccounts={sameAccounts}
+      />
       <EntryCheckAccounts
         accountLines={accountLines}
-        chooseAccount={check.chooseAccount}
-        isDisabled={drafts.isMaking}
+        chooseAccount={chooseAccount}
+        isDisabled={isLocked}
         isLookupSaved={check.isLookupSaved}
         setIsLookupSaved={check.setIsLookupSaved}
         unkept={review.unkeptChoices}
       />
       <EntryCheckDuplicates
-        chooseMerge={check.chooseMerge}
+        chooseMerge={chooseMerge}
         duplicates={review.duplicates.filter(isMergeOffered)}
+        isDisabled={isLocked}
         merges={check.merges}
       />
       {reminders.length > 0 ? (
@@ -118,6 +136,9 @@ const EntryCheckScreen = ({ review, check }: IEntryCheckScreenProps) => {
  * "Màn hình kiểm" (UC 4.17 bước 3; design 4.17 "kiểm và chọn tài khoản Finny"). Nothing is made of
  * the file yet. A file that has made its drafts opens the import; one whose check is over, a day
  * after it was chosen or once its import was deleted, is to be taken in again.
+ *
+ * Leaving asks first while something was chosen (FIN-01 mục 6 dòng 19 g), also over a check that could
+ * not be made again: what was chosen is still there, and is sent with the next try.
  */
 export const EntryCheckView = ({
   checkId,
@@ -127,23 +148,25 @@ export const EntryCheckView = ({
 }: IReadSlots & { checkId: string }) => {
   const { t } = useTranslation('entryImport');
   const check = useEntryCheck(checkId);
-  const { answer, failure } = check;
+  const { answer, failure, hasChoices } = check;
+  const isRefused = isApiError(failure?.error, FORBIDDEN);
+  // BAD_REQUEST: the id of the address is not one a check can have.
+  const isOver = hasErrorCode(
+    failure?.error,
+    EApiErrorCode.EntryImportCheckNotFound,
+    EApiErrorCode.NotFound,
+    EApiErrorCode.BadRequest,
+  );
+  const isOpen = !isRefused && !isOver && !answer?.entryImportId;
+  const release = useUnsavedChanges(hasChoices && isOpen);
 
   if (failure) {
-    // BAD_REQUEST: the id of the address is not one a check can have.
-    const isOver = hasErrorCode(
-      failure.error,
-      EApiErrorCode.EntryImportCheckNotFound,
-      EApiErrorCode.NotFound,
-      EApiErrorCode.BadRequest,
-    );
     if (isOver) return <EntryImportMissing back={t('check.back')} title={t('check.gone')} />;
-    if (isApiError(failure.error, FORBIDDEN)) return forbidden;
-    return renderError(failure);
+    return isRefused ? forbidden : renderError(failure);
   }
   if (!answer) return loading;
   if (answer.entryImportId !== null) {
     return <Navigate replace to={entryImportPath(answer.entryImportId)} />;
   }
-  return <EntryCheckScreen check={check} review={answer.review} />;
+  return <EntryCheckScreen check={check} release={release} review={answer.review} />;
 };

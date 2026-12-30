@@ -78,6 +78,13 @@ export const composeAccountLines = ({
 const isOpen = ({ account }: IEntryImportAskRow, shared: ICodedRef | null): boolean =>
   (account ?? shared) === null;
 
+/**
+ * The rows a line still waits for. Those of an old account may be chosen for one by one: the others
+ * are done. One account on both sides is of both.
+ */
+export const listOpenRows = ({ ask, account, rows }: IAccountLine): IEntryImportAskRow[] =>
+  ask === EEntryImportAskCode.SameAccount ? rows : rows.filter((row) => isOpen(row, account));
+
 /** A line with the choices made since the answer on screen, until the next one comes. */
 export const withPendingChoices = (line: IAccountLine, choices: TAccountChoices): IAccountLine => {
   const account = (line.place && findChosen(choices, line.place)) ?? line.account;
@@ -93,6 +100,6 @@ export const withPendingChoices = (line: IAccountLine, choices: TAccountChoices)
   return { ...line, account, rows, isAnswered };
 };
 
-/** Its rows that go to another account than the others do. */
-export const countChosenApart = ({ place, account, rows }: IAccountLine): number =>
-  place === null || account === null ? 0 : rows.filter((row) => row.account !== null).length;
+/** Its rows an account was chosen for by themselves, the others being still without one too. */
+export const countChosenApart = ({ place, rows }: IAccountLine): number =>
+  place === null ? 0 : rows.filter((row) => row.account !== null).length;

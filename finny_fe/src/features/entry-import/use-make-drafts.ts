@@ -12,12 +12,18 @@ import { useCreateEntryImportMutation } from './hooks';
 
 import type { ICreateEntryImportInput, IMadeEntryImport } from '@finny/shared';
 
+interface IMakeDraftsOptions {
+  /** Runs before the import opens. */
+  onMade: () => void;
+  /** Refused, as somebody acted on the file or on a draft chosen to take rows (3c, 2k). */
+  onOutdated: () => Promise<void>;
+}
+
 /**
  * "Lập bút toán Nháp" (UC 4.17 bước 4): makes the drafts, says so and opens the import. The same
  * user who presses it again is told the same (3b). A page left meanwhile only hears that it is done.
- * `onMade` runs before the import opens.
  */
-export const useMakeDrafts = (onMade: () => void) => {
+export const useMakeDrafts = ({ onMade, onOutdated }: IMakeDraftsOptions) => {
   const { t } = useTranslation(['entryImport', 'common']);
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
   const navigate = useNavigate();
@@ -55,7 +61,12 @@ export const useMakeDrafts = (onMade: () => void) => {
   };
 
   return {
-    make: (input: ICreateEntryImportInput) => mutation.mutate(input),
+    make: (input: ICreateEntryImportInput) =>
+      mutation.mutate(input, {
+        onError: (error) => {
+          if (hasErrorCode(error, EApiErrorCode.EntryImportStale)) void onOutdated();
+        },
+      }),
     isMaking: mutation.isPending,
     problemText: mutation.error ? getProblemText(mutation.error) : null,
     isConnectionLost: isConnectionLost(mutation.error),

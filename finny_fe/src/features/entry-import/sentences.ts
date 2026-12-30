@@ -9,6 +9,7 @@ import {
 import { formatEntryImportMark, formatFindingParams, formatMonth } from '@/features/journal';
 import { formatIsoAsVnDate, formatVnDecimal, formatVnNumber } from '@mindra-ui';
 
+import { listOpenRows } from './account-lines';
 import { formatRowNos } from './format';
 
 import type {
@@ -229,12 +230,11 @@ const nameRows = (t: TTranslate, rows: readonly Pick<IEntryImportAskRow, 'rowNo'
   return left > 0 ? t('accounts.moreRows', { rows: named, total: formatVnNumber(left, 0) }) : named;
 };
 
-/** 2e, 2g, 2h: what the rows of a line of "Tài khoản trong tệp" wait for. */
-export const composeAskSentence = (
-  { ask, code, suggestedCode, rows }: IAccountLine,
-  t: TTranslate,
-): string | null => {
-  if (ask === null) return null;
+/** 2e, 2g, 2h: what the rows of a line of "Tài khoản trong tệp" still wait for. */
+export const composeAskSentence = (line: IAccountLine, t: TTranslate): string | null => {
+  const { ask, code, suggestedCode } = line;
+  const rows = listOpenRows(line);
+  if (ask === null || rows.length === 0) return null;
   const quoted = { accountCode: code, suggestedCode };
   const compose = (): string => {
     switch (ask) {

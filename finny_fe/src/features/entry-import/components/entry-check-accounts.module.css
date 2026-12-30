@@ -1,6 +1,11 @@
+/* Narrower than its columns, the table scrolls in its card: the name is never squeezed out. */
+.scroll {
+  overflow-x: auto;
+}
+
 /* Fixed layout: the header cells give the columns their width and the name takes the rest. */
 .grid table {
-  min-width: 52rem;
+  min-width: 58rem;
   table-layout: fixed;
 }
 
@@ -20,21 +25,39 @@
   border-bottom: 0;
 }
 
-/* Figma: 170px, the name, 110px, 350px, 224px. */
 .code {
-  width: 10.625rem;
+  width: 7.5rem;
 }
 
 .rows {
-  width: 6.875rem;
+  width: 6rem;
 }
 
 .account {
-  width: 21.875rem;
+  width: 17.5rem;
 }
 
 .status {
-  width: 14rem;
+  width: 12rem;
+}
+
+/* Figma, drawn 1440px wide: 170px, the name, 110px, 350px, 224px. */
+@media (width >= 90rem) {
+  .code {
+    width: 10.625rem;
+  }
+
+  .rows {
+    width: 6.875rem;
+  }
+
+  .account {
+    width: 21.875rem;
+  }
+
+  .status {
+    width: 14rem;
+  }
 }
 
 .sentence {

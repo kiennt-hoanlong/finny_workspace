@@ -28,6 +28,7 @@ const DuplicateSentences = ({ duplicate }: { duplicate: IEntryImportDuplicate })
 interface IEntryCheckDuplicatesProps extends Pick<TEntryCheck, 'merges' | 'chooseMerge'> {
   /** Those with a draft that can take the rows in, by row of the file. */
   duplicates: readonly IEntryImportDuplicate[];
+  isDisabled: boolean;
 }
 
 /**

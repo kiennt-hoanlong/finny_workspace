@@ -40,6 +40,7 @@ const cells = (...actions: EPermissionAction[]) =>
 const REVIEW_URL = '*/entry-imports/checks/:id/review';
 const IMPORTS_URL = '*/entry-imports';
 const CONNECTION_LOST = 'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại';
+const DONE_BY_ANOTHER = 'Việc này vừa được người khác làm. Hãy tải lại trang';
 const REFUSAL = 'Bạn không có quyền xem sổ kế toán tại Mindra. Hãy liên hệ quản trị viên';
 const DUPLICATE =
   'Dòng 5 của tệp: số chứng từ PC00004 của Phiếu chi năm 2025 đã có ở bút toán Nháp của Mindra. Hãy chọn gộp vào bút toán Nháp đó hoặc tạo bút toán riêng';
@@ -399,24 +400,70 @@ describe('EntryImportCheckPage', () => {
 
       const waiting = await screen.findByRole('button', { name: 'Đang lập…' });
       expect(waiting).toBeDisabled();
+      // What is on screen is what is being made: nothing is chosen any more.
+      screen.getAllByRole('radio').forEach((radio) => expect(radio).toBeDisabled());
       await userEvent.click(waiting);
       expect(sent).toBe(1);
     });
 
     it('says that someone else has done it (UC 4.17 3c), and stays', async () => {
+      let reads = 0;
+      const { router } = await renderCheck();
       server.use(
         http.post(IMPORTS_URL, () =>
           HttpResponse.json({ code: EApiErrorCode.EntryImportStale }, { status: 409 }),
         ),
+        // The import they made of the file: the refusal is read before it opens.
+        http.post(REVIEW_URL, () => {
+          reads += 1;
+          return HttpResponse.json({ entryImportId: 'ei-2025-07', review: null });
+        }),
       );
-      const { router } = await renderCheck();
 
       await userEvent.click(makeButton());
 
-      expect(
-        await screen.findByText('Việc này vừa được người khác làm. Hãy tải lại trang'),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(DONE_BY_ANOTHER)).toBeInTheDocument();
+      await waitFor(() => expect(reads).toBe(1));
       expect(router.state.location.pathname).toBe('/ledger/entry-imports/checks/eic-1');
+      expect(makeButton()).toHaveFocus();
+    });
+
+    it('goes on without a draft that takes no more rows since, and keeps what else was chosen', async () => {
+      const sent: ICreateEntryImportInput[] = [];
+      let isPosted = false;
+      server.use(
+        http.post<never, IEntryImportChoices>(REVIEW_URL, async ({ request }) => {
+          const choices = await request.json();
+          return HttpResponse.json(
+            isPosted
+              ? { entryImportId: null, review: { ...entryImportReviewFixture, duplicates: [] } }
+              : composeEntryImportReview(choices),
+          );
+        }),
+        http.post<never, ICreateEntryImportInput>(IMPORTS_URL, async ({ request }) => {
+          sent.push(await request.json());
+          if (isPosted) return HttpResponse.json(madeEntryImportFixture, { status: 201 });
+          // Somebody posted the draft while the page was open.
+          isPosted = true;
+          return HttpResponse.json({ code: EApiErrorCode.EntryImportStale }, { status: 409 });
+        }),
+      );
+      const { router } = await renderCheck();
+      await userEvent.click(mergeRadio());
+      await waitFor(() => expect(makeButton()).toBeEnabled());
+
+      await userEvent.click(makeButton());
+      expect(await screen.findByText(DONE_BY_ANOTHER)).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('radio')).not.toBeInTheDocument());
+      await userEvent.click(makeButton());
+
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/ledger/entry-imports/ei-2025-07'),
+      );
+      expect(sent.map(({ choices }) => choices.merges)).toEqual([
+        [{ rowNo: 5, journalEntryId: 'je-draft-pc4' }],
+        [],
+      ]);
     });
 
     it('reads the check again after the answer was lost, and finds the import it made', async () => {
@@ -450,6 +497,7 @@ describe('EntryImportCheckPage', () => {
 
       expect(screen.queryByRole('button', { name: 'Lập bút toán Nháp' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Tải tệp lỗi' })).toBeEnabled();
+      expect(mergeRadio()).toBeDisabled();
     });
   });
 

@@ -4,7 +4,7 @@ import { useKeptRead } from '@/lib';
 
 import { NO_ACCOUNT_CHOICES, toAccountInput, withChoice } from './account-choices';
 import { composeAccountLines, withPendingChoices } from './account-lines';
-import { useEntryImportReviewQuery } from './hooks';
+import { useEntryImportReviewQuery, useReadReviewAgain } from './hooks';
 
 import type { ICodedRef, IEntryImportChoices, IEntryImportReview } from '@finny/shared';
 
@@ -35,6 +35,7 @@ export const useEntryCheck = (checkId: string) => {
     (choice) => choice.length > 0,
   );
   const query = useEntryImportReviewQuery({ checkId, choices });
+  const readAgain = useReadReviewAgain({ checkId, choices });
   const { data, failure, retry } = useKeptRead(query);
   const review = data?.review;
 
@@ -59,6 +60,8 @@ export const useEntryCheck = (checkId: string) => {
     answer: data,
     failure,
     retry,
+    /** After a refusal as out of date: the page then shows what the file makes now. */
+    readAgain,
     isWeighing,
     merges,
     chooseMerge,

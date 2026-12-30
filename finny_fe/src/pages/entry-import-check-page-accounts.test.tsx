@@ -6,7 +6,7 @@ import {
   EEntrySide,
   EPermissionAction,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -288,6 +288,50 @@ describe('EntryImportCheckPage "Tài khoản trong tệp" (UC 4.17 bước 3; Fi
     await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/entry-imports'));
   });
 
+  it('asks also over a check that could not be made again, and keeps the choices', async () => {
+    const { asked, router } = await renderCheck();
+    let isDown = true;
+    server.use(
+      http.post<never, IEntryImportChoices>(
+        '*/entry-imports/checks/:id/review',
+        async ({ request }) => {
+          const choices = await request.json();
+          asked.push(choices);
+          return isDown
+            ? HttpResponse.json({ code: 'INTERNAL' }, { status: 500 })
+            : HttpResponse.json({ entryImportId: null, review: weigh(choices) });
+        },
+      ),
+    );
+    await choose('Tài khoản Finny của 6422', '6427');
+    const retry = await screen.findByRole('button', { name: 'Thử lại' });
+
+    await act(async () => router.navigate('/ledger/entry-imports'));
+    await answerLeaveQuestion('Ở lại');
+    isDown = false;
+    await userEvent.click(retry);
+
+    await waitFor(() =>
+      expect(box('Tài khoản Finny của 6422')).toHaveValue('6427 · Chi phí dịch vụ mua ngoài'),
+    );
+    expect(router.state.location.pathname).toBe('/ledger/entry-imports/checks/eic-1');
+  });
+
+  it('puts a row back with its line once the line goes where the row did', async () => {
+    const { asked, card } = await renderCheck();
+    await choose('Tài khoản Finny của 6422', '6427');
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Chọn riêng từng dòng của 6422' }),
+    );
+    await choose('Tài khoản Finny của dòng 3, bên Nợ', '6428');
+    await waitFor(() => expect(card).toHaveTextContent('1 dòng chọn riêng'));
+
+    await choose('Tài khoản Finny của 6422', '6428');
+
+    await waitFor(() => expect(asked.at(-1)?.rows).toEqual([]));
+    expect(card).not.toHaveTextContent('dòng chọn riêng');
+  });
+
   it('leaves at once a check nothing was chosen on', async () => {
     const { router } = await renderCheck();
 
@@ -357,6 +401,11 @@ describe('EntryImportCheckPage "Tài khoản trong tệp" (UC 4.17 bước 3; Fi
     expect(linesOf(card)).toEqual([
       '1121Dòng 5 của tệp: tài khoản Nợ và tài khoản Có cùng là 1121. Hãy chọn lại một trong hai tài khoản1Bên NợBên CóCần chọn lại',
       'Để trốngDòng 6 của tệp: tài khoản MISA cũ bên Có để trống. Hãy chọn tài khoản Finny1Chưa có tài khoản Finny',
+    ]);
+    // Each kind of line is told apart, by the mark it has.
+    expect(screen.getAllByRole('status').map((notice) => notice.textContent)).toEqual([
+      '1 tài khoản trong tệp chưa có tài khoản FinnyChọn tài khoản Finny cho các dòng có nhãn Chưa có tài khoản Finny rồi bấm Lập bút toán Nháp',
+      '1 dòng của tệp có tài khoản Nợ và tài khoản Có trùng nhauChọn lại một trong hai tài khoản ở các dòng có nhãn Cần chọn lại rồi bấm Lập bút toán Nháp',
     ]);
 
     await choose('Tài khoản Finny của dòng 5, bên Nợ', '1111');

@@ -13,6 +13,7 @@ import type { TEntryCheck } from '../use-entry-check';
 
 interface IEntryDuplicateChoiceProps extends Pick<TEntryCheck, 'merges' | 'chooseMerge'> {
   duplicate: IEntryImportDuplicate;
+  isDisabled: boolean;
 }
 
 /** One draft is "đó"; several are told apart by their day and their total. */
@@ -37,6 +38,7 @@ export const EntryDuplicateChoice = ({
   duplicate,
   merges,
   chooseMerge,
+  isDisabled,
 }: IEntryDuplicateChoiceProps) => {
   const { t } = useTranslation('entryImport');
   const name = useId();
@@ -47,7 +49,7 @@ export const EntryDuplicateChoice = ({
     draft.documentDate !== documentDate || draft.postingDate !== postingDate;
 
   return (
-    <fieldset className={styles.choice}>
+    <fieldset className={styles.choice} disabled={isDisabled}>
       <legend className={cn(styles.legend, 'mindra-text-sm-medium')}>
         {t('duplicate.document', { documentNumber, rowNo })}
       </legend>

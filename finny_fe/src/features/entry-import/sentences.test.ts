@@ -446,6 +446,13 @@ describe('composeAskSentence', () => {
     );
   });
 
+  it('names only the rows nobody chose for yet (1426-q2)', () => {
+    const account = { id: 'a-6427', code: '6427', name: 'Chi phí dịch vụ mua ngoài' };
+    const rows = [rowOf(2), { ...rowOf(3), account }, rowOf(4)];
+
+    expect(composeAskSentence(line({ rows }), t)).toMatch(/^Dòng 2, 4 của tệp: /);
+  });
+
   it('has nothing to say of an account the lookup table answers', () => {
     expect(composeAskSentence(line({ ask: null }), t)).toBeNull();
   });

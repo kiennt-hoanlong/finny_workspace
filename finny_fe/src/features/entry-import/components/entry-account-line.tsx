@@ -21,6 +21,8 @@ import { EntryAccountPicker } from './entry-account-picker';
 import { EntryAccountRows } from './entry-account-rows';
 import styles from './entry-check-accounts.module.css';
 
+import type { ICodedRef } from '@finny/shared';
+
 import type { IAccountLine } from '../account-lines';
 import type { TEntryCheck } from '../use-entry-check';
 
@@ -43,12 +45,19 @@ const LinePickers = ({ line, isDisabled, chooseAccount }: IEntryAccountLineProps
   const { t } = useTranslation('entryImport');
   const { place, code, account, rows } = line;
   if (place) {
+    const chooseForLine = (chosen: ICodedRef): void => {
+      chooseAccount(place, chosen);
+      // A row that has it already goes with the others from now on, as one given it by itself does.
+      rows
+        .filter((row) => row.account?.id === chosen.id)
+        .forEach(({ rowNo, side }) => chooseAccount({ rowNo, side }, null));
+    };
     return (
       <EntryAccountPicker
         account={account}
         isDisabled={isDisabled}
         label={t('accounts.ofLine', { code })}
-        onChoose={(chosen) => chooseAccount(place, chosen)}
+        onChoose={chooseForLine}
       />
     );
   }

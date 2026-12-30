@@ -1,7 +1,12 @@
 import { EEntryImportAskCode, EEntrySide } from '@finny/shared';
 
 import { NO_ACCOUNT_CHOICES, toAccountInput, withChoice } from './account-choices';
-import { composeAccountLines, countChosenApart, withPendingChoices } from './account-lines';
+import {
+  composeAccountLines,
+  countChosenApart,
+  listOpenRows,
+  withPendingChoices,
+} from './account-lines';
 
 import type { ICodedRef, IEntryImportAccountAsk, IEntryImportAskRow } from '@finny/shared';
 
@@ -94,8 +99,13 @@ describe('withPendingChoices', () => {
     const one = withChoice(NO_ACCOUNT_CHOICES, { rowNo: 2, side: Debit }, ref('6427'));
     const both = withChoice(one, { rowNo: 3, side: Debit }, ref('6428'));
 
-    expect(withPendingChoices(open, one).isAnswered).toBe(false);
-    expect(withPendingChoices(open, both).isAnswered).toBe(true);
+    const [started, done] = [withPendingChoices(open, one), withPendingChoices(open, both)];
+
+    expect([started.isAnswered, done.isAnswered]).toEqual([false, true]);
+    // Of a line without an account for all its rows, those chosen for by themselves are told.
+    expect([countChosenApart(started), countChosenApart(done)]).toEqual([1, 2]);
+    expect(listOpenRows(started).map(({ rowNo }) => rowNo)).toEqual([3]);
+    expect(listOpenRows(done)).toEqual([]);
   });
 
   it('counts the rows that go elsewhere, until they are put back with the others (1426-q2)', () => {

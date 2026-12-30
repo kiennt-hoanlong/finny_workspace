@@ -50,33 +50,35 @@ export const EntryCheckAccounts = ({
         note={t('accounts.count', countOf(accountLines.length))}
         title={t('accounts.title')}
       >
-        <DataGrid className={styles.grid}>
-          <GridHead>
-            <GridRow>
-              <GridHeaderCell className={styles.code}>{t('accounts.column.code')}</GridHeaderCell>
-              <GridHeaderCell>{t('accounts.column.name')}</GridHeaderCell>
-              <GridHeaderCell className={styles.rows} type="number">
-                {t('accounts.column.rows')}
-              </GridHeaderCell>
-              <GridHeaderCell className={styles.account}>
-                {t('accounts.column.account')}
-              </GridHeaderCell>
-              <GridHeaderCell className={styles.status}>
-                {t('accounts.column.status')}
-              </GridHeaderCell>
-            </GridRow>
-          </GridHead>
-          <GridBody>
-            {items.map((line) => (
-              <EntryAccountLine
-                key={line.key}
-                chooseAccount={chooseAccount}
-                isDisabled={isDisabled}
-                line={line}
-              />
-            ))}
-          </GridBody>
-        </DataGrid>
+        <div className={styles.scroll}>
+          <DataGrid className={styles.grid}>
+            <GridHead>
+              <GridRow>
+                <GridHeaderCell className={styles.code}>{t('accounts.column.code')}</GridHeaderCell>
+                <GridHeaderCell>{t('accounts.column.name')}</GridHeaderCell>
+                <GridHeaderCell className={styles.rows} type="number">
+                  {t('accounts.column.rows')}
+                </GridHeaderCell>
+                <GridHeaderCell className={styles.account}>
+                  {t('accounts.column.account')}
+                </GridHeaderCell>
+                <GridHeaderCell className={styles.status}>
+                  {t('accounts.column.status')}
+                </GridHeaderCell>
+              </GridRow>
+            </GridHead>
+            <GridBody>
+              {items.map((line) => (
+                <EntryAccountLine
+                  key={line.key}
+                  chooseAccount={chooseAccount}
+                  isDisabled={isDisabled}
+                  line={line}
+                />
+              ))}
+            </GridBody>
+          </DataGrid>
+        </div>
       </EntrySectionCard>
       {meta.totalPages > 1 ? <BookPager meta={meta} onPageChange={setPage} /> : null}
       <div className={cn(styles.save, 'mindra-text-sm-regular')}>
