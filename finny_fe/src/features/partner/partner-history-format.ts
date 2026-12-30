@@ -89,12 +89,24 @@ const formatValue = (
   return t(value ? 'detail.yes' : 'detail.no');
 };
 
+/** The name of a field; one of the settings of a company says which, "… tại Mindra". */
+const formatField = (
+  field: EPartnerHistoryField,
+  companyName: string | null,
+  t: TTranslate,
+): string => {
+  const label = t(FIELD_LABELS[field]);
+  return companyName === null
+    ? label
+    : t('history.fieldAt', { field: label, company: companyName });
+};
+
 /**
  * The record of the page a change was on: "Tài khoản ngân hàng 0011004567890", "Tên gọi khác: Cty An
  * Phú", "Tệp đính kèm: GiayPhepKD-MinhAn.pdf", "Thiết lập theo pháp nhân tại Mindra". `null` for the
  * partner itself.
  */
-export const formatHistorySubject = (
+const formatHistorySubject = (
   { subject, subjectName, companyName }: IPartnerHistoryEntry,
   t: TTranslate,
 ): string | null =>
@@ -137,15 +149,12 @@ const formatChanges = (
 ): string =>
   changes
     .map(({ field, before, after }) => {
-      const label = t(FIELD_LABELS[field]);
+      const label = formatField(field, companyName, t);
       if (field === EPartnerHistoryField.OldCode) {
         return t('history.dropped', { field: label, value: before });
       }
       return t('history.change', {
-        field:
-          companyName === null
-            ? label
-            : t('history.fieldAt', { field: label, company: companyName }),
+        field: label,
         before: formatValue(field, before, t('history.empty'), t),
         after: formatValue(field, after, t('history.empty'), t),
       });
@@ -186,14 +195,25 @@ export interface IPartnerHistoryComparison {
   after: string;
 }
 
+/**
+ * What the table of a change is about, under its title: the record, as "Thêm" alone would not say
+ * what was added. The fields of a setting name its company already (Figma 3427:693444), unless their
+ * values are hidden from the user.
+ */
+export const formatComparedRecord = (entry: IPartnerHistoryEntry, t: TTranslate): string | null =>
+  entry.subject === EPartnerHistorySubject.CompanySetting && entry.changes !== null
+    ? null
+    : formatHistorySubject(entry, t);
+
 /** The fields of a change, before and after (UC 4.3 step 3): "—" where there is no value. */
 export const formatHistoryComparison = (
+  { companyName }: Pick<IPartnerHistoryEntry, 'companyName'>,
   changes: readonly IPartnerHistoryChange[],
   t: TTranslate,
 ): IPartnerHistoryComparison[] =>
   changes.map(({ field, before, after }) => ({
     field,
-    label: t(FIELD_LABELS[field]),
+    label: formatField(field, companyName, t),
     before: formatValue(field, before, t('companySetting.none'), t),
     after: formatValue(field, after, t('companySetting.none'), t),
   }));

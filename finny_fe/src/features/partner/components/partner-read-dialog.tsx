@@ -22,8 +22,8 @@ interface IPartnerReadDialogProps {
 }
 
 /**
- * A dialog of the partner page that is only read (Figma 3426:1090778): its title over a rule, what it
- * shows, which scrolls when it is long, and "Đóng".
+ * A dialog of the partner page that is only read (Figma 3426:1090778, 3427:693444): its title over a
+ * rule, what it shows, which scrolls when it is long, and "Đóng".
  */
 export const PartnerReadDialog = ({
   title,

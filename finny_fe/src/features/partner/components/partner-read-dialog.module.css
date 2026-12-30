@@ -1,5 +1,6 @@
-/* A dialog that is only read (Figma 3426:1090778): 760px wide. The rule under the title runs edge to
-   edge, so the header, the content and the button carry the padding instead of the dialog. */
+/* A dialog that is only read (Figma 3426:1090778, 3427:693444): 760px wide. The rule under the title
+   runs edge to edge, so the header, the content and the button carry the padding instead of the
+   dialog. */
 dialog.dialog {
   max-width: 47.5rem;
   padding: 0;

@@ -168,7 +168,7 @@ describe('PartnerMergeHistoryCard (UC 4.3 step 6, Figma 3426:1085199)', () => {
     renderCard();
 
     const card = await screen.findByRole('region', { name: TITLE });
-    await userEvent.click(within(card).getByRole('button', { name: 'Thử lại' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Tải lại' }));
 
     expect(await within(card).findByRole('link', { name: 'DT00131' })).toBeInTheDocument();
   });
@@ -352,7 +352,7 @@ describe('"Xem bản chụp" (UC 4.3 step 6, QT-14 e; Figma 3426:1090778)', () =
     await userEvent.click(await screen.findByRole('button', { name: OPEN }));
     const dialog = within(screen.getByRole('dialog', { name: SNAPSHOT }));
 
-    await userEvent.click(await dialog.findByRole('button', { name: 'Thử lại' }));
+    await userEvent.click(await dialog.findByRole('button', { name: 'Tải lại' }));
 
     expect(await dialog.findByRole('region', { name: 'Dữ liệu DT00131 lúc gộp' })).toBeVisible();
   });

@@ -12,8 +12,8 @@ import { createI18n } from '@/i18n';
 import { composePartnerHistoryChange, composePartnerHistoryEntry } from '@/test-utils';
 
 import {
+  formatComparedRecord,
   formatHistoryComparison,
-  formatHistorySubject,
   formatHistorySummary,
 } from './partner-history-format';
 
@@ -173,25 +173,43 @@ describe('formatHistorySummary', () => {
   });
 });
 
-describe('formatHistorySubject', () => {
+describe('formatComparedRecord', () => {
+  const nameRecord = (overrides: Partial<IPartnerHistoryEntry> = {}): string | null =>
+    formatComparedRecord(composePartnerHistoryEntry(overrides), t);
+
   it('names the record of the page a change was on, and none for the partner itself', () => {
-    expect(formatHistorySubject(composePartnerHistoryEntry(), t)).toBeNull();
-    expect(
-      formatHistorySubject(
-        composePartnerHistoryEntry({ subject: CompanySetting, companyName: 'Mindra' }),
-        t,
-      ),
-    ).toBe('Thiết lập theo pháp nhân tại Mindra');
-    // The log no longer has the number of an account deleted long ago.
-    expect(formatHistorySubject(composePartnerHistoryEntry({ subject: BankAccount }), t)).toBe(
-      'Tài khoản ngân hàng',
+    expect(nameRecord()).toBeNull();
+    expect(nameRecord({ subject: Alias, subjectName: 'Cty An Phú' })).toBe(
+      'Tên gọi khác: Cty An Phú',
     );
+    // The log no longer has the number of an account deleted long ago.
+    expect(nameRecord({ subject: BankAccount })).toBe('Tài khoản ngân hàng');
+  });
+
+  it('leaves the company of a setting to its fields, unless their values are hidden', () => {
+    const setting = { subject: CompanySetting, companyName: 'Mindra' };
+
+    expect(nameRecord({ ...setting, changes: [] })).toBeNull();
+    expect(nameRecord({ ...setting, changes: null })).toBe('Thiết lập theo pháp nhân tại Mindra');
   });
 });
 
 describe('formatHistoryComparison', () => {
+  const ofPartner = { companyName: null };
+
+  it('says at which company a field of a setting is (Figma 3427:693444)', () => {
+    const [line] = formatHistoryComparison(
+      { companyName: 'Mindra' },
+      [change(EPartnerHistoryField.PayableCreditDays, '30', '45')],
+      t,
+    );
+
+    expect(line?.label).toBe('Số ngày được nợ phải trả tại Mindra');
+  });
+
   it('gives a line per field, "—" for the side that is empty', () => {
     const lines = formatHistoryComparison(
+      ofPartner,
       [
         change(EPartnerHistoryField.Phone, null, '0243 110 4010'),
         change(EPartnerHistoryField.IsDefault, true, false),
@@ -207,6 +225,7 @@ describe('formatHistoryComparison', () => {
 
   it('has a name for every field the API may send', () => {
     const lines = formatHistoryComparison(
+      ofPartner,
       Object.values(EPartnerHistoryField).map((field) => change(field, null, null)),
       t,
     );
