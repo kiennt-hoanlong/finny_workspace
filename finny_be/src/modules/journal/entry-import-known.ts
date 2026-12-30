@@ -2,8 +2,7 @@ import { EJournalEntryKind, EJournalEntryOrigin, EJournalEntryStatus } from '@fi
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
 import { IEntryImportKnownEntry, TEntryImportKnownEntries } from './entry-import-duplicate.rules';
-import { PAYABLE_TO_EMPLOYEES } from './journal-payroll.rules';
-import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
+import { PAYROLL_LINES } from './ledger-lines.service';
 
 type TTx = Prisma.TransactionClient;
 
@@ -22,18 +21,10 @@ const KNOWN_SELECT = {
 
 type TKnownRow = Prisma.JournalEntryGetPayload<{ select: typeof KNOWN_SELECT }>;
 
-/** The lines about pay (QT-59 d), as `isPayrollLine` has them for entries not of a payroll import. */
-export const PAYROLL_LINE_WHERE = {
-  OR: [
-    { account: { code: { startsWith: PAYABLE_TO_EMPLOYEES } } },
-    { expenseItem: { code: PAYROLL_EXPENSE_ITEM_CODE } },
-  ],
-} satisfies Prisma.JournalEntryLineWhereInput;
-
 /** The entries with a line about pay. */
 export const findPayrollIds = async (db: TTx, ids: readonly string[]): Promise<Set<string>> => {
   const lines = await db.journalEntryLine.findMany({
-    where: { journalEntryId: { in: [...ids] }, ...PAYROLL_LINE_WHERE },
+    where: { journalEntryId: { in: [...ids] }, ...PAYROLL_LINES },
     distinct: ['journalEntryId'],
     select: { journalEntryId: true },
   });
@@ -46,7 +37,7 @@ export const findPayrollLineIds = async (
   entryIds: readonly string[],
 ): Promise<Set<string>> => {
   const lines = await db.journalEntryLine.findMany({
-    where: { journalEntryId: { in: [...entryIds] }, ...PAYROLL_LINE_WHERE },
+    where: { journalEntryId: { in: [...entryIds] }, ...PAYROLL_LINES },
     select: { id: true },
   });
   return new Set(lines.map(({ id }) => id));

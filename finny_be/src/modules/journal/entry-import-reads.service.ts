@@ -14,7 +14,7 @@ import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
-import { ENTRIES_WITH_ROWS_OF, findPayrollIds, PAYROLL_LINE_WHERE } from './entry-import-known';
+import { ENTRIES_WITH_ROWS_OF, findPayrollIds } from './entry-import-known';
 import { EntryImportPayrollService } from './entry-import-payroll.service';
 import { readMergedDocuments, readSkippedDocuments } from './entry-import-saved.rules';
 import { EntryImportStateService } from './entry-import-state.service';
@@ -34,6 +34,7 @@ import {
   toMergeTargetView,
 } from './entry-import.view';
 import { JournalAccessService, seesPayroll } from './journal-access.service';
+import { PAYROLL_LINES } from './ledger-lines.service';
 
 type TTx = Prisma.TransactionClient;
 
@@ -240,7 +241,7 @@ export class EntryImportReadsService {
   private async hasPayLine(entryImportId: string): Promise<boolean> {
     const line = await this.prisma.journalEntryLine.findFirst({
       where: {
-        AND: [{ OR: [{ entryImportId }, { journalEntry: { entryImportId } }] }, PAYROLL_LINE_WHERE],
+        AND: [{ OR: [{ entryImportId }, { journalEntry: { entryImportId } }] }, PAYROLL_LINES],
       },
       select: { id: true },
     });

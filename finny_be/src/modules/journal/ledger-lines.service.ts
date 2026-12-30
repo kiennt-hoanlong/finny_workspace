@@ -60,7 +60,7 @@ const PAY_ACCOUNT = { account: { code: { startsWith: PAYABLE_TO_EMPLOYEES } } };
 const PAY_ITEM = { expenseItem: { code: PAYROLL_EXPENSE_ITEM_CODE } };
 
 /** `isPayrollLine` as a condition (QT-59 d), on the lines of each version. */
-const PAYROLL_LINES: TLineWhere = {
+export const PAYROLL_LINES: TLineWhere = {
   OR: [{ journalEntry: PAYROLL_IMPORT }, PAY_ACCOUNT, PAY_ITEM],
 };
 const MISA_PAYROLL_LINES: TMisaLineWhere = {

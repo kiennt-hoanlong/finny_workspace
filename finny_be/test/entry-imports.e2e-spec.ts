@@ -835,8 +835,20 @@ describe('Entry imports: the check of a file (e2e)', () => {
       expect((await check([PC00001])).duplicates).toEqual([]);
     });
 
-    it('hides the total of a draft about pay from who may not see any (QT-59 d)', async () => {
-      await typeByHand({}, '3341');
+    it.each([
+      ['on 334', () => typeByHand({}, '3341')],
+      [
+        'made from the pay of a month, whatever its lines say since',
+        async () => {
+          const [draft, source] = [await typeByHand(), await typeByHand({ documentNumber: 'PC9' })];
+          await app.prisma.journalEntry.update({
+            where: { id: draft.id },
+            data: { copiedFromEntryId: source.id, payrollSourceMonth: new Date('2025-07-01') },
+          });
+        },
+      ],
+    ])('hides the total of a draft %s from who may not see pay (QT-59 d)', async (_case, type) => {
+      await type();
       const cashier = await openCashier([View, Create]);
       const checkId = await openCheck([PC00001], entryImportApi(app, cashier));
 
