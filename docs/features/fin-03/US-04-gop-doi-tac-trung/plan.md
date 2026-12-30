@@ -17,6 +17,7 @@
 | 13 | Theo đặc tả v0.4.0 (TASK-1298): máy chủ so mã xác nhận không phân biệt hoa thường; dòng nhắc bút toán đã ghi sổ, câu 1d, hai câu của danh sách trống; bấm lại "Thêm đề xuất" sau khi mất trả lời; người rời trang khi đang gộp vẫn nghe kết quả; lỗi hiện ngay, gộp xong mà mất trả lời thì vẫn ra kết quả | R04, R11, R14, H11, E06, E17 đến E20 | `partner-merge.rules.ts`, `finny_fe/src/features/partner/format.ts` (`formatPartnerMergeOutcome`, `getPartnerMergeErrorText`), `use-partner-merge-suggest-creation.ts`, `use-partner-merge-decision.ts`, `partner.json` của mọi ngôn ngữ |
 | 14 | Sổ và báo cáo sau khi gộp (QT-13.4 b, QT-13.5; phép quy đổi của TASK-1305, ca nghiệm thu phía FIN-03 ở TASK-1300) | E21, E22 | `finny_be/src/modules/journal/partner-merge-scope.service.ts`, `partner-merge-scope.rules.ts` |
 | 15 | Danh sách đề xuất gộp theo 4.1 bước 7 (TASK-1297): ô tìm, thứ tự theo trạng thái, "Đã xác nhận", chữ cột Căn cứ | H10, H16, E19, E23 | `finny_be/src/modules/partners/partner-merge-suggestions.service.ts`, `partner-search.service.ts` (`findMergeSuggestionIds`), `partner-merge-suggestion.view.ts`; `finny_fe/src/features/partner/merge-search-params.ts`, `format.ts`, `components/partner-merge-suggestion-toolbar.tsx`, `partner-search-box.tsx` |
+| 16 | Khách lẻ không gộp được, 1e (TASK-1297) | E24 | `finny_be/src/modules/partners/partner-merge-suggestions.service.ts`; `finny_fe/src/features/partner/components/partner-merge-picker.tsx` |
 
 ## Quyết định kỹ thuật
 

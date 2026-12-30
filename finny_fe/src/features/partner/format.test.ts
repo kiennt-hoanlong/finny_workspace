@@ -396,6 +396,13 @@ describe('getPartnerMergeErrorText', () => {
   });
 
   it.each([
+    [EApiErrorCode.PartnerMergeSamePartner, 'partner:merge.suggest.samePartner'],
+    [EApiErrorCode.PartnerIsWalkIn, 'partner:merge.suggest.walkIn'],
+  ])('words %s in the terms of UC 4.9 when a pair is refused (1a, 1e)', (code, key) => {
+    expect(getPartnerMergeErrorText(refusal(code), 'create').key).toBe(key);
+  });
+
+  it.each([
     // MSG-CHUNG-04: the second of two people who decide the same pair.
     [EApiErrorCode.PartnerMergeSuggestionDecided, 'common:error.doneBySomeoneElse'],
     [EApiErrorCode.PartnerMerged, 'common:error.changedSinceRead'],

@@ -1,4 +1,4 @@
-import { EPartnerKind, PARTNER_CODE_MAX_LENGTH } from '@finny/shared';
+import { EPartnerKind, EPartnerSource, PARTNER_CODE_MAX_LENGTH } from '@finny/shared';
 
 import { CODE_TAKEN, findMessageField, getCodeToCheck, keepFirstStep } from './partner-form-errors';
 import { editPartnerFormSchema, partnerFormSchema } from './schemas';
@@ -105,6 +105,7 @@ describe('keepFirstStep', () => {
     const inBooks = editPartnerFormSchema(
       {
         name: VALUES.name,
+        source: EPartnerSource.Manual,
         kind: EPartnerKind.Organization,
         isForeign: false,
         taxCode: '0101234567',

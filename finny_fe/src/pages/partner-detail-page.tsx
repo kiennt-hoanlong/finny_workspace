@@ -49,7 +49,7 @@ interface IPartnerDetailProps extends IPartnerDetailPageProps {
  */
 const PartnerDetail = ({ partner, asked }: IPartnerDetailProps) => {
   const changeCode = usePartnerCodeChangeAction(partner, asked === 'changeCode');
-  const suggestMerge = usePartnerMergeSuggestAction();
+  const suggestMerge = usePartnerMergeSuggestAction(partner);
   const status = usePartnerStatusAction(partner, asked === 'deactivate');
   const deletion = usePartnerDeleteAction(partner, asked === 'delete');
   const reveal = usePartnerNumberReveal(partner);

@@ -390,6 +390,11 @@ export const EApiErrorCode = {
    * company.
    */
   PartnerIsProjectCustomer: 'PARTNER_IS_PROJECT_CUSTOMER',
+  /**
+   * "Khách lẻ", which every company shares, is neither deleted nor merged (QT-37 b; UC 4.8 3d,
+   * 4.9 1e).
+   */
+  PartnerIsWalkIn: 'PARTNER_IS_WALK_IN',
   /** A merge suggestion pairs a partner with itself (UC 4.9 1a). */
   PartnerMergeSamePartner: 'PARTNER_MERGE_SAME_PARTNER',
   /** The two partners differ in "Công ty trong nhóm": they cannot be merged (QT-13.1 b). */

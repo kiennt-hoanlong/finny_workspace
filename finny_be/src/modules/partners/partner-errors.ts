@@ -100,6 +100,14 @@ export const partnerGroupHasPartnersError = (partnerCount: number): AppException
     { mentions: [String(partnerCount)] },
   );
 
+/** QT-37 b (UC 4.8 3d, 4.9 1e): "Khách lẻ" is neither deleted nor merged. */
+export const partnerIsWalkInError = (): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerIsWalkIn,
+    '"Khách lẻ" is shared by every company: it is neither deleted nor merged',
+  );
+
 /** UC 4.8 3a: a partner that entries name is only stopped. */
 export const partnerHasEntriesError = (entryCount: number): AppException =>
   new AppException(

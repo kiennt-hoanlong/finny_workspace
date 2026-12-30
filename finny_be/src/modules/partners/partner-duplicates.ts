@@ -8,7 +8,7 @@ import {
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { toEmailKey, toPhoneKey } from './partner-match.rules';
-import { LIVE_PARTNER } from './partner-scope';
+import { MATCHED_PARTNER } from './partner-scope';
 
 /** What QT-21 compares of a partner being typed in: on the form, or in a row of an import. */
 export interface IDuplicateProbe {
@@ -63,7 +63,7 @@ export class PartnerNameIndex {
   static async load(db: Prisma.TransactionClient): Promise<PartnerNameIndex> {
     const index = new PartnerNameIndex();
     const partners = await db.partner.findMany({
-      where: LIVE_PARTNER,
+      where: MATCHED_PARTNER,
       select: { id: true, name: true },
     });
     const aliases = await db.partnerAlias.findMany({ select: { partnerId: true, name: true } });
@@ -184,9 +184,10 @@ export const findDuplicateSuggestions = async (
     return [];
   }
 
-  // A deleted partner is no duplicate: a partner like it is suggested again (UC 4.8 step 4).
+  // A deleted partner is no duplicate: a partner like it is suggested again (UC 4.8 step 4). Nor is
+  // "Khách lẻ" (QT-37 e).
   const matched = await tx.partner.findMany({
-    where: { id: { in: [...signalsByPartner.keys()] }, ...LIVE_PARTNER },
+    where: { id: { in: [...signalsByPartner.keys()] }, ...MATCHED_PARTNER },
     select: { id: true, mergedIntoId: true },
     orderBy: { code: 'asc' },
   });

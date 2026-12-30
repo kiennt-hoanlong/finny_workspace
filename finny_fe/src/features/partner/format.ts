@@ -143,6 +143,7 @@ export type TPartnerMergeCommand = 'create' | 'confirm' | 'reject';
 /** What to tell the user about a merge command that failed. */
 export type TPartnerMergeErrorKey =
   | 'partner:merge.suggest.samePartner'
+  | 'partner:merge.suggest.walkIn'
   | 'partner:merge.confirm.codeMismatch'
   | 'partner:merge.confirm.verificationRequired'
   | 'partner:merge.confirm.blocked'
@@ -172,13 +173,14 @@ export const isMergeChangedByOthers = (error: unknown): boolean =>
   isApiError(error) && error.code in CHANGED_BY_OTHERS;
 
 /**
- * The rules of UC 4.9 the server checks a command against, in the words of exceptions 1a and 2c
- * to 3c. A pair a user puts together may be one partner twice (1a).
+ * The rules of UC 4.9 the server checks a command against, in the words of exceptions 1a, 1e and 2c
+ * to 3c. A pair a user puts together may be one partner twice (1a), or hold "Khách lẻ" (1e).
  */
 const MERGE_ERROR_BY_COMMAND: Record<TPartnerMergeCommand, TPartnerMergeErrorKeyByCode> = {
   create: {
     ...CHANGED_BY_OTHERS,
     [EApiErrorCode.PartnerMergeSamePartner]: 'partner:merge.suggest.samePartner',
+    [EApiErrorCode.PartnerIsWalkIn]: 'partner:merge.suggest.walkIn',
   },
   confirm: {
     ...CHANGED_BY_OTHERS,

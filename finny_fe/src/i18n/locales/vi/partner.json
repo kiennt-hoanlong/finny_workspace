@@ -149,7 +149,8 @@
   "source": {
     "MANUAL": "Nhập tay",
     "EXCEL": "Nhập Excel",
-    "QUICK_CREATE": "Tạo nhanh"
+    "QUICK_CREATE": "Tạo nhanh",
+    "SEEDED": "Nạp sẵn"
   },
   "field": {
     "code": "Mã đối tác",
@@ -507,7 +508,9 @@
       "used": "Đối tác đã được dùng nên không xóa được",
       "projectCustomer": "Đối tác đang là khách hàng của dự án nên không xóa được",
       "inMerge": "Đối tác đã tham gia một lần gộp đã xác nhận nên không xóa được",
-      "hint": "Hãy ngừng dùng đối tác này"
+      "walkIn": "Khách lẻ là đối tác dùng chung nên không xóa được",
+      "hint": "Hãy ngừng dùng đối tác này",
+      "walkInHint": "Hãy ngừng dùng nếu không cần"
     },
     "infoTitle": "Thông tin chung",
     "reveal": "Hiện",
@@ -795,6 +798,7 @@
       "taxCodeValue": "Mã số thuế {{value}}",
       "partnerRequired": "Chưa chọn Đối tác thứ hai. Hãy chọn Đối tác thứ hai",
       "samePartner": "Hai đối tác trùng nhau. Hãy chọn một đối tác khác",
+      "walkIn": "Khách lẻ là đối tác dùng chung nên không gộp được. Hãy chọn đối tác khác",
       "submit": "Thêm đề xuất"
     },
     "existing": {

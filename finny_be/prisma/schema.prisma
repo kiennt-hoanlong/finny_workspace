@@ -895,6 +895,8 @@ enum PartnerSource {
   EXCEL
   /// "Tạo nhanh": created from the partner picker of a voucher (UC 4.4).
   QUICK_CREATE
+  /// "Nạp sẵn": it came with Finny, as only "Khách lẻ" did (QT-37).
+  SEEDED
 }
 
 /// A customer or a supplier. One directory, shared by every company: no company column here.
@@ -950,10 +952,11 @@ model Partner {
   mergedInto   Partner?  @relation("PartnerMergedInto", fields: [mergedIntoId], references: [id], onDelete: Restrict)
   mergedFrom   Partner[] @relation("PartnerMergedInto")
 
-  createdById String
-  createdBy   User     @relation("PartnerCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedById String
-  updatedBy   User     @relation("PartnerUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  /// Null for the partner that came with Finny (SEEDED); `updatedBy` too until someone edits it.
+  createdById String?
+  createdBy   User?    @relation("PartnerCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById String?
+  updatedBy   User?    @relation("PartnerUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

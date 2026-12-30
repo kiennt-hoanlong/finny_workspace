@@ -62,6 +62,8 @@ export const EPartnerSource = {
   Excel: 'EXCEL',
   /** "Tạo nhanh": created from the partner picker of a voucher (UC 4.4). */
   QuickCreate: 'QUICK_CREATE',
+  /** "Nạp sẵn": it came with Finny. Only "Khách lẻ" did (QT-37): `isWalkInPartner`. */
+  Seeded: 'SEEDED',
 } as const;
 
 export type EPartnerSource = (typeof EPartnerSource)[keyof typeof EPartnerSource];
@@ -160,6 +162,14 @@ export interface IPartnerRoleHold extends IApiErrorDetail {
  * Nobody is asked to give it another role (QT-37 e).
  */
 export const WALK_IN_PARTNER_CODE = 'KHACH-LE';
+export const WALK_IN_PARTNER_NAME = 'Khách lẻ';
+
+/**
+ * QT-37 b, e: "Khách lẻ" is neither merged nor deleted, and is no duplicate of anyone. Its tax code
+ * is not checked (QT-04 d). Told by its source, which nothing changes.
+ */
+export const isWalkInPartner = ({ source }: { source: EPartnerSource }): boolean =>
+  source === EPartnerSource.Seeded;
 
 /** Groups one partner can be in. */
 export const PARTNER_GROUPS_MAX = 20;

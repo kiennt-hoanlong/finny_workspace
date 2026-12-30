@@ -19,6 +19,7 @@ import {
   IPartnerExportRow,
   IPartnerRevealedNumbers,
   IPartnerSaveMergeSuggestion,
+  isWalkInPartner,
   normalizePartnerNameKey,
   PARTNER_EXPORT_MAX_ROWS,
   PARTNER_UPDATE_REASON_MAX_LENGTH,
@@ -71,6 +72,7 @@ import {
   partnerInactiveError,
   partnerInConfirmedMergeError,
   partnerIsProjectCustomerError,
+  partnerIsWalkInError,
   partnerOldCodeKeptError,
 } from './partner-errors';
 import { carriesName } from './partner-match.rules';
@@ -175,6 +177,7 @@ const EDIT_SELECT = {
   name: true,
   shortName: true,
   kind: true,
+  source: true,
   isCustomer: true,
   isSupplier: true,
   isForeign: true,
@@ -199,6 +202,7 @@ const DELETION_SELECT = {
   shortName: true,
   kind: true,
   status: true,
+  source: true,
   isCustomer: true,
   isSupplier: true,
   isForeign: true,
@@ -678,7 +682,11 @@ export class PartnersService {
         if (fields.isCustomer !== undefined || fields.isSupplier !== undefined) {
           assertHasRole(next);
         }
-        if ([fields.kind, fields.isForeign, fields.taxCode].some((value) => value !== undefined)) {
+        const hasTaxFields = [fields.kind, fields.isForeign, fields.taxCode].some(
+          (value) => value !== undefined,
+        );
+        // QT-04 d: the tax code of "Khách lẻ" is not checked.
+        if (hasTaxFields && !isWalkInPartner(current)) {
           assertTaxCode(next, current.taxCode === null);
         }
         // UC 4.2 S3a, S3b: the books know the partner by these, so the log keeps why they change
@@ -939,8 +947,9 @@ export class PartnersService {
   }
 
   /**
-   * UC 4.8 steps 3 and 4, QT-12. An entry that names the partner (3a), then a project it is the
-   * customer of (3f), then a confirmed merge (3b) keep it from deletion: the first one is told.
+   * UC 4.8 steps 3 and 4, QT-12. That it is "Khách lẻ" (3d), then an entry that names the partner
+   * (3a), then a project it is the customer of (3f), then a confirmed merge (3b) keep it from
+   * deletion: the first one is told.
    * What goes with it: its bank accounts, its settings at each company, aliases and group
    * memberships (step 3, QT-20 c), and its merge suggestions waiting or rejected, which hold its
    * remembered pairs (QT-12 c). A code change waiting is rejected and its submitter told. The row
@@ -959,6 +968,9 @@ export class PartnersService {
       }
       if (partner.status === EPartnerStatus.Merged) {
         throw await this.versions.mergedPartnerError(tx, id);
+      }
+      if (isWalkInPartner(partner)) {
+        throw partnerIsWalkInError();
       }
       // A draft saved while this runs may still name the partner: posting refuses a deleted one.
       const entryCount = await this.entries.countEntries(tx, id);

@@ -1,5 +1,6 @@
 import {
   EPartnerKind,
+  EPartnerSource,
   PARTNER_CODE_MAX_LENGTH,
   PARTNER_CONTACT_NAME_MAX_LENGTH,
   PARTNER_GROUPS_MAX,
@@ -48,6 +49,7 @@ const VALUES: TPartnerFormValues = {
 /** The partner of `VALUES` as an edit form is filled from it. */
 const SAVED = {
   name: VALUES.name,
+  source: EPartnerSource.Manual,
   kind: EPartnerKind.Organization,
   isForeign: false,
   taxCode: '0101234567',
@@ -64,6 +66,7 @@ const MASKED_INDIVIDUAL: TPartnerFormValues = {
 
 const SAVED_INDIVIDUAL = {
   name: VALUES.name,
+  source: EPartnerSource.Manual,
   kind: EPartnerKind.Individual,
   isForeign: false,
   taxCode: '******5678',
@@ -617,6 +620,16 @@ describe('editPartnerFormSchema', () => {
   it('refuses a masked tax code once changed, and the masked text in a new partner', () => {
     expect(schema.safeParse({ ...person, taxCode: '*****4567' }).success).toBe(false);
     expect(partnerFormSchema.safeParse(person).success).toBe(false);
+  });
+
+  it('checks no tax code of "Khách lẻ" (QT-04 d)', () => {
+    const walkIn = editPartnerFormSchema(
+      { ...SAVED, taxCode: null, source: EPartnerSource.Seeded },
+      false,
+    );
+
+    expect(walkIn.parse({ ...VALUES, taxCode: '' }).taxCode).toBeNull();
+    expect(walkIn.parse({ ...VALUES, taxCode: '123' }).taxCode).toBe('123');
   });
 
   describe('"Lý do" of a partner in the books (UC 4.2 S3a, S3b; QT-26 a, b)', () => {

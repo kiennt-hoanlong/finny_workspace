@@ -195,6 +195,7 @@ describe('PartnerInfoCard: where the partner comes from (UC 4.3 step 1)', () => 
   it.each([
     [EPartnerSource.Manual, 'Nhập tay'],
     [EPartnerSource.QuickCreate, 'Tạo nhanh'],
+    [EPartnerSource.Seeded, 'Nạp sẵn'],
     // Added by an import before Finny kept which one.
     [EPartnerSource.Excel, 'Nhập Excel'],
   ])('says it for the source %s', (source, text) => {

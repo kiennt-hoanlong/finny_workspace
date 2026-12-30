@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
+import { isWalkInPartner, PARTNER_SEARCH_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { getErrorTextWithCode, useDebouncedValue } from '@/lib';
@@ -39,8 +39,8 @@ const toOption = ({ id, code, name }: IPartner): ILookupOption => ({ value: id, 
 /**
  * Field "Đối tác thứ hai" of design 4.9 Bước 2 (Figma 739:109436), and the card of the partner
  * picked under it (739:109450). The server searches (UC 4.1 step 3) once typing pauses, merged
- * partners left out (1b). The page's own partner stays in the list: the form refuses it once
- * picked (1a), and no card shows then.
+ * partners left out (1b), and "Khách lẻ" here (1e). The page's own partner stays in the list: the
+ * form refuses it once picked (1a), and no card shows then.
  */
 export const PartnerMergePicker = ({
   id,
@@ -63,7 +63,7 @@ export const PartnerMergePicker = ({
     isMerged: false,
     limit: PARTNER_PICKER_LIMIT,
   });
-  const results = search.data?.items ?? [];
+  const results = (search.data?.items ?? []).filter((partner) => !isWalkInPartner(partner));
   // Rows of an earlier search do not answer what is typed now.
   const isLoading = search.isPending || search.isPlaceholderData || query !== debounced;
   const resultIds = new Set(results.map((partner) => partner.id));

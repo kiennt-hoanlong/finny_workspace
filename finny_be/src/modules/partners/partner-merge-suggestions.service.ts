@@ -9,6 +9,7 @@ import {
   EPartnerMergeSuggestionStatus,
   EPartnerStatus,
   ICodedRef,
+  isWalkInPartner,
 } from '@finny/shared';
 import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -35,7 +36,7 @@ import {
   PartnerCodeChangeNoticesService,
 } from './partner-code-change-notices.service';
 import { PartnerControlNoticesService } from './partner-control-notices.service';
-import { partnerMergedError } from './partner-errors';
+import { partnerIsWalkInError, partnerMergedError } from './partner-errors';
 import { findSharedSignals } from './partner-match.rules';
 import {
   ICreatePartnerMergeSuggestionResultView,
@@ -65,6 +66,7 @@ const MERGE_CANDIDATE_SELECT = {
   kind: true,
   createdAt: true,
   internalCompanyId: true,
+  source: true,
   isCustomer: true,
   isSupplier: true,
   shortName: true,
@@ -556,6 +558,9 @@ export class PartnerMergeSuggestionsService {
         const second = partners.find((partner) => partner.id === secondId);
         if (!first || !second) {
           throw new NotFoundException('Partner not found');
+        }
+        if (isWalkInPartner(first) || isWalkInPartner(second)) {
+          throw partnerIsWalkInError();
         }
         if (first.status === EPartnerStatus.Merged || second.status === EPartnerStatus.Merged) {
           throw partnerMergedError();

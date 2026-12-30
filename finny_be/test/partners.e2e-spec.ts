@@ -24,7 +24,12 @@ import { createCompany, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { addManyPartners, allowPartnerDirectory, partnerBody } from './support/partners';
+import {
+  addManyPartners,
+  addWalkInPartner,
+  allowPartnerDirectory,
+  partnerBody,
+} from './support/partners';
 import {
   bankSchema,
   pageMetaSchema,
@@ -875,6 +880,20 @@ describe('partner directory', () => {
       }
       const codes = await app.prisma.partner.findMany({ select: { code: true } });
       expect(new Set(codes.map(({ code }) => code)).size).toBe(ROUNDS * 3);
+    });
+
+    it('leaves the tax code of "Khách lẻ" unchecked, and finds it by its source (QT-04 d, QT-17)', async () => {
+      const walkIn = await addWalkInPartner(app);
+      await createPartner({ code: 'KH0001', name: 'Khách quen' });
+
+      const edited = await patch(`/partners/${walkIn.id}`, { taxCode: '123', isForeign: false });
+
+      expect(edited.status).toBe(200);
+      expect(savedPartnerSchema.parse(edited.data).taxCode).toBe('123');
+      await expect(listPartners(`?source=${EPartnerSource.Seeded}`)).resolves.toEqual({
+        codes: ['KHACH-LE'],
+        total: 1,
+      });
     });
 
     // P0-T06.8: B3 of UF-1, QT-04; B9.

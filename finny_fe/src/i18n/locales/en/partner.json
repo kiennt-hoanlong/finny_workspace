@@ -149,7 +149,8 @@
   "source": {
     "MANUAL": "Manual entry",
     "EXCEL": "Excel import",
-    "QUICK_CREATE": "Quick create"
+    "QUICK_CREATE": "Quick create",
+    "SEEDED": "Preloaded"
   },
   "field": {
     "code": "Partner code",
@@ -507,7 +508,9 @@
       "used": "This partner has been used, so it cannot be deleted",
       "projectCustomer": "This partner is the customer of a project, so it cannot be deleted",
       "inMerge": "This partner took part in a confirmed merge, so it cannot be deleted",
-      "hint": "Stop using it instead"
+      "walkIn": "The walk-in customer is shared by every company, so it cannot be deleted",
+      "hint": "Stop using it instead",
+      "walkInHint": "Stop using it if you do not need it"
     },
     "infoTitle": "General information",
     "reveal": "Show",
@@ -795,6 +798,7 @@
       "taxCodeValue": "Tax code {{value}}",
       "partnerRequired": "Second partner is missing. Choose Second partner",
       "samePartner": "These are the same partner. Choose another partner",
+      "walkIn": "The walk-in customer is shared by every company, so it cannot be merged. Choose another partner",
       "submit": "Add suggestion"
     },
     "existing": {

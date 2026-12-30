@@ -14,6 +14,7 @@ import {
   server,
   sessionUserFixture,
   stubModalDialogs,
+  walkInPartnerFixture,
 } from '@/test-utils';
 
 import { partnerKeys, partnerMergeSuggestionKeys } from '../queries';
@@ -160,6 +161,16 @@ describe('PartnerMergeSuggestDialog', () => {
     expect(last?.get('isMerged')).toBe('false');
     expect(last?.get('limit')).toBe('20');
     expect(last?.has('status')).toBe(false);
+  });
+
+  it('leaves out "Khách lẻ", which is not merged (1e)', async () => {
+    answerSearch(() => [walkInPartnerFixture, second]);
+    renderDialog();
+
+    await userEvent.click(getField());
+
+    expect(await screen.findByRole('option', { name: /DT00125/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /KHACH-LE/ })).not.toBeInTheDocument();
   });
 
   it('widens the code column of the list, so that each row shows its whole code', async () => {

@@ -26,6 +26,7 @@ import {
   EPartnerStatus,
   EPartnerTaxCodeProblem,
   isMaskedPartnerNumber,
+  isWalkInPartner,
   normalizeBankAccountNo,
   normalizeIdentityNo,
   normalizePartnerCode,
@@ -653,6 +654,8 @@ interface IPartnerFormRules {
   masks: IPartnerFormMasks;
   /** The partner had no tax code: an organization in Vietnam goes on without one (QT-04 a). */
   mayLackTaxCode: boolean;
+  /** "Khách lẻ": its tax code is not checked (QT-04 d). */
+  isWalkIn: boolean;
   /** Whether the edit takes a reason ("Lý do", QT-26 a, b). */
   needsReason: (form: IIdentityOfForm) => boolean;
 }
@@ -660,6 +663,7 @@ interface IPartnerFormRules {
 const NEW_PARTNER_RULES: IPartnerFormRules = {
   masks: { taxCode: null, identityNo: null },
   mayLackTaxCode: false,
+  isWalkIn: false,
   needsReason: () => false,
 };
 
@@ -673,9 +677,9 @@ const toMask = (saved: string | null): string | null =>
  */
 const getTaxCodeMessage = (
   { kind, isForeign, taxCode }: IIdentityOfForm,
-  { masks, mayLackTaxCode }: IPartnerFormRules,
+  { masks, mayLackTaxCode, isWalkIn }: IPartnerFormRules,
 ): string | undefined => {
-  if (taxCode === masks.taxCode) return undefined;
+  if (isWalkIn || taxCode === masks.taxCode) return undefined;
   if (isMaskedPartnerNumber(taxCode)) return MASKED_NUMBER;
   const problem = partnerTaxCodeProblem({
     kind,
@@ -809,12 +813,13 @@ export const partnerFormSchema = composePartnerFormSchema(NEW_PARTNER_RULES);
  * a reason (QT-26 a, b).
  */
 export const editPartnerFormSchema = (
-  saved: TSavedIdentity & Pick<IPartner, 'identityNo'>,
+  saved: TSavedIdentity & Pick<IPartner, 'identityNo' | 'source'>,
   isInBooks: boolean,
 ) =>
   composePartnerFormSchema({
     masks: { taxCode: toMask(saved.taxCode), identityNo: toMask(saved.identityNo) },
     mayLackTaxCode: saved.taxCode === null,
+    isWalkIn: isWalkInPartner(saved),
     needsReason: (form) => isInBooks && changesSavedIdentity(saved, form),
   });
 

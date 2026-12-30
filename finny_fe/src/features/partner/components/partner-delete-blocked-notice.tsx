@@ -9,7 +9,7 @@ interface IPartnerDeleteBlockedNoticeProps {
 }
 
 /**
- * UC 4.8 3a, 3f and 3b, as design 4.8 step 4 draws them across the page under the title row: "Xóa"
+ * UC 4.8 3d, 3a, 3f and 3b, as design 4.8 step 4 draws them across the page under the title row: "Xóa"
  * was refused, and the partner can only be stopped. The spec asks before it deletes; the server
  * tells only when asked to delete, so this follows the question.
  */
@@ -18,7 +18,7 @@ export const PartnerDeleteBlockedNotice = ({ block }: IPartnerDeleteBlockedNotic
 
   return (
     <Callout title={t(`detail.deleteBlocked.${block}`)} tone="destructive">
-      {t('detail.deleteBlocked.hint')}
+      {t(block === 'walkIn' ? 'detail.deleteBlocked.walkInHint' : 'detail.deleteBlocked.hint')}
     </Callout>
   );
 };

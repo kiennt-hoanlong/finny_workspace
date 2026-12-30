@@ -28,7 +28,7 @@ import { createCompany, createUser, grantRole, signIn } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
-import { allowPartnerDirectory, partnerBody } from './support/partners';
+import { addWalkInPartner, allowPartnerDirectory, partnerBody } from './support/partners';
 import {
   createPartnerMergeSuggestionResultSchema,
   loginResultSchema,
@@ -764,6 +764,18 @@ describe('FIN-03 UC 4.9: merge suggestions', () => {
       [409, EApiErrorCode.PartnerMerged],
       [400, EApiErrorCode.ValidationFailed],
     ]);
+  });
+
+  it('makes no suggestion with "Khách lẻ", whichever of the pair it is (UC 4.9 1e, QT-37 b)', async () => {
+    const walkIn = await addWalkInPartner(app);
+    const other = await createPartner('DT00125', 'Khách lẻ Hà Nội');
+    const pair = (firstPartnerId: string, secondPartnerId: string) =>
+      post('/partner-merge-suggestions', { firstPartnerId, secondPartnerId });
+
+    const replies = [await pair(walkIn.id, other.id), await pair(other.id, walkIn.id)];
+
+    expect(replies.map(statusAndCode)).toEqual(Array(2).fill([409, EApiErrorCode.PartnerIsWalkIn]));
+    expect(await app.prisma.partnerMergeSuggestion.count()).toBe(0);
   });
 
   it('refuses to confirm or reject what it cannot find or read', async () => {

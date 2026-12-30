@@ -1,6 +1,12 @@
 import { useState } from 'react';
 
-import { EApiErrorCode, EAuditModule, EPartnerStatus, EPermissionAction } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EAuditModule,
+  EPartnerStatus,
+  EPermissionAction,
+  isWalkInPartner,
+} from '@finny/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -20,7 +26,7 @@ import type { IPartnerConfirmDialogError } from './components/partner-confirm-di
 import type { TPartnerDetailAction } from './types';
 
 export interface IPartnerDeleteAction {
-  /** "Xóa" for the title row. None for a user who may not, nor for a merged partner. */
+  /** "Xóa" for the title row. None for a user who may not, a merged partner, nor "Khách lẻ". */
   actions: TPartnerDetailAction[];
   /** "Xóa đối tác {{code}}?" of design 4.8 step 5 shows. */
   isDialogOpen: boolean;
@@ -33,21 +39,22 @@ export interface IPartnerDeleteAction {
   /** The partner changed since the page read it: the dialog tells who did, and only closes. */
   isConfirmDisabled: boolean;
   /**
-   * UC 4.8 3a, 3f, 3b: "Xóa" was refused, and the partner can only be stopped. The page shows it
-   * under the title row while the partner keeps the status it had then: stopping it, as all three
+   * UC 4.8 3d, 3a, 3f, 3b: "Xóa" was refused, and the partner can only be stopped. The page shows it
+   * under the title row while the partner keeps the status it had then: stopping it, as all of them
    * advise, answers it. `null`: not refused.
    */
   block: TPartnerDeleteBlock | null;
 }
 
 /**
- * What keeps the partner, as `detail.deleteBlocked` words it: entries name it (3a), it is the
- * customer of a project (3f), or it took part in a confirmed merge (3b).
+ * What keeps the partner, as `detail.deleteBlocked` words it: it is "Khách lẻ" (3d), entries name it
+ * (3a), it is the customer of a project (3f), or it took part in a confirmed merge (3b).
  */
-export type TPartnerDeleteBlock = 'used' | 'projectCustomer' | 'inMerge';
+export type TPartnerDeleteBlock = 'walkIn' | 'used' | 'projectCustomer' | 'inMerge';
 
 /** The refusals that leave nothing to ask; the dialog shows any other failure. */
 const BLOCK_BY_CODE: Partial<Record<EApiErrorCode, TPartnerDeleteBlock>> = {
+  [EApiErrorCode.PartnerIsWalkIn]: 'walkIn',
   [EApiErrorCode.PartnerHasEntries]: 'used',
   [EApiErrorCode.PartnerIsProjectCustomer]: 'projectCustomer',
   [EApiErrorCode.PartnerInConfirmedMerge]: 'inMerge',
@@ -63,10 +70,11 @@ const readBlock = (error: Error): TPartnerDeleteBlock | null =>
  * the partner is gone the page leaves for the list, and "Back" does not lead to it again.
  *
  * `isAsked`: the address of the page is the one of "Xóa". The question opens by itself wherever the
- * button would open it. Refused there, the page stays at the address, to say why.
+ * button would open it. Refused there, the page stays at the address, to say why. "Khách lẻ" has no
+ * button (4.3 1c): its address says at once that it is not deleted (3d).
  */
 export const usePartnerDeleteAction = (
-  partner: Pick<IPartner, 'id' | 'code' | 'status'>,
+  partner: Pick<IPartner, 'id' | 'code' | 'status' | 'source'>,
   isAsked = false,
 ): IPartnerDeleteAction => {
   const { t } = useTranslation('partner');
@@ -83,11 +91,13 @@ export const usePartnerDeleteAction = (
     toast.showDeleted(partner);
     if (isMounted()) leave();
   });
-  const isOffered = canDelete && partner.status !== EPartnerStatus.Merged;
+  const mayDelete = canDelete && partner.status !== EPartnerStatus.Merged;
+  const isWalkIn = isWalkInPartner(partner);
+  const isOffered = mayDelete && !isWalkIn;
   const [isDialogOpen, setIsDialogOpen] = useState(isAsked && isOffered);
   /** The refusal, with the status the partner had when it came. */
   const [blocked, setBlocked] = useState<{ by: TPartnerDeleteBlock; at: EPartnerStatus } | null>(
-    null,
+    isAsked && mayDelete && isWalkIn ? { by: 'walkIn', at: partner.status } : null,
   );
   // Stopped, as advised, or used again: the notice has said what it had to, and stays away
   // when the status comes back.

@@ -67,6 +67,8 @@ export const PARTNER_COMPANY_SETTING_AUDIT_SELECT = {
   payableCreditDays: true,
 } as const satisfies Prisma.PartnerCompanySettingSelect;
 
+type TPartnerAuditRow = Prisma.PartnerGetPayload<{ select: typeof PARTNER_AUDIT_SELECT }>;
+
 type TSettingAuditRow = Prisma.PartnerCompanySettingGetPayload<{
   select: typeof PARTNER_COMPANY_SETTING_AUDIT_SELECT;
 }>;
@@ -89,6 +91,17 @@ export const toSettingAuditValues = (setting: TSettingAuditRow): TAuditValues =>
  */
 export const auditTaxCode = (kind: EPartnerKind, taxCode: string | null): TAuditValues =>
   kind === EPartnerKind.Individual ? { personalTaxCode: taxCode } : { taxCode };
+
+/** What the log keeps of a partner, with its groups by id. */
+export const toPartnerAuditValues = ({
+  groups,
+  taxCode,
+  ...fields
+}: TPartnerAuditRow): TAuditValues => ({
+  ...fields,
+  ...auditTaxCode(fields.kind, taxCode),
+  groupIds: groups.map(({ groupId }) => groupId),
+});
 
 /** The fields whose value changed, before and after; `null` when none did. */
 export const diffAuditValues = (
@@ -150,15 +163,9 @@ export class PartnerAuditService {
   }
 
   async readPartner(tx: TClient, id: string): Promise<TAuditValues> {
-    const { groups, taxCode, ...fields } = await tx.partner.findUniqueOrThrow({
-      where: { id },
-      select: PARTNER_AUDIT_SELECT,
-    });
-    return {
-      ...fields,
-      ...auditTaxCode(fields.kind, taxCode),
-      groupIds: groups.map(({ groupId }) => groupId),
-    };
+    return toPartnerAuditValues(
+      await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_AUDIT_SELECT }),
+    );
   }
 
   /** "Thêm": the partner as it was saved, with the account an import gives it. */
