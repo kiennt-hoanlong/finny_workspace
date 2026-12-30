@@ -6,10 +6,6 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { useSessionQuery } from '@/features/auth';
-import { journalEntryKeys } from '@/features/journal';
-import { refreshAfterWrite } from '@/lib';
-
 import {
   checkEntryImportFile,
   downloadEntryImportFile,
@@ -18,7 +14,6 @@ import {
   getEntryImportErrorRows,
   reviewEntryImportCheck,
 } from './api';
-import { findMadeImport, sendCreation } from './lost-write';
 import {
   entryImportDetailOptions,
   entryImportEntryListOptions,
@@ -32,11 +27,10 @@ import type {
   ICreateEntryImportInput,
   IEntryImportChoices,
   IEntryImportPageQuery,
-  IMadeEntryImport,
 } from '@finny/shared';
 import type { QueryKey } from '@tanstack/react-query';
 
-import type { ICreateEntryImportVariables, TErrorFileSource } from './types';
+import type { TErrorFileSource } from './types';
 
 /** "Các lần nhập", newest first. The page on screen stays while the next one loads. */
 export const useEntryImportsQuery = (query: IEntryImportPageQuery) =>
@@ -102,34 +96,6 @@ export const useReadReviewAgain = (input: ICreateEntryImportInput) => {
 /** "Nhập": keeps the file and answers the id of its check. Nothing is made of it yet. */
 export const useCheckEntryImportFileMutation = () =>
   useMutation({ mutationFn: checkEntryImportFile });
-
-/**
- * "Lập bút toán Nháp". `onMade` is called whatever is on screen by then: the drafts are made. One
- * that was sent and never answered is not sent again (`isSent`): what became of it is read, and the
- * check too where that is not an import of this user.
- */
-export const useCreateEntryImportMutation = (
-  onMade: (made: IMadeEntryImport) => void,
-  onFailed?: (error: Error) => void,
-) => {
-  const queryClient = useQueryClient();
-  const userId = useSessionQuery().data?.id;
-  return useMutation({
-    mutationFn: async ({ isSent, ...input }: ICreateEntryImportVariables) =>
-      isSent ? findMadeImport(input, userId) : sendCreation(input, userId),
-    onSuccess: async (made, { checkId }) => {
-      const check = entryImportKeys.check(checkId);
-      if (made === null) {
-        await queryClient.invalidateQueries({ queryKey: check });
-        return;
-      }
-      const own = [entryImportKeys.lists(), journalEntryKeys.all];
-      await refreshAfterWrite(queryClient, own, check);
-      onMade(made);
-    },
-    onError: onFailed,
-  });
-};
 
 /** "Tải mẫu tệp": answers with the bytes, for the caller to save under a name (`saveBlob`). */
 export const useDownloadEntryTemplateMutation = () =>

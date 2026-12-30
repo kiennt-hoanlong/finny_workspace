@@ -8,8 +8,8 @@ import { getErrorTextKey, hasErrorCode, isAnswerLost, isConnectionLost, useIsMou
 import { formatVnNumber, useToast } from '@mindra-ui';
 
 import { countOf } from './format';
-import { useCreateEntryImportMutation } from './hooks';
 import { composeAllSkippedText } from './posted-text';
+import { useCreateEntryImportMutation } from './use-entry-import-writes';
 import { useTellWhenLeft } from './use-tell-when-left';
 
 import type { ICreateEntryImportInput, IMadeEntryImport } from '@finny/shared';

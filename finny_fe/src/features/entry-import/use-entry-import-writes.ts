@@ -1,15 +1,19 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useSessionQuery } from '@/features/auth';
+import { journalEntryKeys } from '@/features/journal';
+import { refreshAfterWrite } from '@/lib';
 
 import { cancelEntryImport, deleteEntryImport, postEntryImport } from './api';
-import { readMovedImport, sendImportWrite } from './lost-write';
+import { findMadeImport, readMovedImport, sendCreation, sendImportWrite } from './lost-write';
+import { entryImportKeys } from './queries';
 import { useEntryImportRefresh } from './use-entry-import-refresh';
 
-import type { ICancelledEntryImport, IPostedEntryImport } from '@finny/shared';
+import type { ICancelledEntryImport, IMadeEntryImport, IPostedEntryImport } from '@finny/shared';
 
 import type {
   ICancelEntryImportVariables,
+  ICreateEntryImportVariables,
   IDeleteEntryImportVariables,
   IPostEntryImportVariables,
 } from './types';
@@ -18,6 +22,34 @@ import type {
 // `onFailed` when it was refused: a page left while it waits still says what became of it.
 
 type TOnFailed = (error: Error) => void;
+
+/**
+ * "Lập bút toán Nháp". `onMade` is called whatever is on screen by then: the drafts are made. One
+ * that was sent and never answered is not sent again (`isSent`): what became of it is read, and the
+ * check too where that is not an import of this user.
+ */
+export const useCreateEntryImportMutation = (
+  onMade: (made: IMadeEntryImport) => void,
+  onFailed?: TOnFailed,
+) => {
+  const queryClient = useQueryClient();
+  const userId = useSessionQuery().data?.id;
+  return useMutation({
+    mutationFn: async ({ isSent, ...input }: ICreateEntryImportVariables) =>
+      isSent ? findMadeImport(input, userId) : sendCreation(input, userId),
+    onSuccess: async (made, { checkId }) => {
+      const check = entryImportKeys.check(checkId);
+      if (made === null) {
+        await queryClient.invalidateQueries({ queryKey: check });
+        return;
+      }
+      const own = [entryImportKeys.lists(), journalEntryKeys.all];
+      await refreshAfterWrite(queryClient, own, check);
+      onMade(made);
+    },
+    onError: onFailed,
+  });
+};
 
 /** "Ghi sổ lần nhập": every draft that can be posted. */
 export const usePostEntryImportMutation = (

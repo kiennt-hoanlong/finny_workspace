@@ -8,6 +8,7 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router';
 
 import {
   accountingOverviewFixture,
@@ -24,6 +25,7 @@ import {
 
 import { routes } from '../router';
 import { EntryImportsPage } from './entry-imports-page';
+import { LeaveGuard } from './leave-guard';
 
 const cells = (...actions: EPermissionAction[]) =>
   actions.map((action) => composePermissionCode(EAuditModule.Fin13, action));
@@ -37,8 +39,17 @@ const CONNECTION_LOST = 'Không kết nối được tới Finny. Hãy kiểm tr
 
 const entriesFile = (name = FILE_NAME, type = XLSX_TYPE) => new File(['PK'], name, { type });
 
+/** Under the question asked before unsaved input is lost, as every page of the app is. */
 const renderPage = (options: Parameters<typeof renderWithProviders>[1] = {}) =>
-  renderWithProviders(<EntryImportsPage />, { locale: 'vi', ...options });
+  renderWithProviders(
+    <Routes>
+      <Route element={<LeaveGuard />}>
+        <Route element={<EntryImportsPage />} path="/" />
+        <Route element={null} path="*" />
+      </Route>
+    </Routes>,
+    { locale: 'vi', ...options },
+  );
 
 /** The page as someone who may take a file in sees it, once the imports are on screen. */
 const renderPageSignedIn = async (options?: Parameters<typeof renderWithProviders>[1]) => {
