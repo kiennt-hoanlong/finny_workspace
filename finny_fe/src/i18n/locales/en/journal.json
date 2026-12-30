@@ -307,7 +307,8 @@
       "body": "The entry is no longer a draft, or you may not edit this draft.",
       "back": "Open the entry",
       "posted": "The entry has been posted as {{entryNumber}}. Open it to see it.",
-      "reversal": "This is a draft reversal from before: it can only be read and deleted. Open it to delete it, then reverse the original entry again."
+      "reversal": "This is a draft reversal from before: it can only be read and deleted. Open it to delete it, then reverse the original entry again.",
+      "payrollMasked": "The entry has payroll lines you may not see, so you cannot edit it. Ask someone who may see payroll to edit it."
     },
     "foreign": {
       "lineDetail": "Line detail",

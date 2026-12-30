@@ -47,6 +47,7 @@ import {
   TSavedEntry,
 } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
+import { hasHiddenLines } from './journal-entry.view';
 import { hidesPay, PAY_MONTH_SELECT, PAY_ORIGIN_SELECT, payMonthOf } from './journal-payroll.rules';
 import { JournalPostingService } from './journal-posting.service';
 import { PayrollImportPaidService } from './payroll-import-paid.service';
@@ -125,9 +126,10 @@ export class JournalDraftService {
     const companyId = workingCompanyOf(user);
     const access = await this.readAccess(request, companyId, input.post === true);
     const actor: IDraftActor = { companyId, actorId: user.id, at: new Date() };
-    const saved = await this.save.inTransaction(audit, (tx) =>
-      this.updateInside(tx, actor, id, input),
-    );
+    const saved = await this.save.inTransaction(audit, async (tx) => {
+      await this.assertSeesEveryLine(tx, companyId, access, { id, version: input.version });
+      return this.updateInside(tx, actor, id, input);
+    });
     return this.answerSaved(audit, actor, access, saved, input);
   }
 
@@ -448,6 +450,26 @@ export class JournalDraftService {
   }
 
   /**
+   * QT-59 d: the form of whoever may not see pay holds a total in place of the lines hidden from
+   * them, and saving it would lose those lines. A version never changes what it holds, and the save
+   * goes over the one it names: nothing is held here. Any other version is left for the save to tell.
+   */
+  private async assertSeesEveryLine(
+    tx: TTx,
+    companyId: string,
+    access: IJournalAccess,
+    { id, version }: IReadDraft,
+  ): Promise<void> {
+    if (seesPayroll(access)) {
+      return;
+    }
+    const draft = await this.read.findView(tx, companyId, id, { canSeePayroll: false });
+    if (draft !== null && draft.version === version && hasHiddenLines(draft)) {
+      throw journalEntryErrors.linesHidden();
+    }
+  }
+
+  /**
    * QT-77: a copy names an entry of the same company, and says which kind of copy it is. That entry
    * is held until the copy is saved: a draft deleted meanwhile would no longer tell what pay the copy
    * is about, which is the answer (`payMonthOf`).
@@ -525,14 +547,19 @@ export class JournalDraftService {
     draft: IReadDraft,
   ): Promise<IJournalNotice[]> {
     const { companyId, actorId } = actor;
-    // An entry never changes hands between imports: what is read here holds under the locks.
-    const row = await this.prisma.journalEntry.findFirst({
-      where: { id: draft.id, companyId },
-      select: { payrollImportId: true },
-    });
+    // An entry never changes hands between imports, nor what pay it is about: what is read here
+    // holds under the locks.
+    const [row, access] = await Promise.all([
+      this.prisma.journalEntry.findFirst({
+        where: { id: draft.id, companyId },
+        select: { payrollImportId: true, ...PAY_ORIGIN_SELECT },
+      }),
+      this.access.read(actorId, companyId),
+    ]);
     const payrollImportId = row?.payrollImportId ?? null;
     if (payrollImportId === null) {
-      return this.posting.post(companyId, draft, audit, actorId);
+      const isPayHidden = row !== null && hidesPay(row, { canSeePayroll: seesPayroll(access) });
+      return this.posting.post(companyId, { ...draft, isPayHidden }, audit, actorId);
     }
     await this.payrollPosting.postDraft(audit, actor, { ...draft, payrollImportId });
     return [];

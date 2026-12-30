@@ -300,6 +300,13 @@ export const composeMissingAttachmentReasons = (row: TEntryViewRow) =>
     attachedFileCount: row.attachments.length,
   });
 
+/**
+ * Whether some lines are shown to the reader as a total (QT-59 d). What they would send back holds
+ * that total in place of the lines: it is not to be saved over them.
+ */
+export const hasHiddenLines = ({ lines }: Pick<IJournalEntry, 'lines'>): boolean =>
+  lines.some(({ payrollMasked }) => payrollMasked);
+
 /** The entry as the API answers it. */
 export const toJournalEntryView = (
   row: TEntryViewRow,

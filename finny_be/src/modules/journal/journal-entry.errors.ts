@@ -74,6 +74,14 @@ export const journalEntryErrors = {
       'A draft of a payroll import goes with its import',
     ),
 
+  /** Whoever would put a total in place of the lines hidden from them (`hasHiddenLines`). */
+  linesHidden: (): AppException =>
+    new AppException(
+      HttpStatus.FORBIDDEN,
+      EApiErrorCode.PermissionDenied,
+      'The entry has lines you may not see',
+    ),
+
   /** "Lập lại bút toán đúng" of the pay of somebody who has another for the month (UC 4.16, 2i). */
   paidAlready: ({ employeeCode, salaryMonth }: IPaidMonth): AppException =>
     new AppException(

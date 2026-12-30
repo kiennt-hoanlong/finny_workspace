@@ -19,6 +19,8 @@ export interface IActionCheck {
   held: readonly string[];
   /** The reader may not see what this entry says one person is paid (QT-59 d). */
   isMasked: boolean;
+  /** The reader is shown a total in place of some of its lines, about pay or not as a whole. */
+  hasHiddenLines: boolean;
   companyIsActive: boolean;
   /** The period of the posting date is locked (QT-02). */
   periodIsLocked: boolean;
@@ -37,7 +39,8 @@ const { Draft, Posted, Reversed } = EJournalEntryStatus;
  * - Duplicate, redo (QT-77): what `isCopyAllowed` says of the entry, for whoever sees all of it.
  * - Edit, delete, post a draft: one of a payroll import too, on its own (UC 4.16, 5d); posting is
  *   not offered on a locked period. The draft of a reversal, left from before v0.4.0 made them
- *   posted at once, is only deleted.
+ *   posted at once, is only deleted. One with lines hidden from the reader is not edited: the total
+ *   shown to them would be saved in place of those lines (QT-59 d).
  * - Amend, cancel (QT-19, QT-28): a posted entry, whatever its kind (UC 4.5 1d). Reverse (QT-21): a
  *   posted entry of the normal kind; a reversal is cancelled instead. Only the cell, the status, the
  *   kind and the company count (chốt 18/12 lệ 9, ngoại lệ UF-2): a locked period, a year whose
@@ -63,7 +66,8 @@ export const composeAllowedActions = (check: IActionCheck): EJournalEntryAction[
   const offered: Record<EJournalEntryAction, boolean> = {
     [EJournalEntryAction.Print]: isInBooks && can(EPermissionAction.View),
     [EJournalEntryAction.Duplicate]: canCopy(EJournalEntryCopyKind.Duplicate),
-    [EJournalEntryAction.EditDraft]: isEditableDraft && canWrite(EPermissionAction.Update),
+    [EJournalEntryAction.EditDraft]:
+      isEditableDraft && !check.hasHiddenLines && canWrite(EPermissionAction.Update),
     [EJournalEntryAction.DeleteDraft]: status === Draft && canWrite(EPermissionAction.Delete),
     [EJournalEntryAction.Post]:
       isEditableDraft && !periodIsLocked && canWrite(EPermissionAction.Post),

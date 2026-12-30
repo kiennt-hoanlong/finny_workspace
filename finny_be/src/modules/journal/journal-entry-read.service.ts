@@ -20,6 +20,7 @@ import { composeAllowedActions } from './journal-entry-actions.rules';
 import { journalEntryErrors } from './journal-entry.errors';
 import {
   ENTRY_VIEW_SELECT,
+  hasHiddenLines,
   IEntryViewOptions,
   TEntryViewRow,
   toJournalEntryView,
@@ -154,6 +155,7 @@ export class JournalEntryReadService {
         origin: row.origin,
         held: access.held,
         isMasked: hidesPay(row, { canSeePayroll }),
+        hasHiddenLines: hasHiddenLines(view),
         companyIsActive: row.company.status === ECompanyStatus.Active,
         periodIsLocked,
         hasOwnCashFlowLines,
