@@ -44,6 +44,8 @@ const ENTRY: JournalEntry = {
   needsMisaReexport: false,
   payrollImportId: null,
   payrollEmployeeId: null,
+  entryImportId: null,
+  entryImportRow: null,
   sourceModule: null,
   sourceDocumentType: null,
   sourceDocumentId: null,
@@ -86,6 +88,9 @@ const LINE: JournalEntryLine = {
   contraAccountText: '331',
   dueDate: null,
   roundingAdjusted: false,
+  entryImportId: null,
+  entryImportRow: null,
+  misaAccountCode: null,
 };
 
 /**
@@ -111,10 +116,12 @@ const ENTRY_COLUMNS_LEFT_OUT = [
 ];
 
 /**
- * Of a line: its id, what it repeats from its entry, and which change of name was in force when it
- * was posted. That one only picks the name shown (TASK-1419): the employee is in the checksum, and
- * the names are in the audit log, which has a check of its own. Taking it in would need a new
- * version for every entry posted so far.
+ * Of a line: its id, what it repeats from its entry, which change of name was in force when it was
+ * posted, and the import its pair came from.
+ * - The change of name only picks the name shown (TASK-1419): the employee is in the checksum, and
+ *   the names are in the audit log, which has a check of its own. Taking it in would need a new
+ *   version for every entry posted so far.
+ * - The import is emptied when it is deleted, on the line of a posted entry too (UC 4.17).
  */
 const LINE_COLUMNS_LEFT_OUT = [
   'id',
@@ -122,6 +129,7 @@ const LINE_COLUMNS_LEFT_OUT = [
   'companyId',
   'postingDate',
   'employeeNameLogSeq',
+  'entryImportId',
 ];
 
 interface IWatched<T> {
@@ -146,9 +154,9 @@ const watch = <T extends object>(source: T): IWatched<T> => {
 
 /**
  * A column added to `journal_entries` or `journal_entry_lines` fails this spec until somebody
- * decides: into the checksum, which is a new `CHECKSUM_VERSION` next to the old form, or onto the
- * list of the columns left out. Without it, a column nobody thought about would be one that can be
- * changed in the database without the nightly check noticing.
+ * decides: into the checksum, as `CHECKSUM_VERSION` says how, or onto the list of the columns left
+ * out. Without it, a column nobody thought about would be one that can be changed in the database
+ * without the nightly check noticing.
  */
 describe('the columns behind computeEntryChecksum (QT-31 e)', () => {
   const entry = watch(ENTRY);

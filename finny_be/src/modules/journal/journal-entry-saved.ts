@@ -5,7 +5,10 @@ import { ISavedBookRates } from './journal-book-rate.rules';
 import { ISavedReferences } from './journal-issue.reference.rules';
 import { ILineRate } from './journal-line.rules';
 
-/** Every column of a line the checksum reads (`IChecksumLine`), with its id. */
+/**
+ * Every column the checksum reads of a line that the MISA version of the entry has too, with its
+ * id. An original line has two more, see `SAVED_ENTRY_SELECT`.
+ */
 export const SAVED_LINE_SELECT = {
   id: true,
   lineNo: true,
@@ -67,6 +70,8 @@ export const SAVED_ENTRY_SELECT = {
   copyKind: true,
   payrollImportId: true,
   payrollEmployeeId: true,
+  entryImportId: true,
+  entryImportRow: true,
   sourceModule: true,
   sourceDocumentType: true,
   sourceDocumentId: true,
@@ -78,7 +83,10 @@ export const SAVED_ENTRY_SELECT = {
   createdAt: true,
   postedById: true,
   postedAt: true,
-  lines: { orderBy: { lineNo: 'asc' }, select: SAVED_LINE_SELECT },
+  lines: {
+    orderBy: { lineNo: 'asc' },
+    select: { ...SAVED_LINE_SELECT, entryImportRow: true, misaAccountCode: true },
+  },
 } satisfies Prisma.JournalEntrySelect;
 
 /** A draft with the files attached to it: all that its form sends back. */
@@ -91,7 +99,10 @@ export const SAVED_DRAFT_SELECT = {
 } satisfies Prisma.JournalEntrySelect;
 
 export type TSavedEntry = Prisma.JournalEntryGetPayload<{ select: typeof SAVED_ENTRY_SELECT }>;
-export type TSavedLine = TSavedEntry['lines'][number];
+export type TSavedLine = Prisma.JournalEntryLineGetPayload<{ select: typeof SAVED_LINE_SELECT }>;
+
+/** What a form is filled with: the lines are those of the entry, or of its MISA version. */
+export type TSavedContent = Omit<TSavedEntry, 'lines'> & { lines: readonly TSavedLine[] };
 
 const formatDay = (value: Date | null): string | null =>
   value === null ? null : fromDateColumn(value);
@@ -123,7 +134,7 @@ export const toLineInput = (line: TSavedLine): IJournalEntryLineInput & ILineRat
 
 /** The entry as the form would send it again, without files and chosen indicators. */
 export const toEntryInput = (
-  entry: TSavedEntry,
+  entry: TSavedContent,
 ): IJournalEntryInput & { lines: ReturnType<typeof toLineInput>[] } => ({
   postingDate: fromDateColumn(entry.postingDate),
   documentDate: formatDay(entry.documentDate),
@@ -142,7 +153,7 @@ export const toEntryInput = (
 
 /** Data-design 5.1 step 2: what the saved entry points to, some of it out of use since. */
 export const toSavedReferences = (
-  entry: Pick<TSavedEntry, 'status' | 'currencyCode' | 'lines'>,
+  entry: Pick<TSavedContent, 'status' | 'currencyCode' | 'lines'>,
 ): ISavedReferences => ({
   isDraft: entry.status === EJournalEntryStatus.Draft,
   currencyCode: entry.currencyCode,
@@ -165,7 +176,7 @@ export const toSavedReferences = (
 
 /** What the dong of each saved line were filled in at, for a line saved again as it was. */
 export const toSavedBookRates = (
-  entry: Pick<TSavedEntry, 'postingDate' | 'lines'>,
+  entry: Pick<TSavedContent, 'postingDate' | 'lines'>,
 ): ISavedBookRates => ({
   postingDate: fromDateColumn(entry.postingDate),
   lines: new Map(

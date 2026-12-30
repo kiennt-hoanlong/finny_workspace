@@ -3,15 +3,18 @@ import { Prisma } from '@prisma/client';
 
 /**
  * The canonical form a checksum is made from. An entry keeps the version it was made with, so that
- * the nightly check (QT-31 f) makes the same form again: a field added, dropped or moved, and a
- * change to how `contraAccountText` is worked out, is a new version next to this one.
+ * the nightly check (QT-31 f) makes the same form again: a field dropped or moved, one more that
+ * every entry has, and a change to how `contraAccountText` is worked out, is a new version next to
+ * this one. What only some entries have goes at the end and is left out where there is none, as
+ * `composeImportCells` does: the entries posted before keep the form they have.
  */
 export const CHECKSUM_VERSION = 1;
 
 const FOREIGN_DECIMALS = 2;
 const RATE_DECIMALS = 6;
 
-type TCell = string | number | boolean | null;
+type TValue = string | number | null;
+type TCell = TValue | boolean | readonly TValue[];
 
 /**
  * The columns of a posted entry the checksum covers: all that QT-31 e does not leave out. Left out:
@@ -45,6 +48,8 @@ export interface IChecksumEntry {
   copyKind: string | null;
   payrollImportId: string | null;
   payrollEmployeeId: string | null;
+  entryImportId: string | null;
+  entryImportRow: number | null;
   sourceModule: string | null;
   sourceDocumentType: string | null;
   sourceDocumentId: string | null;
@@ -58,8 +63,8 @@ export interface IChecksumEntry {
   postedAt: Date | null;
 }
 
-/** Every column of a line but its id and the posting date it copies from the entry. */
-export interface IChecksumLine {
+/** What the lines of an entry and those of its MISA version both have. */
+interface IContentLine {
   lineNo: number;
   pairNo: number | null;
   accountId: string;
@@ -85,6 +90,15 @@ export interface IChecksumLine {
   roundingAdjusted: boolean;
 }
 
+/**
+ * Every column of a line but its id, the posting date it copies from the entry, and the import its
+ * pair came from: that one is emptied when the import is deleted, on a posted entry too.
+ */
+export interface IChecksumLine extends IContentLine {
+  entryImportRow: number | null;
+  misaAccountCode: string | null;
+}
+
 /** A `date` column: Prisma reads it as midnight UTC. */
 const formatDay = (value: Date | null): string | null =>
   value === null ? null : value.toISOString().slice(0, 10);
@@ -95,6 +109,13 @@ const formatMoment = (value: Date | null): string | null =>
 /** With the decimals of its column, so that 25400 and 25400.000000 are the same value. */
 const formatNumber = (value: Prisma.Decimal | null, decimals: number): string | null =>
   value === null ? null : value.toFixed(decimals);
+
+/**
+ * Where an entry or a line made of a file of the old MISA books comes from (UC 4.17): one cell more,
+ * under a name of its own, so that it is never taken for another one added later.
+ */
+const composeImportCells = (...values: readonly TValue[]): TCell[] =>
+  values.every((value) => value === null) ? [] : [['ENTRY_IMPORT', ...values]];
 
 const composeEntryCells = (entry: IChecksumEntry): TCell[] => [
   entry.companyId,
@@ -133,6 +154,7 @@ const composeEntryCells = (entry: IChecksumEntry): TCell[] => [
   formatMoment(entry.createdAt),
   entry.postedById,
   formatMoment(entry.postedAt),
+  ...composeImportCells(entry.entryImportId, entry.entryImportRow),
 ];
 
 const composeLineCells = (line: IChecksumLine): TCell[] => [
@@ -159,6 +181,7 @@ const composeLineCells = (line: IChecksumLine): TCell[] => [
   line.contraAccountText,
   formatDay(line.dueDate),
   line.roundingAdjusted,
+  ...composeImportCells(line.entryImportRow, line.misaAccountCode),
 ];
 
 /**
@@ -175,7 +198,14 @@ export const computeEntryChecksum = (
   return createHash('sha256').update(JSON.stringify(form), 'utf8').digest('hex');
 };
 
-type TComparedEntry = IChecksumEntry & { lines: readonly IChecksumLine[] };
+/** A line that says nothing of the file it came from, as one of the MISA version never does. */
+export const withoutImport = <TLine extends IContentLine>(line: TLine): TLine & IChecksumLine => ({
+  ...line,
+  entryImportRow: null,
+  misaAccountCode: null,
+});
+
+type TComparedEntry = IChecksumEntry & { lines: readonly IContentLine[] };
 
 const NO_RATE = new Prisma.Decimal(0);
 
@@ -183,7 +213,7 @@ const composeContentChecksum = (entry: TComparedEntry): string =>
   computeEntryChecksum(
     { ...entry, exchangeRate: NO_RATE },
     entry.lines.map((line) => ({
-      ...line,
+      ...withoutImport(line),
       // While the rate was typed, every line of the entry had a kind of rate, one in dong too.
       rateType: line.foreignAmount === null ? null : line.rateType,
       lineExchangeRate: null,
@@ -195,7 +225,8 @@ const composeContentChecksum = (entry: TComparedEntry): string =>
 
 /**
  * UC 4.5, 3b: an amendment that changes nothing. The rates are left out, being worked out of the
- * amounts: an entry posted while they were typed is still the same entry when it is sent back.
+ * amounts: an entry posted while they were typed is still the same entry when it is sent back. So
+ * is where a line came from: the MISA version of an entry does not keep it.
  */
 export const isSameContent = (entry: TComparedEntry, amended: TComparedEntry): boolean =>
   composeContentChecksum(entry) === composeContentChecksum(amended);

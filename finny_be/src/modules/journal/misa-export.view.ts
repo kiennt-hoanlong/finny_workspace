@@ -1,7 +1,7 @@
 import { ACCOUNTING_CURRENCY, IMisaExport } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
-import { computeEntryChecksum } from './journal-entry-checksum.rules';
+import { computeEntryChecksum, withoutImport } from './journal-entry-checksum.rules';
 import { SAVED_ENTRY_SELECT, SAVED_LINE_SELECT } from './journal-entry-saved';
 import { partyDimensionOf } from './ledger-balance.rules';
 import { IMisaEarlierRow, IMisaPeriodEntry } from './misa-export.rules';
@@ -111,7 +111,10 @@ const readContent = (row: TExportedEntryRow) => {
   }
   const { lines } = misaVersion;
   const edited = { ...original, ...readMisaHeader(misaVersion), lines };
-  return { ...edited, checksum: computeEntryChecksum({ ...edited, ...OF_THE_ORIGINAL }, lines) };
+  return {
+    ...edited,
+    checksum: computeEntryChecksum({ ...edited, ...OF_THE_ORIGINAL }, lines.map(withoutImport)),
+  };
 };
 
 type TExportedLine = TExportedEntryRow['lines'][number];

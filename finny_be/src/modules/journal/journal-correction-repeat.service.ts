@@ -21,6 +21,7 @@ import {
   toEntryInput,
   toSavedBookRates,
   toSavedReferences,
+  TSavedContent,
   TSavedEntry,
 } from './journal-entry-saved';
 import { readRevisionSnapshot } from './journal-revision.view';
@@ -145,7 +146,7 @@ export class JournalCorrectionRepeatService {
    */
   async isSaved(
     tx: TTx,
-    entry: TSavedEntry,
+    entry: TSavedContent,
     { saved, sent, files }: ISentContent,
   ): Promise<boolean> {
     if (sent.cashFlowOverrides.length > 0) {

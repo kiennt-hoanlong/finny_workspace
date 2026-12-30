@@ -33,6 +33,8 @@ export const EJournalEntryOrigin = {
   PayrollImport: 'PAYROLL_IMPORT',
   /** A voucher of another module, from Release 1 (QT-18). */
   SourceDocument: 'SOURCE_DOCUMENT',
+  /** A document of a file of the old MISA books (UC 4.17). */
+  EntryImport: 'ENTRY_IMPORT',
 } as const;
 
 export type EJournalEntryOrigin = (typeof EJournalEntryOrigin)[keyof typeof EJournalEntryOrigin];

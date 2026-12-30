@@ -123,6 +123,10 @@ model User {
   payrollImportsCreated        PayrollImport[]                @relation("PayrollImportCreatedBy")
   payrollImportsPosted         PayrollImport[]                @relation("PayrollImportPostedBy")
   payrollImportsCancelled      PayrollImport[]                @relation("PayrollImportCancelledBy")
+  entryImportsCreated          EntryImport[]                  @relation("EntryImportCreatedBy")
+  entryImportsPosted           EntryImport[]                  @relation("EntryImportLastPostedBy")
+  entryImportsCancelled        EntryImport[]                  @relation("EntryImportCancelledBy")
+  entryImportMarksDismissed    EntryImportMark[]              @relation("EntryImportMarkDismissedBy")
   misaExports                  MisaExport[]                   @relation("MisaExportExportedBy")
   misaVersionEntriesClosed     MisaVersionEntry[]             @relation("MisaVersionEntryClosedBy")
   misaVersionEntriesEdited     MisaVersionEntry[]             @relation("MisaVersionEntryEditedBy")
@@ -330,6 +334,7 @@ model Company {
   ledgerIntegrityFindings   LedgerIntegrityFinding[]
   postingSuggestionStats    PostingSuggestionStat[]
   payrollImports            PayrollImport[]
+  entryImports              EntryImport[]
   misaExports               MisaExport[]
   storedFiles               StoredFile[]
 
@@ -695,6 +700,7 @@ model StoredFile {
   journalEntryAttachments       JournalEntryAttachment[]
   balanceDiscrepancyAttachments BalanceDiscrepancyAttachment[]
   payrollImports                PayrollImport[]
+  entryImports                  EntryImport[]
   misaExports                   MisaExport[]
   misaVersionAttachments        MisaVersionAttachment[]
 
@@ -2458,6 +2464,7 @@ enum JournalEntryOrigin {
   MANUAL
   PAYROLL_IMPORT
   SOURCE_DOCUMENT
+  ENTRY_IMPORT
 }
 
 enum JournalEntryInputMode {
@@ -2551,6 +2558,21 @@ enum PayrollImportStatus {
   CANCELLED
 }
 
+/// The marks of an import that its entry cannot tell by itself: what the file named is not kept.
+enum EntryImportMarkCode {
+  VOUCHER_TYPE_UNUSABLE
+  CURRENCY_UNUSABLE
+  PARTY_UNUSABLE
+  EMPLOYEE_REQUIRED
+  FUND_SOURCE_UNUSABLE
+  FUND_SOURCE_OF_OTHER_ACCOUNT
+  FUND_SOURCE_OF_OTHER_CURRENCY
+  DEPARTMENT_UNUSABLE
+  EXPENSE_ITEM_UNUSABLE
+  DUE_DATE_INVALID
+  DUE_DATE_BEFORE_DOCUMENT_DATE
+}
+
 enum MisaExportSheet {
   MAIN
   MANUAL
@@ -2566,6 +2588,7 @@ enum StoredFilePurpose {
   CASH_SOURCE_CONFIRMATION
   APPROVAL_EVIDENCE
   ACCOUNTING_REGULATION
+  ENTRY_IMPORT
 }
 
 /// A journal entry ("bút toán"). A draft has no number and may be deleted. Once posted it keeps its
@@ -2643,6 +2666,10 @@ model JournalEntry {
   payrollImport          PayrollImport?          @relation(fields: [payrollImportId], references: [id], onDelete: Restrict)
   payrollEmployeeId      String?
   payrollEmployee        Employee?               @relation("JournalEntryPayrollEmployee", fields: [payrollEmployeeId], references: [id], onDelete: Restrict)
+  /// The import that made it, and the first row of its document in the file (UC 4.17).
+  entryImportId          String?
+  entryImport            EntryImport?            @relation(fields: [entryImportId], references: [id], onDelete: Restrict)
+  entryImportRow         Int?
   /// From Release 1: the voucher of another module the entry was made from, and the posting run of
   /// that voucher (QT-18). No foreign key: the vouchers live in several tables.
   sourceModule           String?                 @db.VarChar(20)
@@ -2667,6 +2694,7 @@ model JournalEntry {
   integrityFindings LedgerIntegrityFinding[]
   misaExportEntries MisaExportEntry[]
   misaVersion       MisaVersionEntry?
+  entryImportMarks  EntryImportMark[]
 
   // Targets of the composite foreign keys of the lines, the cash lines and the reversals.
   @@unique([id, companyId])
@@ -2681,6 +2709,7 @@ model JournalEntry {
   @@index([companyId, documentNumber])
   @@index([createdById])
   @@index([reversesEntryId])
+  @@index([entryImportId, status])
   @@map("journal_entries")
 }
 
@@ -2741,8 +2770,16 @@ model JournalEntryLine {
   dueDate              DateTime?         @db.Date
   /// Only on lines saved while the dong were worked out: this one took the odd dong.
   roundingAdjusted     Boolean           @default(false)
+  /// The import its pair came from: that of the entry, or one whose rows were added to a draft.
+  /// Emptied when the import is deleted.
+  entryImportId        String?
+  entryImport          EntryImport?      @relation(fields: [entryImportId], references: [id], onDelete: SetNull)
+  /// Its row in the file, and the account it had in the old MISA books.
+  entryImportRow       Int?
+  misaAccountCode      String?           @db.VarChar(20)
 
-  cashFlowLines CashFlowLine[]
+  cashFlowLines    CashFlowLine[]
+  entryImportMarks EntryImportMark[]
 
   // DEFERRABLE INITIALLY DEFERRED in SQL: never the target of an upsert.
   @@unique([journalEntryId, lineNo])
@@ -2750,6 +2787,7 @@ model JournalEntryLine {
   @@index([partnerId])
   @@index([employeeId])
   @@index([fundSourceId])
+  @@index([entryImportId])
   @@map("journal_entry_lines")
 }
 
@@ -3180,6 +3218,74 @@ model PayrollImport {
   // NULLs never collide: binds only the imports that carry a key.
   @@unique([companyId, createdById, idempotencyKey])
   @@map("payroll_imports")
+}
+
+/// A file of the journal of the old MISA books (UC 4.17): a draft entry per document, each posted,
+/// amended or deleted like any other. The status of the import is not kept: it is told from those of
+/// its entries, and from `cancelledAt`.
+model EntryImport {
+  id               String     @id @default(uuid())
+  companyId        String
+  company          Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  /// The Excel file as uploaded, never attached to an entry. One import a file at most: of two
+  /// people on the check of the same file, the second is told that it was made.
+  storedFileId     String     @unique
+  storedFile       StoredFile @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  /// The first days of the first and the last month of its posting dates; empty when no date of the
+  /// file is one to catch up on.
+  fromMonth        DateTime?  @db.Date
+  toMonth          DateTime?  @db.Date
+  rowCount         Int
+  /// Those of the file, the ones left out included.
+  documentCount    Int
+  /// The drafts it made. Some may be deleted since: a list counts them anew.
+  entryCount       Int
+  /// The documents left out and why, as `IEntryImportSkippedDocument[]` of @finny/shared.
+  skippedDocuments Json       @default("[]")
+  /// The documents whose rows went into a draft that was there, as `IEntryImportMergedDocument[]`.
+  mergedDocuments  Json       @default("[]")
+  /// The last time its drafts were posted together.
+  lastPostedById   String?
+  lastPostedBy     User?      @relation("EntryImportLastPostedBy", fields: [lastPostedById], references: [id], onDelete: Restrict)
+  lastPostedAt     DateTime?
+  cancelledById    String?
+  cancelledBy      User?      @relation("EntryImportCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+  cancelledAt      DateTime?
+  cancelReason     String?    @db.VarChar(1000)
+  /// Optimistic lock: posting and cancelling the import add 1.
+  version          Int        @default(0)
+  createdById      String
+  createdBy        User       @relation("EntryImportCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt        DateTime   @default(now())
+
+  journalEntries JournalEntry[]
+  lines          JournalEntryLine[]
+
+  @@index([companyId, createdAt])
+  @@map("entry_imports")
+}
+
+/// Something the file of an import named that Finny could not take ("Đánh dấu dòng thiếu", 2m to
+/// 2r). It stands until the entry or its line has the value, or somebody says that it needs none.
+model EntryImportMark {
+  id             String              @id @default(uuid())
+  journalEntryId String
+  journalEntry   JournalEntry        @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  /// Empty: it is about the entry itself.
+  lineId         String?
+  line           JournalEntryLine?   @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  /// The row of the file its sentence names.
+  rowNo          Int
+  code           EntryImportMarkCode
+  /// What the sentence quotes, as `TEntryImportParams` of @finny/shared.
+  params         Json                @default("{}")
+  dismissedById  String?
+  dismissedBy    User?               @relation("EntryImportMarkDismissedBy", fields: [dismissedById], references: [id], onDelete: Restrict)
+  dismissedAt    DateTime?
+
+  @@index([journalEntryId])
+  @@index([lineId])
+  @@map("entry_import_marks")
 }
 
 /// One export of the general journal to MISA (FIN-02 QT-89). Numbered within the company from
