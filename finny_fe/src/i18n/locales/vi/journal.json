@@ -301,7 +301,8 @@
       "body": "Bút toán không còn là nháp, hoặc bạn không có quyền sửa nháp này.",
       "back": "Mở bút toán",
       "posted": "Bút toán đã được ghi sổ với số {{entryNumber}}. Mở bút toán để xem.",
-      "reversal": "Đây là bút toán đảo Nháp lập từ trước, chỉ xem và xóa được. Mở bút toán để xóa rồi ghi đảo lại bút toán gốc."
+      "reversal": "Đây là bút toán đảo Nháp lập từ trước, chỉ xem và xóa được. Mở bút toán để xóa rồi ghi đảo lại bút toán gốc.",
+      "payrollMasked": "Bút toán có dòng lương bạn không được xem nên bạn không sửa được. Hãy nhờ người được xem lương sửa bút toán này."
     },
     "foreign": {
       "lineDetail": "Chi tiết dòng",

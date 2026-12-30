@@ -25,15 +25,17 @@ const PAYROLL_LOCKED_FIELDS: readonly TEntryLockedField[] = ['postingDate', 'doc
 
 /**
  * G2 mục 6: an entry posted meanwhile says the number it was given. A reversal left as a draft from
- * before v0.4.0 can only be read and deleted: a reversal is posted at once now.
+ * before v0.4.0 can only be read and deleted: a reversal is posted at once now. Lines about pay the
+ * reader may not see come as a total, which is not saved in their place (QT-59 d).
  */
 const getNotEditableText = (
   t: TFunction<'journal'>,
-  { entryNumber, kind }: Pick<IJournalEntryDetail, 'entryNumber' | 'kind'>,
+  { entryNumber, kind, lines }: Pick<IJournalEntryDetail, 'entryNumber' | 'kind' | 'lines'>,
 ): string => {
   if (entryNumber !== null) return t('entryForm.notEditable.posted', { entryNumber });
-  return kind === EJournalEntryKind.Reversal
-    ? t('entryForm.notEditable.reversal')
+  if (kind === EJournalEntryKind.Reversal) return t('entryForm.notEditable.reversal');
+  return lines.some(({ payrollMasked }) => payrollMasked)
+    ? t('entryForm.notEditable.payrollMasked')
     : t('entryForm.notEditable.body');
 };
 

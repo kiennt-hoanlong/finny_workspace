@@ -28,6 +28,7 @@ const check = (overrides: Partial<IActionCheck>): IActionCheck => ({
   origin: EJournalEntryOrigin.Manual,
   held: ACCOUNTANT,
   isMasked: false,
+  hasHiddenLines: false,
   companyIsActive: true,
   periodIsLocked: false,
   hasOwnCashFlowLines: false,
@@ -72,6 +73,15 @@ describe('composeAllowedActions (UC 4.7)', () => {
     expect(
       composeAllowedActions(check({ ...masked, status: EJournalEntryStatus.Cancelled })),
     ).toEqual([Print]);
+  });
+
+  it('edits no draft with lines hidden from the reader (QT-59 d)', () => {
+    const { PayrollImport, Manual } = EJournalEntryOrigin;
+    for (const over of [{ origin: PayrollImport, isMasked: true }, { origin: Manual }]) {
+      const offered = composeAllowedActions(check({ ...over, hasHiddenLines: true }));
+      expect(offered).not.toContain(EditDraft);
+      expect(offered).toEqual(expect.arrayContaining([DeleteDraft, Post]));
+    }
   });
 
   it('offers a posted entry of an open period everything after posting', () => {

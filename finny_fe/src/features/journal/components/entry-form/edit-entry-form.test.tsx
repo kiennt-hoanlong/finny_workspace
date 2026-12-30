@@ -382,6 +382,21 @@ describe('EditEntryForm', () => {
     expect(screen.queryByRole('button', { name: 'Lưu nháp' })).not.toBeInTheDocument();
   });
 
+  it('leaves a draft with pay hidden from the reader to who may see it (QT-59 d)', async () => {
+    renderDraft({
+      ...journalEntryDetailFixture,
+      lines: journalEntryDetailFixture.lines.map((line) => ({ ...line, payrollMasked: true })),
+      allowedActions: [EJournalEntryAction.DeleteDraft],
+    });
+
+    expect(
+      await screen.findByText(
+        'Bút toán có dòng lương bạn không được xem nên bạn không sửa được. Hãy nhờ người được xem lương sửa bút toán này.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lưu nháp' })).not.toBeInTheDocument();
+  });
+
   it('says what is left to do with a reversal kept as a draft from before v0.4.0', async () => {
     renderDraft({
       ...journalEntryDetailFixture,

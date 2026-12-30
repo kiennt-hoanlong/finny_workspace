@@ -27,6 +27,7 @@ import {
 } from './support/journal-read-schemas';
 import { journalEntryDetailSchema, savedJournalEntrySchema } from './support/journal-schemas';
 import { accountLedgerSchema } from './support/ledger-schemas';
+import { payrollBench } from './support/payroll-bench';
 import {
   addPayrollCatalogues,
   dropPayrollCatalogues,
@@ -39,7 +40,7 @@ import {
   payrollImportSchema,
 } from './support/payroll-imports';
 
-const { View, Create } = EPermissionAction;
+const { View, Create, Update } = EPermissionAction;
 const { Duplicate, Redo } = EJournalEntryCopyKind;
 
 const DAYS = 'from=2025-07-01&to=2025-08-31';
@@ -322,6 +323,70 @@ describe('What is made from a payroll entry (e2e)', () => {
       { id, description: NAMELESS, payrollMasked: true },
     ]);
     expect(await listOffBooks(`q=${WHOSE_PAY}`, viewer)).toEqual([]);
+  });
+
+  describe('a draft with lines hidden from who may not see pay', () => {
+    const WITH_PAY: readonly (readonly [string, () => Promise<string>])[] = [
+      [
+        'of a payroll import',
+        async () => {
+          const reply = await payrollApi(app, books.accountant).create([NV015]);
+          const { id: payrollImportId } = payrollImportSchema.parse(reply.data);
+          return (await app.prisma.journalEntry.findFirstOrThrow({ where: { payrollImportId } }))
+            .id;
+        },
+      ],
+      [
+        'copied from a payroll entry',
+        async () => (await copy(payrollEntryId, 'PKT-C01', { post: false })).id,
+      ],
+      [
+        'typed by hand, with a line on 334',
+        async () => {
+          const byHand = { post: false, copiedFromEntryId: undefined, copyKind: undefined };
+          return (await copy(payrollEntryId, 'PKT-C01', byHand)).id;
+        },
+      ],
+    ];
+
+    /** May change drafts, but holds no role that sees pay. */
+    const registerEditor = () =>
+      registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [View, Update]);
+
+    it.each(WITH_PAY)('is not edited by them, and loses nothing: %s', async (_what, make) => {
+      const id = await make();
+      const editor = await registerEditor();
+      const shown = await readPage(id, editor);
+      const seen = await readPage(id, books.accountant);
+      expect(shown.lines.some(({ payrollMasked }) => payrollMasked)).toBe(true);
+      expect(shown.allowedActions).not.toContain(EJournalEntryAction.EditDraft);
+      expect(seen.allowedActions).toContain(EJournalEntryAction.EditDraft);
+
+      const { formOf } = payrollBench(app, books);
+      const reply = await journalApi(app.api, editor).update(id, formOf(shown));
+      expect([reply.status, reply.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
+      expect(await readPage(id, books.accountant)).toEqual(seen);
+      expect((await journal().update(id, formOf(seen))).status).toBe(200);
+    });
+
+    it('is edited by them once it hides nothing', async () => {
+      const { lines } = await formOfCopy(payrollEntryId, 'PKT-C01');
+      const { id } = await copy(payrollEntryId, 'PKT-C01', {
+        post: false,
+        copiedFromEntryId: undefined,
+        copyKind: undefined,
+        lines: lines.map((line) =>
+          line.accountId === accountOf('3341').id
+            ? { ...line, accountId: accountOf('1388').id }
+            : line,
+        ),
+      });
+      const editor = await registerEditor();
+      const shown = await readPage(id, editor);
+      expect(shown.allowedActions).toContain(EJournalEntryAction.EditDraft);
+      const form = payrollBench(app, books).formOf(shown);
+      expect((await journalApi(app.api, editor).update(id, form)).status).toBe(200);
+    });
   });
 
   describe('copied by who may not see pay', () => {

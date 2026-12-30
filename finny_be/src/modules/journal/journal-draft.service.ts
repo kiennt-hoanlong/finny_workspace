@@ -46,6 +46,7 @@ import {
   TSavedEntry,
 } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
+import { hasHiddenLines } from './journal-entry.view';
 import { hidesPay, PAY_MONTH_SELECT, PAY_ORIGIN_SELECT, payMonthOf } from './journal-payroll.rules';
 import { JournalPostingService } from './journal-posting.service';
 import { PayrollImportPaidService } from './payroll-import-paid.service';
@@ -123,9 +124,10 @@ export class JournalDraftService {
     const companyId = workingCompanyOf(user);
     const access = await this.readAccess(request, companyId, input.post === true);
     const actor: IDraftActor = { companyId, actorId: user.id, at: new Date() };
-    const saved = await this.save.inTransaction(audit, (tx) =>
-      this.updateInside(tx, actor, id, input),
-    );
+    const saved = await this.save.inTransaction(audit, async (tx) => {
+      await this.assertSeesEveryLine(tx, companyId, access, { id, version: input.version });
+      return this.updateInside(tx, actor, id, input);
+    });
     return this.answerSaved(audit, actor, access, saved, input);
   }
 
@@ -432,6 +434,26 @@ export class JournalDraftService {
     });
     if (source !== null && hidesPay(source, { canSeePayroll: seesPayroll(access) })) {
       throw journalEntryErrors.rejected('copiedFromEntryId: this entry cannot be copied');
+    }
+  }
+
+  /**
+   * QT-59 d: the form of whoever may not see pay holds a total in place of the lines hidden from
+   * them, and saving it would lose those lines. A version never changes what it holds, and the save
+   * goes over the one it names: nothing is held here. Any other version is left for the save to tell.
+   */
+  private async assertSeesEveryLine(
+    tx: TTx,
+    companyId: string,
+    access: IJournalAccess,
+    { id, version }: IReadDraft,
+  ): Promise<void> {
+    if (seesPayroll(access)) {
+      return;
+    }
+    const draft = await this.read.findView(tx, companyId, id, { canSeePayroll: false });
+    if (draft !== null && draft.version === version && hasHiddenLines(draft)) {
+      throw journalEntryErrors.linesHidden();
     }
   }
 
