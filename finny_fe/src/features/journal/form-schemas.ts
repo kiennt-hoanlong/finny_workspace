@@ -59,6 +59,16 @@ export type TLineRef = (typeof LINE_REFS)[number];
 const stoppedRefsSchema = z.array(z.enum(LINE_REFS));
 
 /**
+ * Field 18: the indicators the author chose for the money of a line, each with the cash line it was
+ * chosen for. Those the system fills in are not among them: the preview tells them.
+ */
+const cashFlowChoicesSchema = z.array(
+  z.object({ groupNo: z.number(), contraAccountText: z.string(), indicator: codedRefSchema }),
+);
+
+export type TCashFlowChoice = z.infer<typeof cashFlowChoicesSchema>[number];
+
+/**
  * One row of "Các dòng Nợ Có". What a row points at is kept with its code and name, so that a cell
  * shows it without asking the server again.
  */
@@ -76,6 +86,7 @@ export const entryLineFormSchema = z.object({
   project: codedRefSchema.nullable(),
   projectItem: codedRefSchema.nullable(),
   fundSource: codedRefSchema.nullable(),
+  cashFlowChoices: cashFlowChoicesSchema,
   stoppedRefs: stoppedRefsSchema,
   ...dueDateFields,
   description: z.string(),
@@ -103,6 +114,7 @@ export const EMPTY_ENTRY_LINE: TEntryLineFormValues = {
   project: null,
   projectItem: null,
   fundSource: null,
+  cashFlowChoices: [],
   stoppedRefs: [],
   dueDate: null,
   dueDateBasis: null,
@@ -113,7 +125,7 @@ export const EMPTY_ENTRY_LINE: TEntryLineFormValues = {
 };
 
 /** Kept beside what a row holds: none of them makes it a filled one. */
-const UNTYPED_KEYS = ['id', 'dueDateBasis', 'stoppedRefs'];
+const UNTYPED_KEYS = ['id', 'cashFlowChoices', 'dueDateBasis', 'stoppedRefs'];
 
 const holdsNothing = (row: object): boolean =>
   Object.entries(row).every(
@@ -133,6 +145,7 @@ export const entrySideFormSchema = z.object({
   project: codedRefSchema.nullable(),
   projectItem: codedRefSchema.nullable(),
   fundSource: codedRefSchema.nullable(),
+  cashFlowChoices: cashFlowChoicesSchema,
   /** The account of the side among them, though the pair holds it. */
   stoppedRefs: stoppedRefsSchema,
   ...dueDateFields,
@@ -148,6 +161,7 @@ export const EMPTY_ENTRY_SIDE: TEntrySideFormValues = {
   project: null,
   projectItem: null,
   fundSource: null,
+  cashFlowChoices: [],
   stoppedRefs: [],
   dueDate: null,
   dueDateBasis: null,
@@ -231,10 +245,11 @@ export const entryFormSchema = z
     /** The rows of "Cặp Nợ Có"; only those of the way chosen are sent. */
     pairs: z.array(entryPairFormSchema),
     /**
-     * Of a saved entry: its lines whose cash flow someone split or put under another indicator. The
-     * form does not say of them that the system fills the indicator in.
+     * Of an entry in the books: its lines whose cash flow someone split or put under another
+     * indicator. The form says nothing of them, and changes the indicator of no line: "Sửa chỉ
+     * tiêu" does (UC 4.14). `null` before the entry is posted: they are chosen on the form.
      */
-    chosenCashFlowLineIds: z.array(z.string()),
+    chosenCashFlowLineIds: z.array(z.string()).nullable(),
   })
   .superRefine(({ inputMode, lines, pairs }, ctx) => {
     const refuse = (path: (string | number)[], message: string): void => {
@@ -299,5 +314,5 @@ export const getNewEntryFormValues = (today = getVnTodayIso()): TEntryFormValues
   inputMode: EJournalEntryInputMode.Line,
   lines: Array.from({ length: JOURNAL_LINES_MIN }, () => ({ ...EMPTY_ENTRY_LINE })),
   pairs: Array.from({ length: NEW_PAIR_ROWS }, () => ({ ...EMPTY_ENTRY_PAIR })),
-  chosenCashFlowLineIds: [],
+  chosenCashFlowLineIds: null,
 });

@@ -558,14 +558,18 @@ describe('Journal entries: a save sent again (e2e)', () => {
   it('takes an indicator chosen by hand for a part of the save, but not once it is posted', async () => {
     const { otherPayments } = catalogues;
     const { entry: draft } = await create(payment());
-    const chosen = {
+    const chosenOn = (groupNo: number) => ({
       ...payment({
-        cashFlowOverrides: [{ lineNo: 2, groupNo: 1, indicatorId: otherPayments.id }],
+        cashFlowOverrides: [
+          { lineNo: 2, groupNo, contraAccountText: '331', indicatorId: otherPayments.id },
+        ],
       }),
       version: 0,
-    };
-    await update(draft.id, chosen);
-    expect((await update(draft.id, chosen)).entry.version).toBe(1);
+    });
+    await update(draft.id, chosenOn(1));
+    expect((await update(draft.id, chosenOn(1))).entry.version).toBe(1);
+    // The number its cash line had on the form, which other lines have since taken away.
+    expect((await update(draft.id, chosenOn(3))).entry.version).toBe(1);
 
     // Another tab, which knows nothing of the choice, would take it away.
     expectRefused(

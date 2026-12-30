@@ -172,7 +172,9 @@ describe('JournalEntryForm', () => {
 
     // The preview has answered: what it says of the cash lines is on screen too.
     expect(await screen.findByText('đối ứng 2')).toBeInTheDocument();
-    expect(screen.queryAllByText(/hệ thống điền theo bảng ánh xạ/)).toHaveLength(count);
+    expect(screen.queryAllByText(/hệ thống điền theo bảng nối/)).toHaveLength(count);
+    // "Sửa chỉ tiêu" on the page of the entry changes it (UC 4.14).
+    expect(screen.queryByRole('button', { name: /^Đổi chỉ tiêu/ })).not.toBeInTheDocument();
   });
 
   it('marks what the page was told the save was refused for', async () => {

@@ -82,7 +82,9 @@ describe('getEntryLineSlots', () => {
       pairs: [EMPTY_ENTRY_PAIR, rentPair],
     };
 
-    expect(getEntryLineSlots(values)).toEqual([
+    expect(
+      getEntryLineSlots(values).map(({ row, side, account }) => ({ row, side, account })),
+    ).toEqual([
       { row: 1, side: 'debit', account: RENT },
       { row: 1, side: 'credit', account: PAYABLE },
     ]);
@@ -144,6 +146,28 @@ describe('toJournalEntryInput', () => {
     const withBlank = { ...values, lines: [rentLine, EMPTY_ENTRY_LINE, bankLine] };
 
     expect(toJournalEntryInput(withBlank, extras).lines).toHaveLength(2);
+  });
+
+  it('sends an indicator chosen by hand under the number its line is sent with (field 18)', () => {
+    const place = { groupNo: 1, contraAccountText: '6427' };
+    const indicator = { id: 'cfi-07', code: '07', name: 'Tiền chi khác' };
+    const cashFlowChoices = [{ ...place, indicator }];
+    const byLine = {
+      ...values,
+      lines: [rentLine, EMPTY_ENTRY_LINE, { ...bankLine, cashFlowChoices }],
+    };
+    const inPairs = {
+      ...values,
+      inputMode: EJournalEntryInputMode.Pair,
+      pairs: [vatPair, { ...rentPair, credit: { ...rentPair.credit, cashFlowChoices } }],
+    };
+
+    expect(toJournalEntryInput(byLine, extras).cashFlowOverrides).toEqual([
+      { ...place, lineNo: 2, indicatorId: 'cfi-07' },
+    ]);
+    expect(toJournalEntryInput(inPairs, extras).cashFlowOverrides).toEqual([
+      { ...place, lineNo: 4, indicatorId: 'cfi-07' },
+    ]);
   });
 });
 

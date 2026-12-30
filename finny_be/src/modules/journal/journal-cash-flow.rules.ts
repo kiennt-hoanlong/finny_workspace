@@ -2,6 +2,8 @@ import {
   ECashFlowClassification,
   ECashFlowDirection,
   ECashFlowIndicatorSource,
+  findChosenCashLine,
+  ICashFlowOverrideInput,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { ICashFlowClass, isCashAccount } from '../cash-flow-mappings/cash-flow-mapping.rules';
@@ -255,9 +257,7 @@ export const groupCashFlowParts = (
 };
 
 /** An indicator the author chose for one group (Bảng 4.2b row 18, QT-79). */
-export interface ICashFlowChoice {
-  lineNo: number;
-  groupNo: number;
+export interface ICashFlowChoice extends Omit<ICashFlowOverrideInput, 'indicatorId'> {
   /**
    * `null`: "Không tính". Only an accountant on a posted entry chooses it (route 6.2); the form of
    * a draft chooses an indicator.
@@ -266,17 +266,21 @@ export interface ICashFlowChoice {
 }
 
 /**
- * The indicators the form of a draft sends, each for the group of that number; one for a group the
- * lines no longer give is dropped with it.
+ * The indicators the form of a draft sends, each for the group it was chosen for; one for a group
+ * the lines no longer give is dropped with it.
  */
 export const applyCashFlowChoices = (
   groups: readonly ICashFlowGroup[],
   choices: readonly ICashFlowChoice[],
-): ICashFlowGroup[] =>
-  groups.map((group) => {
-    const choice = choices.find(
-      ({ lineNo, groupNo }) => lineNo === group.cashLineNo && groupNo === group.groupNo,
-    );
+): ICashFlowGroup[] => {
+  const choiceOf = new Map(
+    choices.map((choice) => {
+      const ofLine = groups.filter(({ cashLineNo }) => cashLineNo === choice.lineNo);
+      return [findChosenCashLine(ofLine, choice), choice];
+    }),
+  );
+  return groups.map((group) => {
+    const choice = choiceOf.get(group);
     if (choice === undefined) {
       return group;
     }
@@ -290,3 +294,4 @@ export const applyCashFlowChoices = (
       source: ECashFlowIndicatorSource.Accountant,
     };
   });
+};

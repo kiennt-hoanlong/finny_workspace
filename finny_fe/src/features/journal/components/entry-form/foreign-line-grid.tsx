@@ -15,6 +15,7 @@ import {
 } from '@mindra-ui';
 
 import { POSTING_ACCOUNT_FILTER, useAccountOptions } from '../pickers';
+import { formatIndicator } from './cash-flow-choice';
 import styles from './entry-lines.module.css';
 import { isForeignLine } from './foreign-line';
 import { ForeignLineDetail } from './foreign-line-detail';
@@ -86,13 +87,15 @@ export const ForeignLineGrid = ({
   const headers = cashFlowNotes ? HEADERS : HEADERS.filter(([key]) => key !== CASH_FLOW_KEY);
   // "Dòng" before them, the row actions after.
   const columnCount = headers.length + 2;
+  /** Every indicator of the line: the sentences under the table tell the money of each. */
   const getCashFlowText = (row: number): string | null => {
     if (!cashFlowNotes) return null;
-    const note = cashFlowNotes.find((item) => item.row === row);
-    if (!note) return '';
-    return note.indicator
-      ? `${note.indicator.code} ${note.indicator.name}`
-      : t('entryForm.foreign.unclassified');
+    const texts = cashFlowNotes
+      .filter((note) => note.row === row)
+      .map(({ indicator }) =>
+        indicator ? formatIndicator(indicator) : t('entryForm.foreign.unclassified'),
+      );
+    return [...new Set(texts)].join('; ');
   };
   const isUnclassified = (row: number): boolean =>
     (cashFlowNotes ?? []).some((item) => item.row === row && item.indicator === null);

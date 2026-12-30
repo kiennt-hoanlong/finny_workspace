@@ -281,7 +281,9 @@ describe('Journal entries: posting (e2e)', () => {
       lineOf(payable, { debit: 5_000_000 }, { partnerId: books.partners.minhAn.id }),
       lineOf(bank, { credit: 16_000_000 }, { fundSourceId: books.vietcombankId }),
     ];
-    const cashFlowOverrides = [{ lineNo: 4, groupNo: 2, indicatorId: otherPayments.id }];
+    const cashFlowOverrides = [
+      { lineNo: 4, groupNo: 2, contraAccountText: '331', indicatorId: otherPayments.id },
+    ];
     const draft = await createDraft(entryOf(books, lines, { cashFlowOverrides }));
     const rowsOf = ({ cashFlowLines }: IJournalEntry) =>
       cashFlowLines.map(({ groupNo, amount, indicator }) => [

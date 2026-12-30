@@ -8,6 +8,7 @@ import type {
   ECashFlowClassification,
   ECashFlowDirection,
   ECashFlowIndicatorSource,
+  ICashLinePlace,
 } from './cash-flow';
 import type {
   EDocumentNumberSource,
@@ -69,10 +70,12 @@ export interface IJournalAttachmentInput {
   note: string | null;
 }
 
-/** An indicator the author chose for a cash line before posting (Bảng 4.2b row 18). */
-export interface ICashFlowOverrideInput {
+/**
+ * An indicator the author chose for a cash line before posting (Bảng 4.2b row 18). The cash line is
+ * named as the form was shown it, and found again with `findChosenCashLine`.
+ */
+export interface ICashFlowOverrideInput extends ICashLinePlace {
   lineNo: number;
-  groupNo: number;
   indicatorId: string;
 }
 
