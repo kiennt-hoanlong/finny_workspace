@@ -39,7 +39,7 @@ const services = account('6427', 'Chi phí dịch vụ mua ngoài');
 
 type TEntryPart = Omit<
   IGeneralJournalLine,
-  'lineNo' | 'account' | 'contraAccountText' | 'debit' | 'credit'
+  'lineNo' | 'lineId' | 'account' | 'contraAccountText' | 'debit' | 'credit'
 >;
 
 /** What the lines of one entry share. `no` is the rank of its numbers, `postedDay` the day it was posted. */
@@ -66,6 +66,7 @@ const debitOf = (
 ): IGeneralJournalLine => ({
   ...entry,
   lineNo,
+  lineId: `${entry.entryId}-line-${lineNo}`,
   account: target,
   contraAccountText: contra,
   debit: amount,

@@ -203,6 +203,9 @@ export class GeneralJournalLineResponseDto implements IGeneralJournalLine {
   @ApiProperty()
   lineNo!: number;
 
+  @ApiProperty({ format: 'uuid', description: 'Of the line; of the first when payrollMasked' })
+  lineId!: string;
+
   @ApiProperty({ format: 'date' })
   postingDate!: string;
 

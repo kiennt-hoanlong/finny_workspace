@@ -80,6 +80,11 @@ export interface IGeneralJournalLine {
    * may not read: the rank of the row that sums one account.
    */
   lineNo: number;
+  /**
+   * The id of the journal line, which the page of its entry brings out (UC 4.9 bước 3). A row that
+   * sums payroll lines has the id of the first, as on that page.
+   */
+  lineId: string;
   postingDate: string;
   documentNumber: string;
   documentDate: string;

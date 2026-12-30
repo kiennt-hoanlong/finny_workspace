@@ -123,6 +123,7 @@ export const generalJournalLineSchema = z.strictObject({
   entryId: z.uuid(),
   entryNumber: z.string(),
   lineNo: z.number().int().positive(),
+  lineId: z.uuid(),
   postingDate: daySchema,
   documentNumber: z.string(),
   documentDate: daySchema,

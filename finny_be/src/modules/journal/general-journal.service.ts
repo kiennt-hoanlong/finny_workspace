@@ -83,6 +83,7 @@ interface IJournalScope extends ICatalogFacts {
 interface IJournalRow extends IMisaMarks {
   entryId: string;
   lineNo: number;
+  lineId: string;
   accountId: string;
   debit: Prisma.Decimal;
   credit: Prisma.Decimal;
@@ -134,8 +135,8 @@ const rowsSql = ({
   const and = (condition: boolean, sql: Prisma.Sql): Prisma.Sql =>
     condition ? Prisma.sql`AND ${sql}` : Prisma.empty;
   const linesOf = ({ name, counts }: IBooksTable): Prisma.Sql => Prisma.sql`
-      SELECT x."journalEntryId", x."lineNo", x."accountId", x."debit", x."credit", x."description",
-        x."contraAccountText", x."employeeId",
+      SELECT x."journalEntryId", x."lineNo", x."id" AS "lineId", x."accountId", x."debit",
+        x."credit", x."description", x."contraAccountText", x."employeeId",
         (NOT ${canSeePayroll}::boolean AND (e."payOrigin" = ${PayrollImport}::"JournalEntryOrigin"
           OR x."accountId" = ANY(${facts.payrollAccountIds})
           OR COALESCE(x."expenseItemId" = ANY(${facts.payrollItemIds}), false))) AS "masked"
@@ -183,14 +184,15 @@ const rowsSql = ({
     "lines" AS (${Prisma.join(books.lines.map(linesOf), ' UNION ALL ')}
     ),
     "rows" AS (
-      SELECT "journalEntryId" AS "entryId", "lineNo", "accountId", "debit", "credit",
+      SELECT "journalEntryId" AS "entryId", "lineNo", "lineId", "accountId", "debit", "credit",
         "description" AS "lineDescription", ARRAY["contraAccountText"] AS "contraTexts",
         FALSE AS "payrollMasked"
       FROM "lines"
       WHERE NOT "masked"
         ${and(query.employeeId !== undefined, Prisma.sql`"employeeId" = ${query.employeeId}`)}
       UNION ALL
-      SELECT "journalEntryId", MIN("lineNo"), "accountId", SUM("debit"), SUM("credit"), NULL,
+      SELECT "journalEntryId", MIN("lineNo"), (array_agg("lineId" ORDER BY "lineNo"))[1],
+        "accountId", SUM("debit"), SUM("credit"), NULL,
         array_agg("contraAccountText" ORDER BY "lineNo"), TRUE
       FROM "lines"
       WHERE "masked"
@@ -318,8 +320,9 @@ export class GeneralJournalService {
     { limit, offset }: { limit: number; offset: number },
   ): Prisma.PrismaPromise<IJournalRow[]> {
     return this.prisma.$queryRaw<IJournalRow[]>`${rowsSql(scope)}
-      SELECT r."entryId", r."lineNo", r."accountId", r."debit", r."credit", r."lineDescription",
-        r."contraTexts", r."payrollMasked", e."entryNumber", e."postingDate", e."documentNumber",
+      SELECT r."entryId", r."lineNo", r."lineId", r."accountId", r."debit", r."credit",
+        r."lineDescription", r."contraTexts", r."payrollMasked", e."entryNumber", e."postingDate",
+        e."documentNumber",
         e."documentDate", e."description" AS "entryDescription", e."postedAt",
         e."needsMisaReexport", e."missingAttachment", e."isClosed", e."isLeftOpen",
         e."isEdited", e."isOriginalChanged"
@@ -436,6 +439,7 @@ const toJournalLine = (
   entryId: row.entryId,
   entryNumber: row.entryNumber,
   lineNo: row.lineNo,
+  lineId: row.lineId,
   postingDate: fromDateColumn(row.postingDate),
   documentNumber: row.documentNumber,
   documentDate: fromDateColumn(row.documentDate),

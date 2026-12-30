@@ -22,7 +22,7 @@ import {
   registerClerk,
 } from './support/journal-books';
 import { generalJournalLineSchema, generalJournalMetaSchema } from './support/journal-read-schemas';
-import { savedJournalEntrySchema } from './support/journal-schemas';
+import { journalEntryDetailSchema, savedJournalEntrySchema } from './support/journal-schemas';
 
 const { View } = EPermissionAction;
 
@@ -306,6 +306,17 @@ describe('General journal (e2e)', () => {
       totalDebit: 50_000_000,
       totalCredit: 50_000_000,
     });
+    // UC 4.9 bước 3: a row leads to its line on the page of the entry, as the same reader sees it.
+    for (const [rows, clerk] of [
+      [detailed.data, books.accountant],
+      [masked.data, viewer],
+    ] as const) {
+      const { data } = await journalApi(app.api, clerk).read(payroll);
+      const { lines } = journalEntryDetailSchema.parse(data);
+      expect(rows.map(({ lineId, lineNo }) => [lineId, lineNo])).toEqual(
+        lines.map(({ id, lineNo }) => [id, lineNo]),
+      );
+    }
   });
 
   it('is refused to whoever does not see the journal', async () => {

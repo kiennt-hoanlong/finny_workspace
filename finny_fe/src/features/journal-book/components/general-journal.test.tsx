@@ -8,6 +8,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { TRACE_STATE } from '@/features/journal';
 import {
   generalJournalLineFixtures,
   generalJournalNoEntriesPageFixture,
@@ -131,11 +132,20 @@ describe('GeneralJournal', () => {
     ]);
   });
 
-  it('opens an entry from its number (QT-40 c)', async () => {
-    renderJournal();
+  it('opens an entry from its number, on the line of the row (QT-40 c; UC 4.9 bước 3)', async () => {
+    const { router } = renderJournal();
 
-    const [link] = await screen.findAllByRole('link', { name: 'BT-2027-00002' });
-    expect(link).toHaveAttribute('href', '/ledger/entries/je-2');
+    const links = await screen.findAllByRole('link', { name: 'BT-2027-00002' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/ledger/entries/je-2?line=je-2-line-1',
+      '/ledger/entries/je-2?line=je-2-line-2',
+      '/ledger/entries/je-2?line=je-2-line-3',
+    ]);
+    await userEvent.click(links[1] as HTMLElement);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/entries/je-2'));
+    // The page of the entry offers "Quay lại" (bước 5).
+    expect(router.state.location.state).toEqual(TRACE_STATE);
   });
 
   it('writes a payroll line whose details are hidden without its description', async () => {
@@ -328,11 +338,12 @@ describe('GeneralJournal', () => {
       const { router } = renderJournal(`${MISA}&misaState=OPEN&page=2`);
 
       const [link] = await screen.findAllByRole('link', { name: 'BT-2027-00002' });
-      expect(link).toHaveAttribute('href', '/ledger/entries/je-2/misa');
+      expect(link).toHaveAttribute('href', '/ledger/entries/je-2/misa?line=je-2-line-1');
       await userEvent.click(link as HTMLElement);
 
       await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/entries/je-2/misa'));
       expect(router.state.location.state).toEqual({
+        ...TRACE_STATE,
         misaList: '/ledger/journal?version=MISA&period=ap-2027-01&page=2&misaState=OPEN',
       });
     });

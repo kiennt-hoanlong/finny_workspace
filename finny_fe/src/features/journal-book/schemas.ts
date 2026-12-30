@@ -41,6 +41,7 @@ const generalJournalLineSchema = z.object({
   entryId: z.string(),
   entryNumber: z.string(),
   lineNo: z.number(),
+  lineId: z.string(),
   postingDate: calendarDaySchema,
   documentNumber: z.string(),
   documentDate: calendarDaySchema,

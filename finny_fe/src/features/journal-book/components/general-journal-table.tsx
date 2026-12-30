@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { journalEntryPath, misaEntryPath } from '@/features/journal';
+import { journalEntryPath, misaEntryPath, TRACE_STATE } from '@/features/journal';
 import { formatVnDate } from '@/lib';
 import {
   cn,
@@ -31,15 +31,20 @@ interface IJournalLineProps {
   listPath: string;
 }
 
-/** Opens the entry in the version of the books on screen (QT-40 c; UC 4.18 bước 2). */
+/**
+ * Opens the entry in the version of the books on screen (QT-40 c; UC 4.18 bước 2), this line brought
+ * out there, and "Quay lại" back to the journal as it stands (UC 4.9 bước 3, 5).
+ */
 const EntryLink = ({ line, listPath }: IJournalLineProps) => {
-  const state: IMisaListState = { misaList: listPath };
+  const misaState: IMisaListState = { misaList: listPath };
   return line.misa ? (
-    <Link state={state} to={misaEntryPath(line.entryId)}>
+    <Link state={{ ...TRACE_STATE, ...misaState }} to={misaEntryPath(line.entryId, line.lineId)}>
       {line.entryNumber}
     </Link>
   ) : (
-    <Link to={journalEntryPath(line.entryId)}>{line.entryNumber}</Link>
+    <Link state={TRACE_STATE} to={journalEntryPath(line.entryId, line.lineId)}>
+      {line.entryNumber}
+    </Link>
   );
 };
 
