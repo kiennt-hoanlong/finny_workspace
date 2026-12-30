@@ -5,7 +5,6 @@ import type { ICodedRef, IPostingSuggestionQuery, TPostingSuggestion } from '@fi
 import type {
   TEntryFormValues,
   TEntryLineFormValues,
-  TEntryPairFormValues,
   TEntrySideFormValues,
 } from '../../form-schemas';
 
@@ -65,17 +64,20 @@ export const placeAccounts = (
   return accounts.map((account) => kept.get(account) ?? rows[others.indexOf(account)] ?? 0);
 };
 
-type TPairSides = Pick<TEntryPairFormValues, 'debit' | 'credit'>;
+interface IBothSides<TSide> {
+  debit: TSide;
+  credit: TSide;
+}
 
 /**
- * The same for a pair: a partner chosen on the side whose account tracks none goes to the other
- * side, where the account does and no partner was chosen.
+ * For the two sides of a pair, or the two lines it is entered on: a partner chosen on the side whose
+ * account tracks none goes to the other side, where the account does and no partner was chosen.
  */
-export const keepPairPartner = (
-  { debit, credit }: TPairSides,
-  tracksPartner: Record<keyof TPairSides, boolean>,
-): TPairSides => {
-  const takeFrom = (other: TEntrySideFormValues, own: TEntrySideFormValues) => ({
+export const keepPairPartner = <TSide extends TEntrySideFormValues>(
+  { debit, credit }: IBothSides<TSide>,
+  tracksPartner: IBothSides<boolean>,
+): IBothSides<TSide> => {
+  const takeFrom = (other: TSide, own: TSide): TSide => ({
     ...own,
     partner: own.partner ?? other.partner,
   });

@@ -23,6 +23,7 @@ import {
 import type { ICodedRef, TPostingSuggestion } from '@finny/shared';
 
 import type { TEntryFormValues, TEntrySideFormValues } from '../../form-schemas';
+import type { ISuggestedPair } from './posting-suggestion';
 import type { TEntryFormApi, TEntryLinesApi } from './use-entry-lines';
 import type { TEntryPairsApi } from './use-entry-pairs';
 import type { TLinePartnersApi } from './use-line-partners';
@@ -44,7 +45,7 @@ interface IPostingSuggestionsInput {
  * UC 4.3: the suggestions for what the form holds, and "Dùng". Accounts go to the rows that have
  * none yet; a row with an account keeps it, and a partner chosen before its account stays with one
  * that tracks partners. A row whose account asks for an expense item gets the one used last, unless
- * it has one.
+ * it has one. None is offered before the chart is there, which tells what each account tracks.
  */
 export const usePostingSuggestions = ({
   form,
@@ -53,12 +54,16 @@ export const usePostingSuggestions = ({
   pairs,
   partners,
 }: IPostingSuggestionsInput) => {
-  const { findAccount } = useAccountOptions(POSTING_ACCOUNT_FILTER);
+  const { findAccount, isLoading } = useAccountOptions(POSTING_ACCOUNT_FILTER);
   const description = useDebouncedValue(values.description.trim(), SUGGESTION_DELAY_MS);
   const { data } = usePostingSuggestionsQuery(getSuggestionQuery(description, values));
   const lastExpenseItem = data?.lastExpenseItem ?? null;
 
   const isPartnerTracked = ({ id }: ICodedRef): boolean => findAccount(id)?.tracksPartner ?? false;
+  const getTracked = ({ debitAccount, creditAccount }: ISuggestedPair) => ({
+    debit: isPartnerTracked(debitAccount),
+    credit: isPartnerTracked(creditAccount),
+  });
 
   const takeAccount = <TSide extends TEntrySideFormValues>(side: TSide, account: ICodedRef) => {
     const usage = getLineUsage(findAccount(account.id));
@@ -73,19 +78,17 @@ export const usePostingSuggestions = ({
     if (account) partners.followAccount(partner, account);
   };
 
-  const fillPairs = (suggested: ReturnType<typeof getSuggestedPairs>): void => {
+  const fillPairs = (suggested: ISuggestedPair[]): void => {
     const current = form.getValues('pairs');
     const empty = current.flatMap((pair, row) =>
       pair.debitAccount === null && pair.creditAccount === null ? [row] : [],
     );
     const rows = placeInRows(empty, current.length, suggested.length);
-    suggested.forEach(({ debitAccount, creditAccount }, at) => {
+    suggested.forEach((accounts, at) => {
+      const { debitAccount, creditAccount } = accounts;
       const row = rows[at] ?? current.length;
       const pair = current[row] ?? EMPTY_ENTRY_PAIR;
-      const { debit, credit } = keepPairPartner(pair, {
-        debit: isPartnerTracked(debitAccount),
-        credit: isPartnerTracked(creditAccount),
-      });
+      const { debit, credit } = keepPairPartner(pair, getTracked(accounts));
       pairs.put(row, {
         ...pair,
         debitAccount: toRef(debitAccount),
@@ -98,7 +101,7 @@ export const usePostingSuggestions = ({
     });
   };
 
-  const fillLines = (suggested: ReturnType<typeof getSuggestedPairs>): void => {
+  const fillLines = (suggested: ISuggestedPair[]): void => {
     const current = form.getValues('lines');
     const currencyCode = form.getValues('currencyCode');
     const accounts = suggested
@@ -108,9 +111,15 @@ export const usePostingSuggestions = ({
       ])
       .map((account) => ({ ...account, tracksPartner: isPartnerTracked(account.ref) }));
     const rows = placeAccounts(accounts, current);
+    const lineOf = (at: number) => current[rows[at] ?? current.length] ?? EMPTY_ENTRY_LINE;
+    const taken = suggested.flatMap((pair, at) => {
+      const own = { debit: lineOf(2 * at), credit: lineOf(2 * at + 1) };
+      const { debit, credit } = keepPairPartner(own, getTracked(pair));
+      return [debit, credit];
+    });
     accounts.forEach(({ ref, side }, at) => {
       const row = rows[at] ?? current.length;
-      const line = { ...takeAccount(current[row] ?? EMPTY_ENTRY_LINE, ref), account: toRef(ref) };
+      const line = { ...takeAccount(taken[at] ?? EMPTY_ENTRY_LINE, ref), account: toRef(ref) };
       const account = findAccount(ref.id);
       lines.put(row, patchLine(current, row, line, { account, currencyCode, side }));
       followAccount(line, ref);
@@ -127,5 +136,6 @@ export const usePostingSuggestions = ({
     }
   };
 
-  return { suggestions: (data?.suggestions ?? []).slice(0, POSTING_SUGGESTIONS_MAX), apply };
+  const suggestions = isLoading ? [] : (data?.suggestions ?? []);
+  return { suggestions: suggestions.slice(0, POSTING_SUGGESTIONS_MAX), apply };
 };

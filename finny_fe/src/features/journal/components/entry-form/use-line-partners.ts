@@ -15,11 +15,14 @@ export interface IPartnerBox {
   onAdd?: (typedName: string) => void;
 }
 
+/** A partner with its roles, as far as the question about them needs. */
+type TPickedPartner = Parameters<ReturnType<typeof usePartnerRoleQuestion>['ask']>[0];
+
 interface IPartnerAddition {
   typedName: string;
   account: IAccountView | null;
   /** Puts the partner on the line that asked for it. */
-  put: (partner: ICodedRef) => void;
+  put: (partner: TPickedPartner) => void;
 }
 
 /**
@@ -34,9 +37,9 @@ export const useLinePartners = (onPut: (partnerId: string) => void) => {
   const roleQuestion = usePartnerRoleQuestion();
   const [addition, setAddition] = useState<IPartnerAddition | null>(null);
   /** The partners picked and not asked about yet: a line keeps no role of its partner. */
-  const picked = useRef(new Map<string, IPartnerListItem>());
+  const picked = useRef(new Map<string, TPickedPartner>());
 
-  const ask = (partner: IPartnerListItem, account: IAccountView | null): void => {
+  const ask = (partner: TPickedPartner, account: IAccountView | null): void => {
     if (roleQuestion.ask(partner, account)) picked.current.delete(partner.id);
     else picked.current.set(partner.id, partner);
   };
@@ -61,7 +64,16 @@ export const useLinePartners = (onPut: (partnerId: string) => void) => {
           ask(partner, account ?? null);
         },
         onAdd: canAdd
-          ? (typedName) => setAddition({ typedName, account: account ?? null, put })
+          ? (typedName) =>
+              setAddition({
+                typedName,
+                account: account ?? null,
+                put: (partner) => {
+                  put(partner);
+                  // The dialog asks about it itself, but has nothing to ask without an account.
+                  if (!account) ask(partner, null);
+                },
+              })
           : undefined,
       };
     },

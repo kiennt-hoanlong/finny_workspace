@@ -2,6 +2,8 @@ import {
   composePermissionCode,
   EAccountDueDateSource,
   EAuditModule,
+  EPartnerDuplicateSignal,
+  EPartnerStatus,
   EPermissionAction,
   EPostingSuggestionKind,
 } from '@finny/shared';
@@ -10,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  answerAliases,
   answerPartners,
   answerPartnerUpdates,
   fin03Cells,
@@ -355,6 +358,39 @@ describe('the role a partner of the list lacks (FIN-03 UC 4.4, 4c)', () => {
     expect(screen.getByRole('button', { name: 'Tài khoản dòng 1: 331' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(updates).toEqual([]);
+  });
+
+  it('is asked about too for one used in "Thêm đối tác" before its line has an account', async () => {
+    const taxCode = '0101234567';
+    const known = { code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An', taxCode };
+    answerPartners([
+      {
+        partner: {
+          ...known,
+          id: 'pt-125',
+          address: null,
+          status: EPartnerStatus.Active,
+          isInternal: false,
+        },
+        signals: [EPartnerDuplicateSignal.SimilarName],
+        matchedMerged: null,
+      },
+    ]);
+    answerAliases({ partner: { ...known, isCustomer: true, isSupplier: false } });
+    await renderForm(EPermissionAction.Create, EPermissionAction.Update);
+    await openCell('Đối tác dòng 1');
+    const dialog = await askToAdd(screen.getByRole('combobox', { name: 'Đối tác dòng 1' }));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Là khách hàng' }));
+    await userEvent.type(within(dialog).getByLabelText('Mã số thuế'), `${taxCode}{Enter}`);
+    await press('Dùng đối tác này', await screen.findByRole('dialog', { name: /Có phải là/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Đối tác dòng 1: DT00125' })).toBeInTheDocument();
+
+    await pickCell('Tài khoản dòng 1', '331');
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Thêm tư cách Nhà cung cấp cho DT00125?' }),
+    ).toBeInTheDocument();
   });
 
   it('is asked about on the side of a pair whose account comes after the partner', async () => {

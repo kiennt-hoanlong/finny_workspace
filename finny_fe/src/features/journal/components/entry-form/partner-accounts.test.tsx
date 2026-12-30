@@ -334,9 +334,9 @@ describe('a partner chosen before a suggestion is used (UC 4.3 bước 4)', () =
   const toRef = ({ id, code, name }: IAccountView) => ({ id, code, name });
 
   /** The partner brings no account, but has a history: 6427 on "Nợ", 331 on "Có". */
-  const renderSuggested = async () => {
+  const renderSuggested = async (chart?: Promise<unknown>) => {
     serveTerms({ [SUPPLIER]: null });
-    await renderForm();
+    await renderForm('', chart);
     server.use(
       http.get('*/journal-entries/posting-suggestions', () =>
         HttpResponse.json({
@@ -367,6 +367,33 @@ describe('a partner chosen before a suggestion is used (UC 4.3 bước 4)', () =
     expect(await findCell('Tài khoản dòng 1: 331')).toBeInTheDocument();
     expect(await findCell('Đối tác dòng 1: NCC0001')).toBeInTheDocument();
     expect(await findCell('Tài khoản dòng 2: 6427')).toBeInTheDocument();
+  });
+
+  it('goes with that account when the amount of its line was typed on the other side', async () => {
+    await renderSuggested();
+    await pickCell('Đối tác dòng 1', 'NCC0001');
+    await userEvent.click(await findCell('Số tiền Nợ dòng 1:'));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Số tiền Nợ dòng 1' }), '30000000');
+    await userEvent.tab();
+
+    await useSuggestion();
+
+    expect(await findCell('Tài khoản dòng 1: 6427')).toBeInTheDocument();
+    expect(await findCell('Tài khoản dòng 2: 331')).toBeInTheDocument();
+    expect(await findCell('Đối tác dòng 2: NCC0001')).toBeInTheDocument();
+  });
+
+  it('waits with the suggestion for the chart, which tells the account that tracks partners', async () => {
+    const { answered, answer } = holdAnswer();
+    await renderSuggested(answered);
+    await pickCell('Đối tác dòng 1', 'NCC0001');
+    const offered = screen.findByRole('button', { name: /^Dùng gợi ý/ }, { timeout: 300 });
+    await expect(offered).rejects.toThrow();
+
+    answer();
+    await useSuggestion();
+
+    expect(await findCell('Đối tác dòng 1: NCC0001')).toBeInTheDocument();
   });
 
   it('goes to the side of the pair that tracks partners', async () => {
