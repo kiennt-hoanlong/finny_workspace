@@ -971,7 +971,7 @@
   },
   "history": {
     "title": "Change history",
-    "note": "From the access log, newest first",
+    "note": "Newest first",
     "column": {
       "act": "Action",
       "changes": "What changed",
@@ -988,7 +988,7 @@
     },
     "subject": {
       "BANK_ACCOUNT": "Bank account {{name}}",
-      "ALIAS": "Other name {{name}}",
+      "ALIAS": "Other name: {{name}}",
       "COMPANY_SETTING": "Settings at {{company}}",
       "ATTACHMENT": "Attachment: {{name}}"
     },

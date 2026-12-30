@@ -107,11 +107,11 @@ describe('formatHistorySummary', () => {
     const alias = 'Cty Thiết bị An Phú';
     const added = [change(EPartnerHistoryField.Alias, null, alias)];
     expect(summarize({ act: Create, subject: Alias, subjectName: alias, changes: added })).toBe(
-      'Tên gọi khác Cty Thiết bị An Phú',
+      'Tên gọi khác: Cty Thiết bị An Phú',
     );
     const removed = [change(EPartnerHistoryField.Alias, alias, null)];
     expect(summarize({ act: Delete, subject: Alias, subjectName: alias, changes: removed })).toBe(
-      'Tên gọi khác Cty Thiết bị An Phú',
+      'Tên gọi khác: Cty Thiết bị An Phú',
     );
   });
 

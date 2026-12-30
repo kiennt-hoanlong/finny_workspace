@@ -26,17 +26,16 @@
   background: var(--mindra-selection);
 }
 
-/* "Sửa": link text set like the cell's other text, as "Sửa ▾" of the bank rows is. */
+/* "Sửa". */
 .edit {
-  height: auto;
-  padding-inline: 0;
+  composes: linkText from './partner-card-rows.module.css';
 }
 
 /* Tablet (not drawn): the company takes the rest, each value keeps room for what it holds and
    its title wraps. */
 .receivableAccountCode,
 .payableAccountCode {
-  width: 4.5rem;
+  width: 5.5rem;
 }
 
 .creditLimit {
@@ -52,12 +51,12 @@
   width: 3.5rem;
 }
 
-/* Desktop (design 4.7 and 4.8): the company takes the rest, 110px for each account, 150px for
-   the limit, 190px for each term and 80px for "Sửa". */
+/* Desktop (Figma 3450:606034): the company takes the rest, 140px for each account, 150px for the
+   limit, 190px for each term and 80px for "Sửa". */
 @media (width >= 80rem) {
   .receivableAccountCode,
   .payableAccountCode {
-    width: 6.875rem;
+    width: 8.75rem;
   }
 
   .creditLimit {

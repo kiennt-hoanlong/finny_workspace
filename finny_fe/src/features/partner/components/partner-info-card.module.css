@@ -30,6 +30,10 @@
   gap: var(--mindra-space-1) var(--mindra-space-2);
 }
 
+.remove {
+  composes: linkText from './partner-card-rows.module.css';
+}
+
 /* In the place of a line of text. */
 .reading {
   width: 7.5rem;

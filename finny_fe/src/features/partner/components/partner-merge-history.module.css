@@ -22,10 +22,9 @@
   width: 8.125rem;
 }
 
-/* "Xem bản chụp": link text set like the text of the other cells, as "Sửa" of the settings is. */
+/* "Xem bản chụp". */
 .open {
-  height: auto;
-  padding-inline: 0;
+  composes: linkText from './partner-card-rows.module.css';
 }
 
 /* Tablet and phone (not drawn): an item per merge, its time and "Xem bản chụp", then each value under

@@ -33,6 +33,12 @@
   border-bottom: 0;
 }
 
+/* A button that reads as a link, set like the text beside it. */
+.linkText {
+  height: auto;
+  padding-inline: 0;
+}
+
 /* What the columns of a grid hold, under one another on an item: the title of the column at the left,
    the value at the right. */
 .values {

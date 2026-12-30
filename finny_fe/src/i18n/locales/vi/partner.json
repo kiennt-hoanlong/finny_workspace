@@ -854,8 +854,8 @@
     "empty": "Không có pháp nhân nào bạn có quyền Xem",
     "column": {
       "company": "Pháp nhân",
-      "receivableAccount": "TK phải thu",
-      "payableAccount": "TK phải trả",
+      "receivableAccount": "Tài khoản phải thu",
+      "payableAccount": "Tài khoản phải trả",
       "creditLimit": "Hạn mức công nợ",
       "receivableCreditDays": "Số ngày được nợ phải thu",
       "payableCreditDays": "Số ngày được nợ phải trả",
@@ -971,7 +971,7 @@
   },
   "history": {
     "title": "Lịch sử thay đổi",
-    "note": "Lấy từ nhật ký truy cập, mới nhất ở trên",
+    "note": "Mới nhất ở trên",
     "column": {
       "act": "Thao tác",
       "changes": "Trường đã đổi",
@@ -988,7 +988,7 @@
     },
     "subject": {
       "BANK_ACCOUNT": "Tài khoản ngân hàng {{name}}",
-      "ALIAS": "Tên gọi khác {{name}}",
+      "ALIAS": "Tên gọi khác: {{name}}",
       "COMPANY_SETTING": "Thiết lập theo pháp nhân tại {{company}}",
       "ATTACHMENT": "Tệp đính kèm: {{name}}"
     },

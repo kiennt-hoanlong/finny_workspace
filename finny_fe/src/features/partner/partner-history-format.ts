@@ -90,9 +90,9 @@ const formatValue = (
 };
 
 /**
- * The record of the page a change was on: "Tài khoản ngân hàng 0011004567890", "Tên gọi khác Cty
- * An Phú", "Tệp đính kèm: GiayPhepKD-MinhAn.pdf", "Thiết lập theo pháp nhân tại Mindra". `null` for
- * the partner itself.
+ * The record of the page a change was on: "Tài khoản ngân hàng 0011004567890", "Tên gọi khác: Cty An
+ * Phú", "Tệp đính kèm: GiayPhepKD-MinhAn.pdf", "Thiết lập theo pháp nhân tại Mindra". `null` for the
+ * partner itself.
  */
 export const formatHistorySubject = (
   { subject, subjectName, companyName }: IPartnerHistoryEntry,
