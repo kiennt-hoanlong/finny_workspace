@@ -180,6 +180,10 @@ export type EEntryImportAskCode = (typeof EEntryImportAskCode)[keyof typeof EEnt
 export const EEntryImportReminderCode = {
   /** 2i. `accountCode`, `misaAccountCode`. */
   AccountNotInLookup: 'ACCOUNT_NOT_IN_LOOKUP',
+  // 1426-q5: the one cell of the row fills the box of both sides. `debitAccountCode`,
+  // `creditAccountCode`, and what they both get: `departmentCode`, or `name` of the expense item.
+  DepartmentOnBothSides: 'DEPARTMENT_ON_BOTH_SIDES',
+  ExpenseItemOnBothSides: 'EXPENSE_ITEM_ON_BOTH_SIDES',
   // 2l: rows of one number that differ make an entry each. `documentNumber`, `value`, then
   // `firstRowNo` and `firstValue` of the row they are compared with; `null` for an empty cell.
   /** The values are the names of the types. */

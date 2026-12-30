@@ -36,16 +36,22 @@ export interface IEntryImportRowChoice {
 
 /** What was chosen on "màn hình kiểm". The page keeps it; every route is sent all of it. */
 export interface IEntryImportChoices {
-  /** 2e: for all the rows of an old account that ask for one. */
+  /**
+   * For all the rows of an old account: one the lookup table has no usable account for (2e), or one
+   * whose account is another in this import alone (1426-q1).
+   */
   misaAccounts: { misaAccountCode: string; accountId: string }[];
   /** 2g: for all the rows with that Finny account in the file. */
   accounts: { accountCode: string; accountId: string }[];
-  /** For one side of one row, over the two above. The only choice after 2h and an empty cell. */
+  /**
+   * For one side of one row, over the two above (1426-q2). The only choice after 2h and an empty cell.
+   * An account the file gives itself, and that can be used, is changed by none but that of 2h.
+   */
   rows: IEntryImportRowChoice[];
   /** 2k, "Gộp vào bút toán Nháp đó". `rowNo`: the first row of what would be an entry of its own. */
   merges: { rowNo: number; journalEntryId: string }[];
-  /** "Lưu vào bảng tra" unticked: the old accounts whose choice is for this import alone. */
-  unsavedMisaAccounts: string[];
+  /** "Lưu vào bảng tra": whether what was chosen for an old account is kept for the next file. */
+  isLookupSaved: boolean;
 }
 
 /** The most any list of the choices holds: the two sides of every row of a file. */
@@ -53,13 +59,13 @@ export const ENTRY_IMPORT_ROW_CHOICES_MAX = 20_000;
 /** A row choice is some 80 characters of JSON. */
 export const ENTRY_IMPORT_MAX_BODY_BYTES = 2 * 1024 * 1024;
 
-/** One side of a row that waits for its account. */
+/** One side of a row in a line of "Tài khoản trong tệp". */
 export interface IEntryImportAskRow {
   rowNo: number;
   side: EEntrySide;
   documentNumber: string | null;
   amount: number;
-  /** The account it goes to with the choices made: `null` until one is. */
+  /** The account of this row alone; `null` when it goes to that of the line, if it has one. */
   account: ICodedRef | null;
 }
 
@@ -75,10 +81,26 @@ export interface IEntryImportAccountAsk {
   accountName: string | null;
   /** 2g, "như 1121": `null` when no account under it takes a line. */
   suggestedCode: string | null;
+  /** The one chosen for all its rows; `null` until one is, and for what is asked row by row. */
+  account: ICodedRef | null;
   /** 2h and an empty old account are asked row by row, so of one row: two sides of it for 2h. */
   rows: IEntryImportAskRow[];
   /** Whether its documents go in as things are. */
   isAnswered: boolean;
+}
+
+/**
+ * A line of "Tài khoản trong tệp" that asks nothing: the lookup table has a Finny account for the old
+ * one, which may be another in this import alone (1426-q1).
+ */
+export interface IEntryImportMatchedAccount {
+  misaAccountCode: string;
+  /** Its name in the lookup table. */
+  accountName: string | null;
+  /** Of the table, or chosen in its place for all its rows. */
+  account: ICodedRef;
+  /** Those whose Finny account the file does not give itself. */
+  rows: IEntryImportAskRow[];
 }
 
 /** Why a draft of 2k does not take the rows. */
@@ -133,7 +155,7 @@ export const EEntryImportUnkeptReason = {
   CodeUnknown: 'CODE_UNKNOWN',
   /** The rows of the old account were given different accounts. */
   ChoicesDiffer: 'CHOICES_DIFFER',
-  /** The table has an account in use for it, which one file does not change. */
+  /** The table has an account in use for it, which one file does not change (1426-q1). */
   LookupKept: 'LOOKUP_KEPT',
 } as const;
 
@@ -179,6 +201,7 @@ export interface IEntryImportReview {
   /** The drafts "Lập bút toán Nháp" makes as things are, those that take merged rows left out. */
   entryCount: number;
   asks: IEntryImportAccountAsk[];
+  matches: IEntryImportMatchedAccount[];
   duplicates: IEntryImportDuplicate[];
   reminders: TEntryImportReminder[];
   unkeptChoices: IEntryImportUnkeptChoice[];

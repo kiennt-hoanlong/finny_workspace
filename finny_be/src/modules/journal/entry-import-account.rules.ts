@@ -23,8 +23,7 @@ export interface IEntryImportChoiceIndex {
   ofRow: ReadonlyMap<number, ReadonlyMap<EEntrySide, string>>;
   /** 2k: the draft that takes the rows, by the first of them. */
   mergeOf: ReadonlyMap<number, string>;
-  /** The old accounts "Lưu vào bảng tra" is unticked for. */
-  unsaved: ReadonlySet<string>;
+  isLookupSaved: boolean;
 }
 
 /** Of two choices for one thing the last one stands. */
@@ -33,7 +32,7 @@ export const indexEntryImportChoices = ({
   accounts,
   rows,
   merges,
-  unsavedMisaAccounts,
+  isLookupSaved,
 }: IEntryImportChoices): IEntryImportChoiceIndex => {
   const ofRow = new Map<number, Map<EEntrySide, string>>();
   for (const { rowNo, side, accountId } of rows) {
@@ -44,7 +43,7 @@ export const indexEntryImportChoices = ({
     ofAccount: new Map(accounts.map((made) => [made.accountCode, made.accountId])),
     ofRow,
     mergeOf: new Map(merges.map(({ rowNo, journalEntryId }) => [rowNo, journalEntryId])),
-    unsaved: new Set(unsavedMisaAccounts),
+    isLookupSaved,
   };
 };
 
@@ -58,13 +57,23 @@ export interface IEntryImportSideAsk {
 }
 
 export type TEntryImportSideAccount =
-  { account: IPostingAccount; ask: null } | { account: null; ask: IEntryImportSideAsk };
+  | {
+      account: IPostingAccount;
+      ask: null;
+      /** The old account it is that of in the lookup table; `null` when the file gives it itself. */
+      matchedCode: string | null;
+    }
+  | { account: null; ask: IEntryImportSideAsk; matchedCode: null };
 
 const ask = (
   code: IEntryImportSideAsk['code'],
   accountCode: string | null,
   suggestedCode: string | null = null,
-): TEntryImportSideAccount => ({ account: null, ask: { code, accountCode, suggestedCode } });
+): TEntryImportSideAccount => ({
+  account: null,
+  ask: { code, accountCode, suggestedCode },
+  matchedCode: null,
+});
 
 /** An account a line may be written to: the lowest one, in use, not locked. */
 const usable = (account: IPostingAccount | undefined): IPostingAccount | null =>
@@ -80,7 +89,7 @@ export const findSideAccount = (
     const account = usable(typed);
     return account === null
       ? ask(EEntryImportAskCode.AccountUnusable, accountCode, typed?.substituteCode)
-      : { account, ask: null };
+      : { account, ask: null, matchedCode: null };
   }
   if (misaAccountCode === '') {
     return ask(EEntryImportAskCode.MisaAccountMissing, null);
@@ -89,7 +98,7 @@ export const findSideAccount = (
   const account = usable(found ? accounts.get(found.id) : undefined);
   return account === null
     ? ask(EEntryImportAskCode.MisaAccountUnmapped, misaAccountCode)
-    : { account, ask: null };
+    : { account, ask: null, matchedCode: misaAccountCode };
 };
 
 /** 2i: the file gives an account the lookup table does not give for the old one beside it. */
@@ -128,12 +137,16 @@ const findCodeChoice = (
   return choices.get(accountCode);
 };
 
-/** 2e, 2g: the account chosen for a side, by its row before by its code. `null` until one is. */
+/** 2e, 2g: the account chosen for all the rows that ask the same. `null` until one is. */
 export const findAskedChoice = (
   asked: IEntryImportSideAsk,
-  place: IEntryImportSidePlace,
   choices: IEntryImportChoiceIndex,
-  accounts: IEntryImportAccounts,
-): IPostingAccount | null =>
-  findRowChoice(place, choices, accounts) ??
-  usable(accounts.accounts.get(findCodeChoice(asked, choices) ?? ''));
+  { accounts }: IEntryImportAccounts,
+): IPostingAccount | null => usable(accounts.get(findCodeChoice(asked, choices) ?? ''));
+
+/** 1426-q1: the account chosen for an old one in the place of that of the lookup table. */
+export const findMatchedChoice = (
+  misaAccountCode: string,
+  { ofMisaAccount }: IEntryImportChoiceIndex,
+  { accounts }: IEntryImportAccounts,
+): IPostingAccount | null => usable(accounts.get(ofMisaAccount.get(misaAccountCode) ?? ''));

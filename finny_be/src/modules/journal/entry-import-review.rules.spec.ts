@@ -67,6 +67,32 @@ describe('entry import: "màn hình kiểm"', () => {
       documentCount: 2,
       entryCount: 2,
       asks: [],
+      matches: [
+        {
+          misaAccountCode: '1121',
+          accountName: null,
+          account: { id: 'acc-1121', code: '1121', name: '1121' },
+          rows: [2, 3, 4].map((rowNo) => ({
+            rowNo,
+            side: EEntrySide.Credit,
+            documentNumber: rowNo === 2 ? 'PC00001' : 'PC00002',
+            amount: 20_000_000,
+            account: null,
+          })),
+        },
+        {
+          misaAccountCode: '331',
+          accountName: null,
+          account: { id: 'acc-331', code: '331', name: '331' },
+          rows: [2, 3, 4].map((rowNo) => ({
+            rowNo,
+            side: EEntrySide.Debit,
+            documentNumber: rowNo === 2 ? 'PC00001' : 'PC00002',
+            amount: 20_000_000,
+            account: null,
+          })),
+        },
+      ],
       duplicates: [],
       reminders: [],
       unkeptChoices: [],
@@ -105,6 +131,7 @@ describe('entry import: "màn hình kiểm"', () => {
         accountCode: '6422',
         accountName: 'Chi phí quản lý doanh nghiệp',
         suggestedCode: null,
+        account: null,
         rows: [
           {
             rowNo: 2,
@@ -128,6 +155,7 @@ describe('entry import: "màn hình kiểm"', () => {
         accountCode: '333',
         accountName: null,
         suggestedCode: '33311',
+        account: null,
         rows: [
           {
             rowNo: 4,
@@ -156,7 +184,29 @@ describe('entry import: "màn hình kiểm"', () => {
     const misaAccounts = [{ misaAccountCode: '6422', accountId: 'acc-5111' }];
     expect(review(rows, { choices: { misaAccounts } })).toMatchObject({
       entryCount: 2,
-      asks: [{ isAnswered: true }],
+      asks: [
+        {
+          isAnswered: true,
+          account: { code: '5111' },
+          // Both go to the account of their line.
+          rows: [{ account: null }, { account: null }],
+        },
+      ],
+    });
+  });
+
+  it('says of a matched account what its rows go to, and which row goes elsewhere (1426-q2)', () => {
+    const choices = {
+      misaAccounts: [{ misaAccountCode: '331', accountId: 'acc-3388' }],
+      rows: [{ rowNo: 3, side: EEntrySide.Debit, accountId: 'acc-131' }],
+    };
+    const { matches } = review([{}, { documentNumber: 'PC00002' }], { choices });
+    expect(matches.find(({ misaAccountCode }) => misaAccountCode === '331')).toMatchObject({
+      account: { code: '3388' },
+      rows: [
+        { rowNo: 2, account: null },
+        { rowNo: 3, account: { code: '131' } },
+      ],
     });
   });
 

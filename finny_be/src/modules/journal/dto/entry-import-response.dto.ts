@@ -14,6 +14,7 @@ import {
   IEntryImportDuplicateDraft,
   IEntryImportErrorFile,
   IEntryImportErrorRow,
+  IEntryImportMatchedAccount,
   IEntryImportReview,
   IEntryImportSkippedDocument,
   IEntryImportUnkeptChoice,
@@ -73,7 +74,11 @@ class EntryImportAskRowDto implements IEntryImportAskRow {
   @ApiProperty()
   amount!: number;
 
-  @ApiProperty({ type: CodedRefResponseDto, nullable: true, description: 'The one chosen' })
+  @ApiProperty({
+    type: CodedRefResponseDto,
+    nullable: true,
+    description: 'Of this row alone; `null` when it goes to that of its line',
+  })
   account!: CodedRefResponseDto | null;
 }
 
@@ -90,11 +95,32 @@ class EntryImportAccountAskDto implements IEntryImportAccountAsk {
   @ApiProperty({ type: String, nullable: true, example: '33311' })
   suggestedCode!: string | null;
 
+  @ApiProperty({
+    type: CodedRefResponseDto,
+    nullable: true,
+    description: 'Chosen for all its rows',
+  })
+  account!: CodedRefResponseDto | null;
+
   @ApiProperty({ type: [EntryImportAskRowDto] })
   rows!: EntryImportAskRowDto[];
 
   @ApiProperty()
   isAnswered!: boolean;
+}
+
+class EntryImportMatchedAccountDto implements IEntryImportMatchedAccount {
+  @ApiProperty({ example: '1121' })
+  misaAccountCode!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  accountName!: string | null;
+
+  @ApiProperty({ type: CodedRefResponseDto, description: 'Of the table, or chosen in its place' })
+  account!: CodedRefResponseDto;
+
+  @ApiProperty({ type: [EntryImportAskRowDto] })
+  rows!: EntryImportAskRowDto[];
 }
 
 class EntryImportDuplicateDraftDto implements IEntryImportDuplicateDraft {
@@ -225,6 +251,9 @@ class EntryImportReviewDto implements IEntryImportReview {
 
   @ApiProperty({ type: [EntryImportAccountAskDto] })
   asks!: EntryImportAccountAskDto[];
+
+  @ApiProperty({ type: [EntryImportMatchedAccountDto] })
+  matches!: EntryImportMatchedAccountDto[];
 
   @ApiProperty({ type: [EntryImportDuplicateDto] })
   duplicates!: EntryImportDuplicateDto[];

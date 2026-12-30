@@ -48,17 +48,21 @@ describe('entry import: what "Lưu vào bảng tra" keeps', () => {
     });
   });
 
-  it('keeps nothing of an old account whose box is unticked, and says nothing of it', () => {
+  it('keeps nothing while the box is unticked, and says nothing of it', () => {
     const rows = [{ misaDebitAccount: '6422' }, { misaDebitAccount: '9999' }];
     const misaAccounts = [
       { misaAccountCode: '6422', accountId: 'acc-6421' },
       { misaAccountCode: '9999', accountId: 'acc-6421' },
     ];
-    expect(sort(rows, { misaAccounts, unsavedMisaAccounts: ['6422', '9999'] })).toEqual(NONE);
-    expect(sort(rows, { misaAccounts, unsavedMisaAccounts: ['9999'] })).toEqual({
-      kept: [{ misaAccountCode: '6422', accountId: 'acc-6421' }],
-      unkept: [],
-    });
+    expect(sort(rows, { misaAccounts, isLookupSaved: false })).toEqual(NONE);
+  });
+
+  it('leaves the table as it is after another account for a matched one, and says so (1426-q1)', () => {
+    expect(sort([{}], chooseFor('331', 'acc-3388'))).toEqual(
+      unkept(EEntryImportUnkeptReason.LookupKept, '331', '3388'),
+    );
+    // The same account again changes nothing.
+    expect(sort([{}], chooseFor('331', 'acc-331'))).toEqual(NONE);
   });
 
   it('keeps the choice made for a document left out for another reason', () => {

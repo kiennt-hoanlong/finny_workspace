@@ -179,6 +179,6 @@ export const importChoices = (made: Partial<IEntryImportChoices> = {}): IEntryIm
   accounts: [],
   rows: [],
   merges: [],
-  unsavedMisaAccounts: [],
+  isLookupSaved: true,
   ...made,
 });

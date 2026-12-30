@@ -1,7 +1,9 @@
 import {
   EEntryImportAskCode,
+  ICodedRef,
   IEntryImportAccountAsk,
   IEntryImportAskRow,
+  IEntryImportMatchedAccount,
   IEntryImportReview,
   IEntryImportSkippedDocument,
   IEntryImportUnusedValue,
@@ -15,6 +17,7 @@ import { IEntryImportDocument, IEntryImportEntry } from './entry-import-document
 import { findImportDuplicates, IEntryImportMergeContext } from './entry-import-duplicate.rules';
 import { IEntryImportCalendar, postingDayOf } from './entry-import-fault.rules';
 import { IEntryImportCheckedRow, IEntryImportRowAsk } from './entry-import-row.rules';
+import type { IPostingAccount } from './ledger-catalog.service';
 
 /** What the page is told besides what the rows make: names, and the entries of the books. */
 export interface IEntryImportReviewContext
@@ -74,16 +77,21 @@ const askKeyOf = (
   return JSON.stringify(isAskedByRow ? [code, rowNo, index] : [code, accountCode]);
 };
 
+const toRef = (account: IPostingAccount | null): ICodedRef | null =>
+  account === null ? null : { id: account.id, code: account.code, name: account.name };
+
+/** `shared`: the account of the line of the table, which most of its rows go to. */
 const toAskRows = (
   { row }: IEntryImportCheckedRow,
-  { sides }: IEntryImportRowAsk,
+  sides: readonly Pick<IEntryImportRowAsk['sides'][number], 'side' | 'account'>[],
+  shared: IPostingAccount | null,
 ): IEntryImportAskRow[] =>
   sides.map(({ side, account }) => ({
     rowNo: row.rowNo,
     side,
     documentNumber: row.documentNumber === '' ? null : row.documentNumber,
     amount: Number(row.amount.value),
-    account: account === null ? null : { id: account.id, code: account.code, name: account.name },
+    account: account?.id === shared?.id ? null : toRef(account),
   }));
 
 /** "Tài khoản trong tệp": the questions of the documents that can still go in, by what asks. */
@@ -94,11 +102,11 @@ const composeAsks = (
   const asks = new Map<string, IEntryImportAccountAsk>();
   for (const row of documents.flatMap(({ rows }) => rows)) {
     for (const [index, ask] of row.asks.entries()) {
-      const { code, accountCode, suggestedCode, isAnswered } = ask;
+      const { code, accountCode, suggestedCode, account, sides, isAnswered } = ask;
       const key = askKeyOf(ask, row.row.rowNo, index);
       const found = asks.get(key);
       if (found !== undefined) {
-        found.rows.push(...toAskRows(row, ask));
+        found.rows.push(...toAskRows(row, sides, account));
         found.isAnswered &&= isAnswered;
         continue;
       }
@@ -108,12 +116,35 @@ const composeAsks = (
         accountCode,
         accountName: isMisaAccount ? (misaAccountNames.get(accountCode ?? '') ?? null) : null,
         suggestedCode,
-        rows: toAskRows(row, ask),
+        account: toRef(account),
+        rows: toAskRows(row, sides, account),
         isAnswered,
       });
     }
   }
   return [...asks.values()];
+};
+
+/** The lines of "Tài khoản trong tệp" under the questions: the old accounts of the table, by number. */
+const composeMatches = (
+  documents: readonly IEntryImportDocument[],
+  misaAccountNames: ReadonlyMap<string, string>,
+): IEntryImportMatchedAccount[] => {
+  const matches = new Map<string, IEntryImportMatchedAccount>();
+  for (const row of documents.flatMap(({ rows }) => rows)) {
+    for (const { misaAccountCode, account, side } of row.matches) {
+      const { id, code, name } = account;
+      const found = matches.get(misaAccountCode) ?? {
+        misaAccountCode,
+        accountName: misaAccountNames.get(misaAccountCode) ?? null,
+        account: { id, code, name },
+        rows: [],
+      };
+      found.rows.push(...toAskRows(row, [side], account));
+      matches.set(misaAccountCode, found);
+    }
+  }
+  return [...matches.values()].sort((a, b) => (a.misaAccountCode < b.misaAccountCode ? -1 : 1));
 };
 
 /** What is left out, a sentence for all the rows that say something in the same box. */
@@ -171,6 +202,7 @@ export const composeEntryImportReview = (
       .flatMap((document) => document.entries)
       .filter(({ rowNo }) => !merged.has(rowNo)).length,
     asks: composeAsks(taken, misaAccountNames),
+    matches: composeMatches(taken, misaAccountNames),
     duplicates,
     reminders: taken
       .flatMap(({ rows, reminders }) => [...rows.flatMap((row) => row.reminders), ...reminders])

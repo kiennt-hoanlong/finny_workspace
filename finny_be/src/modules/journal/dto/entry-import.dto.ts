@@ -16,6 +16,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsDefined,
   IsIn,
   IsInt,
@@ -100,11 +101,9 @@ export class EntryImportChoicesDto implements IEntryImportChoices {
   @ChoicesField(EntryImportMergeChoiceDto)
   merges!: EntryImportMergeChoiceDto[];
 
-  @ApiProperty({ type: [String], maxItems: ENTRY_IMPORT_ROW_CHOICES_MAX, example: ['333'] })
-  @IsArray()
-  @ArrayMaxSize(ENTRY_IMPORT_ROW_CHOICES_MAX)
-  @IsString({ each: true })
-  unsavedMisaAccounts!: string[];
+  @ApiProperty({ description: '"Lưu vào bảng tra"' })
+  @IsBoolean()
+  isLookupSaved!: boolean;
 }
 
 /** The body of `POST /entry-imports`. */

@@ -23,10 +23,12 @@ export interface IEntryImportLookupTable {
   ownerNames: ReadonlyMap<string, string>;
 }
 
-/** The accounts chosen for an old one: after 2e, or after 2g and 2h on a row that names it too. */
-const readChoices = ({ row, asks }: IEntryImportCheckedRow): [string, IPostingAccount][] =>
-  asks
-    .flatMap(({ sides }) => sides)
+/**
+ * The accounts chosen for an old one: after 2e, in the place of that of the table, or after 2g and 2h
+ * on a row that names it too.
+ */
+const readChoices = ({ row, asks, matches }: IEntryImportCheckedRow): [string, IPostingAccount][] =>
+  [...asks.flatMap(({ sides }) => sides), ...matches.map(({ side }) => side)]
     // 2h shows both sides, of which one may stay as it was.
     .filter(({ isChosen }) => isChosen)
     .flatMap(({ side, account }): [string, IPostingAccount][] => {
@@ -58,14 +60,17 @@ const findUnkeptReason = (
 /**
  * "Lưu vào bảng tra": the choices the table can keep, and those it cannot, by old account. The table
  * has one account for each, so rows that were given different ones leave it as it is. A choice made
- * for a document that is left out in the end was made all the same. Of one whose box is unticked
- * there is nothing to save, nor to say.
+ * for a document that is left out in the end was made all the same. With the box unticked there is
+ * nothing to save, nor to say.
  */
 export const sortLookupChoices = (
   documents: readonly IEntryImportDocument[],
   { lookup, ownerNames }: IEntryImportLookupTable,
-  { unsaved }: Pick<IEntryImportChoiceIndex, 'unsaved'>,
+  { isLookupSaved }: Pick<IEntryImportChoiceIndex, 'isLookupSaved'>,
 ): IEntryImportLookupChoices => {
+  if (!isLookupSaved) {
+    return { kept: [], unkept: [] };
+  }
   const chosen = new Map<string, Map<string, IPostingAccount>>();
   for (const [misaAccountCode, account] of documents.flatMap(({ rows }) =>
     rows.flatMap(readChoices),
@@ -73,8 +78,7 @@ export const sortLookupChoices = (
     chosen.set(misaAccountCode, new Map(chosen.get(misaAccountCode)).set(account.id, account));
   }
   const sorted: IEntryImportLookupChoices = { kept: [], unkept: [] };
-  const codes = [...chosen.keys()].filter((code) => !unsaved.has(code)).sort();
-  for (const misaAccountCode of codes) {
+  for (const misaAccountCode of [...chosen.keys()].sort()) {
     const [account, other] = [...(chosen.get(misaAccountCode)?.values() ?? [])];
     if (account === undefined) continue;
     if (other !== undefined) {

@@ -52,6 +52,44 @@ describe('entry import: the accounts of a row (2e, 2g, 2i)', () => {
     expect(marksOf(row)).toEqual([]);
   });
 
+  it('gives an old account another one than the table for this import (1426-q1)', () => {
+    const misaAccounts = [{ misaAccountCode: '331', accountId: 'acc-3388' }];
+    const ofCode = check({}, { misaAccounts });
+    expect(accountsOf(ofCode)).toEqual(['3388', '1121']);
+    expect(ofCode).toMatchObject({
+      asks: [],
+      matches: [
+        { misaAccountCode: '331', account: { code: '3388' }, side: { isChosen: true } },
+        { misaAccountCode: '1121', account: { code: '1121' }, side: { isChosen: false } },
+      ],
+    });
+    // One that takes no line leaves that of the table.
+    const unusable = [{ misaAccountCode: '331', accountId: 'acc-6418' }];
+    expect(accountsOf(check({}, { misaAccounts: unusable }))).toEqual(['331', '1121']);
+  });
+
+  it('gives one row another account than the rest of its old one (1426-q2)', () => {
+    const misaAccounts = [{ misaAccountCode: '331', accountId: 'acc-3388' }];
+    const rows = [{ rowNo: 2, side: Debit, accountId: 'acc-131' }];
+    const row = check({}, { misaAccounts, rows });
+    expect(accountsOf(row)).toEqual(['131', '1121']);
+    // Its line still says what the others go to.
+    expect(row.matches[0]).toMatchObject({
+      account: { code: '3388' },
+      side: { account: { code: '131' }, isChosen: true },
+    });
+  });
+
+  it('keeps a usable account of the file whatever is chosen for its old one (1426-q2)', () => {
+    const choices = {
+      misaAccounts: [{ misaAccountCode: '331', accountId: 'acc-3388' }],
+      rows: [{ rowNo: 2, side: Debit, accountId: 'acc-131' }],
+    };
+    const row = check({ debitAccount: '331' }, choices);
+    expect(accountsOf(row)).toEqual(['331', '1121']);
+    expect(row.matches.map(({ misaAccountCode }) => misaAccountCode)).toEqual(['1121']);
+  });
+
   it('asks for an account the table has none for, or one no line may be written to', () => {
     for (const misaDebitAccount of ['6422', '6418', '9999']) {
       expect(check({ misaDebitAccount }).asks).toEqual([
@@ -59,6 +97,7 @@ describe('entry import: the accounts of a row (2e, 2g, 2i)', () => {
           code: ASK.MisaAccountUnmapped,
           accountCode: misaDebitAccount,
           suggestedCode: null,
+          account: null,
           sides: [{ side: Debit, account: null, isChosen: false }],
           isAnswered: false,
         },
@@ -194,9 +233,12 @@ describe('entry import: one account on both sides (2h)', () => {
     expect(settled.asks.every(({ isAnswered }) => isAnswered)).toBe(true);
   });
 
-  it('leaves alone a choice for a side that asks nothing', () => {
-    const rows = [{ rowNo: 2, side: Debit, accountId: 'acc-5111' }];
-    expect(accountsOf(check({}, { rows }))).toEqual(['331', '1121']);
+  it('is raised by an account chosen for that row alone too', () => {
+    const rows = [{ rowNo: 2, side: Debit, accountId: 'acc-1121' }];
+    const over = { debitParty: null, creditFundSource: null };
+    expect(check(over, { rows }).asks).toMatchObject([
+      { code: ASK.SameAccount, accountCode: '1121', isAnswered: false },
+    ]);
   });
 });
 
@@ -306,6 +348,50 @@ describe('entry import: the department and the expense item of a row (2n, 2o)', 
     expect(marksOf(cost({ ...project, expenseItem: 'Thuê nhà' }))).toMatchObject([
       { code: MARK.ExpenseItemUnusable },
     ]);
+  });
+});
+
+describe('entry import: a cell both sides take (1426-q5)', () => {
+  const { DepartmentOnBothSides, ExpenseItemOnBothSides } = EEntryImportReminderCode;
+  const moved = (over: TImportCells = {}) =>
+    check({
+      debitAccount: '6427',
+      creditAccount: '6421',
+      misaDebitAccount: null,
+      misaCreditAccount: null,
+      debitParty: null,
+      creditFundSource: null,
+      department: 'KT',
+      expenseItem: 'Thuê văn phòng',
+      ...over,
+    });
+
+  it('fills the boxes of both, and reminds of it', () => {
+    const row = moved();
+    expect(row.lines.map(({ departmentId }) => departmentId)).toEqual(['id-KT', 'id-KT']);
+    // 6421 takes no expense item.
+    expect(row.reminders).toEqual([
+      {
+        rowNo: 2,
+        code: DepartmentOnBothSides,
+        params: { debitAccountCode: '6427', creditAccountCode: '6421', departmentCode: 'KT' },
+      },
+    ]);
+  });
+
+  it('says the same of an expense item, by its name', () => {
+    const row = moved({ debitAccount: '6427', creditAccount: '621', department: null });
+    expect(row.reminders).toEqual([
+      {
+        rowNo: 2,
+        code: ExpenseItemOnBothSides,
+        params: { debitAccountCode: '6427', creditAccountCode: '621', name: 'Thuê văn phòng' },
+      },
+    ]);
+  });
+
+  it('says nothing of a code neither side was given', () => {
+    expect(moved({ department: 'KTX' }).reminders).toEqual([]);
   });
 });
 
