@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { GridCell } from '@mindra-ui';
+import { formatDayText, GridCell } from '@mindra-ui';
 
 import styles from './entry-lines.module.css';
 import { CatalogCell, DueDateCell, EmployeeCell } from './line-cells';
@@ -67,7 +67,8 @@ export const LineTailCells = ({
           value={line.dueDate}
         />
       ) : (
-        <GridCell />
+        // That of a saved line whose account takes no line any more, as the other cells show theirs.
+        <GridCell>{formatDayText(line.dueDate)}</GridCell>
       )}
     </>
   );

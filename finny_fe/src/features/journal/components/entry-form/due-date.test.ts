@@ -44,6 +44,8 @@ const SOURCES = new Map<string, EAccountDueDateSource | null>([
   [RENT.id, null],
 ]);
 const sourceOf: TDueDateSourceOf = (id) => (id === null ? null : (SOURCES.get(id) ?? null));
+/** While the chart is not read. */
+const unread: TDueDateSourceOf = (id) => (id === null ? null : undefined);
 
 const makeLine = (patch: Partial<TEntryLineFormValues>): TEntryLineFormValues => ({
   ...EMPTY_ENTRY_LINE,
@@ -131,7 +133,7 @@ describe('fillInDueDates (UC 4.2, field 16)', () => {
 
   it('takes nothing away while the chart is not read', () => {
     const rows = makeRows([makeLine({}), makeDatedLine('2027-02-26')], '2027-01-20');
-    const facts = { sourceOf: () => undefined, terms: TERMS };
+    const facts = { sourceOf: unread, terms: TERMS };
 
     expect(fillInDueDates(rows, facts).lines.map(({ dueDate }) => dueDate)).toEqual([
       null,
@@ -186,6 +188,12 @@ describe('listTermPartners', () => {
     expect(list([makeDatedLine('2027-02-26', { account: RENT })])).toEqual(['p-1']);
   });
 
+  it('names those of any account until the chart is read', () => {
+    const lines = [makeLine({ account: RENT }), makeLine({ account: null, partner: MINH_AN })];
+
+    expect(listTermPartners(makeRows(lines), unread)).toEqual(['p-1']);
+  });
+
   it('names those of both sides of a pair', () => {
     const makeSide = (partner: ICodedRef) => ({ ...EMPTY_ENTRY_PAIR.debit, partner });
     const pair = {
@@ -210,6 +218,15 @@ describe('listUnsureRows', () => {
     expect(list([makeLine({}), changed], [])).toEqual([1]);
     expect(list([makeLine({}), changed], TERMS.slice(1))).toEqual([1]);
     expect(list([makeLine({}), changed], TERMS.slice(0, 1))).toEqual([]);
+  });
+
+  it('names a changed row until the chart is read, unless it had no partner to be dated for', () => {
+    const typed = makeDatedLine('2027-04-30', {
+      dueDateBasis: getDueDateBasis({ partner: null }, PAYABLE, DAY),
+    });
+    const rows = { ...makeRows([changed, typed]), inputMode: LINE };
+
+    expect(listUnsureRows(rows, { sourceOf: unread, terms: TERMS })).toEqual([0]);
   });
 
   it('names none that is as it was dated, has no due date, or never had a term', () => {

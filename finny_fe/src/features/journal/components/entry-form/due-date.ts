@@ -47,8 +47,8 @@ const isSameBasis = (one: TDueDateBasis, other: TDueDateBasis): boolean =>
   one.partnerId === other.partnerId;
 
 /** Bảng 4.2b row 16: on the accounts of a payment term, not on those whose due date is typed. */
-const hasCreditDays = (source: EAccountDueDateSource | null | undefined): boolean =>
-  source !== undefined && dueDateCreditDaysField(source) !== null;
+const hasCreditDays = (source: EAccountDueDateSource | null): boolean =>
+  dueDateCreditDaysField(source) !== null;
 
 const groupByPartner = ({ sourceOf, terms }: IDueDateFacts): IGroupedFacts => ({
   sourceOf,
@@ -60,9 +60,10 @@ const computeDueDate = (
   { accountId, documentDate, partnerId }: TDueDateBasis,
   { sourceOf, termsOf }: IGroupedFacts,
 ): string | null | undefined => {
+  if (partnerId === null) return null;
   const source = sourceOf(accountId);
   if (source === undefined) return undefined;
-  if (partnerId === null || !hasCreditDays(source)) return null;
+  if (!hasCreditDays(source)) return null;
   const terms = termsOf.get(partnerId);
   return terms && getDueDateOfPartner(source, documentDate, terms);
 };
@@ -121,7 +122,8 @@ const listPairBoxes = ({ pairs }: Pick<TDueDateRows, 'pairs'>): IDueDateBox[] =>
 
 /**
  * The partners whose days of credit the due dates wait for, each once, in one order whatever the
- * order of the rows. None for a row whose due date was typed or saved, until the row changes.
+ * order of the rows. None for a row whose due date was typed or saved, until the row changes. Until
+ * the chart is read, any account may be one of a payment term.
  */
 export const listTermPartners = (
   { documentDate, ...rows }: TDueDateRows,
@@ -131,9 +133,11 @@ export const listTermPartners = (
   const partnerIds = boxes.flatMap(({ row, account }) => {
     const current = getDueDateBasis(row, account, documentDate);
     if (row.dueDateBasis && isSameBasis(row.dueDateBasis, current)) return [];
-    return [row.dueDateBasis, current].flatMap((basis) =>
-      basis?.partnerId && hasCreditDays(sourceOf(basis.accountId)) ? [basis.partnerId] : [],
-    );
+    return [row.dueDateBasis, current].flatMap((basis) => {
+      if (!basis?.partnerId) return [];
+      const source = sourceOf(basis.accountId);
+      return source === undefined || hasCreditDays(source) ? [basis.partnerId] : [];
+    });
   });
   return [...new Set(partnerIds)].sort();
 };
