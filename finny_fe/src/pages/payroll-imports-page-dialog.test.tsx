@@ -92,6 +92,14 @@ const importPayroll = async (month = '09/2026', file = payrollFile()) => {
   return dialog;
 };
 
+/** Answers the question about losing what was typed (MSG-CHUNG-37). */
+const answerLeave = async (answer: 'Ở lại' | 'Vẫn rời đi'): Promise<void> => {
+  const question = await screen.findByRole('dialog', {
+    name: 'Dữ liệu chưa lưu sẽ mất. Vẫn rời đi?',
+  });
+  await userEvent.click(within(question).getByRole('button', { name: answer }));
+};
+
 /** Keeps the body of the upload; `answer` is what it gets. */
 const recordUpload = (answer: object = payrollImportFixture) => {
   const sent = { body: '' };
@@ -146,9 +154,35 @@ describe('the "Nhập bảng lương" dialog', () => {
     await userEvent.tab();
     expect(dialog.account('Tài khoản tạm ứng')).toHaveValue('');
     await userEvent.click(dialog.getByRole('button', { name: 'Hủy' }));
+    await answerLeave('Vẫn rời đi');
 
     const reopened = await openDialog();
     expect(reopened.account('Tài khoản tạm ứng')).toHaveValue('141 · Tạm ứng');
+  });
+
+  it('asks before what was typed is lost, on Esc as on "Hủy"', async () => {
+    await renderPageSignedIn();
+    const dialog = await openDialog();
+    await userEvent.type(dialog.month(), '09/2026');
+
+    await userEvent.keyboard('{Escape}');
+    await answerLeave('Ở lại');
+
+    expect(dialog.month()).toHaveValue('09/2026');
+    await userEvent.click(dialog.getByRole('button', { name: 'Hủy' }));
+    await answerLeave('Vẫn rời đi');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('asks about a file chosen alone', async () => {
+    await renderPageSignedIn();
+    const dialog = await openDialog();
+    await userEvent.upload(dialog.file(), payrollFile());
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Hủy' }));
+    await answerLeave('Ở lại');
+
+    expect(dialog.getByText('bang-luong-09-2026.xlsx')).toBeInTheDocument();
   });
 
   it.each([
