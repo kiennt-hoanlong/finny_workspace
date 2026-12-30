@@ -66,7 +66,9 @@ const byFieldThenValue = (first: IPartnerSearchMatch, second: IPartnerSearchMatc
  * the code of a partner merged into it (3b); a merged partner always points at the partner that kept
  * it, never at another merged one. Whoever may edit partners also finds them by an ID number, an
  * account number (of an account in use or not), a phone and an email. A partner found only by an old
- * code or one of these comes with what matched, so the list can say why it is there.
+ * code or one of these comes with what matched, so the list can say why it is there. A code the
+ * partner kept took over from the one merged into it finds the partner kept alone (QT-01), but in
+ * the list of the merged ones (4a).
  */
 @Injectable()
 export class PartnerSearchService {
@@ -74,13 +76,16 @@ export class PartnerSearchService {
 
   async find(
     words: string,
-    { withPrivateFields }: { withPrivateFields: boolean },
+    { withPrivateFields, amongMerged }: { withPrivateFields: boolean; amongMerged: boolean },
   ): Promise<IPartnerSearch> {
     const rows = await this.prisma.$queryRaw<IFoundRow[]>`
       WITH "needle" AS (SELECT fold_search_text(${containing(words)}) AS "pattern")
       SELECT p."id", NULL::text AS "field", NULL::text AS "value", NULL::text AS "bankName", p."kind"
       FROM "partners" p, "needle" n
-      WHERE fold_search_text(p."code") LIKE n."pattern"
+      WHERE (
+          fold_search_text(p."code") LIKE n."pattern"
+          ${amongMerged ? Prisma.empty : NOT_TAKEN_OVER}
+        )
         OR fold_search_text(p."name") LIKE n."pattern"
         OR fold_search_text(p."shortName") LIKE n."pattern"
         OR fold_search_text(p."taxCode") LIKE n."pattern"
@@ -105,6 +110,11 @@ export class PartnerSearchService {
     return toSearch(rows);
   }
 }
+
+/** Not a merged partner whose code the partner kept has taken since (UC 4.10 3a). */
+const NOT_TAKEN_OVER = Prisma.sql`AND NOT EXISTS (
+  SELECT 1 FROM "partners" k WHERE k."id" = p."mergedIntoId" AND k."code" = p."code"
+)`;
 
 /** UNION ALL branches for the fields only whoever may edit partners searches. */
 const privateFieldsSql = (words: string): Prisma.Sql => {

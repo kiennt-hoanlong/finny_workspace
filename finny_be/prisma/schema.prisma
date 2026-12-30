@@ -900,9 +900,10 @@ enum PartnerSource {
 /// A customer or a supplier. One directory, shared by every company: no company column here.
 model Partner {
   id                   String        @id @default(uuid())
-  /// Unique in the whole directory. After creation it changes only when a PartnerCodeChange is
-  /// approved.
-  code                 String        @unique
+  /// Unique among the partners not merged away (partial index, in the migration): the partner a merge
+  /// kept may take the code of the one merged into it (QT-01). After creation it changes only when a
+  /// PartnerCodeChange is approved.
+  code                 String
   name                 String
   /// A short name to find the partner by.
   shortName            String?
@@ -983,6 +984,7 @@ model Partner {
   balanceDiscrepancies   BalanceDiscrepancy[]
   postingSuggestionStats PostingSuggestionStat[]
 
+  @@index([code])
   @@index([taxCode])
   @@index([identityNo])
   @@index([internalCompanyId])

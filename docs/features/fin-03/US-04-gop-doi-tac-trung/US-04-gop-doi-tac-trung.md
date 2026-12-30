@@ -34,8 +34,7 @@ user_story:
    Why it matters: khi gộp, tài khoản được chép sang đối tác giữ lại và bản của đối tác bị gộp giữ nguyên, nên người xem trang cũ dễ tưởng tài khoản đó còn dùng được để chi.
    Best guess: để nguyên như hiện nay (kiennt), vì đối tác Đã gộp không chọn được trên chứng từ.
 
-2. **(non-blocking) Gộp hai đối tác mà đối tác bị gộp mang mã đang dùng bên MISA thì sao? (Q19)**
-   Why it matters: UC 4.10 bước 3a cho đối tác giữ lại lấy lại mã của đối tác đã gộp vào nó, nhưng mỗi mã chỉ thuộc một đối tác trong database nên phần này chưa làm.
-   Best guess: để sau; giai đoạn 0 chưa có chứng từ nên khi gộp cứ chọn giữ đối tác mang mã MISA.
+2. **(đã làm 2026-12-30, TASK-1297) Gộp hai đối tác mà đối tác bị gộp mang mã đang dùng bên MISA thì sao? (Q19)**
+   Trả lời: giữ đối tác nào cũng được. Đối tác giữ lại lấy lại mã đó qua yêu cầu đổi mã (UC 4.10 bước 3a, US-05 R03).
 
-Last synced: 2026-12-29 (TASK-1300: sổ và báo cáo sau khi gộp, QT-13.4 b). Trước đó: 2026-12-29 (TASK-1298: đặc tả v0.4.0, bước 2, 7, ngoại lệ 1d, 4a; phần chưa làm của bước 4, bước 7 và 4.1 bước 7). Trước đó: 2026-12-10 (develop a9645ab: màn hình gộp PR #37, nhắc MISA theo QT-44, dấu lệch danh tính, ngân hàng nước ngoài; status IMPLEMENTED)
+Last synced: 2026-12-30 (TASK-1297: câu hỏi 2 đã làm, US-05 R03). Trước đó: 2026-12-29 (TASK-1300: sổ và báo cáo sau khi gộp, QT-13.4 b). Trước đó: 2026-12-29 (TASK-1298: đặc tả v0.4.0, bước 2, 7, ngoại lệ 1d, 4a; phần chưa làm của bước 4, bước 7 và 4.1 bước 7). Trước đó: 2026-12-10 (develop a9645ab: màn hình gộp PR #37, nhắc MISA theo QT-44, dấu lệch danh tính, ngân hàng nước ngoài; status IMPLEMENTED)

@@ -466,14 +466,15 @@ export class PartnersService {
    * so the list filters on the ids found. `null` without words.
    */
   private async searchFor(
-    { q }: TPartnerExportQuery,
+    { q, status, isMerged }: TPartnerExportQuery,
     user: IAuthUser,
   ): Promise<IPartnerSearch | null> {
     if (!q) {
       return null;
     }
     const withPrivateFields = await this.access.seesPrivateFields(user);
-    return this.search.find(q, { withPrivateFields });
+    const amongMerged = isMerged === true || status === EPartnerStatus.Merged;
+    return this.search.find(q, { withPrivateFields, amongMerged });
   }
 
   /**

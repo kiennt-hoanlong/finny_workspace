@@ -399,7 +399,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     ]);
     expect(await partnerCount()).toBe(1 + 117);
     expect(
-      await app.prisma.partner.findUniqueOrThrow({
+      await app.prisma.partner.findFirstOrThrow({
         where: { code: 'NK012' },
         select: { name: true, source: true },
       }),
@@ -455,7 +455,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
         reason: { code: EPartnerImportRowReason.InvalidTaxCode, column: TaxCode },
       },
     ]);
-    expect(await app.prisma.partner.findUniqueOrThrow({ where: { code: 'NK001' } })).toMatchObject({
+    expect(await app.prisma.partner.findFirstOrThrow({ where: { code: 'NK001' } })).toMatchObject({
       kind: EPartnerKind.Organization,
       isForeign: false,
       taxCode: null,
@@ -475,9 +475,9 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
       result: Imported,
       partner: { code: 'DT00126' },
     });
-    expect(
-      await app.prisma.partner.findUniqueOrThrow({ where: { code: 'DT00126' } }),
-    ).toMatchObject({ name: 'Cty Minh An', taxCode: null });
+    expect(await app.prisma.partner.findFirstOrThrow({ where: { code: 'DT00126' } })).toMatchObject(
+      { name: 'Cty Minh An', taxCode: null },
+    );
   });
 
   it('tells a row with several faults the first group of them, and an "x" as neither Có nor Không (UC 4.6 step 1, step 4)', async () => {
@@ -509,9 +509,9 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
 
     expect(added.status).toBe(200);
     expect(resolvedPartnerImportRowSchema.parse(added.data).result).toBe(Imported);
-    expect(
-      await app.prisma.partner.findUniqueOrThrow({ where: { code: 'DT00126' } }),
-    ).toMatchObject({ isCustomer: false, isSupplier: true, isForeign: false });
+    expect(await app.prisma.partner.findFirstOrThrow({ where: { code: 'DT00126' } })).toMatchObject(
+      { isCustomer: false, isSupplier: true, isForeign: false },
+    );
   });
 
   it('gives a row without a code the next DT code, and its bank account as the default one', async () => {
@@ -565,7 +565,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     ]);
     const [printer, person] = await Promise.all(
       ['DT00126', 'DT00127'].map((code) =>
-        app.prisma.partner.findUniqueOrThrow({ where: { code } }),
+        app.prisma.partner.findFirstOrThrow({ where: { code } }),
       ),
     );
     expect(person).toMatchObject({ kind: EPartnerKind.Individual, identityNo: '001085012345' });

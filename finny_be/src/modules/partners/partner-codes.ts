@@ -2,9 +2,22 @@ import { EPartnerCodeChangeStatus, formatPartnerAutoCode } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 
 /**
+ * The partner and those merged into it: their codes, present and old, are its own to take (QT-01,
+ * UC 4.10 3a). A merged partner always points at the partner that kept it, never at a merged one.
+ */
+const findOwnIds = async (db: Prisma.TransactionClient, partnerId: string): Promise<string[]> => {
+  const merged = await db.partner.findMany({
+    where: { mergedIntoId: partnerId },
+    select: { id: true },
+  });
+  return [partnerId, ...merged.map(({ id }) => id)];
+};
+
+/**
  * QT-01: of `codes`, those taken. A code is taken when another partner carries it, a merged or a
  * deleted one included, or has it as an old code: from before a code change, or of an Excel row it
- * was chosen for (QT-22 b). The own old codes of `partnerId` stay its own (UC 4.10 3a).
+ * was chosen for (QT-22 b). `partnerId`: the partner that asks for the code, whose own ones
+ * (`findOwnIds`) are free to it.
  *
  * The three are read in the order a code can move from one to the next, so that one moved in
  * between is found either way: the code of a row, once taken off its partner, may be given to a new
@@ -16,7 +29,8 @@ export const findTakenPartnerCodes = async (
   partnerId: string | null = null,
 ): Promise<Set<string>> => {
   // Prisma leaves out a condition whose value is `undefined`.
-  const anotherPartner = partnerId === null ? undefined : { not: partnerId };
+  const anotherPartner =
+    partnerId === null ? undefined : { notIn: await findOwnIds(db, partnerId) };
   const keptOfRows = await db.partnerImportedCode.findMany({
     where: { code: { in: codes }, removedAt: null, partnerId: anotherPartner },
     select: { code: true },
@@ -43,7 +57,7 @@ export const findTakenPartnerCodes = async (
 /**
  * Whether one code is taken, as `findTakenPartnerCodes` finds it. What writes a code reads this in
  * its own transaction; two partners taking one new code at once are settled by the unique index on
- * `partners.code`.
+ * `partners.code`, which only leaves out the merged ones: theirs never change.
  */
 export const isPartnerCodeTaken = async (
   db: Prisma.TransactionClient,

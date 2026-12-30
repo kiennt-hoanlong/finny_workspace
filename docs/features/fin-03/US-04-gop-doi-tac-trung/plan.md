@@ -48,5 +48,4 @@
 - Chuyển tệp đính kèm của đối tác bị gộp (4.9 bước 4, QT-13.3 a): đối tác chưa có phần Tệp đính kèm. Khi có thì làm trong `confirm` của `partner-merge-suggestions.service.ts`, cùng giao dịch với lần gộp.
 - Danh sách đề xuất gộp (4.1 bước 7): ô tìm theo mã hoặc tên của một trong hai đối tác, mới nhất ở trên khi lọc trạng thái khác Chờ xác nhận, tên trạng thái "Đã xác nhận" thay "Đã gộp".
 - Phần Lịch sử gộp ở trang chi tiết (4.3 bước 6) và việc mở phần đó sau khi gộp (4.9 bước 7). Bản ghi đã có: đề xuất Đã gộp giữ `decidedAt`, `keptPartnerId`, số chứng từ đã chuyển và bản chụp dữ liệu.
-- Lấy lại mã của đối tác đã gộp vào nó qua yêu cầu đổi mã (Q19).
 - Tài khoản ngân hàng của đối tác đã gộp vẫn hiện Đang dùng trên trang của nó (Q17, đang để nguyên).
