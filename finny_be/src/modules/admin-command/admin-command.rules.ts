@@ -4,6 +4,9 @@ export interface INamedCompany {
   id: string;
   code: string;
   name: string;
+  isActive: boolean;
+  /** Who stands as its chief accountant (QT-38). */
+  chiefAccountantId: string | null;
 }
 
 /** One form for text typed by hand: Unicode NFC, trimmed, inner spaces and line breaks collapsed. */

@@ -2,12 +2,14 @@ import { AdminCommandStop } from './admin-command.report';
 import { runAdminCommand } from './admin-command.runner';
 
 const OUTCOME = {
+  job: 'unlock',
   accountName: 'Trưởng bộ phận QC',
   email: 'qc@mindra.vn',
   companyNames: ['Mindra'],
   documentNo: '12/2027',
   isMailed: true,
   failedNotices: 0,
+  failedOtherNotices: 0,
 };
 const UNLOCKED =
   'Đã mở khóa tài khoản của Trưởng bộ phận QC tại Mindra và gửi mật khẩu tạm mới theo văn bản số 12/2027\n';
