@@ -70,13 +70,24 @@
     "resigned": "{{name}} has a resignation date of {{date}} at {{company}}. Cancel the resignation date or wait until this person works again before assigning roles",
     "notSaved": "No role was saved.",
     "done": "Assigned the role {{roles}} to {{name}} at {{company}}",
-    "doneDetail": "This person has been signed out on every device; the next sign-in uses the new roles.",
     "dualRole": {
       "title": "Dual roles allowed",
-      "question": "This company allows one person to hold both {{accounting}} and {{cashier}}, because a small company lacks staff. The pair will show on the access review screen to be followed up. Assign anyway?",
+      "question": "This company allows one person to hold both {{accounting}} and {{cashier}}, because a small company lacks staff. The pair will show on the access review screen to be followed up. This person will be signed out on every device. Assign anyway?",
       "cancel": "No",
-      "confirm": "Assign anyway"
-    }
+      "confirm": "Assign anyway",
+      "administratorQuestion": "This company allows an administrator to also hold {{roles}}, because a small company lacks staff. The pair will show on the access review screen to be followed up. This person will be signed out on every device. Assign anyway?"
+    },
+    "error": {
+      "assigned": "The role {{role}} has already been assigned to {{name}} at {{company}}. Reload the page",
+      "pairWithDirector": "Cannot assign: one person may not be both {{accounting}} and {{other}} (Finny internal control). Choose another role",
+      "pairWithCashier": "Cannot assign: one person may not be both {{accounting}} and {{other}} (Law on Accounting). Choose another role",
+      "administratorExtra": "Cannot assign: an administrator may only also hold Manager and Requester. Choose another role",
+      "notDualRole": "This company is not marked for dual roles. An administrator may also hold Manager and Requester only once the company is marked. Choose another role",
+      "director": "An administrator cannot assign the role CEO. Ask the CEO of Hoàn Long to sign a document for the development team to assign it",
+      "locked": "This account is locked, so no role can be assigned to it. Unlock it first",
+      "failed": "The roles were not assigned and nothing has changed. Try again"
+    },
+    "doneDetail": "This person has been signed out on every device; the next sign-in uses the new roles."
   },
   "remove": {
     "title": "Remove role",

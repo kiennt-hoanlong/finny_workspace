@@ -4,7 +4,7 @@ export interface IAssignRolesVariables {
   userId: string;
   companyId: string;
   roles: ECompanyRole[];
-  /** The caller answered "Vẫn gán" to the dual-role question (3d). */
+  /** The caller answered "Vẫn gán" to the dual-role question (3d, 3g). */
   isDualRoleConfirmed?: boolean;
 }
 

@@ -310,9 +310,12 @@ describe('a check answered late never opens over something else', () => {
     await press('Gán vai trò');
     const form = await screen.findByRole('dialog');
     await userEvent.click(within(form).getByRole('checkbox', { name: 'Thủ quỹ' }));
-    await typeIn('Mật khẩu hiện tại', 'Passw0rd!')(form);
     await press('Lưu', form);
+    const password = await findDialog('Xác nhận bằng mật khẩu');
+    await typeIn('Mật khẩu hiện tại', 'Passw0rd!')(password);
+    await press('Xác nhận', password);
     await waitFor(() => expect(writes).toHaveLength(1));
+    await press('Đóng', password);
     await press('Hủy', form);
     await findDialog(LEAVE);
 

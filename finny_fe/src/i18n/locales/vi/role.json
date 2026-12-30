@@ -70,13 +70,24 @@
     "resigned": "{{name}} đã có ngày nghỉ việc {{date}} tại {{company}}. Hãy hủy ngày nghỉ việc hoặc chờ người này làm việc lại rồi mới gán vai trò",
     "notSaved": "Chưa lưu vai trò nào.",
     "done": "Đã gán vai trò {{roles}} cho {{name}} tại {{company}}",
-    "doneDetail": "Người này đã bị đăng xuất khỏi mọi thiết bị; lần đăng nhập sau dùng vai trò mới.",
     "dualRole": {
       "title": "Được kiêm nhiệm",
-      "question": "Pháp nhân này được phép cho một người giữ cả hai việc {{accounting}} và {{cashier}}, vì công ty nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Vẫn gán?",
+      "question": "Pháp nhân này được phép cho một người giữ cả hai việc {{accounting}} và {{cashier}}, vì pháp nhân nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Người này sẽ bị đăng xuất khỏi mọi thiết bị. Vẫn gán?",
       "cancel": "Không",
-      "confirm": "Vẫn gán"
-    }
+      "confirm": "Vẫn gán",
+      "administratorQuestion": "Pháp nhân này được phép cho quản trị viên giữ thêm việc {{roles}}, vì pháp nhân nhỏ chưa đủ người. Cặp này sẽ hiện ở màn hình rà soát quyền để theo dõi. Người này sẽ bị đăng xuất khỏi mọi thiết bị. Vẫn gán?"
+    },
+    "error": {
+      "assigned": "Vai trò {{role}} đã được gán cho {{name}} tại {{company}}. Hãy tải lại trang",
+      "pairWithDirector": "Không gán được vì một người không được vừa là {{accounting}} vừa là {{other}} (kiểm soát nội bộ của Finny). Hãy chọn vai trò khác",
+      "pairWithCashier": "Không gán được vì một người không được vừa là {{accounting}} vừa là {{other}} (Luật Kế toán). Hãy chọn vai trò khác",
+      "administratorExtra": "Không gán được vì quản trị viên chỉ được giữ thêm Quản lý và Người lập phiếu. Hãy chọn vai trò khác",
+      "notDualRole": "Pháp nhân này chưa đánh dấu Được kiêm nhiệm. Quản trị viên chỉ được giữ thêm vai trò Quản lý và Người lập phiếu khi pháp nhân đã đánh dấu. Hãy chọn vai trò khác",
+      "director": "Quản trị viên không gán được vai trò Tổng giám đốc. Hãy báo Tổng giám đốc Hoàn Long ký văn bản để đội phát triển gán",
+      "locked": "Tài khoản này đã bị khóa nên không gán được vai trò. Hãy mở khóa trước",
+      "failed": "Gán vai trò không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
+    },
+    "doneDetail": "Người này đã bị đăng xuất khỏi mọi thiết bị; lần đăng nhập sau dùng vai trò mới."
   },
   "remove": {
     "title": "Gỡ vai trò",

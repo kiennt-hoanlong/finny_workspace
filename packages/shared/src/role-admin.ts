@@ -1,4 +1,5 @@
 import { EAuditModule } from './audit-log';
+import type { IRoleConflict } from './role-conflict';
 import {
   composePermissionCode,
   ECompanyRole,
@@ -337,6 +338,11 @@ export interface IRoleOption {
   role: ECompanyRole;
   name: string;
   block: ERoleOptionBlock | null;
+  /**
+   * What choosing this role alone meets, counting the roles held at every company; `null` when it is
+   * free or greyed out. The dialog adds what the roles chosen with it meet (`findRoleConflict`).
+   */
+  conflict: IRoleConflict | null;
 }
 
 /** Why a company block has no "Gán vai trò" button (3e, 3f, and the missing cell). */

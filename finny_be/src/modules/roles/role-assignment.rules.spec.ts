@@ -128,7 +128,7 @@ describe('checkAssignment (FIN-01 UC 4.9, 3a to 3h)', () => {
     });
     expect(checkAssignment(check)).toMatchObject({
       code: EApiErrorCode.DualRoleConfirmationRequired,
-      mentions: [CompanyAdmin],
+      mentions: [CompanyAdmin, Manager],
     });
     expect(codeOf({ ...check, isDualRoleConfirmed: true })).toBeNull();
   });
@@ -151,6 +151,20 @@ describe('checkAssignment (FIN-01 UC 4.9, 3a to 3h)', () => {
     expect(codeOf(check)).toBe(EApiErrorCode.RolePairForbidden);
   });
 
+  it('names every extra role a new administrator holds (3g)', () => {
+    const check = compose({
+      isDualRoleAllowed: true,
+      dualRoleCompanyIds: [HERE, ELSEWHERE],
+      held: [
+        { companyId: HERE, role: Manager },
+        { companyId: ELSEWHERE, role: Manager },
+        { companyId: HERE, role: Requester },
+      ],
+      requested: [CompanyAdmin],
+    });
+    expect(checkAssignment(check)).toMatchObject({ mentions: [CompanyAdmin, Manager, Requester] });
+  });
+
   it('checks the requested roles against each other', () => {
     expect(codeOf(compose({ requested: [Accountant, Cashier] }))).toBe(
       EApiErrorCode.RolePairForbidden,
@@ -159,21 +173,51 @@ describe('checkAssignment (FIN-01 UC 4.9, 3a to 3h)', () => {
 });
 
 describe('listRoleOptions (the greyed roles of the dialog)', () => {
+  const optionsOf = (
+    held: ECompanyRole[],
+    { isDualRoleAllowed = false, companyId = HERE } = {},
+  ) => {
+    const options = listRoleOptions({
+      companyId: HERE,
+      isDualRoleAllowed,
+      dualRoleCompanyIds: isDualRoleAllowed ? [HERE] : [],
+      held: held.map((role) => ({ companyId, role })),
+    });
+    return (role: ECompanyRole) => options.find((option) => option.role === role);
+  };
+
   it('greys what is held, the director role and the pairs always barred (3a, 3b, 3h, H02)', () => {
-    const options = listRoleOptions(
-      compose({
-        held: [
-          { companyId: HERE, role: Accountant },
-          { companyId: HERE, role: Manager },
-        ],
-      }),
-    );
-    const blockOf = (role: ECompanyRole) => options.find((option) => option.role === role)?.block;
-    expect(blockOf(Accountant)).toBe(ERoleOptionBlock.Assigned);
-    expect(blockOf(Ceo)).toBe(ERoleOptionBlock.Ceo);
-    expect(blockOf(CompanyAdmin)).toBe(ERoleOptionBlock.ForbiddenPair);
-    expect(blockOf(Cashier)).toBeNull();
-    expect(blockOf(Hr)).toBeNull();
-    expect(options).toHaveLength(9);
+    const optionOf = optionsOf([Accountant, Manager]);
+    expect(optionOf(Accountant)?.block).toBe(ERoleOptionBlock.Assigned);
+    expect(optionOf(Ceo)?.block).toBe(ERoleOptionBlock.Ceo);
+    expect(optionOf(CompanyAdmin)?.block).toBe(ERoleOptionBlock.ForbiddenPair);
+    expect(optionOf(Hr)).toEqual({ role: Hr, block: null, conflict: null });
   });
+
+  it('says what choosing cashier meets next to an accounting role (3c, 3d, TASK-1500, TASK-1502)', () => {
+    expect(optionsOf([Accountant])(Cashier)).toEqual({
+      role: Cashier,
+      block: null,
+      conflict: { code: EApiErrorCode.RolePairForbidden, roles: [Accountant, Cashier] },
+    });
+    expect(optionsOf([ChiefAccountant], { isDualRoleAllowed: true })(Cashier)?.conflict).toEqual({
+      code: EApiErrorCode.DualRoleConfirmationRequired,
+      roles: [ChiefAccountant],
+    });
+  });
+
+  it.each([Manager, Requester])(
+    'says what choosing %s meets for an administrator, of another company too (3g, TASK-1504, TASK-1505)',
+    (role) => {
+      const elsewhere = { companyId: ELSEWHERE };
+      expect(optionsOf([CompanyAdmin], elsewhere)(role)).toEqual({
+        role,
+        block: null,
+        conflict: { code: EApiErrorCode.AdministratorExtraRoleNeedsDualRoles, roles: [] },
+      });
+      expect(
+        optionsOf([CompanyAdmin], { ...elsewhere, isDualRoleAllowed: true })(role)?.conflict,
+      ).toEqual({ code: EApiErrorCode.DualRoleConfirmationRequired, roles: [CompanyAdmin, role] });
+    },
+  );
 });

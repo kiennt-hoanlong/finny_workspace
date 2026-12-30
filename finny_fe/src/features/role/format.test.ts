@@ -1,10 +1,8 @@
-import { EApiErrorCode, EAuditModule, ECompanyRole, EPermissionAction } from '@finny/shared';
+import { EAuditModule, EPermissionAction } from '@finny/shared';
 
-import { ApiError } from '@/lib';
+import { composeCellKey, isCellOn, toggleCell } from './format';
 
-import { composeCellKey, findDualRolePair, isCellOn, toggleCell } from './format';
-
-import type { IRoleMatrixCell, IRoleOption } from '@finny/shared';
+import type { IRoleMatrixCell } from '@finny/shared';
 
 import type { TCellChanges } from './types';
 
@@ -52,30 +50,5 @@ describe('toggleCell', () => {
   it('switches View off once the row has nothing else on', () => {
     const changes = toggleCell(cells, toggleCell(cells, NONE, Fin21, Update), Fin21, View);
     expect(isCellOn(cells, changes, Fin21, View)).toBe(false);
-  });
-});
-
-describe('findDualRolePair', () => {
-  const options: IRoleOption[] = [
-    { role: ECompanyRole.ChiefAccountant, name: 'Kế toán trưởng', block: null },
-    { role: ECompanyRole.CompanyAdmin, name: 'Quản trị', block: null },
-    { role: ECompanyRole.Cashier, name: 'Thủ quỹ', block: null },
-  ];
-  const sayRole = (role: ECompanyRole): string => `said ${role}`;
-  const refusal = (mentions: string[]) =>
-    new ApiError(409, 'confirm', {
-      code: EApiErrorCode.DualRoleConfirmationRequired,
-      mentions,
-    });
-
-  it('names the accounting role and Cashier of the question 3d', () => {
-    expect(findDualRolePair(refusal(['Kế toán trưởng']), options, sayRole)).toEqual({
-      accounting: 'said CHIEF_ACCOUNTANT',
-      cashier: 'said CASHIER',
-    });
-  });
-
-  it('has no pair for the administrator question 3g, which has no design', () => {
-    expect(findDualRolePair(refusal(['Quản trị']), options, sayRole)).toBeNull();
   });
 });

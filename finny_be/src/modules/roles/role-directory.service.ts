@@ -89,13 +89,11 @@ export class RoleDirectoryService {
         options:
           assignBlock === null
             ? listRoleOptions({
-                actorId: user.id,
-                subjectId,
                 companyId: company.id,
                 isDualRoleAllowed: company.allowDualRoles,
                 dualRoleCompanyIds: dualRoleCompanies.map(({ id }) => id),
                 held,
-              }).map(({ role, block }) => ({ role, name: names.get(role) ?? role, block }))
+              }).map((option) => ({ ...option, name: names.get(option.role) ?? option.role }))
             : [],
         assignBlock,
       });

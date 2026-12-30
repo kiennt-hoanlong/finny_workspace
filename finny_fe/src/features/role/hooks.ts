@@ -32,10 +32,16 @@ const useRefreshRoles = () => {
   return async (): Promise<void> => queryClient.invalidateQueries({ queryKey: roleKeys.all });
 };
 
-export const useAssignRoles = (onAssigned: (variables: IAssignRolesVariables) => void) => {
+interface IAssignRolesOptions {
+  onAssigned: (variables: IAssignRolesVariables) => void;
+  onFailed: (error: unknown) => void;
+}
+
+export const useAssignRoles = ({ onAssigned, onFailed }: IAssignRolesOptions) => {
   const refresh = useRefreshRoles();
   return usePasswordMutation({
     mutationFn: assignRoles,
+    onError: onFailed,
     onSuccess: (_data, variables) => {
       onAssigned(variables);
       void refresh();
