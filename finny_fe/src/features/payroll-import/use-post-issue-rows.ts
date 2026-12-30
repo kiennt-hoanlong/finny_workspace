@@ -22,6 +22,10 @@ export interface IPostIssueRow {
 const toInSentence = (text: string): string =>
   text.charAt(0).toLocaleLowerCase('vi') + text.slice(1);
 
+/** "Tài khoản 6421 …" where nothing is known to put before it. */
+const toOwnSentence = (text: string): string =>
+  text.charAt(0).toLocaleUpperCase('vi') + text.slice(1);
+
 /**
  * What keeps each draft from being posted, in the words of "Ghi sổ bút toán", which start with the
  * code of the employee and their row of the file: "NV012 (dòng 2 của tệp): tài khoản 6421 bắt buộc
@@ -49,7 +53,7 @@ export const usePostIssueRows = (issues: IJournalIssue[]): IPostIssueRow[] => {
     const sentence = toInSentence(text);
     if (code && line !== null) return t('detail.issues.ofEmployee', { code, line, sentence });
     if (code) return t('detail.issues.ofCode', { code, sentence });
-    return line === null ? text : t('detail.issues.ofLine', { line, sentence });
+    return line === null ? toOwnSentence(text) : t('detail.issues.ofLine', { line, sentence });
   };
 
   const rows = new Map<string, IPostIssueRow>();
