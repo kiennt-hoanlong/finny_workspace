@@ -136,13 +136,13 @@ const composeUnusedSentences = (
   t: TTranslate,
 ): IRowSentence[] => {
   const header = ENTRY_IMPORT_TEMPLATE_COLUMNS.find((other) => other.column === column)?.header;
-  const key = accountCodes.length === 0 ? 'unused.inDong' : 'unused.byAccounts';
+  const ofAccounts = accountCodes.length === 1 ? 'unused.byAccount' : 'unused.byAccounts';
+  const key = accountCodes.length === 0 ? 'unused.inDong' : ofAccounts;
   return rows.map(({ rowNo, value }) => {
     const sentence = t(key, {
       column: header,
       value,
       accounts: accountCodes.join(', '),
-      count: accountCodes.length,
     });
     return { rowNo, text: t('row.sentence', { rowNo, sentence }) };
   });

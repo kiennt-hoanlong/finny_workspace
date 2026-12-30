@@ -7,6 +7,9 @@ import {
   EEntrySide,
   EJournalEntryOrigin,
   EJournalEntryStatus,
+  EJournalIssueCode,
+  EJournalIssueSeverity,
+  EJournalLineDimension,
   ENTRY_IMPORT_TEMPLATE_COLUMNS,
 } from '@finny/shared';
 
@@ -18,11 +21,13 @@ import type {
   IEntryImportChoices,
   IEntryImportDetail,
   IEntryImportErrorFile,
+  IEntryImportIssue,
   IEntryImportListEntry,
   IEntryImportReview,
   IEntryImportSkippedDocument,
   IJournalEntryDetail,
   IMadeEntryImport,
+  IPostedEntryImport,
   IUserRef,
   TEntryImportCheckAnswer,
 } from '@finny/shared';
@@ -65,6 +70,7 @@ const composeDetail = (seed: TImportSeed): IEntryImportDetail => ({
   hasPayrollImport: false,
   lastPostedBy: null,
   lastPostedAt: null,
+  lastPosting: null,
   cancelledBy: null,
   cancelledAt: null,
   cancelReason: null,
@@ -115,6 +121,10 @@ export const entryImportPartlyPostedDetailFixture = composeDetail({
   documentCount: 3,
   lastPostedBy: chiefAccountant,
   lastPostedAt: '2027-01-11T08:45:00.000Z',
+  lastPosting: {
+    postedCount: 2,
+    entryNumbers: [{ first: 'BT-2025-00001', last: 'BT-2025-00002' }],
+  },
 });
 
 /** 10/2025: all posted. */
@@ -205,6 +215,41 @@ export const composeEntryImportEntryPage = (
       };
     }),
   );
+
+/** Design 4.17, Figma 1680:310882: an account that asks for a department, on row 4 of the file. */
+export const entryImportIssueFixture: IEntryImportIssue = {
+  entryId: 'je-ei-2025-08-3',
+  documentNumber: 'PC00003',
+  rowNo: 4,
+  fileName: null,
+  issue: {
+    code: EJournalIssueCode.LineDimensionRequired,
+    severity: EJournalIssueSeverity.Warning,
+    lineNo: 1,
+    params: { accountCode: '6427', dimension: EJournalLineDimension.Department },
+  },
+};
+
+/** What keeps the drafts of an import from being posted: one of 08/2025 lacks its department. */
+export const composeEntryImportIssuePage = ({
+  id,
+}: Pick<IEntryImport, 'id'>): IPaginatedResponse<IEntryImportIssue> =>
+  composePage(id === entryImportPartlyPostedDetailFixture.id ? [entryImportIssueFixture] : []);
+
+/** "Ghi sổ lần nhập" of an import with nothing wrong: every draft it had is posted. */
+export const composePostedEntryImport = (detail: IEntryImportDetail): IPostedEntryImport => ({
+  entryImport: {
+    ...toImport(detail),
+    status: EEntryImportStatus.Posted,
+    draftCount: 0,
+    postedCount: detail.postedCount + detail.draftCount,
+    version: detail.version + 1,
+  },
+  posting: {
+    postedCount: detail.draftCount,
+    entryNumbers: [{ first: 'BT-2025-00004', last: 'BT-2025-00005' }],
+  },
+});
 
 export const entryImportCheckRefFixture: IEntryImportCheckRef = {
   id: 'eic-1',

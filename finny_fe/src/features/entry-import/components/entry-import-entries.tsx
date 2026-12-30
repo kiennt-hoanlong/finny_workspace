@@ -2,14 +2,15 @@ import { EEntryImportStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { BookPager } from '@/features/journal';
-import { getErrorTextKey, useKeptRead } from '@/lib';
-import { Button, cn, Skeleton } from '@mindra-ui';
+import { useKeptRead } from '@/lib';
+import { cn, Skeleton } from '@mindra-ui';
 
 import { countOf } from '../format';
 import { useEntryImportEntries } from '../use-entry-import-entries';
 import styles from './entry-import-entries.module.css';
 import { EntryImportEntryTable } from './entry-import-entry-table';
 import { EntrySectionCard } from './entry-section-card';
+import { EntrySectionFailure } from './entry-section-failure';
 
 import type { IEntryImportDetail } from '@finny/shared';
 
@@ -19,13 +20,13 @@ import type { IEntryImportDetail } from '@finny/shared';
  * file. The card loads apart from the import: a failure here leaves the rest of the page standing.
  */
 export const EntryImportEntries = ({ detail }: { detail: IEntryImportDetail }) => {
-  const { t } = useTranslation(['entryImport', 'common']);
+  const { t } = useTranslation('entryImport');
   const { query, setPage } = useEntryImportEntries(detail.id);
   const { data, failure } = useKeptRead(query);
   const title = t(
     detail.status === EEntryImportStatus.Draft
-      ? 'entryImport:detail.entries.draftTitle'
-      : 'entryImport:detail.entries.title',
+      ? 'detail.entries.draftTitle'
+      : 'detail.entries.title',
   );
 
   if (data) {
@@ -34,12 +35,12 @@ export const EntryImportEntries = ({ detail }: { detail: IEntryImportDetail }) =
       <>
         <EntrySectionCard
           isStale={query.isPlaceholderData}
-          note={t('entryImport:entries', countOf(meta.total))}
+          note={t('entries', countOf(meta.total))}
           title={title}
         >
           {meta.total === 0 ? (
             <p className={cn(styles.empty, 'mindra-text-sm-regular')}>
-              {t('entryImport:detail.entries.empty')}
+              {t('detail.entries.empty')}
             </p>
           ) : (
             <EntryImportEntryTable detail={detail} entries={items} />
@@ -60,14 +61,7 @@ export const EntryImportEntries = ({ detail }: { detail: IEntryImportDetail }) =
   }
   return (
     <EntrySectionCard title={title}>
-      <div className={styles.failed}>
-        <p className={cn(styles.error, 'mindra-text-sm-regular')} role="alert">
-          {t(`common:${getErrorTextKey(failure.error)}`)}
-        </p>
-        <Button onClick={failure.onRetry} size="sm" variant="outline">
-          {t('common:error.retry')}
-        </Button>
-      </div>
+      <EntrySectionFailure error={failure.error} onRetry={failure.onRetry} />
     </EntrySectionCard>
   );
 };

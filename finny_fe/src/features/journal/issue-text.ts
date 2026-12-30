@@ -7,8 +7,10 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
+import { toOwnSentence } from '@/lib';
 import { formatIsoAsVnDate, formatVnNumber } from '@mindra-ui';
 
+import { describeMarkIssue } from './entry-import-text';
 import { formatForeignAmount, formatMonth } from './format';
 
 import type { ICodedRef, IJournalIssue, TJournalIssueParam } from '@finny/shared';
@@ -241,6 +243,12 @@ export const formatJournalIssue = (
       return ofLine(
         t('entryForm.issue.LINE_FOREIGN_AMOUNT_TOO_LONG', { max: asText(params.maxDigits) }),
       );
+    // UC 4.17, câu 5a: what its catch-up file has there cannot be used, and nothing was put instead.
+    case EJournalIssueCode.ImportMarkStanding: {
+      const sentence = describeMarkIssue(t, issue, companyName);
+      if (sentence === null) return null;
+      return lineNo === undefined ? toOwnSentence(sentence) : ofLine(sentence);
+    }
     // MSG-CHUNG-21.
     case EJournalIssueCode.EntryTextTooLong:
       return t('common:input.tooLong', {

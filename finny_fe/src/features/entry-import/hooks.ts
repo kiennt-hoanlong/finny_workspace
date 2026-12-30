@@ -20,6 +20,7 @@ import {
 import {
   entryImportDetailOptions,
   entryImportEntryListOptions,
+  entryImportIssueListOptions,
   entryImportKeys,
   entryImportListOptions,
   entryImportReviewOptions,
@@ -30,6 +31,7 @@ import type {
   IEntryImportPageQuery,
   IMadeEntryImport,
 } from '@finny/shared';
+import type { QueryKey } from '@tanstack/react-query';
 
 import type { TErrorFileSource } from './types';
 
@@ -40,19 +42,22 @@ export const useEntryImportsQuery = (query: IEntryImportPageQuery) =>
 /** One import: its total, the documents left out and those merged into a draft that was there. */
 export const useEntryImportQuery = (id: string) => useQuery(entryImportDetailOptions(id));
 
-/**
- * "Bút toán của lần nhập", by page. The page on screen stays while the next one of the same import
- * loads; the entries of another import never stand in for it.
- */
+/** The page on screen of a list of an import stands in for the next one, never for another import. */
+const isOfImport = (id: string, read: { queryKey: QueryKey } | undefined): boolean =>
+  read !== undefined && partialMatchKey(read.queryKey, entryImportKeys.detail(id));
+
+/** "Bút toán của lần nhập", by page. The page on screen stays while the next one loads. */
 export const useEntryImportEntriesQuery = (id: string, query: IEntryImportPageQuery) =>
   useQuery({
     ...entryImportEntryListOptions(id, query),
-    placeholderData: (previous, previousQuery) => {
-      const isSameImport =
-        previousQuery !== undefined &&
-        partialMatchKey(previousQuery.queryKey, entryImportKeys.detail(id));
-      return isSameImport ? previous : undefined;
-    },
+    placeholderData: (previous, read) => (isOfImport(id, read) ? previous : undefined),
+  });
+
+/** What keeps the drafts of an import from being posted, by page, as its entries are. */
+export const useEntryImportIssuesQuery = (id: string, query: IEntryImportPageQuery) =>
+  useQuery({
+    ...entryImportIssueListOptions(id, query),
+    placeholderData: (previous, read) => (isOfImport(id, read) ? previous : undefined),
   });
 
 /**

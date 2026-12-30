@@ -117,8 +117,8 @@
     "emptyCell": "nothing"
   },
   "unused": {
-    "byAccounts_one": "{{value}} in the column {{column}} was left out, as account {{accounts}} does not use it",
-    "byAccounts_other": "{{value}} in the column {{column}} was left out, as accounts {{accounts}} do not use it",
+    "byAccount": "{{value}} in the column {{column}} was left out, as account {{accounts}} does not use it",
+    "byAccounts": "{{value}} in the column {{column}} was left out, as accounts {{accounts}} do not use it",
     "inDong": "{{value}} in the column {{column}} was left out, as the draft is in Vietnamese dong. If it is foreign money, choose the currency on the draft, then type this amount again"
   },
   "skipped": {
@@ -135,8 +135,8 @@
     "total": "Total of the documents left out: {{total}}",
     "totalOfSome_one": "Total of the documents left out: {{total}}, without {{unread}} document whose amount cannot be read",
     "totalOfSome_other": "Total of the documents left out: {{total}}, without {{unread}} documents whose amounts cannot be read",
-    "all_one": "The only document of the file was left out, no draft entry was made",
-    "all_other": "All {{total}} documents of the file were left out, no draft entry was made",
+    "allOne": "The only document of the file was left out, no draft entry was made",
+    "all": "All {{total}} documents of the file were left out, no draft entry was made",
     "allNext": "Correct the file by the reasons listed, then import it again",
     "sentence": "Document {{documentNumber}} (row {{rowNo}} of the file) is left out: {{reason}}",
     "sentence_noNumber": "The document (row {{rowNo}} of the file) is left out: {{reason}}",
@@ -221,6 +221,29 @@
       "title": "This import was not found in {{company}}",
       "back": "Back to the imports"
     },
+    "issues": {
+      "draft": "Draft · {{number}}",
+      "ofDocument": "Document {{documentNumber}} (row {{rowNo}} of the file): {{sentence}}",
+      "ofDocumentOfFile": "Document {{documentNumber}} (row {{rowNo}} of {{fileName}}): {{sentence}}",
+      "periodLocked": "Period {{period}} is locked. Ask the chief accountant to reopen it, then post again",
+      "unknown": "The entry cannot be posted yet. Open it to see why",
+      "column": {
+        "entry": "Entry",
+        "row": "Row of the file"
+      },
+      "waiting": {
+        "title": "Rows to complete before posting",
+        "count_one": "{{total}} place",
+        "count_other": "{{total}} places",
+        "column": "To complete"
+      },
+      "tried": {
+        "title": "Errors when posting",
+        "count_one": "{{total}} error",
+        "count_other": "{{total}} errors",
+        "column": "Error"
+      }
+    },
     "entries": {
       "draftTitle": "Draft entries of the import",
       "title": "Entries of the import",
@@ -248,6 +271,27 @@
       },
       "draft": "Draft · {{documentNumber}}",
       "deleted": "The entry was deleted"
+    }
+  },
+  "record": "The import of {{fileName}}",
+  "action": {
+    "post": {
+      "open": "Post import",
+      "title_one": "Post {{total}} catch-up entry of {{company}}?",
+      "title_other": "Post {{total}} catch-up entries of {{company}}?",
+      "close": "No",
+      "confirm": "Post",
+      "pending": "Posting…",
+      "done_one": "Posted {{total}} catch-up entry of {{company}}",
+      "done_other": "Posted {{total}} catch-up entries of {{company}}",
+      "number": "number {{number}}",
+      "numbers": "from {{first}} to {{last}}",
+      "doneWithNumbers": "{{done}}, {{numbers}}",
+      "leftOne": "1 entry was not posted and stays a draft. Complete it by its error, then post again",
+      "leftMany": "{{total}} entries were not posted and stay drafts. Complete each one by its error, then post again",
+      "none": "No entry of the import could be posted",
+      "noneHint": "Complete the entries by the errors in the list, then post again",
+      "failed": "The import was not posted and nothing was changed. Try again"
     }
   },
   "errorFile": {

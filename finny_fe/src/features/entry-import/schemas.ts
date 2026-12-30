@@ -14,7 +14,7 @@ import {
 } from '@finny/shared';
 import { z } from 'zod';
 
-import { issueParamsSchema } from '@/features/journal';
+import { issueParamsSchema, journalIssueSchema } from '@/features/journal';
 import { codedRefSchema, paginatedSchema, userRefSchema } from '@/lib';
 
 import type {
@@ -22,10 +22,13 @@ import type {
   IEntryImportCheckRef,
   IEntryImportDetail,
   IEntryImportErrorFile,
+  IEntryImportIssue,
   IEntryImportListEntry,
+  IEntryImportPosting,
   IEntryImportReview,
   IEntryImportSkippedDocument,
   IMadeEntryImport,
+  IPostedEntryImport,
   TEntryImportCheckAnswer,
 } from '@finny/shared';
 
@@ -152,6 +155,16 @@ const entryImportSchema = z.object({
 
 export const entryImportPageSchema = paginatedSchema(entryImportSchema);
 
+const postingSchema = z.object({
+  postedCount: z.number(),
+  entryNumbers: z.array(z.object({ first: z.string(), last: z.string() })),
+}) satisfies z.ZodType<IEntryImportPosting>;
+
+export const postedEntryImportSchema = z.object({
+  entryImport: entryImportSchema,
+  posting: postingSchema.nullable(),
+}) satisfies z.ZodType<IPostedEntryImport>;
+
 export const entryImportDetailSchema = entryImportSchema.extend({
   rowCount: z.number(),
   documentCount: z.number(),
@@ -176,6 +189,7 @@ export const entryImportDetailSchema = entryImportSchema.extend({
   hasPayrollImport: z.boolean(),
   lastPostedBy: userRefSchema.nullable(),
   lastPostedAt: instantSchema.nullable(),
+  lastPosting: postingSchema.nullable(),
   cancelledBy: userRefSchema.nullable(),
   cancelledAt: instantSchema.nullable(),
   cancelReason: z.string().nullable(),
@@ -193,6 +207,16 @@ const entryImportListEntrySchema = z.object({
 }) satisfies z.ZodType<IEntryImportListEntry>;
 
 export const entryImportEntryPageSchema = paginatedSchema(entryImportListEntrySchema);
+
+const entryImportIssueSchema = z.object({
+  entryId: z.string(),
+  documentNumber: z.string().nullable(),
+  rowNo: z.number(),
+  fileName: z.string().nullable(),
+  issue: journalIssueSchema,
+}) satisfies z.ZodType<IEntryImportIssue>;
+
+export const entryImportIssuePageSchema = paginatedSchema(entryImportIssueSchema);
 
 export const entryImportErrorFileSchema = z.object({
   fileName: z.string(),

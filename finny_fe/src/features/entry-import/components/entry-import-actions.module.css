@@ -1,0 +1,7 @@
+/* At the end of the title row, 8px apart; a phone puts them on a row of their own. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mindra-space-2);
+  margin-inline-start: auto;
+}

@@ -8,8 +8,10 @@ import {
   entryImportDetailSchema,
   entryImportEntryPageSchema,
   entryImportErrorFileSchema,
+  entryImportIssuePageSchema,
   entryImportPageSchema,
   madeEntryImportSchema,
+  postedEntryImportSchema,
 } from './schemas';
 
 import type {
@@ -18,13 +20,18 @@ import type {
   IEntryImportCheckRef,
   IEntryImportDetail,
   IEntryImportErrorFile,
+  IEntryImportIssue,
   IEntryImportListEntry,
   IEntryImportPageQuery,
   IMadeEntryImport,
+  IPostedEntryImport,
+  IPostEntryImportInput,
   TEntryImportCheckAnswer,
 } from '@finny/shared';
 
 import type { IPaginatedResponse } from '@/lib';
+
+import type { IPostEntryImportVariables } from './types';
 
 const ENTRY_IMPORTS_PATH = '/entry-imports';
 const CHECKS_PATH = `${ENTRY_IMPORTS_PATH}/checks`;
@@ -61,6 +68,15 @@ export const getEntryImportEntries = async (
   query: IEntryImportPageQuery,
 ): Promise<IPaginatedResponse<IEntryImportListEntry>> =>
   apiClient(`${importPath(id)}/entries${toPageQuery(query)}`, entryImportEntryPageSchema);
+
+/** What keeps the drafts of an import from being posted, in the order of the file, 50 a page. */
+export const getEntryImportIssues = async (
+  id: string,
+  query: IEntryImportPageQuery,
+): Promise<IPaginatedResponse<IEntryImportIssue>> =>
+  apiClient(`${importPath(id)}/issues${toPageQuery(query)}`, entryImportIssuePageSchema, {
+    timeoutMs: LONG_TIMEOUT_MS,
+  });
 
 /** "Tải mẫu tệp": the Excel template, its header row alone. */
 export const downloadEntryImportTemplate = async (): Promise<Blob> =>
@@ -125,5 +141,20 @@ export const createEntryImport = async (
   apiClient(ENTRY_IMPORTS_PATH, madeEntryImportSchema, {
     method: 'POST',
     body: JSON.stringify(input),
+    timeoutMs: LONG_TIMEOUT_MS,
+  });
+
+/**
+ * "Ghi sổ lần nhập": every draft that can be posted, the others stay drafts. Sent again by whoever
+ * posted them, it answers what was posted the first time; an import that is not the one the dialog
+ * showed is refused (`ENTRY_IMPORT_STALE`).
+ */
+export const postEntryImport = async ({
+  id,
+  ...input
+}: IPostEntryImportVariables): Promise<IPostedEntryImport> =>
+  apiClient(`${importPath(id)}/post`, postedEntryImportSchema, {
+    method: 'POST',
+    body: JSON.stringify(input satisfies IPostEntryImportInput),
     timeoutMs: LONG_TIMEOUT_MS,
   });

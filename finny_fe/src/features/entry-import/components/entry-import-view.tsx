@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
@@ -9,34 +11,46 @@ import { countOf } from '../format';
 import { useEntryImportQuery } from '../hooks';
 import { EntryImportEntries } from './entry-import-entries';
 import { EntryImportHeader } from './entry-import-header';
+import { EntryImportIssues } from './entry-import-issues';
 import { EntryImportMissing } from './entry-import-missing';
 import styles from './entry-import-view.module.css';
+import { EntryPostNotice } from './entry-post-notice';
 import { MergedDocuments } from './merged-documents';
 import { SkippedDocuments } from './skipped-documents';
 
 import type { IEntryImportDetail } from '@finny/shared';
 
-import type { IReadSlots } from '../types';
+import type { IEntryPostOutcome, IReadSlots } from '../types';
 
 const FORBIDDEN = 403;
 
 /**
- * What a file made (design 4.17 bước 4): its entries with their totals, the documents that went
- * into a draft of before, and those left out. A file nothing was taken of says so instead.
+ * What a file made (design 4.17 bước 4): what keeps its drafts from being posted, its entries with
+ * their totals, the documents that went into a draft of before, and those left out. A file nothing
+ * was taken of says so instead.
  */
 const EntryImportScreen = ({ detail }: { detail: IEntryImportDetail }) => {
   const { t } = useTranslation('entryImport');
-  const { id, skipped, merged, documentCount, payrollMasked } = detail;
+  const { id, skipped, merged, documentCount, draftCount, payrollMasked } = detail;
+  const [outcome, setOutcome] = useState<IEntryPostOutcome | null>(null);
   const isAllSkipped = skipped.length === documentCount;
+  const allSkippedText =
+    documentCount === 1 ? t('skipped.allOne') : t('skipped.all', countOf(documentCount));
+  // Once no draft is left there is nothing more to put right.
+  const held = draftCount > 0 ? outcome : null;
 
   return (
     <div className={styles.screen}>
-      <EntryImportHeader detail={detail} />
+      <EntryImportHeader detail={detail} onHeld={setOutcome} />
+      {held ? <EntryPostNotice draftCount={draftCount} outcome={held} /> : null}
       {detail.hasPayrollImport ? (
         <Callout title={t('detail.hasPayrollImport')} tone="warning" />
       ) : null}
+      {draftCount > 0 ? (
+        <EntryImportIssues importId={id} isTried={held !== null || detail.postedCount > 0} />
+      ) : null}
       {isAllSkipped ? (
-        <Callout title={t('skipped.all', countOf(skipped.length))} tone="destructive">
+        <Callout title={allSkippedText} tone="destructive">
           {t('skipped.allNext')}
         </Callout>
       ) : (

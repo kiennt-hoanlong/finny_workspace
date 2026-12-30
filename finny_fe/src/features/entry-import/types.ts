@@ -1,4 +1,8 @@
-import type { ICreateEntryImportInput } from '@finny/shared';
+import type {
+  ICreateEntryImportInput,
+  IEntryImportPosting,
+  IPostEntryImportInput,
+} from '@finny/shared';
 import type { ReactNode } from 'react';
 
 /** What a page of the feature shows until its read is there, or in its place once it failed. */
@@ -27,3 +31,14 @@ export interface ISkippedSentence extends IRowSentence {
 
 /** Whose error file "Tải tệp lỗi" makes: that of a check, as its choices are, or of an import. */
 export type TErrorFileSource = ICreateEntryImportInput | { importId: string };
+
+/** "Ghi sổ lần nhập" of an import, as its dialog showed it. */
+export interface IPostEntryImportVariables extends IPostEntryImportInput {
+  id: string;
+}
+
+/** What "Ghi sổ lần nhập" did when drafts are left (UC 4.17, 5a), for the page to tell. */
+export interface IEntryPostOutcome {
+  /** `null`: no draft could be posted. */
+  posting: IEntryImportPosting | null;
+}

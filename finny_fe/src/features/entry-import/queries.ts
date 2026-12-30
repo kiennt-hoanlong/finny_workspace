@@ -3,6 +3,7 @@ import { queryOptions } from '@tanstack/react-query';
 import {
   getEntryImportById,
   getEntryImportEntries,
+  getEntryImportIssues,
   getEntryImports,
   reviewEntryImportCheck,
 } from './api';
@@ -17,6 +18,8 @@ export const entryImportKeys = {
   /** Under the import's key: whatever is done to the import reads its entries again. */
   entries: (id: string, query: IEntryImportPageQuery) =>
     [...entryImportKeys.detail(id), 'entries', query] as const,
+  issues: (id: string, query: IEntryImportPageQuery) =>
+    [...entryImportKeys.detail(id), 'issues', query] as const,
   check: (checkId: string) => [...entryImportKeys.all, 'check', checkId] as const,
   review: ({ checkId, choices }: ICreateEntryImportInput) =>
     [...entryImportKeys.check(checkId), 'review', choices] as const,
@@ -44,6 +47,13 @@ export const entryImportEntryListOptions = (id: string, query: IEntryImportPageQ
   queryOptions({
     queryKey: entryImportKeys.entries(id, query),
     queryFn: async () => getEntryImportEntries(id, query),
+    staleTime: 0,
+  });
+
+export const entryImportIssueListOptions = (id: string, query: IEntryImportPageQuery) =>
+  queryOptions({
+    queryKey: entryImportKeys.issues(id, query),
+    queryFn: async () => getEntryImportIssues(id, query),
     staleTime: 0,
   });
 

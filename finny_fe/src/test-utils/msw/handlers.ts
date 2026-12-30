@@ -18,7 +18,9 @@ import {
 } from './cash-flow-fixtures';
 import {
   composeEntryImportEntryPage,
+  composeEntryImportIssuePage,
   composeEntryImportReview,
+  composePostedEntryImport,
   entryImportCheckRefFixture,
   entryImportDetailFixtures,
   entryImportErrorFileFixture,
@@ -576,6 +578,12 @@ export const handlers = [
   ),
   http.get<{ id: string }>('*/entry-imports/:id/entries', ({ params }) =>
     answerEntryImport(params.id, composeEntryImportEntryPage),
+  ),
+  http.get<{ id: string }>('*/entry-imports/:id/issues', ({ params }) =>
+    answerEntryImport(params.id, composeEntryImportIssuePage),
+  ),
+  http.post<{ id: string }>('*/entry-imports/:id/post', ({ params }) =>
+    answerEntryImport(params.id, composePostedEntryImport),
   ),
   http.get('*/entry-imports/:id/file', () => new HttpResponse(entryImportFileFixture, XLSX)),
   http.get('*/entry-imports/:id/error-rows', () => HttpResponse.json(entryImportErrorFileFixture)),

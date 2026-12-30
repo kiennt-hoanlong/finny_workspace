@@ -18,6 +18,7 @@ export * from './record-actor';
 export * from './refresh-after-write';
 export * from './schemas';
 export * from './role-name';
+export * from './sentence-case';
 export * from './session-refresh';
 export * from './session-user';
 export * from './stale-record-text';

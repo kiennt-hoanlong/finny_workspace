@@ -1,0 +1,26 @@
+/* The parts of the dialog keep the gap the dialog gives its children. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-dialog-gap);
+}
+
+/* A file name is one long word. */
+.title {
+  overflow-wrap: anywhere;
+}
+
+.consequences {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mindra-space-0-5);
+  overflow-wrap: anywhere;
+}
+
+/* A phone stacks the buttons, the one that goes on at the top. */
+@media (width < 48rem) {
+  .footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

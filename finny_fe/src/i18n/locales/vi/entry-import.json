@@ -117,8 +117,8 @@
     "emptyCell": "để trống"
   },
   "unused": {
-    "byAccounts_one": "ô {{column}} ghi {{value}} đã bị bỏ, vì tài khoản {{accounts}} không dùng ô này",
-    "byAccounts_other": "ô {{column}} ghi {{value}} đã bị bỏ, vì tài khoản {{accounts}} đều không dùng ô này",
+    "byAccount": "ô {{column}} ghi {{value}} đã bị bỏ, vì tài khoản {{accounts}} không dùng ô này",
+    "byAccounts": "ô {{column}} ghi {{value}} đã bị bỏ, vì tài khoản {{accounts}} đều không dùng ô này",
     "inDong": "ô {{column}} ghi {{value}} đã bị bỏ, vì bút toán Nháp là tiền Việt. Hãy chọn loại tiền rồi nhập lại số này ở bút toán Nháp nếu là ngoại tệ"
   },
   "skipped": {
@@ -135,8 +135,8 @@
     "total": "Tổng tiền của chứng từ bị bỏ qua: {{total}}",
     "totalOfSome_one": "Tổng tiền của chứng từ bị bỏ qua: {{total}}, chưa gồm {{unread}} chứng từ có số tiền không đọc được",
     "totalOfSome_other": "Tổng tiền của chứng từ bị bỏ qua: {{total}}, chưa gồm {{unread}} chứng từ có số tiền không đọc được",
-    "all_one": "Chứng từ duy nhất của tệp đã bị bỏ qua, chưa có bút toán Nháp nào",
-    "all_other": "Tất cả {{total}} chứng từ của tệp đã bị bỏ qua, chưa có bút toán Nháp nào",
+    "allOne": "Chứng từ duy nhất của tệp đã bị bỏ qua, chưa có bút toán Nháp nào",
+    "all": "Tất cả {{total}} chứng từ của tệp đã bị bỏ qua, chưa có bút toán Nháp nào",
     "allNext": "Hãy sửa tệp theo lý do ở danh sách rồi nhập lại",
     "sentence": "Chứng từ {{documentNumber}} (dòng {{rowNo}} của tệp) bị bỏ qua: {{reason}}",
     "sentence_noNumber": "Chứng từ (dòng {{rowNo}} của tệp) bị bỏ qua: {{reason}}",
@@ -221,6 +221,29 @@
       "title": "Không tìm thấy lần nhập này ở {{company}}",
       "back": "Về danh sách lần nhập"
     },
+    "issues": {
+      "draft": "Nháp · {{number}}",
+      "ofDocument": "Chứng từ {{documentNumber}} (dòng {{rowNo}} của tệp): {{sentence}}",
+      "ofDocumentOfFile": "Chứng từ {{documentNumber}} (dòng {{rowNo}} của tệp {{fileName}}): {{sentence}}",
+      "periodLocked": "Kỳ {{period}} đã khóa. Hãy nhờ Kế toán trưởng mở lại kỳ rồi ghi sổ tiếp",
+      "unknown": "Bút toán chưa đủ điều kiện ghi sổ. Hãy mở bút toán để xem",
+      "column": {
+        "entry": "Bút toán",
+        "row": "Dòng của tệp"
+      },
+      "waiting": {
+        "title": "Dòng cần bổ sung trước khi ghi sổ",
+        "count_one": "{{total}} chỗ",
+        "count_other": "{{total}} chỗ",
+        "column": "Cần bổ sung"
+      },
+      "tried": {
+        "title": "Lỗi khi ghi sổ",
+        "count_one": "{{total}} lỗi",
+        "count_other": "{{total}} lỗi",
+        "column": "Lỗi"
+      }
+    },
     "entries": {
       "draftTitle": "Bút toán Nháp của lần nhập",
       "title": "Bút toán của lần nhập",
@@ -248,6 +271,27 @@
       },
       "draft": "Nháp · {{documentNumber}}",
       "deleted": "Bút toán nhận đã bị xóa"
+    }
+  },
+  "record": "Lần nhập tệp {{fileName}}",
+  "action": {
+    "post": {
+      "open": "Ghi sổ lần nhập",
+      "title_one": "Ghi sổ {{total}} bút toán nhập bù của {{company}}?",
+      "title_other": "Ghi sổ {{total}} bút toán nhập bù của {{company}}?",
+      "close": "Không",
+      "confirm": "Ghi sổ",
+      "pending": "Đang ghi sổ…",
+      "done_one": "Đã ghi sổ {{total}} bút toán nhập bù của {{company}}",
+      "done_other": "Đã ghi sổ {{total}} bút toán nhập bù của {{company}}",
+      "number": "số {{number}}",
+      "numbers": "từ {{first}} đến {{last}}",
+      "doneWithNumbers": "{{done}}, {{numbers}}",
+      "leftOne": "Còn 1 bút toán chưa ghi sổ, đang giữ Nháp. Hãy bổ sung theo lỗi của bút toán đó rồi ghi sổ tiếp",
+      "leftMany": "Còn {{total}} bút toán chưa ghi sổ, đang giữ Nháp. Hãy bổ sung theo lỗi của từng bút toán rồi ghi sổ tiếp",
+      "none": "Chưa ghi sổ được bút toán nào của lần nhập",
+      "noneHint": "Hãy bổ sung theo các lỗi ở danh sách rồi ghi sổ tiếp",
+      "failed": "Ghi sổ lần nhập không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
     }
   },
   "errorFile": {

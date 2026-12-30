@@ -2,6 +2,7 @@ import { EApiErrorCode, EAuditObjectType } from '@finny/shared';
 
 import { hasErrorCode } from './api-error';
 import { formatVnMomentText } from './format-time';
+import { toInSentence } from './sentence-case';
 
 import type { TFunction } from 'i18next';
 
@@ -16,10 +17,6 @@ const getVariant = (kind: string, name: string, detail: string): string => {
   if (name === '') return withoutName;
   return detail === '' ? withoutDetail : '';
 };
-
-/** "Dự án DA-01" inside a sentence: "Bạn vừa đổi dự án DA-01 …". */
-const toInSentence = (record: string): string =>
-  record.charAt(0).toLocaleLowerCase('vi') + record.slice(1);
 
 /** Someone else changed the record, or deleted it; or the user changed it in another tab. */
 export type TRecordChange = 'changed' | 'removed' | 'changedByYou';
@@ -38,6 +35,7 @@ export const formatRecordChange = (
   if (change === 'changedByYou') {
     const [time = ''] = mentions;
     return tCommon('stale.changedByYou', {
+      // "Bạn vừa đổi dự án DA-01 …".
       record: toInSentence(record),
       time: formatVnMomentText(time),
     });
