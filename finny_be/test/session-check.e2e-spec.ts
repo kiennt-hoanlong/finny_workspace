@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { EApiErrorCode, EAuditAction, ECompanyRole, EUserAccountStatus } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditAction,
+  EAuditModule,
+  ECompanyRole,
+  EPermissionAction,
+  EUserAccountStatus,
+} from '@finny/shared';
 import { JwtService } from '@nestjs/jwt';
 import { CompanyRole, SessionEndReason, User } from '@prisma/client';
 import { addDays, calendarDateOf } from '../src/common/rules/calendar';
@@ -19,11 +27,18 @@ import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { answerOf, IOpenedSession, openSessionOf, PROFILE_ONLY, resign } from './support/resigned';
-import { plainErrorSchema, tokenPairSchema, userDetailSchema } from './support/schemas';
+import {
+  plainErrorSchema,
+  sessionAccessSchema,
+  sessionUserSchema,
+  tokenPairSchema,
+  userDetailSchema,
+} from './support/schemas';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const CHECK_PATH = '/auth/session';
+const ACCESS_PATH = '/auth/access';
 /** The person and the administrator each come from an address of their own. */
 const USER_IP = '203.0.113.71';
 const ADMIN_IP = '203.0.113.72';
@@ -166,6 +181,57 @@ describe('FIN-01 UC 4.1 6a: asking whether the session still stands', () => {
       const ended = await app.api.post(`/access-review/sessions/${id}/end`, asAdmin());
       expect(ended.status).toBe(204);
       expect(answerOf(await check(token))).toEqual(UNAUTHENTICATED);
+    });
+  });
+
+  describe('what the session may do now (QT-33 d, TASK-1516)', () => {
+    const FIN03_VIEW = composePermissionCode(EAuditModule.Fin03, EPermissionAction.View);
+    const readAccess = async (token: string) => {
+      const reply = await app.api.get(ACCESS_PATH, { token, ip: USER_IP });
+      expect(reply.status).toBe(200);
+      return sessionAccessSchema.parse(reply.data);
+    };
+
+    it('follows a change of the matrix from the next check, the session still open', async () => {
+      const { token } = await open();
+      const me = sessionUserSchema.parse((await app.api.get('/auth/me', { token })).data);
+      const before = await readAccess(token);
+      expect(before).toEqual({
+        activeCompanyId: me.activeCompany?.id,
+        permissions: me.permissions,
+        rootPermissions: me.rootPermissions,
+        isAdministrator: me.isAdministrator,
+        isActiveDirector: me.isActiveDirector,
+      });
+      expect(before.permissions).toContain(FIN03_VIEW);
+
+      await app.prisma.rolePermission.deleteMany({ where: { permissionCode: FIN03_VIEW } });
+
+      expect((await readAccess(token)).permissions).toEqual(
+        before.permissions.filter((code) => code !== FIN03_VIEW),
+      );
+      expect((await check(token)).status).toBe(204);
+    });
+
+    it('leaves out the cells an administrator may not use, whatever other role holds them (QT-31.5)', async () => {
+      await grantRole(app, group.people.administrator.id, group.mindra.id, CompanyRole.ACCOUNTANT);
+      const { token } = await open(group.people.administrator);
+
+      const { isAdministrator, permissions } = await readAccess(token);
+
+      expect(isAdministrator).toBe(true);
+      expect(permissions).not.toContain(
+        composePermissionCode(EAuditModule.Fin13, EPermissionAction.View),
+      );
+    });
+
+    it('is told to nobody without a live session, nor to someone who resigned', async () => {
+      expect((await app.api.get(ACCESS_PATH, { ip: USER_IP })).status).toBe(401);
+      const { token } = await open();
+      await resign(app, qc.id);
+      expect(answerOf(await app.api.get(ACCESS_PATH, { token, ip: USER_IP }))).toEqual(
+        PROFILE_ONLY,
+      );
     });
   });
 

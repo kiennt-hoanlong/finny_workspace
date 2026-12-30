@@ -10,9 +10,14 @@ import {
 } from '@/lib';
 
 import { SESSION_CHECK_TIMEOUT_MS } from './config';
-import { authUserSchema, loginResponseSchema, workingCompaniesSchema } from './schemas';
+import {
+  authUserSchema,
+  loginResponseSchema,
+  sessionAccessSchema,
+  workingCompaniesSchema,
+} from './schemas';
 
-import type { IChangePasswordInput, IWorkingCompany } from '@finny/shared';
+import type { IChangePasswordInput, ISessionAccess, IWorkingCompany } from '@finny/shared';
 
 import type { TLoginInput } from './schemas';
 import type { ILoginResponse, TAuthUser } from './types';
@@ -57,6 +62,13 @@ export const getSessionUser = async (timeoutMs?: number): Promise<TAuthUser | nu
  */
 export const checkSession = async (signal: AbortSignal): Promise<void> =>
   apiClient(AUTH_ENDPOINTS.session, emptyResponseSchema, {
+    signal,
+    timeoutMs: SESSION_CHECK_TIMEOUT_MS,
+  });
+
+/** What the session may do now, and at which company (GET /auth/access). */
+export const getSessionAccess = async (signal: AbortSignal): Promise<ISessionAccess> =>
+  apiClient(AUTH_ENDPOINTS.access, sessionAccessSchema, {
     signal,
     timeoutMs: SESSION_CHECK_TIMEOUT_MS,
   });

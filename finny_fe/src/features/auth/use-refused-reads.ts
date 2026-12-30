@@ -8,13 +8,13 @@ import {
   endSessionElsewhere,
   getWorkingCompanyChangeCount,
   hasErrorCode,
-  hasUnsavedChanges,
   isWorkingCompanyChanging,
   noteSessionElsewhere,
 } from '@/lib';
 
 import { getSessionUser } from './api';
 import { SESSION_CHECK_TIMEOUT_MS } from './config';
+import { isFillingIn } from './filling-in';
 import { authKeys, lostVisitOptions, sessionOptions } from './queries';
 
 import type { Query, QueryClient } from '@tanstack/react-query';
@@ -30,13 +30,6 @@ interface IRefusedRead {
   /** Whether what the read was for is on screen all the same, from an earlier answer. */
   isShown: boolean;
 }
-
-/**
- * Whether leaving the page would drop what the user is filling in. Not every dialog reports its
- * changes, so an open one counts as such.
- */
-const isFillingIn = (): boolean =>
-  hasUnsavedChanges() || document.querySelector('dialog[open]') !== null;
 
 /**
  * Which session refused a read, as far as it could be told: at the company of this tab, at the one

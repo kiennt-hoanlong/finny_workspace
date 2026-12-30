@@ -13,6 +13,7 @@ import {
   ERoleOptionBlock,
   ICompanyRoles,
   IRoleConflict,
+  ISessionAccess,
   ROLE_CONFLICT_CODES,
   ECompanyStatus,
   EDepartmentStaffIssue,
@@ -151,6 +152,14 @@ export const sessionUserSchema = userSchema.extend({
   isActiveDirector: z.boolean(),
   hasResigned: z.boolean(),
 }) satisfies z.ZodType<TSessionUser>;
+
+export const sessionAccessSchema = z.strictObject({
+  activeCompanyId: z.uuid().nullable(),
+  permissions: z.array(z.string()),
+  rootPermissions: z.array(z.string()),
+  isAdministrator: z.boolean(),
+  isActiveDirector: z.boolean(),
+}) satisfies z.ZodType<ISessionAccess>;
 
 export const loginResultSchema = tokenPairSchema.extend({
   user: sessionUserSchema,

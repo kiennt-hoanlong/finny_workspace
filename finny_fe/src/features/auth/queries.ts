@@ -3,9 +3,13 @@ import { queryOptions, skipToken } from '@tanstack/react-query';
 
 import { hasErrorCode, isApiError, KEPT_AFTER_WRITE } from '@/lib';
 
-import { checkSession, getSessionUser, getWorkingCompanies } from './api';
+import { checkSession, getSessionAccess, getSessionUser, getWorkingCompanies } from './api';
 import { SESSION_CHECK_TIMEOUT_MS } from './config';
+import { isFillingIn } from './filling-in';
 import { ESessionCheck } from './types';
+
+import type { ISessionAccess } from '@finny/shared';
+import type { QueryClient } from '@tanstack/react-query';
 
 import type { ILostVisit, ISessionEndNote, TSessionCheck } from './types';
 
@@ -84,11 +88,14 @@ const readFailure = (error: unknown): TSessionCheck => {
 };
 
 /**
- * One check, with an answer in SESSION_CHECK_TIMEOUT_MS whatever it takes: `checkSession` limits
- * each of its requests, not the refresh between them. That refresh goes on, and an end it finds
- * later still leads to the login page.
+ * One check, then what a live session may do now, with an answer in SESSION_CHECK_TIMEOUT_MS whatever
+ * it takes: `checkSession` limits each of its requests, not the refresh between them. That refresh
+ * goes on, and an end it finds later still leads to the login page.
  */
-const readSessionCheck = async (signal: AbortSignal): Promise<TSessionCheck> => {
+const readSessionCheck = async (
+  signal: AbortSignal,
+  hasCompany: boolean,
+): Promise<TSessionCheck> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
@@ -97,12 +104,30 @@ const readSessionCheck = async (signal: AbortSignal): Promise<TSessionCheck> => 
   });
   try {
     await Promise.race([checkSession(signal), deadline]);
-    return { outcome: ESessionCheck.Live };
+    // Never what holds the page: a failure, or a backend without the route, changes nothing.
+    const access = hasCompany
+      ? await Promise.race([getSessionAccess(signal), deadline]).catch(() => null)
+      : null;
+    return { outcome: ESessionCheck.Live, access };
   } catch (error) {
     return readFailure(error);
   } finally {
     clearTimeout(timer);
   }
+};
+
+/**
+ * A change of the matrix ends no session and applies from the next action (FIN-01 QT-33 d): the
+ * session of the tab takes over what the server says, and the menu, the pages and the buttons follow.
+ * Not at another company, which another tab moved the session to: this one keeps its own until it is
+ * chosen again (UC 4.3, 3b). Nor under a form being filled in, which the page would drop with the cell:
+ * the server refuses its save, and the next page asked for takes the change over.
+ */
+const takeAccess = (queryClient: QueryClient, access: ISessionAccess): void => {
+  const own = queryClient.getQueryData(sessionOptions.queryKey);
+  const { activeCompanyId, ...held } = access;
+  if (!own || (own.activeCompany?.id ?? null) !== activeCompanyId || isFillingIn()) return;
+  queryClient.setQueryData(sessionOptions.queryKey, { ...own, ...held });
 };
 
 /**
@@ -117,7 +142,14 @@ const sessionCheckOptions = <TKey extends readonly string[]>(queryKey: TKey) =>
       // Reading the signal lets the query be cancelled once nothing on screen asks for it. Not in
       // the turn it starts in: StrictMode lets go of it there for a moment, which would send twice.
       await Promise.resolve();
-      return readSessionCheck(context.signal);
+      // Without a company the session has no cell, whatever the matrix says.
+      const own = context.client.getQueryData(sessionOptions.queryKey);
+      const check = await readSessionCheck(context.signal, Boolean(own?.activeCompany));
+      // Before the page opens: one the user has just lost does not show.
+      if (check.outcome === ESessionCheck.Live && check.access) {
+        takeAccess(context.client, check.access);
+      }
+      return check;
     },
     retry: false,
     staleTime: Infinity,

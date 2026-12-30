@@ -72,6 +72,7 @@ Test e2e dựng app thật và gọi qua HTTP, chỉ thay phần gửi mail. Ch�
 | `POST /api/v1/auth/login`, `/refresh` | public |
 | `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | đã đăng nhập. `isActiveDirector` cho biết người dùng là Tổng giám đốc đang hoạt động, chỉ để giao diện hiện lối vào danh sách Người dùng |
 | `GET /api/v1/auth/session` | đã đăng nhập, kể cả bằng mật khẩu tạm. 204 khi phiên còn hiệu lực, không trả dữ liệu; tính là một thao tác |
+| `GET /api/v1/auth/access` | đã đăng nhập, kể cả bằng mật khẩu tạm. Các ô quyền của phiên lúc này và pháp nhân đang làm việc, giao diện đọc ở mỗi lần chuyển trang |
 | `GET /api/v1/auth/companies`, `POST /api/v1/auth/active-company` `{ companyId }` | đã đăng nhập |
 | `POST /api/v1/auth/change-password` `{ currentPassword, newPassword }` | đã đăng nhập, kể cả bằng mật khẩu tạm. Đổi xong thì mọi phiên kết thúc |
 | `GET /api/v1/me/profile`, `PATCH /api/v1/me/profile` `{ phone, defaultCompanyId }`, `DELETE /api/v1/me/sessions/:id` | đã đăng nhập, không cần ô quyền nào |
@@ -127,7 +128,7 @@ Mặc định mọi route cần JWT; dùng `@Public()` để mở.
 - Phiên kết thúc tại chỗ (`endedAt`, `endReason`), không bị xoá, để màn hình rà soát phiên xem lại được.
 - Người giữ token của một phiên đã kết thúc chỉ được biết một lý do: vai trò vừa đổi (`SESSION_ENDED_BY_ROLE_CHANGE`), ở mọi route khi access token còn hạn và ở `refresh`. Phiên đã hết hạn từ trước lúc vai trò đổi, token sai chữ ký, access token đã hết hạn và mọi lý do khác nhận mã 401 như thường.
 - Khi đăng nhập, phiên nhận pháp nhân đang làm việc: pháp nhân mặc định của người dùng, hoặc pháp nhân đang hoạt động đầu tiên theo mã mà người đó có vai trò. Người chưa có vai trò hoặc đã nghỉ việc có phiên không có pháp nhân.
-- Đăng nhập bằng mật khẩu tạm thì mọi route trả `PASSWORD_CHANGE_REQUIRED`, trừ route gắn `@AllowTemporaryPassword()` (`/auth/me`, `/auth/session`, `/auth/logout`, `/auth/change-password`).
+- Đăng nhập bằng mật khẩu tạm thì mọi route trả `PASSWORD_CHANGE_REQUIRED`, trừ route gắn `@AllowTemporaryPassword()` (`/auth/me`, `/auth/session`, `/auth/access`, `/auth/logout`, `/auth/change-password`).
 - Người đã nghỉ việc ở mọi pháp nhân mà tài khoản còn mở (FIN-01 QT-43.4 e) thì mọi route trả `RESIGNED_PROFILE_ONLY`, trừ route gắn `@AllowResigned()`: `GET /auth/me`, `GET /me/profile`, `POST /auth/logout`. `POST /access/screen-checks` cũng gắn, nhưng chỉ để ghi dòng Bị từ chối: với người này nó luôn trả 403. Trạng thái nghỉ việc đọc cùng phiên ở mỗi request, nên phiên mở từ trước bị giới hạn ngay và mở lại ngay khi một hồ sơ làm việc lại. Route có ô quyền thì ghi thêm một dòng Bị từ chối, vào báo cáo tháng của các pháp nhân người đó còn vai trò. Quy tắc này được xét trước mật khẩu tạm và ô quyền.
 
 ### Đăng nhập sai và khoá tạm
@@ -209,7 +210,7 @@ Thành công: `{ success: true, data, meta? }`. Lỗi: `{ success: false, status
 Quy ước viết code (luồng controller → service, cách ném lỗi, DTO, Swagger): xem [docs/conventions.md](../docs/conventions.md).
 
 ## Rate limit và IP của client
-Rate limit đếm theo IP của client (`req.ip`): mọi route dùng chung `THROTTLE_LIMIT` request mỗi `THROTTLE_TTL_MS`; riêng `login` là `AUTH_THROTTLE_LIMIT` request mỗi phút và `GET /auth/session` là `SESSION_CHECK_THROTTLE_LIMIT` request mỗi phút (mặc định 600: giao diện gọi ở mỗi lần chuyển trang, và cả văn phòng dùng chung một IP).
+Rate limit đếm theo IP của client (`req.ip`): mọi route dùng chung `THROTTLE_LIMIT` request mỗi `THROTTLE_TTL_MS`; riêng `login` là `AUTH_THROTTLE_LIMIT` request mỗi phút và `GET /auth/session`, `GET /auth/access`, mỗi route là `SESSION_CHECK_THROTTLE_LIMIT` request mỗi phút (mặc định 600: giao diện gọi ở mỗi lần chuyển trang, và cả văn phòng dùng chung một IP).
 
 Trình duyệt không gọi backend trực tiếp mà đi qua server của frontend (`finny_fe/server`). Server đó gửi IP của trình duyệt trong header `X-Forwarded-For`. Backend chỉ tin header này khi kết nối đến từ một địa chỉ nằm trong `TRUST_PROXY` (danh sách IP hoặc dải CIDR, cách nhau bằng dấu phẩy). Từ nguồn khác, header bị bỏ qua và backend dùng địa chỉ của chính kết nối.
 
