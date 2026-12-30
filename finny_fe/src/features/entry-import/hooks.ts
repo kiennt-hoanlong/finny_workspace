@@ -29,6 +29,7 @@ import {
 
 import type {
   ICreateEntryImportInput,
+  IEntryImportChoices,
   IEntryImportPageQuery,
   IMadeEntryImport,
 } from '@finny/shared';
@@ -63,10 +64,24 @@ export const useEntryImportIssuesQuery = (id: string, query: IEntryImportPageQue
 
 /**
  * "Màn hình kiểm": what the file makes with the choices made. The last answer stays on screen while
- * a new choice is weighed.
+ * a new choice is weighed, and when it could not be. `answered`: the choices that answer was given
+ * for, whose query is held here, as nothing else shows it by then.
  */
-export const useEntryImportReviewQuery = (input: ICreateEntryImportInput) =>
-  useQuery({ ...entryImportReviewOptions(input), placeholderData: keepPreviousData });
+export const useEntryImportReviewQuery = (
+  input: ICreateEntryImportInput,
+  answered: IEntryImportChoices,
+) => {
+  const query = useQuery({ ...entryImportReviewOptions(input), placeholderData: keepPreviousData });
+  const last = useQuery({
+    ...entryImportReviewOptions({ ...input, choices: answered }),
+    enabled: false,
+  });
+  const { data = last.data, error, fetchStatus, refetch, isPlaceholderData } = query;
+  const isLeftBehind = query.data === undefined && last.data !== undefined;
+  /** The answer is to the choices before the last one. */
+  const isBehind = isPlaceholderData || isLeftBehind;
+  return { data, error, fetchStatus, refetch, isBehind };
+};
 
 /**
  * Reads the check on screen again once "Lập bút toán Nháp" was refused as out of date: a draft chosen

@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 
+import { ReloadFailureNotice } from '@/components/common';
 import { ENTRY_IMPORT_CHECK_ROUTE } from '@/features/journal';
 import {
   answerLeaveQuestion,
@@ -155,12 +156,15 @@ const renderCheck = async (
     mindraFixture,
   );
   const { router } = renderWithProviders(
-    <Routes>
-      <Route element={<LeaveGuard />}>
-        <Route element={<EntryImportCheckPage />} path={ENTRY_IMPORT_CHECK_ROUTE} />
-        <Route element={null} path="*" />
-      </Route>
-    </Routes>,
+    <>
+      <ReloadFailureNotice />
+      <Routes>
+        <Route element={<LeaveGuard />}>
+          <Route element={<EntryImportCheckPage />} path={ENTRY_IMPORT_CHECK_ROUTE} />
+          <Route element={null} path="*" />
+        </Route>
+      </Routes>
+    </>,
     { locale: 'vi', route: '/ledger/entry-imports/checks/eic-1' },
   );
   const card = await screen.findByRole('region', { name: 'Tài khoản trong tệp' });
@@ -288,8 +292,8 @@ describe('EntryImportCheckPage "Tài khoản trong tệp" (UC 4.17 bước 3; Fi
     await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/entry-imports'));
   });
 
-  it('asks also over a check that could not be made again, and keeps the choices', async () => {
-    const { asked, router } = await renderCheck();
+  it('stays when a choice cannot be checked, and makes nothing until it is', async () => {
+    const { asked, card, router } = await renderCheck();
     let isDown = true;
     server.use(
       http.post<never, IEntryImportChoices>(
@@ -306,14 +310,18 @@ describe('EntryImportCheckPage "Tài khoản trong tệp" (UC 4.17 bước 3; Fi
     await choose('Tài khoản Finny của 6422', '6427');
     const retry = await screen.findByRole('button', { name: 'Thử lại' });
 
+    expect(card).toBeInTheDocument();
+    expect(box('Tài khoản Finny của 6422')).toHaveValue('6427 · Chi phí dịch vụ mua ngoài');
+    expect(makeButton()).toBeDisabled();
+    // What was chosen would be lost all the same (MSG-CHUNG-37).
     await act(async () => router.navigate('/ledger/entry-imports'));
     await answerLeaveQuestion('Ở lại');
     isDown = false;
     await userEvent.click(retry);
 
-    await waitFor(() =>
-      expect(box('Tài khoản Finny của 6422')).toHaveValue('6427 · Chi phí dịch vụ mua ngoài'),
-    );
+    await waitFor(() => expect(makeButton()).toBeEnabled());
+    expect(asked.at(-1)?.misaAccounts).toEqual([{ misaAccountCode: '6422', accountId: 'a-6427' }]);
+    expect(retry).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/ledger/entry-imports/checks/eic-1');
   });
 
