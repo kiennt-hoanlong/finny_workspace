@@ -10,6 +10,7 @@ import {
   EReconciliationRunStatus,
   IBalanceDiscrepancy,
   IBalanceDiscrepancyPage,
+  IClosingRunRef,
   IDiscrepancyAttachment,
   IDiscrepancyDifferences,
   IDiscrepancySubject,
@@ -43,6 +44,11 @@ export class ReconciliationRunRefDto implements IReconciliationRunRef {
 
   @ApiProperty({ type: UserRefResponseDto, nullable: true })
   triggeredBy!: UserRefResponseDto | null;
+}
+
+export class ClosingRunRefDto extends ReconciliationRunRefDto implements IClosingRunRef {
+  @ApiProperty({ type: String, nullable: true, description: 'The cause, of a recalculation' })
+  note!: string | null;
 }
 
 export class ReconciliationRunResponseDto
@@ -177,8 +183,8 @@ export class BalanceDiscrepancyDto extends DiscrepancySubjectDto implements IBal
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   resolvedAt!: string | null;
 
-  @ApiProperty({ type: ReconciliationRunRefDto, nullable: true })
-  closedByRun!: ReconciliationRunRefDto | null;
+  @ApiProperty({ type: ClosingRunRefDto, nullable: true })
+  closedByRun!: ClosingRunRefDto | null;
 }
 
 export class BalanceDiscrepancyPageDto implements IBalanceDiscrepancyPage {

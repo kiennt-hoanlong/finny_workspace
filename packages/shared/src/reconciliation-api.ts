@@ -51,6 +51,15 @@ export interface IReconciliationRunRef {
   triggeredBy: IUserRef | null;
 }
 
+/** The run that closed a line: its note on the line is made from this. */
+export interface IClosingRunRef extends IReconciliationRunRef {
+  /**
+   * "Ghi chú nguyên nhân" of a recalculation: its lines are closed with "Đã tính lại từ sổ: …"
+   * (bước 11). `null` for a run that no longer found the line, whose name is the note.
+   */
+  note: string | null;
+}
+
 /** One row of `GET /balance-reconciliation/runs`, newest first. */
 export interface IReconciliationRun extends IReconciliationRunRef {
   status: EReconciliationRunStatus;
@@ -141,11 +150,11 @@ export interface IBalanceDiscrepancy extends IDiscrepancySubject {
   resolution: EDiscrepancyResolution | null;
   /** What the person who marked it wrote. `null` for a line a run closed: `closedByRun` tells. */
   note: string | null;
-  /** Who marked it. `null` for a line a run closed: `closedByRun.triggeredBy` stands for it. */
+  /** Who marked it. `null` for a line a run closed: nobody handled that one. */
   resolvedBy: IUserRef | null;
   resolvedAt: string | null;
   /** The recalculation that closed it, or the run that no longer found it. */
-  closedByRun: IReconciliationRunRef | null;
+  closedByRun: IClosingRunRef | null;
 }
 
 export interface IBalanceDiscrepancyPage {

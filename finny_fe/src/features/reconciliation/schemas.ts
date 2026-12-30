@@ -13,6 +13,7 @@ import { codedRefSchema, paginatedSchema, userRefSchema } from '@/lib';
 
 import type {
   IBalanceDiscrepancy,
+  IClosingRunRef,
   IDiscrepancyAttachment,
   IDiscrepancySubject,
   ILedgerParty,
@@ -39,6 +40,10 @@ const runRefSchema = z.object({
   startedAt: momentSchema,
   triggeredBy: userRefSchema.nullable(),
 }) satisfies z.ZodType<IReconciliationRunRef>;
+
+const closingRunRefSchema = runRefSchema.extend({
+  note: z.string().nullable(),
+}) satisfies z.ZodType<IClosingRunRef>;
 
 /** A row of the list of runs, and what "Tính lại số dư từ sổ" answers at once. */
 export const reconciliationRunSchema = runRefSchema.extend({
@@ -91,7 +96,7 @@ const balanceDiscrepancySchema = subjectSchema.extend({
   note: z.string().nullable(),
   resolvedBy: userRefSchema.nullable(),
   resolvedAt: momentSchema.nullable(),
-  closedByRun: runRefSchema.nullable(),
+  closedByRun: closingRunRefSchema.nullable(),
 }) satisfies z.ZodType<IBalanceDiscrepancy>;
 
 /** A run with one page of the lines asked for: the ones it found, or the ones it closed. */

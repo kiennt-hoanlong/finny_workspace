@@ -333,6 +333,7 @@ describe('Balance reconciliation (e2e)', () => {
             kind: Nightly,
             startedAt: nightOf(26).toISOString(),
             triggeredBy: null,
+            note: null,
           },
         }),
       ]);
@@ -1095,7 +1096,8 @@ describe('Balance reconciliation (e2e)', () => {
         resolution: EDiscrepancyResolution.Recalculation,
         note: null,
         resolvedBy: null,
-        closedByRun: { id: started.id, triggeredBy: { id: chief.userId } },
+        // The note of the line is "Đã tính lại từ sổ:" and this cause (bước 11).
+        closedByRun: { id: started.id, triggeredBy: { id: chief.userId }, note: NOTE },
       });
       const audit = await app.prisma.auditLog.findMany({
         where: { objectType: EAuditObjectType.BalanceReconciliationRun, objectId: started.id },

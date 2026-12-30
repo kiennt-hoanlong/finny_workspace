@@ -203,14 +203,14 @@ export const openDiscrepancyFixture: IBalanceDiscrepancy = {
   difference: -200_000,
 };
 
-/** Frame 4: the same line once the recalculation closed it. Nobody marked it: the run stands for it. */
+/** Frame 4: the same line once the recalculation closed it. Nobody marked it. */
 export const recalculatedDiscrepancyFixture: IBalanceDiscrepancy = {
   ...openDiscrepancyFixture,
   id: 'disc-331-recalculated',
   status: EDiscrepancyStatus.Resolved,
   resolution: EDiscrepancyResolution.Recalculation,
   resolvedAt: '2027-01-29T02:13:00.000Z',
-  closedByRun: toRunRef(recalculationRunFixture),
+  closedByRun: { ...toRunRef(recalculationRunFixture), note: RECALCULATION_NOTE },
 };
 
 /** Frame 11: the line the recalculation itself still finds. */
@@ -270,7 +270,7 @@ export const autoClosedDiscrepancyFixture: IBalanceDiscrepancy = {
   note: null,
   resolvedBy: null,
   resolvedAt: '2027-01-31T16:05:00.000Z',
-  closedByRun: toRunRef(closingNightlyRunFixture),
+  closedByRun: { ...toRunRef(closingNightlyRunFixture), note: null },
   attachments: [],
 };
 

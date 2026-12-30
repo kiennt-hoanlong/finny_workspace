@@ -1,4 +1,4 @@
-import { EDiscrepancyResolution } from '@finny/shared';
+import { EDiscrepancyStatus } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { BookPager } from '@/features/journal';
@@ -9,6 +9,7 @@ import { DiscrepancyGrid } from './discrepancy-grid';
 import styles from './reconciliation.module.css';
 import { ResolutionResult } from './resolution-result';
 import { LineStatusBadge } from './status-badges';
+import { useLineLabels } from './use-line-labels';
 
 import type {
   IBalanceDiscrepancy,
@@ -31,8 +32,8 @@ interface IRecalculationLinesCardProps {
 }
 
 /**
- * The lines of a recalculation: "Dòng chênh lệch đã đóng" (Figma 3424:639303) with how they were
- * closed, or "Dòng chênh lệch còn lại" (Figma 3424:639315), which nothing closed.
+ * The lines of a recalculation: "Dòng chênh lệch đã đóng" (Figma 3424:639303), closed with its
+ * cause as their note (bước 11), or "Dòng chênh lệch còn lại" (Figma 3424:639315), which wait.
  */
 export const RecalculationLinesCard = ({
   run,
@@ -41,6 +42,7 @@ export const RecalculationLinesCard = ({
   onPageChange,
 }: IRecalculationLinesCardProps) => {
   const { t } = useTranslation('reconciliation');
+  const { getClosingNote } = useLineLabels();
   const title = isClosedList ? t('lines.closedTitle') : t('lines.remainingTitle');
 
   return (
@@ -50,13 +52,9 @@ export const RecalculationLinesCard = ({
       {lines.meta.totalPages > 1 ? (
         <BookPager meta={lines.meta} onPageChange={onPageChange} />
       ) : null}
-      {isClosedList ? (
-        <ResolutionResult
-          resolution={EDiscrepancyResolution.Recalculation}
-          resolvedAt={run.finishedAt}
-          resolver={run.triggeredBy}
-        />
-      ) : null}
+      <ResolutionResult
+        outcome={isClosedList ? getClosingNote(run) : t(`lineStatus.${EDiscrepancyStatus.Open}`)}
+      />
     </Card>
   );
 };

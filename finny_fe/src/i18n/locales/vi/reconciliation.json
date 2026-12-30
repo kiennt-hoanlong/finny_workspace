@@ -120,9 +120,10 @@
     "resolver": "Người xử lý",
     "note": "Ghi chú xử lý",
     "by": "{{name}} · {{time}}",
-    "MANUAL": "Đã đánh dấu đã xử lý",
-    "RECALCULATION": "Đã tính lại từ sổ",
-    "AUTO": "Tự đóng vì lượt sau không còn lệch",
+    "nobody": "—",
+    "marked": "Đã đánh dấu đã xử lý",
+    "recalculated": "Đã tính lại từ sổ: {{note}}",
+    "autoClosed": "Tự đóng vì lượt {{run}} không còn lệch",
     "files": "Tệp bằng chứng",
     "download": "Tải tệp {{name}}"
   },
@@ -135,7 +136,7 @@
   "callout": {
     "recalculated": {
       "title": "Đã tính lại số dư từ sổ của {{company}}, còn 0 dòng lệch",
-      "body": "Lượt tính lại {{time}} đã đóng {{count}} dòng chênh lệch với ghi chú \"Đã tính lại từ sổ\". Nguyên nhân ghi ở lượt."
+      "body": "Lượt tính lại {{time}} đã đóng {{count}} dòng chênh lệch với ghi chú \"{{note}}\". Nguyên nhân ghi ở lượt."
     },
     "remaining": {
       "title": "Đã tính lại nhưng vẫn còn {{count}} dòng lệch",

@@ -22,6 +22,7 @@ import {
   mindraFixture,
   nightlyRunDetailFixture,
   nightlyRunFixture,
+  recalculatedDiscrepancyFixture,
   recalculationRunFixture,
   recalculationRunWithRemainderFixture,
   reconciliationRefusalFixtures,
@@ -129,6 +130,10 @@ const redFiguresOf = async (name: string): Promise<string[][]> => {
     )
     .filter((figures) => figures.length > 0);
 };
+
+/** What the card of the lines says under one of its labels. */
+const valueUnder = (label: string): string | null | undefined =>
+  screen.getByText(label).nextElementSibling?.textContent;
 
 /** Bước 6: the yellow line of the run of 28/01/2027. */
 const expectOpenRunNotice = (): void => {
@@ -520,7 +525,7 @@ describe('ReconciliationView', () => {
     expect(sent).toEqual([{ note: NOTE }]);
     expect(
       screen.getByText(
-        'Lượt tính lại 29/01/2027 09:12 đã đóng 1 dòng chênh lệch với ghi chú "Đã tính lại từ sổ". Nguyên nhân ghi ở lượt.',
+        `Lượt tính lại 29/01/2027 09:12 đã đóng 1 dòng chênh lệch với ghi chú "Đã tính lại từ sổ: ${NOTE}". Nguyên nhân ghi ở lượt.`,
       ),
     ).toBeInTheDocument();
     expect(
@@ -528,8 +533,29 @@ describe('ReconciliationView', () => {
     ).toBeInTheDocument();
     expect(await rowsOf('Dòng chênh lệch đã đóng')).toEqual(rowsOf331('Đã xử lý'));
     expect(await redFiguresOf('Dòng chênh lệch đã đóng')).toEqual([]);
-    expect(screen.getByText('Đã tính lại từ sổ')).toBeInTheDocument();
-    expect(screen.getByText('Nguyễn Thu Hà · 29/01/2027 09:13')).toBeInTheDocument();
+    // The cause is the note of the lines, and nobody handled them (bước 11; Figma 3424:639303).
+    expect(valueUnder('Kết quả xử lý')).toBe(`Đã tính lại từ sổ: ${NOTE}`);
+    expect(valueUnder('Người xử lý')).toBe('—');
+  });
+
+  it('gives a line of an earlier run the cause of the recalculation that closed it (bước 11)', async () => {
+    signInWith(CONFIRM, mindraFixture);
+    const { meta } = nightlyRunDetailFixture.discrepancies;
+    server.use(
+      http.get(RUN_URL, () =>
+        HttpResponse.json({
+          ...nightlyRunDetailFixture,
+          discrepancies: { items: [recalculatedDiscrepancyFixture], meta },
+        }),
+      ),
+    );
+    renderView();
+
+    const note = `Đã tính lại từ sổ: ${NOTE}`;
+    expect(await rowsOf(NIGHTLY_LINES)).toEqual(rowsOf331('Đã xử lý', note));
+    expect(valueUnder('Kết quả xử lý')).toBe(note);
+    expect(valueUnder('Người xử lý')).toBe('—');
+    expect(screen.queryByRole('textbox', { name: 'Ghi chú xử lý' })).not.toBeInTheDocument();
   });
 
   it('says a recalculation already runs and starts no second one (QT-76 f)', async () => {
@@ -673,7 +699,8 @@ describe('ReconciliationView', () => {
     expect(screen.queryByText('Lượt 29/01/2027 có 1 dòng lệch')).not.toBeInTheDocument();
     expect(await rowsOf('Dòng chênh lệch còn lại')).toEqual(rowsOf331('Chưa xử lý'));
     expect(screen.getByText(recalculationRunWithRemainderFixture.id)).toBeInTheDocument();
-    expect(screen.queryByText('Kết quả xử lý')).not.toBeInTheDocument();
+    expect(valueUnder('Kết quả xử lý')).toBe('Chưa xử lý');
+    expect(valueUnder('Người xử lý')).toBe('—');
     expect(screen.queryByRole('textbox', { name: 'Ghi chú xử lý' })).not.toBeInTheDocument();
   });
 
@@ -682,6 +709,8 @@ describe('ReconciliationView', () => {
     renderView(`?run=${earlierNightlyRunFixture.id}`);
 
     const note = 'Số dư theo đối tượng cộng hai lần bút toán BT-2027-00004, đã báo đội phát triển.';
+    // Bảng 4.13, "Ghi chú xử lý": the run that closed a line is named.
+    const autoNote = 'Tự đóng vì lượt Hằng đêm 31/01/2027 không còn lệch';
     expect(await rowsOf('Dòng chênh lệch của lượt 26/01/2027')).toEqual([
       ...rowsOfLine(
         ['01/2027', '131', 'DT00087', 'Phát sinh Nợ, Số dư cuối kỳ'],
@@ -699,7 +728,7 @@ describe('ReconciliationView', () => {
           ['30.000.000', '30.000.000', '0'],
           ['451.000.000 Nợ', '450.000.000 Nợ', '-1.000.000'],
         ],
-        ['Đã xử lý', ''],
+        ['Đã xử lý', autoNote],
       ),
       ...rowsOfLine(
         ['01/2027', '334', 'Nhân viên (đã ẩn)', 'Phát sinh Có, Số dư cuối kỳ'],
@@ -728,9 +757,9 @@ describe('ReconciliationView', () => {
         .getByRole('link', { name: 'Mở sổ cái tài khoản 1121 kỳ 01/2027' })
         .closest('tr') as HTMLElement,
     );
-    expect(await screen.findByText('Tự đóng vì lượt sau không còn lệch')).toBeInTheDocument();
-    expect(screen.getByText('Hệ thống · 31/01/2027 23:05')).toBeInTheDocument();
-    expect(screen.getByText('Dòng 1121 · lệch -1.000.000')).toBeInTheDocument();
+    expect(await screen.findByText('Dòng 1121 · lệch -1.000.000')).toBeInTheDocument();
+    expect(valueUnder('Kết quả xử lý')).toBe(autoNote);
+    expect(valueUnder('Người xử lý')).toBe('—');
   });
 
   it('only shows the line to someone without "Xác nhận chênh lệch" (7a)', async () => {

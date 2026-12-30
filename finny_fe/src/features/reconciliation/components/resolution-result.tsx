@@ -6,37 +6,32 @@ import { formatMoment } from '../format';
 import styles from './reconciliation.module.css';
 import { useLineLabels } from './use-line-labels';
 
-import type { EDiscrepancyResolution, IUserRef } from '@finny/shared';
+import type { IBalanceDiscrepancy } from '@finny/shared';
 import type { ReactNode } from 'react';
 
 interface IResolutionResultProps {
-  resolution: EDiscrepancyResolution;
-  /** Who closed the line; `null`: the system. */
-  resolver: IUserRef | null;
-  resolvedAt: string | null;
-  /** What the person who marked the line wrote. */
-  note?: string | null;
+  /** How the lines were closed; "Chưa xử lý" while they wait. */
+  outcome: string;
+  /** Of a line someone marked. Nobody handled a line a run closed (UC 4.13, "Luôn đúng"). */
+  marking?: Pick<IBalanceDiscrepancy, 'resolvedBy' | 'resolvedAt' | 'note'>;
   /** The evidence files of the marking, when it has some. */
   files?: ReactNode;
 }
 
-/**
- * "Kết quả xử lý" and "Người xử lý" of a closed line (Figma 747:53914). A line a recalculation
- * closed has no resolver of its own (QT-58): whoever started the run stands for it.
- */
-export const ResolutionResult = ({
-  resolution,
-  resolver,
-  resolvedAt,
-  note,
-  files,
-}: IResolutionResultProps) => {
+/** "Kết quả xử lý" and "Người xử lý" of a line (Figma 3424:639303, 3424:639315). */
+export const ResolutionResult = ({ outcome, marking, files }: IResolutionResultProps) => {
   const { t } = useTranslation('reconciliation');
   const { getActor } = useLineLabels();
+  const resolver = marking
+    ? t('result.by', {
+        name: getActor(marking.resolvedBy),
+        time: formatMoment(marking.resolvedAt),
+      })
+    : t('result.nobody');
   const pairs = [
-    ['label', t(`result.${resolution}`)],
-    ['resolver', t('result.by', { name: getActor(resolver), time: formatMoment(resolvedAt) })],
-    ...(note ? ([['note', note]] as const) : []),
+    ['label', outcome],
+    ['resolver', resolver],
+    ...(marking?.note ? ([['note', marking.note]] as const) : []),
   ] as const;
 
   return (

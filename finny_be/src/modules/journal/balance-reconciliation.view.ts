@@ -5,6 +5,7 @@ import {
   EReconciliationRunStatus,
   ELedgerPartyKind,
   IBalanceDiscrepancy,
+  IClosingRunRef,
   IDiscrepancySubject,
   ILedgerParty,
   IOpenDiscrepancyGroup,
@@ -35,6 +36,15 @@ const RUN_REF_SELECT = {
 } satisfies Prisma.BalanceReconciliationRunSelect;
 
 type TRunRefRow = Prisma.BalanceReconciliationRunGetPayload<{ select: typeof RUN_REF_SELECT }>;
+
+const CLOSING_RUN_SELECT = {
+  ...RUN_REF_SELECT,
+  note: true,
+} satisfies Prisma.BalanceReconciliationRunSelect;
+
+type TClosingRunRow = Prisma.BalanceReconciliationRunGetPayload<{
+  select: typeof CLOSING_RUN_SELECT;
+}>;
 
 /** A run with the lines it found that are still open, and all those it closed. */
 export const RUN_SELECT = {
@@ -75,7 +85,7 @@ export const LINE_SELECT = {
   employee: { select: { id: true, code: true, fullName: true } },
   run: { select: RUN_REF_SELECT },
   resolvedBy: { select: { id: true, name: true } },
-  closedByRun: { select: RUN_REF_SELECT },
+  closedByRun: { select: CLOSING_RUN_SELECT },
   attachments: {
     // Those of one "Đánh dấu đã xử lý" are attached at one time: they stay as they were uploaded.
     orderBy: [{ attachedAt: 'asc' }, { storedFile: { uploadedAt: 'asc' } }, { id: 'asc' }],
@@ -171,13 +181,26 @@ export const toRunRef = ({
   return { id, kind, startedAt: startedAt.toISOString(), triggeredBy };
 };
 
+/** "Ghi chú nguyên nhân" (QT-76 a): only a recalculation has one. */
+const noteOf = ({ kind, note }: Pick<TClosingRunRow, 'kind' | 'note'>): string | null =>
+  kind === EReconciliationRunKind.Recalculation ? note : null;
+
+/**
+ * A line keeps no note of the run that closed it: "Đã tính lại từ sổ: …" is longer than its column
+ * when the cause takes all of its own, and the run has the cause.
+ */
+const toClosingRunRef = (run: TClosingRunRow): IClosingRunRef => ({
+  ...toRunRef(run),
+  note: noteOf(run),
+});
+
 export const toRun = (run: TRunRow): IReconciliationRun => ({
   ...toRunRef(run),
   status: run.status,
   finishedAt: run.finishedAt?.toISOString() ?? null,
   discrepancyCount: run.status === EReconciliationRunStatus.Done ? run.discrepancyCount : null,
   openDiscrepancyCount: run._count.discrepancies,
-  note: run.kind === EReconciliationRunKind.Recalculation ? run.note : null,
+  note: noteOf(run),
 });
 
 const toParty = ({ partner, employee }: TLineRow): ILedgerParty | null => {
@@ -236,7 +259,7 @@ export const toDiscrepancy = (line: TLineRow, seesPay: boolean): IBalanceDiscrep
   note: line.note,
   resolvedBy: line.resolvedBy,
   resolvedAt: line.resolvedAt?.toISOString() ?? null,
-  closedByRun: line.closedByRun === null ? null : toRunRef(line.closedByRun),
+  closedByRun: line.closedByRun === null ? null : toClosingRunRef(line.closedByRun),
 });
 
 export const toOpenGroup = (

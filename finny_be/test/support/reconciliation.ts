@@ -91,7 +91,7 @@ const lineSchema = subjectSchema.extend({
   note: z.string().nullable(),
   resolvedBy: userRefSchema.nullable(),
   resolvedAt: momentSchema.nullable(),
-  closedByRun: runRefSchema.nullable(),
+  closedByRun: runRefSchema.extend({ note: z.string().nullable() }).nullable(),
 }) satisfies z.ZodType<IBalanceDiscrepancy>;
 
 export const runDetailSchema = runSchema.extend({

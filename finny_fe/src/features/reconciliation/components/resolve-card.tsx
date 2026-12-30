@@ -43,10 +43,11 @@ export const ResolveCard = ({
   onRecalculate,
 }: IResolveCardProps) => {
   const { t } = useTranslation('reconciliation');
-  const { getParty } = useLineLabels();
+  const { getParty, getClosingNote } = useLineLabels();
   const canConfirm = useWritePermission(EAuditModule.Fin13, EPermissionAction.ConfirmDifference);
-  const resolution = result?.resolution ?? null;
-  const isViewOnly = resolution === null && !canConfirm;
+  const closed = result?.resolution ? result : null;
+  const closingRun = closed?.closedByRun ?? null;
+  const isViewOnly = closed === null && !canConfirm;
   const aside = t(isViewOnly ? 'resolve.lineViewOnly' : 'resolve.line', {
     line: [subject.account.code, getParty(subject)].filter(Boolean).join(' · '),
     difference: formatAmount(subject.difference),
@@ -55,20 +56,18 @@ export const ResolveCard = ({
   return (
     <Card className={styles.listCard}>
       <CardHead aside={aside} title={t('resolve.title')} />
-      {resolution !== null && result ? (
+      {closed ? (
         <ResolutionResult
-          note={result.note}
-          resolution={resolution}
-          resolvedAt={result.resolvedAt}
-          resolver={result.resolvedBy ?? result.closedByRun?.triggeredBy ?? null}
+          marking={closingRun ? undefined : closed}
+          outcome={closingRun ? getClosingNote(closingRun) : t('result.marked')}
           files={
-            result.attachments.length > 0 ? (
-              <EvidenceFiles attachments={result.attachments} discrepancyId={discrepancyId} />
+            closed.attachments.length > 0 ? (
+              <EvidenceFiles attachments={closed.attachments} discrepancyId={discrepancyId} />
             ) : null
           }
         />
       ) : null}
-      {resolution === null && canConfirm ? (
+      {closed === null && canConfirm ? (
         // A form per line: the note of one line never shows on another.
         <ResolveForm
           key={discrepancyId}

@@ -20,7 +20,7 @@ import type { IDiscrepancyColumn } from './discrepancy-rows';
 
 const COLUMNS: IDiscrepancyColumn<IBalanceDiscrepancy>[] = [
   { name: 'status', render: ({ status }) => <LineStatusBadge status={status} /> },
-  { name: 'note', render: ({ note }) => <LineNote note={note} /> },
+  { name: 'note', render: (line) => <LineNote line={line} /> },
 ];
 
 interface IRunDiscrepanciesCardProps {
