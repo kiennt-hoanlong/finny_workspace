@@ -13,6 +13,8 @@ interface IBookPageHeaderProps {
   title: string;
   /** The last crumb: the page of "Kế toán" the screen belongs to. Left out: "Sổ sách". */
   section?: string;
+  /** Where the last crumb leads, when it names the page that holds what the screen shows. */
+  sectionPath?: string;
   /** The form of Thông tư 99 the book follows, such as `S03a-DN`: a mark next to the title. */
   formCode?: string;
   /** Said after the company on the line under the title, such as "kỳ 01/2027". */
@@ -33,6 +35,7 @@ interface IBookPageHeaderProps {
 export const BookPageHeader = ({
   title,
   section,
+  sectionPath,
   formCode,
   scope,
   badges,
@@ -41,6 +44,7 @@ export const BookPageHeader = ({
 }: IBookPageHeaderProps) => {
   const { t } = useTranslation('journalBook');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
+  const crumb = section ?? t('header.books');
   const companyLine = scope
     ? t('header.companyScope', { company, scope })
     : t('header.company', { company });
@@ -51,12 +55,18 @@ export const BookPageHeader = ({
         aria-label={t('header.breadcrumb')}
         className={cn(styles.breadcrumb, 'mindra-text-sm-regular')}
       >
-        <Link className={cn(styles.crumb, styles.back)} to={ACCOUNTING_PATH}>
+        <Link className={cn(styles.crumb, styles.link, styles.back)} to={ACCOUNTING_PATH}>
           {t('header.accounting')}
         </Link>
-        <span aria-current="page" className={styles.crumb}>
-          {section ?? t('header.books')}
-        </span>
+        {sectionPath ? (
+          <Link className={cn(styles.crumb, styles.link)} to={sectionPath}>
+            {crumb}
+          </Link>
+        ) : (
+          <span aria-current="page" className={styles.crumb}>
+            {crumb}
+          </span>
+        )}
       </nav>
       <div className={styles.titleRow}>
         <h1 className={cn(styles.title, 'mindra-text-xl-semibold')}>{title}</h1>

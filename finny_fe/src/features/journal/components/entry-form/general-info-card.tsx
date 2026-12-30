@@ -33,7 +33,8 @@ import type { IEntryFormReport } from './use-entry-form-report';
 import type { TEntryFormApi } from './use-entry-lines';
 
 /** Boxes another flow keeps out of the hands of the user, as "Sửa bút toán" (UF-2) does. */
-export type TEntryLockedField = 'documentTypeId' | 'documentNumber' | 'documentDate';
+export type TEntryLockedField =
+  'postingDate' | 'documentTypeId' | 'documentNumber' | 'documentDate';
 
 interface IGeneralInfoCardProps {
   form: TEntryFormApi;
@@ -105,6 +106,7 @@ export const GeneralInfoCard = ({
                 aria-required
                 aria-describedby={getErrorId('postingDate')}
                 aria-invalid={fieldTexts.postingDate ? true : undefined}
+                disabled={lockedFields.includes('postingDate')}
                 id={`${id}-posting`}
                 onBlur={field.onBlur}
                 pickerLabel={t('entryForm.general.pickDate')}
