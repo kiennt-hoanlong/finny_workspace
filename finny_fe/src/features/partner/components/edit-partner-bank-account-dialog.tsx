@@ -1,28 +1,34 @@
-import { useId } from 'react';
+import { useEffect, useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
 import { getStandingRefusal } from '@/lib';
-import { Callout, Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
+import { Callout, Field, FieldLabel, Select, SelectOption, ToastOutlet } from '@mindra-ui';
 
-import { findDefaultMove, getBankAccountErrorText } from '../bank-account-format';
+import {
+  findDefaultMove,
+  getBankAccountErrorText,
+  revealBankAccount,
+} from '../bank-account-format';
 import { useEditPartnerBankAccountForm } from '../use-partner-bank-account-form';
 import {
   usePartnerBankAccountsQuery,
   useUpdatePartnerBankAccountMutation,
 } from '../use-partner-bank-accounts';
+import { usePartnerNumberReveal } from '../use-partner-number-reveal';
 import { usePartnerToast } from '../use-partner-toast';
 import { PartnerBankAccountDetailFields } from './partner-bank-account-detail-fields';
 import styles from './partner-bank-account-dialog.module.css';
 import { PartnerFormDialogFrame } from './partner-form-dialog-frame';
+import { PartnerRevealButton } from './partner-reveal-button';
 import { PartnerTextField } from './partner-text-field';
 
-import type { IPartnerBankAccount, IUpdatePartnerBankAccountInput } from '@finny/shared';
+import type { IPartner, IPartnerBankAccount, IUpdatePartnerBankAccountInput } from '@finny/shared';
 
 import type { TPartnerBankAccountEditFormInput } from '../schemas';
 
 interface IEditPartnerBankAccountDialogProps {
-  partnerId: string;
+  partner: Pick<IPartner, 'id' | 'kind' | 'updatedAt'>;
   account: IPartnerBankAccount;
   onClose: () => void;
 }
@@ -43,10 +49,12 @@ const toUpdateInput = (
 
 /**
  * "Sửa" of an account's menu (P0-T17-S3): the add dialog with the bank and the number locked,
- * and the line under the number says why (UC 4.5, 4a; QT-27.2 a). Both fields point to it.
+ * and the line under the number says why (UC 4.5, 4a; QT-27.2 a). Both fields point to it. The
+ * number of a person comes masked, whatever the page behind shows, with a "Hiện" of its own
+ * (QT-34 c).
  */
 export const EditPartnerBankAccountDialog = ({
-  partnerId,
+  partner,
   account,
   onClose,
 }: IEditPartnerBankAccountDialogProps) => {
@@ -57,19 +65,28 @@ export const EditPartnerBankAccountDialog = ({
   const numberId = `${id}-account-no`;
   // The id `PartnerTextField` gives the hint under the number, which the bank points to too.
   const numberHintId = `${numberId}-hint`;
-  const accounts = usePartnerBankAccountsQuery(partnerId);
+  const accounts = usePartnerBankAccountsQuery(partner.id);
+  const reveal = usePartnerNumberReveal(partner);
   const update = useUpdatePartnerBankAccountMutation((saved) => {
     onClose();
     toast.showBankAccountDone('saved', saved);
   });
-  const { register, handleSubmit, formState } = useEditPartnerBankAccountForm(account);
+  const { register, handleSubmit, formState, setFocus } = useEditPartnerBankAccountForm(account);
   const { errors, isDirty } = formState;
   const refusal = getStandingRefusal(formState, update.error);
   const move =
     update.variables && findDefaultMove(accounts.data ?? [], account.id, update.variables.input);
 
+  // The first box to type in, not "Hiện" before it: a key meant for the box would show the number,
+  // and each showing is a line of the log.
+  useEffect(() => setFocus('accountHolder'), [setFocus]);
+
   const handleSave = handleSubmit((values) => {
-    update.mutate({ partnerId, accountId: account.id, input: toUpdateInput(values, account) });
+    update.mutate({
+      partnerId: partner.id,
+      accountId: account.id,
+      input: toUpdateInput(values, account),
+    });
   });
 
   const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
@@ -103,10 +120,15 @@ export const EditPartnerBankAccountDialog = ({
         </Field>
         <PartnerTextField
           disabled
-          defaultValue={account.accountNo}
           hint={t('bank.numberLocked')}
           id={numberId}
           label={t('bank.column.accountNo')}
+          value={revealBankAccount(account, reveal.shown).accountNo}
+          suffix={
+            reveal.canReveal ? (
+              <PartnerRevealButton field={t('bank.column.accountNo')} reveal={reveal} size="md" />
+            ) : null
+          }
         />
       </div>
       <PartnerBankAccountDetailFields
@@ -118,6 +140,8 @@ export const EditPartnerBankAccountDialog = ({
         id={id}
         isDefault={register('isDefault')}
       />
+      {/* Why the number could not be shown, over the dialog, which stays open. */}
+      <ToastOutlet />
     </PartnerFormDialogFrame>
   );
 };

@@ -127,7 +127,7 @@ export const PartnerBankAccountCard = ({ partner, reveal }: IPartnerBankAccountC
         <EditPartnerBankAccountDialog
           account={editing}
           onClose={() => setEditing(null)}
-          partnerId={partner.id}
+          partner={partner}
         />
       ) : null}
       {deactivating ? (

@@ -29,8 +29,8 @@ export const formatBankAccount = (account: IPartnerBankAccount): string =>
   `${getBankAccountBankName(account)} · ${account.accountNo}`;
 
 /**
- * An account as its row shows it: with its number in full while "Hiện" shows the numbers of a person
- * (QT-34 b). Only the row: a dialog opened from it has the masked number again (QT-34 c).
+ * An account with its number in full while the "Hiện" beside it shows the numbers of a person
+ * (QT-34 b). A dialog opened from its row has the masked number again (QT-34 c).
  */
 export const revealBankAccount = (
   account: IPartnerBankAccount,
