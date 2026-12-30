@@ -260,17 +260,42 @@ Khi chỉ quay một app về bản cũ bằng tay thì quay cả hai: hộp nh�
 
 ### Sau khi quay về bản backend trước `20261230130100_fin13_payroll_month_by_employee` rồi lên lại
 
-Từ migration này, một tháng được nhập nhiều tệp lương, mỗi nhân viên có một bút toán lương còn hiệu lực trong tháng (FIN-13 4.16, ngoại lệ 2i). Cột `journal_entries.payrollMonth` giữ tháng lương của từng bút toán, để trống khi lần nhập đã hủy; ràng buộc của database trên cột này chặn hai người cùng nhập một nhân viên một lúc. Bản backend trước đó không ghi cột này. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Nó chỉ đổi dòng đang sai (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
+Từ migration này, một tháng được nhập nhiều tệp lương, mỗi nhân viên có một bút toán lương còn hiệu lực trong tháng (FIN-13 4.16, ngoại lệ 2i). Cột `journal_entries.payrollMonth` giữ tháng lương của từng bút toán, để trống khi lần nhập đã hủy; ràng buộc của database trên cột này chặn hai người cùng nhập một nhân viên một lúc. Bản backend trước đó không ghi cột này. Sau khi bản mới chạy lại, chạy lần lượt ba câu lệnh dưới đây trong `psql` (cách mở ở mục trên). Hai câu `UPDATE` chỉ đổi dòng đang sai (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
+
+Câu thứ nhất bỏ tháng ở các lần nhập mà bản cũ đã hủy. Câu này phải chạy trước câu thứ ba, vì lần nhập thay cho nó có thể có cùng nhân viên:
 
 ```sql
 UPDATE "journal_entries" AS e
-SET "payrollMonth" = CASE WHEN p."status" <> 'CANCELLED' THEN p."salaryMonth" END
+SET "payrollMonth" = NULL
 FROM "payroll_imports" AS p
-WHERE p."id" = e."payrollImportId"
-  AND e."payrollMonth" IS DISTINCT FROM CASE WHEN p."status" <> 'CANCELLED' THEN p."salaryMonth" END;
+WHERE p."id" = e."payrollImportId" AND p."status" = 'CANCELLED' AND e."payrollMonth" IS NOT NULL;
 ```
 
-Chưa chạy câu lệnh này thì bản mới vẫn bỏ qua đúng nhân viên đã có lương, vì phép kiểm đọc tháng của lần nhập. Chỉ có một việc bị kẹt cho tới khi chạy xong: nhân viên còn nháp hoặc bút toán đã bị đảo trong một lần nhập mà bản cũ đã hủy thì nhập lại sẽ báo lỗi.
+Câu thứ hai chỉ đọc: tìm nhân viên có hai bút toán lương còn hiệu lực trong một tháng, do hai người nhập cùng lúc trong khi bản cũ chạy:
+
+```sql
+SELECT e."companyId", to_char(p."salaryMonth", 'MM/YYYY') AS "salaryMonth", n."code" AS "employeeCode",
+  array_agg(COALESCE(e."entryNumber", 'nháp ' || e."id") ORDER BY e."createdAt") AS "entries"
+FROM "journal_entries" AS e
+JOIN "payroll_imports" AS p ON p."id" = e."payrollImportId" AND p."status" <> 'CANCELLED'
+JOIN "employees" AS n ON n."id" = e."payrollEmployeeId"
+WHERE e."status" <> 'CANCELLED'
+GROUP BY e."companyId", p."salaryMonth", n."code"
+HAVING count(*) > 1
+ORDER BY e."companyId", p."salaryMonth", n."code";
+```
+
+Có dòng nào thì báo kế toán giữ một bút toán của nhân viên đó, xóa hoặc hủy các bút toán còn lại, rồi mới chạy câu thứ ba. Còn dòng nào mà vẫn chạy thì câu thứ ba báo lỗi `duplicate key` và không sửa gì.
+
+```sql
+UPDATE "journal_entries" AS e
+SET "payrollMonth" = p."salaryMonth"
+FROM "payroll_imports" AS p
+WHERE p."id" = e."payrollImportId" AND p."status" <> 'CANCELLED'
+  AND e."payrollMonth" IS DISTINCT FROM p."salaryMonth";
+```
+
+Chưa chạy các câu lệnh này thì bản mới vẫn bỏ qua đúng nhân viên đã có lương, vì phép kiểm đọc tháng của lần nhập. Chỉ có một việc bị kẹt cho tới khi chạy xong: nhân viên còn nháp hoặc bút toán đã bị đảo trong một lần nhập mà bản cũ đã hủy thì nhập lại sẽ báo lỗi.
 
 ### Migration nạp sẵn của FIN-02
 

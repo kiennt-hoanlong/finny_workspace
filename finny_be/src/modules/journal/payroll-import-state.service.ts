@@ -99,6 +99,21 @@ export class PayrollImportStateService {
     return locked;
   }
 
+  /**
+   * The import of an entry that is to be cancelled on its own, held before the entry is: whoever
+   * posts, deletes or marks one of its drafts goes in that order. Nothing for any other entry.
+   */
+  async holdOf(tx: TTx, companyId: string, entryId: string): Promise<void> {
+    // Settled when the entry is made: read before the locks.
+    const entry = await tx.journalEntry.findFirst({
+      where: { id: entryId, companyId },
+      select: { payrollImportId: true },
+    });
+    if (entry !== null && entry.payrollImportId !== null) {
+      await this.find(tx, companyId, entry.payrollImportId);
+    }
+  }
+
   /** Who deleted an import that is not there (MSG-CHUNG-10); `null` when nobody of the company did. */
   async findRemoval(
     tx: TTx,
@@ -247,7 +262,7 @@ export class PayrollImportStateService {
     };
   }
 
-  /** Data-design 3.15: an entry of the import was cancelled on its own, for `reason`. */
+  /** Data-design 3.15: an entry of the import, held by `holdOf`, was cancelled for `reason`. */
   async followCancellation(
     tx: TTx,
     actor: IPayrollImportActor,

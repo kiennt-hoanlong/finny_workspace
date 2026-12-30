@@ -1,4 +1,5 @@
 import {
+  ECashFlowIndicatorSource,
   EDocumentNumberSource,
   EExchangeRateType,
   EJournalAttachmentPurpose,
@@ -154,6 +155,29 @@ describe('toSavedEntryFormValues', () => {
       documentNumber: '',
     });
     expect(numbered.lines.map(({ id }) => id)).toEqual(['jl-1', 'jl-2']);
+  });
+
+  it('brings back the indicators the author of a draft chose, on the line of each (field 18)', () => {
+    const [cashLine] = journalEntryFixture.cashFlowLines;
+    if (!cashLine) throw new Error('the fixture has a cash line');
+    const { Accountant } = ECashFlowIndicatorSource;
+    const chosen = {
+      ...journalEntryFixture,
+      cashFlowLines: [cashLine, { ...cashLine, id: 'cf-2', groupNo: 2, source: Accountant }],
+    };
+    const { contraAccountText, indicator } = cashLine;
+
+    const draft = toSavedEntryFormValues(chosen);
+    expect(draft.lines.map(({ cashFlowChoices }) => cashFlowChoices)).toEqual([
+      [],
+      [{ groupNo: 2, contraAccountText, indicator }],
+    ]);
+    expect(draft.chosenCashFlowLineIds).toBeNull();
+
+    // An amendment changes none of them: it only says nothing of their line.
+    const posted = toSavedEntryFormValues({ ...chosen, status: EJournalEntryStatus.Posted });
+    expect(posted.lines.flatMap(({ cashFlowChoices }) => cashFlowChoices)).toEqual([]);
+    expect(posted.chosenCashFlowLineIds).toEqual(['jl-2']);
   });
 
   it('keeps the due date of each line, typed by line or as a pair', () => {

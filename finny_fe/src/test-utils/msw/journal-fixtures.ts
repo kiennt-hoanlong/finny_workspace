@@ -72,6 +72,7 @@ const emptyCopyLine: Omit<TJournalEntryCopyLine, 'lineNo' | 'account'> = {
 const emptyLine = {
   ...emptyCopyLine,
   suggestedBookRate: null,
+  isDeductible: null,
   roundingAdjusted: false,
   payrollMasked: false,
 };

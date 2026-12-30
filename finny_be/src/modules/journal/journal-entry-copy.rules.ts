@@ -31,7 +31,8 @@ const COPIED_ORIGINS: readonly EJournalEntryOrigin[] = [
 /**
  * QT-77, the buttons of `composeAllowedActions`: an entry of the normal kind made by hand, or of a
  * payroll file or one of the old MISA books, is duplicated whatever its status; it is made again
- * ("Lập lại bút toán đúng") once reversed or cancelled. A reversal is never copied.
+ * ("Lập lại bút toán đúng") once reversed. One cancelled is only duplicated (UC 4.7, 9f), and a
+ * reversal is never copied.
  */
 export const isCopyAllowed = (
   copyKind: EJournalEntryCopyKind,
@@ -41,10 +42,7 @@ export const isCopyAllowed = (
   if (copyKind === EJournalEntryCopyKind.Duplicate) {
     return isCopied;
   }
-  return (
-    isCopied &&
-    (status === EJournalEntryStatus.Reversed || status === EJournalEntryStatus.Cancelled)
-  );
+  return isCopied && status === EJournalEntryStatus.Reversed;
 };
 
 type TClearableRef = keyof Pick<

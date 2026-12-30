@@ -195,6 +195,14 @@ export class CashFlowOverrideInputDto implements ICashFlowOverrideInput {
   @Min(1)
   groupNo!: number;
 
+  @ApiProperty({
+    type: String,
+    description:
+      'As the preview gave it with the number: a cash line against other accounts by now does not take the indicator',
+  })
+  @IsString()
+  contraAccountText!: string;
+
   @ApiProperty({ type: String, format: 'uuid', description: 'A line of B03' })
   @IsUUID()
   indicatorId!: string;

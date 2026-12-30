@@ -54,8 +54,8 @@ describe('the edit of an entry in the MISA version (UC 4.18)', () => {
         { id: 'none', dueDate: null },
       ],
     };
-    const find = (id: string | undefined, dueDate: string | null) => [
-      ...findKeptEarlyDueLines([{ id, lineNo: 4, dueDate }], saved),
+    const find = (id: string | undefined, dueDate: string | null, isReversal = false) => [
+      ...findKeptEarlyDueLines([{ id, lineNo: 4, dueDate }], saved, { isReversal }),
     ];
 
     it('finds the line that was due before the document date and still is on that day', () => {
@@ -72,12 +72,21 @@ describe('the edit of an entry in the MISA version (UC 4.18)', () => {
       expect(find(id, dueDate)).toEqual([]);
     });
 
+    it('finds every line of a reversal whose due date is not typed over', () => {
+      expect(find('early', '2027-01-15', true)).toEqual([4]);
+      expect(find('late', '2027-02-20', true)).toEqual([4]);
+      expect(find('late', '2027-02-19', true)).toEqual([]);
+      expect(find('none', '2027-01-15', true)).toEqual([]);
+      expect(find(undefined, '2027-01-15', true)).toEqual([]);
+    });
+
     it('finds none while the entry had no document date', () => {
       expect(
-        findKeptEarlyDueLines([{ id: 'early', lineNo: 1, dueDate: '2027-01-15' }], {
-          ...saved,
-          documentDate: null,
-        }).size,
+        findKeptEarlyDueLines(
+          [{ id: 'early', lineNo: 1, dueDate: '2027-01-15' }],
+          { ...saved, documentDate: null },
+          { isReversal: false },
+        ).size,
       ).toBe(0);
     });
   });

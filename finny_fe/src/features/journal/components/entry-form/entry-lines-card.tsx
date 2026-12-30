@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { Button, cn } from '@mindra-ui';
 
 import { isBlankEntryLine, isBlankEntryPair } from '../../form-schemas';
+import { chooseIndicator } from './cash-flow-choice';
+import { CashFlowNotes } from './cash-flow-notes';
 import { DueDateNote } from './due-date-note';
 import { EntryCard } from './entry-card';
 import styles from './entry-lines.module.css';
@@ -18,8 +20,9 @@ import { LineModeGrid } from './line-mode-grid';
 import { PairModeGrid } from './pair-mode-grid';
 import { useLineCatalogs } from './use-line-catalogs';
 
-import type { IAccountingLookups } from '@finny/shared';
+import type { IAccountingLookups, ICodedRef } from '@finny/shared';
 
+import type { ICashFlowNote } from './cash-flow-choice';
 import type { TDueDatesApi } from './use-due-dates';
 import type { IEntryFormReport } from './use-entry-form-report';
 import type { TEntryLinesApi } from './use-entry-lines';
@@ -78,6 +81,12 @@ export const EntryLinesCard = ({
   const getLockedModeText = (): string | null => {
     if (isForeign) return t('entryForm.mode.foreign');
     return hasRows ? t('entryForm.mode.locked') : null;
+  };
+
+  const changeIndicator = (note: ICashFlowNote, indicator: ICodedRef | null): void => {
+    const patch = { cashFlowChoices: chooseIndicator(note, indicator) };
+    if (note.side === null) lines.change(note.row, patch);
+    else pairs.changeSide(note.row, note.side, patch);
   };
 
   const renderTable = () => {
@@ -145,24 +154,11 @@ export const EntryLinesCard = ({
               ))}
             </ul>
           ) : null}
-          {cashFlowNotes && cashFlowNotes.length > 0 ? (
-            <ul className={cn(styles.notes, 'mindra-text-xs-regular')}>
-              {cashFlowNotes.map(({ row, accountCode, indicator }) => (
-                <li key={`${row}-${accountCode}`}>
-                  {indicator
-                    ? t('entryForm.lines.cashFlow', {
-                        lineNo: row + 1,
-                        account: accountCode,
-                        indicator: `${indicator.code} ${indicator.name}`,
-                      })
-                    : t('entryForm.lines.cashFlowUnclassified', {
-                        lineNo: row + 1,
-                        account: accountCode,
-                      })}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <CashFlowNotes
+            indicators={lookups.cashFlowIndicators}
+            notes={cashFlowNotes ?? []}
+            onChoose={preview.canChooseIndicators ? changeIndicator : undefined}
+          />
         </div>
       </div>
     </EntryCard>

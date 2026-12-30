@@ -17,18 +17,22 @@ export interface ICostCatalogues {
  * được trừ"). Its expense item says it; of "Chi phí cho dự án" the cost type of its sub-item does,
  * and nothing without one (UC 4.2, field 8). `null` for a line that is no cost.
  */
-export const findDeductible = (
-  { expenseItemId, projectItemId }: ICostLine,
-  { expenseItems, projectSubItems }: ICostCatalogues,
+export const isCostDeductible = (
+  item: Pick<ILineExpenseItem, 'isDeductible' | 'isProjectCost'> | undefined,
+  subItem: Pick<ILineProjectSubItem, 'isDeductible'> | undefined,
 ): boolean | null => {
-  const item = expenseItemId === null ? undefined : expenseItems.get(expenseItemId);
   if (item === undefined) {
     return null;
   }
-  if (!item.isProjectCost) {
-    return item.isDeductible;
-  }
-  return (
-    (projectItemId === null ? undefined : projectSubItems.get(projectItemId))?.isDeductible ?? null
-  );
+  return item.isProjectCost ? (subItem?.isDeductible ?? null) : item.isDeductible;
 };
+
+/** `isCostDeductible` of a line, its items among those read for the entry. */
+export const findDeductible = (
+  { expenseItemId, projectItemId }: ICostLine,
+  { expenseItems, projectSubItems }: ICostCatalogues,
+): boolean | null =>
+  isCostDeductible(
+    expenseItemId === null ? undefined : expenseItems.get(expenseItemId),
+    projectItemId === null ? undefined : projectSubItems.get(projectItemId),
+  );

@@ -31,6 +31,7 @@ import {
   storeEvidence,
 } from './support/journal-books';
 import { journalEntryDetailSchema } from './support/journal-schemas';
+import { misaClosingApi } from './support/misa-closings';
 import { addMisaRule, misaApi } from './support/misa-exports';
 import {
   addHolder,
@@ -373,7 +374,9 @@ describe('Ledger integrity (e2e)', () => {
         basisFileIds: [basis.id],
       });
     };
+    /** Only what is closed in the MISA version goes out; an amendment opens its entry again. */
     const exportJanuary = async (): Promise<void> => {
+      await misaClosingApi(app, chief).closePeriod(books.january.id);
       const input = { periodId: books.january.id, onlyNew: false };
       expect((await misaApi(app, chief).create(input)).status).toBe(201);
     };

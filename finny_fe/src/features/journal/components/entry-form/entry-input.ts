@@ -14,9 +14,14 @@ import {
   isBlankEntryPair,
 } from '../../form-schemas';
 
-import type { IJournalEntryInput, IJournalEntryLineInput } from '@finny/shared';
+import type {
+  ICashFlowOverrideInput,
+  IJournalEntryInput,
+  IJournalEntryLineInput,
+} from '@finny/shared';
 
 import type {
+  TCashFlowChoice,
   TEntryFormValues,
   TEntryLineFormValues,
   TEntryPairFormValues,
@@ -60,6 +65,7 @@ export interface IEntryLineSlot extends IJournalIssueLineSlot {
   side: 'debit' | 'credit' | null;
   /** Of a line already saved. */
   lineId?: string;
+  cashFlowChoices: TCashFlowChoice[];
 }
 
 /** For each `lineNo` of what is sent, from 1, the row of the form it comes from. */
@@ -71,13 +77,28 @@ export const getEntryLineSlots = (
         isBlankEntryPair(pair)
           ? []
           : [
-              { row, side: 'debit', lineId: pair.debitLineId, account: pair.debitAccount },
-              { row, side: 'credit', lineId: pair.creditLineId, account: pair.creditAccount },
+              {
+                row,
+                side: 'debit',
+                lineId: pair.debitLineId,
+                account: pair.debitAccount,
+                cashFlowChoices: pair.debit.cashFlowChoices,
+              },
+              {
+                row,
+                side: 'credit',
+                lineId: pair.creditLineId,
+                account: pair.creditAccount,
+                cashFlowChoices: pair.credit.cashFlowChoices,
+              },
             ],
       )
-    : values.lines.flatMap((line, row) =>
-        isBlankEntryLine(line) ? [] : [{ row, side: null, lineId: line.id, account: line.account }],
-      );
+    : values.lines.flatMap((line, row) => {
+        const { id: lineId, account, cashFlowChoices } = line;
+        return isBlankEntryLine(line)
+          ? []
+          : [{ row, side: null, lineId, account, cashFlowChoices }];
+      });
 
 const NO_FOREIGN_AMOUNT = { foreignAmount: null, rateType: null } as const;
 
@@ -136,6 +157,16 @@ const toLineInputs = (values: TEntryFormValues): IJournalEntryLineInput[] =>
     ? values.pairs.filter((pair) => !isBlankEntryPair(pair)).flatMap(toPairInputs)
     : values.lines.filter((line) => !isBlankEntryLine(line)).map(toLineInput);
 
+/** Field 18: the indicators chosen by hand, under the numbers their lines are sent with. */
+const toCashFlowOverrides = (values: TEntryFormValues): ICashFlowOverrideInput[] =>
+  getEntryLineSlots(values).flatMap(({ cashFlowChoices }, index) =>
+    cashFlowChoices.map(({ indicator, ...place }) => ({
+      ...place,
+      lineNo: index + 1,
+      indicatorId: indicator.id,
+    })),
+  );
+
 /** Bảng 4.2a and 4.2b as the routes take them. Blank rows are left out. */
 export const toJournalEntryInput = (
   values: TEntryFormValues,
@@ -160,7 +191,7 @@ export const toJournalEntryInput = (
       fileCategory: null,
       note: null,
     })),
-    cashFlowOverrides: [],
+    cashFlowOverrides: toCashFlowOverrides(values),
   };
 };
 

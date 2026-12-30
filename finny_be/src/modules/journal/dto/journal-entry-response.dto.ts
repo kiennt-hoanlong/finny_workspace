@@ -105,6 +105,13 @@ export class JournalEntryLineResponseDto implements IJournalEntryLine {
   @ApiProperty({ type: String, nullable: true })
   description!: string | null;
 
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description: 'Whether its cost is deductible: as it was posted; as its item says on a draft',
+  })
+  isDeductible!: boolean | null;
+
   @ApiProperty({ example: '331' })
   contraAccountText!: string;
 

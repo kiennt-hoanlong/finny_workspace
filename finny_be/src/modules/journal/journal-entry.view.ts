@@ -1,5 +1,6 @@
 import {
   EJournalEntryOrigin,
+  EJournalEntryStatus,
   ICashFlowLine,
   ICodedRef,
   IJournalAttachment,
@@ -9,11 +10,14 @@ import {
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn } from '../../database/date-column';
+import { toIndicatorRef } from './cash-flow-line.rules';
 import { findMissingAttachmentReasons } from './journal-attachment.rules';
+import { isCostDeductible } from './journal-deductible.rules';
 import { maskEntryDescription, maskPayrollLines } from './journal-payroll.rules';
 import {
   isAttachmentRequired,
   PAYROLL_EXPENSE_ITEM_CODE,
+  PROJECT_COST_EXPENSE_ITEM_CODE,
   toAttachmentRule,
 } from './ledger-catalog.rules';
 
@@ -32,9 +36,12 @@ export const LINE_VIEW_SELECT = {
   employee: { select: { id: true, code: true, fullName: true } },
   employeeNameLogSeq: true,
   department: CODED_REF,
-  expenseItem: CODED_REF,
+  expenseItem: { select: { ...CODED_REF.select, isDeductible: true } },
   project: CODED_REF,
-  projectItem: CODED_REF,
+  projectItem: {
+    select: { ...CODED_REF.select, costType: { select: { isDeductible: true } } },
+  },
+  deductibleAtPosting: true,
   fundSource: CODED_REF,
   dueDate: true,
   foreignAmount: true,
@@ -150,7 +157,22 @@ export interface IEntryViewOptions {
   canSeePayroll: boolean;
 }
 
-const toLine = (line: TLineViewRow): IJournalEntryLine => ({
+/** A posted line keeps what it was posted with, whatever its items say since. */
+const readDeductible = (
+  { deductibleAtPosting, expenseItem, projectItem }: TLineViewRow,
+  status: EJournalEntryStatus,
+): boolean | null => {
+  if (status !== EJournalEntryStatus.Draft || expenseItem === null) {
+    return deductibleAtPosting;
+  }
+  const { code, isDeductible } = expenseItem;
+  return isCostDeductible(
+    { isDeductible, isProjectCost: code === PROJECT_COST_EXPENSE_ITEM_CODE },
+    projectItem?.costType,
+  );
+};
+
+const toLine = (line: TLineViewRow, status: EJournalEntryStatus): IJournalEntryLine => ({
   id: line.id,
   lineNo: line.lineNo,
   pairNo: line.pairNo,
@@ -174,6 +196,7 @@ const toLine = (line: TLineViewRow): IJournalEntryLine => ({
   suggestedBookRate: formatDecimal(line.suggestedBookRate, RATE_DECIMALS),
   rateOverrideReason: line.rateOverrideReason,
   description: line.description,
+  isDeductible: readDeductible(line, status),
   contraAccountText: line.contraAccountText,
   roundingAdjusted: line.roundingAdjusted,
   payrollMasked: false,
@@ -220,6 +243,7 @@ export const maskEntryLines = (
         project: null,
         projectItem: null,
         description: null,
+        isDeductible: null,
         payrollMasked: true,
       },
     ];
@@ -249,7 +273,7 @@ const toCashFlowLine = (row: TEntryViewRow['cashFlowLines'][number]): ICashFlowL
   amount: row.amount.toNumber(),
   contraAccountText: row.contraAccountText,
   classification: row.classification,
-  indicator: toCodedRef(row.indicator),
+  indicator: row.indicator && toIndicatorRef(row.indicator),
   source: row.source,
 });
 
@@ -307,7 +331,11 @@ export const toJournalEntryView = (
   cancelledBy: toUserRef(row.cancelledBy),
   cancelledAt: row.cancelledAt?.toISOString() ?? null,
   cancelReason: row.cancelReason,
-  lines: maskEntryLines(row, row.lines.map(toLine), options),
+  lines: maskEntryLines(
+    row,
+    row.lines.map((line) => toLine(line, row.status)),
+    options,
+  ),
   attachments: row.attachments.map(toAttachment),
   cashFlowLines: row.cashFlowLines.map(toCashFlowLine),
   missingAttachmentReasons: composeMissingAttachmentReasons(row),

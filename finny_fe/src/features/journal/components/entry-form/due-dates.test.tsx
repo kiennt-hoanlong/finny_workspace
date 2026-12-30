@@ -2,6 +2,7 @@ import {
   composePermissionCode,
   EAccountDueDateSource,
   EAuditModule,
+  ECatalogStatusFilter,
   EJournalEntryOrigin,
   EPermissionAction,
 } from '@finny/shared';
@@ -437,9 +438,50 @@ describe('"Hạn thanh toán" of a saved line', () => {
     expect(sent[0]?.lines[1]).toMatchObject({ partnerId: OTHER.id, dueDate: '2027-01-22' });
   });
 
-  it('is not copied: the copy takes the due date of its own date (quy-tac, "Nhân bản")', async () => {
-    serve();
+  it('is worked out again on an account no line may take any more', async () => {
+    const sent = serve();
     serveTerms();
+    // Locked since the draft was saved: the chart of the pickers is without it.
+    server.use(
+      http.get('*/accounts', ({ request }) => {
+        const { searchParams } = new URL(request.url);
+        const isWhole = searchParams.get('status') === ECatalogStatusFilter.All;
+        return HttpResponse.json(isWhole ? [PAYABLE, RENT] : [RENT]);
+      }),
+    );
+    await renderDraft(makeDraft('2027-02-26'));
+
+    await typeDocumentDate('20/01/2027');
+
+    expect(await screen.findByText('06/03/2027')).toBeInTheDocument();
+    await pressSave();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.lines[1]).toMatchObject({ dueDate: '2027-03-06' });
+  });
+
+  it('is not sent for another date while the accounts cannot be read, but once they are', async () => {
+    const sent = serve();
+    serveTerms();
+    server.use(http.get('*/accounts', () => HttpResponse.error()));
+    await renderDraft(makeDraft('2027-02-26'));
+    await typeDocumentDate('20/01/2027');
+    expect(await screen.findByText(FAILED_NOTE)).toBeInTheDocument();
+
+    await pressSave();
+    expect(await screen.findByText(UNSURE)).toBeInTheDocument();
+    expect(sent).toHaveLength(0);
+
+    server.use(http.get('*/accounts', () => HttpResponse.json([PAYABLE, RENT])));
+    await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByText('06/03/2027')).toBeInTheDocument();
+    expect(screen.queryByText(UNSURE)).not.toBeInTheDocument();
+    expect(screen.queryByText(FAILED_NOTE)).not.toBeInTheDocument();
+  });
+});
+
+describe('"Hạn thanh toán" of a copied line', () => {
+  /** A copy dated 12/02/2027, its second line owed to the creditor. */
+  const renderCopy = async () => {
     const { copiedFromEntryId, lines } = journalEntryCopyFixture;
     const copy = {
       ...journalEntryCopyFixture,
@@ -451,8 +493,38 @@ describe('"Hạn thanh toán" of a saved line', () => {
     };
     server.use(http.get('*/journal-entries/:id/copy-template', () => HttpResponse.json(copy)));
     await renderNewEntry(`?copyFrom=${copiedFromEntryId}&copyKind=DUPLICATE`);
+  };
+
+  it('is that of its own date, not of the entry copied (quy-tac, "Nhân bản")', async () => {
+    serve();
+    serveTerms();
+    await renderCopy();
 
     expect(await expectDueDate(2, '29/03/2027')).toBeInTheDocument();
+  });
+
+  it('is waited for when the copy is saved before the accounts are read', async () => {
+    const sent = serve();
+    serveTerms();
+    let release = (): void => undefined;
+    const wait = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get('*/accounts', async () => {
+        await wait;
+        return HttpResponse.json([PAYABLE, RENT]);
+      }),
+    );
+    await renderCopy();
+
+    await pressSave();
+    expect(screen.getByRole('button', { name: 'Đang lưu…' })).toBeDisabled();
+    expect(sent).toHaveLength(0);
+    release();
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.lines[1]).toMatchObject({ dueDate: '2027-03-29' });
   });
 });
 

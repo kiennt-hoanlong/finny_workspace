@@ -39,6 +39,13 @@ const SONG_HONG: IPartnerListItem = {
   searchMatches: [],
 };
 
+const MINH_AN: IPartnerListItem = {
+  ...SONG_HONG,
+  id: 'pt-151',
+  code: 'DT00151',
+  name: 'Công ty Minh An',
+};
+
 /** A customer who pays within 15 days, a supplier paid within 30. */
 const TERMS: IPartnerTerms = {
   partnerId: SONG_HONG.id,
@@ -77,8 +84,12 @@ const renderForm = async () => {
   const sent: ICreateJournalEntryInput[] = [];
   server.use(
     http.get('*/accounts', () => HttpResponse.json(ACCOUNTS)),
-    http.get('*/partners', () => HttpResponse.json({ ...partnerPageFixture, items: [SONG_HONG] })),
-    http.post('*/journal-entries/partner-terms', () => HttpResponse.json([TERMS])),
+    http.get('*/partners', () =>
+      HttpResponse.json({ ...partnerPageFixture, items: [SONG_HONG, MINH_AN] }),
+    ),
+    http.post('*/journal-entries/partner-terms', () =>
+      HttpResponse.json([TERMS, { ...TERMS, partnerId: MINH_AN.id }]),
+    ),
     http.post('*/journal-entries', async ({ request }) => {
       sent.push((await request.json()) as ICreateJournalEntryInput);
       return HttpResponse.json(savedJournalEntryFixture, { status: 201 });
@@ -212,16 +223,19 @@ describe('"Hạn thanh toán" of a line (Bảng 4.2b trường 16)', () => {
     ).toBeInTheDocument();
   });
 
-  it('stays as typed over the one filled, when the partner is chosen again', async () => {
+  it('stays as typed over the one filled, when another partner is chosen', async () => {
     await renderForm();
     await pickInCell('Tài khoản dòng 1', '331');
     await pickInCell('Đối tác dòng 1', SONG_HONG.code);
 
     await typeInCell('Hạn thanh toán dòng 1', '28/02/2027');
-    await pickInCell('Đối tác dòng 1', SONG_HONG.code);
+    await pickInCell('Đối tác dòng 1', MINH_AN.code);
 
     expect(
-      await screen.findByRole('button', { name: 'Hạn thanh toán dòng 1: 28/02/2027' }),
+      await screen.findByRole('button', { name: `Đối tác dòng 1: ${MINH_AN.code}` }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Hạn thanh toán dòng 1: 28/02/2027' }),
     ).toBeInTheDocument();
   });
 

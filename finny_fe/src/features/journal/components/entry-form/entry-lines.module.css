@@ -99,6 +99,18 @@
   color: var(--mindra-muted-foreground);
 }
 
+/* "Đổi chỉ tiêu", after the sentence of a cash line. */
+.changeIndicator {
+  margin-inline-start: var(--mindra-space-1);
+  color: var(--mindra-primary);
+}
+
+/* The lines of B03: past ten of them the list scrolls. */
+.indicators {
+  max-height: calc(var(--mindra-space-8) * 10);
+  overflow-y: auto;
+}
+
 /* The rows of a copy with something to choose again, one kind of box a line. */
 .stoppedRows {
   margin: 0;

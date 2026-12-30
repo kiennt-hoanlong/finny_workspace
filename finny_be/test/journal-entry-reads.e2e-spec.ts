@@ -856,20 +856,27 @@ describe('Journal entries: reads around the form (e2e)', () => {
       expect(afterwards.clearedFields).toEqual([{ lineNo: 1, field: 'employeeId' }]);
     });
 
-    it('makes again only an entry cancelled or reversed, and refuses a bad question', async () => {
+    it('makes again only an entry reversed (UC 4.7, 9f), and refuses a bad question', async () => {
       const posted = await save(entryOf(books, consultingLines(books)), true);
       const cancelled = await save(entryOf(books, consultingLines(books)), true);
       await cancel(cancelled.id);
+      const reversed = await save(entryOf(books, consultingLines(books)), true);
+      await app.prisma.journalEntry.update({
+        where: { id: reversed.id },
+        data: { status: EJournalEntryStatus.Reversed },
+      });
 
       const redoPosted = await copy(posted.id, EJournalEntryCopyKind.Redo);
       const redoCancelled = await copy(cancelled.id, EJournalEntryCopyKind.Redo);
+      const redoReversed = await copy(reversed.id, EJournalEntryCopyKind.Redo);
       const noKind = await get(`/journal-entries/${posted.id}/copy-template`);
       const unknown = await copy(randomUUID(), EJournalEntryCopyKind.Duplicate);
       const notAnId = await copy('BT-2027-00001', EJournalEntryCopyKind.Duplicate);
 
       expect([redoPosted.status, redoPosted.code]).toEqual([400, EApiErrorCode.ValidationFailed]);
-      expect(redoCancelled.status).toBe(200);
-      expect(journalEntryCopySchema.parse(redoCancelled.data).copyKind).toBe(
+      expect(redoCancelled.status).toBe(400);
+      expect(redoReversed.status).toBe(200);
+      expect(journalEntryCopySchema.parse(redoReversed.data).copyKind).toBe(
         EJournalEntryCopyKind.Redo,
       );
       expect(noKind.status).toBe(400);

@@ -194,7 +194,9 @@ describe('Journal entries: a correction sent again (e2e)', () => {
     expect((await send([])).status).toBe(200);
     const written = await readWritten();
 
-    const other = await send([{ lineNo: 1, groupNo: 1, indicatorId: randomUUID() }]);
+    const other = await send([
+      { lineNo: 1, groupNo: 1, contraAccountText: '331', indicatorId: randomUUID() },
+    ]);
 
     expect(other.status).toBe(409);
     expect(mentionsSchema.parse(other.body)).toMatchObject(await readChangeByCaller(app, entry.id));

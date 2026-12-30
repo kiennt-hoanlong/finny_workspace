@@ -11,28 +11,27 @@ export interface IPayrollMonthEntry {
   status: EJournalEntryStatus;
   /** Its import is not cancelled. */
   isImportInForce: boolean;
-  /** "Lập lại bút toán đúng" made it again, and what that made is a draft or in the books. */
-  isMadeAgain: boolean;
+  /** The entries "Lập lại bút toán đúng" made of it, one after the other: those not cancelled. */
+  madeAgain: readonly EJournalEntryStatus[];
 }
 
 /**
  * 2i, as the BA settled it (1307-q1): one cancelled or deleted by itself is as if it had never been.
  * One reversed comes back to the books when its reversal is cancelled, so it is to be made again
  * from its own page. Once made again, that entry is the pay of the month, whatever became of the
- * first one.
+ * first one: reversed in its turn, it is the one to make again.
  */
 const readPaidReason = ({
   status,
   isImportInForce,
-  isMadeAgain,
+  madeAgain,
 }: IPayrollMonthEntry): TPaidReason | null => {
-  if (isMadeAgain) {
-    return EPayrollImportSkipReason.EmployeeAlreadyPaid;
-  }
-  if (!isImportInForce || status === EJournalEntryStatus.Cancelled) {
+  const own = isImportInForce && status !== EJournalEntryStatus.Cancelled ? [status] : [];
+  const counted = madeAgain.length > 0 ? madeAgain : own;
+  if (counted.length === 0) {
     return null;
   }
-  return status === EJournalEntryStatus.Reversed
+  return counted.every((one) => one === EJournalEntryStatus.Reversed)
     ? EPayrollImportSkipReason.EntryReversed
     : EPayrollImportSkipReason.EmployeeAlreadyPaid;
 };

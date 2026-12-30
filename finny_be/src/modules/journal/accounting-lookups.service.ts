@@ -23,6 +23,7 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { escapeLikePattern } from '../../database/prisma-filters';
 import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
+import { toIndicatorRef } from './cash-flow-line.rules';
 
 const CODED_REF = { id: true, code: true, name: true } as const;
 const BY_CODE = { code: 'asc' } as const;
@@ -140,12 +141,13 @@ export class AccountingLookupsService {
    * The lines of B03 (FIN-02 QT-90 b), shared by the group and loaded by the system: the totals too,
    * so that a filter or a total met in a list still reads by its name (FIN-13 chốt 6b A6).
    */
-  private findCashFlowIndicators(): Promise<ICashFlowIndicatorLookup[]> {
-    return this.prisma.reportLine.findMany({
+  private async findCashFlowIndicators(): Promise<ICashFlowIndicatorLookup[]> {
+    const lines = await this.prisma.reportLine.findMany({
       where: { template: ReportTemplate.B03 },
       orderBy: BY_CODE,
       select: { ...CODED_REF, isTotal: true },
     });
+    return lines.map((line) => ({ ...toIndicatorRef(line), isTotal: line.isTotal }));
   }
 
   /**

@@ -339,6 +339,7 @@ export class JournalAmendService {
   ): Promise<IAuditEntry[]> {
     const { companyId } = actor;
     const { version } = input;
+    await this.payrollImports.holdOf(tx, companyId, id);
     const entry = await this.lockEntry(tx, companyId, id);
     if (isSameCancellation(entry, actor.actorId, input)) {
       return [];
@@ -519,9 +520,12 @@ export class JournalAmendService {
       lockPeriodIds: [entry.periodId],
       attachedFileCount: candidate.attachments.length,
     });
+    const isReversal = entry.kind === EJournalEntryKind.Reversal;
     const found = findAmendIssues(prepared.issues, {
-      isReversal: entry.kind === EJournalEntryKind.Reversal,
-      keptEarlyDueLines: findKeptEarlyDueLines(prepared.lines, toEntryInput(entry)),
+      isReversal,
+      keptEarlyDueLines: findKeptEarlyDueLines(prepared.lines, toEntryInput(entry), {
+        isReversal,
+      }),
     });
     const issues = mergeAmendIssues(limits, found);
     if (issues.length > 0) {

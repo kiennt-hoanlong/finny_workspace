@@ -203,6 +203,19 @@ describe('Journal entries: posting (e2e)', () => {
     });
     expect(amended.status).toBe(200);
     expect(await readKept(entry.id)).toEqual([false, false, null]);
+
+    // Changed since: the page shows a posted line as it was posted, and a draft as it is now.
+    await app.prisma.expenseItem.update({
+      where: { id: subItem.costTypeId },
+      data: { isDeductible: true },
+    });
+    const readShown = async (id: string) =>
+      journalEntryDetailSchema
+        .parse((await api.read(id)).data)
+        .lines.map(({ isDeductible }) => isDeductible);
+    expect(await readShown(entry.id)).toEqual([false, false, null]);
+    const draft = await createDraft(entryOf(books, linesOf(null)));
+    expect(await readShown(draft.id)).toEqual([true, null, null]);
   });
 
   it('P1-S2: posting a saved draft gives BT-2027-00002, leaves 112 at 780.000.000, one cash line out', async () => {
@@ -281,7 +294,9 @@ describe('Journal entries: posting (e2e)', () => {
       lineOf(payable, { debit: 5_000_000 }, { partnerId: books.partners.minhAn.id }),
       lineOf(bank, { credit: 16_000_000 }, { fundSourceId: books.vietcombankId }),
     ];
-    const cashFlowOverrides = [{ lineNo: 4, groupNo: 2, indicatorId: otherPayments.id }];
+    const cashFlowOverrides = [
+      { lineNo: 4, groupNo: 2, contraAccountText: '331', indicatorId: otherPayments.id },
+    ];
     const draft = await createDraft(entryOf(books, lines, { cashFlowOverrides }));
     const rowsOf = ({ cashFlowLines }: IJournalEntry) =>
       cashFlowLines.map(({ groupNo, amount, indicator }) => [
