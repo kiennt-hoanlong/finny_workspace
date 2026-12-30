@@ -52,6 +52,7 @@ const review = (
       misaAccountNames: new Map([['6422', 'Chi phí quản lý doanh nghiệp']]),
       ownerNames: new Map(),
       known: new Map([['PC00001', known]]),
+      canEdit: true,
     },
   );
 };
@@ -278,8 +279,20 @@ describe('entry import: "màn hình kiểm"', () => {
             },
             { rowNo: 3, code: EEntryImportFaultCode.AmountInvalid, params: {} },
           ],
+          totalAmount: 20_000_000,
         },
       ],
     });
+  });
+
+  it('adds up the rows of a document left out, unless one has no amount to add', () => {
+    const totalOf = (...rows: TImportCells[]) =>
+      review(rows.map((row) => ({ ...row, documentDate: '05/07/2024' }))).skipped[0]?.totalAmount;
+    expect(totalOf({ amount: 1_500_000 }, { amount: '2.000.000' })).toBe(3_500_000);
+    expect(totalOf({ amount: 1_500_000 }, { amount: 0 })).toBe(1_500_000);
+    expect(totalOf({ amount: 1_500_000 }, { amount: null })).toBeNull();
+    expect(totalOf({ amount: 1_500_000 }, { amount: -500_000 })).toBeNull();
+    expect(totalOf({ amount: 1_500_000 }, { amount: 1000.5 })).toBeNull();
+    expect(totalOf({ amount: 1_500_000 }, { amount: '1234567890123456' })).toBeNull();
   });
 });

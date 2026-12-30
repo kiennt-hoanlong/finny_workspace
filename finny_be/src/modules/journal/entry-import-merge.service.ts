@@ -1,0 +1,141 @@
+import { EAuditAction, EJournalEntryOrigin } from '@finny/shared';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { fromDateColumn } from '../../database/date-column';
+import { IAuditEntry } from '../audit-log/audit-log.service';
+import { composeImportMerge } from './entry-import-draft.rules';
+import { toImportLineRows } from './entry-import-line-rows';
+import { IMergedImportEntry } from './entry-import-plan.rules';
+import { IEntryImportCheckedRow } from './entry-import-row.rules';
+import { JournalCashFlowService } from './journal-cash-flow.service';
+import { IDraftActor, JournalDraftSaveService } from './journal-draft-save.service';
+import { composeEntrySnapshot, SAVED_ENTRY_SELECT, toEntryInput } from './journal-entry-saved';
+
+type TTx = Prisma.TransactionClient;
+
+const TARGET_SELECT = {
+  ...SAVED_ENTRY_SELECT,
+  lines: {
+    ...SAVED_ENTRY_SELECT.lines,
+    select: { ...SAVED_ENTRY_SELECT.lines.select, account: { select: { code: true } } },
+  },
+  _count: { select: { cashFlowLines: true } },
+} as const satisfies Prisma.JournalEntrySelect;
+
+type TTargetRow = Prisma.JournalEntryGetPayload<{ select: typeof TARGET_SELECT }>;
+
+/** The rows each draft takes, in the order of the file. */
+const gatherByTarget = (
+  merged: readonly IMergedImportEntry[],
+): Map<string, IEntryImportCheckedRow[]> => {
+  const rowsOf = new Map<string, IEntryImportCheckedRow[]>();
+  for (const { entry, journalEntryId } of merged) {
+    rowsOf.set(journalEntryId, [...(rowsOf.get(journalEntryId) ?? []), ...entry.rows]);
+  }
+  return rowsOf;
+};
+
+/** 2k, "Gộp vào bút toán Nháp đó": the rows of a file added to drafts that are there. */
+@Injectable()
+export class EntryImportMergeService {
+  constructor(
+    private readonly drafts: JournalDraftSaveService,
+    private readonly cashFlow: JournalCashFlowService,
+  ) {}
+
+  /** The drafts are locked, and found to take the rows. Answers an audit line for each of them. */
+  async merge(
+    tx: TTx,
+    actor: IDraftActor,
+    { entryImportId, merged }: { entryImportId: string; merged: readonly IMergedImportEntry[] },
+  ): Promise<IAuditEntry[]> {
+    const rowsOf = gatherByTarget(merged);
+    const targets = await tx.journalEntry.findMany({
+      where: { id: { in: [...rowsOf.keys()] }, companyId: actor.companyId },
+      orderBy: { id: 'asc' },
+      select: TARGET_SELECT,
+    });
+    const auditEntries: IAuditEntry[] = [];
+    for (const target of targets) {
+      const rows = rowsOf.get(target.id) ?? [];
+      auditEntries.push(await this.mergeInto(tx, actor, target, { entryImportId, rows }));
+    }
+    return auditEntries;
+  }
+
+  /**
+   * The version goes up: whoever has the draft open is told so on saving it, and does not save the
+   * rows away.
+   */
+  private async mergeInto(
+    tx: TTx,
+    actor: IDraftActor,
+    target: TTargetRow,
+    { entryImportId, rows }: { entryImportId: string; rows: readonly IEntryImportCheckedRow[] },
+  ): Promise<IAuditEntry> {
+    const { id, companyId, documentDate } = target;
+    const change = composeImportMerge(rows, {
+      documentDate: documentDate === null ? null : fromDateColumn(documentDate),
+      inputMode: target.inputMode,
+      lines: target.lines.map((line) => ({
+        id: line.id,
+        lineNo: line.lineNo,
+        pairNo: line.pairNo,
+        debit: line.debit.toNumber(),
+        credit: line.credit.toNumber(),
+        accountCode: line.account.code,
+        contraAccountText: line.contraAccountText,
+      })),
+    });
+    for (const { id: lineId, contraAccountText } of change.changed) {
+      await tx.journalEntryLine.update({ where: { id: lineId }, data: { contraAccountText } });
+    }
+    const added = toImportLineRows(change.added, {
+      journalEntryId: id,
+      companyId,
+      postingDate: fromDateColumn(target.postingDate),
+      entryImportId,
+    });
+    await tx.journalEntryLine.createMany({ data: added.lines });
+    await tx.entryImportMark.createMany({ data: added.marks });
+    const saved = await tx.journalEntry.update({
+      where: { id },
+      data: {
+        totalAmount: change.totalAmount,
+        version: { increment: 1 },
+        updatedById: actor.actorId,
+      },
+      select: SAVED_ENTRY_SELECT,
+    });
+    await this.rebuildCashFlow(tx, actor, target);
+    return this.drafts.composeAuditEntry(EAuditAction.Update, actor, id, {
+      before: composeEntrySnapshot(toEntryInput(target), target.totalAmount.toNumber()),
+      after: composeEntrySnapshot(toEntryInput(saved), saved.totalAmount.toNumber()),
+    });
+  }
+
+  /**
+   * A draft typed by hand has its cash lines since it was saved, and they are made of all its lines.
+   * One made from a file has none until then.
+   */
+  async rebuildCashFlow(
+    tx: TTx,
+    { companyId, actorId, at }: IDraftActor,
+    { id, origin, currencyCode, templateId, _count }: TCashFlowTarget,
+  ): Promise<void> {
+    if (origin !== EJournalEntryOrigin.Manual && _count.cashFlowLines === 0) {
+      return;
+    }
+    await this.cashFlow.rebuild(tx, companyId, id, {
+      currencyCode,
+      templateId,
+      isReversal: false,
+      choices: [],
+      keepSavedChoices: true,
+      actorId,
+      at,
+    });
+  }
+}
+
+type TCashFlowTarget = Pick<TTargetRow, 'id' | 'origin' | 'currencyCode' | 'templateId' | '_count'>;

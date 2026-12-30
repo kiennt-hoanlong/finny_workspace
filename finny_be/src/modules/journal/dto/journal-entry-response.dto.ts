@@ -4,6 +4,7 @@ import {
   ECashFlowDirection,
   ECashFlowIndicatorSource,
   EDocumentNumberSource,
+  EEntryImportMarkCode,
   EExchangeRateType,
   EJournalAttachmentPurpose,
   EJournalEntryAction,
@@ -21,6 +22,8 @@ import {
   IJournalAttachment,
   IJournalEntry,
   IJournalEntryDetail,
+  IJournalEntryImportLine,
+  IJournalEntryImportOrigin,
   IJournalEntryLine,
   IJournalEntryPayrollImport,
   IJournalEntryPreview,
@@ -32,6 +35,8 @@ import {
   IPostedJournalEntry,
   IRelatedJournalEntry,
   ISavedJournalEntry,
+  TEntryImportParams,
+  TJournalEntryImportMark,
   TJournalIssueParam,
 } from '@finny/shared';
 import { ApiProperty } from '@nestjs/swagger';
@@ -442,6 +447,57 @@ export class JournalEntryPayrollImportResponseDto implements IJournalEntryPayrol
   salaryMonth!: string;
 }
 
+class JournalEntryImportLineResponseDto implements IJournalEntryImportLine {
+  @ApiProperty({ format: 'uuid' })
+  lineId!: string;
+
+  @ApiProperty({ example: 2, description: 'As Excel numbers the row' })
+  rowNo!: number;
+
+  @ApiProperty({ type: String, nullable: true, example: '333', description: 'Of the old books' })
+  misaAccountCode!: string | null;
+}
+
+class JournalEntryImportMarkResponseDto implements TJournalEntryImportMark {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: '`null`: about the entry itself',
+  })
+  lineId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The file of the row, unless it is the one the entry was made from',
+  })
+  fileName!: string | null;
+
+  @ApiProperty({ example: 2 })
+  rowNo!: number;
+
+  @ApiProperty({ enum: Object.values(EEntryImportMarkCode) })
+  code!: EEntryImportMarkCode;
+
+  @ApiProperty({ type: Object, additionalProperties: true, description: 'What the text quotes' })
+  params!: TEntryImportParams;
+
+  @ApiProperty({ description: 'Whether "Đã kiểm, bỏ dấu" is offered' })
+  canBeDismissed!: boolean;
+}
+
+class JournalEntryImportOriginResponseDto implements IJournalEntryImportOrigin {
+  @ApiProperty({ type: [JournalEntryImportLineResponseDto] })
+  lines!: JournalEntryImportLineResponseDto[];
+
+  @ApiProperty({ type: [JournalEntryImportMarkResponseDto] })
+  marks!: JournalEntryImportMarkResponseDto[];
+}
+
 /** Route 4.3. */
 export class JournalEntryDetailResponseDto
   extends JournalEntryResponseDto
@@ -458,6 +514,9 @@ export class JournalEntryDetailResponseDto
 
   @ApiProperty({ type: JournalEntryPayrollImportResponseDto, nullable: true })
   payrollImport!: JournalEntryPayrollImportResponseDto | null;
+
+  @ApiProperty({ type: JournalEntryImportOriginResponseDto, nullable: true })
+  entryImport!: JournalEntryImportOriginResponseDto | null;
 
   @ApiProperty({ enum: Object.values(EJournalEntryAction), isArray: true })
   allowedActions!: EJournalEntryAction[];

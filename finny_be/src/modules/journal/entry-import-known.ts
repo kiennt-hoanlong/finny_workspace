@@ -22,16 +22,18 @@ const KNOWN_SELECT = {
 
 type TKnownRow = Prisma.JournalEntryGetPayload<{ select: typeof KNOWN_SELECT }>;
 
-/** Those with a line about pay (QT-59 d). */
-const findPayrollIds = async (db: TTx, ids: readonly string[]): Promise<Set<string>> => {
+/** The lines about pay (QT-59 d), as `isPayrollLine` has them for entries not of a payroll import. */
+export const PAYROLL_LINE_WHERE = {
+  OR: [
+    { account: { code: { startsWith: PAYABLE_TO_EMPLOYEES } } },
+    { expenseItem: { code: PAYROLL_EXPENSE_ITEM_CODE } },
+  ],
+} satisfies Prisma.JournalEntryLineWhereInput;
+
+/** The entries with a line about pay. */
+export const findPayrollIds = async (db: TTx, ids: readonly string[]): Promise<Set<string>> => {
   const lines = await db.journalEntryLine.findMany({
-    where: {
-      journalEntryId: { in: [...ids] },
-      OR: [
-        { account: { code: { startsWith: PAYABLE_TO_EMPLOYEES } } },
-        { expenseItem: { code: PAYROLL_EXPENSE_ITEM_CODE } },
-      ],
-    },
+    where: { journalEntryId: { in: [...ids] }, ...PAYROLL_LINE_WHERE },
     distinct: ['journalEntryId'],
     select: { journalEntryId: true },
   });

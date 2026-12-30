@@ -37,4 +37,20 @@ export const entryImportErrors = {
       EApiErrorCode.EntryImportCheckNotFound,
       'No such check of a file at the working company',
     ),
+
+  /** Also for an import of another company, as for a check of one. */
+  notFound: (): AppException =>
+    new AppException(
+      HttpStatus.NOT_FOUND,
+      EApiErrorCode.EntryImportNotFound,
+      'No such import of entries at the working company',
+    ),
+
+  /** MSG-CHUNG-04: somebody did it already, or changed what it is about. */
+  stale: (): AppException =>
+    new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.EntryImportStale,
+      'Somebody else acted on the import, or on a draft it adds to, since it was read',
+    ),
 };

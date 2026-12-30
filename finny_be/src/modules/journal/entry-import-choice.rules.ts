@@ -1,5 +1,6 @@
 import { EEntryImportUnkeptReason, EEntrySide, IEntryImportUnkeptChoice } from '@finny/shared';
 import { EMisaLookupMiss, TMisaLookupResult } from '../misa-accounts/misa-account-lookup.rules';
+import { IEntryImportChoiceIndex } from './entry-import-account.rules';
 import { IEntryImportDocument } from './entry-import-document.rules';
 import { IEntryImportCheckedRow } from './entry-import-row.rules';
 import type { IPostingAccount } from './ledger-catalog.service';
@@ -13,6 +14,13 @@ export interface IEntryImportLookupChoice {
 export interface IEntryImportLookupChoices {
   kept: IEntryImportLookupChoice[];
   unkept: IEntryImportUnkeptChoice[];
+}
+
+/** The table as it is, and the accounts it does not take. */
+export interface IEntryImportLookupTable {
+  lookup: ReadonlyMap<string, TMisaLookupResult>;
+  /** The company of an own account, by its id. */
+  ownerNames: ReadonlyMap<string, string>;
 }
 
 /** The accounts chosen for an old one: after 2e, or after 2g and 2h on a row that names it too. */
@@ -49,13 +57,14 @@ const findUnkeptReason = (
 
 /**
  * "Lưu vào bảng tra": the choices the table can keep, and those it cannot, by old account. The table
- * has one account for each, so rows that were given different ones leave it as it is.
+ * has one account for each, so rows that were given different ones leave it as it is. A choice made
+ * for a document that is left out in the end was made all the same. Of one whose box is unticked
+ * there is nothing to save, nor to say.
  */
 export const sortLookupChoices = (
   documents: readonly IEntryImportDocument[],
-  lookup: ReadonlyMap<string, TMisaLookupResult>,
-  /** The company of an own account, by its id. */
-  ownerNames: ReadonlyMap<string, string>,
+  { lookup, ownerNames }: IEntryImportLookupTable,
+  { unsaved }: Pick<IEntryImportChoiceIndex, 'unsaved'>,
 ): IEntryImportLookupChoices => {
   const chosen = new Map<string, Map<string, IPostingAccount>>();
   for (const [misaAccountCode, account] of documents.flatMap(({ rows }) =>
@@ -64,7 +73,8 @@ export const sortLookupChoices = (
     chosen.set(misaAccountCode, new Map(chosen.get(misaAccountCode)).set(account.id, account));
   }
   const sorted: IEntryImportLookupChoices = { kept: [], unkept: [] };
-  for (const misaAccountCode of [...chosen.keys()].sort()) {
+  const codes = [...chosen.keys()].filter((code) => !unsaved.has(code)).sort();
+  for (const misaAccountCode of codes) {
     const [account, other] = [...(chosen.get(misaAccountCode)?.values() ?? [])];
     if (account === undefined) continue;
     if (other !== undefined) {

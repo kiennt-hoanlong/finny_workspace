@@ -1,19 +1,24 @@
 import {
   EEntrySide,
   ENTRY_IMPORT_ROW_CHOICES_MAX,
+  ICreateEntryImportInput,
   IEntryImportChoices,
+  IEntryImportPageQuery,
   IEntryImportRowChoice,
 } from '@finny/shared';
 import { applyDecorators } from '@nestjs/common';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsDefined,
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   IsUUID,
+  Min,
   ValidateNested,
 } from 'class-validator';
 
@@ -88,4 +93,31 @@ export class EntryImportChoicesDto implements IEntryImportChoices {
 
   @ChoicesField(EntryImportMergeChoiceDto)
   merges!: EntryImportMergeChoiceDto[];
+
+  @ApiProperty({ type: [String], maxItems: ENTRY_IMPORT_ROW_CHOICES_MAX, example: ['333'] })
+  @IsArray()
+  @ArrayMaxSize(ENTRY_IMPORT_ROW_CHOICES_MAX)
+  @IsString({ each: true })
+  unsavedMisaAccounts!: string[];
+}
+
+/** The body of `POST /entry-imports`. */
+export class CreateEntryImportDto implements ICreateEntryImportInput {
+  @IdField()
+  checkId!: string;
+
+  @ApiProperty({ type: EntryImportChoicesDto })
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => EntryImportChoicesDto)
+  choices!: EntryImportChoicesDto;
+}
+
+export class EntryImportPageQueryDto implements IEntryImportPageQuery {
+  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
 }

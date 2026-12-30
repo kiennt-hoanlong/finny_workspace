@@ -8,7 +8,7 @@ import {
 } from '../../testing/entry-import.fixtures';
 import { indexEntryImportChoices } from './entry-import-account.rules';
 import { checkEntryImportRows } from './entry-import-document.rules';
-import { findImportDuplicate, IEntryImportKnownEntry } from './entry-import-duplicate.rules';
+import { findImportDuplicates, IEntryImportKnownEntry } from './entry-import-duplicate.rules';
 
 const DRAFT: IEntryImportKnownEntry = {
   id: 'draft-1',
@@ -24,23 +24,38 @@ const DRAFT: IEntryImportKnownEntry = {
 
 const POSTED: IEntryImportKnownEntry = { ...DRAFT, id: 'posted-1', entryNumber: 'BT-2025-00012' };
 
-const find = (
+interface IFindOptions {
+  rows?: TImportCells[];
+  /** The draft that takes the rows, by the first of them. */
+  merges?: Record<number, string>;
+  canEdit?: boolean;
+}
+
+const findAll = (
   known: IEntryImportKnownEntry[],
-  { rows = [{}], into }: { rows?: TImportCells[]; into?: string } = {},
+  { rows = [{}], merges = {}, canEdit = true }: IFindOptions = {},
 ) => {
   const choices = indexEntryImportChoices(
-    importChoices(into === undefined ? {} : { merges: [{ rowNo: 2, journalEntryId: into }] }),
+    importChoices({
+      merges: Object.entries(merges).map(([rowNo, journalEntryId]) => ({
+        rowNo: Number(rowNo),
+        journalEntryId,
+      })),
+    }),
   );
-  const [document] = checkEntryImportRows(importRows(...rows), IMPORT_CATALOGUES, choices);
-  const [entry] = document?.entries ?? [];
-  if (entry === undefined) throw new Error('the rows make an entry');
-  return findImportDuplicate(
-    entry,
-    new Map([['PC00001', known]]),
-    IMPORT_CALENDAR.periods,
+  return findImportDuplicates(
+    checkEntryImportRows(importRows(...rows), IMPORT_CATALOGUES, choices).flatMap(
+      ({ entries }) => entries,
+    ),
+    { known: new Map([['PC00001', known]]), periods: IMPORT_CALENDAR.periods, canEdit },
     choices,
   );
 };
+
+const find = (
+  known: IEntryImportKnownEntry[],
+  { into, ...options }: IFindOptions & { into?: string } = {},
+) => findAll(known, { ...options, merges: into === undefined ? {} : { 2: into } })[0] ?? null;
 
 describe('entry import: a number the company has already (2k)', () => {
   it('names the entries posted with it, and offers its drafts', () => {
@@ -126,5 +141,34 @@ describe('entry import: a number the company has already (2k)', () => {
     expect(find([DRAFT], { rows: [{ currency: 'ABC' }] })).toMatchObject({
       drafts: [{ refusal: EEntryImportMergeRefusal.OtherCurrency }],
     });
+  });
+
+  it('lets whoever may not edit an entry see it, not add to it', () => {
+    expect(find([DRAFT], { into: 'draft-1', canEdit: false })).toMatchObject({
+      drafts: [{ refusal: EEntryImportMergeRefusal.EditNotAllowed }],
+      mergedInto: null,
+    });
+    // Why the draft takes the rows of nobody goes first.
+    expect(find([{ ...DRAFT, currencyCode: 'USD' }], { canEdit: false })).toMatchObject({
+      drafts: [{ refusal: EEntryImportMergeRefusal.OtherCurrency }],
+    });
+  });
+
+  it('counts the rows of the entries before that go into the same draft', () => {
+    // One number, two dates: two entries of the file, each with its own choice.
+    const rows = [{}, { documentDate: '06/07/2025' }];
+    const roomForOne = { ...DRAFT, lineCount: JOURNAL_LINES_MAX - 2 };
+    const other = { ...DRAFT, id: 'draft-2' };
+    expect(findAll([roomForOne], { rows, merges: { 2: 'draft-1', 3: 'draft-1' } })).toMatchObject([
+      { rowNo: 2, mergedInto: 'draft-1', drafts: [{ refusal: null }] },
+      {
+        rowNo: 3,
+        mergedInto: null,
+        drafts: [{ refusal: EEntryImportMergeRefusal.TooManyLines }],
+      },
+    ]);
+    expect(
+      findAll([roomForOne, other], { rows, merges: { 2: 'draft-2', 3: 'draft-1' } }),
+    ).toMatchObject([{ mergedInto: 'draft-2' }, { mergedInto: 'draft-1' }]);
   });
 });

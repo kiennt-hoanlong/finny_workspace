@@ -13,8 +13,9 @@ import type {
   TEntryImportMark,
   TEntryImportReminder,
 } from './entry-import';
-import type { EEntrySide } from './journal-entry';
+import type { EEntrySide, EJournalEntryStatus } from './journal-entry';
 import type { ICodedRef } from './partner';
+import type { IUserRef } from './user';
 
 /** The part of the multipart body of `POST /entry-imports/checks` that holds the file. */
 export const ENTRY_IMPORT_FILE_FIELD = 'file';
@@ -43,6 +44,8 @@ export interface IEntryImportChoices {
   rows: IEntryImportRowChoice[];
   /** 2k, "Gộp vào bút toán Nháp đó". `rowNo`: the first row of what would be an entry of its own. */
   merges: { rowNo: number; journalEntryId: string }[];
+  /** "Lưu vào bảng tra" unticked: the old accounts whose choice is for this import alone. */
+  unsavedMisaAccounts: string[];
 }
 
 /** The most any list of the choices holds: the two sides of every row of a file. */
@@ -86,6 +89,8 @@ export const EEntryImportMergeRefusal = {
   TooManyLines: 'TOO_MANY_LINES',
   /** Its period is locked. */
   PeriodLocked: 'PERIOD_LOCKED',
+  /** The caller may make entries, but not edit one that is there ("Sửa"). */
+  EditNotAllowed: 'EDIT_NOT_ALLOWED',
 } as const;
 
 export type EEntryImportMergeRefusal =
@@ -155,6 +160,8 @@ export interface IEntryImportSkippedDocument {
   documentNumber: string | null;
   rowNos: number[];
   faults: TEntryImportFault[];
+  /** Of its rows; `null` when one of them has no amount to add, or the reader may not see pay. */
+  totalAmount: number | null;
 }
 
 /** "Màn hình kiểm": the file against the catalogues and the books, with the choices made. */
@@ -183,3 +190,129 @@ export interface IEntryImportReview {
  */
 export type TEntryImportCheckAnswer =
   { entryImportId: null; review: IEntryImportReview } | { entryImportId: string; review: null };
+
+/** `POST /entry-imports`, "Lập bút toán Nháp": of a check, with everything chosen on it. */
+export interface ICreateEntryImportInput {
+  checkId: string;
+  choices: IEntryImportChoices;
+}
+
+/** What "Lập bút toán Nháp" made; asked for again, the same answer. */
+export interface IMadeEntryImport {
+  id: string;
+  fileName: string;
+  /** The drafts it made. */
+  entryCount: number;
+  /** The documents whose rows went into a draft that was there. */
+  mergedCount: number;
+  skippedCount: number;
+}
+
+/** Worked out from the entries of an import each time it is read. */
+export const EEntryImportStatus = {
+  /** No entry of it has a number: it may have no entry at all. */
+  Draft: 'DRAFT',
+  /** "Đã ghi sổ một phần". */
+  PartlyPosted: 'PARTLY_POSTED',
+  Posted: 'POSTED',
+  /** "Hủy lần nhập". */
+  Cancelled: 'CANCELLED',
+} as const;
+
+export type EEntryImportStatus = (typeof EEntryImportStatus)[keyof typeof EEntryImportStatus];
+
+/** A row of `GET /entry-imports`, newest first. */
+export interface IEntryImport {
+  id: string;
+  fileName: string;
+  /** "Kỳ trong tệp", by the posting dates the file had; `null` when none is to be caught up on. */
+  fromMonth: string | null;
+  toMonth: string | null;
+  /** "Người nhập", "Thời điểm nhập": of "Lập bút toán Nháp". */
+  createdBy: IUserRef;
+  createdAt: string;
+  status: EEntryImportStatus;
+  /** "Số bút toán": those it has now, cancelled and reversed ones too. */
+  entryCount: number;
+  /** Those still to be posted. */
+  draftCount: number;
+  /** Those in the books, which cancelling the import cancels. */
+  postedCount: number;
+  version: number;
+}
+
+/** A document whose rows were added to a draft that was there. */
+export interface IEntryImportMergedDocument {
+  documentNumber: string;
+  rowNos: number[];
+  /** `null` when the reader may not see pay. */
+  totalAmount: number | null;
+  /** The entry that took them, as it is now; `null` when it was deleted since. */
+  entry: IEntryImportMergeTarget | null;
+}
+
+export interface IEntryImportMergeTarget {
+  id: string;
+  entryNumber: string | null;
+  documentNumber: string | null;
+  status: EJournalEntryStatus;
+}
+
+/** `GET /entry-imports/:id`. Its entries are a list of their own, by page. */
+export interface IEntryImportDetail extends IEntryImport {
+  rowCount: number;
+  /** Those of the file, the ones left out and the ones merged included. */
+  documentCount: number;
+  /** "Tổng Nợ", which "Tổng Có" equals, of all its entries; `null` when `payrollMasked`. */
+  totalAmount: number | null;
+  /** It says what people are paid, which the reader may not see: no total is told. */
+  payrollMasked: boolean;
+  skipped: IEntryImportSkippedDocument[];
+  merged: IEntryImportMergedDocument[];
+  /** "Tháng này đã có lương nhập bù, kiểm để tránh ghi hai lần". */
+  hasPayrollImport: boolean;
+  lastPostedBy: IUserRef | null;
+  lastPostedAt: string | null;
+  cancelledBy: IUserRef | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+}
+
+/** Query of `GET /entry-imports` and of `GET /entry-imports/:id/entries`: 50 a page. */
+export interface IEntryImportPageQuery {
+  page?: number;
+}
+
+/** A row of `GET /entry-imports/:id/entries`, in the order of the file. */
+export interface IEntryImportListEntry {
+  id: string;
+  /** The first row of its document in the file. */
+  rowNo: number;
+  entryNumber: string | null;
+  documentNumber: string | null;
+  postingDate: string;
+  description: string;
+  /** `null` when the entry is about pay and the reader may not see any. */
+  totalAmount: number | null;
+  status: EJournalEntryStatus;
+}
+
+/** A row of a document left out, as the file has it. */
+export interface IEntryImportErrorRow {
+  rowNo: number;
+  /**
+   * Of the columns of the template, in its order, days as dd/mm/yyyy. `null` for an empty cell, and
+   * for one that shows an error: left as "#N/A", it would be read as a text the next time.
+   */
+  cells: (string | number | null)[];
+}
+
+/**
+ * "Tải tệp lỗi": every row of the documents left out. The page makes the workbook of it, with the
+ * "Lỗi" column: it words the faults.
+ */
+export interface IEntryImportErrorFile {
+  fileName: string;
+  skipped: IEntryImportSkippedDocument[];
+  rows: IEntryImportErrorRow[];
+}

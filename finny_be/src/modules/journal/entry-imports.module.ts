@@ -6,7 +6,15 @@ import { AuthModule } from '../auth/auth.module';
 import { MisaAccountsModule } from '../misa-accounts/misa-accounts.module';
 import { EntryImportCatalogueService } from './entry-import-catalogue.service';
 import { EntryImportCheckService } from './entry-import-check.service';
+import { EntryImportChecksController } from './entry-import-checks.controller';
+import { EntryImportCreateService } from './entry-import-create.service';
+import { EntryImportDownloadsService } from './entry-import-downloads.service';
 import { EntryImportFileService } from './entry-import-file.service';
+import { EntryImportMarksService } from './entry-import-marks.service';
+import { EntryImportMergeService } from './entry-import-merge.service';
+import { EntryImportPlanService } from './entry-import-plan.service';
+import { EntryImportReadsService } from './entry-import-reads.service';
+import { EntryImportWriterService } from './entry-import-writer.service';
 import { EntryImportsController } from './entry-imports.controller';
 import { JournalModule } from './journal.module';
 
@@ -23,7 +31,19 @@ import { JournalModule } from './journal.module';
     MisaAccountsModule,
     StorageModule,
   ],
-  controllers: [EntryImportsController],
-  providers: [EntryImportFileService, EntryImportCatalogueService, EntryImportCheckService],
+  // EntryImportChecksController first: its `GET template` must be tried before `GET :id`.
+  controllers: [EntryImportChecksController, EntryImportsController],
+  providers: [
+    EntryImportFileService,
+    EntryImportCatalogueService,
+    EntryImportCheckService,
+    EntryImportPlanService,
+    EntryImportMergeService,
+    EntryImportWriterService,
+    EntryImportCreateService,
+    EntryImportReadsService,
+    EntryImportDownloadsService,
+    EntryImportMarksService,
+  ],
 })
 export class EntryImportsModule {}

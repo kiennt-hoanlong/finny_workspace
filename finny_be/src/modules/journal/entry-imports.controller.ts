@@ -1,10 +1,11 @@
 import {
   EAuditModule,
-  ENTRY_IMPORT_FILE_FIELD,
-  ENTRY_IMPORT_MAX_FILE_BYTES,
   EPermissionAction,
-  IEntryImportCheckRef,
-  TEntryImportCheckAnswer,
+  IEntryImport,
+  IEntryImportDetail,
+  IEntryImportErrorFile,
+  IEntryImportListEntry,
+  IMadeEntryImport,
 } from '@finny/shared';
 import {
   Body,
@@ -15,40 +16,37 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   StreamableFile,
-  UploadedFile,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuditContext } from '../../common/decorators/audit-context.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestPath } from '../../common/decorators/request-path.decorator';
 import { RequireAccountingPermission } from '../../common/decorators/require-accounting-permission.decorator';
+import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
-import { IUploadedFile } from '../../storage/uploaded-files.service';
-import { UploadTooLargeInterceptor } from '../files/upload-too-large.interceptor';
 import {
-  EntryImportCheckAnswerResponseDto,
-  EntryImportCheckRefResponseDto,
-} from './dto/entry-import-response.dto';
-import { EntryImportChoicesDto } from './dto/entry-import.dto';
-import { EntryImportCheckService } from './entry-import-check.service';
-import {
-  composeEntryImportTemplate,
-  ENTRY_IMPORT_TEMPLATE_FILE_NAME,
-} from './entry-import-template';
+  EntryImportDetailResponseDto,
+  EntryImportListEntryResponseDto,
+  EntryImportResponseDto,
+  MadeEntryImportResponseDto,
+} from './dto/entry-import-detail-response.dto';
+import { EntryImportErrorFileResponseDto } from './dto/entry-import-response.dto';
+import { CreateEntryImportDto, EntryImportPageQueryDto } from './dto/entry-import.dto';
+import { EntryImportCreateService } from './entry-import-create.service';
+import { EntryImportDownloadsService } from './entry-import-downloads.service';
+import { EntryImportMarksService } from './entry-import-marks.service';
+import { EntryImportReadsService } from './entry-import-reads.service';
 import { ApiExcelFile, toExcelResponse } from './excel-response';
 
 const { Fin13 } = EAuditModule;
 
-/** Reading 10,000 rows is heavy: far more than anyone needs in a minute. */
-const UPLOAD_LIMIT = { default: { limit: 20, ttl: 60_000 } };
-/** The page asks again after every choice made on it. */
-const REVIEW_LIMIT = { default: { limit: 60, ttl: 60_000 } };
+/** Reading 10,000 rows and writing their entries is heavy: far more than anyone needs. */
+const HEAVY_LIMIT = { default: { limit: 20, ttl: 60_000 } };
 
 /** FIN-13 UC 4.17: "Bút toán nhập bù", the journal of the old MISA books. */
 @ApiTags('entry-imports')
@@ -61,66 +59,104 @@ const REVIEW_LIMIT = { default: { limit: 60, ttl: 60_000 } };
 )
 @Controller('entry-imports')
 export class EntryImportsController {
-  constructor(private readonly checks: EntryImportCheckService) {}
+  constructor(
+    private readonly reads: EntryImportReadsService,
+    private readonly creates: EntryImportCreateService,
+    private readonly downloads: EntryImportDownloadsService,
+    private readonly marks: EntryImportMarksService,
+  ) {}
 
-  /** The template to fill in. */
-  @ApiExcelFile()
-  @RequireAccountingPermission(Fin13, EPermissionAction.Create)
-  @Get('template')
-  async openTemplate(): Promise<StreamableFile> {
-    return toExcelResponse({
-      fileName: ENTRY_IMPORT_TEMPLATE_FILE_NAME,
-      bytes: await composeEntryImportTemplate(),
-    });
+  /** The imports of the working company, newest first. */
+  @ApiEnvelope(EntryImportResponseDto, { paginated: true })
+  @RequireAccountingPermission(Fin13, EPermissionAction.View)
+  @Get()
+  list(
+    @CurrentUser() user: IAuthUser,
+    @Query() query: EntryImportPageQueryDto,
+  ): Promise<PaginatedResult<IEntryImport>> {
+    return this.reads.list(user, query);
   }
 
-  /** "Nhập": keeps a file that can be read, for its check to be opened. Makes nothing of it yet. */
-  @ApiEnvelope(EntryImportCheckRefResponseDto, { status: HttpStatus.CREATED })
-  @ApiErrors(
-    HttpStatus.PAYLOAD_TOO_LARGE,
-    HttpStatus.UNPROCESSABLE_ENTITY,
-    HttpStatus.SERVICE_UNAVAILABLE,
-  )
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: [ENTRY_IMPORT_FILE_FIELD],
-      properties: { [ENTRY_IMPORT_FILE_FIELD]: { type: 'string', format: 'binary' } },
-    },
-  })
-  @Throttle(UPLOAD_LIMIT)
+  /** "Lập bút toán Nháp". Adding rows to a draft asks for "Sửa" too; the service checks that. */
+  @ApiEnvelope(MadeEntryImportResponseDto, { status: HttpStatus.CREATED })
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT, HttpStatus.SERVICE_UNAVAILABLE)
+  @Throttle(HEAVY_LIMIT)
   @RequireAccountingPermission(Fin13, EPermissionAction.Create)
-  @UseInterceptors(
-    UploadTooLargeInterceptor,
-    FileInterceptor(ENTRY_IMPORT_FILE_FIELD, {
-      limits: { fileSize: ENTRY_IMPORT_MAX_FILE_BYTES, files: 1 },
-    }),
-  )
-  @Post('checks')
-  openCheck(
+  @Post()
+  create(
     @CurrentUser() user: IAuthUser,
-    @UploadedFile() file: IUploadedFile | undefined,
+    @Body() dto: CreateEntryImportDto,
     @AuditContext() audit: IAuditContext,
     @RequestPath() path: string,
-  ): Promise<IEntryImportCheckRef> {
-    return this.checks.open({ user, audit, path }, file);
+  ): Promise<IMadeEntryImport> {
+    return this.creates.create({ user, audit, path }, dto);
   }
 
-  /** "Màn hình kiểm" with the choices made so far; the service checks who may see it. */
-  @ApiEnvelope(EntryImportCheckAnswerResponseDto)
-  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.SERVICE_UNAVAILABLE)
-  @Throttle(REVIEW_LIMIT)
-  @HttpCode(HttpStatus.OK)
+  @ApiEnvelope(EntryImportDetailResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND)
   @RequireAccountingPermission(Fin13, EPermissionAction.View)
-  @Post('checks/:id/review')
-  review(
+  @Get(':id')
+  findOne(
     @CurrentUser() user: IAuthUser,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() choices: EntryImportChoicesDto,
+  ): Promise<IEntryImportDetail> {
+    return this.reads.readDetail(user, id);
+  }
+
+  /** The entries of an import, in the order of the file. */
+  @ApiEnvelope(EntryImportListEntryResponseDto, { paginated: true })
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequireAccountingPermission(Fin13, EPermissionAction.View)
+  @Get(':id/entries')
+  listEntries(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: EntryImportPageQueryDto,
+  ): Promise<PaginatedResult<IEntryImportListEntry>> {
+    return this.reads.listEntries(user, id, query);
+  }
+
+  /** The file as sent, for whoever may import or post; the service checks which. */
+  @ApiExcelFile()
+  @ApiErrors(HttpStatus.NOT_FOUND)
+  @RequireAccountingPermission(Fin13, EPermissionAction.View)
+  @Get(':id/file')
+  async openFile(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
     @AuditContext() audit: IAuditContext,
     @RequestPath() path: string,
-  ): Promise<TEntryImportCheckAnswer> {
-    return this.checks.review({ user, audit, path }, id, choices);
+  ): Promise<StreamableFile> {
+    return toExcelResponse(await this.downloads.openFile({ user, audit, path }, id));
+  }
+
+  /** "Tải tệp lỗi", for the same people. */
+  @ApiEnvelope(EntryImportErrorFileResponseDto)
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.SERVICE_UNAVAILABLE)
+  @Throttle(HEAVY_LIMIT)
+  @RequireAccountingPermission(Fin13, EPermissionAction.View)
+  @Get(':id/error-rows')
+  openErrorRows(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<IEntryImportErrorFile> {
+    return this.downloads.openErrorRows({ user, audit, path }, id);
+  }
+
+  /** "Đã kiểm, bỏ dấu", on the page of a draft. */
+  @ApiNoContentResponse({ description: 'Dismissed' })
+  @ApiErrors(HttpStatus.CONFLICT)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequireAccountingPermission(Fin13, EPermissionAction.Update)
+  @Post('marks/:id/dismiss')
+  dismissMark(
+    @CurrentUser() user: IAuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @AuditContext() audit: IAuditContext,
+    @RequestPath() path: string,
+  ): Promise<void> {
+    return this.marks.dismiss({ user, audit, path }, id);
   }
 }

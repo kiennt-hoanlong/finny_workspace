@@ -31,13 +31,15 @@ import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { BLANK_PDF } from './support/documents';
 import {
+  entryFileRefusalSchema,
+  entryImportCheckAnswerSchema,
+  entryImportCheckRefSchema,
+} from './support/entry-import-schemas';
+import {
   addFundSource,
   composeEntryFile,
   composeEntrySheet,
-  entryFileRefusalSchema,
   entryImportApi,
-  entryImportCheckAnswerSchema,
-  entryImportCheckRefSchema,
   HD00001,
   IEntryImportBooks,
   NO_CHOICES,
@@ -382,6 +384,7 @@ describe('Entry imports: the check of a file (e2e)', () => {
               params: { date: '2026-03-05' },
             },
           ],
+          totalAmount: 20_000_000,
         },
         {
           documentNumber: 'PC00023',
@@ -389,6 +392,7 @@ describe('Entry imports: the check of a file (e2e)', () => {
           faults: [
             { rowNo: 4, code: EEntryImportFaultCode.PeriodLocked, params: { period: '2025-08' } },
           ],
+          totalAmount: 20_000_000,
         },
       ]);
     });
@@ -415,6 +419,7 @@ describe('Entry imports: the check of a file (e2e)', () => {
               params: { column: 'Số tiền' },
             },
           ],
+          totalAmount: null,
         },
       ]);
     });
@@ -465,6 +470,7 @@ describe('Entry imports: the check of a file (e2e)', () => {
               params: { digits: 16, max: 15 },
             },
           ],
+          totalAmount: null,
         },
       ]);
     });

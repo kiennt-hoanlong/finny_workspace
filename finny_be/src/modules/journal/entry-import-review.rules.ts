@@ -2,28 +2,25 @@ import {
   EEntryImportAskCode,
   IEntryImportAccountAsk,
   IEntryImportAskRow,
-  IEntryImportDuplicate,
   IEntryImportReview,
   IEntryImportSkippedDocument,
   IEntryImportUnusedValue,
+  JOURNAL_AMOUNT_MAX_DIGITS,
+  sumDong,
   TEntryImportMark,
 } from '@finny/shared';
-import { TMisaLookupResult } from '../misa-accounts/misa-account-lookup.rules';
 import { IEntryImportChoiceIndex } from './entry-import-account.rules';
-import { sortLookupChoices } from './entry-import-choice.rules';
+import { IEntryImportLookupTable, sortLookupChoices } from './entry-import-choice.rules';
 import { IEntryImportDocument, IEntryImportEntry } from './entry-import-document.rules';
-import { findImportDuplicate, TEntryImportKnownEntries } from './entry-import-duplicate.rules';
+import { findImportDuplicates, IEntryImportMergeContext } from './entry-import-duplicate.rules';
 import { IEntryImportCalendar, postingDayOf } from './entry-import-fault.rules';
 import { IEntryImportCheckedRow, IEntryImportRowAsk } from './entry-import-row.rules';
 
 /** What the page is told besides what the rows make: names, and the entries of the books. */
-export interface IEntryImportReviewContext extends IEntryImportCalendar {
-  lookup: ReadonlyMap<string, TMisaLookupResult>;
+export interface IEntryImportReviewContext
+  extends IEntryImportCalendar, IEntryImportMergeContext, IEntryImportLookupTable {
   /** The names of the old accounts, by code. */
   misaAccountNames: ReadonlyMap<string, string>;
-  /** The company of an own account, by its id. */
-  ownerNames: ReadonlyMap<string, string>;
-  known: TEntryImportKnownEntries;
 }
 
 /** The first and the last month of the posting days the company catches up on. */
@@ -40,6 +37,20 @@ export const findImportMonths = (
   return { fromMonth: months[0] ?? null, toMonth: months.at(-1) ?? null };
 };
 
+/** An amount the total of a file can take in: whole dong, no longer than an entry has them. */
+const DONG = new RegExp(`^\\d{1,${JOURNAL_AMOUNT_MAX_DIGITS}}$`);
+
+/**
+ * What the rows of the file add up to, for the accountant to compare its total with; `null` when one
+ * of them has no amount to add.
+ */
+export const sumImportRows = (rows: readonly IEntryImportCheckedRow[]): number | null => {
+  const amounts = rows.flatMap(({ row: { amount } }) =>
+    amount.value !== null && DONG.test(amount.value) ? [Number(amount.value)] : [],
+  );
+  return amounts.length === rows.length ? Number(sumDong(amounts)) : null;
+};
+
 /** A document left out, with everything that keeps it out, row after row. */
 export const toSkippedDocument = ({
   documentNumber,
@@ -50,6 +61,7 @@ export const toSkippedDocument = ({
   documentNumber,
   rowNos: rows.map(({ row }) => row.rowNo),
   faults: [...faults, ...openAsks].sort((a, b) => a.rowNo - b.rowNo),
+  totalAmount: sumImportRows(rows),
 });
 
 /** The rows one choice answers together: those of an old account, or of an account of the file. */
@@ -139,13 +151,12 @@ export const composeEntryImportReview = (
   { id, fileName }: { id: string; fileName: string },
   documents: readonly IEntryImportDocument[],
   choices: IEntryImportChoiceIndex,
-  { range, periods, lookup, misaAccountNames, ownerNames, known }: IEntryImportReviewContext,
+  context: IEntryImportReviewContext,
 ): IEntryImportReview => {
+  const { range, misaAccountNames } = context;
   const taken = documents.filter(({ faults }) => faults.length === 0);
   const entries = taken.flatMap((document) => document.entries);
-  const duplicates = entries
-    .map((entry) => findImportDuplicate(entry, known, periods, choices))
-    .filter((duplicate): duplicate is IEntryImportDuplicate => duplicate !== null);
+  const duplicates = findImportDuplicates(entries, context, choices);
   const merged = new Set(
     duplicates.filter(({ mergedInto }) => mergedInto !== null).map(({ rowNo }) => rowNo),
   );
@@ -164,7 +175,7 @@ export const composeEntryImportReview = (
     reminders: taken
       .flatMap(({ rows, reminders }) => [...rows.flatMap((row) => row.reminders), ...reminders])
       .sort((a, b) => a.rowNo - b.rowNo),
-    unkeptChoices: sortLookupChoices(taken, lookup, ownerNames).unkept,
+    unkeptChoices: sortLookupChoices(documents, context, choices).unkept,
     unusedValues: composeUnusedValues(taken),
     marks: entries.flatMap(composeMarks).sort((a, b) => a.rowNo - b.rowNo),
     skipped: documents.filter(({ faults }) => faults.length > 0).map(toSkippedDocument),

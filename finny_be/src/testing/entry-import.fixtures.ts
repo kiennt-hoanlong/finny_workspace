@@ -65,7 +65,13 @@ const period = (month: string, lastDay: string, isOpen: boolean): IPostingPeriod
     startDate: `${month}-01`,
     endDate: `${month}-${lastDay}`,
     isOpen,
-    fiscalYear: { id: `year-${year}`, year, isOpen: true, statementsIssuedOn: null },
+    fiscalYear: {
+      id: `year-${year}`,
+      year,
+      endDate: `${year}-12-31`,
+      isOpen: true,
+      statementsIssuedOn: null,
+    },
   };
 };
 
@@ -173,5 +179,6 @@ export const importChoices = (made: Partial<IEntryImportChoices> = {}): IEntryIm
   accounts: [],
   rows: [],
   merges: [],
+  unsavedMisaAccounts: [],
   ...made,
 });

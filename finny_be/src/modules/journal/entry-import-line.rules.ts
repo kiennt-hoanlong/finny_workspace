@@ -68,14 +68,17 @@ export interface IEntryImportLine {
 const PROJECT_COST_ACCOUNTS: readonly string[] = ['154', '621', '622', '632'];
 
 // The boxes of an entry typed by hand, account by account: a row fills no other.
-export const takesParty = ({ tracksPartner, requiresEmployee }: IPostingAccount): boolean =>
+export const takesParty = ({
+  tracksPartner,
+  requiresEmployee,
+}: Pick<IPostingAccount, 'tracksPartner' | 'requiresEmployee'>): boolean =>
   tracksPartner || requiresEmployee;
 
 export const takesExpenseItem = ({
   code,
   requiresExpenseItem,
   requiresProject,
-}: IPostingAccount): boolean =>
+}: Pick<IPostingAccount, 'code' | 'requiresExpenseItem' | 'requiresProject'>): boolean =>
   requiresExpenseItem ||
   requiresProject ||
   PROJECT_COST_ACCOUNTS.some((prefix) => code.startsWith(prefix));

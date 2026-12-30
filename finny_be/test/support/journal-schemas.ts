@@ -3,6 +3,7 @@ import {
   ECashFlowDirection,
   ECashFlowIndicatorSource,
   EDocumentNumberSource,
+  EEntryImportMarkCode,
   EEntrySide,
   EExchangeRateType,
   EJournalAttachmentPurpose,
@@ -208,6 +209,31 @@ export const journalEntryDetailSchema = journalEntrySchema.extend({
     }),
   ),
   payrollImport: z.strictObject({ id: z.uuid(), salaryMonth: z.string() }).nullable(),
+  entryImport: z
+    .strictObject({
+      lines: z.array(
+        z.strictObject({
+          lineId: z.uuid(),
+          rowNo: z.number().int().min(2),
+          misaAccountCode: z.string().nullable(),
+        }),
+      ),
+      marks: z.array(
+        z.strictObject({
+          id: z.uuid(),
+          lineId: z.uuid().nullable(),
+          fileName: z.string().nullable(),
+          rowNo: z.number().int().min(2),
+          code: z.enum(EEntryImportMarkCode),
+          params: z.record(
+            z.string(),
+            z.union([z.string(), z.number(), z.null(), z.array(z.string())]),
+          ),
+          canBeDismissed: z.boolean(),
+        }),
+      ),
+    })
+    .nullable(),
   allowedActions: z.array(z.enum(EJournalEntryAction)),
 }) satisfies z.ZodType<Omit<IJournalEntryDetail, keyof typeof journalEntrySchema.shape>>;
 

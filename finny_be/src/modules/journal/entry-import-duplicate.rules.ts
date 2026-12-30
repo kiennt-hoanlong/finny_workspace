@@ -36,11 +36,23 @@ const yearOf = (day: string): string => day.slice(0, 4);
 const fileCurrencyOf = ({ rows, currencyCode }: IEntryImportEntry): string =>
   rows[0]?.row.currencyCode ?? currencyCode;
 
-/** Why a draft does not take the rows of an entry, the first reason that holds. */
+/** What a draft is asked with, besides the rows. */
+export interface IEntryImportMergeContext {
+  known: TEntryImportKnownEntries;
+  periods: readonly IPostingPeriod[];
+  /** Whether the caller may edit an entry that is there ("Sửa"). */
+  canEdit: boolean;
+}
+
+/**
+ * Why a draft does not take the rows of an entry, the first reason that holds. `lineCount`: of the
+ * draft, with the rows of the same file that go into it before these.
+ */
 const findRefusal = (
   entry: IEntryImportEntry,
   draft: IEntryImportKnownEntry,
-  periods: readonly IPostingPeriod[],
+  lineCount: number,
+  { periods, canEdit }: IEntryImportMergeContext,
 ): EEntryImportMergeRefusal | null => {
   const isPeriodOpen = periods.some(
     ({ startDate, endDate, isOpen }) =>
@@ -52,53 +64,66 @@ const findRefusal = (
   if (draft.currencyCode !== fileCurrencyOf(entry)) {
     return EEntryImportMergeRefusal.OtherCurrency;
   }
-  return draft.lineCount + 2 * entry.rows.length > JOURNAL_LINES_MAX
-    ? EEntryImportMergeRefusal.TooManyLines
-    : null;
+  if (lineCount + 2 * entry.rows.length > JOURNAL_LINES_MAX) {
+    return EEntryImportMergeRefusal.TooManyLines;
+  }
+  return canEdit ? null : EEntryImportMergeRefusal.EditNotAllowed;
 };
 
-/**
- * 2k: the entries that have the number of `entry` already, of the same type and in the same year of
- * the document date. `null` when there is none, and for an entry that lacks its number or its type.
- */
-export const findImportDuplicate = (
-  entry: IEntryImportEntry,
+/** 2k: of the same type and in the same year of the document date. */
+const findSameNumber = (
+  { documentNumber, voucherType, documentDate }: IEntryImportEntry,
   known: TEntryImportKnownEntries,
-  periods: readonly IPostingPeriod[],
+): readonly IEntryImportKnownEntry[] =>
+  (known.get(documentNumber ?? '') ?? []).filter(
+    (other) =>
+      other.voucherTypeId === voucherType?.id &&
+      yearOf(other.documentDate) === yearOf(documentDate),
+  );
+
+/**
+ * 2k: the entries of a file whose number the books have already, with the drafts that can take their
+ * rows. An entry that lacks its number or its type is like no other. The rows of several entries may
+ * go into one draft: each finds the draft as the ones before it leave it.
+ */
+export const findImportDuplicates = (
+  entries: readonly IEntryImportEntry[],
+  context: IEntryImportMergeContext,
   { mergeOf }: Pick<IEntryImportChoiceIndex, 'mergeOf'>,
-): IEntryImportDuplicate | null => {
-  const { rowNo, documentNumber, voucherType, documentDate } = entry;
-  if (documentNumber === null || voucherType === null) {
-    return null;
-  }
-  const same = known
-    .get(documentNumber)
-    ?.filter(
-      (other) =>
-        other.voucherTypeId === voucherType.id &&
-        yearOf(other.documentDate) === yearOf(documentDate),
-    );
-  if (same === undefined || same.length === 0) {
-    return null;
-  }
-  const drafts = same
-    .filter(({ entryNumber }) => entryNumber === null)
-    .map((draft): IEntryImportDuplicateDraft => ({
-      id: draft.id,
-      importFileName: draft.importFileName,
-      documentDate: draft.documentDate,
-      postingDate: draft.postingDate,
-      totalAmount: draft.totalAmount,
-      refusal: findRefusal(entry, draft, periods),
-    }));
-  const chosen = mergeOf.get(rowNo);
-  return {
-    rowNo,
-    documentNumber,
-    voucherTypeName: voucherType.name,
-    year: Number(yearOf(documentDate)),
-    postedEntryNumbers: same.flatMap(({ entryNumber }) => entryNumber ?? []).sort(),
-    drafts,
-    mergedInto: drafts.find(({ id, refusal }) => id === chosen && refusal === null)?.id ?? null,
-  };
+): IEntryImportDuplicate[] => {
+  const addedTo = new Map<string, number>();
+  return entries.flatMap((entry) => {
+    const { rowNo, documentNumber, voucherType, documentDate } = entry;
+    const same = findSameNumber(entry, context.known);
+    if (documentNumber === null || voucherType === null || same.length === 0) {
+      return [];
+    }
+    const drafts = same
+      .filter(({ entryNumber }) => entryNumber === null)
+      .map((draft): IEntryImportDuplicateDraft => ({
+        id: draft.id,
+        importFileName: draft.importFileName,
+        documentDate: draft.documentDate,
+        postingDate: draft.postingDate,
+        totalAmount: draft.totalAmount,
+        refusal: findRefusal(entry, draft, draft.lineCount + (addedTo.get(draft.id) ?? 0), context),
+      }));
+    const chosen = mergeOf.get(rowNo);
+    const mergedInto =
+      drafts.find(({ id, refusal }) => id === chosen && refusal === null)?.id ?? null;
+    if (mergedInto !== null) {
+      addedTo.set(mergedInto, (addedTo.get(mergedInto) ?? 0) + 2 * entry.rows.length);
+    }
+    return [
+      {
+        rowNo,
+        documentNumber,
+        voucherTypeName: voucherType.name,
+        year: Number(yearOf(documentDate)),
+        postedEntryNumbers: same.flatMap(({ entryNumber }) => entryNumber ?? []).sort(),
+        drafts,
+        mergedInto,
+      },
+    ];
+  });
 };

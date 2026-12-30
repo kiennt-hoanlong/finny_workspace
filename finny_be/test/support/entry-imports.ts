@@ -1,23 +1,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  EEntryImportAskCode,
   EEntryImportColumn,
-  EEntryImportFaultCode,
-  EEntryImportFileIssueCode,
-  EEntryImportMarkCode,
-  EEntryImportMergeRefusal,
-  EEntryImportReminderCode,
-  EEntryImportUnkeptReason,
-  EEntrySide,
   ENTRY_IMPORT_FILE_FIELD,
   ENTRY_IMPORT_TEMPLATE_COLUMNS,
   EPermissionAction,
   foldSearchText,
-  IEntryImportCheckRef,
   IEntryImportChoices,
-  IEntryImportFileIssue,
-  IEntryImportReview,
   IWorkingCompany,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
@@ -31,112 +20,8 @@ import { ITestApp } from './app';
 import { IClerk, registerClerk } from './journal-books';
 import { MISA_LOOKUP_SEED } from './misa-accounts';
 import { addEmployees, addStandardChart } from './payroll-imports';
-import { codedRefSchema } from './schemas';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
-
-/** The answers of the routes of UC 4.17 against the contract of @finny/shared, as strict objects. */
-export const entryImportCheckRefSchema = z.strictObject({
-  id: z.uuid(),
-  fileName: z.string(),
-}) satisfies z.ZodType<IEntryImportCheckRef>;
-
-const paramsSchema = z.record(
-  z.string(),
-  z.union([z.string(), z.number(), z.null(), z.array(z.string())]),
-);
-const rowNoSchema = z.number().int().min(2);
-
-const findingSchema = <TCode extends string>(code: z.ZodType<TCode>) =>
-  z.strictObject({ rowNo: rowNoSchema, code, params: paramsSchema });
-
-export const entryImportReviewSchema = z.strictObject({
-  id: z.uuid(),
-  fileName: z.string(),
-  fromMonth: z.string().nullable(),
-  toMonth: z.string().nullable(),
-  rowCount: z.number().int().positive(),
-  documentCount: z.number().int().positive(),
-  entryCount: z.number().int().nonnegative(),
-  asks: z.array(
-    z.strictObject({
-      code: z.enum(EEntryImportAskCode),
-      accountCode: z.string().nullable(),
-      accountName: z.string().nullable(),
-      suggestedCode: z.string().nullable(),
-      rows: z.array(
-        z.strictObject({
-          rowNo: rowNoSchema,
-          side: z.enum(EEntrySide),
-          documentNumber: z.string().nullable(),
-          amount: z.number().int().positive(),
-          account: codedRefSchema.nullable(),
-        }),
-      ),
-      isAnswered: z.boolean(),
-    }),
-  ),
-  duplicates: z.array(
-    z.strictObject({
-      rowNo: rowNoSchema,
-      documentNumber: z.string(),
-      voucherTypeName: z.string(),
-      year: z.number().int(),
-      postedEntryNumbers: z.array(z.string()),
-      drafts: z.array(
-        z.strictObject({
-          id: z.uuid(),
-          importFileName: z.string().nullable(),
-          documentDate: z.iso.date(),
-          postingDate: z.iso.date(),
-          totalAmount: z.number().int().positive().nullable(),
-          refusal: z.enum(EEntryImportMergeRefusal).nullable(),
-        }),
-      ),
-      mergedInto: z.uuid().nullable(),
-    }),
-  ),
-  reminders: z.array(findingSchema(z.enum(EEntryImportReminderCode))),
-  unkeptChoices: z.array(
-    z.strictObject({
-      reason: z.enum(EEntryImportUnkeptReason),
-      misaAccountCode: z.string(),
-      accountCode: z.string().nullable(),
-      companyName: z.string().nullable(),
-    }),
-  ),
-  unusedValues: z.array(
-    z.strictObject({
-      column: z.enum(EEntryImportColumn),
-      accountCodes: z.array(z.string()),
-      rows: z.array(z.strictObject({ rowNo: rowNoSchema, value: z.string() })),
-    }),
-  ),
-  marks: z.array(findingSchema(z.enum(EEntryImportMarkCode))),
-  skipped: z.array(
-    z.strictObject({
-      documentNumber: z.string().nullable(),
-      rowNos: z.array(rowNoSchema).min(1),
-      faults: z.array(findingSchema(z.enum(EEntryImportFaultCode))).min(1),
-    }),
-  ),
-}) satisfies z.ZodType<IEntryImportReview>;
-
-export const entryImportCheckAnswerSchema = z.union([
-  z.strictObject({ entryImportId: z.null(), review: entryImportReviewSchema }),
-  z.strictObject({ entryImportId: z.uuid(), review: z.null() }),
-]);
-
-/** The body of `ENTRY_IMPORT_FILE_INVALID`. */
-export const entryFileRefusalSchema = z.looseObject({
-  code: z.string(),
-  details: z.tuple([
-    z.strictObject({
-      code: z.enum(EEntryImportFileIssueCode),
-      params: paramsSchema,
-    }) satisfies z.ZodType<IEntryImportFileIssue>,
-  ]),
-});
 
 /** A `CellObject` for what Excel keeps besides a value: a formula, a day. */
 type TEntryCell = string | number | CellObject;
@@ -212,6 +97,7 @@ export const NO_CHOICES: IEntryImportChoices = {
   accounts: [],
   rows: [],
   merges: [],
+  unsavedMisaAccounts: [],
 };
 
 /** Mindra as it catches up: on Finny since July 2025, with whoever and whatever its files name. */
@@ -419,6 +305,7 @@ export const entryImportApi = (app: ITestApp, clerk: IClerk) => {
     Authorization: `Bearer ${clerk.token}`,
     [WORKING_COMPANY_HEADER]: clerk.companyId,
   };
+  const as = () => ({ token: clerk.token, companyId: clerk.companyId, ip: nextAddress() });
   /** `bytes: null` sends the form without a file. */
   const upload = async (
     bytes: Buffer | null,
@@ -438,15 +325,26 @@ export const entryImportApi = (app: ITestApp, clerk: IClerk) => {
     return { status: response.status, data, code, body };
   };
   const review = (checkId: string, choices: object = NO_CHOICES): Promise<IReply> =>
-    app.api.post(`/entry-imports/checks/${checkId}/review`, {
-      token: clerk.token,
-      companyId: clerk.companyId,
-      ip: nextAddress(),
-      body: choices,
-    });
+    app.api.post(`/entry-imports/checks/${checkId}/review`, { ...as(), body: choices });
+  const errorRows = (checkId: string, choices: object = NO_CHOICES): Promise<IReply> =>
+    app.api.post(`/entry-imports/checks/${checkId}/error-rows`, { ...as(), body: choices });
+  const create = (checkId: string, choices: object = NO_CHOICES): Promise<IReply> =>
+    app.api.post('/entry-imports', { ...as(), body: { checkId, choices } });
   return {
     upload,
     review,
+    errorRows,
+    create,
     template: (): Promise<Response> => fetch(`${app.baseUrl}/entry-imports/template`, { headers }),
+    list: (page = 1): Promise<IReply> => app.api.get(`/entry-imports?page=${page}`, as()),
+    read: (id: string): Promise<IReply> => app.api.get(`/entry-imports/${id}`, as()),
+    entries: (id: string, page = 1): Promise<IReply> =>
+      app.api.get(`/entry-imports/${id}/entries?page=${page}`, as()),
+    importErrorRows: (id: string): Promise<IReply> =>
+      app.api.get(`/entry-imports/${id}/error-rows`, as()),
+    file: (id: string): Promise<Response> =>
+      fetch(`${app.baseUrl}/entry-imports/${id}/file`, { headers }),
+    dismissMark: (markId: string): Promise<IReply> =>
+      app.api.post(`/entry-imports/marks/${markId}/dismiss`, as()),
   };
 };

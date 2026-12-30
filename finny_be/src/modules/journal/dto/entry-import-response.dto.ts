@@ -12,6 +12,8 @@ import {
   IEntryImportCheckRef,
   IEntryImportDuplicate,
   IEntryImportDuplicateDraft,
+  IEntryImportErrorFile,
+  IEntryImportErrorRow,
   IEntryImportReview,
   IEntryImportSkippedDocument,
   IEntryImportUnkeptChoice,
@@ -175,7 +177,7 @@ class EntryImportUnusedValueDto implements IEntryImportUnusedValue {
   rows!: EntryImportUnusedRowDto[];
 }
 
-class EntryImportSkippedDocumentDto implements IEntryImportSkippedDocument {
+export class EntryImportSkippedDocumentDto implements IEntryImportSkippedDocument {
   @ApiProperty({ type: String, nullable: true, example: 'PC00003' })
   documentNumber!: string | null;
 
@@ -184,6 +186,13 @@ class EntryImportSkippedDocumentDto implements IEntryImportSkippedDocument {
 
   @ApiProperty({ type: [EntryImportFaultDto] })
   faults!: EntryImportFaultDto[];
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: '`null` when a row has no amount to add, or the pay is masked',
+  })
+  totalAmount!: number | null;
 }
 
 class EntryImportReviewDto implements IEntryImportReview {
@@ -241,4 +250,27 @@ export class EntryImportCheckAnswerResponseDto {
 
   @ApiProperty({ type: EntryImportReviewDto, nullable: true })
   review!: EntryImportReviewDto | null;
+}
+
+class EntryImportErrorRowDto implements IEntryImportErrorRow {
+  @ApiProperty({ example: 4 })
+  rowNo!: number;
+
+  @ApiProperty({
+    type: 'array',
+    items: { oneOf: [{ type: 'string' }, { type: 'number' }], nullable: true },
+    description: 'Of the columns of the template, in its order',
+  })
+  cells!: (string | number | null)[];
+}
+
+export class EntryImportErrorFileResponseDto implements IEntryImportErrorFile {
+  @ApiProperty({ example: 'so-nhat-ky-chung-07-2025.xlsx' })
+  fileName!: string;
+
+  @ApiProperty({ type: [EntryImportSkippedDocumentDto] })
+  skipped!: EntryImportSkippedDocumentDto[];
+
+  @ApiProperty({ type: [EntryImportErrorRowDto] })
+  rows!: EntryImportErrorRowDto[];
 }

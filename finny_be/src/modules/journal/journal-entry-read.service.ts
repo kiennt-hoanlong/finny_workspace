@@ -14,6 +14,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { CashFlowMirrorService } from './cash-flow-mirror.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
+import { EntryImportLinesService } from './entry-import-lines.service';
 import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
 import { composeAllowedActions } from './journal-entry-actions.rules';
 import { journalEntryErrors } from './journal-entry.errors';
@@ -40,6 +41,7 @@ export const DETAIL_SELECT = {
   },
   needsMisaReexport: true,
   payrollImport: { select: { id: true, salaryMonth: true } },
+  entryImportId: true,
   company: { select: { status: true } },
 } satisfies Prisma.JournalEntrySelect;
 
@@ -55,6 +57,7 @@ export class JournalEntryReadService {
     private readonly access: JournalAccessService,
     private readonly postingNames: EmployeePostingNameService,
     private readonly mirrors: CashFlowMirrorService,
+    private readonly importLines: EntryImportLinesService,
   ) {}
 
   /** `null` when the company has no such entry. Reads with `db`, a transaction's own included. */
@@ -112,8 +115,10 @@ export class JournalEntryReadService {
       this.hasOwnCashFlowLines(row),
     ]);
     const periodIsLocked = row.period.status === LockStatus.LOCKED;
+    const view = toJournalEntryView(named, { canSeePayroll: seesPayroll(access) });
+    const visibleLines = view.lines.filter(({ payrollMasked }) => !payrollMasked);
     return {
-      ...toJournalEntryView(named, { canSeePayroll: seesPayroll(access) }),
+      ...view,
       period: {
         id: row.period.id,
         fiscalYear: row.period.fiscalYear.year,
@@ -130,6 +135,17 @@ export class JournalEntryReadService {
               id: row.payrollImport.id,
               salaryMonth: fromDateColumn(row.payrollImport.salaryMonth).slice(0, 7),
             },
+      entryImport: await this.importLines.findOrigin(
+        this.prisma,
+        {
+          id: row.id,
+          entryImportId: row.entryImportId,
+          status: row.status,
+          currencyCode: row.currencyCode,
+          documentTypeId: row.documentType?.id ?? null,
+        },
+        new Set(visibleLines.map(({ id }) => id)),
+      ),
       allowedActions: composeAllowedActions({
         status: row.status,
         kind: row.kind,

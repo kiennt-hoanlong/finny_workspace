@@ -650,6 +650,13 @@ export const EApiErrorCode = {
    * after it was sent, or the import made of it was deleted.
    */
   EntryImportCheckNotFound: 'ENTRY_IMPORT_CHECK_NOT_FOUND',
+  /** No such import at the company the session works in. */
+  EntryImportNotFound: 'ENTRY_IMPORT_NOT_FOUND',
+  /**
+   * MSG-CHUNG-04: someone else made the import of the file, or acted on the import or on a draft
+   * chosen to take rows, after it was read.
+   */
+  EntryImportStale: 'ENTRY_IMPORT_STALE',
   /** `details`: the `IMisaExportBlocker`s of `POST /misa-exports/check`, one per account. */
   MisaExportBlocked: 'MISA_EXPORT_BLOCKED',
   /** 4.7 11a: no entry of the period is closed in the MISA version. */

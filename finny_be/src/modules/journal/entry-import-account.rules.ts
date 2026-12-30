@@ -23,6 +23,8 @@ export interface IEntryImportChoiceIndex {
   ofRow: ReadonlyMap<number, ReadonlyMap<EEntrySide, string>>;
   /** 2k: the draft that takes the rows, by the first of them. */
   mergeOf: ReadonlyMap<number, string>;
+  /** The old accounts "Lưu vào bảng tra" is unticked for. */
+  unsaved: ReadonlySet<string>;
 }
 
 /** Of two choices for one thing the last one stands. */
@@ -31,6 +33,7 @@ export const indexEntryImportChoices = ({
   accounts,
   rows,
   merges,
+  unsavedMisaAccounts,
 }: IEntryImportChoices): IEntryImportChoiceIndex => {
   const ofRow = new Map<number, Map<EEntrySide, string>>();
   for (const { rowNo, side, accountId } of rows) {
@@ -41,6 +44,7 @@ export const indexEntryImportChoices = ({
     ofAccount: new Map(accounts.map((made) => [made.accountCode, made.accountId])),
     ofRow,
     mergeOf: new Map(merges.map(({ rowNo, journalEntryId }) => [rowNo, journalEntryId])),
+    unsaved: new Set(unsavedMisaAccounts),
   };
 };
 

@@ -28,6 +28,8 @@ import { CashFlowMirrorService } from './cash-flow-mirror.service';
 import { CatalogueUsageService } from './catalogue-usage.service';
 import { DocumentSequenceLockService } from './document-sequence-lock.service';
 import { EmployeePostingNameService } from './employee-posting-name.service';
+import { EntryImportLinesService } from './entry-import-lines.service';
+import { EntryImportPayrollService } from './entry-import-payroll.service';
 import { GeneralJournalController } from './general-journal.controller';
 import { GeneralJournalService } from './general-journal.service';
 import { JournalAccessService } from './journal-access.service';
@@ -147,6 +149,8 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalCashFlowService,
     JournalRestatementService,
     JournalEntryCheckService,
+    EntryImportLinesService,
+    EntryImportPayrollService,
     JournalEntryReadService,
     JournalDraftWriterService,
     JournalDraftSaveService,
@@ -225,9 +229,13 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     LedgerCatalogService,
     LedgerBalanceService,
     JournalNumberingService,
+    JournalCashFlowService,
+    JournalDraftSaveService,
     JournalBatchPostingService,
     JournalBatchCancelService,
     JournalDraftDeletionService,
+    EntryImportLinesService,
+    EntryImportPayrollService,
     LedgerNightlyCheckService,
     PartnerEntriesService,
     PartnerMergeScopeService,

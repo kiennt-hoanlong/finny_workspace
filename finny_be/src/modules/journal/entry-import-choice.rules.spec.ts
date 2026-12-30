@@ -14,7 +14,11 @@ const OWNERS = new Map([['acc-64171', 'Hoàn Long']]);
 const sort = (rows: TImportCells[], choices: Partial<IEntryImportChoices>) => {
   const index = indexEntryImportChoices(importChoices(choices));
   const documents = checkEntryImportRows(importRows(...rows), IMPORT_CATALOGUES, index);
-  return sortLookupChoices(documents, IMPORT_CATALOGUES.lookup, OWNERS);
+  return sortLookupChoices(
+    documents,
+    { lookup: IMPORT_CATALOGUES.lookup, ownerNames: OWNERS },
+    index,
+  );
 };
 
 const chooseFor = (misaAccountCode: string, accountId: string) => ({
@@ -42,6 +46,26 @@ describe('entry import: what "Lưu vào bảng tra" keeps', () => {
     expect(sort([{ misaDebitAccount: '6418' }], chooseFor('6418', 'acc-6427'))).toMatchObject({
       kept: [{ misaAccountCode: '6418', accountId: 'acc-6427' }],
     });
+  });
+
+  it('keeps nothing of an old account whose box is unticked, and says nothing of it', () => {
+    const rows = [{ misaDebitAccount: '6422' }, { misaDebitAccount: '9999' }];
+    const misaAccounts = [
+      { misaAccountCode: '6422', accountId: 'acc-6421' },
+      { misaAccountCode: '9999', accountId: 'acc-6421' },
+    ];
+    expect(sort(rows, { misaAccounts, unsavedMisaAccounts: ['6422', '9999'] })).toEqual(NONE);
+    expect(sort(rows, { misaAccounts, unsavedMisaAccounts: ['9999'] })).toEqual({
+      kept: [{ misaAccountCode: '6422', accountId: 'acc-6421' }],
+      unkept: [],
+    });
+  });
+
+  it('keeps the choice made for a document left out for another reason', () => {
+    const row = { misaDebitAccount: '6422', amount: 0 };
+    expect(sort([row], chooseFor('6422', 'acc-6421')).kept).toEqual([
+      { misaAccountCode: '6422', accountId: 'acc-6421' },
+    ]);
   });
 
   it('does not keep an account of one company, and names the company (2s)', () => {
