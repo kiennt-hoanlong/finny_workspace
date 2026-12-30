@@ -11,6 +11,7 @@ import {
   IJournalEntry,
   IJournalEntryInput,
   IMadeEntryImport,
+  IPostEntryImportInput,
   IWorkingCompany,
   WORKING_COMPANY_HEADER,
 } from '@finny/shared';
@@ -352,6 +353,11 @@ export const entryImportApi = (app: ITestApp, clerk: IClerk) => {
       fetch(`${app.baseUrl}/entry-imports/${id}/file`, { headers }),
     dismissMark: (markId: string): Promise<IReply> =>
       app.api.post(`/entry-imports/marks/${markId}/dismiss`, as()),
+    issues: (id: string, page = 1): Promise<IReply> =>
+      app.api.get(`/entry-imports/${id}/issues?page=${page}`, as()),
+    /** "Ghi sổ lần nhập", as the dialog showed it. */
+    post: (id: string, shown: IPostEntryImportInput): Promise<IReply> =>
+      app.api.post(`/entry-imports/${id}/post`, { ...as(), body: shown }),
   };
 };
 

@@ -16,12 +16,16 @@ import {
   IEntryImportDetail,
   IEntryImportErrorFile,
   IEntryImportFileIssue,
+  IEntryImportIssue,
   IEntryImportListEntry,
+  IEntryImportPosting,
   IEntryImportReview,
   IEntryImportSkippedDocument,
   IMadeEntryImport,
+  IPostedEntryImport,
 } from '@finny/shared';
 import { z } from 'zod';
+import { journalIssueSchema } from './journal-schemas';
 import { codedRefSchema } from './schemas';
 
 /** The answers of the routes of UC 4.17 against the contract of @finny/shared, as strict objects. */
@@ -143,6 +147,24 @@ export const entryImportSchema = z.strictObject({
   version: z.number().int().nonnegative(),
 }) satisfies z.ZodType<IEntryImport>;
 
+const entryImportPostingSchema = z.strictObject({
+  postedCount: z.number().int().positive(),
+  entryNumbers: z.array(z.strictObject({ first: z.string(), last: z.string() })).min(1),
+}) satisfies z.ZodType<IEntryImportPosting>;
+
+export const postedEntryImportSchema = z.strictObject({
+  entryImport: entryImportSchema,
+  posting: entryImportPostingSchema.nullable(),
+}) satisfies z.ZodType<IPostedEntryImport>;
+
+export const entryImportIssueSchema = z.strictObject({
+  entryId: z.uuid(),
+  documentNumber: z.string().nullable(),
+  rowNo: rowNoSchema,
+  fileName: z.string().nullable(),
+  issue: journalIssueSchema,
+}) satisfies z.ZodType<Omit<IEntryImportIssue, 'issue'>>;
+
 export const entryImportDetailSchema = entryImportSchema.extend({
   rowCount: z.number().int().positive(),
   documentCount: z.number().int().positive(),
@@ -167,6 +189,7 @@ export const entryImportDetailSchema = entryImportSchema.extend({
   hasPayrollImport: z.boolean(),
   lastPostedBy: userRefSchema.nullable(),
   lastPostedAt: z.iso.datetime().nullable(),
+  lastPosting: entryImportPostingSchema.nullable(),
   cancelledBy: userRefSchema.nullable(),
   cancelledAt: z.iso.datetime().nullable(),
   cancelReason: z.string().nullable(),
