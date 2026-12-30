@@ -6,7 +6,7 @@ import { Navigate } from 'react-router';
 
 import { useSessionQuery } from '@/features/auth';
 import { entryImportPath } from '@/features/journal';
-import { hasErrorCode, isApiError } from '@/lib';
+import { hasErrorCode, isApiError, useUnsavedChanges } from '@/lib';
 import { Button, Callout } from '@mindra-ui';
 
 import { countOf } from '../format';
@@ -42,7 +42,9 @@ const EntryCheckScreen = ({ review, check }: IEntryCheckScreenProps) => {
   const { t } = useTranslation(['entryImport', 'common']);
   const { t: tImport } = useTranslation('entryImport');
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
-  const drafts = useMakeDrafts();
+  // Made, the drafts have what was chosen: until then, leaving asks first (FIN-01 mục 6 dòng 19 g).
+  const release = useUnsavedChanges(check.hasChoices);
+  const drafts = useMakeDrafts(release);
   const { input, isWeighing, accountLines } = check;
   const openAccounts = accountLines.filter(({ isAnswered }) => !isAnswered).length;
 

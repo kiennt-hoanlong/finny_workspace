@@ -31,6 +31,9 @@ export const useEntryCheck = (checkId: string) => {
     [accounts, isLookupSaved],
   );
   const choices = useMemo(() => ({ ...made, merges: chosen }), [made, chosen]);
+  const hasChosen = [made.misaAccounts, made.accounts, made.rows, chosen].some(
+    (choice) => choice.length > 0,
+  );
   const query = useEntryImportReviewQuery({ checkId, choices });
   const { data, failure, retry } = useKeptRead(query);
   const review = data?.review;
@@ -65,6 +68,8 @@ export const useEntryCheck = (checkId: string) => {
       setAccounts((before) => withChoice(before, place, account)),
     isLookupSaved,
     setIsLookupSaved,
+    /** Leaving the page would lose something the user chose. */
+    hasChoices: hasChosen || !isLookupSaved,
     /** What "Lập bút toán Nháp" and "Tải tệp lỗi" send: what the page says is what is made. */
     input: { checkId, choices: { ...made, merges: confirmed } },
   };

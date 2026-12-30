@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { getErrorTextKey, isConnectionLost } from '@/lib';
+import { getErrorTextKey, isConnectionLost, useFormLeave } from '@/lib';
 
 import { importEntriesSchema } from './form-schemas';
 import { useCheckEntryImportFileMutation } from './hooks';
@@ -12,12 +12,19 @@ import type { IEntryImportCheckRef } from '@finny/shared';
 
 import type { TImportEntriesInput, TImportEntriesValues } from './form-schemas';
 
+interface IImportEntriesFormOptions {
+  onClose: () => void;
+  /** The file was kept: the check to go on with. */
+  onChecked: (check: IEntryImportCheckRef) => void;
+}
+
 /**
  * The "Nhập bút toán" dialog (UC 4.17 bước 2). A file refused by its name, by its size or by the
  * backend is told under the box and nothing is kept of it. When the connection is lost, "Nhập"
- * turns into "Tải lại": it empties the box, and the old file is never sent again by itself.
+ * turns into "Tải lại": it empties the box, and the old file is never sent again by itself. A file
+ * chosen is asked about before it is lost (MSG-CHUNG-37), as in "Nhập bảng lương".
  */
-export const useImportEntriesForm = (onChecked: (check: IEntryImportCheckRef) => void) => {
+export const useImportEntriesForm = ({ onClose, onChecked }: IImportEntriesFormOptions) => {
   const { t } = useTranslation(['entryImport', 'common']);
   const { t: tImport } = useTranslation('entryImport');
   const mutation = useCheckEntryImportFileMutation();
@@ -25,6 +32,8 @@ export const useImportEntriesForm = (onChecked: (check: IEntryImportCheckRef) =>
     resolver: zodResolver(importEntriesSchema),
     defaultValues: { file: null },
   });
+  const { errors, isDirty } = form.formState;
+  const leaving = useFormLeave({ isDirty, onClose });
   const file = useWatch({ control: form.control, name: 'file' });
   const fileName = file?.name ?? '';
 
@@ -34,12 +43,12 @@ export const useImportEntriesForm = (onChecked: (check: IEntryImportCheckRef) =>
       formatEntryFileProblem(error, fileName, tImport) ?? t(`common:${getErrorTextKey(error)}`)
     );
   };
-  const invalid = form.formState.errors.file?.message;
+  const invalid = errors.file?.message;
   const refused = mutation.error ? getProblemText(mutation.error) : undefined;
 
   const chooseFile = (chosen: File | null): void => {
     mutation.reset();
-    form.setValue('file', chosen, { shouldValidate: true });
+    form.setValue('file', chosen, { shouldDirty: true, shouldValidate: true });
   };
 
   const startOver = (): void => {
@@ -47,8 +56,13 @@ export const useImportEntriesForm = (onChecked: (check: IEntryImportCheckRef) =>
     form.reset();
   };
 
+  const finish = (check: IEntryImportCheckRef): void => {
+    // The check opens on its page: nothing is unsaved any more.
+    leaving.release();
+    onChecked(check);
+  };
   const submit = form.handleSubmit((values) => {
-    mutation.mutate(values.file, { onSuccess: onChecked });
+    mutation.mutate(values.file, { onSuccess: finish });
   });
 
   return {
@@ -56,6 +70,8 @@ export const useImportEntriesForm = (onChecked: (check: IEntryImportCheckRef) =>
     chooseFile,
     submit,
     startOver,
+    requestClose: leaving.requestClose,
+    leaveQuestion: leaving.question,
     isPending: mutation.isPending,
     isConnectionLost: isConnectionLost(mutation.error),
     errorText: invalid ? t(invalid, { fileName }) : refused,

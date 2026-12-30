@@ -15,8 +15,9 @@ import type { ICreateEntryImportInput, IMadeEntryImport } from '@finny/shared';
 /**
  * "Lập bút toán Nháp" (UC 4.17 bước 4): makes the drafts, says so and opens the import. The same
  * user who presses it again is told the same (3b). A page left meanwhile only hears that it is done.
+ * `onMade` runs before the import opens.
  */
-export const useMakeDrafts = () => {
+export const useMakeDrafts = (onMade: () => void) => {
   const { t } = useTranslation(['entryImport', 'common']);
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
   const navigate = useNavigate();
@@ -40,7 +41,9 @@ export const useMakeDrafts = () => {
 
   const mutation = useCreateEntryImportMutation((made) => {
     tellMade(made);
-    if (isMounted()) void navigate(entryImportPath(made.id), { replace: true });
+    if (!isMounted()) return;
+    onMade();
+    void navigate(entryImportPath(made.id), { replace: true });
   });
 
   const getProblemText = (error: Error): string => {

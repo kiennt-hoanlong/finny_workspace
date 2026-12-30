@@ -13,6 +13,7 @@ import { Route, Routes } from 'react-router';
 
 import { ENTRY_IMPORT_CHECK_ROUTE } from '@/features/journal';
 import {
+  answerLeaveQuestion,
   entryImportReviewFixture,
   madeEntryImportFixture,
   makeAccount,
@@ -20,9 +21,11 @@ import {
   renderWithProviders,
   server,
   signInWith,
+  stubModalDialogs,
 } from '@/test-utils';
 
 import { EntryImportCheckPage } from './entry-import-check-page';
+import { LeaveGuard } from './leave-guard';
 
 import type {
   ICodedRef,
@@ -151,14 +154,17 @@ const renderCheck = async (
     ),
     mindraFixture,
   );
-  renderWithProviders(
+  const { router } = renderWithProviders(
     <Routes>
-      <Route element={<EntryImportCheckPage />} path={ENTRY_IMPORT_CHECK_ROUTE} />
-      <Route element={null} path="*" />
+      <Route element={<LeaveGuard />}>
+        <Route element={<EntryImportCheckPage />} path={ENTRY_IMPORT_CHECK_ROUTE} />
+        <Route element={null} path="*" />
+      </Route>
     </Routes>,
     { locale: 'vi', route: '/ledger/entry-imports/checks/eic-1' },
   );
-  return { asked, card: await screen.findByRole('region', { name: 'Tài khoản trong tệp' }) };
+  const card = await screen.findByRole('region', { name: 'Tài khoản trong tệp' });
+  return { asked, card, router };
 };
 
 const box = (name: string) => screen.getByRole('combobox', { name });
@@ -185,6 +191,7 @@ const linesOf = (card: HTMLElement): (string | null)[] =>
 
 describe('EntryImportCheckPage "Tài khoản trong tệp" (UC 4.17 bước 3; Figma 1665:236077)', () => {
   beforeAll(() => {
+    stubModalDialogs();
     Element.prototype.scrollIntoView = vi.fn();
   });
 
@@ -267,7 +274,30 @@ describe('EntryImportCheckPage "Tài khoản trong tệp" (UC 4.17 bước 3; Fi
     expect(asked.at(-1)?.isLookupSaved).toBe(false);
   });
 
-  it('makes the drafts with every choice of the page', async () => {
+  it('asks before the choices are lost, and not while there is none (MSG-CHUNG-37)', async () => {
+    const { router } = await renderCheck();
+    await choose('Tài khoản Finny của 6422', '6427');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Hủy' }));
+    await answerLeaveQuestion('Ở lại');
+
+    expect(router.state.location.pathname).toBe('/ledger/entry-imports/checks/eic-1');
+    expect(box('Tài khoản Finny của 6422')).toHaveValue('6427 · Chi phí dịch vụ mua ngoài');
+    await userEvent.click(screen.getByRole('link', { name: 'Hủy' }));
+    await answerLeaveQuestion('Vẫn rời đi');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/entry-imports'));
+  });
+
+  it('leaves at once a check nothing was chosen on', async () => {
+    const { router } = await renderCheck();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Hủy' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ledger/entry-imports'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('makes the drafts with every choice of the page, and opens them without asking', async () => {
     const sent: ICreateEntryImportInput[] = [];
     server.use(
       http.post<never, ICreateEntryImportInput>('*/entry-imports', async ({ request }) => {
@@ -275,7 +305,7 @@ describe('EntryImportCheckPage "Tài khoản trong tệp" (UC 4.17 bước 3; Fi
         return HttpResponse.json(madeEntryImportFixture, { status: 201 });
       }),
     );
-    await renderCheck();
+    const { router } = await renderCheck();
     await choose('Tài khoản Finny của 6422', '6427');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Lưu vào bảng tra' }));
     await waitFor(() => expect(makeButton()).toBeEnabled());
@@ -290,6 +320,10 @@ describe('EntryImportCheckPage "Tài khoản trong tệp" (UC 4.17 bước 3; Fi
       merges: [],
       isLookupSaved: false,
     });
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/ledger/entry-imports/ei-2025-07'),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('asks each side of a row with one account on both (2h), and an empty one by its row (2e)', async () => {

@@ -11,6 +11,7 @@ import { delay, http, HttpResponse } from 'msw';
 
 import {
   accountingOverviewFixture,
+  answerLeaveQuestion,
   emptyEntryImportPageFixture,
   entryImportPageFixture,
   expectRefusedPage,
@@ -249,6 +250,20 @@ describe('EntryImportsPage', () => {
 
       await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
 
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('asks before a chosen file is lost, on Esc as on "Hủy" (MSG-CHUNG-37)', async () => {
+      await renderPageSignedIn();
+      const dialog = await openDialog();
+      await userEvent.upload(fileBoxOf(dialog), entriesFile());
+
+      await userEvent.keyboard('{Escape}');
+      await answerLeaveQuestion('Ở lại');
+
+      expect(within(dialog).getByText(FILE_NAME)).toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+      await answerLeaveQuestion('Vẫn rời đi');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
