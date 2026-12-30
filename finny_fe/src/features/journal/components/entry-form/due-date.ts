@@ -142,9 +142,17 @@ export const listTermPartners = (
   return [...new Set(partnerIds)].sort();
 };
 
+/** Until the chart is read, whether a line that names a partner has a payment term is not known. */
+const isWaitingForChart = (
+  { accountId, partnerId }: TDueDateBasis,
+  sourceOf: TDueDateSourceOf,
+): boolean => partnerId !== null && sourceOf(accountId) === undefined;
+
 /**
- * The rows that would be sent, from 0, whose due date may be of what the row was before: without the
- * days of credit of then, one the system filled in cannot be told from one that was typed.
+ * The rows that would be sent, from 0, whose due date is not known well enough: one that may be of
+ * what the row was before, as without the days of credit of then one the system filled in cannot be
+ * told from one that was typed; and, until the chart is read, one the system may have to fill in.
+ * One that waits for the days of credit alone goes blank, as the note under the table says.
  */
 export const listUnsureRows = (
   { documentDate, inputMode, ...rows }: TDueDateRows & Pick<TEntryFormValues, 'inputMode'>,
@@ -155,9 +163,14 @@ export const listUnsureRows = (
   const boxes = isPairMode ? listPairBoxes(rows) : listLineBoxes(rows);
   const unsure = boxes.filter(({ row, account }) => {
     const { dueDate, dueDateBasis: basis } = row;
-    if (dueDate === null || basis === null) return false;
-    if (isSameBasis(basis, getDueDateBasis(row, account, documentDate))) return false;
-    return computeDueDate(basis, grouped) === undefined;
+    const current = getDueDateBasis(row, account, documentDate);
+    if (basis && isSameBasis(basis, current)) return false;
+    const before = basis && computeDueDate(basis, grouped);
+    if (basis && before === undefined) {
+      return dueDate !== null || isWaitingForChart(basis, facts.sourceOf);
+    }
+    // One typed by hand stays, whatever the row is now.
+    return before === dueDate && isWaitingForChart(current, facts.sourceOf);
   });
   return [...new Set(unsure.map(({ index }) => index))];
 };

@@ -38,7 +38,7 @@ interface IEntryLinesCardProps {
   pairs: TEntryPairsApi;
   foreign: TForeignLinesApi;
   partners: TLinePartnersApi;
-  dueDates: Pick<TDueDatesApi, 'isFailed' | 'askAgain'>;
+  dueDates: Pick<TDueDatesApi, 'isFailed' | 'lack' | 'askAgain'>;
   lookups: IAccountingLookups;
   currencyCode: string;
   preview: IEntryPreviewView;

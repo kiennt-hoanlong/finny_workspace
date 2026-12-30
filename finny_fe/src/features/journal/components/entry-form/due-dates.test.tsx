@@ -70,6 +70,9 @@ const TERMS: IPartnerTerms[] = [
 ];
 const FAILED_NOTE =
   'Chưa lấy được số ngày được nợ của đối tác. Hãy nhập hạn thanh toán hoặc bấm Thử lại';
+const UNREAD_ACCOUNTS =
+  'Chưa đọc được danh mục tài khoản nên chưa tính được hạn thanh toán. Hãy bấm Thử lại';
+const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** The days of credit, held back until `wait` is over; the partners of each request, in order. */
 const serveTerms = (wait: Promise<void> = Promise.resolve()) => {
@@ -464,17 +467,16 @@ describe('"Hạn thanh toán" of a saved line', () => {
     server.use(http.get('*/accounts', () => HttpResponse.error()));
     await renderDraft(makeDraft('2027-02-26'));
     await typeDocumentDate('20/01/2027');
-    expect(await screen.findByText(FAILED_NOTE)).toBeInTheDocument();
+    expect(await screen.findByText(UNREAD_ACCOUNTS)).toBeInTheDocument();
 
     await pressSave();
-    expect(await screen.findByText(UNSURE)).toBeInTheDocument();
+    expect(await screen.findByText(`Dòng 2: ${lowerFirst(UNREAD_ACCOUNTS)}`)).toBeInTheDocument();
     expect(sent).toHaveLength(0);
 
     server.use(http.get('*/accounts', () => HttpResponse.json([PAYABLE, RENT])));
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByText('06/03/2027')).toBeInTheDocument();
-    expect(screen.queryByText(UNSURE)).not.toBeInTheDocument();
-    expect(screen.queryByText(FAILED_NOTE)).not.toBeInTheDocument();
+    expect(screen.queryByText(/chưa đọc được danh mục tài khoản/i)).not.toBeInTheDocument();
   });
 });
 
@@ -522,6 +524,24 @@ describe('"Hạn thanh toán" of a copied line', () => {
     expect(sent).toHaveLength(0);
     release();
 
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.lines[1]).toMatchObject({ dueDate: '2027-03-29' });
+  });
+
+  it('is not left blank by a save the accounts cannot be read for', async () => {
+    const sent = serve();
+    serveTerms();
+    server.use(http.get('*/accounts', () => HttpResponse.error()));
+    await renderCopy();
+
+    await pressSave();
+    expect(await screen.findByText(`Dòng 2: ${lowerFirst(UNREAD_ACCOUNTS)}`)).toBeInTheDocument();
+    expect(sent).toHaveLength(0);
+
+    server.use(http.get('*/accounts', () => HttpResponse.json([PAYABLE, RENT])));
+    await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByText('29/03/2027')).toBeInTheDocument();
+    await pressSave();
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]?.lines[1]).toMatchObject({ dueDate: '2027-03-29' });
   });
