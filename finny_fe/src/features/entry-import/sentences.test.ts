@@ -37,7 +37,7 @@ describe('composeFaultSentence', () => {
   const tell = (value: TEntryImportFault, documentNumber: string | null = 'PC00003') =>
     composeFaultSentence(value, documentNumber, t);
 
-  it.each([
+  it.each<Pick<TEntryImportFault, 'code' | 'params'> & { reason: string }>([
     {
       code: EEntryImportFaultCode.DocumentDateInvalid,
       params: {},

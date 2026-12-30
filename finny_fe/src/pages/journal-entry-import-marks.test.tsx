@@ -47,7 +47,7 @@ const withoutCurrencyMark = ({
 /** The page of `entry` to who may do `actions`; the answer to later reads can be changed. */
 const renderEntry = async (
   entry: IJournalEntryDetail = importedDraftDetailFixture,
-  actions = [EPermissionAction.View, EPermissionAction.Update],
+  actions: EPermissionAction[] = [EPermissionAction.View, EPermissionAction.Update],
 ) => {
   const read = { entry };
   server.use(http.get('*/journal-entries/:id', () => HttpResponse.json(read.entry)));

@@ -40,7 +40,7 @@ describe('formatEntryImportMark', () => {
     fileName?: string | null,
   ) => formatEntryImportMark(t, { rowNo: 5, code, params, fileName }, 'Mindra');
 
-  it.each([
+  it.each<Pick<TEntryImportMark, 'code' | 'params'> & { sentence: string }>([
     {
       code: EEntryImportMarkCode.VoucherTypeUnusable,
       params: { name: 'Phiếu tạm' },

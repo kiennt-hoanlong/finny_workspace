@@ -61,7 +61,7 @@ const renderPage = (id: string, searchParams = '') =>
 /** The page of an import as someone who may see it and take files in sees it, once it is read. */
 const renderImport = async (
   id = 'ei-2025-07',
-  actions = [EPermissionAction.View, EPermissionAction.Create],
+  actions: EPermissionAction[] = [EPermissionAction.View, EPermissionAction.Create],
 ) => {
   signInWith(cells(...actions), mindraFixture);
   const view = renderPage(id);

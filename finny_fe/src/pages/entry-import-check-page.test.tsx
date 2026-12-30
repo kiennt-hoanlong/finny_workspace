@@ -53,7 +53,9 @@ const renderPage = () =>
   );
 
 /** The page as someone who may take files in sees it, once the file is checked. */
-const renderCheck = async (actions = [EPermissionAction.View, EPermissionAction.Create]) => {
+const renderCheck = async (
+  actions: EPermissionAction[] = [EPermissionAction.View, EPermissionAction.Create],
+) => {
   signInWith(cells(...actions), mindraFixture);
   const view = renderPage();
   await screen.findByRole('heading', { level: 1, name: 'so-nhat-ky-chung-07-2025.xlsx' });
