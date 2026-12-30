@@ -603,6 +603,114 @@ describe('Entry imports: taking a whole import back (e2e)', () => {
     });
   });
 
+  describe('its entries taken away one by one (1307-q2)', () => {
+    const cancelAlone = async ({ id }: IJournalEntryDetail, reason: string): Promise<void> => {
+      const { version } = await readEntry(id);
+      const reply = await corrections.cancel(id, { version, reason });
+      if (reply.status !== 200) throw new Error(`the cancellation answered ${reply.status}`);
+    };
+
+    it('cancel the import with the last of them, for its reason', async () => {
+      const { id } = await makeEntryImport(api, [PC00001, SALE]);
+      await postImport(id);
+      const [payment, sale] = await readEntries(id);
+      if (!payment || !sale) throw new Error('the import has two entries');
+
+      await cancelAlone(payment, 'Trùng phiếu chi');
+      expect(await readImport(id)).toMatchObject({
+        status: EEntryImportStatus.Posted,
+        cancelledAt: null,
+      });
+      await cancelAlone(sale, 'Trùng hóa đơn');
+
+      expect(await readImport(id)).toMatchObject({
+        status: EEntryImportStatus.Cancelled,
+        cancelledBy: { id: books.accountant.userId },
+        cancelReason: 'Trùng hóa đơn',
+        version: 2,
+      });
+      expect((await readAudit(EAuditAction.Cancel)).at(-1)).toMatchObject({
+        objectType: EAuditObjectType.EntryImport,
+        objectId: id,
+        after: { cancelledEntryCount: 1, deletedDraftCount: 0 },
+      });
+      expect((await cancelAsShown(id)).code).toBe(EApiErrorCode.EntryImportStale);
+      await expectSoundBooks();
+    });
+
+    it('leave it posted while one of them is reversed, which may come back', async () => {
+      const { id } = await makeEntryImport(api, [PC00001, SALE]);
+      await postImport(id);
+      const [payment, sale] = await readEntries(id);
+      if (!payment || !sale) throw new Error('the import has two entries');
+
+      await reverseEntry(payment);
+      await cancelAlone(sale, 'Trùng hóa đơn');
+
+      expect(await readImport(id)).toMatchObject({ status: EEntryImportStatus.Posted });
+      expect(cancelledOf(await cancelAsShown(id)).cancelledCount).toBe(0);
+    });
+
+    it('leave it posted in part while a draft is left, and cancel it with that draft', async () => {
+      const { id } = await makeEntryImport(api, [PC00001, RENT]);
+      await postImport(id);
+      const [payment, rent] = await readEntries(id);
+      if (!payment || !rent) throw new Error('the import has two entries');
+
+      await cancelAlone(payment, 'Trùng phiếu chi');
+      expect((await readImport(id)).status).toBe(EEntryImportStatus.PartlyPosted);
+      expect((await journal.remove(rent.id, rent.version)).status).toBe(204);
+
+      expect(await readImport(id)).toMatchObject({
+        status: EEntryImportStatus.Cancelled,
+        entryCount: 1,
+        cancelReason: null,
+      });
+    });
+
+    it('leave it to "Hủy lần nhập" to take its rows out of a draft that was there', async () => {
+      const typed = await typePayment(app, books);
+      const { id } = await makeEntryImport(api, [PC00001, SALE], into(typed));
+      await postImport(id);
+
+      await cancelAlone(await entryOfFile(id, 0), 'Trùng hóa đơn');
+
+      expect((await readImport(id)).status).toBe(EEntryImportStatus.Posted);
+      expect(cancelledOf(await cancelAsShown(id)).cancelledCount).toBe(0);
+      expect(await readEntry(typed.id)).toMatchObject({ totalAmount: 5_000_000 });
+    });
+
+    it('leave an import nothing of which was posted a draft one, with none left too', async () => {
+      const { id } = await makeEntryImport(api, [PC00001]);
+      const draft = await entryOfFile(id, 0);
+
+      await journal.remove(draft.id, draft.version);
+
+      expect(await readImport(id)).toMatchObject({ status: EEntryImportStatus.Draft, version: 0 });
+    });
+
+    it('cancel it once when the last two are taken at once', async () => {
+      const { id } = await makeEntryImport(api, [PC00001, RENT]);
+      await postImport(id);
+      const [payment, rent] = await readEntries(id);
+      if (!payment || !rent) throw new Error('the import has two entries');
+      const { version } = await readEntry(payment.id);
+
+      const [cancellation, deletion] = await runInOrder(
+        app,
+        (tx) => tx.$queryRaw`SELECT "id" FROM "entry_imports" WHERE "id" = ${id} FOR UPDATE`,
+        () => corrections.cancel(payment.id, { version, reason: REASON }),
+        () => journal.remove(rent.id, rent.version),
+      );
+
+      expect([cancellation.status, deletion.status]).toEqual([200, 204]);
+      expect(await readImport(id)).toMatchObject({
+        status: EEntryImportStatus.Cancelled,
+        version: 2,
+      });
+    });
+  });
+
   describe('two people at once (5c)', () => {
     /** The row of the import, which whatever is done to a whole one waits for. */
     const hold = (id: string) => (tx: Prisma.TransactionClient) =>
