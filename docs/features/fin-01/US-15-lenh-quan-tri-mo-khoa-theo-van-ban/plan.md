@@ -37,7 +37,7 @@ Người dùng quyết ngày 2026-12-25: làm theo đề xuất, không tạo is
 
 ## Giới hạn đã biết
 
-- Email mật khẩu tạm gửi lỗi sau khi lệnh đã lưu: số văn bản đã dùng nên không chạy lại cùng số được. Còn quản trị viên đang hoạt động thì người đó bấm Cấp mật khẩu tạm; không còn ai thì cần văn bản mới và phải chờ việc "cấp lại mật khẩu tạm" của lệnh (chưa làm). Ghi ở `docs/operations.md` mục 14.
+- Email mật khẩu tạm gửi lỗi sau khi lệnh đã lưu: số văn bản đã dùng nên không chạy lại cùng số được. Còn quản trị viên đang hoạt động thì người đó bấm Cấp mật khẩu tạm; không còn ai thì cần văn bản mới và phải chờ việc "cấp lại mật khẩu tạm" của lệnh (chưa làm). Ghi ở `docs/operations.md` mục 14. Đã gỡ ngày 2026-12-30 ở US-18: không còn ai thì chạy `--job reissue-password` với văn bản mới.
 - Lệnh so mã pháp nhân đúng từng chữ (phân biệt chữ hoa, chữ thường) như khi lưu ở danh mục Pháp nhân; gõ `mdr` thì dừng với câu "Pháp nhân mdr không có trong hệ thống".
 
 ## Khác với bảng việc ở trên khi làm
@@ -50,4 +50,4 @@ Người dùng quyết ngày 2026-12-25: làm theo đề xuất, không tạo is
 
 ## Để lại sau
 
-- Khi thêm việc thứ hai của lệnh: tách phần soạn câu kết quả (`composeUnlockReport`, `IUnlockOutcome`) theo từng việc, hiện `AdminCommandService` và phần chạy lệnh dùng thẳng kiểu của việc mở khóa.
+- Khi thêm việc thứ hai của lệnh: tách phần soạn câu kết quả (`composeUnlockReport`, `IUnlockOutcome`) theo từng việc, hiện `AdminCommandService` và phần chạy lệnh dùng thẳng kiểu của việc mở khóa. Đã làm ở US-18 (2026-12-30): mỗi việc trả câu của mình, phần chung dùng `composeAdminCommandReport`.
