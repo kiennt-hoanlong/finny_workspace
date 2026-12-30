@@ -191,6 +191,13 @@ describe('Payroll imports (e2e)', () => {
       });
       expect(await bench.readImport(draft.id)).toMatchObject({
         columnTotals: { salary: 47_000_000, netPay: 43_945_000, unionFee: 940_000 },
+        entryTotals: {
+          salary: 47_000_000,
+          allowance: 2_000_000,
+          employeeInsurance: 4_935_000,
+          personalIncomeTax: 120_000,
+          netPay: 43_945_000,
+        },
         skipped: [],
         marks: [],
         postedBy: { id: books.accountant.userId },
@@ -1200,6 +1207,7 @@ describe('Payroll imports (e2e)', () => {
         employeeCount: 2,
         totalAmount: null,
         columnTotals: null,
+        entryTotals: null,
         payrollMasked: true,
         // 1a: who was left out and why, without the amounts.
         skipped: [

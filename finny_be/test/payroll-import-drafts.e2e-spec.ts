@@ -465,6 +465,15 @@ describe('The drafts of a payroll import (e2e)', () => {
         entryCount: 2,
         draftCount: 2,
         totalAmount: 28_920_000 + 16_080_000,
+        // The file keeps its totals; the entries left come to less.
+        columnTotals: { salary: 47_000_000, netPay: 43_945_000 },
+        entryTotals: {
+          salary: 32_000_000,
+          allowance: 2_000_000,
+          employeeInsurance: 3_360_000,
+          personalIncomeTax: 120_000,
+          netPay: 30_520_000,
+        },
       });
       const { JournalEntry } = EAuditObjectType;
       expect(await bench.auditsOf(JournalEntry, EAuditAction.Delete)).toEqual([
@@ -662,6 +671,8 @@ describe('The drafts of a payroll import (e2e)', () => {
         skippedCount: 1,
         skipped: [{ ...left, reasons: [{ code: EmployeeResigned }] }],
         marks: [],
+        // Not kept by employee, but every entry of the file is still there.
+        entryTotals: { salary: 20_000_000, allowance: 2_000_000, netPay: 19_780_000 },
       });
       expect(await bench.entriesOf(id)).toMatchObject([
         {

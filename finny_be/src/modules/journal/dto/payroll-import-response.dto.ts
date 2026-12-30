@@ -5,6 +5,7 @@ import {
   EPayrollImportStatus,
   IPayrollImport,
   IPayrollImportDetail,
+  IPayrollImportEntryAmounts,
   IPayrollImportMark,
   IPayrollImportSkippedEmployee,
   IPayrollImportSkipReason,
@@ -130,6 +131,15 @@ export class PayrollImportDetailResponseDto
     description: 'By column of the file; `null` when the pay is masked',
   })
   columnTotals!: TPayrollColumnTotals | null;
+
+  @ApiProperty({
+    type: 'object',
+    nullable: true,
+    additionalProperties: { type: 'number' },
+    example: { salary: 0, allowance: 0, employeeInsurance: 0, personalIncomeTax: 0, netPay: 0 },
+    description: 'Over the entries still in the import; `null` when the pay is masked',
+  })
+  entryTotals!: IPayrollImportEntryAmounts | null;
 
   @ApiProperty({ type: [PayrollImportSkippedEmployeeDto] })
   skipped!: PayrollImportSkippedEmployeeDto[];

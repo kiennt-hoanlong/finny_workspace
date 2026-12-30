@@ -236,8 +236,13 @@ export interface IPayrollImport {
 
 /** `GET /payroll-imports/:id`. Its entries are a list of their own, by page. */
 export interface IPayrollImportDetail extends IPayrollImport {
-  /** `null` when `payrollMasked`. */
+  /** Of the employees taken in, as the file has them. `null` when `payrollMasked`. */
   columnTotals: TPayrollColumnTotals | null;
+  /**
+   * "Tổng" under the entries: the same columns over the entries still in the import. `null` when
+   * `payrollMasked`, and for an import made before v0.4.0 that lost a draft since.
+   */
+  entryTotals: IPayrollImportEntryAmounts | null;
   /** By row of the file. */
   skipped: IPayrollImportSkippedEmployee[];
   /** By row of the file, as the drafts are now. */

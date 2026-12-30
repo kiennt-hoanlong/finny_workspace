@@ -16,6 +16,7 @@ import {
   IPayrollImport,
   IPayrollImportDetail,
   IPayrollImportEntry,
+  IPayrollImportEntryAmounts,
   IPayrollImportErrorRows,
   IPayrollImportMark,
   IPayrollImportSkipReason,
@@ -80,8 +81,17 @@ const markSchema = z.strictObject({
   canDismiss: z.boolean(),
 }) satisfies z.ZodType<IPayrollImportMark>;
 
+const entryAmountsSchema = z.strictObject({
+  salary: amountSchema.nullable(),
+  allowance: amountSchema.nullable(),
+  employeeInsurance: amountSchema,
+  personalIncomeTax: amountSchema,
+  netPay: amountSchema,
+}) satisfies z.ZodType<IPayrollImportEntryAmounts>;
+
 export const payrollImportDetailSchema = payrollImportSchema.extend({
   columnTotals: z.record(z.enum(PAYROLL_IMPORT_AMOUNT_COLUMNS), z.number().int()).nullable(),
+  entryTotals: entryAmountsSchema.nullable(),
   skipped: z.array(
     z.strictObject({
       lineNo: z.number().int().positive(),
@@ -106,15 +116,7 @@ export const payrollImportEntrySchema = z.strictObject({
   status: z.enum(EJournalEntryStatus),
   employee: codedRefSchema.nullable(),
   description: z.string().nullable(),
-  amounts: z
-    .strictObject({
-      salary: amountSchema.nullable(),
-      allowance: amountSchema.nullable(),
-      employeeInsurance: amountSchema,
-      personalIncomeTax: amountSchema,
-      netPay: amountSchema,
-    })
-    .nullable(),
+  amounts: entryAmountsSchema.nullable(),
   totalAmount: z.number().int().positive().nullable(),
   payrollMasked: z.boolean(),
 }) satisfies z.ZodType<IPayrollImportEntry>;

@@ -9,6 +9,7 @@ import {
   IPayrollImportMark,
   IPayrollImportSkippedEmployee,
   PAYROLL_IMPORT_AMOUNT_COLUMNS,
+  TPayrollColumnTotals,
 } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -16,6 +17,7 @@ import { fromDateColumn } from '../../database/date-column';
 import { IEntryViewOptions } from './journal-entry.view';
 import { maskEntryDescription } from './journal-payroll.rules';
 import { readBookedAmounts } from './payroll-import-entry.rules';
+import { sumPayrollColumns } from './payroll-import-row.rules';
 
 const USER_REF = { select: { id: true, name: true } } as const;
 
@@ -81,6 +83,15 @@ export interface IPayrollEntryTotals {
   draftCount: number;
   /** In debits. */
   totalAmount: number;
+}
+
+/** What the page of an import shows beyond the import itself. */
+export interface IPayrollDetailParts {
+  totals: IPayrollEntryTotals;
+  /** With the employees named. */
+  marks: IPayrollImportMark[];
+  /** The rows of the file whose entry is still in the import. */
+  entryRows: { amounts: Prisma.JsonValue }[];
 }
 
 /** The JSON columns, as the import wrote them. */
@@ -151,17 +162,47 @@ export const toPayrollImport = (
   version: row.version,
 });
 
-/** `marks`: with the employees named. */
+/** The columns of the entry table, out of those of the file. */
+const toEntryColumns = (amounts: TPayrollColumnTotals): IPayrollImportEntryAmounts => ({
+  salary: amounts.salary,
+  allowance: amounts.allowance,
+  employeeInsurance:
+    amounts.employeeSocialInsurance +
+    amounts.employeeHealthInsurance +
+    amounts.employeeUnemploymentInsurance,
+  personalIncomeTax: amounts.personalIncomeTax,
+  netPay: amounts.netPay,
+});
+
+const sumEntryRows = (
+  row: TDetailRow,
+  { totals, entryRows }: IPayrollDetailParts,
+): IPayrollImportEntryAmounts | null => {
+  if (entryRows.length > 0) {
+    return toEntryColumns(
+      sumPayrollColumns(
+        entryRows.map(({ amounts }) => ({ amounts: columnTotalsSchema.parse(amounts) })),
+      ),
+    );
+  }
+  // Made before v0.4.0, it kept no row: the file says as much until one of its drafts is deleted.
+  return totals.entryCount === row.employeeCount
+    ? toEntryColumns(columnTotalsSchema.parse(row.columnTotals))
+    : null;
+};
+
 export const toPayrollImportDetail = (
   row: TDetailRow,
-  { totals, marks }: { totals: IPayrollEntryTotals; marks: IPayrollImportMark[] },
+  parts: IPayrollDetailParts,
   options: IEntryViewOptions,
 ): IPayrollImportDetail => {
   const { canSeePayroll } = options;
+  const { totals, marks } = parts;
   const skipped = readSkippedRows(row);
   return {
     ...toPayrollImport(row, totals, options),
     columnTotals: canSeePayroll ? columnTotalsSchema.parse(row.columnTotals) : null,
+    entryTotals: canSeePayroll ? sumEntryRows(row, parts) : null,
     skipped: canSeePayroll ? skipped : skipped.map(maskSkippedRow),
     // QT-59 d: a mark leads to its draft, which is one person's pay.
     marks: canSeePayroll ? marks : marks.map((mark) => ({ ...mark, employeeCode: null })),
@@ -173,28 +214,16 @@ export const toPayrollImportDetail = (
   };
 };
 
-const toEntryAmounts = ({ payrollImportRow, lines }: TEntryRow): IPayrollImportEntryAmounts => {
-  if (payrollImportRow === null) {
-    return readBookedAmounts(
-      lines.map(({ account, debit, credit }) => ({
-        accountCode: account.code,
-        debit: debit.toNumber(),
-        credit: credit.toNumber(),
-      })),
-    );
-  }
-  const amounts = columnTotalsSchema.parse(payrollImportRow.amounts);
-  return {
-    salary: amounts.salary,
-    allowance: amounts.allowance,
-    employeeInsurance:
-      amounts.employeeSocialInsurance +
-      amounts.employeeHealthInsurance +
-      amounts.employeeUnemploymentInsurance,
-    personalIncomeTax: amounts.personalIncomeTax,
-    netPay: amounts.netPay,
-  };
-};
+const toEntryAmounts = ({ payrollImportRow, lines }: TEntryRow): IPayrollImportEntryAmounts =>
+  payrollImportRow === null
+    ? readBookedAmounts(
+        lines.map(({ account, debit, credit }) => ({
+          accountCode: account.code,
+          debit: debit.toNumber(),
+          credit: credit.toNumber(),
+        })),
+      )
+    : toEntryColumns(columnTotalsSchema.parse(payrollImportRow.amounts));
 
 /** QT-59 d: an entry is one person's pay, so who it is of goes with how much. */
 export const toPayrollImportEntry = (
