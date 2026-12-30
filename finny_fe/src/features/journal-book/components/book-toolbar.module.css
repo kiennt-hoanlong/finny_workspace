@@ -69,14 +69,11 @@
   }
 }
 
-/* The panel of "Bộ lọc khác", in the look of the other filter panels (partner "Ngày tạo"). With more
-   boxes than the screen has room for, it scrolls. */
+/* The panel of "Bộ lọc khác", in the look of the other filter panels (partner "Ngày tạo"). */
 .morePanel {
   display: flex;
   flex-direction: column;
   gap: var(--mindra-space-3);
   width: 20rem;
-  max-height: calc(var(--popup-available-height, 100vh) - var(--mindra-space-2));
   padding: var(--mindra-space-3);
-  overflow-y: auto;
 }

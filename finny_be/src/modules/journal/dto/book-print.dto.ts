@@ -110,6 +110,9 @@ export class GeneralJournalPrintResponseDto
   @ApiProperty({ description: 'A period of these days is not locked' })
   hasOpenPeriod!: boolean;
 
+  @ApiProperty({ description: 'The person asked for does not narrow the pay hidden in it' })
+  includesHiddenPay!: boolean;
+
   @ApiProperty({ type: [GeneralJournalPrintLineResponseDto] })
   lines!: GeneralJournalPrintLineResponseDto[];
 

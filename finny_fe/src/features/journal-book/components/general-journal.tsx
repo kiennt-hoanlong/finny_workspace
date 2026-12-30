@@ -81,6 +81,9 @@ export const GeneralJournal = ({ loading, forbidden, renderError }: IGeneralJour
           </h2>
           <p className={cn(styles.summary, 'mindra-text-xs-regular')}>{summary}</p>
         </div>
+        {meta.includesHiddenPay ? (
+          <p className={cn(styles.notice, 'mindra-text-xs-semibold')}>{t('includesHiddenPay')}</p>
+        ) : null}
         {items.length > 0 ? (
           <>
             <GeneralJournalTable

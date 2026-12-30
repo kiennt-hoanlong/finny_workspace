@@ -7,6 +7,7 @@
     "company": "Pháp nhân: {{company}}",
     "companyScope": "Pháp nhân: {{company}}, {{scope}}"
   },
+  "includesHiddenPay": "Gồm dòng lương đã ẩn của mọi nhân viên",
   "tabs": {
     "label": "Sổ sách",
     "journal": "Nhật ký chung",

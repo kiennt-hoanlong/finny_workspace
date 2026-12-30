@@ -56,7 +56,9 @@ export interface IGeneralJournalPrintFilters {
 }
 
 export interface IGeneralJournalPrint
-  extends IBookPrintHead, Pick<IGeneralJournalMeta, 'range' | 'totalDebit' | 'totalCredit'> {
+  extends
+    IBookPrintHead,
+    Pick<IGeneralJournalMeta, 'range' | 'totalDebit' | 'totalCredit' | 'includesHiddenPay'> {
   filters: IGeneralJournalPrintFilters;
   /** A period of these days is open: the print says that its figures may still change. */
   hasOpenPeriod: boolean;

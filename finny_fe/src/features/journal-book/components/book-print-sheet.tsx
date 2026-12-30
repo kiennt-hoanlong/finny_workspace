@@ -40,8 +40,8 @@ interface IBookPrintSheetProps {
   title: string;
   /** Under the title: what the rows are. */
   scope: string;
-  /** Above the table: what the reader must know of the figures. */
-  notice?: string;
+  /** Above the table, a line each: what the reader must know of the figures. */
+  notices?: readonly string[];
   orientation: 'portrait' | 'landscape';
   /** Who signs, from left to right: the three of a book when left out. */
   signers?: readonly TPrintSigner[];
@@ -62,7 +62,7 @@ export const BookPrintSheet = ({
   stamp,
   title,
   scope,
-  notice,
+  notices = [],
   orientation,
   signers = BOOK_SIGNERS,
   children,
@@ -89,7 +89,11 @@ export const BookPrintSheet = ({
       {stamp ? <p className={cn(styles.stamp, 'mindra-text-sm-semibold')}>{stamp}</p> : null}
       <h1 className={cn(styles.title, 'mindra-text-lg-semibold')}>{title}</h1>
       <p className={styles.scope}>{scope}</p>
-      {notice ? <p className={cn(styles.notice, 'mindra-text-xs-semibold')}>{notice}</p> : null}
+      {notices.map((notice) => (
+        <p key={notice} className={cn(styles.notice, 'mindra-text-xs-semibold')}>
+          {notice}
+        </p>
+      ))}
       {children}
       <div className={styles.signatures}>
         {signers.map((signer) => (

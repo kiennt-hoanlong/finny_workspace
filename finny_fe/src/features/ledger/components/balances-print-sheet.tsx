@@ -60,7 +60,7 @@ export const BalancesPrintSheet = ({
     <BookPrintSheet
       head={print}
       mark={mark}
-      notice={print.hasOpenPeriod ? t('journalBook:print.journal.openPeriod') : undefined}
+      notices={print.hasOpenPeriod ? [t('journalBook:print.journal.openPeriod')] : []}
       onDone={onDone}
       orientation="landscape"
       title={title}

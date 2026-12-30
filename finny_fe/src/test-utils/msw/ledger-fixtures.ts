@@ -173,6 +173,7 @@ export const accountLedgerFixture: IAccountLedger = {
   totalDebit: 25_000_000,
   totalCredit: 35_200_000,
   closingBalance: credit(130_200_000),
+  includesHiddenPay: false,
 };
 
 /**
@@ -191,6 +192,7 @@ export const subLedgerFixture: IAccountLedger = {
   lineCount: 2,
   totalDebit: 0,
   closingBalance: credit(35_200_000),
+  includesHiddenPay: false,
 };
 
 /** Design 4.7 "Sổ cái không phát sinh" (UC 4.7, 3a): no line, and the two balances still show. */
@@ -205,6 +207,7 @@ export const emptyAccountLedgerFixture: IAccountLedger = {
   totalDebit: 0,
   totalCredit: 0,
   closingBalance: debit(300_000_000),
+  includesHiddenPay: false,
 };
 
 /** The cash ledger of the whole period: what the 111 row of the trial balance opens. */
@@ -222,6 +225,7 @@ export const cashLedgerFixture: IAccountLedger = {
   totalDebit: 4_000_000,
   totalCredit: 4_000_000,
   closingBalance: debit(50_000_000),
+  includesHiddenPay: false,
 };
 
 /**
@@ -242,6 +246,7 @@ export const midPeriodAccountLedgerFixture: IAccountLedger = {
   lineCount: 1,
   totalDebit: 0,
   closingBalance: debit(46_000_000),
+  includesHiddenPay: false,
 };
 
 /** Design 4.9-06: 07/2025, the first period of the company. Nothing comes before: it opens at 0. */
@@ -264,6 +269,7 @@ export const firstPeriodAccountLedgerFixture: IAccountLedger = {
   totalDebit: 20_000_000,
   totalCredit: 0,
   closingBalance: debit(20_000_000),
+  includesHiddenPay: false,
 };
 
 const march = period('2027-03-01', '2027-03-31', { from: '2027-02-01', to: '2027-02-28' });
@@ -292,6 +298,7 @@ export const maskedPayrollLedgerFixture: IAccountLedger = {
   totalDebit: 0,
   totalCredit: 420_000_000,
   closingBalance: credit(420_000_000),
+  includesHiddenPay: false,
 };
 
 /** Every ledger the default handler of 5.1 knows; the first of an account is its default. */

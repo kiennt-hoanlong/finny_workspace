@@ -300,6 +300,7 @@ describe('GeneralLedgerPage', () => {
 
     expect(await rowOf('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
     expect(cellsOf(await rowOf('Số dư cuối kỳ')).at(-1)).toBe('130.200.000 Có');
+    expect(screen.getByRole('button', { name: 'In' })).toBeEnabled();
   });
 
   it('asks for fewer days when they hold too many lines (A2)', async () => {
@@ -310,6 +311,7 @@ describe('GeneralLedgerPage', () => {
       screen.getByText('Sổ của khoảng ngày này có hơn 2.000 dòng. Hãy thu hẹp khoảng ngày.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'In' })).toBeDisabled();
   });
 
   it('says so when the company has no such account', async () => {

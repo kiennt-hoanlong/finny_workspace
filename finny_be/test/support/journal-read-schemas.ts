@@ -145,6 +145,7 @@ export const generalJournalMetaSchema = pageMetaSchema.extend({
   range: z.strictObject({ from: daySchema, to: daySchema }),
   totalDebit: z.number().int(),
   totalCredit: z.number().int(),
+  includesHiddenPay: z.boolean(),
   needsMisaReexportCount: z.number().int().nonnegative(),
   companyHasEntries: z.boolean(),
   canExportMisa: z.boolean(),
@@ -198,6 +199,7 @@ export const generalJournalPrintSchema = z.strictObject({
   ),
   totalDebit: z.number().int(),
   totalCredit: z.number().int(),
+  includesHiddenPay: z.boolean(),
 }) satisfies z.ZodType<IGeneralJournalPrint>;
 
 export const journalEntryPrintSchema = z.strictObject({

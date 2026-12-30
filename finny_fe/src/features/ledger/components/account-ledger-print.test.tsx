@@ -1,4 +1,9 @@
-import { EBooksVersion, ELedgerPartnerCode, ELedgerPartnerScope } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EBooksVersion,
+  ELedgerPartnerCode,
+  ELedgerPartnerScope,
+} from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -24,6 +29,7 @@ import type { ComponentProps } from 'react';
 const DAYS = { from: '2027-01-01', to: '2027-01-31' };
 const PAYABLES = { accountId: 'acc-331', ...DAYS };
 const SONG_HONG = { id: 'pt-150', code: 'DT00150', name: 'Công ty TNHH Sông Hồng' };
+const AN = { id: 'emp-12', code: 'NV0012', name: 'Nguyễn Văn An' };
 
 /** Answers each print with `print`, and keeps the query it was asked with. */
 const answerWith = (print: IAccountLedgerPrint): Record<string, string>[] => {
@@ -232,6 +238,31 @@ describe('AccountLedgerPrintButton (UC 4.7 bước 7)', () => {
     const table = await pressPrint();
 
     expect(rowsOf(table)[2]?.[2]).toBe('Nhân viên (đã ẩn)');
+  });
+
+  it('says above its lines that the hidden pay of every employee is among them (QT-59 d)', async () => {
+    const everyone = { ...maskedPayrollLedgerFixture, includesHiddenPay: true };
+    answerWith(makeAccountLedgerPrint(everyone, { employee: AN }));
+    renderButton({ kind: 'sub', request: { ...PAYABLES, employeeId: AN.id } });
+    await pressPrint();
+
+    const notice = screen.getByText('Gồm dòng lương đã ẩn của mọi nhân viên');
+    expect(notice.nextElementSibling).toHaveTextContent('Kỳ chưa khóa, số liệu còn thay đổi');
+  });
+
+  it('says what to narrow when the ledger has too many lines to print', async () => {
+    server.use(
+      http.post('*/ledger/accounts/:accountId/prints', () =>
+        HttpResponse.json({ code: EApiErrorCode.LedgerRangeTooWide }, { status: 422 }),
+      ),
+    );
+    renderButton();
+    await userEvent.click(await screen.findByRole('button', { name: 'In' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Sổ của khoảng ngày này có hơn 2.000 dòng. Hãy thu hẹp khoảng ngày.',
+    );
+    expect(window.print).not.toHaveBeenCalled();
   });
 
   it('waits for an account to print', async () => {

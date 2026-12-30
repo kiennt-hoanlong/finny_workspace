@@ -75,6 +75,7 @@ export const accountLedgerSchema = z.strictObject({
   totalDebit: dongSchema,
   totalCredit: dongSchema,
   closingBalance: sidedAmountSchema.nullable(),
+  includesHiddenPay: z.boolean(),
 }) satisfies z.ZodType<IAccountLedger>;
 
 export const accountLedgerPrintSchema = z.strictObject({

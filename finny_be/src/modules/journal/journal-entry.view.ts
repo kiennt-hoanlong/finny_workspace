@@ -210,8 +210,9 @@ const toLine = (line: TLineViewRow, status: EJournalEntryStatus): IJournalEntryL
 /**
  * QT-59 d, D-13, through `maskPayrollLines` as every reading route: a reader who may not see pay
  * gets one line per account and side of the pay lines, standing at the first of them, without its
- * employee, its description and the dimensions the lines it adds up may not share. The lines of a
- * revision snapshot (route 3.6) go through it too.
+ * employee, its description, the dimensions the lines it adds up may not share, and its amount in a
+ * foreign currency with its rate, which are of that one line. The lines of a revision snapshot
+ * (route 3.6) go through it too.
  */
 export const maskEntryLines = (
   entry: { id: string } & IPayOrigin,
@@ -248,6 +249,11 @@ export const maskEntryLines = (
         expenseItem: null,
         project: null,
         projectItem: null,
+        foreignAmount: null,
+        lineExchangeRate: null,
+        rateType: null,
+        suggestedBookRate: null,
+        rateOverrideReason: null,
         description: null,
         isDeductible: null,
         payrollMasked: true,

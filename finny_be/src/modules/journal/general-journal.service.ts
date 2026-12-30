@@ -60,6 +60,8 @@ export interface IWholeJournal {
   lines: IGeneralJournalLine[];
   totalDebit: number;
   totalCredit: number;
+  /** As in `IGeneralJournalMeta`. */
+  includesHiddenPay: boolean;
 }
 
 /**
@@ -115,7 +117,15 @@ interface ITotalsRow {
   total: number;
   totalDebit: Prisma.Decimal;
   totalCredit: Prisma.Decimal;
+  /** Some rows are pay lines the caller may not see, whoever they are of. */
+  holdsHiddenPay: boolean;
 }
+
+/** The filter by employee leaves those rows in (`rowsSql`): what it keeps is then not of one person. */
+const includesHiddenPay = (
+  { employeeId }: TGeneralJournalPrintInput,
+  total: ITotalsRow | undefined,
+): boolean => employeeId !== undefined && total?.holdsHiddenPay === true;
 
 const { PayrollImport, Manual } = EJournalEntryOrigin;
 
@@ -266,6 +276,7 @@ export class GeneralJournalService {
         range,
         totalDebit: total?.totalDebit.toNumber() ?? 0,
         totalCredit: total?.totalCredit.toNumber() ?? 0,
+        includesHiddenPay: includesHiddenPay(query, total),
         needsMisaReexportCount,
         companyHasEntries: onBookEntry !== null,
         canExportMisa: canExportMisa(access),
@@ -306,6 +317,7 @@ export class GeneralJournalService {
       lines: await this.toLines(rows, isOfMisaVersion(query)),
       totalDebit: total?.totalDebit.toNumber() ?? 0,
       totalCredit: total?.totalCredit.toNumber() ?? 0,
+      includesHiddenPay: includesHiddenPay(query, total),
     };
   }
 
@@ -375,7 +387,8 @@ export class GeneralJournalService {
   private selectTotals(scope: IJournalScope): Prisma.PrismaPromise<ITotalsRow[]> {
     return this.prisma.$queryRaw<ITotalsRow[]>`${rowsSql(scope)}
       SELECT COUNT(*)::int AS "total", COALESCE(SUM("debit"), 0) AS "totalDebit",
-        COALESCE(SUM("credit"), 0) AS "totalCredit"
+        COALESCE(SUM("credit"), 0) AS "totalCredit",
+        COALESCE(BOOL_OR("payrollMasked"), false) AS "holdsHiddenPay"
       FROM "rows"`;
   }
 

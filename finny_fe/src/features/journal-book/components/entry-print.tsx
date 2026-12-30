@@ -36,11 +36,20 @@ const getStatusText = (entry: IJournalEntryDetail, t: TFunction<'journalBook'>):
   return t('print.entry.statusValue.reversed', { reversal });
 };
 
-/** "Thông tin chung" as the paper writes it: one line for each, but for a person and their moment. */
-const getFacts = (entry: IJournalEntryDetail, t: TFunction<'journalBook'>): string[] => {
+/**
+ * "Thông tin chung" as the paper writes it: one line for each, but for a person and their moment. An
+ * entry edited in the MISA version stays on the books there when its original is cancelled (UC 4.20):
+ * the paper then says so of "Version gốc", as its page does.
+ */
+const getFacts = (
+  entry: IJournalEntryDetail,
+  version: EBooksVersion,
+  t: TFunction<'journalBook'>,
+): string[] => {
   const say = (label: string, value: string | null | undefined): string =>
     t('print.entry.fact', { label, value: value ?? t('print.entry.none') });
-  const statusText = getStatusText(entry, t);
+  const isOriginalCancelled = version === EBooksVersion.Misa && entry.status === Cancelled;
+  const statusText = isOriginalCancelled ? null : getStatusText(entry, t);
 
   return [
     entry.entryNumber ? say(t('journal.column.entryNumber'), entry.entryNumber) : null,
@@ -58,14 +67,13 @@ const getFacts = (entry: IJournalEntryDetail, t: TFunction<'journalBook'>): stri
           say(t('entry.info.postedAt'), formatMoment(entry.postedAt)),
         ])
       : null,
-    entry.cancelledBy
-      ? joinParts([
-          say(t('entry.info.cancelledBy'), entry.cancelledBy.name),
-          say(t('entry.info.cancelledAt'), formatMoment(entry.cancelledAt)),
-        ])
-      : null,
+    joinParts([
+      isOriginalCancelled ? say(t('version.value.ORIGINAL'), t('status.CANCELLED')) : null,
+      entry.cancelledBy ? say(t('entry.info.cancelledBy'), entry.cancelledBy.name) : null,
+      entry.cancelledBy ? say(t('entry.info.cancelledAt'), formatMoment(entry.cancelledAt)) : null,
+    ]),
     entry.cancelReason ? say(t('entry.info.cancelReason'), entry.cancelReason) : null,
-  ].filter((fact) => fact !== null);
+  ].filter((fact): fact is string => Boolean(fact));
 };
 
 /** "Số PKT-2027-00001 (số dự kiến) · Ngày 12/01/2027": what the document has of the two. */
@@ -93,7 +101,8 @@ interface IEntryPrintSheetProps {
 
 /**
  * "Phiếu kế toán" on paper (Figma 3424:601886, 3424:604307). A draft and a cancelled entry say at the
- * top that they are not on the books; the design draws the first of the two.
+ * top that they are not on the books; the design draws the first of the two. What the MISA version
+ * holds is on its books.
  */
 const EntryPrintSheet = ({ print, version, onDone }: IEntryPrintSheetProps) => {
   const { t } = useTranslation('journalBook');
@@ -111,11 +120,11 @@ const EntryPrintSheet = ({ print, version, onDone }: IEntryPrintSheetProps) => {
       orientation={isForeign(entry) ? 'landscape' : 'portrait'}
       scope={getScope(entry, version, t)}
       signers={SIGNERS}
-      stamp={stamps[entry.status]}
+      stamp={version === EBooksVersion.Misa ? undefined : stamps[entry.status]}
       title={t('print.entry.title')}
     >
       <div className={styles.facts}>
-        {getFacts(entry, t).map((fact) => (
+        {getFacts(entry, version, t).map((fact) => (
           <p key={fact}>{fact}</p>
         ))}
       </div>

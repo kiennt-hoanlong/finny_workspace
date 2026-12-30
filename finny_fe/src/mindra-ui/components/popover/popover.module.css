@@ -13,3 +13,9 @@
   color: var(--mindra-popover-foreground);
   outline: none;
 }
+
+/* No taller than the room on the side it opens (useAnchoredPosition), less a gap to the edge. */
+.scrollable {
+  max-height: calc(var(--popup-available-height, 100vh) - var(--mindra-space-2));
+  overflow-y: auto;
+}

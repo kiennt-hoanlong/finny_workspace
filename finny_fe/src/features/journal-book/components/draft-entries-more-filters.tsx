@@ -25,6 +25,7 @@ export const DraftEntriesMoreFilters = ({ year }: { year: number }) => {
 
   return (
     <Popover
+      isScrollable
       className={styles.morePanel}
       label={t('drafts.moreFilters')}
       trigger={

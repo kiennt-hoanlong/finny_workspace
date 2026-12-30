@@ -960,13 +960,16 @@ describe('Ledger books (e2e)', () => {
           misa: null,
         },
       ]);
-      // Naming one of them, or their department, leaves the very same ledger.
+      // Naming one of them, or their department, leaves the very same ledger, which then says so.
       for (const filter of [
         `employeeId=${an.id}`,
         `employeeId=${binh.id}`,
         `employeeId=${an.id}&q=${encodeURIComponent(entry.entryNumber ?? '')}`,
       ]) {
-        expect(await readLedger(payable.id, `${JANUARY}&${filter}`, viewer)).toEqual(all);
+        expect(await readLedger(payable.id, `${JANUARY}&${filter}`, viewer)).toEqual({
+          ...all,
+          includesHiddenPay: true,
+        });
       }
       const byDepartment = await readLedger(
         payable.id,
@@ -1042,6 +1045,28 @@ describe('Ledger books (e2e)', () => {
       expect(row && inMillions(row)).toEqual([0, 0, 33, 50, 3, 20]);
     });
 
+    it('is said to be of every employee, whatever person or team is asked for', async () => {
+      const { payable, an, binh } = await postPay();
+      const { bank } = books.accounts;
+      const february = 'from=2027-02-01&to=2027-02-28';
+      const isSaid = async (accountId: string, query: string, clerk?: IClerk) =>
+        (await readLedger(accountId, query, clerk)).includesHiddenPay;
+
+      for (const { id } of [an, binh]) {
+        expect(await isSaid(payable.id, `${JANUARY}&employeeId=${id}`, viewer)).toBe(true);
+        // In February only its balances have some.
+        expect(await isSaid(payable.id, `${february}&employeeId=${id}`, viewer)).toBe(true);
+        expect(await isSaid(payable.id, `${JANUARY}&employeeId=${id}`)).toBe(false);
+      }
+      // A ledger by team has no balance, and in February no line either (4a).
+      const byTeam = `departmentId=${an.departmentId}`;
+      expect(await isSaid(payable.id, `${JANUARY}&${byTeam}`, viewer)).toBe(true);
+      expect(await isSaid(payable.id, `${february}&${byTeam}`, viewer)).toBe(false);
+      // Nobody was asked for; there is no pay on the account.
+      expect(await isSaid(payable.id, JANUARY, viewer)).toBe(false);
+      expect(await isSaid(bank.id, `${JANUARY}&employeeId=${an.id}`, viewer)).toBe(false);
+    });
+
     it('is hidden in the files too', async () => {
       const { payable, an } = await postPay();
 
@@ -1062,6 +1087,11 @@ describe('Ledger books (e2e)', () => {
         expect(rows.flat()).not.toContain(20 * MILLION);
       }
       const seen = await exportFile(`accounts/${payable.id}/export?${JANUARY}&employeeId=${an.id}`);
+      const everyone = 'Gồm dòng lương đã ẩn của mọi nhân viên';
+      expect([ledger, seen].map(({ rows }) => rows.flat().includes(everyone))).toEqual([
+        true,
+        false,
+      ]);
       expect(seen.rows).toContainEqual([
         'Nhân viên',
         'NV012 Nguyễn An',

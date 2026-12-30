@@ -75,9 +75,12 @@ export const AccountLedgerPrintButton = ({
         <BookPrintSheet
           head={ready.print}
           mark={t('journalBook:header.form', { code: LEDGER_FORM })}
-          notice={ready.print.hasOpenPeriod ? t('journalBook:print.journal.openPeriod') : undefined}
           onDone={finish}
           orientation={ledger.account.tracksForeignCurrency ? 'landscape' : 'portrait'}
+          notices={[
+            ...(ledger.includesHiddenPay ? [t('journalBook:includesHiddenPay')] : []),
+            ...(ready.print.hasOpenPeriod ? [t('journalBook:print.journal.openPeriod')] : []),
+          ]}
           scope={t('journalBook:print.journal.scope', {
             from: formatIsoAsVnDate(ledger.range.from),
             to: formatIsoAsVnDate(ledger.range.to),

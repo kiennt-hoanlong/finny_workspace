@@ -271,6 +271,30 @@ describe('What is made from a payroll entry (e2e)', () => {
       }
     });
 
+    it('names the employee to who sees pay alone on paper too: the journal, a ledger, the voucher', async () => {
+      const { id } = await make();
+      const prints: readonly (readonly [string, object])[] = [
+        ['/general-journal/prints', { from: MADE_ON, to: MADE_ON }],
+        [`/ledger/accounts/${accountOf('141').id}/prints?${THAT_DAY}`, {}],
+        [`/journal-entries/${id}/prints`, {}],
+      ];
+
+      for (const [path, body] of prints) {
+        const isNamedTo = async ({ token, companyId }: IClerk) => {
+          const reply = await app.api.post(path, { token, companyId, body });
+          expect([path, reply.status]).toEqual([path, 200]);
+          // Something of the entry is on the paper of both.
+          expect(JSON.stringify(reply.data)).toContain(id);
+          return JSON.stringify(reply.data).includes(WHOSE_PAY);
+        };
+        expect([path, await isNamedTo(viewer), await isNamedTo(books.accountant)]).toEqual([
+          path,
+          false,
+          true,
+        ]);
+      }
+    });
+
     it('is not found by the name of the employee', async () => {
       const { id } = await make();
       for (const path of inBothVersions(`/general-journal?${DAYS}&q=${WHOSE_PAY}`)) {
@@ -328,18 +352,23 @@ describe('What is made from a payroll entry (e2e)', () => {
     });
   });
 
-  it('stays in the ledger whichever employee it is asked for', async () => {
+  /** NV012, whose pay it is, then NV015. */
+  const findEmployees = () =>
+    app.prisma.employee.findMany({
+      where: { companyId: books.company.id, code: { in: [NV012.code, NV015.code] } },
+      orderBy: { code: 'asc' },
+    });
+
+  it('stays in the ledger whichever employee it is asked for, and the ledger says so', async () => {
     await reverse(payrollEntryId);
     await copy(payrollEntryId, 'PKT-C01');
-    const employees = await app.prisma.employee.findMany({
-      where: { companyId: books.company.id, code: { in: [NV012.code, NV015.code] } },
-    });
+    const employees = await findEmployees();
     expect(employees).toHaveLength(2);
 
     for (const path of inBothVersions(`/ledger/accounts/${accountOf('141').id}?${DAYS}`)) {
       for (const { id } of employees) {
         const reply = await get(`${path}&employeeId=${id}`, viewer);
-        const { lines } = accountLedgerSchema.parse(reply.data);
+        const { lines, includesHiddenPay } = accountLedgerSchema.parse(reply.data);
         expect(
           lines.map(({ debit, credit, payrollMasked }) => [debit, credit, payrollMasked]),
         ).toEqual([
@@ -347,7 +376,43 @@ describe('What is made from a payroll entry (e2e)', () => {
           [1_000_000, 0, true],
           [0, 1_000_000, true],
         ]);
+        expect(includesHiddenPay).toBe(true);
       }
+    }
+  });
+
+  it('stays in the general journal whichever employee it is asked for, which says so', async () => {
+    await reverse(payrollEntryId, 'PKT-D01', DAY_BEFORE);
+    const { id } = await copy(payrollEntryId, 'PKT-C01');
+    const employees = await findEmployees();
+
+    for (const path of inBothVersions(`/general-journal?${THAT_DAY}`)) {
+      const read = async (clerk: IClerk, filter = '') =>
+        generalJournalSchema.parse((await get(`${path}${filter}`, clerk)).body);
+      const [ofPaid, ofOther] = await Promise.all(
+        employees.map((employee) => read(viewer, `&employeeId=${employee.id}`)),
+      );
+
+      // The two answers are alike: neither tells whose pay it is.
+      expect(ofPaid).toEqual(ofOther);
+      expect(ofPaid?.data.map(({ entryId, payrollMasked }) => [entryId, payrollMasked])).toEqual([
+        [id, true],
+        [id, true],
+      ]);
+      expect(ofPaid?.meta).toMatchObject({
+        totalDebit: 1_000_000,
+        totalCredit: 1_000_000,
+        includesHiddenPay: true,
+      });
+      expect((await read(viewer)).meta.includesHiddenPay).toBe(false);
+
+      const seen = await Promise.all(
+        employees.map((employee) => read(books.accountant, `&employeeId=${employee.id}`)),
+      );
+      expect(seen.map(({ data, meta }) => [data.length, meta.includesHiddenPay])).toEqual([
+        [2, false],
+        [0, false],
+      ]);
     }
   });
 

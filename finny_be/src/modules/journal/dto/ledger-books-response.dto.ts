@@ -176,6 +176,9 @@ export class AccountLedgerResponseDto implements IAccountLedger {
 
   @ApiProperty({ type: SidedAmountResponseDto, nullable: true })
   closingBalance!: SidedAmountResponseDto | null;
+
+  @ApiProperty({ description: 'The person asked for does not narrow the pay hidden in it' })
+  includesHiddenPay!: boolean;
 }
 
 export class ForeignBalanceFiguresResponseDto implements TForeignBalanceFigures {

@@ -139,6 +139,7 @@ describe('General journal (e2e)', () => {
       range: { from: '2027-01-01', to: '2027-01-31' },
       totalDebit: 53_000_000,
       totalCredit: 53_000_000,
+      includesHiddenPay: false,
       needsMisaReexportCount: 0,
       companyHasEntries: true,
       // Exporting to MISA is a cell of FIN-02 the accountant does not hold.
