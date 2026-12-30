@@ -263,11 +263,18 @@ describe('FIN-13 UC 4.2: what the entry form chooses from', () => {
       expect(
         lookups.projects.map(({ code, subItems }) => ({
           code,
-          subItems: subItems.map((item) => item.code),
+          subItems: subItems.map((item) => [item.code, item.isDeductible]),
         })),
       ).toEqual([
         { code: 'DA-01', subItems: [] },
-        { code: 'DA-02', subItems: ['HM-01', 'HM-02'] },
+        // As their cost type, "Thuê văn phòng".
+        {
+          code: 'DA-02',
+          subItems: [
+            ['HM-01', false],
+            ['HM-02', false],
+          ],
+        },
       ]);
     });
 

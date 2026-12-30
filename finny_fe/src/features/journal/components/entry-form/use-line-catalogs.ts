@@ -4,9 +4,13 @@ import { EDepartmentStatus } from '@finny/shared';
 
 import { useDepartmentTreeQuery } from '@/features/department';
 
+import { isProjectCost } from './line-usage';
+
 import type { IAccountingLookups, ICodedRef } from '@finny/shared';
 
 import type { ILookupOption } from '@mindra-ui';
+
+import type { TEntrySideFormValues } from '../../form-schemas';
 
 /** A project of the lists, with the sub-items a line may name beside it. */
 export interface IProjectOption extends ILookupOption {
@@ -20,9 +24,25 @@ export interface ILineCatalogs {
   projects: IProjectOption[];
   /** Those of the account of the line or of one above it (field 9). */
   getFundSources: (accountCode: string) => ILookupOption[];
+  /**
+   * "Không được trừ khi tính thuế" (field 8). Of "Chi phí cho dự án" the sub-item says it, and
+   * nothing does before one is chosen.
+   */
+  isNotDeductible: (line: Pick<TEntrySideFormValues, 'expenseItem' | 'projectItem'>) => boolean;
 }
 
 const toOption = ({ id, code, name }: ICodedRef): ILookupOption => ({ value: id, code, name });
+
+/** The ids of the expense items, and of the sub-items of projects, whose cost is not deductible. */
+const listNotDeductible = ({
+  expenseItems,
+  projects,
+}: Pick<IAccountingLookups, 'expenseItems' | 'projects'>): ReadonlySet<string> =>
+  new Set(
+    [...expenseItems, ...projects.flatMap(({ subItems }) => subItems)]
+      .filter(({ isDeductible }) => !isDeductible)
+      .map(({ id }) => id),
+  );
 
 /**
  * Departments in use (FIN-01), expense items, projects of a customer, and the fund sources that hold
@@ -33,8 +53,9 @@ export const useLineCatalogs = (
   currencyCode: string,
 ): ILineCatalogs => {
   const { data: tree } = useDepartmentTreeQuery();
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const notDeductible = listNotDeductible(lookups);
+    return {
       departments: (tree?.rows ?? [])
         .filter(({ status }) => status === EDepartmentStatus.Active)
         .map(toOption),
@@ -49,7 +70,10 @@ export const useLineCatalogs = (
           .filter((source) => source.currencyCode === currencyCode)
           .filter(({ account }) => accountCode.startsWith(account.code))
           .map(toOption),
-    }),
-    [tree, lookups, currencyCode],
-  );
+      isNotDeductible: ({ expenseItem, projectItem }) => {
+        const decisive = isProjectCost(expenseItem) ? projectItem : expenseItem;
+        return decisive !== null && notDeductible.has(decisive.id);
+      },
+    };
+  }, [tree, lookups, currencyCode]);
 };

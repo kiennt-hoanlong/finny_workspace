@@ -25,6 +25,8 @@ interface IEditableCellFrameProps {
   /** Said under the cell, while editing or not. */
   note?: ReactNode;
   noteId?: string;
+  /** A label of what the cell holds, such as a `Badge`, under its text. */
+  tag?: ReactNode;
   /** What is wrong with the cell: it turns red, and its name and its tooltip say why. */
   problem?: string;
   /** The editor, shown while editing. */
@@ -42,41 +44,51 @@ const EditableCellFrame = ({
   onDisplayKeyDown,
   note = null,
   noteId,
+  tag = null,
   problem,
   children,
-}: IEditableCellFrameProps) => (
-  <td
-    className={cn(
-      styles.cell,
-      styles[type],
-      styles.editable,
-      problem && styles.problem,
-      isEditing && styles.editing,
-    )}
-  >
-    {isEditing ? (
-      children
-    ) : (
-      <button
-        ref={displayRef}
-        aria-describedby={note ? noteId : undefined}
-        aria-label={`${label}: ${[display, problem].filter(Boolean).join('. ')}`}
-        className={styles.display}
-        onClick={onStart}
-        onKeyDown={onDisplayKeyDown}
-        title={problem}
-        type="button"
-      >
-        {display}
-      </button>
-    )}
-    {note ? (
-      <p className={styles.cellNote} id={noteId} role="status">
-        {note}
-      </p>
-    ) : null}
-  </td>
-);
+}: IEditableCellFrameProps) => {
+  const tagId = useId();
+  const descriptions = [note ? noteId : undefined, tag ? tagId : undefined].filter(Boolean);
+  return (
+    <td
+      className={cn(
+        styles.cell,
+        styles[type],
+        styles.editable,
+        problem && styles.problem,
+        isEditing && styles.editing,
+      )}
+    >
+      {isEditing ? (
+        children
+      ) : (
+        <button
+          ref={displayRef}
+          aria-describedby={descriptions.join(' ') || undefined}
+          aria-label={`${label}: ${[display, problem].filter(Boolean).join('. ')}`}
+          className={styles.display}
+          onClick={onStart}
+          onKeyDown={onDisplayKeyDown}
+          title={problem}
+          type="button"
+        >
+          {display}
+        </button>
+      )}
+      {tag ? (
+        <div className={styles.cellTag} id={tagId}>
+          {tag}
+        </div>
+      ) : null}
+      {note ? (
+        <p className={styles.cellNote} id={noteId} role="status">
+          {note}
+        </p>
+      ) : null}
+    </td>
+  );
+};
 
 /** Focuses the editor once it appears and selects its text, so typing replaces the value. */
 const useAutoFocus = () => {
@@ -316,6 +328,8 @@ interface IGridCustomEditCellProps {
   type?: TGridCellType;
   /** What is wrong with the cell: it turns red, and its name and its tooltip say why. */
   problem?: string;
+  /** A label of what the cell holds, such as a `Badge`, under its text. */
+  tag?: ReactNode;
   /** The editor: a date field, a lookup that searches the server… It saves by itself. */
   children: (editor: IGridCellEditor) => ReactNode;
 }
@@ -337,6 +351,7 @@ export const GridCustomEditCell = ({
   display,
   type = 'text',
   problem,
+  tag,
   children,
 }: IGridCustomEditCellProps) => {
   const { isEditing, displayRef, start, finish, handleDisplayKeyDown } = useCellEditing<null>(
@@ -352,6 +367,7 @@ export const GridCustomEditCell = ({
       onDisplayKeyDown={handleDisplayKeyDown}
       onStart={start}
       problem={problem}
+      tag={tag}
       type={type}
     >
       <div

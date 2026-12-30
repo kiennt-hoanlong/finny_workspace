@@ -402,8 +402,8 @@ export const accountingLookupsFixture: IAccountingLookups = {
       code: 'DA001',
       name: 'Ocean Park',
       subItems: [
-        { id: 'pji-1', code: 'HM01', name: 'Thiết kế' },
-        { id: 'pji-2', code: 'HM02', name: 'Thi công' },
+        { id: 'pji-1', code: 'HM01', name: 'Thiết kế', isDeductible: true },
+        { id: 'pji-2', code: 'HM02', name: 'Thi công', isDeductible: true },
       ],
     },
     { id: 'pj-sky', code: 'DA002', name: 'Sky Garden', subItems: [] },

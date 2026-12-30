@@ -6,6 +6,7 @@ import { cn, GridCell, GridNumberEditCell, GridRow, GridTextEditCell } from '@mi
 import styles from './entry-lines.module.css';
 import { AccountCell, CatalogCell, DueDateCell, EmployeeCell } from './line-cells';
 import { ACCOUNT_OF_SIDE, getRowSideOf } from './line-usage';
+import { NotDeductibleTag } from './not-deductible-tag';
 import { DetailToggle, RemoveRowAction } from './row-actions';
 import { useRefProblems } from './use-ref-problems';
 
@@ -32,7 +33,8 @@ interface IEntryPairRowProps {
 
 /**
  * One row of "Cặp Nợ Có" (Figma 739:93758): the two accounts, one amount, the description, and the
- * employee, fund source and due date of the side that uses them. A pair has no copy (D9).
+ * employee, fund source and due date of the side that uses them. A pair has no copy (D9). What is
+ * said of the expense item of a side stands at its account: the item itself is in the details.
  */
 export const EntryPairRow = ({
   index,
@@ -57,6 +59,9 @@ export const EntryPairRow = ({
     credit: useRefProblems(pair.credit, creditUsage),
   };
 
+  const getTag = (side: TPairSide) =>
+    catalogs.isNotDeductible(pair[side]) ? <NotDeductibleTag /> : null;
+
   return (
     <GridRow className={cn(isInvalid && styles.invalid)}>
       <GridCell>{lineNo}</GridCell>
@@ -64,12 +69,14 @@ export const EntryPairRow = ({
         label={name(t('entryForm.pairs.debitAccount'))}
         onChange={(account) => onAccountChange('debit', account)}
         problem={getProblem.debit('account')}
+        tag={getTag('debit')}
         value={pair.debitAccount}
       />
       <AccountCell
         label={name(t('entryForm.pairs.creditAccount'))}
         onChange={(account) => onAccountChange('credit', account)}
         problem={getProblem.credit('account')}
+        tag={getTag('credit')}
         value={pair.creditAccount}
       />
       <GridNumberEditCell

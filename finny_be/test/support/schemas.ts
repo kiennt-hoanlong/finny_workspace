@@ -1053,7 +1053,12 @@ export const accountingLookupsSchema = z.strictObject({
       isDeductible: z.boolean(),
     }),
   ),
-  projects: z.array(z.strictObject({ ...codedRefSchema.shape, subItems: z.array(codedRefSchema) })),
+  projects: z.array(
+    z.strictObject({
+      ...codedRefSchema.shape,
+      subItems: z.array(z.strictObject({ ...codedRefSchema.shape, isDeductible: z.boolean() })),
+    }),
+  ),
   cashFlowIndicators: z.array(z.strictObject({ ...codedRefSchema.shape, isTotal: z.boolean() })),
 }) satisfies z.ZodType<IAccountingLookups>;
 
