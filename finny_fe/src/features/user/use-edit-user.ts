@@ -9,7 +9,7 @@ import {
   PASSWORD_REFUSAL_CODES,
   useSessionQuery,
 } from '@/features/auth';
-import { findStaleRecordText, formatClockTime, hasErrorCode, refreshAfterWrite } from '@/lib';
+import { findStaleRecordText, formatVnTime, hasErrorCode, refreshAfterWrite } from '@/lib';
 
 import { updateUser } from './api';
 import {
@@ -37,7 +37,7 @@ export const useEditUser = (
   user: IUserDetail,
   { onSaved, onDone }: { onSaved: (notices: IUserNotice[]) => void; onDone: () => void },
 ) => {
-  const { t, i18n } = useTranslation('user');
+  const { t } = useTranslation('user');
   const { t: tCommon } = useTranslation('common');
   const queryClient = useQueryClient();
   const password = useRef<string | undefined>(undefined);
@@ -80,7 +80,7 @@ export const useEditUser = (
       error,
       submittedAt,
     );
-    const time = lockedUntil ? formatClockTime(lockedUntil, i18n.language) : undefined;
+    const time = lockedUntil ? formatVnTime(lockedUntil) : undefined;
     return t(`common:${key}`, { time, attempts: failedAttempts });
   };
 

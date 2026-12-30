@@ -3,7 +3,6 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { formatClockTime } from '@/lib';
 import { renderWithProviders, server, sessionUserFixture } from '@/test-utils';
 
 import { LoginForm } from './login-form';
@@ -276,9 +275,7 @@ describe('LoginForm', () => {
   });
 
   describe('temporary lock', () => {
-    const NOW = new Date(2026, 11, 9, 9, 5, 0);
-    const lockEnd = (locale: TLocale): string =>
-      formatClockTime(new Date(2026, 11, 9, 9, 20, 0), locale);
+    const NOW = new Date('2026-12-09T09:05:00+07:00');
 
     beforeEach(() => {
       vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
@@ -290,13 +287,24 @@ describe('LoginForm', () => {
 
     it('says when the lock that this attempt started ends (3b, R16)', async () => {
       await submitAgainst(refuse(EApiErrorCode.LoginLockStarted, 429, 900, 5), 'vi');
-      expect(lockEnd('vi')).toBe('09:20');
       expect(
         await screen.findByText(
           'Bạn đã nhập sai 5 lần. Tài khoản bị khóa tạm đến 09:20. Hãy thử lại sau',
         ),
       ).toBeInTheDocument();
     });
+
+    it.each(['UTC', 'America/New_York'])(
+      'says the end in Vietnam time on a computer set to %s (E110, TASK-1573)',
+      async (zone) => {
+        vi.stubEnv('TZ', zone);
+        vi.setSystemTime(new Date('2026-12-30T11:15:00.000Z'));
+        await submitAgainst(refuse(EApiErrorCode.LoginLockStarted, 429, 900, 5), 'vi');
+        const alert = await screen.findByText(/Tài khoản bị khóa tạm đến/);
+        vi.unstubAllEnvs();
+        expect(alert).toHaveTextContent('Tài khoản bị khóa tạm đến 18:30.');
+      },
+    );
 
     it('says the same in English (3b, R18)', async () => {
       await submitAgainst(refuse(EApiErrorCode.LoginLockStarted, 429, 900, 5));

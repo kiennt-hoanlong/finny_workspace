@@ -36,3 +36,13 @@ export const readIsoDate = (value: string | null | undefined): string | null =>
 /** What a `DateInput` holds, as its box shows it: a day as dd/mm/yyyy, any other text as typed. */
 export const formatDayText = (value: string | null): string =>
   value ? formatIsoAsVnDate(value) || value : '';
+
+const VN_DAY = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
+
+/** Today in Vietnam, wherever the computer is set, as ISO; the day of `now` when it is given. */
+export const getVnTodayIso = (now = new Date()): string => parseVnDate(VN_DAY.format(now)) ?? '';

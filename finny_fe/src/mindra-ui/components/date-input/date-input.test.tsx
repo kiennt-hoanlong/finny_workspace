@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { getCssDeclarations, readCss } from '../../testing';
-import { getTodayIso } from '../calendar';
+import { getVnTodayIso } from '../../utils';
 import { DateInput } from './date-input';
 
 const css = readCss('components/date-input/date-input.module.css');
@@ -135,7 +135,7 @@ describe('DateInput', () => {
         button.getAttribute('aria-expanded'),
         screen.getByRole('dialog', { name: 'Chọn ngày' }).contains(document.activeElement),
         getFocusedDay(),
-      ]).toEqual(['true', true, getTodayIso()]);
+      ]).toEqual(['true', true, getVnTodayIso()]);
     });
 
     it('opens with Alt+Arrow Down on the month of its date', async () => {
@@ -194,7 +194,7 @@ describe('DateInput', () => {
         focused,
         getDate().getAttribute('aria-invalid'),
         onValueChange.mock.lastCall,
-      ]).toEqual([getTodayIso(), null, [getTodayIso()]]);
+      ]).toEqual([getVnTodayIso(), null, [getVnTodayIso()]]);
     });
 
     it('does not open while disabled', async () => {

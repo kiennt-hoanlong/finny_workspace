@@ -1,25 +1,32 @@
 import {
-  formatClockTime,
   formatVnDate,
   formatVnDateTime,
   formatVnDateTimeSeconds,
   formatVnMomentText,
   formatVnTime,
   getVnDaysSince,
-  getVnTodayIso,
 } from './format-time';
 
-describe('formatClockTime', () => {
-  it.each(['vi', 'en'])('writes the local time as HH:mm on the 24-hour clock in %s', (locale) => {
-    expect(formatClockTime(new Date(2026, 11, 9, 9, 5), locale)).toBe('09:05');
-    expect(formatClockTime(new Date(2026, 11, 9, 21, 20), locale)).toBe('21:20');
-    expect(formatClockTime(new Date(2026, 11, 9, 0, 0), locale)).toBe('00:00');
+/** Behind Vietnam by 7 hours, and by 12: a computer set to one reads another hour, or another day. */
+const ZONES = ['UTC', 'America/New_York'];
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe.each(ZONES)('on a computer set to %s (TASK-1573)', (zone) => {
+  beforeEach(() => {
+    vi.stubEnv('TZ', zone);
   });
 
-  it('writes the time in the time zone it is given', () => {
-    expect(formatClockTime(new Date('2027-01-05T02:00:00.000Z'), 'en', 'Asia/Ho_Chi_Minh')).toBe(
-      '09:00',
-    );
+  it('writes the time, the day and the moment of Vietnam', () => {
+    const moment = new Date('2027-01-04T17:05:09.000Z');
+    expect(moment.getDate()).toBe(4);
+    expect(formatVnTime(moment)).toBe('00:05');
+    expect(formatVnDate(moment)).toBe('05/01/2027');
+    expect(formatVnDateTime(moment)).toBe('05/01/2027 00:05');
+    expect(formatVnDateTimeSeconds(moment)).toBe('05/01/2027 00:05:09');
+    expect(formatVnMomentText('2027-01-04T17:05:09.000Z')).toBe('00:05 05/01/2027');
   });
 });
 
@@ -38,20 +45,6 @@ describe('formatVnTime and formatVnDateTimeSeconds', () => {
     expect(formatVnDateTimeSeconds(new Date('2027-01-12T02:05:41.000Z'))).toBe(
       '12/01/2027 09:05:41',
     );
-  });
-});
-
-describe('getVnTodayIso', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('gives the day in Vietnam time as ISO, wherever the computer is set', () => {
-    // On a computer set to Vietnam time its own day is the day of the books, so the test sets it to
-    // UTC, where 17:00 UTC is still 4 February.
-    vi.stubEnv('TZ', 'UTC');
-    expect(getVnTodayIso(new Date('2027-02-04T16:59:00.000Z'))).toBe('2027-02-04');
-    expect(getVnTodayIso(new Date('2027-02-04T17:00:00.000Z'))).toBe('2027-02-05');
   });
 });
 

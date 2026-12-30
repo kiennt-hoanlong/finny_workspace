@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
-import { formatClockTime } from '@/lib';
+import { formatVnTime } from '@/lib';
 import { Callout } from '@mindra-ui';
 
 import {
@@ -22,7 +22,7 @@ interface ILoginFormAlertProps {
  * the visitor is here because their session ended or their password was changed.
  */
 export const LoginFormAlert = ({ error, attemptedAt }: ILoginFormAlertProps) => {
-  const { t, i18n } = useTranslation('common');
+  const { t } = useTranslation('common');
   const [searchParams] = useSearchParams();
 
   if (error) {
@@ -30,7 +30,7 @@ export const LoginFormAlert = ({ error, attemptedAt }: ILoginFormAlertProps) => 
     if (!lockedUntil) return <Callout title={t(key)} tone="destructive" />;
     return (
       <Callout title={t('auth.lockTitle')} tone="destructive">
-        {t(key, { time: formatClockTime(lockedUntil, i18n.language), attempts: failedAttempts })}
+        {t(key, { time: formatVnTime(lockedUntil), attempts: failedAttempts })}
       </Callout>
     );
   }

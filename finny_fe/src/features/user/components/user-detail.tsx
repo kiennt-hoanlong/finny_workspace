@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/features/access';
 import { useSessionQuery } from '@/features/auth';
 import { CompanyRolesSection } from '@/features/role';
-import { formatClockTime } from '@/lib';
+import { formatVnTime } from '@/lib';
 import { Callout, cn } from '@mindra-ui';
 
 import { formatUserSubtitle } from '../format';
@@ -27,11 +27,11 @@ import type { IUserDetail } from '@finny/shared';
  * the history is: a director may open the page without it, only to lock in an emergency (QT-10a).
  */
 export const UserDetail = ({ user }: { user: IUserDetail }) => {
-  const { t, i18n } = useTranslation('user');
+  const { t } = useTranslation('user');
   const actions = useUserActions(user, useArrivalNotices());
   const canViewRoles = usePermission(EAuditModule.Fin01, EPermissionAction.View);
   const company = useSessionQuery().data?.activeCompany?.name;
-  const formatTime = (iso: string): string => formatClockTime(new Date(iso), i18n.language);
+  const formatTime = (iso: string): string => formatVnTime(new Date(iso));
 
   return (
     <div className={styles.detail}>

@@ -137,7 +137,7 @@ handlers to it; the trigger's own handlers still run.
 ## Dates
 
 Days are ISO strings (`YYYY-MM-DD`) everywhere; the calendar arithmetic runs in UTC so no time zone shifts a day,
-and "today" is the user's local day (`getTodayIso()`).
+and "today" is the day of Vietnam, wherever the computer is set (`getVnTodayIso()`).
 
 - `DateInput`: typed as dd/mm/yyyy, reported as ISO through `onValueChange`; a text that is no real day is
   reported as typed, `null` only means empty. Read the box with `readIsoDate` before comparing, computing or sending,

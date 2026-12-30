@@ -1,7 +1,7 @@
 import { LOGIN_PASSWORD_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
-import { formatClockTime } from '@/lib';
+import { formatVnTime } from '@/lib';
 import { Callout } from '@mindra-ui';
 
 import { getChangePasswordErrorText } from '../format';
@@ -19,9 +19,9 @@ const LABEL_KEYS = {
 } as const satisfies Record<TPasswordField, string>;
 
 const ChangePasswordError = ({ error, attemptedAt }: { error: unknown; attemptedAt: number }) => {
-  const { t, i18n } = useTranslation('common');
+  const { t } = useTranslation('common');
   const { key, lockedUntil, failedAttempts, code } = getChangePasswordErrorText(error, attemptedAt);
-  const time = lockedUntil ? formatClockTime(lockedUntil, i18n.language) : undefined;
+  const time = lockedUntil ? formatVnTime(lockedUntil) : undefined;
   return <Callout title={t(key, { time, attempts: failedAttempts, code })} tone="destructive" />;
 };
 

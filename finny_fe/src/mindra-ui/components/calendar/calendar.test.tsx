@@ -75,6 +75,22 @@ describe('Calendar', () => {
     });
   });
 
+  it.each(['UTC', 'America/New_York'])(
+    'marks the day of Vietnam as today on a computer set to %s (TASK-1573)',
+    (zone) => {
+      vi.stubEnv('TZ', zone);
+      vi.useFakeTimers({ now: new Date('2027-02-04T17:30:00.000Z'), toFake: ['Date'] });
+      render(<Calendar />);
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+
+      expect(document.querySelector('[aria-current="date"]')).toHaveAttribute(
+        'data-date',
+        '2027-02-05',
+      );
+    },
+  );
+
   describe('keyboard (WAI-ARIA date picker grid)', () => {
     it('reaches the selected day with Tab, moves with the keys and picks with Enter', async () => {
       const onValueChange = renderCalendar();
