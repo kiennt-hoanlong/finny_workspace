@@ -283,6 +283,35 @@ WHERE p."id" = e."payrollImportId" AND p."status" <> 'CANCELLED'
 
 Chưa chạy các câu lệnh này thì bản mới vẫn bỏ qua đúng nhân viên đã có lương, vì phép kiểm đọc tháng của lần nhập. Chỉ có một việc bị kẹt cho tới khi chạy xong: nhân viên còn nháp hoặc bút toán đã bị đảo trong một lần nhập mà bản cũ đã hủy thì nhập lại sẽ báo lỗi.
 
+### Sau lần đầu lên bản có `20261230130100_fin13_payroll_month_by_employee`
+
+Từ bản này, app không để một nhân viên có hai bút toán lương còn hiệu lực (Nháp hoặc Đã ghi sổ) trong một tháng, tính cả bản "Lập lại bút toán đúng". Cặp bút toán do bản cũ để lại thì app không tự tìm. Chạy câu dưới đây **một lần** ngay sau khi lên bản này, trong `psql` (cách mở ở mục trên); đã quay về bản cũ rồi lên lại thì chạy thêm một lần. Câu này chỉ đọc, và bắt cả hai chiều: bút toán được lập lại rồi tệp của tháng mới được nhập lại, hoặc tệp được nhập lại trước rồi bút toán cũ mới được lập lại.
+
+```sql
+WITH RECURSIVE "pay" AS (
+  SELECT e."id", e."companyId", e."entryNumber", e."status", e."createdAt",
+    e."payrollEmployeeId" AS "employeeId", p."salaryMonth"
+  FROM "journal_entries" AS e
+  JOIN "payroll_imports" AS p ON p."id" = e."payrollImportId"
+  UNION ALL
+  SELECT r."id", r."companyId", r."entryNumber", r."status", r."createdAt",
+    "pay"."employeeId", "pay"."salaryMonth"
+  FROM "pay"
+  JOIN "journal_entries" AS r ON r."copiedFromEntryId" = "pay"."id" AND r."copyKind" = 'REDO'
+)
+SELECT "pay"."companyId", to_char("pay"."salaryMonth", 'MM/YYYY') AS "salaryMonth",
+  n."code" AS "employeeCode",
+  array_agg(COALESCE("pay"."entryNumber", 'nháp ' || "pay"."id") ORDER BY "pay"."createdAt") AS "entries"
+FROM "pay"
+JOIN "employees" AS n ON n."id" = "pay"."employeeId"
+WHERE "pay"."status" IN ('DRAFT', 'POSTED')
+GROUP BY "pay"."companyId", "pay"."salaryMonth", n."code"
+HAVING count(*) > 1
+ORDER BY "pay"."companyId", "pay"."salaryMonth", n."code";
+```
+
+Có dòng nào thì báo kế toán giữ một bút toán của nhân viên đó, xóa bản Nháp hoặc hủy bút toán Đã ghi sổ còn lại. Phải làm xong trước khi bấm **Ghi sổ lần nhập** của tháng đó: nút này không hỏi lại, nên nhân viên sẽ có hai bút toán lương Đã ghi sổ mà không có câu báo nào.
+
 ### Sau khi quay về bản backend trước `20261230140000_fin13_payroll_source_month` rồi lên lại
 
 Từ migration này, bút toán sinh ra từ một bút toán lương nhập bù (bút toán đảo, bản "Lập lại bút toán đúng", bản "Nhân bản", kể cả bản chép của bản chép) được che với người không được xem lương từng người, như chính bút toán lương đó (FIN-13, mục "Ai thấy số liệu và dòng lương"). Cột `journal_entries.payrollSourceMonth` giữ tháng lương của bút toán lương đầu tiên. Bản backend trước đó không ghi cột này, nên bút toán đảo hoặc bản chép lập trong lúc nó chạy vẫn hiện mã nhân viên và số tiền cho mọi người có quyền Xem. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Nó chỉ điền dòng còn thiếu (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
