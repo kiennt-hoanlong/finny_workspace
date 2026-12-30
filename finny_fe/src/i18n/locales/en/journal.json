@@ -54,6 +54,10 @@
     "PERIOD_LOCKING": "The accounting period is being locked, so nothing can be posted yet. Wait until the lock is done and try again",
     "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "The posting date and the document type of a payroll import entry cannot be changed. Keep both as they are"
   },
+  "payHolder": {
+    "open": "Open entry {{number}}",
+    "openDraft": "Open the draft entry"
+  },
   "pagination": {
     "first": "First page",
     "previous": "Previous page",
@@ -265,8 +269,12 @@
       "PAIR_INVALID": "Line {{lineNo}}: each pair needs a debit account, a credit account and an amount above 0",
       "LINE_AMOUNT_TOO_LONG": "{{field}} is a whole number of dong with at most {{max}} digits. Enter it again",
       "LINE_FOREIGN_AMOUNT_TOO_LONG": "The foreign amount has at most {{max}} digits before its decimals. Enter it again",
-      "EMPLOYEE_PAID_ALREADY": "Employee {{employeeCode}} already has catch-up payroll for {{month}} in another entry. Correct that entry, or delete or cancel it, then try again",
-      "EMPLOYEE_PAID_ALREADY_MASKED": "The employee of this entry already has catch-up payroll for {{month}} in another entry. Correct that entry, or delete or cancel it, then try again",
+      "EMPLOYEE_PAID_ALREADY": "{{employee}} already has catch-up payroll for {{month}} in entry {{number}}. Correct entry {{number}}, or cancel it, then try again",
+      "EMPLOYEE_PAID_ALREADY_DRAFT": "{{employee}} already has catch-up payroll for {{month}} in a draft entry dated {{date}}. Delete that draft, then try again",
+      "paid": {
+        "employee": "Employee {{code}}",
+        "someone": "The employee of this entry"
+      },
       "RESTATED_YEAR_NOT_ISSUED": "The financial statements of {{year}} are not issued yet, so nothing is posted through account 4211. Correct it in the books of {{year}} itself, or enter the issue date in Catalogs › Years and periods if they are issued"
     },
     "mode": {

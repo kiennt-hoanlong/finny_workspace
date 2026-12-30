@@ -165,6 +165,10 @@ export const journalAmendBlockerFixtures = {
   originalPaidAgain: blocker(EJournalBlockerCode.OriginalPaidAgain, {
     entryNumber: 'BT-2025-00001',
     salaryMonth: '2025-07',
+    holderId: 'je-2025-00004',
+    holderStatus: EJournalEntryStatus.Posted,
+    holderNumber: 'BT-2025-00004',
+    holderDate: '2025-07-31',
   }),
 } satisfies Record<string, IJournalIssue>;
 

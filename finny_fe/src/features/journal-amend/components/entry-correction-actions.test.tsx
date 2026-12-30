@@ -123,6 +123,23 @@ describe('EntryCorrectionActions', () => {
     );
   });
 
+  it('leads to the other pay of the month a cancelled reversal would double (UC 4.16, 2i)', async () => {
+    answerCheck({
+      ...journalAmendCheckFixture,
+      cancel: { allowed: false, blockers: [journalAmendBlockerFixtures.originalPaidAgain] },
+    });
+    renderActions();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy bút toán' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Chưa hủy được bút toán' });
+    expect(dialog).toHaveTextContent('đã có lương tháng 07/2025 ở bút toán BT-2025-00004');
+    expect(within(dialog).getByRole('link', { name: 'Mở bút toán BT-2025-00004' })).toHaveAttribute(
+      'href',
+      journalEntryPath('je-2025-00004'),
+    );
+  });
+
   it('says one reason when there are several, the one the server puts first (UC 4.5, 1b, 1c)', async () => {
     const { periodLocked } = journalAmendBlockerFixtures;
     const statementsIssued = {

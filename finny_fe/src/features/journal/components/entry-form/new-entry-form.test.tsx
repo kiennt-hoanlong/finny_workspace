@@ -2,6 +2,7 @@ import {
   composePermissionCode,
   EApiErrorCode,
   EAuditModule,
+  EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
   EJournalNoticeCode,
@@ -343,7 +344,14 @@ describe('NewEntryForm', () => {
               {
                 code: EJournalIssueCode.EmployeePaidAlready,
                 severity: EJournalIssueSeverity.Error,
-                params: { employeeCode: 'NV012', salaryMonth: '2025-07' },
+                params: {
+                  employeeCode: 'NV012',
+                  salaryMonth: '2025-07',
+                  holderId: 'je-9',
+                  holderStatus: EJournalEntryStatus.Draft,
+                  holderNumber: null,
+                  holderDate: '2025-07-31',
+                },
               },
             ],
           },
@@ -362,9 +370,13 @@ describe('NewEntryForm', () => {
     expect(await screen.findByText('Chưa lưu được bút toán')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Nhân viên NV012 đã có lương nhập bù tháng 07/2025 ở bút toán khác. Hãy sửa bút toán đó, hoặc xóa hay hủy bút toán đó rồi làm lại',
+        'Nhân viên NV012 đã có lương nhập bù tháng 07/2025 ở bút toán nháp ngày 31/07/2025. Hãy xóa bút toán nháp đó rồi làm lại',
       ),
     ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mở bút toán nháp' })).toHaveAttribute(
+      'href',
+      '/ledger/entries/je-9',
+    );
   });
 
   describe('sent again with another content, after a save whose answer never came', () => {

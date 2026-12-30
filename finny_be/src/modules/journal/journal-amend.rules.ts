@@ -12,6 +12,7 @@ import {
 import { sortJournalIssues } from './journal-issue.rules';
 import { isCatchUpYear } from './ledger-catalog.rules';
 import type { IPostingPeriod, TPeriodLookup } from './ledger-catalog.service';
+import type { IPayHolder } from './payroll-import-paid.rules';
 
 /**
  * Where a reversal may be dated (QT-24.1): in the fiscal year of its original, or in any period of
@@ -58,7 +59,7 @@ export interface IAmendFacts {
   /** The entry it turns around has no import to come back to; `null` when it has, or never had. */
   cancelledImport: IOriginalPay | null;
   /** The entry it turns around would pay somebody twice; `null` when it would not, or is no pay. */
-  paidAgain: IOriginalPay | null;
+  paidAgain: (IOriginalPay & IPayHolder) | null;
   /** A reversal of it left as a draft before v0.4.0. */
   pendingReversalId: string | null;
   /** The periods of its fiscal year, oldest first: where an amendment may move it (QT-63 a). */

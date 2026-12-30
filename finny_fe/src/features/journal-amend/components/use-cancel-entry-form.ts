@@ -46,12 +46,14 @@ export const useCancelEntryForm = (
     );
   });
 
-  const [issue] = readJournalIssues(mutation.error);
+  const issues = readJournalIssues(mutation.error);
+  const [issue] = issues;
   return {
     reasonInput: form.register('reason'),
     reasonError: form.formState.errors.reason?.message,
     submit,
     isPending: mutation.isPending,
     problem: issue ? sayIssue(issue) : sayError(mutation.error),
+    issues,
   };
 };

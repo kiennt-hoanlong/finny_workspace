@@ -3,10 +3,9 @@ import { useState } from 'react';
 import { EJournalEntryInputMode } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
 
 import { useFocusAfterSend, useIsMounted, useUnsavedChanges } from '@/lib';
-import { Callout, readIsoDate } from '@mindra-ui';
+import { readIsoDate } from '@mindra-ui';
 
 import { entryFormSchema } from '../../form-schemas';
 import { useAttachmentUploads } from '../pickers';
@@ -19,7 +18,7 @@ import { haveFilesChanged } from './files-changed';
 import { GeneralInfoCard } from './general-info-card';
 import { LinePartnerDialogs } from './line-partner-dialogs';
 import { PostingSuggestionsCard } from './posting-suggestions-card';
-import { showOnScreen } from './show-on-screen';
+import { SaveRefusedNotice } from './save-refused-notice';
 import { StoppedRefsNotice } from './stopped-refs-notice';
 import { useDocumentNumber } from './use-document-number';
 import { useDueDates } from './use-due-dates';
@@ -116,7 +115,6 @@ export const JournalEntryForm = <TIntent extends string>({
   saveError,
   renderActions,
 }: IJournalEntryFormProps<TIntent>) => {
-  const { t } = useTranslation('journal');
   const isMounted = useIsMounted();
   const form = useForm<TEntryFormValues>({
     resolver: zodResolver(entryFormSchema),
@@ -201,11 +199,7 @@ export const JournalEntryForm = <TIntent extends string>({
             onCurrencyChange={foreign.followCurrency}
             onPostingDateChange={followPostingDate}
           />
-          {report.notice ? (
-            <Callout ref={showOnScreen} title={t('entryForm.saveFailed.title')} tone="destructive">
-              {report.notice}
-            </Callout>
-          ) : null}
+          <SaveRefusedNotice error={saveError} text={report.notice} />
           {isMisaVersion ? null : (
             <PostingSuggestionsCard
               form={form}

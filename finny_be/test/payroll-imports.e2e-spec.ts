@@ -637,9 +637,21 @@ describe('Payroll imports (e2e)', () => {
       return { entryId, reversal };
     };
 
+    /** How a refusal names the entry that pays the month already, and leads to it. */
+    const nameHolder = async (id: string) => {
+      const { status, entryNumber, postingDate } = await bench.entryDetail(id);
+      return {
+        holderId: id,
+        holderStatus: status,
+        holderNumber: entryNumber,
+        holderDate: postingDate,
+      };
+    };
+
     /** Refused, when it is saved or when it is posted, for the other pay of the month alone. */
-    const expectPaidAlready = (
+    const expectPaidAlready = async (
       reply: IReply,
+      holderId: string,
       code: EApiErrorCode = EApiErrorCode.JournalEntryInvalid,
     ) => {
       expect([reply.status, reply.code]).toEqual([422, code]);
@@ -647,7 +659,11 @@ describe('Payroll imports (e2e)', () => {
         {
           code: EJournalIssueCode.EmployeePaidAlready,
           severity: 'ERROR',
-          params: { employeeCode: 'NV012', salaryMonth: '2025-07' },
+          params: {
+            employeeCode: 'NV012',
+            salaryMonth: '2025-07',
+            ...(await nameHolder(holderId)),
+          },
         },
       ]);
     };
@@ -749,24 +765,26 @@ describe('Payroll imports (e2e)', () => {
       const other = await bench.importRows([NV012]);
       expect(other.employeeCount).toBe(1);
       const input = await composeAgain(entryId, 'PKT-L01');
-      expectPaidAlready(await bench.journal.create(input));
+      const otherEntryId = await bench.firstEntryId(other.id);
+      await expectPaidAlready(await bench.journal.create(input), otherEntryId);
       await bench.postImport(other);
-      expectPaidAlready(await bench.journal.create(input));
+      await expectPaidAlready(await bench.journal.create(input), otherEntryId);
 
-      expect((await bench.cancelEntry(await bench.firstEntryId(other.id))).status).toBe(200);
+      expect((await bench.cancelEntry(otherEntryId)).status).toBe(200);
       const again = await makeAgain(entryId, 'PKT-L01');
-      expectPaidAlready(await bench.journal.create(await composeAgain(entryId, 'PKT-L02')));
+      const oneMore = await composeAgain(entryId, 'PKT-L02');
+      await expectPaidAlready(await bench.journal.create(oneMore), again.id);
       expect((await bench.journal.remove(again.id, again.version)).status).toBe(204);
       await makeAgain(entryId, 'PKT-L02');
       expect(await countInForce()).toBe(1);
     });
 
     it("duplicates the pay of a month as often as asked: it is nobody's until it is typed over", async () => {
-      const paid = await bench.importRows([NV012]);
-      const input = await composeAgain(await bench.firstEntryId(paid.id), 'PKT-L01');
+      const entryId = await bench.firstEntryId((await bench.importRows([NV012])).id);
+      const input = await composeAgain(entryId, 'PKT-L01');
       const copyKind = EJournalEntryCopyKind.Duplicate;
       expect((await bench.journal.create({ ...input, copyKind })).status).toBe(201);
-      expectPaidAlready(await bench.journal.create(input));
+      await expectPaidAlready(await bench.journal.create(input), entryId);
     });
 
     it('posts neither of two made again of one entry, saved before that was asked', async () => {
@@ -785,8 +803,8 @@ describe('Payroll imports (e2e)', () => {
       });
 
       const refused = EApiErrorCode.JournalEntryPostBlocked;
-      expectPaidAlready(await bench.journal.post(id, version), refused);
-      expectPaidAlready(await bench.journal.post(again.id, again.version), refused);
+      await expectPaidAlready(await bench.journal.post(id, version), again.id, refused);
+      await expectPaidAlready(await bench.journal.post(again.id, again.version), id, refused);
       expect((await bench.journal.remove(id, version)).status).toBe(204);
       expect((await bench.journal.post(again.id, again.version)).status).toBe(200);
       expect(await countInForce()).toBe(1);
@@ -799,7 +817,11 @@ describe('Payroll imports (e2e)', () => {
         {
           code: EJournalBlockerCode.OriginalPaidAgain,
           severity: 'ERROR',
-          params: { entryNumber: 'BT-2025-00001', salaryMonth: '2025-07' },
+          params: {
+            entryNumber: 'BT-2025-00001',
+            salaryMonth: '2025-07',
+            ...(await nameHolder(again.id)),
+          },
         },
       ];
       const check = await bench.corrections.check(reversal.id);
@@ -826,7 +848,7 @@ describe('Payroll imports (e2e)', () => {
       const [made, refused] = await runInOrder(app, holdJuly, importAgain, redo);
       const imported = payrollImportSchema.parse(made.data);
       expect(imported.employeeCount).toBe(1);
-      expectPaidAlready(refused);
+      await expectPaidAlready(refused, await bench.firstEntryId(imported.id));
       expect(await countInForce()).toBe(1);
 
       expect((await api.remove(imported.id, imported.version)).status).toBe(204);
@@ -850,9 +872,9 @@ describe('Payroll imports (e2e)', () => {
         () => bench.journal.create(second ?? {}),
       );
       expect(made.status).toBe(201);
-      expectPaidAlready(refused);
-
       const { id, version } = savedJournalEntrySchema.parse(made.data).entry;
+      await expectPaidAlready(refused, id);
+
       expect((await bench.journal.remove(id, version)).status).toBe(204);
       const [cancelled, late] = await runInOrder(
         app,
@@ -861,7 +883,7 @@ describe('Payroll imports (e2e)', () => {
         () => bench.journal.create(second ?? {}),
       );
       expect(cancelled.status).toBe(200);
-      expectPaidAlready(late);
+      await expectPaidAlready(late, entryId);
       expect(await countInForce()).toBe(1);
     });
 

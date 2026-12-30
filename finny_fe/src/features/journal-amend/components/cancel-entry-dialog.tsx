@@ -1,6 +1,7 @@
 import { EJournalEntryKind, JOURNAL_CANCEL_REASON_MAX_LENGTH } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
+import { PayHolderLink } from '@/features/journal';
 import { useFocusAfterSend } from '@/lib';
 import {
   Button,
@@ -51,7 +52,8 @@ export const CancelEntryDialog = ({ entry, onClose }: ICancelEntryDialogProps) =
         <div className={styles.body}>
           {form.problem ? (
             <Callout title={t('cancel.failed')} tone="destructive">
-              {form.problem}
+              <p>{form.problem}</p>
+              <PayHolderLink issues={form.issues} size="sm" />
             </Callout>
           ) : null}
           <ReasonField

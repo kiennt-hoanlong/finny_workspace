@@ -346,17 +346,27 @@ describe('formatJournalIssue', () => {
   });
 
   it('says who is paid the month already, or that somebody is (UC 4.16, 2i; QT-59 d)', () => {
-    const paid = (employeeCode: string | null): IJournalIssue =>
+    const paid = (
+      employeeCode: string | null,
+      holderNumber: string | null = 'BT-2025-00004',
+    ): IJournalIssue =>
       issue(EJournalIssueCode.EmployeePaidAlready, {
-        params: { employeeCode, salaryMonth: '2025-07' },
+        params: {
+          employeeCode,
+          salaryMonth: '2025-07',
+          holderId: 'je-4',
+          holderNumber,
+          holderDate: '2025-07-31',
+        },
       });
-    const remedy = 'Hãy sửa bút toán đó, hoặc xóa hay hủy bút toán đó rồi làm lại';
+    const inBooks =
+      'đã có lương nhập bù tháng 07/2025 ở bút toán BT-2025-00004. Hãy sửa bút toán BT-2025-00004, hoặc hủy bút toán đó rồi làm lại';
 
-    expect(tell(paid('NV012'))).toBe(
-      `Nhân viên NV012 đã có lương nhập bù tháng 07/2025 ở bút toán khác. ${remedy}`,
-    );
-    expect(tell(paid(null))).toBe(
-      `Nhân viên của bút toán này đã có lương nhập bù tháng 07/2025 ở bút toán khác. ${remedy}`,
+    expect(tell(paid('NV012'))).toBe(`Nhân viên NV012 ${inBooks}`);
+    expect(tell(paid(null))).toBe(`Nhân viên của bút toán này ${inBooks}`);
+    // A draft has no number, and correcting it would leave the two in each other's way.
+    expect(tell(paid('NV012', null))).toBe(
+      'Nhân viên NV012 đã có lương nhập bù tháng 07/2025 ở bút toán nháp ngày 31/07/2025. Hãy xóa bút toán nháp đó rồi làm lại',
     );
   });
 

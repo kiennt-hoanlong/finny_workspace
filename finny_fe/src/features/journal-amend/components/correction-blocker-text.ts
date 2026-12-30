@@ -1,6 +1,7 @@
 import { EJournalBlockerCode } from '@finny/shared';
 
-import { formatMonth } from '@/features/journal';
+import { formatMonth, readPayHolder } from '@/features/journal';
+import { formatIsoAsVnDate } from '@mindra-ui';
 
 import type { IJournalIssue, TJournalIssueParam } from '@finny/shared';
 import type { TFunction } from 'i18next';
@@ -21,9 +22,10 @@ const asPeriod = (period: string): string => (period ? formatMonth(`${period}-01
  */
 export const formatCorrectionBlocker = (
   t: TFunction<'journalAmend'>,
-  { code, params = {} }: IJournalIssue,
+  issue: IJournalIssue,
   { correction, entryNumber }: { correction: TCorrection; entryNumber: string },
 ): string | null => {
+  const { code, params = {} } = issue;
   const verb = t(`verb.${correction}`);
   switch (code) {
     case EJournalBlockerCode.PeriodLocked:
@@ -59,11 +61,19 @@ export const formatCorrectionBlocker = (
         entryNumber: asText(params.entryNumber),
         period: asPeriod(asText(params.salaryMonth)),
       });
-    case EJournalBlockerCode.OriginalPaidAgain:
-      return t('blocker.ORIGINAL_PAID_AGAIN', {
+    case EJournalBlockerCode.OriginalPaidAgain: {
+      const { number = '', date = '' } = readPayHolder([issue]) ?? {};
+      const paid = {
         entryNumber: asText(params.entryNumber),
         period: asPeriod(asText(params.salaryMonth)),
-      });
+      };
+      return number
+        ? t('blocker.ORIGINAL_PAID_AGAIN', { ...paid, holderNumber: number })
+        : t('blocker.ORIGINAL_PAID_AGAIN_DRAFT', {
+            ...paid,
+            date: date ? formatIsoAsVnDate(date) : '',
+          });
+    }
     default:
       return null;
   }
