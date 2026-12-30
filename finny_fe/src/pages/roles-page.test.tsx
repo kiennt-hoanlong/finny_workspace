@@ -107,8 +107,32 @@ describe('RolesPage', () => {
     const grid = await selectRole('Kế toán');
     const row = within(within(grid).getByRole('row', { name: /^Quản trị hệ thống/ }));
     expect(row.getAllByRole('checkbox')).toHaveLength(4);
-    expect(row.getAllByRole('cell')).toHaveLength(11);
+    expect(row.getAllByRole('cell')).toHaveLength(12);
     expect(cellBox(grid, 'Ghi sổ', 'Bút toán và sổ cái')).toBeChecked();
+  });
+
+  it('has the twelve actions as columns, "Duyệt" without a cell in any row (H63, QT-29 b, c, TASK-1512)', async () => {
+    await renderPage();
+    const grid = await selectRole('Kế toán');
+    const columns = within(grid)
+      .getAllByRole('columnheader')
+      .map(({ textContent }) => textContent);
+    expect(columns).toEqual([
+      'Phân hệ',
+      'Xem',
+      'Tạo',
+      'Sửa',
+      'Xóa',
+      'Ghi sổ',
+      'Sửa, hủy bút toán đã ghi sổ',
+      'Mở lại',
+      'Xuất dữ liệu',
+      'Duyệt',
+      'Khóa kỳ',
+      'Đổi chính sách',
+      'Xác nhận chênh lệch',
+    ]);
+    expect(within(grid).queryByRole('checkbox', { name: /^Duyệt/ })).not.toBeInTheDocument();
   });
 
   it('locks a hard-locked cell and says why on hover (H11, 4c)', async () => {

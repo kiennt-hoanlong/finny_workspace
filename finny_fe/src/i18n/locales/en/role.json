@@ -29,6 +29,7 @@
     "unpost": "Unpost",
     "reopen": "Reopen",
     "export": "Export data",
+    "approve": "Approve",
     "lock_period": "Lock period",
     "change_policy": "Change policy",
     "confirm_difference": "Confirm difference"
