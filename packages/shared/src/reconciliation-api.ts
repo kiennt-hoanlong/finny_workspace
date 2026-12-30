@@ -178,7 +178,7 @@ export interface IOpenDiscrepancyListQuery {
 export interface IResolveDiscrepancyInput {
   /** Required, at most `DISCREPANCY_NOTE_MAX_LENGTH`. */
   note: string;
-  /** Files kept beforehand by `POST /journal-entries/attachments/upload`; may be empty. */
+  /** Files kept beforehand by `POST /balance-reconciliation/attachments/upload`; may be empty. */
   storedFileIds: string[];
 }
 

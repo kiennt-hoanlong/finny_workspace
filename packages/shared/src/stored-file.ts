@@ -40,6 +40,16 @@ export const readFileExtension = (fileName: string): string | null =>
 export const hasDocumentExtension = (fileName: string): boolean =>
   DOCUMENT_EXTENSIONS.includes(readFileExtension(fileName) ?? '');
 
+/** The workbooks of Excel, by the end of their names. */
+const WORKBOOK_EXTENSIONS: readonly string[] = ['xlsx', 'xls'];
+
+/**
+ * Its name says it is a workbook of Excel, which the evidence of a balance discrepancy may be
+ * besides a document (FIN-13 UC 4.13, "Tệp đính kèm").
+ */
+export const hasWorkbookExtension = (fileName: string): boolean =>
+  WORKBOOK_EXTENSIONS.includes(readFileExtension(fileName) ?? '');
+
 export const UPLOAD_FILE_NAME_MAX_LENGTH = 255;
 
 /**

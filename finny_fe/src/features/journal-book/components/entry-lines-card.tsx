@@ -12,6 +12,8 @@ import type { IEntrySlotProps } from './entry-detail-slots';
 
 interface IEntryLinesCardProps extends IEntrySlotProps {
   markedLineId?: string | null;
+  /** The lines a posting was refused for. */
+  refusedLineNos?: readonly number[];
   /** `entry` is the one of the MISA version, which a reversed entry may be edited in. */
   isMisaVersion?: boolean;
 }
@@ -28,7 +30,12 @@ const linesNote = (
 };
 
 /** "Các dòng Nợ Có" of the page of an entry (Figma 1475:262667). */
-export const EntryLinesCard = ({ entry, markedLineId, isMisaVersion }: IEntryLinesCardProps) => {
+export const EntryLinesCard = ({
+  entry,
+  markedLineId,
+  refusedLineNos,
+  isMisaVersion,
+}: IEntryLinesCardProps) => {
   const { t } = useTranslation('journalBook');
   const note = linesNote({ entry, isMisaVersion }, t);
 
@@ -42,6 +49,7 @@ export const EntryLinesCard = ({ entry, markedLineId, isMisaVersion }: IEntryLin
         currencyCode={entry.currencyCode}
         lines={entry.lines}
         markedLineId={markedLineId}
+        refusedLineNos={refusedLineNos}
       />
     </Card>
   );

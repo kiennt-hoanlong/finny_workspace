@@ -2,13 +2,17 @@ import {
   composePermissionCode,
   EAccountDueDateSource,
   EAuditModule,
+  EPartnerDuplicateSignal,
+  EPartnerStatus,
   EPermissionAction,
+  EPostingSuggestionKind,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import {
+  answerAliases,
   answerPartners,
   answerPartnerUpdates,
   fin03Cells,
@@ -333,6 +337,101 @@ describe('the role a partner of the list lacks (FIN-03 UC 4.4, 4c)', () => {
     expect(side.getByRole('combobox', { name: 'Đối tác' })).toHaveValue(
       'KH0001 · Binh Minh Trading',
     );
+  });
+
+  it('is asked about too when the account comes after the partner, once', async () => {
+    const updates = answerPartnerUpdates();
+    await renderForm(EPermissionAction.Update);
+    await pickCell('Đối tác dòng 1', 'KH0001');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await pickCell('Tài khoản dòng 1', '331');
+    await press('Bỏ qua', await screen.findByRole('dialog', { name: QUESTION }));
+    expect(screen.getByRole('button', { name: 'Đối tác dòng 1: KH0001' })).toBeInTheDocument();
+    await openCell('Tài khoản dòng 1');
+    await userEvent.clear(screen.getByRole('combobox', { name: 'Tài khoản dòng 1' }));
+    await pick(screen.getByRole('combobox', { name: 'Tài khoản dòng 1' }), '131');
+    await openCell('Tài khoản dòng 1');
+    await userEvent.clear(screen.getByRole('combobox', { name: 'Tài khoản dòng 1' }));
+    await pick(screen.getByRole('combobox', { name: 'Tài khoản dòng 1' }), '331');
+
+    expect(screen.getByRole('button', { name: 'Tài khoản dòng 1: 331' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(updates).toEqual([]);
+  });
+
+  it('is asked about too for one used in "Thêm đối tác" before its line has an account', async () => {
+    const taxCode = '0101234567';
+    const known = { code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An', taxCode };
+    answerPartners([
+      {
+        partner: {
+          ...known,
+          id: 'pt-125',
+          address: null,
+          status: EPartnerStatus.Active,
+          isInternal: false,
+        },
+        signals: [EPartnerDuplicateSignal.SimilarName],
+        matchedMerged: null,
+      },
+    ]);
+    answerAliases({ partner: { ...known, isCustomer: true, isSupplier: false } });
+    await renderForm(EPermissionAction.Create, EPermissionAction.Update);
+    await openCell('Đối tác dòng 1');
+    const dialog = await askToAdd(screen.getByRole('combobox', { name: 'Đối tác dòng 1' }));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Là khách hàng' }));
+    await userEvent.type(within(dialog).getByLabelText('Mã số thuế'), `${taxCode}{Enter}`);
+    await press('Dùng đối tác này', await screen.findByRole('dialog', { name: /Có phải là/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Đối tác dòng 1: DT00125' })).toBeInTheDocument();
+
+    await pickCell('Tài khoản dòng 1', '331');
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Thêm tư cách Nhà cung cấp cho DT00125?' }),
+    ).toBeInTheDocument();
+  });
+
+  it('is asked about on the side of a pair whose account comes after the partner', async () => {
+    await renderForm(EPermissionAction.Update);
+    await userEvent.click(screen.getByRole('radio', { name: 'Cặp Nợ Có' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Chi tiết dòng 1' }));
+    const side = within(screen.getByRole('region', { name: 'Chi tiết bên Có' }));
+    await pick(side.getByRole('combobox', { name: 'Đối tác' }), 'KH0001');
+
+    await pickCell('Tài khoản Có dòng 1', '331');
+
+    expect(await screen.findByRole('dialog', { name: QUESTION })).toBeInTheDocument();
+  });
+
+  it('is asked about when a suggestion brings the account of the partner', async () => {
+    await renderForm(EPermissionAction.Update);
+    const toRef = ({ id, code, name }: IAccountView) => ({ id, code, name });
+    server.use(
+      http.get('*/journal-entries/posting-suggestions', () =>
+        HttpResponse.json({
+          suggestions: [
+            {
+              kind: EPostingSuggestionKind.History,
+              debitAccount: toRef(PAYABLE),
+              creditAccount: toRef(PAYABLE),
+              useCount: 1,
+              lastUsedAt: '2026-12-10T03:00:00.000Z',
+            },
+          ],
+          lastExpenseItem: null,
+        }),
+      ),
+    );
+    await pickCell('Đối tác dòng 1', 'KH0001');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Dùng gợi ý 1: Lịch sử ghi sổ' }),
+    );
+
+    expect(await screen.findByRole('dialog', { name: QUESTION })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đối tác dòng 1: KH0001' })).toBeInTheDocument();
   });
 
   it('is nothing to ask about when the partner has it, or the line takes any role', async () => {

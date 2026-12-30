@@ -9,7 +9,7 @@ import { LineActionsCell, LineTailCells } from './line-row-parts';
 import { isProjectCost } from './line-usage';
 import { useRefProblems } from './use-ref-problems';
 
-import type { ICodedRef } from '@finny/shared';
+import type { IAccountView, ICodedRef } from '@finny/shared';
 
 import type { TEntryLineFormValues } from '../../form-schemas';
 import type { ILineUsage } from './line-usage';
@@ -24,6 +24,7 @@ interface IEntryLineRowProps {
   usage: ILineUsage;
   catalogs: ILineCatalogs;
   lines: TEntryLinesApi;
+  onAccountChange: (account: IAccountView) => void;
   partnerBox: IPartnerBox;
   /** "Tài khoản đối ứng", as the server works it out. */
   contraAccountText: string;
@@ -41,6 +42,7 @@ export const EntryLineRow = ({
   usage,
   catalogs,
   lines,
+  onAccountChange,
   partnerBox,
   contraAccountText,
   isInvalid,
@@ -62,7 +64,7 @@ export const EntryLineRow = ({
       <GridCell>{lineNo}</GridCell>
       <AccountCell
         label={name(t('entryForm.lines.account'))}
-        onChange={(account) => lines.changeAccount(index, account)}
+        onChange={onAccountChange}
         problem={getProblem('account')}
         value={line.account}
       />

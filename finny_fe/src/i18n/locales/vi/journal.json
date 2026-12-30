@@ -238,7 +238,8 @@
       "LINE_FOREIGN_CASH_IN_DONG": "Dòng {{lineNo}}: tài khoản {{accountCode}} chỉ dùng với loại tiền ngoại tệ mà bút toán đang có loại tiền VND. Hãy đổi loại tiền của bút toán sang ngoại tệ",
       "PAIR_INVALID": "Dòng {{lineNo}}: mỗi cặp cần một tài khoản Nợ, một tài khoản Có và một số tiền lớn hơn 0",
       "LINE_AMOUNT_TOO_LONG": "{{field}} là số nguyên đồng, tối đa {{max}} chữ số. Hãy nhập lại",
-      "LINE_FOREIGN_AMOUNT_TOO_LONG": "Số tiền nguyên tệ tối đa {{max}} chữ số phần nguyên. Hãy nhập lại"
+      "LINE_FOREIGN_AMOUNT_TOO_LONG": "Số tiền nguyên tệ tối đa {{max}} chữ số phần nguyên. Hãy nhập lại",
+      "RESTATED_YEAR_NOT_ISSUED": "Năm {{year}} chưa phát hành báo cáo tài chính nên chưa ghi qua tài khoản 4211. Hãy sửa vào sổ của chính năm {{year}}, hoặc điền ngày phát hành ở Danh mục › Năm và kỳ nếu đã phát hành"
     },
     "mode": {
       "label": "Kiểu nhập",
@@ -327,14 +328,19 @@
         "CONTRACT_RATE": "Bút toán dùng tỷ giá hợp đồng mà chưa có hợp đồng mua bán ngoại tệ nên mang nhãn Thiếu tệp"
       },
       "refusedTitle": "Chưa ghi sổ được bút toán",
+      "unknownTitle": "Chưa rõ bút toán đã được ghi sổ hay chưa",
       "refusedListTitle": "Chưa ghi sổ được bút toán. Sửa các lỗi sau rồi ghi sổ lại:",
+      "ofDraft": "{{title}} · {{description}}",
+      "refusedAway": "Hãy mở lại bút toán và bấm Ghi sổ để xem lý do",
       "notDraftTitle": "Không ghi sổ lại được",
-      "notDraft": "Bút toán đã được ghi sổ. Hãy tải lại trang để xem.",
+      "notDraft": "Bút toán đã được ghi sổ. Hãy tải lại trang để xem",
       "chiefAccountantMissing": "{{company}} chưa khai báo kế toán trưởng. Hãy nhờ quản trị viên tại Hoàn Long khai báo ở màn hình Khai báo pháp nhân rồi ghi sổ",
-      "failed": "Có lỗi khi ghi sổ, bút toán vẫn ở Nháp và số dư không đổi. Hãy thử lại sau ít phút.",
+      "failed": "Ghi sổ không thành công, dữ liệu chưa thay đổi. Hãy thử lại",
       "reassigned": "Số chứng từ là {{assignedNumber}}, khác số dự kiến {{expectedNumber}} vì số đó đã được cấp cho bút toán khác",
       "postedReassigned": "Đã ghi sổ bút toán {{entryNumber}}. Số chứng từ là {{assignedNumber}}, khác số dự kiến {{expectedNumber}} vì số đó đã được cấp cho bút toán khác",
-      "cashFlowSplitReset": "Dòng {{lineNo}} đổi số tiền, tài khoản hoặc đối tác đối ứng nên các phần chia chỉ tiêu lưu chuyển tiền đã bỏ, dòng quay về chỉ tiêu hệ thống tự gắn"
+      "numberRepeated": "Số chứng từ {{number}} đã được dùng ở bút toán {{entryNumber}} của đối tác khác, trong chu kỳ đánh số {{cycle}}. Hãy kiểm lại nếu nhập trùng",
+      "numberRepeatedAny": "Số chứng từ {{number}} đã được dùng ở bút toán {{entryNumber}} của đối tác khác. Hãy kiểm lại nếu nhập trùng",
+      "cashFlowSplitReset": "Số tiền của dòng tiền đã đổi nên phần chia chỉ tiêu đã bỏ. Hãy chia lại ở khung Lưu chuyển tiền"
     }
   }
 }

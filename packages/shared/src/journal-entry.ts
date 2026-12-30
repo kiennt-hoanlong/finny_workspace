@@ -187,7 +187,10 @@ export const EJournalIssueCode = {
   PairInvalid: 'PAIR_INVALID',
   /** `params.missing`: the fields, out of `documentTypeId`, `documentNumber`, `documentDate`. */
   DocumentInfoMissing: 'DOCUMENT_INFO_MISSING',
-  /** QT-09 c. `params.cycleKey`: the numbering cycle the number is already used in. */
+  /**
+   * QT-09 c: used by an entry that shares a partner with this one, or one of the two names none.
+   * `params.cycleKey`: the numbering cycle the number is already used in.
+   */
   DocumentNumberDuplicate: 'DOCUMENT_NUMBER_DUPLICATE',
   /** QT-10 i. `params.lastIssuedNumber`: `null` when the sequence has given none yet. */
   DocumentNumberExceedsSequence: 'DOCUMENT_NUMBER_EXCEEDS_SEQUENCE',
@@ -200,6 +203,11 @@ export const EJournalIssueCode = {
   EntryReferenceInactive: 'ENTRY_REFERENCE_INACTIVE',
   /** MSG-CHUNG-21, in the general part: `field` is `description`. `params.maxLength`. */
   EntryTextTooLong: 'ENTRY_TEXT_TOO_LONG',
+  /**
+   * UC 4.4, 6i: the entry corrects a material error of a year ("Sai sót trọng yếu năm 2027…") through
+   * 4211, and the statements of that year are not issued. `params.fiscalYear`, such as 2027.
+   */
+  RestatedYearNotIssued: 'RESTATED_YEAR_NOT_ISSUED',
   /**
    * `params.accountCode`, `params.reason`: an `EAccountPostingBlock`. `params.substituteCode`: the
    * account below it to choose instead, `null` when there is none (MSG-CHUNG-54).
@@ -331,6 +339,12 @@ export const EJournalNoticeCode = {
   MissingAttachment: 'MISSING_ATTACHMENT',
   /** Someone took the number first. `params.expectedNumber`, `params.assignedNumber`. */
   DocumentNumberReassigned: 'DOCUMENT_NUMBER_REASSIGNED',
+  /**
+   * UC 4.4 5b: another partner's entry has the number typed, such as two suppliers who number their
+   * invoices alike. `params.documentNumber`; `params.entryNumber`: the last one posted;
+   * `params.cycleKey`.
+   */
+  DocumentNumberRepeated: 'DOCUMENT_NUMBER_REPEATED',
   /** The amount of a cash line that was split by hand changed: its indicator is automatic again. */
   CashFlowSplitReset: 'CASH_FLOW_SPLIT_RESET',
 } as const;

@@ -347,7 +347,7 @@ const isLeftOut = (
   { code, field, lineNo }: IJournalIssue,
   { isReversal, keptEarlyDueLines }: IAmendIssueContext,
 ): boolean =>
-  field === 'documentNumber' ||
+  (field === 'documentNumber' && code !== EJournalIssueCode.DocumentNumberDuplicate) ||
   (isReversal && code === EJournalIssueCode.LineAccountManualBlocked) ||
   (code === EJournalIssueCode.LineDueDateBeforeDocumentDate &&
     lineNo !== undefined &&
@@ -356,7 +356,8 @@ const isLeftOut = (
 /**
  * UC 4.5, 4a, data-design 5.4 step 4: the checks of posting run on the amended entry, all refusing,
  * but for the document number, which stays as it was posted (QT-63 b), and for a due date that was
- * before the document date already and is not changed.
+ * before the document date already and is not changed. The number still refuses partners it cannot
+ * be used for, those of another entry that has it (QT-09 c).
  */
 export const findAmendIssues = (
   issues: readonly IJournalIssue[],

@@ -1,4 +1,9 @@
-const startsWith = (bytes: Buffer, offset: number, signature: string | number[]): boolean => {
+/** Whether the bytes at `offset` are the ones of `signature`. */
+export const startsWith = (
+  bytes: Buffer,
+  offset: number,
+  signature: string | number[],
+): boolean => {
   const expected =
     typeof signature === 'string' ? Buffer.from(signature, 'latin1') : Buffer.from(signature);
   return (

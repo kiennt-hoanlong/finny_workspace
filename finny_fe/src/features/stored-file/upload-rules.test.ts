@@ -7,6 +7,7 @@ import {
   getLostFile,
   getUploadRefusal,
   isDocumentFile,
+  isDocumentOrWorkbookFile,
   isFileTooLarge,
   UploadConnectionLostError,
 } from './upload-rules';
@@ -31,6 +32,16 @@ describe('isDocumentFile (FIN-02 mục 2.3 dòng 17)', () => {
 
   it.each(['bang-ke.docx', 'anh.webp', 'hop-dong', 'pdf', 'a.pdf.exe'])('not %s', (name) => {
     expect(isDocumentFile(new File(['x'], name))).toBe(false);
+  });
+});
+
+describe('isDocumentOrWorkbookFile (FIN-13 Bảng 4.13, "Tệp đính kèm")', () => {
+  it.each(['a.pdf', 'anh.JPG', 'sao-ke.xlsx', 'SAO-KE.XLS'])('takes %s', (name) => {
+    expect(isDocumentOrWorkbookFile(new File(['x'], name))).toBe(true);
+  });
+
+  it.each(['bien-ban.docx', 'sao-ke.csv', 'sao-ke.xlsm', 'xls'])('not %s', (name) => {
+    expect(isDocumentOrWorkbookFile(new File(['x'], name))).toBe(false);
   });
 });
 

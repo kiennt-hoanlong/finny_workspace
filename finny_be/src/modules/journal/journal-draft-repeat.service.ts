@@ -2,6 +2,7 @@ import {
   EAuditAction,
   EAuditObjectType,
   ECashFlowIndicatorSource,
+  EDocumentNumberSource,
   EJournalEntryKind,
   EJournalEntryStatus,
   IJournalEntryInput,
@@ -14,19 +15,39 @@ import { valuesOf } from '../audit-log/record-history.rules';
 import { ICashFlowChoice } from './journal-cash-flow.rules';
 import { IDraftActor, JournalDraftSaveService } from './journal-draft-save.service';
 import { IPreparedEntry } from './journal-entry-check.service';
-import { isSameDraft } from './journal-entry-repeat.rules';
+import { isLastChangedBy, isSameDraft } from './journal-entry-repeat.rules';
 import {
   SAVED_DRAFT_SELECT,
   toEntryInput,
   toSavedBookRates,
   toSavedReferences,
 } from './journal-entry-saved';
-import { composeAttachmentNotices, composeNumberNotices } from './journal-posting-notice.rules';
+import { JournalNumberingService } from './journal-numbering.service';
+import {
+  composeAttachmentNotices,
+  composeNumberNotices,
+  composeRepeatedNumberNotices,
+} from './journal-posting-notice.rules';
+import { uniqueIds } from './unique-ids';
 
 type TTx = Prisma.TransactionClient;
 
 /** What the form of a draft sends; `post`: "Lưu và ghi sổ". */
 export type TDraftInput = IJournalEntryInput & { post?: boolean };
+
+/** The document number of an entry in the books, and what other entries may have it beside. */
+const POSTED_NUMBER_SELECT = {
+  id: true,
+  origin: true,
+  documentTypeId: true,
+  documentNumberSource: true,
+  documentCycleKey: true,
+  documentNumber: true,
+  postedAt: true,
+  lines: { select: { partnerId: true } },
+} satisfies Prisma.JournalEntrySelect;
+
+type TPostedNumber = Prisma.JournalEntryGetPayload<{ select: typeof POSTED_NUMBER_SELECT }>;
 
 /** The indicators chosen by hand, in whatever order they come. */
 const composeChoices = (choices: readonly ICashFlowChoice[]): string =>
@@ -45,14 +66,22 @@ export interface ISavedDraft {
   isPosted?: boolean;
 }
 
+/** A draft as the page that asks about it read it. */
+export interface IReadDraft {
+  id: string;
+  version: number;
+}
+
 /**
- * A save sent again by whoever made it, as after an answer that never came or a button pressed
- * twice (FIN-01 mục 6 dòng 7 and 12): nothing is written and the answer is that of the first time.
+ * A save or a posting sent again by whoever made it, as after an answer that never came or a button
+ * pressed twice (FIN-01 mục 6 dòng 7 and 12): nothing is written and the answer is that of the first
+ * time.
  */
 @Injectable()
 export class JournalDraftRepeatService {
   constructor(
     private readonly save: JournalDraftSaveService,
+    private readonly numbering: JournalNumberingService,
     private readonly auditLog: AuditLogService,
   ) {}
 
@@ -107,30 +136,98 @@ export class JournalDraftRepeatService {
     return isSame ? { id, version: saved.version, prepared, isPosted } : null;
   }
 
+  /**
+   * What the posting of a draft told the caller, when they have posted it as the page read it and
+   * nothing changed it since: "Ghi sổ" sent again. `null` for any other entry, as for one in the
+   * books already when the page read it, which its last change has only amended.
+   */
+  async findPosted(
+    tx: TTx,
+    { companyId, actorId }: IDraftActor,
+    { id, version }: IReadDraft,
+  ): Promise<IJournalNotice[] | null> {
+    const posted = await tx.journalEntry.findFirst({
+      where: {
+        id,
+        companyId,
+        kind: EJournalEntryKind.Normal,
+        payrollImportId: null,
+        postedById: actorId,
+        revisionCount: 0,
+      },
+      select: { ...SAVED_DRAFT_SELECT, updatedById: true },
+    });
+    const sent = { version, leaves: EJournalEntryStatus.Posted };
+    if (posted === null || !isLastChangedBy(posted, actorId, sent)) {
+      return null;
+    }
+    const prepared = await this.save.compose(tx, companyId, toEntryInput(posted), {
+      entryId: id,
+      origin: posted.origin,
+      saved: toSavedReferences(posted),
+      savedBookRates: toSavedBookRates(posted),
+      attachedFileCount: posted.attachments.length,
+    });
+    return this.findPostingNotices(tx, companyId, { id, prepared });
+  }
+
   /** What the posting told whoever pressed "Lưu và ghi sổ", for the same press sent again. */
   async findPostingNotices(
     tx: TTx,
     companyId: string,
-    { id, prepared }: ISavedDraft,
+    { id, prepared }: Pick<ISavedDraft, 'id' | 'prepared'>,
   ): Promise<IJournalNotice[]> {
-    const { documentNumber } = await tx.journalEntry.findUniqueOrThrow({
+    const posted = await tx.journalEntry.findUniqueOrThrow({
       where: { id },
-      select: { documentNumber: true },
+      select: POSTED_NUMBER_SELECT,
     });
+    const lines = { objectType: EAuditObjectType.JournalEntry, objectId: id, companyId };
+    const posting = await this.auditLog.findLastChange(tx, {
+      ...lines,
+      actions: [EAuditAction.Post],
+    });
+    // Its last save as a draft: a reversal that was cancelled since has left a line of its own.
     const lastSave = await this.auditLog.findLastChange(tx, {
-      objectType: EAuditObjectType.JournalEntry,
-      objectId: id,
-      companyId,
+      ...lines,
       actions: [EAuditAction.Create, EAuditAction.Update],
+      match: posting === null ? undefined : { seq: { lt: posting.seq } },
     });
     // The number the form showed at that save: the one it sends by now is that of a next entry.
     const { expectedDocumentNumber } = valuesOf(lastSave?.after);
     return [
       ...composeNumberNotices(
         typeof expectedDocumentNumber === 'string' ? expectedDocumentNumber : null,
-        documentNumber ?? '',
+        posted.documentNumber ?? '',
       ),
+      ...(await this.findRepeatedNumberNotices(tx, companyId, posted)),
       ...composeAttachmentNotices(prepared.missingAttachmentReasons, prepared, prepared.accounts),
     ];
+  }
+
+  /** The entry of other partners its typed number was on already when it was posted. */
+  private async findRepeatedNumberNotices(
+    tx: TTx,
+    companyId: string,
+    { id, documentNumberSource, documentCycleKey, postedAt, lines, ...posted }: TPostedNumber,
+  ): Promise<IJournalNotice[]> {
+    const { origin, documentTypeId, documentNumber } = posted;
+    if (
+      documentNumberSource === EDocumentNumberSource.System ||
+      documentTypeId === null ||
+      documentCycleKey === null ||
+      documentNumber === null ||
+      postedAt === null
+    ) {
+      return [];
+    }
+    const number = { documentTypeId, cycleKey: documentCycleKey, documentNumber };
+    const { repeats } = await this.numbering.findNumberUse(tx, companyId, {
+      ...number,
+      entryId: id,
+      origin,
+      partnerIds: uniqueIds(lines.map(({ partnerId }) => partnerId)),
+      postedBefore: postedAt,
+    });
+    return composeRepeatedNumberNotices(repeats, number);
   }
 }

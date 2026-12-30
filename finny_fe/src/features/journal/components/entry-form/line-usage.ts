@@ -57,10 +57,19 @@ export const getLineUsage = (account: IAccountView | undefined): ILineUsage =>
       }
     : NO_USAGE;
 
-/** Whether a box the account uses has to be filled before the entry is posted. */
+/**
+ * The boxes a row shows: those its account uses. Before it has one, the partner alone, who brings
+ * it (UC 4.2, "Khi, Thì"). `account`: what the chart says of `chosen`, if it takes a line still.
+ */
+export const getShownBoxes = (
+  chosen: ICodedRef | null,
+  account: IAccountView | undefined,
+): ILineUsage => (chosen ? getLineUsage(account) : { ...NO_USAGE, partner: true });
+
+/** Whether a box of the row has to be filled before the entry is posted: its account asks for it. */
 export const isAskedFor = (box: TLineUsageKey, account: IAccountView | undefined): boolean => {
-  if (box === 'expenseItem') return account !== undefined && asksForExpenseItem(account);
-  return box !== 'dueDate';
+  if (account === undefined) return false;
+  return box === 'expenseItem' ? asksForExpenseItem(account) : box !== 'dueDate';
 };
 
 /** "Chi phí cho dự án": the one expense item whose lines name a project (field 7). */

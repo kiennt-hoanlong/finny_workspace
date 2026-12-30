@@ -98,13 +98,17 @@
     "noteRequired": "Chưa có ghi chú xử lý. Hãy nhập nguyên nhân và cách xử lý",
     "mark": "Đánh dấu đã xử lý",
     "recalculate": "Tính lại số dư từ sổ",
-    "hint": "Đã tìm ra và sửa nguyên nhân bằng bút toán: bấm Đánh dấu đã xử lý. Bút toán đúng mà số dư lưu sai: bấm Tính lại số dư từ sổ",
+    "hint": "Số dư đã tự khớp ở lượt sau hoặc đã rõ nguyên nhân: bấm Đánh dấu đã xử lý. Số dư lưu sai: bấm Tính lại số dư từ sổ. Không lập bút toán để bù dòng lệch",
     "viewOnly": "Bạn chỉ có quyền xem",
     "marked": "Đã đánh dấu đã xử lý {{count}} dòng chênh lệch",
     "outdated": "Dòng chênh lệch này vừa được xử lý. Danh sách đã tải lại",
     "failed": "Chưa đánh dấu được dòng chênh lệch",
     "filesHint": "Tệp bằng chứng, tối đa {{count}} tệp, mỗi tệp {{size}} MB",
-    "fileLimit": "Mỗi dòng chỉ gắn tối đa {{count}} tệp. Hãy bỏ bớt một tệp bằng nút Bỏ tệp rồi chọn lại"
+    "fileLimit": "Mỗi dòng chỉ gắn tối đa {{count}} tệp. Hãy bỏ bớt một tệp bằng nút Bỏ tệp rồi chọn lại",
+    "fileRefused": {
+      "UPLOAD_FILE_TYPE_NOT_ALLOWED": "Tệp {{name}} không đúng loại. Hãy chọn tệp PDF, ảnh hoặc Excel",
+      "UPLOAD_FILE_INVALID": "Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác"
+    }
   },
   "result": {
     "label": "Kết quả xử lý",

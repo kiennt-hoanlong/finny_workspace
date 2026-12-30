@@ -1,5 +1,9 @@
 import { EJournalNoticeCode, EManualEntryControl, EMissingAttachmentReason } from '@finny/shared';
-import { composeAttachmentNotices, composeNumberNotices } from './journal-posting-notice.rules';
+import {
+  composeAttachmentNotices,
+  composeNumberNotices,
+  composeRepeatedNumberNotices,
+} from './journal-posting-notice.rules';
 
 describe('composeNumberNotices (UC 4.4 5c)', () => {
   it('tells of a number someone else took, and of nothing else', () => {
@@ -11,6 +15,20 @@ describe('composeNumberNotices (UC 4.4 5c)', () => {
     ]);
     expect(composeNumberNotices('PKT-2027-00004', 'PKT-2027-00004')).toEqual([]);
     expect(composeNumberNotices(null, 'PKT-2027-00004')).toEqual([]);
+  });
+});
+
+describe('composeRepeatedNumberNotices (UC 4.4 5b)', () => {
+  const number = { documentNumber: '00000125', cycleKey: '2027' };
+
+  it('names the entry of another partner that has the number, and nothing without one', () => {
+    expect(composeRepeatedNumberNotices({ entryNumber: 'BT-2027-00007' }, number)).toEqual([
+      {
+        code: EJournalNoticeCode.DocumentNumberRepeated,
+        params: { documentNumber: '00000125', entryNumber: 'BT-2027-00007', cycleKey: '2027' },
+      },
+    ]);
+    expect(composeRepeatedNumberNotices(null, number)).toEqual([]);
   });
 });
 

@@ -145,7 +145,9 @@ describe('Journal entries: writes that overlap (e2e)', () => {
 
       expect(saving.status).toBe(200);
       expect(posting.status).toBe(409);
-      expect(posting.code).toBe(EApiErrorCode.JournalEntryStale);
+      expect(mentionsSchema.parse(posting.body)).toMatchObject(
+        await readChangeByCaller(app, draft.id),
+      );
       const row = await readRow(draft.id);
       expect(row).toMatchObject({ status: EJournalEntryStatus.Draft, entryNumber: null });
       expect(row?.totalAmount.toNumber()).toBe(20_000_000);
@@ -185,8 +187,8 @@ describe('Journal entries: writes that overlap (e2e)', () => {
       );
 
       expect(deleting.status).toBe(204);
-      expect(posting.status).toBe(404);
-      expect(posting.code).toBe(EApiErrorCode.JournalEntryNotFound);
+      expect(posting.status).toBe(409);
+      expect(posting.code).toBe(EApiErrorCode.JournalEntryRemoved);
       const posted = await api.post(next.id, next.version);
       expect(postedJournalEntrySchema.parse(posted.data).entry).toMatchObject({
         entryNumber: 'BT-2027-00001',

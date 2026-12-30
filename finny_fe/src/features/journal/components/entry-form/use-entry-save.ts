@@ -3,12 +3,12 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 
-import { useIsMounted } from '@/lib';
+import { isLeaveAsked, useIsMounted } from '@/lib';
 import { useToast } from '@mindra-ui';
 
 import { journalEntryPath, keepDraftList } from '../../config';
 import { useCreateJournalEntryMutation, useUpdateJournalEntryMutation } from '../../hooks';
-import { getPostedToastText } from '../entry-actions/post-outcome';
+import { getPostedAwayText, getPostedToastText } from '../entry-actions/post-outcome';
 import { toEntryOutcomeState } from './entry-outcome';
 
 import type {
@@ -54,10 +54,10 @@ export const useEntrySave = ({ copyOf, draft }: IEntrySaveInput = {}) => {
   /** UC 4.2 bước 10, and bước 4 and 5 of "Lưu và ghi sổ". */
   const getToastText = ({ entry, notices, postResult }: ISavedJournalEntry): string | null => {
     if (postResult?.posted) {
-      const { entryNumber } = entry;
-      const text = getPostedToastText(t, entryNumber, notices);
-      // One left "Thiếu tệp" is said by the note on its page instead (D12), once that page opens.
-      return text ?? (isMounted() ? null : t('entryForm.posted', { entryNumber }));
+      // Asked "Vẫn rời đi?", the user goes where they were going once this is saved (`LeaveGuard`).
+      const isAway = !isMounted() || isLeaveAsked();
+      const getText = isAway ? getPostedAwayText : getPostedToastText;
+      return getText(t, entry.entryNumber, notices);
     }
     if (postResult) return t('entryForm.savedNotPosted');
     return t(draft ? 'entryForm.saved' : 'entryForm.created');
