@@ -3,13 +3,13 @@ import {
   EEntryImportMarkCode,
   EEntrySide,
   foldSearchText,
+  hasDueDateField,
   isForeignCashAccount,
   normalizePartnerCode,
   takesForeignAmount,
   TEntryImportParams,
 } from '@finny/shared';
 import { IEntryImportRow, IEntryImportSideCells } from './entry-import-file.rules';
-import { hasDueDate } from './journal-line.rules';
 import type { ILineCashSource, IPostingAccount } from './ledger-catalog.service';
 
 interface ICoded {
@@ -207,9 +207,9 @@ const fillExpenseItem = (
 /** 2r. */
 const fillDueDate = (
   { dueDate, documentDate }: IEntryImportRow,
-  { code: accountCode }: IPostingAccount,
+  { dueDateSource }: IPostingAccount,
 ): IFilledBox => {
-  if (!hasDueDate(accountCode) || dueDate.text === '') {
+  if (!hasDueDateField(dueDateSource) || dueDate.text === '') {
     return EMPTY_BOX;
   }
   if (dueDate.value === null) {

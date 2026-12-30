@@ -3,6 +3,7 @@
  * PC00001 of Mindra, and rows that differ from it.
  */
 import {
+  EAccountDueDateSource,
   EAccountPostingBlock,
   EEntryImportColumn,
   ENTRY_IMPORT_TEMPLATE_COLUMNS,
@@ -89,6 +90,7 @@ export const IMPORT_CALENDAR: IEntryImportCalendar = {
 };
 
 const { NotLeaf, Inactive } = EAccountPostingBlock;
+const { PaymentTermReceivable, PaymentTermPayable, PaymentTermManual } = EAccountDueDateSource;
 
 const CASH = { requiresCashSource: true, tracksForeignCurrency: true };
 
@@ -99,13 +101,21 @@ const ACCOUNTS = [
   account('1111', CASH),
   account('1121', { ...CASH, parentIds: ['acc-112'] }),
   account('1122', { ...CASH, parentIds: ['acc-112'], isForeignMonetaryItem: true }),
-  account('131', { tracksPartner: true, tracksForeignCurrency: true }),
+  account('131', {
+    tracksPartner: true,
+    tracksForeignCurrency: true,
+    dueDateSource: PaymentTermReceivable,
+  }),
   account('141', { requiresEmployee: true }),
-  account('331', { tracksPartner: true, tracksForeignCurrency: true }),
+  account('331', {
+    tracksPartner: true,
+    tracksForeignCurrency: true,
+    dueDateSource: PaymentTermPayable,
+  }),
   account('333', { block: NotLeaf, substituteCode: '33311' }),
   account('33311'),
   account('3341', { requiresEmployee: true, tracksPartner: true }),
-  account('3388', { tracksPartner: true }),
+  account('3388', { tracksPartner: true, dueDateSource: PaymentTermManual }),
   account('5111'),
   account('515'),
   account('621', { requiresProject: true }),

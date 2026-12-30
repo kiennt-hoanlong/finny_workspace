@@ -9,11 +9,12 @@ const addButton = (): HTMLButtonElement => {
 };
 
 /** The button sends its request, and the browser takes the focus off it as it is disabled. */
-const send = (button: HTMLButtonElement) => {
+const send = (button: HTMLButtonElement, findNext?: () => HTMLElement | null) => {
   button.focus();
-  const hook = renderHook((props: { isPending: boolean }) => useFocusAfterSend(props.isPending), {
-    initialProps: { isPending: false },
-  });
+  const hook = renderHook(
+    (props: { isPending: boolean }) => useFocusAfterSend(props.isPending, findNext),
+    { initialProps: { isPending: false } },
+  );
   hook.rerender({ isPending: true });
   button.blur();
   return hook;
@@ -53,5 +54,24 @@ describe('useFocusAfterSend', () => {
     hook.rerender({ isPending: false });
 
     expect(document.body).toHaveFocus();
+  });
+
+  it('goes on to what takes the place of a button that went with its row', () => {
+    const [button, next] = [addButton(), addButton()];
+    const hook = send(button, () => next);
+    button.remove();
+
+    hook.rerender({ isPending: false });
+
+    expect(next).toHaveFocus();
+  });
+
+  it('stays with the button when its row is still there', () => {
+    const [button, next] = [addButton(), addButton()];
+    const hook = send(button, () => next);
+
+    hook.rerender({ isPending: false });
+
+    expect(button).toHaveFocus();
   });
 });

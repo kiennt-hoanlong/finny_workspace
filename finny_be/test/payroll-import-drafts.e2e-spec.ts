@@ -816,7 +816,7 @@ describe('The drafts of a payroll import (e2e)', () => {
       const masked = payrollImportEntrySchema.array().parse((await viewer.entries(id)).data);
       expect(masked).toMatchObject([{ employee: null, description: null, amounts: null }]);
       expect(payrollImportDetailSchema.parse((await viewer.read(id)).data).skipped).toEqual([
-        { ...left, reasons: [{ code: EmployeeResigned }] },
+        { ...left, reasons: [{ code: EmployeeResigned }], reason: EmployeeResigned },
       ]);
 
       expect((await bench.postImport({ id, version: 0 })).postedCount).toBe(1);
@@ -873,6 +873,35 @@ describe('The drafts of a payroll import (e2e)', () => {
       expect(await find(viewer, 'lương tháng 07')).toHaveLength(2);
       expect(await find(viewer, 'NV012')).toEqual([]);
       expect(await find(books.accountant, 'NV012')).toHaveLength(1);
+    });
+
+    it('is told what keeps a draft, not whose it is nor the department of the file', async () => {
+      const draft = await bench.importRows([WRONG_DEPARTMENT, NO_DEPARTMENT, NV020]);
+      const poster = await registerClerk(app, books.company, CompanyRole.REPORT_VIEWER, [
+        View,
+        Post,
+      ]);
+      const reply = await payrollApi(app, poster).post(draft.id, draft.version);
+      const { postedCount, issues } = postedPayrollImportSchema.parse(reply.data);
+      expect(postedCount).toBe(1);
+      const { LineReferenceInactive, LineDimensionRequired } = EJournalIssueCode;
+      expect(
+        issues.map(({ code, params }) => [code, params?.employeeCode, params?.fileLineNo]),
+      ).toEqual(
+        expect.arrayContaining([
+          [LineReferenceInactive, null, 2],
+          [LineDimensionRequired, null, 3],
+        ]),
+      );
+      expect(JSON.stringify(issues)).not.toMatch(/NV0|KTX/);
+
+      const { id, version } = await draftOf(draft.id, 'NV012');
+      const alone = await journalApi(app.api, poster).post(id, version);
+      expect(alone.code).toBe(EApiErrorCode.JournalEntryPostBlocked);
+      const { details } = issuesRefusalSchema.parse(alone.body);
+      expect(
+        new Set(details.map(({ code, params }) => `${code} ${String(params?.reference)}`)),
+      ).toEqual(new Set([`${LineReferenceInactive} null`]));
     });
   });
 });

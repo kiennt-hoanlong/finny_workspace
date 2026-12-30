@@ -1,4 +1,4 @@
-import { headerCell, typedTextCell } from './workbook';
+import { guardFormula, headerCell, typedTextCell } from './workbook';
 
 import type { Cell } from 'write-excel-file/browser';
 
@@ -10,6 +10,8 @@ export interface IErrorFileColumn<TKey extends string> {
   header: string;
   /** In characters. */
   width?: number;
+  /** Holds amounts. A code is none, though Excel may hold its digits as a number. */
+  isAmount?: boolean;
 }
 
 /** A cell as the file of the user has it: a number stays a number, for the user to go on with. */
@@ -34,11 +36,30 @@ const COLUMN_WIDTH = 18;
 const ERROR_COLUMN_WIDTH = 80;
 
 const AMOUNT_FORMAT = '#,##0';
+/** With the part of a dong that has the row left out. */
+const FRACTION_FORMAT = '#,##0.######';
+/** A formula such as `=C2*8%` may leave this much behind: the import takes it for a whole amount. */
+const FLOAT_NOISE = 1e-6;
+
+const isWhole = (value: number): boolean => Math.abs(value - Math.round(value)) < FLOAT_NOISE;
 
 const toCell = (value: TErrorFileCell | undefined): Cell => {
-  if (typeof value === 'number') return { value, type: Number, format: AMOUNT_FORMAT };
+  if (typeof value === 'number') return { value, type: Number };
   if (typeof value === 'boolean') return { value, type: Boolean };
   return typedTextCell(value);
+};
+
+/**
+ * Never in the "Text" format, empty or with a text in it: Excel would keep as a text whatever amount
+ * or formula is typed over it, and the import would leave the row out again.
+ */
+const toAmountCell = (value: TErrorFileCell | undefined): Cell => {
+  if (typeof value === 'number') {
+    return { value, type: Number, format: isWhole(value) ? AMOUNT_FORMAT : FRACTION_FORMAT };
+  }
+  if (typeof value === 'string' && value !== '')
+    return { value: guardFormula(value), type: String };
+  return typeof value === 'boolean' ? toCell(value) : { type: Number, format: AMOUNT_FORMAT };
 };
 
 /**
@@ -62,7 +83,7 @@ export const buildErrorRowsWorkbook = <TKey extends string>({
     data: [
       [...columns.map(({ header }) => headerCell(header)), headerCell(errorHeader)],
       ...rows.map(({ cells, errors }) => [
-        ...columns.map(({ key }) => toCell(cells[key])),
+        ...columns.map(({ key, isAmount }) => (isAmount ? toAmountCell : toCell)(cells[key])),
         { value: errors.join('\n'), type: String, wrap: true },
       ]),
     ],

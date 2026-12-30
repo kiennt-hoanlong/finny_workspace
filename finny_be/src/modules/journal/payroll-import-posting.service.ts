@@ -16,6 +16,7 @@ import { valuesOf } from '../audit-log/record-history.rules';
 import { JournalBatchPostingService } from './journal-batch-posting.service';
 import { typedNumberOf } from './journal-batch.rules';
 import { journalEntryErrors } from './journal-entry.errors';
+import { IEntryViewOptions } from './journal-entry.view';
 import { JournalPostingService } from './journal-posting.service';
 import { LEDGER_BATCH_TIMEOUT_MS, LedgerWriteService } from './ledger-write.service';
 import { findMarkIssues } from './payroll-import-mark.rules';
@@ -23,6 +24,7 @@ import { PayrollImportMarksService } from './payroll-import-marks.service';
 import {
   composePayrollIssues,
   describePosting,
+  maskDraftIssues,
   readLoggedPosting,
   TPayrollPosting,
 } from './payroll-import-posting.rules';
@@ -39,10 +41,11 @@ type TTx = Prisma.TransactionClient;
 
 type TPostingAnswer = Omit<IPostedPayrollImport, 'payrollImport'>;
 
-/** An import as the page that posts it read it. */
+/** An import as the page that posts it read it, and what whoever posts it may be told. */
 interface IReadImport {
   id: string;
   version: number;
+  options: IEntryViewOptions;
 }
 
 /** A draft of an import, as its own page read it. */
@@ -75,10 +78,11 @@ export class PayrollImportPostingService {
     version: number,
   ): Promise<IPostedPayrollImport> {
     const companyId = workingCompanyOf(user);
+    const ask = { id, version, options: await this.reads.readOptions(user.id, companyId) };
     const answer = await this.ledger.run(
       companyId,
       { audit, timeoutMs: LEDGER_BATCH_TIMEOUT_MS },
-      (tx) => this.postLocked(tx, { companyId, actorId: user.id, at: new Date() }, { id, version }),
+      (tx) => this.postLocked(tx, { companyId, actorId: user.id, at: new Date() }, ask),
     );
     return { payrollImport: await this.reads.readView(user, id), ...answer };
   }
@@ -92,7 +96,8 @@ export class PayrollImportPostingService {
     actor: IPayrollImportActor,
     { payrollImportId, ...ask }: IReadImportDraft,
   ): Promise<void> {
-    const { companyId } = actor;
+    const { companyId, actorId } = actor;
+    const options = await this.reads.readOptions(actorId, companyId);
     await this.ledger.run(companyId, { audit }, async (tx) => {
       const locked = await this.state.find(tx, companyId, payrollImportId);
       const draft = await this.single.lockDraft(tx, companyId, ask);
@@ -111,7 +116,7 @@ export class PayrollImportPostingService {
         const isLocked = issues.some(({ code }) => code === EJournalIssueCode.PeriodNotOpen);
         throw isLocked
           ? journalEntryErrors.periodLocked(fromDateColumn(draft.postingDate).slice(0, 7))
-          : journalEntryErrors.postBlocked(issues);
+          : journalEntryErrors.postBlocked(maskDraftIssues(issues, options));
       }
       const alone = { ...posting, entryId: draft.id };
       const importAudit = await this.state.markPosted(tx, actor, locked, alone);
@@ -144,7 +149,7 @@ export class PayrollImportPostingService {
       givesDocumentNumbers: true,
       extraIssues: findMarkIssues(await this.marks.read(tx, companyId, ask.id)),
     });
-    const issues = composePayrollIssues(refused, entries);
+    const issues = composePayrollIssues(refused, entries, ask.options);
     const posting = describePosting(posted);
     if (posting !== null) {
       const importAudit = await this.state.markPosted(tx, actor, locked, posting);

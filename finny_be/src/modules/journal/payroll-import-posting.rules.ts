@@ -1,7 +1,13 @@
-import { IJournalIssue, IPayrollNumberRange, IPostedPayrollImport } from '@finny/shared';
+import {
+  EJournalIssueCode,
+  IJournalIssue,
+  IPayrollNumberRange,
+  IPostedPayrollImport,
+} from '@finny/shared';
 import { z } from 'zod';
 import type { IRefusedDraft } from './journal-batch-check.service';
 import type { IPostedDraft } from './journal-batch-posting.service';
+import type { IEntryViewOptions } from './journal-entry.view';
 
 /** An entry of an import, by employee code: the order the numbers go in (QT-82 f). */
 export interface IPayrollImportEntryRef {
@@ -65,19 +71,35 @@ export const readLoggedPosting = (after: unknown): TPayrollPosting | null => {
       };
 };
 
+/**
+ * What keeps the draft of one employee, as somebody who may post it is told. Who may not see pay is
+ * not told the department the file gives that employee (QT-59 d), as on the marks of the import.
+ */
+export const maskDraftIssues = (
+  issues: readonly IJournalIssue[],
+  { canSeePayroll }: IEntryViewOptions,
+): IJournalIssue[] =>
+  issues.map((issue) =>
+    canSeePayroll || issue.code !== EJournalIssueCode.LineReferenceInactive
+      ? issue
+      : { ...issue, params: { ...issue.params, reference: null } },
+  );
+
 /** 5a: each issue with the draft it keeps, the employee that one pays and their row of the file. */
 export const composePayrollIssues = (
   refused: readonly IRefusedDraft[],
   entries: readonly IPayrollImportEntryRef[],
+  options: IEntryViewOptions,
 ): IJournalIssue[] => {
   const refs = new Map(entries.map((entry) => [entry.id, entry]));
   return refused.flatMap(({ id, issues }) => {
     const ref = refs.get(id);
     const params = {
-      employeeCode: ref?.employeeCode ?? '',
+      // The draft it leads to is this one person's pay.
+      employeeCode: options.canSeePayroll ? (ref?.employeeCode ?? null) : null,
       fileLineNo: ref?.fileLineNo ?? null,
     };
-    return issues.map((issue) => ({
+    return maskDraftIssues(issues, options).map((issue) => ({
       ...issue,
       entryId: id,
       params: { ...issue.params, ...params },

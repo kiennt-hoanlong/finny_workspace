@@ -1,20 +1,15 @@
-import { PARTNER_DEFAULT_PAYABLE_ACCOUNT, PARTNER_DEFAULT_RECEIVABLE_ACCOUNT } from '@finny/shared';
+import { dueDateCreditDaysField, EAccountDueDateSource } from '@finny/shared';
 import { addDays } from '../../common/rules/calendar';
 import type { TCreditDays } from '../partners/partner-credit-days.rules';
 
-/**
- * The accounts whose due dates are worked out ("tự tính theo số ngày Phải thu", "… Phải trả"), with
- * every account under them, and the days of credit each goes by.
- */
-const CREDIT_DAYS_BY_ACCOUNT = {
-  [PARTNER_DEFAULT_RECEIVABLE_ACCOUNT]: 'receivableCreditDays',
-  [PARTNER_DEFAULT_PAYABLE_ACCOUNT]: 'payableCreditDays',
-} as const satisfies Record<string, keyof TCreditDays>;
-
-export const ACCOUNTS_WITH_CREDIT_DAYS: readonly string[] = Object.keys(CREDIT_DAYS_BY_ACCOUNT);
+/** "Hạn thanh toán, tự tính theo số ngày Phải thu", "… Phải trả": the others are typed, or none. */
+export const SOURCES_WITH_CREDIT_DAYS: EAccountDueDateSource[] = Object.values(
+  EAccountDueDateSource,
+).filter((source) => dueDateCreditDaysField(source) !== null);
 
 export interface IImportDueDateAsk {
-  accountCode: string;
+  /** Where FIN-02 says the due date of the account comes from. */
+  dueDateSource: EAccountDueDateSource | null;
   /** `YYYY-MM-DD`, as every day here. */
   postingDate: string;
   documentDate: string | null;
@@ -22,10 +17,9 @@ export interface IImportDueDateAsk {
   terms: TCreditDays | null;
 }
 
-const findCreditDays = ({ accountCode, terms }: IImportDueDateAsk): number => {
-  const [, field] =
-    Object.entries(CREDIT_DAYS_BY_ACCOUNT).find(([code]) => accountCode.startsWith(code)) ?? [];
-  return (field === undefined ? null : terms?.[field]) ?? 0;
+const findCreditDays = ({ dueDateSource, terms }: IImportDueDateAsk): number => {
+  const field = dueDateCreditDaysField(dueDateSource);
+  return (field === null ? null : terms?.[field]) ?? 0;
 };
 
 /**

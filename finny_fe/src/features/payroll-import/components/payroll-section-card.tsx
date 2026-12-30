@@ -4,9 +4,10 @@ import { Card, cn } from '@mindra-ui';
 
 import styles from './payroll-section-card.module.css';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 interface IPayrollSectionCardProps {
+  ref?: Ref<HTMLDivElement>;
   title: string;
   /** Note at the right of the title, e.g. "3 lần nhập". */
   note?: string;
@@ -26,6 +27,7 @@ interface IPayrollSectionCardProps {
  * by its title, so a screen reader can jump between the cards of a page.
  */
 export const PayrollSectionCard = ({
+  ref,
   title,
   note,
   action,
@@ -35,7 +37,7 @@ export const PayrollSectionCard = ({
   const titleId = useId();
 
   return (
-    <Card aria-labelledby={titleId} className={styles.card} role="region">
+    <Card ref={ref} aria-labelledby={titleId} className={styles.card} role="region">
       <div className={styles.header}>
         <h2 className={cn(styles.title, 'mindra-text-base-semibold')} id={titleId}>
           {title}

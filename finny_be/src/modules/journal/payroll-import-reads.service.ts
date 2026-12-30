@@ -69,7 +69,7 @@ export class PayrollImportReadsService {
         select: PAYROLL_IMPORT_SELECT,
       }),
       this.prisma.payrollImport.count({ where: { companyId } }),
-      this.readOptions(user, companyId),
+      this.readOptions(user.id, companyId),
     ]);
     const totals = await this.sumEntries(rows.map(({ id }) => id));
     return new PaginatedResult(
@@ -88,7 +88,7 @@ export class PayrollImportReadsService {
         select: PAYROLL_IMPORT_SELECT,
       }),
       this.sumEntries([id]),
-      this.readOptions(user, companyId),
+      this.readOptions(user.id, companyId),
     ]);
     if (row === null) {
       throw payrollImportErrors.notFound();
@@ -110,7 +110,7 @@ export class PayrollImportReadsService {
         where: { payrollImport: { id, companyId }, journalEntryId: { not: null } },
         select: { amounts: true },
       }),
-      this.readOptions(user, companyId),
+      this.readOptions(user.id, companyId),
     ]);
     if (row === null) {
       throw payrollImportErrors.notFound();
@@ -142,7 +142,7 @@ export class PayrollImportReadsService {
         select: PAYROLL_IMPORT_ENTRY_SELECT,
       }),
       this.prisma.journalEntry.count({ where }),
-      this.readOptions(user, companyId),
+      this.readOptions(user.id, companyId),
     ]);
     const posted = await this.postingNames.asPosted(
       this.prisma,
@@ -166,8 +166,9 @@ export class PayrollImportReadsService {
     );
   }
 
-  private async readOptions(user: IAuthUser, companyId: string): Promise<IEntryViewOptions> {
-    return { canSeePayroll: seesPayroll(await this.access.read(user.id, companyId)) };
+  /** QT-59 d: whether they see what each person is paid. */
+  async readOptions(userId: string, companyId: string): Promise<IEntryViewOptions> {
+    return { canSeePayroll: seesPayroll(await this.access.read(userId, companyId)) };
   }
 
   /** By import id: every entry counts, whatever its status is by now. */

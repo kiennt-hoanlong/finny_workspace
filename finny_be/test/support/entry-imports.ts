@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  EAccountDueDateSource,
   EDocumentNumberSource,
   EEntryImportColumn,
   ENTRY_IMPORT_FILE_FIELD,
@@ -21,6 +22,8 @@ import { Account, AccountingPeriod, CompanyRole } from '@prisma/client';
 import writeXlsxFile, { Cell, CellObject } from 'write-excel-file/node';
 import { z } from 'zod';
 import { toDateColumn } from '../../src/database/date-column';
+import { toSeedAccounts } from '../../src/modules/accounts/account-seed.rules';
+import { readNewSeedRows } from '../../src/modules/seed-update/seed-files';
 import { createCompany, createUser, grantRole } from './actors';
 import { IReply } from './api';
 import { ITestApp } from './app';
@@ -229,6 +232,21 @@ const addExpenseItems = async (app: ITestApp): Promise<void> => {
 };
 
 /**
+ * "Nguồn ngày đến hạn", which the merged migrations loaded for no account: `node dist/seed-update.js`
+ * sets it off the newer file of the BA.
+ */
+const addDueDateSources = async (app: ITestApp): Promise<void> => {
+  const { accounts } = toSeedAccounts(readNewSeedRows('nap-san-tai-khoan-tt99.csv'));
+  for (const dueDateSource of Object.values(EAccountDueDateSource)) {
+    const ofSource = accounts.filter((account) => account.dueDateSource === dueDateSource);
+    await app.prisma.account.updateMany({
+      where: { code: { in: ofSource.map(({ code }) => code) } },
+      data: { dueDateSource },
+    });
+  }
+};
+
+/**
  * Before each test, after the reset: the chart and the lookup table of FIN-02 as every Finny has
  * them, which a made-up one would hide the refusals of (333 takes no line, 33311 does).
  */
@@ -248,6 +266,7 @@ export const openEntryImportBooks = async (app: ITestApp): Promise<IEntryImportB
     ...(await addPeriods(app, company.id, 2026, [1])),
   ]);
   await addStandardChart(app);
+  await addDueDateSources(app);
   await app.prisma.$executeRawUnsafe(readFileSync(LOOKUP_FILE, 'utf8'));
   const accounts = new Map(
     (await app.prisma.account.findMany()).map((account) => [account.code, account]),

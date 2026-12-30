@@ -163,7 +163,9 @@ describe('PayrollImportPage', () => {
     );
     expect(rows[16]).toBe('Tổng16 bút toán252.000.00016.000.00026.460.0001.125.000239.415.000');
     expect(
-      within(card).getByRole('link', { name: 'Mở bút toán NV-0001 · Nguyễn Hoàng Anh' }),
+      within(card).getByRole('link', {
+        name: 'Chưa có số, mở bút toán NV-0001 · Nguyễn Hoàng Anh',
+      }),
     ).toHaveAttribute('href', '/ledger/entries/je-pi-2026-09-01');
 
     await userEvent.click(within(card).getByText('NV-0002 · Trần Minh Đức'));
@@ -364,6 +366,39 @@ describe('PayrollImportPage', () => {
     expect(card).toHaveTextContent('1 dòng');
     expect(within(card).queryByRole('button')).not.toBeInTheDocument();
     expect(dismissed).toEqual(['je-pi-2026-11-07']);
+  });
+
+  it('goes on to the next mark once one is taken off, and says which was', async () => {
+    const [, mark] = payrollImportPartlyPostedDetailFixture.marks;
+    if (!mark) throw new Error('No mark that can be taken off');
+    const marks = [8, 9, 10].map((lineNo) => ({ ...mark, entryId: `je-${lineNo}`, lineNo }));
+    const dismissed: unknown[] = [];
+    server.use(
+      http.get('*/payroll-imports/:id', () =>
+        HttpResponse.json({
+          ...payrollImportPartlyPostedDetailFixture,
+          marks: marks.filter(({ entryId }) => !dismissed.includes(entryId)),
+        }),
+      ),
+      http.post('*/payroll-imports/:id/entries/:entryId/dismiss-mark', ({ params }) => {
+        dismissed.push(params.entryId);
+        return undefined;
+      }),
+    );
+    await renderImport('pi-2026-11', [View, Update]);
+    const buttonOf = (lineNo: number) =>
+      screen.getByRole('button', { name: `Đã kiểm, bỏ dấu dòng ${lineNo} của tệp` });
+
+    await userEvent.click(buttonOf(8));
+
+    expect(await screen.findByText('Đã bỏ dấu dòng 8 của tệp')).toBeInTheDocument();
+    await waitFor(() => expect(buttonOf(9)).toHaveFocus());
+
+    // The last of the list goes: the one before it is the nearest.
+    await userEvent.click(buttonOf(10));
+
+    expect(await screen.findByText('Đã bỏ dấu dòng 10 của tệp')).toBeInTheDocument();
+    await waitFor(() => expect(buttonOf(9)).toHaveFocus());
   });
 
   it('says why a mark was not taken off, and reads the import again', async () => {

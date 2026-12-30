@@ -33,6 +33,7 @@ const ACCOUNT: IPostingAccount = {
   requiresExpenseItem: false,
   requiresCashSource: false,
   isForeignMonetaryItem: false,
+  dueDateSource: null,
 };
 
 type TLine = IRequirementIssueCheck['line'];

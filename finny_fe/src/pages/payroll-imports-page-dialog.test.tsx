@@ -7,7 +7,7 @@ import {
   PAYROLL_IMPORT_ACCOUNTS,
   PAYROLL_IMPORT_MAX_FILE_BYTES,
 } from '@finny/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 
@@ -51,6 +51,17 @@ const payrollFile = (name = 'bang-luong-09-2026.xlsx', type = XLSX_TYPE) =>
 
 const serveAccounts = (accounts: IAccountView[]): void =>
   server.use(http.get('*/accounts', () => HttpResponse.json(accounts)));
+
+/** 3383 was divided: 33831 under it takes the entries. */
+const serveDividedInsurance = (): void => {
+  const [insurance] = payrollAccountFixtures.filter(({ code }) => code === '3383');
+  serveAccounts([
+    ...payrollAccountFixtures.filter(({ code }) => code !== '3383'),
+    // The chart lists the parent of what it finds: it takes no entry itself.
+    { ...makeAccount(insurance), isPostable: false },
+    makeAccount({ id: 'acc-33831', code: '33831', name: 'Bảo hiểm xã hội phải nộp' }),
+  ]);
+};
 
 const refuseUploadWith = ({ status, body }: { status: number; body: object }): void =>
   server.use(http.post(IMPORTS_URL, () => HttpResponse.json(body, { status })));
@@ -185,6 +196,19 @@ describe('the "Nhập bảng lương" dialog', () => {
     expect(dialog.getByText('bang-luong-09-2026.xlsx')).toBeInTheDocument();
   });
 
+  it('stays, with what was typed, while the page behind it cannot be read again', async () => {
+    const { queryClient } = await renderPageSignedIn();
+    const dialog = await openDialog();
+    await userEvent.type(dialog.month(), '09/2026');
+    const fail = () => HttpResponse.json({ code: EApiErrorCode.Internal }, { status: 500 });
+    server.use(http.get(IMPORTS_URL, fail), http.get('*/accounting/overview', fail));
+
+    await act(async () => queryClient.invalidateQueries());
+
+    expect(dialog.element).toBeInTheDocument();
+    expect(dialog.month()).toHaveValue('09/2026');
+  });
+
   it.each([
     [
       'the server failed',
@@ -248,13 +272,7 @@ describe('the "Nhập bảng lương" dialog', () => {
   });
 
   it('leaves the box of a divided account empty, for the one under it to be chosen (S3)', async () => {
-    const [insurance] = payrollAccountFixtures.filter(({ code }) => code === '3383');
-    serveAccounts([
-      ...payrollAccountFixtures.filter(({ code }) => code !== '3383'),
-      // The chart lists the parent of what it finds: it takes no entry itself.
-      { ...makeAccount(insurance), isPostable: false },
-      makeAccount({ id: 'acc-33831', code: '33831', name: 'Bảo hiểm xã hội phải nộp' }),
-    ]);
+    serveDividedInsurance();
     const sent = recordUpload();
     const { router } = await renderPageSignedIn();
 
@@ -480,6 +498,27 @@ describe('the "Nhập bảng lương" dialog', () => {
     expect(dialog.account('Tài khoản tạm ứng')).toHaveValue('1388 · Phải thu khác');
   });
 
+  it('offers the account a refusal names, divided since the dialog opened', async () => {
+    refuseUploadWith(payrollImportRefusalFixtures.accountsRefused);
+    await renderPageSignedIn();
+    const dialog = await openDialog();
+    serveDividedInsurance();
+    await userEvent.type(dialog.month(), '09/2026');
+    await userEvent.upload(dialog.file(), payrollFile());
+
+    await userEvent.click(dialog.send());
+
+    const box = dialog.account('Tài khoản BHXH');
+    await waitFor(() => expect(box).toHaveValue(''));
+    expect(box).toHaveAccessibleDescription(/như 33831$/);
+    await userEvent.type(box, '3383');
+    await userEvent.click(await screen.findByRole('option', { name: /33831/ }));
+    expect(box).toHaveValue('33831 · Bảo hiểm xã hội phải nộp');
+    // Reading the chart again takes nothing of what was typed.
+    expect(dialog.month()).toHaveValue('09/2026');
+    expect(dialog.getByText('bang-luong-09-2026.xlsx')).toBeInTheDocument();
+  });
+
   it.each([
     [
       'is locked (UC 4.16, 2h)',
@@ -547,6 +586,26 @@ describe('the "Nhập bảng lương" dialog', () => {
     expect(dialog.month()).toBeValid();
     expect(dialog.file()).toBeValid();
     expect(dialog.send()).toBeEnabled();
+  });
+
+  it('reads the list again once it is closed on an answer that never came', async () => {
+    let reads = 0;
+    server.use(
+      http.get(IMPORTS_URL, () => {
+        reads += 1;
+        return undefined;
+      }),
+    );
+    refuseUploadWith({ status: 504, body: {} });
+    await renderPageSignedIn();
+    const dialog = await importPayroll();
+    await dialog.findByRole('alert');
+    expect(reads).toBe(1);
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Hủy' }));
+    await answerLeave('Vẫn rời đi');
+
+    await waitFor(() => expect(reads).toBe(2));
   });
 
   it('has the file chosen again when it did not get through (MSG-CHUNG-35)', async () => {

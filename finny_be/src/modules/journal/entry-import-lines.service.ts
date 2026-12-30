@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { fromDateColumn, toDateColumn } from '../../database/date-column';
 import { toAppliedCreditDays } from '../partners/partner-credit-days.rules';
-import { ACCOUNTS_WITH_CREDIT_DAYS, composeImportDueDate } from './entry-import-due-date.rules';
+import { composeImportDueDate, SOURCES_WITH_CREDIT_DAYS } from './entry-import-due-date.rules';
 import {
   blocksPosting,
   canDismissMark,
@@ -49,6 +49,7 @@ export const IMPORT_MARK_SELECT = {
           requiresDepartment: true,
           requiresExpenseItem: true,
           requiresProject: true,
+          dueDateSource: true,
         },
       },
     },
@@ -203,11 +204,11 @@ export class EntryImportLinesService {
         journalEntryId: { in: entryIds },
         entryImportRow: { not: null },
         dueDate: null,
-        account: { OR: ACCOUNTS_WITH_CREDIT_DAYS.map((code) => ({ code: { startsWith: code } })) },
+        account: { dueDateSource: { in: SOURCES_WITH_CREDIT_DAYS } },
       },
       select: {
         id: true,
-        account: { select: { code: true } },
+        account: { select: { dueDateSource: true } },
         partner: { select: { ...terms, mergedInto: { select: terms } } },
         journalEntry: { select: { postingDate: true, documentDate: true } },
       },
@@ -216,7 +217,7 @@ export class EntryImportLinesService {
       lines.map(({ id, account, partner, journalEntry: { postingDate, documentDate } }) => {
         const kept = partner?.mergedInto ?? partner;
         const dueDate = composeImportDueDate({
-          accountCode: account.code,
+          dueDateSource: account.dueDateSource,
           postingDate: fromDateColumn(postingDate),
           documentDate: documentDate === null ? null : fromDateColumn(documentDate),
           terms: kept === null ? null : toTerms(kept),

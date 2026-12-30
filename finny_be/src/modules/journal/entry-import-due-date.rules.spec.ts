@@ -1,20 +1,30 @@
-import { composeImportDueDate, IImportDueDateAsk } from './entry-import-due-date.rules';
+import { EAccountDueDateSource } from '@finny/shared';
+import {
+  composeImportDueDate,
+  IImportDueDateAsk,
+  SOURCES_WITH_CREDIT_DAYS,
+} from './entry-import-due-date.rules';
+
+const { PaymentTermReceivable, PaymentTermPayable, PaymentTermManual } = EAccountDueDateSource;
 
 const ASK: IImportDueDateAsk = {
-  accountCode: '331',
+  dueDateSource: PaymentTermPayable,
   postingDate: '2025-07-10',
   documentDate: '2025-07-05',
   terms: { receivableCreditDays: 15, payableCreditDays: 30 },
 };
 
 describe('composeImportDueDate ("Hạn thanh toán của dòng nhập bù")', () => {
+  it('is worked out where FIN-02 says so, and typed on the other accounts', () => {
+    expect(SOURCES_WITH_CREDIT_DAYS).toEqual([PaymentTermReceivable, PaymentTermPayable]);
+    expect(SOURCES_WITH_CREDIT_DAYS).not.toContain(PaymentTermManual);
+  });
+
   it.each([
-    ['331', '2025-08-09'],
-    ['3311', '2025-08-09'],
-    ['131', '2025-07-25'],
-    ['1311', '2025-07-25'],
-  ])('%s: the posting date and the days of credit of its side', (accountCode, dueDate) => {
-    expect(composeImportDueDate({ ...ASK, accountCode })).toBe(dueDate);
+    [PaymentTermPayable, '2025-08-09'],
+    [PaymentTermReceivable, '2025-07-25'],
+  ])('%s: the posting date and the days of credit of its side', (dueDateSource, dueDate) => {
+    expect(composeImportDueDate({ ...ASK, dueDateSource })).toBe(dueDate);
   });
 
   it.each([

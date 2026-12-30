@@ -9,8 +9,9 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
+import { accountKeys } from '@/features/account';
 import { journalEntryKeys } from '@/features/journal';
-import { hasErrorCode, refreshAfterWrite } from '@/lib';
+import { hasErrorCode, isAnswerLost, refreshAfterWrite } from '@/lib';
 
 import {
   cancelPayrollImport,
@@ -22,6 +23,7 @@ import {
   getPayrollImportErrorRows,
   postPayrollImport,
 } from './api';
+import { readPayrollAccountErrors } from './issues';
 import {
   payrollImportDetailOptions,
   payrollImportEntryListOptions,
@@ -59,41 +61,54 @@ export const usePayrollImportEntriesQuery = (id: string, query: IPayrollImportEn
 /**
  * "Nhập": takes in the file of a month. One key for as long as the dialog is open: the same month,
  * file and accounts sent again after a timeout or a double click answer with the import made the
- * first time, and anything else sent under it is a request of its own.
+ * first time, and anything else sent under it is a request of its own. An account that was stopped
+ * or divided since the dialog opened has the chart read again: its boxes offer what the refusal names.
  */
 export const useCreatePayrollImportMutation = () => {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const queryClient = useQueryClient();
+  const { onSuccess, onError } = usePayrollImportRefresh();
   return useMutation({
     mutationFn: async (upload: IPayrollImportUpload) =>
       createPayrollImport({ ...upload, idempotencyKey }),
-    ...usePayrollImportRefresh(),
+    onSuccess,
+    onError: (error) => {
+      onError(error);
+      const isChartOutdated = readPayrollAccountErrors(error).some(
+        ({ code }) => code === EApiErrorCode.PayrollImportAccountUnusable,
+      );
+      if (isChartOutdated) void queryClient.invalidateQueries({ queryKey: accountKeys.all });
+    },
   });
 };
 
 /** "Ghi sổ lần nhập": every draft that can be posted. It can take a few seconds for a large file. */
-export const usePostPayrollImportMutation = () =>
-  useMutation({ mutationFn: postPayrollImport, ...usePayrollImportRefresh() });
+export const usePostPayrollImportMutation = () => {
+  const { onSuccess, onError } = usePayrollImportRefresh();
+  return useMutation({ mutationFn: postPayrollImport, onSuccess, onError });
+};
 
 /**
- * "Đã kiểm, bỏ dấu" on a row that has no department and may go without one. `onDone` runs once the
- * import is read again. It lives here, not in `mutate`: the list goes with its last row, and
- * TanStack drops the callbacks of `mutate` once the component that called it is gone.
+ * "Đã kiểm, bỏ dấu" on a row that has no department and may go without one. There is no dialog to
+ * close: an answer that never came has the import read at once.
  */
-export const useDismissPayrollMarkMutation = (onDone: (entryId: string) => void) => {
-  const { onSuccess: refresh, onError } = usePayrollImportRefresh();
+export const useDismissPayrollMarkMutation = () => {
+  const { onSuccess, onError: refreshWhenOutdated, readAgain } = usePayrollImportRefresh();
   return useMutation({
     mutationFn: dismissPayrollImportMark,
-    onSuccess: async (_payrollImport, { entryId }) => {
-      await refresh();
-      onDone(entryId);
+    onSuccess,
+    onError: (error) => {
+      if (isAnswerLost(error)) readAgain();
+      else refreshWhenOutdated(error);
     },
-    onError,
   });
 };
 
 /** "Hủy lần nhập", of a posted import, with a reason. */
-export const useCancelPayrollImportMutation = () =>
-  useMutation({ mutationFn: cancelPayrollImport, ...usePayrollImportRefresh() });
+export const useCancelPayrollImportMutation = () => {
+  const { onSuccess, onError } = usePayrollImportRefresh();
+  return useMutation({ mutationFn: cancelPayrollImport, onSuccess, onError });
+};
 
 /**
  * "Xóa lần nhập", of an import not posted yet. The list is read again; the import itself is only
@@ -102,8 +117,9 @@ export const useCancelPayrollImportMutation = () =>
  */
 export const useDeletePayrollImportMutation = () => {
   const queryClient = useQueryClient();
-  const { onError: refreshWhenOutdated } = usePayrollImportRefresh();
+  const { onError: refreshWhenOutdated, settle } = usePayrollImportRefresh();
   const forget = (id: string): void => {
+    settle();
     const own = [payrollImportKeys.lists(), journalEntryKeys.all];
     void refreshAfterWrite(queryClient, own, payrollImportKeys.detail(id));
   };

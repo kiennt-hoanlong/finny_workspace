@@ -3,12 +3,12 @@ import {
   EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
+  hasDueDateField,
   IJournalIssue,
   TEntryImportParams,
 } from '@finny/shared';
 import { EntryImportMarkCode } from '@prisma/client';
 import { takesExpenseItem, takesParty } from './entry-import-line.rules';
-import { hasDueDate } from './journal-line.rules';
 import type { IPostingAccount } from './ledger-catalog.service';
 
 /** What an account asks of a line, as far as a mark goes. */
@@ -21,6 +21,7 @@ export type TMarkedAccount = Pick<
   | 'requiresDepartment'
   | 'requiresExpenseItem'
   | 'requiresProject'
+  | 'dueDateSource'
 >;
 
 /** The boxes of a line a file may have filled. */
@@ -85,7 +86,7 @@ const isLineOpen = (
       return takesExpenseItem(account) && line.expenseItemId === null;
     case M.DUE_DATE_INVALID:
     case M.DUE_DATE_BEFORE_DOCUMENT_DATE:
-      return hasDueDate(account.code) && line.dueDate === null;
+      return hasDueDateField(account.dueDateSource) && line.dueDate === null;
     default:
       return false;
   }

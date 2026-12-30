@@ -1,4 +1,5 @@
 import {
+  EAccountDueDateSource,
   EAccountPostingBlock,
   EDepartmentStatus,
   EManualEntryControl,
@@ -99,6 +100,7 @@ const ACCOUNT_SELECT = {
   requiresExpenseItem: true,
   requiresCashSource: true,
   isForeignMonetaryItem: true,
+  dueDateSource: true,
 } satisfies Prisma.AccountSelect;
 
 type TAccountRow = Prisma.AccountGetPayload<{ select: typeof ACCOUNT_SELECT }>;
@@ -124,6 +126,7 @@ export interface IPostingAccount {
   requiresExpenseItem: boolean;
   requiresCashSource: boolean;
   isForeignMonetaryItem: boolean;
+  dueDateSource: EAccountDueDateSource | null;
 }
 
 /** The ids the lines of one entry name, each list without repeats. */
@@ -447,6 +450,7 @@ export class LedgerCatalogService {
             requiresExpenseItem: account.requiresExpenseItem,
             requiresCashSource: account.requiresCashSource,
             isForeignMonetaryItem: account.isForeignMonetaryItem,
+            dueDateSource: account.dueDateSource,
           },
         ]),
     );

@@ -46,7 +46,7 @@ const ImportProbe = () => {
   const post = usePostPayrollImportMutation();
   const cancel = useCancelPayrollImportMutation();
   const remove = useDeletePayrollImportMutation();
-  const dismiss = useDismissPayrollMarkMutation(() => undefined);
+  const dismiss = useDismissPayrollMarkMutation();
   const isReady = list.isSuccess && detail.isSuccess && overview.isSuccess;
   const actions = {
     import: () => create.mutate(upload),
@@ -152,6 +152,18 @@ describe('payroll import hooks', () => {
       expect(reads.list).toBe(read);
     },
   );
+
+  it('reads the import at once after "Đã kiểm, bỏ dấu" with no answer: it has no dialog', async () => {
+    server.use(
+      http.post('*/payroll-imports/:id/entries/:entryId/dismiss-mark', () => HttpResponse.error()),
+    );
+    const { reads } = await renderProbe();
+
+    press('dismiss');
+
+    await expectSettled('error');
+    await waitFor(() => expect(reads.detail).toBe(2));
+  });
 
   it('sends everything under one key for as long as the dialog is open, and the next time under another', async () => {
     const keys: (string | null)[] = [];

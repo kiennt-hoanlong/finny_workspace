@@ -1,6 +1,7 @@
 import {
   computeBookDong,
   computeLineRate,
+  EAccountDueDateSource,
   EExchangeRateType,
   isOverForeignBalance,
 } from '@finny/shared';
@@ -26,20 +27,20 @@ const FULL_LINE: TNormalizableLine = {
 
 const USD_BANK_ACCOUNT: IJournalLineContext = {
   entryCurrency: 'USD',
-  accountCode: '1122',
   tracksForeignCurrency: true,
   tracksFundSource: true,
   fundSourceCurrency: 'USD',
   isProjectCost: false,
+  dueDateSource: null,
 };
 
 const EXPENSE_IN_DONG: IJournalLineContext = {
   entryCurrency: 'VND',
-  accountCode: '6427',
   tracksForeignCurrency: false,
   tracksFundSource: false,
   fundSourceCurrency: 'VND',
   isProjectCost: false,
+  dueDateSource: null,
 };
 
 // `packages/shared` runs no tests of its own: what the form and the server both work out is tested
@@ -145,7 +146,7 @@ describe('normalizeLine (UC 4.2 step 5)', () => {
   });
 
   it('empties the currency of a line whose account does not follow it: only its dong count', () => {
-    const expense = { ...USD_BANK_ACCOUNT, accountCode: '6427', tracksForeignCurrency: false };
+    const expense = { ...USD_BANK_ACCOUNT, tracksForeignCurrency: false };
 
     expect(normalizeLine(FULL_LINE, expense)).toMatchObject({
       credit: 25_000_000,
@@ -176,18 +177,19 @@ describe('normalizeLine (UC 4.2 step 5)', () => {
   });
 
   it.each([
-    ['131', true],
-    ['3311', true],
-    ['1388', true],
-    ['13881', true],
-    ['244', true],
-    ['3388', true],
-    ['1381', false],
-    ['3383', false],
-    ['1121', false],
-  ])('account %s has a due date: %s', (accountCode, isKept) => {
-    expect(normalizeLine(FULL_LINE, { ...EXPENSE_IN_DONG, accountCode }).dueDate).toBe(
-      isKept ? '2027-02-14' : null,
-    );
-  });
+    [EAccountDueDateSource.PaymentTermReceivable, true],
+    [EAccountDueDateSource.PaymentTermPayable, true],
+    [EAccountDueDateSource.PaymentTermManual, true],
+    [EAccountDueDateSource.AllocationSchedule, false],
+    [EAccountDueDateSource.LoanRepaymentSchedule, false],
+    [EAccountDueDateSource.TermDepositList, false],
+    [null, false],
+  ] as const)(
+    'keeps the due date of an account whose source is %s: %s',
+    (dueDateSource, isKept) => {
+      expect(normalizeLine(FULL_LINE, { ...EXPENSE_IN_DONG, dueDateSource }).dueDate).toBe(
+        isKept ? '2027-02-14' : null,
+      );
+    },
+  );
 });

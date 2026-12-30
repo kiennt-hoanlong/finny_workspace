@@ -1,4 +1,5 @@
 import {
+  EAccountDueDateSource,
   EEntrySide,
   EJournalEntryStatus,
   EJournalIssueCode,
@@ -37,7 +38,10 @@ const EMPTY_LINE: Omit<IMarkedLine, 'account'> = {
 };
 
 const ACCOUNTS = {
-  '331': account('331', { tracksPartner: true }),
+  '331': account('331', {
+    tracksPartner: true,
+    dueDateSource: EAccountDueDateSource.PaymentTermPayable,
+  }),
   '141': account('141', { requiresEmployee: true }),
   '1122': account('1122', { requiresCashSource: true }),
   '6421': account('6421', { requiresDepartment: true }),

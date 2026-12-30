@@ -223,7 +223,8 @@ export const EJournalIssueCode = {
   LineDimensionRequired: 'LINE_DIMENSION_REQUIRED',
   /**
    * UC 4.2, 4e: `field` names the fund source, item, project... that is no longer in use.
-   * `params.reference`: its code, `null` for one that is not found at the company.
+   * `params.reference`: its code, `null` for one that is not found at the company, and for the
+   * department of someone's pay when the caller may not see it (QT-59 d).
    */
   LineReferenceInactive: 'LINE_REFERENCE_INACTIVE',
   /**

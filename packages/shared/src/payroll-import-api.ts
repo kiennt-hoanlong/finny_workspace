@@ -180,6 +180,11 @@ export interface IPayrollImportSkippedEmployee {
   jobTitle: string | null;
   /** Everything wrong with the row: its employee, its month, its amounts, its account. */
   reasons: IPayrollImportSkipReason[];
+  /**
+   * For a tab opened before v0.4.0, which shows no import without it. Nothing reads it since: it
+   * goes in the release after.
+   */
+  reason?: EPayrollImportSkipReason;
 }
 
 /** 2j, 2k: the draft is made without its department, and the row is marked until it has one. */
@@ -337,7 +342,8 @@ export interface IPostedPayrollImport {
   documentNumbers: IPayrollNumberRange | null;
   /**
    * 5a: what keeps the others drafts. Each names its entry (`entryId`), the employee
-   * (`params.employeeCode`) and the row of the file (`params.fileLineNo`, `null` when not kept).
+   * (`params.employeeCode`, `null` when `payrollMasked`) and the row of the file
+   * (`params.fileLineNo`, `null` when not kept).
    */
   issues: IJournalIssue[];
 }

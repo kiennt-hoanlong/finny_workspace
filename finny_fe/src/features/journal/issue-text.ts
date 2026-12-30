@@ -193,14 +193,14 @@ export const formatJournalIssue = (
         ? t('entryForm.issue.LINE_ACCOUNT_NOT_POSTABLE_SUBSTITUTE', { ...quoted, substitute })
         : t('entryForm.issue.LINE_ACCOUNT_NOT_POSTABLE', quoted);
     }
-    case EJournalIssueCode.LineReferenceInactive:
-      return field && isNamedItem(field)
-        ? t('entryForm.issue.LINE_REFERENCE_INACTIVE', {
-            lineNo: rowNo,
-            item: t(ITEM_KEYS[field]),
-            reference,
-          })
-        : null;
+    case EJournalIssueCode.LineReferenceInactive: {
+      if (!field || !isNamedItem(field)) return null;
+      const item = t(ITEM_KEYS[field]);
+      // The server does not name one it cannot find, nor the department of a pay it hides.
+      return reference
+        ? t('entryForm.issue.LINE_REFERENCE_INACTIVE', { lineNo: rowNo, item, reference })
+        : t('entryForm.issue.LINE_REFERENCE_UNNAMED', { lineNo: rowNo, item });
+    }
     case EJournalIssueCode.LineFundSourceOtherAccount:
       return t('entryForm.issue.LINE_FUND_SOURCE_OTHER_ACCOUNT', { ...quoted, reference });
     case EJournalIssueCode.LineAccountManualBlocked:

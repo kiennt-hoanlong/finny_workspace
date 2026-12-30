@@ -24,7 +24,7 @@ import {
 
 /** What the due date of a row is worked out of. */
 const dueDateBasisSchema = z.object({
-  accountCode: z.string(),
+  accountId: z.string().nullable(),
   documentDate: z.string().nullable(),
   partnerId: z.string().nullable(),
 });

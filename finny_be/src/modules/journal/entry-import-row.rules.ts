@@ -4,6 +4,7 @@ import {
   EEntryImportColumn,
   EEntryImportReminderCode,
   EEntrySide,
+  hasDueDateField,
   takesForeignAmount,
   TEntryImportReminder,
 } from '@finny/shared';
@@ -27,7 +28,6 @@ import {
   takesExpenseItem,
   takesParty,
 } from './entry-import-line.rules';
-import { hasDueDate } from './journal-line.rules';
 import type { IPostingAccount } from './ledger-catalog.service';
 
 export interface IEntryImportRowCatalogues extends IEntryImportAccounts, IEntryImportReferences {}
@@ -312,7 +312,7 @@ const findUnusedCells = (
       column: EEntryImportColumn.DueDate,
       value: row.dueDate.text,
       accounts: both,
-      isUsedBy: ({ code }) => hasDueDate(code),
+      isUsedBy: ({ dueDateSource }) => hasDueDateField(dueDateSource),
     },
     {
       column: EEntryImportColumn.ForeignAmount,

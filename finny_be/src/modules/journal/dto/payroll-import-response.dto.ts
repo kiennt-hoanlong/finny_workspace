@@ -90,6 +90,13 @@ export class PayrollImportSkippedEmployeeDto implements IPayrollImportSkippedEmp
 
   @ApiProperty({ type: [PayrollImportSkipReasonDto] })
   reasons!: PayrollImportSkipReasonDto[];
+
+  @ApiPropertyOptional({
+    enum: Object.values(EPayrollImportSkipReason),
+    deprecated: true,
+    description: 'For tabs opened before v0.4.0: read `reasons`',
+  })
+  reason?: EPayrollImportSkipReason;
 }
 
 export class PayrollImportMarkDto implements IPayrollImportMark {
