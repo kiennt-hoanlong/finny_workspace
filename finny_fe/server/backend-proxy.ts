@@ -27,6 +27,7 @@ import {
   relayResponse,
   requestBackend,
 } from './backend-request';
+import { env } from './env';
 import { respondWithError } from './request-context';
 import { ACCESS_TOKEN_COOKIE } from './session-cookies';
 
@@ -121,6 +122,7 @@ const FILE_UPLOAD_PATHS = [
   '/payroll-imports',
   '/accounting-regulations/attachments/upload',
   '/balance-reconciliation/attachments/upload',
+  '/entry-imports/checks',
 ];
 
 /** Uploads for the caller's own record: taken from someone with no working company too. */
@@ -136,6 +138,15 @@ const isFileUpload = (request: Request, path: string): boolean => {
   if (OWN_UPLOAD_PATHS.includes(path)) return request.headers.has(OWN_UPLOAD_HEADER);
   return FILE_UPLOAD_PATHS.includes(path) && request.headers.has(WORKING_COMPANY_HEADER);
 };
+
+const ENTRY_IMPORTS_PATH = '/entry-imports';
+
+/**
+ * Whether the backend may take longer over the route than over the others: a file of 10,000 rows is
+ * read, checked, and made into entries or posted in one go. Its page waits as long.
+ */
+const isLongRunning = (path: string): boolean =>
+  path === ENTRY_IMPORTS_PATH || path.startsWith(`${ENTRY_IMPORTS_PATH}/`);
 
 /**
  * Same-origin pass-through to the backend: adds `Authorization: Bearer` from the httpOnly
@@ -168,6 +179,7 @@ export const forwardToBackend = async (context: TAppContext): Promise<Response> 
     // Bytes, not text: a file would not survive being read as text.
     body: isMutation ? await context.req.arrayBuffer() : undefined,
     accessToken: getCookie(context, ACCESS_TOKEN_COOKIE),
+    timeoutMs: isLongRunning(path) ? env.BACKEND_LONG_TIMEOUT_MS : undefined,
     ...readRequestOrigin(context),
   });
   return relayResponse(upstream);

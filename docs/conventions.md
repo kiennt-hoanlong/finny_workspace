@@ -288,7 +288,7 @@ return <div>{canEdit ? <EditButton /> : null}</div>;
 
 ### Server của frontend (`server/`)
 
-- Mọi lời gọi sang backend đi qua `requestBackend`: nó gắn Bearer token, IP của trình duyệt và request id, và đặt thời gian chờ `BACKEND_TIMEOUT_MS`. Quá thời gian thì trả 504, không gọi lại.
+- Mọi lời gọi sang backend đi qua `requestBackend`: nó gắn Bearer token, IP của trình duyệt và request id, và đặt thời gian chờ `BACKEND_TIMEOUT_MS` (route làm việc lâu dùng `BACKEND_LONG_TIMEOUT_MS`, danh sách ở `isLongRunning` trong `server/backend-proxy.ts`). Quá thời gian thì trả 504, không gọi lại.
 - Lỗi do chính server này trả dùng `respondWithError`, để trình duyệt đọc mọi lỗi theo cùng một hình dạng. Lỗi của backend được chuyển tiếp nguyên vẹn.
 - Token chỉ nằm trong cookie httpOnly và trong `server/`. Không trả token về trình duyệt.
 - Route nào dùng token trong cookie thay cho người gọi thì đặt `refuseOtherUser` (`server/session-user.ts`) trước hàm xử lý, và trước khi đọc thân yêu cầu. Nó so `x-session-user` với người dùng trong mọi cookie token của chính yêu cầu đó; khác thì 409, không gọi backend, không đụng cookie. Yêu cầu không có header thì đi qua. Đăng nhập và đăng xuất không so: hai việc này phải chạy được dù cookie là của ai **(test)**.
