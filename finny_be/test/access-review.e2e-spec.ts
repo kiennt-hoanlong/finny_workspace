@@ -94,6 +94,38 @@ describe('FIN-01 UC 4.12: reviewing roles, sessions and login attempts', () => {
       ).toHaveLength(0);
     });
 
+    it('searches by name and email, with the other filters and before paging (TASK-1519)', async () => {
+      const { qcHead } = group.people;
+      const idsOf = async (query: Record<string, string>) =>
+        new Set(
+          (await rowsOf(qt, `&${new URLSearchParams(query).toString()}`)).map((row) => row.userId),
+        );
+
+      // `null`: the row about their employee record, which has no citizen id in the seeded data.
+      expect(await idsOf({ q: 'BO PHAN qc' })).toEqual(new Set([qcHead.id, null]));
+      expect(await idsOf({ q: qcHead.email.toUpperCase() })).toEqual(new Set([qcHead.id]));
+      expect(await idsOf({ q: qcHead.email, companyId: group.hoanLong.id })).toEqual(new Set());
+      const paged = await app.api.get(
+        `/access-review?limit=1&page=2&q=${encodeURIComponent(qcHead.email)}`,
+        { token: qt.token },
+      );
+      expect(paged.body).toMatchObject({ meta: { total: 2 } });
+      expect(z.array(accessReviewRowSchema).parse(paged.data)).toHaveLength(1);
+    });
+
+    it('never finds someone outside the companies the viewer reviews (QT-33, TASK-1519)', async () => {
+      const elsewhere = await createCompany(app);
+      const outsider = await createUser(app);
+      await grantRole(app, outsider.id, elsewhere.id, CompanyRole.MANAGER);
+
+      expect(await rowsOf(qt, `&q=${encodeURIComponent(outsider.email)}`)).toEqual([]);
+    });
+
+    it('refuses a search text over the limit (TASK-1519)', async () => {
+      const reply = await app.api.get(`/access-review?q=${'a'.repeat(255)}`, { token: qt.token });
+      expect(reply.status).toBe(400);
+    });
+
     it('marks a locked account that still holds roles (H20)', async () => {
       const qc = group.people.qcHead;
       await app.prisma.user.update({ where: { id: qc.id }, data: { status: UserStatus.LOCKED } });

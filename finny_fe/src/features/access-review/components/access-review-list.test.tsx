@@ -229,6 +229,61 @@ describe('AccessReviewList', () => {
     expect(last?.get('page')).toBe('1');
   });
 
+  it('searches by name or email once typing pauses, from page 1 (Bảng 3.8, TASK-1519)', async () => {
+    const { requests } = renderReview('?page=2&role=REQUESTER');
+    await screen.findByRole('table');
+    const box = screen.getByRole('searchbox', { name: 'Tìm theo họ tên hoặc email' });
+
+    await userEvent.type(box, 'thanh');
+
+    await waitFor(() => expect(requests.at(-1)?.get('q')).toBe('thanh'));
+    expect(requests).toHaveLength(2);
+    expect(requests.at(-1)?.get('page')).toBe('1');
+    expect(requests.at(-1)?.get('role')).toBe(ECompanyRole.Requester);
+
+    await userEvent.clear(box);
+    await waitFor(() => expect(requests.at(-1)?.has('q')).toBe(false));
+  });
+
+  it('opens with the search of the URL in the box (TASK-1519)', async () => {
+    const { requests } = renderReview('?q=lan');
+    await screen.findByRole('table');
+    const box = screen.getByRole('searchbox', { name: 'Tìm theo họ tên hoặc email' });
+    expect(box).toHaveValue('lan');
+    expect(requests[0]?.get('q')).toBe('lan');
+  });
+
+  it('says when a pasted search text was cut (MSG-CHUNG-20, TASK-1519)', async () => {
+    renderReview();
+    await screen.findByRole('table');
+    const box = screen.getByRole('searchbox', { name: 'Tìm theo họ tên hoặc email' });
+
+    await userEvent.click(box);
+    await userEvent.paste('a'.repeat(300));
+
+    expect(box).toHaveValue('a'.repeat(254));
+    expect(
+      screen.getByText('Ô tìm tối đa 254 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['a search', '?q=khong+co', 'Không tìm thấy kết quả phù hợp'],
+    ['a filter', '?accountStatus=LOCKED', 'Không tìm thấy kết quả phù hợp'],
+    [
+      'a search among the rows that need attention',
+      '?q=khong+co&onlyAttention=true',
+      'Không tìm thấy kết quả phù hợp',
+    ],
+    ['no search and no filter', '', 'Chưa có dữ liệu'],
+  ])('says so when %s leaves no row (Bảng 3.8, TASK-1519)', async (_case, params, sentence) => {
+    renderReview(params, []);
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByText('Không có trường hợp nào cần chú ý')).not.toBeInTheDocument();
+  });
+
   it('starts from the role and company the roles page links with (step 2)', async () => {
     const { requests } = renderReview(
       `?role=${ECompanyRole.ChiefAccountant}&companyId=${mindraFixture.id}`,

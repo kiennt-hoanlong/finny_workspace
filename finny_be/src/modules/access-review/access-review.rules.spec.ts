@@ -1,4 +1,9 @@
-import { EAttentionNote, ECompanyRole, EReviewAccountStatus } from '@finny/shared';
+import {
+  EAttentionNote,
+  ECompanyRole,
+  EReviewAccountStatus,
+  IAccessReviewRow,
+} from '@finny/shared';
 import {
   composeReviewRows,
   filterReviewRows,
@@ -247,9 +252,12 @@ describe('filterReviewRows (UC 4.12, step 2)', () => {
           assignedAt: NOW,
         },
       ],
-      employeesWithoutCitizenId: [{ id: 'e1', companyId: 'mdr', label: 'NV012' }],
+      employeesWithoutCitizenId: [{ id: 'e1', companyId: 'mdr', label: 'NV012 Phạm Thị Lan' }],
     }),
   );
+  const [companyRow] = composeReviewRows(
+    compose({ assignments: [], companies: [{ ...HL, isDualRoleAllowed: true }] }),
+  ) as [IAccessReviewRow];
 
   it('narrows by company, role, status and attention (H19, H20)', () => {
     expect(filterReviewRows(rows, { companyId: 'hl' }).map((row) => row.userName)).toEqual([
@@ -260,6 +268,28 @@ describe('filterReviewRows (UC 4.12, step 2)', () => {
     expect(filterReviewRows(rows, { onlyAttention: true }).map((row) => row.notes[0])).toEqual([
       EAttentionNote.LockedWithRoles,
       EAttentionNote.MissingCitizenId,
+    ]);
+  });
+
+  it.each([
+    ['part of the name, accents and case ignored', '  THANH ', ['Thành Be']],
+    ['a name typed with its accents', 'thành be', ['Thành Be']],
+    ['part of the email, case ignored', 'QC@Mindra', ['Trưởng bộ phận QC']],
+    ['a blank text', '   ', ['Trưởng bộ phận QC', 'Thành Be', null, null]],
+    ['someone who is not there', 'không có ai', []],
+  ])('searches by %s (Bảng 3.8, TASK-1519)', (_case, q, names) => {
+    const emails = new Map([
+      ['u1', 'qc@mindra.vn'],
+      ['u2', 'be@hoanlong.vn'],
+    ]);
+    const found = filterReviewRows([...rows, companyRow], { q }, emails);
+    expect(new Set(found.map((row) => row.userName))).toEqual(new Set(names));
+    expect(found).toHaveLength(names.length);
+  });
+
+  it('finds the row about the employee record of the person searched for (TASK-1519)', () => {
+    expect(filterReviewRows([...rows, companyRow], { q: 'lan' }).map(({ key }) => key)).toEqual([
+      'employee:e1',
     ]);
   });
 

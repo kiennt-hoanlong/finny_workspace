@@ -228,6 +228,11 @@
     flex-basis: 15.75rem;
   }
 
+  .toolbar .reviewSearch {
+    flex: 0 1 16rem;
+    width: auto;
+  }
+
   .toolbar .search {
     flex: 1 1 10rem;
     max-width: 14rem;

@@ -55,6 +55,8 @@ export interface IAccessReviewRow {
 }
 
 export interface IAccessReviewQuery {
+  /** Part of a name, accents and case ignored, or part of an email. */
+  q?: string;
   companyId?: string;
   role?: ECompanyRole;
   accountStatus?: EReviewAccountStatus;

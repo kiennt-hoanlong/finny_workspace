@@ -39,7 +39,7 @@ export class AccessReviewService {
     user: IAuthUser,
     query: Required<Pick<IAccessReviewQuery, 'page' | 'limit'>> & IAccessReviewQuery,
   ): Promise<PaginatedResult<IAccessReviewRow>> {
-    const rows = filterReviewRows(await this.findRows(user), query);
+    const rows = await this.findRows(user, query);
     const skip = (query.page - 1) * query.limit;
     return new PaginatedResult(rows.slice(skip, skip + query.limit), rows.length, query);
   }
@@ -74,6 +74,7 @@ export class AccessReviewService {
         companyId: user.activeCompanyId,
         after: {
           screen: 'access-review',
+          q: query.q ?? null,
           companyId: query.companyId ?? null,
           role: query.role ?? null,
           accountStatus: query.accountStatus ?? null,
@@ -83,7 +84,8 @@ export class AccessReviewService {
     );
   }
 
-  private async findRows(user: IAuthUser): Promise<IAccessReviewRow[]> {
+  /** Every row the search and the filters of step 2 keep, in order. */
+  private async findRows(user: IAuthUser, query: IAccessReviewQuery): Promise<IAccessReviewRow[]> {
     const companies = await this.access.findViewedCompanies(user.id);
     const companyIds = companies.map(({ id }) => id);
     const [assignments, evidences, employees, roleNames] = await Promise.all([
@@ -116,6 +118,7 @@ export class AccessReviewService {
         select: {
           id: true,
           name: true,
+          email: true,
           status: true,
           lastLoginAt: true,
           createdAt: true,
@@ -132,7 +135,7 @@ export class AccessReviewService {
     const newestEvidence = new Map(
       evidences.map(({ companyId, _max }) => [companyId, _max.uploadedAt]),
     );
-    return composeReviewRows({
+    const rows = composeReviewRows({
       accounts: accounts.map((account) => ({
         id: account.id,
         name: account.name,
@@ -164,6 +167,7 @@ export class AccessReviewService {
       roleNames,
       now: new Date(),
     });
+    return filterReviewRows(rows, query, new Map(accounts.map(({ id, email }) => [id, email])));
   }
 
   /** QT-36, QT-37.3 e: the cash sources in use, and whether their custodian may still keep them. */
