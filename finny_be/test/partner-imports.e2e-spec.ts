@@ -1630,16 +1630,23 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
 
   it('masks the number of a person in a row of an organization that ended before it was compared (QT-34 a)', async () => {
     const identityNo = '001090054321';
+    const otherIdentityNo = '012345678';
     const accountNo = '0021000987654';
     const inGroups = '0021 0009 87654';
-    await addAccount(
-      await createPartner('NCC-05', 'Nguyễn Văn An', { kind: EPartnerKind.Individual, identityNo }),
-      accountNo,
-    );
+    const person = await createPartner('NCC-05', 'Nguyễn Văn An', {
+      kind: EPartnerKind.Individual,
+      identityNo,
+    });
+    // What a merge leaves of the partner merged away (QT-13.3 f).
+    await app.prisma.partner.update({
+      where: { id: person.id },
+      data: { otherIdentityNos: [otherIdentityNo] },
+    });
+    await addAccount(person, accountNo);
     const done = await runImport([
       // Skipped: its code is taken.
       organizationRow(1, { [Code]: minhAn.code, [BankAccountNo]: accountNo }),
-      // In error: an ID number is no tax code of an organization.
+      // In error, as the last one: an ID number is no tax code of an organization.
       organizationRow(2, { [TaxCode]: identityNo }),
       // Imported without its account: the number has spaces.
       organizationRow(3, {
@@ -1647,6 +1654,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
         [BankAccountNo]: inGroups,
         [BankAccountHolder]: 'CONG TY HANG 3',
       }),
+      organizationRow(4, { [TaxCode]: otherIdentityNo }),
     ]);
     const numbersOf = async (path: string, viewer: ISignedIn) => {
       const reply = await get(`/partner-imports/${done.id}/${path}`, viewer);
@@ -1655,13 +1663,16 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
         .parse(reply.data)
         .map(({ rowNumber, cells }) => [rowNumber, cells[TaxCode], cells[BankAccountNo]]);
     };
-    const inError = [2, maskPartnerNumber(identityNo), undefined];
+    const inError = [
+      [2, maskPartnerNumber(identityNo), undefined],
+      [4, maskPartnerNumber(otherIdentityNo), undefined],
+    ];
 
     expect(await numbersOf('rows', accountant)).toEqual([
       [1, '0300000001', maskPartnerNumber(accountNo)],
-      inError,
+      ...inError,
     ]);
-    expect(await numbersOf('error-rows', accountant)).toEqual([inError]);
+    expect(await numbersOf('error-rows', accountant)).toEqual(inError);
     expect(await numbersOf('account-notes', accountant)).toEqual([
       [3, '0300000003', maskPartnerNumber(inGroups)],
     ]);
@@ -1669,6 +1680,7 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     expect(await numbersOf('rows', clerk)).toEqual([
       [1, '0300000001', accountNo],
       [2, identityNo, undefined],
+      [4, otherIdentityNo, undefined],
     ]);
     expect(await numbersOf('account-notes', clerk)).toEqual([[3, '0300000003', inGroups]]);
   });

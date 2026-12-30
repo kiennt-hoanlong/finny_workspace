@@ -42,17 +42,22 @@ describe('maskPersonalNumbers (FIN-03 QT-34)', () => {
     },
   );
 
-  it.each(['0021000987654', ' 0021000987654 ', '0021 0009 87654', '0021-0009.87654'])(
-    'masks the account %j of an organization once it is a person’s (a)',
-    (typed) => {
-      const cells = { ...ORGANIZATION, [BankAccountNo]: typed };
+  it.each([
+    '0021000987654',
+    ' 0021000987654 ',
+    '0021 0009 87654',
+    '0021-0009.87654',
+    'STK 0021 0009 87654',
+    '0021000987654 (VCB)',
+    '0021000987654; 19036868686868',
+  ])('masks the account %j of an organization once it is a person’s (a)', (typed) => {
+    const cells = { ...ORGANIZATION, [BankAccountNo]: typed };
 
-      expect(maskPersonalNumbers(cells, new Set(['0021000987654']), NO_SIGNAL)).toEqual({
-        ...cells,
-        [BankAccountNo]: maskPartnerNumber(typed),
-      });
-    },
-  );
+    expect(maskPersonalNumbers(cells, new Set(['0021000987654']), NO_SIGNAL)).toEqual({
+      ...cells,
+      [BankAccountNo]: maskPartnerNumber(typed),
+    });
+  });
 
   it('masks the ID number of an organization, as only a person has one (a)', () => {
     const cells = { ...ORGANIZATION, [IdentityNo]: '001090054321' };

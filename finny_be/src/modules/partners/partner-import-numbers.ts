@@ -19,12 +19,16 @@ const isOrganization = (cells: TPartnerImportCells): boolean =>
   parsePartnerImportKind(cells[EPartnerImportColumn.Kind]) === EPartnerKind.Organization;
 
 /**
- * The forms the directory may hold a number in: trimmed and in upper case, and of letters and digits
- * alone. One typed in groups ("0021 0009 87654") makes no account, but still reads as a person's.
+ * The forms the directory may hold a number in: trimmed and in upper case, then without what was
+ * typed around or between its digits ("0021 0009 87654", "STK 0021000987654"), and each of several
+ * in one cell. Such a cell makes no account, but still reads as a person's.
  */
 const formsOf = (text: string): string[] => {
   const stored = normalizeTaxCode(text);
-  return [stored, stored.replace(/[^0-9A-Z]/g, '')].filter((form) => form !== '');
+  const parts = stored.split(/[^0-9A-Z]+/);
+  return [stored, ...parts, parts.join(''), stored.replace(/\D/g, '')].filter(
+    (form) => form !== '',
+  );
 };
 
 /**
@@ -43,23 +47,26 @@ export const findPersonalNumbers = async (
   if (typed.length === 0) {
     return new Set();
   }
-  // One array a statement: the numbers of an error file are more than the parameters it takes.
+  // One array: the numbers of an error file are more than the parameters a statement takes. Joined
+  // to, so that each partner is not compared with every one of them.
   const numbers = [...new Set(typed)];
   const found = await db.$queryRaw<{ number: string }[]>`
-    SELECT p."taxCode" AS "number" FROM "partners" p
+    WITH t("number") AS (SELECT unnest(${numbers}::text[]))
+    SELECT t."number"
+    FROM t JOIN "partners" p ON p."taxCode" = t."number"
     WHERE p."kind" = ${EPartnerKind.Individual}::"PartnerKind"
-      AND p."taxCode" = ANY(${numbers}::text[])
     UNION
-    SELECT p."identityNo" FROM "partners" p
-    WHERE p."identityNo" = ANY(${numbers}::text[])
+    SELECT t."number"
+    FROM t JOIN "partners" p ON p."identityNo" = t."number"
     UNION
-    SELECT o."no" FROM "partners" p CROSS JOIN LATERAL unnest(p."otherIdentityNos") AS o("no")
-    WHERE o."no" = ANY(${numbers}::text[])
+    SELECT t."number"
+    FROM "partners" p CROSS JOIN LATERAL unnest(p."otherIdentityNos") AS o("no")
+      JOIN t ON t."number" = o."no"
     UNION
-    SELECT b."accountNo"
-    FROM "partner_bank_accounts" b JOIN "partners" p ON p."id" = b."partnerId"
-    WHERE p."kind" = ${EPartnerKind.Individual}::"PartnerKind"
-      AND b."accountNo" = ANY(${numbers}::text[])`;
+    SELECT t."number"
+    FROM t JOIN "partner_bank_accounts" b ON b."accountNo" = t."number"
+      JOIN "partners" p ON p."id" = b."partnerId"
+    WHERE p."kind" = ${EPartnerKind.Individual}::"PartnerKind"`;
   return new Set(found.map(({ number }) => number));
 };
 
@@ -68,7 +75,9 @@ export const findPersonalNumbers = async (
  * (table 4.2 field 16). So are the tax code and the account of a row that does not say it is an
  * organization, as it may be a person's. Those of an organization show as typed (d), but the ones a
  * person has too: in `personalNumbers`, or what a partner the row matched was found by
- * (`individualSignals`), though that person was deleted or merged since.
+ * (`individualSignals`), though that person was deleted or merged since. Only a row that waited for a
+ * choice keeps whom it matched: in one that ended on its own, a number shows again once the
+ * directory has it no more.
  */
 export const maskPersonalNumbers = (
   cells: TPartnerImportCells,
