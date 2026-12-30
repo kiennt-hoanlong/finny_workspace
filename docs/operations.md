@@ -177,17 +177,30 @@ WHERE l."id" = "renamed"."id"
 
 ### Sau khi quay về bản backend trước `20261230090000_fin03_partner_imported_codes` rồi lên lại
 
-Bảng `partner_imported_codes` giữ mã của dòng nhập Excel đã chọn "Dùng đối tác này", làm mã cũ của đối tác được chọn (FIN-03 QT-22 b). Bản backend trước migration này không đọc bảng đó: trong lúc nó chạy, mã ấy có thể được đặt cho một đối tác khác, và về sau gõ mã đó vào ô tìm sẽ ra hai đối tác. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Câu lệnh chỉ đọc.
+Bảng `partner_imported_codes` giữ mã của dòng nhập Excel đã chọn "Dùng đối tác này", làm mã cũ của đối tác được chọn (FIN-03 QT-22 b). Bản backend trước migration này không đọc bảng đó: trong lúc nó chạy, mã ấy có thể được đặt cho một đối tác khác, và về sau gõ mã đó vào ô tìm sẽ ra hai đối tác. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Câu lệnh chỉ đọc. Nó tìm cả đối tác đã nhận mã đó rồi đổi sang mã khác, vì mã đó khi ấy là mã cũ của cả hai; nó bỏ qua đối tác đã xoá, đối tác đã gộp và cặp đã gộp vào nhau.
 
 ```sql
-SELECT kept."code", holder."code" AS "partnerWithTheOldCode", taker."name" AS "partnerCarryingIt"
+SELECT kept."code", holder."code" AS "partnerWithTheOldCode",
+       taker."code" AS "otherPartner", taker."name" AS "otherPartnerName"
 FROM "partner_imported_codes" AS kept
-JOIN "partners" AS holder ON holder."id" = kept."partnerId"
-JOIN "partners" AS taker ON taker."code" = kept."code" AND taker."id" <> kept."partnerId"
+JOIN "partners" AS holder
+  ON holder."id" = kept."partnerId"
+ AND holder."deletedAt" IS NULL AND holder."status" <> 'MERGED'
+JOIN "partners" AS taker
+  ON taker."id" <> holder."id"
+ AND taker."deletedAt" IS NULL AND taker."mergedIntoId" IS DISTINCT FROM holder."id"
+ AND (
+   taker."code" = kept."code"
+   OR EXISTS (
+     SELECT 1 FROM "partner_code_changes" AS change
+     WHERE change."partnerId" = taker."id"
+       AND change."status" = 'APPROVED' AND change."oldCode" = kept."code"
+   )
+ )
 WHERE kept."removedAt" IS NULL;
 ```
 
-Không ra dòng nào thì không phải làm gì. Có dòng thì mở trang chi tiết của đối tác ở cột `partnerWithTheOldCode`, bấm **Xóa** bên cạnh mã đó ở mục Mã cũ. Từ đó mã chỉ còn của đối tác đang mang nó, và lần xóa có trong nhật ký.
+Không ra dòng nào thì không phải làm gì. Có dòng thì mở trang chi tiết của đối tác ở cột `partnerWithTheOldCode`, bấm **Xóa** bên cạnh mã đó ở mục Mã cũ. Từ đó mã chỉ còn của đối tác ở cột `otherPartner`, và lần xoá có trong nhật ký.
 
 Dòng nhập được chọn "Dùng đối tác này" trong lúc bản cũ chạy không để lại mã cũ, như các dòng đã chọn trước bản này.
 
