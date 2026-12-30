@@ -12,10 +12,17 @@ import { ControlRecipientsService } from '../notifications/control-recipients.se
 import { ENotificationKind } from '../notifications/notification-kinds';
 import { NotificationsService } from '../notifications/notifications.service';
 import { UserRecoveryService } from '../users/user-recovery.service';
-import { IAdminCommandJob, IAdminCommandSubject, IAdminCommandWork } from './admin-command-job';
+import {
+  IAdminCommandJob,
+  IAdminCommandSubject,
+  IAdminCommandWork,
+  IJobChange,
+} from './admin-command-job';
 import { IAdminCommand, IAdminCommandArguments, parseAdminCommand } from './admin-command.input';
-import { ADMIN_COMMAND_TEXT, AdminCommandStop, IUnlockOutcome } from './admin-command.report';
+import { ADMIN_COMMAND_TEXT, AdminCommandStop, IAdminCommandOutcome } from './admin-command.report';
 import { composeDocumentKey, findPeopleClash, INamedCompany } from './admin-command.rules';
+import { AssignCeoJobService } from './assign-ceo-job.service';
+import { ReissuePasswordJobService } from './reissue-password-job.service';
 import { UnlockJobService } from './unlock-job.service';
 
 interface ISavedCommand {
@@ -44,26 +51,25 @@ export class AdminCommandService {
     private readonly notifications: NotificationsService,
     private readonly controlRecipients: ControlRecipientsService,
     unlock: UnlockJobService,
+    reissuePassword: ReissuePasswordJobService,
+    assignCeo: AssignCeoJobService,
   ) {
-    this.jobs = { [EAdminCommandJob.Unlock]: unlock };
+    this.jobs = {
+      [EAdminCommandJob.Unlock]: unlock,
+      [EAdminCommandJob.ReissuePassword]: reissuePassword,
+      [EAdminCommandJob.AssignCeo]: assignCeo,
+    };
   }
 
   /** Throws `AdminCommandStop` when it stops: then nothing changed and the document is unused. */
-  async run(typed: IAdminCommandArguments): Promise<IUnlockOutcome> {
+  async run(typed: IAdminCommandArguments): Promise<IAdminCommandOutcome> {
     const command = parseAdminCommand(typed);
     const work = await this.jobs[command.job].prepare();
     const { subject, noticeIds } = await this.save(command, work);
-    const { isMailed } = await work.finish(subject);
+    const { sentence, isComplete } = await work.finish(subject);
     // Awaited, not dispatched: the command ends right after this, and with it any retry.
     const sent = await Promise.all(noticeIds.map((id) => this.notifications.deliver(id)));
-    return {
-      accountName: subject.account.name,
-      email: subject.account.email,
-      companyNames: subject.companies.map(({ name }) => name),
-      documentNo: command.documentNo,
-      isMailed,
-      failedNotices: sent.filter((isSent) => !isSent).length,
-    };
+    return { sentence, isComplete, failedNotices: sent.filter((isSent) => !isSent).length };
   }
 
   /**
@@ -74,19 +80,18 @@ export class AdminCommandService {
     try {
       return await this.prisma.serializable(async (tx) => {
         const subject = await this.check(tx, command);
-        const entry = await work.save(tx, subject);
+        const change = await work.save(tx, subject);
         await this.useDocument(tx, subject);
-        const noticeIds = await this.recordNotices(tx, subject);
+        const noticeIds = await this.recordNotices(tx, subject, change);
         const { runBy, documentNo, documentDate } = command;
-        await this.auditLog.record(
-          tx,
-          composeSystemAuditContext(
-            EAuditSource.AdminCommand,
-            // FIN-21 dòng 3a.
-            `${runBy}, văn bản ${documentNo} ngày ${formatDay(documentDate)}`,
-          ),
-          entry,
+        const context = composeSystemAuditContext(
+          EAuditSource.AdminCommand,
+          // FIN-21 dòng 3a.
+          `${runBy}, văn bản ${documentNo} ngày ${formatDay(documentDate)}`,
         );
+        for (const entry of change.entries) {
+          await this.auditLog.record(tx, context, entry);
+        }
         return { subject, noticeIds };
       });
     } catch (error) {
@@ -156,15 +161,18 @@ export class AdminCommandService {
     });
   }
 
+  /** Read once the job is saved: a new director is not told of their own role (QT-46.7 a). */
   private async recordNotices(
     tx: Prisma.TransactionClient,
     { command, account, companies }: IAdminCommandSubject,
+    { roleName }: IJobChange,
   ): Promise<string[]> {
     const recipients = await this.controlRecipients.findForAdminCommand(tx, account.id);
     return this.notifications.recordForAll(tx, recipients, {
       kind: ENotificationKind.AdminCommandControl,
       payload: {
         job: command.job,
+        ...(roleName !== undefined && { roleName }),
         runBy: command.runBy,
         accountName: account.name,
         companyNames: companies.map(({ name }) => name),

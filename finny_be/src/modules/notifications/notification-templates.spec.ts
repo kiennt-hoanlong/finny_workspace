@@ -332,6 +332,40 @@ describe('notification templates', () => {
       });
     });
 
+    describe('the other jobs of the administration command, as Bảng 3.3a row 19 words them', () => {
+      const command = {
+        runBy: 'Kỹ sư trực của đội phát triển',
+        accountName: 'Trưởng bộ phận chiến lược',
+        companyNames: ['Mindra'],
+        documentNo: '12/2027',
+        documentDate: '2027-01-04',
+        at: AT.toISOString(),
+      };
+      const textOf = (payload: Record<string, unknown>): string =>
+        composeStoredMail(ENotificationKind.AdminCommandControl, { ...command, ...payload }).text;
+
+      it('words a reissued temporary password (US-18 H09)', () => {
+        expect(textOf({ job: 'reissue-password', accountName: 'Trưởng bộ phận QC' })).toBe(
+          'Đội phát triển, người chạy lệnh Kỹ sư trực của đội phát triển, vừa cấp lại mật khẩu tạm cho Trưởng bộ phận QC tại Mindra theo văn bản số 12/2027 ngày 04/01/2027 lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
+        );
+      });
+
+      it('words the director role given, under the name the notice gives it (US-18 H02, H07)', () => {
+        expect(textOf({ job: 'assign-ceo', roleName: 'Tổng giám đốc' })).toBe(
+          'Đội phát triển, người chạy lệnh Kỹ sư trực của đội phát triển, vừa gán vai trò Tổng giám đốc cho Trưởng bộ phận chiến lược tại Mindra theo văn bản số 12/2027 ngày 04/01/2027 lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',
+        );
+        expect(
+          textOf({
+            job: 'assign-ceo',
+            roleName: 'Giám đốc điều hành (Tổng giám đốc)',
+            companyNames: ['Hoàn Long', 'Mindra'],
+          }),
+        ).toContain(
+          'vừa gán vai trò Giám đốc điều hành (Tổng giám đốc) cho Trưởng bộ phận chiến lược tại Hoàn Long, Mindra theo',
+        );
+      });
+    });
+
     it('words a removed temporary lock and a changed name of a director', () => {
       expect(composeStoredMail(ENotificationKind.TemporaryLockRemovedControl, change).text).toBe(
         'Quản trị viên vừa gỡ khóa tạm trên tài khoản của Trưởng bộ phận QC lúc 09:15 05/01/2027. Hãy xem lại nếu việc này không theo chỉ đạo',

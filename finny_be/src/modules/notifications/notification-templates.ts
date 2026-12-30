@@ -1,4 +1,4 @@
-import { EManualControlLevel } from '@finny/shared';
+import { ECompanyRole, EManualControlLevel, ROLE_ORIGINAL_NAMES } from '@finny/shared';
 import { z } from 'zod';
 import { EAdminCommandJob, TAdminCommandJob } from '../../common/rules/admin-command-job';
 import { formatDay } from '../../common/rules/calendar';
@@ -138,6 +138,10 @@ const composeEmergencyLockMail = (notice: IEmergencyLockNotice): TMailContent =>
 const describeAdminCommand: Record<TAdminCommandJob, (notice: IAdminCommandNotice) => string> = {
   [EAdminCommandJob.Unlock]: ({ accountName, companyNames }) =>
     `mở khóa tài khoản của ${accountName} tại ${companyNames.join(', ')}`,
+  [EAdminCommandJob.ReissuePassword]: ({ accountName, companyNames }) =>
+    `cấp lại mật khẩu tạm cho ${accountName} tại ${companyNames.join(', ')}`,
+  [EAdminCommandJob.AssignCeo]: ({ accountName, companyNames, roleName }) =>
+    `gán vai trò ${roleName ?? ROLE_ORIGINAL_NAMES[ECompanyRole.Ceo]} cho ${accountName} tại ${companyNames.join(', ')}`,
 };
 
 const composeAdminCommandMail = (notice: IAdminCommandNotice): TMailContent =>
@@ -364,6 +368,7 @@ const adminCommandSchema = z.object({
   documentNo: z.string(),
   documentDate: z.iso.date(),
   at: isoMoment,
+  roleName: z.string().optional(),
 }) satisfies z.ZodType<IAdminCommandNotice>;
 
 const passwordChangedNoticeSchema = z.object({

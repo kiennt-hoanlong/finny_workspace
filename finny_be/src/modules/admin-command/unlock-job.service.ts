@@ -1,16 +1,19 @@
 import { EAuditAction, EAuditModule, EAuditObjectType } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { Prisma, SessionEndReason, UserStatus } from '@prisma/client';
-import { IAuditEntry } from '../audit-log/audit-log.service';
-import { LoginAttemptsService } from '../auth/login-attempts.service';
-import { LoginFailureWindowService } from '../auth/login-failure-window.service';
+import { Prisma, UserStatus } from '@prisma/client';
 import { WorkingCompanyService } from '../auth/working-company.service';
-import { SessionsService } from '../sessions/sessions.service';
-import { TemporaryPasswordMailService } from '../users/temporary-password-mail.service';
-import { ITemporaryPassword, TemporaryPasswordService } from '../users/temporary-password.service';
+import { ITemporaryPassword } from '../users/temporary-password.service';
 import { UserCredentialsService } from '../users/user-credentials.service';
 import { UserRecoveryService } from '../users/user-recovery.service';
-import { IAdminCommandJob, IAdminCommandSubject, IAdminCommandWork } from './admin-command-job';
+import {
+  IAdminCommandJob,
+  IAdminCommandSubject,
+  IAdminCommandWork,
+  IJobChange,
+  IJobResult,
+  summarizeJob,
+} from './admin-command-job';
+import { AdminCommandPasswordService } from './admin-command-password.service';
 import { ADMIN_COMMAND_TEXT, AdminCommandStop } from './admin-command.report';
 import { decideUnlock } from './admin-command.rules';
 
@@ -24,16 +27,12 @@ export class UnlockJobService implements IAdminCommandJob {
   constructor(
     private readonly recovery: UserRecoveryService,
     private readonly credentials: UserCredentialsService,
-    private readonly temporaryPasswords: TemporaryPasswordService,
-    private readonly passwordMail: TemporaryPasswordMailService,
-    private readonly sessions: SessionsService,
-    private readonly loginAttempts: LoginAttemptsService,
-    private readonly failureWindow: LoginFailureWindowService,
+    private readonly password: AdminCommandPasswordService,
     private readonly workingCompany: WorkingCompanyService,
   ) {}
 
   async prepare(): Promise<IAdminCommandWork> {
-    const password = await this.temporaryPasswords.create();
+    const password = await this.password.create();
     return {
       save: (tx, subject) => this.save(tx, subject, password),
       finish: (subject) => this.finish(subject, password),
@@ -44,7 +43,7 @@ export class UnlockJobService implements IAdminCommandJob {
     tx: Prisma.TransactionClient,
     { command, account, companies }: IAdminCommandSubject,
     password: ITemporaryPassword,
-  ): Promise<IAuditEntry> {
+  ): Promise<IJobChange> {
     const refusals = decideUnlock({
       isLocked: account.status === UserStatus.LOCKED,
       isEmergencyLocked: account.isEmergencyLocked,
@@ -66,13 +65,8 @@ export class UnlockJobService implements IAdminCommandJob {
       throw new AdminCommandStop([ADMIN_COMMAND_TEXT.notLocked]);
     }
     // Every lock has ended them already. Step 4 asks for it, and a stray one must not stay open.
-    await this.sessions.endAllOf(
-      account.id,
-      { reason: SessionEndReason.PASSWORD_RESET, endedById: null },
-      tx,
-    );
-    await this.loginAttempts.clear(tx, [account.email]);
-    return {
+    await this.password.clearAccess(tx, account);
+    const entry = {
       action: EAuditAction.Update,
       objectType: EAuditObjectType.User,
       module: EAuditModule.Fin01,
@@ -94,19 +88,20 @@ export class UnlockJobService implements IAdminCommandJob {
         tempPasswordUntil: password.validUntil.toISOString(),
       },
     };
+    return { entries: [entry] };
   }
 
   private async finish(
-    { account }: IAdminCommandSubject,
-    { password, validUntil }: ITemporaryPassword,
-  ): Promise<{ isMailed: boolean }> {
-    await this.failureWindow.forget([account.email]);
-    const isMailed = await this.passwordMail.send({
-      userId: account.id,
-      email: account.email,
-      password,
-      validUntil,
-    });
-    return { isMailed };
+    subject: IAdminCommandSubject,
+    password: ITemporaryPassword,
+  ): Promise<IJobResult> {
+    const isMailed = await this.password.deliver(subject.account, password);
+    const job = summarizeJob(subject);
+    return {
+      sentence: isMailed
+        ? ADMIN_COMMAND_TEXT.unlocked(job)
+        : ADMIN_COMMAND_TEXT.unlockedNotMailed(job),
+      isComplete: isMailed,
+    };
   }
 }

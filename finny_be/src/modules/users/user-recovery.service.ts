@@ -1,3 +1,4 @@
+import { IHeldRole } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
 import { CompanyRole, Prisma, User } from '@prisma/client';
 import { ACTIVE_USER_WHERE, RESIGNED_USER_WHERE } from './active-user';
@@ -11,6 +12,8 @@ export interface IRecoveryAccount extends Pick<
   /** Where a last working day is recorded, past or to come (QT-43.7 b). */
   resigningCompanyIds: string[];
   administratorCompanyIds: string[];
+  /** Every role held, at every company. */
+  roles: IHeldRole[];
 }
 
 /**
@@ -31,8 +34,8 @@ export class UserRecoveryService {
         lockedById: true,
         isEmergencyLocked: true,
         companyRoles: {
-          where: { role: CompanyRole.COMPANY_ADMIN },
-          select: { companyId: true },
+          select: { companyId: true, role: true },
+          orderBy: [{ companyId: 'asc' }, { role: 'asc' }],
         },
         employees: { where: { resignationDate: { not: null } }, select: { companyId: true } },
       },
@@ -46,7 +49,10 @@ export class UserRecoveryService {
       ...account,
       hasResigned: resigned > 0,
       resigningCompanyIds: employees.map(({ companyId }) => companyId),
-      administratorCompanyIds: companyRoles.map(({ companyId }) => companyId),
+      administratorCompanyIds: companyRoles
+        .filter(({ role }) => role === CompanyRole.COMPANY_ADMIN)
+        .map(({ companyId }) => companyId),
+      roles: companyRoles,
     };
   }
 

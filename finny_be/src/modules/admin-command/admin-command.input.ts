@@ -45,7 +45,7 @@ const REASONS = Object.values(EAdminsUnavailable);
 const USAGE = `Usage:
   node dist/admin-command.js --job ${JOBS.join('|')} --run-by "<full name>" --signed-by "<full name>"
     --document-no <number> --document-date <YYYY-MM-DD> --email <email> --company <code> [--company <code>]
-    [--admins-unavailable ${REASONS.join('|')}]
+    [--admins-unavailable ${REASONS.join('|')}] (not with ${EAdminCommandJob.AssignCeo})
 Carries out a paper document signed by a general director (FIN-01 QT-48); see docs/operations.md, 14.`;
 
 /** Something is written in a way the command cannot read. */
@@ -125,6 +125,10 @@ export const parseAdminCommand = (typed: IAdminCommandArguments): IAdminCommand 
   const adminsUnavailable = typed.adminsUnavailable ?? null;
   if (adminsUnavailable !== null && !isOneOf(REASONS, adminsUnavailable)) {
     throw misuse(`--admins-unavailable must be one of: ${REASONS.join(', ')}`);
+  }
+  // The director role asks for no reason (QT-48 d): taking one would let the runner think it counted.
+  if (adminsUnavailable !== null && job === EAdminCommandJob.AssignCeo) {
+    throw misuse(`--admins-unavailable does not apply to --job ${EAdminCommandJob.AssignCeo}`);
   }
   return { ...text, job, companyCodes, adminsUnavailable };
 };

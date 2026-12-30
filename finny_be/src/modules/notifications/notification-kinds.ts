@@ -200,6 +200,8 @@ export interface IAdminCommandNotice {
   /** `YYYY-MM-DD`. */
   documentDate: string;
   at: string;
+  /** The role a job gave, as notices name it (QT-24 d): only the director role so far. */
+  roleName?: string;
 }
 
 /** Cells switched on for a role in the rows told at once (QT-40 d). */

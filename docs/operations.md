@@ -522,12 +522,19 @@ Không cần khôi phục database khi lệnh báo lỗi. Bản sao lưu `pre-se
 
 ## 14. Lệnh quản trị theo văn bản
 
-Lệnh do đội phát triển chạy tay trên máy chủ, theo một văn bản giấy do Tổng giám đốc ký (FIN-01 QT-48, QT-48a, QT-48b, Bảng 3.4). Hiện lệnh làm được **một việc: mở khóa tài khoản quản trị viên** (`--job unlock`). Dùng khi:
+Lệnh do đội phát triển chạy tay trên máy chủ, theo một văn bản giấy do Tổng giám đốc ký (FIN-01 QT-48, QT-48a, QT-48b, Bảng 3.4). Mỗi lần chạy làm **một việc**, chọn bằng `--job`:
 
-- tài khoản bị Tổng giám đốc **khóa khẩn**: đây là cách duy nhất để mở, trên màn hình không có nút Mở khóa;
-- pháp nhân **không còn quản trị viên nào đang hoạt động** để mở khóa trên màn hình, hoặc văn bản ghi những người còn lại quên mật khẩu hay vắng mặt dài.
+| `--job` | Việc | Dùng khi |
+| --- | --- | --- |
+| `unlock` | mở khóa tài khoản quản trị viên Đã khóa, gửi mật khẩu tạm mới | tài khoản bị Tổng giám đốc **khóa khẩn** (cách duy nhất để mở, màn hình không có nút Mở khóa); hoặc pháp nhân **không còn quản trị viên nào đang hoạt động** để mở trên màn hình, hay văn bản ghi những người còn lại quên mật khẩu, vắng mặt dài |
+| `reissue-password` | cấp lại mật khẩu tạm cho quản trị viên **quên mật khẩu**, tài khoản không Đã khóa | như trên, khi tài khoản vẫn Đang hoạt động (kể cả đang khóa tạm). Tài khoản Đã khóa thì dùng `unlock` |
+| `assign-ceo` | gán vai trò **Tổng giám đốc** ở từng pháp nhân ghi trong văn bản | mọi lần gán Tổng giám đốc sau khi cài đặt: quản trị viên không gán được vai trò này trên màn hình (QT-45.3 d). Không cần điều kiện "không còn quản trị viên" (QT-48 d) |
+
+Hai việc còn lại của QT-48a (đổi email, giao quyền quản trị) chưa có trong lệnh.
 
 Ví dụ viết cho môi trường `dev`, chạy trong `~/app`. Môi trường chạy bằng `docker-compose.prod.yml` thì thay phần đầu bằng `docker compose -f docker-compose.prod.yml exec be`.
+
+Mở khóa:
 
 ```bash
 docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env exec be node dist/admin-command.js --job unlock \
@@ -536,30 +543,47 @@ docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env exe
   --email quantri@mindra.vn --company MDR
 ```
 
+Cấp lại mật khẩu tạm, khi pháp nhân còn một quản trị viên khác mà văn bản ghi người đó quên mật khẩu:
+
+```bash
+docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env exec be node dist/admin-command.js --job reissue-password \
+  --run-by "Họ tên người chạy lệnh" --signed-by "Họ tên Tổng giám đốc ký" \
+  --document-no "13/2027" --document-date 2027-01-04 \
+  --email quantri@mindra.vn --company MDR --admins-unavailable forgot-password
+```
+
+Gán Tổng giám đốc ở hai pháp nhân:
+
+```bash
+docker compose -f docker-compose.dev.yml --env-file .env --env-file tags.env exec be node dist/admin-command.js --job assign-ceo \
+  --run-by "Họ tên người chạy lệnh" --signed-by "Họ tên Tổng giám đốc ký" \
+  --document-no "14/2027" --document-date 2027-01-04 \
+  --email chienluoc@mindra.vn --company HL --company MDR
+```
+
 | Tham số | Nhập gì |
 | --- | --- |
-| `--job` | việc cần làm; hiện chỉ có `unlock` |
-| `--run-by`, `--signed-by` | họ tên người chạy lệnh và người ký; không ai trong hai người được trùng họ tên với chủ tài khoản |
+| `--job` | việc cần làm: `unlock`, `reissue-password` hoặc `assign-ceo` |
+| `--run-by`, `--signed-by` | họ tên người chạy lệnh và người ký; không ai trong hai người được trùng họ tên với người được giao |
 | `--document-no`, `--document-date` | số và ngày văn bản; ngày viết `YYYY-MM-DD` |
 | `--email` | email của người được giao |
-| `--company` | mã pháp nhân ghi trong văn bản; nhiều pháp nhân thì lặp lại tham số |
-| `--admins-unavailable` | chỉ nhập khi văn bản ghi rõ quản trị viên còn lại quên mật khẩu (`forgot-password`) hoặc vắng mặt dài (`long-absence`). Không cần cho tài khoản bị khóa khẩn |
+| `--company` | mã pháp nhân ghi trong văn bản, đúng chữ hoa chữ thường; nhiều pháp nhân thì lặp lại tham số. Pháp nhân đang ngừng hoạt động vẫn chạy được (QT-16.3 a) |
+| `--admins-unavailable` | chỉ với `unlock` và `reissue-password`, chỉ nhập khi văn bản ghi rõ quản trị viên còn lại quên mật khẩu (`forgot-password`) hoặc vắng mặt dài (`long-absence`). Không cần cho tài khoản bị khóa khẩn. Với `assign-ceo` lệnh từ chối tham số này |
 
 - **Trước khi chạy**, đối chiếu bản giấy: người ký có đúng là Tổng giám đốc theo QT-48a a không. Lệnh không kiểm việc này, chỉ lưu lại họ tên người ký.
-- **Khi xong**, tài khoản về Đang hoạt động, chủ tài khoản nhận mật khẩu tạm mới qua email (hạn 24 giờ), mọi Tổng giám đốc đang hoạt động nhận thông báo, nhật ký ghi người chạy và văn bản. Cửa sổ lệnh không hiện mật khẩu tạm.
+- **Khi xong**, mọi Tổng giám đốc đang hoạt động (trừ người được giao) nhận thông báo kiểm soát, nhật ký ghi người chạy và văn bản, mọi phiên của người được giao kết thúc. `unlock` và `reissue-password`: chủ tài khoản nhận mật khẩu tạm mới qua email (hạn 24 giờ), khóa tạm và số lần sai bị xóa; cửa sổ lệnh không hiện mật khẩu tạm. `assign-ceo`: người được giao đăng nhập lại và làm việc với vai trò mới; người chưa giữ vai trò nào thì pháp nhân đầu tiên trong văn bản thành pháp nhân mặc định.
 - **Mỗi số văn bản dùng được một lần**, không phân biệt chữ hoa, chữ thường và khoảng trắng. Lệnh dừng thì số đó chưa bị dùng: sửa đầu vào rồi chạy lại cùng số được. Các lần đã chạy xong nằm ở bảng `admin_command_runs`.
+- **`assign-ceo` dừng với "... còn giữ vai trò ... Hãy bổ sung văn bản ghi các vai trò cần gỡ"** khi người được giao giữ Quản trị ở bất kỳ pháp nhân nào, hoặc Kế toán, Kế toán trưởng ở pháp nhân trong văn bản (QT-45.1 b, QT-27 c). Lệnh chưa gỡ được vai trò theo văn bản: quản trị viên gỡ vai trò đó trên màn hình Gán vai trò, rồi chạy lại cùng số văn bản.
 
 | Mã thoát | Nghĩa là | Việc cần làm |
 | --- | --- | --- |
-| 0 | đã mở khóa, mọi email đã gửi | không có |
+| 0 | đã làm xong, mọi email đã gửi | không có |
 | 1 | lệnh dừng, không đổi gì; lý do hiện ở cửa sổ lệnh | sửa đầu vào, hoặc xin văn bản đúng |
-| 2 | **đã mở khóa**, số văn bản đã dùng, nhưng có email không gửi được | xem dòng hiện ra và làm theo hai mục dưới. Không chạy lại cùng số văn bản |
+| 2 | **đã làm xong**, số văn bản đã dùng, nhưng có email không gửi được | xem dòng hiện ra và làm theo hai mục dưới. Không chạy lại cùng số văn bản |
 
-**"Chưa gửi được mật khẩu tạm tới ..."**: tài khoản đã mở, nhưng mật khẩu tạm không tới nơi và không có ở đâu khác; hệ thống không tự gửi lại. Sửa cấu hình thư ([mục 9](#9-gửi-email-thông-báo)), rồi:
+**"Chưa gửi được mật khẩu tạm tới ..."** (`unlock`, `reissue-password`): việc đã làm, nhưng mật khẩu tạm không tới nơi và không có ở đâu khác; hệ thống không tự gửi lại. Sửa cấu hình thư ([mục 9](#9-gửi-email-thông-báo)), rồi:
 
 - Còn quản trị viên khác đang hoạt động: người đó mở trang chi tiết của tài khoản và bấm **Cấp mật khẩu tạm**.
-- Không còn ai: cần một văn bản mới của Tổng giám đốc. **Giới hạn hiện tại:** việc "cấp lại mật khẩu tạm" của lệnh này chưa làm, và `--job unlock` không chạy được cho tài khoản không còn Đã khóa. Vì vậy phải chờ việc đó được làm; báo đội phát triển ngay.
+- Không còn ai: xin một văn bản mới của Tổng giám đốc và chạy `--job reissue-password` với số văn bản đó. Tài khoản đã Đang hoạt động sau lần mở khóa, nên không chạy lại `unlock`.
 
-**"... control notice(s) to the general directors could NOT be mailed"**: chủ tài khoản không bị ảnh hưởng. Tự báo cho các Tổng giám đốc; dòng tin lỗi nằm trong `notification_outbox` (`kind = CONTROL_ADMIN_COMMAND`, `status = FAILED`).
-
-Bốn việc còn lại của QT-48a (cấp lại mật khẩu tạm, đổi email, giao quyền quản trị, gán vai trò Tổng giám đốc) chưa có trong lệnh.
+**"... control notice(s) to the general directors could NOT be mailed"**: người được giao không bị ảnh hưởng. Tự báo cho các Tổng giám đốc; dòng tin lỗi nằm trong `notification_outbox` (`kind = CONTROL_ADMIN_COMMAND`, `status = FAILED`).

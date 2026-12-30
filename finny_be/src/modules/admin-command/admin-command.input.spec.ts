@@ -126,11 +126,17 @@ describe('the arguments of the administration command', () => {
     expect(stopOf({ companies })).toEqual(['Thiếu pháp nhân. Hãy nhập đủ theo văn bản']);
   });
 
+  it.each(['unlock', 'reissue-password', 'assign-ceo'])('takes the job %s (US-18)', (job) => {
+    expect(parseAdminCommand({ ...COMPLETE, job }).job).toBe(job);
+  });
+
   it.each<[Partial<IAdminCommandArguments>, string]>([
     [{ documentDate: '2027-02-30' }, '--document-date'],
     [{ documentDate: '04/01/2027' }, '--document-date'],
-    [{ job: 'reissue-password' }, '--job'],
+    [{ job: 'change-email' }, '--job'],
     [{ adminsUnavailable: 'on-holiday' }, '--admins-unavailable'],
+    // US-18 question 7: the director role asks for no reason (QT-48 d).
+    [{ job: 'assign-ceo', adminsUnavailable: 'forgot-password' }, '--admins-unavailable'],
   ])('says what is badly written and how to use it (R14): %j', (over, option) => {
     const [reason, usage] = stopOf(over);
 
