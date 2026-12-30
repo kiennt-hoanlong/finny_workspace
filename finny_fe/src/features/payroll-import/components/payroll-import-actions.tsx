@@ -7,30 +7,42 @@ import { PAYROLL_IMPORTS_PATH } from '@/features/journal';
 import { Button } from '@mindra-ui';
 
 import { usePayrollImportRights } from '../use-payroll-import-rights';
-import { PayrollImportActionDialog } from './payroll-import-action-dialog';
 import styles from './payroll-import-actions.module.css';
+import { PayrollImportUndoDialog } from './payroll-import-undo-dialog';
+import { PostPayrollImportDialog } from './post-payroll-import-dialog';
 
 import type { IPayrollImport } from '@finny/shared';
 
+import type { IPayrollPostOutcome } from '../types';
 import type { TPayrollImportAction } from '../use-payroll-import-action-problem';
 
+interface IPayrollImportActionsProps {
+  payrollImport: IPayrollImport;
+  /** "Ghi sổ lần nhập" left drafts behind: what the page is to tell. */
+  onHeld: (outcome: IPayrollPostOutcome) => void;
+}
+
 /**
- * The buttons at the end of the title row of an import (design 4.16 bước 4): "Xóa lần nhập" and
- * the main "Ghi sổ lần nhập" of a draft, "Hủy lần nhập" of a posted import. Once posted or
- * deleted, the list is shown again, as design 4.16 bước 6 does; once cancelled, the page stays
- * and reads the import again.
+ * The buttons at the end of the title row of an import (design 4.16 bước 4): "Xóa lần nhập" or "Hủy
+ * lần nhập", then the main "Ghi sổ lần nhập" as long as drafts are left. Once the import is posted
+ * whole, cancelled or deleted, the list is shown again, as the design does.
  */
-export const PayrollImportActions = ({ payrollImport }: { payrollImport: IPayrollImport }) => {
+export const PayrollImportActions = ({ payrollImport, onHeld }: IPayrollImportActionsProps) => {
   const { t } = useTranslation('payrollImport');
   const navigate = useNavigate();
-  const actions = usePayrollImportRights()(payrollImport.status);
+  const actions = usePayrollImportRights()(payrollImport);
   const [open, setOpen] = useState<TPayrollImportAction | null>(null);
-  if (actions.length === 0) return null;
+  // A dialog stays open over an import someone else has just acted on: it says so.
+  if (actions.length === 0 && open === null) return null;
 
   const close = (): void => setOpen(null);
-  const finish = (): void => {
-    if (open === 'cancel') close();
-    else void navigate(PAYROLL_IMPORTS_PATH, { replace: open === 'delete' });
+  const backToList = (): void => {
+    // The page of an import deleted is not one to come back to.
+    void navigate(PAYROLL_IMPORTS_PATH, { replace: open === 'delete' });
+  };
+  const handleHeld = (outcome: IPayrollPostOutcome): void => {
+    close();
+    onHeld(outcome);
   };
 
   return (
@@ -44,11 +56,19 @@ export const PayrollImportActions = ({ payrollImport }: { payrollImport: IPayrol
           {t(`action.${action}.open`)}
         </Button>
       ))}
-      {open ? (
-        <PayrollImportActionDialog
+      {open === 'post' ? (
+        <PostPayrollImportDialog
+          onClose={close}
+          onHeld={handleHeld}
+          onPosted={backToList}
+          payrollImport={payrollImport}
+        />
+      ) : null}
+      {open === 'cancel' || open === 'delete' ? (
+        <PayrollImportUndoDialog
           action={open}
           onClose={close}
-          onDone={finish}
+          onDone={backToList}
           payrollImport={payrollImport}
         />
       ) : null}

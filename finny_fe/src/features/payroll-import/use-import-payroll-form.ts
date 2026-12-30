@@ -16,19 +16,21 @@ import {
   PAYROLL_FILE_MAX_MB,
 } from './form-schemas';
 import { formatSalaryMonth, parseSalaryMonth } from './format';
-import { useCreatePayrollImportMutation } from './hooks';
 import { useImportPayrollProblem } from './use-import-payroll-problem';
 
 import type { EPayrollImportAccount, IAccountingCatchUpRange, IPayrollImport } from '@finny/shared';
 import type { FocusEvent } from 'react';
 
 import type { TImportPayrollInput, TImportPayrollValues } from './form-schemas';
+import type { useCreatePayrollImportMutation } from './hooks';
 
-interface IImportPayrollFormOptions {
+export interface IImportPayrollFormOptions {
   /** The months the company catches up on. */
   catchUp: IAccountingCatchUpRange;
   /** What "Tám ô tài khoản" start with; `null` where the account of a box is out of use. */
   accounts: TImportPayrollValues['accounts'];
+  /** Of the dialog, which nothing closes while the file is sent. */
+  mutation: ReturnType<typeof useCreatePayrollImportMutation>;
   /** The file was taken in: the import it made. */
   onImported: (payrollImport: IPayrollImport) => void;
 }
@@ -42,12 +44,12 @@ interface IImportPayrollFormOptions {
 export const useImportPayrollForm = ({
   catchUp,
   accounts,
+  mutation,
   onImported,
 }: IImportPayrollFormOptions) => {
   const { t } = useTranslation('payrollImport');
   const { showToast } = useToast();
   const company = useSessionQuery().data?.activeCompany?.name ?? '';
-  const mutation = useCreatePayrollImportMutation();
   const schema = useMemo(() => composeImportPayrollSchema(catchUp), [catchUp]);
   const form = useForm<TImportPayrollValues, unknown, TImportPayrollInput>({
     resolver: zodResolver(schema),

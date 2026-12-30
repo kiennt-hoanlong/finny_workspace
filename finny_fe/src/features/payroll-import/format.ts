@@ -1,6 +1,7 @@
 import { EPayrollImportStatus, SALARY_MONTH_PATTERN } from '@finny/shared';
 
 import { formatMonth } from '@/features/journal';
+import { formatVnMomentText } from '@/lib';
 
 import type { IAccountingCatchUpRange, IPayrollImport } from '@finny/shared';
 
@@ -19,6 +20,15 @@ export const parseSalaryMonth = (text: string): string | null => {
 /** Whether `month` (`YYYY-MM`) is one the company catches up on. The range holds days. */
 export const isCatchUpMonth = (month: string, { from, to }: IAccountingCatchUpRange): boolean =>
   month >= from.slice(0, 7) && month <= to.slice(0, 7);
+
+/** The two parts of "luong-07-2025.xlsx, nhập lúc 10:05 12/01/2027": which import of a month it is. */
+export const formatImportFile = ({
+  fileName,
+  createdAt,
+}: Pick<IPayrollImport, 'fileName' | 'createdAt'>): { fileName: string; time: string } => ({
+  fileName,
+  time: formatVnMomentText(createdAt),
+});
 
 /** The name "Tải mẫu tệp" saves the template of Bảng 4.16a under. */
 export const PAYROLL_TEMPLATE_FILE_NAME = 'mau-bang-luong-nhap-bu.xlsx';

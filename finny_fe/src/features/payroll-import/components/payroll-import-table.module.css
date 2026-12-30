@@ -31,22 +31,22 @@
   outline-offset: 1px;
 }
 
-/* A tablet: 96px, the file takes the rest, 152px, 112px, 120px. Who took the file in is left to
-   the import's own page. */
+/* A tablet: 88px, the file takes the rest, 144px, 104px, 160px, which "Đã ghi sổ một phần" fills.
+   Who took the file in is left to the import's own page. */
 .month {
-  width: 6rem;
+  width: 5.5rem;
 }
 
 .time {
-  width: 9.5rem;
+  width: 9rem;
 }
 
-.employees {
-  width: 7rem;
+.entries {
+  width: 6.5rem;
 }
 
 .status {
-  width: 7.5rem;
+  width: 10rem;
 }
 
 .wideOnly {
@@ -73,7 +73,7 @@
     width: 12.5rem;
   }
 
-  .employees {
+  .entries {
     width: 9.375rem;
   }
 

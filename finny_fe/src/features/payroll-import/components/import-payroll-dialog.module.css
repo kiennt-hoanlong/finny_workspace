@@ -1,4 +1,4 @@
-/* Design 4.16 bước 2 (Figma 1476:309732): 640px wide. The rule under the title runs edge to edge,
+/* Design 4.16 bước 2 (Figma 1665:235168): 640px wide. The rule under the title runs edge to edge,
    so the header, the fields and the buttons carry the padding instead of the dialog. */
 dialog.dialog {
   max-width: 40rem;
@@ -14,6 +14,12 @@ dialog.dialog[open] {
   gap: var(--mindra-space-1);
   padding: var(--mindra-dialog-padding);
   border-bottom: var(--mindra-border-width-1) solid var(--mindra-border);
+}
+
+/* The boxes while the accounts they are filled in with are read. */
+.skeleton {
+  height: 16rem;
+  margin: var(--mindra-dialog-padding);
 }
 
 /* 20px around the fields, 16px between them. */

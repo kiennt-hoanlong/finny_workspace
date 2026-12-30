@@ -1,4 +1,4 @@
-/* Fixed layout: the header cells give the columns their width and the description takes the rest. */
+/* Fixed layout: the header cells give the columns their width and the employee takes the rest. */
 .grid table {
   table-layout: fixed;
 }
@@ -10,7 +10,7 @@
 }
 
 /* The card around the grid draws the bottom edge. */
-.grid tbody tr:last-child > td {
+.grid table > :last-child > tr:last-child > td {
   border-bottom: 0;
 }
 
@@ -35,39 +35,66 @@
   color: var(--mindra-muted-foreground);
 }
 
-/* A phone: 104px, the description takes the rest, 104px. */
-.number {
-  width: 6.5rem;
-}
-
 .total {
+  font-weight: var(--mindra-font-weight-semibold);
+}
+
+/* A phone: 104px, the employee takes the rest, 104px for the net pay. */
+.number,
+.amount {
   width: 6.5rem;
 }
 
-.fromTablet {
+.fromTablet,
+.fromDesktop {
   display: none;
 }
 
-/* From a tablet (the entries of an import in design 4.17): 170px, 130px, the description takes
-   the rest, 200px, 140px. */
+/* A tablet: 120px, the employee takes the rest, 112px for the salary and the net pay, 96px. */
 @media (width >= 48rem) {
   .fromTablet {
     display: table-cell;
   }
 
   .number {
-    width: 10.625rem;
+    width: 7.5rem;
   }
 
-  .date {
-    width: 8.125rem;
-  }
-
-  .total {
-    width: 12.5rem;
+  .amount {
+    width: 7rem;
   }
 
   .status {
+    width: 6rem;
+  }
+}
+
+/* Every column, as narrow as on a tablet: the employee takes the rest. */
+@media (width >= 80rem) {
+  .fromDesktop {
+    display: table-cell;
+  }
+}
+
+/* The widths of design 4.16 bước 3: 130px, the employee takes the rest, 140px, 130px, 140px,
+   130px, 150px, 114px. */
+@media (width >= 90rem) {
+  .number,
+  .allowance,
+  .personalIncomeTax {
+    width: 8.125rem;
+  }
+
+  .salary,
+  .employeeInsurance {
     width: 8.75rem;
+  }
+
+  .netPay {
+    width: 9.375rem;
+  }
+
+  .status {
+    width: 7.125rem;
   }
 }
