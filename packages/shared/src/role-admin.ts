@@ -325,11 +325,13 @@ export interface IAssignedRole {
   canRemove: boolean;
 }
 
-/** Why a role is greyed out in the "Gán vai trò" dialog (3a, 3b, 3h). */
+/** Why a role is greyed out in the "Gán vai trò" dialog (3a, 3b, 3h, 3j). */
 export const ERoleOptionBlock = {
   Assigned: 'ASSIGNED',
   ForbiddenPair: 'FORBIDDEN_PAIR',
   Ceo: 'CEO',
+  /** The account has no working employee record, which the role needs (QT-45.1 e). */
+  EmployeeNotLinked: 'EMPLOYEE_NOT_LINKED',
 } as const;
 
 export type ERoleOptionBlock = (typeof ERoleOptionBlock)[keyof typeof ERoleOptionBlock];

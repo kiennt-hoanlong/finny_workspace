@@ -174,6 +174,11 @@ export const EApiErrorCode = {
   CeoRoleNotAssignable: 'CEO_ROLE_NOT_ASSIGNABLE',
   /** The employee record there has a resignation date (3i). `mentions`: the date, the company. */
   RoleHolderResigned: 'ROLE_HOLDER_RESIGNED',
+  /**
+   * The account is linked to no working employee record, which the role needs (3j, QT-45.1 e).
+   * `mentions`: the roles of the save that need one.
+   */
+  RoleNeedsEmployeeRecord: 'ROLE_NEEDS_EMPLOYEE_RECORD',
   /** The person stands as chief accountant of the company (G2a). */
   RoleHolderIsChiefAccountant: 'ROLE_HOLDER_IS_CHIEF_ACCOUNTANT',
   /** The manager heads departments there: send again with the confirmation (G2d). `mentions`: them. */

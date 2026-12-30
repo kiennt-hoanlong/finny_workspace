@@ -134,7 +134,7 @@ interface IAssignErrorContext extends IRoleSubject {
   t: TTranslate;
 }
 
-/** Why the roles were not assigned (UC 4.9, 3a to 3i, Z1a); `null` leaves it to the common text. */
+/** Why the roles were not assigned (UC 4.9, 3a to 3j, Z1a); `null` leaves it to the common text. */
 export const composeAssignErrorText = (
   error: unknown,
   { name, company, options, sayRole, t }: IAssignErrorContext,
@@ -161,6 +161,9 @@ export const composeAssignErrorText = (
   if (hasErrorCode(error, EApiErrorCode.RoleHolderResigned)) {
     const [date = '', at = company] = getErrorMentions(error);
     return t('assign.resigned', { name, date: formatRoleDate(date), company: at });
+  }
+  if (hasErrorCode(error, EApiErrorCode.RoleNeedsEmployeeRecord)) {
+    return t('assign.error.noEmployeeRecord', { roles });
   }
   return composeFailedText(error, 'assign.error.failed', t);
 };

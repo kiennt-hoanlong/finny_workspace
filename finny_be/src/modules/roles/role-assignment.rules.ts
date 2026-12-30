@@ -7,6 +7,7 @@ import {
   IRoleConflictCheck,
   isRoleRefusal,
 } from '@finny/shared';
+import { WORKING_RECORD_ROLES } from '../employees/employee.rules';
 
 const { Cashier, Ceo } = ECompanyRole;
 
@@ -52,10 +53,19 @@ export const checkAssignment = (check: IAssignmentCheck): TAssignmentOutcome => 
   return ALLOWED;
 };
 
+/** The roles of a save that need a working employee record (3j, QT-45.1 e). */
+export const listWorkingRecordRoles = (roles: readonly ECompanyRole[]): ECompanyRole[] =>
+  WORKING_RECORD_ROLES.filter((role) => roles.includes(role));
+
 export interface IAssignableRole {
   role: ECompanyRole;
   block: ERoleOptionBlock | null;
   conflict: IRoleConflict | null;
+}
+
+interface IRoleOptionsCheck extends Omit<IRoleConflictCheck, 'requested'> {
+  /** The account is linked to a working employee record, at any company of the group. */
+  hasWorkingRecord: boolean;
 }
 
 const isBarredAlways = ({ code, roles }: IRoleConflict): boolean =>
@@ -63,11 +73,14 @@ const isBarredAlways = ({ code, roles }: IRoleConflict): boolean =>
   (code === EApiErrorCode.RolePairForbidden && !roles.includes(Cashier));
 
 /**
- * The nine roles of the dialog with the reason a role is greyed out (3a, 3b, 3h). A pair barred
+ * The nine roles of the dialog with the reason a role is greyed out (3a, 3b, 3h, 3j). A pair barred
  * only for lack of the dual-role mark (3c, 3g), or to confirm (3d, 3g), is not greyed: the dialog
  * says its `conflict` when the role is chosen.
  */
-export const listRoleOptions = (check: Omit<IRoleConflictCheck, 'requested'>): IAssignableRole[] =>
+export const listRoleOptions = ({
+  hasWorkingRecord,
+  ...check
+}: IRoleOptionsCheck): IAssignableRole[] =>
   Object.values(ECompanyRole).map((role) => {
     const grey = (block: ERoleOptionBlock): IAssignableRole => ({ role, block, conflict: null });
     if (role === Ceo) {
@@ -79,6 +92,9 @@ export const listRoleOptions = (check: Omit<IRoleConflictCheck, 'requested'>): I
     const conflict = findRoleConflict({ ...check, requested: [role] });
     if (conflict && isBarredAlways(conflict)) {
       return grey(ERoleOptionBlock.ForbiddenPair);
+    }
+    if (!hasWorkingRecord && listWorkingRecordRoles([role]).length > 0) {
+      return grey(ERoleOptionBlock.EmployeeNotLinked);
     }
     return { role, block: null, conflict };
   });

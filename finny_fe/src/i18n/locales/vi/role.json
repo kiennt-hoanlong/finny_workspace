@@ -63,7 +63,8 @@
     "block": {
       "ASSIGNED": "Đã gán",
       "FORBIDDEN_PAIR": "Cặp vai trò bị cấm",
-      "CEO": "Không gán trên màn hình"
+      "CEO": "Không gán trên màn hình",
+      "EMPLOYEE_NOT_LINKED": "Chưa nối hồ sơ nhân viên"
     },
     "cancel": "Hủy",
     "save": "Lưu",
@@ -85,6 +86,7 @@
       "notDualRole": "Pháp nhân này chưa đánh dấu Được kiêm nhiệm. Quản trị viên chỉ được giữ thêm vai trò Quản lý và Người lập phiếu khi pháp nhân đã đánh dấu. Hãy chọn vai trò khác",
       "director": "Quản trị viên không gán được vai trò Tổng giám đốc. Hãy báo Tổng giám đốc Hoàn Long ký văn bản để đội phát triển gán",
       "locked": "Tài khoản này đã bị khóa nên không gán được vai trò. Hãy mở khóa trước",
+      "noEmployeeRecord": "Tài khoản này chưa nối hồ sơ nhân viên nào. Hãy nhờ bộ phận Nhân sự thêm hoặc nối hồ sơ trước khi gán vai trò {{roles}}",
       "failed": "Gán vai trò không thành công, dữ liệu chưa thay đổi. Hãy thử lại"
     }
   },

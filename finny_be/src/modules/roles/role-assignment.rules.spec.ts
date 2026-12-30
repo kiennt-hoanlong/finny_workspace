@@ -175,13 +175,14 @@ describe('checkAssignment (FIN-01 UC 4.9, 3a to 3h)', () => {
 describe('listRoleOptions (the greyed roles of the dialog)', () => {
   const optionsOf = (
     held: ECompanyRole[],
-    { isDualRoleAllowed = false, companyId = HERE } = {},
+    { hasWorkingRecord = true, isDualRoleAllowed = false, companyId = HERE } = {},
   ) => {
     const options = listRoleOptions({
       companyId: HERE,
       isDualRoleAllowed,
       dualRoleCompanyIds: isDualRoleAllowed ? [HERE] : [],
       held: held.map((role) => ({ companyId, role })),
+      hasWorkingRecord,
     });
     return (role: ECompanyRole) => options.find((option) => option.role === role);
   };
@@ -220,4 +221,20 @@ describe('listRoleOptions (the greyed roles of the dialog)', () => {
       ).toEqual({ code: EApiErrorCode.DualRoleConfirmationRequired, roles: [CompanyAdmin, role] });
     },
   );
+
+  it('greys the four roles that need a working employee record without one (3j, TASK-1506)', () => {
+    const optionOf = optionsOf([], { hasWorkingRecord: false });
+    [Accountant, ChiefAccountant, Cashier, Hr].forEach((role) => {
+      expect(optionOf(role)?.block).toBe(ERoleOptionBlock.EmployeeNotLinked);
+    });
+    [Manager, Requester, CompanyAdmin, ECompanyRole.ReportViewer].forEach((role) => {
+      expect(optionOf(role)?.block).toBeNull();
+    });
+  });
+
+  it('keeps "held" as the reason of a role held without a record (3a before 3j)', () => {
+    expect(optionsOf([Accountant], { hasWorkingRecord: false })(Accountant)?.block).toBe(
+      ERoleOptionBlock.Assigned,
+    );
+  });
 });

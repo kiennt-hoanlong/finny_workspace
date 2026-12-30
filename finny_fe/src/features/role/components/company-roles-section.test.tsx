@@ -302,6 +302,36 @@ describe('CompanyRolesSection', () => {
     expect(requests[0]?.body).toEqual({ roles: [ECompanyRole.Manager, ECompanyRole.Requester] });
   });
 
+  it('greys the roles that need an employee record, with why (3j, TASK-1506)', async () => {
+    const block = composeBlock([]);
+    const needing: ECompanyRole[] = [
+      ECompanyRole.Accountant,
+      ECompanyRole.ChiefAccountant,
+      ECompanyRole.Cashier,
+      ECompanyRole.Hr,
+    ];
+    renderSection([
+      {
+        ...block,
+        options: block.options.map((option) =>
+          needing.includes(option.role)
+            ? { ...option, block: ERoleOptionBlock.EmployeeNotLinked }
+            : option,
+        ),
+      },
+    ]);
+    const dialog = await openAssign();
+
+    needing.forEach((role) => {
+      expect(
+        dialog.getByRole('checkbox', {
+          name: `${ROLE_ORIGINAL_NAMES[role]}Chưa nối hồ sơ nhân viên`,
+        }),
+      ).toBeDisabled();
+    });
+    expect(dialog.getByRole('checkbox', { name: 'Xem báo cáo' })).toBeEnabled();
+  });
+
   it('shows the 3i frame in the dialog when the record has a resignation date (R07)', async () => {
     const { answerWith } = renderSection();
     answerWith(() => refuse(EApiErrorCode.RoleHolderResigned, ['2027-01-20', 'Mindra']));
@@ -520,6 +550,11 @@ describe('CompanyRolesSection', () => {
       ['Quản trị hệ thống', 'Quản lý'],
       'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
     ],
+    [
+      EApiErrorCode.RoleNeedsEmployeeRecord,
+      ['Phụ trách nhân sự'],
+      'Tài khoản này chưa nối hồ sơ nhân viên nào. Hãy nhờ bộ phận Nhân sự thêm hoặc nối hồ sơ trước khi gán vai trò Phụ trách nhân sự',
+    ],
   ])('still has a sentence when a role was renamed meanwhile (%s)', async (code, names, text) => {
     const { answerWith } = renderSection([composeBlock([])]);
     answerWith(() => refuse(code, names));
@@ -593,6 +628,12 @@ describe('CompanyRolesSection', () => {
       EApiErrorCode.CeoRoleNotAssignable,
       [],
       'Quản trị viên không gán được vai trò Tổng giám đốc. Hãy báo Tổng giám đốc Hoàn Long ký văn bản để đội phát triển gán',
+    ],
+    [
+      '3j',
+      EApiErrorCode.RoleNeedsEmployeeRecord,
+      ['Nhân sự'],
+      'Tài khoản này chưa nối hồ sơ nhân viên nào. Hãy nhờ bộ phận Nhân sự thêm hoặc nối hồ sơ trước khi gán vai trò Nhân sự',
     ],
     [
       'Z1a',

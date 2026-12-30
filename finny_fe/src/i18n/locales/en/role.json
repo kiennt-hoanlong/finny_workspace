@@ -63,7 +63,8 @@
     "block": {
       "ASSIGNED": "Assigned",
       "FORBIDDEN_PAIR": "Forbidden pair of roles",
-      "CEO": "Not assigned on screen"
+      "CEO": "Not assigned on screen",
+      "EMPLOYEE_NOT_LINKED": "No linked employee record"
     },
     "cancel": "Cancel",
     "save": "Save",
@@ -85,6 +86,7 @@
       "notDualRole": "This company is not marked for dual roles. An administrator may also hold Manager and Requester only once the company is marked. Choose another role",
       "director": "An administrator cannot assign the role CEO. Ask the CEO of Hoàn Long to sign a document for the development team to assign it",
       "locked": "This account is locked, so no role can be assigned to it. Unlock it first",
+      "noEmployeeRecord": "This account is not linked to any employee record. Ask HR to add or link a record before assigning the role {{roles}}",
       "failed": "The roles were not assigned and nothing has changed. Try again"
     }
   },

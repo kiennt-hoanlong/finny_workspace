@@ -3,6 +3,7 @@ import {
   ECompanyRole,
   ECompanyStatus,
   EDepartmentStatus,
+  EEmployeeStatus,
   ICompanyRoles,
 } from '@finny/shared';
 import { Injectable, NotFoundException } from '@nestjs/common';
@@ -34,7 +35,7 @@ export class RoleDirectoryService {
     if (!subject) {
       throw new NotFoundException('User not found');
     }
-    const [held, companies, dualRoleCompanies, headed, names] = await Promise.all([
+    const [held, companies, dualRoleCompanies, headed, names, workingRecords] = await Promise.all([
       this.prisma.userCompanyRole.findMany({
         where: { userId: subjectId },
         orderBy: { roleDefinition: { sortOrder: 'asc' } },
@@ -53,6 +54,9 @@ export class RoleDirectoryService {
         select: { companyId: true, name: true },
       }),
       findRoleNames(this.prisma),
+      this.prisma.employee.count({
+        where: { userId: subjectId, status: EEmployeeStatus.Active },
+      }),
     ]);
     const blocks: ICompanyRoles[] = [];
     // One after the other: each company asks for the caller's cells there.
@@ -93,6 +97,7 @@ export class RoleDirectoryService {
                 isDualRoleAllowed: company.allowDualRoles,
                 dualRoleCompanyIds: dualRoleCompanies.map(({ id }) => id),
                 held,
+                hasWorkingRecord: workingRecords > 0,
               }).map((option) => ({ ...option, name: names.get(option.role) ?? option.role }))
             : [],
         assignBlock,
