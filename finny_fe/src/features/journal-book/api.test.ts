@@ -3,9 +3,11 @@ import { http, HttpResponse } from 'msw';
 
 import { ApiContractError, hasErrorCode } from '@/lib';
 import {
+  cancelledEntriesPrintFixture,
   generalJournalNoEntriesPageFixture,
   generalJournalNoMatchPageFixture,
   generalJournalPageFixture,
+  generalJournalPrintFixture,
   journalEntryListPageFixture,
   journalHistoryFixture,
   ledgerIntegrityFixture,
@@ -33,6 +35,8 @@ import {
   getLedgerIntegrity,
   getMisaExports,
   getMisaNewPartners,
+  printCancelledEntries,
+  printGeneralJournal,
 } from './api';
 import { generalJournalPageSchema, ledgerIntegritySchema, misaExportCheckSchema } from './schemas';
 
@@ -97,6 +101,43 @@ describe('journal book API', () => {
       journalEntryListPageFixture,
       journalEntryListPageFixture,
       journalHistoryFixture,
+    ]);
+  });
+
+  it('prints a book with the filters that are set, so that the audit log holds no other', async () => {
+    const requests = recordRequests();
+
+    const answers = [
+      await printGeneralJournal({
+        periodId: 'ap-2027-01',
+        q: '  thuê  ',
+        accountId: '',
+        missingAttachment: true,
+        needsMisaReexport: false,
+      }),
+      await printGeneralJournal({ q: ' ' }),
+      await printCancelledEntries({ fiscalYear: 2027 }),
+    ];
+
+    expect(requests).toEqual([
+      {
+        method: 'POST',
+        path: '/general-journal/prints',
+        body: { periodId: 'ap-2027-01', missingAttachment: true, q: 'thuê' },
+        key: null,
+      },
+      { method: 'POST', path: '/general-journal/prints', body: {}, key: null },
+      {
+        method: 'POST',
+        path: '/journal-entries/cancelled-prints',
+        body: { fiscalYear: 2027 },
+        key: null,
+      },
+    ]);
+    expect(answers).toEqual([
+      generalJournalPrintFixture,
+      generalJournalPrintFixture,
+      cancelledEntriesPrintFixture,
     ]);
   });
 

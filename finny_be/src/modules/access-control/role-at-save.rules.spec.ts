@@ -100,15 +100,16 @@ describe('The role a change was saved by (FIN-01 mục 6 dòng 7, 23)', () => {
   it('FIN-13 a posted entry changed or cancelled needed the cell of both, a reversal "Ghi sổ"', () => {
     const needed = (action: EAuditAction, objectType: EAuditObjectType) =>
       findSaveRight(lineOf({ module: EAuditModule.Fin13, action, objectType }));
-    const { JournalEntry, MisaVersionEntry } = EAuditObjectType;
+    const { CashFlowLine, JournalEntry, MisaVersionEntry } = EAuditObjectType;
     const amend = `${EAuditModule.Fin13}.${EPermissionAction.AmendPosted}`;
+    const post = `${EAuditModule.Fin13}.${EPermissionAction.Post}`;
 
     expect(needed(EAuditAction.AmendPosted, JournalEntry)).toBe(amend);
     expect(needed(EAuditAction.Cancel, JournalEntry)).toBe(amend);
     expect(needed(EAuditAction.Update, MisaVersionEntry)).toBe(amend);
-    expect(needed(EAuditAction.Reverse, JournalEntry)).toBe(
-      `${EAuditModule.Fin13}.${EPermissionAction.Post}`,
-    );
+    expect(needed(EAuditAction.Reverse, JournalEntry)).toBe(post);
+    // The indicator of a cash line is chosen by who may post (UC 4.14).
+    expect(needed(EAuditAction.Update, CashFlowLine)).toBe(post);
     // A draft is edited by the cell "Sửa".
     expect(needed(EAuditAction.Update, JournalEntry)).toBe(
       `${EAuditModule.Fin13}.${EPermissionAction.Update}`,

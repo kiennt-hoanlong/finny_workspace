@@ -33,7 +33,7 @@ interface IRunListCardProps {
 }
 
 /**
- * The card "Lượt đối soát" (Figma 745:27015): the runs, newest first; a click opens a run under
+ * The card "Lượt đối soát" (Figma 1665:232935): the runs, newest first; a click opens a run under
  * the card. A failed run is all red and counts no line (ngoại lệ 2a).
  */
 export const RunListCard = ({
@@ -45,7 +45,7 @@ export const RunListCard = ({
   onSelect,
   onPageChange,
 }: IRunListCardProps) => {
-  const { t } = useTranslation('reconciliation');
+  const { t } = useTranslation(['reconciliation', 'common']);
   const { getActor } = useLineLabels();
 
   return (
@@ -97,7 +97,7 @@ export const RunListCard = ({
         </div>
       ) : (
         <p className={cn(styles.empty, 'mindra-text-sm-regular')}>
-          {isFiltered ? t('runs.emptyFiltered') : t('runs.empty')}
+          {isFiltered ? t('common:list.noMatch') : t('runs.empty')}
         </p>
       )}
       <BookPager meta={meta} onPageChange={onPageChange} unit="runs" />

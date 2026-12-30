@@ -3,6 +3,7 @@ import { EApiErrorCode } from '@finny/shared';
 import { formatVnMomentText, getWriteErrorText, isApiError } from '@/lib';
 
 import { describeBalanceLeft, findBalanceRefusal } from './account-balance-text';
+import { describeCatalogueRefusal, findCatalogueRefusal } from './account-catalogue-use-text';
 
 import type { TFunction } from 'i18next';
 
@@ -42,13 +43,10 @@ const ACCOUNT_CODES: ReadonlySet<string> = new Set([
   EApiErrorCode.AccountUnlockRegulationInvalid,
 ]);
 
-/** UC 4.2 1c, 4d1: another catalogue uses the account; the codes follow the account code. */
+/** UC 4.2 1c, 3b, 4d1: what uses the account; the codes follow the account code. */
 const CATALOG_USE_CODES: ReadonlySet<string> = new Set([
-  EApiErrorCode.AccountUsedByCashSource,
   EApiErrorCode.AccountUsedByPendingCashSource,
   EApiErrorCode.AccountParentUsedByCashSource,
-  EApiErrorCode.AccountUsedByExpenseItem,
-  EApiErrorCode.AccountUsedBySampleEntry,
   EApiErrorCode.AccountUsedByDefaultAccount,
 ]);
 
@@ -71,8 +69,8 @@ const describeDefaultAccountRow = (row: string, t: TFunction<'account'>): string
 };
 
 /**
- * UC 4.2 1c, issue #25 câu 9: the cash sources or expense items that use the account, by code, or
- * how many when one belongs to a company the viewer may not view.
+ * Issue #25 câu 9, 4d1, 1c of the default accounts: what uses the account, by code, or how many
+ * when one belongs to a company the viewer may not view.
  */
 const describeCatalogUse = (
   { code, mentions }: { code: EApiErrorCode; mentions: string[] },
@@ -113,6 +111,8 @@ export const getAccountErrorText = (error: unknown, context: IAccountErrorTextCo
   if (!isApiError(error)) return getWriteErrorText(error, tCommon);
   const balance = findBalanceRefusal(error);
   if (balance) return describeBalanceLeft(balance, t);
+  const catalogues = findCatalogueRefusal(error);
+  if (catalogues) return describeCatalogueRefusal(catalogues, t);
   if (CATALOG_USE_CODES.has(error.code)) return describeCatalogUse(error, t);
   if (SOMEONE_ELSE_CODES.has(error.code)) return describeChange(error, context);
   if (error.code === EApiErrorCode.AccountChangedByYou) {

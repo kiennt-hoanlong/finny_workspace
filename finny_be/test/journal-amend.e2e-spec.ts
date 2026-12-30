@@ -31,6 +31,7 @@ import { toDateColumn } from '../src/database/date-column';
 import { FileStorageService } from '../src/storage/file-storage.service';
 import { grantRole } from './support/actors';
 import { ITestApp, startApp } from './support/app';
+import { tieToCompany } from './support/cash-flow-groups';
 import { resetDatabase } from './support/database';
 import { UNREAL_DAYS } from './support/days';
 import {
@@ -729,6 +730,8 @@ describe('Journal entries: corrections after posting (e2e)', () => {
       const { payable, expense, bank } = books.accounts;
       const { minhAn, songHong } = books.partners;
       const { supplierPayments, otherPayments } = catalogues;
+      // Of two suppliers outside the group of companies it would be one cash line (QT-78 b).
+      await tieToCompany(app, songHong);
       const entry = await postEntry([
         lineOf(payable, { debit: 20_000_000 }, { partnerId: minhAn.id }),
         lineOf(payable, { debit: 5_000_000 }, { partnerId: songHong.id }),

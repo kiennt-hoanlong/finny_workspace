@@ -7,6 +7,7 @@ import { http, HttpResponse } from 'msw';
 import { useAccountingOverviewQuery } from '@/features/journal';
 import {
   accountingOverviewFixture,
+  payrollAccountIdFixtures,
   payrollImportDraftDetailFixture,
   payrollImportFixture,
   payrollImportPageFixture,
@@ -20,6 +21,7 @@ import {
   useCancelPayrollImportMutation,
   useCreatePayrollImportMutation,
   useDeletePayrollImportMutation,
+  useDismissPayrollMarkMutation,
   usePayrollImportEntriesQuery,
   usePayrollImportQuery,
   usePayrollImportsQuery,
@@ -28,8 +30,12 @@ import {
 
 const { id } = payrollImportDraftDetailFixture;
 const postedId = payrollImportPostedDetailFixture.id;
-const septemberFile = new File(['PK'], 'bang-luong-09-2026.xlsx');
-const correctedFile = new File(['PK'], 'bang-luong-09-2026-sua.xlsx');
+const upload = {
+  salaryMonth: '2026-09',
+  file: new File(['PK'], 'bang-luong-09-2026.xlsx'),
+  accounts: payrollAccountIdFixtures,
+};
+const corrected = { ...upload, file: new File(['PK'], 'bang-luong-09-2026-sua.xlsx') };
 
 /** A page that shows the list, one import and the "Kế toán" figures, and can do every write. */
 const ImportProbe = () => {
@@ -40,15 +46,17 @@ const ImportProbe = () => {
   const post = usePostPayrollImportMutation();
   const cancel = useCancelPayrollImportMutation();
   const remove = useDeletePayrollImportMutation();
+  const dismiss = useDismissPayrollMarkMutation();
   const isReady = list.isSuccess && detail.isSuccess && overview.isSuccess;
   const actions = {
-    import: () => create.mutate({ salaryMonth: '2026-09', file: septemberFile }),
-    'import corrected': () => create.mutate({ salaryMonth: '2026-09', file: correctedFile }),
+    import: () => create.mutate(upload),
+    'import corrected': () => create.mutate(corrected),
     post: () => post.mutate({ id, version: 1 }),
     cancel: () => cancel.mutate({ id, version: 2, reason: 'Nhập nhầm tháng' }),
     delete: () => remove.mutate({ id, version: 1 }),
+    dismiss: () => dismiss.mutate({ importId: id, entryId: 'je-pi-2026-09-07' }),
   };
-  const statuses = [create.status, post.status, cancel.status, remove.status];
+  const statuses = [create, post, cancel, remove, dismiss].map(({ status }) => status);
   return (
     <>
       <p>{isReady ? 'ready' : 'loading'}</p>
@@ -86,10 +94,10 @@ const press = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 
 const renderProbe = async () => {
   const reads = countReads();
-  renderWithProviders(<ImportProbe />);
+  const { unmount } = renderWithProviders(<ImportProbe />);
   expect(await screen.findByText('ready')).toBeInTheDocument();
   expect(reads).toEqual({ list: 1, detail: 1, overview: 1 });
-  return reads;
+  return { reads, unmount };
 };
 
 const expectSettled = async (outcome: 'success' | 'error') =>
@@ -100,10 +108,10 @@ const expectSettled = async (outcome: 'success' | 'error') =>
   });
 
 describe('payroll import hooks', () => {
-  it.each(['import', 'post', 'cancel'])(
+  it.each(['import', 'post', 'cancel', 'dismiss'])(
     'after "%s" reads the list, the import and the figures of the "Kế toán" page again',
     async (action) => {
-      const reads = await renderProbe();
+      const { reads } = await renderProbe();
 
       press(action);
 
@@ -113,7 +121,7 @@ describe('payroll import hooks', () => {
   );
 
   it('after a delete reads the list and the figures again, but not the import that is gone', async () => {
-    const reads = await renderProbe();
+    const { reads } = await renderProbe();
 
     press('delete');
 
@@ -125,6 +133,7 @@ describe('payroll import hooks', () => {
   it.each([
     ['a version that is no longer the current one', payrollImportRefusalFixtures.stale, 2],
     ['an import that is no longer a draft', payrollImportRefusalFixtures.notDraft, 2],
+    ['an import someone has deleted', payrollImportRefusalFixtures.removed, 2],
     ['books that are busy', { status: 409, body: { code: EApiErrorCode.LedgerBusy } }, 1],
   ])(
     'after a posting refused for %s the import has been read %i time(s)',
@@ -134,7 +143,7 @@ describe('payroll import hooks', () => {
           HttpResponse.json(refusal.body, { status: refusal.status }),
         ),
       );
-      const reads = await renderProbe();
+      const { reads } = await renderProbe();
 
       press('post');
 
@@ -144,37 +153,49 @@ describe('payroll import hooks', () => {
     },
   );
 
-  it('sends a month and a file again under the same key, and another file under another', async () => {
+  it('reads the import at once after "Đã kiểm, bỏ dấu" with no answer: it has no dialog', async () => {
+    server.use(
+      http.post('*/payroll-imports/:id/entries/:entryId/dismiss-mark', () => HttpResponse.error()),
+    );
+    const { reads } = await renderProbe();
+
+    press('dismiss');
+
+    await expectSettled('error');
+    await waitFor(() => expect(reads.detail).toBe(2));
+  });
+
+  it('sends everything under one key for as long as the dialog is open, and the next time under another', async () => {
     const keys: (string | null)[] = [];
     server.use(
       http.post('*/payroll-imports', ({ request }) => {
         keys.push(request.headers.get(IDEMPOTENCY_KEY_HEADER));
-        // The first two uploads were carried out or not: their answers never arrived.
-        return keys.length < 3
+        // The first upload was carried out or not: its answer never arrived.
+        return keys.length < 2
           ? HttpResponse.json({}, { status: 504 })
           : HttpResponse.json(payrollImportFixture, { status: 201 });
       }),
     );
-    await renderProbe();
+    const { unmount } = await renderProbe();
 
     press('import');
     await waitFor(() => expect(keys).toHaveLength(1));
     await expectSettled('error');
     press('import');
     await waitFor(() => expect(keys).toHaveLength(2));
-    await expectSettled('error');
+    await expectSettled('success');
     press('import corrected');
     await waitFor(() => expect(keys).toHaveLength(3));
     await expectSettled('success');
+    unmount();
+    await renderProbe();
     press('import corrected');
     await waitFor(() => expect(keys).toHaveLength(4));
 
-    const [first, again, corrected, next] = keys;
+    const [first, again, anotherFile, nextTime] = keys;
     expect(first).toBeTruthy();
-    expect(again).toBe(first);
-    expect(corrected).not.toBe(first);
-    // The import was made: the same file once more would be another one.
-    expect(next).not.toBe(corrected);
+    expect([again, anotherFile]).toEqual([first, first]);
+    expect(nextTime).not.toBe(first);
   });
 });
 

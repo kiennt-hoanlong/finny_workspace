@@ -17,7 +17,6 @@ import {
   IJournalIssue,
 } from '@finny/shared';
 import { CompanyRole, Prisma } from '@prisma/client';
-import { toDateColumn } from '../src/database/date-column';
 import { sortJournalIssues } from '../src/modules/journal/journal-issue.rules';
 import { JournalPostingService } from '../src/modules/journal/journal-posting.service';
 import { LedgerBalanceService } from '../src/modules/journal/ledger-balance.service';
@@ -481,59 +480,6 @@ describe('Journal entries: posting (e2e)', () => {
     expect(locked.status).toBe(409);
     expect(locked.code).toBe(EApiErrorCode.PeriodLocked);
     expect(mentionsSchema.parse(locked.body).mentions).toEqual(['2027-01']);
-  });
-
-  it('keeps a draft of a payroll import with its import', async () => {
-    const file = await app.prisma.storedFile.create({
-      data: {
-        storageKey: `payroll/${randomUUID()}`,
-        fileName: 'luong-01.xlsx',
-        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        sizeBytes: 2048,
-        uploadedById: books.accountant.userId,
-        companyId: books.company.id,
-        purpose: 'PAYROLL_IMPORT',
-      },
-    });
-    const payroll = await app.prisma.payrollImport.create({
-      data: {
-        companyId: books.company.id,
-        salaryMonth: toDateColumn('2027-01-01'),
-        status: 'DRAFT',
-        storedFileId: file.id,
-        rowCount: 1,
-        employeeCount: 1,
-        columnTotals: {},
-        createdById: books.accountant.userId,
-      },
-    });
-    const department = await app.prisma.department.create({
-      data: { companyId: books.company.id, code: 'ZJ-D', name: 'Phòng thử' },
-    });
-    const employee = await app.prisma.employee.create({
-      data: {
-        companyId: books.company.id,
-        code: 'NV001',
-        fullName: 'Nguyễn Văn An',
-        departmentId: department.id,
-      },
-    });
-    const draft = await createDraft();
-    await app.prisma.journalEntry.update({
-      where: { id: draft.id },
-      data: {
-        origin: 'PAYROLL_IMPORT',
-        payrollImportId: payroll.id,
-        payrollEmployeeId: employee.id,
-      },
-    });
-
-    const removed = await api.remove(draft.id, draft.version);
-    expect(removed.status).toBe(409);
-    expect(removed.code).toBe(EApiErrorCode.JournalEntryInPayrollImport);
-    const posted = await api.post(draft.id, draft.version);
-    expect(posted.status).toBe(409);
-    expect(posted.code).toBe(EApiErrorCode.JournalEntryInPayrollImport);
   });
 
   it('refuses without Ghi sổ, and answers 404 for an entry of another company', async () => {

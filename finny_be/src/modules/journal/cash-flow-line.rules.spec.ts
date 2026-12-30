@@ -9,6 +9,7 @@ import {
 import {
   canEditCashFlowLine,
   composeAssignmentBasis,
+  composeTurnedSources,
   findCashFlowEditRefusal,
   ICashFlowEditFacts,
   isChoiceComplete,
@@ -35,6 +36,7 @@ const source = (overrides: Partial<TCashFlowSource>): TCashFlowSource => ({
   mappingRowId: null,
   mappingLabel: null,
   isByCurrencyRule: false,
+  origin: null,
   ...overrides,
 });
 
@@ -133,10 +135,49 @@ describe('composeAssignmentBasis (chốt 6b A4)', () => {
     expect(() => readCashFlowSources([{ contraLineNo: '1' }])).toThrow();
   });
 
-  it('reads a line saved before the rule on exchange differences and the number of its line', () => {
-    const { cashLineNo, isByCurrencyRule, ...before } = source({});
-    expect([cashLineNo, isByCurrencyRule]).toEqual([null, false]);
+  it('reads a line saved before what it keeps more of by now', () => {
+    const { cashLineNo, isByCurrencyRule, origin, ...before } = source({});
+    expect([cashLineNo, isByCurrencyRule, origin]).toEqual([null, false, null]);
     expect(readCashFlowSources([before])).toEqual([source({})]);
+  });
+});
+
+describe('composeTurnedSources (QT-78 f)', () => {
+  const bank = { contraAccountId: 'acc-6427', amount: 1_000_000 };
+
+  it('gives the lines of a reversal the reasons of the ones they turn around', () => {
+    const own = [
+      source({ cashLineNo: 5, contraLineNo: 2, mappingRowId: 'row-9', mappingLabel: '3311' }),
+      source({ cashLineNo: 5, contraLineNo: 4, ...bank }),
+    ];
+    const sources = [
+      source({ cashLineNo: 3, contraLineNo: 1, ...bank, isByCurrencyRule: true }),
+      source({ cashLineNo: 3, contraLineNo: 2, mappingRowId: 'row-1', mappingLabel: '331' }),
+    ];
+
+    expect(composeTurnedSources(own, { origin: '3 1, 3 2', sources })).toEqual([
+      source({
+        cashLineNo: 5,
+        contraLineNo: 2,
+        mappingRowId: 'row-1',
+        mappingLabel: '331',
+        origin: '3 1, 3 2',
+      }),
+      source({
+        cashLineNo: 5,
+        contraLineNo: 4,
+        ...bank,
+        isByCurrencyRule: true,
+        origin: '3 1, 3 2',
+      }),
+    ]);
+  });
+
+  it('leaves a line its own reason where the original says none', () => {
+    const own = [source({ mappingRowId: 'row-9', mappingLabel: '331' })];
+    expect(composeTurnedSources(own, { origin: '3 1', sources: [] })).toEqual([
+      source({ mappingRowId: 'row-9', mappingLabel: '331', origin: '3 1' }),
+    ]);
   });
 });
 

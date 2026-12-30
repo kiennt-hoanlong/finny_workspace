@@ -4,6 +4,7 @@ import {
   EPayrollRequestKind,
   EPayrollRequestStatus,
 } from '@finny/shared';
+import { UserStatus } from '@prisma/client';
 import {
   TEmployeeRow,
   toEmployeeDetail,
@@ -19,7 +20,13 @@ const row: TEmployeeRow = {
   company: { code: 'MDR', name: 'Công ty Mindra', shortName: 'Mindra' },
   code: 'NV012',
   fullName: 'Trưởng bộ phận QC',
-  user: { id: 'u-qc', email: 'qc@mindra.vn', name: 'Đặng Thu Trang', phone: '0912 345 678' },
+  user: {
+    id: 'u-qc',
+    email: 'qc@mindra.vn',
+    name: 'Đặng Thu Trang',
+    phone: '0912 345 678',
+    status: UserStatus.LOCKED,
+  },
   department: { id: 'dep-qc', code: 'QC', name: 'Bộ phận QC' },
   jobTitle: 'Trưởng bộ phận QC',
   manager: { id: 'emp-1', code: 'NV001', fullName: 'Giám đốc Mindra' },
@@ -53,11 +60,26 @@ describe('employee views', () => {
     expect(JSON.stringify(detail)).not.toContain('0011009876543');
   });
 
+  it('masks an account number with letters by character, a short one whole (TASK-1483, QT-21a a)', () => {
+    const shownAs = (accountNo: string): string | undefined =>
+      toEmployeeDetail({ ...row, bankAccountNo: `enc:${accountNo}` }, decrypt, null).payrollAccount
+        ?.accountNo;
+
+    expect(shownAs('MINHAN6868')).toBe('******6868');
+    expect(shownAs('6868')).toBe('****');
+    expect(shownAs('7')).toBe('*');
+  });
+
   it('answers the dates as calendar days and the linked account by its email', () => {
     const detail = toEmployeeDetail(row, decrypt, null);
 
     expect(detail.hireDate).toBe('2027-01-05');
-    expect(detail.user).toEqual({ id: 'u-qc', email: 'qc@mindra.vn', phone: '0912 345 678' });
+    expect(detail.user).toEqual({
+      id: 'u-qc',
+      email: 'qc@mindra.vn',
+      phone: '0912 345 678',
+      isLocked: true,
+    });
     expect(detail.manager).toEqual({ id: 'emp-1', code: 'NV001', name: 'Giám đốc Mindra' });
     expect(detail.isErased).toBe(false);
   });

@@ -1,40 +1,48 @@
-import { EApiErrorCode, EPayrollFileIssueCode, EPayrollImportColumn } from '@finny/shared';
+import {
+  EApiErrorCode,
+  EPayrollFileIssueCode,
+  PAYROLL_IMPORT_ACCOUNTS,
+  SALARY_MONTH_PATTERN,
+} from '@finny/shared';
 import { z } from 'zod';
 
 import { journalIssueSchema } from '@/features/journal';
-import { hasErrorCode } from '@/lib';
+import { getFieldErrors, hasErrorCode } from '@/lib';
 
-import type { IAccountingCatchUpRange, IJournalIssue, IPayrollFileIssue } from '@finny/shared';
+import type {
+  EPayrollImportAccount,
+  IAccountingCatchUpRange,
+  IApiFieldError,
+  IJournalIssue,
+  IPayrollFileIssue,
+} from '@finny/shared';
 
-/** One thing wrong with a payroll file, in `details` of `PAYROLL_IMPORT_FILE_INVALID`. */
-export const payrollFileIssueSchema = z.object({
+/** What is wrong with a payroll file, in `details` of `PAYROLL_IMPORT_FILE_INVALID`. */
+const payrollFileIssueSchema = z.object({
   code: z.enum(EPayrollFileIssueCode),
-  lineNo: z.number().optional(),
-  field: z.enum(EPayrollImportColumn).optional(),
   params: journalIssueSchema.shape.params,
 }) satisfies z.ZodType<IPayrollFileIssue>;
 
-/** The entries of `details` that `schema` knows. One from a newer backend is left out. */
-const readDetails = <TIssue>(details: unknown[], schema: z.ZodType<TIssue>): TIssue[] =>
-  details.flatMap((detail) => {
-    const parsed = schema.safeParse(detail);
+/** The items `schema` knows. One from a newer backend is left out. */
+export const readKnown = <TItem>(items: unknown[], schema: z.ZodType<TItem>): TItem[] =>
+  items.flatMap((item) => {
+    const parsed = schema.safeParse(item);
     return parsed.success ? [parsed.data] : [];
   });
 
 /**
- * Everything wrong with a payroll file that was refused (UC 4.16, 2a to 2k), all at once, in the
- * order the backend lists it. An issue without `lineNo` is of the whole file. Empty for any other
- * failure.
+ * Why nothing of a payroll file was taken in (UC 4.16, 2a): the first thing found. `null` for any
+ * other failure.
  */
-export const readPayrollFileIssues = (error: unknown): IPayrollFileIssue[] =>
-  hasErrorCode(error, EApiErrorCode.PayrollImportFileInvalid)
-    ? readDetails(error.details, payrollFileIssueSchema)
-    : [];
+export const readPayrollFileIssue = (error: unknown): IPayrollFileIssue | null => {
+  if (!hasErrorCode(error, EApiErrorCode.PayrollImportFileInvalid)) return null;
+  return readKnown(error.details, payrollFileIssueSchema)[0] ?? null;
+};
 
 /**
- * What keeps an import from being posted or cancelled as a whole, entry by entry: `entryId` opens
- * the entry, `params.employeeCode` (posting) or `params.entryNumber` (cancelling) names it. Empty
- * for any other failure.
+ * What keeps the drafts of an import from being posted, or its entries from being cancelled:
+ * `entryId` opens the entry, `params.employeeCode` (posting) or `params.entryNumber` (cancelling)
+ * names it. Empty for any other failure.
  */
 export const readPayrollImportEntryIssues = (error: unknown): IJournalIssue[] => {
   const isListed = hasErrorCode(
@@ -42,15 +50,21 @@ export const readPayrollImportEntryIssues = (error: unknown): IJournalIssue[] =>
     EApiErrorCode.PayrollImportPostBlocked,
     EApiErrorCode.PayrollImportCancelBlocked,
   );
-  return isListed ? readDetails(error.details, journalIssueSchema) : [];
+  return isListed ? readKnown(error.details, journalIssueSchema) : [];
 };
 
-/**
- * The import that holds the month already (`PAYROLL_IMPORT_MONTH_TAKEN`), for the link to it.
- * `null` for any other failure.
- */
-export const readMonthTakenImportId = (error: unknown): string | null =>
-  hasErrorCode(error, EApiErrorCode.PayrollImportMonthTaken) ? (error.mentions[0] ?? null) : null;
+export interface IPayrollAccountError extends IApiFieldError {
+  field: EPayrollImportAccount;
+}
+
+/** The boxes of "Tám ô tài khoản" that were refused, in their order. */
+export const readPayrollAccountErrors = (error: unknown): IPayrollAccountError[] => {
+  const refused = getFieldErrors(error);
+  return PAYROLL_IMPORT_ACCOUNTS.flatMap((field) => {
+    const found = refused.find((fieldError) => fieldError.field === field);
+    return found ? [{ ...found, field }] : [];
+  });
+};
 
 const catchUpRangeSchema = z.tuple([z.iso.date(), z.iso.date()]);
 
@@ -64,4 +78,18 @@ export const readCatchUpRange = (error: unknown): IAccountingCatchUpRange | null
   if (!parsed.success) return null;
   const [from, to] = parsed.data;
   return { from, to };
+};
+
+export interface IPayrollImportRemoval {
+  /** `YYYY-MM`. */
+  salaryMonth: string;
+  /** Who deleted the import, their role or '', and when. */
+  mentions: string[];
+}
+
+/** 5c: the import was deleted since it was read (`PAYROLL_IMPORT_REMOVED`), and by whom. */
+export const readPayrollImportRemoval = (error: unknown): IPayrollImportRemoval | null => {
+  if (!hasErrorCode(error, EApiErrorCode.PayrollImportRemoved)) return null;
+  const [salaryMonth = '', ...mentions] = error.mentions;
+  return SALARY_MONTH_PATTERN.test(salaryMonth) ? { salaryMonth, mentions } : null;
 };

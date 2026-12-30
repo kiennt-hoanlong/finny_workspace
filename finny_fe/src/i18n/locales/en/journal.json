@@ -52,7 +52,7 @@
     "PERIOD_BEFORE_FIRST": "{{date}} is before the first period on Finny ({{firstPeriod}}). Enter a date from {{firstDay}} on",
     "MISA_EXPORT_STALE": "The books changed during the export. Export again.",
     "PERIOD_LOCKING": "The accounting period is being locked, so nothing can be posted yet. Wait until the lock is done and try again",
-    "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "This entry belongs to a payroll import. Post the whole import from the Payroll import screen"
+    "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "The posting date and the document type of a payroll import entry cannot be changed. Keep both as they are"
   },
   "pagination": {
     "first": "First page",
@@ -216,6 +216,7 @@
       "LINE_ACCOUNT_NOT_POSTABLE": "Line {{lineNo}}: account {{accountCode}} cannot be used. Choose an account in use without child accounts",
       "LINE_ACCOUNT_NOT_POSTABLE_SUBSTITUTE": "Line {{lineNo}}: account {{accountCode}} cannot be used. Choose an account in use without child accounts, such as {{substitute}}",
       "LINE_REFERENCE_INACTIVE": "Line {{lineNo}}: {{item}} {{reference}} cannot be used. Choose a different {{item}} in use",
+      "LINE_REFERENCE_UNNAMED": "Line {{lineNo}}: the {{item}} cannot be used. Choose a different {{item}} in use",
       "LINE_FUND_SOURCE_OTHER_ACCOUNT": "Line {{lineNo}}: fund source {{reference}} does not belong to account {{accountCode}}. Choose a fund source of account {{accountCode}}",
       "entryReference": {
         "documentTypeId": "Document type {{reference}} cannot be used. Choose a document type in use",

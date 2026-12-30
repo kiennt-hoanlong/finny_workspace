@@ -2,7 +2,7 @@ import { EBooksVersion, ELedgerPartnerScope } from '@finny/shared';
 
 import {
   accountLedgerSearchParams,
-  movePeriodRange,
+  isPeriodRangeOrdered,
   resolveLedgerDays,
   resolvePeriodRange,
   toAccountLedgerRequest,
@@ -55,12 +55,12 @@ describe('resolvePeriodRange', () => {
     ).toEqual({ from: FEBRUARY, to: FEBRUARY });
   });
 
-  it('swaps two ends given the wrong way round', () => {
+  it('leaves two ends given the wrong way round as they are: the screen refuses them', () => {
     const asked = { fromPeriod: FEBRUARY.id, toPeriod: DECEMBER.id };
 
     expect(resolvePeriodRange(PERIODS, JANUARY.id, asked)).toEqual({
-      from: DECEMBER,
-      to: FEBRUARY,
+      from: FEBRUARY,
+      to: DECEMBER,
     });
   });
 
@@ -69,29 +69,13 @@ describe('resolvePeriodRange', () => {
   });
 });
 
-describe('movePeriodRange', () => {
-  const range = { from: JANUARY, to: JANUARY };
-
-  it('moves one end and leaves the other when they stay in order', () => {
-    expect(movePeriodRange(range, 'from', DECEMBER)).toEqual({
-      fromPeriod: DECEMBER.id,
-      toPeriod: JANUARY.id,
-    });
-    expect(movePeriodRange(range, 'to', FEBRUARY)).toEqual({
-      fromPeriod: JANUARY.id,
-      toPeriod: FEBRUARY.id,
-    });
-  });
-
-  it('brings the other end along when the order would break', () => {
-    expect(movePeriodRange(range, 'from', FEBRUARY)).toEqual({
-      fromPeriod: FEBRUARY.id,
-      toPeriod: FEBRUARY.id,
-    });
-    expect(movePeriodRange(range, 'to', DECEMBER)).toEqual({
-      fromPeriod: DECEMBER.id,
-      toPeriod: DECEMBER.id,
-    });
+describe('isPeriodRangeOrdered', () => {
+  it('takes one period, or a first one before the last (UC 4.8, 1a)', () => {
+    expect([
+      isPeriodRangeOrdered({ from: JANUARY, to: JANUARY }),
+      isPeriodRangeOrdered({ from: DECEMBER, to: JANUARY }),
+      isPeriodRangeOrdered({ from: JANUARY, to: DECEMBER }),
+    ]).toEqual([true, true, false]);
   });
 });
 

@@ -1,153 +1,125 @@
-import { EDepartmentStatus, TPayrollColumnTotals } from '@finny/shared';
+import {
+  EAccountType,
+  EDepartmentStatus,
+  IPayrollImportSkippedEmployee,
+  TPayrollColumnTotals,
+} from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import readXlsxFile from 'read-excel-file/node';
-import { fromDateColumn } from '../../database/date-column';
 import { PrismaService } from '../../database/prisma.service';
 import { visibleAt } from '../accounts/account.view';
 import { LedgerCatalogService } from './ledger-catalog.service';
-import { PAYROLL_ACCOUNT_CODES, TPayrollAccount } from './payroll-import-entry.rules';
+import { IPayrollSheetRow } from './payroll-import-file.rules';
+import { PayrollImportPaidService } from './payroll-import-paid.service';
 import {
   checkPayrollRows,
   IPayrollCatalogues,
-  IPayrollEmployee,
-  IPayrollExpenseAccount,
-  IPayrollFileCheck,
-  IPayrollFileRow,
+  IPayrollRow,
   IPayrollTakenRow,
-  isPayrollExpenseCode,
-  readPayrollRows,
+  readPayrollRow,
   sumPayrollColumns,
-} from './payroll-import-file.rules';
-import { payrollImportErrors } from './payroll-import.errors';
+} from './payroll-import-row.rules';
 
-/** A payroll file that passed every check, ready to be saved. */
+/** The rows of a payroll file once checked, ready to be saved. */
 export interface IPayrollFileContent {
   rowCount: number;
   taken: IPayrollTakenRow[];
-  skipped: IPayrollFileCheck['skipped'];
+  skipped: IPayrollImportSkippedEmployee[];
   columnTotals: TPayrollColumnTotals;
-  /** By code: the accounts of Bảng 4.16b at the company. */
-  accounts: ReadonlyMap<string, TPayrollAccount>;
 }
+
+/** "Loại tài khoản là Chi phí hoặc Tài sản". */
+const EXPENSE_ACCOUNT_TYPES = [EAccountType.Expense, EAccountType.Asset];
 
 const byCode = <TRow extends { code: string }>(rows: readonly TRow[]): Map<string, TRow> =>
   new Map(rows.map((row) => [row.code, row]));
 
-const codesOf = (
-  rows: readonly IPayrollFileRow[],
-  read: (row: IPayrollFileRow) => string,
-): string[] => [...new Set(rows.map(read))];
-
-const toDay = (value: Date | null): string | null =>
-  value === null ? null : fromDateColumn(value);
+const codesOf = (rows: readonly IPayrollRow[], read: (row: IPayrollRow) => string): string[] =>
+  [...new Set(rows.map(read))].filter((code) => code !== '');
 
 /**
- * Reads and checks a payroll file outside any transaction (data-design 5.8): nothing is saved, and
- * everything wrong with it is refused at once (QT-82 d). What may change before the save (the
- * period, the month taken by someone else) is checked again there; an account locked meanwhile is
- * found when the import is posted.
+ * Checks the rows of a payroll file outside any transaction (data-design 5.8): nothing is saved. What
+ * may change before the save (the period, an employee paid by someone else's file) is found there;
+ * an account locked meanwhile is found when the import is posted. Codes are matched as they are
+ * written: "nv012" is not NV012.
  */
 @Injectable()
 export class PayrollImportCheckService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalog: LedgerCatalogService,
+    private readonly payments: PayrollImportPaidService,
   ) {}
 
-  async read(companyId: string, salaryMonth: string, bytes: Buffer): Promise<IPayrollFileContent> {
-    const rows = await this.readRows(bytes);
-    const accounts = await this.prisma.account.findMany({
-      where: { AND: [visibleAt(companyId), this.accountsNamedBy(rows)] },
-      select: { id: true, code: true, requiresEmployee: true, tracksPartner: true },
+  async check(
+    companyId: string,
+    salaryMonth: string,
+    sheetRows: readonly IPayrollSheetRow[],
+  ): Promise<IPayrollFileContent> {
+    const rows = sheetRows.map(readPayrollRow);
+    const [employees, paid, expenseAccounts, departmentIds] = await Promise.all([
+      this.findEmployees(companyId, rows),
+      this.payments.find(companyId, salaryMonth),
+      this.findExpenseAccounts(companyId, rows),
+      this.findDepartmentIds(companyId, rows),
+    ]);
+    const { taken, skipped } = checkPayrollRows(rows, salaryMonth, {
+      employees,
+      paid,
+      expenseAccounts,
+      departmentIds,
     });
-    const check = checkPayrollRows(rows, salaryMonth, {
-      employees: await this.findEmployees(companyId, rows),
-      expenseAccounts: await this.findExpenseAccounts(companyId, accounts),
-      departmentIds: await this.findDepartmentIds(companyId, rows),
-    });
-    if (check.issues.length > 0) {
-      throw payrollImportErrors.fileInvalid(check.issues);
-    }
     return {
       rowCount: rows.length,
-      taken: check.taken,
-      skipped: check.skipped,
-      columnTotals: sumPayrollColumns(check.taken),
-      accounts: this.pickFixedAccounts(accounts),
+      taken,
+      skipped,
+      columnTotals: sumPayrollColumns(taken),
     };
-  }
-
-  /** 2a. The library throws in many ways on a file that is not a workbook: all mean the same here. */
-  private async readRows(bytes: Buffer): Promise<IPayrollFileRow[]> {
-    const sheets = await readXlsxFile(bytes).catch(() => null);
-    const rows = sheets === null ? null : readPayrollRows(sheets);
-    if (rows === null) {
-      throw payrollImportErrors.templateMismatch();
-    }
-    return rows;
-  }
-
-  private accountsNamedBy(rows: readonly IPayrollFileRow[]): Prisma.AccountWhereInput {
-    const named = codesOf(rows, ({ expenseAccountCode }) => expenseAccountCode);
-    return { code: { in: [...PAYROLL_ACCOUNT_CODES, ...named] } };
-  }
-
-  private pickFixedAccounts(
-    accounts: readonly (TPayrollAccount & { code: string })[],
-  ): ReadonlyMap<string, TPayrollAccount> {
-    const found = byCode(accounts);
-    const missing = PAYROLL_ACCOUNT_CODES.filter((code) => !found.has(code));
-    if (missing.length > 0) {
-      throw payrollImportErrors.accountsMissing(missing);
-    }
-    return found;
   }
 
   private async findEmployees(
     companyId: string,
-    rows: readonly IPayrollFileRow[],
+    rows: readonly IPayrollRow[],
   ): Promise<IPayrollCatalogues['employees']> {
     const employees = await this.prisma.employee.findMany({
       where: { companyId, code: { in: codesOf(rows, ({ employeeCode }) => employeeCode) } },
-      select: {
-        id: true,
-        code: true,
-        jobTitle: true,
-        resignationDate: true,
-        rehireDate: true,
-      },
+      select: { id: true, code: true, jobTitle: true },
     });
-    return byCode(
-      employees.map((employee): IPayrollEmployee => ({
-        ...employee,
-        resignationDate: toDay(employee.resignationDate),
-        rehireDate: toDay(employee.rehireDate),
-      })),
-    );
+    return byCode(employees);
   }
 
-  /** Bảng 4.16a row 10: accounts under 154, 622, 641, 642 that a line may be written to. */
+  /** 2f: of the kinds a cost goes to, and one a line may be written to. */
   private async findExpenseAccounts(
     companyId: string,
-    accounts: readonly { id: string; code: string }[],
+    rows: readonly IPayrollRow[],
   ): Promise<IPayrollCatalogues['expenseAccounts']> {
-    const named = accounts.filter(({ code }) => isPayrollExpenseCode(code)).map(({ id }) => id);
-    const found = await this.catalog.readAccounts(this.prisma, companyId, named, { lock: false });
+    const named = await this.prisma.account.findMany({
+      where: {
+        AND: [
+          visibleAt(companyId),
+          {
+            code: { in: codesOf(rows, ({ expenseAccountCode }) => expenseAccountCode) },
+            type: { in: EXPENSE_ACCOUNT_TYPES },
+          },
+        ],
+      },
+      select: { id: true },
+    });
+    const found = await this.catalog.readAccounts(
+      this.prisma,
+      companyId,
+      named.map(({ id }) => id),
+      { lock: false },
+    );
     return byCode(
       [...found.values()]
         .filter(({ block }) => block === null)
-        .map(({ id, code, requiresDepartment }): IPayrollExpenseAccount => ({
-          id,
-          code,
-          requiresDepartment,
-        })),
+        .map(({ id, code, requiresDepartment }) => ({ id, code, requiresDepartment })),
     );
   }
 
   private async findDepartmentIds(
     companyId: string,
-    rows: readonly IPayrollFileRow[],
+    rows: readonly IPayrollRow[],
   ): Promise<IPayrollCatalogues['departmentIds']> {
     const departments = await this.prisma.department.findMany({
       where: {

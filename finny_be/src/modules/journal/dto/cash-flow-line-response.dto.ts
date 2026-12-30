@@ -181,6 +181,9 @@ export class CashFlowSkippedLineDto implements ICashFlowSkippedLine {
 
   @ApiProperty({ type: CashFlowPeriodDto, nullable: true })
   period!: CashFlowPeriodDto | null;
+
+  @ApiProperty({ description: 'Of a stale line: the caller changed it, in another tab' })
+  changedByYou!: boolean;
 }
 
 export class BulkAssignCashFlowResultResponseDto implements IBulkAssignCashFlowResult {

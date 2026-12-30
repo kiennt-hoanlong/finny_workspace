@@ -219,21 +219,20 @@ describe('GeneralJournal', () => {
   });
 
   describe('without a line to show (UC 4.7, 8)', () => {
-    it('invites to add an entry when the days hold none (Figma 1475:261440)', async () => {
+    it('invites to add an entry when the days hold none (8b; Figma 1475:261440)', async () => {
       answerWith(generalJournalNoMatchPageFixture);
       renderJournal();
 
-      expect(await screen.findByText('Chưa có bút toán đã ghi sổ')).toBeInTheDocument();
+      expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
       expect(
-        screen.getByText(
-          'Khoảng ngày 01/01/2027 – 31/01/2027 chưa có bút toán đã ghi sổ của công ty.',
-        ),
+        screen.getByText('Khoảng ngày 01/01/2027 – 31/01/2027 chưa có bút toán đã ghi sổ.'),
       ).toBeInTheDocument();
       expect(screen.getByText('01/01/2027 – 31/01/2027 · 0 dòng phát sinh')).toBeInTheDocument();
       expect(await screen.findByRole('link', { name: 'Thêm bút toán' })).toHaveAttribute(
         'href',
         '/ledger/entries/new',
       );
+      expect(screen.queryByRole('button', { name: 'Bỏ lọc' })).not.toBeInTheDocument();
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
     });
 
@@ -248,23 +247,32 @@ describe('GeneralJournal', () => {
       expect(screen.queryByRole('button', { name: 'Bỏ lọc' })).not.toBeInTheDocument();
     });
 
-    it('does not point at "Thêm bút toán" to someone who may only view', async () => {
+    it.each([
+      ['the company has no entry (8a)', '', generalJournalNoEntriesPageFixture],
+      ['the filters keep nothing (8b)', '?q=thuê', generalJournalNoMatchPageFixture],
+    ])('does not point at "Thêm bút toán" to a reader when %s', async (_, address, page) => {
       signInWith(cells(EPermissionAction.View), mindraFixture);
-      answerWith(generalJournalNoEntriesPageFixture);
-      renderJournal();
+      answerWith(page);
+      renderJournal(address);
 
-      expect(await screen.findByText('Mindra chưa có bút toán nào.')).toBeInTheDocument();
+      const sentence = page.meta.companyHasEntries
+        ? 'Không tìm thấy kết quả phù hợp'
+        : 'Mindra chưa có bút toán nào';
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Thêm bút toán' })).not.toBeInTheDocument();
     });
 
-    it('offers "Bỏ lọc" when the filters keep nothing, and clears them (Figma 1475:262038)', async () => {
+    it('8b offers "Bỏ lọc" and "Thêm bút toán" when the filters keep nothing (Figma 1475:262038)', async () => {
       const user = userEvent.setup();
       answerWith(generalJournalNoMatchPageFixture);
       const { lastUrl } = renderJournal('?period=ap-2026-12&q=thuê&missingAttachment=true');
 
-      expect(await screen.findByText('Không có dòng khớp bộ lọc')).toBeInTheDocument();
-      expect(screen.getByText('Hãy đổi từ khóa tìm hoặc bỏ bớt bộ lọc.')).toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: 'Thêm bút toán' })).not.toBeInTheDocument();
+      expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
+      expect(screen.queryByText(/^Khoảng ngày/)).not.toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: 'Thêm bút toán' })).toHaveAttribute(
+        'href',
+        '/ledger/entries/new',
+      );
 
       await user.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
       // The period is not a filter: it stays.

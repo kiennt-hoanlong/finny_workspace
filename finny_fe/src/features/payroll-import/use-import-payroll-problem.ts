@@ -2,82 +2,114 @@ import { EApiErrorCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
-import { formatMonth, readLockedPeriod } from '@/features/journal';
-import { getErrorTextKey, hasErrorCode } from '@/lib';
+import { formatJournalErrorCode, formatMonth, readLockedPeriod } from '@/features/journal';
+import { getErrorTextKey, hasErrorCode, isApiError, isSaveLost } from '@/lib';
 
+import { formatFileRefusal } from './file-text';
 import { formatSalaryMonth } from './format';
-import { readCatchUpRange, readMonthTakenImportId, readPayrollFileIssues } from './issues';
-import { usePayrollFileIssueText } from './use-payroll-file-issue-text';
+import { readCatchUpRange, readPayrollAccountErrors } from './issues';
 
-import type { IAccountingCatchUpRange, IPayrollFileIssue } from '@finny/shared';
+import type { EPayrollImportAccount, IAccountingCatchUpRange } from '@finny/shared';
+import type { TFunction } from 'i18next';
 
-/** Why "Nhập" was refused, placed at the field the refusal is about. */
+import type { IPayrollImportUpload } from './types';
+
+/** Why "Nhập" was refused, each sentence for the place it is told at. */
 export interface IImportPayrollProblem {
-  /** `null`: about neither field, told above them. */
-  field: 'month' | 'file' | null;
-  text: string;
-  /** The import that holds the month already (UC 4.16 2i), to open. */
-  takenImportId: string | null;
-  /** Everything wrong with the file (2a to 2k), one sentence each. */
-  issues: IPayrollFileIssue[];
+  monthText?: string;
+  fileText?: string;
+  accountTexts?: Partial<Record<EPayrollImportAccount, string>>;
+  /** About none of the boxes: told above them. */
+  noticeText?: string;
 }
 
-interface IRefusedImport {
-  error: Error | null;
-  /** The month that was sent, `YYYY-MM`. */
-  salaryMonth: string | undefined;
+type TImportText = TFunction<'payrollImport'>;
+
+interface ISentImport {
+  upload: IPayrollImportUpload;
   /** The months the company catches up on, as the page read them. */
   catchUp: IAccountingCatchUpRange;
 }
 
-const NOTHING_ELSE = { takenImportId: null, issues: [] };
-
-/**
- * The words for a refused "Nhập" (route 8.3). What the month is refused for goes under "Tháng
- * lương", what the file is refused for under "Tệp bảng lương", the rest above both.
- */
-export const useImportPayrollProblem = ({
-  error,
-  salaryMonth = '',
-  catchUp,
-}: IRefusedImport): IImportPayrollProblem | null => {
-  const { t } = useTranslation(['payrollImport', 'journal', 'common']);
-  const company = useSessionQuery().data?.activeCompany?.name ?? '';
-  const describeIssue = usePayrollFileIssueText();
-  if (!error) return null;
-
-  const month = salaryMonth ? formatSalaryMonth(salaryMonth) : '';
-  if (hasErrorCode(error, EApiErrorCode.PayrollImportFileInvalid)) {
-    const issues = readPayrollFileIssues(error);
-    const [only] = issues;
-    // One thing wrong with the file as a whole, as a file that is not the template: its sentence.
-    if (only && issues.length === 1 && only.lineNo === undefined) {
-      return { ...NOTHING_ELSE, field: 'file', text: describeIssue(only) };
-    }
-    const text = t('payrollImport:dialog.file.refused', { count: issues.length });
-    return { field: 'file', text, takenImportId: null, issues };
-  }
-  if (hasErrorCode(error, EApiErrorCode.PayrollImportMonthTaken)) {
-    const text = t('payrollImport:dialog.month.taken', { month, company });
-    return { field: 'month', text, takenImportId: readMonthTakenImportId(error), issues: [] };
-  }
+/** 1b, 2h: what the month was refused for. */
+const describeMonthRefusal = (
+  t: TImportText,
+  error: Error,
+  { upload: { salaryMonth }, catchUp }: ISentImport,
+): IImportPayrollProblem | null => {
+  const month = formatSalaryMonth(salaryMonth);
   if (hasErrorCode(error, EApiErrorCode.PayrollImportMonthOutOfRange)) {
     const { from, to } = readCatchUpRange(error) ?? catchUp;
     const range = { from: formatMonth(from), to: formatMonth(to) };
-    const text = t('payrollImport:dialog.month.outOfRange', { month, ...range });
-    return { ...NOTHING_ELSE, field: 'month', text };
+    return { monthText: t('dialog.month.outOfRange', { month, ...range }) };
+  }
+  if (hasErrorCode(error, EApiErrorCode.PayrollImportMonthWithoutPeriod)) {
+    return { monthText: t('dialog.month.noPeriod', { month }) };
   }
   if (hasErrorCode(error, EApiErrorCode.PeriodLocked)) {
     const period = formatSalaryMonth(readLockedPeriod(error) ?? salaryMonth);
-    const text = t('payrollImport:dialog.month.periodLocked', { period });
-    return { ...NOTHING_ELSE, field: 'month', text };
+    return { monthText: t('dialog.month.periodLocked', { period }) };
   }
-  if (hasErrorCode(error, EApiErrorCode.CompanyInactive)) {
-    const text = t('journal:errors.COMPANY_INACTIVE', { company });
-    return { ...NOTHING_ELSE, field: null, text };
+  return null;
+};
+
+/** 1b: a box left empty, or an account that was stopped or divided since the dialog opened. */
+const describeAccountRefusals = (
+  t: TImportText,
+  error: Error,
+): IImportPayrollProblem['accountTexts'] | null => {
+  const refused = readPayrollAccountErrors(error);
+  if (refused.length === 0) return null;
+  return Object.fromEntries(
+    refused.map(({ field, code: reason, mentions: [code, substitute] }) => {
+      if (reason !== EApiErrorCode.PayrollImportAccountUnusable) {
+        const account = t(`dialog.account.label.${field}`);
+        return [field, t('dialog.account.required', { account })];
+      }
+      return [
+        field,
+        substitute
+          ? t('dialog.account.unusableSubstitute', { code, substitute })
+          : t('dialog.account.unusable', { code }),
+      ];
+    }),
+  );
+};
+
+interface IRefusedImport {
+  error: Error | null;
+  /** What was sent. */
+  upload: IPayrollImportUpload | undefined;
+  catchUp: IAccountingCatchUpRange;
+}
+
+/** The words for a refused "Nhập" (route 8.3), under the box each is about, the rest above all. */
+export const useImportPayrollProblem = ({
+  error,
+  upload,
+  catchUp,
+}: IRefusedImport): IImportPayrollProblem | null => {
+  const { t } = useTranslation('payrollImport');
+  const { t: tJournal } = useTranslation('journal');
+  const { t: tCommon } = useTranslation('common');
+  const company = useSessionQuery().data?.activeCompany?.name ?? '';
+  if (!error || !upload) return null;
+
+  const monthProblem = describeMonthRefusal(t, error, { upload, catchUp });
+  if (monthProblem) return monthProblem;
+  // MSG-CHUNG-35: the file did not get through. One that ran out of time may have: said above all.
+  const fileText = isSaveLost(error)
+    ? tCommon('error.connectionLost')
+    : formatFileRefusal(t, error, upload.file);
+  if (fileText) return { fileText };
+  const accountTexts = describeAccountRefusals(t, error);
+  if (accountTexts) return { accountTexts };
+  // The file sent again answers with the import it made, which someone cancelled in the meantime.
+  if (hasErrorCode(error, EApiErrorCode.PayrollImportStale)) {
+    return { noticeText: tCommon('error.doneBySomeoneElse') };
   }
-  if (hasErrorCode(error, EApiErrorCode.LedgerBusy)) {
-    return { ...NOTHING_ELSE, field: null, text: t('journal:errors.LEDGER_BUSY') };
-  }
-  return { ...NOTHING_ELSE, field: null, text: t(`common:${getErrorTextKey(error)}`) };
+  const journalText = isApiError(error)
+    ? formatJournalErrorCode(tJournal, error.code, company)
+    : null;
+  return { noticeText: journalText ?? tCommon(getErrorTextKey(error)) };
 };

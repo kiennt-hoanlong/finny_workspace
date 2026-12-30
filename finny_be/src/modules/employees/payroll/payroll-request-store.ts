@@ -38,6 +38,12 @@ export const composeOtherPersonWhere = (record: {
   ...(record.userId === null ? {} : { OR: [{ userId: null }, { userId: { not: record.userId } }] }),
 });
 
+/** The filter "Thiếu tệp" (Bảng 3.8): the requests `isMissingFile` marks. */
+export const MISSING_FILE_WHERE = {
+  documentId: null,
+  employee: { personalDataErasedAt: null },
+} as const satisfies Prisma.PayrollAccountRequestWhereInput;
+
 /** Who may confirm across the group now, whatever the request: read once, used for each. */
 export type TConfirmerDirectory = Pick<
   IConfirmerFacts,

@@ -3,7 +3,9 @@ import { GENERAL_JOURNAL_SEARCH_MAX_LENGTH, IDEMPOTENCY_KEY_HEADER } from '@finn
 import { apiClient, apiFileClient } from '@/lib';
 
 import {
+  cancelledEntriesPrintSchema,
   generalJournalPageSchema,
+  generalJournalPrintSchema,
   journalEntryListPageSchema,
   journalHistorySchema,
   ledgerIntegritySchema,
@@ -14,6 +16,9 @@ import {
 } from './schemas';
 
 import type {
+  ICancelledEntriesPrint,
+  ICancelledEntriesPrintInput,
+  IGeneralJournalPrint,
   IGeneralJournalQuery,
   IJournalEntryListItem,
   IJournalEntryListQuery,
@@ -24,6 +29,7 @@ import type {
   IMisaExportInput,
   IMisaExportListQuery,
   IMisaNewPartners,
+  TGeneralJournalPrintInput,
 } from '@finny/shared';
 
 import type { IPaginatedResponse } from '@/lib';
@@ -41,15 +47,19 @@ type TQueryValue = string | number | boolean | undefined;
  * A filter left out, empty or `false` is not sent: a mark that is off asks for every row. The
  * search text goes trimmed, and cut to what the backend takes.
  */
-const toQueryString = ({ q, ...filters }: Record<string, TQueryValue>): string => {
+const pickFilters = ({ q, ...filters }: Record<string, TQueryValue>): [string, TQueryValue][] => {
   const params: Record<string, TQueryValue> = {
     ...filters,
     q: typeof q === 'string' ? q.trim().slice(0, GENERAL_JOURNAL_SEARCH_MAX_LENGTH) : undefined,
   };
+  return Object.entries(params).filter(
+    ([, value]) => value !== undefined && value !== '' && value !== false,
+  );
+};
+
+const toQueryString = (params: Record<string, TQueryValue>): string => {
   const query = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== '' && value !== false) query.set(key, String(value));
-  });
+  pickFilters(params).forEach(([key, value]) => query.set(key, String(value)));
   const text = query.toString();
   return text ? `?${text}` : '';
 };
@@ -62,6 +72,24 @@ export const getGeneralJournal = async (
   query: IGeneralJournalQuery,
 ): Promise<IGeneralJournalPage> =>
   apiClient(`${GENERAL_JOURNAL_PATH}${toQueryString({ ...query })}`, generalJournalPageSchema);
+
+/** "In" of the journal (UC 4.7 bước 7): every line the filters keep. Each is a line of the audit log. */
+export const printGeneralJournal = async (
+  input: TGeneralJournalPrintInput,
+): Promise<IGeneralJournalPrint> =>
+  apiClient(`${GENERAL_JOURNAL_PATH}/prints`, generalJournalPrintSchema, {
+    method: 'POST',
+    body: JSON.stringify(Object.fromEntries(pickFilters({ ...input }))),
+  });
+
+/** "In" of the other tab (bước 10): the cancelled entries of a fiscal year. */
+export const printCancelledEntries = async (
+  input: ICancelledEntriesPrintInput,
+): Promise<ICancelledEntriesPrint> =>
+  apiClient(`${JOURNAL_ENTRIES_PATH}/cancelled-prints`, cancelledEntriesPrintSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 
 /** The tab "Bút toán nháp và đã hủy" (UC 4.7 bước 10): the entries that are not on the books. */
 export const getJournalEntryList = async (

@@ -1,0 +1,114 @@
+import {
+  BOOK_PRINT_ROWS_MAX,
+  EAuditAction,
+  EAuditModule,
+  EAuditObjectType,
+  IBookPrintHead,
+  ICancelledEntriesPrint,
+  ICancelledEntriesPrintInput,
+  IGeneralJournalLine,
+  IGeneralJournalPrint,
+  IGeneralJournalPrintLine,
+  TGeneralJournalPrintInput,
+} from '@finny/shared';
+import { Injectable } from '@nestjs/common';
+import { IAuditContext } from '../../common/interfaces/audit-context.interface';
+import { IAuthUser } from '../../common/interfaces/auth-user.interface';
+import { PrismaService } from '../../database/prisma.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import { readBookIssuer } from './book-issuer';
+import { GeneralJournalService } from './general-journal.service';
+import { JournalEntryListService } from './journal-entry-list.service';
+import { ledgerErrors } from './ledger-books.errors';
+
+/** What a print leaves in the audit log: its name, the filters it was made under and its rows. */
+interface IPrintRecord {
+  screen: string;
+  filter: Record<string, unknown>;
+  rowCount: number;
+}
+
+/** One row past the last a print holds tells that there are more. */
+const ROWS_READ = BOOK_PRINT_ROWS_MAX + 1;
+
+/**
+ * UC 4.7 bước 7 and 10: the prints of "Sổ Nhật ký chung" and of the cancelled entries, for whoever
+ * holds "Xem". Each is read as its screen is, so pay hidden there is hidden on paper (QT-59 d), and
+ * leaves a line "In" in the audit log (FIN-21).
+ */
+@Injectable()
+export class BookPrintService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly journal: GeneralJournalService,
+    private readonly lists: JournalEntryListService,
+    private readonly auditLog: AuditLogService,
+  ) {}
+
+  async printJournal(
+    user: IAuthUser,
+    input: TGeneralJournalPrintInput,
+    audit: IAuditContext,
+  ): Promise<IGeneralJournalPrint> {
+    const { lines, ...book } = await this.journal.readWhole(user, input, ROWS_READ);
+    const head = await this.release(user, audit, {
+      screen: 'GENERAL_JOURNAL',
+      // The days too: without a period the journal is of the current one.
+      filter: { ...input, ...book.range },
+      rowCount: lines.length,
+    });
+    return { ...head, ...book, lines: lines.map(toPrintLine) };
+  }
+
+  async printCancelled(
+    user: IAuthUser,
+    { fiscalYear }: ICancelledEntriesPrintInput,
+    audit: IAuditContext,
+  ): Promise<ICancelledEntriesPrint> {
+    const entries = await this.lists.readCancelled(user, fiscalYear, ROWS_READ);
+    const head = await this.release(user, audit, {
+      screen: 'CANCELLED_ENTRIES',
+      filter: { fiscalYear },
+      rowCount: entries.length,
+    });
+    return { ...head, fiscalYear, entries };
+  }
+
+  /** The head of a print that may go out. No print goes out without its line in the audit log. */
+  private async release(
+    user: IAuthUser,
+    audit: IAuditContext,
+    record: IPrintRecord,
+  ): Promise<IBookPrintHead> {
+    if (record.rowCount === 0) {
+      throw ledgerErrors.printEmpty();
+    }
+    if (record.rowCount > BOOK_PRINT_ROWS_MAX) {
+      throw ledgerErrors.printTooLong();
+    }
+    const { companyId, companyName, userName } = await readBookIssuer(this.prisma, user);
+    const printedAt = new Date();
+    await this.prisma.$transaction((tx) =>
+      this.auditLog.record(tx, audit, {
+        action: EAuditAction.Print,
+        module: EAuditModule.Fin13,
+        objectType: EAuditObjectType.Screen,
+        companyId,
+        after: { ...record },
+      }),
+    );
+    return { companyName, printedBy: userName, printedAt: printedAt.toISOString() };
+  }
+}
+
+const toPrintLine = (line: IGeneralJournalLine): IGeneralJournalPrintLine => ({
+  entryId: line.entryId,
+  entryNumber: line.entryNumber,
+  lineNo: line.lineNo,
+  postingDate: line.postingDate,
+  documentNumber: line.documentNumber,
+  description: line.description,
+  accountCode: line.account.code,
+  debit: line.debit,
+  credit: line.credit,
+});

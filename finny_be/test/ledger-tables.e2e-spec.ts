@@ -14,6 +14,7 @@ import {
   EJournalEntryStatus,
   EJournalRevisionKind,
   EMisaExportSheet,
+  EPayrollImportMarkCode,
   EPayrollImportSkipReason,
   EPayrollImportStatus,
   EReconciliationRunKind,
@@ -411,6 +412,9 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       );
       await expect(add(draft({ ...ofSource, origin: EJournalEntryOrigin.Manual }))).rejects.toThrow(
         /journal_entries_origin_check/,
+      );
+      await expect(add(draft({ payrollMonth: day('2026-11-01') }))).rejects.toThrow(
+        /journal_entries_payroll_month_check/,
       );
       await expect(add(draft({ sourceModule: 'FIN-05' }))).rejects.toThrow(
         /journal_entries_source_document_check/,
@@ -1129,37 +1133,50 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
         },
       });
 
-    it('P1-S3.5 holds one import in force per company and salary month', async () => {
-      const other = await openBooks();
-      const inForce = /Unique constraint failed.*salaryMonth/s;
-      const first = await bring(books.company.id);
+    it('P1-S3.5 pays an employee once a salary month, whatever the import', async () => {
+      const inForce = /Unique constraint failed.*payrollMonth/s;
+      const employee = await hire(books.company.id);
+      /** The pay of the employee, in an import of its own. */
+      const payOf = async (over: Partial<TEntryData> = {}): Promise<Partial<TEntryData>> => ({
+        origin: EJournalEntryOrigin.PayrollImport,
+        payrollImportId: (await bring(books.company.id)).id,
+        payrollEmployeeId: employee.id,
+        payrollMonth: day('2026-11-01'),
+        ...over,
+      });
+      const first = await save(draft(await payOf()));
+      const change = (data: Prisma.JournalEntryUncheckedUpdateInput) =>
+        app.prisma.journalEntry.update({ where: { id: first.id }, data });
 
-      await expect(bring(books.company.id)).rejects.toThrow(inForce);
+      await expect(save(draft(await payOf()))).rejects.toThrow(inForce);
+      await expect(save(posted(await payOf()))).rejects.toThrow(inForce);
 
-      await expect(bring(other.company.id)).resolves.toBeDefined();
+      const { id: payrollEmployeeId } = await hire(books.company.id);
+      await expect(save(draft(await payOf({ payrollEmployeeId })))).resolves.toBeDefined();
       await expect(
-        bring(books.company.id, { salaryMonth: day('2026-12-01') }),
+        save(draft(await payOf({ payrollMonth: day('2026-12-01') }))),
       ).resolves.toBeDefined();
-      await app.prisma.payrollImport.update({
-        where: { id: first.id },
+
+      // Reversed, it may come back to the books.
+      await change(posting());
+      await change({ status: EJournalEntryStatus.Reversed });
+      await expect(save(draft(await payOf()))).rejects.toThrow(inForce);
+
+      // Cancelled, or with its import cancelled, which empties the month, it does not.
+      await change({ payrollMonth: null });
+      const second = await save(posted(await payOf()));
+      await app.prisma.journalEntry.update({
+        where: { id: second.id },
         data: {
-          status: EPayrollImportStatus.Cancelled,
-          cancelledById: user.id,
+          status: EJournalEntryStatus.Cancelled,
           cancelledAt: new Date(),
           cancelReason: 'Sai tệp',
         },
       });
-      const second = await bring(books.company.id);
-
-      // Posted, the import still holds its month.
-      await app.prisma.payrollImport.update({
-        where: { id: second.id },
-        data: { status: EPayrollImportStatus.Posted, postedById: user.id, postedAt: new Date() },
-      });
-      await expect(bring(books.company.id)).rejects.toThrow(inForce);
+      await expect(save(draft(await payOf()))).resolves.toBeDefined();
     });
 
-    it('counts the employees it left out as its list holds them', async () => {
+    it('counts the employees it left out as its list holds them, when it has one', async () => {
       const skipped = {
         lineNo: 4,
         employeeCode: 'NV0004',
@@ -1167,9 +1184,9 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
         reason: EPayrollImportSkipReason.EmployeeNotFound,
       };
 
-      await expect(bring(books.company.id, { skippedCount: 1 })).rejects.toThrow(
-        /payroll_imports_skipped_check/,
-      );
+      await expect(
+        bring(books.company.id, { skippedCount: 2, skippedRows: [skipped] }),
+      ).rejects.toThrow(/payroll_imports_skipped_check/);
       await expect(bring(books.company.id, { skippedRows: [skipped] })).rejects.toThrow(
         /payroll_imports_skipped_check/,
       );
@@ -1180,6 +1197,78 @@ describe('FIN-13: what the database refuses in the tables of the ledger', () => 
       await expect(
         bring(books.company.id, { skippedCount: 1, skippedRows: [skipped] }),
       ).resolves.toMatchObject({ skippedCount: 1 });
+      // Since v0.4.0 the list is in the rows of the file.
+      await expect(
+        bring(books.company.id, { salaryMonth: day('2026-12-01'), skippedCount: 1 }),
+      ).resolves.toMatchObject({ skippedRows: [] });
+    });
+
+    describe('what is kept of the rows of its file', () => {
+      const taken = { salary: 20_000_000, netPay: 20_000_000 };
+      const reasons = [{ code: EPayrollImportSkipReason.EmployeeNotFound }];
+      let importId: string;
+
+      beforeEach(async () => {
+        importId = (await bring(books.company.id)).id;
+      });
+
+      const keep = (rest: Partial<Prisma.PayrollImportRowUncheckedCreateInput>) =>
+        app.prisma.payrollImportRow.create({
+          data: { payrollImportId: importId, lineNo: 2, employeeCode: 'NV0004', ...rest },
+        });
+
+      it('is its amounts or why it was left out, once a row', async () => {
+        const check = /payroll_import_rows_taken_check/;
+        await expect(keep({})).rejects.toThrow(check);
+        await expect(keep({ amounts: taken, skipReasons: reasons })).rejects.toThrow(check);
+        await expect(keep({ amounts: taken, skipReasons: {} })).rejects.toThrow(check);
+
+        await expect(keep({ amounts: taken })).resolves.toBeDefined();
+        await expect(keep({ skipReasons: reasons })).rejects.toThrow(
+          /Unique constraint failed.*lineNo/s,
+        );
+        await expect(keep({ lineNo: 3, skipReasons: reasons })).resolves.toBeDefined();
+      });
+
+      it('names the draft of a row taken in, and stays without it once that is deleted', async () => {
+        const entry = await save(draft());
+        await expect(keep({ skipReasons: reasons, journalEntryId: entry.id })).rejects.toThrow(
+          /payroll_import_rows_entry_check/,
+        );
+
+        const row = await keep({ amounts: taken, journalEntryId: entry.id });
+        await app.prisma.journalEntry.delete({ where: { id: entry.id } });
+        await expect(
+          app.prisma.payrollImportRow.findUniqueOrThrow({ where: { id: row.id } }),
+        ).resolves.toMatchObject({ journalEntryId: null, amounts: taken });
+
+        await app.prisma.payrollImport.delete({ where: { id: importId } });
+        expect(await app.prisma.payrollImportRow.count({ where: { id: row.id } })).toBe(0);
+      });
+
+      it('says who dismissed a mark together with when, and goes with its line', async () => {
+        const entry = await save(draft());
+        const line = await app.prisma.journalEntryLine.findFirstOrThrow({
+          where: { journalEntryId: entry.id },
+        });
+        const mark = (rest: Partial<Prisma.PayrollImportMarkUncheckedCreateInput> = {}) =>
+          app.prisma.payrollImportMark.create({
+            data: {
+              journalEntryId: entry.id,
+              lineId: line.id,
+              code: EPayrollImportMarkCode.DepartmentInvalid,
+              ...rest,
+            },
+          });
+        const check = /payroll_import_marks_dismissed_check/;
+        await expect(mark({ dismissedAt: new Date() })).rejects.toThrow(check);
+        await expect(mark({ dismissedById: user.id })).rejects.toThrow(check);
+
+        const { id } = await mark({ dismissedById: user.id, dismissedAt: new Date() });
+        await expect(mark()).rejects.toThrow(/Unique constraint failed.*lineId/s);
+        await app.prisma.journalEntryLine.deleteMany({ where: { journalEntryId: entry.id } });
+        expect(await app.prisma.payrollImportMark.count({ where: { id } })).toBe(0);
+      });
     });
   });
 

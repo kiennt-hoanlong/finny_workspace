@@ -41,3 +41,11 @@ export const requireText = (field: string, text: string | undefined, maxLength: 
   }
   return text.trim();
 };
+
+/** A text the request may leave out: refused only when longer than its box takes (MSG-CHUNG-21). */
+export const limitText = (field: string, text: string | null, maxLength: number): string | null => {
+  if (text !== null && countCharacters(text) > maxLength) {
+    throw fieldsRejected([fieldError(field, EApiErrorCode.FieldTooLong, [String(maxLength)])]);
+  }
+  return text;
+};

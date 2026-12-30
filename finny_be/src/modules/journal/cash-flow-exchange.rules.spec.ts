@@ -52,6 +52,8 @@ type TSide = 'debit' | 'credit';
 type TLine = [TSide, string, number, Partial<ICashFlowSourceLine>?];
 
 const DONG_ALONE = { isDongAlone: true };
+/** The one partner of these entries that is a company of the group. */
+const HOAN_LONG = { partnerId: 'hoan-long' };
 
 const toLines = (lines: readonly TLine[]): ICashFlowSourceLine[] =>
   lines.map(([side, accountCode, amount, over = {}], index) => ({
@@ -77,6 +79,7 @@ const place = (
   const parts = splitCashFlowParts(lines).map((part) => ({
     ...part,
     ...classifyCashFlowPart(part, { rows: MAPPING, chains: new Map() }, templateId),
+    isInternal: part.contraPartnerId === HOAN_LONG.partnerId,
     isByCurrencyRule: false,
   }));
   return groupCashFlowParts(
@@ -220,17 +223,19 @@ describe('placeExchangeDifferences (QT-78 b, c)', () => {
       ]);
     });
 
-    it('keeps two partners apart, each with its share', () => {
-      const groups = place([
-        ['debit', '1122', 25_500_000],
-        ['credit', '131', 15_000_000, { partnerId: 'song-hong' }],
-        ['credit', '131', 10_000_000, { partnerId: 'minh-an' }],
-        ['credit', '515', 500_000],
-      ]);
-      expect(groups.map(({ contraPartnerId, amount }) => [contraPartnerId, amount])).toEqual([
-        ['song-hong', 15_300_000],
+    it('keeps money within the group of companies apart, each with its share', () => {
+      const groupsOf = (first: Partial<ICashFlowSourceLine>) =>
+        place([
+          ['debit', '1122', 25_500_000],
+          ['credit', '131', 15_000_000, first],
+          ['credit', '131', 10_000_000, { partnerId: 'minh-an' }],
+          ['credit', '515', 500_000],
+        ]).map(({ contraPartnerId, amount }) => [contraPartnerId, amount]);
+      expect(groupsOf(HOAN_LONG)).toEqual([
+        ['hoan-long', 15_300_000],
         ['minh-an', 10_200_000],
       ]);
+      expect(groupsOf({ partnerId: 'song-hong' })).toEqual([[null, 25_500_000]]);
     });
 
     it('says by which row of the mapping, that of the other account', () => {

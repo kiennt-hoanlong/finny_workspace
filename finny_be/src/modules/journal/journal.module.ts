@@ -19,6 +19,8 @@ import { BalanceRecalculationService } from './balance-recalculation.service';
 import { BalanceReconciliationReadService } from './balance-reconciliation-read.service';
 import { BalanceReconciliationController } from './balance-reconciliation.controller';
 import { BalanceReconciliationService } from './balance-reconciliation.service';
+import { BookPrintService } from './book-print.service';
+import { CashFlowLineChangesService } from './cash-flow-line-changes.service';
 import { CashFlowLineReadService } from './cash-flow-line-read.service';
 import { CashFlowLineWriteService } from './cash-flow-line-write.service';
 import { CashFlowLinesController } from './cash-flow-lines.controller';
@@ -34,9 +36,15 @@ import { JournalAmendController } from './journal-amend.controller';
 import { JournalAmendService } from './journal-amend.service';
 import { JournalAttachmentUploadService } from './journal-attachment-upload.service';
 import { JournalAttachmentsService } from './journal-attachments.service';
+import { JournalBatchCancelService } from './journal-batch-cancel.service';
+import { JournalBatchCheckService } from './journal-batch-check.service';
+import { JournalBatchFactsService } from './journal-batch-facts.service';
+import { JournalBatchNumberingService } from './journal-batch-numbering.service';
+import { JournalBatchPostingService } from './journal-batch-posting.service';
 import { JournalBookRateService } from './journal-book-rate.service';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { JournalCorrectionRepeatService } from './journal-correction-repeat.service';
+import { JournalDraftDeletionService } from './journal-draft-deletion.service';
 import { JournalDraftRepeatService } from './journal-draft-repeat.service';
 import { JournalDraftSaveService } from './journal-draft-save.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
@@ -86,11 +94,18 @@ import { MisaVersionController } from './misa-version.controller';
 import { PartnerEntriesService } from './partner-entries.service';
 import { PartnerMergeScopeService } from './partner-merge-scope.service';
 import { PartnerTermsService } from './partner-terms.service';
+import { PayrollImportAccountsService } from './payroll-import-accounts.service';
 import { PayrollImportCheckService } from './payroll-import-check.service';
 import { PayrollImportCreateService } from './payroll-import-create.service';
+import { PayrollImportDownloadsService } from './payroll-import-downloads.service';
+import { PayrollImportFileService } from './payroll-import-file.service';
+import { PayrollImportMarkDismissalService } from './payroll-import-mark-dismissal.service';
+import { PayrollImportMarksService } from './payroll-import-marks.service';
+import { PayrollImportPaidService } from './payroll-import-paid.service';
 import { PayrollImportPostingService } from './payroll-import-posting.service';
 import { PayrollImportReadsService } from './payroll-import-reads.service';
 import { PayrollImportRemovalService } from './payroll-import-removal.service';
+import { PayrollImportSaveService } from './payroll-import-save.service';
 import { PayrollImportStateService } from './payroll-import-state.service';
 import { PayrollImportsController } from './payroll-imports.controller';
 import { PeriodLockService } from './period-lock.service';
@@ -143,8 +158,14 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalDraftWriterService,
     JournalDraftSaveService,
     JournalDraftRepeatService,
+    JournalDraftDeletionService,
     JournalDraftService,
     JournalPostingService,
+    JournalBatchFactsService,
+    JournalBatchNumberingService,
+    JournalBatchCheckService,
+    JournalBatchPostingService,
+    JournalBatchCancelService,
     JournalEntryChangesService,
     JournalAmendCheckService,
     JournalRevisionsService,
@@ -164,7 +185,9 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalEntryListService,
     JournalHistoryService,
     GeneralJournalService,
+    BookPrintService,
     CashFlowMirrorService,
+    CashFlowLineChangesService,
     CashFlowLineReadService,
     CashFlowLineWriteService,
     BalanceComparisonService,
@@ -195,9 +218,16 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     MisaVersionFilesService,
     MisaClosingService,
     PayrollImportStateService,
+    PayrollImportMarksService,
     PayrollImportReadsService,
+    PayrollImportFileService,
+    PayrollImportDownloadsService,
+    PayrollImportAccountsService,
+    PayrollImportPaidService,
     PayrollImportCheckService,
+    PayrollImportSaveService,
     PayrollImportCreateService,
+    PayrollImportMarkDismissalService,
     PayrollImportPostingService,
     PayrollImportRemovalService,
     CatalogueUsageService,
@@ -209,6 +239,9 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     LedgerCatalogService,
     LedgerBalanceService,
     JournalNumberingService,
+    JournalBatchPostingService,
+    JournalBatchCancelService,
+    JournalDraftDeletionService,
     LedgerNightlyCheckService,
     PartnerEntriesService,
     PartnerMergeScopeService,

@@ -57,7 +57,7 @@ const PERIOD_SELECT = {
   status: true,
   isPreLocked: true,
   fiscalYear: {
-    select: { id: true, year: true, status: true, fsIssuedOn: true },
+    select: { id: true, year: true, endDate: true, status: true, fsIssuedOn: true },
   },
 } satisfies Prisma.AccountingPeriodSelect;
 
@@ -72,6 +72,7 @@ export interface IPostingPeriod {
   fiscalYear: {
     id: string;
     year: number;
+    endDate: string;
     isOpen: boolean;
     /** The day its financial statements were issued; entries of the year are then kept as is. */
     statementsIssuedOn: string | null;
@@ -250,6 +251,7 @@ const toPostingPeriod = ({ fiscalYear, ...period }: TPeriodRow): IPostingPeriod 
   fiscalYear: {
     id: fiscalYear.id,
     year: fiscalYear.year,
+    endDate: fromDateColumn(fiscalYear.endDate),
     isOpen: fiscalYear.status === LockStatus.OPEN,
     statementsIssuedOn:
       fiscalYear.fsIssuedOn === null ? null : fromDateColumn(fiscalYear.fsIssuedOn),

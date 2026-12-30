@@ -1,11 +1,12 @@
-import { EPayrollFileIssueCode, EPayrollImportColumn } from '@finny/shared';
+import { EPayrollImportStatus } from '@finny/shared';
 
 import {
-  composeFileIssueParams,
+  formatImportFile,
   formatSalaryMonth,
+  getPayrollImportState,
   isCatchUpMonth,
-  listFaultyColumns,
   parseSalaryMonth,
+  PARTLY_POSTED,
 } from './format';
 
 describe('formatSalaryMonth', () => {
@@ -44,59 +45,26 @@ describe('isCatchUpMonth', () => {
   });
 });
 
-describe('listFaultyColumns', () => {
-  const { Allowance, NetPay, Salary } = EPayrollImportColumn;
+describe('formatImportFile', () => {
+  it('says which file it was, and when it was uploaded in Việt Nam', () => {
+    const createdAt = '2027-01-12T03:05:00.000Z';
 
-  it('gives the column an issue names', () => {
-    expect(
-      listFaultyColumns({ code: EPayrollFileIssueCode.NetPayMismatch, field: NetPay }),
-    ).toEqual([NetPay]);
-  });
-
-  it('gives every column at fault where the backend lists them, the ones it knows', () => {
-    expect(
-      listFaultyColumns({
-        code: EPayrollFileIssueCode.AmountInvalid,
-        field: Salary,
-        params: { columns: [Salary, Allowance, 'bonus'] },
-      }),
-    ).toEqual([Salary, Allowance]);
-  });
-
-  it('gives none for an issue of the whole file', () => {
-    expect(listFaultyColumns({ code: EPayrollFileIssueCode.TemplateMismatch })).toEqual([]);
+    expect(formatImportFile({ fileName: 'luong-07-2025.xlsx', createdAt })).toEqual({
+      fileName: 'luong-07-2025.xlsx',
+      time: '10:05 12/01/2027',
+    });
   });
 });
 
-describe('composeFileIssueParams', () => {
-  it('quotes the row, the amounts as the books write them and the chosen month', () => {
-    expect(
-      composeFileIssueParams({
-        code: EPayrollFileIssueCode.NetPayMismatch,
-        lineNo: 1234,
-        params: { netPay: 19_800_000, expected: 19_780_000 },
-      }),
-    ).toMatchObject({ line: '1234', netPay: '19.800.000', expected: '19.780.000' });
-    expect(
-      composeFileIssueParams({
-        code: EPayrollFileIssueCode.MonthMismatch,
-        lineNo: 3,
-        params: { salaryMonth: '08/2026', selectedMonth: '2026-09' },
-      }),
-    ).toMatchObject({ line: '3', salaryMonth: '08/2026', selectedMonth: '09/2026' });
-    expect(
-      composeFileIssueParams({
-        code: EPayrollFileIssueCode.EmployeeDuplicate,
-        lineNo: 5,
-        params: { employeeCode: 'NV-0001', firstLineNo: 2 },
-      }),
-    ).toMatchObject({ line: '5', employeeCode: 'NV-0001', firstLine: '2' });
-  });
+describe('getPayrollImportState', () => {
+  const { Draft, Posted, Cancelled } = EPayrollImportStatus;
 
-  it('quotes nothing for an issue of the whole file', () => {
-    expect(composeFileIssueParams({ code: EPayrollFileIssueCode.TemplateMismatch })).toMatchObject({
-      line: '',
-      employeeCode: '',
-    });
+  it.each([
+    ['not posted yet', Draft, 16, Draft],
+    ['posted with drafts left', Posted, 2, PARTLY_POSTED],
+    ['posted as a whole', Posted, 0, Posted],
+    ['cancelled', Cancelled, 0, Cancelled],
+  ])('tells an import %s', (_case, status, draftCount, state) => {
+    expect(getPayrollImportState({ status, draftCount })).toBe(state);
   });
 });

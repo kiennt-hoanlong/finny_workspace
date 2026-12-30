@@ -24,10 +24,14 @@ export const cashFlowLinesOptions = (query: ICashFlowLineListQuery | null) =>
     queryFn: query ? async ({ signal }) => getCashFlowLines(query, signal) : skipToken,
   });
 
-/** Read afresh each time the box opens: someone may have changed or split the line meanwhile. */
+/**
+ * Read afresh each time the box opens, and forgotten with it: someone may have changed or split the
+ * line meanwhile, and the box is filled in once, from what is read first.
+ */
 export const cashFlowLineOptions = (id: string | null) =>
   queryOptions({
     queryKey: cashFlowKeys.detail(id),
     queryFn: id ? async ({ signal }) => getCashFlowLine(id, signal) : skipToken,
     staleTime: 0,
+    gcTime: 0,
   });

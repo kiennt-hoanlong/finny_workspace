@@ -1,5 +1,11 @@
 import { ECashFlowIndicatorSource } from '@finny/shared';
-import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs';
+import {
+  parseAsArrayOf,
+  parseAsBoolean,
+  parseAsInteger,
+  parseAsString,
+  parseAsStringLiteral,
+} from 'nuqs';
 
 import type {
   IAccountingOverviewPeriod,
@@ -13,8 +19,8 @@ import type { inferParserType } from 'nuqs';
  * journal feature links with, from the lock box of FIN-02 and the line "Chưa phân loại" of B03.
  */
 export const cashFlowSearchParams = {
-  /** The id of the period. Without it: the earliest open period (UC 4.14 bước 1). */
-  period: parseAsString,
+  /** The ids of the periods, `a,b`. Without any: the earliest open period (UC 4.14 bước 1). */
+  period: parseAsArrayOf(parseAsString).withDefault([]),
   /** An indicator id, or `UNCLASSIFIED`, `EXCLUDED`. */
   indicator: parseAsString,
   source: parseAsStringLiteral(Object.values(ECashFlowIndicatorSource)),
@@ -27,26 +33,25 @@ export const cashFlowSearchParams = {
 export type TCashFlowParams = inferParserType<typeof cashFlowSearchParams>;
 
 /**
- * The period on screen: the one the address names, else the earliest open one, else the newest.
- * The periods come newest first. `null` while the company has no period at all.
+ * The periods on screen, oldest first: those the address names, else the earliest open one, else the
+ * newest. The periods of the company come newest first; none is on screen while it has none.
  */
-export const resolveCashFlowPeriod = (
+export const resolveCashFlowPeriods = (
   periods: readonly IAccountingOverviewPeriod[],
-  asked: string | null,
-): TCashFlowPeriod | null => {
-  const named = periods.find((period) => period.id === asked);
-  if (named) return named;
-  const earliestOpen = periods.findLast((period) => !period.isLocked);
-  if (earliestOpen) return earliestOpen;
-  return periods.at(0) ?? null;
+  asked: readonly string[],
+): TCashFlowPeriod[] => {
+  const named = periods.filter(({ id }) => asked.includes(id));
+  if (named.length > 0) return named.toReversed();
+  const earliestOpen = periods.findLast(({ isLocked }) => !isLocked);
+  return earliestOpen ? [earliestOpen] : periods.slice(0, 1);
 };
 
 /** What route 6.1 is asked with. A filter left empty is not sent. */
 export const toCashFlowLineQuery = (
-  periodId: string,
+  periods: readonly Pick<TCashFlowPeriod, 'id'>[],
   { indicator, source, cashSource, internal, page }: TCashFlowParams,
 ): ICashFlowLineListQuery => ({
-  periodId,
+  periodId: periods.map(({ id }) => id),
   page,
   indicator: indicator ?? undefined,
   source: source ?? undefined,
@@ -54,7 +59,7 @@ export const toCashFlowLineQuery = (
   internal: internal || undefined,
 });
 
-/** Whether a filter other than the period keeps lines out: "nothing matches" rather than "none". */
+/** Whether a filter other than the periods keeps lines out: "nothing matches", not "none". */
 export const hasLineFilter = ({
   indicator,
   source,

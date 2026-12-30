@@ -2,12 +2,7 @@ import { EBooksVersion } from '@finny/shared';
 
 import { accountingOverviewFixture, trialBalanceFixture } from '@/test-utils';
 
-import {
-  BALANCE_COLUMNS,
-  formatMonthRange,
-  getBalanceTabPaths,
-  getTraceDays,
-} from './balance-trace';
+import { BALANCE_COLUMNS, getBalanceTabPaths, getTraceDays } from './balance-trace';
 
 const { range } = trialBalanceFixture;
 
@@ -30,13 +25,6 @@ describe('getTraceDays', () => {
 
     expect(getTraceDays(first, 'openingDebit')).toBeNull();
     expect(getTraceDays(first, 'closingDebit')).toEqual({ from: '2027-01-01', to: '2027-01-31' });
-  });
-});
-
-describe('the months of a range', () => {
-  it('names one month once and two months as a range', () => {
-    expect(formatMonthRange('2027-01-01', '2027-01-31')).toBe('01/2027');
-    expect(formatMonthRange('2026-12-01', '2027-01-01')).toBe('12/2026 – 01/2027');
   });
 });
 

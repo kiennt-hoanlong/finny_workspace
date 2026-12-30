@@ -6,6 +6,7 @@ import type { IAccountingLookups } from '@finny/shared';
 
 import type { TEntryFormValues } from '../../form-schemas';
 import type { IAttachmentFile } from '../pickers';
+import type { TEntryLockedField } from './general-info-card';
 import type { TEntrySaveIntent, TEntrySaving } from './use-entry-save';
 
 interface IEntryFormProps {
@@ -19,6 +20,8 @@ interface IEntryFormProps {
   saving: TEntrySaving;
   /** The files the draft already has. */
   initialFiles?: IAttachmentFile[];
+  /** Boxes kept as the draft has them. */
+  lockedFields?: readonly TEntryLockedField[];
   /** Where "Hủy" leads: the page of the draft, or the list of drafts for a new entry. */
   cancelTo?: string;
 }
@@ -32,12 +35,14 @@ export const EntryForm = ({
   defaultValues,
   saving,
   initialFiles,
+  lockedFields,
   cancelTo = JOURNAL_DRAFTS_PATH,
 }: IEntryFormProps) => (
   <JournalEntryForm<TEntrySaveIntent>
     defaultValues={defaultValues}
     initialFiles={initialFiles}
     isSaving={saving.isSaving}
+    lockedFields={lockedFields}
     lookups={lookups}
     notice={<CreateOnlyNotice />}
     onSave={saving.save}

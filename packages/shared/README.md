@@ -15,10 +15,11 @@ Kiểu dữ liệu và hằng số thuộc về "hợp đồng" giữa backend v
 | `src/general-journal-api.ts`                                                             | Thân vào, ra của Sổ Nhật ký chung, thẻ bút toán nháp và đã hủy, lịch sử thay đổi của bút toán (FIN-13 nhóm G4)                                           |
 | `src/ledger-api.ts`                                                                      | Thân vào, ra của sổ cái, bảng cân đối số phát sinh, số dư theo đối tượng (FIN-13 nhóm G5)                                                                |
 | `src/reconciliation-api.ts`                                                              | Thân vào, ra của Đối soát số dư: lượt đối soát, dòng chênh lệch, đánh dấu đã xử lý, tính lại số dư (FIN-13 nhóm G7)                                      |
-| `src/payroll-import-api.ts`                                                              | Thân vào, ra của Lương nhập bù: lần nhập, điều sai của tệp, ghi sổ, hủy (FIN-13 nhóm G8)                                                                 |
+| `src/payroll-import-api.ts`                                                              | Thân vào, ra của Lương nhập bù: tài khoản của hộp nhập, cột của tệp, lý do bỏ qua một dòng, dòng cần bổ sung, ghi sổ, hủy (FIN-13 nhóm G8)               |
 | `src/journal-entry-detail.ts`                                                            | Một bút toán như trang chi tiết đọc: kỳ, bút toán liên quan, các thao tác được phép (`EJournalEntryAction`)                                              |
 | `src/accounting-overview.ts`, `src/accounting-lookups.ts`                                | Trang Tổng hợp của nhóm Kế toán; danh mục cho ô chọn của form bút toán và ô tìm nhân viên                                                                |
 | `src/cash-flow.ts`, `src/ledger-check.ts`, `src/payroll-import.ts`, `src/misa-export.ts` | Enum của dòng tiền, đối soát và kiểm mã sổ, lương nhập bù, xuất sang MISA (FIN-13)                                                                       |
+| `src/role-conflict.ts`                                                                   | Các cặp vai trò bị chặn hoặc phải hỏi lại (FIN-01 4.9, 3b, 3c, 3d, 3g): `findRoleConflict`, máy chủ dùng lúc ghi, hộp Gán vai trò dùng lúc chọn          |
 | `src/stored-file.ts`                                                                     | `EStoredFilePurpose`: tệp trong kho được tải lên để làm gì (chứng từ bút toán, tệp lương nhập bù, tệp xuất MISA, bằng chứng đối soát)                    |
 
 ## Hai bên dùng thế nào

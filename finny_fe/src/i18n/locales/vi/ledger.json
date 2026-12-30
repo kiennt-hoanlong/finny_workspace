@@ -4,7 +4,8 @@
     "tabs": "Các bảng của trang Số dư",
     "scope": "kỳ {{period}}",
     "noPeriodTitle": "Chưa có kỳ kế toán",
-    "noPeriodHint": "Công ty chưa có kỳ kế toán nào trên Finny nên chưa có số dư để xem."
+    "noPeriodHint": "Pháp nhân chưa có kỳ kế toán nào trên Finny nên chưa có số dư để xem.",
+    "empty": "{{company}} chưa có số liệu ở kỳ đã chọn"
   },
   "action": {
     "export": "Xuất Excel",
@@ -17,6 +18,7 @@
     "inline": "{{label}}: {{value}}",
     "fromPeriod": "Từ kỳ",
     "toPeriod": "Đến kỳ",
+    "periodsOrder": "Từ kỳ phải trước hoặc bằng Đến kỳ. Hãy chọn lại",
     "currency": "Loại tiền",
     "allCurrencies": "Tất cả",
     "account": "Tài khoản",
@@ -58,8 +60,7 @@
     "noteWithZero": "Bấm số để truy vết",
     "byParty": "Xem theo đối tượng",
     "toggle": "Tài khoản {{account}}",
-    "emptyTitle": "Chưa có số liệu",
-    "emptyHint": "Không tài khoản nào có số dư hoặc số phát sinh trong kỳ đã chọn. Bật \"Hiện tài khoản không có số\" để xem mọi tài khoản."
+    "emptyHint": "Bật \"Hiện tài khoản không có số\" để xem mọi tài khoản."
   },
   "partyBalances": {
     "title": "Số dư theo đối tượng",
@@ -100,7 +101,6 @@
     "balanceUntil": "Số dư đến hết {{day}}",
     "totals": "Cộng phát sinh",
     "noLines": "Không có phát sinh trong kỳ",
-    "noMatch": "Không có dòng nào khớp với ô tìm",
     "postedCode": "{{code}} · {{description}}",
     "firstPeriod": "Kỳ đầu tiên, số dư đầu kỳ bằng 0",
     "note": {
@@ -114,10 +114,10 @@
     "tooWideTitle": "Khoảng ngày có quá nhiều dòng",
     "tooWideHint": "Sổ của khoảng ngày này có hơn {{max}} dòng. Hãy thu hẹp khoảng ngày.",
     "notFoundTitle": "Không tìm thấy tài khoản",
-    "notFoundHint": "Công ty không có tài khoản này. Hãy chọn tài khoản khác.",
+    "notFoundHint": "Pháp nhân không có tài khoản này. Hãy chọn tài khoản khác.",
     "partyNotFoundTitle": "Không tìm thấy tài khoản hoặc đối tác",
-    "partyNotFoundHint": "Công ty không có tài khoản hoặc đối tác này. Hãy chọn lại ở bộ lọc.",
+    "partyNotFoundHint": "Pháp nhân không có tài khoản hoặc đối tác này. Hãy chọn lại ở bộ lọc.",
     "cashSourceNotFoundTitle": "Không tìm thấy tài khoản hoặc nguồn tiền",
-    "cashSourceNotFoundHint": "Công ty không có tài khoản hoặc nguồn tiền này. Hãy chọn lại ở bộ lọc."
+    "cashSourceNotFoundHint": "Pháp nhân không có tài khoản hoặc nguồn tiền này. Hãy chọn lại ở bộ lọc."
   }
 }

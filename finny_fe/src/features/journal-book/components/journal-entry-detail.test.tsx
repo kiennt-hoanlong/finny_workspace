@@ -90,6 +90,31 @@ describe('JournalEntryDetail', () => {
     expect(screen.getByText('Tổng Nợ bằng tổng Có')).toBeInTheDocument();
   });
 
+  it('sits under the payroll import that made it, a way back to it (UC 4.16, 5d)', () => {
+    renderDetail({
+      ...journalEntryDetailFixture,
+      payrollImport: { id: 'pi-2025-07', salaryMonth: '2025-07' },
+    });
+
+    const crumbs = within(screen.getByRole('navigation', { name: 'Đường dẫn' }));
+    expect(crumbs.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Kế toán',
+      'Bảng lương 07/2025',
+    ]);
+    expect(crumbs.getByRole('link', { name: 'Bảng lương 07/2025' })).toHaveAttribute(
+      'href',
+      '/ledger/payroll-imports/pi-2025-07',
+    );
+  });
+
+  it('names no import above an entry of another origin', () => {
+    renderDetail(journalEntryDetailFixture);
+
+    const crumbs = within(screen.getByRole('navigation', { name: 'Đường dẫn' }));
+    expect(crumbs.getAllByRole('link')).toHaveLength(1);
+    expect(crumbs.getByText('Bút toán')).toHaveAttribute('aria-current', 'page');
+  });
+
   it('shows a posted entry as Figma 1475:262667 draws it, with its marks and cards', async () => {
     renderDetail(postedJournalEntryDetailFixture);
 

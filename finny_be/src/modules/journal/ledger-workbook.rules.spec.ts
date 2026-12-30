@@ -91,7 +91,7 @@ describe('the ledger as a file', () => {
     expect(file?.sheet).toBe('Sổ 331');
     expect(file?.data).toEqual([
       ['Sổ cái tài khoản 331 · Phải trả người bán', null, null, null, null, null, null],
-      ['Công ty', '=HYPERLINK("http://x")', null, null, null, null, null],
+      ['Pháp nhân', '=HYPERLINK("http://x")', null, null, null, null, null],
       ['Khoảng thời gian', '01/01/2027 đến 31/01/2027', null, null, null, null, null],
       ['Version', 'Version gốc', null, null, null, null, null],
       ['Tìm kiếm', '+84', null, null, null, null, null],

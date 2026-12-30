@@ -6,6 +6,7 @@ import {
   EAuditRejectionReason,
   ECompanyRole,
   ECompanyStatus,
+  EEmployeeStatus,
   IAssignRolesInput,
   isImmediateNoticeRole,
 } from '@finny/shared';
@@ -26,7 +27,7 @@ import { composeUserEntry } from '../users/user-audit';
 import { UserScopeService } from '../users/user-scope.service';
 import { UsersService } from '../users/users.service';
 import { roleRefusal } from './role-admin.errors';
-import { checkAssignment } from './role-assignment.rules';
+import { checkAssignment, listWorkingRecordRoles } from './role-assignment.rules';
 import { IRoleChangeRequest, RoleCompanyAccessService } from './role-company-access.service';
 import { composeNoticeRoleNames, findRoleNames } from './role-names';
 
@@ -125,7 +126,7 @@ export class RoleAssignmentsService {
   }
 
   /**
-   * Every rule of the save (3a to 3i), the state of the company and of the account included.
+   * Every rule of the save (3a to 3j), the state of the company and of the account included.
    * Uses only `tx`. Answers what the write needs.
    */
   private async checkIn(tx: Prisma.TransactionClient, change: IAssignment) {
@@ -184,7 +185,20 @@ export class RoleAssignmentsService {
         [resigned.resignationDate.toISOString().slice(0, 10), displayCompanyName(company)],
       );
     }
+    const needingRecord = listWorkingRecordRoles(roles);
+    if (needingRecord.length > 0 && !(await this.hasWorkingRecord(tx, subjectId))) {
+      throw roleRefusal(
+        EApiErrorCode.RoleNeedsEmployeeRecord,
+        'The account is linked to no working employee record',
+        needingRecord.map((role) => names.get(role) ?? role),
+      );
+    }
     return { company, subject, held, names };
+  }
+
+  /** At any company of the group, not only the one of the save (QT-45.1 e). */
+  private async hasWorkingRecord(tx: Prisma.TransactionClient, userId: string): Promise<boolean> {
+    return (await tx.employee.count({ where: { userId, status: EEmployeeStatus.Active } })) > 0;
   }
 
   /** Uses only `tx`: it runs inside a serializable transaction. Answers the notices to send. */

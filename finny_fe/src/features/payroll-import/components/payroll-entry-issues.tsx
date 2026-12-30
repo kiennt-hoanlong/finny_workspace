@@ -9,8 +9,6 @@ import type { IJournalIssue, TJournalIssueParam } from '@finny/shared';
 
 interface IFaultyEntry {
   entryId: string;
-  /** The employee of a draft, which has no number yet (posting); the number of an entry (cancelling). */
-  employeeCode: string | null;
   entryNumber: string | null;
   issues: IJournalIssue[];
 }
@@ -30,7 +28,6 @@ const listFaultyEntries = (issues: IJournalIssue[]): IFaultyEntry[] => {
         ? { ...known, issues: [...known.issues, issue] }
         : {
             entryId,
-            employeeCode: readText(params?.employeeCode),
             entryNumber: readText(params?.entryNumber),
             issues: [issue],
           },
@@ -40,19 +37,17 @@ const listFaultyEntries = (issues: IJournalIssue[]): IFaultyEntry[] => {
 };
 
 /**
- * The entries that kept a whole import from being posted (UC 4.16 5a) or cancelled (7a), each a
- * way to its page, where it is put right, over the sentence of each issue the journal words. An
- * issue it has no sentence for yet is left to the sentence of the dialog. Long lists scroll inside
- * the dialog.
+ * The entries that keep a whole import from being cancelled (UC 4.16, 7a), each a way to its page,
+ * where it is put right, over the sentence of each issue the journal words. An issue it has no
+ * sentence for yet is left to the sentence of the dialog. Long lists scroll inside the dialog.
  */
 export const PayrollEntryIssues = ({ issues }: { issues: IJournalIssue[] }) => {
   const { t } = useTranslation('payrollImport');
   const describe = useJournalIssueText();
-  const nameOf = ({ employeeCode, entryNumber }: IFaultyEntry): string => {
-    if (entryNumber) return t('action.issue.entry', { number: entryNumber });
-    if (employeeCode) return t('action.issue.employee', { code: employeeCode });
-    return t('action.issue.unnamed');
-  };
+  const nameOf = ({ entryNumber }: IFaultyEntry): string =>
+    entryNumber
+      ? t('action.cancel.issue.entry', { number: entryNumber })
+      : t('action.cancel.issue.unnamed');
   const sentencesOf = (entry: IFaultyEntry): string[] => [
     ...new Set(entry.issues.flatMap((issue) => describe(issue) ?? [])),
   ];

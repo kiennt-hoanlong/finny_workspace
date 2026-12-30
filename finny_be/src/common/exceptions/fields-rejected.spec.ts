@@ -1,5 +1,5 @@
 import { EApiErrorCode } from '@finny/shared';
-import { findRequiredTextErrors, requireText } from './fields-rejected';
+import { findRequiredTextErrors, limitText, requireText } from './fields-rejected';
 
 describe('findRequiredTextErrors', () => {
   it.each([undefined, '', '   '])('asks for a text left blank (%j)', (text) => {
@@ -44,6 +44,26 @@ describe('requireText', () => {
     expect(refusalOf(text)).toMatchObject({
       code: EApiErrorCode.FieldsRejected,
       fieldErrors: [{ field: 'reason', code, mentions }],
+    });
+  });
+});
+
+describe('limitText', () => {
+  it.each([null, '', 'a'.repeat(10), '😀'.repeat(10)])('answers %j as it is', (text) => {
+    expect(limitText('reason', text, 10)).toBe(text);
+  });
+
+  it('refuses a longer text at its field, and quotes the limit', () => {
+    let refusal: unknown;
+    try {
+      limitText('reason', 'a'.repeat(11), 10);
+    } catch (error) {
+      refusal = error;
+    }
+
+    expect(refusal).toMatchObject({
+      code: EApiErrorCode.FieldsRejected,
+      fieldErrors: [{ field: 'reason', code: EApiErrorCode.FieldTooLong, mentions: ['10'] }],
     });
   });
 });

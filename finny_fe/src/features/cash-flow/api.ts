@@ -26,16 +26,21 @@ const CASH_FLOW_LINES_PATH = '/cash-flow-lines';
 
 const linePath = (id: string): string => `${CASH_FLOW_LINES_PATH}/${encodeURIComponent(id)}`;
 
-/** A filter left out is not sent; "Chỉ dòng tiền nội bộ" is sent only when ticked. */
-const toQueryString = (query: ICashFlowLineListQuery): string => {
-  const params = new URLSearchParams();
-  Object.entries(query).forEach(([key, value]: [string, string | number | boolean | undefined]) => {
-    if (value !== undefined && value !== '' && value !== false) params.set(key, String(value));
-  });
+/**
+ * The key of the period is sent once for each. A filter left out is not sent; "Chỉ dòng tiền nội
+ * bộ" is sent only when ticked.
+ */
+const toQueryString = ({ periodId, ...filters }: ICashFlowLineListQuery): string => {
+  const params = new URLSearchParams(periodId.map((id) => ['periodId', id]));
+  Object.entries(filters).forEach(
+    ([key, value]: [string, string | number | boolean | undefined]) => {
+      if (value !== undefined && value !== '' && value !== false) params.set(key, String(value));
+    },
+  );
   return `?${params.toString()}`;
 };
 
-/** Route 6.1, "Dòng tiền" of one period: 50 rows a page. */
+/** Route 6.1, "Dòng tiền" of one period or more: 50 rows a page. */
 export const getCashFlowLines = async (
   query: ICashFlowLineListQuery,
   signal?: AbortSignal,

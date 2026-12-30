@@ -4,7 +4,7 @@ export interface IAssignRolesVariables {
   userId: string;
   companyId: string;
   roles: ECompanyRole[];
-  /** The caller answered "Vẫn gán" to the dual-role question (3d). */
+  /** The caller answered "Vẫn gán" to the dual-role question (3d, 3g). */
   isDualRoleConfirmed?: boolean;
 }
 
@@ -12,6 +12,8 @@ export interface IRemoveRoleVariables {
   userId: string;
   companyId: string;
   role: ECompanyRole;
+  /** The caller answered "Vẫn gỡ" to the question about a department head (G2d). */
+  isDepartmentHeadConfirmed?: boolean;
 }
 
 export interface IUpdateRoleVariables {
@@ -23,7 +25,6 @@ export interface IUpdateRoleVariables {
 export interface IRoleNotice {
   tone: 'success' | 'destructive';
   text: string;
-  detail?: string;
 }
 
 /** `module.action`: one cell of the matrix. */

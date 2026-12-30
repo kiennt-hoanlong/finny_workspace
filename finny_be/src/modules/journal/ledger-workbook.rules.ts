@@ -66,7 +66,7 @@ const momentFormat = new Intl.DateTimeFormat('en-GB', {
 
 const composeHead = (title: string, { from, to }: ILedgerRange, head: ILedgerFileHead): Row[] => [
   [headerCell(title)],
-  [headerCell('Công ty'), textCell(head.companyName)],
+  [headerCell('Pháp nhân'), textCell(head.companyName)],
   [headerCell('Khoảng thời gian'), textCell(`${formatDay(from)} đến ${formatDay(to)}`)],
   [headerCell('Version'), textCell(BOOKS_VERSION_WORDS[head.version])],
   ...head.filters.map(({ label, value }): Row => [headerCell(label), textCell(value)]),

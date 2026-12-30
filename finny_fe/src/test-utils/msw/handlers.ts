@@ -72,7 +72,9 @@ import {
   updatedContractAttachmentFixture,
 } from './journal-amend-fixtures';
 import {
+  cancelledEntriesPrintFixture,
   generalJournalPageFixture,
+  generalJournalPrintFixture,
   journalEntryListPageFixture,
   journalHistoryFixture,
   ledgerIntegrityFixture,
@@ -126,11 +128,13 @@ import {
 import {
   composePayrollImportEntryPage,
   payrollImportDetailFixtures,
+  payrollImportErrorRowsFixture,
   payrollImportFileFixture,
   payrollImportFixture,
   payrollImportPageFixture,
   payrollImportTemplateFixture,
   toCancelledPayrollImport,
+  toPayrollImport,
   toPostedPayrollImport,
 } from './payroll-import-fixtures';
 import {
@@ -514,6 +518,12 @@ export const handlers = [
     answerPayrollImport(params.id, composePayrollImportEntryPage),
   ),
   http.get('*/payroll-imports/:id/file', () => new HttpResponse(payrollImportFileFixture, XLSX)),
+  http.post('*/payroll-imports/:id/error-rows', () =>
+    HttpResponse.json(payrollImportErrorRowsFixture),
+  ),
+  http.post<{ id: string }>('*/payroll-imports/:id/entries/:entryId/dismiss-mark', ({ params }) =>
+    answerPayrollImport(params.id, toPayrollImport),
+  ),
   // The commands answer with the import of the path, in the state each one leads to.
   http.post<{ id: string }>('*/payroll-imports/:id/post', ({ params }) =>
     answerPayrollImport(params.id, toPostedPayrollImport),
@@ -601,7 +611,11 @@ export const handlers = [
     const isMisa = new URL(request.url).searchParams.get('version') === EBooksVersion.Misa;
     return HttpResponse.json(isMisa ? misaGeneralJournalPageFixture : generalJournalPageFixture);
   }),
+  http.post('*/general-journal/prints', () => HttpResponse.json(generalJournalPrintFixture)),
   http.get('*/journal-entries', () => HttpResponse.json(journalEntryListPageFixture)),
+  http.post('*/journal-entries/cancelled-prints', () =>
+    HttpResponse.json(cancelledEntriesPrintFixture),
+  ),
   http.get('*/journal-entries/:id/history', () => HttpResponse.json(journalHistoryFixture)),
   http.get('*/misa-exports/new-partners', () => HttpResponse.json(misaNewPartnersFixture)),
   http.post('*/misa-exports/check', () => HttpResponse.json(misaExportCheckFixture)),

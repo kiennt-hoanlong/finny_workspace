@@ -107,6 +107,35 @@ describe('EditEntryForm', () => {
     expect(await screen.findByText('Đã lưu bút toán nháp')).toBeInTheDocument();
   });
 
+  it('keeps the date and the type of a draft made by a payroll import (UC 4.16 bước 5)', async () => {
+    const { sent } = renderDraft({
+      ...journalEntryDetailFixture,
+      payrollImport: { id: 'pi-2025-07', salaryMonth: '2025-07' },
+    });
+
+    expect(await screen.findByRole('textbox', { name: 'Ngày hạch toán' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Loại chứng từ' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Ngày chứng từ' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'Số chứng từ' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'Diễn giải' })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    // Both are sent as the draft has them: the server compares.
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      postingDate: journalEntryDetailFixture.postingDate,
+      documentTypeId: journalEntryDetailFixture.documentType?.id,
+    });
+  });
+
+  it('leaves both open on a draft made by hand', async () => {
+    renderDraft();
+
+    expect(await screen.findByRole('textbox', { name: 'Ngày hạch toán' })).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: 'Loại chứng từ' })).toBeEnabled();
+  });
+
   it('leads to the entry it saved and posted, though it reads it posted before the save is done', async () => {
     const { router } = renderDraft();
     let read = journalEntryDetailFixture;
@@ -295,6 +324,37 @@ describe('EditEntryForm', () => {
         'Không kết nối được tới Finny. Dữ liệu chưa được lưu. Hãy kiểm tra mạng rồi bấm Lưu lại',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('saves what was typed after a save whose answer never came (FIN-01 mục 6 dòng 7)', async () => {
+    const { sent, router } = renderDraft();
+    const { version, description } = journalEntryDetailFixture;
+    server.use(
+      http.put('*/journal-entries/:id', async ({ request }) => {
+        const input = (await request.json()) as IUpdateJournalEntryInput;
+        sent.push(input);
+        // The first one is carried out, and the draft leaves the version the form was filled from.
+        if (sent.length === 1) return HttpResponse.error();
+        if (input.version === version && input.description !== description)
+          return refuseChanged('');
+        const entry = { ...savedJournalEntryFixture.entry, version: version + 1 };
+        return HttpResponse.json({ ...savedJournalEntryFixture, entry });
+      }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Lưu nháp' }));
+    expect(await screen.findByText(/^Không kết nối được tới Finny/)).toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Diễn giải' }), ' và 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    expect(await screen.findByText('Đã lưu bút toán nháp')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(
+      `/ledger/entries/${savedJournalEntryFixture.entry.id}`,
+    );
+    expect(sent.at(-1)).toMatchObject({
+      version: version + 1,
+      description: `${description} và 2`,
+    });
   });
 
   it('keeps the form when reading the draft again fails', async () => {

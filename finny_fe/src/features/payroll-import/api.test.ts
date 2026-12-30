@@ -1,7 +1,11 @@
 import {
   EApiErrorCode,
   EPayrollFileIssueCode,
+  EPayrollImportAccount,
+  EPayrollImportSkipReason,
+  EPayrollImportStatus,
   IDEMPOTENCY_KEY_HEADER,
+  PAYROLL_IMPORT_ACCOUNTS,
   PAYROLL_IMPORT_FILE_FIELD,
   PAYROLL_IMPORT_MONTH_FIELD,
 } from '@finny/shared';
@@ -12,10 +16,11 @@ import {
   cancelledPayrollImportFixture,
   maskedPayrollImportDetailFixture,
   maskedPayrollImportEntryPageFixture,
-  payrollFileIssueFixtures,
-  payrollFileTemplateIssueFixtures,
+  payrollAccountIdFixtures,
+  payrollFileIssueFixture,
   payrollImportDraftDetailFixture,
   payrollImportEntryPageFixture,
+  payrollImportErrorRowsFixture,
   payrollImportFileFixture,
   payrollImportFixture,
   payrollImportPageFixture,
@@ -30,23 +35,35 @@ import {
   cancelPayrollImport,
   createPayrollImport,
   deletePayrollImport,
+  dismissPayrollImportMark,
   downloadPayrollImportFile,
   downloadPayrollImportTemplate,
   getPayrollImportById,
   getPayrollImportEntries,
+  getPayrollImportErrorRows,
   getPayrollImports,
   postPayrollImport,
 } from './api';
 import {
   readCatchUpRange,
-  readMonthTakenImportId,
-  readPayrollFileIssues,
+  readPayrollAccountErrors,
+  readPayrollFileIssue,
   readPayrollImportEntryIssues,
+  readPayrollImportRemoval,
 } from './issues';
+
+import type { ICreatePayrollImportVariables } from './types';
 
 const { id } = payrollImportDraftDetailFixture;
 const postedId = payrollImportPostedDetailFixture.id;
 const refusals = payrollImportRefusalFixtures;
+
+const upload: ICreatePayrollImportVariables = {
+  idempotencyKey: 'key-1',
+  salaryMonth: '2026-09',
+  file: new File(['PK'], 'bang-luong-09-2026.xlsx'),
+  accounts: { ...payrollAccountIdFixtures, [EPayrollImportAccount.SocialInsurance]: 'acc-33831' },
+};
 
 /** Every request to the imports, as the backend would receive it. */
 const recordRequests = () => {
@@ -118,7 +135,21 @@ describe('payroll import API', () => {
     expect(cancelled).toEqual(cancelledPayrollImportFixture);
   });
 
-  it('sends the month and the file as a form, under the key of the upload', async () => {
+  it('reads the rows left out of the file, and takes the mark off a draft', async () => {
+    const requests = recordRequests();
+
+    const errorRows = await getPayrollImportErrorRows(id);
+    const dismissed = await dismissPayrollImportMark({ importId: id, entryId: 'je-1' });
+
+    expect(requests).toEqual([
+      { method: 'POST', path: `/payroll-imports/${id}/error-rows`, body: null },
+      { method: 'POST', path: `/payroll-imports/${id}/entries/je-1/dismiss-mark`, body: null },
+    ]);
+    expect(errorRows).toEqual(payrollImportErrorRowsFixture);
+    expect(dismissed).toEqual(payrollImportFixture);
+  });
+
+  it('sends the month, the eight accounts and the file as a form, under the key of the upload', async () => {
     const sent = { type: '', key: '', body: '' };
     server.use(
       http.post('*/payroll-imports', async ({ request }) => {
@@ -129,15 +160,14 @@ describe('payroll import API', () => {
       }),
     );
 
-    const created = await createPayrollImport({
-      idempotencyKey: 'key-1',
-      salaryMonth: '2026-09',
-      file: new File(['PK'], 'bang-luong-09-2026.xlsx'),
-    });
+    const created = await createPayrollImport(upload);
 
     expect(sent.type).toMatch(/^multipart\/form-data; ?boundary=/);
     expect(sent.key).toBe('key-1');
     expect(sent.body).toMatch(new RegExp(`name="${PAYROLL_IMPORT_MONTH_FIELD}"\\s+2026-09\\s`));
+    PAYROLL_IMPORT_ACCOUNTS.forEach((box) => {
+      expect(sent.body).toMatch(new RegExp(`name="${box}"\\s+${upload.accounts[box]}\\s`));
+    });
     expect(sent.body).toContain(`name="${PAYROLL_IMPORT_FILE_FIELD}"; filename=`);
     expect(created).toEqual(payrollImportFixture);
   });
@@ -167,12 +197,18 @@ describe('payroll import API', () => {
     const detail = await getPayrollImportById(id);
     const { items } = await getPayrollImportEntries(id, {});
 
-    expect(detail).toMatchObject({ totalAmount: null, columnTotals: null, payrollMasked: true });
+    expect(detail).toMatchObject({
+      totalAmount: null,
+      columnTotals: null,
+      entryTotals: null,
+      payrollMasked: true,
+    });
     expect(detail.skipped).toEqual(payrollImportDraftDetailFixture.skipped);
     expect(items).toHaveLength(16);
     expect(items[0]).toMatchObject({
       employee: null,
-      description: null,
+      description: 'Lương tháng 09/2026',
+      amounts: null,
       totalAmount: null,
       payrollMasked: true,
     });
@@ -193,36 +229,113 @@ describe('payroll import API', () => {
   });
 });
 
+/** The web is deployed first at times: it then reads the backend of the release before. */
+describe('payroll import API in front of the backend of the release before', () => {
+  /** An answer without the fields that backend does not send. */
+  const without = (answer: object, ...fields: string[]): Record<string, unknown> =>
+    Object.fromEntries(Object.entries(answer).filter(([field]) => !fields.includes(field)));
+
+  const answer = (path: string, body: Record<string, unknown>): void =>
+    server.use(http.all(path, () => HttpResponse.json(body)));
+
+  it('counts every employee as an entry, and as a draft until the import is posted', async () => {
+    const [draft, posted] = payrollImportPageFixture.items;
+    const items = [draft, posted].map((item) => without(item ?? {}, 'entryCount', 'draftCount'));
+    answer('*/payroll-imports', { ...payrollImportPageFixture, items });
+
+    const page = await getPayrollImports({});
+
+    expect(page.items).toMatchObject([
+      { status: EPayrollImportStatus.Draft, entryCount: 16, draftCount: 16 },
+      { status: EPayrollImportStatus.Posted, entryCount: 18, draftCount: 0 },
+    ]);
+  });
+
+  it('reads an import that has one reason a row, no mark and no total of its entries', async () => {
+    const [skipped] = payrollImportDraftDetailFixture.skipped;
+    const reason = EPayrollImportSkipReason.EmployeeNotFound;
+    const newFields = ['entryCount', 'draftCount', 'entryTotals', 'marks'];
+    answer('*/payroll-imports/:id', {
+      ...without(payrollImportDraftDetailFixture, ...newFields),
+      skipped: [{ ...without(skipped ?? {}, 'reasons'), reason }],
+    });
+
+    await expect(getPayrollImportById(id)).resolves.toEqual({
+      ...payrollImportDraftDetailFixture,
+      entryTotals: null,
+      skipped: [{ ...skipped, reasons: [{ code: reason }] }],
+    });
+  });
+
+  it('reads the entries without the row and the amounts of their employee', async () => {
+    const { items, meta } = payrollImportEntryPageFixture;
+    answer('*/payroll-imports/:id/entries', {
+      items: items.map((item) => without(item, 'lineNo', 'amounts')),
+      meta,
+    });
+
+    const page = await getPayrollImportEntries(id, {});
+
+    expect(page.items).toEqual(items.map((item) => ({ ...item, lineNo: null, amounts: null })));
+  });
+
+  it('takes a posting and a cancellation for the whole import', async () => {
+    const { payrollImport, entryNumbers } = postedPayrollImportFixture;
+    answer('*/payroll-imports/:id/post', {
+      payrollImport: without(payrollImport, 'entryCount', 'draftCount'),
+      entryNumbers,
+    });
+    answer(
+      '*/payroll-imports/:id/cancel',
+      without(cancelledPayrollImportFixture, 'entryCount', 'draftCount', 'cancelledCount'),
+    );
+
+    const posted = await postPayrollImport({ id, version: 1 });
+    const cancelled = await cancelPayrollImport({ id: postedId, version: 2, reason: 'Nhầm tệp' });
+
+    expect(posted).toEqual({ ...postedPayrollImportFixture, documentNumbers: null });
+    expect(cancelled).toEqual(cancelledPayrollImportFixture);
+  });
+});
+
 describe('what a refusal of a payroll import says', () => {
-  it('lists everything wrong with the file from the refusal, all at once', async () => {
+  it('says what keeps the file from being read as the template', async () => {
     const { status, body } = refusals.fileInvalid;
     server.use(http.post('*/payroll-imports', () => HttpResponse.json(body, { status })));
-    const upload = {
-      idempotencyKey: 'key-1',
-      salaryMonth: '2026-09',
-      file: new File([], 'a.xlsx'),
-    };
 
     const error = await createPayrollImport(upload).catch((reason: unknown) => reason);
 
-    expect(readPayrollFileIssues(error)).toEqual(payrollFileIssueFixtures);
+    expect(readPayrollFileIssue(error)).toEqual(payrollFileIssueFixture);
   });
 
-  it('reads an issue of the whole file as one without a row', () => {
-    const issues = readPayrollFileIssues(toError(refusals.templateMismatch));
+  it('passes over an issue it does not know, and says nothing when it knows none', () => {
+    const unknown = { code: 'FROM_A_NEWER_BACKEND', params: {} };
+    const toRefusal = (details: unknown[]): ApiError =>
+      toError({ status: 422, body: { code: EApiErrorCode.PayrollImportFileInvalid, details } });
 
-    expect(issues).toEqual(payrollFileTemplateIssueFixtures);
-    expect(issues[0]?.lineNo).toBeUndefined();
+    expect(readPayrollFileIssue(toRefusal([unknown, payrollFileIssueFixture]))).toEqual({
+      code: EPayrollFileIssueCode.ColumnsMissing,
+      params: { columns: ['Mã nhân viên', 'Thực lĩnh'] },
+    });
+    expect(readPayrollFileIssue(toRefusal([unknown]))).toBeNull();
   });
 
-  it('leaves out an issue it does not know, and keeps the others', () => {
-    const details = [{ code: 'FROM_A_NEWER_BACKEND', lineNo: 1 }, ...payrollFileIssueFixtures];
-    const error = toError({ status: 422, body: { ...refusals.fileInvalid.body, details } });
+  it('gives the refused boxes in the order of the form, whatever the order they came in', () => {
+    const { status, body } = refusals.accountsRefused;
+    const error = toError({
+      status,
+      body: { ...body, fieldErrors: [...body.fieldErrors].reverse() },
+    });
 
-    const codes = readPayrollFileIssues(error).map(({ code }) => code);
+    expect(readPayrollAccountErrors(error)).toEqual(body.fieldErrors);
+  });
 
-    expect(codes).toHaveLength(payrollFileIssueFixtures.length);
-    expect(codes).toContain(EPayrollFileIssueCode.NetPayMismatch);
+  it('says whose deletion it was, and of which month', () => {
+    const [salaryMonth, ...mentions] = refusals.removed.body.mentions;
+
+    expect(readPayrollImportRemoval(toError(refusals.removed))).toEqual({ salaryMonth, mentions });
+    const body = { code: EApiErrorCode.PayrollImportRemoved, mentions: [] };
+    expect(readPayrollImportRemoval(toError({ status: 409, body }))).toBeNull();
   });
 
   it.each([
@@ -235,8 +348,7 @@ describe('what a refusal of a payroll import says', () => {
     expect(issues.every(({ entryId, params }) => entryId && params?.[name])).toBe(true);
   });
 
-  it('says which import holds the month, and which range a month is out of', () => {
-    expect(readMonthTakenImportId(toError(refusals.monthTaken))).toBe(postedId);
+  it('says which range a month is out of', () => {
     expect(readCatchUpRange(toError(refusals.monthOutOfRange))).toEqual({
       from: '2025-07-01',
       to: '2026-12-31',
@@ -253,9 +365,10 @@ describe('what a refusal of a payroll import says', () => {
     ['another refusal', toError(refusals.stale)],
     ['a failure that is not a refusal', new TypeError('Failed to fetch')],
   ])('says nothing of %s', (_case, error) => {
-    expect(readPayrollFileIssues(error)).toEqual([]);
+    expect(readPayrollFileIssue(error)).toBeNull();
+    expect(readPayrollAccountErrors(error)).toEqual([]);
     expect(readPayrollImportEntryIssues(error)).toEqual([]);
-    expect(readMonthTakenImportId(error)).toBeNull();
+    expect(readPayrollImportRemoval(error)).toBeNull();
     expect(readCatchUpRange(error)).toBeNull();
   });
 });

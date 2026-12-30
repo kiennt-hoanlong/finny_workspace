@@ -27,6 +27,7 @@ const check = (overrides: Partial<IActionCheck>): IActionCheck => ({
   kind: EJournalEntryKind.Normal,
   origin: EJournalEntryOrigin.Manual,
   held: ACCOUNTANT,
+  isMasked: false,
   companyIsActive: true,
   periodIsLocked: false,
   hasOwnCashFlowLines: false,
@@ -48,15 +49,29 @@ describe('composeAllowedActions (UC 4.7)', () => {
     expect(composeAllowedActions(check({ held: [] }))).toEqual([]);
   });
 
-  it('keeps a draft of a payroll import with its import, and does not post on a locked period', () => {
-    expect(composeAllowedActions(check({ origin: EJournalEntryOrigin.PayrollImport }))).toEqual([
-      EditDraft,
-    ]);
+  it('does not post on a locked period', () => {
     expect(composeAllowedActions(check({ periodIsLocked: true }))).toEqual([
       Duplicate,
       EditDraft,
       DeleteDraft,
     ]);
+  });
+
+  it('offers a draft of a payroll import what it offers any other (UC 4.16, 5d)', () => {
+    expect(composeAllowedActions(check({ origin: EJournalEntryOrigin.PayrollImport }))).toEqual([
+      Duplicate,
+      EditDraft,
+      DeleteDraft,
+      Post,
+    ]);
+  });
+
+  it('copies no pay for who may not see it (QT-59 d)', () => {
+    const masked = { origin: EJournalEntryOrigin.PayrollImport, isMasked: true };
+    expect(composeAllowedActions(check(masked))).toEqual([EditDraft, DeleteDraft, Post]);
+    expect(
+      composeAllowedActions(check({ ...masked, status: EJournalEntryStatus.Cancelled })),
+    ).toEqual([Print]);
   });
 
   it('offers a posted entry of an open period everything after posting', () => {

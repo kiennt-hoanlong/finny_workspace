@@ -26,7 +26,7 @@ interface ICashFlowTableProps {
 }
 
 /**
- * The table of the card "Dòng tiền kỳ …" (Figma 743:75624). The last column has no heading in the
+ * The table of the card "Dòng tiền kỳ …" (Figma 1709:199488). The last column has no heading in the
  * design: screen readers still name it (chốt 6b L1).
  */
 export const CashFlowTable = ({ lines, selection, onEdit }: ICashFlowTableProps) => {

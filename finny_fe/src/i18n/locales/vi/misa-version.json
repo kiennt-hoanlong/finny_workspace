@@ -5,7 +5,7 @@
     "takeOriginal": "Lấy theo version gốc"
   },
   "detail": {
-    "subtitle": "Công ty: {{company}} · Version MISA"
+    "subtitle": "Pháp nhân: {{company}} · Version MISA"
   },
   "done": {
     "edited": "Đã sửa bút toán {{entryNumber}} ở version MISA",

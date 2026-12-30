@@ -62,8 +62,9 @@ export class CashFlowLinesController {
   ) {}
 
   /**
-   * 6.1: one period, 50 rows a page. `meta.unclassified` (what the whole period still has to
-   * classify) is not in the Swagger schema of the page: the envelope documents the plain meta.
+   * 6.1: one period or more, 50 rows a page. `meta.unclassified` and `meta.unclassifiedByPeriod`
+   * (what the periods still have to classify) are not in the Swagger schema of the page: the
+   * envelope documents the plain meta.
    */
   @ApiEnvelope(CashFlowLineViewResponseDto, { paginated: true })
   @RequireAccountingPermission(Fin13, EPermissionAction.View)

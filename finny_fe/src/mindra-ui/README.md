@@ -150,6 +150,7 @@ of the values chosen and `onValueChange` is told the next one, always in the ord
   press outside close it.
 - The field is as wide as its container and names every option chosen, on as many lines as that takes; the
   other props and `ref` go to the field, a `<button>`: with react-hook-form use a `Controller`.
+- `summary` is what the field says in place of those names, e.g. `12/2026 – 02/2027` for three months.
 - A value no option has is not shown and the next choice drops it: keep an option for what must stay.
 
 ## Dates

@@ -13,8 +13,10 @@ import { z } from 'zod';
 import { codedRefSchema, paginatedSchema, paginationMetaSchema, userRefSchema } from '@/lib';
 
 import type {
+  ICancelledEntriesPrint,
   IGeneralJournalLine,
   IGeneralJournalMeta,
+  IGeneralJournalPrint,
   IJournalEntryListItem,
   IJournalHistoryEntry,
   ILedgerIntegrity,
@@ -87,6 +89,54 @@ export const journalEntryListPageSchema = paginatedSchema(
     payrollMasked: z.boolean(),
   }) satisfies z.ZodType<IJournalEntryListItem>,
 );
+
+const bookPrintHeadShape = {
+  companyName: z.string(),
+  printedBy: z.string(),
+  printedAt: momentSchema,
+};
+
+/** `POST /general-journal/prints`. */
+export const generalJournalPrintSchema = z.object({
+  ...bookPrintHeadShape,
+  range: z.object({ from: calendarDaySchema, to: calendarDaySchema }),
+  hasOpenPeriod: z.boolean(),
+  lines: z.array(
+    z.object({
+      entryId: z.string(),
+      entryNumber: z.string(),
+      lineNo: z.number(),
+      postingDate: calendarDaySchema,
+      documentNumber: z.string(),
+      description: z.string().nullable(),
+      accountCode: z.string(),
+      debit: z.number(),
+      credit: z.number(),
+    }),
+  ),
+  totalDebit: z.number(),
+  totalCredit: z.number(),
+}) satisfies z.ZodType<IGeneralJournalPrint>;
+
+/** `POST /journal-entries/cancelled-prints`. */
+export const cancelledEntriesPrintSchema = z.object({
+  ...bookPrintHeadShape,
+  fiscalYear: z.number(),
+  entries: z.array(
+    z.object({
+      id: z.string(),
+      entryNumber: z.string().nullable(),
+      postingDate: calendarDaySchema,
+      documentTypeName: z.string().nullable(),
+      documentNumber: z.string().nullable(),
+      description: z.string().nullable(),
+      totalAmount: z.number(),
+      cancelledBy: userRefSchema.nullable(),
+      cancelledAt: momentSchema.nullable(),
+      cancelReason: z.string().nullable(),
+    }),
+  ),
+}) satisfies z.ZodType<ICancelledEntriesPrint>;
 
 /** `GET /journal-entries/:id/history`: the milestones of one entry, newest first. */
 export const journalHistorySchema = z.array(

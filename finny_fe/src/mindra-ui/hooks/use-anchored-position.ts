@@ -16,12 +16,13 @@ interface IAnchoredPositionOptions {
   align: TPopupAlign;
 }
 
+/** Puts the popup next to its anchor, and returns the box of the anchor it was placed by. */
 const placePopup = (
   anchor: HTMLElement,
   popup: HTMLElement,
   side: TPopupSide,
   align: TPopupAlign,
-) => {
+): DOMRect => {
   const anchorBox = anchor.getBoundingClientRect();
   // Set first: the panel's min-width depends on it, so the measured width is the final one.
   popup.style.setProperty('--popup-anchor-width', `${anchorBox.width}px`);
@@ -39,6 +40,7 @@ const placePopup = (
   popup.style.setProperty('top', `${position.top - gap}px`);
   popup.style.setProperty('left', `${position.left}px`);
   popup.setAttribute('data-side', position.side);
+  return anchorBox;
 };
 
 /**
@@ -56,12 +58,22 @@ const realignPopup = (anchor: HTMLElement, popup: HTMLElement, align: TPopupAlig
   popup.style.setProperty('left', `${left}px`);
 };
 
+/** What holds `element`: each grows with what is in it, so with what pushes `element` along. */
+const ancestorsOf = (element: Element): Element[] => {
+  const parent = element.parentElement;
+  return parent ? [parent, ...ancestorsOf(parent)] : [];
+};
+
+const isSameBox = (a: DOMRect, b: DOMRect): boolean =>
+  a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height;
+
 /**
  * Keeps an open `position: fixed` popup next to its anchor, so no scrolling or clipping
  * container (grid, sidebar, dialog body) can cut it. Writes the position straight to the
- * popup's style before paint and again on every scroll and resize and when the anchor changes
- * size (a MultiSelect naming its choices on one more line), and lines it up again along the row
- * when its own size changes; nothing re-renders.
+ * popup's style before paint, and again on every scroll and resize, when the anchor changes
+ * size (a MultiSelect naming its choices on one more line) and when something above pushes it
+ * down (a callout that a choice of the MultiSelect brings). Lines the popup up again along the
+ * row when its own size changes; nothing re-renders.
  */
 export const useAnchoredPosition = ({
   isOpen,
@@ -74,20 +86,23 @@ export const useAnchoredPosition = ({
     const anchor = anchorRef.current;
     const popup = popupRef.current;
     if (!isOpen || !anchor || !popup) return undefined;
-    const update = () => placePopup(anchor, popup, side, align);
-    update();
+    const place = () => placePopup(anchor, popup, side, align);
+    let placedBy = place();
+    const update = () => {
+      placedBy = place();
+    };
     window.addEventListener('scroll', update, true);
     window.addEventListener('resize', update);
     // Without a ResizeObserver (jsdom, old browsers) the popup keeps the place it opened at.
     const resizeObserver =
       typeof ResizeObserver === 'function'
-        ? new ResizeObserver((entries) => {
-            if (entries.some((entry) => entry.target === anchor)) update();
-            else realignPopup(anchor, popup, align);
+        ? new ResizeObserver(() => {
+            const isInPlace = isSameBox(placedBy, anchor.getBoundingClientRect());
+            if (isInPlace) realignPopup(anchor, popup, align);
+            else update();
           })
         : undefined;
-    resizeObserver?.observe(popup);
-    resizeObserver?.observe(anchor);
+    [popup, anchor, ...ancestorsOf(anchor)].forEach((element) => resizeObserver?.observe(element));
     return () => {
       window.removeEventListener('scroll', update, true);
       window.removeEventListener('resize', update);

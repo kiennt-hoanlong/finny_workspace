@@ -14,6 +14,7 @@ import { fromDateColumn } from '../../database/date-column';
 import {
   canEditCashFlowLine,
   composeAssignmentBasis,
+  isInternalPartner,
   isPayrollEntry,
   readCashFlowSources,
 } from './cash-flow-line.rules';
@@ -162,8 +163,8 @@ export const toCashFlowLineView = (
     classification: row.classification,
     indicator: toNullableCodedRef(row.indicator),
     source: row.source,
-    // QT-78 h, Bảng 4.14 row 9: worked out when read, the partner may be tied to a company later.
-    isInternal: row.contraPartner !== null && row.contraPartner.internalCompanyId !== null,
+    // Bảng 4.14 row 9.
+    isInternal: isInternalPartner(row.contraPartner),
     period: toCashFlowPeriod(entry.period),
     canEdit: canEditCashFlowLine({
       status: entry.status,

@@ -61,8 +61,15 @@ export const isChoiceComplete = ({ classification, indicatorId }: ICashFlowIndic
   (classification === ECashFlowClassification.Classified) === (indicatorId !== null);
 
 /**
- * One part merged into a cash line, as `cash_flow_lines.sources` keeps it (data-design 3.6). The
- * cash lines of a reversal have those of its original, with the numbers of the lines there.
+ * QT-78 h "Nội bộ": the partner is a company of the group (FIN-03). By its mark of now, which is not
+ * kept with the cash line: the partner may be tied to a company, or untied, at any time.
+ */
+export const isInternalPartner = (partner: { internalCompanyId: string | null } | null): boolean =>
+  partner !== null && partner.internalCompanyId !== null;
+
+/**
+ * One part merged into a cash line, as `cash_flow_lines.sources` keeps it (data-design 3.6), with
+ * the numbers the lines of its entry had then.
  */
 const cashFlowSourceSchema = z.object({
   /** Missing from the lines saved before a reversal was told by it which lines it turns around. */
@@ -74,6 +81,11 @@ const cashFlowSourceSchema = z.object({
   mappingLabel: z.string().nullable(),
   /** Missing from the lines saved before the rule on exchange differences. */
   isByCurrencyRule: z.boolean().default(false),
+  /**
+   * In a reversal amended since: `origin` of the group of its original the money is of, '' for money
+   * of its own. `null`: its lines have the numbers they have there.
+   */
+  origin: z.string().nullable().default(null),
 });
 
 export type TCashFlowSource = z.infer<typeof cashFlowSourceSchema>;
@@ -81,6 +93,28 @@ export type TCashFlowSource = z.infer<typeof cashFlowSourceSchema>;
 /** The JSON column read back as written by `JournalCashFlowService.rebuild`. */
 export const readCashFlowSources = (value: unknown): TCashFlowSource[] =>
   z.array(cashFlowSourceSchema).parse(value);
+
+/** Why the system put a part where it did: what `composeAssignmentBasis` tells. */
+const reasonOf = ({ mappingRowId, mappingLabel, isByCurrencyRule }: TCashFlowSource) => ({
+  mappingRowId,
+  mappingLabel,
+  isByCurrencyRule,
+});
+
+/**
+ * The sources of money of a reversal that goes where a group of its original went: the lines are its
+ * own, the reasons those of that group.
+ */
+export const composeTurnedSources = (
+  own: readonly TCashFlowSource[],
+  { origin, sources }: { origin: string; sources: readonly TCashFlowSource[] },
+): TCashFlowSource[] =>
+  own.map((source) => {
+    const turned = sources.find(
+      ({ contraAccountId }) => contraAccountId === source.contraAccountId,
+    );
+    return { ...source, ...reasonOf(turned ?? source), origin };
+  });
 
 /**
  * Chốt 6b A4: why the system gave the line its first indicator. A row of the FIN-02 mapping that

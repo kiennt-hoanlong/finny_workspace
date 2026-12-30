@@ -5,8 +5,7 @@ import {
   EHardLock,
   EPermissionAction,
   ERoleOptionBlock,
-  isImmediateNoticeRole,
-  LOGIN_PASSWORD_MAX_LENGTH,
+  ROLE_CONFLICT_CODES,
   ROLE_DESCRIPTION_MAX_LENGTH,
   ROLE_NAME_MAX_LENGTH,
 } from '@finny/shared';
@@ -16,6 +15,7 @@ import type {
   IAssignedRole,
   ICompanyRoles,
   IRoleCellChange,
+  IRoleConflict,
   IRoleMatrix,
   IRoleMatrixCell,
   IRoleMatrixPage,
@@ -35,10 +35,17 @@ const assignedRoleSchema = z.object({
   canRemove: z.boolean(),
 }) satisfies z.ZodType<IAssignedRole>;
 
+const roleConflictSchema = z.object({
+  code: z.enum(ROLE_CONFLICT_CODES),
+  roles: z.array(z.enum(ECompanyRole)),
+}) satisfies z.ZodType<IRoleConflict>;
+
 const roleOptionSchema = z.object({
   role: z.enum(ECompanyRole),
   name: z.string(),
   block: z.enum(ERoleOptionBlock).nullable(),
+  // The backend released before this field leaves it out: the save still answers with the conflict.
+  conflict: roleConflictSchema.nullable().default(null),
 }) satisfies z.ZodType<IRoleOption>;
 
 export const companyRolesListSchema = z.array(
@@ -95,18 +102,8 @@ export const roleMatrixSavedSchema = z.object({
   switchedOffCount: z.number(),
 }) satisfies z.ZodType<IRoleMatrixSaved>;
 
-/**
- * The "Gán vai trò" dialog: at least one role (E15), and the caller's password when one of them
- * is told to the directors at once (QT-03b).
- */
-export const assignRolesFormSchema = z
-  .object({
-    roles: z.array(z.enum(ECompanyRole)).min(1),
-    password: z.string().max(LOGIN_PASSWORD_MAX_LENGTH),
-  })
-  .refine(({ roles, password }) => password !== '' || !roles.some(isImmediateNoticeRole), {
-    path: ['password'],
-  });
+/** The "Gán vai trò" dialog: at least one role (E15). */
+export const assignRolesFormSchema = z.object({ roles: z.array(z.enum(ECompanyRole)).min(1) });
 
 export type TAssignRolesForm = z.infer<typeof assignRolesFormSchema>;
 

@@ -151,9 +151,19 @@ export const maskPayrollLines = <TLine extends IMaskableLine>(
   return [...rows.values()];
 };
 
-/** The description of an entry of a payroll import names its employee: "Lương tháng 07/2025 NV012". */
+/** What the import itself writes: "Lương tháng 07/2025". It says nothing of who is paid. */
+export const NAMELESS_PAYROLL_DESCRIPTION = /^Lương tháng (0[1-9]|1[0-2])\/\d{4}$/;
+
+/**
+ * The description of an entry of a payroll import may name its employee: one made before v0.4.0
+ * does, "Lương tháng 07/2025 NV012", and so may one somebody typed over since.
+ */
 export const maskEntryDescription = (
   { origin, description }: { origin: EJournalEntryOrigin; description: string },
   options: Pick<IMaskOptions, 'canSeePayroll'>,
 ): string | null =>
-  origin === EJournalEntryOrigin.PayrollImport && !options.canSeePayroll ? null : description;
+  origin === EJournalEntryOrigin.PayrollImport &&
+  !options.canSeePayroll &&
+  !NAMELESS_PAYROLL_DESCRIPTION.test(description)
+    ? null
+    : description;

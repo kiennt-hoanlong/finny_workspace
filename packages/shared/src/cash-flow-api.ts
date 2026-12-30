@@ -1,7 +1,7 @@
 /**
- * FIN-13 UC 4.14: what the routes of "Dòng tiền" take and answer: the cash lines of a period, one
- * line with its group, and the three ways to change an indicator (QT-79). Amounts are whole dong;
- * a day is `YYYY-MM-DD`, a moment an ISO 8601 string. The list is paged by 50 rows.
+ * FIN-13 UC 4.14: what the routes of "Dòng tiền" take and answer: the cash lines of one period or
+ * more, one line with its group, and the three ways to change an indicator (QT-79). Amounts are
+ * whole dong; a day is `YYYY-MM-DD`, a moment an ISO 8601 string. The list is paged by 50 rows.
  *
  * Only the cash lines of an entry posted or reversed, of an open period, can change; a reversal
  * follows its original and is never changed itself (M-18). The indicator chosen is a detail line
@@ -21,6 +21,9 @@ import type { IUserRef } from './user';
 
 /** The rows of one page of route 6.1. */
 export const CASH_FLOW_LINES_PAGE_SIZE = 50;
+
+/** The periods one list takes: ten years of months, an address any proxy lets through. */
+export const CASH_FLOW_PERIODS_MAX = 120;
 
 /** DB `cash_flow_lines.editReason`: the longest "Lý do" of a change. Not required (G6 mục 8). */
 export const CASH_FLOW_REASON_MAX_LENGTH = 255;
@@ -52,9 +55,10 @@ export const CASH_FLOW_INDICATOR_FILTERS = [
   ECashFlowClassification.Excluded,
 ] as const;
 
-/** `GET /cash-flow-lines` (route 6.1): the cash lines of one period (chốt 6b D6). */
+/** `GET /cash-flow-lines` (route 6.1): the cash lines of one period or more (UC 4.14, bước 2). */
 export interface ICashFlowLineListQuery {
-  periodId: string;
+  /** The key is sent once per period, up to `CASH_FLOW_PERIODS_MAX`; one at least. */
+  periodId: string[];
   /** From 1. */
   page?: number;
   /** An indicator id, or one of `CASH_FLOW_INDICATOR_FILTERS`. Left out: every line. */
@@ -107,13 +111,23 @@ export interface ICashFlowLineView {
   payrollMasked: boolean;
 }
 
-/** The `meta` of route 6.1: the page, and what the whole period still has to classify. */
+/** The lines left "Chưa phân loại": how many, and what they add up to, money in and out alike. */
+export interface ICashFlowUnclassified {
+  count: number;
+  amount: number;
+}
+
+/** What one open period still has to classify: a yellow callout of its own (UC 4.14, bước 1). */
+export interface ICashFlowUnclassifiedPeriod extends ICashFlowUnclassified {
+  period: TCashFlowPeriod;
+}
+
+/** The `meta` of route 6.1: the page, and what its periods still have to classify. */
 export interface ICashFlowLineListMeta extends IPaginationMeta {
-  /**
-   * "Chưa phân loại" over the whole period, whatever the other filters (chốt 6b A8): the yellow
-   * callout, and the warning of FIN-02 when the period is locked.
-   */
-  unclassified: { count: number; amount: number };
+  /** Over every period asked for, whatever the other filters (chốt 6b A8). */
+  unclassified: ICashFlowUnclassified;
+  /** The same by period, oldest first: those still open that have such a line. */
+  unclassifiedByPeriod: ICashFlowUnclassifiedPeriod[];
 }
 
 /** Why the system gave a line the indicator it first had (FIN-02 QT-90, QT-92). */
@@ -175,9 +189,11 @@ export interface ICashFlowLineRef {
 }
 
 /**
- * The body of `PATCH /cash-flow-lines/:id` (route 6.2). Answers with the row. Refused with
- * `CASH_FLOW_LINE_STALE`, `CASH_FLOW_LINE_NOT_FOUND`, `CASH_FLOW_ENTRY_NOT_POSTED`,
- * `CASH_FLOW_ENTRY_IS_REVERSAL`, `CASH_FLOW_INDICATOR_IS_TOTAL`, `PERIOD_LOCKED`.
+ * The body of `PATCH /cash-flow-lines/:id` (route 6.2). Answers with the row, and writes nothing
+ * when the line already stands as the caller sends it again. Refused with `CASH_FLOW_LINE_STALE`,
+ * `CASH_FLOW_LINE_CHANGED_BY_YOU`, `JOURNAL_ENTRY_CHANGED`, `JOURNAL_ENTRY_CHANGED_BY_YOU`,
+ * `CASH_FLOW_LINE_NOT_FOUND`, `CASH_FLOW_ENTRY_NOT_POSTED`, `CASH_FLOW_ENTRY_IS_REVERSAL`,
+ * `CASH_FLOW_INDICATOR_IS_TOTAL`, `PERIOD_LOCKED`.
  */
 export interface IUpdateCashFlowLineInput extends ICashFlowIndicatorChoice {
   version: number;
@@ -195,7 +211,7 @@ export interface ICashFlowSplitPartInput extends ICashFlowIndicatorChoice {
  * `CASH_FLOW_SPLIT_MISMATCH` when the parts do not add up to the group.
  */
 export interface ISplitCashFlowLineInput {
-  /** Every part the group has now, as read: one of them moved is `CASH_FLOW_LINE_STALE`. */
+  /** Every part the group has now, as read: one of them moved is refused as a line of 6.2 is. */
   current: ICashFlowLineRef[];
   /** One or more (chốt 6b A13): one part undoes the split. */
   parts: ICashFlowSplitPartInput[];
@@ -227,6 +243,8 @@ export interface ICashFlowSkippedLine {
   /** `null` when the line is gone (`CASH_FLOW_LINE_NOT_FOUND`). */
   entryNumber: string | null;
   period: TCashFlowPeriod | null;
+  /** Of a `CASH_FLOW_LINE_STALE`: the caller changed it, in another tab, and not someone else. */
+  changedByYou: boolean;
 }
 
 /** The answer of route 6.4: both figures are told, never one "done" (G6 mục 8). */

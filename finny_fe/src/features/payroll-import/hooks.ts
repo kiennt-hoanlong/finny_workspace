@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useState } from 'react';
 
 import { EApiErrorCode } from '@finny/shared';
 import {
@@ -9,23 +9,28 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
+import { accountKeys } from '@/features/account';
 import { journalEntryKeys } from '@/features/journal';
-import { hasErrorCode, refreshAfterWrite } from '@/lib';
+import { hasErrorCode, isAnswerLost, refreshAfterWrite } from '@/lib';
 
 import {
   cancelPayrollImport,
   createPayrollImport,
   deletePayrollImport,
+  dismissPayrollImportMark,
   downloadPayrollImportFile,
   downloadPayrollImportTemplate,
+  getPayrollImportErrorRows,
   postPayrollImport,
 } from './api';
+import { readPayrollAccountErrors } from './issues';
 import {
   payrollImportDetailOptions,
   payrollImportEntryListOptions,
   payrollImportKeys,
   payrollImportListOptions,
 } from './queries';
+import { usePayrollImportRefresh } from './use-payroll-import-refresh';
 
 import type { IPayrollImportEntryListQuery, IPayrollImportListQuery } from '@finny/shared';
 
@@ -53,97 +58,68 @@ export const usePayrollImportEntriesQuery = (id: string, query: IPayrollImportEn
     },
   });
 
-/** What says that the page shows an import, or a list, that is no longer what the server holds. */
-const OUTDATED_CODES = [
-  EApiErrorCode.PayrollImportStale,
-  EApiErrorCode.PayrollImportNotDraft,
-  EApiErrorCode.PayrollImportNotPosted,
-  EApiErrorCode.PayrollImportNotFound,
-  EApiErrorCode.PayrollImportMonthTaken,
-];
-
 /**
- * Reads the imports again after a write, and with them what the entries of the company feed: an
- * import makes, posts, cancels and deletes entries, which moves the figures of the "Kế toán" page.
- * Also after a refusal that says someone else acted first.
- */
-const usePayrollImportRefresh = () => {
-  const queryClient = useQueryClient();
-  const refresh = async (): Promise<void> => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: payrollImportKeys.all }),
-      queryClient.invalidateQueries({ queryKey: journalEntryKeys.all }),
-    ]);
-  };
-  const refreshWhenOutdated = (error: Error): void => {
-    if (hasErrorCode(error, ...OUTDATED_CODES)) void refresh();
-  };
-  return {
-    onSuccess: async () =>
-      refreshAfterWrite(queryClient, [payrollImportKeys.all, journalEntryKeys.all]),
-    onError: refreshWhenOutdated,
-  };
-};
-
-/**
- * One key for one month and one file. Sent again after a timeout or a double click, the pair
- * answers with the import made the first time. Another month or another file goes under another
- * key, so that it is never answered with the import of the pair before it.
- */
-const useImportKey = () => {
-  const held = useRef<(IPayrollImportUpload & { key: string }) | null>(null);
-  const takeKey = ({ salaryMonth, file }: IPayrollImportUpload): string => {
-    const last = held.current;
-    if (last?.salaryMonth === salaryMonth && last.file === file) return last.key;
-    const key = crypto.randomUUID();
-    held.current = { key, salaryMonth, file };
-    return key;
-  };
-  const releaseKey = (): void => {
-    held.current = null;
-  };
-  return { takeKey, releaseKey };
-};
-
-/**
- * "Nhập": takes in the file of a month. A refused file lists everything wrong with it at once:
- * `readPayrollFileIssues(error)`. The import it answers with is not posted yet.
+ * "Nhập": takes in the file of a month. One key for as long as the dialog is open: the same month,
+ * file and accounts sent again after a timeout or a double click answer with the import made the
+ * first time, and anything else sent under it is a request of its own. An account that was stopped
+ * or divided since the dialog opened has the chart read again: its boxes offer what the refusal names.
  */
 export const useCreatePayrollImportMutation = () => {
-  const { takeKey, releaseKey } = useImportKey();
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const queryClient = useQueryClient();
   const { onSuccess, onError } = usePayrollImportRefresh();
   return useMutation({
     mutationFn: async (upload: IPayrollImportUpload) =>
-      createPayrollImport({ ...upload, idempotencyKey: takeKey(upload) }),
-    onSuccess: async () => {
-      releaseKey();
-      await onSuccess();
+      createPayrollImport({ ...upload, idempotencyKey }),
+    onSuccess,
+    onError: (error) => {
+      onError(error);
+      const isChartOutdated = readPayrollAccountErrors(error).some(
+        ({ code }) => code === EApiErrorCode.PayrollImportAccountUnusable,
+      );
+      if (isChartOutdated) void queryClient.invalidateQueries({ queryKey: accountKeys.all });
     },
-    onError,
   });
 };
 
+/** "Ghi sổ lần nhập": every draft that can be posted. It can take a few seconds for a large file. */
+export const usePostPayrollImportMutation = () => {
+  const { onSuccess, onError } = usePayrollImportRefresh();
+  return useMutation({ mutationFn: postPayrollImport, onSuccess, onError });
+};
+
 /**
- * "Ghi sổ lần nhập": every entry, or none. It can take a few seconds for a large file. A refusal
- * names each entry at fault: `readPayrollImportEntryIssues(error)`.
+ * "Đã kiểm, bỏ dấu" on a row that has no department and may go without one. There is no dialog to
+ * close: an answer that never came has the import read at once.
  */
-export const usePostPayrollImportMutation = () =>
-  useMutation({ mutationFn: postPayrollImport, ...usePayrollImportRefresh() });
+export const useDismissPayrollMarkMutation = () => {
+  const { onSuccess, onError: refreshWhenOutdated, readAgain } = usePayrollImportRefresh();
+  return useMutation({
+    mutationFn: dismissPayrollImportMark,
+    onSuccess,
+    onError: (error) => {
+      if (isAnswerLost(error)) readAgain();
+      else refreshWhenOutdated(error);
+    },
+  });
+};
 
 /** "Hủy lần nhập", of a posted import, with a reason. */
-export const useCancelPayrollImportMutation = () =>
-  useMutation({ mutationFn: cancelPayrollImport, ...usePayrollImportRefresh() });
+export const useCancelPayrollImportMutation = () => {
+  const { onSuccess, onError } = usePayrollImportRefresh();
+  return useMutation({ mutationFn: cancelPayrollImport, onSuccess, onError });
+};
 
 /**
  * "Xóa lần nhập", of an import not posted yet. The list is read again; the import itself is only
  * marked stale: read again while its page is still open, it would answer 404 before the page goes
- * back to the list. An import already gone, deleted elsewhere or by a try that ran out of time, is
- * treated the same way.
+ * back to the list. One that is nowhere to be found is treated the same way.
  */
 export const useDeletePayrollImportMutation = () => {
   const queryClient = useQueryClient();
-  const { onError: refreshWhenOutdated } = usePayrollImportRefresh();
+  const { onError: refreshWhenOutdated, settle } = usePayrollImportRefresh();
   const forget = (id: string): void => {
+    settle();
     const own = [payrollImportKeys.lists(), journalEntryKeys.all];
     void refreshAfterWrite(queryClient, own, payrollImportKeys.detail(id));
   };
@@ -161,9 +137,13 @@ export const useDeletePayrollImportMutation = () => {
 export const useDownloadPayrollTemplateMutation = () =>
   useMutation({ mutationFn: downloadPayrollImportTemplate });
 
-/**
- * The file an import was made from, on a click. It holds what each person is paid: the bytes go
- * to the caller, which saves them under `fileName` of the import, and are not kept by the cache.
- */
+// What the next two answer holds what each person is paid: it goes to the caller, on a click, and
+// is not kept by the cache.
+
+/** The file an import was made from, saved under `fileName` of the import. */
 export const useDownloadPayrollImportFileMutation = () =>
   useMutation({ mutationFn: downloadPayrollImportFile, gcTime: 0 });
+
+/** The rows of "Tải tệp lỗi". */
+export const usePayrollImportErrorRowsMutation = () =>
+  useMutation({ mutationFn: getPayrollImportErrorRows, gcTime: 0 });

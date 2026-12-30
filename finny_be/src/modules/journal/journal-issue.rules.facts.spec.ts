@@ -180,7 +180,13 @@ describe('a reversal: the lines of its original, turned around (UC 4.5, reversal
         startDate: '2026-07-01',
         endDate: '2026-07-31',
         isOpen: false,
-        fiscalYear: { id: 'year-2026', year: 2026, isOpen: true, statementsIssuedOn: null },
+        fiscalYear: {
+          id: 'year-2026',
+          year: 2026,
+          endDate: '2026-12-31',
+          isOpen: true,
+          statementsIssuedOn: null,
+        },
       },
       issue: null,
     };

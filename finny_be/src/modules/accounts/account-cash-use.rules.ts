@@ -4,6 +4,7 @@ import { CashSourceStatus } from '@prisma/client';
 /** A cash source pointing at the account, as the rule reads it. */
 export interface IAccountCashSource {
   code: string;
+  name: string;
   companyId: string;
   status: CashSourceStatus;
   /** An inactive source with "Dùng lại" waiting for the CEO. */
@@ -29,24 +30,17 @@ const isWaiting = (source: IAccountCashSource): boolean =>
   source.status === CashSourceStatus.PENDING || source.hasPendingReactivation;
 
 /**
- * UC 4.2 nhánh 1c and 3b, issue #19, QT-60 e. A stop is refused by the active sources, at any
- * company; with none of those, by the ones waiting for the CEO. A deletion is refused here only
- * when every source waits (3b): any other source is a use the foreign key answers with 3a, which
- * comes first. Sources of a company the viewer has no View at are only counted.
+ * UC 4.2 nhánh 1c and 3b, issue #19, QT-60 e: the sources waiting for the CEO, at any company. A
+ * stop asks this once nothing in use keeps the account (`findCatalogueUses`). A deletion is refused
+ * here only when every source waits (3b): any other source is a use the foreign key answers with 3a,
+ * which comes first. Sources of a company the viewer has no View at are only counted.
  */
-export const findCashSourceUse = (
+export const findPendingCashUse = (
   accountCode: string,
   sources: readonly IAccountCashSource[],
   visibleCompanyIds: ReadonlySet<string>,
   isDeactivation: boolean,
 ): IAccountCashUse | null => {
-  const active = sources.filter((source) => source.status === CashSourceStatus.ACTIVE);
-  if (isDeactivation && active.length > 0) {
-    return {
-      code: EApiErrorCode.AccountUsedByCashSource,
-      mentions: [accountCode, ...namesOrCount(active, visibleCompanyIds)],
-    };
-  }
   const waiting = sources.filter(isWaiting);
   const isRefused = isDeactivation ? waiting.length > 0 : waiting.length === sources.length;
   return isRefused && waiting.length > 0

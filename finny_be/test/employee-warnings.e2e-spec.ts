@@ -1,15 +1,27 @@
 import { EApiErrorCode, EEmployeeWarning, EResignationReminder } from '@finny/shared';
 import { CompanyRole, Employee, EmployeeStatus, UserStatus } from '@prisma/client';
 import { addDays, calendarDateOf } from '../src/common/rules/calendar';
-import { IGroup, ISession, openSession, setUpGroup, SETUP_SAMPLE } from './support/actors';
+import {
+  grantRole,
+  IGroup,
+  ISession,
+  openSession,
+  setUpGroup,
+  SETUP_SAMPLE,
+} from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
 import { createEmployed } from './support/resigned';
 
-const { ResignationDateFar, ResignationReminders, ResignationTakesEffect, RehireTakesEffect } =
-  EEmployeeWarning;
-const { DepartmentHead, LastAdministrator, LastCeo } = EResignationReminder;
+const {
+  ResignationDateFar,
+  ResignationReminders,
+  ResignationTakesEffect,
+  RehireTakesEffect,
+  ResignationMistaken,
+} = EEmployeeWarning;
+const { AdvanceOutstanding, DepartmentHead, LastAdministrator, LastCeo } = EResignationReminder;
 
 const day = (date: string): Date => new Date(`${date}T00:00:00.000Z`);
 
@@ -165,6 +177,131 @@ describe('Questions before a resignation or a return to work (e2e)', () => {
     });
   });
 
+  describe('an advance not settled (QT-23.3)', () => {
+    /** The turnover FIN-13 keeps of one employee on one account, in the first period there is. */
+    const keepTurnover = async (
+      code: string,
+      record: Employee,
+      amounts: { debit?: number; credit?: number },
+    ): Promise<void> => {
+      const { companyId, id } = record;
+      const year = await app.prisma.fiscalYear.upsert({
+        where: { companyId_year: { companyId, year: 2027 } },
+        update: {},
+        create: {
+          companyId,
+          year: 2027,
+          startDate: day('2027-01-01'),
+          endDate: day('2027-12-31'),
+        },
+      });
+      const period = { fiscalYearId: year.id, number: 1 };
+      const { id: periodId } = await app.prisma.accountingPeriod.upsert({
+        where: { fiscalYearId_number: period },
+        update: {},
+        create: {
+          ...period,
+          companyId,
+          startDate: day('2027-01-01'),
+          endDate: day('2027-01-31'),
+        },
+      });
+      const account = await app.prisma.account.create({
+        data: { code, name: `Account ${code}`, level: 1, type: 'ASSET', balanceNature: 'DEBIT' },
+      });
+      await app.prisma.accountPartyBalance.create({
+        data: {
+          companyId,
+          periodId,
+          accountId: account.id,
+          currencyCode: 'VND',
+          employeeId: id,
+          partyKey: `E:${id}`,
+          ...amounts,
+        },
+      });
+    };
+    const recipientsOf = async (kind: string): Promise<string[][]> =>
+      (await app.prisma.notificationOutbox.findMany({ where: { kind } })).map(
+        ({ recipientUserIds }) => recipientUserIds,
+      );
+
+    it('is asked about first, and told to the accountants once saved (H149)', async () => {
+      const record = await recordOf(group.people.qcHead.id);
+      await keepTurnover('1411', record, { debit: 5_000_000, credit: 2_000_000 });
+
+      expect(remindersOf(await resign(record.id, tomorrow))).toEqual([
+        { code: AdvanceOutstanding, mentions: [] },
+        { code: DepartmentHead, mentions: ['Bộ phận QC'] },
+      ]);
+      expect(await recipientsOf('LEAVER_ADVANCE')).toEqual([]);
+
+      expect((await resign(record.id, tomorrow, [ResignationReminders])).status).toBe(200);
+      const [notice, ...others] = await app.prisma.notificationOutbox.findMany({
+        where: { kind: 'LEAVER_ADVANCE' },
+      });
+      expect(others).toEqual([]);
+      expect(notice?.recipientUserIds).toEqual([group.people.chiefAccountant.id]);
+      expect(notice?.payload).toEqual({
+        employeeCode: 'NV012',
+        employeeName: record.fullName,
+        lastDay: tomorrow,
+      });
+    });
+
+    it('is told again with the new day, never to the person leaving (E150)', async () => {
+      const record = await recordOf(group.people.qcHead.id);
+      await grantRole(app, group.people.qcHead.id, group.mindra.id, CompanyRole.ACCOUNTANT);
+      await keepTurnover('141', record, { debit: 1 });
+      const later = addDays(today, 5);
+
+      await resign(record.id, tomorrow, [ResignationReminders]);
+      await resign(record.id, later, [ResignationReminders], 'patch');
+
+      const notices = await app.prisma.notificationOutbox.findMany({
+        where: { kind: 'LEAVER_ADVANCE' },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(
+        notices.map(({ payload, recipientUserIds }) => [
+          (payload as { lastDay: string }).lastDay,
+          recipientUserIds,
+        ]),
+      ).toEqual([
+        [tomorrow, [group.people.chiefAccountant.id]],
+        [later, [group.people.chiefAccountant.id]],
+      ]);
+    });
+
+    it('is no reminder once settled, on another account, or of someone else (E147)', async () => {
+      const record = await recordOf(group.people.qcHead.id);
+      await keepTurnover('141', record, { debit: 5_000_000, credit: 5_000_000 });
+      await keepTurnover('1388', record, { debit: 1_000_000 });
+      await keepTurnover('1412', await recordOf(group.people.strategyHead.id), { debit: 7 });
+
+      expect(remindersOf(await resign(record.id, tomorrow))).toEqual([
+        { code: DepartmentHead, mentions: ['Bộ phận QC'] },
+      ]);
+      await resign(record.id, tomorrow, [ResignationReminders]);
+      expect(await recipientsOf('LEAVER_ADVANCE')).toEqual([]);
+    });
+
+    it('is asked of a record without an account, and told to the director without accountants (E148)', async () => {
+      const record = await recordOf(group.people.qcHead.id);
+      await keepTurnover('141', record, { debit: 1 });
+      await app.prisma.employee.update({ where: { id: record.id }, data: { userId: null } });
+      await app.prisma.userCompanyRole.deleteMany({
+        where: {
+          companyId: group.mindra.id,
+          role: { in: [CompanyRole.ACCOUNTANT, CompanyRole.CHIEF_ACCOUNTANT] },
+        },
+      });
+
+      expect((await resign(record.id, tomorrow, [ResignationReminders])).status).toBe(200);
+      expect(await recipientsOf('LEAVER_ADVANCE')).toEqual([[group.people.directorMindra.id]]);
+    });
+  });
+
   describe('a return to work', () => {
     const resignedRecord = async (): Promise<string> => {
       const { id } = await recordOf(group.people.qcHead.id);
@@ -209,6 +346,62 @@ describe('Questions before a resignation or a return to work (e2e)', () => {
         expect(status).toBe(UserStatus.LOCKED);
       },
     );
+
+    it('asks before a mistaken date goes, then tells the administrator (H146, H147)', async () => {
+      const id = await resignedRecord();
+      const { hireDate, resignationDate } = await reload(id);
+
+      const asked = await rehire(id, null, [], true);
+
+      expect([asked.status, asked.code]).toEqual([409, ResignationMistaken]);
+      expect(asked.body).toMatchObject({ mentions: ['NV012', addDays(today, -7)] });
+      expect((await reload(id)).resignationDate).toEqual(resignationDate);
+      expect(await app.prisma.notificationOutbox.count()).toBe(0);
+
+      const back = await rehire(id, null, [ResignationMistaken], true);
+      expect(back.status).toBe(200);
+      expect(back.data).toMatchObject({ isAdministratorTold: true, user: { isLocked: true } });
+      expect(await reload(id)).toMatchObject({
+        status: EmployeeStatus.ACTIVE,
+        hireDate,
+        resignationDate: null,
+      });
+      const notices = await app.prisma.notificationOutbox.findMany();
+      expect(notices.map(({ kind, recipientUserIds }) => [kind, recipientUserIds])).toEqual([
+        ['RESIGNATION_MISTAKEN', [group.people.administrator.id]],
+      ]);
+    });
+
+    it('never says an administrator was told when a director is (E149)', async () => {
+      const id = await resignedRecord();
+      // The only administrator is the person back at work: never told about themselves (QT-46.7 a).
+      await app.prisma.userCompanyRole.updateMany({
+        where: { companyId: group.mindra.id, role: CompanyRole.COMPANY_ADMIN },
+        data: { userId: group.people.qcHead.id },
+      });
+      await app.prisma.user.update({
+        where: { id: group.people.qcHead.id },
+        data: { status: UserStatus.ACTIVE },
+      });
+
+      const back = await rehire(id, null, [ResignationMistaken], true);
+
+      expect(back.data).toMatchObject({ isAdministratorTold: false });
+      const notices = await app.prisma.notificationOutbox.findMany();
+      expect(notices.map(({ recipientUserIds }) => recipientUserIds)).toEqual([
+        [group.people.directorMindra.id],
+      ]);
+    });
+
+    it('tells nobody of a mistaken date on a record without an account (E151)', async () => {
+      const id = await resignedRecord();
+      await app.prisma.employee.update({ where: { id }, data: { userId: null } });
+
+      const back = await rehire(id, null, [ResignationMistaken], true);
+
+      expect(back.data).toMatchObject({ isAdministratorTold: false, user: null });
+      expect(await app.prisma.notificationOutbox.count()).toBe(0);
+    });
 
     it('asks nothing before a later day, and asks when that day is changed to today (E145)', async () => {
       const id = await resignedRecord();

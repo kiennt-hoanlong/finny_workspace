@@ -40,13 +40,10 @@
       "postedAt": "Posted on"
     },
     "empty": {
-      "title": "No posted entries yet",
-      "range": "The days {{range}} have no posted entry of the company.",
+      "range": "The days {{range}} have no posted entry.",
       "company": "{{company}} has no entry yet. Press Add entry",
-      "companyReadOnly": "{{company}} has no entry yet.",
+      "companyReadOnly": "{{company}} has no entry yet",
       "addEntry": "Add entry",
-      "noMatchTitle": "No line matches the filters",
-      "noMatch": "Change the search text or remove some filters.",
       "clearFilters": "Clear filters"
     }
   },
@@ -98,16 +95,48 @@
     },
     "empty": {
       "title": "No draft or cancelled entry",
-      "description": "Fiscal year {{year}} has no draft and no cancelled entry.",
-      "noMatchTitle": "No entry matches the filters"
+      "description": "Fiscal year {{year}} has no draft and no cancelled entry."
     },
     "moreFilters": "More filters",
     "period": "Period",
     "status": "Status",
     "all": "All"
   },
+  "print": {
+    "open": "Print",
+    "pending": "Printing…",
+    "tooLong": "The print has more than {{max}} lines. Narrow the filters, then print again",
+    "printedBy": "Printed by: {{name}}",
+    "printedAt": "Printed at {{at}}",
+    "sign": "(Signature, full name)",
+    "signer": {
+      "bookkeeper": "Bookkeeper",
+      "chiefAccountant": "Chief accountant",
+      "legalRepresentative": "Legal representative"
+    },
+    "journal": {
+      "empty": "There is no line to print. Change the filters",
+      "scope": "From {{from}} to {{to}} · Filters: {{filters}}",
+      "openPeriod": "The period is not locked; figures may still change",
+      "postingDate": "Posting date",
+      "filter": {
+        "allAccounts": "all accounts",
+        "search": "search \"{{text}}\"",
+        "missingAttachment": "missing file",
+        "state": "status {{state}}",
+        "label": "label {{label}}"
+      }
+    },
+    "cancelled": {
+      "title": "List of cancelled entries",
+      "empty": "There is no cancelled entry to print. Choose another year",
+      "scope": "Fiscal year {{year}} · cancelled entries: {{total}} · not shown on the books",
+      "total": "Total amount"
+    }
+  },
   "entry": {
     "breadcrumb": "Entry",
+    "payrollImport": "Payroll {{month}}",
     "heading": "{{number}} · {{description}}",
     "draftHeading": "Entry details · {{description}}",
     "draftSubtitle": "{{company}} · no entry number yet",

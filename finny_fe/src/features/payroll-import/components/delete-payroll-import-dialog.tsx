@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { formatSalaryMonth } from '../format';
+import { formatImportFile, formatSalaryMonth } from '../format';
 import { useDeletePayrollImport } from '../use-delete-payroll-import';
 import { PayrollConfirmDialog } from './payroll-confirm-dialog';
 
@@ -13,9 +13,9 @@ interface IDeletePayrollImportDialogProps {
 }
 
 /**
- * "Xóa lần nhập bảng lương 09/2026?" (design 4.16 bước 8, Figma 1476:311166: the warning sign,
- * "Đóng" and the red "Xóa lần nhập"). As the API has it, only an import not posted yet is deleted
- * (L5): the sentence names its drafts.
+ * "Xóa lần nhập lương tháng 07/2025?" (design 4.16, 5b, Figma 1665:235774) of an import with
+ * nothing posted: its drafts have no number yet, so they go for good. One with no entry at all has
+ * only its file to lose.
  */
 export const DeletePayrollImportDialog = ({
   payrollImport,
@@ -24,20 +24,23 @@ export const DeletePayrollImportDialog = ({
 }: IDeletePayrollImportDialogProps) => {
   const { t } = useTranslation('payrollImport');
   const { remove, isPending, problem } = useDeletePayrollImport(payrollImport, onDeleted);
-  const month = formatSalaryMonth(payrollImport.salaryMonth);
+  const consequence =
+    payrollImport.entryCount > 0
+      ? t('action.delete.description')
+      : t('action.delete.descriptionEmpty');
 
   return (
     <PayrollConfirmDialog
-      isWarning
       closeLabel={t('action.delete.close')}
       confirmLabel={t('action.delete.confirm')}
-      description={t('action.delete.description', { count: payrollImport.employeeCount })}
+      consequences={[consequence]}
       isPending={isPending}
+      note={t('action.fileOf', formatImportFile(payrollImport))}
       onClose={onClose}
       onConfirm={remove}
       pendingLabel={t('action.delete.pending')}
       problem={problem}
-      title={t('action.delete.title', { month })}
+      title={t('action.delete.title', { month: formatSalaryMonth(payrollImport.salaryMonth) })}
       tone="destructive"
     />
   );

@@ -10,6 +10,7 @@ import {
   JOURNAL_DESCRIPTION_MAX_LENGTH,
 } from '@finny/shared';
 import { sortJournalIssues } from './journal-issue.rules';
+import { isCatchUpYear } from './ledger-catalog.rules';
 import type { IPostingPeriod, TPeriodLookup } from './ledger-catalog.service';
 
 /**
@@ -95,8 +96,9 @@ const findSourceDocument = ({ hasSourceDocument }: TAmendBlockerFacts): IJournal
 
 /**
  * Amend and cancel (QT-25 c, d, h; UC 4.5 1b, 1c): why not, or nothing. The kind of the entry does
- * not count: a reversal is corrected as any other entry. `LINE_REFERENCED` waits for the modules
- * that point at lines (Release 1).
+ * not count: a reversal is corrected as any other entry. Nor do the financial statements of a year
+ * entered after the fact (UC 4.16): only its locked periods keep their entries. `LINE_REFERENCED`
+ * waits for the modules that point at lines (Release 1).
  */
 export const findAmendBlockers = (facts: TAmendBlockerFacts): IJournalIssue[] => {
   const { period } = facts;
@@ -106,7 +108,7 @@ export const findAmendBlockers = (facts: TAmendBlockerFacts): IJournalIssue[] =>
     ...(period.isOpen
       ? []
       : [blocker(EJournalBlockerCode.PeriodLocked, { period: monthOf(period) })]),
-    ...(statementsIssuedOn === null
+    ...(statementsIssuedOn === null || isCatchUpYear(period.fiscalYear)
       ? []
       : [blocker(EJournalBlockerCode.FinancialStatementsIssued, { fiscalYear: year })]),
     ...findSourceDocument(facts),

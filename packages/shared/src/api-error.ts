@@ -169,7 +169,10 @@ export const EApiErrorCode = {
   AdministratorExtraRoleForbidden: 'ADMINISTRATOR_EXTRA_ROLE_FORBIDDEN',
   /** Manager or Requester with Administrator at a company without dual roles (3g). */
   AdministratorExtraRoleNeedsDualRoles: 'ADMINISTRATOR_EXTRA_ROLE_NEEDS_DUAL_ROLES',
-  /** A pair allowed by the dual-role mark: send again with the confirmation (3d, 3g). */
+  /**
+   * A pair allowed by the dual-role mark: send again with the confirmation. `mentions`: the
+   * accounting roles of the pair with Cashier (3d), or Administrator, then what goes with it (3g).
+   */
   DualRoleConfirmationRequired: 'DUAL_ROLE_CONFIRMATION_REQUIRED',
   /** Nobody assigns a role to themselves (3e, QT-45.3). */
   RoleSelfAssignment: 'ROLE_SELF_ASSIGNMENT',
@@ -177,9 +180,14 @@ export const EApiErrorCode = {
   CeoRoleNotAssignable: 'CEO_ROLE_NOT_ASSIGNABLE',
   /** The employee record there has a resignation date (3i). `mentions`: the date, the company. */
   RoleHolderResigned: 'ROLE_HOLDER_RESIGNED',
+  /**
+   * The account is linked to no working employee record, which the role needs (3j, QT-45.1 e).
+   * `mentions`: the roles of the save that need one.
+   */
+  RoleNeedsEmployeeRecord: 'ROLE_NEEDS_EMPLOYEE_RECORD',
   /** The person stands as chief accountant of the company (G2a). */
   RoleHolderIsChiefAccountant: 'ROLE_HOLDER_IS_CHIEF_ACCOUNTANT',
-  /** The manager heads departments there: send again with the confirmation (G2d). */
+  /** The manager heads departments there: send again with the confirmation (G2d). `mentions`: them. */
   DepartmentHeadConfirmationRequired: 'DEPARTMENT_HEAD_CONFIRMATION_REQUIRED',
   /** The role is not held there any more: someone removed it first. */
   RoleNotAssigned: 'ROLE_NOT_ASSIGNED',
@@ -236,7 +244,7 @@ export const EApiErrorCode = {
   CitizenIdInvalid: 'CITIZEN_ID_INVALID',
   SocialInsuranceNoInvalid: 'SOCIAL_INSURANCE_NO_INVALID',
   PersonalTaxCodeInvalid: 'PERSONAL_TAX_CODE_INVALID',
-  /** 5e, Đ2b: 6 to 20 digits once spaces and dashes are dropped. */
+  /** 5e, Đ2b: letters without marks and digits, 34 at most once spaces and dashes are dropped. */
   BankAccountNoInvalid: 'BANK_ACCOUNT_NO_INVALID',
   /** 5k: the year is before 2000 or after next year. */
   EmployeeDateYearInvalid: 'EMPLOYEE_DATE_YEAR_INVALID',
@@ -276,11 +284,11 @@ export const EApiErrorCode = {
   PayrollRequestKindMismatch: 'PAYROLL_REQUEST_KIND_MISMATCH',
   /** Bảng 4.8b row 3: the bank of the new account is not one of the catalogue. */
   BankNotInCatalogue: 'BANK_NOT_IN_CATALOGUE',
-  /** Đ2h: no bank document attached. */
+  /** The upload of a bank document came without a file. */
   BankDocumentRequired: 'BANK_DOCUMENT_REQUIRED',
   /**
-   * Đ2h, MSG-CHUNG-27: the content is not what the name says (a PDF, a JPG or a PNG), or the file is
-   * not one this caller uploaded and may still attach.
+   * Đ2h, MSG-CHUNG-27: the content is not what the name says (a PDF, a JPG or a PNG), cannot be read or
+   * asks for a password, or the file is not one this caller uploaded and may still attach.
    */
   BankDocumentInvalid: 'BANK_DOCUMENT_INVALID',
   /** Đ2h: the name does not end in .pdf, .jpg, .jpeg or .png. */
@@ -326,6 +334,8 @@ export const EApiErrorCode = {
   ResignationTakesEffect: 'RESIGNATION_TAKES_EFFECT',
   /** A return date that is today or past: the record works again at once. `mentions`: its code. */
   RehireTakesEffect: 'REHIRE_TAKES_EFFECT',
+  /** A resignation date marked as a mistake. `mentions`: the code, the date that goes. */
+  ResignationMistaken: 'RESIGNATION_MISTAKEN',
   /** X1. `mentions`: the code, the name, the company. */
   EmployeeDeleteIrreversible: 'EMPLOYEE_DELETE_IRREVERSIBLE',
   /** Đ1a, Đ2e: the record already has a request waiting for approval. */
@@ -520,7 +530,7 @@ export const EApiErrorCode = {
   JournalEntryAmendBlocked: 'JOURNAL_ENTRY_AMEND_BLOCKED',
   /** An amendment that changes nothing (UC 4.5, 3b). */
   JournalEntryNoChange: 'JOURNAL_ENTRY_NO_CHANGE',
-  /** A draft of a payroll import is posted and deleted with the import, not alone. */
+  /** A draft of a payroll import keeps its posting date and its document type. */
   JournalEntryInPayrollImport: 'JOURNAL_ENTRY_IN_PAYROLL_IMPORT',
   /** Another write to the books of the company took too long to wait for. Nothing was saved. */
   LedgerBusy: 'LEDGER_BUSY',
@@ -574,12 +584,22 @@ export const EApiErrorCode = {
   AccountNotPartyTracked: 'ACCOUNT_NOT_PARTY_TRACKED',
   /** The filters leave no line to export from a ledger or a balance table. */
   LedgerExportEmpty: 'LEDGER_EXPORT_EMPTY',
+  /** A print of the journal, or of the cancelled entries of a year, would hold no row (4.7, 10b). */
+  BookPrintEmpty: 'BOOK_PRINT_EMPTY',
+  /** A print would hold more than `BOOK_PRINT_ROWS_MAX` rows. */
+  BookPrintTooLong: 'BOOK_PRINT_TOO_LONG',
   /** The ledger of the days asked for holds more than `LEDGER_LINES_MAX` lines: narrow the days. */
   LedgerRangeTooWide: 'LEDGER_RANGE_TOO_WIDE',
   /** The cash line is gone: an amendment of its entry rebuilt the lines. */
   CashFlowLineNotFound: 'CASH_FLOW_LINE_NOT_FOUND',
-  /** Someone else changed the cash line after it was read: the `version` sent is not current. */
+  /**
+   * Someone else changed the indicator of the cash line after it was read (UC 4.14, 4c): nothing is
+   * saved. `mentions`: the number of its entry, who, the role they did it by ('' when it is not
+   * known), when.
+   */
   CashFlowLineStale: 'CASH_FLOW_LINE_STALE',
+  /** The caller did, in another browser tab (MSG-CHUNG-03). `mentions`: the number, when. */
+  CashFlowLineChangedByYou: 'CASH_FLOW_LINE_CHANGED_BY_YOU',
   /**
    * The parts do not add up to the cash line (UC 4.14, 4a). `mentions`: what the parts add up to,
    * then the amount of the line, in dong (chốt 6b A12).
@@ -587,7 +607,7 @@ export const EApiErrorCode = {
   CashFlowSplitMismatch: 'CASH_FLOW_SPLIT_MISMATCH',
   /** The entry of the cash line is cancelled, or not posted. */
   CashFlowEntryNotPosted: 'CASH_FLOW_ENTRY_NOT_POSTED',
-  /** The indicator chosen is a total line of B03 (UC 4.14, 4b). */
+  /** The indicator chosen is a total line of B03 (UC 4.14, 4b). `mentions`: its code. */
   CashFlowIndicatorIsTotal: 'CASH_FLOW_INDICATOR_IS_TOTAL',
   /** A reversal keeps the indicators of its original (QT-78 f). */
   CashFlowEntryIsReversal: 'CASH_FLOW_ENTRY_IS_REVERSAL',
@@ -598,30 +618,38 @@ export const EApiErrorCode = {
   DiscrepancyAttachmentLimit: 'DISCREPANCY_ATTACHMENT_LIMIT',
   /** No such import at the company the session works in. */
   PayrollImportNotFound: 'PAYROLL_IMPORT_NOT_FOUND',
-  /** Someone else acted on the import after it was read: the `version` sent is not the current one. */
+  /**
+   * Someone else posted or cancelled the import, or posted or deleted one of its drafts, after it
+   * was read (MSG-CHUNG-04): the `version` sent is not the current one.
+   */
   PayrollImportStale: 'PAYROLL_IMPORT_STALE',
-  /** The month has an import in force, draft or posted (UC 4.16, 2i). `mentions`: its id. */
-  PayrollImportMonthTaken: 'PAYROLL_IMPORT_MONTH_TAKEN',
+  /**
+   * Someone else deleted the import since it was read (MSG-CHUNG-10). `mentions`: its month,
+   * `YYYY-MM`, then who, the role they did it by ('' when it is not known), when.
+   */
+  PayrollImportRemoved: 'PAYROLL_IMPORT_REMOVED',
   /**
    * UC 4.16, 1b. `mentions`: the first and the last day of the catch-up range, as
    * `IAccountingCatchUpRange` holds them; none for a company without one.
    */
   PayrollImportMonthOutOfRange: 'PAYROLL_IMPORT_MONTH_OUT_OF_RANGE',
-  /** `details`: an `IPayrollFileIssue` for everything wrong with the file (QT-82 d). */
+  /** UC 4.16, 2h: no period is declared for the month. `mentions`: the month, `YYYY-MM`. */
+  PayrollImportMonthWithoutPeriod: 'PAYROLL_IMPORT_MONTH_WITHOUT_PERIOD',
+  /**
+   * An account of the form takes no line any more: it was stopped, or divided, since the form was
+   * opened. Answered inside `fieldErrors`. `mentions`: its code, then the account below it to
+   * choose instead when there is one.
+   */
+  PayrollImportAccountUnusable: 'PAYROLL_IMPORT_ACCOUNT_UNUSABLE',
+  /** UC 4.16, 2a: nothing of the file is taken in. `details`: the one `IPayrollFileIssue`. */
   PayrollImportFileInvalid: 'PAYROLL_IMPORT_FILE_INVALID',
-  /** Only an import not posted yet is deleted, and posted. */
+  /** Only an import none of whose entries was posted is deleted, and one with drafts posted. */
   PayrollImportNotDraft: 'PAYROLL_IMPORT_NOT_DRAFT',
-  /** Only a posted import is cancelled. */
+  /** Only an import posted, in part too, is cancelled. */
   PayrollImportNotPosted: 'PAYROLL_IMPORT_NOT_POSTED',
-  /**
-   * `details`: an `IJournalIssue` each, with the entry it is in (`entryId`) and the code of the
-   * employee that entry is of (`params.employeeCode`), a draft having no number to go by.
-   */
+  /** UC 4.16, 5a: no draft could be posted. `details`: as `IPostedPayrollImport.issues`. */
   PayrollImportPostBlocked: 'PAYROLL_IMPORT_POST_BLOCKED',
-  /**
-   * `details`: an `IJournalIssue` of an `EJournalBlockerCode` each, with the entry it is in
-   * (`entryId`, `params.entryNumber`).
-   */
+  /** UC 4.16, 7c. `details`: an `IJournalIssue` of an `EJournalBlockerCode` for each period locked. */
   PayrollImportCancelBlocked: 'PAYROLL_IMPORT_CANCEL_BLOCKED',
   /** `details`: the `IMisaExportBlocker`s of `POST /misa-exports/check`, one per account. */
   MisaExportBlocked: 'MISA_EXPORT_BLOCKED',
@@ -712,8 +740,11 @@ export const EApiErrorCode = {
   FiscalYearChanged: 'FISCAL_YEAR_CHANGED',
   /** Someone else deleted the year after the form read it. `mentions`: as `FiscalYearChanged`. */
   FiscalYearRemoved: 'FISCAL_YEAR_REMOVED',
-  /** UC 4.2 nhánh 1c: a cash source still uses the account (mentions: code, then the sources). */
-  AccountUsedByCashSource: 'ACCOUNT_USED_BY_CASH_SOURCE',
+  /**
+   * UC 4.2 nhánh 1c: entries in use of other catalogues use the account. `mentions`: its code.
+   * `details`: an `IAccountCatalogueUse` for each kind there is, in the order the sentence names them.
+   */
+  AccountUsedByCatalogues: 'ACCOUNT_USED_BY_CATALOGUES',
   /** FIN-02 UC 4.13 2a (MSG-CHUNG-24). `mentions`: the code. */
   CurrencyCodeTaken: 'CURRENCY_CODE_TAKEN',
   /** 2b: only VND is the base currency (QT-52 b). */
@@ -736,8 +767,6 @@ export const EApiErrorCode = {
   CurrencyDecimalsLocked: 'CURRENCY_DECIMALS_LOCKED',
   /** FIN-01 mục 6 dòng 12: someone changed the status first. */
   CurrencyStatusChanged: 'CURRENCY_STATUS_CHANGED',
-  /** UC 4.2 nhánh 1c: an active expense item suggests the account (mentions: code, then items). */
-  AccountUsedByExpenseItem: 'ACCOUNT_USED_BY_EXPENSE_ITEM',
   // FIN-02 expense items (UC 4.8, 4.9). `mentions` are named on each code.
   /** 5b (mentions: the code). */
   ExpenseItemCodeTaken: 'EXPENSE_ITEM_CODE_TAKEN',
@@ -921,6 +950,15 @@ export const EApiErrorCode = {
   UploadFileTypeNotAllowed: 'UPLOAD_FILE_TYPE_NOT_ALLOWED',
   /** MSG-CHUNG-27: not what its name says, or it cannot be opened. */
   UploadFileInvalid: 'UPLOAD_FILE_INVALID',
+  /**
+   * A workbook to be read (FIN-13 UC 4.16 and 4.17, 2a) that Excel opens and Finny cannot read, as
+   * another program wrote it. Saved again in Excel, it can. `mentions`: the name, here and below.
+   */
+  UploadWorkbookUnreadable: 'UPLOAD_WORKBOOK_UNREADABLE',
+  /** As above, for one made too heavy to read by a cell filled in far away from its table. */
+  UploadWorkbookTooHeavy: 'UPLOAD_WORKBOOK_TOO_HEAVY',
+  /** As above, for one that a password opens. */
+  UploadWorkbookLocked: 'UPLOAD_WORKBOOK_LOCKED',
   /** UC 4.2 nhánh 1c, issue #25 câu 9: a cash source waiting for the CEO uses the account. */
   AccountUsedByPendingCashSource: 'ACCOUNT_USED_BY_PENDING_CASH_SOURCE',
   /** FIN-02 UC 4.16 3a (MSG-CHUNG-24). `mentions`: the code, the company. */
@@ -1135,11 +1173,6 @@ export const EApiErrorCode = {
   DefaultAccountVoucherTypeNotActive: 'DEFAULT_ACCOUNT_VOUCHER_TYPE_NOT_ACTIVE',
   /** FIN-01 mục 6 dòng 12: someone else stopped it, or used it again, first. */
   DefaultAccountStatusChanged: 'DEFAULT_ACCOUNT_STATUS_CHANGED',
-  /**
-   * UC 4.2 nhánh 1c: an active sample entry uses the account. `mentions`: the account code, then
-   * the entry codes.
-   */
-  AccountUsedBySampleEntry: 'ACCOUNT_USED_BY_SAMPLE_ENTRY',
   /**
    * UC 4.2 nhánh 1c: an active default account row uses the account. `mentions`: the account code,
    * then each row as "voucher type name|line role" the viewer may see, or how many there are.

@@ -15,11 +15,22 @@ export const cashFlowLineErrors = {
       'No such cash line at the working company',
     ),
 
-  stale: (): AppException =>
+  /** UC 4.14, 4c. `mentions`: the number of the entry, who, their role or '', when. */
+  stale: (mentions: string[] = []): AppException =>
     new AppException(
       HttpStatus.CONFLICT,
       EApiErrorCode.CashFlowLineStale,
       'The cash line was changed by someone else since it was read',
+      { mentions },
+    ),
+
+  /** MSG-CHUNG-03. `mentions`: the number of the entry, when. */
+  changedByYou: (mentions: string[]): AppException =>
+    new AppException(
+      HttpStatus.CONFLICT,
+      EApiErrorCode.CashFlowLineChangedByYou,
+      'The caller changed the cash line elsewhere since it was read',
+      { mentions },
     ),
 
   entryNotPosted: (): AppException =>
@@ -38,11 +49,12 @@ export const cashFlowLineErrors = {
     ),
 
   /** UC 4.14, 4b. */
-  indicatorIsTotal: (): AppException =>
+  indicatorIsTotal: (code: string): AppException =>
     new AppException(
       HttpStatus.UNPROCESSABLE_ENTITY,
       EApiErrorCode.CashFlowIndicatorIsTotal,
       'The indicator chosen adds other lines of B03 up',
+      { mentions: [code] },
     ),
 
   /** UC 4.14, 4a. `mentions`: what the parts add up to, then the amount of the line (chốt 6b A12). */

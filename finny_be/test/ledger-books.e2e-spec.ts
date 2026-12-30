@@ -1092,7 +1092,7 @@ describe('Ledger books (e2e)', () => {
 
       expect(fileName).toBe('Sổ chi tiết 331 (01-01-2027 đến 31-01-2027).xlsx');
       expect(rows[0]?.[0]).toBe('Sổ chi tiết 331 · DT00150 Công ty Sông Hồng');
-      expect(rows[1]?.slice(0, 2)).toEqual(['Công ty', '=HYPERLINK("http://evil","Mindra")']);
+      expect(rows[1]?.slice(0, 2)).toEqual(['Pháp nhân', '=HYPERLINK("http://evil","Mindra")']);
       expect(rows[3]?.slice(0, 2)).toEqual(['Version', 'Version gốc']);
       expect(rows[4]?.slice(0, 2)).toEqual(['Đối tác', 'DT00150 Công ty Sông Hồng']);
       const ledger = await readLedger(payable.id, query);

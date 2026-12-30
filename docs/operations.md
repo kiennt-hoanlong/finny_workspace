@@ -101,6 +101,8 @@ Không sửa file migration đã merge. Cần đổi thì viết migration mới
 
 Trường mới trong response cũng theo tinh thần này: backend và frontend không lên cùng một lúc, nên schema của frontend đặt giá trị mặc định cho trường mà bản backend trước chưa trả. Ví dụ `isActiveDirector` của phiên (FIN-01 QT-10a f) thiếu thì coi là `false`: Tổng giám đốc chưa có lối vào danh sách Người dùng cho tới khi cả hai app đã lên, còn lại chạy như trước. Vì vậy không cần deploy theo thứ tự nào.
 
+Ngoại lệ đã có: từ migration `20261230130000_fin13_payroll_by_employee`, web cần backend cùng bản. Hộp "Nhập bảng lương" gửi thêm tám ô tài khoản mà backend trước đó từ chối, nên mọi lần nhập đều lỗi. Hai app lên trong một lần deploy thì không phải làm gì. Đưa từng app lên bằng tay thì backend trước, web sau. Thẻ trình duyệt mở từ trước lần deploy đó vẫn mở được lần nhập, nhưng ghi lý do bỏ qua theo hai lý do của bản cũ và báo đã ghi sổ đủ cả khi còn bút toán nháp: nhắc người dùng tải lại trang.
+
 ### Sau khi quay về bản backend trước `20261227090000_fin01_emergency_lock_flag` rồi lên lại
 
 Cột `users.isEmergencyLocked` cho biết lần khóa hiện tại có phải khóa khẩn của Tổng giám đốc hay không; tài khoản bị khóa khẩn chỉ mở được bằng [lệnh quản trị theo văn bản](#14-lệnh-quản-trị-theo-văn-bản) (FIN-01 QT-10a e). Bản backend trước migration này không biết cột đó: trong lúc nó chạy, một lần khóa khẩn không được đánh dấu, và dấu cũ có thể còn trên tài khoản đã mở hoặc đã khóa lại bằng tay. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần. Nó tính lại dấu từ nhật ký, chỉ đổi dòng đang sai (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
@@ -209,6 +211,52 @@ ORDER BY s."companyId", s."documentNumber";
 ```
 
 Có dòng nào thì báo kế toán hủy bút toán ở cột `systemEntry` rồi lập lại: bản mới cấp số kế tiếp chưa ai dùng. Bút toán đó thuộc kỳ đã khóa thì mở lại kỳ đó rồi mới hủy được; các kỳ khóa sau nó phải mở trước, từ kỳ sau cùng lùi về. Năm của bút toán đã phát hành báo cáo tài chính thì không hủy được, kể cả khi đã mở lại kỳ: để nguyên, sổ vẫn đúng, chỉ có hai bút toán mang cùng số chứng từ.
+
+### Sau khi quay về bản backend trước `20261230130000_fin13_payroll_by_employee` rồi lên lại
+
+Từ migration này, bảng lương nhập bù được nhận theo từng nhân viên (FIN-13 4.16): dòng sai trong tệp bị bỏ qua, các dòng còn lại vẫn thành bút toán nháp, và nháp nào đủ điều kiện thì ghi sổ trước. Bảng `payroll_import_rows` giữ từng dòng của tệp, bảng `payroll_import_marks` giữ các chỗ phòng ban còn thiếu hoặc không dùng được. Bản backend trước đó không đọc hai bảng này, và coi lần nhập đã ghi sổ là lần không còn nháp nào. Trong lúc nó chạy, hai việc có thể xảy ra mà không ai được báo:
+
+- Hủy một lần nhập mới ghi sổ được một phần, hoặc hủy riêng bút toán đã ghi sổ cuối cùng của lần đó, thì các nháp chưa ghi sổ vẫn còn trong lần nhập đã hủy.
+- Nháp có mã phòng ban không dùng được vẫn ghi sổ được với phòng ban để trống, nếu tài khoản của dòng không bắt buộc phòng ban.
+
+Sau khi bản mới chạy lại, chạy hai câu lệnh dưới đây trong `psql` (cách mở ở mục trên). Cả hai chỉ đọc; không ra dòng nào nghĩa là không có gì phải sửa.
+
+```sql
+-- Drafts left in a cancelled import.
+SELECT p."companyId", to_char(p."salaryMonth", 'MM/YYYY') AS "salaryMonth", e."id" AS "draftId"
+FROM "payroll_imports" AS p
+JOIN "journal_entries" AS e ON e."payrollImportId" = p."id" AND e."status" = 'DRAFT'
+WHERE p."status" = 'CANCELLED'
+ORDER BY p."companyId", p."salaryMonth", e."id";
+
+-- Entries posted without the department their row of the file named.
+SELECT e."companyId", e."entryNumber", l."lineNo", m."params" ->> 'departmentCode' AS "departmentInFile"
+FROM "payroll_import_marks" AS m
+JOIN "journal_entries" AS e ON e."id" = m."journalEntryId" AND e."status" = 'POSTED'
+JOIN "journal_entry_lines" AS l ON l."id" = m."lineId" AND l."departmentId" IS NULL
+WHERE m."code" = 'DEPARTMENT_INVALID' AND m."dismissedAt" IS NULL
+ORDER BY e."companyId", e."entryNumber", l."lineNo";
+```
+
+Câu thứ nhất có dòng thì báo kế toán mở từng nháp đó ở thẻ **Bút toán nháp và đã hủy** của Sổ Nhật ký chung rồi xóa; bản mới không cho ghi sổ nháp của lần nhập đã hủy. Câu thứ hai có dòng thì báo kế toán mở bút toán đó: cần phòng ban thì sửa bút toán để điền, không cần thì để nguyên.
+
+Lần nhập do bản mới lập mà bản cũ mở ra thì chỉ có số nhân viên bị bỏ qua, không có danh sách, và phần nháp còn lại không ghi sổ tiếp được; bản mới chạy lại thì đủ. Lần nhập lập trong lúc bản cũ chạy thì bản mới đọc như các lần nhập trước đó: cột Lương và Phụ cấp hiện dấu gạch ngang, không phải sửa gì.
+
+Khi chỉ quay một app về bản cũ bằng tay thì quay cả hai: hộp nhập bảng lương của bản mới gửi thêm tám ô tài khoản, bản backend cũ không biết các ô đó nên từ chối cả yêu cầu.
+
+### Sau khi quay về bản backend trước `20261230130100_fin13_payroll_month_by_employee` rồi lên lại
+
+Từ migration này, một tháng được nhập nhiều tệp lương, mỗi nhân viên có một bút toán lương còn hiệu lực trong tháng (FIN-13 4.16, ngoại lệ 2i). Cột `journal_entries.payrollMonth` giữ tháng lương của từng bút toán, để trống khi lần nhập đã hủy; ràng buộc của database trên cột này chặn hai người cùng nhập một nhân viên một lúc. Bản backend trước đó không ghi cột này. Sau khi bản mới chạy lại, chạy câu lệnh dưới đây một lần trong `psql` (cách mở ở mục trên). Nó chỉ đổi dòng đang sai (kết quả `UPDATE 0` nghĩa là không có gì phải sửa), và chạy nhiều lần cũng không sao.
+
+```sql
+UPDATE "journal_entries" AS e
+SET "payrollMonth" = CASE WHEN p."status" <> 'CANCELLED' THEN p."salaryMonth" END
+FROM "payroll_imports" AS p
+WHERE p."id" = e."payrollImportId"
+  AND e."payrollMonth" IS DISTINCT FROM CASE WHEN p."status" <> 'CANCELLED' THEN p."salaryMonth" END;
+```
+
+Chưa chạy câu lệnh này thì bản mới vẫn bỏ qua đúng nhân viên đã có lương, vì phép kiểm đọc tháng của lần nhập. Chỉ có một việc bị kẹt cho tới khi chạy xong: nhân viên còn nháp hoặc bút toán đã bị đảo trong một lần nhập mà bản cũ đã hủy thì nhập lại sẽ báo lỗi.
 
 ### Migration nạp sẵn của FIN-02
 

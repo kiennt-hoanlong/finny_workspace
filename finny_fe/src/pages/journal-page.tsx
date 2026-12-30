@@ -8,6 +8,7 @@ import {
   BookTabs,
   GeneralJournal,
   GeneralJournalHeader,
+  GeneralJournalPrintButton,
   GeneralJournalToolbar,
   LedgerIncidentBanner,
   MisaExportButton,
@@ -39,6 +40,7 @@ export const JournalPage = () => {
         <GeneralJournalHeader
           actions={
             <>
+              <GeneralJournalPrintButton />
               <MisaExportButton />
               <MisaClosingButton />
             </>

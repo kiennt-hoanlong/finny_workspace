@@ -1,8 +1,6 @@
 import {
   EApiErrorCode,
   EAuditAction,
-  EAuditModule,
-  EAuditObjectType,
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
@@ -28,6 +26,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
+import { JournalDraftDeletionService } from './journal-draft-deletion.service';
 import {
   IReadDraft,
   ISavedDraft,
@@ -47,6 +46,8 @@ import {
 } from './journal-entry-saved';
 import { journalEntryErrors } from './journal-entry.errors';
 import { JournalPostingService } from './journal-posting.service';
+import { PayrollImportPostingService } from './payroll-import-posting.service';
+import { PayrollImportStateService } from './payroll-import-state.service';
 
 type TTx = Prisma.TransactionClient;
 
@@ -85,6 +86,9 @@ export class JournalDraftService {
     private readonly read: JournalEntryReadService,
     private readonly posting: JournalPostingService,
     private readonly changes: JournalEntryChangesService,
+    private readonly deletion: JournalDraftDeletionService,
+    private readonly payrollPosting: PayrollImportPostingService,
+    private readonly payrollState: PayrollImportStateService,
   ) {}
 
   async create(
@@ -118,9 +122,10 @@ export class JournalDraftService {
   }
 
   /**
-   * QT-20: only a draft without a number, not of a payroll import, at the version read. The
-   * `deleteMany` decides; the read before it only gives the audit log what was deleted. Asked again
-   * by whoever deleted it, it is done (FIN-01 mục 6 dòng 7).
+   * QT-20: only a draft without a number, at the version read. The `deleteMany` decides; the read
+   * before it only gives the audit log what was deleted, and the payroll import the draft is of
+   * (UC 4.16, 5d), whose row is held first as by whoever posts it, and which may go with its last
+   * draft. Asked again by whoever deleted it, it is done (FIN-01 mục 6 dòng 7).
    */
   async remove(request: IDraftRequest, id: string, version: number): Promise<void> {
     const { user, audit } = request;
@@ -131,42 +136,28 @@ export class JournalDraftService {
         where: { id, companyId },
         select: SAVED_DRAFT_SELECT,
       });
+      const payrollImportId = before?.payrollImportId ?? null;
+      const payrollImport =
+        payrollImportId === null
+          ? null
+          : await this.payrollState.find(tx, companyId, payrollImportId);
       const deleted = await tx.journalEntry.deleteMany({
-        where: {
-          id,
-          companyId,
-          version,
-          status: EJournalEntryStatus.Draft,
-          entryNumber: null,
-          payrollImportId: null,
-        },
+        where: { id, companyId, version, status: EJournalEntryStatus.Draft, entryNumber: null },
       });
       if (deleted.count === 0 || before === null) {
         const removal = await this.changes.findRemoval(tx, id, companyId);
         if (removal?.actorId === actor.actorId) {
           return { result: undefined, auditEntries: [] };
         }
-        throw await this.explainRefusal(tx, actor, id, true);
+        throw await this.explainRefusal(tx, actor, id);
       }
-      const entryInput = toEntryInput(before);
+      const importAudits =
+        payrollImport === null
+          ? []
+          : await this.payrollState.followDeletion(tx, actor, payrollImport);
       return {
         result: undefined,
-        auditEntries: [
-          this.save.composeAuditEntry(EAuditAction.Delete, actor, id, {
-            before: composeEntrySnapshot(entryInput, before.totalAmount.toNumber()),
-            after: null,
-          }),
-          // Data-design section 6: one DELETE per file link, with the trace of the draft.
-          ...before.attachments.map((attachment): IAuditEntry => ({
-            action: EAuditAction.Delete,
-            objectType: EAuditObjectType.JournalEntryAttachment,
-            module: EAuditModule.Fin13,
-            objectId: attachment.id,
-            companyId,
-            before: { journalEntryId: id, storedFileId: attachment.storedFileId },
-            after: null,
-          })),
-        ],
+        auditEntries: [...this.deletion.composeAudits(actor, before), ...importAudits],
       };
     });
   }
@@ -342,7 +333,7 @@ export class JournalDraftService {
       if (repeated !== null) {
         return { result: repeated, auditEntries: [] };
       }
-      throw await this.explainRefusal(tx, actor, id, false);
+      throw await this.explainRefusal(tx, actor, id);
     }
     const saved = await tx.journalEntry.findUniqueOrThrow({
       where: { id },
@@ -433,29 +424,40 @@ export class JournalDraftService {
   }
 
   /**
-   * Why the conditional write touched no row: read once more to say which refusal it is. A draft
-   * of a payroll import is refused as such only where its import keeps it (`payrollBlocks`). Any
-   * other was saved, posted or deleted since the page read it: who did, and when (UC 4.2,
-   * MSG-CHUNG-02, 03, 10).
+   * Why the conditional write touched no row: the draft was saved, posted or deleted since the page
+   * read it, by whom and when (UC 4.2, MSG-CHUNG-02, 03, 10).
    */
   private async explainRefusal(
     tx: TTx,
     { companyId, actorId }: IDraftActor,
     id: string,
-    payrollBlocks: boolean,
   ): Promise<AppException> {
-    const row = await tx.journalEntry.findFirst({
-      where: { id, companyId },
-      select: { status: true, payrollImportId: true },
-    });
-    if (row === null) {
-      const removal = await this.changes.findRemoval(tx, id, companyId);
-      return removal?.refusal ?? journalEntryErrors.notFound();
+    const found = await tx.journalEntry.count({ where: { id, companyId } });
+    if (found > 0) {
+      return this.changes.describeChange(tx, id, actorId);
     }
-    const isImportDraft = row.status === EJournalEntryStatus.Draft && row.payrollImportId !== null;
-    return payrollBlocks && isImportDraft
-      ? journalEntryErrors.inPayrollImport()
-      : this.changes.describeChange(tx, id, actorId);
+    const removal = await this.changes.findRemoval(tx, id, companyId);
+    return removal?.refusal ?? journalEntryErrors.notFound();
+  }
+
+  /** One of a payroll import takes its import along (UC 4.16, 5d). */
+  private async postDraft(
+    audit: IAuditContext,
+    actor: IDraftActor,
+    draft: IReadDraft,
+  ): Promise<IJournalNotice[]> {
+    const { companyId, actorId } = actor;
+    // An entry never changes hands between imports: what is read here holds under the locks.
+    const row = await this.prisma.journalEntry.findFirst({
+      where: { id: draft.id, companyId },
+      select: { payrollImportId: true },
+    });
+    const payrollImportId = row?.payrollImportId ?? null;
+    if (payrollImportId === null) {
+      return this.posting.post(companyId, draft, audit, actorId);
+    }
+    await this.payrollPosting.postDraft(audit, actor, { ...draft, payrollImportId });
+    return [];
   }
 
   /**
@@ -469,7 +471,7 @@ export class JournalDraftService {
     draft: IReadDraft,
   ): Promise<IJournalNotice[]> {
     try {
-      return await this.posting.post(actor.companyId, draft, audit, actor.actorId);
+      return await this.postDraft(audit, actor, draft);
     } catch (error) {
       if (!(error instanceof AppException)) throw error;
       if (error.code === EApiErrorCode.JournalEntryNotDraft) {
@@ -480,7 +482,7 @@ export class JournalDraftService {
       const isGone =
         error.code === EApiErrorCode.JournalEntryStale ||
         error.code === EApiErrorCode.JournalEntryNotFound;
-      throw isGone ? await this.explainRefusal(this.prisma, actor, draft.id, true) : error;
+      throw isGone ? await this.explainRefusal(this.prisma, actor, draft.id) : error;
     }
   }
 
@@ -522,12 +524,7 @@ export class JournalDraftService {
     }
     const { id, version } = saved;
     try {
-      const notices = await this.posting.post(
-        actor.companyId,
-        { id, version },
-        audit,
-        actor.actorId,
-      );
+      const notices = await this.postDraft(audit, actor, { id, version });
       return { postResult: POSTED, notices };
     } catch (error) {
       const refusal = error instanceof AppException ? error : null;

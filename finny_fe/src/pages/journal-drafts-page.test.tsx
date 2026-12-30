@@ -46,6 +46,7 @@ describe('JournalDraftsPage', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Bút toán nháp và đã hủy · Mindra' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'In' })).toBeEnabled();
     await waitFor(() => expect(document.title).toContain('Bút toán nháp và đã hủy'));
   });
 

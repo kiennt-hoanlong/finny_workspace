@@ -6,6 +6,7 @@ import {
   ECashFlowDirection,
   ECashFlowIndicatorSource,
   ECashFlowSkipReason,
+  ECompanyRole,
 } from '@finny/shared';
 
 import type {
@@ -121,6 +122,9 @@ const pageMeta: ICashFlowLineListMeta = {
   total: 4,
   totalPages: 1,
   unclassified: { count: 1, amount: unclassifiedCashFlowLineFixture.amount },
+  unclassifiedByPeriod: [
+    { period: january, count: 1, amount: unclassifiedCashFlowLineFixture.amount },
+  ],
 };
 
 /** Route 6.1, January 2027: one line still to classify (5.000.000). */
@@ -188,6 +192,31 @@ export const editedCashFlowLineDetailFixture: ICashFlowLineDetail = {
   },
 };
 
+/** Route 6.5 for BT-2027-00014: no mapping matched it. */
+export const unclassifiedCashFlowLineDetailFixture: ICashFlowLineDetail = {
+  ...cashFlowLineDetailFixture,
+  ...unclassifiedCashFlowLineFixture,
+  assignment: {
+    classification: ECashFlowClassification.Unclassified,
+    indicator: null,
+    basis: ECashFlowAssignmentBasis.NoMatch,
+    mappingLabels: [],
+  },
+  group: {
+    amount: unclassifiedCashFlowLineFixture.amount,
+    parts: [
+      {
+        id: unclassifiedCashFlowLineFixture.id,
+        version: unclassifiedCashFlowLineFixture.version,
+        partNo: 1,
+        amount: unclassifiedCashFlowLineFixture.amount,
+        classification: ECashFlowClassification.Unclassified,
+        indicator: null,
+      },
+    ],
+  },
+};
+
 /** Route 6.2: the unclassified line set to 07 by the chief accountant. */
 export const updatedCashFlowLineFixture: ICashFlowLineView = {
   ...unclassifiedCashFlowLineFixture,
@@ -234,6 +263,38 @@ export const splitCashFlowLinesFixture: ICashFlowLineView[] = [
   },
 ];
 
+/** Route 6.5 for BT-2027-00016 once it was split: 12.000.000 on 02 and 8.000.000 on 34. */
+export const splitCashFlowLineDetailFixture: ICashFlowLineDetail = {
+  ...cashFlowLineDetailFixture,
+  id: 'cfl-2027-00016-1',
+  amount: 12_000_000,
+  source: ECashFlowIndicatorSource.Accountant,
+  editedBy: chiefAccountant,
+  editedAt: '2027-01-22T07:30:00.000Z',
+  editReason: splitReason,
+  group: {
+    amount: supplierCashFlowLineFixture.amount,
+    parts: [
+      {
+        id: 'cfl-2027-00016-1',
+        version: 1,
+        partNo: 1,
+        amount: 12_000_000,
+        classification: ECashFlowClassification.Classified,
+        indicator: cashFlowIndicatorFixtures.supplierPaid,
+      },
+      {
+        id: 'cfl-2027-00016-2',
+        version: 1,
+        partNo: 2,
+        amount: 8_000_000,
+        classification: ECashFlowClassification.Classified,
+        indicator: cashFlowIndicatorFixtures.loanRepaid,
+      },
+    ],
+  },
+};
+
 /** The line of 12/2026, ticked along with four of January. */
 const lockedLine = { id: 'cfl-2026-00110', version: 1 };
 
@@ -262,6 +323,7 @@ export const bulkAssignCashFlowResultFixture: IBulkAssignCashFlowResult = {
       reason: ECashFlowSkipReason.PeriodLocked,
       entryNumber: 'BT-2026-00110',
       period: december,
+      changedByYou: false,
     },
   ],
 };
@@ -282,10 +344,53 @@ export const cashFlowRefusalFixtures = {
     body: { code: EApiErrorCode.CashFlowSplitMismatch, mentions: ['18000000', '20000000'] },
   },
   /** 6.2, 6.3, UC 4.14 4b: "20" adds others up. */
-  indicatorIsTotal: { status: 422, body: { code: EApiErrorCode.CashFlowIndicatorIsTotal } },
+  indicatorIsTotal: {
+    status: 422,
+    body: { code: EApiErrorCode.CashFlowIndicatorIsTotal, mentions: ['20'] },
+  },
   /** 6.2, 6.3: January was locked after the page was read. */
   periodLocked: { status: 409, body: { code: EApiErrorCode.PeriodLocked, mentions: ['2027-01'] } },
-  lineStale: { status: 409, body: { code: EApiErrorCode.CashFlowLineStale } },
+  /** 6.2, 6.3, UC 4.14 4c: the indicator of BT-2027-00016 changed since the box read it. */
+  lineStale: {
+    status: 409,
+    body: {
+      code: EApiErrorCode.CashFlowLineStale,
+      mentions: [
+        'BT-2027-00016',
+        chiefAccountant.name,
+        ECompanyRole.ChiefAccountant,
+        '2027-01-12T03:05:00.000Z',
+      ],
+    },
+  },
+  /** The same, changed by the user in another tab of the browser. */
+  lineChangedByYou: {
+    status: 409,
+    body: {
+      code: EApiErrorCode.CashFlowLineChangedByYou,
+      mentions: ['BT-2027-00016', '2027-01-12T03:05:00.000Z'],
+    },
+  },
+  /** The entry of BT-2027-00016 was amended since: its cash lines were made anew. */
+  entryChanged: {
+    status: 409,
+    body: {
+      code: EApiErrorCode.JournalEntryChanged,
+      mentions: [
+        'BT-2027-00016',
+        chiefAccountant.name,
+        ECompanyRole.ChiefAccountant,
+        '2027-01-12T03:05:00.000Z',
+      ],
+    },
+  },
+  entryChangedByYou: {
+    status: 409,
+    body: {
+      code: EApiErrorCode.JournalEntryChangedByYou,
+      mentions: ['BT-2027-00016', '2027-01-12T03:05:00.000Z'],
+    },
+  },
   lineNotFound: { status: 404, body: { code: EApiErrorCode.CashFlowLineNotFound } },
   entryNotPosted: { status: 409, body: { code: EApiErrorCode.CashFlowEntryNotPosted } },
   entryIsReversal: { status: 409, body: { code: EApiErrorCode.CashFlowEntryIsReversal } },

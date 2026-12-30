@@ -1,0 +1,109 @@
+import {
+  FISCAL_YEAR_MAX,
+  FISCAL_YEAR_MIN,
+  IBookPrintHead,
+  ICancelledEntriesPrint,
+  ICancelledEntriesPrintInput,
+  ICancelledEntryPrintRow,
+  IGeneralJournalPrint,
+  IGeneralJournalPrintLine,
+  TGeneralJournalPrintInput,
+} from '@finny/shared';
+import { ApiProperty, OmitType, PickType } from '@nestjs/swagger';
+import { IsInt, Max, Min } from 'class-validator';
+import {
+  DayRangeResponseDto,
+  GeneralJournalLineResponseDto,
+  JournalEntryListItemResponseDto,
+} from './journal-entry-reads-response.dto';
+import { GeneralJournalQueryDto } from './journal-entry-reads.dto';
+
+/** The filters of route 4.1 without its page: a print holds every row. */
+export class GeneralJournalPrintDto
+  extends OmitType(GeneralJournalQueryDto, ['page'] as const)
+  implements TGeneralJournalPrintInput {}
+
+export class CancelledEntriesPrintDto implements ICancelledEntriesPrintInput {
+  @ApiProperty({ minimum: FISCAL_YEAR_MIN, maximum: FISCAL_YEAR_MAX, example: 2027 })
+  @IsInt()
+  @Min(FISCAL_YEAR_MIN)
+  @Max(FISCAL_YEAR_MAX)
+  fiscalYear!: number;
+}
+
+class BookPrintHeadResponseDto implements IBookPrintHead {
+  @ApiProperty({ example: 'Mindra' })
+  companyName!: string;
+
+  @ApiProperty({ description: 'The name of whoever printed it' })
+  printedBy!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  printedAt!: string;
+}
+
+export class GeneralJournalPrintLineResponseDto
+  extends PickType(GeneralJournalLineResponseDto, [
+    'entryId',
+    'entryNumber',
+    'lineNo',
+    'postingDate',
+    'documentNumber',
+    'description',
+    'debit',
+    'credit',
+  ] as const)
+  implements IGeneralJournalPrintLine
+{
+  @ApiProperty({ example: '6427' })
+  accountCode!: string;
+}
+
+export class GeneralJournalPrintResponseDto
+  extends BookPrintHeadResponseDto
+  implements IGeneralJournalPrint
+{
+  @ApiProperty({ type: DayRangeResponseDto })
+  range!: DayRangeResponseDto;
+
+  @ApiProperty({ description: 'A period of these days is not locked' })
+  hasOpenPeriod!: boolean;
+
+  @ApiProperty({ type: [GeneralJournalPrintLineResponseDto] })
+  lines!: GeneralJournalPrintLineResponseDto[];
+
+  @ApiProperty()
+  totalDebit!: number;
+
+  @ApiProperty()
+  totalCredit!: number;
+}
+
+export class CancelledEntryPrintRowResponseDto
+  extends PickType(JournalEntryListItemResponseDto, [
+    'id',
+    'entryNumber',
+    'postingDate',
+    'documentNumber',
+    'description',
+    'totalAmount',
+    'cancelledBy',
+    'cancelledAt',
+    'cancelReason',
+  ] as const)
+  implements ICancelledEntryPrintRow
+{
+  @ApiProperty({ type: String, nullable: true, example: 'Phiếu kế toán' })
+  documentTypeName!: string | null;
+}
+
+export class CancelledEntriesPrintResponseDto
+  extends BookPrintHeadResponseDto
+  implements ICancelledEntriesPrint
+{
+  @ApiProperty({ example: 2027 })
+  fiscalYear!: number;
+
+  @ApiProperty({ type: [CancelledEntryPrintRowResponseDto] })
+  entries!: CancelledEntryPrintRowResponseDto[];
+}

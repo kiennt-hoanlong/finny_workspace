@@ -75,8 +75,13 @@ describe('DraftEntries', () => {
     ]);
 
     const rows = within(table).getAllByRole('row');
-    expect(rows).toHaveLength(5);
-    expect(cellsOf(rows[1])).toEqual([
+    expect(rows.slice(1).map((row) => cellsOf(row).slice(0, 2))).toEqual([
+      ['Chưa có số', '31/01/2027'],
+      ['Chưa có số', '28/01/2027'],
+      ['BT-2027-00003', '15/01/2027'],
+      ['BT-2027-00007', '26/01/2027'],
+    ]);
+    expect(cellsOf(rows[3])).toEqual([
       'BT-2027-00003',
       '15/01/2027',
       'PKT-2027-00003',
@@ -90,17 +95,20 @@ describe('DraftEntries', () => {
   });
 
   it('marks the entry cancelled after an export to MISA held it (UC 4.7, 11b), and no other', async () => {
-    const [cancelled, ...others] = journalEntryListFixtures;
-    if (!cancelled) throw new Error('the fixture holds a cancelled entry');
-    answerWith([{ ...cancelled, needsMisaReexport: true }, ...others]);
+    answerWith(
+      journalEntryListFixtures.map((entry) => ({
+        ...entry,
+        needsMisaReexport: entry.id === 'je-cancelled-1',
+      })),
+    );
     renderDrafts('?year=2027');
 
     const [, ...rows] = within(await screen.findByRole('table')).getAllByRole('row');
     expect(rows.map((row) => cellsOf(row)[3])).toEqual([
+      'Nháp',
+      'Nháp',
       'Đã hủyCần xuất lại',
       'Đã hủy',
-      'Nháp',
-      'Nháp',
     ]);
   });
 
@@ -109,7 +117,7 @@ describe('DraftEntries', () => {
 
     const rows = within(await screen.findByRole('table')).getAllByRole('row');
     // The system will number this one: the number its form showed stands in.
-    expect(cellsOf(rows[3])).toEqual([
+    expect(cellsOf(rows[2])).toEqual([
       'Chưa có số',
       '28/01/2027',
       'PKT-2027-00015',
@@ -120,7 +128,7 @@ describe('DraftEntries', () => {
       '5.500.000',
       '',
     ]);
-    expect(cellsOf(rows[4]).slice(0, 3)).toEqual([
+    expect(cellsOf(rows[1]).slice(0, 3)).toEqual([
       'Chưa có số',
       '31/01/2027',
       'Chưa có số dự kiến',
@@ -188,7 +196,7 @@ describe('DraftEntries', () => {
     });
   });
 
-  it('E35 asks for the one period the address names (FIN-02 4.4 3b link), with no control of its own', async () => {
+  it('E35 asks for the one period and the status the address names (FIN-02 4.4 3b link)', async () => {
     const asked = vi.fn<(search: string) => void>();
     server.use(
       http.get(LIST_URL, ({ request }) => {
@@ -239,12 +247,17 @@ describe('DraftEntries', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('offers "Bỏ lọc" when the search keeps nothing, and keeps the year', async () => {
+  it.each([
+    ['the search', 'q=thuê'],
+    ['"Kỳ"', 'period=ap-2026-12'],
+    ['"Trạng thái"', 'status=CANCELLED'],
+    ['all three', 'q=thuê&period=ap-2026-12&status=DRAFT'],
+  ])('10a says so when %s keeps nothing, and "Bỏ lọc" leaves only the year', async (_, filters) => {
     const user = userEvent.setup();
     answerWith([]);
-    const { lastUrl } = renderDrafts('?year=2026&q=thuê');
+    const { lastUrl } = renderDrafts(`?year=2026&${filters}`);
 
-    expect(await screen.findByText('Không có bút toán khớp bộ lọc')).toBeInTheDocument();
+    expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
 
     expect(lastUrl()).toBe('?year=2026');

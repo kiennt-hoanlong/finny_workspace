@@ -52,7 +52,7 @@
     "PERIOD_BEFORE_FIRST": "Ngày {{date}} nằm trước kỳ đầu tiên dùng Finny ({{firstPeriod}}). Hãy nhập ngày từ {{firstDay}} trở đi",
     "MISA_EXPORT_STALE": "Sổ vừa có thay đổi trong lúc xuất. Hãy bấm xuất lại.",
     "PERIOD_LOCKING": "Kỳ kế toán đang được khóa nên chưa ghi vào sổ được. Hãy chờ khóa kỳ xong rồi thử lại",
-    "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "Bút toán thuộc một lần nhập lương. Hãy ghi sổ cả lần nhập ở màn Lương nhập bù"
+    "JOURNAL_ENTRY_IN_PAYROLL_IMPORT": "Bút toán của lần nhập lương không đổi được Ngày hạch toán và Loại chứng từ. Hãy giữ nguyên hai ô này"
   },
   "pagination": {
     "first": "Trang đầu",
@@ -216,6 +216,7 @@
       "LINE_ACCOUNT_NOT_POSTABLE": "Dòng {{lineNo}}: tài khoản {{accountCode}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng",
       "LINE_ACCOUNT_NOT_POSTABLE_SUBSTITUTE": "Dòng {{lineNo}}: tài khoản {{accountCode}} không dùng được. Hãy chọn tài khoản chi tiết nhất đang dùng, như {{substitute}}",
       "LINE_REFERENCE_INACTIVE": "Dòng {{lineNo}}: {{item}} {{reference}} không dùng được. Hãy chọn {{item}} đang dùng",
+      "LINE_REFERENCE_UNNAMED": "Dòng {{lineNo}}: {{item}} không dùng được. Hãy chọn {{item}} đang dùng",
       "LINE_FUND_SOURCE_OTHER_ACCOUNT": "Dòng {{lineNo}}: nguồn tiền {{reference}} không gắn với tài khoản {{accountCode}}. Hãy chọn nguồn tiền của tài khoản {{accountCode}}",
       "entryReference": {
         "documentTypeId": "Loại chứng từ {{reference}} không dùng được. Hãy chọn loại chứng từ đang dùng",

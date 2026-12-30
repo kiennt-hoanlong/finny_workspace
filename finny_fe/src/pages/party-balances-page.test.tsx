@@ -126,7 +126,7 @@ describe('PartyBalancesPage', () => {
       await screen.findByRole('heading', { level: 2, name: 'Số dư theo đối tượng · 331' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Số dư' })).toBeInTheDocument();
-    expect(screen.getByText('Công ty: Mindra')).toBeInTheDocument();
+    expect(screen.getByText('Pháp nhân: Mindra')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Số dư theo đối tượng' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -281,14 +281,34 @@ describe('PartyBalancesPage', () => {
     expect(await rowOf('Tổng cộng')).toBeInTheDocument();
   });
 
-  it('shows an empty table when no party of the account has a figure', async () => {
+  it('2e says so when no party of the account has a figure in the periods', async () => {
     server.use(http.get(TABLE_URL, () => HttpResponse.json({ ...partyBalancesFixture, rows: [] })));
     renderPage(`?account=acc-331&${JANUARY}`);
 
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Số dư theo đối tượng · 331' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Chưa có số dư theo đối tượng')).toBeInTheDocument();
+    expect(screen.getByText('Mindra chưa có số liệu ở kỳ đã chọn')).toBeInTheDocument();
+    expect(screen.queryByText('Chưa có số dư theo đối tượng')).not.toBeInTheDocument();
+  });
+
+  it('1a shows no figure while "Từ kỳ" is after "Đến kỳ", and says what to change', async () => {
+    const requests = countTableRequests();
+    renderPage('?account=acc-331&fromPeriod=ap-2027-01&toPeriod=ap-2026-12');
+
+    const refusal = 'Từ kỳ phải trước hoặc bằng Đến kỳ. Hãy chọn lại';
+    expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
+    expect(screen.getByRole('combobox', { name: 'Đến kỳ' })).toHaveAccessibleDescription(refusal);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chưa có số dư theo đối tượng')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeDisabled();
+    expect(requests()).toBe(0);
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Đến kỳ' }));
+    await userEvent.click(screen.getByRole('option', { name: '01/2027' }));
+
+    expect(await rowOf('Tổng cộng')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it.each([

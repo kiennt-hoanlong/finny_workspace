@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 import { EPayrollRequestKind } from '@finny/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
@@ -22,10 +24,15 @@ import { composePayrollRequestFormSchema } from '../schemas';
 import { usePayrollRefusalText } from '../use-payroll-refusal-text';
 import { usePayrollRequestSend } from '../use-payroll-request-send';
 import { BankDocumentField } from './bank-document-field';
+import { PayrollAccountPairs } from './payroll-account-pairs';
 import { PayrollAccountFields, PayrollReasonField } from './payroll-request-fields';
 import styles from './payroll-request.module.css';
 
-import type { IProfilePersonalData, ISubmittedPayrollRequest } from '@finny/shared';
+import type {
+  IPayrollAccount,
+  IProfilePersonalData,
+  ISubmittedPayrollRequest,
+} from '@finny/shared';
 
 import type { TPayrollRequestField, TPayrollRequestFormValues } from '../schemas';
 
@@ -35,6 +42,20 @@ interface IPayrollRequestDialogProps {
   onClose: () => void;
   onSent: (submitted: ISubmittedPayrollRequest) => void;
 }
+
+/** What a removal is about, above its form (Bảng 4.8b row 2): the account in use, to read only. */
+const PayrollAccountInUse = ({ account }: { account: IPayrollAccount | null }) => {
+  const { t } = useTranslation('payrollRequest');
+  const titleId = useId();
+  return account ? (
+    <div aria-labelledby={titleId} className={styles.accountInUse} role="group">
+      <p className="mindra-text-sm-semibold" id={titleId}>
+        {t('dialog.accountInUse')}
+      </p>
+      <PayrollAccountPairs account={account} />
+    </div>
+  ) : null;
+};
 
 const EMPTY: TPayrollRequestFormValues = {
   bankId: '',
@@ -111,7 +132,11 @@ export const PayrollRequestDialog = ({
             </DialogDescription>
           </DialogHeader>
           <div className={styles.dialogBody}>
-            {kind === EPayrollRequestKind.Remove ? null : <PayrollAccountFields {...fields} />}
+            {kind === EPayrollRequestKind.Remove ? (
+              <PayrollAccountInUse account={block.payrollAccount} />
+            ) : (
+              <PayrollAccountFields {...fields} />
+            )}
             <PayrollReasonField {...fields} />
             <BankDocumentField
               control={form.control}

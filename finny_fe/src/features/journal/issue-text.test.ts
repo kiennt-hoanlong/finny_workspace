@@ -211,6 +211,20 @@ describe('formatJournalIssue', () => {
     ).toBe(`Dòng 1: ${named} không dùng được. Hãy chọn ${kind} đang dùng`);
   });
 
+  it('says so without the code of one the server does not name', () => {
+    const params = { reference: null };
+
+    expect(
+      tell(
+        issue(EJournalIssueCode.LineReferenceInactive, {
+          lineNo: 1,
+          field: 'departmentId',
+          params,
+        }),
+      ),
+    ).toBe('Dòng 1: phòng ban không dùng được. Hãy chọn phòng ban đang dùng');
+  });
+
   it('names what the general part points to without a line (4e)', () => {
     const stopped = (field: string, reference: string) =>
       issue(EJournalIssueCode.EntryReferenceInactive, { field, params: { reference } });
@@ -363,8 +377,8 @@ describe('formatJournalIssue', () => {
     expect(formatJournalErrorCode(t, EApiErrorCode.PeriodLocking, 'Hoàn Long')).toBe(
       'Kỳ kế toán đang được khóa nên chưa ghi vào sổ được. Hãy chờ khóa kỳ xong rồi thử lại',
     );
-    expect(formatJournalErrorCode(t, EApiErrorCode.JournalEntryInPayrollImport, '')).toContain(
-      'Lương nhập bù',
+    expect(formatJournalErrorCode(t, EApiErrorCode.JournalEntryInPayrollImport, '')).toBe(
+      'Bút toán của lần nhập lương không đổi được Ngày hạch toán và Loại chứng từ. Hãy giữ nguyên hai ô này',
     );
     expect(formatJournalErrorCode(t, EApiErrorCode.ChiefAccountantMissing, 'Mindra')).toBe(
       'Mindra chưa khai báo kế toán trưởng. Hãy nhờ quản trị viên tại Hoàn Long khai báo ở màn hình Khai báo pháp nhân rồi ghi sổ',

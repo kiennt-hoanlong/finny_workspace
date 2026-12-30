@@ -1,10 +1,13 @@
-import { EEntrySide } from '@finny/shared';
+import { EDiscrepancyResolution, EEntrySide } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { IComparedAmount } from './balance-comparison.rules';
 import {
   composeNightlyDay,
   composeStartedRange,
   computeDifference,
+  IClosedLine,
+  IMarking,
+  isSameMarking,
   toSidedAmount,
 } from './balance-reconciliation.rules';
 
@@ -38,6 +41,34 @@ describe('composeStartedRange', () => {
 
   it('leaves an end open', () => {
     expect(composeStartedRange(undefined, undefined)).toEqual({});
+  });
+});
+
+describe('isSameMarking', () => {
+  const sent: IMarking = { actorId: 'u-1', note: 'Lệch do sửa tay', storedFileIds: ['f-1', 'f-2'] };
+  const marked: IClosedLine = {
+    resolution: EDiscrepancyResolution.Manual,
+    resolvedById: 'u-1',
+    note: 'Lệch do sửa tay',
+    attachments: [{ storedFileId: 'f-2' }, { storedFileId: 'f-1' }],
+  };
+  const lineOf = (over: Partial<IClosedLine>): IClosedLine => ({ ...marked, ...over });
+
+  it('is the same person, note and files, whatever the order of the files', () => {
+    expect(isSameMarking(marked, sent)).toBe(true);
+    expect(isSameMarking(lineOf({ attachments: [] }), { ...sent, storedFileIds: [] })).toBe(true);
+  });
+
+  it.each([
+    ['someone else', lineOf({ resolvedById: 'u-2' })],
+    ['another note', lineOf({ note: 'Lệch do sửa tay trong cơ sở dữ liệu' })],
+    ['a file fewer', lineOf({ attachments: [{ storedFileId: 'f-1' }] })],
+    ['another file', lineOf({ attachments: [{ storedFileId: 'f-1' }, { storedFileId: 'f-3' }] })],
+    ['a run', lineOf({ resolution: EDiscrepancyResolution.Auto, resolvedById: null, note: null })],
+    ['a recalculation', lineOf({ resolution: EDiscrepancyResolution.Recalculation })],
+    ['nobody yet', lineOf({ resolution: null, resolvedById: null, note: null, attachments: [] })],
+  ])('is not a line closed by %s', (_name, line) => {
+    expect(isSameMarking(line, sent)).toBe(false);
   });
 });
 

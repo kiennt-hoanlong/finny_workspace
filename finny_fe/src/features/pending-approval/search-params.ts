@@ -1,4 +1,10 @@
-import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import {
+  parseAsBoolean,
+  parseAsInteger,
+  parseAsString,
+  parseAsStringLiteral,
+  useQueryStates,
+} from 'nuqs';
 
 import { PENDING_APPROVAL_KINDS } from './config';
 
@@ -6,6 +12,7 @@ import { PENDING_APPROVAL_KINDS } from './config';
 export const pendingApprovalSearchParams = {
   kind: parseAsStringLiteral(PENDING_APPROVAL_KINDS),
   companyId: parseAsString,
+  missingFile: parseAsBoolean.withDefault(false),
   page: parseAsInteger.withDefault(1),
 };
 

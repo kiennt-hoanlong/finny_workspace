@@ -13,8 +13,10 @@ import {
 } from '@mindra-ui';
 
 import { findBalanceRefusal, findLedgerPath } from '../account-balance-text';
+import { findCatalogueRefusal, listCatalogueUses } from '../account-catalogue-use-text';
 import { useDeactivateAccountMutation, useDeleteAccountMutation } from '../hooks';
 import { useAccountErrorText } from '../use-account-error-text';
+import styles from './account.module.css';
 
 import type { IAccountView } from '@finny/shared';
 
@@ -25,7 +27,7 @@ interface IAccountConfirmDialogProps {
   /** Red, for what cannot be undone (QT-93 d). */
   isDestructive?: boolean;
   isPending: boolean;
-  /** Why the last try failed (1a with "Xem sổ", 1b, 2a, 3a): the dialog stays open and says so. */
+  /** Why the last try failed (1a with "Xem sổ", 1b, 1c with what uses the account, 2a, 3a): the dialog stays open and says so. */
   error: unknown;
   onConfirm: () => void;
   onClose: () => void;
@@ -45,6 +47,7 @@ export const AccountConfirmDialog = ({
   const { t } = useTranslation('account');
   const errorText = useAccountErrorText();
   const ledgerPath = findLedgerPath(findBalanceRefusal(error));
+  const uses = listCatalogueUses(findCatalogueRefusal(error), t);
   useFocusAfterSend(isPending);
 
   return (
@@ -56,6 +59,13 @@ export const AccountConfirmDialog = ({
       {error ? (
         <Callout title={errorText(error)} tone="destructive">
           {ledgerPath ? <Link to={ledgerPath}>{t('action.viewLedger')}</Link> : null}
+          {uses.length > 0 ? (
+            <ul className={styles.uses}>
+              {uses.map((use) => (
+                <li key={use}>{use}</li>
+              ))}
+            </ul>
+          ) : null}
         </Callout>
       ) : null}
       <DialogFooter>

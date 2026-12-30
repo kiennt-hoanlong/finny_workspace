@@ -31,7 +31,13 @@ const PERIOD: IPostingPeriod = {
   startDate: '2026-07-01',
   endDate: '2026-07-31',
   isOpen: true,
-  fiscalYear: { id: 'year-2026', year: 2026, isOpen: true, statementsIssuedOn: null },
+  fiscalYear: {
+    id: 'year-2026',
+    year: 2026,
+    endDate: '2026-12-31',
+    isOpen: true,
+    statementsIssuedOn: null,
+  },
 };
 
 const VOUCHER_TYPE: IPostingVoucherType = {
