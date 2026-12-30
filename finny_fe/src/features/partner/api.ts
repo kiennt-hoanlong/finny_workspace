@@ -8,7 +8,6 @@ import {
   internalCompanyListSchema,
   partnerAliasListSchema,
   partnerBankAccountListSchema,
-  partnerBankAccountSchema,
   partnerCodeChangeListSchema,
   partnerCodeChangePreviewSchema,
   partnerCodeChangeSchema,
@@ -33,9 +32,11 @@ import {
   partnerProvenanceSchema,
   partnerRevealedNumbersSchema,
   partnerSchema,
+  partnerUsageSchema,
   partnerWithSavedAliasSchema,
   pendingPartnerCodeChangeSchema,
   resolvedPartnerImportRowSchema,
+  savedPartnerBankAccountSchema,
   savedPartnerSchema,
 } from './schemas';
 
@@ -67,6 +68,7 @@ import type {
   IPartnerGroupListQuery,
   IPartnerHistoryEntry,
   IPartnerImport,
+  IPartnerImportAccountNoteQuery,
   IPartnerImportAssignedCodeQuery,
   IPartnerImportListQuery,
   IPartnerImportPendingRow,
@@ -80,12 +82,15 @@ import type {
   IPartnerMergeSuggestionSummary,
   IPartnerProvenance,
   IPartnerRevealedNumbers,
+  IPartnerUsage,
   IPartnerWithSavedAlias,
   IRejectPartnerCodeChangeInput,
   IRejectPartnerMergeSuggestionInput,
   IRemovePartnerAliasInput,
+  IRemovePartnerOldCodeInput,
   IResolvedPartnerImportRow,
   ISavedPartner,
+  ISavedPartnerBankAccount,
   IUpdatePartnerGroupInput,
   IUpdatePartnerInput,
   TPartnerExportQuery,
@@ -212,6 +217,16 @@ export const removePartnerAlias = async ({
     body: JSON.stringify(input),
   });
 
+/** UC 4.3 step 7: takes the code of an Excel row off the partner, and answers with the partner. */
+export const removePartnerOldCode = async ({
+  id,
+  input,
+}: IUpdateVariables<IRemovePartnerOldCodeInput>): Promise<IPartner> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/old-codes/remove`, partnerSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
 /**
  * UC 4.8 "Xóa": `PARTNER_HAS_ENTRIES`, `PARTNER_IS_PROJECT_CUSTOMER` or
  * `PARTNER_IN_CONFIRMED_MERGE` for a partner that can only be stopped. The partner, its accounts,
@@ -236,6 +251,10 @@ export const getPartnerAliases = async (id: string): Promise<IPartnerAlias[]> =>
 /** UC 4.3 step 1: the import that added the partner, and the codes it is still found by. */
 export const getPartnerProvenance = async (id: string): Promise<IPartnerProvenance> =>
   apiClient(`/partners/${encodeURIComponent(id)}/provenance`, partnerProvenanceSchema);
+
+/** Whether "Sửa đối tác" takes a reason for some changes (UC 4.2 S3a). */
+export const getPartnerUsage = async (id: string): Promise<IPartnerUsage> =>
+  apiClient(`/partners/${encodeURIComponent(id)}/usage`, partnerUsageSchema);
 
 /** "Yêu cầu đổi mã" (UC 4.3 step 1): every request to change the partner's code, newest first. */
 export const getPartnerCodeChanges = async (id: string): Promise<IPartnerCodeChangeSummary[]> =>
@@ -313,8 +332,8 @@ export const getPartnerBankAccounts = async (partnerId: string): Promise<IPartne
 export const createPartnerBankAccount = async ({
   partnerId,
   input,
-}: ICreatePartnerBankAccountVariables): Promise<IPartnerBankAccount> =>
-  apiClient(bankAccountsPath(partnerId), partnerBankAccountSchema, {
+}: ICreatePartnerBankAccountVariables): Promise<ISavedPartnerBankAccount> =>
+  apiClient(bankAccountsPath(partnerId), savedPartnerBankAccountSchema, {
     method: 'POST',
     body: JSON.stringify(input),
   });
@@ -322,8 +341,8 @@ export const createPartnerBankAccount = async ({
 export const updatePartnerBankAccount = async ({
   input,
   ...account
-}: IUpdatePartnerBankAccountVariables): Promise<IPartnerBankAccount> =>
-  apiClient(bankAccountPath(account), partnerBankAccountSchema, {
+}: IUpdatePartnerBankAccountVariables): Promise<ISavedPartnerBankAccount> =>
+  apiClient(bankAccountPath(account), savedPartnerBankAccountSchema, {
     method: 'PATCH',
     body: JSON.stringify(input),
   });
@@ -389,6 +408,16 @@ export const getPartnerImportAssignedCodes = async (
 ): Promise<IPaginatedResponse<IPartnerImportRow>> =>
   apiClient(
     `${importPath(id)}/assigned-codes${toQueryString({ ...filter })}`,
+    partnerImportRowPageSchema,
+  );
+
+/** The rows imported without their bank account: "Dòng chưa thêm được tài khoản ngân hàng". */
+export const getPartnerImportAccountNotes = async (
+  id: string,
+  filter: IPartnerImportAccountNoteQuery,
+): Promise<IPaginatedResponse<IPartnerImportRow>> =>
+  apiClient(
+    `${importPath(id)}/account-notes${toQueryString({ ...filter })}`,
     partnerImportRowPageSchema,
   );
 

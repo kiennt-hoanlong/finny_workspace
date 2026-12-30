@@ -252,6 +252,63 @@ export const readSequenceNumber = (
   return formatSequenceNumber(format, cycle, seq) === typed ? seq : null;
 };
 
+/** An entry made by hand that has a document number other entries may want too. */
+export interface INumberHolder {
+  entryNumber: string | null;
+  /** The system gave it the number, which it never gives again. */
+  isGivenBySystem: boolean;
+  /** The partners on its lines, one merged since as the partner kept; empty when it names none. */
+  partnerIds: readonly string[];
+}
+
+/**
+ * QT-09 c, Bảng 3.4: whether `holder` keeps its number from an entry with these partners. Two
+ * suppliers may number their invoices alike: a number typed is refused only to an entry that shares
+ * a partner with the holder, or when one of the two names no partner to tell them apart by.
+ */
+const isTakenBy = (
+  { isGivenBySystem, partnerIds: held }: INumberHolder,
+  partnerIds: readonly string[],
+): boolean =>
+  isGivenBySystem ||
+  held.length === 0 ||
+  partnerIds.length === 0 ||
+  partnerIds.some((id) => held.includes(id));
+
+/** Who wants a document number, as the check of repeated ones reads it. */
+export interface INumberAsker {
+  /** The partners on its lines, as those of `INumberHolder`. */
+  partnerIds: readonly string[];
+  /**
+   * Of an entry being amended: the partners it was posted with. An entry that has its number beside
+   * it already, as after a merge of partners, does not refuse the change.
+   */
+  postedPartnerIds?: readonly string[];
+}
+
+/** What the other entries with the number mean for the one that wants it. */
+export interface INumberUse {
+  /** Why the number is refused; `null` when it is not. */
+  takenBy: INumberHolder | null;
+  /** The last one posted, of other partners: whoever posts is told of it (UC 4.4 5b). */
+  repeats: INumberHolder | null;
+}
+
+/** `holders`: the last posted first. */
+export const composeNumberUse = (
+  holders: readonly INumberHolder[],
+  { partnerIds, postedPartnerIds }: INumberAsker,
+): INumberUse => {
+  const isBesideAlready = (holder: INumberHolder): boolean =>
+    postedPartnerIds !== undefined && isTakenBy(holder, postedPartnerIds);
+  const takenBy = holders.find(
+    (holder) => isTakenBy(holder, partnerIds) && !isBesideAlready(holder),
+  );
+  return takenBy === undefined
+    ? { takenBy: null, repeats: holders[0] ?? null }
+    : { takenBy, repeats: null };
+};
+
 /** The numbers `count` new ones take after the counter moved to `lastSeq`: consecutive, ending there. */
 export const composeIssuedRange = (lastSeq: number, count: number): number[] =>
   Array.from({ length: count }, (_value, index) => lastSeq - count + 1 + index);

@@ -18,6 +18,7 @@ import {
   getPartnerCompanySettings,
   getPartnerGroups,
   getPartnerHistory,
+  getPartnerImportAccountNotes,
   getPartnerImportAssignedCodes,
   getPartnerImportById,
   getPartnerImportPendingRows,
@@ -27,11 +28,13 @@ import {
   getPartnerMergeSuggestions,
   getPartnerProvenance,
   getPartners,
+  getPartnerUsage,
   getPendingPartnerCodeChange,
 } from './api';
 
 import type {
   IPartnerImport,
+  IPartnerImportAccountNoteQuery,
   IPartnerImportAssignedCodeQuery,
   IPartnerImportListQuery,
   IPartnerImportPendingRowQuery,
@@ -58,6 +61,7 @@ export const partnerKeys = {
   codeChanges: (id: string) => [...partnerKeys.all, 'code-changes', id] as const,
   aliases: (id: string) => [...partnerKeys.all, 'aliases', id] as const,
   provenance: (id: string) => [...partnerKeys.all, 'provenance', id] as const,
+  usage: (id: string) => [...partnerKeys.all, 'usage', id] as const,
   histories: (id: string) => [...partnerKeys.all, 'history', id] as const,
   history: (id: string, range: IHistoryRange) => [...partnerKeys.histories(id), range] as const,
 };
@@ -99,11 +103,19 @@ export const partnerAliasListOptions = (id: string) =>
     staleTime: 0,
   });
 
-/** A code change and a merge leave the partner an old code, on pages of their own. */
+/** A code change, a merge and an import leave the partner an old code, on pages of their own. */
 export const partnerProvenanceOptions = (id: string) =>
   queryOptions({
     queryKey: partnerKeys.provenance(id),
     queryFn: async () => getPartnerProvenance(id),
+    staleTime: 0,
+  });
+
+/** Posting and reversing entries move it, on other pages. */
+export const partnerUsageOptions = (id: string) =>
+  queryOptions({
+    queryKey: partnerKeys.usage(id),
+    queryFn: async () => getPartnerUsage(id),
     staleTime: 0,
   });
 
@@ -173,6 +185,8 @@ export const partnerImportKeys = {
     [...partnerImportKeys.detail(id), 'rows', filter] as const,
   assignedCodes: (id: string, filter: IPartnerImportAssignedCodeQuery) =>
     [...partnerImportKeys.detail(id), 'assigned-codes', filter] as const,
+  accountNotes: (id: string, filter: IPartnerImportAccountNoteQuery) =>
+    [...partnerImportKeys.detail(id), 'account-notes', filter] as const,
   pendingRows: () => [...partnerImportKeys.all, 'pending-rows'] as const,
   pendingRowList: (filter: IPartnerImportPendingRowQuery) =>
     [...partnerImportKeys.pendingRows(), filter] as const,
@@ -240,6 +254,15 @@ export const partnerImportAssignedCodeListOptions = (
   queryOptions({
     queryKey: partnerImportKeys.assignedCodes(id, filter),
     queryFn: async () => getPartnerImportAssignedCodes(id, filter),
+  });
+
+export const partnerImportAccountNoteListOptions = (
+  id: string,
+  filter: IPartnerImportAccountNoteQuery,
+) =>
+  queryOptions({
+    queryKey: partnerImportKeys.accountNotes(id, filter),
+    queryFn: async () => getPartnerImportAccountNotes(id, filter),
   });
 
 export const partnerImportPendingRowListOptions = (filter: IPartnerImportPendingRowQuery) =>

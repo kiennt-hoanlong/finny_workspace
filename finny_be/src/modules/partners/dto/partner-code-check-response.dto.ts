@@ -7,8 +7,8 @@ export class PartnerCodeCheckResponseDto implements IPartnerCodeCheck {
 
   @ApiProperty({
     description:
-      'A partner carries the code, a merged or a deleted one included, or carried it before a ' +
-      'code change (QT-01).',
+      'A partner carries the code, a merged or a deleted one included, or has it as an old code ' +
+      '(QT-01).',
   })
   isTaken!: boolean;
 }

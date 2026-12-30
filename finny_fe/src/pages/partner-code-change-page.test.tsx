@@ -20,6 +20,7 @@ import {
   partnerCodeChangeMergedFixture,
   partnerCodeChangeRejectedFixture,
   partnerCodeChangeWithdrawnFixture,
+  passMillisecond,
   refuseLate,
   renderWithProviders,
   server,
@@ -636,6 +637,7 @@ describe('PartnerCodeChangePage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Duyệt' }));
     expect(await screen.findByRole('button', { name: 'Đang duyệt…' })).toBeDisabled();
     await act(async () => queryClient.refetchQueries({ type: 'active' }));
+    await passMillisecond();
 
     approval.resolve(undefined);
 

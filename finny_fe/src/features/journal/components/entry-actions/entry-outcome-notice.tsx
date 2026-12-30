@@ -1,34 +1,34 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EJournalEntryStatus, EJournalNoticeCode } from '@finny/shared';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router';
 
 import { Callout } from '@mindra-ui';
 
 import styles from './entry-actions.module.css';
-import { getJournalNoticeTexts, hasMissingAttachment, isEntryOutcomeState } from './post-outcome';
+import { getJournalNoticeTexts, isToldOnPage } from './post-outcome';
+import { useEntryOutcome } from './use-entry-outcome';
 import { useRefusedTexts } from './use-refused-texts';
 
-import type { IJournalEntryDetail, IJournalPostResult } from '@finny/shared';
+import type { IJournalEntryDetail } from '@finny/shared';
+
+import type { IEntryOutcome } from '../entry-form/entry-outcome';
 
 interface IEntryNoticeProps {
   entry: IJournalEntryDetail;
 }
 
-/** Figma 739:94500 to 1475:233209: why "Ghi sổ" was refused, all of it at once. */
-const RefusedNotice = ({ entry, result }: IEntryNoticeProps & { result: IJournalPostResult }) => {
-  const { t } = useTranslation('journal');
-  const texts = useRefusedTexts(entry, result);
+interface IRefusedNoticeProps extends IEntryNoticeProps {
+  outcome: IEntryOutcome;
+}
 
-  if (result.code === EApiErrorCode.JournalEntryNotDraft) {
-    return (
-      <Callout title={t('entryActions.outcome.notDraftTitle')} tone="destructive">
-        {t('entryActions.outcome.notDraft')}
-      </Callout>
-    );
-  }
+/** Figma 739:94500 to 1475:233209: why "Ghi sổ" was refused, all of it at once. */
+const RefusedNotice = ({ entry, outcome }: IRefusedNoticeProps) => {
+  const { t } = useTranslation('journal');
+  const describeRefused = useRefusedTexts();
+  const { title, texts } = describeRefused(entry, outcome);
+
   if (texts.length === 1) {
     return (
-      <Callout title={t('entryActions.outcome.refusedTitle')} tone="destructive">
+      <Callout title={title} tone="destructive">
         {texts[0]}
       </Callout>
     );
@@ -47,18 +47,23 @@ const RefusedNotice = ({ entry, result }: IEntryNoticeProps & { result: IJournal
 /**
  * The note under the title of an entry that was just posted or refused (UC 4.4), from the
  * `location.state` the form or "Ghi sổ" opened the page with. A posting that leaves the entry
- * "Thiếu tệp" is said here in green (Figma 736:291821, 739:59752); any other one only in a toast
+ * "Thiếu tệp" (Figma 736:291821, 739:59752), until it has its file, or its number on another entry
+ * too is said here in green, as is one whose answer never came; any other one only in a toast
  * (D12). Nothing when the page was opened another way.
  */
 export const EntryOutcomeNotice = ({ entry }: IEntryNoticeProps) => {
   const { t } = useTranslation('journal');
-  const { state } = useLocation();
-  if (!isEntryOutcomeState(state)) return null;
-  const { postResult, notices } = state.entryOutcome;
-  if (postResult === null) return null;
-  if (!postResult.posted) return <RefusedNotice entry={entry} result={postResult} />;
-  // Until the page reads the entry again it is still the draft, which has no number to say.
-  if (!hasMissingAttachment(notices) || entry.entryNumber === null) return null;
+  const outcome = useEntryOutcome(entry);
+  if (!outcome?.postResult) return null;
+  if (!outcome.postResult.posted) return <RefusedNotice entry={entry} outcome={outcome} />;
+
+  const isFileMissing = entry.missingAttachmentReasons.length > 0;
+  const notices = outcome.notices.filter(
+    ({ code }) => isFileMissing || code !== EJournalNoticeCode.MissingAttachment,
+  );
+  // Still the draft until the page reads the entry again; no news once cancelled or reversed.
+  const isPosted = entry.status === EJournalEntryStatus.Posted;
+  if (!isPosted || !(outcome.isAnswerLost || isToldOnPage(notices))) return null;
 
   return (
     <Callout

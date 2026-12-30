@@ -628,7 +628,8 @@ describe('/api/backend/*', () => {
       '/cash-sources/attachments/upload',
       '/approvals/attachments/upload',
       '/accounting-regulations/attachments/upload',
-    ])('reaches the backend at the upload route %s of a FIN-02 or FIN-21 form', async (route) => {
+      '/balance-reconciliation/attachments/upload',
+    ])('reaches the backend at the upload route %s of a form that is no entry', async (route) => {
       let received: string | null = null;
       server.use(
         http.post(`${API}${route}`, async ({ request }) => {

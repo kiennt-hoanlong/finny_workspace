@@ -23,6 +23,7 @@ import {
   partnerBankAccountSchema,
   partnerCodeChangeSchema,
   partnerSchema,
+  savedPartnerBankAccountSchema,
 } from './support/schemas';
 
 const settingRowSchema = z.object({
@@ -393,7 +394,7 @@ describe('FIN-03 mục 6: a partner, a bank account or a setting someone changed
         ...as(caller),
         body: { accountHolder: 'MINH AN', ...body },
       });
-      return partnerBankAccountSchema.parse(reply.data);
+      return savedPartnerBankAccountSchema.parse(reply.data);
     };
 
     beforeEach(async () => {

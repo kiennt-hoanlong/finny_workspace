@@ -21,8 +21,6 @@ export type TEntryFormApi = UseFormReturn<TEntryFormValues>;
  */
 export const useEntryLines = (form: TEntryFormApi, values: TEntryLineFormValues[]) => {
   const { control, getValues, setValue } = form;
-  // After a first save the rows are checked again as they change, so a fixed row loses its mark.
-  const { isSubmitted } = form.formState;
   // `rowKey`, not the default `id`: a saved line has an `id` of its own.
   const rows = useFieldArray({ control, name: 'lines', keyName: 'rowKey' });
 
@@ -32,7 +30,9 @@ export const useEntryLines = (form: TEntryFormApi, values: TEntryLineFormValues[
     const basis = getDueDateBasis(line, line.account, getValues('documentDate'));
     setValue(`lines.${index}`, noteTypedDueDate(line, patch, basis), {
       shouldDirty: true,
-      shouldValidate: isSubmitted,
+      // After a first save the rows are checked again as they change, so a fixed row loses its mark.
+      // Read as it changes: what the system fills in may come after the save.
+      shouldValidate: form.formState.isSubmitted,
     });
   };
 

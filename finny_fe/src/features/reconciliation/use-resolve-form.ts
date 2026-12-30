@@ -4,10 +4,11 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { useAttachmentUploads } from '@/features/journal';
+import { isDocumentOrWorkbookFile } from '@/features/stored-file';
 import { useToast } from '@mindra-ui';
 
 import { resolveFormSchema } from './form-schemas';
-import { useResolveDiscrepancyMutation } from './hooks';
+import { useResolveDiscrepancyMutation, useUploadEvidenceFileMutation } from './hooks';
 import { isOutdatedLine } from './resolve-errors';
 
 import type { TResolveFormValues } from './form-schemas';
@@ -32,11 +33,18 @@ export const useResolveForm = ({ discrepancyId, onRecalculate }: IResolveFormOpt
     resolver: zodResolver(resolveFormSchema),
     defaultValues: { note: '' },
   });
-  // One file more than a line takes is left out and told under the list (8d).
+  const { mutateAsync: uploadEvidence } = useUploadEvidenceFileMutation();
+  // One file more than a line takes, or no PDF, photo nor Excel, is left out and told under the
+  // list (8d; Bảng 4.13, "Tệp đính kèm").
   const uploads = useAttachmentUploads({
     limit: {
       count: DISCREPANCY_ATTACHMENT_MAX_COUNT,
       message: t('resolve.fileLimit', { count: DISCREPANCY_ATTACHMENT_MAX_COUNT }),
+    },
+    route: {
+      upload: uploadEvidence,
+      takes: isDocumentOrWorkbookFile,
+      tellRefused: (code, name) => t(`resolve.fileRefused.${code}`, { name }),
     },
   });
   const marking = useResolveDiscrepancyMutation({

@@ -25,6 +25,7 @@ import {
   EPartnerHistoryField,
   EPartnerHistorySubject,
   EPartnerIdentityField,
+  EPartnerImportAccountFault,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
@@ -33,6 +34,8 @@ import {
   EPartnerKind,
   EPartnerMergeSuggestionOrigin,
   EPartnerMergeSuggestionStatus,
+  EPartnerRole,
+  EPartnerRoleHold,
   EPartnerSearchMatchField,
   EPartnerSource,
   EPartnerStatus,
@@ -95,12 +98,15 @@ import {
   IPartnerMergeSuggestion,
   IPartnerMergeSuggestionSummary,
   IPartnerProvenance,
+  IPartnerRoleHold,
   IPartnerSaveMergeSuggestion,
   IPartnerSearchMatch,
+  IPartnerUsage,
   IPartnerWithSavedAlias,
   IRecordHistoryEntry,
   IResolvedPartnerImportRow,
   ISavedPartner,
+  ISavedPartnerBankAccount,
   ISessionReviewFilters,
   ITemporaryPasswordIssue,
   ITokenPair,
@@ -114,7 +120,6 @@ import {
   IWorkingCompany,
   PARTNER_BANK_ACCOUNT_NO_PATTERN,
   PARTNER_CODE_CHANGE_STEP_ROLES,
-  PARTNER_FOREIGN_BANK_ACCOUNT_NO_PATTERN,
   SWIFT_CODE_PATTERN,
   TSessionUser,
 } from '@finny/shared';
@@ -265,7 +270,6 @@ export const partnerBankAccountSchema = z.strictObject({
   // The account of a person comes back masked but for its last 4 characters (QT-34 a).
   accountNo: z.union([
     z.string().regex(PARTNER_BANK_ACCOUNT_NO_PATTERN),
-    z.string().regex(PARTNER_FOREIGN_BANK_ACCOUNT_NO_PATTERN),
     z.string().regex(/^\*{1,30}[A-Z0-9]{4}$/),
   ]),
   accountHolder: z.string().nullable(),
@@ -275,6 +279,11 @@ export const partnerBankAccountSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 }) satisfies z.ZodType<IPartnerBankAccount>;
+
+/** What `POST` and `PATCH /partners/:id/bank-accounts` answer. */
+export const savedPartnerBankAccountSchema = partnerBankAccountSchema.extend({
+  hasPostedEntry: z.boolean(),
+}) satisfies z.ZodType<ISavedPartnerBankAccount>;
 
 const userRefSchema = z.strictObject({
   id: z.uuid(),
@@ -540,6 +549,19 @@ export const departmentStaffRefusalSchema = mentionsSchema.extend({
   ),
 });
 
+/** The refusal to take away a role a partner has something open under (FIN-03 UC 4.2 S3c). */
+export const partnerRoleInUseSchema = z.looseObject({
+  code: z.literal(EApiErrorCode.PartnerRoleInUse),
+  details: z.array(
+    z.strictObject({
+      code: z.enum(EPartnerRoleHold),
+      role: z.enum(EPartnerRole),
+      companyName: z.string().nullable(),
+      amount: z.number().positive().nullable(),
+    }),
+  ),
+}) satisfies z.ZodType<{ details: IPartnerRoleHold[] }>;
+
 /** An error answer read only for its code: errors with nothing to name carry no `mentions`. */
 export const errorCodeSchema = z.looseObject({ code: z.string() });
 
@@ -660,6 +682,10 @@ export const partnerProvenanceSchema = z.strictObject({
     }),
   ),
 }) satisfies z.ZodType<IPartnerProvenance>;
+
+export const partnerUsageSchema = z.strictObject({
+  hasPostedEntry: z.boolean(),
+}) satisfies z.ZodType<IPartnerUsage>;
 
 /** A row of `GET /partners/:id/code-changes`. */
 export const partnerCodeChangeSummarySchema = z.strictObject({
@@ -870,12 +896,19 @@ export const partnerImportRowSchema = z.strictObject({
   cells: z.partialRecord(z.enum(EPartnerImportColumn), z.string()),
   partner: codedRefSchema.nullable(),
   isCodeAssigned: z.boolean(),
+  accountNote: z
+    .strictObject({
+      fault: z.enum(EPartnerImportAccountFault),
+      column: z.enum(EPartnerImportColumn),
+    })
+    .nullable(),
   suggestions: z.array(partnerDuplicateSuggestionSchema),
 }) satisfies z.ZodType<IPartnerImportRow>;
 
 /** What the choice for a row waiting answers. */
 export const resolvedPartnerImportRowSchema = partnerImportRowSchema.extend({
   savedAlias: z.string().nullable(),
+  savedOldCode: z.string().nullable(),
 }) satisfies z.ZodType<IResolvedPartnerImportRow>;
 
 export const partnerImportPendingRowSchema = partnerImportRowSchema.extend({

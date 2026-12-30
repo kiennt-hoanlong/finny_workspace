@@ -249,6 +249,27 @@ export class PartnerVersionsService {
     }
   }
 
+  /** The same for an old code: the log keeps its removal as a change of the partner. */
+  async assertOldCodeRemovedByCaller(
+    tx: TClient,
+    partnerId: string,
+    code: string,
+    context: IAuditContext,
+  ): Promise<void> {
+    const removed: ISharedRecord = {
+      ...partnerRecord(partnerId),
+      part: 'PARTNER_OLD_CODE',
+      match: { before: { path: ['oldCode'], equals: code } },
+    };
+    const settled = await this.versions.settleMissing(tx, removed, context, {
+      isDelete: true,
+      namesOf: () => [code],
+    });
+    if (settled === null) {
+      throw new NotFoundException('The partner has no such old code');
+    }
+  }
+
   /** For a partner merged into another one, which takes no change: names the one kept. */
   async mergedPartnerError(tx: TClient, id: string): Promise<AppException> {
     return partnerMergedError(

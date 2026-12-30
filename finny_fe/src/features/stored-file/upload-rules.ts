@@ -1,4 +1,9 @@
-import { EApiErrorCode, hasDocumentExtension, UPLOAD_FILE_MAX_BYTES } from '@finny/shared';
+import {
+  EApiErrorCode,
+  hasDocumentExtension,
+  hasWorkbookExtension,
+  UPLOAD_FILE_MAX_BYTES,
+} from '@finny/shared';
 
 import { hasErrorCode } from '@/lib';
 
@@ -23,6 +28,10 @@ export const isFileTooLarge = (file: File): boolean => file.size > UPLOAD_FILE_M
 
 /** FIN-02 mục 2.3 dòng 17: a document is a PDF or a photo, by its name; checked before it is sent. */
 export const isDocumentFile = (file: File): boolean => hasDocumentExtension(file.name);
+
+/** FIN-13 UC 4.13, "Tệp đính kèm": a document, or a workbook of Excel. */
+export const isDocumentOrWorkbookFile = (file: File): boolean =>
+  isDocumentFile(file) || hasWorkbookExtension(file.name);
 
 /** The backend read the file and does not take it (MSG-CHUNG-27, 28): another one is needed. */
 export const isRefusedForItself = (error: unknown): error is ApiError =>

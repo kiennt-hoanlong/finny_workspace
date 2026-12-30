@@ -13,6 +13,7 @@ import {
   IJournalIssue,
   IJournalNotice,
   IJournalPostResult,
+  IPostedJournalEntry,
   ISavedJournalEntry,
   IUpdateJournalEntryInput,
 } from '@finny/shared';
@@ -28,6 +29,7 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
 import {
+  IReadDraft,
   ISavedDraft,
   JournalDraftRepeatService,
   TDraftInput,
@@ -67,8 +69,9 @@ interface IPostOutcome {
 const POSTED: IJournalPostResult = { posted: true, code: null, issues: [] };
 
 /**
- * Routes 1.1, 1.2 and 1.3: a draft made, changed, deleted (UC 4.2, data-design 5.1). "Lưu và ghi
- * sổ" saves, then posts in a second transaction (5.3): a posting refused leaves the draft saved.
+ * Routes 1.1, 1.2, 1.3 and 2.1: a draft made, changed, deleted (UC 4.2, data-design 5.1), posted
+ * (UC 4.4). "Lưu và ghi sổ" saves, then posts in a second transaction (5.3): a posting refused
+ * leaves the draft saved.
  */
 @Injectable()
 export class JournalDraftService {
@@ -164,6 +167,17 @@ export class JournalDraftService {
         ],
       };
     });
+  }
+
+  /** "Ghi sổ" on the page of a draft: posts it, then answers it as its author now reads it. */
+  async post(
+    { user, audit }: Omit<IDraftRequest, 'path'>,
+    draft: IReadDraft,
+  ): Promise<IPostedJournalEntry> {
+    const companyId = workingCompanyOf(user);
+    const actor: IDraftActor = { companyId, actorId: user.id, at: new Date() };
+    const notices = await this.postAsRead(audit, actor, draft);
+    return { entry: await this.read.readView(user, draft.id), notices };
   }
 
   /** The cells of the caller; "Lưu và ghi sổ" needs Ghi sổ too, checked before anything is saved. */
@@ -440,6 +454,32 @@ export class JournalDraftService {
     return payrollBlocks && isImportDraft
       ? journalEntryErrors.inPayrollImport()
       : this.changes.describeChange(tx, id, actorId);
+  }
+
+  /**
+   * The draft as the page read it, or why it is no longer: posted already by whoever asks again,
+   * which is what they are told (FIN-01 mục 6 dòng 7), posted by someone else (UC 4.4 8b), saved or
+   * deleted since (MSG-CHUNG-02, 03, 10).
+   */
+  private async postAsRead(
+    audit: IAuditContext,
+    actor: IDraftActor,
+    draft: IReadDraft,
+  ): Promise<IJournalNotice[]> {
+    try {
+      return await this.posting.post(actor.companyId, draft, audit, actor.actorId);
+    } catch (error) {
+      if (!(error instanceof AppException)) throw error;
+      if (error.code === EApiErrorCode.JournalEntryNotDraft) {
+        const told = await this.repeats.findPosted(this.prisma, actor, draft);
+        if (told === null) throw error;
+        return told;
+      }
+      const isGone =
+        error.code === EApiErrorCode.JournalEntryStale ||
+        error.code === EApiErrorCode.JournalEntryNotFound;
+      throw isGone ? await this.explainRefusal(this.prisma, actor, draft.id, true) : error;
+    }
   }
 
   /** The draft as it is now, posted first when "Lưu và ghi sổ" asks for it. */

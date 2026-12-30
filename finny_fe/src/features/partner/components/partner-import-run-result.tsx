@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { hasPartnerImportErrorFile } from '../import-format';
 import { isPartnerImportRunning } from '../queries';
 import { usePartnerImportRunRows } from '../use-partner-import-runs';
+import { PartnerImportAccountNoteList } from './partner-import-account-note-list';
 import { PartnerImportAssignedList } from './partner-import-assigned-list';
 import { PartnerImportQueryState } from './partner-import-query-state';
 import { PartnerImportResultFilter } from './partner-import-result-filter';
@@ -22,7 +23,7 @@ interface IPartnerImportRunResultProps extends IPartnerListSlots {
 
 /**
  * The import picked in the list (design 4.6, step 1): its counts, then, once it has finished,
- * the rows it did not write and the codes it gave.
+ * the rows it did not write, the codes it gave, and the partners it added without their account.
  */
 export const PartnerImportRunResult = ({
   run,
@@ -35,6 +36,7 @@ export const PartnerImportRunResult = ({
   const view = usePartnerImportRunRows(run);
   const rows = view.isPastLast ? undefined : view.rows.data;
   const assigned = view.assigned.data;
+  const accountNotes = view.accountNotes.data;
   const handleDownloadErrors = hasPartnerImportErrorFile(run)
     ? () => {
         onDownloadErrors(run);
@@ -73,6 +75,20 @@ export const PartnerImportRunResult = ({
           more={assigned.meta.total - assigned.items.length}
           rows={assigned.items}
         />
+      ) : null}
+      <PartnerImportQueryState loading={null} query={view.accountNotes} renderError={renderError} />
+      {accountNotes && accountNotes.items.length > 0 ? (
+        <>
+          <PartnerImportAccountNoteList
+            isStale={view.accountNotes.isPlaceholderData}
+            rows={accountNotes.items}
+          />
+          <PartnerPager
+            label={t('import.accountNotes.pagination')}
+            meta={accountNotes.meta}
+            onPageChange={view.setAccountNotesPage}
+          />
+        </>
       ) : null}
     </PartnerImportRunSummary>
   );

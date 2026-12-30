@@ -17,7 +17,11 @@ export class UpdatePartnerBankAccountDto
   )
   implements IUpdatePartnerBankAccountInput
 {
-  @ApiPropertyOptional({ description: 'An account made inactive stops being the default.' })
+  @ApiPropertyOptional({
+    description:
+      'An account made inactive stops being the default. One made active again becomes it on a ' +
+      'partner without a default.',
+  })
   @OptionalNotNull()
   @IsBoolean()
   isActive?: boolean;

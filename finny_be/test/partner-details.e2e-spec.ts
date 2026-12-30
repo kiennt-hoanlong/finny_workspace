@@ -268,6 +268,112 @@ describe('FIN-03 UC 4.3: the sections of the page of a partner', () => {
       ]);
     });
 
+    /** What "Dùng đối tác này" for an Excel row with this code keeps (QT-22 b). */
+    const keepRowCode = async (partner: IPartner, code: string): Promise<void> => {
+      await app.prisma.partnerImportedCode.create({
+        data: { code, partnerId: partner.id, createdById: accountant.user.id },
+      });
+    };
+
+    const removeOldCode = (partner: IPartner, code: string, actor = accountant): Promise<IReply> =>
+      post(`/partners/${partner.id}/old-codes/remove`, { code }, actor);
+
+    const oldCodeRemovals = (partner: IPartner) =>
+      app.prisma.auditLog.findMany({
+        where: {
+          objectId: partner.id,
+          action: EAuditAction.Update,
+          before: { path: ['oldCode'], string_contains: '' },
+        },
+      });
+
+    it('takes off the code of an Excel row only, never one of a code change or a merge (step 7)', async () => {
+      const partner = await create({ code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' });
+      const merged = await create({ code: 'DT00119', name: 'Minh An cũ' });
+      await keepRowCode(partner, 'DT00131');
+      await keepRowCode(merged, 'MA-119');
+      await changeCode(partner, 'NCC-07');
+      await mergeThroughSuggestion(app, partner, merged);
+
+      const kept = [
+        await removeOldCode(partner, 'DT00125'),
+        await removeOldCode(partner, 'DT00119'),
+      ];
+      const onMerged = await removeOldCode(merged, 'MA-119');
+      const removed = await removeOldCode(partner, ' dt00131 ');
+
+      expect(kept.map(({ status }) => status)).toEqual([409, 409]);
+      expect(kept.map(({ body }) => body)).toMatchObject(
+        ['DT00125', 'DT00119'].map((code) => ({
+          code: EApiErrorCode.PartnerOldCodeKept,
+          mentions: [code],
+        })),
+      );
+      expect(onMerged.status).toBe(409);
+      expect(onMerged.body).toMatchObject({
+        code: EApiErrorCode.PartnerMerged,
+        mentions: ['DT00119', 'NCC-07'],
+      });
+      expect(removed.status).toBe(200);
+      expect(partnerSchema.parse(removed.data).code).toBe('NCC-07');
+      const codesOf = async (one: IPartner) =>
+        (await provenanceOf(one)).oldCodes.map(({ code }) => code);
+      expect(await codesOf(partner)).toEqual(['DT00125', 'DT00119']);
+      expect(await codesOf(merged)).toEqual(['MA-119']);
+    });
+
+    it('answers the one who took a code off as done, and tells anybody else who did (MSG-CHUNG-10)', async () => {
+      const partner = await create({ code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' });
+      const another = await create({ code: 'NCC-01', name: 'Cty Hà An' });
+      await keepRowCode(partner, 'DT00131');
+
+      const first = await removeOldCode(partner, 'DT00131');
+      const again = await removeOldCode(partner, 'DT00131');
+      const late = await removeOldCode(partner, 'DT00131', chiefAccountant);
+
+      expect([first.status, again.status]).toEqual([200, 200]);
+      expect(partnerSchema.parse(again.data).code).toBe('DT00125');
+      const [line, ...others] = await oldCodeRemovals(partner);
+      expect(others).toEqual([]);
+      expect(line).toMatchObject({
+        objectType: EAuditObjectType.Partner,
+        before: { oldCode: 'DT00131' },
+        after: { oldCode: null },
+      });
+      expect(late.status).toBe(409);
+      expect(late.body).toMatchObject({
+        code: EApiErrorCode.RecordRemoved,
+        mentions: [
+          'PARTNER_OLD_CODE',
+          'DT00131',
+          '',
+          'Trần Kế Toán',
+          ECompanyRole.Accountant,
+          line?.occurredAt.toISOString(),
+        ],
+      });
+      // The log tells of this partner alone, and never saw another code on it.
+      expect((await removeOldCode(another, 'DT00131')).status).toBe(404);
+      expect((await removeOldCode(partner, 'DT00132')).status).toBe(404);
+      expect((await removeOldCode(partner, 'DT00125')).status).toBe(404);
+      expect((await removeOldCode(partner, 'DT00131', viewer)).status).toBe(403);
+    });
+
+    it('logs one removal when two people take the same code off at the same moment', async () => {
+      const partner = await create({ code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' });
+      for (let round = 1; round <= 5; round += 1) {
+        await keepRowCode(partner, `MA-${round}`);
+
+        const replies = await Promise.all([
+          removeOldCode(partner, `MA-${round}`),
+          removeOldCode(partner, `MA-${round}`, chiefAccountant),
+        ]);
+
+        expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
+        expect(await oldCodeRemovals(partner)).toHaveLength(round);
+      }
+    });
+
     it('lists every request of the partner, newest first, however it ended', async () => {
       const partner = await create({ code: 'DT00125', name: 'Công ty TNHH Vật tư Minh An' });
       const another = await create({ code: 'NCC-01', name: 'Cty Hà An' });

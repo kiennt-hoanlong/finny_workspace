@@ -167,6 +167,17 @@ describe('RecordVersionsService (FIN-01 mục 6 dòng 7, 12)', () => {
       await expect(ask(true)).resolves.toBe('repeat');
     });
 
+    it('calls a part of a record by its own name', async () => {
+      staleRecords.describeRemoval.mockResolvedValue(removal(false));
+      const part = { ...record, part: 'PROJECT_OLD_CODE' };
+
+      await expect(
+        service.settleMissing(tx, part, context, { isDelete: true, namesOf: () => ['DA-00'] }),
+      ).rejects.toEqual(
+        conflict(EApiErrorCode.RecordRemoved, ['PROJECT_OLD_CODE', 'DA-00', '', ...OTHER]),
+      );
+    });
+
     it('asks the record it went with only when it has no line of its own', async () => {
       const goneWith = { objectType: EAuditObjectType.Project, objectId: 'parent' };
       const askWithParent = () =>

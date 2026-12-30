@@ -14,6 +14,7 @@ import type {
   IPartnerCodeChange,
   IPartnerGroup,
   IPartnerMergeDecision,
+  IPartnerUsage,
   IPartnerWithSavedAlias,
   ISavedPartner,
   TPartnerCodeChangeStepRole,
@@ -53,15 +54,30 @@ export const usePartnerToast = () => {
     showDeactivated: ({ code }: TPartnerCode): void => showDone('deactivated', { code }),
     showReactivated: ({ code }: TPartnerCode): void => showDone('reactivated', { code }),
     showDeleted: ({ code }: TPartnerCode): void => showDone('deleted', { code }),
-    /** `action`: a key of `toast.bank`. */
+    /**
+     * `action`: a key of `toast.bank`. An account used again that comes back as the default has
+     * just become it (UC 4.5 step 5, QT-07 e): none out of use is. The CEOs are told of that, and
+     * of an account added, once the partner is in the books (step 3, QT-27.3 a).
+     */
     showBankAccountDone: (
       action: 'added' | 'saved' | 'deactivated' | 'reactivated' | 'deleted',
-      account: IPartnerBankAccount,
-    ): void => showDone(`bank.${action}`, getBankAccountEnding(account)),
+      account: IPartnerBankAccount & Partial<IPartnerUsage>,
+    ): void => {
+      const ending = getBankAccountEnding(account);
+      const becameDefault = action === 'reactivated' && account.isDefault;
+      const isCeoTold = account.hasPostedEntry === true && (action === 'added' || becameDefault);
+      const more = [
+        ...(becameDefault ? [t('toast.bank.nowDefault', ending)] : []),
+        ...(isCeoTold ? [t('toast.bank.ceoTold')] : []),
+      ];
+      showDone(`bank.${action}`, ending, more.join('. '));
+    },
     showSettingSaved: ({ code }: TPartnerCode, company: Pick<ICodedRef, 'name'>): void =>
       showDone('settingSaved', { code, company: company.name }),
     /** UC 4.3 step 5. */
     showAliasRemoved: (name: string): void => showDone('aliasRemoved', { name }),
+    /** UC 4.3 step 7. */
+    showOldCodeRemoved: (code: string): void => showDone('oldCodeRemoved', { code }),
     /** UC 4.1 step 6: how many partners the file holds. */
     showExported: (count: number): void =>
       showToast(t('toast.exported', { count, total: formatVnNumber(count, 0) })),

@@ -3,6 +3,8 @@ import {
   EAuditObjectType,
   ECompanyRole,
   EPartnerKind,
+  EPartnerRole,
+  EPartnerRoleHold,
   EPermissionAction,
 } from '@finny/shared';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -208,6 +210,8 @@ describe('EditPartnerForm', () => {
 
     const taxCode = screen.getByLabelText('Tax code');
     const email = screen.getByLabelText('Email');
+    expect(taxCode).toBeRequired();
+    expect(taxCode).toHaveAccessibleDescription('Required for an organization in Vietnam');
     await userEvent.clear(taxCode);
     await userEvent.type(email, 'not-an-email');
     await save();
@@ -232,8 +236,22 @@ describe('EditPartnerForm', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
+  it('asks no tax code of an organization that came without one (UC 4.2 Kiểm thêm 8, QT-04 a)', async () => {
+    const updates = answerUpdates();
+    renderWithProviders(<EditPartnerForm partner={{ ...partnerFixture, taxCode: null }} />);
+
+    const taxCode = screen.getByLabelText('Tax code');
+    expect(taxCode).not.toBeRequired();
+    expect(taxCode).not.toHaveAccessibleDescription();
+    await userEvent.type(screen.getByLabelText('Address'), '32 Cat Linh, Ha Noi');
+    await save();
+
+    await waitFor(() => expect(updates).toHaveLength(1));
+    expect(updates[0]).toMatchObject({ body: { taxCode: null, address: '32 Cat Linh, Ha Noi' } });
+  });
+
   it('drops what the save before was refused for once "Lưu" finds a box wrong', async () => {
-    refuseUpdates(EApiErrorCode.PartnerIdentityLocked, 409);
+    refuseUpdates(EApiErrorCode.PermissionDenied, 403);
     renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
     await save();
     expect(await screen.findByText('The partner was not saved')).toBeInTheDocument();
@@ -557,15 +575,223 @@ describe('EditPartnerForm', () => {
     expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled();
   });
 
-  it('says what a partner with posted entries keeps, and what to do instead (UC 4.2 S3a)', async () => {
-    refuseUpdates(EApiErrorCode.PartnerIdentityLocked, 409);
-    renderWithProviders(<EditPartnerForm partner={partnerFixture} />, { locale: 'vi' });
+  describe('"Lý do" of a partner in the books (UC 4.2 S3a, QT-26 a)', () => {
+    /** Answers whether an entry in the books names the partner. */
+    const answerUsage = (hasPostedEntry: boolean) => {
+      server.use(http.get('*/partners/:id/usage', () => HttpResponse.json({ hasPostedEntry })));
+    };
+    const queryReason = () => screen.queryByLabelText('Reason');
+    const toggleAbroad = async () =>
+      userEvent.click(screen.getByLabelText('The partner is abroad'));
 
+    it('asks why the tax code changes, then saves the reason with it (kiểm thêm 7)', async () => {
+      answerUsage(true);
+      const updates = answerUpdates();
+      const { router } = renderWithProviders(
+        <EditPartnerForm partner={{ ...partnerFixture, taxCode: '0102468136' }} />,
+        { locale: 'vi' },
+      );
+      const press = async () => userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+      await userEvent.type(screen.getByLabelText('Mã số thuế'), '{Backspace}5');
+      const reason = await screen.findByLabelText('Lý do');
+      expect(reason).toBeRequired();
+      await press();
+
+      await waitFor(() => expect(listMessages()).toEqual(['Chưa nhập Lý do. Hãy nhập Lý do']));
+      expect(reason).toBeInvalid();
+      await waitFor(() => expect(reason).toHaveFocus());
+      expect(updates).toEqual([]);
+
+      await userEvent.type(reason, 'Sửa mã số thuế nhập sai');
+      await press();
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
+      expect(updates).toHaveLength(1);
+      expect(updates[0]).toMatchObject({
+        body: { taxCode: '0102468135', reason: 'Sửa mã số thuế nhập sai' },
+      });
+    });
+
+    it('stands as long as the type or "Nước ngoài" is changed, and keeps what was typed', async () => {
+      answerUsage(true);
+      const updates = answerUpdates();
+      renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+      const pickType = async (name: string) => {
+        await userEvent.click(screen.getByRole('combobox', { name: 'Partner type' }));
+        await userEvent.click(screen.getByRole('option', { name }));
+      };
+      expect(queryReason()).not.toBeInTheDocument();
+
+      await toggleAbroad();
+      await userEvent.type(await screen.findByLabelText('Reason'), 'Typed by mistake');
+      await toggleAbroad();
+      expect(queryReason()).not.toBeInTheDocument();
+      await pickType('Individual');
+      expect(queryReason()).toHaveValue('Typed by mistake');
+      await pickType('Organization');
+      expect(queryReason()).not.toBeInTheDocument();
+      await save();
+
+      // Nothing the books hold changed: the reason stays behind.
+      await waitFor(() => expect(updates).toHaveLength(1));
+      expect(updates[0]).not.toHaveProperty('body.reason');
+    });
+
+    it('is nothing to lose once the change it was for is taken back: "Cancel" asks nothing', async () => {
+      answerUsage(true);
+      const { router } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+      await toggleAbroad();
+      await userEvent.type(await screen.findByLabelText('Reason'), 'Typed by mistake');
+      await toggleAbroad();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('is not asked for of a partner no entry in the books names', async () => {
+      const updates = answerUpdates();
+      const { queryClient } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+      await toggleAbroad();
+      expect(queryReason()).not.toBeInTheDocument();
+      await save();
+
+      await waitFor(() => expect(updates).toHaveLength(1));
+      expect(updates[0]).toMatchObject({ body: { isForeign: true } });
+      expect(updates[0]).not.toHaveProperty('body.reason');
+    });
+
+    it.each<[string, IPartner, () => Promise<void>]>([
+      [
+        'a tax code still missing',
+        { ...partnerFixture, taxCode: null },
+        async () => userEvent.type(screen.getByLabelText('Tax code'), '0101234567'),
+      ],
+      [
+        'another change of a person whose numbers stay masked',
+        individualPartnerFixture,
+        async () => userEvent.type(screen.getByLabelText('Phone'), '0912 345 678'),
+      ],
+    ])('is not asked for %s', async (_change, partner, change) => {
+      answerUsage(true);
+      const updates = answerUpdates();
+      const { queryClient } = renderWithProviders(<EditPartnerForm partner={partner} />);
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+      await change();
+      expect(queryReason()).not.toBeInTheDocument();
+      await save();
+
+      await waitFor(() => expect(updates).toHaveLength(1));
+      expect(updates[0]).not.toHaveProperty('body.reason');
+    });
+
+    it('comes with the refusal of the backend when the form could not know', async () => {
+      const bodies: unknown[] = [];
+      server.use(
+        http.get('*/partners/:id/usage', () => HttpResponse.error()),
+        http.patch('*/partners/:id', async ({ request }) => {
+          const body = (await request.json()) as object;
+          bodies.push(body);
+          return 'reason' in body
+            ? HttpResponse.json(partnerFixture)
+            : HttpResponse.json(
+                {
+                  code: EApiErrorCode.FieldsRejected,
+                  fieldErrors: [
+                    { field: 'reason', code: EApiErrorCode.FieldRequired, mentions: [] },
+                  ],
+                },
+                { status: 400 },
+              );
+        }),
+      );
+      const { router } = renderWithProviders(<EditPartnerForm partner={partnerFixture} />);
+      await toggleAbroad();
+      expect(queryReason()).not.toBeInTheDocument();
+
+      await save();
+
+      const reason = await screen.findByLabelText('Reason');
+      await waitFor(() => expect(reason).toHaveFocus());
+      // Said at the box, not as a save that failed.
+      expect(listMessages()).toEqual(['Reason is missing. Enter Reason']);
+      expect(screen.queryByText('The partner was not saved')).not.toBeInTheDocument();
+
+      await userEvent.type(reason, 'Moved abroad');
+      await save();
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/catalogs/partners/pt-1'));
+      expect(bodies).toHaveLength(2);
+      expect(bodies[1]).toMatchObject({ isForeign: true, reason: 'Moved abroad' });
+    });
+
+    it('cuts what is pasted past 1.000 characters, and says so (MSG-CHUNG-20)', async () => {
+      answerUsage(true);
+      renderWithProviders(<EditPartnerForm partner={partnerFixture} />, { locale: 'vi' });
+      await userEvent.click(screen.getByLabelText('Đối tác ở nước ngoài'));
+      const reason = await screen.findByLabelText('Lý do');
+
+      await userEvent.click(reason);
+      await userEvent.paste('ệ'.repeat(1001));
+
+      expect(
+        await screen.findByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
+      ).toBeInTheDocument();
+      expect(reason).toHaveValue('ệ'.repeat(1000));
+    });
+  });
+
+  it('says at which companies a role is still in use, and keeps it unticked (UC 4.2 S3c)', async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch('*/partners/:id', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(
+          {
+            code: EApiErrorCode.PartnerRoleInUse,
+            details: [
+              {
+                code: EPartnerRoleHold.Balance,
+                role: EPartnerRole.Customer,
+                companyName: 'Mindra',
+                amount: 12_000_000,
+              },
+              {
+                code: EPartnerRoleHold.Elsewhere,
+                role: EPartnerRole.Customer,
+                companyName: null,
+                amount: null,
+              },
+            ],
+          },
+          { status: 409 },
+        );
+      }),
+    );
+    renderWithProviders(
+      <EditPartnerForm partner={{ ...partnerFixture, isCustomer: true, isSupplier: true }} />,
+      { locale: 'vi' },
+    );
+    const customer = screen.getByRole('checkbox', { name: 'Là khách hàng' });
+
+    await userEvent.click(customer);
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Đối tác đã có chứng từ ghi sổ nên không đổi được mã số thuế, loại đối tác và ô Nước ngoài. Nếu thông tin cũ sai, hãy thêm đối tác mới với thông tin đúng rồi gộp đối tác này vào',
+    const refusal = await screen.findByRole('alert');
+    expect(refusal).toHaveTextContent(
+      'Đối tác còn số dư phải thu tại Mindra: 12.000.000 đ nên không bỏ được tư cách Khách hàng. Hãy xử lý hết trước',
     );
+    expect(refusal).toHaveTextContent(
+      'Đối tác còn số dư hoặc chứng từ phải thu ở pháp nhân khác trong nhóm nên không bỏ được tư cách Khách hàng. Hãy nhờ kế toán của pháp nhân đó xử lý hết trước',
+    );
+    expect(bodies).toEqual([expect.objectContaining({ isCustomer: false, isSupplier: true })]);
+    expect(customer).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled();
   });
 
   it('says who saved the partner since it was read (MSG-CHUNG-02) and keeps what was typed', async () => {

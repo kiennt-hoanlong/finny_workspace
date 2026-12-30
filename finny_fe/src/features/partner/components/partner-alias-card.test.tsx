@@ -279,6 +279,9 @@ describe('"Xóa" of another name (UC 4.3 5a)', () => {
     // The same press could only be refused again.
     expect(within(dialog).getByRole('button', { name: 'Xóa' })).toBeDisabled();
     await waitFor(() => expect(readRows().map(([name]) => name)).toEqual(['Cty Minh An']));
+    // The button that opened the question went with the row.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Không' }));
+    expect(screen.getByRole('heading', { name: 'Tên gọi khác' })).toHaveFocus();
   });
 
   it('can be sent again once the connection is back', async () => {

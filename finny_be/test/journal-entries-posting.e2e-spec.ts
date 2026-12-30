@@ -269,18 +269,19 @@ describe('Journal entries: posting (e2e)', () => {
     ]);
   });
 
-  it('refuses a stale version, then names the number of an entry posted already (UC 4.4 8b)', async () => {
+  it('names the number of an entry someone else has posted already (UC 4.4 8b)', async () => {
     const draft = await createDraft();
+    const other = await registerClerk(app, books.company, CompanyRole.CHIEF_ACCOUNTANT, [
+      View,
+      Post,
+    ]);
 
-    const stale = await api.post(draft.id, draft.version + 1);
-    expect(stale.status).toBe(409);
-    expect(stale.code).toBe(EApiErrorCode.JournalEntryStale);
+    expect((await journalApi(app.api, other).post(draft.id, draft.version)).status).toBe(200);
+    const late = await api.post(draft.id, draft.version);
 
-    expect((await api.post(draft.id, draft.version)).status).toBe(200);
-    const again = await api.post(draft.id, draft.version);
-    expect(again.status).toBe(409);
-    expect(again.code).toBe(EApiErrorCode.JournalEntryNotDraft);
-    expect(mentionsSchema.parse(again.body).mentions).toEqual([
+    expect(late.status).toBe(409);
+    expect(late.code).toBe(EApiErrorCode.JournalEntryNotDraft);
+    expect(mentionsSchema.parse(late.body).mentions).toEqual([
       EJournalEntryStatus.Posted,
       'BT-2027-00001',
     ]);
@@ -319,6 +320,46 @@ describe('Journal entries: posting (e2e)', () => {
     });
     expect(untouched).toEqual({ status: EJournalEntryStatus.Draft, entryNumber: null, version: 0 });
     expect(await app.prisma.journalNumberCounter.count()).toBe(0);
+  });
+
+  it('refuses what went out of use since the draft was saved, each where it is (UC 4.4 6j)', async () => {
+    const department = await app.prisma.department.create({
+      data: { companyId: books.company.id, code: 'KHO', name: 'Kho' },
+    });
+    const [advice, ...others] = consultingLines(books);
+    if (advice === undefined) throw new Error('The entry has three lines');
+    const draft = await createDraft(
+      entryOf(books, [{ ...advice, departmentId: department.id }, ...others]),
+    );
+    await app.prisma.department.update({
+      where: { id: department.id },
+      data: { status: 'INACTIVE' },
+    });
+    await app.prisma.voucherType.update({
+      where: { id: books.voucherType.id },
+      data: { status: 'INACTIVE' },
+    });
+
+    const reply = await api.post(draft.id, draft.version);
+
+    expect(reply.status).toBe(422);
+    const { code, details } = issuesRefusalSchema.parse(reply.body);
+    expect(code).toBe(EApiErrorCode.JournalEntryPostBlocked);
+    expect(details).toEqual([
+      {
+        code: EJournalIssueCode.EntryReferenceInactive,
+        severity: EJournalIssueSeverity.Error,
+        field: 'documentTypeId',
+        params: { reference: books.voucherType.code },
+      },
+      {
+        lineNo: 1,
+        code: EJournalIssueCode.LineReferenceInactive,
+        severity: EJournalIssueSeverity.Error,
+        field: 'departmentId',
+        params: { reference: 'KHO' },
+      },
+    ]);
   });
 
   it('"Lưu và ghi sổ" refused at posting keeps the draft saved, with postResult (5.3)', async () => {

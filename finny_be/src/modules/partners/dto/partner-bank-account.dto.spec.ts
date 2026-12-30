@@ -17,10 +17,10 @@ const read = async <T extends object>(
 const minimal = { bankId: randomUUID(), accountNo: '0011004567890', accountHolder: 'An Phát' };
 
 describe('CreatePartnerBankAccountDto', () => {
-  it('stores the number without its spaces, the holder trimmed and a blank branch as none', async () => {
+  it('stores the number and the holder trimmed, and a blank branch as none', async () => {
     const { dto, refused } = await read(CreatePartnerBankAccountDto, {
       ...minimal,
-      accountNo: ' 0011 0045 67890 ',
+      accountNo: ' 0011004567890 ',
       accountHolder: '  CONG TY AN PHAT ',
       branch: '   ',
     });
@@ -33,11 +33,22 @@ describe('CreatePartnerBankAccountDto', () => {
     });
   });
 
-  it('takes a bank typed in with letters in the number, in upper case without spaces (QT-27.1 d)', async () => {
+  it.each([
+    ['minhan6868', 'MINHAN6868'],
+    ['a'.repeat(34), 'A'.repeat(34)],
+    ['1', '1'],
+  ])('stores %s as %s, at any bank (QT-27.1 b)', async (accountNo, stored) => {
+    const { dto, refused } = await read(CreatePartnerBankAccountDto, { ...minimal, accountNo });
+
+    expect(refused).toEqual([]);
+    expect(dto.accountNo).toBe(stored);
+  });
+
+  it('takes a bank typed in, its SWIFT code in upper case without spaces (QT-27.1 d)', async () => {
     const { dto, refused } = await read(CreatePartnerBankAccountDto, {
       ...minimal,
       foreignBank: { name: ' Deutsche Bank ', swiftCode: 'deut deff xxx' },
-      accountNo: 'de89 3704 0044 0532 0130 00',
+      accountNo: 'de89370400440532013000',
     });
 
     expect(refused).toEqual([]);
@@ -48,8 +59,7 @@ describe('CreatePartnerBankAccountDto', () => {
   });
 
   it.each([
-    ['accountNo', { accountNo: 'A'.repeat(35) }],
-    ['accountNo', { accountNo: 'DE89-3704' }],
+    ['accountNo', { accountNo: 'DE89 3704 0044 0532 0130 00' }],
     ['foreignBank', { foreignBank: { name: 'Deutsche Bank', swiftCode: 'DEUTDEF' } }],
     ['foreignBank', { foreignBank: { name: '  ', swiftCode: 'DEUTDEFF' } }],
     ['foreignBank', { foreignBank: 'Deutsche Bank' }],
@@ -73,8 +83,13 @@ describe('CreatePartnerBankAccountDto', () => {
 
   it.each([
     ['accountNo', { accountNo: '0011-0045-67890' }],
-    ['accountNo', { accountNo: '12345' }],
-    ['accountNo', { accountNo: '1'.repeat(21) }],
+    ['accountNo', { accountNo: '0011 0045 67890' }],
+    ['accountNo', { accountNo: 'MINHÀN6868' }],
+    // Upper case would make other letters of these: I, SS.
+    ['accountNo', { accountNo: 'mınhan6868' }],
+    ['accountNo', { accountNo: 'STRAß6868' }],
+    ['accountNo', { accountNo: '1'.repeat(35) }],
+    ['accountNo', { accountNo: '   ' }],
     ['accountNo', { accountNo: 11004567890 }],
     ['accountHolder', { accountHolder: '   ' }],
     ['accountHolder', { accountHolder: 'x'.repeat(256) }],

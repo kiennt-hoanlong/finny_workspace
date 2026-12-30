@@ -1,4 +1,4 @@
-import { EApiErrorCode } from '@finny/shared';
+import { EApiErrorCode, IPartnerRoleHold } from '@finny/shared';
 import { HttpStatus } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
@@ -52,9 +52,27 @@ export const partnerAliasKeptError = (name: string): AppException =>
     { mentions: [name] },
   );
 
+/** UC 4.3 step 7: the code before a code change, or of a partner merged into it, stays. */
+export const partnerOldCodeKeptError = (code: string): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerOldCodeKept,
+    'Only the code of an Excel row is taken off',
+    { mentions: [code] },
+  );
+
+/** UC 4.2 S3c: what is open under a role keeps the partner in it, at whatever company. */
+export const partnerRoleInUseError = (holds: IPartnerRoleHold[]): AppException =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    EApiErrorCode.PartnerRoleInUse,
+    'The partner still has something open under the role',
+    { details: holds },
+  );
+
 /**
- * QT-01: another partner carries the code, or carried it before its code changed. Without `code`,
- * it is one Finny picked and lost to a partner saved at the same moment.
+ * QT-01: another partner carries the code, or has it as an old code. Without `code`, it is one Finny
+ * picked and lost to a partner saved at the same moment.
  */
 export const partnerCodeTakenError = (code?: string | null): AppException =>
   new AppException(
@@ -97,14 +115,6 @@ export const partnerIsProjectCustomerError = (): AppException =>
     HttpStatus.CONFLICT,
     EApiErrorCode.PartnerIsProjectCustomer,
     'The partner is the customer of a project, so it cannot be deleted',
-  );
-
-/** UC 4.2 S3a (QT-26 a): the books name the partner under what these fields say. */
-export const partnerIdentityLockedError = (): AppException =>
-  new AppException(
-    HttpStatus.CONFLICT,
-    EApiErrorCode.PartnerIdentityLocked,
-    'The tax code, the kind and the foreign flag of a partner with posted entries cannot change',
   );
 
 /** UC 4.8 3b: a partner of a confirmed merge, kept or merged, is only stopped. */

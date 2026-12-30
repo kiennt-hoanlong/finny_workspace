@@ -73,6 +73,7 @@
     "ACCOUNTING_REGULATION": "Quy chế {{name}}",
     "PARTNER": "Đối tác {{name}}",
     "PARTNER_ALIAS": "Tên gọi khác {{name}}",
+    "PARTNER_OLD_CODE": "Mã cũ {{name}}",
     "PARTNER_BANK_ACCOUNT": "Tài khoản {{name}}, số cuối {{detail}}",
     "PARTNER_COMPANY_SETTING": "Thiết lập của {{name}} tại {{detail}}",
     "PARTNER_GROUP": "Nhóm đối tác {{name}}"

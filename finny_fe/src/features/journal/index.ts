@@ -4,6 +4,7 @@ export * from './config';
 export * from './entry-change-text';
 export * from './format';
 export * from './hooks';
+export * from './issue-field';
 export * from './issue-text';
 export * from './issues';
 export * from './queries';

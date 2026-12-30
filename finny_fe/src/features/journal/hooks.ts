@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { hasErrorCode, refreshAfterWrite } from '@/lib';
+import { hasErrorCode, isAnswerLost, refreshAfterWrite } from '@/lib';
 
 import {
   deleteJournalEntry,
@@ -16,6 +16,7 @@ import {
   updateJournalEntry,
   uploadJournalFile,
 } from './api';
+import { OUTDATED_ENTRY_CODES } from './entry-change-text';
 import {
   accountingLookupsOptions,
   accountingOverviewOptions,
@@ -36,6 +37,7 @@ import type {
   IBookRateQuery,
   IJournalEntryInput,
   INextDocumentNumberQuery,
+  IPostedJournalEntry,
   IPostingSuggestionQuery,
   ISavedJournalEntry,
   IUpdateJournalEntryInput,
@@ -108,15 +110,7 @@ const useJournalEntryRefresh = <TSaved = unknown>(onDone?: (saved: TSaved) => vo
       void queryClient.invalidateQueries({ queryKey: journalEntryKeys.all, refetchType: 'none' });
       return;
     }
-    const isOutdated = hasErrorCode(
-      error,
-      EApiErrorCode.JournalEntryChanged,
-      EApiErrorCode.JournalEntryChangedByYou,
-      EApiErrorCode.JournalEntryStale,
-      EApiErrorCode.JournalEntryNotDraft,
-      EApiErrorCode.JournalEntryNotFound,
-    );
-    if (isOutdated) void refresh();
+    if (hasErrorCode(error, ...OUTDATED_ENTRY_CODES)) void refresh();
   };
   return {
     onSuccess: async (saved: TSaved): Promise<void> => {
@@ -166,9 +160,34 @@ export const useDeleteJournalEntryMutation = (onDone?: () => void) => {
   });
 };
 
-/** A refusal lists everything wrong at once: `readJournalIssues(error)`. */
-export const usePostJournalEntryMutation = () =>
-  useMutation({ mutationFn: postJournalEntry, ...useJournalEntryRefresh() });
+interface IPostingAnswers {
+  onPosted: (posted: IPostedJournalEntry) => void;
+  /** `version`: of the draft it was asked for. */
+  onRefused: (error: Error, version: number) => void;
+}
+
+/**
+ * A refusal lists everything wrong at once: `readJournalIssues(error)`. A posting whose answer never
+ * came may have been carried out: the entry is read again, for its page to show what became of it.
+ */
+export const usePostJournalEntryMutation = ({
+  onPosted,
+  onRefused,
+}: Partial<IPostingAnswers> = {}) => {
+  const queryClient = useQueryClient();
+  const { onSuccess, onError } = useJournalEntryRefresh(onPosted);
+  return useMutation({
+    mutationFn: postJournalEntry,
+    onSuccess,
+    onError: (error, { version }) => {
+      onError(error);
+      if (isAnswerLost(error)) {
+        void queryClient.invalidateQueries({ queryKey: journalEntryKeys.all });
+      }
+      onRefused?.(error, version);
+    },
+  });
+};
 
 /** Only keeps the file: no entry changes until it is saved with the file in its list. */
 export const useUploadJournalFileMutation = () => useMutation({ mutationFn: uploadJournalFile });

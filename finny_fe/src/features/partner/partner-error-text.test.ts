@@ -54,6 +54,20 @@ describe('getPartnerErrorText', () => {
     );
   });
 
+  it('says who took an old code off meanwhile (MSG-CHUNG-10)', () => {
+    const removed = refusal(EApiErrorCode.RecordRemoved, [
+      'PARTNER_OLD_CODE',
+      'DT00131',
+      '',
+      ...WHO,
+    ]);
+
+    expect(textOf(removed, 'change')).toBe(
+      'Mã cũ DT00131 đã được Trần Thị Bình, Kế toán, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
+    );
+    expect(isPartnerRemoved(removed)).toBe(false);
+  });
+
   it('says who deleted the partner, by the code it had (MSG-CHUNG-10)', () => {
     expect(textOf(refusal(EApiErrorCode.RecordRemoved, [...PARTNER, ...WHO]))).toBe(
       'Đối tác DT00125 đã được Trần Thị Bình, Kế toán, xóa lúc 10:05 12/01/2027. Hãy tải lại trang',
@@ -89,11 +103,13 @@ describe('getPartnerErrorText', () => {
     expect(textOf(error)).toBe('Việc này vừa được người khác làm. Hãy tải lại trang');
   });
 
-  // Offered for deletion as a name "Dùng đối tác này" added, kept since by a merge (QT-26 c).
-  it('says that the data changed when an alias is one to keep by now', () => {
-    expect(textOf(refusal(EApiErrorCode.PartnerAliasKept), 'change')).toBe(
-      'Dữ liệu đã được người khác thay đổi. Hãy tải lại trang',
-    );
+  // Offered for deletion as one "Dùng đối tác này" added, kept since by a merge (QT-26 c) or by a
+  // code change (UC 4.3 step 7).
+  it.each([
+    ['an alias', refusal(EApiErrorCode.PartnerAliasKept)],
+    ['an old code', refusal(EApiErrorCode.PartnerOldCodeKept, ['DT00131'])],
+  ])('says that the data changed when %s is one to keep by now', (_what, error) => {
+    expect(textOf(error, 'change')).toBe('Dữ liệu đã được người khác thay đổi. Hãy tải lại trang');
   });
 
   it('names the company another tab moved to, and the one to choose again (FIN-01 4.3, 3b)', async () => {
@@ -183,6 +199,7 @@ describe('isPartnerOutOfDate', () => {
     [EApiErrorCode.DoneBySomeoneElse, true],
     [EApiErrorCode.PartnerMerged, true],
     [EApiErrorCode.PartnerAliasKept, true],
+    [EApiErrorCode.PartnerOldCodeKept, true],
     [EApiErrorCode.NotFound, true],
     [EApiErrorCode.PartnerCodeTaken, false],
     [EApiErrorCode.Internal, false],

@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EApiErrorCode,
+  EAuditModule,
+  EPermissionAction,
+} from '@finny/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -23,6 +28,7 @@ const CONFIRM = cells(EPermissionAction.View, EPermissionAction.ConfirmDifferenc
 
 const RESOLVE_URL = '*/balance-reconciliation/discrepancies/:id/resolve';
 const FILE_URL = '*/balance-reconciliation/discrepancies/:id/attachments/:attachmentId';
+const UPLOAD_URL = '*/api/backend/balance-reconciliation/attachments/upload';
 
 const NOTE = 'Số dư theo đối tượng cộng hai lần khi ghi sổ lại, các dòng bút toán đúng';
 const FILE_LIMIT = 'Mỗi dòng chỉ gắn tối đa 5 tệp. Hãy bỏ bớt một tệp bằng nút Bỏ tệp rồi chọn lại';
@@ -44,6 +50,22 @@ const makeFile = (name: string, size?: number): File => {
   return file;
 };
 
+/** The upload route of the reconciliation keeping the files sent to it, `names` in that order. */
+const serveUploads = (...names: string[]) => {
+  let sent = 0;
+  server.use(
+    http.post(UPLOAD_URL, () => {
+      const fileName = names[sent];
+      sent += 1;
+      return HttpResponse.json(
+        { storedFileId: `f-${sent}`, fileName, byteSize: 4, duplicateOf: null },
+        { status: 201 },
+      );
+    }),
+  );
+  return () => sent;
+};
+
 const findInput = () => screen.findByLabelText<HTMLInputElement>('Chọn tệp', { selector: 'input' });
 
 describe('evidence files of "Xử lý chênh lệch"', () => {
@@ -53,6 +75,7 @@ describe('evidence files of "Xử lý chênh lệch"', () => {
 
   it('sends the files chosen with the marking (Figma 736:356150)', async () => {
     signInWith(CONFIRM, mindraFixture);
+    serveUploads('hop-dong-thue.pdf');
     const sent: unknown[] = [];
     server.use(
       http.post(RESOLVE_URL, async ({ request }) => {
@@ -69,7 +92,80 @@ describe('evidence files of "Xử lý chênh lệch"', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Ghi chú xử lý' }), NOTE);
     await userEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã xử lý' }));
 
-    await waitFor(() => expect(sent).toEqual([{ note: NOTE, storedFileIds: ['sf-1'] }]));
+    await waitFor(() => expect(sent).toEqual([{ note: NOTE, storedFileIds: ['f-1'] }]));
+  });
+
+  it('leaves out a file that is no PDF, photo nor Excel, by its name (Bảng 4.13; MSG-CHUNG-28)', async () => {
+    signInWith(CONFIRM, mindraFixture);
+    const taken = ['bien-ban.pdf', 'anh.JPG', 'sao-ke.xlsx', 'sao-ke.xls'];
+    const getSent = serveUploads(...taken);
+    renderView();
+
+    await userEvent.upload(
+      await findInput(),
+      ['bien-ban.docx', ...taken].map((name) => makeFile(name)),
+    );
+
+    expect(
+      await screen.findByText(
+        'Tệp bien-ban.docx không đúng loại. Hãy chọn tệp PDF, ảnh hoặc Excel',
+      ),
+    ).toHaveAttribute('role', 'alert');
+    expect(await screen.findByRole('button', { name: 'Bỏ tệp sao-ke.xls' })).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: /^Bỏ tệp / })).toHaveLength(taken.length);
+    expect(getSent()).toBe(taken.length);
+  });
+
+  it('leaves out a file that is not what its name says (Bảng 4.13; MSG-CHUNG-27)', async () => {
+    signInWith(CONFIRM, mindraFixture);
+    server.use(
+      http.post(UPLOAD_URL, () =>
+        HttpResponse.json(
+          {
+            code: EApiErrorCode.UploadFileInvalid,
+            message: 'The file is not taken here',
+            mentions: ['chuong-trinh.pdf'],
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    renderView();
+
+    await userEvent.upload(await findInput(), makeFile('chuong-trinh.pdf'));
+
+    expect(
+      await screen.findByText('Tệp không hợp lệ hoặc có mã độc. Hãy chọn tệp khác'),
+    ).toHaveAttribute('role', 'alert');
+    expect(
+      screen.queryByRole('button', { name: 'Bỏ tệp chuong-trinh.pdf' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'the store did not keep the file (8f)',
+      () =>
+        HttpResponse.json(
+          { code: EApiErrorCode.UploadFileNotStored, message: 'The file was not stored' },
+          { status: 503 },
+        ),
+      'Tải tệp không thành công. Hãy thử lại',
+    ],
+    [
+      'the connection is lost (MSG-CHUNG-35)',
+      () => HttpResponse.error(),
+      'Không kết nối được tới Finny. Hãy kiểm tra mạng rồi bấm Tải lại',
+    ],
+  ])('says it when %s', async (_case, answer, sentence) => {
+    signInWith(CONFIRM, mindraFixture);
+    server.use(http.post(UPLOAD_URL, answer));
+    renderView();
+
+    await userEvent.upload(await findInput(), makeFile('bien-ban.pdf'));
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bỏ tệp bien-ban.pdf' })).not.toBeInTheDocument();
   });
 
   it('leaves out the sixth file and says why (8d; Figma 1475:295920)', async () => {

@@ -22,6 +22,7 @@ import {
   partnerMergeSuggestionMismatchFixture,
   partnerMergeSuggestionRejectedFixture,
   partnerMergeSuggestionSeenByOtherFixture,
+  passMillisecond,
   renderWithProviders,
   server,
   sessionUserFixture,
@@ -1061,6 +1062,7 @@ describe('PartnerMergeSuggestionPage', () => {
       await confirmWith('DT00131');
       expect(await screen.findByRole('button', { name: 'Merging…' })).toBeDisabled();
       await act(async () => queryClient.refetchQueries({ type: 'active' }));
+      await passMillisecond();
 
       merge.open();
 

@@ -148,6 +148,20 @@ describe('partner history rules (FIN-03 UC 4.3 step 3)', () => {
       ]);
     });
 
+    it('shows an old code taken off as an edit that leaves none (step 7)', () => {
+      const entry = toPartnerHistoryEntry(
+        line({ before: { oldCode: 'DT00131' }, after: { oldCode: null } }),
+        page(),
+      );
+
+      expect(entry).toMatchObject({
+        act: EPartnerHistoryAct.Update,
+        subject: EPartnerHistorySubject.Partner,
+        subjectName: null,
+        changes: [{ field: EPartnerHistoryField.OldCode, before: 'DT00131', after: null }],
+      });
+    });
+
     it('reads a partner merged as a merge into the one kept', () => {
       const entry = toPartnerHistoryEntry(
         line({

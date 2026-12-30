@@ -12,7 +12,7 @@ import {
   IResolveDiscrepancyInput,
 } from '@finny/shared';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, StoredFilePurpose } from '@prisma/client';
 import { AppException } from '../../common/exceptions/app.exception';
 import { requireText } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
@@ -155,7 +155,7 @@ export class BalanceDiscrepancyResolveService {
         tx,
         companyId,
         storedFileIds.map((storedFileId) => ({ storedFileId })),
-        { actorId, at },
+        { actorId, at, purpose: StoredFilePurpose.RECONCILIATION_EVIDENCE },
       );
       const closed: TMarkedLine[] = await tx.balanceDiscrepancy.updateManyAndReturn({
         where: { companyId, periodId, accountId, partyKey, status: EDiscrepancyStatus.Open },

@@ -131,6 +131,10 @@ export const ForeignLineGrid = ({
                 line={line}
                 lines={lines}
                 onToggleDetail={() => setOpenKey(isDetailOpen ? null : key)}
+                onAccountChange={(chosen) => {
+                  foreign.changeAccount(index, chosen);
+                  partners.followAccount(line.partner, chosen);
+                }}
               />
               {reminder ? (
                 <GridRow>

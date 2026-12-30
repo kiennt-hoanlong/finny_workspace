@@ -98,6 +98,23 @@ describe('StaleRecordService (FIN-02 2.3 dòng 6)', () => {
     );
   });
 
+  it('FIN-03 UC 4.3 step 7 looks for a part taken off among the changes of its record', async () => {
+    lastChange('other', { oldCode: 'DT00131' });
+    const match = { before: { path: ['oldCode'], equals: 'DT00131' } };
+    const part = { ...record, part: 'PARTNER_OLD_CODE', match };
+
+    expect(await service.describeRemoval(tx, part, context as never)).toMatchObject({
+      isOwn: false,
+      values: { oldCode: 'DT00131' },
+    });
+    expect(auditLog.findLastChange).toHaveBeenCalledWith(tx, {
+      ...record,
+      companyId: null,
+      actions: [EAuditAction.Update],
+      match,
+    });
+  });
+
   it('FIN-03 mục 6 tells a deletion the caller made from one somebody else did', async () => {
     lastChange('me', { code: '331' });
     const own = await service.describeRemoval(tx, record, context as never);

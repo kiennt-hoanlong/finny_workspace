@@ -30,6 +30,7 @@ import { useEntryPreview } from './use-entry-preview';
 import { useEntryValues } from './use-entry-values';
 import { useForeignLines } from './use-foreign-lines';
 import { useLinePartners } from './use-line-partners';
+import { usePartnerAccounts } from './use-partner-accounts';
 
 import type { IAccountingLookups, IJournalEntryInput } from '@finny/shared';
 import type { ReactNode, SyntheticEvent } from 'react';
@@ -129,10 +130,10 @@ export const JournalEntryForm = <TIntent extends string>({
   const dueDates = useDueDates(form);
   const lines = useEntryLines(form, dueDates.lines);
   const pairs = useEntryPairs(form, dueDates.pairs);
-  const partners = useLinePartners();
   const values = { ...useEntryValues(form.control), lines: lines.values, pairs: pairs.values };
   const { cashSources } = lookups;
   const foreign = useForeignLines(form, lines, { cashSources, amendedEntryId });
+  const partners = useLinePartners(usePartnerAccounts(form, { foreign, pairs }));
   const numbering = useDocumentNumber(form, {
     isLocked: lockedFields.includes('documentNumber'),
     isAlwaysTyped: isMisaVersion,
@@ -206,7 +207,13 @@ export const JournalEntryForm = <TIntent extends string>({
             </Callout>
           ) : null}
           {isMisaVersion ? null : (
-            <PostingSuggestionsCard form={form} lines={lines} pairs={pairs} values={values} />
+            <PostingSuggestionsCard
+              form={form}
+              lines={lines}
+              pairs={pairs}
+              partners={partners}
+              values={values}
+            />
           )}
           <EntryLinesCard
             currencyCode={values.currencyCode}

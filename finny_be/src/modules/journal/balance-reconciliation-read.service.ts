@@ -19,6 +19,7 @@ import { PaginatedResult } from '../../common/dto/paginated-result';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
+import { detectDocumentType } from '../../storage/document-type';
 import { FileStorageService } from '../../storage/file-storage.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
@@ -40,6 +41,9 @@ import { JournalAccessService, seesPayroll } from './journal-access.service';
 import { IJournalAttachmentFile } from './journal-attachments.service';
 
 const { Open } = EDiscrepancyStatus;
+
+/** Of a workbook, which a browser does not show: it saves the file. */
+const UNSHOWN_CONTENT_TYPE = 'application/octet-stream';
 
 /**
  * QT-58: the open lines of one period, account and party are one row, shown by the line of the
@@ -177,13 +181,13 @@ export class BalanceReconciliationReadService {
     const row = await this.prisma.balanceDiscrepancyAttachment.findFirst({
       where: { id: attachmentId, discrepancyId, discrepancy: { companyId } },
       select: {
-        storedFile: { select: { id: true, storageKey: true, fileName: true, contentType: true } },
+        storedFile: { select: { id: true, storageKey: true, fileName: true } },
       },
     });
     if (row === null) {
       throw reconciliationErrors.attachmentNotFound();
     }
-    const { id, storageKey, fileName, contentType } = row.storedFile;
+    const { id, storageKey, fileName } = row.storedFile;
     const bytes = await this.storage.read(storageKey);
     await this.prisma.$transaction((tx) =>
       this.auditLog.record(tx, audit, {
@@ -195,7 +199,7 @@ export class BalanceReconciliationReadService {
         after: { discrepancyId, attachmentId, fileName },
       }),
     );
-    return { bytes, fileName, contentType };
+    return { bytes, fileName, contentType: detectDocumentType(bytes) ?? UNSHOWN_CONTENT_TYPE };
   }
 
   private async findRun(companyId: string, id: string) {

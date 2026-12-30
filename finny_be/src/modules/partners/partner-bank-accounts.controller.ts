@@ -22,13 +22,14 @@ import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { ApiEnvelope, ApiErrors } from '../../common/swagger/api-envelope.decorator';
 import { CreatePartnerBankAccountDto } from './dto/create-partner-bank-account.dto';
 import { PartnerBankAccountResponseDto } from './dto/partner-bank-account-response.dto';
+import { SavedPartnerBankAccountResponseDto } from './dto/saved-partner-bank-account-response.dto';
 import { UpdatePartnerBankAccountDto } from './dto/update-partner-bank-account.dto';
 import {
   PartnerAccessGuard,
   PartnerAccessService,
   TPartnerAccessRequest,
 } from './partner-access.service';
-import { IPartnerBankAccountView } from './partner-bank-account.view';
+import { IPartnerBankAccountView, ISavedPartnerBankAccountView } from './partner-bank-account.view';
 import { PartnerBankAccountsService } from './partner-bank-accounts.service';
 
 /** Adding and editing need the Update cell of FIN-03; deactivating and deleting, Delete (QT-19). */
@@ -57,7 +58,7 @@ export class PartnerBankAccountsController {
     return this.bankAccountsService.findAll(id);
   }
 
-  @ApiEnvelope(PartnerBankAccountResponseDto, { status: HttpStatus.CREATED })
+  @ApiEnvelope(SavedPartnerBankAccountResponseDto, { status: HttpStatus.CREATED })
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT, HttpStatus.UNPROCESSABLE_ENTITY)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.Update)
   @Post()
@@ -65,11 +66,11 @@ export class PartnerBankAccountsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreatePartnerBankAccountDto,
     @AuditContext() context: IAuditContext,
-  ): Promise<IPartnerBankAccountView> {
+  ): Promise<ISavedPartnerBankAccountView> {
     return this.bankAccountsService.create(id, dto, context);
   }
 
-  @ApiEnvelope(PartnerBankAccountResponseDto)
+  @ApiEnvelope(SavedPartnerBankAccountResponseDto)
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)
   @Patch(':accountId')
@@ -80,7 +81,7 @@ export class PartnerBankAccountsController {
     @CurrentUser() actor: IAuthUser,
     @Req() request: TPartnerAccessRequest,
     @AuditContext() context: IAuditContext,
-  ): Promise<IPartnerBankAccountView> {
+  ): Promise<ISavedPartnerBankAccountView> {
     const { isActive, ...fields } = dto;
     // `expectedUpdatedAt` only guards the write: it needs no cell of its own.
     const edited = Object.keys(fields).filter((field) => field !== 'expectedUpdatedAt');

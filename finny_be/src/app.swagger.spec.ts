@@ -143,6 +143,7 @@ const LIST_ROUTES = [
   'GET /partner-imports',
   'GET /partner-imports/{id}/rows',
   'GET /partner-imports/{id}/assigned-codes',
+  'GET /partner-imports/{id}/account-notes',
   'GET /partner-import-rows/pending',
   'GET /employees/{id}/history',
 ];

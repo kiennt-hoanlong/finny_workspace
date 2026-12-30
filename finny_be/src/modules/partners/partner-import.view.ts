@@ -1,11 +1,13 @@
 import {
   EPartnerDuplicateSignal,
+  EPartnerImportAccountFault,
   EPartnerImportColumn,
   EPartnerImportRowReason,
   EPartnerImportRowResult,
   EPartnerKind,
   IPartnerDuplicateSuggestion,
   IPartnerImport,
+  IPartnerImportAccountNote,
   IPartnerImportPendingRow,
   IPartnerImportRow,
   maskPartnerNumber,
@@ -85,6 +87,8 @@ export const PARTNER_IMPORT_ROW_SELECT = {
   cells: true,
   partner: { select: CODED_REF_SELECT },
   isCodeAssigned: true,
+  accountFault: true,
+  accountColumn: true,
   suggestions: true,
 } as const satisfies Prisma.PartnerImportRowSelect;
 
@@ -258,6 +262,18 @@ export class SuggestionReader {
   }
 }
 
+const toAccountNote = ({
+  accountFault,
+  accountColumn,
+}: Pick<
+  TPartnerImportRowRecord,
+  'accountFault' | 'accountColumn'
+>): IPartnerImportAccountNote | null => {
+  const fault = oneOf(EPartnerImportAccountFault, accountFault);
+  const column = oneOf(EPartnerImportColumn, accountColumn);
+  return fault && column ? { fault, column } : null;
+};
+
 /**
  * A row of an import. With `masksCells`, an individual's numbers come masked (QT-34 a, b): the
  * "Dòng chờ chọn" tab shows them so to everyone, the other routes to all but who uploaded the file.
@@ -285,6 +301,7 @@ export const toPartnerImportRowView = (
     cells: masksCells ? maskCells(cells) : cells,
     partner: row.partner,
     isCodeAssigned: row.isCodeAssigned,
+    accountNote: toAccountNote(row),
     suggestions:
       row.result === EPartnerImportRowResult.Pending ? suggestions.read(row.suggestions) : [],
   };

@@ -209,10 +209,13 @@
       "saved": "The {{bank}} account ending in {{digits}} was saved",
       "deactivated": "The {{bank}} account ending in {{digits}} is no longer in use",
       "reactivated": "The {{bank}} account ending in {{digits}} is in use again",
+      "nowDefault": "The default is the {{bank}} account ending in {{digits}}",
+      "ceoTold": "The CEO was told",
       "deleted": "The {{bank}} account ending in {{digits}} was deleted"
     },
     "settingSaved": "The settings of {{code}} at {{company}} were saved",
     "aliasRemoved": "Other name {{name}} deleted",
+    "oldCodeRemoved": "Old code {{code}} deleted",
     "group": {
       "added": "Group {{code}} {{name}} added",
       "saved": "Group {{code}} saved",
@@ -249,6 +252,7 @@
     "foreignHint": "Ticked: the tax code is optional",
     "internal": "The partner is another company of the group",
     "internalCompanyPlaceholder": "Pick a company",
+    "reasonPlaceholder": "Say why this changes",
     "addressPlaceholder": "Address on invoices",
     "emailPlaceholder": "Email that receives documents",
     "phonePlaceholder": "Phone number",
@@ -279,8 +283,7 @@
       "internalCompanyRequired": "The matching company is missing. Pick it",
       "companyUnavailable": "This company is no longer active. Pick another company",
       "tooManyGroups": "A partner can be in up to {{max}} groups. Take some out",
-      "groupUnavailable": "A partner group you picked is no longer in the catalog. Pick again",
-      "identityLocked": "This partner has posted entries, so its tax code, its type and the Foreign box can no longer change. If they are wrong, add a new partner with the right details, then merge this one into it"
+      "groupUnavailable": "A partner group you picked is no longer in the catalog. Pick again"
     }
   },
   "creditDays": {
@@ -320,6 +323,8 @@
     "useFailed": "This partner could not be used",
     "used": "Used {{code}}",
     "usedWithAlias": "Used {{code}}. The name {{name}} is kept as another name",
+    "usedWithOldCode": "Used {{code}}. The code {{oldCode}} is kept as an old code",
+    "usedWithAliasAndOldCode": "Used {{code}}. The name {{name}} is kept as another name, the code {{oldCode}} as an old code",
     "internal": {
       "title": "This tax code belongs to {{code}}, a group company. The new partner will not be marked as a group company. Add it anyway?",
       "confirm": "Add anyway",
@@ -529,6 +534,20 @@
     "drafts": "The partner has unposted vouchers at {{company}}",
     "elsewhere": "The partner has balances or unposted vouchers at other companies of the group"
   },
+  "roleInUse": {
+    "CUSTOMER": {
+      "BALANCE": "The partner still owes {{amount}} at {{company}}, so it stays a customer. Settle everything first",
+      "ADVANCE": "The partner still has {{amount}} paid in advance at {{company}}, so it stays a customer. Settle everything first",
+      "OPEN": "The partner still has a receivable balance or voucher at {{company}}, so it stays a customer. Settle everything first",
+      "ELSEWHERE": "The partner still has a receivable balance or voucher at another company of the group, so it stays a customer. Ask the accountant of that company to settle everything first"
+    },
+    "SUPPLIER": {
+      "BALANCE": "The partner is still owed {{amount}} at {{company}}, so it stays a supplier. Settle everything first",
+      "ADVANCE": "The partner still holds an advance of {{amount}} at {{company}}, so it stays a supplier. Settle everything first",
+      "OPEN": "The partner still has a payable balance or voucher at {{company}}, so it stays a supplier. Settle everything first",
+      "ELSEWHERE": "The partner still has a payable balance or voucher at another company of the group, so it stays a supplier. Ask the accountant of that company to settle everything first"
+    }
+  },
   "alias": {
     "title": "Other names",
     "note": "Searching for another name still finds this partner",
@@ -551,6 +570,14 @@
     "removeDescription": "Searching for this name will no longer find this partner",
     "removing": "Deleting…",
     "removeFailed": "The other name was not deleted"
+  },
+  "oldCode": {
+    "remove": "Delete",
+    "removeOf": "Delete the old code {{code}}",
+    "removeTitle": "Delete the old code {{code}}?",
+    "removeDescription": "Searching for this code will no longer find this partner. A new partner may have the code",
+    "removing": "Deleting…",
+    "removeFailed": "The old code was not deleted"
   },
   "bank": {
     "title": "Bank accounts",
@@ -577,6 +604,12 @@
     "activate": "Use again",
     "delete": "Delete",
     "updateFailed": "The account was not updated",
+    "rolledBack": {
+      "save": "The account was not saved and nothing changed. Please try again",
+      "activate": "The account was not put back in use and nothing changed. Please try again",
+      "deactivate": "The account was not taken out of use and nothing changed. Please try again",
+      "delete": "The account was not deleted and nothing changed. Please try again"
+    },
     "addTitle": "Add account",
     "editTitle": "Edit account",
     "addDescription": "The bank comes from the bank catalogue. Once saved, the bank and the account number cannot change.",
@@ -589,12 +622,13 @@
       "loading": "Loading the bank catalogue…"
     },
     "banksFailed": "The bank catalogue could not be loaded",
-    "accountNoHint": "Digits only, 6 to 20 of them",
+    "accountNoHint": "Letters without marks and digits, at most 34 of them",
     "numberLocked": "A saved account number cannot change. Add a new account",
     "isDefault": "Default",
     "isDefaultHint": "Filled in when paying out; ticking it clears the old default account",
     "isDefaultInactiveHint": "This account is inactive: use it again before making it the default",
     "isDefaultFirstHint": "The partner's first account is the default",
+    "isDefaultMissingHint": "The partner has no default account, so this one becomes the default",
     "takenTitle": "This account is already on the list",
     "takenDescription": "Check the bank and the account number",
     "saveFailed": "The account was not saved",
@@ -608,7 +642,7 @@
       "bankRequired": "The bank is missing. Pick it",
       "accountNoRequired": "The account number is missing. Enter it",
       "accountHolderRequired": "The account holder is missing. Enter it",
-      "accountNoFormat": "An account number has digits only, 6 to 20 of them. Type it again",
+      "accountNoFormat": "An account number has letters without marks and digits only, at most 34 of them. Type it again",
       "inactive": "An inactive account cannot be the default"
     }
   },
@@ -808,6 +842,7 @@
     "mergedIn": "{{partner}} merged into this partner",
     "mergedInto": "Merged into {{partner}}",
     "change": "{{field}}: {{before}} to {{after}}",
+    "dropped": "{{field}}: {{value}} removed",
     "fieldAt": "{{field}} at {{company}}",
     "empty": "empty",
     "field": {
@@ -844,6 +879,8 @@
       "note": "A row whose code is already in the directory is skipped, not updated. To change an existing partner, edit it on its detail page",
       "problem": {
         "noFile": "No file chosen. Choose an Excel file made from the template",
+        "wrongType": "File {{name}} is of the wrong type. Choose an Excel .xlsx file",
+        "unreadable": "The file is not valid or holds malware. Choose another file",
         "invalidTemplate": "The file does not match the template. Download the template and try again",
         "tooLarge": "The file has more than {{rows}} rows or is larger than {{megabytes}} MB. Split it into smaller files",
         "bodyTooLarge": "The file holds too much data to send at once. Split it into smaller files",
@@ -959,6 +996,17 @@
       "more_one": "And {{total}} more row",
       "more_other": "And {{total}} more rows"
     },
+    "accountNotes": {
+      "title": "Rows whose bank account was not added",
+      "item": "Row {{row}}: {{code}} {{name}}. {{note}}",
+      "fault": {
+        "BANK_NOT_FOUND": "Account not added: the bank is not in the catalog. Add the account on the partner's detail page",
+        "INVALID_ACCOUNT_NO": "Account not added: the account number takes only letters without marks and digits, at most 34 of them. Add the account on the partner's detail page",
+        "MISSING": "Account not added: {{column}} is missing. Add the account on the partner's detail page",
+        "TOO_LONG": "Account not added: {{column}} can hold up to {{max}} characters. Add the account on the partner's detail page"
+      },
+      "pagination": "Pages of the rows without their account"
+    },
     "pending": {
       "title": {
         "EXCEL": "Row {{row}}, import {{name}} ({{source}}, {{time}})",
@@ -1036,7 +1084,7 @@
     },
     "guide": {
       "title": "How to import partners from Excel",
-      "intro": "Enter one partner per row on the first sheet, right under the header row. Do not rename the columns; a column marked * is required.",
+      "intro": "Enter one partner per row on the first sheet, right under the header row. Do not rename or delete the columns; a column marked * is required.",
       "limit": "A file holds up to {{rows}} rows or {{megabytes}} MB.",
       "existing": "A row whose code is already in the directory is skipped, not updated. To change an existing partner, edit it on its detail page.",
       "columnHeader": "Column",
@@ -1046,9 +1094,9 @@
         "code": "The code used in MISA, up to {{codeMax}} characters: letters without accents, digits and . _ -, starting with a letter or a digit. Leave it empty and the system assigns one. Example: DT00125",
         "name": "Required. The full name on the business registration or identity document",
         "shortName": "A short name to find the partner quickly",
-        "kind": "Required. Type Organization or Individual",
-        "isForeign": "Type x for a partner abroad; the tax code is then optional",
-        "taxCode": "Required for a domestic organization. Domestic organization: 10 digits, or the form 0123456789-001. Domestic individual: 10 or 12 digits. Foreign partner: the tax or business registration number of its country",
+        "kind": "Required. Type Organization or Individual; a household business or a sole trader is an Individual",
+        "isForeign": "Type x for a partner abroad",
+        "taxCode": "Leave it empty when there is none yet, and add it later with Edit on the partner's detail page. Domestic organization: 10 digits, or the form 0123456789-001. Domestic individual: 10 or 12 digits. Foreign partner: the tax or business registration number of its country",
         "isCustomer": "Type x if you sell to the partner. Every partner is a customer, a supplier, or both",
         "isSupplier": "Type x if you buy from the partner",
         "address": "The address printed on invoices",
@@ -1060,8 +1108,8 @@
         "identityNo": "Individuals only: citizen identity number or passport number",
         "groupCodes": "Codes of active partner groups, as in the catalog. Separate several groups with commas, at most {{groupsMax}}. Example: VT, XD",
         "note": "A remark about the partner. Example: Bank transfer only",
-        "bankShortName": "The short name of a domestic bank, as in the bank picker of Finny. Example: Vietcombank. To add an account, fill in Bank, Account number and Account holder. The file takes no account at a foreign bank: add such an account on the partner's detail page",
-        "bankAccountNo": "Required with an account. Digits only, 6 to 20 digits",
+        "bankShortName": "The short name of a domestic bank, as in the bank picker of Finny. Example: Vietcombank. To add an account, fill in Bank, Account number and Account holder. With a wrong account the partner is still added, only without it. The file takes no account at a foreign bank: add such an account on the partner's detail page",
+        "bankAccountNo": "Required with an account. Letters without marks and digits, at most 34 of them",
         "bankAccountHolder": "Required with an account. The name on the account",
         "bankBranch": "Optional. The branch that holds the account"
       }

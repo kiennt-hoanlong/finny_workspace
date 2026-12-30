@@ -163,7 +163,7 @@ describe('ReconciliationView', () => {
     expect(screen.getByText('Dòng 331 · DT00150 · lệch -200.000')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Đã tìm ra và sửa nguyên nhân bằng bút toán: bấm Đánh dấu đã xử lý. Bút toán đúng mà số dư lưu sai: bấm Tính lại số dư từ sổ',
+        'Số dư đã tự khớp ở lượt sau hoặc đã rõ nguyên nhân: bấm Đánh dấu đã xử lý. Số dư lưu sai: bấm Tính lại số dư từ sổ. Không lập bút toán để bù dòng lệch',
       ),
     ).toBeInTheDocument();
   });

@@ -3,7 +3,11 @@ import { PARTNER_IMPORT_MAX_ROWS } from '@finny/shared';
 import { headerCell, textCell } from '@/lib';
 import { formatVnNumber } from '@mindra-ui';
 
-import { getPartnerImportColumnLabelKey, PARTNER_IMPORT_COLUMNS } from './import-columns';
+import {
+  getPartnerImportColumnLabelKey,
+  PARTNER_IMPORT_COLUMNS,
+  PARTNER_IMPORT_FILE_EXTENSION,
+} from './import-columns';
 import {
   formatPartnerImportReason,
   getPartnerImportLimits,
@@ -125,11 +129,9 @@ export const toPartnerImportErrorFileRows = (
     reason: formatPartnerImportReason(row, t),
   }));
 
-const XLSX_EXTENSION = /\.xlsx$/i;
-
 /** "Dong-loi-DanhBaDoiTac.xlsx": the error file is named after the file it came from. */
 export const getPartnerImportErrorFileName = (
   run: Pick<IPartnerImport, 'source' | 'fileName' | 'externalSystem'>,
   t: TTranslate,
 ): string =>
-  `${t('import.errorFilePrefix')}-${getPartnerImportName(run).replace(XLSX_EXTENSION, '')}.xlsx`;
+  `${t('import.errorFilePrefix')}-${getPartnerImportName(run).replace(PARTNER_IMPORT_FILE_EXTENSION, '')}.xlsx`;

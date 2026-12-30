@@ -6,7 +6,12 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { journalEntryKeys } from '@/features/journal';
 import { hasErrorCode } from '@/lib';
 
-import { downloadDiscrepancyAttachment, recalculateBalances, resolveDiscrepancy } from './api';
+import {
+  downloadDiscrepancyAttachment,
+  recalculateBalances,
+  resolveDiscrepancy,
+  uploadEvidenceFile,
+} from './api';
 import {
   openDiscrepancyListOptions,
   reconciliationKeys,
@@ -72,6 +77,9 @@ export const useReconciliationRunQuery = (
   useRefreshWhenRunStops(result.data);
   return result;
 };
+
+/** Only keeps the file: no line changes until it is marked with the file in its list. */
+export const useUploadEvidenceFileMutation = () => useMutation({ mutationFn: uploadEvidenceFile });
 
 /**
  * Bước 6: the newest run that still has open lines, whatever the filters, with the periods of those

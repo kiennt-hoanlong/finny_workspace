@@ -5,9 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { getStandingRefusal } from '@/lib';
 import { Callout, Field, FieldLabel, Select, SelectOption } from '@mindra-ui';
 
-import { getBankAccountErrorText } from '../bank-account-format';
+import { findDefaultMove, getBankAccountErrorText } from '../bank-account-format';
 import { useEditPartnerBankAccountForm } from '../use-partner-bank-account-form';
-import { useUpdatePartnerBankAccountMutation } from '../use-partner-bank-accounts';
+import {
+  usePartnerBankAccountsQuery,
+  useUpdatePartnerBankAccountMutation,
+} from '../use-partner-bank-accounts';
 import { usePartnerToast } from '../use-partner-toast';
 import { PartnerBankAccountDetailFields } from './partner-bank-account-detail-fields';
 import styles from './partner-bank-account-dialog.module.css';
@@ -54,6 +57,7 @@ export const EditPartnerBankAccountDialog = ({
   const numberId = `${id}-account-no`;
   // The id `PartnerTextField` gives the hint under the number, which the bank points to too.
   const numberHintId = `${numberId}-hint`;
+  const accounts = usePartnerBankAccountsQuery(partnerId);
   const update = useUpdatePartnerBankAccountMutation((saved) => {
     onClose();
     toast.showBankAccountDone('saved', saved);
@@ -61,6 +65,8 @@ export const EditPartnerBankAccountDialog = ({
   const { register, handleSubmit, formState } = useEditPartnerBankAccountForm(account);
   const { errors, isDirty } = formState;
   const refusal = getStandingRefusal(formState, update.error);
+  const move =
+    update.variables && findDefaultMove(accounts.data ?? [], account.id, update.variables.input);
 
   const handleSave = handleSubmit((values) => {
     update.mutate({ partnerId, accountId: account.id, input: toUpdateInput(values, account) });
@@ -69,7 +75,7 @@ export const EditPartnerBankAccountDialog = ({
   const getErrorText = (message?: string): string | undefined => (message ? t(message) : undefined);
   const notice = refusal ? (
     <Callout title={t('bank.saveFailed')} tone="destructive">
-      {getBankAccountErrorText(refusal, 'save', t, tCommon)}
+      {getBankAccountErrorText(refusal, 'save', t, tCommon, move)}
     </Callout>
   ) : null;
 

@@ -1,4 +1,5 @@
 import { EJournalNoticeCode, EMissingAttachmentReason, IJournalNotice } from '@finny/shared';
+import { INumberHolder } from './journal-numbering.rules';
 import { findSensitiveAccountCodes, TPostingAccounts } from './journal-posting-audit';
 
 /** UC 4.4 exception 5c: someone took the number the form showed. */
@@ -12,6 +13,20 @@ export const composeNumberNotices = (
         {
           code: EJournalNoticeCode.DocumentNumberReassigned,
           params: { expectedNumber, assignedNumber },
+        },
+      ];
+
+/** UC 4.4 5b: `holder`, an entry of other partners, has the number typed on this one as well. */
+export const composeRepeatedNumberNotices = (
+  holder: Pick<INumberHolder, 'entryNumber'> | null,
+  { documentNumber, cycleKey }: { documentNumber: string; cycleKey: string },
+): IJournalNotice[] =>
+  holder === null
+    ? []
+    : [
+        {
+          code: EJournalNoticeCode.DocumentNumberRepeated,
+          params: { documentNumber, entryNumber: holder.entryNumber, cycleKey },
         },
       ];
 

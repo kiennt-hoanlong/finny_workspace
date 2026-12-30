@@ -6,6 +6,8 @@ import {
   PARTNER_IDENTITY_NO_MAX_LENGTH,
   PARTNER_NOTE_MAX_LENGTH,
   PARTNER_SHORT_NAME_MAX_LENGTH,
+  PARTNER_TAX_CODE_MAX_LENGTH,
+  PARTNER_UPDATE_REASON_MAX_LENGTH,
 } from '@finny/shared';
 
 import {
@@ -40,6 +42,15 @@ const VALUES: TPartnerFormValues = {
   payableCreditDays: '',
   groups: [],
   note: '',
+  reason: '',
+};
+
+/** The partner of `VALUES` as an edit form is filled from it. */
+const SAVED = {
+  kind: EPartnerKind.Organization,
+  isForeign: false,
+  taxCode: '0101234567',
+  identityNo: null,
 };
 
 /** A person being edited: the tax code and the ID number came masked (QT-34 a). */
@@ -50,8 +61,15 @@ const MASKED_INDIVIDUAL: TPartnerFormValues = {
   identityNo: '********2345',
 };
 
+const SAVED_INDIVIDUAL = {
+  kind: EPartnerKind.Individual,
+  isForeign: false,
+  taxCode: '******5678',
+  identityNo: '********2345',
+};
+
 /** The form of "edit" for that person. */
-const editSchema = editPartnerFormSchema({ taxCode: '******5678', identityNo: '********2345' });
+const editSchema = editPartnerFormSchema(SAVED_INDIVIDUAL, false);
 
 const MASKED_NUMBER = 'partner:form.error.maskedNumber';
 const TAX_CODE_FORMAT = 'partner:form.error.taxCodeFormat';
@@ -206,6 +224,19 @@ describe('partnerFormSchema', () => {
     expect(partnerFormSchema.parse({ ...VALUES, isForeign: true, taxCode: '' }).taxCode).toBeNull();
   });
 
+  it('lets an edit leave a tax code missing as it came, and take none out (QT-04 a)', () => {
+    const lackingOne = editPartnerFormSchema({ ...SAVED, taxCode: null }, false);
+    const holdingOne = editPartnerFormSchema(SAVED, false);
+
+    expect(lackingOne.parse({ ...VALUES, taxCode: ' ' }).taxCode).toBeNull();
+    expect(getMessages({ ...VALUES, taxCode: '123' }, lackingOne)).toEqual({
+      taxCode: TAX_CODE_FORMAT,
+    });
+    expect(getMessages({ ...VALUES, taxCode: ' ' }, holdingOne)).toEqual({
+      taxCode: 'partner:form.error.taxCodeRequired',
+    });
+  });
+
   it.each([
     { kind: EPartnerKind.Organization, taxCode: '0101234567', message: undefined },
     { kind: EPartnerKind.Organization, taxCode: '0101234567-001', message: undefined },
@@ -217,6 +248,14 @@ describe('partnerFormSchema', () => {
     { kind: EPartnerKind.Individual, taxCode: '0101234567-001', message: TAX_CODE_FORMAT },
   ])('checks $taxCode of an $kind in Vietnam against QT-04 (5d)', ({ kind, taxCode, message }) => {
     expect(getMessages({ ...VALUES, kind, taxCode }).taxCode).toBe(message);
+  });
+
+  it('takes a foreign tax code of up to 20 characters (UC 4.2, acceptance row 11)', () => {
+    const foreign = { ...VALUES, isForeign: true };
+    const longest = 'G'.repeat(PARTNER_TAX_CODE_MAX_LENGTH);
+
+    expect(partnerFormSchema.parse({ ...foreign, taxCode: longest }).taxCode).toBe(longest);
+    expect(Object.keys(getMessages({ ...foreign, taxCode: `${longest}G` }))).toEqual(['taxCode']);
   });
 
   it('takes the tax code of a foreign partner as it is written there, in stored form', () => {
@@ -398,7 +437,7 @@ describe('partnerBankAccountFormSchema', () => {
     });
   });
 
-  it.each(['12345', '0011-004567', '1'.repeat(21)])(
+  it.each(['0011-004567', '0011 0045 67890', 'MINHÀN6868', '1'.repeat(35)])(
     'refuses %j as an account number (UC 4.5, 3c)',
     (accountNo) => {
       expect(getAccountMessages({ ...ACCOUNT, accountNo })).toEqual({
@@ -407,10 +446,14 @@ describe('partnerBankAccountFormSchema', () => {
     },
   );
 
-  it('sends the number without its spaces, as the backend stores it', () => {
-    expect(
-      partnerBankAccountFormSchema.parse({ ...ACCOUNT, accountNo: '0011 0045 67890' }),
-    ).toMatchObject({ accountNo: '0011004567890' });
+  it.each([
+    [' minhan6868 ', 'MINHAN6868'],
+    ['DE89370400440532013000', 'DE89370400440532013000'],
+    ['1'.repeat(34), '1'.repeat(34)],
+  ])('sends %j as %s, as the backend stores it (QT-27.1 b)', (accountNo, stored) => {
+    expect(partnerBankAccountFormSchema.parse({ ...ACCOUNT, accountNo })).toMatchObject({
+      accountNo: stored,
+    });
   });
 });
 
@@ -516,7 +559,10 @@ describe('editPartnerFormSchema', () => {
     kind: EPartnerKind.Individual,
     taxCode: '******4567',
   };
-  const schema = editPartnerFormSchema({ taxCode: '******4567', identityNo: null });
+  const schema = editPartnerFormSchema(
+    { ...SAVED_INDIVIDUAL, taxCode: '******4567', identityNo: null },
+    false,
+  );
 
   it("takes an individual's masked tax code left as it came (QT-34 a)", () => {
     expect(schema.parse(person).taxCode).toBe('******4567');
@@ -525,5 +571,66 @@ describe('editPartnerFormSchema', () => {
   it('refuses a masked tax code once changed, and the masked text in a new partner', () => {
     expect(schema.safeParse({ ...person, taxCode: '*****4567' }).success).toBe(false);
     expect(partnerFormSchema.safeParse(person).success).toBe(false);
+  });
+
+  describe('"Lý do" of a partner in the books (UC 4.2 S3a, QT-26 a)', () => {
+    const inBooks = editPartnerFormSchema(SAVED, true);
+
+    it.each<[string, Partial<TPartnerFormValues>]>([
+      ['the tax code', { taxCode: '0101234568' }],
+      ['the partner type', { kind: EPartnerKind.Individual }],
+      ['"Nước ngoài"', { isForeign: true }],
+    ])('is required once the edit changes %s, and leaves with it', (_box, change) => {
+      const values = { ...VALUES, ...change };
+
+      expect(getMessages({ ...values, reason: '  ' }, inBooks)).toEqual({
+        reason: 'partner:reason.required',
+      });
+      expect(inBooks.parse({ ...values, reason: ' Sửa thông tin nhập sai ' })).toMatchObject({
+        ...change,
+        reason: 'Sửa thông tin nhập sai',
+      });
+    });
+
+    it('is required to take out the tax code of a foreign partner', () => {
+      const foreign = editPartnerFormSchema({ ...SAVED, isForeign: true }, true);
+
+      expect(getMessages({ ...VALUES, isForeign: true, taxCode: ' ' }, foreign)).toEqual({
+        reason: 'partner:reason.required',
+      });
+    });
+
+    it.each<[string, typeof partnerFormSchema, TPartnerFormValues]>([
+      ['another change', inBooks, { ...VALUES, name: 'Công ty CP Giấy', taxCode: ' 0101234567 ' }],
+      [
+        'a tax code still missing',
+        editPartnerFormSchema({ ...SAVED, taxCode: null }, true),
+        VALUES,
+      ],
+      [
+        'the masked numbers of a person left as they came',
+        editPartnerFormSchema(SAVED_INDIVIDUAL, true),
+        MASKED_INDIVIDUAL,
+      ],
+      [
+        'a partner no entry in the books names',
+        editPartnerFormSchema(SAVED, false),
+        { ...VALUES, isForeign: true },
+      ],
+    ])('is neither asked for nor sent for %s', (_edit, schemaOfEdit, values) => {
+      expect(schemaOfEdit.parse(values)).not.toHaveProperty('reason');
+      // Typed for a change taken back since.
+      expect(schemaOfEdit.parse({ ...values, reason: 'Sửa lại' })).not.toHaveProperty('reason');
+    });
+
+    it('takes 1.000 characters, not 1.001 (QT-38)', () => {
+      const longest = 'ệ'.repeat(PARTNER_UPDATE_REASON_MAX_LENGTH);
+      const change = { ...VALUES, isForeign: true };
+
+      expect(inBooks.parse({ ...change, reason: longest }).reason).toBe(longest);
+      expect(getMessages({ ...change, reason: `${longest}ệ` }, inBooks)).toEqual({
+        reason: 'partner:form.error.tooLong',
+      });
+    });
   });
 });

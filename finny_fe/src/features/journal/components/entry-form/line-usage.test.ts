@@ -5,6 +5,7 @@ import {
   dropStrayProject,
   getDueDateOfPartner,
   getLineUsage,
+  getShownBoxes,
   isAskedFor,
   keepUsedBoxes,
 } from './line-usage';
@@ -56,6 +57,20 @@ describe('getLineUsage', () => {
     expect(getLineUsage(makeAccount({ code: '635', requiresExpenseItem: false }))).toMatchObject({
       expenseItem: false,
     });
+  });
+});
+
+describe('getShownBoxes', () => {
+  it('is what the account uses, and nothing for one that takes no line any more', () => {
+    expect(getShownBoxes(PAYABLE, PAYABLE)).toEqual(getLineUsage(PAYABLE));
+    expect(Object.values(getShownBoxes(PAYABLE, undefined))).not.toContain(true);
+  });
+
+  it('is the partner alone before the row has an account, and does not ask for one', () => {
+    const boxes = getShownBoxes(null, undefined);
+
+    expect(Object.entries(boxes).filter(([, isShown]) => isShown)).toEqual([['partner', true]]);
+    expect(isAskedFor('partner', undefined)).toBe(false);
   });
 });
 

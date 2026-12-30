@@ -12,16 +12,14 @@ import { showOnScreen } from './show-on-screen';
 import type { useFormLeave } from '@/lib';
 
 import type { TPartnerFormApi } from '../use-partner-form';
-import type { IPartnerNumberReveal } from '../use-partner-number-reveal';
+import type { IPartnerFormEditing } from './partner-form-fields';
 
 interface IPartnerFormProps {
   form: TPartnerFormApi;
-  /** The code of a saved partner changes only through an approved code change (design 4.10). */
-  isCodeLocked?: boolean;
-  /** "Hiện" of the saved partner the form was filled from (QT-34 c). */
-  reveal?: IPartnerNumberReveal;
+  /** Left out for a new partner. */
+  editing?: IPartnerFormEditing;
   isSaving: boolean;
-  /** Translated reason the last save failed, when no field explains it. */
+  /** Translated reason the last save failed, when no field explains it. May hold several lines. */
   errorText?: string;
   /** "Hủy", which asks first once something was typed (MSG-CHUNG-37). */
   leaving: Pick<ReturnType<typeof useFormLeave>, 'requestClose' | 'question'>;
@@ -32,8 +30,7 @@ interface IPartnerFormProps {
 /** Card "Thông tin đối tác" of design 4.2, for a new partner and for one being edited. */
 export const PartnerForm = ({
   form,
-  isCodeLocked = false,
-  reveal,
+  editing,
   isSaving,
   errorText,
   leaving,
@@ -54,11 +51,16 @@ export const PartnerForm = ({
         <PartnerSectionCard note={t('form.requiredNote')} title={t('form.cardTitle')}>
           {/* The button that failed sits below the card: the reason is brought into view. */}
           {errorText ? (
-            <Callout ref={showOnScreen} title={t('form.saveFailed')} tone="destructive">
+            <Callout
+              ref={showOnScreen}
+              className={styles.refusal}
+              title={t('form.saveFailed')}
+              tone="destructive"
+            >
               {errorText}
             </Callout>
           ) : null}
-          <PartnerFormFields form={form} isCodeLocked={isCodeLocked} reveal={reveal} />
+          <PartnerFormFields editing={editing} form={form} />
           <div className={styles.actions}>
             <Button
               disabled={isSaving}

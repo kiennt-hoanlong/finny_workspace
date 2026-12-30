@@ -1,4 +1,5 @@
 import {
+  changesPartnerIdentity,
   ECompanyStatus,
   EApiErrorCode,
   EAuditAction,
@@ -20,6 +21,7 @@ import {
   IPartnerSaveMergeSuggestion,
   normalizePartnerNameKey,
   PARTNER_EXPORT_MAX_ROWS,
+  PARTNER_UPDATE_REASON_MAX_LENGTH,
   partnerTaxCodeProblem,
   TPartnerExportQuery,
 } from '@finny/shared';
@@ -27,6 +29,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PaginatedResult } from '../../common/dto/paginated-result';
 import { AppException } from '../../common/exceptions/app.exception';
+import { requireText } from '../../common/exceptions/fields-rejected';
 import { IAuditContext } from '../../common/interfaces/audit-context.interface';
 import { IAuthUser } from '../../common/interfaces/auth-user.interface';
 import { vietnamDayEnd, vietnamDayStart } from '../../common/jobs/daily-time';
@@ -38,6 +41,7 @@ import { AddPartnerAliasDto } from './dto/add-partner-alias.dto';
 import { CreatePartnerDto } from './dto/create-partner.dto';
 import { PartnerExportQueryDto, PartnerQueryDto } from './dto/partner-query.dto';
 import { RemovePartnerAliasDto } from './dto/remove-partner-alias.dto';
+import { RemovePartnerOldCodeDto } from './dto/remove-partner-old-code.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
 import { PartnerAccessService } from './partner-access.service';
 import {
@@ -47,12 +51,15 @@ import {
   partnerAuditEntry,
   toSettingAuditValues,
 } from './partner-audit.service';
+import { findDroppedRole } from './partner-balance.rules';
+import { PartnerBalancesService } from './partner-balances.service';
 import { PARTNER_BANK_ACCOUNT_ORDER } from './partner-bank-account.view';
 import {
   CODE_CHANGE_NOTICE_SELECT,
   PartnerCodeChangeNoticesService,
 } from './partner-code-change-notices.service';
 import { isPartnerCodeTaken, nextPartnerAutoCode } from './partner-codes';
+import { composeOldCodes, OLD_CODE_SOURCES_SELECT } from './partner-details.rules';
 import { PartnerDuplicateHintsService } from './partner-duplicate-hints.service';
 import { PartnerDuplicateScanService } from './partner-duplicate-scan.service';
 import {
@@ -60,10 +67,10 @@ import {
   partnerAliasKeptError,
   partnerCodeTakenError,
   partnerHasEntriesError,
-  partnerIdentityLockedError,
   partnerInactiveError,
   partnerInConfirmedMergeError,
   partnerIsProjectCustomerError,
+  partnerOldCodeKeptError,
 } from './partner-errors';
 import { carriesName } from './partner-match.rules';
 import { isAlreadySaved, isLeftOut } from './partner-repeats';
@@ -260,9 +267,9 @@ const assertHasRole = ({ isCustomer, isSupplier }: IPartnerRuleFields): void => 
   }
 };
 
-/** QT-04: the tax code its kind and country need. */
-const assertTaxCode = (partner: IPartnerRuleFields): void => {
-  const problem = partnerTaxCodeProblem(partner);
+/** QT-04: the tax code its kind and country need, unless it `mayBeMissing` still (QT-04 a). */
+const assertTaxCode = (partner: IPartnerRuleFields, mayBeMissing: boolean): void => {
+  const problem = partnerTaxCodeProblem({ ...partner, mayBeMissing });
   if (problem === EPartnerTaxCodeProblem.Required) {
     throw new AppException(
       HttpStatus.BAD_REQUEST,
@@ -319,7 +326,7 @@ export const insertPartner = async (
     isSupplier: fields.isSupplier ?? false,
   };
   assertHasRole(rules);
-  assertTaxCode(rules);
+  assertTaxCode(rules, source === EPartnerSource.Excel);
   if (fields.internalCompanyId) {
     await assertCompanyTakesPartners(tx, fields.internalCompanyId);
   }
@@ -374,6 +381,7 @@ export class PartnersService {
     private readonly search: PartnerSearchService,
     private readonly entries: PartnerEntriesService,
     private readonly versions: PartnerVersionsService,
+    private readonly balances: PartnerBalancesService,
     private readonly projectCustomers: ProjectCustomersService,
   ) {}
 
@@ -623,7 +631,7 @@ export class PartnersService {
 
   private async write(
     id: string,
-    { groupIds, expectedUpdatedAt, ...fields }: UpdatePartnerDto,
+    { groupIds, expectedUpdatedAt, reason, ...fields }: UpdatePartnerDto,
     actorId: string,
     context: IAuditContext,
   ): Promise<IPartnerView> {
@@ -668,15 +676,16 @@ export class PartnersService {
           assertHasRole(next);
         }
         if ([fields.kind, fields.isForeign, fields.taxCode].some((value) => value !== undefined)) {
-          assertTaxCode(next);
+          assertTaxCode(next, current.taxCode === null);
         }
-        // QT-26 a: a tax code still missing can be added.
-        const changesIdentity =
-          next.kind !== current.kind ||
-          next.isForeign !== current.isForeign ||
-          (current.taxCode !== null && next.taxCode !== current.taxCode);
-        if (changesIdentity && (await this.entries.hasPostedEntry(tx, id))) {
-          throw partnerIdentityLockedError();
+        // UC 4.2 S3a: the books know the partner by these, so the log keeps why they change (QT-26 a).
+        const reasonLogged =
+          changesPartnerIdentity(current, next) && (await this.entries.hasPostedEntry(tx, id))
+            ? requireText('reason', reason, PARTNER_UPDATE_REASON_MAX_LENGTH)
+            : undefined;
+        const droppedRole = findDroppedRole(current, next);
+        if (droppedRole !== null) {
+          await this.balances.assertRoleFree(tx, id, droppedRole, actorId);
         }
         const { internalCompanyId } = fields;
         if (internalCompanyId && internalCompanyId !== current.internalCompanyId) {
@@ -699,7 +708,7 @@ export class PartnersService {
           },
           select: PARTNER_VIEW_SELECT,
         });
-        await this.audit.partnerChanged(tx, context, id, before);
+        await this.audit.partnerChanged(tx, context, id, before, reasonLogged);
         return toPartnerView(partner);
       });
     } catch (error) {
@@ -814,6 +823,57 @@ export class PartnersService {
         before: { partnerId: id, name: alias.name },
         after: null,
       });
+      return toPartnerView(view);
+    });
+  }
+
+  /**
+   * UC 4.3 step 7: an old code taken off, for the Update cell, which the controller checks. Only the
+   * code of an Excel row, kept by a "Dùng đối tác này" chosen by mistake: no partner ever carried it,
+   * so a new one may have it from then on (QT-01). Answers with the partner, also when the caller
+   * sends it again.
+   */
+  async removeOldCode(
+    id: string,
+    { code }: RemovePartnerOldCodeDto,
+    actorId: string,
+    context: IAuditContext,
+  ): Promise<IPartnerView> {
+    return this.prisma.serializable(async (tx) => {
+      const partner = await tx.partner.findUnique({
+        where: { id, ...LIVE_PARTNER },
+        select: { ...OLD_CODE_SOURCES_SELECT, status: true },
+      });
+      if (!partner) {
+        return this.versions.refuseMissingPartner(tx, id, context);
+      }
+      if (partner.status === EPartnerStatus.Merged) {
+        throw await this.versions.mergedPartnerError(tx, id);
+      }
+      const oldCode = composeOldCodes(partner).find((one) => one.code === code);
+      if (!oldCode) {
+        await this.versions.assertOldCodeRemovedByCaller(tx, id, code, context);
+        return toPartnerView(
+          await tx.partner.findUniqueOrThrow({ where: { id }, select: PARTNER_VIEW_SELECT }),
+        );
+      }
+      if (oldCode.codeChangeId !== null || oldCode.mergedPartner !== null) {
+        throw partnerOldCodeKeptError(code);
+      }
+      await tx.partnerImportedCode.update({ where: { code }, data: { removedAt: new Date() } });
+      const view = await tx.partner.update({
+        where: { id },
+        data: { updatedById: actorId },
+        select: PARTNER_VIEW_SELECT,
+      });
+      await this.audit.record(
+        tx,
+        context,
+        partnerAuditEntry(EAuditAction.Update, EAuditObjectType.Partner, id, {
+          before: { oldCode: code },
+          after: { oldCode: null },
+        }),
+      );
       return toPartnerView(view);
     });
   }

@@ -32,6 +32,14 @@ const isOffered = (account: IAccountView, filter: IAccountListFilter): boolean =
   (filter.isPostable === undefined || account.isPostable === filter.isPostable) &&
   (filter.postingLocked === undefined || account.postingLocked === filter.postingLocked);
 
+/** The account of the chart a lookup would offer; `undefined` for one it does not. */
+export const findOffered = (
+  chart: IAccountView[],
+  filter: IAccountListFilter,
+  id: string | null | undefined,
+): IAccountView | undefined =>
+  chart.find((account) => account.id === id && isOffered(account, filter));
+
 /**
  * The accounts a lookup offers, read once for every picker and every cell under the same filter.
  * The chart is short enough to come whole: the lookup searches it as the user types.

@@ -28,6 +28,7 @@ import { findDraftIssues, sortJournalIssues } from './journal-issue.rules';
 import { findTextIssues } from './journal-issue.text.rules';
 import { IJournalLineContext, ILineRate, normalizeLine } from './journal-line.rules';
 import { JournalNumberingService } from './journal-numbering.service';
+import { JournalRestatementService } from './journal-restatement.service';
 import { isAttachmentRequired } from './ledger-catalog.rules';
 import {
   ILineReferences,
@@ -71,6 +72,8 @@ export interface IPrepareOptions {
   saved?: ISavedReferences;
   /** What the saved entry had its dong filled in at. */
   savedBookRates?: ISavedBookRates;
+  /** Of an entry in the books: the partners on its lines (`INumberAsker`). */
+  postedPartnerIds?: readonly string[];
   /**
    * Saving: the periods to hold FOR SHARE with the one of the posting date, oldest first (the
    * period the draft was saved in, when its date changes). `null` checks without a lock.
@@ -90,6 +93,7 @@ export class JournalEntryCheckService {
     private readonly catalog: LedgerCatalogService,
     private readonly numbering: JournalNumberingService,
     private readonly bookRates: JournalBookRateService,
+    private readonly restatement: JournalRestatementService,
   ) {}
 
   async prepare(
@@ -289,7 +293,12 @@ export class JournalEntryCheckService {
     });
     const numberIssues = await this.findDocumentNumberIssues(tx, companyId, header, options, facts);
     return sortJournalIssues(
-      mergeDocumentInfoIssues([...draftIssues, ...findTextIssues(header), ...numberIssues]),
+      mergeDocumentInfoIssues([
+        ...draftIssues,
+        ...findTextIssues(header),
+        ...(await this.restatement.findIssues(tx, companyId, header, facts.accounts)),
+        ...numberIssues,
+      ]),
     );
   }
 
@@ -322,6 +331,8 @@ export class JournalEntryCheckService {
       documentDate,
       documentNumber:
         header.documentNumberSource === EDocumentNumberSource.Manual ? header.documentNumber : null,
+      partnerIds: uniqueIds(header.lines.map(({ partnerId }) => partnerId)),
+      postedPartnerIds: options.postedPartnerIds,
       lookup,
       posting: false,
     });

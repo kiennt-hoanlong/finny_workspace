@@ -6,14 +6,20 @@ import {
   EJournalEntryStatus,
   EJournalIssueCode,
   EJournalIssueSeverity,
-  EPartnerStatus,
+  EPartnerHistoryField,
+  EPartnerKind,
+  EPartnerRole,
+  EPartnerRoleHold,
   EPermissionAction,
   IJournalEntry,
   IJournalEntryLineInput,
-  IPartner,
+  IPartnerRoleHold,
+  ISavedPartnerBankAccount,
+  PARTNER_UPDATE_REASON_MAX_LENGTH,
 } from '@finny/shared';
-import { Account, CompanyRole } from '@prisma/client';
-import { createCompany, ICompanyActor, registerAt } from './support/actors';
+import { Account, CompanyRole, Partner } from '@prisma/client';
+import { toDateColumn } from '../src/database/date-column';
+import { createCompany, grantRole, ICompanyActor, registerAt } from './support/actors';
 import { IReply } from './support/api';
 import { ITestApp, startApp } from './support/app';
 import { resetDatabase } from './support/database';
@@ -33,14 +39,21 @@ import {
   storeEvidence,
 } from './support/journal-books';
 import { issuesRefusalSchema, savedJournalEntrySchema } from './support/journal-schemas';
+import { runInOrder } from './support/overlap';
 import { allowPartnerDirectory } from './support/partners';
 import { addHolder, readNotices } from './support/reconciliation';
 import {
   createPartnerMergeSuggestionResultSchema,
+  fieldsRejectedSchema,
   mentionsSchema,
   partnerCompanyBalanceSchema,
+  partnerHistoryPageSchema,
   partnerMergeSuggestionSchema,
+  partnerRoleInUseSchema,
   partnerSchema,
+  partnerUsageSchema,
+  savedPartnerBankAccountSchema,
+  savedPartnerSchema,
 } from './support/schemas';
 
 const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
@@ -48,13 +61,10 @@ const { View, Create, Update, Delete, Post, AmendPosted } = EPermissionAction;
 /** The figures of a company where the viewer is no accountant (QT-11.1 b). */
 const HIDDEN = { receivable: null, payable: null, unpostedVoucherCount: null };
 
-const mentionsCode = (body: unknown): unknown =>
-  typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
-
 /**
  * The rules of FIN-03 that ask FIN-13 which entries name a partner: deleting (QT-12 a), merging
  * (QT-13.3 a, QT-13.7 c), what is open at each company (QT-11.1), the identity of a partner in the
- * books (QT-26 a) and its bank accounts (QT-27.3).
+ * books (QT-26 a), the roles something is open under (QT-26 e) and its bank accounts (QT-27.3).
  */
 describe('Partners and the entries that name them (e2e)', () => {
   let app: ITestApp;
@@ -69,9 +79,10 @@ describe('Partners and the entries that name them (e2e)', () => {
     lines: IJournalEntryLineInput[],
     post: boolean,
     postingDate?: string,
+    by = api,
   ): Promise<IJournalEntry> => {
     const over = postingDate === undefined ? {} : { postingDate };
-    const reply = await api.create({ ...entryOf(books, lines, over), post });
+    const reply = await by.create({ ...entryOf(books, lines, over), post });
     expect(reply.status).toBe(201);
     const saved = savedJournalEntrySchema.parse(reply.data);
     expect(saved.postResult?.posted ?? false).toBe(post);
@@ -592,74 +603,429 @@ describe('Partners and the entries that name them (e2e)', () => {
   });
 
   describe('the identity of a partner in the books (QT-26 a)', () => {
-    const TAX_CODE = '0101234567';
-    const OTHER_TAX_CODE = '0101234568';
+    const WRONG_TAX_CODE = '0102468136';
+    const TAX_CODE = '0102468135';
+    const REASON = 'Sửa mã số thuế nhập sai';
+    const REASON_MISSING = [{ field: 'reason', code: EApiErrorCode.FieldRequired, mentions: [] }];
 
-    it('locks the tax code, the kind and the foreign flag; a missing tax code can be added', async () => {
+    const reasonErrors = (reply: IReply) => {
+      expect(reply.status).toBe(400);
+      return fieldsRejectedSchema.parse(reply.body).fieldErrors;
+    };
+
+    const isInBooks = async (partner: { id: string }): Promise<boolean> => {
+      const reply = await app.api.get(`/partners/${partner.id}/usage`, as());
+      expect(reply.status).toBe(200);
+      return partnerUsageSchema.parse(reply.data).hasPostedEntry;
+    };
+
+    /** What the log says of the edits of a partner, in order. */
+    const editsOf = ({ id }: { id: string }) =>
+      app.prisma.auditLog.findMany({
+        where: {
+          objectType: EAuditObjectType.Partner,
+          objectId: id,
+          action: EAuditAction.Update,
+        },
+        orderBy: { seq: 'asc' },
+        select: { before: true, after: true },
+      });
+
+    it('asks why the tax code, the kind or the foreign flag changes, and logs it (nghiệm thu 4.2 dòng 7)', async () => {
       const { songHong } = books.partners;
-      await save(consultingLines(books), false);
-      // A draft is not in the books.
-      expect((await patchPartner(songHong.id, { isForeign: true })).status).toBe(200);
+      expect((await patchPartner(songHong.id, { taxCode: WRONG_TAX_CODE })).status).toBe(200);
+      const posted = await save(consultingLines(books), true);
+      const entry = (await api.read(posted.id)).data;
+
+      const refused = [
+        await patchPartner(songHong.id, { taxCode: TAX_CODE }),
+        await patchPartner(songHong.id, { taxCode: TAX_CODE, reason: '   ' }),
+        await patchPartner(songHong.id, { taxCode: TAX_CODE, reason: null }),
+        await patchPartner(songHong.id, { kind: EPartnerKind.Individual }),
+        await patchPartner(songHong.id, { isForeign: true }),
+        await patchPartner(songHong.id, { isForeign: true, taxCode: null }),
+      ];
+
+      expect(refused.map(reasonErrors)).toEqual(refused.map(() => REASON_MISSING));
+      const read = await app.api.get(`/partners/${songHong.id}`, as());
+      expect(partnerSchema.parse(read.data)).toMatchObject({
+        taxCode: WRONG_TAX_CODE,
+        kind: EPartnerKind.Organization,
+        isForeign: false,
+      });
+
+      const saved = await patchPartner(songHong.id, { taxCode: TAX_CODE, reason: ` ${REASON} ` });
+
+      expect(saved.status).toBe(200);
+      expect(savedPartnerSchema.parse(saved.data).taxCode).toBe(TAX_CODE);
+      const [, ...edits] = await editsOf(songHong);
+      expect(edits).toEqual([
+        { before: { taxCode: WRONG_TAX_CODE }, after: { taxCode: TAX_CODE, reason: REASON } },
+      ]);
+      // "Mã số thuế: 0102468136 thành 0102468135": the history shows the values, not the reason.
+      const history = await app.api.get(`/partners/${songHong.id}/history`, as());
+      expect(partnerHistoryPageSchema.parse(history.body).data[0]?.changes).toEqual([
+        { field: EPartnerHistoryField.TaxCode, before: WRONG_TAX_CODE, after: TAX_CODE },
+      ]);
+      // The entry made before stays as it was.
+      expect((await api.read(posted.id)).data).toEqual(entry);
+    });
+
+    it('asks nothing to add a missing tax code, to change another field, or of a save sent again', async () => {
+      const { songHong } = books.partners;
       await save(consultingLines(books), true);
 
-      expect((await patchPartner(songHong.id, { taxCode: TAX_CODE })).status).toBe(200);
-      const refused = await Promise.all([
-        patchPartner(songHong.id, { taxCode: OTHER_TAX_CODE }),
-        patchPartner(songHong.id, { taxCode: null }),
-        patchPartner(songHong.id, { isForeign: false }),
+      const added = await patchPartner(songHong.id, { taxCode: WRONG_TAX_CODE });
+      const moved = await patchPartner(songHong.id, {
+        address: '12 Tràng Tiền, Hà Nội',
+        taxCode: WRONG_TAX_CODE,
+        kind: EPartnerKind.Organization,
+        isForeign: false,
+        reason: 'Không cần lý do',
+      });
+      const corrected = await patchPartner(songHong.id, { taxCode: TAX_CODE, reason: REASON });
+      const sentAgain = await patchPartner(songHong.id, { taxCode: TAX_CODE });
+
+      expect([added, moved, corrected, sentAgain].map(({ status }) => status)).toEqual(
+        Array(4).fill(200),
+      );
+      // A reason nothing asked for is not kept.
+      await expect(editsOf(songHong)).resolves.toEqual([
+        { before: { taxCode: null }, after: { taxCode: WRONG_TAX_CODE } },
+        { before: { address: null }, after: { address: '12 Tràng Tiền, Hà Nội' } },
+        { before: { taxCode: WRONG_TAX_CODE }, after: { taxCode: TAX_CODE, reason: REASON } },
       ]);
-      const renamed = await patchPartner(songHong.id, {
-        name: 'Công ty CP Sông Hồng',
-        taxCode: TAX_CODE,
-        isForeign: true,
+    });
+
+    it("logs why a person's tax code changes, with neither number in full (QT-34 a)", async () => {
+      const { songHong } = books.partners;
+      const citizenId = '001085012345';
+      const person = { kind: EPartnerKind.Individual, taxCode: WRONG_TAX_CODE };
+      expect((await patchPartner(songHong.id, person)).status).toBe(200);
+      await save(consultingLines(books), true);
+
+      const refused = await patchPartner(songHong.id, { taxCode: citizenId });
+      const saved = await patchPartner(songHong.id, { taxCode: citizenId, reason: REASON });
+
+      expect(reasonErrors(refused)).toEqual(REASON_MISSING);
+      expect(saved.status).toBe(200);
+      const edit = (await editsOf(songHong)).at(-1);
+      expect(edit?.after).toMatchObject({ reason: REASON });
+      const history = await app.api.get(`/partners/${songHong.id}/history`, as());
+      expect(partnerHistoryPageSchema.parse(history.body).data[0]?.changes).toEqual([
+        { field: EPartnerHistoryField.TaxCode, before: '******8136', after: '********2345' },
+      ]);
+      for (const number of [WRONG_TAX_CODE, citizenId]) {
+        expect(JSON.stringify(edit)).not.toContain(number);
+      }
+    });
+
+    it('counts what is posted only, and what a partner merged into it left in the books', async () => {
+      const { minhAn, songHong } = books.partners;
+      await expect(isInBooks(songHong)).resolves.toBe(false);
+      await save(consultingLines(books), false);
+      await expect(isInBooks(songHong)).resolves.toBe(false);
+      expect((await patchPartner(songHong.id, { isForeign: true })).status).toBe(200);
+      await save(paymentLines(books), true);
+
+      await merge(songHong, minhAn);
+
+      await expect(isInBooks(songHong)).resolves.toBe(true);
+      expect(reasonErrors(await patchPartner(songHong.id, { isForeign: false }))).toEqual(
+        REASON_MISSING,
+      );
+    });
+
+    it('takes a reason of 1.000 characters, not of 1.001 (QT-38)', async () => {
+      const { songHong } = books.partners;
+      await save(consultingLines(books), true);
+      // Three bytes each: the limit counts characters.
+      const longest = 'ệ'.repeat(PARTNER_UPDATE_REASON_MAX_LENGTH);
+
+      const refused = await patchPartner(songHong.id, { isForeign: true, reason: `${longest}ệ` });
+      const saved = await patchPartner(songHong.id, { isForeign: true, reason: longest });
+
+      expect(reasonErrors(refused)).toEqual([
+        { field: 'reason', code: EApiErrorCode.FieldTooLong, mentions: ['1000'] },
+      ]);
+      expect(saved.status).toBe(200);
+      await expect(editsOf(songHong)).resolves.toEqual([
+        { before: { isForeign: false }, after: { isForeign: true, reason: longest } },
+      ]);
+    });
+
+    it('answers whether the books name it to who may edit, of a partner that is there', async () => {
+      const viewer = await registerAt(app, books.company, [CompanyRole.MANAGER]);
+      const usageAs = (id: string, by = as()) => app.api.get(`/partners/${id}/usage`, by);
+
+      const refused = await usageAs(books.partners.songHong.id, asActor(viewer));
+      const unknown = await usageAs(randomUUID());
+
+      expect([refused.status, refused.code]).toEqual([403, EApiErrorCode.PermissionDenied]);
+      expect([unknown.status, unknown.code]).toEqual([404, EApiErrorCode.NotFound]);
+    });
+  });
+
+  describe('the roles something is still open under (QT-26 e)', () => {
+    const { Balance, Advance, Open, Elsewhere } = EPartnerRoleHold;
+    const { Customer, Supplier } = EPartnerRole;
+    let receivable: Account;
+    /** DT00150, a customer and a supplier. */
+    let partner: Partner;
+
+    const addReceivable = (code: string, over: Partial<Account> = {}): Promise<Account> =>
+      app.prisma.account.create({
+        data: {
+          code,
+          name: `Tài khoản ${code}`,
+          level: 1,
+          type: 'ASSET',
+          balanceNature: 'BOTH',
+          tracksPartner: true,
+          dueDateSource: 'PAYMENT_TERM_RECEIVABLE',
+          ...over,
+        },
       });
 
-      expect(refused.map(({ status, body }) => [status, mentionsCode(body)])).toEqual([
-        [409, EApiErrorCode.PartnerIdentityLocked],
-        [409, EApiErrorCode.PartnerIdentityLocked],
-        [409, EApiErrorCode.PartnerIdentityLocked],
-      ]);
-      expect(renamed.status).toBe(200);
-      const partner: IPartner = partnerSchema.parse(
-        (await app.api.get(`/partners/${songHong.id}`, as())).data,
-      );
-      expect(partner).toMatchObject({
-        name: 'Công ty CP Sông Hồng',
-        taxCode: TAX_CODE,
-        isForeign: true,
-        status: EPartnerStatus.Active,
+    /** Another company with January 2027 on the accounts of the books, and its accountant. */
+    const openBooksOf = async (name: string) => {
+      const company = await createCompany(app, { name: `Công ty CP ${name}`, shortName: name });
+      const days = { startDate: toDateColumn('2027-01-01') };
+      const year = await app.prisma.fiscalYear.create({
+        data: {
+          companyId: company.id,
+          year: 2027,
+          ...days,
+          endDate: toDateColumn('2027-12-31'),
+        },
       });
+      await app.prisma.accountingPeriod.create({
+        data: {
+          companyId: company.id,
+          fiscalYearId: year.id,
+          number: 1,
+          ...days,
+          endDate: toDateColumn('2027-01-31'),
+        },
+      });
+      const accountant = await registerClerk(app, company, CompanyRole.CHIEF_ACCOUNTANT, [
+        View,
+        Create,
+        Post,
+      ]);
+      await app.prisma.company.update({
+        where: { id: company.id },
+        data: { chiefAccountantId: accountant.userId },
+      });
+      return { company, api: journalApi(app.api, accountant) };
+    };
+
+    /** Nợ 131 / Có 6427. */
+    const sellTo = ({ id: partnerId }: Partner, amount: number, on = receivable) => [
+      lineOf(on, { debit: amount }, { partnerId }),
+      lineOf(books.accounts.expense, { credit: amount }),
+    ];
+    /** Nợ 6427 / Có 131. */
+    const collectFrom = ({ id: partnerId }: Partner, amount: number, on = receivable) => [
+      lineOf(books.accounts.expense, { debit: amount }),
+      lineOf(on, { credit: amount }, { partnerId }),
+    ];
+
+    const drop = (role: EPartnerRole, { id }: Partner = partner): Promise<IReply> =>
+      patchPartner(id, role === Customer ? { isCustomer: false } : { isSupplier: false });
+
+    /** What a refusal says is open. */
+    const holdsOf = (reply: IReply): IPartnerRoleHold[] => {
+      expect(reply.status).toBe(409);
+      return partnerRoleInUseSchema.parse(reply.body).details;
+    };
+
+    const rolesOf = ({ id }: Partner) =>
+      app.prisma.partner.findUniqueOrThrow({
+        where: { id },
+        select: { isCustomer: true, isSupplier: true },
+      });
+
+    beforeEach(async () => {
+      receivable = await addReceivable('131');
+      await app.prisma.account.update({
+        where: { id: books.accounts.payable.id },
+        data: { dueDateSource: 'PAYMENT_TERM_PAYABLE' },
+      });
+      await app.prisma.company.update({
+        where: { id: books.company.id },
+        data: { shortName: 'Hoàn Long' },
+      });
+      partner = await app.prisma.partner.update({
+        where: { id: books.partners.songHong.id },
+        data: { isCustomer: true },
+      });
+    });
+
+    it('keeps "Khách hàng" while a customer owes at any company, and says which (nghiệm thu 4.2 dòng 9)', async () => {
+      const mindra = await openBooksOf('Mindra');
+      await grantRole(app, clerk.userId, mindra.company.id, CompanyRole.CHIEF_ACCOUNTANT);
+      await save(sellTo(partner, 12_000_000), true, undefined, mindra.api);
+
+      const refused = await drop(Customer);
+
+      expect(holdsOf(refused)).toEqual([
+        { code: Balance, role: Customer, companyName: 'Mindra', amount: 12_000_000 },
+      ]);
+      await expect(rolesOf(partner)).resolves.toEqual({ isCustomer: true, isSupplier: true });
+      // Nothing is open on 331: that role goes, and comes back.
+      expect((await drop(Supplier)).status).toBe(200);
+      const swapped = await patchPartner(partner.id, { isCustomer: false, isSupplier: true });
+      expect(holdsOf(swapped)).toHaveLength(1);
+
+      await save(collectFrom(partner, 12_000_000), true, undefined, mindra.api);
+
+      expect((await patchPartner(partner.id, { isCustomer: false, isSupplier: true })).status).toBe(
+        200,
+      );
+      await expect(rolesOf(partner)).resolves.toEqual({ isCustomer: false, isSupplier: true });
+    });
+
+    it('says of each company what the role held there may know (QT-11.1 b)', async () => {
+      const mindra = await openBooksOf('Mindra');
+      const songDa = await openBooksOf('Sông Đà');
+      const hongThai = await openBooksOf('Hồng Thái');
+      await grantRole(app, clerk.userId, songDa.company.id, CompanyRole.MANAGER);
+      await save(collectFrom(partner, 5_000_000), true);
+      for (const { api: there } of [mindra, songDa, hongThai]) {
+        await save(sellTo(partner, 12_000_000), true, undefined, there);
+      }
+
+      expect(holdsOf(await drop(Customer))).toEqual([
+        { code: Advance, role: Customer, companyName: 'Hoàn Long', amount: 5_000_000 },
+        { code: Open, role: Customer, companyName: 'Sông Đà', amount: null },
+        { code: Elsewhere, role: Customer, companyName: null, amount: null },
+      ]);
+    });
+
+    it('keeps "Nhà cung cấp" the same way: owed to the supplier, then only paid in advance', async () => {
+      await save(consultingLines(books), true);
+      expect(holdsOf(await drop(Supplier))).toEqual([
+        { code: Balance, role: Supplier, companyName: 'Hoàn Long', amount: 33_000_000 },
+      ]);
+
+      const payAll = [
+        lineOf(books.accounts.payable, { debit: 38_000_000 }, { partnerId: partner.id }),
+        lineOf(books.accounts.expense, { credit: 38_000_000 }),
+      ];
+      await save(payAll, true);
+
+      expect(holdsOf(await drop(Supplier))).toEqual([
+        { code: Advance, role: Supplier, companyName: 'Hoàn Long', amount: 5_000_000 },
+      ]);
+      expect((await drop(Customer)).status).toBe(200);
+    });
+
+    it('counts a draft on the accounts of the role, without a figure', async () => {
+      const draft = await save(
+        [
+          lineOf(books.accounts.payable, { debit: 4_000_000 }, { partnerId: partner.id }),
+          lineOf(books.accounts.expense, { credit: 4_000_000 }),
+        ],
+        false,
+      );
+
+      expect(holdsOf(await drop(Supplier))).toEqual([
+        { code: Open, role: Supplier, companyName: 'Hoàn Long', amount: null },
+      ]);
+      // It names the partner on 331 only: "Khách hàng" goes, and comes back.
+      expect((await drop(Customer)).status).toBe(200);
+      expect((await patchPartner(partner.id, { isCustomer: true })).status).toBe(200);
+      expect((await api.remove(draft.id, draft.version)).status).toBe(204);
+      expect((await drop(Supplier)).status).toBe(200);
+    });
+
+    it('adds up each side over the accounts of the role, and looks at no other account', async () => {
+      const detail = await addReceivable('1311');
+      // Kept by partner, but not an account "Khách hàng" is picked for.
+      const other = await addReceivable('1388', { dueDateSource: null });
+      await save(sellTo(partner, 7_000_000, other), true);
+      expect((await drop(Customer)).status).toBe(200);
+      expect((await patchPartner(partner.id, { isCustomer: true })).status).toBe(200);
+
+      await save(sellTo(partner, 12_000_000), true);
+      await save(sellTo(partner, 3_000_000, detail), true);
+      expect(holdsOf(await drop(Customer))).toMatchObject([{ amount: 15_000_000 }]);
+
+      // 131 stands on the credit side now: what 1311 still holds is not set off against it.
+      await save(collectFrom(partner, 20_000_000), true, '2027-02-05');
+      expect(holdsOf(await drop(Customer))).toMatchObject([{ code: Balance, amount: 3_000_000 }]);
+    });
+
+    it('counts what a partner merged into it left, also when the merge ends beside the edit', async () => {
+      const { minhAn } = books.partners;
+      await save(sellTo(minhAn, 9_000_000), true);
+      const suggestionId = await suggestMerge(minhAn.id, partner.id);
+
+      // The merge has written both partners and waits to close its suggestion. The edit, which read
+      // the books before that, found nothing open and waits for the partner: it has to look again.
+      const [merging, dropping] = await runInOrder(
+        app,
+        (tx) =>
+          tx.$queryRaw`
+            SELECT "id" FROM "partner_merge_suggestions" WHERE "id" = ${suggestionId} FOR UPDATE`,
+        () => confirmMerge(suggestionId, partner, minhAn),
+        () => drop(Customer),
+      );
+
+      expect(merging.status).toBe(200);
+      expect(holdsOf(dropping)).toEqual([
+        { code: Balance, role: Customer, companyName: 'Hoàn Long', amount: 9_000_000 },
+      ]);
+      await expect(rolesOf(partner)).resolves.toEqual({ isCustomer: true, isSupplier: true });
     });
   });
 
   describe('the bank accounts of a partner in the books (QT-27.3)', () => {
-    it('tells every CEO of an account added and of another default one', async () => {
+    it('tells every CEO of an account added and of another default one, and says so in its answer', async () => {
       const { minhAn, songHong } = books.partners;
       await save(consultingLines(books), true);
       const director = await addHolder(app, await createCompany(app), CompanyRole.CEO);
-      const add = async (partnerId: string, accountNo: string): Promise<string> => {
+      const add = async (
+        partnerId: string,
+        accountNo: string,
+      ): Promise<ISavedPartnerBankAccount> => {
         const reply = await app.api.post(`/partners/${partnerId}/bank-accounts`, {
           ...as(),
           body: { bankId: catalogues.bankId, accountNo, accountHolder: 'SONG HONG' },
         });
         expect(reply.status).toBe(201);
-        return (reply.data as { id: string }).id;
+        return savedPartnerBankAccountSchema.parse(reply.data);
+      };
+      const change = async (id: string, body: object): Promise<ISavedPartnerBankAccount> => {
+        const path = `/partners/${songHong.id}/bank-accounts/${id}`;
+        const reply = await app.api.patch(path, { ...as(), body });
+        expect(reply.status).toBe(200);
+        return savedPartnerBankAccountSchema.parse(reply.data);
       };
 
       // No entry in the books names this one.
-      await add(minhAn.id, '0011009990001');
-      await add(songHong.id, '0011004567890');
+      const elsewhere = await add(minhAn.id, '0011009990001');
+      const first = await add(songHong.id, '0011004567890');
       const second = await add(songHong.id, '0011004564999');
-      const defaulted = await app.api.patch(`/partners/${songHong.id}/bank-accounts/${second}`, {
-        ...as(),
-        body: { isDefault: true },
-      });
-      const described = await app.api.patch(`/partners/${songHong.id}/bank-accounts/${second}`, {
-        ...as(),
-        body: { accountHolder: 'CONG TY SONG HONG' },
-      });
+      const answers = [
+        elsewhere,
+        first,
+        second,
+        await change(second.id, { isDefault: true }),
+        // The same press sent again: the same answer, and nobody is told twice.
+        await change(second.id, { isDefault: true }),
+        await change(second.id, { accountHolder: 'CONG TY SONG HONG' }),
+      ];
 
-      expect([defaulted.status, described.status]).toEqual([200, 200]);
+      expect(answers.map(({ hasPostedEntry }) => hasPostedEntry)).toEqual([
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+      ]);
       const texts = (await readNotices(app, director)).map((text) =>
         text.replace(/ ?Người thực hiện: .*$/, ''),
       );
@@ -667,6 +1033,40 @@ describe('Partners and the entries that name them (e2e)', () => {
         'Thêm tài khoản VCB, số cuối 7890 cho DT00150 (Công ty Sông Hồng). ' +
           'Tài khoản mặc định của DT00150 (Công ty Sông Hồng) đổi thành VCB, số cuối 7890.',
         'Thêm tài khoản VCB, số cuối 4999 cho DT00150 (Công ty Sông Hồng).',
+        'Tài khoản mặc định của DT00150 (Công ty Sông Hồng) đổi thành VCB, số cuối 4999.',
+      ]);
+    });
+
+    it('tells them of the account used again that becomes the default, and of no other one used again (QT-07 e, QT-27.3)', async () => {
+      const { songHong } = books.partners;
+      await save(consultingLines(books), true);
+      const change = async (id: string, body: object): Promise<void> => {
+        const path = `/partners/${songHong.id}/bank-accounts/${id}`;
+        expect((await app.api.patch(path, { ...as(), body })).status).toBe(200);
+      };
+      const ids: string[] = [];
+      for (const accountNo of ['0011004567890', '0011004564999']) {
+        const reply = await app.api.post(`/partners/${songHong.id}/bank-accounts`, {
+          ...as(),
+          body: { bankId: catalogues.bankId, accountNo, accountHolder: 'SONG HONG' },
+        });
+        ids.push(savedPartnerBankAccountSchema.parse(reply.data).id);
+      }
+      const [first, second] = ids;
+      if (first === undefined || second === undefined) {
+        throw new Error('The two accounts were not added');
+      }
+      await change(second, { isActive: false });
+      await change(first, { isActive: false });
+      const director = await addHolder(app, await createCompany(app), CompanyRole.CEO);
+
+      await change(second, { isActive: true });
+      await change(first, { isActive: true });
+
+      const texts = (await readNotices(app, director)).map((text) =>
+        text.replace(/ ?Người thực hiện: .*$/, ''),
+      );
+      expect(texts).toEqual([
         'Tài khoản mặc định của DT00150 (Công ty Sông Hồng) đổi thành VCB, số cuối 4999.',
       ]);
     });
