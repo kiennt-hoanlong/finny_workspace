@@ -134,6 +134,8 @@ describe('MisaEntryDetail (UC 4.18 bước 2)', () => {
 
     const cards = screen.getAllByRole('heading', { level: 2 }).map((card) => card.textContent);
     expect(cards).toEqual(['Thông tin chung', 'Các dòng Nợ Có', 'Tệp đính kèm']);
+    // Files are looked at here, and changed on the form of "Sửa" alone.
+    expect(screen.queryByRole('button', { name: /tệp/i })).not.toBeInTheDocument();
   });
 
   it('shows what an edited entry is marked with, and both ways on', async () => {
