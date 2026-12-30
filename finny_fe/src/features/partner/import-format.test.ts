@@ -30,6 +30,7 @@ import {
   formatPartnerImportSuggestions,
   getPartnerImportName,
   hasPartnerImportErrorFile,
+  hasPartnerImportRowsLeft,
 } from './import-format';
 
 import type { IPartnerImportRowReasonDetail, TPartnerImportCells } from '@finny/shared';
@@ -305,6 +306,15 @@ describe('the state of an import', () => {
         false,
       );
     });
+  });
+
+  it('has rows left to look at until each was written, and always once it failed', () => {
+    const whole = { ...partnerImportFixture, errorCount: 0, skippedCount: 0, pendingCount: 0 };
+    expect(hasPartnerImportRowsLeft(whole)).toBe(false);
+    expect(hasPartnerImportRowsLeft({ ...whole, errorCount: 1 })).toBe(true);
+    expect(hasPartnerImportRowsLeft({ ...whole, skippedCount: 1 })).toBe(true);
+    expect(hasPartnerImportRowsLeft({ ...whole, pendingCount: 1 })).toBe(true);
+    expect(hasPartnerImportRowsLeft(partnerImportFailedFixture)).toBe(true);
   });
 
   it('has no error file for a sync run, corrected in the other system', () => {

@@ -25,6 +25,7 @@
 | 21 | Lượt đang chạy vẽ theo design; "Dòng được tự cấp mã" có chuyển trang (TASK-1297, `e0672f43`, `dda45c07`, `2c768d4d`) | H20, H21 | `finny_fe/src/features/partner/components/partner-import-progress.tsx`, `partner-import-run-table.tsx`, `partner-import-run-cards.tsx`, `partner-import-run-summary.tsx`, `partner-import-assigned-list.tsx`, `use-partner-import-runs.ts` |
 | 22 | Giữ tệp đã chọn khi qua lại hai thẻ, hỏi trước khi rời trang (TASK-1297, `770c4e16`) | E18 | `finny_fe/src/features/partner/components/partner-import-tabs.tsx`, `partner-import-runs-tab.tsx`, `use-partner-import-upload.ts` |
 | 23 | Theo BA trả lời ngày 30/12/2026: tệp lỗi đủ số với người đã tải tệp lên và người có ô Sửa; mọi lệnh đọc của trang nhập cần ô Tạo, trước đó chỉ cần ô Xem (TASK-1297, `63524540`, `427f7ee7`; câu hỏi mở 2, 4) | H09, E17, R18 | `finny_be/src/modules/partners/partner-access.service.ts` (`seesImportedNumbers`), `partner-imports.service.ts` (`findErrorRows`), `partner-imports.controller.ts` |
+| 24 | Ẩn ô lọc "Kết quả" và thẻ "Dòng lỗi, bỏ qua, chờ chọn" khi lượt Hoàn tất không còn dòng nào như vậy (Figma v0.5.0 `3466:563650`, L26; TASK-1297). Lượt Không hoàn tất vẫn giữ, vì còn dòng chưa đọc tới | H22 | `finny_fe/src/features/partner/import-format.ts` (`hasPartnerImportRowsLeft`), `components/partner-import-run-result.tsx`, `use-partner-imports.ts` |
 
 ## Quyết định kỹ thuật
 

@@ -86,6 +86,19 @@ export const hasPartnerImportErrorFile = (
   !isPartnerImportRunning(run) &&
   (run.errorCount > 0 || run.status === EPartnerImportStatus.Failed);
 
+/**
+ * Whether the import left rows to look at: in error, skipped or awaiting a choice. One that wrote every
+ * row has none, so neither their list nor its filter shows (Figma 3466:563650). A failed one keeps
+ * both: it counts the rows it read, and never read the others.
+ */
+export const hasPartnerImportRowsLeft = ({
+  status,
+  errorCount,
+  skippedCount,
+  pendingCount,
+}: Pick<IPartnerImport, 'status' | 'errorCount' | 'skippedCount' | 'pendingCount'>): boolean =>
+  status !== EPartnerImportStatus.Completed || errorCount + skippedCount + pendingCount > 0;
+
 /** "6" or "5,3". Rounded up: a file just over the limit does not read as the limit itself. */
 const formatMegabytes = (bytes: number): string =>
   formatVnNumber(Math.ceil(toMegabytes(bytes) * 10) / 10, 1, 0);

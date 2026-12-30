@@ -425,6 +425,40 @@ describe('ImportPartnersPage, tab "Lượt nhập"', () => {
     expect(rows.getAllByRole('row')).toHaveLength(4);
   });
 
+  it('US-03 H22 shows no filter and no list for an import that wrote every row (Figma 3466:563650)', async () => {
+    const whole: IPartnerImport = {
+      ...partnerImportFixture,
+      importedCount: 5,
+      errorCount: 0,
+      skippedCount: 0,
+      pendingCount: 0,
+    };
+    let rowReads = 0;
+    server.use(
+      http.get('*/partner-imports', () =>
+        HttpResponse.json({
+          items: [whole],
+          meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+        }),
+      ),
+      http.get('*/partner-imports/:id', () => HttpResponse.json(whole)),
+      http.get('*/partner-imports/:id/rows', () => {
+        rowReads += 1;
+        return undefined;
+      }),
+    );
+    renderPage('?result=ERROR');
+
+    expect(await screen.findByText('Row 1: Công ty CP In Hoa Sen, new code DT00126')).toBeVisible();
+    expect(readTiles('Import DanhBaDoiTac-MISA.xlsx')).toContainEqual(['Errors', '0']);
+    expect(screen.queryByRole('combobox', { name: /^Result/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Rows with errors, skipped or awaiting choice' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('No rows to review')).not.toBeInTheDocument();
+    expect(rowReads).toBe(0);
+  });
+
   it('asks for the rows of one result only when the filter names one', async () => {
     const results: (string | null)[] = [];
     server.use(

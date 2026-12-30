@@ -5,6 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { isApiError } from '@/lib';
 
 import { createPartnerImport, getPartnerImportErrorRows } from './api';
+import { hasPartnerImportRowsLeft } from './import-format';
 import {
   isPageOfList,
   isPartnerImportRunning,
@@ -113,8 +114,8 @@ const isFinished = (partnerImport: IPartnerImport | undefined): partnerImport is
   partnerImport !== undefined && !isPartnerImportRunning(partnerImport);
 
 /**
- * The rows an import did not write, asked for once it has finished. A page stays shown while
- * another page of the same import and result is read.
+ * The rows an import did not write, asked for once it has finished, if it left any. A page stays
+ * shown while another page of the same import and result is read.
  */
 export const usePartnerImportRowsQuery = (
   partnerImport: IPartnerImport | undefined,
@@ -123,7 +124,7 @@ export const usePartnerImportRowsQuery = (
   const options = partnerImportRowListOptions(partnerImport?.id ?? '', filter);
   return useQuery({
     ...options,
-    enabled: isFinished(partnerImport),
+    enabled: isFinished(partnerImport) && hasPartnerImportRowsLeft(partnerImport),
     placeholderData: keepPageOf(options.queryKey),
   });
 };
