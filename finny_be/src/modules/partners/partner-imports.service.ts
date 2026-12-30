@@ -57,12 +57,12 @@ import {
   IPartnerImportPendingRowView,
   IPartnerImportView,
   loadPartnerImportPendingRowViews,
+  loadPartnerImportRowView,
   PARTNER_IMPORT_PENDING_ROW_SELECT,
   PARTNER_IMPORT_ROW_SELECT,
   PARTNER_IMPORT_SELECT,
   SuggestionReader,
   toImportCells,
-  toPartnerImportRowView,
   toPartnerImportView,
 } from './partner-import.view';
 import { carriesName } from './partner-match.rules';
@@ -274,9 +274,9 @@ export class PartnerImportsService {
       orderBy: ROW_ORDER,
       select: PARTNER_IMPORT_ROW_SELECT,
     });
-    const suggestions = await SuggestionReader.load(this.prisma, rows);
     const masksCells = record.createdById !== viewerId;
-    return rows.map((row) => toPartnerImportRowView(row, suggestions, masksCells));
+    const toView = await loadPartnerImportRowView(this.prisma, rows, masksCells);
+    return rows.map((row) => toView(row));
   }
 
   /** "Dòng chờ chọn": the rows of every import that wait, newest import first. */
@@ -649,8 +649,9 @@ export class PartnerImportsService {
       where: { id },
       select: { ...PARTNER_IMPORT_ROW_SELECT, import: { select: { createdById: true } } },
     });
-    const suggestions = await SuggestionReader.load(this.prisma, [row]);
-    return toPartnerImportRowView(row, suggestions, row.import.createdById !== viewerId);
+    const masksCells = row.import.createdById !== viewerId;
+    const toView = await loadPartnerImportRowView(this.prisma, [row], masksCells);
+    return toView(row);
   }
 
   private async findRowPage(
@@ -668,9 +669,9 @@ export class PartnerImportsService {
       }),
       this.prisma.partnerImportRow.count({ where }),
     ]);
-    const suggestions = await SuggestionReader.load(this.prisma, rows);
+    const toView = await loadPartnerImportRowView(this.prisma, rows, masksCells);
     return new PaginatedResult(
-      rows.map((row) => toPartnerImportRowView(row, suggestions, masksCells)),
+      rows.map((row) => toView(row)),
       total,
       { page, limit },
     );

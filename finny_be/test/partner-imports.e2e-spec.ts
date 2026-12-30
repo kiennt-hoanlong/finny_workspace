@@ -1033,6 +1033,28 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     }
   });
 
+  it('makes one of two different choices pressed at the same moment (FIN-03 mục 6)', async () => {
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      const name = `Minh An ${round}`;
+      const waiting = await pendingRowOf((await runImport([minhAnRow(1, { [Name]: name })])).id);
+
+      const [used, skipped] = await Promise.all([
+        resolve(
+          waiting,
+          { action: EPartnerImportRowAction.UseExisting, partnerId: minhAn.id },
+          accountant,
+        ),
+        resolve(waiting, { action: EPartnerImportRowAction.Skip, reason: 'Dòng trùng' }, clerk),
+      ]);
+
+      expect([used.status, skipped.status].sort()).toEqual([200, 409]);
+      expect([used.code, skipped.code]).toContain(EApiErrorCode.PartnerImportRowDecided);
+      // The partner keeps the name of the row only when the row was used for it (QT-22 b).
+      const { aliases } = partnerSchema.parse((await get(`/partners/${minhAn.id}`)).data);
+      expect(aliases.includes(name)).toBe(used.status === 200);
+    }
+  });
+
   it('answers the same choice sent again as made, once, and only to who made it (FIN-03 mục 6)', async () => {
     const choices = [
       { action: EPartnerImportRowAction.UseExisting, partnerId: minhAn.id },
@@ -1604,6 +1626,69 @@ describe('FIN-03 UC 4.6: importing partners from Excel', () => {
     });
     expect(await numberInFileOf(accountant)).toBe(maskPartnerNumber(accountNo));
     expect(await numberInFileOf(clerk)).toBe(accountNo);
+  });
+
+  it('masks the number of a person in a row of an organization that ended before it was compared (QT-34 a)', async () => {
+    const identityNo = '001090054321';
+    const accountNo = '0021000987654';
+    const inGroups = '0021 0009 87654';
+    await addAccount(
+      await createPartner('NCC-05', 'Nguyễn Văn An', { kind: EPartnerKind.Individual, identityNo }),
+      accountNo,
+    );
+    const done = await runImport([
+      // Skipped: its code is taken.
+      organizationRow(1, { [Code]: minhAn.code, [BankAccountNo]: accountNo }),
+      // In error: an ID number is no tax code of an organization.
+      organizationRow(2, { [TaxCode]: identityNo }),
+      // Imported without its account: the number has spaces.
+      organizationRow(3, {
+        [BankShortName]: 'Techcombank',
+        [BankAccountNo]: inGroups,
+        [BankAccountHolder]: 'CONG TY HANG 3',
+      }),
+    ]);
+    const numbersOf = async (path: string, viewer: ISignedIn) => {
+      const reply = await get(`/partner-imports/${done.id}/${path}`, viewer);
+      return z
+        .array(partnerImportRowSchema)
+        .parse(reply.data)
+        .map(({ rowNumber, cells }) => [rowNumber, cells[TaxCode], cells[BankAccountNo]]);
+    };
+    const inError = [2, maskPartnerNumber(identityNo), undefined];
+
+    expect(await numbersOf('rows', accountant)).toEqual([
+      [1, '0300000001', maskPartnerNumber(accountNo)],
+      inError,
+    ]);
+    expect(await numbersOf('error-rows', accountant)).toEqual([inError]);
+    expect(await numbersOf('account-notes', accountant)).toEqual([
+      [3, '0300000003', maskPartnerNumber(inGroups)],
+    ]);
+    // Who uploaded the file reads what they typed.
+    expect(await numbersOf('rows', clerk)).toEqual([
+      [1, '0300000001', accountNo],
+      [2, identityNo, undefined],
+    ]);
+    expect(await numbersOf('account-notes', clerk)).toEqual([[3, '0300000003', inGroups]]);
+  });
+
+  it('keeps the number of a person masked once they are deleted while the row waits (QT-34 a)', async () => {
+    const accountNo = '0021000987654';
+    const person = await createPartner('NCC-05', 'Nguyễn Văn An', {
+      kind: EPartnerKind.Individual,
+    });
+    await addAccount(person, accountNo);
+    const done = await runImport([organizationRow(1, { [BankAccountNo]: accountNo })]);
+    const cells = { [BankAccountNo]: maskPartnerNumber(accountNo) };
+    expect(await tabRowsOf(done.id)).toMatchObject([
+      { cells, suggestions: [{ partner: { id: person.id } }] },
+    ]);
+
+    // Its account goes with it: the directory no longer has the number.
+    await deletePartner(person);
+
+    expect(await tabRowsOf(done.id)).toMatchObject([{ cells, suggestions: [] }]);
   });
 
   it('masks the numbers of a row that says neither kind, as those of a person (QT-34 a)', async () => {

@@ -272,10 +272,11 @@ export const partnerBankAccountSchema = z.strictObject({
   foreignBank: z
     .strictObject({ name: z.string().min(1), swiftCode: z.string().regex(SWIFT_CODE_PATTERN) })
     .nullable(),
-  // The account of a person comes back masked but for its last 4 characters (QT-34 a).
+  // The account of a person comes back masked but for its last 4 characters, and whole when it has no
+  // more than 4 (QT-34 a, FIN-01 QT-21a a).
   accountNo: z.union([
     z.string().regex(PARTNER_BANK_ACCOUNT_NO_PATTERN),
-    z.string().regex(/^\*{1,30}[A-Z0-9]{4}$/),
+    z.string().regex(/^(\*{1,30}[A-Z0-9]{4}|\*{1,4})$/),
   ]),
   accountHolder: z.string().nullable(),
   branch: z.string().nullable(),

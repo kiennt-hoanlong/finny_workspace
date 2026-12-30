@@ -934,7 +934,7 @@ model Partner {
   source               PartnerSource @default(MANUAL)
   /// UC 4.8: set when the partner was deleted. The row stays only to hold its code and its old
   /// codes, which are never given again (QT-12 d); its contact details are cleared, and nothing
-  /// but those code checks reads it.
+  /// but those code checks and the masking of an import row that matched it reads it.
   deletedAt            DateTime?
 
   /// Set when the partner is one of our own companies: what makes a transaction with it an
