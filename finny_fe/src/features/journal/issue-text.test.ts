@@ -1,5 +1,6 @@
 import {
   EApiErrorCode,
+  EEntryImportMarkCode,
   EJournalBlockerCode,
   EJournalIssueCode,
   EJournalIssueSeverity,
@@ -345,6 +346,7 @@ describe('formatJournalIssue', () => {
       currencyCode: 'USD',
       originalEntryNumber: 'BT-2027-00001',
       fiscalYear: 2027,
+      mark: EEntryImportMarkCode.DepartmentUnusable,
     };
     const fieldOf = (code: string): string =>
       code === EJournalIssueCode.EntryReferenceInactive ? 'documentTypeId' : 'partnerId';
@@ -384,6 +386,26 @@ describe('formatJournalIssue', () => {
     ).toBe(
       'Hạng mục Chi phí cho dự án chỉ dùng cho dự án có khách hàng. Hãy chọn dự án có khách hàng hoặc đổi hạng mục',
     );
+  });
+
+  it('quotes what a catch-up file has where the draft still has nothing (UC 4.17, 5a)', () => {
+    const { ImportMarkStanding } = EJournalIssueCode;
+    const partyMark = { mark: EEntryImportMarkCode.PartyUnusable, partyCode: 'DT00999' };
+    const typeMark = { mark: EEntryImportMarkCode.VoucherTypeUnusable, name: 'Phiếu tạm' };
+
+    expect(
+      tell(issue(ImportMarkStanding, { lineNo: 3, params: partyMark }), {
+        slots: undefined,
+        companyName: 'Mindra',
+      }),
+    ).toBe(
+      'Dòng 3: mã đối tượng DT00999 không dùng được ở Mindra. Hãy thêm đối tác ở FIN-03, hoặc nhờ người giữ vai trò Nhân sự thêm hồ sơ nhân viên, hoặc chọn mã khác',
+    );
+    expect(tell(issue(ImportMarkStanding, { params: typeMark }))).toBe(
+      'Loại chứng từ Phiếu tạm không dùng được. Hãy chọn loại chứng từ đang dùng ở FIN-02 trước khi ghi sổ',
+    );
+    // A mark of a newer backend.
+    expect(tell(issue(ImportMarkStanding, { lineNo: 1, params: { mark: 'NEW' } }))).toBeNull();
   });
 
   it('has no sentence for a code this form does not reach', () => {

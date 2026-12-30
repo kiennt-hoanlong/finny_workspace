@@ -355,6 +355,11 @@ describe('composeReminderSentences', () => {
             rows: [{ rowNo: 3, value: 'KTX' }],
           },
           {
+            column: EEntryImportColumn.DebitFundSource,
+            accountCodes: ['6427'],
+            rows: [{ rowNo: 3, value: 'VCB01' }],
+          },
+          {
             column: EEntryImportColumn.ForeignAmount,
             accountCodes: [],
             rows: [{ rowNo: 4, value: '1000' }],
@@ -369,6 +374,7 @@ describe('composeReminderSentences', () => {
     expect(sentences.map(({ text }) => text)).toEqual([
       'Dòng 2 của tệp: tài khoản Finny 6428 chưa ứng với tài khoản MISA cũ 6427. Hãy kiểm lại nếu ghi nhầm',
       'Dòng 3 của tệp: ô Phòng ban ghi KTX đã bị bỏ, vì tài khoản 1121, 331 đều không dùng ô này',
+      'Dòng 3 của tệp: ô Nguồn tiền Nợ ghi VCB01 đã bị bỏ, vì tài khoản 6427 không dùng ô này',
       'Dòng 4 của tệp: ô Số tiền nguyên tệ ghi 1000 đã bị bỏ, vì bút toán Nháp là tiền Việt. Hãy chọn loại tiền rồi nhập lại số này ở bút toán Nháp nếu là ngoại tệ',
       'Dòng 5 của tệp: số chứng từ PC00005 có loại chứng từ Phiếu thu, khác dòng 4 của tệp là để trống. Hệ thống tạo hai bút toán riêng. Hãy kiểm lại loại chứng từ của dòng 4 và dòng 5 nếu nhập nhầm',
       'Dòng 7 của tệp: số chứng từ PC00006 có ngày chứng từ 05/07/2025, khác dòng 6 của tệp là 06/07/2025. Hệ thống tạo hai bút toán riêng. Hãy kiểm lại ngày chứng từ của dòng 6 và dòng 7 nếu nhập nhầm',

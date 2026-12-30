@@ -11,6 +11,7 @@ import { useDeleteMappingMutation } from '@/features/cash-flow-mapping';
 import { useDeleteCashSourceMutation } from '@/features/cash-source';
 import { useDeleteCurrencyMutation } from '@/features/currency';
 import { useDeactivateDefaultAccountMutation } from '@/features/default-account';
+import { usePostEntryImportMutation } from '@/features/entry-import';
 import { useDeleteExpenseItemMutation } from '@/features/expense-item';
 import {
   fiscalYearDefaultsOptions,
@@ -41,6 +42,8 @@ import { useDeleteSampleEntryMutation } from '@/features/sample-entry';
 import { useDeleteVoucherTypeMutation } from '@/features/voucher-type';
 import { refreshAfterWrite } from '@/lib';
 import {
+  composePostedEntryImport,
+  entryImportDraftDetailFixture,
   journalEntryNoAttachmentsFixture,
   makeApprovalRequest,
   makeDefaultAccount,
@@ -96,6 +99,12 @@ const WRITES = [
     () => useDeactivateDefaultAccountMutation(done),
     ref,
     makeDefaultAccount(),
+  ),
+  write(
+    'import of entries',
+    () => usePostEntryImportMutation(done),
+    { id: 'x', version: 1, draftCount: 2 },
+    composePostedEntryImport(entryImportDraftDetailFixture),
   ),
   write('expense item', () => useDeleteExpenseItemMutation(done), 'x'),
   write('fiscal year', () => useDeleteFiscalYearMutation(done), ref),

@@ -218,6 +218,16 @@ describe('EntryImportPage', () => {
     expect(screen.queryByRole('region', { name: /^Bút toán/ })).not.toBeInTheDocument();
   });
 
+  it('says so of the only document of a file', async () => {
+    const { skipped } = entryImportDraftDetailFixture;
+    answerImport({ entryCount: 0, draftCount: 0, documentCount: 1, merged: [], skipped });
+    await renderImport();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Chứng từ duy nhất của tệp đã bị bỏ qua, chưa có bút toán Nháp nào',
+    );
+  });
+
   it('says that an import has no entry of its own once all of it was merged', async () => {
     const [merged] = entryImportDraftDetailFixture.merged;
     if (!merged) throw new Error('the import of 07/2025 merged a document');
