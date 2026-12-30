@@ -271,7 +271,7 @@
     "saving": "Saving…",
     "saveFailed": "The partner was not saved",
     "error": {
-      "tooLong": "This is longer than the box allows",
+      "tooLong": "This is longer than the box allows. Shorten it",
       "codeTooLong": "Partner code can hold up to {{max}} characters. Shorten it",
       "codeFormat": "Partner code holds only unaccented letters, digits and - _ . Enter it again",
       "codeTaken": "Partner code {{code}} already exists. Enter another partner code",
@@ -279,7 +279,7 @@
       "taxCodeFormat": "The tax code is not in a valid form. Type 10 digits or the form 0123456789-001 for an organization, 10 or 12 digits for an individual",
       "taxCodeRequired": "The tax code is missing. Enter it",
       "identityNoFormat": "An ID number has only digits and unaccented letters",
-      "maskedNumber": "Type the whole number, without the * signs",
+      "maskedNumber": "This number still has * signs. Type the whole number",
       "roleRequired": "No role is picked. Pick Is a customer, Is a supplier or both",
       "internalCompanyRequired": "The matching company is missing. Pick it",
       "companyUnavailable": "This company is no longer active. Pick another company",
@@ -619,7 +619,7 @@
       "shortName": "Short name",
       "name": "Full name",
       "swiftCode": "SWIFT code",
-      "empty": "No bank matches",
+      "empty": "No matching bank. Try other keywords",
       "loading": "Loading the bank catalogue…"
     },
     "banksFailed": "The bank catalogue could not be loaded",
@@ -1046,7 +1046,7 @@
         "title": "Skip row {{row}}?",
         "description": "The system adds no partner, keeps no other name and logs the reason.",
         "placeholder": "Example: We no longer trade with this partner",
-        "confirm": "Skip row"
+        "confirm": "Skip this row"
       },
       "done": {
         "CREATE_NEW": {

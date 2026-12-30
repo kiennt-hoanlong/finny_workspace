@@ -80,7 +80,7 @@ const save = async () => userEvent.click(screen.getByRole('button', { name: 'Sav
 /** Every message on the screen: under a box, or in the callout of a failed save. */
 const listMessages = () => screen.queryAllByRole('alert').map(({ textContent }) => textContent);
 
-const MASKED_NUMBER = 'Type the whole number, without the * signs';
+const MASKED_NUMBER = 'This number still has * signs. Type the whole number';
 const TAX_CODE_FORMAT =
   'The tax code is not in a valid form. Type 10 digits or the form 0123456789-001 for an ' +
   'organization, 10 or 12 digits for an individual';

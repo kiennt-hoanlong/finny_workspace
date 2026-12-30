@@ -1159,10 +1159,10 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
 
     await userEvent.click(within(await findCard()).getByRole('button', { name: 'Skip this row' }));
     const dialog = within(await screen.findByRole('dialog'));
-    await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Skip this row' }));
     expect(await dialog.findByText('Reason is missing. Enter Reason')).toBeVisible();
     await userEvent.type(dialog.getByLabelText('Reason'), ' Đã ngừng giao dịch ');
-    await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Skip this row' }));
 
     expect(await findToast('Row 5 of the import DanhBaDoiTac-MISA.xlsx skipped')).toBeVisible();
     expect(bodies).toEqual([
@@ -1293,12 +1293,12 @@ describe('ImportPartnersPage, tab "Dòng chờ chọn"', () => {
     await userEvent.click(card.getByRole('button', { name: 'Skip this row' }));
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.type(dialog.getByLabelText('Reason'), 'Đã ngừng giao dịch');
-    await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Skip this row' }));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent(
       'You do not have permission to do this. Contact your administrator',
     );
-    expect(dialog.getByRole('button', { name: 'Skip row' })).toBeEnabled();
+    expect(dialog.getByRole('button', { name: 'Skip this row' })).toBeEnabled();
     expect(queryClient.isFetching()).toBeGreaterThan(0);
   });
 });
@@ -1969,7 +1969,7 @@ describe('ImportPartnersPage, choosing for a row', () => {
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.type(dialog.getByLabelText('Reason'), 'Đã ngừng giao dịch');
 
-    await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Skip this row' }));
 
     await waitFor(() =>
       expect(screen.getByRole('group', { name: 'Awaiting choice' })).toHaveFocus(),
@@ -2051,25 +2051,25 @@ describe('ImportPartnersPage, choosing for a row', () => {
     await userEvent.click(within(await findCard()).getByRole('button', { name: 'Skip this row' }));
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.type(dialog.getByLabelText('Reason'), 'Đã ngừng giao dịch');
-    await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Skip this row' }));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent(composeUnexpected('req-skip'));
     expect(dialog.getByLabelText('Reason')).toHaveValue('Đã ngừng giao dịch');
 
     // The dialog refuses the next press itself: the failure of the one before is old news.
     await userEvent.clear(dialog.getByLabelText('Reason'));
-    await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Skip this row' }));
     expect(await dialog.findByText('Reason is missing. Enter Reason')).toBeInTheDocument();
     expect(dialog.queryByText(composeUnexpected('req-skip'))).not.toBeInTheDocument();
   });
 
-  it('gives the focus back to "Skip row" once refused', async () => {
+  it('gives the focus back to "Skip this row" once refused', async () => {
     server.use(http.post('*/partner-import-rows/:id/resolve', refuseLate));
     renderPage('?tab=pending');
     await userEvent.click(within(await findCard()).getByRole('button', { name: 'Skip this row' }));
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.type(dialog.getByLabelText('Reason'), 'Đã ngừng giao dịch');
-    const skip = dialog.getByRole('button', { name: 'Skip row' });
+    const skip = dialog.getByRole('button', { name: 'Skip this row' });
 
     await userEvent.click(skip);
 
@@ -2166,7 +2166,7 @@ describe('ImportPartnersPage, choosing for a row', () => {
     await userEvent.click(within(await findCard()).getByRole('button', { name: 'Skip this row' }));
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.type(dialog.getByLabelText('Reason'), 'Đã ngừng giao dịch');
-    await userEvent.click(dialog.getByRole('button', { name: 'Skip row' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Skip this row' }));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent(
       'You do not have permission to do this. Contact your administrator',

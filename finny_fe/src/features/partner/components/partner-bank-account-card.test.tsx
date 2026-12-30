@@ -617,7 +617,7 @@ describe('PartnerBankAccountCard', () => {
     expect(await search('vtcb')).toEqual(['TechcombankVTCBVNVXNgân hàng TMCP Kỹ thương Việt Nam']);
     expect(await search('woori')).toEqual(['WooriNgân hàng TNHH MTV Woori Việt Nam']);
     expect(await search('zzz')).toEqual([]);
-    expect(screen.getByText('No bank matches')).toBeInTheDocument();
+    expect(screen.getByText('No matching bank. Try other keywords')).toBeInTheDocument();
 
     expect(await search('NÔNG NGHIỆP')).toEqual([
       'AgribankVBAAVNVXNgân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam',

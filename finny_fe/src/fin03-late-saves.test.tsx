@@ -146,7 +146,7 @@ const SAVES: ILateSave[] = [
       await press('Bỏ qua dòng này');
       const dialog = within(await screen.findByRole('dialog', { name: 'Bỏ qua dòng 5?' }));
       await userEvent.type(dialog.getByLabelText('Lý do'), 'Ngừng giao dịch');
-      await userEvent.click(dialog.getByRole('button', { name: 'Bỏ qua dòng' }));
+      await userEvent.click(dialog.getByRole('button', { name: 'Bỏ qua dòng này' }));
     },
     said: 'Đã bỏ qua dòng 5 của lượt nhập DanhBaDoiTac-MISA.xlsx',
   },

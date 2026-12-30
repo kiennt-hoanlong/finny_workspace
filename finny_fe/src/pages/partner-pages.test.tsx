@@ -310,7 +310,7 @@ describe('EditPartnerPage', () => {
       await screen.findByText('Someone else changed this data. Reload the page'),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText('Type the whole number, without the * signs'),
+      screen.queryByText('This number still has * signs. Type the whole number'),
     ).not.toBeInTheDocument();
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).toMatchObject({

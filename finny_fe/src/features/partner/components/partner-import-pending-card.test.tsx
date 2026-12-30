@@ -154,8 +154,12 @@ describe('PartnerImportPendingCard', () => {
     const row = rowOfGroupCompany(null);
     const resolve = await renderCard(row);
     await press('Bỏ qua dòng này');
+    // The button of the card, which opened the dialog, reads the same.
+    const dialog = within(screen.getByRole('dialog'));
+    const pressSkip = async () =>
+      userEvent.click(dialog.getByRole('button', { name: 'Bỏ qua dòng này' }));
 
-    await press('Bỏ qua dòng');
+    await pressSkip();
     expect(await screen.findByText('Chưa nhập Lý do. Hãy nhập Lý do')).toBeInTheDocument();
     expect(resolve).not.toHaveBeenCalled();
 
@@ -165,7 +169,7 @@ describe('PartnerImportPendingCard', () => {
     expect(
       await screen.findByText('Lý do tối đa 1.000 ký tự, phần thừa đã bị cắt. Hãy kiểm tra lại'),
     ).toBeInTheDocument();
-    await press('Bỏ qua dòng');
+    await pressSkip();
     await waitFor(() => {
       expect(resolve).toHaveBeenCalledTimes(1);
     });

@@ -271,7 +271,7 @@
     "saving": "Đang lưu…",
     "saveFailed": "Chưa lưu được đối tác",
     "error": {
-      "tooLong": "Nội dung dài quá giới hạn của ô này",
+      "tooLong": "Nội dung dài quá giới hạn của ô này. Hãy rút gọn",
       "codeTooLong": "Mã đối tác tối đa {{max}} ký tự. Hãy rút gọn",
       "codeFormat": "Mã đối tác chỉ gồm chữ không dấu, chữ số và các dấu - _ . Hãy nhập lại",
       "codeTaken": "Mã đối tác {{code}} đã có. Hãy nhập mã đối tác khác",
@@ -279,7 +279,7 @@
       "taxCodeFormat": "Mã số thuế không đúng định dạng. Hãy nhập 10 chữ số hoặc dạng 0123456789-001 với tổ chức, 10 hoặc 12 chữ số với cá nhân",
       "taxCodeRequired": "Chưa nhập Mã số thuế. Hãy nhập Mã số thuế",
       "identityNoFormat": "Số giấy tờ chỉ gồm chữ số và chữ không dấu",
-      "maskedNumber": "Hãy nhập đủ số, không để dấu *",
+      "maskedNumber": "Số này còn dấu *. Hãy nhập đủ số",
       "roleRequired": "Chưa chọn tư cách. Hãy chọn Là khách hàng, Là nhà cung cấp hoặc cả hai",
       "internalCompanyRequired": "Chưa chọn Pháp nhân tương ứng. Hãy chọn Pháp nhân tương ứng",
       "companyUnavailable": "Pháp nhân này không còn hoạt động. Hãy chọn pháp nhân khác",
@@ -619,7 +619,7 @@
       "shortName": "Tên viết tắt",
       "name": "Tên đầy đủ",
       "swiftCode": "Mã SWIFT",
-      "empty": "Không có ngân hàng nào khớp",
+      "empty": "Không tìm thấy ngân hàng phù hợp. Hãy thử từ khóa khác",
       "loading": "Đang tải danh mục ngân hàng…"
     },
     "banksFailed": "Chưa tải được danh mục ngân hàng",
@@ -1046,7 +1046,7 @@
         "title": "Bỏ qua dòng {{row}}?",
         "description": "Hệ thống không thêm đối tác, không lưu tên gọi khác và ghi lý do vào nhật ký.",
         "placeholder": "Ví dụ: Đối tác đã ngừng giao dịch",
-        "confirm": "Bỏ qua dòng"
+        "confirm": "Bỏ qua dòng này"
       },
       "done": {
         "CREATE_NEW": {
