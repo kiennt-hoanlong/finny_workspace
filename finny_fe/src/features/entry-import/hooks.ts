@@ -1,0 +1,109 @@
+import {
+  keepPreviousData,
+  partialMatchKey,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+
+import { journalEntryKeys } from '@/features/journal';
+import { isAnswerLost, refreshAfterWrite } from '@/lib';
+
+import {
+  checkEntryImportFile,
+  createEntryImport,
+  downloadEntryImportFile,
+  downloadEntryImportTemplate,
+  getEntryImportCheckErrorRows,
+  getEntryImportErrorRows,
+} from './api';
+import {
+  entryImportDetailOptions,
+  entryImportEntryListOptions,
+  entryImportKeys,
+  entryImportListOptions,
+  entryImportReviewOptions,
+} from './queries';
+
+import type {
+  ICreateEntryImportInput,
+  IEntryImportPageQuery,
+  IMadeEntryImport,
+} from '@finny/shared';
+
+import type { TErrorFileSource } from './types';
+
+/** "Các lần nhập", newest first. The page on screen stays while the next one loads. */
+export const useEntryImportsQuery = (query: IEntryImportPageQuery) =>
+  useQuery({ ...entryImportListOptions(query), placeholderData: keepPreviousData });
+
+/** One import: its total, the documents left out and those merged into a draft that was there. */
+export const useEntryImportQuery = (id: string) => useQuery(entryImportDetailOptions(id));
+
+/**
+ * "Bút toán của lần nhập", by page. The page on screen stays while the next one of the same import
+ * loads; the entries of another import never stand in for it.
+ */
+export const useEntryImportEntriesQuery = (id: string, query: IEntryImportPageQuery) =>
+  useQuery({
+    ...entryImportEntryListOptions(id, query),
+    placeholderData: (previous, previousQuery) => {
+      const isSameImport =
+        previousQuery !== undefined &&
+        partialMatchKey(previousQuery.queryKey, entryImportKeys.detail(id));
+      return isSameImport ? previous : undefined;
+    },
+  });
+
+/**
+ * "Màn hình kiểm": what the file makes with the choices made. The last answer stays on screen while
+ * a new choice is weighed.
+ */
+export const useEntryImportReviewQuery = (input: ICreateEntryImportInput) =>
+  useQuery({ ...entryImportReviewOptions(input), placeholderData: keepPreviousData });
+
+/** "Nhập": keeps the file and answers the id of its check. Nothing is made of it yet. */
+export const useCheckEntryImportFileMutation = () =>
+  useMutation({ mutationFn: checkEntryImportFile });
+
+/**
+ * "Lập bút toán Nháp". `onMade` is called whatever is on screen by then: the drafts are made. One
+ * whose answer never came may have made them, so the check is read again, never sent again: it says
+ * which import was made of it.
+ */
+export const useCreateEntryImportMutation = (onMade: (made: IMadeEntryImport) => void) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createEntryImport,
+    onSuccess: async (made, { checkId }) => {
+      const own = [entryImportKeys.lists(), journalEntryKeys.all];
+      await refreshAfterWrite(queryClient, own, entryImportKeys.check(checkId));
+      onMade(made);
+    },
+    onError: (error, { checkId }) => {
+      if (!isAnswerLost(error)) return;
+      void queryClient.invalidateQueries({ queryKey: entryImportKeys.check(checkId) });
+    },
+  });
+};
+
+/** "Tải mẫu tệp": answers with the bytes, for the caller to save under a name (`saveBlob`). */
+export const useDownloadEntryTemplateMutation = () =>
+  useMutation({ mutationFn: downloadEntryImportTemplate });
+
+/**
+ * The file an import was made from, on a click. It may say what people are paid: the bytes go to
+ * the caller and are not kept by the cache.
+ */
+export const useDownloadEntryImportFileMutation = () =>
+  useMutation({ mutationFn: downloadEntryImportFile, gcTime: 0 });
+
+/** The rows of "Tải tệp lỗi", for the caller to make a workbook of. Not kept either. */
+export const useErrorRowsMutation = () =>
+  useMutation({
+    mutationFn: async (source: TErrorFileSource) =>
+      'importId' in source
+        ? getEntryImportErrorRows(source.importId)
+        : getEntryImportCheckErrorRows(source),
+    gcTime: 0,
+  });

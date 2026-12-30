@@ -24,6 +24,7 @@ export const PARTY_BALANCES_PATH = APP_PATHS.partyBalances;
 export const NEW_JOURNAL_ENTRY_PATH = APP_PATHS.journalEntryNew;
 export const RECONCILIATION_PATH = APP_PATHS.reconciliation;
 export const PAYROLL_IMPORTS_PATH = APP_PATHS.payrollImports;
+export const ENTRY_IMPORTS_PATH = APP_PATHS.entryImports;
 /** "Dòng tiền" (UC 4.14). */
 export const CASH_FLOW_PATH = APP_PATHS.cashFlow;
 
@@ -38,6 +39,9 @@ export const JOURNAL_ENTRY_REVERSE_ROUTE = `${JOURNAL_ENTRY_ROUTE}/reverse`;
 export const MISA_ENTRY_ROUTE = `${JOURNAL_ENTRY_ROUTE}/misa`;
 export const MISA_ENTRY_EDIT_ROUTE = `${MISA_ENTRY_ROUTE}/edit`;
 export const PAYROLL_IMPORT_ROUTE = `${PAYROLL_IMPORTS_PATH}/:importId`;
+export const ENTRY_IMPORT_ROUTE = `${ENTRY_IMPORTS_PATH}/:importId`;
+/** "Màn hình kiểm": a file of entries nothing has been made of yet (UC 4.17 bước 3). */
+export const ENTRY_IMPORT_CHECK_ROUTE = `${ENTRY_IMPORTS_PATH}/checks/:checkId`;
 
 /** A value left out, or empty, is not written. */
 const withQuery = (path: string, query: Record<string, string | undefined>): string => {
@@ -188,6 +192,14 @@ export const OPEN_DISCREPANCIES_PATH = withQuery(RECONCILIATION_PATH, { tab: 'op
 /** The page of one payroll import. */
 export const payrollImportPath = (id: string): string =>
   `${PAYROLL_IMPORTS_PATH}/${encodeURIComponent(id)}`;
+
+/** The page of one import of catch-up entries. */
+export const entryImportPath = (id: string): string =>
+  `${ENTRY_IMPORTS_PATH}/${encodeURIComponent(id)}`;
+
+/** The check of a file of catch-up entries. */
+export const entryImportCheckPath = (checkId: string): string =>
+  `${ENTRY_IMPORTS_PATH}/checks/${encodeURIComponent(checkId)}`;
 
 export interface ICashFlowPathQuery {
   /** The id of the period. Without it the page opens on the earliest open period. */

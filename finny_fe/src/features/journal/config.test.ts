@@ -3,6 +3,8 @@ import { EBooksVersion, ECashFlowClassification, EJournalEntryCopyKind } from '@
 import {
   cashFlowPath,
   copyJournalEntryPath,
+  entryImportCheckPath,
+  entryImportPath,
   generalLedgerPath,
   isTraced,
   JOURNAL_DRAFTS_PATH,
@@ -108,9 +110,11 @@ describe('the paths of the "Kế toán" group', () => {
     );
   });
 
-  it('opens a reconciliation run and a payroll import', () => {
+  it('opens a reconciliation run, a payroll import and an import of entries', () => {
     expect(reconciliationRunPath('run-9')).toBe('/ledger/reconciliation?run=run-9');
     expect(payrollImportPath('pi-3')).toBe('/ledger/payroll-imports/pi-3');
+    expect(entryImportPath('ei 3')).toBe('/ledger/entry-imports/ei%203');
+    expect(entryImportCheckPath('check-1')).toBe('/ledger/entry-imports/checks/check-1');
   });
 });
 

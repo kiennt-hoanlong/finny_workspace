@@ -11,10 +11,11 @@ import type { ISystemTile } from './system-tiles';
 /** The tiles of the home page (FIN-01 UC 4.1 bước 6). */
 export const EHomeTileId = {
   Ledger: 'ledger',
-  /** Handed in with its figure by the feature of the books, as the next two. */
+  /** Handed in with its figure by the feature of the books, as the next three. */
   Drafts: 'drafts',
   Reconciliation: 'reconciliation',
   PayrollImports: 'payrollImports',
+  EntryImports: 'entryImports',
   Catalogs: 'catalogs',
   Users: 'users',
   Companies: 'companies',
@@ -70,6 +71,7 @@ export const HOME_TILE_ORDER: readonly THomeTileId[] = [
   EHomeTileId.Drafts,
   EHomeTileId.Reconciliation,
   EHomeTileId.PayrollImports,
+  EHomeTileId.EntryImports,
   EHomeTileId.Catalogs,
   EHomeTileId.Users,
   EHomeTileId.Companies,

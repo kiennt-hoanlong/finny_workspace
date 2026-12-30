@@ -30,9 +30,9 @@ interface IAccountingHomeTiles {
 }
 
 /**
- * "Bút toán nháp", "Đối soát" and "Lương nhập bù" of the home page, for `roles` held at the working
- * company. The figures are asked for only when the user may see them. A refusal means View of
- * FIN-13 was just taken away: the tiles go, and that is no error.
+ * "Bút toán nháp", "Đối soát", "Lương nhập bù" and "Bút toán nhập bù" of the home page, for `roles`
+ * held at the working company. The figures are asked for only when the user may see them. A refusal
+ * means View of FIN-13 was just taken away: the tiles go, and that is no error.
  *
  * The home page stays on screen while the working company changes, and the header names the new
  * company a moment before the figures of the one left are dropped. So no figure shows from before
@@ -59,12 +59,17 @@ export const useAccountingHomeTiles = (roles: readonly ECompanyRole[]): IAccount
     return { tiles: [], isLoading: false, error: null, retry };
   // As on the "Kế toán" page, figures read before do not stand in for those that failed.
   if (error || !data) return { tiles: [], isLoading: isPending, error, retry };
-  const { drafts, reconciliation, payrollImports } = getWaitingWorkTiles(t, data, canCatchUp);
+  const { drafts, reconciliation, payrollImports, entryImports } = getWaitingWorkTiles(
+    t,
+    data,
+    canCatchUp,
+  );
   return {
     tiles: [
       { ...drafts, id: EHomeTileId.Drafts },
       { ...reconciliation, id: EHomeTileId.Reconciliation },
       ...(payrollImports ? [{ ...payrollImports, id: EHomeTileId.PayrollImports }] : []),
+      ...(entryImports ? [{ ...entryImports, id: EHomeTileId.EntryImports }] : []),
     ],
     isLoading: false,
     error: null,

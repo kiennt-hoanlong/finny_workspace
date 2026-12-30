@@ -34,6 +34,12 @@
       "description": "Payroll of the months from {{from}} to {{to}}. Opens the list of imports",
       "descriptionNoRange": "Opens the list of payroll imports",
       "count": "{{count}} imports"
+    },
+    "entryImports": {
+      "title": "Catch-up entries",
+      "description": "Entries of the periods from {{from}} to {{to}}, from Excel. Opens the list of imports",
+      "descriptionNoRange": "Opens the list of entry imports",
+      "count": "{{count}} imports"
     }
   },
   "side": {

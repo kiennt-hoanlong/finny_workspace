@@ -1,0 +1,258 @@
+{
+  "breadcrumb": "Breadcrumb",
+  "status": {
+    "DRAFT": "Draft",
+    "PARTLY_POSTED": "Partly posted",
+    "POSTED": "Posted",
+    "CANCELLED": "Cancelled"
+  },
+  "documents_one": "{{total}} document",
+  "documents_other": "{{total}} documents",
+  "rows_one": "{{total}} row",
+  "rows_other": "{{total}} rows",
+  "entries_one": "{{total}} entry",
+  "entries_other": "{{total}} entries",
+  "sentences_one": "{{total}} note",
+  "sentences_other": "{{total}} notes",
+  "months": "Period {{months}}",
+  "list": {
+    "title": "Catch-up entries",
+    "import": "Import entries",
+    "subtitle": "Company: {{company}} · catch-up entries of the periods from {{from}} to {{to}}",
+    "subtitleNoRange": "Company: {{company}} · no period to catch up on",
+    "imports": "Imports",
+    "count_one": "{{total}} import",
+    "count_other": "{{total}} imports",
+    "column": {
+      "file": "File",
+      "months": "Periods in the file",
+      "uploader": "Imported by",
+      "time": "Imported at",
+      "entries": "Entries",
+      "status": "Status"
+    },
+    "open": "Open the import of {{fileName}}",
+    "empty": "No imports yet"
+  },
+  "dialog": {
+    "title": "Import entries",
+    "description": "Choose an Excel file made from the Finny template. Each row of the file is a pair of a debit and a credit",
+    "file": {
+      "label": "Excel file",
+      "choose": "Choose an .xlsx file",
+      "required": "No Excel file is chosen. Choose the Excel file"
+    },
+    "template": "Download the template",
+    "cancel": "Cancel",
+    "import": "Import",
+    "importing": "Importing…"
+  },
+  "file": {
+    "wrongType": "{{fileName}} is not the right type of file. Choose an Excel file",
+    "oldExcel": "{{fileName}} is not the right type of file. Choose an Excel .xlsx file",
+    "tooLarge": "{{fileName}} is larger than 10 MB. Make it smaller, split it into several files or choose another file",
+    "unsafe": "The file is not valid or contains malicious code. Choose another file",
+    "notUploaded": "The file was not uploaded. Try again",
+    "issue": {
+      "NOT_ONE_SHEET": "The file is not an Excel file with one sheet. Download the template and import again",
+      "COLUMNS_MISSING": "The file lacks the columns {{columns}}. Download the template and import again",
+      "COLUMN_REPEATED": "The file has two columns named {{column}}. Download the template and import again",
+      "TOO_MANY_ROWS": "The file has {{rowCount}} rows, the most is {{max}}. Split it into several files and import them one by one",
+      "NO_ROWS": "The file has no data row yet. Fill in the template, then import again"
+    }
+  },
+  "row": {
+    "sentence": "Row {{rowNo}} of the file: {{sentence}}",
+    "sentenceOfFile": "Row {{rowNo}} of {{fileName}}: {{sentence}}"
+  },
+  "check": {
+    "crumb": "Check of the file",
+    "cancel": "Cancel",
+    "make": "Make draft entries",
+    "making": "Making…",
+    "size": "{{documents}}, {{rows}}",
+    "openAccounts_one": "{{total}} account in the file has no Finny account yet",
+    "openAccounts_other": "{{total}} accounts in the file have no Finny account yet",
+    "noOpenAccount": "No row needs a Finny account to be chosen",
+    "gone": "The check of the file is no longer kept. Import the file again",
+    "back": "Back to the imports",
+    "reminders": "Reminders only",
+    "marks": "Rows that lack something"
+  },
+  "made": {
+    "entries_one": "Imported {{fileName}} into {{company}}, {{total}} draft entry",
+    "entries_other": "Imported {{fileName}} into {{company}}, {{total}} draft entries",
+    "entriesAndMerged": "{{entries}}, documents merged into a draft that was there: {{merged}}",
+    "merged": "Imported {{fileName}} into {{company}}, documents merged into a draft that was there: {{merged}}",
+    "next": "Compare the totals with the file, then post the import"
+  },
+  "duplicate": {
+    "title": "Document number {{documentNumber}} is already on a draft entry",
+    "card": "Document numbers already on a draft entry",
+    "document": "Document {{documentNumber}} (row {{rowNo}} of the file)",
+    "number": "document number {{documentNumber}} of {{voucherType}} in {{year}} is already in {{place}}",
+    "posted": "{{number}}, entry {{entryNumber}} is posted. A separate entry is made. Check the document number if it was imported twice",
+    "draft": "{{number}}. Choose to merge into that draft or to make a separate entry",
+    "refused": "{{number}}, {{reason}}. A separate entry is made",
+    "placeDraft": "a draft entry of {{company}}",
+    "placeImport": "the import of {{fileName}}",
+    "refusal": {
+      "OTHER_CURRENCY": "that draft is in another currency and cannot take it",
+      "TOO_MANY_LINES": "merged into that draft it would pass {{max}} lines, so it cannot be merged",
+      "PERIOD_LOCKED": "period {{period}} of that draft is locked, so it cannot be merged",
+      "EDIT_NOT_ALLOWED": "you may not edit entries, so it cannot be merged"
+    },
+    "merge": "Merge into that draft",
+    "mergeOne": "Merge into that draft: document date {{date}}, total {{total}}",
+    "mergeOneMasked": "Merge into that draft: document date {{date}}",
+    "separate": "Make a separate entry",
+    "otherDays": "The pairs of the document will take the dates of the draft"
+  },
+  "reminder": {
+    "ACCOUNT_NOT_IN_LOOKUP": "Finny account {{accountCode}} does not match old MISA account {{misaAccountCode}} yet. Check it if it was written by mistake",
+    "VOUCHER_TYPE_DIFFERS": "document number {{documentNumber}} has document type {{value}}, unlike row {{firstRowNo}} of the file, which has {{firstValue}}. Two separate entries are made. Check the document types of rows {{firstRowNo}} and {{rowNo}} if they were entered by mistake",
+    "DOCUMENT_DATE_DIFFERS": "document number {{documentNumber}} has document date {{value}}, unlike row {{firstRowNo}} of the file, which has {{firstValue}}. Two separate entries are made. Check the document dates of rows {{firstRowNo}} and {{rowNo}} if they were entered by mistake",
+    "POSTING_DATE_DIFFERS": "document number {{documentNumber}} has posting date {{value}}, unlike row {{firstRowNo}} of the file, which has {{firstValue}}. Two separate entries are made. Check the posting dates of rows {{firstRowNo}} and {{rowNo}} if they were entered by mistake",
+    "CURRENCY_DIFFERS": "document number {{documentNumber}} has currency {{value}}, unlike row {{firstRowNo}} of the file, which has {{firstValue}}. Two separate entries are made. Check the currencies of rows {{firstRowNo}} and {{rowNo}} if they were entered by mistake",
+    "emptyCell": "nothing"
+  },
+  "unused": {
+    "byAccounts_one": "{{value}} in the column {{column}} was left out, as account {{accounts}} does not use it",
+    "byAccounts_other": "{{value}} in the column {{column}} was left out, as accounts {{accounts}} do not use it",
+    "inDong": "{{value}} in the column {{column}} was left out, as the draft is in Vietnamese dong. If it is foreign money, choose the currency on the draft, then type this amount again"
+  },
+  "skipped": {
+    "title": "Documents left out",
+    "column": {
+      "documentNumber": "Document number",
+      "row": "Row of the file",
+      "reason": "Reason"
+    },
+    "noNumber": "Empty",
+    "numberTooLong": "Too long",
+    "download": "Download the error file",
+    "downloadFailed": "The error file was not saved. Try again",
+    "total": "Total of the documents left out: {{total}}",
+    "totalOfSome_one": "Total of the documents left out: {{total}}, without {{unread}} document whose amount cannot be read",
+    "totalOfSome_other": "Total of the documents left out: {{total}}, without {{unread}} documents whose amounts cannot be read",
+    "all_one": "The only document of the file was left out, no draft entry was made",
+    "all_other": "All {{total}} documents of the file were left out, no draft entry was made",
+    "allNext": "Correct the file by the reasons listed, then import it again",
+    "sentence": "Document {{documentNumber}} (row {{rowNo}} of the file) is left out: {{reason}}",
+    "sentence_noNumber": "The document (row {{rowNo}} of the file) is left out: {{reason}}",
+    "periodLocked": "Period {{period}} is locked, document {{documentNumber}} (row {{rowNo}} of the file) is left out. Ask the chief accountant to reopen the period, then import this document again",
+    "periodLocked_noNumber": "Period {{period}} is locked, the document (row {{rowNo}} of the file) is left out. Ask the chief accountant to reopen the period, then import this document again"
+  },
+  "fault": {
+    "CELL_IN_ERROR": "the column {{column}} shows the error {{error}}. Correct the cell, then import this document again",
+    "CELL_IN_ERROR_unnamed": "the column {{column}} shows an error. Correct the cell, then import this document again",
+    "FORMULA_WITHOUT_VALUE": "the column {{column}} has a formula without a result. Open the file in Excel, save it, then import this document again",
+    "DOCUMENT_DATE_INVALID": "the document date is empty or in the wrong format. Write the date as dd/mm/yyyy",
+    "DOCUMENT_DATE_OUT_OF_RANGE": "document date {{date}} is outside the catch-up range, from {{from}} to {{to}}. From 01/2027 on, use Add entry",
+    "POSTING_DATE_INVALID": "the posting date is in the wrong format. Write the date as dd/mm/yyyy",
+    "POSTING_DATE_OUT_OF_RANGE": "posting date {{date}} is outside the catch-up range, from {{from}} to {{to}}. From 01/2027 on, use Add entry",
+    "PERIOD_NOT_FOUND": "{{date}} is in no accounting period. Ask the chief accountant to set the period up, then import this document again",
+    "DOCUMENT_NUMBER_TOO_LONG": "the document number has {{length}} characters, the most is {{max}}. Shorten it, then import this document again",
+    "DESCRIPTION_TOO_LONG": "the description has {{length}} characters, the most is {{max}}. Shorten it, then import this document again",
+    "MISA_ACCOUNT_TOO_LONG": "the old MISA account has {{length}} characters, the most is {{max}}. Correct the cell, then import this document again",
+    "FUND_SOURCE_TOO_LONG": "the fund source code has {{length}} characters, the most is {{max}}. Correct the code, then import this document again",
+    "AMOUNT_INVALID": "the amount is not valid. It must be above 0 and a whole number of dong",
+    "AMOUNT_TOO_LONG": "the amount has {{digits}} digits, the most is {{max}}. Correct the amount, then import this document again",
+    "FOREIGN_AMOUNT_INVALID": "foreign amount {{value}} is not valid. Correct the amount, then import this document again",
+    "FOREIGN_AMOUNT_INVALID_masked": "the foreign amount is not valid. Correct the amount, then import this document again",
+    "FOREIGN_AMOUNT_TOO_MANY_DECIMALS": "foreign amount {{value}} has {{decimals}} decimals, the most is two. Correct the amount, then import this document again",
+    "FOREIGN_AMOUNT_TOO_MANY_DECIMALS_masked": "the foreign amount has {{decimals}} decimals, the most is two. Correct the amount, then import this document again",
+    "three": "three",
+    "FOREIGN_AMOUNT_TOO_LONG": "the foreign amount has {{digits}} digits before the decimals, the most is {{max}}. Correct the amount, then import this document again",
+    "TOO_MANY_ROWS": "the document has {{rowCount}} rows, the most is {{max}}. Join some of them, then import this document again",
+    "MISA_ACCOUNT_UNMAPPED": "no Finny account was chosen for old MISA account {{misaAccountCode}}. Choose one, then import this document again",
+    "MISA_ACCOUNT_MISSING_DEBIT": "the old MISA account of the debit is empty and no Finny account was chosen. Choose one, then import this document again",
+    "MISA_ACCOUNT_MISSING_CREDIT": "the old MISA account of the credit is empty and no Finny account was chosen. Choose one, then import this document again",
+    "ACCOUNT_UNUSABLE": "Finny account {{accountCode}} cannot be used and no other was chosen. Choose a lowest-level account in use, then import this document again",
+    "SAME_ACCOUNT": "the debit and the credit account are both {{accountCode}}. Choose another for one of them, then import this document again"
+  },
+  "mark": {
+    "DOCUMENT_NUMBER_MISSING": "the document number is missing. Enter the number of the original document before posting",
+    "VOUCHER_TYPE_MISSING": "the document type is missing. Choose a document type in use in FIN-02 before posting",
+    "VOUCHER_TYPE_UNUSABLE": "document type {{name}} cannot be used. Choose a document type in use in FIN-02 before posting",
+    "PARTY_MISSING_DEBIT": "account {{accountCode}} requires a party, and the column Đối tượng Nợ is empty. Enter a partner code or an employee code before posting",
+    "PARTY_MISSING_CREDIT": "account {{accountCode}} requires a party, and the column Đối tượng Có is empty. Enter a partner code or an employee code before posting",
+    "EMPLOYEE_MISSING_DEBIT": "account {{accountCode}} requires a party, and the column Đối tượng Nợ is empty. Enter an employee code before posting",
+    "EMPLOYEE_MISSING_CREDIT": "account {{accountCode}} requires a party, and the column Đối tượng Có is empty. Enter an employee code before posting",
+    "FUND_SOURCE_MISSING_DEBIT": "account {{accountCode}} requires a fund source, and the column Nguồn tiền Nợ is empty. Enter a fund source code before posting",
+    "FUND_SOURCE_MISSING_CREDIT": "account {{accountCode}} requires a fund source, and the column Nguồn tiền Có is empty. Enter a fund source code before posting",
+    "DEPARTMENT_MISSING": "account {{accountCode}} requires a department, and the column Phòng ban is empty. Enter a department code before posting",
+    "EXPENSE_ITEM_MISSING": "account {{accountCode}} requires an expense item, and the column Hạng mục chi phí is empty. Enter the name of an expense item before posting",
+    "PARTY_UNUSABLE": "party code {{partyCode}} cannot be used in {{company}}. Add the partner in FIN-03, ask someone in the HR role to add the employee, or choose another code",
+    "EMPLOYEE_REQUIRED": "account {{accountCode}} takes employee codes only. Enter the code of an employee of {{company}}",
+    "FUND_SOURCE_UNUSABLE": "fund source {{fundSourceCode}} cannot be used. Enter the code of a fund source in use in FIN-02",
+    "FUND_SOURCE_OF_OTHER_ACCOUNT": "fund source {{fundSourceCode}} does not belong to account {{accountCode}}. Enter the code of a fund source of account {{accountCode}}",
+    "FUND_SOURCE_OF_OTHER_CURRENCY": "fund source {{fundSourceCode}} is in {{fundSourceCurrency}}, unlike the {{currencyCode}} of the document. Enter the code of a fund source in the right currency",
+    "DEPARTMENT_UNUSABLE": "department {{departmentCode}} cannot be used. Enter the code of a department in use in FIN-01",
+    "EXPENSE_ITEM_UNUSABLE": "expense item {{name}} cannot be used. Enter the name of an expense item in use in FIN-02",
+    "CURRENCY_UNUSABLE": "currency {{currencyCode}} cannot be used. Enter the code of a currency in use in FIN-02",
+    "CURRENCY_MISSING": "account {{accountCode}} requires a currency, and the column Loại tiền is empty. Enter the code of a currency in use in FIN-02 before posting",
+    "CURRENCY_IS_DONG": "account {{accountCode}} takes foreign currencies only, and the column Loại tiền says VND. Enter the code of a foreign currency in use in FIN-02 before posting",
+    "FOREIGN_AMOUNT_MISSING": "account {{accountCode}} requires a foreign amount above 0 when the currency is {{currencyCode}}. Enter a foreign amount above 0 before posting",
+    "DUE_DATE_INVALID": "the due date is in the wrong format. Write the date as dd/mm/yyyy",
+    "DUE_DATE_BEFORE_DOCUMENT_DATE": "due date {{dueDate}} is before document date {{documentDate}}. Enter a due date on or after the document date"
+  },
+  "entryMarks": {
+    "title_one": "The entry still lacks {{total}} thing from the imported file",
+    "title_other": "The entry still lacks {{total}} things from the imported file",
+    "dismiss": "Checked, remove the mark",
+    "dismissOf": "Checked, remove the mark: {{sentence}}",
+    "misaAccount": "Old MISA account"
+  },
+  "detail": {
+    "title_draft": "{{fileName}} — draft entries",
+    "title_posted": "{{fileName}} — entries",
+    "taken_one": "{{total}} document imported",
+    "taken_other": "{{total}} documents imported",
+    "leftOut_one": "{{total}} document left out",
+    "leftOut_other": "{{total}} documents left out",
+    "takenAndLeftOut": "{{taken}}, {{leftOut}}",
+    "partlyPosted": "Entries posted: {{posted}}, still draft: {{draft}}",
+    "downloadFile": "Download {{fileName}}",
+    "cancelledBy": "Cancelled by {{name}} at {{time}}",
+    "cancelReason": "Reason: {{reason}}",
+    "hasPayrollImport": "This month already has catch-up payroll. Check, so that nothing is booked twice",
+    "notFound": {
+      "title": "This import was not found in {{company}}",
+      "back": "Back to the imports"
+    },
+    "entries": {
+      "draftTitle": "Draft entries of the import",
+      "title": "Entries of the import",
+      "column": {
+        "entryNumber": "Entry number",
+        "documentNumber": "Document number",
+        "date": "Date",
+        "description": "Description",
+        "total": "Total",
+        "status": "Status"
+      },
+      "noNumber": "No number yet",
+      "open": "Open entry {{name}}",
+      "total": "Total",
+      "sides": "Total debit {{total}} · Total credit {{total}}",
+      "empty": "The import has no entry"
+    },
+    "merged": {
+      "title": "Documents merged into a draft that was there",
+      "column": {
+        "documentNumber": "Document number",
+        "rows": "Rows of the file",
+        "entry": "Entry they went into",
+        "total": "Total"
+      },
+      "draft": "Draft · {{documentNumber}}",
+      "deleted": "The entry was deleted"
+    }
+  },
+  "errorFile": {
+    "sheet": "Bút toán nhập bù",
+    "column": "Lỗi",
+    "name": "Dong-loi-{{fileName}}"
+  }
+}

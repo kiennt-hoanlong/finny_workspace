@@ -23,6 +23,7 @@ export const LIST_NS_I18N = [
   'ledger',
   'reconciliation',
   'payrollImport',
+  'entryImport',
   'journalAmend',
   'misaVersion',
   'cashFlow',

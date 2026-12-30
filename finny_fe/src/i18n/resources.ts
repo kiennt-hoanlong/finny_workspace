@@ -11,6 +11,7 @@ import enCurrency from './locales/en/currency.json';
 import enDefaultAccount from './locales/en/default-account.json';
 import enDepartment from './locales/en/department.json';
 import enEmployee from './locales/en/employee.json';
+import enEntryImport from './locales/en/entry-import.json';
 import enExpenseItem from './locales/en/expense-item.json';
 import enFiscalYear from './locales/en/fiscal-year.json';
 import enJournalAmend from './locales/en/journal-amend.json';
@@ -45,6 +46,7 @@ import viCurrency from './locales/vi/currency.json';
 import viDefaultAccount from './locales/vi/default-account.json';
 import viDepartment from './locales/vi/department.json';
 import viEmployee from './locales/vi/employee.json';
+import viEntryImport from './locales/vi/entry-import.json';
 import viExpenseItem from './locales/vi/expense-item.json';
 import viFiscalYear from './locales/vi/fiscal-year.json';
 import viJournalAmend from './locales/vi/journal-amend.json';
@@ -86,6 +88,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     ledger: viLedger,
     reconciliation: viReconciliation,
     payrollImport: viPayrollImport,
+    entryImport: viEntryImport,
     journalAmend: viJournalAmend,
     misaVersion: viMisaVersion,
     cashFlow: viCashFlow,
@@ -122,6 +125,7 @@ export const RESOURCES: Record<TLocale, TLocaleResources> = {
     ledger: enLedger,
     reconciliation: enReconciliation,
     payrollImport: enPayrollImport,
+    entryImport: enEntryImport,
     journalAmend: enJournalAmend,
     misaVersion: enMisaVersion,
     cashFlow: enCashFlow,

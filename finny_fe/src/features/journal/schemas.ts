@@ -5,6 +5,7 @@ import {
   ECashFlowIndicatorSource,
   ECashSourceKind,
   EDocumentNumberSource,
+  EEntryImportMarkCode,
   EEntrySide,
   EExchangeRateType,
   EJournalAttachmentPurpose,
@@ -39,6 +40,7 @@ import type {
   IJournalEntry,
   IJournalEntryCopy,
   IJournalEntryDetail,
+  IJournalEntryImportOrigin,
   IJournalEntryLine,
   IJournalEntryPreview,
   IJournalIssue,
@@ -53,7 +55,8 @@ import type {
   IUploadedJournalFile,
 } from '@finny/shared';
 
-const issueParamsSchema = z.record(
+/** What the sentence of a finding quotes, by the names its code gives them. */
+export const issueParamsSchema = z.record(
   z.string(),
   z.union([z.string(), z.number(), z.null(), z.array(z.string())]),
 );
@@ -315,6 +318,24 @@ export const accountingOverviewSchema = z.object({
   entryImportCount: z.number(),
 }) satisfies z.ZodType<IAccountingOverview>;
 
+/** What an entry has from files of catch-up entries: the rows of its lines, the marks left. */
+const entryImportOriginSchema = z.object({
+  lines: z.array(
+    z.object({ lineId: z.string(), rowNo: z.number(), misaAccountCode: z.string().nullable() }),
+  ),
+  marks: z.array(
+    z.object({
+      id: z.string(),
+      lineId: z.string().nullable(),
+      fileName: z.string().nullable(),
+      rowNo: z.number(),
+      code: z.enum(EEntryImportMarkCode),
+      params: issueParamsSchema,
+      canBeDismissed: z.boolean(),
+    }),
+  ),
+}) satisfies z.ZodType<IJournalEntryImportOrigin>;
+
 /** `GET /journal-entries/:id`: the entry as its page shows it. */
 export const journalEntryDetailSchema = journalEntrySchema.extend({
   period: accountingPeriodSchema,
@@ -331,6 +352,7 @@ export const journalEntryDetailSchema = journalEntrySchema.extend({
     }),
   ),
   payrollImport: z.object({ id: z.string(), salaryMonth: z.string() }).nullable(),
+  entryImport: entryImportOriginSchema.nullable(),
   allowedActions: z.array(z.enum(EJournalEntryAction)),
 }) satisfies z.ZodType<IJournalEntryDetail>;
 
