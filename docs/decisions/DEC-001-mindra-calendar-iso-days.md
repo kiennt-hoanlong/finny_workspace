@@ -15,11 +15,11 @@ máy ở hai múi giờ. Chứng từ kế toán chỉ cần ngày, không cần
 - Giá trị ngày trong props và callback là chuỗi ISO `YYYY-MM-DD` (`value`, `min`, `max`, `onValueChange`).
 - Mọi phép tính ngày trong `components/calendar/calendar-month.ts` dùng `Date.UTC`, nên không phụ thuộc múi giờ.
 - So sánh min/max bằng so sánh chuỗi ISO.
-- Riêng "hôm nay" (`getTodayIso`, export công khai) lấy theo giờ của máy người dùng, vì người dùng hiểu "hôm nay"
-  theo đồng hồ của họ.
+- "Hôm nay" (`getVnTodayIso`, export công khai) là ngày theo giờ Việt Nam, dù máy đặt múi giờ nào. Sửa ngày
+  2026-12-30 (TASK-1573, FIN-01 mục 6 dòng 1); trước đó là `getTodayIso`, theo giờ của máy.
 
 ## Hệ quả
 
 - Backend nhận và trả ngày dạng `YYYY-MM-DD`, không kèm giờ hay múi giờ.
-- Hai người ở hai múi giờ có thể thấy "hôm nay" khác nhau trong vài giờ quanh nửa đêm. Ngày đã chọn thì không lệch.
-- `getTodayIso` là API công khai mới của mindra-ui; đổi chữ ký của nó là breaking change.
+- Hai người ở hai múi giờ thấy cùng một "hôm nay".
+- `getVnTodayIso` là API công khai mới của mindra-ui; đổi chữ ký của nó là breaking change.

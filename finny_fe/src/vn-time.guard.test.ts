@@ -13,7 +13,7 @@ const MAY_NAME_A_ZONE: Record<string, string> = {
 
 /** Formats a moment, or reads a part of it, in some time zone. */
 const READS_A_ZONE =
-  /Intl\.DateTimeFormat|\.toLocale(?:Date|Time)String\(|\.get(?:FullYear|Month|Date|Day|Hours|Minutes)\(|new Date\(\s*\w+\s*,/;
+  /Intl\.DateTimeFormat|\.toLocale(?:Date|Time)String\(|\.toLocaleString\(|new Date\(\)\.toISOString\(\)\.|\.get(?:FullYear|Month|Date|Day|Hours|Minutes|Seconds)\(|new Date\(\s*\w+\s*,/;
 
 const listFiles = (): string[] =>
   readdirSync(import.meta.dirname, { recursive: true, encoding: 'utf8' })
