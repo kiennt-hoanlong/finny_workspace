@@ -633,7 +633,10 @@ export interface IPartnerForeignBank {
   swiftCode: string;
 }
 
-/** A bank account of a partner. `GET /partners/:id/bank-accounts` lists the default one first. */
+/**
+ * A bank account of a partner. `GET /partners/:id/bank-accounts` lists the default one first and
+ * those no longer in use last.
+ */
 export interface IPartnerBankAccount {
   id: string;
   bank: IBank;

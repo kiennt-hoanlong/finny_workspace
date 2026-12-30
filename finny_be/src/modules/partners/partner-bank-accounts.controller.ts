@@ -49,7 +49,10 @@ export class PartnerBankAccountsController {
     private readonly access: PartnerAccessService,
   ) {}
 
-  /** The default account first, then the others in the order they were added. */
+  /**
+   * The default account first, then those in use, the ones no longer in use last (UC 4.5 step 1),
+   * each in the order they were added.
+   */
   @ApiEnvelope(PartnerBankAccountResponseDto, { isArray: true })
   @ApiErrors(HttpStatus.NOT_FOUND)
   @RequirePermission(EAuditModule.Fin03, EPermissionAction.View)

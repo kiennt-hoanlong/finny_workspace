@@ -159,9 +159,11 @@ const byAddedOrder = (a: IPartnerBankAccount, b: IPartnerBankAccount): number =>
   a.accountNo.localeCompare(b.accountNo) ||
   a.id.localeCompare(b.id);
 
-/** The backend's order: the default first, then the others in the order they were added. */
+/** The backend's order: the default first, then those in use, then the others, each as added. */
 const byBackendOrder = (a: IPartnerBankAccount, b: IPartnerBankAccount): number =>
-  Number(b.isDefault) - Number(a.isDefault) || byAddedOrder(a, b);
+  Number(b.isDefault) - Number(a.isDefault) ||
+  Number(b.isActive) - Number(a.isActive) ||
+  byAddedOrder(a, b);
 
 const notFound = () => HttpResponse.json({ code: EApiErrorCode.NotFound }, { status: 404 });
 

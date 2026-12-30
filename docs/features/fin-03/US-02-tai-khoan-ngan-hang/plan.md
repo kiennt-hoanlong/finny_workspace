@@ -25,6 +25,7 @@
 | 21 | Câu hỏi khi chủ tài khoản khác tên đối tác, 3g (TASK-1297). Phép so "tên chuẩn hóa" chuyển từ máy chủ sang gói dùng chung để màn hình dùng cùng một bản | H05, E26, E27 | `packages/shared/src/partner-match.ts` (`isHeldByPartner`); `finny_fe/src/features/partner/use-account-holder-question.ts`, `components/account-holder-question.tsx`, hai hộp thoại thêm, sửa; `finny_be/src/modules/partners/partner-match.rules.spec.ts` |
 | 22 | Dòng nhắc gọi xác minh ở hai hộp thoại thêm, sửa của đối tác đã có chứng từ ghi sổ, bước 2 (TASK-1297) | E13 | `finny_fe/src/features/partner/components/bank-account-ceo-notice.tsx`, file locale |
 | 23 | "Ngân hàng nước ngoài" ở màn hình, 3e, 3f (TASK-1297): hai ô Tên ngân hàng, Mã SWIFT, dòng này chỉ có với đối tác Nước ngoài, tên gõ tay kèm mã SWIFT ở bảng và hộp "Sửa". Máy chủ so trùng theo mã SWIFT và số | E16, E18, E28, R13, R20 | `finny_fe/src/features/partner/components/bank-account-bank-fields.tsx`, `use-partner-bank-account-form.ts`, `schemas.ts`, `bank-account-format.ts`; `finny_be/src/modules/partners/partner-bank-account.rules.ts`, `partner-bank-accounts.service.ts`, `partner-merge.rules.ts`, migration `20261230120100_fin03_foreign_bank_account_key` |
+| 24 | Thứ tự bảng tài khoản, bước 1 (TASK-1297): Ngừng dùng ở cuối | E29 | `finny_be/src/modules/partners/partner-bank-account.view.ts` (`PARTNER_BANK_ACCOUNT_ORDER`) |
 
 ## Quyết định kỹ thuật
 
@@ -56,7 +57,6 @@
 ## Để lại cho story sau
 
 - Khoá ô Chủ tài khoản và chặn xoá tài khoản đã dùng trên chứng từ (R12): chưa có gì nối chứng từ với tài khoản của đối tác.
-- Tài khoản Ngừng dùng đứng cuối bảng (UC 4.5 bước 1): chưa có trong code.
 - Báo cáo ngoại lệ hằng tháng thuộc FIN-21 (QT-27.3 b).
 - Thêm lại đúng một tài khoản đang Ngừng dùng thì báo câu 3a: chờ PO xác nhận (câu hỏi 2 của story).
 - Test thêm ngày 2026-12-11 (`364d919`): Thu ngân đọc danh mục (E11), nhật ký khi sửa, ngừng dùng, dùng lại tài khoản (E14), nhật ký ghi tên ngân hàng gõ tay (E17), Quản trị gọi route tài khoản (R11), thông báo gộp ghi tên gõ tay (US-04 H14). Còn thiếu: tên gõ tay trên màn hình (E18).

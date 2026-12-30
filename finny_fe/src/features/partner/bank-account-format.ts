@@ -51,10 +51,10 @@ export const revealBankAccount = (
 
 /**
  * The account that takes the default flag once `account`, the default, is deleted or made inactive:
- * the active account added first (QT-07 c). `accounts` is the list as the API gives it, the default
- * first and then the others in the order they were added, which is the backend's order too. Read
- * again after that, the list starts with the account that took the flag, so it is the one given
- * then. `undefined` when no other account is active: the partner is left without a default (QT-07 d).
+ * the active account added first (QT-07 c). `accounts` is the list as the API gives it: the default
+ * first, then those in use in the order they were added, the others last. Read again after that, the
+ * list starts with the account that took the flag, so it is the one given then. `undefined` when no
+ * other account is active: the partner is left without a default (QT-07 d).
  */
 export const getNextDefaultBankAccount = (
   accounts: IPartnerBankAccount[],

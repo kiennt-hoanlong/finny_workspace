@@ -401,6 +401,32 @@ describe('partner bank accounts', () => {
     expect(await numbersOf(partner)).toEqual(['1000000002*', '1000000001', '1000000003']);
   });
 
+  it('lists the default account, then those in use, then the others, each as they were added (UC 4.5 step 1)', async () => {
+    const partner = await createPartner('NCC0001');
+    const added = [];
+    for (const accountNo of [
+      '1000000001',
+      '1000000002',
+      '1000000003',
+      '1000000004',
+      '1000000005',
+    ]) {
+      added.push(await addAccount(partner, accountNo));
+    }
+    const [first, second, , fourth] = added;
+    await patch(accountPath(partner, fourth), { isDefault: true });
+    await patch(accountPath(partner, second), { isActive: false });
+    await patch(accountPath(partner, first), { isActive: false });
+
+    expect(await numbersOf(partner)).toEqual([
+      '1000000004*',
+      '1000000003',
+      '1000000005',
+      '1000000001',
+      '1000000002',
+    ]);
+  });
+
   it('hands the flag of the default account made inactive to the active account added first, and makes no inactive account the default (QT-07 c)', async () => {
     const partner = await createPartner('NCC0001');
     const account = await addAccount(partner, '1000000001');
@@ -430,7 +456,7 @@ describe('partner bank accounts', () => {
       isActive: true,
       isDefault: true,
     });
-    expect(await numbersOf(partner)).toEqual(['1000000001*', '1000000002', '1000000003']);
+    expect(await numbersOf(partner)).toEqual(['1000000001*', '1000000003', '1000000002']);
   });
 
   it('leaves no default when no account is active, and lets the default flag be taken off (QT-07 d, QT-27.2 d)', async () => {
@@ -491,9 +517,9 @@ describe('partner bank accounts', () => {
       expect([added.isDefault, next.isDefault]).toEqual([true, false]);
       expect(await numbersOf(partner)).toEqual([
         '1000000003*',
+        '1000000004',
         '1000000001',
         '1000000002',
-        '1000000004',
       ]);
     });
 

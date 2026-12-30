@@ -18,7 +18,7 @@ import type { IUpdatePartnerBankAccountVariables } from './types';
 /** The bank catalogue, for the bank picker of an account. */
 export const useBanksQuery = () => useQuery(bankListOptions);
 
-/** The accounts of a partner, the default one first. */
+/** The accounts of a partner, the default one first and those no longer in use last. */
 export const usePartnerBankAccountsQuery = (partnerId: string) =>
   useQuery(partnerBankAccountListOptions(partnerId));
 
