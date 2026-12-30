@@ -5,9 +5,12 @@ import {
   EEntryImportReminderCode,
   EEntryImportStatus,
   EEntrySide,
+  EJournalEntryOrigin,
   EJournalEntryStatus,
   ENTRY_IMPORT_TEMPLATE_COLUMNS,
 } from '@finny/shared';
+
+import { journalEntryDetailFixture } from './journal-fixtures';
 
 import type {
   IEntryImport,
@@ -18,6 +21,7 @@ import type {
   IEntryImportListEntry,
   IEntryImportReview,
   IEntryImportSkippedDocument,
+  IJournalEntryDetail,
   IMadeEntryImport,
   IUserRef,
   TEntryImportCheckAnswer,
@@ -310,3 +314,47 @@ export const entryImportErrorFileFixture: IEntryImportErrorFile = {
 export const entryImportTemplateFixture = 'the template';
 
 export const entryImportFileFixture = 'the file of 07/2025';
+
+/**
+ * A draft of the import of 07/2025, on its page: its currency and its expense item are not in use,
+ * and its second line came with rows of another file, merged into it.
+ */
+export const importedDraftDetailFixture: IJournalEntryDetail = {
+  ...journalEntryDetailFixture,
+  origin: EJournalEntryOrigin.EntryImport,
+  entryImport: {
+    lines: [
+      { lineId: 'jl-1', rowNo: 3, misaAccountCode: '6427' },
+      { lineId: 'jl-2', rowNo: 9, misaAccountCode: null },
+    ],
+    marks: [
+      {
+        id: 'eim-currency',
+        lineId: null,
+        fileName: null,
+        rowNo: 3,
+        code: EEntryImportMarkCode.CurrencyUnusable,
+        params: { currencyCode: 'XYZ' },
+        canBeDismissed: true,
+      },
+      {
+        id: 'eim-department',
+        lineId: 'jl-1',
+        fileName: null,
+        rowNo: 3,
+        code: EEntryImportMarkCode.DepartmentUnusable,
+        params: { departmentCode: 'KTX' },
+        canBeDismissed: false,
+      },
+      {
+        id: 'eim-fund-source',
+        lineId: 'jl-2',
+        fileName: 'so-nhat-ky-chung-08-2025.xlsx',
+        rowNo: 9,
+        code: EEntryImportMarkCode.FundSourceUnusable,
+        params: { fundSourceCode: 'VCB99' },
+        canBeDismissed: false,
+      },
+    ],
+  },
+};

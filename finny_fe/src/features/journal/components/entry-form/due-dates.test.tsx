@@ -1,4 +1,9 @@
-import { composePermissionCode, EAuditModule, EPermissionAction } from '@finny/shared';
+import {
+  composePermissionCode,
+  EAuditModule,
+  EJournalEntryOrigin,
+  EPermissionAction,
+} from '@finny/shared';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -446,5 +451,30 @@ describe('"Hạn thanh toán" of a saved line', () => {
     await renderNewEntry(`?copyFrom=${copiedFromEntryId}&copyKind=DUPLICATE`);
 
     expect(await expectDueDate(2, '29/03/2027')).toBeInTheDocument();
+  });
+});
+
+describe('"Hạn thanh toán" of a draft made of a catch-up file (UC 4.17)', () => {
+  it.each([
+    ['empty, as it is worked out when the entry is posted', null, ''],
+    ['as the file has it', '2027-02-11', '11/02/2027'],
+  ])('stays %s, whatever the document date becomes', async (_case, saved, shown) => {
+    const sent = serve();
+    const asked = serveTerms();
+    await renderDraft({
+      ...makeDraft(saved),
+      origin: EJournalEntryOrigin.EntryImport,
+      entryImport: { lines: [], marks: [] },
+    });
+
+    await typeDocumentDate('20/01/2027');
+
+    expect(
+      await screen.findByRole('button', { name: `Hạn thanh toán dòng 2: ${shown}`.trim() }),
+    ).toBeVisible();
+    await pressSave();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.lines[1]).toMatchObject({ partnerId: CREDITOR.id, dueDate: saved });
+    expect(asked).toEqual([]);
   });
 });
