@@ -15,8 +15,9 @@ import { z } from 'zod';
 import {
   AUTH_ENDPOINTS,
   BACKEND_PROXY_PATH,
+  FILE_UPLOAD_PATHS,
   OWN_UPLOAD_HEADER,
-  PROFILE_ENDPOINTS,
+  OWN_UPLOAD_PATHS,
 } from '@/lib/endpoints';
 
 import {
@@ -110,22 +111,6 @@ export const limitBackendBody = bodyLimit({
     );
   },
 });
-
-/** The routes that take a file, as a `multipart/form-data` body. Every other write is JSON. */
-const FILE_UPLOAD_PATHS = [
-  '/journal-entries/attachments/upload',
-  '/fiscal-years/attachments/upload',
-  '/cash-sources/attachments/upload',
-  '/companies/attachments/upload',
-  '/partners/attachments/upload',
-  '/approvals/attachments/upload',
-  '/payroll-imports',
-  '/accounting-regulations/attachments/upload',
-  '/balance-reconciliation/attachments/upload',
-];
-
-/** Uploads for the caller's own record: taken from someone with no working company too. */
-const OWN_UPLOAD_PATHS: readonly string[] = [PROFILE_ENDPOINTS.payrollDocuments];
 
 /**
  * A page of another site can post a form with files but cannot add the working company header, so

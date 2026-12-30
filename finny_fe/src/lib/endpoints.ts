@@ -42,5 +42,25 @@ export const BFF_AUTH_ENDPOINTS = {
  */
 export const OWN_UPLOAD_HEADER = 'x-own-upload';
 
+/** Uploads for the caller's own record: taken from someone with no working company too. */
+export const OWN_UPLOAD_PATHS: readonly string[] = [PROFILE_ENDPOINTS.payrollDocuments];
+
+/**
+ * The backend paths that take a file, as a `multipart/form-data` body; every other write is JSON.
+ * The server answers 415 to a form sent anywhere else. MSW, which stands in for it in the tests of
+ * the web, takes them all: `vitest.setup.ts` holds each form a test sends against this list.
+ */
+export const FILE_UPLOAD_PATHS: readonly string[] = [
+  '/journal-entries/attachments/upload',
+  '/fiscal-years/attachments/upload',
+  '/cash-sources/attachments/upload',
+  '/companies/attachments/upload',
+  '/partners/attachments/upload',
+  '/approvals/attachments/upload',
+  '/payroll-imports',
+  '/accounting-regulations/attachments/upload',
+  '/balance-reconciliation/attachments/upload',
+];
+
 /** Same-origin pass-through to the backend: the browser calls `${BACKEND_PROXY_PATH}/<path>`. */
 export const BACKEND_PROXY_PATH = '/api/backend';
