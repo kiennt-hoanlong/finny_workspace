@@ -56,7 +56,10 @@ export interface IReconciliationRun extends IReconciliationRunRef {
   status: EReconciliationRunStatus;
   /** `null` while the run goes on. */
   finishedAt: string | null;
-  /** The lines the run found. `null` until it is done: a run that failed counted none. */
+  /**
+   * The lines the run found, as its notices count them: each employee is one, also for a caller who
+   * has them in one row. `null` until it is done: a run that failed counted none.
+   */
   discrepancyCount: number | null;
   /** Of those lines, the ones nobody has resolved. */
   openDiscrepancyCount: number;
@@ -107,8 +110,9 @@ export interface IDiscrepancySubject {
   /** `null` for the balance of the account itself, and when `payrollMasked`. */
   party: ILedgerParty | null;
   /**
-   * The balance is of an employee and the caller does not see pay (QT-59 d): who it is of is left
-   * out, the figures stay.
+   * The balance is of an employee and the caller does not see pay (QT-59 d). Who it is of is left
+   * out, and the employees of one period and account are one row: what their lines add up to, pair by
+   * pair, open while one of them is ("Che dòng lương").
    */
   payrollMasked: boolean;
   /** "Số bị lệch": the pairs that differ. */
@@ -174,7 +178,10 @@ export interface IReconciliationRunDetail extends IReconciliationRun {
  * number on the tab, and the count of the "Kế toán" page.
  */
 export interface IOpenDiscrepancyGroup extends IDiscrepancySubject {
-  /** The newest line of the group: its figures are the ones shown, and `resolve` takes its id. */
+  /**
+   * The newest line of the group: its figures are the ones shown, and `resolve` takes its id. Of the
+   * employees in one row (`payrollMasked`), the line that stands for them all.
+   */
   discrepancyId: string;
   firstRun: IReconciliationRunRef;
   lastRun: IReconciliationRunRef;
@@ -186,7 +193,8 @@ export interface IOpenDiscrepancyListQuery {
 
 /**
  * `POST /balance-reconciliation/discrepancies/:id/resolve` (QT-58 a). Closes every open line of the
- * same period, account and party.
+ * same period, account and party; for a caller who does not see pay, those of every employee when
+ * the line is of one.
  */
 export interface IResolveDiscrepancyInput {
   /** Required, at most `DISCREPANCY_NOTE_MAX_LENGTH`. */
@@ -196,7 +204,7 @@ export interface IResolveDiscrepancyInput {
 }
 
 export interface IResolvedDiscrepancies {
-  /** How many lines the marking closed. */
+  /** How many rows the marking closed: one for each run that has a line of it. */
   closedCount: number;
 }
 

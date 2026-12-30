@@ -102,6 +102,48 @@ export const toComparedBalance = (line: TDiscrepancyFigures): IComparedBalance =
   closing: { stored: line.storedClosing, recomputed: line.recomputedClosing },
 });
 
+/** What merging reads of a line; the rest of it goes with the line that stands for the others. */
+interface IMergeableLine extends TDiscrepancyFigures {
+  mismatchedFields: string[];
+  status: EDiscrepancyStatus;
+  resolvedAt: Date | null;
+  run: { startedAt: Date | null };
+}
+
+const timeOf = (moment: Date | null): number => moment?.getTime() ?? 0;
+
+/** Which of two lines stands for both: an open one, else the one closed last. */
+const pickStandIn = <TLine extends IMergeableLine>(left: TLine, right: TLine): TLine => {
+  if (left.status === EDiscrepancyStatus.Open || right.status === EDiscrepancyStatus.Open) {
+    return left.status === EDiscrepancyStatus.Open ? left : right;
+  }
+  return timeOf(right.resolvedAt) > timeOf(left.resolvedAt) ? right : left;
+};
+
+/**
+ * The one row that lines, of which there is at least one, make for someone who does not see pay
+ * (UC 4.13, "Che dòng lương"): what each pair adds up to over them, with the fields that differ in
+ * any of them. The row is open while one of them is. Its id, and how it was closed with which note
+ * and files, are those of the line that stands for them; its run is the last that found one.
+ */
+export const mergeLines = <TLine extends IMergeableLine>(lines: readonly TLine[]): TLine => {
+  const addUp = (figure: keyof TDiscrepancyFigures): Prisma.Decimal =>
+    lines.reduce((total, line) => total.plus(line[figure]), new Prisma.Decimal(0));
+  return {
+    ...lines.reduce(pickStandIn),
+    storedDebit: addUp('storedDebit'),
+    recomputedDebit: addUp('recomputedDebit'),
+    storedCredit: addUp('storedCredit'),
+    recomputedCredit: addUp('recomputedCredit'),
+    storedClosing: addUp('storedClosing'),
+    recomputedClosing: addUp('recomputedClosing'),
+    mismatchedFields: [...new Set(lines.flatMap(({ mismatchedFields }) => mismatchedFields))],
+    run: lines
+      .map(({ run }) => run)
+      .reduce((last, run) => (timeOf(run.startedAt) > timeOf(last.startedAt) ? run : last)),
+  };
+};
+
 export const toDiscrepancyPeriod = ({
   id,
   startDate,
@@ -152,7 +194,7 @@ const toParty = ({ partner, employee }: TLineRow): ILedgerParty | null => {
 /**
  * QT-59 d, for a caller who does not see pay: a balance does not say which of its lines are about
  * pay, and those of 141 and 1388 hold what was kept back from it. So nobody is named on any account,
- * as in "Số dư theo đối tượng".
+ * as in "Số dư theo đối tượng", and the lines of an account come here as one (`mergeLines`).
  */
 const isPayrollMasked = (line: TLineRow, seesPay: boolean): boolean =>
   !seesPay && line.employee !== null;

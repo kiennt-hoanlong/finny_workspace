@@ -274,7 +274,7 @@ export const autoClosedDiscrepancyFixture: IBalanceDiscrepancy = {
   attachments: [],
 };
 
-/** A13: account 334 of one employee, read by someone who does not see pay. The figures stay. */
+/** A13: the employees of account 334 as someone who does not see pay gets them, one row for all. */
 export const maskedDiscrepancyFixture: IBalanceDiscrepancy = {
   ...stillOpen,
   id: 'disc-334-masked',
@@ -426,7 +426,7 @@ export const openDiscrepancyGroupFixture: IOpenDiscrepancyGroup = {
   lastRun: toRunRef(nightlyRunFixture),
 };
 
-/** A row found three nights in a row, of an employee whose pay the reader does not see. */
+/** A row found three nights in a row, of the employees whose pay the reader does not see. */
 export const maskedOpenDiscrepancyGroupFixture: IOpenDiscrepancyGroup = {
   ...toSubject(maskedDiscrepancyFixture),
   discrepancyId: maskedDiscrepancyFixture.id,
