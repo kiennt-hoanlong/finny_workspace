@@ -1,8 +1,6 @@
 import {
   EApiErrorCode,
   EAuditAction,
-  EAuditModule,
-  EAuditObjectType,
   EJournalEntryKind,
   EJournalEntryOrigin,
   EJournalEntryStatus,
@@ -28,6 +26,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { workingCompanyOf } from '../accounts/account-reads.service';
 import { IAuditEntry } from '../audit-log/audit-log.service';
 import { IJournalAccess, JournalAccessService, seesPayroll } from './journal-access.service';
+import { JournalDraftDeletionService } from './journal-draft-deletion.service';
 import {
   IReadDraft,
   ISavedDraft,
@@ -83,6 +82,7 @@ export class JournalDraftService {
     private readonly read: JournalEntryReadService,
     private readonly posting: JournalPostingService,
     private readonly changes: JournalEntryChangesService,
+    private readonly deletion: JournalDraftDeletionService,
   ) {}
 
   async create(
@@ -146,26 +146,7 @@ export class JournalDraftService {
         }
         throw await this.explainRefusal(tx, actor, id, true);
       }
-      const entryInput = toEntryInput(before);
-      return {
-        result: undefined,
-        auditEntries: [
-          this.save.composeAuditEntry(EAuditAction.Delete, actor, id, {
-            before: composeEntrySnapshot(entryInput, before.totalAmount.toNumber()),
-            after: null,
-          }),
-          // Data-design section 6: one DELETE per file link, with the trace of the draft.
-          ...before.attachments.map((attachment): IAuditEntry => ({
-            action: EAuditAction.Delete,
-            objectType: EAuditObjectType.JournalEntryAttachment,
-            module: EAuditModule.Fin13,
-            objectId: attachment.id,
-            companyId,
-            before: { journalEntryId: id, storedFileId: attachment.storedFileId },
-            after: null,
-          })),
-        ],
-      };
+      return { result: undefined, auditEntries: this.deletion.composeAudits(actor, before) };
     });
   }
 

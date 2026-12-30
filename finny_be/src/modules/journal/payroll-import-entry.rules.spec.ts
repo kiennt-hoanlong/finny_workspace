@@ -1,8 +1,6 @@
 import { TPayrollColumnTotals } from '@finny/shared';
-import { composeCycle } from './journal-numbering.rules';
 import {
   composePayrollDescription,
-  composePayrollDocumentNumbers,
   composePayrollEntry,
   IPayrollEntryTargets,
   PAYROLL_ACCOUNT_CODES,
@@ -156,24 +154,5 @@ describe('the entry of an employee (Bảng 4.16b)', () => {
 
   it('says whose pay of which month it is', () => {
     expect(composePayrollDescription('2025-07', 'NV012')).toBe('Lương tháng 07/2025 NV012');
-  });
-});
-
-describe('the document numbers of an import (M-01)', () => {
-  const cycle = composeCycle(null, '2025-07-31', {
-    id: '2025',
-    year: 2025,
-    startDate: '2025-01-01',
-    endDate: '2025-12-31',
-  });
-
-  it('go on from the last one, passing over those typed', () => {
-    const typed = new Set(['PKT-2025-00004', 'PC-07']);
-    expect(composePayrollDocumentNumbers(3, cycle, 2, typed)).toEqual([
-      'PKT-2025-00003',
-      'PKT-2025-00005',
-      'PKT-2025-00006',
-    ]);
-    expect(composePayrollDocumentNumbers(0, cycle, 2, typed)).toEqual([]);
   });
 });

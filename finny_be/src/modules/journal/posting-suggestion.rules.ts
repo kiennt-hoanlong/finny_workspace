@@ -99,6 +99,34 @@ export const composeSuggestionStatKeys = (
   return [...keys.values()];
 };
 
+/** An entry as the statistics read it. */
+export interface IStatEntry {
+  description: string;
+  lines: readonly IStatLine[];
+}
+
+/** A row of `posting_suggestion_stats`, and how many entries of a batch use it. */
+export interface ISuggestionStatUse extends ISuggestionStatKey {
+  useCount: number;
+}
+
+/** The rows the entries of a batch add to, each once: a statement moves a row one time only. */
+export const countSuggestionStatUses = (entries: readonly IStatEntry[]): ISuggestionStatUse[] => {
+  const uses = new Map<string, ISuggestionStatUse>();
+  entries
+    .flatMap(({ description, lines }) => composeSuggestionStatKeys(description, lines))
+    .forEach((key) => {
+      const row = JSON.stringify([
+        key.normalizedDescription,
+        key.dimensionKey,
+        key.debitAccountId,
+        key.creditAccountId,
+      ]);
+      uses.set(row, { ...key, useCount: (uses.get(row)?.useCount ?? 0) + 1 });
+    });
+  return [...uses.values()];
+};
+
 /** The statistics of one pair of accounts, summed over the rows the question matches. */
 export interface IPairUse {
   debitAccount: { code: string };

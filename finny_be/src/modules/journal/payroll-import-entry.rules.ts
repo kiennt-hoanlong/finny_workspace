@@ -1,7 +1,6 @@
-import { INumberingFormat, TPayrollColumnTotals } from '@finny/shared';
+import { TPayrollColumnTotals } from '@finny/shared';
 import { Prisma } from '@prisma/client';
 import { composeContraTexts, totalOf } from './journal-entry-draft.rules';
-import { formatSequenceNumber, INumberingCycle } from './journal-numbering.rules';
 import { IBalanceAccount, partyDimensionOf } from './ledger-balance.rules';
 import { IPayrollTakenRow } from './payroll-import-file.rules';
 
@@ -36,19 +35,6 @@ export type TPayrollAccount = Pick<IBalanceAccount, 'id' | 'requiresEmployee' | 
 const namesEmployee = (code: string, account: TPayrollAccount): boolean =>
   code === ACCOUNT.Payable ||
   (DEDUCTION_ACCOUNT_CODES.includes(code) && partyDimensionOf(account) !== null);
-
-/** "Phiếu kế toán", the document type of every payroll entry. */
-export const PAYROLL_DOCUMENT_TYPE_CODE = 'PKT';
-
-/**
- * M-01, until the BA answers: no rule numbers the documents of 2025 and 2026 (QT-10 k), and 4.16
- * step 6 wants consecutive numbers, so Finny gives them this look, counted by year.
- */
-export const PAYROLL_DOCUMENT_FORMAT: INumberingFormat = {
-  prefix: PAYROLL_DOCUMENT_TYPE_CODE,
-  pattern: '{PREFIX}-{YYYY}-{SEQ}',
-  seqLength: 5,
-};
 
 export interface IPayrollEntryLine {
   lineNo: number;
@@ -157,21 +143,3 @@ export const composePayrollEntry = (
 /** "Lương tháng 07/2025 NV012". `month`: `YYYY-MM`. */
 export const composePayrollDescription = (month: string, employeeCode: string): string =>
   `Lương tháng ${month.slice(5, 7)}/${month.slice(0, 4)} ${employeeCode}`;
-
-/**
- * `count` document numbers of a cycle after `lastSeq`, one after the other, passing over the ones
- * someone typed on a draft of the same import.
- */
-export const composePayrollDocumentNumbers = (
-  count: number,
-  cycle: INumberingCycle,
-  lastSeq: number,
-  typed: ReadonlySet<string>,
-): string[] => {
-  const numbers: string[] = [];
-  for (let seq = lastSeq + 1; numbers.length < count; seq += 1) {
-    const number = formatSequenceNumber(PAYROLL_DOCUMENT_FORMAT, cycle, seq);
-    if (!typed.has(number)) numbers.push(number);
-  }
-  return numbers;
-};

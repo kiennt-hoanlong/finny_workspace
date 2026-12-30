@@ -36,9 +36,15 @@ import { JournalAmendController } from './journal-amend.controller';
 import { JournalAmendService } from './journal-amend.service';
 import { JournalAttachmentUploadService } from './journal-attachment-upload.service';
 import { JournalAttachmentsService } from './journal-attachments.service';
+import { JournalBatchCancelService } from './journal-batch-cancel.service';
+import { JournalBatchCheckService } from './journal-batch-check.service';
+import { JournalBatchFactsService } from './journal-batch-facts.service';
+import { JournalBatchNumberingService } from './journal-batch-numbering.service';
+import { JournalBatchPostingService } from './journal-batch-posting.service';
 import { JournalBookRateService } from './journal-book-rate.service';
 import { JournalCashFlowService } from './journal-cash-flow.service';
 import { JournalCorrectionRepeatService } from './journal-correction-repeat.service';
+import { JournalDraftDeletionService } from './journal-draft-deletion.service';
 import { JournalDraftRepeatService } from './journal-draft-repeat.service';
 import { JournalDraftSaveService } from './journal-draft-save.service';
 import { JournalDraftWriterService } from './journal-draft-writer.service';
@@ -145,8 +151,14 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     JournalDraftWriterService,
     JournalDraftSaveService,
     JournalDraftRepeatService,
+    JournalDraftDeletionService,
     JournalDraftService,
     JournalPostingService,
+    JournalBatchFactsService,
+    JournalBatchNumberingService,
+    JournalBatchCheckService,
+    JournalBatchPostingService,
+    JournalBatchCancelService,
     JournalEntryChangesService,
     JournalAmendCheckService,
     JournalRevisionsService,
@@ -213,6 +225,9 @@ import { PostingSuggestionsService } from './posting-suggestions.service';
     LedgerCatalogService,
     LedgerBalanceService,
     JournalNumberingService,
+    JournalBatchPostingService,
+    JournalBatchCancelService,
+    JournalDraftDeletionService,
     LedgerNightlyCheckService,
     PartnerEntriesService,
     PartnerMergeScopeService,

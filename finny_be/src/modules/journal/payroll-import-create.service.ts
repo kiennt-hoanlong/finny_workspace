@@ -27,17 +27,14 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { readUploadedFileName } from '../files/upload-too-large.interceptor';
 import { composeCatchUpRange } from './accounting-overview.rules';
 import { XLSX_CONTENT_TYPE } from './excel-response';
+import { CATCH_UP_DOCUMENT_TYPE_CODE } from './journal-batch.rules';
 import { JournalDraftSaveService } from './journal-draft-save.service';
 import { journalEntryErrors } from './journal-entry.errors';
 import { PAYROLL_EXPENSE_ITEM_CODE } from './ledger-catalog.rules';
 import { IPostingPeriod, LedgerCatalogService } from './ledger-catalog.service';
 import { LEDGER_BATCH_TIMEOUT_MS } from './ledger-write.service';
 import { IPayrollFileContent, PayrollImportCheckService } from './payroll-import-check.service';
-import {
-  composePayrollDescription,
-  composePayrollEntry,
-  PAYROLL_DOCUMENT_TYPE_CODE,
-} from './payroll-import-entry.rules';
+import { composePayrollDescription, composePayrollEntry } from './payroll-import-entry.rules';
 import { IPayrollImportRequest, PayrollImportReadsService } from './payroll-import-reads.service';
 import { IPayrollImportActor } from './payroll-import-state.service';
 import { payrollImportErrors } from './payroll-import.errors';
@@ -302,7 +299,7 @@ export class PayrollImportCreateService {
   ): Promise<void> {
     const [documentType, expenseItem] = await Promise.all([
       tx.voucherType.findUnique({
-        where: { code: PAYROLL_DOCUMENT_TYPE_CODE },
+        where: { code: CATCH_UP_DOCUMENT_TYPE_CODE },
         select: { id: true },
       }),
       tx.expenseItem.findUnique({
