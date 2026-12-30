@@ -512,9 +512,12 @@ export class JournalAmendService {
       lockPeriodIds: [entry.periodId],
       attachedFileCount: candidate.attachments.length,
     });
+    const isReversal = entry.kind === EJournalEntryKind.Reversal;
     const found = findAmendIssues(prepared.issues, {
-      isReversal: entry.kind === EJournalEntryKind.Reversal,
-      keptEarlyDueLines: findKeptEarlyDueLines(prepared.lines, toEntryInput(entry)),
+      isReversal,
+      keptEarlyDueLines: findKeptEarlyDueLines(prepared.lines, toEntryInput(entry), {
+        isReversal,
+      }),
     });
     const issues = mergeAmendIssues(limits, found);
     if (issues.length > 0) {

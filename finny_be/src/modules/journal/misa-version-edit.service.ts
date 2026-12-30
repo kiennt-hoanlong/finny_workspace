@@ -110,17 +110,20 @@ export class MisaVersionEditService {
         `lines: ${unknownIds.join(', ')} are not lines of this entry`,
       );
     }
+    const isReversal = before.reversesEntryId !== null;
     const issues = findMisaIssues(prepared.issues, {
       postingDate: prepared.header.postingDate,
       period: {
         startDate: fromDateColumn(before.period.startDate),
         endDate: fromDateColumn(before.period.endDate),
       },
-      isReversal: before.reversesEntryId !== null,
+      isReversal,
       documentTypeId: prepared.header.documentTypeId,
       documentType: prepared.voucherType,
       savedDocumentTypeId: before.documentTypeId,
-      keptEarlyDueLines: findKeptEarlyDueLines(prepared.lines, toEntryInput(before)),
+      keptEarlyDueLines: findKeptEarlyDueLines(prepared.lines, toEntryInput(before), {
+        isReversal,
+      }),
     });
     if (issues.length > 0) {
       throw journalEntryErrors.postBlocked(issues);

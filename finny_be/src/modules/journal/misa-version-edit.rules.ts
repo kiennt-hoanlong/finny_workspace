@@ -58,22 +58,25 @@ interface ISavedDueDates {
 }
 
 /**
- * The numbers of the lines that were due before the document date already, and whose due date is
- * not changed. So is a reversal: it has the day it was made and the due dates of the entry it turns
- * around.
+ * The numbers of the lines that may be due before the document date, since the edit leaves their due
+ * date as it is: those that were already and, of a reversal, every one. It has the due dates of the
+ * entry it turns around, whatever day it is made on or moved to: 9j is of what is typed.
  */
 export const findKeptEarlyDueLines = (
   lines: readonly IDueLine[],
   { documentDate, lines: savedLines }: ISavedDueDates,
+  { isReversal }: Pick<IMisaIssueCheck, 'isReversal'>,
 ): ReadonlySet<number> => {
-  const early = new Map(
+  const isLeft = (dueDate: string): boolean =>
+    isReversal || (documentDate !== null && dueDate < documentDate);
+  const left = new Map(
     savedLines
-      .filter(({ dueDate }) => dueDate !== null && documentDate !== null && dueDate < documentDate)
+      .filter(({ dueDate }) => dueDate !== null && isLeft(dueDate))
       .map(({ id, dueDate }) => [id, dueDate]),
   );
   return new Set(
     lines
-      .filter(({ id, dueDate }) => dueDate !== null && early.get(id) === dueDate)
+      .filter(({ id, dueDate }) => dueDate !== null && left.get(id) === dueDate)
       .map(({ lineNo }) => lineNo),
   );
 };
