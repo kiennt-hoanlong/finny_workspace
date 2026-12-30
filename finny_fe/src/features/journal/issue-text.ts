@@ -7,6 +7,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { useSessionQuery } from '@/features/auth';
+import { hasErrorCode } from '@/lib';
 import { formatIsoAsVnDate, formatVnNumber } from '@mindra-ui';
 
 import { formatForeignAmount, formatMonth } from './format';
@@ -286,6 +287,16 @@ export const formatJournalErrorCode = (
     default:
       return null;
   }
+};
+
+/**
+ * "Lập lại bút toán đúng" of the pay of somebody who has another for the month (UC 4.16, 2i): who,
+ * and which month. `null` for any other failure.
+ */
+export const formatPaidAlready = (t: TFunction<'journal'>, error: unknown): string | null => {
+  if (!hasErrorCode(error, EApiErrorCode.JournalEntryPaidAlready)) return null;
+  const [employeeCode = '', salaryMonth = ''] = error.mentions;
+  return t('errors.JOURNAL_ENTRY_PAID_ALREADY', { employeeCode, month: formatMonth(salaryMonth) });
 };
 
 /**

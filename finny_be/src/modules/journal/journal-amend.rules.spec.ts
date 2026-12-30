@@ -54,6 +54,7 @@ const facts = (over: Partial<IAmendFacts> = {}): IAmendFacts => ({
   originalDate: null,
   takenNumber: null,
   cancelledImport: null,
+  paidAgain: null,
   pendingReversalId: null,
   yearPeriods: [january, february],
   reversalPeriods: { fiscalYear: year, periods: [january, february] },
@@ -155,6 +156,18 @@ describe('journal amend rules (QT-21, QT-24.1, QT-25, QT-63)', () => {
         },
       ]);
       expect(findAmendBlockers(facts({ cancelledImport }))).toEqual([]);
+    });
+
+    it('keeps a reversal whose original would pay somebody twice for a month', () => {
+      const paidAgain = { entryNumber: 'BT-2025-00001', salaryMonth: '2025-07' };
+      expect(findCancelBlockers(facts({ paidAgain }))).toEqual([
+        { code: EJournalBlockerCode.OriginalPaidAgain, severity: ERROR, params: paidAgain },
+      ]);
+      // The number names the entry that is in the way.
+      expect(findCancelBlockers(facts({ paidAgain, takenNumber }))).toEqual([
+        expect.objectContaining({ code: EJournalBlockerCode.OriginalNumberTaken }),
+      ]);
+      expect(findAmendBlockers(facts({ paidAgain }))).toEqual([]);
     });
 
     it('says what stops an amendment first, and gives one reason', () => {

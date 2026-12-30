@@ -18,6 +18,7 @@ import { workingCompanyOf } from '../accounts/account-reads.service';
 import { readUploadedFileName } from '../files/upload-too-large.interceptor';
 import { composeCatchUpRange } from './accounting-overview.rules';
 import { JournalDraftSaveService } from './journal-draft-save.service';
+import { journalEntryErrors } from './journal-entry.errors';
 import { LedgerCatalogService } from './ledger-catalog.service';
 import { LEDGER_BATCH_TIMEOUT_MS } from './ledger-write.service';
 import {
@@ -31,6 +32,7 @@ import { IPayrollFile, PayrollImportFileService } from './payroll-import-file.se
 import { IPayrollImportRequest, PayrollImportReadsService } from './payroll-import-reads.service';
 import {
   assertPeriodOpen,
+  EmployeePaidMeanwhileError,
   IPayrollImportPlan,
   PayrollImportSaveService,
 } from './payroll-import-save.service';
@@ -201,8 +203,10 @@ export class PayrollImportCreateService {
   }
 
   /**
-   * Someone may take an employee of the file in for the month between the check and the save (2i): the
-   * unique index refuses the import, and the rows are checked again, which leaves that employee out.
+   * Someone may pay an employee of the file for the month between the check and the save (2i), by
+   * another file or by "Lập lại bút toán đúng": the save finds it, or the unique index does, and the
+   * rows are checked again, which leaves that employee out. Books that change under every try are
+   * told as busy.
    */
   private async checkAndSave(
     audit: IAuditContext,
@@ -219,8 +223,11 @@ export class PayrollImportCreateService {
           { timeoutMs: LEDGER_BATCH_TIMEOUT_MS },
         );
       } catch (error) {
-        const isPaidMeanwhile = uniqueViolationFields(error).includes('payrollMonth');
-        if (!isPaidMeanwhile || attempt === MAX_ATTEMPTS) throw error;
+        const isPaidMeanwhile =
+          error instanceof EmployeePaidMeanwhileError ||
+          uniqueViolationFields(error).includes('payrollMonth');
+        if (!isPaidMeanwhile) throw error;
+        if (attempt === MAX_ATTEMPTS) throw journalEntryErrors.ledgerBusy();
       }
     }
   }

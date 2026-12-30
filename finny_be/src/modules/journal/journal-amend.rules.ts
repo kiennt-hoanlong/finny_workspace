@@ -33,8 +33,8 @@ export interface ITakenNumber {
   holderNumber: string | null;
 }
 
-/** The payroll import the original of a reversal is of, cancelled while it was reversed. */
-export interface ICancelledImport {
+/** The original of a reversal, as somebody's pay. */
+export interface IOriginalPay {
   /** The original. */
   entryNumber: string | null;
   /** `YYYY-MM`. */
@@ -56,7 +56,9 @@ export interface IAmendFacts {
   /** The entry it turns around cannot come back with its number; `null` when it can. */
   takenNumber: ITakenNumber | null;
   /** The entry it turns around has no import to come back to; `null` when it has, or never had. */
-  cancelledImport: ICancelledImport | null;
+  cancelledImport: IOriginalPay | null;
+  /** The entry it turns around would pay somebody twice; `null` when it would not, or is no pay. */
+  paidAgain: IOriginalPay | null;
   /** A reversal of it left as a draft before v0.4.0. */
   pendingReversalId: string | null;
   /** The periods of its fiscal year, oldest first: where an amendment may move it (QT-63 a). */
@@ -68,7 +70,7 @@ export interface IAmendFacts {
 export type TAmendBlockerFacts = Pick<IAmendFacts, 'status' | 'hasSourceDocument' | 'period'>;
 
 type TCancelBlockerFacts = TAmendBlockerFacts &
-  Pick<IAmendFacts, 'takenNumber' | 'cancelledImport'>;
+  Pick<IAmendFacts, 'takenNumber' | 'cancelledImport' | 'paidAgain'>;
 
 type TReversalDateFacts = Pick<IAmendFacts, 'postingDate' | 'reversalPeriods'>;
 
@@ -119,8 +121,9 @@ export const findAmendBlockers = (facts: TAmendBlockerFacts): IJournalIssue[] =>
  * Cancel: as an amendment. A cancelled reversal gives its original back, which the specification
  * does not say cannot be. It cannot when that would undo the cancellation of a payroll import: the
  * import does not come back (UC 4.16, 7a), its month is imported again, and the person would be paid
- * twice in the books. Nor with a number another entry was posted under since (QT-09 c): the reversal
- * stays until that entry is cancelled.
+ * twice in the books. Nor with a number another entry was posted under since (QT-09 c), nor while the
+ * person has another pay of the month, by "Lập lại" or another file (2i): the reversal stays until
+ * that entry is gone.
  */
 export const findCancelBlockers = (facts: TCancelBlockerFacts): IJournalIssue[] =>
   takeFirst([
@@ -131,6 +134,9 @@ export const findCancelBlockers = (facts: TCancelBlockerFacts): IJournalIssue[] 
     ...(facts.takenNumber === null
       ? []
       : [blocker(EJournalBlockerCode.OriginalNumberTaken, { ...facts.takenNumber })]),
+    ...(facts.paidAgain === null
+      ? []
+      : [blocker(EJournalBlockerCode.OriginalPaidAgain, { ...facts.paidAgain })]),
   ]);
 
 /**
