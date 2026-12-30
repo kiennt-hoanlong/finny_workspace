@@ -7,7 +7,6 @@ import {
   getErrorTextKey,
   getNoSaveErrorText,
   getWriteErrorText,
-  isAnswerLost,
   isApiError,
   useIsMounted,
 } from '@/lib';
@@ -22,6 +21,7 @@ import {
   toPostedState,
   toRefusedState,
 } from './post-outcome';
+import { useRefusedTexts } from './use-refused-texts';
 
 import type { IJournalEntryDetail } from '@finny/shared';
 
@@ -33,16 +33,15 @@ import type { IEntryOutcomeState } from '../entry-form/entry-outcome';
  * posting, done or refused, opens the page again with what it found, which the note under the title
  * says; one that ends after the user left the page says it in a toast.
  */
-export const useDraftEntryActions = ({
-  id,
-  version,
-}: Pick<IJournalEntryDetail, 'id' | 'version'>) => {
+export const useDraftEntryActions = (entry: IJournalEntryDetail) => {
+  const { id, version, description } = entry;
   const { t } = useTranslation('journal');
   const { t: tCommon } = useTranslation('common');
   const { state } = useLocation();
   const navigate = useNavigate();
   const isMounted = useIsMounted();
   const { showToast } = useToast();
+  const describeRefused = useRefusedTexts();
   const removal = useDeleteJournalEntryMutation(() => {
     showToast(t('entryActions.deleted'));
     if (isMounted()) void navigate(readDraftList(state), { replace: true });
@@ -69,21 +68,26 @@ export const useDraftEntryActions = ({
   const openAgain = (outcome: IEntryOutcomeState): void => {
     void navigate(journalEntryPath(id), { replace: true, state: { ...outcome, ...draftList } });
   };
+  /** Names the draft, as the page is of something else by now. A toast has room for one reason. */
+  const sayRefusedAway = ({ entryOutcome }: IEntryOutcomeState): void => {
+    const { title, texts } = describeRefused(entry, entryOutcome);
+    showToast(
+      description ? t('entryActions.outcome.ofDraft', { title, description }) : title,
+      'destructive',
+      texts.length === 1 ? texts[0] : t('entryActions.outcome.refusedAway'),
+    );
+  };
   const posting = usePostJournalEntryMutation({
     onPosted: (posted) => {
-      const { entry, notices } = posted;
       const getText = isMounted() ? getPostedToastText : getPostedAwayText;
-      const text = getText(t, entry.entryNumber, notices);
+      const text = getText(t, posted.entry.entryNumber, posted.notices);
       if (text) showToast(text);
       if (isMounted()) openAgain(toPostedState(posted));
     },
     onRefused: (error, asked) => {
-      if (isMounted()) {
-        openAgain(toRefusedState(error, asked, describePostFailure(error)));
-        return;
-      }
-      const title = isAnswerLost(error) ? 'unknownTitle' : 'refusedTitle';
-      showToast(t(`entryActions.outcome.${title}`), 'destructive');
+      const refused = toRefusedState(error, asked, describePostFailure(error));
+      if (isMounted()) openAgain(refused);
+      else sayRefusedAway(refused);
     },
   });
 

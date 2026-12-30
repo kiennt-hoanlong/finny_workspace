@@ -22,17 +22,20 @@ export interface IEntryOutcome {
   foundOn?: IEntryReading;
 }
 
+/**
+ * This load of the page: another one after F5, which keeps the `location.state`. Read once, as a
+ * browser may work it out again from the clock of the machine each time it is asked.
+ */
+export const PAGE_LOAD = performance.timeOrigin;
+
 /** What the page showed when something was found of its entry. */
 export interface IEntryReading {
   version: number;
-  /** `performance.timeOrigin`: another one after F5, which keeps the `location.state`. */
+  /** `PAGE_LOAD`, when it was found. */
   pageLoad: number;
 }
 
-export const noteReading = (version: number): IEntryReading => ({
-  version,
-  pageLoad: performance.timeOrigin,
-});
+export const noteReading = (version: number): IEntryReading => ({ version, pageLoad: PAGE_LOAD });
 
 /** The `location.state` of the page of an entry opened right after the form saved it. */
 export interface IEntryOutcomeState {

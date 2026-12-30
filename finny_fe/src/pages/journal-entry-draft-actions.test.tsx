@@ -340,6 +340,22 @@ describe('JournalEntryPage of a draft', () => {
 
     expect(await screen.findByRole('heading', { name: /BT-2027-00001/ })).toBeInTheDocument();
     expect(screen.queryByText('Chưa rõ bút toán đã được ghi sổ hay chưa')).not.toBeInTheDocument();
+    expect(screen.getByText('Đã ghi sổ bút toán BT-2027-00001')).toBeInTheDocument();
+  });
+
+  it('asks no more to load the page again once the entry was posted', async () => {
+    refusePost({ code: EApiErrorCode.JournalEntryChanged, mentions: ['', ...CHAU] }, 409);
+    const { queryClient } = renderDraft();
+    await pressPost();
+    expect(await screen.findByText('Chưa ghi sổ được bút toán')).toBeInTheDocument();
+
+    server.use(
+      http.get('*/journal-entries/:id', () => HttpResponse.json(postedJournalEntryDetailFixture)),
+    );
+    await act(async () => queryClient.invalidateQueries());
+
+    expect(await screen.findByRole('heading', { name: /BT-2027-00001/ })).toBeInTheDocument();
+    expect(screen.queryByText('Chưa ghi sổ được bút toán')).not.toBeInTheDocument();
   });
 
   it('no longer says why it was refused once the draft was saved again', async () => {
@@ -375,7 +391,7 @@ describe('JournalEntryPage of a draft', () => {
   it('keeps over F5 why it was refused, but not that the page is to be loaded again', async () => {
     const { router } = renderDraft();
     await screen.findByRole('button', { name: 'Ghi sổ' });
-    const openAfterReload = async (code: EApiErrorCode) =>
+    const openAfterReload = async (code: EApiErrorCode | null) =>
       act(async () =>
         router.navigate(`/ledger/entries/${journalEntryDetailFixture.id}`, {
           state: {
@@ -383,6 +399,7 @@ describe('JournalEntryPage of a draft', () => {
               issues: [],
               notices: [],
               postResult: { posted: false, code, issues: [] },
+              isAnswerLost: code === null,
               foundOn: { version: journalEntryDetailFixture.version, pageLoad: 1 },
             },
           },
@@ -394,6 +411,9 @@ describe('JournalEntryPage of a draft', () => {
     await openAfterReload(EApiErrorCode.JournalEntryNotDraft);
     expect(screen.queryByText('Không ghi sổ lại được')).not.toBeInTheDocument();
     expect(screen.queryByText('Chưa ghi sổ được bút toán')).not.toBeInTheDocument();
+    // Loading it again was the check that an answer that never came asks for.
+    await openAfterReload(null);
+    expect(screen.queryByText('Chưa rõ bút toán đã được ghi sổ hay chưa')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -409,13 +429,46 @@ describe('JournalEntryPage of a draft', () => {
           },
         ],
       },
-      'Đã ghi sổ bút toán BT-2027-00001. Bút toán chưa có tệp gốc nên mang nhãn Thiếu tệp',
+      ['Đã ghi sổ bút toán BT-2027-00001. Bút toán chưa có tệp gốc nên mang nhãn Thiếu tệp'],
     ],
-    ['refused', 422, { code: EApiErrorCode.ChiefAccountantMissing }, 'Chưa ghi sổ được bút toán'],
-    ['answered too late', 504, {}, 'Chưa rõ bút toán đã được ghi sổ hay chưa'],
+    [
+      'refused, of which entry and why',
+      422,
+      { code: EApiErrorCode.ChiefAccountantMissing },
+      [
+        `Chưa ghi sổ được bút toán · ${journalEntryDetailFixture.description}`,
+        'Mindra chưa khai báo kế toán trưởng. Hãy nhờ quản trị viên tại Hoàn Long khai báo ở màn hình Khai báo pháp nhân rồi ghi sổ',
+      ],
+    ],
+    [
+      'refused for more reasons than one',
+      422,
+      {
+        code: EApiErrorCode.JournalEntryPostBlocked,
+        details: [1, 2].map((lineNo) => ({
+          code: EJournalIssueCode.LineFundSourceRequired,
+          severity: EJournalIssueSeverity.Error,
+          lineNo,
+          params: { accountCode: '1121' },
+        })),
+      },
+      [
+        `Chưa ghi sổ được bút toán · ${journalEntryDetailFixture.description}`,
+        'Hãy mở lại bút toán và bấm Ghi sổ để xem lý do',
+      ],
+    ],
+    [
+      'answered too late',
+      504,
+      {},
+      [
+        `Chưa rõ bút toán đã được ghi sổ hay chưa · ${journalEntryDetailFixture.description}`,
+        'Máy chủ phản hồi quá lâu. Thao tác có thể đã được thực hiện: hãy kiểm tra lại trước khi thử lần nữa.',
+      ],
+    ],
   ])(
     'says in a toast that it was %s, to a user who left the page',
-    async (_, status, body, text) => {
+    async (_, status, body, [title = '', reason]) => {
       const { promise, resolve } = Promise.withResolvers<undefined>();
       server.use(
         http.post('*/journal-entries/:id/post', async () => {
@@ -430,7 +483,8 @@ describe('JournalEntryPage of a draft', () => {
 
       resolve(undefined);
 
-      await findToast(text);
+      await findToast(title);
+      if (reason) await findToast(reason);
       expect(router.state.location.pathname).toBe('/ledger/journal');
     },
   );
@@ -466,6 +520,25 @@ describe('JournalEntryPage of a draft', () => {
       screen.getByText('Bút toán chưa có tệp gốc nên mang nhãn Thiếu tệp'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ghi sổ' })).not.toBeInTheDocument();
+  });
+
+  it('says no more that the file is missing once the entry has it', async () => {
+    postWith([
+      {
+        code: EJournalNoticeCode.MissingAttachment,
+        params: { reasons: [EMissingAttachmentReason.DocumentType] },
+      },
+    ]);
+    const { queryClient } = renderDraft();
+    await pressPost();
+    const sentence = 'Bút toán chưa có tệp gốc nên mang nhãn Thiếu tệp';
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+
+    const attached = { ...postedJournalEntryDetailFixture, missingAttachmentReasons: [] };
+    server.use(http.get('*/journal-entries/:id', () => HttpResponse.json(attached)));
+    await act(async () => queryClient.invalidateQueries());
+
+    await waitFor(() => expect(screen.queryByText(sentence)).not.toBeInTheDocument());
   });
 
   it('keeps on the page that an entry of another partner has the number typed', async () => {
