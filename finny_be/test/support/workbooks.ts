@@ -17,26 +17,53 @@ const uint32 = (value: number): Buffer => {
   return bytes;
 };
 
-const composeZip = (parts: Readonly<Record<string, string>>): Buffer => {
+const uint64 = (value: number): Buffer => {
+  const bytes = Buffer.alloc(8);
+  bytes.writeBigUInt64LE(BigInt(value));
+  return bytes;
+};
+
+interface IPacking {
+  isStored?: boolean;
+  /** The sizes of a part are after it, in 8 bytes each: Apache POI writes a file as it goes. */
+  isStreamed?: boolean;
+}
+
+const composeZip = (
+  parts: Readonly<Record<string, string>>,
+  { isStored = false, isStreamed = false }: IPacking,
+): Buffer => {
   const bodies: Buffer[] = [];
   const entries: Buffer[] = [];
   let offset = 0;
   Object.entries(parts).forEach(([name, text]) => {
     const nameBytes = Buffer.from(name);
     const raw = Buffer.from(text);
-    const packed = deflateRawSync(raw, { level: 9 });
-    const head = Buffer.concat([
-      ...[20, 0, 8, 0, 0x21].map(uint16),
-      ...[crc32(raw), packed.length, raw.length].map(uint32),
-      ...[nameBytes.length, 0].map(uint16),
+    const packed = isStored ? raw : deflateRawSync(raw, { level: 9 });
+    const headWith = (sizes: number[]): Buffer =>
+      Buffer.concat([
+        ...[20, isStreamed ? 8 : 0, isStored ? 0 : 8, 0, 0x21].map(uint16),
+        ...sizes.map(uint32),
+        ...[nameBytes.length, 0].map(uint16),
+      ]);
+    const sizes = [crc32(raw), packed.length, raw.length];
+    const sizesAfter = [
+      ...[0x08074b50, crc32(raw)].map(uint32),
+      ...[packed.length, raw.length].map(uint64),
+    ];
+    const body = Buffer.concat([
+      uint32(0x04034b50),
+      headWith(isStreamed ? [0, 0, 0] : sizes),
+      nameBytes,
+      packed,
+      ...(isStreamed ? sizesAfter : []),
     ]);
-    const body = Buffer.concat([uint32(0x04034b50), head, nameBytes, packed]);
     bodies.push(body);
     entries.push(
       Buffer.concat([
         uint32(0x02014b50),
         uint16(20),
-        head,
+        headWith(sizes),
         ...[0, 0, 0].map(uint16),
         ...[0, offset].map(uint32),
         nameBytes,
@@ -63,27 +90,33 @@ const SHEET_TYPES = 'application/vnd.openxmlformats-officedocument.spreadsheetml
 /**
  * A workbook of one sheet out of its XML (`<row r="1">…`), for what no program would write: a cell
  * in the last column of a far row takes 1 KB of file and 2 GB once each empty cell before it is
- * filled in.
+ * filled in. `workbookName`: Excel on the web saves "workbook22" or another number.
  */
-export const composeRawWorkbook = (rowsXml: string): Buffer =>
-  composeZip({
-    '[Content_Types].xml':
-      `<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ` +
-      'ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
-      `<Override PartName="/xl/workbook.xml" ContentType="${SHEET_TYPES}.sheet.main+xml"/>` +
-      `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="${SHEET_TYPES}.worksheet+xml"/>` +
-      '</Types>',
-    '_rels/.rels':
-      `<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" ` +
-      `Type="${OFFICE}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    'xl/_rels/workbook.xml.rels':
-      `<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" ` +
-      `Type="${OFFICE}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
-    'xl/workbook.xml':
-      `<workbook xmlns="${SHEETS}" xmlns:r="${OFFICE}"><sheets>` +
-      '<sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>',
-    'xl/worksheets/sheet1.xml': `<worksheet xmlns="${SHEETS}"><sheetData>${rowsXml}</sheetData></worksheet>`,
-  });
+export const composeRawWorkbook = (
+  rowsXml: string,
+  { workbookName = 'workbook', ...packing }: IPacking & { workbookName?: string } = {},
+): Buffer =>
+  composeZip(
+    {
+      '[Content_Types].xml':
+        `<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ` +
+        'ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        `<Override PartName="/xl/${workbookName}.xml" ContentType="${SHEET_TYPES}.sheet.main+xml"/>` +
+        `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="${SHEET_TYPES}.worksheet+xml"/>` +
+        '</Types>',
+      '_rels/.rels':
+        `<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" ` +
+        `Type="${OFFICE}/officeDocument" Target="xl/${workbookName}.xml"/></Relationships>`,
+      [`xl/_rels/${workbookName}.xml.rels`]:
+        `<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" ` +
+        `Type="${OFFICE}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+      [`xl/${workbookName}.xml`]:
+        `<workbook xmlns="${SHEETS}" xmlns:r="${OFFICE}"><sheets>` +
+        '<sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      'xl/worksheets/sheet1.xml': `<worksheet xmlns="${SHEETS}"><sheetData>${rowsXml}</sheetData></worksheet>`,
+    },
+    packing,
+  );
 
 /** 1 KB of file, which takes 2 GB to lay out. */
 export const SWELLING_WORKBOOK = composeRawWorkbook(

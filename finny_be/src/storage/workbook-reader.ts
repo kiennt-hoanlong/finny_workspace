@@ -1,6 +1,7 @@
 import { fork } from 'node:child_process';
 import { extname, join } from 'node:path';
 import { TurnQueue } from '../common/concurrency/turn-queue';
+import { IZipEntry, readZipEntries } from './workbook-check';
 
 /** Text is trimmed and never empty; a day is midnight UTC; a formula in error reads as `null`. */
 export type TWorkbookCell = string | number | boolean | Date | null;
@@ -21,11 +22,11 @@ export type TWorkbookReading =
   | { sheets: IWorkbookSheet[]; refusal: null }
   | { sheets: null; refusal: 'UNREADABLE' | 'TOO_HEAVY' };
 
-/** 10 000 rows of 19 columns take a quarter of a second, a full 10 MB three. */
+/** 10 000 rows of 19 columns take a fifth of a second, a full 10 MB one. */
 const TIMEOUT_MS = 8_000;
 /** How long a file waits for the ones before it: one at a time in this process. */
 const TURN_TIMEOUT_MS = 8_000;
-/** Of the objects of the reader, and again of the buffers the file inflates into. */
+/** Of the objects of the reader, and again of the bytes it holds the file in. */
 const MEMORY_LIMIT_BYTES = 512 * 1024 * 1024;
 
 const BYTES_PER_MB = 1024 * 1024;
@@ -44,6 +45,7 @@ interface IReadLimits {
 
 const runReader = (
   bytes: Buffer,
+  entries: readonly IZipEntry[],
   { maxFilledRows, timeoutMs = TIMEOUT_MS, memoryLimitBytes = MEMORY_LIMIT_BYTES }: IReadLimits,
 ): Promise<TWorkbookReading> =>
   new Promise((resolve, reject) => {
@@ -58,8 +60,8 @@ const runReader = (
       killSignal: 'SIGKILL',
     });
     let reading: TWorkbookReading | null = null;
-    reader.once('message', (sheets: IWorkbookSheet[] | null) => {
-      reading = sheets === null ? { sheets, refusal: 'UNREADABLE' } : { sheets, refusal: null };
+    reader.once('message', (answer: TWorkbookReading) => {
+      reading = answer;
     });
     reader.once('error', reject);
     // After every message, and when the process is gone.
@@ -67,14 +69,14 @@ const runReader = (
       if (reading) {
         resolve(reading);
       } else if (signal) {
-        // Killed at the end of its time or by itself, or ended by Node when out of memory.
+        // Killed at the end of its time, or ended by Node when out of memory.
         resolve({ sheets: null, refusal: 'TOO_HEAVY' });
       } else {
         reject(new Error(`The workbook reader ended without an answer, code ${code}`));
       }
     });
     // It may be gone before it has read them all: `close` says why.
-    reader.send({ bytes, maxFilledRows, memoryLimitBytes }, () => undefined);
+    reader.send({ bytes, entries, maxFilledRows, memoryLimitBytes }, () => undefined);
   });
 
 /**
@@ -83,5 +85,12 @@ const runReader = (
  * process when one of its threads runs out of memory too fast. Rejects when the reader itself is
  * broken, which says nothing of the file, and with `TurnTimeoutError`.
  */
-export const readWorkbook = (bytes: Buffer, limits: IReadLimits): Promise<TWorkbookReading> =>
-  turns.run(() => runReader(bytes, limits));
+export const readWorkbook = async (
+  bytes: Buffer,
+  limits: IReadLimits,
+): Promise<TWorkbookReading> => {
+  const entries = readZipEntries(bytes);
+  return entries === null
+    ? { sheets: null, refusal: 'UNREADABLE' }
+    : turns.run(() => runReader(bytes, entries, limits));
+};

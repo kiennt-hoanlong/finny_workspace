@@ -19,6 +19,45 @@ const SLOW_TEST_MS = 60_000;
 
 const text = (value: string) => ({ value, type: String });
 
+const FIRST_ROW = '<row r="1"><c r="A1"><v>1</v></c></row>';
+
+const FIRST_CELL = {
+  refusal: null,
+  sheets: [{ name: 'Sheet1', filledRowCount: 1, rows: [[1]] }],
+};
+
+const LAST_CELL_WORKBOOK = composeRawWorkbook(
+  `${FIRST_ROW}<row r="1048576"><c r="XFD1048576"><v>1</v></c></row>`,
+);
+
+const SHEET_PART = 'xl/worksheets/sheet1.xml';
+
+/** What stands before its sheet says that a few bytes inflate to 200 MB. */
+const composeLyingWorkbook = (): Buffer => {
+  const bytes = composeRawWorkbook(FIRST_ROW);
+  // The size, before the two lengths that come before the name.
+  bytes.writeUInt32LE(200 * MB, bytes.indexOf(SHEET_PART) - 8);
+  return bytes;
+};
+
+/** The first bytes of its sheet are of no packing. */
+const composeBrokenWorkbook = (): Buffer => {
+  const bytes = composeRawWorkbook(FIRST_ROW);
+  const sheetAt = bytes.indexOf(SHEET_PART) + SHEET_PART.length;
+  return bytes.fill(0xff, sheetAt, sheetAt + 8);
+};
+
+/** Its table has the last part 100 times: a megabyte of file is 100 to take out. */
+const composeRepeatingWorkbook = (): Buffer => {
+  const bytes = composeRawWorkbook(FIRST_ROW + ' '.repeat(MB), { isStored: true });
+  const endAt = bytes.length - 22;
+  const lastEntry = bytes.subarray(bytes.lastIndexOf(SHEET_PART) - 46, endAt);
+  const end = bytes.subarray(endAt);
+  end.writeUInt16LE(end.readUInt16LE(10) + 99, 10);
+  const others = Array.from({ length: 99 }, () => lastEntry);
+  return Buffer.concat([bytes.subarray(0, endAt), ...others, end]);
+};
+
 describe('readWorkbook', () => {
   it(
     'reads the cells of each sheet as text, numbers and days, by the rows of Excel',
@@ -82,11 +121,36 @@ describe('readWorkbook', () => {
     SLOW_TEST_MS,
   );
 
+  // The table of each says rightly what is in it, and the library left to itself reads none.
+  it.each([
+    [
+      'with bytes after its end',
+      Buffer.concat([composeRawWorkbook(FIRST_ROW), Buffer.from('\r\n')]),
+    ],
+    ['with a sheet said to be far larger than it is', composeLyingWorkbook()],
+    [
+      'of Excel on the web, which numbers it',
+      composeRawWorkbook(FIRST_ROW, { workbookName: 'workbook22' }),
+    ],
+    [
+      'of Apache POI, which tells the size of a part after it',
+      composeRawWorkbook(FIRST_ROW, { isStreamed: true }),
+    ],
+  ])(
+    'reads a workbook %s',
+    async (_name, bytes) => {
+      expect(await readWorkbook(bytes, LIMITS)).toEqual(FIRST_CELL);
+    },
+    SLOW_TEST_MS,
+  );
+
   it.each([
     ['nothing', Buffer.alloc(0)],
     ['a PDF', Buffer.from('%PDF-1.7\nstartxref\n0\n%%EOF')],
     ['text', Buffer.from('Ngày chứng từ,Số tiền\n10/07/2025,20000000\n')],
     ['a workbook cut short', SWELLING_WORKBOOK.subarray(0, 600)],
+    ['a workbook with a broken sheet', composeBrokenWorkbook()],
+    ['an archive of something else', composeRawWorkbook('', { workbookName: 'document' })],
   ])(
     'refuses %s',
     async (_name, bytes) => {
@@ -110,9 +174,12 @@ describe('readWorkbook', () => {
     SLOW_TEST_MS,
   );
 
-  it(
-    'stops one made to swell without the process that asked, whose work goes on',
-    async () => {
+  it.each([
+    ['with a cell far away', SWELLING_WORKBOOK],
+    ['with a cell in the last place of all', LAST_CELL_WORKBOOK],
+  ])(
+    'stops one %s without the process that asked, whose work goes on',
+    async (_name, bytes) => {
       let longest = 0;
       let last = Date.now();
       const ticking = setInterval(() => {
@@ -120,8 +187,9 @@ describe('readWorkbook', () => {
         last = Date.now();
       }, 10);
 
-      const reading = await readWorkbook(SWELLING_WORKBOOK, {
+      const reading = await readWorkbook(bytes, {
         ...LIMITS,
+        timeoutMs: 2_000,
         memoryLimitBytes: 64 * MB,
       });
 
@@ -132,15 +200,15 @@ describe('readWorkbook', () => {
     SLOW_TEST_MS,
   );
 
-  it(
-    'stops one that inflates past the memory it may take',
-    async () => {
-      const inflating = composeRawWorkbook(
-        `<row r="1"><c r="A1"><v>1</v></c></row>${' '.repeat(200 * MB)}`,
-      );
-      expect(inflating.length).toBeLessThan(MB);
+  it.each([
+    ['inflates past it', composeRawWorkbook(FIRST_ROW + ' '.repeat(17 * MB))],
+    ['has one part many times over', composeRepeatingWorkbook()],
+  ])(
+    'stops one within the memory it may take when it %s',
+    async (_name, bytes) => {
+      expect(bytes.length).toBeLessThan(2 * MB);
 
-      expect(await readWorkbook(inflating, { ...LIMITS, memoryLimitBytes: 64 * MB })).toEqual({
+      expect(await readWorkbook(bytes, { ...LIMITS, memoryLimitBytes: 64 * MB })).toEqual({
         sheets: null,
         refusal: 'TOO_HEAVY',
       });
@@ -171,6 +239,8 @@ describe('readWorkbook', () => {
         actual.fork('/no/such/reader.js', [], options),
       );
 
-    await expect(readWorkbook(Buffer.alloc(0), LIMITS)).rejects.toThrow('without an answer');
+    await expect(readWorkbook(composeRawWorkbook(FIRST_ROW), LIMITS)).rejects.toThrow(
+      'without an answer',
+    );
   });
 });

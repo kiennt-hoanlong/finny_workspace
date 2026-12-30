@@ -16,7 +16,7 @@ const ZIP_ENTRY = 'PK\x01\x02';
 const ZIP_ENTRY_HEAD_BYTES = 46;
 
 /** What the table of a ZIP file says of a thing in it. */
-interface IZipEntry {
+export interface IZipEntry {
   name: string;
   packing: number;
   packedBytes: number;
@@ -25,7 +25,7 @@ interface IZipEntry {
 }
 
 /** What a ZIP file holds; `null` when its table cannot be read, as of one cut short. */
-const readZipEntries = (bytes: Buffer): IZipEntry[] | null => {
+export const readZipEntries = (bytes: Buffer): IZipEntry[] | null => {
   const endAt = bytes.lastIndexOf(ZIP_END);
   const lastBytes = bytes.length - endAt;
   if (
