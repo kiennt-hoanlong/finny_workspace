@@ -173,7 +173,7 @@ export class JournalPostingService {
       throw journalEntryErrors.postBlocked(issues);
     }
     const numbers = await this.giveNumbers(tx, actor, entry, facts.numbering);
-    // UC 4.17, 5d: the lines from a file of the old books get the due dates it left out.
+    // UC 4.17, 5d: an entry of a catch-up file gets the due dates left out of it.
     const dueDates = await this.importLines.findDueDates(tx, actor.companyId, [entry]);
     await this.importLines.writeDueDates(tx, dueDates);
     // Step 7: what the line pointed to when it was posted, kept for good.

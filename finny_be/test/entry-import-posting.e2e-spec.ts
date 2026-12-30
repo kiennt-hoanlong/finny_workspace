@@ -611,6 +611,27 @@ describe('Entry imports: posting the drafts (e2e)', () => {
       await expectSoundBooks();
     });
 
+    it('works one out too for a line added by hand to a draft of the file (QT-83)', async () => {
+      const { id } = await makeEntryImport(api, [PC00001]);
+      const [draft] = await readEntries(id);
+      const { lines } = sentBack(draft as IJournalEntryDetail);
+      // The payment a second time, on new rows of the form.
+      await save(draft, {
+        lines: [...lines, ...lines.map((line) => ({ ...line, id: undefined }))],
+      });
+
+      await postAsShown(id);
+
+      const [posted] = await readEntries(id);
+      expect(posted?.lines.map(({ dueDate }) => dueDate)).toEqual([
+        '2025-07-05',
+        null,
+        '2025-07-05',
+        null,
+      ]);
+      await expectSoundBooks();
+    });
+
     it('leaves the due date of a line typed in Finny alone', async () => {
       const typed = await typePayment(app, books);
       await makeEntryImport(api, [PC00001], { merges: [{ rowNo: 2, journalEntryId: typed.id }] });

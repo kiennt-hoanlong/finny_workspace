@@ -185,8 +185,9 @@ export class EntryImportLinesService {
   }
 
   /**
-   * "Hạn thanh toán của dòng nhập bù": what the lines from a file with no due date get when they are
-   * posted. The partner goes by the terms of the one it was merged into. A posting makes the
+   * "Hạn thanh toán của dòng nhập bù": what a line with no due date gets when it is posted, whether
+   * it came from a file or was added by hand to a draft made of one: the form of such a draft fills
+   * none in. The partner goes by the terms of the one it was merged into. A posting makes the
    * checksum of the entry with them, and writes them with `writeDueDates`.
    */
   async findDueDates(
@@ -202,7 +203,7 @@ export class EntryImportLinesService {
     const lines = await db.journalEntryLine.findMany({
       where: {
         journalEntryId: { in: entryIds },
-        entryImportRow: { not: null },
+        OR: [{ entryImportRow: { not: null } }, { journalEntry: { entryImportId: { not: null } } }],
         dueDate: null,
         account: { dueDateSource: { in: SOURCES_WITH_CREDIT_DAYS } },
       },
