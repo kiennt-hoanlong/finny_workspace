@@ -90,7 +90,12 @@ const EntryCheckScreen = ({ review, check, release }: IEntryCheckScreenProps) =>
           ) : null}
         </Callout>
       ) : null}
-      <EntryCheckAccountNotices canChoose={canMake} open={open} same={same} />
+      <EntryCheckAccountNotices
+        canChoose={canMake}
+        open={open}
+        refusedCodes={check.refusedCodes}
+        same={same}
+      />
       <EntryCheckAccounts
         accountLines={accountLines}
         chooseAccount={chooseAccount}

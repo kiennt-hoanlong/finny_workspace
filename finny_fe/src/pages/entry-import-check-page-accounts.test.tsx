@@ -35,6 +35,7 @@ import type {
   IEntryImportChoices,
   IEntryImportReview,
 } from '@finny/shared';
+import type { DefaultBodyType } from 'msw';
 
 const { Debit, Credit } = EEntrySide;
 
@@ -136,10 +137,11 @@ const weigh = (choices: IEntryImportChoices): IEntryImportReview => {
 /** The check of the file, once it is read; gives the choices each check was asked with. */
 const renderCheck = async (
   answer: (choices: IEntryImportChoices) => IEntryImportReview = weigh,
+  readAccounts: () => HttpResponse<DefaultBodyType> = () => HttpResponse.json(CHART),
 ) => {
   const asked: IEntryImportChoices[] = [];
   server.use(
-    http.get('*/accounts', () => HttpResponse.json(CHART)),
+    http.get('*/accounts', readAccounts),
     http.post<never, IEntryImportChoices>(
       '*/entry-imports/checks/:id/review',
       async ({ request }) => {
@@ -278,6 +280,35 @@ describe('EntryImportCheckPage "Tài khoản trong tệp" (UC 4.17 bước 3; Fi
 
     await waitFor(() => expect(screen.queryByText(/^Bảng tra đã có/)).not.toBeInTheDocument());
     expect(asked.at(-1)?.isLookupSaved).toBe(false);
+  });
+
+  it('says that an account chosen can be used no more, and reads the list again', async () => {
+    let reads = 0;
+    // The file is checked as if it had not been chosen: it was stopped since the page opened.
+    const { card } = await renderCheck((choices) => weigh({ ...choices, misaAccounts: [] }));
+    server.use(
+      http.get('*/accounts', () => {
+        reads += 1;
+        return HttpResponse.json(CHART.filter(({ code }) => code !== '6427'));
+      }),
+    );
+
+    await choose('Tài khoản Finny của 6422', '6427');
+
+    expect(
+      await screen.findByText(
+        'Tài khoản Finny 6427 không còn dùng được nên chưa nhận lựa chọn này. Hãy chọn tài khoản khác',
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(reads).toBe(1));
+    expect(within(card).getByText('Chưa có tài khoản Finny')).toBeInTheDocument();
+    expect(box('Tài khoản Finny của 6422')).toHaveValue('');
+  });
+
+  it('shows the accounts the answer gives while the list of accounts is not there', async () => {
+    await renderCheck(weigh, () => HttpResponse.json({ code: 'INTERNAL' }, { status: 500 }));
+
+    expect(box('Tài khoản Finny của 1121')).toHaveValue('1121 · Tiền gửi ngân hàng VND');
   });
 
   it('asks before the choices are lost, and not while there is none (MSG-CHUNG-37)', async () => {

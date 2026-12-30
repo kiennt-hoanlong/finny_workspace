@@ -11,6 +11,8 @@ interface IEntryCheckAccountNoticesProps {
   open: readonly IAccountLine[];
   /** The rows with one account on both sides (2h). */
   same: readonly IAccountLine[];
+  /** Of the accounts chosen here that take no line any more; '' when there is none. */
+  refusedCodes: string;
   /** Whoever may only post reads what waits, and is not told to choose. */
   canChoose: boolean;
 }
@@ -22,6 +24,7 @@ interface IEntryCheckAccountNoticesProps {
 export const EntryCheckAccountNotices = ({
   open,
   same,
+  refusedCodes,
   canChoose,
 }: IEntryCheckAccountNoticesProps) => {
   const { t, i18n } = useTranslation('entryImport');
@@ -33,6 +36,9 @@ export const EntryCheckAccountNotices = ({
 
   return (
     <>
+      {refusedCodes ? (
+        <Callout title={t('check.refusedAccounts', { accounts: refusedCodes })} tone="warning" />
+      ) : null}
       {open.length > 0 ? (
         <Callout title={t('check.openAccounts', countOf(open.length))} tone="warning">
           {canChoose ? t('check.openAccountsHint', { marks: nameMarks(open) }) : null}

@@ -77,6 +77,7 @@
     "sameAccounts_one": "{{total}} row of the file has one account as debit and credit",
     "sameAccounts_other": "{{total}} rows of the file have one account as debit and credit",
     "sameAccountsHint": "Choose another account for one of the two sides on the lines marked {{marks}}, then make the draft entries",
+    "refusedAccounts": "Finny account {{accounts}} can no longer be used, so the choice was not taken. Choose another account",
     "noOpenAccount": "No row needs a Finny account to be chosen",
     "gone": "The check of the file is no longer kept. Import the file again",
     "back": "Back to the imports",

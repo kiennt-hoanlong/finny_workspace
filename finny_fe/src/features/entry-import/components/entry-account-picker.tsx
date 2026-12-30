@@ -30,6 +30,7 @@ export const EntryAccountPicker = ({
       disabled={isDisabled}
       filter={POSTING_ACCOUNT_FILTER}
       placeholder={t('accounts.placeholder')}
+      selected={account}
       value={account?.id ?? null}
       onValueChange={(_id, chosen) => {
         if (chosen) onChoose({ id: chosen.id, code: chosen.code, name: chosen.name });

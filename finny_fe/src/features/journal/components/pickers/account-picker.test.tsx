@@ -67,6 +67,24 @@ beforeAll(() => {
 });
 
 describe('AccountPicker', () => {
+  it.each([
+    ['cannot be read', () => new HttpResponse(null, { status: 500 })],
+    ['has it no more', () => HttpResponse.json([PAYABLE])],
+  ])('shows the account its holder has when the list %s', async (_case, answer) => {
+    server.use(http.get('*/accounts', answer));
+    renderWithProviders(
+      <AccountPicker
+        aria-label="Tài khoản"
+        onValueChange={vi.fn()}
+        selected={{ id: RENT.id, code: RENT.code, name: RENT.name }}
+        value={RENT.id}
+      />,
+      { locale: 'vi' },
+    );
+
+    await waitFor(() => expect(getField()).toHaveValue('6427 · Chi phí dịch vụ mua ngoài'));
+  });
+
   it('shows the account chosen by its number and name', async () => {
     serveAccounts();
     renderWithProviders(<Harness initial="a-331" />, { locale: 'vi' });

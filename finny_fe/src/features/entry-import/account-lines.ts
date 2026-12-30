@@ -107,3 +107,23 @@ export const withPendingChoices = (line: IAccountLine, choices: TAccountChoices)
 /** Its rows an account was chosen for by themselves, the others being still without one too. */
 export const countChosenApart = ({ place, rows }: IAccountLine): number =>
   place === null ? 0 : rows.filter((row) => row.account !== null).length;
+
+/**
+ * The accounts chosen that the answer did not take: each was stopped, divided or locked since the
+ * list it was chosen from was read.
+ */
+export const listRefusedAccounts = (
+  lines: readonly IAccountLine[],
+  choices: TAccountChoices,
+): ICodedRef[] => {
+  const refused = lines.flatMap(({ place, account, rows }) => {
+    const places = [
+      ...(place ? [{ chosen: findChosen(choices, place), given: account }] : []),
+      ...rows.map((row) => ({ chosen: findChosen(choices, row), given: row.account ?? account })),
+    ];
+    return places.flatMap(({ chosen, given }) =>
+      chosen && chosen.id !== given?.id ? [chosen] : [],
+    );
+  });
+  return [...new Map(refused.map((account) => [account.id, account])).values()];
+};

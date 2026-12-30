@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
+import { useQueryClient } from '@tanstack/react-query';
+
+import { accountKeys } from '@/features/account';
 import { useKeptRead } from '@/lib';
 
 import { NO_ACCOUNT_CHOICES, toAccountInput, withChoice } from './account-choices';
-import { composeAccountLines, withPendingChoices } from './account-lines';
+import { composeAccountLines, listRefusedAccounts, withPendingChoices } from './account-lines';
 import { useEntryImportReviewQuery, useReadReviewAgain } from './hooks';
 
 import type { ICodedRef, IEntryImportChoices, IEntryImportReview } from '@finny/shared';
@@ -24,6 +27,7 @@ const readMerges = (review: IEntryImportReview | null | undefined): TMergeChoice
  * not be checked leaves what is on screen, and nothing is made until it is.
  */
 export const useEntryCheck = (checkId: string) => {
+  const queryClient = useQueryClient();
   const [accounts, setAccounts] = useState(NO_ACCOUNT_CHOICES);
   const [isLookupSaved, setIsLookupSaved] = useState(true);
   const [chosen, setChosen] = useState<TMergeChoice[]>([]);
@@ -52,6 +56,16 @@ export const useEntryCheck = (checkId: string) => {
     return isWeighing ? lines.map((line) => withPendingChoices(line, accounts)) : lines;
   }, [review, isWeighing, accounts]);
 
+  const refusedCodes = isWeighing
+    ? ''
+    : listRefusedAccounts(accountLines, accounts)
+        .map(({ code }) => code)
+        .join(', ');
+  // The list it was chosen from still offers it.
+  useEffect(() => {
+    if (refusedCodes) void queryClient.invalidateQueries({ queryKey: accountKeys.lists() });
+  }, [queryClient, refusedCodes]);
+
   /** Before each choice: what is on screen stands until the next answer, however long that takes. */
   const keepAnswer = (): void => {
     if (!isWeighing) setAnswered(choices);
@@ -73,6 +87,8 @@ export const useEntryCheck = (checkId: string) => {
     merges,
     chooseMerge,
     accountLines,
+    /** Of the accounts chosen that take no line any more; '' when there is none. */
+    refusedCodes,
     /** `null`: a row goes where the others of its line go. */
     chooseAccount: (place: TAccountPlace, account: ICodedRef | null): void => {
       keepAnswer();
