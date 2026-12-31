@@ -172,19 +172,23 @@ export const waitForLark = (
 export interface ISendContext {
   mode: TSendMode;
   now: Date;
-  /** Sending is paused after this send, or was already: Lark takes no other notice either. */
-  isPaused: boolean;
+  /**
+   * Why sending is paused after this send, or was already; `null` while it is not. When it is
+   * paused, Lark takes no other notice either.
+   */
+  pauseReason: TNoticeGeneralReason | null;
 }
 
 /**
- * The row of "Vòng đời" a send leads to. `isPaused` matters for one case: a third retry without
- * an answer fails the notice only while Lark still takes other notices; otherwise the failure is
- * Lark's, and the notice waits out its 55 minutes.
+ * The row of "Vòng đời" a send leads to. A pause matters for two cases. A notice Lark could not be
+ * reached for names the failure of Lark as a whole, as every waiting notice does. A third retry
+ * without an answer fails the notice only while Lark still takes other notices; otherwise the
+ * failure is Lark's, and the notice waits out its 55 minutes.
  */
 export const decideAfterSend = (
   notice: INoticeProgress,
   delivery: TDelivery,
-  { mode, now, isPaused }: ISendContext,
+  { mode, now, pauseReason }: ISendContext,
   settings: INoticeSettings,
 ): IDecision => {
   switch (delivery.outcome) {
@@ -211,19 +215,19 @@ export const decideAfterSend = (
       return {
         patch: {
           status: ENoticeStatus.Retrying,
-          reason: waitingReason(notice, ENoticeReason.LarkUnreachable),
+          reason: waitingReason(notice, pauseReason ?? ENoticeReason.LarkUnreachable),
           nextAttemptAt: later(now, settings.retryMs),
         },
         shouldAlert: false,
       };
     case 'silent':
-      return decideAfterSilence(notice, { mode, now, isPaused }, settings);
+      return decideAfterSilence(notice, { mode, now, pauseReason }, settings);
   }
 };
 
 const decideAfterSilence = (
   notice: INoticeProgress,
-  { mode, now, isPaused }: ISendContext,
+  { mode, now, pauseReason }: ISendContext,
   settings: INoticeSettings,
 ): IDecision => {
   if (mode === 'manual') {
@@ -241,7 +245,8 @@ const decideAfterSilence = (
   const firstSilentAt = notice.firstSilentAt ?? now;
   // Only a retry the queue made on its own counts: not the first send, not a try while paused.
   const autoRetries = notice.autoRetries + (mode === 'retry' ? 1 : 0);
-  const isOutOfRetries = mode === 'retry' && autoRetries >= settings.retryLimit && !isPaused;
+  const isOutOfRetries =
+    mode === 'retry' && autoRetries >= settings.retryLimit && pauseReason === null;
   if (isOutOfRetries || isOlderThan(firstSilentAt, now, settings.unknownMs)) {
     return {
       patch: {

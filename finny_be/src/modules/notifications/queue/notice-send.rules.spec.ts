@@ -37,7 +37,7 @@ const waiting = (over: Partial<INoticeProgress> = {}): INoticeProgress => ({
   heldSince: null,
   ...over,
 });
-const first = { mode: 'first' as const, now: CREATED, isPaused: false };
+const first = { mode: 'first' as const, now: CREATED, pauseReason: null };
 
 describe('a send that Lark took', () => {
   it('makes the notice sent, with the time and the id of the message, and no reason', () => {
@@ -106,11 +106,27 @@ describe('a notice Lark could not be reached for', () => {
     const { patch } = decideAfterSend(
       waiting({ status: ENoticeStatus.Retrying, firstSilentAt: CREATED }),
       { outcome: 'unreachable' },
-      { mode: 'retry', now: at('09:35'), isPaused: false },
+      { mode: 'retry', now: at('09:35'), pauseReason: null },
       SETTINGS,
     );
 
     expect(patch.reason).toBe(ENoticeReason.DeliveryUnknown);
+  });
+
+  it.each([
+    ['first', ENoticeReason.LarkSilent],
+    ['probe', ENoticeReason.LarkSilent],
+    ['probe', ENoticeReason.LarkBadCredentials],
+    ['manual', ENoticeReason.LarkSilent],
+  ] as const)('names why sending is paused, once it is (%s, %s)', (mode, pauseReason) => {
+    const { patch } = decideAfterSend(
+      waiting(),
+      { outcome: 'unreachable' },
+      { mode, now: CREATED, pauseReason },
+      SETTINGS,
+    );
+
+    expect(patch).toMatchObject({ status: ENoticeStatus.Retrying, reason: pauseReason });
   });
 });
 
@@ -135,13 +151,13 @@ describe('a notice Lark did not answer (FIN-04 UC-01 A5)', () => {
     const second = decideAfterSend(
       afterFirst,
       silent,
-      { mode: 'retry', now: at('09:35'), isPaused: false },
+      { mode: 'retry', now: at('09:35'), pauseReason: null },
       SETTINGS,
     );
     const third = decideAfterSend(
       { ...afterFirst, autoRetries: 1 },
       silent,
-      { mode: 'retry', now: at('09:40'), isPaused: false },
+      { mode: 'retry', now: at('09:40'), pauseReason: null },
       SETTINGS,
     );
 
@@ -153,7 +169,7 @@ describe('a notice Lark did not answer (FIN-04 UC-01 A5)', () => {
     const { patch, shouldAlert } = decideAfterSend(
       waiting({ status: ENoticeStatus.Retrying, firstSilentAt: CREATED, autoRetries: 2 }),
       silent,
-      { mode: 'retry', now: at('09:45'), isPaused: false },
+      { mode: 'retry', now: at('09:45'), pauseReason: null },
       SETTINGS,
     );
 
@@ -170,7 +186,7 @@ describe('a notice Lark did not answer (FIN-04 UC-01 A5)', () => {
     const { patch, shouldAlert } = decideAfterSend(
       waiting({ status: ENoticeStatus.Retrying, firstSilentAt: CREATED, autoRetries: 2 }),
       silent,
-      { mode: 'retry', now: at('09:45'), isPaused: true },
+      { mode: 'retry', now: at('09:45'), pauseReason: ENoticeReason.LarkSilent },
       SETTINGS,
     );
 
@@ -182,7 +198,7 @@ describe('a notice Lark did not answer (FIN-04 UC-01 A5)', () => {
     const { patch } = decideAfterSend(
       waiting({ status: ENoticeStatus.Retrying, firstSilentAt: CREATED, autoRetries: 1 }),
       silent,
-      { mode: 'probe', now: at('09:50'), isPaused: true },
+      { mode: 'probe', now: at('09:50'), pauseReason: ENoticeReason.LarkSilent },
       SETTINGS,
     );
 
@@ -193,7 +209,7 @@ describe('a notice Lark did not answer (FIN-04 UC-01 A5)', () => {
     const { patch, shouldAlert } = decideAfterSend(
       waiting({ status: ENoticeStatus.Retrying, firstSilentAt: CREATED, autoRetries: 0 }),
       silent,
-      { mode: 'probe', now: at('10:25'), isPaused: true },
+      { mode: 'probe', now: at('10:25'), pauseReason: ENoticeReason.LarkSilent },
       SETTINGS,
     );
 
@@ -210,7 +226,7 @@ describe('a notice Lark did not answer (FIN-04 UC-01 A5)', () => {
       decideAfterSend(
         waiting({ status: ENoticeStatus.Failed, reason: ENoticeReason.RecipientNotFound }),
         silent,
-        { mode: 'manual', now, isPaused: false },
+        { mode: 'manual', now, pauseReason: null },
         SETTINGS,
       ),
     ).toEqual({

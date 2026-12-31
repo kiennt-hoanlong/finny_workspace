@@ -493,6 +493,41 @@ describe('FIN-04 the queue of notices sent through Lark', () => {
       expect(alerts.every(({ status }) => status === ENoticeStatus.Sent)).toBe(true);
     });
 
+    it('three sends in a row without a connection: each notice says that Lark does not respond, the tried ones too', async () => {
+      const ids: string[] = [];
+      for (const [index, person] of [
+        group.people.qcHead,
+        group.people.strategyHead,
+        group.people.salesHead,
+        group.people.hrHead,
+      ].entries()) {
+        const id = await record(person.id, `SK-${index}`);
+        await place(id, new Date(at('08:50').getTime() + index * 1000));
+        ids.push(id);
+      }
+      app.lark.failure = larkError(ELarkFailure.Unreachable);
+      const progress = async () =>
+        (await Promise.all(ids.map(noticeOf))).map((n) => [n.status, n.reason]);
+      const paused = [
+        [ENoticeStatus.Retrying, ENoticeReason.LarkSilent],
+        [ENoticeStatus.Retrying, ENoticeReason.LarkSilent],
+        [ENoticeStatus.Retrying, ENoticeReason.LarkSilent],
+        [ENoticeStatus.Waiting, ENoticeReason.LarkSilent],
+      ];
+
+      await queue.runOnce(at('09:00'));
+      expect(await progress()).toEqual(paused);
+
+      // The try made each minute while paused leaves its notice with the same reason.
+      await queue.runOnce(at('09:01'));
+      expect(app.lark.sendCalls).toBe(4);
+      expect(await progress()).toEqual(paused);
+
+      app.lark.failure = null;
+      await queue.runOnce(at('09:02'));
+      expect(await progress()).toEqual(ids.map(() => [ENoticeStatus.Sent, null]));
+    });
+
     it('a refused key pauses sending at once, and a new notice starts out waiting with that reason', async () => {
       const first = await record(group.people.qcHead.id, 'SK-1');
       app.lark.failure = larkError(ELarkFailure.Credentials, 10014);

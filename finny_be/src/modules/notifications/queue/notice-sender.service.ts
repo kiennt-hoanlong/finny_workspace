@@ -1,4 +1,9 @@
-import { ENoticeReason, ENoticeStatus, NOTICE_GENERAL_REASONS } from '@finny/shared';
+import {
+  ENoticeReason,
+  ENoticeStatus,
+  NOTICE_GENERAL_REASONS,
+  TNoticeGeneralReason,
+} from '@finny/shared';
 import { Injectable, Logger } from '@nestjs/common';
 import { UsersService } from '../../users/users.service';
 import { IQueuedNotice, messageOf, QueuedNoticeChannel } from '../channels/notice-channel';
@@ -68,13 +73,13 @@ export class NoticeSenderService {
       return true;
     }
     const delivery = await this.deliver(notice, channel);
-    const isPaused = await this.recordOutcome(delivery, now);
+    const pauseReason = await this.recordOutcome(delivery, now);
     await this.settle(
       notice,
-      decideAfterSend(notice, delivery, { mode, now, isPaused }, this.settings),
+      decideAfterSend(notice, delivery, { mode, now, pauseReason }, this.settings),
       now,
     );
-    return isPaused;
+    return pauseReason !== null;
   }
 
   /** A press of "Gửi lại" on a failed notice (FIN-04 UC-02, steps 5 and 6). */
@@ -89,9 +94,9 @@ export class NoticeSenderService {
       await this.store.finish(notice, refused.patch);
       return refused.result;
     }
-    const { pauseReason } = await this.state.read();
-    if (pauseReason !== null) {
-      await this.store.finish(notice, waitForLark(notice, pauseReason, now, true));
+    const before = await this.state.read();
+    if (before.pauseReason !== null) {
+      await this.store.finish(notice, waitForLark(notice, before.pauseReason, now, true));
       return { result: 'waiting', isPaused: true };
     }
     const channel = this.channels.findQueued(notice.channel);
@@ -100,15 +105,15 @@ export class NoticeSenderService {
       return { result: 'waiting', isPaused: true };
     }
     const delivery = await this.deliver(notice, channel);
-    const isPaused = await this.recordOutcome(delivery, now);
+    const pauseReason = await this.recordOutcome(delivery, now);
     const { patch } = decideAfterSend(
       notice,
       delivery,
-      { mode: 'manual', now, isPaused },
+      { mode: 'manual', now, pauseReason },
       this.settings,
     );
     await this.store.finish(notice, patch);
-    return toResendResult(delivery, isPaused);
+    return toResendResult(delivery, pauseReason !== null);
   }
 
   private async settle(notice: IClaimedNotice, decision: IDecision, now: Date): Promise<void> {
@@ -156,8 +161,11 @@ export class NoticeSenderService {
     }
   }
 
-  /** Counts the answer towards pausing or resuming. Answers whether sending is paused after it. */
-  private async recordOutcome(delivery: TDelivery, now: Date): Promise<boolean> {
+  /** Counts the answer towards pausing or resuming. Answers why sending is paused after it. */
+  private async recordOutcome(
+    delivery: TDelivery,
+    now: Date,
+  ): Promise<TNoticeGeneralReason | null> {
     switch (delivery.outcome) {
       case 'accepted':
       case 'refused': {
@@ -165,19 +173,19 @@ export class NoticeSenderService {
         if (pausedFor !== null) {
           await this.store.wakeAll(now, NOTICE_GENERAL_REASONS);
         }
-        return false;
+        return null;
       }
       case 'general':
         await this.state.pause(delivery.reason, now);
         await this.store.markWaitingFor(delivery.reason);
-        return true;
+        return delivery.reason;
       case 'unreachable':
       case 'silent': {
         const after = await this.state.recordNoAnswer(now, this.settings.pauseAfterFailures);
         if (after.hasJustPaused) {
           await this.store.markWaitingFor(ENoticeReason.LarkSilent);
         }
-        return after.pausedSince !== null;
+        return after.pauseReason;
       }
     }
   }
