@@ -78,6 +78,8 @@ describe('shapeAuditValues: which of before and after a line keeps (FIN-21 QT-05
     [EAuditAction.Approve, before, after],
     [EAuditAction.Reverse, before, after],
     [EAuditAction.JobFailed, null, after],
+    // Row 27 (v2.51): a ledger found changed has nothing before.
+    [EAuditAction.LedgerMismatch, null, after],
   ])('%s', (action, expectedBefore, expectedAfter) => {
     expect(shapeAuditValues(action, before, after)).toEqual({
       before: expectedBefore,

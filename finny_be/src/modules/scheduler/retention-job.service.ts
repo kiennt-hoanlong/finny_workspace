@@ -1,6 +1,5 @@
 import {
   EAuditAction,
-  EAuditModule,
   EAuditObjectType,
   EAuditSource,
   EEmployeeStatus,
@@ -202,7 +201,8 @@ export class RetentionJobService {
         await this.auditLog.record(tx, audit, {
           action: EAuditAction.RetentionPurge,
           objectType: EAuditObjectType.Employee,
-          module: EAuditModule.Fin01Hr,
+          // FIN-21, table 4.1 row 5: a removal past the retention time names no module.
+          module: null,
           objectId: record.id,
           companyId: record.companyId,
           after: {

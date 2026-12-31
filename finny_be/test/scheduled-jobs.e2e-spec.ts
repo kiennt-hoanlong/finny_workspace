@@ -398,11 +398,13 @@ describe('Scheduled jobs (e2e)', () => {
       personalTaxCode: null,
       socialInsuranceNo: null,
     });
+    // One line, naming no module (FIN-21, table 4.1 row 5, v2.51).
     expect(
-      await app.prisma.auditLog.count({
+      await app.prisma.auditLog.findMany({
         where: { action: EAuditAction.RetentionPurge, objectId: pastId },
+        select: { module: true },
       }),
-    ).toBe(1);
+    ).toEqual([{ module: null }]);
     const recent = await app.prisma.employee.findUniqueOrThrow({ where: { id: recentId } });
     expect(recent.citizenId).not.toBeNull();
     expect(recent.personalDataErasedAt).toBeNull();

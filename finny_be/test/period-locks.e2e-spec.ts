@@ -1067,6 +1067,19 @@ describe('FIN-02 UC 4.4: locking and reopening periods', () => {
       expect(
         await app.prisma.auditLog.count({ where: { action: EAuditAction.LedgerMismatch } }),
       ).toBe(2);
+      // FIN-21, row 27 of the logged actions (v2.51): nothing before; the hash the period was
+      // locked under stays in the after value, next to the one the books give now.
+      const mismatches = await app.prisma.auditLog.findMany({
+        where: { action: EAuditAction.LedgerMismatch },
+        select: { before: true, after: true },
+      });
+      for (const { before, after } of mismatches) {
+        expect(before).toBeNull();
+        const hashes = z
+          .looseObject({ ledgerHash: z.string(), lockedLedgerHash: z.string() })
+          .parse(after);
+        expect(hashes.ledgerHash).not.toBe(hashes.lockedLedgerHash);
+      }
       // "Chưa có FIN-21": no incident is opened by the click.
       const afterClicks = integritySchema.parse(
         (await reconciliationApi(app, books.accountant).readIntegrity()).data,
