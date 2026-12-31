@@ -59,7 +59,7 @@ sequenceDiagram
 
 Chỗ ghi **cần duyệt** là chỗ chủ dự án phải chốt trước `/work`.
 
-- **D1, cần duyệt.** Một mốc là một dòng nhật ký (một lần thao tác trên một bản ghi), không còn là một trường đã đổi. Giữ bảng năm cột của Figma 823:12096 (Thời điểm, Người thao tác, Việc, Trước, Sau); lần thao tác đổi nhiều trường thì các trường xếp thành nhiều dòng trong cùng một mốc. Lý do: UC-03 bước 2 ghi "tóm tắt các trường đã đổi" cho mỗi mốc và bước 3 mở bảng so sánh của một mốc; A1 đếm 20 mốc. Hệ quả: số mốc của năm màn FIN-01 giảm; TC-06 H34, E39 không chạy lại, thay bằng H04, H06, E06 của file TC này. Phương án khác: giữ mỗi trường một dòng, bấm dòng nào cũng mở bảng so sánh của lần thao tác đó (không đổi hành vi đã qua QC, nhưng "20 mốc" lệch nghĩa với đặc tả). Đang hỏi BA ở Q1.
+- **D1, chủ dự án đã chốt ngày 31/12/2026: theo đặc tả, gom một lần lưu thành một mốc.** Một mốc là một dòng nhật ký (một lần thao tác trên một bản ghi), không còn là một trường đã đổi. Giữ bảng năm cột của Figma 823:12096 (Thời điểm, Người thao tác, Việc, Trước, Sau); lần thao tác đổi nhiều trường thì các trường xếp thành nhiều dòng trong cùng một mốc. Lý do: UC-03 bước 2 ghi "tóm tắt các trường đã đổi" cho mỗi mốc và bước 3 mở bảng so sánh của một mốc; A1 đếm 20 mốc. Hệ quả: số mốc của năm màn FIN-01 giảm; TC-06 H34, E39 không chạy lại, thay bằng H04, H06, E06 của file TC này. Phương án khác: giữ mỗi trường một dòng, bấm dòng nào cũng mở bảng so sánh của lần thao tác đó (không đổi hành vi đã qua QC, nhưng "20 mốc" lệch nghĩa với đặc tả). Đang hỏi BA ở Q1.
 - **D2.** Bảng so sánh mở tại chỗ, ngay dưới mốc, không mở hộp thoại: phần lịch sử của phòng ban và vai trò đã nằm trong hộp thoại, khung ở màn Nhật ký cũng là hộp, nên không lồng hộp. Dữ liệu bảng so sánh đi cùng trả lời của danh sách mốc, không thêm route.
 - **D3.** Mốc không có giá trị (Đổi mật khẩu, Cấp mật khẩu tạm, Gỡ khóa tạm) và mốc bị ẩn giá trị theo E3 không mở được bảng so sánh.
 - **D4, cần thống nhất với session US-06.** Dòng Liên kết tệp được nhận ra bằng loại đối tượng Liên kết tệp và `objectId` dạng `<loại bản ghi>:<mã bản ghi>:<mã tệp>`, đọc theo tiền tố như dòng ô quyền của vai trò đang làm (`role:cell`). US-04 chỉ đọc; nơi ghi là US-06, US-08. Dòng `JOURNAL_ENTRY_ATTACHMENT` đang có của bút toán do US-05, US-06 xử lý.
@@ -141,7 +141,7 @@ Theo `00-tong-quan.md@9fdb4da`, bảng Yêu cầu chung.
 
 Đã gửi bảng đầy đủ về session điều phối ngày 30/12/2026; chưa có số issue. Không câu nào chặn `/work`: trong lúc chờ làm theo đề xuất.
 
-- Q1: một mốc là một lần thao tác hay một trường đã đổi, và phần tóm tắt viết thành câu hay giữ ba cột Việc, Trước, Sau (D1).
+- Q1: phần tóm tắt của mốc viết thành câu "tên trường: giá trị trước thành giá trị sau" hay giữ ba cột Việc, Trước, Sau như Figma 823:12096. Phần đơn vị mốc không hỏi nữa: chủ dự án đã chốt ở D1.
 - Q2: mở lịch sử người dùng từ màn Nhật ký thì các lần gán, gỡ vai trò lọc theo Xem FIN-01 (bước 1) hay theo Xem FIN-21 kèm E3 (D8).
 - Q3: nút "Xem lịch sử bản ghi" ở dòng không có bản ghi bị tác động, và ở dòng của bản ghi con.
 - Q4: vai trò nạp sẵn không có mốc Thêm (bước 4).
