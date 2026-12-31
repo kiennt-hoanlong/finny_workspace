@@ -1154,6 +1154,12 @@ export const EApiErrorCode = {
    * allows (MSG-CHUNG-21). `mentions`: the name of the query parameter, then its limit.
    */
   AuditLogFilterTooLong: 'AUDIT_LOG_FILTER_TOO_LONG',
+  /** FIN-21 UC-04 E1: no line matches the filters, so there is nothing to export. */
+  AuditExportEmpty: 'AUDIT_EXPORT_EMPTY',
+  /** FIN-21 UC-04 E3: more than `AUDIT_EXPORT_MAX_ROWS` lines match the filters. */
+  AuditExportTooLarge: 'AUDIT_EXPORT_TOO_LARGE',
+  /** FIN-21 UC-04: the file of this export is still being written. */
+  AuditExportNotReady: 'AUDIT_EXPORT_NOT_READY',
 } as const;
 
 export type EApiErrorCode = (typeof EApiErrorCode)[keyof typeof EApiErrorCode];

@@ -9,6 +9,7 @@ export * from './api-error';
 export * from './approval-request';
 export * from './api-response';
 export * from './audit-log';
+export * from './audit-export';
 export * from './audit-log-api';
 export * from './auth';
 export * from './bank';

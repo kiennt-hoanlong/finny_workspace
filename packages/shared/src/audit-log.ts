@@ -158,6 +158,8 @@ export const EAuditScreen = {
   AccountLedger: 'ACCOUNT_LEDGER',
   TrialBalance: 'TRIAL_BALANCE',
   PartyBalances: 'PARTY_BALANCES',
+  /** FIN-21 UC-04: the screen "Nhật ký truy cập". */
+  AuditLog: 'AUDIT_LOG',
 } as const;
 
 export type EAuditScreen = (typeof EAuditScreen)[keyof typeof EAuditScreen];

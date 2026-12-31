@@ -55,6 +55,7 @@ export const AUDIT_WARNING_ACTIONS: readonly EAuditAction[] = [
  */
 export const AUDIT_ACTION_SORT_NAMES: Record<EAuditAction, string> = {
   [EAuditAction.Create]: 'Thêm',
+  [EAuditAction.Logout]: 'Đăng xuất',
   [EAuditAction.Update]: 'Sửa',
   [EAuditAction.Delete]: 'Xóa',
   [EAuditAction.Post]: 'Ghi sổ',
@@ -94,6 +95,7 @@ export const AUDIT_MODULE_SORT_NAMES: Record<EAuditModule, string> = {
 /** Until the BA answers issue #131: the names the screens of each module give their records. */
 export const AUDIT_OBJECT_TYPE_SORT_NAMES: Record<EAuditObjectType, string> = {
   [EAuditObjectType.User]: 'Tài khoản người dùng',
+  [EAuditObjectType.AuditLog]: 'Nhật ký truy cập',
   [EAuditObjectType.Session]: 'Phiên đăng nhập',
   [EAuditObjectType.Company]: 'Pháp nhân',
   [EAuditObjectType.CompanyDualRoleEvidence]: 'Văn bản cho phép kiêm nhiệm',
