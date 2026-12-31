@@ -568,6 +568,53 @@ describe('/api/backend/*', () => {
     });
   });
 
+  describe('the file of an audit log export (FIN-21 UC-04)', () => {
+    const EXPORT = '/audit-logs/exports/3f0c2a6e-7a4b-4d55-9d0e-8b1f6c2a9e10';
+    /** Longer than this server waits for an answer (BACKEND_TIMEOUT_MS of the test settings). */
+    const PAST_THE_WAIT_MS = 450;
+
+    /**
+     * The signal a call to the backend was made under, read once the answer has started and the
+     * wait is over. The mock network does not cut a body when its signal aborts, as a real one
+     * does, so the signal itself is what tells whether the body would be cut.
+     */
+    const signalAfterTheWait = async (path: string): Promise<AbortSignal | null | undefined> => {
+      server.use(http.get(`${API}${path}`, () => HttpResponse.text('bytes')));
+      const sent = vi.spyOn(globalThis, 'fetch');
+      const response = await app.request(`/api/backend${path}`);
+      expect(response.status).toBe(200);
+      const signal = sent.mock.calls.find(([url]) => String(url) === `${API}${path}`)?.[1]?.signal;
+      sent.mockRestore();
+      await delay(PAST_THE_WAIT_MS);
+      return signal;
+    };
+
+    it('lets the body of the file take longer than the time allowed for an answer to start', async () => {
+      expect((await signalAfterTheWait(`${EXPORT}/file`))?.aborted).toBe(false);
+    });
+
+    it('still cuts the body of any other route after that time', async () => {
+      expect((await signalAfterTheWait(EXPORT))?.aborted).toBe(true);
+    });
+
+    it('still answers 504 when the answer of the file does not start in time', async () => {
+      server.use(
+        http.get(`${API}${EXPORT}/file`, async () => {
+          await delay('infinite');
+          return HttpResponse.json({});
+        }),
+      );
+
+      const response = await app.request(`/api/backend${EXPORT}/file`);
+
+      await expectErrorBody(response, {
+        statusCode: 504,
+        code: EApiErrorCode.UpstreamUnavailable,
+        path: `${EXPORT}/file`,
+      });
+    });
+  });
+
   it.each(['/api/backend/auth/login', '/api/backend/AUTH/login', '/api/backend/%61uth/refresh'])(
     'does not expose the session endpoints of the backend (%s)',
     async (path) => {

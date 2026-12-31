@@ -41,7 +41,25 @@ export const readRequestOrigin = (context: TAppContext): IRequestOrigin => ({
 
 interface IBackendRequestInit extends RequestInit, IRequestOrigin {
   accessToken?: string;
+  /**
+   * For a file too large to arrive within the wait (the audit log export): the wait ends once the
+   * answer has started, and its body then takes the time it takes. The browser still gives the
+   * whole call a limit of its own.
+   */
+  isLongDownload?: boolean;
 }
+
+/**
+ * The signal a call is made under, and what ends its wait. `AbortSignal.timeout` would cut the
+ * body of an answer as well, however far it has come.
+ */
+const startWait = (): { signal: AbortSignal; end: () => void } => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException('The backend did not answer in time', 'TimeoutError'));
+  }, env.BACKEND_TIMEOUT_MS);
+  return { signal: controller.signal, end: () => clearTimeout(timer) };
+};
 
 /**
  * Server → backend call with the Bearer token, the browser's address and the request id. Every
@@ -55,7 +73,7 @@ export const requestBackend = async (
   path: string,
   init: IBackendRequestInit,
 ): Promise<Response> => {
-  const { accessToken, clientIp, userAgent, requestId, ...requestInit } = init;
+  const { accessToken, clientIp, userAgent, requestId, isLongDownload, ...requestInit } = init;
   const headers = withJsonHeaders(requestInit);
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   // Set, never appended or copied from the browser: the backend trusts this header from us.
@@ -64,14 +82,18 @@ export const requestBackend = async (
   // Without it the backend would record this server's own, the same for every user.
   if (userAgent) headers.set('User-Agent', userAgent);
   headers.set(REQUEST_ID_HEADER, requestId);
+  const wait = isLongDownload ? startWait() : null;
   try {
-    return await fetch(`${env.API_URL}${path}`, {
+    const response = await fetch(`${env.API_URL}${path}`, {
       ...requestInit,
       headers,
       cache: 'no-store',
-      signal: AbortSignal.timeout(env.BACKEND_TIMEOUT_MS),
+      signal: wait?.signal ?? AbortSignal.timeout(env.BACKEND_TIMEOUT_MS),
     });
+    wait?.end();
+    return response;
   } catch (error) {
+    wait?.end();
     const timedOut = isTimeout(error);
     logger.error({ err: error, requestId }, timedOut ? 'backend.timeout' : 'backend.unreachable');
     const statusCode = timedOut ? GATEWAY_TIMEOUT : BAD_GATEWAY;

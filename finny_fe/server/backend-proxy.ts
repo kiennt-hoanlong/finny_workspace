@@ -137,6 +137,12 @@ const isFileUpload = (request: Request, path: string): boolean => {
   return FILE_UPLOAD_PATHS.includes(path) && request.headers.has(WORKING_COMPANY_HEADER);
 };
 
+/** `GET /audit-logs/exports/:id/file` (FIN-21 UC-04): up to a million lines, minutes to arrive. */
+const LONG_DOWNLOAD_PATH = /^\/audit-logs\/exports\/[0-9a-f-]{36}\/file$/;
+
+const isLongDownload = (method: string, path: string): boolean =>
+  method === 'GET' && LONG_DOWNLOAD_PATH.test(path);
+
 /**
  * Same-origin pass-through to the backend: adds `Authorization: Bearer` from the httpOnly
  * access cookie, the browser's address and the request id, and passes on the working company, the
@@ -168,6 +174,7 @@ export const forwardToBackend = async (context: TAppContext): Promise<Response> 
     // Bytes, not text: a file would not survive being read as text.
     body: isMutation ? await context.req.arrayBuffer() : undefined,
     accessToken: getCookie(context, ACCESS_TOKEN_COOKIE),
+    isLongDownload: isLongDownload(method, path),
     ...readRequestOrigin(context),
   });
   return relayResponse(upstream);

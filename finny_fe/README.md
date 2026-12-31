@@ -100,10 +100,11 @@ Each request gets an id in `server/request-context.ts`. It goes to the backend a
 
 ## Timeouts and retries
 
-| Call                      | Limit                                              | When it runs out                                                      |
-| ------------------------- | -------------------------------------------------- | --------------------------------------------------------------------- |
-| Browser → this server     | `REQUEST_TIMEOUT_MS` in `src/lib/api-client.ts`    | The request is aborted and rejects with a `TimeoutError`              |
-| This server → the backend | `BACKEND_TIMEOUT_MS` (default 15000), `server/env` | The browser gets a 504 in the error shape; the call is not sent again |
+| Call                                                                                            | Limit                                                                                                                                   | When it runs out                                                      |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Browser → this server                                                                           | `REQUEST_TIMEOUT_MS` in `src/lib/api-client.ts`                                                                                         | The request is aborted and rejects with a `TimeoutError`              |
+| This server → the backend                                                                       | `BACKEND_TIMEOUT_MS` (default 15000), `server/env`                                                                                      | The browser gets a 504 in the error shape; the call is not sent again |
+| This server → the backend, the file of an audit log export (`GET /audit-logs/exports/:id/file`) | `BACKEND_TIMEOUT_MS` until the answer starts; no limit on its body here, 15 minutes in the browser (`AUDIT_EXPORT_DOWNLOAD_TIMEOUT_MS`) | A file of up to a million lines takes minutes to arrive               |
 
 The server's limit is the shorter one, so the browser normally sees the 504 rather than its own timeout.
 
